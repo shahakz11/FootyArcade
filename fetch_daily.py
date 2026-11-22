@@ -314,6 +314,18 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time):
         ('<strong class="text-white font-title">5. Goal:</strong> Fill as many slots as you can before lives run out!',
          '<strong class="text-white font-title">5. Objetivo:</strong> ¡Completa tantas casillas como puedas antes de quedarte sin vidas!'),
 
+        # Lin'em Up How to Play Modal
+        ('<strong class="text-white">Objective:</strong> Guess the 6 missing starting players (3 from each team) from today\'s featured historic football match.',
+         '<strong class="text-white">Objetivo:</strong> Adivina los 6 futbolistas titulares que faltan (3 de cada equipo) del partido histórico de hoy.'),
+        ('<strong class="text-white">1. The Match:</strong> Every day features an iconic historic clash (Champions League Finals, El Clásicos, title deciders) with 22 starting players.',
+         '<strong class="text-white">1. El Partido:</strong> Cada día presenta un clásico histórico legendario (Finales de Champions, Clásicos, definiciones de título) con 22 titulares.'),
+        ('<strong class="text-white">2. The Lineup:</strong> The starting 11 for both teams are displayed in their tactical positions. The 8 revealed players have their names displayed; the 3 missing players per team are displayed in blank.',
+         '<strong class="text-white">2. Las Alineaciones:</strong> El 11 inicial de ambos equipos se muestra en sus posiciones tácticas. Los 8 jugadores revelados muestran sus nombres; los 3 faltantes por equipo aparecen en blanco.'),
+        ('<strong class="text-white">3. Guessing:</strong> Type a footballer\'s name in the search bar. Guesses apply to both teams! Correct guesses slot in automatically with their name and position.',
+         '<strong class="text-white">3. Adivinar:</strong> Escribe el nombre de un futbolista en el buscador. ¡Los intentos valen para ambos equipos! Los aciertos se colocan automáticamente en su posición.'),
+        ('<strong class="text-white">4. Win Condition:</strong> Identify all 6 missing starters before losing 5 lives.',
+         '<strong class="text-white">4. Victoria:</strong> Identifica a los 6 titulares que faltan antes de perder 5 vidas.'),
+
         # Navigation & Badges
         ('>Prev<', '>Ant.<'),
         ('>Next<', '>Sig.<'),
@@ -428,6 +440,41 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time):
         ('>THE MYSTERY CLUB<', '>EL CLUB MISTERIOSO<'),
         ('>COMPLETED</h3>', '>¡COMPLETADO!</h3>'),
         ('>COMPLETED<', '>¡COMPLETADO!<'),
+
+        # Lin'em Up Specific Translations
+        ('>LINEUPS SOLVED!<', '>¡LÍNEAS COMPLETAS!<'),
+        ('>LINEUPS COMPLETED!<', '>¡LÍNEAS COMPLETAS!<'),
+        ('>SOLID EFFORT!<', '>¡BUEN INTENTO!<'),
+        ('>MATCH COMPLETED<', '>PARTIDO FINALIZADO<'),
+        ('>SURRENDERED<', '>RENDIDO<'),
+        ('>GUESS ANY MISSING STARTER FROM EITHER TEAM<', '>ADIVINA CUALQUIER TITULAR (DE CUALQUIER EQUIPO)<'),
+        ('>GUESS ANY MISSING STARTER (FROM EITHER TEAM)<', '>ADIVINA CUALQUIER TITULAR (DE CUALQUIER EQUIPO)<'),
+        ('>SOLVED</span>', '>ACERTADOS</span>'),
+        ('>GIVE UP</button>', '>RENDIRSE</button>'),
+        ('>GIVE UP<', '>RENDIRSE<'),
+        ('>Give Up</button>', '>Rendirse</button>'),
+        ('placeholder="Type footballer name (e.g. Cristiano Ronaldo)..."', 'placeholder="Escribe el nombre del futbolista (ej. Cristiano Ronaldo)..."'),
+        ('>3 MISSING<', '>3 FALTAN<'),
+        ('>0/3 FOUND<', '>0/3 ENCONTRADOS<'),
+        ('>1/3 FOUND<', '>1/3 ENCONTRADOS<'),
+        ('>2/3 FOUND<', '>2/3 ENCONTRADOS<'),
+        ('>3/3 FOUND<', '>3/3 ENCONTRADOS<'),
+        ('>SHARE RESULT<', '>COMPARTIR RESULTADO<'),
+        ('>PAST CHALLENGES:<', '>RETOS ANTERIORES:<'),
+        ('>What is Lin\'em Up?</h2>', '>¿Qué es Lin\'em Up?</h2>'),
+        ('What is Lin\'em Up?', '¿Qué es Lin\'em Up?'),
+        ('Lin\'em Up is a daily football lineup deduction challenge by Playmaker where fans reconstruct starting lineups from legendary historic matches. Each puzzle presents the starting eleven for both clubs placed in their tactical formation, with six missing starters (three per team) displayed in blank. Identify all six missing players using tactical position and shirt number clues before running out of lives. New puzzles unlock every day at midnight UTC with full streak tracking and playable back-in-time archives.',
+         'Lin\'em Up es un reto diario de deducción de alineaciones de fútbol de Playmaker donde los aficionados reconstruyen los onces iniciales de partidos históricos legendarios. Cada desafío presenta el once inicial de ambos clubes en su formación táctica, con seis titulares faltantes (tres por equipo) mostrados en blanco. Identifica a los seis jugadores usando pistas de posición táctica y dorsal antes de quedarte sin vidas. Nuevos desafíos cada día a medianoche UTC con registro de rachas y archivos jugables.'),
+        ('<p><strong>Game Rules:</strong> Type and select players in the autocomplete search bar. Each guess applies to both teams simultaneously. Incorrect guesses lose 1 life. Click the hint button on any missing slot to reveal nationality and tactical role clues.</p>',
+         '<p><strong>Reglas del Juego:</strong> Escribe y selecciona jugadores en el buscador con autocompletado. Cada intento se evalúa para ambos equipos simultáneamente. Los errores restan 1 vida. Pulsa el botón de pista en cualquier casilla vacía para ver su nacionalidad y posición táctica.</p>'),
+        ('<p><strong>Database Scope:</strong> Official starting lineups from iconic UEFA Champions League finals, World Cup classics, continental finals, and domestic derbies.</p>',
+         '<p><strong>Cobertura:</strong> Alineaciones oficiales de finales de la UEFA Champions League, clásicos mundialistas, finales continentales y derbis históricos.</p>'),
+        ('<p><strong>Daily Reset:</strong> A new historic match puzzle unlocks daily at 00:00 UTC.</p>',
+         '<p><strong>Reinicio Diario:</strong> Un nuevo desafío de partido histórico se desbloquea diariamente a las 00:00 UTC.</p>'),
+        ('Lin\'em Up — Guess Missing Starters from Historic Football Match Lineups | Playmaker',
+         'Lin\'em Up — Adivina los Titulares que Faltan en Alineaciones Históricas | Playmaker'),
+        ('Guess the 6 missing starting players from iconic historic match lineups.',
+         'Adivina los 6 jugadores titulares que faltan en las alineaciones de partidos históricos legendarios.'),
 
         # SEO / Footer Section
         ('>HOW TO PLAY</h2>', '>CÓMO JUGAR</h2>'),
@@ -854,6 +901,7 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time):
         "played_with": ("PLAYED WITH", "JUGÓ CON"),
         "this_and_that": ("THIS & THAT", "ESTO Y AQUELLO"),
         "anyone_but": ("ANYONE BUT", "CUALQUIERA MENOS"),
+        "linem_up": ("LIN'EM UP", "LIN'EM UP"),
     }
     if game_id in game_titles:
         en_t, es_t = game_titles[game_id]
@@ -869,6 +917,7 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time):
         "played_with": ("Played With — Daily Football Teammate Guessing Game | Playmaker", "Jugó Con — Juego Diario de Compañeros de Fútbol | Playmaker"),
         "this_and_that": ("This & That — Daily Football Intersection Quiz | Playmaker", "Esto y Aquello — Quiz Diario de Intersección de Fútbol | Playmaker"),
         "anyone_but": ("Anyone But — Daily Football Inverse Trivia Puzzle | Playmaker", "Cualquiera Menos — Puzzle Diario de Trivia Inversa de Fútbol | Playmaker"),
+        "linem_up": ("Lin'em Up — Daily Historic Match Starting Lineup Quiz | Playmaker", "Lin'em Up — Quiz Diario de Alineaciones Históricas de Fútbol | Playmaker"),
     }
     if game_id in meta_titles:
         en_m, es_m = meta_titles[game_id]
@@ -1468,6 +1517,62 @@ def load_this_and_that(puzzle_num):
     return game_data, extra
 
 
+def load_linem_up(puzzle_num):
+    """Returns (game_data_dict, extra_data_dict) for the linem_up game."""
+    csv_path = "daily_linem_up_games.csv"
+    if not os.path.exists(csv_path):
+        print(f"  ERROR: {csv_path} not found.")
+        return None, None
+
+    row = None
+    with open(csv_path, "r", encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            if int(r.get("game_day", 1)) == puzzle_num:
+                row = r
+                break
+
+    if not row:
+        print(f"  WARNING: No linem_up data for puzzle #{puzzle_num}")
+        return None, None
+
+    home_hidden = json.loads(row.get("home_hidden_players", "[]"))
+    away_hidden = json.loads(row.get("away_hidden_players", "[]"))
+    home_lineup = json.loads(row.get("home_lineup", "[]"))
+    away_lineup = json.loads(row.get("away_lineup", "[]"))
+
+    game_data = {
+        "game_day": int(row.get("game_day", puzzle_num)),
+        "game_id": int(row.get("game_id", 0)),
+        "clash_name": row.get("clash_name", ""),
+        "competition": row.get("competition", ""),
+        "competition_name": row.get("competition_name", ""),
+        "season": row.get("season", ""),
+        "round": row.get("round", ""),
+        "date": row.get("date", ""),
+        "stadium": row.get("stadium", ""),
+        "attendance": int(row.get("attendance", 0)),
+        "referee": row.get("referee", ""),
+        "home_club_id": int(row.get("home_club_id", 0)),
+        "home_club_name": row.get("home_club_name", ""),
+        "home_club_crest": row.get("home_club_crest", ""),
+        "home_club_score": int(row.get("home_club_score", 0)),
+        "home_club_formation": row.get("home_club_formation", "4-3-3"),
+        "away_club_id": int(row.get("away_club_id", 0)),
+        "away_club_name": row.get("away_club_name", ""),
+        "away_club_crest": row.get("away_club_crest", ""),
+        "away_club_score": int(row.get("away_club_score", 0)),
+        "away_club_formation": row.get("away_club_formation", "4-3-3"),
+        "home_hidden_players": home_hidden,
+        "away_hidden_players": away_hidden,
+        "total_missing": len(home_hidden) + len(away_hidden),
+        "home_lineup": home_lineup,
+        "away_lineup": away_lineup
+    }
+
+    extra = {}
+    return game_data, extra
+
+
 # Map game id → loader function
 GAME_LOADERS = {
     "top_transfers":        load_top_transfers,
@@ -1479,6 +1584,7 @@ GAME_LOADERS = {
     "played_with":          load_played_with,
     "this_and_that":        load_this_and_that,
     "anyone_but":           load_anyone_but,
+    "linem_up":             load_linem_up,
 }
 
 # Map game id → the JS variable name for the main data object
@@ -1492,6 +1598,7 @@ GAME_DATA_VAR = {
     "played_with":          "DAILY_PLAYEDWITH_GAME",
     "this_and_that":        "DAILY_THISANDTHAT_GAME",
     "anyone_but":           "DAILY_ANYONEBUT_GAME",
+    "linem_up":             "DAILY_LINEMUP_GAME",
 }
 
 # Patterns to strip from a template before injecting fresh data
@@ -1571,6 +1678,15 @@ STRIP_PATTERNS = {
     ],
     "anyone_but": [
         r'const\s+DAILY_ANYONEBUT_GAME\s*=\s*\{[\s\S]*?\};',
+        r'const\s+ALL_PLAYERS\s*=\s*\[[\s\S]*?\];',
+        r'const\s+PUZZLE_NUMBER\s*=\s*\d+;',
+        r'const\s+PUZZLE_ID\s*=\s*\d+;',
+        r'const\s+IS_BACK_IN_TIME\s*=\s*(true|false);',
+        r'const\s+MAX_BACK_DAYS\s*=\s*\d+;',
+        r'const\s+GAME_NOTE\s*=\s*"[^"]*";',
+    ],
+    "linem_up": [
+        r'const\s+DAILY_LINEMUP_GAME\s*=\s*\{[\s\S]*?\};',
         r'const\s+ALL_PLAYERS\s*=\s*\[[\s\S]*?\];',
         r'const\s+PUZZLE_NUMBER\s*=\s*\d+;',
         r'const\s+PUZZLE_ID\s*=\s*\d+;',

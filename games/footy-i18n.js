@@ -48,6 +48,7 @@
             game_passport_fc: 'Passport FC',
             game_this_and_that: 'This & That',
             game_anyone_but: 'Anyone But',
+            game_linem_up: "Lin'em Up",
 
             // More Daily Challenges suggestions
             more_daily_challenges: 'MORE DAILY CHALLENGES',
@@ -60,6 +61,7 @@
             tagline_passport_fc: 'Collect nationality stamps for a mystery club',
             tagline_this_and_that: 'Name footballers who match BOTH statements',
             tagline_anyone_but: 'Inverse trivia: guess anyone except the star',
+            tagline_linem_up: 'Guess the missing starters from historic matches',
             badge_new: 'NEW ✨',
             badge_solved: 'SOLVED ✅',
             badge_partial: 'PARTIAL ⚡',
@@ -183,6 +185,7 @@
             game_passport_fc: 'Pasaporte FC',
             game_this_and_that: 'Esto y Aquello',
             game_anyone_but: 'Cualquiera Menos',
+            game_linem_up: "Lin'em Up",
 
             // More Daily Challenges suggestions
             more_daily_challenges: 'MÁS DESAFÍOS DIARIOS',
@@ -195,6 +198,7 @@
             tagline_passport_fc: 'Colecciona sellos de nacionalidad para un club',
             tagline_this_and_that: 'Nombra futbolistas que cumplen AMBAS condiciones',
             tagline_anyone_but: 'Trivia inversa: adivina a todos excepto a la estrella',
+            tagline_linem_up: 'Adivina los titulares faltantes de partidos históricos',
             badge_new: 'NUEVO ✨',
             badge_solved: 'RESUELTO ✅',
             badge_partial: 'PARCIAL ⚡',
@@ -324,7 +328,7 @@
     function t(key, params, langOverride) {
         const lang = langOverride || currentLang || 'en';
         const dict = TRANSLATIONS[lang] || TRANSLATIONS.en;
-        let str = dict[key] !== undefined ? dict[key] : (TRANSLATIONS.en[key] !== undefined ? TRANSLATIONS.en[key] : key);
+        let str = dict[key] !== undefined ? dict[key] : (TRANSLATIONS.en[key] !== undefined ? TRANSLATIONS.en[key] : (typeof params === 'string' ? params : key));
 
         if (params && typeof params === 'object') {
             Object.keys(params).forEach(k => {

@@ -64,10 +64,10 @@ class TestPlayedWithGameSelection(unittest.TestCase):
         self.assertIn("played_with", str(ctx.exception))
 
     def test_all_games_remains_intact_for_backward_compatibility(self):
-        """ALL_AVAILABLE_GAMES must remain 7 to avoid regressions in legacy scheduling tests."""
-        self.assertEqual(len(ALL_AVAILABLE_GAMES), 7)
+        """ALL_AVAILABLE_GAMES must remain intact to avoid regressions in legacy scheduling tests."""
+        self.assertEqual(len(ALL_AVAILABLE_GAMES), 8)
         all_games = select_games_for_mode(all_games=True)
-        self.assertEqual(len(all_games), 7)
+        self.assertEqual(len(all_games), 8)
 
 
 class TestPlayedWithTargetNameExtraction(unittest.TestCase):

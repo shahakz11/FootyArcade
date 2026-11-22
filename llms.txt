@@ -11,6 +11,9 @@
 | **Top Transfers** | Name the top 10 all-time record transfer signings for a club or nation | 5 Lives | Top 10 transfer fee leaderboard with fee/year hints | https://playmaker.best/games/top_transfers.html |
 | **Transfer Destination** | Guess the star footballer's identity from reverse chronological club transfers | 5 Lives | Reverse career timeline revealed step-by-step | https://playmaker.best/games/transfer_destination.html |
 | **Top Scorers** | Name top goalscorers for iconic club seasons, leagues, or tournaments | 6 Lives | Golden boot leaderboards with goal count clues | https://playmaker.best/games/top_scorers.html |
+| **This & That** | Name footballers who match both distinct career criteria statements | 5 Lives | Overlapping criteria matching with club/position clues | https://playmaker.best/games/this_and_that.html |
+| **Anyone But** | Inverse trivia: guess eligible footballers while avoiding the excluded superstar | 5 Lives | 3-table crossover trivia matrix | https://playmaker.best/games/anyone_but.html |
+| **Lin'em Up** | Deduce the 6 missing starters from historic match lineups | 5 Lives | Full tactical starting XI with position & nationality hints | https://playmaker.best/games/linem_up.html |
 
 ## Key Facts & Database Verification
 - **Data Scope:** Official senior club appearances and transfers since 1990 alongside verified historic footballing legends worldwide (Premier League, La Liga, Serie A, Bundesliga, Ligue 1, UEFA competitions).

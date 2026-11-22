@@ -169,5 +169,24 @@
     "description_es": "Adivina futbolistas que cumplen los criterios excepto para el jugador clave.",
     "link_es": "es/games/anyone_but.html",
     "note_es": "Apariciones y traspasos oficiales desde 1990 hasta junio de 2026."
+  },
+  {
+    "id": "linem_up",
+    "name": "Lin'em Up",
+    "description": "Guess the 6 missing starters (3 per team) from iconic historic football matches.",
+    "link": "games/linem_up.html",
+    "icon": "scoreboard",
+    "accentHex": "#a3e635",
+    "initialLives": 5,
+    "maxBackDays": 7,
+    "launchDate": "2026-11-23",
+    "templateFile": "linem_up_template.html",
+    "dataVariable": "DAILY_LINEMUP_GAME",
+    "storageKey": "footy_v2_linem_up",
+    "note": "Official starting lineups from UEFA, FIFA, and domestic league match records.",
+    "name_es": "Lin'em Up",
+    "description_es": "Adivina los 6 titulares faltantes (3 por equipo) de partidos hist\u00f3ricos legendarios.",
+    "link_es": "es/games/linem_up.html",
+    "note_es": "Alineaciones titulares oficiales de la UEFA, FIFA y ligas dom\u00e9sticas."
   }
 ]

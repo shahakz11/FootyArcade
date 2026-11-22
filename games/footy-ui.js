@@ -183,11 +183,11 @@
         const aliasesT = (typeof target === 'object' && target && Array.isArray(target.Aliases || target.aliases)) ? (target.Aliases || target.aliases) : [];
         for (let a of aliasesG) {
             const normA = normalizeStr(a);
-            if (normA && (normA === normT || normA === normG)) return true;
+            if (normA && normA === normT) return true;
         }
         for (let a of aliasesT) {
             const normA = normalizeStr(a);
-            if (normA && (normA === normG || normA === normT)) return true;
+            if (normA && normA === normG) return true;
         }
         return false;
     }
@@ -525,15 +525,20 @@
             } else if (e.key === 'Enter' || e.key === 'Tab') {
                 if (activeIndex >= 0) {
                     e.preventDefault();
+                    if (e.stopImmediatePropagation) e.stopImmediatePropagation();
                     select(currentItems[activeIndex]);
                 } else if (currentItems.length > 0) {
                     e.preventDefault();
+                    if (e.stopImmediatePropagation) e.stopImmediatePropagation();
                     select(currentItems[0]);
                 }
             } else if (e.key === 'Escape') {
                 list.classList.add('hidden');
             }
         });
+
+        // Public method — get active highlighted index (-1 if none)
+        this.getActiveIndex = () => activeIndex;
 
         // Public method — select highlighted item, or fall back to top result
         this.selectHighlightedOrTop = () => {
@@ -3213,6 +3218,17 @@
             defaultTagline: 'Inverse trivia: guess anyone except the star',
             launchDate: '2026-10-31',
             file: 'anyone_but.html'
+        },
+        {
+            id: 'linem_up',
+            icon: 'scoreboard',
+            color: '#a3e635',
+            nameKey: 'game_linem_up',
+            taglineKey: 'tagline_linem_up',
+            defaultName: "Lin'em Up",
+            defaultTagline: 'Guess the missing 6 starters from historic matches',
+            launchDate: '2026-11-23',
+            file: 'linem_up.html'
         }
     ];
 
@@ -3277,7 +3293,7 @@
         const rawOtherGames = GAMES_REGISTRY.filter(g => g.id !== currentGame);
 
         const isI18n = typeof FootyI18n !== 'undefined';
-        const t = (k, fb) => isI18n ? FootyI18n.t(k) : fb;
+        const t = (k, fb) => isI18n ? FootyI18n.t(k, fb) : fb;
         const currentLang = isI18n ? FootyI18n.getLang() : 'en';
 
         const isSpanishPath = typeof window !== 'undefined' && window.location && (
@@ -3335,8 +3351,10 @@
 
         let cardsHtml = '';
         otherGames.forEach(game => {
-            const gameTitle = t(game.nameKey, game.defaultName);
-            const gameTagline = t(game.taglineKey, game.defaultTagline);
+            const rawTitle = t(game.nameKey, game.defaultName);
+            const gameTitle = (rawTitle === game.nameKey || !rawTitle) ? game.defaultName : rawTitle;
+            const rawTagline = t(game.taglineKey, game.defaultTagline);
+            const gameTagline = (rawTagline === game.taglineKey || !rawTagline) ? game.defaultTagline : rawTagline;
             const statusKey = game.todayStatus ? game.todayStatus.status : 'unplayed';
 
             let statusBadge = '';

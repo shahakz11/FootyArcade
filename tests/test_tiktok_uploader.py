@@ -163,7 +163,8 @@ class TestTikTokUploader(unittest.TestCase):
 
             self.assertEqual(pub_id, "v_pub_file_789456")
             self.assertTrue(up_url.startswith("https://open-upload.tiktokapis.com/"))
-            self.assertEqual(total_chunks, 2)  # 12MB in 10MB chunks = 2 chunks
+            # For files <= 64MB, single-chunk upload is used per TikTok guidelines
+            self.assertEqual(total_chunks, 1)
             self.assertEqual(tot_size, 12 * 1024 * 1024)
         finally:
             if os.path.exists(temp_path):
