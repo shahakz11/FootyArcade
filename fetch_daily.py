@@ -1524,16 +1524,17 @@ def load_linem_up(puzzle_num):
         print(f"  ERROR: {csv_path} not found.")
         return None, None
 
-    row = None
+    rows = []
     with open(csv_path, "r", encoding="utf-8") as f:
-        for r in csv.DictReader(f):
-            if int(r.get("game_day", 1)) == puzzle_num:
-                row = r
-                break
+        rows = list(csv.DictReader(f))
 
-    if not row:
-        print(f"  WARNING: No linem_up data for puzzle #{puzzle_num}")
+    if not rows:
+        print(f"  ERROR: {csv_path} is empty.")
         return None, None
+
+    # Seamless cycle if puzzle_num exceeds the initial pool
+    target_day = ((puzzle_num - 1) % len(rows)) + 1
+    row = next((r for r in rows if int(r.get("game_day", 1)) == target_day), rows[0])
 
     home_hidden = json.loads(row.get("home_hidden_players", "[]"))
     away_hidden = json.loads(row.get("away_hidden_players", "[]"))
