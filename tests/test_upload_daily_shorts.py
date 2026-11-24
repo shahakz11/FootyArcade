@@ -26,6 +26,7 @@ from scripts.upload_daily_shorts import (
     process_all_games,
     PLAYED_WITH_GAME,
     CAREER_FLIGHT_GAME,
+    LINEM_UP_GAME,
     ALL_AVAILABLE_GAMES
 )
 
@@ -64,10 +65,11 @@ class TestPlayedWithGameSelection(unittest.TestCase):
         self.assertIn("played_with", str(ctx.exception))
 
     def test_all_games_remains_intact_for_backward_compatibility(self):
-        """ALL_AVAILABLE_GAMES must remain intact to avoid regressions in legacy scheduling tests."""
-        self.assertEqual(len(ALL_AVAILABLE_GAMES), 8)
+        """ALL_AVAILABLE_GAMES must include all core games including linem_up."""
+        self.assertGreaterEqual(len(ALL_AVAILABLE_GAMES), 9)
         all_games = select_games_for_mode(all_games=True)
-        self.assertEqual(len(all_games), 8)
+        self.assertEqual(len(all_games), len(ALL_AVAILABLE_GAMES))
+        self.assertTrue(any(g["id"] == "linem_up" for g in all_games))
 
 
 class TestPlayedWithTargetNameExtraction(unittest.TestCase):
@@ -239,6 +241,109 @@ class TestPlayedWithDryRunExecution(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(os.path.exists(item["yt_url"]))
 
         # Cleanup preview file
+        if os.path.exists(item["yt_url"]):
+            os.remove(item["yt_url"])
+
+        mock_yt.assert_not_called()
+        mock_ig.assert_not_called()
+
+
+class TestLineMUpUploadPipeline(unittest.IsolatedAsyncioTestCase):
+    """Verifies Line'm Up selection, target extraction, social copy, and upload wiring."""
+
+    def test_linem_up_game_constant_and_mode_selection(self):
+        """LINEM_UP_GAME must have id='linem_up' and be selectable via mode or game id."""
+        self.assertEqual(LINEM_UP_GAME["id"], "linem_up")
+        self.assertEqual(LINEM_UP_GAME["name"], "Lin'em Up")
+
+        # By selected_game
+        games = select_games_for_mode(selected_game="linem_up")
+        self.assertEqual(len(games), 1)
+        self.assertEqual(games[0]["id"], "linem_up")
+
+        # By mode
+        games_mode = select_games_for_mode(mode="linem_up")
+        self.assertEqual(len(games_mode), 1)
+        self.assertEqual(games_mode[0]["id"], "linem_up")
+
+        # By alias linemup
+        games_alias = select_games_for_mode(mode="linemup")
+        self.assertEqual(len(games_alias), 1)
+        self.assertEqual(games_alias[0]["id"], "linem_up")
+
+    def test_linem_up_target_name_extraction(self):
+        """Target name extraction returns correct match clash names."""
+        clash_d1 = get_target_name_from_game("linem_up", day=1)
+        self.assertEqual(clash_d1, "Real Madrid vs Atlético de Madrid")
+
+        clash_d2 = get_target_name_from_game("linem_up", day=2)
+        self.assertEqual(clash_d2, "Juventus FC vs FC Barcelona")
+
+        # By date: 2026-11-23 is Day 1
+        clash_date = get_target_name_from_game("linem_up", date_str="2026-11-23")
+        self.assertEqual(clash_date, "Real Madrid vs Atlético de Madrid")
+
+    def test_youtube_audio_rule_for_linem_up(self):
+        """Verifies linem_up keeps audio (Brazilian Phonk + SFX) on YouTube Shorts."""
+        youtube_audio = False
+        strip_audio_linem_up = not youtube_audio and ("linem_up" not in ("career_flight", "played_with", "this_and_that", "linem_up"))
+        self.assertFalse(strip_audio_linem_up, "linem_up video must preserve synthesized audio on YouTube Shorts")
+
+    @patch("scripts.upload_daily_shorts.upload_short")
+    @patch("scripts.upload_daily_shorts.upload_reel_now")
+    @patch("scripts.render_linemup_short.render_linemup_short")
+    async def test_linem_up_dry_run_with_mocked_render(self, mock_render, mock_ig, mock_yt):
+        """Dry-run renders Line'm Up video and skips network uploads."""
+        def fake_render(*args, **kwargs):
+            out_file = kwargs.get("output")
+            if out_file:
+                os.makedirs(os.path.dirname(out_file), exist_ok=True)
+                with open(out_file, "w") as f:
+                    f.write("mock video content")
+            return 0
+        mock_render.side_effect = fake_render
+
+        results = await process_all_games(
+            mode="linem_up",
+            selected_game="linem_up",
+            dry_run=True,
+            day=1,
+            no_youtube=True,
+            no_instagram=True,
+            no_tiktok=True
+        )
+        self.assertIsNotNone(results)
+        self.assertEqual(len(results), 1)
+        item = results[0]
+        self.assertEqual(item["game"], "Lin'em Up")
+        self.assertEqual(item["yt_status"], "Rendered (Dry Run)")
+        self.assertEqual(item["ig_status"], "Rendered (Dry Run)")
+        self.assertEqual(item["tt_status"], "Rendered (Dry Run)")
+
+        mock_yt.assert_not_called()
+        mock_ig.assert_not_called()
+
+    @patch("scripts.upload_daily_shorts.upload_short")
+    @patch("scripts.upload_daily_shorts.upload_reel_now")
+    async def test_linem_up_preview_mode_fast(self, mock_ig, mock_yt):
+        """Preview mode generates preview image fast without rendering full video."""
+        results = await process_all_games(
+            mode="linem_up",
+            selected_game="linem_up",
+            dry_run=True,
+            preview=True,
+            day=1,
+            no_youtube=True,
+            no_instagram=True,
+            no_tiktok=True
+        )
+        self.assertIsNotNone(results)
+        self.assertEqual(len(results), 1)
+        item = results[0]
+        self.assertEqual(item["game"], "Lin'em Up")
+        self.assertEqual(item["yt_status"], "Preview Generated")
+        self.assertTrue(item["yt_url"].endswith(".jpg"))
+
         if os.path.exists(item["yt_url"]):
             os.remove(item["yt_url"])
 

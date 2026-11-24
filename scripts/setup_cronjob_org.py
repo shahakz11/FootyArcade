@@ -4,11 +4,14 @@ scripts/setup_cronjob_org.py
 
 Automated configuration tool for cron-job.org.
 Sets up all Playmaker daily automated cloud cron jobs:
-1. 10:00 AM Local (07:00 UTC): Career Flight Map Short & Reel
-2. 01:30 PM Local (10:30 UTC): Midday H2H Comparison Carousel
-3. 08:00 PM Local (17:00 UTC): Evening UGC Short / Reel
-4. 03:00 AM Local (00:00 UTC): Daily Firebase Deployment
-5. Hourly at :30: Social Media Auto-Reply Bot
+1. 05:00 AM Local (03:00 UTC): Early Morning Lin'em Up Head-to-Head Short & Reel
+2. 10:00 AM Local (07:00 UTC): Career Flight Map Short & Reel
+3. 01:30 PM Local (10:30 UTC): Midday H2H Comparison Carousel
+4. 05:00 PM Local (14:00 UTC): Afternoon Played With Short & Reel
+5. 08:00 PM Local (17:00 UTC): Evening UGC Short / Reel
+6. 01:00 AM Local (23:00 UTC): Night This & That Short & Reel
+7. 03:00 AM Local (00:00 UTC): Daily Firebase Deployment
+8. Hourly at :30: Social Media Auto-Reply Bot
 """
 
 import os
@@ -96,6 +99,23 @@ JOB_SPECS = [
         }
     },
     {
+        "title": "⚽ Playmaker 7: Early Morning Lin'em Up Head-to-Head Short & Reel",
+        "description": "Publishes daily Lin'em Up 8-round avatar comparison short to YouTube Shorts, Instagram Reels & TikTok",
+        "workflow": "daily_shorts_reels.yml",
+        "body": {"ref": "main", "inputs": {"mode": "linem_up"}},
+        "cron_display": "Every day at 5:00 AM Local (03:00 UTC)",
+        "utc_hour": 3,
+        "utc_minute": 0,
+        "schedule": {
+            "timezone": "UTC",
+            "hours": [3],
+            "minutes": [0],
+            "mdays": [-1],
+            "months": [-1],
+            "wdays": [-1]
+        }
+    },
+    {
         "title": "⚽ Playmaker 3: Midnight Firebase Deploy",
         "description": "Compiles daily puzzles and deploys Playmaker web app to Firebase Hosting",
         "workflow": "deploy.yml",
@@ -174,8 +194,8 @@ def deploy_via_cronjob_api(api_key, github_token):
                 title = j.get("title", "")
                 jid = j.get("jobId")
                 existing_jobs[title] = jid
-                # Check for obsolete H2H carousel jobs
-                if "H2H" in title or "Carousel" in title or "Midday" in title:
+                # Check for obsolete H2H carousel jobs or outdated Lin'em Up jobs
+                if "H2H" in title or "Carousel" in title or ("Lin'em" in title and "Early Morning" not in title):
                     print(f"  🗑️ Removing obsolete job: '{title}' (ID: {jid})...")
                     del_req = urllib.request.Request(
                         f"https://api.cron-job.org/jobs/{jid}",
@@ -185,6 +205,8 @@ def deploy_via_cronjob_api(api_key, github_token):
                     try:
                         urllib.request.urlopen(del_req)
                         print(f"     ✅ Deleted '{title}'.")
+                        if title in existing_jobs:
+                            del existing_jobs[title]
                     except Exception as e:
                         print(f"     ⚠️ Could not delete: {e}")
                     time.sleep(2.0)
@@ -198,7 +220,15 @@ def deploy_via_cronjob_api(api_key, github_token):
         # Check if already exists (matching start of title)
         already_id = None
         for etitle, ejid in existing_jobs.items():
-            if ("Morning" in title and "Morning" in etitle) or ("Evening" in title and "Evening" in etitle) or ("Firebase" in title and "Firebase" in etitle) or ("Auto-Reply" in title and "Auto-Reply" in etitle) or ("Played With" in title and "Played With" in etitle) or ("This & That" in title and "This & That" in etitle):
+            if (
+                ("Career Flight" in title and "Career Flight" in etitle)
+                or ("Evening" in title and "Evening" in etitle)
+                or ("Firebase" in title and "Firebase" in etitle)
+                or ("Auto-Reply" in title and "Auto-Reply" in etitle)
+                or ("Played With" in title and "Played With" in etitle)
+                or ("This & That" in title and "This & That" in etitle)
+                or ("Lin'em Up" in title and "Lin'em Up" in etitle)
+            ):
                 already_id = ejid
                 break
 

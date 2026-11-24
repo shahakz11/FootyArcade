@@ -15,6 +15,7 @@ on:
           - short
           - played_with
           - this_and_that
+          - linem_up
           - all
       game:
         description: 'Specific game ID (optional override, e.g. top_transfers)'
@@ -72,6 +73,20 @@ jobs:
           pip install --upgrade pip
           pip install -r requirements.txt
           python3 -m playwright install --with-deps chromium
+
+      - name: Set up Node.js for Remotion Video Engine
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: 'video_engine/package-lock.json'
+
+      - name: Install Video Engine Dependencies
+        run: |
+          cd video_engine && npm ci
+          mkdir -p public
+          ln -sf ../../assets public/assets
+          ln -sf ../../data public/data
 
       - name: Restore API Secrets & Credentials
         env:

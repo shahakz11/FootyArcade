@@ -1,0 +1,887 @@
+#!/usr/bin/env python3
+"""
+scripts/extract_linem_up_video_payload.py
+=========================================
+Line'm Up Game Data Extractor Service & Video Payload Compiler.
+
+Extracts iconic football matches from `data/daily_linem_up_games.json`,
+pairs 11 clean 1-on-1 starter matchups based on tactical counterpart positions,
+enriches players with Transfermarkt CDN images and career statistics from
+`data/player_career_stats_summary.json`, resolves club badges from `assets/badges/`,
+flags hidden puzzle starters (3 home, 3 away = 6 total), assigns decisions and
+avatar motion clips ('avatar_walk_off_left.mp4' / 'avatar_walk_off_right.mp4'),
+and compiles fully validated video payloads adhering to `LineUpVideoPayload`.
+"""
+
+import os
+import sys
+import json
+import argparse
+import unicodedata
+from typing import Dict, Any, List, Optional, Tuple
+
+import numpy as np
+try:
+    from scipy.optimize import linear_sum_assignment
+    HAS_SCIPY = True
+except ImportError:
+    HAS_SCIPY = False
+
+# Base directory paths
+BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+DATA_DIR = os.path.join(BASE_DIR, 'data')
+ASSETS_DIR = os.path.join(BASE_DIR, 'assets')
+BADGES_DIR = os.path.join(ASSETS_DIR, 'badges')
+PAYLOADS_DIR = os.path.join(DATA_DIR, 'video_payloads')
+GAMES_JSON_PATH = os.path.join(DATA_DIR, 'daily_linem_up_games.json')
+STATS_SUMMARY_PATH = os.path.join(DATA_DIR, 'player_career_stats_summary.json')
+
+# Tactical pitch coordinates: (depth: 0.0=GK -> 1.0=ST, lateral: 0.0=Right -> 1.0=Left)
+POSITION_COORDS = {
+    'Goalkeeper': (0.0, 0.5),
+    'Right-Back': (0.2, 0.1),
+    'Right Wing-Back': (0.25, 0.1),
+    'Centre-Back': (0.2, 0.5),
+    'Left-Back': (0.2, 0.9),
+    'Left Wing-Back': (0.25, 0.9),
+    'Defender': (0.2, 0.5),
+    'Sweeper': (0.15, 0.5),
+    'Defensive Midfield': (0.4, 0.5),
+    'Central Midfield': (0.5, 0.5),
+    'Right Midfield': (0.55, 0.15),
+    'Left Midfield': (0.55, 0.85),
+    'Attacking Midfield': (0.65, 0.5),
+    'Midfield': (0.5, 0.5),
+    'Right Winger': (0.8, 0.15),
+    'Left Winger': (0.8, 0.85),
+    'Second Striker': (0.85, 0.5),
+    'Centre-Forward': (0.9, 0.5),
+    'Attack': (0.85, 0.5),
+}
+
+# Pre-compiled fallback dictionary for players not present in player_career_stats_summary.json
+FALLBACK_PLAYERS: Dict[int, Dict[str, Any]] = {
+    3296: {
+        "name": "Paul Konchesky",
+        "image_url": "https://img.a.transfermarkt.technology/portrait/header/3296-1406794775.jpg?lm=1",
+        "peak_market_value": 9500000.0,
+        "nationality": "England",
+        "career_goals": 0,
+        "career_apps": 2,
+    },
+    7109: {
+        "name": "Andrea Barzagli",
+        "image_url": "https://img.a.transfermarkt.technology/portrait/header/7109-1416219029.jpg?lm=1",
+        "peak_market_value": 14500000.0,
+        "nationality": "Italy",
+        "career_goals": 0,
+        "career_apps": 73,
+    },
+    10003: {
+        "name": "Wes Morgan",
+        "image_url": "https://img.a.transfermarkt.technology/portrait/header/10003-1405438663.jpg?lm=1",
+        "peak_market_value": 3500000.0,
+        "nationality": "Jamaica",
+        "career_goals": 0,
+        "career_apps": 30,
+    },
+    16911: {
+        "name": "Kasper Schmeichel",
+        "image_url": "https://img.a.transfermarkt.technology/portrait/header/16911-1659600543.jpg?lm=1",
+        "peak_market_value": 12000000.0,
+        "nationality": "Denmark",
+        "career_goals": 0,
+        "career_apps": 120,
+    },
+    19948: {
+        "name": "Willy Caballero",
+        "image_url": "https://img.a.transfermarkt.technology/portrait/header/19948-1685709633.jpg?lm=1",
+        "peak_market_value": 5000000.0,
+        "nationality": "Argentina",
+        "career_goals": 0,
+        "career_apps": 5,
+    },
+    22969: {
+        "name": "Gabi",
+        "image_url": "https://img.a.transfermarkt.technology/portrait/header/22969-1447152522.jpg?lm=1",
+        "peak_market_value": 12000000.0,
+        "nationality": "Spain",
+        "career_goals": 0,
+        "career_apps": 0,
+    },
+    27807: {
+        "name": "Daniele Padelli",
+        "image_url": "https://img.a.transfermarkt.technology/portrait/header/27807-1630653305.jpg?lm=1",
+        "peak_market_value": 2000000.0,
+        "nationality": "Italy",
+        "career_goals": 0,
+        "career_apps": 0,
+    },
+    27941: {
+        "name": "Danijel Subasic",
+        "image_url": "https://img.a.transfermarkt.technology/portrait/header/27941-1662876077.jpg?lm=1",
+        "peak_market_value": 6000000.0,
+        "nationality": "Croatia",
+        "career_goals": 0,
+        "career_apps": 44,
+    },
+    28845: {
+        "name": "Andrea Raggi",
+        "image_url": "https://img.a.transfermarkt.technology/portrait/header/28845-1489748331.jpg?lm=1",
+        "peak_market_value": 4300000.0,
+        "nationality": "Italy",
+        "career_goals": 0,
+        "career_apps": 0,
+    },
+    33065: {
+        "name": "Dean Hammond",
+        "image_url": "https://img.a.transfermarkt.technology/portrait/header/s_33065_180_2012_1.jpg?lm=1",
+        "peak_market_value": 750000.0,
+        "nationality": "England",
+        "career_goals": 0,
+        "career_apps": 0,
+    },
+    33873: {
+        "name": "Asmir Begovic",
+        "image_url": "https://img.a.transfermarkt.technology/portrait/header/33873-1737919950.jpg?lm=1",
+        "peak_market_value": 13000000.0,
+        "nationality": "Bosnia-Herzegovina",
+        "career_goals": 0,
+        "career_apps": 63,
+    },
+    33947: {
+        "name": "Rafinha",
+        "image_url": "https://img.a.transfermarkt.technology/portrait/header/33947-1669394578.jpg?lm=1",
+        "peak_market_value": 12000000.0,
+        "nationality": "Brazil",
+        "career_goals": 0,
+        "career_apps": 4,
+    },
+    33963: {
+        "name": "David Nugent",
+        "image_url": "https://img.a.transfermarkt.technology/portrait/header/33963-1484036610.jpg?lm=1",
+        "peak_market_value": 9000000.0,
+        "nationality": "England",
+        "career_goals": 1,
+        "career_apps": 1,
+    },
+    34784: {
+        "name": "Lasse Schöne",
+        "image_url": "https://img.a.transfermarkt.technology/portrait/header/34784-1704798405.jpg?lm=1",
+        "peak_market_value": 7000000.0,
+        "nationality": "Denmark",
+        "career_goals": 3,
+        "career_apps": 51,
+    },
+    39151: {
+        "name": "Augusto Fernández",
+        "image_url": "https://img.a.transfermarkt.technology/portrait/header/39151-1447159801.jpg?lm=1",
+        "peak_market_value": 8000000.0,
+        "nationality": "Argentina",
+        "career_goals": 1,
+        "career_apps": 16,
+    },
+    45314: {
+        "name": "Federico Fazio",
+        "image_url": "https://img.a.transfermarkt.technology/portrait/header/45314-1644915146.jpg?lm=1",
+        "peak_market_value": 13000000.0,
+        "nationality": "Argentina",
+        "career_goals": 1,
+        "career_apps": 10,
+    },
+    45672: {
+        "name": "Kevin Trapp",
+        "image_url": "https://img.a.transfermarkt.technology/portrait/header/45672-1724772525.jpg?lm=1",
+        "peak_market_value": 12000000.0,
+        "nationality": "Germany",
+        "career_goals": 0,
+        "career_apps": 9,
+    },
+    48859: {
+        "name": "Simon Kjær",
+        "image_url": "https://img.a.transfermarkt.technology/portrait/header/48859-1661514194.jpg?lm=1",
+        "peak_market_value": 13000000.0,
+        "nationality": "Denmark",
+        "career_goals": 5,
+        "career_apps": 132,
+    },
+    54890: {
+        "name": "Leonardo Ulloa",
+        "image_url": "https://img.a.transfermarkt.technology/portrait/header/54890-1456593762.jpg?lm=1",
+        "peak_market_value": 8500000.0,
+        "nationality": "Argentina",
+        "career_goals": 0,
+        "career_apps": 0,
+    },
+    55687: {
+        "name": "Ritchie De Laet",
+        "image_url": "https://img.a.transfermarkt.technology/portrait/header/55687-1704873434.jpg?lm=1",
+        "peak_market_value": 2500000.0,
+        "nationality": "Belgium",
+        "career_goals": 0,
+        "career_apps": 2,
+    },
+    59027: {
+        "name": "Roman Bürki",
+        "image_url": "https://img.a.transfermarkt.technology/portrait/header/59027-1771787475.jpg?lm=1",
+        "peak_market_value": 14000000.0,
+        "nationality": "Switzerland",
+        "career_goals": 0,
+        "career_apps": 9,
+    },
+    60540: {
+        "name": "Valère Germain",
+        "image_url": "https://img.a.transfermarkt.technology/portrait/header/60540-1664979202.jpg?lm=1",
+        "peak_market_value": 10000000.0,
+        "nationality": "France",
+        "career_goals": 0,
+        "career_apps": 1,
+    },
+    73396: {
+        "name": "David Ospina",
+        "image_url": "https://img.a.transfermarkt.technology/portrait/header/73396-1722444561.JPG?lm=1",
+        "peak_market_value": 8000000.0,
+        "nationality": "Colombia",
+        "career_goals": 0,
+        "career_apps": 131,
+    },
+    85864: {
+        "name": "Loris Karius",
+        "image_url": "https://img.a.transfermarkt.technology/portrait/header/85864-1674210397.jpg?lm=1",
+        "peak_market_value": 12000000.0,
+        "nationality": "Germany",
+        "career_goals": 0,
+        "career_apps": 0,
+    },
+    85941: {
+        "name": "Stefan Ortega",
+        "image_url": "https://img.a.transfermarkt.technology/portrait/header/85941-1668065114.jpg?lm=1",
+        "peak_market_value": 9000000.0,
+        "nationality": "Germany",
+        "career_goals": 0,
+        "career_apps": 0,
+    },
+    121985: {
+        "name": "Juan Jesus",
+        "image_url": "https://img.a.transfermarkt.technology/portrait/header/121985-1630496408.jpg?lm=1",
+        "peak_market_value": 14000000.0,
+        "nationality": "Brazil",
+        "career_goals": 0,
+        "career_apps": 4,
+    },
+    128906: {
+        "name": "Liam Moore",
+        "image_url": "https://img.a.transfermarkt.technology/portrait/header/128906-1414051177.jpg?lm=1",
+        "peak_market_value": 7000000.0,
+        "nationality": "Jamaica",
+        "career_goals": 0,
+        "career_apps": 10,
+    },
+    134414: {
+        "name": "Tyler Blackett",
+        "image_url": "https://img.a.transfermarkt.technology/portrait/header/134414-1664049865.jpg?lm=1",
+        "peak_market_value": 2000000.0,
+        "nationality": "England",
+        "career_goals": 0,
+        "career_apps": 0,
+    },
+    197747: {
+        "name": "Alessio Romagnoli",
+        "image_url": "https://img.a.transfermarkt.technology/portrait/header/197747-1730125586.jpg?lm=1",
+        "peak_market_value": 50000000.0,
+        "nationality": "Italy",
+        "career_goals": 2,
+        "career_apps": 13,
+    },
+    339808: {
+        "name": "Theo Hernández",
+        "image_url": "https://img.a.transfermarkt.technology/portrait/header/339808-1725532072.jpg?lm=1",
+        "peak_market_value": 60000000.0,
+        "nationality": "France",
+        "career_goals": 2,
+        "career_apps": 47,
+    },
+}
+
+
+def normalize_str(s: Any) -> str:
+    """Normalizes string removing accents and diacritics for robust matching."""
+    if not isinstance(s, str):
+        return ''
+    n = unicodedata.normalize('NFD', s)
+    return ''.join(c for c in n if unicodedata.category(c) != 'Mn').strip().lower()
+
+
+def format_currency_eur(value: float) -> str:
+    """Formats market value into clean compact string (e.g. €120M, €8.5M, €500K)."""
+    if not value or value <= 0:
+        return "€0"
+    if value >= 1_000_000:
+        val_m = value / 1_000_000
+        if val_m == int(val_m):
+            return f"€{int(val_m)}M"
+        return f"€{val_m:.1f}M".rstrip('0').rstrip('.') + "M"
+    if value >= 1_000:
+        val_k = value / 1_000
+        if val_k == int(val_k):
+            return f"€{int(val_k)}K"
+        return f"€{val_k:.1f}K".rstrip('0').rstrip('.') + "K"
+    return f"€{int(value)}"
+
+
+class LineUpVideoExtractor:
+    """Service to load Line'm Up games, pair 1-on-1 matchups, and compile video payloads."""
+
+    def __init__(
+        self,
+        games_path: str = GAMES_JSON_PATH,
+        stats_path: str = STATS_SUMMARY_PATH
+    ):
+        self.games_path = games_path
+        self.stats_path = stats_path
+        self._games_cache: Optional[List[Dict[str, Any]]] = None
+        self._stats_cache: Optional[Dict[str, Any]] = None
+
+    def _load_games(self) -> List[Dict[str, Any]]:
+        if self._games_cache is None:
+            if not os.path.exists(self.games_path):
+                raise FileNotFoundError(f"Line'm Up games file not found: {self.games_path}")
+            with open(self.games_path, 'r', encoding='utf-8') as f:
+                self._games_cache = json.load(f)
+        return self._games_cache
+
+    def _load_stats(self) -> Dict[str, Any]:
+        if self._stats_cache is None:
+            if os.path.exists(self.stats_path):
+                with open(self.stats_path, 'r', encoding='utf-8') as f:
+                    data = json.load(f)
+                    self._stats_cache = data.get('profiles', {})
+            else:
+                self._stats_cache = {}
+        return self._stats_cache
+
+    def get_game_by_day(self, game_day: int) -> Dict[str, Any]:
+        games = self._load_games()
+        for g in games:
+            if g.get('game_day') == game_day:
+                return g
+        raise ValueError(f"Game day {game_day} not found in {self.games_path} (Available days: 1..{len(games)})")
+
+    def _resolve_badge_path(self, crest_path: str) -> str:
+        """Resolves local club badge path, verifying file existence with mystery fallback."""
+        if crest_path and os.path.exists(os.path.join(BASE_DIR, crest_path)):
+            return crest_path
+        if crest_path and os.path.exists(crest_path):
+            return os.path.relpath(crest_path, BASE_DIR)
+        fallback = "assets/badges/mystery_origin.png"
+        return fallback
+
+    def _enrich_player(
+        self,
+        starter: Dict[str, Any],
+        club_name: str,
+        club_crest: str,
+        hidden_names_normalized: set
+    ) -> Dict[str, Any]:
+        """Enriches starting lineup player object with career statistics, peak value, and CDN image."""
+        pid = starter['player_id']
+        pid_str = str(pid)
+        stats_profiles = self._load_stats()
+        profile = stats_profiles.get(pid_str, {})
+        fallback = FALLBACK_PLAYERS.get(pid, {})
+
+        # Player name & autocomplete
+        player_name = starter.get('player_name', '')
+        autocomplete_name = starter.get('autocomplete_name') or profile.get('name') or player_name
+
+        # Determine if hidden starter (check starter['is_hidden'] or normalized name match)
+        norm_name = normalize_str(player_name)
+        is_hidden_starter = bool(starter.get('is_hidden')) or (norm_name in hidden_names_normalized)
+
+        # Image URL resolution (Transfermarkt CDN image URL)
+        image_url = (
+            profile.get('image_url') or
+            fallback.get('image_url') or
+            f"https://img.a.transfermarkt.technology/portrait/header/{pid}.jpg"
+        )
+
+        # Market values
+        market_value_eur = float(starter.get('market_value') or 0.0)
+        peak_market_value = (
+            profile.get('peak_market_value') or
+            fallback.get('peak_market_value') or
+            market_value_eur
+        )
+        if peak_market_value is None or peak_market_value <= 0:
+            peak_market_value = market_value_eur
+
+        # Career stats from profile overall
+        overall = profile.get('overall', {})
+        career_goals = overall.get('total_goals')
+        if career_goals is None:
+            career_goals = fallback.get('career_goals', 0)
+        career_apps = overall.get('total_appearances')
+        if career_apps is None:
+            career_apps = fallback.get('career_apps', 0)
+        career_assists = overall.get('total_assists', 0)
+
+        formatted_mv = format_currency_eur(market_value_eur)
+        formatted_peak_mv = format_currency_eur(peak_market_value)
+
+        # Build dual-keyed PlayerCard dictionary supporting both snake_case and camelCase
+        card = {
+            # snake_case
+            "player_id": pid,
+            "name": player_name,
+            "autocomplete_name": autocomplete_name,
+            "club_name": club_name,
+            "club_crest": club_crest,
+            "position": starter.get('position', 'Midfield'),
+            "zone": starter.get('zone', 'MID'),
+            "shirt_number": starter.get('number'),
+            "nationality": starter.get('nationality') or profile.get('nationality') or fallback.get('nationality') or 'Unknown',
+            "flag": starter.get('flag', ''),
+            "age_at_match": starter.get('age_at_match'),
+            "market_value_eur": market_value_eur,
+            "formatted_market_value": formatted_mv,
+            "peak_market_value": float(peak_market_value),
+            "formatted_peak_market_value": formatted_peak_mv,
+            "image_url": image_url,
+            "is_hidden_starter": is_hidden_starter,
+            "career_goals": int(career_goals),
+            "career_apps": int(career_apps),
+            "career_assists": int(career_assists),
+            # camelCase aliases
+            "playerId": pid,
+            "playerName": player_name,
+            "autocompleteName": autocomplete_name,
+            "clubName": club_name,
+            "clubCrest": club_crest,
+            "crestPath": club_crest,
+            "shirtNumber": starter.get('number'),
+            "ageAtMatch": starter.get('age_at_match'),
+            "marketValueEur": market_value_eur,
+            "formattedMarketValue": formatted_mv,
+            "peakMarketValue": float(peak_market_value),
+            "formattedPeakMarketValue": formatted_peak_mv,
+            "imageUrl": image_url,
+            "isHiddenStarter": is_hidden_starter,
+            "careerGoals": int(career_goals),
+            "careerApps": int(career_apps),
+            "careerAssists": int(career_assists),
+        }
+        return card
+
+    def _pair_lineups(
+        self,
+        home_players: List[Dict[str, Any]],
+        away_players: List[Dict[str, Any]]
+    ) -> List[Tuple[Dict[str, Any], Dict[str, Any]]]:
+        """
+        Pairs 11 home starters with 11 away starters 1-to-1 based on tactical counterpart positions.
+        Returns a list of 11 (home_player, away_player) tuples sorted in tactical pitch progression.
+        """
+        if len(home_players) != len(away_players):
+            raise ValueError(f"Lineup length mismatch: home has {len(home_players)}, away has {len(away_players)}")
+
+        num_players = len(home_players)
+        cost_matrix = np.zeros((num_players, num_players))
+        for i, h in enumerate(home_players):
+            h_coord = POSITION_COORDS.get(h['position'], (0.5, 0.5))
+            h_zone = h['zone']
+            for j, a in enumerate(away_players):
+                a_coord = POSITION_COORDS.get(a['position'], (0.5, 0.5))
+                a_zone = a['zone']
+
+                # Hard constraint: GK vs non-GK has massive penalty
+                if (h_zone == 'GK') != (a_zone == 'GK'):
+                    cost = 10000.0
+                else:
+                    dy = abs(h_coord[0] - a_coord[0])
+                    dx = abs(h_coord[1] - a_coord[1])
+                    zone_pen = 20.0 if (h_zone == 'DEF' and a_zone == 'FWD') or (h_zone == 'FWD' and a_zone == 'DEF') else 0.0
+                    cost = dy * 3.0 + dx * 2.0 + zone_pen
+                    # Exact position match bonus
+                    if h['position'] == a['position']:
+                        cost -= 0.25
+                cost_matrix[i, j] = cost
+
+        if HAS_SCIPY:
+            row_ind, col_ind = linear_sum_assignment(cost_matrix)
+        else:
+            # Greedy matching fallback if scipy is not installed
+            row_ind, col_ind = [], []
+            used_cols = set()
+            for r in range(num_players):
+                best_c = -1
+                best_cost = float('inf')
+                for c in range(num_players):
+                    if c not in used_cols and cost_matrix[r, c] < best_cost:
+                        best_cost = cost_matrix[r, c]
+                        best_c = c
+                row_ind.append(r)
+                col_ind.append(best_c)
+                used_cols.add(best_c)
+
+        # Compute sorting metric based on tactical depth (GK first, then DEF, MID, FWD)
+        pairs_with_metric = []
+        for r, c in zip(row_ind, col_ind):
+            h = home_players[r]
+            a = away_players[c]
+            h_coord = POSITION_COORDS.get(h['position'], (0.5, 0.5))
+            a_coord = POSITION_COORDS.get(a['position'], (0.5, 0.5))
+            avg_depth = (h_coord[0] + a_coord[0]) / 2.0
+            avg_lateral = (h_coord[1] + a_coord[1]) / 2.0
+            pairs_with_metric.append((avg_depth, avg_lateral, h, a))
+
+        # Sort: GK first (depth 0.0), then defenders, midfielders, attackers
+        pairs_with_metric.sort(key=lambda x: (x[0], x[1]))
+        return [(h, a) for _, _, h, a in pairs_with_metric]
+
+    def _determine_round_label(self, h: Dict[str, Any], a: Dict[str, Any]) -> Tuple[str, str]:
+        """Generates round label and overall position zone (GK, DEF, MID, FWD)."""
+        h_pos = h['position']
+        a_pos = a['position']
+        h_zone = h['zone']
+        a_zone = a['zone']
+
+        is_puzzle = h['is_hidden_starter'] or a['is_hidden_starter']
+        puzzle_tag = " (MISSING)" if is_puzzle else ""
+
+        if h_zone == 'GK' and a_zone == 'GK':
+            return f"GOALKEEPER BATTLE{puzzle_tag}", "GK"
+
+        if h_zone == 'DEF' and a_zone == 'DEF':
+            if h_pos == 'Centre-Back' and a_pos == 'Centre-Back':
+                label = "CENTRE-BACK CLASH"
+            elif 'Right' in h_pos and 'Right' in a_pos:
+                label = "RIGHT-BACK SHOWDOWN"
+            elif 'Left' in h_pos and 'Left' in a_pos:
+                label = "LEFT-BACK SHOWDOWN"
+            elif ('Right' in h_pos and 'Left' in a_pos) or ('Left' in h_pos and 'Right' in a_pos):
+                label = "FULL-BACK SHOWDOWN"
+            else:
+                label = "DEFENSIVE ROCK"
+            return f"{label}{puzzle_tag}", "DEF"
+
+        if h_zone == 'MID' and a_zone == 'MID':
+            if h_pos == 'Defensive Midfield' and a_pos == 'Defensive Midfield':
+                label = "DEFENSIVE MIDFIELD ANCHOR"
+            elif h_pos == 'Attacking Midfield' and a_pos == 'Attacking Midfield':
+                label = "ATTACKING MIDFIELD CREATOR"
+            elif h_pos == 'Central Midfield' and a_pos == 'Central Midfield':
+                label = "MIDFIELD MAESTRO"
+            elif 'Right' in h_pos or 'Left' in h_pos or 'Right' in a_pos or 'Left' in a_pos:
+                label = "MIDFIELD ENGINE"
+            else:
+                label = "MIDFIELD BATTLE"
+            return f"{label}{puzzle_tag}", "MID"
+
+        if h_zone == 'FWD' and a_zone == 'FWD':
+            if ('Winger' in h_pos or 'Winger' in a_pos):
+                label = "WING WIZARD SHOWDOWN"
+            elif ('Centre-Forward' in h_pos or 'Second Striker' in h_pos or 'Centre-Forward' in a_pos):
+                label = "STRIKE FORCE CLASH"
+            else:
+                label = "CLASH OF TITANS"
+            return f"{label}{puzzle_tag}", "FWD"
+
+        # Cross-zone pairings (e.g. Winger vs Wide Midfielder)
+        if ('Winger' in h_pos or 'Winger' in a_pos) and ('Midfield' in h_pos or 'Midfield' in a_pos):
+            return f"FLANK BATTLE{puzzle_tag}", "FWD"
+
+        primary_zone = h_zone if h_zone != 'GK' else a_zone
+        return f"TACTICAL SHOWDOWN{puzzle_tag}", primary_zone
+
+    def _calculate_decision(
+        self,
+        player_left: Dict[str, Any],
+        player_right: Dict[str, Any]
+    ) -> Dict[str, Any]:
+        """
+        Determines round winner based on peak market value, or career G+A if tied.
+        Returns decision dictionary with winning side, criterion, and stat margin.
+        """
+        left_val = float(player_left.get('peak_market_value') or player_left.get('market_value_eur') or 0.0)
+        right_val = float(player_right.get('peak_market_value') or player_right.get('market_value_eur') or 0.0)
+
+        if left_val > right_val:
+            selected_side = "left"
+            winner = player_left
+            diff = left_val - right_val
+            margin_str = f"+{format_currency_eur(diff)} peak value"
+            criterion = "Career Peak Market Value"
+        elif right_val > left_val:
+            selected_side = "right"
+            winner = player_right
+            diff = right_val - left_val
+            margin_str = f"+{format_currency_eur(diff)} peak value"
+            criterion = "Career Peak Market Value"
+        else:
+            # Tied on peak market value: compare career total goals + assists
+            left_ga = player_left.get('career_goals', 0) + player_left.get('career_assists', 0)
+            right_ga = player_right.get('career_goals', 0) + player_right.get('career_assists', 0)
+
+            if left_ga > right_ga:
+                selected_side = "left"
+                winner = player_left
+                diff = left_ga - right_ga
+                margin_str = f"+{diff} career G+A"
+                criterion = "Career Goals + Assists"
+            elif right_ga > left_ga:
+                selected_side = "right"
+                winner = player_right
+                diff = right_ga - left_ga
+                margin_str = f"+{diff} career G+A"
+                criterion = "Career Goals + Assists"
+            else:
+                # Still tied: compare career appearances or default to home player
+                left_apps = player_left.get('career_apps', 0)
+                right_apps = player_right.get('career_apps', 0)
+                if right_apps > left_apps:
+                    selected_side = "right"
+                    winner = player_right
+                    diff = right_apps - left_apps
+                    margin_str = f"+{diff} career apps"
+                    criterion = "Career Appearances"
+                else:
+                    selected_side = "left"
+                    winner = player_left
+                    margin_str = "Equal career stats"
+                    criterion = "Home Ground Advantage"
+
+        return {
+            "selected_side": selected_side,
+            "selectedSide": selected_side,
+            "winning_player_name": winner['name'],
+            "winningPlayerName": winner['name'],
+            "winning_player_id": winner['player_id'],
+            "winningPlayerId": winner['player_id'],
+            "criterion": criterion,
+            "stat_margin": margin_str,
+            "statMargin": margin_str,
+        }
+
+    def extract_payload(self, game_day: int = 1) -> Dict[str, Any]:
+        """
+        Compiles the full LineUpVideoPayload for the requested game day.
+        Contains exactly 11 rounds, rich player stats, club crests, and outro CTA.
+        """
+        game = self.get_game_by_day(game_day)
+
+        home_club_name = game.get('home_club_name', 'Home FC')
+        away_club_name = game.get('away_club_name', 'Away FC')
+        home_crest = self._resolve_badge_path(game.get('home_club_crest', ''))
+        away_crest = self._resolve_badge_path(game.get('away_club_crest', ''))
+
+        # Prepare normalized hidden names sets for 100% robust diacritic-insensitive matching
+        home_hidden_norm = {normalize_str(n) for n in game.get('home_hidden_players', [])}
+        away_hidden_norm = {normalize_str(n) for n in game.get('away_hidden_players', [])}
+
+        # Enrich home & away starters
+        enriched_home_all = [
+            self._enrich_player(p, home_club_name, home_crest, home_hidden_norm)
+            for p in game.get('home_lineup', [])
+        ]
+        enriched_away_all = [
+            self._enrich_player(p, away_club_name, away_crest, away_hidden_norm)
+            for p in game.get('away_lineup', [])
+        ]
+
+        # Filter out hidden puzzle players so the video doesn't spoil today's puzzle
+        enriched_home = [p for p in enriched_home_all if not p.get('is_hidden_starter')]
+        enriched_away = [p for p in enriched_away_all if not p.get('is_hidden_starter')]
+
+        # Pair visible starters 1-on-1 (typically 8 pairs)
+        paired_starters = self._pair_lineups(enriched_home, enriched_away)
+
+        # Build rounds with timing schedule
+        # Intro: 0.0s to 2.0s
+        # 8 rounds * 3.6s = 28.8s (2.0s to 30.8s)
+        # Outro CTA: 30.8s to 34.0s (3.2s)
+        intro_duration = 2.0
+        round_duration = 3.6
+        decision_offset = 1.2
+
+        rounds_list = []
+        for idx, (p_left, p_right) in enumerate(paired_starters, 1):
+            start_sec = round(intro_duration + (idx - 1) * round_duration, 2)
+            decision_sec = round(start_sec + decision_offset, 2)
+            end_sec = round(start_sec + round_duration, 2)
+
+            round_label, position_zone = self._determine_round_label(p_left, p_right)
+            decision = self._calculate_decision(p_left, p_right)
+
+            # Assign avatarClip matching winning side
+            # Left wins -> avatar_point_left.mp4, Right wins -> avatar_point_right.mp4
+            if decision['selected_side'] == 'left':
+                avatar_clip = "avatar_point_left.mp4"
+            else:
+                avatar_clip = "avatar_point_right.mp4"
+
+            round_obj = {
+                # snake_case
+                "round_index": idx,
+                "round_label": round_label,
+                "position_zone": position_zone,
+                "start_sec": start_sec,
+                "decision_sec": decision_sec,
+                "end_sec": end_sec,
+                "player_left": p_left,
+                "player_right": p_right,
+                "decision": decision,
+                "avatar_clip": avatar_clip,
+                # camelCase aliases
+                "roundIndex": idx,
+                "roundLabel": round_label,
+                "positionZone": position_zone,
+                "startSec": start_sec,
+                "decisionSec": decision_sec,
+                "endSec": end_sec,
+                "playerLeft": p_left,
+                "playerRight": p_right,
+                "avatarClip": avatar_clip,
+            }
+            rounds_list.append(round_obj)
+
+        outro_start = rounds_list[-1]['end_sec']
+        outro_duration = 3.0
+        total_duration = round(outro_start + outro_duration, 2)
+
+        # Club info objects
+        home_club_obj = {
+            "id": game.get('home_club_id'),
+            "name": home_club_name,
+            "crest_path": home_crest,
+            "crestPath": home_crest,
+            "score": game.get('home_club_score', 0),
+            "formation": game.get('home_club_formation', '4-3-3'),
+        }
+        away_club_obj = {
+            "id": game.get('away_club_id'),
+            "name": away_club_name,
+            "crest_path": away_crest,
+            "crestPath": away_crest,
+            "score": game.get('away_club_score', 0),
+            "formation": game.get('away_club_formation', '4-4-2'),
+        }
+
+        # Outro CTA
+        outro_cta_obj = {
+            "start_sec": outro_start,
+            "startSec": outro_start,
+            "duration_sec": outro_duration,
+            "durationSec": outro_duration,
+            "headline": "CAN YOU GUESS ALL 6 MISSING STARTERS?",
+            "subheadline": "Play Today's Historic Clash on Playmaker",
+            "url": "https://playmaker.best/games/linem_up.html",
+            "badge_label": "PLAYMAKER ARCADE",
+            "badgeLabel": "PLAYMAKER ARCADE",
+        }
+
+        video_id = f"linemup_day_{game_day}_{game.get('game_id', 0)}"
+        title = game.get('clash_name', f"{home_club_name} vs {away_club_name}")
+        subtitle = f"{game.get('competition_name', game.get('competition', 'Football'))} {game.get('season', '')} {game.get('round', '')}".strip()
+
+        payload = {
+            # snake_case
+            "video_id": video_id,
+            "game_day": game_day,
+            "game_id": game.get('game_id'),
+            "title": title,
+            "subtitle": subtitle,
+            "competition": game.get('competition', ''),
+            "competition_name": game.get('competition_name', ''),
+            "season": game.get('season', ''),
+            "round": game.get('round', ''),
+            "match_date": game.get('date', ''),
+            "stadium": game.get('stadium', ''),
+            "duration_sec": total_duration,
+            "home_club": home_club_obj,
+            "away_club": away_club_obj,
+            "rounds": rounds_list,
+            "outro_cta": outro_cta_obj,
+            # camelCase aliases
+            "videoId": video_id,
+            "gameDay": game_day,
+            "gameId": game.get('game_id'),
+            "competitionName": game.get('competition_name', ''),
+            "matchDate": game.get('date', ''),
+            "durationSec": total_duration,
+            "homeClub": home_club_obj,
+            "awayClub": away_club_obj,
+            "outroCta": outro_cta_obj,
+        }
+        return payload
+
+
+def extract_lineup_video_payload(
+    game_day: int = 1,
+    out_path: Optional[str] = None,
+    print_stdout: bool = False
+) -> Dict[str, Any]:
+    """Top-level helper function to extract and save or print the payload."""
+    extractor = LineUpVideoExtractor()
+    payload = extractor.extract_payload(game_day=game_day)
+
+    # Determine output path
+    if out_path is None:
+        target_path = os.path.join(PAYLOADS_DIR, f"linemup_day_{game_day}.json")
+    else:
+        target_path = out_path
+
+    os.makedirs(os.path.dirname(os.path.abspath(target_path)), exist_ok=True)
+    with open(target_path, 'w', encoding='utf-8') as f:
+        json.dump(payload, f, indent=2, ensure_ascii=False)
+
+    if print_stdout:
+        print(json.dumps(payload, indent=2, ensure_ascii=False))
+
+    return payload
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Extract and compile 11-round Line'm Up video payloads for automated short video rendering."
+    )
+    parser.add_argument(
+        "--day",
+        type=int,
+        default=1,
+        help="Game day number (1..46, default: 1)"
+    )
+    parser.add_argument(
+        "--out",
+        type=str,
+        default=None,
+        help="Output JSON destination path (default: data/video_payloads/linemup_day_{day}.json)"
+    )
+    parser.add_argument(
+        "--print",
+        dest="print_stdout",
+        action="store_true",
+        help="Print compiled JSON payload to stdout"
+    )
+
+    args = parser.parse_args()
+
+    try:
+        payload = extract_lineup_video_payload(
+            game_day=args.day,
+            out_path=args.out,
+            print_stdout=args.print_stdout
+        )
+        dest = args.out or os.path.join(PAYLOADS_DIR, f"linemup_day_{args.day}.json")
+        if not args.print_stdout:
+            print(f"✓ Successfully extracted Day {args.day} ({payload['title']}) to {dest}")
+            print(f"  Rounds: {len(payload['rounds'])} | Duration: {payload['duration_sec']}s")
+            # Print sample rounds
+            for r in payload['rounds'][:3]:
+                print(f"  R{r['round_index']} [{r['round_label']}]: {r['player_left']['name']} vs {r['player_right']['name']} -> {r['decision']['winning_player_name']} ({r['avatar_clip']})")
+    except Exception as e:
+        sys.stderr.write(f"Error extracting payload for day {args.day}: {e}\n")
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

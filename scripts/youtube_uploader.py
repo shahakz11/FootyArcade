@@ -260,7 +260,8 @@ def build_default_metadata(game_id="top_transfers", target_name="", matchday_con
         "player_chain": f"{hook_prefix}Can you complete this teammate chain? ⚽ #Shorts",
         "club_connect": f"{hook_prefix}Can you guess which team all of these players transferred to? ⚽ #Shorts",
         "top_scorers": f"{hook_prefix}Who scored the most goals in {target_name or 'this season'}? ⚽ #Shorts",
-        "passport_fc": f"{hook_prefix}Can you complete {target_name or 'today'}'s club passport? ✈️ #Shorts"
+        "passport_fc": f"{hook_prefix}Can you complete {target_name or 'today'}'s club passport? ✈️ #Shorts",
+        "linem_up": f"{hook_prefix}{target_name or 'Iconic Match'}: Who was BETTER in their prime? ⚔️ #Shorts"
     }
 
     title = game_titles.get(game_id, f"{hook_prefix}Daily Football Quiz Challenge! ⚽ #Shorts")

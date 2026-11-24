@@ -1,0 +1,262 @@
+#!/usr/bin/env python3
+"""
+tests/test_extract_linem_up_video_payload.py
+============================================
+Comprehensive test suite for the Line'm Up Game Data Extractor Service.
+Validates 1-on-1 tactical pairing, player enrichment, hidden puzzle flags,
+decision calculations, avatar motion clips, and CLI execution.
+"""
+
+import os
+import sys
+import json
+import unittest
+import tempfile
+import subprocess
+
+BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+
+from scripts.extract_linem_up_video_payload import (
+    LineUpVideoExtractor,
+    extract_lineup_video_payload,
+)
+
+
+class TestExtractLinemUpVideoPayload(unittest.TestCase):
+
+    def setUp(self):
+        self.extractor = LineUpVideoExtractor()
+
+    def test_extraction_days_1_through_5(self):
+        """Verifies successful payload extraction and schema integrity for Days 1 through 5."""
+        for day in range(1, 6):
+            payload = self.extractor.extract_payload(game_day=day)
+
+            # Mandatory top-level keys
+            for key in [
+                'video_id', 'game_day', 'game_id', 'title', 'subtitle',
+                'competition', 'match_date', 'stadium', 'duration_sec',
+                'home_club', 'away_club', 'rounds', 'outro_cta'
+            ]:
+                self.assertIn(key, payload, f"Day {day} missing key: {key}")
+
+            # Verify camelCase aliases
+            for camel_key in ['videoId', 'gameDay', 'homeClub', 'awayClub', 'outroCta']:
+                self.assertIn(camel_key, payload, f"Day {day} missing camelCase alias: {camel_key}")
+
+            self.assertEqual(payload['game_day'], day)
+            self.assertEqual(payload['gameDay'], day)
+            self.assertTrue(payload['title'], f"Day {day} title must not be empty")
+            self.assertGreater(payload['duration_sec'], 20.0, f"Day {day} duration too short")
+
+    def test_exactly_8_rounds_per_match(self):
+        """Verifies that every match produces exactly 8 visible rounds with sequential index and timing."""
+        for day in range(1, 6):
+            payload = self.extractor.extract_payload(game_day=day)
+            rounds = payload['rounds']
+
+            self.assertEqual(len(rounds), 8, f"Day {day} must have exactly 8 rounds, got {len(rounds)}")
+
+            prev_end = 0.0
+            for idx, r in enumerate(rounds, 1):
+                self.assertEqual(r['round_index'], idx, f"Day {day} Round {idx} index mismatch")
+                self.assertEqual(r['roundIndex'], idx)
+
+                # Timing validation
+                start = r['start_sec']
+                decision = r['decision_sec']
+                end = r['end_sec']
+
+                self.assertGreaterEqual(start, prev_end, f"Day {day} R{idx} start before prev end")
+                self.assertGreater(decision, start, f"Day {day} R{idx} decision must be after start")
+                self.assertGreater(end, decision, f"Day {day} R{idx} end must be after decision")
+                prev_end = end
+
+    def test_round_player_data_integrity(self):
+        """Verifies that each player in each round has valid names, positions, and CDN image URLs."""
+        for day in range(1, 6):
+            payload = self.extractor.extract_payload(game_day=day)
+            for r in payload['rounds']:
+                idx = r['round_index']
+                p_left = r['player_left']
+                p_right = r['player_right']
+
+                for side, p in [('left', p_left), ('right', p_right)]:
+                    self.assertTrue(p['name'], f"Day {day} R{idx} {side} player name is empty")
+                    self.assertTrue(p['position'], f"Day {day} R{idx} {side} player position is empty")
+                    self.assertIn(p['zone'], {'GK', 'DEF', 'MID', 'FWD'}, f"Day {day} R{idx} {side} invalid zone")
+
+                    # Transfermarkt CDN Image URL check
+                    img_url = p['image_url']
+                    self.assertTrue(
+                        img_url.startswith('http'),
+                        f"Day {day} R{idx} {side} player {p['name']} image URL invalid: {img_url}"
+                    )
+                    self.assertIn("transfermarkt", img_url.lower(), f"Day {day} R{idx} image not from TM CDN: {img_url}")
+
+                    # Market value sanity
+                    self.assertGreaterEqual(p['market_value_eur'], 0.0)
+                    self.assertGreaterEqual(p['peak_market_value'], 0.0)
+                    self.assertTrue(p['formatted_market_value'].startswith('€'))
+                    self.assertTrue(p['formatted_peak_market_value'].startswith('€'))
+
+    def test_tactical_gk_round_one_pairing(self):
+        """Verifies that Round 1 is always the Goalkeeper battle between both clubs."""
+        for day in range(1, 6):
+            payload = self.extractor.extract_payload(game_day=day)
+            r1 = payload['rounds'][0]
+
+            self.assertEqual(r1['position_zone'], 'GK')
+            self.assertEqual(r1['player_left']['zone'], 'GK')
+            self.assertEqual(r1['player_right']['zone'], 'GK')
+            self.assertIn("GOALKEEPER", r1['round_label'])
+
+    def test_hidden_starters_excluded_from_video(self):
+        """Verifies that hidden starters are 100% excluded from video rounds to avoid spoiling the daily puzzle."""
+        for day in range(1, 6):
+            payload = self.extractor.extract_payload(game_day=day)
+            home_hidden_count = 0
+            away_hidden_count = 0
+
+            for r in payload['rounds']:
+                hl = r['player_left']['is_hidden_starter']
+                hr = r['player_right']['is_hidden_starter']
+
+                # Also verify camelCase
+                self.assertEqual(hl, r['player_left']['isHiddenStarter'])
+                self.assertEqual(hr, r['player_right']['isHiddenStarter'])
+
+                if hl:
+                    home_hidden_count += 1
+                if hr:
+                    away_hidden_count += 1
+
+            self.assertEqual(
+                home_hidden_count, 0,
+                f"Day {day} expected 0 home hidden starters in video, got {home_hidden_count}"
+            )
+            self.assertEqual(
+                away_hidden_count, 0,
+                f"Day {day} expected 0 away hidden starters in video, got {away_hidden_count}"
+            )
+
+    def test_decision_and_avatar_motion_assignment(self):
+        """Verifies that decision winning side directly matches avatarClip motion primitive."""
+        for day in range(1, 6):
+            payload = self.extractor.extract_payload(game_day=day)
+            for r in payload['rounds']:
+                idx = r['round_index']
+                decision = r['decision']
+                selected_side = decision['selected_side']
+
+                self.assertIn(selected_side, ('left', 'right'), f"Day {day} R{idx} invalid selected_side")
+                self.assertEqual(decision['selectedSide'], selected_side)
+
+                clip = r['avatar_clip']
+                self.assertEqual(r['avatarClip'], clip)
+
+                if selected_side == 'left':
+                    self.assertEqual(
+                        clip, "avatar_point_left.mp4",
+                        f"Day {day} R{idx} Left winner must assign avatar_point_left.mp4"
+                    )
+                    self.assertEqual(decision['winning_player_name'], r['player_left']['name'])
+                    self.assertEqual(decision['winning_player_id'], r['player_left']['player_id'])
+                else:
+                    self.assertEqual(
+                        clip, "avatar_point_right.mp4",
+                        f"Day {day} R{idx} Right winner must assign avatar_point_right.mp4"
+                    )
+                    self.assertEqual(decision['winning_player_name'], r['player_right']['name'])
+                    self.assertEqual(decision['winning_player_id'], r['player_right']['player_id'])
+
+                self.assertTrue(decision['criterion'])
+                self.assertTrue(decision['stat_margin'])
+
+    def test_club_crests_exist_on_disk(self):
+        """Verifies that home and away club crest files exist on local filesystem."""
+        for day in range(1, 6):
+            payload = self.extractor.extract_payload(game_day=day)
+            home_crest = payload['home_club']['crest_path']
+            away_crest = payload['away_club']['crest_path']
+
+            self.assertTrue(
+                os.path.exists(os.path.join(BASE_DIR, home_crest)),
+                f"Day {day} Home club crest missing: {home_crest}"
+            )
+            self.assertTrue(
+                os.path.exists(os.path.join(BASE_DIR, away_crest)),
+                f"Day {day} Away club crest missing: {away_crest}"
+            )
+
+    def test_outro_cta_completeness(self):
+        """Verifies that the outro CTA contains necessary conversion prompts."""
+        payload = self.extractor.extract_payload(game_day=1)
+        cta = payload['outro_cta']
+
+        self.assertTrue(cta['headline'])
+        self.assertTrue(cta['subheadline'])
+        self.assertIn("playmaker.best", cta['url'])
+        self.assertGreater(cta['duration_sec'], 0.0)
+
+    def test_invalid_game_day_error_handling(self):
+        """Verifies that invalid game days (<= 0 or out of range) raise a clear ValueError."""
+        with self.assertRaises(ValueError):
+            self.extractor.extract_payload(game_day=0)
+
+        with self.assertRaises(ValueError):
+            self.extractor.extract_payload(game_day=999)
+
+    def test_cli_execution_and_file_output(self):
+        """Tests CLI execution using subprocess for default, custom output path, and stdout printing."""
+        script_path = os.path.join(BASE_DIR, 'scripts', 'extract_linem_up_video_payload.py')
+
+        # 1. Test CLI with --day 1 and custom --out
+        with tempfile.NamedTemporaryFile(suffix='.json', delete=False) as tmp:
+            tmp_path = tmp.name
+
+        try:
+            res = subprocess.run(
+                [sys.executable, script_path, '--day', '1', '--out', tmp_path],
+                capture_output=True,
+                text=True,
+                cwd=BASE_DIR
+            )
+            self.assertEqual(res.returncode, 0, f"CLI execution failed: {res.stderr}")
+            self.assertTrue(os.path.exists(tmp_path))
+
+            with open(tmp_path, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+            self.assertEqual(data['game_day'], 1)
+            self.assertEqual(len(data['rounds']), 8)
+        finally:
+            if os.path.exists(tmp_path):
+                os.remove(tmp_path)
+
+        # 2. Test CLI with --print flag
+        res_print = subprocess.run(
+            [sys.executable, script_path, '--day', '2', '--print'],
+            capture_output=True,
+            text=True,
+            cwd=BASE_DIR
+        )
+        self.assertEqual(res_print.returncode, 0)
+        data_stdout = json.loads(res_print.stdout)
+        self.assertEqual(data_stdout['game_day'], 2)
+        self.assertEqual(len(data_stdout['rounds']), 8)
+
+        # 3. Test CLI invalid day error exit
+        res_invalid = subprocess.run(
+            [sys.executable, script_path, '--day', '999'],
+            capture_output=True,
+            text=True,
+            cwd=BASE_DIR
+        )
+        self.assertNotEqual(res_invalid.returncode, 0)
+        self.assertIn("not found", res_invalid.stderr.lower())
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -21,6 +21,7 @@ config.json
 !assets/broll/*.mp4
 !assets/broll/*.mov
 !assets/broll/*.webm
+!assets/avatar_clips/*.mp4
 !assets/*.png
 !assets/marketing/*.png
 output_*

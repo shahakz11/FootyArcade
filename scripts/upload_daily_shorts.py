@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import os
 import sys
+import json
 import asyncio
 import datetime
 import argparse
@@ -79,6 +80,7 @@ DAILY_GAMES = [
 
 CAREER_FLIGHT_GAME = {"id": "career_flight", "name": "Career Flight Map"}
 PLAYED_WITH_GAME = {"id": "played_with", "name": "Played With"}
+LINEM_UP_GAME = {"id": "linem_up", "name": "Lin'em Up"}
 
 ALL_AVAILABLE_GAMES = [
     {"id": "career_flight",        "name": "Career Flight Map"},
@@ -88,7 +90,8 @@ ALL_AVAILABLE_GAMES = [
     {"id": "transfer_destination", "name": "Transfer Destination"},
     {"id": "club_connect",         "name": "Club Connect"},
     {"id": "top_scorers",          "name": "Top Scorers"},
-    {"id": "this_and_that",        "name": "This & That"}
+    {"id": "this_and_that",        "name": "This & That"},
+    {"id": "linem_up",             "name": "Lin'em Up"}
 ]
 
 DEFAULT_PEAK_SLOTS = [7, 10.5, 17]  # 07:00 UTC (10:00 AM local Career Flight), 10:30 UTC (Carousel), 17:00 UTC (Video Short)
@@ -129,6 +132,8 @@ def select_games_for_mode(mode="auto", selected_game="", all_games=False, curr_h
         return [PLAYED_WITH_GAME]
     elif mode_lower in ("this_and_that", "thisandthat"):
         return [{"id": "this_and_that", "name": "This & That"}]
+    elif mode_lower in ("linem_up", "linemup", "line_up", "lineup"):
+        return [LINEM_UP_GAME]
     elif mode_lower in ("carousel", "h2h"):
         return []
     elif mode_lower == "midday":
@@ -232,6 +237,24 @@ def get_target_name_from_game(game_id, day=None, date_str=None):
                 game_day = max(1, (op_date - launch_date).days + 1)
             row = df[df["game_day"] == game_day].iloc[0] if len(df[df["game_day"] == game_day]) > 0 else df.iloc[0]
             return f"{row['statement_a']} & {row['statement_b']}"
+        except Exception:
+            return ""
+
+    if game_id == "linem_up":
+        try:
+            import json
+            json_path = os.path.join(BASE_DIR, "data", "daily_linem_up_games.json")
+            with open(json_path, "r", encoding="utf-8") as f:
+                games_list = json.load(f)
+            launch_date = datetime.date(2026, 11, 23)
+            if day is not None:
+                game_day = day
+            else:
+                op_date = get_operational_date(date_str)
+                game_day = max(1, (op_date - launch_date).days + 1)
+            game_day_cycled = ((game_day - 1) % len(games_list)) + 1
+            row = next((g for g in games_list if g.get("game_day") == game_day_cycled), games_list[0])
+            return row.get("clash_name", "Historic Clash")
         except Exception:
             return ""
 
@@ -376,8 +399,9 @@ async def process_all_games(
     # - Evening Slot (17:00 UTC / 8:00 PM local UTC+3): Video Short (Player Chain / Passport FC)
     is_career_slot = (mode_lower in ("career", "career_flight", "morning")) or (selected_game == "career_flight") or (mode_lower == "auto" and curr_hour < 9)
     is_played_with_slot = (mode_lower in ("played_with", "playedwith")) or (selected_game == "played_with")
+    is_linem_up_slot = (mode_lower in ("linem_up", "linemup", "line_up", "lineup")) or (selected_game == "linem_up")
     is_carousel_slot = (mode_lower in ("carousel", "h2h")) or (mode_lower == "auto" and 9 <= curr_hour < 14 and not selected_game)
-    is_short_slot = (mode_lower in ("short", "video", "daily", "midday", "evening", "night")) or (mode_lower == "auto" and curr_hour >= 14) or is_career_slot or is_played_with_slot
+    is_short_slot = (mode_lower in ("short", "video", "daily", "midday", "evening", "night")) or (mode_lower == "auto" and curr_hour >= 14) or is_career_slot or is_played_with_slot or is_linem_up_slot
     is_all = (mode_lower == "all") or all_games
 
     results = []
@@ -442,7 +466,7 @@ async def process_all_games(
         print("🔥" * 34 + "\n")
 
     # 4. Compile today's latest daily puzzles
-    if os.environ.get("TESTING") != "true" and not dry_run and not preview and selected_game not in ("played_with", "this_and_that") and mode_lower != "this_and_that":
+    if os.environ.get("TESTING") != "true" and not dry_run and not preview and selected_game not in ("played_with", "this_and_that", "linem_up") and mode_lower not in ("this_and_that", "linem_up", "linemup"):
         print("🔄 Ensuring today's HTML game files are fully compiled and up to date...")
         try:
             subprocess.run([sys.executable, os.path.join(BASE_DIR, "fetch_daily.py")], check=True)
@@ -677,6 +701,63 @@ async def process_all_games(
                     video_out = os.path.join(BASE_DIR, "output_shorts", f"this_and_that_day_{game_day}_{today_str}.mp4")
                     video_path = await render_video(game_day=game_day, output_mp4=video_out)
 
+                elif game_id == "linem_up":
+                    with open(os.path.join(BASE_DIR, "data", "daily_linem_up_games.json"), "r", encoding="utf-8") as f:
+                        games_list = json.load(f)
+                    launch_date = datetime.date(2026, 11, 23)
+                    if day is not None:
+                        game_day = day
+                    else:
+                        op_date = get_operational_date(date)
+                        game_day = max(1, (op_date - launch_date).days + 1)
+                    game_day_cycled = ((game_day - 1) % len(games_list)) + 1
+                    match_entry = next((g for g in games_list if g.get("game_day") == game_day_cycled), games_list[0])
+                    clash_name = match_entry.get("clash_name", "Historic Clash")
+                    season = match_entry.get("season", "")
+                    round_name = match_entry.get("round", "")
+                    target_name = clash_name
+
+                    custom_yt_title = f"{clash_name}: Who was BETTER in their prime? ⚔️ #Shorts"
+                    custom_yt_desc = (
+                        f"⚔️ LINE'M UP #{game_day}: {clash_name} ({season} {round_name})!\n\n"
+                        f"8 Starter Head-to-Head Battles! Who was better in their absolute prime?\n"
+                        f"If you disagree with any pick, drop a comment below! 👇\n\n"
+                        f"Can you name all 6 HIDDEN starters from this iconic starting lineup?\n"
+                        f"🎮 Play today's Line'm Up free (no app, no signup):\n"
+                        f"👉 https://playmaker.best/\n\n"
+                        f"#Shorts #football #soccer #ballknowledge #trivia #playmaker #linemup"
+                    )
+                    custom_yt_tags = ["Shorts", "football", "soccer", "trivia", "quiz", "ball knowledge", "linem up", "playmaker", "lineup"]
+                    custom_ig_caption = (
+                        f"⚔️ LINE'M UP #{game_day}: {clash_name} ({season} {round_name})!\n\n"
+                        f"8 Starter Head-to-Head Battles in their absolute prime!\n"
+                        f"💬 IF YOU DISAGREE WITH MARCO'S PICKS, DROP A COMMENT BELOW! 👇\n\n"
+                        f"Can you name all 6 HIDDEN starters from this iconic starting lineup?\n"
+                        f"🎮 Play today's interactive Line'm Up puzzle at playmaker.best (link in bio) ⚽\n\n"
+                        f"#reels #football #soccer #footballquiz #trivia #ballknowledge #playmaker #linemup #championsleague"
+                    )
+                    audio_track_title = "Brazilian Phonk Drift"
+
+                    if preview:
+                        os.makedirs(os.path.join(BASE_DIR, "output_shorts"), exist_ok=True)
+                        preview_path = os.path.join(BASE_DIR, "output_shorts", f"linemup_preview_{today_str}.jpg")
+                        anchor = os.path.join(BASE_DIR, "assets", "avatar_clips", "marco_casual_still_anchor.png")
+                        if os.path.exists(anchor):
+                            import shutil
+                            shutil.copy(anchor, preview_path)
+                            video_path = preview_path
+                        else:
+                            video_path = None
+                    else:
+                        from scripts.render_linemup_short import render_linemup_short
+                        os.makedirs(os.path.join(BASE_DIR, "output_shorts"), exist_ok=True)
+                        video_out = os.path.join(BASE_DIR, "output_shorts", f"linemup_day_{game_day}_{today_str}.mp4")
+                        rc = render_linemup_short(day=game_day_cycled, output=video_out, hardware_accel=True, overwrite=True)
+                        if rc == 0 and os.path.exists(video_out):
+                            video_path = video_out
+                        else:
+                            video_path = None
+
                 elif game_id in ("player_chain", "passport_fc"):
                     ugc_data = extract_ugc_data(game_id, day=None)
                     target_name = f"{ugc_data['entity_1']} & {ugc_data['entity_2']}"
@@ -761,8 +842,8 @@ async def process_all_games(
                     title, desc, tags = build_default_metadata(game_id=game_id, target_name=target_name)
                     
                 try:
-                    # Keep synthesized audio for career_flight, played_with and this_and_that unless explicitly disabled
-                    strip_audio = not youtube_audio and (game_id not in ("career_flight", "played_with", "this_and_that"))
+                    # Keep synthesized audio for career_flight, played_with, this_and_that, and linem_up unless explicitly disabled
+                    strip_audio = not youtube_audio and (game_id not in ("career_flight", "played_with", "this_and_that", "linem_up"))
                     yt_video_path = prepare_youtube_video(video_path, strip_audio=strip_audio)
                     if yt_video_path != video_path:
                         print(f"🔇 [YouTube Shorts] Preparing audio-free video for upload: {os.path.basename(yt_video_path)}")
@@ -911,10 +992,11 @@ def main():
         "--mode",
         type=str,
         default="auto",
-        choices=["auto", "career", "career_flight", "carousel", "short", "video", "daily", "midday", "morning", "evening", "night", "both", "all", "h2h", "played_with", "this_and_that"],
-        help="Publishing mode: auto (time-based), career_flight (10:00 AM local), carousel (H2H 10:30 UTC), short (Video 17:00 UTC), played_with, this_and_that, or all"
+        choices=["auto", "career", "career_flight", "carousel", "short", "video", "daily", "midday", "morning", "evening", "night", "both", "all", "h2h", "played_with", "this_and_that", "linem_up"],
+        help="Publishing mode: auto (time-based), career_flight (10:00 AM local), carousel (H2H 10:30 UTC), short (Video 17:00 UTC), played_with, this_and_that, linem_up, or all"
     )
     parser.add_argument("--this-and-that", dest="this_and_that_flag", action="store_true", help="Shortcut for --mode this_and_that (This & That 3D stadium riddle short)")
+    parser.add_argument("--linem-up", dest="linem_up_flag", action="store_true", help="Shortcut for --mode linem_up (Lin'em Up avatar comparison short)")
     parser.add_argument("--career-flight", "--career", dest="career_flag", action="store_true", help="Shortcut for --mode career_flight (10:00 AM local / 07:00 UTC Career Flight Short)")
     parser.add_argument("--played-with", dest="played_with_flag", action="store_true", help="Shortcut for --game played_with (Played With 5-tier teammate clue short)")
     parser.add_argument("--morning", dest="morning_flag", action="store_true", help="Shortcut for --mode morning (10:00 AM local Career Flight)")
@@ -951,6 +1033,9 @@ def main():
     if args.this_and_that_flag:
         mode = "this_and_that"
         selected_game = "this_and_that"
+    if args.linem_up_flag:
+        mode = "linem_up"
+        selected_game = "linem_up"
     if args.carousel_only or args.h2h_carousel:
         mode = "carousel"
     elif args.career_flag:

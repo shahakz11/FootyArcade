@@ -103,7 +103,8 @@ def build_instagram_caption(game_id="top_transfers", target_name="", matchday_co
         "player_chain": "Can you complete this teammate chain? ⚽",
         "club_connect": "Can you guess which team all of these players transferred to? ⚽",
         "top_scorers": f"Who scored the most goals in {target_name or 'this season'}? ⚽",
-        "passport_fc": f"Can you complete {target_name or 'today'}'s club passport? ✈️"
+        "passport_fc": f"Can you complete {target_name or 'today'}'s club passport? ✈️",
+        "linem_up": f"⚔️ {target_name or 'Iconic Match'} — Who was BETTER in their prime? 8 Starter Battles!"
     }
     base_hook = game_hooks.get(game_id, "Daily Football Quiz Challenge! ⚽")
 
@@ -120,6 +121,7 @@ def build_instagram_caption(game_id="top_transfers", target_name="", matchday_co
         "top_transfers": "👇 DROP YOUR GUESS FOR NUMBER ONE IN THE COMMENTS! (No Google allowed 😉)",
         "transfer_destination": "👇 DROP THE MYSTERY CLUB IN THE COMMENTS BEFORE IT LOOPS!",
         "career_flight": "👇 RATE HIS CAREER FROM 1 TO 10 IN THE COMMENTS!",
+        "linem_up": "👇 IF YOU DISAGREE WITH ANY OF MARCO'S PICKS, DROP A COMMENT BELOW!",
     }.get(game_id, "👇 DROP YOUR ANSWER IN THE COMMENTS BEFORE IT LOOPS!")
 
     caption = (
