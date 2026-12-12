@@ -15,6 +15,27 @@ global.localStorage = {
     clear: () => { Object.keys(mockStorage).forEach(k => delete mockStorage[k]); }
 };
 
+// Mock sessionStorage
+const mockSessionStorage = {};
+global.sessionStorage = {
+    getItem: (k) => mockSessionStorage[k] || null,
+    setItem: (k, v) => { mockSessionStorage[k] = String(v); },
+    removeItem: (k) => { delete mockSessionStorage[k]; },
+    clear: () => { Object.keys(mockSessionStorage).forEach(k => delete mockSessionStorage[k]); }
+};
+
+// Mock fetch
+const fetchCalls = [];
+global.fetch = function(url, opts) {
+    fetchCalls.push({ url, opts });
+    const bodyStr = JSON.stringify({ status: 'success', valid: false, explanation: 'Not found' });
+    return Promise.resolve({
+        ok: true,
+        text: () => Promise.resolve(bodyStr),
+        json: () => Promise.resolve(JSON.parse(bodyStr))
+    });
+};
+
 // Mock DOM
 function createMockElement(tag, id = '', className = '') {
     const el = {
@@ -23,6 +44,8 @@ function createMockElement(tag, id = '', className = '') {
         className,
         innerHTML: '',
         style: {},
+        dataset: {},
+        classList: { add: () => {}, remove: () => {}, contains: () => false },
         attributes: {},
         listeners: {},
         children: [],
@@ -94,9 +117,22 @@ global.document = {
     addEventListener: () => {}
 };
 
+const windowListeners = {};
 global.window = {
-    location: { pathname: '/index.html' },
-    addEventListener: () => {}
+    location: {
+        pathname: '/index.html',
+        hostname: 'playmaker.best',
+        href: 'https://playmaker.best/index.html',
+        search: ''
+    },
+    addEventListener: (event, handler) => {
+        if (!windowListeners[event]) windowListeners[event] = [];
+        windowListeners[event].push(handler);
+    },
+    dispatchEvent: (event, payload) => {
+        (windowListeners[event] || []).forEach(h => h(payload));
+    },
+    fetch: global.fetch
 };
 
 // Mock dataLayer & gtag
@@ -197,8 +233,8 @@ assert.ok(termsHtml.includes("gtag('consent', 'default'"), 'terms.html must incl
 assert.ok(termsHtml.includes('data-action="open-cookie-settings"'), 'terms.html footer must have cookie settings link');
 console.log('✓ Test 6 Passed: Main static pages contain Consent Mode v2 default setup & footer triggers');
 
-// Test 7: Verify all 7 compiled daily games in English and Spanish contain Consent Mode v2
-const games = ['top_transfers', 'top_scorers', 'club_connect', 'transfer_destination', 'player_chain', 'played_with', 'passport_fc'];
+// Test 7: Verify all compiled daily games in English and Spanish contain Consent Mode v2
+const games = ['top_transfers', 'top_scorers', 'club_connect', 'transfer_destination', 'player_chain', 'played_with', 'passport_fc', 'linem_up', 'this_and_that', 'anyone_but'];
 for (const g of games) {
     const enGameHtml = fs.readFileSync(path.join(__dirname, `../games/${g}.html`), 'utf8');
     const esGameHtml = fs.readFileSync(path.join(__dirname, `../es/games/${g}.html`), 'utf8');
@@ -209,6 +245,86 @@ for (const g of games) {
     assert.ok(esGameHtml.includes("gtag('consent', 'default'"), `es/games/${g}.html must include consent default`);
     assert.ok(esGameHtml.includes('data-action="open-cookie-settings"'), `es/games/${g}.html must include cookie settings link`);
 }
-console.log('✓ Test 7 Passed: All 7 daily games across EN and ES contain Consent Mode v2 & footer trigger');
+console.log('✓ Test 7 Passed: All daily games across EN and ES contain Consent Mode v2 & footer trigger');
 
-console.log('\n🎉 ALL 7 GDPR COOKIE CONSENT & GOOGLE CONSENT MODE V2 TESTS PASSED!\n');
+// Test 8: Secondary pages (marketing.html, 404.html) contain Consent Mode v2, footy-ui.js, and Cookie Preferences link
+for (const page of ['marketing.html', '404.html']) {
+    const html = fs.readFileSync(path.join(__dirname, `../${page}`), 'utf8');
+    assert.ok(html.includes("gtag('consent', 'default'"), `${page} must include Consent Mode v2 default`);
+    assert.ok(html.includes("'analytics_storage': 'denied'"), `${page} must default analytics_storage to denied`);
+    assert.ok(html.includes('games/footy-ui.js'), `${page} must load games/footy-ui.js`);
+    assert.ok(html.includes('data-action="open-cookie-settings"'), `${page} must expose Cookie Preferences trigger`);
+}
+console.log('✓ Test 8 Passed: marketing.html and 404.html include Consent Mode v2, footy-ui.js, and Cookie Preferences link');
+
+// Test 9: Strict consent gate blocks trackEvent, visitor/session IDs, and exception logging before consent and when denied
+localStorage.clear();
+sessionStorage.clear();
+fetchCalls.length = 0;
+gtagCalls.length = 0;
+
+FootyUI.trackEvent('page_view');
+assert.strictEqual(fetchCalls.length, 0, 'trackEvent must not POST when consent is unset');
+assert.strictEqual(gtagCalls.length, 0, 'trackEvent must not call gtag when consent is unset');
+assert.strictEqual(FootyUI.getVisitorId(), null, 'getVisitorId must return null when consent is unset');
+assert.strictEqual(FootyUI.getSessionId(), null, 'getSessionId must return null when consent is unset');
+assert.strictEqual(localStorage.getItem('footy_visitor_id'), null, 'footy_visitor_id must not be written before consent');
+assert.strictEqual(sessionStorage.getItem('footy_session_id'), null, 'footy_session_id must not be written before consent');
+
+// Error / unhandledrejection listeners must not fire gtag when consent is unset
+window.dispatchEvent('error', { message: 'boom', filename: 'app.js', lineno: 10 });
+window.dispatchEvent('unhandledrejection', { reason: new Error('reject') });
+assert.strictEqual(gtagCalls.length, 0, 'error/unhandledrejection must not call gtag when consent is unset');
+
+// Grant consent -> IDs created, trackEvent and error listeners enabled
+FootyUI.FootyConsent.setConsent('granted');
+const vid = FootyUI.getVisitorId();
+const sid = FootyUI.getSessionId();
+assert.ok(vid && localStorage.getItem('footy_visitor_id') === vid, 'getVisitorId should persist ID when granted');
+assert.ok(sid && sessionStorage.getItem('footy_session_id') === sid, 'getSessionId should persist ID when granted');
+assert.ok(fetchCalls.length > 0, 'setConsent("granted") should allow event dispatch');
+
+gtagCalls.length = 0;
+window.dispatchEvent('error', { message: 'boom', filename: 'app.js', lineno: 10 });
+window.dispatchEvent('unhandledrejection', { reason: new Error('reject') });
+assert.strictEqual(gtagCalls.filter(c => c[0] === 'event' && c[1] === 'exception').length, 2, 'error listeners should log exceptions when granted');
+
+// Revoke / decline consent -> clears IDs and sends zero webhook events
+fetchCalls.length = 0;
+gtagCalls.length = 0;
+FootyUI.FootyConsent.setConsent('denied');
+assert.strictEqual(fetchCalls.length, 0, 'setConsent("denied") must send zero webhook requests');
+assert.strictEqual(gtagCalls.filter(c => c[0] === 'event').length, 0, 'setConsent("denied") must send zero gtag events');
+assert.strictEqual(localStorage.getItem('footy_visitor_id'), null, 'setConsent("denied") must delete footy_visitor_id');
+assert.strictEqual(sessionStorage.getItem('footy_session_id'), null, 'setConsent("denied") must delete footy_session_id');
+assert.strictEqual(localStorage.getItem('playmaker_cookie_consent'), 'denied', 'playmaker_cookie_consent must be kept as strictly necessary');
+
+FootyUI.trackEvent('guess', { guess: 'Messi' });
+assert.strictEqual(fetchCalls.length, 0, 'trackEvent must remain blocked when denied');
+assert.strictEqual(FootyUI.getVisitorId(), null, 'getVisitorId must return null when denied');
+assert.strictEqual(FootyUI.getSessionId(), null, 'getSessionId must return null when denied');
+
+gtagCalls.length = 0;
+window.dispatchEvent('error', { message: 'boom', filename: 'app.js', lineno: 10 });
+assert.strictEqual(gtagCalls.length, 0, 'error listener must not call gtag when denied');
+console.log('✓ Test 9 Passed: Strict consent gate blocks telemetry, ID storage, and error logging when unset or denied');
+
+// Test 10: VAR appeal payload omits visitorId and sessionId when consent is denied
+fetchCalls.length = 0;
+FootyUI.startVarReview({
+    gameId: 'top_transfers',
+    puzzleNum: 1,
+    guess: 'Lionel Messi',
+    theme: 'Barcelona',
+    context: 'Top signings'
+});
+const varPost = fetchCalls.find(c => c.opts && c.opts.method === 'POST');
+assert.ok(varPost, 'VAR review should still POST when consent is denied');
+const varBody = JSON.parse(varPost.opts.body);
+assert.strictEqual(varBody.type, 'var_check');
+assert.strictEqual('visitorId' in varBody, false, 'var_check payload must omit visitorId when denied');
+assert.strictEqual('sessionId' in varBody, false, 'var_check payload must omit sessionId when denied');
+console.log('✓ Test 10 Passed: VAR appeal succeeds without visitorId/sessionId when consent is denied');
+
+console.log('\n🎉 ALL 10 GDPR COOKIE CONSENT & GOOGLE CONSENT MODE V2 TESTS PASSED!\n');
+setImmediate(() => process.exit(0));
