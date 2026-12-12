@@ -9,7 +9,6 @@ Connects to:
 """
 
 import os
-import sys
 import json
 import glob
 import pickle

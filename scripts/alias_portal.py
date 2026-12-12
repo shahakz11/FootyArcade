@@ -22,15 +22,9 @@ if ROOT_DIR not in sys.path:
 from scripts.alias_utils import (
     load_aliases_config,
     save_aliases_config,
-    get_club_alias_map,
-    get_player_alias_map,
-    get_hidden_clubs,
-    get_hidden_players,
     get_config_path,
     normalize_search_text,
-    separate_alias,
-    filter_and_canonicalize_clubs,
-    filter_and_canonicalize_players
+    separate_alias
 )
 
 app = Flask(__name__)

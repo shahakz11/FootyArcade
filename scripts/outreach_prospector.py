@@ -10,11 +10,10 @@ into the Google Sheet outreach tabs.
 import sys
 import re
 import json
-import csv
 import urllib.request
 import urllib.parse
 from html.parser import HTMLParser
-from typing import Dict, List, Optional, Set
+from typing import Dict, Optional, Set
 
 try:
     import dns.resolver

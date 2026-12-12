@@ -501,7 +501,6 @@ async def process_all_games(
             slot_info = target_slots[i]
             publish_at = slot_info["iso"]
             timing_label = slot_info["label"]
-            sched_utc_dt = slot_info["dt"]
 
             print("\n" + "-" * 68)
             print(f"🎬 [{i+1}/{len(games_to_run)}] Processing: {game_name} ({game_id})")
@@ -677,7 +676,6 @@ async def process_all_games(
                         game_day = max(1, (op_date - launch_date).days + 1)
                     row = df[df["game_day"] == game_day].iloc[0] if len(df[df["game_day"] == game_day]) > 0 else df.iloc[0]
                     target_name = f"{row['statement_a']} & {row['statement_b']}"
-                    total_ans = int(row.get("total_answers", 8))
 
                     custom_yt_title = f"Name ONE player for {row['statement_a']} & {row['statement_b']} ⚽️ #Shorts"
                     custom_yt_desc = (

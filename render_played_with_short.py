@@ -19,7 +19,7 @@ import argparse
 import datetime
 import tempfile
 import subprocess
-from typing import Optional, List, Dict, Union, Any
+from typing import Optional, Dict, Any
 
 import numpy as np
 import cv2

@@ -7,7 +7,6 @@ import json
 import fcntl
 import tempfile
 import argparse
-import datetime
 import cv2
 import numpy as np
 from playwright.async_api import async_playwright
@@ -268,7 +267,6 @@ async def record_short_video(game_id="top_transfers", day_offset=0, fast_mode=Fa
 
             frames = []
             audio_events = []
-            voice_events = []
         
             def add_frame(png_bytes):
                 nparr = np.frombuffer(png_bytes, np.uint8)

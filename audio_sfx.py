@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 import os
-import math
 import subprocess
 import numpy as np
 import scipy.io.wavfile as wavfile

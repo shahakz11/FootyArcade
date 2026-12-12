@@ -11,7 +11,6 @@ import os
 import re
 import json
 import csv
-import random
 from collections import defaultdict
 from datetime import datetime
 import pandas as pd
@@ -826,11 +825,6 @@ def generate_puzzles(p_clubs, player_metadata, club_to_entities, entity_name, to
         except Exception as e:
             print(f"Notice: Could not load canonical schedule from {canonical_csv}: {e}")
 
-    SPECIFIC_CHAINS = {
-        53: ("Ederson", ["Manchester City", "Benfica", "Rio Ave"]),
-        83: ("João Pedro", ["Chelsea", "Watford", "Brighton & Hove Albion"]),
-        127: ("Edin Džeko", ["Manchester City", "Inter", "Roma", "Wolfsburg"]),
-    }
     NAME_ALIASES = {
         "Edin Dzeko": "Edin Džeko",
     }

@@ -9,8 +9,6 @@ Guarantees unique, non-repeating B-roll videos across daily runs.
 
 import os
 import sys
-import glob
-import math
 import json
 import random
 import argparse
@@ -26,7 +24,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BASE_DIR)
 
 from scripts.broll_manager import select_broll_clip
-from scripts.audio_manager import select_audio_track, get_track_display_name
+from scripts.audio_manager import select_audio_track
 
 try:
     import imageio_ffmpeg

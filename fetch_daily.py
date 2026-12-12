@@ -36,7 +36,6 @@ from scripts.alias_utils import (
     get_club_alias_map,
     filter_and_canonicalize_clubs,
     filter_and_canonicalize_players,
-    filter_hidden_players,
     clean_career_transfers
 )
 

@@ -6,7 +6,6 @@ B-roll clips into assets/broll/ for automatic video generation.
 """
 
 import os
-import sys
 import glob
 import argparse
 import subprocess

@@ -5,7 +5,6 @@ so that GitHub Actions workflows (Daily Shorts & Reels Auto-Publisher) always st
 """
 
 import os
-import sys
 import json
 import base64
 import subprocess

@@ -37,7 +37,6 @@ def main():
     dc_dir = os.path.expanduser('~/.cache/kagglehub/datasets/davidcariboo/player-scores/versions')
     player_files = sorted(glob.glob(dc_dir + '/**/players.csv', recursive=True))
     transfer_files = sorted(glob.glob(dc_dir + '/**/transfers.csv', recursive=True))
-    club_files = sorted(glob.glob(dc_dir + '/**/clubs.csv', recursive=True))
 
     market_val_by_norm = {}
     market_val_by_exact = {}

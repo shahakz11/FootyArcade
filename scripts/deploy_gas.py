@@ -20,7 +20,6 @@ import shutil
 import subprocess
 import argparse
 import urllib.request
-import json
 from datetime import datetime, timezone
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

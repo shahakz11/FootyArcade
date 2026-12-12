@@ -25,7 +25,7 @@ import subprocess
 import numpy as np
 import cv2
 import pandas as pd
-from PIL import Image, ImageDraw, ImageFont, ImageFilter
+from PIL import Image, ImageDraw, ImageFont
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BASE_DIR)
@@ -654,7 +654,6 @@ def render_flight_frame(frame_idx, timeline, puzzle_data, globe_renderer, airpla
         is_outro = True
         active_leg_idx = num_legs - 1
         leg_progress = 1.0
-        last_loc = legs[-1]["to_loc"]
         cam_lat = 45.0
         cam_lon = 5.0
         cam_R = DEFAULT_GLOBE_R - 60.0

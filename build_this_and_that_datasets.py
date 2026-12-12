@@ -28,7 +28,6 @@ import json
 import csv
 import re
 import random
-import pickle
 import unicodedata
 from collections import defaultdict
 from itertools import combinations
@@ -887,7 +886,6 @@ def write_csv(puzzles, output_path):
             # Build detail list
             details = []
             for name in p["answer_names"]:
-                pi = {}
                 if "player_info" in dir(p):
                     pass
                 details.append({"name": name})

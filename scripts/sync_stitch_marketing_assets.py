@@ -6,7 +6,6 @@ WhatsApp previews (<300KB), Twitter cards, Apple touch icons, and PWA favicons.
 """
 
 import os
-import sys
 import urllib.request
 import io
 from PIL import Image
