@@ -231,6 +231,98 @@
         let activeIndex = -1;
         let currentItems = [];
         let selectedItem = null;
+        let statusTimer = null;
+
+        function removeAttr(el, name) {
+            if (el && typeof el.removeAttribute === 'function') {
+                el.removeAttribute(name);
+            } else if (el && typeof el.setAttribute === 'function') {
+                el.setAttribute(name, '');
+            }
+        }
+
+        function i18nText(key, params, fallback) {
+            if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function') {
+                const translated = FootyI18n.t(key, params);
+                if (translated && translated !== key) return translated;
+            }
+            if (params && typeof params === 'object') {
+                return Object.keys(params).reduce(
+                    (str, k) => str.replace(new RegExp('\\{' + k + '\\}', 'g'), String(params[k])),
+                    fallback
+                );
+            }
+            return fallback;
+        }
+
+        const placeholderText = (typeof input.getAttribute === 'function' ? input.getAttribute('placeholder') : null) || input.placeholder || '';
+        const isClubDropdown = cfg.entityType === 'club' || /\bclub\b/i.test(placeholderText);
+
+        // WAI-ARIA 1.2 editable combobox with list autocomplete
+        input.setAttribute('role', 'combobox');
+        input.setAttribute('aria-autocomplete', 'list');
+        input.setAttribute('aria-expanded', 'false');
+        input.setAttribute('aria-controls', cfg.listId);
+
+        // ARIA14 fallback: only set aria-label from placeholder when no programmatic label exists
+        const existingAriaLabel = typeof input.getAttribute === 'function' ? input.getAttribute('aria-label') : null;
+        const existingAriaLabelledBy = typeof input.getAttribute === 'function' ? input.getAttribute('aria-labelledby') : null;
+        let hasProgrammaticLabel = !!(existingAriaLabel || existingAriaLabelledBy);
+        if (!hasProgrammaticLabel && typeof document.querySelector === 'function') {
+            try {
+                const assocLabel = document.querySelector(`label[for="${cfg.inputId}"]`);
+                if (assocLabel && String(assocLabel.tagName || '').toLowerCase() === 'label') {
+                    hasProgrammaticLabel = true;
+                }
+            } catch (e) {}
+        }
+        if (!hasProgrammaticLabel) {
+            const fallbackName = placeholderText.replace(/\.+$/, '').trim() || (isClubDropdown ? i18nText('label_guess_club', null, 'Guess club') : i18nText('label_guess_player', null, 'Guess player'));
+            input.setAttribute('aria-label', fallbackName);
+        }
+
+        // Listbox role & accessible name
+        list.setAttribute('role', 'listbox');
+        if (!(typeof list.getAttribute === 'function' && list.getAttribute('aria-label'))) {
+            const listboxLabel = cfg.listboxLabel || (isClubDropdown
+                ? i18nText('listbox_matching_clubs', null, 'Matching clubs')
+                : i18nText('listbox_matching_players', null, 'Matching players'));
+            list.setAttribute('aria-label', listboxLabel);
+        }
+
+        // Visually hidden polite status live region for debounced match-count announcements
+        const statusId = `${cfg.listId}-status`;
+        let statusEl = document.getElementById(statusId);
+        if (!statusEl || String(statusEl.getAttribute?.('role') || '') !== 'status') {
+            statusEl = document.createElement('div');
+            statusEl.id = statusId;
+            statusEl.className = 'fa-sr-only';
+            statusEl.setAttribute('role', 'status');
+            statusEl.setAttribute('aria-live', 'polite');
+            statusEl.setAttribute('aria-atomic', 'true');
+            if (list.parentNode && typeof list.parentNode.appendChild === 'function') {
+                list.parentNode.appendChild(statusEl);
+            } else if (document.body && typeof document.body.appendChild === 'function') {
+                document.body.appendChild(statusEl);
+            }
+        }
+
+        function announceStatus(message) {
+            clearTimeout(statusTimer);
+            if (!statusEl) return;
+            statusTimer = setTimeout(() => {
+                statusEl.textContent = message;
+            }, 250);
+        }
+
+        function closeList(clearItems) {
+            list.classList.add('hidden');
+            input.setAttribute('aria-expanded', 'false');
+            removeAttr(input, 'aria-activedescendant');
+            activeIndex = -1;
+            if (clearItems) currentItems = [];
+            clearTimeout(statusTimer);
+        }
 
         function indexItem(item) {
             if (item && item._faIndexed) return item;
@@ -418,9 +510,18 @@
             list.innerHTML = '';
             activeIndex = -1;
             currentItems = items;
+            removeAttr(input, 'aria-activedescendant');
 
             if (!items.length) {
-                list.classList.add('hidden');
+                closeList(false);
+                if (input.value && input.value.trim()) {
+                    const noMatchMsg = isClubDropdown
+                        ? i18nText('no_matches_club', null, 'No matching clubs found')
+                        : i18nText('no_matches', null, 'No matching players found');
+                    announceStatus(noMatchMsg);
+                } else if (statusEl) {
+                    statusEl.textContent = '';
+                }
                 return;
             }
 
@@ -428,6 +529,8 @@
                 const row = document.createElement('div');
                 row.className = 'fa-dropdown-row';
                 row.id = `${cfg.listId}-row-${idx}`;
+                row.setAttribute('role', 'option');
+                row.setAttribute('aria-selected', 'false');
 
                 const itemLabel = getItemLabel(item);
                 const label = document.createElement('span');
@@ -460,21 +563,34 @@
 
 
             list.classList.remove('hidden');
+            input.setAttribute('aria-expanded', 'true');
+            const countMsg = items.length === 1
+                ? i18nText('results_available_one', null, '1 result available')
+                : i18nText('results_available_many', { count: items.length }, `${items.length} results available`);
+            announceStatus(countMsg);
         }
 
         function highlight(idx) {
             currentItems.forEach((_, i) => {
                 const row = document.getElementById(`${cfg.listId}-row-${i}`);
                 if (!row) return;
-                row.classList.toggle('fa-active', i === idx);
-                if (i === idx) row.scrollIntoView({ block: 'nearest' });
+                const isActive = (i === idx);
+                row.classList.toggle('fa-active', isActive);
+                row.setAttribute('aria-selected', isActive ? 'true' : 'false');
+                if (isActive) row.scrollIntoView({ block: 'nearest' });
             });
+            if (idx >= 0 && idx < currentItems.length) {
+                input.setAttribute('aria-activedescendant', `${cfg.listId}-row-${idx}`);
+            } else {
+                removeAttr(input, 'aria-activedescendant');
+            }
         }
 
         function select(item) {
             selectedItem = item;
             input.value = getItemLabel(item);
-            list.classList.add('hidden');
+            closeList(false);
+            if (statusEl) statusEl.textContent = '';
             document.getElementById('error-message')?.classList.add('hidden');
             input.focus();
             if (cfg.onSelect) cfg.onSelect(item);
@@ -493,7 +609,8 @@
         this.reset = () => {
             input.value = '';
             selectedItem = null;
-            list.classList.add('hidden');
+            closeList(true);
+            if (statusEl) statusEl.textContent = '';
         };
 
         // Debounce helper
@@ -503,7 +620,11 @@
             selectedItem = null; // typing invalidates a previous selection
             debounceTimer = setTimeout(() => {
                 const q = input.value.trim();
-                if (!q) { list.classList.add('hidden'); currentItems = []; return; }
+                if (!q) {
+                    closeList(true);
+                    if (statusEl) statusEl.textContent = '';
+                    return;
+                }
                 const matches = searchAndRank(cfg.data, q).slice(0, maxResults);
                 renderList(matches);
             }, 20);
@@ -533,7 +654,8 @@
                     select(currentItems[0]);
                 }
             } else if (e.key === 'Escape') {
-                list.classList.add('hidden');
+                e.preventDefault();
+                closeList(false);
             }
         });
 
@@ -560,8 +682,10 @@
         this.getCurrentItems = () => currentItems;
 
         document.addEventListener('click', (e) => {
-            if (!input.contains(e.target) && !list.contains(e.target)) {
-                list.classList.add('hidden');
+            const insideInput = typeof input.contains === 'function' && input.contains(e.target);
+            const insideList = typeof list.contains === 'function' && list.contains(e.target);
+            if (!insideInput && !insideList) {
+                closeList(false);
             }
         });
     }
@@ -2750,15 +2874,15 @@
         modal.id = 'fa-feedback-modal';
         modal.innerHTML = `
             <div class="fa-feedback-modal-card">
-                <button id="fa-feedback-close" class="absolute top-4 right-4 text-on-surface-variant hover:text-white transition-colors" type="button">
-                    <span class="material-symbols-outlined text-2xl">close</span>
+                <button id="fa-feedback-close" aria-label="${isEs ? 'Cerrar' : 'Close'}" class="absolute top-4 right-4 text-on-surface-variant hover:text-white transition-colors" type="button">
+                    <span class="material-symbols-outlined text-2xl" aria-hidden="true">close</span>
                 </button>
                 <h4 class="font-headline text-2xl text-accent uppercase italic tracking-wide mb-2">${isEs ? 'ENVIAR COMENTARIOS' : 'SEND FEEDBACK'}</h4>
                 <p class="text-on-surface-variant text-xs mb-4">${isEs ? '¿Tienes una sugerencia o encontraste un error? ¡Cuéntanos!' : 'Have a bug report or a suggestion? Let us know!'}</p>
                 
                 <form id="fa-feedback-form" class="space-y-4 text-left">
                     <div>
-                        <label class="block text-[10px] font-mono uppercase tracking-widest text-on-surface-variant mb-1.5">${isEs ? 'Categoría' : 'Category'}</label>
+                        <label for="fa-feedback-category" class="block text-[10px] font-mono uppercase tracking-widest text-on-surface-variant mb-1.5">${isEs ? 'Categoría' : 'Category'}</label>
                         <select id="fa-feedback-category" class="fa-feedback-input" style="color-scheme: dark;" required>
                             <option value="Suggestion">${isEs ? 'Sugerencia' : 'Suggestion'}</option>
                             <option value="Bug Report">${isEs ? 'Reporte de Error' : 'Bug Report'}</option>
@@ -2768,12 +2892,12 @@
                     </div>
                     
                     <div>
-                        <label class="block text-[10px] font-mono uppercase tracking-widest text-on-surface-variant mb-1.5">${isEs ? 'Tu Mensaje' : 'Your Message'}</label>
+                        <label for="fa-feedback-message" class="block text-[10px] font-mono uppercase tracking-widest text-on-surface-variant mb-1.5">${isEs ? 'Tu Mensaje' : 'Your Message'}</label>
                         <textarea id="fa-feedback-message" rows="4" class="fa-feedback-input" placeholder="${isEs ? '¿Qué te gustaría decirnos?...' : "What's on your mind?..."}" required></textarea>
                     </div>
                     
                     <div>
-                        <label class="block text-[10px] font-mono uppercase tracking-widest text-on-surface-variant mb-1.5">${isEs ? 'Correo Electrónico (Opcional)' : 'Email (Optional)'}</label>
+                        <label for="fa-feedback-email" class="block text-[10px] font-mono uppercase tracking-widest text-on-surface-variant mb-1.5">${isEs ? 'Correo Electrónico (Opcional)' : 'Email (Optional)'}</label>
                         <input type="email" id="fa-feedback-email" class="fa-feedback-input" placeholder="your@email.com">
                     </div>
                     

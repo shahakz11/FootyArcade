@@ -91,6 +91,13 @@
             placeholder_player: 'Type and select player name...',
             placeholder_club: 'Type and select club name...',
             placeholder_general: 'Search name...',
+            label_guess_player: 'Guess player',
+            label_guess_club: 'Guess club',
+            listbox_matching_players: 'Matching players',
+            listbox_matching_clubs: 'Matching clubs',
+            listbox_matching_options: 'Matching options',
+            results_available_one: '1 result available',
+            results_available_many: '{count} results available',
             no_matches: 'No matching players found',
             no_matches_club: 'No matching clubs found',
 
@@ -228,6 +235,13 @@
             placeholder_player: 'Escribe y selecciona el nombre del jugador...',
             placeholder_club: 'Escribe y selecciona el nombre del club...',
             placeholder_general: 'Buscar nombre...',
+            label_guess_player: 'Adivinar jugador',
+            label_guess_club: 'Adivinar club',
+            listbox_matching_players: 'Jugadores coincidentes',
+            listbox_matching_clubs: 'Clubes coincidentes',
+            listbox_matching_options: 'Opciones coincidentes',
+            results_available_one: '1 resultado disponible',
+            results_available_many: '{count} resultados disponibles',
             no_matches: 'No se encontraron jugadores coincidentes',
             no_matches_club: 'No se encontraron clubes coincidentes',
 
@@ -630,10 +644,33 @@
         `;
     }
 
+    function applyTranslations(root) {
+        if (typeof document === 'undefined') return;
+        const scope = root || document;
+        if (typeof scope.querySelectorAll !== 'function') return;
+        const lang = getLang();
+        const dict = TRANSLATIONS[lang] || TRANSLATIONS.en;
+        scope.querySelectorAll('[data-i18n]').forEach(el => {
+            const key = el.getAttribute('data-i18n');
+            if (key && dict[key] !== undefined) {
+                el.textContent = dict[key];
+            }
+        });
+    }
+
+    if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', () => applyTranslations(document));
+        } else {
+            applyTranslations(document);
+        }
+    }
+
     global.FootyI18n = {
         getLang,
         setLang,
         t,
+        applyTranslations,
         getCounterpartUrl,
         switchLanguage,
         renderLanguageSwitcher,

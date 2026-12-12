@@ -406,7 +406,9 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time):
         ('>Instant Win:</strong>', '>Victoria Directa:</strong>'),
         ('Guess this mystery player at <em>any</em> stage to win instantly!', '¡Adivina al jugador misterioso en <em>cualquier</em> paso para ganar directamente!'),
 
-        # Placeholders
+        # Placeholders & Labels
+        ('>Guess player</label>', '>Adivinar jugador</label>'),
+        ('>Guess club</label>', '>Adivinar club</label>'),
         ('placeholder="Type and select player name..."', 'placeholder="Escribe y selecciona el nombre del jugador..."'),
         ('placeholder="Type and select club name..."', 'placeholder="Escribe y selecciona el nombre del club..."'),
         ('placeholder="Type and select club..."', 'placeholder="Escribe y selecciona el club..."'),
