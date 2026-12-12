@@ -1,0 +1,110 @@
+"""
+tests/test_var_retry_feedback_404.py — Unit tests for VAR retry, persistent wrong-guess
+Check VAR chips, CORS-readable feedback with inline retry, 404 root-relative paths and
+/es/ locale routing, this_and_that VAR rules, and 6-game syncPuzzleOverrides coverage.
+"""
+
+import os
+import re
+import unittest
+
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+class TestVarRetryFeedback404(unittest.TestCase):
+
+    def _read(self, rel_path):
+        with open(os.path.join(REPO_ROOT, rel_path), "r", encoding="utf-8") as f:
+            return f.read()
+
+    def test_var_error_modal_renders_retry_and_reinvokes_start_var_review(self):
+        content = self._read("games/footy-ui.js")
+        self.assertIn("VAR UNAVAILABLE", content)
+        self.assertIn("PAUSED • REPLAY", content)
+        self.assertIn("SIGNAL INTERRUPTED", content)
+        self.assertIn("TECHNICAL ERROR — TOKEN RESTORED", content)
+        self.assertIn("1 VAR TOKEN PRESERVED FOR RETRY", content)
+        self.assertIn('id="var-retry-btn"', content)
+        self.assertIn("RETRY VAR", content)
+        self.assertIn("modalBackdrop.remove();\n                            startVarReview(opts);", content)
+
+    def test_wrong_guesses_persists_var_appeal_and_renders_inline_button(self):
+        content = self._read("games/footy-ui.js")
+        self.assertIn("const varAppeals = new Map();", content)
+        self.assertIn("this.setVarAppeal =", content)
+        self.assertIn("this.refreshVarButtons =", content)
+        self.assertIn("fa-wrong-var-btn", content)
+        self.assertIn("registerWrongGuessVarAppeal", content)
+        self.assertIn("refreshAllWrongGuessVarButtons()", content)
+
+    def test_feedback_uses_cors_text_plain_and_handles_errors_inline(self):
+        content = self._read("games/footy-ui.js")
+        start = content.index("function initFeedbackSystem()")
+        end = content.index("// Auto game start detection", start)
+        feedback_block = content[start:end]
+
+        self.assertNotIn("mode: 'no-cors'", feedback_block)
+        self.assertNotIn("'Content-Type': 'application/json'", feedback_block)
+        self.assertIn("'Content-Type': 'text/plain;charset=utf-8'", feedback_block)
+        self.assertIn("data.status !== 'success'", feedback_block)
+        self.assertIn('id="fa-feedback-error"', feedback_block)
+        self.assertIn('id="fa-feedback-retry"', feedback_block)
+        self.assertIn("showFeedbackError(", feedback_block)
+        # Ensure inputs are only cleared after checking status === 'success'
+        status_check_idx = feedback_block.index("data.status !== 'success'")
+        clear_msg_idx = feedback_block.index("modal.querySelector('#fa-feedback-message').value = ''")
+        self.assertGreater(clear_msg_idx, status_check_idx)
+
+    def test_404_uses_root_relative_paths_and_es_locale_routing(self):
+        content = self._read("404.html")
+        # Root-relative assets and scripts
+        for expected in [
+            'href="/favicon.ico"',
+            'href="/assets/favicon-32.png"',
+            'href="/assets/favicon-192.png"',
+            'href="/assets/favicon.png"',
+            'href="/assets/apple-touch-icon.png"',
+            'href="/games/footy-ui.css"',
+            'src="/assets/playmaker_header_logo.png"',
+            'href="/games/top_transfers.html"',
+            'href="/games/passport_fc.html"',
+            'href="/privacy.html"',
+            'href="/terms.html"',
+            'src="/games/footy-i18n.js"',
+            'src="/games/footy-ui.js"',
+        ]:
+            self.assertIn(expected, content, f"Missing root-relative reference {expected} in 404.html")
+
+        # No leftover relative asset/script/game links
+        self.assertIsNone(re.search(r'(?:href|src)="(?:assets|games|favicon\.ico|privacy\.html|terms\.html|index\.html)', content))
+
+        # Spanish /es/ routing logic
+        self.assertIn("pathname.indexOf('/es/') === 0", content)
+        self.assertIn("link.setAttribute('href', '/es/')", content)
+        self.assertIn("link.setAttribute('href', '/es' + basePath)", content)
+
+    def test_apps_script_has_explicit_this_and_that_var_rules(self):
+        content = self._read("google-apps-script.js")
+        self.assertIn("- For 'this_and_that':", content)
+        self.assertIn("Statement A AND Statement B", content)
+
+    def test_all_six_var_templates_call_sync_puzzle_overrides(self):
+        var_templates = [
+            "templates/top_transfers_template.html",
+            "templates/top_scorers_template.html",
+            "templates/player_chain_template.html",
+            "templates/passport_fc_template.html",
+            "templates/anyone_but_template.html",
+            "templates/this_and_that_template.html",
+        ]
+        for tmpl in var_templates:
+            content = self._read(tmpl)
+            self.assertIn(
+                "FootyUI.syncPuzzleOverrides(",
+                content,
+                f"Expected FootyUI.syncPuzzleOverrides call in {tmpl}",
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()

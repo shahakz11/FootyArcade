@@ -2047,6 +2047,32 @@
         maxSuccess: 3        // Hard cap: max 3 successful reviews per game
     };
 
+    const activeWrongGuessesInstances = new Set();
+
+    function canAppealGuessWithVar(normGuess) {
+        if (!normGuess) return false;
+        return varState.tokens > 0 &&
+            varState.successfulUses < varState.maxSuccess &&
+            !varState.checkedPlayers.has(normGuess);
+    }
+
+    function refreshAllWrongGuessVarButtons() {
+        activeWrongGuessesInstances.forEach(inst => {
+            if (inst && typeof inst.refreshVarButtons === 'function') {
+                inst.refreshVarButtons();
+            }
+        });
+    }
+
+    function registerWrongGuessVarAppeal(opts) {
+        if (!opts || !opts.guess) return;
+        activeWrongGuessesInstances.forEach(inst => {
+            if (inst && typeof inst.setVarAppeal === 'function') {
+                inst.setVarAppeal(opts.guess, opts);
+            }
+        });
+    }
+
     /**
      * Shows a transient right/wrong answer feedback popup with optional VAR review button.
      * @param {object} opts
@@ -2076,7 +2102,12 @@
         const normGuess = opts.guess ? normalizeStr(opts.guess) : '';
         const alreadyChecked = normGuess && varState.checkedPlayers.has(normGuess);
         const hasToken = varState.tokens > 0 && varState.successfulUses < varState.maxSuccess;
-        const canShowVar = !opts.isCorrect && opts.canVar !== false && isVarSupportedGame && Boolean(opts.guess) && !alreadyChecked && hasToken;
+        const isVarEligibleGuess = !opts.isCorrect && opts.canVar !== false && isVarSupportedGame && Boolean(opts.guess);
+        const canShowVar = isVarEligibleGuess && !alreadyChecked && hasToken;
+
+        if (isVarEligibleGuess) {
+            registerWrongGuessVarAppeal(Object.assign({}, opts, { gameId }));
+        }
 
         const backdrop = document.createElement('div');
         backdrop.className = 'fa-feedback-backdrop';
@@ -2124,7 +2155,10 @@
             backdrop.style.opacity = '0';
             backdrop.style.transform = 'translate(-50%, -20px)';
             backdrop.style.transition = 'opacity 0.25s cubic-bezier(0.4, 0, 1, 1), transform 0.25s cubic-bezier(0.4, 0, 1, 1)';
-            setTimeout(() => { if (backdrop.parentNode) backdrop.remove(); }, 250);
+            setTimeout(() => {
+                if (backdrop.parentNode) backdrop.remove();
+                refreshAllWrongGuessVarButtons();
+            }, 250);
         }
 
         dismissTimer = setTimeout(dismiss, dismissDelay);
@@ -2169,6 +2203,7 @@
         varState.tokens = 0;
         // Mark this player as reviewed for this match (strictly 1 time per player per game)
         varState.checkedPlayers.add(normGuess);
+        refreshAllWrongGuessVarButtons();
 
         // Build Loading Modal DOM
         const modalBackdrop = document.createElement('div');
@@ -2185,7 +2220,7 @@
                         OFFICIAL VAR REVIEW
                     </span>
                 </div>
-                <span class="fa-var-badge">1 in review</span>
+                <span class="fa-var-badge" id="var-modal-badge">1 in review</span>
             </div>
 
             <div style="margin-bottom: 14px;">
@@ -2378,10 +2413,12 @@
 
         function renderDecision(result) {
             const titleEl = modalCard.querySelector('#var-modal-title');
+            const badgeEl = modalCard.querySelector('#var-modal-badge');
+            const monitorEl = modalCard.querySelector('#var-monitor');
             const statusTextEl = modalCard.querySelector('#var-status-text');
             const pulseBar = modalCard.querySelector('#var-pulse-bar');
             const actionCont = modalCard.querySelector('#var-action-container');
-            const dismissBtn = modalCard.querySelector('#var-dismiss-btn');
+            let dismissBtn = modalCard.querySelector('#var-dismiss-btn');
 
             if (statusTextEl) statusTextEl.dataset.done = 'true';
             if (pulseBar) pulseBar.style.display = 'none';
@@ -2400,6 +2437,7 @@
                 } else {
                     varState.tokens = 0; // Reached max 3 successful appeals
                 }
+                if (badgeEl) badgeEl.textContent = `${varState.tokens} left`;
 
                 const remainingCap = varState.maxSuccess - varState.successfulUses;
                 const tokenStatusNote = varState.tokens > 0 
@@ -2434,44 +2472,81 @@
                 if (opts.onVarAccepted) opts.onVarAccepted(result);
 
             } else if (result.isError) {
-                modalCard.classList.add('rejected');
+                modalCard.classList.add('var-error');
                 // Technical error — refund token and unmark player so they can retry
                 varState.tokens = 1;
                 varState.checkedPlayers.delete(normGuess);
+                if (badgeEl) badgeEl.textContent = '1 left';
 
                 if (titleEl) {
-                    titleEl.innerHTML = 'VAR UNAVAILABLE ⚠️';
-                    titleEl.style.color = '#ffcc00';
+                    titleEl.textContent = 'VAR UNAVAILABLE';
+                    titleEl.style.color = '#f59e0b';
+                    titleEl.style.fontStyle = 'italic';
+                    titleEl.style.textShadow = '0 0 14px rgba(245, 158, 11, 0.35)';
+                }
+
+                if (monitorEl) {
+                    monitorEl.innerHTML = `
+                        <div class="fa-var-scanlines"></div>
+                        <div class="fa-var-rec-badge" style="color: #a3a3a3;">
+                            <span class="fa-var-rec-dot" style="background: #f59e0b; animation: none;"></span>
+                            <span>PAUSED • REPLAY</span>
+                        </div>
+                        <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px 12px; z-index: 1;">
+                            <div style="width: 40px; height: 40px; border-radius: 9999px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.12); display: flex; align-items: center; justify-content: center; color: #9ca3af;">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                                    <path d="M6 5h4v14H6V5zm8 0h4v14h-4V5z"></path>
+                                </svg>
+                            </div>
+                            <span style="font-family: 'Space Grotesk', monospace; font-size: 0.65rem; font-weight: 700; letter-spacing: 0.12em; color: #737373; text-transform: uppercase;">
+                                SIGNAL INTERRUPTED
+                            </span>
+                        </div>
+                    `;
                 }
 
                 if (statusTextEl) {
                     statusTextEl.innerHTML = `
-                        <div style="background: rgba(255, 204, 0, 0.1); border: 1px solid rgba(255, 204, 0, 0.3); border-radius: 10px; padding: 12px; margin-top: 8px; text-align: left;">
-                            <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 6px;">
-                                <span class="material-symbols-outlined text-sm" style="color: #ffcc00;">warning</span>
-                                <span style="color: #ffcc00; font-weight: 700; font-size: 0.75rem; text-transform: uppercase;">TECHNICAL ERROR — TOKEN RESTORED</span>
+                        <div style="background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.4); border-radius: 12px; padding: 14px; margin-top: 8px; text-align: left;">
+                            <div style="font-family: 'Space Grotesk', monospace; color: #f59e0b; font-weight: 700; font-size: 0.75rem; letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 6px;">
+                                TECHNICAL ERROR — TOKEN RESTORED
                             </div>
-                            <p style="margin: 0 0 6px 0; color: #e5e2e1; font-size: 0.82rem; line-height: 1.4; font-family: system-ui, sans-serif;">
-                                ${result.reason || 'VAR review service temporary issue.'}
+                            <p style="margin: 0 0 8px 0; color: #d4d4d4; font-size: 0.82rem; line-height: 1.45; font-family: system-ui, sans-serif;">
+                                ${result.reason || 'VAR review server timed out. Your token has been restored.'}
                             </p>
-                            <div style="font-family: 'Space Grotesk', monospace; font-size: 0.68rem; font-weight: 700; color: #ffcc00; letter-spacing: 0.05em; text-transform: uppercase;">
-                                ✓ 1 VAR TOKEN PRESERVED FOR RETRY
+                            <div style="font-family: 'Space Grotesk', monospace; font-size: 0.68rem; font-weight: 700; color: #39ff14; letter-spacing: 0.05em; text-transform: uppercase;">
+                                1 VAR TOKEN PRESERVED FOR RETRY
                             </div>
                         </div>
                     `;
                 }
 
-                if (dismissBtn) {
-                    dismissBtn.textContent = 'CLOSE';
-                    dismissBtn.style.background = '#222';
-                    dismissBtn.style.color = '#fff';
-                    dismissBtn.style.border = '1px solid rgba(255,255,255,0.15)';
+                if (actionCont) {
+                    actionCont.innerHTML = `
+                        <div class="fa-var-actions-grid">
+                            <button id="var-retry-btn" class="fa-var-retry-btn" type="button">RETRY VAR</button>
+                            <button id="var-dismiss-btn" class="fa-var-close-btn" type="button">CLOSE</button>
+                        </div>
+                    `;
+                    const retryBtn = actionCont.querySelector('#var-retry-btn');
+                    dismissBtn = actionCont.querySelector('#var-dismiss-btn');
+                    if (retryBtn) {
+                        retryBtn.onclick = () => {
+                            if (!varModalClosed) {
+                                varModalClosed = true;
+                                FootyDialog.close(modalBackdrop);
+                            }
+                            modalBackdrop.remove();
+                            startVarReview(opts);
+                        };
+                    }
                 }
 
             } else {
                 modalCard.classList.add('rejected');
                 // If incorrect, DO NOT refund token!
                 varState.tokens = 0;
+                if (badgeEl) badgeEl.textContent = '0 left';
 
                 if (titleEl) {
                     titleEl.innerHTML = 'DECISION STANDS ❌';
@@ -2501,6 +2576,8 @@
 
                 if (opts.onVarRejected) opts.onVarRejected(result);
             }
+
+            refreshAllWrongGuessVarButtons();
 
             if (actionCont) actionCont.style.display = 'block';
             FootyDialog.setDismissible(modalBackdrop, true);
@@ -2776,6 +2853,46 @@
         }
 
         const shown = new Set();
+        const varAppeals = new Map();
+        const badgeElements = new Map();
+
+        function renderBadgeVarButton(badge, norm) {
+            if (!badge) return;
+            const existingBtn = typeof badge.querySelector === 'function' ? badge.querySelector('.fa-wrong-var-btn') : null;
+            const appealOpts = varAppeals.get(norm);
+            const eligible = Boolean(appealOpts) && canAppealGuessWithVar(norm);
+
+            if (!eligible) {
+                if (existingBtn && typeof existingBtn.remove === 'function') existingBtn.remove();
+                if (badge.classList) badge.classList.remove('has-var-action');
+                return;
+            }
+
+            if (badge.classList) badge.classList.add('has-var-action');
+            if (existingBtn) return;
+
+            const isEs = (typeof FootyI18n !== 'undefined' && FootyI18n.getLang() === 'es');
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'fa-wrong-var-btn';
+            btn.textContent = isEs ? 'Revisar VAR' : 'Check VAR';
+            if (typeof btn.setAttribute === 'function') {
+                btn.setAttribute('aria-label', isEs ? `Revisar VAR para ${appealOpts.guess}` : `Check VAR for ${appealOpts.guess}`);
+            }
+            if (typeof btn.addEventListener === 'function') {
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    document.querySelectorAll('.fa-feedback-backdrop').forEach(el => el.remove());
+                    const latestOpts = varAppeals.get(norm) || appealOpts;
+                    if (latestOpts) {
+                        startVarReview(latestOpts);
+                    }
+                });
+            }
+            if (typeof badge.appendChild === 'function') {
+                badge.appendChild(btn);
+            }
+        }
 
         this.has = (text) => {
             if (!text) return false;
@@ -2785,6 +2902,20 @@
         this.getAll = () => Array.from(shown);
         this.getGuesses = this.getAll;
 
+        this.setVarAppeal = (text, appealOpts) => {
+            if (!text || !appealOpts) return;
+            const norm = FootyUI.normalizeStr(text);
+            if (!shown.has(norm)) return;
+            varAppeals.set(norm, appealOpts);
+            renderBadgeVarButton(badgeElements.get(norm), norm);
+        };
+
+        this.refreshVarButtons = () => {
+            badgeElements.forEach((badge, norm) => {
+                renderBadgeVarButton(badge, norm);
+            });
+        };
+
         this.restore = (list) => {
             if (Array.isArray(list)) {
                 list.forEach(item => {
@@ -2793,15 +2924,39 @@
             }
         };
 
-        this.add = (text) => {
+        this.add = (text, appealOpts) => {
             const norm = FootyUI.normalizeStr(text);
-            if (shown.has(norm)) return;
+            if (shown.has(norm)) {
+                if (appealOpts) {
+                    this.setVarAppeal(text, appealOpts);
+                }
+                return;
+            }
             shown.add(norm);
+            if (appealOpts) {
+                varAppeals.set(norm, appealOpts);
+            }
 
             section?.classList.remove('hidden');
             const badge = document.createElement('span');
             badge.className = 'fa-wrong-badge';
-            badge.textContent = text;
+            if (badge.dataset) {
+                badge.dataset.guessNorm = norm;
+            } else {
+                badge._guessNorm = norm;
+            }
+
+            if (typeof badge.appendChild === 'function') {
+                const nameSpan = document.createElement('span');
+                nameSpan.className = 'fa-wrong-badge-name';
+                nameSpan.textContent = text;
+                badge.appendChild(nameSpan);
+            } else {
+                badge.textContent = text;
+            }
+
+            badgeElements.set(norm, badge);
+            renderBadgeVarButton(badge, norm);
             container?.appendChild(badge);
         };
 
@@ -2810,11 +2965,14 @@
             const norm = FootyUI.normalizeStr(text);
             if (!shown.has(norm)) return;
             shown.delete(norm);
+            varAppeals.delete(norm);
+            badgeElements.delete(norm);
 
             if (container) {
                 const badges = container.querySelectorAll('.fa-wrong-badge');
                 badges.forEach(b => {
-                    if (FootyUI.normalizeStr(b.textContent) === norm) {
+                    const badgeNorm = (b.dataset && b.dataset.guessNorm) || b._guessNorm || FootyUI.normalizeStr(b.textContent);
+                    if (badgeNorm === norm) {
                         b.remove();
                     }
                 });
@@ -2827,9 +2985,13 @@
 
         this.clear = () => {
             shown.clear();
+            varAppeals.clear();
+            badgeElements.clear();
             if (container) container.innerHTML = '';
             section?.classList.add('hidden');
         };
+
+        activeWrongGuessesInstances.add(this);
     }
 
 
@@ -3383,6 +3545,11 @@
                         <label for="fa-feedback-email" class="block text-[10px] font-mono uppercase tracking-widest text-on-surface-variant mb-1.5">${isEs ? 'Correo Electrónico (Opcional)' : 'Email (Optional)'}</label>
                         <input type="email" id="fa-feedback-email" class="fa-feedback-input" placeholder="${typeof FootyI18n !== 'undefined' ? FootyI18n.t('feedback_email_placeholder', 'your@email.com') : 'your@email.com'}">
                     </div>
+
+                    <div id="fa-feedback-error" class="fa-feedback-error hidden" role="alert">
+                        <span id="fa-feedback-error-msg"></span>
+                        <button type="button" id="fa-feedback-retry" class="fa-feedback-retry-btn">${isEs ? 'REINTENTAR' : 'RETRY'}</button>
+                    </div>
                     
                     <div class="pt-2">
                         <button type="submit" id="fa-feedback-submit" class="w-full py-3 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-2">
@@ -3394,6 +3561,20 @@
         `;
         document.body.appendChild(modal);
 
+        const errorBox = modal.querySelector('#fa-feedback-error');
+        const errorMsgEl = modal.querySelector('#fa-feedback-error-msg');
+        const retryBtn = modal.querySelector('#fa-feedback-retry');
+
+        const clearFeedbackError = () => {
+            if (errorBox) errorBox.classList.add('hidden');
+            if (errorMsgEl) errorMsgEl.textContent = '';
+        };
+
+        const showFeedbackError = (msg) => {
+            if (errorMsgEl) errorMsgEl.textContent = msg;
+            if (errorBox) errorBox.classList.remove('hidden');
+        };
+
         // Close modal
         const closeBtn = modal.querySelector('#fa-feedback-close');
         const closeModal = () => {
@@ -3404,6 +3585,7 @@
 
         // Open modal
         trigger.addEventListener('click', () => {
+            clearFeedbackError();
             modal.classList.remove('hidden');
             FootyDialog.open(modal, {
                 labelledBy: 'fa-feedback-title',
@@ -3423,8 +3605,8 @@
         // Submit form
         const form = modal.querySelector('#fa-feedback-form');
         const submitBtn = modal.querySelector('#fa-feedback-submit');
-        form.addEventListener('submit', async (e) => {
-            e.preventDefault();
+
+        const submitFeedback = async () => {
             const host = window.location.hostname;
             const path = window.location.pathname;
             if (host !== 'playmaker.best' && host !== 'www.playmaker.best') {
@@ -3439,7 +3621,9 @@
             const message = modal.querySelector('#fa-feedback-message').value;
             const email = modal.querySelector('#fa-feedback-email').value;
 
+            clearFeedbackError();
             submitBtn.disabled = true;
+            if (retryBtn) retryBtn.disabled = true;
             submitBtn.textContent = isEs ? 'ENVIANDO...' : 'SUBMITTING...';
 
             const hasConsent = FootyConsent.getConsent() === 'granted';
@@ -3461,15 +3645,31 @@
                     throw new Error('Webhook URL not configured');
                 }
 
-                await fetch(FEEDBACK_WEBHOOK_URL, {
+                const res = await fetch(FEEDBACK_WEBHOOK_URL, {
                     method: 'POST',
-                    mode: 'no-cors',
                     headers: {
-                        'Content-Type': 'application/json'
+                        'Content-Type': 'text/plain;charset=utf-8'
                     },
                     body: JSON.stringify(payload)
                 });
 
+                if (!res.ok) {
+                    throw new Error(`HTTP ${res.status}`);
+                }
+
+                const responseText = await res.text();
+                let data;
+                try {
+                    data = JSON.parse(responseText);
+                } catch (parseErr) {
+                    throw new Error('Invalid JSON response');
+                }
+
+                if (!data || data.status !== 'success') {
+                    throw new Error((data && (data.message || data.reason)) || 'Feedback was not saved');
+                }
+
+                clearFeedbackError();
                 toast(isEs ? '¡Comentarios enviados! Muchas gracias.' : 'Feedback submitted! Thank you.', 'success');
                 trackEvent('feedback_submit', { extraDetails: category });
                 modal.querySelector('#fa-feedback-message').value = '';
@@ -3477,12 +3677,28 @@
                 closeModal();
             } catch (err) {
                 console.error('[FootyUI] Feedback submission error:', err);
+                const fallbackError = isEs
+                    ? 'No se pudieron enviar tus comentarios. Conservamos tu mensaje — intenta de nuevo.'
+                    : 'Could not send feedback. Your message was preserved — please try again.';
+                showFeedbackError(fallbackError);
                 toast(isEs ? 'Error al enviar comentarios. Por favor intenta de nuevo.' : 'Error submitting feedback. Please try again.', 'error');
             } finally {
                 submitBtn.disabled = false;
+                if (retryBtn) retryBtn.disabled = false;
                 submitBtn.textContent = isEs ? 'ENVIAR COMENTARIOS' : 'SUBMIT FEEDBACK';
             }
+        };
+
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            submitFeedback();
         });
+
+        if (retryBtn) {
+            retryBtn.addEventListener('click', () => {
+                submitFeedback();
+            });
+        }
     }
 
     // Auto game start detection

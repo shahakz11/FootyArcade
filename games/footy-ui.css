@@ -110,9 +110,12 @@
 
 /* ── Wrong guess badge ────────────────────────────────────── */
 .fa-wrong-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     padding: 4px 12px;
     background: rgba(255, 77, 77, 0.1);
-    border: 1px solid rgba(255, 77, 77, 0.2);
+    border: 1px solid rgba(255, 77, 77, 0.25);
     color: #ff4d4d;
     border-radius: 9999px;
     font-size: 0.75rem;
@@ -120,6 +123,35 @@
     text-transform: uppercase;
     letter-spacing: 0.05em;
     animation: fa-wrong-in 0.3s ease-out;
+}
+.fa-wrong-badge.has-var-action {
+    padding-right: 6px;
+}
+.fa-wrong-var-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 9999px;
+    background: rgba(255, 77, 77, 0.18);
+    border: 1px solid rgba(255, 77, 77, 0.45);
+    color: #ffd6d6;
+    font-family: 'Space Grotesk', system-ui, sans-serif;
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+.fa-wrong-var-btn:hover {
+    background: rgba(57, 255, 20, 0.2);
+    border-color: rgba(57, 255, 20, 0.65);
+    color: #efffe3;
+}
+.fa-wrong-var-btn:focus-visible {
+    outline: 2px solid #39ff14;
+    outline-offset: 2px;
 }
 @keyframes fa-wrong-in {
     from { opacity: 0; transform: scale(0.8); }
@@ -562,6 +594,43 @@ textarea.fa-feedback-input:focus-visible,
     border-color: rgb(var(--fa-accent-rgb, 0, 240, 255));
     box-shadow: 0 0 0 2px #0b0d0e, 0 0 12px var(--fa-accent-glow, rgba(0, 240, 255, 0.2));
 }
+.fa-feedback-error {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: rgba(255, 77, 77, 0.12);
+    border: 1px solid rgba(255, 77, 77, 0.4);
+    color: #ffd6d6;
+    font-size: 0.78rem;
+    line-height: 1.35;
+}
+.fa-feedback-error.hidden {
+    display: none !important;
+}
+.fa-feedback-retry-btn {
+    flex-shrink: 0;
+    padding: 6px 12px;
+    border-radius: 8px;
+    background: #f59e0b;
+    color: #090b0c;
+    font-family: 'Space Grotesk', system-ui, sans-serif;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    border: none;
+    cursor: pointer;
+    transition: filter 0.18s ease, transform 0.15s ease;
+}
+.fa-feedback-retry-btn:hover {
+    filter: brightness(1.1);
+}
+.fa-feedback-retry-btn:active {
+    transform: scale(0.97);
+}
 
 /* ── VAR (Video Assistant Referee) System ─────────────────── */
 .fa-var-btn {
@@ -643,6 +712,59 @@ textarea.fa-feedback-input:focus-visible,
 .fa-var-modal-card.rejected {
     border-color: #ff4d4d;
     box-shadow: 0 25px 60px rgba(0, 0, 0, 0.85), 0 0 45px rgba(255, 77, 77, 0.3);
+}
+
+.fa-var-modal-card.var-error {
+    border-color: rgba(245, 158, 11, 0.55);
+    box-shadow: 0 25px 60px rgba(0, 0, 0, 0.85), 0 0 40px rgba(245, 158, 11, 0.22);
+}
+
+.fa-var-actions-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+
+.fa-var-retry-btn {
+    width: 100%;
+    padding: 12px;
+    border-radius: 10px;
+    border: none;
+    background: #f59e0b;
+    color: #090b0c;
+    font-family: 'Anton', Impact, sans-serif;
+    font-style: italic;
+    font-size: 1rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    cursor: pointer;
+    box-shadow: 0 0 18px rgba(245, 158, 11, 0.3);
+    transition: filter 0.18s ease, transform 0.15s ease;
+}
+.fa-var-retry-btn:hover {
+    filter: brightness(1.1);
+}
+.fa-var-retry-btn:active {
+    transform: scale(0.98);
+}
+
+.fa-var-close-btn {
+    width: 100%;
+    padding: 12px;
+    border-radius: 10px;
+    background: #161a1e;
+    color: #e5e7eb;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    font-family: 'Space Grotesk', system-ui, sans-serif;
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background 0.18s ease;
+}
+.fa-var-close-btn:hover {
+    background: #1e2328;
 }
 
 /* VAR TV Monitor */
