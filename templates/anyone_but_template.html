@@ -334,14 +334,14 @@
     </main>
 
     <!-- How To Play Modal -->
-    <div id="how-to-play-modal" class="fixed inset-0 bg-black/90 backdrop-blur-md flex items-center justify-center p-4 z-50 hidden">
+    <div id="how-to-play-modal" role="dialog" aria-modal="true" aria-labelledby="how-to-play-title" class="fixed inset-0 bg-black/90 backdrop-blur-md flex items-center justify-center p-4 z-50 hidden">
         <div class="bg-surface border border-white/10 max-w-md w-full rounded-3xl p-6 sm:p-7 space-y-4 shadow-2xl relative">
             <button id="close-how-to-play-btn" class="absolute top-4 right-4 text-on-surface-variant hover:text-white transition-colors p-1" aria-label="Close how to play">
                 <span class="material-symbols-outlined text-xl">close</span>
             </button>
             <div class="flex items-center gap-2 text-accent">
                 <span class="material-symbols-outlined text-2xl">help</span>
-                <h3 class="font-headline text-2xl uppercase tracking-wide">HOW TO PLAY</h3>
+                <h3 id="how-to-play-title" class="font-headline text-2xl uppercase tracking-wide">HOW TO PLAY</h3>
             </div>
             <div class="text-on-surface-variant text-sm space-y-3 font-body">
                 <p><strong class="text-white font-title">1. Anyone But:</strong> At the top, you'll see today's excluded star. They fit all 3 tables below, but you <strong class="text-error">CANNOT</strong> guess them!</p>
@@ -357,7 +357,7 @@
     </div>
 
     <!-- Result Modal -->
-    <div id="result-modal" class="fixed inset-0 bg-black/90 backdrop-blur-md flex flex-col items-center justify-start sm:justify-center p-3 sm:p-6 py-6 z-50 overflow-y-auto hidden">
+    <div id="result-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" class="fixed inset-0 bg-black/90 backdrop-blur-md flex flex-col items-center justify-start sm:justify-center p-3 sm:p-6 py-6 z-50 overflow-y-auto hidden">
         <div class="fa-modal-card bg-surface border border-accent/20 w-full max-w-md rounded-3xl p-5 sm:p-7 text-center space-y-4 shadow-2xl relative my-auto">
             <button id="modal-close-btn" class="sticky top-0 float-right -mr-1 -mt-1 text-on-surface-variant hover:text-white transition-colors bg-black/40 hover:bg-black/80 rounded-full p-1.5 z-30 backdrop-blur-sm cursor-pointer" aria-label="Close modal">
                 <span class="material-symbols-outlined text-xl block">close</span>

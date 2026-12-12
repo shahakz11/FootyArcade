@@ -508,14 +508,14 @@
     </footer>
 
     <!-- How to Play Modal -->
-    <div id="how-to-play-modal" class="fixed inset-0 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 z-50 hidden">
+    <div id="how-to-play-modal" role="dialog" aria-modal="true" aria-labelledby="how-to-play-title" class="fixed inset-0 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 z-50 hidden">
         <div class="bg-surface border border-white/15 rounded-3xl p-6 sm:p-8 max-w-lg w-full space-y-5 text-left relative shadow-2xl">
             <button id="close-how-to-play-btn" class="absolute top-5 right-5 text-on-surface-variant hover:text-white transition-colors cursor-pointer" aria-label="Close modal">
                 <span class="material-symbols-outlined text-2xl">close</span>
             </button>
             <div class="flex items-center gap-3">
                 <span class="material-symbols-outlined text-3xl text-accent">scoreboard</span>
-                <h3 class="font-headline text-2xl sm:text-3xl text-white uppercase italic tracking-wide">HOW TO PLAY</h3>
+                <h3 id="how-to-play-title" class="font-headline text-2xl sm:text-3xl text-white uppercase italic tracking-wide">HOW TO PLAY</h3>
             </div>
             <div class="space-y-3 text-sm text-on-surface-variant font-title">
                 <p>
@@ -541,7 +541,7 @@
     </div>
 
     <!-- Result / End Game Modal -->
-    <div id="result-modal" class="fixed inset-0 bg-black/90 backdrop-blur-md flex flex-col items-center justify-start sm:justify-center p-3 sm:p-6 py-6 z-50 overflow-y-auto hidden">
+    <div id="result-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" class="fixed inset-0 bg-black/90 backdrop-blur-md flex flex-col items-center justify-start sm:justify-center p-3 sm:p-6 py-6 z-50 overflow-y-auto hidden">
         <div class="fa-modal-card bg-surface border border-accent/20 rounded-3xl p-5 sm:p-8 max-w-md w-full space-y-4 sm:space-y-6 text-center relative shadow-2xl my-auto">
             <button id="modal-close-btn" class="sticky top-0 float-right -mr-1 -mt-1 text-on-surface-variant hover:text-white transition-colors bg-black/40 hover:bg-black/80 rounded-full p-1.5 z-30 backdrop-blur-sm cursor-pointer" aria-label="Close modal">
                 <span class="material-symbols-outlined text-xl">close</span>
