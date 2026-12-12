@@ -293,25 +293,28 @@ it('5. Suggesting from new game itself excludes new game and maintains standard 
     assert.ok(!ids.includes('anyone_but'), 'Current game anyone_but must be excluded from its own suggestions');
 });
 
-it('6. Homepage markup and scripts support new game badge and priority boost in EN & ES', () => {
+it('6. Homepage markup and shared lobby module support new game badge and priority boost in EN & ES', () => {
     const enHtml = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
     const esHtml = fs.readFileSync(path.join(__dirname, '..', 'es', 'index.html'), 'utf8');
+    const lobbyJs = fs.readFileSync(path.join(__dirname, '..', 'games', 'footy-lobby.js'), 'utf8');
 
-    // Must query FootyUI.isNewGame
-    assert.ok(enHtml.includes('FootyUI.isNewGame(game)'), 'EN homepage queries isNewGame');
-    assert.ok(esHtml.includes('FootyUI.isNewGame(game)'), 'ES homepage queries isNewGame');
+    // Both lobby pages must load games/footy-lobby.js and call FootyLobby.init
+    assert.ok(enHtml.includes('games/footy-lobby.js'), 'EN homepage loads games/footy-lobby.js');
+    assert.ok(enHtml.includes('FootyLobby.init('), 'EN homepage calls FootyLobby.init');
+    assert.ok(esHtml.includes('../games/footy-lobby.js'), 'ES homepage loads ../games/footy-lobby.js');
+    assert.ok(esHtml.includes('FootyLobby.init('), 'ES homepage calls FootyLobby.init');
+
+    // Shared lobby module must query FootyUI.isNewGame
+    assert.ok(lobbyJs.includes('FootyUI.isNewGame(game)'), 'Shared lobby module queries isNewGame');
 
     // Must have fa-new-game-tag
-    assert.ok(enHtml.includes('fa-new-game-tag'), 'EN homepage has fa-new-game-tag');
-    assert.ok(esHtml.includes('fa-new-game-tag'), 'ES homepage has fa-new-game-tag');
+    assert.ok(lobbyJs.includes('fa-new-game-tag'), 'Shared lobby module has fa-new-game-tag');
 
     // Must boost new games in sort: newA !== newB
-    assert.ok(enHtml.includes('const newA = a.isNew ? 0 : 1'), 'EN homepage sorts new games first');
-    assert.ok(esHtml.includes('const newA = a.isNew ? 0 : 1'), 'ES homepage sorts new games first');
+    assert.ok(lobbyJs.includes('const newA = a.isNew ? 0 : 1'), 'Shared lobby module sorts new games first');
 
     // Badges container wraps both new tag and status badge
-    assert.ok(enHtml.includes('${newBadgeHtml}') && enHtml.includes('${badgeHtml}'), 'EN homepage renders both new badge and status badge');
-    assert.ok(esHtml.includes('${newBadgeHtml}') && esHtml.includes('${badgeHtml}'), 'ES homepage renders both new badge and status badge');
+    assert.ok(lobbyJs.includes('${newBadgeHtml}') && lobbyJs.includes('${badgeHtml}'), 'Shared lobby module renders both new badge and status badge');
 });
 
 if (failed > 0) {
