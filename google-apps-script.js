@@ -922,6 +922,11 @@ function doGet(e) {
         .setMimeType(ContentService.MimeType.JSON);
     }
 
+    // ── 0b. Proxy Giphy GIF Search (keeps GIPHY_API_KEY server-side) ──
+    if (params && params.action === 'giphy_search') {
+      return handleGiphySearch(params);
+    }
+
     // ── 1. Get Approved Reviews for Auto-Applying Fixes ──────────
     if (params && params.action === 'get_approved_reviews') {
       var doc = SpreadsheetApp.getActiveSpreadsheet();
@@ -1001,6 +1006,123 @@ function doGet(e) {
   }
 
   return HtmlService.createHtmlOutput("<h3>FootyArcade Analytics & VAR Webhook is active!</h3><p>Send a POST request with event, feedback, or VAR review data.</p>");
+}
+
+/**
+ * Proxies Giphy GIF searches server-side using GIPHY_API_KEY from Script Properties.
+ * Validates and length-limits the query, caches candidate URLs via CacheService,
+ * and returns only a single selected GIF URL.
+ */
+function handleGiphySearch(params) {
+  var MAX_QUERY_LENGTH = 80;
+  var CACHE_TTL_SECONDS = 21600; // 6 hours (Apps Script CacheService maximum)
+  var EMPTY_CACHE_TTL_SECONDS = 600; // 10 minutes for empty results
+
+  try {
+    var rawQuery = (params && (params.q !== undefined ? params.q : params.query)) || '';
+    var query = String(rawQuery).trim().replace(/\s+/g, ' ').slice(0, MAX_QUERY_LENGTH);
+
+    if (!query) {
+      return ContentService.createTextOutput(JSON.stringify({
+        status: 'error',
+        gifUrl: null,
+        message: 'Missing query parameter'
+      })).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    var scriptProps = PropertiesService.getScriptProperties();
+    var giphyApiKey = (scriptProps.getProperty('GIPHY_API_KEY') || '').trim();
+    if (!giphyApiKey) {
+      return ContentService.createTextOutput(JSON.stringify({
+        status: 'error',
+        gifUrl: null,
+        message: 'GIPHY_API_KEY is not configured'
+      })).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    var cacheKey = 'giphy_v1_' + query.toLowerCase();
+    var cache = null;
+    try {
+      cache = CacheService.getScriptCache();
+      var cachedRaw = cache ? cache.get(cacheKey) : null;
+      if (cachedRaw) {
+        var cachedUrls = JSON.parse(cachedRaw);
+        if (Array.isArray(cachedUrls)) {
+          var cachedSelected = cachedUrls.length > 0
+            ? cachedUrls[Math.floor(Math.random() * cachedUrls.length)]
+            : null;
+          return ContentService.createTextOutput(JSON.stringify({
+            status: 'success',
+            gifUrl: cachedSelected
+          })).setMimeType(ContentService.MimeType.JSON);
+        }
+      }
+    } catch (cacheReadErr) {
+      console.warn('Giphy cache read failed:', cacheReadErr);
+    }
+
+    var giphyUrl = 'https://api.giphy.com/v1/gifs/search?api_key=' + encodeURIComponent(giphyApiKey) +
+      '&q=' + encodeURIComponent(query) + '&limit=10&rating=g';
+
+    var res = UrlFetchApp.fetch(giphyUrl, {
+      method: 'get',
+      muteHttpExceptions: true
+    });
+
+    if (res.getResponseCode() !== 200) {
+      return ContentService.createTextOutput(JSON.stringify({
+        status: 'error',
+        gifUrl: null,
+        message: 'Giphy upstream error'
+      })).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    var data = JSON.parse(res.getContentText() || '{}');
+    var items = (data && Array.isArray(data.data)) ? data.data : [];
+    var candidates = [];
+    var maxCandidates = Math.min(items.length, 5);
+
+    for (var i = 0; i < maxCandidates; i++) {
+      var gifObj = items[i];
+      var images = gifObj && gifObj.images ? gifObj.images : null;
+      var candidateUrl = images
+        ? ((images.downsized_medium && images.downsized_medium.url) ||
+           (images.fixed_height && images.fixed_height.url) ||
+           (images.original && images.original.url) || '')
+        : '';
+      if (candidateUrl && /^https?:\/\//i.test(candidateUrl)) {
+        candidates.push(candidateUrl);
+      }
+    }
+
+    if (cache) {
+      try {
+        cache.put(
+          cacheKey,
+          JSON.stringify(candidates),
+          candidates.length > 0 ? CACHE_TTL_SECONDS : EMPTY_CACHE_TTL_SECONDS
+        );
+      } catch (cacheWriteErr) {
+        console.warn('Giphy cache write failed:', cacheWriteErr);
+      }
+    }
+
+    var selectedUrl = candidates.length > 0
+      ? candidates[Math.floor(Math.random() * candidates.length)]
+      : null;
+
+    return ContentService.createTextOutput(JSON.stringify({
+      status: 'success',
+      gifUrl: selectedUrl
+    })).setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    // Do not return raw err.toString() in case it includes the request URL with api_key
+    return ContentService.createTextOutput(JSON.stringify({
+      status: 'error',
+      gifUrl: null,
+      message: 'Giphy lookup failed'
+    })).setMimeType(ContentService.MimeType.JSON);
+  }
 }
 
 /**
