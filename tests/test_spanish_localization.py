@@ -231,6 +231,122 @@ class TestSpanishLocalization(unittest.TestCase):
         self.assertIn("Términos y Condiciones", pfc_content)
         self.assertIn("ADIVINAR", pfc_content)
 
+    def test_i18n_accessible_attribute_keys_and_switcher(self):
+        """Verify FootyI18n accessible-attribute keys and Spanish renderLanguageSwitcher output."""
+        node_script = """
+        const fs = require('fs');
+        const code = fs.readFileSync('games/footy-i18n.js', 'utf8');
+        eval(code);
+        FootyI18n.setLang('es');
+        const switcherEs = FootyI18n.renderLanguageSwitcher();
+        console.log(JSON.stringify({
+            feedback_email_placeholder: FootyI18n.t('feedback_email_placeholder', {}, 'es'),
+            var_replay_alt: FootyI18n.t('var_replay_alt', {}, 'es'),
+            pwa_close_label: FootyI18n.t('pwa_close_label', {}, 'es'),
+            pwa_icon_alt: FootyI18n.t('pwa_icon_alt', {}, 'es'),
+            pwa_install_label: FootyI18n.t('pwa_install_label', {}, 'es'),
+            pwa_dismiss_label: FootyI18n.t('pwa_dismiss_label', {}, 'es'),
+            switch_to_en_title: FootyI18n.t('switch_to_en_title', {}, 'es'),
+            switch_to_es_title: FootyI18n.t('switch_to_es_title', {}, 'es'),
+            card_hint_title: FootyI18n.t('card_hint_title', {}, 'es'),
+            card_hint_aria: FootyI18n.t('card_hint_aria', { num: 3 }, 'es'),
+            card_reveal_title: FootyI18n.t('card_reveal_title', {}, 'es'),
+            card_reveal_aria: FootyI18n.t('card_reveal_aria', { num: 3 }, 'es'),
+            slot_hint_title: FootyI18n.t('slot_hint_title', {}, 'es'),
+            slot_hint_aria: FootyI18n.t('slot_hint_aria', {}, 'es'),
+            switcherEs
+        }));
+        """
+        res = subprocess.run(["node", "-e", node_script], cwd=self.root_dir, capture_output=True, text=True)
+        self.assertEqual(res.returncode, 0, f"Node accessible i18n test failed: {res.stderr}")
+        data = json.loads(res.stdout.strip())
+
+        self.assertEqual(data["feedback_email_placeholder"], "tu@correo.com")
+        self.assertEqual(data["var_replay_alt"], "Repetición del VAR")
+        self.assertEqual(data["pwa_close_label"], "Cerrar")
+        self.assertEqual(data["pwa_icon_alt"], "Icono de Playmaker")
+        self.assertEqual(data["pwa_install_label"], "Instalar aplicación")
+        self.assertEqual(data["pwa_dismiss_label"], "Descartar aviso")
+        self.assertEqual(data["switch_to_en_title"], "Cambiar a Inglés")
+        self.assertEqual(data["switch_to_es_title"], "Cambiar a Español")
+        self.assertIn("#3", data["card_hint_aria"])
+        self.assertNotIn("Reveal", data["card_hint_aria"])
+        self.assertIn("#3", data["card_reveal_aria"])
+        self.assertNotIn("Reveal", data["card_reveal_aria"])
+        self.assertIn('title="Cambiar a Inglés"', data["switcherEs"])
+        self.assertIn('hreflang="en"', data["switcherEs"])
+        self.assertIn('lang="en"', data["switcherEs"])
+
+    def test_spanish_pages_zero_untranslated_accessible_attributes(self):
+        """Verify es/index.html and all 10 es/games/*.html have zero untranslated English accessible attributes."""
+        forbidden_attributes = [
+            'aria-label="Back to game lobby"',
+            'aria-label="Game Guide and More Challenges"',
+            'aria-label="Playmaker on Instagram"',
+            'aria-label="Playmaker on TikTok"',
+            'aria-label="Playmaker on YouTube"',
+            'aria-label="Close how to play"',
+            'aria-label="Revealed player cards"',
+            'aria-label="Teammate Clue Cards"',
+            'aria-label="This &amp; That Answers Board"',
+            'aria-label="This & That Answers Board"',
+            'title="Switch to English"',
+            'title="Play previous puzzle"',
+            'title="Play newer puzzle"',
+            'title="Reveal nationality & position hint"',
+            'title="Reveal hint for this slot"',
+            'alt="Giphy GIF"',
+            'alt="Player celebration GIF"',
+        ]
+
+        pages = [os.path.join(self.root_dir, "es", "index.html")] + [
+            os.path.join(self.root_dir, "es", "games", f"{g['id']}.html")
+            for g in self.live_games
+        ]
+        self.assertEqual(len(pages), 11, "Expected es/index.html plus 10 Spanish game pages")
+
+        for page_path in pages:
+            with open(page_path, "r", encoding="utf-8") as f:
+                content = f.read()
+
+            rel_path = os.path.relpath(page_path, self.root_dir)
+            for forbidden in forbidden_attributes:
+                self.assertNotIn(
+                    forbidden,
+                    content,
+                    f"{rel_path} still contains untranslated attribute: {forbidden}"
+                )
+
+            self.assertIn('title="Cambiar a Inglés"', content, f"{rel_path} must localize English switcher tooltip")
+            self.assertIn('lang="en"', content, f"{rel_path} must mark English switcher text with lang='en'")
+
+    def test_spanish_legal_links_have_hreflang_and_language_cue(self):
+        """Verify English-only privacy.html and terms.html links on Spanish pages declare hreflang='en' and (en inglés)."""
+        pages = [os.path.join(self.root_dir, "es", "index.html")] + [
+            os.path.join(self.root_dir, "es", "games", f"{g['id']}.html")
+            for g in self.live_games
+        ]
+
+        legal_link_re = re.compile(
+            r'<a\b[^>]*href="[^"]*(?:privacy|terms)\.html"[^>]*>.*?</a>',
+            re.IGNORECASE | re.DOTALL,
+        )
+
+        checked_links = 0
+        for page_path in pages:
+            with open(page_path, "r", encoding="utf-8") as f:
+                content = f.read()
+            rel_path = os.path.relpath(page_path, self.root_dir)
+            matches = legal_link_re.findall(content)
+            if rel_path == os.path.join("es", "index.html"):
+                self.assertGreaterEqual(len(matches), 2, "es/index.html must include privacy and terms links")
+            for anchor_html in matches:
+                checked_links += 1
+                self.assertIn('hreflang="en"', anchor_html, f"{rel_path} legal link missing hreflang='en': {anchor_html}")
+                self.assertIn("(en inglés)", anchor_html, f"{rel_path} legal link missing '(en inglés)' cue: {anchor_html}")
+
+        self.assertGreaterEqual(checked_links, 18, "Expected legal links on es/index.html and Spanish game footers")
+
 
 if __name__ == "__main__":
     unittest.main()

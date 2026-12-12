@@ -647,6 +647,10 @@
         });
 
         function createAnswerCard(i) {
+            const hintTitle = typeof FootyI18n !== 'undefined' ? FootyI18n.t('card_hint_title', 'Reveal nationality & position hint') : 'Reveal nationality & position hint';
+            const hintAria = typeof FootyI18n !== 'undefined' ? FootyI18n.t('card_hint_aria', { num: i + 1 }) : `Reveal hint for card #${i + 1}`;
+            const revealTitle = typeof FootyI18n !== 'undefined' ? FootyI18n.t('card_reveal_title', 'Reveal this player') : 'Reveal this player';
+            const revealAria = typeof FootyI18n !== 'undefined' ? FootyI18n.t('card_reveal_aria', { num: i + 1 }) : `Reveal player #${i + 1}`;
             const card = document.createElement('div');
             card.id = `answer-card-${i}`;
             card.className = 'bg-surface-container border border-white/10 rounded-xl p-3.5 sm:p-4 flex items-center justify-between transition-all duration-300';
@@ -665,10 +669,10 @@
                     </div>
                 </div>
                 <div class="flex items-center gap-2">
-                    <button id="hint-btn-${i}" onclick="window.revealCardHint(${i})" class="text-accent/60 hover:text-accent hover:bg-accent/10 p-1.5 rounded-lg transition-colors cursor-pointer" title="Reveal nationality & position hint" aria-label="Reveal hint for card #${i + 1}">
+                    <button id="hint-btn-${i}" onclick="window.revealCardHint(${i})" class="text-accent/60 hover:text-accent hover:bg-accent/10 p-1.5 rounded-lg transition-colors cursor-pointer" title="${hintTitle}" aria-label="${hintAria}">
                         <span class="material-symbols-outlined text-lg">lightbulb</span>
                     </button>
-                    <button id="reveal-btn-${i}" onclick="window.revealPlayerCardManual(${i})" class="text-accent/60 hover:text-error hover:bg-error/10 p-1.5 rounded-lg transition-colors cursor-pointer" title="Reveal this player" aria-label="Reveal player #${i + 1}">
+                    <button id="reveal-btn-${i}" onclick="window.revealPlayerCardManual(${i})" class="text-accent/60 hover:text-error hover:bg-error/10 p-1.5 rounded-lg transition-colors cursor-pointer" title="${revealTitle}" aria-label="${revealAria}">
                         <span class="material-symbols-outlined text-lg">visibility</span>
                     </button>
                     <div id="card-status-${i}">

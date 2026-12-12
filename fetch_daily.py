@@ -149,16 +149,29 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time):
     es_html = es_html.replace('href="../manifest.json"', 'href="../../manifest.json"')
     es_html = es_html.replace('href="../favicon.ico"', 'href="../../favicon.ico"')
     es_html = es_html.replace('href="../index.html"', 'href="../index.html"')
-    es_html = es_html.replace('href="../privacy.html"', 'href="../../privacy.html"')
-    es_html = es_html.replace('href="../terms.html"', 'href="../../terms.html"')
+    es_html = re.sub(
+        r'<a\s+href="\.\./privacy\.html"([^>]*)>Privacy Policy</a>',
+        r'<a href="../../privacy.html" hreflang="en"\1>Política de Privacidad <span class="sr-only">(en inglés)</span></a>',
+        es_html
+    )
+    es_html = re.sub(
+        r'<a\s+href="\.\./terms\.html"([^>]*)>Terms (?:&amp;|&) Conditions</a>',
+        r'<a href="../../terms.html" hreflang="en"\1>Términos y Condiciones <span class="sr-only">(en inglés)</span></a>',
+        es_html
+    )
+    es_html = es_html.replace('href="../privacy.html"', 'href="../../privacy.html" hreflang="en"')
+    es_html = es_html.replace('href="../terms.html"', 'href="../../terms.html" hreflang="en"')
 
-    # 3. Swap active switcher button state
-    es_html = es_html.replace(
-        'class="px-2 py-0.5 rounded transition-all bg-accent/20 text-accent font-bold shadow-sm" title="Switch to English">EN</a>',
-        'class="px-2 py-0.5 rounded transition-all text-on-surface-variant hover:text-white" title="Switch to English">EN</a>'
-    ).replace(
-        'class="px-2 py-0.5 rounded transition-all text-on-surface-variant hover:text-white" title="Cambiar a Español">ES</a>',
-        'class="px-2 py-0.5 rounded transition-all bg-accent/20 text-accent font-bold shadow-sm" title="Cambiar a Español">ES</a>'
+    # 3. Swap active switcher button state and localize English switcher tooltip with H58 lang="en"
+    es_html = re.sub(
+        r'class="px-2 py-0\.5 rounded transition-all bg-accent/20 text-accent font-bold shadow-sm"\s+title="Switch to English">EN</a>',
+        'class="px-2 py-0.5 rounded transition-all text-on-surface-variant hover:text-white" title="Cambiar a Inglés" hreflang="en"><span lang="en">EN</span></a>',
+        es_html
+    )
+    es_html = re.sub(
+        r'class="px-2 py-0\.5 rounded transition-all text-on-surface-variant hover:text-white"\s+title="Cambiar a Español">ES</a>',
+        'class="px-2 py-0.5 rounded transition-all bg-accent/20 text-accent font-bold shadow-sm" title="Cambiar a Español" hreflang="es">ES</a>',
+        es_html
     )
 
     # 4. Global UI, Navigation, Counter, and Button replacements
@@ -591,6 +604,21 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time):
         ('aria-label="How to play instructions"', 'aria-label="Instrucciones de cómo jugar"'),
         ('title="How to play"', 'title="Cómo jugar"'),
         ('aria-label="Close how to play modal"', 'aria-label="Cerrar ventana de cómo jugar"'),
+        ('aria-label="Close how to play"', 'aria-label="Cerrar cómo jugar"'),
+        ('aria-label="Back to game lobby"', 'aria-label="Volver al lobby de juegos"'),
+        ('aria-label="Game Guide and More Challenges"', 'aria-label="Guía del juego y más desafíos"'),
+        ('aria-label="Playmaker on Instagram"', 'aria-label="Playmaker en Instagram"'),
+        ('aria-label="Playmaker on TikTok"', 'aria-label="Playmaker en TikTok"'),
+        ('aria-label="Playmaker on YouTube"', 'aria-label="Playmaker en YouTube"'),
+        ('aria-label="Revealed player cards"', 'aria-label="Tarjetas de jugadores reveladas"'),
+        ('aria-label="Teammate Clue Cards"', 'aria-label="Tarjetas de pistas de compañeros"'),
+        ('aria-label="This &amp; That Answers Board"', 'aria-label="Tablero de respuestas de Esto y Aquello"'),
+        ('aria-label="This & That Answers Board"', 'aria-label="Tablero de respuestas de Esto y Aquello"'),
+        ('title="Switch to English"', 'title="Cambiar a Inglés"'),
+        ('title="Play previous puzzle"', 'title="Jugar puzzle anterior"'),
+        ('title="Play newer puzzle"', 'title="Jugar puzzle más reciente"'),
+        ('alt="Giphy GIF"', 'alt="GIF animado de Giphy"'),
+        ('alt="Player celebration GIF"', 'alt="GIF de celebración del jugador"'),
 
         # This & That How to Play Modal & UI
         ('<strong class="text-white">Objective:</strong> Name every footballer who matches <strong class="text-white">BOTH</strong> statements displayed at the top of the board.',
