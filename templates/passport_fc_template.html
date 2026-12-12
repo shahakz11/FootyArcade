@@ -467,12 +467,12 @@
     </main>
 
     <!-- How To Play Modal -->
-    <div id="how-to-play-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+    <div id="how-to-play-modal" role="dialog" aria-modal="true" aria-labelledby="how-to-play-title" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 hidden">
         <div class="bg-surface border border-white/10 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl relative">
             <button id="close-how-to-play-btn" class="absolute top-4 right-4 text-on-surface-variant hover:text-on-background transition-colors cursor-pointer" aria-label="Close how to play modal">
                 <span class="material-symbols-outlined text-xl">close</span>
             </button>
-            <h3 class="font-headline text-2xl text-accent uppercase italic tracking-wide">HOW TO PLAY</h3>
+            <h3 id="how-to-play-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide">HOW TO PLAY</h3>
             <div class="space-y-3 text-sm text-on-surface-variant leading-relaxed font-body">
                 <p><strong class="text-on-background font-title">Goal:</strong> Fill today's club passport by collecting all 4 nationality stamps for the featured <strong class="text-on-background font-title">Anchor Club</strong>.</p>
                 <p><strong class="text-on-background font-title">1. Progressive Stamps:</strong> Name any qualifying footballer who played for today's anchor club and represented the designated nationality. Each destination unlocks once you solve the previous one!</p>
@@ -489,7 +489,7 @@
     </div>
 
     <!-- End Game Result Modal -->
-    <div id="result-modal" class="fixed inset-0 bg-black/90 backdrop-blur-md flex flex-col items-center justify-start sm:justify-center p-3 sm:p-6 py-6 z-50 overflow-y-auto hidden">
+    <div id="result-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" class="fixed inset-0 bg-black/90 backdrop-blur-md flex flex-col items-center justify-start sm:justify-center p-3 sm:p-6 py-6 z-50 overflow-y-auto hidden">
         <div class="fa-modal-card bg-surface border border-accent/20 w-full max-w-md rounded-3xl p-5 sm:p-7 text-center space-y-4 sm:space-y-5 shadow-2xl relative max-h-[85vh] sm:max-h-[90vh] overflow-y-auto my-auto">
             <div class="absolute -top-10 -left-10 w-40 h-40 bg-accent/5 rounded-full blur-3xl pointer-events-none"></div>
 
@@ -1038,7 +1038,11 @@
 
             // Reopen Modal from summary
             document.getElementById('reopen-modal-btn').addEventListener('click', () => {
-                document.getElementById('result-modal').classList.remove('hidden');
+                const modalEl = document.getElementById('result-modal');
+                modalEl.classList.remove('hidden');
+                if (typeof FootyUI !== 'undefined' && FootyUI.FootyDialog) {
+                    FootyUI.FootyDialog.open(modalEl, { labelledBy: 'modal-title', onRequestClose: () => modal.hide() });
+                }
             });
         }
 

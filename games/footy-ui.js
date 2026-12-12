@@ -786,6 +786,376 @@
     }
 
     // ────────────────────────────────────────────────────────
+    // 2.5. FootyDialog — Shared Accessible Modal Dialog Controller
+    // ────────────────────────────────────────────────────────
+    function isSpanishLocale() {
+        if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.getLang === 'function') {
+            if (FootyI18n.getLang() === 'es') return true;
+        }
+        if (typeof document !== 'undefined' && document.documentElement && document.documentElement.lang === 'es') {
+            return true;
+        }
+        if (typeof window !== 'undefined' && window.location && window.location.pathname && window.location.pathname.includes('/es/')) {
+            return true;
+        }
+        return false;
+    }
+
+    const FootyDialog = (() => {
+        const FOCUSABLE_SELECTOR = [
+            'a[href]',
+            'area[href]',
+            'button:not([disabled])',
+            'input:not([disabled]):not([type="hidden"])',
+            'select:not([disabled])',
+            'textarea:not([disabled])',
+            '[tabindex]:not([tabindex="-1"])',
+            'details > summary:first-of-type'
+        ].join(', ');
+
+        const SKIP_INERT_TAGS = new Set(['SCRIPT', 'STYLE', 'LINK', 'META', 'TEMPLATE', 'NOSCRIPT']);
+        const stack = [];
+        const savedSiblingStates = new Map();
+        let titleIdCounter = 0;
+        let keydownBound = false;
+
+        function supportsInert() {
+            return typeof HTMLElement !== 'undefined' && 'inert' in HTMLElement.prototype;
+        }
+
+        function isElementVisible(el, boundary) {
+            if (!el) return false;
+            if (typeof el.hasAttribute === 'function' && el.hasAttribute('hidden')) return false;
+            if (el.disabled) return false;
+
+            let cur = el;
+            while (cur && cur !== boundary) {
+                if (cur.classList && typeof cur.classList.contains === 'function' && cur.classList.contains('hidden')) {
+                    return false;
+                }
+                if (typeof cur.hasAttribute === 'function' && cur.hasAttribute('hidden')) {
+                    return false;
+                }
+                if (typeof cur.getAttribute === 'function' && cur.getAttribute('aria-hidden') === 'true') {
+                    return false;
+                }
+                if (cur.style && (cur.style.display === 'none' || cur.style.visibility === 'hidden')) {
+                    return false;
+                }
+                if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function' && typeof HTMLElement !== 'undefined' && cur instanceof HTMLElement) {
+                    const cs = window.getComputedStyle(cur);
+                    if (cs && (cs.display === 'none' || cs.visibility === 'hidden')) {
+                        return false;
+                    }
+                }
+                cur = cur.parentNode;
+            }
+            return true;
+        }
+
+        function getFocusableElements(container) {
+            if (!container || typeof container.querySelectorAll !== 'function') return [];
+            const candidates = Array.from(container.querySelectorAll(FOCUSABLE_SELECTOR));
+            return candidates.filter((el) => {
+                if (!el || el.disabled) return false;
+                if (typeof el.getAttribute === 'function' && el.getAttribute('tabindex') === '-1') return false;
+                return isElementVisible(el, container);
+            });
+        }
+
+        function focusSafely(el) {
+            if (!el || typeof el.focus !== 'function') return false;
+            try {
+                el.focus({ preventScroll: true });
+            } catch (_) {
+                try {
+                    el.focus();
+                } catch (_err) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        function getBodyRoot(el) {
+            if (!el || typeof document === 'undefined' || !document.body) return null;
+            let cur = el;
+            while (cur && cur.parentNode && cur.parentNode !== document.body) {
+                cur = cur.parentNode;
+            }
+            return cur && cur.parentNode === document.body ? cur : null;
+        }
+
+        function applyInertToSibling(sibling) {
+            if (!sibling) return;
+            if (supportsInert()) {
+                sibling.inert = true;
+            } else if (typeof sibling.setAttribute === 'function') {
+                sibling.setAttribute('aria-hidden', 'true');
+            }
+        }
+
+        function restoreSiblingState(sibling, state) {
+            if (!sibling || !state) return;
+            if (supportsInert()) {
+                sibling.inert = state.prevInert;
+                if (!state.hadInertAttr && typeof sibling.removeAttribute === 'function') {
+                    sibling.removeAttribute('inert');
+                }
+            } else if (typeof sibling.setAttribute === 'function') {
+                if (state.prevAriaHidden === null || state.prevAriaHidden === undefined) {
+                    if (typeof sibling.removeAttribute === 'function') {
+                        sibling.removeAttribute('aria-hidden');
+                    }
+                } else {
+                    sibling.setAttribute('aria-hidden', state.prevAriaHidden);
+                }
+            }
+        }
+
+        function syncBackgroundInert() {
+            if (typeof document === 'undefined' || !document.body) return;
+            const bodyChildren = Array.from(document.body.children || []);
+
+            if (stack.length === 0) {
+                savedSiblingStates.forEach((state, sibling) => {
+                    restoreSiblingState(sibling, state);
+                });
+                savedSiblingStates.clear();
+                return;
+            }
+
+            const topEntry = stack[stack.length - 1];
+            const topRoot = getBodyRoot(topEntry.el);
+
+            bodyChildren.forEach((child) => {
+                if (!child) return;
+                const tag = (child.tagName || '').toUpperCase();
+                if (SKIP_INERT_TAGS.has(tag)) return;
+                if (child.id === 'fa-toast-container' || (child.classList && child.classList.contains('fa-toast'))) return;
+
+                if (child === topRoot) {
+                    if (savedSiblingStates.has(child)) {
+                        restoreSiblingState(child, savedSiblingStates.get(child));
+                    }
+                    return;
+                }
+
+                if (!savedSiblingStates.has(child)) {
+                    savedSiblingStates.set(child, {
+                        hadInertAttr: typeof child.hasAttribute === 'function' ? child.hasAttribute('inert') : false,
+                        prevInert: Boolean(child.inert),
+                        prevAriaHidden: typeof child.getAttribute === 'function' ? child.getAttribute('aria-hidden') : null
+                    });
+                }
+                applyInertToSibling(child);
+            });
+        }
+
+        function ensureDialogAria(el, opts) {
+            if (!el || typeof el.setAttribute !== 'function') return;
+            el.setAttribute('role', 'dialog');
+            el.setAttribute('aria-modal', 'true');
+
+            let labelledBy = opts && opts.labelledBy ? opts.labelledBy : null;
+            if (!labelledBy && typeof el.getAttribute === 'function') {
+                const existing = el.getAttribute('aria-labelledby');
+                if (existing && existing.trim()) {
+                    labelledBy = existing.trim();
+                }
+            }
+
+            if (!labelledBy && typeof el.querySelector === 'function') {
+                const heading = el.querySelector('h1, h2, h3, h4, h5, h6');
+                if (heading) {
+                    if (!heading.id) {
+                        const baseId = el.id ? `${el.id}-title` : `fa-dialog-title-${++titleIdCounter}`;
+                        heading.id = baseId;
+                    }
+                    labelledBy = heading.id;
+                }
+            }
+
+            if (labelledBy) {
+                el.setAttribute('aria-labelledby', labelledBy);
+            }
+        }
+
+        function handleKeydown(e) {
+            if (stack.length === 0) return;
+            const top = stack[stack.length - 1];
+            if (!top || !top.el) return;
+
+            if (e.key === 'Escape') {
+                if (top.dismissible === false) {
+                    return;
+                }
+                if (typeof e.preventDefault === 'function') e.preventDefault();
+                if (typeof top.onRequestClose === 'function') {
+                    top.onRequestClose();
+                } else {
+                    close(top.el);
+                }
+                return;
+            }
+
+            if (e.key === 'Tab') {
+                const focusables = getFocusableElements(top.el);
+                if (focusables.length === 0) {
+                    if (typeof e.preventDefault === 'function') e.preventDefault();
+                    if (typeof top.el.getAttribute === 'function' && top.el.getAttribute('tabindex') === null) {
+                        top.el.setAttribute('tabindex', '-1');
+                        top.addedTabIndex = true;
+                    }
+                    focusSafely(top.el);
+                    return;
+                }
+
+                const first = focusables[0];
+                const last = focusables[focusables.length - 1];
+                const active = typeof document !== 'undefined' ? document.activeElement : null;
+                const inside = active && typeof top.el.contains === 'function' ? top.el.contains(active) : false;
+
+                if (e.shiftKey) {
+                    if (active === first || !inside) {
+                        if (typeof e.preventDefault === 'function') e.preventDefault();
+                        focusSafely(last);
+                    }
+                } else {
+                    if (active === last || !inside) {
+                        if (typeof e.preventDefault === 'function') e.preventDefault();
+                        focusSafely(first);
+                    }
+                }
+            }
+        }
+
+        function ensureKeydownBound() {
+            if (keydownBound || typeof document === 'undefined' || typeof document.addEventListener !== 'function') return;
+            document.addEventListener('keydown', handleKeydown);
+            keydownBound = true;
+        }
+
+        function resolveInitialFocus(el, initialFocus) {
+            if (!initialFocus) return null;
+            if (typeof initialFocus === 'function') {
+                return initialFocus(el);
+            }
+            if (typeof initialFocus === 'string' && typeof el.querySelector === 'function') {
+                return el.querySelector(initialFocus);
+            }
+            if (typeof initialFocus === 'object' && typeof initialFocus.focus === 'function') {
+                return initialFocus;
+            }
+            return null;
+        }
+
+        function open(el, opts = {}) {
+            if (!el) return null;
+            ensureKeydownBound();
+            ensureDialogAria(el, opts);
+
+            const existingIdx = stack.findIndex((item) => item.el === el);
+            let entry;
+            if (existingIdx !== -1) {
+                entry = stack.splice(existingIdx, 1)[0];
+                if (opts.dismissible !== undefined) entry.dismissible = opts.dismissible;
+                if (opts.onRequestClose !== undefined) entry.onRequestClose = opts.onRequestClose;
+                if (opts.onClose !== undefined) entry.onClose = opts.onClose;
+            } else {
+                const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
+                entry = {
+                    el,
+                    triggerEl: opts.triggerEl || activeEl || null,
+                    dismissible: opts.dismissible !== false,
+                    onRequestClose: typeof opts.onRequestClose === 'function' ? opts.onRequestClose : null,
+                    onClose: typeof opts.onClose === 'function' ? opts.onClose : null,
+                    addedTabIndex: false
+                };
+            }
+
+            stack.push(entry);
+            syncBackgroundInert();
+
+            let target = resolveInitialFocus(el, opts.initialFocus);
+            if (target && !isElementVisible(target, el)) {
+                target = null;
+            }
+            if (!target) {
+                const focusables = getFocusableElements(el);
+                if (focusables.length > 0) {
+                    target = focusables[0];
+                }
+            }
+            if (target) {
+                focusSafely(target);
+            } else {
+                if (typeof el.getAttribute === 'function' && el.getAttribute('tabindex') === null) {
+                    el.setAttribute('tabindex', '-1');
+                    entry.addedTabIndex = true;
+                }
+                focusSafely(el);
+            }
+
+            return entry;
+        }
+
+        function close(el) {
+            if (stack.length === 0) return false;
+            const idx = el ? stack.findIndex((item) => item.el === el) : stack.length - 1;
+            if (idx === -1) return false;
+
+            const [entry] = stack.splice(idx, 1);
+
+            if (entry.addedTabIndex && entry.el && typeof entry.el.removeAttribute === 'function') {
+                entry.el.removeAttribute('tabindex');
+            }
+
+            // Restore background inert/aria-hidden BEFORE restoring focus
+            syncBackgroundInert();
+
+            const trigger = entry.triggerEl;
+            if (trigger && trigger !== (typeof document !== 'undefined' ? document.body : null)) {
+                const connected = trigger.isConnected !== false;
+                if (connected && !trigger.disabled && typeof trigger.focus === 'function') {
+                    focusSafely(trigger);
+                }
+            }
+
+            if (typeof entry.onClose === 'function') {
+                entry.onClose();
+            }
+
+            return true;
+        }
+
+        function setDismissible(el, dismissible) {
+            const entry = stack.find((item) => item.el === el);
+            if (entry) {
+                entry.dismissible = Boolean(dismissible);
+            }
+        }
+
+        function isOpen(el) {
+            if (!el) return stack.length > 0;
+            return stack.some((item) => item.el === el);
+        }
+
+        function getStack() {
+            return stack.slice();
+        }
+
+        return {
+            open,
+            close,
+            setDismissible,
+            isOpen,
+            getStack,
+            getFocusableElements
+        };
+    })();
+
+    // ────────────────────────────────────────────────────────
     // 3. FootyModal — End-game modal (success / failure)
     // ────────────────────────────────────────────────────────
     /**
@@ -803,9 +1173,44 @@
         const modal = document.getElementById(cfg.modalId || 'result-modal');
         let hasTrackedGameEnd = false;
 
+        function ensureModalCloseLabel() {
+            if (!modal || typeof modal.querySelector !== 'function') return;
+            const closeBtn = modal.querySelector('#modal-close-btn');
+            if (!closeBtn || typeof closeBtn.setAttribute !== 'function') return;
+            const isEs = isSpanishLocale();
+            const localizedLabel = isEs ? 'Cerrar ventana' : 'Close modal';
+            const currentLabel = typeof closeBtn.getAttribute === 'function' ? closeBtn.getAttribute('aria-label') : null;
+            if (!currentLabel || (isEs && currentLabel === 'Close modal')) {
+                closeBtn.setAttribute('aria-label', localizedLabel);
+            }
+        }
+
         this.resetTracking = () => {
             hasTrackedGameEnd = false;
         };
+
+        this.hide = () => {
+            modal?.classList.add('hidden');
+            if (modal) {
+                FootyDialog.close(modal);
+            }
+        };
+
+        ensureModalCloseLabel();
+
+        if (modal && !modal._faDialogCloseBound && typeof modal.querySelector === 'function') {
+            modal._faDialogCloseBound = true;
+            ['#modal-close-btn', '#modal-close-btn2'].forEach((sel) => {
+                const btn = modal.querySelector(sel);
+                if (btn && typeof btn.addEventListener === 'function') {
+                    btn.addEventListener('click', () => {
+                        if (FootyDialog.isOpen(modal)) {
+                            this.hide();
+                        }
+                    });
+                }
+            });
+        }
 
         function buildGiphyQuery(opts) {
             const isPartial = opts.outcome === 'partial' || opts.isPartial;
@@ -1075,10 +1480,15 @@
             }
 
             lastEndGameOpts = opts;
-            modal?.classList.remove('hidden');
+            ensureModalCloseLabel();
+            if (modal) {
+                modal.classList.remove('hidden');
+                FootyDialog.open(modal, {
+                    labelledBy: cfg.titleId || 'modal-title',
+                    onRequestClose: () => this.hide()
+                });
+            }
         };
-
-        this.hide = () => modal?.classList.add('hidden');
     }
 
     let lastEndGameOpts = null;
@@ -1594,13 +2004,13 @@
         card.className = 'fa-confirm-card';
 
         card.innerHTML = `
-            <h4 class="font-headline text-2xl text-accent uppercase italic tracking-wide mb-2">${opts.title}</h4>
+            <h4 id="fa-confirm-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide mb-2">${opts.title}</h4>
             <p class="text-on-surface-variant text-sm mb-6">${opts.message}</p>
             <div class="flex gap-3 justify-center">
-                <button id="fa-confirm-cancel" class="flex-1 py-2.5 bg-surface-container-high border border-white/10 text-white font-headline text-md uppercase italic rounded-xl hover:bg-surface-container-highest transition-all">
+                <button id="fa-confirm-cancel" type="button" class="flex-1 py-2.5 bg-surface-container-high border border-white/10 text-white font-headline text-md uppercase italic rounded-xl hover:bg-surface-container-highest transition-all">
                     ${opts.cancelText || defaultCancel}
                 </button>
-                <button id="fa-confirm-ok" class="flex-1 py-2.5 bg-accent text-black font-headline text-md uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all">
+                <button id="fa-confirm-ok" type="button" class="flex-1 py-2.5 bg-accent text-black font-headline text-md uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all">
                     ${opts.confirmText || defaultConfirm}
                 </button>
             </div>
@@ -1609,13 +2019,24 @@
         backdrop.appendChild(card);
         document.body.appendChild(backdrop);
 
+        let closed = false;
         const close = (cb) => {
+            if (closed) return;
+            closed = true;
+            FootyDialog.close(backdrop);
             backdrop.remove();
             if (cb) cb();
         };
 
-        document.getElementById('fa-confirm-ok').onclick = () => close(opts.onConfirm);
-        document.getElementById('fa-confirm-cancel').onclick = () => close(opts.onCancel);
+        const okBtn = card.querySelector('#fa-confirm-ok') || document.getElementById('fa-confirm-ok');
+        const cancelBtn = card.querySelector('#fa-confirm-cancel') || document.getElementById('fa-confirm-cancel');
+        if (okBtn) okBtn.onclick = () => close(opts.onConfirm);
+        if (cancelBtn) cancelBtn.onclick = () => close(opts.onCancel);
+
+        FootyDialog.open(backdrop, {
+            labelledBy: 'fa-confirm-title',
+            onRequestClose: () => close(opts.onCancel)
+        });
     }
 
     // ── VAR System State ──────────────────────────────────────────
@@ -1847,6 +2268,22 @@
 
         modalBackdrop.appendChild(modalCard);
         document.body.appendChild(modalBackdrop);
+
+        let varModalClosed = false;
+        const dismissVarModal = () => {
+            if (varModalClosed) return;
+            varModalClosed = true;
+            FootyDialog.close(modalBackdrop);
+            modalBackdrop.style.opacity = '0';
+            modalBackdrop.style.transition = 'opacity 0.2s ease-out';
+            setTimeout(() => modalBackdrop.remove(), 200);
+        };
+
+        FootyDialog.open(modalBackdrop, {
+            labelledBy: 'var-modal-title',
+            dismissible: false,
+            onRequestClose: dismissVarModal
+        });
 
         // Fetch Giphy GIF using search query 'VAR'
         const gifImg = modalCard.querySelector('#var-gif-img');
@@ -2095,6 +2532,10 @@
                     dismissBtn = actionCont.querySelector('#var-dismiss-btn');
                     if (retryBtn) {
                         retryBtn.onclick = () => {
+                            if (!varModalClosed) {
+                                varModalClosed = true;
+                                FootyDialog.close(modalBackdrop);
+                            }
                             modalBackdrop.remove();
                             startVarReview(opts);
                         };
@@ -2139,12 +2580,16 @@
             refreshAllWrongGuessVarButtons();
 
             if (actionCont) actionCont.style.display = 'block';
+            FootyDialog.setDismissible(modalBackdrop, true);
             if (dismissBtn) {
-                dismissBtn.onclick = () => {
-                    modalBackdrop.style.opacity = '0';
-                    modalBackdrop.style.transition = 'opacity 0.2s ease-out';
-                    setTimeout(() => modalBackdrop.remove(), 200);
-                };
+                dismissBtn.onclick = dismissVarModal;
+                if (typeof dismissBtn.focus === 'function') {
+                    try {
+                        dismissBtn.focus({ preventScroll: true });
+                    } catch (_) {
+                        dismissBtn.focus();
+                    }
+                }
             }
         }
     }
@@ -3054,7 +3499,7 @@
     }
 
     function initFeedbackSystem() {
-        const isEs = (typeof FootyI18n !== 'undefined' && FootyI18n.getLang() === 'es');
+        const isEs = isSpanishLocale();
         // Create floating button
         const trigger = document.createElement('button');
         trigger.className = 'fa-feedback-trigger';
@@ -3069,12 +3514,15 @@
         const modal = document.createElement('div');
         modal.className = 'fa-feedback-modal-backdrop hidden';
         modal.id = 'fa-feedback-modal';
+        modal.setAttribute('role', 'dialog');
+        modal.setAttribute('aria-modal', 'true');
+        modal.setAttribute('aria-labelledby', 'fa-feedback-title');
         modal.innerHTML = `
             <div class="fa-feedback-modal-card">
-                <button id="fa-feedback-close" aria-label="${isEs ? 'Cerrar' : 'Close'}" class="absolute top-4 right-4 text-on-surface-variant hover:text-white transition-colors" type="button">
+                <button id="fa-feedback-close" aria-label="${isEs ? 'Cerrar comentarios' : 'Close feedback'}" class="absolute top-4 right-4 text-on-surface-variant hover:text-white transition-colors" type="button">
                     <span class="material-symbols-outlined text-2xl" aria-hidden="true">close</span>
                 </button>
-                <h4 class="font-headline text-2xl text-accent uppercase italic tracking-wide mb-2">${isEs ? 'ENVIAR COMENTARIOS' : 'SEND FEEDBACK'}</h4>
+                <h4 id="fa-feedback-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide mb-2">${isEs ? 'ENVIAR COMENTARIOS' : 'SEND FEEDBACK'}</h4>
                 <p class="text-on-surface-variant text-xs mb-4">${isEs ? '¿Tienes una sugerencia o encontraste un error? ¡Cuéntanos!' : 'Have a bug report or a suggestion? Let us know!'}</p>
                 
                 <form id="fa-feedback-form" class="space-y-4 text-left">
@@ -3113,7 +3561,6 @@
         `;
         document.body.appendChild(modal);
 
-        // Open modal
         const errorBox = modal.querySelector('#fa-feedback-error');
         const errorMsgEl = modal.querySelector('#fa-feedback-error-msg');
         const retryBtn = modal.querySelector('#fa-feedback-retry');
@@ -3128,18 +3575,25 @@
             if (errorBox) errorBox.classList.remove('hidden');
         };
 
-        trigger.addEventListener('click', () => {
-            clearFeedbackError();
-            modal.classList.remove('hidden');
-            trackEvent('feedback_open');
-        });
-
         // Close modal
         const closeBtn = modal.querySelector('#fa-feedback-close');
         const closeModal = () => {
             modal.classList.add('hidden');
+            FootyDialog.close(modal);
         };
-        closeBtn.addEventListener('click', closeModal);
+        if (closeBtn) closeBtn.addEventListener('click', closeModal);
+
+        // Open modal
+        trigger.addEventListener('click', () => {
+            clearFeedbackError();
+            modal.classList.remove('hidden');
+            FootyDialog.open(modal, {
+                labelledBy: 'fa-feedback-title',
+                triggerEl: trigger,
+                onRequestClose: closeModal
+            });
+            trackEvent('feedback_open');
+        });
 
         // Close on background click
         modal.addEventListener('click', (e) => {
@@ -3312,11 +3766,11 @@
             <div class="fa-pwa-ios-sheet">
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
                     <div style="display:flex; align-items:center; gap:10px;">
-                        <span class="material-symbols-outlined" style="color:#39ff14; font-size:24px;">install_mobile</span>
-                        <h3 style="font-family:'Space Grotesk',system-ui,sans-serif; font-size:1.1rem; font-weight:700; margin:0;">Install Playmaker</h3>
+                        <span class="material-symbols-outlined" style="color:#39ff14; font-size:24px;" aria-hidden="true">install_mobile</span>
+                        <h3 id="fa-pwa-ios-title" style="font-family:'Space Grotesk',system-ui,sans-serif; font-size:1.1rem; font-weight:700; margin:0;">Install Playmaker</h3>
                     </div>
-                    <button id="fa-pwa-ios-close" class="fa-pwa-btn-close" aria-label="${typeof FootyI18n !== 'undefined' ? FootyI18n.t('pwa_close_label', 'Close') : 'Close'}">
-                        <span class="material-symbols-outlined">close</span>
+                    <button id="fa-pwa-ios-close" type="button" class="fa-pwa-btn-close" aria-label="${typeof FootyI18n !== 'undefined' ? FootyI18n.t('pwa_close_label', 'Close') : 'Close'}">
+                        <span class="material-symbols-outlined" aria-hidden="true">close</span>
                     </button>
                 </div>
                 <p style="font-size:0.85rem; color:rgba(255,255,255,0.7); margin-bottom:16px;">
@@ -3324,13 +3778,13 @@
                 </p>
                 <div class="fa-pwa-ios-step">
                     <span class="fa-pwa-ios-step-num">1</span>
-                    <span>Tap the <strong>Share</strong> button <span class="material-symbols-outlined" style="font-size:16px; vertical-align:middle; color:#39ff14;">ios_share</span> in Safari's toolbar</span>
+                    <span>Tap the <strong>Share</strong> button <span class="material-symbols-outlined" style="font-size:16px; vertical-align:middle; color:#39ff14;" aria-hidden="true">ios_share</span> in Safari's toolbar</span>
                 </div>
                 <div class="fa-pwa-ios-step">
                     <span class="fa-pwa-ios-step-num">2</span>
-                    <span>Scroll down and tap <strong>Add to Home Screen</strong> <span class="material-symbols-outlined" style="font-size:16px; vertical-align:middle; color:#39ff14;">add_box</span></span>
+                    <span>Scroll down and tap <strong>Add to Home Screen</strong> <span class="material-symbols-outlined" style="font-size:16px; vertical-align:middle; color:#39ff14;" aria-hidden="true">add_box</span></span>
                 </div>
-                <button id="fa-pwa-ios-done" class="fa-pwa-btn-install" style="width:100%; justify-content:center; margin-top:16px; padding:12px;">
+                <button id="fa-pwa-ios-done" type="button" class="fa-pwa-btn-install" style="width:100%; justify-content:center; margin-top:16px; padding:12px;">
                     Got It!
                 </button>
             </div>
@@ -3338,9 +3792,13 @@
 
         document.body.appendChild(overlay);
 
-        const closeBtn = document.getElementById('fa-pwa-ios-close');
-        const doneBtn = document.getElementById('fa-pwa-ios-done');
+        const closeBtn = overlay.querySelector('#fa-pwa-ios-close') || document.getElementById('fa-pwa-ios-close');
+        const doneBtn = overlay.querySelector('#fa-pwa-ios-done') || document.getElementById('fa-pwa-ios-done');
+        let sheetClosed = false;
         const closeSheet = () => {
+            if (sheetClosed) return;
+            sheetClosed = true;
+            FootyDialog.close(overlay);
             overlay.remove();
             dismissPWAPrompt();
         };
@@ -3349,6 +3807,11 @@
         if (doneBtn) doneBtn.addEventListener('click', closeSheet);
         overlay.addEventListener('click', (e) => {
             if (e.target === overlay) closeSheet();
+        });
+
+        FootyDialog.open(overlay, {
+            labelledBy: 'fa-pwa-ios-title',
+            onRequestClose: closeSheet
         });
     }
 
@@ -3474,12 +3937,17 @@
         const htpModal = document.getElementById('how-to-play-modal');
         if (!htpModal) return;
 
-        const openModal = () => {
-            htpModal.classList.remove('hidden');
-            trackEvent('how_to_play_open');
-        };
         const closeModal = () => {
             htpModal.classList.add('hidden');
+            FootyDialog.close(htpModal);
+        };
+        const openModal = () => {
+            htpModal.classList.remove('hidden');
+            FootyDialog.open(htpModal, {
+                triggerEl: htpBtn,
+                onRequestClose: closeModal
+            });
+            trackEvent('how_to_play_open');
         };
 
         if (htpBtn) {
@@ -3493,12 +3961,6 @@
 
         htpModal.addEventListener('click', (e) => {
             if (e.target === htpModal) closeModal();
-        });
-
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && !htpModal.classList.contains('hidden')) {
-                closeModal();
-            }
         });
     }
 
@@ -3839,6 +4301,7 @@
     // Public API
     // ────────────────────────────────────────────────────────
     global.FootyUI = {
+        FootyDialog,
         FootyDropdown,
         FootyLives,
         FootyModal,
