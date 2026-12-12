@@ -164,33 +164,43 @@ status = storage.getTodayStatus();
 assert.strictEqual(status.status, 'unplayed', 'Stale in-progress state should not mark today as in_progress');
 console.log("  ✓ Correctly ignored stale yesterday in-progress state");
 
-// [Test 7] Verify index.html and es/index.html integration
-console.log("\n[Test 7] Verify index.html & es/index.html source integration");
+// [Test 7] Verify index.html, es/index.html, and games/footy-lobby.js integration
+console.log("\n[Test 7] Verify index.html, es/index.html & games/footy-lobby.js source integration");
 const enIndex = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
 const esIndex = fs.readFileSync(path.join(__dirname, '..', 'es', 'index.html'), 'utf8');
+const lobbyJs = fs.readFileSync(path.join(__dirname, '..', 'games', 'footy-lobby.js'), 'utf8');
 
-// English assertions
-assert.ok(enIndex.includes('storage.getTodayStatus()'), 'index.html must query storage.getTodayStatus()');
-assert.ok(enIndex.includes('FootyUI.isNewGame(game)'), 'index.html must check FootyUI.isNewGame(game)');
-assert.ok(enIndex.includes('fa-new-game-tag'), 'index.html must have fa-new-game-tag');
-assert.ok(enIndex.includes('Solved'), 'index.html must have Solved badge');
-assert.ok(enIndex.includes('Partial'), 'index.html must have Partial badge');
-assert.ok(enIndex.includes('Missed'), 'index.html must have Missed badge');
-assert.ok(enIndex.includes('In Progress'), 'index.html must have In Progress badge');
-assert.ok(enIndex.includes('CONTINUE'), 'index.html must have CONTINUE CTA');
+// English entry point assertions
+assert.ok(enIndex.includes('games/footy-lobby.js'), 'index.html must load games/footy-lobby.js');
+assert.ok(enIndex.includes('FootyLobby.init('), 'index.html must call FootyLobby.init');
+assert.ok(!enIndex.includes('FALLBACK_GAMES'), 'index.html must not define FALLBACK_GAMES inline');
+assert.ok(!enIndex.includes('function loadGames'), 'index.html must not define loadGames inline');
+assert.ok(!enIndex.includes('function calculateGlobalStats'), 'index.html must not define calculateGlobalStats inline');
 
-// Spanish assertions
-assert.ok(esIndex.includes('storage.getTodayStatus()'), 'es/index.html must query storage.getTodayStatus()');
-assert.ok(esIndex.includes('FootyUI.isNewGame(game)'), 'es/index.html must check FootyUI.isNewGame(game)');
-assert.ok(esIndex.includes('fa-new-game-tag'), 'es/index.html must have fa-new-game-tag');
-assert.ok(esIndex.includes('Nuevo'), 'es/index.html must have Nuevo badge');
-assert.ok(esIndex.includes('Completado'), 'es/index.html must have Completado badge');
-assert.ok(esIndex.includes('Parcial'), 'es/index.html must have Parcial badge');
-assert.ok(esIndex.includes('No superado'), 'es/index.html must have No superado badge');
-assert.ok(esIndex.includes('En curso'), 'es/index.html must have En curso badge');
-assert.ok(esIndex.includes('CONTINUAR'), 'es/index.html must have CONTINUAR CTA');
+// Spanish entry point assertions
+assert.ok(esIndex.includes('../games/footy-lobby.js'), 'es/index.html must load ../games/footy-lobby.js');
+assert.ok(esIndex.includes('FootyLobby.init('), 'es/index.html must call FootyLobby.init');
+assert.ok(!esIndex.includes('FALLBACK_GAMES'), 'es/index.html must not define FALLBACK_GAMES inline');
+assert.ok(!esIndex.includes('function loadGames'), 'es/index.html must not define loadGames inline');
+assert.ok(!esIndex.includes('function calculateGlobalStats'), 'es/index.html must not define calculateGlobalStats inline');
 
-console.log("  ✓ Both index.html and es/index.html contain complete status badge, new tag, and CTA logic");
+// Shared lobby module assertions (EN & ES)
+assert.ok(lobbyJs.includes('storage.getTodayStatus()'), 'games/footy-lobby.js must query storage.getTodayStatus()');
+assert.ok(lobbyJs.includes('FootyUI.isNewGame(game)'), 'games/footy-lobby.js must check FootyUI.isNewGame(game)');
+assert.ok(lobbyJs.includes('fa-new-game-tag'), 'games/footy-lobby.js must have fa-new-game-tag');
+assert.ok(lobbyJs.includes('Solved'), 'games/footy-lobby.js must have Solved badge');
+assert.ok(lobbyJs.includes('Partial'), 'games/footy-lobby.js must have Partial badge');
+assert.ok(lobbyJs.includes('Missed'), 'games/footy-lobby.js must have Missed badge');
+assert.ok(lobbyJs.includes('In Progress'), 'games/footy-lobby.js must have In Progress badge');
+assert.ok(lobbyJs.includes('CONTINUE'), 'games/footy-lobby.js must have CONTINUE CTA');
+assert.ok(lobbyJs.includes('Nuevo'), 'games/footy-lobby.js must have Nuevo badge');
+assert.ok(lobbyJs.includes('Completado'), 'games/footy-lobby.js must have Completado badge');
+assert.ok(lobbyJs.includes('Parcial'), 'games/footy-lobby.js must have Parcial badge');
+assert.ok(lobbyJs.includes('No superado'), 'games/footy-lobby.js must have No superado badge');
+assert.ok(lobbyJs.includes('En curso'), 'games/footy-lobby.js must have En curso badge');
+assert.ok(lobbyJs.includes('CONTINUAR'), 'games/footy-lobby.js must have CONTINUAR CTA');
+
+console.log("  ✓ Both index.html and es/index.html load games/footy-lobby.js with complete EN/ES status badge, new tag, and CTA logic");
 
 // [Test 8] Verify new game boosting and tag coexistence across all states on homepage
 console.log("\n[Test 8] Verify new game boosting and tag coexistence across all states on homepage");
