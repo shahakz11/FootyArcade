@@ -192,7 +192,7 @@ class TestThisAndThatVerifier(unittest.TestCase):
         """Test that when all candidates returned are already in the puzzle, missing is empty."""
         mock_gemini.return_value = {
             "qualifying_players": ["Frank Lampard", "Rio Ferdinand"],
-            "model_used": "gemini-2.0-flash",
+            "model_used": "gemini-2.5-flash-lite",
         }
 
         csv_rows = [{
@@ -215,7 +215,7 @@ class TestThisAndThatVerifier(unittest.TestCase):
 
         self.assertEqual(status, "ok")
         self.assertEqual(missing, [])
-        self.assertEqual(model_used, "gemini-2.0-flash")
+        self.assertEqual(model_used, "gemini-2.5-flash-lite")
 
     def test_update_puzzle_in_csv_appends_under_9(self):
         """Test that --fix appends missing players if pool < 9, capping at 9."""

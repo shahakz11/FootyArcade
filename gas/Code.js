@@ -493,8 +493,6 @@ function handleVarCheck(payload) {
         // Tier 2: Direct High-Speed Gemini Text Models with native JSON mode
         waterfallSteps.push({ provider: 'gemini', model: 'gemini-2.5-flash', useSearch: false });
         waterfallSteps.push({ provider: 'gemini', model: 'gemini-2.5-flash-lite', useSearch: false });
-        waterfallSteps.push({ provider: 'gemini', model: 'gemini-2.0-flash', useSearch: false });
-        waterfallSteps.push({ provider: 'gemini', model: 'gemini-1.5-flash', useSearch: false });
       }
 
       if (groqApiKey) {
