@@ -631,26 +631,32 @@
     }
 
 
-    // Shared Giphy GIF fetcher
+    // Shared Giphy GIF fetcher (proxied via Google Apps Script so no API key is exposed in client code)
     function fetchGiphyGif(query, callback) {
-        if (!query) return callback(null);
-        const apiKey = window.GIPHY_API_KEY || 'hAjBkiCSPhfKZhcg0knhPOGhVVEA6EUD';
-        const url = `https://api.giphy.com/v1/gifs/search?api_key=${encodeURIComponent(apiKey)}&q=${encodeURIComponent(query)}&limit=10&rating=g`;
+        const cleanQuery = String(query || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+        if (!cleanQuery || !FEEDBACK_WEBHOOK_URL || FEEDBACK_WEBHOOK_URL.includes('XXXX')) {
+            return callback(null);
+        }
+
+        const url = `${FEEDBACK_WEBHOOK_URL}?action=giphy_search&q=${encodeURIComponent(cleanQuery)}`;
 
         fetch(url)
-            .then(res => res.json())
+            .then(res => {
+                if (!res || !res.ok) {
+                    throw new Error(`Giphy proxy HTTP ${res ? res.status : 'unknown'}`);
+                }
+                return res.json();
+            })
             .then(data => {
-                if (data && data.data && data.data.length > 0) {
-                    const randomIndex = Math.floor(Math.random() * Math.min(data.data.length, 5));
-                    const gifObj = data.data[randomIndex];
-                    const gifUrl = gifObj.images?.downsized_medium?.url || gifObj.images?.fixed_height?.url || gifObj.images?.original?.url;
+                const gifUrl = data && typeof data.gifUrl === 'string' ? data.gifUrl.trim() : '';
+                if (gifUrl && /^https?:\/\//i.test(gifUrl)) {
                     callback(gifUrl);
                 } else {
                     callback(null);
                 }
             })
             .catch(err => {
-                console.warn('Giphy API fetch failed:', err);
+                console.warn('Giphy proxy fetch failed:', err);
                 callback(null);
             });
     }
