@@ -69,7 +69,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../../games/footy-ui.css?v=6"/>
+    <link rel="stylesheet" href="../../games/footy-ui.css?v=8"/>
     <script id="tailwind-config">
         tailwind.config = {
             darkMode: "class",
@@ -408,18 +408,21 @@
 
         <!-- Guess Input -->
         <section class="max-w-md mx-auto space-y-3 relative z-20">
-            <div class="flex gap-2" id="fa-guess-panel">
-                <div class="flex-grow relative">
-                    <input
-                        id="guess-input"
-                        class="w-full bg-surface-container-low border border-white/10 rounded-xl h-12 px-4 text-base font-bold text-on-background focus:outline-none focus:border-accent focus:ring-0 transition-all placeholder:text-white/20"
-                        placeholder="Escribe el nombre del club..."
-                        type="text"
-                        autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="text"
-                    />
-                    <div id="autocomplete-list" class="absolute left-0 right-0 mt-2 bg-surface border border-white/10 rounded-xl shadow-2xl overflow-y-auto max-h-60 z-50 hidden"></div>
+            <div class="space-y-1.5" id="fa-guess-panel">
+                <label for="guess-input" data-i18n="label_guess_club" class="block text-[11px] font-mono uppercase tracking-widest text-on-surface-variant text-left">Adivinar club</label>
+                <div class="flex gap-2">
+                    <div class="flex-grow relative">
+                        <input
+                            id="guess-input"
+                            class="w-full bg-surface-container-low border border-white/10 rounded-xl h-12 px-4 text-base font-bold text-on-background focus:border-accent transition-all placeholder:text-white/20"
+                            placeholder="Escribe el nombre del club..."
+                            type="text"
+                            autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="text"
+                        />
+                        <div id="autocomplete-list" class="absolute left-0 right-0 mt-2 bg-surface border border-white/10 rounded-xl shadow-2xl overflow-y-auto max-h-60 z-50 hidden"></div>
+                    </div>
+                    <button id="submit-btn" class="h-12 px-5 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all">ADIVINAR</button>
                 </div>
-                <button id="submit-btn" class="h-12 px-5 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all">ADIVINAR</button>
             </div>
             <div id="error-message" class="text-error font-bold text-xs text-center hidden">Por favor selecciona un club de la lista desplegable.</div>
         </section>
@@ -467,13 +470,13 @@
             </a>
         </div>
         <div>PLAYMAKER &copy; 2026. ALL RIGHTS RESERVED.</div>
-        <div class="space-x-4">
+        <div class="fa-footer-links">
             <a href="../../privacy.html" class="hover:underline hover:text-accent transition-colors">Política de Privacidad</a>
-            <span>·</span>
+            <span aria-hidden="true">·</span>
             <a href="../../terms.html" class="hover:underline hover:text-accent transition-colors">Términos y Condiciones</a>
-            <span>·</span>
+            <span aria-hidden="true">·</span>
             <a href="javascript:void(0)" data-action="open-cookie-settings" class="hover:underline hover:text-accent transition-colors">Preferencias de Cookies</a>
-            <span>·</span>
+            <span aria-hidden="true">·</span>
             <a href="../index.html" class="hover:underline hover:text-accent transition-colors">Lobby Arcade</a>
         </div>
     </footer>
@@ -555,15 +558,15 @@
     <!-- Shared Playmaker JS library -->
     <script src="../../games/footy-i18n.js?v=6"></script>
     <script src="../../games/footy-clubs.js?v=6"></script>
-    <script src="../../games/footy-ui.js?v=6"></script>
+    <script src="../../games/footy-ui.js?v=7"></script>
 
 
     <script id="daily-game-data">
-        const DAILY_CLUBCONNECT_GAME = {"club": "Inter", "players": [{"player_name": "Milan Škriniar", "from_club_name": "Sampdoria", "transfer_fee": 34000000.0, "transfer_date": "2017-07-07"}, {"player_name": "Geoffrey Kondogbia", "from_club_name": "Monaco", "transfer_fee": 36000000.0, "transfer_date": "2015-07-01"}, {"player_name": "Radja Nainggolan", "from_club_name": "Roma", "transfer_fee": 38000000.0, "transfer_date": "2018-07-01"}, {"player_name": "Nicolò Barella", "from_club_name": "Cagliari", "transfer_fee": 38500000.0, "transfer_date": "2020-09-01"}, {"player_name": "Hernán Crespo", "from_club_name": "Lazio", "transfer_fee": 40000000.0, "transfer_date": "2002-08-31"}]};
+        const DAILY_CLUBCONNECT_GAME = {"club": "Shakhtar D", "players": [{"player_name": "Matuzalém", "from_club_name": "Brescia", "transfer_fee": 14000000.0, "transfer_date": "2004-07-01"}, {"player_name": "Alisson", "from_club_name": "Atlético-MG", "transfer_fee": 14000000.0, "transfer_date": "2025-03-10"}, {"player_name": "Kevin", "from_club_name": "Palmeiras", "transfer_fee": 14800000.0, "transfer_date": "2024-01-19"}, {"player_name": "Fred", "from_club_name": "Internacional", "transfer_fee": 15000000.0, "transfer_date": "2013-07-01"}, {"player_name": "Tetê", "from_club_name": "Grêmio", "transfer_fee": 15000000.0, "transfer_date": "2019-02-28"}]};
         const ANSWER_CLUBS = ["AC Milan", "Ajax", "Al-Ahli", "Al-Duhail", "Al-Hilal", "Al-Ittihad", "Al-Nassr", "Al-Qadsiah", "Al-Rayyan", "Al-Sadd", "Almería", "América", "Anzhi", "Arsenal", "Aston Villa", "Atalanta", "Atletico Madrid", "BJ Guoan", "Barcelona", "Bayer Leverkusen", "Bayern Munich", "Benfica", "Besiktas", "Blackburn", "Bologna", "Borussia Dortmund", "Borussia Mönchengladbach", "Botafogo", "Bournemouth", "Brentford", "Brighton & Hove Albion", "Brugge", "Burnley", "CSKA Moscow", "Cagliari", "Celta Vigo", "Celtic", "Chelsea", "Como", "Cruz Azul", "Crystal Palace", "Dep. La Coruña", "Dinamo Moscow", "Dynamo Kyiv", "E. Frankfurt", "Espanyol", "Everton", "Fenerbahce", "Fenerbahçe", "Feyenoord", "Fiorentina", "Flamengo", "Forest", "Frankfurt", "Freiburg", "Fulham", "G. Bordeaux", "GZ Evergrande", "Galatasaray", "Genoa", "HB CFFC", "Hamburger", "Hertha Berlin", "Hoffenheim", "Inter", "Ipswich", "Juventus", "Krasnodar", "Lazio", "Leeds United", "Leicester City", "Lens", "Lille", "Liverpool", "Lyon", "Manchester City", "Manchester United", "Marseille", "Middlesbrough", "Monaco", "Mönchengladbach", "Napoli", "Newcastle United", "Nice", "Norwich", "Nott'm Forest", "PSV Eindhoven", "Palmeiras", "Paris Saint-Germain", "Parma", "Porto", "R. Strasbourg", "RB Leipzig", "RB Salzburg", "Rangers", "Real Betis", "Real Madrid", "Real Sociedad", "Rennes", "River Plate", "Roma", "Rubin Kazan", "Salzburg", "Sampdoria", "Sassuolo", "Schalke", "Sevilla", "Shakhtar D", "Sheff Utd", "Southampton", "Spartak Moscow", "Sporting CP", "Stoke City", "Stuttgart", "Sunderland", "Swansea", "Tigres UANL", "Torino", "Tottenham Hotspur", "Udinese", "Valencia", "Villarreal", "Watford", "West Brom", "West Ham United", "Wolfsburg", "Wolverhampton Wanderers", "Zenit S-Pb"];
         const GAME_NOTE = "Datos de fichajes actualizados a junio de 2026. Jugadores ordenados por costo de traspaso.";
-        const PUZZLE_NUMBER    = 88;
-        const PUZZLE_ID        = 88;
+        const PUZZLE_NUMBER    = 130;
+        const PUZZLE_ID        = 130;
         const IS_BACK_IN_TIME  = true;
         if (typeof FootyI18n !== 'undefined') FootyI18n.setLang('es');
         const MAX_BACK_DAYS    = 7;

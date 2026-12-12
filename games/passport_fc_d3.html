@@ -75,7 +75,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
     
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../games/footy-ui.css?v=6"/>
+    <link rel="stylesheet" href="../games/footy-ui.css?v=8"/>
 
     <script id="tailwind-config">
         tailwind.config = {
@@ -372,7 +372,7 @@
         <!-- Active Guess Input Panel -->
         <section id="fa-guess-panel" class="bg-surface-container border border-white/10 rounded-2xl p-4 sm:p-5 shadow-2xl relative z-30 space-y-3">
             <div class="flex items-center justify-between">
-                <label id="active-step-label" class="block text-[11px] font-mono uppercase tracking-widest text-on-surface-variant">
+                <label id="active-step-label" for="guess-input" class="block text-[11px] font-mono uppercase tracking-widest text-on-surface-variant">
                     STEP 1 — NAME A QUALIFYING FOOTBALLER:
                 </label>
                 <!-- Triggerable Hint Button -->
@@ -392,7 +392,7 @@
                 <div class="flex-grow relative">
                     <input
                         id="guess-input"
-                        class="w-full bg-background border border-white/10 rounded-xl h-12 px-4 text-base font-bold text-on-background focus:outline-none focus:border-accent focus:ring-0 transition-all placeholder:text-white/20"
+                        class="w-full bg-background border border-white/10 rounded-xl h-12 px-4 text-base font-bold text-on-background focus:border-accent transition-all placeholder:text-white/20"
                         placeholder="Type player name..."
                         type="text"
                         autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="text"
@@ -582,13 +582,13 @@
             </a>
         </div>
         <div>PLAYMAKER &copy; 2026. ALL RIGHTS RESERVED.</div>
-        <div class="space-x-4">
+        <div class="fa-footer-links">
             <a href="../privacy.html" class="hover:underline hover:text-accent transition-colors">Privacy Policy</a>
-            <span>·</span>
+            <span aria-hidden="true">·</span>
             <a href="../terms.html" class="hover:underline hover:text-accent transition-colors">Terms & Conditions</a>
-            <span>·</span>
+            <span aria-hidden="true">·</span>
             <a href="javascript:void(0)" data-action="open-cookie-settings" class="hover:underline hover:text-accent transition-colors">Cookie Preferences</a>
-            <span>·</span>
+            <span aria-hidden="true">·</span>
             <a href="../index.html" class="hover:underline hover:text-accent transition-colors">All Games</a>
         </div>
     </footer>
@@ -596,14 +596,14 @@
     <!-- Shared component library -->
     <script src="../games/footy-i18n.js?v=6"></script>
     <script src="../games/footy-players.js?v=6"></script>
-    <script src="../games/footy-ui.js?v=6"></script>
+    <script src="../games/footy-ui.js?v=7"></script>
 
     
     <script id="daily-game-data">
-        const DAILY_PASSPORT_GAME = {"club": "West Ham United", "total_steps": 4, "steps": [{"step_number": 1, "difficulty": "Easy", "nationality": "England", "pool_size": 134, "sample_players": ["Declan Rice", "Frank Lampard", "Michael Carrick"], "valid_players": ["Declan Rice", "Frank Lampard", "Michael Carrick", "Jermain Defoe", "Joe Hart", "Teddy Sheringham", "Rio Ferdinand", "Kalvin Phillips", "Jarrod Bowen", "Jesse Lingard", "James Ward-Prowse", "Callum Wilson", "Maximilian Kilman", "Jack Wilshere", "Kyle Walker-Peters", "Danny Ings", "Craig Dawson", "Ben Johnson", "Flynn Downes", "Joe Cole", "Andy Carroll", "Reece Oxford", "Scott Parker", "David Bentley", "Glen Johnson", "Kieron Dyer", "Stewart Downing", "Aaron Cresswell", "Oliver Scarles", "Matt Jarvis", "Divin Mubama", "Freddie Potts", "Paul Konchesky", "Carlton Cole", "Matthew Upson", "Wayne Bridge", "Carl Jenkinson", "Kaelan Casey", "Mark Noble", "Kevin Nolan", "Rob Green", "Bobby Zamora", "Jordan Hugill", "James Tomkins", "Gary O'Neil", "Nathan Trott", "Matthew Etherington", "Anton Ferdinand", "Ryan Fredericks", "Roger Johnson", "Matthew Taylor", "Ashley Fletcher", "Ezra Mayers", "Sam Byram", "Junior Stanislas", "Nicky Maynard", "Wes Foderingham", "Lewis Orford", "Henri Lansbury", "Reece Burke", "George Earthy", "Sam Baldock", "Matthew Kilgallon", "Elliott Ward", "Finlay Herrick", "Aji Alese", "Dan Potts", "Rob Hall", "Oladapo Afolayan", "Marcus Browne", "Elliot Lee", "George Moncur", "Matthias Fanimo", "Jordan Spence", "Nathan Holland", "Steve Banks", "Kyle Knoyle", "David Martin", "Jamal Baptiste", "Moses Makasi", "Paul McCallum", "Lewis Page", "Sam Westley", "Danny Whitehead", "Scott Minto", "Stuart Pearce", "Paul Ince", "Stephen Bywater", "Gary Strodder", "Rob Burch", "Andy Impey", "Ian Thomas-Moore", "Stephen Purches", "Dean Ashton", "Tony Stokes", "Hayden Mullins", "Luke Chadwick", "Ian Pearce", "Les Sealey", "Nigel Winterburn", "David James", "Jimmy Walker", "Freddie Sears", "Chris Cohen", "Izzy Iriekpen", "Calum Davenport", "David Burrows", "Paul Kitson", "Neil Mellor", "Shaun Newton", "Jon Harley", "David Unsworth", "Ömer Riza", "Callum Driver", "Gary Charles", "Kevin Hitchcock", "Amos Nasha", "Mitchell Thomas", "Alex Pike", "John Moncur", "Frank Nouble", "Trevor Sinclair", "Kyel Reid", "Marlon Harewood", "Terrell Forbes", "Junior Robinson", "Nigel Reo-Coker", "Matthew Reed", "Stevland Angus", "Steve Potts", "Chris Powell", "Brian Deane", "Adam Nowland", "Gary Alexander"]}, {"step_number": 2, "difficulty": "Medium", "nationality": "Ghana", "pool_size": 3, "sample_players": ["André Ayew", "Mohammed Kudus", "Joseph Anang"], "valid_players": ["André Ayew", "Mohammed Kudus", "Joseph Anang"]}, {"step_number": 3, "difficulty": "Hard", "nationality": "Austria", "pool_size": 2, "sample_players": ["Marko Arnautovic", "Emanuel Pogatetz"], "valid_players": ["Marko Arnautovic", "Emanuel Pogatetz"]}, {"step_number": 4, "difficulty": "The Unicorn", "nationality": "Ukraine", "pool_size": 1, "sample_players": ["Andriy Yarmolenko"], "valid_players": ["Andriy Yarmolenko"]}]};
+        const DAILY_PASSPORT_GAME = {"club": "Galatasaray", "total_steps": 4, "steps": [{"step_number": 1, "difficulty": "Easy", "nationality": "France", "pool_size": 8, "sample_players": ["Franck Ribéry", "Tanguy Ndombélé", "Steven Nzonzi"], "valid_players": ["Franck Ribéry", "Tanguy Ndombélé", "Steven Nzonzi", "Léo Dubois", "Sacha Boey", "Bafétimbi Gomis", "Cédric Carrasso", "Lionel Carole"]}, {"step_number": 2, "difficulty": "Medium", "nationality": "Spain", "pool_size": 6, "sample_players": ["Álvaro Morata", "Juan Mata", "Angeliño"], "valid_players": ["Álvaro Morata", "Juan Mata", "Angeliño", "Albert Riera", "Iñaki Peña", "José Rodríguez"]}, {"step_number": 3, "difficulty": "Hard", "nationality": "Colombia", "pool_size": 5, "sample_players": ["Radamel Falcao", "Davinson Sánchez", "Carlos Cuesta"], "valid_players": ["Radamel Falcao", "Davinson Sánchez", "Carlos Cuesta", "Yáser Asprilla", "Faryd Mondragón"]}, {"step_number": 4, "difficulty": "The Unicorn", "nationality": "Kosovo", "pool_size": 1, "sample_players": ["Milot Rashica"], "valid_players": ["Milot Rashica"]}]};
         const GAME_NOTE = "Includes official transfers and appearances since 1990 + verified historical legends throughout club history (updated to June 2026).";
-        const PUZZLE_NUMBER    = 45;
-        const PUZZLE_ID        = 45;
+        const PUZZLE_NUMBER    = 87;
+        const PUZZLE_ID        = 87;
         const IS_BACK_IN_TIME  = true;
         const MAX_BACK_DAYS    = 7;
     </script>

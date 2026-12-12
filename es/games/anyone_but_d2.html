@@ -73,7 +73,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
     
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../../games/footy-ui.css?v=6"/>
+    <link rel="stylesheet" href="../../games/footy-ui.css?v=8"/>
 
     <script id="tailwind-config">
         tailwind.config = {
@@ -299,12 +299,13 @@
 
         <!-- Guess Input Panel -->
         <section id="fa-guess-panel" class="max-w-md mx-auto w-full space-y-2">
+            <label for="guess-input" data-i18n="label_guess_player" class="block text-[11px] font-mono uppercase tracking-widest text-on-surface-variant text-left">Adivinar jugador</label>
             <div class="relative">
                 <div class="flex gap-2">
                     <div class="relative flex-1">
                         <input id="guess-input" type="text" autocomplete="off" spellcheck="false"
                             placeholder="Escribe el nombre de un futbolista..."
-                            class="w-full bg-surface border border-white/15 focus:border-accent rounded-xl px-4 py-3 text-base text-on-background placeholder:text-on-surface-variant/50 focus:outline-none focus:ring-1 focus:ring-accent transition-all font-mono shadow-inner"
+                            class="w-full bg-surface border border-white/15 focus:border-accent rounded-xl px-4 py-3 text-base text-on-background placeholder:text-on-surface-variant/50 transition-all font-mono shadow-inner"
                         />
                     </div>
                     <button id="submit-btn" class="px-5 py-3 bg-accent text-white font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all cursor-pointer shadow-lg shadow-accent/20">ADIVINAR</button>
@@ -427,13 +428,13 @@
             </a>
         </div>
         <div>PLAYMAKER &copy; 2026. ALL RIGHTS RESERVED.</div>
-        <div class="space-x-4">
+        <div class="fa-footer-links">
             <a href="../../privacy.html" class="hover:underline hover:text-accent transition-colors">Política de Privacidad</a>
-            <span>·</span>
+            <span aria-hidden="true">·</span>
             <a href="../../terms.html" class="hover:underline hover:text-accent transition-colors">Términos y Condiciones</a>
-            <span>·</span>
+            <span aria-hidden="true">·</span>
             <a href="javascript:void(0)" data-action="open-cookie-settings" class="hover:underline hover:text-accent transition-colors">Preferencias de Cookies</a>
-            <span>·</span>
+            <span aria-hidden="true">·</span>
             <a href="../index.html" class="hover:underline hover:text-accent transition-colors">Todos los Juegos</a>
         </div>
     </footer>
@@ -445,10 +446,10 @@
 
     
     <script id="daily-game-data">
-        const DAILY_ANYONEBUT_GAME = {"excluded_player": "Bernardo Silva", "excluded_player_id": 241641, "total_tables": 3, "tables": [{"table_number": 1, "label": "Jugó tanto en Benfica como en Manchester City", "answer_count": 8, "answers": ["Ederson", "Geovanni", "Issa Kaboré", "Javi García", "João Cancelo", "Nicolás Otamendi", "Nolito", "Rúben Dias"]}, {"table_number": 2, "label": "Jugó en Benfica (valor de mercado máx. ≥ €80M)", "answer_count": 5, "answers": ["Enzo Fernández", "Jan Oblak", "João Félix", "João Neves", "Rúben Dias"]}, {"table_number": 3, "label": "Portugués con 100+ goles en su carrera", "answer_count": 14, "answers": ["Alex", "André Silva", "Bruno Fernandes", "Cristiano Ronaldo", "Diogo Jota", "Hugo Almeida", "Hélder Postiga", "Igor", "Paulinho", "Pizzi", "Rafa Silva", "Ricardo Horta", "Ricardo Quaresma", "Robinho"]}]};
+        const DAILY_ANYONEBUT_GAME = {"excluded_player": "Héctor Bellerín", "excluded_player_id": 191217, "total_tables": 3, "tables": [{"table_number": 1, "label": "Español que jugó en Sporting CP", "answer_count": 12, "answers": ["Alberto Zapater", "Antonio Adán", "Diego Capel", "Iván Fresneda", "Jesé", "José Marsà", "Koke", "Luis Hernández", "Pablo Sarabia", "Pedro Porro", "Ricardo", "Uri Rosell"]}, {"table_number": 2, "label": "Jugó tanto en Arsenal como en Sporting CP", "answer_count": 6, "answers": ["Cédric Soares", "Emiliano Viviano", "Joel Campbell", "Luís Boa Morte", "Rui Fonte", "Viktor Gyökeres"]}, {"table_number": 3, "label": "Jugó tanto en Real Betis como en Sporting CP", "answer_count": 10, "answers": ["Antonio Adán", "Cristiano Piccini", "Jesé", "Joel Campbell", "Miguel Lopes", "Ricardo", "Ricky van Wolfswinkel", "Rui Silva", "William Carvalho", "Zouhair Feddal"]}]};
         const GAME_NOTE = "Apariciones y traspasos oficiales desde 1990 hasta junio de 2026.";
-        const PUZZLE_NUMBER    = 1;
-        const PUZZLE_ID        = 1;
+        const PUZZLE_NUMBER    = 41;
+        const PUZZLE_ID        = 41;
         const IS_BACK_IN_TIME  = true;
         if (typeof FootyI18n !== 'undefined') FootyI18n.setLang('es');
         const MAX_BACK_DAYS    = 7;

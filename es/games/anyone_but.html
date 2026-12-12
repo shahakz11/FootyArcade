@@ -73,7 +73,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
     
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../../games/footy-ui.css?v=6"/>
+    <link rel="stylesheet" href="../../games/footy-ui.css?v=8"/>
 
     <script id="tailwind-config">
         tailwind.config = {
@@ -299,12 +299,13 @@
 
         <!-- Guess Input Panel -->
         <section id="fa-guess-panel" class="max-w-md mx-auto w-full space-y-2">
+            <label for="guess-input" data-i18n="label_guess_player" class="block text-[11px] font-mono uppercase tracking-widest text-on-surface-variant text-left">Adivinar jugador</label>
             <div class="relative">
                 <div class="flex gap-2">
                     <div class="relative flex-1">
                         <input id="guess-input" type="text" autocomplete="off" spellcheck="false"
                             placeholder="Escribe el nombre de un futbolista..."
-                            class="w-full bg-surface border border-white/15 focus:border-accent rounded-xl px-4 py-3 text-base text-on-background placeholder:text-on-surface-variant/50 focus:outline-none focus:ring-1 focus:ring-accent transition-all font-mono shadow-inner"
+                            class="w-full bg-surface border border-white/15 focus:border-accent rounded-xl px-4 py-3 text-base text-on-background placeholder:text-on-surface-variant/50 transition-all font-mono shadow-inner"
                         />
                     </div>
                     <button id="submit-btn" class="px-5 py-3 bg-accent text-white font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all cursor-pointer shadow-lg shadow-accent/20">ADIVINAR</button>
@@ -427,13 +428,13 @@
             </a>
         </div>
         <div>PLAYMAKER &copy; 2026. ALL RIGHTS RESERVED.</div>
-        <div class="space-x-4">
+        <div class="fa-footer-links">
             <a href="../../privacy.html" class="hover:underline hover:text-accent transition-colors">Política de Privacidad</a>
-            <span>·</span>
+            <span aria-hidden="true">·</span>
             <a href="../../terms.html" class="hover:underline hover:text-accent transition-colors">Términos y Condiciones</a>
-            <span>·</span>
+            <span aria-hidden="true">·</span>
             <a href="javascript:void(0)" data-action="open-cookie-settings" class="hover:underline hover:text-accent transition-colors">Preferencias de Cookies</a>
-            <span>·</span>
+            <span aria-hidden="true">·</span>
             <a href="../index.html" class="hover:underline hover:text-accent transition-colors">Todos los Juegos</a>
         </div>
     </footer>
@@ -445,10 +446,10 @@
 
     
     <script id="daily-game-data">
-        const DAILY_ANYONEBUT_GAME = {"excluded_player": "Zlatan Ibrahimović", "excluded_player_id": 3455, "total_tables": 3, "tables": [{"table_number": 1, "label": "Sueco que jugó en Juventus", "answer_count": 6, "answers": ["Albin Ekdal", "Andreas Isaksson", "Dejan Kulusevski", "Emil Holm", "Jonas Rouhi", "Olof Mellberg"]}, {"table_number": 2, "label": "Jugó tanto en Barcelona como en Juventus", "answer_count": 13, "answers": ["Arthur Melo", "Arturo Vidal", "Dani Alves", "Edgar Davids", "Gianluca Zambrotta", "João Cancelo", "Lilian Thuram", "Martín Cáceres", "Michael Laudrup", "Miralem Pjanić", "Neto", "Thierry Henry", "Wojciech Szczesny"]}, {"table_number": 3, "label": "Sueco con 50+ goles en su carrera", "answer_count": 15, "answers": ["Alexander Farnerud", "Alexander Isak", "Andreas Johansson", "Daniel Larsson", "Emil Forsberg", "Erkan Zengin", "Henrik Larsson", "Jesper Karlsson", "Marcus Berg", "Markus Rosenberg", "Mikael Dahlberg", "Sam Larsson", "Samuel Holmén", "Viktor Claesson", "Viktor Gyökeres"]}]};
+        const DAILY_ANYONEBUT_GAME = {"excluded_player": "Frenkie de Jong", "excluded_player_id": 326330, "total_tables": 3, "tables": [{"table_number": 1, "label": "Neerlandés que jugó en Barcelona", "answer_count": 16, "answers": ["Boudewijn Zenden", "Edgar Davids", "Frank de Boer", "Giovanni van Bronckhorst", "Ibrahim Afellay", "Jasper Cillessen", "Johan Cruyff", "Luuk de Jong", "Marc Overmars", "Mark van Bommel", "Memphis Depay", "Patrick Kluivert", "Phillip Cocu", "Ronald Koeman", "Ronald de Boer", "Winston Bogarde"]}, {"table_number": 2, "label": "Jugó tanto en Ajax como en Barcelona", "answer_count": 21, "answers": ["André Onana", "Bojan Krkic", "Edgar Davids", "Frank de Boer", "Gabri", "Isaac Cuenca", "Jari Litmanen", "Jasper Cillessen", "Johan Cruyff", "Luis Suárez", "Marc Overmars", "Maxwell", "Michael Laudrup", "Oleguer", "Patrick Kluivert", "Ronald Koeman", "Ronald de Boer", "Sergiño Dest", "Thomas Vermaelen", "Winston Bogarde", "Zlatan Ibrahimović"]}, {"table_number": 3, "label": "Jugó en Ajax (valor de mercado máx. ≥ €80M)", "answer_count": 3, "answers": ["Christian Eriksen", "Luis Suárez", "Ryan Gravenberch"]}]};
         const GAME_NOTE = "Apariciones y traspasos oficiales desde 1990 hasta junio de 2026.";
-        const PUZZLE_NUMBER    = 3;
-        const PUZZLE_ID        = 3;
+        const PUZZLE_NUMBER    = 43;
+        const PUZZLE_ID        = 43;
         const IS_BACK_IN_TIME  = false;
         if (typeof FootyI18n !== 'undefined') FootyI18n.setLang('es');
         const MAX_BACK_DAYS    = 7;

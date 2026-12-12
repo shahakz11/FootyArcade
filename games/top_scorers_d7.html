@@ -69,7 +69,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../games/footy-ui.css?v=6"/>
+    <link rel="stylesheet" href="../games/footy-ui.css?v=8"/>
     <script id="tailwind-config">
         tailwind.config = {
             darkMode: "class",
@@ -299,18 +299,21 @@
             </div>
 
             <!-- Input -->
-            <div class="flex gap-2" id="fa-guess-panel">
-                <div class="flex-grow relative">
-                    <input
-                        id="guess-input"
-                        class="w-full bg-surface-container-low border border-white/10 rounded-xl h-12 px-4 text-base font-bold text-on-background focus:outline-none focus:border-accent focus:ring-0 transition-all placeholder:text-white/20"
-                        placeholder="Type and select player name..."
-                        type="text"
-                        autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="text"
-                    />
-                    <div id="autocomplete-list" class="absolute left-0 right-0 mt-2 bg-surface border border-white/10 rounded-xl shadow-2xl overflow-y-auto max-h-60 z-50 hidden"></div>
+            <div class="space-y-1.5" id="fa-guess-panel">
+                <label for="guess-input" data-i18n="label_guess_player" class="block text-[11px] font-mono uppercase tracking-widest text-on-surface-variant text-left">Guess player</label>
+                <div class="flex gap-2">
+                    <div class="flex-grow relative">
+                        <input
+                            id="guess-input"
+                            class="w-full bg-surface-container-low border border-white/10 rounded-xl h-12 px-4 text-base font-bold text-on-background focus:border-accent transition-all placeholder:text-white/20"
+                            placeholder="Type and select player name..."
+                            type="text"
+                            autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="text"
+                        />
+                        <div id="autocomplete-list" class="absolute left-0 right-0 mt-2 bg-surface border border-white/10 rounded-xl shadow-2xl overflow-y-auto max-h-60 z-50 hidden"></div>
+                    </div>
+                    <button id="submit-btn" class="h-12 px-5 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all">GUESS</button>
                 </div>
-                <button id="submit-btn" class="h-12 px-5 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all">GUESS</button>
             </div>
             <div id="error-message" class="text-error font-bold text-xs text-center hidden">Please select a player name from the dropdown.</div>
         </section>
@@ -380,13 +383,13 @@
             </a>
         </div>
         <div>PLAYMAKER &copy; 2026. ALL RIGHTS RESERVED.</div>
-        <div class="space-x-4">
+        <div class="fa-footer-links">
             <a href="../privacy.html" class="hover:underline hover:text-accent transition-colors">Privacy Policy</a>
-            <span>·</span>
+            <span aria-hidden="true">·</span>
             <a href="../terms.html" class="hover:underline hover:text-accent transition-colors">Terms &amp; Conditions</a>
-            <span>·</span>
+            <span aria-hidden="true">·</span>
             <a href="javascript:void(0)" data-action="open-cookie-settings" class="hover:underline hover:text-accent transition-colors">Cookie Preferences</a>
-            <span>·</span>
+            <span aria-hidden="true">·</span>
             <a href="../index.html" class="hover:underline hover:text-accent transition-colors">Arcade Lobby</a>
         </div>
     </footer>
@@ -471,14 +474,14 @@
     <!-- Shared Playmaker JS library -->
     <script src="../games/footy-i18n.js?v=6"></script>
     <script src="../games/footy-players.js?v=6"></script>
-    <script src="../games/footy-ui.js?v=6"></script>
+    <script src="../games/footy-ui.js?v=7"></script>
 
 
     <script id="daily-game-data">
-        const DAILY_SCORERS_GAME = {"name": "UEFA Europa League 2023/24", "scorers": [{"player_name": "Pierre-Emerick Aubameyang", "club_name": "Marseille", "goals": 10, "appearances": 13, "nationality": "Gabon"}, {"player_name": "Romelu Lukaku", "club_name": "Associazione Sportiva Roma", "goals": 7, "appearances": 13, "nationality": "Belgium"}, {"player_name": "João Pedro", "club_name": "Brighton & Hove Albion", "goals": 6, "appearances": 6, "nationality": "Brazil"}, {"player_name": "Gianluca Scamacca", "club_name": "Atalanta", "goals": 6, "appearances": 11, "nationality": "Italy"}, {"player_name": "Viktor Gyökeres", "club_name": "Sporting CP", "goals": 5, "appearances": 9, "nationality": "Sweden"}, {"player_name": "Mohammed Kudus", "club_name": "West Ham United", "goals": 5, "appearances": 9, "nationality": "Ghana"}, {"player_name": "Fotis Ioannidis", "club_name": "Panathinaikos Athlitikos Omilos", "goals": 5, "appearances": 6, "nationality": "Greece"}, {"player_name": "Darwin Núñez", "club_name": "Liverpool", "goals": 5, "appearances": 10, "nationality": "Uruguay"}, {"player_name": "Victor Boniface", "club_name": "Bayer Leverkusen", "goals": 5, "appearances": 8, "nationality": "Nigeria"}, {"player_name": "Mohamed Salah", "club_name": "Liverpool", "goals": 5, "appearances": 9, "nationality": "Egypt"}]};
+        const DAILY_SCORERS_GAME = {"name": "UEFA Champions League 2021/22", "scorers": [{"player_name": "Karim Benzema", "club_name": "Real Madrid", "goals": 15, "appearances": 12, "nationality": "France"}, {"player_name": "Robert Lewandowski", "club_name": "Bayern Munich", "goals": 13, "appearances": 10, "nationality": "Poland"}, {"player_name": "Sébastien Haller", "club_name": "Ajax Amsterdam", "goals": 11, "appearances": 8, "nationality": "Cote d'Ivoire"}, {"player_name": "Mohamed Salah", "club_name": "Liverpool", "goals": 8, "appearances": 13, "nationality": "Egypt"}, {"player_name": "Riyad Mahrez", "club_name": "Manchester City", "goals": 7, "appearances": 12, "nationality": "Algeria"}, {"player_name": "Christopher Nkunku", "club_name": "RB Leipzig", "goals": 7, "appearances": 6, "nationality": "France"}, {"player_name": "Darwin Núñez", "club_name": "Benfica", "goals": 6, "appearances": 10, "nationality": "Uruguay"}, {"player_name": "Kylian Mbappé", "club_name": "Paris Saint-Germain", "goals": 6, "appearances": 8, "nationality": "France"}, {"player_name": "Leroy Sané", "club_name": "Bayern Munich", "goals": 6, "appearances": 10, "nationality": "Germany"}, {"player_name": "Cristiano Ronaldo", "club_name": "Manchester United", "goals": 6, "appearances": 7, "nationality": "Portugal"}]};
         const GAME_NOTE = "Goals data updated to June 2026.";
-        const PUZZLE_NUMBER    = 90;
-        const PUZZLE_ID        = 90;
+        const PUZZLE_NUMBER    = 132;
+        const PUZZLE_ID        = 132;
         const IS_BACK_IN_TIME  = true;
         const MAX_BACK_DAYS    = 7;
     </script>
