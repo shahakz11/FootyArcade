@@ -267,7 +267,6 @@
     </script>
 </head>
 <body class="bg-background text-on-background font-body turf-pattern min-h-screen pb-24">
-    <a href="#main-content" class="fa-skip-link">Skip to main content</a>
 
     <!-- Header (Matching standard Playmaker pattern) -->
     <header class="fixed top-0 w-full z-50 bg-background/80 backdrop-blur-xl border-b border-white/5 h-16 flex items-center justify-between px-4 sm:px-6 shadow-xl">
@@ -297,7 +296,7 @@
     </header>
 
     <!-- Main Content -->
-    <main id="main-content" tabindex="-1" class="pt-24 px-4 max-w-2xl mx-auto space-y-6">
+    <main class="pt-24 px-4 max-w-2xl mx-auto space-y-6">
 
         <!-- Game Intro Header -->
         <section class="text-center space-y-3">
@@ -1013,7 +1012,7 @@
             }
 
             renderLadderUI();
-            updateActiveStepPanel(false);
+            updateActiveStepPanel();
         }
 
         function renderLadderUI() {
@@ -1135,7 +1134,7 @@
             });
         }
 
-        function updateActiveStepPanel(shouldFocus = true) {
+        function updateActiveStepPanel() {
             if (gameOver || !activeGameData) {
                 document.getElementById('fa-guess-panel').classList.add('hidden');
                 return;
@@ -1182,7 +1181,7 @@
             }
             const list = document.getElementById('autocomplete-list');
             if (list) list.classList.add('hidden');
-            if (shouldFocus) input.focus();
+            input.focus();
         }
 
         function revealActiveHint() {
@@ -1611,7 +1610,7 @@
 
             renderLadderUI();
             if (activeStepIndex < activeGameData.total_steps) {
-                updateActiveStepPanel(false);
+                updateActiveStepPanel();
             }
         }
 

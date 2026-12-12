@@ -176,10 +176,6 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time):
 
     # 4. Global UI, Navigation, Counter, and Button replacements
     global_replacements = [
-        # Skip link localization
-        ('<a href="#main-content" class="fa-skip-link">Skip to main content</a>',
-         '<a href="#main-content" class="fa-skip-link">Saltar al contenido principal</a>'),
-
         # How to Play Modal content (Placed first to avoid single-token collisions like 'Lives:' -> 'Vidas:')
         # Passport FC
         ('<p><strong class="text-on-background font-title">Goal:</strong> Fill today\'s club passport by collecting all 4 nationality stamps for the featured <strong class="text-on-background font-title">Anchor Club</strong>.</p>',
