@@ -3567,6 +3567,25 @@
         }
     }
 
+    /**
+     * Returns true when the user prefers reduced motion (WCAG 2.2 SCR40).
+     */
+    function prefersReducedMotion() {
+        return typeof window !== 'undefined' &&
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    }
+
+    /**
+     * Scrolls an element into view respecting prefers-reduced-motion.
+     */
+    function scrollToElement(el, opts) {
+        if (!el || typeof el.scrollIntoView !== 'function') return;
+        const options = Object.assign({}, opts || {});
+        options.behavior = prefersReducedMotion() ? 'auto' : (options.behavior || 'smooth');
+        el.scrollIntoView(options);
+    }
+
     // ────────────────────────────────────────────────────────
     // Public API
     // ────────────────────────────────────────────────────────
@@ -3615,6 +3634,8 @@
         GAMES_REGISTRY,
         isNewGame,
         getGamePuzzleNum,
+        prefersReducedMotion,
+        scrollToElement,
         FootyConsent
     };
 

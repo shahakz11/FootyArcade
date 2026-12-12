@@ -74,7 +74,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
     
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../../games/footy-ui.css?v=7"/>
+    <link rel="stylesheet" href="../../games/footy-ui.css?v=9"/>
 
     <script id="tailwind-config">
         tailwind.config = {
@@ -219,6 +219,7 @@
 </head>
 
 <body class="bg-background text-on-background font-body turf-pattern min-h-screen pb-24 antialiased selection:bg-accent selection:text-black">
+    <a href="#main-content" class="fa-skip-link">Saltar al contenido principal</a>
     <!-- Header -->
     <header class="fixed top-0 w-full z-50 bg-background/80 backdrop-blur-xl border-b border-white/5 h-16 flex items-center justify-between px-3 sm:px-6 shadow-xl">
         <a href="../index.html" class="text-on-surface-variant hover:text-accent transition-colors flex items-center gap-2 sm:gap-3" aria-label="Volver al lobby de juegos">
@@ -258,7 +259,7 @@
     </header>
 
     <!-- Main Game Container -->
-    <main class="pt-20 px-3 sm:px-6 max-w-5xl mx-auto space-y-4">
+    <main id="main-content" tabindex="-1" class="pt-20 px-3 sm:px-6 max-w-5xl mx-auto space-y-4">
 
         <!-- Lives & Rendirse Bar -->
         <section id="fa-lives-bar" class="flex items-center justify-between bg-surface border border-white/10 rounded-2xl px-3 sm:px-4 py-2.5 shadow-lg">
@@ -562,7 +563,7 @@
     <script src="../../games/footy-clubs.js?v=7"></script>
     <script src="../../games/footy-players.js?v=7"></script>
     <script src="../../games/footy-i18n.js?v=7"></script>
-    <script src="../../games/footy-ui.js?v=7"></script>
+    <script src="../../games/footy-ui.js?v=8"></script>
 
     
     <script id="daily-game-data">

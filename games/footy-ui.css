@@ -1235,5 +1235,97 @@ textarea.fa-feedback-input:focus-visible,
     }
 }
 
+/* ── Skip Link & Main Landmark (WCAG 2.2 SC 2.4.1 Bypass Blocks) ── */
+.fa-skip-link {
+    position: fixed;
+    top: 0.75rem;
+    left: 0.75rem;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+    z-index: 100002;
+}
+
+.fa-skip-link:focus,
+.fa-skip-link:focus-visible {
+    width: auto;
+    height: auto;
+    margin: 0;
+    padding: 0.75rem 1.25rem;
+    overflow: visible;
+    clip: auto;
+    clip-path: none;
+    white-space: normal;
+    background: #39ff14;
+    color: #000000;
+    font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+    font-size: 0.875rem;
+    font-weight: 800;
+    line-height: 1.25;
+    letter-spacing: 0.02em;
+    text-decoration: none;
+    border-radius: 0.5rem;
+    outline: 2px solid #000000;
+    outline-offset: 2px;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.85), 0 0 0 4px #39ff14;
+}
+
+#main-content {
+    scroll-margin-top: 5rem;
+}
+
+#main-content:focus {
+    outline: none;
+}
+
+/* ── Reduced Motion Preferences (WCAG 2.2 SC 2.2.2 & SC 2.3.3 / C39) ── */
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto !important;
+    }
+
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+
+    /* Explicitly disable infinite and decorative animations (WCAG Failure F112) */
+    .shimmer,
+    .fa-modal-card.is-partial #modal-icon,
+    .fa-var-rec-dot,
+    .fa-var-pulse-bar-fill,
+    .animate-pulse,
+    .animate-spin,
+    .animate-bounce,
+    .animate-ping,
+    .pulse-anim,
+    .star-anim,
+    .card-locked .lock-icon,
+    .card-current .card-locked,
+    .animate-shake {
+        animation: none !important;
+    }
+
+    /* Neutralize hover translation transforms */
+    .glass-card:hover,
+    .fa-suggestion-card:hover,
+    .fa-feedback-trigger:hover,
+    .fa-var-btn:hover,
+    .fa-pwa-btn-install:hover {
+        transform: none !important;
+    }
+}
+
+
 
 

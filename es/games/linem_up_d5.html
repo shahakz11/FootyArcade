@@ -74,7 +74,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
     
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../../games/footy-ui.css?v=7"/>
+    <link rel="stylesheet" href="../../games/footy-ui.css?v=9"/>
 
     <script id="tailwind-config">
         tailwind.config = {
@@ -219,9 +219,10 @@
 </head>
 
 <body class="bg-background text-on-background font-body turf-pattern min-h-screen pb-24 antialiased selection:bg-accent selection:text-black">
+    <a href="#main-content" class="fa-skip-link">Saltar al contenido principal</a>
     <!-- Header -->
     <header class="fixed top-0 w-full z-50 bg-background/80 backdrop-blur-xl border-b border-white/5 h-16 flex items-center justify-between px-3 sm:px-6 shadow-xl">
-        <a href="../index.html" class="text-on-surface-variant hover:text-accent transition-colors flex items-center gap-2 sm:gap-3" aria-label="Back to game lobby">
+        <a href="../index.html" class="text-on-surface-variant hover:text-accent transition-colors flex items-center gap-2 sm:gap-3" aria-label="Volver al lobby de juegos">
             <span class="material-symbols-outlined text-xl sm:text-2xl">arrow_back</span>
             <img src="../../assets/playmaker_header_logo.png" alt="PLAYMAKER" class="h-6 sm:h-8 w-auto object-contain" />
         </a>
@@ -230,14 +231,14 @@
         <div class="flex items-center gap-1.5 sm:gap-3">
             <h1 class="font-headline text-lg sm:text-2xl text-accent uppercase tracking-wider italic">LIN'EM UP</h1>
             <div class="flex items-center gap-1">
-                <a id="nav-back-btn" class="text-on-surface-variant hover:text-accent transition-colors flex items-center cursor-pointer gap-0.5 px-2 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10 hidden" title="Play previous puzzle">
+                <a id="nav-back-btn" class="text-on-surface-variant hover:text-accent transition-colors flex items-center cursor-pointer gap-0.5 px-2 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10 hidden" title="Jugar puzzle anterior">
                     <span class="material-symbols-outlined text-sm sm:text-base">chevron_left</span>
                     <span class="text-[9px] sm:text-[10px] font-mono uppercase font-bold">Ant.</span>
                 </a>
                 <span id="puzzle-badge" class="bg-surface-container-highest border border-white/10 text-on-surface-variant font-mono text-[10px] sm:text-xs px-2.5 py-1 rounded-full uppercase tracking-widest">
                     PUZZLE #1
                 </span>
-                <a id="nav-front-btn" class="text-on-surface-variant hover:text-accent transition-colors flex items-center cursor-pointer gap-0.5 px-2 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10 hidden" title="Play newer puzzle">
+                <a id="nav-front-btn" class="text-on-surface-variant hover:text-accent transition-colors flex items-center cursor-pointer gap-0.5 px-2 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10 hidden" title="Jugar puzzle más reciente">
                     <span class="text-[9px] sm:text-[10px] font-mono uppercase font-bold">Sig.</span>
                     <span class="material-symbols-outlined text-sm sm:text-base">chevron_right</span>
                 </a>
@@ -247,9 +248,9 @@
         <!-- Controls: Language & Rules -->
         <div class="flex items-center gap-1 sm:gap-2">
             <div id="lang-switcher" class="flex items-center bg-white/5 border border-white/10 rounded-lg p-0.5 font-mono text-xs select-none">
-                <a href="/games/linem_up.html" onclick="if(typeof FootyI18n!=='undefined')FootyI18n.setLang('en')" class="px-2 py-0.5 rounded transition-all text-on-surface-variant hover:text-white" title="Switch to English">EN</a>
+                <a href="/games/linem_up.html" onclick="if(typeof FootyI18n!=='undefined')FootyI18n.setLang('en')" class="px-2 py-0.5 rounded transition-all text-on-surface-variant hover:text-white" title="Cambiar a Inglés" hreflang="en"><span lang="en">EN</span></a>
                 <span class="text-white/20 text-[10px] select-none">|</span>
-                <a href="/es/games/linem_up.html" onclick="if(typeof FootyI18n!=='undefined')FootyI18n.setLang('es')" class="px-2 py-0.5 rounded transition-all bg-accent/20 text-accent font-bold shadow-sm" title="Cambiar a Español">ES</a>
+                <a href="/es/games/linem_up.html" onclick="if(typeof FootyI18n!=='undefined')FootyI18n.setLang('es')" class="px-2 py-0.5 rounded transition-all bg-accent/20 text-accent font-bold shadow-sm" title="Cambiar a Español" hreflang="es">ES</a>
             </div>
             <button id="how-to-play-btn" class="p-2 text-on-surface-variant hover:text-white transition-colors cursor-pointer rounded-lg hover:bg-white/5" aria-label="Instrucciones de cómo jugar">
                 <span class="material-symbols-outlined text-2xl">help_outline</span>
@@ -258,7 +259,7 @@
     </header>
 
     <!-- Main Game Container -->
-    <main class="pt-20 px-3 sm:px-6 max-w-5xl mx-auto space-y-4">
+    <main id="main-content" tabindex="-1" class="pt-20 px-3 sm:px-6 max-w-5xl mx-auto space-y-4">
 
         <!-- Lives & Rendirse Bar -->
         <section id="fa-lives-bar" class="flex items-center justify-between bg-surface border border-white/10 rounded-2xl px-3 sm:px-4 py-2.5 shadow-lg">
@@ -458,7 +459,7 @@
         </section>
 
         <!-- Static Crawlable Rules & Cross-Game Directory -->
-        <section class="max-w-3xl mx-auto px-2 sm:px-4 mt-12 space-y-8" aria-label="Game Guide and More Challenges">
+        <section class="max-w-3xl mx-auto px-2 sm:px-4 mt-12 space-y-8" aria-label="Guía del juego y más desafíos">
             <article class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4">
                 <h2 class="font-headline text-xl uppercase italic text-accent tracking-wide">
                     ¿Qué es Lin'em Up?
@@ -562,7 +563,7 @@
     <script src="../../games/footy-clubs.js?v=7"></script>
     <script src="../../games/footy-players.js?v=7"></script>
     <script src="../../games/footy-i18n.js?v=7"></script>
-    <script src="../../games/footy-ui.js?v=7"></script>
+    <script src="../../games/footy-ui.js?v=8"></script>
 
     
     <script id="daily-game-data">

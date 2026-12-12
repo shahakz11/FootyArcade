@@ -81,7 +81,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
 
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../games/footy-ui.css?v=8" />
+    <link rel="stylesheet" href="../games/footy-ui.css?v=9" />
 
     <script id="tailwind-config">
         tailwind.config = {
@@ -226,6 +226,7 @@
 </head>
 
 <body class="bg-background text-on-background font-body turf-pattern min-h-screen pb-24">
+    <a href="#main-content" class="fa-skip-link">Skip to main content</a>
 
     <!-- Header (Matching standard Playmaker pattern) -->
     <header
@@ -280,7 +281,7 @@
     </header>
 
     <!-- Main Content -->
-    <main class="pt-24 px-4 max-w-2xl mx-auto space-y-6">
+    <main id="main-content" tabindex="-1" class="pt-24 px-4 max-w-2xl mx-auto space-y-6">
 
         <!-- Game Intro Header -->
         <section class="text-center space-y-3">
@@ -635,7 +636,7 @@
     <!-- Shared component libraries -->
     <script src="../games/footy-i18n.js?v=6"></script>
     <script src="../games/footy-players.js?v=6"></script>
-    <script src="../games/footy-ui.js?v=7"></script>
+    <script src="../games/footy-ui.js?v=8"></script>
 
     
     <script id="daily-game-data">
