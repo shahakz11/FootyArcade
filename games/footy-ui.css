@@ -1235,5 +1235,48 @@ textarea.fa-feedback-input:focus-visible,
     }
 }
 
+/* ── Reduced Motion Preferences (WCAG 2.2 SC 2.2.2 & SC 2.3.3 / C39) ── */
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto !important;
+    }
+
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+
+    /* Explicitly disable infinite and decorative animations (WCAG Failure F112) */
+    .shimmer,
+    .fa-modal-card.is-partial #modal-icon,
+    .fa-var-rec-dot,
+    .fa-var-pulse-bar-fill,
+    .animate-pulse,
+    .animate-spin,
+    .animate-bounce,
+    .animate-ping,
+    .pulse-anim,
+    .star-anim,
+    .card-locked .lock-icon,
+    .card-current .card-locked,
+    .animate-shake {
+        animation: none !important;
+    }
+
+    /* Neutralize hover translation transforms */
+    .glass-card:hover,
+    .fa-suggestion-card:hover,
+    .fa-feedback-trigger:hover,
+    .fa-var-btn:hover,
+    .fa-pwa-btn-install:hover {
+        transform: none !important;
+    }
+}
+
+
 
 

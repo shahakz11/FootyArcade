@@ -1,0 +1,123 @@
+"""
+test_reduced_motion.py
+======================
+Verifies WCAG 2.2 SC 2.2.2 (Pause, Stop, Hide) and SC 2.3.3 (Animation from Interactions)
+across Playmaker pages:
+- Shared CSS rules for @media (prefers-reduced-motion: reduce) in games/footy-ui.css
+- Shared JS helpers FootyUI.prefersReducedMotion() and FootyUI.scrollToElement()
+- No raw scrollIntoView({ behavior: 'smooth' }) calls remaining in game templates
+"""
+
+import glob
+import json
+import os
+import subprocess
+import unittest
+
+
+class TestReducedMotion(unittest.TestCase):
+
+    def setUp(self):
+        self.root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+    def test_footy_ui_css_reduced_motion_rules(self):
+        css_path = os.path.join(self.root_dir, "games", "footy-ui.css")
+        with open(css_path, "r", encoding="utf-8") as f:
+            css = f.read()
+
+        self.assertIn("@media (prefers-reduced-motion: reduce)", css)
+        self.assertIn("animation-duration: 0.01ms !important", css)
+        self.assertIn("animation-iteration-count: 1 !important", css)
+        self.assertIn("transition-duration: 0.01ms !important", css)
+        self.assertIn("scroll-behavior: auto !important", css)
+
+        for selector in [
+            ".shimmer",
+            ".fa-modal-card.is-partial #modal-icon",
+            ".fa-var-rec-dot",
+            ".fa-var-pulse-bar-fill",
+            ".animate-pulse",
+            ".animate-spin",
+            ".pulse-anim",
+            ".star-anim",
+            ".card-locked .lock-icon",
+            ".card-current .card-locked",
+            ".glass-card:hover",
+            ".fa-suggestion-card:hover",
+            ".fa-feedback-trigger:hover",
+        ]:
+            self.assertIn(selector, css, f"Missing reduced-motion coverage for {selector}")
+
+    def test_no_raw_smooth_scroll_in_templates(self):
+        templates = sorted(glob.glob(os.path.join(self.root_dir, "templates", "*_template.html")))
+        self.assertEqual(len(templates), 10, "Expected 10 game templates")
+        for tpl in templates:
+            with open(tpl, "r", encoding="utf-8") as f:
+                content = f.read()
+            self.assertNotIn(
+                "scrollIntoView({ behavior: 'smooth'",
+                content,
+                f"Raw smooth scrollIntoView found in {os.path.relpath(tpl, self.root_dir)}",
+            )
+
+    def test_footy_ui_js_reduced_motion_helpers(self):
+        node_script = """
+        const fs = require('fs');
+        const vm = require('vm');
+        const code = fs.readFileSync('games/footy-ui.js', 'utf8');
+
+        function runWithReduced(reduced) {
+            const sandbox = {
+                window: {
+                    location: { hostname: 'localhost', pathname: '/games/top_transfers.html', search: '', hash: '' },
+                    matchMedia: (q) => ({ matches: reduced && q.includes('prefers-reduced-motion: reduce') }),
+                    addEventListener: () => {},
+                    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+                    sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+                },
+                document: {
+                    readyState: 'loading',
+                    addEventListener: () => {},
+                    getElementById: () => null,
+                    querySelector: () => null,
+                    querySelectorAll: () => [],
+                    documentElement: { lang: 'en', style: { setProperty: () => {} } },
+                },
+                navigator: { userAgent: 'node' },
+                console,
+                setTimeout,
+                clearTimeout,
+                URLSearchParams,
+            };
+            sandbox.globalThis = sandbox.window;
+            vm.runInNewContext(code, sandbox);
+            const ui = sandbox.window.FootyUI;
+            let captured = null;
+            const fakeEl = { scrollIntoView: (opts) => { captured = opts; } };
+            ui.scrollToElement(fakeEl, { block: 'center' });
+            return {
+                prefers: ui.prefersReducedMotion(),
+                captured,
+            };
+        }
+
+        const reducedRes = runWithReduced(true);
+        const normalRes = runWithReduced(false);
+        console.log(JSON.stringify({ reducedRes, normalRes }));
+        """
+        res = subprocess.run(
+            ["node", "-e", node_script],
+            cwd=self.root_dir,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(res.returncode, 0, f"Node helper test failed: {res.stderr}")
+        data = json.loads(res.stdout.strip())
+        self.assertTrue(data["reducedRes"]["prefers"])
+        self.assertEqual(data["reducedRes"]["captured"], {"block": "center", "behavior": "auto"})
+        self.assertFalse(data["normalRes"]["prefers"])
+        self.assertEqual(data["normalRes"]["captured"], {"block": "center", "behavior": "smooth"})
+
+
+if __name__ == "__main__":
+    unittest.main()
