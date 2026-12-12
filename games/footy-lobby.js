@@ -312,7 +312,7 @@
 
                 const newBadgeHtml = isNew ? `
                         <span class="fa-new-game-tag font-mono text-[10px] font-bold bg-[#00f0ff]/15 border border-[#00f0ff]/40 text-[#00f0ff] px-2.5 py-1 rounded-full uppercase tracking-wider flex items-center gap-1 shadow-sm shadow-[#00f0ff]/10">
-                            <span class="material-symbols-outlined text-[#00f0ff]" style="font-size:11px">auto_awesome</span> ${copy.newBadge}
+                            <span class="material-symbols-outlined text-[#00f0ff]" style="font-size:11px" aria-hidden="true">auto_awesome</span> ${copy.newBadge}
                         </span>` : '';
 
                 let badgeHtml = '';
@@ -322,33 +322,33 @@
                 if (isComingSoon) {
                     badgeHtml = `
                             <span class="font-mono text-[10px] font-bold bg-white/5 border border-white/10 text-on-surface-variant/60 px-3 py-1 rounded-full uppercase tracking-wider flex items-center gap-1">
-                                <span class="material-symbols-outlined" style="font-size:11px">schedule</span> ${copy.comingSoonBadge}
+                                <span class="material-symbols-outlined" style="font-size:11px" aria-hidden="true">schedule</span> ${copy.comingSoonBadge}
                             </span>`;
                     ctaText = copy.comingSoonCta;
                 } else if (todayStatus.status === 'won') {
                     const scoreStr = (todayStatus.score !== undefined && todayStatus.maxScore !== undefined) ? ` (${todayStatus.score}/${todayStatus.maxScore})` : '';
                     badgeHtml = `
                             <span class="font-mono text-[10px] font-bold bg-[#39ff14]/15 border border-[#39ff14]/30 text-[#39ff14] px-3 py-1 rounded-full uppercase tracking-wider flex items-center gap-1 shadow-sm">
-                                <span class="material-symbols-outlined text-[#39ff14]" style="font-size:11px">check_circle</span> ${copy.solvedBadge}${scoreStr}
+                                <span class="material-symbols-outlined text-[#39ff14]" style="font-size:11px" aria-hidden="true">check_circle</span> ${copy.solvedBadge}${scoreStr}
                             </span>`;
                     ctaText = copy.viewResultCta;
                 } else if (todayStatus.status === 'partial') {
                     const scoreStr = (todayStatus.score !== undefined && todayStatus.maxScore !== undefined) ? ` (${todayStatus.score}/${todayStatus.maxScore})` : '';
                     badgeHtml = `
                             <span class="font-mono text-[10px] font-bold bg-amber-500/15 border border-amber-500/30 text-amber-400 px-3 py-1 rounded-full uppercase tracking-wider flex items-center gap-1 shadow-sm">
-                                <span class="material-symbols-outlined text-amber-400" style="font-size:11px">military_tech</span> ${copy.partialBadge}${scoreStr}
+                                <span class="material-symbols-outlined text-amber-400" style="font-size:11px" aria-hidden="true">military_tech</span> ${copy.partialBadge}${scoreStr}
                             </span>`;
                     ctaText = copy.viewResultCta;
                 } else if (todayStatus.status === 'loss') {
                     badgeHtml = `
                             <span class="font-mono text-[10px] font-bold bg-[#ff4d4d]/15 border border-[#ff4d4d]/30 text-[#ff4d4d] px-3 py-1 rounded-full uppercase tracking-wider flex items-center gap-1 shadow-sm">
-                                <span class="material-symbols-outlined text-[#ff4d4d]" style="font-size:11px">dangerous</span> ${copy.missedBadge}
+                                <span class="material-symbols-outlined text-[#ff4d4d]" style="font-size:11px" aria-hidden="true">dangerous</span> ${copy.missedBadge}
                             </span>`;
                     ctaText = copy.viewResultCta;
                 } else if (todayStatus.status === 'in_progress') {
                     badgeHtml = `
                             <span class="font-mono text-[10px] font-bold bg-orange-500/15 border border-orange-500/35 text-orange-400 px-3 py-1 rounded-full uppercase tracking-wider flex items-center gap-1 shadow-sm animate-pulse">
-                                <span class="material-symbols-outlined text-orange-400" style="font-size:11px">timelapse</span> ${copy.inProgressBadge}
+                                <span class="material-symbols-outlined text-orange-400" style="font-size:11px" aria-hidden="true">timelapse</span> ${copy.inProgressBadge}
                             </span>`;
                     ctaText = copy.continueCta;
                     ctaStyle = 'color:#fb923c;';
@@ -363,7 +363,7 @@
                 card.innerHTML = `
                         <div class="space-y-4">
                             <div class="flex items-center justify-between">
-                                <span class="material-symbols-outlined text-4xl p-2 bg-black/30 rounded-xl" style="color:rgb(${rgb})">${game.icon}</span>
+                                <span class="material-symbols-outlined text-4xl p-2 bg-black/30 rounded-xl" style="color:rgb(${rgb})" aria-hidden="true">${game.icon}</span>
                                 <div class="flex items-center gap-2 flex-wrap justify-end">
                                     ${newBadgeHtml}
                                     ${badgeHtml}
@@ -379,7 +379,7 @@
                                 <span class="text-xs font-mono uppercase tracking-wider font-bold" style="${ctaStyle}">${ctaText}</span>
                                 ${stats.streak > 0 ? `<span class="text-[10px] font-mono text-on-surface-variant">${copy.streakText(stats.streak)}</span>` : ''}
                             </div>
-                            <span class="material-symbols-outlined text-on-surface-variant ${isComingSoon ? '' : 'group-hover:translate-x-1 transition-transform'}">${isComingSoon ? 'lock' : 'arrow_forward'}</span>
+                            <span class="material-symbols-outlined text-on-surface-variant ${isComingSoon ? '' : 'group-hover:translate-x-1 transition-transform'}" aria-hidden="true">${isComingSoon ? 'lock' : 'arrow_forward'}</span>
                         </div>
                     `;
                 grid.appendChild(card);
@@ -394,7 +394,7 @@
                 card.className = 'glass-card rounded-2xl p-6 flex flex-col justify-between min-h-[220px] cursor-pointer group block';
                 card.innerHTML = `
                         <div class="space-y-4">
-                            <span class="material-symbols-outlined text-4xl p-2 bg-black/30 rounded-xl text-accent">${game.icon}</span>
+                            <span class="material-symbols-outlined text-4xl p-2 bg-black/30 rounded-xl text-accent" aria-hidden="true">${game.icon}</span>
                             <div>
                                 <h4 class="font-headline text-2xl uppercase italic text-accent">${game.name}</h4>
                                 <p class="text-on-surface-variant text-sm line-clamp-3">${game.description}</p>

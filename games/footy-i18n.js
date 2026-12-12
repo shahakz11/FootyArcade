@@ -168,6 +168,11 @@
             card_reveal_aria: 'Reveal player #{num}',
             slot_hint_title: 'Reveal hint for this slot',
             slot_hint_aria: 'Reveal hint for this slot',
+            feedback_close_aria: 'Close feedback',
+            modal_close_aria: 'Close result modal',
+            row_hint_aria: 'Reveal all hints for this row',
+            row_reveal_aria: 'Reveal this player',
+            step_reveal_aria: 'Reveal this step (costs 1 life)',
         },
         es: {
             locale_name: 'Español',
@@ -328,6 +333,11 @@
             card_reveal_aria: 'Revelar jugador #{num}',
             slot_hint_title: 'Revelar pista para esta casilla',
             slot_hint_aria: 'Revelar pista para esta casilla',
+            feedback_close_aria: 'Cerrar comentarios',
+            modal_close_aria: 'Cerrar ventana de resultados',
+            row_hint_aria: 'Revelar todas las pistas de esta fila',
+            row_reveal_aria: 'Revelar este jugador',
+            step_reveal_aria: 'Revelar este paso (cuesta 1 vida)',
         }
     };
 

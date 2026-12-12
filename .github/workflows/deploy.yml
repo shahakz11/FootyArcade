@@ -26,6 +26,10 @@ jobs:
         run: |
           python -m unittest tests/test_material_symbols_subset.py
 
+      - name: Verify icon accessibility and aria-labels
+        run: |
+          python -m unittest tests/test_icon_accessibility.py
+
       - name: Deploy to Firebase Hosting
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:

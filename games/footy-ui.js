@@ -1302,6 +1302,7 @@
             }
 
             if (iconEl) {
+                iconEl.setAttribute('aria-hidden', 'true');
                 if (isWin) {
                     iconEl.textContent = 'emoji_events';
                     iconEl.className = 'material-symbols-outlined text-6xl text-accent';
@@ -1446,7 +1447,7 @@
                 waBtn = document.createElement('button');
                 waBtn.id = 'modal-whatsapp-btn';
                 waBtn.className = 'flex-1 py-3 bg-[#25D366] text-black font-headline text-sm sm:text-base uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-1.5 shadow-lg shadow-[#25D366]/20';
-                waBtn.innerHTML = '<span class="material-symbols-outlined text-base">chat</span> WHATSAPP';
+                waBtn.innerHTML = '<span class="material-symbols-outlined text-base" aria-hidden="true">chat</span> WHATSAPP';
                 shareBtn.parentElement.insertBefore(waBtn, shareBtn);
             }
 
@@ -1472,7 +1473,7 @@
                         const a = document.createElement('a');
                         a.href = link.href;
                         a.className = 'fa-bit-link';
-                        a.innerHTML = `<span class="material-symbols-outlined" style="font-size:14px">history</span>${link.label}`;
+                        a.innerHTML = `<span class="material-symbols-outlined" style="font-size:14px" aria-hidden="true">history</span>${link.label}`;
                         container.appendChild(a);
                     });
                     container.parentElement?.classList.remove('hidden');
@@ -2122,7 +2123,7 @@
         card.style.setProperty('--feedback-glow', glow);
 
         card.innerHTML = `
-            <span class="material-symbols-outlined text-4xl shrink-0" style="color: ${color}">
+            <span class="material-symbols-outlined text-4xl shrink-0" style="color: ${color}" aria-hidden="true">
                 ${opts.isCorrect ? 'check_circle' : 'cancel'}
             </span>
             <div style="flex: 1;">
@@ -2135,7 +2136,7 @@
                 ${canShowVar ? `
                 <div style="margin-top: 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px;">
                     <button id="fa-feedback-var-btn" class="fa-var-btn" type="button">
-                        <span class="material-symbols-outlined" style="font-size: 15px;">live_tv</span>
+                        <span class="material-symbols-outlined" style="font-size: 15px;" aria-hidden="true">live_tv</span>
                         <span>Check VAR</span>
                         <span class="fa-var-badge">1 left</span>
                     </button>
@@ -2215,7 +2216,7 @@
         modalCard.innerHTML = `
             <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
                 <div style="display: flex; align-items: center; gap: 8px;">
-                    <span class="material-symbols-outlined" style="color: #39ff14; font-size: 20px;">live_tv</span>
+                    <span class="material-symbols-outlined" style="color: #39ff14; font-size: 20px;" aria-hidden="true">live_tv</span>
                     <span style="font-family: 'Space Grotesk', monospace; font-size: 0.75rem; font-weight: 700; color: #39ff14; letter-spacing: 0.08em; text-transform: uppercase;">
                         OFFICIAL VAR REVIEW
                     </span>
@@ -2241,7 +2242,7 @@
                 </div>
                 <img class="fa-var-gif" id="var-gif-img" src="" alt="${typeof FootyI18n !== 'undefined' ? FootyI18n.t('var_replay_alt', 'VAR Replay') : 'VAR Replay'}" style="display: none;" />
                 <div id="var-gif-spinner" style="display: flex; flex-direction: column; align-items: center; gap: 8px; color: #666;">
-                    <span class="material-symbols-outlined text-3xl animate-spin" style="color: #39ff14;">rotate_right</span>
+                    <span class="material-symbols-outlined text-3xl animate-spin" style="color: #39ff14;" aria-hidden="true">rotate_right</span>
                     <span style="font-size: 0.7rem; font-family: 'Space Grotesk', monospace; letter-spacing: 0.05em; color: #888;">LOADING REPLAY...</span>
                 </div>
             </div>
@@ -2448,7 +2449,7 @@
                     statusTextEl.innerHTML = `
                         <div style="background: rgba(57, 255, 20, 0.12); border: 1px solid rgba(57, 255, 20, 0.35); border-radius: 10px; padding: 12px; margin-top: 8px; text-align: left;">
                             <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 6px;">
-                                <span class="material-symbols-outlined text-sm" style="color: #39ff14;">check_circle</span>
+                                <span class="material-symbols-outlined text-sm" style="color: #39ff14;" aria-hidden="true">check_circle</span>
                                 <span style="color: #39ff14; font-weight: 700; font-size: 0.75rem; text-transform: uppercase;">APPEAL UPHELD — DECISION OVERRULED</span>
                             </div>
                             <p style="margin: 0 0 6px 0; color: #e5e2e1; font-size: 0.82rem; line-height: 1.4; font-family: system-ui, sans-serif;">
@@ -2557,7 +2558,7 @@
                     statusTextEl.innerHTML = `
                         <div style="background: rgba(255, 77, 77, 0.1); border: 1px solid rgba(255, 77, 77, 0.3); border-radius: 10px; padding: 14px; margin-top: 8px; text-align: left;">
                             <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 6px;">
-                                <span class="material-symbols-outlined text-sm" style="color: #ff4d4d;">cancel</span>
+                                <span class="material-symbols-outlined text-sm" style="color: #ff4d4d;" aria-hidden="true">cancel</span>
                                 <span style="color: #ff4d4d; font-weight: 700; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em;">VAR CHALLENGE FAILED</span>
                             </div>
                             <p style="margin: 0; color: #e5e2e1; font-size: 0.88rem; line-height: 1.4; font-family: system-ui, sans-serif;">
@@ -3505,7 +3506,7 @@
         trigger.className = 'fa-feedback-trigger';
         trigger.id = 'fa-feedback-btn';
         trigger.innerHTML = `
-            <span class="material-symbols-outlined" style="font-size: 18px">rate_review</span>
+            <span class="material-symbols-outlined" style="font-size: 18px" aria-hidden="true">rate_review</span>
             <span>${isEs ? 'Comentarios' : 'Feedback'}</span>
         `;
         document.body.appendChild(trigger);
@@ -3519,7 +3520,7 @@
         modal.setAttribute('aria-labelledby', 'fa-feedback-title');
         modal.innerHTML = `
             <div class="fa-feedback-modal-card">
-                <button id="fa-feedback-close" aria-label="${isEs ? 'Cerrar comentarios' : 'Close feedback'}" class="absolute top-4 right-4 text-on-surface-variant hover:text-white transition-colors" type="button">
+                <button id="fa-feedback-close" aria-label="${typeof FootyI18n !== 'undefined' ? FootyI18n.t('feedback_close_aria', isEs ? 'Cerrar comentarios' : 'Close feedback') : (isEs ? 'Cerrar comentarios' : 'Close feedback')}" class="absolute top-4 right-4 text-on-surface-variant hover:text-white transition-colors" type="button">
                     <span class="material-symbols-outlined text-2xl" aria-hidden="true">close</span>
                 </button>
                 <h4 id="fa-feedback-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide mb-2">${isEs ? 'ENVIAR COMENTARIOS' : 'SEND FEEDBACK'}</h4>
@@ -3839,10 +3840,10 @@
                 </div>
                 <div class="fa-pwa-actions">
                     <button id="fa-pwa-btn-install" class="fa-pwa-btn-install" aria-label="${typeof FootyI18n !== 'undefined' ? FootyI18n.t('pwa_install_label', 'Install App') : 'Install App'}">
-                        <span class="material-symbols-outlined" style="font-size:16px;">download</span> Install
+                        <span class="material-symbols-outlined" style="font-size:16px;" aria-hidden="true">download</span> Install
                     </button>
                     <button id="fa-pwa-btn-close" class="fa-pwa-btn-close" aria-label="${typeof FootyI18n !== 'undefined' ? FootyI18n.t('pwa_dismiss_label', 'Dismiss banner') : 'Dismiss banner'}">
-                        <span class="material-symbols-outlined" style="font-size:18px;">close</span>
+                        <span class="material-symbols-outlined" style="font-size:18px;" aria-hidden="true">close</span>
                     </button>
                 </div>
             </div>
@@ -4224,7 +4225,7 @@
             cardsHtml += `
                 <a href="${game.file}" class="fa-suggestion-card" data-game-id="${game.id}" data-status="${statusKey}" data-is-new="${isNew ? 'true' : 'false'}">
                     <div class="fa-suggestion-icon-wrap" style="color: ${game.color}">
-                        <span class="material-symbols-outlined fa-suggestion-icon">${game.icon}</span>
+                        <span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">${game.icon}</span>
                     </div>
                     <div class="fa-suggestion-content">
                         <div class="fa-suggestion-title-row">
@@ -4243,7 +4244,7 @@
         container.innerHTML = `
             <section class="fa-suggestions-wrapper">
                 <h3 class="fa-suggestions-header">
-                    <span class="material-symbols-outlined text-sm text-accent">grid_view</span>
+                    <span class="material-symbols-outlined text-sm text-accent" aria-hidden="true">grid_view</span>
                     ${sectionTitle}
                 </h3>
                 <div class="fa-suggestions-grid">
