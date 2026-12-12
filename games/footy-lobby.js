@@ -104,7 +104,7 @@
             link: 'games/this_and_that.html',
             link_es: 'es/games/this_and_that.html',
             icon: 'join_inner',
-            accentHex: '#a855f7',
+            accentHex: '#c084fc',
             launchDate: '2026-11-02'
         },
         {
