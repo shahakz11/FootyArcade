@@ -67,7 +67,8 @@
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com"/>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
     <!-- Shared Playmaker styles -->
     <link rel="stylesheet" href="../games/footy-ui.css?v=6"/>
     <script id="tailwind-config">
@@ -299,18 +300,21 @@
             </div>
 
             <!-- Input -->
-            <div class="flex gap-2" id="fa-guess-panel">
-                <div class="flex-grow relative">
-                    <input
-                        id="guess-input"
-                        class="w-full bg-surface-container-low border border-white/10 rounded-xl h-12 px-4 text-base font-bold text-on-background focus:outline-none focus:border-accent focus:ring-0 transition-all placeholder:text-white/20"
-                        placeholder="Type and select player name..."
-                        type="text"
-                        autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="text"
-                    />
-                    <div id="autocomplete-list" class="absolute left-0 right-0 mt-2 bg-surface border border-white/10 rounded-xl shadow-2xl overflow-y-auto max-h-60 z-50 hidden"></div>
+            <div class="space-y-1.5" id="fa-guess-panel">
+                <label for="guess-input" data-i18n="label_guess_player" class="block text-[11px] font-mono uppercase tracking-widest text-on-surface-variant text-left">Guess player</label>
+                <div class="flex gap-2">
+                    <div class="flex-grow relative">
+                        <input
+                            id="guess-input"
+                            class="w-full bg-surface-container-low border border-white/10 rounded-xl h-12 px-4 text-base font-bold text-on-background focus:border-accent transition-all placeholder:text-white/20"
+                            placeholder="Type and select player name..."
+                            type="text"
+                            autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="text"
+                        />
+                        <div id="autocomplete-list" class="absolute left-0 right-0 mt-2 bg-surface border border-white/10 rounded-xl shadow-2xl overflow-y-auto max-h-60 z-50 hidden"></div>
+                    </div>
+                    <button id="submit-btn" class="h-12 px-5 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all">GUESS</button>
                 </div>
-                <button id="submit-btn" class="h-12 px-5 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all">GUESS</button>
             </div>
             <div id="error-message" class="text-error font-bold text-xs text-center hidden">Please select a player name from the dropdown.</div>
         </section>
@@ -470,14 +474,14 @@
     <!-- Shared Playmaker JS library -->
     <script src="../games/footy-i18n.js?v=6"></script>
     <script src="../games/footy-players.js?v=6"></script>
-    <script src="../games/footy-ui.js?v=6"></script>
+    <script src="../games/footy-ui.js?v=7"></script>
 
 
     <script id="daily-game-data">
-        const DAILY_TRANSFER_GAME = {"mode": "nationality", "name": "Switzerland", "transfers": [{"player_name": "Granit Xhaka", "from_club_name": "Mönchengladbach", "to_club_name": "Arsenal", "transfer_fee": "45000000.0", "transfer_date": "2016-07-01"}, {"player_name": "Dan Ndoye", "from_club_name": "Bologna", "to_club_name": "Nott'm Forest", "transfer_fee": "42000000.0", "transfer_date": "2025-07-31"}, {"player_name": "Ardon Jashari", "from_club_name": "Brugge", "to_club_name": "AC Milan", "transfer_fee": "36000000.0", "transfer_date": "2025-08-06"}, {"player_name": "Breel Embolo", "from_club_name": "Basel", "to_club_name": "Schalke", "transfer_fee": "26500000.0", "transfer_date": "2016-07-01"}, {"player_name": "Manuel Akanji", "from_club_name": "Basel", "to_club_name": "Borussia Dortmund", "transfer_fee": "21500000.0", "transfer_date": "2018-01-15"}, {"player_name": "Denis Zakaria", "from_club_name": "Juventus", "to_club_name": "Monaco", "transfer_fee": "20000000.0", "transfer_date": "2023-08-14"}, {"player_name": "Noah Okafor", "from_club_name": "AC Milan", "to_club_name": "Leeds United", "transfer_fee": "19000000.0", "transfer_date": "2025-08-21"}, {"player_name": "Zeki Amdouni", "from_club_name": "Basel", "to_club_name": "Burnley", "transfer_fee": "18600000.0", "transfer_date": "2023-07-19"}, {"player_name": "Gökhan Inler", "from_club_name": "Udinese Calcio", "to_club_name": "Napoli", "transfer_fee": "18000000.0", "transfer_date": "2011-07-11"}, {"player_name": "Xherdan Shaqiri", "from_club_name": "Inter", "to_club_name": "Stoke City", "transfer_fee": "17000000.0", "transfer_date": "2015-08-11"}]};
+        const DAILY_TRANSFER_GAME = {"mode": "nationality", "name": "Saudi Arabia", "transfers": [{"player_name": "Moteb Al-Harbi", "from_club_name": "Al-Shabab", "to_club_name": "Al-Hilal", "transfer_fee": "28950000.0", "transfer_date": "2024-09-01"}, {"player_name": "Faisal Al-Ghamdi", "from_club_name": "Al-Ettifaq", "to_club_name": "Al-Ittihad", "transfer_fee": "11720000.0", "transfer_date": "2023-09-07"}, {"player_name": "Musab Al-Juwayr", "from_club_name": "Al-Hilal", "to_club_name": "Al-Qadsiah", "transfer_fee": "11520000.0", "transfer_date": "2025-08-03"}, {"player_name": "Hassan Tambakti", "from_club_name": "Al-Shabab", "to_club_name": "Al-Hilal", "transfer_fee": "11500000.0", "transfer_date": "2023-08-21"}, {"player_name": "Ahmed Al-Julaydan", "from_club_name": "Al-Fateh", "to_club_name": "Al-Ittihad", "transfer_fee": "10900000.0", "transfer_date": "2025-08-13"}, {"player_name": "Hassan Kadesh", "from_club_name": "Al-Taawoun", "to_club_name": "Al-Ittihad", "transfer_fee": "9880000.0", "transfer_date": "2023-08-31"}, {"player_name": "Firas Al-Buraikan", "from_club_name": "Al-Fateh", "to_club_name": "Al-Ahli", "transfer_fee": "9830000.0", "transfer_date": "2023-09-03"}, {"player_name": "Yahya Al-Shehri", "from_club_name": "Al-Ettifaq", "to_club_name": "Al-Nassr", "transfer_fee": "9800000.0", "transfer_date": "2013-07-01"}, {"player_name": "Saad Al-Nasser", "from_club_name": "Al-Taawoun", "to_club_name": "Al-Nassr", "transfer_fee": "9770000.0", "transfer_date": "2025-08-31"}, {"player_name": "Hamed Al-Ghamdi", "from_club_name": "Al-Ettifaq", "to_club_name": "Al-Ittihad", "transfer_fee": "9160000.0", "transfer_date": "2025-07-18"}]};
         const GAME_NOTE = "Transfer data updated to June 2026. Does not include loan moves.";
-        const PUZZLE_NUMBER    = 96;
-        const PUZZLE_ID        = 96;
+        const PUZZLE_NUMBER    = 138;
+        const PUZZLE_ID        = 138;
         const IS_BACK_IN_TIME  = true;
         const MAX_BACK_DAYS    = 7;
     </script>

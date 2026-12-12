@@ -67,7 +67,8 @@
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com"/>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
     <!-- Shared Playmaker styles -->
     <link rel="stylesheet" href="../../games/footy-ui.css?v=6"/>
     <script id="tailwind-config">
@@ -299,18 +300,21 @@
             </div>
 
             <!-- Input -->
-            <div class="flex gap-2" id="fa-guess-panel">
-                <div class="flex-grow relative">
-                    <input
-                        id="guess-input"
-                        class="w-full bg-surface-container-low border border-white/10 rounded-xl h-12 px-4 text-base font-bold text-on-background focus:outline-none focus:border-accent focus:ring-0 transition-all placeholder:text-white/20"
-                        placeholder="Escribe y selecciona el nombre del jugador..."
-                        type="text"
-                        autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="text"
-                    />
-                    <div id="autocomplete-list" class="absolute left-0 right-0 mt-2 bg-surface border border-white/10 rounded-xl shadow-2xl overflow-y-auto max-h-60 z-50 hidden"></div>
+            <div class="space-y-1.5" id="fa-guess-panel">
+                <label for="guess-input" data-i18n="label_guess_player" class="block text-[11px] font-mono uppercase tracking-widest text-on-surface-variant text-left">Adivinar jugador</label>
+                <div class="flex gap-2">
+                    <div class="flex-grow relative">
+                        <input
+                            id="guess-input"
+                            class="w-full bg-surface-container-low border border-white/10 rounded-xl h-12 px-4 text-base font-bold text-on-background focus:border-accent transition-all placeholder:text-white/20"
+                            placeholder="Escribe y selecciona el nombre del jugador..."
+                            type="text"
+                            autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="text"
+                        />
+                        <div id="autocomplete-list" class="absolute left-0 right-0 mt-2 bg-surface border border-white/10 rounded-xl shadow-2xl overflow-y-auto max-h-60 z-50 hidden"></div>
+                    </div>
+                    <button id="submit-btn" class="h-12 px-5 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all">ADIVINAR</button>
                 </div>
-                <button id="submit-btn" class="h-12 px-5 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all">ADIVINAR</button>
             </div>
             <div id="error-message" class="text-error font-bold text-xs text-center hidden">Por favor selecciona un jugador de la lista desplegable.</div>
         </section>
@@ -465,14 +469,14 @@
     <!-- Shared Playmaker JS library -->
     <script src="../../games/footy-i18n.js?v=6"></script>
     <script src="../../games/footy-players.js?v=6"></script>
-    <script src="../../games/footy-ui.js?v=6"></script>
+    <script src="../../games/footy-ui.js?v=7"></script>
 
 
     <script id="daily-game-data">
-        const DAILY_TRANSFER_GAME = {"mode": "club", "name": "Hertha Berlin", "transfers": [{"player_name": "Lucas Tousart", "from_club_name": "Lyon", "to_club_name": "Hertha Berlin", "transfer_fee": "25000000.0", "transfer_date": "2020-01-27"}, {"player_name": "Krzysztof Piatek", "from_club_name": "AC Milan", "to_club_name": "Hertha Berlin", "transfer_fee": "24000000.0", "transfer_date": "2020-01-30"}, {"player_name": "Dodi Lukébakio", "from_club_name": "Watford", "to_club_name": "Hertha Berlin", "transfer_fee": "20000000.0", "transfer_date": "2019-08-01"}, {"player_name": "Matheus Cunha", "from_club_name": "RB Leipzig", "to_club_name": "Hertha Berlin", "transfer_fee": "18000000.0", "transfer_date": "2020-01-31"}, {"player_name": "Jhon Córdoba", "from_club_name": "Köln", "to_club_name": "Hertha Berlin", "transfer_fee": "15000000.0", "transfer_date": "2020-09-15"}, {"player_name": "Valentino Lazaro", "from_club_name": "Salzburg", "to_club_name": "Hertha Berlin", "transfer_fee": "10500000.0", "transfer_date": "2018-07-01"}, {"player_name": "Santiago Ascacíbar", "from_club_name": "Stuttgart", "to_club_name": "Hertha Berlin", "transfer_fee": "10000000.0", "transfer_date": "2020-01-01"}, {"player_name": "Davie Selke", "from_club_name": "RB Leipzig", "to_club_name": "Hertha Berlin", "transfer_fee": "8000000.0", "transfer_date": "2017-07-01"}, {"player_name": "Suat Serdar", "from_club_name": "Schalke", "to_club_name": "Hertha Berlin", "transfer_fee": "8000000.0", "transfer_date": "2021-07-01"}, {"player_name": "Marco Richter", "from_club_name": "Augsburg", "to_club_name": "Hertha Berlin", "transfer_fee": "7100000.0", "transfer_date": "2021-08-09"}]};
+        const DAILY_TRANSFER_GAME = {"mode": "club", "name": "Porto", "transfers": [{"player_name": "Samu Aghehowa", "from_club_name": "Atletico Madrid", "to_club_name": "Porto", "transfer_fee": "32000000.0", "transfer_date": "2024-08-23"}, {"player_name": "Nico González", "from_club_name": "Barcelona", "to_club_name": "Porto", "transfer_fee": "21200000.0", "transfer_date": "2023-07-29"}, {"player_name": "David Carmo", "from_club_name": "Braga", "to_club_name": "Porto", "transfer_fee": "20280000.0", "transfer_date": "2022-07-05"}, {"player_name": "Victor Froholdt", "from_club_name": "Copenhagen", "to_club_name": "Porto", "transfer_fee": "20000000.0", "transfer_date": "2025-07-23"}, {"player_name": "Óliver Torres", "from_club_name": "Atletico Madrid", "to_club_name": "Porto", "transfer_fee": "20000000.0", "transfer_date": "2017-07-01"}, {"player_name": "Giannelli Imbula", "from_club_name": "Marseille", "to_club_name": "Porto", "transfer_fee": "20000000.0", "transfer_date": "2015-07-01"}, {"player_name": "Hulk", "from_club_name": "Tokyo Verdy", "to_club_name": "Porto", "transfer_fee": "19000000.0", "transfer_date": "2008-07-25"}, {"player_name": "Jakub Kiwior", "from_club_name": "Arsenal", "to_club_name": "Porto", "transfer_fee": "17000000.0", "transfer_date": "2026-07-01"}, {"player_name": "Pepê", "from_club_name": "Grêmio", "to_club_name": "Porto", "transfer_fee": "15400000.0", "transfer_date": "2021-07-01"}, {"player_name": "Alberto Costa", "from_club_name": "Juventus", "to_club_name": "Porto", "transfer_fee": "15000000.0", "transfer_date": "2025-07-24"}]};
         const GAME_NOTE = "Datos de transferencias actualizados a junio de 2026. No incluye cesiones.";
-        const PUZZLE_NUMBER    = 95;
-        const PUZZLE_ID        = 95;
+        const PUZZLE_NUMBER    = 137;
+        const PUZZLE_ID        = 137;
         const IS_BACK_IN_TIME  = true;
         if (typeof FootyI18n !== 'undefined') FootyI18n.setLang('es');
         const MAX_BACK_DAYS    = 7;

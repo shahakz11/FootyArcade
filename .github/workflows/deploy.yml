@@ -22,6 +22,10 @@ jobs:
         run: |
           python fetch_daily.py --max-back-days 7
 
+      - name: Verify Material Symbols icon subset
+        run: |
+          python -m unittest tests/test_material_symbols_subset.py
+
       - name: Deploy to Firebase Hosting
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:

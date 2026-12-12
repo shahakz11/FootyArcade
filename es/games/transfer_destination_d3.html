@@ -67,7 +67,8 @@
     <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com"/>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
     <!-- Shared Playmaker styles -->
     <link rel="stylesheet" href="../../games/footy-ui.css?v=6"/>
     <script id="tailwind-config">
@@ -317,12 +318,12 @@
         <!-- Guesser Input Panel -->
         <section id="fa-guess-panel" class="bg-surface-container border border-white/10 rounded-2xl p-4 shadow-2xl relative z-30">
             <div class="space-y-2.5">
-                <label id="active-step-label" class="block text-[10px] font-mono uppercase tracking-widest text-on-surface-variant">GUESS DESTINATION FOR STEP 1</label>
+                <label id="active-step-label" for="guess-input" class="block text-[10px] font-mono uppercase tracking-widest text-on-surface-variant">GUESS DESTINATION FOR STEP 1</label>
                 <div class="flex gap-2">
                     <div class="flex-grow relative">
                         <input
                             id="guess-input"
-                            class="w-full bg-background border border-white/10 rounded-xl h-12 px-4 text-base font-bold text-on-background focus:outline-none focus:border-accent focus:ring-0 transition-all placeholder:text-white/20"
+                            class="w-full bg-background border border-white/10 rounded-xl h-12 px-4 text-base font-bold text-on-background focus:border-accent transition-all placeholder:text-white/20"
                             placeholder="Escribe y selecciona el club..."
                             type="text"
                             autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="text"
@@ -478,14 +479,14 @@
     <!-- Shared Playmaker JS library -->
     <script src="../../games/footy-i18n.js?v=6"></script>
     <script src="../../games/footy-clubs.js?v=6"></script>
-    <script src="../../games/footy-ui.js?v=6"></script>
+    <script src="../../games/footy-ui.js?v=7"></script>
 
 
     <script id="daily-game-data">
-        const DAILY_DESTINATION_GAME = {"player_name": "Piero Hincapié", "nationality": "Ecuador", "position": "Defender", "transfers": [{"transfer_date": "2026-07-01 00:00:00", "from_club_name": "Bayer Leverkusen", "to_club_name": "Arsenal", "transfer_fee": 52000000.0, "market_value_in_eur": 50000000.0, "transfer_type": ""}, {"transfer_date": "2026-06-30 00:00:00", "from_club_name": "Arsenal", "to_club_name": "Bayer Leverkusen", "transfer_fee": 0.0, "market_value_in_eur": 50000000.0, "transfer_type": ""}, {"transfer_date": "2025-09-01 00:00:00", "from_club_name": "Bayer Leverkusen", "to_club_name": "Arsenal", "transfer_fee": 0.0, "market_value_in_eur": 50000000.0, "transfer_type": "Loan"}, {"transfer_date": "2021-08-16 00:00:00", "from_club_name": "Talleres", "to_club_name": "Bayer Leverkusen", "transfer_fee": 6350000.0, "market_value_in_eur": 8000000.0, "transfer_type": ""}, {"transfer_date": "2020-08-20 00:00:00", "from_club_name": "Independiente", "to_club_name": "Talleres", "transfer_fee": 3550000.0, "market_value_in_eur": 600000.0, "transfer_type": "Transfer"}]};
+        const DAILY_DESTINATION_GAME = {"player_name": "Davinson Sánchez", "nationality": "Colombia", "position": "Defender", "transfers": [{"transfer_date": "2023-09-04 00:00:00", "from_club_name": "Tottenham", "to_club_name": "Galatasaray", "transfer_fee": 9500000.0, "market_value_in_eur": 15000000.0, "transfer_type": ""}, {"transfer_date": "2017-08-23 00:00:00", "from_club_name": "Ajax", "to_club_name": "Tottenham", "transfer_fee": 42000000.0, "market_value_in_eur": 25000000.0, "transfer_type": ""}, {"transfer_date": "2016-07-28 00:00:00", "from_club_name": "Atl. Nacional", "to_club_name": "Ajax", "transfer_fee": 5500000.0, "market_value_in_eur": 550000.0, "transfer_type": "Transfer"}, {"transfer_date": "2014-07-01 00:00:00", "from_club_name": "Nacional", "to_club_name": "Atl. Nacional", "transfer_fee": 0.0, "market_value_in_eur": 0.0, "transfer_type": "Transfer"}, {"transfer_date": "2013-07-01 00:00:00", "from_club_name": "América", "to_club_name": "Nacional", "transfer_fee": 0.0, "market_value_in_eur": 0.0, "transfer_type": "Transfer"}]};
         const GAME_NOTE = "Datos actualizados a junio de 2026. Solo transferencias de €1M+.";
-        const PUZZLE_NUMBER    = 94;
-        const PUZZLE_ID        = 94;
+        const PUZZLE_NUMBER    = 136;
+        const PUZZLE_ID        = 136;
         const IS_BACK_IN_TIME  = true;
         if (typeof FootyI18n !== 'undefined') FootyI18n.setLang('es');
         const MAX_BACK_DAYS    = 7;
