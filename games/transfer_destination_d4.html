@@ -69,7 +69,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../games/footy-ui.css?v=6"/>
+    <link rel="stylesheet" href="../games/footy-ui.css?v=8"/>
     <script id="tailwind-config">
         tailwind.config = {
             darkMode: "class",
@@ -317,12 +317,12 @@
         <!-- Guesser Input Panel -->
         <section id="fa-guess-panel" class="bg-surface-container border border-white/10 rounded-2xl p-4 shadow-2xl relative z-30">
             <div class="space-y-2.5">
-                <label id="active-step-label" class="block text-[10px] font-mono uppercase tracking-widest text-on-surface-variant">GUESS DESTINATION FOR STEP 1</label>
+                <label id="active-step-label" for="guess-input" class="block text-[10px] font-mono uppercase tracking-widest text-on-surface-variant">GUESS DESTINATION FOR STEP 1</label>
                 <div class="flex gap-2">
                     <div class="flex-grow relative">
                         <input
                             id="guess-input"
-                            class="w-full bg-background border border-white/10 rounded-xl h-12 px-4 text-base font-bold text-on-background focus:outline-none focus:border-accent focus:ring-0 transition-all placeholder:text-white/20"
+                            class="w-full bg-background border border-white/10 rounded-xl h-12 px-4 text-base font-bold text-on-background focus:border-accent transition-all placeholder:text-white/20"
                             placeholder="Type and select club..."
                             type="text"
                             autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="text"
@@ -386,13 +386,13 @@
             </a>
         </div>
         <div>PLAYMAKER &copy; 2026. ALL RIGHTS RESERVED.</div>
-        <div class="space-x-4">
+        <div class="fa-footer-links">
             <a href="../privacy.html" class="hover:underline hover:text-accent transition-colors">Privacy Policy</a>
-            <span>·</span>
+            <span aria-hidden="true">·</span>
             <a href="../terms.html" class="hover:underline hover:text-accent transition-colors">Terms &amp; Conditions</a>
-            <span>·</span>
+            <span aria-hidden="true">·</span>
             <a href="javascript:void(0)" data-action="open-cookie-settings" class="hover:underline hover:text-accent transition-colors">Cookie Preferences</a>
-            <span>·</span>
+            <span aria-hidden="true">·</span>
             <a href="../index.html" class="hover:underline hover:text-accent transition-colors">Arcade Lobby</a>
         </div>
     </footer>
@@ -483,14 +483,14 @@
     <!-- Shared Playmaker JS library -->
     <script src="../games/footy-i18n.js?v=6"></script>
     <script src="../games/footy-clubs.js?v=6"></script>
-    <script src="../games/footy-ui.js?v=6"></script>
+    <script src="../games/footy-ui.js?v=7"></script>
 
 
     <script id="daily-game-data">
-        const DAILY_DESTINATION_GAME = {"player_name": "Éder Militão", "nationality": "Brazil", "position": "Defender", "transfers": [{"transfer_date": "2019-07-01 00:00:00", "from_club_name": "Porto", "to_club_name": "Real Madrid", "transfer_fee": 50000000.0, "market_value_in_eur": 50000000.0, "transfer_type": ""}, {"transfer_date": "2018-08-07 00:00:00", "from_club_name": "São Paulo", "to_club_name": "Porto", "transfer_fee": 7000000.0, "market_value_in_eur": 8000000.0, "transfer_type": "Transfer"}]};
+        const DAILY_DESTINATION_GAME = {"player_name": "N'Golo Kanté", "nationality": "France", "position": "Midfield", "transfers": [{"transfer_date": "2026-02-02 00:00:00", "from_club_name": "Al-Ittihad", "to_club_name": "Fenerbahce", "transfer_fee": 0.0, "market_value_in_eur": 4500000.0, "transfer_type": ""}, {"transfer_date": "2023-07-01 00:00:00", "from_club_name": "Chelsea", "to_club_name": "Al-Ittihad", "transfer_fee": 0.0, "market_value_in_eur": 15000000.0, "transfer_type": ""}, {"transfer_date": "2016-07-16 00:00:00", "from_club_name": "Leicester City", "to_club_name": "Chelsea", "transfer_fee": 35800000.0, "market_value_in_eur": 20000000.0, "transfer_type": ""}, {"transfer_date": "2015-08-03 00:00:00", "from_club_name": "SM Caen", "to_club_name": "Leicester City", "transfer_fee": 9000000.0, "market_value_in_eur": 4500000.0, "transfer_type": "Transfer"}, {"transfer_date": "2013-07-01 00:00:00", "from_club_name": "Boulogne", "to_club_name": "SM Caen", "transfer_fee": 0.0, "market_value_in_eur": 50000.0, "transfer_type": ""}, {"transfer_date": "2010-07-01 00:00:00", "from_club_name": "Suresnes", "to_club_name": "Boulogne", "transfer_fee": 0.0, "market_value_in_eur": 0.0, "transfer_type": ""}]};
         const GAME_NOTE = "Transfer data updated to June 2026. Only transfers worth €1M+ are included.";
-        const PUZZLE_NUMBER    = 93;
-        const PUZZLE_ID        = 93;
+        const PUZZLE_NUMBER    = 135;
+        const PUZZLE_ID        = 135;
         const IS_BACK_IN_TIME  = true;
         const MAX_BACK_DAYS    = 7;
     </script>
