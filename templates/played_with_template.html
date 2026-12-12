@@ -479,7 +479,7 @@
     </main>
 
     <!-- How To Play Modal (Standard Playmaker layout with working close handlers) -->
-    <div id="how-to-play-modal"
+    <div id="how-to-play-modal" role="dialog" aria-modal="true" aria-labelledby="how-to-play-title"
         class="fixed inset-0 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 z-50 hidden">
         <div
             class="bg-surface border border-accent/30 w-full max-w-md rounded-3xl p-6 space-y-5 shadow-2xl relative text-left">
@@ -490,7 +490,7 @@
             </button>
             <div class="flex items-center gap-2 text-accent">
                 <span class="material-symbols-outlined text-2xl">help_outline</span>
-                <h3 class="font-headline text-2xl uppercase tracking-wide text-white">HOW TO PLAY</h3>
+                <h3 id="how-to-play-title" class="font-headline text-2xl uppercase tracking-wide text-white">HOW TO PLAY</h3>
             </div>
             <div class="space-y-3 font-body text-sm text-on-surface-variant leading-relaxed">
                 <p><strong class="text-white font-title">1. Goal:</strong> Deduce today's Mystery Player using 5
@@ -518,7 +518,7 @@
     </div>
 
     <!-- End Game Result Modal -->
-    <div id="result-modal"
+    <div id="result-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"
         class="fixed inset-0 bg-black/90 backdrop-blur-md flex flex-col items-center justify-start sm:justify-center p-3 sm:p-6 py-6 z-50 overflow-y-auto hidden">
         <div
             class="fa-modal-card bg-surface border border-accent/20 w-full max-w-md rounded-3xl p-5 sm:p-7 text-center space-y-4 sm:space-y-5 shadow-2xl relative max-h-[85vh] sm:max-h-[90vh] overflow-y-auto my-auto">
@@ -895,10 +895,10 @@
 
             // Modal Close Buttons & Share
             document.getElementById('modal-close-btn').addEventListener('click', () => {
-                document.getElementById('result-modal').classList.add('hidden');
+                modal.hide();
             });
             document.getElementById('modal-close-btn2').addEventListener('click', () => {
-                document.getElementById('result-modal').classList.add('hidden');
+                modal.hide();
             });
             document.getElementById('modal-share-btn').addEventListener('click', () => {
                 const cluesNeeded = wrongGuessesList.length + 1;
