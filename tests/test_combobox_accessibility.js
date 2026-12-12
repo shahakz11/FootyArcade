@@ -327,8 +327,25 @@ async function runTests() {
     const css = fs.readFileSync(path.join(rootDir, 'games', 'footy-ui.css'), 'utf8');
     assert(css.includes('#guess-input:focus-visible'), 'footy-ui.css must style #guess-input:focus-visible');
     assert(css.includes('.fa-feedback-input:focus-visible'), 'footy-ui.css must style .fa-feedback-input:focus-visible');
-    const feedbackFocusBlock = css.match(/\.fa-feedback-input:focus\s*\{[^}]*\}/);
-    assert(feedbackFocusBlock && !feedbackFocusBlock[0].includes('outline: none'), '.fa-feedback-input:focus must not suppress outline');
+    const feedbackBaseBlock = css.match(/\.fa-feedback-input\s*\{[^}]*\}/);
+    assert(feedbackBaseBlock && !/transition\s*:\s*all\b/.test(feedbackBaseBlock[0]), '.fa-feedback-input must not use transition: all (which delays outline/box-shadow)');
+    const feedbackFocusMatch = css.match(/\.fa-feedback-input:focus\s*\{[^}]*\}/);
+    assert(feedbackFocusMatch && !feedbackFocusMatch[0].includes('outline: none'), '.fa-feedback-input:focus must not suppress outline');
+    const feedbackFocusVisibleMatch = css.match(/\.fa-feedback-input:focus-visible\s*\{[^}]*\}/);
+    assert(feedbackFocusVisibleMatch, 'footy-ui.css must define a .fa-feedback-input:focus-visible rule block');
+    assert(
+        feedbackFocusVisibleMatch.index > feedbackFocusMatch.index,
+        '.fa-feedback-input:focus-visible must appear after .fa-feedback-input:focus so equal-specificity :focus rules cannot override it'
+    );
+    assert(feedbackFocusVisibleMatch[0].includes('outline: 2px solid'), '.fa-feedback-input:focus-visible must set a 2px solid outline');
+    assert(feedbackFocusVisibleMatch[0].includes('outline-offset: 2px'), '.fa-feedback-input:focus-visible must set outline-offset: 2px');
+    assert(feedbackFocusVisibleMatch[0].includes('0 0 0 2px #0b0d0e'), '.fa-feedback-input:focus-visible must include the dark inner box-shadow contrast ring');
+    for (const tag of ['input', 'select', 'textarea']) {
+        assert(
+            css.includes(`${tag}.fa-feedback-input:focus-visible`),
+            `footy-ui.css must include ${tag}.fa-feedback-input:focus-visible to outrank @tailwindcss/forms [type="email"]:focus`
+        );
+    }
     const activeRowBlock = css.match(/\.fa-dropdown-row\.fa-active\s*\{[^}]*\}/);
     assert(activeRowBlock && activeRowBlock[0].includes('border-left'), '.fa-dropdown-row.fa-active must define a left accent border');
     console.log('✓ Test 5 passed: footy-ui.css defines :focus-visible outlines and active option styling');
