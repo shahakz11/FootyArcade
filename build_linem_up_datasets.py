@@ -19,9 +19,7 @@ Outputs:
 """
 
 import os
-import sys
 import json
-import csv
 import unicodedata
 from datetime import datetime
 import pandas as pd

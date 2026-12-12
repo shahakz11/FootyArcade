@@ -16,7 +16,6 @@ Outputs: daily_played_with_games.csv
 """
 
 import os
-import sys
 import json
 import csv
 import re

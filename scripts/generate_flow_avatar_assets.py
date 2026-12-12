@@ -32,12 +32,11 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import shutil
 import subprocess
 import sys
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict
 
 WORKSPACE_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_ASSETS_DIR = WORKSPACE_ROOT / "assets" / "avatar_clips"

@@ -4,7 +4,7 @@ import pandas as pd
 import random
 import kagglehub
 from datetime import datetime
-from scripts.alias_utils import load_aliases_config, get_club_alias_map, get_hidden_clubs, clean_career_transfers
+from scripts.alias_utils import load_aliases_config, get_club_alias_map, clean_career_transfers
 
 def main():
     print("Loading davidcariboo/player-scores dataset...")
@@ -222,7 +222,6 @@ def main():
 
     # Merge: loaded aliases from config override default_aliases
     aliases = {**default_aliases, **loaded_aliases}
-    hidden_clubs = get_hidden_clubs(alias_cfg)
 
     def clean_club_name(val):
         if not isinstance(val, str):

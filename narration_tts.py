@@ -7,7 +7,6 @@ to narrate daily football shorts and reels.
 
 import os
 import re
-import sys
 import asyncio
 import tempfile
 import subprocess

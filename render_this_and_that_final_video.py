@@ -168,7 +168,6 @@ async def render_video(game_day=2, output_mp4=None):
 
     stmt_a = puzzle["statement_a"]
     stmt_b = puzzle["statement_b"]
-    total_answers = int(puzzle["total_answers"])
     raw_details = json.loads(puzzle["answer_details"])
 
     players = raw_details[:6]

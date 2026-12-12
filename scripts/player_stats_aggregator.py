@@ -9,9 +9,7 @@ Powers Head-to-Head (H2H) comparison carousels, video shorts, and daily game mod
 
 import os
 import json
-import re
 import pandas as pd
-import numpy as np
 from typing import Dict, List, Optional, Union, Tuple
 from collections import defaultdict
 

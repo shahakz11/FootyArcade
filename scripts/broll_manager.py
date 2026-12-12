@@ -6,7 +6,6 @@ Guarantees that multiple videos generated on the same day never use the same B-r
 """
 
 import os
-import sys
 import glob
 import json
 import random

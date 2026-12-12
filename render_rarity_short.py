@@ -11,7 +11,6 @@ import sys
 import math
 import json
 import argparse
-import datetime
 import tempfile
 import subprocess
 import numpy as np
@@ -23,7 +22,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BASE_DIR)
 
-from scripts.badge_manager import get_club_badge, normalize_club_name
+from scripts.badge_manager import get_club_badge
 
 try:
     import imageio_ffmpeg

@@ -9,8 +9,6 @@ with zero premature bottlenecks.
 
 import os
 import math
-from collections import defaultdict
-import numpy as np
 import pandas as pd
 
 # Elite & Tier 1/2 club hubs that football trivia fans recognize

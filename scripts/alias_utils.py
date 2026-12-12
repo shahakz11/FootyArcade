@@ -412,7 +412,6 @@ def filter_and_canonicalize_players(player_list, config):
         d_name = g.get("display_name", "").strip()
         if d_name and d_name.lower() not in seen_names and d_name.lower() not in hidden_lower:
             seen_names.add(d_name.lower())
-            is_all_alias = bool(re.search(r'\(\s*all\s*\)$', d_name, re.IGNORECASE))
             result.append({
                 "Name": d_name,
                 "Nationality": "",

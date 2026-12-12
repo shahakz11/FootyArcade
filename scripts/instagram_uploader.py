@@ -16,7 +16,6 @@ import base64
 import datetime
 import argparse
 import subprocess
-import signal
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PRIVATE_DIR = os.path.join(BASE_DIR, "private")

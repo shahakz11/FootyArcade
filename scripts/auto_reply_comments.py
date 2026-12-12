@@ -20,7 +20,6 @@ import os
 import sys
 import re
 import time
-import glob
 import json
 import random
 import unicodedata

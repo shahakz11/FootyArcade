@@ -12,11 +12,10 @@ import math
 import json
 import asyncio
 import tempfile
-import subprocess
 import datetime
 import numpy as np
 import cv2
-from PIL import Image, ImageDraw, ImageFont, ImageFilter
+from PIL import Image, ImageDraw, ImageFont
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BASE_DIR)
@@ -25,8 +24,7 @@ from scripts.badge_manager import get_club_badge, normalize_club_name
 from narration_tts import (
     get_game_voice_script,
     pre_synthesize_voice_script,
-    generate_narration_audio_track_from_cues,
-    format_fee_spoken
+    generate_narration_audio_track_from_cues
 )
 from audio_sfx import build_audio_track, mux_audio_to_video
 

@@ -15,7 +15,6 @@ Outputs: daily_passport_fc_games.csv
 """
 
 import os
-import sys
 import json
 import re
 import unicodedata

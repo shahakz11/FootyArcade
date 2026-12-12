@@ -374,19 +374,16 @@ def upload_video_chunks(video_path, upload_url, actual_chunk_size, total_size):
             )
 
             retries = 3
-            success = False
             while retries > 0:
                 try:
                     with urllib.request.urlopen(req, timeout=60) as resp:
                         if resp.status in (200, 201, 206):
-                            success = True
                             break
                         else:
                             raise RuntimeError(f"Unexpected status: {resp.status}")
                 except urllib.error.HTTPError as e:
                     # Some upload servers respond with 200/206
                     if e.code in (200, 201, 206):
-                        success = True
                         break
                     retries -= 1
                     time.sleep(2)

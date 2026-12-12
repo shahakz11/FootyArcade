@@ -84,7 +84,7 @@ def main():
         del_url = f"https://firebasehosting.googleapis.com/v1beta1/{v_name}"
         del_req = urllib.request.Request(del_url, headers=headers, method="DELETE")
         try:
-            with urllib.request.urlopen(del_req) as del_resp:
+            with urllib.request.urlopen(del_req):
                 deleted += 1
                 print(f"  ✓ Deleted version {v_name.split('/')[-1]}")
         except urllib.error.HTTPError as err:
