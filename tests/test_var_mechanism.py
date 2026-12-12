@@ -57,9 +57,9 @@ class TestVarMechanism(unittest.TestCase):
         self.assertIn("gemini-2.5-flash-lite", content, "Missing gemini-2.5-flash-lite in google-apps-script.js")
         self.assertIn("googleSearch", content, "Missing googleSearch tool in google-apps-script.js")
 
-        # Check fast Gemini text models
-        self.assertIn("gemini-2.0-flash", content, "Missing gemini-2.0-flash in google-apps-script.js")
-        self.assertIn("gemini-1.5-flash", content, "Missing gemini-1.5-flash in google-apps-script.js")
+        # Ensure retired Gemini models are not present
+        self.assertNotIn("gemini-2.0-flash", content, "Retired gemini-2.0-flash found in google-apps-script.js")
+        self.assertNotIn("gemini-1.5-flash", content, "Retired gemini-1.5-flash found in google-apps-script.js")
 
         # Check Groq models list
         self.assertIn("llama-3.3-70b-versatile", content, "Missing llama-3.3-70b-versatile in google-apps-script.js")

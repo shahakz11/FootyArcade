@@ -102,7 +102,7 @@ def parse_json_response(text):
 
 def call_gemini(system_prompt, user_prompt, use_search=True, api_key=None):
     """
-    Queries Google Gemini API (gemini-2.5-flash / gemini-2.0-flash with search when enabled).
+    Queries Google Gemini API (gemini-2.5-flash / gemini-2.5-flash-lite with search when enabled).
     Falls back across available model endpoints.
     """
     if not api_key:
@@ -112,9 +112,7 @@ def call_gemini(system_prompt, user_prompt, use_search=True, api_key=None):
 
     models = [
         ("gemini-2.5-flash", use_search),
-        ("gemini-2.0-flash", use_search),
         ("gemini-2.5-flash-lite", use_search),
-        ("gemini-1.5-flash", False),
     ]
 
     for model, search_enabled in models:
