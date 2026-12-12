@@ -880,6 +880,43 @@
             if (!gameOver && !isBackInTime) {
                 restoreInProgressState();
             }
+
+            // Real-time Cloud Synchronization of Community VAR Overrides
+            if (FootyUI.syncPuzzleOverrides) {
+                FootyUI.syncPuzzleOverrides('passport_fc', puzzleId, (overrides) => {
+                    if (!activeGameData || !Array.isArray(activeGameData.steps)) return;
+                    overrides.forEach(ov => {
+                        const playerName = ov.player_name;
+                        if (!playerName) return;
+
+                        const hintText = `${ov.reason || ''} ${ov.stat || ''}`.toLowerCase();
+                        const stepMatch = hintText.match(/step\s*(\d+)/i);
+                        const targetStepNum = stepMatch ? parseInt(stepMatch[1], 10) : 0;
+
+                        let matchedSteps = activeGameData.steps.filter(s =>
+                            s.nationality && hintText.includes(String(s.nationality).toLowerCase())
+                        );
+                        if (matchedSteps.length === 0 && targetStepNum > 0) {
+                            const byNum = activeGameData.steps.find(s => Number(s.step_number) === targetStepNum) || activeGameData.steps[targetStepNum - 1];
+                            if (byNum) matchedSteps = [byNum];
+                        }
+                        if (matchedSteps.length === 0) {
+                            matchedSteps = activeGameData.steps;
+                        }
+
+                        matchedSteps.forEach(step => {
+                            if (!Array.isArray(step.valid_players)) return;
+                            const exists = step.valid_players.some(p => FootyUI.isPlayerMatch(p, playerName));
+                            if (!exists) step.valid_players.push(playerName);
+                        });
+
+                        const inPool = allPlayersList.some(p => FootyUI.normalizeStr(p.Name) === FootyUI.normalizeStr(playerName));
+                        if (!inPool) {
+                            allPlayersList.push({ Name: playerName, Nationality: '', Position: 'Player' });
+                        }
+                    });
+                });
+            }
         });
 
         function setupEvents() {

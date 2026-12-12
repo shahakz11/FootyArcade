@@ -531,6 +531,43 @@
             if (!gameOver && !isBackInTime) {
                 restoreInProgressState();
             }
+
+            // Real-time Cloud Synchronization of Community VAR Overrides
+            if (FootyUI.syncPuzzleOverrides) {
+                const syncPuzzleId = typeof PUZZLE_ID !== 'undefined'
+                    ? PUZZLE_ID
+                    : (activeGameData && (activeGameData.puzzle_id || activeGameData.puzzle_num) ? (activeGameData.puzzle_id || activeGameData.puzzle_num) : puzzleNum);
+                FootyUI.syncPuzzleOverrides(GAME_ID, syncPuzzleId, (overrides) => {
+                    if (!activeGameData || !Array.isArray(activeGameData.tables)) return;
+                    let changed = false;
+                    overrides.forEach(ov => {
+                        const playerName = ov.player_name;
+                        if (!playerName) return;
+
+                        const tableIndices = getMatchingTableIndices(playerName, ov);
+                        tableIndices.forEach(tIdx => {
+                            const targetTable = activeGameData.tables[tIdx];
+                            if (!targetTable || !Array.isArray(targetTable.answers)) return;
+                            const exists = targetTable.answers.some(a => normalizePlayerName(a).toLowerCase() === normalizePlayerName(playerName).toLowerCase());
+                            if (!exists) {
+                                targetTable.answers.push(playerName);
+                                targetTable.answer_count = targetTable.answers.length;
+                                changed = true;
+                            }
+                        });
+
+                        const inPool = allPlayersList.some(p => normalizePlayerName(p.Name).toLowerCase() === normalizePlayerName(playerName).toLowerCase());
+                        if (!inPool) {
+                            allPlayersList.push({ Name: playerName, Nationality: '', Position: 'Player' });
+                        }
+                    });
+
+                    if (changed) {
+                        renderTables();
+                        updateScoreBar();
+                    }
+                });
+            }
         });
 
         function initGame() {

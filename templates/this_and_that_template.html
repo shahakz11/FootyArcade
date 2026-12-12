@@ -664,6 +664,31 @@
                 restoreInProgressState();
             }
 
+            // Real-time Cloud Synchronization of Community VAR Overrides
+            if (FootyUI.syncPuzzleOverrides) {
+                FootyUI.syncPuzzleOverrides(GAME_ID, puzzleId, (overrides) => {
+                    const grid = document.getElementById('answers-grid');
+                    overrides.forEach(ov => {
+                        const playerName = ov.player_name;
+                        if (!playerName) return;
+                        const nVal = norm(playerName);
+                        if (!(nVal in validNormMap)) {
+                            const targetIndex = validAnswerNames.length;
+                            validAnswerNames.push(playerName);
+                            validNormMap[nVal] = { name: playerName, index: targetIndex };
+                            totalAnswers = validAnswerNames.length;
+                            const totalEl = document.getElementById('total-count');
+                            if (totalEl) totalEl.textContent = totalAnswers;
+                            if (grid) grid.appendChild(createAnswerCard(targetIndex));
+                        }
+                        const inPool = allPlayersList.some(p => norm(p.Name) === nVal);
+                        if (!inPool) {
+                            allPlayersList.push({ Name: playerName, Nationality: '', Position: 'Player' });
+                        }
+                    });
+                });
+            }
+
             // Explicitly initialize game suggestions below the fold
             if (typeof FootyUI.initGameSuggestions === 'function') {
                 FootyUI.initGameSuggestions({

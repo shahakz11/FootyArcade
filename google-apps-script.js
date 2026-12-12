@@ -464,7 +464,10 @@ function handleVarCheck(payload) {
         "   * The guessed club (" + guess + ") must be a club that ALL listed hint players played for during their senior careers.\n" +
         "- For 'anyone_but':\n" +
         "   * The context specifies the 3 criteria tables and the excluded player. Guessed player (" + guess + ") must satisfy one or more table criteria AND must NOT be the excluded player.\n" +
-        "   * If accepted, specify 'table_number' (integer 1, 2, or 3) and 'table_numbers' (array of integers, e.g. [1] or [1, 2]) indicating which table(s) the player qualifies for, and mention the matching table number in the reason.\n\n" +
+        "   * If accepted, specify 'table_number' (integer 1, 2, or 3) and 'table_numbers' (array of integers, e.g. [1] or [1, 2]) indicating which table(s) the player qualifies for, and mention the matching table number in the reason.\n" +
+        "- For 'this_and_that':\n" +
+        "   * The theme and context specify two intersection criteria statements (Statement A and Statement B). The guessed player (" + guess + ") MUST genuinely satisfy BOTH Statement A AND Statement B based on official senior professional career records (clubs, nationalities, leagues, trophies, managers, or teammates).\n" +
+        "   * If the player satisfies only one of the two statements, or neither statement, or if their career record cannot be verified with 100% certainty, you MUST set accepted=false.\n\n" +
         "OUTPUT SCHEMA:\n" +
         "Return ONLY a valid JSON object matching this schema:\n" +
         "{\n" +
