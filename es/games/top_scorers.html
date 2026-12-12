@@ -69,7 +69,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../../games/footy-ui.css?v=6"/>
+    <link rel="stylesheet" href="../../games/footy-ui.css?v=8"/>
     <script id="tailwind-config">
         tailwind.config = {
             darkMode: "class",
@@ -299,18 +299,21 @@
             </div>
 
             <!-- Input -->
-            <div class="flex gap-2" id="fa-guess-panel">
-                <div class="flex-grow relative">
-                    <input
-                        id="guess-input"
-                        class="w-full bg-surface-container-low border border-white/10 rounded-xl h-12 px-4 text-base font-bold text-on-background focus:outline-none focus:border-accent focus:ring-0 transition-all placeholder:text-white/20"
-                        placeholder="Escribe y selecciona el nombre del jugador..."
-                        type="text"
-                        autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="text"
-                    />
-                    <div id="autocomplete-list" class="absolute left-0 right-0 mt-2 bg-surface border border-white/10 rounded-xl shadow-2xl overflow-y-auto max-h-60 z-50 hidden"></div>
+            <div class="space-y-1.5" id="fa-guess-panel">
+                <label for="guess-input" data-i18n="label_guess_player" class="block text-[11px] font-mono uppercase tracking-widest text-on-surface-variant text-left">Adivinar jugador</label>
+                <div class="flex gap-2">
+                    <div class="flex-grow relative">
+                        <input
+                            id="guess-input"
+                            class="w-full bg-surface-container-low border border-white/10 rounded-xl h-12 px-4 text-base font-bold text-on-background focus:border-accent transition-all placeholder:text-white/20"
+                            placeholder="Escribe y selecciona el nombre del jugador..."
+                            type="text"
+                            autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="text"
+                        />
+                        <div id="autocomplete-list" class="absolute left-0 right-0 mt-2 bg-surface border border-white/10 rounded-xl shadow-2xl overflow-y-auto max-h-60 z-50 hidden"></div>
+                    </div>
+                    <button id="submit-btn" class="h-12 px-5 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all">ADIVINAR</button>
                 </div>
-                <button id="submit-btn" class="h-12 px-5 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all">ADIVINAR</button>
             </div>
             <div id="error-message" class="text-error font-bold text-xs text-center hidden">Por favor selecciona un jugador de la lista desplegable.</div>
         </section>
@@ -380,13 +383,13 @@
             </a>
         </div>
         <div>PLAYMAKER &copy; 2026. ALL RIGHTS RESERVED.</div>
-        <div class="space-x-4">
+        <div class="fa-footer-links">
             <a href="../../privacy.html" hreflang="en" class="hover:underline hover:text-accent transition-colors">Política de Privacidad <span class="sr-only">(en inglés)</span></a>
-            <span>·</span>
+            <span aria-hidden="true">·</span>
             <a href="../../terms.html" hreflang="en" class="hover:underline hover:text-accent transition-colors">Términos y Condiciones <span class="sr-only">(en inglés)</span></a>
-            <span>·</span>
+            <span aria-hidden="true">·</span>
             <a href="javascript:void(0)" data-action="open-cookie-settings" class="hover:underline hover:text-accent transition-colors">Preferencias de Cookies</a>
-            <span>·</span>
+            <span aria-hidden="true">·</span>
             <a href="../index.html" class="hover:underline hover:text-accent transition-colors">Lobby Arcade</a>
         </div>
     </footer>
@@ -466,14 +469,14 @@
     <!-- Shared Playmaker JS library -->
     <script src="../../games/footy-i18n.js?v=6"></script>
     <script src="../../games/footy-players.js?v=6"></script>
-    <script src="../../games/footy-ui.js?v=6"></script>
+    <script src="../../games/footy-ui.js?v=7"></script>
 
 
     <script id="daily-game-data">
-        const DAILY_SCORERS_GAME = {"name": "La Liga 2020/21", "scorers": [{"player_name": "Lionel Messi", "club_name": "Barcelona", "goals": 30, "appearances": 35, "nationality": "Argentina"}, {"player_name": "Gerard Moreno", "club_name": "Villarreal", "goals": 23, "appearances": 33, "nationality": "Spain"}, {"player_name": "Luis Suárez", "club_name": "Atlético de Madrid", "goals": 21, "appearances": 32, "nationality": "Uruguay"}, {"player_name": "Youssef En-Nesyri", "club_name": "Sevilla", "goals": 18, "appearances": 38, "nationality": "Morocco"}, {"player_name": "Alexander Isak", "club_name": "Real Sociedad", "goals": 17, "appearances": 34, "nationality": "Sweden"}, {"player_name": "Iago Aspas", "club_name": "Celta Vigo", "goals": 14, "appearances": 33, "nationality": "Spain"}, {"player_name": "Rafa Mir", "club_name": "Huesca", "goals": 13, "appearances": 38, "nationality": "Spain"}, {"player_name": "Antoine Griezmann", "club_name": "Barcelona", "goals": 13, "appearances": 36, "nationality": "France"}, {"player_name": "José Luis Morales", "club_name": "Levante", "goals": 13, "appearances": 38, "nationality": "Spain"}, {"player_name": "Kike García", "club_name": "Eibar", "goals": 12, "appearances": 37, "nationality": "Spain"}]};
+        const DAILY_SCORERS_GAME = {"name": "Bundesliga 2023/24", "scorers": [{"player_name": "Harry Kane", "club_name": "Bayern Munich", "goals": 36, "appearances": 32, "nationality": "England"}, {"player_name": "Serhou Guirassy", "club_name": "Stuttgart", "goals": 28, "appearances": 28, "nationality": "Guinea"}, {"player_name": "Loïs Openda", "club_name": "RB Leipzig", "goals": 24, "appearances": 34, "nationality": "Belgium"}, {"player_name": "Deniz Undav", "club_name": "Stuttgart", "goals": 18, "appearances": 30, "nationality": "Germany"}, {"player_name": "Maximilian Beier", "club_name": "Hoffenheim", "goals": 16, "appearances": 33, "nationality": "Germany"}, {"player_name": "Andrej Kramaric", "club_name": "Hoffenheim", "goals": 15, "appearances": 30, "nationality": "Croatia"}, {"player_name": "Ermedin Demirovic", "club_name": "Augsburg", "goals": 15, "appearances": 33, "nationality": "Bosnia-Herzegovina"}, {"player_name": "Victor Boniface", "club_name": "Bayer Leverkusen", "goals": 14, "appearances": 23, "nationality": "Nigeria"}, {"player_name": "Benjamin Sesko", "club_name": "RB Leipzig", "goals": 14, "appearances": 31, "nationality": "Slovenia"}, {"player_name": "Donyell Malen", "club_name": "Borussia Dortmund", "goals": 13, "appearances": 27, "nationality": "Netherlands"}]};
         const GAME_NOTE = "Datos de goles actualizados a junio de 2026.";
-        const PUZZLE_NUMBER    = 97;
-        const PUZZLE_ID        = 97;
+        const PUZZLE_NUMBER    = 139;
+        const PUZZLE_ID        = 139;
         const IS_BACK_IN_TIME  = false;
         if (typeof FootyI18n !== 'undefined') FootyI18n.setLang('es');
         const MAX_BACK_DAYS    = 7;

@@ -69,7 +69,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../games/footy-ui.css?v=6"/>
+    <link rel="stylesheet" href="../games/footy-ui.css?v=8"/>
     <script id="tailwind-config">
         tailwind.config = {
             darkMode: "class",
@@ -299,18 +299,21 @@
             </div>
 
             <!-- Input -->
-            <div class="flex gap-2" id="fa-guess-panel">
-                <div class="flex-grow relative">
-                    <input
-                        id="guess-input"
-                        class="w-full bg-surface-container-low border border-white/10 rounded-xl h-12 px-4 text-base font-bold text-on-background focus:outline-none focus:border-accent focus:ring-0 transition-all placeholder:text-white/20"
-                        placeholder="Type and select player name..."
-                        type="text"
-                        autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="text"
-                    />
-                    <div id="autocomplete-list" class="absolute left-0 right-0 mt-2 bg-surface border border-white/10 rounded-xl shadow-2xl overflow-y-auto max-h-60 z-50 hidden"></div>
+            <div class="space-y-1.5" id="fa-guess-panel">
+                <label for="guess-input" data-i18n="label_guess_player" class="block text-[11px] font-mono uppercase tracking-widest text-on-surface-variant text-left">Guess player</label>
+                <div class="flex gap-2">
+                    <div class="flex-grow relative">
+                        <input
+                            id="guess-input"
+                            class="w-full bg-surface-container-low border border-white/10 rounded-xl h-12 px-4 text-base font-bold text-on-background focus:border-accent transition-all placeholder:text-white/20"
+                            placeholder="Type and select player name..."
+                            type="text"
+                            autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="text"
+                        />
+                        <div id="autocomplete-list" class="absolute left-0 right-0 mt-2 bg-surface border border-white/10 rounded-xl shadow-2xl overflow-y-auto max-h-60 z-50 hidden"></div>
+                    </div>
+                    <button id="submit-btn" class="h-12 px-5 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all">GUESS</button>
                 </div>
-                <button id="submit-btn" class="h-12 px-5 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all">GUESS</button>
             </div>
             <div id="error-message" class="text-error font-bold text-xs text-center hidden">Please select a player name from the dropdown.</div>
         </section>
@@ -379,13 +382,13 @@
             </a>
         </div>
         <div>PLAYMAKER &copy; 2026. ALL RIGHTS RESERVED.</div>
-        <div class="space-x-4">
+        <div class="fa-footer-links">
             <a href="../privacy.html" class="hover:underline hover:text-accent transition-colors">Privacy Policy</a>
-            <span>·</span>
+            <span aria-hidden="true">·</span>
             <a href="../terms.html" class="hover:underline hover:text-accent transition-colors">Terms &amp; Conditions</a>
-            <span>·</span>
+            <span aria-hidden="true">·</span>
             <a href="javascript:void(0)" data-action="open-cookie-settings" class="hover:underline hover:text-accent transition-colors">Cookie Preferences</a>
-            <span>·</span>
+            <span aria-hidden="true">·</span>
             <a href="../index.html" class="hover:underline hover:text-accent transition-colors">Arcade Lobby</a>
         </div>
     </footer>
@@ -470,14 +473,14 @@
     <!-- Shared Playmaker JS library -->
     <script src="../games/footy-i18n.js?v=6"></script>
     <script src="../games/footy-players.js?v=6"></script>
-    <script src="../games/footy-ui.js?v=6"></script>
+    <script src="../games/footy-ui.js?v=7"></script>
 
 
     <script id="daily-game-data">
-        const DAILY_TRANSFER_GAME = {"mode": "nationality", "name": "England", "transfers": [{"player_name": "Jude Bellingham", "from_club_name": "Borussia Dortmund", "to_club_name": "Real Madrid", "transfer_fee": "127000000.0", "transfer_date": "2023-07-01"}, {"player_name": "Jack Grealish", "from_club_name": "Aston Villa", "to_club_name": "Manchester City", "transfer_fee": "117500000.0", "transfer_date": "2021-08-05"}, {"player_name": "Declan Rice", "from_club_name": "West Ham United", "to_club_name": "Arsenal", "transfer_fee": "116600000.0", "transfer_date": "2023-07-15"}, {"player_name": "Harry Kane", "from_club_name": "Tottenham Hotspur", "to_club_name": "Bayern Munich", "transfer_fee": "95000000.0", "transfer_date": "2023-08-12"}, {"player_name": "Harry Maguire", "from_club_name": "Leicester City", "to_club_name": "Manchester United", "transfer_fee": "87000000.0", "transfer_date": "2019-08-05"}, {"player_name": "Jadon Sancho", "from_club_name": "Borussia Dortmund", "to_club_name": "Manchester United", "transfer_fee": "85000000.0", "transfer_date": "2021-07-23"}, {"player_name": "Anthony Gordon", "from_club_name": "Newcastle United", "to_club_name": "Barcelona", "transfer_fee": "80000000.0", "transfer_date": "2026-07-01"}, {"player_name": "Eberechi Eze", "from_club_name": "Crystal Palace", "to_club_name": "Arsenal", "transfer_fee": "69300000.0", "transfer_date": "2025-08-23"}, {"player_name": "Mason Mount", "from_club_name": "Chelsea", "to_club_name": "Manchester United", "transfer_fee": "67700000.0", "transfer_date": "2023-07-05"}, {"player_name": "Dominic Solanke", "from_club_name": "Bournemouth", "to_club_name": "Tottenham Hotspur", "transfer_fee": "64300000.0", "transfer_date": "2024-08-10"}]};
+        const DAILY_TRANSFER_GAME = {"mode": "nationality", "name": "United States", "transfers": [{"player_name": "Christian Pulisic", "from_club_name": "Borussia Dortmund", "to_club_name": "Chelsea", "transfer_fee": "64000000.0", "transfer_date": "2019-01-02"}, {"player_name": "Malik Tillman", "from_club_name": "PSV Eindhoven", "to_club_name": "Bayer Leverkusen", "transfer_fee": "35000000.0", "transfer_date": "2025-07-12"}, {"player_name": "Brenden Aaronson", "from_club_name": "Salzburg", "to_club_name": "Leeds United", "transfer_fee": "32840000.0", "transfer_date": "2022-07-01"}, {"player_name": "Folarin Balogun", "from_club_name": "Arsenal", "to_club_name": "Monaco", "transfer_fee": "30000000.0", "transfer_date": "2023-08-30"}, {"player_name": "Tyler Adams", "from_club_name": "Leeds United", "to_club_name": "Bournemouth", "transfer_fee": "26900000.0", "transfer_date": "2023-08-20"}, {"player_name": "Johnny Cardoso", "from_club_name": "Real Betis", "to_club_name": "Atletico Madrid", "transfer_fee": "24000000.0", "transfer_date": "2025-07-16"}, {"player_name": "Weston McKennie", "from_club_name": "Schalke", "to_club_name": "Juventus", "transfer_fee": "21900000.0", "transfer_date": "2021-07-01"}, {"player_name": "Yunus Musah", "from_club_name": "Valencia", "to_club_name": "AC Milan", "transfer_fee": "21200000.0", "transfer_date": "2023-08-04"}, {"player_name": "Sergiño Dest", "from_club_name": "Ajax", "to_club_name": "Barcelona", "transfer_fee": "21000000.0", "transfer_date": "2020-10-01"}, {"player_name": "Josh Sargent", "from_club_name": "Norwich", "to_club_name": "Toronto", "transfer_fee": "18650000.0", "transfer_date": "2026-02-27"}]};
         const GAME_NOTE = "Transfer data updated to June 2026. Does not include loan moves.";
-        const PUZZLE_NUMBER    = 92;
-        const PUZZLE_ID        = 92;
+        const PUZZLE_NUMBER    = 134;
+        const PUZZLE_ID        = 134;
         const IS_BACK_IN_TIME  = true;
         const MAX_BACK_DAYS    = 7;
     </script>

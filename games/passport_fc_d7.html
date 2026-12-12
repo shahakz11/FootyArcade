@@ -75,7 +75,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
     
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../games/footy-ui.css?v=6"/>
+    <link rel="stylesheet" href="../games/footy-ui.css?v=8"/>
 
     <script id="tailwind-config">
         tailwind.config = {
@@ -372,7 +372,7 @@
         <!-- Active Guess Input Panel -->
         <section id="fa-guess-panel" class="bg-surface-container border border-white/10 rounded-2xl p-4 sm:p-5 shadow-2xl relative z-30 space-y-3">
             <div class="flex items-center justify-between">
-                <label id="active-step-label" class="block text-[11px] font-mono uppercase tracking-widest text-on-surface-variant">
+                <label id="active-step-label" for="guess-input" class="block text-[11px] font-mono uppercase tracking-widest text-on-surface-variant">
                     STEP 1 — NAME A QUALIFYING FOOTBALLER:
                 </label>
                 <!-- Triggerable Hint Button -->
@@ -392,7 +392,7 @@
                 <div class="flex-grow relative">
                     <input
                         id="guess-input"
-                        class="w-full bg-background border border-white/10 rounded-xl h-12 px-4 text-base font-bold text-on-background focus:outline-none focus:border-accent focus:ring-0 transition-all placeholder:text-white/20"
+                        class="w-full bg-background border border-white/10 rounded-xl h-12 px-4 text-base font-bold text-on-background focus:border-accent transition-all placeholder:text-white/20"
                         placeholder="Type player name..."
                         type="text"
                         autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="text"
@@ -582,13 +582,13 @@
             </a>
         </div>
         <div>PLAYMAKER &copy; 2026. ALL RIGHTS RESERVED.</div>
-        <div class="space-x-4">
+        <div class="fa-footer-links">
             <a href="../privacy.html" class="hover:underline hover:text-accent transition-colors">Privacy Policy</a>
-            <span>·</span>
+            <span aria-hidden="true">·</span>
             <a href="../terms.html" class="hover:underline hover:text-accent transition-colors">Terms & Conditions</a>
-            <span>·</span>
+            <span aria-hidden="true">·</span>
             <a href="javascript:void(0)" data-action="open-cookie-settings" class="hover:underline hover:text-accent transition-colors">Cookie Preferences</a>
-            <span>·</span>
+            <span aria-hidden="true">·</span>
             <a href="../index.html" class="hover:underline hover:text-accent transition-colors">All Games</a>
         </div>
     </footer>
@@ -596,14 +596,14 @@
     <!-- Shared component library -->
     <script src="../games/footy-i18n.js?v=6"></script>
     <script src="../games/footy-players.js?v=6"></script>
-    <script src="../games/footy-ui.js?v=6"></script>
+    <script src="../games/footy-ui.js?v=7"></script>
 
     
     <script id="daily-game-data">
-        const DAILY_PASSPORT_GAME = {"club": "Real Betis", "total_steps": 4, "steps": [{"step_number": 1, "difficulty": "Easy", "nationality": "Spain", "pool_size": 152, "sample_players": ["Isco", "Fabián Ruiz", "Robin Le Normand"], "valid_players": ["Isco", "Fabián Ruiz", "Robin Le Normand", "Álex Martínez", "Dani Ceballos", "Héctor Bellerín", "Pablo Fornals", "Marc Roca", "Borja Iglesias", "Sergio Canales", "Marc Bartra", "Diego Llorente", "Ayoze Pérez", "Carles Aleñá", "Jesús Rodríguez", "Pablo García", "Joaquín", "Rodrigo Riquelme", "Rodri Sánchez", "Pau López", "Fernando", "Alfonso Pedraza", "Loren Morón", "Sergi Altimira", "Javi García", "Álex Moreno", "Juan Jesús", "Rubén Pardo", "Raúl García", "Juan Miranda", "Juanmi", "Martín Montoya", "Jesé", "Álvaro Valles", "Víctor Ruiz", "Cristian Tello", "Rubén Pérez", "José Antonio Morante", "Beñat Etxebarria", "Alejandro Pozuelo", "Víctor Camarasa", "Sergio Arribas", "Edgar González", "Sergio García", "Adrián San Miguel", "Joel Robles", "Antonio Adán", "Juankar", "Francis Guerrero", "Félix Garreta", "Joan Verdú", "Cristo", "Miguel de la Fuente", "Ángel López", "Álex Collado", "Juan Cruz", "Ángel Ortiz", "Matías Nahuel", "Mario Abrante", "Óscar López", "Sergio León", "Aitor Ruibal", "Dani Martín", "Antonio Barragán", "José Alberto Cañas", "Juanfran Moreno", "Fabri", "Dídac Vilà", "Álvaro Vadillo", "Rubén Castro", "Fernando Varela", "Carlos García", "Francisco Portillo", "Jonathan Pereira", "Xavi Torres", "Iker Losada", "Álvaro Cejudo", "Jorge Molina", "Dani Pacheco", "Damià Abella", "Casto", "Momo", "Chechu Dorado", "Pedro López", "Toni Doblas", "Bruno González", "Jordi Figueras", "Rober González", "Juanlu", "Javier Matilla", "Dani Pérez", "Nacho", "Ustaritz", "Javi Chica", "Álex Alegría", "Salva Sevilla", "Manu Herrera", "José Manuel Pinto", "Antonio Amaya", "José Antonio Caro", "Rafa Navarro", "Francisco Molinero", "Jorge Casado", "Chuli", "Fran Varela", "Héctor Rodas", "Mateo Flores", "Nono", "Ismael Gutiérrez", "Iván Corralejo", "Dani Giménez", "Ricardo Visus", "José Mari", "José Carlos Ramírez", "Juanma García", "Luis Fernández", "Ismael López", "Fausto Tienza", "Fran Delgado", "Pablo Busto", "Fran Vieites", "Carlos Guirao", "Carlos Redruello", "Julio Gracia", "Alejandro Meléndez", "Ignacio Abeledo", "Eder Vilarchao", "Quique Fernández", "Sergio Rodríguez", "Pepelu Vidal", "Joaquín Bornes", "Juanma", "Liberto Beltrán", "Pablo Niño", "Juan Sabas", "Israel Bascón", "Pepe Gálvez", "Tomás Olías", "David Rivas", "Francisco Maldonado", "Iñaki Goitia", "Fran Díaz", "Miguel Ángel", "Juande Prados", "Isidoro", "Adrián", "Capi", "Ito", "Mingo", "Juanlu Bernal", "Óscar Arpón", "Fernando Vega"]}, {"step_number": 2, "difficulty": "Medium", "nationality": "Portugal", "pool_size": 8, "sample_players": ["William Carvalho", "Rui Silva", "Salvador Agra"], "valid_players": ["William Carvalho", "Rui Silva", "Salvador Agra", "Nélson", "Miguel Lopes", "Ricardo", "João Tomás", "Guilherme Fernandes"]}, {"step_number": 3, "difficulty": "Hard", "nationality": "Mexico", "pool_size": 3, "sample_players": ["Andrés Guardado", "Diego Lainez", "Álvaro Fidalgo"], "valid_players": ["Andrés Guardado", "Diego Lainez", "Álvaro Fidalgo"]}, {"step_number": 4, "difficulty": "The Unicorn", "nationality": "Costa Rica", "pool_size": 1, "sample_players": ["Joel Campbell"], "valid_players": ["Joel Campbell"]}]};
+        const DAILY_PASSPORT_GAME = {"club": "Bayern Munich", "total_steps": 4, "steps": [{"step_number": 1, "difficulty": "Easy", "nationality": "France", "pool_size": 15, "sample_players": ["Michael Olise", "Kingsley Coman", "Dayot Upamecano"], "valid_players": ["Michael Olise", "Kingsley Coman", "Dayot Upamecano", "Lucas Hernández", "Benjamin Pavard", "Bixente Lizarazu", "Willy Sagnol", "Jean-Pierre Papin", "Franck Ribéry", "Corentin Tolisso", "Mathys Tel", "Sacha Boey", "Tanguy Nianzou", "Alou Diarra", "Michaël Cuisance"]}, {"step_number": 2, "difficulty": "Medium", "nationality": "Croatia", "pool_size": 9, "sample_players": ["Ivan Perišić", "Ivica Olić", "Mario Mandžukić"], "valid_players": ["Ivan Perišić", "Ivica Olić", "Mario Mandžukić", "Josip Stanisic", "Lovro Zvonarek", "Gabriel Vidovic", "Filip Pavić", "Fabian Benko", "Robert Kovac"]}, {"step_number": 3, "difficulty": "Hard", "nationality": "England", "pool_size": 4, "sample_players": ["Harry Kane", "Eric Dier", "Omar Richards"], "valid_players": ["Harry Kane", "Eric Dier", "Omar Richards", "Owen Hargreaves"]}, {"step_number": 4, "difficulty": "The Unicorn", "nationality": "Chile", "pool_size": 1, "sample_players": ["Arturo Vidal"], "valid_players": ["Arturo Vidal"]}]};
         const GAME_NOTE = "Includes official transfers and appearances since 1990 + verified historical legends throughout club history (updated to June 2026).";
-        const PUZZLE_NUMBER    = 41;
-        const PUZZLE_ID        = 41;
+        const PUZZLE_NUMBER    = 83;
+        const PUZZLE_ID        = 83;
         const IS_BACK_IN_TIME  = true;
         const MAX_BACK_DAYS    = 7;
     </script>

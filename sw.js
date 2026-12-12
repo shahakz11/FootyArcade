@@ -14,7 +14,8 @@ const PRECACHE_ASSETS = [
   './assets/favicon.png',
   './assets/favicon-192.png',
   './games/footy-ui.css',
-  './games/footy-ui.js'
+  './games/footy-ui.js',
+  './games/footy-lobby.js'
 ];
 
 self.addEventListener('install', (event) => {

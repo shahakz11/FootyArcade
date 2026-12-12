@@ -1185,5 +1185,55 @@ textarea.fa-feedback-input:focus-visible,
     color: #39ff14;
 }
 
+/* ── Shared Footer Link Layout (WCAG 2.2 SC 2.5.8 / W3C Technique C42) ── */
+.fa-footer-links {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 4px 12px;
+    padding-inline: 12px;
+}
+
+.fa-footer-links a,
+.fa-footer-links button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    min-width: 24px;
+    min-height: 32px;
+    padding: 0 6px;
+    border-radius: 4px;
+}
+
+.fa-footer-links a:focus-visible,
+.fa-footer-links button:focus-visible {
+    outline: 2px solid rgb(var(--fa-accent-rgb, 57, 255, 20));
+    outline-offset: 2px;
+}
+
+.fa-footer-links > span {
+    display: inline-flex;
+    align-items: center;
+    user-select: none;
+}
+
+@media (max-width: 640px), (pointer: coarse) {
+    .fa-footer-links {
+        gap: 4px 16px;
+    }
+
+    .fa-footer-links a,
+    .fa-footer-links button {
+        min-height: 44px;
+        padding: 0 8px;
+    }
+
+    .fa-footer-links > span {
+        display: none;
+    }
+}
+
 
 
