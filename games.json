@@ -138,7 +138,7 @@
     "description": "Name all players who match BOTH statements \u2014 e.g. played for Barcelona AND Argentina, or scored 50+ PL & La Liga goals.",
     "link": "games/this_and_that.html",
     "icon": "join_inner",
-    "accentHex": "#a855f7",
+    "accentHex": "#c084fc",
     "initialLives": 5,
     "maxBackDays": 7,
     "templateFile": "this_and_that_template.html",

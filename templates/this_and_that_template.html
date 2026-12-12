@@ -94,8 +94,8 @@
                         "on-surface-variant":        "#a3a3a3",
                         error:                       "#ff4d4d",
                         correct:                     "#22c55e",
-                        accent:                      "#a855f7",
-                        "primary-container":         "#a855f7",
+                        accent:                      "#c084fc",
+                        "primary-container":         "#c084fc",
                     },
                     fontFamily: {
                         headline: ["Anton", "sans-serif"],
@@ -109,17 +109,17 @@
     </script>
     <style>
         :root {
-            --fa-accent-rgb: 168, 85, 247;
-            --fa-accent-glow: rgba(168, 85, 247, 0.25);
+            --fa-accent-rgb: 192, 132, 252;
+            --fa-accent-glow: rgba(192, 132, 252, 0.25);
         }
 
         .neon-text-glow {
-            text-shadow: 0 0 20px rgba(168, 85, 247, 0.4);
+            text-shadow: 0 0 20px rgba(192, 132, 252, 0.4);
         }
 
         .active-card-glow {
-            box-shadow: 0 0 24px rgba(168, 85, 247, 0.2), inset 0 0 12px rgba(168, 85, 247, 0.08);
-            border-color: rgba(168, 85, 247, 0.6) !important;
+            box-shadow: 0 0 24px rgba(192, 132, 252, 0.2), inset 0 0 12px rgba(192, 132, 252, 0.08);
+            border-color: rgba(192, 132, 252, 0.6) !important;
         }
 
         .correct-card-glow {
@@ -520,7 +520,7 @@
     <!-- Micro-interaction Script -->
     <script>
         const GAME_ID = 'this_and_that';
-        const ACCENT_HEX = '#a855f7';
+        const ACCENT_HEX = '#c084fc';
         const INITIAL_LIVES = 5;
 
         // Injected variables fallback
@@ -661,7 +661,7 @@
                         #${i + 1}
                     </div>
                     <div>
-                        <div id="card-name-${i}" class="font-headline text-base sm:text-lg text-white/40 uppercase italic tracking-wide">
+                        <div id="card-name-${i}" class="font-headline text-base sm:text-lg text-on-surface-variant uppercase italic tracking-wide">
                             Locked Player
                         </div>
                         <div id="card-meta-${i}" class="text-[11px] font-mono text-on-surface-variant/60 hidden">
@@ -1009,7 +1009,7 @@
             if (revealBtn) revealBtn.classList.add('hidden');
 
             nameEl.textContent = name;
-            nameEl.classList.remove('text-white/40');
+            nameEl.classList.remove('text-on-surface-variant');
 
             // Find detail if available
             const details = puzzleData.answer_details || [];

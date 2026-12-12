@@ -3339,7 +3339,7 @@
         {
             id: 'this_and_that',
             icon: 'join_inner',
-            color: '#a855f7',
+            color: '#c084fc',
             nameKey: 'game_this_and_that',
             taglineKey: 'tagline_this_and_that',
             defaultName: 'This & That',
