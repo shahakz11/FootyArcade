@@ -152,6 +152,22 @@
             cookie_terms_link: 'Terms & Conditions',
             cookie_settings: 'Cookie Preferences',
             toast_consent_saved: 'Cookie preferences saved! 🍪',
+
+            // Accessible Attributes & Tooltips
+            feedback_email_placeholder: 'your@email.com',
+            var_replay_alt: 'VAR Replay',
+            pwa_close_label: 'Close',
+            pwa_icon_alt: 'Playmaker Icon',
+            pwa_install_label: 'Install App',
+            pwa_dismiss_label: 'Dismiss banner',
+            switch_to_en_title: 'Switch to English',
+            switch_to_es_title: 'Switch to Spanish',
+            card_hint_title: 'Reveal nationality & position hint',
+            card_hint_aria: 'Reveal hint for card #{num}',
+            card_reveal_title: 'Reveal this player',
+            card_reveal_aria: 'Reveal player #{num}',
+            slot_hint_title: 'Reveal hint for this slot',
+            slot_hint_aria: 'Reveal hint for this slot',
         },
         es: {
             locale_name: 'Español',
@@ -296,6 +312,22 @@
             cookie_terms_link: 'Términos y Condiciones',
             cookie_settings: 'Preferencias de Cookies',
             toast_consent_saved: '¡Preferencias de cookies guardadas! 🍪',
+
+            // Accessible Attributes & Tooltips
+            feedback_email_placeholder: 'tu@correo.com',
+            var_replay_alt: 'Repetición del VAR',
+            pwa_close_label: 'Cerrar',
+            pwa_icon_alt: 'Icono de Playmaker',
+            pwa_install_label: 'Instalar aplicación',
+            pwa_dismiss_label: 'Descartar aviso',
+            switch_to_en_title: 'Cambiar a Inglés',
+            switch_to_es_title: 'Cambiar a Español',
+            card_hint_title: 'Revelar pista de nacionalidad y posición',
+            card_hint_aria: 'Revelar pista para la tarjeta #{num}',
+            card_reveal_title: 'Revelar este jugador',
+            card_reveal_aria: 'Revelar jugador #{num}',
+            slot_hint_title: 'Revelar pista para esta casilla',
+            slot_hint_aria: 'Revelar pista para esta casilla',
         }
     };
 
@@ -635,11 +667,15 @@
 
     function renderLanguageSwitcher() {
         const isEs = getLang() === 'es';
+        const enTitle = t('switch_to_en_title', 'Switch to English');
+        const esTitle = t('switch_to_es_title', 'Switch to Spanish');
+        const enLabel = isEs ? '<span lang="en">EN</span>' : 'EN';
+        const esLabel = !isEs ? '<span lang="es">ES</span>' : 'ES';
         return `
             <div class="flex items-center bg-white/5 border border-white/10 rounded-lg p-0.5 font-mono text-xs select-none">
-                <a href="${getCounterpartUrl('en')}" onclick="FootyI18n.setLang('en')" class="px-2 py-0.5 rounded transition-all ${!isEs ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="Switch to English">EN</a>
+                <a href="${getCounterpartUrl('en')}" onclick="FootyI18n.setLang('en')" class="px-2 py-0.5 rounded transition-all ${!isEs ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="${enTitle}" hreflang="en">${enLabel}</a>
                 <span class="text-white/20 text-[10px] select-none">|</span>
-                <a href="${getCounterpartUrl('es')}" onclick="FootyI18n.setLang('es')" class="px-2 py-0.5 rounded transition-all ${isEs ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="Cambiar a Español">ES</a>
+                <a href="${getCounterpartUrl('es')}" onclick="FootyI18n.setLang('es')" class="px-2 py-0.5 rounded transition-all ${isEs ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="${esTitle}" hreflang="es">${esLabel}</a>
             </div>
         `;
     }

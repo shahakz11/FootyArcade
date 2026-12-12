@@ -1783,7 +1783,7 @@
                     <span class="fa-var-rec-dot"></span>
                     <span>VAR ROOM / LIVE</span>
                 </div>
-                <img class="fa-var-gif" id="var-gif-img" src="" alt="VAR Replay" style="display: none;" />
+                <img class="fa-var-gif" id="var-gif-img" src="" alt="${typeof FootyI18n !== 'undefined' ? FootyI18n.t('var_replay_alt', 'VAR Replay') : 'VAR Replay'}" style="display: none;" />
                 <div id="var-gif-spinner" style="display: flex; flex-direction: column; align-items: center; gap: 8px; color: #666;">
                     <span class="material-symbols-outlined text-3xl animate-spin" style="color: #39ff14;">rotate_right</span>
                     <span style="font-size: 0.7rem; font-family: 'Space Grotesk', monospace; letter-spacing: 0.05em; color: #888;">LOADING REPLAY...</span>
@@ -2545,9 +2545,14 @@
             banner.className = 'fa-consent-banner';
 
             const pathname = (typeof window !== 'undefined' && window.location) ? window.location.pathname : '';
-            const isGame = pathname.includes('/games/') || pathname.includes('/es/games/');
-            const privacyPath = isGame ? '../privacy.html' : 'privacy.html';
-            const termsPath = isGame ? '../terms.html' : 'terms.html';
+            const isEs = (typeof FootyI18n !== 'undefined' && FootyI18n.getLang() === 'es');
+            const isEsGame = pathname.includes('/es/games/');
+            const isEsRoot = pathname.startsWith('/es/') || pathname === '/es';
+            const isGame = pathname.includes('/games/') || isEsGame;
+            const privacyPath = isEsGame ? '../../privacy.html' : ((isGame || isEsRoot) ? '../privacy.html' : 'privacy.html');
+            const termsPath = isEsGame ? '../../terms.html' : ((isGame || isEsRoot) ? '../terms.html' : 'terms.html');
+            const legalHreflang = isEs ? ' hreflang="en"' : '';
+            const legalLangCue = isEs ? ' <span class="sr-only">(en inglés)</span>' : '';
 
             const t = (key, fallback) => (typeof FootyI18n !== 'undefined' ? FootyI18n.t(key, fallback) : fallback);
 
@@ -2567,8 +2572,8 @@
                             <p class="text-on-surface-variant text-xs leading-relaxed max-w-xl">
                                 ${msg}
                                 <span class="whitespace-nowrap inline-block mt-0.5">
-                                    <a href="${privacyPath}" class="text-accent underline hover:brightness-110 ml-0.5 transition-colors">${privacyText}</a> &middot;
-                                    <a href="${termsPath}" class="text-accent underline hover:brightness-110 ml-0.5 transition-colors">${termsText}</a>
+                                    <a href="${privacyPath}"${legalHreflang} class="text-accent underline hover:brightness-110 ml-0.5 transition-colors">${privacyText}${legalLangCue}</a> &middot;
+                                    <a href="${termsPath}"${legalHreflang} class="text-accent underline hover:brightness-110 ml-0.5 transition-colors">${termsText}${legalLangCue}</a>
                                 </span>
                             </p>
                         </div>
@@ -2898,7 +2903,7 @@
                     
                     <div>
                         <label for="fa-feedback-email" class="block text-[10px] font-mono uppercase tracking-widest text-on-surface-variant mb-1.5">${isEs ? 'Correo Electrónico (Opcional)' : 'Email (Optional)'}</label>
-                        <input type="email" id="fa-feedback-email" class="fa-feedback-input" placeholder="your@email.com">
+                        <input type="email" id="fa-feedback-email" class="fa-feedback-input" placeholder="${typeof FootyI18n !== 'undefined' ? FootyI18n.t('feedback_email_placeholder', 'your@email.com') : 'your@email.com'}">
                     </div>
                     
                     <div class="pt-2">
@@ -3061,7 +3066,7 @@
                         <span class="material-symbols-outlined" style="color:#39ff14; font-size:24px;">install_mobile</span>
                         <h3 style="font-family:'Space Grotesk',system-ui,sans-serif; font-size:1.1rem; font-weight:700; margin:0;">Install Playmaker</h3>
                     </div>
-                    <button id="fa-pwa-ios-close" class="fa-pwa-btn-close" aria-label="Close">
+                    <button id="fa-pwa-ios-close" class="fa-pwa-btn-close" aria-label="${typeof FootyI18n !== 'undefined' ? FootyI18n.t('pwa_close_label', 'Close') : 'Close'}">
                         <span class="material-symbols-outlined">close</span>
                     </button>
                 </div>
@@ -3111,7 +3116,7 @@
         wrap.className = 'fa-pwa-banner-wrap';
         wrap.innerHTML = `
             <div class="fa-pwa-banner">
-                <img src="${iconPath}" alt="Playmaker Icon" class="fa-pwa-icon" onerror="this.src='https://playmaker.best/assets/favicon.png'" />
+                <img src="${iconPath}" alt="${typeof FootyI18n !== 'undefined' ? FootyI18n.t('pwa_icon_alt', 'Playmaker Icon') : 'Playmaker Icon'}" class="fa-pwa-icon" onerror="this.src='https://playmaker.best/assets/favicon.png'" />
                 <div class="fa-pwa-content">
                     <div class="fa-pwa-title">
                         Playmaker <span class="fa-pwa-badge">App</span>
@@ -3121,10 +3126,10 @@
                     </div>
                 </div>
                 <div class="fa-pwa-actions">
-                    <button id="fa-pwa-btn-install" class="fa-pwa-btn-install" aria-label="Install App">
+                    <button id="fa-pwa-btn-install" class="fa-pwa-btn-install" aria-label="${typeof FootyI18n !== 'undefined' ? FootyI18n.t('pwa_install_label', 'Install App') : 'Install App'}">
                         <span class="material-symbols-outlined" style="font-size:16px;">download</span> Install
                     </button>
-                    <button id="fa-pwa-btn-close" class="fa-pwa-btn-close" aria-label="Dismiss banner">
+                    <button id="fa-pwa-btn-close" class="fa-pwa-btn-close" aria-label="${typeof FootyI18n !== 'undefined' ? FootyI18n.t('pwa_dismiss_label', 'Dismiss banner') : 'Dismiss banner'}">
                         <span class="material-symbols-outlined" style="font-size:18px;">close</span>
                     </button>
                 </div>
@@ -3202,10 +3207,14 @@
         const container = document.getElementById(containerId);
         if (container) {
             const isEs = FootyI18n.getLang() === 'es';
+            const enTitle = FootyI18n.t('switch_to_en_title', 'Switch to English');
+            const esTitle = FootyI18n.t('switch_to_es_title', 'Switch to Spanish');
+            const enLabel = isEs ? '<span lang="en">EN</span>' : 'EN';
+            const esLabel = !isEs ? '<span lang="es">ES</span>' : 'ES';
             container.innerHTML = `
-                <a href="${FootyI18n.getCounterpartUrl('en')}" onclick="FootyI18n.setLang('en')" class="px-2 py-0.5 rounded transition-all ${!isEs ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="Switch to English">EN</a>
+                <a href="${FootyI18n.getCounterpartUrl('en')}" onclick="FootyI18n.setLang('en')" class="px-2 py-0.5 rounded transition-all ${!isEs ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="${enTitle}" hreflang="en">${enLabel}</a>
                 <span class="text-white/20 text-[10px] select-none">|</span>
-                <a href="${FootyI18n.getCounterpartUrl('es')}" onclick="FootyI18n.setLang('es')" class="px-2 py-0.5 rounded transition-all ${isEs ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="Cambiar a Español">ES</a>
+                <a href="${FootyI18n.getCounterpartUrl('es')}" onclick="FootyI18n.setLang('es')" class="px-2 py-0.5 rounded transition-all ${isEs ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="${esTitle}" hreflang="es">${esLabel}</a>
             `;
         }
     }
