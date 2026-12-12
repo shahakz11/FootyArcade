@@ -170,37 +170,35 @@
 
         <section class="space-y-4">
             <h1 class="font-headline text-3xl uppercase italic tracking-wide text-accent">Privacy Policy</h1>
-            <p class="text-on-surface-variant text-sm">Last updated: October 4, 2026</p>
+            <p class="text-on-surface-variant text-sm">Last updated: December 12, 2026</p>
             <p class="text-on-background text-base leading-relaxed">
-                Welcome to <strong>Playmaker</strong> (<a href="https://playmaker.best" class="text-accent underline hover:text-white transition-colors">playmaker.best</a>). We are dedicated to respecting and safeguarding your privacy. Playmaker is built on privacy-first, client-side principles: we do not require account registration, do not collect personal passwords or payment info, and store all gameplay progress entirely on your local device.
+                Welcome to <strong>Playmaker</strong> (<a href="https://playmaker.best" class="text-accent underline hover:text-white transition-colors">playmaker.best</a>). We are dedicated to respecting and safeguarding your privacy. Playmaker does not require account registration or payment information, stores your core gameplay progress locally on your device, and strictly blocks analytics telemetry until you explicitly grant consent.
             </p>
         </section>
 
         <section class="space-y-4 border-t border-white/5 pt-6">
             <h2 class="font-title text-lg font-bold text-white uppercase tracking-wider">1. Local Browser Storage &amp; Gameplay State</h2>
             <p class="text-on-background text-sm leading-relaxed">
-                Playmaker operates as a static client-side web application. All gameplay statistics, active session states, and user choices are saved exclusively in your browser's <strong>Local Storage</strong>. This data stays entirely on your device and is not sent to our servers:
+                Your core gameplay statistics, active puzzle state, and strictly necessary preferences are saved in your browser's <strong>Local Storage</strong> so the arcade works without user accounts:
             </p>
             <ul class="list-disc list-inside text-on-background text-sm space-y-2 leading-relaxed ml-2">
-                <li><strong>Gameplay Records &amp; Streaks:</strong> Your game history, win/loss stats, current streaks, max streaks, and daily completion records.</li>
+                <li><strong>Gameplay Records &amp; Streaks:</strong> Your game history, win/loss stats, current streaks, max streaks, and daily completion records stay on your device.</li>
                 <li><strong>Active Session Progress:</strong> Mid-game progress for today's active puzzle (remaining lives, revealed clues, steps, and guesses) so you can resume seamlessly if you refresh or return later.</li>
-                <li><strong>Cookie Preferences:</strong> Your saved choice to accept or decline analytics tracking.</li>
+                <li><strong>Cookie Preferences:</strong> Your strictly necessary choice (<code class="text-white">playmaker_cookie_consent</code>) to accept or decline analytics tracking so we remember your preference on future visits.</li>
+                <li><strong>Consented Analytics Identifiers:</strong> Only if you click <strong>Accept All</strong>, Playmaker generates a random anonymous visitor ID (<code class="text-white">footy_visitor_id</code> in Local Storage) and session ID (<code class="text-white">footy_session_id</code> in Session Storage) to group anonymized gameplay events. These identifiers are never created before consent and are immediately deleted if you click <strong>Decline</strong> or revoke consent.</li>
             </ul>
         </section>
 
         <section class="space-y-4 border-t border-white/5 pt-6">
-            <h2 class="font-title text-lg font-bold text-white uppercase tracking-wider">2. Web Analytics &amp; Privacy-First Monitoring</h2>
+            <h2 class="font-title text-lg font-bold text-white uppercase tracking-wider">2. Consented Web Analytics &amp; Event Logging</h2>
             <p class="text-on-background text-sm leading-relaxed">
-                We use <strong>Google Analytics</strong> with <strong>Google Consent Mode</strong> to analyze anonymous, aggregated website usage trends and improve puzzle difficulty balance.
+                We use <strong>Google Analytics</strong> (GA4) with <strong>Google Consent Mode</strong> v2, together with a <strong>Google Sheets</strong> event log accessed via Google Apps Script, to analyze anonymized website usage trends and improve puzzle difficulty balance.
             </p>
             <p class="text-on-background text-sm leading-relaxed">
-                By default, before you provide consent, all analytics tracking and advertising storage signals remain strictly disabled.
+                By default, before you provide consent—or if you decline—all Google Consent Mode v2 analytics and advertising storage signals remain strictly <code class="text-white">denied</code>, no behavioral events are sent to Google Analytics or Google Sheets, and no visitor or session IDs are stored.
             </p>
             <p class="text-on-background text-sm leading-relaxed">
-                When consent is granted, analytics tools process strictly anonymized event data (such as puzzle completions, game mode views, hint usage, and suggestion clicks). We do <strong>not</strong> collect personally identifiable information (PII), names, email addresses, exact geolocation, or cross-site tracking identifiers.
-            </p>
-            <p class="text-on-background text-sm leading-relaxed">
-                We also capture anonymous client-side runtime error telemetry to rapidly detect and fix broken puzzles, missing images, or JavaScript exceptions.
+                When consent is granted, Playmaker logs anonymized event data (such as page views, puzzle completions, guesses, hint usage, suggestion clicks, traffic source, and anonymous visitor/session IDs) to Google Analytics and Google Sheets, and captures anonymous client-side runtime error telemetry (JavaScript exceptions) to rapidly detect and fix broken puzzles.
             </p>
         </section>
 
@@ -210,34 +208,43 @@
                 You have full control over cookie and tracking permissions at all times:
             </p>
             <ul class="list-disc list-inside text-on-background text-sm space-y-2 leading-relaxed ml-2">
-                <li><strong>Initial Consent Banner:</strong> On your first visit, a consent banner lets you accept or decline analytics cookies.</li>
+                <li><strong>Initial Consent Banner:</strong> On your first visit, a consent banner lets you accept or decline analytics cookies and telemetry.</li>
                 <li><strong>Changing Preferences Anytime:</strong> You can update or revoke your consent at any moment by clicking <a href="javascript:void(0)" data-action="open-cookie-settings" class="text-accent underline hover:text-white transition-colors">Cookie Preferences</a> in the footer of any page.</li>
-                <li><strong>If You Decline:</strong> Analytics cookies are blocked, Google Consent Mode v2 maintains a denied state, and no behavioral tracking events are logged.</li>
+                <li><strong>If You Decline:</strong> Analytics cookies are blocked, Google Consent Mode v2 maintains a denied state, no behavioral tracking events or exception logs are sent to Google Analytics or Google Sheets, and any stored <code class="text-white">footy_visitor_id</code> or <code class="text-white">footy_session_id</code> is deleted. Core gameplay, local streaks, VAR appeals, and optional feedback continue working normally.</li>
             </ul>
         </section>
 
         <section class="space-y-4 border-t border-white/5 pt-6">
-            <h2 class="font-title text-lg font-bold text-white uppercase tracking-wider">4. Data Retention &amp; Zero PII Guarantee</h2>
+            <h2 class="font-title text-lg font-bold text-white uppercase tracking-wider">4. User-Initiated Features &amp; Third-Party Services</h2>
             <p class="text-on-background text-sm leading-relaxed">
-                Because Playmaker operates without user accounts or server databases, we do not store, sell, trade, or share personal user data with third parties. Any aggregate analytics metrics collected via GA4 adhere to Google's standard data retention limits (14 months) and are used solely for website optimization.
-            </p>
-        </section>
-
-        <section class="space-y-4 border-t border-white/5 pt-6">
-            <h2 class="font-title text-lg font-bold text-white uppercase tracking-wider">5. GDPR, UK GDPR, and California Privacy Rights (CCPA/CPRA)</h2>
-            <p class="text-on-background text-sm leading-relaxed">
-                Under the European General Data Protection Regulation (GDPR), UK GDPR, and California Consumer Privacy Act / CPRA, users have the right to access, rectify, or delete their personal data, as well as opt out of tracking:
+                Certain optional or interactive features initiate network requests when you use them, even if analytics consent is declined:
             </p>
             <ul class="list-disc list-inside text-on-background text-sm space-y-2 leading-relaxed ml-2">
-                <li><strong>Right to Erase / Delete:</strong> Because all gameplay stats exist solely on your local device, you can delete 100% of your records at any time by clearing your browser's cookies and site data for <code class="text-white">playmaker.best</code>.</li>
-                <li><strong>Right to Opt-Out / Do Not Sell:</strong> We do not sell or share personal information. You may opt out of analytics tracking at any time via the <a href="javascript:void(0)" data-action="open-cookie-settings" class="text-accent underline hover:text-white transition-colors">Cookie Preferences</a> modal.</li>
+                <li><strong>Feedback Form (Google Sheets via Google Apps Script):</strong> If you voluntarily submit the Feedback form, we transmit your selected category, message, current page URL, and any <strong>optional email address</strong> you choose to enter to our Google Sheets feedback log so we can review bug reports or reply to inquiries. When analytics consent is not granted, visitor and session IDs are omitted from feedback submissions.</li>
+                <li><strong>VAR Appeal Verification (Groq AI via Google Apps Script):</strong> When you click to appeal a disputed guess via VAR, your guessed player name, puzzle theme, and match context are sent through Google Apps Script to <strong>Groq AI</strong> (Llama) for automated football fact verification, and verified overrides may be logged in Google Sheets. When analytics consent is not granted, visitor and session IDs are omitted from VAR requests.</li>
+                <li><strong>Celebration &amp; VAR GIFs (Giphy API):</strong> When an end-of-game modal or VAR review opens, Playmaker requests a relevant football or VAR reaction GIF via our Google Apps Script proxy to the <strong>Giphy API</strong> and loads the returned GIF media from Giphy (<code class="text-white">media.giphy.com</code>).</li>
+                <li><strong>Puzzle Override Sync (Google Apps Script):</strong> Game pages fetch published puzzle answer overrides from Google Apps Script so VAR-approved answers work for all players.</li>
             </ul>
         </section>
 
         <section class="space-y-4 border-t border-white/5 pt-6">
-            <h2 class="font-title text-lg font-bold text-white uppercase tracking-wider">6. External Links &amp; Third-Party Services</h2>
+            <h2 class="font-title text-lg font-bold text-white uppercase tracking-wider">5. Data Retention &amp; Privacy Rights (GDPR, UK GDPR, CCPA/CPRA)</h2>
             <p class="text-on-background text-sm leading-relaxed">
-                Playmaker may contain links to social media channels (Instagram, TikTok, YouTube). These external platforms operate under their own independent privacy policies and terms of service.
+                We do not sell, rent, or trade your personal information. Aggregate analytics metrics collected via Google Analytics 4 adhere to Google's standard retention period (14 months). Consented Google Sheets event logs and voluntary feedback submissions (including any optional email address you provide) are retained only as long as needed to maintain puzzle quality and respond to user reports.
+            </p>
+            <p class="text-on-background text-sm leading-relaxed">
+                Under the European General Data Protection Regulation (GDPR), UK GDPR, and California Consumer Privacy Act / CPRA, you have the right to access, rectify, or delete your data and opt out of tracking:
+            </p>
+            <ul class="list-disc list-inside text-on-background text-sm space-y-2 leading-relaxed ml-2">
+                <li><strong>Right to Erase / Delete:</strong> You can delete all local gameplay records at any time by clearing your browser's cookies and site data for <code class="text-white">playmaker.best</code>. To request deletion of a feedback submission containing an email address you voluntarily provided, contact us through our official channels below.</li>
+                <li><strong>Right to Opt-Out / Do Not Sell:</strong> We do not sell or share personal information for cross-context behavioral advertising. You may opt out of analytics tracking at any time via the <a href="javascript:void(0)" data-action="open-cookie-settings" class="text-accent underline hover:text-white transition-colors">Cookie Preferences</a> modal.</li>
+            </ul>
+        </section>
+
+        <section class="space-y-4 border-t border-white/5 pt-6">
+            <h2 class="font-title text-lg font-bold text-white uppercase tracking-wider">6. External Links</h2>
+            <p class="text-on-background text-sm leading-relaxed">
+                Playmaker contains links to external social media channels (Instagram, TikTok, YouTube) and loads third-party media/services disclosed above (Google Analytics, Google Sheets/Apps Script, Groq AI, and Giphy). Each third-party service operates under its own independent privacy policy and terms of service.
             </p>
         </section>
 

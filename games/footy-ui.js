@@ -1853,6 +1853,7 @@
         }, 800);
 
         // Prepare payload for backend
+        const hasConsent = FootyConsent.getConsent() === 'granted';
         const payload = {
             type: 'var_check',
             gameId: gameId,
@@ -1861,10 +1862,12 @@
             theme: opts.theme || '',
             guess: opts.guess,
             context: opts.context || '',
-            visitorId: getVisitorId(),
-            sessionId: getSessionId(),
             url: window.location.href
         };
+        if (hasConsent) {
+            payload.visitorId = getVisitorId();
+            payload.sessionId = getSessionId();
+        }
 
         trackEvent('var_appeal', {
             gameId: gameId,
@@ -2513,7 +2516,18 @@
             try {
                 localStorage.setItem(this.STORAGE_KEY, normalized);
                 localStorage.setItem(this.LEGACY_KEY, normalized === 'granted' ? 'accepted' : 'declined');
+                if (normalized === 'denied') {
+                    localStorage.removeItem('footy_visitor_id');
+                }
             } catch (e) {}
+
+            if (normalized === 'denied') {
+                try {
+                    if (typeof sessionStorage !== 'undefined') {
+                        sessionStorage.removeItem('footy_session_id');
+                    }
+                } catch (e) {}
+            }
 
             if (typeof window !== 'undefined' && typeof window.gtag === 'function') {
                 window.gtag('consent', 'update', {
@@ -2524,7 +2538,7 @@
                 });
             }
 
-            if (typeof trackEvent === 'function') {
+            if (normalized === 'granted' && typeof trackEvent === 'function') {
                 trackEvent('cookie_consent_decision', { consent_status: normalized });
             }
 
@@ -2648,7 +2662,7 @@
         // Error tracking catcher (anonymous exception logging)
         if (typeof window !== 'undefined') {
             window.addEventListener('error', function (event) {
-                if (window.gtag) {
+                if (FootyConsent.getConsent() === 'granted' && window.gtag) {
                     window.gtag('event', 'exception', {
                         'description': event.message + ' at ' + event.filename + ':' + event.lineno,
                         'fatal': true
@@ -2657,7 +2671,7 @@
             });
 
             window.addEventListener('unhandledrejection', function (event) {
-                if (window.gtag) {
+                if (FootyConsent.getConsent() === 'granted' && window.gtag) {
                     window.gtag('event', 'exception', {
                         'description': 'Unhandled Promise: ' + (event.reason ? event.reason.message || event.reason : 'unknown'),
                         'fatal': false
@@ -2669,7 +2683,11 @@
 
     // ── Visitor & Session Identification ─────────────────────
     function getVisitorId() {
-        let vid = localStorage.getItem('footy_visitor_id');
+        if (FootyConsent.getConsent() !== 'granted') {
+            return null;
+        }
+        let vid = null;
+        try { vid = localStorage.getItem('footy_visitor_id'); } catch (_) {}
         if (!vid) {
             vid = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : 'v_' + Math.random().toString(36).substring(2, 11) + Date.now().toString(36);
             try { localStorage.setItem('footy_visitor_id', vid); } catch (_) {}
@@ -2678,10 +2696,22 @@
     }
 
     function getSessionId() {
-        let sid = sessionStorage.getItem('footy_session_id');
+        if (FootyConsent.getConsent() !== 'granted') {
+            return null;
+        }
+        let sid = null;
+        try {
+            if (typeof sessionStorage !== 'undefined') {
+                sid = sessionStorage.getItem('footy_session_id');
+            }
+        } catch (_) {}
         if (!sid) {
             sid = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : 's_' + Math.random().toString(36).substring(2, 11) + Date.now().toString(36);
-            try { sessionStorage.setItem('footy_session_id', sid); } catch (_) {}
+            try {
+                if (typeof sessionStorage !== 'undefined') {
+                    sessionStorage.setItem('footy_session_id', sid);
+                }
+            } catch (_) {}
         }
         return sid;
     }
@@ -2722,6 +2752,10 @@
     }
 
     function trackEvent(eventName, params = {}) {
+        if (FootyConsent.getConsent() !== 'granted') {
+            return;
+        }
+
         if (!FEEDBACK_WEBHOOK_URL || FEEDBACK_WEBHOOK_URL.includes('XXXX')) {
             return;
         }
@@ -2958,16 +2992,19 @@
             submitBtn.disabled = true;
             submitBtn.textContent = isEs ? 'ENVIANDO...' : 'SUBMITTING...';
 
+            const hasConsent = FootyConsent.getConsent() === 'granted';
             const payload = {
                 type: 'feedback',
                 category,
                 message,
                 email,
-                visitorId: getVisitorId(),
-                sessionId: getSessionId(),
                 url: window.location.href,
                 timestamp: new Date().toISOString()
             };
+            if (hasConsent) {
+                payload.visitorId = getVisitorId();
+                payload.sessionId = getSessionId();
+            }
 
             try {
                 if (!FEEDBACK_WEBHOOK_URL || FEEDBACK_WEBHOOK_URL.includes('XXXX')) {

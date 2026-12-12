@@ -1,14 +1,34 @@
 <!DOCTYPE html>
 <html class="dark" lang="en">
 <head>
-    <!-- Google tag (gtag.js) -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
+    <!-- Google tag (gtag.js) with Google Consent Mode v2 -->
     <script>
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
+      
+      var _storedConsent = null;
+      try { _storedConsent = localStorage.getItem('playmaker_cookie_consent') || (localStorage.getItem('footy_consent') === 'accepted' ? 'granted' : (localStorage.getItem('footy_consent') === 'declined' ? 'denied' : null)); } catch(e) {}
+
+      if (_storedConsent === 'granted') {
+        gtag('consent', 'default', {
+          'ad_storage': 'granted',
+          'ad_user_data': 'granted',
+          'ad_personalization': 'granted',
+          'analytics_storage': 'granted'
+        });
+      } else {
+        gtag('consent', 'default', {
+          'ad_storage': 'denied',
+          'ad_user_data': 'denied',
+          'ad_personalization': 'denied',
+          'analytics_storage': 'denied',
+          'wait_for_update': 500
+        });
+      }
       gtag("js", new Date());
       gtag("config", "G-8BC1041NX3");
     </script>
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
     <title>Playmaker | Official Brand Identity & Marketing Kit</title>
@@ -46,6 +66,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap" rel="stylesheet"/>
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
+    <link rel="stylesheet" href="games/footy-ui.css?v=8"/>
     <script id="tailwind-config">
         tailwind.config = {
             darkMode: "class",
@@ -278,9 +299,20 @@
         </section>
 
         <!-- Footer Note -->
-        <footer class="text-center text-xs text-on-surface-variant/40 pt-8 border-t border-white/5 font-mono">
-            PLAYMAKER &copy; 2026. OFFICIAL MARKETING ASSETS &amp; COPY.
+        <footer class="text-center text-xs text-on-surface-variant/40 pt-8 border-t border-white/5 font-mono space-y-3">
+            <div>PLAYMAKER &copy; 2026. OFFICIAL MARKETING ASSETS &amp; COPY.</div>
+            <div class="fa-footer-links">
+                <a href="privacy.html" class="hover:underline hover:text-accent transition-colors">Privacy Policy</a>
+                <span aria-hidden="true">·</span>
+                <a href="terms.html" class="hover:underline hover:text-accent transition-colors">Terms &amp; Conditions</a>
+                <span aria-hidden="true">·</span>
+                <a href="javascript:void(0)" data-action="open-cookie-settings" class="hover:underline hover:text-accent transition-colors">Cookie Preferences</a>
+                <span aria-hidden="true">·</span>
+                <a href="index.html" class="hover:underline hover:text-accent transition-colors">Arcade Lobby</a>
+            </div>
         </footer>
     </div>
+    <script src="games/footy-i18n.js"></script>
+    <script src="games/footy-ui.js"></script>
 </body>
 </html>

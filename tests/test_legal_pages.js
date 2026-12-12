@@ -37,6 +37,10 @@ assert(privacyHtml.includes('Active Session Progress'), "privacy.html must descr
 assert(privacyHtml.includes('Cookie Preferences'), "privacy.html must describe cookie preference state");
 assert(privacyHtml.includes('Google Analytics'), "privacy.html must document Google Analytics");
 assert(privacyHtml.includes('Google Consent Mode'), "privacy.html must document Google Consent Mode");
+assert(privacyHtml.includes('Google Sheets'), "privacy.html must document Google Sheets event/feedback logging");
+assert(privacyHtml.includes('Groq AI'), "privacy.html must document Groq AI VAR verification");
+assert(privacyHtml.includes('Giphy API'), "privacy.html must document Giphy API requests");
+assert(privacyHtml.includes('optional email address'), "privacy.html must disclose optional feedback email collection");
 assert(privacyHtml.includes('GDPR') && privacyHtml.includes('CCPA/CPRA'), "privacy.html must document GDPR and CCPA/CPRA rights");
 assert(privacyHtml.includes('data-action="open-cookie-settings"'), "privacy.html must have cookie preferences modal trigger");
 console.log("✓ Test 2 Passed: Privacy policy storage, analytics, and privacy rights clauses verified");
