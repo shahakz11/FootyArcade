@@ -1,0 +1,1669 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Lin'em Up — Quiz Diario de Alineaciones Históricas de Fútbol | Playmaker</title>
+    <meta name="description" content="Guess the missing 6 starting players from legendary historic football matches! Free daily lineup trivia puzzle."/>
+    <meta name="keywords" content="lin'em up, line up quiz, football lineups, soccer starting xi, football trivia, playmaker, champions league lineups"/>
+    <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1"/>
+    <meta name="theme-color" content="#0e0e0e"/>
+    <link rel="canonical" href="https://playmaker.best/es/games/linem_up.html"/>
+    <link rel="alternate" hreflang="en" href="https://playmaker.best/games/linem_up.html" />
+    <link rel="alternate" hreflang="es" href="https://playmaker.best/es/games/linem_up.html" />
+    <link rel="alternate" hreflang="x-default" href="https://playmaker.best/games/linem_up.html" />
+
+    <!-- PWA Web Manifest & Favicons -->
+    <link rel="manifest" href="../../manifest.json"/>
+    <link rel="shortcut icon" href="../../favicon.ico"/>
+    <link rel="icon" type="image/x-icon" href="../../favicon.ico"/>
+    <link rel="icon" type="image/png" sizes="32x32" href="../../assets/favicon-32.png"/>
+    <link rel="icon" type="image/png" sizes="192x192" href="../../assets/favicon-192.png"/>
+    <link rel="icon" type="image/png" sizes="512x512" href="../../assets/favicon.png"/>
+    <link rel="apple-touch-icon" sizes="180x180" href="../../assets/apple-touch-icon.png"/>
+
+    <!-- Social Share Preview (OpenGraph / Twitter) -->
+    <meta property="og:title" content="Lin'em Up — Quiz Diario de Alineaciones Históricas de Fútbol | Playmaker"/>
+    <meta property="og:description" content="Guess the 6 missing starters from legendary historic football matches! Free daily tactical lineup puzzle."/>
+    <meta property="og:image" content="https://playmaker.best/assets/social_share.png"/>
+    <meta property="og:image:secure_url" content="https://playmaker.best/assets/social_share.png"/>
+    <meta property="og:image:type" content="image/png"/>
+    <meta property="og:image:width" content="1200"/>
+    <meta property="og:image:height" content="630"/>
+    <meta property="og:image:alt" content="Playmaker — Lin'em Up"/>
+    <meta property="og:url" content="https://playmaker.best/es/games/linem_up.html"/>
+    <meta property="og:type" content="website"/>
+    <meta name="twitter:card" content="summary_large_image"/>
+    <meta name="twitter:site" content="@best.playmaker"/>
+    <meta name="twitter:title" content="Lin'em Up — Quiz Diario de Alineaciones Históricas de Fútbol | Playmaker"/>
+    <meta name="twitter:description" content="Guess the 6 missing starters from legendary historic football matches! Free daily tactical lineup puzzle."/>
+    <meta name="twitter:image" content="https://playmaker.best/assets/social_share.png"/>
+
+    <!-- Google tag (gtag.js) with Google Consent Mode v2 -->
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      var _storedConsent = null;
+      try { _storedConsent = localStorage.getItem('playmaker_cookie_consent') || (localStorage.getItem('footy_consent') === 'accepted' ? 'granted' : (localStorage.getItem('footy_consent') === 'declined' ? 'denied' : null)); } catch(e) {}
+      if (_storedConsent === 'granted') {
+        gtag('consent', 'default', {
+          'ad_storage': 'granted',
+          'ad_user_data': 'granted',
+          'ad_personalization': 'granted',
+          'analytics_storage': 'granted'
+        });
+      } else {
+        gtag('consent', 'default', {
+          'ad_storage': 'denied',
+          'ad_user_data': 'denied',
+          'ad_personalization': 'denied',
+          'analytics_storage': 'denied',
+          'wait_for_update': 500
+        });
+      }
+      gtag("js", new Date());
+      gtag("config", "G-8BC1041NX3");
+    </script>
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
+
+    <!-- Tailwind & Google Fonts -->
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com"/>
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
+    
+    <!-- Shared Playmaker styles -->
+    <link rel="stylesheet" href="../../games/footy-ui.css?v=7"/>
+
+    <script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        background:                  "#0e0e0e",
+                        surface:                     "#131313",
+                        "surface-container-low":     "#1c1b1b",
+                        "surface-container":         "#201f1f",
+                        "surface-container-high":    "#2a2a2a",
+                        "surface-container-highest": "#353534",
+                        "on-background":             "#e5e2e1",
+                        "on-surface-variant":        "#a3a3a3",
+                        error:                       "#ff4d4d",
+                        correct:                     "#22c55e",
+                        accent:                      "#a3e635",
+                        "primary-container":         "#a3e635",
+                    },
+                    fontFamily: {
+                        headline: ["Anton", "sans-serif"],
+                        title:    ["Space Grotesk", "sans-serif"],
+                        body:     ["Archivo Narrow", "sans-serif"],
+                        mono:     ["Space Grotesk", "monospace"]
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        :root {
+            --fa-accent-rgb: 163, 230, 53;
+            --fa-accent-glow: rgba(163, 230, 53, 0.25);
+        }
+
+        .pitch-turf-bg {
+            background-color: #121914;
+            background-image: 
+                linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+                repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.12) 36px, transparent 36px, transparent 72px);
+            background-size: 18px 18px, 18px 18px, 100% 72px;
+        }
+
+        .slot-blank-card {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1.5px dashed rgba(163, 230, 53, 0.45);
+        }
+
+        .slot-revealed-glow {
+            box-shadow: 0 0 20px rgba(34, 197, 94, 0.25), inset 0 0 10px rgba(34, 197, 94, 0.08);
+            border-color: rgba(34, 197, 94, 0.7) !important;
+        }
+
+        .slot-missed-glow {
+            box-shadow: 0 0 20px rgba(255, 77, 77, 0.25), inset 0 0 10px rgba(255, 77, 77, 0.08);
+            border-color: rgba(255, 77, 77, 0.7) !important;
+        }
+
+        @keyframes slotFlip {
+            0%   { transform: rotateX(90deg); opacity: 0; }
+            100% { transform: rotateX(0deg); opacity: 1; }
+        }
+        .animate-slot-flip {
+            animation: slotFlip 0.35s ease-out forwards;
+        }
+    </style>
+
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "VideoGame",
+          "name": "Lin'em Up — Daily Historic Match Starting Lineup Quiz",
+          "description": "Guess the 6 missing starters (3 per team) from legendary historic football matches before exhausting lives. Daily interactive tactical pitch puzzle.",
+          "inLanguage": "es",
+          "url": "https://playmaker.best/es/games/linem_up.html",
+          "image": "https://playmaker.best/assets/logo.png",
+          "genre": ["Trivia", "Sports"],
+          "gamePlatform": "Web",
+          "applicationCategory": "Game",
+          "isAccessibleForFree": true,
+          "author": {
+            "@type": "Organization",
+            "name": "Playmaker",
+            "url": "https://playmaker.best/",
+            "logo": "https://playmaker.best/assets/logo.png"
+          },
+          "offers": {
+            "@type": "Offer",
+            "price": "0",
+            "priceCurrency": "USD"
+          }
+        },
+        {
+          "@type": "BreadcrumbList",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Inicio",
+              "item": "https://playmaker.best/es/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Lin'em Up",
+              "item": "https://playmaker.best/es/games/linem_up.html"
+            }
+          ]
+        },
+        {
+          "@type": "HowTo",
+          "name": "How to Play Lin'em Up",
+          "description": "Step-by-step guide to guessing the 6 missing starters from historic matches.",
+          "step": [
+            {
+              "@type": "HowToStep",
+              "position": 1,
+              "name": "Analyze the Match & Revealed Starters",
+              "text": "Review the match clash, competition, year, score, and the 8 revealed starters on each team."
+            },
+            {
+              "@type": "HowToStep",
+              "position": 2,
+              "name": "Identify Missing Players",
+              "text": "There are 3 missing starters per team displayed in blank. Look at the tactical positions and shirt numbers."
+            },
+            {
+              "@type": "HowToStep",
+              "position": 3,
+              "name": "Guess & Complete Both Lineups",
+              "text": "Type players in the autocomplete dropdown. Correct guesses lock in automatically across both teams."
+            }
+          ]
+        }
+      ]
+    }
+    </script>
+</head>
+
+<body class="bg-background text-on-background font-body turf-pattern min-h-screen pb-24 antialiased selection:bg-accent selection:text-black">
+    <!-- Header -->
+    <header class="fixed top-0 w-full z-50 bg-background/80 backdrop-blur-xl border-b border-white/5 h-16 flex items-center justify-between px-3 sm:px-6 shadow-xl">
+        <a href="../index.html" class="text-on-surface-variant hover:text-accent transition-colors flex items-center gap-2 sm:gap-3" aria-label="Back to game lobby">
+            <span class="material-symbols-outlined text-xl sm:text-2xl">arrow_back</span>
+            <img src="../../assets/playmaker_header_logo.png" alt="PLAYMAKER" class="h-6 sm:h-8 w-auto object-contain" />
+        </a>
+
+        <!-- Puzzle Title & Day Navigation -->
+        <div class="flex items-center gap-1.5 sm:gap-3">
+            <h1 class="font-headline text-lg sm:text-2xl text-accent uppercase tracking-wider italic">LIN'EM UP</h1>
+            <div class="flex items-center gap-1">
+                <a id="nav-back-btn" class="text-on-surface-variant hover:text-accent transition-colors flex items-center cursor-pointer gap-0.5 px-2 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10 hidden" title="Play previous puzzle">
+                    <span class="material-symbols-outlined text-sm sm:text-base">chevron_left</span>
+                    <span class="text-[9px] sm:text-[10px] font-mono uppercase font-bold">Ant.</span>
+                </a>
+                <span id="puzzle-badge" class="bg-surface-container-highest border border-white/10 text-on-surface-variant font-mono text-[10px] sm:text-xs px-2.5 py-1 rounded-full uppercase tracking-widest">
+                    PUZZLE #1
+                </span>
+                <a id="nav-front-btn" class="text-on-surface-variant hover:text-accent transition-colors flex items-center cursor-pointer gap-0.5 px-2 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10 hidden" title="Play newer puzzle">
+                    <span class="text-[9px] sm:text-[10px] font-mono uppercase font-bold">Sig.</span>
+                    <span class="material-symbols-outlined text-sm sm:text-base">chevron_right</span>
+                </a>
+            </div>
+        </div>
+
+        <!-- Controls: Language & Rules -->
+        <div class="flex items-center gap-1 sm:gap-2">
+            <div id="lang-switcher" class="flex items-center bg-white/5 border border-white/10 rounded-lg p-0.5 font-mono text-xs select-none">
+                <a href="/games/linem_up.html" onclick="if(typeof FootyI18n!=='undefined')FootyI18n.setLang('en')" class="px-2 py-0.5 rounded transition-all text-on-surface-variant hover:text-white" title="Switch to English">EN</a>
+                <span class="text-white/20 text-[10px] select-none">|</span>
+                <a href="/es/games/linem_up.html" onclick="if(typeof FootyI18n!=='undefined')FootyI18n.setLang('es')" class="px-2 py-0.5 rounded transition-all bg-accent/20 text-accent font-bold shadow-sm" title="Cambiar a Español">ES</a>
+            </div>
+            <button id="how-to-play-btn" class="p-2 text-on-surface-variant hover:text-white transition-colors cursor-pointer rounded-lg hover:bg-white/5" aria-label="Instrucciones de cómo jugar">
+                <span class="material-symbols-outlined text-2xl">help_outline</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Game Container -->
+    <main class="pt-20 px-3 sm:px-6 max-w-5xl mx-auto space-y-4">
+
+        <!-- Lives & Rendirse Bar -->
+        <section id="fa-lives-bar" class="flex items-center justify-between bg-surface border border-white/10 rounded-2xl px-3 sm:px-4 py-2.5 shadow-lg">
+            <div class="flex items-center gap-2 sm:gap-3">
+                <div class="flex items-center gap-1.5 text-error" data-fa-heart>
+                    <span id="fa-heart-icon" class="material-symbols-outlined text-error text-xl sm:text-2xl transition-transform" style="font-variation-settings: 'FILL' 1;">
+                        favorite
+                    </span>
+                    <div class="flex flex-col">
+                        <span class="text-[9px] sm:text-[10px] font-mono uppercase tracking-wider text-on-surface-variant leading-none">LIVES</span>
+                        <span id="lives-counter" class="font-headline text-lg sm:text-xl text-white leading-tight">5</span>
+                    </div>
+                </div>
+                <button id="add-life-btn" class="hidden flex items-center gap-1 px-2.5 py-1 bg-error/15 border border-error/30 text-error hover:bg-error/25 hover:border-error/50 rounded-lg text-xs font-bold uppercase tracking-wider transition-all cursor-pointer">
+                    <span class="material-symbols-outlined text-xs">add_circle</span>
+                    <span>+1 Vida</span>
+                </button>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-3">
+                <div class="text-right">
+                    <span id="solved-label" class="text-[9px] sm:text-[10px] font-mono uppercase tracking-wider text-on-surface-variant leading-none block">ACERTADOS</span>
+                    <span id="progress-counter" class="font-headline text-base sm:text-xl text-accent leading-tight">0 / 6</span>
+                </div>
+                <button id="give-up-btn" class="text-xs font-mono uppercase tracking-wider text-on-surface-variant hover:text-error transition-colors px-2.5 sm:px-3 py-1.5 rounded-lg bg-surface-container hover:bg-error/10 border border-white/5 cursor-pointer">RENDIRSE</button>
+            </div>
+        </section>
+
+        <!-- Historic Match Header Card -->
+        <section id="match-header-card" class="bg-surface-container border border-white/10 rounded-2xl sm:rounded-3xl p-3 sm:p-5 shadow-xl relative overflow-hidden">
+            <!-- Background Competition Watermark -->
+            <div class="absolute -right-6 -bottom-6 opacity-5 pointer-events-none">
+                <span class="material-symbols-outlined text-[120px] sm:text-[160px]">scoreboard</span>
+            </div>
+
+            <!-- Match Context Header -->
+            <div class="flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 border-b border-white/10 pb-2 mb-2 sm:mb-3">
+                <div class="flex items-center gap-1.5 sm:gap-2">
+                    <span class="material-symbols-outlined text-accent text-base sm:text-lg">emoji_events</span>
+                    <span id="competition-label" class="font-headline text-xs sm:text-base uppercase tracking-wider text-white">
+                        UEFA CHAMPIONS LEAGUE
+                    </span>
+                    <span id="match-round-badge" class="bg-surface border border-white/10 text-on-surface-variant text-[9px] sm:text-[10px] font-mono px-1.5 sm:px-2 py-0.5 rounded-md uppercase">
+                        FINAL
+                    </span>
+                </div>
+                <div class="text-[10px] sm:text-xs font-mono text-on-surface-variant flex items-center gap-2 sm:gap-3">
+                    <span id="match-date">2014-05-24</span>
+                    <span class="text-white/20">•</span>
+                    <span id="match-stadium" class="truncate max-w-[120px] sm:max-w-none">Estádio da Luz</span>
+                </div>
+            </div>
+
+            <!-- Scoreboard Banner (Mobile-Optimized Flex Layout) -->
+            <div class="flex items-center justify-between gap-1 sm:gap-4 text-center">
+                <!-- Home Club -->
+                <div class="flex-1 flex items-center justify-end gap-1.5 sm:gap-3 text-right min-w-0">
+                    <div class="min-w-0">
+                        <h2 id="home-club-name" class="font-headline text-xs sm:text-xl md:text-2xl text-white tracking-wide truncate">
+                            REAL MADRID
+                        </h2>
+                        <div class="flex items-center justify-end gap-1 mt-0.5">
+                            <span id="home-formation-badge" class="text-[9px] sm:text-[10px] font-mono text-on-surface-variant bg-surface px-1 py-0.2 rounded border border-white/5">
+                                4-3-3
+                            </span>
+                            <span id="home-found-badge" class="text-[9px] sm:text-[10px] font-mono font-bold text-accent bg-accent/10 px-1 py-0.2 rounded border border-accent/20">
+                                0/3 FOUND
+                            </span>
+                        </div>
+                    </div>
+                    <img id="home-club-crest" src="../../assets/badges/real_madrid.png" alt="" class="w-8 h-8 sm:w-12 sm:h-12 object-contain shrink-0 drop-shadow-md" onerror="if(!this.src.endsWith('mystery_origin.png')) this.src=(window.location.pathname.includes('/es/')?'../../':'../')+'assets/badges/mystery_origin.png';"/>
+                </div>
+
+                <!-- Score Box -->
+                <div class="shrink-0 flex flex-col items-center justify-center bg-surface border border-white/10 rounded-xl sm:rounded-2xl py-1 sm:py-2 px-2.5 sm:px-3 shadow-inner mx-1">
+                    <div class="font-headline text-lg sm:text-2xl text-white tracking-wider leading-none">
+                        <span id="home-score">4</span> - <span id="away-score">1</span>
+                    </div>
+                    <span class="text-[8px] sm:text-[9px] font-mono text-on-surface-variant uppercase tracking-widest mt-0.5">FT</span>
+                </div>
+
+                <!-- Club 2 -->
+                <div class="flex-1 flex items-center justify-start gap-1.5 sm:gap-3 text-left min-w-0">
+                    <img id="away-club-crest" src="../../assets/badges/atletico_madrid.png" alt="" class="w-8 h-8 sm:w-12 sm:h-12 object-contain shrink-0 drop-shadow-md" onerror="if(!this.src.endsWith('mystery_origin.png')) this.src=(window.location.pathname.includes('/es/')?'../../':'../')+'assets/badges/mystery_origin.png';"/>
+                    <div class="min-w-0">
+                        <h2 id="away-club-name" class="font-headline text-xs sm:text-xl md:text-2xl text-white tracking-wide truncate">
+                            ATLÉTICO DE MADRID
+                        </h2>
+                        <div class="flex items-center justify-start gap-1 mt-0.5">
+                            <span id="away-formation-badge" class="text-[9px] sm:text-[10px] font-mono text-on-surface-variant bg-surface px-1 py-0.2 rounded border border-white/5">
+                                4-4-2
+                            </span>
+                            <span id="away-found-badge" class="text-[9px] sm:text-[10px] font-mono font-bold text-accent bg-accent/10 px-1 py-0.2 rounded border border-accent/20">
+                                0/3 FOUND
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Guess Input Panel (Common to BOTH teams) -->
+        <section id="fa-guess-panel" class="bg-surface border border-white/10 rounded-3xl p-4 sm:p-5 shadow-xl relative z-30">
+            <div class="flex items-center justify-between mb-2">
+                <label for="guess-input" class="text-xs font-mono uppercase tracking-widest text-on-surface-variant flex items-center gap-1.5">
+                    <span class="material-symbols-outlined text-accent text-sm" aria-hidden="true">person_search</span>
+                    <span>ADIVINA CUALQUIER TITULAR (DE CUALQUIER EQUIPO)</span>
+                </label>
+            </div>
+
+            <form id="guess-form" onsubmit="return false;" class="relative">
+                <div class="flex gap-2">
+                    <div class="relative flex-1">
+                        <input id="guess-input" type="text" autocomplete="off" spellcheck="false" placeholder="Escribe el nombre del futbolista (ej. Cristiano Ronaldo)..." class="w-full bg-surface-container-high border border-white/10 rounded-2xl px-4 py-3 text-base text-white placeholder-white/30 focus:border-accent transition-all font-title"/>
+                        <div id="autocomplete-list" class="absolute left-0 right-0 top-full mt-1.5 bg-surface-container-highest border border-white/10 rounded-2xl shadow-2xl overflow-hidden z-50 max-h-60 overflow-y-auto hidden"></div>
+                    </div>
+                    <button id="submit-btn" type="submit" class="bg-accent text-black font-headline px-5 sm:px-7 rounded-2xl uppercase tracking-wider text-base sm:text-lg italic hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer shrink-0">
+                        <span>ENVIAR</span>
+                        <span class="material-symbols-outlined text-lg">check</span>
+                    </button>
+                </div>
+                <div id="error-message" class="text-error text-xs font-mono mt-1.5 pl-1 hidden">
+                    Please select a footballer from the dropdown list.
+                </div>
+            </form>
+        </section>
+
+        <!-- Game Over Summary Banner (Shown when match finishes) -->
+        <section id="game-over-banner" class="bg-surface border border-white/10 rounded-3xl p-4 sm:p-5 shadow-xl hidden">
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
+                <div>
+                    <h3 id="game-over-headline" class="font-headline text-lg sm:text-xl text-white tracking-wide uppercase italic">
+                        MATCH COMPLETED
+                    </h3>
+                    <p class="text-xs text-on-surface-variant font-mono">
+                        Review all 22 starters from this historic clash below.
+                    </p>
+                </div>
+                <button id="reopen-modal-btn" class="px-5 py-2.5 rounded-xl bg-accent text-black font-headline text-sm uppercase italic hover:brightness-110 active:scale-95 transition-all flex items-center gap-1.5 shadow-lg shadow-accent/10 cursor-pointer">
+                    <span class="material-symbols-outlined text-base">leaderboard</span>
+                    <span>VER RESULTADOS Y COMPARTIR</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- Tactical Pitch Boards: BOTH TEAMS DISPLAYED SIMULTANEOUSLY -->
+        <section id="lineup-boards-container" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            
+            <!-- Team 1 Pitch Card -->
+            <div id="home-pitch-card" class="bg-surface border border-white/10 rounded-3xl p-3 sm:p-5 shadow-xl space-y-3">
+                <div class="flex items-center justify-between border-b border-white/5 pb-2">
+                    <div class="flex items-center gap-2">
+                        <img id="home-board-crest" src="../../assets/badges/real_madrid.png" alt="" class="w-6 h-6 object-contain" onerror="if(!this.src.endsWith('mystery_origin.png')) this.src=(window.location.pathname.includes('/es/')?'../../':'../')+'assets/badges/mystery_origin.png';"/>
+                        <span id="home-board-title" class="font-headline text-sm sm:text-base text-white uppercase italic tracking-wide">
+                            REAL MADRID
+                        </span>
+                    </div>
+                    <span id="home-board-missing-count" class="text-xs font-mono text-accent">
+                        3 MISSING
+                    </span>
+                </div>
+
+                <!-- Team 1 Pitch Board Grid -->
+                <div id="home-pitch-board" class="pitch-turf-bg border border-white/10 rounded-2xl p-2 sm:p-4 min-h-[380px] sm:min-h-[420px] flex flex-col justify-between relative shadow-inner">
+                    <!-- 11 starting players injected in position -->
+                </div>
+            </div>
+
+            <!-- Team 2 Pitch Card -->
+            <div id="away-pitch-card" class="bg-surface border border-white/10 rounded-3xl p-3 sm:p-5 shadow-xl space-y-3">
+                <div class="flex items-center justify-between border-b border-white/5 pb-2">
+                    <div class="flex items-center gap-2">
+                        <img id="away-board-crest" src="../../assets/badges/atletico_madrid.png" alt="" class="w-6 h-6 object-contain" onerror="if(!this.src.endsWith('mystery_origin.png')) this.src=(window.location.pathname.includes('/es/')?'../../':'../')+'assets/badges/mystery_origin.png';"/>
+                        <span id="away-board-title" class="font-headline text-sm sm:text-base text-white uppercase italic tracking-wide">
+                            ATLÉTICO DE MADRID
+                        </span>
+                    </div>
+                    <span id="away-board-missing-count" class="text-xs font-mono text-accent">
+                        3 MISSING
+                    </span>
+                </div>
+
+                <!-- Team 2 Pitch Board Grid -->
+                <div id="away-pitch-board" class="pitch-turf-bg border border-white/10 rounded-2xl p-2 sm:p-4 min-h-[380px] sm:min-h-[420px] flex flex-col justify-between relative shadow-inner">
+                    <!-- 11 starting players injected in position -->
+                </div>
+            </div>
+        </section>
+
+        <!-- Wrong Guesses Section -->
+        <section id="wrong-guesses-section" class="bg-surface border border-white/10 rounded-2xl p-4 shadow-lg hidden">
+            <span class="text-xs font-mono uppercase tracking-widest text-on-surface-variant flex items-center gap-1.5 mb-2">
+                <span class="material-symbols-outlined text-error text-sm">cancel</span>
+                <span>INTENTOS INCORRECTOS</span>
+            </span>
+            <div id="wrong-guesses-container" class="flex flex-wrap gap-2"></div>
+        </section>
+
+        <!-- Static Crawlable Rules & Cross-Game Directory -->
+        <section class="max-w-3xl mx-auto px-2 sm:px-4 mt-12 space-y-8" aria-label="Game Guide and More Challenges">
+            <article class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4">
+                <h2 class="font-headline text-xl uppercase italic text-accent tracking-wide">
+                    ¿Qué es Lin'em Up?
+                </h2>
+                <p class="font-body text-on-surface-variant text-sm leading-relaxed">
+                    Lin'em Up es un reto diario de deducción de alineaciones de fútbol de Playmaker donde los aficionados reconstruyen los onces iniciales de partidos históricos legendarios. Cada desafío presenta el once inicial de ambos clubes en su formación táctica, con seis titulares faltantes (tres por equipo) mostrados en blanco. Identifica a los seis jugadores usando pistas de posición táctica y dorsal antes de quedarte sin vidas. Nuevos desafíos cada día a medianoche UTC con registro de rachas y archivos jugables.
+                </p>
+                <div class="border-t border-white/10 pt-3 space-y-2 text-xs font-mono text-on-surface-variant/80">
+                    <p><strong>Reglas del Juego:</strong> Escribe y selecciona jugadores en el buscador con autocompletado. Cada intento se evalúa para ambos equipos simultáneamente. Los errores restan 1 vida. Pulsa el botón de pista en cualquier casilla vacía para ver su nacionalidad y posición táctica.</p>
+                    <p><strong>Cobertura:</strong> Alineaciones oficiales de finales de la UEFA Champions League, clásicos mundialistas, finales continentales y derbis históricos.</p>
+                    <p><strong>Reinicio Diario:</strong> Un nuevo desafío de partido histórico se desbloquea diariamente a las 00:00 UTC.</p>
+                </div>
+            </article>
+
+            <!-- More Daily Challenges Suggestions Component -->
+            <div id="fa-game-suggestions" data-current-game="linem_up"></div>
+        </section>
+
+    </main>
+
+    <!-- How to Play Modal -->
+    <div id="how-to-play-modal" class="fixed inset-0 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 z-50 hidden">
+        <div class="bg-surface border border-white/15 rounded-3xl p-6 sm:p-8 max-w-lg w-full space-y-5 text-left relative shadow-2xl">
+            <button id="close-how-to-play-btn" class="absolute top-5 right-5 text-on-surface-variant hover:text-white transition-colors cursor-pointer" aria-label="Cerrar ventana">
+                <span class="material-symbols-outlined text-2xl">close</span>
+            </button>
+            <div class="flex items-center gap-3">
+                <span class="material-symbols-outlined text-3xl text-accent">scoreboard</span>
+                <h3 class="font-headline text-2xl sm:text-3xl text-white uppercase italic tracking-wide">CÓMO JUGAR</h3>
+            </div>
+            <div class="space-y-3 text-sm text-on-surface-variant font-title">
+                <p>
+                    <strong class="text-white">Objetivo:</strong> Adivina los 6 futbolistas titulares que faltan (3 de cada equipo) del partido histórico de hoy.
+                </p>
+                <p>
+                    <strong class="text-white">1. El Partido:</strong> Cada día presenta un clásico histórico legendario (Finales de Champions, Clásicos, definiciones de título) con 22 titulares.
+                </p>
+                <p>
+                    <strong class="text-white">2. Las Alineaciones:</strong> El 11 inicial de ambos equipos se muestra en sus posiciones tácticas. Los 8 jugadores revelados muestran sus nombres; los 3 faltantes por equipo aparecen en blanco.
+                </p>
+                <p>
+                    <strong class="text-white">3. Adivinar:</strong> Escribe el nombre de un futbolista en el buscador. ¡Los intentos valen para ambos equipos! Los aciertos se colocan automáticamente en su posición.
+                </p>
+                <p>
+                    <strong class="text-white">4. Victoria:</strong> Identifica a los 6 titulares que faltan antes de perder 5 vidas.
+                </p>
+            </div>
+            <button id="close-how-to-play-btn2" class="w-full py-3 bg-accent text-black font-headline text-base uppercase tracking-wider italic rounded-xl hover:brightness-110 active:scale-95 transition-all cursor-pointer">ENTENDIDO</button>
+        </div>
+    </div>
+
+    <!-- Result / End Game Modal -->
+    <div id="result-modal" class="fixed inset-0 bg-black/90 backdrop-blur-md flex flex-col items-center justify-start sm:justify-center p-3 sm:p-6 py-6 z-50 overflow-y-auto hidden">
+        <div class="fa-modal-card bg-surface border border-accent/20 rounded-3xl p-5 sm:p-8 max-w-md w-full space-y-4 sm:space-y-6 text-center relative shadow-2xl my-auto">
+            <button id="modal-close-btn" class="sticky top-0 float-right -mr-1 -mt-1 text-on-surface-variant hover:text-white transition-colors bg-black/40 hover:bg-black/80 rounded-full p-1.5 z-30 backdrop-blur-sm cursor-pointer" aria-label="Cerrar ventana">
+                <span class="material-symbols-outlined text-xl">close</span>
+            </button>
+
+            <span id="modal-icon" class="material-symbols-outlined text-5xl sm:text-6xl text-accent">emoji_events</span>
+
+            <div>
+                <h3 id="modal-title" class="font-headline text-3xl sm:text-4xl text-accent uppercase italic tracking-wide">¡LÍNEAS COMPLETAS!</h3>
+                <p id="modal-message" class="text-on-surface-variant text-xs sm:text-sm mt-1"></p>
+                <div id="modal-extra" class="text-xs font-mono text-white/80 mt-2"></div>
+            </div>
+
+            <!-- Stats Bar -->
+            <div class="grid grid-cols-3 gap-2 py-3 bg-surface-container rounded-xl border border-white/10">
+                <div>
+                    <span id="modal-score" class="font-headline text-2xl sm:text-3xl text-accent">0/6</span>
+                    <span class="block text-[10px] uppercase font-mono text-on-surface-variant">Found</span>
+                </div>
+                <div>
+                    <span id="modal-streak" class="font-headline text-2xl sm:text-3xl text-primary-container">0</span>
+                    <span class="block text-[10px] uppercase font-mono text-on-surface-variant">Racha</span>
+                </div>
+                <div>
+                    <span id="modal-best" class="font-headline text-2xl sm:text-3xl text-on-surface-variant">0</span>
+                    <span class="block text-[10px] uppercase font-mono text-on-surface-variant">Récord</span>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex gap-2 pt-2">
+                <button id="modal-share-btn" class="flex-1 py-3 bg-accent text-black font-headline text-base sm:text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer">
+                    <span class="material-symbols-outlined text-lg">share</span>
+                    <span>COMPARTIR RESULTADO</span>
+                </button>
+                <button id="modal-close-btn2" class="flex-1 py-3 bg-surface-container-high border border-white/10 text-white font-headline text-base sm:text-lg uppercase italic rounded-xl hover:bg-surface-container-highest transition-all cursor-pointer">CERRAR</button>
+            </div>
+
+            <!-- Back in Time Links Section -->
+            <div id="bit-wrapper" class="border-t border-white/10 pt-4 text-left hidden">
+                <h4 class="text-xs font-mono uppercase tracking-widest text-on-surface-variant mb-2">RETOS ANTERIORES:</h4>
+                <div id="back-in-time-container" class="flex flex-wrap gap-1.5 justify-center"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Shared Static Libraries -->
+    <script src="../../games/footy-clubs.js?v=7"></script>
+    <script src="../../games/footy-players.js?v=7"></script>
+    <script src="../../games/footy-i18n.js?v=7"></script>
+    <script src="../../games/footy-ui.js?v=7"></script>
+
+    
+    <script id="daily-game-data">
+        const DAILY_LINEMUP_GAME = {"game_day": 15, "game_id": 3018933, "clash_name": "Associazione Sportiva Roma vs FC Barcelona", "competition": "CL", "competition_name": "uefa-champions-league", "season": "2017", "round": "Quarter-Finals 2nd leg", "date": "2018-04-10", "stadium": "Olimpico di Roma", "attendance": 56580, "referee": "Clément Turpin", "home_club_id": 12, "home_club_name": "Associazione Sportiva Roma", "home_club_crest": "assets/badges/roma.png", "home_club_score": 3, "home_club_formation": "3-5-2 flat", "away_club_id": 131, "away_club_name": "FC Barcelona", "away_club_crest": "assets/badges/barcelona.png", "away_club_score": 0, "away_club_formation": "4-4-2 double 6", "home_hidden_players": ["Radja Nainggolan", "Konstantinos Manolas", "Patrik Schick"], "away_hidden_players": ["Lionel Messi", "Sergio Busquets", "Jordi Alba"], "total_missing": 6, "home_lineup": [{"player_id": 5947, "player_name": "Daniele De Rossi", "autocomplete_name": "Daniele De Rossi", "number": 16, "position": "Defensive Midfield", "zone": "MID", "team_captain": 1, "nationality": "Italy", "flag": "🇮🇹", "age_at_match": 34, "market_value": 38000000.0, "in_autocomplete": true, "is_hidden": false}, {"player_id": 28396, "player_name": "Edin Dzeko", "autocomplete_name": "Edin Dzeko", "number": 9, "position": "Centre-Forward", "zone": "FWD", "team_captain": 0, "nationality": "Bosnia-Herzegovina", "flag": "🇧🇦", "age_at_match": 32, "market_value": 32000000.0, "in_autocomplete": true, "is_hidden": false}, {"player_id": 41982, "player_name": "Radja Nainggolan", "autocomplete_name": "Radja Nainggolan", "number": 4, "position": "Central Midfield", "zone": "MID", "team_captain": 0, "nationality": NaN, "flag": "🌐", "age_at_match": 29, "market_value": 45000000.0, "in_autocomplete": true, "is_hidden": true}, {"player_id": 45314, "player_name": "Federico Fazio", "autocomplete_name": "Federico Fazio", "number": 20, "position": "Centre-Back", "zone": "DEF", "team_captain": 0, "nationality": "Argentina", "flag": "🇦🇷", "age_at_match": 31, "market_value": 13000000.0, "in_autocomplete": true, "is_hidden": false}, {"player_id": 46156, "player_name": "Aleksandar Kolarov", "autocomplete_name": "Aleksandar Kolarov", "number": 11, "position": "Left Midfield", "zone": "MID", "team_captain": 0, "nationality": "Serbia", "flag": "🇷🇸", "age_at_match": 32, "market_value": 17000000.0, "in_autocomplete": true, "is_hidden": false}, {"player_id": 68864, "player_name": "Kevin Strootman", "autocomplete_name": "Kevin Strootman", "number": 6, "position": "Central Midfield", "zone": "MID", "team_captain": 0, "nationality": "Netherlands", "flag": "🇳🇱", "age_at_match": 28, "market_value": 28000000.0, "in_autocomplete": true, "is_hidden": false}, {"player_id": 104752, "player_name": "Konstantinos Manolas", "autocomplete_name": "Konstantinos Manolas", "number": 44, "position": "Centre-Back", "zone": "DEF", "team_captain": 0, "nationality": "Greece", "flag": "🇬🇷", "age_at_match": 26, "market_value": 45000000.0, "in_autocomplete": true, "is_hidden": true}, {"player_id": 105470, "player_name": "Alisson", "autocomplete_name": "Alisson", "number": 1, "position": "Goalkeeper", "zone": "GK", "team_captain": 0, "nationality": "Brazil", "flag": "🇧🇷", "age_at_match": 25, "market_value": 90000000.0, "in_autocomplete": true, "is_hidden": false}, {"player_id": 121985, "player_name": "Juan Jesus", "autocomplete_name": "Juan Jesús", "number": 5, "position": "Centre-Back", "zone": "DEF", "team_captain": 0, "nationality": "Brazil", "flag": "🇧🇷", "age_at_match": 26, "market_value": 14000000.0, "in_autocomplete": true, "is_hidden": false}, {"player_id": 130365, "player_name": "Alessandro Florenzi", "autocomplete_name": "Alessandro Florenzi", "number": 24, "position": "Right Midfield", "zone": "MID", "team_captain": 0, "nationality": "Italy", "flag": "🇮🇹", "age_at_match": 27, "market_value": 30000000.0, "in_autocomplete": true, "is_hidden": false}, {"player_id": 242086, "player_name": "Patrik Schick", "autocomplete_name": "Patrik Schick", "number": 14, "position": "Second Striker", "zone": "FWD", "team_captain": 0, "nationality": "Czech Republic", "flag": "🇨🇿", "age_at_match": 22, "market_value": 50000000.0, "in_autocomplete": true, "is_hidden": true}], "away_lineup": [{"player_id": 7600, "player_name": "Andrés Iniesta", "autocomplete_name": "Andrés Iniesta", "number": 8, "position": "Left Midfield", "zone": "MID", "team_captain": 1, "nationality": "Spain", "flag": "🇪🇸", "age_at_match": 33, "market_value": 70000000.0, "in_autocomplete": true, "is_hidden": false}, {"player_id": 18944, "player_name": "Gerard Piqué", "autocomplete_name": "Gerard Piqué", "number": 3, "position": "Centre-Back", "zone": "DEF", "team_captain": 0, "nationality": "Spain", "flag": "🇪🇸", "age_at_match": 31, "market_value": 50000000.0, "in_autocomplete": true, "is_hidden": false}, {"player_id": 28003, "player_name": "Lionel Messi", "autocomplete_name": "Lionel Messi", "number": 10, "position": "Centre-Forward", "zone": "FWD", "team_captain": 0, "nationality": "Argentina", "flag": "🇦🇷", "age_at_match": 30, "market_value": 180000000.0, "in_autocomplete": true, "is_hidden": true}, {"player_id": 32467, "player_name": "Ivan Rakitic", "autocomplete_name": "Ivan Rakitic", "number": 4, "position": "Central Midfield", "zone": "MID", "team_captain": 0, "nationality": "Croatia", "flag": "🇭🇷", "age_at_match": 30, "market_value": 70000000.0, "in_autocomplete": true, "is_hidden": false}, {"player_id": 44352, "player_name": "Luis Suárez", "autocomplete_name": "Luis Suárez", "number": 9, "position": "Centre-Forward", "zone": "FWD", "team_captain": 0, "nationality": "Uruguay", "flag": "🇺🇾", "age_at_match": 31, "market_value": 90000000.0, "in_autocomplete": true, "is_hidden": false}, {"player_id": 65230, "player_name": "Sergio Busquets", "autocomplete_name": "Sergio Busquets", "number": 5, "position": "Defensive Midfield", "zone": "MID", "team_captain": 0, "nationality": "Spain", "flag": "🇪🇸", "age_at_match": 29, "market_value": 80000000.0, "in_autocomplete": true, "is_hidden": true}, {"player_id": 69751, "player_name": "Jordi Alba", "autocomplete_name": "Jordi Alba", "number": 18, "position": "Left-Back", "zone": "DEF", "team_captain": 0, "nationality": "Spain", "flag": "🇪🇸", "age_at_match": 29, "market_value": 70000000.0, "in_autocomplete": true, "is_hidden": true}, {"player_id": 74857, "player_name": "Marc-André ter Stegen", "autocomplete_name": "Marc-André ter Stegen", "number": 1, "position": "Goalkeeper", "zone": "GK", "team_captain": 0, "nationality": "Germany", "flag": "🇩🇪", "age_at_match": 25, "market_value": 90000000.0, "in_autocomplete": true, "is_hidden": false}, {"player_id": 85370, "player_name": "Sergi Roberto", "autocomplete_name": "Sergi Roberto", "number": 20, "position": "Right Midfield", "zone": "MID", "team_captain": 0, "nationality": "Spain", "flag": "🇪🇸", "age_at_match": 26, "market_value": 60000000.0, "in_autocomplete": true, "is_hidden": false}, {"player_id": 126540, "player_name": "Samuel Umtiti", "autocomplete_name": "Samuel Umtiti", "number": 23, "position": "Centre-Back", "zone": "DEF", "team_captain": 0, "nationality": "France", "flag": "🇫🇷", "age_at_match": 24, "market_value": 70000000.0, "in_autocomplete": true, "is_hidden": false}, {"player_id": 231572, "player_name": "Nélson Semedo", "autocomplete_name": "Nélson Semedo", "number": 2, "position": "Right-Back", "zone": "DEF", "team_captain": 0, "nationality": "Portugal", "flag": "🇵🇹", "age_at_match": 24, "market_value": 40000000.0, "in_autocomplete": true, "is_hidden": false}]};
+        const GAME_NOTE = "Alineaciones titulares oficiales de la UEFA, FIFA y ligas domésticas.";
+        const PUZZLE_NUMBER    = 15;
+        const PUZZLE_ID        = 15;
+        const IS_BACK_IN_TIME  = true;
+        if (typeof FootyI18n !== 'undefined') FootyI18n.setLang('es');
+        const MAX_BACK_DAYS    = 7;
+    </script>
+    
+<!-- Micro-interaction Script -->
+    <script>
+        const GAME_ID       = 'linem_up';
+        const ACCENT_HEX    = '#a3e635';
+        const INITIAL_LIVES = 5;
+
+        // Injected variables fallback
+        const puzzleData = typeof DAILY_LINEMUP_GAME !== 'undefined' ? DAILY_LINEMUP_GAME : {
+            game_day: 1,
+            clash_name: "Real Madrid vs Atlético de Madrid",
+            competition_name: "UEFA Champions League",
+            season: "2013",
+            round: "Final",
+            date: "2014-05-24",
+            stadium: "Estádio da Luz",
+            home_club_name: "Real Madrid",
+            home_club_crest: "assets/badges/real_madrid.png",
+            home_club_score: 4,
+            home_club_formation: "4-3-3",
+            away_club_name: "Atlético de Madrid",
+            away_club_crest: "assets/badges/atletico_madrid.png",
+            away_club_score: 1,
+            away_club_formation: "4-4-2",
+            home_lineup: [],
+            away_lineup: [],
+            total_missing: 6
+        };
+
+        const puzzleNum     = typeof PUZZLE_NUMBER !== 'undefined' ? PUZZLE_NUMBER : (puzzleData.game_day || 1);
+        const isBackInTime  = typeof IS_BACK_IN_TIME !== 'undefined' ? IS_BACK_IN_TIME : false;
+        const maxBackDays   = typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7;
+
+        // Game State
+        let livesCtrl;
+        let wrongGuessesCtrl;
+        let dropdown;
+        let modal;
+        let storage;
+        let gameOver = false;
+
+        // Unlocked / Found players set (keys: player_id)
+        let foundPlayerIds = new Set();
+        let wrongGuessesSet = new Set();
+        let revealedHints = new Set();
+        let newlySolvedPlayerId = null;
+
+        // Normalization helper
+        function normStr(s) {
+            return (s || '')
+                .toLowerCase()
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/[^a-z0-9 ]/g, '')
+                .trim();
+        }
+
+        function isSpanish() {
+            return (typeof FootyI18n !== 'undefined' && FootyI18n.getLang() === 'es') ||
+                   (typeof window !== 'undefined' && window.location && window.location.pathname.includes('/es/'));
+        }
+
+        function resolveAssetUrl(relPath) {
+            if (!relPath) return (isSpanish() ? '../../' : '../') + 'assets/badges/mystery_origin.png';
+            const clean = relPath.replace(/^(\.\.\/)+/, '').replace(/^\//, '');
+            const prefix = isSpanish() ? '../../' : '../';
+            return prefix + clean;
+        }
+
+        // Initialize UI on DOM Ready
+        document.addEventListener('DOMContentLoaded', () => {
+            initFootyUI();
+            setupDayNavigation();
+            renderMatchHeader();
+            renderPitchBoards();
+            setupHowToPlayModal();
+            const played = checkAlreadyPlayed();
+            if (!played) {
+                restoreInProgressState();
+            }
+        });
+
+        function initFootyUI() {
+            // Lives Controller with +1 Vida button synchronization
+            livesCtrl = new FootyUI.FootyLives({
+                counterId: 'lives-counter',
+                heartId:   'fa-heart-icon',
+                initial:   INITIAL_LIVES,
+                onDead:    () => endGame(false, 'loss'),
+                onChange:  (val) => {
+                    const addLifeBtn = document.getElementById('add-life-btn');
+                    if (addLifeBtn) {
+                        if (val < INITIAL_LIVES && !gameOver) {
+                            addLifeBtn.classList.remove('hidden');
+                        } else {
+                            addLifeBtn.classList.add('hidden');
+                        }
+                    }
+                }
+            });
+
+            // Wrong Guesses Controller
+            wrongGuessesCtrl = new FootyUI.FootyWrongGuesses(
+                'wrong-guesses-section',
+                'wrong-guesses-container'
+            );
+
+            // Storage Controller
+            storage = new FootyUI.FootyStorage(GAME_ID);
+
+            // Modal Controller
+            modal = new FootyUI.FootyModal({
+                modalId:               'result-modal',
+                iconId:                'modal-icon',
+                titleId:               'modal-title',
+                messageId:             'modal-message',
+                scoreId:               'modal-score',
+                streakId:              'modal-streak',
+                extraInfoId:           'modal-extra',
+                backInTimeContainerId: 'back-in-time-container'
+            });
+
+            let lastDropdownSelectTimestamp = 0;
+
+            // Autocomplete Dropdown
+            const playersData = (typeof ALL_PLAYERS !== 'undefined' && Array.isArray(ALL_PLAYERS)) ? ALL_PLAYERS : [];
+            dropdown = new FootyUI.FootyDropdown({
+                inputId:    'guess-input',
+                listId:     'autocomplete-list',
+                data:       playersData,
+                labelFn:    p => p.Name || p.name || '',
+                badgeFn:    p => {
+                    if (!p || (p.Name && /\(all\)$/i.test(p.Name))) return '';
+                    return `${p.Nationality || ''}${p.Position ? ' · ' + p.Position : ''}`;
+                },
+                maxResults: 8,
+                onSelect:   (item) => {
+                    lastDropdownSelectTimestamp = Date.now();
+                    handleGuessSubmit(item);
+                }
+            });
+
+            // Submit Guess
+            document.getElementById('submit-btn').addEventListener('click', () => handleGuessSubmit());
+            document.getElementById('guess-input').addEventListener('input', () => {
+                document.getElementById('error-message')?.classList.add('hidden');
+            });
+            document.getElementById('guess-input').addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    // Prevent duplicate submission if item was just picked from dropdown
+                    if (Date.now() - lastDropdownSelectTimestamp < 300) {
+                        return;
+                    }
+                    const list = document.getElementById('autocomplete-list');
+                    if (list && !list.classList.contains('hidden') && dropdown && dropdown.getCurrentItems().length > 0) {
+                        dropdown.selectHighlightedOrTop();
+                        return;
+                    }
+                    handleGuessSubmit();
+                }
+            });
+
+            // Modal close buttons (Both X and bottom Close button)
+            document.getElementById('modal-close-btn')?.addEventListener('click', () => modal.hide());
+            document.getElementById('modal-close-btn2')?.addEventListener('click', () => modal.hide());
+            const modalEl = document.getElementById('result-modal');
+            if (modalEl) {
+                modalEl.addEventListener('click', (e) => {
+                    if (e.target === modalEl) modal.hide();
+                });
+            }
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    if (modal) modal.hide();
+                    document.getElementById('how-to-play-modal')?.classList.add('hidden');
+                }
+            });
+
+            // +1 Vida Button
+            document.getElementById('add-life-btn')?.addEventListener('click', () => {
+                if (!gameOver && livesCtrl) {
+                    livesCtrl.add();
+                    if (typeof FootyUI.trackExtraLife === 'function') {
+                        FootyUI.trackExtraLife({ lives: livesCtrl.get() });
+                    }
+                }
+            });
+
+            // Reopen modal button
+            document.getElementById('reopen-modal-btn')?.addEventListener('click', () => {
+                const score = foundPlayerIds.size;
+                const maxScore = puzzleData.total_missing || 6;
+                const won = score >= maxScore;
+                const isPartial = !won && score >= Math.ceil(maxScore / 2);
+                showResultModal(won, won ? 'win' : (isPartial ? 'partial' : 'loss'), true);
+            });
+
+            // Rendirse Button
+            document.getElementById('give-up-btn').addEventListener('click', () => {
+                if (gameOver) return;
+                const isEs = isSpanish();
+                FootyUI.confirm({
+                    title: isEs ? '¿RENDIRSE?' : '¿RENDIRSE?',
+                    message: isEs 
+                        ? '¿Seguro que quieres rendirte? Se revelarán todos los titulares que faltan.' 
+                        : 'Are you sure you want to surrender? All missing starting players will be revealed.',
+                    confirmText: isEs ? 'RENDIRSE' : 'GIVE UP',
+                    cancelText: isEs ? 'SEGUIR JUGANDO' : 'KEEP PLAYING',
+                    onConfirm: () => {
+                        if (typeof FootyUI.trackGiveUp === 'function') {
+                            FootyUI.trackGiveUp({ score: foundPlayerIds.size, maxScore: puzzleData.total_missing || 6, lives: livesCtrl.get() });
+                        }
+                        endGame(false, 'giveup');
+                    }
+                });
+            });
+
+            // Suggestions Component
+            if (typeof FootyUI.renderGameSuggestions === 'function') {
+                FootyUI.renderGameSuggestions('fa-game-suggestions', GAME_ID);
+            }
+        }
+
+        function setupDayNavigation() {
+            // Determine current back-in-time offset from URL (e.g. linem_up_d1.html -> offset 1)
+            let currentOffset = 0;
+            const match = window.location.pathname.match(/_d(\d+)(?:\.html)?(?:$|[?#])/);
+            if (match) {
+                currentOffset = parseInt(match[1], 10);
+            }
+
+            const backBtn = document.getElementById('nav-back-btn');
+            const frontBtn = document.getElementById('nav-front-btn');
+
+            // Previous day link: available starting from day 2 onwards (or when offset < maxBackDays and puzzleNum > 1)
+            if (backBtn) {
+                if (currentOffset + 1 <= maxBackDays && puzzleNum > 1) {
+                    backBtn.href = `${GAME_ID}_d${currentOffset + 1}.html`;
+                    backBtn.classList.remove('hidden');
+                } else {
+                    backBtn.classList.add('hidden');
+                    backBtn.removeAttribute('href');
+                }
+            }
+
+            // Next / Newer day link
+            if (frontBtn) {
+                if (currentOffset > 0) {
+                    frontBtn.href = currentOffset === 1 ? `${GAME_ID}.html` : `${GAME_ID}_d${currentOffset - 1}.html`;
+                    frontBtn.classList.remove('hidden');
+                } else {
+                    frontBtn.classList.add('hidden');
+                    frontBtn.removeAttribute('href');
+                }
+            }
+        }
+
+        function renderMatchHeader() {
+            const isEs = isSpanish();
+
+            // Puzzle badge
+            const badgeEl = document.getElementById('puzzle-badge');
+            if (badgeEl) {
+                badgeEl.textContent = isBackInTime 
+                    ? (isEs ? `PUZZLE #${puzzleNum} — ANTERIOR` : `PUZZLE #${puzzleNum} — ANTERIOR`) 
+                    : `PUZZLE #${puzzleNum}`;
+            }
+
+            // Competition & Match info
+            const compLabel = document.getElementById('competition-label');
+            if (compLabel) compLabel.textContent = (puzzleData.competition_name || 'Historic Match').toUpperCase();
+
+            const roundBadge = document.getElementById('match-round-badge');
+            if (roundBadge) roundBadge.textContent = (puzzleData.round || puzzleData.season || 'Classic').toUpperCase();
+
+            const matchDate = document.getElementById('match-date');
+            if (matchDate) matchDate.textContent = puzzleData.date || '';
+
+            const matchStadium = document.getElementById('match-stadium');
+            if (matchStadium) matchStadium.textContent = puzzleData.stadium || '';
+
+            // Club 1 details
+            const homeName = document.getElementById('home-club-name');
+            if (homeName) homeName.textContent = puzzleData.home_club_name || 'Club 1';
+
+            const homeCrest = document.getElementById('home-club-crest');
+            if (homeCrest) {
+                homeCrest.src = resolveAssetUrl(puzzleData.home_club_crest);
+                homeCrest.onerror = function() {
+                    this.onerror = null;
+                    this.src = resolveAssetUrl('assets/badges/mystery_origin.png');
+                };
+            }
+
+            const homeScore = document.getElementById('home-score');
+            if (homeScore) homeScore.textContent = puzzleData.home_club_score ?? 0;
+
+            const homeForm = document.getElementById('home-formation-badge');
+            if (homeForm) homeForm.textContent = puzzleData.home_club_formation || '4-3-3';
+
+            // Club 2 details
+            const awayName = document.getElementById('away-club-name');
+            if (awayName) awayName.textContent = puzzleData.away_club_name || 'Club 2';
+
+            const awayCrest = document.getElementById('away-club-crest');
+            if (awayCrest) {
+                awayCrest.src = resolveAssetUrl(puzzleData.away_club_crest);
+                awayCrest.onerror = function() {
+                    this.onerror = null;
+                    this.src = resolveAssetUrl('assets/badges/mystery_origin.png');
+                };
+            }
+
+            const awayScore = document.getElementById('away-score');
+            if (awayScore) awayScore.textContent = puzzleData.away_club_score ?? 0;
+
+            const awayForm = document.getElementById('away-formation-badge');
+            if (awayForm) awayForm.textContent = puzzleData.away_club_formation || '4-3-3';
+
+            // Boards Headers
+            const homeBoardTitle = document.getElementById('home-board-title');
+            if (homeBoardTitle) homeBoardTitle.textContent = puzzleData.home_club_name || 'Club 1';
+            const homeBoardCrest = document.getElementById('home-board-crest');
+            if (homeBoardCrest) {
+                homeBoardCrest.src = resolveAssetUrl(puzzleData.home_club_crest);
+                homeBoardCrest.onerror = function() {
+                    this.onerror = null;
+                    this.src = resolveAssetUrl('assets/badges/mystery_origin.png');
+                };
+            }
+
+            const awayBoardTitle = document.getElementById('away-board-title');
+            if (awayBoardTitle) awayBoardTitle.textContent = puzzleData.away_club_name || 'Club 2';
+            const awayBoardCrest = document.getElementById('away-board-crest');
+            if (awayBoardCrest) {
+                awayBoardCrest.src = resolveAssetUrl(puzzleData.away_club_crest);
+                awayBoardCrest.onerror = function() {
+                    this.onerror = null;
+                    this.src = resolveAssetUrl('assets/badges/mystery_origin.png');
+                };
+            }
+        }
+
+        function organizeIntoLines(lineup, formation) {
+            // Group 11 starters into authentic tactical lines based on the match's exact formation
+            const form = (formation || '').toLowerCase();
+
+            function getTacticalDepth(pos) {
+                const p = (pos || '').toLowerCase();
+                if (p.includes('goalkeeper')) return 0;
+                if (p.includes('back')) return 1;
+
+                if (form.includes('3-4-2-1')) {
+                    if (p.includes('attacking midfield') || p.includes('second striker')) return 3;
+                    if (p.includes('forward') || p.includes('winger') || p.includes('striker')) return 4;
+                    return 2; // Midfield 4
+                }
+
+                if (form.includes('4-2-3-1')) {
+                    if (p.includes('defensive') || (p.includes('central') && !p.includes('attacking'))) return 2;
+                    if (p.includes('attacking') || p.includes('winger') || p.includes('left midfield') || p.includes('right midfield')) return 3;
+                    if (p.includes('forward') || p.includes('striker')) return 4;
+                    return 2;
+                }
+
+                if (form.includes('4-3-1-2')) {
+                    if (p.includes('attacking')) return 3;
+                    if (p.includes('forward') || p.includes('striker')) return 4;
+                    return 2;
+                }
+
+                if (form.includes('4-3-3') && form.includes('attacking')) {
+                    if (p.includes('defensive') || p.includes('central')) return 2;
+                    if (p.includes('attacking')) return 3;
+                    if (p.includes('forward') || p.includes('winger') || p.includes('striker')) return 4;
+                    return 2;
+                }
+
+                if (form.includes('4-3-3') && form.includes('defending')) {
+                    if (p.includes('defensive')) return 2;
+                    if (p.includes('central') || p.includes('attacking')) return 3;
+                    if (p.includes('forward') || p.includes('winger') || p.includes('striker')) return 4;
+                    return 2;
+                }
+
+                if (form.includes('4-1-4-1')) {
+                    if (p.includes('defensive')) return 2;
+                    if (p.includes('forward') || p.includes('striker') || p.includes('winger')) return 4;
+                    return 3;
+                }
+
+                if (form.includes('4-4-2') && form.includes('diamond')) {
+                    if (p.includes('defensive')) return 2;
+                    if (p.includes('central') || p.includes('left midfield') || p.includes('right midfield')) return 3;
+                    if (p.includes('attacking')) return 4;
+                    if (p.includes('forward') || p.includes('striker')) return 5;
+                    return 3;
+                }
+
+                // General fallback
+                if (p.includes('defensive')) return 2;
+                if (p.includes('attacking')) return 3;
+                if (p.includes('midfield')) return 2;
+                if (p.includes('winger') || p.includes('forward') || p.includes('striker')) return 4;
+                return 1;
+            }
+
+            function getHorizontalWeight(pos) {
+                const p = (pos || '').toLowerCase();
+                if (p.includes('left-back') || p.includes('left winger') || p.includes('left midfield')) return -10;
+                if (p.includes('left')) return -5;
+                if (p.includes('right-back') || p.includes('right winger') || p.includes('right midfield')) return 10;
+                if (p.includes('right')) return 5;
+                return 0; // Central
+            }
+
+            // Group players into rows by tactical depth
+            const rowMap = new Map();
+            lineup.forEach(p => {
+                const depth = getTacticalDepth(p.position || p.zone);
+                if (!rowMap.has(depth)) rowMap.set(depth, []);
+                rowMap.get(depth).push(p);
+            });
+
+            // Sort rows in ascending depth (0: GK, 1: DEF, 2: MID, 3: AM, 4: FWD, etc.)
+            const sortedDepths = Array.from(rowMap.keys()).sort((a, b) => a - b);
+            const rows = [];
+
+            sortedDepths.forEach(d => {
+                let players = rowMap.get(d);
+                // Sort horizontally from Left to Right
+                players.sort((a, b) => getHorizontalWeight(a.position) - getHorizontalWeight(b.position));
+
+                // If any row exceeds 4 players, split it into balanced sub-rows
+                if (players.length > 4) {
+                    const mid = Math.ceil(players.length / 2);
+                    rows.push({ name: `ROW_${d}_A`, players: players.slice(0, mid) });
+                    rows.push({ name: `ROW_${d}_B`, players: players.slice(mid) });
+                } else {
+                    rows.push({ name: `ROW_${d}`, players: players });
+                }
+            });
+
+            return rows;
+        }
+
+        function renderPitchBoards() {
+            renderTeamPitch('home', puzzleData.home_lineup || [], 'home-pitch-board', puzzleData.home_club_formation);
+            renderTeamPitch('away', puzzleData.away_lineup || [], 'away-pitch-board', puzzleData.away_club_formation);
+            updateCounters();
+        }
+
+        function renderTeamPitch(teamSide, lineup, boardId, formation) {
+            const board = document.getElementById(boardId);
+            if (!board) return;
+            board.innerHTML = '';
+
+            const lines = organizeIntoLines(lineup, formation);
+
+            lines.forEach((line) => {
+                if (line.players.length === 0) return;
+                const rowEl = document.createElement('div');
+                rowEl.className = 'flex items-stretch justify-around gap-1 sm:gap-2 my-1';
+
+                line.players.forEach((p) => {
+                    const slotEl = createPlayerSlotElement(teamSide, p);
+                    rowEl.appendChild(slotEl);
+                });
+
+                board.appendChild(rowEl);
+            });
+        }
+
+        function createPlayerSlotElement(teamSide, p) {
+            const isFound = foundPlayerIds.has(p.player_id);
+            const isMissing = p.is_hidden && !isFound;
+            const isHintRevealed = revealedHints.has(p.player_id);
+            const isNewlySolved = (p.player_id === newlySolvedPlayerId);
+            const slotId = `slot-${teamSide}-${p.player_id}`;
+            const isEs = isSpanish();
+
+            const card = document.createElement('div');
+            card.id = slotId;
+            card.dataset.playerId = p.player_id;
+            card.dataset.team = teamSide;
+            card.dataset.zone = p.zone;
+
+            if (isMissing) {
+                // Missing Player: Displayed in BLANK with position in formation
+                card.className = 'flex-1 min-w-0 max-w-[130px] rounded-lg sm:rounded-xl p-1 sm:p-2 text-center transition-all slot-blank-card flex flex-col justify-between';
+                
+                const hintContent = isHintRevealed ? `
+                    <div class="my-0.5 space-y-0.5 animate-slot-flip min-h-[26px] sm:min-h-[30px] flex flex-col justify-center">
+                        <span class="text-[9px] sm:text-[11px] font-mono text-accent font-bold block line-clamp-1 break-words">
+                            ${p.position || p.zone}
+                        </span>
+                        <span class="text-[8px] sm:text-[10px] font-mono text-white/90 block line-clamp-1 break-words">
+                            ${p.flag || ''} ${p.nationality || ''}
+                        </span>
+                    </div>
+                ` : `
+                    <div class="min-h-[26px] sm:min-h-[30px] flex flex-col items-center justify-center my-0.5">
+                        <div class="w-8 sm:w-12 h-1 bg-white/10 rounded-full mb-1"></div>
+                        <button type="button" class="slot-hint-btn px-1.5 py-0.5 rounded bg-accent/15 border border-accent/30 text-accent text-[8px] sm:text-[9px] font-mono hover:bg-accent/25 transition-all flex items-center justify-center gap-0.5 mx-auto cursor-pointer" onclick="window.revealSlotHint(${p.player_id})" title="${isEs ? 'Mostrar pista de nacionalidad y posición' : 'Reveal nationality & detailed position hint'}">
+                            <span class="material-symbols-outlined text-[10px] sm:text-xs">lightbulb</span>
+                            <span>${isEs ? 'PISTA' : 'HINT'}</span>
+                        </button>
+                    </div>
+                `;
+
+                card.innerHTML = `
+                    <div class="flex items-center justify-between text-[8px] sm:text-[10px] font-mono text-on-surface-variant mb-0.5">
+                        <span class="bg-surface-container-high px-1 py-0.2 rounded text-accent font-bold">${p.zone}</span>
+                        ${p.number ? `<span class="text-white/40">#${p.number}</span>` : ''}
+                    </div>
+                    ${hintContent}
+                    <div class="text-[8px] font-mono text-transparent select-none leading-none">&nbsp;</div>
+                `;
+            } else {
+                // Revealed or Solved Starter: Name displayed clearly with 2-line wrapping
+                card.className = `flex-1 min-w-0 max-w-[130px] rounded-lg sm:rounded-xl p-1 sm:p-2 text-center transition-all flex flex-col justify-between ${
+                    isFound 
+                        ? (isNewlySolved ? 'bg-correct/15 border-2 border-correct/80 slot-revealed-glow animate-slot-flip' : 'bg-correct/15 border-2 border-correct/80 slot-revealed-glow')
+                        : 'bg-surface-container-high border border-white/10'
+                }`;
+
+                card.innerHTML = `
+                    <div class="flex items-center justify-between text-[8px] sm:text-[10px] font-mono text-on-surface-variant mb-0.5">
+                        <span class="px-1 py-0.2 rounded ${isFound ? 'bg-correct/20 text-correct font-bold' : 'bg-white/5 text-white/70'}">${p.zone}</span>
+                        <div class="flex items-center gap-1">
+                            ${p.team_captain ? '<span class="text-amber-400 font-bold text-[8px] sm:text-[9px] bg-amber-400/20 px-0.5 rounded">(C)</span>' : ''}
+                            ${p.number ? `<span class="text-white/60">#${p.number}</span>` : ''}
+                        </div>
+                    </div>
+                    <div class="my-0.5 min-h-[26px] sm:min-h-[30px] flex items-center justify-center">
+                        <span class="text-[9px] sm:text-xs md:text-sm font-title font-bold text-white block line-clamp-2 break-words leading-tight text-center" title="${p.player_name}">
+                            ${p.player_name}
+                        </span>
+                    </div>
+                    <div class="text-[8px] sm:text-[10px] font-mono text-on-surface-variant truncate">
+                        ${p.flag || ''} ${p.nationality || ''}
+                    </div>
+                `;
+            }
+
+            return card;
+        }
+
+        window.revealSlotHint = function(playerId) {
+            if (gameOver) return;
+            revealedHints.add(playerId);
+            if (typeof FootyUI.trackHint === 'function') {
+                FootyUI.trackHint(GAME_ID);
+            }
+            const isEs = isSpanish();
+            const allStarters = (puzzleData.home_lineup || []).concat(puzzleData.away_lineup || []);
+            const p = allStarters.find(x => x.player_id === playerId);
+            if (p) {
+                const hintLabel = isEs ? 'Pista' : 'Hint';
+                FootyUI.toast(`💡 ${hintLabel}: ${p.flag || ''} ${p.nationality || ''} · ${p.position || p.zone}`, 'info');
+            }
+            renderPitchBoards();
+            saveGameProgress();
+        };
+
+        function handleGuessSubmit(selectedPlayer = null) {
+            if (gameOver) return;
+
+            const input = document.getElementById('guess-input');
+            const errEl = document.getElementById('error-message');
+            const rawVal = input ? input.value.trim() : '';
+            const isEs = isSpanish();
+
+            // Ignore empty submission without error
+            if (!rawVal && !selectedPlayer) {
+                return;
+            }
+
+            const playersData = (typeof ALL_PLAYERS !== 'undefined' && Array.isArray(ALL_PLAYERS)) ? ALL_PLAYERS : [];
+            const normRaw = normStr(rawVal);
+            let matchedPlayer = null;
+
+            if (selectedPlayer && typeof selectedPlayer === 'object') {
+                matchedPlayer = selectedPlayer;
+            } else if (rawVal) {
+                matchedPlayer = playersData.find(p => {
+                    const pNameNorm = normStr(p.Name || p.name || '');
+                    if (pNameNorm && pNameNorm === normRaw) return true;
+                    const aliases = Array.isArray(p.Aliases || p.aliases) ? (p.Aliases || p.aliases) : [];
+                    return aliases.some(a => normStr(a) === normRaw);
+                });
+            }
+
+            if (!matchedPlayer) {
+                if (errEl) {
+                    errEl.textContent = isEs 
+                        ? 'Por favor selecciona un futbolista de la lista desplegable.' 
+                        : 'Please select a footballer from the dropdown list.';
+                    errEl.classList.remove('hidden');
+                }
+                const guessBar = document.getElementById('guess-input-container') || input;
+                if (guessBar) {
+                    guessBar.classList.add('animate-shake');
+                    setTimeout(() => guessBar.classList.remove('animate-shake'), 400);
+                }
+                return;
+            }
+            if (errEl) errEl.classList.add('hidden');
+
+            // Reset dropdown and input immediately to prevent double submissions
+            if (dropdown) {
+                dropdown.clearSelection();
+                dropdown.reset();
+            }
+            if (input) input.value = '';
+            const listEl = document.getElementById('autocomplete-list');
+            if (listEl) listEl.classList.add('hidden');
+
+            const guessName = matchedPlayer.Name || matchedPlayer.name || rawVal;
+            const normGuess = normStr(guessName);
+            const allHomeStarters = puzzleData.home_lineup || [];
+            const allAwayStarters = puzzleData.away_lineup || [];
+            const allStarters = [...allHomeStarters, ...allAwayStarters];
+
+            // 1. Check if matches any missing player on Home OR Away
+            const matchedMissing = allStarters.find(p => {
+                if (!p.is_hidden || foundPlayerIds.has(p.player_id)) return false;
+                if (p.player_id === matchedPlayer.player_id || p.player_id === matchedPlayer.id) return true;
+                if (FootyUI.isPlayerMatch && FootyUI.isPlayerMatch(guessName, p.player_name)) return true;
+                const pNorm = normStr(p.autocomplete_name || p.player_name);
+                const pWords = pNorm.split(/\s+/);
+                if (pNorm === normGuess) return true;
+                if (pWords.includes(normGuess)) return true;
+                if (pNorm.length >= 4 && normGuess.length >= 4) {
+                    if (pNorm.includes(normGuess) || normGuess.includes(pNorm)) return true;
+                }
+                return false;
+            });
+
+            if (matchedMissing) {
+                // Correct guess! Flip ONLY this tile
+                foundPlayerIds.add(matchedMissing.player_id);
+                newlySolvedPlayerId = matchedMissing.player_id;
+
+                if (typeof FootyUI.trackGuess === 'function') {
+                    FootyUI.trackGuess(GAME_ID, guessName, true);
+                }
+
+                dropdown.clearSelection();
+                dropdown.reset();
+                if (input) input.value = '';
+
+                // Refresh pitch boards
+                renderPitchBoards();
+                newlySolvedPlayerId = null;
+
+                const remaining = (puzzleData.total_missing || 6) - foundPlayerIds.size;
+                const msg = isEs 
+                    ? `⚽ ¡En el clavo! ¡${matchedMissing.player_name} desbloqueado! (${remaining} restantes)`
+                    : `⚽ Spot on! ${matchedMissing.player_name} unlocked! (${remaining} remaining)`;
+                FootyUI.toast(msg, 'success');
+
+                saveGameProgress();
+
+                // Check Win condition
+                if (foundPlayerIds.size >= (puzzleData.total_missing || 6)) {
+                    endGame(true, 'win');
+                }
+                return;
+            }
+
+            // 2. Check if already solved
+            const alreadyFound = allStarters.find(p => {
+                if (!p.is_hidden || !foundPlayerIds.has(p.player_id)) return false;
+                if (FootyUI.isPlayerMatch && FootyUI.isPlayerMatch(guessName, p.player_name)) return true;
+                const pNorm = normStr(p.autocomplete_name || p.player_name);
+                const pWords = pNorm.split(/\s+/);
+                return pNorm === normGuess || pWords.includes(normGuess) || (normGuess.length >= 4 && pNorm.includes(normGuess));
+            });
+            if (alreadyFound) {
+                FootyUI.toast(isEs ? `¡${alreadyFound.player_name} ya fue resuelto!` : `${alreadyFound.player_name} was already solved!`, 'info');
+                dropdown.clearSelection();
+                dropdown.reset();
+                if (input) input.value = '';
+                return;
+            }
+
+            // 3. Check if already visible in non-missing starters
+            const alreadyRevealed = allStarters.find(p => {
+                if (p.is_hidden) return false;
+                if (FootyUI.isPlayerMatch && FootyUI.isPlayerMatch(guessName, p.player_name)) return true;
+                const pNorm = normStr(p.autocomplete_name || p.player_name);
+                const pWords = pNorm.split(/\s+/);
+                return pNorm === normGuess || pWords.includes(normGuess) || (pNorm.length >= 4 && normGuess.length >= 4 && (pNorm.includes(normGuess) || normGuess.includes(pNorm)));
+            });
+            if (alreadyRevealed) {
+                FootyUI.toast(isEs ? `¡${alreadyRevealed.player_name} ya es visible en la alineación titular!` : `${alreadyRevealed.player_name} is already visible in the starting lineup!`, 'info');
+                dropdown.clearSelection();
+                dropdown.reset();
+                if (input) input.value = '';
+                return;
+            }
+
+            // 4. Check if already guessed wrong
+            const alreadyWrong = Array.from(wrongGuessesSet).some(w => normStr(w) === normGuess);
+            if (alreadyWrong) {
+                FootyUI.toast(isEs ? `¡Ya habías intentado ${guessName}!` : `You already guessed ${guessName}!`, 'info');
+                dropdown.clearSelection();
+                dropdown.reset();
+                if (input) input.value = '';
+                return;
+            }
+
+            // 5. Incorrect guess: player was not in this starting XI
+            livesCtrl.lose();
+            wrongGuessesSet.add(guessName);
+            wrongGuessesCtrl.add(guessName);
+            if (typeof FootyUI.trackGuess === 'function') {
+                FootyUI.trackGuess(GAME_ID, guessName, false);
+            }
+            dropdown.clearSelection();
+            dropdown.reset();
+            if (input) input.value = '';
+
+            FootyUI.toast(isEs ? `❌ ¡${guessName} no fue titular en este partido!` : `❌ ${guessName} was not in this match's starting XI!`, 'error');
+            saveGameProgress();
+        }
+
+        function updateCounters() {
+            const homeLineup = puzzleData.home_lineup || [];
+            const awayLineup = puzzleData.away_lineup || [];
+            const isEs = isSpanish();
+
+            const homeFound = homeLineup.filter(p => p.is_hidden && foundPlayerIds.has(p.player_id)).length;
+            const awayFound = awayLineup.filter(p => p.is_hidden && foundPlayerIds.has(p.player_id)).length;
+            const totalFound = foundPlayerIds.size;
+            const totalMissing = puzzleData.total_missing || 6;
+
+            const progressEl = document.getElementById('progress-counter');
+            if (progressEl) progressEl.textContent = `${totalFound} / ${totalMissing}`;
+
+            const solvedLabel = document.getElementById('solved-label');
+            if (solvedLabel) solvedLabel.textContent = isEs ? 'ACERTADOS' : 'SOLVED';
+
+            const homeFoundBadge = document.getElementById('home-found-badge');
+            if (homeFoundBadge) homeFoundBadge.textContent = `${homeFound}/3 ${isEs ? 'ENCONTRADOS' : 'FOUND'}`;
+
+            const awayFoundBadge = document.getElementById('away-found-badge');
+            if (awayFoundBadge) awayFoundBadge.textContent = `${awayFound}/3 ${isEs ? 'ENCONTRADOS' : 'FOUND'}`;
+
+            const homeMissingCount = document.getElementById('home-board-missing-count');
+            if (homeMissingCount) homeMissingCount.textContent = `${3 - homeFound} ${isEs ? 'FALTAN' : 'MISSING'}`;
+
+            const awayMissingCount = document.getElementById('away-board-missing-count');
+            if (awayMissingCount) awayMissingCount.textContent = `${3 - awayFound} ${isEs ? 'FALTAN' : 'MISSING'}`;
+        }
+
+        function setupHowToPlayModal() {
+            const modalEl = document.getElementById('how-to-play-modal');
+            const openBtn = document.getElementById('how-to-play-btn');
+            const closeBtn1 = document.getElementById('close-how-to-play-btn');
+            const closeBtn2 = document.getElementById('close-how-to-play-btn2');
+
+            if (openBtn && modalEl) openBtn.addEventListener('click', () => modalEl.classList.remove('hidden'));
+            if (closeBtn1 && modalEl) closeBtn1.addEventListener('click', () => modalEl.classList.add('hidden'));
+            if (closeBtn2 && modalEl) closeBtn2.addEventListener('click', () => modalEl.classList.add('hidden'));
+        }
+
+        function revealAllUnsolved() {
+            const allHome = puzzleData.home_lineup || [];
+            const allAway = puzzleData.away_lineup || [];
+
+            [...allHome, ...allAway].forEach(p => {
+                if (p.is_hidden && !foundPlayerIds.has(p.player_id)) {
+                    const slot = document.querySelector(`[data-player-id="${p.player_id}"]`);
+                    if (slot) {
+                        slot.className = 'flex-1 min-w-0 max-w-[130px] rounded-lg sm:rounded-xl p-1 sm:p-2 text-center transition-all bg-error/15 border-2 border-error/70 slot-missed-glow flex flex-col justify-between';
+                        slot.innerHTML = `
+                            <div class="flex items-center justify-between text-[8px] sm:text-[10px] font-mono text-error mb-0.5">
+                                <span class="px-1 py-0.2 rounded bg-error/20 text-error font-bold">${p.zone}</span>
+                                ${p.number ? `<span>#${p.number}</span>` : ''}
+                            </div>
+                            <div class="my-0.5 min-h-[26px] sm:min-h-[30px] flex items-center justify-center">
+                                <span class="text-[9px] sm:text-xs md:text-sm font-title font-bold text-error block line-clamp-2 break-words leading-tight" title="${p.player_name}">
+                                    ${p.player_name}
+                                </span>
+                            </div>
+                            <div class="text-[8px] sm:text-[10px] font-mono text-error/80 truncate">
+                                ${p.flag || ''} ${p.nationality || ''}
+                            </div>
+                        `;
+                    }
+                }
+            });
+        }
+
+        function showResultModal(won, outcome = 'win', isRestore = false) {
+            const score = foundPlayerIds.size;
+            const maxScore = puzzleData.total_missing || 6;
+            const isFullWin = won || (score >= maxScore);
+            const isPartial = !isFullWin && (outcome === 'partial' || score >= Math.ceil(maxScore / 2));
+            const stats = storage.getStats();
+            const isEs = isSpanish();
+
+            const bitLinks = isBackInTime ? [] : FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
+            
+            let title = isFullWin 
+                ? (isEs ? '¡LÍNEAS COMPLETAS!' : 'LINEUPS COMPLETED!') 
+                : (isPartial 
+                    ? (isEs ? '¡BUEN INTENTO!' : 'SOLID EFFORT!') 
+                    : (outcome === 'giveup' ? (isEs ? 'RENDIDO' : 'SURRENDERED') : (isEs ? 'FIN DEL JUEGO' : 'GAME OVER')));
+
+            let msg = isFullWin 
+                ? (isEs 
+                    ? `¡Sensacional! ¡Identificaste los 6 titulares que faltaban de ${puzzleData.clash_name}!` 
+                    : `Sensational! You identified all 6 missing starters from ${puzzleData.clash_name}!`)
+                : (isPartial
+                    ? (isEs
+                        ? `¡Buen esfuerzo! Encontraste ${score} de ${maxScore} titulares en este clásico encuentro.`
+                        : `Solid effort! You found ${score} of ${maxScore} missing starters in this classic encounter.`)
+                    : (isEs 
+                        ? `Encontraste ${score} de ${maxScore} titulares de este clásico encuentro.` 
+                        : `You found ${score} of ${maxScore} missing starters from this classic encounter.`));
+
+            modal.show({
+                isRestore:       isRestore,
+                won:             isFullWin,
+                isPartial:       isPartial,
+                outcome:         isFullWin ? 'win' : (isPartial ? 'partial' : outcome),
+                title:           title,
+                message:         msg,
+                score:           score,
+                maxScore:        maxScore,
+                streak:          stats.streak || 0,
+                bestStreak:      stats.bestStreak || 0,
+                extraText:       `${puzzleData.clash_name} (${puzzleData.season})`,
+                backInTimeLinks: bitLinks
+            });
+
+            if (bitLinks.length) {
+                document.getElementById('bit-wrapper')?.classList.remove('hidden');
+            }
+
+            const shareBtn = document.getElementById('modal-share-btn');
+            if (shareBtn) {
+                shareBtn.onclick = () => {
+                    const homeMissing = (puzzleData.home_lineup || []).filter(p => p.is_hidden);
+                    const awayMissing = (puzzleData.away_lineup || []).filter(p => p.is_hidden);
+
+                    const homeGrid = homeMissing.map(p => foundPlayerIds.has(p.player_id) ? '🟩' : '🟥').join('');
+                    const awayGrid = awayMissing.map(p => foundPlayerIds.has(p.player_id) ? '🟩' : '🟥').join('');
+
+                    const shareText = [
+                        `⚽ Playmaker — Lin'em Up #${puzzleNum}`,
+                        `🏆 ${puzzleData.clash_name} (${puzzleData.season})`,
+                        `🛡️ ${puzzleData.home_club_name}: ${homeGrid}`,
+                        `⚔️ ${puzzleData.away_club_name}: ${awayGrid}`,
+                        `✅ ${score}/${maxScore} starters solved · ❤️ ${livesCtrl.get()} lives left`,
+                        window.location.href
+                    ].join('\n');
+
+                    navigator.clipboard.writeText(shareText).then(() => {
+                        FootyUI.toast(isEs ? '¡Resultado copiado al portapapeles! 📋' : 'Copied result to clipboard! 📋', 'success');
+                    }).catch(() => {
+                        FootyUI.toast(isEs ? '¡Compartido!' : 'Shared!', 'info');
+                    });
+                };
+            }
+        }
+
+        function endGame(won, outcome = 'win') {
+            if (gameOver) return;
+            gameOver = true;
+
+            // Hide input panel and surrender button
+            const guessPanel = document.getElementById('fa-guess-panel');
+            if (guessPanel) guessPanel.classList.add('hidden');
+            const giveUpBtn = document.getElementById('give-up-btn');
+            if (giveUpBtn) giveUpBtn.classList.add('hidden');
+
+            const score = foundPlayerIds.size;
+            const maxScore = puzzleData.total_missing || 6;
+            const isFullWin = won || (score >= maxScore);
+            const isPartial = !isFullWin && (score >= Math.ceil(maxScore / 2));
+            const finalOutcome = isFullWin ? 'win' : (isPartial ? 'partial' : outcome);
+
+            // Show Game Over Summary Banner
+            const isEs = isSpanish();
+            const banner = document.getElementById('game-over-banner');
+            if (banner) banner.classList.remove('hidden');
+            const headline = document.getElementById('game-over-headline');
+            if (headline) {
+                headline.textContent = isFullWin 
+                    ? (isEs ? '¡LÍNEAS COMPLETAS!' : 'LINEUPS COMPLETED!') 
+                    : (isPartial 
+                        ? (isEs ? '¡BUEN INTENTO!' : 'SOLID EFFORT!') 
+                        : (isEs ? 'PARTIDO FINALIZADO' : 'MATCH COMPLETED'));
+            }
+
+            // Blur input to dismiss mobile keyboard
+            const input = document.getElementById('guess-input');
+            if (input) input.blur();
+
+            // Reveal unrevealed answers in red
+            revealAllUnsolved();
+
+            // Record in storage
+            storage.recordResult(puzzleNum, isFullWin, score, maxScore, isBackInTime, finalOutcome);
+
+            // Track Game End Event
+            if (typeof FootyUI.trackGameEnd === 'function') {
+                FootyUI.trackGameEnd(GAME_ID, isFullWin, score, maxScore, finalOutcome);
+            }
+
+            // Clear in-progress state
+            storage.clearInProgress(puzzleNum, isBackInTime);
+            try {
+                localStorage.removeItem(`footy_v2_${GAME_ID}_progress_${puzzleNum}`);
+            } catch(e) {}
+
+            showResultModal(isFullWin, finalOutcome);
+        }
+
+        function saveGameProgress() {
+            if (gameOver || isBackInTime) return;
+            const state = {
+                found: Array.from(foundPlayerIds),
+                wrong: Array.from(wrongGuessesSet),
+                hints: Array.from(revealedHints),
+                lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES
+            };
+            try {
+                localStorage.setItem(`footy_v2_${GAME_ID}_progress_${puzzleNum}`, JSON.stringify(state));
+            } catch(e) {}
+            storage.saveInProgress(puzzleNum, state, isBackInTime);
+        }
+
+        function checkAlreadyPlayed() {
+            const result = storage.getPuzzleResult(puzzleNum, isBackInTime);
+            if (!result) return false;
+
+            gameOver = true;
+            (puzzleData.home_lineup || []).concat(puzzleData.away_lineup || []).forEach(p => {
+                if (p.is_hidden) foundPlayerIds.add(p.player_id);
+            });
+            renderPitchBoards();
+
+            // Hide guess panel and give up button
+            const guessPanel = document.getElementById('fa-guess-panel');
+            if (guessPanel) guessPanel.classList.add('hidden');
+            const giveUpBtn = document.getElementById('give-up-btn');
+            if (giveUpBtn) giveUpBtn.classList.add('hidden');
+
+            const isEs = isSpanish();
+            const score = result.score !== undefined ? result.score : foundPlayerIds.size;
+            const maxScore = result.maxScore || 6;
+            const isFullWin = Boolean(result.won);
+            const isPartial = !isFullWin && (result.outcome === 'partial' || score >= Math.ceil(maxScore / 2));
+            const outcome = isFullWin ? 'win' : (isPartial ? 'partial' : (result.outcome || 'loss'));
+
+            const banner = document.getElementById('game-over-banner');
+            if (banner) banner.classList.remove('hidden');
+            const headline = document.getElementById('game-over-headline');
+            if (headline) {
+                headline.textContent = isFullWin 
+                    ? (isEs ? '¡LÍNEAS COMPLETAS!' : 'LINEUPS COMPLETED!') 
+                    : (isPartial 
+                        ? (isEs ? '¡BUEN INTENTO!' : 'SOLID EFFORT!') 
+                        : (isEs ? 'PARTIDO FINALIZADO' : 'MATCH COMPLETED'));
+            }
+
+            revealAllUnsolved();
+            showResultModal(isFullWin, outcome, true);
+            return true;
+        }
+
+        function restoreInProgressState() {
+            let saved = null;
+            try {
+                const raw = localStorage.getItem(`footy_v2_${GAME_ID}_progress_${puzzleNum}`);
+                if (raw) saved = JSON.parse(raw);
+            } catch(e) {}
+            if (!saved) {
+                saved = storage.getInProgress(puzzleNum, isBackInTime);
+            }
+
+            if (saved && typeof saved === 'object') {
+                if (Array.isArray(saved.found)) {
+                    saved.found.forEach(id => foundPlayerIds.add(id));
+                }
+                if (Array.isArray(saved.wrong)) {
+                    saved.wrong.forEach(w => {
+                        wrongGuessesSet.add(w);
+                        wrongGuessesCtrl.add(w);
+                    });
+                }
+                if (Array.isArray(saved.hints)) {
+                    saved.hints.forEach(id => revealedHints.add(id));
+                }
+                if (typeof saved.lives === 'number' && livesCtrl) {
+                    livesCtrl.set(saved.lives);
+                }
+                renderPitchBoards();
+
+                // If saved progress completed the match or expended lives
+                if (foundPlayerIds.size >= (puzzleData.total_missing || 6)) {
+                    endGame(true, 'win');
+                } else if (livesCtrl.isDead()) {
+                    endGame(false, 'loss');
+                }
+            }
+        }
+
+        function saveGameProgress() {
+            if (gameOver || isBackInTime) return;
+            const state = {
+                found: Array.from(foundPlayerIds),
+                wrong: Array.from(wrongGuessesSet),
+                hints: Array.from(revealedHints),
+                lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES
+            };
+            try {
+                localStorage.setItem(`footy_v2_${GAME_ID}_progress_${puzzleNum}`, JSON.stringify(state));
+            } catch(e) {}
+            storage.saveInProgress(puzzleNum, state, isBackInTime);
+        }
+
+        function checkAlreadyPlayed() {
+            const result = storage.getPuzzleResult(puzzleNum, isBackInTime);
+            if (!result) return false;
+
+            gameOver = true;
+            (puzzleData.home_lineup || []).concat(puzzleData.away_lineup || []).forEach(p => {
+                if (p.is_hidden) foundPlayerIds.add(p.player_id);
+            });
+            renderPitchBoards();
+
+            // Hide guess panel and give up button
+            const guessPanel = document.getElementById('fa-guess-panel');
+            if (guessPanel) guessPanel.classList.add('hidden');
+            const giveUpBtn = document.getElementById('give-up-btn');
+            if (giveUpBtn) giveUpBtn.classList.add('hidden');
+
+            const banner = document.getElementById('game-over-banner');
+            if (banner) banner.classList.remove('hidden');
+            const headline = document.getElementById('game-over-headline');
+            if (headline) headline.textContent = result.won ? 'LINEUPS COMPLETED!' : 'MATCH COMPLETED';
+
+            revealAllUnsolved();
+            showResultModal(result.won, result.outcome || (result.won ? 'win' : 'loss'), true);
+            return true;
+        }
+
+        function restoreInProgressState() {
+            let saved = null;
+            try {
+                const raw = localStorage.getItem(`footy_v2_${GAME_ID}_progress_${puzzleNum}`);
+                if (raw) saved = JSON.parse(raw);
+            } catch(e) {}
+            if (!saved) {
+                saved = storage.getInProgress(puzzleNum, isBackInTime);
+            }
+
+            if (saved && typeof saved === 'object') {
+                if (Array.isArray(saved.found)) {
+                    saved.found.forEach(id => foundPlayerIds.add(id));
+                }
+                if (Array.isArray(saved.wrong)) {
+                    saved.wrong.forEach(w => {
+                        wrongGuessesSet.add(w);
+                        wrongGuessesCtrl.add(w);
+                    });
+                }
+                if (Array.isArray(saved.hints)) {
+                    saved.hints.forEach(id => revealedHints.add(id));
+                }
+                if (typeof saved.lives === 'number' && livesCtrl) {
+                    livesCtrl.set(saved.lives);
+                }
+                renderPitchBoards();
+
+                // If saved progress completed the match or expended lives
+                if (foundPlayerIds.size >= (puzzleData.total_missing || 6)) {
+                    endGame(true, 'win');
+                } else if (livesCtrl.isDead()) {
+                    endGame(false, 'loss');
+                }
+            }
+        }
+    </script>
+</body>
+</html>
