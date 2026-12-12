@@ -257,7 +257,7 @@
     <!-- Header (Matching standard Playmaker pattern) -->
     <header class="fixed top-0 w-full z-50 bg-background/80 backdrop-blur-xl border-b border-white/5 h-16 flex items-center justify-between px-4 sm:px-6 shadow-xl">
         <a href="../index.html" class="text-on-surface-variant hover:text-accent transition-colors flex items-center gap-3" aria-label="Back to game lobby">
-            <span class="material-symbols-outlined text-xl sm:text-2xl">arrow_back</span>
+            <span class="material-symbols-outlined text-xl sm:text-2xl" aria-hidden="true">arrow_back</span>
             <img src="../assets/playmaker_header_logo.png" alt="PLAYMAKER" class="h-7 md:h-8 w-auto object-contain" />
         </a>
         <div id="lang-switcher" class="flex items-center bg-white/5 border border-white/10 rounded-lg p-0.5 font-mono text-xs select-none mr-1">
@@ -267,7 +267,7 @@
         </div>
         <div class="flex items-center gap-2 text-on-surface-variant">
             <button id="how-to-play-btn" class="text-on-surface-variant hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5 cursor-pointer" aria-label="How to play instructions" title="How to play">
-                <span class="material-symbols-outlined text-xl">help_outline</span>
+                <span class="material-symbols-outlined text-xl" aria-hidden="true">help_outline</span>
             </button>
             <a href="https://www.instagram.com/playmaker.best1" target="_blank" rel="noopener noreferrer" class="hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5" aria-label="Playmaker on Instagram" title="Instagram">
                 <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/></svg>
@@ -292,13 +292,13 @@
                 </h1>
                 <div class="flex items-center gap-1.5 sm:gap-2">
                     <a id="nav-back-btn" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center cursor-pointer gap-1 px-2.5 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" title="Play previous puzzle (back in time)">
-                        <span class="material-symbols-outlined text-base">chevron_left</span>
+                        <span class="material-symbols-outlined text-base" aria-hidden="true">chevron_left</span>
                         <span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline">Prev</span>
                     </a>
                     <span id="puzzle-badge" class="font-mono text-xs font-bold uppercase tracking-wider bg-white/5 border border-white/10 px-3 py-1 rounded-lg cursor-help text-on-background" title="Daily puzzle number. Use arrows to play past puzzles!">PUZZLE #0</span>
                     <a id="nav-front-btn" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center cursor-pointer gap-1 px-2.5 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" title="Play newer/today's puzzle">
                         <span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline">Next</span>
-                        <span class="material-symbols-outlined text-base">chevron_right</span>
+                        <span class="material-symbols-outlined text-base" aria-hidden="true">chevron_right</span>
                     </a>
                 </div>
             </div>
@@ -313,7 +313,7 @@
         <!-- Game Note Bar (injected by compiler via GAME_NOTE) -->
         <div id="game-note-bar" class="hidden max-w-xl mx-auto">
             <div class="flex items-center gap-2 px-4 py-2.5 bg-white/[0.03] border border-white/8 rounded-xl text-[11px] font-mono text-on-surface-variant/70">
-                <span class="material-symbols-outlined shrink-0" style="font-size:14px">info</span>
+                <span class="material-symbols-outlined shrink-0" style="font-size:14px" aria-hidden="true">info</span>
                 <span id="game-note-text"></span>
             </div>
         </div>
@@ -323,14 +323,14 @@
             <div id="fa-lives-bar" class="flex items-center justify-between">
                 <div class="flex items-center gap-3">
                     <div class="flex items-center gap-1.5 text-error" data-fa-heart>
-                        <span class="material-symbols-outlined fill-current text-lg" id="fa-heart-icon">favorite</span>
+                        <span class="material-symbols-outlined fill-current text-lg" id="fa-heart-icon" aria-hidden="true">favorite</span>
                         <span class="font-mono text-xs sm:text-sm font-bold uppercase tracking-wider">Lives:&nbsp;<span id="lives-counter">5</span></span>
                     </div>
                     <button id="add-life-btn" class="hidden flex items-center gap-1 px-2.5 py-1 bg-error/15 border border-error/30 text-error hover:bg-error/25 hover:border-error/50 rounded-lg text-xs font-bold uppercase tracking-wider transition-all">
-                        <span class="material-symbols-outlined text-xs">add_circle</span> +1 Life
+                        <span class="material-symbols-outlined text-xs" aria-hidden="true">add_circle</span> +1 Life
                     </button>
                     <button id="give-up-btn" class="flex items-center gap-1 px-2.5 py-1 bg-white/5 border border-white/10 text-on-surface-variant hover:bg-white/10 hover:text-white rounded-lg text-xs font-bold uppercase tracking-wider transition-all">
-                        <span class="material-symbols-outlined text-xs">flag</span> Give Up
+                        <span class="material-symbols-outlined text-xs" aria-hidden="true">flag</span> Give Up
                     </button>
                 </div>
                 <div class="text-accent font-mono text-xs sm:text-sm font-bold uppercase tracking-wider">
@@ -344,7 +344,7 @@
             <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-48 h-48 bg-accent/10 rounded-full blur-3xl pointer-events-none"></div>
             <div class="relative z-10 flex flex-col items-center gap-2">
                 <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-accent/10 border border-accent/30 text-accent font-mono text-xs uppercase font-bold tracking-widest shadow-lg">
-                    <span class="material-symbols-outlined text-sm">star</span>
+                    <span class="material-symbols-outlined text-sm" aria-hidden="true">star</span>
                     <span>Mystery Player of the Day</span>
                 </div>
                 <h3 id="player-name-display" class="font-headline text-3xl sm:text-4xl text-on-background uppercase italic tracking-wide py-1">
@@ -356,12 +356,12 @@
                     <!-- Nationality Hint -->
                     <div id="hint-nat-container">
                         <button id="hint-nat-btn" type="button" class="px-3 py-1.5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 hover:border-accent/40 text-on-surface-variant hover:text-accent font-mono text-xs transition-all flex items-center gap-1.5 active:scale-95 cursor-pointer" title="Reveal player nationality">
-                            <span class="material-symbols-outlined text-xs text-accent">public</span>
+                            <span class="material-symbols-outlined text-xs text-accent" aria-hidden="true">public</span>
                             <span>Hint: Nationality</span>
-                            <span class="material-symbols-outlined text-xs opacity-50">visibility</span>
+                            <span class="material-symbols-outlined text-xs opacity-50" aria-hidden="true">visibility</span>
                         </button>
                         <span id="player-nat-badge" class="hidden font-mono text-xs bg-accent/10 border border-accent/30 text-accent px-3 py-1.5 rounded-xl flex items-center gap-1.5 font-bold animate-fadeIn">
-                            <span class="material-symbols-outlined text-xs">public</span>
+                            <span class="material-symbols-outlined text-xs" aria-hidden="true">public</span>
                             <span id="mystery-nat-text">...</span>
                         </span>
                     </div>
@@ -369,19 +369,19 @@
                     <!-- Position Hint -->
                     <div id="hint-pos-container">
                         <button id="hint-pos-btn" type="button" class="px-3 py-1.5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 hover:border-accent/40 text-on-surface-variant hover:text-accent font-mono text-xs transition-all flex items-center gap-1.5 active:scale-95 cursor-pointer" title="Reveal player position">
-                            <span class="material-symbols-outlined text-xs text-accent">sports_soccer</span>
+                            <span class="material-symbols-outlined text-xs text-accent" aria-hidden="true">sports_soccer</span>
                             <span>Hint: Position</span>
-                            <span class="material-symbols-outlined text-xs opacity-50">visibility</span>
+                            <span class="material-symbols-outlined text-xs opacity-50" aria-hidden="true">visibility</span>
                         </button>
                         <span id="player-pos-badge" class="hidden font-mono text-xs bg-accent/10 border border-accent/30 text-accent px-3 py-1.5 rounded-xl flex items-center gap-1.5 font-bold animate-fadeIn">
-                            <span class="material-symbols-outlined text-xs">sports_soccer</span>
+                            <span class="material-symbols-outlined text-xs" aria-hidden="true">sports_soccer</span>
                             <span id="mystery-pos-text">...</span>
                         </span>
                     </div>
                 </div>
 
                 <div class="mt-2 pt-2 border-t border-white/5 text-xs text-on-surface-variant/80 flex items-center gap-1.5 justify-center">
-                    <span class="material-symbols-outlined text-amber-400 text-sm star-anim">stars</span>
+                    <span class="material-symbols-outlined text-amber-400 text-sm star-anim" aria-hidden="true">stars</span>
                     <span><strong class="text-amber-400 font-bold uppercase tracking-wider">Instant Win:</strong> Guess this mystery player at <em>any</em> stage to win instantly!</span>
                 </div>
             </div>
@@ -413,7 +413,7 @@
                     GUESS
                 </button>
                 <button id="skip-step-btn" class="h-12 px-3 sm:px-4 bg-white/5 border border-white/10 text-on-surface-variant hover:bg-white/10 hover:text-white rounded-xl transition-all flex items-center gap-1 shrink-0 font-mono text-xs uppercase tracking-wider" title="Skip this step if stuck">
-                    <span class="material-symbols-outlined text-base">fast_forward</span>
+                    <span class="material-symbols-outlined text-base" aria-hidden="true">fast_forward</span>
                     <span class="hidden sm:inline">Skip</span>
                 </button>
             </div>
@@ -426,7 +426,7 @@
         <section class="space-y-2">
             <div class="flex items-center justify-between px-1">
                 <h3 class="font-title text-xs sm:text-sm font-bold uppercase tracking-widest text-on-surface-variant flex items-center gap-1.5">
-                    <span class="material-symbols-outlined text-accent text-base">link</span>
+                    <span class="material-symbols-outlined text-accent text-base" aria-hidden="true">link</span>
                     <span>Career Chain Progression</span>
                 </h3>
                 <span class="text-[11px] font-mono text-on-surface-variant/60">No Repeat Guesses</span>
@@ -462,7 +462,7 @@
                     </p>
                 </div>
                 <button id="reopen-modal-btn" class="self-start sm:self-auto px-4 py-2 rounded-xl bg-accent text-black font-headline text-sm uppercase italic hover:brightness-110 active:scale-95 transition-all flex items-center gap-1.5 shadow-lg shadow-accent/10 cursor-pointer">
-                    <span class="material-symbols-outlined text-base">emoji_events</span>
+                    <span class="material-symbols-outlined text-base" aria-hidden="true">emoji_events</span>
                     <span>View Results</span>
                 </button>
             </div>
@@ -470,7 +470,7 @@
             <!-- Revealed Mystery Player Card -->
             <div class="bg-surface/80 border border-accent/30 rounded-2xl p-4 sm:p-5 flex items-center gap-4 relative overflow-hidden shadow-xl">
                 <div class="w-14 h-14 rounded-2xl bg-accent/15 border border-accent/30 flex items-center justify-center text-accent shrink-0 shadow-inner">
-                    <span class="material-symbols-outlined text-3xl">sports_soccer</span>
+                    <span class="material-symbols-outlined text-3xl" aria-hidden="true">sports_soccer</span>
                 </div>
                 <div class="min-w-0">
                     <div class="text-[10px] font-mono uppercase tracking-widest text-accent font-bold">MYSTERY PLAYER OF THE DAY</div>
@@ -488,7 +488,7 @@
             <div class="space-y-3 pt-1">
                 <div class="flex items-center justify-between px-1">
                     <h4 class="font-title text-xs sm:text-sm font-bold uppercase tracking-widest text-on-surface-variant flex items-center gap-1.5">
-                        <span class="material-symbols-outlined text-base text-accent">rule</span>
+                        <span class="material-symbols-outlined text-base text-accent" aria-hidden="true">rule</span>
                         <span>Step-by-Step Breakdown</span>
                     </h4>
                     <span class="text-[11px] font-mono text-on-surface-variant/50">Click any step to view valid answers</span>
@@ -502,12 +502,12 @@
     </main>
 
     <!-- How To Play Modal -->
-    <div id="how-to-play-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+    <div id="how-to-play-modal" role="dialog" aria-modal="true" aria-labelledby="how-to-play-title" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 hidden">
         <div class="bg-surface border border-white/10 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl relative">
             <button id="close-how-to-play-btn" class="absolute top-4 right-4 text-on-surface-variant hover:text-on-background transition-colors cursor-pointer" aria-label="Close how to play modal">
-                <span class="material-symbols-outlined text-xl">close</span>
+                <span class="material-symbols-outlined text-xl" aria-hidden="true">close</span>
             </button>
-            <h3 class="font-headline text-2xl text-accent uppercase italic tracking-wide">HOW TO PLAY</h3>
+            <h3 id="how-to-play-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide">HOW TO PLAY</h3>
             <div class="space-y-3 text-sm text-on-surface-variant leading-relaxed font-body">
                 <p><strong class="text-on-background font-title">Goal:</strong> Unmask the mystery <strong class="text-on-background font-title">Player of the Day</strong> by identifying footballers across an expanding chain of career clubs.</p>
                 <p><strong class="text-on-background font-title">1. Chain Progression:</strong> Start with 1 club. Each step adds another club to the chain—name any player who represented all active clubs in the chain to advance.</p>
@@ -524,15 +524,15 @@
     </div>
 
     <!-- End Game Result Modal (Matching Transfer Destination / Club Connect pattern with Giphy) -->
-    <div id="result-modal" class="fixed inset-0 bg-black/90 backdrop-blur-md flex flex-col items-center justify-start sm:justify-center p-3 sm:p-6 py-6 z-50 overflow-y-auto hidden">
+    <div id="result-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" class="fixed inset-0 bg-black/90 backdrop-blur-md flex flex-col items-center justify-start sm:justify-center p-3 sm:p-6 py-6 z-50 overflow-y-auto hidden">
         <div class="fa-modal-card bg-surface border border-accent/20 w-full max-w-md rounded-3xl p-5 sm:p-7 text-center space-y-4 sm:space-y-5 shadow-2xl relative max-h-[85vh] sm:max-h-[90vh] overflow-y-auto my-auto">
             <div class="absolute -top-10 -left-10 w-40 h-40 bg-accent/5 rounded-full blur-3xl pointer-events-none"></div>
 
             <button id="modal-close-btn" class="sticky top-0 float-right -mr-1 -mt-1 text-on-surface-variant hover:text-white transition-colors bg-black/40 hover:bg-black/80 rounded-full p-1.5 z-30 backdrop-blur-sm" aria-label="Close modal">
-                <span class="material-symbols-outlined text-xl block">close</span>
+                <span class="material-symbols-outlined text-xl block" aria-hidden="true">close</span>
             </button>
 
-            <span id="modal-icon" class="material-symbols-outlined text-5xl sm:text-6xl text-accent">emoji_events</span>
+            <span id="modal-icon" class="material-symbols-outlined text-5xl sm:text-6xl text-accent" aria-hidden="true">emoji_events</span>
 
             <div class="space-y-1 sm:space-y-2">
                 <h3 id="modal-title" class="font-headline text-3xl sm:text-4xl text-accent uppercase italic tracking-wide">COMPLETED</h3>
@@ -575,7 +575,7 @@
             <!-- Action Buttons -->
             <div class="flex gap-3 pt-1">
                 <button id="modal-share-btn" class="flex-1 py-3 bg-accent text-black font-headline text-base sm:text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-2">
-                    <span class="material-symbols-outlined text-md">share</span> SHARE
+                    <span class="material-symbols-outlined text-md" aria-hidden="true">share</span> SHARE
                 </button>
                 <button id="modal-close-btn2" class="flex-1 py-3 bg-surface-container-high border border-white/10 text-white font-headline text-base sm:text-lg uppercase italic rounded-xl hover:bg-surface-container-highest transition-all">
                     CLOSE
@@ -895,7 +895,11 @@
 
             // Reopen Modal from summary
             document.getElementById('reopen-modal-btn').addEventListener('click', () => {
-                document.getElementById('result-modal').classList.remove('hidden');
+                const modalEl = document.getElementById('result-modal');
+                modalEl.classList.remove('hidden');
+                if (typeof FootyUI !== 'undefined' && FootyUI.FootyDialog) {
+                    FootyUI.FootyDialog.open(modalEl, { labelledBy: 'modal-title', onRequestClose: () => modal.hide() });
+                }
             });
         }
 
@@ -1151,14 +1155,14 @@
                         if (isNewest) {
                             return `
                                 <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-accent/15 border border-accent/40 text-xs font-title font-bold text-accent shadow-sm">
-                                    <span class="material-symbols-outlined text-xs text-accent">add_circle</span>
+                                    <span class="material-symbols-outlined text-xs text-accent" aria-hidden="true">add_circle</span>
                                     <span>${c}</span>
                                 </span>
                             `;
                         }
                         return `
                             <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-xs font-title font-bold text-on-background shadow-sm">
-                                <span class="material-symbols-outlined text-xs text-accent/70">${iconName}</span>
+                                <span class="material-symbols-outlined text-xs text-accent/70" aria-hidden="true">${iconName}</span>
                                 <span>${c}</span>
                             </span>
                         `;
@@ -1169,7 +1173,7 @@
                             <div class="flex items-center justify-between gap-3">
                                 <div class="flex items-center gap-2.5 min-w-0">
                                     <div class="w-8 h-8 rounded-xl bg-accent/15 border border-accent/40 flex items-center justify-center shrink-0 text-accent">
-                                        <span class="material-symbols-outlined text-sm animate-pulse">radio_button_checked</span>
+                                        <span class="material-symbols-outlined text-sm animate-pulse" aria-hidden="true">radio_button_checked</span>
                                     </div>
                                     <div class="flex items-center gap-2 flex-wrap">
                                         <span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase border bg-accent/10 text-accent border-accent/30 shrink-0">
@@ -1187,7 +1191,7 @@
 
                             <div class="pt-2 border-t border-white/5">
                                 <div class="text-[10px] uppercase font-mono tracking-wider text-on-surface-variant/80 mb-1.5 flex items-center gap-1">
-                                    <span class="material-symbols-outlined text-xs text-accent">link</span>
+                                    <span class="material-symbols-outlined text-xs text-accent" aria-hidden="true">link</span>
                                     <span>Must have played for all ${step.active_clubs.length} clubs / teams:</span>
                                 </div>
                                 <div class="flex flex-wrap items-center gap-1.5">
@@ -1199,18 +1203,18 @@
                 } else if (isPast) {
                     // Past Completed Step (Solved, Skipped, or Instant Win)
                     let borderClass = 'border-correct/40 bg-correct/[0.03]';
-                    let iconHtml    = `<span class="material-symbols-outlined text-correct text-sm">check_circle</span>`;
+                    let iconHtml    = `<span class="material-symbols-outlined text-correct text-sm" aria-hidden="true">check_circle</span>`;
                     let badgeClass  = 'bg-correct/10 text-correct border-correct/30';
                     let badgeText   = 'SOLVED';
 
                     if (isInstant) {
                         borderClass = 'border-amber-400/50 bg-amber-500/[0.04]';
-                        iconHtml    = `<span class="material-symbols-outlined text-amber-400 text-sm">stars</span>`;
+                        iconHtml    = `<span class="material-symbols-outlined text-amber-400 text-sm" aria-hidden="true">stars</span>`;
                         badgeClass  = 'bg-amber-400/10 text-amber-400 border-amber-400/30';
                         badgeText   = 'INSTANT WIN ⭐️';
                     } else if (isSkipped) {
                         borderClass = 'border-amber-500/30 bg-amber-500/[0.02]';
-                        iconHtml    = `<span class="material-symbols-outlined text-amber-400 text-sm">fast_forward</span>`;
+                        iconHtml    = `<span class="material-symbols-outlined text-amber-400 text-sm" aria-hidden="true">fast_forward</span>`;
                         badgeClass  = 'bg-amber-500/10 text-amber-400 border-amber-500/30';
                         badgeText   = 'SKIPPED';
                     }
@@ -1263,7 +1267,7 @@
                         <div class="flex items-center justify-between gap-3">
                             <div class="flex items-center gap-3 min-w-0">
                                 <div class="w-8 h-8 rounded-xl bg-surface-container-low border border-white/5 flex items-center justify-center shrink-0 text-on-surface-variant/40">
-                                    <span class="material-symbols-outlined text-sm">lock</span>
+                                    <span class="material-symbols-outlined text-sm" aria-hidden="true">lock</span>
                                 </div>
                                 <div class="min-w-0">
                                     <div class="font-mono text-xs uppercase tracking-wider text-on-surface-variant/60 font-bold">
@@ -1306,7 +1310,7 @@
                     ? 'bg-accent/15 border-accent text-accent'
                     : 'bg-surface-container-high border-white/10 text-on-background'
                 }`;
-                tag.innerHTML = `<span class="material-symbols-outlined text-xs">${iconName}</span>${club}`;
+                tag.innerHTML = `<span class="material-symbols-outlined text-xs" aria-hidden="true">${iconName}</span>${club}`;
                 tagsContainer.appendChild(tag);
             });
         }
@@ -1687,7 +1691,7 @@
                     <details class="group cursor-pointer">
                         <summary class="text-xs font-mono text-on-surface-variant hover:text-accent cursor-pointer flex items-center justify-between py-1 transition-colors select-none">
                             <span class="font-medium">Show all ${validList.length} valid footballers</span>
-                            <span class="material-symbols-outlined text-sm transition-transform group-open:rotate-180">expand_more</span>
+                            <span class="material-symbols-outlined text-sm transition-transform group-open:rotate-180" aria-hidden="true">expand_more</span>
                         </summary>
                         <div class="details-content mt-3 pt-3 border-t border-white/5 flex flex-wrap gap-1.5">
                             ${badgesHtml}

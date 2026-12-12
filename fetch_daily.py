@@ -602,6 +602,8 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time):
         # Accessibility & Button titles
         ('aria-label="How to play instructions"', 'aria-label="Instrucciones de cómo jugar"'),
         ('title="How to play"', 'title="Cómo jugar"'),
+        ('aria-label="Reveal this step (costs 1 life)"', 'aria-label="Revelar este paso (cuesta 1 vida)"'),
+        ('title="Reveal this step (costs 1 life)"', 'title="Revelar este paso (cuesta 1 vida)"'),
         ('aria-label="Close how to play modal"', 'aria-label="Cerrar ventana de cómo jugar"'),
         ('aria-label="Close how to play"', 'aria-label="Cerrar cómo jugar"'),
         ('aria-label="Back to game lobby"', 'aria-label="Volver al lobby de juegos"'),
@@ -711,7 +713,7 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time):
         (r'aria-label="Close modal"', 'aria-label="Cerrar ventana"'),
         (r'>\s*THE MYSTERY PLAYER WAS\s*<', '>EL JUGADOR MISTERIOSO ERA<'),
         (r'>\s*MYSTERY PLAYER OF THE DAY\s*<', '>JUGADOR MISTERIOSO DEL DÍA<'),
-        (r'<span class="material-symbols-outlined text-md">share</span>\s*SHARE', '<span class="material-symbols-outlined text-md">share</span> COMPARTIR'),
+        (r'<span class="material-symbols-outlined text-md" aria-hidden="true">share</span>\s*SHARE', '<span class="material-symbols-outlined text-md" aria-hidden="true">share</span> COMPARTIR'),
         (r'>\s*THIS &amp; THAT\s*<', '>ESTO Y AQUELLO<'),
         (r'>\s*THIS & THAT\s*<', '>ESTO Y AQUELLO<'),
         (r'>\s*DUAL CRITERIA CHALLENGE\s*<', '>RETO DE DOBLE CRITERIO<'),
@@ -836,16 +838,16 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time):
         ('"The Unicorn Stamp"', '"El Sello Unicornio"'),
         (">LOCKED</span>", ">BLOQUEADO</span>"),
         ("Complete Stamp #${idx} to reveal destination", "Completa el Sello #${idx} para revelar el destino"),
-        ("<span class=\"material-symbols-outlined text-sm\">lock</span> Locked</span>",
-         "<span class=\"material-symbols-outlined text-sm\">lock</span> Bloqueado</span>"),
+        ("<span class=\"material-symbols-outlined text-sm\" aria-hidden=\"true\">lock</span> Locked</span>",
+         "<span class=\"material-symbols-outlined text-sm\" aria-hidden=\"true\">lock</span> Bloqueado</span>"),
         ("Only 1 Qualifying Unicorn!", "¡Solo 1 Unicornio Elegible!"),
         ("${poolCount} Qualifying Players", "${poolCount} Futbolistas Elegibles"),
-        ("<span class=\"material-symbols-outlined text-sm\">cancel</span> Skipped</span>",
-         "<span class=\"material-symbols-outlined text-sm\">cancel</span> Saltado</span>"),
-        ("<span class=\"material-symbols-outlined text-sm\">check_circle</span> Solved</span>",
-         "<span class=\"material-symbols-outlined text-sm\">check_circle</span> Completado</span>"),
-        ("<span class=\"material-symbols-outlined text-sm animate-spin\">sync</span> In Progress</span>",
-         "<span class=\"material-symbols-outlined text-sm animate-spin\">sync</span> En Curso</span>"),
+        ("<span class=\"material-symbols-outlined text-sm\" aria-hidden=\"true\">cancel</span> Skipped</span>",
+         "<span class=\"material-symbols-outlined text-sm\" aria-hidden=\"true\">cancel</span> Saltado</span>"),
+        ("<span class=\"material-symbols-outlined text-sm\" aria-hidden=\"true\">check_circle</span> Solved</span>",
+         "<span class=\"material-symbols-outlined text-sm\" aria-hidden=\"true\">check_circle</span> Completado</span>"),
+        ("<span class=\"material-symbols-outlined text-sm animate-spin\" aria-hidden=\"true\">sync</span> In Progress</span>",
+         "<span class=\"material-symbols-outlined text-sm animate-spin\" aria-hidden=\"true\">sync</span> En Curso</span>"),
         ("Your answer: <strong class=\"text-white font-bold\">${rec.guessed}</strong>",
          "Tu respuesta: <strong class=\"text-white font-bold\">${rec.guessed}</strong>"),
         ("${poolCount} total qualifying", "${poolCount} total elegibles"),
@@ -958,16 +960,16 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time):
             "¡Nombra a todos los futbolistas que cumplen AMBAS condiciones simultáneamente! Cada acierto revela registros oficiales de su carrera. ¡Completa el panel antes de quedarte sin vidas!"
         ),
         "top_transfers": (
-            "Fill the transfers table below for the given club or nationality. Use the search bar to guess players. Only players from the search dropdown can be guessed. Use the hints (<span class=\"material-symbols-outlined text-xs inline-block align-middle text-accent\">lightbulb</span>) or reveal individual players if you are stuck!",
-            "Completa la tabla de fichajes para el club o nacionalidad indicada. Usa el buscador para adivinar los jugadores. Solo los jugadores de la lista desplegable son válidos. ¡Usa las pistas (<span class=\"material-symbols-outlined text-xs inline-block align-middle text-accent\">lightbulb</span>) o revela jugadores si te quedas atascado!"
+            "Fill the transfers table below for the given club or nationality. Use the search bar to guess players. Only players from the search dropdown can be guessed. Use the hints (<span class=\"material-symbols-outlined text-xs inline-block align-middle text-accent\" aria-hidden=\"true\">lightbulb</span>) or reveal individual players if you are stuck!",
+            "Completa la tabla de fichajes para el club o nacionalidad indicada. Usa el buscador para adivinar los jugadores. Solo los jugadores de la lista desplegable son válidos. ¡Usa las pistas (<span class=\"material-symbols-outlined text-xs inline-block align-middle text-accent\" aria-hidden=\"true\">lightbulb</span>) o revela jugadores si te quedas atascado!"
         ),
         "transfer_destination": (
             "Guess each previous club in the player's career, starting from their most recent destination back to where it all began!",
             "¡Adivina cada club anterior en la carrera del jugador, empezando desde su destino más reciente hasta sus inicios!"
         ),
         "top_scorers": (
-            "Fill the scorers table below for the given league and season. Use the search bar to guess players. Only players from the search dropdown can be guessed. Use the hints (<span class=\"material-symbols-outlined text-xs inline-block align-middle text-accent\">lightbulb</span>) or reveal individual players if you are stuck!",
-            "Completa la tabla de goleadores para la liga o competición indicada. Usa el buscador para adivinar los jugadores. Solo los jugadores de la lista desplegable son válidos. ¡Usa las pistas (<span class=\"material-symbols-outlined text-xs inline-block align-middle text-accent\">lightbulb</span>) o revela jugadores si te quedas atascado!"
+            "Fill the scorers table below for the given league and season. Use the search bar to guess players. Only players from the search dropdown can be guessed. Use the hints (<span class=\"material-symbols-outlined text-xs inline-block align-middle text-accent\" aria-hidden=\"true\">lightbulb</span>) or reveal individual players if you are stuck!",
+            "Completa la tabla de goleadores para la liga o competición indicada. Usa el buscador para adivinar los jugadores. Solo los jugadores de la lista desplegable son válidos. ¡Usa las pistas (<span class=\"material-symbols-outlined text-xs inline-block align-middle text-accent\" aria-hidden=\"true\">lightbulb</span>) o revela jugadores si te quedas atascado!"
         ),
         "club_connect": (
             "Players are revealed one by one — cheapest signing first. Guess the mystery club after each reveal. Wrong answer = next player unlocks &amp; 1 life lost.",
