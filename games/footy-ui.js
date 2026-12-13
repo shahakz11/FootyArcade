@@ -3153,14 +3153,28 @@
             }
         },
 
-        showBanner() {
-            if (document.getElementById('fa-cookie-consent-banner')) {
+        _lastTriggerEl: null,
+        _hideTimer: null,
+
+        showBanner(options = {}) {
+            const opts = options || {};
+            const existing = document.getElementById('fa-cookie-consent-banner');
+            if (existing) {
+                if (this._hideTimer) {
+                    clearTimeout(this._hideTimer);
+                    this._hideTimer = null;
+                }
+                existing.style.opacity = '';
+                existing.style.transform = '';
+                this._focusAndScrollBanner(existing, opts);
                 return;
             }
 
             const banner = document.createElement('div');
             banner.id = 'fa-cookie-consent-banner';
             banner.className = 'fa-consent-banner';
+            banner.setAttribute('role', 'region');
+            banner.setAttribute('aria-labelledby', 'fa-consent-title');
 
             const pathname = (typeof window !== 'undefined' && window.location) ? window.location.pathname : '';
             const isEs = (typeof FootyI18n !== 'undefined' && FootyI18n.getLang() === 'es');
@@ -3186,7 +3200,7 @@
                     <div class="flex items-start gap-3 flex-grow">
                         <span class="material-symbols-outlined text-accent text-2xl shrink-0 mt-0.5 select-none" aria-hidden="true">cookie</span>
                         <div class="space-y-1 text-left">
-                            <h5 class="font-title text-sm font-bold text-white uppercase tracking-wider">${title}</h5>
+                            <h2 id="fa-consent-title" tabindex="-1" class="font-title text-sm font-bold text-white uppercase tracking-wider">${title}</h2>
                             <p class="text-on-surface-variant text-xs leading-relaxed max-w-xl">
                                 ${msg}
                                 <span class="whitespace-nowrap inline-block mt-0.5">
@@ -3207,7 +3221,14 @@
                 </div>
             `;
 
-            document.body.appendChild(banner);
+            const header = (typeof document.querySelector === 'function') ? document.querySelector('header') : null;
+            if (header && header.parentNode && typeof header.parentNode.insertBefore === 'function') {
+                header.parentNode.insertBefore(banner, header.nextSibling || null);
+            } else if (document.body && typeof document.body.insertBefore === 'function') {
+                document.body.insertBefore(banner, document.body.firstChild || null);
+            } else if (document.body && typeof document.body.appendChild === 'function') {
+                document.body.appendChild(banner);
+            }
 
             const acceptBtn = document.getElementById('fa-consent-accept');
             if (acceptBtn) {
@@ -3222,14 +3243,79 @@
                     this.setConsent('denied');
                 });
             }
+
+            this._focusAndScrollBanner(banner, opts);
+        },
+
+        _focusAndScrollBanner(banner, opts) {
+            if (!banner || !opts) return;
+            if (opts.scrollIntoView && typeof banner.scrollIntoView === 'function') {
+                const reducedMotion = (typeof window !== 'undefined' && typeof window.matchMedia === 'function')
+                    ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+                    : false;
+                try {
+                    banner.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
+                } catch (e) {
+                    banner.scrollIntoView();
+                }
+            }
+            if (opts.focus) {
+                const focusTarget = (typeof banner.querySelector === 'function'
+                    ? (banner.querySelector('#fa-consent-decline') || banner.querySelector('#fa-consent-accept') || banner.querySelector('#fa-consent-title'))
+                    : null)
+                    || document.getElementById('fa-consent-decline')
+                    || document.getElementById('fa-consent-accept')
+                    || document.getElementById('fa-consent-title');
+                if (focusTarget && typeof focusTarget.focus === 'function') {
+                    try {
+                        focusTarget.focus({ preventScroll: true });
+                    } catch (e) {
+                        focusTarget.focus();
+                    }
+                }
+            }
         },
 
         hideBanner() {
             const el = document.getElementById('fa-cookie-consent-banner');
+            const triggerEl = this._lastTriggerEl;
+            this._lastTriggerEl = null;
+
             if (el) {
+                const activeEl = (typeof document !== 'undefined') ? document.activeElement : null;
+                const focusWasInside = Boolean(
+                    activeEl && (activeEl === el || (typeof el.contains === 'function' && el.contains(activeEl)))
+                );
+
+                if (triggerEl && triggerEl.isConnected !== false && typeof triggerEl.focus === 'function') {
+                    try {
+                        triggerEl.focus();
+                    } catch (e) {}
+                } else if (focusWasInside && typeof document.querySelector === 'function') {
+                    const mainEl = document.querySelector('main');
+                    if (mainEl && typeof mainEl.focus === 'function') {
+                        if (typeof mainEl.hasAttribute === 'function' && !mainEl.hasAttribute('tabindex')) {
+                            mainEl.setAttribute('tabindex', '-1');
+                        }
+                        try {
+                            mainEl.focus({ preventScroll: true });
+                        } catch (e) {
+                            mainEl.focus();
+                        }
+                    }
+                }
+
                 el.style.opacity = '0';
-                el.style.transform = 'translate(-50%, 20px)';
-                setTimeout(() => el.remove(), 250);
+                el.style.transform = 'translateY(-8px)';
+                if (this._hideTimer) {
+                    clearTimeout(this._hideTimer);
+                }
+                this._hideTimer = setTimeout(() => {
+                    this._hideTimer = null;
+                    if (typeof el.remove === 'function') {
+                        el.remove();
+                    }
+                }, 200);
             }
         },
 
@@ -3243,7 +3329,10 @@
 
         _onTriggerClick(e) {
             if (e && e.preventDefault) e.preventDefault();
-            FootyConsent.showBanner();
+            FootyConsent._lastTriggerEl = (e && e.currentTarget)
+                ? e.currentTarget
+                : ((typeof document !== 'undefined') ? document.activeElement : null);
+            FootyConsent.showBanner({ focus: true, scrollIntoView: true });
         }
     };
 
@@ -3501,15 +3590,25 @@
 
     function initFeedbackSystem() {
         const isEs = isSpanishLocale();
-        // Create floating button
+        // Create feedback trigger (docked in footer on <1024px, fixed bottom-left on >=1024px)
         const trigger = document.createElement('button');
+        trigger.type = 'button';
         trigger.className = 'fa-feedback-trigger';
         trigger.id = 'fa-feedback-btn';
         trigger.innerHTML = `
             <span class="material-symbols-outlined" style="font-size: 18px" aria-hidden="true">rate_review</span>
             <span>${isEs ? 'Comentarios' : 'Feedback'}</span>
         `;
-        document.body.appendChild(trigger);
+        const dock = document.createElement('div');
+        dock.className = 'fa-feedback-dock';
+        dock.appendChild(trigger);
+
+        const feedbackHost = (typeof document.querySelector === 'function'
+            ? (document.querySelector('footer') || document.querySelector('main'))
+            : null) || document.body;
+        if (feedbackHost && typeof feedbackHost.appendChild === 'function') {
+            feedbackHost.appendChild(dock);
+        }
 
         // Create modal
         const modal = document.createElement('div');
