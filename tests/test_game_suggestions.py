@@ -170,10 +170,34 @@ class TestGameSuggestions(unittest.TestCase):
         self.assertIn(".fa-suggestions-header", css_content)
         self.assertIn(".fa-suggestions-grid", css_content)
         self.assertIn(".fa-suggestion-card", css_content)
+        self.assertIn(".fa-suggestion-tagline", css_content)
         self.assertIn(".fa-suggestion-badge-new", css_content)
         self.assertIn(".fa-suggestion-badge-solved", css_content)
         self.assertIn(".fa-suggestion-badge-failed", css_content)
         self.assertIn(".fa-suggestions-back", css_content)
+
+        # WCAG 2.2 SC 1.4.12 (Technique C36): taglines must wrap cleanly without single-line clipping.
+        tagline_match = re.search(
+            r"\.fa-suggestion-tagline\s*\{([^}]*)\}", css_content
+        )
+        self.assertIsNotNone(tagline_match, ".fa-suggestion-tagline rule block not found")
+        tagline_block = tagline_match.group(1)
+        self.assertNotRegex(tagline_block, r"white-space\s*:\s*nowrap")
+        self.assertNotRegex(tagline_block, r"overflow\s*:\s*hidden")
+        self.assertNotRegex(tagline_block, r"text-overflow\s*:\s*ellipsis")
+        self.assertRegex(tagline_block, r"white-space\s*:\s*normal")
+        self.assertRegex(tagline_block, r"overflow-wrap\s*:\s*break-word")
+
+        # Keep suggestion grid stretched and card heights flexible for wrapped taglines.
+        grid_match = re.search(r"\.fa-suggestions-grid\s*\{([^}]*)\}", css_content)
+        self.assertIsNotNone(grid_match, ".fa-suggestions-grid rule block not found")
+        self.assertRegex(grid_match.group(1), r"display\s*:\s*grid")
+
+        card_match = re.search(r"\.fa-suggestion-card\s*\{([^}]*)\}", css_content)
+        self.assertIsNotNone(card_match, ".fa-suggestion-card rule block not found")
+        card_block = card_match.group(1)
+        self.assertNotRegex(card_block, r"(?<![a-z-])height\s*:")
+        self.assertNotRegex(card_block, r"overflow\s*:\s*hidden")
 
     def test_filtering_logic_simulation(self):
         """Test that filtering for any current game yields exactly (total_live - 1) cards and excludes current game."""
