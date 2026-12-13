@@ -4397,6 +4397,46 @@
         el.scrollIntoView(options);
     }
 
+    /**
+     * Renders an accessible, localized outcome status badge pairing an
+     * aria-hidden Material Symbols icon with visible text (WCAG 2.2 SC 1.4.1 / G14 / G205).
+     *
+     * @param {'solved'|'missed'|'revealed'} status
+     * @param {{ compact?: boolean, className?: string }} [opts]
+     * @returns {string} HTML string for the badge
+     */
+    function renderOutcomeBadge(status, opts) {
+        const normalized = typeof status === 'string' ? status.trim().toLowerCase() : '';
+        if (normalized !== 'solved' && normalized !== 'missed' && normalized !== 'revealed') {
+            return '';
+        }
+
+        const options = opts && typeof opts === 'object' ? opts : {};
+        const isSolved = normalized === 'solved';
+        const isRevealed = normalized === 'revealed';
+        const iconName = isSolved ? 'check_circle' : (isRevealed ? 'visibility' : 'cancel');
+
+        const keyMap = {
+            solved: { key: 'outcome_solved', en: 'Solved', es: 'Resuelto' },
+            missed: { key: 'outcome_missed', en: 'Missed', es: 'Fallado' },
+            revealed: { key: 'outcome_revealed', en: 'Revealed', es: 'Revelado' }
+        };
+        const cfg = keyMap[normalized];
+
+        const isEs = (typeof document !== 'undefined' && document.documentElement && document.documentElement.lang === 'es') ||
+            (typeof location !== 'undefined' && location.pathname && location.pathname.includes('/es/'));
+        const fallbackLabel = isEs ? cfg.es : cfg.en;
+        const label = (typeof global.FootyI18n !== 'undefined' && typeof global.FootyI18n.t === 'function')
+            ? global.FootyI18n.t(cfg.key, fallbackLabel)
+            : fallbackLabel;
+
+        const classes = ['fa-outcome-badge', `fa-outcome-badge--${normalized}`];
+        if (options.compact) classes.push('fa-outcome-badge--compact');
+        if (options.className) classes.push(String(options.className).trim());
+
+        return `<span class="${classes.join(' ')}" data-outcome="${normalized}"><span class="material-symbols-outlined fa-outcome-badge__icon" aria-hidden="true">${iconName}</span><span class="fa-outcome-badge__label">${label}</span></span>`;
+    }
+
     // ────────────────────────────────────────────────────────
     // Public API
     // ────────────────────────────────────────────────────────
@@ -4448,6 +4488,7 @@
         getGamePuzzleNum,
         prefersReducedMotion,
         scrollToElement,
+        renderOutcomeBadge,
         FootyConsent
     };
 

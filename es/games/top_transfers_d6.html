@@ -70,7 +70,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap" rel="stylesheet"/>
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../../games/footy-ui.css?v=9"/>
+    <link rel="stylesheet" href="../../games/footy-ui.css?v=10"/>
     <script id="tailwind-config">
         tailwind.config = {
             darkMode: "class",
@@ -467,16 +467,16 @@
     </div>
 
     <!-- Shared Playmaker JS library -->
-    <script src="../../games/footy-i18n.js?v=6"></script>
+    <script src="../../games/footy-i18n.js?v=8"></script>
     <script src="../../games/footy-players.js?v=6"></script>
-    <script src="../../games/footy-ui.js?v=8"></script>
+    <script src="../../games/footy-ui.js?v=9"></script>
 
 
     <script id="daily-game-data">
-        const DAILY_TRANSFER_GAME = {"mode": "club", "name": "Bayern Munich", "transfers": [{"player_name": "Harry Kane", "from_club_name": "Tottenham Hotspur", "to_club_name": "Bayern Munich", "transfer_fee": "95000000.0", "transfer_date": "2023-08-12"}, {"player_name": "Lucas Hernández", "from_club_name": "Atletico Madrid", "to_club_name": "Bayern Munich", "transfer_fee": "80000000.0", "transfer_date": "2019-07-01"}, {"player_name": "Luis Díaz", "from_club_name": "Liverpool", "to_club_name": "Bayern Munich", "transfer_fee": "70000000.0", "transfer_date": "2025-07-30"}, {"player_name": "Matthijs de Ligt", "from_club_name": "Juventus", "to_club_name": "Bayern Munich", "transfer_fee": "67000000.0", "transfer_date": "2022-07-19"}, {"player_name": "Michael Olise", "from_club_name": "Crystal Palace", "to_club_name": "Bayern Munich", "transfer_fee": "53000000.0", "transfer_date": "2024-07-07"}, {"player_name": "João Palhinha", "from_club_name": "Fulham", "to_club_name": "Bayern Munich", "transfer_fee": "51000000.0", "transfer_date": "2024-07-11"}, {"player_name": "Min-jae Kim", "from_club_name": "Napoli", "to_club_name": "Bayern Munich", "transfer_fee": "50000000.0", "transfer_date": "2023-07-18"}, {"player_name": "Leroy Sané", "from_club_name": "Manchester City", "to_club_name": "Bayern Munich", "transfer_fee": "49000000.0", "transfer_date": "2020-07-15"}, {"player_name": "Dayot Upamecano", "from_club_name": "RB Leipzig", "to_club_name": "Bayern Munich", "transfer_fee": "42500000.0", "transfer_date": "2021-07-05"}, {"player_name": "Corentin Tolisso", "from_club_name": "Lyon", "to_club_name": "Bayern Munich", "transfer_fee": "41500000.0", "transfer_date": "2017-07-01"}]};
+        const DAILY_TRANSFER_GAME = {"mode": "nationality", "name": "United States", "transfers": [{"player_name": "Christian Pulisic", "from_club_name": "Borussia Dortmund", "to_club_name": "Chelsea", "transfer_fee": "64000000.0", "transfer_date": "2019-01-02"}, {"player_name": "Malik Tillman", "from_club_name": "PSV Eindhoven", "to_club_name": "Bayer Leverkusen", "transfer_fee": "35000000.0", "transfer_date": "2025-07-12"}, {"player_name": "Brenden Aaronson", "from_club_name": "Salzburg", "to_club_name": "Leeds United", "transfer_fee": "32840000.0", "transfer_date": "2022-07-01"}, {"player_name": "Folarin Balogun", "from_club_name": "Arsenal", "to_club_name": "Monaco", "transfer_fee": "30000000.0", "transfer_date": "2023-08-30"}, {"player_name": "Tyler Adams", "from_club_name": "Leeds United", "to_club_name": "Bournemouth", "transfer_fee": "26900000.0", "transfer_date": "2023-08-20"}, {"player_name": "Johnny Cardoso", "from_club_name": "Real Betis", "to_club_name": "Atletico Madrid", "transfer_fee": "24000000.0", "transfer_date": "2025-07-16"}, {"player_name": "Weston McKennie", "from_club_name": "Schalke", "to_club_name": "Juventus", "transfer_fee": "21900000.0", "transfer_date": "2021-07-01"}, {"player_name": "Yunus Musah", "from_club_name": "Valencia", "to_club_name": "AC Milan", "transfer_fee": "21200000.0", "transfer_date": "2023-08-04"}, {"player_name": "Sergiño Dest", "from_club_name": "Ajax", "to_club_name": "Barcelona", "transfer_fee": "21000000.0", "transfer_date": "2020-10-01"}, {"player_name": "Josh Sargent", "from_club_name": "Norwich", "to_club_name": "Toronto", "transfer_fee": "18650000.0", "transfer_date": "2026-02-27"}]};
         const GAME_NOTE = "Datos de transferencias actualizados a junio de 2026. No incluye cesiones.";
-        const PUZZLE_NUMBER    = 133;
-        const PUZZLE_ID        = 133;
+        const PUZZLE_NUMBER    = 134;
+        const PUZZLE_ID        = 134;
         const IS_BACK_IN_TIME  = true;
         if (typeof FootyI18n !== 'undefined') FootyI18n.setLang('es');
         const MAX_BACK_DAYS    = 7;
@@ -864,6 +864,8 @@
             const nameColorClass = isManual ? 'text-error/80' : 'text-white';
             const badgeHtml = tr.is_var ? '<span class="var-approved-badge">VAR</span>' : '';
             const yearStr = tr.transfer_date ? tr.transfer_date.split('-')[0] : '—';
+            const outcomeStatus = isGuessed ? (isManual ? 'revealed' : 'solved') : (gameOver ? 'missed' : '');
+            const outcomeBadgeHtml = (outcomeStatus && FootyUI.renderOutcomeBadge) ? FootyUI.renderOutcomeBadge(outcomeStatus) : '';
 
             row.innerHTML = `
                 <td class="py-3 px-2 font-mono text-xs font-bold text-center text-on-surface-variant">${i + 1}</td>
@@ -890,7 +892,7 @@
                     <span class="hint-cell ${hasHints ? 'hint-revealed' : 'hint-blur'}" id="hint-date-${i}">${yearStr}</span>
                 </td>
                 <td class="py-3 px-3 text-center">
-                    <div class="flex items-center justify-center gap-2" style="${isGuessed ? 'display: none;' : ''}">
+                    <div id="row-actions-${i}" class="flex items-center justify-center gap-2" style="${(isGuessed || gameOver) ? 'display: none;' : ''}">
                         <button onclick="revealHint(${i})" id="hint-btn-${i}" class="text-accent hover:text-correct transition-colors" title="${typeof FootyI18n !== 'undefined' ? FootyI18n.t('row_hint_aria', 'Reveal all hints for this row') : 'Reveal all hints for this row'}" aria-label="${typeof FootyI18n !== 'undefined' ? FootyI18n.t('row_hint_aria', 'Reveal all hints for this row') : 'Reveal all hints for this row'}" ${hasHints ? 'disabled' : ''}>
                             <span class="material-symbols-outlined text-lg ${hasHints ? 'text-correct/40' : ''}" aria-hidden="true">${hasHints ? 'check_circle' : 'lightbulb'}</span>
                         </button>
@@ -898,6 +900,7 @@
                             <span class="material-symbols-outlined text-lg" aria-hidden="true">visibility</span>
                         </button>
                     </div>
+                    <div id="row-outcome-${i}" class="flex items-center justify-center ${outcomeStatus ? '' : 'hidden'}">${outcomeBadgeHtml}</div>
                 </td>
             `;
             tbody.appendChild(row);
@@ -1194,14 +1197,26 @@
         if (!row) return;
         const textEl    = row.querySelector('.player-name');
         const redactEl  = row.querySelector('.redacted-box');
+        const tr        = activeGameData.transfers[index];
 
-        textEl.textContent = name;
+        if (tr && tr.is_var) {
+            textEl.innerHTML = `<span class="inline-flex items-center gap-2"><span>${name}</span><span class="var-approved-badge">VAR</span></span>`;
+        } else {
+            textEl.textContent = name;
+        }
         textEl.classList.remove('hidden');
         if (redactEl) redactEl.classList.add('hidden');
 
         revealHint(index, true);
+        document.getElementById(`row-actions-${index}`)?.style.setProperty('display', 'none');
         document.getElementById(`hint-btn-${index}`)?.style.setProperty('display','none');
         document.getElementById(`reveal-btn-${index}`)?.style.setProperty('display','none');
+
+        const outcomeEl = document.getElementById(`row-outcome-${index}`);
+        if (outcomeEl && FootyUI.renderOutcomeBadge) {
+            outcomeEl.innerHTML = FootyUI.renderOutcomeBadge(isManual ? 'revealed' : 'solved');
+            outcomeEl.classList.remove('hidden');
+        }
 
         if (isManual) {
             textEl.classList.add('text-error/80');
@@ -1224,14 +1239,31 @@
         // Reveal all remaining
         activeGameData.transfers.forEach((tr, i) => {
             revealHint(i, true);
+            const outcomeEl = document.getElementById(`row-outcome-${i}`);
             if (!guessedPlayers.has(tr.player_name)) {
                 const row    = document.getElementById(`row-${i}`);
                 const textEl = row?.querySelector('.player-name');
                 const rEl    = row?.querySelector('.redacted-box');
-                if (textEl) { textEl.textContent = tr.player_name; textEl.classList.remove('hidden'); textEl.classList.add('text-error/80'); }
+                if (textEl) {
+                    if (tr.is_var) {
+                        textEl.innerHTML = `<span class="inline-flex items-center gap-2"><span>${tr.player_name}</span><span class="var-approved-badge">VAR</span></span>`;
+                    } else {
+                        textEl.textContent = tr.player_name;
+                    }
+                    textEl.classList.remove('hidden');
+                    textEl.classList.add('text-error/80');
+                }
                 if (rEl)    rEl.classList.add('hidden');
                 row?.classList.add('bg-error/5');
+                if (outcomeEl && FootyUI.renderOutcomeBadge) {
+                    outcomeEl.innerHTML = FootyUI.renderOutcomeBadge('missed');
+                    outcomeEl.classList.remove('hidden');
+                }
+            } else if (outcomeEl && FootyUI.renderOutcomeBadge && !outcomeEl.innerHTML.trim()) {
+                outcomeEl.innerHTML = FootyUI.renderOutcomeBadge(manuallyRevealed.has(tr.player_name) ? 'revealed' : 'solved');
+                outcomeEl.classList.remove('hidden');
             }
+            document.getElementById(`row-actions-${i}`)?.style.setProperty('display', 'none');
             document.getElementById(`hint-btn-${i}`)?.style.setProperty('display','none');
             document.getElementById(`reveal-btn-${i}`)?.style.setProperty('display','none');
         });

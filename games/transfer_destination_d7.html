@@ -70,7 +70,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap" rel="stylesheet"/>
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../games/footy-ui.css?v=9"/>
+    <link rel="stylesheet" href="../games/footy-ui.css?v=10"/>
     <script id="tailwind-config">
         tailwind.config = {
             darkMode: "class",
@@ -482,16 +482,16 @@
     </div>
 
     <!-- Shared Playmaker JS library -->
-    <script src="../games/footy-i18n.js?v=6"></script>
+    <script src="../games/footy-i18n.js?v=8"></script>
     <script src="../games/footy-clubs.js?v=6"></script>
-    <script src="../games/footy-ui.js?v=8"></script>
+    <script src="../games/footy-ui.js?v=9"></script>
 
 
     <script id="daily-game-data">
-        const DAILY_DESTINATION_GAME = {"player_name": "Kevin De Bruyne", "nationality": "Belgium", "position": "Midfield", "transfers": [{"transfer_date": "2025-07-01 00:00:00", "from_club_name": "Manchester City", "to_club_name": "Napoli", "transfer_fee": 0.0, "market_value_in_eur": 20000000.0, "transfer_type": "Transfer"}, {"transfer_date": "2015-08-30 00:00:00", "from_club_name": "Wolfsburg", "to_club_name": "Manchester City", "transfer_fee": 76000000.0, "market_value_in_eur": 45000000.0, "transfer_type": "Transfer"}, {"transfer_date": "2014-01-18 00:00:00", "from_club_name": "Chelsea", "to_club_name": "Wolfsburg", "transfer_fee": 22000000.0, "market_value_in_eur": 15000000.0, "transfer_type": "Transfer"}, {"transfer_date": "2013-06-30 00:00:00", "from_club_name": "Werder Bremen", "to_club_name": "Chelsea", "transfer_fee": 0.0, "market_value_in_eur": 10000000.0, "transfer_type": "Return from loan"}, {"transfer_date": "2012-08-02 00:00:00", "from_club_name": "Chelsea", "to_club_name": "Werder Bremen", "transfer_fee": 0.0, "market_value_in_eur": 9000000.0, "transfer_type": "Loan"}, {"transfer_date": "2012-06-30 00:00:00", "from_club_name": "KRC Genk", "to_club_name": "Chelsea", "transfer_fee": 0.0, "market_value_in_eur": 9000000.0, "transfer_type": "Return from loan"}, {"transfer_date": "2012-02-01 00:00:00", "from_club_name": "Chelsea", "to_club_name": "KRC Genk", "transfer_fee": 0.0, "market_value_in_eur": 9000000.0, "transfer_type": "Loan"}, {"transfer_date": "2012-01-31 00:00:00", "from_club_name": "KRC Genk", "to_club_name": "Chelsea", "transfer_fee": 8000000.0, "market_value_in_eur": 9000000.0, "transfer_type": "Transfer"}]};
+        const DAILY_DESTINATION_GAME = {"player_name": "Ardon Jashari", "nationality": "Switzerland", "position": "Midfield", "transfers": [{"transfer_date": "2025-08-06 00:00:00", "from_club_name": "Brugge", "to_club_name": "AC Milan", "transfer_fee": 36000000.0, "market_value_in_eur": 32000000.0, "transfer_type": "Transfer"}, {"transfer_date": "2024-07-01 00:00:00", "from_club_name": "Luzern", "to_club_name": "Brugge", "transfer_fee": 6000000.0, "market_value_in_eur": 6000000.0, "transfer_type": ""}]};
         const GAME_NOTE = "Transfer data updated to June 2026. Only transfers worth €1M+ are included.";
-        const PUZZLE_NUMBER    = 132;
-        const PUZZLE_ID        = 132;
+        const PUZZLE_NUMBER    = 133;
+        const PUZZLE_ID        = 133;
         const IS_BACK_IN_TIME  = true;
         const MAX_BACK_DAYS    = 7;
     </script>
@@ -797,9 +797,12 @@
                     ${i + 1}
                 </div>
                 <div class="flex-grow bg-surface border border-white/5 rounded-2xl p-4 space-y-2 relative overflow-hidden transition-all" id="step-content-${i}">
-                    <div class="flex justify-between items-center text-[10px] text-on-surface-variant font-mono">
+                    <div class="flex justify-between items-center gap-2 text-[10px] text-on-surface-variant font-mono">
                         <span>Season: ${year}</span>
-                        <span class="text-accent font-bold">${FootyUI.formatFee(tr.transfer_fee, tr.transfer_type)}</span>
+                        <div class="flex items-center gap-2">
+                            <span id="step-outcome-${i}" class="hidden"></span>
+                            <span class="text-accent font-bold">${FootyUI.formatFee(tr.transfer_fee, tr.transfer_type)}</span>
+                        </div>
                     </div>
                     <div class="grid grid-cols-5 gap-2 items-center">
                         <div class="col-span-2">
@@ -832,6 +835,7 @@
             const revFrom     = document.getElementById(`revealed-from-${i}`);
             const redDest     = document.getElementById(`redacted-dest-${i}`);
             const revDest     = document.getElementById(`revealed-dest-${i}`);
+            const outcomeEl   = document.getElementById(`step-outcome-${i}`);
 
             if (i < activeStep) {
                 // Completed
@@ -841,10 +845,18 @@
                     badge.className = 'relative z-10 flex items-center justify-center w-10 h-10 rounded-full border border-error bg-error/10 text-error font-mono font-bold text-xs shrink-0';
                     content.className = 'flex-grow bg-surface border border-error/20 rounded-2xl p-4 space-y-2 relative overflow-hidden bg-error/[0.02]';
                     revFrom.classList.add('text-error/85');
+                    if (outcomeEl && FootyUI.renderOutcomeBadge) {
+                        outcomeEl.innerHTML = FootyUI.renderOutcomeBadge('revealed', { compact: true });
+                        outcomeEl.classList.remove('hidden');
+                    }
                 } else {
                     badge.className = 'relative z-10 flex items-center justify-center w-10 h-10 rounded-full border border-accent bg-accent/10 text-accent font-mono font-bold text-xs shrink-0';
                     content.className = 'flex-grow bg-surface border border-accent/20 rounded-2xl p-4 space-y-2 relative overflow-hidden';
                     revFrom.classList.remove('text-error/85');
+                    if (outcomeEl && FootyUI.renderOutcomeBadge) {
+                        outcomeEl.innerHTML = FootyUI.renderOutcomeBadge('solved', { compact: true });
+                        outcomeEl.classList.remove('hidden');
+                    }
                 }
                 redFrom.classList.add('hidden'); revFrom.classList.remove('hidden');
                 redDest.classList.add('hidden'); revDest.classList.remove('hidden');
@@ -854,6 +866,10 @@
                 card.style.pointerEvents = 'auto';
                 badge.className = 'relative z-10 flex items-center justify-center w-10 h-10 rounded-full border-2 border-accent bg-surface text-accent font-mono font-bold text-xs shrink-0 scale-105 shadow-lg';
                 content.className = 'flex-grow bg-surface-container-high border border-white/20 rounded-2xl p-4 space-y-2 relative overflow-hidden';
+                if (outcomeEl) {
+                    outcomeEl.innerHTML = '';
+                    outcomeEl.classList.add('hidden');
+                }
                 // Show TO (revealed), hide FROM (redacted for user to guess)
                 redDest.classList.add('hidden'); revDest.classList.remove('hidden');
                 redFrom.classList.remove('hidden'); revFrom.classList.add('hidden');
@@ -866,6 +882,10 @@
                 card.style.pointerEvents = 'none';
                 badge.className = 'relative z-10 flex items-center justify-center w-10 h-10 rounded-full border border-white/5 bg-surface/50 text-on-surface-variant/30 font-mono font-bold text-xs shrink-0';
                 content.className = 'flex-grow bg-surface/50 border border-white/5 rounded-2xl p-4 space-y-2 relative overflow-hidden';
+                if (outcomeEl) {
+                    outcomeEl.innerHTML = '';
+                    outcomeEl.classList.add('hidden');
+                }
                 // Hide both FROM and TO so answers never leak
                 redFrom.classList.remove('hidden'); revFrom.classList.add('hidden');
                 redDest.classList.remove('hidden'); revDest.classList.add('hidden');
@@ -995,10 +1015,18 @@
             const card     = document.getElementById(`step-card-${i}`);
             const content  = document.getElementById(`step-content-${i}`);
             const badge    = document.getElementById(`step-badge-${i}`);
+            const outcomeEl = document.getElementById(`step-outcome-${i}`);
 
             if (card) card.style.opacity = '1';
             redFrom?.classList.add('hidden');    revFrom?.classList.remove('hidden');
             redDest?.classList.add('hidden');    revDest?.classList.remove('hidden');
+            const stepStatus = i < activeStep
+                ? (revealedSteps.has(i) ? 'revealed' : 'solved')
+                : 'missed';
+            if (outcomeEl && FootyUI.renderOutcomeBadge) {
+                outcomeEl.innerHTML = FootyUI.renderOutcomeBadge(stepStatus, { compact: true });
+                outcomeEl.classList.remove('hidden');
+            }
             if (revFrom) {
                 if (i >= activeStep || revealedSteps.has(i)) {
                     revFrom.classList.add('text-error/85');

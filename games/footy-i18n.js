@@ -119,6 +119,9 @@
             outcome_loss_title: 'GAME OVER',
             outcome_partial_default_msg: 'You reached the final whistle! Score: {score}/{maxScore}. Not a clean sheet, but a resilient shift.',
             outcome_loss_default_msg: 'Out of lives! Better luck tomorrow.',
+            outcome_solved: 'Solved',
+            outcome_missed: 'Missed',
+            outcome_revealed: 'Revealed',
             next_puzzle_in: 'Next puzzle in',
             score: 'Score',
 
@@ -284,6 +287,9 @@
             outcome_loss_title: 'FIN DEL JUEGO',
             outcome_partial_default_msg: '¡Llegaste al pitido final! Puntuación: {score}/{maxScore}. ¡Gran esfuerzo y resistencia!',
             outcome_loss_default_msg: '¡Te quedaste sin vidas! Mejor suerte mañana.',
+            outcome_solved: 'Resuelto',
+            outcome_missed: 'Fallado',
+            outcome_revealed: 'Revelado',
             next_puzzle_in: 'Siguiente puzzle en',
             score: 'Puntuación',
 
