@@ -313,7 +313,7 @@
                 </div>
                 <div id="autocomplete-list" class="hidden absolute top-full left-0 right-0 mt-1 bg-surface-container border border-white/15 rounded-xl shadow-2xl max-h-60 overflow-y-auto z-40"></div>
             </div>
-            <div id="error-message" class="hidden text-error text-xs font-mono px-1">Please select a valid footballer from the list.</div>
+            <div id="error-message" role="alert" aria-atomic="true" class="hidden text-error text-xs font-mono px-1">Please select a valid footballer from the list.</div>
         </section>
 
         <!-- Wrong Guesses Section -->
@@ -848,6 +848,9 @@
             const inCatalog = allPlayersList.some(p => normalizePlayerName(p.Name).toLowerCase() === guessedName.toLowerCase());
             if (!inCatalog) {
                 err.classList.remove('hidden');
+                if (typeof FootyUI !== 'undefined' && typeof FootyUI.announce === 'function') {
+                    FootyUI.announce(err.textContent, 'assertive');
+                }
                 return;
             }
 

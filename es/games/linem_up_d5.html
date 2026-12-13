@@ -380,7 +380,7 @@
                         <span class="material-symbols-outlined text-lg" aria-hidden="true">check</span>
                     </button>
                 </div>
-                <div id="error-message" class="text-error text-xs font-mono mt-1.5 pl-1 hidden">
+                <div id="error-message" role="alert" aria-atomic="true" class="text-error text-xs font-mono mt-1.5 pl-1 hidden">
                     Please select a footballer from the dropdown list.
                 </div>
             </form>
@@ -1195,11 +1195,15 @@
             }
 
             if (!matchedPlayer) {
+                const errMsg = isEs
+                    ? 'Por favor selecciona un futbolista de la lista desplegable.'
+                    : 'Please select a footballer from the dropdown list.';
                 if (errEl) {
-                    errEl.textContent = isEs 
-                        ? 'Por favor selecciona un futbolista de la lista desplegable.' 
-                        : 'Please select a footballer from the dropdown list.';
+                    errEl.textContent = errMsg;
                     errEl.classList.remove('hidden');
+                }
+                if (typeof FootyUI !== 'undefined' && typeof FootyUI.announce === 'function') {
+                    FootyUI.announce(errMsg, 'assertive');
                 }
                 const guessBar = document.getElementById('guess-input-container') || input;
                 if (guessBar) {

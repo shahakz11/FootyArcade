@@ -440,7 +440,7 @@
                     <span class="hidden sm:inline">Skip</span>
                 </button>
             </div>
-            <div id="error-message" class="text-error font-bold text-xs text-center hidden">
+            <div id="error-message" role="alert" aria-atomic="true" class="text-error font-bold text-xs text-center hidden">
                 Please pick a footballer from the dropdown list.
             </div>
         </section>
@@ -1144,6 +1144,9 @@
             const errElem = document.getElementById('error-message');
             errElem.textContent = msg;
             errElem.classList.remove('hidden');
+            if (typeof FootyUI !== 'undefined' && typeof FootyUI.announce === 'function') {
+                FootyUI.announce(msg, 'assertive');
+            }
         }
 
         function shakeInput() {
