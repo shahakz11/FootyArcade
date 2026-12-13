@@ -322,15 +322,15 @@
         <!-- Table -->
         <section class="relative z-10">
             <div class="bg-surface border border-white/5 rounded-2xl overflow-hidden shadow-2xl">
-                <table class="w-full text-left border-collapse">
+                <table aria-labelledby="target-label target-name" class="w-full text-left border-collapse">
                     <thead>
                         <tr class="border-b border-white/5 bg-white/[0.02] text-xs font-mono uppercase tracking-wider text-on-surface-variant">
-                            <th class="py-3 px-2 w-10 text-center">#</th>
-                            <th class="py-3 px-3">Player</th>
-                            <th id="th-club-header" class="py-3 px-3 hidden sm:table-cell">From Club</th>
-                            <th class="py-3 px-3 text-right">Fee</th>
-                            <th class="py-3 px-3 text-center hidden md:table-cell">Year</th>
-                            <th class="py-3 px-3 w-24 text-center">Actions</th>
+                            <th scope="col" class="py-3 px-2 w-10 text-center">#</th>
+                            <th scope="col" class="py-3 px-3">Player</th>
+                            <th scope="col" id="th-club-header" class="py-3 px-3 hidden sm:table-cell">From Club</th>
+                            <th scope="col" class="py-3 px-3 text-right">Fee</th>
+                            <th scope="col" class="py-3 px-3 text-center hidden md:table-cell">Year</th>
+                            <th scope="col" class="py-3 px-3 w-24 text-center">Actions</th>
                         </tr>
                     </thead>
                     <tbody id="table-body" class="divide-y divide-white/5">
@@ -342,7 +342,7 @@
 
         <!-- Wrong Guesses Feed -->
         <section id="wrong-guesses-section" class="max-w-md mx-auto space-y-2 hidden">
-            <h4 class="text-xs uppercase font-mono tracking-widest text-on-surface-variant text-center">INCORRECT GUESSES</h4>
+            <h2 class="text-xs uppercase font-mono tracking-widest text-on-surface-variant text-center">INCORRECT GUESSES</h2>
             <div id="wrong-guesses-container" class="flex flex-wrap gap-2 justify-center"></div>
         </section>
 

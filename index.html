@@ -332,15 +332,15 @@
 
         <!-- Game Modes & Rules Overview (GEO Structured Data Table) -->
         <section class="space-y-4">
-            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">DAILY GAME MODES &amp; RULES OVERVIEW</h2>
+            <h2 id="game-modes-overview-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">DAILY GAME MODES &amp; RULES OVERVIEW</h2>
             <div class="glass-card rounded-2xl p-4 sm:p-6 overflow-x-auto">
-                <table class="w-full text-left text-xs sm:text-sm font-mono text-on-surface-variant">
+                <table aria-labelledby="game-modes-overview-heading" class="w-full text-left text-xs sm:text-sm font-mono text-on-surface-variant">
                     <thead>
                         <tr class="border-b border-white/10 text-on-background uppercase text-[11px] tracking-wider">
-                            <th class="py-2.5 pr-4">Game Mode</th>
-                            <th class="py-2.5 px-4">Core Objective</th>
-                            <th class="py-2.5 px-4 text-center">Lives</th>
-                            <th class="py-2.5 pl-4">Difficulty &amp; Format</th>
+                            <th scope="col" class="py-2.5 pr-4">Game Mode</th>
+                            <th scope="col" class="py-2.5 px-4">Core Objective</th>
+                            <th scope="col" class="py-2.5 px-4 text-center">Lives</th>
+                            <th scope="col" class="py-2.5 pl-4">Difficulty &amp; Format</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-white/5">

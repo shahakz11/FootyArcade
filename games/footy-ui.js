@@ -2005,7 +2005,7 @@
         card.className = 'fa-confirm-card';
 
         card.innerHTML = `
-            <h4 id="fa-confirm-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide mb-2">${opts.title}</h4>
+            <h2 id="fa-confirm-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide mb-2">${opts.title}</h2>
             <p class="text-on-surface-variant text-sm mb-6">${opts.message}</p>
             <div class="flex gap-3 justify-center">
                 <button id="fa-confirm-cancel" type="button" class="flex-1 py-2.5 bg-surface-container-high border border-white/10 text-white font-headline text-md uppercase italic rounded-xl hover:bg-surface-container-highest transition-all">
@@ -3622,7 +3622,7 @@
                 <button id="fa-feedback-close" aria-label="${typeof FootyI18n !== 'undefined' ? FootyI18n.t('feedback_close_aria', isEs ? 'Cerrar comentarios' : 'Close feedback') : (isEs ? 'Cerrar comentarios' : 'Close feedback')}" class="absolute top-4 right-4 text-on-surface-variant hover:text-white transition-colors" type="button">
                     <span class="material-symbols-outlined text-2xl" aria-hidden="true">close</span>
                 </button>
-                <h4 id="fa-feedback-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide mb-2">${isEs ? 'ENVIAR COMENTARIOS' : 'SEND FEEDBACK'}</h4>
+                <h2 id="fa-feedback-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide mb-2">${isEs ? 'ENVIAR COMENTARIOS' : 'SEND FEEDBACK'}</h2>
                 <p class="text-on-surface-variant text-xs mb-4">${isEs ? '¿Tienes una sugerencia o encontraste un error? ¡Cuéntanos!' : 'Have a bug report or a suggestion? Let us know!'}</p>
                 
                 <form id="fa-feedback-form" class="space-y-4 text-left">

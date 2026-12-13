@@ -368,15 +368,15 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time):
         ('title="Reveal all hints for this row"', 'title="Revelar todas las pistas de esta fila"'),
 
         # Table Headers (Top Transfers & Top Scorers)
-        ('<th class="py-3 px-3">Player</th>', '<th class="py-3 px-3">Jugador</th>'),
-        ('<th id="th-club-header" class="py-3 px-3 hidden sm:table-cell">From Club</th>', '<th id="th-club-header" class="py-3 px-3 hidden sm:table-cell">Traspaso</th>'),
-        ('<th class="py-3 px-3 text-right">Fee</th>', '<th class="py-3 px-3 text-right">Coste</th>'),
-        ('<th class="py-3 px-3 text-center hidden md:table-cell">Year</th>', '<th class="py-3 px-3 text-center hidden md:table-cell">Año</th>'),
-        ('<th class="py-3 px-3 text-right">Goals</th>', '<th class="py-3 px-3 text-right">Goles</th>'),
-        ('<th class="py-3 px-3 hidden sm:table-cell">Club</th>', '<th class="py-3 px-3 hidden sm:table-cell">Club</th>'),
-        ('<th class="py-3 px-3 text-center hidden md:table-cell">Apps</th>', '<th class="py-3 px-3 text-center hidden md:table-cell">Partidos</th>'),
-        ('<th class="py-3 px-3 hidden lg:table-cell">Nationality</th>', '<th class="py-3 px-3 hidden lg:table-cell">Nacionalidad</th>'),
-        ('<th class="py-3 px-3 w-24 text-center">Actions</th>', '<th class="py-3 px-3 w-24 text-center">Acciones</th>'),
+        ('<th scope="col" class="py-3 px-3">Player</th>', '<th scope="col" class="py-3 px-3">Jugador</th>'),
+        ('<th scope="col" id="th-club-header" class="py-3 px-3 hidden sm:table-cell">From Club</th>', '<th scope="col" id="th-club-header" class="py-3 px-3 hidden sm:table-cell">Traspaso</th>'),
+        ('<th scope="col" class="py-3 px-3 text-right">Fee</th>', '<th scope="col" class="py-3 px-3 text-right">Coste</th>'),
+        ('<th scope="col" class="py-3 px-3 text-center hidden md:table-cell">Year</th>', '<th scope="col" class="py-3 px-3 text-center hidden md:table-cell">Año</th>'),
+        ('<th scope="col" class="py-3 px-3 text-right">Goals</th>', '<th scope="col" class="py-3 px-3 text-right">Goles</th>'),
+        ('<th scope="col" class="py-3 px-3 hidden sm:table-cell">Club</th>', '<th scope="col" class="py-3 px-3 hidden sm:table-cell">Club</th>'),
+        ('<th scope="col" class="py-3 px-3 text-center hidden md:table-cell">Apps</th>', '<th scope="col" class="py-3 px-3 text-center hidden md:table-cell">Partidos</th>'),
+        ('<th scope="col" class="py-3 px-3 hidden lg:table-cell">Nationality</th>', '<th scope="col" class="py-3 px-3 hidden lg:table-cell">Nacionalidad</th>'),
+        ('<th scope="col" class="py-3 px-3 w-24 text-center">Actions</th>', '<th scope="col" class="py-3 px-3 w-24 text-center">Acciones</th>'),
 
         # Hero Banners & Section Labels (Static substrings)
         ('>RECORD SIGNINGS FOR<', '>FICHAJES RÉCORD DE<'),
@@ -452,6 +452,7 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time):
         ('>MYSTERY PLAYER OF THE DAY<', '>JUGADOR MISTERIOSO DEL DÍA<'),
         ('>THE MYSTERY CLUB WAS<', '>EL CLUB MISTERIOSO ERA<'),
         ('>THE MYSTERY CLUB<', '>EL CLUB MISTERIOSO<'),
+        ('>COMPLETED</h2>', '>¡COMPLETADO!</h2>'),
         ('>COMPLETED</h3>', '>¡COMPLETADO!</h3>'),
         ('>COMPLETED<', '>¡COMPLETADO!<'),
 

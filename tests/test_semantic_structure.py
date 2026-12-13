@@ -1,0 +1,372 @@
+"""
+test_semantic_structure.py — WCAG 2.2 SC 1.3.1 Semantic Structure Regression Guard
+==================================================================================
+Validates that:
+1. The cookie consent banner in `games/footy-ui.js` exposes `role="region"`,
+   a valid `aria-labelledby`, and an `<h2>` heading matching that ID.
+2. The feedback modal (`#fa-feedback-title`) and confirm modal (`#fa-confirm-title`)
+   in `games/footy-ui.js` use `<h2>` headings linked via `aria-labelledby`.
+3. All core English and Spanish pages (`index.html`, `es/index.html`, and all 10
+   compiled EN & ES game pages) expose `<header>`, `<main>`, and `<footer>`
+   landmarks and have zero skipped heading levels in visible document flow.
+4. `this_and_that`, `top_scorers`, and `top_transfers` (templates + compiled EN/ES
+   pages) have zero skipped heading levels across both visible and hidden sections
+   and modals.
+5. All 4 primary data tables (`index.html`, `es/index.html`,
+   `games/top_scorers.html`, `games/top_transfers.html`) and their Spanish/template
+   counterparts expose non-empty accessible names via `aria-labelledby` referencing
+   existing element IDs, and set `scope="col"` on all 21 `<th>` column headers.
+6. Spanish table header and modal title translations remain intact in compiled
+   Spanish pages.
+"""
+
+from html.parser import HTMLParser
+import os
+import re
+import unittest
+
+
+ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+GAME_IDS = [
+    "top_transfers",
+    "transfer_destination",
+    "top_scorers",
+    "club_connect",
+    "player_chain",
+    "played_with",
+    "passport_fc",
+    "this_and_that",
+    "anyone_but",
+    "linem_up",
+]
+
+CORE_EN_PAGES = ["index.html"] + [f"games/{gid}.html" for gid in GAME_IDS]
+CORE_ES_PAGES = ["es/index.html"] + [f"es/games/{gid}.html" for gid in GAME_IDS]
+
+PRIMARY_TABLE_PAGES = {
+    "index.html": 4,
+    "es/index.html": 4,
+    "games/top_scorers.html": 7,
+    "games/top_transfers.html": 6,
+}
+
+ALL_TABLE_PAGES = {
+    **PRIMARY_TABLE_PAGES,
+    "es/games/top_scorers.html": 7,
+    "es/games/top_transfers.html": 6,
+    "templates/top_scorers_template.html": 7,
+    "templates/top_transfers_template.html": 6,
+}
+
+
+class SemanticHTMLInspector(HTMLParser):
+    """Lightweight HTML parser that ignores <script>/<style> content and collects
+    landmarks, headings (with visibility), IDs, tables, and <th> elements."""
+
+    VOID_TAGS = {
+        "area", "base", "br", "col", "embed", "hr", "img", "input",
+        "link", "meta", "param", "source", "track", "wbr",
+    }
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self._skip_depth = 0
+        self._stack = []
+        self.landmarks = set()
+        self.ids = {}
+        self.headings = []
+        self.tables = []
+        self._current_heading = None
+        self._current_table = None
+        self._active_id_stack = []
+
+    def _is_hidden_in_stack(self):
+        for _, attrs in self._stack:
+            if "hidden" in attrs:
+                return True
+            classes = attrs.get("class", "").split()
+            if "hidden" in classes:
+                return True
+        return False
+
+    def handle_starttag(self, tag, attrs_list):
+        tag_l = tag.lower()
+        attrs = {k.lower(): (v if v is not None else "") for k, v in attrs_list}
+
+        if tag_l in ("script", "style"):
+            self._skip_depth += 1
+            return
+        if self._skip_depth > 0:
+            return
+
+        if tag_l not in self.VOID_TAGS:
+            self._stack.append((tag_l, attrs))
+
+        if tag_l in ("header", "main", "footer", "nav"):
+            self.landmarks.add(tag_l)
+        role = attrs.get("role", "").lower()
+        if role:
+            self.landmarks.add(f"role={role}")
+
+        el_id = attrs.get("id", "")
+        if el_id:
+            self.ids.setdefault(el_id, "")
+            if tag_l not in self.VOID_TAGS:
+                self._active_id_stack.append((len(self._stack), el_id))
+
+        if re.fullmatch(r"h[1-6]", tag_l):
+            self._current_heading = {
+                "tag": tag_l,
+                "level": int(tag_l[1]),
+                "id": el_id,
+                "hidden": self._is_hidden_in_stack(),
+                "text": "",
+            }
+
+        if tag_l == "table":
+            self._current_table = {
+                "aria-label": attrs.get("aria-label", ""),
+                "aria-labelledby": attrs.get("aria-labelledby", ""),
+                "has_caption": False,
+                "ths": [],
+            }
+            self.tables.append(self._current_table)
+        elif tag_l == "caption" and self._current_table is not None:
+            self._current_table["has_caption"] = True
+        elif tag_l == "th" and self._current_table is not None:
+            self._current_table["ths"].append({
+                "scope": attrs.get("scope", ""),
+                "text": "",
+            })
+
+    def handle_data(self, data):
+        if self._skip_depth > 0:
+            return
+        if self._current_heading is not None:
+            self._current_heading["text"] += data
+        if self._current_table is not None and self._current_table["ths"]:
+            # Only append to the last th if currently inside a <th>
+            if any(t == "th" for t, _ in self._stack):
+                self._current_table["ths"][-1]["text"] += data
+        for _, el_id in self._active_id_stack:
+            self.ids[el_id] += data
+
+    def handle_endtag(self, tag):
+        tag_l = tag.lower()
+        if tag_l in ("script", "style"):
+            if self._skip_depth > 0:
+                self._skip_depth -= 1
+            return
+        if self._skip_depth > 0:
+            return
+
+        if self._current_heading is not None and tag_l == self._current_heading["tag"]:
+            self._current_heading["text"] = " ".join(self._current_heading["text"].split())
+            self.headings.append(self._current_heading)
+            self._current_heading = None
+
+        if tag_l == "table":
+            self._current_table = None
+
+        if self._stack:
+            depth = len(self._stack)
+            # Pop matching tag (tolerant of minor HTML quirks)
+            for idx in range(len(self._stack) - 1, -1, -1):
+                if self._stack[idx][0] == tag_l:
+                    del self._stack[idx:]
+                    break
+            self._active_id_stack = [
+                (d, eid) for (d, eid) in self._active_id_stack if d <= len(self._stack)
+            ]
+
+
+def inspect_file(rel_path):
+    abs_path = os.path.join(ROOT_DIR, rel_path)
+    with open(abs_path, "r", encoding="utf-8") as f:
+        content = f.read()
+    parser = SemanticHTMLInspector()
+    parser.feed(content)
+    return parser
+
+
+class TestSemanticStructure(unittest.TestCase):
+    def test_cookie_banner_landmark_and_heading_in_footy_ui(self):
+        ui_path = os.path.join(ROOT_DIR, "games", "footy-ui.js")
+        with open(ui_path, "r", encoding="utf-8") as f:
+            js = f.read()
+
+        self.assertIn("banner.setAttribute('role', 'region')", js)
+        labelledby_match = re.search(
+            r"banner\.setAttribute\('aria-labelledby',\s*'([^']+)'\)", js
+        )
+        self.assertIsNotNone(
+            labelledby_match,
+            "Cookie consent banner must set aria-labelledby",
+        )
+        title_id = labelledby_match.group(1)
+        self.assertRegex(
+            js,
+            rf'<h2\b[^>]*\bid="{re.escape(title_id)}"',
+            f"Cookie consent banner title must be an <h2> with id='{title_id}'",
+        )
+
+    def test_feedback_and_confirm_modals_use_h2_headings(self):
+        ui_path = os.path.join(ROOT_DIR, "games", "footy-ui.js")
+        with open(ui_path, "r", encoding="utf-8") as f:
+            js = f.read()
+
+        self.assertIn("modal.setAttribute('aria-labelledby', 'fa-feedback-title')", js)
+        self.assertRegex(
+            js,
+            r'<h2\b[^>]*\bid="fa-feedback-title"',
+            "Feedback modal title #fa-feedback-title must be an <h2>",
+        )
+        self.assertIn("labelledBy: 'fa-confirm-title'", js)
+        self.assertRegex(
+            js,
+            r'<h2\b[^>]*\bid="fa-confirm-title"',
+            "Confirm modal title #fa-confirm-title must be an <h2>",
+        )
+
+    def test_core_pages_have_landmarks_and_no_visible_heading_skips(self):
+        for rel_path in CORE_EN_PAGES + CORE_ES_PAGES:
+            with self.subTest(page=rel_path):
+                info = inspect_file(rel_path)
+                self.assertIn("header", info.landmarks, f"{rel_path} missing <header>")
+                self.assertIn("main", info.landmarks, f"{rel_path} missing <main>")
+                self.assertIn("footer", info.landmarks, f"{rel_path} missing <footer>")
+
+                visible_headings = [h for h in info.headings if not h["hidden"]]
+                self.assertTrue(visible_headings, f"{rel_path} has no visible headings")
+                self.assertEqual(
+                    visible_headings[0]["level"],
+                    1,
+                    f"{rel_path} first visible heading should be h1, got {visible_headings[0]}",
+                )
+                for prev, curr in zip(visible_headings, visible_headings[1:]):
+                    self.assertLessEqual(
+                        curr["level"],
+                        prev["level"] + 1,
+                        f"{rel_path} skips heading level: {prev['tag']} ({prev['text']}) -> {curr['tag']} ({curr['text']})",
+                    )
+
+    def test_this_and_that_all_headings_no_skips(self):
+        targets = [
+            "templates/this_and_that_template.html",
+            "games/this_and_that.html",
+            "es/games/this_and_that.html",
+        ]
+        for rel_path in targets:
+            with self.subTest(page=rel_path):
+                info = inspect_file(rel_path)
+                self.assertTrue(info.headings)
+                self.assertEqual(info.headings[0]["level"], 1)
+                for prev, curr in zip(info.headings, info.headings[1:]):
+                    self.assertLessEqual(
+                        curr["level"],
+                        prev["level"] + 1,
+                        f"{rel_path} skips heading level: {prev['tag']} ({prev['text']}) -> {curr['tag']} ({curr['text']})",
+                    )
+                by_id = {h["id"]: h for h in info.headings if h["id"]}
+                self.assertEqual(by_id["how-to-play-title"]["tag"], "h2")
+                self.assertEqual(by_id["modal-title"]["tag"], "h2")
+
+    def test_top_scorers_and_top_transfers_wrong_guesses_heading_is_h2(self):
+        targets = [
+            "templates/top_scorers_template.html",
+            "templates/top_transfers_template.html",
+            "games/top_scorers.html",
+            "games/top_transfers.html",
+            "es/games/top_scorers.html",
+            "es/games/top_transfers.html",
+        ]
+        for rel_path in targets:
+            with self.subTest(page=rel_path):
+                info = inspect_file(rel_path)
+                wrong_headings = [
+                    h for h in info.headings
+                    if h["text"] in ("INCORRECT GUESSES", "INTENTOS INCORRECTOS")
+                ]
+                self.assertEqual(len(wrong_headings), 1, f"{rel_path} missing wrong-guesses heading")
+                self.assertEqual(wrong_headings[0]["tag"], "h2")
+
+    def test_data_tables_have_accessible_names_and_col_scopes(self):
+        total_primary_ths = 0
+        for rel_path, expected_ths in ALL_TABLE_PAGES.items():
+            with self.subTest(page=rel_path):
+                info = inspect_file(rel_path)
+                self.assertEqual(
+                    len(info.tables),
+                    1,
+                    f"{rel_path} expected 1 data table, found {len(info.tables)}",
+                )
+                tbl = info.tables[0]
+                labelledby = tbl["aria-labelledby"].strip()
+                self.assertTrue(
+                    labelledby or tbl["aria-label"].strip() or tbl["has_caption"],
+                    f"{rel_path} table must have an accessible name",
+                )
+                if labelledby:
+                    ref_ids = labelledby.split()
+                    resolved_parts = []
+                    for ref_id in ref_ids:
+                        self.assertIn(
+                            ref_id,
+                            info.ids,
+                            f"{rel_path} table aria-labelledby references missing id '{ref_id}'",
+                        )
+                        text = " ".join(info.ids[ref_id].split())
+                        if text:
+                            resolved_parts.append(text)
+                    self.assertTrue(
+                        resolved_parts,
+                        f"{rel_path} table aria-labelledby '{labelledby}' resolved to empty text",
+                    )
+
+                self.assertEqual(
+                    len(tbl["ths"]),
+                    expected_ths,
+                    f"{rel_path} expected {expected_ths} <th> elements, found {len(tbl['ths'])}",
+                )
+                for th in tbl["ths"]:
+                    self.assertEqual(
+                        th["scope"],
+                        "col",
+                        f"{rel_path} <th> '{th['text'].strip()}' missing scope='col'",
+                    )
+
+                if rel_path in PRIMARY_TABLE_PAGES:
+                    total_primary_ths += len(tbl["ths"])
+
+        self.assertEqual(
+            total_primary_ths,
+            21,
+            "All 4 primary data tables must total 21 <th> elements with scope='col'",
+        )
+
+    def test_spanish_translations_preserved_on_updated_tables_and_modals(self):
+        es_scorers = inspect_file("es/games/top_scorers.html")
+        scorers_ths = [th["text"].strip() for th in es_scorers.tables[0]["ths"]]
+        self.assertIn("Jugador", scorers_ths)
+        self.assertIn("Goles", scorers_ths)
+        self.assertIn("Partidos", scorers_ths)
+        self.assertIn("Nacionalidad", scorers_ths)
+        self.assertIn("Acciones", scorers_ths)
+
+        es_transfers = inspect_file("es/games/top_transfers.html")
+        transfers_ths = [th["text"].strip() for th in es_transfers.tables[0]["ths"]]
+        self.assertIn("Jugador", transfers_ths)
+        self.assertIn("Traspaso", transfers_ths)
+        self.assertIn("Coste", transfers_ths)
+        self.assertIn("Año", transfers_ths)
+        self.assertIn("Acciones", transfers_ths)
+
+        es_tat = inspect_file("es/games/this_and_that.html")
+        by_id = {h["id"]: h for h in es_tat.headings if h["id"]}
+        self.assertEqual(by_id["how-to-play-title"]["text"], "CÓMO JUGAR")
+        self.assertEqual(by_id["modal-title"]["text"], "¡COMPLETADO!")
+
+
+if __name__ == "__main__":
+    unittest.main()
