@@ -322,7 +322,7 @@
         <!-- Table -->
         <section class="relative z-10">
             <div class="bg-surface border border-white/5 rounded-2xl overflow-hidden shadow-2xl">
-                <table class="w-full text-left border-collapse">
+                <table class="w-full text-left border-collapse fa-leaderboard-table">
                     <thead>
                         <tr class="border-b border-white/5 bg-white/[0.02] text-xs font-mono uppercase tracking-wider text-on-surface-variant">
                             <th class="py-3 px-2 w-10 text-center">#</th>
@@ -478,10 +478,10 @@
 
 
     <script id="daily-game-data">
-        const DAILY_TRANSFER_GAME = {"mode": "nationality", "name": "Nigeria", "transfers": [{"player_name": "Victor Osimhen", "from_club_name": "Lille", "to_club_name": "Napoli", "transfer_fee": "78900000.0", "transfer_date": "2020-09-01"}, {"player_name": "Ademola Lookman", "from_club_name": "Atalanta", "to_club_name": "Atletico Madrid", "transfer_fee": "35000000.0", "transfer_date": "2026-02-02"}, {"player_name": "George Ilenikhena", "from_club_name": "Monaco", "to_club_name": "Al-Ittihad", "transfer_fee": "33000000.0", "transfer_date": "2026-02-02"}, {"player_name": "Alex Iwobi", "from_club_name": "Arsenal", "to_club_name": "Everton", "transfer_fee": "30400000.0", "transfer_date": "2019-08-08"}, {"player_name": "Zadok Yohanna", "from_club_name": "AIK", "to_club_name": "Brighton & Hove Albion", "transfer_fee": "28000000.0", "transfer_date": "2026-07-01"}, {"player_name": "Kelechi Iheanacho", "from_club_name": "Manchester City", "to_club_name": "Leicester City", "transfer_fee": "27700000.0", "transfer_date": "2017-08-03"}, {"player_name": "Tolu Arokodare", "from_club_name": "Genk", "to_club_name": "Wolverhampton Wanderers", "transfer_fee": "26000000.0", "transfer_date": "2025-09-01"}, {"player_name": "Nathan Tella", "from_club_name": "Southampton", "to_club_name": "Bayer Leverkusen", "transfer_fee": "23300000.0", "transfer_date": "2023-08-27"}, {"player_name": "Odion Ighalo", "from_club_name": "Watford", "to_club_name": "CC Yatai", "transfer_fee": "23300000.0", "transfer_date": "2017-01-31"}, {"player_name": "Calvin Bassey", "from_club_name": "Rangers", "to_club_name": "Ajax", "transfer_fee": "23000000.0", "transfer_date": "2022-07-20"}]};
+        const DAILY_TRANSFER_GAME = {"mode": "club", "name": "Porto", "transfers": [{"player_name": "Samu Aghehowa", "from_club_name": "Atletico Madrid", "to_club_name": "Porto", "transfer_fee": "32000000.0", "transfer_date": "2024-08-23"}, {"player_name": "Nico González", "from_club_name": "Barcelona", "to_club_name": "Porto", "transfer_fee": "21200000.0", "transfer_date": "2023-07-29"}, {"player_name": "David Carmo", "from_club_name": "Braga", "to_club_name": "Porto", "transfer_fee": "20280000.0", "transfer_date": "2022-07-05"}, {"player_name": "Victor Froholdt", "from_club_name": "Copenhagen", "to_club_name": "Porto", "transfer_fee": "20000000.0", "transfer_date": "2025-07-23"}, {"player_name": "Óliver Torres", "from_club_name": "Atletico Madrid", "to_club_name": "Porto", "transfer_fee": "20000000.0", "transfer_date": "2017-07-01"}, {"player_name": "Giannelli Imbula", "from_club_name": "Marseille", "to_club_name": "Porto", "transfer_fee": "20000000.0", "transfer_date": "2015-07-01"}, {"player_name": "Hulk", "from_club_name": "Tokyo Verdy", "to_club_name": "Porto", "transfer_fee": "19000000.0", "transfer_date": "2008-07-25"}, {"player_name": "Jakub Kiwior", "from_club_name": "Arsenal", "to_club_name": "Porto", "transfer_fee": "17000000.0", "transfer_date": "2026-07-01"}, {"player_name": "Pepê", "from_club_name": "Grêmio", "to_club_name": "Porto", "transfer_fee": "15400000.0", "transfer_date": "2021-07-01"}, {"player_name": "Alberto Costa", "from_club_name": "Juventus", "to_club_name": "Porto", "transfer_fee": "15000000.0", "transfer_date": "2025-07-24"}]};
         const GAME_NOTE = "Transfer data updated to June 2026. Does not include loan moves.";
-        const PUZZLE_NUMBER    = 136;
-        const PUZZLE_ID        = 136;
+        const PUZZLE_NUMBER    = 137;
+        const PUZZLE_ID        = 137;
         const IS_BACK_IN_TIME  = true;
         const MAX_BACK_DAYS    = 7;
     </script>
@@ -878,7 +878,7 @@
                             ${badgeHtml}
                         </span>
                     </span>
-                    <div class="redacted-box w-28 sm:w-32 h-5 rounded-md shimmer ${isGuessed ? 'hidden' : ''}"></div>
+                    <div class="redacted-box w-full max-w-[7rem] sm:w-32 sm:max-w-none h-5 rounded-md shimmer ${isGuessed ? 'hidden' : ''}"></div>
                     <div class="sm:hidden text-[10px] font-normal text-on-surface-variant mt-1 space-x-2">
                         <span class="hint-cell ${hasHints ? 'hint-revealed' : 'hint-blur'}" id="hint-club-mob-${i}">${transferRoute}</span>
                         <span class="hint-cell ${hasHints ? 'hint-revealed' : 'hint-blur'}" id="hint-date-mob-${i}">(${yearStr})</span>
