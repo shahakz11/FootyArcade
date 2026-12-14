@@ -69,29 +69,36 @@ class TestPlayerCatalogDedupe(unittest.TestCase):
         self.assertIn(("danilo", "Brazil"), by_key)
         self.assertIn(("danilo", "Portugal"), by_key)
 
-    def test_exported_footy_players_js_deduped_and_sorted(self):
-        js_path = os.path.join(ROOT_DIR, "games", "footy-players.js")
-        with open(js_path, "r", encoding="utf-8") as f:
-            raw_js = f.read().strip()
-        self.assertTrue(raw_js.startswith("var ALL_PLAYERS = "))
-        json_str = raw_js[len("var ALL_PLAYERS = "):].rstrip(";")
-        players = json.loads(json_str)
-        self.assertGreater(len(players), 50000)
+    def test_exported_player_shards_deduped_and_sorted(self):
+        players_dir = os.path.join(ROOT_DIR, "games", "catalog", "players")
+        self.assertTrue(os.path.isdir(players_dir), "Missing games/catalog/players")
 
-        # Check zero same-nationality duplicates & pre-sorted descending MarketValue
-        seen = set()
-        prev_val = float("inf")
-        for p in players:
-            if not isinstance(p, dict):
-                continue
-            val = float(p.get("MarketValue") or 0)
-            self.assertLessEqual(val, prev_val, f"ALL_PLAYERS not sorted by descending MarketValue at {p}")
-            prev_val = val
-            nat = p.get("Nationality") or ""
-            self.assertEqual(nat, canonicalize_country(nat), f"Non-canonical country exported: {nat}")
-            key = (normalize_search_text(p.get("Name") or ""), nat.lower())
-            self.assertNotIn(key, seen, f"Duplicate same-nationality player in exported catalog: {p}")
-            seen.add(key)
+        shard_files = sorted(
+            f for f in os.listdir(players_dir)
+            if f.endswith(".json")
+        )
+        self.assertGreater(len(shard_files), 400)
+
+        unique_players = set()
+        for fname in shard_files:
+            shard_path = os.path.join(players_dir, fname)
+            with open(shard_path, "r", encoding="utf-8") as f:
+                rows = json.load(f)
+            seen_in_shard = set()
+            prev_val = float("inf")
+            for row in rows:
+                name = row[0] if len(row) > 0 else ""
+                nat = row[1] if len(row) > 1 else ""
+                val = float(row[3] if len(row) > 3 and row[3] is not None else 0)
+                self.assertLessEqual(val, prev_val, f"Shard {fname} not sorted by descending MarketValue at {row}")
+                prev_val = val
+                self.assertEqual(nat, canonicalize_country(nat), f"Non-canonical country exported in {fname}: {nat}")
+                key = (normalize_search_text(name), nat.lower())
+                self.assertNotIn(key, seen_in_shard, f"Duplicate same-nationality player in shard {fname}: {row}")
+                seen_in_shard.add(key)
+                unique_players.add(key)
+
+        self.assertGreater(len(unique_players), 50000)
 
 
 if __name__ == "__main__":

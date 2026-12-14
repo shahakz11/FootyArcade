@@ -7,12 +7,34 @@ console.log('=== Testing Autocomplete Performance, Idle Indexing, Deduplication 
 
 const rootDir = path.join(__dirname, '..');
 
-// Load exported ALL_PLAYERS
-const playersCtx = {};
-vm.runInNewContext(fs.readFileSync(path.join(rootDir, 'games', 'footy-players.js'), 'utf8'), playersCtx);
-const ALL_PLAYERS = playersCtx.ALL_PLAYERS;
+// Load exported deduplicated players from games/catalog/players/*.json shards
+const playersDir = path.join(rootDir, 'games', 'catalog', 'players');
+const playerMap = new Map();
+for (const fname of fs.readdirSync(playersDir)) {
+    if (!fname.endsWith('.json') || fname === '_seed.json') continue;
+    const rows = JSON.parse(fs.readFileSync(path.join(playersDir, fname), 'utf8'));
+    for (const row of rows) {
+        const name = row[0] || '';
+        const nat = row[1] || '';
+        const key = `${name}\0${nat}`;
+        if (!playerMap.has(key)) {
+            const obj = {
+                Name: name,
+                Nationality: nat,
+                Position: row[2] || '',
+                MarketValue: row[3] || 0
+            };
+            if (Array.isArray(row[4]) && row[4].length) obj.Aliases = row[4];
+            playerMap.set(key, obj);
+        }
+    }
+}
+const ALL_PLAYERS = Array.from(playerMap.values()).sort((a, b) => {
+    if (b.MarketValue !== a.MarketValue) return b.MarketValue - a.MarketValue;
+    return a.Name < b.Name ? -1 : (a.Name > b.Name ? 1 : 0);
+});
 assert(Array.isArray(ALL_PLAYERS) && ALL_PLAYERS.length > 50000, 'ALL_PLAYERS must be populated');
-console.log(`Loaded ${ALL_PLAYERS.length} deduplicated players from games/footy-players.js`);
+console.log(`Loaded ${ALL_PLAYERS.length} deduplicated players from games/catalog/players/*.json`);
 
 // Mock DOM supporting createDocumentFragment and createTextNode
 function createEl(id, tag = 'div') {

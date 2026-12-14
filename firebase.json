@@ -26,7 +26,31 @@
       "historical_careers.json",
       "config.json",
       "google-apps-script.js",
-      ".agents/**"
+      ".agents/**",
+      "src/**",
+      "tailwind.config.js",
+      "package.json",
+      "package-lock.json"
+    ],
+    "headers": [
+      {
+        "source": "/games/catalog/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=31536000, immutable"
+          }
+        ]
+      },
+      {
+        "source": "/games/*.@(css|js)",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=86400"
+          }
+        ]
+      }
     ],
     "redirects": [
       {

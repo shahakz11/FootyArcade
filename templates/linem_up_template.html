@@ -67,48 +67,20 @@
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
 
     <!-- Tailwind & Google Fonts -->
-    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com"/>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap" rel="stylesheet"/>
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
     
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../games/footy-ui.css?v=10"/>
+    <link rel="stylesheet" href="../games/tailwind.min.css?v=11"/>
+    <link rel="stylesheet" href="../games/footy-ui.css?v=11"/>
 
-    <script id="tailwind-config">
-        tailwind.config = {
-            darkMode: "class",
-            theme: {
-                extend: {
-                    colors: {
-                        background:                  "#0e0e0e",
-                        surface:                     "#131313",
-                        "surface-container-low":     "#1c1b1b",
-                        "surface-container":         "#201f1f",
-                        "surface-container-high":    "#2a2a2a",
-                        "surface-container-highest": "#353534",
-                        "on-background":             "#e5e2e1",
-                        "on-surface-variant":        "#a3a3a3",
-                        error:                       "#ff4d4d",
-                        correct:                     "#22c55e",
-                        accent:                      "#a3e635",
-                        "primary-container":         "#a3e635",
-                    },
-                    fontFamily: {
-                        headline: ["Anton", "sans-serif"],
-                        title:    ["Space Grotesk", "sans-serif"],
-                        body:     ["Archivo Narrow", "sans-serif"],
-                        mono:     ["Space Grotesk", "monospace"]
-                    }
-                }
-            }
-        }
-    </script>
     <style>
         :root {
             --fa-accent-rgb: 163, 230, 53;
             --fa-accent-glow: rgba(163, 230, 53, 0.25);
+            --fa-surface: #131313;
         }
 
         .pitch-turf-bg {
@@ -304,7 +276,7 @@
                         favorite
                     </span>
                     <div class="flex flex-col">
-                        <span class="text-[9px] sm:text-[10px] font-mono uppercase tracking-wider text-on-surface-variant leading-none">LIVES</span>
+                        <span class="text-[9px] sm:text-[10px] font-mono uppercase tracking-wider text-on-surface-variant leading-none" data-i18n="lives">LIVES</span>
                         <span id="lives-counter" class="font-headline text-lg sm:text-xl text-white leading-tight">5</span>
                     </div>
                 </div>
@@ -626,10 +598,8 @@
     </div>
 
     <!-- Shared Static Libraries -->
-    <script src="../games/footy-clubs.js?v=7"></script>
-    <script src="../games/footy-players.js?v=7"></script>
-    <script src="../games/footy-i18n.js?v=8"></script>
-    <script src="../games/footy-ui.js?v=9"></script>
+    <script src="../games/footy-i18n.js?v=11"></script>
+    <script src="../games/footy-ui.js?v=11"></script>
 
     <!-- Micro-interaction Script -->
     <script>
@@ -754,16 +724,33 @@
 
             let lastDropdownSelectTimestamp = 0;
 
-            // Autocomplete Dropdown
-            const playersData = (typeof ALL_PLAYERS !== 'undefined' && Array.isArray(ALL_PLAYERS)) ? ALL_PLAYERS : [];
+            // Autocomplete Dropdown (seed puzzle's hidden players for offline resilience)
+            const playersData = (typeof ALL_PLAYERS !== 'undefined' && Array.isArray(ALL_PLAYERS)) ? [...ALL_PLAYERS] : [];
+            if (activeGameData) {
+                const seenLocal = new Set(playersData.map(p => normStr(p.Name || p.name || '')));
+                const addHidden = (hp) => {
+                    const name = typeof hp === 'string' ? hp : (hp && (hp.name || hp.player_name || hp.Name));
+                    if (!name) return;
+                    const n = normStr(name);
+                    if (n && !seenLocal.has(n)) {
+                        seenLocal.add(n);
+                        playersData.push({ Name: name, Nationality: (hp && hp.nationality) || '', Position: (hp && hp.position) || 'Player', MarketValue: 50000000 });
+                    }
+                };
+                if (Array.isArray(activeGameData.home_hidden_players)) activeGameData.home_hidden_players.forEach(addHidden);
+                if (Array.isArray(activeGameData.away_hidden_players)) activeGameData.away_hidden_players.forEach(addHidden);
+            }
             dropdown = new FootyUI.FootyDropdown({
+                catalogType: 'players',
                 inputId:    'guess-input',
                 listId:     'autocomplete-list',
                 data:       playersData,
                 labelFn:    p => p.Name || p.name || '',
                 badgeFn:    p => {
                     if (!p || (p.Name && /\(all\)$/i.test(p.Name))) return '';
-                    return `${p.Nationality || ''}${p.Position ? ' · ' + p.Position : ''}`;
+                    const nat = (typeof FootyI18n !== 'undefined' && FootyI18n.translateNationality) ? FootyI18n.translateNationality(p.Nationality || '') : (p.Nationality || '');
+                    const pos = (typeof FootyI18n !== 'undefined' && FootyI18n.translatePosition) ? FootyI18n.translatePosition(p.Position || '') : (p.Position || '');
+                    return `${nat}${pos ? ' · ' + pos : ''}`;
                 },
                 maxResults: 8,
                 onSelect:   (item) => {
@@ -1111,6 +1098,11 @@
             const isNewlySolved = (p.player_id === newlySolvedPlayerId);
             const slotId = `slot-${teamSide}-${p.player_id}`;
             const isEs = isSpanish();
+            const displayZone = (typeof FootyI18n !== 'undefined' && FootyI18n.translateZone) ? FootyI18n.translateZone(p.zone) : (p.zone || '');
+            const displayPosition = p.position
+                ? ((typeof FootyI18n !== 'undefined' && FootyI18n.translatePosition) ? FootyI18n.translatePosition(p.position) : p.position)
+                : displayZone;
+            const displayNationality = (typeof FootyI18n !== 'undefined' && FootyI18n.translateNationality) ? FootyI18n.translateNationality(p.nationality || '') : (p.nationality || '');
 
             const card = document.createElement('div');
             card.id = slotId;
@@ -1125,10 +1117,10 @@
                 const hintContent = isHintRevealed ? `
                     <div class="my-0.5 space-y-0.5 animate-slot-flip min-h-[26px] sm:min-h-[30px] flex flex-col justify-center">
                         <span class="text-[9px] sm:text-[11px] font-mono text-accent font-bold block line-clamp-1 break-words">
-                            ${p.position || p.zone}
+                            ${displayPosition}
                         </span>
                         <span class="text-[8px] sm:text-[10px] font-mono text-white/90 block line-clamp-1 break-words">
-                            ${p.flag || ''} ${p.nationality || ''}
+                            ${p.flag || ''} ${displayNationality}
                         </span>
                     </div>
                 ` : `
@@ -1143,7 +1135,7 @@
 
                 card.innerHTML = `
                     <div class="flex items-center justify-between text-[8px] sm:text-[10px] font-mono text-on-surface-variant mb-0.5">
-                        <span class="bg-surface-container-high px-1 py-0.2 rounded text-accent font-bold">${p.zone}</span>
+                        <span class="bg-surface-container-high px-1 py-0.2 rounded text-accent font-bold">${displayZone}</span>
                         ${p.number ? `<span class="text-white/40">#${p.number}</span>` : ''}
                     </div>
                     ${hintContent}
@@ -1163,7 +1155,7 @@
 
                 card.innerHTML = `
                     <div class="flex items-center justify-between text-[8px] sm:text-[10px] font-mono text-on-surface-variant mb-0.5">
-                        <span class="px-1 py-0.2 rounded ${isFound ? 'bg-correct/20 text-correct font-bold' : 'bg-white/5 text-white/70'}">${p.zone}</span>
+                        <span class="px-1 py-0.2 rounded ${isFound ? 'bg-correct/20 text-correct font-bold' : 'bg-white/5 text-white/70'}">${displayZone}</span>
                         <div class="flex items-center gap-1">
                             ${p.team_captain ? '<span class="text-amber-400 font-bold text-[8px] sm:text-[9px] bg-amber-400/20 px-0.5 rounded">(C)</span>' : ''}
                             ${p.number ? `<span class="text-white/60">#${p.number}</span>` : ''}
@@ -1175,7 +1167,7 @@
                         </span>
                     </div>
                     <div class="text-[8px] sm:text-[10px] font-mono text-on-surface-variant truncate">
-                        ${p.flag || ''} ${p.nationality || ''}
+                        ${p.flag || ''} ${displayNationality}
                     </div>
                     ${solvedOutcomeBadge}
                 `;
@@ -1195,13 +1187,17 @@
             const p = allStarters.find(x => x.player_id === playerId);
             if (p) {
                 const hintLabel = isEs ? 'Pista' : 'Hint';
-                FootyUI.toast(`💡 ${hintLabel}: ${p.flag || ''} ${p.nationality || ''} · ${p.position || p.zone}`, 'info');
+                const hintNat = (typeof FootyI18n !== 'undefined' && FootyI18n.translateNationality) ? FootyI18n.translateNationality(p.nationality || '') : (p.nationality || '');
+                const hintPos = p.position
+                    ? ((typeof FootyI18n !== 'undefined' && FootyI18n.translatePosition) ? FootyI18n.translatePosition(p.position) : p.position)
+                    : ((typeof FootyI18n !== 'undefined' && FootyI18n.translateZone) ? FootyI18n.translateZone(p.zone) : (p.zone || ''));
+                FootyUI.toast(`💡 ${hintLabel}: ${p.flag || ''} ${hintNat} · ${hintPos}`, 'info');
             }
             renderPitchBoards();
             saveGameProgress();
         };
 
-        function handleGuessSubmit(selectedPlayer = null) {
+        async function handleGuessSubmit(selectedPlayer = null) {
             if (gameOver) return;
 
             const input = document.getElementById('guess-input');
@@ -1226,7 +1222,7 @@
                     if (pNameNorm && pNameNorm === normRaw) return true;
                     const aliases = Array.isArray(p.Aliases || p.aliases) ? (p.Aliases || p.aliases) : [];
                     return aliases.some(a => normStr(a) === normRaw);
-                });
+                }) || (dropdown && typeof dropdown.resolveMatch === 'function' ? await dropdown.resolveMatch(rawVal, { exactOnly: true }) : null);
             }
 
             if (!matchedPlayer) {
@@ -1419,10 +1415,12 @@
                         ? `<div class="mt-0.5 flex justify-center">${FootyUI.renderOutcomeBadge('missed', { compact: true })}</div>`
                         : '';
                     if (slot) {
+                        const displayZone = (typeof FootyI18n !== 'undefined' && FootyI18n.translateZone) ? FootyI18n.translateZone(p.zone) : (p.zone || '');
+                        const displayNationality = (typeof FootyI18n !== 'undefined' && FootyI18n.translateNationality) ? FootyI18n.translateNationality(p.nationality || '') : (p.nationality || '');
                         slot.className = 'flex-1 min-w-0 max-w-[130px] rounded-lg sm:rounded-xl p-1 sm:p-2 text-center transition-all bg-error/15 border-2 border-error/70 slot-missed-glow flex flex-col justify-between';
                         slot.innerHTML = `
                             <div class="flex items-center justify-between text-[8px] sm:text-[10px] font-mono text-error mb-0.5">
-                                <span class="px-1 py-0.2 rounded bg-error/20 text-error font-bold">${p.zone}</span>
+                                <span class="px-1 py-0.2 rounded bg-error/20 text-error font-bold">${displayZone}</span>
                                 ${p.number ? `<span>#${p.number}</span>` : ''}
                             </div>
                             <div class="my-0.5 min-h-[26px] sm:min-h-[30px] flex items-center justify-center">
@@ -1431,7 +1429,7 @@
                                 </span>
                             </div>
                             <div class="text-[8px] sm:text-[10px] font-mono text-error/80 truncate">
-                                ${p.flag || ''} ${p.nationality || ''}
+                                ${p.flag || ''} ${displayNationality}
                             </div>
                             ${missedOutcomeBadge}
                         `;
@@ -1501,7 +1499,9 @@
                         `🏆 ${puzzleData.clash_name} (${puzzleData.season})`,
                         `🛡️ ${puzzleData.home_club_name}: ${homeGrid}`,
                         `⚔️ ${puzzleData.away_club_name}: ${awayGrid}`,
-                        `✅ ${score}/${maxScore} starters solved · ❤️ ${livesCtrl.get()} lives left`,
+                        isEs
+                            ? `✅ ${score}/${maxScore} titulares acertados · ❤️ ${livesCtrl.get()} vidas restantes`
+                            : `✅ ${score}/${maxScore} starters solved · ❤️ ${livesCtrl.get()} lives left`,
                         window.location.href
                     ].join('\n');
 

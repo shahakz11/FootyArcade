@@ -67,44 +67,15 @@
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
 
     <!-- Tailwind & Google Fonts -->
-    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com"/>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap" rel="stylesheet"/>
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
     
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../games/footy-ui.css?v=9"/>
+    <link rel="stylesheet" href="../games/tailwind.min.css?v=11"/>
+    <link rel="stylesheet" href="../games/footy-ui.css?v=11"/>
 
-    <script id="tailwind-config">
-        tailwind.config = {
-            darkMode: "class",
-            theme: {
-                extend: {
-                    colors: {
-                        background:                  "#0e0e0e",
-                        surface:                     "#131313",
-                        "surface-container-low":     "#1c1b1b",
-                        "surface-container":         "#201f1f",
-                        "surface-container-high":    "#2a2a2a",
-                        "surface-container-highest": "#353534",
-                        "on-background":             "#e5e2e1",
-                        "on-surface-variant":        "#a3a3a3",
-                        error:                       "#ff4d4d",
-                        correct:                     "#22c55e",
-                        accent:                      "#ff0055",
-                        "primary-container":         "#ff0055",
-                    },
-                    fontFamily: {
-                        headline: ["Anton", "sans-serif"],
-                        title:    ["Space Grotesk", "sans-serif"],
-                        body:     ["Archivo Narrow", "sans-serif"],
-                        mono:     ["Space Grotesk", "monospace"]
-                    }
-                }
-            }
-        }
-    </script>
     <style>
         :root {
             --fa-accent-rgb: 255, 0, 85;
@@ -511,9 +482,8 @@
     </footer>
 
     <!-- Shared component libraries -->
-    <script src="../games/footy-i18n.js?v=6"></script>
-    <script src="../games/footy-players.js?v=6"></script>
-    <script src="../games/footy-ui.js?v=8"></script>
+    <script src="../games/footy-i18n.js?v=11"></script>
+    <script src="../games/footy-ui.js?v=11"></script>
 
     <!-- Micro-interaction Script -->
     <script>
@@ -525,7 +495,24 @@
         const puzzleNum      = typeof PUZZLE_NUMBER !== 'undefined' ? PUZZLE_NUMBER : 1;
         const isBackInTime   = typeof IS_BACK_IN_TIME !== 'undefined' ? IS_BACK_IN_TIME : false;
         const maxBackDays    = typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7;
-        const allPlayersList = typeof ALL_PLAYERS !== 'undefined' ? ALL_PLAYERS : [];
+        const allPlayersList = typeof ALL_PLAYERS !== 'undefined' ? [...ALL_PLAYERS] : [];
+        if (activeGameData) {
+            const seenLocal = new Set(allPlayersList.map(p => FootyUI.normalizeStr(p.Name)));
+            const addLocal = (name) => {
+                if (!name) return;
+                const normN = FootyUI.normalizeStr(name);
+                if (normN && !seenLocal.has(normN)) {
+                    seenLocal.add(normN);
+                    allPlayersList.push({ Name: name, Nationality: '', Position: 'Player', MarketValue: 50000000 });
+                }
+            };
+            addLocal(activeGameData.excluded_player);
+            if (Array.isArray(activeGameData.tables)) {
+                activeGameData.tables.forEach(t => {
+                    if (Array.isArray(t.answers)) t.answers.forEach(addLocal);
+                });
+            }
+        }
 
         // Game State
         // solvedAnswers: { tableIndex: Set(playerNames) }
@@ -563,6 +550,7 @@
             });
 
             dropdown = new FootyUI.FootyDropdown({
+                catalogType: 'players',
                 inputId: 'guess-input',
                 listId: 'autocomplete-list',
                 data: allPlayersList,
@@ -686,7 +674,8 @@
         }
 
         function getHintText(name) {
-            const p = allPlayersList.find(pl => normalizePlayerName(pl.Name).toLowerCase() === name.toLowerCase());
+            const p = allPlayersList.find(pl => normalizePlayerName(pl.Name).toLowerCase() === name.toLowerCase())
+                || (typeof FootyUI !== 'undefined' && FootyUI.FootyCatalog ? FootyUI.FootyCatalog.findCached('players', name) : null);
             const nat = p && p.Nationality ? p.Nationality : '';
             const isEs = isSpanish();
             const natDisplay = nat ? ((isEs && typeof FootyI18n !== 'undefined' && FootyI18n.translateNationality) ? FootyI18n.translateNationality(nat) : nat) : '';
@@ -891,7 +880,7 @@
                    (typeof location !== 'undefined' && location.pathname.includes('/es/'));
         }
 
-        function submitGuess() {
+        async function submitGuess() {
             if (gameOver) return;
             const input = document.getElementById('guess-input');
             const err = document.getElementById('error-message');
@@ -903,8 +892,12 @@
             const guessedName = normalizePlayerName(rawVal);
             const isEs = isSpanish();
 
-            // Validate against catalog
-            const inCatalog = allPlayersList.some(p => normalizePlayerName(p.Name).toLowerCase() === guessedName.toLowerCase());
+            // Validate against catalog (local answers, loaded shard cache, or async shard fetch)
+            const selected = dropdown && typeof dropdown.getSelected === 'function' ? dropdown.getSelected() : null;
+            const resolvedPlayer = selected
+                || allPlayersList.find(p => normalizePlayerName(p.Name).toLowerCase() === guessedName.toLowerCase())
+                || (dropdown && typeof dropdown.resolveMatch === 'function' ? await dropdown.resolveMatch(guessedName, { exactOnly: true }) : null);
+            const inCatalog = Boolean(resolvedPlayer);
             if (!inCatalog) {
                 err.classList.remove('hidden');
                 if (typeof FootyUI !== 'undefined' && typeof FootyUI.announce === 'function') {
@@ -1038,9 +1031,10 @@
             }
 
             // 3. Player metadata lookup
-            const playerObj = (typeof allPlayersList !== 'undefined' && Array.isArray(allPlayersList))
+            const playerObj = ((typeof allPlayersList !== 'undefined' && Array.isArray(allPlayersList))
                 ? allPlayersList.find(p => normalizePlayerName(p.Name).toLowerCase() === normalizePlayerName(matched).toLowerCase())
-                : null;
+                : null)
+                || (typeof FootyUI !== 'undefined' && FootyUI.FootyCatalog ? FootyUI.FootyCatalog.findCached('players', matched) : null);
             const playerNat = (playerObj?.Nationality || res?.nationality || '').toLowerCase();
             const playerVal = playerObj?.MarketValue || (res?.fee_amount ? parseFloat(res.fee_amount) : 0);
             const combinedText = (reasonText + ' ' + (res?.club || '') + ' ' + (res?.from_club || '') + ' ' + (res?.to_club || '')).toLowerCase();

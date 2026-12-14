@@ -482,6 +482,173 @@ class TestSpanishLocalization(unittest.TestCase):
                 is_back_in_time=False,
             )
 
+    def test_root_relative_sw_and_pwa_icon_paths(self):
+        """Verify footy-ui.js registers /sw.js and loads /assets/favicon.png root-relatively."""
+        ui_path = os.path.join(self.root_dir, "games", "footy-ui.js")
+        with open(ui_path, "r", encoding="utf-8") as f:
+            content = f.read()
+
+        self.assertIn("const swUrl = '/sw.js';", content)
+        self.assertNotIn("../sw.js", content)
+        self.assertNotIn("./sw.js", content)
+        self.assertIn("const iconPath = '/assets/favicon.png';", content)
+        self.assertNotIn("isGamesSubdir ? '../assets/favicon.png' : 'assets/favicon.png'", content)
+
+    def test_detect_lang_is_url_authoritative_and_ignores_localstorage(self):
+        """Verify FootyI18n.detectLang() derives language strictly from pathname and ignores localStorage."""
+        node_script = """
+        const fs = require('fs');
+        const vm = require('vm');
+        const code = fs.readFileSync('games/footy-i18n.js', 'utf8');
+
+        function evalAtPath(pathname, storedLang) {
+            const sandbox = {
+                window: { location: { pathname, search: '', hash: '' } },
+                localStorage: {
+                    getItem: (k) => (k === 'playmaker_lang' ? storedLang : null),
+                    setItem: () => {}
+                }
+            };
+            sandbox.globalThis = sandbox;
+            vm.runInNewContext(code, sandbox);
+            return {
+                lang: sandbox.window.FootyI18n.getLang(),
+                gk: sandbox.window.FootyI18n.translateZone('GK'),
+                def: sandbox.window.FootyI18n.translateZone('DEF'),
+                mid: sandbox.window.FootyI18n.translateZone('MID'),
+                fwd: sandbox.window.FootyI18n.translateZone('FWD'),
+            };
+        }
+
+        console.log(JSON.stringify({
+            enGameWithEsStorage: evalAtPath('/games/linem_up.html', 'es'),
+            enRootWithEsStorage: evalAtPath('/', 'es'),
+            esRootWithEnStorage: evalAtPath('/es/', 'en'),
+            esBareWithEnStorage: evalAtPath('/es', 'en'),
+            esGameWithEnStorage: evalAtPath('/es/games/linem_up.html', 'en'),
+        }));
+        """
+        res = subprocess.run(["node", "-e", node_script], cwd=self.root_dir, capture_output=True, text=True)
+        self.assertEqual(res.returncode, 0, f"Node detectLang test failed: {res.stderr}")
+        data = json.loads(res.stdout.strip())
+
+        self.assertEqual(data["enGameWithEsStorage"]["lang"], "en")
+        self.assertEqual(data["enRootWithEsStorage"]["lang"], "en")
+        self.assertEqual(data["enGameWithEsStorage"]["gk"], "GK")
+        self.assertEqual(data["enGameWithEsStorage"]["mid"], "MID")
+        self.assertEqual(data["enGameWithEsStorage"]["fwd"], "FWD")
+
+        self.assertEqual(data["esRootWithEnStorage"]["lang"], "es")
+        self.assertEqual(data["esBareWithEnStorage"]["lang"], "es")
+        self.assertEqual(data["esGameWithEnStorage"]["lang"], "es")
+        self.assertEqual(data["esGameWithEnStorage"]["gk"], "POR")
+        self.assertEqual(data["esGameWithEnStorage"]["def"], "DEF")
+        self.assertEqual(data["esGameWithEnStorage"]["mid"], "MED")
+        self.assertEqual(data["esGameWithEnStorage"]["fwd"], "DEL")
+
+    def test_var_and_pwa_use_footy_i18n_keys(self):
+        """Verify VAR modals and PWA install UI use FootyI18n.t() keys in games/footy-ui.js."""
+        ui_path = os.path.join(self.root_dir, "games", "footy-ui.js")
+        with open(ui_path, "r", encoding="utf-8") as f:
+            content = f.read()
+
+        expected_keys = [
+            "var_check_btn",
+            "var_left_badge",
+            "var_official_review",
+            "var_check_in_progress",
+            "var_status_connecting",
+            "var_status_analyzing",
+            "var_status_archive",
+            "var_status_pending",
+            "var_overruled_title",
+            "var_unavailable_title",
+            "var_decision_stands_title",
+            "pwa_ios_title",
+            "pwa_ios_desc",
+            "pwa_ios_done",
+            "pwa_banner_desc",
+            "pwa_install_btn",
+            "pwa_fallback_guidance",
+        ]
+        for key in expected_keys:
+            self.assertIn(f"'{key}'", content, f"games/footy-ui.js must look up i18n key '{key}'")
+
+    def test_spanish_confirm_prompts_localized(self):
+        """Verify all Spanish games pass Spanish copy to FootyUI.confirm()."""
+        forbidden_confirm_strings = [
+            "Are you sure you want to give up and reveal all answers?",
+            "Are you sure you want to give up and reveal the full career path?",
+            "title: 'REVEAL STEP?'",
+            "Are you sure you want to reveal the previous club for this step?",
+            "Are you sure you want to give up and reveal the answer?",
+            "cancelText:  'KEEP PLAYING'",
+            "Are you sure you want to give up? The mystery player and full chain will be revealed.",
+            "Are you sure you want to give up? The full ladder answers will be revealed.",
+            "title: 'SKIP THIS STAMP?'",
+            "Skip this nationality stamp and proceed to the next country?",
+            "confirmText: 'SKIP STAMP'",
+            "cancelText: 'KEEP TRYING'",
+        ]
+        target_games = [
+            "top_scorers",
+            "top_transfers",
+            "transfer_destination",
+            "club_connect",
+            "player_chain",
+            "passport_fc",
+        ]
+        for gid in target_games:
+            es_path = os.path.join(self.root_dir, "es", "games", f"{gid}.html")
+            with open(es_path, "r", encoding="utf-8") as f:
+                content = f.read()
+            for forbidden in forbidden_confirm_strings:
+                self.assertNotIn(
+                    forbidden,
+                    content,
+                    f"es/games/{gid}.html still contains untranslated FootyUI.confirm() copy: {forbidden}",
+                )
+
+    def test_spanish_share_urls_point_to_es_games(self):
+        """Verify Spanish games share https://playmaker.best/es/games/<id>.html URLs."""
+        for gid in ["anyone_but", "passport_fc", "played_with", "player_chain"]:
+            es_path = os.path.join(self.root_dir, "es", "games", f"{gid}.html")
+            with open(es_path, "r", encoding="utf-8") as f:
+                content = f.read()
+            self.assertIn(
+                f"https://playmaker.best/es/games/{gid}.html",
+                content,
+                f"es/games/{gid}.html must include Spanish share URL",
+            )
+            # Ensure no non-hreflang English game URL remains in script body
+            script_start = content.find("<script")
+            self.assertNotEqual(script_start, -1)
+            script_body = content[script_start:]
+            self.assertNotIn(
+                f"https://playmaker.best/games/{gid}.html",
+                script_body,
+                f"es/games/{gid}.html script still hardcodes English share URL",
+            )
+
+    def test_linem_up_and_this_and_that_spanish_wiring(self):
+        """Verify es/games/linem_up.html and es/games/this_and_that.html localize controls, zones, and metadata."""
+        lu_path = os.path.join(self.root_dir, "es", "games", "linem_up.html")
+        with open(lu_path, "r", encoding="utf-8") as f:
+            lu_content = f.read()
+        self.assertIn(">VIDAS</span>", lu_content)
+        self.assertNotIn(">LIVES</span>", lu_content)
+        self.assertIn("FootyI18n.translateZone", lu_content)
+        self.assertIn("FootyI18n.translatePosition", lu_content)
+        self.assertIn("FootyI18n.translateNationality", lu_content)
+        self.assertIn("titulares acertados", lu_content)
+
+        tat_path = os.path.join(self.root_dir, "es", "games", "this_and_that.html")
+        with open(tat_path, "r", encoding="utf-8") as f:
+            tat_content = f.read()
+        self.assertIn("— ANTERIOR", tat_content)
+        self.assertIn("FootyI18n.translateNationality", tat_content)
+        self.assertIn("FootyI18n.translatePosition", tat_content)
+
 
 if __name__ == "__main__":
     unittest.main()
