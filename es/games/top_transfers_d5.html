@@ -322,7 +322,7 @@
         <!-- Table -->
         <section class="relative z-10">
             <div class="bg-surface border border-white/5 rounded-2xl overflow-hidden shadow-2xl">
-                <table class="w-full text-left border-collapse">
+                <table class="w-full text-left border-collapse fa-leaderboard-table">
                     <thead>
                         <tr class="border-b border-white/5 bg-white/[0.02] text-xs font-mono uppercase tracking-wider text-on-surface-variant">
                             <th class="py-3 px-2 w-10 text-center">#</th>
@@ -473,10 +473,10 @@
 
 
     <script id="daily-game-data">
-        const DAILY_TRANSFER_GAME = {"mode": "nationality", "name": "United States", "transfers": [{"player_name": "Christian Pulisic", "from_club_name": "Borussia Dortmund", "to_club_name": "Chelsea", "transfer_fee": "64000000.0", "transfer_date": "2019-01-02"}, {"player_name": "Malik Tillman", "from_club_name": "PSV Eindhoven", "to_club_name": "Bayer Leverkusen", "transfer_fee": "35000000.0", "transfer_date": "2025-07-12"}, {"player_name": "Brenden Aaronson", "from_club_name": "Salzburg", "to_club_name": "Leeds United", "transfer_fee": "32840000.0", "transfer_date": "2022-07-01"}, {"player_name": "Folarin Balogun", "from_club_name": "Arsenal", "to_club_name": "Monaco", "transfer_fee": "30000000.0", "transfer_date": "2023-08-30"}, {"player_name": "Tyler Adams", "from_club_name": "Leeds United", "to_club_name": "Bournemouth", "transfer_fee": "26900000.0", "transfer_date": "2023-08-20"}, {"player_name": "Johnny Cardoso", "from_club_name": "Real Betis", "to_club_name": "Atletico Madrid", "transfer_fee": "24000000.0", "transfer_date": "2025-07-16"}, {"player_name": "Weston McKennie", "from_club_name": "Schalke", "to_club_name": "Juventus", "transfer_fee": "21900000.0", "transfer_date": "2021-07-01"}, {"player_name": "Yunus Musah", "from_club_name": "Valencia", "to_club_name": "AC Milan", "transfer_fee": "21200000.0", "transfer_date": "2023-08-04"}, {"player_name": "Sergiño Dest", "from_club_name": "Ajax", "to_club_name": "Barcelona", "transfer_fee": "21000000.0", "transfer_date": "2020-10-01"}, {"player_name": "Josh Sargent", "from_club_name": "Norwich", "to_club_name": "Toronto", "transfer_fee": "18650000.0", "transfer_date": "2026-02-27"}]};
+        const DAILY_TRANSFER_GAME = {"mode": "club", "name": "Manchester City", "transfers": [{"player_name": "Jack Grealish", "from_club_name": "Aston Villa", "to_club_name": "Manchester City", "transfer_fee": "117500000.0", "transfer_date": "2021-08-05"}, {"player_name": "Josko Gvardiol", "from_club_name": "RB Leipzig", "to_club_name": "Manchester City", "transfer_fee": "90000000.0", "transfer_date": "2023-08-05"}, {"player_name": "Kevin De Bruyne", "from_club_name": "Wolfsburg", "to_club_name": "Manchester City", "transfer_fee": "76000000.0", "transfer_date": "2015-08-30"}, {"player_name": "Omar Marmoush", "from_club_name": "Frankfurt", "to_club_name": "Manchester City", "transfer_fee": "75000000.0", "transfer_date": "2025-01-23"}, {"player_name": "Antoine Semenyo", "from_club_name": "Bournemouth", "to_club_name": "Manchester City", "transfer_fee": "72000000.0", "transfer_date": "2026-01-09"}, {"player_name": "Rúben Dias", "from_club_name": "Benfica", "to_club_name": "Manchester City", "transfer_fee": "71600000.0", "transfer_date": "2020-09-29"}, {"player_name": "Rodri", "from_club_name": "Atletico Madrid", "to_club_name": "Manchester City", "transfer_fee": "70000000.0", "transfer_date": "2019-07-04"}, {"player_name": "Riyad Mahrez", "from_club_name": "Leicester City", "to_club_name": "Manchester City", "transfer_fee": "67800000.0", "transfer_date": "2018-07-10"}, {"player_name": "João Cancelo", "from_club_name": "Juventus", "to_club_name": "Manchester City", "transfer_fee": "65000000.0", "transfer_date": "2019-08-07"}, {"player_name": "Aymeric Laporte", "from_club_name": "Athletic", "to_club_name": "Manchester City", "transfer_fee": "65000000.0", "transfer_date": "2018-01-30"}]};
         const GAME_NOTE = "Datos de transferencias actualizados a junio de 2026. No incluye cesiones.";
-        const PUZZLE_NUMBER    = 134;
-        const PUZZLE_ID        = 134;
+        const PUZZLE_NUMBER    = 135;
+        const PUZZLE_ID        = 135;
         const IS_BACK_IN_TIME  = true;
         if (typeof FootyI18n !== 'undefined') FootyI18n.setLang('es');
         const MAX_BACK_DAYS    = 7;
@@ -874,7 +874,7 @@
                             ${badgeHtml}
                         </span>
                     </span>
-                    <div class="redacted-box w-28 sm:w-32 h-5 rounded-md shimmer ${isGuessed ? 'hidden' : ''}"></div>
+                    <div class="redacted-box w-full max-w-[7rem] sm:w-32 sm:max-w-none h-5 rounded-md shimmer ${isGuessed ? 'hidden' : ''}"></div>
                     <div class="sm:hidden text-[10px] font-normal text-on-surface-variant mt-1 space-x-2">
                         <span class="hint-cell ${hasHints ? 'hint-revealed' : 'hint-blur'}" id="hint-club-mob-${i}">${transferRoute}</span>
                         <span class="hint-cell ${hasHints ? 'hint-revealed' : 'hint-blur'}" id="hint-date-mob-${i}">(${yearStr})</span>
