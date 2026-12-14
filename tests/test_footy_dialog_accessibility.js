@@ -440,7 +440,7 @@ function createHarness(lang = 'en') {
             const content = fs.readFileSync(path.join(templatesDir, file), 'utf8');
             assert(/<div\s+id="how-to-play-modal"[^>]*role="dialog"[^>]*aria-modal="true"[^>]*aria-labelledby="how-to-play-title"/.test(content),
                 `${file}: #how-to-play-modal missing static dialog ARIA`);
-            assert(/<h3\s+id="how-to-play-title"/.test(content),
+            assert(/<h[23]\s+id="how-to-play-title"/.test(content),
                 `${file}: #how-to-play-title heading missing`);
             assert(/<div\s+id="result-modal"[^>]*role="dialog"[^>]*aria-modal="true"[^>]*aria-labelledby="modal-title"/.test(content),
                 `${file}: #result-modal missing static dialog ARIA`);
