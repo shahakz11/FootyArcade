@@ -1717,6 +1717,102 @@
         const modal = document.getElementById(cfg.modalId || 'result-modal');
         let hasTrackedGameEnd = false;
 
+        function isElementVisible(el) {
+            if (!el) return false;
+            let cur = el;
+            while (cur && cur.nodeType !== 9) {
+                if (cur.classList && cur.classList.contains('hidden')) return false;
+                if (cur.style && cur.style.display === 'none') return false;
+                if (typeof cur.hasAttribute === 'function' && cur.hasAttribute('hidden')) return false;
+                if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function' && cur.nodeType === 1) {
+                    try {
+                        const cs = window.getComputedStyle(cur);
+                        if (cs && (cs.display === 'none' || cs.visibility === 'hidden')) return false;
+                    } catch (_) {}
+                }
+                cur = cur.parentElement || cur.parentNode;
+            }
+            return true;
+        }
+
+        function hidePostGameControls() {
+            ['give-up-btn', 'add-life-btn'].forEach((id) => {
+                const btn = document.getElementById(id);
+                if (!btn) return;
+                if (btn.classList && typeof btn.classList.add === 'function') {
+                    btn.classList.add('hidden');
+                }
+                if (btn.style) {
+                    btn.style.display = 'none';
+                }
+            });
+        }
+
+        function hasVisibleTemplateReopenButton() {
+            const templateBtn = document.getElementById('reopen-modal-btn');
+            if (!templateBtn) return false;
+            return isElementVisible(templateBtn);
+        }
+
+        const self = this;
+
+        function ensurePostGameBar() {
+            const existingBar = document.getElementById('fa-post-game-bar');
+            if (hasVisibleTemplateReopenButton()) {
+                if (existingBar && typeof existingBar.remove === 'function') {
+                    existingBar.remove();
+                }
+                return;
+            }
+
+            const livesBar = document.getElementById('fa-lives-bar');
+            if (!livesBar || !livesBar.parentNode || typeof livesBar.parentNode.insertBefore !== 'function') {
+                return;
+            }
+
+            const isEs = isSpanishLocale();
+            const statusText = (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function')
+                ? FootyI18n.t('post_game_completed')
+                : (isEs ? 'Juego Completado' : 'Game Completed');
+            const reopenText = (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function')
+                ? FootyI18n.t('view_results_share')
+                : (isEs ? 'Ver Resultados y Compartir' : 'View Results & Share');
+
+            let bar = existingBar;
+            if (!bar) {
+                bar = document.createElement('div');
+                bar.id = 'fa-post-game-bar';
+                bar.setAttribute('role', 'region');
+                bar.setAttribute('aria-label', statusText);
+                livesBar.parentNode.insertBefore(bar, livesBar.nextSibling || null);
+            } else {
+                bar.classList?.remove('hidden');
+                if (bar.style && bar.style.display === 'none') {
+                    bar.style.display = '';
+                }
+                bar.setAttribute('aria-label', statusText);
+            }
+
+            bar.innerHTML = `
+                <div class="fa-post-game-status-wrap">
+                    <span class="material-symbols-outlined fa-post-game-icon" aria-hidden="true">check_circle</span>
+                    <span class="fa-post-game-status">${statusText}</span>
+                </div>
+                <button id="fa-reopen-modal-btn" type="button">
+                    <span class="material-symbols-outlined fa-post-game-btn-icon" aria-hidden="true">leaderboard</span>
+                    <span>${reopenText}</span>
+                </button>
+            `;
+
+            const reopenBtn = document.getElementById('fa-reopen-modal-btn') || (typeof bar.querySelector === 'function' ? bar.querySelector('#fa-reopen-modal-btn') : null);
+            if (reopenBtn) {
+                reopenBtn.onclick = () => {
+                    const reopenOpts = Object.assign({}, lastEndGameOpts || {}, { isRestore: true });
+                    self.show(reopenOpts);
+                };
+            }
+        }
+
         function ensureModalCloseLabel() {
             if (!modal || typeof modal.querySelector !== 'function') return;
             const closeBtn = modal.querySelector('#modal-close-btn');
@@ -2028,6 +2124,8 @@
             }
 
             lastEndGameOpts = opts;
+            hidePostGameControls();
+            ensurePostGameBar();
             ensureModalCloseLabel();
             if (modal) {
                 modal.classList.remove('hidden');

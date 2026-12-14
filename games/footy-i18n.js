@@ -124,6 +124,8 @@
             outcome_revealed: 'Revealed',
             next_puzzle_in: 'Next puzzle in',
             score: 'Score',
+            post_game_completed: 'Game Completed',
+            view_results_share: 'View Results & Share',
 
             // Share Card Titles & Descriptions
             share_header: 'Playmaker',
@@ -354,6 +356,8 @@
             outcome_revealed: 'Revelado',
             next_puzzle_in: 'Siguiente puzzle en',
             score: 'Puntuación',
+            post_game_completed: 'Juego Completado',
+            view_results_share: 'Ver Resultados y Compartir',
 
             // Share Card Titles & Descriptions
             share_header: 'Playmaker',
