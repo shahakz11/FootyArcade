@@ -39,7 +39,8 @@ html {
 .shimmer {
     background: linear-gradient(90deg, #1c1b1b 25%, #2a2a2a 50%, #1c1b1b 75%);
     background-size: 200% 100%;
-    animation: fa-shimmer 2s infinite;
+    background-position: 50% 0;
+    animation: fa-shimmer 2s 2;
 }
 @keyframes fa-shimmer {
     0%   { background-position: 200% 0; }
@@ -257,7 +258,7 @@ html {
 .fa-modal-card.is-partial #modal-icon {
     color: #fbbf24 !important;
     filter: drop-shadow(0 0 18px rgba(245, 158, 11, 0.55));
-    animation: fa-partial-icon-pulse 2s ease-in-out infinite alternate;
+    animation: fa-partial-icon-pulse 2s ease-in-out 2 alternate;
 }
 @keyframes fa-partial-icon-pulse {
     from { transform: scale(1); filter: drop-shadow(0 0 14px rgba(245, 158, 11, 0.45)); }

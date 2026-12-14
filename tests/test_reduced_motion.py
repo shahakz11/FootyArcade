@@ -118,6 +118,54 @@ class TestReducedMotion(unittest.TestCase):
         self.assertFalse(data["normalRes"]["prefers"])
         self.assertEqual(data["normalRes"]["captured"], {"block": "center", "behavior": "smooth"})
 
+    def test_no_non_essential_infinite_animations_in_footy_ui_css(self):
+        import re
+        css_path = os.path.join(self.root_dir, "games", "footy-ui.css")
+        with open(css_path, "r", encoding="utf-8") as f:
+            css = f.read()
+
+        # Verify shared ambient animations are capped to 2 iterations (<= 4s)
+        self.assertIn("animation: fa-shimmer 2s 2;", css)
+        self.assertIn("animation: fa-partial-icon-pulse 2s ease-in-out 2 alternate;", css)
+
+        # Only blocking VAR loading indicators (WCAG 2.2 SC 2.2.2 Note 4) may use infinite
+        allowed_infinite = {"fa-rec-blink", "fa-var-pulse"}
+        for match in re.finditer(r"animation\s*:\s*([^;]+);", css):
+            decl = match.group(1)
+            if "infinite" in decl:
+                anim_name = decl.strip().split()[0]
+                self.assertIn(
+                    anim_name,
+                    allowed_infinite,
+                    f"Unexpected infinite CSS animation in games/footy-ui.css: {decl}",
+                )
+
+    def test_no_infinite_animations_in_templates_or_compiled_games(self):
+        import re
+        forbidden_utility_re = re.compile(r"\b(?:animate-pulse|animate-spin|animate-bounce|animate-ping)\b")
+        infinite_anim_re = re.compile(r"animation\s*:[^;]*\binfinite\b")
+
+        templates = sorted(glob.glob(os.path.join(self.root_dir, "templates", "*_template.html")))
+        self.assertEqual(len(templates), 10, "Expected 10 game templates")
+
+        compiled_en = sorted(glob.glob(os.path.join(self.root_dir, "games", "*.html")))
+        compiled_es = sorted(glob.glob(os.path.join(self.root_dir, "es", "games", "*.html")))
+        self.assertGreaterEqual(len(compiled_en), 10)
+        self.assertGreaterEqual(len(compiled_es), 10)
+
+        for path in templates + compiled_en + compiled_es:
+            with open(path, "r", encoding="utf-8") as f:
+                content = f.read()
+            rel = os.path.relpath(path, self.root_dir)
+            self.assertIsNone(
+                infinite_anim_re.search(content),
+                f"Infinite CSS animation found in {rel}",
+            )
+            self.assertIsNone(
+                forbidden_utility_re.search(content),
+                f"Infinite Tailwind animation utility found in {rel}",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
