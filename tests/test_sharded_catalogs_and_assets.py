@@ -55,7 +55,14 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
 
     def test_no_cdn_tailwind_or_monolithic_catalogs_in_pages(self):
         targets = (
-            [os.path.join(ROOT_DIR, "index.html"), os.path.join(ROOT_DIR, "es", "index.html")]
+            [
+                os.path.join(ROOT_DIR, "index.html"),
+                os.path.join(ROOT_DIR, "es", "index.html"),
+                os.path.join(ROOT_DIR, "privacy.html"),
+                os.path.join(ROOT_DIR, "terms.html"),
+                os.path.join(ROOT_DIR, "marketing.html"),
+                os.path.join(ROOT_DIR, "404.html"),
+            ]
             + sorted(glob.glob(os.path.join(ROOT_DIR, "templates", "*.html")))
             + sorted(glob.glob(os.path.join(ROOT_DIR, "games", "*.html")))
             + sorted(glob.glob(os.path.join(ROOT_DIR, "es", "games", "*.html")))
@@ -122,6 +129,10 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         self.assertEqual(
             header_map.get("/games/*.@(css|js)", {}).get("Cache-Control"),
             "public, max-age=86400",
+        )
+        self.assertEqual(
+            header_map.get("**/*.html", {}).get("Cache-Control"),
+            "public, max-age=0, must-revalidate",
         )
 
     def test_llm_verifier_reads_all_players_json_directly(self):

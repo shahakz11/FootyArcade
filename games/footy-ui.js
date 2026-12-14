@@ -4294,6 +4294,46 @@
 
         _lastTriggerEl: null,
         _hideTimer: null,
+        _resizeHandler: null,
+
+        _syncBannerMetrics(banner) {
+            if (!banner || typeof document === 'undefined') return;
+            let heightPx = 0;
+            if (typeof banner.getBoundingClientRect === 'function') {
+                const rect = banner.getBoundingClientRect();
+                if (rect && rect.height > 0) {
+                    if (typeof window !== 'undefined' && typeof window.innerHeight === 'number' && window.innerHeight > 0 && typeof rect.top === 'number') {
+                        heightPx = Math.max(Math.ceil(rect.height), Math.ceil(window.innerHeight - rect.top));
+                    } else {
+                        heightPx = Math.ceil(rect.height);
+                    }
+                }
+            }
+            if (!heightPx && typeof banner.offsetHeight === 'number' && banner.offsetHeight > 0) {
+                heightPx = Math.ceil(banner.offsetHeight);
+            }
+            if (document.documentElement && document.documentElement.style && typeof document.documentElement.style.setProperty === 'function') {
+                document.documentElement.style.setProperty('--fa-consent-height', `${heightPx}px`);
+            }
+            if (document.body && document.body.classList && typeof document.body.classList.add === 'function') {
+                document.body.classList.add('fa-consent-open');
+            }
+        },
+
+        _clearBannerMetrics() {
+            if (typeof document !== 'undefined') {
+                if (document.documentElement && document.documentElement.style && typeof document.documentElement.style.setProperty === 'function') {
+                    document.documentElement.style.setProperty('--fa-consent-height', '0px');
+                }
+                if (document.body && document.body.classList && typeof document.body.classList.remove === 'function') {
+                    document.body.classList.remove('fa-consent-open');
+                }
+            }
+            if (this._resizeHandler && typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+                window.removeEventListener('resize', this._resizeHandler);
+                this._resizeHandler = null;
+            }
+        },
 
         showBanner(options = {}) {
             const opts = options || {};
@@ -4305,6 +4345,7 @@
                 }
                 existing.style.opacity = '';
                 existing.style.transform = '';
+                this._syncBannerMetrics(existing);
                 this._focusAndScrollBanner(existing, opts);
                 return;
             }
@@ -4360,13 +4401,28 @@
                 </div>
             `;
 
-            const header = (typeof document.querySelector === 'function') ? document.querySelector('header') : null;
-            if (header && header.parentNode && typeof header.parentNode.insertBefore === 'function') {
-                header.parentNode.insertBefore(banner, header.nextSibling || null);
-            } else if (document.body && typeof document.body.insertBefore === 'function') {
-                document.body.insertBefore(banner, document.body.firstChild || null);
-            } else if (document.body && typeof document.body.appendChild === 'function') {
+            if (document.body && typeof document.body.appendChild === 'function') {
                 document.body.appendChild(banner);
+            }
+
+            this._syncBannerMetrics(banner);
+            if (typeof window !== 'undefined') {
+                if (typeof window.requestAnimationFrame === 'function') {
+                    window.requestAnimationFrame(() => {
+                        const liveBanner = document.getElementById('fa-cookie-consent-banner');
+                        if (liveBanner) this._syncBannerMetrics(liveBanner);
+                    });
+                }
+                if (typeof window.addEventListener === 'function') {
+                    if (this._resizeHandler && typeof window.removeEventListener === 'function') {
+                        window.removeEventListener('resize', this._resizeHandler);
+                    }
+                    this._resizeHandler = () => {
+                        const liveBanner = document.getElementById('fa-cookie-consent-banner');
+                        if (liveBanner) this._syncBannerMetrics(liveBanner);
+                    };
+                    window.addEventListener('resize', this._resizeHandler);
+                }
             }
 
             const acceptBtn = document.getElementById('fa-consent-accept');
@@ -4388,16 +4444,6 @@
 
         _focusAndScrollBanner(banner, opts) {
             if (!banner || !opts) return;
-            if (opts.scrollIntoView && typeof banner.scrollIntoView === 'function') {
-                const reducedMotion = (typeof window !== 'undefined' && typeof window.matchMedia === 'function')
-                    ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
-                    : false;
-                try {
-                    banner.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
-                } catch (e) {
-                    banner.scrollIntoView();
-                }
-            }
             if (opts.focus) {
                 const focusTarget = (typeof banner.querySelector === 'function'
                     ? (banner.querySelector('#fa-consent-decline') || banner.querySelector('#fa-consent-accept') || banner.querySelector('#fa-consent-title'))
@@ -4419,6 +4465,7 @@
             const el = document.getElementById('fa-cookie-consent-banner');
             const triggerEl = this._lastTriggerEl;
             this._lastTriggerEl = null;
+            this._clearBannerMetrics();
 
             if (el) {
                 const activeEl = (typeof document !== 'undefined') ? document.activeElement : null;
@@ -4445,7 +4492,7 @@
                 }
 
                 el.style.opacity = '0';
-                el.style.transform = 'translateY(-8px)';
+                el.style.transform = 'translateY(16px)';
                 if (this._hideTimer) {
                     clearTimeout(this._hideTimer);
                 }
@@ -5596,6 +5643,7 @@
         FootyAnnouncer,
         announce: (msg, politeness) => FootyAnnouncer.announce(msg, politeness),
         FootyCatalog,
+        loadCatalog: (type) => FootyCatalog.loadSeed(type),
         FootyDialog,
         FootyDropdown,
         FootyLives,
