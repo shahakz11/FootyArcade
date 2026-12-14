@@ -56,6 +56,7 @@ OUTPUT_DIR   = "games"
 CATALOG_DIR  = os.path.join(OUTPUT_DIR, "catalog")
 ES_OUTPUT_DIR = os.path.join("es", "games")
 LEDGER_FILE  = os.path.join("data", "puzzle_schedule_ledger.json")
+SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
 ASSET_VERSION = "11"
 CATALOG_SEED_LIMIT = 500
 
@@ -106,25 +107,186 @@ def localize_anyone_but_label_es(label: str) -> str:
 
 
 
-def _rewrite_spanish_title_tags(es_html, game_cfg):
-    """
-    Rewrites <title>, og:title, and twitter:title structurally using game_cfg['title_es'].
-    Fails fast if title_es is missing/empty or if the <title> tag is absent.
-    """
-    game_id = game_cfg.get("id", "<unknown>")
-    raw_title_es = game_cfg.get("title_es")
-    if not isinstance(raw_title_es, str) or not raw_title_es.strip():
-        raise ValueError(
-            f"Missing required non-empty 'title_es' in games.json for game '{game_id}'"
+_CACHED_SEO_METADATA = None
+
+
+def load_seo_metadata(path=None):
+    """Loads the bilingual SEO metadata and JSON-LD registry from data/seo_metadata.json."""
+    global _CACHED_SEO_METADATA
+    if path is None and _CACHED_SEO_METADATA is not None:
+        return _CACHED_SEO_METADATA
+    resolved_path = path if path is not None else os.path.join(ROOT_DIR, SEO_METADATA_FILE)
+    with open(resolved_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    if path is None:
+        _CACHED_SEO_METADATA = data
+    return data
+
+
+def _escape_attr_value(value, quote='"'):
+    escaped = html_lib.escape(str(value), quote=False)
+    if quote == '"':
+        return escaped.replace('"', '&quot;')
+    return escaped.replace("'", '&#x27;')
+
+
+def _set_or_insert_meta_tag(head_html, attr_name, attr_val, content_val, insert_after_pattern=None):
+    """Updates an existing <meta attr_name="attr_val" content="..."> tag or inserts it if missing."""
+    found = False
+
+    def _replace_tag(match):
+        nonlocal found
+        tag = match.group(0)
+        if not re.search(
+            rf'\b{re.escape(attr_name)}\s*=\s*(["\']){re.escape(attr_val)}\1',
+            tag,
+            flags=re.IGNORECASE,
+        ):
+            return tag
+        found = True
+
+        def _replace_content(attr_match):
+            prefix = attr_match.group(1)
+            quote = attr_match.group(2)
+            return f"{prefix}{quote}{_escape_attr_value(content_val, quote)}{quote}"
+
+        if re.search(r'\bcontent\s*=\s*(["\']).*?\1', tag, flags=re.IGNORECASE | re.DOTALL):
+            return re.sub(
+                r'(\bcontent\s*=\s*)(["\']).*?\2',
+                _replace_content,
+                tag,
+                count=1,
+                flags=re.IGNORECASE | re.DOTALL,
+            )
+        return re.sub(
+            r'\s*/?>$',
+            f' content="{_escape_attr_value(content_val, chr(34))}"/>',
+            tag,
         )
 
-    title_es = raw_title_es.strip()
-    title_text_escaped = html_lib.escape(title_es, quote=False)
+    updated = re.sub(r'<meta\b[^>]*>', _replace_tag, head_html, flags=re.IGNORECASE)
+    if not found and insert_after_pattern:
+        m = re.search(insert_after_pattern, updated, flags=re.IGNORECASE)
+        if m:
+            indent_match = re.search(r'(?:^|\n)([ \t]*)$', updated[:m.start()])
+            indent = indent_match.group(1) if indent_match else "    "
+            new_tag = f'\n{indent}<meta {attr_name}="{attr_val}" content="{_escape_attr_value(content_val, chr(34))}"/>'
+            updated = updated[:m.end()] + new_tag + updated[m.end():]
+    return updated
 
-    es_html, title_count = re.subn(
+
+def build_game_jsonld_from_registry(game_id, lang, seo_metadata=None):
+    """Builds the canonical VideoGame, BreadcrumbList, HowTo, and FAQPage JSON-LD @graph from data/seo_metadata.json."""
+    registry = seo_metadata if seo_metadata is not None else load_seo_metadata()
+    if game_id not in registry or lang not in registry[game_id]:
+        raise ValueError(f"Missing SEO metadata entry in {SEO_METADATA_FILE} for game '{game_id}' ({lang})")
+
+    entry = registry[game_id][lang]
+    ld = entry["jsonld"]
+    game_url = entry["og_url"]
+    home_url = ld["breadcrumb_home_url"]
+    logo_url = "https://playmaker.best/assets/logo.png"
+
+    return {
+        "@context": "https://schema.org",
+        "@graph": [
+            {
+                "@type": "VideoGame",
+                "name": ld["video_game_name"],
+                "description": ld["video_game_description"],
+                "inLanguage": lang,
+                "url": game_url,
+                "image": logo_url,
+                "genre": ld["genre"],
+                "gamePlatform": "Web",
+                "applicationCategory": "Game",
+                "isAccessibleForFree": True,
+                "author": {
+                    "@type": "Organization",
+                    "name": "Playmaker",
+                    "url": home_url,
+                    "logo": logo_url,
+                },
+                "offers": {
+                    "@type": "Offer",
+                    "price": "0",
+                    "priceCurrency": "USD",
+                },
+            },
+            {
+                "@type": "BreadcrumbList",
+                "itemListElement": [
+                    {
+                        "@type": "ListItem",
+                        "position": 1,
+                        "name": ld["breadcrumb_home"],
+                        "item": home_url,
+                    },
+                    {
+                        "@type": "ListItem",
+                        "position": 2,
+                        "name": ld["breadcrumb_game"],
+                        "item": game_url,
+                    },
+                ],
+            },
+            {
+                "@type": "HowTo",
+                "name": ld["howto_name"],
+                "description": ld["howto_description"],
+                "step": [
+                    {
+                        "@type": "HowToStep",
+                        "position": idx,
+                        "name": step["name"],
+                        "text": step["text"],
+                    }
+                    for idx, step in enumerate(ld["howto_steps"], start=1)
+                ],
+            },
+            {
+                "@type": "FAQPage",
+                "mainEntity": [
+                    {
+                        "@type": "Question",
+                        "name": faq["question"],
+                        "acceptedAnswer": {
+                            "@type": "Answer",
+                            "text": faq["answer"],
+                        },
+                    }
+                    for faq in ld["faqs"]
+                ],
+            },
+        ],
+    }
+
+
+def render_head_metadata_and_jsonld(html_content, game_id, lang="en", seo_metadata=None, title_override=None):
+    """
+    Renders <title>, <meta name="description">, OpenGraph tags, Twitter Card tags,
+    and the <script type="application/ld+json"> block strictly inside <head> from data/seo_metadata.json.
+    """
+    registry = seo_metadata if seo_metadata is not None else load_seo_metadata()
+    entry = registry.get(game_id, {}).get(lang)
+    if entry is None and title_override is None:
+        raise ValueError(f"Missing SEO metadata entry in {SEO_METADATA_FILE} for game '{game_id}' ({lang})")
+
+    head_end_match = re.search(r'</head>', html_content, flags=re.IGNORECASE)
+    if head_end_match:
+        head_html = html_content[:head_end_match.start()]
+        rest_html = html_content[head_end_match.start():]
+    else:
+        head_html = html_content
+        rest_html = ""
+
+    title_val = title_override.strip() if isinstance(title_override, str) and title_override.strip() else entry["title"].strip()
+    title_text_escaped = html_lib.escape(title_val, quote=False)
+
+    head_html, title_count = re.subn(
         r'(<title\b[^>]*>)(.*?)(</title>)',
         lambda m: f"{m.group(1)}{title_text_escaped}{m.group(3)}",
-        es_html,
+        head_html,
         count=1,
         flags=re.IGNORECASE | re.DOTALL,
     )
@@ -133,65 +295,117 @@ def _rewrite_spanish_title_tags(es_html, game_cfg):
             f"Missing <title> element in compiled HTML for game '{game_id}'"
         )
 
-    def _replace_meta_title_tag(match):
-        tag = match.group(0)
-        is_og_title = re.search(
-            r'\bproperty\s*=\s*(["\'])og:title\1', tag, flags=re.IGNORECASE
-        )
-        is_twitter_title = re.search(
-            r'\bname\s*=\s*(["\'])twitter:title\1', tag, flags=re.IGNORECASE
-        )
-        if not (is_og_title or is_twitter_title):
-            return tag
+    og_title_val = title_val if title_override else entry["og_title"]
+    twitter_title_val = title_val if title_override else entry["twitter_title"]
 
-        def _replace_content_attr(attr_match):
-            prefix = attr_match.group(1)
-            quote = attr_match.group(2)
-            escaped_val = html_lib.escape(title_es, quote=False)
-            if quote == '"':
-                escaped_val = escaped_val.replace('"', '&quot;')
-            else:
-                escaped_val = escaped_val.replace("'", '&#x27;')
-            return f"{prefix}{quote}{escaped_val}{quote}"
+    head_html = _set_or_insert_meta_tag(head_html, "property", "og:title", og_title_val)
+    head_html = _set_or_insert_meta_tag(head_html, "name", "twitter:title", twitter_title_val)
 
-        return re.sub(
-            r'(\bcontent\s*=\s*)(["\']).*?\2',
-            _replace_content_attr,
-            tag,
-            count=1,
-            flags=re.IGNORECASE | re.DOTALL,
+    if entry is not None:
+        head_html = _set_or_insert_meta_tag(head_html, "name", "description", entry["description"])
+        head_html = _set_or_insert_meta_tag(head_html, "property", "og:description", entry["og_description"])
+        head_html = _set_or_insert_meta_tag(head_html, "property", "og:url", entry["og_url"])
+        head_html = _set_or_insert_meta_tag(
+            head_html,
+            "property",
+            "og:locale",
+            entry["og_locale"],
+            insert_after_pattern=r'<meta\b[^>]*property\s*=\s*["\']og:type["\'][^>]*>',
+        )
+        head_html = _set_or_insert_meta_tag(
+            head_html,
+            "property",
+            "og:locale:alternate",
+            entry["og_locale_alternate"],
+            insert_after_pattern=r'<meta\b[^>]*property\s*=\s*["\']og:locale["\'][^>]*>',
+        )
+        head_html = _set_or_insert_meta_tag(head_html, "property", "og:image:alt", entry["og_image_alt"])
+        head_html = _set_or_insert_meta_tag(head_html, "name", "twitter:description", entry["twitter_description"])
+        head_html = _set_or_insert_meta_tag(
+            head_html,
+            "name",
+            "twitter:image",
+            entry["twitter_image"],
+            insert_after_pattern=r'<meta\b[^>]*name\s*=\s*["\']twitter:description["\'][^>]*>',
         )
 
-    es_html = re.sub(r'<meta\b[^>]*>', _replace_meta_title_tag, es_html, flags=re.IGNORECASE)
-    return es_html
+        # Render JSON-LD @graph via json.dumps(..., ensure_ascii=False)
+        if "<!-- GEO:JSONLD_START -->" in head_html and "<!-- GEO:JSONLD_END -->" in head_html:
+            payload = json.dumps(
+                build_game_jsonld_from_registry(game_id, lang, seo_metadata=registry),
+                indent=2,
+                ensure_ascii=False,
+            )
+            indented_payload = "\n".join(("    " + line if line else "") for line in payload.splitlines())
+            jsonld_script = f'    <script type="application/ld+json">\n{indented_payload}\n    </script>'
+            head_html = re.sub(
+                r'(<!-- GEO:JSONLD_START -->)[\s\S]*?(<!-- GEO:JSONLD_END -->)',
+                lambda m: f"{m.group(1)}\n{jsonld_script}\n{m.group(2)}",
+                head_html,
+                count=1,
+            )
+
+    return head_html + rest_html
 
 
 def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time):
     """
     Transforms English compiled HTML into a fully localized Spanish game page:
-    - lang="es"
-    - Updated hreflang and canonical URLs pointing to /es/games/
+    - lang="es", canonical URL, and <head> metadata + JSON-LD rendered from data/seo_metadata.json
     - Assets and scripts mapped to ../../ relative depth
-    - Localized game headers, rules, instructions, placeholders, and buttons
-    - Localized table headers, player positions, dynamic JS strings, and bottom cards
+    - UI, table headers, headings, dynamic JS strings, and <article> replacements scoped strictly to <body>
     - Sets active state on the ES switcher button
     - Injects Spanish game note and FootyI18n language trigger
     """
     game_id = game_cfg["id"]
-    es_html = html
+    seo_metadata = load_seo_metadata()
 
-    # 1. Update lang attribute and canonical/og URLs
-    es_html = re.sub(r'<html\b([^>]*?)\blang="en"([^>]*?)>', r'<html\1lang="es"\2>', es_html)
-    es_html = es_html.replace(
+    # Validate title_es fail-fast contract
+    title_override = None
+    if "title_es" in game_cfg:
+        raw_title_es = game_cfg.get("title_es")
+        if not isinstance(raw_title_es, str) or not raw_title_es.strip():
+            raise ValueError(
+                f"Missing required non-empty 'title_es' in games.json for game '{game_id}'"
+            )
+        reg_title_es = seo_metadata.get(game_id, {}).get("es", {}).get("title")
+        if raw_title_es.strip() != reg_title_es:
+            title_override = raw_title_es.strip()
+    elif game_id not in seo_metadata or not seo_metadata[game_id].get("es", {}).get("title"):
+        raise ValueError(
+            f"Missing required non-empty 'title_es' in games.json or {SEO_METADATA_FILE} for game '{game_id}'"
+        )
+
+    # Split document strictly into <head> and <body> so UI replacements never corrupt <head> or JSON-LD
+    head_end_match = re.search(r'</head>', html, flags=re.IGNORECASE)
+    if head_end_match:
+        head_html = html[:head_end_match.start()]
+        es_html = html[head_end_match.start():]
+    else:
+        head_html = html
+        es_html = ""
+
+    # 1. Localize <head>: lang="es", canonical URL, asset depth, and registry metadata + JSON-LD
+    head_html = re.sub(r'<html\b([^>]*?)\blang="en"([^>]*?)>', r'<html\1lang="es"\2>', head_html)
+    head_html = head_html.replace(
         f'<link rel="canonical" href="https://playmaker.best/games/{game_id}.html"',
         f'<link rel="canonical" href="https://playmaker.best/es/games/{game_id}.html"'
     )
-    es_html = es_html.replace(
-        f'<meta property="og:url" content="https://playmaker.best/games/{game_id}.html"',
-        f'<meta property="og:url" content="https://playmaker.best/es/games/{game_id}.html"'
+    head_html = head_html.replace('href="../assets/', 'href="../../assets/')
+    head_html = head_html.replace('src="../assets/', 'src="../../assets/')
+    head_html = head_html.replace('href="../games/', 'href="../../games/')
+    head_html = head_html.replace('src="../games/', 'src="../../games/')
+    head_html = head_html.replace('href="../manifest.json"', 'href="../../manifest.json"')
+    head_html = head_html.replace('href="../favicon.ico"', 'href="../../favicon.ico"')
+    head_html = render_head_metadata_and_jsonld(
+        head_html,
+        game_id,
+        lang="es",
+        seo_metadata=seo_metadata,
+        title_override=title_override,
     )
 
-    # 2. Update relative asset paths for 2-level depth (es/games/)
+    # 2. Update relative asset paths in <body> for 2-level depth (es/games/)
     es_html = es_html.replace('href="../assets/', 'href="../../assets/')
     es_html = es_html.replace('src="../assets/', 'src="../../assets/')
     es_html = es_html.replace('href="../games/', 'href="../../games/')
@@ -1001,8 +1215,6 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time):
         en_t, es_t = game_titles[game_id]
         es_html = re.sub(rf'>\s*{re.escape(en_t)}\s*<', f'>{es_t}<', es_html)
 
-    es_html = _rewrite_spanish_title_tags(es_html, game_cfg)
-
     game_descriptions = {
         "this_and_that": (
             "Name all footballers who match BOTH statements simultaneously! Every correct guess reveals verified career records. Solve the full board before running out of lives.",
@@ -1061,10 +1273,10 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time):
         "if (typeof FootyI18n !== 'undefined') FootyI18n.setLang('es');\n        const MAX_BACK_DAYS"
     )
 
-    # 8. Inject canonical Spanish JSON-LD and <article> GEO blocks from games.json
+    # 8. Inject canonical Spanish <article> GEO block in <body> from games.json
     es_html = build_geo_surfaces.inject_game_geo_blocks(es_html, game_cfg, lang="es")
 
-    return es_html
+    return head_html + es_html
 
 
 def load_schedule_ledger(ledger_path=LEDGER_FILE):
@@ -1921,8 +2133,11 @@ def compile_game(game_cfg, puzzle_num, day_offset=0, max_back_days=7, content_pu
     else:
         compiled = html.replace("</body>", injection + "\n</body>")
 
-    # Inject canonical English JSON-LD and <article> GEO blocks from games.json
+    # Inject canonical English <article> GEO block from games.json
     compiled = build_geo_surfaces.inject_game_geo_blocks(compiled, game_cfg, lang="en")
+
+    # Render English <head> metadata and JSON-LD from data/seo_metadata.json
+    compiled = render_head_metadata_and_jsonld(compiled, game_id, lang="en")
 
     # Normalize shared asset query string versions across EN and ES compiled pages
     compiled = inject_asset_version(compiled, ASSET_VERSION)
