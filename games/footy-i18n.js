@@ -521,18 +521,67 @@
     }
 
     /**
+     * Deterministic bidirectional route map for bilingual content hubs and guides.
+     */
+    const COUNTERPART_ROUTES_EN_TO_ES = {
+        '/leagues/premier-league/': '/es/ligas/premier-league/',
+        '/leagues/la-liga/': '/es/ligas/la-liga/',
+        '/leagues/champions-league/': '/es/ligas/champions-league/',
+        '/leagues/serie-a/': '/es/ligas/serie-a/',
+        '/guides/football-wordle-games/': '/es/guias/juegos-wordle-futbol/',
+        '/guides/how-to-play/': '/es/guias/como-jugar/'
+    };
+
+    const COUNTERPART_ROUTES_ES_TO_EN = Object.keys(COUNTERPART_ROUTES_EN_TO_ES).reduce(function (acc, enPath) {
+        acc[COUNTERPART_ROUTES_EN_TO_ES[enPath]] = enPath;
+        return acc;
+    }, {});
+
+    function normalizeDirectoryPath(rawPath) {
+        if (!rawPath) return '/';
+        let p = rawPath.replace(/\/index\.html$/i, '/');
+        if (!p.startsWith('/')) p = '/' + p;
+        if (!p.endsWith('/') && !/\.[a-z0-9]+$/i.test(p)) {
+            p += '/';
+        }
+        return p;
+    }
+
+    function getHreflangCounterpart(targetLang) {
+        if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return null;
+        const link = document.querySelector('link[rel="alternate"][hreflang="' + targetLang + '"]');
+        if (!link) return null;
+        const href = link.getAttribute('href');
+        if (!href) return null;
+        try {
+            const parsed = new URL(href, window.location.origin);
+            return parsed.pathname;
+        } catch (e) {
+            return null;
+        }
+    }
+
+    /**
      * Returns the counterpart URL for language toggling.
      * e.g. /games/top_transfers.html -> /es/games/top_transfers.html
-     *      /es/games/top_transfers.html -> /games/top_transfers.html
-     *      / or /index.html -> /es/ or /es/index.html
+     *      /leagues/premier-league/ -> /es/ligas/premier-league/
+     *      /guides/football-wordle-games/ -> /es/guias/juegos-wordle-futbol/
+     *      /es/guias/como-jugar/ -> /guides/how-to-play/
      */
     function getCounterpartUrl(targetLang) {
         if (typeof window === 'undefined' || !window.location) return '/';
         const path = window.location.pathname || '/';
         const search = window.location.search || '';
         const hash = window.location.hash || '';
+        const normPath = normalizeDirectoryPath(path);
 
         if (targetLang === 'es') {
+            if (COUNTERPART_ROUTES_EN_TO_ES[normPath]) {
+                return COUNTERPART_ROUTES_EN_TO_ES[normPath] + search + hash;
+            }
+            if (normPath.startsWith('/leagues/')) {
+                return normPath.replace(/^\/leagues\//, '/es/ligas/') + search + hash;
+            }
             if (path.startsWith('/es/') || path === '/es') {
                 return path + search + hash;
             }
@@ -542,11 +591,25 @@
             if (path.startsWith('/games/') || path === '/about.html' || path === '/privacy.html' || path === '/terms.html') {
                 return '/es' + path + search + hash;
             }
+            const altEs = getHreflangCounterpart('es');
+            if (altEs) {
+                return altEs + search + hash;
+            }
             return '/es/' + search + hash;
         } else {
             // targetLang === 'en'
+            if (COUNTERPART_ROUTES_ES_TO_EN[normPath]) {
+                return COUNTERPART_ROUTES_ES_TO_EN[normPath] + search + hash;
+            }
+            if (normPath.startsWith('/es/ligas/')) {
+                return normPath.replace(/^\/es\/ligas\//, '/leagues/') + search + hash;
+            }
             if (path.startsWith('/es/games/')) {
                 return path.replace('/es/games/', '/games/') + search + hash;
+            }
+            const altEn = getHreflangCounterpart('en');
+            if (altEn && (path.startsWith('/es/') || path === '/es')) {
+                return altEn + search + hash;
             }
             if (path.startsWith('/es/') || path === '/es') {
                 const sub = path.replace(/^\/es\/?/, '');
