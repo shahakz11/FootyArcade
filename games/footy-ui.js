@@ -193,6 +193,265 @@
     }
 
     // ────────────────────────────────────────────────────────
+    // 0.5. FootyCatalog — Prefix-sharded async catalog client
+    // ────────────────────────────────────────────────────────
+    const FootyCatalog = (function () {
+        const shardCache = { players: new Map(), clubs: new Map() };
+        const inflight   = { players: new Map(), clubs: new Map() };
+        const seedCache  = { players: null, clubs: null };
+        const seedInflight = { players: null, clubs: null };
+        let resolvedConfig = null;
+
+        function getConfig() {
+            if (resolvedConfig) return resolvedConfig;
+            let baseUrl = '../games/catalog';
+            let version = '';
+            try {
+                let scriptSrc = '';
+                if (typeof document !== 'undefined') {
+                    if (document.currentScript && document.currentScript.src) {
+                        scriptSrc = document.currentScript.src;
+                    } else if (document.scripts && document.scripts.length) {
+                        for (let i = document.scripts.length - 1; i >= 0; i--) {
+                            const src = document.scripts[i].getAttribute
+                                ? (document.scripts[i].getAttribute('src') || document.scripts[i].src || '')
+                                : (document.scripts[i].src || '');
+                            if (src && src.includes('footy-ui.js')) {
+                                scriptSrc = src;
+                                break;
+                            }
+                        }
+                    }
+                }
+                if (scriptSrc) {
+                    const qIdx = scriptSrc.indexOf('?');
+                    if (qIdx !== -1) {
+                        const qs = scriptSrc.slice(qIdx + 1);
+                        const m = qs.match(/(?:^|&)v=([^&]+)/);
+                        if (m) version = decodeURIComponent(m[1]);
+                    }
+                    const cleanSrc = qIdx !== -1 ? scriptSrc.slice(0, qIdx) : scriptSrc;
+                    baseUrl = cleanSrc.replace(/\/footy-ui\.js$/, '/catalog');
+                }
+            } catch (e) {}
+            resolvedConfig = { baseUrl, version };
+            return resolvedConfig;
+        }
+
+        function buildUrl(entityType, fileName) {
+            const cfg = getConfig();
+            const q = cfg.version ? `?v=${encodeURIComponent(cfg.version)}` : '';
+            return `${cfg.baseUrl}/${entityType}/${fileName}.json${q}`;
+        }
+
+        function getShardPrefix(query) {
+            const norm = normalizeStr(query);
+            if (!norm) return null;
+            const words = norm.split(/\s+/);
+            for (let i = 0; i < words.length; i++) {
+                const clean = words[i].replace(/[^a-z0-9]/g, '');
+                if (clean.length >= 2) {
+                    const p = clean.slice(0, 2);
+                    return /^[a-z]{2}$/.test(p) ? p : '_other';
+                }
+            }
+            const collapsed = norm.replace(/[^a-z0-9]/g, '');
+            if (collapsed.length >= 2) {
+                const p = collapsed.slice(0, 2);
+                return /^[a-z]{2}$/.test(p) ? p : '_other';
+            }
+            return null;
+        }
+
+        function unpackTuple(entityType, row) {
+            if (!Array.isArray(row)) return row;
+            if (entityType === 'clubs') {
+                return {
+                    name: row[0] || '',
+                    market_value: Number(row[1]) || 0,
+                    aliases: Array.isArray(row[2]) ? row[2] : []
+                };
+            }
+            const obj = {
+                Name: row[0] || '',
+                Nationality: row[1] || '',
+                Position: row[2] || '',
+                MarketValue: Number(row[3]) || 0
+            };
+            if (Array.isArray(row[4]) && row[4].length > 0) {
+                obj.Aliases = row[4];
+            }
+            return obj;
+        }
+
+        function unpackList(entityType, rows) {
+            if (!Array.isArray(rows)) return [];
+            const out = new Array(rows.length);
+            for (let i = 0; i < rows.length; i++) {
+                out[i] = unpackTuple(entityType, rows[i]);
+            }
+            return out;
+        }
+
+        async function fetchJson(url) {
+            if (typeof fetch !== 'function') {
+                return { ok: false, notFound: false, data: [] };
+            }
+            try {
+                const res = await fetch(url);
+                if (res.status === 404) {
+                    return { ok: true, notFound: true, data: [] };
+                }
+                if (!res.ok) {
+                    return { ok: false, notFound: false, data: [] };
+                }
+                const data = await res.json();
+                return { ok: true, notFound: false, data };
+            } catch (e) {
+                return { ok: false, notFound: false, data: [] };
+            }
+        }
+
+        async function loadSeed(entityType) {
+            const type = entityType === 'clubs' ? 'clubs' : 'players';
+            if (seedCache[type] !== null) return seedCache[type];
+            if (seedInflight[type]) return seedInflight[type];
+            const p = fetchJson(buildUrl(type, '_seed')).then((res) => {
+                seedInflight[type] = null;
+                if (res.ok) {
+                    const items = unpackList(type, res.data);
+                    seedCache[type] = items;
+                    return items;
+                }
+                return [];
+            });
+            seedInflight[type] = p;
+            return p;
+        }
+
+        async function loadShard(entityType, prefix) {
+            const type = entityType === 'clubs' ? 'clubs' : 'players';
+            if (!prefix) return loadSeed(type);
+            if (shardCache[type].has(prefix)) return shardCache[type].get(prefix);
+            if (inflight[type].has(prefix)) return inflight[type].get(prefix);
+
+            const p = fetchJson(buildUrl(type, prefix)).then((res) => {
+                inflight[type].delete(prefix);
+                if (res.ok) {
+                    const items = unpackList(type, res.data);
+                    shardCache[type].set(prefix, items);
+                    return items;
+                }
+                return null;
+            });
+            inflight[type].set(prefix, p);
+            return p;
+        }
+
+        function getCachedForQuery(entityType, query) {
+            const type = entityType === 'clubs' ? 'clubs' : 'players';
+            const prefix = getShardPrefix(query);
+            if (prefix) {
+                return shardCache[type].has(prefix) ? shardCache[type].get(prefix) : null;
+            }
+            return seedCache[type];
+        }
+
+        function getLoadedItems(entityType) {
+            const type = entityType === 'clubs' ? 'clubs' : 'players';
+            const combined = [];
+            if (Array.isArray(seedCache[type])) {
+                for (let i = 0; i < seedCache[type].length; i++) combined.push(seedCache[type][i]);
+            }
+            shardCache[type].forEach((items) => {
+                for (let i = 0; i < items.length; i++) combined.push(items[i]);
+            });
+            return combined;
+        }
+
+        function matchInList(entityType, list, rawName) {
+            if (!Array.isArray(list) || !rawName) return null;
+            const normTarget = normalizeStr(rawName);
+            if (!normTarget) return null;
+            const matchFn = entityType === 'clubs' ? isClubMatch : isPlayerMatch;
+            for (let i = 0; i < list.length; i++) {
+                const item = list[i];
+                if (!item) continue;
+                const label = typeof item === 'object' ? (item.Name || item.name || '') : String(item);
+                if (normalizeStr(label) === normTarget) return item;
+            }
+            for (let i = 0; i < list.length; i++) {
+                const item = list[i];
+                if (item && matchFn(item, rawName)) return item;
+            }
+            return null;
+        }
+
+        function findCached(entityType, rawName) {
+            const type = entityType === 'clubs' ? 'clubs' : 'players';
+            const prefix = getShardPrefix(rawName);
+            if (prefix && shardCache[type].has(prefix)) {
+                const hit = matchInList(type, shardCache[type].get(prefix), rawName);
+                if (hit) return hit;
+            }
+            if (Array.isArray(seedCache[type])) {
+                const hit = matchInList(type, seedCache[type], rawName);
+                if (hit) return hit;
+            }
+            return matchInList(type, getLoadedItems(type), rawName);
+        }
+
+        async function resolveMatch(entityType, rawQuery, localItems) {
+            const type = entityType === 'clubs' ? 'clubs' : 'players';
+            const q = String(rawQuery || '').trim();
+            if (!q) return null;
+            const localHit = matchInList(type, localItems, q);
+            if (localHit) return localHit;
+            const cachedHit = findCached(type, q);
+            if (cachedHit) return cachedHit;
+            const prefix = getShardPrefix(q);
+            const items = prefix ? await loadShard(type, prefix) : await loadSeed(type);
+            if (Array.isArray(items) && items.length) {
+                const hit = matchInList(type, items, q);
+                if (hit) return hit;
+            }
+            return null;
+        }
+
+        function configure(opts) {
+            const cur = getConfig();
+            resolvedConfig = {
+                baseUrl: (opts && opts.baseUrl) ? opts.baseUrl : cur.baseUrl,
+                version: (opts && typeof opts.version === 'string') ? opts.version : cur.version
+            };
+        }
+
+        function clearCache() {
+            shardCache.players.clear();
+            shardCache.clubs.clear();
+            inflight.players.clear();
+            inflight.clubs.clear();
+            seedCache.players = null;
+            seedCache.clubs = null;
+            seedInflight.players = null;
+            seedInflight.clubs = null;
+        }
+
+        return {
+            getShardPrefix,
+            unpackTuple,
+            loadSeed,
+            loadShard,
+            getCachedForQuery,
+            getLoadedItems,
+            findCached,
+            resolveMatch,
+            configure,
+            clearCache
+        };
+    })();
+
+    // ────────────────────────────────────────────────────────
     // 1. FootyDropdown — Unified autocomplete component
     // ────────────────────────────────────────────────────────
     /**
@@ -228,10 +487,13 @@
         }
 
         const maxResults = cfg.maxResults || 200;
+        const catalogType = cfg.catalogType || null;
         let activeIndex = -1;
         let currentItems = [];
         let selectedItem = null;
         let statusTimer = null;
+        let loadingTimer = null;
+        let requestSeq = 0;
 
         function removeAttr(el, name) {
             if (el && typeof el.removeAttribute === 'function') {
@@ -316,12 +578,35 @@
         }
 
         function closeList(clearItems) {
+            clearTimeout(loadingTimer);
             list.classList.add('hidden');
             input.setAttribute('aria-expanded', 'false');
             removeAttr(input, 'aria-activedescendant');
             activeIndex = -1;
             if (clearItems) currentItems = [];
             clearTimeout(statusTimer);
+        }
+
+        function showLoading() {
+            list.innerHTML = '';
+            const row = document.createElement('div');
+            row.className = 'fa-dropdown-loading';
+            row.setAttribute('role', 'status');
+            row.setAttribute('aria-live', 'polite');
+            const isEs = (typeof document !== 'undefined' && document.documentElement && document.documentElement.lang === 'es') ||
+                (typeof location !== 'undefined' && location.pathname && location.pathname.includes('/es/'));
+            row.textContent = i18nText('searching', null, isEs ? 'Buscando...' : 'Searching...');
+            list.appendChild(row);
+            list.classList.remove('hidden');
+            input.setAttribute('aria-expanded', 'true');
+        }
+
+        function mergePool(localItems, remoteItems) {
+            const local = Array.isArray(localItems) ? localItems : [];
+            const remote = Array.isArray(remoteItems) ? remoteItems : [];
+            if (!remote.length) return local;
+            if (!local.length) return remote;
+            return local.concat(remote);
         }
 
         function indexItem(item) {
@@ -617,7 +902,9 @@
         let debounceTimer = null;
         input.addEventListener('input', () => {
             clearTimeout(debounceTimer);
+            clearTimeout(loadingTimer);
             selectedItem = null; // typing invalidates a previous selection
+            const mySeq = ++requestSeq;
             debounceTimer = setTimeout(() => {
                 const q = input.value.trim();
                 if (!q) {
@@ -625,8 +912,53 @@
                     if (statusEl) statusEl.textContent = '';
                     return;
                 }
-                const matches = searchAndRank(cfg.data, q).slice(0, maxResults);
-                renderList(matches);
+
+                if (!catalogType) {
+                    const matches = searchAndRank(cfg.data, q).slice(0, maxResults);
+                    renderList(matches);
+                    return;
+                }
+
+                const cached = FootyCatalog.getCachedForQuery(catalogType, q);
+                if (cached !== null) {
+                    const matches = searchAndRank(mergePool(cfg.data, cached), q).slice(0, maxResults);
+                    renderList(matches);
+                    return;
+                }
+
+                // Subtle loading indicator only if fetch takes >120ms
+                loadingTimer = setTimeout(() => {
+                    if (mySeq === requestSeq && input.value.trim() === q) {
+                        showLoading();
+                    }
+                }, 120);
+
+                const prefix = FootyCatalog.getShardPrefix(q);
+                const fetchPromise = prefix
+                    ? FootyCatalog.loadShard(catalogType, prefix)
+                    : FootyCatalog.loadSeed(catalogType);
+
+                // Opportunistically warm seed in background on first interaction for offline resilience
+                if (prefix) {
+                    FootyCatalog.loadSeed(catalogType).catch(() => {});
+                }
+
+                fetchPromise.then((remoteItems) => {
+                    clearTimeout(loadingTimer);
+                    if (mySeq !== requestSeq) return; // cancel stale response
+                    if (input.value.trim() !== q) return;
+                    const poolSource = (remoteItems === null)
+                        ? FootyCatalog.getLoadedItems(catalogType)
+                        : remoteItems;
+                    const matches = searchAndRank(mergePool(cfg.data, poolSource), q).slice(0, maxResults);
+                    renderList(matches);
+                }).catch(() => {
+                    clearTimeout(loadingTimer);
+                    if (mySeq !== requestSeq) return;
+                    const fallbackPool = mergePool(cfg.data, FootyCatalog.getLoadedItems(catalogType));
+                    const matches = searchAndRank(fallbackPool, q).slice(0, maxResults);
+                    renderList(matches);
+                });
             }, 20);
         });
 
@@ -670,12 +1002,63 @@
             return item;
         };
 
-        // Public method — resolve top matching item for a query string
+        // Public method — resolve top matching item for a query string (sync, uses local + cached shards)
         this.getTopMatch = (query) => {
             const q = (query || input.value || '').trim();
             if (!q) return null;
-            const matches = searchAndRank(cfg.data, q);
+            const pool = catalogType
+                ? mergePool(cfg.data, FootyCatalog.getCachedForQuery(catalogType, q) || FootyCatalog.getLoadedItems(catalogType))
+                : cfg.data;
+            const matches = searchAndRank(pool, q);
             return matches.length > 0 ? matches[0] : null;
+        };
+
+        // Public method — async match resolver for form submission (fetches shard if needed)
+        this.resolveMatch = async (query, opts) => {
+            const q = (query || input.value || '').trim();
+            if (!q) return null;
+            const exactOnly = Boolean(opts && opts.exactOnly);
+            const matchFn = catalogType === 'clubs' ? isClubMatch : isPlayerMatch;
+
+            if (selectedItem && matchFn(selectedItem, q)) {
+                return selectedItem;
+            }
+
+            const local = Array.isArray(cfg.data) ? cfg.data : [];
+            const normQ = normalizeStr(q);
+            const findExact = (arr) => {
+                for (let i = 0; i < arr.length; i++) {
+                    const it = arr[i];
+                    if (it && normalizeStr(getItemLabel(it)) === normQ) return it;
+                }
+                for (let i = 0; i < arr.length; i++) {
+                    const it = arr[i];
+                    if (it && matchFn(it, q)) return it;
+                }
+                return null;
+            };
+
+            const localExact = findExact(local);
+            if (localExact) return localExact;
+
+            let pool = local;
+            if (catalogType) {
+                const prefix = FootyCatalog.getShardPrefix(q);
+                let remote = FootyCatalog.getCachedForQuery(catalogType, q);
+                if (remote === null) {
+                    remote = prefix
+                        ? await FootyCatalog.loadShard(catalogType, prefix)
+                        : await FootyCatalog.loadSeed(catalogType);
+                }
+                const source = (remote === null) ? FootyCatalog.getLoadedItems(catalogType) : remote;
+                pool = mergePool(local, source);
+                const remoteExact = findExact(pool);
+                if (remoteExact) return remoteExact;
+            }
+
+            if (exactOnly) return null;
+            const ranked = searchAndRank(pool, q);
+            return ranked.length > 0 ? ranked[0] : null;
         };
 
         // Public method — get current matching items
@@ -4668,6 +5051,7 @@
     global.FootyUI = {
         FootyAnnouncer,
         announce: (msg, politeness) => FootyAnnouncer.announce(msg, politeness),
+        FootyCatalog,
         FootyDialog,
         FootyDropdown,
         FootyLives,

@@ -4,10 +4,16 @@
   "description": "Playmaker / FootyArcade Daily Football Games & Analytics Web App",
   "private": true,
   "scripts": {
+    "build:css": "tailwindcss -i src/tailwind.css -o games/tailwind.min.css --minify",
     "deploy:gas": "python3 scripts/deploy_gas.py",
     "predeploy:gas": "python3 scripts/deploy_gas.py --dry-run",
     "deploy:hosting": "npx firebase-tools deploy --only hosting",
     "deploy": "python3 scripts/deploy_gas.py && npx firebase-tools deploy --only hosting",
     "test": "python3 -m unittest discover tests"
+  },
+  "devDependencies": {
+    "@tailwindcss/container-queries": "^0.1.1",
+    "@tailwindcss/forms": "^0.5.11",
+    "tailwindcss": "^3.4.19"
   }
 }
