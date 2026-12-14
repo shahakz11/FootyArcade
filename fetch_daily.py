@@ -56,7 +56,7 @@ OUTPUT_DIR   = "games"
 CATALOG_DIR  = os.path.join(OUTPUT_DIR, "catalog")
 ES_OUTPUT_DIR = os.path.join("es", "games")
 LEDGER_FILE  = os.path.join("data", "puzzle_schedule_ledger.json")
-ASSET_VERSION = "11"
+ASSET_VERSION = "12"
 CATALOG_SEED_LIMIT = 500
 
 DEMONYM_EN_TO_ES = {

@@ -8,13 +8,18 @@
 /* ── Layout tokens & root scroll padding (WCAG 2.2 SC 2.4.11 / C43) ── */
 :root {
     --fa-header-height: 64px;
+    --fa-consent-height: 0px;
     --fa-scroll-padding-top: calc(var(--fa-header-height) + 16px);
-    --fa-scroll-padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+    --fa-scroll-padding-bottom: calc(84px + var(--fa-consent-height, 0px) + env(safe-area-inset-bottom, 0px));
 }
 
 html {
     scroll-padding-top: var(--fa-scroll-padding-top);
     scroll-padding-bottom: var(--fa-scroll-padding-bottom);
+}
+
+body.fa-consent-open {
+    padding-bottom: calc(var(--fa-consent-height, 0px) + env(safe-area-inset-bottom, 0px) + 16px);
 }
 
 /* ── Background turf dot-grid ─────────────────────────────── */
@@ -598,35 +603,37 @@ html {
     }
 }
 
-/* ── Cookie Consent Banner (In-Flow Region Landmark) ────── */
+/* ── Cookie Consent Banner (Fixed Bottom Overlay — Zero CLS) ─ */
 .fa-consent-banner {
-    position: relative;
-    z-index: 20;
-    width: calc(100% - 32px);
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 90;
+    width: 100%;
     max-width: 780px;
-    margin: calc(var(--fa-header-height, 64px) + 12px) auto 0;
+    margin: 0 auto;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
     box-sizing: border-box;
     background: rgba(14, 18, 28, 0.96);
     backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
     border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 18px;
-    box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.75), 0 0 20px rgba(0, 229, 255, 0.12);
+    border-bottom: none;
+    border-radius: 20px 20px 0 0;
+    box-shadow: 0 -12px 32px -8px rgba(0, 0, 0, 0.78), 0 0 20px rgba(0, 229, 255, 0.1);
     animation: fa-banner-in 0.25s ease-out;
     transition: opacity 0.2s ease, transform 0.2s ease;
 }
-.fa-consent-banner + main {
-    padding-top: 1.5rem;
-}
 @keyframes fa-banner-in {
-    0% { opacity: 0; transform: translateY(-8px); }
+    0% { opacity: 0; transform: translateY(16px); }
     100% { opacity: 1; transform: translateY(0); }
 }
 .fa-consent-content {
     display: flex;
     flex-direction: column;
     gap: 14px;
-    padding: 16px 18px;
+    padding: 18px 18px 20px;
     align-items: stretch;
 }
 #fa-consent-title:focus-visible,
@@ -637,6 +644,14 @@ html {
     outline-offset: 2px;
 }
 @media (min-width: 640px) {
+    .fa-consent-banner {
+        bottom: 16px;
+        width: calc(100% - 32px);
+        padding-bottom: 0;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 18px;
+        box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.8), 0 0 20px rgba(0, 229, 255, 0.12);
+    }
     .fa-consent-content {
         flex-direction: row;
         gap: 20px;
@@ -672,7 +687,7 @@ html {
     letter-spacing: 0.08em;
     cursor: pointer;
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
-    transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: border-color 0.25s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.25s cubic-bezier(0.4, 0, 0.2, 1), transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), color 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
 @media (min-width: 1024px) {
     .fa-feedback-dock {
@@ -685,6 +700,9 @@ html {
         bottom: 20px;
         left: 20px;
         z-index: 40;
+    }
+    body.fa-consent-open .fa-feedback-trigger {
+        bottom: calc(var(--fa-consent-height, 0px) + 20px);
     }
 }
 .fa-feedback-trigger:hover {
@@ -1706,10 +1724,6 @@ textarea.fa-feedback-input:focus-visible,
 
     header.fa-game-header + main {
         padding-top: 1rem;
-    }
-
-    header.fa-game-header + .fa-consent-banner {
-        margin-top: 12px;
     }
 }
 

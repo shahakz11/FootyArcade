@@ -1,9 +1,10 @@
 /**
  * tests/test_focus_not_obscured.js
  * Verifies WCAG 2.2 SC 2.4.11 Focus Not Obscured remediation in shared assets:
- *  - Root CSS scroll-padding tokens and html rules in games/footy-ui.css
- *  - In-flow #fa-cookie-consent-banner landmark inserted after <header>
- *  - Reopening cookie settings scrolls banner into view and moves focus in; dismissing restores focus
+ *  - Root CSS scroll-padding tokens including dynamic --fa-consent-height and html rules in games/footy-ui.css
+ *  - Fixed bottom #fa-cookie-consent-banner overlay appended to document.body (zero CLS)
+ *  - Dynamic --fa-consent-height and body.fa-consent-open padding updated on show/resize and cleared on dismiss
+ *  - Reopening cookie settings moves focus into banner; dismissing restores focus to trigger
  *  - #fa-feedback-btn docked in <footer> (with <main> / document.body fallback) and fixed only at >=1024px
  */
 
@@ -17,15 +18,17 @@ console.log('=== Testing Focus Not Obscured (WCAG 2.2 SC 2.4.11) ===');
 const css = fs.readFileSync(path.join(__dirname, '../games/footy-ui.css'), 'utf8');
 
 assert(css.includes('--fa-header-height: 64px;'), 'CSS must define --fa-header-height: 64px');
+assert(css.includes('--fa-consent-height: 0px;'), 'CSS must define --fa-consent-height: 0px');
 assert(/html\s*\{[^}]*scroll-padding-top\s*:/s.test(css), 'CSS must set scroll-padding-top on html');
 assert(/html\s*\{[^}]*scroll-padding-bottom\s*:/s.test(css), 'CSS must set scroll-padding-bottom on html');
+assert(css.includes('var(--fa-consent-height, 0px)'), 'CSS scroll-padding-bottom must include --fa-consent-height');
 assert(css.includes('env(safe-area-inset-bottom, 0px)'), 'CSS scroll-padding-bottom must include safe-area-inset-bottom');
+assert(/body\.fa-consent-open\s*\{[^}]*padding-bottom\s*:/s.test(css), 'CSS must add bottom padding to body.fa-consent-open');
 
 const bannerBlockMatch = css.match(/\.fa-consent-banner\s*\{([^}]+)\}/);
 assert(bannerBlockMatch, '.fa-consent-banner rule must exist');
-assert(!/position\s*:\s*fixed/.test(bannerBlockMatch[1]), '.fa-consent-banner must not be position: fixed');
-assert(/position\s*:\s*relative/.test(bannerBlockMatch[1]), '.fa-consent-banner must be in-flow (position: relative)');
-assert(css.includes('.fa-consent-banner + main'), 'CSS should tighten main top padding when in-flow banner is open');
+assert(/position\s*:\s*fixed/.test(bannerBlockMatch[1]), '.fa-consent-banner must be position: fixed');
+assert(/bottom\s*:\s*0/.test(bannerBlockMatch[1]), '.fa-consent-banner must be anchored at bottom: 0');
 
 const feedbackBaseMatch = css.match(/\.fa-feedback-trigger\s*\{([^}]+)\}/);
 assert(feedbackBaseMatch, '.fa-feedback-trigger base rule must exist');
@@ -33,7 +36,7 @@ assert(!/position\s*:\s*fixed/.test(feedbackBaseMatch[1]), '.fa-feedback-trigger
 assert(/@media\s*\(min-width:\s*1024px\)\s*\{[\s\S]*?\.fa-feedback-trigger\s*\{[^}]*position\s*:\s*fixed/s.test(css),
     '.fa-feedback-trigger must only switch to position: fixed at >= 1024px');
 
-console.log('✓ Test 1 passed: footy-ui.css scroll-padding, in-flow banner, and responsive feedback dock rules verified');
+console.log('✓ Test 1 passed: footy-ui.css dynamic scroll-padding, fixed bottom overlay banner, and responsive feedback dock rules verified');
 
 // ── 2. DOM / Runtime Behavior Checks ──────────────────────────────────────
 function createHarness({ withHeader = true, withFooter = true, withMain = true } = {}) {
@@ -146,6 +149,8 @@ function createHarness({ withHeader = true, withFooter = true, withMain = true }
             focus() { activeElement = el; },
             scrollIntoView() { scrolled = true; },
             get _scrolled() { return scrolled; },
+            offsetHeight: 164,
+            getBoundingClientRect() { return { top: 680, bottom: 844, height: el.offsetHeight }; },
             remove() {
                 el.isConnected = false;
                 if (el.parentNode) {
@@ -174,8 +179,18 @@ function createHarness({ withHeader = true, withFooter = true, withMain = true }
         removeItem: (k) => { delete storage[k]; }
     };
     global.sessionStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+    const rootCssVars = {};
+    const documentElement = {
+        style: {
+            setProperty: (k, v) => { rootCssVars[k] = String(v); },
+            getPropertyValue: (k) => rootCssVars[k] || ''
+        }
+    };
+    const windowListeners = {};
+
     global.document = {
         readyState: 'complete',
+        documentElement,
         head: makeEl('head'),
         body,
         get activeElement() { return activeElement; },
@@ -186,8 +201,16 @@ function createHarness({ withHeader = true, withFooter = true, withMain = true }
         addEventListener: () => {}
     };
     global.window = {
+        innerHeight: 844,
         location: { pathname: '/index.html', hostname: 'localhost', href: 'http://localhost/index.html', search: '' },
-        addEventListener: () => {},
+        addEventListener: (evt, fn) => {
+            if (!windowListeners[evt]) windowListeners[evt] = [];
+            windowListeners[evt].push(fn);
+        },
+        removeEventListener: (evt, fn) => {
+            if (!windowListeners[evt]) return;
+            windowListeners[evt] = windowListeners[evt].filter(f => f !== fn);
+        },
         matchMedia: () => ({ matches: false })
     };
     global.gtag = () => {};
@@ -198,33 +221,43 @@ function createHarness({ withHeader = true, withFooter = true, withMain = true }
     const uiCode = fs.readFileSync(path.join(__dirname, '../games/footy-ui.js'), 'utf8');
     eval(uiCode);
 
-    return { body, header, main, footer, settingsLink, FootyUI: global.window.FootyUI, doc: global.document };
+    return { body, header, main, footer, settingsLink, FootyUI: global.window.FootyUI, doc: global.document, rootCssVars, windowListeners };
 }
 
-// Test 2: Initial visit inserts banner after <header> as region landmark, and feedback button docks inside <footer>
+// Test 2: Initial visit appends fixed overlay banner to document.body, sets --fa-consent-height & body.fa-consent-open, and docks feedback button in <footer>
 {
     const h = createHarness();
     const banner = h.doc.getElementById('fa-cookie-consent-banner');
     assert(banner, 'Cookie consent banner should be rendered on initial visit');
     assert.strictEqual(banner.getAttribute('role'), 'region', 'Banner must have role="region"');
     assert.strictEqual(banner.getAttribute('aria-labelledby'), 'fa-consent-title', 'Banner must reference #fa-consent-title');
+    assert.strictEqual(banner.parentNode, h.body, 'Banner must be appended to document.body');
     assert.strictEqual(h.body.children[0], h.header, '<header> should remain first child of body');
-    assert.strictEqual(h.body.children[1], banner, 'Banner must be inserted directly after <header>');
-    assert.strictEqual(h.body.children[2], h.main, '<main> should follow banner in DOM order');
+    assert.strictEqual(h.body.children[1], h.main, '<main> should remain immediately after <header> (zero CLS)');
+    assert(h.body.classList.contains('fa-consent-open'), 'body must have fa-consent-open class while banner is open');
+    assert.strictEqual(h.rootCssVars['--fa-consent-height'], '164px', 'Root --fa-consent-height must match measured banner height');
+
+    // Resize updates --fa-consent-height dynamically
+    banner.offsetHeight = 192;
+    banner.getBoundingClientRect = () => ({ top: 652, bottom: 844, height: 192 });
+    (h.windowListeners.resize || []).forEach(fn => fn());
+    assert.strictEqual(h.rootCssVars['--fa-consent-height'], '192px', 'Resize must update --fa-consent-height');
 
     const fbBtn = h.doc.getElementById('fa-feedback-btn');
     assert(fbBtn, 'Feedback button should be created');
     assert(h.footer.contains(fbBtn), 'Feedback button must be docked inside <footer>');
 
-    // Dismissing from inside banner with no trigger moves focus to <main>
+    // Dismissing from inside banner clears metrics and moves focus to <main>
     const acceptBtn = h.doc.getElementById('fa-consent-accept');
     acceptBtn.focus();
     acceptBtn.click();
     assert.strictEqual(h.doc.activeElement, h.main, 'Dismissing initial banner should move focus to <main>');
-    console.log('✓ Test 2 passed: In-flow banner landmark after <header>, footer-docked feedback trigger, and initial dismissal focus to <main>');
+    assert(!h.body.classList.contains('fa-consent-open'), 'body.fa-consent-open must be removed on dismiss');
+    assert.strictEqual(h.rootCssVars['--fa-consent-height'], '0px', 'Root --fa-consent-height must reset to 0px on dismiss');
+    console.log('✓ Test 2 passed: Fixed bottom banner in document.body, dynamic --fa-consent-height, footer-docked feedback trigger, and initial dismissal focus to <main>');
 }
 
-// Test 3: Reopening via footer trigger scrolls banner into view, moves focus into banner, and restores focus to trigger on dismiss
+// Test 3: Reopening via footer trigger moves focus into banner and restores focus to trigger on dismiss
 {
     const h = createHarness();
     // Simulate consent already dismissed and removed
@@ -235,21 +268,22 @@ function createHarness({ withHeader = true, withFooter = true, withMain = true }
     h.settingsLink.click();
 
     const reopened = h.doc.getElementById('fa-cookie-consent-banner');
-    assert(reopened, 'Reopening via footer trigger must insert banner');
-    assert.strictEqual(reopened._scrolled, true, 'Reopened banner must scrollIntoView');
+    assert(reopened, 'Reopening via footer trigger must append banner');
+    assert(h.body.classList.contains('fa-consent-open'), 'Reopening banner must restore body.fa-consent-open');
     assert(reopened.contains(h.doc.activeElement), 'Focus must move inside reopened banner');
 
     const declineBtn = h.doc.getElementById('fa-consent-decline');
     declineBtn.click();
     assert.strictEqual(h.doc.activeElement, h.settingsLink, 'Dismissing reopened banner must restore focus to footer trigger');
-    console.log('✓ Test 3 passed: Reopening from footer scrolls & focuses banner, and dismissing restores focus to trigger');
+    assert(!h.body.classList.contains('fa-consent-open'), 'Dismissing reopened banner must clear body.fa-consent-open');
+    console.log('✓ Test 3 passed: Reopening from footer focuses banner and dismissing restores focus to trigger');
 }
 
 // Test 4: Fallback placement when <header> or <footer> is absent
 {
     const h = createHarness({ withHeader: false, withFooter: false, withMain: true });
     const banner = h.doc.getElementById('fa-cookie-consent-banner');
-    assert.strictEqual(h.body.children[0], banner, 'Without <header>, banner inserts at start of document.body');
+    assert.strictEqual(banner.parentNode, h.body, 'Without <header>, banner still appends to document.body');
     const fbBtn = h.doc.getElementById('fa-feedback-btn');
     assert(h.main.contains(fbBtn), 'Without <footer>, feedback button falls back to <main>');
     console.log('✓ Test 4 passed: Graceful fallbacks when <header> or <footer> is absent');
