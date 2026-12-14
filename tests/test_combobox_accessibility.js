@@ -204,7 +204,7 @@ async function runTests() {
     // Type "mess"
     input.value = 'mess';
     input._dispatch('input');
-    await new Promise(r => setTimeout(r, 40));
+    await new Promise(r => setTimeout(r, 110));
 
     assert.strictEqual(list.classList.contains('hidden'), false, 'List should open on matches');
     assert.strictEqual(input.getAttribute('aria-expanded'), 'true');
@@ -245,7 +245,7 @@ async function runTests() {
     // Re-open and select via Enter
     input.value = 'mess';
     input._dispatch('input');
-    await new Promise(r => setTimeout(r, 40));
+    await new Promise(r => setTimeout(r, 110));
     input._dispatch('keydown', { key: 'ArrowDown', preventDefault: () => {} });
     input._dispatch('keydown', { key: 'Enter', preventDefault: () => {}, stopImmediatePropagation: () => {} });
     assert.strictEqual(selected.Name, 'Lionel Messi');
@@ -256,7 +256,7 @@ async function runTests() {
     // Re-open and close via outside click
     input.value = 'mess';
     input._dispatch('input');
-    await new Promise(r => setTimeout(r, 40));
+    await new Promise(r => setTimeout(r, 110));
     assert.strictEqual(input.getAttribute('aria-expanded'), 'true');
     document._dispatch('click', { target: body });
     assert.strictEqual(input.getAttribute('aria-expanded'), 'false');
@@ -265,7 +265,7 @@ async function runTests() {
     // Reset clears input and aria state
     input.value = 'mess';
     input._dispatch('input');
-    await new Promise(r => setTimeout(r, 40));
+    await new Promise(r => setTimeout(r, 110));
     dropdown.reset();
     assert.strictEqual(input.value, '');
     assert.strictEqual(input.getAttribute('aria-expanded'), 'false');

@@ -174,11 +174,11 @@ const sampleClubs = [
 ];
 
 async function runTests() {
-    // Helper to simulate typed input and wait for 60ms debounce
+    // Helper to simulate typed input and wait for 80ms debounce
     const typeAndSearch = (inputElem, text) => {
         inputElem.value = text;
         inputElem._trigger('input');
-        return new Promise(resolve => setTimeout(resolve, 80));
+        return new Promise(resolve => setTimeout(resolve, 110));
     };
 
     // Test 1: Query 'fernandinho' must rank 'Fernandinho (All)' at #1 (Tier 1)
