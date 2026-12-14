@@ -145,10 +145,14 @@ class TestOutcomeStatusBadges(unittest.TestCase):
             for fpath in paths:
                 with open(fpath, "r", encoding="utf-8") as fh:
                     html = fh.read()
+                import re
                 self.assertIn("FootyUI.renderOutcomeBadge", html, f"{fpath} missing FootyUI.renderOutcomeBadge")
-                self.assertIn("footy-ui.css?v=10", html, f"{fpath} missing bumped footy-ui.css?v=10")
-                self.assertIn("footy-ui.js?v=9", html, f"{fpath} missing bumped footy-ui.js?v=9")
-                self.assertIn("footy-i18n.js?v=8", html, f"{fpath} missing bumped footy-i18n.js?v=8")
+                css_m = re.search(r"footy-ui\.css\?v=(\d+)", html)
+                js_m = re.search(r"footy-ui\.js\?v=(\d+)", html)
+                i18n_m = re.search(r"footy-i18n\.js\?v=(\d+)", html)
+                self.assertTrue(css_m and int(css_m.group(1)) >= 10, f"{fpath} missing bumped footy-ui.css?v>=10")
+                self.assertTrue(js_m and int(js_m.group(1)) >= 9, f"{fpath} missing bumped footy-ui.js?v>=9")
+                self.assertTrue(i18n_m and int(i18n_m.group(1)) >= 8, f"{fpath} missing bumped footy-i18n.js?v>=8")
 
         for gid in ["top_transfers", "top_scorers"]:
             tpl_path = os.path.join(ROOT_DIR, "templates", f"{gid}_template.html")

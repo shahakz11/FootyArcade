@@ -128,7 +128,7 @@ html {
     border-radius: 9999px;
     border: 2px solid rgba(var(--fa-accent-rgb, 57,255,20), 0.25);
     border-top-color: rgb(var(--fa-accent-rgb, 57,255,20));
-    animation: fa-spin 0.65s linear infinite;
+    animation: fa-spin 0.65s linear 6;
     flex-shrink: 0;
 }
 @keyframes fa-spin {
