@@ -639,9 +639,9 @@
             if (gameOver) return;
             FootyUI.confirm({
                 title:       '¿RENDIRSE?',
-                message:     'Are you sure you want to give up and reveal the answer?',
+                message:     '¿Estás seguro de que quieres rendirte y revelar la respuesta?',
                 confirmText: 'RENDIRSE',
-                cancelText:  'KEEP PLAYING',
+                cancelText:  'SEGUIR JUGANDO',
                 onConfirm:   () => {
                     FootyUI.trackGiveUp({
                         step: revealedCount,

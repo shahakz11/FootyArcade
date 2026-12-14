@@ -276,7 +276,7 @@
                         favorite
                     </span>
                     <div class="flex flex-col">
-                        <span class="text-[9px] sm:text-[10px] font-mono uppercase tracking-wider text-on-surface-variant leading-none">LIVES</span>
+                        <span class="text-[9px] sm:text-[10px] font-mono uppercase tracking-wider text-on-surface-variant leading-none" data-i18n="lives">LIVES</span>
                         <span id="lives-counter" class="font-headline text-lg sm:text-xl text-white leading-tight">5</span>
                     </div>
                 </div>
@@ -758,7 +758,9 @@
                 labelFn:    p => p.Name || p.name || '',
                 badgeFn:    p => {
                     if (!p || (p.Name && /\(all\)$/i.test(p.Name))) return '';
-                    return `${p.Nationality || ''}${p.Position ? ' · ' + p.Position : ''}`;
+                    const nat = (typeof FootyI18n !== 'undefined' && FootyI18n.translateNationality) ? FootyI18n.translateNationality(p.Nationality || '') : (p.Nationality || '');
+                    const pos = (typeof FootyI18n !== 'undefined' && FootyI18n.translatePosition) ? FootyI18n.translatePosition(p.Position || '') : (p.Position || '');
+                    return `${nat}${pos ? ' · ' + pos : ''}`;
                 },
                 maxResults: 8,
                 onSelect:   (item) => {
@@ -1106,6 +1108,11 @@
             const isNewlySolved = (p.player_id === newlySolvedPlayerId);
             const slotId = `slot-${teamSide}-${p.player_id}`;
             const isEs = isSpanish();
+            const displayZone = (typeof FootyI18n !== 'undefined' && FootyI18n.translateZone) ? FootyI18n.translateZone(p.zone) : (p.zone || '');
+            const displayPosition = p.position
+                ? ((typeof FootyI18n !== 'undefined' && FootyI18n.translatePosition) ? FootyI18n.translatePosition(p.position) : p.position)
+                : displayZone;
+            const displayNationality = (typeof FootyI18n !== 'undefined' && FootyI18n.translateNationality) ? FootyI18n.translateNationality(p.nationality || '') : (p.nationality || '');
 
             const card = document.createElement('div');
             card.id = slotId;
@@ -1120,10 +1127,10 @@
                 const hintContent = isHintRevealed ? `
                     <div class="my-0.5 space-y-0.5 animate-slot-flip min-h-[26px] sm:min-h-[30px] flex flex-col justify-center">
                         <span class="text-[9px] sm:text-[11px] font-mono text-accent font-bold block line-clamp-1 break-words">
-                            ${p.position || p.zone}
+                            ${displayPosition}
                         </span>
                         <span class="text-[8px] sm:text-[10px] font-mono text-white/90 block line-clamp-1 break-words">
-                            ${p.flag || ''} ${p.nationality || ''}
+                            ${p.flag || ''} ${displayNationality}
                         </span>
                     </div>
                 ` : `
@@ -1138,7 +1145,7 @@
 
                 card.innerHTML = `
                     <div class="flex items-center justify-between text-[8px] sm:text-[10px] font-mono text-on-surface-variant mb-0.5">
-                        <span class="bg-surface-container-high px-1 py-0.2 rounded text-accent font-bold">${p.zone}</span>
+                        <span class="bg-surface-container-high px-1 py-0.2 rounded text-accent font-bold">${displayZone}</span>
                         ${p.number ? `<span class="text-white/40">#${p.number}</span>` : ''}
                     </div>
                     ${hintContent}
@@ -1158,7 +1165,7 @@
 
                 card.innerHTML = `
                     <div class="flex items-center justify-between text-[8px] sm:text-[10px] font-mono text-on-surface-variant mb-0.5">
-                        <span class="px-1 py-0.2 rounded ${isFound ? 'bg-correct/20 text-correct font-bold' : 'bg-white/5 text-white/70'}">${p.zone}</span>
+                        <span class="px-1 py-0.2 rounded ${isFound ? 'bg-correct/20 text-correct font-bold' : 'bg-white/5 text-white/70'}">${displayZone}</span>
                         <div class="flex items-center gap-1">
                             ${p.team_captain ? '<span class="text-amber-400 font-bold text-[8px] sm:text-[9px] bg-amber-400/20 px-0.5 rounded">(C)</span>' : ''}
                             ${p.number ? `<span class="text-white/60">#${p.number}</span>` : ''}
@@ -1170,7 +1177,7 @@
                         </span>
                     </div>
                     <div class="text-[8px] sm:text-[10px] font-mono text-on-surface-variant truncate">
-                        ${p.flag || ''} ${p.nationality || ''}
+                        ${p.flag || ''} ${displayNationality}
                     </div>
                     ${solvedOutcomeBadge}
                 `;
@@ -1190,7 +1197,11 @@
             const p = allStarters.find(x => x.player_id === playerId);
             if (p) {
                 const hintLabel = isEs ? 'Pista' : 'Hint';
-                FootyUI.toast(`💡 ${hintLabel}: ${p.flag || ''} ${p.nationality || ''} · ${p.position || p.zone}`, 'info');
+                const hintNat = (typeof FootyI18n !== 'undefined' && FootyI18n.translateNationality) ? FootyI18n.translateNationality(p.nationality || '') : (p.nationality || '');
+                const hintPos = p.position
+                    ? ((typeof FootyI18n !== 'undefined' && FootyI18n.translatePosition) ? FootyI18n.translatePosition(p.position) : p.position)
+                    : ((typeof FootyI18n !== 'undefined' && FootyI18n.translateZone) ? FootyI18n.translateZone(p.zone) : (p.zone || ''));
+                FootyUI.toast(`💡 ${hintLabel}: ${p.flag || ''} ${hintNat} · ${hintPos}`, 'info');
             }
             renderPitchBoards();
             saveGameProgress();
@@ -1414,10 +1425,12 @@
                         ? `<div class="mt-0.5 flex justify-center">${FootyUI.renderOutcomeBadge('missed', { compact: true })}</div>`
                         : '';
                     if (slot) {
+                        const displayZone = (typeof FootyI18n !== 'undefined' && FootyI18n.translateZone) ? FootyI18n.translateZone(p.zone) : (p.zone || '');
+                        const displayNationality = (typeof FootyI18n !== 'undefined' && FootyI18n.translateNationality) ? FootyI18n.translateNationality(p.nationality || '') : (p.nationality || '');
                         slot.className = 'flex-1 min-w-0 max-w-[130px] rounded-lg sm:rounded-xl p-1 sm:p-2 text-center transition-all bg-error/15 border-2 border-error/70 slot-missed-glow flex flex-col justify-between';
                         slot.innerHTML = `
                             <div class="flex items-center justify-between text-[8px] sm:text-[10px] font-mono text-error mb-0.5">
-                                <span class="px-1 py-0.2 rounded bg-error/20 text-error font-bold">${p.zone}</span>
+                                <span class="px-1 py-0.2 rounded bg-error/20 text-error font-bold">${displayZone}</span>
                                 ${p.number ? `<span>#${p.number}</span>` : ''}
                             </div>
                             <div class="my-0.5 min-h-[26px] sm:min-h-[30px] flex items-center justify-center">
@@ -1426,7 +1439,7 @@
                                 </span>
                             </div>
                             <div class="text-[8px] sm:text-[10px] font-mono text-error/80 truncate">
-                                ${p.flag || ''} ${p.nationality || ''}
+                                ${p.flag || ''} ${displayNationality}
                             </div>
                             ${missedOutcomeBadge}
                         `;
@@ -1496,7 +1509,9 @@
                         `🏆 ${puzzleData.clash_name} (${puzzleData.season})`,
                         `🛡️ ${puzzleData.home_club_name}: ${homeGrid}`,
                         `⚔️ ${puzzleData.away_club_name}: ${awayGrid}`,
-                        `✅ ${score}/${maxScore} starters solved · ❤️ ${livesCtrl.get()} lives left`,
+                        isEs
+                            ? `✅ ${score}/${maxScore} titulares acertados · ❤️ ${livesCtrl.get()} vidas restantes`
+                            : `✅ ${score}/${maxScore} starters solved · ❤️ ${livesCtrl.get()} lives left`,
                         window.location.href
                     ].join('\n');
 

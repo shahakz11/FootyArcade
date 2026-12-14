@@ -516,6 +516,7 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time):
         ('>GUESS ANY MISSING STARTER FROM EITHER TEAM<', '>ADIVINA CUALQUIER TITULAR (DE CUALQUIER EQUIPO)<'),
         ('>GUESS ANY MISSING STARTER (FROM EITHER TEAM)<', '>ADIVINA CUALQUIER TITULAR (DE CUALQUIER EQUIPO)<'),
         ('>SOLVED</span>', '>ACERTADOS</span>'),
+        ('>LIVES</span>', '>VIDAS</span>'),
         ('>GIVE UP</button>', '>RENDIRSE</button>'),
         ('>GIVE UP<', '>RENDIRSE<'),
         ('>Give Up</button>', '>Rendirse</button>'),
@@ -947,6 +948,37 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time):
         ("Peak: €", "Pico: €"),
         ("`PLAYED WITH #${puzzleNum} ⚽\\n${grid} (${won ? score + '/5' : 'X/5'})\\nLives: ${hearts}\\nhttps://playmaker.best/games/played_with.html`",
          "`JUGÓ CON #${puzzleNum} ⚽\\n${grid} (${won ? score + '/5' : 'X/5'})\\nVidas: ${hearts}\\nhttps://playmaker.best/es/games/played_with.html`"),
+        ("`PLAYED WITH #${puzzleNum} ⚽\\n${grid} (${won ? score + '/5' : 'X/5'})\\nVidas: ${hearts}\\nhttps://playmaker.best/games/played_with.html`",
+         "`JUGÓ CON #${puzzleNum} ⚽\\n${grid} (${won ? score + '/5' : 'X/5'})\\nVidas: ${hearts}\\nhttps://playmaker.best/es/games/played_with.html`"),
+
+        # Remaining FootyUI.confirm() dialogs across Spanish games
+        ("'Are you sure you want to give up and reveal all answers?'",
+         "'¿Estás seguro de que quieres rendirte y revelar todas las respuestas?'"),
+        ("'Are you sure you want to give up and reveal the full career path?'",
+         "'¿Estás seguro de que quieres rendirte y revelar toda la trayectoria?'"),
+        ("title: 'REVEAL STEP?'", "title: '¿REVELAR PASO?'"),
+        ("'Are you sure you want to reveal the previous club for this step? It will count as unsolved/incorrect.'",
+         "'¿Estás seguro de que quieres revelar el club anterior de este paso? Contará como fallo.'"),
+        ("'Are you sure you want to give up and reveal the answer?'",
+         "'¿Estás seguro de que quieres rendirte y revelar la respuesta?'"),
+        ("cancelText:  'KEEP PLAYING'", "cancelText:  'SEGUIR JUGANDO'"),
+        ("'Are you sure you want to give up? The mystery player and full chain will be revealed.'",
+         "'¿Estás seguro de que quieres rendirte? Se revelará el jugador misterioso y la cadena completa.'"),
+        ("'Are you sure you want to give up? The full ladder answers will be revealed.'",
+         "'¿Estás seguro de que quieres rendirte? Se revelarán todas las respuestas del pasaporte.'"),
+        ("title: 'SKIP THIS STAMP?'", "title: '¿SALTAR ESTE SELLO?'"),
+        ("'Skip this nationality stamp and proceed to the next country?'",
+         "'¿Saltar este sello de nacionalidad y pasar al siguiente país?'"),
+        ("confirmText: 'SKIP STAMP'", "confirmText: 'SALTAR SELLO'"),
+        ("cancelText: 'KEEP TRYING'", "cancelText: 'SEGUIR INTENTANDO'"),
+
+        # Hardcoded English share URLs in Spanish games
+        ("`🔗 https://playmaker.best/games/anyone_but.html`",
+         "`🔗 https://playmaker.best/es/games/anyone_but.html`"),
+        ("`PASSPORT FC #${puzzleNum} ✈️\\nAnchor: ${activeGameData.club}\\n${grid}\\nScore: ${score}/${total} • ${hearts}\\nhttps://playmaker.best/games/passport_fc.html`",
+         "`PASAPORTE FC #${puzzleNum} ✈️\\nClub: ${activeGameData.club}\\n${grid}\\nPuntuación: ${score}/${total} • ${hearts}\\nhttps://playmaker.best/es/games/passport_fc.html`"),
+        ("url: 'https://playmaker.best/games/player_chain.html'",
+         "url: 'https://playmaker.best/es/games/player_chain.html'"),
     ]
 
     for orig, rep in js_replacements:
