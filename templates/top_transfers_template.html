@@ -322,7 +322,7 @@
         <!-- Table -->
         <section class="relative z-10">
             <div class="bg-surface border border-white/5 rounded-2xl overflow-hidden shadow-2xl">
-                <table class="w-full text-left border-collapse">
+                <table class="w-full text-left border-collapse fa-leaderboard-table">
                     <thead>
                         <tr class="border-b border-white/5 bg-white/[0.02] text-xs font-mono uppercase tracking-wider text-on-surface-variant">
                             <th class="py-3 px-2 w-10 text-center">#</th>
@@ -870,7 +870,7 @@
                             ${badgeHtml}
                         </span>
                     </span>
-                    <div class="redacted-box w-28 sm:w-32 h-5 rounded-md shimmer ${isGuessed ? 'hidden' : ''}"></div>
+                    <div class="redacted-box w-full max-w-[7rem] sm:w-32 sm:max-w-none h-5 rounded-md shimmer ${isGuessed ? 'hidden' : ''}"></div>
                     <div class="sm:hidden text-[10px] font-normal text-on-surface-variant mt-1 space-x-2">
                         <span class="hint-cell ${hasHints ? 'hint-revealed' : 'hint-blur'}" id="hint-club-mob-${i}">${transferRoute}</span>
                         <span class="hint-cell ${hasHints ? 'hint-revealed' : 'hint-blur'}" id="hint-date-mob-${i}">(${yearStr})</span>
