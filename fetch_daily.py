@@ -27,6 +27,7 @@ import sys
 import re
 import json
 import csv
+import html as html_lib
 import argparse
 import unicodedata
 import random as rand_mod
@@ -97,6 +98,66 @@ def localize_anyone_but_label_es(label: str) -> str:
 
     return label
 
+
+
+def _rewrite_spanish_title_tags(es_html, game_cfg):
+    """
+    Rewrites <title>, og:title, and twitter:title structurally using game_cfg['title_es'].
+    Fails fast if title_es is missing/empty or if the <title> tag is absent.
+    """
+    game_id = game_cfg.get("id", "<unknown>")
+    raw_title_es = game_cfg.get("title_es")
+    if not isinstance(raw_title_es, str) or not raw_title_es.strip():
+        raise ValueError(
+            f"Missing required non-empty 'title_es' in games.json for game '{game_id}'"
+        )
+
+    title_es = raw_title_es.strip()
+    title_text_escaped = html_lib.escape(title_es, quote=False)
+
+    es_html, title_count = re.subn(
+        r'(<title\b[^>]*>)(.*?)(</title>)',
+        lambda m: f"{m.group(1)}{title_text_escaped}{m.group(3)}",
+        es_html,
+        count=1,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    if title_count == 0:
+        raise ValueError(
+            f"Missing <title> element in compiled HTML for game '{game_id}'"
+        )
+
+    def _replace_meta_title_tag(match):
+        tag = match.group(0)
+        is_og_title = re.search(
+            r'\bproperty\s*=\s*(["\'])og:title\1', tag, flags=re.IGNORECASE
+        )
+        is_twitter_title = re.search(
+            r'\bname\s*=\s*(["\'])twitter:title\1', tag, flags=re.IGNORECASE
+        )
+        if not (is_og_title or is_twitter_title):
+            return tag
+
+        def _replace_content_attr(attr_match):
+            prefix = attr_match.group(1)
+            quote = attr_match.group(2)
+            escaped_val = html_lib.escape(title_es, quote=False)
+            if quote == '"':
+                escaped_val = escaped_val.replace('"', '&quot;')
+            else:
+                escaped_val = escaped_val.replace("'", '&#x27;')
+            return f"{prefix}{quote}{escaped_val}{quote}"
+
+        return re.sub(
+            r'(\bcontent\s*=\s*)(["\']).*?\2',
+            _replace_content_attr,
+            tag,
+            count=1,
+            flags=re.IGNORECASE | re.DOTALL,
+        )
+
+    es_html = re.sub(r'<meta\b[^>]*>', _replace_meta_title_tag, es_html, flags=re.IGNORECASE)
+    return es_html
 
 
 def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time):
@@ -939,21 +1000,7 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time):
         en_t, es_t = game_titles[game_id]
         es_html = re.sub(rf'>\s*{re.escape(en_t)}\s*<', f'>{es_t}<', es_html)
 
-    meta_titles = {
-        "top_transfers": ("Top Transfers — Daily Football Transfer Quiz | Playmaker", "Top Fichajes — Quiz Diario de Fichajes de Fútbol | Playmaker"),
-        "transfer_destination": ("Transfer Destination — Daily Football Career Quiz | Playmaker", "Destino de Fichaje — Quiz Diario de Trayectorias de Fútbol | Playmaker"),
-        "top_scorers": ("Top Scorers — Daily Football Goalscorer Quiz | Playmaker", "Máximos Goleadores — Quiz Diario de Goleadores de Fútbol | Playmaker"),
-        "club_connect": ("Club Connect — Daily Football Teammates Quiz | Playmaker", "Conexión de Clubes — Quiz Diario de Compañeros de Fútbol | Playmaker"),
-        "player_chain": ("Player Chain — Daily Football Career Puzzle | Playmaker", "Cadena de Jugadores — Puzzle Diario de Trayectorias de Fútbol | Playmaker"),
-        "passport_fc": ("Passport FC — Daily Football Nationality Puzzle | Playmaker", "Pasaporte FC — Puzzle Diario de Nacionalidades de Fútbol | Playmaker"),
-        "played_with": ("Played With — Daily Football Teammate Guessing Game | Playmaker", "Jugó Con — Juego Diario de Compañeros de Fútbol | Playmaker"),
-        "this_and_that": ("This & That — Daily Football Intersection Quiz | Playmaker", "Esto y Aquello — Quiz Diario de Intersección de Fútbol | Playmaker"),
-        "anyone_but": ("Anyone But — Daily Football Inverse Trivia Puzzle | Playmaker", "Cualquiera Menos — Puzzle Diario de Trivia Inversa de Fútbol | Playmaker"),
-        "linem_up": ("Lin'em Up — Daily Historic Match Starting Lineup Quiz | Playmaker", "Lin'em Up — Quiz Diario de Alineaciones Históricas de Fútbol | Playmaker"),
-    }
-    if game_id in meta_titles:
-        en_m, es_m = meta_titles[game_id]
-        es_html = es_html.replace(en_m, es_m)
+    es_html = _rewrite_spanish_title_tags(es_html, game_cfg)
 
     game_descriptions = {
         "this_and_that": (

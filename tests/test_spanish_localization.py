@@ -10,10 +10,18 @@ Validates:
 """
 
 import os
+import sys
 import json
 import re
+import html
 import unittest
 import subprocess
+
+ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT_DIR not in sys.path:
+    sys.path.insert(0, ROOT_DIR)
+
+import fetch_daily
 
 
 class TestSpanishLocalization(unittest.TestCase):
@@ -346,6 +354,133 @@ class TestSpanishLocalization(unittest.TestCase):
                 self.assertIn("(en inglés)", anchor_html, f"{rel_path} legal link missing '(en inglés)' cue: {anchor_html}")
 
         self.assertGreaterEqual(checked_links, 18, "Expected legal links on es/index.html and Spanish game footers")
+
+    def test_games_json_requires_non_empty_title_es(self):
+        """Verify every live game in games.json defines a non-empty title_es string."""
+        self.assertEqual(len(self.live_games), 10, "Expected 10 live games in games.json")
+        for game in self.live_games:
+            gid = game["id"]
+            self.assertIn("title_es", game, f"games.json entry '{gid}' is missing required 'title_es'")
+            self.assertIsInstance(game["title_es"], str, f"games.json entry '{gid}' title_es must be a string")
+            self.assertTrue(game["title_es"].strip(), f"games.json entry '{gid}' title_es must be non-empty")
+
+    def test_all_spanish_game_pages_and_archives_have_localized_titles(self):
+        """Verify all 80 es/games/*.html pages (today + _d1.._d7) match title_es in title, og:title, and twitter:title."""
+        title_re = re.compile(r"<title\b[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
+        meta_tag_re = re.compile(r"<meta\b[^>]*>", re.IGNORECASE)
+        content_attr_re = re.compile(r'\bcontent\s*=\s*(["\'])(.*?)\1', re.IGNORECASE | re.DOTALL)
+
+        checked_files = 0
+        for game in self.live_games:
+            gid = game["id"]
+            expected_title = game["title_es"].strip()
+            max_back_days = game.get("maxBackDays", 7)
+
+            # Extract the English template title to ensure it never leaks into Spanish builds
+            template_path = os.path.join(self.root_dir, "templates", game.get("templateFile", f"{gid}_template.html"))
+            with open(template_path, "r", encoding="utf-8") as tf:
+                template_html = tf.read()
+            en_title_match = title_re.search(template_html)
+            self.assertIsNotNone(en_title_match, f"Template {template_path} must contain <title>")
+            en_template_title = html.unescape(en_title_match.group(1)).strip()
+
+            for day_offset in range(max_back_days + 1):
+                fname = f"{gid}.html" if day_offset == 0 else f"{gid}_d{day_offset}.html"
+                es_path = os.path.join(self.root_dir, "es", "games", fname)
+                self.assertTrue(os.path.exists(es_path), f"Missing Spanish page: {es_path}")
+
+                with open(es_path, "r", encoding="utf-8") as f:
+                    es_html = f.read()
+
+                rel_path = os.path.relpath(es_path, self.root_dir)
+                self.assertRegex(es_html, r'<html\b[^>]*\blang="es"', f"{rel_path} must declare <html lang='es'>")
+
+                title_match = title_re.search(es_html)
+                self.assertIsNotNone(title_match, f"{rel_path} is missing <title>")
+                actual_title = html.unescape(title_match.group(1)).strip()
+                self.assertEqual(
+                    actual_title,
+                    expected_title,
+                    f"{rel_path} <title> mismatch: got {actual_title!r}, expected {expected_title!r}",
+                )
+                self.assertNotEqual(
+                    actual_title,
+                    en_template_title,
+                    f"{rel_path} <title> still matches untranslated English template title",
+                )
+
+                og_title = None
+                twitter_title = None
+                for tag in meta_tag_re.findall(es_html):
+                    if re.search(r'\bproperty\s*=\s*(["\'])og:title\1', tag, re.IGNORECASE):
+                        cm = content_attr_re.search(tag)
+                        if cm:
+                            og_title = html.unescape(cm.group(2)).strip()
+                    if re.search(r'\bname\s*=\s*(["\'])twitter:title\1', tag, re.IGNORECASE):
+                        cm = content_attr_re.search(tag)
+                        if cm:
+                            twitter_title = html.unescape(cm.group(2)).strip()
+
+                self.assertEqual(
+                    og_title,
+                    expected_title,
+                    f"{rel_path} og:title mismatch: got {og_title!r}, expected {expected_title!r}",
+                )
+                self.assertEqual(
+                    twitter_title,
+                    expected_title,
+                    f"{rel_path} twitter:title mismatch: got {twitter_title!r}, expected {expected_title!r}",
+                )
+                checked_files += 1
+
+        self.assertEqual(checked_files, 80, "Expected to verify all 80 Spanish game pages (10 today + 70 archives)")
+
+    def test_localize_for_spanish_title_rewriting_and_fail_fast(self):
+        """Verify structural title rewriting handles drift/entities/escaping and fails fast on missing title_es or <title>."""
+        sample_html = (
+            '<!DOCTYPE html><html lang="en"><head>'
+            '<title>Drifted &amp; Arbitrary English Title | Playmaker</title>'
+            '<meta property="og:title" content="Totally Different OG &amp; Title"/>'
+            '<meta content="Reversed Attr Twitter Title" name="twitter:title" />'
+            '</head><body></body></html>'
+        )
+        cfg = {
+            "id": "this_and_that",
+            "title_es": 'Esto & Aquello — "Quiz" <Diario> | Playmaker',
+            "note_es": "Nota",
+        }
+        result = fetch_daily.localize_for_spanish(sample_html, cfg, puzzle_num=1, is_back_in_time=False)
+        self.assertIn(
+            '<title>Esto &amp; Aquello — "Quiz" &lt;Diario&gt; | Playmaker</title>',
+            result,
+        )
+        self.assertIn(
+            'content="Esto &amp; Aquello — &quot;Quiz&quot; &lt;Diario&gt; | Playmaker"',
+            result,
+        )
+        self.assertNotIn("Drifted", result)
+        self.assertNotIn("Totally Different OG", result)
+        self.assertNotIn("Reversed Attr Twitter Title", result)
+
+        # Missing title_es must fail fast
+        with self.assertRaises(ValueError):
+            fetch_daily.localize_for_spanish(sample_html, {"id": "broken_game"}, puzzle_num=1, is_back_in_time=False)
+
+        # Empty/whitespace title_es must fail fast
+        with self.assertRaises(ValueError):
+            fetch_daily.localize_for_spanish(
+                sample_html, {"id": "broken_game", "title_es": "   "}, puzzle_num=1, is_back_in_time=False
+            )
+
+        # Missing <title> element must fail fast
+        no_title_html = '<!DOCTYPE html><html lang="en"><head></head><body></body></html>'
+        with self.assertRaises(ValueError):
+            fetch_daily.localize_for_spanish(
+                no_title_html,
+                {"id": "this_and_that", "title_es": "Esto y Aquello | Playmaker"},
+                puzzle_num=1,
+                is_back_in_time=False,
+            )
 
 
 if __name__ == "__main__":

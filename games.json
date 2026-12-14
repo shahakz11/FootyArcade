@@ -14,6 +14,7 @@
     "storageKey": "footy_v2_top_transfers",
     "note": "Transfer data updated to June 2026. Does not include loan moves.",
     "name_es": "Top Fichajes",
+    "title_es": "Top Fichajes \u2014 Quiz Diario de Fichajes de F\u00fatbol | Playmaker",
     "description_es": "Adivina los fichajes r\u00e9cord para un club o nacionalidad antes de quedarte sin vidas.",
     "link_es": "es/games/top_transfers.html",
     "note_es": "Datos de transferencias actualizados a junio de 2026. No incluye cesiones."
@@ -33,6 +34,7 @@
     "storageKey": "footy_v2_transfer_destination",
     "note": "Transfer data updated to June 2026. Only transfers worth \u20ac1M+ are included.",
     "name_es": "Destino de Fichaje",
+    "title_es": "Destino de Fichaje \u2014 Quiz Diario de Trayectorias de F\u00fatbol | Playmaker",
     "description_es": "Adivina la trayectoria de un futbolista paso a paso en orden cronol\u00f3gico inverso.",
     "link_es": "es/games/transfer_destination.html",
     "note_es": "Datos actualizados a junio de 2026. Solo transferencias de \u20ac1M+."
@@ -52,6 +54,7 @@
     "storageKey": "footy_v2_top_scorers",
     "note": "Goals data updated to June 2026.",
     "name_es": "M\u00e1ximos Goleadores",
+    "title_es": "M\u00e1ximos Goleadores \u2014 Quiz Diario de Goleadores de F\u00fatbol | Playmaker",
     "description_es": "Adivina los m\u00e1ximos goleadores hist\u00f3ricos de un club, liga o selecci\u00f3n nacional.",
     "link_es": "es/games/top_scorers.html",
     "note_es": "Datos de goles actualizados a junio de 2026."
@@ -71,6 +74,7 @@
     "storageKey": "footy_v2_club_connect",
     "note": "Transfer data updated to June 2026. Players ordered from least to most expensive signing.",
     "name_es": "Conexi\u00f3n de Clubes",
+    "title_es": "Conexi\u00f3n de Clubes \u2014 Quiz Diario de Compa\u00f1eros de F\u00fatbol | Playmaker",
     "description_es": "5 jugadores. 1 club los fich\u00f3 a todos. Adivina el club antes de revelar a todos los futbolistas.",
     "link_es": "es/games/club_connect.html",
     "note_es": "Datos de fichajes actualizados a junio de 2026. Jugadores ordenados por costo de traspaso."
@@ -90,6 +94,7 @@
     "storageKey": "footy_v2_player_chain",
     "note": "Transfer and career data updated to June 2026.",
     "name_es": "Cadena de Jugadores",
+    "title_es": "Cadena de Jugadores \u2014 Puzzle Diario de Trayectorias de F\u00fatbol | Playmaker",
     "description_es": "Adivina al Jugador Misterioso del D\u00eda nombrando futbolistas que conecten la cadena de clubes.",
     "link_es": "es/games/player_chain.html",
     "note_es": "Datos de trayectoria y fichajes actualizados a junio de 2026."
@@ -109,6 +114,7 @@
     "storageKey": "footy_v2_played_with",
     "note": "Competitive match appearances in top domestic and European competitions (updated to June 2026).",
     "name_es": "Jug\u00f3 Con",
+    "title_es": "Jug\u00f3 Con \u2014 Juego Diario de Compa\u00f1eros de F\u00fatbol | Playmaker",
     "description_es": "5 compa\u00f1eros revelados por partidos juntos de menor a mayor. \u00a1Adivina el jugador misterioso!",
     "link_es": "es/games/played_with.html",
     "note_es": "Partidos oficiales en competiciones europeas y selecciones (actualizado a junio 2026)."
@@ -128,6 +134,7 @@
     "storageKey": "footy_v2_passport_fc",
     "note": "Includes official transfers and appearances since 1990 + verified historical legends throughout club history (updated to June 2026).",
     "name_es": "Pasaporte FC",
+    "title_es": "Pasaporte FC \u2014 Puzzle Diario de Nacionalidades de F\u00fatbol | Playmaker",
     "description_es": "Completa el pasaporte del club desbloqueando 4 sellos progresivos de nacionalidades.",
     "link_es": "es/games/passport_fc.html",
     "note_es": "Fichajes y partidos oficiales desde 1990 + leyendas hist\u00f3ricas verificadas (junio 2026)."
@@ -147,6 +154,7 @@
     "note": "Data updated to June 2026.",
     "launchDate": "2026-11-02",
     "name_es": "Esto y Aquello",
+    "title_es": "Esto y Aquello \u2014 Quiz Diario de Intersecci\u00f3n de F\u00fatbol | Playmaker",
     "description_es": "Nombra todos los jugadores que cumplen AMBAS condiciones simult\u00e1neamente.",
     "link_es": "es/games/this_and_that.html",
     "note_es": "Datos actualizados a junio de 2026."
@@ -166,6 +174,7 @@
     "note": "Official appearances and transfers from 1990 up to June 2026.",
     "launchDate": "2026-10-31",
     "name_es": "Cualquiera Menos",
+    "title_es": "Cualquiera Menos \u2014 Puzzle Diario de Trivia Inversa de F\u00fatbol | Playmaker",
     "description_es": "Adivina futbolistas que cumplen los criterios excepto para el jugador clave.",
     "link_es": "es/games/anyone_but.html",
     "note_es": "Apariciones y traspasos oficiales desde 1990 hasta junio de 2026."
@@ -185,6 +194,7 @@
     "storageKey": "footy_v2_linem_up",
     "note": "Official starting lineups from UEFA, FIFA, and domestic league match records.",
     "name_es": "Lin'em Up",
+    "title_es": "Lin'em Up \u2014 Quiz Diario de Alineaciones Hist\u00f3ricas de F\u00fatbol | Playmaker",
     "description_es": "Adivina los 6 titulares faltantes (3 por equipo) de partidos hist\u00f3ricos legendarios.",
     "link_es": "es/games/linem_up.html",
     "note_es": "Alineaciones titulares oficiales de la UEFA, FIFA y ligas dom\u00e9sticas."
