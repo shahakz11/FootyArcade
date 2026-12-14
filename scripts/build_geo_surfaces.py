@@ -748,10 +748,10 @@ def render_game_suggestions_fallback(games, current_game_id, lang="en", indent="
 
     raw = "\n".join([
         '<section class="fa-suggestions-wrapper">',
-        '    <h3 class="fa-suggestions-header">',
+        '    <div class="fa-suggestions-header">',
         '        <span class="material-symbols-outlined text-sm text-accent" aria-hidden="true">grid_view</span>',
-        f'        {_escape_text(section_title)}',
-        '    </h3>',
+        f'        <h3>{_escape_text(section_title)}</h3>',
+        '    </div>',
         '    <div class="fa-suggestions-grid">',
         *card_lines,
         '    </div>',

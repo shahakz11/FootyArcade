@@ -1274,6 +1274,14 @@ textarea.fa-feedback-input:focus-visible,
     gap: 8px;
 }
 
+.fa-suggestions-header > h3 {
+    margin: 0;
+    font: inherit;
+    letter-spacing: inherit;
+    text-transform: inherit;
+    color: inherit;
+}
+
 .fa-suggestions-grid {
     display: grid;
     grid-template-columns: repeat(1, minmax(0, 1fr));
