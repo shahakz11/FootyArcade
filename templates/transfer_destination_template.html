@@ -333,7 +333,7 @@
                     <button id="submit-btn" class="h-12 px-5 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all">SUBMIT</button>
                     <button id="reveal-btn" class="h-12 px-3 bg-white/5 border border-white/10 text-on-surface-variant hover:bg-white/10 rounded-xl transition-all flex items-center justify-center" title="Reveal this step (costs 1 life)" aria-label="Reveal this step (costs 1 life)"><span class="material-symbols-outlined text-lg" aria-hidden="true">visibility</span></button>
                 </div>
-                <div id="error-message" class="text-error font-bold text-xs text-center hidden">Please select a club from the autocomplete list.</div>
+                <div id="error-message" role="alert" aria-atomic="true" class="text-error font-bold text-xs text-center hidden">Please select a club from the autocomplete list.</div>
             </div>
         </section>
 
@@ -876,7 +876,13 @@
             const name = typeof c === 'object' && c ? c.name : c;
             return FootyUI.normalizeStr(name) === normRaw;
         });
-        if (!matched) { errEl.classList.remove('hidden'); return; }
+        if (!matched) {
+            errEl.classList.remove('hidden');
+            if (typeof FootyUI !== 'undefined' && typeof FootyUI.announce === 'function') {
+                FootyUI.announce(errEl.textContent, 'assertive');
+            }
+            return;
+        }
         errEl.classList.add('hidden');
 
         input.value = '';

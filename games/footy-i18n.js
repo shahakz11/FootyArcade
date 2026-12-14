@@ -173,6 +173,17 @@
             row_hint_aria: 'Reveal all hints for this row',
             row_reveal_aria: 'Reveal this player',
             step_reveal_aria: 'Reveal this step (costs 1 life)',
+
+            // Screen-Reader Live-Region Announcements (WCAG 2.2 4.1.3)
+            a11y_lives_remaining_one: '1 life remaining',
+            a11y_lives_remaining_many: '{count} lives remaining',
+            a11y_lives_none: 'No lives remaining',
+            a11y_var_available: 'VAR appeal button available.',
+            a11y_var_started: 'VAR review started for {guess}.',
+            a11y_var_accepted: 'VAR overruled: appeal upheld. {reason}',
+            a11y_var_rejected: 'VAR confirmed: decision stands. {reason}',
+            a11y_var_error: 'VAR unavailable. {reason}',
+            a11y_modal_score: 'Final score {score} out of {maxScore}.',
         },
         es: {
             locale_name: 'Español',
@@ -338,6 +349,17 @@
             row_hint_aria: 'Revelar todas las pistas de esta fila',
             row_reveal_aria: 'Revelar este jugador',
             step_reveal_aria: 'Revelar este paso (cuesta 1 vida)',
+
+            // Screen-Reader Live-Region Announcements (WCAG 2.2 4.1.3)
+            a11y_lives_remaining_one: 'Queda 1 vida',
+            a11y_lives_remaining_many: 'Quedan {count} vidas',
+            a11y_lives_none: 'No quedan vidas',
+            a11y_var_available: 'Botón de apelación al VAR disponible.',
+            a11y_var_started: 'Revisión del VAR iniciada para {guess}.',
+            a11y_var_accepted: 'VAR corrige: apelación aceptada. {reason}',
+            a11y_var_rejected: 'VAR confirma: se mantiene la decisión. {reason}',
+            a11y_var_error: 'VAR no disponible. {reason}',
+            a11y_modal_score: 'Puntuación final {score} de {maxScore}.',
         }
     };
 

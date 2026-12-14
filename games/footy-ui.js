@@ -692,6 +692,135 @@
 
 
     // ────────────────────────────────────────────────────────
+    // 1.5. FootyAnnouncer — Centralized ARIA Live-Region Utility (WCAG 2.2 4.1.3)
+    // ────────────────────────────────────────────────────────
+    const FootyAnnouncer = (function () {
+        const POLITE_ID = 'fa-live-polite';
+        const ASSERTIVE_ID = 'fa-live-assertive';
+        const FLUSH_DELAY_MS = 30;
+        const pendingTimers = { polite: null, assertive: null };
+        const pendingQueue = { polite: [], assertive: [] };
+
+        function canAccessDom() {
+            return typeof document !== 'undefined' &&
+                document &&
+                typeof document.getElementById === 'function' &&
+                typeof document.createElement === 'function' &&
+                document.body &&
+                typeof document.body.appendChild === 'function';
+        }
+
+        function ensureRegion(id, role, politeness) {
+            if (!canAccessDom()) return null;
+            let el = document.getElementById(id);
+            if (!el) {
+                el = document.createElement('div');
+                el.id = id;
+                el.className = 'fa-sr-only';
+                if (typeof el.setAttribute === 'function') {
+                    el.setAttribute('role', role);
+                    el.setAttribute('aria-live', politeness);
+                    el.setAttribute('aria-atomic', 'true');
+                }
+                document.body.appendChild(el);
+            } else if (typeof el.setAttribute === 'function') {
+                el.setAttribute('role', role);
+                el.setAttribute('aria-live', politeness);
+                el.setAttribute('aria-atomic', 'true');
+                if (el.classList && typeof el.classList.add === 'function') {
+                    el.classList.add('fa-sr-only');
+                }
+            }
+            return el;
+        }
+
+        function init() {
+            if (!canAccessDom()) return { polite: null, assertive: null };
+            const polite = ensureRegion(POLITE_ID, 'status', 'polite');
+            const assertive = ensureRegion(ASSERTIVE_ID, 'alert', 'assertive');
+            return { polite, assertive };
+        }
+
+        function stripEmojis(message) {
+            const raw = String(message == null ? '' : message).trim();
+            if (!raw) return '';
+            // Strip decorative emojis, pictographs, dingbats, variation selectors, and ZWJ while preserving EN/ES text
+            const cleaned = raw
+                .replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE00}-\u{FE0F}\u{200D}\u{20E3}]/gu, '')
+                .replace(/\s+/g, ' ')
+                .trim();
+            return cleaned || raw;
+        }
+
+        function joinMessages(messages) {
+            return messages
+                .map(m => String(m || '').trim())
+                .filter(Boolean)
+                .reduce((acc, part) => {
+                    if (!acc) return part;
+                    return /[.!?]$/.test(acc) ? `${acc} ${part}` : `${acc}. ${part}`;
+                }, '');
+        }
+
+        function announce(message, politeness = 'polite') {
+            const cleanText = stripEmojis(message);
+            if (!cleanText) return '';
+
+            const level = politeness === 'assertive' ? 'assertive' : 'polite';
+            const regions = init();
+            const region = level === 'assertive' ? regions.assertive : regions.polite;
+            if (!region) return cleanText;
+
+            if (!pendingQueue[level].includes(cleanText)) {
+                pendingQueue[level].push(cleanText);
+            }
+
+            if (pendingTimers[level]) {
+                clearTimeout(pendingTimers[level]);
+                pendingTimers[level] = null;
+            }
+
+            // Clear synchronously so repeated identical messages across actions still trigger AT speech
+            region.textContent = '';
+
+            pendingTimers[level] = setTimeout(() => {
+                pendingTimers[level] = null;
+                const combined = joinMessages(pendingQueue[level]);
+                pendingQueue[level] = [];
+                if (combined) {
+                    region.textContent = combined;
+                }
+            }, FLUSH_DELAY_MS);
+
+            return cleanText;
+        }
+
+        function clear() {
+            ['polite', 'assertive'].forEach(level => {
+                if (pendingTimers[level]) {
+                    clearTimeout(pendingTimers[level]);
+                    pendingTimers[level] = null;
+                }
+                pendingQueue[level] = [];
+            });
+            if (!canAccessDom()) return;
+            const politeEl = document.getElementById(POLITE_ID);
+            const assertiveEl = document.getElementById(ASSERTIVE_ID);
+            if (politeEl) politeEl.textContent = '';
+            if (assertiveEl) assertiveEl.textContent = '';
+        }
+
+        return {
+            init,
+            announce,
+            clear,
+            stripEmojis,
+            POLITE_ID,
+            ASSERTIVE_ID
+        };
+    })();
+
+    // ────────────────────────────────────────────────────────
     // 2. FootyLives — Life counter with animation
     // ────────────────────────────────────────────────────────
     /**
@@ -710,7 +839,26 @@
         const counterEl = options.counterId ? document.getElementById(options.counterId) : document.getElementById('lives-counter');
         const heartEl = options.heartId ? document.getElementById(options.heartId) : null;
 
-        function update() {
+        function announceLivesCount(count) {
+            const isEs = isSpanishLocale();
+            let msg;
+            if (count <= 0) {
+                msg = (typeof FootyI18n !== 'undefined' && FootyI18n.t)
+                    ? FootyI18n.t('a11y_lives_none', 'No lives remaining')
+                    : (isEs ? 'No quedan vidas' : 'No lives remaining');
+            } else if (count === 1) {
+                msg = (typeof FootyI18n !== 'undefined' && FootyI18n.t)
+                    ? FootyI18n.t('a11y_lives_remaining_one', '1 life remaining')
+                    : (isEs ? 'Queda 1 vida' : '1 life remaining');
+            } else {
+                msg = (typeof FootyI18n !== 'undefined' && FootyI18n.t)
+                    ? FootyI18n.t('a11y_lives_remaining_many', { count })
+                    : (isEs ? `Quedan ${count} vidas` : `${count} lives remaining`);
+            }
+            FootyAnnouncer.announce(msg, 'polite');
+        }
+
+        function update(prevLives, updateOpts) {
             if (counterEl) counterEl.textContent = lives;
 
             // Pulse animation on the heart
@@ -722,16 +870,25 @@
                 target.classList.add('fa-heart-pulse');
             }
 
+            if (updateOpts && updateOpts.announce && lives !== prevLives) {
+                announceLivesCount(lives);
+            }
+
             if (cfg.onChange) cfg.onChange(lives);
             if (lives <= 0 && cfg.onDead) cfg.onDead();
         }
 
         this.get = () => lives;
-        this.set = (n) => { lives = n; update(); };
+        this.set = (n, opts = {}) => {
+            const prev = lives;
+            lives = n;
+            update(prev, { announce: !opts?.silent });
+        };
         this.add = (n = 1, reason = 'bonus', opts = {}) => {
             const before = lives;
             lives += n;
-            update();
+            // Skip duplicate FootyLives announcement when toast() announces the bonus life or VAR announces the overrule
+            update(before, { announce: false });
             trackEvent('extra_life', {
                 lives: lives,
                 extraDetails: `before: ${before} | after: ${lives} | added: ${n} | reason: ${reason}`
@@ -746,7 +903,11 @@
                 toast(toastMsg, 'success');
             }
         };
-        this.lose = (n = 1) => { lives = Math.max(0, lives - n); update(); };
+        this.lose = (n = 1) => {
+            const prev = lives;
+            lives = Math.max(0, lives - n);
+            update(prev, { announce: true });
+        };
         this.loseLife = this.lose;
         this.isDead = () => lives <= 0;
 
@@ -1314,22 +1475,25 @@
                     iconEl.className = 'material-symbols-outlined text-6xl text-error';
                 }
             }
+            const defaultTitle = isWin
+                ? (typeof FootyI18n !== 'undefined' ? FootyI18n.t('outcome_win_title') : 'COMPLETED!')
+                : (isPartial
+                    ? (typeof FootyI18n !== 'undefined' ? FootyI18n.t('outcome_partial_title') : 'GRITTY FINISH!')
+                    : (typeof FootyI18n !== 'undefined' ? FootyI18n.t('outcome_loss_title') : 'GAME OVER'));
+            const resolvedTitle = opts.title || defaultTitle;
+            const defaultMsg = isWin ? '' : (isPartial
+                ? (typeof FootyI18n !== 'undefined'
+                    ? FootyI18n.t('outcome_partial_default_msg', { score: opts.score, maxScore: opts.maxScore })
+                    : `You reached the final whistle! Score: ${opts.score}/${opts.maxScore}. Not a clean sheet, but a resilient shift.`)
+                : (typeof FootyI18n !== 'undefined' ? FootyI18n.t('outcome_loss_default_msg') : ''));
+            const resolvedMsg = opts.message || defaultMsg;
+
             if (titleEl) {
-                const defaultTitle = isWin
-                    ? (typeof FootyI18n !== 'undefined' ? FootyI18n.t('outcome_win_title') : 'COMPLETED!')
-                    : (isPartial
-                        ? (typeof FootyI18n !== 'undefined' ? FootyI18n.t('outcome_partial_title') : 'GRITTY FINISH!')
-                        : (typeof FootyI18n !== 'undefined' ? FootyI18n.t('outcome_loss_title') : 'GAME OVER'));
-                titleEl.textContent = opts.title || defaultTitle;
+                titleEl.textContent = resolvedTitle;
                 titleEl.className = `font-headline text-3xl sm:text-4xl uppercase italic tracking-wide ${isWin ? 'text-accent' : (isPartial ? 'text-amber-400' : 'text-error')}`;
             }
             if (msgEl) {
-                const defaultMsg = isWin ? '' : (isPartial
-                    ? (typeof FootyI18n !== 'undefined'
-                        ? FootyI18n.t('outcome_partial_default_msg', { score: opts.score, maxScore: opts.maxScore })
-                        : `You reached the final whistle! Score: ${opts.score}/${opts.maxScore}. Not a clean sheet, but a resilient shift.`)
-                    : (typeof FootyI18n !== 'undefined' ? FootyI18n.t('outcome_loss_default_msg') : ''));
-                msgEl.textContent = opts.message || defaultMsg;
+                msgEl.textContent = resolvedMsg;
             }
             if (scoreEl) {
                 scoreEl.textContent = `${opts.score}/${opts.maxScore}`;
@@ -1488,6 +1652,20 @@
                     labelledBy: cfg.titleId || 'modal-title',
                     onRequestClose: () => this.hide()
                 });
+            }
+
+            if (!isRestore) {
+                const isEs = isSpanishLocale();
+                const parts = [resolvedTitle];
+                if (opts.score !== undefined && opts.maxScore !== undefined) {
+                    const scoreAnnouncement = (typeof FootyI18n !== 'undefined' && FootyI18n.t)
+                        ? FootyI18n.t('a11y_modal_score', { score: opts.score, maxScore: opts.maxScore })
+                        : (isEs ? `Puntuación final ${opts.score} de ${opts.maxScore}.` : `Final score ${opts.score} out of ${opts.maxScore}.`);
+                    parts.push(scoreAnnouncement);
+                } else if (resolvedMsg) {
+                    parts.push(resolvedMsg);
+                }
+                FootyAnnouncer.announce(parts.filter(Boolean).join(' '), 'polite');
             }
         };
     }
@@ -1886,9 +2064,13 @@
             lives: opts.lives
         });
 
+        const copiedMsg = (typeof FootyI18n !== 'undefined' && FootyI18n.t)
+            ? FootyI18n.t('copied_toast', 'Copied result to clipboard!')
+            : 'Copied result to clipboard!';
+
         if (navigator.clipboard && navigator.clipboard.writeText) {
             navigator.clipboard.writeText(text)
-                .then(() => toast('Copied result to clipboard!', 'success'))
+                .then(() => toast(copiedMsg, 'success'))
                 .catch(() => _fallbackShare(text));
         } else {
             _fallbackShare(text);
@@ -1954,15 +2136,19 @@
         ta.select();
         document.execCommand('copy');
         document.body.removeChild(ta);
-        toast('Copied to clipboard!', 'success');
+        const copiedMsg = (typeof FootyI18n !== 'undefined' && FootyI18n.t)
+            ? FootyI18n.t('copied_toast', 'Copied to clipboard!')
+            : 'Copied to clipboard!';
+        toast(copiedMsg, 'success');
     }
 
     /**
      * Shows a custom toast alert.
      * @param {string} msg 
      * @param {'success'|'error'|'info'} [type='info'] 
+     * @param {object} [opts]
      */
-    function toast(msg, type = 'info') {
+    function toast(msg, type = 'info', opts = {}) {
         let container = document.getElementById('fa-toast-container');
         if (!container) {
             container = document.createElement('div');
@@ -1975,6 +2161,10 @@
         item.textContent = msg;
 
         container.appendChild(item);
+
+        if (!opts || !opts.silentAnnounce) {
+            FootyAnnouncer.announce(msg, type === 'error' ? 'assertive' : 'polite');
+        }
 
         // Auto remove after animation finishes
         setTimeout(() => {
@@ -2093,10 +2283,6 @@
         // Clean up any existing feedback cards to avoid stacking
         document.querySelectorAll('.fa-feedback-backdrop').forEach(el => el.remove());
 
-        // Dispatch bottom toast for high visibility across mobile & desktop viewports
-        const toastMsg = opts.title ? `${opts.title} ${opts.message ? '— ' + opts.message : ''}` : (opts.message || (opts.isCorrect ? 'Correct!' : 'Incorrect!'));
-        toast(toastMsg, opts.isCorrect ? 'success' : 'error');
-
         const meta = getActiveGameMetadata();
         const gameId = opts.gameId || meta.gameId;
         const isVarSupportedGame = ['top_scorers', 'top_transfers', 'player_chain', 'passport_fc', 'anyone_but', 'this_and_that'].includes(gameId);
@@ -2105,6 +2291,21 @@
         const hasToken = varState.tokens > 0 && varState.successfulUses < varState.maxSuccess;
         const isVarEligibleGuess = !opts.isCorrect && opts.canVar !== false && isVarSupportedGame && Boolean(opts.guess);
         const canShowVar = isVarEligibleGuess && !alreadyChecked && hasToken;
+
+        // Dispatch bottom toast for high visibility across mobile & desktop viewports
+        // Suppress toast's own announcement so showFeedback speaks exactly once (with optional VAR note)
+        const toastMsg = opts.title ? `${opts.title} ${opts.message ? '— ' + opts.message : ''}` : (opts.message || (opts.isCorrect ? 'Correct!' : 'Incorrect!'));
+        toast(toastMsg, opts.isCorrect ? 'success' : 'error', { silentAnnounce: true });
+
+        let announceMsg = toastMsg;
+        if (canShowVar) {
+            const isEs = isSpanishLocale();
+            const varNote = (typeof FootyI18n !== 'undefined' && FootyI18n.t)
+                ? FootyI18n.t('a11y_var_available', 'VAR appeal button available.')
+                : (isEs ? 'Botón de apelación al VAR disponible.' : 'VAR appeal button available.');
+            announceMsg = /[.!?]$/.test(toastMsg.trim()) ? `${toastMsg.trim()} ${varNote}` : `${toastMsg.trim()}. ${varNote}`;
+        }
+        FootyAnnouncer.announce(announceMsg, 'polite');
 
         if (isVarEligibleGuess) {
             registerWrongGuessVarAppeal(Object.assign({}, opts, { gameId }));
@@ -2285,6 +2486,12 @@
             dismissible: false,
             onRequestClose: dismissVarModal
         });
+
+        const isEsVar = isSpanishLocale();
+        const varStartedMsg = (typeof FootyI18n !== 'undefined' && FootyI18n.t)
+            ? FootyI18n.t('a11y_var_started', { guess: opts.guess })
+            : (isEsVar ? `Revisión del VAR iniciada para ${opts.guess}.` : `VAR review started for ${opts.guess}.`);
+        FootyAnnouncer.announce(varStartedMsg, 'polite');
 
         // Fetch Giphy GIF using search query 'VAR'
         const gifImg = modalCard.querySelector('#var-gif-img');
@@ -2472,6 +2679,12 @@
 
                 if (opts.onVarAccepted) opts.onVarAccepted(result);
 
+                const acceptedReason = result.reason || (isEsVar ? 'Criterio cumplido según los registros oficiales.' : 'Criteria met according to official records.');
+                const acceptedAnnouncement = (typeof FootyI18n !== 'undefined' && FootyI18n.t)
+                    ? FootyI18n.t('a11y_var_accepted', { reason: acceptedReason })
+                    : (isEsVar ? `VAR corrige: apelación aceptada. ${acceptedReason}` : `VAR overruled: appeal upheld. ${acceptedReason}`);
+                FootyAnnouncer.announce(acceptedAnnouncement, 'polite');
+
             } else if (result.isError) {
                 modalCard.classList.add('var-error');
                 // Technical error — refund token and unmark player so they can retry
@@ -2543,6 +2756,12 @@
                     }
                 }
 
+                const errorReason = result.reason || (isEsVar ? 'El servidor de revisión del VAR agotó el tiempo de espera. Tu ficha ha sido restaurada.' : 'VAR review server timed out. Your token has been restored.');
+                const errorAnnouncement = (typeof FootyI18n !== 'undefined' && FootyI18n.t)
+                    ? FootyI18n.t('a11y_var_error', { reason: errorReason })
+                    : (isEsVar ? `VAR no disponible. ${errorReason}` : `VAR unavailable. ${errorReason}`);
+                FootyAnnouncer.announce(errorAnnouncement, 'assertive');
+
             } else {
                 modalCard.classList.add('rejected');
                 // If incorrect, DO NOT refund token!
@@ -2576,6 +2795,12 @@
                 }
 
                 if (opts.onVarRejected) opts.onVarRejected(result);
+
+                const rejectedReason = result.reason || (isEsVar ? 'La apelación al VAR fue rechazada y se mantiene la decisión.' : 'The VAR challenge failed and the decision stands.');
+                const rejectedAnnouncement = (typeof FootyI18n !== 'undefined' && FootyI18n.t)
+                    ? FootyI18n.t('a11y_var_rejected', { reason: rejectedReason })
+                    : (isEsVar ? `VAR confirma: se mantiene la decisión. ${rejectedReason}` : `VAR confirmed: decision stands. ${rejectedReason}`);
+                FootyAnnouncer.announce(rejectedAnnouncement, 'polite');
             }
 
             refreshAllWrongGuessVarButtons();
@@ -4401,6 +4626,8 @@
     // Public API
     // ────────────────────────────────────────────────────────
     global.FootyUI = {
+        FootyAnnouncer,
+        announce: (msg, politeness) => FootyAnnouncer.announce(msg, politeness),
         FootyDialog,
         FootyDropdown,
         FootyLives,
@@ -4456,6 +4683,7 @@
     // DOM Ready Auto-initializations
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', () => {
+            FootyAnnouncer.init();
             initAnalyticsAndConsent();
             initFeedbackSystem();
             initPWAInstall();
@@ -4465,6 +4693,7 @@
             trackEvent('page_view');
         });
     } else {
+        FootyAnnouncer.init();
         initAnalyticsAndConsent();
         initFeedbackSystem();
         initPWAInstall();

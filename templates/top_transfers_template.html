@@ -316,7 +316,7 @@
                     <button id="submit-btn" class="h-12 px-5 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all">GUESS</button>
                 </div>
             </div>
-            <div id="error-message" class="text-error font-bold text-xs text-center hidden">Please select a player name from the dropdown.</div>
+            <div id="error-message" role="alert" aria-atomic="true" class="text-error font-bold text-xs text-center hidden">Please select a player name from the dropdown.</div>
         </section>
 
         <!-- Table -->
@@ -964,7 +964,13 @@
         const normRaw = FootyUI.normalizeStr(raw);
         const selected = dropdown.getSelected();
         const matched = selected || allPlayersPool.find(p => FootyUI.isPlayerMatch(p, raw) || FootyUI.normalizeStr(p.Name) === normRaw) || (dropdown && typeof dropdown.getTopMatch === 'function' ? dropdown.getTopMatch(raw) : null);
-        if (!matched) { errEl.classList.remove('hidden'); return; }
+        if (!matched) {
+            errEl.classList.remove('hidden');
+            if (typeof FootyUI !== 'undefined' && typeof FootyUI.announce === 'function') {
+                FootyUI.announce(errEl.textContent, 'assertive');
+            }
+            return;
+        }
         errEl.classList.add('hidden');
 
         input.value = '';

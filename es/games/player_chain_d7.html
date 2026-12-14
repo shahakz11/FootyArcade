@@ -411,7 +411,7 @@
                     <span class="hidden sm:inline">Saltar</span>
                 </button>
             </div>
-            <div id="error-message" class="text-error font-bold text-xs text-center hidden">
+            <div id="error-message" role="alert" aria-atomic="true" class="text-error font-bold text-xs text-center hidden">
                 Por favor selecciona un futbolista de la lista desplegable.
             </div>
         </section>
@@ -1319,6 +1319,9 @@
 
             if (!matched) {
                 errEl.classList.remove('hidden');
+                if (typeof FootyUI !== 'undefined' && typeof FootyUI.announce === 'function') {
+                    FootyUI.announce(errEl.textContent, 'assertive');
+                }
                 return;
             }
             errEl.classList.add('hidden');
