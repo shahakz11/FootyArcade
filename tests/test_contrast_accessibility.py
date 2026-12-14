@@ -156,6 +156,59 @@ class TestContrastAccessibility(unittest.TestCase):
             lobby_js = f.read()
         self.assertRegex(lobby_js, r"id:\s*'this_and_that'[\s\S]*?accentHex:\s*'#c084fc'")
 
+    def test_marketing_page_contrast_landmarks_and_headings(self):
+        """Verify marketing.html uses compliant footer contrast, a single <main> landmark, and sequential headings."""
+        path = os.path.join(PROJECT_ROOT, "marketing.html")
+        with open(path, "r", encoding="utf-8") as f:
+            content = f.read()
+
+        # WCAG 2.2 SC 1.4.3: footer must use full-opacity text-on-surface-variant (#a3a3a3 on #0e0e0e = 7.65:1)
+        self.assertNotIn(
+            "text-on-surface-variant/40",
+            content,
+            "Low-contrast text-on-surface-variant/40 found in marketing.html",
+        )
+        footer_match = re.search(r'<footer[^>]*class="([^"]+)"', content)
+        self.assertIsNotNone(footer_match, "<footer> missing in marketing.html")
+        footer_classes = footer_match.group(1).split()
+        self.assertIn(
+            "text-on-surface-variant",
+            footer_classes,
+            "<footer> must use text-on-surface-variant in marketing.html",
+        )
+
+        # WCAG 2.2 SC 1.3.1 (ARIA11): exactly one <main> landmark between <header> and <footer>
+        main_opens = list(re.finditer(r"<main\b[^>]*>", content))
+        main_closes = list(re.finditer(r"</main>", content))
+        self.assertEqual(len(main_opens), 1, "marketing.html must define exactly one <main> landmark")
+        self.assertEqual(len(main_closes), 1, "marketing.html must close its single <main> landmark")
+
+        header_close = re.search(r"</header>", content)
+        footer_open = re.search(r"<footer\b", content)
+        self.assertIsNotNone(header_close, "<header> closing tag missing in marketing.html")
+        self.assertIsNotNone(footer_open, "<footer> opening tag missing in marketing.html")
+        self.assertLess(
+            header_close.end(),
+            main_opens[0].start(),
+            "<header> must appear outside and before <main> in marketing.html",
+        )
+        self.assertLess(
+            main_closes[0].end(),
+            footer_open.start(),
+            "<footer> must appear outside and after </main> in marketing.html",
+        )
+
+        # WCAG 2.2 SC 1.3.1 (G141): no skipped heading levels (e.g., h1 -> h3)
+        heading_levels = [int(m.group(1)) for m in re.finditer(r"<h([1-6])\b", content)]
+        self.assertGreaterEqual(len(heading_levels), 2, "Expected headings in marketing.html")
+        self.assertEqual(heading_levels[0], 1, "First heading in marketing.html must be <h1>")
+        for prev_level, curr_level in zip(heading_levels, heading_levels[1:]):
+            self.assertLessEqual(
+                curr_level,
+                prev_level + 1,
+                f"Heading level skip detected in marketing.html: h{prev_level} -> h{curr_level} ({heading_levels})",
+            )
+
     def test_axe_core_zero_color_contrast_violations(self):
         """Run axe-core color-contrast audit across This & That and Anyone But in headless Chromium."""
         try:
@@ -211,6 +264,41 @@ class TestContrastAccessibility(unittest.TestCase):
                         0,
                         f"axe-core color-contrast violations on {route}: {json.dumps(violations, indent=2)}",
                     )
+
+                context.close()
+
+                # Audit /marketing.html in both first-visit (banner visible) and returning-user (consent granted) states
+                marketing_rules = [
+                    "color-contrast",
+                    "landmark-one-main",
+                    "region",
+                    "heading-order",
+                ]
+                for state_name, init_script in (
+                    ("first-visit", None),
+                    ("returning-user", "localStorage.setItem('playmaker_cookie_consent', 'granted');"),
+                ):
+                    m_ctx = browser.new_context(viewport={"width": 1280, "height": 900})
+                    if init_script:
+                        m_ctx.add_init_script(init_script)
+                    m_page = m_ctx.new_page()
+                    m_page.goto(f"http://127.0.0.1:{port}/marketing.html", wait_until="networkidle")
+                    m_page.add_script_tag(path=axe_path)
+                    violations = m_page.evaluate(
+                        """async (rules) => {
+                            const res = await axe.run(document, {
+                                runOnly: { type: 'rule', values: rules }
+                            });
+                            return res.violations;
+                        }""",
+                        marketing_rules,
+                    )
+                    self.assertEqual(
+                        len(violations),
+                        0,
+                        f"axe-core violations on /marketing.html ({state_name}): {json.dumps(violations, indent=2)}",
+                    )
+                    m_ctx.close()
 
                 browser.close()
         finally:
