@@ -1,9 +1,15 @@
-# Playmaker — Daily Football Trivia & Transfer Arcade
-> Playmaker (https://playmaker.best/) is a free web-based football trivia and arcade platform featuring 10 daily browser puzzles in English (https://playmaker.best/) and Spanish (https://playmaker.best/es/), grounded in verified Transfermarkt records updated to June 2026.
+# Playmaker — Daily Football & Soccer Trivia Arcade
+> Playmaker (https://playmaker.best/) is a free web-based daily football and soccer trivia arcade and football Wordle platform featuring 10 daily browser puzzles in English (https://playmaker.best/) and Spanish (https://playmaker.best/es/), grounded in verified Transfermarkt records updated to June 2026.
 
-## Hubs
+## Hubs & Editorial Guides
 - **English Hub:** https://playmaker.best/
 - **Spanish Hub:** https://playmaker.best/es/
+- **Premier League Trivia Hub (EN / ES):** https://playmaker.best/leagues/premier-league/ | https://playmaker.best/es/ligas/premier-league/
+- **La Liga Trivia Hub (EN / ES):** https://playmaker.best/leagues/la-liga/ | https://playmaker.best/es/ligas/la-liga/
+- **Champions League Trivia Hub (EN / ES):** https://playmaker.best/leagues/champions-league/ | https://playmaker.best/es/ligas/champions-league/
+- **Serie A Trivia Hub (EN / ES):** https://playmaker.best/leagues/serie-a/ | https://playmaker.best/es/ligas/serie-a/
+- **Football Wordle & Soccer Trivia Guide (EN / ES):** https://playmaker.best/guides/football-wordle-games/ | https://playmaker.best/es/guias/juegos-wordle-futbol/
+- **How to Play All 10 Modes Guide (EN / ES):** https://playmaker.best/guides/how-to-play/ | https://playmaker.best/es/guias/como-jugar/
 
 ## Daily Game Modes (English)
 

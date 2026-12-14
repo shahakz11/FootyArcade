@@ -9,9 +9,13 @@ Allow: /llms.txt
 Allow: /games/*.html$
 Allow: /es/games/*.html$
 
-# Explicitly allow canonical game endpoints
+# Explicitly allow canonical game endpoints, league hubs, and evergreen guides
 Allow: /games/transfer_destination.html
 Allow: /es/games/transfer_destination.html
+Allow: /leagues/
+Allow: /es/ligas/
+Allow: /guides/
+Allow: /es/guias/
 
 # Block back-in-time archives and internal build artifacts from crawling
 Disallow: /games/*_d*.html

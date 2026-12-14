@@ -8,7 +8,12 @@ module.exports = {
     "./marketing.html",
     "./privacy.html",
     "./terms.html",
+    "./leagues/**/*.html",
+    "./es/ligas/**/*.html",
+    "./guides/**/*.html",
+    "./es/guias/**/*.html",
     "./templates/*.html",
+    "./scripts/build_content_hubs.py",
     "./games/footy-ui.js",
     "./games/footy-lobby.js",
     "./games/footy-i18n.js"

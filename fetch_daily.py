@@ -41,6 +41,7 @@ from scripts.alias_utils import (
     clean_career_transfers
 )
 from scripts import build_geo_surfaces
+from scripts import build_content_hubs
 
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -2421,6 +2422,10 @@ def main():
         print(f"✓ Regenerated sitemap: {sitemap_path}")
     else:
         print("ℹ Skipping hub, legal footer, and sitemap rewrites (partial/custom build flags active)")
+
+    # Regenerate bilingual league hubs and evergreen editorial guides
+    hub_outputs = build_content_hubs.generate_all_content_hubs(ROOT_DIR)
+    print(f"✓ Regenerated {len(hub_outputs)} bilingual league hubs and evergreen guides")
 
     print("=== Compilation complete ===\n")
 
