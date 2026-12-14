@@ -111,6 +111,11 @@ html {
     color: #e5e2e1;
     background: rgba(255,255,255,0.12);
 }
+.fa-dropdown-row .fa-match-highlight {
+    color: rgb(var(--fa-accent-rgb, 57,255,20));
+    background: transparent;
+    font-weight: 800;
+}
 .fa-dropdown-loading {
     padding: 12px 16px;
     font-size: 0.8125rem;

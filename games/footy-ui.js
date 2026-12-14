@@ -41,6 +41,30 @@
      * Accent-insensitive normalization helper
      * e.g. "Ángel Di María" -> "angel di maria"
      */
+    const FAST_DIACRITIC_MAP = {
+        'á':'a','à':'a','â':'a','ä':'a','ã':'a','å':'a','ā':'a','ă':'a','ą':'a',
+        'Á':'a','À':'a','Â':'a','Ä':'a','Ã':'a','Å':'a','Ā':'a','Ă':'a','Ą':'a',
+        'é':'e','è':'e','ê':'e','ë':'e','ē':'e','ĕ':'e','ė':'e','ę':'e','ě':'e',
+        'É':'e','È':'e','Ê':'e','Ë':'e','Ē':'e','Ĕ':'e','Ė':'e','Ę':'e','Ě':'e',
+        'í':'i','ì':'i','î':'i','ï':'i','ĩ':'i','ī':'i','ĭ':'i','į':'i','ı':'i',
+        'Í':'i','Ì':'i','Î':'i','Ï':'i','Ĩ':'i','Ī':'i','Ĭ':'i','Į':'i','İ':'i',
+        'ó':'o','ò':'o','ô':'o','ö':'o','õ':'o','ø':'o','ō':'o','ŏ':'o','ő':'o',
+        'Ó':'o','Ò':'o','Ô':'o','Ö':'o','Õ':'o','Ø':'o','Ō':'o','Ŏ':'o','Ő':'o',
+        'ú':'u','ù':'u','û':'u','ü':'u','ũ':'u','ū':'u','ŭ':'u','ů':'u','ű':'u','ų':'u',
+        'Ú':'u','Ù':'u','Û':'u','Ü':'u','Ũ':'u','Ū':'u','Ŭ':'u','Ů':'u','Ű':'u','Ų':'u',
+        'ñ':'n','ń':'n','ņ':'n','ň':'n','Ñ':'n','Ń':'n','Ņ':'n','Ň':'n',
+        'ç':'c','ć':'c','ĉ':'c','ċ':'c','č':'c','Ç':'c','Ć':'c','Ĉ':'c','Ċ':'c','Č':'c',
+        'ý':'y','ÿ':'y','ŷ':'y','Ý':'y','Ÿ':'y','Ŷ':'y',
+        'ž':'z','ź':'z','ż':'z','Ž':'z','Ź':'z','Ż':'z',
+        'š':'s','ś':'s','ŝ':'s','ş':'s','ș':'s','Š':'s','Ś':'s','Ŝ':'s','Ş':'s','Ș':'s',
+        'ř':'r','ŕ':'r','ŗ':'r','Ř':'r','Ŕ':'r','Ŗ':'r',
+        'ł':'l','ĺ':'l','ļ':'l','ľ':'l','Ł':'l','Ĺ':'l','Ļ':'l','Ľ':'l',
+        'đ':'d','ð':'d','ď':'d','Đ':'d','Ð':'d','Ď':'d',
+        'ğ':'g','ĝ':'g','ġ':'g','ģ':'g','Ğ':'g','Ĝ':'g','Ġ':'g','Ģ':'g',
+        'ť':'t','ţ':'t','ț':'t','Ť':'t','Ţ':'t','Ț':'t',
+        'æ':'ae','Æ':'ae','œ':'oe','Œ':'oe','ß':'ss','þ':'th','Þ':'th'
+    };
+
     /**
      * Accent-insensitive & punctuation-normalized helper
      * e.g. "Ángel Di María" -> "angel di maria"
@@ -48,24 +72,112 @@
      */
     function normalizeStr(str) {
         if (!str) return '';
-        return String(str)
-            .replace(/[\u200b-\u200f\u202a-\u202e\ufeff]/g, '')
-            .replace(/[ðÐ]/g, 'd')
-            .replace(/[þÞ]/g, 'th')
-            .replace(/[øØ]/g, 'o')
-            .replace(/[łŁ]/g, 'l')
-            .replace(/[đĐ]/g, 'd')
-            .replace(/[æÆ]/g, 'ae')
-            .replace(/[œŒ]/g, 'oe')
-            .replace(/ß/g, 'ss')
-            .normalize('NFD')
-            .replace(/[\u0300-\u036f]/g, '')
-            .toLowerCase()
-            .replace(/\s*\(\s*all\s*\)$/i, '')
-            .replace(/\s+all$/i, '')
-            .replace(/[-._']/g, ' ')
-            .replace(/\s+/g, ' ')
-            .trim();
+        const s = String(str);
+        let out = '';
+        let prevSpace = true;
+        for (let i = 0; i < s.length; i++) {
+            const c = s.charCodeAt(i);
+            if (c >= 97 && c <= 122) {
+                out += s[i];
+                prevSpace = false;
+            } else if (c >= 65 && c <= 90) {
+                out += String.fromCharCode(c + 32);
+                prevSpace = false;
+            } else if (c >= 48 && c <= 57) {
+                out += s[i];
+                prevSpace = false;
+            } else if (c === 32 || c === 9 || c === 10 || c === 13 || c === 45 || c === 46 || c === 95 || c === 39) {
+                if (!prevSpace) {
+                    out += ' ';
+                    prevSpace = true;
+                }
+            } else if (c === 0xFEFF || (c >= 0x200B && c <= 0x200F) || (c >= 0x202A && c <= 0x202E)) {
+                continue;
+            } else if (c > 127) {
+                const mapped = FAST_DIACRITIC_MAP[s[i]];
+                if (mapped) {
+                    out += mapped;
+                    prevSpace = false;
+                } else {
+                    const folded = s[i].normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+                    if (folded) {
+                        out += folded;
+                        prevSpace = false;
+                    }
+                }
+            } else {
+                out += s[i];
+                prevSpace = false;
+            }
+        }
+        if (prevSpace && out.length > 0) {
+            out = out.slice(0, -1);
+        }
+        if (out.endsWith('all') || out.endsWith(')')) {
+            out = out
+                .replace(/\s*\(\s*all\s*\)$/i, '')
+                .replace(/\s+all$/i, '')
+                .trim();
+        }
+        return out;
+    }
+
+    const CANONICAL_COUNTRY_MAP = {
+        'cote d ivoire': 'Ivory Coast',
+        'ivory coast': 'Ivory Coast',
+        'bosnia herzegovina': 'Bosnia and Herzegovina',
+        'bosnia and herzegovina': 'Bosnia and Herzegovina',
+        'korea south': 'South Korea',
+        'south korea': 'South Korea',
+        'republic of korea': 'South Korea',
+        'korea north': 'North Korea',
+        'north korea': 'North Korea',
+        'turkiye': 'Turkey',
+        'turkey': 'Turkey',
+        'usa': 'United States',
+        'u s a': 'United States',
+        'united states of america': 'United States',
+        'united states': 'United States',
+        'czechia': 'Czech Republic',
+        'czech republic': 'Czech Republic',
+        'republic of ireland': 'Ireland',
+        'ireland': 'Ireland',
+        'dr congo': 'DR Congo',
+        'democratic republic of the congo': 'DR Congo',
+        'congo dr': 'DR Congo',
+        'cabo verde': 'Cape Verde',
+        'cape verde': 'Cape Verde',
+        'macedonia': 'North Macedonia',
+        'fyr macedonia': 'North Macedonia',
+        'north macedonia': 'North Macedonia',
+        'neukaledonien': 'New Caledonia',
+        'new caledonia': 'New Caledonia',
+        'turks and caicosinseln': 'Turks and Caicos Islands',
+        'turks and caicos islands': 'Turks and Caicos Islands',
+        'southern sudan': 'South Sudan',
+        'south sudan': 'South Sudan',
+        'hongkong': 'Hong Kong',
+        'hong kong': 'Hong Kong',
+        'uae': 'United Arab Emirates',
+        'united arab emirates': 'United Arab Emirates',
+        'gambia': 'The Gambia',
+        'the gambia': 'The Gambia',
+        'curacao': 'Curacao',
+        'reunion': 'Réunion',
+        'st vincent and grenadinen': 'St. Vincent & the Grenadines',
+        'saint vincent and the grenadines': 'St. Vincent & the Grenadines',
+        'st kitts and nevis': 'St. Kitts & Nevis',
+        'saint kitts and nevis': 'St. Kitts & Nevis',
+        'st lucia': 'St. Lucia',
+        'saint lucia': 'St. Lucia',
+    };
+
+    function canonicalizeCountry(country) {
+        if (!country || typeof country !== 'string') return '';
+        const raw = country.trim();
+        if (!raw) return '';
+        const norm = normalizeStr(raw.replace(/&/g, ' and ').replace(/,/g, ' '));
+        return CANONICAL_COUNTRY_MAP[norm] || raw;
     }
 
     /**
@@ -486,7 +598,7 @@
             return String(item || '');
         }
 
-        const maxResults = cfg.maxResults || 200;
+        const maxResults = cfg.maxResults || 25;
         const catalogType = cfg.catalogType || null;
         let activeIndex = -1;
         let currentItems = [];
@@ -494,6 +606,18 @@
         let statusTimer = null;
         let loadingTimer = null;
         let requestSeq = 0;
+
+        function getMinQueryLength() {
+            if (typeof cfg.minQueryLength === 'number') return cfg.minQueryLength;
+            if (!isClubDropdown && Array.isArray(cfg.data) && cfg.data.length >= 1000) return 2;
+            return 1;
+        }
+
+        function nowMs() {
+            return (typeof performance !== 'undefined' && typeof performance.now === 'function')
+                ? performance.now()
+                : Date.now();
+        }
 
         function removeAttr(el, name) {
             if (el && typeof el.removeAttribute === 'function') {
@@ -609,23 +733,27 @@
             return local.concat(remote);
         }
 
-        function indexItem(item) {
-            if (item && item._faIndexed) return item;
+        function indexItem(item, rank) {
+            if (item && typeof item === 'object' && item._faIndexed) {
+                if (typeof rank === 'number' && item._rank === undefined) item._rank = rank;
+                return item;
+            }
             const rawLabel = getItemLabel(item);
             const cleanLabel = rawLabel.replace(/\s*\(\s*all\s*\)$/i, '').trim();
             const normCleanLabel = normalizeStr(cleanLabel);
             const normLabel = (cleanLabel === rawLabel) ? normCleanLabel : normalizeStr(rawLabel);
-            const words = normCleanLabel.split(/\s+/);
+            const words = normCleanLabel ? normCleanLabel.split(' ') : [];
 
             let aliasObjs = null;
             const aliases = (item && typeof item === 'object' && (item.Aliases || item.aliases || item.AltNames || item.alt_names)) || [];
             if (Array.isArray(aliases) && aliases.length > 0) {
                 aliasObjs = [];
-                for (let a of aliases) {
+                for (let j = 0; j < aliases.length; j++) {
+                    const a = aliases[j];
                     const cleanA = String(a).replace(/\s*\(\s*all\s*\)$/i, '').trim();
                     const normA = normalizeStr(cleanA);
                     if (normA) {
-                        aliasObjs.push({ raw: a, norm: normA, words: normA.split(/\s+/) });
+                        aliasObjs.push({ raw: a, norm: normA, words: normA.split(' ') });
                     }
                 }
             }
@@ -637,7 +765,12 @@
                 value = Number(item.MarketValue || item.market_value || item.highest_market_value || item.value || 0) || 0;
             }
 
+            let canonNatKey = '';
             if (item && typeof item === 'object') {
+                const rawNat = item.Nationality || item.nationality || item.country || item.country_of_citizenship || '';
+                if (rawNat) {
+                    canonNatKey = normalizeStr(canonicalizeCountry(rawNat));
+                }
                 item._faIndexed = true;
                 item._rawLabel = rawLabel;
                 item._cleanLabel = cleanLabel;
@@ -646,39 +779,178 @@
                 item._words = words;
                 item._aliases = aliasObjs;
                 item._value = value;
+                item._canonNatKey = canonNatKey;
+                item._rank = typeof rank === 'number' ? rank : 0;
             }
             return item;
         }
 
+        // ── Idle 2-character prefix bucket index ────────────────
+        const INDEX_CHUNK_SIZE = 2000;
+        const SYNC_INDEX_THRESHOLD = 500;
+        let prefixBuckets = new Map();
+        let indexedCount = 0;
+        let indexComplete = false;
+        let indexVersion = 0;
+        let idleHandle = null;
+        let idleUsesRic = false;
+
+        function addItemToBuckets(item) {
+            if (!item || typeof item !== 'object') return;
+            const prefixes = [];
+            const addPrefix = (p) => {
+                if (p && p.length === 2 && prefixes.indexOf(p) === -1) {
+                    prefixes.push(p);
+                }
+            };
+
+            const normClean = item._normCleanLabel;
+            if (normClean && normClean.length >= 2) {
+                addPrefix(normClean.slice(0, 2));
+            }
+            const words = item._words;
+            if (words) {
+                for (let w = 0; w < words.length; w++) {
+                    if (words[w].length >= 2) addPrefix(words[w].slice(0, 2));
+                }
+            }
+            const aliases = item._aliases;
+            if (aliases) {
+                for (let a = 0; a < aliases.length; a++) {
+                    const al = aliases[a];
+                    if (al.norm.length >= 2) addPrefix(al.norm.slice(0, 2));
+                    for (let w = 0; w < al.words.length; w++) {
+                        if (al.words[w].length >= 2) addPrefix(al.words[w].slice(0, 2));
+                    }
+                }
+            }
+
+            for (let p = 0; p < prefixes.length; p++) {
+                const key = prefixes[p];
+                let bucket = prefixBuckets.get(key);
+                if (!bucket) {
+                    bucket = [];
+                    prefixBuckets.set(key, bucket);
+                }
+                bucket.push(item);
+            }
+        }
+
+        function cancelIdleIndex() {
+            if (idleHandle !== null) {
+                if (idleUsesRic && typeof global.cancelIdleCallback === 'function') {
+                    global.cancelIdleCallback(idleHandle);
+                } else {
+                    clearTimeout(idleHandle);
+                }
+                idleHandle = null;
+            }
+        }
+
+        function indexChunk(version, deadline) {
+            idleHandle = null;
+            if (version !== indexVersion || indexComplete) return;
+            const data = cfg.data;
+            if (!Array.isArray(data) || indexedCount >= data.length) {
+                indexComplete = true;
+                return;
+            }
+
+            const dataLen = data.length;
+            let processed = 0;
+            const maxPerTick = INDEX_CHUNK_SIZE * 2;
+            while (indexedCount < dataLen && processed < maxPerTick) {
+                const end = Math.min(indexedCount + INDEX_CHUNK_SIZE, dataLen);
+                for (; indexedCount < end; indexedCount++) {
+                    const item = indexItem(data[indexedCount], indexedCount);
+                    addItemToBuckets(item);
+                    processed++;
+                }
+                if (deadline && typeof deadline.timeRemaining === 'function' && deadline.timeRemaining() <= 4) {
+                    break;
+                }
+                if (!deadline) break;
+            }
+
+            if (indexedCount >= dataLen) {
+                indexComplete = true;
+            } else {
+                scheduleIdleIndex(version);
+            }
+        }
+
+        function scheduleIdleIndex(version) {
+            if (version !== indexVersion || indexComplete || idleHandle !== null) return;
+            if (typeof global.requestIdleCallback === 'function') {
+                idleUsesRic = true;
+                idleHandle = global.requestIdleCallback((deadline) => indexChunk(version, deadline), { timeout: 200 });
+            } else {
+                idleUsesRic = false;
+                const t = setTimeout(() => indexChunk(version, null), 16);
+                if (t && typeof t.unref === 'function') t.unref();
+                idleHandle = t;
+            }
+        }
+
+        function rebuildIndex() {
+            indexVersion++;
+            cancelIdleIndex();
+            prefixBuckets = new Map();
+            indexedCount = 0;
+            indexComplete = false;
+
+            const data = cfg.data;
+            if (!Array.isArray(data) || data.length === 0) {
+                indexComplete = true;
+                return;
+            }
+
+            if (data.length <= SYNC_INDEX_THRESHOLD) {
+                for (let i = 0; i < data.length; i++) {
+                    const item = indexItem(data[i], i);
+                    addItemToBuckets(item);
+                }
+                indexedCount = data.length;
+                indexComplete = true;
+            } else {
+                scheduleIdleIndex(indexVersion);
+            }
+        }
+
+        rebuildIndex();
+
         function searchAndRank(data, query) {
             const normQ = normalizeStr(query);
+            if (!normQ) return [];
             const tier1 = [];
             const tier2 = [];
             const tier3 = [];
-            const dataLen = data.length;
+            const dataLen = Array.isArray(data) ? data.length : 0;
+            if (!dataLen) return [];
 
-            for (let i = 0; i < dataLen; i++) {
-                let item = data[i];
-                if (!item._faIndexed) {
-                    item = indexItem(item);
+            function evaluateItem(item, rank) {
+                if (item && typeof item === 'object' && !item._faIndexed) {
+                    item = indexItem(item, rank);
                 }
-
-                const rawLabel = item._rawLabel;
-                const normCleanLabel = item._normCleanLabel;
-                const normLabel = item._normLabel;
+                const isObj = item && typeof item === 'object';
+                const rawLabel = isObj ? item._rawLabel : getItemLabel(item);
+                const normCleanLabel = isObj ? item._normCleanLabel : normalizeStr(rawLabel);
+                const normLabel = isObj ? item._normLabel : normCleanLabel;
+                const words = isObj ? item._words : (normCleanLabel ? normCleanLabel.split(' ') : []);
+                const aliases = isObj ? item._aliases : null;
+                const value = isObj ? item._value : 0;
+                const itemRank = isObj && typeof item._rank === 'number' ? item._rank : rank;
 
                 let matches = normCleanLabel.includes(normQ) || normLabel.includes(normQ);
                 let matchedAlias = null;
                 let bestAliasTier = 99;
 
-                // Check item aliases if present
-                const aliases = item._aliases;
                 if (aliases) {
                     for (let j = 0; j < aliases.length; j++) {
                         const al = aliases[j];
                         const normA = al.norm;
                         let currentAliasTier = 99;
-                        if (normA === normQ || al.words.some(w => w === normQ)) {
+                        if (normA === normQ || al.words.indexOf(normQ) !== -1) {
                             currentAliasTier = 1;
                         } else if (normA.startsWith(normQ) || al.words.some(w => w.startsWith(normQ))) {
                             currentAliasTier = 2;
@@ -700,11 +972,10 @@
                     matches = cfg.filterFn(item, query);
                 }
 
-                if (!matches) continue;
+                if (!matches) return;
 
                 let tier = 4;
-                const words = item._words;
-                if (normCleanLabel === normQ || words.some(w => w === normQ)) {
+                if (normCleanLabel === normQ || words.indexOf(normQ) !== -1) {
                     tier = 1;
                 } else if (normCleanLabel.startsWith(normQ) || words.some(w => w.startsWith(normQ))) {
                     tier = 2;
@@ -719,8 +990,10 @@
                 const entry = {
                     item,
                     tier,
-                    value: item._value,
+                    value,
                     len: normCleanLabel.length,
+                    rank: itemRank,
+                    normLabel: normCleanLabel,
                     label: rawLabel,
                     matchedAlias
                 };
@@ -730,10 +1003,69 @@
                 else tier3.push(entry);
             }
 
+            const useBucketIndex = (data === cfg.data && normQ.length >= 2 && !cfg.filterFn);
+
+            if (useBucketIndex && indexComplete) {
+                const bucket = prefixBuckets.get(normQ.slice(0, 2));
+                if (bucket) {
+                    for (let i = 0; i < bucket.length; i++) {
+                        evaluateItem(bucket[i], bucket[i]._rank);
+                    }
+                }
+                // Fallback for mid-word substring matches only when prefix bucket yields no exact match and very few prefix matches
+                if (tier1.length === 0 && tier2.length < 5) {
+                    const seenInBucket = bucket ? new Set(bucket) : null;
+                    const tSubStart = nowMs();
+                    for (let i = 0; i < dataLen; i++) {
+                        if ((i & 1023) === 0 && i > 0 && (nowMs() - tSubStart) > 4) break;
+                        const item = data[i];
+                        if (seenInBucket && seenInBucket.has(item)) continue;
+                        if (item && typeof item === 'object' && item._faIndexed) {
+                            if (item._normCleanLabel.includes(normQ) || (item._aliases && item._aliases.some(al => al.norm.includes(normQ)))) {
+                                evaluateItem(item, i);
+                            }
+                        } else {
+                            evaluateItem(item, i);
+                        }
+                    }
+                }
+            } else if (useBucketIndex && !indexComplete && dataLen > INDEX_CHUNK_SIZE) {
+                // Cold first-keystroke before idle indexing completes:
+                // 1) Evaluate items already indexed in the matching prefix bucket
+                const bucket = prefixBuckets.get(normQ.slice(0, 2));
+                if (bucket) {
+                    for (let i = 0; i < bucket.length; i++) {
+                        evaluateItem(bucket[i], bucket[i]._rank);
+                    }
+                }
+                // 2) Scan & index forward in pre-sorted catalog within a 6ms frame budget
+                const tColdStart = nowMs();
+                while (indexedCount < dataLen) {
+                    const item = indexItem(data[indexedCount], indexedCount);
+                    addItemToBuckets(item);
+                    evaluateItem(item, indexedCount);
+                    indexedCount++;
+                    if ((indexedCount & 127) === 0) {
+                        if (tier1.length >= maxResults * 2) break;
+                        if ((nowMs() - tColdStart) >= 6) break;
+                    }
+                }
+                if (indexedCount >= dataLen) {
+                    indexComplete = true;
+                } else {
+                    scheduleIdleIndex(indexVersion);
+                }
+            } else {
+                for (let i = 0; i < dataLen; i++) {
+                    evaluateItem(data[i], i);
+                }
+            }
+
             const sortFn = (a, b) => {
                 if (b.value !== a.value) return b.value - a.value;
                 if (a.len !== b.len) return a.len - b.len;
-                return a.label.localeCompare(b.label);
+                if (a.rank !== b.rank) return a.rank - b.rank;
+                return a.normLabel < b.normLabel ? -1 : (a.normLabel > b.normLabel ? 1 : 0);
             };
 
             tier1.sort(sortFn);
@@ -745,18 +1077,19 @@
             const rawCandidates = [...tier1, ...tier2, ...tier3];
             const candidateLimit = Math.min(rawCandidates.length, maxResults * 3);
 
-            // Deduplicate top candidate items or spelling variations, while preserving distinct players (homonyms)
+            // Deduplicate top candidates by normalized name + canonical nationality (preserving distinct homonyms)
             const uniqueResults = [];
             const seenKeys = new Map();
             for (let i = 0; i < candidateLimit; i++) {
                 const r = rawCandidates[i];
-                const norm = normalizeStr(r.label);
+                const norm = r.normLabel || normalizeStr(r.label);
                 let dedupeKey = norm;
                 if (r.item && typeof r.item === 'object') {
-                    const nat = normalizeStr(r.item.Nationality || r.item.country || r.item.country_of_citizenship || '');
-                    const pos = normalizeStr(r.item.Position || r.item.position || '');
-                    if (nat || pos) {
-                        dedupeKey = `${norm}|${nat}|${pos}`;
+                    const natKey = r.item._canonNatKey !== undefined
+                        ? r.item._canonNatKey
+                        : normalizeStr(canonicalizeCountry(r.item.Nationality || r.item.nationality || r.item.country || r.item.country_of_citizenship || ''));
+                    if (natKey) {
+                        dedupeKey = `${norm}|${natKey}`;
                     } else if (r.item.id || r.item.player_id) {
                         dedupeKey = `${norm}|${r.item.id || r.item.player_id}`;
                     }
@@ -791,7 +1124,72 @@
             });
         }
 
-        function renderList(items) {
+        function appendHighlightedLabel(labelEl, text, query) {
+            const normQ = normalizeStr(query);
+            if (!normQ || typeof document.createTextNode !== 'function') {
+                labelEl.textContent = text;
+                return;
+            }
+
+            // Build normalized string with original character index map for accent-insensitive highlighting
+            let normText = '';
+            const origStart = [];
+            const origEnd = [];
+            let prevSpace = true;
+
+            for (let i = 0; i < text.length; i++) {
+                const c = text.charCodeAt(i);
+                let chunk = '';
+                if (c >= 97 && c <= 122) {
+                    chunk = text[i];
+                    prevSpace = false;
+                } else if (c >= 65 && c <= 90) {
+                    chunk = String.fromCharCode(c + 32);
+                    prevSpace = false;
+                } else if (c >= 48 && c <= 57) {
+                    chunk = text[i];
+                    prevSpace = false;
+                } else if (c === 32 || c === 9 || c === 45 || c === 46 || c === 95 || c === 39) {
+                    if (!prevSpace) {
+                        chunk = ' ';
+                        prevSpace = true;
+                    }
+                } else if (c > 127) {
+                    chunk = FAST_DIACRITIC_MAP[text[i]] || text[i].normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+                    if (chunk) prevSpace = false;
+                } else {
+                    chunk = text[i];
+                    prevSpace = false;
+                }
+
+                for (let k = 0; k < chunk.length; k++) {
+                    normText += chunk[k];
+                    origStart.push(i);
+                    origEnd.push(i + 1);
+                }
+            }
+
+            const matchIdx = normText.indexOf(normQ);
+            if (matchIdx === -1) {
+                labelEl.textContent = text;
+                return;
+            }
+
+            const startPos = origStart[matchIdx];
+            const endPos = origEnd[matchIdx + normQ.length - 1];
+            if (startPos > 0) {
+                labelEl.appendChild(document.createTextNode(text.slice(0, startPos)));
+            }
+            const mark = document.createElement('mark');
+            mark.className = 'fa-match-highlight';
+            mark.textContent = text.slice(startPos, endPos);
+            labelEl.appendChild(mark);
+            if (endPos < text.length) {
+                labelEl.appendChild(document.createTextNode(text.slice(endPos)));
+            }
+        }
+
+        function renderList(items, query) {
             list.innerHTML = '';
             activeIndex = -1;
             currentItems = items;
@@ -810,6 +1208,12 @@
                 return;
             }
 
+            const frag = typeof document.createDocumentFragment === 'function'
+                ? document.createDocumentFragment()
+                : null;
+            const target = frag || list;
+            const activeQuery = typeof query === 'string' ? query : (input.value || '').trim();
+
             items.forEach((item, idx) => {
                 const row = document.createElement('div');
                 row.className = 'fa-dropdown-row';
@@ -819,7 +1223,7 @@
 
                 const itemLabel = getItemLabel(item);
                 const label = document.createElement('span');
-                label.textContent = itemLabel;
+                appendHighlightedLabel(label, itemLabel, activeQuery);
                 row.appendChild(label);
 
                 // Note: Secondary bracketed alias hints are suppressed for clean UI
@@ -827,11 +1231,10 @@
                 if (cfg.badgeFn) {
                     const badgeText = cfg.badgeFn(item);
                     const isAllAlias = item && (
-                        /\(all\)$/i.test(itemLabel) ||
+                        /\(\s*all\s*\)$/i.test(itemLabel) ||
                         (typeof item === 'object' && (
-                            /\(all\)$/i.test(item.Name || item.name || item.player_name || '') ||
-                            (Array.isArray(item.Aliases || item.aliases) && (item.Aliases || item.aliases).length > 0) ||
-                            (!item.Position && !item.position && !item.Nationality && !item.nationality)
+                            /\(\s*all\s*\)$/i.test(item.Name || item.name || item.player_name || '') ||
+                            (!item.Position && !item.position && !item.Nationality && !item.nationality && !item.country && !item.country_of_citizenship)
                         ))
                     );
                     if (badgeText && !isAllAlias) {
@@ -843,9 +1246,12 @@
                 }
 
                 row.addEventListener('click', () => select(item));
-                list.appendChild(row);
+                target.appendChild(row);
             });
 
+            if (frag) {
+                list.appendChild(frag);
+            }
 
             list.classList.remove('hidden');
             input.setAttribute('aria-expanded', 'true');
@@ -888,7 +1294,10 @@
         this.getSelected = () => selectedItem;
 
         // Public method — update dataset
-        this.setData = (newData) => { cfg.data = newData; };
+        this.setData = (newData) => {
+            cfg.data = newData;
+            rebuildIndex();
+        };
 
         // Public method — clear the input & selection
         this.reset = () => {
@@ -907,22 +1316,21 @@
             const mySeq = ++requestSeq;
             debounceTimer = setTimeout(() => {
                 const q = input.value.trim();
-                if (!q) {
+                if (!q || q.length < getMinQueryLength()) {
                     closeList(true);
                     if (statusEl) statusEl.textContent = '';
                     return;
                 }
-
                 if (!catalogType) {
                     const matches = searchAndRank(cfg.data, q).slice(0, maxResults);
-                    renderList(matches);
+                    renderList(matches, q);
                     return;
                 }
 
                 const cached = FootyCatalog.getCachedForQuery(catalogType, q);
                 if (cached !== null) {
                     const matches = searchAndRank(mergePool(cfg.data, cached), q).slice(0, maxResults);
-                    renderList(matches);
+                    renderList(matches, q);
                     return;
                 }
 
@@ -951,15 +1359,15 @@
                         ? FootyCatalog.getLoadedItems(catalogType)
                         : remoteItems;
                     const matches = searchAndRank(mergePool(cfg.data, poolSource), q).slice(0, maxResults);
-                    renderList(matches);
+                    renderList(matches, q);
                 }).catch(() => {
                     clearTimeout(loadingTimer);
                     if (mySeq !== requestSeq) return;
                     const fallbackPool = mergePool(cfg.data, FootyCatalog.getLoadedItems(catalogType));
                     const matches = searchAndRank(fallbackPool, q).slice(0, maxResults);
-                    renderList(matches);
+                    renderList(matches, q);
                 });
-            }, 20);
+            }, catalogType ? 20 : 80);
         });
 
         input.addEventListener('keydown', (e) => {

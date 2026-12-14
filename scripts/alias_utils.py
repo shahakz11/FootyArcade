@@ -337,14 +337,102 @@ def filter_and_canonicalize_clubs(club_list, config, as_objects=False):
 
 
 
+CANONICAL_COUNTRY_MAP = {
+    'cote d ivoire': 'Ivory Coast',
+    'ivory coast': 'Ivory Coast',
+    'bosnia herzegovina': 'Bosnia and Herzegovina',
+    'bosnia and herzegovina': 'Bosnia and Herzegovina',
+    'korea south': 'South Korea',
+    'south korea': 'South Korea',
+    'republic of korea': 'South Korea',
+    'korea north': 'North Korea',
+    'north korea': 'North Korea',
+    'turkiye': 'Turkey',
+    'turkey': 'Turkey',
+    'usa': 'United States',
+    'u s a': 'United States',
+    'united states of america': 'United States',
+    'united states': 'United States',
+    'czechia': 'Czech Republic',
+    'czech republic': 'Czech Republic',
+    'republic of ireland': 'Ireland',
+    'ireland': 'Ireland',
+    'dr congo': 'DR Congo',
+    'democratic republic of the congo': 'DR Congo',
+    'congo dr': 'DR Congo',
+    'cabo verde': 'Cape Verde',
+    'cape verde': 'Cape Verde',
+    'macedonia': 'North Macedonia',
+    'fyr macedonia': 'North Macedonia',
+    'north macedonia': 'North Macedonia',
+    'neukaledonien': 'New Caledonia',
+    'new caledonia': 'New Caledonia',
+    'turks and caicosinseln': 'Turks and Caicos Islands',
+    'turks and caicos islands': 'Turks and Caicos Islands',
+    'southern sudan': 'South Sudan',
+    'south sudan': 'South Sudan',
+    'hongkong': 'Hong Kong',
+    'hong kong': 'Hong Kong',
+    'uae': 'United Arab Emirates',
+    'united arab emirates': 'United Arab Emirates',
+    'gambia': 'The Gambia',
+    'the gambia': 'The Gambia',
+    'curacao': 'Curacao',
+    'reunion': 'Réunion',
+    'st vincent and grenadinen': 'St. Vincent & the Grenadines',
+    'saint vincent and the grenadines': 'St. Vincent & the Grenadines',
+    'st kitts and nevis': 'St. Kitts & Nevis',
+    'saint kitts and nevis': 'St. Kitts & Nevis',
+    'st lucia': 'St. Lucia',
+    'saint lucia': 'St. Lucia',
+}
+
+
+def canonicalize_country(country):
+    """Normalizes country spelling variants to a single canonical country name."""
+    if not country or not isinstance(country, str):
+        return ''
+    raw = country.strip()
+    if not raw:
+        return ''
+    norm = normalize_search_text(raw.replace('&', ' and ').replace(',', ' '))
+    return CANONICAL_COUNTRY_MAP.get(norm, raw)
+
+
+def _has_non_ascii(text):
+    return any(ord(ch) > 127 for ch in (text or ''))
+
+
+def _merge_aliases(existing_aliases, incoming_aliases, display_name=''):
+    merged = []
+    seen = set()
+    disp_norm = normalize_search_text(display_name)
+    for src in (existing_aliases, incoming_aliases):
+        if not src:
+            continue
+        for alias in src:
+            a_clean = str(alias).strip()
+            if not a_clean:
+                continue
+            a_key = a_clean.lower()
+            if a_key not in seen and a_clean != display_name:
+                seen.add(a_key)
+                merged.append(a_clean)
+    return merged
+
+
 def filter_and_canonicalize_players(player_list, config):
     """
     Takes a raw list of player dicts or player names (strings):
       1. Translates names to canonical display names using player alias map.
-      2. Deduplicates by (name, position, nationality) for dicts so distinct homonym players are preserved.
-      3. Removes any player in the hidden set.
-      4. Attaches 'Aliases' list to each player dict if defined in config.
-      5. Ensures all configured player alias groups are present in the list.
+      2. Normalizes country spelling variants to canonical country names.
+      3. Deduplicates dicts by (normalized name, canonical nationality) so
+         same-nationality duplicates merge while distinct homonyms are preserved.
+         Merges keep highest MarketValue, accented display names, merged Aliases,
+         and primary position.
+      4. Removes any player in the hidden set.
+      5. Attaches 'Aliases' list to each player dict if defined in config.
+      6. Ensures all configured player alias groups are present in the list.
     Returns: cleaned list.
     """
     alias_map = get_player_alias_map(config)
@@ -353,7 +441,8 @@ def filter_and_canonicalize_players(player_list, config):
     hidden_lower = {h.lower() for h in hidden_players}
 
     result = []
-    seen = set()
+    seen_dict_idx = {}  # (norm_name, canonical_nat_lower) -> index in result
+    seen_str = set()
     seen_names = set()
 
     for item in player_list:
@@ -364,15 +453,24 @@ def filter_and_canonicalize_players(player_list, config):
             canonical = alias_map.get(raw_name, raw_name)
             if canonical.lower() in hidden_lower:
                 continue
-            
-            pos = (item.get("Position") or item.get("position") or "").strip().lower()
-            nat = (item.get("Nationality") or item.get("nationality") or "").strip().lower()
-            val = str(item.get("MarketValue") or item.get("market_value") or 0)
-            dedupe_key = (canonical.lower(), pos, nat, val)
 
-            if dedupe_key not in seen:
-                seen.add(dedupe_key)
-                seen_names.add(canonical.lower())
+            is_all_wildcard = bool(re.search(r'\(\s*all\s*\)$', canonical, re.IGNORECASE))
+            raw_nat = (item.get("Nationality") or item.get("nationality") or "").strip()
+            canon_nat = "" if is_all_wildcard else canonicalize_country(raw_nat)
+            raw_pos = "" if is_all_wildcard else (item.get("Position") or item.get("position") or "").strip()
+            try:
+                val = float(item.get("MarketValue") or item.get("market_value") or 0)
+            except (TypeError, ValueError):
+                val = 0.0
+
+            norm_name = normalize_search_text(canonical)
+            dedupe_key = (norm_name, canon_nat.lower())
+
+            incoming_aliases = list(item.get("Aliases") or item.get("aliases") or [])
+            if canonical in player_groups:
+                incoming_aliases.extend(player_groups[canonical])
+
+            if dedupe_key not in seen_dict_idx:
                 c_item = dict(item)
                 if "Name" in c_item:
                     c_item["Name"] = canonical
@@ -380,18 +478,71 @@ def filter_and_canonicalize_players(player_list, config):
                     c_item["name"] = canonical
                 elif "player_name" in c_item:
                     c_item["player_name"] = canonical
-                
-                # Attach aliases for search matching
-                if canonical in player_groups:
-                    c_item["Aliases"] = player_groups[canonical]
-                
-                # If it's an '(All)' alias, omit position and nationality / country
-                if re.search(r'\(\s*all\s*\)$', canonical, re.IGNORECASE):
+
+                if is_all_wildcard:
                     if "Nationality" in c_item: c_item["Nationality"] = ""
                     if "nationality" in c_item: c_item["nationality"] = ""
                     if "Position" in c_item: c_item["Position"] = ""
                     if "position" in c_item: c_item["position"] = ""
+                else:
+                    if "Nationality" in c_item or canon_nat:
+                        c_item["Nationality"] = canon_nat
+                    if "nationality" in c_item:
+                        c_item["nationality"] = canon_nat
+
+                merged_aliases = _merge_aliases([], incoming_aliases, canonical)
+                if merged_aliases:
+                    c_item["Aliases"] = merged_aliases
+
+                seen_dict_idx[dedupe_key] = len(result)
+                seen_names.add(norm_name)
                 result.append(c_item)
+            else:
+                existing = result[seen_dict_idx[dedupe_key]]
+                try:
+                    existing_val = float(existing.get("MarketValue") or existing.get("market_value") or 0)
+                except (TypeError, ValueError):
+                    existing_val = 0.0
+
+                existing_name = (existing.get("Name") or existing.get("name") or existing.get("player_name") or "").strip()
+                existing_pos = (existing.get("Position") or existing.get("position") or "").strip()
+
+                # Keep highest MarketValue and its primary position
+                if val > existing_val:
+                    if "MarketValue" in existing or "MarketValue" in item:
+                        existing["MarketValue"] = item.get("MarketValue", item.get("market_value", val))
+                    elif "market_value" in existing:
+                        existing["market_value"] = item.get("market_value", val)
+                    if raw_pos and raw_pos.lower() != "player":
+                        if "Position" in existing or "Position" in item:
+                            existing["Position"] = raw_pos
+                        elif "position" in existing:
+                            existing["position"] = raw_pos
+                elif (not existing_pos or existing_pos.lower() == "player") and raw_pos and raw_pos.lower() != "player":
+                    if "Position" in existing or "Position" in item:
+                        existing["Position"] = raw_pos
+                    elif "position" in existing:
+                        existing["position"] = raw_pos
+
+                # Preserve accented display names over pure ASCII
+                best_name = existing_name
+                if _has_non_ascii(canonical) and not _has_non_ascii(existing_name):
+                    best_name = canonical
+                    if "Name" in existing:
+                        existing["Name"] = best_name
+                    elif "name" in existing:
+                        existing["name"] = best_name
+                    elif "player_name" in existing:
+                        existing["player_name"] = best_name
+
+                # Merge Aliases
+                merged_aliases = _merge_aliases(
+                    existing.get("Aliases") or existing.get("aliases") or [],
+                    incoming_aliases,
+                    best_name
+                )
+                if merged_aliases:
+                    existing["Aliases"] = merged_aliases
         elif isinstance(item, str):
             c = item.strip()
             if not c:
@@ -399,19 +550,21 @@ def filter_and_canonicalize_players(player_list, config):
             canonical = alias_map.get(c, c)
             if canonical.lower() in hidden_lower:
                 continue
-            if canonical.lower() not in seen:
-                seen.add(canonical.lower())
-                seen_names.add(canonical.lower())
+            c_norm = normalize_search_text(canonical)
+            if c_norm not in seen_str:
+                seen_str.add(c_norm)
+                seen_names.add(c_norm)
                 result.append(canonical)
         else:
             result.append(item)
 
-    # 5. Guarantee any configured player group is included if not already present
+    # 6. Guarantee any configured player group is included if not already present
     p_groups_list = config.get("players", {}).get("groups", [])
     for g in p_groups_list:
         d_name = g.get("display_name", "").strip()
-        if d_name and d_name.lower() not in seen_names and d_name.lower() not in hidden_lower:
-            seen_names.add(d_name.lower())
+        d_norm = normalize_search_text(d_name)
+        if d_name and d_norm not in seen_names and d_name.lower() not in hidden_lower:
+            seen_names.add(d_norm)
             result.append({
                 "Name": d_name,
                 "Nationality": "",

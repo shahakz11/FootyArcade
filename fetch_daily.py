@@ -1114,6 +1114,13 @@ def get_processed_all_players():
             raw_players = json.load(f)
         alias_cfg = load_aliases_config()
         filtered = filter_and_canonicalize_players(raw_players, alias_cfg)
+        filtered.sort(
+            key=lambda p: (
+                -float(p.get("MarketValue") or p.get("market_value") or 0),
+                str(p.get("Name") or p.get("name") or p.get("player_name") or "").lower(),
+                str(p.get("Name") or p.get("name") or p.get("player_name") or "")
+            ) if isinstance(p, dict) else (0.0, str(p).lower(), str(p))
+        )
         _CACHED_PROCESSED_PLAYERS = json.dumps(filtered, ensure_ascii=False)
     except Exception as e:
         print(f"  WARNING: Error processing all_players.json: {e}")
