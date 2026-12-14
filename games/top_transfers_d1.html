@@ -322,7 +322,7 @@
         <!-- Table -->
         <section class="relative z-10">
             <div class="bg-surface border border-white/5 rounded-2xl overflow-hidden shadow-2xl">
-                <table aria-labelledby="target-label target-name" class="w-full text-left border-collapse">
+                <table aria-labelledby="target-label target-name" class="w-full text-left border-collapse fa-leaderboard-table">
                     <thead>
                         <tr class="border-b border-white/5 bg-white/[0.02] text-xs font-mono uppercase tracking-wider text-on-surface-variant">
                             <th scope="col" class="py-3 px-2 w-10 text-center">#</th>
@@ -478,10 +478,10 @@
 
 
     <script id="daily-game-data">
-        const DAILY_TRANSFER_GAME = {"mode": "nationality", "name": "Saudi Arabia", "transfers": [{"player_name": "Moteb Al-Harbi", "from_club_name": "Al-Shabab", "to_club_name": "Al-Hilal", "transfer_fee": "28950000.0", "transfer_date": "2024-09-01"}, {"player_name": "Faisal Al-Ghamdi", "from_club_name": "Al-Ettifaq", "to_club_name": "Al-Ittihad", "transfer_fee": "11720000.0", "transfer_date": "2023-09-07"}, {"player_name": "Musab Al-Juwayr", "from_club_name": "Al-Hilal", "to_club_name": "Al-Qadsiah", "transfer_fee": "11520000.0", "transfer_date": "2025-08-03"}, {"player_name": "Hassan Tambakti", "from_club_name": "Al-Shabab", "to_club_name": "Al-Hilal", "transfer_fee": "11500000.0", "transfer_date": "2023-08-21"}, {"player_name": "Ahmed Al-Julaydan", "from_club_name": "Al-Fateh", "to_club_name": "Al-Ittihad", "transfer_fee": "10900000.0", "transfer_date": "2025-08-13"}, {"player_name": "Hassan Kadesh", "from_club_name": "Al-Taawoun", "to_club_name": "Al-Ittihad", "transfer_fee": "9880000.0", "transfer_date": "2023-08-31"}, {"player_name": "Firas Al-Buraikan", "from_club_name": "Al-Fateh", "to_club_name": "Al-Ahli", "transfer_fee": "9830000.0", "transfer_date": "2023-09-03"}, {"player_name": "Yahya Al-Shehri", "from_club_name": "Al-Ettifaq", "to_club_name": "Al-Nassr", "transfer_fee": "9800000.0", "transfer_date": "2013-07-01"}, {"player_name": "Saad Al-Nasser", "from_club_name": "Al-Taawoun", "to_club_name": "Al-Nassr", "transfer_fee": "9770000.0", "transfer_date": "2025-08-31"}, {"player_name": "Hamed Al-Ghamdi", "from_club_name": "Al-Ettifaq", "to_club_name": "Al-Ittihad", "transfer_fee": "9160000.0", "transfer_date": "2025-07-18"}]};
+        const DAILY_TRANSFER_GAME = {"mode": "club", "name": "Marseille", "transfers": [{"player_name": "Vitinha", "from_club_name": "Braga", "to_club_name": "Marseille", "transfer_fee": "32000000.0", "transfer_date": "2023-01-31"}, {"player_name": "Igor Paixão", "from_club_name": "Feyenoord", "to_club_name": "Marseille", "transfer_fee": "30000000.0", "transfer_date": "2025-08-01"}, {"player_name": "Dimitri Payet", "from_club_name": "West Ham United", "to_club_name": "Marseille", "transfer_fee": "29300000.0", "transfer_date": "2017-01-30"}, {"player_name": "Elye Wahi", "from_club_name": "Lens", "to_club_name": "Marseille", "transfer_fee": "27000000.0", "transfer_date": "2024-08-13"}, {"player_name": "Mason Greenwood", "from_club_name": "Manchester United", "to_club_name": "Marseille", "transfer_fee": "26000000.0", "transfer_date": "2024-07-18"}, {"player_name": "Kevin Strootman", "from_club_name": "Roma", "to_club_name": "Marseille", "transfer_fee": "25000000.0", "transfer_date": "2018-08-28"}, {"player_name": "Nayef Aguerd", "from_club_name": "West Ham United", "to_club_name": "Marseille", "transfer_fee": "23000000.0", "transfer_date": "2025-09-01"}, {"player_name": "Renan Lodi", "from_club_name": "Atletico Madrid", "to_club_name": "Marseille", "transfer_fee": "20600000.0", "transfer_date": "2023-07-14"}, {"player_name": "Gerson", "from_club_name": "Flamengo", "to_club_name": "Marseille", "transfer_fee": "20500000.0", "transfer_date": "2021-07-01"}, {"player_name": "Amine Gouiri", "from_club_name": "Rennes", "to_club_name": "Marseille", "transfer_fee": "19000000.0", "transfer_date": "2025-01-31"}]};
         const GAME_NOTE = "Transfer data updated to June 2026. Does not include loan moves.";
-        const PUZZLE_NUMBER    = 138;
-        const PUZZLE_ID        = 138;
+        const PUZZLE_NUMBER    = 139;
+        const PUZZLE_ID        = 139;
         const IS_BACK_IN_TIME  = true;
         const MAX_BACK_DAYS    = 7;
     </script>
@@ -878,7 +878,7 @@
                             ${badgeHtml}
                         </span>
                     </span>
-                    <div class="redacted-box w-28 sm:w-32 h-5 rounded-md shimmer ${isGuessed ? 'hidden' : ''}"></div>
+                    <div class="redacted-box w-full max-w-[7rem] sm:w-32 sm:max-w-none h-5 rounded-md shimmer ${isGuessed ? 'hidden' : ''}"></div>
                     <div class="sm:hidden text-[10px] font-normal text-on-surface-variant mt-1 space-x-2">
                         <span class="hint-cell ${hasHints ? 'hint-revealed' : 'hint-blur'}" id="hint-club-mob-${i}">${transferRoute}</span>
                         <span class="hint-cell ${hasHints ? 'hint-revealed' : 'hint-blur'}" id="hint-date-mob-${i}">(${yearStr})</span>

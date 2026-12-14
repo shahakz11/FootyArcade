@@ -351,11 +351,13 @@ html {
     letter-spacing: 0.1em;
 }
 
-/* ── Responsive give-up / add-life bar ───────────────────── */
+/* ── Responsive give-up / add-life bar (WCAG 2.2 SC 1.4.10 / C31) ── */
 #fa-lives-bar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
+    gap: 8px 12px;
     padding: 0 8px;
 }
 
@@ -1391,6 +1393,138 @@ textarea.fa-feedback-input:focus-visible,
 
     .fa-footer-links > span {
         display: none;
+    }
+}
+
+/* ── Shared Leaderboard Table Reflow (WCAG 2.2 SC 1.4.10 / C32) ── */
+.fa-leaderboard-table button:focus-visible {
+    outline: 2px solid rgb(var(--fa-accent-rgb, 0, 240, 255));
+    outline-offset: 2px;
+    border-radius: 4px;
+}
+
+@media (max-width: 400px) {
+    table.fa-leaderboard-table {
+        table-layout: fixed;
+        width: 100%;
+    }
+
+    .fa-leaderboard-table thead th {
+        font-size: 0.625rem;
+        letter-spacing: 0.03em;
+        padding-left: 4px;
+        padding-right: 4px;
+    }
+
+    .fa-leaderboard-table th:first-child,
+    .fa-leaderboard-table td:first-child {
+        width: 28px;
+        padding-left: 4px;
+        padding-right: 4px;
+    }
+
+    .fa-leaderboard-table th:nth-child(2),
+    .fa-leaderboard-table td:nth-child(2) {
+        padding-left: 6px;
+        padding-right: 6px;
+        overflow-wrap: anywhere;
+        word-break: break-word;
+    }
+
+    .fa-leaderboard-table th.text-right,
+    .fa-leaderboard-table td.text-right {
+        width: 64px;
+        padding-left: 4px;
+        padding-right: 4px;
+        font-size: 0.75rem;
+        overflow-wrap: anywhere;
+    }
+
+    .fa-leaderboard-table th:last-child,
+    .fa-leaderboard-table td:last-child {
+        width: 66px;
+        padding-left: 4px;
+        padding-right: 6px;
+    }
+
+    .fa-leaderboard-table .redacted-box {
+        width: 100%;
+        max-width: 7rem;
+    }
+
+    .fa-leaderboard-table td:last-child > div {
+        gap: 6px;
+    }
+
+    .fa-leaderboard-table td:last-child button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 24px;
+        min-height: 24px;
+    }
+}
+
+/* ── Shared Game Header Mobile Reflow (WCAG 2.2 SC 1.4.10 / C31) ── */
+@media (max-width: 639px) {
+    header.fa-game-header {
+        position: sticky;
+        top: 0;
+        height: auto;
+        min-height: 4rem;
+        flex-wrap: wrap;
+        row-gap: 6px;
+        column-gap: 8px;
+        padding-top: 8px;
+        padding-bottom: 8px;
+    }
+
+    header.fa-game-header > .fa-game-header-brand {
+        order: 1;
+        flex-shrink: 0;
+    }
+
+    header.fa-game-header > .fa-game-header-controls {
+        order: 2;
+        flex-shrink: 0;
+    }
+
+    header.fa-game-header > .fa-game-header-title {
+        order: 3;
+        width: 100%;
+        justify-content: center;
+        flex-wrap: wrap;
+    }
+
+    header.fa-game-header + main {
+        padding-top: 1rem;
+    }
+
+    header.fa-game-header + .fa-consent-banner {
+        margin-top: 12px;
+    }
+}
+
+/* ── Shared Lobby Standings Fluid Grid (WCAG 2.2 SC 1.4.10 / C32) ── */
+@media (max-width: 400px) {
+    div.fa-standings-stats {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+        width: 100%;
+    }
+
+    div.fa-standings-stats > div {
+        min-width: 0;
+        padding-left: 6px;
+        padding-right: 6px;
+    }
+
+    div.fa-standings-stats > div > span:last-child {
+        display: block;
+        font-size: 9px;
+        letter-spacing: 0.03em;
+        overflow-wrap: anywhere;
     }
 }
 
