@@ -40,6 +40,7 @@ from scripts.alias_utils import (
     clean_career_transfers
 )
 from scripts import build_geo_surfaces
+from scripts import build_content_hubs
 
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -2276,6 +2277,10 @@ def main():
     # Regenerate llms.txt and EN/ES homepage GEO surfaces deterministically
     geo_outputs = build_geo_surfaces.generate_all_geo_surfaces(all_games, ROOT_DIR)
     print(f"✓ Regenerated GEO surfaces: {geo_outputs['llms']}, {geo_outputs['en_home']}, {geo_outputs['es_home']}")
+
+    # Regenerate bilingual league hubs and evergreen editorial guides
+    hub_outputs = build_content_hubs.generate_all_content_hubs(ROOT_DIR)
+    print(f"✓ Regenerated {len(hub_outputs)} bilingual league hubs and evergreen guides")
 
     print("=== Compilation complete ===\n")
 

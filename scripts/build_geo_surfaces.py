@@ -40,7 +40,7 @@ HOMEPAGE_FAQS = {
         {
             "question": "What is Playmaker?",
             "answer": (
-                "Playmaker is a free daily football trivia arcade featuring 10 daily game modes. "
+                "Playmaker is a free daily football and soccer trivia arcade featuring 10 daily game modes. "
                 "Every day, fresh puzzles test your knowledge of record transfers, career paths, "
                 "teammate chains, starting lineups, and all-time top scorers from leagues worldwide."
             ),
@@ -86,7 +86,7 @@ HOMEPAGE_FAQS = {
         {
             "question": "What is the football version of Wordle?",
             "answer": (
-                "Playmaker offers Wordle-style daily football challenges with shareable emoji "
+                "Playmaker is a free daily football Wordle and soccer trivia arcade with shareable emoji "
                 "grids, streak tracking, VAR appeals, and 10 daily modes spanning transfers, "
                 "career paths, teammate links, lineups, and goalscorer trivia."
             ),
@@ -192,16 +192,22 @@ def render_llms_txt(games):
     freshness_es = live_games[0].get("freshnessDate_es", "junio de 2026") if live_games else "junio de 2026"
 
     lines = [
-        "# Playmaker — Daily Football Trivia & Transfer Arcade",
+        "# Playmaker — Daily Football & Soccer Trivia Arcade",
         (
-            f"> Playmaker ({SITE_URL}/) is a free web-based football trivia and arcade platform "
-            f"featuring {len(live_games)} daily browser puzzles in English ({SITE_URL}/) and "
+            f"> Playmaker ({SITE_URL}/) is a free web-based daily football and soccer trivia arcade "
+            f"and football Wordle platform featuring {len(live_games)} daily browser puzzles in English ({SITE_URL}/) and "
             f"Spanish ({SITE_URL}/es/), grounded in verified Transfermarkt records updated to {freshness_en}."
         ),
         "",
-        "## Hubs",
+        "## Hubs & Editorial Guides",
         f"- **English Hub:** {SITE_URL}/",
         f"- **Spanish Hub:** {SITE_URL}/es/",
+        f"- **Premier League Trivia Hub (EN / ES):** {SITE_URL}/leagues/premier-league/ | {SITE_URL}/es/ligas/premier-league/",
+        f"- **La Liga Trivia Hub (EN / ES):** {SITE_URL}/leagues/la-liga/ | {SITE_URL}/es/ligas/la-liga/",
+        f"- **Champions League Trivia Hub (EN / ES):** {SITE_URL}/leagues/champions-league/ | {SITE_URL}/es/ligas/champions-league/",
+        f"- **Serie A Trivia Hub (EN / ES):** {SITE_URL}/leagues/serie-a/ | {SITE_URL}/es/ligas/serie-a/",
+        f"- **Football Wordle & Soccer Trivia Guide (EN / ES):** {SITE_URL}/guides/football-wordle-games/ | {SITE_URL}/es/guias/juegos-wordle-futbol/",
+        f"- **How to Play All 10 Modes Guide (EN / ES):** {SITE_URL}/guides/how-to-play/ | {SITE_URL}/es/guias/como-jugar/",
         "",
         "## Daily Game Modes (English)",
         "",
@@ -458,7 +464,7 @@ def build_homepage_jsonld(games, lang="en"):
         hub_url = f"{SITE_URL}/"
         website_name = "Playmaker"
         website_desc = (
-            "Daily football trivia games — guess record transfers, career paths, "
+            "Daily football and soccer trivia games — guess record transfers, career paths, "
             "player chains, historic lineups, and all-time top scorers."
         )
         list_name = "Playmaker Daily Football Trivia Game Modes"
@@ -662,6 +668,33 @@ def render_homepage_footer_links(games, lang="en", indent="        "):
             lines.append('    <span aria-hidden="true">·</span>')
         lines.append(
             f'    <a href="games/{gid}.html" class="hover:underline hover:text-accent transition-colors">{_escape_text(name)}</a>'
+        )
+    lines.append("</div>")
+
+    if is_es:
+        hub_links = [
+            ("/es/ligas/premier-league/", "Premier League"),
+            ("/es/ligas/la-liga/", "La Liga"),
+            ("/es/ligas/champions-league/", "Champions League"),
+            ("/es/ligas/serie-a/", "Serie A"),
+            ("/es/guias/juegos-wordle-futbol/", "Juegos Wordle de Fútbol"),
+            ("/es/guias/como-jugar/", "Cómo Jugar"),
+        ]
+    else:
+        hub_links = [
+            ("/leagues/premier-league/", "Premier League Trivia"),
+            ("/leagues/la-liga/", "La Liga Trivia"),
+            ("/leagues/champions-league/", "Champions League Trivia"),
+            ("/leagues/serie-a/", "Serie A Trivia"),
+            ("/guides/football-wordle-games/", "Football Wordle Guide"),
+            ("/guides/how-to-play/", "How to Play"),
+        ]
+    lines.append('<div class="fa-footer-links mt-2">')
+    for idx, (href, label) in enumerate(hub_links):
+        if idx > 0:
+            lines.append('    <span aria-hidden="true">·</span>')
+        lines.append(
+            f'    <a href="{href}" class="hover:underline hover:text-accent transition-colors">{_escape_text(label)}</a>'
         )
     lines.append("</div>")
     return _indent_block("\n".join(lines), indent)
