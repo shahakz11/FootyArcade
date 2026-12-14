@@ -649,6 +649,219 @@ class TestSpanishLocalization(unittest.TestCase):
         self.assertIn("FootyI18n.translateNationality", tat_content)
         self.assertIn("FootyI18n.translatePosition", tat_content)
 
+    @staticmethod
+    def _parse_head_meta_tags(html_content):
+        head = re.split(r"</head>", html_content, maxsplit=1, flags=re.IGNORECASE)[0]
+        title_match = re.search(r"<title\b[^>]*>(.*?)</title>", head, flags=re.IGNORECASE | re.DOTALL)
+        title = html.unescape(title_match.group(1)).strip() if title_match else None
+
+        meta_map = {}
+        for tag in re.findall(r"<meta\b[^>]*>", head, flags=re.IGNORECASE):
+            key_match = re.search(r'\b(?:name|property)\s*=\s*(["\'])(.*?)\1', tag, flags=re.IGNORECASE)
+            val_match = re.search(r'\bcontent\s*=\s*(["\'])(.*?)\1', tag, flags=re.IGNORECASE | re.DOTALL)
+            if key_match and val_match:
+                meta_map[key_match.group(2).lower()] = html.unescape(val_match.group(2)).strip()
+
+        ld_blocks = re.findall(
+            r'<script\s+type=["\']application/ld\+json["\'][^>]*>([\s\S]*?)</script>',
+            head,
+            flags=re.IGNORECASE,
+        )
+        return title, meta_map, ld_blocks
+
+    def test_seo_metadata_registry_completeness(self):
+        """Verify data/seo_metadata.json defines complete en and es metadata and JSON-LD for all 10 live games."""
+        registry_path = os.path.join(self.root_dir, "data", "seo_metadata.json")
+        self.assertTrue(os.path.exists(registry_path), "data/seo_metadata.json must exist")
+        with open(registry_path, "r", encoding="utf-8") as f:
+            registry = json.load(f)
+
+        required_meta_keys = [
+            "title",
+            "description",
+            "og_title",
+            "og_description",
+            "og_url",
+            "og_locale",
+            "og_locale_alternate",
+            "og_image_alt",
+            "twitter_title",
+            "twitter_description",
+            "twitter_image",
+            "jsonld",
+        ]
+        required_jsonld_keys = [
+            "video_game_name",
+            "video_game_description",
+            "genre",
+            "breadcrumb_home",
+            "breadcrumb_home_url",
+            "breadcrumb_game",
+            "howto_name",
+            "howto_description",
+            "howto_steps",
+            "faqs",
+        ]
+
+        for game in self.live_games:
+            gid = game["id"]
+            self.assertIn(gid, registry, f"data/seo_metadata.json missing game '{gid}'")
+            for lang in ("en", "es"):
+                self.assertIn(lang, registry[gid], f"data/seo_metadata.json '{gid}' missing '{lang}'")
+                entry = registry[gid][lang]
+                for key in required_meta_keys:
+                    self.assertIn(key, entry, f"data/seo_metadata.json '{gid}.{lang}' missing '{key}'")
+                ld = entry["jsonld"]
+                for key in required_jsonld_keys:
+                    self.assertIn(key, ld, f"data/seo_metadata.json '{gid}.{lang}.jsonld' missing '{key}'")
+                self.assertEqual(len(ld["howto_steps"]), 3, f"{gid}.{lang} must define 3 HowTo steps")
+                self.assertEqual(len(ld["faqs"]), 3, f"{gid}.{lang} must define 3 FAQ entries")
+
+    def test_bilingual_head_metadata_and_jsonld_all_games_and_archives(self):
+        """Verify all 10 EN and 10 ES game pages plus 7-day archives match data/seo_metadata.json with zero ES English bleed."""
+        registry_path = os.path.join(self.root_dir, "data", "seo_metadata.json")
+        with open(registry_path, "r", encoding="utf-8") as f:
+            registry = json.load(f)
+
+        es_english_bleed_patterns = [
+            r"\bDaily Football\b",
+            r"\bFree daily\b",
+            r"\bPlay free\b",
+            r"\bEvery correct guess\b",
+            r"\bSolve the full board\b",
+            r"\bGuess the\b",
+            r"\bHow to Play\b",
+            r"\bWhat is\b",
+            r"\bPlayers receive\b",
+        ]
+
+        checked_files = 0
+        for game in self.live_games:
+            gid = game["id"]
+            max_back_days = game.get("maxBackDays", 7)
+            for lang, base_dir in (("en", os.path.join("games")), ("es", os.path.join("es", "games"))):
+                expected = registry[gid][lang]
+                for day_offset in range(max_back_days + 1):
+                    fname = f"{gid}.html" if day_offset == 0 else f"{gid}_d{day_offset}.html"
+                    fpath = os.path.join(self.root_dir, base_dir, fname)
+                    self.assertTrue(os.path.exists(fpath), f"Missing compiled page: {fpath}")
+                    with open(fpath, "r", encoding="utf-8") as f:
+                        content = f.read()
+
+                    rel_path = os.path.relpath(fpath, self.root_dir)
+                    title, meta, ld_blocks = self._parse_head_meta_tags(content)
+
+                    self.assertEqual(title, expected["title"], f"{rel_path} <title> mismatch")
+                    self.assertEqual(meta.get("description"), expected["description"], f"{rel_path} description mismatch")
+                    self.assertEqual(meta.get("og:title"), expected["og_title"], f"{rel_path} og:title mismatch")
+                    self.assertEqual(meta.get("og:description"), expected["og_description"], f"{rel_path} og:description mismatch")
+                    self.assertEqual(meta.get("og:url"), expected["og_url"], f"{rel_path} og:url mismatch")
+                    self.assertEqual(meta.get("og:locale"), expected["og_locale"], f"{rel_path} og:locale mismatch")
+                    self.assertEqual(meta.get("og:locale:alternate"), expected["og_locale_alternate"], f"{rel_path} og:locale:alternate mismatch")
+                    self.assertEqual(meta.get("og:image:alt"), expected["og_image_alt"], f"{rel_path} og:image:alt mismatch")
+                    self.assertEqual(meta.get("twitter:title"), expected["twitter_title"], f"{rel_path} twitter:title mismatch")
+                    self.assertEqual(meta.get("twitter:description"), expected["twitter_description"], f"{rel_path} twitter:description mismatch")
+                    self.assertEqual(meta.get("twitter:image"), expected["twitter_image"], f"{rel_path} twitter:image mismatch")
+
+                    self.assertEqual(len(ld_blocks), 1, f"{rel_path} must have 1 JSON-LD script in <head>")
+                    ld_data = json.loads(ld_blocks[0])
+                    graph = ld_data.get("@graph", [])
+                    by_type = {node.get("@type"): node for node in graph}
+                    self.assertEqual(
+                        set(by_type.keys()),
+                        {"VideoGame", "BreadcrumbList", "HowTo", "FAQPage"},
+                        f"{rel_path} JSON-LD @graph types mismatch",
+                    )
+
+                    vg = by_type["VideoGame"]
+                    self.assertEqual(vg.get("inLanguage"), lang, f"{rel_path} VideoGame.inLanguage mismatch")
+                    self.assertEqual(vg.get("url"), expected["og_url"], f"{rel_path} VideoGame.url mismatch")
+                    self.assertEqual(vg.get("genre"), expected["jsonld"]["genre"], f"{rel_path} VideoGame.genre mismatch")
+                    self.assertTrue(vg.get("isAccessibleForFree"), f"{rel_path} VideoGame.isAccessibleForFree must be True")
+
+                    bc = by_type["BreadcrumbList"]["itemListElement"]
+                    self.assertEqual(bc[0]["name"], expected["jsonld"]["breadcrumb_home"], f"{rel_path} Breadcrumb home mismatch")
+                    self.assertEqual(bc[1]["name"], expected["jsonld"]["breadcrumb_game"], f"{rel_path} Breadcrumb game mismatch")
+
+                    self.assertEqual(len(by_type["HowTo"].get("step", [])), 3, f"{rel_path} HowTo must have 3 steps")
+                    self.assertEqual(len(by_type["FAQPage"].get("mainEntity", [])), 3, f"{rel_path} FAQPage must have 3 FAQs")
+
+                    if lang == "es":
+                        es_head_text = "\n".join([
+                            title or "",
+                            meta.get("description", ""),
+                            meta.get("og:title", ""),
+                            meta.get("og:description", ""),
+                            meta.get("og:image:alt", ""),
+                            meta.get("twitter:title", ""),
+                            meta.get("twitter:description", ""),
+                            ld_blocks[0],
+                        ])
+                        for pat in es_english_bleed_patterns:
+                            self.assertIsNone(
+                                re.search(pat, es_head_text, flags=re.IGNORECASE),
+                                f"{rel_path} Spanish head/JSON-LD matched English bleed pattern {pat!r}",
+                            )
+
+                    checked_files += 1
+
+        self.assertEqual(checked_files, 160, "Expected to verify all 160 compiled EN/ES game and archive pages")
+
+    def test_static_pages_og_locale_and_social_tags(self):
+        """Verify index.html, es/index.html, marketing.html, privacy.html, and terms.html declare og:locale and social tags."""
+        expected_static = [
+            ("index.html", "en_US", "es_ES", True, "en"),
+            (os.path.join("es", "index.html"), "es_ES", "en_US", True, "es"),
+            ("marketing.html", "en_US", None, True, None),
+            ("privacy.html", "en_US", None, True, None),
+            ("terms.html", "en_US", None, True, None),
+        ]
+        for rel_path, expected_locale, expected_alt, require_twitter_img, expected_ld_lang in expected_static:
+            fpath = os.path.join(self.root_dir, rel_path)
+            with open(fpath, "r", encoding="utf-8") as f:
+                content = f.read()
+            _, meta, ld_blocks = self._parse_head_meta_tags(content)
+            self.assertEqual(meta.get("og:locale"), expected_locale, f"{rel_path} og:locale mismatch")
+            if expected_alt is not None:
+                self.assertEqual(meta.get("og:locale:alternate"), expected_alt, f"{rel_path} og:locale:alternate mismatch")
+            if require_twitter_img:
+                self.assertEqual(
+                    meta.get("twitter:image"),
+                    "https://playmaker.best/assets/social_share.png",
+                    f"{rel_path} missing or invalid twitter:image",
+                )
+            if expected_ld_lang is not None:
+                self.assertEqual(len(ld_blocks), 1, f"{rel_path} must contain 1 JSON-LD script")
+                ld_data = json.loads(ld_blocks[0])
+                website = next(n for n in ld_data["@graph"] if n.get("@type") == "WebSite")
+                self.assertEqual(website.get("inLanguage"), expected_ld_lang, f"{rel_path} WebSite.inLanguage mismatch")
+
+    def test_body_replacements_do_not_corrupt_head_metadata(self):
+        """Verify UI string replacements in localize_for_spanish are scoped strictly to <body> and never corrupt <head>."""
+        sample_html = (
+            '<!DOCTYPE html><html lang="en"><head>'
+            '<title>This &amp; That — Daily Football Intersection Quiz | Playmaker</title>'
+            '<meta name="description" content="Name all footballers who match BOTH statements simultaneously! Every correct guess reveals verified career records."/>'
+            '<meta property="og:title" content="This &amp; That"/>'
+            '<meta property="og:description" content="Name all footballers who match BOTH statements simultaneously! Play now!"/>'
+            '<meta property="og:url" content="https://playmaker.best/games/this_and_that.html"/>'
+            '<meta property="og:type" content="website"/>'
+            '<meta property="og:image:alt" content="Playmaker — Daily Football Trivia"/>'
+            '<meta name="twitter:title" content="This &amp; That"/>'
+            '<meta name="twitter:description" content="Name all footballers who match BOTH statements simultaneously!"/>'
+            '<meta name="twitter:image" content="https://playmaker.best/assets/social_share.png"/>'
+            '</head><body><p>Name all footballers who match BOTH statements simultaneously!</p></body></html>'
+        )
+        result = fetch_daily.localize_for_spanish(sample_html, {"id": "this_and_that"}, puzzle_num=1, is_back_in_time=False)
+        title, meta, _ = self._parse_head_meta_tags(result)
+        self.assertEqual(title, "Esto y Aquello - Quiz Diario de Intersección | Playmaker")
+        self.assertEqual(
+            meta.get("description"),
+            "Nombra a todos los futbolistas que cumplen ambas condiciones con registros oficiales de carrera. Completa el tablero gratis en Playmaker.",
+        )
+        self.assertNotIn("Every correct guess", meta.get("description", ""))
+        self.assertIn("¡Nombra a todos los futbolistas que cumplen AMBAS condiciones simultáneamente!", result.split("</head>")[1])
+
 
 if __name__ == "__main__":
     unittest.main()

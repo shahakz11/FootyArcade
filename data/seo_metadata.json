@@ -1,0 +1,1102 @@
+{
+  "top_transfers": {
+    "en": {
+      "title": "Top Transfers - Daily Football Transfer Quiz | Playmaker",
+      "description": "Guess the top 10 record signings for a club or nationality. Free daily football transfer trivia with streak tracking and 7-day archive on Playmaker.",
+      "og_title": "Top Transfers - Daily Football Transfer Quiz | Playmaker",
+      "og_description": "Guess the top 10 record signings for a club or nationality. Free daily football transfer trivia with streak tracking and 7-day archive on Playmaker.",
+      "og_url": "https://playmaker.best/games/top_transfers.html",
+      "og_locale": "en_US",
+      "og_locale_alternate": "es_ES",
+      "og_image_alt": "Playmaker - Top Transfers Daily Football Quiz",
+      "twitter_title": "Top Transfers - Daily Football Transfer Quiz | Playmaker",
+      "twitter_description": "Guess the top 10 record signings for a club or nationality. Free daily football transfer trivia with streak tracking and 7-day archive on Playmaker.",
+      "twitter_image": "https://playmaker.best/assets/social_share.png",
+      "jsonld": {
+        "video_game_name": "Top Transfers - Daily Football Transfer Quiz",
+        "video_game_description": "Guess the top 10 record signings for a club or nationality. Free daily football transfer trivia with streak tracking and 7-day archive on Playmaker.",
+        "genre": [
+          "Trivia",
+          "Sports"
+        ],
+        "breadcrumb_home": "Home",
+        "breadcrumb_home_url": "https://playmaker.best/",
+        "breadcrumb_game": "Top Transfers",
+        "howto_name": "How to Play Top Transfers",
+        "howto_description": "Step-by-step instructions for playing Top Transfers on Playmaker.",
+        "howto_steps": [
+          {
+            "name": "Identify the Featured Category",
+            "text": "Check the featured football club or nationality for today's top 10 transfer leaderboard."
+          },
+          {
+            "name": "Name Record Signings",
+            "text": "Type and select player names from the dropdown to unlock record signings before losing your 5 lives."
+          },
+          {
+            "name": "Use Hints and Complete the Board",
+            "text": "Reveal transfer fees or signing years if stuck and fill all 10 slots to protect your daily streak."
+          }
+        ],
+        "faqs": [
+          {
+            "question": "What is Top Transfers?",
+            "answer": "Top Transfers is a free daily football quiz by Playmaker where players guess the top 10 all-time record transfer signings for a specific club or nationality."
+          },
+          {
+            "question": "How many lives do I get in Top Transfers?",
+            "answer": "Players receive 5 lives in Top Transfers. Each incorrect guess deducts 1 life, while correct answers lock onto the leaderboard without penalty."
+          },
+          {
+            "question": "Where does Top Transfers get its transfer fee data?",
+            "answer": "All transfer fees and non-loan senior signing records are sourced from Transfermarkt and updated to June 2026."
+          }
+        ]
+      }
+    },
+    "es": {
+      "title": "Top Fichajes - Quiz Diario de Fichajes de Fútbol | Playmaker",
+      "description": "Adivina los 10 fichajes récord de un club o nacionalidad. Quiz diario gratis de fichajes de fútbol con rachas y archivo de 7 días en Playmaker.",
+      "og_title": "Top Fichajes - Quiz Diario de Fichajes de Fútbol | Playmaker",
+      "og_description": "Adivina los 10 fichajes récord de un club o nacionalidad. Quiz diario gratis de fichajes de fútbol con rachas y archivo de 7 días en Playmaker.",
+      "og_url": "https://playmaker.best/es/games/top_transfers.html",
+      "og_locale": "es_ES",
+      "og_locale_alternate": "en_US",
+      "og_image_alt": "Playmaker - Top Fichajes Quiz Diario de Fútbol",
+      "twitter_title": "Top Fichajes - Quiz Diario de Fichajes de Fútbol | Playmaker",
+      "twitter_description": "Adivina los 10 fichajes récord de un club o nacionalidad. Quiz diario gratis de fichajes de fútbol con rachas y archivo de 7 días en Playmaker.",
+      "twitter_image": "https://playmaker.best/assets/social_share.png",
+      "jsonld": {
+        "video_game_name": "Top Fichajes - Quiz Diario de Fichajes de Fútbol",
+        "video_game_description": "Adivina los 10 fichajes récord de un club o nacionalidad. Quiz diario gratis de fichajes de fútbol con rachas y archivo de 7 días en Playmaker.",
+        "genre": [
+          "Trivia",
+          "Deportes"
+        ],
+        "breadcrumb_home": "Inicio",
+        "breadcrumb_home_url": "https://playmaker.best/es/",
+        "breadcrumb_game": "Top Fichajes",
+        "howto_name": "Cómo jugar a Top Fichajes",
+        "howto_description": "Instrucciones paso a paso para jugar a Top Fichajes en Playmaker.",
+        "howto_steps": [
+          {
+            "name": "Identifica la categoría del día",
+            "text": "Revisa el club de fútbol o la nacionalidad destacada en el ranking diario de los 10 fichajes récord."
+          },
+          {
+            "name": "Nombra fichajes récord",
+            "text": "Escribe y selecciona futbolistas del buscador para desbloquear traspasos récord antes de agotar tus 5 vidas."
+          },
+          {
+            "name": "Usa pistas y completa la tabla",
+            "text": "Revela importes o años de fichaje si te atascas y completa las 10 posiciones para mantener tu racha diaria."
+          }
+        ],
+        "faqs": [
+          {
+            "question": "¿Qué es Top Fichajes?",
+            "answer": "Top Fichajes es un quiz diario gratuito de fútbol de Playmaker donde debes adivinar los 10 fichajes récord históricos de un club o una nacionalidad."
+          },
+          {
+            "question": "¿Cuántas vidas tengo en Top Fichajes?",
+            "answer": "Dispones de 5 vidas en Top Fichajes. Cada fallo resta 1 vida, mientras que los aciertos se fijan en el ranking sin penalización."
+          },
+          {
+            "question": "¿De dónde provienen los datos de Top Fichajes?",
+            "answer": "Todos los importes y registros oficiales de fichajes sin cesiones provienen de Transfermarkt y están actualizados a junio de 2026."
+          }
+        ]
+      }
+    }
+  },
+  "transfer_destination": {
+    "en": {
+      "title": "Transfer Destination - Daily Career Path Quiz | Playmaker",
+      "description": "Guess the career path of a football star club by club in reverse chronological order. Free daily transfer career quiz on Playmaker.",
+      "og_title": "Transfer Destination - Daily Career Path Quiz | Playmaker",
+      "og_description": "Guess the career path of a football star club by club in reverse chronological order. Free daily transfer career quiz on Playmaker.",
+      "og_url": "https://playmaker.best/games/transfer_destination.html",
+      "og_locale": "en_US",
+      "og_locale_alternate": "es_ES",
+      "og_image_alt": "Playmaker - Transfer Destination Daily Career Path Quiz",
+      "twitter_title": "Transfer Destination - Daily Career Path Quiz | Playmaker",
+      "twitter_description": "Guess the career path of a football star club by club in reverse chronological order. Free daily transfer career quiz on Playmaker.",
+      "twitter_image": "https://playmaker.best/assets/social_share.png",
+      "jsonld": {
+        "video_game_name": "Transfer Destination - Daily Career Path Quiz",
+        "video_game_description": "Guess the career path of a football star club by club in reverse chronological order. Free daily transfer career quiz on Playmaker.",
+        "genre": [
+          "Trivia",
+          "Sports"
+        ],
+        "breadcrumb_home": "Home",
+        "breadcrumb_home_url": "https://playmaker.best/",
+        "breadcrumb_game": "Transfer Destination",
+        "howto_name": "How to Play Transfer Destination",
+        "howto_description": "Step-by-step instructions for playing Transfer Destination on Playmaker.",
+        "howto_steps": [
+          {
+            "name": "Inspect the Most Recent Club",
+            "text": "Start with today's featured star player and their most recent senior club on the reverse timeline."
+          },
+          {
+            "name": "Predict Each Previous Club",
+            "text": "Work backward in reverse chronological order by selecting each previous club before losing your 5 lives."
+          },
+          {
+            "name": "Complete the Career Path",
+            "text": "Use transfer fee and year clues to trace every €1M+ transfer back to where the player's career began."
+          }
+        ],
+        "faqs": [
+          {
+            "question": "What is Transfer Destination?",
+            "answer": "Transfer Destination is a daily football career puzzle by Playmaker where you trace a star player's previous clubs in reverse chronological order."
+          },
+          {
+            "question": "How many lives do I get in Transfer Destination?",
+            "answer": "You start with 5 lives. Each wrong club guess deducts 1 life, while every correct guess advances you further back through the career path."
+          },
+          {
+            "question": "Which transfers count in Transfer Destination?",
+            "answer": "Transfer Destination uses Transfermarkt records updated to June 2026 and includes permanent senior transfers worth €1M or more."
+          }
+        ]
+      }
+    },
+    "es": {
+      "title": "Destino de Fichaje - Quiz Diario de Trayectorias | Playmaker",
+      "description": "Adivina la trayectoria de un futbolista club a club en orden cronológico inverso. Quiz diario gratis de carreras de fútbol en Playmaker.",
+      "og_title": "Destino de Fichaje - Quiz Diario de Trayectorias | Playmaker",
+      "og_description": "Adivina la trayectoria de un futbolista club a club en orden cronológico inverso. Quiz diario gratis de carreras de fútbol en Playmaker.",
+      "og_url": "https://playmaker.best/es/games/transfer_destination.html",
+      "og_locale": "es_ES",
+      "og_locale_alternate": "en_US",
+      "og_image_alt": "Playmaker - Destino de Fichaje Quiz Diario de Trayectorias",
+      "twitter_title": "Destino de Fichaje - Quiz Diario de Trayectorias | Playmaker",
+      "twitter_description": "Adivina la trayectoria de un futbolista club a club en orden cronológico inverso. Quiz diario gratis de carreras de fútbol en Playmaker.",
+      "twitter_image": "https://playmaker.best/assets/social_share.png",
+      "jsonld": {
+        "video_game_name": "Destino de Fichaje - Quiz Diario de Trayectorias",
+        "video_game_description": "Adivina la trayectoria de un futbolista club a club en orden cronológico inverso. Quiz diario gratis de carreras de fútbol en Playmaker.",
+        "genre": [
+          "Trivia",
+          "Deportes"
+        ],
+        "breadcrumb_home": "Inicio",
+        "breadcrumb_home_url": "https://playmaker.best/es/",
+        "breadcrumb_game": "Destino de Fichaje",
+        "howto_name": "Cómo jugar a Destino de Fichaje",
+        "howto_description": "Instrucciones paso a paso para jugar a Destino de Fichaje en Playmaker.",
+        "howto_steps": [
+          {
+            "name": "Revisa el club más reciente",
+            "text": "Comienza con el futbolista destacado del día y su club sénior más reciente en la línea temporal inversa."
+          },
+          {
+            "name": "Predice cada club anterior",
+            "text": "Retrocede en orden cronológico inverso seleccionando cada club previo antes de agotar tus 5 vidas."
+          },
+          {
+            "name": "Completa la trayectoria",
+            "text": "Usa las pistas de coste y año para recorrer cada traspaso de €1M+ hasta el inicio de su carrera."
+          }
+        ],
+        "faqs": [
+          {
+            "question": "¿Qué es Destino de Fichaje?",
+            "answer": "Destino de Fichaje es un puzzle diario de trayectorias de Playmaker donde reconstruyes los clubes anteriores de una estrella en orden cronológico inverso."
+          },
+          {
+            "question": "¿Cuántas vidas tengo en Destino de Fichaje?",
+            "answer": "Empiezas con 5 vidas. Cada club incorrecto resta 1 vida, mientras que cada acierto te permite retroceder un paso más en su carrera."
+          },
+          {
+            "question": "¿Qué traspasos se incluyen en Destino de Fichaje?",
+            "answer": "Destino de Fichaje utiliza registros de Transfermarkt actualizados a junio de 2026 e incluye traspasos sénior de €1M o más."
+          }
+        ]
+      }
+    }
+  },
+  "top_scorers": {
+    "en": {
+      "title": "Top Scorers - Daily Goalscorer Trivia Quiz | Playmaker",
+      "description": "Name the all-time top scorers for a club, league, or national team before losing 6 lives. Free daily football goalscorer trivia on Playmaker.",
+      "og_title": "Top Scorers - Daily Goalscorer Trivia Quiz | Playmaker",
+      "og_description": "Name the all-time top scorers for a club, league, or national team before losing 6 lives. Free daily football goalscorer trivia on Playmaker.",
+      "og_url": "https://playmaker.best/games/top_scorers.html",
+      "og_locale": "en_US",
+      "og_locale_alternate": "es_ES",
+      "og_image_alt": "Playmaker - Top Scorers Daily Goalscorer Trivia Quiz",
+      "twitter_title": "Top Scorers - Daily Goalscorer Trivia Quiz | Playmaker",
+      "twitter_description": "Name the all-time top scorers for a club, league, or national team before losing 6 lives. Free daily football goalscorer trivia on Playmaker.",
+      "twitter_image": "https://playmaker.best/assets/social_share.png",
+      "jsonld": {
+        "video_game_name": "Top Scorers - Daily Goalscorer Trivia Quiz",
+        "video_game_description": "Name the all-time top scorers for a club, league, or national team before losing 6 lives. Free daily football goalscorer trivia on Playmaker.",
+        "genre": [
+          "Trivia",
+          "Sports"
+        ],
+        "breadcrumb_home": "Home",
+        "breadcrumb_home_url": "https://playmaker.best/",
+        "breadcrumb_game": "Top Scorers",
+        "howto_name": "How to Play Top Scorers",
+        "howto_description": "Step-by-step instructions for playing Top Scorers on Playmaker.",
+        "howto_steps": [
+          {
+            "name": "Check Today's Scoring Category",
+            "text": "Review the featured club, domestic league, European competition, or national team leaderboard."
+          },
+          {
+            "name": "Guess Top Goalscorers",
+            "text": "Search and submit footballers to uncover every ranked scorer before running out of 6 lives."
+          },
+          {
+            "name": "Use Hints and Track Streaks",
+            "text": "Unlock nationality or appearance hints on tough slots and return daily at 00:00 UTC for new boards."
+          }
+        ],
+        "faqs": [
+          {
+            "question": "What is Top Scorers?",
+            "answer": "Top Scorers is a daily football trivia game by Playmaker where you name the leading goalscorers for a featured club, league, or national team."
+          },
+          {
+            "question": "How many lives do I get in Top Scorers?",
+            "answer": "Players receive 6 lives in Top Scorers, giving you extra room to uncover deep leaderboard finishers and historic strikers."
+          },
+          {
+            "question": "Where are Top Scorers goal totals sourced from?",
+            "answer": "All official senior goal tallies and match counts are sourced from Transfermarkt and updated to June 2026."
+          }
+        ]
+      }
+    },
+    "es": {
+      "title": "Máximos Goleadores - Quiz Diario de Goleadores | Playmaker",
+      "description": "Nombra a los máximos goleadores históricos de un club, liga o selección antes de perder tus 6 vidas. Trivia diaria gratis de fútbol en Playmaker.",
+      "og_title": "Máximos Goleadores - Quiz Diario de Goleadores | Playmaker",
+      "og_description": "Nombra a los máximos goleadores históricos de un club, liga o selección antes de perder tus 6 vidas. Trivia diaria gratis de fútbol en Playmaker.",
+      "og_url": "https://playmaker.best/es/games/top_scorers.html",
+      "og_locale": "es_ES",
+      "og_locale_alternate": "en_US",
+      "og_image_alt": "Playmaker - Máximos Goleadores Quiz Diario de Fútbol",
+      "twitter_title": "Máximos Goleadores - Quiz Diario de Goleadores | Playmaker",
+      "twitter_description": "Nombra a los máximos goleadores históricos de un club, liga o selección antes de perder tus 6 vidas. Trivia diaria gratis de fútbol en Playmaker.",
+      "twitter_image": "https://playmaker.best/assets/social_share.png",
+      "jsonld": {
+        "video_game_name": "Máximos Goleadores - Quiz Diario de Goleadores",
+        "video_game_description": "Nombra a los máximos goleadores históricos de un club, liga o selección antes de perder tus 6 vidas. Trivia diaria gratis de fútbol en Playmaker.",
+        "genre": [
+          "Trivia",
+          "Deportes"
+        ],
+        "breadcrumb_home": "Inicio",
+        "breadcrumb_home_url": "https://playmaker.best/es/",
+        "breadcrumb_game": "Máximos Goleadores",
+        "howto_name": "Cómo jugar a Máximos Goleadores",
+        "howto_description": "Instrucciones paso a paso para jugar a Máximos Goleadores en Playmaker.",
+        "howto_steps": [
+          {
+            "name": "Revisa la categoría goleadora",
+            "text": "Consulta el club, la liga doméstica, la competición europea o la selección nacional destacada del día."
+          },
+          {
+            "name": "Adivina los goleadores",
+            "text": "Busca y selecciona futbolistas para descubrir cada puesto del ranking antes de agotar tus 6 vidas."
+          },
+          {
+            "name": "Usa pistas y cuida tu racha",
+            "text": "Desbloquea pistas de nacionalidad o partidos en casillas difíciles y vuelve a las 00:00 UTC por nuevos retos."
+          }
+        ],
+        "faqs": [
+          {
+            "question": "¿Qué es Máximos Goleadores?",
+            "answer": "Máximos Goleadores es un juego diario de trivia de Playmaker donde nombras a los mayores artilleros de un club, liga o selección nacional."
+          },
+          {
+            "question": "¿Cuántas vidas tengo en Máximos Goleadores?",
+            "answer": "Dispones de 6 vidas en Máximos Goleadores, lo que te da margen para acertar tanto leyendas como delanteros menos obvios."
+          },
+          {
+            "question": "¿De dónde provienen las cifras de goles?",
+            "answer": "Todos los registros oficiales de goles y partidos sénior provienen de Transfermarkt y están actualizados a junio de 2026."
+          }
+        ]
+      }
+    }
+  },
+  "club_connect": {
+    "en": {
+      "title": "Club Connect - Daily Football Puzzle | Playmaker",
+      "description": "Five players were signed by the same mystery club. Guess the club before all five clues flip in this free daily football puzzle on Playmaker.",
+      "og_title": "Club Connect - Daily Football Puzzle | Playmaker",
+      "og_description": "Five players were signed by the same mystery club. Guess the club before all five clues flip in this free daily football puzzle on Playmaker.",
+      "og_url": "https://playmaker.best/games/club_connect.html",
+      "og_locale": "en_US",
+      "og_locale_alternate": "es_ES",
+      "og_image_alt": "Playmaker - Club Connect Daily Football Puzzle",
+      "twitter_title": "Club Connect - Daily Football Puzzle | Playmaker",
+      "twitter_description": "Five players were signed by the same mystery club. Guess the club before all five clues flip in this free daily football puzzle on Playmaker.",
+      "twitter_image": "https://playmaker.best/assets/social_share.png",
+      "jsonld": {
+        "video_game_name": "Club Connect - Daily Football Puzzle",
+        "video_game_description": "Five players were signed by the same mystery club. Guess the club before all five clues flip in this free daily football puzzle on Playmaker.",
+        "genre": [
+          "Trivia",
+          "Sports"
+        ],
+        "breadcrumb_home": "Home",
+        "breadcrumb_home_url": "https://playmaker.best/",
+        "breadcrumb_game": "Club Connect",
+        "howto_name": "How to Play Club Connect",
+        "howto_description": "Step-by-step instructions for playing Club Connect on Playmaker.",
+        "howto_steps": [
+          {
+            "name": "Study the First Revealed Signing",
+            "text": "Begin with the first revealed footballer card, starting from the lowest transfer fee among the five signings."
+          },
+          {
+            "name": "Guess the Mystery Club",
+            "text": "Select the club you believe signed all five players. Each wrong guess costs 1 of your 3 lives and reveals the next player."
+          },
+          {
+            "name": "Solve in Minimal Clues",
+            "text": "Crack the shared club connection as early as possible to maximize your efficiency score and daily streak."
+          }
+        ],
+        "faqs": [
+          {
+            "question": "What is Club Connect?",
+            "answer": "Club Connect is a daily football puzzle by Playmaker where five footballers share one mystery buying club that signed them all."
+          },
+          {
+            "question": "How many lives do I get in Club Connect?",
+            "answer": "You get 3 lives in Club Connect. Every incorrect club guess deducts 1 life and unlocks the next footballer clue card."
+          },
+          {
+            "question": "How are players ordered in Club Connect?",
+            "answer": "The five signings are ordered from least expensive to most expensive transfer fee using Transfermarkt records updated to June 2026."
+          }
+        ]
+      }
+    },
+    "es": {
+      "title": "Conexión de Clubes - Puzzle Diario de Fútbol | Playmaker",
+      "description": "Cinco jugadores ficharon por el mismo club misterioso. Adivina el club antes de revelar las cinco pistas en este puzzle diario gratis en Playmaker.",
+      "og_title": "Conexión de Clubes - Puzzle Diario de Fútbol | Playmaker",
+      "og_description": "Cinco jugadores ficharon por el mismo club misterioso. Adivina el club antes de revelar las cinco pistas en este puzzle diario gratis en Playmaker.",
+      "og_url": "https://playmaker.best/es/games/club_connect.html",
+      "og_locale": "es_ES",
+      "og_locale_alternate": "en_US",
+      "og_image_alt": "Playmaker - Conexión de Clubes Puzzle Diario de Fútbol",
+      "twitter_title": "Conexión de Clubes - Puzzle Diario de Fútbol | Playmaker",
+      "twitter_description": "Cinco jugadores ficharon por el mismo club misterioso. Adivina el club antes de revelar las cinco pistas en este puzzle diario gratis en Playmaker.",
+      "twitter_image": "https://playmaker.best/assets/social_share.png",
+      "jsonld": {
+        "video_game_name": "Conexión de Clubes - Puzzle Diario de Fútbol",
+        "video_game_description": "Cinco jugadores ficharon por el mismo club misterioso. Adivina el club antes de revelar las cinco pistas en este puzzle diario gratis en Playmaker.",
+        "genre": [
+          "Trivia",
+          "Deportes"
+        ],
+        "breadcrumb_home": "Inicio",
+        "breadcrumb_home_url": "https://playmaker.best/es/",
+        "breadcrumb_game": "Conexión de Clubes",
+        "howto_name": "Cómo jugar a Conexión de Clubes",
+        "howto_description": "Instrucciones paso a paso para jugar a Conexión de Clubes en Playmaker.",
+        "howto_steps": [
+          {
+            "name": "Analiza el primer fichaje revelado",
+            "text": "Comienza con la primera carta visible, correspondiente al traspaso más económico de los cinco jugadores."
+          },
+          {
+            "name": "Adivina el club misterioso",
+            "text": "Elige el club que fichó a los cinco futbolistas. Cada fallo cuesta 1 de tus 3 vidas y revela al siguiente jugador."
+          },
+          {
+            "name": "Resuelve con las mínimas pistas",
+            "text": "Descubre el club en común cuanto antes para lograr la máxima eficiencia y mantener tu racha diaria."
+          }
+        ],
+        "faqs": [
+          {
+            "question": "¿Qué es Conexión de Clubes?",
+            "answer": "Conexión de Clubes es un puzzle diario de Playmaker donde cinco futbolistas comparten un único club comprador que los fichó a todos."
+          },
+          {
+            "question": "¿Cuántas vidas tengo en Conexión de Clubes?",
+            "answer": "Dispones de 3 vidas en Conexión de Clubes. Cada fallo resta 1 vida y desbloquea la siguiente carta de jugador."
+          },
+          {
+            "question": "¿Cómo se ordenan los jugadores en Conexión de Clubes?",
+            "answer": "Los cinco fichajes se ordenan del traspaso más barato al más caro según datos de Transfermarkt actualizados a junio de 2026."
+          }
+        ]
+      }
+    }
+  },
+  "player_chain": {
+    "en": {
+      "title": "Player Chain - Daily Football Career Puzzle | Playmaker",
+      "description": "Guess the Mystery Player of the Day by naming footballers across an expanding chain of career clubs. Free daily football challenge on Playmaker.",
+      "og_title": "Player Chain - Daily Football Career Puzzle | Playmaker",
+      "og_description": "Guess the Mystery Player of the Day by naming footballers across an expanding chain of career clubs. Free daily football challenge on Playmaker.",
+      "og_url": "https://playmaker.best/games/player_chain.html",
+      "og_locale": "en_US",
+      "og_locale_alternate": "es_ES",
+      "og_image_alt": "Playmaker - Player Chain Daily Football Career Puzzle",
+      "twitter_title": "Player Chain - Daily Football Career Puzzle | Playmaker",
+      "twitter_description": "Guess the Mystery Player of the Day by naming footballers across an expanding chain of career clubs. Free daily football challenge on Playmaker.",
+      "twitter_image": "https://playmaker.best/assets/social_share.png",
+      "jsonld": {
+        "video_game_name": "Player Chain - Daily Football Career Puzzle",
+        "video_game_description": "Guess the Mystery Player of the Day by naming footballers across an expanding chain of career clubs. Free daily football challenge on Playmaker.",
+        "genre": [
+          "Trivia",
+          "Sports"
+        ],
+        "breadcrumb_home": "Home",
+        "breadcrumb_home_url": "https://playmaker.best/",
+        "breadcrumb_game": "Player Chain",
+        "howto_name": "How to Play Player Chain",
+        "howto_description": "Step-by-step instructions for playing Player Chain on Playmaker.",
+        "howto_steps": [
+          {
+            "name": "Match the Active Club Chain",
+            "text": "Name any footballer who played for every club currently shown in the expanding career chain."
+          },
+          {
+            "name": "Unlock Progressive Clues",
+            "text": "Each valid step reveals the next club in the chain plus nationality and position clues while keeping your 5 lives intact."
+          },
+          {
+            "name": "Identify the Mystery Player",
+            "text": "Climb every step or submit the Mystery Player of the Day at any point for an instant win."
+          }
+        ],
+        "faqs": [
+          {
+            "question": "What is Player Chain?",
+            "answer": "Player Chain is a daily career puzzle by Playmaker where you deduce the Mystery Player of the Day by naming players who match an expanding chain of career clubs."
+          },
+          {
+            "question": "How many lives do I get in Player Chain?",
+            "answer": "You have 5 lives in Player Chain. Incorrect guesses deduct 1 life, while naming the Mystery Player directly triggers an instant win."
+          },
+          {
+            "question": "What career records power Player Chain?",
+            "answer": "Player Chain uses verified senior club career and transfer records from Transfermarkt, updated to June 2026."
+          }
+        ]
+      }
+    },
+    "es": {
+      "title": "Cadena de Jugadores - Puzzle Diario de Trayectorias | Playmaker",
+      "description": "Adivina al Jugador Misterioso del Día nombrando futbolistas que conecten una cadena creciente de clubes. Reto diario gratis de fútbol en Playmaker.",
+      "og_title": "Cadena de Jugadores - Puzzle Diario de Trayectorias | Playmaker",
+      "og_description": "Adivina al Jugador Misterioso del Día nombrando futbolistas que conecten una cadena creciente de clubes. Reto diario gratis de fútbol en Playmaker.",
+      "og_url": "https://playmaker.best/es/games/player_chain.html",
+      "og_locale": "es_ES",
+      "og_locale_alternate": "en_US",
+      "og_image_alt": "Playmaker - Cadena de Jugadores Puzzle Diario de Fútbol",
+      "twitter_title": "Cadena de Jugadores - Puzzle Diario de Trayectorias | Playmaker",
+      "twitter_description": "Adivina al Jugador Misterioso del Día nombrando futbolistas que conecten una cadena creciente de clubes. Reto diario gratis de fútbol en Playmaker.",
+      "twitter_image": "https://playmaker.best/assets/social_share.png",
+      "jsonld": {
+        "video_game_name": "Cadena de Jugadores - Puzzle Diario de Trayectorias",
+        "video_game_description": "Adivina al Jugador Misterioso del Día nombrando futbolistas que conecten una cadena creciente de clubes. Reto diario gratis de fútbol en Playmaker.",
+        "genre": [
+          "Trivia",
+          "Deportes"
+        ],
+        "breadcrumb_home": "Inicio",
+        "breadcrumb_home_url": "https://playmaker.best/es/",
+        "breadcrumb_game": "Cadena de Jugadores",
+        "howto_name": "Cómo jugar a Cadena de Jugadores",
+        "howto_description": "Instrucciones paso a paso para jugar a Cadena de Jugadores en Playmaker.",
+        "howto_steps": [
+          {
+            "name": "Cumple la cadena de clubes",
+            "text": "Nombra a cualquier futbolista que haya jugado en todos los clubes visibles de la cadena progresiva."
+          },
+          {
+            "name": "Desbloquea pistas paso a paso",
+            "text": "Cada acierto añade el siguiente club y pistas de nacionalidad o posición mientras conservas tus 5 vidas."
+          },
+          {
+            "name": "Adivina al Jugador Misterioso",
+            "text": "Completa todos los pasos o nombra al Jugador Misterioso del Día en cualquier momento para lograr una victoria directa."
+          }
+        ],
+        "faqs": [
+          {
+            "question": "¿Qué es Cadena de Jugadores?",
+            "answer": "Cadena de Jugadores es un puzzle diario de Playmaker donde deduces al Jugador Misterioso del Día nombrando futbolistas que cumplen una cadena creciente de clubes."
+          },
+          {
+            "question": "¿Cuántas vidas tengo en Cadena de Jugadores?",
+            "answer": "Dispones de 5 vidas en Cadena de Jugadores. Cada fallo resta 1 vida, y acertar al Jugador Misterioso te da victoria directa."
+          },
+          {
+            "question": "¿Qué datos respaldan Cadena de Jugadores?",
+            "answer": "Cadena de Jugadores utiliza historiales verificados de trayectorias y traspasos sénior de Transfermarkt, actualizados a junio de 2026."
+          }
+        ]
+      }
+    }
+  },
+  "played_with": {
+    "en": {
+      "title": "Played With - Daily Teammate Guessing Game | Playmaker",
+      "description": "Deduce the mystery footballer from 5 teammates ranked from 20th to #1 most appearances together. Play free daily football trivia on Playmaker.",
+      "og_title": "Played With - Daily Teammate Guessing Game | Playmaker",
+      "og_description": "Deduce the mystery footballer from 5 teammates ranked from 20th to #1 most appearances together. Play free daily football trivia on Playmaker.",
+      "og_url": "https://playmaker.best/games/played_with.html",
+      "og_locale": "en_US",
+      "og_locale_alternate": "es_ES",
+      "og_image_alt": "Playmaker - Played With Daily Teammate Guessing Game",
+      "twitter_title": "Played With - Daily Teammate Guessing Game | Playmaker",
+      "twitter_description": "Deduce the mystery footballer from 5 teammates ranked from 20th to #1 most appearances together. Play free daily football trivia on Playmaker.",
+      "twitter_image": "https://playmaker.best/assets/social_share.png",
+      "jsonld": {
+        "video_game_name": "Played With - Daily Teammate Guessing Game",
+        "video_game_description": "Deduce the mystery footballer from 5 teammates ranked from 20th to #1 most appearances together. Play free daily football trivia on Playmaker.",
+        "genre": [
+          "Trivia",
+          "Sports"
+        ],
+        "breadcrumb_home": "Home",
+        "breadcrumb_home_url": "https://playmaker.best/",
+        "breadcrumb_game": "Played With",
+        "howto_name": "How to Play Played With",
+        "howto_description": "Step-by-step instructions for playing Played With on Playmaker.",
+        "howto_steps": [
+          {
+            "name": "Inspect the First Teammate Clue",
+            "text": "Start with the mystery player's 20th most frequent career teammate and their shared competitive match count."
+          },
+          {
+            "name": "Deduce the Mystery Player",
+            "text": "Submit your guess using autocomplete before losing your 5 lives, or skip to reveal the next closer teammate."
+          },
+          {
+            "name": "Win in Minimal Clues",
+            "text": "Progress through the 10th, 5th, 2nd, and #1 teammates to identify the star in as few clues as possible."
+          }
+        ],
+        "faqs": [
+          {
+            "question": "What is Played With?",
+            "answer": "Played With is a daily football teammate deduction game by Playmaker where five teammates are revealed from 20th to #1 most competitive matches played together."
+          },
+          {
+            "question": "How many lives do I get in Played With?",
+            "answer": "Players receive 5 lives in Played With. Incorrect guesses deduct 1 life and reveal the next teammate card."
+          },
+          {
+            "question": "Which matches count in Played With?",
+            "answer": "Played With counts competitive senior club and European appearances sourced from Transfermarkt, updated to June 2026."
+          }
+        ]
+      }
+    },
+    "es": {
+      "title": "Jugó Con - Juego Diario de Compañeros de Fútbol | Playmaker",
+      "description": "Deduce al futbolista misterioso con 5 compañeros ordenados del 20.º al 1.º con más partidos juntos. Juega gratis trivia diaria de fútbol en Playmaker.",
+      "og_title": "Jugó Con - Juego Diario de Compañeros de Fútbol | Playmaker",
+      "og_description": "Deduce al futbolista misterioso con 5 compañeros ordenados del 20.º al 1.º con más partidos juntos. Juega gratis trivia diaria de fútbol en Playmaker.",
+      "og_url": "https://playmaker.best/es/games/played_with.html",
+      "og_locale": "es_ES",
+      "og_locale_alternate": "en_US",
+      "og_image_alt": "Playmaker - Jugó Con Juego Diario de Compañeros de Fútbol",
+      "twitter_title": "Jugó Con - Juego Diario de Compañeros de Fútbol | Playmaker",
+      "twitter_description": "Deduce al futbolista misterioso con 5 compañeros ordenados del 20.º al 1.º con más partidos juntos. Juega gratis trivia diaria de fútbol en Playmaker.",
+      "twitter_image": "https://playmaker.best/assets/social_share.png",
+      "jsonld": {
+        "video_game_name": "Jugó Con - Juego Diario de Compañeros de Fútbol",
+        "video_game_description": "Deduce al futbolista misterioso con 5 compañeros ordenados del 20.º al 1.º con más partidos juntos. Juega gratis trivia diaria de fútbol en Playmaker.",
+        "genre": [
+          "Trivia",
+          "Deportes"
+        ],
+        "breadcrumb_home": "Inicio",
+        "breadcrumb_home_url": "https://playmaker.best/es/",
+        "breadcrumb_game": "Jugó Con",
+        "howto_name": "Cómo jugar a Jugó Con",
+        "howto_description": "Instrucciones paso a paso para jugar a Jugó Con en Playmaker.",
+        "howto_steps": [
+          {
+            "name": "Analiza el primer compañero",
+            "text": "Empieza con el 20.º compañero más frecuente del jugador misterioso y el número de partidos oficiales compartidos."
+          },
+          {
+            "name": "Deduce al jugador misterioso",
+            "text": "Envía tu respuesta desde el buscador antes de perder tus 5 vidas, o salta para revelar al siguiente compañero."
+          },
+          {
+            "name": "Resuelve con menos pistas",
+            "text": "Avanza por el 10.º, 5.º, 2.º y #1 compañero más frecuente para identificar a la estrella cuanto antes."
+          }
+        ],
+        "faqs": [
+          {
+            "question": "¿Qué es Jugó Con?",
+            "answer": "Jugó Con es un reto diario de Playmaker donde se revelan cinco compañeros del jugador misterioso ordenados del 20.º al #1 con más partidos oficiales juntos."
+          },
+          {
+            "question": "¿Cuántas vidas tengo en Jugó Con?",
+            "answer": "Dispones de 5 vidas en Jugó Con. Cada fallo resta 1 vida y desbloquea la siguiente carta de compañero."
+          },
+          {
+            "question": "¿Qué partidos cuentan en Jugó Con?",
+            "answer": "Jugó Con contabiliza partidos oficiales sénior de clubes y competiciones europeas de Transfermarkt, actualizados a junio de 2026."
+          }
+        ]
+      }
+    }
+  },
+  "passport_fc": {
+    "en": {
+      "title": "Passport FC - Daily Nationality Football Puzzle | Playmaker",
+      "description": "Complete today's club passport across 4 progressive nationality stamps, from major nations to rare 1-player unicorns. Free daily quiz on Playmaker.",
+      "og_title": "Passport FC - Daily Nationality Football Puzzle | Playmaker",
+      "og_description": "Complete today's club passport across 4 progressive nationality stamps, from major nations to rare 1-player unicorns. Free daily quiz on Playmaker.",
+      "og_url": "https://playmaker.best/games/passport_fc.html",
+      "og_locale": "en_US",
+      "og_locale_alternate": "es_ES",
+      "og_image_alt": "Playmaker - Passport FC Daily Nationality Football Puzzle",
+      "twitter_title": "Passport FC - Daily Nationality Football Puzzle | Playmaker",
+      "twitter_description": "Complete today's club passport across 4 progressive nationality stamps, from major nations to rare 1-player unicorns. Free daily quiz on Playmaker.",
+      "twitter_image": "https://playmaker.best/assets/social_share.png",
+      "jsonld": {
+        "video_game_name": "Passport FC - Daily Nationality Football Puzzle",
+        "video_game_description": "Complete today's club passport across 4 progressive nationality stamps, from major nations to rare 1-player unicorns. Free daily quiz on Playmaker.",
+        "genre": [
+          "Trivia",
+          "Sports"
+        ],
+        "breadcrumb_home": "Home",
+        "breadcrumb_home_url": "https://playmaker.best/",
+        "breadcrumb_game": "Passport FC",
+        "howto_name": "How to Play Passport FC",
+        "howto_description": "Step-by-step instructions for playing Passport FC on Playmaker.",
+        "howto_steps": [
+          {
+            "name": "Check the Anchor Club and Tier 1",
+            "text": "View today's anchor club and start with Tier 1, a major footballing nationality with a large pool of eligible players."
+          },
+          {
+            "name": "Unlock Progressive Nationality Stamps",
+            "text": "Name any qualifying senior player for each nation before losing your 5 lives to unlock the next stamp."
+          },
+          {
+            "name": "Crack The Unicorn",
+            "text": "Finish Tier 4 by naming one of the rare 1- or 2-player legends in club history to seal the passport."
+          }
+        ],
+        "faqs": [
+          {
+            "question": "What is Passport FC?",
+            "answer": "Passport FC is a daily football nationality puzzle by Playmaker where you collect 4 progressive nationality stamps for a featured anchor club."
+          },
+          {
+            "question": "How many lives do I get in Passport FC?",
+            "answer": "You start with 5 lives in Passport FC. Wrong guesses cost 1 life, while any eligible player who represented that club and nation stamps the tier."
+          },
+          {
+            "question": "Which players are eligible in Passport FC?",
+            "answer": "Eligibility covers official senior appearances and transfers since 1990 plus verified historic club legends sourced from Transfermarkt, updated to June 2026."
+          }
+        ]
+      }
+    },
+    "es": {
+      "title": "Pasaporte FC - Puzzle Diario de Nacionalidades | Playmaker",
+      "description": "Completa el pasaporte del club con 4 sellos progresivos de nacionalidad, desde grandes potencias hasta unicornios únicos. Quiz diario en Playmaker.",
+      "og_title": "Pasaporte FC - Puzzle Diario de Nacionalidades | Playmaker",
+      "og_description": "Completa el pasaporte del club con 4 sellos progresivos de nacionalidad, desde grandes potencias hasta unicornios únicos. Quiz diario en Playmaker.",
+      "og_url": "https://playmaker.best/es/games/passport_fc.html",
+      "og_locale": "es_ES",
+      "og_locale_alternate": "en_US",
+      "og_image_alt": "Playmaker - Pasaporte FC Puzzle Diario de Nacionalidades",
+      "twitter_title": "Pasaporte FC - Puzzle Diario de Nacionalidades | Playmaker",
+      "twitter_description": "Completa el pasaporte del club con 4 sellos progresivos de nacionalidad, desde grandes potencias hasta unicornios únicos. Quiz diario en Playmaker.",
+      "twitter_image": "https://playmaker.best/assets/social_share.png",
+      "jsonld": {
+        "video_game_name": "Pasaporte FC - Puzzle Diario de Nacionalidades",
+        "video_game_description": "Completa el pasaporte del club con 4 sellos progresivos de nacionalidad, desde grandes potencias hasta unicornios únicos. Quiz diario en Playmaker.",
+        "genre": [
+          "Trivia",
+          "Deportes"
+        ],
+        "breadcrumb_home": "Inicio",
+        "breadcrumb_home_url": "https://playmaker.best/es/",
+        "breadcrumb_game": "Pasaporte FC",
+        "howto_name": "Cómo jugar a Pasaporte FC",
+        "howto_description": "Instrucciones paso a paso para jugar a Pasaporte FC en Playmaker.",
+        "howto_steps": [
+          {
+            "name": "Revisa el club ancla y el nivel 1",
+            "text": "Consulta el club destacado del día y empieza por el nivel 1, una nación con muchos jugadores elegibles."
+          },
+          {
+            "name": "Desbloquea sellos progresivos",
+            "text": "Nombra a cualquier futbolista sénior válido por nacionalidad antes de agotar tus 5 vidas para abrir el siguiente sello."
+          },
+          {
+            "name": "Acierta El Unicornio",
+            "text": "Supera el nivel 4 nombrando a una de las 1 o 2 leyendas únicas de esa nación en la historia del club."
+          }
+        ],
+        "faqs": [
+          {
+            "question": "¿Qué es Pasaporte FC?",
+            "answer": "Pasaporte FC es un puzzle diario de nacionalidades de Playmaker donde consigues 4 sellos progresivos para un club ancla destacado."
+          },
+          {
+            "question": "¿Cuántas vidas tengo en Pasaporte FC?",
+            "answer": "Empiezas con 5 vidas en Pasaporte FC. Cada fallo cuesta 1 vida, y cualquier futbolista elegible del club y país sella el nivel."
+          },
+          {
+            "question": "¿Qué jugadores son válidos en Pasaporte FC?",
+            "answer": "Se incluyen fichajes y partidos oficiales desde 1990 más leyendas históricas verificadas de Transfermarkt, actualizados a junio de 2026."
+          }
+        ]
+      }
+    }
+  },
+  "this_and_that": {
+    "en": {
+      "title": "This & That - Daily Football Intersection Quiz | Playmaker",
+      "description": "Name every footballer who matches both daily statements using verified career records. Solve the full board free on Playmaker.",
+      "og_title": "This & That - Daily Football Intersection Quiz | Playmaker",
+      "og_description": "Name every footballer who matches both daily statements using verified career records. Solve the full board free on Playmaker.",
+      "og_url": "https://playmaker.best/games/this_and_that.html",
+      "og_locale": "en_US",
+      "og_locale_alternate": "es_ES",
+      "og_image_alt": "Playmaker - This & That Daily Football Intersection Quiz",
+      "twitter_title": "This & That - Daily Football Intersection Quiz | Playmaker",
+      "twitter_description": "Name every footballer who matches both daily statements using verified career records. Solve the full board free on Playmaker.",
+      "twitter_image": "https://playmaker.best/assets/social_share.png",
+      "jsonld": {
+        "video_game_name": "This & That - Daily Football Intersection Quiz",
+        "video_game_description": "Name every footballer who matches both daily statements using verified career records. Solve the full board free on Playmaker.",
+        "genre": [
+          "Trivia",
+          "Sports"
+        ],
+        "breadcrumb_home": "Home",
+        "breadcrumb_home_url": "https://playmaker.best/",
+        "breadcrumb_game": "This & That",
+        "howto_name": "How to Play This & That",
+        "howto_description": "Step-by-step instructions for playing This & That on Playmaker.",
+        "howto_steps": [
+          {
+            "name": "Read Both Career Statements",
+            "text": "Inspect the two criteria shown at the top of the board, such as dual-club histories or scoring milestones."
+          },
+          {
+            "name": "Find Every Matching Player",
+            "text": "Search and submit footballers who satisfy both statements simultaneously before running out of 5 lives."
+          },
+          {
+            "name": "Clear the Full Intersection Board",
+            "text": "Use hints if needed to uncover the remaining players and keep your daily streak alive."
+          }
+        ],
+        "faqs": [
+          {
+            "question": "What is This & That?",
+            "answer": "This & That is a daily football intersection trivia game by Playmaker where you name every player who satisfies two career statements at once."
+          },
+          {
+            "question": "How many lives do I get in This & That?",
+            "answer": "Players receive 5 lives in This & That. Incorrect guesses cost 1 life while valid matches fill the board."
+          },
+          {
+            "question": "Where is This & That player data verified?",
+            "answer": "All club spells, nationalities, and career stat intersections are verified against Transfermarkt records updated to June 2026."
+          }
+        ]
+      }
+    },
+    "es": {
+      "title": "Esto y Aquello - Quiz Diario de Intersección | Playmaker",
+      "description": "Nombra a todos los futbolistas que cumplen ambas condiciones con registros oficiales de carrera. Completa el tablero gratis en Playmaker.",
+      "og_title": "Esto y Aquello - Quiz Diario de Intersección | Playmaker",
+      "og_description": "Nombra a todos los futbolistas que cumplen ambas condiciones con registros oficiales de carrera. Completa el tablero gratis en Playmaker.",
+      "og_url": "https://playmaker.best/es/games/this_and_that.html",
+      "og_locale": "es_ES",
+      "og_locale_alternate": "en_US",
+      "og_image_alt": "Playmaker - Esto y Aquello Quiz Diario de Intersección",
+      "twitter_title": "Esto y Aquello - Quiz Diario de Intersección | Playmaker",
+      "twitter_description": "Nombra a todos los futbolistas que cumplen ambas condiciones con registros oficiales de carrera. Completa el tablero gratis en Playmaker.",
+      "twitter_image": "https://playmaker.best/assets/social_share.png",
+      "jsonld": {
+        "video_game_name": "Esto y Aquello - Quiz Diario de Intersección",
+        "video_game_description": "Nombra a todos los futbolistas que cumplen ambas condiciones con registros oficiales de carrera. Completa el tablero gratis en Playmaker.",
+        "genre": [
+          "Trivia",
+          "Deportes"
+        ],
+        "breadcrumb_home": "Inicio",
+        "breadcrumb_home_url": "https://playmaker.best/es/",
+        "breadcrumb_game": "Esto y Aquello",
+        "howto_name": "Cómo jugar a Esto y Aquello",
+        "howto_description": "Instrucciones paso a paso para jugar a Esto y Aquello en Playmaker.",
+        "howto_steps": [
+          {
+            "name": "Lee ambas condiciones",
+            "text": "Revisa los dos criterios de la parte superior, como pasos por dos clubes o marcas goleadoras compartidas."
+          },
+          {
+            "name": "Encuentra a cada jugador válido",
+            "text": "Busca y envía futbolistas que cumplan ambas afirmaciones a la vez antes de agotar tus 5 vidas."
+          },
+          {
+            "name": "Completa todo el tablero",
+            "text": "Utiliza las pistas si lo necesitas para descubrir a los jugadores restantes y proteger tu racha diaria."
+          }
+        ],
+        "faqs": [
+          {
+            "question": "¿Qué es Esto y Aquello?",
+            "answer": "Esto y Aquello es un quiz diario de intersección de Playmaker donde nombras a todos los futbolistas que cumplen dos condiciones a la vez."
+          },
+          {
+            "question": "¿Cuántas vidas tengo en Esto y Aquello?",
+            "answer": "Dispones de 5 vidas en Esto y Aquello. Los fallos restan 1 vida mientras los aciertos completan el panel."
+          },
+          {
+            "question": "¿Con qué base de datos se verifica Esto y Aquello?",
+            "answer": "Todos los pasos por clubes, nacionalidades y estadísticas están verificados en Transfermarkt, actualizados a junio de 2026."
+          }
+        ]
+      }
+    }
+  },
+  "anyone_but": {
+    "en": {
+      "title": "Anyone But - Daily Inverse Football Trivia | Playmaker",
+      "description": "Name qualifying footballers across 3 criteria tables except the excluded star player. Free daily inverse football trivia puzzle on Playmaker.",
+      "og_title": "Anyone But - Daily Inverse Football Trivia | Playmaker",
+      "og_description": "Name qualifying footballers across 3 criteria tables except the excluded star player. Free daily inverse football trivia puzzle on Playmaker.",
+      "og_url": "https://playmaker.best/games/anyone_but.html",
+      "og_locale": "en_US",
+      "og_locale_alternate": "es_ES",
+      "og_image_alt": "Playmaker - Anyone But Daily Inverse Football Trivia",
+      "twitter_title": "Anyone But - Daily Inverse Football Trivia | Playmaker",
+      "twitter_description": "Name qualifying footballers across 3 criteria tables except the excluded star player. Free daily inverse football trivia puzzle on Playmaker.",
+      "twitter_image": "https://playmaker.best/assets/social_share.png",
+      "jsonld": {
+        "video_game_name": "Anyone But - Daily Inverse Football Trivia",
+        "video_game_description": "Name qualifying footballers across 3 criteria tables except the excluded star player. Free daily inverse football trivia puzzle on Playmaker.",
+        "genre": [
+          "Trivia",
+          "Sports"
+        ],
+        "breadcrumb_home": "Home",
+        "breadcrumb_home_url": "https://playmaker.best/",
+        "breadcrumb_game": "Anyone But",
+        "howto_name": "How to Play Anyone But",
+        "howto_description": "Step-by-step instructions for playing Anyone But on Playmaker.",
+        "howto_steps": [
+          {
+            "name": "Spot Today's Excluded Star",
+            "text": "Identify the iconic player you must avoid while reviewing the three simultaneous criteria tables below."
+          },
+          {
+            "name": "Trigger Multi-Hit Combos",
+            "text": "Submit eligible footballers who match one or more criteria tables at once before exhausting your 5 lives."
+          },
+          {
+            "name": "Complete All Three Tables",
+            "text": "Fill every slot across all three criteria tables and share your daily inverse trivia score."
+          }
+        ],
+        "faqs": [
+          {
+            "question": "What is Anyone But?",
+            "answer": "Anyone But is an inverse football trivia puzzle by Playmaker where you fill three criteria tables while avoiding one excluded superstar."
+          },
+          {
+            "question": "How many lives do I get in Anyone But?",
+            "answer": "Players receive 5 lives in Anyone But. Guessing an ineligible player or the excluded star costs a life, while combo guesses can unlock multiple tables at once."
+          },
+          {
+            "question": "Where does Anyone But verify player eligibility?",
+            "answer": "All appearances, club histories, and milestones are verified using Transfermarkt data from 1990 through June 2026."
+          }
+        ]
+      }
+    },
+    "es": {
+      "title": "Cualquiera Menos - Trivia Inversa Diaria de Fútbol | Playmaker",
+      "description": "Nombra futbolistas válidos en 3 tablas de criterios excepto a la estrella excluida de hoy. Puzzle diario gratis de trivia inversa en Playmaker.",
+      "og_title": "Cualquiera Menos - Trivia Inversa Diaria de Fútbol | Playmaker",
+      "og_description": "Nombra futbolistas válidos en 3 tablas de criterios excepto a la estrella excluida de hoy. Puzzle diario gratis de trivia inversa en Playmaker.",
+      "og_url": "https://playmaker.best/es/games/anyone_but.html",
+      "og_locale": "es_ES",
+      "og_locale_alternate": "en_US",
+      "og_image_alt": "Playmaker - Cualquiera Menos Trivia Inversa Diaria de Fútbol",
+      "twitter_title": "Cualquiera Menos - Trivia Inversa Diaria de Fútbol | Playmaker",
+      "twitter_description": "Nombra futbolistas válidos en 3 tablas de criterios excepto a la estrella excluida de hoy. Puzzle diario gratis de trivia inversa en Playmaker.",
+      "twitter_image": "https://playmaker.best/assets/social_share.png",
+      "jsonld": {
+        "video_game_name": "Cualquiera Menos - Trivia Inversa Diaria de Fútbol",
+        "video_game_description": "Nombra futbolistas válidos en 3 tablas de criterios excepto a la estrella excluida de hoy. Puzzle diario gratis de trivia inversa en Playmaker.",
+        "genre": [
+          "Trivia",
+          "Deportes"
+        ],
+        "breadcrumb_home": "Inicio",
+        "breadcrumb_home_url": "https://playmaker.best/es/",
+        "breadcrumb_game": "Cualquiera Menos",
+        "howto_name": "Cómo jugar a Cualquiera Menos",
+        "howto_description": "Instrucciones paso a paso para jugar a Cualquiera Menos en Playmaker.",
+        "howto_steps": [
+          {
+            "name": "Identifica a la estrella excluida",
+            "text": "Localiza al futbolista emblemático que debes evitar mientras revisas las tres tablas de criterios simultáneas."
+          },
+          {
+            "name": "Activa combos múltiples",
+            "text": "Envía futbolistas válidos que cumplan una o varias tablas a la vez antes de agotar tus 5 vidas."
+          },
+          {
+            "name": "Completa las tres tablas",
+            "text": "Llena todas las casillas de las tres categorías y comparte tu puntuación diaria de trivia inversa."
+          }
+        ],
+        "faqs": [
+          {
+            "question": "¿Qué es Cualquiera Menos?",
+            "answer": "Cualquiera Menos es un puzzle de trivia inversa de Playmaker donde completas tres tablas de criterios evitando a una estrella excluida."
+          },
+          {
+            "question": "¿Cuántas vidas tengo en Cualquiera Menos?",
+            "answer": "Dispones de 5 vidas en Cualquiera Menos. Un jugador no válido o la estrella excluida resta una vida, mientras los combos desbloquean varias tablas."
+          },
+          {
+            "question": "¿Qué fuente verifica las respuestas en Cualquiera Menos?",
+            "answer": "Todas las apariciones, clubes e hitos están verificados con datos de Transfermarkt desde 1990 hasta junio de 2026."
+          }
+        ]
+      }
+    }
+  },
+  "linem_up": {
+    "en": {
+      "title": "Lin'em Up - Daily Historic Match Lineup Quiz | Playmaker",
+      "description": "Guess the 6 missing starters from iconic historic football matches, 3 per team. Play this free daily starting lineup trivia quiz on Playmaker.",
+      "og_title": "Lin'em Up - Daily Historic Match Lineup Quiz | Playmaker",
+      "og_description": "Guess the 6 missing starters from iconic historic football matches, 3 per team. Play this free daily starting lineup trivia quiz on Playmaker.",
+      "og_url": "https://playmaker.best/games/linem_up.html",
+      "og_locale": "en_US",
+      "og_locale_alternate": "es_ES",
+      "og_image_alt": "Playmaker - Lin'em Up Daily Historic Match Lineup Quiz",
+      "twitter_title": "Lin'em Up - Daily Historic Match Lineup Quiz | Playmaker",
+      "twitter_description": "Guess the 6 missing starters from iconic historic football matches, 3 per team. Play this free daily starting lineup trivia quiz on Playmaker.",
+      "twitter_image": "https://playmaker.best/assets/social_share.png",
+      "jsonld": {
+        "video_game_name": "Lin'em Up - Daily Historic Match Lineup Quiz",
+        "video_game_description": "Guess the 6 missing starters from iconic historic football matches, 3 per team. Play this free daily starting lineup trivia quiz on Playmaker.",
+        "genre": [
+          "Trivia",
+          "Sports"
+        ],
+        "breadcrumb_home": "Home",
+        "breadcrumb_home_url": "https://playmaker.best/",
+        "breadcrumb_game": "Lin'em Up",
+        "howto_name": "How to Play Lin'em Up",
+        "howto_description": "Step-by-step instructions for playing Lin'em Up on Playmaker.",
+        "howto_steps": [
+          {
+            "name": "Study Both Tactical Formations",
+            "text": "Inspect the historic match fixture, scoreline, and both starting XIs with six missing starters (three per team)."
+          },
+          {
+            "name": "Guess Missing Starters",
+            "text": "Type and select players from autocomplete — each guess checks both teams simultaneously before your 5 lives run out."
+          },
+          {
+            "name": "Use Slot Hints to Complete the Pitch",
+            "text": "Reveal nationality or tactical role hints on any blank slot to identify all six missing starters."
+          }
+        ],
+        "faqs": [
+          {
+            "question": "What is Lin'em Up?",
+            "answer": "Lin'em Up is a daily historic lineup quiz by Playmaker where you identify 6 missing starters (3 per team) from iconic football matches."
+          },
+          {
+            "question": "How many lives do I get in Lin'em Up?",
+            "answer": "Players receive 5 lives in Lin'em Up. Each guess is checked against both starting XIs simultaneously, and wrong guesses deduct 1 life."
+          },
+          {
+            "question": "Where are Lin'em Up starting lineups sourced from?",
+            "answer": "Starting lineups are verified against Transfermarkt alongside official UEFA, FIFA, and domestic league match records updated to June 2026."
+          }
+        ]
+      }
+    },
+    "es": {
+      "title": "Lin'em Up - Quiz Diario de Alineaciones Históricas | Playmaker",
+      "description": "Adivina los 6 titulares faltantes de partidos históricos legendarios, 3 por equipo. Juega gratis este quiz diario de alineaciones en Playmaker.",
+      "og_title": "Lin'em Up - Quiz Diario de Alineaciones Históricas | Playmaker",
+      "og_description": "Adivina los 6 titulares faltantes de partidos históricos legendarios, 3 por equipo. Juega gratis este quiz diario de alineaciones en Playmaker.",
+      "og_url": "https://playmaker.best/es/games/linem_up.html",
+      "og_locale": "es_ES",
+      "og_locale_alternate": "en_US",
+      "og_image_alt": "Playmaker - Lin'em Up Quiz Diario de Alineaciones Históricas",
+      "twitter_title": "Lin'em Up - Quiz Diario de Alineaciones Históricas | Playmaker",
+      "twitter_description": "Adivina los 6 titulares faltantes de partidos históricos legendarios, 3 por equipo. Juega gratis este quiz diario de alineaciones en Playmaker.",
+      "twitter_image": "https://playmaker.best/assets/social_share.png",
+      "jsonld": {
+        "video_game_name": "Lin'em Up - Quiz Diario de Alineaciones Históricas",
+        "video_game_description": "Adivina los 6 titulares faltantes de partidos históricos legendarios, 3 por equipo. Juega gratis este quiz diario de alineaciones en Playmaker.",
+        "genre": [
+          "Trivia",
+          "Deportes"
+        ],
+        "breadcrumb_home": "Inicio",
+        "breadcrumb_home_url": "https://playmaker.best/es/",
+        "breadcrumb_game": "Lin'em Up",
+        "howto_name": "Cómo jugar a Lin'em Up",
+        "howto_description": "Instrucciones paso a paso para jugar a Lin'em Up en Playmaker.",
+        "howto_steps": [
+          {
+            "name": "Observa ambas formaciones tácticas",
+            "text": "Revisa el partido histórico, el marcador y los dos onces iniciales con seis titulares faltantes (tres por equipo)."
+          },
+          {
+            "name": "Adivina los titulares faltantes",
+            "text": "Selecciona jugadores en el buscador: cada intento evalúa a ambos equipos a la vez antes de perder tus 5 vidas."
+          },
+          {
+            "name": "Usa pistas para completar el campo",
+            "text": "Revela pistas de nacionalidad o rol táctico en cualquier casilla vacía hasta acertar los seis titulares."
+          }
+        ],
+        "faqs": [
+          {
+            "question": "¿Qué es Lin'em Up?",
+            "answer": "Lin'em Up es un quiz diario de alineaciones históricas de Playmaker donde identificas a los 6 titulares faltantes (3 por equipo) de partidos legendarios."
+          },
+          {
+            "question": "¿Cuántas vidas tengo en Lin'em Up?",
+            "answer": "Dispones de 5 vidas en Lin'em Up. Cada intento se comprueba en ambos onces titulares a la vez y cada fallo resta 1 vida."
+          },
+          {
+            "question": "¿De dónde proceden las alineaciones de Lin'em Up?",
+            "answer": "Las alineaciones se verifican en Transfermarkt junto con registros oficiales de la UEFA, la FIFA y ligas domésticas actualizados a junio de 2026."
+          }
+        ]
+      }
+    }
+  }
+}
