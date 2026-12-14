@@ -25,9 +25,9 @@ jobs:
         run: |
           python fetch_daily.py --max-back-days 7
 
-      - name: Verify GEO parity, SEO robots/sitemap, and Spanish localization
+      - name: Verify GEO parity, SEO robots/sitemap, game suggestions, and Spanish localization
         run: |
-          python -m unittest tests/test_geo_parity.py tests/test_seo_robots_sitemap.py tests/test_spanish_localization.py
+          python -m unittest tests/test_geo_parity.py tests/test_seo_robots_sitemap.py tests/test_game_suggestions.py tests/test_spanish_localization.py
 
       - name: Verify Material Symbols icon subset
         run: |

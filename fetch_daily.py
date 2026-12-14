@@ -30,8 +30,9 @@ import csv
 import html as html_lib
 import argparse
 import unicodedata
+import subprocess
 import random as rand_mod
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from scripts.alias_utils import (
     load_aliases_config,
     get_club_alias_map,
@@ -348,7 +349,7 @@ def render_head_metadata_and_jsonld(html_content, game_id, lang="en", seo_metada
     return head_html + rest_html
 
 
-def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time):
+def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=None):
     """
     Transforms English compiled HTML into a fully localized Spanish game page:
     - lang="es", canonical URL, and <head> metadata + JSON-LD rendered from data/seo_metadata.json
@@ -1273,8 +1274,10 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time):
         "if (typeof FootyI18n !== 'undefined') FootyI18n.setLang('es');\n        const MAX_BACK_DAYS"
     )
 
-    # 8. Inject canonical Spanish <article> GEO block in <body> from games.json
+    # 8. Inject canonical Spanish <article> GEO block and static sibling links in <body> from games.json
     es_html = build_geo_surfaces.inject_game_geo_blocks(es_html, game_cfg, lang="es")
+    resolved_games = all_games if all_games is not None else load_all_games()
+    es_html = build_geo_surfaces.inject_game_static_links(es_html, resolved_games, game_id, lang="es")
 
     return head_html + es_html
 
@@ -2065,10 +2068,127 @@ STRIP_PATTERNS = {
 }
 
 
+_CACHED_ALL_GAMES = None
+
+
+def load_all_games(games_json_path=None):
+    """Loads games.json (cached when called with default path)."""
+    global _CACHED_ALL_GAMES
+    if games_json_path is None and _CACHED_ALL_GAMES is not None:
+        return _CACHED_ALL_GAMES
+    resolved_path = games_json_path if games_json_path is not None else os.path.join(ROOT_DIR, GAMES_JSON)
+    if not os.path.exists(resolved_path):
+        return []
+    with open(resolved_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    if games_json_path is None:
+        _CACHED_ALL_GAMES = data
+    return data
+
+
+def _get_stable_file_lastmod(rel_path, root_dir=ROOT_DIR):
+    """Returns a stable YYYY-MM-DD modification date for a utility page (git commit date or file mtime)."""
+    abs_path = os.path.join(root_dir, rel_path)
+    try:
+        res = subprocess.run(
+            ["git", "log", "-1", "--format=%cs", "--", rel_path],
+            cwd=root_dir,
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        if res.returncode == 0:
+            git_date = res.stdout.strip()
+            if re.fullmatch(r"\d{4}-\d{2}-\d{2}", git_date):
+                return git_date
+    except Exception:
+        pass
+
+    if os.path.exists(abs_path):
+        return datetime.fromtimestamp(os.path.getmtime(abs_path), tz=timezone.utc).strftime("%Y-%m-%d")
+    return datetime.now(timezone.utc).strftime("%Y-%m-%d")
+
+
+def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
+    """
+    Deterministically generates sitemap.xml from live entries in games.json.
+    - Includes xmlns:xhtml="http://www.w3.org/1999/xhtml" with bidirectional en, es, and x-default alternates
+      on both hubs and all live English and Spanish game URLs.
+    - Uses current UTC date (YYYY-MM-DD) for daily hub and game URLs, and stable file modification dates
+      for utility pages (marketing.html, privacy.html, terms.html).
+    - Excludes back-in-time archive variants (*_d1.html ... *_d7.html).
+    """
+    site_url = "https://playmaker.best"
+    daily_lastmod = build_date or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    live_games = [g for g in games if g.get("status") != "coming_soon"]
+
+    def _url_block(loc, lastmod, changefreq, priority, alternates=None):
+        block = [
+            "  <url>",
+            f"    <loc>{loc}</loc>",
+            f"    <lastmod>{lastmod}</lastmod>",
+            f"    <changefreq>{changefreq}</changefreq>",
+            f"    <priority>{priority}</priority>",
+        ]
+        if alternates:
+            for hreflang, href in alternates:
+                block.append(f'    <xhtml:link rel="alternate" hreflang="{hreflang}" href="{href}"/>')
+        block.append("  </url>")
+        return "\n".join(block)
+
+    hub_alternates = [
+        ("en", f"{site_url}/"),
+        ("es", f"{site_url}/es/"),
+        ("x-default", f"{site_url}/"),
+    ]
+
+    sections = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"',
+        '        xmlns:xhtml="http://www.w3.org/1999/xhtml">',
+        "  <!-- English Pages -->",
+        _url_block(f"{site_url}/", daily_lastmod, "daily", "1.0", hub_alternates),
+    ]
+
+    for g in live_games:
+        gid = g["id"]
+        en_url = f"{site_url}/games/{gid}.html"
+        es_url = f"{site_url}/es/games/{gid}.html"
+        alts = [("en", en_url), ("es", es_url), ("x-default", en_url)]
+        sections.append(_url_block(en_url, daily_lastmod, "daily", "0.9", alts))
+
+    sections.append("")
+    sections.append("  <!-- Spanish Pages -->")
+    sections.append(_url_block(f"{site_url}/es/", daily_lastmod, "daily", "1.0", hub_alternates))
+
+    for g in live_games:
+        gid = g["id"]
+        en_url = f"{site_url}/games/{gid}.html"
+        es_url = f"{site_url}/es/games/{gid}.html"
+        alts = [("en", en_url), ("es", es_url), ("x-default", en_url)]
+        sections.append(_url_block(es_url, daily_lastmod, "daily", "0.9", alts))
+
+    sections.append("")
+    sections.append("  <!-- Legal / Utility / Marketing -->")
+    for util_file in ("marketing.html", "privacy.html", "terms.html"):
+        util_lastmod = _get_stable_file_lastmod(util_file, root_dir=root_dir)
+        sections.append(
+            _url_block(f"{site_url}/{util_file}", util_lastmod, "monthly", "0.6")
+        )
+
+    sections.append("</urlset>")
+    xml_content = "\n".join(sections) + "\n"
+
+    out_path = os.path.join(root_dir, "sitemap.xml")
+    with open(out_path, "w", encoding="utf-8") as f:
+        f.write(xml_content)
+    return out_path
+
+
 # ─────────────────────────────────────────────────────────────
 # Core compiler
 # ─────────────────────────────────────────────────────────────
-def compile_game(game_cfg, puzzle_num, day_offset=0, max_back_days=7, content_puzzle_id=None):
+def compile_game(game_cfg, puzzle_num, day_offset=0, max_back_days=7, content_puzzle_id=None, all_games=None):
     """
     Compile a single game HTML for a given puzzle_num.
     day_offset=0 → today's file (game_id.html)
@@ -2133,8 +2253,10 @@ def compile_game(game_cfg, puzzle_num, day_offset=0, max_back_days=7, content_pu
     else:
         compiled = html.replace("</body>", injection + "\n</body>")
 
-    # Inject canonical English <article> GEO block from games.json
+    # Inject canonical English <article> GEO block and static sibling links from games.json
+    resolved_games = all_games if all_games is not None else load_all_games()
     compiled = build_geo_surfaces.inject_game_geo_blocks(compiled, game_cfg, lang="en")
+    compiled = build_geo_surfaces.inject_game_static_links(compiled, resolved_games, game_id, lang="en")
 
     # Render English <head> metadata and JSON-LD from data/seo_metadata.json
     compiled = render_head_metadata_and_jsonld(compiled, game_id, lang="en")
@@ -2155,7 +2277,7 @@ def compile_game(game_cfg, puzzle_num, day_offset=0, max_back_days=7, content_pu
         f.write(compiled)
 
     # Write Spanish version
-    es_compiled = localize_for_spanish(compiled, game_cfg, puzzle_num, is_back_in_time)
+    es_compiled = localize_for_spanish(compiled, game_cfg, puzzle_num, is_back_in_time, all_games=resolved_games)
     es_compiled = inject_asset_version(es_compiled, ASSET_VERSION)
     es_out_path = os.path.join(ES_OUTPUT_DIR, out_name)
     os.makedirs(ES_OUTPUT_DIR, exist_ok=True)
@@ -2255,7 +2377,14 @@ def main():
         g_launch = game_cfg.get("launchDate", "")
         pnum_today, content_today = puzzle_for_offset(0, g_launch, game_id=gid)
         if pnum_today is not None:
-            compile_game(game_cfg, pnum_today, day_offset=0, max_back_days=max_back, content_puzzle_id=content_today)
+            compile_game(
+                game_cfg,
+                pnum_today,
+                day_offset=0,
+                max_back_days=max_back,
+                content_puzzle_id=content_today,
+                all_games=all_games,
+            )
 
         # Back-in-time files
         for d in range(1, max_back + 1):
@@ -2269,13 +2398,29 @@ def main():
                 if os.path.exists(es_out_path):
                     os.remove(es_out_path)
                 continue
-            compile_game(game_cfg, pnum_past, day_offset=d, max_back_days=max_back, content_puzzle_id=content_past)
+            compile_game(
+                game_cfg,
+                pnum_past,
+                day_offset=d,
+                max_back_days=max_back,
+                content_puzzle_id=content_past,
+                all_games=all_games,
+            )
 
         print()
 
-    # Regenerate llms.txt and EN/ES homepage GEO surfaces deterministically
-    geo_outputs = build_geo_surfaces.generate_all_geo_surfaces(all_games, ROOT_DIR)
-    print(f"✓ Regenerated GEO surfaces: {geo_outputs['llms']}, {geo_outputs['en_home']}, {geo_outputs['es_home']}")
+    is_full_build = not (args.game or args.offset != 0 or args.puzzle > 0 or args.random)
+    if is_full_build:
+        # Regenerate llms.txt, EN/ES homepage GEO surfaces, legal footers, and sitemap.xml deterministically
+        geo_outputs = build_geo_surfaces.generate_all_geo_surfaces(all_games, ROOT_DIR)
+        sitemap_path = generate_sitemap_xml(all_games, ROOT_DIR)
+        print(
+            f"✓ Regenerated GEO surfaces: {geo_outputs['llms']}, "
+            f"{geo_outputs['en_home']}, {geo_outputs['es_home']}"
+        )
+        print(f"✓ Regenerated sitemap: {sitemap_path}")
+    else:
+        print("ℹ Skipping hub, legal footer, and sitemap rewrites (partial/custom build flags active)")
 
     print("=== Compilation complete ===\n")
 
