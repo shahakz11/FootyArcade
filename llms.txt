@@ -4,6 +4,8 @@
 ## Hubs
 - **English Hub:** https://playmaker.best/
 - **Spanish Hub:** https://playmaker.best/es/
+- **About & Methodology (EN):** https://playmaker.best/about.html
+- **Acerca de y Metodología (ES):** https://playmaker.best/es/about.html
 
 ## Daily Game Modes (English)
 

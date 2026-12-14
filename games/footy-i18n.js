@@ -539,7 +539,7 @@
             if (path === '/' || path === '/index.html') {
                 return '/es/' + search + hash;
             }
-            if (path.startsWith('/games/')) {
+            if (path.startsWith('/games/') || path === '/about.html' || path === '/privacy.html' || path === '/terms.html') {
                 return '/es' + path + search + hash;
             }
             return '/es/' + search + hash;

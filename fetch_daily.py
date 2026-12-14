@@ -414,17 +414,20 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time):
     es_html = es_html.replace('href="../favicon.ico"', 'href="../../favicon.ico"')
     es_html = es_html.replace('href="../index.html"', 'href="../index.html"')
     es_html = re.sub(
+        r'<a\s+href="\.\./about\.html"([^>]*)>About</a>',
+        r'<a href="../about.html"\1>Acerca de</a>',
+        es_html
+    )
+    es_html = re.sub(
         r'<a\s+href="\.\./privacy\.html"([^>]*)>Privacy Policy</a>',
-        r'<a href="../../privacy.html" hreflang="en"\1>Política de Privacidad <span class="sr-only">(en inglés)</span></a>',
+        r'<a href="../privacy.html"\1>Política de Privacidad</a>',
         es_html
     )
     es_html = re.sub(
         r'<a\s+href="\.\./terms\.html"([^>]*)>Terms (?:&amp;|&) Conditions</a>',
-        r'<a href="../../terms.html" hreflang="en"\1>Términos y Condiciones <span class="sr-only">(en inglés)</span></a>',
+        r'<a href="../terms.html"\1>Términos y Condiciones</a>',
         es_html
     )
-    es_html = es_html.replace('href="../privacy.html"', 'href="../../privacy.html" hreflang="en"')
-    es_html = es_html.replace('href="../terms.html"', 'href="../../terms.html" hreflang="en"')
 
     # 3. Swap active switcher button state and localize English switcher tooltip with H58 lang="en"
     es_html = re.sub(

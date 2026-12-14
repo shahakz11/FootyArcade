@@ -107,8 +107,12 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         # Home & landing pages
         self.assertTrue(self.parser.can_fetch("https://playmaker.best/"))
         self.assertTrue(self.parser.can_fetch("https://playmaker.best/es/"))
+        self.assertTrue(self.parser.can_fetch("https://playmaker.best/about.html"))
+        self.assertTrue(self.parser.can_fetch("https://playmaker.best/es/about.html"))
         self.assertTrue(self.parser.can_fetch("https://playmaker.best/privacy.html"))
+        self.assertTrue(self.parser.can_fetch("https://playmaker.best/es/privacy.html"))
         self.assertTrue(self.parser.can_fetch("https://playmaker.best/terms.html"))
+        self.assertTrue(self.parser.can_fetch("https://playmaker.best/es/terms.html"))
 
     def test_back_in_time_variants_are_blocked(self):
         """Verify day archive pages (_d1.html ... _d180.html) are disallowed."""
@@ -176,8 +180,12 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "https://playmaker.best/es/games/player_chain.html",
             "https://playmaker.best/es/games/passport_fc.html",
             "https://playmaker.best/marketing.html",
+            "https://playmaker.best/about.html",
+            "https://playmaker.best/es/about.html",
             "https://playmaker.best/privacy.html",
+            "https://playmaker.best/es/privacy.html",
             "https://playmaker.best/terms.html",
+            "https://playmaker.best/es/terms.html",
         ]
 
         for expected in expected_pages:
@@ -233,8 +241,12 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             os.path.join(self.root_dir, "index.html"),
             os.path.join(self.root_dir, "es", "index.html"),
             os.path.join(self.root_dir, "marketing.html"),
+            os.path.join(self.root_dir, "about.html"),
+            os.path.join(self.root_dir, "es", "about.html"),
             os.path.join(self.root_dir, "privacy.html"),
+            os.path.join(self.root_dir, "es", "privacy.html"),
             os.path.join(self.root_dir, "terms.html"),
+            os.path.join(self.root_dir, "es", "terms.html"),
         ] + glob.glob(os.path.join(self.root_dir, "templates", "*.html"))
 
         for fpath in check_files:
