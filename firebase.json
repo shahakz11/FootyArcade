@@ -30,7 +30,20 @@
       "src/**",
       "tailwind.config.js",
       "package.json",
-      "package-lock.json"
+      "package-lock.json",
+      "admin_tiktok.html",
+      "puzzle_calendar_ledger.json",
+      "tight_header_stadium.html",
+      "requirements.txt",
+      "appsscript.json",
+      "preview_career_flight_*.jpg",
+      "mockups/**",
+      "video_engine/**",
+      "gas/**",
+      "gas_outreach/**",
+      "docs/**",
+      "scripts/**",
+      "supabase/**"
     ],
     "headers": [
       {
@@ -59,9 +72,37 @@
             "value": "public, max-age=0, must-revalidate"
           }
         ]
+      },
+      {
+        "source": "/games/*_d[1-7].html",
+        "headers": [
+          {
+            "key": "X-Robots-Tag",
+            "value": "noindex, follow"
+          }
+        ]
+      },
+      {
+        "source": "/es/games/*_d[1-7].html",
+        "headers": [
+          {
+            "key": "X-Robots-Tag",
+            "value": "noindex, follow"
+          }
+        ]
       }
     ],
     "redirects": [
+      {
+        "source": "/index.html",
+        "destination": "/",
+        "type": 301
+      },
+      {
+        "source": "/es/index.html",
+        "destination": "/es/",
+        "type": 301
+      },
       {
         "source": "/templates/top_transfers_template.html",
         "destination": "/games/top_transfers.html",
@@ -95,6 +136,21 @@
       {
         "source": "/templates/anyone_but_template.html",
         "destination": "/games/anyone_but.html",
+        "type": 301
+      },
+      {
+        "source": "/templates/played_with_template.html",
+        "destination": "/games/played_with.html",
+        "type": 301
+      },
+      {
+        "source": "/templates/this_and_that_template.html",
+        "destination": "/games/this_and_that.html",
+        "type": 301
+      },
+      {
+        "source": "/templates/linem_up_template.html",
+        "destination": "/games/linem_up.html",
         "type": 301
       },
       {

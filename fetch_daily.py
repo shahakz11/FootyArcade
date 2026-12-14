@@ -2142,6 +2142,16 @@ def compile_game(game_cfg, puzzle_num, day_offset=0, max_back_days=7, content_pu
     # Normalize shared asset query string versions across EN and ES compiled pages
     compiled = inject_asset_version(compiled, ASSET_VERSION)
 
+    # Mark back-in-time archive pages as noindex, follow so crawlers consolidate canonicals
+    if is_back_in_time:
+        compiled = re.sub(
+            r'<meta\s+name="robots"\s+content="[^"]*"\s*/?>',
+            '<meta name="robots" content="noindex, follow"/>',
+            compiled,
+            count=1,
+            flags=re.IGNORECASE,
+        )
+
     # Determine output filename
     if day_offset == 0:
         out_name = f"{game_id}.html"
