@@ -1228,9 +1228,8 @@ textarea.fa-feedback-input:focus-visible,
     color: #a3a3a3;
     margin-top: 2px;
     line-height: 1.25;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    white-space: normal;
+    overflow-wrap: break-word;
 }
 
 .fa-suggestion-badges {
