@@ -219,25 +219,29 @@
             box-shadow: 0 0 20px rgba(57,255,20,0.12) !important;
         }
     </style>
+    <!-- GEO:JSONLD_START -->
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
       "@graph": [
         {
           "@type": "VideoGame",
-          "name": "Club Connect — Daily Football Puzzle",
-          "description": "Five players were all signed by the same mystery club. Guess the club before all players are revealed. Play free at Playmaker!",
+          "name": "Conexión de Clubes — Quiz Diario de Compañeros de Fútbol",
+          "description": "Descubre el único club misterioso que fichó a los 5 futbolistas revelados.",
           "inLanguage": "es",
           "url": "https://playmaker.best/es/games/club_connect.html",
           "image": "https://playmaker.best/assets/logo.png",
-          "genre": ["Trivia", "Sports"],
+          "genre": [
+            "Trivia",
+            "Deportes"
+          ],
           "gamePlatform": "Web",
           "applicationCategory": "Game",
           "isAccessibleForFree": true,
           "author": {
             "@type": "Organization",
             "name": "Playmaker",
-            "url": "https://playmaker.best/",
+            "url": "https://playmaker.best/es/",
             "logo": "https://playmaker.best/assets/logo.png"
           },
           "offers": {
@@ -258,33 +262,33 @@
             {
               "@type": "ListItem",
               "position": 2,
-              "name": "Club Connect",
+              "name": "Conexión de Clubes",
               "item": "https://playmaker.best/es/games/club_connect.html"
             }
           ]
         },
         {
           "@type": "HowTo",
-          "name": "How to Play Club Connect",
-          "description": "Step-by-step instructions for solving the daily Club Connect football transfer puzzle.",
+          "name": "Cómo jugar a Conexión de Clubes",
+          "description": "Instrucciones paso a paso para jugar a Conexión de Clubes en Playmaker.",
           "step": [
             {
               "@type": "HowToStep",
               "position": 1,
-              "name": "Inspect the Starting Player",
-              "text": "Review the first revealed footballer card, including transfer fee, nationality, and position clues."
+              "name": "Analiza el primer fichaje revelado",
+              "text": "Comienza con la primera carta visible, correspondiente al traspaso más económico de los cinco jugadores."
             },
             {
               "@type": "HowToStep",
               "position": 2,
-              "name": "Guess the Mystery Club",
-              "text": "Type and select the football club you believe signed all five mystery players."
+              "name": "Adivina el club misterioso",
+              "text": "Elige el club que fichó a los cinco futbolistas. Cada fallo cuesta 1 de tus 3 vidas y revela al siguiente jugador."
             },
             {
               "@type": "HowToStep",
               "position": 3,
-              "name": "Unlock Progressive Clues",
-              "text": "Each incorrect guess deducts 1 life and flips over the next player signing to help you connect the club."
+              "name": "Resuelve con las mínimas pistas",
+              "text": "Descubre el club en común cuanto antes para lograr la máxima eficiencia y mantener tu racha diaria."
             }
           ]
         },
@@ -296,23 +300,23 @@
               "name": "¿Qué es Conexión de Clubes?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Club Connect is a daily football trivia puzzle where players deduce the mystery club that signed five mystery footballers revealed one-by-one by transfer fee."
+                "text": "Conexión de Clubes es un puzzle diario de Playmaker donde cinco futbolistas comparten un único club comprador que los fichó a todos."
               }
             },
             {
               "@type": "Question",
-              "name": "How do lives and clues work in Club Connect?",
+              "name": "¿Cuántas vidas tengo en Conexión de Clubes?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "You start with 3 lives. Each wrong guess deducts one life and automatically reveals the next footballer card as an additional clue."
+                "text": "Dispones de 3 vidas en Conexión de Clubes. Cada fallo resta 1 vida y desbloquea la siguiente carta de jugador."
               }
             },
             {
               "@type": "Question",
-              "name": "What transfer years are included?",
+              "name": "¿Cómo se ordenan los jugadores en Conexión de Clubes?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "The puzzle database spans official senior club transfers from 1990 to present across major European leagues and international competitions."
+                "text": "Los cinco fichajes se ordenan del traspaso más barato al más caro según datos de Transfermarkt actualizados a junio de 2026."
               }
             }
           ]
@@ -320,6 +324,7 @@
       ]
     }
     </script>
+<!-- GEO:JSONLD_END -->
 </head>
 <body class="bg-background text-on-background font-body turf-pattern min-h-screen pb-24">
 
@@ -438,18 +443,20 @@
         <!-- Static Crawlable SEO/GEO Section & Cross-Game Directory -->
         <section class="max-w-2xl mx-auto px-4 mt-16 space-y-8" aria-label="Guía del juego y más desafíos">
             <!-- Static Game Guide (134-167 words self-contained answer block for AI search engines & crawlers) -->
+            <!-- GEO:ARTICLE_START -->
             <article class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4">
                 <h2 class="font-headline text-xl uppercase italic text-accent tracking-wide">
                     ¿Qué es Conexión de Clubes?
                 </h2>
                 <p class="font-body text-on-surface-variant text-sm leading-relaxed">
-                    Conexión de Clubes es un puzzle diario de conexiones de fútbol de Playmaker donde los jugadores descubren el club misterioso que fichó a cinco estrellas del fútbol. En cada paso se revela un nuevo futbolista fichado por el club secreto con su coste, año y posición. Los jugadores deducen el club de destino común utilizando el menor número posible de compañeros revelados. ¿Qué Club Fichó a los 5 Jugadores? Un fallo cuesta una vida y revela al siguiente compañero. ¡Descubre el club misterioso antes de quedarte sin vidas!
+                    Conexión de Clubes es un puzzle diario de fútbol de Playmaker: ¿Qué Club Fichó a los 5 Jugadores? Cada reto diario muestra cinco cartas de fichajes ordenadas desde el traspaso más barato hasta la contratación estrella. Un futbolista aparece revelado desde el inicio como primera pista. Envía el nombre del club antes de agotar tus 3 vidas; cada error resta una vida y destapa la siguiente carta con detalles de coste, año y posición. Basado en historiales verificados de Transfermarkt, el juego se actualiza diariamente a las 00:00 UTC con rachas locales y 7 días de archivo jugable.
                 </p>
                 <div class="border-t border-white/5 pt-3 space-y-2 text-xs font-mono text-on-surface-variant/70">
-                    <p><strong>Cobertura de la Base de Datos:</strong> Partidos oficiales y fichajes del primer equipo desde 1990 más leyendas históricas verificadas (actualizado a junio de 2026).</p>
+                    <p><strong>Cobertura de la Base de Datos:</strong> Fichajes oficiales nacionales e internacionales verificados en Transfermarkt, actualizados a junio de 2026.</p>
                     <p><strong>Verificación VAR:</strong> Los jugadores pueden enviar cualquier respuesta disputada al motor automatizado del VAR para apelar registros reales de fichajes y partidos.</p>
                 </div>
             </article>
+<!-- GEO:ARTICLE_END -->
 
             <!-- More Daily Challenges (Directory linking all Playmaker games) -->
             <div id="fa-game-suggestions" data-current-game="club_connect"></div>
@@ -564,11 +571,11 @@
 
 
     <script id="daily-game-data">
-        const DAILY_CLUBCONNECT_GAME = {"club": "R. Strasbourg", "players": [{"player_name": "Mamadou Sarr", "from_club_name": "Lyon", "transfer_fee": 10000000.0, "transfer_date": "2024-08-22"}, {"player_name": "Junior Mwanga", "from_club_name": "G. Bordeaux", "transfer_fee": 10000000.0, "transfer_date": "2023-08-08"}, {"player_name": "Andrew Omobamidele", "from_club_name": "Forest", "transfer_fee": 10500000.0, "transfer_date": "2025-07-01"}, {"player_name": "Sebastian Nanasi", "from_club_name": "Malmö", "transfer_fee": 11000000.0, "transfer_date": "2024-08-23"}, {"player_name": "Sékou Mara", "from_club_name": "Southampton", "transfer_fee": 12000000.0, "transfer_date": "2024-08-21"}]};
+        const DAILY_CLUBCONNECT_GAME = {"club": "Bayern Munich", "players": [{"player_name": "Corentin Tolisso", "from_club_name": "Lyon", "transfer_fee": 41500000.0, "transfer_date": "2017-07-01"}, {"player_name": "Dayot Upamecano", "from_club_name": "RB Leipzig", "transfer_fee": 42500000.0, "transfer_date": "2021-07-05"}, {"player_name": "Leroy Sané", "from_club_name": "Manchester City", "transfer_fee": 49000000.0, "transfer_date": "2020-07-15"}, {"player_name": "Min-jae Kim", "from_club_name": "Napoli", "transfer_fee": 50000000.0, "transfer_date": "2023-07-18"}, {"player_name": "João Palhinha", "from_club_name": "Fulham", "transfer_fee": 51000000.0, "transfer_date": "2024-07-11"}]};
         const ANSWER_CLUBS = ["AC Milan", "Ajax", "Al-Ahli", "Al-Duhail", "Al-Hilal", "Al-Ittihad", "Al-Nassr", "Al-Qadsiah", "Al-Rayyan", "Al-Sadd", "Almería", "América", "Anzhi", "Arsenal", "Aston Villa", "Atalanta", "Atletico Madrid", "BJ Guoan", "Barcelona", "Bayer Leverkusen", "Bayern Munich", "Benfica", "Besiktas", "Blackburn", "Bologna", "Borussia Dortmund", "Borussia Mönchengladbach", "Botafogo", "Bournemouth", "Brentford", "Brighton & Hove Albion", "Brugge", "Burnley", "CSKA Moscow", "Cagliari", "Celta Vigo", "Celtic", "Chelsea", "Como", "Cruz Azul", "Crystal Palace", "Dep. La Coruña", "Dinamo Moscow", "Dynamo Kyiv", "E. Frankfurt", "Espanyol", "Everton", "Fenerbahce", "Fenerbahçe", "Feyenoord", "Fiorentina", "Flamengo", "Forest", "Frankfurt", "Freiburg", "Fulham", "G. Bordeaux", "GZ Evergrande", "Galatasaray", "Genoa", "HB CFFC", "Hamburger", "Hertha Berlin", "Hoffenheim", "Inter", "Ipswich", "Juventus", "Krasnodar", "Lazio", "Leeds United", "Leicester City", "Lens", "Lille", "Liverpool", "Lyon", "Manchester City", "Manchester United", "Marseille", "Middlesbrough", "Monaco", "Mönchengladbach", "Napoli", "Newcastle United", "Nice", "Norwich", "Nott'm Forest", "PSV Eindhoven", "Palmeiras", "Paris Saint-Germain", "Parma", "Porto", "R. Strasbourg", "RB Leipzig", "RB Salzburg", "Rangers", "Real Betis", "Real Madrid", "Real Sociedad", "Rennes", "River Plate", "Roma", "Rubin Kazan", "Salzburg", "Sampdoria", "Sassuolo", "Schalke", "Sevilla", "Shakhtar D", "Sheff Utd", "Southampton", "Spartak Moscow", "Sporting CP", "Stoke City", "Stuttgart", "Sunderland", "Swansea", "Tigres UANL", "Torino", "Tottenham Hotspur", "Udinese", "Valencia", "Villarreal", "Watford", "West Brom", "West Ham United", "Wolfsburg", "Wolverhampton Wanderers", "Zenit S-Pb"];
         const GAME_NOTE = "Datos de fichajes actualizados a junio de 2026. Jugadores ordenados por costo de traspaso.";
-        const PUZZLE_NUMBER    = 132;
-        const PUZZLE_ID        = 132;
+        const PUZZLE_NUMBER    = 133;
+        const PUZZLE_ID        = 133;
         const IS_BACK_IN_TIME  = true;
         if (typeof FootyI18n !== 'undefined') FootyI18n.setLang('es');
         const MAX_BACK_DAYS    = 7;

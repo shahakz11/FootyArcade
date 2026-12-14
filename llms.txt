@@ -1,24 +1,44 @@
 # Playmaker — Daily Football Trivia & Transfer Arcade
-> Playmaker (https://playmaker.best) is a free web-based football trivia and arcade platform featuring daily browser puzzles based on official senior club transfers, career paths, and appearances.
+> Playmaker (https://playmaker.best/) is a free web-based football trivia and arcade platform featuring 10 daily browser puzzles in English (https://playmaker.best/) and Spanish (https://playmaker.best/es/), grounded in verified Transfermarkt records updated to June 2026.
 
-## Daily Game Modes
+## Hubs
+- **English Hub:** https://playmaker.best/
+- **Spanish Hub:** https://playmaker.best/es/
 
-| Game Mode | Primary Objective | Lives | Difficulty Progression | Direct URL |
+## Daily Game Modes (English)
+
+| Game Mode | Primary Objective | Lives | Difficulty & Format | Direct URL |
 |---|---|:---:|---|---|
-| **Passport FC** | Collect 4 nationality stamps for the anchor club by naming senior players | 5 Lives | Tier 1 (Common) to Tier 4 (The Unicorn: 1-player rare legend) | https://playmaker.best/games/passport_fc.html |
-| **Club Connect** | Identify the mystery club that signed all 5 revealed footballers | 3 Lives | Cards reveal one-by-one sorted by transfer fee | https://playmaker.best/games/club_connect.html |
-| **Player Chain** | Deduce the Mystery Player of the Day through sequential teammate career links | 5 Lives | Ascending club ladder with instant-win guess option | https://playmaker.best/games/player_chain.html |
-| **Top Transfers** | Name the top 10 all-time record transfer signings for a club or nation | 5 Lives | Top 10 transfer fee leaderboard with fee/year hints | https://playmaker.best/games/top_transfers.html |
-| **Transfer Destination** | Guess the star footballer's identity from reverse chronological club transfers | 5 Lives | Reverse career timeline revealed step-by-step | https://playmaker.best/games/transfer_destination.html |
-| **Top Scorers** | Name top goalscorers for iconic club seasons, leagues, or tournaments | 6 Lives | Golden boot leaderboards with goal count clues | https://playmaker.best/games/top_scorers.html |
-| **This & That** | Name footballers who match both distinct career criteria statements | 5 Lives | Overlapping criteria matching with club/position clues | https://playmaker.best/games/this_and_that.html |
-| **Anyone But** | Inverse trivia: guess eligible footballers while avoiding the excluded superstar | 5 Lives | 3-table crossover trivia matrix | https://playmaker.best/games/anyone_but.html |
-| **Lin'em Up** | Deduce the 6 missing starters from historic match lineups | 5 Lives | Full tactical starting XI with position & nationality hints | https://playmaker.best/games/linem_up.html |
+| **Top Transfers** | Name the top 10 all-time record transfer signings for a featured club or nationality. | 5 Lives | Top 10 transfer fee leaderboard with fee and year hints | https://playmaker.best/games/top_transfers.html |
+| **Transfer Destination** | Predict a star footballer's previous clubs step-by-step in reverse chronological order. | 5 Lives | Reverse chronological career timeline revealed step-by-step | https://playmaker.best/games/transfer_destination.html |
+| **Top Scorers** | Name the all-time or seasonal top goalscorers for a featured club, league, or national team. | 6 Lives | Golden boot leaderboard with goal count and nationality hints | https://playmaker.best/games/top_scorers.html |
+| **Club Connect** | Identify the single mystery club that signed all 5 revealed footballers. | 3 Lives | 5 player cards revealed one-by-one from cheapest to most expensive signing | https://playmaker.best/games/club_connect.html |
+| **Player Chain** | Deduce the Mystery Player of the Day by naming footballers across an expanding chain of career clubs. | 5 Lives | Expanding career club ladder with hints and instant-win guess option | https://playmaker.best/games/player_chain.html |
+| **Played With** | Deduce the mystery footballer from 5 teammates revealed from 20th to #1 most appearances shared. | 5 Lives | 5 teammate clue cards ordered from 20th to #1 most shared matches | https://playmaker.best/games/played_with.html |
+| **Passport FC** | Collect 4 progressive nationality stamps for today's anchor club, from common nations to rare 1-player unicorns. | 5 Lives | 4 progressive tiers from common footballing nations to rare 1-player Unicorns | https://playmaker.best/games/passport_fc.html |
+| **This & That** | Name all footballers who satisfy two overlapping career criteria simultaneously. | 5 Lives | Dual-criteria intersection board with club and position hints | https://playmaker.best/games/this_and_that.html |
+| **Anyone But** | Inverse football trivia: fill 3 criteria tables while avoiding today's excluded superstar. | 5 Lives | 3-table crossover matrix with multi-hit combo guesses | https://playmaker.best/games/anyone_but.html |
+| **Lin'em Up** | Deduce the 6 missing starters (3 per team) from iconic historic football match lineups. | 5 Lives | Full tactical starting XI pitch with position, shirt number, and nationality hints | https://playmaker.best/games/linem_up.html |
+
+## Modos de Juego Diarios (Español)
+
+| Modo de Juego | Objetivo Principal | Vidas | Formato y Dificultad | URL Directa |
+|---|---|:---:|---|---|
+| **Top Fichajes** | Adivina los 10 fichajes récord históricos de un club o nacionalidad destacada. | 5 Vidas | Top 10 histórico de fichajes con pistas de coste y año | https://playmaker.best/es/games/top_transfers.html |
+| **Destino de Fichaje** | Adivina los clubes anteriores de una estrella del fútbol paso a paso en orden cronológico inverso. | 5 Vidas | Cronología inversa de traspasos revelada paso a paso | https://playmaker.best/es/games/transfer_destination.html |
+| **Máximos Goleadores** | Adivina los máximos goleadores históricos de un club, liga o selección nacional. | 6 Vidas | Tabla de máximos goleadores con pistas de goles y nacionalidad | https://playmaker.best/es/games/top_scorers.html |
+| **Conexión de Clubes** | Descubre el único club misterioso que fichó a los 5 futbolistas revelados. | 3 Vidas | 5 cartas reveladas una a una del fichaje más barato al más caro | https://playmaker.best/es/games/club_connect.html |
+| **Cadena de Jugadores** | Deduce al Jugador Misterioso del Día nombrando futbolistas que conecten una cadena creciente de clubes. | 5 Vidas | Escalera progresiva de clubes con pistas y opción de victoria directa | https://playmaker.best/es/games/player_chain.html |
+| **Jugó Con** | Adivina al futbolista misterioso mediante 5 compañeros ordenados del 20.º al #1 con más partidos juntos. | 5 Vidas | 5 cartas de compañeros ordenadas del 20.º al #1 en partidos compartidos | https://playmaker.best/es/games/played_with.html |
+| **Pasaporte FC** | Consigue 4 sellos progresivos de nacionalidad para el club ancla, desde potencias hasta unicornios únicos. | 5 Vidas | 4 niveles progresivos desde grandes potencias hasta Unicornios de 1 jugador | https://playmaker.best/es/games/passport_fc.html |
+| **Esto y Aquello** | Nombra a todos los futbolistas que cumplen dos condiciones deportivas simultáneamente. | 5 Vidas | Tablero de doble intersección con pistas de club y posición | https://playmaker.best/es/games/this_and_that.html |
+| **Cualquiera Menos** | Trivia inversa de fútbol: completa 3 tablas de criterios evitando a la estrella excluida del día. | 5 Vidas | Matriz cruzada de 3 tablas con aciertos múltiples simultáneos | https://playmaker.best/es/games/anyone_but.html |
+| **Lin'em Up** | Adivina los 6 titulares faltantes (3 por equipo) en alineaciones de partidos históricos legendarios. | 5 Vidas | Once inicial táctico en campo con pistas de posición, dorsal y nacionalidad | https://playmaker.best/es/games/linem_up.html |
 
 ## Key Facts & Database Verification
-- **Data Scope:** Official senior club appearances and transfers since 1990 alongside verified historic footballing legends worldwide (Premier League, La Liga, Serie A, Bundesliga, Ligue 1, UEFA competitions).
-- **Data Freshness:** Sourced from Transfermarkt and verified through official league archives, updated to September 2026.
-- **VAR Appeal Mechanism:** Built-in Video Assistant Referee (VAR) validation system allows users to submit real-time appeals for disputed football transfers and appearances.
-- **Access & Privacy:** 100% free with no sign-up, download, or payments. All stats and streaks are stored locally in the browser (localStorage).
-- **Reset Time:** All daily puzzles update simultaneously at 00:00 UTC every day with 7-day back-in-time archives.
-- **Language Support:** Full English (https://playmaker.best/) and Spanish (https://playmaker.best/es/) localization.
+- **Data Scope:** Official senior club appearances, transfers, and goalscoring records since 1990 alongside verified historic legends across the Premier League, La Liga, Serie A, Bundesliga, Ligue 1, UEFA competitions, and international tournaments.
+- **Data Freshness & Sources:** Sourced from Transfermarkt (plus official UEFA, FIFA, and domestic league records for Lin'em Up), updated to June 2026 (junio de 2026).
+- **VAR Appeal Mechanism:** Built-in Video Assistant Referee (VAR) validation system allows players to submit real-time appeals for disputed football transfers and appearances.
+- **Access & Privacy:** 100% free with no sign-up, download, or payments. All stats, streaks, and daily progress are stored locally in the browser (localStorage).
+- **Reset Time & Archive:** All daily puzzles reset simultaneously at 00:00 UTC every day with a playable 7-day back-in-time archive.
+- **Language Support:** Full English (https://playmaker.best/) and Spanish (https://playmaker.best/es/) localization across all 10 daily game modes.

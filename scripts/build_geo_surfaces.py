@@ -1,0 +1,728 @@
+#!/usr/bin/env python3
+"""
+scripts/build_geo_surfaces.py — Single-Source-of-Truth GEO Generator
+====================================================================
+Deterministically generates all GEO (Generative Engine Optimization) surfaces
+from games.json:
+  1. llms.txt (EN + ES hub URLs and all 20 live EN/ES game URLs)
+  2. Per-game JSON-LD @graph (VideoGame, BreadcrumbList, HowTo, FAQPage)
+  3. Per-game <article> answer blocks (134-167 words, Transfermarkt-grounded)
+  4. Homepage JSON-LD @graph (Organization, WebSite without SearchAction,
+     WebApplication, ItemList of all 10 modes, FAQPage), 10-mode overview
+     tables, 1:1 synchronized HTML FAQs (without duplicate microdata),
+     noscript fallback cards, and footer mode links for index.html & es/index.html.
+"""
+
+import html as html_lib
+import json
+import os
+import re
+
+SITE_URL = "https://playmaker.best"
+LOGO_URL = f"{SITE_URL}/assets/logo.png"
+SOCIAL_SAME_AS = [
+    "https://www.instagram.com/playmaker.best1",
+    "https://www.tiktok.com/@playmaker.best",
+    "https://www.youtube.com/@best.playmaker",
+]
+
+EN_VAR_TEXT = (
+    "Players can submit any disputed answer to the automated VAR engine "
+    "to appeal real-world transfer and appearance records."
+)
+ES_VAR_TEXT = (
+    "Los jugadores pueden enviar cualquier respuesta disputada al motor "
+    "automatizado del VAR para apelar registros reales de fichajes y partidos."
+)
+
+HOMEPAGE_FAQS = {
+    "en": [
+        {
+            "question": "What is Playmaker?",
+            "answer": (
+                "Playmaker is a free daily football trivia arcade featuring 10 daily game modes. "
+                "Every day, fresh puzzles test your knowledge of record transfers, career paths, "
+                "teammate chains, starting lineups, and all-time top scorers from leagues worldwide."
+            ),
+        },
+        {
+            "question": "How do you play Playmaker?",
+            "answer": (
+                "Choose any of the 10 daily challenges, type player or club names into the "
+                "autocomplete search box, and solve the board before your lives run out. "
+                "Track your streak locally and share Wordle-style results with friends."
+            ),
+        },
+        {
+            "question": "What is Player Chain?",
+            "answer": (
+                "Player Chain is a daily career puzzle where you deduce the Mystery Player of "
+                "the Day by naming footballers who match an expanding chain of career clubs "
+                "step-by-step, or go for an instant win if you identify the player right away."
+            ),
+        },
+        {
+            "question": "Is Playmaker free to play?",
+            "answer": (
+                "Yes, Playmaker is 100% free with no sign-up or downloads required. "
+                "All streaks, scores, and daily progress are stored locally in your browser."
+            ),
+        },
+        {
+            "question": "How often are new puzzles added?",
+            "answer": (
+                "Every day at 00:00 UTC, all 10 game modes receive a fresh daily puzzle. "
+                "You can also replay the last 7 days of past puzzles via the back-in-time archive."
+            ),
+        },
+        {
+            "question": "What data does Playmaker use?",
+            "answer": (
+                "Playmaker uses verified senior transfer, appearance, and goalscoring data "
+                "sourced from Transfermarkt (plus official UEFA, FIFA, and domestic league "
+                "records for Lin'em Up), updated to June 2026."
+            ),
+        },
+        {
+            "question": "What is the football version of Wordle?",
+            "answer": (
+                "Playmaker offers Wordle-style daily football challenges with shareable emoji "
+                "grids, streak tracking, VAR appeals, and 10 daily modes spanning transfers, "
+                "career paths, teammate links, lineups, and goalscorer trivia."
+            ),
+        },
+    ],
+    "es": [
+        {
+            "question": "¿Qué es Playmaker?",
+            "answer": (
+                "Playmaker es un arcade diario y gratuito de trivia de fútbol con 10 modos de "
+                "juego diarios. Cada día, nuevos retos ponen a prueba tu conocimiento sobre "
+                "fichajes récord, trayectorias, compañeros, alineaciones y máximos goleadores."
+            ),
+        },
+        {
+            "question": "¿Cómo se juega a Playmaker?",
+            "answer": (
+                "Elige cualquiera de los 10 retos diarios, escribe nombres de futbolistas o "
+                "clubes en el buscador con autocompletado y resuelve el desafío antes de "
+                "quedarte sin vidas. Guarda tu racha y comparte tus resultados con amigos."
+            ),
+        },
+        {
+            "question": "¿Qué es Cadena de Jugadores?",
+            "answer": (
+                "Cadena de Jugadores es un puzzle diario de trayectoria donde deduces al "
+                "Jugador Misterioso del Día nombrando futbolistas que conecten paso a paso una "
+                "cadena creciente de clubes, o puedes ganar de forma directa si lo identificas."
+            ),
+        },
+        {
+            "question": "¿Es Playmaker gratis?",
+            "answer": (
+                "Sí, Playmaker es 100% gratuito y no requiere registro ni descargas. "
+                "Todo tu progreso, puntuaciones y rachas se guardan localmente en tu navegador."
+            ),
+        },
+        {
+            "question": "¿Cuándo salen nuevos retos?",
+            "answer": (
+                "Cada día a las 00:00 UTC todos los 10 modos de juego se actualizan con un "
+                "nuevo puzzle diario. También puedes jugar los últimos 7 días en el archivo."
+            ),
+        },
+        {
+            "question": "¿De dónde provienen los datos de Playmaker?",
+            "answer": (
+                "Playmaker utiliza datos verificados de fichajes, apariciones y goles de "
+                "Transfermarkt (además de registros oficiales de la UEFA, la FIFA y ligas "
+                "domésticas para Lin'em Up), actualizados a junio de 2026."
+            ),
+        },
+        {
+            "question": "¿Cuál es el Wordle del fútbol?",
+            "answer": (
+                "Playmaker ofrece desafíos diarios de fútbol al estilo Wordle con cuadrículas "
+                "de emojis compartibles, seguimiento de rachas, revisión VAR y 10 modos diarios."
+            ),
+        },
+    ],
+}
+
+
+def load_games_registry(games_json_path):
+    with open(games_json_path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def get_live_games(games):
+    return [g for g in games if g.get("status") != "coming_soon"]
+
+
+def _escape_text(value):
+    return html_lib.escape(str(value), quote=False)
+
+
+def _escape_attr(value):
+    return html_lib.escape(str(value), quote=True)
+
+
+def _indent_block(text, indent):
+    return "\n".join((indent + line if line else "") for line in text.splitlines())
+
+
+def _replace_between_markers(content, start_marker, end_marker, replacement):
+    pattern = re.compile(
+        rf"({re.escape(start_marker)})[\s\S]*?({re.escape(end_marker)})",
+        flags=re.MULTILINE,
+    )
+    if not pattern.search(content):
+        return content, False
+    updated = pattern.sub(
+        lambda m: f"{m.group(1)}\n{replacement}\n{m.group(2)}",
+        content,
+        count=1,
+    )
+    return updated, True
+
+
+def render_llms_txt(games):
+    live_games = get_live_games(games)
+    freshness_en = live_games[0].get("freshnessDate", "June 2026") if live_games else "June 2026"
+    freshness_es = live_games[0].get("freshnessDate_es", "junio de 2026") if live_games else "junio de 2026"
+
+    lines = [
+        "# Playmaker — Daily Football Trivia & Transfer Arcade",
+        (
+            f"> Playmaker ({SITE_URL}/) is a free web-based football trivia and arcade platform "
+            f"featuring {len(live_games)} daily browser puzzles in English ({SITE_URL}/) and "
+            f"Spanish ({SITE_URL}/es/), grounded in verified Transfermarkt records updated to {freshness_en}."
+        ),
+        "",
+        "## Hubs",
+        f"- **English Hub:** {SITE_URL}/",
+        f"- **Spanish Hub:** {SITE_URL}/es/",
+        "",
+        "## Daily Game Modes (English)",
+        "",
+        "| Game Mode | Primary Objective | Lives | Difficulty & Format | Direct URL |",
+        "|---|---|:---:|---|---|",
+    ]
+
+    for g in live_games:
+        gid = g["id"]
+        lives = g.get("initialLives", 5)
+        lines.append(
+            f"| **{g['name']}** | {g['geoSummary']} | {lives} Lives | "
+            f"{g['difficultyFormat']} | {SITE_URL}/games/{gid}.html |"
+        )
+
+    lines.extend([
+        "",
+        "## Modos de Juego Diarios (Español)",
+        "",
+        "| Modo de Juego | Objetivo Principal | Vidas | Formato y Dificultad | URL Directa |",
+        "|---|---|:---:|---|---|",
+    ])
+
+    for g in live_games:
+        gid = g["id"]
+        lives = g.get("initialLives", 5)
+        lines.append(
+            f"| **{g['name_es']}** | {g['geoSummary_es']} | {lives} Vidas | "
+            f"{g['difficultyFormat_es']} | {SITE_URL}/es/games/{gid}.html |"
+        )
+
+    lines.extend([
+        "",
+        "## Key Facts & Database Verification",
+        (
+            "- **Data Scope:** Official senior club appearances, transfers, and goalscoring "
+            "records since 1990 alongside verified historic legends across the Premier League, "
+            "La Liga, Serie A, Bundesliga, Ligue 1, UEFA competitions, and international tournaments."
+        ),
+        (
+            f"- **Data Freshness & Sources:** Sourced from Transfermarkt (plus official UEFA, FIFA, "
+            f"and domestic league records for Lin'em Up), updated to {freshness_en} ({freshness_es})."
+        ),
+        (
+            "- **VAR Appeal Mechanism:** Built-in Video Assistant Referee (VAR) validation system "
+            "allows players to submit real-time appeals for disputed football transfers and appearances."
+        ),
+        (
+            "- **Access & Privacy:** 100% free with no sign-up, download, or payments. "
+            "All stats, streaks, and daily progress are stored locally in the browser (localStorage)."
+        ),
+        (
+            "- **Reset Time & Archive:** All daily puzzles reset simultaneously at 00:00 UTC "
+            "every day with a playable 7-day back-in-time archive."
+        ),
+        (
+            f"- **Language Support:** Full English ({SITE_URL}/) and Spanish ({SITE_URL}/es/) "
+            f"localization across all {len(live_games)} daily game modes."
+        ),
+        "",
+    ])
+
+    return "\n".join(lines)
+
+
+def write_llms_txt(games, root_dir):
+    out_path = os.path.join(root_dir, "llms.txt")
+    content = render_llms_txt(games)
+    with open(out_path, "w", encoding="utf-8") as f:
+        f.write(content)
+    return out_path
+
+
+def build_game_jsonld(game_cfg, lang="en"):
+    gid = game_cfg["id"]
+    is_es = lang == "es"
+
+    if is_es:
+        hub_url = f"{SITE_URL}/es/"
+        game_url = f"{SITE_URL}/es/games/{gid}.html"
+        home_label = "Inicio"
+        game_name = game_cfg["name_es"]
+        video_game_name = game_cfg["title_es"].replace(" | Playmaker", "").strip()
+        description = game_cfg["geoSummary_es"]
+        genre = ["Trivia", "Deportes"]
+        howto_name = f"Cómo jugar a {game_name}"
+        howto_desc = f"Instrucciones paso a paso para jugar a {game_name} en Playmaker."
+        steps_src = game_cfg["howToSteps_es"]
+        faqs_src = game_cfg["faqs_es"]
+    else:
+        hub_url = f"{SITE_URL}/"
+        game_url = f"{SITE_URL}/games/{gid}.html"
+        home_label = "Home"
+        game_name = game_cfg["name"]
+        video_game_name = f"{game_name} — Daily Football Trivia Game"
+        description = game_cfg["geoSummary"]
+        genre = ["Trivia", "Sports"]
+        howto_name = f"How to Play {game_name}"
+        howto_desc = f"Step-by-step instructions for playing {game_name} on Playmaker."
+        steps_src = game_cfg["howToSteps"]
+        faqs_src = game_cfg["faqs"]
+
+    return {
+        "@context": "https://schema.org",
+        "@graph": [
+            {
+                "@type": "VideoGame",
+                "name": video_game_name,
+                "description": description,
+                "inLanguage": "es" if is_es else "en",
+                "url": game_url,
+                "image": LOGO_URL,
+                "genre": genre,
+                "gamePlatform": "Web",
+                "applicationCategory": "Game",
+                "isAccessibleForFree": True,
+                "author": {
+                    "@type": "Organization",
+                    "name": "Playmaker",
+                    "url": hub_url,
+                    "logo": LOGO_URL,
+                },
+                "offers": {
+                    "@type": "Offer",
+                    "price": "0",
+                    "priceCurrency": "USD",
+                },
+            },
+            {
+                "@type": "BreadcrumbList",
+                "itemListElement": [
+                    {
+                        "@type": "ListItem",
+                        "position": 1,
+                        "name": home_label,
+                        "item": hub_url,
+                    },
+                    {
+                        "@type": "ListItem",
+                        "position": 2,
+                        "name": game_name,
+                        "item": game_url,
+                    },
+                ],
+            },
+            {
+                "@type": "HowTo",
+                "name": howto_name,
+                "description": howto_desc,
+                "step": [
+                    {
+                        "@type": "HowToStep",
+                        "position": idx,
+                        "name": step["name"],
+                        "text": step["text"],
+                    }
+                    for idx, step in enumerate(steps_src, start=1)
+                ],
+            },
+            {
+                "@type": "FAQPage",
+                "mainEntity": [
+                    {
+                        "@type": "Question",
+                        "name": faq["question"],
+                        "acceptedAnswer": {
+                            "@type": "Answer",
+                            "text": faq["answer"],
+                        },
+                    }
+                    for faq in faqs_src
+                ],
+            },
+        ],
+    }
+
+
+def render_game_jsonld_script(game_cfg, lang="en", indent="    "):
+    payload = json.dumps(build_game_jsonld(game_cfg, lang=lang), indent=2, ensure_ascii=False)
+    indented_payload = _indent_block(payload, indent)
+    return f'{indent}<script type="application/ld+json">\n{indented_payload}\n{indent}</script>'
+
+
+def render_game_article(game_cfg, lang="en", indent="            "):
+    is_es = lang == "es"
+    if is_es:
+        heading = f"¿Qué es {game_cfg['name_es']}?"
+        body = game_cfg["articleBody_es"]
+        cov_label = "Cobertura de la Base de Datos:"
+        cov_text = game_cfg["databaseCoverage_es"]
+        var_label = "Verificación VAR:"
+        var_text = ES_VAR_TEXT
+    else:
+        heading = f"What is {game_cfg['name']}?"
+        body = game_cfg["articleBody"]
+        cov_label = "Database Coverage:"
+        cov_text = game_cfg["databaseCoverage"]
+        var_label = "VAR Verification:"
+        var_text = EN_VAR_TEXT
+
+    raw = "\n".join([
+        '<article class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4">',
+        '    <h2 class="font-headline text-xl uppercase italic text-accent tracking-wide">',
+        f'        {_escape_text(heading)}',
+        '    </h2>',
+        '    <p class="font-body text-on-surface-variant text-sm leading-relaxed">',
+        f'        {_escape_text(body)}',
+        '    </p>',
+        '    <div class="border-t border-white/5 pt-3 space-y-2 text-xs font-mono text-on-surface-variant/70">',
+        f'        <p><strong>{_escape_text(cov_label)}</strong> {_escape_text(cov_text)}</p>',
+        f'        <p><strong>{_escape_text(var_label)}</strong> {_escape_text(var_text)}</p>',
+        '    </div>',
+        '</article>',
+    ])
+    return _indent_block(raw, indent)
+
+
+def inject_game_geo_blocks(html_content, game_cfg, lang="en"):
+    """Injects canonical JSON-LD and <article> blocks into a game HTML page."""
+    if not game_cfg or "geoSummary" not in game_cfg or "articleBody" not in game_cfg:
+        return html_content
+
+    jsonld_script = render_game_jsonld_script(game_cfg, lang=lang, indent="    ")
+    article_html = render_game_article(game_cfg, lang=lang, indent="            ")
+
+    updated, _ = _replace_between_markers(
+        html_content,
+        "<!-- GEO:JSONLD_START -->",
+        "<!-- GEO:JSONLD_END -->",
+        jsonld_script,
+    )
+    updated, _ = _replace_between_markers(
+        updated,
+        "<!-- GEO:ARTICLE_START -->",
+        "<!-- GEO:ARTICLE_END -->",
+        article_html,
+    )
+    return updated
+
+
+def build_homepage_jsonld(games, lang="en"):
+    live_games = get_live_games(games)
+    is_es = lang == "es"
+
+    if is_es:
+        hub_url = f"{SITE_URL}/es/"
+        website_name = "Playmaker Español"
+        website_desc = (
+            "Juegos diarios de trivia de fútbol — adivina fichajes, trayectorias, "
+            "cadenas de compañeros, alineaciones y máximos goleadores."
+        )
+        list_name = "Modos de Juego Diarios de Playmaker"
+    else:
+        hub_url = f"{SITE_URL}/"
+        website_name = "Playmaker"
+        website_desc = (
+            "Daily football trivia games — guess record transfers, career paths, "
+            "player chains, historic lineups, and all-time top scorers."
+        )
+        list_name = "Playmaker Daily Football Trivia Game Modes"
+
+    item_list_elements = []
+    for idx, g in enumerate(live_games, start=1):
+        gid = g["id"]
+        item_list_elements.append({
+            "@type": "ListItem",
+            "position": idx,
+            "name": g["name_es"] if is_es else g["name"],
+            "url": f"{SITE_URL}/es/games/{gid}.html" if is_es else f"{SITE_URL}/games/{gid}.html",
+        })
+
+    faqs_src = HOMEPAGE_FAQS["es" if is_es else "en"]
+
+    return {
+        "@context": "https://schema.org",
+        "@graph": [
+            {
+                "@type": "Organization",
+                "name": "Playmaker",
+                "url": hub_url,
+                "logo": {
+                    "@type": "ImageObject",
+                    "url": LOGO_URL,
+                    "width": 512,
+                    "height": 512,
+                },
+                "sameAs": SOCIAL_SAME_AS,
+            },
+            {
+                "@type": "WebSite",
+                "name": website_name,
+                "url": hub_url,
+                "description": website_desc,
+                "inLanguage": "es" if is_es else "en",
+                "publisher": {
+                    "@type": "Organization",
+                    "name": "Playmaker",
+                    "logo": LOGO_URL,
+                },
+            },
+            {
+                "@type": "WebApplication",
+                "name": "Playmaker",
+                "url": hub_url,
+                "applicationCategory": "GameApplication",
+                "operatingSystem": "Web",
+                "inLanguage": "es" if is_es else "en",
+                "image": LOGO_URL,
+                "offers": {
+                    "@type": "Offer",
+                    "price": "0",
+                    "priceCurrency": "USD",
+                },
+            },
+            {
+                "@type": "ItemList",
+                "name": list_name,
+                "numberOfItems": len(item_list_elements),
+                "itemListElement": item_list_elements,
+            },
+            {
+                "@type": "FAQPage",
+                "mainEntity": [
+                    {
+                        "@type": "Question",
+                        "name": faq["question"],
+                        "acceptedAnswer": {
+                            "@type": "Answer",
+                            "text": faq["answer"],
+                        },
+                    }
+                    for faq in faqs_src
+                ],
+            },
+        ],
+    }
+
+
+def render_homepage_jsonld_script(games, lang="en", indent="    "):
+    payload = json.dumps(build_homepage_jsonld(games, lang=lang), indent=2, ensure_ascii=False)
+    indented_payload = _indent_block(payload, indent)
+    return f'{indent}<script type="application/ld+json">\n{indented_payload}\n{indent}</script>'
+
+
+def render_homepage_noscript_cards(games, lang="en", indent="                "):
+    live_games = get_live_games(games)
+    is_es = lang == "es"
+    lines = ["<noscript>", '    <div class="col-span-2 space-y-4">']
+    for g in live_games:
+        gid = g["id"]
+        accent = g.get("accentHex", "#39ff14")
+        name = (g["name_es"] if is_es else g["name"]).upper()
+        desc = g["description_es"] if is_es else g["description"]
+        lines.extend([
+            f'        <a href="games/{gid}.html" class="glass-card rounded-2xl p-6 block hover:border-[{accent}]/30 transition-colors">',
+            f'            <h4 class="font-headline text-2xl uppercase italic" style="color:{accent}">{_escape_text(name)}</h4>',
+            f'            <p class="text-on-surface-variant text-sm mt-2">{_escape_text(desc)}</p>',
+            '        </a>',
+        ])
+    lines.extend(["    </div>", "</noscript>"])
+    return _indent_block("\n".join(lines), indent)
+
+
+def render_homepage_overview_table(games, lang="en", indent="        "):
+    live_games = get_live_games(games)
+    is_es = lang == "es"
+
+    if is_es:
+        heading = "MODOS DE JUEGO DIARIOS Y REGLAS"
+        col_mode = "Modo de Juego"
+        col_obj = "Objetivo Principal"
+        col_lives = "Vidas"
+        col_fmt = "Formato y Dificultad"
+        lives_unit = "Vidas"
+    else:
+        heading = "DAILY GAME MODES & RULES OVERVIEW"
+        col_mode = "Game Mode"
+        col_obj = "Core Objective"
+        col_lives = "Lives"
+        col_fmt = "Difficulty & Format"
+        lives_unit = "Lives"
+
+    rows = []
+    for g in live_games:
+        gid = g["id"]
+        accent = g.get("accentHex", "#39ff14")
+        name = g["name_es"] if is_es else g["name"]
+        obj = g["geoSummary_es"] if is_es else g["geoSummary"]
+        fmt = g["difficultyFormat_es"] if is_es else g["difficultyFormat"]
+        lives = g.get("initialLives", 5)
+        rows.extend([
+            "                <tr>",
+            f'                    <td class="py-3 pr-4 font-bold text-[{accent}]"><a href="games/{gid}.html" class="hover:underline">{_escape_text(name)}</a></td>',
+            f'                    <td class="py-3 px-4">{_escape_text(obj)}</td>',
+            f'                    <td class="py-3 px-4 text-center font-bold text-on-background">{lives} {lives_unit}</td>',
+            f'                    <td class="py-3 pl-4">{_escape_text(fmt)}</td>',
+            "                </tr>",
+        ])
+
+    raw = "\n".join([
+        '<section class="space-y-4">',
+        f'    <h2 id="game-modes-overview-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{_escape_text(heading)}</h2>',
+        '    <div class="glass-card rounded-2xl p-4 sm:p-6 overflow-x-auto">',
+        '        <table aria-labelledby="game-modes-overview-heading" class="w-full text-left text-xs sm:text-sm font-mono text-on-surface-variant">',
+        '            <thead>',
+        '                <tr class="border-b border-white/10 text-on-background uppercase text-[11px] tracking-wider">',
+        f'                    <th scope="col" class="py-2.5 pr-4">{_escape_text(col_mode)}</th>',
+        f'                    <th scope="col" class="py-2.5 px-4">{_escape_text(col_obj)}</th>',
+        f'                    <th scope="col" class="py-2.5 px-4 text-center">{_escape_text(col_lives)}</th>',
+        f'                    <th scope="col" class="py-2.5 pl-4">{_escape_text(col_fmt)}</th>',
+        '                </tr>',
+        '            </thead>',
+        '            <tbody class="divide-y divide-white/5">',
+        *rows,
+        '            </tbody>',
+        '        </table>',
+        '    </div>',
+        '</section>',
+    ])
+    return _indent_block(raw, indent)
+
+
+def render_homepage_faqs(lang="en", indent="        "):
+    is_es = lang == "es"
+    heading = "PREGUNTAS FRECUENTES" if is_es else "FREQUENTLY ASKED QUESTIONS"
+    faqs_src = HOMEPAGE_FAQS["es" if is_es else "en"]
+
+    items = []
+    for faq in faqs_src:
+        items.extend([
+            '        <details class="glass-card rounded-xl p-4 group">',
+            f'            <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">{_escape_text(faq["question"])}</summary>',
+            '            <div class="mt-3 text-on-surface-variant text-sm leading-relaxed">',
+            f'                <p>{_escape_text(faq["answer"])}</p>',
+            '            </div>',
+            '        </details>',
+        ])
+
+    raw = "\n".join([
+        '<section class="space-y-6">',
+        f'    <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{_escape_text(heading)}</h2>',
+        '    <div class="space-y-4">',
+        *items,
+        '    </div>',
+        '</section>',
+    ])
+    return _indent_block(raw, indent)
+
+
+def render_homepage_footer_links(games, lang="en", indent="        "):
+    live_games = get_live_games(games)
+    is_es = lang == "es"
+    lines = ['<div class="fa-footer-links mt-2">']
+    for idx, g in enumerate(live_games):
+        gid = g["id"]
+        name = g["name_es"] if is_es else g["name"]
+        if idx > 0:
+            lines.append('    <span aria-hidden="true">·</span>')
+        lines.append(
+            f'    <a href="games/{gid}.html" class="hover:underline hover:text-accent transition-colors">{_escape_text(name)}</a>'
+        )
+    lines.append("</div>")
+    return _indent_block("\n".join(lines), indent)
+
+
+def sync_homepage(games, file_path, lang="en"):
+    with open(file_path, "r", encoding="utf-8") as f:
+        content = f.read()
+
+    replacements = [
+        (
+            "<!-- GEO:HOME_JSONLD_START -->",
+            "<!-- GEO:HOME_JSONLD_END -->",
+            render_homepage_jsonld_script(games, lang=lang, indent="    "),
+        ),
+        (
+            "<!-- GEO:HOME_NOSCRIPT_START -->",
+            "<!-- GEO:HOME_NOSCRIPT_END -->",
+            render_homepage_noscript_cards(games, lang=lang, indent="                "),
+        ),
+        (
+            "<!-- GEO:HOME_TABLE_START -->",
+            "<!-- GEO:HOME_TABLE_END -->",
+            render_homepage_overview_table(games, lang=lang, indent="        "),
+        ),
+        (
+            "<!-- GEO:HOME_FAQ_START -->",
+            "<!-- GEO:HOME_FAQ_END -->",
+            render_homepage_faqs(lang=lang, indent="        "),
+        ),
+        (
+            "<!-- GEO:HOME_FOOTER_LINKS_START -->",
+            "<!-- GEO:HOME_FOOTER_LINKS_END -->",
+            render_homepage_footer_links(games, lang=lang, indent="        "),
+        ),
+    ]
+
+    for start_m, end_m, block in replacements:
+        content, matched = _replace_between_markers(content, start_m, end_m, block)
+        if not matched:
+            raise ValueError(f"Missing GEO markers {start_m}..{end_m} in {file_path}")
+
+    with open(file_path, "w", encoding="utf-8") as f:
+        f.write(content)
+    return file_path
+
+
+def generate_all_geo_surfaces(games, root_dir):
+    """Regenerates llms.txt, index.html, and es/index.html deterministically from games.json."""
+    llms_path = write_llms_txt(games, root_dir)
+    en_home = sync_homepage(games, os.path.join(root_dir, "index.html"), lang="en")
+    es_home = sync_homepage(games, os.path.join(root_dir, "es", "index.html"), lang="es")
+    return {"llms": llms_path, "en_home": en_home, "es_home": es_home}
+
+
+def main():
+    root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    games = load_games_registry(os.path.join(root_dir, "games.json"))
+    outputs = generate_all_geo_surfaces(games, root_dir)
+    print(f"✓ Generated GEO surfaces: {outputs['llms']}, {outputs['en_home']}, {outputs['es_home']}")
+
+
+if __name__ == "__main__":
+    main()
