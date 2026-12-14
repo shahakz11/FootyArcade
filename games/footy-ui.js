@@ -2338,8 +2338,8 @@
                 <div style="margin-top: 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px;">
                     <button id="fa-feedback-var-btn" class="fa-var-btn" type="button">
                         <span class="material-symbols-outlined" style="font-size: 15px;" aria-hidden="true">live_tv</span>
-                        <span>Check VAR</span>
-                        <span class="fa-var-badge">1 left</span>
+                        <span>${typeof FootyI18n !== 'undefined' && FootyI18n.t ? FootyI18n.t('var_check_btn', 'Check VAR') : 'Check VAR'}</span>
+                        <span class="fa-var-badge">${typeof FootyI18n !== 'undefined' && FootyI18n.t ? FootyI18n.t('var_left_badge', { count: 1 }) : '1 left'}</span>
                     </button>
                 </div>
                 ` : ''}
@@ -2392,12 +2392,22 @@
         if (!opts.guess) return;
 
         if (varState.checkedPlayers.has(normGuess)) {
-            toast(`"${opts.guess}" was already reviewed by VAR!`, 'info');
+            toast(
+                typeof FootyI18n !== 'undefined' && FootyI18n.t
+                    ? FootyI18n.t('var_already_reviewed', { guess: opts.guess })
+                    : `"${opts.guess}" was already reviewed by VAR!`,
+                'info'
+            );
             return;
         }
 
         if (varState.tokens <= 0 || varState.successfulUses >= varState.maxSuccess) {
-            toast('No VAR checks remaining for this match!', 'error');
+            toast(
+                typeof FootyI18n !== 'undefined' && FootyI18n.t
+                    ? FootyI18n.t('var_no_checks_left', 'No VAR checks remaining for this match!')
+                    : 'No VAR checks remaining for this match!',
+                'error'
+            );
             return;
         }
 
@@ -2406,6 +2416,14 @@
         // Mark this player as reviewed for this match (strictly 1 time per player per game)
         varState.checkedPlayers.add(normGuess);
         refreshAllWrongGuessVarButtons();
+
+        const varT = (key, paramsOrFallback, fallbackStr) => {
+            if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function') {
+                return FootyI18n.t(key, paramsOrFallback);
+            }
+            if (typeof fallbackStr === 'string') return fallbackStr;
+            return typeof paramsOrFallback === 'string' ? paramsOrFallback : key;
+        };
 
         // Build Loading Modal DOM
         const modalBackdrop = document.createElement('div');
@@ -2419,18 +2437,18 @@
                 <div style="display: flex; align-items: center; gap: 8px;">
                     <span class="material-symbols-outlined" style="color: #39ff14; font-size: 20px;" aria-hidden="true">live_tv</span>
                     <span style="font-family: 'Space Grotesk', monospace; font-size: 0.75rem; font-weight: 700; color: #39ff14; letter-spacing: 0.08em; text-transform: uppercase;">
-                        OFFICIAL VAR REVIEW
+                        ${varT('var_official_review', 'OFFICIAL VAR REVIEW')}
                     </span>
                 </div>
-                <span class="fa-var-badge" id="var-modal-badge">1 in review</span>
+                <span class="fa-var-badge" id="var-modal-badge">${varT('var_in_review_badge', '1 in review')}</span>
             </div>
 
             <div style="margin-bottom: 14px;">
                 <h3 style="font-family: 'Anton', Impact, sans-serif; font-size: 1.5rem; text-transform: uppercase; letter-spacing: 0.03em; margin: 0; line-height: 1.1; color: #ffffff;" id="var-modal-title">
-                    VAR CHECK IN PROGRESS
+                    ${varT('var_check_in_progress', 'VAR CHECK IN PROGRESS')}
                 </h3>
                 <p style="margin: 4px 0 0 0; font-size: 0.82rem; color: #a3a3a3;">
-                    Appealing: <strong style="color: #ffffff;">${opts.guess}</strong>
+                    ${varT('var_appealing', 'Appealing:')} <strong style="color: #ffffff;">${opts.guess}</strong>
                 </p>
             </div>
 
@@ -2439,12 +2457,12 @@
                 <div class="fa-var-scanlines"></div>
                 <div class="fa-var-rec-badge">
                     <span class="fa-var-rec-dot"></span>
-                    <span>VAR ROOM / LIVE</span>
+                    <span>${varT('var_room_live', 'VAR ROOM / LIVE')}</span>
                 </div>
-                <img class="fa-var-gif" id="var-gif-img" src="" alt="${typeof FootyI18n !== 'undefined' ? FootyI18n.t('var_replay_alt', 'VAR Replay') : 'VAR Replay'}" style="display: none;" />
+                <img class="fa-var-gif" id="var-gif-img" src="" alt="${varT('var_replay_alt', 'VAR Replay')}" style="display: none;" />
                 <div id="var-gif-spinner" style="display: flex; flex-direction: column; align-items: center; gap: 8px; color: #666;">
                     <span class="material-symbols-outlined text-3xl animate-spin" style="color: #39ff14;" aria-hidden="true">rotate_right</span>
-                    <span style="font-size: 0.7rem; font-family: 'Space Grotesk', monospace; letter-spacing: 0.05em; color: #888;">LOADING REPLAY...</span>
+                    <span style="font-size: 0.7rem; font-family: 'Space Grotesk', monospace; letter-spacing: 0.05em; color: #888;">${varT('var_loading_replay', 'LOADING REPLAY...')}</span>
                 </div>
             </div>
 
@@ -2456,14 +2474,14 @@
             <!-- Status Box / Result Explanation -->
             <div id="var-status-box" style="text-align: center; margin-top: 8px;">
                 <p id="var-status-text" style="margin: 0; font-size: 0.8rem; font-weight: 600; color: #a3a3a3; font-family: 'Space Grotesk', monospace; letter-spacing: 0.04em;">
-                    CONNECTING TO MATCH OFFICIALS...
+                    ${varT('var_status_connecting', 'CONNECTING TO MATCH OFFICIALS...')}
                 </p>
             </div>
 
             <!-- Action Button -->
             <div id="var-action-container" style="display: none; margin-top: 16px; text-align: center;">
                 <button id="var-dismiss-btn" style="width: 100%; padding: 12px; border-radius: 10px; font-weight: 700; font-family: 'Space Grotesk', sans-serif; text-transform: uppercase; letter-spacing: 0.05em; cursor: pointer; transition: all 0.2s;">
-                    CONTINUE MATCH
+                    ${varT('var_continue_match', 'CONTINUE MATCH')}
                 </button>
             </div>
         `;
@@ -2518,10 +2536,10 @@
 
         // Rotating status messages while checking
         const statusMsgs = [
-            'CONNECTING TO MATCH OFFICIALS...',
-            'ANALYZING MULTI-ANGLE REPLAY...',
-            'REVIEWING OFFICIAL COMPETITION ARCHIVE...',
-            'DECISION PENDING...'
+            varT('var_status_connecting', 'CONNECTING TO MATCH OFFICIALS...'),
+            varT('var_status_analyzing', 'ANALYZING MULTI-ANGLE REPLAY...'),
+            varT('var_status_archive', 'REVIEWING OFFICIAL COMPETITION ARCHIVE...'),
+            varT('var_status_pending', 'DECISION PENDING...')
         ];
         let msgIndex = 0;
         const msgInterval = setInterval(() => {
@@ -2584,7 +2602,7 @@
                 data = {
                     accepted: false,
                     isError: true,
-                    reason: 'VAR service returned an invalid response. Token restored for retry.'
+                    reason: varT('var_invalid_response', 'VAR service returned an invalid response. Token restored for retry.')
                 };
             }
             trackEvent('var_decision', {
@@ -2614,8 +2632,8 @@
                 accepted: false,
                 isError: true,
                 reason: isTimeout
-                    ? 'VAR review server timed out. Token restored for retry.'
-                    : 'Unable to reach VAR review server. Please check connection. Token restored.'
+                    ? varT('var_timeout_error', 'VAR review server timed out. Token restored for retry.')
+                    : varT('var_connection_error', 'Unable to reach VAR review server. Please check connection. Token restored.')
             });
         });
 
@@ -2634,7 +2652,7 @@
             if (result.accepted) {
                 modalCard.classList.add('accepted');
                 if (titleEl) {
-                    titleEl.innerHTML = 'DECISION OVERRULED! ⚽';
+                    titleEl.innerHTML = varT('var_overruled_title', 'DECISION OVERRULED! ⚽');
                     titleEl.style.color = '#39ff14';
                 }
 
@@ -2645,22 +2663,22 @@
                 } else {
                     varState.tokens = 0; // Reached max 3 successful appeals
                 }
-                if (badgeEl) badgeEl.textContent = `${varState.tokens} left`;
+                if (badgeEl) badgeEl.textContent = varT('var_left_badge', { count: varState.tokens }, `${varState.tokens} left`);
 
                 const remainingCap = varState.maxSuccess - varState.successfulUses;
                 const tokenStatusNote = varState.tokens > 0 
-                    ? `✓ TOKEN REFUNDED (1 VAR AVAILABLE • ${varState.successfulUses}/${varState.maxSuccess} USED)`
-                    : `✓ MAX 3 VAR REVIEWS REACHED (0 LEFT)`;
+                    ? varT('var_token_refunded', { used: varState.successfulUses, max: varState.maxSuccess }, `✓ TOKEN REFUNDED (1 VAR AVAILABLE • ${varState.successfulUses}/${varState.maxSuccess} USED)`)
+                    : varT('var_max_reviews_reached', '✓ MAX 3 VAR REVIEWS REACHED (0 LEFT)');
 
                 if (statusTextEl) {
                     statusTextEl.innerHTML = `
                         <div style="background: rgba(57, 255, 20, 0.12); border: 1px solid rgba(57, 255, 20, 0.35); border-radius: 10px; padding: 12px; margin-top: 8px; text-align: left;">
                             <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 6px;">
                                 <span class="material-symbols-outlined text-sm" style="color: #39ff14;" aria-hidden="true">check_circle</span>
-                                <span style="color: #39ff14; font-weight: 700; font-size: 0.75rem; text-transform: uppercase;">APPEAL UPHELD — DECISION OVERRULED</span>
+                                <span style="color: #39ff14; font-weight: 700; font-size: 0.75rem; text-transform: uppercase;">${varT('var_appeal_upheld', 'APPEAL UPHELD — DECISION OVERRULED')}</span>
                             </div>
                             <p style="margin: 0 0 6px 0; color: #e5e2e1; font-size: 0.82rem; line-height: 1.4; font-family: system-ui, sans-serif;">
-                                ${result.reason || 'Criteria met according to official records.'}
+                                ${result.reason || varT('var_criteria_met', 'Criteria met according to official records.')}
                             </p>
                             <div style="font-family: 'Space Grotesk', monospace; font-size: 0.68rem; font-weight: 700; color: #39ff14; letter-spacing: 0.05em; text-transform: uppercase;">
                                 ${tokenStatusNote}
@@ -2670,7 +2688,7 @@
                 }
 
                 if (dismissBtn) {
-                    dismissBtn.textContent = 'CONTINUE MATCH';
+                    dismissBtn.textContent = varT('var_continue_match', 'CONTINUE MATCH');
                     dismissBtn.style.background = '#39ff14';
                     dismissBtn.style.color = '#000000';
                     dismissBtn.style.border = 'none';
@@ -2679,7 +2697,7 @@
 
                 if (opts.onVarAccepted) opts.onVarAccepted(result);
 
-                const acceptedReason = result.reason || (isEsVar ? 'Criterio cumplido según los registros oficiales.' : 'Criteria met according to official records.');
+                const acceptedReason = result.reason || varT('var_criteria_met', 'Criteria met according to official records.');
                 const acceptedAnnouncement = (typeof FootyI18n !== 'undefined' && FootyI18n.t)
                     ? FootyI18n.t('a11y_var_accepted', { reason: acceptedReason })
                     : (isEsVar ? `VAR corrige: apelación aceptada. ${acceptedReason}` : `VAR overruled: appeal upheld. ${acceptedReason}`);
@@ -2690,10 +2708,10 @@
                 // Technical error — refund token and unmark player so they can retry
                 varState.tokens = 1;
                 varState.checkedPlayers.delete(normGuess);
-                if (badgeEl) badgeEl.textContent = '1 left';
+                if (badgeEl) badgeEl.textContent = varT('var_left_badge', { count: 1 }, '1 left');
 
                 if (titleEl) {
-                    titleEl.textContent = 'VAR UNAVAILABLE';
+                    titleEl.textContent = varT('var_unavailable_title', 'VAR UNAVAILABLE');
                     titleEl.style.color = '#f59e0b';
                     titleEl.style.fontStyle = 'italic';
                     titleEl.style.textShadow = '0 0 14px rgba(245, 158, 11, 0.35)';
@@ -2704,7 +2722,7 @@
                         <div class="fa-var-scanlines"></div>
                         <div class="fa-var-rec-badge" style="color: #a3a3a3;">
                             <span class="fa-var-rec-dot" style="background: #f59e0b; animation: none;"></span>
-                            <span>PAUSED • REPLAY</span>
+                            <span>${varT('var_paused_replay', 'PAUSED • REPLAY')}</span>
                         </div>
                         <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px 12px; z-index: 1;">
                             <div style="width: 40px; height: 40px; border-radius: 9999px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.12); display: flex; align-items: center; justify-content: center; color: #9ca3af;">
@@ -2713,7 +2731,7 @@
                                 </svg>
                             </div>
                             <span style="font-family: 'Space Grotesk', monospace; font-size: 0.65rem; font-weight: 700; letter-spacing: 0.12em; color: #737373; text-transform: uppercase;">
-                                SIGNAL INTERRUPTED
+                                ${varT('var_signal_interrupted', 'SIGNAL INTERRUPTED')}
                             </span>
                         </div>
                     `;
@@ -2723,13 +2741,13 @@
                     statusTextEl.innerHTML = `
                         <div style="background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.4); border-radius: 12px; padding: 14px; margin-top: 8px; text-align: left;">
                             <div style="font-family: 'Space Grotesk', monospace; color: #f59e0b; font-weight: 700; font-size: 0.75rem; letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 6px;">
-                                TECHNICAL ERROR — TOKEN RESTORED
+                                ${varT('var_technical_error', 'TECHNICAL ERROR — TOKEN RESTORED')}
                             </div>
                             <p style="margin: 0 0 8px 0; color: #d4d4d4; font-size: 0.82rem; line-height: 1.45; font-family: system-ui, sans-serif;">
-                                ${result.reason || 'VAR review server timed out. Your token has been restored.'}
+                                ${result.reason || varT('var_timeout_default', 'VAR review server timed out. Your token has been restored.')}
                             </p>
                             <div style="font-family: 'Space Grotesk', monospace; font-size: 0.68rem; font-weight: 700; color: #39ff14; letter-spacing: 0.05em; text-transform: uppercase;">
-                                1 VAR TOKEN PRESERVED FOR RETRY
+                                ${varT('var_token_preserved', '1 VAR TOKEN PRESERVED FOR RETRY')}
                             </div>
                         </div>
                     `;
@@ -2738,8 +2756,8 @@
                 if (actionCont) {
                     actionCont.innerHTML = `
                         <div class="fa-var-actions-grid">
-                            <button id="var-retry-btn" class="fa-var-retry-btn" type="button">RETRY VAR</button>
-                            <button id="var-dismiss-btn" class="fa-var-close-btn" type="button">CLOSE</button>
+                            <button id="var-retry-btn" class="fa-var-retry-btn" type="button">${varT('var_retry_btn', 'RETRY VAR')}</button>
+                            <button id="var-dismiss-btn" class="fa-var-close-btn" type="button">${varT('var_close_btn', 'CLOSE')}</button>
                         </div>
                     `;
                     const retryBtn = actionCont.querySelector('#var-retry-btn');
@@ -2756,7 +2774,7 @@
                     }
                 }
 
-                const errorReason = result.reason || (isEsVar ? 'El servidor de revisión del VAR agotó el tiempo de espera. Tu ficha ha sido restaurada.' : 'VAR review server timed out. Your token has been restored.');
+                const errorReason = result.reason || varT('var_timeout_default', 'VAR review server timed out. Your token has been restored.');
                 const errorAnnouncement = (typeof FootyI18n !== 'undefined' && FootyI18n.t)
                     ? FootyI18n.t('a11y_var_error', { reason: errorReason })
                     : (isEsVar ? `VAR no disponible. ${errorReason}` : `VAR unavailable. ${errorReason}`);
@@ -2766,10 +2784,10 @@
                 modalCard.classList.add('rejected');
                 // If incorrect, DO NOT refund token!
                 varState.tokens = 0;
-                if (badgeEl) badgeEl.textContent = '0 left';
+                if (badgeEl) badgeEl.textContent = varT('var_left_badge', { count: 0 }, '0 left');
 
                 if (titleEl) {
-                    titleEl.innerHTML = 'DECISION STANDS ❌';
+                    titleEl.innerHTML = varT('var_decision_stands_title', 'DECISION STANDS ❌');
                     titleEl.style.color = '#ff4d4d';
                 }
 
@@ -2778,17 +2796,17 @@
                         <div style="background: rgba(255, 77, 77, 0.1); border: 1px solid rgba(255, 77, 77, 0.3); border-radius: 10px; padding: 14px; margin-top: 8px; text-align: left;">
                             <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 6px;">
                                 <span class="material-symbols-outlined text-sm" style="color: #ff4d4d;" aria-hidden="true">cancel</span>
-                                <span style="color: #ff4d4d; font-weight: 700; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em;">VAR CHALLENGE FAILED</span>
+                                <span style="color: #ff4d4d; font-weight: 700; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em;">${varT('var_challenge_failed', 'VAR CHALLENGE FAILED')}</span>
                             </div>
                             <p style="margin: 0; color: #e5e2e1; font-size: 0.88rem; line-height: 1.4; font-family: system-ui, sans-serif;">
-                                ${result.reason || 'The VAR challenge failed and the decision stands.'}
+                                ${result.reason || varT('var_challenge_failed_default', 'The VAR challenge failed and the decision stands.')}
                             </p>
                         </div>
                     `;
                 }
 
                 if (dismissBtn) {
-                    dismissBtn.textContent = 'CLOSE';
+                    dismissBtn.textContent = varT('var_close_btn', 'CLOSE');
                     dismissBtn.style.background = '#222';
                     dismissBtn.style.color = '#fff';
                     dismissBtn.style.border = '1px solid rgba(255,255,255,0.15)';
@@ -2796,7 +2814,7 @@
 
                 if (opts.onVarRejected) opts.onVarRejected(result);
 
-                const rejectedReason = result.reason || (isEsVar ? 'La apelación al VAR fue rechazada y se mantiene la decisión.' : 'The VAR challenge failed and the decision stands.');
+                const rejectedReason = result.reason || varT('var_challenge_failed_default', 'The VAR challenge failed and the decision stands.');
                 const rejectedAnnouncement = (typeof FootyI18n !== 'undefined' && FootyI18n.t)
                     ? FootyI18n.t('a11y_var_rejected', { reason: rejectedReason })
                     : (isEsVar ? `VAR confirma: se mantiene la decisión. ${rejectedReason}` : `VAR confirmed: decision stands. ${rejectedReason}`);
@@ -3101,9 +3119,16 @@
             const btn = document.createElement('button');
             btn.type = 'button';
             btn.className = 'fa-wrong-var-btn';
-            btn.textContent = isEs ? 'Revisar VAR' : 'Check VAR';
+            btn.textContent = typeof FootyI18n !== 'undefined' && FootyI18n.t
+                ? FootyI18n.t('var_check_btn', 'Check VAR')
+                : (isEs ? 'Revisar VAR' : 'Check VAR');
             if (typeof btn.setAttribute === 'function') {
-                btn.setAttribute('aria-label', isEs ? `Revisar VAR para ${appealOpts.guess}` : `Check VAR for ${appealOpts.guess}`);
+                btn.setAttribute(
+                    'aria-label',
+                    typeof FootyI18n !== 'undefined' && FootyI18n.t
+                        ? FootyI18n.t('var_check_for_aria', { guess: appealOpts.guess })
+                        : (isEs ? `Revisar VAR para ${appealOpts.guess}` : `Check VAR for ${appealOpts.guess}`)
+                );
             }
             if (typeof btn.addEventListener === 'function') {
                 btn.addEventListener('click', (e) => {
@@ -4084,6 +4109,15 @@
     function showIOSInstallSheet() {
         if (document.getElementById('fa-pwa-ios-modal')) return;
 
+        const pwaT = (key, paramsOrFallback, fallbackStr) => {
+            if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function') {
+                return FootyI18n.t(key, paramsOrFallback);
+            }
+            if (typeof fallbackStr === 'string') return fallbackStr;
+            return typeof paramsOrFallback === 'string' ? paramsOrFallback : key;
+        };
+        const shareIconHtml = '<span class="material-symbols-outlined" style="font-size:16px; vertical-align:middle; color:#39ff14;" aria-hidden="true">ios_share</span>';
+
         const overlay = document.createElement('div');
         overlay.id = 'fa-pwa-ios-modal';
         overlay.className = 'fa-pwa-ios-modal-overlay';
@@ -4092,25 +4126,25 @@
                 <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
                     <div style="display:flex; align-items:center; gap:10px;">
                         <span class="material-symbols-outlined" style="color:#39ff14; font-size:24px;" aria-hidden="true">install_mobile</span>
-                        <h3 id="fa-pwa-ios-title" style="font-family:'Space Grotesk',system-ui,sans-serif; font-size:1.1rem; font-weight:700; margin:0;">Install Playmaker</h3>
+                        <h3 id="fa-pwa-ios-title" style="font-family:'Space Grotesk',system-ui,sans-serif; font-size:1.1rem; font-weight:700; margin:0;">${pwaT('pwa_ios_title', 'Install Playmaker')}</h3>
                     </div>
-                    <button id="fa-pwa-ios-close" type="button" class="fa-pwa-btn-close" aria-label="${typeof FootyI18n !== 'undefined' ? FootyI18n.t('pwa_close_label', 'Close') : 'Close'}">
+                    <button id="fa-pwa-ios-close" type="button" class="fa-pwa-btn-close" aria-label="${pwaT('pwa_close_label', 'Close')}">
                         <span class="material-symbols-outlined" aria-hidden="true">close</span>
                     </button>
                 </div>
                 <p style="font-size:0.85rem; color:rgba(255,255,255,0.7); margin-bottom:16px;">
-                    Install this app on your iPhone or iPad for the best fullscreen arcade experience:
+                    ${pwaT('pwa_ios_desc', 'Install this app on your iPhone or iPad for the best fullscreen arcade experience:')}
                 </p>
                 <div class="fa-pwa-ios-step">
                     <span class="fa-pwa-ios-step-num">1</span>
-                    <span>Tap the <strong>Share</strong> button <span class="material-symbols-outlined" style="font-size:16px; vertical-align:middle; color:#39ff14;" aria-hidden="true">ios_share</span> in Safari's toolbar</span>
+                    <span>${pwaT('pwa_ios_step1_pre', 'Tap the')} <strong>${pwaT('pwa_ios_step1_share', 'Share')}</strong> ${pwaT('pwa_ios_step1_post', { icon: shareIconHtml }, `button ${shareIconHtml} in Safari's toolbar`)}</span>
                 </div>
                 <div class="fa-pwa-ios-step">
                     <span class="fa-pwa-ios-step-num">2</span>
-                    <span>Scroll down and tap <strong>Add to Home Screen</strong> <span class="material-symbols-outlined" style="font-size:16px; vertical-align:middle; color:#39ff14;" aria-hidden="true">add_box</span></span>
+                    <span>${pwaT('pwa_ios_step2_pre', 'Scroll down and tap')} <strong>${pwaT('pwa_ios_step2_add', 'Add to Home Screen')}</strong> <span class="material-symbols-outlined" style="font-size:16px; vertical-align:middle; color:#39ff14;" aria-hidden="true">add_box</span></span>
                 </div>
                 <button id="fa-pwa-ios-done" type="button" class="fa-pwa-btn-install" style="width:100%; justify-content:center; margin-top:16px; padding:12px;">
-                    Got It!
+                    ${pwaT('pwa_ios_done', 'Got It!')}
                 </button>
             </div>
         `;
@@ -4145,28 +4179,32 @@
             return;
         }
 
-        const isGamesSubdir = window.location.pathname.includes('/games/');
-        const iconPath = isGamesSubdir ? '../assets/favicon.png' : 'assets/favicon.png';
+        const pwaT = (key, fallback) =>
+            (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function')
+                ? FootyI18n.t(key, fallback)
+                : fallback;
+
+        const iconPath = '/assets/favicon.png';
 
         const wrap = document.createElement('div');
         wrap.id = 'fa-pwa-banner-wrap';
         wrap.className = 'fa-pwa-banner-wrap';
         wrap.innerHTML = `
             <div class="fa-pwa-banner">
-                <img src="${iconPath}" alt="${typeof FootyI18n !== 'undefined' ? FootyI18n.t('pwa_icon_alt', 'Playmaker Icon') : 'Playmaker Icon'}" class="fa-pwa-icon" onerror="this.src='https://playmaker.best/assets/favicon.png'" />
+                <img src="${iconPath}" alt="${pwaT('pwa_icon_alt', 'Playmaker Icon')}" class="fa-pwa-icon" onerror="this.src='https://playmaker.best/assets/favicon.png'" />
                 <div class="fa-pwa-content">
                     <div class="fa-pwa-title">
-                        Playmaker <span class="fa-pwa-badge">App</span>
+                        Playmaker <span class="fa-pwa-badge">${pwaT('pwa_badge_app', 'App')}</span>
                     </div>
                     <div class="fa-pwa-desc">
-                        Install for instant daily quizzes & streak tracking!
+                        ${pwaT('pwa_banner_desc', 'Install for instant daily quizzes & streak tracking!')}
                     </div>
                 </div>
                 <div class="fa-pwa-actions">
-                    <button id="fa-pwa-btn-install" class="fa-pwa-btn-install" aria-label="${typeof FootyI18n !== 'undefined' ? FootyI18n.t('pwa_install_label', 'Install App') : 'Install App'}">
-                        <span class="material-symbols-outlined" style="font-size:16px;" aria-hidden="true">download</span> Install
+                    <button id="fa-pwa-btn-install" class="fa-pwa-btn-install" aria-label="${pwaT('pwa_install_label', 'Install App')}">
+                        <span class="material-symbols-outlined" style="font-size:16px;" aria-hidden="true">download</span> ${pwaT('pwa_install_btn', 'Install')}
                     </button>
-                    <button id="fa-pwa-btn-close" class="fa-pwa-btn-close" aria-label="${typeof FootyI18n !== 'undefined' ? FootyI18n.t('pwa_dismiss_label', 'Dismiss banner') : 'Dismiss banner'}">
+                    <button id="fa-pwa-btn-close" class="fa-pwa-btn-close" aria-label="${pwaT('pwa_dismiss_label', 'Dismiss banner')}">
                         <span class="material-symbols-outlined" style="font-size:18px;" aria-hidden="true">close</span>
                     </button>
                 </div>
@@ -4194,7 +4232,7 @@
                     showIOSInstallSheet();
                 } else {
                     // Fallback guidance for desktop / general browsers without prompt
-                    toast('Tap your browser settings menu (⋮) and select "Install App" or "Add to Home Screen".');
+                    toast(pwaT('pwa_fallback_guidance', 'Tap your browser settings menu (⋮) and select "Install App" or "Add to Home Screen".'));
                     dismissPWAPrompt();
                 }
             });
@@ -4211,7 +4249,7 @@
         // Register Service Worker
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
-                const swUrl = window.location.pathname.includes('/games/') ? '../sw.js' : './sw.js';
+                const swUrl = '/sw.js';
                 navigator.serviceWorker.register(swUrl).catch((err) => {
                     console.debug('[FootyUI] SW registration note:', err);
                 });

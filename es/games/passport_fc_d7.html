@@ -942,7 +942,7 @@
                 if (gameOver) return;
                 FootyUI.confirm({
                     title: '¿RENDIRSE?',
-                    message: 'Are you sure you want to give up? The full ladder answers will be revealed.',
+                    message: '¿Estás seguro de que quieres rendirte? Se revelarán todas las respuestas del pasaporte.',
                     confirmText: 'RENDIRSE',
                     cancelText: 'SEGUIR JUGANDO',
                     onConfirm: () => {
@@ -1409,10 +1409,10 @@
             if (gameOver) return;
 
             FootyUI.confirm({
-                title: 'SKIP THIS STAMP?',
-                message: 'Skip this nationality stamp and proceed to the next country?',
-                confirmText: 'SKIP STAMP',
-                cancelText: 'KEEP TRYING',
+                title: '¿SALTAR ESTE SELLO?',
+                message: '¿Saltar este sello de nacionalidad y pasar al siguiente país?',
+                confirmText: 'SALTAR SELLO',
+                cancelText: 'SEGUIR INTENTANDO',
                 onConfirm: () => {
                     const currentStep = activeGameData.steps[activeStepIndex];
                     const currentScore = stepRecords.filter(r => r && r.won).length;
@@ -1477,7 +1477,7 @@
             const grid = generateEmojiGrid(won, score, total);
             const remainingLives = livesCtrl.get();
             const hearts = '❤️'.repeat(Math.max(0, remainingLives)) + '🖤'.repeat(Math.max(0, INITIAL_LIVES - remainingLives));
-            return `PASSPORT FC #${puzzleNum} ✈️\nAnchor: ${activeGameData.club}\n${grid}\nScore: ${score}/${total} • ${hearts}\nhttps://playmaker.best/games/passport_fc.html`;
+            return `PASAPORTE FC #${puzzleNum} ✈️\nClub: ${activeGameData.club}\n${grid}\nPuntuación: ${score}/${total} • ${hearts}\nhttps://playmaker.best/es/games/passport_fc.html`;
         }
 
         function endGame(won) {

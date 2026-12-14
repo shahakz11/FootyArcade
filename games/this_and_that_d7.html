@@ -689,7 +689,9 @@
                 labelFn: p => p.Name,
                 badgeFn: p => {
                     if (!p || (p.Name && /\(all\)$/i.test(p.Name))) return '';
-                    return `${p.Nationality || ''}${p.Position ? ' · ' + p.Position : ''}`;
+                    const nat = (typeof FootyI18n !== 'undefined' && FootyI18n.translateNationality) ? FootyI18n.translateNationality(p.Nationality || '') : (p.Nationality || '');
+                    const pos = (typeof FootyI18n !== 'undefined' && FootyI18n.translatePosition) ? FootyI18n.translatePosition(p.Position || '') : (p.Position || '');
+                    return `${nat}${pos ? ' · ' + pos : ''}`;
                 }
             });
 
@@ -784,10 +786,10 @@
 
         function initUI() {
             // Puzzle number & dates
-            document.getElementById('puzzle-date-display').textContent = `PUZZLE #${puzzleNum}${isBackInTime ? ' — PAST' : ''}`;
+            const isEs = isSpanish();
+            document.getElementById('puzzle-date-display').textContent = `PUZZLE #${puzzleNum}${isBackInTime ? (isEs ? ' — ANTERIOR' : ' — PAST') : ''}`;
             
             // Dual Statements
-            const isEs = isSpanish();
             const stmtA = isEs ? (puzzleData.statement_a_es || puzzleData.statement_a) : puzzleData.statement_a;
             const stmtB = isEs ? (puzzleData.statement_b_es || puzzleData.statement_b) : puzzleData.statement_b;
             
@@ -857,15 +859,18 @@
                 }
             }
 
+            const displayNat = (typeof FootyI18n !== 'undefined' && FootyI18n.translateNationality) ? FootyI18n.translateNationality(nat) : nat;
+            const displayPos = (typeof FootyI18n !== 'undefined' && FootyI18n.translatePosition) ? FootyI18n.translatePosition(pos) : pos;
+
             const metaEl = document.getElementById(`card-meta-${index}`);
             if (metaEl) {
-                metaEl.textContent = `💡 ${nat}${pos ? ' · ' + pos : ''}`;
+                metaEl.textContent = `💡 ${displayNat}${displayPos ? ' · ' + displayPos : ''}`;
                 metaEl.classList.remove('hidden');
             }
 
             if (!silent) {
                 const isEs = isSpanish();
-                FootyUI.toast(isEs ? `Pista #${index + 1}: ${nat} · ${pos}` : `Hint #${index + 1}: ${nat} · ${pos}`, 'info');
+                FootyUI.toast(isEs ? `Pista #${index + 1}: ${displayNat} · ${displayPos}` : `Hint #${index + 1}: ${displayNat} · ${displayPos}`, 'info');
                 if (typeof FootyUI.trackHint === 'function') {
                     FootyUI.trackHint({ gameId: GAME_ID, puzzleNum, index, player: name });
                 }
@@ -1124,7 +1129,9 @@
             }
 
             if (nat || pos) {
-                metaEl.textContent = `${nat}${pos ? ' · ' + pos : ''}`;
+                const displayNat = (typeof FootyI18n !== 'undefined' && FootyI18n.translateNationality) ? FootyI18n.translateNationality(nat) : nat;
+                const displayPos = (typeof FootyI18n !== 'undefined' && FootyI18n.translatePosition) ? FootyI18n.translatePosition(pos) : pos;
+                metaEl.textContent = `${displayNat}${displayPos ? ' · ' + displayPos : ''}`;
                 metaEl.classList.remove('hidden');
             }
 

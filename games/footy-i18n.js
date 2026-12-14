@@ -187,6 +187,57 @@
             a11y_var_rejected: 'VAR confirmed: decision stands. {reason}',
             a11y_var_error: 'VAR unavailable. {reason}',
             a11y_modal_score: 'Final score {score} out of {maxScore}.',
+
+            // VAR Review Modal & Feedback
+            var_check_btn: 'Check VAR',
+            var_check_for_aria: 'Check VAR for {guess}',
+            var_left_badge: '{count} left',
+            var_in_review_badge: '1 in review',
+            var_already_reviewed: '"{guess}" was already reviewed by VAR!',
+            var_no_checks_left: 'No VAR checks remaining for this match!',
+            var_official_review: 'OFFICIAL VAR REVIEW',
+            var_check_in_progress: 'VAR CHECK IN PROGRESS',
+            var_appealing: 'Appealing:',
+            var_room_live: 'VAR ROOM / LIVE',
+            var_loading_replay: 'LOADING REPLAY...',
+            var_status_connecting: 'CONNECTING TO MATCH OFFICIALS...',
+            var_status_analyzing: 'ANALYZING MULTI-ANGLE REPLAY...',
+            var_status_archive: 'REVIEWING OFFICIAL COMPETITION ARCHIVE...',
+            var_status_pending: 'DECISION PENDING...',
+            var_continue_match: 'CONTINUE MATCH',
+            var_close_btn: 'CLOSE',
+            var_retry_btn: 'RETRY VAR',
+            var_overruled_title: 'DECISION OVERRULED! ⚽',
+            var_appeal_upheld: 'APPEAL UPHELD — DECISION OVERRULED',
+            var_criteria_met: 'Criteria met according to official records.',
+            var_token_refunded: '✓ TOKEN REFUNDED (1 VAR AVAILABLE • {used}/{max} USED)',
+            var_max_reviews_reached: '✓ MAX 3 VAR REVIEWS REACHED (0 LEFT)',
+            var_unavailable_title: 'VAR UNAVAILABLE',
+            var_paused_replay: 'PAUSED • REPLAY',
+            var_signal_interrupted: 'SIGNAL INTERRUPTED',
+            var_technical_error: 'TECHNICAL ERROR — TOKEN RESTORED',
+            var_token_preserved: '1 VAR TOKEN PRESERVED FOR RETRY',
+            var_invalid_response: 'VAR service returned an invalid response. Token restored for retry.',
+            var_timeout_error: 'VAR review server timed out. Token restored for retry.',
+            var_timeout_default: 'VAR review server timed out. Your token has been restored.',
+            var_connection_error: 'Unable to reach VAR review server. Please check connection. Token restored.',
+            var_decision_stands_title: 'DECISION STANDS ❌',
+            var_challenge_failed: 'VAR CHALLENGE FAILED',
+            var_challenge_failed_default: 'The VAR challenge failed and the decision stands.',
+
+            // PWA Install Banner & iOS Sheet
+            pwa_ios_title: 'Install Playmaker',
+            pwa_ios_desc: 'Install this app on your iPhone or iPad for the best fullscreen arcade experience:',
+            pwa_ios_step1_pre: 'Tap the',
+            pwa_ios_step1_share: 'Share',
+            pwa_ios_step1_post: "button {icon} in Safari's toolbar",
+            pwa_ios_step2_pre: 'Scroll down and tap',
+            pwa_ios_step2_add: 'Add to Home Screen',
+            pwa_ios_done: 'Got It!',
+            pwa_badge_app: 'App',
+            pwa_banner_desc: 'Install for instant daily quizzes & streak tracking!',
+            pwa_install_btn: 'Install',
+            pwa_fallback_guidance: 'Tap your browser settings menu (⋮) and select "Install App" or "Add to Home Screen".',
         },
         es: {
             locale_name: 'Español',
@@ -366,27 +417,70 @@
             a11y_var_rejected: 'VAR confirma: se mantiene la decisión. {reason}',
             a11y_var_error: 'VAR no disponible. {reason}',
             a11y_modal_score: 'Puntuación final {score} de {maxScore}.',
+
+            // VAR Review Modal & Feedback
+            var_check_btn: 'Revisar VAR',
+            var_check_for_aria: 'Revisar VAR para {guess}',
+            var_left_badge: '{count} disp.',
+            var_in_review_badge: '1 en revisión',
+            var_already_reviewed: '¡"{guess}" ya fue revisado por el VAR!',
+            var_no_checks_left: '¡No quedan revisiones del VAR en este partido!',
+            var_official_review: 'REVISIÓN OFICIAL DEL VAR',
+            var_check_in_progress: 'REVISIÓN DEL VAR EN CURSO',
+            var_appealing: 'Apelando:',
+            var_room_live: 'SALA VAR / EN DIRECTO',
+            var_loading_replay: 'CARGANDO REPETICIÓN...',
+            var_status_connecting: 'CONECTANDO CON LOS ÁRBITROS...',
+            var_status_analyzing: 'ANALIZANDO REPETICIÓN MULTIÁNGULO...',
+            var_status_archive: 'REVISANDO ARCHIVO OFICIAL DE COMPETICIÓN...',
+            var_status_pending: 'DECISIÓN PENDIENTE...',
+            var_continue_match: 'CONTINUAR PARTIDO',
+            var_close_btn: 'CERRAR',
+            var_retry_btn: 'REINTENTAR VAR',
+            var_overruled_title: '¡DECISIÓN CORREGIDA! ⚽',
+            var_appeal_upheld: 'APELACIÓN ACEPTADA — DECISIÓN CORREGIDA',
+            var_criteria_met: 'Criterio cumplido según los registros oficiales.',
+            var_token_refunded: '✓ FICHA DEVUELTA (1 VAR DISPONIBLE • {used}/{max} USADAS)',
+            var_max_reviews_reached: '✓ MÁXIMO DE 3 REVISIONES VAR ALCANZADO (0 DISP.)',
+            var_unavailable_title: 'VAR NO DISPONIBLE',
+            var_paused_replay: 'EN PAUSA • REPETICIÓN',
+            var_signal_interrupted: 'SEÑAL INTERRUMPIDA',
+            var_technical_error: 'ERROR TÉCNICO — FICHA RESTAURADA',
+            var_token_preserved: '1 FICHA DE VAR CONSERVADA PARA REINTENTAR',
+            var_invalid_response: 'El servicio del VAR devolvió una respuesta no válida. Ficha restaurada para reintentar.',
+            var_timeout_error: 'El servidor de revisión del VAR agotó el tiempo de espera. Ficha restaurada para reintentar.',
+            var_timeout_default: 'El servidor de revisión del VAR agotó el tiempo de espera. Tu ficha ha sido restaurada.',
+            var_connection_error: 'No se pudo conectar con el servidor del VAR. Comprueba tu conexión. Ficha restaurada.',
+            var_decision_stands_title: 'SE MANTIENE LA DECISIÓN ❌',
+            var_challenge_failed: 'APELACIÓN AL VAR RECHAZADA',
+            var_challenge_failed_default: 'La apelación al VAR fue rechazada y se mantiene la decisión.',
+
+            // PWA Install Banner & iOS Sheet
+            pwa_ios_title: 'Instalar Playmaker',
+            pwa_ios_desc: 'Instala esta app en tu iPhone o iPad para disfrutar del arcade a pantalla completa:',
+            pwa_ios_step1_pre: 'Pulsa el botón',
+            pwa_ios_step1_share: 'Compartir',
+            pwa_ios_step1_post: '{icon} en la barra de Safari',
+            pwa_ios_step2_pre: 'Desliza hacia abajo y pulsa',
+            pwa_ios_step2_add: 'Añadir a pantalla de inicio',
+            pwa_ios_done: '¡Entendido!',
+            pwa_badge_app: 'App',
+            pwa_banner_desc: '¡Instálala para jugar los retos diarios al instante y seguir tu racha!',
+            pwa_install_btn: 'Instalar',
+            pwa_fallback_guidance: 'Abre el menú del navegador (⋮) y selecciona "Instalar aplicación" o "Añadir a pantalla de inicio".',
         }
     };
 
     /**
-     * Determines current active language from path or storage.
+     * Determines current active language strictly from window.location.pathname.
      */
     function detectLang() {
         if (typeof window !== 'undefined' && window.location) {
             const path = window.location.pathname || '';
-            if (path.startsWith('/es/') || path === '/es' || path.includes('/es/games/')) {
+            if (path === '/es' || path.startsWith('/es/')) {
                 return 'es';
             }
         }
-        try {
-            if (typeof localStorage !== 'undefined') {
-                const stored = localStorage.getItem('playmaker_lang');
-                if (stored === 'es' || stored === 'en') {
-                    return stored;
-                }
-            }
-        } catch (e) {}
         return 'en';
     }
 
@@ -676,6 +770,23 @@
         'Trinidad and Tobago': 'trinitense'
     };
 
+    const ZONES_ES = {
+        'GK': 'POR',
+        'DEF': 'DEF',
+        'MID': 'MED',
+        'FWD': 'DEL'
+    };
+
+    function translateZone(zone, lang) {
+        if (!zone) return '';
+        const l = lang || getLang();
+        if (l === 'es') {
+            const key = String(zone).trim().toUpperCase();
+            return ZONES_ES[key] || zone;
+        }
+        return zone;
+    }
+
     function translatePosition(pos, lang) {
         if (!pos) return '';
         const l = lang || getLang();
@@ -748,9 +859,11 @@
         getCounterpartUrl,
         switchLanguage,
         renderLanguageSwitcher,
+        translateZone,
         translatePosition,
         translateNationality,
         translateDemonym,
+        ZONES_ES,
         POSITIONS_ES,
         NATIONALITIES_ES,
         DEMONYMS_ES,

@@ -1195,7 +1195,7 @@
             const grid = generateEmojiGrid(won, score, total);
             const remainingLives = livesCtrl.get();
             const hearts = '❤️'.repeat(Math.max(0, remainingLives)) + '🖤'.repeat(Math.max(0, INITIAL_LIVES - remainingLives));
-            return `PLAYED WITH #${puzzleNum} ⚽\n${grid} (${won ? score + '/5' : 'X/5'})\nVidas: ${hearts}\nhttps://playmaker.best/games/played_with.html`;
+            return `JUGÓ CON #${puzzleNum} ⚽\n${grid} (${won ? score + '/5' : 'X/5'})\nVidas: ${hearts}\nhttps://playmaker.best/es/games/played_with.html`;
         }
 
         function endGame(won) {

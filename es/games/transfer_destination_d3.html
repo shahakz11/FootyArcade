@@ -597,7 +597,7 @@
             if (gameOver) return;
             FootyUI.confirm({
                 title: '¿RENDIRSE?',
-                message: 'Are you sure you want to give up and reveal the full career path?',
+                message: '¿Estás seguro de que quieres rendirte y revelar toda la trayectoria?',
                 confirmText: 'RENDIRSE',
                 cancelText: 'SEGUIR JUGANDO',
                 onConfirm: () => {
@@ -618,8 +618,8 @@
         document.getElementById('reveal-btn').addEventListener('click', () => {
             if (gameOver) return;
             FootyUI.confirm({
-                title: 'REVEAL STEP?',
-                message: 'Are you sure you want to reveal the previous club for this step? It will count as unsolved/incorrect.',
+                title: '¿REVELAR PASO?',
+                message: '¿Estás seguro de que quieres revelar el club anterior de este paso? Contará como fallo.',
                 confirmText: 'REVELAR',
                 cancelText: 'CANCELAR',
                 onConfirm: () => {
