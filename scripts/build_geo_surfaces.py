@@ -589,8 +589,12 @@ def render_homepage_overview_table(games, lang="en", indent="        "):
         gid = g["id"]
         accent = g.get("accentHex", "#39ff14")
         name = g["name_es"] if is_es else g["name"]
-        obj = g["geoSummary_es"] if is_es else g["geoSummary"]
-        fmt = g["difficultyFormat_es"] if is_es else g["difficultyFormat"]
+        if is_es:
+            obj = g.get("rulesSummary_es") or g.get("geoSummary_es") or g.get("description_es", "")
+            fmt = g.get("rulesFormat_es") or g.get("difficultyFormat_es") or ""
+        else:
+            obj = g.get("rulesSummary") or g.get("geoSummary") or g.get("description", "")
+            fmt = g.get("rulesFormat") or g.get("difficultyFormat") or ""
         lives = g.get("initialLives", 5)
         rows.extend([
             "                <tr>",
@@ -709,12 +713,162 @@ def sync_homepage(games, file_path, lang="en"):
     return file_path
 
 
+def render_game_suggestions_fallback(games, current_game_id, lang="en", indent="            "):
+    """Pre-renders static fallback sibling game links inside #fa-game-suggestions for non-JS crawlers."""
+    live_games = [g for g in get_live_games(games) if g.get("id") != current_game_id]
+    is_es = lang == "es"
+    section_title = "MÁS RETOS DIARIOS" if is_es else "MORE DAILY CHALLENGES"
+    back_text = "← Volver a Playmaker" if is_es else "← Back to Playmaker"
+    home_url = "../index.html"
+
+    card_lines = []
+    for g in live_games:
+        gid = g["id"]
+        accent = g.get("accentHex", "#39ff14")
+        icon = g.get("icon", "sports_soccer")
+        title = g["name_es"] if is_es else g["name"]
+        tagline = (
+            (g.get("rulesSummary_es") or g.get("geoSummary_es") or g.get("description_es", ""))
+            if is_es
+            else (g.get("rulesSummary") or g.get("geoSummary") or g.get("description", ""))
+        )
+        card_lines.extend([
+            f'        <a href="{gid}.html" class="fa-suggestion-card" data-game-id="{gid}">',
+            f'            <div class="fa-suggestion-icon-wrap" style="color: {accent}">',
+            f'                <span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">{_escape_text(icon)}</span>',
+            '            </div>',
+            '            <div class="fa-suggestion-content">',
+            '                <div class="fa-suggestion-title-row">',
+            f'                    <span class="fa-suggestion-title" style="color: {accent}">{_escape_text(title)}</span>',
+            '                </div>',
+            f'                <p class="fa-suggestion-tagline">{_escape_text(tagline)}</p>',
+            '            </div>',
+            '        </a>',
+        ])
+
+    raw = "\n".join([
+        '<section class="fa-suggestions-wrapper">',
+        '    <h3 class="fa-suggestions-header">',
+        '        <span class="material-symbols-outlined text-sm text-accent" aria-hidden="true">grid_view</span>',
+        f'        {_escape_text(section_title)}',
+        '    </h3>',
+        '    <div class="fa-suggestions-grid">',
+        *card_lines,
+        '    </div>',
+        '    <div class="fa-suggestions-back">',
+        f'        <a href="{home_url}">{_escape_text(back_text)}</a>',
+        '    </div>',
+        '</section>',
+    ])
+    return _indent_block(raw, indent)
+
+
+def render_game_footer_links(games, current_game_id, lang="en", indent="        "):
+    """Renders static sibling-mode .fa-footer-links row for a game page footer."""
+    live_games = [g for g in get_live_games(games) if g.get("id") != current_game_id]
+    is_es = lang == "es"
+    lines = ['<div class="fa-footer-links mt-2">']
+    for idx, g in enumerate(live_games):
+        gid = g["id"]
+        name = g["name_es"] if is_es else g["name"]
+        if idx > 0:
+            lines.append('    <span aria-hidden="true">·</span>')
+        lines.append(
+            f'    <a href="{gid}.html" class="hover:underline hover:text-accent transition-colors">{_escape_text(name)}</a>'
+        )
+    lines.append("</div>")
+    return _indent_block("\n".join(lines), indent)
+
+
+def inject_game_static_links(html_content, games, current_game_id, lang="en"):
+    """Injects static sibling cross-game links into #fa-game-suggestions and <footer>."""
+    if not games or not current_game_id:
+        return html_content
+
+    suggestions_html = render_game_suggestions_fallback(
+        games, current_game_id, lang=lang, indent="                "
+    )
+    footer_links_html = render_game_footer_links(
+        games, current_game_id, lang=lang, indent="        "
+    )
+
+    updated, matched_sugg = _replace_between_markers(
+        html_content,
+        "<!-- GEO:SUGGESTIONS_START -->",
+        "<!-- GEO:SUGGESTIONS_END -->",
+        suggestions_html,
+    )
+    if not matched_sugg:
+        # Fallback if a template has an unmarked empty #fa-game-suggestions div
+        updated = re.sub(
+            r'(<div\s+id="fa-game-suggestions"[^>]*>)[\s\S]*?(</div>)',
+            lambda m: (
+                f"{m.group(1)}\n"
+                f"            <!-- GEO:SUGGESTIONS_START -->\n"
+                f"{suggestions_html}\n"
+                f"            <!-- GEO:SUGGESTIONS_END -->\n"
+                f"            {m.group(2)}"
+            ),
+            updated,
+            count=1,
+        )
+
+    updated, matched_footer = _replace_between_markers(
+        updated,
+        "<!-- GEO:GAME_FOOTER_LINKS_START -->",
+        "<!-- GEO:GAME_FOOTER_LINKS_END -->",
+        footer_links_html,
+    )
+    if not matched_footer:
+        # Fallback: insert before closing </footer>
+        updated = re.sub(
+            r"(\s*</footer>)",
+            lambda m: (
+                f"\n        <!-- GEO:GAME_FOOTER_LINKS_START -->\n"
+                f"{footer_links_html}\n"
+                f"        <!-- GEO:GAME_FOOTER_LINKS_END -->"
+                f"{m.group(1)}"
+            ),
+            updated,
+            count=1,
+        )
+
+    return updated
+
+
+def sync_legal_footer(games, file_path):
+    """Updates the marked footer mode links block in privacy.html or terms.html."""
+    with open(file_path, "r", encoding="utf-8") as f:
+        content = f.read()
+
+    footer_html = render_homepage_footer_links(games, lang="en", indent="        ")
+    content, matched = _replace_between_markers(
+        content,
+        "<!-- GEO:LEGAL_FOOTER_LINKS_START -->",
+        "<!-- GEO:LEGAL_FOOTER_LINKS_END -->",
+        footer_html,
+    )
+    if not matched:
+        raise ValueError(
+            f"Missing GEO markers <!-- GEO:LEGAL_FOOTER_LINKS_START -->..<!-- GEO:LEGAL_FOOTER_LINKS_END --> in {file_path}"
+        )
+
+    with open(file_path, "w", encoding="utf-8") as f:
+        f.write(content)
+    return file_path
+
+
 def generate_all_geo_surfaces(games, root_dir):
-    """Regenerates llms.txt, index.html, and es/index.html deterministically from games.json."""
+    """Regenerates llms.txt, index.html, es/index.html, privacy.html, and terms.html deterministically from games.json."""
     llms_path = write_llms_txt(games, root_dir)
     en_home = sync_homepage(games, os.path.join(root_dir, "index.html"), lang="en")
     es_home = sync_homepage(games, os.path.join(root_dir, "es", "index.html"), lang="es")
-    return {"llms": llms_path, "en_home": en_home, "es_home": es_home}
+    outputs = {"llms": llms_path, "en_home": en_home, "es_home": es_home}
+    for legal_name in ("privacy.html", "terms.html"):
+        legal_path = os.path.join(root_dir, legal_name)
+        if os.path.exists(legal_path):
+            outputs[legal_name] = sync_legal_footer(games, legal_path)
+    return outputs
 
 
 def main():
