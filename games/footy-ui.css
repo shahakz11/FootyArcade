@@ -1397,6 +1397,89 @@ textarea.fa-feedback-input:focus-visible,
     }
 }
 
+/* ── Outcome Status Badges (WCAG 2.2 SC 1.4.1 / G14 / G182 / G205) ── */
+.fa-outcome-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 3px 10px;
+    border-radius: 9999px;
+    border: 1px solid transparent;
+    font-family: 'Space Grotesk', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.65rem;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    vertical-align: middle;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.fa-outcome-badge__icon {
+    font-size: 13px !important;
+    line-height: 1 !important;
+    flex-shrink: 0;
+}
+
+.fa-outcome-badge__label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.fa-outcome-badge--solved {
+    background: rgba(34, 197, 94, 0.16);
+    border-color: rgba(52, 211, 153, 0.45);
+    color: #6ee7b7;
+}
+
+.fa-outcome-badge--revealed {
+    background: rgba(244, 63, 94, 0.15);
+    border-color: rgba(251, 113, 133, 0.45);
+    color: #fda4af;
+}
+
+.fa-outcome-badge--missed {
+    background: rgba(239, 68, 68, 0.16);
+    border-color: rgba(248, 113, 113, 0.48);
+    color: #fca5a5;
+}
+
+.fa-outcome-badge--compact {
+    padding: 1.5px 5px;
+    gap: 2.5px;
+    font-size: 0.525rem;
+    letter-spacing: 0.03em;
+}
+
+.fa-outcome-badge--compact .fa-outcome-badge__icon {
+    font-size: 10.5px !important;
+}
+
+@media (min-width: 640px) {
+    .fa-outcome-badge--compact {
+        padding: 2px 7px;
+        gap: 3px;
+        font-size: 0.575rem;
+        letter-spacing: 0.04em;
+    }
+
+    .fa-outcome-badge--compact .fa-outcome-badge__icon {
+        font-size: 11.5px !important;
+    }
+}
+
+@media (forced-colors: active) {
+    .fa-outcome-badge {
+        border: 1px solid CanvasText;
+        background: Canvas;
+        color: CanvasText;
+        forced-color-adjust: auto;
+    }
+}
+
 /* ── Shared Leaderboard Table Reflow (WCAG 2.2 SC 1.4.10 / C32) ── */
 .fa-leaderboard-table button:focus-visible {
     outline: 2px solid rgb(var(--fa-accent-rgb, 0, 240, 255));
@@ -1443,9 +1526,20 @@ textarea.fa-feedback-input:focus-visible,
 
     .fa-leaderboard-table th:last-child,
     .fa-leaderboard-table td:last-child {
-        width: 66px;
+        width: 88px;
         padding-left: 4px;
         padding-right: 6px;
+    }
+
+    .fa-leaderboard-table .fa-outcome-badge {
+        padding: 2px 5px;
+        gap: 2.5px;
+        font-size: 0.55rem;
+        letter-spacing: 0.03em;
+    }
+
+    .fa-leaderboard-table .fa-outcome-badge__icon {
+        font-size: 11px !important;
     }
 
     .fa-leaderboard-table .redacted-box {

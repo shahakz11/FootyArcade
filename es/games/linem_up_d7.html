@@ -74,7 +74,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
     
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../../games/footy-ui.css?v=9"/>
+    <link rel="stylesheet" href="../../games/footy-ui.css?v=10"/>
 
     <script id="tailwind-config">
         tailwind.config = {
@@ -587,8 +587,8 @@
     <!-- Shared Static Libraries -->
     <script src="../../games/footy-clubs.js?v=7"></script>
     <script src="../../games/footy-players.js?v=7"></script>
-    <script src="../../games/footy-i18n.js?v=7"></script>
-    <script src="../../games/footy-ui.js?v=8"></script>
+    <script src="../../games/footy-i18n.js?v=8"></script>
+    <script src="../../games/footy-ui.js?v=9"></script>
 
     
     <script id="daily-game-data">
@@ -1127,6 +1127,10 @@
                         : 'bg-surface-container-high border border-white/10'
                 }`;
 
+                const solvedOutcomeBadge = isFound && FootyUI.renderOutcomeBadge
+                    ? `<div class="mt-0.5 flex justify-center">${FootyUI.renderOutcomeBadge('solved', { compact: true })}</div>`
+                    : '';
+
                 card.innerHTML = `
                     <div class="flex items-center justify-between text-[8px] sm:text-[10px] font-mono text-on-surface-variant mb-0.5">
                         <span class="px-1 py-0.2 rounded ${isFound ? 'bg-correct/20 text-correct font-bold' : 'bg-white/5 text-white/70'}">${p.zone}</span>
@@ -1143,6 +1147,7 @@
                     <div class="text-[8px] sm:text-[10px] font-mono text-on-surface-variant truncate">
                         ${p.flag || ''} ${p.nationality || ''}
                     </div>
+                    ${solvedOutcomeBadge}
                 `;
             }
 
@@ -1380,6 +1385,9 @@
             [...allHome, ...allAway].forEach(p => {
                 if (p.is_hidden && !foundPlayerIds.has(p.player_id)) {
                     const slot = document.querySelector(`[data-player-id="${p.player_id}"]`);
+                    const missedOutcomeBadge = FootyUI.renderOutcomeBadge
+                        ? `<div class="mt-0.5 flex justify-center">${FootyUI.renderOutcomeBadge('missed', { compact: true })}</div>`
+                        : '';
                     if (slot) {
                         slot.className = 'flex-1 min-w-0 max-w-[130px] rounded-lg sm:rounded-xl p-1 sm:p-2 text-center transition-all bg-error/15 border-2 border-error/70 slot-missed-glow flex flex-col justify-between';
                         slot.innerHTML = `
@@ -1395,6 +1403,7 @@
                             <div class="text-[8px] sm:text-[10px] font-mono text-error/80 truncate">
                                 ${p.flag || ''} ${p.nationality || ''}
                             </div>
+                            ${missedOutcomeBadge}
                         `;
                     }
                 }
