@@ -1,0 +1,2339 @@
+#!/usr/bin/env python3
+"""
+scripts/build_content_hubs.py — Bilingual League Hubs & Evergreen Guides Generator
+==================================================================================
+Deterministically builds 12 static HTML pages directly from Playmaker's verified
+Transfermarkt datasets and games.json:
+
+  English League Hubs:
+    - leagues/premier-league/index.html
+    - leagues/la-liga/index.html
+    - leagues/champions-league/index.html
+    - leagues/serie-a/index.html
+
+  Spanish League Hubs:
+    - es/ligas/premier-league/index.html
+    - es/ligas/la-liga/index.html
+    - es/ligas/champions-league/index.html
+    - es/ligas/serie-a/index.html
+
+  Evergreen Bilingual Guides:
+    - guides/football-wordle-games/index.html
+    - guides/how-to-play/index.html
+    - es/guias/juegos-wordle-futbol/index.html
+    - es/guias/como-jugar/index.html
+"""
+
+import csv
+import html as html_lib
+import json
+import os
+from collections import defaultdict
+
+SITE_URL = "https://playmaker.best"
+LOGO_URL = f"{SITE_URL}/assets/logo.png"
+SOCIAL_IMAGE_URL = f"{SITE_URL}/assets/social_share.png"
+ASSET_VERSION = "12"
+DATE_PUBLISHED = "2026-06-01"
+DATE_MODIFIED = "2026-12-14"
+
+MATERIAL_SYMBOLS_HREF = (
+    "https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:"
+    "wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,"
+    "arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,"
+    "chevron_right,close,cookie,dangerous,download,emoji_events,expand_more,"
+    "fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,"
+    "history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,"
+    "lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,"
+    "person_search,public,radio_button_checked,rate_review,rotate_right,rule,"
+    "schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,"
+    "sync,timelapse,tips_and_updates,visibility,warning&display=swap"
+)
+
+LEAGUE_CONFIGS = [
+    {
+        "slug": "premier-league",
+        "en_path": "/leagues/premier-league/",
+        "es_path": "/es/ligas/premier-league/",
+        "scorers_prefix": "Premier League",
+        "linem_up_comp": "premier-league",
+        "transfer_clubs": [
+            "Liverpool",
+            "Chelsea",
+            "Manchester City",
+            "Arsenal",
+            "Manchester United",
+            "Tottenham Hotspur",
+        ],
+        "name_en": "Premier League",
+        "name_es": "Premier League",
+        "award_en": "Golden Boot",
+        "award_es": "Bota de Oro",
+        "title_en": "Premier League Trivia Games & Daily Soccer Quizzes | Playmaker",
+        "title_es": "Juegos de Trivia de la Premier League Gratis | Playmaker",
+        "desc_en": (
+            "Play free daily Premier League football and soccer trivia games backed by "
+            "verified Transfermarkt records across 13 Golden Boot seasons, club record signings, "
+            "and 9 iconic starting XI lineups. Zero sign-up required."
+        ),
+        "desc_es": (
+            "Juega gratis a los mejores quizzes diarios de la Premier League con datos "
+            "verificados de Transfermarkt: 13 temporadas de máximos goleadores, fichajes récord "
+            "y 9 alineaciones históricas. Sin registro."
+        ),
+        "hero_sub_en": (
+            "Play free daily Premier League football and soccer quizzes backed by verified "
+            "Transfermarkt records. No sign-up required."
+        ),
+        "hero_sub_es": (
+            "Juega gratis a retos diarios de trivia de la Premier League respaldados por "
+            "registros verificados de Transfermarkt. Sin registro."
+        ),
+        "editorial_en": [
+            (
+                "Why Premier League Trivia Rewards Deep Squad and Transfer Memory",
+                "England's top flight has become the most global transfer market in world football, "
+                "which makes Premier League trivia uniquely demanding for daily quiz players. "
+                "Across the 13 verified Transfermarkt seasons archived in Playmaker (from 2012/13 through 2024/25), "
+                "the Golden Boot race alone spans clinical lone strikers, inverted wingers, and record-breaking "
+                "all-round forwards. In our verified dataset, {peak_scorer} holds the single-season benchmark "
+                "with {peak_goals} goals for {peak_club} in {peak_season}, while {latest_scorer} topped the "
+                "{latest_season} chart with {latest_goals} goals for {latest_club}. Remembering who finished "
+                "fourth through tenth in a given campaign—often midfielders, penalty-taking wingers, or "
+                "mid-table talismans—is where daily Top Scorers streaks are won or lost."
+            ),
+            (
+                "Record Signings, Club Ledgers, and Transfer Fee Traps",
+                "Premier League transfer records evolve almost every summer and winter window, creating "
+                "tricky traps in Top Transfers and Transfer Destination. Within Playmaker's Transfermarkt "
+                "transfer ledger (updated to June 2026 and excluding loan moves), {top_transfer_player} "
+                "headlines our tracked Premier League club signings at {top_transfer_fee} for "
+                "{top_transfer_club} ({top_transfer_year}). Big-six clubs such as Liverpool, Chelsea, "
+                "Manchester City, Arsenal, Manchester United, and Tottenham Hotspur frequently reshuffle "
+                "their all-time top-ten incoming fee tables. When playing Top Transfers, think carefully "
+                "about fees paid in Euros rather than British Pounds, because exchange rates and add-ons "
+                "can reorder closely spaced signings in the middle of the board."
+            ),
+            (
+                "Reconstructing Iconic Premier League Starting XIs",
+                "Beyond individual stats, Playmaker's Lin'em Up mode includes {linem_count} verified "
+                "Premier League classics where you reconstruct six hidden starters—three per side—using "
+                "formation slots, shirt numbers, and nationality flags. Historic high-scoring derbies "
+                "and title deciders such as {sample_match} test whether you remember the unsung full-backs "
+                "and holding midfielders who shared the pitch alongside the headline goalscorers. "
+                "When you are stuck on a hidden starter, combine the shirt number with the player's "
+                "tactical zone before spending a hint; Premier League squad numbers rarely change mid-season "
+                "and often point straight to a club's regular number 6 or number 2."
+            ),
+            (
+                "How to Master All Daily Premier League Soccer Trivia Modes",
+                "Whether you search for daily football trivia or US soccer quizzes, Playmaker lets you "
+                "launch every challenge instantly in your browser with zero account creation. Use "
+                "Top Scorers to drill Golden Boot leaderboards across 13 verified campaigns, jump into "
+                "Top Transfers to test your recall of record club fees, trace reverse-chronological "
+                "career paths in Transfer Destination, and challenge your tactical memory in Lin'em Up. "
+                "Every mode resets simultaneously at 00:00 UTC, includes a 7-day back-in-time archive, "
+                "and features a live VAR appeal button whenever you want to contest a disputed real-world "
+                "transfer or appearance record."
+            ),
+            (
+                "Using Premier League Knowledge Across Playmaker's Crossover Modes",
+                "Your Premier League trivia memory pays dividends far beyond the four headline modes on "
+                "this hub. In Passport FC, English clubs regularly appear as anchor teams where you must "
+                "unlock four progressive nationality stamps—from common footballing nations like England, "
+                "France, and Brazil down to rare one-player unicorns who made senior appearances since "
+                "1990. In Played With, five career teammates are revealed from 20th to #1 most shared "
+                "appearances, and recognizing a Premier League midfield partnership or defensive pairing "
+                "often solves the puzzle in two clues. Meanwhile, Club Connect, Player Chain, This & That, "
+                "and Anyone But all draw heavily on Premier League transfers and multi-club careers, "
+                "rewarding players who know which stars crossed rivalries between London, Manchester, "
+                "and Merseyside without losing their daily streak."
+            ),
+            (
+                "What Makes Transfermarkt Verification Essential for Daily Streaks",
+                "Disputed transfer fees, loan-to-permanent conversions, and cup-versus-league goal "
+                "counts ruin casual quiz apps. Playmaker eliminates guesswork by grounding every Premier "
+                "League table on this page in the exact Transfermarkt records updated to June 2026 that "
+                "power our daily game boards. Top Transfers excludes temporary loans, Transfer Destination "
+                "tracks permanent senior moves worth €1M or more, and Top Scorers logs official league "
+                "goals and appearances across all 13 verified seasons from 2012/13 through 2024/25. "
+                "Reviewing the verified tables above before or after your daily run sharpens your recall "
+                "of era-defining strikers, club record fees, and iconic starting lineups."
+            ),
+        ],
+        "editorial_es": [
+            (
+                "Por qué la trivia de la Premier League exige memoria de fichajes y plantillas",
+                "La máxima categoría inglesa es el mercado de traspasos más activo del fútbol mundial, "
+                "lo que convierte los quizzes de la Premier League en una prueba exigente para cualquier "
+                "aficionado. En las 13 temporadas verificadas de Transfermarkt archivadas en Playmaker "
+                "(de 2012/13 a 2024/25), la lucha por la Bota de Oro reúne a delanteros puros, extremos "
+                "goleadores y mediapuntas decisivos. En nuestra base de datos verificada, {peak_scorer} "
+                "marca el récord de una sola campaña con {peak_goals} goles para {peak_club} en "
+                "{peak_season}, mientras que {latest_scorer} lideró {latest_season} con {latest_goals} "
+                "tantos en {latest_club}. Recordar a los goleadores que terminaron entre el cuarto y el "
+                "décimo puesto suele decidir las rachas diarias en Máximos Goleadores."
+            ),
+            (
+                "Fichajes récord y trampas habituales en los traspasos ingleses",
+                "Los récords de inversión en la Premier League cambian casi en cada mercado de verano e "
+                "invierno, generando trampas constantes en Top Fichajes y Destino de Fichaje. Según los "
+                "registros de Transfermarkt incluidos en Playmaker (actualizados a junio de 2026 y sin "
+                "cesiones), {top_transfer_player} encabeza las llegadas históricas rastreadas con "
+                "{top_transfer_fee} para {top_transfer_club} ({top_transfer_year}). Clubes como Liverpool, "
+                "Chelsea, Manchester City, Arsenal, Manchester United y Tottenham Hotspur han renovado "
+                "su top 10 de fichajes con operaciones millonarias. Recuerda que los importes se muestran "
+                "en euros, un detalle clave para ordenar fichajes con cifras muy cercanas."
+            ),
+            (
+                "Reconstruye onces iniciales de partidos legendarios de la Premier League",
+                "Además de las estadísticas individuales, el modo Lin'em Up de Playmaker incluye "
+                "{linem_count} partidos clásicos verificados de la Premier League en los que debes "
+                "adivinar seis titulares ocultos (tres por equipo) usando la formación táctica, el dorsal "
+                "y la nacionalidad. Duelos inolvidables como {sample_match} ponen a prueba tu memoria "
+                "sobre los laterales y mediocentros que acompañaron a las grandes estrellas. Antes de usar "
+                "una pista, cruza siempre el dorsal con la posición en el campo: los dorsales titulares en "
+                "Inglaterra suelen mantenerse intactos durante varias temporadas."
+            ),
+            (
+                "Cómo dominar todos los retos diarios de la Premier League en Playmaker",
+                "En Playmaker puedes abrir cada juego de trivia de fútbol al instante desde el navegador "
+                "sin crear cuenta ni descargar nada. Practica los rankings de Bota de Oro en Máximos "
+                "Goleadores, comprueba cuánto recuerdas de los fichajes millonarios en Top Fichajes, "
+                "recorre trayectorias en orden cronológico inverso con Destino de Fichaje y descifra "
+                "alineaciones clásicas en Lin'em Up. Todos los retos se renuevan a las 00:00 UTC con un "
+                "archivo jugable de 7 días y botón de apelación al VAR para revisar cualquier dato."
+            ),
+            (
+                "Aprovecha tu memoria de la Premier League en los 10 modos de Playmaker",
+                "Dominar las plantillas inglesas también te da una gran ventaja en el resto de modos del "
+                "arcade diario. En Pasaporte FC, los clubes de la Premier League aparecen con frecuencia "
+                "como club ancla y te retan a conseguir cuatro sellos progresivos de nacionalidad, desde "
+                "potencias habituales hasta unicornios de un solo jugador desde 1990. En Jugó Con, cinco "
+                "compañeros revelados del 20.º al #1 con más partidos compartidos suelen delatar una "
+                "sociedad clásica de Londres, Mánchester o Liverpool. Además, Conexión de Clubes, Cadena "
+                "de Jugadores, Esto y Aquello y Cualquiera Menos combinan traspasos ingleses con otras "
+                "grandes ligas europeas."
+            ),
+            (
+                "Por qué la verificación con Transfermarkt protege tu racha diaria",
+                "Las cifras contradictorias entre cesiones, variables y goles en copas suelen arruinar "
+                "otras trivias. En Playmaker cada tabla de esta página utiliza exactamente los mismos "
+                "registros de Transfermarkt actualizados a junio de 2026 que alimentan los juegos "
+                "diarios: Top Fichajes excluye cesiones, Destino de Fichaje recoge traspasos permanentes "
+                "de €1M o más y Máximos Goleadores cubre las 13 temporadas verificadas de 2012/13 a "
+                "2024/25. Consultar estas tablas consolida tu memoria de goleadores, récords de clubes y "
+                "onces históricos."
+            ),
+        ],
+        "faqs_en": [
+            (
+                "How many Premier League seasons are covered in Playmaker's Top Scorers dataset?",
+                "Playmaker's verified Transfermarkt Top Scorers archive covers 13 complete Premier League seasons from 2012/13 through 2024/25, updated to June 2026."
+            ),
+            (
+                "How many historic Premier League matches are in Lin'em Up?",
+                "Playmaker's Lin'em Up database includes {linem_count} verified iconic Premier League matches with complete starting XIs, formations, shirt numbers, and nationalities."
+            ),
+            (
+                "Who holds the highest single-season goal tally in Playmaker's Premier League archive?",
+                "{peak_scorer} holds the highest verified single-season tally in our Premier League archive with {peak_goals} goals for {peak_club} in {peak_season}."
+            ),
+            (
+                "Do I need an account to play Premier League trivia on Playmaker?",
+                "No. Every Playmaker football and soccer trivia mode is 100% free with zero sign-up. Your daily streaks and stats are saved locally in your browser."
+            ),
+            (
+                "When do daily Premier League and global football puzzles reset?",
+                "All 10 daily Playmaker modes reset at 00:00 UTC every day and include a playable 7-day back-in-time archive."
+            ),
+        ],
+        "faqs_es": [
+            (
+                "¿Cuántas temporadas de la Premier League cubre Máximos Goleadores en Playmaker?",
+                "El archivo verificado de Transfermarkt en Playmaker cubre 13 temporadas completas de la Premier League, desde 2012/13 hasta 2024/25, actualizadas a junio de 2026."
+            ),
+            (
+                "¿Cuántos partidos históricos de la Premier League incluye Lin'em Up?",
+                "La base de datos de Lin'em Up incluye {linem_count} partidos clásicos verificados de la Premier League con onces iniciales completos, formaciones, dorsales y nacionalidades."
+            ),
+            (
+                "¿Quién tiene el récord de goles en una temporada en el archivo de Premier League?",
+                "{peak_scorer} posee la mejor marca verificada de una temporada en nuestro archivo con {peak_goals} goles para {peak_club} en {peak_season}."
+            ),
+            (
+                "¿Necesito registrarme para jugar a la trivia de la Premier League?",
+                "No. Todos los modos de Playmaker son 100% gratuitos y sin registro; tus rachas y estadísticas se guardan localmente en tu navegador."
+            ),
+            (
+                "¿A qué hora se actualizan los retos diarios de Playmaker?",
+                "Los 10 modos diarios de Playmaker se renuevan cada día a las 00:00 UTC e incluyen un archivo jugable de los últimos 7 días."
+            ),
+        ],
+    },
+    {
+        "slug": "la-liga",
+        "en_path": "/leagues/la-liga/",
+        "es_path": "/es/ligas/la-liga/",
+        "scorers_prefix": "La Liga",
+        "linem_up_comp": "laliga",
+        "transfer_clubs": [
+            "Barcelona",
+            "Real Madrid",
+            "Atletico Madrid",
+            "Valencia",
+            "Sevilla",
+        ],
+        "name_en": "La Liga",
+        "name_es": "La Liga",
+        "award_en": "Pichichi Trophy",
+        "award_es": "Trofeo Pichichi",
+        "title_en": "La Liga Trivia Games & Daily Spanish Football Quizzes | Playmaker",
+        "title_es": "Juegos de Trivia de La Liga y Quizzes de Fútbol Español | Playmaker",
+        "desc_en": (
+            "Play free daily La Liga football and soccer trivia games powered by verified "
+            "Transfermarkt records across 13 Pichichi seasons, record signings for Real Madrid "
+            "and Barcelona, and 5 historic El Clásico lineups."
+        ),
+        "desc_es": (
+            "Juega gratis a los mejores quizzes diarios de La Liga con datos verificados de "
+            "Transfermarkt: 13 temporadas del Trofeo Pichichi, fichajes récord de Real Madrid, "
+            "Barcelona y Atlético, y 5 alineaciones legendarias."
+        ),
+        "hero_sub_en": (
+            "Play free daily La Liga football and soccer quizzes backed by verified Transfermarkt "
+            "records across Spain's top flight. No sign-up required."
+        ),
+        "hero_sub_es": (
+            "Juega gratis a los retos diarios de trivia de La Liga respaldados por registros "
+            "verificados de Transfermarkt. Sin registro."
+        ),
+        "editorial_en": [
+            (
+                "The Golden Era of La Liga Goalscorers in Daily Trivia",
+                "Few competitions in football history have produced scoring totals as extraordinary as "
+                "Spain's Primera División. Across the 13 verified Transfermarkt seasons stored in "
+                "Playmaker (2012/13 through 2024/25), the Pichichi race captures both the peak of the "
+                "Lionel Messi and Cristiano Ronaldo era and the modern wave of lethal finishers. "
+                "In our verified dataset, {peak_scorer} sets the highest single-season mark with "
+                "{peak_goals} goals for {peak_club} in {peak_season}, while {latest_scorer} claimed "
+                "the {latest_season} scoring crown with {latest_goals} goals for {latest_club}. "
+                "Cracking a La Liga Top Scorers board means looking beyond the Bernabéu and Camp Nou "
+                "to remember prolific forwards from Atlético de Madrid, Sevilla, Valencia, Athletic "
+                "Bilbao, Villarreal, Real Sociedad, and Girona."
+            ),
+            (
+                "La Liga's Mega-Transfers and Historic Club Records",
+                "Spanish giants helped define the modern transfer market, producing several of the "
+                "largest permanent fees ever recorded on Transfermarkt. In Playmaker's verified "
+                "transfer ledger (updated to June 2026, excluding loans), {top_transfer_player} leads "
+                "our tracked La Liga club signings at {top_transfer_fee} for {top_transfer_club} "
+                "({top_transfer_year}), alongside blockbuster arrivals at Real Madrid, Atlético de "
+                "Madrid, Valencia, and Sevilla. Because La Liga clubs also sell smartly and recruit "
+                "heavily from South America and Ligue 1, modes like Top Transfers and Transfer "
+                "Destination reward fans who can separate permanent fees from loan-with-option deals "
+                "and recall exact arrival years."
+            ),
+            (
+                "El Clásico Starting XIs and Tactical Memory in Lin'em Up",
+                "Playmaker's Lin'em Up lineup database features {linem_count} verified La Liga "
+                "showdowns—anchored by unforgettable El Clásico fixtures such as {sample_match}. "
+                "Each match challenges you to identify six hidden starters across both teams using "
+                "tactical positions, shirt numbers, and national flags. In Spanish football, squad "
+                "numbers 1 through 25 are strictly assigned to registered first-team players, which "
+                "gives savvy quiz players a huge deductive edge when narrowing down goalkeepers, "
+                "centre-backs, and midfield pivots."
+            ),
+            (
+                "Play Free Daily La Liga Soccer Trivia with Zero Sign-Up",
+                "Every La Liga challenge inside Playmaker runs directly in your browser with no "
+                "account wall and zero downloads. Rotate between Top Scorers for Pichichi leaderboards, "
+                "Top Transfers for club-record signings, Transfer Destination for reverse-chronological "
+                "career paths, and Lin'em Up for historic Spanish starting XIs. All 10 Playmaker modes "
+                "reset at 00:00 UTC daily, keep a 7-day archive, and include automated VAR appeals "
+                "to verify any contested appearance or transfer."
+            ),
+            (
+                "How La Liga Squad History Unlocks Playmaker's Deduction & Crossover Modes",
+                "Knowing Spanish football inside out helps across every daily puzzle in the arcade. "
+                "In Passport FC, Real Madrid, Barcelona, Atlético de Madrid, and Sevilla regularly test "
+                "your recall of rare international nationalities who played senior matches since 1990. "
+                "In Played With, spotting long-running Spanish league partnerships—whether a central "
+                "midfield trio or an iconic full-back and winger flank—lets you identify the mystery "
+                "player on clue one or two. In This & That and Anyone But, dual-club intersections "
+                "involving Spanish and English or Italian giants reward players who track career moves "
+                "across borders without risking precious lives."
+            ),
+            (
+                "Verified Transfermarkt Grounding Across 13 La Liga Seasons",
+                "Every single Pichichi goal count, permanent transfer fee, and starting XI on this hub "
+                "is pulled directly from Playmaker's Transfermarkt datasets updated to June 2026. "
+                "Because Top Transfers excludes loans and Transfer Destination focuses exclusively on "
+                "permanent senior transfers worth €1M or more, there is never ambiguity about youth "
+                "loans or short-term swaps. Use the verified tables above to sharpen your recall of "
+                "Spanish football's greatest goalscoring campaigns, record club signings, and classic "
+                "El Clásico lineups before launching today's live challenge."
+            ),
+        ],
+        "editorial_es": [
+            (
+                "La era dorada de los goleadores de La Liga en la trivia diaria",
+                "Pocas competiciones en la historia del fútbol han registrado cifras goleadoras tan "
+                "impresionantes como la Primera División española. En las 13 temporadas verificadas de "
+                "Transfermarkt presentes en Playmaker (de 2012/13 a 2024/25), la lucha por el Trofeo "
+                "Pichichi abarca desde el dominio histórico de Lionel Messi y Cristiano Ronaldo hasta "
+                "la nueva generación de artilleros. En nuestros datos verificados, {peak_scorer} firma "
+                "el techo goleador de una campaña con {peak_goals} tantos para {peak_club} en "
+                "{peak_season}, mientras que {latest_scorer} lideró {latest_season} con {latest_goals} "
+                "goles en {latest_club}. Completar un tablero de Máximos Goleadores exige recordar "
+                "también a los delanteros decisivos de Atlético de Madrid, Sevilla, Valencia, Athletic "
+                "Club, Villarreal, Real Sociedad y Girona."
+            ),
+            (
+                "Fichajes millonarios y récords históricos de los clubes españoles",
+                "Los grandes clubes españoles han marcado el ritmo del mercado europeo con varios de "
+                "los traspasos más altos registrados en Transfermarkt. En el archivo verificado de "
+                "Playmaker (actualizado a junio de 2026 y sin cesiones), {top_transfer_player} encabeza "
+                "los fichajes rastreados en La Liga con {top_transfer_fee} para {top_transfer_club} "
+                "({top_transfer_year}), junto a contrataciones icónicas de Real Madrid, Atlético de "
+                "Madrid, Valencia y Sevilla. Tanto en Top Fichajes como en Destino de Fichaje, recordar "
+                "qué operaciones fueron traspasos permanentes y el año exacto de llegada marca la "
+                "diferencia."
+            ),
+            (
+                "Alineaciones de El Clásico y memoria táctica en Lin'em Up",
+                "La base de datos de Lin'em Up en Playmaker reúne {linem_count} partidos históricos "
+                "verificados de La Liga, protagonizados por ediciones memorables de El Clásico como "
+                "{sample_match}. En cada partido debes descubrir a seis titulares ocultos usando la "
+                "demarcación táctica, el dorsal y la bandera del país. Como La Liga asigna los dorsales "
+                "del 1 al 25 a la primera plantilla, combinar el número de camiseta con la posición "
+                "permite deducir con precisión centrales, laterales y mediocentros clave."
+            ),
+            (
+                "Juega gratis a la trivia diaria de La Liga sin registro",
+                "Todos los retos de La Liga en Playmaker funcionan al instante en tu navegador sin "
+                "cuentas ni descargas. Alterna entre Máximos Goleadores para repasar el Pichichi, "
+                "Top Fichajes para los récords de cada club, Destino de Fichaje para reconstruir "
+                "trayectorias en orden cronológico inverso y Lin'em Up para descifrar onces míticos. "
+                "Los 10 modos se renuevan a las 00:00 UTC con archivo de 7 días y revisión VAR."
+            ),
+            (
+                "Cómo tu memoria de La Liga te ayuda en los modos de deducción y cruce",
+                "Conocer a fondo el fútbol español impulsa tu rendimiento en todo el arcade diario. "
+                "En Pasaporte FC, Real Madrid, Barcelona, Atlético de Madrid y Sevilla ponen a prueba "
+                "tu memoria sobre nacionalidades poco comunes desde 1990 hasta alcanzar El Unicornio. "
+                "En Jugó Con, reconocer parejas históricas del vestuario te permite acertar al jugador "
+                "misterioso con apenas una o dos pistas. Mientras tanto, Esto y Aquello, Cualquiera "
+                "Menos y Cadena de Jugadores cruzan constantemente futbolistas españoles e "
+                "internacionales que pasaron por La Liga y otras grandes ligas europeas."
+            ),
+            (
+                "Datos verificados de Transfermarkt en 13 temporadas de La Liga",
+                "Cada cifra del Trofeo Pichichi, cada traspaso récord y cada once inicial mostrado en "
+                "este hub procede directamente de las bases de datos de Transfermarkt usadas por "
+                "Playmaker, actualizadas a junio de 2026. Al excluir cesiones en Top Fichajes y "
+                "filtrar traspasos permanentes de €1M+ en Destino de Fichaje, las reglas son siempre "
+                "transparentes y coherentes en cada reto diario. Además, puedes repasar las tablas de "
+                "goleadores, fichajes históricos y alineaciones verificadas antes de iniciar tu racha "
+                "para refrescar temporadas concretas, dorsales clásicos y cruces entre clubes españoles "
+                "sin depender de memorias aproximadas ni estadísticas sin contrastar."
+            ),
+        ],
+        "faqs_en": [
+            (
+                "How many La Liga seasons are in Playmaker's Top Scorers archive?",
+                "Playmaker includes 13 verified La Liga seasons from 2012/13 through 2024/25, sourced from Transfermarkt and updated to June 2026."
+            ),
+            (
+                "Which historic La Liga matches appear in Lin'em Up?",
+                "Playmaker's Lin'em Up dataset features {linem_count} verified iconic La Liga matches, including unforgettable El Clásico meetings with complete starting XI records."
+            ),
+            (
+                "Who has the highest single-season goal total in Playmaker's La Liga archive?",
+                "{peak_scorer} recorded the highest verified single-season tally in our La Liga dataset with {peak_goals} goals for {peak_club} in {peak_season}."
+            ),
+            (
+                "Are Real Madrid, Barcelona, and Atlético Madrid transfer records included?",
+                "Yes. Playmaker's verified Transfermarkt ledger tracks all-time permanent record signings for Barcelona, Real Madrid, Atlético de Madrid, Valencia, Sevilla, and many more Spanish clubs."
+            ),
+            (
+                "Is Playmaker's La Liga trivia available in both English and Spanish?",
+                "Yes. Every league hub, guide, and all 10 daily games are fully localized in English and Spanish with instant switching via the EN | ES header toggle."
+            ),
+        ],
+        "faqs_es": [
+            (
+                "¿Cuántas temporadas de La Liga están en Máximos Goleadores?",
+                "Playmaker incluye 13 temporadas verificadas de La Liga desde 2012/13 hasta 2024/25, obtenidas de Transfermarkt y actualizadas a junio de 2026."
+            ),
+            (
+                "¿Qué partidos históricos de La Liga aparecen en Lin'em Up?",
+                "La base de datos de Lin'em Up contiene {linem_count} partidos clásicos verificados de La Liga, incluyendo duelos inolvidables de El Clásico con onces completos."
+            ),
+            (
+                "¿Quién tiene el récord de goles en una temporada en el archivo de La Liga?",
+                "{peak_scorer} registra la cifra más alta de nuestra base de datos de La Liga con {peak_goals} goles para {peak_club} en {peak_season}."
+            ),
+            (
+                "¿Están incluidos los fichajes récord de Real Madrid, Barcelona y Atlético?",
+                "Sí. El registro verificado de Transfermarkt en Playmaker incluye los fichajes permanentes récord de Barcelona, Real Madrid, Atlético de Madrid, Valencia, Sevilla y otros clubes españoles."
+            ),
+            (
+                "¿Se puede jugar a la trivia de La Liga en español e inglés?",
+                "Sí. Todos los hubs de ligas, guías y los 10 modos diarios están completamente localizados en español e inglés con cambio instantáneo en la cabecera EN | ES."
+            ),
+        ],
+    },
+    {
+        "slug": "champions-league",
+        "en_path": "/leagues/champions-league/",
+        "es_path": "/es/ligas/champions-league/",
+        "scorers_prefix": "UEFA Champions League",
+        "linem_up_comp": "uefa-champions-league",
+        "transfer_clubs": [
+            "Barcelona",
+            "Liverpool",
+            "Real Madrid",
+            "Chelsea",
+            "Manchester City",
+            "Juventus",
+        ],
+        "name_en": "Champions League",
+        "name_es": "Champions League",
+        "award_en": "UCL Top Scorer",
+        "award_es": "Goleador UCL",
+        "title_en": "Champions League Trivia Games & UCL Lineup Quizzes | Playmaker",
+        "title_es": "Juegos de Trivia de la Champions League Gratis | Playmaker",
+        "desc_en": (
+            "Play free daily UEFA Champions League football and soccer trivia games backed by "
+            "verified Transfermarkt records: 13 UCL scoring seasons, 28 historic knockout and "
+            "final lineups, and European club record signings."
+        ),
+        "desc_es": (
+            "Juega gratis a los mejores quizzes diarios de la UEFA Champions League con datos "
+            "verificados de Transfermarkt: 13 temporadas de goleadores, 28 alineaciones "
+            "históricas de eliminatorias y finales, y fichajes récord europeos."
+        ),
+        "hero_sub_en": (
+            "Play free daily UEFA Champions League football and soccer quizzes backed by verified "
+            "Transfermarkt and UEFA match records. No sign-up required."
+        ),
+        "hero_sub_es": (
+            "Juega gratis a los retos diarios de trivia de la UEFA Champions League con datos "
+            "verificados de Transfermarkt y la UEFA. Sin registro."
+        ),
+        "editorial_en": [
+            (
+                "European Nights: Why Champions League Trivia Is the Ultimate Test",
+                "The UEFA Champions League brings together champions from every major European domestic "
+                "league, turning every trivia puzzle into a cross-border test of football memory. "
+                "Across Playmaker's 13 verified Transfermarkt UCL seasons (from 2012/13 through 2024/25), "
+                "the Golden Boot table rewards players who remember both knockout-stage legends and "
+                "group-stage specialists who piled up goals in autumn fixtures. In our verified dataset, "
+                "{peak_scorer} sets the single-season benchmark with {peak_goals} goals for {peak_club} "
+                "in {peak_season}, while {latest_scorer} led the {latest_season} scoring race with "
+                "{latest_goals} goals for {latest_club}."
+            ),
+            (
+                "28 Iconic Champions League Finals and Knockout Starting XIs",
+                "Champions League nights form the centerpiece of Playmaker's Lin'em Up lineup archive, "
+                "which features {linem_count} verified UEFA Champions League matches—more than any other "
+                "competition in the database. From dramatic finals like {sample_match} to iconic semi-final "
+                "comebacks and quarter-final thrillers, each puzzle hides six starters across both sides. "
+                "Because managers frequently deploy tactical surprises in European knockouts—such as a "
+                "converted midfielder at full-back or a cup goalkeeper—reading the exact formation diagram "
+                "and nationality flags carefully is essential before locking in your guess."
+            ),
+            (
+                "Cross-League Careers, Teammates, and European Record Signings",
+                "Champions League contenders are built through blockbuster cross-border transfers and "
+                "multi-league star careers. In our verified Transfermarkt ledger (updated to June 2026), "
+                "{top_transfer_player} headlines the European giants featured on this hub at "
+                "{top_transfer_fee} for {top_transfer_club} ({top_transfer_year}). Tracking how elite "
+                "players move between Spain, England, Italy, Germany, and France directly powers your "
+                "performance in Transfer Destination, Player Chain, Played With, and Club Connect. "
+                "A single Champions League final squad often links five or six different European powerhouses."
+            ),
+            (
+                "Instant-Play Daily UCL Football & Soccer Trivia",
+                "Every Champions League challenge on Playmaker launches immediately in your browser with "
+                "zero sign-up and zero downloads. Test your memory of 13 verified UCL scoring charts in "
+                "Top Scorers, reconstruct {linem_count} legendary European starting XIs in Lin'em Up, "
+                "check off blockbuster signings in Top Transfers, and trace career timelines in Transfer "
+                "Destination. All 10 daily games reset at 00:00 UTC with a 7-day playable archive and "
+                "live VAR appeals."
+            ),
+            (
+                "Why European Pedigree Dominates Player Chain, Played With, and Passport FC",
+                "Because UEFA Champions League contenders recruit talent from every confederation and "
+                "regularly sign proven stars from rival leagues, European competition knowledge is the "
+                "single best bridge across all 10 Playmaker modes. In Player Chain, naming a star who "
+                "played Champions League football in two or three countries unlocks nationality and "
+                "position hints safely. In Played With, teammate appearance counts include competitive "
+                "European nights alongside domestic fixtures, making long-serving club captains and "
+                "continental regulars prime clues. In Passport FC and Club Connect, remembering which "
+                "clubs assembled international squads for European title pushes separates casual guesses "
+                "from flawless daily streaks."
+            ),
+            (
+                "Transparent Transfermarkt & Official UEFA Verification",
+                "Every Champions League Golden Boot tally, club transfer fee, and iconic starting XI "
+                "featured on this hub comes straight from Playmaker's verified Transfermarkt datasets "
+                "updated to June 2026, cross-checked with official UEFA match records for Lin'em Up. "
+                "No numbers are estimated or pulled from outdated wikis: the exact 13 UCL scoring "
+                "seasons and {linem_count} historic knockout matches summarized above are the same "
+                "verified records powering today's live challenges. Studying those tables helps you "
+                "distinguish group-stage bursts from knockout-stage heroes, track permanent European "
+                "record fees in euros without loan distortions, and walk into every daily 00:00 UTC "
+                "reset ready to protect your streak across all 10 Playmaker modes."
+            ),
+        ],
+        "editorial_es": [
+            (
+                "Noches europeas: por qué la trivia de la Champions League es el reto definitivo",
+                "La UEFA Champions League reúne a los mejores clubes de todo el continente, convirtiendo "
+                "cada puzzle en una prueba completa de memoria futbolística internacional. En las 13 "
+                "temporadas verificadas de Transfermarkt archivadas en Playmaker (de 2012/13 a 2024/25), "
+                "la tabla de máximos goleadores premia tanto a las leyendas de las eliminatorias como a "
+                "los delanteros letales de la fase de grupos. En nuestros datos verificados, {peak_scorer} "
+                "ostenta el récord de una edición con {peak_goals} goles para {peak_club} en "
+                "{peak_season}, mientras que {latest_scorer} lideró {latest_season} con {latest_goals} "
+                "tantos en {latest_club}."
+            ),
+            (
+                "28 alineaciones históricas de finales y eliminatorias de Champions",
+                "Las noches de Champions son la columna vertebral de Lin'em Up en Playmaker, con "
+                "{linem_count} partidos verificados de la UEFA Champions League, la mayor colección de "
+                "cualquier torneo en nuestra base de datos. Desde finales legendarias como {sample_match} "
+                "hasta remontadas inolvidables en semifinales, cada reto oculta a seis titulares entre "
+                "ambos equipos. Como los entrenadores suelen introducir ajustes tácticos en rondas "
+                "europeas, analizar con calma el dibujo táctico, el dorsal y la bandera te dará la clave."
+            ),
+            (
+                "Trayectorias entre grandes ligas y fichajes récord europeos",
+                "Los aspirantes al título europeo se construyen con grandes fichajes internacionales y "
+                "estrellas que recorren varias ligas. En nuestro archivo verificado de Transfermarkt "
+                "(actualizado a junio de 2026), {top_transfer_player} lidera las operaciones destacadas "
+                "de este hub con {top_transfer_fee} para {top_transfer_club} ({top_transfer_year}). "
+                "Dominar estos movimientos entre España, Inglaterra, Italia, Alemania y Francia te ayuda "
+                "en Destino de Fichaje, Cadena de Jugadores, Jugó Con y Conexión de Clubes."
+            ),
+            (
+                "Trivia diaria de la Champions League gratis y sin registro",
+                "Cada modo de Playmaker se abre al instante en tu navegador sin necesidad de cuenta ni "
+                "instalación. Repasa 13 campañas verificadas en Máximos Goleadores, reconstruye los "
+                "{linem_count} onces históricos en Lin'em Up, acierta los fichajes más caros en Top "
+                "Fichajes y recorre carreras europeas en Destino de Fichaje. Todos los retos se renuevan "
+                "cada día a las 00:00 UTC con 7 días de archivo y apelación VAR."
+            ),
+            (
+                "Por qué la experiencia en Champions decide Cadena de Jugadores, Jugó Con y Pasaporte FC",
+                "Los clubes aspirantes a la UEFA Champions League fichan talento de todos los "
+                "continentes y suelen intercambiar estrellas entre las cinco grandes ligas europeas. "
+                "Por eso, tu memoria de la máxima competición continental sirve de puente en los 10 "
+                "modos de Playmaker: en Cadena de Jugadores te permite encontrar futbolistas que "
+                "conecten varios gigantes europeos; en Jugó Con, los partidos compartidos incluyen "
+                "competiciones europeas oficiales; y en Pasaporte FC o Conexión de Clubes recordar "
+                "las plantillas internacionales que pelearon por la Orejona marca la diferencia."
+            ),
+            (
+                "Verificación transparente con Transfermarkt y registros oficiales de la UEFA",
+                "Todos los máximos goleadores de Champions, fichajes récord europeos y alineaciones "
+                "históricas de esta página se generan directamente desde las bases de datos verificadas "
+                "de Transfermarkt actualizadas a junio de 2026 y contrastadas con actas oficiales de la "
+                "UEFA para Lin'em Up. Las 13 temporadas goleadoras y los {linem_count} partidos clásicos "
+                "resumidos arriba son exactamente los mismos registros que impulsan los retos diarios. "
+                "Repasar estas tablas antes o después de tu partida diaria te ayuda a distinguir rachas "
+                "de fase de grupos frente a eliminatorias decisivas, memorizar cifras de traspasos en "
+                "euros sin distorsiones de cesiones y llegar preparado al reinicio diario de las 00:00 "
+                "UTC en cualquiera de los 10 modos gratuitos de Playmaker. Además, puedes cambiar "
+                "cuando quieras entre español e inglés en la cabecera EN | ES manteniendo intacta tu "
+                "racha diaria y el acceso al archivo jugable de 7 días."
+            ),
+        ],
+        "faqs_en": [
+            (
+                "How many Champions League matches are in Playmaker's Lin'em Up mode?",
+                "Playmaker's Lin'em Up database contains {linem_count} verified UEFA Champions League finals and iconic knockout matches with full starting XI lineups."
+            ),
+            (
+                "How many Champions League Top Scorers seasons are verified in Playmaker?",
+                "Playmaker archives 13 complete UEFA Champions League top-scorer seasons from 2012/13 through 2024/25, sourced from Transfermarkt and updated to June 2026."
+            ),
+            (
+                "Who holds the highest single-season goal tally in Playmaker's Champions League archive?",
+                "{peak_scorer} holds the highest verified single-season tally in our Champions League dataset with {peak_goals} goals for {peak_club} in {peak_season}."
+            ),
+            (
+                "Which official sources verify Playmaker's Champions League trivia?",
+                "Scoring and transfer records are verified against Transfermarkt (updated to June 2026), while Lin'em Up historic match lineups cross-check Transfermarkt with official UEFA records."
+            ),
+            (
+                "Can I replay past Champions League daily puzzles?",
+                "Yes. Every Playmaker game mode includes a 7-day back-in-time archive and resets daily at 00:00 UTC."
+            ),
+        ],
+        "faqs_es": [
+            (
+                "¿Cuántos partidos de la Champions League incluye Lin'em Up?",
+                "La base de datos de Lin'em Up contiene {linem_count} finales y eliminatorias icónicas verificadas de la UEFA Champions League con alineaciones completas."
+            ),
+            (
+                "¿Cuántas temporadas de goleadores de Champions están verificadas en Playmaker?",
+                "Playmaker archiva 13 temporadas completas de máximos goleadores de la UEFA Champions League desde 2012/13 hasta 2024/25, actualizadas a junio de 2026."
+            ),
+            (
+                "¿Quién tiene el récord de goles en una sola edición en el archivo de Champions?",
+                "{peak_scorer} posee la marca más alta verificada en nuestra base de datos de Champions con {peak_goals} goles para {peak_club} en {peak_season}."
+            ),
+            (
+                "¿Qué fuentes oficiales verifican los datos de Champions League en Playmaker?",
+                "Los goles y traspasos provienen de Transfermarkt (actualizados a junio de 2026), y las alineaciones de Lin'em Up se contrastan con registros oficiales de la UEFA."
+            ),
+            (
+                "¿Puedo jugar retos de días anteriores?",
+                "Sí. Todos los modos de Playmaker incluyen un archivo jugable de 7 días y se actualizan cada día a las 00:00 UTC."
+            ),
+        ],
+    },
+    {
+        "slug": "serie-a",
+        "en_path": "/leagues/serie-a/",
+        "es_path": "/es/ligas/serie-a/",
+        "scorers_prefix": "Serie A",
+        "linem_up_comp": "serie-a",
+        "transfer_clubs": [
+            "Juventus",
+            "Napoli",
+            "Inter",
+            "AC Milan",
+            "Roma",
+        ],
+        "name_en": "Serie A",
+        "name_es": "Serie A",
+        "award_en": "Capocannoniere",
+        "award_es": "Capocannoniere",
+        "title_en": "Serie A Trivia Games & Daily Italian Football Quizzes | Playmaker",
+        "title_es": "Juegos de Trivia de la Serie A y Fútbol Italiano | Playmaker",
+        "desc_en": (
+            "Play free daily Serie A football and soccer trivia games backed by verified "
+            "Transfermarkt records across 13 Capocannoniere seasons, club record signings for "
+            "Juventus, Inter, AC Milan, Napoli, and Roma, and iconic Milan derby lineups."
+        ),
+        "desc_es": (
+            "Juega gratis a los mejores quizzes diarios de la Serie A italiana con datos "
+            "verificados de Transfermarkt: 13 temporadas del Capocannoniere, fichajes récord "
+            "de Juventus, Inter, AC Milan, Napoli y Roma, y alineaciones históricas."
+        ),
+        "hero_sub_en": (
+            "Play free daily Serie A football and soccer quizzes backed by verified Transfermarkt "
+            "records across Italy's top flight. No sign-up required."
+        ),
+        "hero_sub_es": (
+            "Juega gratis a retos diarios de trivia de la Serie A respaldados por registros "
+            "verificados de Transfermarkt. Sin registro."
+        ),
+        "editorial_en": [
+            (
+                "Capocannoniere Legends and Why Serie A Trivia Is Uniquely Rewarding",
+                "Italian football has a rich tradition of tactical mastery and ruthless centre-forwards, "
+                "making Serie A trivia one of the deepest challenges for daily quiz fans. Across the "
+                "13 verified Transfermarkt seasons stored in Playmaker (2012/13 through 2024/25), the "
+                "Capocannoniere leaderboard reflects dramatic shifts from Juventus's Scudetto dynasty to "
+                "resurgent title runs by Inter, AC Milan, Napoli, and Atalanta. In our verified dataset, "
+                "{peak_scorer} shares or holds the peak single-season mark with {peak_goals} goals for "
+                "{peak_club} in {peak_season}, while {latest_scorer} topped the {latest_season} table "
+                "with {latest_goals} goals for {latest_club}."
+            ),
+            (
+                "Historic Serie A Club Record Signings and Transfer Pathways",
+                "Serie A clubs have executed both record-shattering domestic raids and savvy international "
+                "acquisitions over the past three decades. Within Playmaker's Transfermarkt transfer "
+                "ledger (updated to June 2026, excluding loans), {top_transfer_player} leads our tracked "
+                "Italian club signings at {top_transfer_fee} for {top_transfer_club} ({top_transfer_year}), "
+                "alongside headline signings for Napoli, Inter, AC Milan, and Roma. Because Italian clubs "
+                "frequently trade stars among rivals—think Juventus, Inter, AC Milan, and Napoli—modes like "
+                "Player Chain, This & That, and Transfer Destination reward players who remember exact "
+                "domestic switches as well as moves to and from England or Spain."
+            ),
+            (
+                "Milan Derbies, Tactical Formations, and Lin'em Up Lineups",
+                "Italian football's tactical heritage shines in Playmaker's Lin'em Up mode, where our "
+                "verified archive includes classic Serie A drama such as {sample_match} alongside Italian "
+                "giants competing across European knockout nights. Recognizing three-at-the-back systems "
+                "(3-5-2 and 3-4-2-1) versus classic 4-2-3-1 shapes helps you map wing-backs and mezzalas "
+                "immediately when reconstructing hidden starters from shirt numbers and nationality flags."
+            ),
+            (
+                "Play Free Daily Serie A Football & Soccer Trivia Online",
+                "Launch any Serie A trivia challenge on Playmaker in one click with zero sign-up and "
+                "zero downloads. Test your recall of 13 verified Capocannoniere seasons in Top Scorers, "
+                "name record signings for Italian giants in Top Transfers, trace reverse-chronological "
+                "career moves in Transfer Destination, and crack classic starting XIs in Lin'em Up. "
+                "Every mode resets daily at 00:00 UTC with a 7-day archive and live VAR appeals."
+            ),
+            (
+                "Why Italian Club Rivalries Make Crossover Trivia Modes So Exciting",
+                "Unlike leagues where superstars rarely move directly between title contenders, Serie A "
+                "has a decades-long history of elite players representing multiple Italian powerhouses. "
+                "Icons who wore the shirts of Juventus, Inter, AC Milan, Roma, and Napoli are goldmines "
+                "in This & That, Anyone But, and Player Chain, where a single player can unlock multiple "
+                "criteria slots at once. Likewise, Serie A's strong pipeline to South America, the Balkans, "
+                "and Northern Europe makes Italian clubs some of the most entertaining anchor teams in "
+                "Passport FC when hunting for rare one-player unicorn stamps."
+            ),
+            (
+                "Grounded in Verified Transfermarkt Italian Football Records",
+                "Every Capocannoniere tally, permanent transfer fee, and lineup detail on this Serie A "
+                "hub is generated directly from Playmaker's Transfermarkt datasets updated to June 2026. "
+                "Top Transfers excludes loans, Transfer Destination includes permanent senior transfers "
+                "of €1M or more, and Top Scorers spans 13 complete Serie A campaigns from 2012/13 "
+                "through 2024/25. Study the verified records above to strengthen your Calcio memory "
+                "before launching today's live daily puzzle. Whether you are recalling veteran Italian "
+                "number 9s, blockbuster arrivals in Turin, Milan, and Naples, or classic tactical "
+                "shapes in the Derby della Madonnina, verified data keeps every streak fair and accurate."
+            ),
+        ],
+        "editorial_es": [
+            (
+                "Leyendas del Capocannoniere y la riqueza de la trivia de la Serie A",
+                "El fútbol italiano combina una enorme tradición táctica con delanteros letales, lo que "
+                "convierte la trivia de la Serie A en uno de los retos más apasionantes para cualquier "
+                "aficionado. En las 13 temporadas verificadas de Transfermarkt presentes en Playmaker "
+                "(de 2012/13 a 2024/25), la tabla del Capocannoniere refleja desde la hegemonía de la "
+                "Juventus hasta los grandes campeonatos de Inter, AC Milan, Napoli y Atalanta. En "
+                "nuestros datos verificados, {peak_scorer} lidera el récord de una campaña con "
+                "{peak_goals} goles para {peak_club} en {peak_season}, mientras que {latest_scorer} "
+                "encabezó {latest_season} con {latest_goals} tantos en {latest_club}."
+            ),
+            (
+                "Fichajes récord en Italia y movimientos entre rivales históricos",
+                "Los clubes de la Serie A han protagonizado grandes inversiones históricas y traspasos "
+                "directos entre rivales directos. En el registro verificado de Transfermarkt incluido en "
+                "Playmaker (actualizado a junio de 2026 y sin cesiones), {top_transfer_player} lidera los "
+                "fichajes rastreados en Italia con {top_transfer_fee} para {top_transfer_club} "
+                "({top_transfer_year}), junto a fichajes icónicos de Napoli, Inter, AC Milan y Roma. "
+                "Recordar los intercambios entre Juventus, Inter, Milan y Napoli es una ventaja enorme "
+                "en Cadena de Jugadores, Esto y Aquello y Destino de Fichaje."
+            ),
+            (
+                "Derbis italianos, sistemas tácticos y alineaciones en Lin'em Up",
+                "La escuela táctica del Calcio brilla en Lin'em Up, donde nuestro archivo verificado "
+                "incluye duelos clásicos de la Serie A como {sample_match} además de grandes noches "
+                "europeas de clubes italianos. Distinguir sistemas de tres centrales (3-5-2) frente a "
+                "bloques 4-2-3-1 te ayuda a identificar carrileros e interiores a partir del dorsal y "
+                "la nacionalidad."
+            ),
+            (
+                "Juega gratis a la trivia diaria de la Serie A sin registro",
+                "Inicia cualquier reto de la Serie A en Playmaker en un clic y sin crear cuenta. "
+                "Pon a prueba tu memoria de 13 temporadas del Capocannoniere en Máximos Goleadores, "
+                "adivina los fichajes récord italianos en Top Fichajes, reconstruye carreras en orden "
+                "inverso con Destino de Fichaje y resuelve onces históricos en Lin'em Up. Todos los "
+                "modos se actualizan cada día a las 00:00 UTC con 7 días de archivo y botón VAR."
+            ),
+            (
+                "Por qué las rivalidades del Calcio brillan en los modos cruzados de Playmaker",
+                "A diferencia de otras ligas donde es raro pasar directamente entre rivales directos, "
+                "la Serie A cuenta con decenas de grandes figuras que defendieron las camisetas de "
+                "Juventus, Inter, AC Milan, Roma y Napoli. Esos perfiles son auténtico oro en Esto y "
+                "Aquello, Cualquiera Menos y Cadena de Jugadores, donde un solo nombre puede desbloquear "
+                "varias casillas simultáneamente. Además, el histórico vínculo del Calcio con Sudamérica "
+                "y los Balcanes convierte a los clubes italianos en anfitriones apasionantes en Pasaporte FC."
+            ),
+            (
+                "Respaldado por registros verificados de Transfermarkt hasta junio de 2026",
+                "Cada marca del Capocannoniere, cada traspaso permanente y cada ficha de partido en este "
+                "hub se calcula directamente desde las bases de datos de Transfermarkt actualizadas a "
+                "junio de 2026 que alimentan Playmaker. Top Fichajes excluye cesiones, Destino de Fichaje "
+                "contempla traspasos permanentes de €1M o más y Máximos Goleadores abarca las 13 "
+                "temporadas verificadas de 2012/13 a 2024/25. Consultar estos registros verificados antes "
+                "de jugar te permite repasar los grandes arietes del Calcio, comparar las inversiones "
+                "históricas de Juventus, Inter, AC Milan, Napoli y Roma en euros y proteger tu racha "
+                "diaria con total precisión y transparencia en los 10 modos gratuitos de Playmaker. "
+                "Tanto si juegas desde móvil como en ordenador, cada reto se abre sin registro y con "
+                "archivo jugable de los últimos 7 días."
+            ),
+        ],
+        "faqs_en": [
+            (
+                "How many Serie A seasons are in Playmaker's Top Scorers dataset?",
+                "Playmaker's verified Transfermarkt archive includes 13 complete Serie A Capocannoniere seasons from 2012/13 through 2024/25, updated to June 2026."
+            ),
+            (
+                "Who holds the highest single-season goal tally in Playmaker's Serie A archive?",
+                "{peak_scorer} holds the highest verified single-season tally in our Serie A dataset with {peak_goals} goals for {peak_club} in {peak_season}."
+            ),
+            (
+                "Which Serie A clubs are featured in Playmaker's transfer records?",
+                "Playmaker's verified Transfermarkt ledger covers all-time permanent record signings for Juventus, Napoli, Inter, AC Milan, Roma, and dozens of other Italian clubs."
+            ),
+            (
+                "Is Playmaker's Serie A trivia free to play without an account?",
+                "Yes. All 10 daily Playmaker modes are 100% free with zero sign-up required and local streak tracking in your browser."
+            ),
+            (
+                "Can I switch between English and Spanish on the Serie A hub?",
+                "Yes. Click EN | ES in the header to jump directly between /leagues/serie-a/ and /es/ligas/serie-a/."
+            ),
+        ],
+        "faqs_es": [
+            (
+                "¿Cuántas temporadas de la Serie A están en Máximos Goleadores?",
+                "El archivo verificado de Transfermarkt en Playmaker incluye 13 temporadas completas del Capocannoniere de la Serie A desde 2012/13 hasta 2024/25, actualizadas a junio de 2026."
+            ),
+            (
+                "¿Quién tiene el récord de goles en una temporada en nuestro archivo de Serie A?",
+                "{peak_scorer} ostenta la mejor marca verificada en una temporada de nuestro archivo de Serie A con {peak_goals} goles para {peak_club} en {peak_season}."
+            ),
+            (
+                "¿Qué clubes italianos aparecen en los fichajes récord de Playmaker?",
+                "El archivo verificado de Transfermarkt cubre los fichajes permanentes récord de Juventus, Napoli, Inter, AC Milan, Roma y muchos otros clubes de la Serie A."
+            ),
+            (
+                "¿Es gratis jugar a la trivia de la Serie A sin cuenta?",
+                "Sí. Los 10 modos diarios de Playmaker son 100% gratuitos, sin registro y guardan tu racha localmente en el navegador."
+            ),
+            (
+                "¿Puedo cambiar entre español e inglés en el hub de la Serie A?",
+                "Sí. Pulsa EN | ES en la cabecera para pasar directamente entre /es/ligas/serie-a/ y /leagues/serie-a/."
+            ),
+        ],
+    },
+]
+
+GUIDE_ROUTES = {
+    "football_wordle": {
+        "en_path": "/guides/football-wordle-games/",
+        "es_path": "/es/guias/juegos-wordle-futbol/",
+    },
+    "how_to_play": {
+        "en_path": "/guides/how-to-play/",
+        "es_path": "/es/guias/como-jugar/",
+    },
+}
+
+MODE_STRATEGY_TIPS = {
+    "top_transfers": {
+        "en": "Anchor on the club's marquee eras first, remember fees are tracked in Euros (€) excluding loans, and use the signing-year hint before risking your final life.",
+        "es": "Empieza por las grandes etapas de inversión del club, recuerda que los importes están en euros (€) sin cesiones y usa la pista de año antes de arriesgar tu última vida.",
+    },
+    "transfer_destination": {
+        "en": "Work strictly backward from the player's most recent permanent club (€1M+ moves only). Use the transfer year gap to spot intermediate stepping-stone clubs.",
+        "es": "Retrocede estrictamente desde el club permanente más reciente (solo traspasos de €1M+). Usa el salto entre años para detectar clubes puente intermedios.",
+    },
+    "top_scorers": {
+        "en": "You get 6 lives—start with obvious Golden Boot winners and club penalty-takers, then use nationality hints to unlock mid-table or historic finishers.",
+        "es": "Tienes 6 vidas: empieza por ganadores claros de la Bota de Oro y lanzadores de penaltis, y luego usa las pistas de nacionalidad para puestos intermedios.",
+    },
+    "club_connect": {
+        "en": "With only 3 lives, treat card #1 (the cheapest signing) as a league filter rather than a blind guess—look at arrival years and nationalities to spot the exact buying club.",
+        "es": "Con solo 3 vidas, usa la primera carta (el fichaje más barato) como filtro de liga y época antes de arriesgar; cruza años de llegada y nacionalidades.",
+    },
+    "player_chain": {
+        "en": "Name safe bridge players who played for the early clubs to unlock nationality and position clues, then fire an instant-win guess as soon as the Mystery Player clicks.",
+        "es": "Nombra jugadores puente seguros para desbloquear pistas de nacionalidad y posición, y lanza tu respuesta directa en cuanto identifiques al Jugador Misterioso.",
+    },
+    "played_with": {
+        "en": "Card #1 is the 20th most frequent teammate, so it often points to a short club stint or national team spell—cross-reference club overlap with card #2 (10th) to narrow the era fast.",
+        "es": "La primera carta es el 20.º compañero más frecuente y suele señalar una etapa corta o selección; crúzala con la carta #2 (10.º) para acotar la época rápidamente.",
+    },
+    "passport_fc": {
+        "en": "Save your deep club knowledge for Tier 4 (The Unicorn). Breeze through Tiers 1–3 with famous internationals so you arrive at the 1-player nation with all 5 lives intact.",
+        "es": "Reserva tus vidas para el nivel 4 (El Unicornio). Supera los niveles 1 a 3 con internacionales muy conocidos para llegar al país único con tus 5 vidas intactas.",
+    },
+    "this_and_that": {
+        "en": "Mentally scan squad eras where both criteria overlapped (such as managers who brought former players to a new club) before checking edge-case legends.",
+        "es": "Repasa mentalmente épocas en las que coincidieron ambos criterios (como entrenadores que ficharon a exjugadores) antes de buscar casos menos obvios.",
+    },
+    "anyone_but": {
+        "en": "Look for multi-hit combo players who satisfy two or all three criteria tables at once, and double-check that you never accidentally submit the excluded superstar.",
+        "es": "Busca jugadores combo que cumplan dos o tres tablas a la vez y comprueba siempre que nunca envías por error a la estrella excluida del día.",
+    },
+    "linem_up": {
+        "en": "Combine the formation slot, shirt number, and nationality flag first. Iconic starting XIs follow predictable squad numbers (#1 GK, #9 striker, #6/#8 midfield).",
+        "es": "Combina primero la posición táctica, el dorsal y la bandera. Los onces clásicos siguen dorsales muy reconocibles (#1 portero, #9 delantero, #6/#8 medios).",
+    },
+}
+
+
+def esc(value):
+    return html_lib.escape(str(value), quote=False)
+
+
+def esc_attr(value):
+    return html_lib.escape(str(value), quote=True)
+
+
+def format_eur(amount):
+    val = float(amount)
+    if val >= 1_000_000:
+        m = val / 1_000_000.0
+        if abs(m - round(m)) < 0.05:
+            return f"€{int(round(m))}M"
+        return f"€{m:.1f}M"
+    if val >= 1_000:
+        return f"€{int(round(val / 1_000.0))}K"
+    return f"€{int(round(val))}"
+
+
+def load_datasets(root_dir):
+    with open(os.path.join(root_dir, "games.json"), "r", encoding="utf-8") as f:
+        games = [g for g in json.load(f) if g.get("status") != "coming_soon"]
+
+    # 1. Scorers by (league_prefix, season_label)
+    scorers_by_league = defaultdict(lambda: defaultdict(dict))
+    scorers_csv = os.path.join(root_dir, "daily_scorers_games.csv")
+    with open(scorers_csv, "r", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            target = row.get("selected_target", "").strip()
+            for cfg in LEAGUE_CONFIGS:
+                prefix = cfg["scorers_prefix"]
+                if target.startswith(prefix + " "):
+                    season = target[len(prefix) + 1:].strip()
+                    key = (row["player_name"].strip(), row["club_name"].strip(), int(row["goals"]))
+                    scorers_by_league[prefix][season][key] = {
+                        "player_name": row["player_name"].strip(),
+                        "club_name": row["club_name"].strip(),
+                        "goals": int(row["goals"]),
+                        "appearances": int(row.get("appearances") or 0),
+                        "nationality": row.get("nationality", "").strip(),
+                    }
+
+    # 2. Transfers by selected_club (deduplicated by player_name + to_club + date)
+    transfers_by_club = defaultdict(dict)
+    transfers_csv = os.path.join(root_dir, "daily_transfer_games.csv")
+    with open(transfers_csv, "r", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            club = row.get("selected_club", "").strip()
+            fee = float(row.get("transfer_fee") or 0)
+            date_str = row.get("transfer_date", "").strip()
+            year = date_str[:4] if len(date_str) >= 4 else ""
+            key = (row["player_name"].strip(), club, year)
+            if key not in transfers_by_club[club] or fee > transfers_by_club[club][key]["fee"]:
+                transfers_by_club[club][key] = {
+                    "player_name": row["player_name"].strip(),
+                    "from_club": row.get("from_club_name", "").strip(),
+                    "to_club": club,
+                    "fee": fee,
+                    "fee_str": format_eur(fee),
+                    "date": date_str,
+                    "year": year,
+                }
+
+    # 3. Lin'em Up matches by competition_name
+    linem_by_comp = defaultdict(list)
+    linem_json = os.path.join(root_dir, "data", "daily_linem_up_games.json")
+    with open(linem_json, "r", encoding="utf-8") as f:
+        for m in json.load(f):
+            comp = m.get("competition_name", "").strip()
+            linem_by_comp[comp].append(m)
+
+    return games, scorers_by_league, transfers_by_club, linem_by_comp
+
+
+def compute_league_records(cfg, scorers_by_league, transfers_by_club, linem_by_comp):
+    prefix = cfg["scorers_prefix"]
+    season_map = scorers_by_league[prefix]
+    season_rows = []
+    peak_entry = None
+
+    for season in sorted(season_map.keys(), reverse=True):
+        entries = list(season_map[season].values())
+        if not entries:
+            continue
+        max_goals = max(e["goals"] for e in entries)
+        leaders = sorted(
+            [e for e in entries if e["goals"] == max_goals],
+            key=lambda e: e["player_name"],
+        )
+        names = " & ".join(e["player_name"] for e in leaders)
+        clubs_list = []
+        for e in leaders:
+            if e["club_name"] not in clubs_list:
+                clubs_list.append(e["club_name"])
+        clubs_str = " / ".join(clubs_list)
+        season_rows.append({
+            "season": season,
+            "scorers": names,
+            "clubs": clubs_str,
+            "goals": max_goals,
+            "leader_entries": leaders,
+        })
+        if peak_entry is None or max_goals > peak_entry["goals"]:
+            peak_entry = {
+                "season": season,
+                "scorers": names,
+                "clubs": clubs_str,
+                "goals": max_goals,
+            }
+
+    transfer_rows = []
+    for club in cfg["transfer_clubs"]:
+        club_entries = list(transfers_by_club.get(club, {}).values())
+        if not club_entries:
+            continue
+        top = max(club_entries, key=lambda e: e["fee"])
+        transfer_rows.append(top)
+    transfer_rows.sort(key=lambda e: -e["fee"])
+
+    matches = sorted(
+        linem_by_comp.get(cfg["linem_up_comp"], []),
+        key=lambda m: m.get("date", ""),
+        reverse=True,
+    )
+
+    latest = season_rows[0] if season_rows else {"season": "", "scorers": "", "clubs": "", "goals": 0}
+    top_transfer = transfer_rows[0] if transfer_rows else {
+        "player_name": "", "to_club": "", "fee_str": "", "year": ""
+    }
+    sample_match = (
+        f"{matches[0]['clash_name']} ({matches[0]['home_club_score']}–{matches[0]['away_club_score']}, {matches[0]['date'][:4]})"
+        if matches else f"{cfg['name_en']} classics"
+    )
+
+    return {
+        "season_count": len(season_rows),
+        "season_rows": season_rows,
+        "peak": peak_entry or latest,
+        "latest": latest,
+        "transfer_rows": transfer_rows,
+        "top_transfer": top_transfer,
+        "linem_count": len(matches),
+        "linem_matches": matches,
+        "sample_match": sample_match,
+    }
+
+
+def render_head(
+    lang,
+    title,
+    description,
+    canonical_path,
+    en_path,
+    es_path,
+    asset_prefix,
+    jsonld_obj,
+    og_type="website",
+):
+    canonical_url = f"{SITE_URL}{canonical_path}"
+    en_url = f"{SITE_URL}{en_path}"
+    es_url = f"{SITE_URL}{es_path}"
+    og_locale = "es_ES" if lang == "es" else "en_US"
+    og_locale_alt = "en_US" if lang == "es" else "es_ES"
+    jsonld_str = json.dumps(jsonld_obj, indent=2, ensure_ascii=False)
+    indented_ld = "\n".join("    " + line if line else "" for line in jsonld_str.splitlines())
+
+    return f"""<!DOCTYPE html>
+<html class="dark" lang="{lang}">
+<head>
+    <meta charset="utf-8"/>
+    <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+    <title>{esc(title)}</title>
+    <meta name="description" content="{esc_attr(description)}"/>
+    <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1"/>
+    <link rel="canonical" href="{canonical_url}"/>
+    <link rel="alternate" hreflang="en" href="{en_url}"/>
+    <link rel="alternate" hreflang="es" href="{es_url}"/>
+    <link rel="alternate" hreflang="x-default" href="{en_url}"/>
+
+    <link rel="manifest" href="{asset_prefix}manifest.json"/>
+    <link rel="shortcut icon" href="{asset_prefix}favicon.ico"/>
+    <link rel="icon" type="image/x-icon" href="{asset_prefix}favicon.ico"/>
+    <link rel="icon" type="image/png" sizes="32x32" href="{asset_prefix}assets/favicon-32.png"/>
+    <link rel="icon" type="image/png" sizes="192x192" href="{asset_prefix}assets/favicon-192.png"/>
+    <link rel="icon" type="image/png" sizes="512x512" href="{asset_prefix}assets/favicon.png"/>
+    <link rel="apple-touch-icon" sizes="180x180" href="{asset_prefix}assets/apple-touch-icon.png"/>
+
+    <meta property="og:title" content="{esc_attr(title)}"/>
+    <meta property="og:description" content="{esc_attr(description)}"/>
+    <meta property="og:url" content="{canonical_url}"/>
+    <meta property="og:image" content="{SOCIAL_IMAGE_URL}"/>
+    <meta property="og:image:secure_url" content="{SOCIAL_IMAGE_URL}"/>
+    <meta property="og:image:type" content="image/png"/>
+    <meta property="og:image:width" content="1200"/>
+    <meta property="og:image:height" content="630"/>
+    <meta property="og:type" content="{og_type}"/>
+    <meta property="og:locale" content="{og_locale}"/>
+    <meta property="og:locale:alternate" content="{og_locale_alt}"/>
+    <meta name="twitter:card" content="summary_large_image"/>
+    <meta name="twitter:title" content="{esc_attr(title)}"/>
+    <meta name="twitter:description" content="{esc_attr(description)}"/>
+    <meta name="twitter:image" content="{SOCIAL_IMAGE_URL}"/>
+
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){{dataLayer.push(arguments);}}
+      var _storedConsent = null;
+      try {{ _storedConsent = localStorage.getItem('playmaker_cookie_consent') || (localStorage.getItem('footy_consent') === 'accepted' ? 'granted' : (localStorage.getItem('footy_consent') === 'declined' ? 'denied' : null)); }} catch(e) {{}}
+      if (_storedConsent === 'granted') {{
+        gtag('consent', 'default', {{'ad_storage':'granted','ad_user_data':'granted','ad_personalization':'granted','analytics_storage':'granted'}});
+      }} else {{
+        gtag('consent', 'default', {{'ad_storage':'denied','ad_user_data':'denied','ad_personalization':'denied','analytics_storage':'denied','wait_for_update':500}});
+      }}
+      gtag("js", new Date());
+      gtag("config", "G-8BC1041NX3");
+    </script>
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com"/>
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap" rel="stylesheet"/>
+    <link href="{MATERIAL_SYMBOLS_HREF}" rel="stylesheet"/>
+    <link rel="stylesheet" href="{asset_prefix}games/tailwind.min.css?v={ASSET_VERSION}"/>
+    <link rel="stylesheet" href="{asset_prefix}games/footy-ui.css?v={ASSET_VERSION}"/>
+    <style>
+        :root {{ --fa-accent-rgb: 57,255,20; }}
+        .neon-text-glow {{ text-shadow: 0 0 18px rgba(57,255,20,0.45); }}
+        .hub-hero-glow {{
+            background-image:
+                radial-gradient(ellipse 80% 45% at 50% -10%, rgba(57,255,20,0.09), transparent),
+                radial-gradient(circle, rgba(57, 255, 20, 0.018) 1px, transparent 1px);
+            background-size: 100% 100%, 24px 24px;
+        }}
+    </style>
+    <script type="application/ld+json">
+{indented_ld}
+    </script>
+</head>"""
+
+
+def render_header(lang, asset_prefix, en_path, es_path):
+    is_es = lang == "es"
+    home_href = "/es/" if is_es else "/"
+    badge_text = "ARCADE DIARIO" if is_es else "DAILY ARCADE"
+    en_cls = (
+        "px-2 py-0.5 rounded transition-all text-on-surface-variant hover:text-white"
+        if is_es
+        else "px-2 py-0.5 rounded transition-all bg-accent/20 text-accent font-bold shadow-sm"
+    )
+    es_cls = (
+        "px-2 py-0.5 rounded transition-all bg-accent/20 text-accent font-bold shadow-sm"
+        if is_es
+        else "px-2 py-0.5 rounded transition-all text-on-surface-variant hover:text-white"
+    )
+    en_title = "Cambiar a Inglés" if is_es else "Switch to English"
+    es_title = "Cambiar a Español" if is_es else "Switch to Spanish"
+    en_label = '<span lang="en">EN</span>' if is_es else "EN"
+    es_label = "ES" if is_es else '<span lang="es">ES</span>'
+    ig_aria = "Playmaker en Instagram" if is_es else "Playmaker on Instagram"
+    tt_aria = "Playmaker en TikTok" if is_es else "Playmaker on TikTok"
+    yt_aria = "Playmaker en YouTube" if is_es else "Playmaker on YouTube"
+
+    return f"""    <header class="fixed top-0 w-full z-50 bg-background/80 backdrop-blur-xl border-b border-white/5 h-16 flex items-center justify-between px-4 sm:px-6 shadow-[0_4px_30px_rgba(0,0,0,0.8)]">
+        <a href="{home_href}" class="flex items-center group" aria-label="PLAYMAKER Home">
+            <img src="{asset_prefix}assets/playmaker_header_logo.png" alt="PLAYMAKER" class="h-8 md:h-9 w-auto object-contain transition-transform group-hover:scale-105"/>
+        </a>
+        <div class="flex items-center gap-3 sm:gap-4">
+            <div id="lang-switcher" class="flex items-center bg-white/5 border border-white/10 rounded-lg p-0.5 font-mono text-xs select-none">
+                <a href="{en_path}" onclick="if(typeof FootyI18n!=='undefined')FootyI18n.setLang('en')" class="{en_cls}" title="{en_title}" hreflang="en">{en_label}</a>
+                <span class="text-white/20 text-[10px] select-none">|</span>
+                <a href="{es_path}" onclick="if(typeof FootyI18n!=='undefined')FootyI18n.setLang('es')" class="{es_cls}" title="{es_title}" hreflang="es">{es_label}</a>
+            </div>
+            <div class="hidden sm:flex items-center gap-1.5 text-on-surface-variant">
+                <a href="https://www.instagram.com/playmaker.best1" target="_blank" rel="noopener noreferrer" class="hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5" aria-label="{ig_aria}" title="Instagram">
+                    <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/></svg>
+                </a>
+                <a href="https://www.tiktok.com/@playmaker.best" target="_blank" rel="noopener noreferrer" class="hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5" aria-label="{tt_aria}" title="TikTok">
+                    <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64c.298-.002.595.042.88.13V9.4a6.33 6.33 0 0 0-1-.08A6.34 6.34 0 0 0 3 15.66a6.34 6.34 0 0 0 10.82 4.49 6.27 6.27 0 0 0 1.87-4.49V8.69a8.18 8.18 0 0 0 4.9 1.6V6.84a4.85 4.85 0 0 1-1-.15z"/></svg>
+                </a>
+                <a href="https://www.youtube.com/@best.playmaker" target="_blank" rel="noopener noreferrer" class="hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5" aria-label="{yt_aria}" title="YouTube">
+                    <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
+                </a>
+            </div>
+            <a href="{home_href}" class="hidden sm:inline-flex items-center font-mono text-xs bg-primary-container/10 border border-primary-container/30 text-primary-container px-3 py-1.5 rounded-full uppercase tracking-widest hover:bg-primary-container/20 transition-colors">{badge_text}</a>
+        </div>
+    </header>"""
+
+
+def render_footer(lang, asset_prefix):
+    is_es = lang == "es"
+    if is_es:
+        rights = "PLAYMAKER &copy; 2026. TODOS LOS DERECHOS RESERVADOS."
+        legal = (
+            '<a href="/privacy.html" hreflang="en" class="hover:underline hover:text-accent transition-colors">Política de Privacidad</a>'
+            '<span aria-hidden="true">·</span>'
+            '<a href="/terms.html" hreflang="en" class="hover:underline hover:text-accent transition-colors">Términos y Condiciones</a>'
+            '<span aria-hidden="true">·</span>'
+            '<a href="javascript:void(0)" data-action="open-cookie-settings" class="hover:underline hover:text-accent transition-colors">Preferencias de Cookies</a>'
+            '<span aria-hidden="true">·</span>'
+            '<a href="/es/" class="hover:underline hover:text-accent transition-colors">Arcade Diario</a>'
+        )
+        hub_links = [
+            ("/es/ligas/premier-league/", "Premier League"),
+            ("/es/ligas/la-liga/", "La Liga"),
+            ("/es/ligas/champions-league/", "Champions League"),
+            ("/es/ligas/serie-a/", "Serie A"),
+            ("/es/guias/juegos-wordle-futbol/", "Juegos Wordle de Fútbol"),
+            ("/es/guias/como-jugar/", "Cómo Jugar"),
+        ]
+    else:
+        rights = "PLAYMAKER &copy; 2026. ALL RIGHTS RESERVED."
+        legal = (
+            '<a href="/privacy.html" class="hover:underline hover:text-accent transition-colors">Privacy Policy</a>'
+            '<span aria-hidden="true">·</span>'
+            '<a href="/terms.html" class="hover:underline hover:text-accent transition-colors">Terms &amp; Conditions</a>'
+            '<span aria-hidden="true">·</span>'
+            '<a href="javascript:void(0)" data-action="open-cookie-settings" class="hover:underline hover:text-accent transition-colors">Cookie Preferences</a>'
+            '<span aria-hidden="true">·</span>'
+            '<a href="/" class="hover:underline hover:text-accent transition-colors">Daily Arcade</a>'
+        )
+        hub_links = [
+            ("/leagues/premier-league/", "Premier League Trivia"),
+            ("/leagues/la-liga/", "La Liga Trivia"),
+            ("/leagues/champions-league/", "Champions League Trivia"),
+            ("/leagues/serie-a/", "Serie A Trivia"),
+            ("/guides/football-wordle-games/", "Football Wordle Guide"),
+            ("/guides/how-to-play/", "How to Play"),
+        ]
+
+    hub_html = ' <span aria-hidden="true">·</span> '.join(
+        f'<a href="{href}" class="hover:underline hover:text-accent transition-colors">{esc(label)}</a>'
+        for href, label in hub_links
+    )
+
+    return f"""    <footer class="mt-20 border-t border-white/5 pt-10 text-center text-xs text-on-surface-variant/60 pb-12 font-mono space-y-4 px-4">
+        <div>{rights}</div>
+        <div class="fa-footer-links">{legal}</div>
+        <div class="fa-footer-links">{hub_html}</div>
+    </footer>
+    <script src="{asset_prefix}games/footy-i18n.js?v={ASSET_VERSION}"></script>
+    <script src="{asset_prefix}games/footy-ui.js?v={ASSET_VERSION}"></script>
+</body>
+</html>"""
+
+
+def render_league_hub(cfg, records, lang):
+    is_es = lang == "es"
+    asset_prefix = "../../../" if is_es else "../../"
+    canonical_path = cfg["es_path"] if is_es else cfg["en_path"]
+    canonical_url = f"{SITE_URL}{canonical_path}"
+    home_url = f"{SITE_URL}/es/" if is_es else f"{SITE_URL}/"
+    home_href = "/es/" if is_es else "/"
+    leagues_anchor = "/es/#explora-ligas" if is_es else "/#explore-leagues"
+    league_name = cfg["name_es"] if is_es else cfg["name_en"]
+    award_name = cfg["award_es"] if is_es else cfg["award_en"]
+    title = cfg["title_es"] if is_es else cfg["title_en"]
+    description = cfg["desc_es"] if is_es else cfg["desc_en"]
+    hero_sub = cfg["hero_sub_es"] if is_es else cfg["hero_sub_en"]
+    game_prefix = "/es/games/" if is_es else "/games/"
+
+    fmt_ctx = {
+        "peak_scorer": records["peak"]["scorers"],
+        "peak_goals": records["peak"]["goals"],
+        "peak_club": records["peak"]["clubs"],
+        "peak_season": records["peak"]["season"],
+        "latest_scorer": records["latest"]["scorers"],
+        "latest_goals": records["latest"]["goals"],
+        "latest_club": records["latest"]["clubs"],
+        "latest_season": records["latest"]["season"],
+        "top_transfer_player": records["top_transfer"]["player_name"],
+        "top_transfer_fee": records["top_transfer"]["fee_str"],
+        "top_transfer_club": records["top_transfer"]["to_club"],
+        "top_transfer_year": records["top_transfer"]["year"],
+        "linem_count": records["linem_count"],
+        "sample_match": records["sample_match"],
+    }
+
+    match_badge_en = f"{records['linem_count']} MATCH" if records["linem_count"] == 1 else f"{records['linem_count']} MATCHES"
+    match_badge_es = f"{records['linem_count']} PARTIDO" if records["linem_count"] == 1 else f"{records['linem_count']} PARTIDOS"
+
+    challenges = [
+        {
+            "id": "top_scorers",
+            "href": f"{game_prefix}top_scorers.html",
+            "title": "MÁXIMOS GOLEADORES" if is_es else "TOP SCORERS",
+            "badge": award_name.upper(),
+            "icon": "emoji_events",
+            "color": "#f59e0b",
+            "desc": (
+                f"Adivina el top 10 de goleadores de {league_name} en {records['season_count']} temporadas verificadas."
+                if is_es
+                else f"Guess the top 10 {league_name} {award_name} leaders across {records['season_count']} verified seasons."
+            ),
+        },
+        {
+            "id": "top_transfers",
+            "href": f"{game_prefix}top_transfers.html",
+            "title": "TOP FICHAJES" if is_es else "TOP TRANSFERS",
+            "badge": "RÉCORDS DE CLUB" if is_es else "CLUB RECORDS",
+            "icon": "payments",
+            "color": "#00f0ff",
+            "desc": (
+                f"Nombra los fichajes permanentes más caros de los clubes históricos de {league_name}."
+                if is_es
+                else f"Name all-time record signings for {league_name} clubs using verified Transfermarkt fees."
+            ),
+        },
+        {
+            "id": "linem_up",
+            "href": f"{game_prefix}linem_up.html",
+            "title": "LIN'EM UP",
+            "badge": match_badge_es if is_es else match_badge_en,
+            "icon": "scoreboard",
+            "color": "#a3e635",
+            "desc": (
+                f"Reconstruye 6 titulares ocultos en alineaciones históricas de {league_name} y Europa."
+                if is_es
+                else f"Reconstruct missing starters from {records['linem_count']} iconic {league_name} starting XI {'match' if records['linem_count'] == 1 else 'matches'}."
+            ),
+        },
+        {
+            "id": "transfer_destination",
+            "href": f"{game_prefix}transfer_destination.html",
+            "title": "DESTINO DE FICHAJE" if is_es else "TRANSFER DESTINATION",
+            "badge": "TRAYECTORIA" if is_es else "CAREER PATH",
+            "icon": "alt_route",
+            "color": "#39ff14",
+            "desc": (
+                f"Recorre paso a paso y en orden inverso la trayectoria de estrellas de {league_name}."
+                if is_es
+                else f"Trace {league_name} star career paths club-by-club in reverse chronological order."
+            ),
+        },
+    ]
+
+    faqs_raw = cfg["faqs_es"] if is_es else cfg["faqs_en"]
+    faqs = [(q.format(**fmt_ctx), a.format(**fmt_ctx)) for q, a in faqs_raw]
+
+    jsonld_obj = {
+        "@context": "https://schema.org",
+        "@graph": [
+            {
+                "@type": "CollectionPage",
+                "name": title.replace(" | Playmaker", ""),
+                "description": description,
+                "url": canonical_url,
+                "inLanguage": lang,
+                "isPartOf": {
+                    "@type": "WebSite",
+                    "name": "Playmaker",
+                    "url": home_url,
+                },
+                "dateModified": DATE_MODIFIED,
+            },
+            {
+                "@type": "ItemList",
+                "name": f"{league_name} Trivia Challenges" if not is_es else f"Retos de Trivia de {league_name}",
+                "numberOfItems": len(challenges),
+                "itemListElement": [
+                    {
+                        "@type": "ListItem",
+                        "position": idx,
+                        "name": c["title"],
+                        "url": f"{SITE_URL}{c['href']}",
+                    }
+                    for idx, c in enumerate(challenges, start=1)
+                ],
+            },
+            {
+                "@type": "BreadcrumbList",
+                "itemListElement": [
+                    {
+                        "@type": "ListItem",
+                        "position": 1,
+                        "name": "Inicio" if is_es else "Home",
+                        "item": home_url,
+                    },
+                    {
+                        "@type": "ListItem",
+                        "position": 2,
+                        "name": league_name,
+                        "item": canonical_url,
+                    },
+                ],
+            },
+            {
+                "@type": "FAQPage",
+                "mainEntity": [
+                    {
+                        "@type": "Question",
+                        "name": q,
+                        "acceptedAnswer": {"@type": "Answer", "text": a},
+                    }
+                    for q, a in faqs
+                ],
+            },
+        ],
+    }
+
+    cta_label = "JUGAR RETO" if is_es else "PLAY CHALLENGE"
+    challenge_cards_html = []
+    for c in challenges:
+        col = c["color"]
+        challenge_cards_html.append(f"""                <a href="{c['href']}" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-2xl p-6 transition-all duration-200">
+                    <div>
+                        <div class="flex items-start justify-between mb-5">
+                            <div class="w-10 h-10 rounded-lg flex items-center justify-center border" style="background:{col}18;border-color:{col}40;color:{col}">
+                                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">{c['icon']}</span>
+                            </div>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[11px] uppercase tracking-wider" style="background:{col}18;border-color:{col}55;color:{col}">{esc(c['badge'])}</span>
+                        </div>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-2" style="color:{col}">{esc(c['title'])}</h3>
+                        <p class="font-body text-sm text-on-surface-variant mb-6 leading-relaxed">{esc(c['desc'])}</p>
+                    </div>
+                    <div class="pt-4 border-t border-white/10 flex items-center justify-between font-mono text-xs tracking-wider uppercase" style="color:{col}">
+                        <span>{cta_label}</span>
+                        <span class="material-symbols-outlined text-[18px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                    </div>
+                </a>""")
+
+    scorer_rows_html = []
+    for row in records["season_rows"]:
+        scorer_rows_html.append(f"""                        <tr class="hover:bg-white/5 transition-colors">
+                            <td class="py-3 pr-4 font-mono text-xs sm:text-sm text-on-surface-variant">{esc(row['season'])}</td>
+                            <td class="py-3 px-4 font-medium text-on-background">{esc(row['scorers'])}</td>
+                            <td class="py-3 px-4 text-on-surface-variant">{esc(row['clubs'])}</td>
+                            <td class="py-3 pl-4 text-right font-mono text-sm font-bold text-accent">{row['goals']}</td>
+                        </tr>""")
+
+    transfer_rows_html = []
+    for tr in records["transfer_rows"]:
+        transfer_rows_html.append(f"""                        <tr class="hover:bg-white/5 transition-colors">
+                            <td class="py-3 pr-4 font-medium text-on-background">{esc(tr['to_club'])}</td>
+                            <td class="py-3 px-4 text-on-background">{esc(tr['player_name'])}</td>
+                            <td class="py-3 px-4 text-on-surface-variant">{esc(tr['from_club'])}</td>
+                            <td class="py-3 px-4 font-mono text-xs text-on-surface-variant">{esc(tr['year'])}</td>
+                            <td class="py-3 pl-4 text-right font-mono text-sm font-bold text-[#00f0ff]">{esc(tr['fee_str'])}</td>
+                        </tr>""")
+
+    match_cards_html = []
+    for m in records["linem_matches"][:6]:
+        match_cards_html.append(f"""                    <a href="{game_prefix}linem_up.html" class="bg-black/40 border border-white/10 hover:border-[#a3e635]/40 rounded-xl p-4 flex flex-col justify-between gap-2 transition-colors">
+                        <div class="flex items-center justify-between gap-2 font-mono text-[11px] text-on-surface-variant">
+                            <span>{esc(m.get('date', ''))}</span>
+                            <span class="text-[#a3e635]">{esc(m.get('round', ''))}</span>
+                        </div>
+                        <div class="font-title font-bold text-sm text-on-background">{esc(m.get('clash_name', ''))}</div>
+                        <div class="flex items-center justify-between text-xs font-mono text-on-surface-variant">
+                            <span>{esc(m.get('stadium', ''))}</span>
+                            <span class="text-on-background font-bold">{m.get('home_club_score', 0)}–{m.get('away_club_score', 0)}</span>
+                        </div>
+                    </a>""")
+
+    editorial_blocks = cfg["editorial_es"] if is_es else cfg["editorial_en"]
+    editorial_html = []
+    for heading, body in editorial_blocks:
+        editorial_html.append(f"""                <div class="space-y-2">
+                    <h3 class="font-title text-lg font-bold text-on-background">{esc(heading)}</h3>
+                    <p class="font-body text-on-surface-variant text-base leading-relaxed">{esc(body.format(**fmt_ctx))}</p>
+                </div>""")
+
+    faq_html = []
+    for q, a in faqs:
+        faq_html.append(f"""                <details class="glass-card rounded-xl p-4 group">
+                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">{esc(q)}</summary>
+                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed">
+                        <p>{esc(a)}</p>
+                    </div>
+                </details>""")
+
+    other_leagues = [c for c in LEAGUE_CONFIGS if c["slug"] != cfg["slug"]]
+    cross_links_html = []
+    for c in other_leagues:
+        href = c["es_path"] if is_es else c["en_path"]
+        lbl = c["name_es"] if is_es else c["name_en"]
+        cross_links_html.append(
+            f'<a href="{href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors">'
+            f'<span class="font-headline text-lg italic uppercase text-on-background">{esc(lbl)}</span>'
+            f'<span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a>'
+        )
+    if is_es:
+        cross_links_html.append(
+            '<a href="/es/guias/juegos-wordle-futbol/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-[#00f0ff]/40 transition-colors">'
+            '<span class="font-headline text-lg italic uppercase text-[#00f0ff]">Juegos Wordle de Fútbol</span>'
+            '<span class="material-symbols-outlined text-[#00f0ff] text-[18px]" aria-hidden="true">arrow_forward</span></a>'
+        )
+        cross_links_html.append(
+            '<a href="/es/guias/como-jugar/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-[#f59e0b]/40 transition-colors">'
+            '<span class="font-headline text-lg italic uppercase text-[#f59e0b]">Cómo Jugar los 10 Modos</span>'
+            '<span class="material-symbols-outlined text-[#f59e0b] text-[18px]" aria-hidden="true">arrow_forward</span></a>'
+        )
+    else:
+        cross_links_html.append(
+            '<a href="/guides/football-wordle-games/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-[#00f0ff]/40 transition-colors">'
+            '<span class="font-headline text-lg italic uppercase text-[#00f0ff]">Football Wordle Guide</span>'
+            '<span class="material-symbols-outlined text-[#00f0ff] text-[18px]" aria-hidden="true">arrow_forward</span></a>'
+        )
+        cross_links_html.append(
+            '<a href="/guides/how-to-play/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-[#f59e0b]/40 transition-colors">'
+            '<span class="font-headline text-lg italic uppercase text-[#f59e0b]">How to Play All 10 Modes</span>'
+            '<span class="material-symbols-outlined text-[#f59e0b] text-[18px]" aria-hidden="true">arrow_forward</span></a>'
+        )
+
+    hero_h1 = (
+        f'TRIVIA DE <span class="text-primary-container neon-text-glow">{esc(league_name.upper())}</span>'
+        if is_es
+        else f'{esc(league_name.upper())} <span class="text-primary-container neon-text-glow">TRIVIA</span> GAMES'
+    )
+    challenges_h2 = (
+        f"JUEGA LOS RETOS DE {league_name.upper()} HOY"
+        if is_es
+        else f"PLAY TODAY'S {league_name.upper()} CHALLENGES"
+    )
+    modes_pill = "4 MODOS INSTANTÁNEOS" if is_es else "4 INSTANT-PLAY MODES"
+    records_h2 = "RÉCORDS VERIFICADOS DE TRANSFERMARKT" if is_es else "VERIFIED TRANSFERMARKT LEAGUE RECORDS"
+    archive_pill = f"ARCHIVO {award_name.upper()} ({records['season_count']} TEMPORADAS)" if is_es else f"{award_name.upper()} ARCHIVE ({records['season_count']} SEASONS)"
+    transfers_h2 = f"FICHAJES RÉCORD DE CLUBES DE {league_name.upper()}" if is_es else f"VERIFIED {league_name.upper()} CLUB RECORD SIGNINGS"
+    matches_h2 = (
+        f"PARTIDOS HISTÓRICOS EN LIN'EM UP ({records['linem_count']} VERIFICADOS)"
+        if is_es
+        else f"ICONIC {league_name.upper()} MATCHES IN LIN'EM UP ({records['linem_count']} VERIFIED)"
+    )
+    editorial_h2 = f"GUÍA DE TRIVIA DE {league_name.upper()}" if is_es else f"{league_name.upper()} TRIVIA & RECORD GUIDE"
+    faq_h2 = "PREGUNTAS FRECUENTES" if is_es else "FREQUENTLY ASKED QUESTIONS"
+    explore_h2 = "EXPLORA MÁS LIGAS Y GUÍAS" if is_es else "EXPLORE MORE LEAGUES & GUIDES"
+    coverage_note = (
+        "Todos los goles, fichajes y alineaciones están verificados con registros de Transfermarkt (y registros oficiales de la UEFA y ligas domésticas para Lin'em Up), actualizados a junio de 2026."
+        if is_es
+        else "All goal totals, permanent transfer fees, and starting lineups are grounded in verified Transfermarkt records (plus official UEFA and domestic league match sheets for Lin'em Up), updated to June 2026."
+    )
+
+    th_season = "Temporada" if is_es else "Season"
+    th_scorer = "Máximo Goleador" if is_es else "Top Scorer"
+    th_club = "Club"
+    th_goals = "Goles" if is_es else "Goals"
+    th_buyer = "Club Comprador" if is_es else "Buying Club"
+    th_player = "Jugador" if is_es else "Player"
+    th_from = "Procedencia" if is_es else "From Club"
+    th_year = "Año" if is_es else "Year"
+    th_fee = "Coste" if is_es else "Fee"
+
+    head_html = render_head(
+        lang=lang,
+        title=title,
+        description=description,
+        canonical_path=canonical_path,
+        en_path=cfg["en_path"],
+        es_path=cfg["es_path"],
+        asset_prefix=asset_prefix,
+        jsonld_obj=jsonld_obj,
+        og_type="website",
+    )
+    header_html = render_header(lang, asset_prefix, cfg["en_path"], cfg["es_path"])
+    footer_html = render_footer(lang, asset_prefix)
+
+    return f"""{head_html}
+<body class="bg-background text-on-background font-body hub-hero-glow min-h-screen flex flex-col">
+{header_html}
+    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-14">
+        <section class="text-center max-w-3xl mx-auto space-y-4">
+            <nav aria-label="Breadcrumb" class="flex items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
+                <a href="{home_href}" class="hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
+                <span aria-hidden="true" class="text-white/25">/</span>
+                <a href="{leagues_anchor}" class="hover:text-on-background transition-colors">{"Ligas" if is_es else "Leagues"}</a>
+                <span aria-hidden="true" class="text-white/25">/</span>
+                <span class="text-accent font-semibold">{esc(league_name)}</span>
+            </nav>
+            <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">
+                {hero_h1}
+            </h1>
+            <p class="font-title text-base sm:text-lg text-on-surface-variant max-w-2xl mx-auto">
+                {esc(hero_sub)}
+            </p>
+        </section>
+
+        <section class="space-y-6">
+            <div class="flex items-center justify-between border-b border-white/10 pb-3">
+                <h2 class="font-title text-xs sm:text-sm font-bold uppercase tracking-widest text-on-surface-variant">{esc(challenges_h2)}</h2>
+                <span class="font-mono text-[11px] uppercase tracking-wider text-accent/90 hidden sm:inline-block">{esc(modes_pill)}</span>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+{chr(10).join(challenge_cards_html)}
+            </div>
+        </section>
+
+        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
+                <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{esc(records_h2)}</h2>
+                <span class="font-mono text-xs text-accent uppercase tracking-wider">{esc(archive_pill)}</span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
+                            <th scope="col" class="py-3 pr-4">{th_season}</th>
+                            <th scope="col" class="py-3 px-4">{th_scorer}</th>
+                            <th scope="col" class="py-3 px-4">{th_club}</th>
+                            <th scope="col" class="py-3 pl-4 text-right">{th_goals}</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-white/5 text-sm">
+{chr(10).join(scorer_rows_html)}
+                    </tbody>
+                </table>
+            </div>
+            <p class="font-mono text-xs text-on-surface-variant/80 border-t border-white/5 pt-4">{esc(coverage_note)}</p>
+        </section>
+
+        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
+                <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{esc(transfers_h2)}</h2>
+                <span class="font-mono text-xs text-[#00f0ff] uppercase tracking-wider">TRANSFERMARKT LEDGER</span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
+                            <th scope="col" class="py-3 pr-4">{th_buyer}</th>
+                            <th scope="col" class="py-3 px-4">{th_player}</th>
+                            <th scope="col" class="py-3 px-4">{th_from}</th>
+                            <th scope="col" class="py-3 px-4">{th_year}</th>
+                            <th scope="col" class="py-3 pl-4 text-right">{th_fee}</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-white/5 text-sm">
+{chr(10).join(transfer_rows_html)}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
+                <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{esc(matches_h2)}</h2>
+                <a href="{game_prefix}linem_up.html" class="font-mono text-xs text-[#a3e635] hover:underline uppercase tracking-wider">{"Jugar Lin'em Up" if is_es else "Play Lin'em Up"}</a>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+{chr(10).join(match_cards_html)}
+            </div>
+        </section>
+
+        <article class="glass-card rounded-2xl p-6 sm:p-8 space-y-6 border border-white/10">
+            <h2 class="font-headline text-2xl sm:text-3xl italic uppercase text-accent tracking-wide">{esc(editorial_h2)}</h2>
+            <div class="space-y-6">
+{chr(10).join(editorial_html)}
+            </div>
+        </article>
+
+        <section class="space-y-6">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{esc(faq_h2)}</h2>
+            <div class="space-y-4">
+{chr(10).join(faq_html)}
+            </div>
+        </section>
+
+        <section class="space-y-4">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{esc(explore_h2)}</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {"".join(cross_links_html)}
+            </div>
+        </section>
+    </main>
+{footer_html}
+"""
+
+
+def render_wordle_guide(games, lang):
+    is_es = lang == "es"
+    asset_prefix = "../../../" if is_es else "../../"
+    en_path = GUIDE_ROUTES["football_wordle"]["en_path"]
+    es_path = GUIDE_ROUTES["football_wordle"]["es_path"]
+    canonical_path = es_path if is_es else en_path
+    canonical_url = f"{SITE_URL}{canonical_path}"
+    home_url = f"{SITE_URL}/es/" if is_es else f"{SITE_URL}/"
+    home_href = "/es/" if is_es else "/"
+    guides_anchor = "/es/#explora-guias" if is_es else "/#explore-guides"
+    game_prefix = "/es/games/" if is_es else "/games/"
+
+    if is_es:
+        title = "Mejores Juegos Wordle de Fútbol Diarios Gratis (Guía 2026) | Playmaker"
+        description = (
+            "Descubre los mejores juegos tipo Wordle de fútbol diarios gratis y sin registro: "
+            "compara los 10 modos de Playmaker basados en Transfermarkt, desde fichajes récord "
+            "hasta alineaciones históricas y cadenas de jugadores."
+        )
+        h1_html = 'JUEGOS <span class="text-primary-container neon-text-glow">WORDLE DE FÚTBOL</span> DIARIOS'
+        subtitle = (
+            "Guía completa de los mejores puzzles diarios de trivia de fútbol gratuitos, "
+            "sin registro y respaldados por datos verificados de Transfermarkt."
+        )
+        direct_answer_title = "RESPUESTA DIRECTA"
+        direct_answer = (
+            "Si buscas el mejor juego tipo Wordle de fútbol en 2026, Playmaker reúne 10 modos "
+            "diarios gratuitos en un solo arcade web sin registro: Top Fichajes, Destino de Fichaje, "
+            "Máximos Goleadores, Conexión de Clubes, Cadena de Jugadores, Jugó Con, Pasaporte FC, "
+            "Esto y Aquello, Cualquiera Menos y Lin'em Up. Todos se reinician a las 00:00 UTC, "
+            "ofrecen 7 días de archivo y utilizan datos de Transfermarkt actualizados a junio de 2026."
+        )
+        editorial_sections = [
+            (
+                "Por qué los juegos tipo Wordle de fútbol enganchan a millones de aficionados",
+                "El éxito de Wordle demostró que los mejores juegos de navegador combinan sesiones "
+                "rápidas de tres minutos, un mismo reto diario compartido por toda la comunidad y "
+                "resultados en cuadrícula sin spoilers. En el fútbol, esta fórmula evoluciona de letras "
+                "a memoria deportiva: fichajes millonarios, compañeros de vestuario, nacionalidades "
+                "insólitas y onces iniciales de partidos legendarios. En lugar de abrir diez páginas "
+                "distintas cada mañana, Playmaker concentra diez mecánicas diferentes en un mismo lugar "
+                "sin muros de pago ni cuentas obligatorias."
+            ),
+            (
+                "Cómo elegir tu reto diario según tu punto fuerte futbolístico",
+                "No todos los aficionados recuerdan el fútbol de la misma manera. Si sigues el mercado "
+                "de verano y los traspasos históricos, empieza por Top Fichajes, Destino de Fichaje y "
+                "Conexión de Clubes. Si prefieres estadísticas puras de goleadores en La Liga, Premier "
+                "League, Serie A o Champions League, Máximos Goleadores te da 6 vidas para completar "
+                "rankings de 10 puestos. Para los especialistas en trayectorias y vestuarios, Cadena de "
+                "Jugadores, Jugó Con y Pasaporte FC ponen a prueba conexiones entre clubes y países, "
+                "mientras que Esto y Aquello, Cualquiera Menos y Lin'em Up ofrecen tableros cruzados y "
+                "alineaciones tácticas completas."
+            ),
+            (
+                "Datos verificados de Transfermarkt y sistema de apelación VAR",
+                "Uno de los mayores problemas de las trivias de fútbol en internet son las bases de datos "
+                "desactualizadas o ambiguas. Playmaker fundamenta sus 10 modos en registros oficiales de "
+                "Transfermarkt actualizados a junio de 2026 (y actas oficiales de la UEFA, la FIFA y "
+                "ligas domésticas para Lin'em Up). Además, cada modo incorpora un botón de revisión VAR "
+                "que permite apelar en tiempo real si crees que un traspaso o partido oficial debería "
+                "contar como válido."
+            ),
+        ]
+        faqs = [
+            (
+                "¿Cuál es el mejor juego tipo Wordle de fútbol gratis?",
+                "Playmaker ofrece 10 modos diarios gratuitos de trivia de fútbol estilo Wordle en español e inglés, sin registro, con rachas locales y resultados compartibles."
+            ),
+            (
+                "¿Qué modos diarios incluye Playmaker?",
+                "Playmaker incluye 10 modos activos: Top Fichajes, Destino de Fichaje, Máximos Goleadores, Conexión de Clubes, Cadena de Jugadores, Jugó Con, Pasaporte FC, Esto y Aquello, Cualquiera Menos y Lin'em Up."
+            ),
+            (
+                "¿Los juegos Wordle de fútbol de Playmaker requieren cuenta?",
+                "No. Todos los puzzles se juegan al instante en el navegador sin registro ni descargas, y tus estadísticas se guardan en localStorage."
+            ),
+            (
+                "¿A qué hora salen los nuevos retos diarios?",
+                "Todos los modos diarios de Playmaker se actualizan simultáneamente a las 00:00 UTC e incluyen un archivo jugable de los últimos 7 días."
+            ),
+            (
+                "¿Qué datos verifican las respuestas de Playmaker?",
+                "Todas las respuestas se verifican con registros de Transfermarkt actualizados a junio de 2026, junto con registros oficiales de la UEFA y la FIFA para Lin'em Up."
+            ),
+        ]
+    else:
+        title = "Best Daily Football Wordle & Soccer Trivia Games (2026 Guide) | Playmaker"
+        description = (
+            "Compare the best free daily football Wordle and soccer trivia games with zero sign-up. "
+            "Explore all 10 Playmaker daily modes powered by verified Transfermarkt records."
+        )
+        h1_html = 'BEST DAILY <span class="text-primary-container neon-text-glow">FOOTBALL WORDLE</span> GAMES'
+        subtitle = (
+            "Compare daily football and soccer trivia formats and launch all 10 free Transfermarkt-backed "
+            "Playmaker challenges in one click—no sign-up required."
+        )
+        direct_answer_title = "DIRECT ANSWER"
+        direct_answer = (
+            "The best free daily football Wordle and soccer trivia hub in 2026 is Playmaker, which "
+            "combines 10 distinct browser puzzles in one zero-sign-up arcade: Top Transfers, Transfer "
+            "Destination, Top Scorers, Club Connect, Player Chain, Played With, Passport FC, This & "
+            "That, Anyone But, and Lin'em Up. Every mode resets daily at 00:00 UTC, includes a 7-day "
+            "playable archive, and is grounded in verified Transfermarkt data updated to June 2026."
+        )
+        editorial_sections = [
+            (
+                "Why Daily Football Wordle and Soccer Trivia Games Took Over",
+                "Wordle proved that the best daily web games take three minutes, give every fan the exact "
+                "same puzzle, and end with a spoiler-free emoji grid you can drop in a group chat. "
+                "Football and soccer trivia adapts that loop to squad memory, transfer fees, club career "
+                "paths, teammate links, and iconic starting XIs. Instead of juggling separate bookmark tabs "
+                "for one-off quizzes, Playmaker brings 10 complementary daily soccer Wordle formats together "
+                "under one roof with zero login walls and instant loading on desktop or mobile."
+            ),
+            (
+                "Matching Each Daily Mode to Your Football Knowledge",
+                "Different fans remember football through different lenses. Transfer-window obsessives "
+                "gravitate toward Top Transfers, Transfer Destination, and Club Connect, where fee tiers "
+                "and arrival years unlock the board. Goalscoring historians love Top Scorers, which grants "
+                "6 lives across Premier League, La Liga, Serie A, Champions League, and club leaderboards. "
+                "Career-path detectives thrive in Player Chain, Played With, and Passport FC, while "
+                "tactical and crossover specialists can test themselves on This & That, Anyone But, and "
+                "Lin'em Up's full-pitch historic starting XI puzzles."
+            ),
+            (
+                "Verified Transfermarkt Grounding and Automated VAR Appeals",
+                "Nothing breaks a daily football Wordle streak faster than outdated club histories or "
+                "inconsistent rules. Playmaker grounds all 10 modes in verified Transfermarkt records "
+                "updated to June 2026 (plus official UEFA, FIFA, and domestic league sheets for Lin'em Up) "
+                "and publishes transparent coverage notes on every board. If you ever believe a legitimate "
+                "transfer or appearance was missed, the built-in Video Assistant Referee (VAR) button lets "
+                "you submit a real-time appeal mid-match."
+            ),
+        ]
+        faqs = [
+            (
+                "What is the best football version of Wordle?",
+                "Playmaker is a free daily football Wordle and soccer trivia arcade offering 10 daily browser modes with shareable emoji grids, streak tracking, 7-day archives, and VAR appeals."
+            ),
+            (
+                "How many daily soccer trivia games are on Playmaker?",
+                "Playmaker features 10 active daily modes: Top Transfers, Transfer Destination, Top Scorers, Club Connect, Player Chain, Played With, Passport FC, This & That, Anyone But, and Lin'em Up."
+            ),
+            (
+                "Are Playmaker's football Wordle games free without sign-up?",
+                "Yes. Every mode is 100% free with no account, app download, or paywall. Your streaks and daily results are saved locally in your browser."
+            ),
+            (
+                "When do new daily football Wordle puzzles go live?",
+                "All 10 Playmaker challenges reset simultaneously every day at 00:00 UTC, and you can also play the previous 7 days through the built-in archive."
+            ),
+            (
+                "Where does Playmaker get its football and soccer trivia data?",
+                "All transfer fees, career paths, appearances, and goal tallies are sourced from verified Transfermarkt records updated to June 2026, alongside official UEFA and FIFA records for Lin'em Up."
+            ),
+        ]
+
+    jsonld_obj = {
+        "@context": "https://schema.org",
+        "@graph": [
+            {
+                "@type": "Article",
+                "headline": title.replace(" | Playmaker", ""),
+                "description": description,
+                "url": canonical_url,
+                "inLanguage": lang,
+                "datePublished": DATE_PUBLISHED,
+                "dateModified": DATE_MODIFIED,
+                "image": SOCIAL_IMAGE_URL,
+                "author": {"@type": "Organization", "name": "Playmaker", "url": home_url},
+                "publisher": {
+                    "@type": "Organization",
+                    "name": "Playmaker",
+                    "logo": {"@type": "ImageObject", "url": LOGO_URL},
+                },
+            },
+            {
+                "@type": "BreadcrumbList",
+                "itemListElement": [
+                    {"@type": "ListItem", "position": 1, "name": "Inicio" if is_es else "Home", "item": home_url},
+                    {"@type": "ListItem", "position": 2, "name": "Juegos Wordle de Fútbol" if is_es else "Football Wordle Games", "item": canonical_url},
+                ],
+            },
+            {
+                "@type": "FAQPage",
+                "mainEntity": [
+                    {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}}
+                    for q, a in faqs
+                ],
+            },
+        ],
+    }
+
+    rows_html = []
+    for g in games:
+        gid = g["id"]
+        name = g["name_es"] if is_es else g["name"]
+        obj = g["geoSummary_es"] if is_es else g["geoSummary"]
+        fmt = g["difficultyFormat_es"] if is_es else g["difficultyFormat"]
+        lives = g.get("initialLives", 5)
+        accent = g.get("accentHex", "#39ff14")
+        lives_txt = f"{lives} Vidas" if is_es else f"{lives} Lives"
+        play_txt = "Jugar" if is_es else "Play"
+        rows_html.append(f"""                        <tr class="hover:bg-white/5 transition-colors">
+                            <td class="py-3 pr-4 font-bold" style="color:{accent}"><a href="{game_prefix}{gid}.html" class="hover:underline">{esc(name)}</a></td>
+                            <td class="py-3 px-4 text-on-surface-variant">{esc(obj)}</td>
+                            <td class="py-3 px-4 text-center font-mono text-xs text-on-background">{lives_txt}</td>
+                            <td class="py-3 px-4 text-on-surface-variant text-xs">{esc(fmt)}</td>
+                            <td class="py-3 pl-4 text-right"><a href="{game_prefix}{gid}.html" class="inline-flex items-center gap-1 px-3 py-1 rounded-full font-mono text-[11px] uppercase border transition-colors" style="border-color:{accent}66;color:{accent};background:{accent}15">{play_txt}</a></td>
+                        </tr>""")
+
+    editorial_html = "\n".join(
+        f"""                <div class="space-y-2">
+                    <h2 class="font-headline text-2xl italic uppercase text-on-background">{esc(h)}</h2>
+                    <p class="font-body text-on-surface-variant text-base leading-relaxed">{esc(p)}</p>
+                </div>"""
+        for h, p in editorial_sections
+    )
+
+    faq_html = "\n".join(
+        f"""                <details class="glass-card rounded-xl p-4 group">
+                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">{esc(q)}</summary>
+                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed"><p>{esc(a)}</p></div>
+                </details>"""
+        for q, a in faqs
+    )
+
+    league_links = "".join(
+        f'<a href="{c["es_path"] if is_es else c["en_path"]}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors">'
+        f'<span class="font-headline text-lg italic uppercase text-on-background">{esc(c["name_es"] if is_es else c["name_en"])}</span>'
+        f'<span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a>'
+        for c in LEAGUE_CONFIGS
+    )
+    companion_href = GUIDE_ROUTES["how_to_play"]["es_path"] if is_es else GUIDE_ROUTES["how_to_play"]["en_path"]
+    companion_lbl = "Cómo Jugar los 10 Modos" if is_es else "How to Play All 10 Modes"
+
+    head_html = render_head(lang, title, description, canonical_path, en_path, es_path, asset_prefix, jsonld_obj, og_type="article")
+    header_html = render_header(lang, asset_prefix, en_path, es_path)
+    footer_html = render_footer(lang, asset_prefix)
+
+    return f"""{head_html}
+<body class="bg-background text-on-background font-body hub-hero-glow min-h-screen flex flex-col">
+{header_html}
+    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-12">
+        <section class="text-center max-w-3xl mx-auto space-y-4">
+            <nav aria-label="Breadcrumb" class="flex items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
+                <a href="{home_href}" class="hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
+                <span aria-hidden="true" class="text-white/25">/</span>
+                <a href="{guides_anchor}" class="hover:text-on-background transition-colors">{"Guías" if is_es else "Guides"}</a>
+                <span aria-hidden="true" class="text-white/25">/</span>
+                <span class="text-accent font-semibold">{"Juegos Wordle de Fútbol" if is_es else "Football Wordle Games"}</span>
+            </nav>
+            <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">{h1_html}</h1>
+            <p class="font-title text-base sm:text-lg text-on-surface-variant max-w-2xl mx-auto">{esc(subtitle)}</p>
+        </section>
+
+        <section class="glass-card rounded-2xl p-6 border border-accent/25 bg-accent/5 space-y-2">
+            <div class="font-mono text-xs uppercase tracking-widest text-accent font-bold">{direct_answer_title}</div>
+            <p class="font-body text-base text-on-background leading-relaxed">{esc(direct_answer)}</p>
+        </section>
+
+        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
+                <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{"LOS 10 MODOS DIARIOS DE PLAYMAKER" if is_es else "ALL 10 PLAYMAKER DAILY MODES COMPARED"}</h2>
+                <span class="font-mono text-xs text-accent uppercase">{"GRATIS · SIN REGISTRO" if is_es else "FREE · ZERO SIGN-UP"}</span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-sm">
+                    <thead>
+                        <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
+                            <th scope="col" class="py-3 pr-4">{"Modo" if is_es else "Mode"}</th>
+                            <th scope="col" class="py-3 px-4">{"Objetivo" if is_es else "Objective"}</th>
+                            <th scope="col" class="py-3 px-4 text-center">{"Vidas" if is_es else "Lives"}</th>
+                            <th scope="col" class="py-3 px-4">{"Formato" if is_es else "Format"}</th>
+                            <th scope="col" class="py-3 pl-4 text-right">{"Acción" if is_es else "Launch"}</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-white/5">
+{chr(10).join(rows_html)}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <article class="glass-card rounded-2xl p-6 sm:p-8 space-y-6 border border-white/10">
+{editorial_html}
+        </article>
+
+        <section class="space-y-6">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{"PREGUNTAS FRECUENTES" if is_es else "FREQUENTLY ASKED QUESTIONS"}</h2>
+            <div class="space-y-4">
+{faq_html}
+            </div>
+        </section>
+
+        <section class="space-y-4">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{"EXPLORA HUBS DE LIGAS Y REGLAS" if is_es else "EXPLORE LEAGUE HUBS & RULES"}</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {league_links}
+                <a href="{companion_href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-[#f59e0b]/40 transition-colors">
+                    <span class="font-headline text-lg italic uppercase text-[#f59e0b]">{esc(companion_lbl)}</span>
+                    <span class="material-symbols-outlined text-[#f59e0b] text-[18px]" aria-hidden="true">arrow_forward</span>
+                </a>
+            </div>
+        </section>
+    </main>
+{footer_html}
+"""
+
+
+def render_how_to_play_guide(games, lang):
+    is_es = lang == "es"
+    asset_prefix = "../../../" if is_es else "../../"
+    en_path = GUIDE_ROUTES["how_to_play"]["en_path"]
+    es_path = GUIDE_ROUTES["how_to_play"]["es_path"]
+    canonical_path = es_path if is_es else en_path
+    canonical_url = f"{SITE_URL}{canonical_path}"
+    home_url = f"{SITE_URL}/es/" if is_es else f"{SITE_URL}/"
+    home_href = "/es/" if is_es else "/"
+    guides_anchor = "/es/#explora-guias" if is_es else "/#explore-guides"
+    game_prefix = "/es/games/" if is_es else "/games/"
+
+    if is_es:
+        title = "Cómo Jugar a Playmaker: Reglas y Consejos de los 10 Modos | Playmaker"
+        description = (
+            "Guía completa con reglas, número de vidas, pistas, sistema VAR y consejos ganadores "
+            "para los 10 modos diarios de trivia de fútbol de Playmaker."
+        )
+        h1_html = 'CÓMO JUGAR A <span class="text-primary-container neon-text-glow">PLAYMAKER</span>'
+        subtitle = (
+            "Reglas claras, estrategias por modo, revisión VAR y consejos para mantener tu racha "
+            "en los 10 desafíos diarios de fútbol."
+        )
+        direct_answer_title = "RESUMEN RÁPIDO"
+        direct_answer = (
+            "Para jugar a Playmaker elige cualquiera de los 10 modos diarios, escribe nombres de "
+            "futbolistas o clubes en el buscador con autocompletado y resuelve el tablero antes de "
+            "quedarte sin vidas (3 vidas en Conexión de Clubes, 6 en Máximos Goleadores y 5 en los "
+            "otros 8 modos). Todos los juegos son gratuitos, sin registro, se reinician a las 00:00 "
+            "UTC e incluyen archivo de 7 días y botón de apelación al VAR."
+        )
+        var_heading = "Sistema VAR, Archivo de 7 Días y Rachas Locales"
+        var_body = (
+            "Cada partido en Playmaker se respalda con datos de Transfermarkt actualizados a junio de "
+            "2026 (y actas oficiales de la UEFA y la FIFA en Lin'em Up). Si un fallo te parece "
+            "discutible, pulsa el botón Revisar VAR para que el motor automatizado verifique tu "
+            "respuesta sin salir de la partida. Además, todas las rachas se guardan de forma privada "
+            "en el navegador y puedes usar el selector de archivo para completar los 7 días anteriores."
+        )
+        faqs = [
+            (
+                "¿Cuántas vidas tengo en cada modo de Playmaker?",
+                "Dispones de 6 vidas en Máximos Goleadores, 3 vidas en Conexión de Clubes y 5 vidas en los otros 8 modos diarios."
+            ),
+            (
+                "¿Cómo funciona la apelación al VAR en Playmaker?",
+                "Cuando una respuesta se marca como incorrecta, puedes pulsar Revisar VAR para verificar el traspaso o partido en tiempo real. Si el VAR te da la razón, el acierto se valida."
+            ),
+            (
+                "¿Qué pasa si me pierdo un día de retos?",
+                "Todos los modos diarios de Playmaker incluyen un archivo jugable de los últimos 7 días accesible desde el encabezado de cada juego."
+            ),
+            (
+                "¿Los traspasos de cesión cuentan en Top Fichajes o Destino de Fichaje?",
+                "No. Top Fichajes excluye cesiones y Destino de Fichaje incluye únicamente traspasos permanentes sénior de €1M o más según Transfermarkt."
+            ),
+            (
+                "¿Cómo puedo ganar al instante en Cadena de Jugadores?",
+                "En Cadena de Jugadores puedes avanzar paso a paso nombrando futbolistas válidos o enviar directamente al Jugador Misterioso del Día en cualquier momento para lograr una victoria instantánea."
+            ),
+        ]
+    else:
+        title = "How to Play Playmaker: Rules & Winning Tips for All 10 Modes | Playmaker"
+        description = (
+            "Complete rules, lives breakdown, VAR appeal guide, and winning strategy tips for all "
+            "10 daily football and soccer trivia modes on Playmaker."
+        )
+        h1_html = 'HOW TO PLAY <span class="text-primary-container neon-text-glow">PLAYMAKER</span>'
+        subtitle = (
+            "Complete rules, lives breakdown, VAR appeal guide, and winning strategy for all 10 daily "
+            "football and soccer trivia modes."
+        )
+        direct_answer_title = "QUICK START"
+        direct_answer = (
+            "Pick any of Playmaker's 10 daily football and soccer trivia modes, type player or club "
+            "names into the autocomplete search box, and solve the board before your lives run out "
+            "(3 lives in Club Connect, 6 lives in Top Scorers, and 5 lives across the other 8 modes). "
+            "Every puzzle is free with zero sign-up, resets at 00:00 UTC, and includes a 7-day archive "
+            "plus real-time VAR appeals."
+        )
+        var_heading = "VAR Appeals, 7-Day Archive & Local Streak Tracking"
+        var_body = (
+            "Every Playmaker board is grounded in verified Transfermarkt records updated to June 2026 "
+            "(plus official UEFA, FIFA, and domestic league match sheets for Lin'em Up). Whenever you "
+            "think a disputed transfer or appearance should count, click Check VAR to trigger a live "
+            "review directly inside the match. Your played count, wins, and streaks are stored locally "
+            "in your browser with zero sign-up, and the 7-day back-in-time selector lets you catch up "
+            "on any missed daily puzzle."
+        )
+        faqs = [
+            (
+                "How many lives do you get in each Playmaker mode?",
+                "You get 6 lives in Top Scorers, 3 lives in Club Connect, and 5 lives in all other 8 daily modes (Top Transfers, Transfer Destination, Player Chain, Played With, Passport FC, This & That, Anyone But, and Lin'em Up)."
+            ),
+            (
+                "How does the VAR appeal system work?",
+                "After a wrong guess, click Check VAR to submit a real-time appeal. If the automated VAR review confirms the player meets the official criteria, the decision is overturned."
+            ),
+            (
+                "Do loan moves count in Top Transfers or Transfer Destination?",
+                "No. Top Transfers excludes loan moves, and Transfer Destination includes permanent senior transfers worth €1M or more based on Transfermarkt records updated to June 2026."
+            ),
+            (
+                "How do you get an instant win in Player Chain?",
+                "You can climb the club chain step-by-step or submit the Mystery Player of the Day directly at any turn to trigger an instant win."
+            ),
+            (
+                "Can I play yesterday's Playmaker puzzles?",
+                "Yes. Every daily mode includes a 7-day back-in-time archive while fresh challenges publish daily at 00:00 UTC."
+            ),
+        ]
+
+    jsonld_obj = {
+        "@context": "https://schema.org",
+        "@graph": [
+            {
+                "@type": "Article",
+                "headline": title.replace(" | Playmaker", ""),
+                "description": description,
+                "url": canonical_url,
+                "inLanguage": lang,
+                "datePublished": DATE_PUBLISHED,
+                "dateModified": DATE_MODIFIED,
+                "image": SOCIAL_IMAGE_URL,
+                "author": {"@type": "Organization", "name": "Playmaker", "url": home_url},
+                "publisher": {
+                    "@type": "Organization",
+                    "name": "Playmaker",
+                    "logo": {"@type": "ImageObject", "url": LOGO_URL},
+                },
+            },
+            {
+                "@type": "BreadcrumbList",
+                "itemListElement": [
+                    {"@type": "ListItem", "position": 1, "name": "Inicio" if is_es else "Home", "item": home_url},
+                    {"@type": "ListItem", "position": 2, "name": "Cómo Jugar" if is_es else "How to Play", "item": canonical_url},
+                ],
+            },
+            {
+                "@type": "FAQPage",
+                "mainEntity": [
+                    {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}}
+                    for q, a in faqs
+                ],
+            },
+        ],
+    }
+
+    mode_cards_html = []
+    for idx, g in enumerate(games, start=1):
+        gid = g["id"]
+        name = g["name_es"] if is_es else g["name"]
+        summary = g["geoSummary_es"] if is_es else g["geoSummary"]
+        steps = g["howToSteps_es"] if is_es else g["howToSteps"]
+        lives = g.get("initialLives", 5)
+        accent = g.get("accentHex", "#39ff14")
+        icon = g.get("icon", "sports_soccer")
+        tip = MODE_STRATEGY_TIPS.get(gid, {}).get(lang, "")
+        lives_txt = f"{lives} VIDAS" if is_es else f"{lives} LIVES"
+        play_txt = f"JUGAR {name.upper()}" if is_es else f"PLAY {name.upper()}"
+        tip_lbl = "CONSEJO PRO:" if is_es else "PRO TIP:"
+
+        steps_html = "".join(
+            f'<li class="text-sm text-on-surface-variant"><strong class="text-on-background">{esc(s["name"])}:</strong> {esc(s["text"])}</li>'
+            for s in steps
+        )
+
+        mode_cards_html.append(f"""            <article id="mode-{gid}" class="glass-card rounded-2xl p-6 border border-white/10 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-lg flex items-center justify-center border" style="background:{accent}18;border-color:{accent}45;color:{accent}">
+                            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">{icon}</span>
+                        </div>
+                        <div>
+                            <span class="block font-mono text-[11px] text-on-surface-variant uppercase">#{idx:02d} · {lives_txt}</span>
+                            <h2 class="font-headline text-2xl italic uppercase" style="color:{accent}">{esc(name)}</h2>
+                        </div>
+                    </div>
+                    <a href="{game_prefix}{gid}.html" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full font-mono text-xs uppercase tracking-wider border transition-colors" style="border-color:{accent}66;color:{accent};background:{accent}15">
+                        <span>{esc(play_txt)}</span>
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+                    </a>
+                </div>
+                <p class="font-body text-base text-on-background leading-relaxed">{esc(summary)}</p>
+                <ol class="list-decimal list-inside space-y-1.5">{steps_html}</ol>
+                <p class="font-mono text-xs text-on-surface-variant bg-black/40 border border-white/5 rounded-xl px-4 py-3">
+                    <strong style="color:{accent}">{tip_lbl}</strong> {esc(tip)}
+                </p>
+            </article>""")
+
+    faq_html = "\n".join(
+        f"""                <details class="glass-card rounded-xl p-4 group">
+                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">{esc(q)}</summary>
+                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed"><p>{esc(a)}</p></div>
+                </details>"""
+        for q, a in faqs
+    )
+
+    league_links = "".join(
+        f'<a href="{c["es_path"] if is_es else c["en_path"]}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors">'
+        f'<span class="font-headline text-lg italic uppercase text-on-background">{esc(c["name_es"] if is_es else c["name_en"])}</span>'
+        f'<span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a>'
+        for c in LEAGUE_CONFIGS
+    )
+    companion_href = GUIDE_ROUTES["football_wordle"]["es_path"] if is_es else GUIDE_ROUTES["football_wordle"]["en_path"]
+    companion_lbl = "Juegos Wordle de Fútbol" if is_es else "Football Wordle Guide"
+
+    head_html = render_head(lang, title, description, canonical_path, en_path, es_path, asset_prefix, jsonld_obj, og_type="article")
+    header_html = render_header(lang, asset_prefix, en_path, es_path)
+    footer_html = render_footer(lang, asset_prefix)
+
+    return f"""{head_html}
+<body class="bg-background text-on-background font-body hub-hero-glow min-h-screen flex flex-col">
+{header_html}
+    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-12">
+        <section class="text-center max-w-3xl mx-auto space-y-4">
+            <nav aria-label="Breadcrumb" class="flex items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
+                <a href="{home_href}" class="hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
+                <span aria-hidden="true" class="text-white/25">/</span>
+                <a href="{guides_anchor}" class="hover:text-on-background transition-colors">{"Guías" if is_es else "Guides"}</a>
+                <span aria-hidden="true" class="text-white/25">/</span>
+                <span class="text-accent font-semibold">{"Cómo Jugar" if is_es else "How to Play"}</span>
+            </nav>
+            <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">{h1_html}</h1>
+            <p class="font-title text-base sm:text-lg text-on-surface-variant max-w-2xl mx-auto">{esc(subtitle)}</p>
+        </section>
+
+        <section class="glass-card rounded-2xl p-6 border border-accent/25 bg-accent/5 space-y-2">
+            <div class="font-mono text-xs uppercase tracking-widest text-accent font-bold">{direct_answer_title}</div>
+            <p class="font-body text-base text-on-background leading-relaxed">{esc(direct_answer)}</p>
+        </section>
+
+        <section class="space-y-6">
+{chr(10).join(mode_cards_html)}
+        </section>
+
+        <section class="glass-card rounded-2xl p-6 sm:p-8 border border-white/10 space-y-3">
+            <h2 class="font-headline text-2xl italic uppercase text-accent">{esc(var_heading)}</h2>
+            <p class="font-body text-base text-on-surface-variant leading-relaxed">{esc(var_body)}</p>
+        </section>
+
+        <section class="space-y-6">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{"PREGUNTAS FRECUENTES" if is_es else "FREQUENTLY ASKED QUESTIONS"}</h2>
+            <div class="space-y-4">
+{faq_html}
+            </div>
+        </section>
+
+        <section class="space-y-4">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{"EXPLORA HUBS DE LIGAS Y GUÍAS" if is_es else "EXPLORE LEAGUE HUBS & GUIDES"}</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {league_links}
+                <a href="{companion_href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-[#00f0ff]/40 transition-colors">
+                    <span class="font-headline text-lg italic uppercase text-[#00f0ff]">{esc(companion_lbl)}</span>
+                    <span class="material-symbols-outlined text-[#00f0ff] text-[18px]" aria-hidden="true">arrow_forward</span>
+                </a>
+            </div>
+        </section>
+    </main>
+{footer_html}
+"""
+
+
+def write_page(root_dir, url_path, html_content):
+    rel_dir = url_path.strip("/")
+    out_dir = os.path.join(root_dir, rel_dir)
+    os.makedirs(out_dir, exist_ok=True)
+    out_file = os.path.join(out_dir, "index.html")
+    with open(out_file, "w", encoding="utf-8") as f:
+        f.write(html_content)
+    return out_file
+
+
+def generate_all_content_hubs(root_dir):
+    games, scorers_by_league, transfers_by_club, linem_by_comp = load_datasets(root_dir)
+    written = []
+
+    for cfg in LEAGUE_CONFIGS:
+        records = compute_league_records(cfg, scorers_by_league, transfers_by_club, linem_by_comp)
+        en_html = render_league_hub(cfg, records, lang="en")
+        es_html = render_league_hub(cfg, records, lang="es")
+        written.append(write_page(root_dir, cfg["en_path"], en_html))
+        written.append(write_page(root_dir, cfg["es_path"], es_html))
+
+    written.append(write_page(root_dir, GUIDE_ROUTES["football_wordle"]["en_path"], render_wordle_guide(games, lang="en")))
+    written.append(write_page(root_dir, GUIDE_ROUTES["football_wordle"]["es_path"], render_wordle_guide(games, lang="es")))
+    written.append(write_page(root_dir, GUIDE_ROUTES["how_to_play"]["en_path"], render_how_to_play_guide(games, lang="en")))
+    written.append(write_page(root_dir, GUIDE_ROUTES["how_to_play"]["es_path"], render_how_to_play_guide(games, lang="es")))
+
+    return written
+
+
+def main():
+    root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    written = generate_all_content_hubs(root_dir)
+    print(f"✓ Generated {len(written)} bilingual league hubs and evergreen guides:")
+    for path in written:
+        print(f"  - {os.path.relpath(path, root_dir)}")
+
+
+if __name__ == "__main__":
+    main()
