@@ -403,10 +403,10 @@
         <!-- Career Chain Progression (Steps displayed ONE AT A TIME, below Guess Bar) -->
         <section class="space-y-2">
             <div class="flex items-center justify-between px-1">
-                <h3 class="font-title text-xs sm:text-sm font-bold uppercase tracking-widest text-on-surface-variant flex items-center gap-1.5">
+                <div class="flex items-center gap-1.5">
                     <span class="material-symbols-outlined text-accent text-base" aria-hidden="true">link</span>
-                    <span>Career Chain Progression</span>
-                </h3>
+                    <h3 class="font-title text-xs sm:text-sm font-bold uppercase tracking-widest text-on-surface-variant">Career Chain Progression</h3>
+                </div>
                 <span class="text-[11px] font-mono text-on-surface-variant/60">No Repeat Guesses</span>
             </div>
 
@@ -465,10 +465,10 @@
             <!-- Step by Step Breakdown -->
             <div class="space-y-3 pt-1">
                 <div class="flex items-center justify-between px-1">
-                    <h4 class="font-title text-xs sm:text-sm font-bold uppercase tracking-widest text-on-surface-variant flex items-center gap-1.5">
+                    <div class="flex items-center gap-1.5">
                         <span class="material-symbols-outlined text-base text-accent" aria-hidden="true">rule</span>
-                        <span>Step-by-Step Breakdown</span>
-                    </h4>
+                        <h4 class="font-title text-xs sm:text-sm font-bold uppercase tracking-widest text-on-surface-variant">Step-by-Step Breakdown</h4>
+                    </div>
                     <span class="text-[11px] font-mono text-on-surface-variant/50">Click any step to view valid answers</span>
                 </div>
                 <div id="summary-steps-container" class="space-y-3">
@@ -1683,7 +1683,7 @@
                     <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/5 pb-3">
                         <div>
                             <div class="text-[10px] font-mono uppercase tracking-widest text-accent font-bold">STEP ${step.step_number} · ${step.club}</div>
-                            <h5 class="font-title text-sm sm:text-base font-bold text-on-background mt-0.5">Played for: <span class="text-accent">${constraintsStr}</span></h5>
+                            <p class="font-title text-sm sm:text-base font-bold text-on-background mt-0.5">Played for: <span class="text-accent">${constraintsStr}</span></p>
                         </div>
                         <div>${userGuessHtml}</div>
                     </div>

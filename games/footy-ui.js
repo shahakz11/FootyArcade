@@ -5541,10 +5541,10 @@
 
         container.innerHTML = `
             <section class="fa-suggestions-wrapper">
-                <h3 class="fa-suggestions-header">
+                <div class="fa-suggestions-header">
                     <span class="material-symbols-outlined text-sm text-accent" aria-hidden="true">grid_view</span>
-                    ${sectionTitle}
-                </h3>
+                    <h3>${sectionTitle}</h3>
+                </div>
                 <div class="fa-suggestions-grid">
                     ${cardsHtml}
                 </div>
