@@ -69,44 +69,15 @@
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
 
     <!-- Tailwind & Google Fonts -->
-    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com"/>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap" rel="stylesheet"/>
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
     
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../../games/footy-ui.css?v=9"/>
+    <link rel="stylesheet" href="../../games/tailwind.min.css?v=11"/>
+    <link rel="stylesheet" href="../../games/footy-ui.css?v=11"/>
 
-    <script id="tailwind-config">
-        tailwind.config = {
-            darkMode: "class",
-            theme: {
-                extend: {
-                    colors: {
-                        background:                  "#0e0e0e",
-                        surface:                     "#131313",
-                        "surface-container-low":     "#1c1b1b",
-                        "surface-container":         "#201f1f",
-                        "surface-container-high":    "#2a2a2a",
-                        "surface-container-highest": "#353534",
-                        "on-background":             "#e5e2e1",
-                        "on-surface-variant":        "#a3a3a3",
-                        error:                       "#ff4d4d",
-                        correct:                     "#22c55e",
-                        accent:                      "#38bdf8",
-                        "primary-container":         "#38bdf8",
-                    },
-                    fontFamily: {
-                        headline: ["Anton", "sans-serif"],
-                        title:    ["Space Grotesk", "sans-serif"],
-                        body:     ["Archivo Narrow", "sans-serif"],
-                        mono:     ["Space Grotesk", "monospace"]
-                    }
-                }
-            }
-        }
-    </script>
     <style>
         :root {
             --fa-accent-rgb: 56, 189, 248;
@@ -615,16 +586,15 @@
     </footer>
 
     <!-- Shared component library -->
-    <script src="../../games/footy-i18n.js?v=6"></script>
-    <script src="../../games/footy-players.js?v=6"></script>
-    <script src="../../games/footy-ui.js?v=8"></script>
+    <script src="../../games/footy-i18n.js?v=11"></script>
+    <script src="../../games/footy-ui.js?v=11"></script>
 
     
     <script id="daily-game-data">
-        const DAILY_CHAIN_GAME = {"target_player": "Felipe Anderson", "target_nationality": "Brazil", "target_position": "Attack", "total_steps": 4, "steps": [{"step_number": 1, "new_constraint": "Played for Porto", "club": "Porto", "active_constraints": ["Played for Porto"], "active_clubs": ["Porto"], "valid_players": ["Abdoulaye Ba", "Adrián López", "Agustín Marchesín", "Alan Varela", "Alberto Bueno", "Alberto Costa", "Alex Sandro", "Alex Telles", "Aly Cissokho", "Anderson", "André André", "André Franco", "André Macanga", "André Pereira", "André Silva", "André Vilas Boas", "Andrés Fernández", "Argel Fuchs", "Benni McCarthy", "Bernardo Folha", "Beto", "Bock", "Borja Sainz", "Bosingwa", "Bruno Alves", "Bruno Costa", "Bruno Gama", "Bruno Martins Indi", "Bruno Moraes", "Bruno Vale", "Bura", "Carlos Alberto", "Carlos Manuel", "Carraça", "Casemiro", "Castro", "Chancel Mbemba", "Chidozie Awaziem", "Clayton", "Cláudio Pitbull", "Cláudio Ramos", "Costa", "Costinha", "Cristian Rodríguez", "Cristian Săpunaru", "Cristian Tello", "Cândido Costa", "César Peixoto", "Daniel Candeias", "Daniel Opare", "Daniel Osvaldo", "Danilo", "Danilo Pereira", "Danny Namaso", "David Addy", "David Bruno", "David Carmo", "David Lopes", "Deco", "Deniz Gül", "Derlei", "Diego", "Diego Reyes", "Diego Váleri", "Diogo Costa", "Diogo Dalot", "Diogo Jota", "Diogo Leite", "Diogo Queirós", "Diogo Valente", "Diogo Viana", "Djalma", "Dominik Prpić", "Doriva", "Edgar Bruno", "Edgaras Jankauskas", "Edson Henrique", "Eduardo", "Eliaquim Mangala", "Emídio Rafael", "Ernesto Farías", "Esquerdinha", "Evandro", "Evanilson", "Ewerton", "Fabiano", "Federico Scoppa", "Felipe", "Felipe Anderson", "Fernando", "Fernando Andrade", "Fernando Belluschi", "Fernando Couto", "Fran Navarro", "Francisco Conceição", "Francisco Moura", "Fredrik Söderström", "Fredy Guarín", "Fábio Cardoso", "Fábio Silva", "Fábio Vieira", "Gabri Veiga", "Gabriel Veron", "Galeno", "Gaspar", "Georgios Seitaridis", "Giannelli Imbula", "Gonçalo Borges", "Gonçalo Paciência", "Helton", "Hernâni", "Hilário", "Hugo Almeida", "Hugo Ibarra", "Hugo Leal", "Hugo Luz", "Hulk", "Hyun-jun Suk", "Héctor Herrera", "Héctor Quiñónes", "Hélder Barbosa", "Hélder Postiga", "Ibson", "Iker Casillas", "Ivanildo", "Ivo Pinto", "Iván Jaime", "Iván Marcano", "Iván Moreno y Fabianesi", "Jackson Martínez", "Jakub Kiwior", "James Rodríguez", "Jan Bednarek", "Jesús Corona", "Joca", "Jorge", "Jorge Chula", "Jorge Fernandes", "Jorge Fucile", "Jorge Monteiro", "Jorge Sánchez", "Jorginho", "Josué", "José Campaña", "José Sá", "João Afonso", "João Carlos Teixeira", "João Costa", "João Manuel Pinto", "João Moutinho", "João Mário", "João Paulo", "João Pedro", "Juan Fernando Quintero", "Juan Iturbe", "Kadú", "Kelvin", "Kléber", "Laurent Depoitre", "Licá", "Lino", "Lisandro López", "Lucas Mareque", "Lucho González", "Luis Aguiar", "Luis Díaz", "Luuk de Jong", "Luís Fabiano", "Maicon", "Majeed Waris", "Malang Sarr", "Mamadou Loum", "Maniche", "Manuel José", "Marc Janko", "Marco Ferreira", "Marek Cech", "Mariano González", "Mario Bolatti", "Marko Grujić", "Marko Pavlovski", "Martim Fernandes", "Matheus Uribe", "Mehdi Taremi", "Miguel Layún", "Miguel Lopes", "Mikel Agu", "Milan Stepanov", "Nabil Ghilas", "Nanu", "Nehuén Pérez", "Nico González", "Nicolás Otamendi", "Nuno André Coelho", "Nuno Coelho", "Nuno Rocha", "Nuno Valente", "Nélson", "Orlando Sá", "Oskar Pietuszewski", "Otávio", "Pablo Rosario", "Paulinho", "Paulo Ferreira", "Paulo Machado", "Paulo Ribeiro", "Pawel Kieszek", "Pedro Espinha", "Pedro Lima", "Pedro Mendes", "Pedro Moreira", "Pedro Oliveira", "Pedro Ribeiro", "Pedro Taborda", "Pelé", "Pepe", "Pepê", "Przemyslaw Kazmierczak", "Rabah Madjer", "Rabiola", "Radamel Falcao", "Rafa Soares", "Rafael Bracali", "Raúl Meireles", "Renzo Saravia", "Ricardo Carvalho", "Ricardo Costa", "Ricardo Dias", "Ricardo Fernandes", "Ricardo Nunes", "Ricardo Pereira", "Ricardo Quaresma", "Ricardo Silva", "Ricardo Sousa", "Riechedly Bazoer", "Rodrigo Conceição", "Rodrigo Mora", "Rolando", "Romeu", "Romário Baró", "Rossato", "Rubens Júnior", "Rui Correia", "Rui Pedro", "Rui Sacramento", "Russell Latapy", "Rúben Micael", "Rúben Neves", "Rúben Semedo", "Saidy Janko", "Sami", "Samu Aghehowa", "Samuel Portugal", "Seko Fofana", "Shoya Nakajima", "Sidnei Tavares", "Sinan Bolat", "Souza", "Stephen Eustaquio", "Steven Defour", "Steven Vitória", "Stéphane Dasse", "Sérgio Conceição", "Sérgio Oliveira", "Sérgio Organista", "Tengarrinha", "Terem Moffi", "Testinha", "Thiago Silva", "Tiago Djaló", "Tiago Rodrigues", "Tiquinho Soares", "Tomislav Sokota", "Tomás Esteves", "Tomás Pérez", "Tonel", "Toni Martínez", "Tozé", "Ukra", "Vaná Alves", "Vasco Sousa", "Victor Froholdt", "Vieirinha", "Vincent Aboubakar", "Vitinha", "Vítor Baía", "Walter", "Wason Rentería", "Wendell", "William Gomes", "William Soares", "Willy Boly", "Wilson Manafá", "Yacine Brahimi", "Yann Karamoh", "Yordan Osorio", "Zaidu Sanusi", "Zequinha", "Zlatko Zahovic", "Zé Luís", "Zé Manuel", "Zé Pedro", "Ákos Buzsáky", "Álvaro Pereira", "Éder Militão", "Óliver Torres"]}, {"step_number": 2, "new_constraint": "Played for Brazil", "club": "Brazil", "active_constraints": ["Played for Porto", "Played for Brazil"], "active_clubs": ["Porto", "Brazil"], "valid_players": ["Alex Sandro", "Alex Telles", "Anderson", "Argel Fuchs", "Bruno Moraes", "Carlos Alberto", "Casemiro", "Clayton", "Cláudio Pitbull", "Danilo", "David Lopes", "Derlei", "Diego", "Doriva", "Edgar Bruno", "Edson Henrique", "Eduardo", "Esquerdinha", "Evandro", "Evanilson", "Ewerton", "Felipe", "Felipe Anderson", "Fernando", "Fernando Andrade", "Gabriel Veron", "Galeno", "Helton", "Hulk", "Ibson", "Jorge", "João Paulo", "João Pedro", "Kelvin", "Kléber", "Lino", "Luís Fabiano", "Maicon", "Otávio", "Paulinho", "Pedro Lima", "Pedro Oliveira", "Pepê", "Rafael Bracali", "Romeu", "Rossato", "Rubens Júnior", "Samuel Portugal", "Souza", "Testinha", "Thiago Silva", "Tiquinho Soares", "Vaná Alves", "Walter", "Wendell", "William Gomes", "William Soares", "Éder Militão"]}, {"step_number": 3, "new_constraint": "Played for Palmeiras", "club": "Palmeiras", "active_constraints": ["Played for Porto", "Played for Brazil", "Played for Palmeiras"], "active_clubs": ["Porto", "Brazil", "Palmeiras"], "valid_players": ["Argel Fuchs", "Evandro", "Felipe Anderson", "Gabriel Veron", "Jorge", "João Pedro", "Kelvin", "Kléber", "Rubens Júnior"]}, {"step_number": 4, "new_constraint": "Played for Lazio", "club": "Lazio", "active_constraints": ["Played for Porto", "Played for Brazil", "Played for Palmeiras", "Played for Lazio"], "active_clubs": ["Porto", "Brazil", "Palmeiras", "Lazio"], "valid_players": ["Felipe Anderson"]}]};
+        const DAILY_CHAIN_GAME = {"target_player": "Aleksandar Mitrović", "target_nationality": "Serbia", "target_position": "Attack", "total_steps": 4, "steps": [{"step_number": 1, "new_constraint": "Played for Partizan", "club": "Partizan", "active_constraints": ["Played for Partizan"], "active_clubs": ["Partizan"], "valid_players": ["Abdulmalik Mohammed", "Aboubakar Oumarou", "Aco Stojkov", "Adem Ljajic", "Admir Aganovic", "Aldo Kalulu", "Aleksandar Jovanovic", "Aleksandar Lutovac", "Aleksandar Miljkovic", "Aleksandar Mitrović", "Aleksandar Vukovic", "Alen Stevanovic", "Almami Moreira", "Anderson Marques", "Andrej Kostić", "Andrija Delibasic", "Andrija Zivkovic", "Andrés Colorado", "Arandjel Stojkovic", "Bibars Natcho", "Bogdan Kostic", "Bojan Dimoski", "Bojan Kovacevic", "Bojan Saranov", "Borko Veselinovic", "Brana Ilic", "Branimir Petrovic", "Branko Ilic", "Branko Pauljevic", "Cléo", "Cédric Gogoua", "Danilo Pantic", "Darko Brasanac", "Demba Seck", "Denil Castillo", "Dimitrije Jankovic", "Djordje Jovanovic", "Djordje Svetlicic", "Dominic Adiyiah", "Dragan Isailovic", "Dusan Jovanovic", "Dusan Makevic", "Dušan Vlahović", "Dzenan Radoncic", "Dzoni Novak", "Ednilson", "Edu", "Eric Djemba Djemba", "Fabrício", "Filip Holender", "Filip Malbasic", "Filip Markovic", "Filip Stevanovic", "Filippo Tiscione", "Fousseni Diabaté", "Franck Kanouté", "Ghayas Zahid", "Goran Gavrancic", "Goran Obradovic", "Goran Zakaric", "Gregor Balazic", "Igor Vujacic", "Ivan Ivanov", "Ivan Martinovic", "Ivan Obradovic", "Ivan Radovanovic", "Ivan Saponjic", "Ivan Vasiljevic", "Ivica Iliev", "Janko Jevremovic", "Jean-Christophe Bahebeck", "Joao Grimaldo", "Jovan Milosevic", "Jovan Nisic", "Kervin Arriaga", "Konstantin Ognjanović", "Kristijan Belic", "Krsto Ljubanovic", "Lamine Diarra", "Lazar Cirkovic", "Lazar Markovic", "Leonard Owusu", "Leonardo", "Ljubomir Fejsa", "Luka Subotic", "Macky Bagnack", "Marc Valiente", "Mario Jurcevic", "Marko Jankovic", "Marko Jevtovic", "Marko Kerkez", "Marko Lekic", "Marko Lomic", "Marko Markovski", "Marko Milosevic", "Marko Milovanović", "Marko Scepovic", "Marko Zivkovic", "Mateja Djordjević", "Mateja Milovanovic", "Mateja Stjepanović", "Matija Nastasić", "Matija Ninic", "Mihajlo Ilić", "Mihajlo Petkovic", "Milan Lazarevic", "Milan Lukac", "Milan Mitrovic", "Milan Obradovic", "Milan Perendija", "Milan Radin", "Milan Roganovic", "Milan Smiljanic", "Milan Vjestica", "Milan Vukotic", "Milinko Pantic", "Miljan Momcilovic", "Miloje Kljajevic", "Milos Bogunovic", "Milos Bosancic", "Milos Jojic", "Milos Krunic", "Miralem Sulejmani", "Miroslav Bogosavac", "Miroslav Radovic", "Mladen Krstajic", "Mohamed El-Munir", "Moussa Njie", "Nathan de Medina", "Nebojsa Marinkovic", "Nemanja Antonov", "Nemanja Glavcic", "Nemanja Jovic", "Nemanja Miletic", "Nemanja Petrovic", "Nemanja Rnic", "Nemanja Tomic", "Nemanja Trifunovic", "Nihad Mujakic", "Nikola Aksentijevic", "Nikola Antic", "Nikola Djurdjic", "Nikola Drincic", "Nikola Grubjesic", "Nikola Lekovic", "Nikola Milenković", "Nikola Milicic", "Nikola Ninkovic", "Nikola Simic", "Nikola Stulic", "Nikola Terzic", "Nikola Trujic", "Ognjen Ozegovic", "Ognjen Ugresic", "Pape Führer", "Pavle Popara", "Petar Djurickovic", "Petar Gigic", "Petar Grbic", "Petar Skuletic", "Pierre Boya", "Queensy Menig", "Radisa Ilic", "Radosav Petrovic", "Rajko Brezancic", "Ricardo Gomes", "Samed Bazdar", "Sasa Ivkovic", "Sasa Markovic", "Sasa Zdjelar", "Sava Petrov", "Saša Lukić", "Sebastian Polter", "Simon Vukcevic", "Sinisa Sanicanin", "Slavisa Jokanovic", "Slobodan Stanojlovic", "Slobodan Urosevic", "Srdjan Radonjic", "Sreten Sretenovic", "Stefan Ashkovski", "Stefan Babovic", "Stefan Kovac", "Stefan Milic", "Stefan Mitrovic", "Stefan Petrovic", "Stefan Savic", "Stefan Scepovic", "Stevan Jovetić", "Strahinja Pavlović", "Svetozar Markovic", "Takuma Asano", "Taribo West", "Umar Sadiq", "Uros Djurdjevic", "Uros Filipovic", "Uros Vitas", "Valeri Bozhinov", "Vanja Dragojevic", "Vanja Vlahović", "Veljko Birmancevic", "Vladimir Stojkovic", "Vladimir Volkov", "Vuk Rasovic", "Vukasin Djurdjevic", "Xander Severina", "Yanis Karabelyov", "Young-jun Goh", "Yuriy Vakulko", "Zarko Tomasevic", "Zivko Zivkovic", "Zlatan Sehovic", "Zlatko Zahovic", "Zoran Alilovic", "Zoran Tosic"]}, {"step_number": 2, "new_constraint": "Played for Teleoptik", "club": "Teleoptik", "active_constraints": ["Played for Partizan", "Played for Teleoptik"], "active_clubs": ["Partizan", "Teleoptik"], "valid_players": ["Aleksandar Miljkovic", "Aleksandar Mitrović", "Dusan Makevic", "Filip Markovic", "Ivan Martinovic", "Jovan Nisic", "Krsto Ljubanovic", "Luka Subotic", "Marko Jankovic", "Marko Lekic", "Marko Scepovic", "Marko Zivkovic", "Matija Nastasić", "Matija Ninic", "Milan Perendija", "Miljan Momcilovic", "Milos Bogunovic", "Milos Jojic", "Miroslav Bogosavac", "Miroslav Radovic", "Nebojsa Marinkovic", "Nemanja Glavcic", "Nemanja Jovic", "Nemanja Petrovic", "Nemanja Tomic", "Nikola Aksentijevic", "Nikola Drincic", "Nikola Grubjesic", "Nikola Milenković", "Nikola Trujic", "Petar Skuletic", "Rajko Brezancic", "Sasa Ivkovic", "Sava Petrov", "Saša Lukić", "Slobodan Stanojlovic", "Stefan Ashkovski", "Vanja Dragojevic", "Vanja Vlahović", "Veljko Birmancevic", "Zivko Zivkovic", "Zlatan Sehovic"]}, {"step_number": 3, "new_constraint": "Played for Serbia", "club": "Serbia", "active_constraints": ["Played for Partizan", "Played for Teleoptik", "Played for Serbia"], "active_clubs": ["Partizan", "Teleoptik", "Serbia"], "valid_players": ["Aleksandar Miljkovic", "Aleksandar Mitrović", "Dusan Makevic", "Filip Markovic", "Ivan Martinovic", "Jovan Nisic", "Luka Subotic", "Marko Lekic", "Marko Scepovic", "Marko Zivkovic", "Matija Nastasić", "Matija Ninic", "Milan Perendija", "Miljan Momcilovic", "Milos Bogunovic", "Milos Jojic", "Miroslav Bogosavac", "Miroslav Radovic", "Nebojsa Marinkovic", "Nemanja Glavcic", "Nemanja Jovic", "Nemanja Petrovic", "Nemanja Tomic", "Nikola Aksentijevic", "Nikola Grubjesic", "Nikola Milenković", "Nikola Trujic", "Petar Skuletic", "Rajko Brezancic", "Sava Petrov", "Saša Lukić", "Slobodan Stanojlovic", "Vanja Dragojevic", "Vanja Vlahović", "Veljko Birmancevic", "Zivko Zivkovic", "Zlatan Sehovic"]}, {"step_number": 4, "new_constraint": "Played for Newcastle United", "club": "Newcastle United", "active_constraints": ["Played for Partizan", "Played for Teleoptik", "Played for Serbia", "Played for Newcastle United"], "active_clubs": ["Partizan", "Teleoptik", "Serbia", "Newcastle United"], "valid_players": ["Aleksandar Mitrović"]}]};
         const GAME_NOTE = "Datos de trayectoria y fichajes actualizados a junio de 2026.";
-        const PUZZLE_NUMBER    = 90;
-        const PUZZLE_ID        = 90;
+        const PUZZLE_NUMBER    = 91;
+        const PUZZLE_ID        = 91;
         const IS_BACK_IN_TIME  = true;
         if (typeof FootyI18n !== 'undefined') FootyI18n.setLang('es');
         const MAX_BACK_DAYS    = 7;
@@ -711,6 +681,7 @@
 
             // Unified autocomplete component with proper data, labelFn, and badgeFn
             dropdown = new FootyUI.FootyDropdown({
+                catalogType: 'players',
                 inputId:  'guess-input',
                 listId:   'autocomplete-list',
                 data:     allPlayersList,
@@ -1301,7 +1272,7 @@
             });
         }
 
-        function submitGuess() {
+        async function submitGuess() {
             if (gameOver) return;
 
             const input    = document.getElementById('guess-input');
@@ -1312,10 +1283,11 @@
 
             const normGuess = FootyUI.normalizeStr(rawGuess);
             const selected  = dropdown.getSelected();
-            const matched   = selected ? selected.Name : (
-                allPlayersList.find(p => FootyUI.isPlayerMatch(p, rawGuess) || FootyUI.normalizeStr(p.Name) === normGuess)?.Name
-                || (dropdown && typeof dropdown.getTopMatch === 'function' ? dropdown.getTopMatch(rawGuess)?.Name : null)
-            );
+            const resolvedObj = selected
+                || allPlayersList.find(p => FootyUI.isPlayerMatch(p, rawGuess) || FootyUI.normalizeStr(p.Name) === normGuess)
+                || (dropdown && typeof dropdown.resolveMatch === 'function' ? await dropdown.resolveMatch(rawGuess) : null)
+                || (dropdown && typeof dropdown.getTopMatch === 'function' ? dropdown.getTopMatch(rawGuess) : null);
+            const matched   = resolvedObj ? resolvedObj.Name : null;
 
             if (!matched) {
                 errEl.classList.remove('hidden');

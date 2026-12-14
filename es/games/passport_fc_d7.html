@@ -69,44 +69,15 @@
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
 
     <!-- Tailwind & Google Fonts -->
-    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com"/>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap" rel="stylesheet"/>
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
     
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../../games/footy-ui.css?v=9"/>
+    <link rel="stylesheet" href="../../games/tailwind.min.css?v=11"/>
+    <link rel="stylesheet" href="../../games/footy-ui.css?v=11"/>
 
-    <script id="tailwind-config">
-        tailwind.config = {
-            darkMode: "class",
-            theme: {
-                extend: {
-                    colors: {
-                        background:                  "#0e0e0e",
-                        surface:                     "#131313",
-                        "surface-container-low":     "#1c1b1b",
-                        "surface-container":         "#201f1f",
-                        "surface-container-high":    "#2a2a2a",
-                        "surface-container-highest": "#353534",
-                        "on-background":             "#e5e2e1",
-                        "on-surface-variant":        "#a3a3a3",
-                        error:                       "#ff4d4d",
-                        correct:                     "#22c55e",
-                        accent:                      "#10b981",
-                        "primary-container":         "#10b981",
-                    },
-                    fontFamily: {
-                        headline: ["Anton", "sans-serif"],
-                        title:    ["Space Grotesk", "sans-serif"],
-                        body:     ["Archivo Narrow", "sans-serif"],
-                        mono:     ["Space Grotesk", "monospace"]
-                    }
-                }
-            }
-        }
-    </script>
     <style>
         :root {
             --fa-accent-rgb: 16, 185, 129;
@@ -580,16 +551,15 @@
     </footer>
 
     <!-- Shared component library -->
-    <script src="../../games/footy-i18n.js?v=6"></script>
-    <script src="../../games/footy-players.js?v=6"></script>
-    <script src="../../games/footy-ui.js?v=8"></script>
+    <script src="../../games/footy-i18n.js?v=11"></script>
+    <script src="../../games/footy-ui.js?v=11"></script>
 
     
     <script id="daily-game-data">
-        const DAILY_PASSPORT_GAME = {"club": "Paris Saint-Germain", "total_steps": 4, "steps": [{"step_number": 1, "difficulty": "Easy", "nationality": "Brazil", "pool_size": 23, "sample_players": ["Neymar", "Marquinhos", "Ronaldinho"], "valid_players": ["Neymar", "Marquinhos", "Ronaldinho", "Thiago Silva", "Raí", "Maxwell", "Rafael Alcântara", "David Luiz", "Dani Alves", "Rafinha", "Lucas Moura", "Lucas Beraldo", "Nenê", "Alex", "Gabriel Moscardo", "André Luiz", "Valdo", "Leonardo", "César", "Paulo César", "Aloisio Chulapa", "Ceará", "Adaílton"]}, {"step_number": 2, "difficulty": "Medium", "nationality": "Senegal", "pool_size": 6, "sample_players": ["Idrissa Gueye", "Abdou Diallo", "Ibrahim Mbaye"], "valid_players": ["Idrissa Gueye", "Abdou Diallo", "Ibrahim Mbaye", "Youssouf Sabaly", "Mory Diaw", "Younousse Sankharé"]}, {"step_number": 3, "difficulty": "Hard", "nationality": "Netherlands", "pool_size": 4, "sample_players": ["Georginio Wijnaldum", "Xavi Simons", "Gregory van der Wiel"], "valid_players": ["Georginio Wijnaldum", "Xavi Simons", "Gregory van der Wiel", "Mitchel Bakker"]}, {"step_number": 4, "difficulty": "The Unicorn", "nationality": "Slovakia", "pool_size": 1, "sample_players": ["Milan Škriniar"], "valid_players": ["Milan Škriniar"]}]};
+        const DAILY_PASSPORT_GAME = {"club": "Ajax", "total_steps": 4, "steps": [{"step_number": 1, "difficulty": "Easy", "nationality": "Netherlands", "pool_size": 134, "sample_players": ["Frenkie de Jong", "Johan Cruyff", "Daley Blind"], "valid_players": ["Frenkie de Jong", "Johan Cruyff", "Daley Blind", "Matthijs de Ligt", "Ryan Gravenberch", "Ryan Babel", "Edgar Davids", "Donny van de Beek", "Frank de Boer", "Clarence Seedorf", "Jaap Stam", "Ronald Koeman", "Marc Overmars", "Patrick Kluivert", "Wesley Sneijder", "Jurriën Timber", "Davy Klaassen", "Rafael van der Vaart", "Gregory van der Wiel", "Edwin van der Sar", "Marco van Basten", "Ronald de Boer", "Klaas-Jan Huntelaar", "Dennis Bergkamp", "Johnny Heitinga", "Maarten Stekelenburg", "Frank Rijkaard", "Andy van der Meyde", "Nigel de Jong", "Kenneth Vermeer", "Jasper Cillessen", "Wout Weghorst", "Steven Bergwijn", "Steven Berghuis", "Brian Brobbey", "Jorrel Hato", "Justin Kluivert", "Noa Lang", "Joël Veltman", "Mitchel Bakker", "Kenneth Taylor", "Jurgen Ekkelenkamp", "Kenny Tete", "Owen Wijndal", "Perr Schuurs", "Quincy Promes", "Mohamed Ihattaren", "Dani de Wit", "Youri Regeer", "Youri Baas", "Azor Matusiwa", "Mike van der Hoorn", "Kaj Sierhuis", "Branco van den Boomen", "Daley Sinkgraven", "Devyne Rensch", "Mickey van der Hart", "Aaron Bouwman", "Anwar El Ghazi", "Jaïro Riedewald", "Julian Rijkhoff", "Sean Steur", "Siem de Jong", "Kian Fitz-Jim", "Tim Krul", "Urby Emanuelson", "Dies Janse", "Carel Eiting", "Kjell Scherpen", "Mitchell Dijks", "Denny Landzaat", "Jinairo Johnson", "Queensy Menig", "Demy de Zeeuw", "Theo Janssen", "Nick Viergever", "Hedwiges Maduro", "Silvano Vos", "Deyovaisio Zeefuik", "Jan-Arie van der Heijden", "Gerald Alders", "Ricardo van Rhijn", "Leonardo", "Ricardo Kishna", "Jay Gorter", "Kik Pierie", "Marvin Zeegelaar", "Don-Angelo Konadu", "Derk Boerrigter", "Remko Pasveer", "Lerin Duarte", "Pelle Clement", "Tristan Gooijer", "Pharell Nash", "Rob Wielaert", "Dennis Gentenaar", "Abdelhak Nouri", "Robbert Schilder", "Danny Hoesen", "Daniël de Ridder", "Olivier Aertssen", "Lorenzo Ebecilio", "Amourricho van Axel Dongen", "Cedric van der Gun", "Benjamin van Leer", "Rydell Poepon", "Dico Koppers", "Jaydon Banel", "Joeri Heerkens", "Jeffrey Sarpong", "Sander Boschker", "Diederik Boer", "Ronald Graafland", "Ruben Ligeon", "Jeroen Verhoeven", "Donovan Slijngard", "Mitchell Piqué", "Norbert Alblas", "Olaf Lindenbergh", "Milan Berck Beelenkamp", "John Heitinga", "Winston Bogarde", "Mario Melchiot", "Victor Sikora", "Gerald Sibon", "Stefano Seedorf", "Dave van den Bergh", "André Ooijer", "Dennis Schulp", "Youssouf Hersi", "Michael Timisela", "Ruud Kras", "Kiki Musampa", "Dean Gorré"]}, {"step_number": 2, "difficulty": "Medium", "nationality": "Sweden", "pool_size": 5, "sample_players": ["Zlatan Ibrahimović", "Markus Rosenberg", "Rasmus Lindgren"], "valid_players": ["Zlatan Ibrahimović", "Markus Rosenberg", "Rasmus Lindgren", "Tobias Sana", "Kennedy"]}, {"step_number": 3, "difficulty": "Hard", "nationality": "Colombia", "pool_size": 4, "sample_players": ["Davinson Sánchez", "Mateo Cassierra", "Luis Orejuela"], "valid_players": ["Davinson Sánchez", "Mateo Cassierra", "Luis Orejuela", "Daniel Cruz"]}, {"step_number": 4, "difficulty": "The Unicorn", "nationality": "Egypt", "pool_size": 1, "sample_players": ["Mido"], "valid_players": ["Mido"]}]};
         const GAME_NOTE = "Fichajes y partidos oficiales desde 1990 + leyendas históricas verificadas (junio 2026).";
-        const PUZZLE_NUMBER    = 84;
-        const PUZZLE_ID        = 84;
+        const PUZZLE_NUMBER    = 85;
+        const PUZZLE_ID        = 85;
         const IS_BACK_IN_TIME  = true;
         if (typeof FootyI18n !== 'undefined') FootyI18n.setLang('es');
         const MAX_BACK_DAYS    = 7;
@@ -850,6 +820,7 @@
 
             // Autocomplete setup
             dropdown = new FootyUI.FootyDropdown({
+                catalogType: 'players',
                 inputId:  'guess-input',
                 listId:   'autocomplete-list',
                 data:     allPlayersList,
@@ -1220,7 +1191,8 @@
 
             // Find a notable player from valid_players to base hint on
             const sampleName = (step.sample_players && step.sample_players[0]) || step.valid_players[0];
-            const meta = allPlayersList.find(p => FootyUI.normalizeStr(p.Name) === FootyUI.normalizeStr(sampleName));
+            const meta = allPlayersList.find(p => FootyUI.normalizeStr(p.Name) === FootyUI.normalizeStr(sampleName))
+                || (typeof FootyUI !== 'undefined' && FootyUI.FootyCatalog ? FootyUI.FootyCatalog.findCached('players', sampleName) : null);
             const pos = (meta && meta.Position) || 'First Team Player';
 
             // First letter masked: e.g. "E. G____"
@@ -1250,7 +1222,7 @@
             saveCurrentProgress();
         }
 
-        function submitGuess() {
+        async function submitGuess() {
             if (gameOver) return;
 
             const input = document.getElementById('guess-input');
@@ -1265,10 +1237,11 @@
                 return;
             }
 
-            // Resolve player: 1) dropdown selection, 2) exact name match, 3) top autocomplete match
+            // Resolve player: 1) dropdown selection, 2) exact name match, 3) async catalog match
             const selected = dropdown && typeof dropdown.getSelected === 'function' ? dropdown.getSelected() : null;
             const matchedPlayer = selected 
                 || allPlayersList.find(p => FootyUI.normalizeStr(p.Name) === normVal)
+                || (dropdown && typeof dropdown.resolveMatch === 'function' ? await dropdown.resolveMatch(rawVal) : null)
                 || (dropdown && typeof dropdown.getTopMatch === 'function' ? dropdown.getTopMatch(rawVal) : null);
 
             if (!matchedPlayer) {

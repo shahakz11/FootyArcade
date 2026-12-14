@@ -69,44 +69,15 @@
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
 
     <!-- Tailwind & Google Fonts -->
-    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com"/>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap" rel="stylesheet"/>
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
     
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../games/footy-ui.css?v=9"/>
+    <link rel="stylesheet" href="../games/tailwind.min.css?v=11"/>
+    <link rel="stylesheet" href="../games/footy-ui.css?v=11"/>
 
-    <script id="tailwind-config">
-        tailwind.config = {
-            darkMode: "class",
-            theme: {
-                extend: {
-                    colors: {
-                        background:                  "#0e0e0e",
-                        surface:                     "#131313",
-                        "surface-container-low":     "#1c1b1b",
-                        "surface-container":         "#201f1f",
-                        "surface-container-high":    "#2a2a2a",
-                        "surface-container-highest": "#353534",
-                        "on-background":             "#e5e2e1",
-                        "on-surface-variant":        "#a3a3a3",
-                        error:                       "#ff4d4d",
-                        correct:                     "#22c55e",
-                        accent:                      "#c084fc",
-                        "primary-container":         "#c084fc",
-                    },
-                    fontFamily: {
-                        headline: ["Anton", "sans-serif"],
-                        title:    ["Space Grotesk", "sans-serif"],
-                        body:     ["Archivo Narrow", "sans-serif"],
-                        mono:     ["Space Grotesk", "monospace"]
-                    }
-                }
-            }
-        }
-    </script>
     <style>
         :root {
             --fa-accent-rgb: 192, 132, 252;
@@ -538,17 +509,15 @@
     </div>
 
     <!-- Shared Static Libraries -->
-    <script src="../games/footy-clubs.js?v=7"></script>
-    <script src="../games/footy-players.js?v=7"></script>
-    <script src="../games/footy-i18n.js?v=7"></script>
-    <script src="../games/footy-ui.js?v=8"></script>
+    <script src="../games/footy-i18n.js?v=11"></script>
+    <script src="../games/footy-ui.js?v=11"></script>
 
     
     <script id="daily-game-data">
-        const DAILY_THISANDTHAT_GAME = {"category": "club_club", "statement_a": "Played for Borussia Dortmund", "statement_b": "Played for Paris Saint-Germain", "statement_a_es": "Jugó en el Borussia Dortmund", "statement_b_es": "Jugó en el Paris Saint-Germain", "total_answers": 4, "answer_names": ["Ousmane Dembélé", "Achraf Hakimi", "Thomas Meunier", "Abdou Diallo"], "answer_details": [{"name": "Ousmane Dembélé", "nationality": "France", "position": "Attack", "market_value": 120000000, "detail_a": "Played for Borussia Dortmund", "detail_b": "Played for Paris Saint-Germain", "detail_a_es": "Jugó en el Borussia Dortmund", "detail_b_es": "Jugó en el Paris Saint-Germain"}, {"name": "Achraf Hakimi", "nationality": "Morocco", "position": "Defender", "market_value": 80000000, "detail_a": "Played for Borussia Dortmund", "detail_b": "Played for Paris Saint-Germain", "detail_a_es": "Jugó en el Borussia Dortmund", "detail_b_es": "Jugó en el Paris Saint-Germain"}, {"name": "Thomas Meunier", "nationality": "Belgium", "position": "Defender", "market_value": 35000000, "detail_a": "Played for Borussia Dortmund", "detail_b": "Played for Paris Saint-Germain", "detail_a_es": "Jugó en el Borussia Dortmund", "detail_b_es": "Jugó en el Paris Saint-Germain"}, {"name": "Abdou Diallo", "nationality": "Senegal", "position": "Defender", "market_value": 35000000, "detail_a": "Played for Borussia Dortmund", "detail_b": "Played for Paris Saint-Germain", "detail_a_es": "Jugó en el Borussia Dortmund", "detail_b_es": "Jugó en el Paris Saint-Germain"}]};
+        const DAILY_THISANDTHAT_GAME = {"category": "club_nation", "statement_a": "Played for Napoli", "statement_b": "Represented Belgium internationally", "statement_a_es": "Jugó en el Napoli", "statement_b_es": "Representó a Bélgica a nivel internacional", "total_answers": 5, "answer_names": ["Kevin De Bruyne", "Romelu Lukaku", "Dries Mertens", "Leander Dendoncker", "Cyril Ngonge"], "answer_details": [{"name": "Kevin De Bruyne", "nationality": "Belgium", "position": "Midfield", "market_value": 150000000, "detail_a": "Played for Napoli", "detail_b": "Represented Belgium internationally", "detail_a_es": "Jugó en el Napoli", "detail_b_es": "Representó a Bélgica a nivel internacional"}, {"name": "Romelu Lukaku", "nationality": "Belgium", "position": "Attack", "market_value": 100000000, "detail_a": "Played for Napoli", "detail_b": "Represented Belgium internationally", "detail_a_es": "Jugó en el Napoli", "detail_b_es": "Representó a Bélgica a nivel internacional"}, {"name": "Dries Mertens", "nationality": "Belgium", "position": "Attack", "market_value": 80000000, "detail_a": "Played for Napoli", "detail_b": "Represented Belgium internationally", "detail_a_es": "Jugó en el Napoli", "detail_b_es": "Representó a Bélgica a nivel internacional"}, {"name": "Leander Dendoncker", "nationality": "Belgium", "position": "Midfield", "market_value": 32000000, "detail_a": "Played for Napoli", "detail_b": "Represented Belgium internationally", "detail_a_es": "Jugó en el Napoli", "detail_b_es": "Representó a Bélgica a nivel internacional"}, {"name": "Cyril Ngonge", "nationality": "Belgium", "position": "Attack", "market_value": 12000000, "detail_a": "Played for Napoli", "detail_b": "Represented Belgium internationally", "detail_a_es": "Jugó en el Napoli", "detail_b_es": "Representó a Bélgica a nivel internacional"}]};
         const GAME_NOTE = "Data updated to June 2026.";
-        const PUZZLE_NUMBER    = 35;
-        const PUZZLE_ID        = 35;
+        const PUZZLE_NUMBER    = 36;
+        const PUZZLE_ID        = 36;
         const IS_BACK_IN_TIME  = true;
         const MAX_BACK_DAYS    = 7;
     </script>
@@ -645,6 +614,7 @@
             });
 
             dropdown = new FootyUI.FootyDropdown({
+                catalogType: 'players',
                 inputId: 'guess-input',
                 listId: 'autocomplete-list',
                 data: allPlayersList,
@@ -813,7 +783,8 @@
             let pos = details.position || '';
 
             if (!nat || !pos) {
-                const found = allPlayersList.find(p => norm(p.Name) === norm(name));
+                const found = allPlayersList.find(p => norm(p.Name) === norm(name))
+                    || (typeof FootyUI !== 'undefined' && FootyUI.FootyCatalog ? FootyUI.FootyCatalog.findCached('players', name) : null);
                 if (found) {
                     nat = nat || found.Nationality || '';
                     pos = pos || found.Position || '';
@@ -1079,7 +1050,8 @@
             let pos = pDetail.position || '';
 
             if (!nat || !pos) {
-                const found = allPlayersList.find(p => norm(p.Name) === norm(name));
+                const found = allPlayersList.find(p => norm(p.Name) === norm(name))
+                    || (typeof FootyUI !== 'undefined' && FootyUI.FootyCatalog ? FootyUI.FootyCatalog.findCached('players', name) : null);
                 if (found) {
                     nat = nat || found.Nationality || '';
                     pos = pos || found.Position || '';

@@ -50,8 +50,11 @@ TOTAL_DAYS   = 180   # puzzle cycle length
 GAMES_JSON   = "games.json"
 TEMPLATES_DIR = "templates"
 OUTPUT_DIR   = "games"
+CATALOG_DIR  = os.path.join(OUTPUT_DIR, "catalog")
 ES_OUTPUT_DIR = os.path.join("es", "games")
 LEDGER_FILE  = os.path.join("data", "puzzle_schedule_ledger.json")
+ASSET_VERSION = "11"
+CATALOG_SEED_LIMIT = 500
 
 DEMONYM_EN_TO_ES = {
     "Algerian": "Argelino", "American": "Estadounidense", "Argentinian": "Argentino",
@@ -1190,21 +1193,159 @@ def get_processed_all_players():
     return _CACHED_PROCESSED_PLAYERS
 
 
+_SPECIAL_LATIN_TRANS = str.maketrans({
+    "ð": "d", "Ð": "d",
+    "þ": "th", "Þ": "th",
+    "ø": "o", "Ø": "o",
+    "ł": "l", "Ł": "l",
+    "đ": "d", "Đ": "d",
+    "æ": "ae", "Æ": "ae",
+    "œ": "oe", "Œ": "oe",
+    "ß": "ss",
+})
+
+
+def normalize_catalog_str(value):
+    """Mirrors FootyUI.normalizeStr in games/footy-ui.js for exact shard/query parity."""
+    if not value:
+        return ""
+    s = str(value)
+    s = re.sub(r"[\u200b-\u200f\u202a-\u202e\ufeff]", "", s)
+    s = s.translate(_SPECIAL_LATIN_TRANS)
+    s = unicodedata.normalize("NFD", s)
+    s = "".join(ch for ch in s if not unicodedata.combining(ch))
+    s = s.lower()
+    s = re.sub(r"\s*\(\s*all\s*\)$", "", s, flags=re.IGNORECASE)
+    s = re.sub(r"\s+all$", "", s, flags=re.IGNORECASE)
+    s = re.sub(r"[-._']", " ", s)
+    s = re.sub(r"\s+", " ", s).strip()
+    return s
+
+
+def _bucket_prefix(prefix):
+    """Maps 2-char [a-z]{2} prefixes directly and buckets numeric/mixed prefixes into _other."""
+    return prefix if re.fullmatch(r"[a-z]{2}", prefix) else "_other"
+
+
+def _extract_prefixes(texts):
+    """Returns all normalized 2-character word prefixes for a list of strings."""
+    prefixes = set()
+    for text in texts:
+        norm = normalize_catalog_str(text)
+        if not norm:
+            continue
+        for word in norm.split():
+            clean_word = re.sub(r"[^a-z0-9]", "", word)
+            if len(clean_word) >= 2:
+                prefixes.add(_bucket_prefix(clean_word[:2]))
+        collapsed = re.sub(r"[^a-z0-9]", "", norm)
+        if len(collapsed) >= 2:
+            prefixes.add(_bucket_prefix(collapsed[:2]))
+    return prefixes
+
+
+def _player_to_tuple(p):
+    name = p.get("Name", "")
+    nat = p.get("Nationality", "") or ""
+    pos = p.get("Position", "") or ""
+    mv = int(p.get("MarketValue") or 0)
+    aliases = p.get("Aliases") or []
+    if aliases:
+        return [name, nat, pos, mv, aliases]
+    return [name, nat, pos, mv]
+
+
+def _club_to_tuple(c):
+    if isinstance(c, str):
+        return [c, 0]
+    name = c.get("name", "")
+    mv = int(c.get("market_value") or 0)
+    aliases = c.get("aliases") or []
+    if aliases:
+        return [name, mv, aliases]
+    return [name, mv]
+
+
+def _write_catalog_shards(entity_dir, items, tuple_fn, text_fn, sort_key_fn):
+    """Writes 2-char prefix JSON shards and _seed.json for an entity catalog."""
+    os.makedirs(entity_dir, exist_ok=True)
+    # Remove stale shard files from previous runs
+    for fname in os.listdir(entity_dir):
+        if fname.endswith(".json"):
+            os.remove(os.path.join(entity_dir, fname))
+
+    sorted_items = sorted(items, key=sort_key_fn)
+
+    # Top-500 seed file for instant 1-char suggestions and offline fallback
+    seed_tuples = [tuple_fn(item) for item in sorted_items[:CATALOG_SEED_LIMIT]]
+    seed_path = os.path.join(entity_dir, "_seed.json")
+    with open(seed_path, "w", encoding="utf-8") as f:
+        json.dump(seed_tuples, f, ensure_ascii=False, separators=(",", ":"))
+
+    # Group into 2-char prefix buckets
+    shards = {}
+    for item in sorted_items:
+        tup = tuple_fn(item)
+        for prefix in _extract_prefixes(text_fn(item)):
+            shards.setdefault(prefix, []).append(tup)
+
+    total_bytes = 0
+    for prefix, bucket in sorted(shards.items()):
+        shard_path = os.path.join(entity_dir, f"{prefix}.json")
+        payload = json.dumps(bucket, ensure_ascii=False, separators=(",", ":"))
+        with open(shard_path, "w", encoding="utf-8") as f:
+            f.write(payload)
+        total_bytes += len(payload.encode("utf-8"))
+
+    return len(shards), total_bytes, os.path.getsize(seed_path)
+
+
 def export_static_libraries():
-    """Exports standalone cached JS files for ALL_PLAYERS and ALL_CLUBS to avoid payload bloat in HTML files."""
+    """Exports 2-char prefix-sharded JSON catalogs + top-500 seed files under games/catalog/."""
     os.makedirs(OUTPUT_DIR, exist_ok=True)
-    players_js_path = os.path.join(OUTPUT_DIR, "footy-players.js")
-    clubs_js_path = os.path.join(OUTPUT_DIR, "footy-clubs.js")
+    players_dir = os.path.join(CATALOG_DIR, "players")
+    clubs_dir = os.path.join(CATALOG_DIR, "clubs")
 
-    players_json = get_processed_all_players()
-    with open(players_js_path, "w", encoding="utf-8") as f:
-        f.write(f"var ALL_PLAYERS = {players_json};\n")
-    print(f"  ✓ Exported {players_js_path} ({len(players_json)} bytes)")
+    players = json.loads(get_processed_all_players())
+    p_shards, p_bytes, p_seed_bytes = _write_catalog_shards(
+        players_dir,
+        players,
+        tuple_fn=_player_to_tuple,
+        text_fn=lambda p: [p.get("Name", "")] + list(p.get("Aliases") or []),
+        sort_key_fn=lambda p: (-int(p.get("MarketValue") or 0), p.get("Name", "")),
+    )
+    print(
+        f"  ✓ Exported {p_shards} player shards to {players_dir} "
+        f"({p_bytes:,} bytes total, seed {p_seed_bytes:,} bytes)"
+    )
 
-    clubs_json = get_processed_all_clubs()
-    with open(clubs_js_path, "w", encoding="utf-8") as f:
-        f.write(f"var ALL_CLUBS = {clubs_json};\n")
-    print(f"  ✓ Exported {clubs_js_path} ({len(clubs_json)} bytes)")
+    clubs = json.loads(get_processed_all_clubs())
+    c_shards, c_bytes, c_seed_bytes = _write_catalog_shards(
+        clubs_dir,
+        clubs,
+        tuple_fn=_club_to_tuple,
+        text_fn=lambda c: ([c.get("name", "")] + list(c.get("aliases") or [])) if isinstance(c, dict) else [str(c)],
+        sort_key_fn=lambda c: (-int(c.get("market_value") or 0), c.get("name", "")) if isinstance(c, dict) else (0, str(c)),
+    )
+    print(
+        f"  ✓ Exported {c_shards} club shards to {clubs_dir} "
+        f"({c_bytes:,} bytes total, seed {c_seed_bytes:,} bytes)"
+    )
+
+    # Remove legacy monolithic JS catalogs if present so hosting stays lightweight
+    for legacy_file in ("footy-players.js", "footy-clubs.js"):
+        legacy_path = os.path.join(OUTPUT_DIR, legacy_file)
+        if os.path.exists(legacy_path):
+            os.remove(legacy_path)
+            print(f"  ✓ Removed legacy monolithic catalog {legacy_path}")
+
+
+def inject_asset_version(html_text, version=ASSET_VERSION):
+    """Normalizes the ?v=<version> query string on shared UI and CSS assets."""
+    pattern = re.compile(
+        r'((?:href|src)=["\'](?:\.\./)*games/(?:tailwind\.min\.css|footy-ui\.css|footy-ui\.js|footy-i18n\.js))(?:\?v=[^"\']*)?(["\'])'
+    )
+    return pattern.sub(rf'\1?v={version}\2', html_text)
 
 
 # ─────────────────────────────────────────────────────────────
@@ -1845,6 +1986,9 @@ def compile_game(game_cfg, puzzle_num, day_offset=0, max_back_days=7, content_pu
     else:
         compiled = html.replace("</body>", injection + "\n</body>")
 
+    # Normalize shared asset query string versions across EN and ES compiled pages
+    compiled = inject_asset_version(compiled, ASSET_VERSION)
+
     # Determine output filename
     if day_offset == 0:
         out_name = f"{game_id}.html"
@@ -1859,6 +2003,7 @@ def compile_game(game_cfg, puzzle_num, day_offset=0, max_back_days=7, content_pu
 
     # Write Spanish version
     es_compiled = localize_for_spanish(compiled, game_cfg, puzzle_num, is_back_in_time)
+    es_compiled = inject_asset_version(es_compiled, ASSET_VERSION)
     es_out_path = os.path.join(ES_OUTPUT_DIR, out_name)
     os.makedirs(ES_OUTPUT_DIR, exist_ok=True)
     with open(es_out_path, "w", encoding="utf-8") as f:

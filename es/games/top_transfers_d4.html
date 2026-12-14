@@ -64,47 +64,16 @@
       gtag("config", "G-8BC1041NX3");
     </script>
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
-    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com"/>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap" rel="stylesheet"/>
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../../games/footy-ui.css?v=10"/>
-    <script id="tailwind-config">
-        tailwind.config = {
-            darkMode: "class",
-            theme: {
-                extend: {
-                    colors: {
-                        /* ── Shared tokens — DO NOT change ── */
-                        background:                  "#0e0e0e",
-                        surface:                     "#131313",
-                        "surface-container-low":     "#1c1b1b",
-                        "surface-container":         "#201f1f",
-                        "surface-container-high":    "#2a2a2a",
-                        "surface-container-highest": "#353534",
-                        "on-background":             "#e5e2e1",
-                        "on-surface-variant":        "#a3a3a3",
-                        error:                       "#ff4d4d",
-                        /* ── Game-specific accent ── */
-                        accent:              "#00f0ff",
-                        "primary-container": "#00f0ff",
-                        /* secondary accent for correct answers */
-                        correct:             "#39ff14",
-                    },
-                    fontFamily: {
-                        headline: ["Anton"],
-                        title:    ["Space Grotesk"],
-                        body:     ["Archivo Narrow"]
-                    }
-                }
-            }
-        }
-    </script>
+    <link rel="stylesheet" href="../../games/tailwind.min.css?v=11"/>
+    <link rel="stylesheet" href="../../games/footy-ui.css?v=11"/>
     <style>
         /* Wire accent color for footy-ui.css shared components */
-        :root { --fa-accent-rgb: 0,240,255; --fa-accent-glow: rgba(0,240,255,0.2); }
+        :root { --fa-accent-rgb: 0,240,255; --fa-correct-rgb: 57,255,20; --fa-accent-glow: rgba(0,240,255,0.2); }
     </style>
     <script type="application/ld+json">
     {
@@ -467,16 +436,15 @@
     </div>
 
     <!-- Shared Playmaker JS library -->
-    <script src="../../games/footy-i18n.js?v=8"></script>
-    <script src="../../games/footy-players.js?v=6"></script>
-    <script src="../../games/footy-ui.js?v=9"></script>
+    <script src="../../games/footy-i18n.js?v=11"></script>
+    <script src="../../games/footy-ui.js?v=11"></script>
 
 
     <script id="daily-game-data">
-        const DAILY_TRANSFER_GAME = {"mode": "nationality", "name": "Nigeria", "transfers": [{"player_name": "Victor Osimhen", "from_club_name": "Lille", "to_club_name": "Napoli", "transfer_fee": "78900000.0", "transfer_date": "2020-09-01"}, {"player_name": "Ademola Lookman", "from_club_name": "Atalanta", "to_club_name": "Atletico Madrid", "transfer_fee": "35000000.0", "transfer_date": "2026-02-02"}, {"player_name": "George Ilenikhena", "from_club_name": "Monaco", "to_club_name": "Al-Ittihad", "transfer_fee": "33000000.0", "transfer_date": "2026-02-02"}, {"player_name": "Alex Iwobi", "from_club_name": "Arsenal", "to_club_name": "Everton", "transfer_fee": "30400000.0", "transfer_date": "2019-08-08"}, {"player_name": "Zadok Yohanna", "from_club_name": "AIK", "to_club_name": "Brighton & Hove Albion", "transfer_fee": "28000000.0", "transfer_date": "2026-07-01"}, {"player_name": "Kelechi Iheanacho", "from_club_name": "Manchester City", "to_club_name": "Leicester City", "transfer_fee": "27700000.0", "transfer_date": "2017-08-03"}, {"player_name": "Tolu Arokodare", "from_club_name": "Genk", "to_club_name": "Wolverhampton Wanderers", "transfer_fee": "26000000.0", "transfer_date": "2025-09-01"}, {"player_name": "Nathan Tella", "from_club_name": "Southampton", "to_club_name": "Bayer Leverkusen", "transfer_fee": "23300000.0", "transfer_date": "2023-08-27"}, {"player_name": "Odion Ighalo", "from_club_name": "Watford", "to_club_name": "CC Yatai", "transfer_fee": "23300000.0", "transfer_date": "2017-01-31"}, {"player_name": "Calvin Bassey", "from_club_name": "Rangers", "to_club_name": "Ajax", "transfer_fee": "23000000.0", "transfer_date": "2022-07-20"}]};
+        const DAILY_TRANSFER_GAME = {"mode": "club", "name": "Porto", "transfers": [{"player_name": "Samu Aghehowa", "from_club_name": "Atletico Madrid", "to_club_name": "Porto", "transfer_fee": "32000000.0", "transfer_date": "2024-08-23"}, {"player_name": "Nico González", "from_club_name": "Barcelona", "to_club_name": "Porto", "transfer_fee": "21200000.0", "transfer_date": "2023-07-29"}, {"player_name": "David Carmo", "from_club_name": "Braga", "to_club_name": "Porto", "transfer_fee": "20280000.0", "transfer_date": "2022-07-05"}, {"player_name": "Victor Froholdt", "from_club_name": "Copenhagen", "to_club_name": "Porto", "transfer_fee": "20000000.0", "transfer_date": "2025-07-23"}, {"player_name": "Óliver Torres", "from_club_name": "Atletico Madrid", "to_club_name": "Porto", "transfer_fee": "20000000.0", "transfer_date": "2017-07-01"}, {"player_name": "Giannelli Imbula", "from_club_name": "Marseille", "to_club_name": "Porto", "transfer_fee": "20000000.0", "transfer_date": "2015-07-01"}, {"player_name": "Hulk", "from_club_name": "Tokyo Verdy", "to_club_name": "Porto", "transfer_fee": "19000000.0", "transfer_date": "2008-07-25"}, {"player_name": "Jakub Kiwior", "from_club_name": "Arsenal", "to_club_name": "Porto", "transfer_fee": "17000000.0", "transfer_date": "2026-07-01"}, {"player_name": "Pepê", "from_club_name": "Grêmio", "to_club_name": "Porto", "transfer_fee": "15400000.0", "transfer_date": "2021-07-01"}, {"player_name": "Alberto Costa", "from_club_name": "Juventus", "to_club_name": "Porto", "transfer_fee": "15000000.0", "transfer_date": "2025-07-24"}]};
         const GAME_NOTE = "Datos de transferencias actualizados a junio de 2026. No incluye cesiones.";
-        const PUZZLE_NUMBER    = 136;
-        const PUZZLE_ID        = 136;
+        const PUZZLE_NUMBER    = 137;
+        const PUZZLE_ID        = 137;
         const IS_BACK_IN_TIME  = true;
         if (typeof FootyI18n !== 'undefined') FootyI18n.setLang('es');
         const MAX_BACK_DAYS    = 7;
@@ -558,6 +526,7 @@
 
         // Dropdown
         dropdown = new FootyUI.FootyDropdown({
+            catalogType: 'players',
             inputId:  'guess-input',
             listId:   'autocomplete-list',
             data:     allPlayersPool,
@@ -963,7 +932,7 @@
         });
     }
 
-    function submitGuess() {
+    async function submitGuess() {
         if (gameOver) return;
         const input = document.getElementById('guess-input');
         const errEl = document.getElementById('error-message');
@@ -972,7 +941,10 @@
 
         const normRaw = FootyUI.normalizeStr(raw);
         const selected = dropdown.getSelected();
-        const matched = selected || allPlayersPool.find(p => FootyUI.isPlayerMatch(p, raw) || FootyUI.normalizeStr(p.Name) === normRaw) || (dropdown && typeof dropdown.getTopMatch === 'function' ? dropdown.getTopMatch(raw) : null);
+        const matched = selected
+            || allPlayersPool.find(p => FootyUI.isPlayerMatch(p, raw) || FootyUI.normalizeStr(p.Name) === normRaw)
+            || (dropdown && typeof dropdown.resolveMatch === 'function' ? await dropdown.resolveMatch(raw) : null)
+            || (dropdown && typeof dropdown.getTopMatch === 'function' ? dropdown.getTopMatch(raw) : null);
         if (!matched) {
             errEl.classList.remove('hidden');
             if (typeof FootyUI !== 'undefined' && typeof FootyUI.announce === 'function') {

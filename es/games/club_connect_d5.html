@@ -64,46 +64,16 @@
       gtag("config", "G-8BC1041NX3");
     </script>
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
-    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com"/>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap" rel="stylesheet"/>
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../../games/footy-ui.css?v=9"/>
-    <script id="tailwind-config">
-        tailwind.config = {
-            darkMode: "class",
-            theme: {
-                extend: {
-                    colors: {
-                        /* ── Shared tokens — DO NOT change ── */
-                        background:                  "#0e0e0e",
-                        surface:                     "#131313",
-                        "surface-container-low":     "#1c1b1b",
-                        "surface-container":         "#201f1f",
-                        "surface-container-high":    "#2a2a2a",
-                        "surface-container-highest": "#353534",
-                        "on-background":             "#e5e2e1",
-                        "on-surface-variant":        "#a3a3a3",
-                        error:                       "#ff4d4d",
-                        /* ── Game-specific accent ── */
-                        accent:              "#e879f9",
-                        "primary-container": "#e879f9",
-                        correct:             "#39ff14",
-                    },
-                    fontFamily: {
-                        headline: ["Anton"],
-                        title:    ["Space Grotesk"],
-                        body:     ["Archivo Narrow"]
-                    }
-                }
-            }
-        }
-    </script>
+    <link rel="stylesheet" href="../../games/tailwind.min.css?v=11"/>
+    <link rel="stylesheet" href="../../games/footy-ui.css?v=11"/>
     <style>
         /* Wire accent color for footy-ui.css shared components */
-        :root { --fa-accent-rgb: 232,121,249; --fa-accent-glow: rgba(232,121,249,0.25); }
+        :root { --fa-accent-rgb: 232,121,249; --fa-correct-rgb: 57,255,20; --fa-accent-glow: rgba(232,121,249,0.25); }
 
         /* ── Player card flip animation ── */
         .player-card {
@@ -558,17 +528,16 @@
     </div>
 
     <!-- Shared Playmaker JS library -->
-    <script src="../../games/footy-i18n.js?v=6"></script>
-    <script src="../../games/footy-clubs.js?v=6"></script>
-    <script src="../../games/footy-ui.js?v=8"></script>
+    <script src="../../games/footy-i18n.js?v=11"></script>
+    <script src="../../games/footy-ui.js?v=11"></script>
 
 
     <script id="daily-game-data">
-        const DAILY_CLUBCONNECT_GAME = {"club": "Flamengo", "players": [{"player_name": "Jorge Carrascal", "from_club_name": "Dynamo Moscow", "transfer_fee": 12500000.0, "transfer_date": "2025-08-02"}, {"player_name": "Pedro", "from_club_name": "Fiorentina", "transfer_fee": 14000000.0, "transfer_date": "2021-01-01"}, {"player_name": "Nicolás de la Cruz", "from_club_name": "River Plate", "transfer_fee": 14500000.0, "transfer_date": "2024-01-01"}, {"player_name": "Gerson", "from_club_name": "Marseille", "transfer_fee": 15000000.0, "transfer_date": "2023-01-01"}, {"player_name": "Giorgian de Arrascaeta", "from_club_name": "Cruzeiro", "transfer_fee": 15000000.0, "transfer_date": "2019-01-12"}]};
+        const DAILY_CLUBCONNECT_GAME = {"club": "R. Strasbourg", "players": [{"player_name": "Mamadou Sarr", "from_club_name": "Lyon", "transfer_fee": 10000000.0, "transfer_date": "2024-08-22"}, {"player_name": "Junior Mwanga", "from_club_name": "G. Bordeaux", "transfer_fee": 10000000.0, "transfer_date": "2023-08-08"}, {"player_name": "Andrew Omobamidele", "from_club_name": "Forest", "transfer_fee": 10500000.0, "transfer_date": "2025-07-01"}, {"player_name": "Sebastian Nanasi", "from_club_name": "Malmö", "transfer_fee": 11000000.0, "transfer_date": "2024-08-23"}, {"player_name": "Sékou Mara", "from_club_name": "Southampton", "transfer_fee": 12000000.0, "transfer_date": "2024-08-21"}]};
         const ANSWER_CLUBS = ["AC Milan", "Ajax", "Al-Ahli", "Al-Duhail", "Al-Hilal", "Al-Ittihad", "Al-Nassr", "Al-Qadsiah", "Al-Rayyan", "Al-Sadd", "Almería", "América", "Anzhi", "Arsenal", "Aston Villa", "Atalanta", "Atletico Madrid", "BJ Guoan", "Barcelona", "Bayer Leverkusen", "Bayern Munich", "Benfica", "Besiktas", "Blackburn", "Bologna", "Borussia Dortmund", "Borussia Mönchengladbach", "Botafogo", "Bournemouth", "Brentford", "Brighton & Hove Albion", "Brugge", "Burnley", "CSKA Moscow", "Cagliari", "Celta Vigo", "Celtic", "Chelsea", "Como", "Cruz Azul", "Crystal Palace", "Dep. La Coruña", "Dinamo Moscow", "Dynamo Kyiv", "E. Frankfurt", "Espanyol", "Everton", "Fenerbahce", "Fenerbahçe", "Feyenoord", "Fiorentina", "Flamengo", "Forest", "Frankfurt", "Freiburg", "Fulham", "G. Bordeaux", "GZ Evergrande", "Galatasaray", "Genoa", "HB CFFC", "Hamburger", "Hertha Berlin", "Hoffenheim", "Inter", "Ipswich", "Juventus", "Krasnodar", "Lazio", "Leeds United", "Leicester City", "Lens", "Lille", "Liverpool", "Lyon", "Manchester City", "Manchester United", "Marseille", "Middlesbrough", "Monaco", "Mönchengladbach", "Napoli", "Newcastle United", "Nice", "Norwich", "Nott'm Forest", "PSV Eindhoven", "Palmeiras", "Paris Saint-Germain", "Parma", "Porto", "R. Strasbourg", "RB Leipzig", "RB Salzburg", "Rangers", "Real Betis", "Real Madrid", "Real Sociedad", "Rennes", "River Plate", "Roma", "Rubin Kazan", "Salzburg", "Sampdoria", "Sassuolo", "Schalke", "Sevilla", "Shakhtar D", "Sheff Utd", "Southampton", "Spartak Moscow", "Sporting CP", "Stoke City", "Stuttgart", "Sunderland", "Swansea", "Tigres UANL", "Torino", "Tottenham Hotspur", "Udinese", "Valencia", "Villarreal", "Watford", "West Brom", "West Ham United", "Wolfsburg", "Wolverhampton Wanderers", "Zenit S-Pb"];
         const GAME_NOTE = "Datos de fichajes actualizados a junio de 2026. Jugadores ordenados por costo de traspaso.";
-        const PUZZLE_NUMBER    = 131;
-        const PUZZLE_ID        = 131;
+        const PUZZLE_NUMBER    = 132;
+        const PUZZLE_ID        = 132;
         const IS_BACK_IN_TIME  = true;
         if (typeof FootyI18n !== 'undefined') FootyI18n.setLang('es');
         const MAX_BACK_DAYS    = 7;
@@ -624,6 +593,7 @@
         });
 
         dropdown = new FootyUI.FootyDropdown({
+            catalogType: 'clubs',
             inputId:   'guess-input',
             listId:    'autocomplete-list',
             data:      activeClubs,
@@ -897,7 +867,7 @@
     }
 
     // ─────────────────────────────────────────────────────────
-    function submitGuess() {
+    async function submitGuess() {
         if (gameOver) return;
         const input  = document.getElementById('guess-input');
         const errEl  = document.getElementById('error-message');
@@ -909,7 +879,7 @@
         const matched  = selected || activeClubs.find(c => {
             const name = typeof c === 'object' && c ? c.name : c;
             return FootyUI.normalizeStr(name) === normRaw;
-        });
+        }) || (dropdown && typeof dropdown.resolveMatch === 'function' ? await dropdown.resolveMatch(raw, { exactOnly: true }) : null);
 
         if (!matched) {
             errEl.classList.remove('hidden');

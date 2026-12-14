@@ -5,7 +5,7 @@
  *  - Cache-First with network fallback for static assets (images, fonts, stylesheets, scripts)
  */
 
-const CACHE_NAME = 'playmaker-v5';
+const CACHE_NAME = 'playmaker-v6';
 const PRECACHE_ASSETS = [
   './',
   './index.html',
@@ -13,7 +13,9 @@ const PRECACHE_ASSETS = [
   './favicon.ico',
   './assets/favicon.png',
   './assets/favicon-192.png',
+  './games/tailwind.min.css',
   './games/footy-ui.css',
+  './games/footy-i18n.js',
   './games/footy-ui.js',
   './games/footy-lobby.js'
 ];
@@ -52,12 +54,16 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
-  // Network-First for HTML pages and dynamic JSON/CSV data
-  const isHtmlOrData = request.mode === 'navigate' || 
+  // Versioned catalog shards under /games/catalog/ are immutable -> Cache-First
+  const isCatalogShard = url.pathname.includes('/games/catalog/') && url.pathname.endsWith('.json');
+
+  // Network-First for HTML pages and dynamic JSON/CSV data (excluding catalog shards)
+  const isHtmlOrData = !isCatalogShard && (
+                       request.mode === 'navigate' || 
                        request.destination === 'document' ||
                        url.pathname.endsWith('.html') || 
                        url.pathname.endsWith('.json') || 
-                       url.pathname.endsWith('.csv');
+                       url.pathname.endsWith('.csv'));
 
   if (isHtmlOrData) {
     event.respondWith(
@@ -69,21 +75,23 @@ self.addEventListener('fetch', (event) => {
           }
           return response;
         })
-        .catch(() => caches.match(request).then((cached) => cached || caches.match('./index.html')))
+        .catch(() => caches.match(request, { ignoreSearch: true }).then((cached) => cached || caches.match('./index.html')))
     );
     return;
   }
 
-  // Cache-First for static assets (images, CSS, JS, fonts)
+  // Cache-First for static assets (images, CSS, JS, fonts) and /games/catalog/ JSON shards
   event.respondWith(
-    caches.match(request).then((cachedResponse) => {
+    caches.match(request, { ignoreSearch: true }).then((cachedResponse) => {
       if (cachedResponse) {
-        // Fetch in background to revalidate cache
-        fetch(request).then((networkResponse) => {
-          if (networkResponse && networkResponse.status === 200) {
-            caches.open(CACHE_NAME).then((cache) => cache.put(request, networkResponse));
-          }
-        }).catch(() => {});
+        if (!isCatalogShard) {
+          // Fetch in background to revalidate non-immutable static assets
+          fetch(request).then((networkResponse) => {
+            if (networkResponse && networkResponse.status === 200) {
+              caches.open(CACHE_NAME).then((cache) => cache.put(request, networkResponse));
+            }
+          }).catch(() => {});
+        }
         return cachedResponse;
       }
 
