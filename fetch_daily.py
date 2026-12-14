@@ -416,17 +416,20 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
     es_html = es_html.replace('href="../favicon.ico"', 'href="../../favicon.ico"')
     es_html = es_html.replace('href="../index.html"', 'href="../index.html"')
     es_html = re.sub(
+        r'<a\s+href="\.\./about\.html"([^>]*)>About</a>',
+        r'<a href="../about.html"\1>Acerca de</a>',
+        es_html
+    )
+    es_html = re.sub(
         r'<a\s+href="\.\./privacy\.html"([^>]*)>Privacy Policy</a>',
-        r'<a href="../../privacy.html" hreflang="en"\1>Política de Privacidad <span class="sr-only">(en inglés)</span></a>',
+        r'<a href="../privacy.html"\1>Política de Privacidad</a>',
         es_html
     )
     es_html = re.sub(
         r'<a\s+href="\.\./terms\.html"([^>]*)>Terms (?:&amp;|&) Conditions</a>',
-        r'<a href="../../terms.html" hreflang="en"\1>Términos y Condiciones <span class="sr-only">(en inglés)</span></a>',
+        r'<a href="../terms.html"\1>Términos y Condiciones</a>',
         es_html
     )
-    es_html = es_html.replace('href="../privacy.html"', 'href="../../privacy.html" hreflang="en"')
-    es_html = es_html.replace('href="../terms.html"', 'href="../../terms.html" hreflang="en"')
 
     # 3. Swap active switcher button state and localize English switcher tooltip with H58 lang="en"
     es_html = re.sub(
@@ -2151,12 +2154,29 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
         _url_block(f"{site_url}/", daily_lastmod, "daily", "1.0", hub_alternates),
     ]
 
+    content_hub_pairs = [
+        ("leagues/premier-league/", "es/ligas/premier-league/", "weekly", "0.85"),
+        ("leagues/la-liga/", "es/ligas/la-liga/", "weekly", "0.85"),
+        ("leagues/champions-league/", "es/ligas/champions-league/", "weekly", "0.85"),
+        ("leagues/serie-a/", "es/ligas/serie-a/", "weekly", "0.85"),
+        ("guides/football-wordle-games/", "es/guias/juegos-wordle-futbol/", "monthly", "0.85"),
+        ("guides/how-to-play/", "es/guias/como-jugar/", "monthly", "0.85"),
+    ]
+
     for g in live_games:
         gid = g["id"]
         en_url = f"{site_url}/games/{gid}.html"
         es_url = f"{site_url}/es/games/{gid}.html"
         alts = [("en", en_url), ("es", es_url), ("x-default", en_url)]
         sections.append(_url_block(en_url, daily_lastmod, "daily", "0.9", alts))
+
+    sections.append("")
+    sections.append("  <!-- English League Hubs & Evergreen Guides -->")
+    for en_path, es_path, changefreq, priority in content_hub_pairs:
+        en_url = f"{site_url}/{en_path}"
+        es_url = f"{site_url}/{es_path}"
+        alts = [("en", en_url), ("es", es_url), ("x-default", en_url)]
+        sections.append(_url_block(en_url, daily_lastmod, changefreq, priority, alts))
 
     sections.append("")
     sections.append("  <!-- Spanish Pages -->")
@@ -2170,12 +2190,39 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
         sections.append(_url_block(es_url, daily_lastmod, "daily", "0.9", alts))
 
     sections.append("")
-    sections.append("  <!-- Legal / Utility / Marketing -->")
-    for util_file in ("marketing.html", "privacy.html", "terms.html"):
-        util_lastmod = _get_stable_file_lastmod(util_file, root_dir=root_dir)
-        sections.append(
-            _url_block(f"{site_url}/{util_file}", util_lastmod, "monthly", "0.6")
-        )
+    sections.append("  <!-- Spanish League Hubs & Evergreen Guides -->")
+    for en_path, es_path, changefreq, priority in content_hub_pairs:
+        en_url = f"{site_url}/{en_path}"
+        es_url = f"{site_url}/{es_path}"
+        alts = [("en", en_url), ("es", es_url), ("x-default", en_url)]
+        sections.append(_url_block(es_url, daily_lastmod, changefreq, priority, alts))
+
+    sections.append("")
+    sections.append("  <!-- Legal / Trust / Marketing -->")
+    trust_pairs = [
+        ("about.html", "es/about.html", "0.8"),
+    ]
+    for en_file, es_file, priority in trust_pairs:
+        en_url = f"{site_url}/{en_file}"
+        es_url = f"{site_url}/{es_file}"
+        alts = [("en", en_url), ("es", es_url), ("x-default", en_url)]
+        sections.append(_url_block(en_url, _get_stable_file_lastmod(en_file, root_dir=root_dir), "monthly", priority, alts))
+        sections.append(_url_block(es_url, _get_stable_file_lastmod(es_file, root_dir=root_dir), "monthly", priority, alts))
+
+    sections.append(
+        _url_block(f"{site_url}/marketing.html", _get_stable_file_lastmod("marketing.html", root_dir=root_dir), "monthly", "0.6")
+    )
+
+    legal_pairs = [
+        ("privacy.html", "es/privacy.html", "0.6"),
+        ("terms.html", "es/terms.html", "0.6"),
+    ]
+    for en_file, es_file, priority in legal_pairs:
+        en_url = f"{site_url}/{en_file}"
+        es_url = f"{site_url}/{es_file}"
+        alts = [("en", en_url), ("es", es_url), ("x-default", en_url)]
+        sections.append(_url_block(en_url, _get_stable_file_lastmod(en_file, root_dir=root_dir), "monthly", priority, alts))
+        sections.append(_url_block(es_url, _get_stable_file_lastmod(es_file, root_dir=root_dir), "monthly", priority, alts))
 
     sections.append("</urlset>")
     xml_content = "\n".join(sections) + "\n"

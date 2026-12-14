@@ -116,8 +116,12 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         # Home & landing pages
         self.assertTrue(self.parser.can_fetch("https://playmaker.best/"))
         self.assertTrue(self.parser.can_fetch("https://playmaker.best/es/"))
+        self.assertTrue(self.parser.can_fetch("https://playmaker.best/about.html"))
+        self.assertTrue(self.parser.can_fetch("https://playmaker.best/es/about.html"))
         self.assertTrue(self.parser.can_fetch("https://playmaker.best/privacy.html"))
+        self.assertTrue(self.parser.can_fetch("https://playmaker.best/es/privacy.html"))
         self.assertTrue(self.parser.can_fetch("https://playmaker.best/terms.html"))
+        self.assertTrue(self.parser.can_fetch("https://playmaker.best/es/terms.html"))
 
     def test_back_in_time_variants_are_blocked(self):
         """Verify day archive pages (_d1.html ... _d180.html) are disallowed for all live modes."""
@@ -180,16 +184,38 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
 
         en_game_urls = [f"https://playmaker.best/games/{slug}.html" for slug in self.live_slugs]
         es_game_urls = [f"https://playmaker.best/es/games/{slug}.html" for slug in self.live_slugs]
+        en_content_hub_urls = [
+            "https://playmaker.best/leagues/premier-league/",
+            "https://playmaker.best/leagues/la-liga/",
+            "https://playmaker.best/leagues/champions-league/",
+            "https://playmaker.best/leagues/serie-a/",
+            "https://playmaker.best/guides/football-wordle-games/",
+            "https://playmaker.best/guides/how-to-play/",
+        ]
+        es_content_hub_urls = [
+            "https://playmaker.best/es/ligas/premier-league/",
+            "https://playmaker.best/es/ligas/la-liga/",
+            "https://playmaker.best/es/ligas/champions-league/",
+            "https://playmaker.best/es/ligas/serie-a/",
+            "https://playmaker.best/es/guias/juegos-wordle-futbol/",
+            "https://playmaker.best/es/guias/como-jugar/",
+        ]
         utility_urls = [
             "https://playmaker.best/marketing.html",
+            "https://playmaker.best/about.html",
+            "https://playmaker.best/es/about.html",
             "https://playmaker.best/privacy.html",
+            "https://playmaker.best/es/privacy.html",
             "https://playmaker.best/terms.html",
+            "https://playmaker.best/es/terms.html",
         ]
         expected_pages = (
             ["https://playmaker.best/"]
             + en_game_urls
+            + en_content_hub_urls
             + ["https://playmaker.best/es/"]
             + es_game_urls
+            + es_content_hub_urls
             + utility_urls
         )
 
@@ -224,7 +250,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
 
             # Verify local file exists on disk
             rel_path = expected.replace("https://playmaker.best/", "")
-            if not rel_path or rel_path == "es/":
+            if not rel_path or rel_path.endswith("/"):
                 local_file = os.path.join(self.root_dir, rel_path, "index.html")
             else:
                 local_file = os.path.join(self.root_dir, rel_path)
@@ -430,8 +456,12 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             os.path.join(self.root_dir, "index.html"),
             os.path.join(self.root_dir, "es", "index.html"),
             os.path.join(self.root_dir, "marketing.html"),
+            os.path.join(self.root_dir, "about.html"),
+            os.path.join(self.root_dir, "es", "about.html"),
             os.path.join(self.root_dir, "privacy.html"),
+            os.path.join(self.root_dir, "es", "privacy.html"),
             os.path.join(self.root_dir, "terms.html"),
+            os.path.join(self.root_dir, "es", "terms.html"),
         ] + glob.glob(os.path.join(self.root_dir, "templates", "*.html"))
 
         for fpath in check_files:

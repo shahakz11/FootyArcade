@@ -328,15 +328,15 @@ class TestSpanishLocalization(unittest.TestCase):
             self.assertIn('title="Cambiar a Inglés"', content, f"{rel_path} must localize English switcher tooltip")
             self.assertIn('lang="en"', content, f"{rel_path} must mark English switcher text with lang='en'")
 
-    def test_spanish_legal_links_have_hreflang_and_language_cue(self):
-        """Verify English-only privacy.html and terms.html links on Spanish pages declare hreflang='en' and (en inglés)."""
+    def test_spanish_legal_links_point_to_localized_pages(self):
+        """Verify about.html, privacy.html, and terms.html links on Spanish pages point to localized Spanish pages without English-only cues."""
         pages = [os.path.join(self.root_dir, "es", "index.html")] + [
             os.path.join(self.root_dir, "es", "games", f"{g['id']}.html")
             for g in self.live_games
         ]
 
         legal_link_re = re.compile(
-            r'<a\b[^>]*href="[^"]*(?:privacy|terms)\.html"[^>]*>.*?</a>',
+            r'<a\b[^>]*href="([^"]*(?:about|privacy|terms)\.html)"[^>]*>.*?</a>',
             re.IGNORECASE | re.DOTALL,
         )
 
@@ -345,15 +345,21 @@ class TestSpanishLocalization(unittest.TestCase):
             with open(page_path, "r", encoding="utf-8") as f:
                 content = f.read()
             rel_path = os.path.relpath(page_path, self.root_dir)
-            matches = legal_link_re.findall(content)
+            matches = list(legal_link_re.finditer(content))
             if rel_path == os.path.join("es", "index.html"):
-                self.assertGreaterEqual(len(matches), 2, "es/index.html must include privacy and terms links")
-            for anchor_html in matches:
+                self.assertGreaterEqual(len(matches), 3, "es/index.html must include about, privacy, and terms links")
+            for m in matches:
+                anchor_html = m.group(0)
+                href = m.group(1)
                 checked_links += 1
-                self.assertIn('hreflang="en"', anchor_html, f"{rel_path} legal link missing hreflang='en': {anchor_html}")
-                self.assertIn("(en inglés)", anchor_html, f"{rel_path} legal link missing '(en inglés)' cue: {anchor_html}")
+                self.assertNotIn('hreflang="en"', anchor_html, f"{rel_path} Spanish legal link should not declare hreflang='en': {anchor_html}")
+                self.assertNotIn("(en inglés)", anchor_html, f"{rel_path} Spanish legal link should not include '(en inglés)' cue: {anchor_html}")
+                if rel_path == os.path.join("es", "index.html"):
+                    self.assertFalse(href.startswith("../"), f"{rel_path} legal link should resolve inside /es/: {href}")
+                else:
+                    self.assertTrue(href.startswith("../") and not href.startswith("../../"), f"{rel_path} legal link should resolve to /es/: {href}")
 
-        self.assertGreaterEqual(checked_links, 18, "Expected legal links on es/index.html and Spanish game footers")
+        self.assertGreaterEqual(checked_links, 33, "Expected about, privacy, and terms links on es/index.html and Spanish game footers")
 
     def test_games_json_requires_non_empty_title_es(self):
         """Verify every live game in games.json defines a non-empty title_es string."""

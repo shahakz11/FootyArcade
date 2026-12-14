@@ -4,6 +4,8 @@
 ## Hubs & Editorial Guides
 - **English Hub:** https://playmaker.best/
 - **Spanish Hub:** https://playmaker.best/es/
+- **About & Methodology (EN):** https://playmaker.best/about.html
+- **Acerca de y Metodología (ES):** https://playmaker.best/es/about.html
 - **Premier League Trivia Hub (EN / ES):** https://playmaker.best/leagues/premier-league/ | https://playmaker.best/es/ligas/premier-league/
 - **La Liga Trivia Hub (EN / ES):** https://playmaker.best/leagues/la-liga/ | https://playmaker.best/es/ligas/la-liga/
 - **Champions League Trivia Hub (EN / ES):** https://playmaker.best/leagues/champions-league/ | https://playmaker.best/es/ligas/champions-league/

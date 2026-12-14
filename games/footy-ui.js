@@ -4359,12 +4359,11 @@
             const pathname = (typeof window !== 'undefined' && window.location) ? window.location.pathname : '';
             const isEs = (typeof FootyI18n !== 'undefined' && FootyI18n.getLang() === 'es');
             const isEsGame = pathname.includes('/es/games/');
-            const isEsRoot = pathname.startsWith('/es/') || pathname === '/es';
             const isGame = pathname.includes('/games/') || isEsGame;
-            const privacyPath = isEsGame ? '../../privacy.html' : ((isGame || isEsRoot) ? '../privacy.html' : 'privacy.html');
-            const termsPath = isEsGame ? '../../terms.html' : ((isGame || isEsRoot) ? '../terms.html' : 'terms.html');
-            const legalHreflang = isEs ? ' hreflang="en"' : '';
-            const legalLangCue = isEs ? ' <span class="sr-only">(en inglés)</span>' : '';
+            const privacyPath = isEsGame ? '../privacy.html' : (isEs ? 'privacy.html' : (isGame ? '../privacy.html' : 'privacy.html'));
+            const termsPath = isEsGame ? '../terms.html' : (isEs ? 'terms.html' : (isGame ? '../terms.html' : 'terms.html'));
+            const legalHreflang = '';
+            const legalLangCue = '';
 
             const t = (key, fallback) => (typeof FootyI18n !== 'undefined' ? FootyI18n.t(key, fallback) : fallback);
 
@@ -4869,16 +4868,25 @@
         };
         if (closeBtn) closeBtn.addEventListener('click', closeModal);
 
-        // Open modal
-        trigger.addEventListener('click', () => {
+        // Open modal helper
+        const openFeedbackModal = (triggerEl) => {
             clearFeedbackError();
             modal.classList.remove('hidden');
             FootyDialog.open(modal, {
                 labelledBy: 'fa-feedback-title',
-                triggerEl: trigger,
+                triggerEl: triggerEl || trigger,
                 onRequestClose: closeModal
             });
             trackEvent('feedback_open');
+        };
+
+        trigger.addEventListener('click', () => openFeedbackModal(trigger));
+
+        document.querySelectorAll('[data-action="open-feedback"]').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                if (e && e.preventDefault) e.preventDefault();
+                openFeedbackModal(btn);
+            });
         });
 
         // Close on background click

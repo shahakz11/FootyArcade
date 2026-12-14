@@ -24,7 +24,19 @@ SOCIAL_SAME_AS = [
     "https://www.instagram.com/playmaker.best1",
     "https://www.tiktok.com/@playmaker.best",
     "https://www.youtube.com/@best.playmaker",
+    "https://github.com/shahakz11/FootyArcade",
 ]
+ORG_ID = f"{SITE_URL}/#organization"
+ORG_DESCRIPTION = (
+    "Independent free daily football trivia arcade with 10 browser game modes "
+    "in English and Spanish, grounded in verified Transfermarkt records updated to June 2026."
+)
+ORG_CONTACT_POINT = {
+    "@type": "ContactPoint",
+    "contactType": "customer support",
+    "url": f"{SITE_URL}/about.html#contact",
+    "availableLanguage": ["English", "Spanish"],
+}
 
 EN_VAR_TEXT = (
     "Players can submit any disputed answer to the automated VAR engine "
@@ -202,6 +214,8 @@ def render_llms_txt(games):
         "## Hubs & Editorial Guides",
         f"- **English Hub:** {SITE_URL}/",
         f"- **Spanish Hub:** {SITE_URL}/es/",
+        f"- **About & Methodology (EN):** {SITE_URL}/about.html",
+        f"- **Acerca de y Metodología (ES):** {SITE_URL}/es/about.html",
         f"- **Premier League Trivia Hub (EN / ES):** {SITE_URL}/leagues/premier-league/ | {SITE_URL}/es/ligas/premier-league/",
         f"- **La Liga Trivia Hub (EN / ES):** {SITE_URL}/leagues/la-liga/ | {SITE_URL}/es/ligas/la-liga/",
         f"- **Champions League Trivia Hub (EN / ES):** {SITE_URL}/leagues/champions-league/ | {SITE_URL}/es/ligas/champions-league/",
@@ -486,14 +500,17 @@ def build_homepage_jsonld(games, lang="en"):
         "@graph": [
             {
                 "@type": "Organization",
+                "@id": ORG_ID,
                 "name": "Playmaker",
-                "url": hub_url,
+                "url": f"{SITE_URL}/",
+                "description": ORG_DESCRIPTION,
                 "logo": {
                     "@type": "ImageObject",
                     "url": LOGO_URL,
                     "width": 512,
                     "height": 512,
                 },
+                "contactPoint": ORG_CONTACT_POINT,
                 "sameAs": SOCIAL_SAME_AS,
             },
             {

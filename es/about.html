@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html class="dark" lang="es">
+<head>
+    <!-- Google tag (gtag.js) with Google Consent Mode v2 -->
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      
+      var _storedConsent = null;
+      try { _storedConsent = localStorage.getItem('playmaker_cookie_consent') || (localStorage.getItem('footy_consent') === 'accepted' ? 'granted' : (localStorage.getItem('footy_consent') === 'declined' ? 'denied' : null)); } catch(e) {}
+
+      if (_storedConsent === 'granted') {
+        gtag('consent', 'default', {
+          'ad_storage': 'granted',
+          'ad_user_data': 'granted',
+          'ad_personalization': 'granted',
+          'analytics_storage': 'granted'
+        });
+      } else {
+        gtag('consent', 'default', {
+          'ad_storage': 'denied',
+          'ad_user_data': 'denied',
+          'ad_personalization': 'denied',
+          'analytics_storage': 'denied',
+          'wait_for_update': 500
+        });
+      }
+      gtag("js", new Date());
+      gtag("config", "G-8BC1041NX3");
+    </script>
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
+    <meta charset="utf-8"/>
+    <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+    <title>Acerca de y Metodología | Playmaker</title>
+    <meta name="description" content="Cómo Playmaker recopila datos verificados de Transfermarkt en 10 modos diarios de trivia de fútbol, reinicia retos a las 00:00 UTC, ejecuta apelaciones VAR con Groq AI (Llama) y protege tu privacidad sin registro."/>
+    <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1"/>
+    <link rel="canonical" href="https://playmaker.best/es/about.html" />
+    <link rel="alternate" hreflang="en" href="https://playmaker.best/about.html" />
+    <link rel="alternate" hreflang="es" href="https://playmaker.best/es/about.html" />
+    <link rel="alternate" hreflang="x-default" href="https://playmaker.best/about.html" />
+
+    <!-- Favicons for Browsers & Google Search -->
+    <link rel="shortcut icon" href="../favicon.ico"/>
+    <link rel="icon" type="image/x-icon" href="../favicon.ico"/>
+    <link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png"/>
+    <link rel="icon" type="image/png" sizes="192x192" href="../assets/favicon-192.png"/>
+    <link rel="icon" type="image/png" sizes="512x512" href="../assets/favicon.png"/>
+    <link rel="apple-touch-icon" sizes="180x180" href="../assets/apple-touch-icon.png"/>
+
+    <!-- Social Share Preview (OpenGraph / Twitter) -->
+    <meta property="og:title" content="Acerca de y Metodología | Playmaker"/>
+    <meta property="og:description" content="Cómo Playmaker recopila datos verificados de Transfermarkt en 10 modos diarios de trivia de fútbol, reinicia retos a las 00:00 UTC, ejecuta apelaciones VAR con Groq AI (Llama) y protege tu privacidad sin registro."/>
+    <meta property="og:url" content="https://playmaker.best/es/about.html"/>
+    <meta property="og:image" content="https://playmaker.best/assets/social_share.png"/>
+    <meta property="og:image:secure_url" content="https://playmaker.best/assets/social_share.png"/>
+    <meta property="og:image:type" content="image/png"/>
+    <meta property="og:image:width" content="1200"/>
+    <meta property="og:image:height" content="630"/>
+    <meta property="og:image:alt" content="Playmaker — Acerca de y Metodología"/>
+    <meta property="og:type" content="website"/>
+    <meta property="og:locale" content="es_ES"/>
+    <meta property="og:locale:alternate" content="en_US"/>
+    <meta name="twitter:card" content="summary_large_image"/>
+    <meta name="twitter:title" content="Acerca de y Metodología | Playmaker"/>
+    <meta name="twitter:description" content="Cómo Playmaker recopila datos verificados de Transfermarkt en 10 modos diarios de trivia de fútbol, reinicia retos a las 00:00 UTC, ejecuta apelaciones VAR con Groq AI (Llama) y protege tu privacidad sin registro."/>
+    <meta name="twitter:image" content="https://playmaker.best/assets/social_share.png"/>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com"/>
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
+    <link rel="stylesheet" href="../games/tailwind.min.css?v=12"/>
+    <link rel="stylesheet" href="../games/footy-ui.css?v=12"/>
+    <style>
+        :root { --fa-accent-rgb: 57,255,20; }
+    </style>
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "https://playmaker.best/#organization",
+          "name": "Playmaker",
+          "url": "https://playmaker.best/",
+          "description": "Independent free daily football trivia arcade with 10 browser game modes in English and Spanish, grounded in verified Transfermarkt records updated to June 2026.",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://playmaker.best/assets/logo.png",
+            "width": 512,
+            "height": 512
+          },
+          "contactPoint": {
+            "@type": "ContactPoint",
+            "contactType": "customer support",
+            "url": "https://playmaker.best/about.html#contact",
+            "availableLanguage": ["English", "Spanish"]
+          },
+          "sameAs": [
+            "https://www.instagram.com/playmaker.best1",
+            "https://www.tiktok.com/@playmaker.best",
+            "https://www.youtube.com/@best.playmaker",
+            "https://github.com/shahakz11/FootyArcade"
+          ]
+        },
+        {
+          "@type": "AboutPage",
+          "@id": "https://playmaker.best/es/about.html",
+          "url": "https://playmaker.best/es/about.html",
+          "name": "Acerca de y Metodología | Playmaker",
+          "description": "Cómo Playmaker recopila datos verificados de Transfermarkt en 10 modos diarios de trivia de fútbol, reinicia retos a las 00:00 UTC, ejecuta apelaciones VAR con Groq AI (Llama) y protege tu privacidad sin registro.",
+          "inLanguage": "es",
+          "about": {
+            "@id": "https://playmaker.best/#organization"
+          },
+          "isPartOf": {
+            "@type": "WebSite",
+            "@id": "https://playmaker.best/es/#website",
+            "url": "https://playmaker.best/es/",
+            "name": "Playmaker Español"
+          }
+        },
+        {
+          "@type": "BreadcrumbList",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Inicio",
+              "item": "https://playmaker.best/es/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Acerca de y Metodología",
+              "item": "https://playmaker.best/es/about.html"
+            }
+          ]
+        },
+        {
+          "@type": "FAQPage",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "¿De dónde obtiene Playmaker sus datos de fútbol?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Playmaker recopila importes de fichajes, trayectorias, partidos disputados y registros de goles a partir de datos verificados de Transfermarkt actualizados a junio de 2026 (además de actas oficiales de la UEFA, la FIFA y ligas domésticas para Lin'em Up), cubriendo las cinco grandes ligas europeas, competiciones UEFA y torneos internacionales."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "¿Cómo funciona la verificación de apelaciones al VAR?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Si crees que un jugador o club válido fue rechazado —por ejemplo, una cesión, una aparición histórica o una doble nacionalidad—, puedes activar una apelación al VAR dentro del juego. Nuestro sistema automatizado envía el caso mediante Google Apps Script a Groq AI (Llama) para verificación en tiempo real, y las apelaciones aceptadas se registran como correcciones compartidas para todos los jugadores."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "¿Cuándo se reinician los retos diarios y cuántos días incluye el archivo?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Los 10 modos de juego diarios se reinician simultáneamente a las 00:00 UTC cada día. Si te pierdes una jornada, puedes jugar el archivo de los últimos 7 días directamente desde la cabecera de cada juego."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "¿Se necesita una cuenta para jugar en Playmaker?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "No. Playmaker es 100% gratuito y no requiere registro ni suscripciones. Tus rachas, historial y progreso activo se guardan localmente en tu navegador mediante localStorage, y la analítica permanece bloqueada por defecto bajo Google Consent Mode v2 salvo que otorgues tu consentimiento."
+              }
+            }
+          ]
+        }
+      ]
+    }
+    </script>
+</head>
+<body class="bg-background text-on-background font-body turf-pattern min-h-screen pb-24">
+
+    <!-- Header -->
+    <header class="fixed top-0 w-full z-50 bg-background/80 backdrop-blur-xl border-b border-white/5 h-16 flex items-center justify-between px-6 shadow-xl">
+        <div class="flex items-center">
+            <a href="index.html" class="text-on-surface-variant hover:text-accent transition-colors flex items-center mr-4" aria-label="Volver al lobby de juegos">
+                <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+            </a>
+            <a href="index.html" class="flex items-center">
+                <img src="../assets/playmaker_header_logo.png" alt="PLAYMAKER" class="h-7 md:h-8 w-auto object-contain" />
+            </a>
+        </div>
+        <div class="flex items-center gap-3 sm:gap-4">
+            <div id="lang-switcher" class="flex items-center bg-white/5 border border-white/10 rounded-lg p-0.5 font-mono text-xs select-none">
+                <a href="/about.html" onclick="if(typeof FootyI18n!=='undefined')FootyI18n.setLang('en')" class="px-2 py-0.5 rounded transition-all text-on-surface-variant hover:text-white" title="Cambiar a Inglés" hreflang="en"><span lang="en">EN</span></a>
+                <span class="text-white/20 text-[10px] select-none">|</span>
+                <a href="/es/about.html" onclick="if(typeof FootyI18n!=='undefined')FootyI18n.setLang('es')" class="px-2 py-0.5 rounded transition-all bg-accent/20 text-accent font-bold shadow-sm" title="Cambiar a Español" hreflang="es">ES</a>
+            </div>
+            <div class="flex items-center gap-1 sm:gap-2 text-on-surface-variant">
+                <a href="https://www.instagram.com/playmaker.best1" target="_blank" rel="noopener noreferrer" class="hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5" aria-label="Playmaker en Instagram" title="Instagram">
+                    <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/></svg>
+                </a>
+                <a href="https://www.tiktok.com/@playmaker.best" target="_blank" rel="noopener noreferrer" class="hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5" aria-label="Playmaker en TikTok" title="TikTok">
+                    <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64c.298-.002.595.042.88.13V9.4a6.33 6.33 0 0 0-1-.08A6.34 6.34 0 0 0 3 15.66a6.34 6.34 0 0 0 10.82 4.49 6.27 6.27 0 0 0 1.87-4.49V8.69a8.18 8.18 0 0 0 4.9 1.6V6.84a4.85 4.85 0 0 1-1-.15z"/></svg>
+                </a>
+                <a href="https://www.youtube.com/@best.playmaker" target="_blank" rel="noopener noreferrer" class="hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5" aria-label="Playmaker en YouTube" title="YouTube">
+                    <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- Content -->
+    <main class="pt-24 px-6 max-w-2xl mx-auto space-y-8">
+        <!-- Breadcrumbs -->
+        <nav class="text-xs text-on-surface-variant font-mono" aria-label="Ruta de navegación">
+            <ol class="flex items-center gap-2">
+                <li><a href="index.html" class="hover:text-accent transition-colors">Inicio</a></li>
+                <li aria-hidden="true">/</li>
+                <li class="text-white">Acerca de y Metodología</li>
+            </ol>
+        </nav>
+
+        <!-- Hero -->
+        <section class="space-y-4">
+            <h1 class="font-headline text-4xl sm:text-5xl uppercase italic tracking-wide text-accent">Acerca de y Metodología</h1>
+            <p class="font-mono text-xs uppercase tracking-widest text-on-surface-variant">Actualizado diciembre de 2026 · Trivia Diaria Independiente de Fútbol</p>
+            <p class="text-on-background text-base leading-relaxed">
+                <strong>Playmaker</strong> (<a href="https://playmaker.best/es/" class="text-accent underline hover:text-white transition-colors">playmaker.best/es/</a>) es un arcade diario y gratuito de fútbol sin registro, creado para aficionados que disfrutan de la historia táctica, el mercado de fichajes y las estadísticas de partido. Con 10 modos diarios en español e inglés y almacenamiento local en tu navegador, tus rachas y marcas se mantienen privadas en tu dispositivo sin cuentas ni muros de pago.
+            </p>
+        </section>
+
+        <!-- Section 1: Data Sourcing & Coverage -->
+        <section class="space-y-5 border-t border-white/5 pt-8">
+            <h2 class="font-title text-lg font-bold text-white uppercase tracking-wider">1. Fuentes de Datos y Cobertura</h2>
+            <p class="text-on-background text-sm leading-relaxed">
+                Cada reto, importe de traspaso, trayectoria, registro de partidos y cifra goleadora de Playmaker se compila a partir de registros verificados de <strong>Transfermarkt</strong> actualizados a <strong>junio de 2026</strong> (junto con actas oficiales de la UEFA, la FIFA y ligas domésticas para <em>Lin'em Up</em>). Nuestra base de datos cubre la Premier League, La Liga, Serie A, Bundesliga, Ligue 1, competiciones UEFA y torneos internacionales en los 10 modos activos:
+            </p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 font-mono text-sm">
+                <a href="games/top_transfers.html" class="flex items-center justify-between py-2 border-b border-white/10 hover:text-accent transition-colors">
+                    <span class="text-on-background">Top Fichajes</span>
+                    <span class="text-xs text-on-surface-variant">01</span>
+                </a>
+                <a href="games/transfer_destination.html" class="flex items-center justify-between py-2 border-b border-white/10 hover:text-accent transition-colors">
+                    <span class="text-on-background">Destino de Fichaje</span>
+                    <span class="text-xs text-on-surface-variant">02</span>
+                </a>
+                <a href="games/top_scorers.html" class="flex items-center justify-between py-2 border-b border-white/10 hover:text-accent transition-colors">
+                    <span class="text-on-background">Máximos Goleadores</span>
+                    <span class="text-xs text-on-surface-variant">03</span>
+                </a>
+                <a href="games/club_connect.html" class="flex items-center justify-between py-2 border-b border-white/10 hover:text-accent transition-colors">
+                    <span class="text-on-background">Conexión de Clubes</span>
+                    <span class="text-xs text-on-surface-variant">04</span>
+                </a>
+                <a href="games/player_chain.html" class="flex items-center justify-between py-2 border-b border-white/10 hover:text-accent transition-colors">
+                    <span class="text-on-background">Cadena de Jugadores</span>
+                    <span class="text-xs text-on-surface-variant">05</span>
+                </a>
+                <a href="games/played_with.html" class="flex items-center justify-between py-2 border-b border-white/10 hover:text-accent transition-colors">
+                    <span class="text-on-background">Jugó Con</span>
+                    <span class="text-xs text-on-surface-variant">06</span>
+                </a>
+                <a href="games/passport_fc.html" class="flex items-center justify-between py-2 border-b border-white/10 hover:text-accent transition-colors">
+                    <span class="text-on-background">Pasaporte FC</span>
+                    <span class="text-xs text-on-surface-variant">07</span>
+                </a>
+                <a href="games/this_and_that.html" class="flex items-center justify-between py-2 border-b border-white/10 hover:text-accent transition-colors">
+                    <span class="text-on-background">Esto y Aquello</span>
+                    <span class="text-xs text-on-surface-variant">08</span>
+                </a>
+                <a href="games/anyone_but.html" class="flex items-center justify-between py-2 border-b border-white/10 hover:text-accent transition-colors">
+                    <span class="text-on-background">Cualquiera Menos</span>
+                    <span class="text-xs text-on-surface-variant">09</span>
+                </a>
+                <a href="games/linem_up.html" class="flex items-center justify-between py-2 border-b border-white/10 hover:text-accent transition-colors">
+                    <span class="text-on-background">Lin'em Up</span>
+                    <span class="text-xs text-on-surface-variant">10</span>
+                </a>
+            </div>
+        </section>
+
+        <!-- Section 2: Daily Reset, 7-Day Archive & VAR Verification -->
+        <section class="space-y-4 border-t border-white/5 pt-8">
+            <h2 class="font-title text-lg font-bold text-white uppercase tracking-wider">2. Reinicio Diario, Archivo de 7 Días y Verificación VAR</h2>
+            <p class="text-on-background text-sm leading-relaxed">
+                Los 10 modos diarios se actualizan simultáneamente a las <code class="text-white font-mono">00:00 UTC</code> cada día. ¿Te perdiste una jornada? Cada juego incluye un <strong>archivo de los últimos 7 días</strong> para que puedas ponerte al día con los retos recientes directamente desde la cabecera del juego.
+            </p>
+            <p class="text-on-background text-sm leading-relaxed">
+                Cuando una respuesta válida genera dudas —como una cesión, una aparición histórica o un caso de doble nacionalidad—, nuestro sistema automatizado de <strong>apelaciones al VAR</strong> impulsado por <strong>Groq AI (Llama)</strong> mediante <strong>Google Apps Script</strong> contrasta los registros futbolísticos en tiempo real. Las apelaciones aprobadas se guardan como <strong>correcciones compartidas</strong> para que toda la comunidad se beneficie al instante.
+            </p>
+        </section>
+
+        <!-- Section 3: Zero-Sign-Up Privacy Architecture -->
+        <section class="space-y-4 border-t border-white/5 pt-8">
+            <h2 class="font-title text-lg font-bold text-white uppercase tracking-wider">3. Arquitectura de Privacidad Sin Registro</h2>
+            <p class="text-on-background text-sm leading-relaxed">
+                Playmaker no exige registro de cuentas, inicios de sesión ni pagos. Tus rachas, historial de partidas y progreso en curso se almacenan directamente en el <code class="text-white font-mono">localStorage</code> de tu navegador.
+            </p>
+            <p class="text-on-background text-sm leading-relaxed">
+                Las señales de analítica y publicidad permanecen estrictamente en estado <code class="text-white font-mono">denied</code> por defecto bajo <strong>Google Consent Mode v2</strong> hasta que aceptes expresamente. Puedes consultar todos los detalles en nuestra <a href="privacy.html" class="text-accent underline hover:text-white transition-colors">Política de Privacidad</a> o cambiar tu elección en cualquier momento desde <a href="javascript:void(0)" data-action="open-cookie-settings" class="text-accent underline hover:text-white transition-colors">Preferencias de Cookies</a>.
+            </p>
+        </section>
+
+        <!-- Section 4: Contact & Bug Reports -->
+        <section id="contact" class="space-y-4 border-t border-white/5 pt-8">
+            <h2 class="font-title text-lg font-bold text-white uppercase tracking-wider">4. Contacto y Reporte de Errores</h2>
+            <div class="glass-card border border-white/10 rounded-xl p-6 space-y-5">
+                <p class="text-on-surface-variant text-sm leading-relaxed">
+                    ¿Detectaste un fichaje faltante, un registro discutido o tienes una idea para un nuevo modo de trivia? Envíanos un reporte directamente mediante el formulario integrado o revisa nuestro repositorio público en GitHub.
+                </p>
+                <div class="flex flex-wrap items-center gap-3">
+                    <button type="button" data-action="open-feedback" class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-accent text-black font-title text-xs sm:text-sm font-bold uppercase tracking-wider hover:brightness-110 active:scale-95 transition-all cursor-pointer">
+                        <span class="material-symbols-outlined text-base" aria-hidden="true">chat</span>
+                        <span>Reportar un Error / Enviar Comentarios</span>
+                    </button>
+                    <a href="https://github.com/shahakz11/FootyArcade" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-white/5 border border-white/10 text-on-background hover:border-accent hover:text-accent font-mono text-xs sm:text-sm uppercase tracking-wider transition-colors">
+                        <span class="material-symbols-outlined text-base" aria-hidden="true">link</span>
+                        <span>Ver Repositorio en GitHub</span>
+                    </a>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 5: Frequently Asked Questions -->
+        <section class="space-y-4 border-t border-white/5 pt-8">
+            <h2 class="font-title text-lg font-bold text-white uppercase tracking-wider">5. Preguntas Frecuentes</h2>
+            <div class="space-y-3">
+                <details class="glass-card rounded-xl p-4 group">
+                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">¿De dónde obtiene Playmaker sus datos de fútbol?</summary>
+                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed">
+                        <p>Playmaker recopila importes de fichajes, trayectorias, partidos disputados y registros de goles a partir de datos verificados de Transfermarkt actualizados a junio de 2026 (además de actas oficiales de la UEFA, la FIFA y ligas domésticas para Lin'em Up), cubriendo las cinco grandes ligas europeas, competiciones UEFA y torneos internacionales.</p>
+                    </div>
+                </details>
+                <details class="glass-card rounded-xl p-4 group">
+                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">¿Cómo funciona la verificación de apelaciones al VAR?</summary>
+                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed">
+                        <p>Si crees que un jugador o club válido fue rechazado —por ejemplo, una cesión, una aparición histórica o una doble nacionalidad—, puedes activar una apelación al VAR dentro del juego. Nuestro sistema automatizado envía el caso mediante Google Apps Script a Groq AI (Llama) para verificación en tiempo real, y las apelaciones aceptadas se registran como correcciones compartidas para todos los jugadores.</p>
+                    </div>
+                </details>
+                <details class="glass-card rounded-xl p-4 group">
+                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">¿Cuándo se reinician los retos diarios y cuántos días incluye el archivo?</summary>
+                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed">
+                        <p>Los 10 modos de juego diarios se reinician simultáneamente a las 00:00 UTC cada día. Si te pierdes una jornada, puedes jugar el archivo de los últimos 7 días directamente desde la cabecera de cada juego.</p>
+                    </div>
+                </details>
+                <details class="glass-card rounded-xl p-4 group">
+                    <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">¿Se necesita una cuenta para jugar en Playmaker?</summary>
+                    <div class="mt-3 text-on-surface-variant text-sm leading-relaxed">
+                        <p>No. Playmaker es 100% gratuito y no requiere registro ni suscripciones. Tus rachas, historial y progreso activo se guardan localmente en tu navegador mediante localStorage, y la analítica permanece bloqueada por defecto bajo Google Consent Mode v2 salvo que otorgues tu consentimiento.</p>
+                    </div>
+                </details>
+            </div>
+        </section>
+    </main>
+
+    <!-- Footer -->
+    <footer class="mt-20 text-center text-xs text-on-surface-variant/40 pb-12 font-mono space-y-4">
+        <!-- Social Channels -->
+        <div class="flex items-center justify-center gap-6 text-on-surface-variant">
+            <a href="https://www.instagram.com/playmaker.best1" target="_blank" rel="noopener noreferrer" class="hover:text-accent transition-colors flex items-center gap-1.5" aria-label="Playmaker en Instagram">
+                <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/></svg>
+                <span>Instagram</span>
+            </a>
+            <a href="https://www.tiktok.com/@playmaker.best" target="_blank" rel="noopener noreferrer" class="hover:text-accent transition-colors flex items-center gap-1.5" aria-label="Playmaker en TikTok">
+                <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64c.298-.002.595.042.88.13V9.4a6.33 6.33 0 0 0-1-.08A6.34 6.34 0 0 0 3 15.66a6.34 6.34 0 0 0 10.82 4.49 6.27 6.27 0 0 0 1.87-4.49V8.69a8.18 8.18 0 0 0 4.9 1.6V6.84a4.85 4.85 0 0 1-1-.15z"/></svg>
+                <span>TikTok</span>
+            </a>
+            <a href="https://www.youtube.com/@best.playmaker" target="_blank" rel="noopener noreferrer" class="hover:text-accent transition-colors flex items-center gap-1.5" aria-label="Playmaker en YouTube">
+                <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
+                <span>YouTube</span>
+            </a>
+        </div>
+        <div>PLAYMAKER &copy; 2026. TODOS LOS DERECHOS RESERVADOS.</div>
+        <div class="fa-footer-links">
+            <a href="about.html" class="text-accent underline font-bold">Acerca de</a>
+            <span aria-hidden="true">·</span>
+            <a href="privacy.html" class="hover:underline hover:text-accent transition-colors">Política de Privacidad</a>
+            <span aria-hidden="true">·</span>
+            <a href="terms.html" class="hover:underline hover:text-accent transition-colors">Términos y Condiciones</a>
+            <span aria-hidden="true">·</span>
+            <a href="javascript:void(0)" data-action="open-cookie-settings" class="hover:underline hover:text-accent transition-colors">Preferencias de Cookies</a>
+            <span aria-hidden="true">·</span>
+            <a href="index.html" class="hover:underline hover:text-accent transition-colors">Inicio</a>
+        </div>
+    </footer>
+    <script src="../games/footy-i18n.js?v=12"></script>
+    <script src="../games/footy-ui.js?v=12"></script>
+</body>
+</html>
