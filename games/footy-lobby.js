@@ -27,7 +27,7 @@
             id: 'transfer_destination',
             name: 'Transfer Destination',
             name_es: 'Destino de Fichaje',
-            description: 'Guess the career path of a star player step-by-step. Predict their destination clubs chronologically.',
+            description: 'Guess the career path of a star player step-by-step. Predict their previous clubs in reverse chronological order.',
             description_es: 'Adivina la trayectoria de un futbolista paso a paso en orden cronológico inverso.',
             link: 'games/transfer_destination.html',
             link_es: 'es/games/transfer_destination.html',

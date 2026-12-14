@@ -39,6 +39,9 @@ from scripts.alias_utils import (
     filter_and_canonicalize_players,
     clean_career_transfers
 )
+from scripts import build_geo_surfaces
+
+ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 
 # Increase CSV field size limit for large JSON arrays
 csv.field_size_limit(sys.maxsize)
@@ -184,22 +187,6 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time):
         f'<meta property="og:url" content="https://playmaker.best/games/{game_id}.html"',
         f'<meta property="og:url" content="https://playmaker.best/es/games/{game_id}.html"'
     )
-
-    # 1b. Localize JSON-LD Schema (inLanguage, URLs, Breadcrumbs)
-    es_html = es_html.replace('"inLanguage": "en"', '"inLanguage": "es"')
-    es_html = es_html.replace(
-        f'"url": "https://playmaker.best/games/{game_id}.html"',
-        f'"url": "https://playmaker.best/es/games/{game_id}.html"'
-    )
-    es_html = es_html.replace(
-        '"item": "https://playmaker.best/"',
-        '"item": "https://playmaker.best/es/"'
-    )
-    es_html = es_html.replace(
-        f'"item": "https://playmaker.best/games/{game_id}.html"',
-        f'"item": "https://playmaker.best/es/games/{game_id}.html"'
-    )
-    es_html = re.sub(r'("name":\s*"Home",\s*"item":\s*"https://playmaker.best/es/")', r'"name": "Inicio",\n              "item": "https://playmaker.best/es/"', es_html)
 
     # 2. Update relative asset paths for 2-level depth (es/games/)
     es_html = es_html.replace('href="../assets/', 'href="../../assets/')
@@ -537,16 +524,6 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time):
         ('>3/3 FOUND<', '>3/3 ENCONTRADOS<'),
         ('>SHARE RESULT<', '>COMPARTIR RESULTADO<'),
         ('>PAST CHALLENGES:<', '>RETOS ANTERIORES:<'),
-        ('>What is Lin\'em Up?</h2>', '>¿Qué es Lin\'em Up?</h2>'),
-        ('What is Lin\'em Up?', '¿Qué es Lin\'em Up?'),
-        ('Lin\'em Up is a daily football lineup deduction challenge by Playmaker where fans reconstruct starting lineups from legendary historic matches. Each puzzle presents the starting eleven for both clubs placed in their tactical formation, with six missing starters (three per team) displayed in blank. Identify all six missing players using tactical position and shirt number clues before running out of lives. New puzzles unlock every day at midnight UTC with full streak tracking and playable back-in-time archives.',
-         'Lin\'em Up es un reto diario de deducción de alineaciones de fútbol de Playmaker donde los aficionados reconstruyen los onces iniciales de partidos históricos legendarios. Cada desafío presenta el once inicial de ambos clubes en su formación táctica, con seis titulares faltantes (tres por equipo) mostrados en blanco. Identifica a los seis jugadores usando pistas de posición táctica y dorsal antes de quedarte sin vidas. Nuevos desafíos cada día a medianoche UTC con registro de rachas y archivos jugables.'),
-        ('<p><strong>Game Rules:</strong> Type and select players in the autocomplete search bar. Each guess applies to both teams simultaneously. Incorrect guesses lose 1 life. Click the hint button on any missing slot to reveal nationality and tactical role clues.</p>',
-         '<p><strong>Reglas del Juego:</strong> Escribe y selecciona jugadores en el buscador con autocompletado. Cada intento se evalúa para ambos equipos simultáneamente. Los errores restan 1 vida. Pulsa el botón de pista en cualquier casilla vacía para ver su nacionalidad y posición táctica.</p>'),
-        ('<p><strong>Database Scope:</strong> Official starting lineups from iconic UEFA Champions League finals, World Cup classics, continental finals, and domestic derbies.</p>',
-         '<p><strong>Cobertura:</strong> Alineaciones oficiales de finales de la UEFA Champions League, clásicos mundialistas, finales continentales y derbis históricos.</p>'),
-        ('<p><strong>Daily Reset:</strong> A new historic match puzzle unlocks daily at 00:00 UTC.</p>',
-         '<p><strong>Reinicio Diario:</strong> Un nuevo desafío de partido histórico se desbloquea diariamente a las 00:00 UTC.</p>'),
         ('Lin\'em Up — Guess Missing Starters from Historic Football Match Lineups | Playmaker',
          'Lin\'em Up — Adivina los Titulares que Faltan en Alineaciones Históricas | Playmaker'),
         ('Guess the 6 missing starting players from iconic historic match lineups.',
@@ -555,13 +532,6 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time):
         # SEO / Footer Section
         ('>HOW TO PLAY</h2>', '>CÓMO JUGAR</h2>'),
         ('>HOW TO PLAY</h3>', '>CÓMO JUGAR</h3>'),
-        ('What is Passport FC?', '¿Qué es Pasaporte FC?'),
-        ('>What is Passport FC?</h2>', '>¿Qué es Pasaporte FC?</h2>'),
-        ('<strong>Database Coverage:</strong>', '<strong>Cobertura de la Base de Datos:</strong>'),
-        ('Official senior appearances and transfers since 1990 plus verified historic legends throughout club history (updated to June 2026).', 'Partidos oficiales y fichajes del primer equipo desde 1990 más leyendas históricas verificadas (actualizado a junio de 2026).'),
-        ('Official senior appearances and transfers since 1990 plus verified historic legends throughout club history (updated to September 2026).', 'Partidos oficiales y fichajes del primer equipo desde 1990 más leyendas históricas verificadas (actualizado a junio de 2026).'),
-        ('<strong>VAR Verification:</strong>', '<strong>Verificación VAR:</strong>'),
-        ('Players can submit any disputed answer to the automated VAR engine to appeal real-world transfer and appearance records.', 'Los jugadores pueden enviar cualquier respuesta disputada al motor automatizado del VAR para apelar registros reales de fichajes y partidos.'),
         ('>MORE DAILY CHALLENGES</h3>', '>MÁS RETOS DIARIOS</h3>'),
         ('>MORE DAILY CHALLENGES</h2>', '>MÁS RETOS DIARIOS</h2>'),
         ('>Transfer Destination</span>', '>Destino de Fichaje</span>'),
@@ -599,11 +569,7 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time):
         ('Type player name...', 'Escribe el nombre del jugador...'),
         ('>GUESS</button>', '>ADIVINAR</button>'),
         ('>GUESS\n                </button>', '>ADIVINAR\n                </button>'),
-        ('Transfer data sourced from Transfermarkt. Updated to June 2026.', 'Datos de transferencias de Transfermarkt. Actualizados a junio de 2026.'),
-        ('Transfer data sourced from Transfermarkt. Updated to July 2026.', 'Datos de transferencias de Transfermarkt. Actualizados a junio de 2026.'),
-        ('Transfer data sourced from Transfermarkt. Updated to September 2026.', 'Datos de transferencias de Transfermarkt. Actualizados a junio de 2026.'),
         ('Connect consecutive clubs through shared teammates to uncover the mystery player of the day. Each step adds a new club or national team constraint. Guess an eligible teammate to advance, or identify the mystery player directly for an instant win!', 'Conecta clubes consecutivos mediante compañeros de equipo para descubrir al jugador misterioso del día. Cada paso añade una restricción de club o selección. ¡Adivina un compañero válido para avanzar o identifica al jugador misterioso directamente para ganar!'),
-        ('Career & transfer data sourced from Transfermarkt. Updated to June 2026.', 'Datos de trayectoria y traspasos de Transfermarkt. Actualizados a junio de 2026.'),
 
         # Played With HTML Elements & Labels
         ('GUESS THE MYSTERY PLAYER:', 'ADIVINA AL JUGADOR MISTERIOSO:'),
@@ -1044,84 +1010,11 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time):
         en_d, es_d = game_descriptions[game_id]
         es_html = es_html.replace(en_d, es_d)
 
-    # SEO How to play paragraph replacements
-    how_to_play_paragraphs = {
-        "top_transfers": (
-            "Top Transfers is a daily football transfer leaderboard quiz by Playmaker where fans guess the top 10 all-time record signings for a featured club or nationality. Each daily challenge presents ten hidden leaderboard slots ordered from the most expensive record transfer down to the tenth largest fee. Players input football player names to fill the transfer board before accumulating three strikes. Correct answers lock onto the board with their transfer fee in Euros, buying club, selling club, and signing year. Players can activate hints to reveal transfer fee amounts or signing years for locked slots. Top Transfers covers verified senior transfer records across global football from 1990 to present, with streak tracking, VAR appeals, and daily puzzle refreshes at midnight UTC.",
-            "Top Transfers es un quiz diario de fichajes de fútbol de Playmaker donde los aficionados adivinan los 10 fichajes récord de un club o nacionalidad destacada. Cada reto diario presenta diez posiciones ocultas ordenadas desde el fichaje récord más caro hasta el décimo más alto. Los jugadores ingresan nombres de futbolistas para completar la tabla antes de acumular tres fallos. Las respuestas correctas se fijan en el tablero con su coste en euros, club comprador, club vendedor y año del fichaje. Los jugadores pueden activar pistas para revelar importes o años en las casillas bloqueadas. Adivina los 10 fichajes récord con seguimiento de racha, revisiones de VAR y nuevos retos diarios a medianoche UTC."
-        ),
-        "transfer_destination": (
-            "Transfer Destination is a daily football career deduction game by Playmaker where players identify a star footballer from their career transfer trajectory in reverse chronological order. The puzzle begins with the player's most recent or current club. Each incorrect guess costs one life and unlocks the preceding club in the footballer's transfer history along with years active and transfer fee details. Players aim to deduce the footballer's identity with as few transfer clues as possible. Clues span senior club debuts, marquee European transfers, loan spells, and international caps. The game features interactive VAR review for contested career records, local streak tracking, and shareable Wordle-style results. Puzzles update every day at midnight UTC with a 7-day playable archive.",
-            "Reto de Trayectoria Deportiva es un juego diario de deducción de carreras futbolísticas de Playmaker donde los jugadores identifican a un futbolista estrella a partir de su trayectoria de traspasos en orden cronológico inverso. El reto comienza con el club más reciente o actual del jugador. Cada fallo cuesta una vida y desbloquea el club anterior en la carrera del futbolista junto con los años y detalles del traspaso. Los jugadores intentan deducir la identidad del futbolista con la menor cantidad de pistas posible. ¡Juega a diario y mantén tu racha!"
-        ),
-        "top_scorers": (
-            "Top Scorers is a daily football goalscoring trivia puzzle by Playmaker celebrating the most prolific strikers and golden boot winners across football history. Each day presents a specific goalscoring category — such as all-time top scorers for a club, a single Champions League season, or a World Cup tournament. Players must name qualifying goalscorers to uncover the top leaderboard positions before running out of lives. Correct guesses display official goal tallies, season years, and player nationalities. Players can trigger hints to reveal goal totals or national flags. The database covers verified senior official goal records across the Premier League, La Liga, Serie A, Bundesliga, Champions League, and international tournaments. New challenges launch every day at 00:00 UTC with full streak statistics.",
-            "Máximos Goleadores es un juego diario de trivia de fútbol de Playmaker que rinde homenaje a los goleadores más prolíficos y botas de oro de la historia del fútbol. Cada día se presenta una categoría goleadora específica, como los máximos goleadores históricos de un club, una temporada de Champions League o un torneo de Copa del Mundo. Los jugadores deben nombrar a los goleadores para descubrir las posiciones del ranking antes de quedarse sin vidas. Adivina los máximos goleadores históricos con seguimiento de rachas y nuevos retos a las 00:00 UTC."
-        ),
-        "club_connect": (
-            "Club Connect is a daily football connection puzzle by Playmaker that challenges fans to deduce the secret club linking five mystery footballer signings. At the start of each daily game, five player cards are presented face-down, ranked in order of their transfer fee. One initial player is revealed immediately as a starting clue. Players submit club guesses to identify the mystery buyer before running out of lives. Every incorrect guess flips over the next player card to reveal additional transfer history, nationality, and position hints. Once the connection is discovered, players earn an efficiency score based on how few player clues they needed to crack the puzzle. Club Connect covers senior domestic and international transfers from 1990 to present, resetting daily at midnight UTC with streak tracking and shareable emoji summaries.",
-            "Conexión de Clubes es un puzzle diario de conexiones de fútbol de Playmaker donde los jugadores descubren el club misterioso que fichó a cinco estrellas del fútbol. En cada paso se revela un nuevo futbolista fichado por el club secreto con su coste, año y posición. Los jugadores deducen el club de destino común utilizando el menor número posible de compañeros revelados. ¿Qué Club Fichó a los 5 Jugadores? Un fallo cuesta una vida y revela al siguiente compañero. ¡Descubre el club misterioso antes de quedarte sin vidas!"
-        ),
-        "player_chain": (
-            "Player Chain is a daily football teammate connection challenge by Playmaker where players deduce a mystery Player of the Day through a sequential career chain. Starting from an anchor club, players advance through the chain by naming footballers who shared senior squad appearances across consecutive clubs. Each validated teammate guess confirms a transfer link and reveals progressive clues regarding the mystery player's nationality, primary position, and shirt number. Players can methodically climb each link in the ladder or attempt an instant-win guess if they recognize the final footballer early. The game features interactive VAR review for contested teammate rosters, comprehensive hint options, and local streak tracking across the Premier League, La Liga, Serie A, Bundesliga, and UEFA competitions. New career chains release daily at midnight UTC with full back-in-time archives.",
-            "Cadena de Jugadores es un reto diario de conexiones entre compañeros de fútbol de Playmaker donde los jugadores deducen al Jugador Misterioso del Día a través de una cadena secuencial de clubes. Empezando por un club ancla, los jugadores avanzan nombrando futbolistas que compartieron vestuario en clubes consecutivos. ¡Juega a diario y mantén tu racha!"
-        ),
-        "passport_fc": (
-            'Passport FC is a daily football trivia puzzle by Playmaker where fans collect nationality stamps for a featured anchor club. Each day highlights one world-famous club alongside four progressive nationality tiers. Players must name any qualifying footballer who made senior appearances or signed for that club while representing the designated nation. The puzzle begins with major footballing countries that have extensive talent pools before ascending to "The Unicorn" — an unexpected country with only one or two eligible players across the club\'s entire transfer history.',
-            'Pasaporte FC es un puzzle diario de trivia de fútbol de Playmaker donde los fanáticos consiguen sellos de nacionalidad para un club ancla destacado. Cada día se presenta un club de renombre mundial junto a cuatro niveles progresivos de nacionalidad. Los jugadores deben nombrar a cualquier futbolista elegible que haya jugado en el primer equipo o fichado por dicho club representando a la nación indicada. El reto comienza con grandes potencias futbolísticas antes de ascender a "El Unicornio", un país insólito con solo uno o dos jugadores en toda la historia del club.'
-        ),
-        "played_with": (
-            "Played With is a daily football deduction challenge by Playmaker where fans deduce a mystery star player through five teammates revealed in ascending order of competitive matches played together: their 20th, 10th, 5th, 2nd, and #1 most frequent career teammates. Players submit guesses using a comprehensive player catalog with autocomplete. Submitting an incorrect guess deducts a life and unlocks the next teammate card. You can also skip to reveal the next clue. Solving the puzzle in the fewest possible clues earns a maximum efficiency score. New puzzles release daily at midnight UTC with full back-in-time archives.",
-            "Jugó Con es un reto diario de deducción futbolística de Playmaker donde los aficionados descubren a un jugador estrella misterioso a través de cinco compañeros revelados en orden ascendente según los partidos competitivos jugados juntos: su 20º, 10º, 5º, 2º y #1 compañero más frecuente de su carrera. Los jugadores envían sus intentos mediante un buscador con autocompletado. Un fallo resta una vida y desbloquea la siguiente carta de compañero. También puedes saltar para ver la siguiente pista sin perder vidas. ¡Resuelve el reto en la menor cantidad de pistas posible y mantén tu racha diaria!"
-        ),
-        "anyone_but": (
-            "Anyone But is a daily inverse football trivia puzzle by Playmaker where fans name footballers who satisfy three distinct career milestone tables while avoiding one iconic excluded star. Each daily challenge highlights an excluded player alongside three simultaneous criteria categories — such as shared club histories, transfer valuation milestones, or career goal tallies. Players submit footballer names to uncover matching slots across all three tables. Guesses that match multiple criteria simultaneously trigger multi-hit combos, unlocking slots across multiple tables with a single submission.",
-            "Cualquiera Menos es un puzzle diario de trivia inversa de fútbol de Playmaker donde los aficionados nombran futbolistas que cumplen tres tablas distintas de hitos de su carrera evitando a una estrella excluida emblemática. Cada reto diario presenta a un jugador excluido junto a tres categorías simultáneas de criterios — como clubes compartidos, récords de valor de mercado o cifras de goles. Los jugadores introducen futbolistas para descubrir las casillas de las tres tablas. ¡Aciertos múltiples completan varias tablas a la vez!"
-        ),
-        "this_and_that": (
-            "This &amp; That is a daily football trivia challenge by Playmaker where fans identify every footballer who satisfies two distinct career criteria simultaneously. Puzzles feature dual-club representations, national heritage pairings, multi-league champions, and iconic tournament winners. Use the autocomplete dropdown to guess qualifying players before exhausting your lives. Puzzles refresh daily at midnight UTC with complete streak statistics and playable back-in-time archives.",
-            "Esto y Aquello es un desafío diario de trivia de fútbol de Playmaker donde los aficionados identifican a todos los futbolistas que cumplen dos criterios deportivos distintos simultáneamente. Los retos presentan futbolistas que jugaron en dos clubes rivales o históricos, emparejamientos de nacionalidad y clubes, campeones multiligas y ganadores de grandes torneos. Utiliza el buscador con autocompletado para adivinar jugadores válidos antes de agotar tus vidas. Los retos se actualizan a medianoche UTC con estadísticas completas y archivo histórico jugable."
-        ),
-        "this_and_that_raw": (
-            "This & That is a daily football trivia challenge by Playmaker where fans identify every footballer who satisfies two distinct career criteria simultaneously. Puzzles feature dual-club representations, national heritage pairings, multi-league champions, and iconic tournament winners. Use the autocomplete dropdown to guess qualifying players before exhausting your lives. Puzzles refresh daily at midnight UTC with complete streak statistics and playable back-in-time archives.",
-            "Esto y Aquello es un desafío diario de trivia de fútbol de Playmaker donde los aficionados identifican a todos los futbolistas que cumplen dos criterios deportivos distintos simultáneamente. Los retos presentan futbolistas que jugaron en dos clubes rivales o históricos, emparejamientos de nacionalidad y clubes, campeones multiligas y ganadores de grandes torneos. Utiliza el buscador con autocompletado para adivinar jugadores válidos antes de agotar tus vidas. Los retos se actualizan a medianoche UTC con estadísticas completas y archivo histórico jugable."
-        ),
-    }
-    for gid, (en_h, es_h) in how_to_play_paragraphs.items():
-        if en_h in es_html:
-            es_html = es_html.replace(en_h, es_h)
-        else:
-            pattern = re.sub(r'\s+', r'\\s+', re.escape(en_h))
-            es_html = re.sub(pattern, es_h, es_html)
-
-    what_is_replacements = {
-        "What is Top Transfers?": "¿Qué es Top Transfers?",
-        "What is Transfer Destination?": "¿Qué es Reto de Trayectoria Deportiva?",
-        "What is Top Scorers?": "¿Qué es Máximos Goleadores?",
-        "What is Club Connect?": "¿Qué es Conexión de Clubes?",
-        "What is Player Chain?": "¿Qué es Cadena de Jugadores?",
-        "What is Passport FC?": "¿Qué es Pasaporte FC?",
-        "What is Played With?": "¿Qué es Jugó Con?",
-        "What is Anyone But?": "¿Qué es Cualquiera Menos?",
-        "What is This & That?": "¿Qué es Esto y Aquello?",
-        "What is This &amp; That?": "¿Qué es Esto y Aquello?",
-    }
-    for en_w, es_w in what_is_replacements.items():
-        es_html = es_html.replace(en_w, es_w)
-
     # Localize Anyone But table criteria labels in compiled JSON data
     if game_id == "anyone_but":
         def _rep_label(match):
             return f'"label": "{localize_anyone_but_label_es(match.group(1))}"'
         es_html = re.sub(r'"label":\s*"([^"]+)"', _rep_label, es_html)
-        es_html = es_html.replace(
-            "Official senior appearances and transfers from 1990 up to June 2026.",
-            "Apariciones y traspasos oficiales desde 1990 hasta junio de 2026."
-        )
-        es_html = es_html.replace(
-            "Players can submit any disputed answer to the automated VAR engine to appeal real-world transfer and appearance records.",
-            "Los jugadores pueden enviar cualquier respuesta disputada al motor de VAR automatizado para apelar registros de partidos y traspasos oficiales."
-        )
 
     # 7. Inject Spanish game note and language setter in JS data
     safe_note_es = game_cfg.get("note_es", "").replace('\\', '\\\\').replace('"', '\\"')
@@ -1132,6 +1025,9 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time):
         'const MAX_BACK_DAYS',
         "if (typeof FootyI18n !== 'undefined') FootyI18n.setLang('es');\n        const MAX_BACK_DAYS"
     )
+
+    # 8. Inject canonical Spanish JSON-LD and <article> GEO blocks from games.json
+    es_html = build_geo_surfaces.inject_game_geo_blocks(es_html, game_cfg, lang="es")
 
     return es_html
 
@@ -1845,6 +1741,9 @@ def compile_game(game_cfg, puzzle_num, day_offset=0, max_back_days=7, content_pu
     else:
         compiled = html.replace("</body>", injection + "\n</body>")
 
+    # Inject canonical English JSON-LD and <article> GEO blocks from games.json
+    compiled = build_geo_surfaces.inject_game_geo_blocks(compiled, game_cfg, lang="en")
+
     # Determine output filename
     if day_offset == 0:
         out_name = f"{game_id}.html"
@@ -1887,10 +1786,11 @@ def main():
         return
 
     with open(GAMES_JSON, "r", encoding="utf-8") as f:
-        games = json.load(f)
+        all_games = json.load(f)
 
+    games = all_games
     if args.game:
-        games = [g for g in games if g["id"] == args.game]
+        games = [g for g in all_games if g["id"] == args.game]
         if not games:
             print(f"ERROR: Game id '{args.game}' not found in {GAMES_JSON}.")
             return
@@ -1973,6 +1873,10 @@ def main():
             compile_game(game_cfg, pnum_past, day_offset=d, max_back_days=max_back, content_puzzle_id=content_past)
 
         print()
+
+    # Regenerate llms.txt and EN/ES homepage GEO surfaces deterministically
+    geo_outputs = build_geo_surfaces.generate_all_geo_surfaces(all_games, ROOT_DIR)
+    print(f"✓ Regenerated GEO surfaces: {geo_outputs['llms']}, {geo_outputs['en_home']}, {geo_outputs['es_home']}")
 
     print("=== Compilation complete ===\n")
 

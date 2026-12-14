@@ -156,18 +156,22 @@
         }
     </style>
 
+    <!-- GEO:JSONLD_START -->
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
       "@graph": [
         {
           "@type": "VideoGame",
-          "name": "Passport FC — Daily Football Nationality Passport Puzzle",
-          "description": "Complete today's club passport by naming footballers who represented the featured anchor club across four progressive nationality tiers from large pools down to rare 1-player unicorns.",
+          "name": "Passport FC — Daily Football Trivia Game",
+          "description": "Collect 4 progressive nationality stamps for today's anchor club, from common nations to rare 1-player unicorns.",
           "inLanguage": "en",
           "url": "https://playmaker.best/games/passport_fc.html",
           "image": "https://playmaker.best/assets/logo.png",
-          "genre": ["Trivia", "Sports"],
+          "genre": [
+            "Trivia",
+            "Sports"
+          ],
           "gamePlatform": "Web",
           "applicationCategory": "Game",
           "isAccessibleForFree": true,
@@ -203,25 +207,25 @@
         {
           "@type": "HowTo",
           "name": "How to Play Passport FC",
-          "description": "Step-by-step guide to solving the daily Passport FC football nationality puzzle.",
+          "description": "Step-by-step instructions for playing Passport FC on Playmaker.",
           "step": [
             {
               "@type": "HowToStep",
               "position": 1,
-              "name": "Identify the Anchor Club",
-              "text": "Review today's featured club and note the four target nationality tiers."
+              "name": "Check the Anchor Club and Tier 1",
+              "text": "View today's anchor club and start with Tier 1, a major footballing nationality with a large pool of eligible players."
             },
             {
               "@type": "HowToStep",
               "position": 2,
-              "name": "Name a Qualifying Player",
-              "text": "Type and select any senior player who represented both the anchor club and the active country stamp."
+              "name": "Unlock Progressive Nationality Stamps",
+              "text": "Name any qualifying senior player for each nation before losing your 5 lives to unlock the next stamp."
             },
             {
               "@type": "HowToStep",
               "position": 3,
-              "name": "Solve The Unicorn",
-              "text": "Unlock the 4th tier by naming the rare 1-player nationality legend in club history."
+              "name": "Crack The Unicorn",
+              "text": "Finish Tier 4 by naming one of the rare 1- or 2-player legends in club history to seal the passport."
             }
           ]
         },
@@ -233,31 +237,23 @@
               "name": "What is Passport FC?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Passport FC is a daily football trivia puzzle where players complete a club passport by naming footballers who represented the featured anchor club across four progressive nationality tiers from common nations down to rare 1-player unicorns."
+                "text": "Passport FC is a daily football nationality puzzle by Playmaker where you collect 4 progressive nationality stamps for a featured anchor club."
               }
             },
             {
               "@type": "Question",
-              "name": "Can I name any player or is there only one correct answer?",
+              "name": "How many lives do I get in Passport FC?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Any footballer who made official senior appearances or signed for the anchor club and represented that nationality is accepted to collect the passport stamp."
+                "text": "You start with 5 lives in Passport FC. Wrong guesses cost 1 life, while any eligible player who represented that club and nation stamps the tier."
               }
             },
             {
               "@type": "Question",
-              "name": "What is The Unicorn in Passport FC?",
+              "name": "Which players are eligible in Passport FC?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "The Unicorn is the fourth and most challenging passport stamp, featuring an unexpected footballing nation with only one or two qualifying players in the club's entire history."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "What years does the database cover?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "Our database includes official club appearances and senior transfers since 1990 alongside verified historical legends throughout club history, updated to June 2026."
+                "text": "Eligibility covers official senior appearances and transfers since 1990 plus verified historic club legends sourced from Transfermarkt, updated to June 2026."
               }
             }
           ]
@@ -265,6 +261,7 @@
       ]
     }
     </script>
+<!-- GEO:JSONLD_END -->
 </head>
 <body class="bg-background text-on-background font-body turf-pattern min-h-screen pb-24">
 
@@ -552,18 +549,20 @@
     <!-- Static Crawlable SEO/GEO Section & Cross-Game Directory -->
     <section class="max-w-2xl mx-auto px-4 mt-16 space-y-8" aria-label="Game Guide and More Challenges">
         <!-- Static Game Guide (134-167 words self-contained answer block for AI search engines & crawlers) -->
-        <article class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4">
-            <h2 class="font-headline text-xl uppercase italic text-accent tracking-wide">
-                What is Passport FC?
-            </h2>
-            <p class="font-body text-on-surface-variant text-sm leading-relaxed">
-                Passport FC is a daily football trivia puzzle by Playmaker where fans collect nationality stamps for a featured anchor club. Each day highlights one world-famous club alongside four progressive nationality tiers. Players must name any qualifying footballer who made senior appearances or signed for that club while representing the designated nation. The puzzle begins with major footballing countries that have extensive talent pools before ascending to "The Unicorn" — an unexpected country with only one or two eligible players across the club's entire transfer history.
-            </p>
-            <div class="border-t border-white/5 pt-3 space-y-2 text-xs font-mono text-on-surface-variant/70">
-                <p><strong>Database Coverage:</strong> Official senior appearances and transfers since 1990 plus verified historic legends throughout club history (updated to June 2026).</p>
-                <p><strong>VAR Verification:</strong> Players can submit any disputed answer to the automated VAR engine to appeal real-world transfer and appearance records.</p>
-            </div>
-        </article>
+        <!-- GEO:ARTICLE_START -->
+            <article class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4">
+                <h2 class="font-headline text-xl uppercase italic text-accent tracking-wide">
+                    What is Passport FC?
+                </h2>
+                <p class="font-body text-on-surface-variant text-sm leading-relaxed">
+                    Passport FC is a daily football nationality trivia puzzle by Playmaker where fans collect four progressive nationality stamps for a featured anchor club. Each daily challenge pairs one iconic club with four escalating difficulty tiers. Players name any qualifying footballer who made senior appearances or signed for that club while representing the active nation, working with 5 lives to complete the passport. The ladder begins with major footballing nations that offer large talent pools before ascending to The Unicorn, a rare country with only one or two eligible legends in club history. Grounded in Transfermarkt records, Passport FC resets daily at 00:00 UTC.
+                </p>
+                <div class="border-t border-white/5 pt-3 space-y-2 text-xs font-mono text-on-surface-variant/70">
+                    <p><strong>Database Coverage:</strong> Official senior appearances and transfers since 1990 plus verified historic legends sourced from Transfermarkt, updated to June 2026.</p>
+                    <p><strong>VAR Verification:</strong> Players can submit any disputed answer to the automated VAR engine to appeal real-world transfer and appearance records.</p>
+                </div>
+            </article>
+<!-- GEO:ARTICLE_END -->
 
         <!-- More Daily Challenges (Directory linking all Playmaker games) -->
         <div id="fa-game-suggestions" data-current-game="passport_fc"></div>
@@ -601,10 +600,10 @@
 
     
     <script id="daily-game-data">
-        const DAILY_PASSPORT_GAME = {"club": "Celtic", "total_steps": 4, "steps": [{"step_number": 1, "difficulty": "Easy", "nationality": "Scotland", "pool_size": 106, "sample_players": ["Kenny Dalglish", "Craig Gordon", "Kieran Tierney"], "valid_players": ["Kenny Dalglish", "Craig Gordon", "Kieran Tierney", "Ryan Christie", "Callum McGregor", "Stuart Armstrong", "James Forrest", "Jack Hendry", "Anthony Ralston", "Oliver Burke", "Greg Taylor", "John Kennedy", "Lewis Morgan", "Stephen Welsh", "Liam Henderson", "Stephen McManus", "Kenny Miller", "Scott Brown", "David Turnbull", "Colby Donovan", "Marcus Fraser", "Gary Caldwell", "Scott Bain", "Barry Robson", "Dane Murray", "Shaun Maloney", "James Scott", "Charlie Mulgrew", "Kris Commons", "Adam Montgomery", "Mitchel Frame", "Ethan Ross", "Jamie Smith", "Rab Douglas", "Daniel Cummings", "Gary Mackay-Steven", "David Marshall", "Leigh Griffiths", "Danny Fox", "Ross Wallace", "Luke McCowan", "Tony Watt", "Craig Beattie", "Mark Wilson", "Stuart Findlay", "Stephen Pearson", "Ewan Henderson", "Calvin Miller", "Scott Robertson", "Jamie McCart", "Ross Doohan", "Sean Mackie", "Jim O'Brien", "Paul McGowan", "Scott Allan", "Ethan Erhahon", "Jamie Lindsay", "Daniel Kelly", "Paul McMullan", "Barry Smith", "Mark Brown", "Gary Irvine", "Mark Fotheringham", "Kevin McBride", "Paul Lawson", "Dean Campbell", "Michael Gardyne", "Dylan McGeouch", "Callumn Morrison", "Ryan Conroy", "Joe Chalmers", "Kerr McInroy", "Lewis Toshney", "James Keatings", "Mark Millar", "Joe Thomson", "Paul Slane", "Sam Wardrop", "Ben Summers", "Jack Aitchison", "Simon Ferry", "Jude Bonnar", "John Herron", "Jon-Paul McGovern", "Mark Burchill", "Scott Cuthbert", "Paul Lambert", "Tom Boyd", "Stephen Pinkowski", "Malky Mackay", "Stephen Crainey", "Gary Holt", "John Hughes", "Derek Riordan", "John Paul McBride", "Jonathan Gould", "Alan Reid", "Gerry Britton", "Paul Caddis", "Steve Fulton", "Simon Lynch", "Paul Shields", "Simon Donnelly", "Paul Hartley", "Jackie McNamara", "Derek Whyte"]}, {"step_number": 2, "difficulty": "Medium", "nationality": "Australia", "pool_size": 8, "sample_players": ["Mark Viduka", "Jackson Irvine", "Aaron Mooy"], "valid_players": ["Mark Viduka", "Jackson Irvine", "Aaron Mooy", "Daniel Arzani", "Marco Tilio", "Scott McDonald", "Tom Rogic", "Nick Feely"]}, {"step_number": 3, "difficulty": "Hard", "nationality": "South Korea", "pool_size": 5, "sample_players": ["Sung-yueng Ki", "Hyeon-gyu Oh", "Hyun-jun Yang"], "valid_players": ["Sung-yueng Ki", "Hyeon-gyu Oh", "Hyun-jun Yang", "Hyeok-kyu Kwon", "Du-ri Cha"]}, {"step_number": 4, "difficulty": "The Unicorn", "nationality": "Canada", "pool_size": 1, "sample_players": ["Alistair Johnston"], "valid_players": ["Alistair Johnston"]}]};
+        const DAILY_PASSPORT_GAME = {"club": "Real Madrid", "total_steps": 4, "steps": [{"step_number": 1, "difficulty": "Easy", "nationality": "Brazil", "pool_size": 21, "sample_players": ["Vinicius Junior", "Casemiro", "Ronaldo"], "valid_players": ["Vinicius Junior", "Casemiro", "Ronaldo", "Rodrygo", "Kaká", "Éder Militão", "Fabinho", "Marcelo", "Emerson", "Roberto Carlos", "Robinho", "Zé Roberto", "Danilo", "Endrick", "Reinier", "Willian José", "Júlio Baptista", "Lucas Silva", "Cicinho", "Vinícius Tobias", "Sávio"]}, {"step_number": 2, "difficulty": "Medium", "nationality": "England", "pool_size": 6, "sample_players": ["Jude Bellingham", "Trent Alexander-Arnold", "David Beckham"], "valid_players": ["Jude Bellingham", "Trent Alexander-Arnold", "David Beckham", "Steve McManaman", "Michael Owen", "Jonathan Woodgate"]}, {"step_number": 3, "difficulty": "Hard", "nationality": "Uruguay", "pool_size": 4, "sample_players": ["Federico Valverde", "Pablo García", "Álvaro Rodríguez"], "valid_players": ["Federico Valverde", "Pablo García", "Álvaro Rodríguez", "Carlos Diogo"]}, {"step_number": 4, "difficulty": "The Unicorn", "nationality": "Norway", "pool_size": 1, "sample_players": ["Martin Ødegaard"], "valid_players": ["Martin Ødegaard"]}]};
         const GAME_NOTE = "Includes official transfers and appearances since 1990 + verified historical legends throughout club history (updated to June 2026).";
-        const PUZZLE_NUMBER    = 88;
-        const PUZZLE_ID        = 88;
+        const PUZZLE_NUMBER    = 89;
+        const PUZZLE_ID        = 89;
         const IS_BACK_IN_TIME  = true;
         const MAX_BACK_DAYS    = 7;
     </script>
