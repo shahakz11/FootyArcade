@@ -86,8 +86,12 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
     def test_unified_asset_version_across_index_and_compiled_games(self):
         expected_v = fetch_daily.ASSET_VERSION
         asset_re = re.compile(
-            r'(?:href|src)=["\'](?:\.\./)*games/(tailwind\.min\.css|footy-ui\.css|footy-ui\.js|footy-i18n\.js)(\?v=[^"\']*)?["\']'
+            r'(?:href|src)=["\'](?:\.\./)*games/(tailwind\.min\.css|footy-ui\.css|footy-ui\.js|footy-i18n\.js|footy-lobby\.js)(\?v=[^"\']*)?["\']'
         )
+        homepages = {
+            os.path.join(ROOT_DIR, "index.html"),
+            os.path.join(ROOT_DIR, "es", "index.html"),
+        }
         pages = (
             [os.path.join(ROOT_DIR, "index.html"), os.path.join(ROOT_DIR, "es", "index.html")]
             + sorted(glob.glob(os.path.join(ROOT_DIR, "games", "*.html")))
@@ -99,9 +103,12 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             rel = os.path.relpath(path, ROOT_DIR)
             matches = asset_re.findall(html)
             found_assets = {m[0] for m in matches}
+            expected_assets = {"tailwind.min.css", "footy-ui.css", "footy-ui.js", "footy-i18n.js"}
+            if path in homepages:
+                expected_assets.add("footy-lobby.js")
             self.assertEqual(
                 found_assets,
-                {"tailwind.min.css", "footy-ui.css", "footy-ui.js", "footy-i18n.js"},
+                expected_assets,
                 f"Missing shared assets in {rel}: {found_assets}",
             )
             for asset, qs in matches:
@@ -112,11 +119,51 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                 )
 
     def test_service_worker_and_firebase_caching(self):
+        expected_v = fetch_daily.ASSET_VERSION
         with open(os.path.join(ROOT_DIR, "sw.js"), "r", encoding="utf-8") as f:
             sw = f.read()
-        self.assertIn("./games/tailwind.min.css", sw)
+
+        # CACHE_NAME must stay synced with fetch_daily.ASSET_VERSION
+        cache_match = re.search(r"const\s+CACHE_NAME\s*=\s*'playmaker-v(\d+)'", sw)
+        self.assertIsNotNone(cache_match, "CACHE_NAME not found in sw.js")
+        self.assertEqual(cache_match.group(1), str(expected_v))
+
+        # Static Cache-First branch must not bypass ?v= query strings with ignoreSearch: true
         self.assertIn("/games/catalog/", sw)
-        self.assertIn("ignoreSearch: true", sw)
+        self.assertNotIn("ignoreSearch: true", sw)
+
+        # Versioned shared bundles + localized offline fallbacks must be precached
+        for entry in (
+            "'./'",
+            "'./es/'",
+            "'./offline.html'",
+            "'./es/offline.html'",
+            f"'./games/tailwind.min.css?v={expected_v}'",
+            f"'./games/footy-ui.css?v={expected_v}'",
+            f"'./games/footy-i18n.js?v={expected_v}'",
+            f"'./games/footy-ui.js?v={expected_v}'",
+            f"'./games/footy-lobby.js?v={expected_v}'",
+        ):
+            self.assertIn(entry, sw, f"Missing precache entry {entry} in sw.js")
+
+        # scripts/build_content_hubs.py must share fetch_daily.ASSET_VERSION
+        from scripts import build_content_hubs
+        self.assertEqual(build_content_hubs.ASSET_VERSION, expected_v)
+
+        # Localized offline fallback pages must exist, be self-contained, and use root-relative links
+        for rel_path, expected_lang, expected_home in (
+            ("offline.html", 'lang="en"', 'href="/"'),
+            (os.path.join("es", "offline.html"), 'lang="es"', 'href="/es/"'),
+        ):
+            full_path = os.path.join(ROOT_DIR, rel_path)
+            self.assertTrue(os.path.isfile(full_path), f"Missing {rel_path}")
+            with open(full_path, "r", encoding="utf-8") as f:
+                offline_html = f.read()
+            self.assertIn(expected_lang, offline_html)
+            self.assertIn(expected_home, offline_html)
+            self.assertIn("<style>", offline_html)
+            self.assertNotIn('rel="stylesheet"', offline_html, f"{rel_path} must not depend on external CSS")
+            self.assertNotIn("<script src=", offline_html, f"{rel_path} must not depend on external JS")
 
         with open(os.path.join(ROOT_DIR, "firebase.json"), "r", encoding="utf-8") as f:
             fb = json.load(f)
@@ -129,6 +176,10 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         self.assertEqual(
             header_map.get("/games/*.@(css|js)", {}).get("Cache-Control"),
             "public, max-age=86400",
+        )
+        self.assertEqual(
+            header_map.get("/sw.js", {}).get("Cache-Control"),
+            "no-cache",
         )
         self.assertEqual(
             header_map.get("**/*.html", {}).get("Cache-Control"),

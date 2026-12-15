@@ -41,7 +41,6 @@ from scripts.alias_utils import (
     clean_career_transfers
 )
 from scripts import build_geo_surfaces
-from scripts import build_content_hubs
 
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -61,6 +60,8 @@ LEDGER_FILE  = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
 ASSET_VERSION = "12"
 CATALOG_SEED_LIMIT = 500
+
+from scripts import build_content_hubs
 
 DEMONYM_EN_TO_ES = {
     "Algerian": "Argelino", "American": "Estadounidense", "Argentinian": "Argentino",
@@ -1495,11 +1496,43 @@ def export_static_libraries():
 
 
 def inject_asset_version(html_text, version=ASSET_VERSION):
-    """Normalizes the ?v=<version> query string on shared UI and CSS assets."""
+    """Normalizes the ?v=<version> query string on shared UI, lobby, and CSS assets."""
     pattern = re.compile(
-        r'((?:href|src)=["\'](?:\.\./)*games/(?:tailwind\.min\.css|footy-ui\.css|footy-ui\.js|footy-i18n\.js))(?:\?v=[^"\']*)?(["\'])'
+        r'((?:href|src)=["\'](?:\.\./|/)*games/(?:tailwind\.min\.css|footy-ui\.css|footy-ui\.js|footy-i18n\.js|footy-lobby\.js))(?:\?v=[^"\']*)?(["\'])'
     )
     return pattern.sub(rf'\1?v={version}\2', html_text)
+
+
+def sync_service_worker_and_homepages(root_dir=ROOT_DIR, version=ASSET_VERSION):
+    """Aligns sw.js CACHE_NAME + precached ?v= URLs and homepage asset tags with ASSET_VERSION."""
+    sw_path = os.path.join(root_dir, "sw.js")
+    if os.path.exists(sw_path):
+        with open(sw_path, "r", encoding="utf-8") as f:
+            sw_text = f.read()
+        sw_updated = re.sub(
+            r"(const\s+CACHE_NAME\s*=\s*['\"])playmaker-v\d+(['\"])",
+            rf"\1playmaker-v{version}\2",
+            sw_text,
+            count=1,
+        )
+        sw_updated = re.sub(
+            r"(['\"](?:\./|/)games/(?:tailwind\.min\.css|footy-ui\.css|footy-ui\.js|footy-i18n\.js|footy-lobby\.js))(?:\?v=[^'\"]*)?(['\"])",
+            rf"\1?v={version}\2",
+            sw_updated,
+        )
+        if sw_updated != sw_text:
+            with open(sw_path, "w", encoding="utf-8") as f:
+                f.write(sw_updated)
+
+    for rel_page in ("index.html", os.path.join("es", "index.html")):
+        page_path = os.path.join(root_dir, rel_page)
+        if os.path.exists(page_path):
+            with open(page_path, "r", encoding="utf-8") as f:
+                page_text = f.read()
+            page_updated = inject_asset_version(page_text, version)
+            if page_updated != page_text:
+                with open(page_path, "w", encoding="utf-8") as f:
+                    f.write(page_updated)
 
 
 # ─────────────────────────────────────────────────────────────
@@ -2471,11 +2504,13 @@ def main():
     if is_full_build:
         # Regenerate llms.txt, EN/ES homepage GEO surfaces, legal footers, and sitemap.xml deterministically
         geo_outputs = build_geo_surfaces.generate_all_geo_surfaces(all_games, ROOT_DIR)
+        sync_service_worker_and_homepages(ROOT_DIR, ASSET_VERSION)
         sitemap_path = generate_sitemap_xml(all_games, ROOT_DIR)
         print(
             f"✓ Regenerated GEO surfaces: {geo_outputs['llms']}, "
             f"{geo_outputs['en_home']}, {geo_outputs['es_home']}"
         )
+        print(f"✓ Synced sw.js and homepages to ASSET_VERSION={ASSET_VERSION}")
         print(f"✓ Regenerated sitemap: {sitemap_path}")
     else:
         print("ℹ Skipping hub, legal footer, and sitemap rewrites (partial/custom build flags active)")

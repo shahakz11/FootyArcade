@@ -28,12 +28,18 @@ import csv
 import html as html_lib
 import json
 import os
+import sys
 from collections import defaultdict
+
+_ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if _ROOT_DIR not in sys.path:
+    sys.path.insert(0, _ROOT_DIR)
+
+from fetch_daily import ASSET_VERSION
 
 SITE_URL = "https://playmaker.best"
 LOGO_URL = f"{SITE_URL}/assets/logo.png"
 SOCIAL_IMAGE_URL = f"{SITE_URL}/assets/social_share.png"
-ASSET_VERSION = "12"
 DATE_PUBLISHED = "2026-06-01"
 DATE_MODIFIED = "2026-12-14"
 
