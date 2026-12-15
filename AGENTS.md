@@ -19,7 +19,7 @@ npm run stage:hosting
 ```
 
 What this command checks:
-- Cleans and rebuilds `dist/` using only the allowlisted public root files (`index.html`, `404.html`, `about.html`, `offline.html`, `privacy.html`, `terms.html`, `marketing.html`, `games.json`, `manifest.json`, `sw.js`, `favicon.ico`, `robots.txt`, `sitemap.xml`, `llms.txt`) and public directories (`games/`, `es/`, `assets/`, `leagues/`, `guides/`).
+- Cleans and rebuilds `dist/` using only the allowlisted public root files (`index.html`, `404.html`, `about.html`, `contact.html`, `offline.html`, `privacy.html`, `terms.html`, `marketing.html`, `games.json`, `manifest.json`, `sw.js`, `favicon.ico`, `robots.txt`, `sitemap.xml`, `llms.txt`) and public directories (`games/`, `es/`, `assets/`, `leagues/`, `guides/`, `trivia/`, `answers/`).
 - Verifies every required public file, every route in `sitemap.xml`, and every local asset in `sw.js` `PRECACHE_ASSETS` exists in `dist/`.
 - Fails non-zero if any forbidden extension (`.py`, `.pyc`, `.ipynb`, `.csv`, `.md`, `.pkl`, `.command`, `.yml`, `.bak`), dotfile, or OS metadata file appears in `dist/`.
 - `dist/` is gitignored and must not be committed.

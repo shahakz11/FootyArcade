@@ -194,11 +194,11 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
                 )
 
     def test_discovery_surfaces_sitemap_llms_robots_and_homepages(self):
-        # sitemap.xml has 45 URLs including all 4 new hubs
+        # sitemap.xml has 47 URLs including all 4 new hubs
         tree = ET.parse(REPO_ROOT / "sitemap.xml")
         ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
         locs = [el.text.strip() for el in tree.findall("sm:url/sm:loc", ns)]
-        self.assertEqual(len(locs), 45)
+        self.assertEqual(len(locs), 47)
         for path in ("/trivia/", "/es/trivia/", "/answers/", "/es/respuestas/"):
             self.assertIn(f"{SITE_ORIGIN}{path}", locs)
 

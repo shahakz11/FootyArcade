@@ -1118,10 +1118,10 @@ def render_trivia_hub(hubs_mod, questions_by_diff, games, lang="en"):
     total_q = len(all_qs)
 
     if is_es:
-        title = "Preguntas de Trivia de Fútbol con Respuestas Verificadas | Playmaker"
+        title = "Trivia de Fútbol con Respuestas Verificadas | Playmaker"
         description = (
-            f"Más de {total_q} preguntas de trivia de fútbol con respuestas verificadas en Transfermarkt "
-            "agrupadas en Fácil, Medio y Difícil: fichajes récord, goleadores, trayectorias y onces históricos."
+            f"Pon a prueba tu nivel con {total_q} preguntas de trivia de fútbol y respuestas verificadas "
+            "en Transfermarkt: Fácil, Medio y Difícil, sin spoilers de hoy."
         )
         h1 = "BANCO DE TRIVIA DE FÚTBOL"
         hero_sub = (
@@ -1174,8 +1174,8 @@ def render_trivia_hub(hubs_mod, questions_by_diff, games, lang="en"):
     else:
         title = "Football Trivia Questions & Verified Answers Bank | Playmaker"
         description = (
-            f"Test yourself with {total_q} verified football and soccer trivia questions with answers across "
-            "Easy, Medium, and Hard tiers—sourced from Playmaker's 10 Transfermarkt datasets with zero spoilers."
+            f"Quiz yourself with {total_q} verified football trivia questions & answers across Easy, "
+            "Medium, and Hard tiers—Transfermarkt data, zero today spoilers."
         )
         h1 = "FOOTBALL TRIVIA QUESTIONS & ANSWERS"
         hero_sub = (
@@ -1431,10 +1431,10 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
     archive_rows = answers_data["archive_rows"]
 
     if is_es:
-        title = f"Respuestas de Ayer de Playmaker ({yest_str}) y Archivo de 7 Días | Playmaker"
+        title = f"Respuestas de Ayer ({yest_str}) y Archivo 7 Días | Playmaker"
         description = (
-            f"Consulta sin spoilers las respuestas verificadas de ayer ({yest_str} UTC) para los 10 juegos "
-            "diarios de fútbol de Playmaker, con desplegables cerrados y enlaces al archivo jugable de 7 días."
+            f"Respuestas verificadas de ayer ({yest_str} UTC) para los 10 juegos diarios de fútbol "
+            "de Playmaker sin spoilers de hoy, más el archivo jugable de 7 días."
         )
         h1 = "RESPUESTAS DE AYER DE PLAYMAKER"
         hero_sub = (
@@ -1512,10 +1512,10 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
             ),
         ]
     else:
-        title = f"Yesterday's Playmaker Answers ({yest_str}) & 7-Day Archive | Playmaker"
+        title = f"Yesterday's Answers ({yest_str}) & 7-Day Archive | Playmaker"
         description = (
-            f"Spoiler-safe verified answers for yesterday's ({yest_str} UTC) 10 daily Playmaker football "
-            "puzzles inside collapsed toggles, plus a 7-day playable archive table."
+            f"Spoiler-safe verified answers for yesterday's ({yest_str} UTC) 10 daily Playmaker "
+            "football puzzles in closed toggles, plus a 7-day playable archive."
         )
         h1 = "YESTERDAY'S PLAYMAKER ANSWERS"
         hero_sub = (

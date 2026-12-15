@@ -354,7 +354,7 @@
   <!-- Legal / Trust / Marketing -->
   <url>
     <loc>https://playmaker.best/about.html</loc>
-    <lastmod>2026-12-14</lastmod>
+    <lastmod>2026-12-16</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/about.html"/>
@@ -363,7 +363,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/about.html</loc>
-    <lastmod>2026-12-14</lastmod>
+    <lastmod>2026-12-16</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/about.html"/>
@@ -390,13 +390,13 @@
   </url>
   <url>
     <loc>https://playmaker.best/marketing.html</loc>
-    <lastmod>2026-12-14</lastmod>
+    <lastmod>2026-12-15</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
     <loc>https://playmaker.best/privacy.html</loc>
-    <lastmod>2026-12-14</lastmod>
+    <lastmod>2026-12-15</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/privacy.html"/>
@@ -405,7 +405,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/privacy.html</loc>
-    <lastmod>2026-12-14</lastmod>
+    <lastmod>2026-12-15</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/privacy.html"/>
@@ -414,7 +414,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/terms.html</loc>
-    <lastmod>2026-12-14</lastmod>
+    <lastmod>2026-12-15</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/terms.html"/>
@@ -423,7 +423,7 @@
   </url>
   <url>
     <loc>https://playmaker.best/es/terms.html</loc>
-    <lastmod>2026-12-14</lastmod>
+    <lastmod>2026-12-15</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/terms.html"/>
