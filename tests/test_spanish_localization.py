@@ -646,7 +646,12 @@ class TestSpanishLocalization(unittest.TestCase):
         self.assertIn("FootyI18n.translateZone", lu_content)
         self.assertIn("FootyI18n.translatePosition", lu_content)
         self.assertIn("FootyI18n.translateNationality", lu_content)
-        self.assertIn("titulares acertados", lu_content)
+        self.assertIn("¡LÍNEAS COMPLETAS!", lu_content)
+
+        footy_ui_path = os.path.join(self.root_dir, "games", "footy-ui.js")
+        with open(footy_ui_path, "r", encoding="utf-8") as f:
+            footy_ui_content = f.read()
+        self.assertIn("titulares acertados", footy_ui_content)
 
         tat_path = os.path.join(self.root_dir, "es", "games", "this_and_that.html")
         with open(tat_path, "r", encoding="utf-8") as f:

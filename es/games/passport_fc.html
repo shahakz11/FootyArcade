@@ -1074,14 +1074,13 @@
             document.getElementById('close-how-to-play-btn').addEventListener('click', () => htpModal.classList.add('hidden'));
             document.getElementById('close-how-to-play-btn2').addEventListener('click', () => htpModal.classList.add('hidden'));
 
-            // Result Modal Close & Share
+            // Result Modal Close
             document.getElementById('modal-close-btn').addEventListener('click', () => modal.hide());
             document.getElementById('modal-close-btn2').addEventListener('click', () => {
                 modal.hide();
                 const sum = document.getElementById('endgame-summary-section');
                 if (sum) FootyUI.scrollToElement(sum);
             });
-            document.getElementById('modal-share-btn').addEventListener('click', doShare);
 
             // Add Life button
             const addLifeBtn = document.getElementById('add-life-btn');
@@ -1093,11 +1092,7 @@
 
             // Reopen Modal from summary
             document.getElementById('reopen-modal-btn').addEventListener('click', () => {
-                const modalEl = document.getElementById('result-modal');
-                modalEl.classList.remove('hidden');
-                if (typeof FootyUI !== 'undefined' && FootyUI.FootyDialog) {
-                    FootyUI.FootyDialog.open(modalEl, { labelledBy: 'modal-title', onRequestClose: () => modal.hide() });
-                }
+                showPassportModal(true);
             });
         }
 
@@ -1595,11 +1590,38 @@
             return grid.trim();
         }
 
-        function generateShareText(won, score, total) {
-            const grid = generateEmojiGrid(won, score, total);
-            const remainingLives = livesCtrl.get();
-            const hearts = '❤️'.repeat(Math.max(0, remainingLives)) + '🖤'.repeat(Math.max(0, INITIAL_LIVES - remainingLives));
-            return `PASAPORTE FC #${puzzleNum} ✈️\nClub: ${activeGameData.club}\n${grid}\nPuntuación: ${score}/${total} • ${hearts}\nhttps://playmaker.best/es/games/passport_fc.html`;
+        function showPassportModal(isRestore = false) {
+            const score = stepRecords.filter(r => r && r.won).length;
+            const total = activeGameData.total_steps;
+            const isFullWin = score === total;
+            const isPartial = !isFullWin && (score >= (total / 2));
+            const outcome = isFullWin ? 'win' : (isPartial ? 'partial' : 'loss');
+            const stats = storage.getStats();
+            const customEmojiGrid = generateEmojiGrid(isFullWin, score, total);
+
+            modal.show({
+                gameId: GAME_ID,
+                puzzleNum: puzzleNum,
+                isRestore: isRestore,
+                won: isFullWin,
+                outcome,
+                isPartial,
+                score: score,
+                maxScore: total,
+                lives: livesCtrl ? livesCtrl.get() : 0,
+                initialVidas: INITIAL_LIVES,
+                streak: stats.streak || 0,
+                title: isFullWin ? 'LADDER CONQUERED!' : (isPartial ? 'LADDER SURVIVED!' : 'OUT OF LIVES!'),
+                message: isFullWin
+                    ? `Outstanding! You mastered the nationality ladder for ${activeGameData.club}.`
+                    : (isPartial
+                        ? `Ladder survived! You completed ${score} of ${total} passport steps for ${activeGameData.club}.`
+                        : `Tough break! You completed ${score} of ${total} steps for ${activeGameData.club}.`),
+                extraText: activeGameData.club,
+                targetName: activeGameData.club,
+                targetType: 'club',
+                customEmojiGrid: customEmojiGrid
+            });
         }
 
         function endGame(won) {
@@ -1626,30 +1648,7 @@
             document.getElementById('endgame-summary-section').classList.remove('hidden');
 
             // Modal Display
-            const stats = storage.getStats();
-            const shareText = generateShareText(isFullWin, score, total);
-            const customEmojiGrid = generateEmojiGrid(isFullWin, score, total);
-
-            modal.show({
-                gameId: GAME_ID,
-                won: isFullWin,
-                outcome,
-                isPartial,
-                score: score,
-                maxScore: total,
-                streak: stats.streak || 0,
-                title: isFullWin ? 'LADDER CONQUERED!' : (isPartial ? 'LADDER SURVIVED!' : 'OUT OF LIVES!'),
-                message: isFullWin
-                    ? `Outstanding! You mastered the nationality ladder for ${activeGameData.club}.`
-                    : (isPartial
-                        ? `Ladder survived! You completed ${score} of ${total} passport steps for ${activeGameData.club}.`
-                        : `Tough break! You completed ${score} of ${total} steps for ${activeGameData.club}.`),
-                extraText: activeGameData.club,
-                targetName: activeGameData.club,
-                targetType: 'club',
-                customEmojiGrid: customEmojiGrid,
-                shareText: shareText
-            });
+            showPassportModal(false);
 
             renderLadderUI();
         }
@@ -1763,18 +1762,6 @@
             if (activeStepIndex < activeGameData.total_steps) {
                 updateActiveStepPanel();
             }
-        }
-
-        function doShare() {
-            const score = stepRecords.filter(r => r && r.won).length;
-            const total = activeGameData.total_steps;
-            const won = score === total;
-            const shareText = generateShareText(won, score, total);
-
-            FootyUI.share({
-                title: 'Passport FC — Playmaker',
-                text: shareText
-            });
         }
     </script>
 </body>

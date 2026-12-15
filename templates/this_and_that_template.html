@@ -961,9 +961,6 @@
                     }
                 });
             });
-
-            // Share results in modal
-            document.getElementById('modal-share-btn')?.addEventListener('click', doShare);
         }
 
         function handleVarApproved(playerName, res) {
@@ -1256,6 +1253,7 @@
 
             modal.show({
                 gameId: GAME_ID,
+                puzzleNum: puzzleNum,
                 won,
                 outcome: won ? 'win' : (isPartial ? 'partial' : 'loss'),
                 isPartial,
@@ -1268,31 +1266,21 @@
                 streak: currentStats.streak,
                 targetName: 'This & That',
                 targetType: 'intersection',
+                customEmojiGrid: buildThisAndThatEmojiGrid(score, totalAnswers),
                 backInTimeLinks: bitLinks
             });
         }
 
-        function doShare() {
-            let grid = '';
-            for (let i = 0; i < totalAnswers; i++) {
-                grid += (i < score) ? '💜' : '⬛';
+        function buildThisAndThatEmojiGrid(solvedCount, totalCount) {
+            const cells = [];
+            for (let i = 0; i < totalCount; i++) {
+                cells.push(i < solvedCount ? '💜' : '⬛');
             }
-            const hearts = '❤️'.repeat(livesCtrl.get());
-
-            FootyUI.share({
-                gameId: GAME_ID,
-                gameName: 'This & That',
-                puzzleNum,
-                score,
-                maxScore: totalAnswers,
-                lives: livesCtrl.get(),
-                initialLives: INITIAL_LIVES,
-                targetName: 'This & That',
-                targetType: 'intersection',
-                won: score >= totalAnswers,
-                url: window.location.href,
-                customText: `THIS & THAT #${puzzleNum} ⚽\n${grid} (${score}/${totalAnswers})\nLives: ${hearts}\n${window.location.href}`
-            });
+            const rows = [];
+            for (let i = 0; i < cells.length; i += 5) {
+                rows.push(cells.slice(i, i + 5).join(''));
+            }
+            return rows.join('\n');
         }
 
         function saveCurrentProgress() {
@@ -1477,6 +1465,7 @@
             modal.show({
                 isRestore: true,
                 gameId: GAME_ID,
+                puzzleNum: puzzleNum,
                 won: isFullWin,
                 outcome,
                 isPartial,
@@ -1489,6 +1478,7 @@
                 streak: stats.streak,
                 targetName: 'This & That',
                 targetType: 'intersection',
+                customEmojiGrid: buildThisAndThatEmojiGrid(score, totalAnswers),
                 backInTimeLinks: bitLinks
             });
         }

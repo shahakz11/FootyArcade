@@ -1050,21 +1050,12 @@
                 if (e.target === htpModal) htpModal.classList.add('hidden');
             });
 
-            // Modal Close Buttons & Share
+            // Modal Close Buttons
             document.getElementById('modal-close-btn').addEventListener('click', () => {
                 modal.hide();
             });
             document.getElementById('modal-close-btn2').addEventListener('click', () => {
                 modal.hide();
-            });
-            document.getElementById('modal-share-btn').addEventListener('click', () => {
-                const cluesNeeded = wrongGuessesList.length + 1;
-                const score = isWon ? Math.max(1, 6 - cluesNeeded) : 0;
-                const shareText = generateShareText(isWon, score, 5);
-                FootyUI.share({
-                    title: `Playmaker Played With #${puzzleNum}`,
-                    text: shareText
-                });
             });
         }
 
@@ -1317,24 +1308,21 @@
         }
 
         function generateEmojiGrid(won, score, total) {
+            const slots = total || 5;
+            const wrongCount = wrongGuessesList.length > 0
+                ? wrongGuessesList.length
+                : (won ? Math.max(0, slots - (score || 0)) : slots);
             let row = '';
-            for (let i = 0; i < 5; i++) {
-                if (won && i === wrongGuessesList.length) {
+            for (let i = 0; i < slots; i++) {
+                if (won && i === wrongCount) {
                     row += '🟩';
-                } else if (i < wrongGuessesList.length) {
+                } else if (i < wrongCount) {
                     row += '🟥';
                 } else {
                     row += '⬛';
                 }
             }
             return row;
-        }
-
-        function generateShareText(won, score, total) {
-            const grid = generateEmojiGrid(won, score, total);
-            const remainingLives = livesCtrl.get();
-            const hearts = '❤️'.repeat(Math.max(0, remainingLives)) + '🖤'.repeat(Math.max(0, INITIAL_LIVES - remainingLives));
-            return `PLAYED WITH #${puzzleNum} ⚽\n${grid} (${won ? score + '/5' : 'X/5'})\nLives: ${hearts}\nhttps://playmaker.best/games/played_with.html`;
         }
 
         function endGame(won) {
@@ -1396,15 +1384,21 @@
             const bitLinks = isBackInTime ? [] : FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
 
             modal.show({
+                gameId: GAME_ID,
+                puzzleNum: puzzleNum,
                 won: won,
                 outcome: outcome,
                 score: score,
                 maxScore: total,
+                lives: livesCtrl ? livesCtrl.get() : 0,
+                initialLives: INITIAL_LIVES,
                 streak: stats.streak || 0,
                 title: won ? 'MAGNIFICENT!' : 'GAME OVER',
                 message: won ? `You deduced ${pName} in ${cluesNeeded} clue(s)!` : `The mystery player was ${pName}. Better luck tomorrow!`,
                 extraText: pName,
                 playerName: pName,
+                targetName: pName,
+                customEmojiGrid: generateEmojiGrid(won, score, total),
                 backInTimeLinks: bitLinks
             });
         }
@@ -1513,16 +1507,22 @@
             const bitLinks = isBackInTime ? [] : FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
 
             modal.show({
+                gameId: GAME_ID,
+                puzzleNum: puzzleNum,
                 won: isWon,
                 outcome: res.outcome || (isWon ? 'win' : 'loss'),
                 score: res.score,
                 maxScore: res.maxScore || 5,
+                lives: livesCtrl ? livesCtrl.get() : 0,
+                initialLives: INITIAL_LIVES,
                 streak: stats.streak || 0,
                 isRestore: true,
                 title: isWon ? 'MAGNIFICENT!' : 'GAME OVER',
                 message: isWon ? `You deduced ${pName}!` : `The mystery player was ${pName}.`,
                 extraText: pName,
                 playerName: pName,
+                targetName: pName,
+                customEmojiGrid: generateEmojiGrid(isWon, res.score, res.maxScore || 5),
                 backInTimeLinks: bitLinks
             });
         }
