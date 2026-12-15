@@ -41,6 +41,7 @@ sys.stdout.reconfigure(line_buffering=True)
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT_DIR)
 from build_player_chain_datasets import clean_club_name, build_player_career_database
+from scripts.name_normalization import normalize_player_name, dedupe_canonical_names
 from scripts.nationality_utils import normalize_nationality, get_demonym, get_nation_from_demonym
 
 
@@ -288,30 +289,43 @@ class PlayerIndex:
     def crit_nat_club(self, nat, club, xname):
         canon_nat = normalize_nationality(nat)
         label = f"{get_demonym(canon_nat)} who played for {club}"
+        xnorm = normalize_player_name(xname)
         eids = self.club_entities.get(club, set())
-        ans = {
+        raw_ans = [
             self.entity_name[e] for e in eids
             if normalize_nationality(self.players.get(self.entity_name[e], {}).get('nationality', '')) == canon_nat
-            and self.entity_name[e] != xname
-        }
-        return label, ans
+            and normalize_player_name(self.entity_name[e]) != xnorm
+        ]
+        return label, set(dedupe_canonical_names(raw_ans))
 
     def crit_club_club(self, ca, cb, xname):
         label = f"Played for BOTH {ca} & {cb}"
+        xnorm = normalize_player_name(xname)
         both_eids = self.club_entities.get(ca, set()) & self.club_entities.get(cb, set())
-        ans = {self.entity_name[e] for e in both_eids if self.entity_name[e] != xname}
-        return label, ans
+        raw_ans = [
+            self.entity_name[e] for e in both_eids
+            if normalize_player_name(self.entity_name[e]) != xnorm
+        ]
+        return label, set(dedupe_canonical_names(raw_ans))
 
     def crit_club_value(self, club, thresh, xname):
         label = f"Played for {club} (peak market value ≥ €{thresh // 1_000_000}M)"
-        ans = self.club_thresh_players.get((club, thresh), set()) - {xname}
-        return label, ans
+        xnorm = normalize_player_name(xname)
+        raw_ans = [
+            name for name in self.club_thresh_players.get((club, thresh), set())
+            if normalize_player_name(name) != xnorm
+        ]
+        return label, set(dedupe_canonical_names(raw_ans))
 
     def crit_nat_goals(self, nat, thresh, xname):
         canon_nat = normalize_nationality(nat)
         label = f"{get_demonym(canon_nat)} with {thresh}+ career goals"
-        ans = self.nat_goals_players.get((canon_nat, thresh), set()) - {xname}
-        return label, ans
+        xnorm = normalize_player_name(xname)
+        raw_ans = [
+            name for name in self.nat_goals_players.get((canon_nat, thresh), set())
+            if normalize_player_name(name) != xnorm
+        ]
+        return label, set(dedupe_canonical_names(raw_ans))
 
 
 # ── Puzzle generation ────────────────────────────────────────────────────
@@ -531,12 +545,16 @@ def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
             elif r['table_number'] == '3':
                 combined.add('Henrik Larsson')
 
-        # Strictly exclude the puzzle's featured star
-        combined.discard(excluded)
+        # Strictly exclude the puzzle's featured star (by normalized name) and deduplicate variants
+        excluded_norm = normalize_player_name(excluded)
+        deduped = [
+            name for name in dedupe_canonical_names(combined)
+            if normalize_player_name(name) != excluded_norm
+        ]
 
-        added = len(combined) - len(cur_ans)
+        added = len(deduped) - len(cur_ans)
         total_added += added
-        sorted_ans = sorted(combined)
+        sorted_ans = sorted(deduped)
 
         r['answers'] = json.dumps(sorted_ans, ensure_ascii=False)
         r['answer_count'] = str(len(sorted_ans))

@@ -40,6 +40,11 @@ from scripts.alias_utils import (
     filter_and_canonicalize_players,
     clean_career_transfers
 )
+from scripts.name_normalization import (
+    normalize_player_name,
+    dedupe_canonical_names,
+    dedupe_canonical_records,
+)
 from scripts import build_geo_surfaces
 
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -1365,17 +1370,10 @@ def normalize_catalog_str(value):
     """Mirrors FootyUI.normalizeStr in games/footy-ui.js for exact shard/query parity."""
     if not value:
         return ""
-    s = str(value)
-    s = re.sub(r"[\u200b-\u200f\u202a-\u202e\ufeff]", "", s)
-    s = s.translate(_SPECIAL_LATIN_TRANS)
-    s = unicodedata.normalize("NFD", s)
-    s = "".join(ch for ch in s if not unicodedata.combining(ch))
-    s = s.lower()
+    s = normalize_player_name(value)
     s = re.sub(r"\s*\(\s*all\s*\)$", "", s, flags=re.IGNORECASE)
     s = re.sub(r"\s+all$", "", s, flags=re.IGNORECASE)
-    s = re.sub(r"[-._']", " ", s)
-    s = re.sub(r"\s+", " ", s).strip()
-    return s
+    return s.strip()
 
 
 def _bucket_prefix(prefix):
@@ -1727,13 +1725,14 @@ def load_player_chain(puzzle_num):
     }
 
     for r in rows:
+        valid_players = _dedupe_canonical_names(json.loads(r.get("valid_players", "[]")))
         game_data["steps"].append({
             "step_number":        int(r.get("step_number", 1)),
             "new_constraint":     r.get("new_constraint", ""),
             "club":               r.get("club", ""),
             "active_constraints": json.loads(r.get("active_constraints", "[]")),
             "active_clubs":       json.loads(r.get("active_clubs", "[]")),
-            "valid_players":      json.loads(r.get("valid_players", "[]")),
+            "valid_players":      valid_players,
         })
 
     extra = {}
@@ -1743,22 +1742,7 @@ def load_player_chain(puzzle_num):
 def _dedupe_canonical_names(names):
     if not isinstance(names, list):
         return []
-    seen = {}
-    for name in names:
-        if not name or not isinstance(name, str):
-            continue
-        clean_name = re.sub(r'[\u200b-\u200f\u202a-\u202e\ufeff]', '', name).strip()
-        s = clean_name.replace('ð', 'd').replace('Ð', 'D').replace('þ', 'th').replace('Þ', 'Th')
-        s = s.replace('ø', 'o').replace('Ø', 'O').replace('ł', 'l').replace('Ł', 'L')
-        s = s.replace('đ', 'd').replace('Đ', 'D').replace('æ', 'ae').replace('Æ', 'Ae')
-        s = s.replace('œ', 'oe').replace('Œ', 'Oe').replace('ß', 'ss')
-        norm = ''.join(c for c in unicodedata.normalize('NFD', s) if unicodedata.category(c) != 'Mn').strip().lower()
-        if norm not in seen:
-            seen[norm] = clean_name
-        else:
-            if clean_name != norm and seen[norm] == norm:
-                seen[norm] = clean_name
-    return list(seen.values())
+    return dedupe_canonical_names(names)
 
 
 def load_passport_fc(puzzle_num):
@@ -1876,11 +1860,11 @@ def load_anyone_but(puzzle_num):
     }
 
     for r in rows:
-        answers = json.loads(r.get("answers", "[]"))
+        answers = _dedupe_canonical_names(json.loads(r.get("answers", "[]")))
         game_data["tables"].append({
             "table_number": int(r.get("table_number", 1)),
             "label": r.get("table_label", ""),
-            "answer_count": int(r.get("answer_count", len(answers))),
+            "answer_count": len(answers),
             "answers": answers
         })
 
@@ -1908,7 +1892,8 @@ def load_this_and_that(puzzle_num):
 
     raw_names = json.loads(row.get("answer_names", "[]"))
     answer_names = _dedupe_canonical_names(raw_names)
-    answer_details = json.loads(row.get("answer_details", "[]"))
+    raw_details = json.loads(row.get("answer_details", "[]"))
+    answer_details = dedupe_canonical_records(raw_details, name_key="name")
 
     game_data = {
         "category": row.get("category", "club_club"),
