@@ -706,6 +706,85 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             self.assertTrue(bool(q.get("name")), "Question name must not be empty")
             self.assertTrue(bool(q.get("acceptedAnswer", {}).get("text")), "Question acceptedAnswer must have text")
 
+    def test_canonical_metadata_lengths_and_hreflang(self):
+        """Verify all 41 canonical sitemap URLs satisfy title/description length bounds and hreflang rules."""
+        tree = ET.parse(self.sitemap_xml_path)
+        root = tree.getroot()
+        ns = {
+            "sm": "http://www.sitemaps.org/schemas/sitemap/0.9",
+            "xhtml": "http://www.w3.org/1999/xhtml",
+        }
+        url_nodes = root.findall("sm:url", ns)
+        self.assertEqual(len(url_nodes), 41, f"Expected 41 canonical URLs in sitemap.xml, found {len(url_nodes)}")
+
+        for node in url_nodes:
+            loc = node.findtext("sm:loc", default="", namespaces=ns).strip()
+            rel_path = loc.replace("https://playmaker.best/", "")
+            if not rel_path or rel_path.endswith("/"):
+                local_file = os.path.join(self.root_dir, rel_path, "index.html")
+            else:
+                local_file = os.path.join(self.root_dir, rel_path)
+
+            self.assertTrue(os.path.exists(local_file), f"Missing local file for {loc}: {local_file}")
+            with open(local_file, "r", encoding="utf-8") as f:
+                content = f.read()
+
+            title_match = re.search(r"<title\b[^>]*>(.*?)</title>", content, flags=re.IGNORECASE | re.DOTALL)
+            self.assertIsNotNone(title_match, f"Missing <title> in {local_file}")
+            title_text = html_lib.unescape(title_match.group(1)).strip()
+            self.assertGreater(len(title_text), 0, f"Empty <title> in {local_file}")
+            self.assertLessEqual(
+                len(title_text),
+                65,
+                f"<title> too long ({len(title_text)} > 65 chars) in {local_file}: {title_text!r}",
+            )
+
+            desc_value = None
+            for meta_tag in re.findall(r"<meta\b[^>]*>", content, flags=re.IGNORECASE):
+                name_m = re.search(r'\bname\s*=\s*["\']description["\']', meta_tag, flags=re.IGNORECASE)
+                if name_m:
+                    content_m = re.search(r'\bcontent\s*=\s*"([^"]*)"', meta_tag, flags=re.IGNORECASE)
+                    if not content_m:
+                        content_m = re.search(r"\bcontent\s*=\s*'([^']*)'", meta_tag, flags=re.IGNORECASE)
+                    if content_m:
+                        desc_value = html_lib.unescape(content_m.group(1)).strip()
+                        break
+
+            self.assertIsNotNone(desc_value, f"Missing <meta name=\"description\"> in {local_file}")
+            self.assertGreaterEqual(
+                len(desc_value),
+                100,
+                f"<meta name=\"description\"> too short ({len(desc_value)} < 100 chars) in {local_file}: {desc_value!r}",
+            )
+            self.assertLessEqual(
+                len(desc_value),
+                160,
+                f"<meta name=\"description\"> too long ({len(desc_value)} > 160 chars) in {local_file}: {desc_value!r}",
+            )
+
+            hreflangs = {}
+            for link_tag in re.findall(r"<link\b[^>]*>", content, flags=re.IGNORECASE):
+                if not re.search(r'\brel\s*=\s*["\']alternate["\']', link_tag, flags=re.IGNORECASE):
+                    continue
+                hl_m = re.search(r'\bhreflang\s*=\s*["\']([^"\']+)["\']', link_tag, flags=re.IGNORECASE)
+                href_m = re.search(r'\bhref\s*=\s*["\']([^"\']+)["\']', link_tag, flags=re.IGNORECASE)
+                if hl_m and href_m:
+                    hreflangs[hl_m.group(1).strip()] = href_m.group(1).strip()
+
+            self.assertIn("en", hreflangs, f"Missing hreflang='en' in {local_file}")
+            self.assertIn("x-default", hreflangs, f"Missing hreflang='x-default' in {local_file}")
+
+            if loc == "https://playmaker.best/marketing.html":
+                self.assertEqual(
+                    set(hreflangs.keys()),
+                    {"en", "x-default"},
+                    f"marketing.html should only declare en and x-default hreflang, got {sorted(hreflangs.keys())}",
+                )
+                self.assertEqual(hreflangs["en"], loc)
+                self.assertEqual(hreflangs["x-default"], loc)
+            else:
+                self.assertIn("es", hreflangs, f"Missing hreflang='es' on bilingual page {local_file}")
+
 
 if __name__ == "__main__":
     unittest.main()

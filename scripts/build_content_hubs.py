@@ -78,14 +78,12 @@ LEAGUE_CONFIGS = [
         "title_en": "Premier League Trivia Games & Daily Soccer Quizzes | Playmaker",
         "title_es": "Juegos de Trivia de la Premier League Gratis | Playmaker",
         "desc_en": (
-            "Play free daily Premier League football and soccer trivia games backed by "
-            "verified Transfermarkt records across 13 Golden Boot seasons, club record signings, "
-            "and 9 iconic starting XI lineups. Zero sign-up required."
+            "Play free daily Premier League football and soccer trivia backed by "
+            "Transfermarkt: 13 Golden Boot seasons, record signings, and 9 iconic lineups."
         ),
         "desc_es": (
-            "Juega gratis a los mejores quizzes diarios de la Premier League con datos "
-            "verificados de Transfermarkt: 13 temporadas de máximos goleadores, fichajes récord "
-            "y 9 alineaciones históricas. Sin registro."
+            "Juega gratis a quizzes diarios de la Premier League con datos de "
+            "Transfermarkt: 13 temporadas de goleadores, fichajes récord y 9 onces históricos."
         ),
         "hero_sub_en": (
             "Play free daily Premier League football and soccer quizzes backed by verified "
@@ -295,16 +293,14 @@ LEAGUE_CONFIGS = [
         "award_en": "Pichichi Trophy",
         "award_es": "Trofeo Pichichi",
         "title_en": "La Liga Trivia Games & Daily Spanish Football Quizzes | Playmaker",
-        "title_es": "Juegos de Trivia de La Liga y Quizzes de Fútbol Español | Playmaker",
+        "title_es": "Trivia de La Liga y Quizzes de Fútbol Español | Playmaker",
         "desc_en": (
-            "Play free daily La Liga football and soccer trivia games powered by verified "
-            "Transfermarkt records across 13 Pichichi seasons, record signings for Real Madrid "
-            "and Barcelona, and 5 historic El Clásico lineups."
+            "Play free daily La Liga football and soccer trivia powered by "
+            "Transfermarkt: 13 Pichichi seasons, Real Madrid and Barça signings, and 5 classic XIs."
         ),
         "desc_es": (
-            "Juega gratis a los mejores quizzes diarios de La Liga con datos verificados de "
-            "Transfermarkt: 13 temporadas del Trofeo Pichichi, fichajes récord de Real Madrid, "
-            "Barcelona y Atlético, y 5 alineaciones legendarias."
+            "Juega gratis a quizzes diarios de La Liga con datos de Transfermarkt: "
+            "13 temporadas del Pichichi, fichajes récord y 5 alineaciones legendarias."
         ),
         "hero_sub_en": (
             "Play free daily La Liga football and soccer quizzes backed by verified Transfermarkt "
@@ -511,14 +507,12 @@ LEAGUE_CONFIGS = [
         "title_en": "Champions League Trivia Games & UCL Lineup Quizzes | Playmaker",
         "title_es": "Juegos de Trivia de la Champions League Gratis | Playmaker",
         "desc_en": (
-            "Play free daily UEFA Champions League football and soccer trivia games backed by "
-            "verified Transfermarkt records: 13 UCL scoring seasons, 28 historic knockout and "
-            "final lineups, and European club record signings."
+            "Play free daily UEFA Champions League football and soccer trivia from "
+            "Transfermarkt: 13 scoring seasons, 28 historic lineups, and record signings."
         ),
         "desc_es": (
-            "Juega gratis a los mejores quizzes diarios de la UEFA Champions League con datos "
-            "verificados de Transfermarkt: 13 temporadas de goleadores, 28 alineaciones "
-            "históricas de eliminatorias y finales, y fichajes récord europeos."
+            "Juega gratis a quizzes diarios de la Champions League con Transfermarkt: "
+            "13 temporadas de goleadores, 28 onces históricos y fichajes récord."
         ),
         "hero_sub_en": (
             "Play free daily UEFA Champions League football and soccer quizzes backed by verified "
@@ -722,14 +716,12 @@ LEAGUE_CONFIGS = [
         "title_en": "Serie A Trivia Games & Daily Italian Football Quizzes | Playmaker",
         "title_es": "Juegos de Trivia de la Serie A y Fútbol Italiano | Playmaker",
         "desc_en": (
-            "Play free daily Serie A football and soccer trivia games backed by verified "
-            "Transfermarkt records across 13 Capocannoniere seasons, club record signings for "
-            "Juventus, Inter, AC Milan, Napoli, and Roma, and iconic Milan derby lineups."
+            "Play free daily Serie A football and soccer trivia backed by Transfermarkt: "
+            "13 Capocannoniere seasons, top club signings, and the 2020 Milan derby."
         ),
         "desc_es": (
-            "Juega gratis a los mejores quizzes diarios de la Serie A italiana con datos "
-            "verificados de Transfermarkt: 13 temporadas del Capocannoniere, fichajes récord "
-            "de Juventus, Inter, AC Milan, Napoli y Roma, y alineaciones históricas."
+            "Juega gratis a quizzes diarios de la Serie A con datos de Transfermarkt: "
+            "13 temporadas del Capocannoniere, fichajes récord y el derbi de Milán 2020."
         ),
         "hero_sub_en": (
             "Play free daily Serie A football and soccer quizzes backed by verified Transfermarkt "
@@ -1747,11 +1739,10 @@ def render_wordle_guide(games, lang):
     game_prefix = "/es/games/" if is_es else "/games/"
 
     if is_es:
-        title = "Mejores Juegos Wordle de Fútbol Diarios Gratis (Guía 2026) | Playmaker"
+        title = "Mejores Juegos Wordle de Fútbol Gratis (2026) | Playmaker"
         description = (
-            "Descubre los mejores juegos tipo Wordle de fútbol diarios gratis y sin registro: "
-            "compara los 10 modos de Playmaker basados en Transfermarkt, desde fichajes récord "
-            "hasta alineaciones históricas y cadenas de jugadores."
+            "Descubre los mejores juegos Wordle de fútbol diarios gratis y sin registro: "
+            "compara los 10 modos de Playmaker con datos verificados de Transfermarkt."
         )
         h1_html = 'JUEGOS <span class="text-primary-container neon-text-glow">WORDLE DE FÚTBOL</span> DIARIOS'
         subtitle = (
@@ -1821,10 +1812,10 @@ def render_wordle_guide(games, lang):
             ),
         ]
     else:
-        title = "Best Daily Football Wordle & Soccer Trivia Games (2026 Guide) | Playmaker"
+        title = "Best Daily Football Wordle Games (2026 Guide) | Playmaker"
         description = (
-            "Compare the best free daily football Wordle and soccer trivia games with zero sign-up. "
-            "Explore all 10 Playmaker daily modes powered by verified Transfermarkt records."
+            "Compare free daily football Wordle and soccer trivia games with zero sign-up. "
+            "Play all 10 Transfermarkt-backed Playmaker challenges in your browser."
         )
         h1_html = 'BEST DAILY <span class="text-primary-container neon-text-glow">FOOTBALL WORDLE</span> GAMES'
         subtitle = (
@@ -2058,7 +2049,7 @@ def render_how_to_play_guide(games, lang):
     game_prefix = "/es/games/" if is_es else "/games/"
 
     if is_es:
-        title = "Cómo Jugar a Playmaker: Reglas y Consejos de los 10 Modos | Playmaker"
+        title = "Cómo Jugar a Playmaker: Reglas de 10 Modos | Playmaker"
         description = (
             "Guía completa con reglas, número de vidas, pistas, sistema VAR y consejos ganadores "
             "para los 10 modos diarios de trivia de fútbol de Playmaker."
@@ -2107,7 +2098,7 @@ def render_how_to_play_guide(games, lang):
             ),
         ]
     else:
-        title = "How to Play Playmaker: Rules & Winning Tips for All 10 Modes | Playmaker"
+        title = "How to Play Playmaker: Rules for All 10 Modes | Playmaker"
         description = (
             "Complete rules, lives breakdown, VAR appeal guide, and winning strategy tips for all "
             "10 daily football and soccer trivia modes on Playmaker."
