@@ -18,6 +18,8 @@ Validates:
    conflicting freshness dates.
 """
 
+import csv
+import glob
 import html as html_lib
 import json
 import os
@@ -310,6 +312,203 @@ class TestGeoParity(unittest.TestCase):
                 if gid == "linem_up":
                     self.assertIn("UEFA", article_text)
                     self.assertIn("FIFA", article_text)
+
+    def _get_content_hub_files(self):
+        patterns = [
+            os.path.join(ROOT_DIR, "leagues", "*", "index.html"),
+            os.path.join(ROOT_DIR, "es", "ligas", "*", "index.html"),
+            os.path.join(ROOT_DIR, "guides", "*", "index.html"),
+            os.path.join(ROOT_DIR, "es", "guias", "*", "index.html"),
+        ]
+        paths = []
+        for pattern in patterns:
+            paths.extend(sorted(glob.glob(pattern)))
+        return paths
+
+    def test_csv_vs_copy_transfer_destination_parity(self):
+        """Fail if any EN or ES surface claims €1M+ only, mystery player, or chronological order when daily_destination_games.csv includes <€1M fees or loans."""
+        csv_path = os.path.join(ROOT_DIR, "daily_destination_games.csv")
+        self.assertTrue(os.path.exists(csv_path), "daily_destination_games.csv must exist")
+
+        has_under_1m = False
+        has_loan = False
+        with open(csv_path, "r", encoding="utf-8", newline="") as f:
+            for row in csv.DictReader(f):
+                fee_raw = (row.get("transfer_fee") or "").strip()
+                try:
+                    fee_val = float(fee_raw) if fee_raw else 0.0
+                except ValueError:
+                    fee_val = 0.0
+                if fee_val < 1_000_000:
+                    has_under_1m = True
+                if "loan" in (row.get("transfer_type") or "").lower():
+                    has_loan = True
+
+        self.assertTrue(
+            has_under_1m or has_loan,
+            "Expected daily_destination_games.csv to include sub-€1M transfers or loan rows",
+        )
+
+        with open(os.path.join(ROOT_DIR, "data", "seo_metadata.json"), "r", encoding="utf-8") as f:
+            seo_meta = json.load(f)
+
+        td_game = next(g for g in self.live_games if g["id"] == "transfer_destination")
+        td_surfaces = [
+            ("games.json[transfer_destination]", json.dumps(td_game, ensure_ascii=False)),
+            ("data/seo_metadata.json[transfer_destination]", json.dumps(seo_meta["transfer_destination"], ensure_ascii=False)),
+        ]
+        for rel in [
+            "games/footy-lobby.js",
+            "templates/transfer_destination_template.html",
+            "games/transfer_destination.html",
+            "es/games/transfer_destination.html",
+        ]:
+            with open(os.path.join(ROOT_DIR, rel), "r", encoding="utf-8") as f:
+                td_surfaces.append((rel, f.read()))
+
+        shared_surfaces = []
+        for rel in ["index.html", "es/index.html", "llms.txt"]:
+            with open(os.path.join(ROOT_DIR, rel), "r", encoding="utf-8") as f:
+                shared_surfaces.append((rel, f.read()))
+        for path in self._get_content_hub_files():
+            with open(path, "r", encoding="utf-8") as f:
+                shared_surfaces.append((os.path.relpath(path, ROOT_DIR), f.read()))
+
+        forbidden_fee_phrases = [
+            "€1m+",
+            "€1m or more",
+            "€1m o más",
+            "worth €1m",
+        ]
+        for label, text in td_surfaces + shared_surfaces:
+            lower = text.lower()
+            for phrase in forbidden_fee_phrases:
+                self.assertNotIn(
+                    phrase,
+                    lower,
+                    f"{label} contradicts daily_destination_games.csv with forbidden phrase: {phrase}",
+                )
+
+        td_only_forbidden_regexes = [
+            (r"mystery football player", "mystery football player"),
+            (r"\bchronologically\b", "chronologically"),
+        ]
+        for label, text in td_surfaces:
+            lower = text.lower()
+            for pattern, desc in td_only_forbidden_regexes:
+                self.assertIsNone(
+                    re.search(pattern, lower),
+                    f"{label} contradicts Transfer Destination gameplay with forbidden phrase: {desc}",
+                )
+
+        # Positive checks: compiled EN and ES pages must mention free transfers and loans
+        with open(os.path.join(ROOT_DIR, "games", "transfer_destination.html"), "r", encoding="utf-8") as f:
+            en_td = f.read().lower()
+        self.assertIn("free transfers", en_td)
+        self.assertIn("loans", en_td)
+
+        with open(os.path.join(ROOT_DIR, "es", "games", "transfer_destination.html"), "r", encoding="utf-8") as f:
+            es_td = f.read().lower()
+        self.assertIn("agentes libres", es_td)
+        self.assertIn("cesiones", es_td)
+
+    def test_csv_vs_copy_top_scorers_parity(self):
+        """Fail if any EN or ES surface claims all-time club or national team tables when daily_scorers_games.csv contains only seasonal league and UEFA targets."""
+        csv_path = os.path.join(ROOT_DIR, "daily_scorers_games.csv")
+        self.assertTrue(os.path.exists(csv_path), "daily_scorers_games.csv must exist")
+
+        seasonal_pattern = re.compile(
+            r"^(Premier League|La Liga|Serie A|Bundesliga|Ligue 1|UEFA Champions League|UEFA Europa League)\s+\d{4}/\d{2}$"
+        )
+        targets = set()
+        with open(csv_path, "r", encoding="utf-8", newline="") as f:
+            for row in csv.DictReader(f):
+                target = (row.get("selected_target") or "").strip()
+                if target:
+                    targets.add(target)
+
+        self.assertGreater(len(targets), 0, "daily_scorers_games.csv must contain targets")
+        all_seasonal_league_or_uefa = all(seasonal_pattern.match(t) for t in targets)
+        self.assertTrue(
+            all_seasonal_league_or_uefa,
+            "Expected daily_scorers_games.csv to contain exclusively single-season league and UEFA targets",
+        )
+
+        with open(os.path.join(ROOT_DIR, "data", "seo_metadata.json"), "r", encoding="utf-8") as f:
+            seo_meta = json.load(f)
+
+        ts_game = next(g for g in self.live_games if g["id"] == "top_scorers")
+        ts_surfaces = [
+            ("games.json[top_scorers]", json.dumps(ts_game, ensure_ascii=False)),
+            ("data/seo_metadata.json[top_scorers]", json.dumps(seo_meta["top_scorers"], ensure_ascii=False)),
+        ]
+        for rel in [
+            "templates/top_scorers_template.html",
+            "games/top_scorers.html",
+            "es/games/top_scorers.html",
+        ]:
+            with open(os.path.join(ROOT_DIR, rel), "r", encoding="utf-8") as f:
+                ts_surfaces.append((rel, f.read()))
+
+        shared_surfaces = []
+        for rel in ["games/footy-lobby.js", "index.html", "es/index.html", "llms.txt"]:
+            with open(os.path.join(ROOT_DIR, rel), "r", encoding="utf-8") as f:
+                shared_surfaces.append((rel, f.read()))
+        for path in self._get_content_hub_files():
+            with open(path, "r", encoding="utf-8") as f:
+                shared_surfaces.append((os.path.relpath(path, ROOT_DIR), f.read()))
+
+        forbidden_global_scorer_phrases = [
+            "all-time top scorers",
+            "all-time or seasonal",
+            "all-time club goalscorers",
+            "all-time goalscoring records",
+            "club, league, or national team",
+            "club, liga o selección",
+            "goleadores históricos",
+            "national team leaderboard",
+            "selección nacional destacada",
+        ]
+        for label, text in ts_surfaces + shared_surfaces:
+            lower = text.lower()
+            for phrase in forbidden_global_scorer_phrases:
+                self.assertNotIn(
+                    phrase,
+                    lower,
+                    f"{label} contradicts daily_scorers_games.csv with forbidden phrase: {phrase}",
+                )
+
+        ts_only_forbidden = [
+            "all-time",
+            "national team",
+            "selección nacional",
+        ]
+        for label, text in ts_surfaces:
+            # Strip inline JS bodies (keeping JSON-LD and GAME_NOTE) so developer comments do not false-positive
+            if label.endswith(".html"):
+                cleaned = re.sub(
+                    r'<!-- GEO:SUGGESTIONS_START -->[\s\S]*?<!-- GEO:SUGGESTIONS_END -->',
+                    "",
+                    text,
+                    flags=re.IGNORECASE,
+                )
+                cleaned = re.sub(
+                    r'<script(?![^>]*application/ld\+json)[^>]*>[\s\S]*?</script>',
+                    lambda m: "\n".join(
+                        line for line in m.group(0).splitlines() if "GAME_NOTE" in line
+                    ),
+                    cleaned,
+                    flags=re.IGNORECASE,
+                )
+            else:
+                cleaned = text
+            lower = cleaned.lower()
+            for phrase in ts_only_forbidden:
+                self.assertNotIn(
+                    phrase,
+                    lower,
+                    f"{label} contradicts daily_scorers_games.csv with forbidden phrase: {phrase}",
+                )
 
 
 if __name__ == "__main__":

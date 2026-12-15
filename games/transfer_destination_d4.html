@@ -157,7 +157,7 @@
               "@type": "HowToStep",
               "position": 3,
               "name": "Complete the Career Path",
-              "text": "Use transfer fee and year clues to trace every €1M+ transfer back to where the player's career began."
+              "text": "Use transfer fee and year clues to trace every official senior transfer, free transfer, and loan back to where the player's career began."
             }
           ]
         },
@@ -185,7 +185,7 @@
               "name": "Which transfers count in Transfer Destination?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Transfer Destination uses Transfermarkt records updated to June 2026 and includes permanent senior transfers worth €1M or more."
+                "text": "Transfer Destination uses Transfermarkt records updated to June 2026 and includes official senior transfers, free transfers, and loans."
               }
             }
           ]
@@ -336,10 +336,10 @@
                     What is Transfer Destination?
                 </h2>
                 <p class="font-body text-on-surface-variant text-sm leading-relaxed">
-                    Transfer Destination is a daily football career path quiz by Playmaker where players predict a star footballer's previous clubs in reverse chronological order. Each puzzle starts from the footballer's most recent club and challenges you to work backward through every qualifying move until you reach where their journey began. You have 5 lives to complete the career timeline using transfer years and fee hints. Only verified Transfermarkt transfers worth €1M or more are included, ensuring clean, unambiguous club histories across top leagues. Track your daily streak, share spoiler-free results, and replay the last 7 days with daily resets at 00:00 UTC.
+                    Transfer Destination is a daily football career path quiz by Playmaker where players predict a star footballer's previous clubs in reverse chronological order. Each puzzle starts from the footballer's most recent club and challenges you to work backward through every qualifying career move until you reach where their journey began. You have 5 lives to complete the career timeline using transfer years and fee hints. Verified Transfermarkt records include official senior transfers, free transfers, and loans, giving you complete club histories across top leagues. Track your daily streak, share spoiler-free results, and replay the last 7 days with daily resets at 00:00 UTC.
                 </p>
                 <div class="border-t border-white/5 pt-3 space-y-2 text-xs font-mono text-on-surface-variant/70">
-                    <p><strong>Database Coverage:</strong> Verified senior career transfers worth €1M+ sourced from Transfermarkt, updated to June 2026.</p>
+                    <p><strong>Database Coverage:</strong> Verified official senior transfers, free transfers, and loans sourced from Transfermarkt, updated to June 2026.</p>
                     <p><strong>VAR Verification:</strong> Players can submit any disputed answer to the automated VAR engine to appeal real-world transfer and appearance records.</p>
                 </div>
             </article>
@@ -373,7 +373,7 @@
                                 <div class="fa-suggestion-title-row">
                                     <span class="fa-suggestion-title" style="color: #f59e0b">Top Scorers</span>
                                 </div>
-                                <p class="fa-suggestion-tagline">Name the all-time or seasonal top goalscorers for a featured club, league, or national team.</p>
+                                <p class="fa-suggestion-tagline">Name the top 10 single-season goalscorers across Europe's top five domestic leagues and UEFA competitions (2012/13 to 2024/25).</p>
                             </div>
                         </a>
                         <a href="club_connect.html" class="fa-suggestion-card" data-game-id="club_connect">
@@ -603,7 +603,7 @@
 
     <script id="daily-game-data">
         const DAILY_DESTINATION_GAME = {"player_name": "Nicolás Otamendi", "nationality": "Argentina", "position": "Defender", "transfers": [{"transfer_date": "2026-07-01 00:00:00", "from_club_name": "Benfica", "to_club_name": "River Plate", "transfer_fee": 0.0, "market_value_in_eur": 1000000.0, "transfer_type": ""}, {"transfer_date": "2020-09-29 00:00:00", "from_club_name": "Manchester City", "to_club_name": "Benfica", "transfer_fee": 15000000.0, "market_value_in_eur": 14500000.0, "transfer_type": "Transfer"}, {"transfer_date": "2015-08-20 00:00:00", "from_club_name": "Valencia", "to_club_name": "Manchester City", "transfer_fee": 44500000.0, "market_value_in_eur": 25000000.0, "transfer_type": "Transfer"}, {"transfer_date": "2014-07-01 00:00:00", "from_club_name": "Porto", "to_club_name": "Valencia", "transfer_fee": 12000000.0, "market_value_in_eur": 12000000.0, "transfer_type": "Transfer"}, {"transfer_date": "2014-06-30 00:00:00", "from_club_name": "Atlético-MG", "to_club_name": "Porto", "transfer_fee": 0.0, "market_value_in_eur": 12000000.0, "transfer_type": "Return from loan"}, {"transfer_date": "2014-01-31 00:00:00", "from_club_name": "Porto", "to_club_name": "Atlético-MG", "transfer_fee": 0.0, "market_value_in_eur": 13000000.0, "transfer_type": "Loan"}, {"transfer_date": "2010-08-31 00:00:00", "from_club_name": "Vélez Sarsfield", "to_club_name": "Porto", "transfer_fee": 4000000.0, "market_value_in_eur": 5000000.0, "transfer_type": "Transfer"}, {"transfer_date": "2009-01-01 00:00:00", "from_club_name": "Vélez", "to_club_name": "Vélez Sarsfield", "transfer_fee": 0.0, "market_value_in_eur": 50000.0, "transfer_type": "Transfer"}]};
-        const GAME_NOTE = "Transfer data updated to June 2026. Only transfers worth €1M+ are included.";
+        const GAME_NOTE = "Transfer data updated to June 2026. Includes official senior transfers, free transfers, and loans.";
         const PUZZLE_NUMBER    = 138;
         const PUZZLE_ID        = 138;
         const IS_BACK_IN_TIME  = true;

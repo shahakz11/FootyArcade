@@ -104,12 +104,12 @@
     "templateFile": "transfer_destination_template.html",
     "dataVariable": "DAILY_DESTINATION_GAME",
     "storageKey": "footy_v2_transfer_destination",
-    "note": "Transfer data updated to June 2026. Only transfers worth €1M+ are included.",
+    "note": "Transfer data updated to June 2026. Includes official senior transfers, free transfers, and loans.",
     "name_es": "Destino de Fichaje",
     "title_es": "Destino de Fichaje - Quiz Diario de Trayectorias | Playmaker",
     "description_es": "Adivina la trayectoria de un futbolista paso a paso en orden cronológico inverso.",
     "link_es": "es/games/transfer_destination.html",
-    "note_es": "Datos actualizados a junio de 2026. Solo transferencias de €1M+.",
+    "note_es": "Datos actualizados a junio de 2026. Incluye traspasos oficiales sénior, agentes libres y cesiones.",
     "freshnessDate": "June 2026",
     "freshnessDate_es": "junio de 2026",
     "dataSource": "Transfermarkt",
@@ -129,7 +129,7 @@
       },
       {
         "name": "Complete the Career Path",
-        "text": "Use transfer fee and year clues to trace every €1M+ transfer back to where the player's career began."
+        "text": "Use transfer fee and year clues to trace every official senior transfer, free transfer, and loan back to where the player's career began."
       }
     ],
     "howToSteps_es": [
@@ -143,7 +143,7 @@
       },
       {
         "name": "Completa la trayectoria",
-        "text": "Usa las pistas de coste y año para recorrer cada traspaso de €1M+ hasta el inicio de su carrera."
+        "text": "Usa las pistas de coste y año para recorrer cada traspaso sénior, fichaje libre y cesión hasta el inicio de su carrera."
       }
     ],
     "faqs": [
@@ -157,7 +157,7 @@
       },
       {
         "question": "Which transfers count in Transfer Destination?",
-        "answer": "Transfer Destination uses Transfermarkt records updated to June 2026 and includes permanent senior transfers worth €1M or more."
+        "answer": "Transfer Destination uses Transfermarkt records updated to June 2026 and includes official senior transfers, free transfers, and loans."
       }
     ],
     "faqs_es": [
@@ -171,13 +171,13 @@
       },
       {
         "question": "¿Qué traspasos se incluyen en Destino de Fichaje?",
-        "answer": "Destino de Fichaje utiliza registros de Transfermarkt actualizados a junio de 2026 e incluye traspasos sénior de €1M o más."
+        "answer": "Destino de Fichaje utiliza registros de Transfermarkt actualizados a junio de 2026 e incluye traspasos oficiales sénior, agentes libres y cesiones."
       }
     ],
-    "articleBody": "Transfer Destination is a daily football career path quiz by Playmaker where players predict a star footballer's previous clubs in reverse chronological order. Each puzzle starts from the footballer's most recent club and challenges you to work backward through every qualifying move until you reach where their journey began. You have 5 lives to complete the career timeline using transfer years and fee hints. Only verified Transfermarkt transfers worth €1M or more are included, ensuring clean, unambiguous club histories across top leagues. Track your daily streak, share spoiler-free results, and replay the last 7 days with daily resets at 00:00 UTC.",
-    "articleBody_es": "Destino de Fichaje es un quiz diario de trayectorias de fútbol de Playmaker donde adivinas los clubes anteriores de una estrella paso a paso en orden cronológico inverso. Cada reto comienza en el club más reciente del futbolista y te desafía a retroceder por cada traspaso válido hasta sus inicios. Dispones de 5 vidas para completar la línea temporal apoyándote en pistas de años e importes. Solo se incluyen traspasos verificados de Transfermarkt de €1M o más para garantizar historiales claros. Mantén tu racha diaria, comparte resultados sin spoilers y disfruta de 7 días de archivo con reinicio a las 00:00 UTC.",
-    "databaseCoverage": "Verified senior career transfers worth €1M+ sourced from Transfermarkt, updated to June 2026.",
-    "databaseCoverage_es": "Traspasos oficiales sénior de €1M+ verificados en Transfermarkt, actualizados a junio de 2026.",
+    "articleBody": "Transfer Destination is a daily football career path quiz by Playmaker where players predict a star footballer's previous clubs in reverse chronological order. Each puzzle starts from the footballer's most recent club and challenges you to work backward through every qualifying career move until you reach where their journey began. You have 5 lives to complete the career timeline using transfer years and fee hints. Verified Transfermarkt records include official senior transfers, free transfers, and loans, giving you complete club histories across top leagues. Track your daily streak, share spoiler-free results, and replay the last 7 days with daily resets at 00:00 UTC.",
+    "articleBody_es": "Destino de Fichaje es un quiz diario de trayectorias de fútbol de Playmaker donde adivinas los clubes anteriores de una estrella paso a paso en orden cronológico inverso. Cada reto comienza en el club más reciente del futbolista y te desafía a retroceder por cada movimiento válido hasta sus inicios. Dispones de 5 vidas para completar la línea temporal apoyándote en pistas de años e importes. Los registros verificados de Transfermarkt incluyen traspasos oficiales sénior, agentes libres y cesiones para reflejar historiales completos. Mantén tu racha diaria, comparte resultados sin spoilers y disfruta de 7 días de archivo con reinicio a las 00:00 UTC.",
+    "databaseCoverage": "Verified official senior transfers, free transfers, and loans sourced from Transfermarkt, updated to June 2026.",
+    "databaseCoverage_es": "Traspasos oficiales sénior, agentes libres y cesiones verificados en Transfermarkt, actualizados a junio de 2026.",
     "rulesSummary": "Predict a star footballer's previous clubs step-by-step in reverse chronological order.",
     "rulesSummary_es": "Adivina los clubes anteriores de una estrella del fútbol paso a paso en orden cronológico inverso.",
     "rulesFormat": "Reverse chronological career timeline revealed step-by-step",
@@ -186,7 +186,7 @@
   {
     "id": "top_scorers",
     "name": "Top Scorers",
-    "description": "Guess the all-time top scorers for a club, league, or national team before your lives run out.",
+    "description": "Guess the top 10 single-season scorers in Europe's top five leagues and UEFA competitions (2012/13–2024/25) before your lives run out.",
     "link": "games/top_scorers.html",
     "icon": "sports_soccer",
     "accentHex": "#f59e0b",
@@ -199,21 +199,21 @@
     "note": "Goals data updated to June 2026.",
     "name_es": "Máximos Goleadores",
     "title_es": "Máximos Goleadores - Quiz Diario de Goleadores | Playmaker",
-    "description_es": "Adivina los máximos goleadores históricos de un club, liga o selección nacional.",
+    "description_es": "Adivina los 10 máximos goleadores de una temporada en las cinco grandes ligas europeas y competiciones UEFA (2012/13–2024/25).",
     "link_es": "es/games/top_scorers.html",
     "note_es": "Datos de goles actualizados a junio de 2026.",
     "freshnessDate": "June 2026",
     "freshnessDate_es": "junio de 2026",
     "dataSource": "Transfermarkt",
     "dataSource_es": "Transfermarkt",
-    "geoSummary": "Name the all-time or seasonal top goalscorers for a featured club, league, or national team.",
-    "geoSummary_es": "Adivina los máximos goleadores históricos de un club, liga o selección nacional.",
+    "geoSummary": "Name the top 10 single-season goalscorers across Europe's top five domestic leagues and UEFA competitions (2012/13 to 2024/25).",
+    "geoSummary_es": "Adivina los 10 máximos goleadores de una temporada en las cinco grandes ligas europeas y competiciones UEFA (2012/13 a 2024/25).",
     "difficultyFormat": "Golden boot leaderboard with goal count and nationality hints",
     "difficultyFormat_es": "Tabla de máximos goleadores con pistas de goles y nacionalidad",
     "howToSteps": [
       {
         "name": "Check Today's Scoring Category",
-        "text": "Review the featured club, domestic league, European competition, or national team leaderboard."
+        "text": "Review the featured single-season leaderboard from Europe's top five domestic leagues or UEFA competitions (2012/13 to 2024/25)."
       },
       {
         "name": "Guess Top Goalscorers",
@@ -227,7 +227,7 @@
     "howToSteps_es": [
       {
         "name": "Revisa la categoría goleadora",
-        "text": "Consulta el club, la liga doméstica, la competición europea o la selección nacional destacada del día."
+        "text": "Consulta la tabla goleadora de la temporada destacada en una de las cinco grandes ligas europeas o competiciones UEFA (2012/13 a 2024/25)."
       },
       {
         "name": "Adivina los goleadores",
@@ -241,11 +241,11 @@
     "faqs": [
       {
         "question": "What is Top Scorers?",
-        "answer": "Top Scorers is a daily football trivia game by Playmaker where you name the leading goalscorers for a featured club, league, or national team."
+        "answer": "Top Scorers is a daily football trivia game by Playmaker where you name the top 10 single-season goalscorers from Europe's top five domestic leagues and UEFA competitions (2012/13 to 2024/25)."
       },
       {
         "question": "How many lives do I get in Top Scorers?",
-        "answer": "Players receive 6 lives in Top Scorers, giving you extra room to uncover deep leaderboard finishers and historic strikers."
+        "answer": "Players receive 6 lives in Top Scorers, giving you extra room to uncover deep leaderboard finishers and standout seasonal strikers."
       },
       {
         "question": "Where are Top Scorers goal totals sourced from?",
@@ -255,23 +255,23 @@
     "faqs_es": [
       {
         "question": "¿Qué es Máximos Goleadores?",
-        "answer": "Máximos Goleadores es un juego diario de trivia de Playmaker donde nombras a los mayores artilleros de un club, liga o selección nacional."
+        "answer": "Máximos Goleadores es un juego diario de trivia de Playmaker donde nombras a los 10 máximos goleadores de una temporada en las cinco grandes ligas europeas y competiciones UEFA (2012/13 a 2024/25)."
       },
       {
         "question": "¿Cuántas vidas tengo en Máximos Goleadores?",
-        "answer": "Dispones de 6 vidas en Máximos Goleadores, lo que te da margen para acertar tanto leyendas como delanteros menos obvios."
+        "answer": "Dispones de 6 vidas en Máximos Goleadores, lo que te da margen para acertar tanto estrellas como delanteros menos obvios de cada temporada."
       },
       {
         "question": "¿De dónde provienen las cifras de goles?",
         "answer": "Todos los registros oficiales de goles y partidos sénior provienen de Transfermarkt y están actualizados a junio de 2026."
       }
     ],
-    "articleBody": "Top Scorers is a daily football goalscoring trivia game by Playmaker celebrating the most prolific strikers and golden boot legends in football history. Each daily puzzle highlights a specific category such as all-time club goalscorers, a domestic league leaderboard, or an international tournament ranking. Players name qualifying footballers to fill every position on the board before losing their 6 lives. Correct guesses reveal verified Transfermarkt goal totals, appearances, and nationalities, while optional hints help crack tougher slots across the Premier League, La Liga, Serie A, Bundesliga, Champions League, and international competitions. New puzzles reset daily at 00:00 UTC with a 7-day archive.",
-    "articleBody_es": "Máximos Goleadores es un juego diario de trivia de fútbol de Playmaker dedicado a los artilleros más prolíficos de la historia. Adivina los máximos goleadores históricos de un club, una liga doméstica o un torneo internacional destacado cada día. Debes nombrar a los futbolistas correctos para completar la tabla antes de perder tus 6 vidas. Cada acierto muestra los goles oficiales, partidos y nacionalidades verificados en Transfermarkt, con pistas opcionales para desbloquear puestos difíciles en La Liga, Premier League, Serie A, Bundesliga y Champions League. Los retos se renuevan a las 00:00 UTC con 7 días de archivo.",
-    "databaseCoverage": "Verified senior club, league, and international goalscoring records sourced from Transfermarkt, updated to June 2026.",
-    "databaseCoverage_es": "Registros oficiales de goles en clubes, ligas y selecciones verificados en Transfermarkt, actualizados a junio de 2026.",
-    "rulesSummary": "Name the all-time or seasonal top goalscorers for a featured club, league, or national team.",
-    "rulesSummary_es": "Adivina los máximos goleadores históricos de un club, liga o selección nacional.",
+    "articleBody": "Top Scorers is a daily football goalscoring trivia game by Playmaker celebrating Europe's most prolific single-season strikers and golden boot races. Each daily puzzle highlights a specific seasonal top 10 leaderboard from 2012/13 to 2024/25 across the Premier League, La Liga, Serie A, Bundesliga, Ligue 1, UEFA Champions League, or UEFA Europa League. Players name qualifying footballers to fill every position on the board before losing their 6 lives. Correct guesses reveal verified Transfermarkt goal totals, appearances, clubs, and nationalities, while optional hints help crack tougher slots. New puzzles reset daily at 00:00 UTC with a 7-day archive.",
+    "articleBody_es": "Máximos Goleadores es un juego diario de trivia de fútbol de Playmaker dedicado a los artilleros más prolíficos por temporada en Europa. Cada reto diario presenta el top 10 de goleadores de una temporada entre 2012/13 y 2024/25 en Premier League, La Liga, Serie A, Bundesliga, Ligue 1, UEFA Champions League o UEFA Europa League. Debes nombrar a los futbolistas correctos para completar la tabla antes de perder tus 6 vidas. Cada acierto muestra los goles oficiales, partidos, clubes y nacionalidades verificados en Transfermarkt, con pistas opcionales para puestos difíciles. Los retos se renuevan a las 00:00 UTC con 7 días de archivo.",
+    "databaseCoverage": "Verified single-season top 10 goalscoring tables across Europe's top five leagues, UEFA Champions League, and UEFA Europa League (2012/13–2024/25), sourced from Transfermarkt and updated to June 2026.",
+    "databaseCoverage_es": "Tablas oficiales por temporada en las cinco grandes ligas europeas, Champions League y Europa League (2012/13–2024/25), verificadas en Transfermarkt hasta junio de 2026.",
+    "rulesSummary": "Name the top 10 single-season goalscorers across Europe's top five domestic leagues and UEFA competitions (2012/13 to 2024/25).",
+    "rulesSummary_es": "Adivina los 10 máximos goleadores de una temporada en las cinco grandes ligas europeas y competiciones UEFA (2012/13 a 2024/25).",
     "rulesFormat": "Golden boot leaderboard with goal count and nationality hints",
     "rulesFormat_es": "Tabla de máximos goleadores con pistas de goles y nacionalidad"
   },
