@@ -396,6 +396,9 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "https://playmaker.best/leagues/la-liga/",
             "https://playmaker.best/leagues/champions-league/",
             "https://playmaker.best/leagues/serie-a/",
+            "https://playmaker.best/leagues/bundesliga/",
+            "https://playmaker.best/leagues/ligue-1/",
+            "https://playmaker.best/leagues/world-cup/",
             "https://playmaker.best/guides/football-wordle-games/",
             "https://playmaker.best/guides/how-to-play/",
         ]
@@ -404,6 +407,9 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "https://playmaker.best/es/ligas/la-liga/",
             "https://playmaker.best/es/ligas/champions-league/",
             "https://playmaker.best/es/ligas/serie-a/",
+            "https://playmaker.best/es/ligas/bundesliga/",
+            "https://playmaker.best/es/ligas/ligue-1/",
+            "https://playmaker.best/es/ligas/mundial/",
             "https://playmaker.best/es/guias/juegos-wordle-futbol/",
             "https://playmaker.best/es/guias/como-jugar/",
         ]
