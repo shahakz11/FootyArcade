@@ -4540,32 +4540,29 @@
             const t = (key, fallback) => (typeof FootyI18n !== 'undefined' ? FootyI18n.t(key, fallback) : fallback);
 
             const title = t('cookie_consent_title', 'COOKIE PREFERENCES');
-            const msg = t('cookie_consent_msg', 'We use cookies and anonymous device telemetry to analyze gameplay traffic, track errors, and improve your daily trivia arcade experience.');
+            const msg = t('cookie_consent_msg', 'We use cookies for gameplay analytics.');
             const privacyText = t('cookie_privacy_link', 'Privacy Policy');
-            const termsText = t('cookie_terms_link', 'Terms & Conditions');
+            const termsText = t('cookie_terms_link', 'Terms');
             const declineText = t('cookie_consent_decline', 'DECLINE');
             const acceptText = t('cookie_consent_accept', 'ACCEPT ALL');
 
             banner.innerHTML = `
                 <div class="fa-consent-content">
-                    <div class="flex items-start gap-3 flex-grow">
-                        <span class="material-symbols-outlined text-accent text-2xl shrink-0 mt-0.5 select-none" aria-hidden="true">cookie</span>
-                        <div class="space-y-1 text-left">
-                            <h2 id="fa-consent-title" tabindex="-1" class="font-title text-sm font-bold text-white uppercase tracking-wider">${title}</h2>
-                            <p class="text-on-surface-variant text-xs leading-relaxed max-w-xl">
-                                ${msg}
-                                <span class="whitespace-nowrap inline-block mt-0.5">
-                                    <a href="${privacyPath}"${legalHreflang} class="text-accent underline hover:brightness-110 ml-0.5 transition-colors">${privacyText}${legalLangCue}</a> &middot;
-                                    <a href="${termsPath}"${legalHreflang} class="text-accent underline hover:brightness-110 ml-0.5 transition-colors">${termsText}${legalLangCue}</a>
-                                </span>
-                            </p>
-                        </div>
+                    <h2 id="fa-consent-title" tabindex="-1" class="sr-only">${title}</h2>
+                    <div class="fa-consent-copy">
+                        <span class="material-symbols-outlined text-accent fa-consent-icon select-none" aria-hidden="true">cookie</span>
+                        <p class="fa-consent-text">
+                            ${msg}
+                            <a href="${privacyPath}"${legalHreflang} class="text-accent underline hover:brightness-110 transition-colors">${privacyText}${legalLangCue}</a>
+                            <span class="text-white/30" aria-hidden="true">&middot;</span>
+                            <a href="${termsPath}"${legalHreflang} class="text-accent underline hover:brightness-110 transition-colors">${termsText}${legalLangCue}</a>
+                        </p>
                     </div>
-                    <div class="flex items-center gap-2 shrink-0 w-full sm:w-auto justify-end mt-2 sm:mt-0">
-                        <button id="fa-consent-decline" type="button" class="flex-1 sm:flex-initial px-4 py-2.5 bg-surface-container-high border border-white/10 hover:border-white/20 text-on-surface-variant hover:text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer">
+                    <div class="fa-consent-actions">
+                        <button id="fa-consent-decline" type="button" class="fa-consent-btn bg-surface-container-high border border-white/10 hover:border-white/20 text-on-surface-variant hover:text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer">
                             ${declineText}
                         </button>
-                        <button id="fa-consent-accept" type="button" class="flex-1 sm:flex-initial px-5 py-2.5 bg-accent text-black font-bold uppercase tracking-wider rounded-xl text-xs hover:brightness-110 active:scale-95 transition-all shadow-lg shadow-accent/20 cursor-pointer">
+                        <button id="fa-consent-accept" type="button" class="fa-consent-btn bg-accent text-black font-bold uppercase tracking-wider rounded-xl text-xs hover:brightness-110 active:scale-95 transition-all shadow-lg shadow-accent/20 cursor-pointer">
                             ${acceptText}
                         </button>
                     </div>

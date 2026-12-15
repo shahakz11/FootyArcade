@@ -127,7 +127,10 @@ function createHarness({ withHeader = true, withFooter = true, withMain = true }
                 function walk(node) {
                     for (const c of node.children) {
                         if (sel.startsWith('#') && c.id === sel.slice(1)) out.push(c);
-                        else if (sel.startsWith('[data-action=') && c.getAttribute('data-action') === 'open-cookie-settings') out.push(c);
+                        else if (sel.startsWith('[data-action=')) {
+                            const m = sel.match(/^\[data-action="([^"]+)"\]$/);
+                            if (m && c.getAttribute('data-action') === m[1]) out.push(c);
+                        }
                         else if (c.tagName === sel.toUpperCase()) out.push(c);
                         walk(c);
                     }
