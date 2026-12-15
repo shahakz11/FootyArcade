@@ -1,9 +1,20 @@
 import os
+import sys
 import glob
 import json
 import re
 import unicodedata
-import pandas as pd
+
+try:
+    import pandas as pd
+except ImportError:
+    pd = None
+
+ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT_DIR not in sys.path:
+    sys.path.insert(0, ROOT_DIR)
+
+from scripts.nationality_utils import normalize_nationality
 
 def normalize_name(name):
     if not name:
@@ -40,14 +51,31 @@ def main():
         existing_players = json.load(f)
     print(f"Total existing players: {len(existing_players)}")
 
-    # 1. Ingest davidcariboo players
+    # 1. Ingest davidcariboo players & salimt profiles (if available)
     dc_dir = os.path.expanduser('~/.cache/kagglehub/datasets/davidcariboo/player-scores/versions')
-    player_files = sorted(glob.glob(dc_dir + '/**/players.csv', recursive=True))
-    transfer_files = sorted(glob.glob(dc_dir + '/**/transfers.csv', recursive=True))
+    player_files = sorted(glob.glob(dc_dir + '/**/players.csv', recursive=True)) if pd is not None else []
+    transfer_files = sorted(glob.glob(dc_dir + '/**/transfers.csv', recursive=True)) if pd is not None else []
+    salimt_dir = os.path.expanduser('~/.cache/kagglehub/datasets/xfkzujqjvx97n/football-datasets/versions')
+    salimt_profile_files = sorted(glob.glob(salimt_dir + '/**/player_profiles.csv', recursive=True)) if pd is not None else []
 
     market_val_by_name = {}  # norm_name -> max_val
     market_val_by_exact = {} # exact_name -> max_val
     market_val_by_tuple = {} # (norm_name, norm_nat, norm_pos) -> max_val
+    nat_lookup_by_name_pos = {}  # (norm_name, norm_pos) -> set of canonical nationalities
+    nat_lookup_by_name = {}      # norm_name -> set of canonical nationalities
+
+    def _record_known_nat(raw_name, raw_nat, raw_pos=""):
+        canon_nat = normalize_nationality(raw_nat)
+        if not canon_nat:
+            return
+        n_key = normalize_name(raw_name)
+        if not n_key:
+            return
+        nat_lookup_by_name.setdefault(n_key, set()).add(canon_nat)
+        if raw_pos:
+            p_key = normalize_name(to_macro_pos(raw_pos))
+            if p_key and p_key != "player":
+                nat_lookup_by_name_pos.setdefault((n_key, p_key), set()).add(canon_nat)
 
     if player_files:
         latest_player_file = player_files[-1]
@@ -64,10 +92,12 @@ def main():
             val = max(val1, val2)
 
             norm = normalize_name(raw_name)
-            nat = normalize_name(str(row['country_of_citizenship'])) if pd.notna(row['country_of_citizenship']) else ""
+            canon_nat = normalize_nationality(str(row['country_of_citizenship'])) if pd.notna(row['country_of_citizenship']) else ""
+            nat = normalize_name(canon_nat)
             raw_pos = str(row['position']) if pd.notna(row['position']) else ""
             macro_pos = to_macro_pos(raw_pos)
             pos = normalize_name(macro_pos)
+            _record_known_nat(raw_name, canon_nat, macro_pos)
             key_tuple = (norm, nat, pos)
             if val > market_val_by_tuple.get(key_tuple, 0):
                 market_val_by_tuple[key_tuple] = val
@@ -75,6 +105,18 @@ def main():
                 market_val_by_name[norm] = val
             if val > market_val_by_exact.get(raw_name, 0):
                 market_val_by_exact[raw_name] = val
+
+    if salimt_profile_files:
+        latest_salimt_file = salimt_profile_files[-1]
+        print(f"Loading salimt profiles from {latest_salimt_file}...")
+        df_salimt = pd.read_csv(latest_salimt_file, usecols=['player_name', 'citizenship', 'position'], low_memory=False)
+        for _, row in df_salimt.iterrows():
+            raw_name = str(row['player_name']) if pd.notna(row['player_name']) else ""
+            if not raw_name or raw_name == 'nan':
+                continue
+            raw_nat = str(row['citizenship']) if pd.notna(row['citizenship']) else ""
+            raw_pos = str(row['position']) if pd.notna(row['position']) else ""
+            _record_known_nat(raw_name, raw_nat, raw_pos)
 
     # 2. Ingest davidcariboo transfers (transfer_fee as valuation floor)
     if transfer_files:
@@ -140,7 +182,7 @@ def main():
         ("Carles Puyol", "Spain", "Defender"): 100000000,
         ("Alessandro Del Piero", "Italy", "Attack"): 100000000,
         ("Francesco Totti", "Italy", "Attack"): 100000000,
-        ("Didier Drogba", "Cote d'Ivoire", "Attack"): 100000000,
+        ("Didier Drogba", "Ivory Coast", "Attack"): 100000000,
         ("Samuel Eto'o", "Cameroon", "Attack"): 100000000,
         ("Clarence Seedorf", "Netherlands", "Midfield"): 100000000,
         ("Patrick Vieira", "France", "Midfield"): 100000000,
@@ -158,8 +200,10 @@ def main():
 
     for (icon_name, icon_nat, icon_pos), icon_val in top_tier_icons.items():
         norm = normalize_name(icon_name)
-        norm_nat = normalize_name(icon_nat)
+        canon_icon_nat = normalize_nationality(icon_nat)
+        norm_nat = normalize_name(canon_icon_nat)
         norm_pos = normalize_name(icon_pos)
+        _record_known_nat(icon_name, canon_icon_nat, icon_pos)
         tuple_key = (norm, norm_nat, norm_pos)
         market_val_by_tuple[tuple_key] = max(market_val_by_tuple.get(tuple_key, 0), icon_val)
 
@@ -169,11 +213,38 @@ def main():
             hist_careers = json.load(f)
         for legend_name, info in hist_careers.items():
             norm = normalize_name(legend_name)
-            nat = normalize_name(info.get("nationality", ""))
-            pos = normalize_name(to_macro_pos(info.get("position", "Player")))
+            canon_hist_nat = normalize_nationality(info.get("nationality", ""))
+            nat = normalize_name(canon_hist_nat)
+            macro_pos = to_macro_pos(info.get("position", "Player"))
+            pos = normalize_name(macro_pos)
+            _record_known_nat(legend_name, canon_hist_nat, macro_pos)
             benchmark = 80000000
             tuple_key = (norm, nat, pos)
             market_val_by_tuple[tuple_key] = max(market_val_by_tuple.get(tuple_key, 0), benchmark)
+
+    # Also record non-blank siblings from existing_players for blank-nationality backfilling
+    for p in existing_players:
+        raw_name = str(p.get('Name', '')).strip()
+        raw_nat = str(p.get('Nationality', '')).strip()
+        raw_pos = str(p.get('Position', '')).strip()
+        if raw_name and raw_nat:
+            _record_known_nat(raw_name, raw_nat, raw_pos)
+
+    def _resolve_blank_nationality(norm_name_val, norm_pos_val):
+        if norm_pos_val and norm_pos_val != "player":
+            pos_nats = nat_lookup_by_name_pos.get((norm_name_val, norm_pos_val), set())
+            if len(pos_nats) == 1:
+                return next(iter(pos_nats))
+        name_nats = nat_lookup_by_name.get(norm_name_val, set())
+        if len(name_nats) == 1:
+            return next(iter(name_nats))
+        if len(name_nats) > 1:
+            # Prefer matching position if multiple nationalities exist for same name
+            pos_nats = nat_lookup_by_name_pos.get((norm_name_val, norm_pos_val), set())
+            if pos_nats:
+                return sorted(pos_nats)[0]
+            return sorted(name_nats)[0]
+        return ""
 
     # Track distinct entities per name in Kaggle database to identify homonyms
     entities_per_name = {}
@@ -183,7 +254,8 @@ def main():
             if not name or name == 'nan':
                 continue
             norm = normalize_name(name)
-            nat = normalize_name(str(row['country_of_citizenship'])) if pd.notna(row['country_of_citizenship']) else ''
+            canon_nat = normalize_nationality(str(row['country_of_citizenship'])) if pd.notna(row['country_of_citizenship']) else ''
+            nat = normalize_name(canon_nat)
             pos = normalize_name(to_macro_pos(str(row['position']))) if pd.notna(row['position']) else ''
             entities_per_name.setdefault(norm, set()).add((nat, pos))
 
@@ -198,7 +270,8 @@ def main():
             if not raw_name or raw_name == 'nan':
                 continue
             raw_name = re.sub(r'\s*\(\d+\)$', '', raw_name).strip()
-            nat = str(row['country_of_citizenship']) if pd.notna(row['country_of_citizenship']) else ""
+            raw_nat = str(row['country_of_citizenship']) if pd.notna(row['country_of_citizenship']) else ""
+            nat = normalize_nationality(raw_nat)
             pos = str(row['position']) if pd.notna(row['position']) else "Player"
             sub_pos = str(row['sub_position']) if pd.notna(row['sub_position']) else ""
             
@@ -210,7 +283,10 @@ def main():
             val = max(val1, val2)
 
             norm = normalize_name(raw_name)
-            key = (norm, normalize_name(nat), normalize_name(display_pos))
+            norm_pos = normalize_name(display_pos)
+            if not nat:
+                nat = _resolve_blank_nationality(norm, norm_pos)
+            key = (norm, normalize_name(nat), norm_pos)
             
             if key not in player_entity_map or int(val) > player_entity_map[key]['MarketValue']:
                 player_entity_map[key] = {
@@ -226,8 +302,9 @@ def main():
         if not raw_name:
             continue
         
-        nationality = str(p.get('Nationality', ''))
+        nationality = normalize_nationality(str(p.get('Nationality', '')))
         position = str(p.get('Position', ''))
+        existing_mv = int(p.get('MarketValue', 0) or 0)
         val = None
 
         # Fix specific historical mismatches
@@ -240,8 +317,10 @@ def main():
 
         macro_pos = to_macro_pos(position)
         norm = normalize_name(raw_name)
-        norm_nat = normalize_name(nationality)
         norm_pos = normalize_name(macro_pos)
+        if not nationality:
+            nationality = _resolve_blank_nationality(norm, norm_pos)
+        norm_nat = normalize_name(nationality)
 
         # Check tuple override first (exact entity match)
         val = market_val_by_tuple.get((norm, norm_nat, norm_pos))
@@ -252,7 +331,7 @@ def main():
             else:
                 val = 0
 
-        val_int = int(val or 0)
+        val_int = max(int(val or 0), existing_mv)
         key = (norm, norm_nat, norm_pos)
         if key not in player_entity_map:
             player_entity_map[key] = {
@@ -285,8 +364,10 @@ def main():
     ]
 
     for g in guaranteed_legends:
-        key = (normalize_name(g['Name']), normalize_name(g['Nationality']), normalize_name(to_macro_pos(g['Position'])))
+        canon_nat = normalize_nationality(g['Nationality'])
+        key = (normalize_name(g['Name']), normalize_name(canon_nat), normalize_name(to_macro_pos(g['Position'])))
         g_copy = dict(g)
+        g_copy['Nationality'] = canon_nat
         g_copy['Position'] = to_macro_pos(g['Position'])
         if key not in player_entity_map or g_copy['MarketValue'] > player_entity_map[key]['MarketValue']:
             player_entity_map[key] = g_copy
@@ -296,7 +377,7 @@ def main():
         with open(historical_path, 'r', encoding='utf-8') as f:
             hist_careers = json.load(f)
         for legend_name, info in hist_careers.items():
-            nat = info.get("nationality", "")
+            nat = normalize_nationality(info.get("nationality", ""))
             pos = to_macro_pos(info.get("position", "Player"))
             key = (normalize_name(legend_name), normalize_name(nat), normalize_name(pos))
             if key not in player_entity_map:

@@ -13,8 +13,16 @@ import json
 import csv
 from collections import defaultdict
 from datetime import datetime
-import pandas as pd
-from player_chain_ml import build_recognizability_index, find_best_chain_for_player
+try:
+    import pandas as pd
+except ImportError:
+    pd = None
+try:
+    from player_chain_ml import build_recognizability_index, find_best_chain_for_player
+except ImportError:
+    build_recognizability_index = None
+    find_best_chain_for_player = None
+from scripts.nationality_utils import normalize_nationality
 
 # Patterns to strip youth, reserves, corporate prefixes/suffixes from club names
 PREFIX_PATTERN = re.compile(
@@ -310,7 +318,7 @@ def build_player_career_database():
         if p['Name'] not in player_metadata:
             player_metadata[p['Name']] = {
                 'name': p['Name'],
-                'nationality': p.get('Nationality', ''),
+                'nationality': normalize_nationality(p.get('Nationality', '')),
                 'position': p.get('Position', '')
             }
 
@@ -344,7 +352,9 @@ def build_player_career_database():
             clean_pname = re.sub(r'\s*\(\d+\)$', '', str(r.name) if pd.notna(r.name) else '').strip()
             dc_id_map[pid] = clean_pname
             if pd.notna(r.country_of_citizenship) and str(r.country_of_citizenship).strip():
-                entity_nationality[pid] = str(r.country_of_citizenship).strip()
+                canon_nat = normalize_nationality(str(r.country_of_citizenship).strip())
+                if canon_nat:
+                    entity_nationality[pid] = canon_nat
             if pd.notna(r.position) and str(r.position).strip():
                 entity_position[pid] = str(r.sub_position if (pd.notna(r.sub_position) and str(r.sub_position).strip()) else r.position).strip()
 
@@ -665,15 +675,16 @@ def build_player_career_database():
     }
 
     for name, data in manual_legends.items():
+        canon_nat = normalize_nationality(data.get('nationality', ''))
         if name not in player_metadata:
             player_metadata[name] = {
                 'name': name,
-                'nationality': data.get('nationality', ''),
+                'nationality': canon_nat,
                 'position': data.get('position', '')
             }
         else:
-            if data.get('nationality'):
-                player_metadata[name]['nationality'] = data['nationality']
+            if canon_nat:
+                player_metadata[name]['nationality'] = canon_nat
             if data.get('position'):
                 player_metadata[name]['position'] = data['position']
 
@@ -692,15 +703,16 @@ def build_player_career_database():
         with open(hist_file, 'r', encoding='utf-8') as f_h:
             hist_data = json.load(f_h)
         for name, data in hist_data.items():
+            canon_nat = normalize_nationality(data.get('nationality', ''))
             if name not in player_metadata:
                 player_metadata[name] = {
                     'name': name,
-                    'nationality': data.get('nationality', ''),
+                    'nationality': canon_nat,
                     'position': data.get('position', '')
                 }
             else:
-                if data.get('nationality') and not player_metadata[name].get('nationality'):
-                    player_metadata[name]['nationality'] = data['nationality']
+                if canon_nat and not player_metadata[name].get('nationality'):
+                    player_metadata[name]['nationality'] = canon_nat
                 if data.get('position') and not player_metadata[name].get('position'):
                     player_metadata[name]['position'] = data['position']
 
@@ -715,7 +727,7 @@ def build_player_career_database():
     # 4. Build p_clubs mapping player display name -> union of clubs (for candidate star selection & ML indexing)
     # Also index nationality as constraint entity
     for eid, name in entity_name.items():
-        nat = entity_nationality.get(eid) or player_metadata.get(name, {}).get('nationality', '')
+        nat = normalize_nationality(entity_nationality.get(eid) or player_metadata.get(name, {}).get('nationality', ''))
         if nat:
             club_to_entities[nat].add(eid)
             entity_clubs[eid].add(nat)
