@@ -746,7 +746,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             self.assertTrue(bool(q.get("acceptedAnswer", {}).get("text")), "Question acceptedAnswer must have text")
 
     def test_canonical_metadata_lengths_and_hreflang(self):
-        """Verify all 41 canonical sitemap URLs satisfy title/description length bounds and hreflang rules."""
+        """Verify all 43 canonical sitemap URLs satisfy title/description length bounds and hreflang rules."""
         tree = ET.parse(self.sitemap_xml_path)
         root = tree.getroot()
         ns = {
@@ -754,7 +754,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "xhtml": "http://www.w3.org/1999/xhtml",
         }
         url_nodes = root.findall("sm:url", ns)
-        self.assertEqual(len(url_nodes), 41, f"Expected 41 canonical URLs in sitemap.xml, found {len(url_nodes)}")
+        self.assertEqual(len(url_nodes), 43, f"Expected 43 canonical URLs in sitemap.xml, found {len(url_nodes)}")
 
         for node in url_nodes:
             loc = node.findtext("sm:loc", default="", namespaces=ns).strip()
