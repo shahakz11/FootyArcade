@@ -421,13 +421,11 @@ TOP_NATIONS = [
 # Helpers
 # ─────────────────────────────────────────────────────────────
 
+from scripts.name_normalization import normalize_player_name
+
+
 def normalize_name(s):
-    if not isinstance(s, str):
-        return ""
-    s = re.sub(r'[\u200b-\u200f\u202a-\u202e\ufeff]', '', s)
-    s = s.replace('ð', 'd').replace('Ð', 'D').replace('þ', 'th')
-    return ''.join(c for c in unicodedata.normalize('NFD', s)
-                   if unicodedata.category(c) != 'Mn').strip()
+    return normalize_player_name(s)
 
 
 def _best_dc_path():
