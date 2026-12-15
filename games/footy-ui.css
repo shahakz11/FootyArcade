@@ -1658,6 +1658,67 @@ textarea.fa-feedback-input:focus-visible,
     }
 }
 
+/* ── Shared Social Icon Link Touch Targets (WCAG 2.2 SC 2.5.8) ── */
+.fa-social-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    min-height: 28px;
+    padding: 6px;
+    border-radius: 0.5rem;
+    box-sizing: border-box;
+    flex-shrink: 0;
+}
+
+.fa-social-link:focus-visible {
+    outline: 2px solid rgb(var(--fa-accent-rgb, 57, 255, 20));
+    outline-offset: 2px;
+}
+
+@media (max-width: 640px), (pointer: coarse) {
+    .fa-social-link {
+        min-width: 44px;
+        min-height: 44px;
+        padding: 10px;
+    }
+}
+
+@media (max-width: 480px) {
+    header:not(.fa-game-header) {
+        padding-left: 8px;
+        padding-right: 8px;
+    }
+
+    header:not(.fa-game-header) > div:last-child {
+        gap: 0;
+    }
+}
+
+/* ── Lin'em Up Slot Hint Pill Button (WCAG 2.2 SC 2.5.8) ── */
+.slot-hint-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 28px;
+    padding: 4px 8px;
+    border-radius: 9999px;
+    box-sizing: border-box;
+}
+
+.slot-hint-btn:focus-visible {
+    outline: 2px solid rgb(var(--fa-accent-rgb, 163, 230, 53));
+    outline-offset: 2px;
+}
+
+@media (max-width: 640px), (pointer: coarse) {
+    .slot-hint-btn {
+        min-height: 44px;
+        padding: 8px 6px;
+    }
+}
+
 /* ── Outcome Status Badges (WCAG 2.2 SC 1.4.1 / G14 / G182 / G205) ── */
 .fa-outcome-badge {
     display: inline-flex;
