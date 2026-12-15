@@ -100,6 +100,12 @@
             results_available_many: '{count} results available',
             no_matches: 'No matching players found',
             no_matches_club: 'No matching clubs found',
+            catalog_error_players: 'Could not load player list. Check your connection.',
+            catalog_error_clubs: 'Could not load club list. Check your connection.',
+            catalog_retry: 'Retry',
+            catalog_partial_offline: 'Offline — showing cached results.',
+            catalog_submit_error_players: 'Could not verify player — connection issue. Check your connection and try again.',
+            catalog_submit_error_clubs: 'Could not verify club — connection issue. Check your connection and try again.',
 
             // Toasts & Messages
             toast_already_guessed: '"{name}" was already guessed!',
@@ -335,6 +341,12 @@
             results_available_many: '{count} resultados disponibles',
             no_matches: 'No se encontraron jugadores coincidentes',
             no_matches_club: 'No se encontraron clubes coincidentes',
+            catalog_error_players: 'No se pudo cargar la lista de jugadores. Comprueba tu conexión.',
+            catalog_error_clubs: 'No se pudo cargar la lista de clubes. Comprueba tu conexión.',
+            catalog_retry: 'Reintentar',
+            catalog_partial_offline: 'Sin conexión — mostrando resultados en caché.',
+            catalog_submit_error_players: 'No se pudo verificar el jugador — problema de conexión. Comprueba tu conexión e inténtalo de nuevo.',
+            catalog_submit_error_clubs: 'No se pudo verificar el club — problema de conexión. Comprueba tu conexión e inténtalo de nuevo.',
 
             // Toasts & Messages
             toast_already_guessed: '¡"{name}" ya fue adivinado!',
