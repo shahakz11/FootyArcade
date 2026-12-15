@@ -3901,12 +3901,42 @@
             return new Date().toISOString().slice(0, 10);
         }
 
+        /** Returns true if a history key belongs to a Back-in-Time archive puzzle */
+        function isArchiveKey(key) {
+            return typeof key === 'string' && key.startsWith('bit_');
+        }
+
+        /**
+         * Computes whole UTC calendar days between two "YYYY-MM-DD" strings (toDateStr - fromDateStr).
+         * Returns null if either input is missing or malformed.
+         */
+        function utcDayDiff(fromDateStr, toDateStr) {
+            if (typeof fromDateStr !== 'string' || typeof toDateStr !== 'string') return null;
+            const fromMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(fromDateStr);
+            const toMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(toDateStr);
+            if (!fromMatch || !toMatch) return null;
+            const fromMs = Date.UTC(Number(fromMatch[1]), Number(fromMatch[2]) - 1, Number(fromMatch[3]));
+            const toMs = Date.UTC(Number(toMatch[1]), Number(toMatch[2]) - 1, Number(toMatch[3]));
+            return Math.round((toMs - fromMs) / 86400000);
+        }
+
+        /** Returns active streak or 0 if lastPlayedDate is older than yesterday in UTC */
+        function getActiveStreak(data) {
+            if (!data || !data.streak) return 0;
+            const daysSinceLast = utcDayDiff(data.lastPlayedDate, todayStr());
+            if (daysSinceLast === null || daysSinceLast > 1) {
+                return 0;
+            }
+            return data.streak;
+        }
+
         /** Returns true if the user has already completed today's puzzle */
         this.hasPlayedToday = () => {
             const d = load();
-            if (d.lastPlayedDate === todayStr()) return true;
             const today = todayStr();
+            if (d.lastPlayedDate === today) return true;
             for (const k in (d.history || {})) {
+                if (isArchiveKey(k)) continue;
                 if (d.history[k] && d.history[k].date === today) {
                     return true;
                 }
@@ -3919,10 +3949,14 @@
             const d = load();
             const today = todayStr();
             if (d.lastPlayedDate === today && d.lastPuzzleNum !== null) {
-                const res = d.history[String(d.lastPuzzleNum)];
-                if (res) return res;
+                const lastKey = String(d.lastPuzzleNum);
+                if (!isArchiveKey(lastKey)) {
+                    const res = d.history[lastKey];
+                    if (res) return res;
+                }
             }
             for (const k in (d.history || {})) {
+                if (isArchiveKey(k)) continue;
                 if (d.history[k] && d.history[k].date === today) {
                     return d.history[k];
                 }
@@ -3971,7 +4005,8 @@
         };
 
         /** Clear any mid-game in-progress state */
-        this.clearInProgress = () => {
+        this.clearInProgress = (puzzleNum, isBackInTime = false) => {
+            if (isBackInTime) return;
             try {
                 const inprogressKey = `footy_v2_${gameId}_inprogress`;
                 localStorage.removeItem(inprogressKey);
@@ -4056,41 +4091,50 @@
 
         /** Record a completed game result */
         this.recordResult = (puzzleNum, won, score, maxScore, isBackInTime = false, outcome = null) => {
-            this.clearInProgress();
+            if (!isBackInTime) {
+                this.clearInProgress();
+            }
             const d = load();
+            const today = todayStr();
             const histKey = isBackInTime ? `bit_${puzzleNum}` : String(puzzleNum);
             const existing = d.history[histKey];
-            if (existing && (isBackInTime || existing.date === todayStr())) {
-                return d;
+            if (existing && (isBackInTime || existing.date === today)) {
+                return Object.assign({}, d, { streak: getActiveStreak(d) });
             }
             const resolvedOutcome = outcome || (won ? 'win' : 'loss');
             const isPartial = resolvedOutcome === 'partial';
 
             if (!isBackInTime) {
+                const isConsecutiveDay = utcDayDiff(d.lastPlayedDate, today) === 1;
                 d.played++;
                 if (won) {
                     d.won++;
-                    d.streak++;
+                    d.streak = isConsecutiveDay ? (d.streak + 1) : 1;
                 } else if (isPartial) {
-                    // Partial success preserves streak without resetting to 0 (hard-fought draw / survival)
+                    // Partial success preserves streak only on consecutive UTC days
+                    d.streak = isConsecutiveDay ? d.streak : 0;
                 } else {
                     d.streak = 0;
                 }
                 d.bestStreak = Math.max(d.bestStreak, d.streak);
-                d.lastPlayedDate = todayStr();
+                d.lastPlayedDate = today;
                 d.lastPuzzleNum = puzzleNum;
             }
             // Always record in history (even back-in-time, separately keyed)
-            d.history[histKey] = { won, outcome: resolvedOutcome, score, maxScore, date: todayStr() };
+            d.history[histKey] = { won, outcome: resolvedOutcome, score, maxScore, date: today };
             save(d);
-            return d;
+            return Object.assign({}, d, { streak: getActiveStreak(d) });
         };
 
         /** Get full stats object */
-        this.getStats = () => load();
+        this.getStats = () => {
+            const d = load();
+            d.streak = getActiveStreak(d);
+            return d;
+        };
 
         /** Get streak from stored data */
-        this.getStreak = () => load().streak;
+        this.getStreak = () => getActiveStreak(load());
 
         /** Get best streak */
         this.getBestStreak = () => load().bestStreak;

@@ -165,4 +165,111 @@ if (afterReset === null && !storage.hasPlayedPuzzle(10, false)) {
     process.exit(1);
 }
 
+// 4. UTC streak consecutive-day increment (yesterday -> today win)
+const assert = require('assert');
+const twoDaysAgoStr = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10);
+const threeDaysAgoStr = new Date(Date.now() - 3 * 86400000).toISOString().slice(0, 10);
+
+console.log("\n[Test 4] Daily win on consecutive UTC day (yesterday -> today) increments streak");
+localStorage.setItem('footy_v2_player_chain_test', JSON.stringify({
+    played: 3,
+    won: 3,
+    streak: 3,
+    bestStreak: 3,
+    lastPlayedDate: yesterdayStr,
+    lastPuzzleNum: 19,
+    history: {
+        "19": { won: true, outcome: "win", score: 4, maxScore: 4, date: yesterdayStr }
+    }
+}));
+assert.strictEqual(storage.getStreak(), 3, 'Active streak from yesterday should be 3');
+assert.strictEqual(storage.getStats().streak, 3, 'getStats().streak from yesterday should be 3');
+const winConsecutive = storage.recordResult(20, true, 4, 4, false, 'win');
+assert.strictEqual(winConsecutive.streak, 4, 'Consecutive UTC daily win should increment streak to 4');
+assert.strictEqual(winConsecutive.bestStreak, 4, 'bestStreak should update to 4');
+assert.strictEqual(winConsecutive.played, 4, 'played should increment to 4');
+assert.strictEqual(storage.getStreak(), 4, 'getStreak() should return 4 after today win');
+console.log("  ✓ Consecutive UTC daily win incremented streak from 3 to 4");
+
+// 5. Daily win after missed UTC day(s) resets streak to 1 and preserves higher bestStreak
+console.log("\n[Test 5] Daily win after missed UTC days starts fresh streak at 1 and preserves bestStreak");
+localStorage.setItem('footy_v2_player_chain_test', JSON.stringify({
+    played: 7,
+    won: 6,
+    streak: 5,
+    bestStreak: 6,
+    lastPlayedDate: twoDaysAgoStr,
+    lastPuzzleNum: 18,
+    history: {
+        "18": { won: true, outcome: "win", score: 4, maxScore: 4, date: twoDaysAgoStr }
+    }
+}));
+assert.strictEqual(storage.getStreak(), 0, 'Expired streak (2 days ago) must return 0 from getStreak()');
+assert.strictEqual(storage.getStats().streak, 0, 'Expired streak (2 days ago) must return 0 from getStats().streak');
+assert.strictEqual(storage.getStats().bestStreak, 6, 'Historical bestStreak must remain 6');
+const winAfterGap = storage.recordResult(20, true, 4, 4, false, 'win');
+assert.strictEqual(winAfterGap.streak, 1, 'Win after missed UTC day must set streak to 1');
+assert.strictEqual(winAfterGap.bestStreak, 6, 'Win after missed UTC day must keep higher bestStreak unchanged');
+assert.strictEqual(winAfterGap.played, 8, 'played counter must increment to 8');
+assert.strictEqual(storage.getStreak(), 1, 'getStreak() must return 1 after fresh win');
+console.log("  ✓ Win after 2-day UTC gap set streak to 1 while preserving bestStreak=6 and played=8");
+
+// 6. Partial outcome preserves streak on consecutive UTC day, resets to 0 after missed UTC day
+console.log("\n[Test 6] Partial outcome preserves streak only on consecutive UTC day");
+localStorage.setItem('footy_v2_player_chain_test', JSON.stringify({
+    played: 4,
+    won: 4,
+    streak: 4,
+    bestStreak: 5,
+    lastPlayedDate: yesterdayStr,
+    lastPuzzleNum: 19,
+    history: {
+        "19": { won: true, outcome: "win", score: 4, maxScore: 4, date: yesterdayStr }
+    }
+}));
+const partialConsecutive = storage.recordResult(20, false, 3, 4, false, 'partial');
+assert.strictEqual(partialConsecutive.streak, 4, 'Partial on consecutive UTC day must preserve streak');
+assert.strictEqual(partialConsecutive.bestStreak, 5, 'bestStreak must remain intact');
+
+localStorage.setItem('footy_v2_player_chain_test', JSON.stringify({
+    played: 4,
+    won: 4,
+    streak: 4,
+    bestStreak: 5,
+    lastPlayedDate: threeDaysAgoStr,
+    lastPuzzleNum: 17,
+    history: {
+        "17": { won: true, outcome: "win", score: 4, maxScore: 4, date: threeDaysAgoStr }
+    }
+}));
+const partialAfterGap = storage.recordResult(20, false, 3, 4, false, 'partial');
+assert.strictEqual(partialAfterGap.streak, 0, 'Partial after missed UTC days must reset streak to 0');
+assert.strictEqual(partialAfterGap.bestStreak, 5, 'Partial after missed UTC days must preserve bestStreak');
+assert.strictEqual(storage.getStreak(), 0, 'getStreak() must be 0 after gap partial');
+console.log("  ✓ Partial outcome preserved streak on consecutive UTC day and reset to 0 after gap");
+
+// 7. Archive play isolation with existing expired/active streak and in-progress state
+console.log("\n[Test 7] Archive play does not mark today played, clear in-progress, or mutate daily stats");
+localStorage.setItem('footy_v2_player_chain_test', JSON.stringify({
+    played: 2,
+    won: 2,
+    streak: 2,
+    bestStreak: 4,
+    lastPlayedDate: twoDaysAgoStr,
+    lastPuzzleNum: 18,
+    history: {
+        "18": { won: true, outcome: "win", score: 4, maxScore: 4, date: twoDaysAgoStr }
+    }
+}));
+storage.saveInProgress(20, { step: 2, lives: 3 });
+const archiveRes = storage.recordResult(5, true, 4, 4, true, 'win');
+assert.strictEqual(archiveRes.streak, 0, 'recordResult for archive play should report active streak (0 when expired)');
+assert.strictEqual(archiveRes.played, 2, 'Archive play must not increment played');
+assert.strictEqual(archiveRes.bestStreak, 4, 'Archive play must preserve bestStreak');
+assert.strictEqual(storage.hasPlayedToday(), false, 'Archive play must not mark today as played');
+assert.strictEqual(storage.getTodayResult(), null, 'Archive play must not appear in getTodayResult()');
+assert.strictEqual(storage.getTodayStatus().status, 'in_progress', 'Archive play must preserve daily in_progress status');
+assert.deepStrictEqual(storage.getTodayStatus().state, { step: 2, lives: 3 }, 'Saved in-progress state must remain intact');
+console.log("  ✓ Archive play cleanly isolated from daily status, in-progress state, and daily stats");
+
 console.log("\n✅ ALL FOOTYSTORAGE TESTS PASSED SUCCESSFULLY!");
