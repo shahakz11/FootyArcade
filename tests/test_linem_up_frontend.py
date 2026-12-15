@@ -144,8 +144,12 @@ class TestLinemUpFrontend(unittest.TestCase):
         self.assertIn('fa-game-suggestions', html)
 
         # 15. No getTopMatch fallback to arbitrary player (rejects unlisted input)
+        #     and confirm-before-submit dropdown contract (no auto-submit in onSelect)
         self.assertNotIn('dropdown.getTopMatch', html)
-        self.assertIn('lastDropdownSelectTimestamp', html)
+        self.assertNotIn('lastDropdownSelectTimestamp', html)
+        self.assertNotIn('onSelect:', html)
+        self.assertIn('dropdown.getSelected()', html)
+        self.assertIn('FootyUI.normalizeStr', html)
 
         # 16. Formation-based tactical lines
         self.assertIn('getTacticalDepth', html)

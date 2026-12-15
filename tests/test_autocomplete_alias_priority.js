@@ -8,6 +8,7 @@ console.log("=== Testing Autocomplete Alias Priority & Bracket Suppression (Task
 function createMockElement(id, tagName = 'div') {
     const classes = new Set();
     const children = [];
+    const attrs = {};
     let text = '';
     const elementListeners = {};
     return {
@@ -47,18 +48,21 @@ function createMockElement(id, tagName = 'div') {
         scrollIntoView: () => {},
         appendChild: (child) => children.push(child),
         insertBefore: (child, ref) => children.unshift(child),
-        getAttribute: () => null,
-        setAttribute: () => {},
+        getAttribute: (name) => (name in attrs ? attrs[name] : null),
+        setAttribute: (name, val) => { attrs[name] = String(val); },
+        removeAttribute: (name) => { delete attrs[name]; },
         querySelector: (sel) => createMockElement('sub'),
         querySelectorAll: () => [],
         addEventListener: (evt, handler) => {
-            elementListeners[evt] = handler;
+            if (!elementListeners[evt]) elementListeners[evt] = [];
+            elementListeners[evt].push(handler);
         },
-        removeEventListener: (evt) => {
-            delete elementListeners[evt];
+        removeEventListener: (evt, handler) => {
+            if (!elementListeners[evt]) return;
+            elementListeners[evt] = handler ? elementListeners[evt].filter(h => h !== handler) : [];
         },
-        _trigger: (evt) => {
-            if (elementListeners[evt]) elementListeners[evt]();
+        _trigger: (evt, eventObj) => {
+            (elementListeners[evt] || []).forEach(h => h(eventObj));
         },
         firstElementChild: null
     };
@@ -248,6 +252,113 @@ async function runTests() {
     const firstRafinhaLabel = firstRafinhaRow.children.find(c => c.tagName === 'span' && !c.className.includes('fa-row-badge'));
     assert.strictEqual(firstRafinhaLabel.textContent, 'Rafinha (All)', "First result must be 'Rafinha (All)'");
     console.log("✓ 'Rafinha (All)' ranked #1 for exact query 'rafinha'");
+
+    // Test 4: Turkish character normalization (\u0131 and \u0130)
+    console.log("Test 4: Turkish character normalization for ASCII queries");
+    assert.strictEqual(FootyUI.normalizeStr('İlkay Gündoğan'), 'ilkay gundogan', 'Turkish dotted İ must normalize to i');
+    assert.strictEqual(FootyUI.normalizeStr('Burak Yılmaz'), 'burak yilmaz', 'Turkish dotless ı must normalize to i');
+    assert.strictEqual(FootyUI.normalizeStr('İrfan Can Kahveci'), 'irfan can kahveci', 'Turkish İ at start must normalize to i');
+
+    const turkishAndHomonymPlayers = [
+        {
+            Name: 'İlkay Gündoğan',
+            Nationality: 'Germany',
+            Position: 'Midfielder',
+            MarketValue: 25000000,
+            Aliases: ['Ilkay Gundogan']
+        },
+        {
+            Name: 'Burak Yılmaz',
+            Nationality: 'Turkey',
+            Position: 'Forward',
+            MarketValue: 10000000,
+            Aliases: ['Burak Yilmaz']
+        },
+        {
+            Name: 'Gabriel',
+            Nationality: 'Brazil',
+            Position: 'Defender',
+            MarketValue: 70000000,
+            Aliases: ['Gabriel Magalhães']
+        },
+        {
+            Name: 'Gabriel',
+            Nationality: 'Spain',
+            Position: 'Midfielder',
+            MarketValue: 15000000,
+            Aliases: ['Gabriel Veiga']
+        },
+        {
+            Name: 'Gabriel (All)',
+            Nationality: '',
+            Position: '',
+            MarketValue: 0,
+            Aliases: ['Gabriel']
+        }
+    ];
+
+    const extraInput = getMockElement('test-extra-input');
+    const extraList = getMockElement('test-extra-list');
+    let extraSelected = null;
+    new FootyUI.FootyDropdown({
+        inputId: 'test-extra-input',
+        listId: 'test-extra-list',
+        data: turkishAndHomonymPlayers,
+        labelFn: p => p.Name,
+        badgeFn: p => {
+            if (!p || (p.Name && /\(all\)$/i.test(p.Name))) return '';
+            return `${p.Nationality || ''}${p.Position ? ' · ' + p.Position : ''}`;
+        },
+        onSelect: p => { extraSelected = p; }
+    });
+
+    await typeAndSearch(extraInput, 'ilkay');
+    assert(extraList.children.length === 1, 'ASCII query "ilkay" should match İlkay Gündoğan');
+    assert.strictEqual(
+        extraList.children[0].children.find(c => c.tagName === 'span' && !c.className.includes('fa-row-badge')).textContent,
+        'İlkay Gündoğan'
+    );
+
+    await typeAndSearch(extraInput, 'yilmaz');
+    assert(extraList.children.length === 1, 'ASCII query "yilmaz" should match Burak Yılmaz');
+    assert.strictEqual(
+        extraList.children[0].children.find(c => c.tagName === 'span' && !c.className.includes('fa-row-badge')).textContent,
+        'Burak Yılmaz'
+    );
+    console.log("✓ Turkish dotless ı and dotted İ names match ASCII queries");
+
+    // Test 5: Homonym / aliased players retain nationality/position badges while (All) stays badge-free
+    console.log("Test 5: Homonym badges preserved for aliased players, suppressed for (All)");
+    await typeAndSearch(extraInput, 'gabriel');
+    assert.strictEqual(extraList.children.length, 3, 'Should render both homonyms and (All) entry');
+    const gabrielRows = extraList.children.map(row => ({
+        label: row.children.find(c => c.tagName === 'span' && !c.className.includes('fa-row-badge')).textContent,
+        badge: (row.children.find(c => c.className && c.className.includes('fa-row-badge')) || {}).textContent || ''
+    }));
+    const brazilGabriel = gabrielRows.find(r => r.badge === 'Brazil · Defender');
+    const spainGabriel = gabrielRows.find(r => r.badge === 'Spain · Midfielder');
+    const allGabriel = gabrielRows.find(r => r.label === 'Gabriel (All)');
+    assert(brazilGabriel, 'Aliased Gabriel (Brazil) must show nationality/position badge');
+    assert(spainGabriel, 'Aliased Gabriel (Spain) must show nationality/position badge');
+    assert(allGabriel && allGabriel.badge === '', 'Gabriel (All) must remain badge-free');
+    console.log("✓ Homonym players with Aliases display badges while (All) remains badge-free");
+
+    // Test 6: Tab closes dropdown without calling preventDefault() or selecting an item
+    console.log("Test 6: Tab key closes dropdown without hijacking focus or selecting");
+    extraSelected = null;
+    extraInput.value = 'gabriel';
+    let tabPrevented = false;
+    extraInput._trigger('keydown', {
+        key: 'Tab',
+        preventDefault: () => { tabPrevented = true; },
+        stopImmediatePropagation: () => { tabPrevented = true; }
+    });
+    assert.strictEqual(tabPrevented, false, 'Tab must NOT call preventDefault() or stopImmediatePropagation()');
+    assert.strictEqual(extraSelected, null, 'Tab must NOT select an item');
+    assert.strictEqual(extraInput.value, 'gabriel', 'Tab must NOT overwrite input value');
+    assert.strictEqual(extraList.classList.contains('hidden'), true, 'Tab must close the dropdown list');
+    assert.strictEqual(extraInput.getAttribute('aria-expanded'), 'false', 'Tab must set aria-expanded="false"');
+    console.log("✓ Tab closes dropdown without hijacking focus or auto-selecting");
 
     console.log("\n✅ All autocomplete alias priority & bracket suppression tests PASSED!");
 }

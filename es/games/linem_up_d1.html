@@ -792,7 +792,11 @@
 
         // Normalization helper
         function normStr(s) {
+            if (typeof FootyUI !== 'undefined' && typeof FootyUI.normalizeStr === 'function') {
+                return FootyUI.normalizeStr(s);
+            }
             return (s || '')
+                .replace(/[\u0131\u0130]/g, 'i')
                 .toLowerCase()
                 .normalize('NFD')
                 .replace(/[\u0300-\u036f]/g, '')
@@ -865,8 +869,6 @@
                 backInTimeContainerId: 'back-in-time-container'
             });
 
-            let lastDropdownSelectTimestamp = 0;
-
             // Autocomplete Dropdown (seed puzzle's hidden players for offline resilience)
             const playersData = (typeof ALL_PLAYERS !== 'undefined' && Array.isArray(ALL_PLAYERS)) ? [...ALL_PLAYERS] : [];
             if (typeof puzzleData !== 'undefined' && puzzleData) {
@@ -895,11 +897,7 @@
                     const pos = (typeof FootyI18n !== 'undefined' && FootyI18n.translatePosition) ? FootyI18n.translatePosition(p.Position || '') : (p.Position || '');
                     return `${nat}${pos ? ' · ' + pos : ''}`;
                 },
-                maxResults: 8,
-                onSelect:   (item) => {
-                    lastDropdownSelectTimestamp = Date.now();
-                    handleGuessSubmit(item);
-                }
+                maxResults: 8
             });
 
             // Submit Guess
@@ -910,12 +908,8 @@
             document.getElementById('guess-input').addEventListener('keydown', (e) => {
                 if (e.key === 'Enter') {
                     e.preventDefault();
-                    // Prevent duplicate submission if item was just picked from dropdown
-                    if (Date.now() - lastDropdownSelectTimestamp < 300) {
-                        return;
-                    }
                     const list = document.getElementById('autocomplete-list');
-                    if (list && !list.classList.contains('hidden') && dropdown && dropdown.getCurrentItems().length > 0) {
+                    if (list && !list.classList.contains('hidden') && dropdown) {
                         dropdown.selectHighlightedOrTop();
                         return;
                     }
@@ -1356,10 +1350,18 @@
             const playersData = (typeof ALL_PLAYERS !== 'undefined' && Array.isArray(ALL_PLAYERS)) ? ALL_PLAYERS : [];
             const normRaw = normStr(rawVal);
             let matchedPlayer = null;
+            const dropdownSelected = (dropdown && typeof dropdown.getSelected === 'function') ? dropdown.getSelected() : null;
 
             if (selectedPlayer && typeof selectedPlayer === 'object') {
                 matchedPlayer = selectedPlayer;
-            } else if (rawVal) {
+            } else if (dropdownSelected && typeof dropdownSelected === 'object') {
+                const selLabel = dropdownSelected.Name || dropdownSelected.name || '';
+                if (!rawVal || normStr(selLabel) === normRaw) {
+                    matchedPlayer = dropdownSelected;
+                }
+            }
+
+            if (!matchedPlayer && rawVal) {
                 matchedPlayer = playersData.find(p => {
                     const pNameNorm = normStr(p.Name || p.name || '');
                     if (pNameNorm && pNameNorm === normRaw) return true;
@@ -1406,7 +1408,7 @@
             // 1. Check if matches any missing player on Home OR Away
             const matchedMissing = allStarters.find(p => {
                 if (!p.is_hidden || foundPlayerIds.has(p.player_id)) return false;
-                if (p.player_id === matchedPlayer.player_id || p.player_id === matchedPlayer.id) return true;
+                if (p.player_id != null && (p.player_id === matchedPlayer.player_id || p.player_id === matchedPlayer.id)) return true;
                 if (FootyUI.isPlayerMatch && FootyUI.isPlayerMatch(guessName, p.player_name)) return true;
                 const pNorm = normStr(p.autocomplete_name || p.player_name);
                 const pWords = pNorm.split(/\s+/);
