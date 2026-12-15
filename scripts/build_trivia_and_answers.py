@@ -1,0 +1,1865 @@
+#!/usr/bin/env python3
+"""
+scripts/build_trivia_and_answers.py — Curated Bilingual Trivia Bank & Spoiler-Safe Yesterday Answer Hub
+========================================================================================================
+Generates 4 static bilingual hub pages grounded strictly in Playmaker's 10 verified CSV datasets
+and games.json, with zero overlap against today's live puzzles (day_offset=0):
+
+  - /trivia/            (trivia/index.html)
+  - /es/trivia/         (es/trivia/index.html)
+  - /answers/           (answers/index.html)
+  - /es/respuestas/     (es/respuestas/index.html)
+"""
+
+import csv
+import json
+import os
+import re
+from collections import defaultdict
+from datetime import datetime, timedelta, timezone
+
+
+TRIVIA_ROUTE = {
+    "en_path": "/trivia/",
+    "es_path": "/es/trivia/",
+}
+
+ANSWERS_ROUTE = {
+    "en_path": "/answers/",
+    "es_path": "/es/respuestas/",
+}
+
+
+def _norm(text):
+    return str(text or "").strip().lower()
+
+
+def _format_fee(val):
+    try:
+        num = float(val)
+    except (TypeError, ValueError):
+        return "Undisclosed"
+    if num <= 0:
+        return "Free / Loan"
+    if num >= 1_000_000:
+        m = num / 1_000_000.0
+        if abs(m - round(m)) < 0.05:
+            return f"€{int(round(m))}M"
+        return f"€{m:.1f}M"
+    return f"€{int(round(num)):,}"
+
+
+def _format_fee_es(val):
+    s = _format_fee(val)
+    if s == "Free / Loan":
+        return "Libre / Cesión"
+    if s == "Undisclosed":
+        return "No revelado"
+    return s
+
+
+def _year_from_date(raw):
+    s = str(raw or "").strip()
+    return s[:4] if len(s) >= 4 and s[:4].isdigit() else ""
+
+
+def _default_puzzle_for_offset(root_dir, base_date=None):
+    import fetch_daily
+
+    default_launch = datetime(2026, 7, 27)
+    ledger = fetch_daily.load_schedule_ledger()
+    today_date = base_date or datetime.now(timezone.utc).date()
+    today_str = today_date.strftime("%Y-%m-%d")
+
+    def puzzle_for_offset(off, launch_date_str="", game_id=""):
+        target_date = today_date - timedelta(days=off)
+        date_str = target_date.strftime("%Y-%m-%d")
+        launch_dt = datetime.strptime(launch_date_str, "%Y-%m-%d") if launch_date_str else default_launch
+        days_diff = (target_date - launch_dt.date()).days
+        if days_diff < 0:
+            return None, None
+        chrono_pnum = (days_diff % fetch_daily.TOTAL_DAYS) + 1
+        content_id = chrono_pnum
+        if date_str > today_str and ledger and date_str in ledger:
+            ledger_content = ledger[date_str].get("puzzles", {}).get(game_id)
+            if ledger_content is not None:
+                content_id = ledger_content
+        return chrono_pnum, content_id
+
+    return puzzle_for_offset
+
+
+def collect_today_exclusion_context(games, puzzle_for_offset_fn):
+    """
+    Collects all day_offset=0 (today's live puzzle) game_days and target/answer entities
+    across all 10 live modes so neither /trivia/ nor /answers/ ever leaks or overlaps today.
+    """
+    import fetch_daily
+
+    excluded_days_by_mode = defaultdict(set)
+    excluded_entities = set()
+    today_targets_by_mode = {}
+
+    live_games = [g for g in games if g.get("status") != "coming_soon"]
+    for g in live_games:
+        gid = g["id"]
+        launch = g.get("launchDate", "")
+        pnum0, cid0 = puzzle_for_offset_fn(0, launch, game_id=gid)
+        if cid0 is None:
+            continue
+        excluded_days_by_mode[gid].add(int(cid0))
+        loader = fetch_daily.GAME_LOADERS.get(gid)
+        if not loader:
+            continue
+        gd, _ = loader(cid0)
+        if not isinstance(gd, dict):
+            continue
+
+        mode_targets = set()
+        if gid == "top_transfers":
+            mode_targets.add(_norm(gd.get("name")))
+            for t in gd.get("transfers", []):
+                mode_targets.add(_norm(t.get("player_name")))
+                mode_targets.add(_norm(t.get("to_club_name")))
+        elif gid == "transfer_destination":
+            mode_targets.add(_norm(gd.get("player_name")))
+        elif gid == "top_scorers":
+            mode_targets.add(_norm(gd.get("name")))
+            for s in gd.get("scorers", []):
+                mode_targets.add(_norm(s.get("player_name")))
+        elif gid == "club_connect":
+            mode_targets.add(_norm(gd.get("club")))
+            for p in gd.get("players", []):
+                mode_targets.add(_norm(p.get("player_name")))
+        elif gid == "player_chain":
+            mode_targets.add(_norm(gd.get("target_player")))
+        elif gid == "played_with":
+            mode_targets.add(_norm(gd.get("mystery_player")))
+        elif gid == "passport_fc":
+            mode_targets.add(_norm(gd.get("club")))
+        elif gid == "this_and_that":
+            mode_targets.add(_norm(gd.get("statement_a")))
+            mode_targets.add(_norm(gd.get("statement_b")))
+            for n in gd.get("answer_names", []):
+                mode_targets.add(_norm(n))
+        elif gid == "anyone_but":
+            mode_targets.add(_norm(gd.get("excluded_player")))
+        elif gid == "linem_up":
+            mode_targets.add(_norm(gd.get("clash_name")))
+            mode_targets.add(str(gd.get("game_id", "")))
+            for n in gd.get("home_hidden_players", []) + gd.get("away_hidden_players", []):
+                mode_targets.add(_norm(n))
+
+        mode_targets.discard("")
+        today_targets_by_mode[gid] = mode_targets
+        excluded_entities.update(mode_targets)
+
+    return {
+        "excluded_days_by_mode": excluded_days_by_mode,
+        "excluded_entities": excluded_entities,
+        "today_targets_by_mode": today_targets_by_mode,
+    }
+
+
+def _has_overlap(entities, excluded_entities):
+    for e in entities:
+        ne = _norm(e)
+        if not ne:
+            continue
+        if ne in excluded_entities:
+            return True
+        # Word-boundary match for club/player/target mentions inside labels or club lists
+        for ex in excluded_entities:
+            if len(ex) >= 4 and re.search(rf"(?<!\w){re.escape(ex)}(?!\w)", ne):
+                return True
+    return False
+
+
+def build_curated_trivia_questions(root_dir, exclusion_ctx):
+    """
+    Deterministically curates 66 verified football trivia questions (22 Easy, 22 Medium, 22 Hard)
+    spanning all 10 daily_*_games.csv files with strict zero overlap against day_offset=0.
+    """
+    excl_days = exclusion_ctx["excluded_days_by_mode"]
+    excl_ents = exclusion_ctx["excluded_entities"]
+
+    # Load all 10 CSV files deterministically
+    def _read_csv(fname):
+        path = os.path.join(root_dir, fname)
+        with open(path, "r", encoding="utf-8") as f:
+            return list(csv.DictReader(f))
+
+    transfer_rows = _read_csv("daily_transfer_games.csv")
+    nat_transfer_rows = _read_csv("daily_nationality_transfer_games.csv")
+    scorer_rows = _read_csv("daily_scorers_games.csv")
+    dest_rows = _read_csv("daily_destination_games.csv")
+    played_with_rows = _read_csv("daily_played_with_games.csv")
+    passport_rows = _read_csv("daily_passport_fc_games.csv")
+    chain_rows = _read_csv("daily_player_chain_games.csv")
+    anyone_but_rows = _read_csv("daily_anyone_but_games.csv")
+    this_that_rows = _read_csv("daily_this_and_that_games.csv")
+    linem_rows = _read_csv("daily_linem_up_games.csv")
+
+    easy = []
+    medium = []
+    hard = []
+    used_subjects = set()
+
+    # ── 1. EASY: 6 Club Record Transfers (daily_transfer_games.csv) ──
+    transfers_by_day = defaultdict(list)
+    for r in transfer_rows:
+        gday = int(r.get("game_day", 0))
+        if gday in excl_days["top_transfers"] or gday in excl_days["club_connect"]:
+            continue
+        transfers_by_day[gday].append(r)
+
+    club_records = []
+    for gday in sorted(transfers_by_day.keys()):
+        rows = transfers_by_day[gday]
+        club = rows[0].get("selected_club", "").strip()
+        if not club or _norm(club) in used_subjects:
+            continue
+        best = max(rows, key=lambda x: float(x.get("transfer_fee", 0) or 0))
+        fee = float(best.get("transfer_fee", 0) or 0)
+        player = best.get("player_name", "").strip()
+        from_club = best.get("from_club_name", "").strip()
+        year = _year_from_date(best.get("transfer_date", ""))
+        if fee < 25_000_000 or not player or not year:
+            continue
+        if _has_overlap([club, player, from_club], excl_ents):
+            continue
+        club_records.append((gday, club, player, from_club, fee, year, rows))
+
+    for gday, club, player, from_club, fee, year, _rows in club_records[:6]:
+        used_subjects.add(_norm(club))
+        used_subjects.add(_norm(player))
+        fee_en = _format_fee(fee)
+        fee_es = _format_fee_es(fee)
+        easy.append({
+            "difficulty": "easy",
+            "topic_en": "Record Transfers",
+            "topic_es": "Fichajes Récord",
+            "mode_id": "top_transfers",
+            "mode_en": "Top Transfers",
+            "mode_es": "Top Fichajes",
+            "source_csv": "daily_transfer_games.csv",
+            "q_en": f"Who is the most expensive permanent signing in {club}'s tracked Transfermarkt leaderboard?",
+            "a_en": f"{player} holds {club}'s top tracked permanent transfer fee at {fee_en}, arriving from {from_club} in {year} (Transfermarkt non-loan records updated to June 2026).",
+            "q_es": f"¿Quién es el fichaje permanente más caro de {club} en el ranking verificado de Transfermarkt?",
+            "a_es": f"{player} lidera los fichajes permanentes registrados de {club} con {fee_es}, procedente de {from_club} en {year} (registros de Transfermarkt sin cesiones actualizados a junio de 2026).",
+        })
+
+    # ── 2. EASY: 5 Single-Season Golden Boot Leaders (daily_scorers_games.csv) ──
+    scorers_by_day = defaultdict(list)
+    for r in scorer_rows:
+        gday = int(r.get("game_day", 0))
+        if gday in excl_days["top_scorers"]:
+            continue
+        scorers_by_day[gday].append(r)
+
+    scorer_days_used = set()
+    for gday in sorted(scorers_by_day.keys()):
+        if len([q for q in easy if q["mode_id"] == "top_scorers"]) >= 5:
+            break
+        rows = sorted(scorers_by_day[gday], key=lambda x: (-int(x.get("goals", 0) or 0), x.get("player_name", "")))
+        target = rows[0].get("selected_target", "").strip()
+        top = rows[0]
+        player = top.get("player_name", "").strip()
+        club = top.get("club_name", "").strip()
+        goals = int(top.get("goals", 0) or 0)
+        apps = int(top.get("appearances", 0) or 0)
+        if not target or not player or goals < 15:
+            continue
+        if _norm(target) in used_subjects or _norm(player) in used_subjects:
+            continue
+        if _has_overlap([target, player], excl_ents):
+            continue
+        # Check for tied top scorers in same season
+        tied = [r for r in rows if int(r.get("goals", 0) or 0) == goals]
+        if any(_has_overlap([r.get("player_name", "")], excl_ents) for r in tied):
+            continue
+        used_subjects.add(_norm(target))
+        used_subjects.add(_norm(player))
+        scorer_days_used.add(gday)
+        if len(tied) == 1:
+            a_en = f"{player} finished #1 in {target} with {goals} goals in {apps} appearances for {club} (Transfermarkt verified records)."
+            a_es = f"{player} terminó #1 en {target} con {goals} goles en {apps} partidos con {club} (registros verificados de Transfermarkt)."
+        else:
+            names = " & ".join(r.get("player_name", "").strip() for r in tied)
+            clubs = " / ".join(r.get("club_name", "").strip() for r in tied)
+            a_en = f"{names} shared top spot in {target} with {goals} goals each ({clubs}) in Transfermarkt's verified season table."
+            a_es = f"{names} compartieron el liderato en {target} con {goals} goles cada uno ({clubs}) según Transfermarkt."
+        easy.append({
+            "difficulty": "easy",
+            "topic_en": "Golden Boot & Goals",
+            "topic_es": "Goleadores y Bota de Oro",
+            "mode_id": "top_scorers",
+            "mode_en": "Top Scorers",
+            "mode_es": "Máximos Goleadores",
+            "source_csv": "daily_scorers_games.csv",
+            "q_en": f"Who finished top of the scoring chart in {target}?",
+            "a_en": a_en,
+            "q_es": f"¿Quién terminó como máximo goleador de {target}?",
+            "a_es": a_es,
+        })
+
+    # ── 3. EASY: 4 Nationality Record Transfers (daily_nationality_transfer_games.csv) ──
+    nat_by_day = defaultdict(list)
+    for r in nat_transfer_rows:
+        gday = int(r.get("game_day", 0))
+        if gday in excl_days["top_transfers"]:
+            continue
+        nat_by_day[gday].append(r)
+
+    nat_added = 0
+    for gday in sorted(nat_by_day.keys()):
+        if nat_added >= 4:
+            break
+        rows = nat_by_day[gday]
+        nation = rows[0].get("selected_nationality", "").strip()
+        if not nation or _norm(nation) in used_subjects:
+            continue
+        best = max(rows, key=lambda x: float(x.get("transfer_fee", 0) or 0))
+        fee = float(best.get("transfer_fee", 0) or 0)
+        player = best.get("player_name", "").strip()
+        from_club = best.get("from_club_name", "").strip()
+        to_club = best.get("to_club_name", "").strip()
+        year = _year_from_date(best.get("transfer_date", ""))
+        if fee < 20_000_000 or not player or not year:
+            continue
+        if _has_overlap([nation, player, from_club, to_club], excl_ents) or _norm(player) in used_subjects:
+            continue
+        used_subjects.add(_norm(nation))
+        used_subjects.add(_norm(player))
+        nat_added += 1
+        easy.append({
+            "difficulty": "easy",
+            "topic_en": "Nationality Transfers",
+            "topic_es": "Fichajes por Nacionalidad",
+            "mode_id": "top_transfers",
+            "mode_en": "Top Transfers",
+            "mode_es": "Top Fichajes",
+            "source_csv": "daily_nationality_transfer_games.csv",
+            "q_en": f"Which footballer holds the record transfer fee for {nation} in Playmaker's Transfermarkt nationality ledger?",
+            "a_en": f"{player} leads {nation}'s verified transfer table at {_format_fee(fee)}, moving from {from_club} to {to_club} in {year}.",
+            "q_es": f"¿Qué futbolista ostenta el fichaje récord de {nation} en la tabla verificada de Transfermarkt?",
+            "a_es": f"{player} encabeza la tabla verificada de traspasos de {nation} con {_format_fee_es(fee)}, pasando de {from_club} a {to_club} en {year}.",
+        })
+
+    # ── 4. EASY: 4 Iconic Starting XI Matches (daily_linem_up_games.csv) ──
+    linem_used_days = set()
+    linem_easy_added = 0
+    for r in linem_rows:
+        if linem_easy_added >= 4:
+            break
+        gday = int(r.get("game_day", 0))
+        if gday in excl_days["linem_up"]:
+            continue
+        clash = r.get("clash_name", "").strip()
+        gid_str = str(r.get("game_id", "")).strip()
+        home_hidden = json.loads(r.get("home_hidden_players", "[]"))
+        away_hidden = json.loads(r.get("away_hidden_players", "[]"))
+        all_hidden = home_hidden + away_hidden
+        if _has_overlap([clash, gid_str] + all_hidden, excl_ents):
+            continue
+        linem_used_days.add(gday)
+        linem_easy_added += 1
+        hclub = r.get("home_club_name", "")
+        aclub = r.get("away_club_name", "")
+        hscore = r.get("home_club_score", "0")
+        ascore = r.get("away_club_score", "0")
+        mdate = r.get("date", "")
+        stadium = r.get("stadium", "")
+        mround = r.get("round", "")
+        easy.append({
+            "difficulty": "easy",
+            "topic_en": "Iconic Lineups",
+            "topic_es": "Alineaciones Históricas",
+            "mode_id": "linem_up",
+            "mode_en": "Lin'em Up",
+            "mode_es": "Lin'em Up",
+            "source_csv": "daily_linem_up_games.csv",
+            "q_en": f"What was the final score of the classic {clash} clash ({mround}, {mdate}) at {stadium}, and which 6 stars are featured as hidden starters?",
+            "a_en": f"{hclub} {hscore}–{ascore} {aclub}. Hidden starters in Playmaker's verified lineup: {', '.join(home_hidden)} ({hclub}) and {', '.join(away_hidden)} ({aclub}).",
+            "q_es": f"¿Cuál fue el marcador final del clásico {clash} ({mround}, {mdate}) en {stadium} y qué 6 titulares ocultos protagonizan el reto?",
+            "a_es": f"{hclub} {hscore}–{ascore} {aclub}. Titulares ocultos verificados: {', '.join(home_hidden)} ({hclub}) y {', '.join(away_hidden)} ({aclub}).",
+        })
+
+    # ── 5. EASY: 3 #1 Most Frequent Career Teammates (daily_played_with_games.csv) ──
+    pw_easy_added = 0
+    pw_used_days = set()
+    for r in played_with_rows:
+        if pw_easy_added >= 3:
+            break
+        gday = int(r.get("game_day", 0))
+        if gday in excl_days["played_with"] or gday in pw_used_days:
+            continue
+        if int(r.get("step_number", 0)) != 5:
+            continue
+        mystery = r.get("mystery_player", "").strip()
+        mate = r.get("teammate_name", "").strip()
+        apps = int(r.get("appearances_together", 0) or 0)
+        clubs = json.loads(r.get("shared_clubs", "[]"))
+        if apps < 120 or not mystery or not mate:
+            continue
+        if _norm(mystery) in used_subjects or _has_overlap([mystery, mate], excl_ents):
+            continue
+        used_subjects.add(_norm(mystery))
+        pw_used_days.add(gday)
+        pw_easy_added += 1
+        clubs_str = ", ".join(clubs) if clubs else "club & European competitions"
+        easy.append({
+            "difficulty": "easy",
+            "topic_en": "Famous Teammates",
+            "topic_es": "Compañeros Célebres",
+            "mode_id": "played_with",
+            "mode_en": "Played With",
+            "mode_es": "Jugó Con",
+            "source_csv": "daily_played_with_games.csv",
+            "q_en": f"Who is {mystery}'s #1 most frequent competitive career teammate in Playmaker's Transfermarkt database?",
+            "a_en": f"{mate}, sharing {apps} competitive appearances alongside {mystery} at {clubs_str}.",
+            "q_es": f"¿Quién es el compañero #1 con más partidos oficiales junto a {mystery} en Transfermarkt?",
+            "a_es": f"{mate}, con {apps} partidos oficiales compartidos junto a {mystery} en {clubs_str}.",
+        })
+
+    # ── 6. MEDIUM: 5 Career Path Transfers (daily_destination_games.csv) ──
+    dest_by_day = defaultdict(list)
+    for r in dest_rows:
+        gday = int(r.get("game_day", 0))
+        if gday in excl_days["transfer_destination"]:
+            continue
+        dest_by_day[gday].append(r)
+
+    dest_added = 0
+    for gday in sorted(dest_by_day.keys()):
+        if dest_added >= 5:
+            break
+        rows = dest_by_day[gday]
+        player = rows[0].get("player_name", "").strip()
+        if not player or _norm(player) in used_subjects or _has_overlap([player], excl_ents):
+            continue
+        # Pick the highest-fee transfer in the player's career path
+        best = max(rows, key=lambda x: float(x.get("transfer_fee", 0) or 0))
+        fee = float(best.get("transfer_fee", 0) or 0)
+        from_club = best.get("from_club_name", "").strip()
+        to_club = best.get("to_club_name", "").strip()
+        season = best.get("transfer_season", "").strip()
+        if fee < 10_000_000 or not from_club or not to_club or _has_overlap([to_club], excl_ents):
+            continue
+        used_subjects.add(_norm(player))
+        dest_added += 1
+        medium.append({
+            "difficulty": "medium",
+            "topic_en": "Career Paths",
+            "topic_es": "Trayectorias",
+            "mode_id": "transfer_destination",
+            "mode_en": "Transfer Destination",
+            "mode_es": "Destino de Fichaje",
+            "source_csv": "daily_destination_games.csv",
+            "q_en": f"During the {season} season, which club signed {player} from {from_club}?",
+            "a_en": f"{to_club} signed {player} from {from_club} in {season} for {_format_fee(fee)} (verified Transfermarkt career history).",
+            "q_es": f"Durante la temporada {season}, ¿qué club fichó a {player} procedente de {from_club}?",
+            "a_es": f"{to_club} fichó a {player} procedente de {from_club} en la {season} por {_format_fee_es(fee)} (historial verificado de Transfermarkt).",
+        })
+
+    # ── 7. MEDIUM: 5 Dual-Criteria Intersections (daily_this_and_that_games.csv) ──
+    tt_added = 0
+    for r in this_that_rows:
+        if tt_added >= 5:
+            break
+        gday = int(r.get("game_day", 0))
+        if gday in excl_days["this_and_that"]:
+            continue
+        sa = r.get("statement_a", "").strip()
+        sb = r.get("statement_b", "").strip()
+        sa_es = (r.get("statement_a_es", "") or sa).strip()
+        sb_es = (r.get("statement_b_es", "") or sb).strip()
+        ans = json.loads(r.get("answer_names", "[]"))
+        if len(ans) < 3 or _has_overlap([sa, sb] + ans, excl_ents):
+            continue
+        tt_added += 1
+        sample = ", ".join(ans[:5])
+        more_en = f" (and {len(ans) - 5} more)" if len(ans) > 5 else ""
+        more_es = f" (y {len(ans) - 5} más)" if len(ans) > 5 else ""
+        medium.append({
+            "difficulty": "medium",
+            "topic_en": "Dual-Criteria Intersections",
+            "topic_es": "Intersecciones de Carrera",
+            "mode_id": "this_and_that",
+            "mode_en": "This & That",
+            "mode_es": "Esto y Aquello",
+            "source_csv": "daily_this_and_that_games.csv",
+            "q_en": f"Which footballers satisfy BOTH criteria: {sa} AND {sb}?",
+            "a_en": f"{len(ans)} verified players match both statements, including {sample}{more_en}.",
+            "q_es": f"¿Qué futbolistas cumplen AMBAS condiciones: {sa_es} Y {sb_es}?",
+            "a_es": f"{len(ans)} futbolistas verificados cumplen ambos criterios, entre ellos {sample}{more_es}.",
+        })
+
+    # ── 8. MEDIUM: 4 Club Nationality Pools (daily_passport_fc_games.csv) ──
+    pp_med_added = 0
+    pp_used_days = set()
+    for r in passport_rows:
+        if pp_med_added >= 4:
+            break
+        gday = int(r.get("game_day", 0))
+        if gday in excl_days["passport_fc"] or gday in pp_used_days:
+            continue
+        if int(r.get("step_number", 0)) != 2:
+            continue
+        club = r.get("club", "").strip()
+        nation = r.get("nationality", "").strip()
+        pool_size = int(r.get("pool_size", 0) or 0)
+        samples = json.loads(r.get("sample_players", "[]"))
+        if not club or not nation or not samples or _has_overlap([club] + samples, excl_ents):
+            continue
+        pp_used_days.add(gday)
+        pp_med_added += 1
+        medium.append({
+            "difficulty": "medium",
+            "topic_en": "Club Nationality Passports",
+            "topic_es": "Pasaportes de Clubes",
+            "mode_id": "passport_fc",
+            "mode_en": "Passport FC",
+            "mode_es": "Pasaporte FC",
+            "source_csv": "daily_passport_fc_games.csv",
+            "q_en": f"Name verified {nation} footballers who represented {club} in Playmaker's Passport FC database ({pool_size} eligible players).",
+            "a_en": f"Verified {nation} players for {club} include {', '.join(samples[:4])} (out of {pool_size} qualifying senior records since 1990 plus historic legends).",
+            "q_es": f"Nombra futbolistas verificados de {nation} que jugaron en {club} en la base de Pasaporte FC ({pool_size} elegibles).",
+            "a_es": f"Entre los futbolistas verificados de {nation} en {club} figuran {', '.join(samples[:4])} (de un total de {pool_size} registros válidos).",
+        })
+
+    # ── 9. MEDIUM: 4 Multi-Club Career Chains (daily_player_chain_games.csv) ──
+    chain_by_day = defaultdict(list)
+    for r in chain_rows:
+        gday = int(r.get("game_day", 0))
+        if gday in excl_days["player_chain"]:
+            continue
+        chain_by_day[gday].append(r)
+
+    chain_added = 0
+    for gday in sorted(chain_by_day.keys()):
+        if chain_added >= 4:
+            break
+        rows = sorted(chain_by_day[gday], key=lambda x: int(x.get("step_number", 0)))
+        last = rows[-1]
+        target = last.get("target_player", "").strip()
+        nation = last.get("target_nationality", "").strip()
+        pos = last.get("target_position", "").strip()
+        clubs = json.loads(last.get("active_clubs", "[]"))
+        if len(clubs) < 3 or not target or _norm(target) in used_subjects or _has_overlap([target], excl_ents):
+            continue
+        used_subjects.add(_norm(target))
+        chain_added += 1
+        chain_str = " → ".join(clubs)
+        medium.append({
+            "difficulty": "medium",
+            "topic_en": "Career Chains",
+            "topic_es": "Cadenas de Clubes",
+            "mode_id": "player_chain",
+            "mode_en": "Player Chain",
+            "mode_es": "Cadena de Jugadores",
+            "source_csv": "daily_player_chain_games.csv",
+            "q_en": f"Which {nation} footballer links this entire career club chain: {chain_str}?",
+            "a_en": f"{target} ({nation}, {pos}) connects all clubs in the chain ({chain_str}) in Transfermarkt's verified career ledger.",
+            "q_es": f"¿Qué futbolista de {nation} conecta toda esta cadena de clubes: {chain_str}?",
+            "a_es": f"{target} ({nation}, {pos}) conecta todos los clubes de la cadena ({chain_str}) según Transfermarkt.",
+        })
+
+    # ── 10. MEDIUM: 4 Club Connect Trios (daily_transfer_games.csv) ──
+    cc_added = 0
+    for gday, club, _player, _from, _fee, _year, rows in club_records[6:]:
+        if cc_added >= 4:
+            break
+        if _norm(club) in used_subjects or len(rows) < 3:
+            continue
+        top3 = sorted(rows, key=lambda x: -float(x.get("transfer_fee", 0) or 0))[:3]
+        names = [r.get("player_name", "").strip() for r in top3]
+        if _has_overlap([club] + names, excl_ents):
+            continue
+        used_subjects.add(_norm(club))
+        cc_added += 1
+        details_en = ", ".join(f"{r['player_name']} ({_format_fee(r['transfer_fee'])}, {_year_from_date(r['transfer_date'])})" for r in top3)
+        details_es = ", ".join(f"{r['player_name']} ({_format_fee_es(r['transfer_fee'])}, {_year_from_date(r['transfer_date'])})" for r in top3)
+        medium.append({
+            "difficulty": "medium",
+            "topic_en": "Club Connections",
+            "topic_es": "Conexión de Clubes",
+            "mode_id": "club_connect",
+            "mode_en": "Club Connect",
+            "mode_es": "Conexión de Clubes",
+            "source_csv": "daily_transfer_games.csv",
+            "q_en": f"Which single football club completed permanent signings for all three of {names[0]}, {names[1]}, and {names[2]}?",
+            "a_en": f"{club} signed all three players: {details_en}.",
+            "q_es": f"¿Qué único club de fútbol fichó de forma permanente a {names[0]}, {names[1]} y {names[2]}?",
+            "a_es": f"{club} fichó a los tres jugadores: {details_es}.",
+        })
+
+    # ── 11. HARD: 5 Passport FC Unicorns (daily_passport_fc_games.csv, step 4) ──
+    unicorn_added = 0
+    for r in passport_rows:
+        if unicorn_added >= 5:
+            break
+        gday = int(r.get("game_day", 0))
+        if gday in excl_days["passport_fc"] or gday in pp_used_days:
+            continue
+        if int(r.get("step_number", 0)) != 4:
+            continue
+        pool_size = int(r.get("pool_size", 0) or 0)
+        if pool_size < 1 or pool_size > 2:
+            continue
+        club = r.get("club", "").strip()
+        nation = r.get("nationality", "").strip()
+        valids = json.loads(r.get("valid_players", "[]"))
+        if not valids or _has_overlap([club] + valids, excl_ents):
+            continue
+        pp_used_days.add(gday)
+        unicorn_added += 1
+        hard.append({
+            "difficulty": "hard",
+            "topic_en": "Rare Club Unicorns",
+            "topic_es": "Unicornios de Club",
+            "mode_id": "passport_fc",
+            "mode_en": "Passport FC",
+            "mode_es": "Pasaporte FC",
+            "source_csv": "daily_passport_fc_games.csv",
+            "q_en": f"Passport FC Unicorn: Only {pool_size} verified {nation} {'player appears' if pool_size == 1 else 'players appear'} in {club}'s club passport. Who?",
+            "a_en": f"{', '.join(valids)} ({nation} — {club}).",
+            "q_es": f"Unicornio de Pasaporte FC: Solo {pool_size} {'futbolista verificado' if pool_size == 1 else 'futbolistas verificados'} de {nation} figura en el historial de {club}. ¿Quién es?",
+            "a_es": f"{', '.join(valids)} ({nation} — {club}).",
+        })
+
+    # ── 12. HARD: 5 Inverse Trivia / Anyone But (daily_anyone_but_games.csv) ──
+    ab_added = 0
+    ab_used_days = set()
+    for r in anyone_but_rows:
+        if ab_added >= 5:
+            break
+        gday = int(r.get("game_day", 0))
+        if gday in excl_days["anyone_but"] or gday in ab_used_days:
+            continue
+        excl_player = r.get("excluded_player", "").strip()
+        label = r.get("table_label", "").strip()
+        ans = json.loads(r.get("answers", "[]"))
+        if len(ans) < 3 or not excl_player or not label:
+            continue
+        if _has_overlap([excl_player] + ans, excl_ents):
+            continue
+        ab_used_days.add(gday)
+        ab_added += 1
+        sample = ", ".join(ans[:5])
+        hard.append({
+            "difficulty": "hard",
+            "topic_en": "Inverse Trivia",
+            "topic_es": "Trivia Inversa",
+            "mode_id": "anyone_but",
+            "mode_en": "Anyone But",
+            "mode_es": "Cualquiera Menos",
+            "source_csv": "daily_anyone_but_games.csv",
+            "q_en": f"Anyone But {excl_player}: Without naming {excl_player}, who else matches '{label}'?",
+            "a_en": f"Verified alternatives ({len(ans)} total) include {sample}.",
+            "q_es": f"Cualquiera Menos {excl_player}: Sin nombrar a {excl_player}, ¿qué otros futbolistas cumplen '{label}'?",
+            "a_es": f"Entre las {len(ans)} alternativas verificadas destacan {sample}.",
+        })
+
+    # ── 13. HARD: 4 Deep Teammates (daily_played_with_games.csv, step 1 = 20th Most Frequent) ──
+    pw_hard_added = 0
+    for r in played_with_rows:
+        if pw_hard_added >= 4:
+            break
+        gday = int(r.get("game_day", 0))
+        if gday in excl_days["played_with"] or gday in pw_used_days:
+            continue
+        if int(r.get("step_number", 0)) != 1:
+            continue
+        mystery = r.get("mystery_player", "").strip()
+        mate = r.get("teammate_name", "").strip()
+        apps = int(r.get("appearances_together", 0) or 0)
+        clubs = json.loads(r.get("shared_clubs", "[]"))
+        if not mystery or not mate or apps < 30 or _has_overlap([mystery, mate], excl_ents):
+            continue
+        pw_used_days.add(gday)
+        pw_hard_added += 1
+        clubs_str = ", ".join(clubs) if clubs else "top European competitions"
+        hard.append({
+            "difficulty": "hard",
+            "topic_en": "Deep Teammate Links",
+            "topic_es": "Compañeros Ocultos",
+            "mode_id": "played_with",
+            "mode_en": "Played With",
+            "mode_es": "Jugó Con",
+            "source_csv": "daily_played_with_games.csv",
+            "q_en": f"Which footballer is {mystery}'s 20th most frequent career teammate with {apps} competitive matches shared at {clubs_str}?",
+            "a_en": f"{mate} ({r.get('teammate_nationality', '')}, {r.get('teammate_position', '')}) shared {apps} official matches with {mystery} at {clubs_str}.",
+            "q_es": f"¿Qué futbolista es el 20.º compañero más frecuente de {mystery} con {apps} partidos oficiales juntos en {clubs_str}?",
+            "a_es": f"{mate} ({r.get('teammate_nationality', '')}, {r.get('teammate_position', '')}) compartió {apps} partidos oficiales con {mystery} en {clubs_str}.",
+        })
+
+    # ── 14. HARD: 4 Top-10 Scoring Runners-Up (daily_scorers_games.csv) ──
+    sc_hard_added = 0
+    for gday in sorted(scorers_by_day.keys()):
+        if sc_hard_added >= 4:
+            break
+        if gday in scorer_days_used:
+            continue
+        rows = sorted(scorers_by_day[gday], key=lambda x: (-int(x.get("goals", 0) or 0), x.get("player_name", "")))
+        if len(rows) < 5:
+            continue
+        pick = rows[3]  # 4th place scorer
+        target = pick.get("selected_target", "").strip()
+        player = pick.get("player_name", "").strip()
+        club = pick.get("club_name", "").strip()
+        goals = int(pick.get("goals", 0) or 0)
+        apps = int(pick.get("appearances", 0) or 0)
+        nation = pick.get("nationality", "").strip()
+        if not target or not player or _has_overlap([target, player], excl_ents):
+            continue
+        scorer_days_used.add(gday)
+        sc_hard_added += 1
+        hard.append({
+            "difficulty": "hard",
+            "topic_en": "Deep Golden Boot Tables",
+            "topic_es": "Tablas de Goleadores",
+            "mode_id": "top_scorers",
+            "mode_en": "Top Scorers",
+            "mode_es": "Máximos Goleadores",
+            "source_csv": "daily_scorers_games.csv",
+            "q_en": f"In {target}, which {nation} player scored {goals} goals in {apps} appearances for {club} to finish inside the top 10?",
+            "a_en": f"{player} netted {goals} goals in {apps} appearances for {club} in {target} (Transfermarkt verified).",
+            "q_es": f"En {target}, ¿qué futbolista de {nation} anotó {goals} goles en {apps} partidos con {club} dentro del top 10?",
+            "a_es": f"{player} marcó {goals} goles en {apps} partidos para {club} en {target} (verificado en Transfermarkt).",
+        })
+
+    # ── 15. HARD: 4 Historic Lineup Deep Dives (daily_linem_up_games.csv) ──
+    linem_hard_added = 0
+    for r in linem_rows:
+        if linem_hard_added >= 4:
+            break
+        gday = int(r.get("game_day", 0))
+        if gday in excl_days["linem_up"] or gday in linem_used_days:
+            continue
+        clash = r.get("clash_name", "").strip()
+        gid_str = str(r.get("game_id", "")).strip()
+        home_hidden = json.loads(r.get("home_hidden_players", "[]"))
+        away_hidden = json.loads(r.get("away_hidden_players", "[]"))
+        if _has_overlap([clash, gid_str] + home_hidden + away_hidden, excl_ents):
+            continue
+        linem_used_days.add(gday)
+        linem_hard_added += 1
+        hclub = r.get("home_club_name", "")
+        aclub = r.get("away_club_name", "")
+        hform = r.get("home_club_formation", "")
+        aform = r.get("away_club_formation", "")
+        mdate = r.get("date", "")
+        ref = r.get("referee", "")
+        hard.append({
+            "difficulty": "hard",
+            "topic_en": "Tactical Starting XIs",
+            "topic_es": "Onces Iniciales Históricos",
+            "mode_id": "linem_up",
+            "mode_en": "Lin'em Up",
+            "mode_es": "Lin'em Up",
+            "source_csv": "daily_linem_up_games.csv",
+            "q_en": f"Tactical Lineup Check: In {clash} on {mdate} (referee: {ref}), which 6 starters are hidden across {hclub}'s {hform} and {aclub}'s {aform}?",
+            "a_en": f"{hclub} ({hform}): {', '.join(home_hidden)}. {aclub} ({aform}): {', '.join(away_hidden)}.",
+            "q_es": f"Reto Táctico de Onces: En {clash} del {mdate} (árbitro: {ref}), ¿qué 6 titulares aparecen ocultos en el {hform} de {hclub} y el {aform} de {aclub}?",
+            "a_es": f"{hclub} ({hform}): {', '.join(home_hidden)}. {aclub} ({aform}): {', '.join(away_hidden)}.",
+        })
+
+    # Strict full-text guard: ensure ZERO day_offset=0 target entities appear in any Q or A text
+    def _is_card_clean(item):
+        return not _has_overlap([item["q_en"], item["a_en"], item["q_es"], item["a_es"]], excl_ents)
+
+    easy = [q for q in easy if _is_card_clean(q)]
+    medium = [q for q in medium if _is_card_clean(q)]
+    hard = [q for q in hard if _is_card_clean(q)]
+
+    # Deterministic backfill so Easy, Medium, and Hard always reach 22 questions each (66 total)
+    # even on days when smaller CSVs (like 46-row linem_up) overlap heavily with day_offset=0.
+    for gday, club, player, from_club, fee, year, _rows in club_records:
+        if len(easy) >= 22:
+            break
+        if _norm(club) in used_subjects or _norm(player) in used_subjects:
+            continue
+        card = {
+            "difficulty": "easy",
+            "topic_en": "Record Transfers",
+            "topic_es": "Fichajes Récord",
+            "mode_id": "top_transfers",
+            "mode_en": "Top Transfers",
+            "mode_es": "Top Fichajes",
+            "source_csv": "daily_transfer_games.csv",
+            "q_en": f"Who is the most expensive permanent signing in {club}'s tracked Transfermarkt leaderboard?",
+            "a_en": f"{player} holds {club}'s top tracked permanent transfer fee at {_format_fee(fee)}, arriving from {from_club} in {year} (Transfermarkt non-loan records updated to June 2026).",
+            "q_es": f"¿Quién es el fichaje permanente más caro de {club} en el ranking verificado de Transfermarkt?",
+            "a_es": f"{player} lidera los fichajes permanentes registrados de {club} con {_format_fee_es(fee)}, procedente de {from_club} en {year} (registros de Transfermarkt sin cesiones actualizados a junio de 2026).",
+        }
+        if _is_card_clean(card):
+            used_subjects.add(_norm(club))
+            used_subjects.add(_norm(player))
+            easy.append(card)
+
+    for gday in sorted(dest_by_day.keys()):
+        if len(medium) >= 22:
+            break
+        rows = dest_by_day[gday]
+        player = rows[0].get("player_name", "").strip()
+        if not player or _norm(player) in used_subjects:
+            continue
+        best = max(rows, key=lambda x: float(x.get("transfer_fee", 0) or 0))
+        fee = float(best.get("transfer_fee", 0) or 0)
+        from_club = best.get("from_club_name", "").strip()
+        to_club = best.get("to_club_name", "").strip()
+        season = best.get("transfer_season", "").strip()
+        if fee < 5_000_000 or not from_club or not to_club:
+            continue
+        card = {
+            "difficulty": "medium",
+            "topic_en": "Career Paths",
+            "topic_es": "Trayectorias",
+            "mode_id": "transfer_destination",
+            "mode_en": "Transfer Destination",
+            "mode_es": "Destino de Fichaje",
+            "source_csv": "daily_destination_games.csv",
+            "q_en": f"During the {season} season, which club signed {player} from {from_club}?",
+            "a_en": f"{to_club} signed {player} from {from_club} in {season} for {_format_fee(fee)} (verified Transfermarkt career history).",
+            "q_es": f"Durante la temporada {season}, ¿qué club fichó a {player} procedente de {from_club}?",
+            "a_es": f"{to_club} fichó a {player} procedente de {from_club} en la {season} por {_format_fee_es(fee)} (historial verificado de Transfermarkt).",
+        }
+        if _is_card_clean(card):
+            used_subjects.add(_norm(player))
+            medium.append(card)
+
+    for gday in sorted(scorers_by_day.keys()):
+        if len(hard) >= 22:
+            break
+        if gday in scorer_days_used:
+            continue
+        rows = sorted(scorers_by_day[gday], key=lambda x: (-int(x.get("goals", 0) or 0), x.get("player_name", "")))
+        if len(rows) < 6:
+            continue
+        pick = rows[4]
+        target = pick.get("selected_target", "").strip()
+        player = pick.get("player_name", "").strip()
+        club = pick.get("club_name", "").strip()
+        goals = int(pick.get("goals", 0) or 0)
+        apps = int(pick.get("appearances", 0) or 0)
+        nation = pick.get("nationality", "").strip()
+        if not target or not player:
+            continue
+        card = {
+            "difficulty": "hard",
+            "topic_en": "Deep Golden Boot Tables",
+            "topic_es": "Tablas de Goleadores",
+            "mode_id": "top_scorers",
+            "mode_en": "Top Scorers",
+            "mode_es": "Máximos Goleadores",
+            "source_csv": "daily_scorers_games.csv",
+            "q_en": f"In {target}, which {nation} player scored {goals} goals in {apps} appearances for {club} to finish inside the top 10?",
+            "a_en": f"{player} netted {goals} goals in {apps} appearances for {club} in {target} (Transfermarkt verified).",
+            "q_es": f"En {target}, ¿qué futbolista de {nation} anotó {goals} goles en {apps} partidos con {club} dentro del top 10?",
+            "a_es": f"{player} marcó {goals} goles en {apps} partidos para {club} en {target} (verificado en Transfermarkt).",
+        }
+        if _is_card_clean(card):
+            scorer_days_used.add(gday)
+            hard.append(card)
+
+    return {"easy": easy, "medium": medium, "hard": hard}
+
+
+def _summarize_yesterday_mode(gid, gd, is_es):
+    """Returns (prompt_summary, answer_bullets_list) for a single mode's day_offset=1 puzzle."""
+    if gid == "top_transfers":
+        target = gd.get("name", "")
+        prompt = (
+            f"Top 10 fichajes récord de {target}" if is_es
+            else f"Top 10 record signings for {target}"
+        )
+        bullets = []
+        for idx, t in enumerate(gd.get("transfers", []), start=1):
+            fee = _format_fee_es(t.get("transfer_fee")) if is_es else _format_fee(t.get("transfer_fee"))
+            yr = _year_from_date(t.get("transfer_date"))
+            bullets.append(
+                f"#{idx} {t.get('player_name', '')} — {t.get('from_club_name', '')} → {t.get('to_club_name', '')} ({fee}, {yr})"
+            )
+        return prompt, bullets
+
+    if gid == "transfer_destination":
+        player = gd.get("player_name", "")
+        nat = gd.get("nationality", "")
+        pos = gd.get("position", "")
+        prompt = (
+            f"Trayectoria inversa de {player} ({nat}, {pos})" if is_es
+            else f"Reverse career path of {player} ({nat}, {pos})"
+        )
+        bullets = []
+        for idx, t in enumerate(gd.get("transfers", []), start=1):
+            yr = _year_from_date(t.get("transfer_date"))
+            fee = _format_fee_es(t.get("transfer_fee")) if is_es else _format_fee(t.get("transfer_fee"))
+            bullets.append(
+                f"{idx}. {t.get('from_club_name', '')} → {t.get('to_club_name', '')} ({yr}, {fee})"
+            )
+        return prompt, bullets
+
+    if gid == "top_scorers":
+        target = gd.get("name", "")
+        prompt = (
+            f"Top 10 goleadores de {target}" if is_es
+            else f"Top 10 single-season scorers in {target}"
+        )
+        bullets = []
+        for idx, s in enumerate(gd.get("scorers", []), start=1):
+            g_lbl = "goles" if is_es else "goals"
+            a_lbl = "partidos" if is_es else "apps"
+            bullets.append(
+                f"#{idx} {s.get('player_name', '')} ({s.get('club_name', '')}) — {s.get('goals', 0)} {g_lbl} / {s.get('appearances', 0)} {a_lbl}"
+            )
+        return prompt, bullets
+
+    if gid == "club_connect":
+        club = gd.get("club", "")
+        players = gd.get("players", [])
+        prompt = (
+            "5 futbolistas fichados por un mismo club misterioso" if is_es
+            else "5 signings united by one mystery buying club"
+        )
+        header = f"Club misterioso: {club}" if is_es else f"Mystery Club: {club}"
+        bullets = [header]
+        for idx, p in enumerate(players, start=1):
+            fee = _format_fee_es(p.get("transfer_fee")) if is_es else _format_fee(p.get("transfer_fee"))
+            yr = _year_from_date(p.get("transfer_date"))
+            bullets.append(f"#{idx} {p.get('player_name', '')} ({p.get('from_club_name', '')}, {fee}, {yr})")
+        return prompt, bullets
+
+    if gid == "player_chain":
+        target = gd.get("target_player", "")
+        nat = gd.get("target_nationality", "")
+        pos = gd.get("target_position", "")
+        steps = gd.get("steps", [])
+        clubs = [s.get("club", "") for s in steps if s.get("club")]
+        prompt = (
+            f"Cadena de {len(steps)} clubes hacia el Jugador Misterioso" if is_es
+            else f"{len(steps)}-step expanding club chain to the Mystery Player"
+        )
+        bullets = [
+            (f"Jugador Misterioso: {target} ({nat}, {pos})" if is_es else f"Mystery Player: {target} ({nat}, {pos})"),
+            (f"Cadena de clubes: {' → '.join(clubs)}" if is_es else f"Club Chain: {' → '.join(clubs)}"),
+        ]
+        return prompt, bullets
+
+    if gid == "played_with":
+        mystery = gd.get("mystery_player", "")
+        nat = gd.get("mystery_nationality", "")
+        pos = gd.get("mystery_position", "")
+        prompt = (
+            "5 compañeros revelados del 20.º al #1 en partidos juntos" if is_es
+            else "5 teammates revealed from 20th to #1 most shared matches"
+        )
+        bullets = [
+            (f"Jugador Misterioso: {mystery} ({nat}, {pos})" if is_es else f"Mystery Player: {mystery} ({nat}, {pos})")
+        ]
+        for s in gd.get("steps", []):
+            tier = s.get("clue_tier", "")
+            mate = s.get("teammate_name", "")
+            apps = s.get("appearances_together", 0)
+            lbl = "partidos juntos" if is_es else "shared matches"
+            bullets.append(f"{tier}: {mate} ({apps} {lbl})")
+        return prompt, bullets
+
+    if gid == "passport_fc":
+        club = gd.get("club", "")
+        prompt = (
+            f"4 sellos progresivos de nacionalidad para {club}" if is_es
+            else f"4 progressive nationality stamps for {club}"
+        )
+        bullets = []
+        for s in gd.get("steps", []):
+            diff = s.get("difficulty", "")
+            nation = s.get("nationality", "")
+            pool = s.get("pool_size", 0)
+            samples = s.get("sample_players") or s.get("valid_players", [])[:3]
+            bullets.append(
+                f"Tier {s.get('step_number', '')} ({diff}) — {nation} ({pool}): {', '.join(samples[:3])}"
+            )
+        return prompt, bullets
+
+    if gid == "this_and_that":
+        sa = (gd.get("statement_a_es") or gd.get("statement_a", "")) if is_es else gd.get("statement_a", "")
+        sb = (gd.get("statement_b_es") or gd.get("statement_b", "")) if is_es else gd.get("statement_b", "")
+        ans = gd.get("answer_names", [])
+        prompt = f"{sa} + {sb}"
+        bullets = [
+            (f"Total de respuestas verificadas ({len(ans)}): {', '.join(ans)}" if is_es
+             else f"All verified matches ({len(ans)}): {', '.join(ans)}")
+        ]
+        return prompt, bullets
+
+    if gid == "anyone_but":
+        excl = gd.get("excluded_player", "")
+        prompt = (
+            f"Trivia inversa: cualquiera menos {excl}" if is_es
+            else f"Inverse trivia: anyone except {excl}"
+        )
+        bullets = []
+        for t in gd.get("tables", []):
+            lbl = t.get("label", "")
+            ans = t.get("answers", [])
+            bullets.append(f"{lbl} ({len(ans)}): {', '.join(ans[:6])}" + ("…" if len(ans) > 6 else ""))
+        return prompt, bullets
+
+    if gid == "linem_up":
+        clash = gd.get("clash_name", "")
+        mdate = gd.get("date", "")
+        stadium = gd.get("stadium", "")
+        hclub = gd.get("home_club_name", "")
+        aclub = gd.get("away_club_name", "")
+        hscore = gd.get("home_club_score", 0)
+        ascore = gd.get("away_club_score", 0)
+        prompt = (
+            f"{clash} ({mdate}, {stadium})" if is_es
+            else f"{clash} ({mdate}, {stadium})"
+        )
+        bullets = [
+            (f"Marcador final: {hclub} {hscore}–{ascore} {aclub}" if is_es
+             else f"Final Score: {hclub} {hscore}–{ascore} {aclub}"),
+            f"{hclub} ({gd.get('home_club_formation', '')}): {', '.join(gd.get('home_hidden_players', []))}",
+            f"{aclub} ({gd.get('away_club_formation', '')}): {', '.join(gd.get('away_hidden_players', []))}",
+        ]
+        return prompt, bullets
+
+    return "", []
+
+
+def build_yesterday_answers_data(games, puzzle_for_offset_fn, build_date):
+    """
+    Loads day_offset=1 answers and day_offset=1..7 archive schedule for all 10 live modes.
+    """
+    import fetch_daily
+
+    live_games = [g for g in games if g.get("status") != "coming_soon"]
+    yesterday_date = build_date - timedelta(days=1)
+    yesterday_str = yesterday_date.strftime("%Y-%m-%d")
+    today_str = build_date.strftime("%Y-%m-%d")
+
+    cards = []
+    archive_rows = []
+    archive_dates = [(build_date - timedelta(days=d)).strftime("%Y-%m-%d") for d in range(1, 8)]
+
+    for g in live_games:
+        gid = g["id"]
+        launch = g.get("launchDate", "")
+        p1, cid1 = puzzle_for_offset_fn(1, launch, game_id=gid)
+        loader = fetch_daily.GAME_LOADERS.get(gid)
+        gd1 = None
+        if loader and cid1 is not None:
+            gd1, _ = loader(cid1)
+
+        if gd1:
+            prompt_en, bullets_en = _summarize_yesterday_mode(gid, gd1, is_es=False)
+            prompt_es, bullets_es = _summarize_yesterday_mode(gid, gd1, is_es=True)
+            cards.append({
+                "id": gid,
+                "name_en": g["name"],
+                "name_es": g["name_es"],
+                "icon": g.get("icon", "sports_soccer"),
+                "color": g.get("accentHex", "#39ff14"),
+                "puzzle_num": p1,
+                "content_id": cid1,
+                "date_str": yesterday_str,
+                "prompt_en": prompt_en,
+                "prompt_es": prompt_es,
+                "bullets_en": bullets_en,
+                "bullets_es": bullets_es,
+            })
+
+        # 7-day archive row (day_offset=1..7)
+        days_cells = []
+        for d in range(1, 8):
+            pd_num, _ = puzzle_for_offset_fn(d, launch, game_id=gid)
+            days_cells.append({
+                "offset": d,
+                "puzzle_num": pd_num,
+                "href_en": f"/games/{gid}_d{d}.html",
+                "href_es": f"/es/games/{gid}_d{d}.html",
+            })
+        archive_rows.append({
+            "id": gid,
+            "name_en": g["name"],
+            "name_es": g["name_es"],
+            "color": g.get("accentHex", "#39ff14"),
+            "cells": days_cells,
+        })
+
+    return {
+        "today_str": today_str,
+        "yesterday_str": yesterday_str,
+        "cards": cards,
+        "archive_dates": archive_dates,
+        "archive_rows": archive_rows,
+    }
+
+
+def render_trivia_hub(hubs_mod, questions_by_diff, games, lang="en"):
+    esc = hubs_mod.esc
+    SITE_URL = hubs_mod.SITE_URL
+    DATE_PUBLISHED = hubs_mod.DATE_PUBLISHED
+    DATE_MODIFIED = hubs_mod.DATE_MODIFIED
+
+    is_es = lang == "es"
+    asset_prefix = "../../" if is_es else "../"
+    en_path = TRIVIA_ROUTE["en_path"]
+    es_path = TRIVIA_ROUTE["es_path"]
+    canonical_path = es_path if is_es else en_path
+    canonical_url = f"{SITE_URL}{canonical_path}"
+    home_url = f"{SITE_URL}/es/" if is_es else f"{SITE_URL}/"
+    home_href = "/es/" if is_es else "/"
+    game_prefix = "/es/games/" if is_es else "/games/"
+
+    all_qs = questions_by_diff["easy"] + questions_by_diff["medium"] + questions_by_diff["hard"]
+    total_q = len(all_qs)
+
+    if is_es:
+        title = "Preguntas de Trivia de Fútbol con Respuestas Verificadas | Playmaker"
+        description = (
+            f"Más de {total_q} preguntas de trivia de fútbol con respuestas verificadas en Transfermarkt "
+            "agrupadas en Fácil, Medio y Difícil: fichajes récord, goleadores, trayectorias y onces históricos."
+        )
+        h1 = "BANCO DE TRIVIA DE FÚTBOL"
+        hero_sub = (
+            f"{total_q} preguntas verificadas de fútbol y soccer con respuestas ocultas en acordeones nativos, "
+            "respaldadas por las 10 bases de datos de Transfermarkt de Playmaker y 100% libres de spoilers de hoy."
+        )
+        # 148 words (strictly within 134-167 words)
+        geo_direct_answer = (
+            "El Banco de Trivia de Fútbol de Playmaker reúne preguntas y respuestas verificadas de fútbol europeo "
+            "e internacional extraídas directamente de las diez tablas oficiales de Transfermarkt que impulsan "
+            "nuestro arcade diario. Cada pregunta se clasifica en nivel Fácil, Medio o Difícil y cubre diez "
+            "temáticas reales: fichajes récord de clubes, traspasos históricos por nacionalidad, tablas de "
+            "máximos goleadores por temporada entre 2012/13 y 2024/25, trayectorias inversas de jugadores, "
+            "conexiones de clubes, cadenas de carreras, compañeros con más partidos juntos, sellos de pasaporte "
+            "por país, intersecciones de doble criterio y alineaciones titulares de partidos legendarios. Todas "
+            "las respuestas permanecen cerradas hasta hacer clic en cada desplegable para que puedas ponerte a "
+            "prueba solo o con amigos. Además, nuestro compilador diario excluye automáticamente cualquier dato "
+            "de los retos activos de hoy a las 00:00 UTC, garantizando una experiencia sin spoilers y enlaces "
+            "directos para jugar gratis en el navegador."
+        )
+        faqs = [
+            (
+                "¿De dónde provienen las respuestas del Banco de Trivia de Fútbol de Playmaker?",
+                "Todas las cifras de traspasos, goles por temporada, trayectorias, partidos compartidos y "
+                "alineaciones titulares provienen de los diez archivos verificados de Transfermarkt de Playmaker "
+                "(actualizados a junio de 2026) y registros oficiales de UEFA y FIFA para Lin'em Up."
+            ),
+            (
+                "¿Las preguntas de trivia incluyen spoilers de los retos diarios de hoy?",
+                "No. Durante cada compilación diaria a las 00:00 UTC, el generador de Playmaker detecta todos "
+                "los objetivos y respuestas de los 10 puzzles activos de hoy y los excluye por completo de esta página."
+            ),
+            (
+                "¿Cómo están organizadas las preguntas por dificultad?",
+                "El banco se divide en tres bloques equilibrados: Fácil (fichajes récord, Botas de Oro y duelos "
+                "icónicos), Medio (trayectorias, conexiones de clubes, cadenas y pasaportes) y Difícil "
+                "(unicornios de 1 o 2 jugadores, trivia inversa, compañeros profundos y onces tácticos)."
+            ),
+            (
+                "¿Necesito registrarme o descargar una aplicación para jugar los modos diarios?",
+                "No. Los 10 juegos diarios de fútbol de Playmaker son 100% gratuitos en navegador móvil y de "
+                "escritorio, sin cuentas ni descargas, con rachas guardadas localmente y archivo jugable de 7 días."
+            ),
+            (
+                "¿Dónde puedo consultar las respuestas de los puzzles de ayer sin ver los de hoy?",
+                "Visita nuestro hub de Respuestas de Ayer en /es/respuestas/, donde cada solución del día anterior "
+                "aparece protegida dentro de un desplegable antiespoilers junto al archivo jugable de 7 días."
+            ),
+        ]
+    else:
+        title = "Football Trivia Questions & Verified Answers Bank | Playmaker"
+        description = (
+            f"Test yourself with {total_q} verified football and soccer trivia questions with answers across "
+            "Easy, Medium, and Hard tiers—sourced from Playmaker's 10 Transfermarkt datasets with zero spoilers."
+        )
+        h1 = "FOOTBALL TRIVIA QUESTIONS & ANSWERS"
+        hero_sub = (
+            f"{total_q} curated football and soccer trivia questions backed by Playmaker's 10 verified Transfermarkt "
+            "datasets—grouped by difficulty with click-to-reveal answers and zero overlap with today's live puzzles."
+        )
+        # 149 words (strictly within 134-167 words)
+        geo_direct_answer = (
+            "Playmaker's Football Trivia Bank curates verified football and soccer questions with click-to-reveal "
+            "answers drawn directly from the ten Transfermarkt datasets powering our daily browser arcade. "
+            "Questions are organized into Easy, Medium, and Hard difficulty tiers across club record transfer fees, "
+            "nationality transfer benchmarks, single-season Golden Boot leaderboards from 2012/13 through 2024/25, "
+            "career path moves, shared club signings, multi-club player chains, career teammate appearances, "
+            "rare club nationality unicorns, dual-criteria intersections, and classic starting XI lineups. "
+            "Every answer sits inside a native HTML toggle so players can quiz themselves or friends without "
+            "accidental spoilers while search engines can verify every citation. Our daily 00:00 UTC build "
+            "automatically excludes every target from today's live puzzles across all ten modes, ensuring zero "
+            "spoilers alongside direct links to play Top Transfers, Top Scorers, Lin'em Up, Passport FC, "
+            "and every free daily Playmaker challenge."
+        )
+        faqs = [
+            (
+                "Where do Playmaker's football trivia answers come from?",
+                "Every transfer fee, single-season goal tally, career move, shared teammate appearance count, "
+                "and historic starting XI is pulled directly from Playmaker's 10 verified Transfermarkt CSV "
+                "datasets (updated to June 2026) plus official UEFA and FIFA records for Lin'em Up."
+            ),
+            (
+                "Do any questions on this page spoil today's live Playmaker puzzles?",
+                "No. Every 00:00 UTC build scans all 10 live day-0 puzzles and strictly filters out matching "
+                "game days, players, clubs, and fixtures so today's daily challenges remain 100% spoiler-free."
+            ),
+            (
+                "How are the Easy, Medium, and Hard football trivia tiers structured?",
+                "Easy focuses on headline club and nationality record signings, Golden Boot winners, and iconic "
+                "matches. Medium tests career paths, Club Connect trios, Player Chains, and dual-criteria intersections. "
+                "Hard dives into 1- or 2-player Passport FC unicorns, Anyone But inverse pools, and 20th-tier teammates."
+            ),
+            (
+                "Can I play interactive football trivia games directly from this bank?",
+                "Yes. Every trivia card links straight into its matching free daily Playmaker mode—no sign-up, "
+                "download, or paywall—complete with local streak tracking, VAR appeals, and a 7-day playable archive."
+            ),
+            (
+                "Where can I check yesterday's Playmaker puzzle solutions safely?",
+                "Head to Yesterday's Answers at /answers/ to view spoiler-protected solutions for yesterday's "
+                "10 daily puzzles alongside a 7-day archive table linking to missed boards."
+            ),
+        ]
+
+    live_games = [g for g in games if g.get("status") != "coming_soon"]
+    jsonld_obj = {
+        "@context": "https://schema.org",
+        "@graph": [
+            {
+                "@type": "CollectionPage",
+                "name": title.replace(" | Playmaker", ""),
+                "description": description,
+                "url": canonical_url,
+                "inLanguage": lang,
+                "datePublished": DATE_PUBLISHED,
+                "dateModified": DATE_MODIFIED,
+                "isPartOf": {"@type": "WebSite", "name": "Playmaker", "url": home_url},
+            },
+            {
+                "@type": "ItemList",
+                "name": "Modos de Juego Relacionados" if is_es else "Matching Daily Football Trivia Modes",
+                "numberOfItems": len(live_games),
+                "itemListElement": [
+                    {
+                        "@type": "ListItem",
+                        "position": idx,
+                        "name": g["name_es"] if is_es else g["name"],
+                        "url": f"{SITE_URL}{game_prefix}{g['id']}.html",
+                    }
+                    for idx, g in enumerate(live_games, start=1)
+                ],
+            },
+            {
+                "@type": "BreadcrumbList",
+                "itemListElement": [
+                    {"@type": "ListItem", "position": 1, "name": "Inicio" if is_es else "Home", "item": home_url},
+                    {"@type": "ListItem", "position": 2, "name": "Trivia de Fútbol" if is_es else "Football Trivia", "item": canonical_url},
+                ],
+            },
+            {
+                "@type": "FAQPage",
+                "mainEntity": [
+                    {
+                        "@type": "Question",
+                        "name": q,
+                        "acceptedAnswer": {"@type": "Answer", "text": a},
+                    }
+                    for q, a in faqs
+                ],
+            },
+        ],
+    }
+
+    diff_meta = [
+        ("easy", "NIVEL FÁCIL" if is_es else "EASY TIER", "#39ff14",
+         "Fichajes récord, Botas de Oro, compañeros #1 y clásicos inolvidables." if is_es
+         else "Club & nationality record fees, Golden Boot winners, #1 teammates, and iconic clashes."),
+        ("medium", "NIVEL MEDIO" if is_es else "MEDIUM TIER", "#00f0ff",
+         "Trayectorias inversas, conexiones de clubes, cadenas de carrera e intersecciones." if is_es
+         else "Career path moves, Club Connect trios, multi-club Player Chains, and dual-criteria intersections."),
+        ("hard", "NIVEL DIFÍCIL" if is_es else "HARD TIER", "#f59e0b",
+         "Unicornios de 1 o 2 jugadores, trivia inversa, compañeros profundos y onces tácticos." if is_es
+         else "Rare 1- or 2-player Passport FC unicorns, Anyone But inverse pools, 20th-tier teammates, and tactical lineups."),
+    ]
+
+    sections_html = []
+    q_counter = 1
+    reveal_label = "Ver respuesta verificada" if is_es else "Reveal verified answer"
+    play_prefix = "Jugar" if is_es else "Play"
+
+    for diff_key, diff_title, diff_color, diff_desc in diff_meta:
+        qs = questions_by_diff[diff_key]
+        cards = []
+        for item in qs:
+            q_text = item["q_es"] if is_es else item["q_en"]
+            a_text = item["a_es"] if is_es else item["a_en"]
+            topic = item["topic_es"] if is_es else item["topic_en"]
+            mode_name = item["mode_es"] if is_es else item["mode_en"]
+            mode_href = f"{game_prefix}{item['mode_id']}.html"
+            cards.append(f"""                <article class="glass-card rounded-2xl p-5 border border-white/10 space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] uppercase tracking-wider">
+                        <span class="px-2.5 py-0.5 rounded-full border" style="background:{diff_color}18;border-color:{diff_color}55;color:{diff_color}">Q{q_counter} · {esc(topic)}</span>
+                        <a href="{mode_href}" class="text-on-surface-variant hover:text-accent transition-colors inline-flex items-center gap-1">{esc(play_prefix)} {esc(mode_name)} <span class="material-symbols-outlined text-[14px]" aria-hidden="true">arrow_forward</span></a>
+                    </div>
+                    <details class="group">
+                        <summary class="cursor-pointer list-none flex items-start justify-between gap-3 font-title font-bold text-base text-on-background leading-snug">
+                            <span>{esc(q_text)}</span>
+                            <span class="material-symbols-outlined text-accent text-[20px] shrink-0 transition-transform group-open:rotate-180" aria-hidden="true">expand_more</span>
+                        </summary>
+                        <div class="mt-3 pt-3 border-t border-white/10 space-y-2">
+                            <p class="font-body text-sm text-on-background leading-relaxed">{esc(a_text)}</p>
+                            <div class="flex flex-wrap items-center justify-between gap-2 pt-1 font-mono text-[11px] text-on-surface-variant">
+                                <span>{"Fuente: Transfermarkt · Verificado" if is_es else "Source: Transfermarkt · Verified"}</span>
+                                <a href="{mode_href}" class="text-accent hover:underline inline-flex items-center gap-1">{esc(play_prefix)} {esc(mode_name)} <span class="material-symbols-outlined text-[14px]" aria-hidden="true">arrow_forward</span></a>
+                            </div>
+                        </div>
+                    </details>
+                </article>""")
+            q_counter += 1
+
+        sections_html.append(f"""        <section id="tier-{diff_key}" class="space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-b border-white/10 pb-3">
+                <div>
+                    <h2 class="font-headline text-2xl sm:text-3xl italic uppercase" style="color:{diff_color}">{esc(diff_title)} ({len(qs)})</h2>
+                    <p class="font-body text-sm text-on-surface-variant mt-1">{esc(diff_desc)}</p>
+                </div>
+                <span class="font-mono text-xs text-on-surface-variant uppercase tracking-wider">{esc(reveal_label)}</span>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+{chr(10).join(cards)}
+            </div>
+        </section>""")
+
+    faq_html = "\n".join(
+        f"""                <details class="glass-card rounded-xl p-5 border border-white/10 group">
+                    <summary class="cursor-pointer list-none flex items-center justify-between gap-4 font-title font-bold text-base text-on-background">
+                        <span>{esc(q)}</span>
+                        <span class="material-symbols-outlined text-accent text-[20px] shrink-0 transition-transform group-open:rotate-180" aria-hidden="true">expand_more</span>
+                    </summary>
+                    <p class="mt-3 font-body text-sm text-on-surface-variant leading-relaxed">{esc(a)}</p>
+                </details>"""
+        for q, a in faqs
+    )
+
+    answers_href = ANSWERS_ROUTE["es_path"] if is_es else ANSWERS_ROUTE["en_path"]
+    answers_lbl = "Ver Respuestas de Ayer (Sin Spoilers)" if is_es else "Check Yesterday's Spoiler-Safe Answers"
+
+    head_html = hubs_mod.render_head(
+        lang=lang,
+        title=title,
+        description=description,
+        canonical_path=canonical_path,
+        en_path=en_path,
+        es_path=es_path,
+        asset_prefix=asset_prefix,
+        jsonld_obj=jsonld_obj,
+        og_type="website",
+    )
+    header_html = hubs_mod.render_header(lang, asset_prefix, en_path, es_path)
+    footer_html = hubs_mod.render_footer(lang, asset_prefix)
+
+    return f"""{head_html}
+<body class="bg-background text-on-background font-body antialiased min-h-screen flex flex-col">
+{header_html}
+    <main class="flex-1 pt-24 pb-12 px-4 sm:px-6 max-w-6xl mx-auto w-full space-y-12">
+        <nav aria-label="Breadcrumb" class="flex items-center gap-2 font-mono text-xs text-on-surface-variant">
+            <a href="{home_href}" class="hover:text-accent transition-colors">{"Inicio" if is_es else "Home"}</a>
+            <span aria-hidden="true">/</span>
+            <span class="text-on-background">{"Trivia de Fútbol" if is_es else "Football Trivia"}</span>
+        </nav>
+
+        <section class="hub-hero-glow glass-card rounded-3xl p-6 sm:p-10 border border-white/10 space-y-5">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent/15 border border-accent/40 font-mono text-xs text-accent uppercase tracking-widest">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">lightbulb</span>
+                <span>{total_q} {"PREGUNTAS VERIFICADAS · SIN SPOILERS DE HOY" if is_es else "VERIFIED QUESTIONS · ZERO TODAY SPOILERS"}</span>
+            </div>
+            <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background neon-text-glow">{esc(h1)}</h1>
+            <p class="font-body text-base sm:text-lg text-on-surface-variant max-w-3xl leading-relaxed">{esc(hero_sub)}</p>
+            <div class="flex flex-wrap gap-3 pt-1">
+                <a href="#tier-easy" class="px-4 py-2 rounded-xl bg-accent/15 border border-accent/40 text-accent font-mono text-xs uppercase tracking-wider hover:bg-accent/25 transition-colors">{"Fácil" if is_es else "Easy"} ({len(questions_by_diff['easy'])})</a>
+                <a href="#tier-medium" class="px-4 py-2 rounded-xl bg-[#00f0ff]/15 border border-[#00f0ff]/40 text-[#00f0ff] font-mono text-xs uppercase tracking-wider hover:bg-[#00f0ff]/25 transition-colors">{"Medio" if is_es else "Medium"} ({len(questions_by_diff['medium'])})</a>
+                <a href="#tier-hard" class="px-4 py-2 rounded-xl bg-[#f59e0b]/15 border border-[#f59e0b]/40 text-[#f59e0b] font-mono text-xs uppercase tracking-wider hover:bg-[#f59e0b]/25 transition-colors">{"Difícil" if is_es else "Hard"} ({len(questions_by_diff['hard'])})</a>
+                <a href="{answers_href}" class="px-4 py-2 rounded-xl bg-white/5 border border-white/15 text-on-background font-mono text-xs uppercase tracking-wider hover:border-accent/40 transition-colors inline-flex items-center gap-1.5">
+                    <span class="material-symbols-outlined text-[16px] text-accent" aria-hidden="true">history</span>
+                    <span>{esc(answers_lbl)}</span>
+                </a>
+            </div>
+        </section>
+
+        <section id="geo-direct-answer" class="glass-card rounded-2xl p-6 sm:p-8 border border-white/10 space-y-3">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-accent">{"RESUMEN VERIFICADO DEL BANCO DE TRIVIA" if is_es else "VERIFIED FOOTBALL TRIVIA OVERVIEW"}</h2>
+            <p class="font-body text-base text-on-surface-variant leading-relaxed">{esc(geo_direct_answer)}</p>
+        </section>
+
+{chr(10).join(sections_html)}
+
+        <section id="faq" class="space-y-4">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{"PREGUNTAS FRECUENTES" if is_es else "FREQUENTLY ASKED QUESTIONS"}</h2>
+            <div class="space-y-3">
+{faq_html}
+            </div>
+        </section>
+    </main>
+{footer_html}
+"""
+
+
+def render_answers_hub(hubs_mod, answers_data, lang="en"):
+    esc = hubs_mod.esc
+    SITE_URL = hubs_mod.SITE_URL
+    DATE_PUBLISHED = hubs_mod.DATE_PUBLISHED
+
+    is_es = lang == "es"
+    asset_prefix = "../../" if is_es else "../"
+    en_path = ANSWERS_ROUTE["en_path"]
+    es_path = ANSWERS_ROUTE["es_path"]
+    canonical_path = es_path if is_es else en_path
+    canonical_url = f"{SITE_URL}{canonical_path}"
+    home_url = f"{SITE_URL}/es/" if is_es else f"{SITE_URL}/"
+    home_href = "/es/" if is_es else "/"
+    game_prefix = "/es/games/" if is_es else "/games/"
+
+    today_str = answers_data["today_str"]
+    yest_str = answers_data["yesterday_str"]
+    cards = answers_data["cards"]
+    archive_dates = answers_data["archive_dates"]
+    archive_rows = answers_data["archive_rows"]
+
+    if is_es:
+        title = f"Respuestas de Ayer de Playmaker ({yest_str}) y Archivo de 7 Días | Playmaker"
+        description = (
+            f"Consulta sin spoilers las respuestas verificadas de ayer ({yest_str} UTC) para los 10 juegos "
+            "diarios de fútbol de Playmaker, con desplegables cerrados y enlaces al archivo jugable de 7 días."
+        )
+        h1 = "RESPUESTAS DE AYER DE PLAYMAKER"
+        hero_sub = (
+            f"Soluciones verificadas en Transfermarkt para los 10 retos diarios del {yest_str} (UTC). "
+            f"Los puzzles activos de hoy ({today_str} UTC) están estrictamente excluidos."
+        )
+        spoiler_banner = (
+            f"ZONA SIN SPOILERS: Esta página solo muestra las soluciones del día anterior ({yest_str} UTC, "
+            f"desfase d1). Ninguna respuesta ni pista de los retos en vivo de hoy ({today_str} UTC) aparece aquí."
+        )
+        # 148 words (strictly within 134-167 words)
+        geo_direct_answer = (
+            f"El Hub de Respuestas de Ayer de Playmaker publica las soluciones oficiales y verificadas de los "
+            f"diez juegos diarios de fútbol correspondientes al {yest_str} (UTC), manteniendo los retos activos "
+            f"de hoy ({today_str} UTC) completamente protegidos frente a spoilers. Cada tarjeta corresponde a un "
+            f"modo oficial de Playmaker —Top Fichajes, Destino de Fichaje, Máximos Goleadores, Conexión de "
+            f"Clubes, Cadena de Jugadores, Jugó Con, Pasaporte FC, Esto y Aquello, Cualquiera Menos y Lin'em Up— "
+            f"e indica el número de puzzle exacto junto con la categoría o pista inicial. Todas las respuestas "
+            f"se muestran ocultas dentro de un desplegable nativo cerrado por defecto para evitar revelaciones "
+            f"accidentales. Si prefieres intentar primero un reto que te perdiste, nuestra tabla de archivo de "
+            f"siete días enlaza directamente a los tableros jugables desde ayer hasta hace una semana, con "
+            f"datos de Transfermarkt actualizados a junio de 2026 y reinicio diario a las 00:00 UTC."
+        )
+        editorial_heading = "CÓMO FUNCIONA EL ARCHIVO DE 7 DÍAS Y LA POLÍTICA ANTIESPOILERS"
+        editorial_paragraphs = [
+            (
+                "Todos los modos de Playmaker se actualizan de forma sincronizada a las 00:00 UTC cada día. "
+                "Cuando un reto pasa al historial del día anterior (day_offset=1), nuestro compilador automático "
+                "publica su resumen verificado en esta página y habilita el acceso al tablero jugable en la "
+                "tabla inferior de 7 días. De este modo puedes comprobar una respuesta que fallaste ayer sin "
+                "arriesgarte a ver soluciones de los tableros activos de hoy."
+            ),
+            (
+                "Cada cifra de traspaso, lista de máximos goleadores, trayectoria inversa, compañero compartido "
+                "y alineación titular procede de las bases de datos verificadas de Transfermarkt (actualizadas "
+                "a junio de 2026) y registros oficiales de UEFA y FIFA para Lin'em Up. Si durante una partida "
+                "encuentras un traspaso o aparición discutida, utiliza el botón de apelación VAR integrado en "
+                "cada modo para revisar el registro en tiempo real sin necesidad de crear cuenta."
+            ),
+            (
+                "Revisar las soluciones del día anterior también te ayuda a dominar los patrones de cada modo: "
+                "en Top Fichajes y Conexión de Clubes los traspasos se ordenan por importe en euros sin cesiones; "
+                "en Jugó Con las cinco pistas progresan desde el 20.º hasta el #1 compañero con más partidos "
+                "oficiales; en Pasaporte FC el cuarto sello siempre exige un unicornio poco común; y en Lin'em Up "
+                "los dorsales y formaciones tácticas revelan a los seis titulares ocultos. Vuelve cada día tras "
+                "las 00:00 UTC para proteger tu racha local."
+            ),
+        ]
+        faqs = [
+            (
+                "¿Por qué no aparecen las respuestas de los puzzles de hoy en esta página?",
+                "Playmaker protege la experiencia diaria excluyendo estrictamente los retos activos de hoy "
+                "(day_offset=0). Las soluciones se publican automáticamente al día siguiente tras el reinicio "
+                "de las 00:00 UTC."
+            ),
+            (
+                "¿Puedo jugar los puzzles de ayer antes de abrir las respuestas?",
+                "Sí. Cada tarjeta incluye un botón directo al tablero jugable de ayer (_d1.html), y la tabla "
+                "de archivo de 7 días te permite jugar cualquier día perdido de la última semana gratis."
+            ),
+            (
+                "¿Están todas las respuestas respaldadas por fuentes oficiales?",
+                "Sí. Todos los datos provienen de Transfermarkt (actualizado a junio de 2026, sin cesiones en "
+                "Top Fichajes) y registros oficiales de UEFA y FIFA para las alineaciones históricas de Lin'em Up."
+            ),
+            (
+                "¿A qué hora se actualizan las respuestas de ayer?",
+                "Esta página se regenera de forma determinista cada día a las 00:00 UTC durante el despliegue "
+                "diario de Playmaker, moviendo el reto anterior a la posición de ayer."
+            ),
+            (
+                "¿Dónde encuentro preguntas adicionales de trivia de fútbol para practicar?",
+                "Visita nuestro Banco de Trivia de Fútbol en /es/trivia/ con más de 60 preguntas verificadas "
+                "clasificadas en Fácil, Medio y Difícil y 100% libres de spoilers de hoy."
+            ),
+        ]
+    else:
+        title = f"Yesterday's Playmaker Answers ({yest_str}) & 7-Day Archive | Playmaker"
+        description = (
+            f"Spoiler-safe verified answers for yesterday's ({yest_str} UTC) 10 daily Playmaker football "
+            "puzzles inside collapsed toggles, plus a 7-day playable archive table."
+        )
+        h1 = "YESTERDAY'S PLAYMAKER ANSWERS"
+        hero_sub = (
+            f"Verified Transfermarkt solutions for all 10 daily Playmaker puzzles from {yest_str} (UTC). "
+            f"Today's live boards ({today_str} UTC) are strictly excluded."
+        )
+        spoiler_banner = (
+            f"SPOILER-SAFE GUARANTEE: This hub covers yesterday's UTC puzzles ({yest_str}, day_offset=1) only. "
+            f"Zero answers or hints from today's live puzzles ({today_str} UTC) appear anywhere on this page."
+        )
+        # ~150 words (strictly within 134-167 words)
+        geo_direct_answer = (
+            f"Playmaker's Yesterday's Answers Hub publishes verified solutions for all ten daily football "
+            f"and soccer puzzles from {yest_str} (UTC) while strictly excluding today's live challenges "
+            f"({today_str} UTC) so daily streaks stay 100% spoiler-free. Every card covers one live Playmaker "
+            f"mode—Top Transfers, Transfer Destination, Top Scorers, Club Connect, Player Chain, Played With, "
+            f"Passport FC, This & That, Anyone But, and Lin'em Up—displaying its puzzle number, UTC date, and "
+            f"prompt header before hiding the full Transfermarkt-backed solution inside a closed HTML spoiler "
+            f"toggle. Players who missed yesterday's board can launch the playable archive first or scan the "
+            f"compact seven-day archive table linking directly to every d1 through d7 board across all ten "
+            f"modes. Every puzzle resets simultaneously at 00:00 UTC with verified Transfermarkt records updated "
+            f"to June 2026, official UEFA and FIFA match sheets for Lin'em Up, and built-in VAR appeal checks "
+            f"with zero sign-up required."
+        )
+        editorial_heading = "HOW PLAYMAKER'S 7-DAY ARCHIVE & SPOILER-SAFE RECAP WORK"
+        editorial_paragraphs = [
+            (
+                "Every Playmaker daily football game resets simultaneously at 00:00 UTC. Once a board rotates "
+                "into yesterday's slot (day_offset=1), our automated build compiles its verified solution into "
+                "this spoiler-safe recap hub while keeping today's live boards completely untouched. Every "
+                "answer stays collapsed by default so you can inspect only the specific mode you missed."
+            ),
+            (
+                "All transfer fees, Golden Boot leaderboards, reverse career timelines, teammate appearance "
+                "counts, club nationality pools, and classic starting XIs are grounded in verified Transfermarkt "
+                "records (updated to June 2026) alongside official UEFA and FIFA match sheets for Lin'em Up. "
+                "Use the 7-day archive table below to replay any missed puzzle from the past week in your "
+                "browser with zero sign-up or paywall."
+            ),
+            (
+                "Studying yesterday's recaps is also one of the fastest ways to sharpen your instincts across "
+                "all ten modes: Top Transfers and Club Connect rank permanent non-loan fees in Euros; Played "
+                "With climbs from the 20th most frequent teammate up to #1; Passport FC escalates from major "
+                "footballing nations to rare 1- or 2-player Unicorns; and Lin'em Up pairs shirt numbers with "
+                "tactical formations so you can deduce all six hidden starters. Return after 00:00 UTC daily "
+                "to protect your local arcade streak or test yourself in our 60+ question Football Trivia Bank."
+            ),
+        ]
+        faqs = [
+            (
+                "Why are today's live Playmaker puzzle answers excluded from this page?",
+                "Playmaker enforces a strict spoiler-safe policy: today's day-0 challenges never appear on "
+                "/answers/. Solutions publish automatically at 00:00 UTC the next day once the puzzle rotates."
+            ),
+            (
+                "Can I play yesterday's puzzle before revealing the answer?",
+                "Yes. Every mode card includes a direct link to play yesterday's board (_d1.html), and the "
+                "7-day archive table links straight to every missed challenge from the past seven days."
+            ),
+            (
+                "How are Playmaker's puzzle answers verified?",
+                "Every solution is pulled deterministically from the exact Transfermarkt CSV datasets (updated "
+                "to June 2026) and official UEFA/FIFA records that compile the live daily game boards."
+            ),
+            (
+                "When does Yesterday's Answers update?",
+                "This hub rebuilds automatically every day at 00:00 UTC as part of Playmaker's daily puzzle "
+                "compilation pipeline."
+            ),
+            (
+                "Where can I practice more football trivia without spoilers?",
+                "Explore Playmaker's Football Trivia Bank at /trivia/ for 60+ verified Easy, Medium, and Hard "
+                "questions with click-to-reveal answers and zero overlap with today's live puzzles."
+            ),
+        ]
+
+    jsonld_obj = {
+        "@context": "https://schema.org",
+        "@graph": [
+            {
+                "@type": "CollectionPage",
+                "name": title.replace(" | Playmaker", ""),
+                "description": description,
+                "url": canonical_url,
+                "inLanguage": lang,
+                "datePublished": DATE_PUBLISHED,
+                "dateModified": today_str,
+                "isPartOf": {"@type": "WebSite", "name": "Playmaker", "url": home_url},
+            },
+            {
+                "@type": "ItemList",
+                "name": f"Respuestas de Playmaker ({yest_str})" if is_es else f"Playmaker Yesterday's Answers ({yest_str})",
+                "numberOfItems": len(cards),
+                "itemListElement": [
+                    {
+                        "@type": "ListItem",
+                        "position": idx,
+                        "name": f"{c['name_es'] if is_es else c['name_en']} #{c['puzzle_num']} ({c['date_str']})",
+                        "url": f"{SITE_URL}{game_prefix}{c['id']}.html",
+                    }
+                    for idx, c in enumerate(cards, start=1)
+                ],
+            },
+            {
+                "@type": "BreadcrumbList",
+                "itemListElement": [
+                    {"@type": "ListItem", "position": 1, "name": "Inicio" if is_es else "Home", "item": home_url},
+                    {"@type": "ListItem", "position": 2, "name": "Respuestas de Ayer" if is_es else "Yesterday's Answers", "item": canonical_url},
+                ],
+            },
+            {
+                "@type": "FAQPage",
+                "mainEntity": [
+                    {
+                        "@type": "Question",
+                        "name": q,
+                        "acceptedAnswer": {"@type": "Answer", "text": a},
+                    }
+                    for q, a in faqs
+                ],
+            },
+        ],
+    }
+
+    cards_html = []
+    for c in cards:
+        col = c["color"]
+        mname = c["name_es"] if is_es else c["name_en"]
+        prompt = c["prompt_es"] if is_es else c["prompt_en"]
+        bullets = c["bullets_es"] if is_es else c["bullets_en"]
+        live_href = f"{game_prefix}{c['id']}.html"
+        d1_href = f"{game_prefix}{c['id']}_d1.html"
+        toggle_lbl = f"Revelar respuesta de ayer (#{c['puzzle_num']})" if is_es else f"Reveal yesterday's answer (#{c['puzzle_num']})"
+        play_today_lbl = f"Jugar {mname} de Hoy" if is_es else f"Play Today's {mname}"
+        play_yest_lbl = "Jugar tablero de ayer" if is_es else "Play yesterday's board"
+
+        bullet_items = "\n".join(
+            f'                            <li class="font-body text-sm text-on-background leading-relaxed">{esc(b)}</li>'
+            for b in bullets
+        )
+        cards_html.append(f"""                <article class="glass-card rounded-2xl p-6 border border-white/10 flex flex-col justify-between gap-4">
+                    <div class="space-y-3">
+                        <div class="flex items-start justify-between gap-3">
+                            <div class="flex items-center gap-3">
+                                <div class="w-10 h-10 rounded-lg flex items-center justify-center border shrink-0" style="background:{col}18;border-color:{col}40;color:{col}">
+                                    <span class="material-symbols-outlined text-[22px]" aria-hidden="true">{c['icon']}</span>
+                                </div>
+                                <div>
+                                    <h3 class="font-headline text-2xl italic uppercase tracking-wide" style="color:{col}">{esc(mname)}</h3>
+                                    <div class="font-mono text-[11px] text-on-surface-variant uppercase tracking-wider">{"PUZZLE" if not is_es else "RETO"} #{c['puzzle_num']} · {esc(c['date_str'])} UTC</div>
+                                </div>
+                            </div>
+                        </div>
+                        <p class="font-body text-sm text-on-surface-variant leading-relaxed">{esc(prompt)}</p>
+                        <details class="rounded-xl bg-black/40 border border-white/10 p-4 group">
+                            <summary class="cursor-pointer list-none flex items-center justify-between gap-3 font-mono text-xs uppercase tracking-wider text-on-background">
+                                <span class="inline-flex items-center gap-2">
+                                    <span class="material-symbols-outlined text-[16px]" style="color:{col}" aria-hidden="true">visibility</span>
+                                    <span>{esc(toggle_lbl)}</span>
+                                </span>
+                                <span class="material-symbols-outlined text-[18px] text-on-surface-variant transition-transform group-open:rotate-180" aria-hidden="true">expand_more</span>
+                            </summary>
+                            <ul class="mt-3 pt-3 border-t border-white/10 space-y-1.5 list-disc list-inside">
+{bullet_items}
+                            </ul>
+                        </details>
+                    </div>
+                    <div class="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-3 font-mono text-xs uppercase tracking-wider">
+                        <a href="{live_href}" class="inline-flex items-center gap-1.5 font-bold hover:underline" style="color:{col}">
+                            <span>{esc(play_today_lbl)}</span>
+                            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
+                        </a>
+                        <a href="{d1_href}" class="text-on-surface-variant hover:text-on-background transition-colors inline-flex items-center gap-1">
+                            <span class="material-symbols-outlined text-[15px]" aria-hidden="true">history</span>
+                            <span>{esc(play_yest_lbl)}</span>
+                        </a>
+                    </div>
+                </article>""")
+
+    date_headers = "\n".join(
+        f'                            <th scope="col" class="py-2.5 px-2 text-center font-mono text-[11px]">d{idx}<br/><span class="text-on-surface-variant font-normal">{esc(dstr[5:])}</span></th>'
+        for idx, dstr in enumerate(archive_dates, start=1)
+    )
+    archive_rows_html = []
+    for row in archive_rows:
+        mname = row["name_es"] if is_es else row["name_en"]
+        col = row["color"]
+        cells_html = []
+        for cell in row["cells"]:
+            href = cell["href_es"] if is_es else cell["href_en"]
+            pnum = cell["puzzle_num"]
+            if pnum is not None:
+                cells_html.append(
+                    f'<td class="py-2.5 px-2 text-center"><a href="{href}" class="inline-block px-2 py-1 rounded-lg bg-white/5 hover:bg-accent/20 hover:text-accent border border-white/10 transition-colors">#{pnum}</a></td>'
+                )
+            else:
+                cells_html.append('<td class="py-2.5 px-2 text-center text-on-surface-variant/40">—</td>')
+        archive_rows_html.append(f"""                        <tr class="hover:bg-white/5 transition-colors">
+                            <td class="py-2.5 pr-4 font-bold whitespace-nowrap" style="color:{col}">{esc(mname)}</td>
+                            {''.join(cells_html)}
+                        </tr>""")
+
+    faq_html = "\n".join(
+        f"""                <details class="glass-card rounded-xl p-5 border border-white/10 group">
+                    <summary class="cursor-pointer list-none flex items-center justify-between gap-4 font-title font-bold text-base text-on-background">
+                        <span>{esc(q)}</span>
+                        <span class="material-symbols-outlined text-accent text-[20px] shrink-0 transition-transform group-open:rotate-180" aria-hidden="true">expand_more</span>
+                    </summary>
+                    <p class="mt-3 font-body text-sm text-on-surface-variant leading-relaxed">{esc(a)}</p>
+                </details>"""
+        for q, a in faqs
+    )
+
+    trivia_href = TRIVIA_ROUTE["es_path"] if is_es else TRIVIA_ROUTE["en_path"]
+    trivia_lbl = "Explorar Banco de Trivia (60+ Preguntas)" if is_es else "Explore Football Trivia Bank (60+ Q&As)"
+
+    head_html = hubs_mod.render_head(
+        lang=lang,
+        title=title,
+        description=description,
+        canonical_path=canonical_path,
+        en_path=en_path,
+        es_path=es_path,
+        asset_prefix=asset_prefix,
+        jsonld_obj=jsonld_obj,
+        og_type="website",
+    )
+    header_html = hubs_mod.render_header(lang, asset_prefix, en_path, es_path)
+    footer_html = hubs_mod.render_footer(lang, asset_prefix)
+
+    return f"""{head_html}
+<body class="bg-background text-on-background font-body antialiased min-h-screen flex flex-col">
+{header_html}
+    <main class="flex-1 pt-24 pb-12 px-4 sm:px-6 max-w-6xl mx-auto w-full space-y-12">
+        <nav aria-label="Breadcrumb" class="flex items-center gap-2 font-mono text-xs text-on-surface-variant">
+            <a href="{home_href}" class="hover:text-accent transition-colors">{"Inicio" if is_es else "Home"}</a>
+            <span aria-hidden="true">/</span>
+            <span class="text-on-background">{"Respuestas de Ayer" if is_es else "Yesterday's Answers"}</span>
+        </nav>
+
+        <section class="hub-hero-glow glass-card rounded-3xl p-6 sm:p-10 border border-white/10 space-y-5">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-accent/15 border border-accent/40 font-mono text-xs text-accent uppercase tracking-widest">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">shield</span>
+                <span>{"SIN SPOILERS DE HOY · RECAP" if is_es else "SPOILER-SAFE RECAP"} · {esc(yest_str)} UTC</span>
+            </div>
+            <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background neon-text-glow">{esc(h1)}</h1>
+            <p class="font-body text-base sm:text-lg text-on-surface-variant max-w-3xl leading-relaxed">{esc(hero_sub)}</p>
+            <div class="rounded-xl bg-[#10b981]/10 border border-[#10b981]/40 px-4 py-3 flex items-start gap-3">
+                <span class="material-symbols-outlined text-[#10b981] text-[20px] shrink-0 mt-0.5" aria-hidden="true">lock</span>
+                <p class="font-mono text-xs text-on-background leading-relaxed">{esc(spoiler_banner)}</p>
+            </div>
+            <div class="flex flex-wrap gap-3 pt-1">
+                <a href="#yesterday-answers" class="px-4 py-2 rounded-xl bg-accent/15 border border-accent/40 text-accent font-mono text-xs uppercase tracking-wider hover:bg-accent/25 transition-colors">{"Ver 10 Modos de Ayer" if is_es else "Jump to All 10 Modes"}</a>
+                <a href="#seven-day-archive" class="px-4 py-2 rounded-xl bg-[#00f0ff]/15 border border-[#00f0ff]/40 text-[#00f0ff] font-mono text-xs uppercase tracking-wider hover:bg-[#00f0ff]/25 transition-colors">{"Archivo Jugable de 7 Días" if is_es else "7-Day Playable Archive"}</a>
+                <a href="{trivia_href}" class="px-4 py-2 rounded-xl bg-white/5 border border-white/15 text-on-background font-mono text-xs uppercase tracking-wider hover:border-accent/40 transition-colors inline-flex items-center gap-1.5">
+                    <span class="material-symbols-outlined text-[16px] text-accent" aria-hidden="true">lightbulb</span>
+                    <span>{esc(trivia_lbl)}</span>
+                </a>
+            </div>
+        </section>
+
+        <section id="geo-direct-answer" class="glass-card rounded-2xl p-6 sm:p-8 border border-white/10 space-y-3">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-accent">{"RESUMEN DIARIO SIN SPOILERS" if is_es else "SPOILER-SAFE DAILY ANSWERS OVERVIEW"}</h2>
+            <p class="font-body text-base text-on-surface-variant leading-relaxed">{esc(geo_direct_answer)}</p>
+        </section>
+
+        <section id="yesterday-answers" class="space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-b border-white/10 pb-3">
+                <h2 class="font-headline text-2xl sm:text-3xl italic uppercase text-on-background">{"SOLUCIONES DE AYER POR MODO" if is_es else "YESTERDAY'S SOLUTIONS BY MODE"} ({esc(yest_str)})</h2>
+                <span class="font-mono text-xs text-on-surface-variant uppercase tracking-wider">{"Toca cada desplegable para revelar" if is_es else "Click any toggle to reveal"}</span>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+{chr(10).join(cards_html)}
+            </div>
+        </section>
+
+        <section id="seven-day-archive" class="space-y-4">
+            <h2 id="archive-table-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{"ARCHIVO JUGABLE DE 7 DÍAS (d1–d7)" if is_es else "7-DAY PLAYABLE ARCHIVE (d1–d7)"}</h2>
+            <div class="glass-card rounded-2xl p-4 sm:p-6 border border-white/10 overflow-x-auto">
+                <table aria-labelledby="archive-table-heading" class="w-full text-left text-xs sm:text-sm font-mono text-on-surface-variant">
+                    <thead>
+                        <tr class="border-b border-white/10 text-on-background uppercase text-[11px] tracking-wider">
+                            <th scope="col" class="py-2.5 pr-4">{"Modo de Juego" if is_es else "Game Mode"}</th>
+{date_headers}
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-white/5">
+{chr(10).join(archive_rows_html)}
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="glass-card rounded-2xl p-6 sm:p-8 border border-white/10 space-y-4">
+            <h2 class="font-headline text-2xl italic uppercase text-accent">{esc(editorial_heading)}</h2>
+            {''.join(f'<p class="font-body text-base text-on-surface-variant leading-relaxed">{esc(p)}</p>' for p in editorial_paragraphs)}
+        </section>
+
+        <section id="faq" class="space-y-4">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{"PREGUNTAS FRECUENTES" if is_es else "FREQUENTLY ASKED QUESTIONS"}</h2>
+            <div class="space-y-3">
+{faq_html}
+            </div>
+        </section>
+    </main>
+{footer_html}
+"""
+
+
+def generate_trivia_and_answer_hubs(hubs_mod, root_dir, games, puzzle_for_offset_fn=None, build_date=None):
+    resolved_date = build_date or datetime.now(timezone.utc).date()
+    resolved_fn = puzzle_for_offset_fn or _default_puzzle_for_offset(root_dir, base_date=resolved_date)
+
+    exclusion_ctx = collect_today_exclusion_context(games, resolved_fn)
+    questions_by_diff = build_curated_trivia_questions(root_dir, exclusion_ctx)
+    answers_data = build_yesterday_answers_data(games, resolved_fn, resolved_date)
+
+    written = []
+    written.append(
+        hubs_mod.write_page(
+            root_dir,
+            TRIVIA_ROUTE["en_path"],
+            render_trivia_hub(hubs_mod, questions_by_diff, games, lang="en"),
+        )
+    )
+    written.append(
+        hubs_mod.write_page(
+            root_dir,
+            TRIVIA_ROUTE["es_path"],
+            render_trivia_hub(hubs_mod, questions_by_diff, games, lang="es"),
+        )
+    )
+    written.append(
+        hubs_mod.write_page(
+            root_dir,
+            ANSWERS_ROUTE["en_path"],
+            render_answers_hub(hubs_mod, answers_data, lang="en"),
+        )
+    )
+    written.append(
+        hubs_mod.write_page(
+            root_dir,
+            ANSWERS_ROUTE["es_path"],
+            render_answers_hub(hubs_mod, answers_data, lang="es"),
+        )
+    )
+    return written

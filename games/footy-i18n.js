@@ -547,7 +547,9 @@
         '/leagues/champions-league/': '/es/ligas/champions-league/',
         '/leagues/serie-a/': '/es/ligas/serie-a/',
         '/guides/football-wordle-games/': '/es/guias/juegos-wordle-futbol/',
-        '/guides/how-to-play/': '/es/guias/como-jugar/'
+        '/guides/how-to-play/': '/es/guias/como-jugar/',
+        '/trivia/': '/es/trivia/',
+        '/answers/': '/es/respuestas/'
     };
 
     const COUNTERPART_ROUTES_ES_TO_EN = Object.keys(COUNTERPART_ROUTES_EN_TO_ES).reduce(function (acc, enPath) {

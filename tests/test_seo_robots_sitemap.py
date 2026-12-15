@@ -398,6 +398,8 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "https://playmaker.best/leagues/serie-a/",
             "https://playmaker.best/guides/football-wordle-games/",
             "https://playmaker.best/guides/how-to-play/",
+            "https://playmaker.best/trivia/",
+            "https://playmaker.best/answers/",
         ]
         es_content_hub_urls = [
             "https://playmaker.best/es/ligas/premier-league/",
@@ -406,6 +408,8 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "https://playmaker.best/es/ligas/serie-a/",
             "https://playmaker.best/es/guias/juegos-wordle-futbol/",
             "https://playmaker.best/es/guias/como-jugar/",
+            "https://playmaker.best/es/trivia/",
+            "https://playmaker.best/es/respuestas/",
         ]
         utility_urls = [
             "https://playmaker.best/marketing.html",

@@ -2434,6 +2434,8 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
         ("leagues/serie-a/", "es/ligas/serie-a/", "weekly", "0.85"),
         ("guides/football-wordle-games/", "es/guias/juegos-wordle-futbol/", "monthly", "0.85"),
         ("guides/how-to-play/", "es/guias/como-jugar/", "monthly", "0.85"),
+        ("trivia/", "es/trivia/", "weekly", "0.85"),
+        ("answers/", "es/respuestas/", "daily", "0.85"),
     ]
 
     for g in live_games:
@@ -2761,9 +2763,14 @@ def main():
     else:
         print("ℹ Skipping hub, legal footer, and sitemap rewrites (partial/custom build flags active)")
 
-    # Regenerate bilingual league hubs and evergreen editorial guides
-    hub_outputs = build_content_hubs.generate_all_content_hubs(ROOT_DIR)
-    print(f"✓ Regenerated {len(hub_outputs)} bilingual league hubs and evergreen guides")
+    # Regenerate bilingual league hubs, evergreen guides, trivia banks, and yesterday answer hubs
+    build_base_date = (datetime.today() + timedelta(days=args.offset)).date()
+    hub_outputs = build_content_hubs.generate_all_content_hubs(
+        ROOT_DIR,
+        puzzle_for_offset_fn=puzzle_for_offset,
+        build_date=build_base_date,
+    )
+    print(f"✓ Regenerated {len(hub_outputs)} bilingual content hubs, trivia banks, and answer hubs")
 
     print("=== Compilation complete ===\n")
 

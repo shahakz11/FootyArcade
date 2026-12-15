@@ -1274,6 +1274,8 @@ def render_footer(lang, asset_prefix):
             ("/es/ligas/serie-a/", "Serie A"),
             ("/es/guias/juegos-wordle-futbol/", "Juegos Wordle de Fútbol"),
             ("/es/guias/como-jugar/", "Cómo Jugar"),
+            ("/es/trivia/", "Preguntas de Trivia"),
+            ("/es/respuestas/", "Respuestas de Ayer"),
         ]
     else:
         rights = "PLAYMAKER &copy; 2026. ALL RIGHTS RESERVED."
@@ -1295,6 +1297,8 @@ def render_footer(lang, asset_prefix):
             ("/leagues/serie-a/", "Serie A Trivia"),
             ("/guides/football-wordle-games/", "Football Wordle Guide"),
             ("/guides/how-to-play/", "How to Play"),
+            ("/trivia/", "Football Trivia Bank"),
+            ("/answers/", "Yesterday's Answers"),
         ]
 
     hub_html = ' <span aria-hidden="true">·</span> '.join(
@@ -2318,7 +2322,9 @@ def write_page(root_dir, url_path, html_content):
     return out_file
 
 
-def generate_all_content_hubs(root_dir):
+def generate_all_content_hubs(root_dir, puzzle_for_offset_fn=None, build_date=None):
+    from scripts import build_trivia_and_answers
+
     games, scorers_by_league, transfers_by_club, linem_by_comp = load_datasets(root_dir)
     written = []
 
@@ -2333,6 +2339,17 @@ def generate_all_content_hubs(root_dir):
     written.append(write_page(root_dir, GUIDE_ROUTES["football_wordle"]["es_path"], render_wordle_guide(games, lang="es")))
     written.append(write_page(root_dir, GUIDE_ROUTES["how_to_play"]["en_path"], render_how_to_play_guide(games, lang="en")))
     written.append(write_page(root_dir, GUIDE_ROUTES["how_to_play"]["es_path"], render_how_to_play_guide(games, lang="es")))
+
+    hubs_mod = sys.modules[__name__]
+    written.extend(
+        build_trivia_and_answers.generate_trivia_and_answer_hubs(
+            hubs_mod,
+            root_dir,
+            games,
+            puzzle_for_offset_fn=puzzle_for_offset_fn,
+            build_date=build_date,
+        )
+    )
 
     return written
 
