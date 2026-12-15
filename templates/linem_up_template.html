@@ -734,21 +734,32 @@
                 backInTimeContainerId: 'back-in-time-container'
             });
 
-            // Autocomplete Dropdown (seed puzzle's hidden players for offline resilience)
+            // Autocomplete Dropdown (seed hidden starters with real player_id & metadata for offline resilience)
             const playersData = (typeof ALL_PLAYERS !== 'undefined' && Array.isArray(ALL_PLAYERS)) ? [...ALL_PLAYERS] : [];
             if (typeof puzzleData !== 'undefined' && puzzleData) {
+                const seenIds = new Set(playersData.filter(p => p && p.player_id != null).map(p => String(p.player_id)));
                 const seenLocal = new Set(playersData.map(p => normStr(p.Name || p.name || '')));
-                const addHidden = (hp) => {
-                    const name = typeof hp === 'string' ? hp : (hp && (hp.name || hp.player_name || hp.Name));
+                const addStarterFallback = (sp) => {
+                    if (!sp || !sp.is_hidden) return;
+                    const name = sp.player_name || sp.autocomplete_name || sp.name || sp.Name;
                     if (!name) return;
+                    const pid = sp.player_id != null ? sp.player_id : null;
+                    if (pid != null && seenIds.has(String(pid))) return;
                     const n = normStr(name);
-                    if (n && !seenLocal.has(n)) {
-                        seenLocal.add(n);
-                        playersData.push({ Name: name, Nationality: (hp && hp.nationality) || '', Position: (hp && hp.position) || 'Player', MarketValue: 50000000 });
-                    }
+                    if (pid == null && n && seenLocal.has(n)) return;
+                    if (pid != null) seenIds.add(String(pid));
+                    if (n) seenLocal.add(n);
+                    const entry = {
+                        Name: name,
+                        Nationality: sp.nationality || '',
+                        Position: sp.position || '',
+                        MarketValue: Number(sp.market_value) || 0
+                    };
+                    if (pid != null) entry.player_id = pid;
+                    playersData.push(entry);
                 };
-                if (Array.isArray(puzzleData.home_hidden_players)) puzzleData.home_hidden_players.forEach(addHidden);
-                if (Array.isArray(puzzleData.away_hidden_players)) puzzleData.away_hidden_players.forEach(addHidden);
+                if (Array.isArray(puzzleData.home_lineup)) puzzleData.home_lineup.forEach(addStarterFallback);
+                if (Array.isArray(puzzleData.away_lineup)) puzzleData.away_lineup.forEach(addStarterFallback);
             }
             dropdown = new FootyUI.FootyDropdown({
                 catalogType: 'players',
@@ -1280,7 +1291,11 @@
             const allStarters = [...allHomeStarters, ...allAwayStarters];
 
             const isStarterMatch = (p) => {
-                if (p.player_id != null && (p.player_id === matchedPlayer.player_id || p.player_id === matchedPlayer.id)) return true;
+                if (p.player_id != null && matchedPlayer.player_id != null) {
+                    return FootyUI.isPlayerMatch
+                        ? FootyUI.isPlayerMatch(matchedPlayer, p)
+                        : String(p.player_id) === String(matchedPlayer.player_id);
+                }
                 if (FootyUI.isPlayerMatch) {
                     if (FootyUI.isPlayerMatch(matchedPlayer, p.player_name)) return true;
                     if (p.autocomplete_name && FootyUI.isPlayerMatch(matchedPlayer, p.autocomplete_name)) return true;

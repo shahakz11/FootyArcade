@@ -4,7 +4,15 @@ import pandas as pd
 import random
 import kagglehub
 from datetime import datetime
-from scripts.alias_utils import load_aliases_config, get_club_alias_map, clean_career_transfers
+from scripts.alias_utils import (
+    load_aliases_config,
+    get_club_alias_map,
+    clean_career_transfers,
+    make_custom_player_id,
+    make_custom_club_id,
+    normalize_entity_id,
+    canonicalize_club_key,
+)
 
 def main():
     print("Loading davidcariboo/player-scores dataset...")
@@ -387,28 +395,76 @@ def main():
     df_players_clean = df.dropna(subset=['name']).copy()
     df_players_clean['country_of_citizenship'] = df_players_clean['country_of_citizenship'].fillna('')
     df_players_clean['position'] = df_players_clean['position'].fillna('')
-    df_players_clean.drop_duplicates(subset=['name'], inplace=True)
-    
+    if 'player_id' in df_players_clean.columns:
+        df_players_clean.drop_duplicates(subset=['player_id'], inplace=True)
+
     autocomplete_list = []
-    seen_players = set()
+    seen_player_ids = set()
+    seen_player_names = set()
     for _, row in df_players_clean.iterrows():
-        p_name = row['name']
-        seen_players.add(p_name.lower())
+        p_name = str(row['name']).strip()
+        if not p_name:
+            continue
+        p_nat = str(row['country_of_citizenship']).strip()
+        p_pos = str(row['position']).strip()
+        pid = normalize_entity_id(row.get('player_id')) if 'player_id' in row else None
+        if pid is None:
+            pid = make_custom_player_id(p_name, p_nat, p_pos)
+        if str(pid) in seen_player_ids:
+            continue
+        seen_player_ids.add(str(pid))
+        seen_player_names.add(p_name.lower())
         autocomplete_list.append({
+            "player_id": pid,
             "Name": p_name,
-            "Nationality": row['country_of_citizenship'],
-            "Position": row['position']
+            "Nationality": p_nat,
+            "Position": p_pos
         })
-        
-    for t_name in df_transfers['player_name'].dropna().unique():
-        if t_name.lower() not in seen_players:
-            seen_players.add(t_name.lower())
-            autocomplete_list.append({
-                "Name": t_name,
-                "Nationality": "",
-                "Position": "Player"
-            })
-        
+
+    if 'player_id' in df_transfers.columns:
+        t_players = df_transfers[['player_id', 'player_name']].dropna(subset=['player_name']).drop_duplicates(subset=['player_id', 'player_name'])
+        for _, trow in t_players.iterrows():
+            t_name = str(trow['player_name']).strip()
+            if not t_name:
+                continue
+            tid = normalize_entity_id(trow.get('player_id'))
+            if tid is not None:
+                if str(tid) in seen_player_ids:
+                    continue
+                seen_player_ids.add(str(tid))
+                seen_player_names.add(t_name.lower())
+                autocomplete_list.append({
+                    "player_id": tid,
+                    "Name": t_name,
+                    "Nationality": "",
+                    "Position": "Player"
+                })
+            elif t_name.lower() not in seen_player_names:
+                cid = make_custom_player_id(t_name)
+                if str(cid) not in seen_player_ids:
+                    seen_player_ids.add(str(cid))
+                    seen_player_names.add(t_name.lower())
+                    autocomplete_list.append({
+                        "player_id": cid,
+                        "Name": t_name,
+                        "Nationality": "",
+                        "Position": "Player"
+                    })
+    else:
+        for t_name in df_transfers['player_name'].dropna().unique():
+            t_name = str(t_name).strip()
+            if t_name and t_name.lower() not in seen_player_names:
+                cid = make_custom_player_id(t_name)
+                if str(cid) not in seen_player_ids:
+                    seen_player_ids.add(str(cid))
+                    seen_player_names.add(t_name.lower())
+                    autocomplete_list.append({
+                        "player_id": cid,
+                        "Name": t_name,
+                        "Nationality": "",
+                        "Position": "Player"
+                    })
+
     import json
     with open('all_players.json', 'w', encoding='utf-8') as f_out:
         json.dump(autocomplete_list, f_out, ensure_ascii=False, indent=2)
@@ -666,21 +722,84 @@ def main():
     clubs_file = os.path.join(path, 'clubs.csv')
     df_clubs_csv = pd.read_csv(clubs_file) if os.path.exists(clubs_file) else pd.DataFrame()
 
-    from_clubs = set(df_transfers['from_club_name'].dropna().apply(clean_club_name).unique())
-    to_clubs = set(df_transfers['to_club_name'].dropna().apply(clean_club_name).unique())
-    csv_clubs = set(df_clubs_csv['name'].dropna().apply(clean_club_name).unique()) if not df_clubs_csv.empty else set()
-    cleaned_careers = set([clean_club_name(c) for c in clubs_in_careers if c])
+    clubs_by_id = {}      # str(club_id) -> {"club_id": ..., "name": ..., "aliases": set()}
+    canon_to_cid = {}     # canonicalize_club_key(name) -> str(club_id)
 
-    existing_all_clubs = set()
+    def _register_club(raw_name, raw_cid=None):
+        if not raw_name or not str(raw_name).strip():
+            return
+        cleaned = clean_club_name(str(raw_name).strip())
+        if not cleaned:
+            return
+        cid = normalize_entity_id(raw_cid)
+        ckey = canonicalize_club_key(cleaned)
+
+        if cid is not None:
+            k = str(cid)
+            if k not in clubs_by_id:
+                clubs_by_id[k] = {"club_id": cid, "name": cleaned, "aliases": set()}
+            else:
+                if cleaned != clubs_by_id[k]["name"]:
+                    clubs_by_id[k]["aliases"].add(cleaned)
+            if raw_name.strip() != clubs_by_id[k]["name"]:
+                clubs_by_id[k]["aliases"].add(raw_name.strip())
+            if ckey and ckey not in canon_to_cid:
+                canon_to_cid[ckey] = k
+        else:
+            if ckey and ckey in canon_to_cid:
+                k = canon_to_cid[ckey]
+                if cleaned != clubs_by_id[k]["name"]:
+                    clubs_by_id[k]["aliases"].add(cleaned)
+                if raw_name.strip() != clubs_by_id[k]["name"]:
+                    clubs_by_id[k]["aliases"].add(raw_name.strip())
+            else:
+                custom_cid = make_custom_club_id(cleaned)
+                k = str(custom_cid)
+                if k not in clubs_by_id:
+                    clubs_by_id[k] = {"club_id": custom_cid, "name": cleaned, "aliases": set()}
+                if raw_name.strip() != clubs_by_id[k]["name"]:
+                    clubs_by_id[k]["aliases"].add(raw_name.strip())
+                if ckey:
+                    canon_to_cid[ckey] = k
+
+    # 1. Authoritative Transfermarkt clubs.csv
+    if not df_clubs_csv.empty:
+        for _, row in df_clubs_csv.iterrows():
+            _register_club(row.get('name'), row.get('club_id'))
+
+    # 2. Transfermarkt club IDs from transfers (from_club_id / to_club_id)
+    for id_col, name_col in (('from_club_id', 'from_club_name'), ('to_club_id', 'to_club_name')):
+        if name_col in df_transfers.columns:
+            cols = [name_col] + ([id_col] if id_col in df_transfers.columns else [])
+            for _, row in df_transfers[cols].dropna(subset=[name_col]).drop_duplicates().iterrows():
+                _register_club(row.get(name_col), row.get(id_col) if id_col in cols else None)
+
+    # 3. Historical career clubs & existing all_clubs.json fallback
+    for c in clubs_in_careers:
+        if c:
+            _register_club(c, None)
+
     if os.path.exists('all_clubs.json'):
         try:
             with open('all_clubs.json', 'r', encoding='utf-8') as f_old:
-                existing_all_clubs = set(json.load(f_old))
+                for item in json.load(f_old):
+                    if isinstance(item, dict):
+                        _register_club(item.get('name') or item.get('Name'), item.get('club_id'))
+                    elif isinstance(item, str):
+                        _register_club(item, None)
         except Exception:
             pass
 
-    raw_clubs = cleaned_careers | from_clubs | to_clubs | csv_clubs | set(c.strip() for c in clubs_in_careers if c) | existing_all_clubs
-    all_autocomplete_clubs = sorted(list(set(c.strip() for c in raw_clubs if c and c.strip())))
+    all_autocomplete_clubs = []
+    for entry in sorted(clubs_by_id.values(), key=lambda x: x["name"].lower()):
+        obj = {
+            "club_id": entry["club_id"],
+            "name": entry["name"],
+        }
+        aliases = sorted(a for a in entry["aliases"] if a and a != entry["name"])
+        if aliases:
+            obj["aliases"] = aliases
+        all_autocomplete_clubs.append(obj)
 
     with open('all_clubs.json', 'w', encoding='utf-8') as f_clubs:
         json.dump(all_autocomplete_clubs, f_clubs, ensure_ascii=False, indent=2)

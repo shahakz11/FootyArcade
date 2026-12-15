@@ -1,0 +1,278 @@
+#!/usr/bin/env python3
+"""
+tests/test_canonical_entity_ids.py
+==================================
+End-to-end verification of canonical Transfermarkt player_id and club_id
+preservation across build scripts, sharded catalogs, fetch_daily.py,
+FootyUI matching/autocomplete, and game templates.
+"""
+
+import glob
+import json
+import os
+import subprocess
+import sys
+import unittest
+
+ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+if ROOT_DIR not in sys.path:
+    sys.path.insert(0, ROOT_DIR)
+
+import fetch_daily
+from scripts.alias_utils import (
+    canonicalize_club_key,
+    filter_and_canonicalize_clubs,
+    filter_and_canonicalize_players,
+    is_numeric_entity_id,
+    normalize_search_text,
+)
+
+
+class TestCanonicalEntityIds(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        with open(os.path.join(ROOT_DIR, "all_players.json"), "r", encoding="utf-8") as f:
+            cls.all_players = json.load(f)
+        with open(os.path.join(ROOT_DIR, "all_clubs.json"), "r", encoding="utf-8") as f:
+            cls.all_clubs = json.load(f)
+
+    def test_all_players_have_unique_non_null_ids(self):
+        self.assertGreater(len(self.all_players), 90000)
+        seen_ids = set()
+        numeric_count = 0
+        for p in self.all_players:
+            pid = p.get("player_id")
+            self.assertIsNotNone(pid, f"Missing player_id on {p}")
+            pid_key = str(pid)
+            self.assertNotIn(pid_key, seen_ids, f"Duplicate player_id {pid} on {p}")
+            seen_ids.add(pid_key)
+            if is_numeric_entity_id(pid):
+                numeric_count += 1
+            else:
+                self.assertTrue(
+                    isinstance(pid, str) and pid.startswith("custom:player:"),
+                    f"Non-numeric player_id must use custom:player:* format: {pid}",
+                )
+        self.assertGreater(numeric_count, 90000)
+
+    def test_all_clubs_have_unique_non_null_ids_and_zero_collision_groups(self):
+        self.assertGreater(len(self.all_clubs), 30000)
+        seen_ids = set()
+        seen_canon = {}
+        for c in self.all_clubs:
+            cid = c.get("club_id")
+            name = c.get("name", "")
+            self.assertIsNotNone(cid, f"Missing club_id on {c}")
+            cid_key = str(cid)
+            self.assertNotIn(cid_key, seen_ids, f"Duplicate club_id {cid} on {c}")
+            seen_ids.add(cid_key)
+            if not is_numeric_entity_id(cid):
+                self.assertTrue(
+                    isinstance(cid, str) and cid.startswith("custom:club:"),
+                    f"Non-numeric club_id must use custom:club:* format: {cid}",
+                )
+            ckey = canonicalize_club_key(name)
+            if ckey:
+                self.assertNotIn(
+                    ckey,
+                    seen_canon,
+                    f"Unmerged club collision group '{ckey}': {seen_canon.get(ckey)} vs {c}",
+                )
+                seen_canon[ckey] = c
+
+    def test_compile_time_entity_integrity_is_100_percent(self):
+        unresolved = fetch_daily.verify_puzzle_entity_integrity()
+        self.assertEqual(unresolved, {}, f"Unresolved puzzle entities: {unresolved}")
+
+    def test_club_connect_canonicalization_and_ids(self):
+        for day, expected_name, expected_id in [
+            (29, "Nottingham Forest", 703),
+            (76, "Ipswich Town", 677),
+            (91, "Brighton", 39336),
+            (157, "Nottingham Forest", 703),
+        ]:
+            g, _ = fetch_daily.load_club_connect(day)
+            self.assertIsNotNone(g, f"Club Connect day {day} missing")
+            self.assertEqual(g["club"], expected_name)
+            self.assertEqual(g["club_id"], expected_id)
+
+        # Verify all 200 Club Connect puzzles have non-null club_id
+        for day in range(1, 201):
+            g, _ = fetch_daily.load_club_connect(day)
+            if g is not None:
+                self.assertIsNotNone(g.get("club_id"), f"Missing club_id on Club Connect day {day}")
+
+    def test_linem_up_day_42_gabriel_magalhaes_in_catalog(self):
+        gabriels = [p for p in self.all_players if p.get("player_id") == 435338]
+        self.assertEqual(len(gabriels), 1, "Gabriel Magalhães (435338) missing from all_players.json")
+        g = gabriels[0]
+        self.assertEqual(g["Name"], "Gabriel Magalhães")
+        self.assertEqual(g["Nationality"], "Brazil")
+        self.assertEqual(g["Position"], "Defender")
+        self.assertGreater(g.get("MarketValue", 0), 0)
+        self.assertIn("Gabriel", g.get("Aliases", []))
+
+        with open(os.path.join(ROOT_DIR, "games", "catalog", "players", "ga.json"), "r", encoding="utf-8") as f:
+            ga_rows = json.load(f)
+        ga_435338 = [r for r in ga_rows if len(r) > 4 and r[4] == 435338]
+        self.assertEqual(len(ga_435338), 1, "Gabriel Magalhães (435338) missing from games/catalog/players/ga.json")
+
+    def test_passport_fc_template_no_runtime_placeholders(self):
+        for rel in ["templates/passport_fc_template.html", "games/passport_fc.html", "es/games/passport_fc.html"]:
+            with open(os.path.join(ROOT_DIR, rel), "r", encoding="utf-8") as f:
+                html = f.read()
+            self.assertNotIn("Position: 'Player'", html, f"{rel} still injects placeholder Position: 'Player'")
+            self.assertNotIn("MarketValue: 50000000", html, f"{rel} still injects placeholder MarketValue: 50000000")
+
+    def test_alias_utils_preserves_homonyms_and_merges_club_variants(self):
+        empty_cfg = {"clubs": {"groups": [], "hidden_standalone": []}, "players": {"groups": [], "hidden": []}}
+        # Distinct numeric Transfermarkt homonyms must NOT collapse
+        homonyms = [
+            {"player_id": 357565, "Name": "Rodri", "Nationality": "Spain", "Position": "Midfield", "MarketValue": 130000000},
+            {"player_id": 1004017, "Name": "Rodri", "Nationality": "Spain", "Position": "Defender", "MarketValue": 2000000},
+            {"player_id": 3373, "Name": "Ronaldo", "Nationality": "Brazil", "Position": "Attack", "MarketValue": 100000000},
+            {"player_id": 8198, "Name": "Cristiano Ronaldo", "Nationality": "Portugal", "Position": "Attack", "MarketValue": 120000000},
+        ]
+        cleaned_players = filter_and_canonicalize_players(homonyms, empty_cfg)
+        self.assertEqual(len(cleaned_players), 4)
+        self.assertEqual({p["player_id"] for p in cleaned_players}, {357565, 1004017, 3373, 8198})
+
+        # Club variants must merge into one record per club_id / canonical key
+        raw_clubs = [
+            {"club_id": 46, "name": "Inter", "market_value": 700000000},
+            {"club_id": "custom:club:inter-milan", "name": "Inter Milan", "market_value": 0},
+            {"club_id": "custom:club:internazionale", "name": "Internazionale", "market_value": 0},
+        ]
+        cleaned_clubs = filter_and_canonicalize_clubs(raw_clubs, empty_cfg, as_objects=True)
+        self.assertEqual(len(cleaned_clubs), 1)
+        self.assertEqual(cleaned_clubs[0]["club_id"], 46)
+        self.assertEqual(cleaned_clubs[0]["market_value"], 700000000)
+
+    def test_js_runtime_matching_homonyms_and_club_connect_days_in_node(self):
+        node_script = r"""
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const root = process.argv[1];
+const footyUiCode = fs.readFileSync(path.join(root, 'games', 'footy-ui.js'), 'utf8');
+
+const sandbox = {
+    console,
+    window: {},
+    document: {
+        readyState: 'loading',
+        head: { appendChild() {} },
+        body: { appendChild() {} },
+        getElementById: () => null,
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        createElement: () => ({ classList: { add() {}, remove() {} }, setAttribute() {}, appendChild() {}, querySelector: () => null, style: {} }),
+        documentElement: { lang: 'en' },
+        addEventListener: () => {}
+    },
+    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    navigator: { userAgent: '' },
+    location: { pathname: '/games/club_connect.html', search: '', href: 'https://playmaker.best/games/club_connect.html' },
+    addEventListener: () => {},
+    setTimeout,
+    clearTimeout,
+};
+sandbox.window = sandbox;
+vm.createContext(sandbox);
+vm.runInContext(footyUiCode, sandbox);
+
+const FootyUI = sandbox.FootyUI;
+const FootyCatalog = FootyUI.FootyCatalog;
+
+// 1. normalizeStr handles '&' -> 'and' and Turkish dotless 'ı' -> 'i'
+assert.strictEqual(FootyUI.normalizeStr('Brighton & Hove Albion'), 'brighton and hove albion');
+assert.strictEqual(FootyUI.normalizeStr('İrfan Can Kahveci'), 'irfan can kahveci');
+assert.strictEqual(FootyUI.normalizeStr('Kıvanç'), 'kivanc');
+
+// 2. isPlayerMatch & isClubMatch: ID-first when both have IDs, backward compatible with strings/legacy
+assert.strictEqual(
+    FootyUI.isPlayerMatch({ player_id: 357565, Name: 'Rodri' }, { player_id: 357565, Name: 'Rodrigo Hernández' }),
+    true
+);
+assert.strictEqual(
+    FootyUI.isPlayerMatch({ player_id: 357565, Name: 'Rodri' }, { player_id: 1004017, Name: 'Rodri' }),
+    false,
+    'Distinct player_id homonyms must NOT match'
+);
+assert.strictEqual(
+    FootyUI.isPlayerMatch({ player_id: 435338, Name: 'Gabriel Magalhães', Aliases: ['Gabriel'] }, 'Gabriel'),
+    true,
+    'Legacy string comparison must still work via Aliases'
+);
+assert.strictEqual(
+    FootyUI.isClubMatch({ club_id: 703, name: 'Nottingham Forest' }, { club_id: 703, name: "Nott'm Forest" }),
+    true
+);
+assert.strictEqual(
+    FootyUI.isClubMatch({ club_id: 703, name: 'Nottingham Forest' }, { club_id: 677, name: 'Nottingham Forest' }),
+    false,
+    'Distinct club_id values must NOT match'
+);
+assert.strictEqual(
+    FootyUI.isClubMatch({ club_id: 39336, name: 'Brighton', aliases: ['Brighton & Hove Albion'] }, 'Brighton and Hove Albion'),
+    true
+);
+
+// 3. Unpacked club shards: Club Connect Days 29, 76, 91, 157 match top-ranked club
+function loadClubShard(prefix) {
+    const raw = JSON.parse(fs.readFileSync(path.join(root, 'games', 'catalog', 'clubs', `${prefix}.json`), 'utf8'));
+    return raw.map(t => FootyCatalog.unpackTuple('clubs', t));
+}
+const clubCases = [
+    { prefix: 'no', query: 'Nottingham Forest', answer: { club_id: 703, name: 'Nottingham Forest' } },
+    { prefix: 'ip', query: 'Ipswich Town', answer: { club_id: 677, name: 'Ipswich Town' } },
+    { prefix: 'br', query: 'Brighton', answer: { club_id: 39336, name: 'Brighton' } },
+];
+for (const tc of clubCases) {
+    const items = loadClubShard(tc.prefix);
+    assert(items.every(c => c.club_id != null), `Every unpacked club in ${tc.prefix}.json must have club_id`);
+    const top = items.find(c => FootyUI.normalizeStr(c.name) === FootyUI.normalizeStr(tc.query));
+    assert(top, `Top club not found for ${tc.query}`);
+    assert.strictEqual(FootyUI.isClubMatch(top, tc.answer), true, `Club Connect match failed for ${tc.query}`);
+}
+
+// 4. Unpacked player shards: homonyms Rodri & Ronaldo remain distinct rows with unique player_ids
+const roPlayers = JSON.parse(fs.readFileSync(path.join(root, 'games', 'catalog', 'players', 'ro.json'), 'utf8'))
+    .map(t => FootyCatalog.unpackTuple('players', t));
+assert(roPlayers.every(p => p.player_id != null), 'Every unpacked player in ro.json must have player_id');
+const rodris = roPlayers.filter(p => FootyUI.normalizeStr(p.Name) === 'rodri');
+assert(rodris.length >= 2, `Expected >=2 distinct Rodri rows, got ${rodris.length}`);
+assert.strictEqual(new Set(rodris.map(p => String(p.player_id))).size, rodris.length);
+
+const ronaldos = roPlayers.filter(p => FootyUI.normalizeStr(p.Name) === 'ronaldo');
+assert(ronaldos.length >= 2, `Expected >=2 distinct Ronaldo rows, got ${ronaldos.length}`);
+assert.strictEqual(new Set(ronaldos.map(p => String(p.player_id))).size, ronaldos.length);
+
+// 5. Lin'em Up Day 42 Gabriel Magalhães (435338) unlocks hidden slot
+const gaPlayers = JSON.parse(fs.readFileSync(path.join(root, 'games', 'catalog', 'players', 'ga.json'), 'utf8'))
+    .map(t => FootyCatalog.unpackTuple('players', t));
+const gabriel = gaPlayers.find(p => p.player_id === 435338);
+assert(gabriel, 'Gabriel Magalhães (435338) missing from unpacked ga.json');
+const hiddenSlot = { player_id: 435338, player_name: 'Gabriel Magalhães', is_hidden: true };
+assert.strictEqual(FootyUI.isPlayerMatch(gabriel, hiddenSlot), true);
+
+console.log('NODE_CANONICAL_ENTITY_IDS_PASS');
+"""
+        proc = subprocess.run(
+            ["node", "-e", node_script, ROOT_DIR],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(
+            proc.returncode,
+            0,
+            f"Node canonical entity ID tests failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}",
+        )
+        self.assertIn("NODE_CANONICAL_ENTITY_IDS_PASS", proc.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()
