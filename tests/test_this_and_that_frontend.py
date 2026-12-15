@@ -110,6 +110,35 @@ class TestThisAndThatFrontend(unittest.TestCase):
         self.assertIn('const isFullWin = score >= totalAnswers;', self.template_html)
         self.assertIn('showResultModal(isFullWin, outcome, isPartial, false);', self.template_html)
 
+    def test_submit_guess_catalog_validation_dedupe_and_aliases(self):
+        """Verify submitGuess validates catalog membership, deduplicates wrong guesses, matches aliases, and clears dropdown selection."""
+        self.assertIn('dropdown.getSelected()', self.template_html)
+        self.assertIn('dropdown.getTopMatch(val)', self.template_html)
+        self.assertIn('dropdown.clearSelection()', self.template_html)
+        self.assertIn("errEl.classList.remove('hidden')", self.template_html)
+        self.assertIn('wrongGuessesCtrl.has(playerName)', self.template_html)
+        self.assertIn('FootyUI.isPlayerMatch(matchedPlayer, ansPlayer || ansName)', self.template_html)
+        self.assertIn('wrongGuessesCtrl.add(playerName)', self.template_html)
+        self.assertIn('handleVarApproved(playerName, res)', self.template_html)
+
+    def test_compiled_en_and_es_pages_have_guess_validation_and_localized_error(self):
+        """Verify compiled EN and ES This & That pages include guess validation and localized error message."""
+        en_path = os.path.join(PROJECT_ROOT, "games", "this_and_that.html")
+        es_path = os.path.join(PROJECT_ROOT, "es", "games", "this_and_that.html")
+        with open(en_path, "r", encoding="utf-8") as f:
+            en_html = f.read()
+        with open(es_path, "r", encoding="utf-8") as f:
+            es_html = f.read()
+
+        for label, html in [("EN", en_html), ("ES", es_html)]:
+            self.assertIn('dropdown.getSelected()', html, f"{label} compiled page missing dropdown.getSelected()")
+            self.assertIn('wrongGuessesCtrl.has(playerName)', html, f"{label} compiled page missing wrongGuessesCtrl.has")
+            self.assertIn('FootyUI.isPlayerMatch(matchedPlayer, ansPlayer || ansName)', html, f"{label} compiled page missing alias matching")
+            self.assertIn('dropdown.clearSelection()', html, f"{label} compiled page missing dropdown.clearSelection()")
+
+        self.assertIn('Please pick a footballer from the dropdown list.', en_html)
+        self.assertIn('Por favor selecciona un futbolista de la lista desplegable.', es_html)
+
 
 if __name__ == "__main__":
     unittest.main()
