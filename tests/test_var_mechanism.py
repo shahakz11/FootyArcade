@@ -152,6 +152,23 @@ class TestVarMechanism(unittest.TestCase):
             s_content = f.read()
         self.assertIn("goalsNum > 0 && goalsNum < minGoals", s_content)
 
+    def test_top_transfers_dynamic_var_length_and_cutoff_label(self):
+        """Verify top_transfers template and compiled EN/ES pages use dynamic puzzle length for VAR state, trimming, and cutoff label."""
+        paths = [os.path.join(REPO_ROOT, "templates", "top_transfers_template.html")]
+        paths.extend(glob.glob(os.path.join(REPO_ROOT, "games", "top_transfers*.html")))
+        paths.extend(glob.glob(os.path.join(REPO_ROOT, "es", "games", "top_transfers*.html")))
+        self.assertGreater(len(paths), 1, "Expected compiled top_transfers EN/ES pages")
+
+        for fpath in paths:
+            with open(fpath, "r", encoding="utf-8") as f:
+                content = f.read()
+            self.assertNotIn("parsed.length === 10", content, f"Hardcoded parsed.length === 10 found in {fpath}")
+            self.assertNotIn("10th-place cutoff fee is", content, f"Hardcoded 10th-place cutoff label found in {fpath}")
+            self.assertNotIn("activeGameData.transfers.length > 10", content, f"Hardcoded > 10 trim check found in {fpath}")
+            self.assertIn("initialTransfersLength > 0 && parsed.length === initialTransfersLength", content, f"Missing dynamic VAR restore length check in {fpath}")
+            self.assertIn("${cutoffRankLabel}-place cutoff fee is ${formattedCutoff}", content, f"Missing dynamic cutoff rank label in {fpath}")
+            self.assertIn("activeGameData.transfers.length > maxListLength", content, f"Missing dynamic VAR trim check in {fpath}")
+
 
 if __name__ == "__main__":
     unittest.main()

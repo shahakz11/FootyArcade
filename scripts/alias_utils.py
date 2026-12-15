@@ -669,6 +669,14 @@ KNOWN_CANONICAL_CLUBS = {
     'real madrid castilla': "Real Madrid",
     'castilla': "Real Madrid",
     'real madrid b': "Real Madrid",
+    'atletico pr': "Athletico-PR",
+    'athletico pr': "Athletico-PR",
+    'atletico paranaense': "Athletico-PR",
+    'athletico paranaense': "Athletico-PR",
+    'tj quanjian': "Tianjin Tianhai",
+    'tj tianhai': "Tianjin Tianhai",
+    'tianjin quanjian': "Tianjin Tianhai",
+    'tianjin tianhai': "Tianjin Tianhai",
 }
 
 
