@@ -993,7 +993,10 @@
             const hintToastMsg = (typeof FootyI18n !== 'undefined' && FootyI18n.t)
                 ? FootyI18n.t('toast_hint_revealed')
                 : ((document.documentElement.lang === 'es' || location.pathname.includes('/es/')) ? '¡Pista revelada! 💡' : 'Hint revealed! 💡');
-            FootyUI.toast(hintToastMsg, 'info');
+            FootyUI.toast(hintToastMsg, 'info', { silentAnnounce: true });
+            const fromText = fromEl ? fromEl.textContent.trim() : '';
+            const feeText = feeEl ? feeEl.textContent.trim() : '';
+            FootyUI.announceHint([fromText, feeText]);
             saveCurrentProgress();
         }
     }
