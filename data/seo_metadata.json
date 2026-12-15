@@ -222,19 +222,19 @@
   "top_scorers": {
     "en": {
       "title": "Top Scorers - Daily Goalscorer Trivia Quiz | Playmaker",
-      "description": "Name the top 10 single-season scorers across Europe's top 5 leagues & UEFA competitions (2012/13–2024/25) in 6 lives. Free daily football trivia.",
+      "description": "Name the top 10 scorers across Europe's top 5 leagues, UEFA competitions & post-2012 club-era tables (2012/13–2025/26) in 6 lives. Free daily trivia.",
       "og_title": "Top Scorers - Daily Goalscorer Trivia Quiz | Playmaker",
-      "og_description": "Name the top 10 single-season scorers across Europe's top 5 leagues & UEFA competitions (2012/13–2024/25) in 6 lives. Free daily football trivia.",
+      "og_description": "Name the top 10 scorers across Europe's top 5 leagues, UEFA competitions & post-2012 club-era tables (2012/13–2025/26) in 6 lives. Free daily trivia.",
       "og_url": "https://playmaker.best/games/top_scorers.html",
       "og_locale": "en_US",
       "og_locale_alternate": "es_ES",
       "og_image_alt": "Playmaker - Top Scorers Daily Goalscorer Trivia Quiz",
       "twitter_title": "Top Scorers - Daily Goalscorer Trivia Quiz | Playmaker",
-      "twitter_description": "Name the top 10 single-season scorers across Europe's top 5 leagues & UEFA competitions (2012/13–2024/25) in 6 lives. Free daily football trivia.",
+      "twitter_description": "Name the top 10 scorers across Europe's top 5 leagues, UEFA competitions & post-2012 club-era tables (2012/13–2025/26) in 6 lives. Free daily trivia.",
       "twitter_image": "https://playmaker.best/assets/social_share.png",
       "jsonld": {
         "video_game_name": "Top Scorers - Daily Goalscorer Trivia Quiz",
-        "video_game_description": "Name the top 10 single-season scorers across Europe's top 5 leagues & UEFA competitions (2012/13–2024/25) in 6 lives. Free daily football trivia.",
+        "video_game_description": "Name the top 10 scorers across Europe's top 5 leagues, UEFA competitions & post-2012 club-era tables (2012/13–2025/26) in 6 lives. Free daily trivia.",
         "genre": [
           "Trivia",
           "Sports"
@@ -247,7 +247,7 @@
         "howto_steps": [
           {
             "name": "Check Today's Scoring Category",
-            "text": "Review the featured single-season leaderboard from Europe's top five domestic leagues or UEFA competitions (2012/13 to 2024/25)."
+            "text": "Review the featured 2012/13 to 2025/26 leaderboard from Europe's top five domestic leagues, UEFA competitions, or a post-2012 club-era table."
           },
           {
             "name": "Guess Top Goalscorers",
@@ -261,7 +261,7 @@
         "faqs": [
           {
             "question": "What is Top Scorers?",
-            "answer": "Top Scorers is a daily football trivia game by Playmaker where you name the top 10 single-season goalscorers from Europe's top five domestic leagues and UEFA competitions (2012/13 to 2024/25)."
+            "answer": "Top Scorers is a daily football trivia game by Playmaker where you name the top 10 goalscorers across Europe's top five domestic leagues, UEFA competitions, and post-2012 club-era leaderboards (2012/13 to 2025/26)."
           },
           {
             "question": "How many lives do I get in Top Scorers?",
@@ -276,19 +276,19 @@
     },
     "es": {
       "title": "Máximos Goleadores - Quiz Diario de Goleadores | Playmaker",
-      "description": "Nombra a los 10 máximos goleadores de una temporada en las 5 grandes ligas europeas y UEFA (2012/13–2024/25) con 6 vidas. Trivia diaria gratis.",
+      "description": "Nombra a los 10 máximos goleadores de las 5 grandes ligas, UEFA y clubes desde 2012 (2012/13–2025/26) con 6 vidas. Trivia diaria gratis en Playmaker.",
       "og_title": "Máximos Goleadores - Quiz Diario de Goleadores | Playmaker",
-      "og_description": "Nombra a los 10 máximos goleadores de una temporada en las 5 grandes ligas europeas y UEFA (2012/13–2024/25) con 6 vidas. Trivia diaria gratis.",
+      "og_description": "Nombra a los 10 máximos goleadores de las 5 grandes ligas, UEFA y clubes desde 2012 (2012/13–2025/26) con 6 vidas. Trivia diaria gratis en Playmaker.",
       "og_url": "https://playmaker.best/es/games/top_scorers.html",
       "og_locale": "es_ES",
       "og_locale_alternate": "en_US",
       "og_image_alt": "Playmaker - Máximos Goleadores Quiz Diario de Fútbol",
       "twitter_title": "Máximos Goleadores - Quiz Diario de Goleadores | Playmaker",
-      "twitter_description": "Nombra a los 10 máximos goleadores de una temporada en las 5 grandes ligas europeas y UEFA (2012/13–2024/25) con 6 vidas. Trivia diaria gratis.",
+      "twitter_description": "Nombra a los 10 máximos goleadores de las 5 grandes ligas, UEFA y clubes desde 2012 (2012/13–2025/26) con 6 vidas. Trivia diaria gratis en Playmaker.",
       "twitter_image": "https://playmaker.best/assets/social_share.png",
       "jsonld": {
         "video_game_name": "Máximos Goleadores - Quiz Diario de Goleadores",
-        "video_game_description": "Nombra a los 10 máximos goleadores de una temporada en las 5 grandes ligas europeas y UEFA (2012/13–2024/25) con 6 vidas. Trivia diaria gratis.",
+        "video_game_description": "Nombra a los 10 máximos goleadores de las 5 grandes ligas, UEFA y clubes desde 2012 (2012/13–2025/26) con 6 vidas. Trivia diaria gratis en Playmaker.",
         "genre": [
           "Trivia",
           "Deportes"
@@ -301,7 +301,7 @@
         "howto_steps": [
           {
             "name": "Revisa la categoría goleadora",
-            "text": "Consulta la tabla goleadora de la temporada destacada en una de las cinco grandes ligas europeas o competiciones UEFA (2012/13 a 2024/25)."
+            "text": "Consulta la tabla goleadora destacada (2012/13 a 2025/26) de una de las cinco grandes ligas europeas, competiciones UEFA o un club desde 2012."
           },
           {
             "name": "Adivina los goleadores",
@@ -315,7 +315,7 @@
         "faqs": [
           {
             "question": "¿Qué es Máximos Goleadores?",
-            "answer": "Máximos Goleadores es un juego diario de trivia de Playmaker donde nombras a los 10 máximos goleadores de una temporada en las cinco grandes ligas europeas y competiciones UEFA (2012/13 a 2024/25)."
+            "answer": "Máximos Goleadores es un juego diario de trivia de Playmaker donde nombras a los 10 máximos goleadores en las cinco grandes ligas europeas, competiciones UEFA y rankings de clubes desde 2012 (2012/13 a 2025/26)."
           },
           {
             "question": "¿Cuántas vidas tengo en Máximos Goleadores?",
@@ -599,7 +599,7 @@
           },
           {
             "question": "Which matches count in Played With?",
-            "answer": "Played With counts competitive senior club and European appearances sourced from Transfermarkt, updated to June 2026."
+            "answer": "Played With counts post-2012 competitive senior club co-appearances in top domestic and European competitions sourced from Transfermarkt, updated to June 2026."
           }
         ]
       }
@@ -653,7 +653,7 @@
           },
           {
             "question": "¿Qué partidos cuentan en Jugó Con?",
-            "answer": "Jugó Con contabiliza partidos oficiales sénior de clubes y competiciones europeas de Transfermarkt, actualizados a junio de 2026."
+            "answer": "Jugó Con contabiliza partidos oficiales sénior juntos en clubes desde 2012 en grandes ligas y competiciones europeas de Transfermarkt, actualizados a junio de 2026."
           }
         ]
       }
