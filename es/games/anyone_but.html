@@ -843,7 +843,8 @@
             renderTables();
             saveCurrentProgress();
             const isEs = isSpanish();
-            FootyUI.toast(isEs ? '¡Pista revelada! 💡' : 'Hint revealed! 💡', 'info');
+            FootyUI.toast(isEs ? '¡Pista revelada! 💡' : 'Hint revealed! 💡', 'info', { silentAnnounce: true });
+            FootyUI.announceHint(getHintText(ans));
         }
 
         function renderTables() {

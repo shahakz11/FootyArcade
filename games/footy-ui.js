@@ -1586,6 +1586,42 @@
             return cleanText;
         }
 
+        function formatDetails(details) {
+            if (Array.isArray(details)) {
+                return details.map(part => stripEmojis(part)).filter(Boolean).join(', ');
+            }
+            return stripEmojis(details);
+        }
+
+        function announceHint(details, opts = {}) {
+            const cleanDetails = formatDetails(details);
+            if (!cleanDetails) return '';
+
+            const isEs = isSpanishLocale();
+            const message = (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function')
+                ? FootyI18n.t('a11y_hint_revealed', { details: cleanDetails })
+                : (isEs ? `Pista revelada: ${cleanDetails}` : `Hint revealed: ${cleanDetails}`);
+            const politeness = (opts && opts.politeness) || 'polite';
+            return announce(message, politeness);
+        }
+
+        function announceReveal(details, opts = {}) {
+            const cleanDetails = formatDetails(details);
+            if (!cleanDetails) return '';
+
+            const isEs = isSpanishLocale();
+            const isStep = Boolean(opts && opts.type === 'step');
+            const key = isStep ? 'a11y_step_revealed' : 'a11y_player_revealed';
+            const fallback = isStep
+                ? (isEs ? `Paso revelado: ${cleanDetails}` : `Step revealed: ${cleanDetails}`)
+                : (isEs ? `Jugador revelado: ${cleanDetails}` : `Player revealed: ${cleanDetails}`);
+            const message = (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function')
+                ? FootyI18n.t(key, { name: cleanDetails, details: cleanDetails })
+                : fallback;
+            const politeness = (opts && opts.politeness) || 'polite';
+            return announce(message, politeness);
+        }
+
         function clear() {
             ['polite', 'assertive'].forEach(level => {
                 if (pendingTimers[level]) {
@@ -1604,6 +1640,8 @@
         return {
             init,
             announce,
+            announceHint,
+            announceReveal,
             clear,
             stripEmojis,
             POLITE_ID,
@@ -5650,6 +5688,8 @@
     global.FootyUI = {
         FootyAnnouncer,
         announce: (msg, politeness) => FootyAnnouncer.announce(msg, politeness),
+        announceHint: (details, opts) => FootyAnnouncer.announceHint(details, opts),
+        announceReveal: (details, opts) => FootyAnnouncer.announceReveal(details, opts),
         FootyCatalog,
         loadCatalog: (type) => FootyCatalog.loadSeed(type),
         FootyDialog,

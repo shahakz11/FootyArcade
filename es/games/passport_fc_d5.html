@@ -1355,7 +1355,18 @@
             const hintToastMsg = (typeof FootyI18n !== 'undefined' && FootyI18n.t)
                 ? FootyI18n.t('toast_hint_revealed')
                 : ((document.documentElement.lang === 'es' || location.pathname.includes('/es/')) ? '¡Pista revelada! 💡' : 'Hint revealed! 💡');
-            FootyUI.toast(hintToastMsg, 'info');
+            FootyUI.toast(hintToastMsg, 'info', { silentAnnounce: true });
+            const isEs = (document.documentElement.lang === 'es' || location.pathname.includes('/es/'));
+            const posDisplay = (isEs && typeof FootyI18n !== 'undefined' && FootyI18n.translatePosition)
+                ? FootyI18n.translatePosition(pos)
+                : pos;
+            const nameParts = String(sampleName || '').trim().split(/\s+/).filter(Boolean);
+            const readableInitials = nameParts.length > 1
+                ? `${nameParts[0][0].toUpperCase()}. ${nameParts[nameParts.length - 1][0].toUpperCase()}.`
+                : (nameParts.length === 1 ? `${nameParts[0][0].toUpperCase()}.` : '');
+            const posLabel = isEs ? `Posición: ${posDisplay}` : `Position: ${posDisplay}`;
+            const initialsLabel = readableInitials ? (isEs ? `Iniciales: ${readableInitials}` : `Initials: ${readableInitials}`) : '';
+            FootyUI.announceHint([posLabel, initialsLabel]);
             saveCurrentProgress();
         }
 

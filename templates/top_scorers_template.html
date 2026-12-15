@@ -902,7 +902,17 @@
             const hintToastMsg = (typeof FootyI18n !== 'undefined' && FootyI18n.t)
                 ? FootyI18n.t('toast_hint_revealed')
                 : ((document.documentElement.lang === 'es' || location.pathname.includes('/es/')) ? '¡Pista revelada! 💡' : 'Hint revealed! 💡');
-            FootyUI.toast(hintToastMsg, 'info');
+            FootyUI.toast(hintToastMsg, 'info', { silentAnnounce: true });
+            if (scorer) {
+                const isEs = (document.documentElement.lang === 'es' || location.pathname.includes('/es/'));
+                const goalsPart = scorer.goals != null ? (isEs ? `${scorer.goals} goles` : `${scorer.goals} goals`) : '';
+                const clubPart = scorer.club_name || '';
+                const appsPart = scorer.appearances != null ? (isEs ? `${scorer.appearances} partidos` : `${scorer.appearances} appearances`) : '';
+                const natPart = scorer.nationality
+                    ? ((isEs && typeof FootyI18n !== 'undefined' && FootyI18n.translateNationality) ? FootyI18n.translateNationality(scorer.nationality) : scorer.nationality)
+                    : '';
+                FootyUI.announceHint([goalsPart, clubPart, appsPart, natPart]);
+            }
             saveCurrentProgress();
         }
     }
@@ -927,6 +937,7 @@
                 manuallyRevealed.add(scorer.player_name);
                 guessedPlayers.add(scorer.player_name);
                 revealRow(index, scorer.player_name, true);
+                FootyUI.announceReveal(scorer.player_name, { type: 'player' });
                 checkWinLoss();
                 saveCurrentProgress();
             }

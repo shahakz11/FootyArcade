@@ -263,7 +263,7 @@ function createHarness(lang = 'en', opts = {}) {
         AbortController: global.AbortController
     };
 
-    const i18nCode = fs.readFileSync(path.join(ROOT_DIR, 'games', 'footy-i18n.js'), 'utf8');
+    const i18nCode = opts.withoutI18n ? '' : fs.readFileSync(path.join(ROOT_DIR, 'games', 'footy-i18n.js'), 'utf8');
     const uiCode = fs.readFileSync(path.join(ROOT_DIR, 'games', 'footy-ui.js'), 'utf8');
 
     const runner = new Function(
@@ -513,6 +513,155 @@ test('All 10 templates and compiled EN/ES pages expose role="alert" aria-atomic=
             }
         }
     }
+});
+
+// 11. announceHint() and announceReveal() format localized EN/ES output and fallback without FootyI18n
+test('announceHint() and announceReveal() work in EN, ES, and without FootyI18n', () => {
+    const hEn = createHarness('en');
+    const politeEn = hEn.document.getElementById('fa-live-polite');
+    assert.strictEqual(typeof hEn.FootyUI.announceHint, 'function');
+    assert.strictEqual(typeof hEn.FootyUI.announceReveal, 'function');
+    assert.strictEqual(typeof hEn.FootyUI.FootyAnnouncer.announceHint, 'function');
+    assert.strictEqual(typeof hEn.FootyUI.FootyAnnouncer.announceReveal, 'function');
+
+    hEn.FootyUI.announceHint(['Ajax to Barcelona 💡', '€86m', '2019']);
+    hEn.flushTimeouts();
+    assert.strictEqual(politeEn.textContent, 'Hint revealed: Ajax to Barcelona, €86m, 2019');
+
+    hEn.FootyUI.announceReveal('Frenkie de Jong', { type: 'player' });
+    hEn.flushTimeouts();
+    assert.strictEqual(politeEn.textContent, 'Player revealed: Frenkie de Jong');
+
+    hEn.FootyUI.announceReveal('Borussia Dortmund', { type: 'step' });
+    hEn.flushTimeouts();
+    assert.strictEqual(politeEn.textContent, 'Step revealed: Borussia Dortmund');
+
+    // Empty details should be a no-op
+    politeEn.textContent = '';
+    assert.strictEqual(hEn.FootyUI.announceHint('   '), '');
+    assert.strictEqual(hEn.FootyUI.announceReveal(''), '');
+    hEn.flushTimeouts();
+    assert.strictEqual(politeEn.textContent, '');
+
+    // Spanish with FootyI18n
+    const hEs = createHarness('es');
+    const politeEs = hEs.document.getElementById('fa-live-polite');
+    hEs.FootyUI.announceHint('Posición: Delantero, Iniciales: L. M.');
+    hEs.flushTimeouts();
+    assert.strictEqual(politeEs.textContent, 'Pista revelada: Posición: Delantero, Iniciales: L. M.');
+
+    hEs.FootyUI.announceReveal('Lionel Messi', { type: 'player' });
+    hEs.flushTimeouts();
+    assert.strictEqual(politeEs.textContent, 'Jugador revelado: Lionel Messi');
+
+    hEs.FootyUI.announceReveal('Real Madrid', { type: 'step' });
+    hEs.flushTimeouts();
+    assert.strictEqual(politeEs.textContent, 'Paso revelado: Real Madrid');
+
+    // Fallback without FootyI18n (EN & ES)
+    const hEnNoI18n = createHarness('en', { withoutI18n: true });
+    assert.strictEqual(hEnNoI18n.FootyI18n, undefined);
+    hEnNoI18n.FootyUI.announceHint('20 goals, Arsenal');
+    hEnNoI18n.flushTimeouts();
+    assert.strictEqual(hEnNoI18n.document.getElementById('fa-live-polite').textContent, 'Hint revealed: 20 goals, Arsenal');
+
+    hEnNoI18n.FootyUI.announceReveal('Thierry Henry');
+    hEnNoI18n.flushTimeouts();
+    assert.strictEqual(hEnNoI18n.document.getElementById('fa-live-polite').textContent, 'Player revealed: Thierry Henry');
+
+    hEnNoI18n.FootyUI.announceReveal('Monaco', { type: 'step' });
+    hEnNoI18n.flushTimeouts();
+    assert.strictEqual(hEnNoI18n.document.getElementById('fa-live-polite').textContent, 'Step revealed: Monaco');
+
+    const hEsNoI18n = createHarness('es', { withoutI18n: true });
+    assert.strictEqual(hEsNoI18n.FootyI18n, undefined);
+    hEsNoI18n.FootyUI.announceHint('20 goles, Arsenal');
+    hEsNoI18n.flushTimeouts();
+    assert.strictEqual(hEsNoI18n.document.getElementById('fa-live-polite').textContent, 'Pista revelada: 20 goles, Arsenal');
+
+    hEsNoI18n.FootyUI.announceReveal('Thierry Henry');
+    hEsNoI18n.flushTimeouts();
+    assert.strictEqual(hEsNoI18n.document.getElementById('fa-live-polite').textContent, 'Jugador revelado: Thierry Henry');
+
+    hEsNoI18n.FootyUI.announceReveal('Mónaco', { type: 'step' });
+    hEsNoI18n.flushTimeouts();
+    assert.strictEqual(hEsNoI18n.document.getElementById('fa-live-polite').textContent, 'Paso revelado: Mónaco');
+});
+
+// 12. announceReveal() followed by FootyLives.lose() batches into one polite utterance
+test('announceReveal() followed by FootyLives.lose() produces one combined polite utterance', () => {
+    const hEn = createHarness('en');
+    const counterEn = hEn.createMockElement('lives-counter', 'span');
+    hEn.document.body.appendChild(counterEn);
+    const livesEn = new hEn.FootyUI.FootyLives({ initial: 3, counterId: 'lives-counter' });
+    hEn.flushTimeouts();
+
+    hEn.FootyUI.announceReveal('Luka Modric', { type: 'player' });
+    livesEn.lose(1);
+    hEn.flushTimeouts();
+    assert.strictEqual(
+        hEn.document.getElementById('fa-live-polite').textContent,
+        'Player revealed: Luka Modric. 2 lives remaining'
+    );
+
+    const hEs = createHarness('es');
+    const counterEs = hEs.createMockElement('lives-counter', 'span');
+    hEs.document.body.appendChild(counterEs);
+    const livesEs = new hEs.FootyUI.FootyLives({ initial: 2, counterId: 'lives-counter' });
+    hEs.flushTimeouts();
+
+    hEs.FootyUI.announceReveal('Luka Modric', { type: 'player' });
+    livesEs.lose(1);
+    hEs.flushTimeouts();
+    assert.strictEqual(
+        hEs.document.getElementById('fa-live-polite').textContent,
+        'Jugador revelado: Luka Modric. Queda 1 vida'
+    );
+});
+
+// 13. Static checks across all 7 affected templates and compiled EN/ES pages
+test('All 7 affected templates and compiled EN/ES pages use announceHint/announceReveal and silence bare hint toasts', () => {
+    const expectedCalls = [
+        { id: 'top_transfers', calls: ['FootyUI.announceHint(', 'FootyUI.announceReveal('] },
+        { id: 'top_scorers', calls: ['FootyUI.announceHint(', 'FootyUI.announceReveal('] },
+        { id: 'club_connect', calls: ['FootyUI.announceHint('] },
+        { id: 'passport_fc', calls: ['FootyUI.announceHint('] },
+        { id: 'anyone_but', calls: ['FootyUI.announceHint('] },
+        { id: 'transfer_destination', calls: ['FootyUI.announceReveal('] },
+        { id: 'this_and_that', calls: ['FootyUI.announceReveal('] }
+    ];
+
+    const unsilencedHintToastRe = /FootyUI\.toast\(\s*hintToastMsg\s*,\s*['"]info['"]\s*\)/;
+    const unsilencedInlineHintToastRe = /FootyUI\.toast\([^)]*(?:Hint revealed|¡Pista revelada)[^)]*,\s*['"]info['"]\s*\)/;
+
+    for (const entry of expectedCalls) {
+        const tplPath = path.join(ROOT_DIR, 'templates', `${entry.id}_template.html`);
+        const enPath = path.join(ROOT_DIR, 'games', `${entry.id}.html`);
+        const esPath = path.join(ROOT_DIR, 'es', 'games', `${entry.id}.html`);
+
+        for (const p of [tplPath, enPath, esPath]) {
+            const html = fs.readFileSync(p, 'utf8');
+            for (const fnCall of entry.calls) {
+                assert.ok(html.includes(fnCall), `${p} must call ${fnCall}`);
+            }
+            assert.strictEqual(
+                unsilencedHintToastRe.test(html),
+                false,
+                `${p} must not pass bare toast_hint_revealed to an un-silenced FootyUI.toast call`
+            );
+            assert.strictEqual(
+                unsilencedInlineHintToastRe.test(html),
+                false,
+                `${p} must not pass bare hint revealed message to an un-silenced FootyUI.toast call`
+            );
+        }
+    }
+
+    // Verify this_and_that calls FootyUI.announceReveal before livesCtrl.lose()
+    const tatTpl = fs.readFileSync(path.join(ROOT_DIR, 'templates', 'this_and_that_template.html'), 'utf8');
+    const revealIdx = tatTpl.indexOf('FootyUI.announceReveal(name');
+    const loseIdx = tatTpl.indexOf('livesCtrl.lose()', revealIdx);
+    assert.ok(revealIdx !== -1 && loseIdx > revealIdx, 'this_and_that must call FootyUI.announceReveal before livesCtrl.lose()');
 });
 
 // Wait for async test (test 9) to settle

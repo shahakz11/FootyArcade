@@ -1046,7 +1046,16 @@
             const hintToastMsg = (typeof FootyI18n !== 'undefined' && FootyI18n.t)
                 ? FootyI18n.t('toast_hint_revealed')
                 : ((document.documentElement.lang === 'es' || location.pathname.includes('/es/')) ? '¡Pista revelada! 💡' : 'Hint revealed! 💡');
-            FootyUI.toast(hintToastMsg, 'info');
+            FootyUI.toast(hintToastMsg, 'info', { silentAnnounce: true });
+            if (tr) {
+                const isEs = (document.documentElement.lang === 'es' || location.pathname.includes('/es/'));
+                const fromClub = tr.from_club_name || '';
+                const toClub = tr.to_club_name || '';
+                const route = (fromClub || toClub) ? (isEs ? `${fromClub} a ${toClub}` : `${fromClub} to ${toClub}`).trim() : '';
+                const fee = FootyUI.formatFee ? FootyUI.formatFee(tr.transfer_fee) : '';
+                const year = tr.transfer_date ? tr.transfer_date.split('-')[0] : '';
+                FootyUI.announceHint([route, fee, year]);
+            }
             saveCurrentProgress();
         }
     }
@@ -1071,6 +1080,7 @@
                 manuallyRevealed.add(tr.player_name);
                 guessedPlayers.add(tr.player_name);
                 revealRow(index, tr.player_name, true);
+                FootyUI.announceReveal(tr.player_name, { type: 'player' });
                 checkWinLoss();
                 saveCurrentProgress();
             }

@@ -189,6 +189,9 @@
             a11y_var_rejected: 'VAR confirmed: decision stands. {reason}',
             a11y_var_error: 'VAR unavailable. {reason}',
             a11y_modal_score: 'Final score {score} out of {maxScore}.',
+            a11y_hint_revealed: 'Hint revealed: {details}',
+            a11y_player_revealed: 'Player revealed: {name}',
+            a11y_step_revealed: 'Step revealed: {name}',
 
             // VAR Review Modal & Feedback
             var_check_btn: 'Check VAR',
@@ -421,6 +424,9 @@
             a11y_var_rejected: 'VAR confirma: se mantiene la decisión. {reason}',
             a11y_var_error: 'VAR no disponible. {reason}',
             a11y_modal_score: 'Puntuación final {score} de {maxScore}.',
+            a11y_hint_revealed: 'Pista revelada: {details}',
+            a11y_player_revealed: 'Jugador revelado: {name}',
+            a11y_step_revealed: 'Paso revelado: {name}',
 
             // VAR Review Modal & Feedback
             var_check_btn: 'Revisar VAR',

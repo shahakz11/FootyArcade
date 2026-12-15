@@ -54,7 +54,7 @@ class TestHintAndLifeToasts(unittest.TestCase):
             content = f.read()
 
         self.assertIn('function revealHint(index, silent = false)', content)
-        self.assertIn('FootyUI.toast(hintToastMsg, \'info\')', content)
+        self.assertIn("FootyUI.toast(hintToastMsg, 'info', { silentAnnounce: true })", content)
         self.assertIn('toast_hint_revealed', content)
         self.assertIn('if (!silent && !gameOver)', content)
         self.assertIn('revealHint(i, true);', content)
@@ -67,7 +67,7 @@ class TestHintAndLifeToasts(unittest.TestCase):
             content = f.read()
 
         self.assertIn('function revealHint(index, silent = false)', content)
-        self.assertIn('FootyUI.toast(hintToastMsg, \'info\')', content)
+        self.assertIn("FootyUI.toast(hintToastMsg, 'info', { silentAnnounce: true })", content)
         self.assertIn('toast_hint_revealed', content)
         self.assertIn('if (!silent && !gameOver)', content)
         self.assertIn('revealHint(i, true);', content)
@@ -80,7 +80,7 @@ class TestHintAndLifeToasts(unittest.TestCase):
             content = f.read()
 
         self.assertIn('function revealCardHint(index, silent = false)', content)
-        self.assertIn('FootyUI.toast(hintToastMsg, \'info\')', content)
+        self.assertIn("FootyUI.toast(hintToastMsg, 'info', { silentAnnounce: true })", content)
         self.assertIn('toast_hint_revealed', content)
         self.assertIn('if (!silent)', content)
 
@@ -90,7 +90,7 @@ class TestHintAndLifeToasts(unittest.TestCase):
         with open(template_path, 'r', encoding='utf-8') as f:
             content = f.read()
 
-        self.assertIn('FootyUI.toast(hintToastMsg, \'info\')', content)
+        self.assertIn("FootyUI.toast(hintToastMsg, 'info', { silentAnnounce: true })", content)
         self.assertIn('toast_hint_revealed', content)
 
     def test_player_chain_hint_toast(self):
@@ -109,7 +109,7 @@ class TestHintAndLifeToasts(unittest.TestCase):
         with open(template_path, 'r', encoding='utf-8') as f:
             content = f.read()
 
-        self.assertIn('FootyUI.toast(hintToastMsg, \'info\')', content)
+        self.assertIn("FootyUI.toast(hintToastMsg, 'info', { silentAnnounce: true })", content)
         self.assertIn('toast_hint_revealed', content)
 
 

@@ -1004,6 +1004,7 @@
                         FootyUI.trackHint({ gameId: GAME_ID, puzzleNum, index, player: name, type: 'manual_reveal' });
                     }
 
+                    FootyUI.announceReveal(name, { type: 'player' });
                     livesCtrl.lose();
                     saveCurrentProgress();
 

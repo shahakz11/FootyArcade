@@ -731,10 +731,11 @@
                 confirmText: 'REVELAR',
                 cancelText: 'CANCELAR',
                 onConfirm: () => {
+                    const revealedClub = activeGameData.transfers[activeStep]?.from_club_name || '';
                     FootyUI.trackHint({
                         step: activeStep + 1,
                         hintType: 'step_reveal',
-                        hintText: activeGameData.transfers[activeStep]?.from_club_name || '',
+                        hintText: revealedClub,
                         lives: livesCtrl.get()
                     });
                     revealedSteps.add(activeStep);
@@ -744,7 +745,10 @@
                     const hintToastMsg = (typeof FootyI18n !== 'undefined' && FootyI18n.t)
                         ? FootyI18n.t('toast_hint_revealed')
                         : ((document.documentElement.lang === 'es' || location.pathname.includes('/es/')) ? '¡Pista revelada! 💡' : 'Hint revealed! 💡');
-                    FootyUI.toast(hintToastMsg, 'info');
+                    FootyUI.toast(hintToastMsg, 'info', { silentAnnounce: true });
+                    if (revealedClub) {
+                        FootyUI.announceReveal(revealedClub, { type: 'step' });
+                    }
                     checkWinLoss();
                     saveCurrentProgress();
                 }
