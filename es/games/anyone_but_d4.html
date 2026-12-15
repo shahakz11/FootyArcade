@@ -623,6 +623,7 @@
         const IS_BACK_IN_TIME  = true;
         if (typeof FootyI18n !== 'undefined') FootyI18n.setLang('es');
         const MAX_BACK_DAYS    = 7;
+        const DAY_OFFSET       = 4;
     </script>
     
 <!-- Micro-interaction Script -->
@@ -794,20 +795,32 @@
             const backBtn = document.getElementById('nav-back-btn');
             const frontBtn = document.getElementById('nav-front-btn');
 
+            let currentOffset = 0;
+            if (typeof DAY_OFFSET === 'number' && !Number.isNaN(DAY_OFFSET)) {
+                currentOffset = DAY_OFFSET;
+            } else {
+                const match = window.location.pathname.match(/_d(\d+)(?:\.html)?(?:$|[?#])/);
+                if (match) {
+                    currentOffset = parseInt(match[1], 10);
+                }
+            }
+
             if (backBtn) {
-                if (puzzleNum > 1) {
-                    const prevOffset = isBackInTime ? (typeof DAY_OFFSET !== 'undefined' ? DAY_OFFSET + 1 : 1) : 1;
-                    backBtn.href = `${GAME_ID}_d${prevOffset}.html`;
+                if (currentOffset < maxBackDays && puzzleNum > 1) {
+                    backBtn.href = `${GAME_ID}_d${currentOffset + 1}.html`;
+                    backBtn.classList.remove('opacity-30', 'pointer-events-none');
                 } else {
+                    backBtn.removeAttribute('href');
                     backBtn.classList.add('opacity-30', 'pointer-events-none');
                 }
             }
 
             if (frontBtn) {
-                if (isBackInTime) {
-                    const nextOffset = typeof DAY_OFFSET !== 'undefined' ? DAY_OFFSET - 1 : 0;
-                    frontBtn.href = nextOffset === 0 ? `${GAME_ID}.html` : `${GAME_ID}_d${nextOffset}.html`;
+                if (currentOffset > 0) {
+                    frontBtn.href = currentOffset === 1 ? `${GAME_ID}.html` : `${GAME_ID}_d${currentOffset - 1}.html`;
+                    frontBtn.classList.remove('opacity-30', 'pointer-events-none');
                 } else {
+                    frontBtn.removeAttribute('href');
                     frontBtn.classList.add('opacity-30', 'pointer-events-none');
                 }
             }
