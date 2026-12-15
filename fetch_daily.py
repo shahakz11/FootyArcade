@@ -416,6 +416,11 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
         seo_metadata=seo_metadata,
         title_override=title_override,
     )
+    if game_id == "linem_up":
+        head_html = head_html.replace(
+            'content="lin\'em up, line up quiz, football lineups, soccer starting xi, football trivia, playmaker, champions league lineups"',
+            'content="once inicial, quiz alineaciones historicas futbol, onces iniciales, trivia de futbol, playmaker, alineaciones champions league"',
+        )
 
     # 2. Update relative asset paths in <body> for 2-level depth (es/games/)
     es_html = es_html.replace('href="../assets/', 'href="../../assets/')
@@ -1224,11 +1229,57 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
         "played_with": ("PLAYED WITH", "JUGÓ CON"),
         "this_and_that": ("THIS & THAT", "ESTO Y AQUELLO"),
         "anyone_but": ("ANYONE BUT", "CUALQUIERA MENOS"),
-        "linem_up": ("LIN'EM UP", "LIN'EM UP"),
+        "linem_up": ("LIN'EM UP", "ONCE INICIAL"),
     }
     if game_id in game_titles:
         en_t, es_t = game_titles[game_id]
         es_html = re.sub(rf'>\s*{re.escape(en_t)}\s*<', f'>{es_t}<', es_html)
+
+    game_intent_subtitles = {
+        "top_transfers": (
+            "Daily Football &amp; Soccer Transfer Quiz",
+            "Quiz Diario de Fichajes de Fútbol",
+        ),
+        "transfer_destination": (
+            "Daily Football &amp; Soccer Career Path Quiz",
+            "Quiz Diario de Trayectorias de Fútbol",
+        ),
+        "top_scorers": (
+            "Daily Football &amp; Soccer Top Scorers Quiz",
+            "Quiz Diario de Máximos Goleadores de Fútbol",
+        ),
+        "club_connect": (
+            "Daily Guess the Football &amp; Soccer Club Quiz",
+            "Quiz Diario: Adivina el Club de Fútbol",
+        ),
+        "player_chain": (
+            "Daily Football &amp; Soccer Wordle Career Chain",
+            "Wordle Diario de Fútbol por Clubes",
+        ),
+        "played_with": (
+            "Daily Guess the Footballer &amp; Soccer Teammates Quiz",
+            "Adivina el Futbolista por Compañeros",
+        ),
+        "passport_fc": (
+            "Daily Football &amp; Soccer Nationality Quiz",
+            "Quiz Diario de Nacionalidades de Fútbol",
+        ),
+        "this_and_that": (
+            "Daily Football &amp; Soccer Trivia Grid Quiz",
+            "Quiz Diario de Intersección de Fútbol",
+        ),
+        "anyone_but": (
+            "Daily Inverse Football &amp; Soccer Trivia Quiz",
+            "Trivia Inversa Diaria de Fútbol",
+        ),
+        "linem_up": (
+            "Daily Missing 11 Football &amp; Soccer Lineup Quiz",
+            "Quiz Diario de Alineaciones Históricas de Fútbol",
+        ),
+    }
+    if game_id in game_intent_subtitles:
+        en_sub, es_sub = game_intent_subtitles[game_id]
+        es_html = es_html.replace(en_sub, es_sub)
 
     game_descriptions = {
         "this_and_that": (

@@ -148,7 +148,7 @@ HOMEPAGE_FAQS = {
             "answer": (
                 "Playmaker utiliza datos verificados de fichajes, apariciones y goles de "
                 "Transfermarkt (además de registros oficiales de la UEFA, la FIFA y ligas "
-                "domésticas para Lin'em Up), actualizados a junio de 2026."
+                "domésticas para Once Inicial), actualizados a junio de 2026."
             ),
         },
         {

@@ -122,7 +122,7 @@
         {
             id: 'linem_up',
             name: "Lin'em Up",
-            name_es: "Lin'em Up",
+            name_es: 'Once Inicial',
             description: 'Guess the 6 missing starters (3 per team) from iconic historic football matches.',
             description_es: 'Adivina los 6 titulares faltantes (3 por equipo) de partidos históricos legendarios.',
             link: 'games/linem_up.html',

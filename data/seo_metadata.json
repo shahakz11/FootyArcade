@@ -1,20 +1,20 @@
 {
   "top_transfers": {
     "en": {
-      "title": "Top Transfers - Daily Football Transfer Quiz | Playmaker",
-      "description": "Guess the top 10 record signings for a club or nationality. Free daily football transfer trivia with streak tracking and 7-day archive on Playmaker.",
-      "og_title": "Top Transfers - Daily Football Transfer Quiz | Playmaker",
-      "og_description": "Guess the top 10 record signings for a club or nationality. Free daily football transfer trivia with streak tracking and 7-day archive on Playmaker.",
+      "title": "Football Transfer Quiz - Top Transfers | Playmaker",
+      "description": "Play our daily football and soccer transfer quiz. Guess the top 10 record signings for a club or nation in this free Wordle-style trivia game.",
+      "og_title": "Football Transfer Quiz - Top Transfers | Playmaker",
+      "og_description": "Play our daily football and soccer transfer quiz. Guess the top 10 record signings for a club or nation in this free Wordle-style trivia game.",
       "og_url": "https://playmaker.best/games/top_transfers.html",
       "og_locale": "en_US",
       "og_locale_alternate": "es_ES",
-      "og_image_alt": "Playmaker - Top Transfers Daily Football Quiz",
-      "twitter_title": "Top Transfers - Daily Football Transfer Quiz | Playmaker",
-      "twitter_description": "Guess the top 10 record signings for a club or nationality. Free daily football transfer trivia with streak tracking and 7-day archive on Playmaker.",
+      "og_image_alt": "Playmaker - Football Transfer Quiz (Top Transfers)",
+      "twitter_title": "Football Transfer Quiz - Top Transfers | Playmaker",
+      "twitter_description": "Play our daily football and soccer transfer quiz. Guess the top 10 record signings for a club or nation in this free Wordle-style trivia game.",
       "twitter_image": "https://playmaker.best/assets/social_share.png",
       "jsonld": {
-        "video_game_name": "Top Transfers - Daily Football Transfer Quiz",
-        "video_game_description": "Guess the top 10 record signings for a club or nationality. Free daily football transfer trivia with streak tracking and 7-day archive on Playmaker.",
+        "video_game_name": "Football Transfer Quiz - Top Transfers",
+        "video_game_description": "Play our daily football and soccer transfer quiz. Guess the top 10 record signings for a club or nation in this free Wordle-style trivia game.",
         "genre": [
           "Trivia",
           "Sports"
@@ -41,7 +41,7 @@
         "faqs": [
           {
             "question": "What is Top Transfers?",
-            "answer": "Top Transfers is a free daily football quiz by Playmaker where players guess the top 10 all-time record transfer signings for a specific club or nationality."
+            "answer": "Top Transfers is a free daily football and soccer transfer quiz by Playmaker where players guess the top 10 all-time record signings for a featured club or nationality."
           },
           {
             "question": "How many lives do I get in Top Transfers?",
@@ -55,19 +55,19 @@
       }
     },
     "es": {
-      "title": "Top Fichajes - Quiz Diario de Fichajes de Fútbol | Playmaker",
+      "title": "Quiz de Fichajes de Fútbol - Top Fichajes | Playmaker",
       "description": "Adivina los 10 fichajes récord de un club o nacionalidad. Quiz diario gratis de fichajes de fútbol con rachas y archivo de 7 días en Playmaker.",
-      "og_title": "Top Fichajes - Quiz Diario de Fichajes de Fútbol | Playmaker",
+      "og_title": "Quiz de Fichajes de Fútbol - Top Fichajes | Playmaker",
       "og_description": "Adivina los 10 fichajes récord de un club o nacionalidad. Quiz diario gratis de fichajes de fútbol con rachas y archivo de 7 días en Playmaker.",
       "og_url": "https://playmaker.best/es/games/top_transfers.html",
       "og_locale": "es_ES",
       "og_locale_alternate": "en_US",
-      "og_image_alt": "Playmaker - Top Fichajes Quiz Diario de Fútbol",
-      "twitter_title": "Top Fichajes - Quiz Diario de Fichajes de Fútbol | Playmaker",
+      "og_image_alt": "Playmaker - Quiz de Fichajes de Fútbol (Top Fichajes)",
+      "twitter_title": "Quiz de Fichajes de Fútbol - Top Fichajes | Playmaker",
       "twitter_description": "Adivina los 10 fichajes récord de un club o nacionalidad. Quiz diario gratis de fichajes de fútbol con rachas y archivo de 7 días en Playmaker.",
       "twitter_image": "https://playmaker.best/assets/social_share.png",
       "jsonld": {
-        "video_game_name": "Top Fichajes - Quiz Diario de Fichajes de Fútbol",
+        "video_game_name": "Quiz de Fichajes de Fútbol - Top Fichajes",
         "video_game_description": "Adivina los 10 fichajes récord de un club o nacionalidad. Quiz diario gratis de fichajes de fútbol con rachas y archivo de 7 días en Playmaker.",
         "genre": [
           "Trivia",
@@ -111,20 +111,20 @@
   },
   "transfer_destination": {
     "en": {
-      "title": "Transfer Destination - Daily Career Path Quiz | Playmaker",
-      "description": "Guess the career path of a football star club by club in reverse chronological order. Free daily transfer career quiz on Playmaker.",
-      "og_title": "Transfer Destination - Daily Career Path Quiz | Playmaker",
-      "og_description": "Guess the career path of a football star club by club in reverse chronological order. Free daily transfer career quiz on Playmaker.",
+      "title": "Football Career Path Quiz - Transfer Destination | Playmaker",
+      "description": "Guess a soccer star's career path club by club in reverse chronological order. Play this free daily football career path quiz on Playmaker.",
+      "og_title": "Football Career Path Quiz - Transfer Destination | Playmaker",
+      "og_description": "Guess a soccer star's career path club by club in reverse chronological order. Play this free daily football career path quiz on Playmaker.",
       "og_url": "https://playmaker.best/games/transfer_destination.html",
       "og_locale": "en_US",
       "og_locale_alternate": "es_ES",
-      "og_image_alt": "Playmaker - Transfer Destination Daily Career Path Quiz",
-      "twitter_title": "Transfer Destination - Daily Career Path Quiz | Playmaker",
-      "twitter_description": "Guess the career path of a football star club by club in reverse chronological order. Free daily transfer career quiz on Playmaker.",
+      "og_image_alt": "Playmaker - Football Career Path Quiz (Transfer Destination)",
+      "twitter_title": "Football Career Path Quiz - Transfer Destination | Playmaker",
+      "twitter_description": "Guess a soccer star's career path club by club in reverse chronological order. Play this free daily football career path quiz on Playmaker.",
       "twitter_image": "https://playmaker.best/assets/social_share.png",
       "jsonld": {
-        "video_game_name": "Transfer Destination - Daily Career Path Quiz",
-        "video_game_description": "Guess the career path of a football star club by club in reverse chronological order. Free daily transfer career quiz on Playmaker.",
+        "video_game_name": "Football Career Path Quiz - Transfer Destination",
+        "video_game_description": "Guess a soccer star's career path club by club in reverse chronological order. Play this free daily football career path quiz on Playmaker.",
         "genre": [
           "Trivia",
           "Sports"
@@ -151,7 +151,7 @@
         "faqs": [
           {
             "question": "What is Transfer Destination?",
-            "answer": "Transfer Destination is a daily football career puzzle by Playmaker where you trace a star player's previous clubs in reverse chronological order."
+            "answer": "Transfer Destination is a daily football and soccer career path quiz by Playmaker where you trace a star player's previous clubs in reverse chronological order."
           },
           {
             "question": "How many lives do I get in Transfer Destination?",
@@ -165,19 +165,19 @@
       }
     },
     "es": {
-      "title": "Destino de Fichaje - Quiz Diario de Trayectorias | Playmaker",
+      "title": "Quiz de Trayectorias de Fútbol - Destino de Fichaje | Playmaker",
       "description": "Adivina la trayectoria de un futbolista club a club en orden cronológico inverso. Quiz diario gratis de carreras de fútbol en Playmaker.",
-      "og_title": "Destino de Fichaje - Quiz Diario de Trayectorias | Playmaker",
+      "og_title": "Quiz de Trayectorias de Fútbol - Destino de Fichaje | Playmaker",
       "og_description": "Adivina la trayectoria de un futbolista club a club en orden cronológico inverso. Quiz diario gratis de carreras de fútbol en Playmaker.",
       "og_url": "https://playmaker.best/es/games/transfer_destination.html",
       "og_locale": "es_ES",
       "og_locale_alternate": "en_US",
-      "og_image_alt": "Playmaker - Destino de Fichaje Quiz Diario de Trayectorias",
-      "twitter_title": "Destino de Fichaje - Quiz Diario de Trayectorias | Playmaker",
+      "og_image_alt": "Playmaker - Quiz de Trayectorias de Fútbol (Destino de Fichaje)",
+      "twitter_title": "Quiz de Trayectorias de Fútbol - Destino de Fichaje | Playmaker",
       "twitter_description": "Adivina la trayectoria de un futbolista club a club en orden cronológico inverso. Quiz diario gratis de carreras de fútbol en Playmaker.",
       "twitter_image": "https://playmaker.best/assets/social_share.png",
       "jsonld": {
-        "video_game_name": "Destino de Fichaje - Quiz Diario de Trayectorias",
+        "video_game_name": "Quiz de Trayectorias de Fútbol - Destino de Fichaje",
         "video_game_description": "Adivina la trayectoria de un futbolista club a club en orden cronológico inverso. Quiz diario gratis de carreras de fútbol en Playmaker.",
         "genre": [
           "Trivia",
@@ -221,20 +221,20 @@
   },
   "top_scorers": {
     "en": {
-      "title": "Top Scorers - Daily Goalscorer Trivia Quiz | Playmaker",
-      "description": "Name the top 10 single-season scorers in Europe's top five leagues and UEFA competitions (2012/13–2024/25) before losing 6 lives. Free daily football trivia on Playmaker.",
-      "og_title": "Top Scorers - Daily Goalscorer Trivia Quiz | Playmaker",
-      "og_description": "Name the top 10 single-season scorers in Europe's top five leagues and UEFA competitions (2012/13–2024/25) before losing 6 lives. Free daily football trivia on Playmaker.",
+      "title": "Soccer Top Scorers Quiz - Daily Trivia | Playmaker",
+      "description": "Name the top 10 single-season soccer scorers in Europe's top five leagues and UEFA competitions (2012/13–2024/25). Free daily football trivia.",
+      "og_title": "Soccer Top Scorers Quiz - Daily Trivia | Playmaker",
+      "og_description": "Name the top 10 single-season soccer scorers in Europe's top five leagues and UEFA competitions (2012/13–2024/25). Free daily football trivia.",
       "og_url": "https://playmaker.best/games/top_scorers.html",
       "og_locale": "en_US",
       "og_locale_alternate": "es_ES",
-      "og_image_alt": "Playmaker - Top Scorers Daily Goalscorer Trivia Quiz",
-      "twitter_title": "Top Scorers - Daily Goalscorer Trivia Quiz | Playmaker",
-      "twitter_description": "Name the top 10 single-season scorers in Europe's top five leagues and UEFA competitions (2012/13–2024/25) before losing 6 lives. Free daily football trivia on Playmaker.",
+      "og_image_alt": "Playmaker - Soccer Top Scorers Quiz (Daily Trivia)",
+      "twitter_title": "Soccer Top Scorers Quiz - Daily Trivia | Playmaker",
+      "twitter_description": "Name the top 10 single-season soccer scorers in Europe's top five leagues and UEFA competitions (2012/13–2024/25). Free daily football trivia.",
       "twitter_image": "https://playmaker.best/assets/social_share.png",
       "jsonld": {
-        "video_game_name": "Top Scorers - Daily Goalscorer Trivia Quiz",
-        "video_game_description": "Name the top 10 single-season scorers in Europe's top five leagues and UEFA competitions (2012/13–2024/25) before losing 6 lives. Free daily football trivia on Playmaker.",
+        "video_game_name": "Soccer Top Scorers Quiz - Daily Trivia",
+        "video_game_description": "Name the top 10 single-season soccer scorers in Europe's top five leagues and UEFA competitions (2012/13–2024/25). Free daily football trivia.",
         "genre": [
           "Trivia",
           "Sports"
@@ -261,7 +261,7 @@
         "faqs": [
           {
             "question": "What is Top Scorers?",
-            "answer": "Top Scorers is a daily football trivia game by Playmaker where you name the top 10 single-season goalscorers from Europe's top five domestic leagues and UEFA competitions (2012/13 to 2024/25)."
+            "answer": "Top Scorers is a daily football and soccer top scorers quiz by Playmaker where you name the top 10 single-season goalscorers from Europe's top five domestic leagues and UEFA competitions (2012/13 to 2024/25)."
           },
           {
             "question": "How many lives do I get in Top Scorers?",
@@ -275,20 +275,20 @@
       }
     },
     "es": {
-      "title": "Máximos Goleadores - Quiz Diario de Goleadores | Playmaker",
-      "description": "Nombra a los 10 máximos goleadores de una temporada en las cinco grandes ligas europeas y competiciones UEFA (2012/13–2024/25) antes de perder tus 6 vidas. Trivia diaria gratis en Playmaker.",
-      "og_title": "Máximos Goleadores - Quiz Diario de Goleadores | Playmaker",
-      "og_description": "Nombra a los 10 máximos goleadores de una temporada en las cinco grandes ligas europeas y competiciones UEFA (2012/13–2024/25) antes de perder tus 6 vidas. Trivia diaria gratis en Playmaker.",
+      "title": "Quiz de Máximos Goleadores - Trivia de Fútbol | Playmaker",
+      "description": "Nombra a los 10 máximos goleadores por temporada en las cinco grandes ligas europeas y torneos UEFA (2012/13–2024/25). Trivia diaria de fútbol.",
+      "og_title": "Quiz de Máximos Goleadores - Trivia de Fútbol | Playmaker",
+      "og_description": "Nombra a los 10 máximos goleadores por temporada en las cinco grandes ligas europeas y torneos UEFA (2012/13–2024/25). Trivia diaria de fútbol.",
       "og_url": "https://playmaker.best/es/games/top_scorers.html",
       "og_locale": "es_ES",
       "og_locale_alternate": "en_US",
-      "og_image_alt": "Playmaker - Máximos Goleadores Quiz Diario de Fútbol",
-      "twitter_title": "Máximos Goleadores - Quiz Diario de Goleadores | Playmaker",
-      "twitter_description": "Nombra a los 10 máximos goleadores de una temporada en las cinco grandes ligas europeas y competiciones UEFA (2012/13–2024/25) antes de perder tus 6 vidas. Trivia diaria gratis en Playmaker.",
+      "og_image_alt": "Playmaker - Quiz de Máximos Goleadores (Trivia de Fútbol)",
+      "twitter_title": "Quiz de Máximos Goleadores - Trivia de Fútbol | Playmaker",
+      "twitter_description": "Nombra a los 10 máximos goleadores por temporada en las cinco grandes ligas europeas y torneos UEFA (2012/13–2024/25). Trivia diaria de fútbol.",
       "twitter_image": "https://playmaker.best/assets/social_share.png",
       "jsonld": {
-        "video_game_name": "Máximos Goleadores - Quiz Diario de Goleadores",
-        "video_game_description": "Nombra a los 10 máximos goleadores de una temporada en las cinco grandes ligas europeas y competiciones UEFA (2012/13–2024/25) antes de perder tus 6 vidas. Trivia diaria gratis en Playmaker.",
+        "video_game_name": "Quiz de Máximos Goleadores - Trivia de Fútbol",
+        "video_game_description": "Nombra a los 10 máximos goleadores por temporada en las cinco grandes ligas europeas y torneos UEFA (2012/13–2024/25). Trivia diaria de fútbol.",
         "genre": [
           "Trivia",
           "Deportes"
@@ -331,20 +331,20 @@
   },
   "club_connect": {
     "en": {
-      "title": "Club Connect - Daily Football Puzzle | Playmaker",
-      "description": "Five players were signed by the same mystery club. Guess the club before all five clues flip in this free daily football puzzle on Playmaker.",
-      "og_title": "Club Connect - Daily Football Puzzle | Playmaker",
-      "og_description": "Five players were signed by the same mystery club. Guess the club before all five clues flip in this free daily football puzzle on Playmaker.",
+      "title": "Guess the Soccer Club Quiz - Club Connect | Playmaker",
+      "description": "Five players were signed by one mystery soccer club. Guess the football club before all five clues flip in this free daily Wordle-style quiz.",
+      "og_title": "Guess the Soccer Club Quiz - Club Connect | Playmaker",
+      "og_description": "Five players were signed by one mystery soccer club. Guess the football club before all five clues flip in this free daily Wordle-style quiz.",
       "og_url": "https://playmaker.best/games/club_connect.html",
       "og_locale": "en_US",
       "og_locale_alternate": "es_ES",
-      "og_image_alt": "Playmaker - Club Connect Daily Football Puzzle",
-      "twitter_title": "Club Connect - Daily Football Puzzle | Playmaker",
-      "twitter_description": "Five players were signed by the same mystery club. Guess the club before all five clues flip in this free daily football puzzle on Playmaker.",
+      "og_image_alt": "Playmaker - Guess the Soccer Club Quiz (Club Connect)",
+      "twitter_title": "Guess the Soccer Club Quiz - Club Connect | Playmaker",
+      "twitter_description": "Five players were signed by one mystery soccer club. Guess the football club before all five clues flip in this free daily Wordle-style quiz.",
       "twitter_image": "https://playmaker.best/assets/social_share.png",
       "jsonld": {
-        "video_game_name": "Club Connect - Daily Football Puzzle",
-        "video_game_description": "Five players were signed by the same mystery club. Guess the club before all five clues flip in this free daily football puzzle on Playmaker.",
+        "video_game_name": "Guess the Soccer Club Quiz - Club Connect",
+        "video_game_description": "Five players were signed by one mystery soccer club. Guess the football club before all five clues flip in this free daily Wordle-style quiz.",
         "genre": [
           "Trivia",
           "Sports"
@@ -371,7 +371,7 @@
         "faqs": [
           {
             "question": "What is Club Connect?",
-            "answer": "Club Connect is a daily football puzzle by Playmaker where five footballers share one mystery buying club that signed them all."
+            "answer": "Club Connect is a daily guess the soccer club quiz by Playmaker where five footballers share one mystery buying club that signed them all."
           },
           {
             "question": "How many lives do I get in Club Connect?",
@@ -385,19 +385,19 @@
       }
     },
     "es": {
-      "title": "Conexión de Clubes - Puzzle Diario de Fútbol | Playmaker",
+      "title": "Adivina el Club de Fútbol - Conexión de Clubes | Playmaker",
       "description": "Cinco jugadores ficharon por el mismo club misterioso. Adivina el club antes de revelar las cinco pistas en este puzzle diario gratis en Playmaker.",
-      "og_title": "Conexión de Clubes - Puzzle Diario de Fútbol | Playmaker",
+      "og_title": "Adivina el Club de Fútbol - Conexión de Clubes | Playmaker",
       "og_description": "Cinco jugadores ficharon por el mismo club misterioso. Adivina el club antes de revelar las cinco pistas en este puzzle diario gratis en Playmaker.",
       "og_url": "https://playmaker.best/es/games/club_connect.html",
       "og_locale": "es_ES",
       "og_locale_alternate": "en_US",
-      "og_image_alt": "Playmaker - Conexión de Clubes Puzzle Diario de Fútbol",
-      "twitter_title": "Conexión de Clubes - Puzzle Diario de Fútbol | Playmaker",
+      "og_image_alt": "Playmaker - Adivina el Club de Fútbol (Conexión de Clubes)",
+      "twitter_title": "Adivina el Club de Fútbol - Conexión de Clubes | Playmaker",
       "twitter_description": "Cinco jugadores ficharon por el mismo club misterioso. Adivina el club antes de revelar las cinco pistas en este puzzle diario gratis en Playmaker.",
       "twitter_image": "https://playmaker.best/assets/social_share.png",
       "jsonld": {
-        "video_game_name": "Conexión de Clubes - Puzzle Diario de Fútbol",
+        "video_game_name": "Adivina el Club de Fútbol - Conexión de Clubes",
         "video_game_description": "Cinco jugadores ficharon por el mismo club misterioso. Adivina el club antes de revelar las cinco pistas en este puzzle diario gratis en Playmaker.",
         "genre": [
           "Trivia",
@@ -441,20 +441,20 @@
   },
   "player_chain": {
     "en": {
-      "title": "Player Chain - Daily Football Career Puzzle | Playmaker",
-      "description": "Guess the Mystery Player of the Day by naming footballers across an expanding chain of career clubs. Free daily football challenge on Playmaker.",
-      "og_title": "Player Chain - Daily Football Career Puzzle | Playmaker",
-      "og_description": "Guess the Mystery Player of the Day by naming footballers across an expanding chain of career clubs. Free daily football challenge on Playmaker.",
+      "title": "Football Wordle Career Chain - Player Chain | Playmaker",
+      "description": "Play our daily football Wordle career chain. Guess the mystery soccer player by naming footballers across an expanding chain of career clubs.",
+      "og_title": "Football Wordle Career Chain - Player Chain | Playmaker",
+      "og_description": "Play our daily football Wordle career chain. Guess the mystery soccer player by naming footballers across an expanding chain of career clubs.",
       "og_url": "https://playmaker.best/games/player_chain.html",
       "og_locale": "en_US",
       "og_locale_alternate": "es_ES",
-      "og_image_alt": "Playmaker - Player Chain Daily Football Career Puzzle",
-      "twitter_title": "Player Chain - Daily Football Career Puzzle | Playmaker",
-      "twitter_description": "Guess the Mystery Player of the Day by naming footballers across an expanding chain of career clubs. Free daily football challenge on Playmaker.",
+      "og_image_alt": "Playmaker - Football Wordle Career Chain (Player Chain)",
+      "twitter_title": "Football Wordle Career Chain - Player Chain | Playmaker",
+      "twitter_description": "Play our daily football Wordle career chain. Guess the mystery soccer player by naming footballers across an expanding chain of career clubs.",
       "twitter_image": "https://playmaker.best/assets/social_share.png",
       "jsonld": {
-        "video_game_name": "Player Chain - Daily Football Career Puzzle",
-        "video_game_description": "Guess the Mystery Player of the Day by naming footballers across an expanding chain of career clubs. Free daily football challenge on Playmaker.",
+        "video_game_name": "Football Wordle Career Chain - Player Chain",
+        "video_game_description": "Play our daily football Wordle career chain. Guess the mystery soccer player by naming footballers across an expanding chain of career clubs.",
         "genre": [
           "Trivia",
           "Sports"
@@ -495,19 +495,19 @@
       }
     },
     "es": {
-      "title": "Cadena de Jugadores - Puzzle Diario de Trayectorias | Playmaker",
+      "title": "Wordle de Fútbol por Clubes - Cadena de Jugadores | Playmaker",
       "description": "Adivina al Jugador Misterioso del Día nombrando futbolistas que conecten una cadena creciente de clubes. Reto diario gratis de fútbol en Playmaker.",
-      "og_title": "Cadena de Jugadores - Puzzle Diario de Trayectorias | Playmaker",
+      "og_title": "Wordle de Fútbol por Clubes - Cadena de Jugadores | Playmaker",
       "og_description": "Adivina al Jugador Misterioso del Día nombrando futbolistas que conecten una cadena creciente de clubes. Reto diario gratis de fútbol en Playmaker.",
       "og_url": "https://playmaker.best/es/games/player_chain.html",
       "og_locale": "es_ES",
       "og_locale_alternate": "en_US",
-      "og_image_alt": "Playmaker - Cadena de Jugadores Puzzle Diario de Fútbol",
-      "twitter_title": "Cadena de Jugadores - Puzzle Diario de Trayectorias | Playmaker",
+      "og_image_alt": "Playmaker - Wordle de Fútbol por Clubes (Cadena de Jugadores)",
+      "twitter_title": "Wordle de Fútbol por Clubes - Cadena de Jugadores | Playmaker",
       "twitter_description": "Adivina al Jugador Misterioso del Día nombrando futbolistas que conecten una cadena creciente de clubes. Reto diario gratis de fútbol en Playmaker.",
       "twitter_image": "https://playmaker.best/assets/social_share.png",
       "jsonld": {
-        "video_game_name": "Cadena de Jugadores - Puzzle Diario de Trayectorias",
+        "video_game_name": "Wordle de Fútbol por Clubes - Cadena de Jugadores",
         "video_game_description": "Adivina al Jugador Misterioso del Día nombrando futbolistas que conecten una cadena creciente de clubes. Reto diario gratis de fútbol en Playmaker.",
         "genre": [
           "Trivia",
@@ -551,20 +551,20 @@
   },
   "played_with": {
     "en": {
-      "title": "Played With - Daily Teammate Guessing Game | Playmaker",
-      "description": "Deduce the mystery footballer from 5 teammates ranked from 20th to #1 most appearances together. Play free daily football trivia on Playmaker.",
-      "og_title": "Played With - Daily Teammate Guessing Game | Playmaker",
-      "og_description": "Deduce the mystery footballer from 5 teammates ranked from 20th to #1 most appearances together. Play free daily football trivia on Playmaker.",
+      "title": "Guess the Footballer by Teammates - Played With | Playmaker",
+      "description": "Guess the mystery footballer from 5 soccer teammates ranked from 20th to #1 most appearances together. Free daily football trivia on Playmaker.",
+      "og_title": "Guess the Footballer by Teammates - Played With | Playmaker",
+      "og_description": "Guess the mystery footballer from 5 soccer teammates ranked from 20th to #1 most appearances together. Free daily football trivia on Playmaker.",
       "og_url": "https://playmaker.best/games/played_with.html",
       "og_locale": "en_US",
       "og_locale_alternate": "es_ES",
-      "og_image_alt": "Playmaker - Played With Daily Teammate Guessing Game",
-      "twitter_title": "Played With - Daily Teammate Guessing Game | Playmaker",
-      "twitter_description": "Deduce the mystery footballer from 5 teammates ranked from 20th to #1 most appearances together. Play free daily football trivia on Playmaker.",
+      "og_image_alt": "Playmaker - Guess the Footballer by Teammates (Played With)",
+      "twitter_title": "Guess the Footballer by Teammates - Played With | Playmaker",
+      "twitter_description": "Guess the mystery footballer from 5 soccer teammates ranked from 20th to #1 most appearances together. Free daily football trivia on Playmaker.",
       "twitter_image": "https://playmaker.best/assets/social_share.png",
       "jsonld": {
-        "video_game_name": "Played With - Daily Teammate Guessing Game",
-        "video_game_description": "Deduce the mystery footballer from 5 teammates ranked from 20th to #1 most appearances together. Play free daily football trivia on Playmaker.",
+        "video_game_name": "Guess the Footballer by Teammates - Played With",
+        "video_game_description": "Guess the mystery footballer from 5 soccer teammates ranked from 20th to #1 most appearances together. Free daily football trivia on Playmaker.",
         "genre": [
           "Trivia",
           "Sports"
@@ -605,19 +605,19 @@
       }
     },
     "es": {
-      "title": "Jugó Con - Juego Diario de Compañeros de Fútbol | Playmaker",
+      "title": "Adivina el Futbolista por Compañeros - Jugó Con | Playmaker",
       "description": "Deduce al futbolista misterioso con 5 compañeros ordenados del 20.º al 1.º con más partidos juntos. Juega gratis trivia diaria de fútbol en Playmaker.",
-      "og_title": "Jugó Con - Juego Diario de Compañeros de Fútbol | Playmaker",
+      "og_title": "Adivina el Futbolista por Compañeros - Jugó Con | Playmaker",
       "og_description": "Deduce al futbolista misterioso con 5 compañeros ordenados del 20.º al 1.º con más partidos juntos. Juega gratis trivia diaria de fútbol en Playmaker.",
       "og_url": "https://playmaker.best/es/games/played_with.html",
       "og_locale": "es_ES",
       "og_locale_alternate": "en_US",
-      "og_image_alt": "Playmaker - Jugó Con Juego Diario de Compañeros de Fútbol",
-      "twitter_title": "Jugó Con - Juego Diario de Compañeros de Fútbol | Playmaker",
+      "og_image_alt": "Playmaker - Adivina el Futbolista por Compañeros (Jugó Con)",
+      "twitter_title": "Adivina el Futbolista por Compañeros - Jugó Con | Playmaker",
       "twitter_description": "Deduce al futbolista misterioso con 5 compañeros ordenados del 20.º al 1.º con más partidos juntos. Juega gratis trivia diaria de fútbol en Playmaker.",
       "twitter_image": "https://playmaker.best/assets/social_share.png",
       "jsonld": {
-        "video_game_name": "Jugó Con - Juego Diario de Compañeros de Fútbol",
+        "video_game_name": "Adivina el Futbolista por Compañeros - Jugó Con",
         "video_game_description": "Deduce al futbolista misterioso con 5 compañeros ordenados del 20.º al 1.º con más partidos juntos. Juega gratis trivia diaria de fútbol en Playmaker.",
         "genre": [
           "Trivia",
@@ -661,20 +661,20 @@
   },
   "passport_fc": {
     "en": {
-      "title": "Passport FC - Daily Nationality Football Puzzle | Playmaker",
-      "description": "Complete today's club passport across 4 progressive nationality stamps, from major nations to rare 1-player unicorns. Free daily quiz on Playmaker.",
-      "og_title": "Passport FC - Daily Nationality Football Puzzle | Playmaker",
-      "og_description": "Complete today's club passport across 4 progressive nationality stamps, from major nations to rare 1-player unicorns. Free daily quiz on Playmaker.",
+      "title": "Football Nationality Quiz - Passport FC | Playmaker",
+      "description": "Complete today's soccer club passport across 4 progressive nationality stamps, from major nations to rare 1-player unicorns. Free football quiz.",
+      "og_title": "Football Nationality Quiz - Passport FC | Playmaker",
+      "og_description": "Complete today's soccer club passport across 4 progressive nationality stamps, from major nations to rare 1-player unicorns. Free football quiz.",
       "og_url": "https://playmaker.best/games/passport_fc.html",
       "og_locale": "en_US",
       "og_locale_alternate": "es_ES",
-      "og_image_alt": "Playmaker - Passport FC Daily Nationality Football Puzzle",
-      "twitter_title": "Passport FC - Daily Nationality Football Puzzle | Playmaker",
-      "twitter_description": "Complete today's club passport across 4 progressive nationality stamps, from major nations to rare 1-player unicorns. Free daily quiz on Playmaker.",
+      "og_image_alt": "Playmaker - Football Nationality Quiz (Passport FC)",
+      "twitter_title": "Football Nationality Quiz - Passport FC | Playmaker",
+      "twitter_description": "Complete today's soccer club passport across 4 progressive nationality stamps, from major nations to rare 1-player unicorns. Free football quiz.",
       "twitter_image": "https://playmaker.best/assets/social_share.png",
       "jsonld": {
-        "video_game_name": "Passport FC - Daily Nationality Football Puzzle",
-        "video_game_description": "Complete today's club passport across 4 progressive nationality stamps, from major nations to rare 1-player unicorns. Free daily quiz on Playmaker.",
+        "video_game_name": "Football Nationality Quiz - Passport FC",
+        "video_game_description": "Complete today's soccer club passport across 4 progressive nationality stamps, from major nations to rare 1-player unicorns. Free football quiz.",
         "genre": [
           "Trivia",
           "Sports"
@@ -715,19 +715,19 @@
       }
     },
     "es": {
-      "title": "Pasaporte FC - Puzzle Diario de Nacionalidades | Playmaker",
+      "title": "Quiz de Nacionalidades de Fútbol - Pasaporte FC | Playmaker",
       "description": "Completa el pasaporte del club con 4 sellos progresivos de nacionalidad, desde grandes potencias hasta unicornios únicos. Quiz diario en Playmaker.",
-      "og_title": "Pasaporte FC - Puzzle Diario de Nacionalidades | Playmaker",
+      "og_title": "Quiz de Nacionalidades de Fútbol - Pasaporte FC | Playmaker",
       "og_description": "Completa el pasaporte del club con 4 sellos progresivos de nacionalidad, desde grandes potencias hasta unicornios únicos. Quiz diario en Playmaker.",
       "og_url": "https://playmaker.best/es/games/passport_fc.html",
       "og_locale": "es_ES",
       "og_locale_alternate": "en_US",
-      "og_image_alt": "Playmaker - Pasaporte FC Puzzle Diario de Nacionalidades",
-      "twitter_title": "Pasaporte FC - Puzzle Diario de Nacionalidades | Playmaker",
+      "og_image_alt": "Playmaker - Quiz de Nacionalidades de Fútbol (Pasaporte FC)",
+      "twitter_title": "Quiz de Nacionalidades de Fútbol - Pasaporte FC | Playmaker",
       "twitter_description": "Completa el pasaporte del club con 4 sellos progresivos de nacionalidad, desde grandes potencias hasta unicornios únicos. Quiz diario en Playmaker.",
       "twitter_image": "https://playmaker.best/assets/social_share.png",
       "jsonld": {
-        "video_game_name": "Pasaporte FC - Puzzle Diario de Nacionalidades",
+        "video_game_name": "Quiz de Nacionalidades de Fútbol - Pasaporte FC",
         "video_game_description": "Completa el pasaporte del club con 4 sellos progresivos de nacionalidad, desde grandes potencias hasta unicornios únicos. Quiz diario en Playmaker.",
         "genre": [
           "Trivia",
@@ -771,20 +771,20 @@
   },
   "this_and_that": {
     "en": {
-      "title": "This & That - Daily Football Intersection Quiz | Playmaker",
-      "description": "Name every footballer who matches both daily statements using verified career records. Solve the full board free on Playmaker.",
-      "og_title": "This & That - Daily Football Intersection Quiz | Playmaker",
-      "og_description": "Name every footballer who matches both daily statements using verified career records. Solve the full board free on Playmaker.",
+      "title": "Football Trivia Grid Quiz - This & That | Playmaker",
+      "description": "Name every footballer who matches both daily soccer trivia statements using verified career records. Solve the full grid free on Playmaker.",
+      "og_title": "Football Trivia Grid Quiz - This & That | Playmaker",
+      "og_description": "Name every footballer who matches both daily soccer trivia statements using verified career records. Solve the full grid free on Playmaker.",
       "og_url": "https://playmaker.best/games/this_and_that.html",
       "og_locale": "en_US",
       "og_locale_alternate": "es_ES",
-      "og_image_alt": "Playmaker - This & That Daily Football Intersection Quiz",
-      "twitter_title": "This & That - Daily Football Intersection Quiz | Playmaker",
-      "twitter_description": "Name every footballer who matches both daily statements using verified career records. Solve the full board free on Playmaker.",
+      "og_image_alt": "Playmaker - Football Trivia Grid Quiz (This & That)",
+      "twitter_title": "Football Trivia Grid Quiz - This & That | Playmaker",
+      "twitter_description": "Name every footballer who matches both daily soccer trivia statements using verified career records. Solve the full grid free on Playmaker.",
       "twitter_image": "https://playmaker.best/assets/social_share.png",
       "jsonld": {
-        "video_game_name": "This & That - Daily Football Intersection Quiz",
-        "video_game_description": "Name every footballer who matches both daily statements using verified career records. Solve the full board free on Playmaker.",
+        "video_game_name": "Football Trivia Grid Quiz - This & That",
+        "video_game_description": "Name every footballer who matches both daily soccer trivia statements using verified career records. Solve the full grid free on Playmaker.",
         "genre": [
           "Trivia",
           "Sports"
@@ -825,19 +825,19 @@
       }
     },
     "es": {
-      "title": "Esto y Aquello - Quiz Diario de Intersección | Playmaker",
+      "title": "Quiz de Intersección de Fútbol - Esto y Aquello | Playmaker",
       "description": "Nombra a todos los futbolistas que cumplen ambas condiciones con registros oficiales de carrera. Completa el tablero gratis en Playmaker.",
-      "og_title": "Esto y Aquello - Quiz Diario de Intersección | Playmaker",
+      "og_title": "Quiz de Intersección de Fútbol - Esto y Aquello | Playmaker",
       "og_description": "Nombra a todos los futbolistas que cumplen ambas condiciones con registros oficiales de carrera. Completa el tablero gratis en Playmaker.",
       "og_url": "https://playmaker.best/es/games/this_and_that.html",
       "og_locale": "es_ES",
       "og_locale_alternate": "en_US",
-      "og_image_alt": "Playmaker - Esto y Aquello Quiz Diario de Intersección",
-      "twitter_title": "Esto y Aquello - Quiz Diario de Intersección | Playmaker",
+      "og_image_alt": "Playmaker - Quiz de Intersección de Fútbol (Esto y Aquello)",
+      "twitter_title": "Quiz de Intersección de Fútbol - Esto y Aquello | Playmaker",
       "twitter_description": "Nombra a todos los futbolistas que cumplen ambas condiciones con registros oficiales de carrera. Completa el tablero gratis en Playmaker.",
       "twitter_image": "https://playmaker.best/assets/social_share.png",
       "jsonld": {
-        "video_game_name": "Esto y Aquello - Quiz Diario de Intersección",
+        "video_game_name": "Quiz de Intersección de Fútbol - Esto y Aquello",
         "video_game_description": "Nombra a todos los futbolistas que cumplen ambas condiciones con registros oficiales de carrera. Completa el tablero gratis en Playmaker.",
         "genre": [
           "Trivia",
@@ -881,20 +881,20 @@
   },
   "anyone_but": {
     "en": {
-      "title": "Anyone But - Daily Inverse Football Trivia | Playmaker",
-      "description": "Name qualifying footballers across 3 criteria tables except the excluded star player. Free daily inverse football trivia puzzle on Playmaker.",
-      "og_title": "Anyone But - Daily Inverse Football Trivia | Playmaker",
-      "og_description": "Name qualifying footballers across 3 criteria tables except the excluded star player. Free daily inverse football trivia puzzle on Playmaker.",
+      "title": "Inverse Football Trivia Quiz - Anyone But | Playmaker",
+      "description": "Name qualifying soccer players across 3 criteria tables except today's excluded star. Play this free daily inverse football trivia on Playmaker.",
+      "og_title": "Inverse Football Trivia Quiz - Anyone But | Playmaker",
+      "og_description": "Name qualifying soccer players across 3 criteria tables except today's excluded star. Play this free daily inverse football trivia on Playmaker.",
       "og_url": "https://playmaker.best/games/anyone_but.html",
       "og_locale": "en_US",
       "og_locale_alternate": "es_ES",
-      "og_image_alt": "Playmaker - Anyone But Daily Inverse Football Trivia",
-      "twitter_title": "Anyone But - Daily Inverse Football Trivia | Playmaker",
-      "twitter_description": "Name qualifying footballers across 3 criteria tables except the excluded star player. Free daily inverse football trivia puzzle on Playmaker.",
+      "og_image_alt": "Playmaker - Inverse Football Trivia Quiz (Anyone But)",
+      "twitter_title": "Inverse Football Trivia Quiz - Anyone But | Playmaker",
+      "twitter_description": "Name qualifying soccer players across 3 criteria tables except today's excluded star. Play this free daily inverse football trivia on Playmaker.",
       "twitter_image": "https://playmaker.best/assets/social_share.png",
       "jsonld": {
-        "video_game_name": "Anyone But - Daily Inverse Football Trivia",
-        "video_game_description": "Name qualifying footballers across 3 criteria tables except the excluded star player. Free daily inverse football trivia puzzle on Playmaker.",
+        "video_game_name": "Inverse Football Trivia Quiz - Anyone But",
+        "video_game_description": "Name qualifying soccer players across 3 criteria tables except today's excluded star. Play this free daily inverse football trivia on Playmaker.",
         "genre": [
           "Trivia",
           "Sports"
@@ -935,19 +935,19 @@
       }
     },
     "es": {
-      "title": "Cualquiera Menos - Trivia Inversa Diaria de Fútbol | Playmaker",
+      "title": "Trivia Inversa de Fútbol - Cualquiera Menos | Playmaker",
       "description": "Nombra futbolistas válidos en 3 tablas de criterios excepto a la estrella excluida de hoy. Puzzle diario gratis de trivia inversa en Playmaker.",
-      "og_title": "Cualquiera Menos - Trivia Inversa Diaria de Fútbol | Playmaker",
+      "og_title": "Trivia Inversa de Fútbol - Cualquiera Menos | Playmaker",
       "og_description": "Nombra futbolistas válidos en 3 tablas de criterios excepto a la estrella excluida de hoy. Puzzle diario gratis de trivia inversa en Playmaker.",
       "og_url": "https://playmaker.best/es/games/anyone_but.html",
       "og_locale": "es_ES",
       "og_locale_alternate": "en_US",
-      "og_image_alt": "Playmaker - Cualquiera Menos Trivia Inversa Diaria de Fútbol",
-      "twitter_title": "Cualquiera Menos - Trivia Inversa Diaria de Fútbol | Playmaker",
+      "og_image_alt": "Playmaker - Trivia Inversa de Fútbol (Cualquiera Menos)",
+      "twitter_title": "Trivia Inversa de Fútbol - Cualquiera Menos | Playmaker",
       "twitter_description": "Nombra futbolistas válidos en 3 tablas de criterios excepto a la estrella excluida de hoy. Puzzle diario gratis de trivia inversa en Playmaker.",
       "twitter_image": "https://playmaker.best/assets/social_share.png",
       "jsonld": {
-        "video_game_name": "Cualquiera Menos - Trivia Inversa Diaria de Fútbol",
+        "video_game_name": "Trivia Inversa de Fútbol - Cualquiera Menos",
         "video_game_description": "Nombra futbolistas válidos en 3 tablas de criterios excepto a la estrella excluida de hoy. Puzzle diario gratis de trivia inversa en Playmaker.",
         "genre": [
           "Trivia",
@@ -991,20 +991,20 @@
   },
   "linem_up": {
     "en": {
-      "title": "Lin'em Up - Daily Historic Match Lineup Quiz | Playmaker",
-      "description": "Guess the 6 missing starters from iconic historic football matches, 3 per team. Play this free daily starting lineup trivia quiz on Playmaker.",
-      "og_title": "Lin'em Up - Daily Historic Match Lineup Quiz | Playmaker",
-      "og_description": "Guess the 6 missing starters from iconic historic football matches, 3 per team. Play this free daily starting lineup trivia quiz on Playmaker.",
+      "title": "Missing 11 Football Lineup Quiz - Lin'em Up | Playmaker",
+      "description": "Play our daily missing 11 football and soccer lineup quiz. Guess 6 missing starters (3 per team) from iconic historic matches free on Playmaker.",
+      "og_title": "Missing 11 Football Lineup Quiz - Lin'em Up | Playmaker",
+      "og_description": "Play our daily missing 11 football and soccer lineup quiz. Guess 6 missing starters (3 per team) from iconic historic matches free on Playmaker.",
       "og_url": "https://playmaker.best/games/linem_up.html",
       "og_locale": "en_US",
       "og_locale_alternate": "es_ES",
-      "og_image_alt": "Playmaker - Lin'em Up Daily Historic Match Lineup Quiz",
-      "twitter_title": "Lin'em Up - Daily Historic Match Lineup Quiz | Playmaker",
-      "twitter_description": "Guess the 6 missing starters from iconic historic football matches, 3 per team. Play this free daily starting lineup trivia quiz on Playmaker.",
+      "og_image_alt": "Playmaker - Missing 11 Football Lineup Quiz (Lin'em Up)",
+      "twitter_title": "Missing 11 Football Lineup Quiz - Lin'em Up | Playmaker",
+      "twitter_description": "Play our daily missing 11 football and soccer lineup quiz. Guess 6 missing starters (3 per team) from iconic historic matches free on Playmaker.",
       "twitter_image": "https://playmaker.best/assets/social_share.png",
       "jsonld": {
-        "video_game_name": "Lin'em Up - Daily Historic Match Lineup Quiz",
-        "video_game_description": "Guess the 6 missing starters from iconic historic football matches, 3 per team. Play this free daily starting lineup trivia quiz on Playmaker.",
+        "video_game_name": "Missing 11 Football Lineup Quiz - Lin'em Up",
+        "video_game_description": "Play our daily missing 11 football and soccer lineup quiz. Guess 6 missing starters (3 per team) from iconic historic matches free on Playmaker.",
         "genre": [
           "Trivia",
           "Sports"
@@ -1045,19 +1045,19 @@
       }
     },
     "es": {
-      "title": "Lin'em Up - Quiz Diario de Alineaciones Históricas | Playmaker",
+      "title": "Quiz de Alineaciones Históricas - Once Inicial | Playmaker",
       "description": "Adivina los 6 titulares faltantes de partidos históricos legendarios, 3 por equipo. Juega gratis este quiz diario de alineaciones en Playmaker.",
-      "og_title": "Lin'em Up - Quiz Diario de Alineaciones Históricas | Playmaker",
+      "og_title": "Quiz de Alineaciones Históricas - Once Inicial | Playmaker",
       "og_description": "Adivina los 6 titulares faltantes de partidos históricos legendarios, 3 por equipo. Juega gratis este quiz diario de alineaciones en Playmaker.",
       "og_url": "https://playmaker.best/es/games/linem_up.html",
       "og_locale": "es_ES",
       "og_locale_alternate": "en_US",
-      "og_image_alt": "Playmaker - Lin'em Up Quiz Diario de Alineaciones Históricas",
-      "twitter_title": "Lin'em Up - Quiz Diario de Alineaciones Históricas | Playmaker",
+      "og_image_alt": "Playmaker - Quiz de Alineaciones Históricas (Once Inicial)",
+      "twitter_title": "Quiz de Alineaciones Históricas - Once Inicial | Playmaker",
       "twitter_description": "Adivina los 6 titulares faltantes de partidos históricos legendarios, 3 por equipo. Juega gratis este quiz diario de alineaciones en Playmaker.",
       "twitter_image": "https://playmaker.best/assets/social_share.png",
       "jsonld": {
-        "video_game_name": "Lin'em Up - Quiz Diario de Alineaciones Históricas",
+        "video_game_name": "Quiz de Alineaciones Históricas - Once Inicial",
         "video_game_description": "Adivina los 6 titulares faltantes de partidos históricos legendarios, 3 por equipo. Juega gratis este quiz diario de alineaciones en Playmaker.",
         "genre": [
           "Trivia",
@@ -1065,9 +1065,9 @@
         ],
         "breadcrumb_home": "Inicio",
         "breadcrumb_home_url": "https://playmaker.best/es/",
-        "breadcrumb_game": "Lin'em Up",
-        "howto_name": "Cómo jugar a Lin'em Up",
-        "howto_description": "Instrucciones paso a paso para jugar a Lin'em Up en Playmaker.",
+        "breadcrumb_game": "Once Inicial",
+        "howto_name": "Cómo jugar a Once Inicial",
+        "howto_description": "Instrucciones paso a paso para jugar a Once Inicial en Playmaker.",
         "howto_steps": [
           {
             "name": "Observa ambas formaciones tácticas",
@@ -1084,15 +1084,15 @@
         ],
         "faqs": [
           {
-            "question": "¿Qué es Lin'em Up?",
-            "answer": "Lin'em Up es un quiz diario de alineaciones históricas de Playmaker donde identificas a los 6 titulares faltantes (3 por equipo) de partidos legendarios."
+            "question": "¿Qué es Once Inicial?",
+            "answer": "Once Inicial es un quiz diario de alineaciones históricas de fútbol de Playmaker donde identificas a los 6 titulares faltantes (3 por equipo) de partidos legendarios."
           },
           {
-            "question": "¿Cuántas vidas tengo en Lin'em Up?",
-            "answer": "Dispones de 5 vidas en Lin'em Up. Cada intento se comprueba en ambos onces titulares a la vez y cada fallo resta 1 vida."
+            "question": "¿Cuántas vidas tengo en Once Inicial?",
+            "answer": "Dispones de 5 vidas en Once Inicial. Cada intento se comprueba en ambos onces titulares a la vez y cada fallo resta 1 vida."
           },
           {
-            "question": "¿De dónde proceden las alineaciones de Lin'em Up?",
+            "question": "¿De dónde proceden las alineaciones de Once Inicial?",
             "answer": "Las alineaciones se verifican en Transfermarkt junto con registros oficiales de la UEFA, la FIFA y ligas domésticas actualizados a junio de 2026."
           }
         ]
