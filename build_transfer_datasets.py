@@ -4,7 +4,12 @@ import pandas as pd
 import random
 import kagglehub
 from datetime import datetime
-from scripts.alias_utils import load_aliases_config, get_club_alias_map, clean_career_transfers
+from scripts.alias_utils import (
+    load_aliases_config,
+    get_club_alias_map,
+    clean_career_transfers,
+    normalize_search_text,
+)
 
 def main():
     print("Loading davidcariboo/player-scores dataset...")
@@ -172,10 +177,14 @@ def main():
         'Inter Milan': 'Inter', 'FC Internazionale Milano': 'Inter', 'Internazionale': 'Inter', 'Inter': 'Inter',
         'AC Milan': 'AC Milan', 'Milan': 'AC Milan',
         'Juventus': 'Juventus', 'SSC Napoli': 'Napoli', 'Napoli': 'Napoli',
-        'AS Roma': 'Roma', 'Roma': 'Roma',
-        'SS Lazio': 'Lazio', 'Lazio': 'Lazio',
+        'AS Roma': 'Roma', 'Roma': 'Roma', 'Associazione Sportiva Roma': 'Roma',
+        'SS Lazio': 'Lazio', 'Lazio': 'Lazio', 'Società Sportiva Lazio S.p.A.': 'Lazio', 'Società Sportiva Lazio S.p.A': 'Lazio',
         'ACF Fiorentina': 'Fiorentina', 'Fiorentina': 'Fiorentina',
         'Atalanta BC': 'Atalanta', 'Atalanta': 'Atalanta',
+        'Bologna Football Club 1909': 'Bologna', 'Bologna': 'Bologna',
+        'Parma Calcio 1913': 'Parma', 'Cagliari Calcio': 'Cagliari', 'Udinese Calcio': 'Udinese',
+        'Brescia Calcio': 'Brescia', 'Benevento Calcio': 'Benevento', 'Frosinone Calcio': 'Frosinone', 'Spezia Calcio': 'Spezia',
+        'Real Betis Balompié': 'Real Betis', '1. Fußballclub Heidenheim 1846': 'Heidenheim',
         'Torino FC': 'Torino', 'Torino': 'Torino',
         'AC Monaco': 'Monaco', 'AS Monaco': 'Monaco', 'Monaco': 'Monaco',
         'AC Ajaccio': 'Ajaccio', 'AS Ajaccio': 'Ajaccio', 'Ajaccio': 'Ajaccio',
@@ -222,16 +231,20 @@ def main():
 
     # Merge: loaded aliases from config override default_aliases
     aliases = {**default_aliases, **loaded_aliases}
+    normalized_aliases = {normalize_search_text(k): v for k, v in aliases.items() if k}
 
     def clean_club_name(val):
         if not isinstance(val, str):
-            return val
+            return ''
         val = val.strip().strip('.').strip('"').strip("'")
         if not val:
             return ''
 
         if val in aliases:
             return aliases[val]
+        norm_val = normalize_search_text(val)
+        if norm_val in normalized_aliases:
+            return normalized_aliases[norm_val]
 
         cleaned = val
         cleaned = prefix_pattern.sub('', cleaned)
@@ -242,6 +255,9 @@ def main():
 
         if cleaned in aliases:
             return aliases[cleaned]
+        norm_cleaned = normalize_search_text(cleaned)
+        if norm_cleaned in normalized_aliases:
+            return normalized_aliases[norm_cleaned]
 
         if cleaned.startswith('Al ') and not cleaned.startswith('Al-'):
             cleaned = 'Al-' + cleaned[3:]
@@ -585,42 +601,74 @@ def main():
 
         df_apps_target['edition'] = df_apps_target.apply(get_edition, axis=1)
 
-        # Filter valid complete editions (2012/13 to 2024/25 for club competitions, 2010 to 2022 for World Cup)
-        valid_seasons = [f"{y}/{str(y+1)[-2:]}" for y in range(2012, 2025)]
-        valid_tournament_years = ['2010', '2014', '2018', '2022']
-
-        df_apps_target = df_apps_target[
-            ((df_apps_target['competition_id'] != 'FIWC') & (df_apps_target['edition'].isin(valid_seasons))) |
-            ((df_apps_target['competition_id'] == 'FIWC') & (df_apps_target['edition'].isin(valid_tournament_years)))
-        ].copy()
-
-        # Merge with club names
-        df_apps_target = pd.merge(
-            df_apps_target,
-            df_clubs_raw[['club_id', 'name']],
-            left_on='player_club_id',
-            right_on='club_id',
-            how='left'
+        # Dynamically detect all complete club competition seasons >= 2012 (including 2025/26)
+        min_games_for_complete = {
+            'GB1': 300, 'ES1': 300, 'IT1': 300, 'L1': 250, 'FR1': 250, 'CL': 80, 'EL': 80
+        }
+        games_per_comp_season = (
+            df_games_raw[
+                (df_games_raw['competition_id'].isin(min_games_for_complete.keys())) &
+                (df_games_raw['season'] >= 2012)
+            ]
+            .groupby(['competition_id', 'season'])
+            .size()
         )
-        df_apps_target.rename(columns={'name': 'club_name'}, inplace=True)
-        df_apps_target['club_name'] = df_apps_target['club_name'].apply(clean_club_name)
+        valid_comp_seasons = set()
+        for (cid, s_yr), g_cnt in games_per_comp_season.items():
+            if g_cnt >= min_games_for_complete.get(cid, 80):
+                valid_comp_seasons.add((cid, f"{int(s_yr)}/{str(int(s_yr) + 1)[-2:]}"))
 
-        # Merge with players for nationality
+        valid_tournament_years = {'2010', '2014', '2018', '2022'}
+
+        comp_edition_pairs = list(zip(df_apps_target['competition_id'], df_apps_target['edition']))
+        keep_mask = [
+            ((cid != 'FIWC') and ((cid, ed) in valid_comp_seasons)) or
+            ((cid == 'FIWC') and (ed in valid_tournament_years))
+            for cid, ed in comp_edition_pairs
+        ]
+        df_apps_target = df_apps_target[keep_mask].copy()
+
+        # Build comprehensive club_id -> club_name lookup (clubs.csv + games.csv fallback)
+        club_id_to_name = {}
+        for _, r in df_games_raw[['home_club_id', 'home_club_name']].dropna().drop_duplicates().iterrows():
+            club_id_to_name[int(r['home_club_id'])] = str(r['home_club_name'])
+        for _, r in df_games_raw[['away_club_id', 'away_club_name']].dropna().drop_duplicates().iterrows():
+            club_id_to_name.setdefault(int(r['away_club_id']), str(r['away_club_name']))
+        for _, r in df_clubs_raw[['club_id', 'name']].dropna().drop_duplicates().iterrows():
+            club_id_to_name[int(r['club_id'])] = str(r['name'])
+
+        df_apps_target['club_name'] = (
+            df_apps_target['player_club_id']
+            .map(lambda cid: club_id_to_name.get(int(cid), '') if pd.notna(cid) else '')
+            .apply(clean_club_name)
+        )
+
+        # Merge with players for nationality & fallback current_club_name
+        player_meta_cols = ['player_id', 'country_of_citizenship']
+        if 'current_club_name' in df.columns:
+            player_meta_cols.append('current_club_name')
         df_apps_target = pd.merge(
             df_apps_target,
-            df[['player_id', 'country_of_citizenship']],
+            df[player_meta_cols],
             on='player_id',
             how='left'
         )
         df_apps_target['country_of_citizenship'] = df_apps_target['country_of_citizenship'].fillna('')
+        if 'current_club_name' in df_apps_target.columns:
+            blank_club_mask = df_apps_target['club_name'].fillna('').str.strip() == ''
+            df_apps_target.loc[blank_club_mask, 'club_name'] = (
+                df_apps_target.loc[blank_club_mask, 'current_club_name'].fillna('').apply(clean_club_name)
+            )
+        # Drop any remaining blank club_name rows so generated leaderboards have zero blank clubs
+        df_apps_target = df_apps_target[df_apps_target['club_name'].fillna('').str.strip() != ''].copy()
 
         def get_primary_club(x):
-            valid = [item for item in x if pd.notna(item) and item != '']
+            valid = [item for item in x if pd.notna(item) and str(item).strip() != '']
             if not valid:
                 return ''
             return Counter(valid).most_common(1)[0][0]
 
-        # Aggregate goals, appearances, and primary club per player per competition edition
+        # 6a. Seasonal competition editions (2012/13 through 2025/26)
         player_edition_stats = df_apps_target.groupby(['competition_id', 'edition', 'player_id', 'player_name', 'country_of_citizenship']).agg(
             goals=('goals', 'sum'),
             appearances=('appearance_id', 'count'),
@@ -628,36 +676,67 @@ def main():
         ).reset_index()
 
         # Build list of all available competition x edition combinations
-        combinations = []
-        comp_edition_groups = player_edition_stats.groupby(['competition_id', 'edition']).groups.keys()
+        seasonal_targets = []
+        comp_edition_groups = sorted(player_edition_stats.groupby(['competition_id', 'edition']).groups.keys())
         for comp_id, edition in comp_edition_groups:
             league_name = target_comps_map[comp_id]
-            combinations.append((comp_id, league_name, edition))
-
-        # Deterministically shuffle combinations across 180 days
-        random.seed(88)
-        shuffled_combos = combinations.copy()
-        random.shuffle(shuffled_combos)
-
-        all_scorer_game_data = []
-        for day in range(num_days):
-            comp_id, league_name, edition = shuffled_combos[day % len(shuffled_combos)]
-            
             edition_scorers = player_edition_stats[
                 (player_edition_stats['competition_id'] == comp_id) &
-                (player_edition_stats['edition'] == edition)
+                (player_edition_stats['edition'] == edition) &
+                (player_edition_stats['goals'] > 0)
             ].copy()
+            if len(edition_scorers) < 10:
+                continue
+            top_scorers = edition_scorers.sort_values(by=['goals', 'appearances'], ascending=[False, True]).head(10)
+            seasonal_targets.append((f"{league_name} {edition}", top_scorers))
 
-            top_scorers = edition_scorers.sort_values(by='goals', ascending=False).head(10)
+        # 6b. Post-2012 club-era top scorer targets from appearances.csv
+        df_club_apps = df_apps_target[df_apps_target['competition_id'] != 'FIWC'].copy()
+        club_era_stats = df_club_apps.groupby(['club_name', 'player_id', 'player_name', 'country_of_citizenship']).agg(
+            goals=('goals', 'sum'),
+            appearances=('appearance_id', 'count'),
+        ).reset_index()
+        club_era_stats = club_era_stats[club_era_stats['goals'] > 0].copy()
+
+        club_era_candidates = []
+        for club_name, grp in club_era_stats.groupby('club_name'):
+            if not club_name or len(grp) < 10:
+                continue
+            top10 = grp.sort_values(by=['goals', 'appearances'], ascending=[False, True]).head(10).copy()
+            total_top10_goals = int(top10['goals'].sum())
+            club_era_candidates.append((total_top10_goals, club_name, top10))
+
+        # Rank clubs by combined top-10 post-2012 goals so the biggest European clubs are selected
+        club_era_candidates.sort(key=lambda x: (-x[0], x[1]))
+        needed_club_targets = max(0, num_days - len(seasonal_targets))
+        club_era_targets = [
+            (f"{club_name} (2012–2026)", top10)
+            for _, club_name, top10 in club_era_candidates[:needed_club_targets]
+        ]
+
+        all_unique_targets = seasonal_targets + club_era_targets
+        # Deterministically shuffle all unique targets across 180 days (zero repeats)
+        random.seed(88)
+        shuffled_targets = all_unique_targets.copy()
+        random.shuffle(shuffled_targets)
+
+        all_scorer_game_data = []
+        for day in range(min(num_days, len(shuffled_targets))):
+            target_label, top_scorers = shuffled_targets[day]
+            top_scorers = top_scorers.copy()
             top_scorers['game_day'] = day + 1
-            top_scorers['selected_target'] = f"{league_name} {edition}"
+            top_scorers['selected_target'] = target_label
 
             all_scorer_game_data.append(top_scorers[['game_day', 'selected_target', 'player_name', 'club_name', 'goals', 'appearances', 'country_of_citizenship']])
 
         scorers_df = pd.concat(all_scorer_game_data, ignore_index=True)
         scorers_df.rename(columns={'country_of_citizenship': 'nationality'}, inplace=True)
         scorers_df.to_csv('daily_scorers_games.csv', index=False)
-        print(f"Successfully generated top scorers game data ({len(combinations)} competition editions) and saved to 'daily_scorers_games.csv'")
+        print(
+            f"Successfully generated top scorers game data "
+            f"({len(seasonal_targets)} seasonal editions + {len(club_era_targets)} post-2012 club-era targets = {len(all_unique_targets)} unique targets) "
+            f"and saved to 'daily_scorers_games.csv'"
+        )
     else:
         print("  WARNING: appearances.csv, clubs.csv, or games.csv not found. Skipping top scorers generation.")
 

@@ -22,9 +22,28 @@ import os
 import json
 import unicodedata
 from datetime import datetime
+from collections import defaultdict
 import pandas as pd
 
-KAGGLE_DIR = os.path.expanduser('~/.cache/kagglehub/datasets/davidcariboo/player-scores/versions/679/')
+try:
+    import kagglehub
+except ImportError:
+    kagglehub = None
+
+def resolve_kaggle_dir():
+    if kagglehub is not None:
+        try:
+            return kagglehub.dataset_download('davidcariboo/player-scores')
+        except Exception:
+            pass
+    dc_versions = os.path.expanduser('~/.cache/kagglehub/datasets/davidcariboo/player-scores/versions')
+    if os.path.exists(dc_versions):
+        versions = sorted([v for v in os.listdir(dc_versions) if v.isdigit()], key=int)
+        if versions:
+            return os.path.join(dc_versions, versions[-1])
+    return os.path.expanduser('~/.cache/kagglehub/datasets/davidcariboo/player-scores/versions/679/')
+
+KAGGLE_DIR = resolve_kaggle_dir()
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 BADGES_DIR = os.path.join(BASE_DIR, 'assets', 'badges')
 
@@ -35,26 +54,60 @@ FWD_POSITIONS = {'Centre-Forward', 'Second Striker', 'Left Winger', 'Right Winge
 
 # Nationality to Flag Emoji dictionary
 COUNTRY_FLAGS = {
-    'Argentina': '🇦🇷', 'Portugal': '🇵🇹', 'Spain': '🇪🇸', 'France': '🇫🇷',
-    'Germany': '🇩🇪', 'Brazil': '🇧🇷', 'England': '🏴󠁧󠁢󠁥󠁮󠁧󠁿', 'Netherlands': '🇳🇱',
-    'Croatia': '🇭🇷', 'Belgium': '🇧🇪', 'Italy': '🇮🇹', 'Uruguay': '🇺🇾',
-    'Poland': '🇵🇱', 'Norway': '🇳🇴', 'Denmark': '🇩🇰', 'Sweden': '🇸🇪',
-    'Switzerland': '🇨🇭', 'Austria': '🇦🇹', 'Scotland': '🏴󠁧󠁢󠁳󠁣󠁴󠁿', 'Wales': '🏴󠁧󠁢󠁷󠁬󠁳󠁿',
-    'Northern Ireland': '🇬🇧', 'Republic of Ireland': '🇮🇪', 'Ireland': '🇮🇪',
-    'Colombia': '🇨🇴', 'Chile': '🇨🇱', 'Mexico': '🇲🇽', 'Morocco': '🇲🇦',
-    'Senegal': '🇸🇳', 'Nigeria': '🇳🇬', 'Ivory Coast': '🇨🇮', "Cote d'Ivoire": '🇨🇮',
-    'Egypt': '🇪🇬', 'Ghana': '🇬🇭', 'Cameroon': '🇨🇲', 'Algeria': '🇩🇿',
-    'Serbia': '🇷🇸', 'Czech Republic': '🇨🇿', 'Slovakia': '🇸🇰', 'Slovenia': '🇸🇮',
-    'Bosnia-Herzegovina': '🇧🇦', 'Bosnia and Herzegovina': '🇧🇦', 'Ukraine': '🇺🇦',
-    'Turkey': '🇹🇷', 'Greece': '🇬🇷', 'Japan': '🇯🇵', 'South Korea': '🇰🇷',
-    'Korea, South': '🇰🇷', 'Australia': '🇦🇺', 'United States': '🇺🇸', 'Canada': '🇨🇦',
-    'Costa Rica': '🇨🇷', 'Ecuador': '🇪🇨', 'Peru': '🇵🇪', 'Paraguay': '🇵🇾',
-    'Venezuela': '🇻🇪', 'Finland': '🇫🇮', 'Hungary': '🇭🇺', 'Romania': '🇷🇴',
-    'Bulgaria': '🇧🇬', 'Iceland': '🇮🇸', 'Albania': '🇦🇱', 'Georgia': '🇬🇪',
-    'Armenia': '🇦🇲', 'Gabon': '🇬🇦', 'Mali': '🇲🇱', 'Guinea': '🇬🇳',
-    'DR Congo': '🇨🇩', 'Congo': '🇨🇬', 'South Africa': '🇿🇦', 'Tunisia': '🇹🇳',
-    'Israel': '🇮🇱', 'Iran': '🇮🇷', 'Jamaica': '🇯🇲', 'North Macedonia': '🇲🇰',
-    'Montenegro': '🇲🇪', 'Kosovo': '🇽🇰', 'Cyprus': '🇨🇾', 'Luxembourg': '🇱🇺'
+    'Afghanistan': '🇦🇫', 'Albania': '🇦🇱', 'Algeria': '🇩🇿', 'Andorra': '🇦🇩',
+    'Angola': '🇦🇴', 'Antigua and Barbuda': '🇦🇬', 'Argentina': '🇦🇷', 'Armenia': '🇦🇲',
+    'Aruba': '🇦🇼', 'Australia': '🇦🇺', 'Austria': '🇦🇹', 'Azerbaijan': '🇦🇿',
+    'Bahrain': '🇧🇭', 'Bangladesh': '🇧🇩', 'Barbados': '🇧🇧', 'Belarus': '🇧🇾',
+    'Belgium': '🇧🇪', 'Belize': '🇧🇿', 'Benin': '🇧🇯', 'Bermuda': '🇧🇲',
+    'Bhutan': '🇧🇹', 'Bolivia': '🇧🇴', 'Bonaire': '🇧🇶', 'Bosnia-Herzegovina': '🇧🇦',
+    'Bosnia and Herzegovina': '🇧🇦', 'Botswana': '🇧🇼', 'Brazil': '🇧🇷', 'Brunei Darussalam': '🇧🇳',
+    'Bulgaria': '🇧🇬', 'Burkina Faso': '🇧🇫', 'Burundi': '🇧🇮', 'Cambodia': '🇰🇭',
+    'Cameroon': '🇨🇲', 'Canada': '🇨🇦', 'Cape Verde': '🇨🇻', 'Central African Republic': '🇨🇫',
+    'Chad': '🇹🇩', 'Chile': '🇨🇱', 'China': '🇨🇳', 'Chinese Taipei': '🇹🇼',
+    'Colombia': '🇨🇴', 'Comoros': '🇰🇲', 'Congo': '🇨🇬', 'Costa Rica': '🇨🇷',
+    "Cote d'Ivoire": '🇨🇮', "Côte d'Ivoire": '🇨🇮', 'Croatia': '🇭🇷', 'Cuba': '🇨🇺',
+    'Curacao': '🇨🇼', 'Curaçao': '🇨🇼', 'Cyprus': '🇨🇾', 'Czech Republic': '🇨🇿',
+    'Czechia': '🇨🇿', 'DR Congo': '🇨🇩', 'Denmark': '🇩🇰', 'Dominican Republic': '🇩🇴',
+    'Ecuador': '🇪🇨', 'Egypt': '🇪🇬', 'El Salvador': '🇸🇻', 'England': '🏴󠁧󠁢󠁥󠁮󠁧󠁿',
+    'Equatorial Guinea': '🇬🇶', 'Eritrea': '🇪🇷', 'Estonia': '🇪🇪', 'Ethiopia': '🇪🇹',
+    'Faroe Islands': '🇫🇴', 'Fiji': '🇫🇯', 'Finland': '🇫🇮', 'France': '🇫🇷',
+    'French Guiana': '🇬🇫', 'Gabon': '🇬🇦', 'Gambia': '🇬🇲', 'Georgia': '🇬🇪',
+    'Germany': '🇩🇪', 'Ghana': '🇬🇭', 'Gibraltar': '🇬🇮', 'Greece': '🇬🇷',
+    'Grenada': '🇬🇩', 'Guadeloupe': '🇬🇵', 'Guatemala': '🇬🇹', 'Guinea': '🇬🇳',
+    'Guinea-Bissau': '🇬🇼', 'Guyana': '🇬🇾', 'Haiti': '🇭🇹', 'Honduras': '🇭🇳',
+    'Hongkong': '🇭🇰', 'Hong Kong': '🇭🇰', 'Hungary': '🇭🇺', 'Iceland': '🇮🇸',
+    'India': '🇮🇳', 'Indonesia': '🇮🇩', 'Iran': '🇮🇷', 'Iraq': '🇮🇶',
+    'Ireland': '🇮🇪', 'Israel': '🇮🇱', 'Italy': '🇮🇹', 'Ivory Coast': '🇨🇮',
+    'Jamaica': '🇯🇲', 'Japan': '🇯🇵', 'Jordan': '🇯🇴', 'Kazakhstan': '🇰🇿',
+    'Kenya': '🇰🇪', 'Korea, North': '🇰🇵', 'Korea, South': '🇰🇷', 'Kosovo': '🇽🇰',
+    'Kyrgyzstan': '🇰🇬', 'Laos': '🇱🇦', 'Latvia': '🇱🇻', 'Lebanon': '🇱🇧',
+    'Liberia': '🇱🇷', 'Libya': '🇱🇾', 'Liechtenstein': '🇱🇮', 'Lithuania': '🇱🇹',
+    'Luxembourg': '🇱🇺', 'Macao': '🇲🇴', 'Madagascar': '🇲🇬', 'Malawi': '🇲🇼',
+    'Malaysia': '🇲🇾', 'Maldives': '🇲🇻', 'Mali': '🇲🇱', 'Malta': '🇲🇹',
+    'Martinique': '🇲🇶', 'Mauritania': '🇲🇷', 'Mauritius': '🇲🇺', 'Mexico': '🇲🇽',
+    'Moldova': '🇲🇩', 'Monaco': '🇲🇨', 'Mongolia': '🇲🇳', 'Montenegro': '🇲🇪',
+    'Montserrat': '🇲🇸', 'Morocco': '🇲🇦', 'Mozambique': '🇲🇿', 'Myanmar': '🇲🇲',
+    'Netherlands': '🇳🇱', 'Neukaledonien': '🇳🇨', 'New Caledonia': '🇳🇨', 'New Zealand': '🇳🇿',
+    'Nicaragua': '🇳🇮', 'Niger': '🇳🇪', 'Nigeria': '🇳🇬', 'North Korea': '🇰🇵',
+    'North Macedonia': '🇲🇰', 'Northern Ireland': '🇬🇧', 'Norway': '🇳🇴', 'Oman': '🇴🇲',
+    'Pakistan': '🇵🇰', 'Palestine': '🇵🇸', 'Panama': '🇵🇦', 'Papua New Guinea': '🇵🇬',
+    'Paraguay': '🇵🇾', 'Peru': '🇵🇪', 'Philippines': '🇵🇭', 'Poland': '🇵🇱',
+    'Portugal': '🇵🇹', 'Puerto Rico': '🇵🇷', 'Qatar': '🇶🇦', 'Republic of Ireland': '🇮🇪',
+    'Romania': '🇷🇴', 'Russia': '🇷🇺', 'Rwanda': '🇷🇼', 'Réunion': '🇷🇪',
+    'Saint-Martin': '🇲🇫', 'San Marino': '🇸🇲', 'Sao Tome and Principe': '🇸🇹',
+    'Saudi Arabia': '🇸🇦', 'Scotland': '🏴󠁧󠁢󠁳󠁣󠁴󠁿', 'Senegal': '🇸🇳', 'Serbia': '🇷🇸',
+    'Seychelles': '🇸🇨', 'Sierra Leone': '🇸🇱', 'Singapore': '🇸🇬', 'Sint Maarten': '🇸🇽',
+    'Slovakia': '🇸🇰', 'Slovenia': '🇸🇮', 'Somalia': '🇸🇴', 'South Africa': '🇿🇦',
+    'South Korea': '🇰🇷', 'Southern Sudan': '🇸🇸', 'Spain': '🇪🇸', 'Sri Lanka': '🇱🇰',
+    'St. Kitts & Nevis': '🇰🇳', 'St. Lucia': '🇱🇨', 'St. Vincent & Grenadinen': '🇻🇨',
+    'Sudan': '🇸🇩', 'Suriname': '🇸🇷', 'Sweden': '🇸🇪', 'Switzerland': '🇨🇭',
+    'Syria': '🇸🇾', 'Tahiti': '🇵🇫', 'Tajikistan': '🇹🇯', 'Tanzania': '🇹🇿',
+    'Thailand': '🇹🇭', 'The Gambia': '🇬🇲', 'Timor-Leste': '🇹🇱', 'Togo': '🇹🇬',
+    'Trinidad and Tobago': '🇹🇹', 'Tunisia': '🇹🇳', 'Turkey': '🇹🇷', 'Turkiye': '🇹🇷',
+    'Türkiye': '🇹🇷', 'Turkmenistan': '🇹🇲', 'Uganda': '🇺🇬', 'Ukraine': '🇺🇦',
+    'United Arab Emirates': '🇦🇪', 'United States': '🇺🇸', 'Uruguay': '🇺🇾',
+    'Uzbekistan': '🇺🇿', 'Vanuatu': '🇻🇺', 'Venezuela': '🇻🇪', 'Vietnam': '🇻🇳',
+    'Wales': '🏴󠁧󠁢󠁷󠁬󠁳󠁿', 'Yemen': '🇾🇪', 'Zambia': '🇿🇲', 'Zimbabwe': '🇿🇼',
 }
 
 def normalize_str(s):
@@ -137,10 +190,21 @@ def build_player_catalog():
         with open(all_players_path, 'r', encoding='utf-8') as f:
             all_players = json.load(f)
             for p in all_players:
-                norm_name = normalize_str(p.get('Name', ''))
-                ap_lookup[norm_name] = p
-                for alias in p.get('Aliases', []):
-                    ap_lookup[normalize_str(alias)] = p
+                keys = [normalize_str(p.get('Name', ''))] + [normalize_str(a) for a in p.get('Aliases', [])]
+                for key in keys:
+                    if not key:
+                        continue
+                    prev = ap_lookup.get(key)
+                    if prev is None:
+                        ap_lookup[key] = p
+                    else:
+                        # Prefer entry with non-empty Nationality and higher MarketValue
+                        prev_has_nat = bool(prev.get('Nationality'))
+                        cur_has_nat = bool(p.get('Nationality'))
+                        if cur_has_nat and not prev_has_nat:
+                            ap_lookup[key] = p
+                        elif cur_has_nat == prev_has_nat and (p.get('MarketValue', 0) or 0) > (prev.get('MarketValue', 0) or 0):
+                            ap_lookup[key] = p
                     
     return player_meta, ap_lookup
 
@@ -152,12 +216,15 @@ def select_lineup_with_missing(club_starters, player_meta, ap_lookup, match_date
         pname = p['player_name']
         norm_name = normalize_str(pname)
         ap = ap_lookup.get(norm_name, {})
+        if not ap and pm.get('name'):
+            ap = ap_lookup.get(normalize_str(pm.get('name', '')), {})
         
         nat = pm.get('country_of_citizenship')
-        if pd.isna(nat) or not nat:
+        if pd.isna(nat) or not str(nat).strip():
             nat = ap.get('Nationality') or 'Unknown'
-        if pd.isna(nat) or not nat:
+        if pd.isna(nat) or not str(nat).strip():
             nat = 'Unknown'
+        nat = str(nat).strip()
         dob = pm.get('date_of_birth')
         age = calculate_age(dob, match_date)
         
@@ -168,7 +235,7 @@ def select_lineup_with_missing(club_starters, player_meta, ap_lookup, match_date
         zone = categorize_position(p['position'])
         
         # Use verified autocomplete name when available
-        ac_name = ap.get('Name', pname)
+        ac_name = ap.get('Name', pname) if ap else pname
         
         enriched.append({
             'player_id': pid,
@@ -186,10 +253,10 @@ def select_lineup_with_missing(club_starters, player_meta, ap_lookup, match_date
         })
         
     # Positional Rule: Goalkeeper (GK) is NEVER hidden.
-    # Hide 1 DEF, 1 MID, 1 FWD with highest peak market value
-    def_players = sorted([p for p in enriched if p['zone'] == 'DEF'], key=lambda x: x['market_value'], reverse=True)
-    mid_players = sorted([p for p in enriched if p['zone'] == 'MID'], key=lambda x: x['market_value'], reverse=True)
-    fwd_players = sorted([p for p in enriched if p['zone'] == 'FWD'], key=lambda x: x['market_value'], reverse=True)
+    # Hide 1 DEF, 1 MID, 1 FWD with highest peak market value among players resolved in all_players.json
+    def_players = sorted([p for p in enriched if p['zone'] == 'DEF' and p['in_autocomplete']], key=lambda x: x['market_value'], reverse=True)
+    mid_players = sorted([p for p in enriched if p['zone'] == 'MID' and p['in_autocomplete']], key=lambda x: x['market_value'], reverse=True)
+    fwd_players = sorted([p for p in enriched if p['zone'] == 'FWD' and p['in_autocomplete']], key=lambda x: x['market_value'], reverse=True)
     
     missing_ids = []
     if def_players:
@@ -199,13 +266,20 @@ def select_lineup_with_missing(club_starters, player_meta, ap_lookup, match_date
     if fwd_players:
         missing_ids.append(fwd_players[0]['player_id'])
         
-    # Safeguard: if a non-standard formation lacks DEF/MID/FWD, fill up to 3 outfielders
+    # Safeguard: if a non-standard formation lacks DEF/MID/FWD, fill up to 3 autocomplete-resolved outfielders
     if len(missing_ids) < 3:
-        outfield_pool = sorted([p for p in enriched if p['player_id'] not in missing_ids and p['zone'] != 'GK'], key=lambda x: x['market_value'], reverse=True)
+        outfield_pool = sorted(
+            [p for p in enriched if p['player_id'] not in missing_ids and p['zone'] != 'GK' and p['in_autocomplete']],
+            key=lambda x: x['market_value'],
+            reverse=True
+        )
         for cand in outfield_pool:
             missing_ids.append(cand['player_id'])
             if len(missing_ids) == 3:
                 break
+
+    if len(missing_ids) < 3:
+        return None
                 
     for p in enriched:
         p['is_hidden'] = (p['player_id'] in missing_ids)
@@ -271,6 +345,69 @@ CURATED_ICONIC_MATCHES = [
     3229392, # Day 46: 2020 Serie A — Inter Milan 4-2 AC Milan (Madonnina Comeback from 0-2)
 ]
 
+TARGET_TOTAL_MATCHES = 180
+ALGORITHMIC_COMPETITIONS = {'CL', 'GB1', 'ES1', 'IT1', 'L1', 'FR1'}
+COMP_MIN_QUOTAS = {
+    'FR1': 18,
+    'IT1': 22,
+    'L1': 22,
+    'GB1': 26,
+    'ES1': 26,
+    'CL': 45,
+}
+RECENT_SEASONS = (2024, 2025)
+RECENT_SEASON_MIN_QUOTA = 20  # minimum matches per recent season (2024/25 and 2025/26)
+
+def build_match_record(day_idx, g, home_enriched, away_enriched, comp_map, existing_badges):
+    home_hidden = [p['autocomplete_name'] for p in home_enriched if p['is_hidden']]
+    away_hidden = [p['autocomplete_name'] for p in away_enriched if p['is_hidden']]
+    comp_name = comp_map.get(g['competition_id'], g['competition_type'] or 'Historic Clash')
+    home_crest = resolve_club_badge(g['home_club_name'], existing_badges)
+    away_crest = resolve_club_badge(g['away_club_name'], existing_badges)
+    return {
+        'game_day': day_idx,
+        'game_id': int(g['game_id']),
+        'clash_name': f"{g['home_club_name']} vs {g['away_club_name']}",
+        'competition': g['competition_id'],
+        'competition_name': comp_name,
+        'season': str(g['season']),
+        'round': str(g['round']),
+        'date': str(g['date'])[:10],
+        'stadium': str(g['stadium']) if pd.notna(g['stadium']) else 'Iconic Stadium',
+        'attendance': int(g['attendance']) if pd.notna(g['attendance']) else 0,
+        'referee': str(g['referee']) if pd.notna(g['referee']) else 'Official',
+        'home_club_id': int(g['home_club_id']),
+        'home_club_name': str(g['home_club_name']),
+        'home_club_crest': home_crest,
+        'home_club_score': int(g['home_club_goals']),
+        'home_club_formation': str(g['home_club_formation']) if pd.notna(g['home_club_formation']) else '4-3-3',
+        'away_club_id': int(g['away_club_id']),
+        'away_club_name': str(g['away_club_name']),
+        'away_club_crest': away_crest,
+        'away_club_score': int(g['away_club_goals']),
+        'away_club_formation': str(g['away_club_formation']) if pd.notna(g['away_club_formation']) else '4-3-3',
+        'home_hidden_players': json.dumps(home_hidden),
+        'away_hidden_players': json.dumps(away_hidden),
+        'total_missing': len(home_hidden) + len(away_hidden),
+        'home_lineup': json.dumps(home_enriched),
+        'away_lineup': json.dumps(away_enriched)
+    }
+
+def validate_enriched_match(home_enriched, away_enriched):
+    if home_enriched is None or away_enriched is None:
+        return False
+    if len(home_enriched) != 11 or len(away_enriched) != 11:
+        return False
+    all_starters = home_enriched + away_enriched
+    if any(p.get('flag') == '🌐' for p in all_starters):
+        return False
+    hidden = [p for p in all_starters if p.get('is_hidden')]
+    if len(hidden) != 6:
+        return False
+    if any(not p.get('in_autocomplete') for p in hidden):
+        return False
+    return True
+
 def generate_linem_up_dataset():
     print("Loading datasets...")
     games_df = pd.read_csv(os.path.join(KAGGLE_DIR, 'games.csv'), on_bad_lines='skip', low_memory=False)
@@ -281,67 +418,190 @@ def generate_linem_up_dataset():
     existing_badges = set(os.listdir(BADGES_DIR)) if os.path.exists(BADGES_DIR) else set()
     
     player_meta, ap_lookup = build_player_catalog()
-    
-    match_records = []
-    
-    for day_idx, game_id in enumerate(CURATED_ICONIC_MATCHES, start=1):
-        g_rows = games_df[games_df['game_id'] == game_id]
-        if g_rows.empty:
+
+    # Pre-filter starting lineups and index by game_id for fast hybrid lookup
+    starters_df = lineups_df[lineups_df['type'] == 'starting_lineup'].copy()
+    lineups_by_game = {gid: grp for gid, grp in starters_df.groupby('game_id')}
+    games_by_id = games_df.set_index('game_id', drop=False)
+
+    curated_records = []
+    used_game_ids = set()
+    used_pair_season = set()
+    comp_counts = defaultdict(int)
+    season_counts = defaultdict(int)
+
+    # 1. Preserve curated iconic matches first (Days 1..46) to protect historical puzzle numbers
+    for game_id in CURATED_ICONIC_MATCHES:
+        if game_id not in games_by_id.index:
             print(f"Skipping {game_id}: Not found in games.csv")
             continue
-            
-        g = g_rows.iloc[0]
-        m_lineups = lineups_df[(lineups_df['game_id'] == game_id) & (lineups_df['type'] == 'starting_lineup')]
-        
+        g = games_by_id.loc[game_id]
+        if isinstance(g, pd.DataFrame):
+            g = g.iloc[0]
+        m_lineups = lineups_by_game.get(game_id)
+        if m_lineups is None:
+            continue
         home_starters = m_lineups[m_lineups['club_id'] == g['home_club_id']]
         away_starters = m_lineups[m_lineups['club_id'] == g['away_club_id']]
-        
         if len(home_starters) != 11 or len(away_starters) != 11:
             print(f"Skipping {game_id}: Lineup counts ({len(home_starters)}, {len(away_starters)}) != 11")
             continue
-            
         home_enriched = select_lineup_with_missing(home_starters, player_meta, ap_lookup, g['date'])
         away_enriched = select_lineup_with_missing(away_starters, player_meta, ap_lookup, g['date'])
-        
-        home_hidden = [p['autocomplete_name'] for p in home_enriched if p['is_hidden']]
-        away_hidden = [p['autocomplete_name'] for p in away_enriched if p['is_hidden']]
-        
-        comp_name = comp_map.get(g['competition_id'], g['competition_type'] or 'Historic Clash')
-        
-        home_crest = resolve_club_badge(g['home_club_name'], existing_badges)
-        away_crest = resolve_club_badge(g['away_club_name'], existing_badges)
-        
-        record = {
-            'game_day': day_idx,
-            'game_id': int(game_id),
-            'clash_name': f"{g['home_club_name']} vs {g['away_club_name']}",
-            'competition': g['competition_id'],
-            'competition_name': comp_name,
-            'season': str(g['season']),
-            'round': str(g['round']),
-            'date': str(g['date'])[:10],
-            'stadium': str(g['stadium']) if pd.notna(g['stadium']) else 'Iconic Stadium',
-            'attendance': int(g['attendance']) if pd.notna(g['attendance']) else 0,
-            'referee': str(g['referee']) if pd.notna(g['referee']) else 'Official',
-            'home_club_id': int(g['home_club_id']),
-            'home_club_name': str(g['home_club_name']),
-            'home_club_crest': home_crest,
-            'home_club_score': int(g['home_club_goals']),
-            'home_club_formation': str(g['home_club_formation']) if pd.notna(g['home_club_formation']) else '4-3-3',
-            'away_club_id': int(g['away_club_id']),
-            'away_club_name': str(g['away_club_name']),
-            'away_club_crest': away_crest,
-            'away_club_score': int(g['away_club_goals']),
-            'away_club_formation': str(g['away_club_formation']) if pd.notna(g['away_club_formation']) else '4-3-3',
-            'home_hidden_players': json.dumps(home_hidden),
-            'away_hidden_players': json.dumps(away_hidden),
-            'total_missing': len(home_hidden) + len(away_hidden),
-            'home_lineup': json.dumps(home_enriched),
-            'away_lineup': json.dumps(away_enriched)
-        }
-        match_records.append(record)
-        
-    print(f"Extracted {len(match_records)} verified iconic matches.")
+        if not validate_enriched_match(home_enriched, away_enriched):
+            print(f"Skipping curated {game_id}: failed flag or autocomplete validation")
+            continue
+        rec = build_match_record(len(curated_records) + 1, g, home_enriched, away_enriched, comp_map, existing_badges)
+        curated_records.append(rec)
+        used_game_ids.add(int(game_id))
+        pair_key = (int(g['season']), tuple(sorted([int(g['home_club_id']), int(g['away_club_id'])])))
+        used_pair_season.add(pair_key)
+        comp_counts[g['competition_id']] += 1
+        season_counts[int(g['season'])] += 1
+
+    print(f"Preserved {len(curated_records)} curated iconic matches.")
+
+    # 2. Algorithmic selector over Kaggle games.csv + game_lineups.csv
+    cand_games = games_df[
+        (games_df['competition_id'].isin(ALGORITHMIC_COMPETITIONS)) &
+        (games_df['season'] >= 2014) &
+        (~games_df['game_id'].isin(used_game_ids)) &
+        (games_df['home_club_name'].notna()) &
+        (games_df['away_club_name'].notna()) &
+        (games_df['home_club_goals'].notna()) &
+        (games_df['away_club_goals'].notna())
+    ].copy()
+
+    # Precompute peak market value lookup for fast candidate scoring
+    pid_mv = {
+        pid: float(meta.get('highest_market_value_in_eur') or 0.0)
+        for pid, meta in player_meta.items()
+        if pd.notna(meta.get('highest_market_value_in_eur'))
+    }
+
+    scored_candidates = []
+    knockout_rounds = {'Final', 'Semi-Finals', 'Quarter-Finals', 'Last 16', 'Round of 16'}
+
+    for _, g in cand_games.iterrows():
+        gid = int(g['game_id'])
+        m_lineups = lineups_by_game.get(gid)
+        if m_lineups is None or len(m_lineups) != 22:
+            continue
+        home_cid = g['home_club_id']
+        away_cid = g['away_club_id']
+        home_cnt = int((m_lineups['club_id'] == home_cid).sum())
+        away_cnt = int((m_lineups['club_id'] == away_cid).sum())
+        if home_cnt != 11 or away_cnt != 11:
+            continue
+
+        combined_mv_m = sum(pid_mv.get(int(pid), 0.0) for pid in m_lineups['player_id']) / 1_000_000.0
+        total_goals = int(g['home_club_goals']) + int(g['away_club_goals'])
+        season_int = int(g['season'])
+        round_str = str(g['round']) if pd.notna(g['round']) else ''
+        comp_id = g['competition_id']
+
+        score = combined_mv_m
+        score += min(total_goals, 7) * 25.0
+        if comp_id == 'CL' and any(kr.lower() in round_str.lower() for kr in knockout_rounds):
+            score += 140.0
+        if season_int == 2025:
+            score += 90.0
+        elif season_int == 2024:
+            score += 65.0
+
+        scored_candidates.append((score, season_int, gid, comp_id))
+
+    # Deterministic descending sort by score, then season, then game_id
+    scored_candidates.sort(key=lambda x: (-x[0], -x[1], x[2]))
+    print(f"Evaluated {len(scored_candidates)} valid 11v11 algorithmic match candidates.")
+
+    algo_selected = []  # list of (comp_id, record)
+
+    def try_accept_candidate(gid):
+        if gid in used_game_ids:
+            return False
+        g = games_by_id.loc[gid]
+        if isinstance(g, pd.DataFrame):
+            g = g.iloc[0]
+        pair_key = (int(g['season']), tuple(sorted([int(g['home_club_id']), int(g['away_club_id'])])))
+        if pair_key in used_pair_season:
+            return False
+        m_lineups = lineups_by_game.get(gid)
+        home_starters = m_lineups[m_lineups['club_id'] == g['home_club_id']]
+        away_starters = m_lineups[m_lineups['club_id'] == g['away_club_id']]
+        home_enriched = select_lineup_with_missing(home_starters, player_meta, ap_lookup, g['date'])
+        away_enriched = select_lineup_with_missing(away_starters, player_meta, ap_lookup, g['date'])
+        if not validate_enriched_match(home_enriched, away_enriched):
+            return False
+        rec = build_match_record(0, g, home_enriched, away_enriched, comp_map, existing_badges)
+        algo_selected.append((g['competition_id'], rec))
+        used_game_ids.add(gid)
+        used_pair_season.add(pair_key)
+        comp_counts[g['competition_id']] += 1
+        season_counts[int(g['season'])] += 1
+        return True
+
+    # Phase A1: Guarantee recent seasons (2024/25 and 2025/26) across leagues, including FR1/IT1/L1
+    for target_season in RECENT_SEASONS:
+        for req_comp in ['FR1', 'IT1', 'L1', 'GB1', 'ES1', 'CL']:
+            added_for_comp = 0
+            for _, s_int, gid, cid in scored_candidates:
+                if s_int == target_season and cid == req_comp:
+                    if try_accept_candidate(gid):
+                        added_for_comp += 1
+                        if added_for_comp >= 4:
+                            break
+
+    # Phase A2: Enforce minimum quotas for FR1, IT1, L1, GB1, ES1, CL
+    for req_comp in ['FR1', 'IT1', 'L1', 'GB1', 'ES1', 'CL']:
+        min_q = COMP_MIN_QUOTAS[req_comp]
+        if comp_counts[req_comp] >= min_q:
+            continue
+        for _, s_int, gid, cid in scored_candidates:
+            if cid != req_comp:
+                continue
+            if try_accept_candidate(gid):
+                if comp_counts[req_comp] >= min_q:
+                    break
+
+    # Phase A3: Ensure each recent season meets RECENT_SEASON_MIN_QUOTA
+    for target_season in RECENT_SEASONS:
+        if season_counts[target_season] >= RECENT_SEASON_MIN_QUOTA:
+            continue
+        for _, s_int, gid, cid in scored_candidates:
+            if s_int != target_season:
+                continue
+            if try_accept_candidate(gid):
+                if season_counts[target_season] >= RECENT_SEASON_MIN_QUOTA:
+                    break
+
+    # Phase B: Fill remaining slots up to TARGET_TOTAL_MATCHES with highest-scoring remaining candidates
+    needed = TARGET_TOTAL_MATCHES - len(curated_records)
+    if len(algo_selected) < needed:
+        for _, s_int, gid, cid in scored_candidates:
+            if len(algo_selected) >= needed:
+                break
+            try_accept_candidate(gid)
+
+    # Interleave algorithmic matches deterministically by competition for daily variety
+    buckets = defaultdict(list)
+    for cid, rec in algo_selected[:needed]:
+        buckets[cid].append(rec)
+    comp_order = ['CL', 'FR1', 'IT1', 'L1', 'GB1', 'ES1']
+    interleaved_algo = []
+    while any(buckets[c] for c in comp_order):
+        for c in comp_order:
+            if buckets[c]:
+                interleaved_algo.append(buckets[c].pop(0))
+
+    match_records = list(curated_records)
+    for rec in interleaved_algo:
+        rec['game_day'] = len(match_records) + 1
+        match_records.append(rec)
+
+    print(f"Extracted {len(match_records)} verified matches (curated={len(curated_records)}, algorithmic={len(interleaved_algo)}).")
+    print(f"Competition breakdown: {dict(comp_counts)}")
+    print(f"Recent seasons: 2024/25={season_counts[2024]}, 2025/26={season_counts[2025]}")
     
     # Save CSV
     csv_path = os.path.join(BASE_DIR, 'daily_linem_up_games.csv')

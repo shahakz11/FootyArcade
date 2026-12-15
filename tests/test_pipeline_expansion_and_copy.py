@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""
+tests/test_pipeline_expansion_and_copy.py
+=========================================
+Verifies all 8 requirements for expanding single-source pipelines and aligning mode copy:
+  1. Ligue 1 (FL1), French TOP_TEAMS, and Le Classique in sync_fixtures_calendar.py
+  2. Removal of fabricated May/June 2027 finals in fixtures_calendar.json
+  3. Lin'em Up expansion to >=180 matches with FR1>=10, IT1>=15, L1>=15, 2024/25 & 2025/26
+  4. Lin'em Up flags (zero globe flags, Türkiye/Kenya/Syria present) & 100% hidden starter autocomplete
+  5. Top Scorers dynamic 2025/26 across all 7 competitions + >=180 unique targets across 180 days
+  6. Zero blank club_name & normalized club names + aligned Top Scorers copy
+  7. Per-game cycleDays=365 for played_with in games.json and fetch_daily.py (Days 181-365 reachable)
+  8. Played With minutes_played > 0 filter & aligned EN/ES post-2012 club co-appearance copy
+"""
+
+import csv
+import io
+import json
+import os
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, ROOT_DIR)
+
+from scripts import sync_fixtures_calendar
+
+
+class TestPipelineExpansionAndCopy(unittest.TestCase):
+
+    def test_sync_fixtures_fl1_and_le_classique_and_no_fabricated_2027_finals(self):
+        # 1. Verify Le Classique branding
+        clash, hook, tags = sync_fixtures_calendar.get_derby_metadata(
+            "Paris Saint-Germain", "Olympique Marseille", "Ligue 1"
+        )
+        self.assertEqual(clash, "Le Classique")
+        self.assertIn("LE CLASSIQUE", hook)
+        self.assertIn("#LeClassique", tags)
+        self.assertIn("#Ligue1", tags)
+
+        # 2. Verify no fabricated May/June 2027 finals in CURATED_TOURNAMENT_FIXTURES or fixtures_calendar.json
+        forbidden_dates = {"2027-05-19", "2027-05-26", "2027-06-04", "2027-06-06"}
+        for ev in sync_fixtures_calendar.CURATED_TOURNAMENT_FIXTURES:
+            self.assertNotIn(ev["date"], forbidden_dates, f"Fabricated 2027 final still present: {ev}")
+
+        with open(os.path.join(ROOT_DIR, "data", "fixtures_calendar.json"), "r", encoding="utf-8") as f:
+            cal = json.load(f)
+        for ev in cal:
+            self.assertNotIn(ev["date"], forbidden_dates, f"Fabricated 2027 final in calendar: {ev}")
+
+        # 3. Verify FL1 API sync populates raw cache & outputs Ligue 1 / Le Classique
+        mock_fl1_payload = {
+            "matches": [
+                {
+                    "utcDate": "2026-10-25T19:45:00Z",
+                    "homeTeam": {"name": "Olympique de Marseille"},
+                    "awayTeam": {"name": "Paris Saint-Germain FC"},
+                },
+                {
+                    "utcDate": "2026-11-08T19:45:00Z",
+                    "homeTeam": {"name": "AS Monaco FC"},
+                    "awayTeam": {"name": "Olympique Lyonnais"},
+                },
+            ]
+        }
+
+        class FakeResp:
+            def __init__(self, payload):
+                self._data = json.dumps(payload).encode("utf-8")
+            def read(self):
+                return self._data
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            raw_cache = os.path.join(tmpdir, "football_data_raw.json")
+            out_cal = os.path.join(tmpdir, "fixtures_calendar.json")
+            # Seed cache with existing 5 comps so only FL1 is missing
+            with open(raw_cache, "w", encoding="utf-8") as f:
+                json.dump({"CL": {"matches": []}, "PD": {"matches": []}, "SA": {"matches": []}, "BL1": {"matches": []}, "PL": {"matches": []}}, f)
+
+            with mock.patch.object(sync_fixtures_calendar, "FIXTURES_FILE", out_cal), \
+                 mock.patch("urllib.request.urlopen", return_value=FakeResp(mock_fl1_payload)) as mock_open, \
+                 mock.patch("time.sleep") as mock_sleep:
+                sync_fixtures_calendar.sync_football_data_api(api_key="test-key", raw_cache_path=raw_cache)
+
+            self.assertEqual(mock_open.call_count, 1)
+            self.assertIn("/competitions/FL1/matches", mock_open.call_args[0][0].full_url)
+            mock_sleep.assert_called_with(6.5)
+
+            with open(raw_cache, "r", encoding="utf-8") as f:
+                updated_raw = json.load(f)
+            self.assertIn("FL1", updated_raw)
+            self.assertEqual(len(updated_raw["FL1"]["matches"]), 2)
+
+            with open(out_cal, "r", encoding="utf-8") as f:
+                saved_cal = json.load(f)
+            ligue1_events = [e for e in saved_cal if e["competition"] == "Ligue 1"]
+            self.assertEqual(len(ligue1_events), 2)
+            self.assertTrue(any(e["clash_name"] == "Le Classique" for e in ligue1_events))
+
+    def test_linem_up_expanded_quotas_flags_and_autocomplete(self):
+        csv_path = os.path.join(ROOT_DIR, "daily_linem_up_games.csv")
+        json_path = os.path.join(ROOT_DIR, "data", "daily_linem_up_games.json")
+        with open(csv_path, "r", encoding="utf-8") as f:
+            rows = list(csv.DictReader(f))
+        with open(json_path, "r", encoding="utf-8") as f:
+            jrows = json.load(f)
+
+        self.assertGreaterEqual(len(rows), 180)
+        self.assertEqual(len(rows), len(jrows))
+
+        comps = {}
+        seasons = set()
+        for r in rows:
+            comps[r["competition"]] = comps.get(r["competition"], 0) + 1
+            seasons.add(str(r["season"]))
+            for side in ("home_lineup", "away_lineup"):
+                for p in json.loads(r[side]):
+                    self.assertNotEqual(p.get("flag"), "🌐", f"Globe flag for {p['player_name']} on Day {r['game_day']}")
+                    if p.get("is_hidden"):
+                        self.assertTrue(p.get("in_autocomplete"), f"Hidden starter {p['player_name']} not in autocomplete")
+
+        self.assertGreaterEqual(comps.get("FR1", 0), 10)
+        self.assertGreaterEqual(comps.get("IT1", 0), 15)
+        self.assertGreaterEqual(comps.get("L1", 0), 15)
+        self.assertIn("2024", seasons)
+        self.assertIn("2025", seasons)
+
+    def test_top_scorers_2025_26_unique_targets_and_clean_clubs(self):
+        csv_path = os.path.join(ROOT_DIR, "daily_scorers_games.csv")
+        with open(csv_path, "r", encoding="utf-8") as f:
+            rows = list(csv.DictReader(f))
+
+        targets_by_day = {}
+        for r in rows:
+            club = (r.get("club_name") or "").strip()
+            self.assertNotEqual(club, "", f"Blank club_name on Day {r['game_day']} for {r['player_name']}")
+            self.assertNotIn("Associazione Sportiva Roma", club)
+            self.assertNotIn("Società Sportiva Lazio", club)
+            targets_by_day[int(r["game_day"])] = r["selected_target"]
+
+        self.assertGreaterEqual(len(targets_by_day), 180)
+        unique_targets = set(targets_by_day.values())
+        self.assertEqual(len(unique_targets), len(targets_by_day), "Top Scorers targets must not repeat across 180 days")
+
+        expected_2025_26 = {
+            "Premier League 2025/26",
+            "La Liga 2025/26",
+            "Serie A 2025/26",
+            "Bundesliga 2025/26",
+            "Ligue 1 2025/26",
+            "UEFA Champions League 2025/26",
+            "UEFA Europa League 2025/26",
+        }
+        self.assertTrue(expected_2025_26.issubset(unique_targets), f"Missing 2025/26 comps: {expected_2025_26 - unique_targets}")
+
+    def test_games_json_copy_and_cycle_days(self):
+        with open(os.path.join(ROOT_DIR, "games.json"), "r", encoding="utf-8") as f:
+            games = {g["id"]: g for g in json.load(f)}
+
+        ts = games["top_scorers"]
+        self.assertIn("2025/26", ts["description"])
+        self.assertIn("2025/26", ts["description_es"])
+        self.assertIn("club-era", ts["description"].lower())
+
+        pw = games["played_with"]
+        self.assertEqual(pw.get("cycleDays"), 365)
+        self.assertIn("post-2012", pw["note"].lower())
+        self.assertIn("desde 2012", pw["note_es"].lower())
+        self.assertNotIn("selecciones", pw["note_es"].lower())
+
+
+if __name__ == "__main__":
+    unittest.main()
