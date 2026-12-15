@@ -143,7 +143,7 @@ class TestBordersTouchTargetsFormatting(unittest.TestCase):
 
         self.assertEqual(
             csv_slugs,
-            {'uefa-champions-league', 'laliga', 'fa-cup', 'premier-league', 'serie-a', 'bundesliga'},
+            {'uefa-champions-league', 'laliga', 'fa-cup', 'premier-league', 'serie-a', 'bundesliga', 'ligue-1'},
         )
 
         node_script = r"""
@@ -190,6 +190,7 @@ assert.strictEqual(FootyUI.formatCompetition('fa-cup'), 'FA Cup');
 assert.strictEqual(FootyUI.formatCompetition('premier-league'), 'Premier League');
 assert.strictEqual(FootyUI.formatCompetition('serie-a'), 'Serie A');
 assert.strictEqual(FootyUI.formatCompetition('bundesliga'), 'Bundesliga');
+assert.strictEqual(FootyUI.formatCompetition('ligue-1'), 'Ligue 1');
 
 // Hyphen-to-space title-case fallback
 assert.strictEqual(FootyUI.formatCompetition('copa-del-rey'), 'Copa Del Rey');

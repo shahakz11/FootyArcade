@@ -133,7 +133,13 @@ def load_dataset():
 
     # 3. Appearances
     print("Loading match appearances...")
-    df_app = pd.read_csv(os.path.join(dc_path, 'appearances.csv'), usecols=['game_id', 'player_id', 'player_club_id'], low_memory=False)
+    df_app = pd.read_csv(
+        os.path.join(dc_path, 'appearances.csv'),
+        usecols=['game_id', 'player_id', 'player_club_id', 'minutes_played'],
+        low_memory=False
+    )
+    df_app['minutes_played'] = pd.to_numeric(df_app['minutes_played'], errors='coerce').fillna(0)
+    df_app = df_app[df_app['minutes_played'] > 0]
 
     # Group games by (game_id, player_club_id) -> list of player_ids
     game_teams = defaultdict(list)
