@@ -38,6 +38,14 @@ FORBIDDEN_GLOBAL_PHRASES = [
     "septiembre de 2026",
     "july 2026",
     "julio de 2026",
+    "all-time top scorers",
+    "club, league, or national team",
+    "club, liga o selección",
+    "goleadores históricos",
+    "€1m+",
+    "€1m or more",
+    "€1m o más",
+    "worth €1m",
 ]
 
 

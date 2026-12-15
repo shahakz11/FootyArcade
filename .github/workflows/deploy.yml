@@ -33,9 +33,9 @@ jobs:
         run: |
           python -m unittest tests/test_puzzle_verifier.py tests/test_var_mechanism.py
 
-      - name: Verify GEO parity, SEO robots/sitemap, game suggestions, and Spanish localization
+      - name: Verify GEO parity, dataset claims parity, content hubs, SEO robots/sitemap, game suggestions, and Spanish localization
         run: |
-          python -m unittest tests/test_geo_parity.py tests/test_seo_robots_sitemap.py tests/test_game_suggestions.py tests/test_spanish_localization.py
+          python -m unittest tests/test_dataset_claims_parity.py tests/test_geo_parity.py tests/test_content_hubs_and_guides.py tests/test_seo_robots_sitemap.py tests/test_game_suggestions.py tests/test_spanish_localization.py
 
       - name: Verify Material Symbols icon subset
         run: |

@@ -724,12 +724,14 @@ LEAGUE_CONFIGS = [
         "desc_en": (
             "Play free daily Serie A football and soccer trivia games backed by verified "
             "Transfermarkt records across 13 Capocannoniere seasons, club record signings for "
-            "Juventus, Inter, AC Milan, Napoli, and Roma, and iconic Milan derby lineups."
+            "Juventus, Inter, AC Milan, Napoli, and Roma, and the 2020 Inter Milan vs AC Milan "
+            "derby lineup alongside Italian clubs in European knockout ties."
         ),
         "desc_es": (
             "Juega gratis a los mejores quizzes diarios de la Serie A italiana con datos "
             "verificados de Transfermarkt: 13 temporadas del Capocannoniere, fichajes récord "
-            "de Juventus, Inter, AC Milan, Napoli y Roma, y alineaciones históricas."
+            "de Juventus, Inter, AC Milan, Napoli y Roma, y el once del derbi Inter Milan vs "
+            "AC Milan 2020 junto a clubes italianos en eliminatorias europeas."
         ),
         "hero_sub_en": (
             "Play free daily Serie A football and soccer quizzes backed by verified Transfermarkt "
@@ -763,9 +765,9 @@ LEAGUE_CONFIGS = [
                 "domestic switches as well as moves to and from England or Spain."
             ),
             (
-                "Milan Derbies, Tactical Formations, and Lin'em Up Lineups",
+                "The 2020 Milan Derby, Tactical Formations, and Lin'em Up",
                 "Italian football's tactical heritage shines in Playmaker's Lin'em Up mode, where our "
-                "verified archive includes classic Serie A drama such as {sample_match} alongside Italian "
+                "verified Serie A archive features the classic {sample_match} match alongside Italian "
                 "giants competing across European knockout nights. Recognizing three-at-the-back systems "
                 "(3-5-2 and 3-4-2-1) versus classic 4-2-3-1 shapes helps you map wing-backs and mezzalas "
                 "immediately when reconstructing hidden starters from shirt numbers and nationality flags."
@@ -823,9 +825,9 @@ LEAGUE_CONFIGS = [
                 "en Cadena de Jugadores, Esto y Aquello y Destino de Fichaje."
             ),
             (
-                "Derbis italianos, sistemas tácticos y alineaciones en Lin'em Up",
+                "El derbi de Milán 2020, sistemas tácticos y Lin'em Up",
                 "La escuela táctica del Calcio brilla en Lin'em Up, donde nuestro archivo verificado "
-                "incluye duelos clásicos de la Serie A como {sample_match} además de grandes noches "
+                "de la Serie A destaca el duelo clásico {sample_match} además de grandes noches "
                 "europeas de clubes italianos. Distinguir sistemas de tres centrales (3-5-2) frente a "
                 "bloques 4-2-3-1 te ayuda a identificar carrileros e interiores a partir del dorsal y "
                 "la nacionalidad."
@@ -1383,7 +1385,11 @@ def render_league_hub(cfg, records, lang):
             "icon": "scoreboard",
             "color": "#a3e635",
             "desc": (
-                f"Reconstruye 6 titulares ocultos en alineaciones históricas de {league_name} y Europa."
+                (
+                    f"Reconstruye 6 titulares ocultos en {records['linem_count']} alineación histórica de {league_name} y duelos europeos de clubes italianos."
+                    if records["linem_count"] == 1
+                    else f"Reconstruye 6 titulares ocultos en {records['linem_count']} alineaciones históricas de {league_name} y Europa."
+                )
                 if is_es
                 else f"Reconstruct missing starters from {records['linem_count']} iconic {league_name} starting XI {'match' if records['linem_count'] == 1 else 'matches'}."
             ),
@@ -1586,9 +1592,17 @@ def render_league_hub(cfg, records, lang):
     archive_pill = f"ARCHIVO {award_name.upper()} ({records['season_count']} TEMPORADAS)" if is_es else f"{award_name.upper()} ARCHIVE ({records['season_count']} SEASONS)"
     transfers_h2 = f"FICHAJES RÉCORD DE CLUBES DE {league_name.upper()}" if is_es else f"VERIFIED {league_name.upper()} CLUB RECORD SIGNINGS"
     matches_h2 = (
-        f"PARTIDOS HISTÓRICOS EN LIN'EM UP ({records['linem_count']} VERIFICADOS)"
+        (
+            f"PARTIDO HISTÓRICO EN LIN'EM UP ({records['linem_count']} VERIFICADO)"
+            if records["linem_count"] == 1
+            else f"PARTIDOS HISTÓRICOS EN LIN'EM UP ({records['linem_count']} VERIFICADOS)"
+        )
         if is_es
-        else f"ICONIC {league_name.upper()} MATCHES IN LIN'EM UP ({records['linem_count']} VERIFIED)"
+        else (
+            f"ICONIC {league_name.upper()} MATCH IN LIN'EM UP ({records['linem_count']} VERIFIED)"
+            if records["linem_count"] == 1
+            else f"ICONIC {league_name.upper()} MATCHES IN LIN'EM UP ({records['linem_count']} VERIFIED)"
+        )
     )
     editorial_h2 = f"GUÍA DE TRIVIA DE {league_name.upper()}" if is_es else f"{league_name.upper()} TRIVIA & RECORD GUIDE"
     faq_h2 = "PREGUNTAS FRECUENTES" if is_es else "FREQUENTLY ASKED QUESTIONS"
