@@ -814,7 +814,7 @@
         }
 
         function getHintText(name) {
-            const p = allPlayersList.find(pl => normalizePlayerName(pl.Name).toLowerCase() === name.toLowerCase())
+            const p = allPlayersList.find(pl => normalizePlayerName(pl.Name) === normalizePlayerName(name))
                 || (typeof FootyUI !== 'undefined' && FootyUI.FootyCatalog ? FootyUI.FootyCatalog.findCached('players', name) : null);
             const nat = p && p.Nationality ? p.Nationality : '';
             const isEs = isSpanish();
@@ -1009,9 +1009,39 @@
             });
         }
 
-        function normalizePlayerName(name) {
+        function stripAllSuffix(name) {
             if (!name) return '';
-            return name.replace(/\s*\(all\)$/i, '').trim();
+            return String(name).replace(/\s*\(all\)$/i, '').trim();
+        }
+
+        function normalizePlayerName(name) {
+            const stripped = stripAllSuffix(name);
+            if (!stripped) return '';
+            return (typeof FootyUI !== 'undefined' && typeof FootyUI.normalizeStr === 'function')
+                ? FootyUI.normalizeStr(stripped)
+                : stripped.toLowerCase();
+        }
+
+        function findCatalogPlayer(name) {
+            const normTarget = normalizePlayerName(name);
+            if (!normTarget) return null;
+            return allPlayersList.find(p => normalizePlayerName(p.Name) === normTarget)
+                || (typeof FootyUI !== 'undefined' && FootyUI.FootyCatalog && typeof FootyUI.FootyCatalog.findCached === 'function'
+                    ? FootyUI.FootyCatalog.findCached('players', name)
+                    : null);
+        }
+
+        function isSamePlayer(candidate, targetName) {
+            const cleanTarget = stripAllSuffix(targetName);
+            if (!cleanTarget) return false;
+            const targetPlayer = findCatalogPlayer(cleanTarget);
+            if (typeof FootyUI !== 'undefined' && typeof FootyUI.isPlayerMatch === 'function') {
+                if (FootyUI.isPlayerMatch(candidate, targetPlayer || cleanTarget)) return true;
+            }
+            const candidateName = (candidate && typeof candidate === 'object')
+                ? (candidate.Name || candidate.name || '')
+                : String(candidate || '');
+            return normalizePlayerName(candidateName) === normalizePlayerName(cleanTarget);
         }
 
         function isSpanish() {
@@ -1029,14 +1059,14 @@
             const rawVal = input.value.trim();
             if (!rawVal) return;
 
-            const guessedName = normalizePlayerName(rawVal);
+            const normRaw = normalizePlayerName(rawVal);
             const isEs = isSpanish();
 
             // Validate against catalog (local answers, loaded shard cache, or async shard fetch)
             const selected = dropdown && typeof dropdown.getSelected === 'function' ? dropdown.getSelected() : null;
             const resolvedPlayer = selected
-                || allPlayersList.find(p => normalizePlayerName(p.Name).toLowerCase() === guessedName.toLowerCase())
-                || (dropdown && typeof dropdown.resolveMatch === 'function' ? await dropdown.resolveMatch(guessedName, { exactOnly: true }) : null);
+                || allPlayersList.find(p => (typeof FootyUI !== 'undefined' && typeof FootyUI.isPlayerMatch === 'function' && FootyUI.isPlayerMatch(p, rawVal)) || normalizePlayerName(p.Name) === normRaw)
+                || (dropdown && typeof dropdown.resolveMatch === 'function' ? await dropdown.resolveMatch(rawVal, { exactOnly: true }) : null);
             const inCatalog = Boolean(resolvedPlayer);
             if (!inCatalog) {
                 err.classList.remove('hidden');
@@ -1054,9 +1084,14 @@
                 input.value = '';
             }
 
+            const canonicalName = stripAllSuffix(resolvedPlayer.Name || resolvedPlayer.name || rawVal);
+            const normCanonical = normalizePlayerName(canonicalName);
+            const matchCandidate = (resolvedPlayer && typeof resolvedPlayer === 'object')
+                ? { ...resolvedPlayer, Name: canonicalName }
+                : canonicalName;
+
             // CHECK 1: Excluded Player Trap (friendly reminder, no life lost)
-            const excludedName = normalizePlayerName(activeGameData.excluded_player);
-            if (guessedName.toLowerCase() === excludedName.toLowerCase()) {
+            if (isSamePlayer(matchCandidate, activeGameData.excluded_player)) {
                 FootyUI.toast(
                     isEs ? `🚫 ¡Ese es el jugador del día! (Cualquiera menos...)` : `🚫 That's the player of the day! (Anyone but...)`,
                     'info'
@@ -1064,21 +1099,24 @@
                 return;
             }
 
-            // CHECK 2: Already guessed
-            if (guessedPlayers.has(guessedName.toLowerCase())) {
-                FootyUI.toast(isEs ? `¡Ya adivinaste a ${guessedName}!` : `Already guessed ${guessedName}!`, 'info');
+            // CHECK 2: Already guessed (correct or wrong)
+            const alreadyWrong = wrongGuessesCtrl && typeof wrongGuessesCtrl.has === 'function' && wrongGuessesCtrl.has(canonicalName);
+            if (guessedPlayers.has(normCanonical) || alreadyWrong) {
+                FootyUI.toast(isEs ? `¡Ya adivinaste a ${canonicalName}!` : `Already guessed ${canonicalName}!`, 'info');
                 return;
             }
-            guessedPlayers.add(guessedName.toLowerCase());
+            guessedPlayers.add(normCanonical);
 
             // CHECK 3: Match against tables
             const matchedTableIndices = [];
             (activeGameData.tables || []).forEach((tbl, tIdx) => {
-                const match = tbl.answers.find(a => normalizePlayerName(a).toLowerCase() === guessedName.toLowerCase());
+                const match = tbl.answers.find(a => isSamePlayer(matchCandidate, a));
                 if (match) {
                     matchedTableIndices.push(tIdx);
                     if (!solvedAnswers[tIdx]) solvedAnswers[tIdx] = new Set();
                     solvedAnswers[tIdx].add(match);
+                    const normMatch = normalizePlayerName(match);
+                    if (normMatch) guessedPlayers.add(normMatch);
                 }
             });
 
@@ -1090,11 +1128,11 @@
 
                 if (matchedTableIndices.length > 1) {
                     FootyUI.toast(
-                        isEs ? `🔥 ¡MULTI-ACIERTO! ¡${guessedName} completó casillas en ${matchedTableIndices.length} tablas!` : `🔥 MULTI-HIT! ${guessedName} solved slots in ${matchedTableIndices.length} tables!`,
+                        isEs ? `🔥 ¡MULTI-ACIERTO! ¡${canonicalName} completó casillas en ${matchedTableIndices.length} tablas!` : `🔥 MULTI-HIT! ${canonicalName} solved slots in ${matchedTableIndices.length} tables!`,
                         'success'
                     );
                 } else {
-                    FootyUI.toast(isEs ? `✅ ¡Correcto: ${guessedName}!` : `✅ Correct: ${guessedName}!`, 'success');
+                    FootyUI.toast(isEs ? `✅ ¡Correcto: ${canonicalName}!` : `✅ Correct: ${canonicalName}!`, 'success');
                 }
 
                 // Check win condition (all slots across all tables solved)
@@ -1102,7 +1140,7 @@
             } else {
                 // Incorrect guess
                 livesCtrl.lose();
-                wrongGuessesCtrl.add(guessedName);
+                wrongGuessesCtrl.add(canonicalName);
                 saveCurrentProgress();
 
                 const criteriaContext = (activeGameData.tables || [])
@@ -1112,15 +1150,15 @@
                 FootyUI.showFeedback({
                     isCorrect: false,
                     title: isEs ? 'JUGADOR INCORRECTO' : 'INCORRECT GUESS',
-                    message: isEs ? `${guessedName} no encaja en las tablas activas. Perdiste 1 vida.` : `${guessedName} doesn't fit any active table. Lost 1 life.`,
-                    guess: guessedName,
+                    message: isEs ? `${canonicalName} no encaja en las tablas activas. Perdiste 1 vida.` : `${canonicalName} doesn't fit any active table. Lost 1 life.`,
+                    guess: canonicalName,
                     gameId: GAME_ID,
                     puzzleNum: puzzleNum,
                     theme: `Excluded: ${activeGameData.excluded_player}`,
-                    context: `Anyone But puzzle with 3 distinct criteria tables: [${criteriaContext}]. Excluded star: ${activeGameData.excluded_player}. Guess: ${guessedName}. YOU MUST VERIFY which specific table (1, 2, or 3) this player qualifies for. In your JSON response, return "table_number": (1, 2, or 3) and "table_numbers": [1, 2, or 3], and in "reason" explicitly state "Qualifies for Table X: ...".`,
+                    context: `Anyone But puzzle with 3 distinct criteria tables: [${criteriaContext}]. Excluded star: ${activeGameData.excluded_player}. Guess: ${canonicalName}. YOU MUST VERIFY which specific table (1, 2, or 3) this player qualifies for. In your JSON response, return "table_number": (1, 2, or 3) and "table_numbers": [1, 2, or 3], and in "reason" explicitly state "Qualifies for Table X: ...".`,
                     canVar: true,
                     onVarAccepted: (res) => {
-                        handleVarApproved(guessedName, res);
+                        handleVarApproved(canonicalName, res);
                     }
                 });
             }
@@ -1276,7 +1314,7 @@
                 const targetTable = activeGameData.tables[tIdx];
                 if (!targetTable) return;
 
-                const existing = targetTable.answers.find(a => normalizePlayerName(a).toLowerCase() === normalizePlayerName(matched).toLowerCase());
+                const existing = targetTable.answers.find(a => isSamePlayer(matched, a) || normalizePlayerName(a) === normalizePlayerName(matched));
                 if (existing) {
                     if (!solvedAnswers[tIdx]) solvedAnswers[tIdx] = new Set();
                     solvedAnswers[tIdx].add(existing);
@@ -1289,7 +1327,7 @@
                 }
             });
 
-            guessedPlayers.add(normalizePlayerName(matched).toLowerCase());
+            guessedPlayers.add(normalizePlayerName(matched));
 
             const isEs = isSpanish();
             if (assignedTableIndices.length > 1) {
@@ -1463,7 +1501,7 @@
                 }
             }
             if (Array.isArray(saved.guessedPlayers)) {
-                guessedPlayers = new Set(saved.guessedPlayers);
+                guessedPlayers = new Set(saved.guessedPlayers.map(normalizePlayerName).filter(Boolean));
             }
             if (Array.isArray(saved.hints)) {
                 revealedHints = new Set(saved.hints);
@@ -1510,7 +1548,7 @@
                     }
                 }
                 if (Array.isArray(saved.guessedPlayers)) {
-                    guessedPlayers = new Set(saved.guessedPlayers);
+                    guessedPlayers = new Set(saved.guessedPlayers.map(normalizePlayerName).filter(Boolean));
                 }
                 if (Array.isArray(saved.hints)) {
                     revealedHints = new Set(saved.hints);

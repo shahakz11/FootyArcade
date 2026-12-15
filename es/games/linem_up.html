@@ -1405,19 +1405,20 @@
             const allAwayStarters = puzzleData.away_lineup || [];
             const allStarters = [...allHomeStarters, ...allAwayStarters];
 
+            const isStarterMatch = (p) => {
+                if (p.player_id != null && (p.player_id === matchedPlayer.player_id || p.player_id === matchedPlayer.id)) return true;
+                if (FootyUI.isPlayerMatch) {
+                    if (FootyUI.isPlayerMatch(matchedPlayer, p.player_name)) return true;
+                    if (p.autocomplete_name && FootyUI.isPlayerMatch(matchedPlayer, p.autocomplete_name)) return true;
+                }
+                const pNorm = normStr(p.autocomplete_name || p.player_name);
+                return Boolean(pNorm && pNorm === normGuess);
+            };
+
             // 1. Check if matches any missing player on Home OR Away
             const matchedMissing = allStarters.find(p => {
                 if (!p.is_hidden || foundPlayerIds.has(p.player_id)) return false;
-                if (p.player_id != null && (p.player_id === matchedPlayer.player_id || p.player_id === matchedPlayer.id)) return true;
-                if (FootyUI.isPlayerMatch && FootyUI.isPlayerMatch(guessName, p.player_name)) return true;
-                const pNorm = normStr(p.autocomplete_name || p.player_name);
-                const pWords = pNorm.split(/\s+/);
-                if (pNorm === normGuess) return true;
-                if (pWords.includes(normGuess)) return true;
-                if (pNorm.length >= 4 && normGuess.length >= 4) {
-                    if (pNorm.includes(normGuess) || normGuess.includes(pNorm)) return true;
-                }
-                return false;
+                return isStarterMatch(p);
             });
 
             if (matchedMissing) {
@@ -1455,10 +1456,7 @@
             // 2. Check if already solved
             const alreadyFound = allStarters.find(p => {
                 if (!p.is_hidden || !foundPlayerIds.has(p.player_id)) return false;
-                if (FootyUI.isPlayerMatch && FootyUI.isPlayerMatch(guessName, p.player_name)) return true;
-                const pNorm = normStr(p.autocomplete_name || p.player_name);
-                const pWords = pNorm.split(/\s+/);
-                return pNorm === normGuess || pWords.includes(normGuess) || (normGuess.length >= 4 && pNorm.includes(normGuess));
+                return isStarterMatch(p);
             });
             if (alreadyFound) {
                 FootyUI.toast(isEs ? `¡${alreadyFound.player_name} ya fue resuelto!` : `${alreadyFound.player_name} was already solved!`, 'info');
@@ -1471,10 +1469,7 @@
             // 3. Check if already visible in non-missing starters
             const alreadyRevealed = allStarters.find(p => {
                 if (p.is_hidden) return false;
-                if (FootyUI.isPlayerMatch && FootyUI.isPlayerMatch(guessName, p.player_name)) return true;
-                const pNorm = normStr(p.autocomplete_name || p.player_name);
-                const pWords = pNorm.split(/\s+/);
-                return pNorm === normGuess || pWords.includes(normGuess) || (pNorm.length >= 4 && normGuess.length >= 4 && (pNorm.includes(normGuess) || normGuess.includes(pNorm)));
+                return isStarterMatch(p);
             });
             if (alreadyRevealed) {
                 FootyUI.toast(isEs ? `¡${alreadyRevealed.player_name} ya es visible en la alineación titular!` : `${alreadyRevealed.player_name} is already visible in the starting lineup!`, 'info');
