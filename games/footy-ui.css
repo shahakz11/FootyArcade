@@ -145,6 +145,72 @@ body.fa-consent-open {
 @keyframes fa-spin {
     to { transform: rotate(360deg); }
 }
+.fa-dropdown-error {
+    padding: 10px 12px;
+    background: #181b20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+.fa-dropdown-error-footer {
+    padding: 8px 12px;
+    background: #181b20;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+.fa-dropdown-error-content {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+}
+.fa-dropdown-error-icon {
+    width: 16px;
+    height: 16px;
+    color: #ff5252;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.fa-dropdown-error-icon svg {
+    width: 16px;
+    height: 16px;
+    display: block;
+}
+.fa-dropdown-error-text {
+    font-size: 0.75rem;
+    line-height: 1.35;
+    font-weight: 500;
+    color: #e2e8f0;
+    text-align: left;
+}
+.fa-dropdown-retry-btn {
+    flex-shrink: 0;
+    padding: 5px 11px;
+    border-radius: 6px;
+    border: 1px solid #00e5ff;
+    background: transparent;
+    color: #00e5ff;
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1.2;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+.fa-dropdown-retry-btn:hover {
+    background: rgba(0, 229, 255, 0.12);
+}
+.fa-dropdown-retry-btn:focus-visible {
+    outline: 2px solid #00e5ff;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px #0b0d0e;
+}
 
 /* ── Lives heart pulse animation ─────────────────────────── */
 @keyframes fa-heart-pulse {

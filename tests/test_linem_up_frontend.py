@@ -8,6 +8,7 @@ UX/UI contract compliance.
 
 import os
 import glob
+import re
 import json
 import subprocess
 import unittest
@@ -17,6 +18,13 @@ TEMPLATE_PATH = os.path.join(BASE_DIR, 'templates', 'linem_up_template.html')
 COMPILED_EN = os.path.join(BASE_DIR, 'games', 'linem_up.html')
 COMPILED_ES = os.path.join(BASE_DIR, 'es', 'games', 'linem_up.html')
 GAMES_JSON = os.path.join(BASE_DIR, 'games.json')
+
+ALL_COMPILED_LINEM_UP_PATHS = [
+    COMPILED_EN,
+    COMPILED_ES,
+    *[os.path.join(BASE_DIR, 'games', f'linem_up_d{d}.html') for d in range(1, 8)],
+    *[os.path.join(BASE_DIR, 'es', 'games', f'linem_up_d{d}.html') for d in range(1, 8)],
+]
 
 class TestLinemUpFrontend(unittest.TestCase):
 
@@ -263,6 +271,375 @@ console.log('PASS');
             check=True,
         )
         self.assertIn('PASS', proc.stdout)
+
+    def test_no_duplicate_progress_and_replay_handlers(self):
+        all_paths = [TEMPLATE_PATH, *ALL_COMPILED_LINEM_UP_PATHS]
+        self.assertEqual(len(ALL_COMPILED_LINEM_UP_PATHS), 16)
+        for path in all_paths:
+            self.assertTrue(os.path.exists(path), f"Missing Lin'em Up file: {path}")
+            with open(path, 'r', encoding='utf-8') as f:
+                html = f.read()
+            for fn_name in ('saveGameProgress', 'checkAlreadyPlayed', 'restoreInProgressState'):
+                matches = re.findall(rf'\bfunction\s+{fn_name}\s*\(', html)
+                self.assertEqual(
+                    len(matches),
+                    1,
+                    f"{os.path.relpath(path, BASE_DIR)} must declare {fn_name} exactly once (found {len(matches)})",
+                )
+
+    def test_no_undated_localstorage_progress_reads_or_writes(self):
+        all_paths = [TEMPLATE_PATH, *ALL_COMPILED_LINEM_UP_PATHS]
+        forbidden_patterns = [
+            re.compile(r'localStorage\.setItem\s*\(\s*`footy_v2_\$\{GAME_ID\}_progress_'),
+            re.compile(r'localStorage\.getItem\s*\(\s*`footy_v2_\$\{GAME_ID\}_progress_'),
+            re.compile(r'localStorage\.setItem\s*\(\s*[\'"`]footy_v2_linem_up_progress_'),
+            re.compile(r'localStorage\.getItem\s*\(\s*[\'"`]footy_v2_linem_up_progress_'),
+        ]
+        for path in all_paths:
+            with open(path, 'r', encoding='utf-8') as f:
+                html = f.read()
+            rel = os.path.relpath(path, BASE_DIR)
+            for pat in forbidden_patterns:
+                self.assertIsNone(
+                    pat.search(html),
+                    f"{rel} must not read or write un-dated progress key via localStorage ({pat.pattern})",
+                )
+            self.assertIn(
+                'localStorage.removeItem(`footy_v2_${GAME_ID}_progress_${puzzleNum}`)',
+                html,
+                f"{rel} should retain legacy localStorage.removeItem cleanup in endGame",
+            )
+
+    def test_replay_and_inprogress_behavior_in_node(self):
+        node_script = r"""
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const baseDir = process.argv[1];
+const templateHtml = fs.readFileSync(path.join(baseDir, 'templates', 'linem_up_template.html'), 'utf8');
+const footyUiCode = fs.readFileSync(path.join(baseDir, 'games', 'footy-ui.js'), 'utf8');
+
+function extractFunction(src, name) {
+    const start = src.indexOf(`function ${name}(`);
+    assert.notStrictEqual(start, -1, `Could not find function ${name}`);
+    let depth = 0;
+    let inFunc = false;
+    for (let i = start; i < src.length; i++) {
+        if (src[i] === '{') {
+            depth++;
+            inFunc = true;
+        } else if (src[i] === '}') {
+            depth--;
+            if (inFunc && depth === 0) {
+                return src.slice(start, i + 1);
+            }
+        }
+    }
+    throw new Error(`Unterminated function ${name}`);
+}
+
+const showResultModalSrc = extractFunction(templateHtml, 'showResultModal');
+const saveGameProgressSrc = extractFunction(templateHtml, 'saveGameProgress');
+const checkAlreadyPlayedSrc = extractFunction(templateHtml, 'checkAlreadyPlayed');
+const restoreInProgressStateSrc = extractFunction(templateHtml, 'restoreInProgressState');
+
+function createHarness({ lang = 'es', puzzleNum = 23, isBackInTime = false, initialLocalStorage = {} } = {}) {
+    const elements = {};
+    function makeEl(id) {
+        const classes = new Set();
+        return {
+            id,
+            textContent: '',
+            innerHTML: '',
+            style: { setProperty: () => {}, display: '', opacity: '' },
+            classList: {
+                add: (...c) => c.forEach(x => classes.add(x)),
+                remove: (...c) => c.forEach(x => classes.delete(x)),
+                contains: (c) => classes.has(c),
+            },
+            setAttribute: () => {},
+            getAttribute: () => null,
+            appendChild: () => {},
+            insertBefore: () => {},
+            querySelector: () => makeEl(`${id}_sub`),
+            querySelectorAll: () => [],
+            addEventListener: () => {},
+            removeEventListener: () => {},
+        };
+    }
+    const getEl = (id) => (elements[id] || (elements[id] = makeEl(id)));
+
+    const lsData = { ...initialLocalStorage };
+    const localStorage = {
+        getItem: (k) => (Object.prototype.hasOwnProperty.call(lsData, k) ? lsData[k] : null),
+        setItem: (k, v) => { lsData[k] = String(v); },
+        removeItem: (k) => { delete lsData[k]; },
+        _data: lsData,
+    };
+
+    const windowObj = {
+        location: {
+            href: lang === 'es' ? 'https://playmaker.best/es/games/linem_up.html' : 'https://playmaker.best/games/linem_up.html',
+            pathname: lang === 'es' ? '/es/games/linem_up.html' : '/games/linem_up.html',
+            hostname: 'playmaker.best',
+            search: '',
+        },
+        addEventListener: () => {},
+        removeEventListener: () => {},
+    };
+    const documentObj = {
+        getElementById: getEl,
+        createElement: (tag) => makeEl(`dyn_${tag}`),
+        body: makeEl('body'),
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        addEventListener: () => {},
+        removeEventListener: () => {},
+    };
+
+    const ctx = vm.createContext({
+        window: windowObj,
+        document: documentObj,
+        navigator: { userAgent: 'node-test', platform: 'Linux', maxTouchPoints: 0 },
+        setTimeout: () => 0,
+        clearTimeout: () => {},
+        localStorage,
+        sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+        console,
+        Date,
+        Set,
+        Array,
+        JSON,
+        Math,
+        Boolean,
+        Number,
+        String,
+        Object,
+        parseInt,
+    });
+
+    vm.runInContext(footyUiCode, ctx);
+    const FootyUI = ctx.window.FootyUI;
+    const storage = new FootyUI.FootyStorage('linem_up');
+
+    let modalPayload = null;
+    let currentLives = 5;
+    let endGameCall = null;
+    const addedWrong = [];
+
+    const puzzleData = {
+        clash_name: 'Real Madrid vs Bayern Munich',
+        season: '2013',
+        home_club_name: 'Real Madrid',
+        away_club_name: 'Bayern Munich',
+        total_missing: 6,
+        home_lineup: [
+            { player_id: 'h1', is_hidden: true },
+            { player_id: 'h2', is_hidden: true },
+            { player_id: 'h3', is_hidden: true },
+        ],
+        away_lineup: [
+            { player_id: 'a1', is_hidden: true },
+            { player_id: 'a2', is_hidden: true },
+            { player_id: 'a3', is_hidden: true },
+        ],
+    };
+
+    Object.assign(ctx, {
+        GAME_ID: 'linem_up',
+        INITIAL_LIVES: 5,
+        puzzleNum,
+        isBackInTime,
+        maxBackDays: 7,
+        puzzleData,
+        FootyUI,
+        storage,
+        gameOver: false,
+        foundPlayerIds: new Set(),
+        wrongGuessesSet: new Set(),
+        revealedHints: new Set(),
+        isSpanish: () => lang === 'es',
+        renderPitchBoards: () => {},
+        revealAllUnsolved: () => {},
+        endGame: (won, outcome) => { endGameCall = { won, outcome }; },
+        livesCtrl: {
+            get: () => currentLives,
+            set: (v) => { currentLives = v; },
+            isDead: () => currentLives <= 0,
+        },
+        wrongGuessesCtrl: {
+            add: (w) => addedWrong.push(w),
+        },
+        modal: {
+            show: (payload) => { modalPayload = payload; },
+        },
+    });
+
+    vm.runInContext(
+        [showResultModalSrc, saveGameProgressSrc, checkAlreadyPlayedSrc, restoreInProgressStateSrc].join('\n'),
+        ctx
+    );
+
+    return {
+        ctx,
+        storage,
+        localStorage,
+        elements,
+        getModalPayload: () => modalPayload,
+        getLives: () => currentLives,
+        getEndGameCall: () => endGameCall,
+        getAddedWrong: () => addedWrong,
+    };
+}
+
+const todayUtc = new Date().toISOString().slice(0, 10);
+const yesterdayUtc = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+
+// 1. Spanish full win replay
+{
+    const h = createHarness({ lang: 'es', puzzleNum: 23 });
+    h.storage.recordResult(23, true, 6, 6, false, 'win');
+    assert.strictEqual(h.ctx.checkAlreadyPlayed(), true);
+    assert.strictEqual(h.elements['game-over-headline'].textContent, '¡LÍNEAS COMPLETAS!');
+    assert.strictEqual(h.getModalPayload().title, '¡LÍNEAS COMPLETAS!');
+    assert.strictEqual(h.getModalPayload().score, 6);
+    assert.strictEqual(h.getModalPayload().won, true);
+    assert.strictEqual(h.getModalPayload().isPartial, false);
+}
+
+// 2. Spanish partial win replay (4/6)
+{
+    const h = createHarness({ lang: 'es', puzzleNum: 23 });
+    h.storage.recordResult(23, false, 4, 6, false, 'partial');
+    assert.strictEqual(h.ctx.checkAlreadyPlayed(), true);
+    assert.strictEqual(h.elements['game-over-headline'].textContent, '¡BUEN INTENTO!');
+    assert.strictEqual(h.getModalPayload().title, '¡BUEN INTENTO!');
+    assert.strictEqual(h.getModalPayload().score, 4);
+    assert.strictEqual(h.getModalPayload().won, false);
+    assert.strictEqual(h.getModalPayload().isPartial, true);
+    assert.strictEqual(h.getModalPayload().outcome, 'partial');
+}
+
+// 3. Spanish loss replay (1/6)
+{
+    const h = createHarness({ lang: 'es', puzzleNum: 23 });
+    h.storage.recordResult(23, false, 1, 6, false, 'loss');
+    assert.strictEqual(h.ctx.checkAlreadyPlayed(), true);
+    assert.strictEqual(h.elements['game-over-headline'].textContent, 'PARTIDO FINALIZADO');
+    assert.strictEqual(h.getModalPayload().title, 'FIN DEL JUEGO');
+    assert.strictEqual(h.getModalPayload().score, 1);
+    assert.strictEqual(h.getModalPayload().won, false);
+    assert.strictEqual(h.getModalPayload().isPartial, false);
+    assert.strictEqual(h.getModalPayload().outcome, 'loss');
+}
+
+// 4. English partial win & zero-score loss replay
+{
+    const hPartial = createHarness({ lang: 'en', puzzleNum: 23 });
+    hPartial.storage.recordResult(23, false, 3, 6, false, 'partial');
+    assert.strictEqual(hPartial.ctx.checkAlreadyPlayed(), true);
+    assert.strictEqual(hPartial.elements['game-over-headline'].textContent, 'SOLID EFFORT!');
+    assert.strictEqual(hPartial.getModalPayload().title, 'SOLID EFFORT!');
+    assert.strictEqual(hPartial.getModalPayload().score, 3);
+    assert.strictEqual(hPartial.getModalPayload().isPartial, true);
+
+    const hZero = createHarness({ lang: 'en', puzzleNum: 23 });
+    hZero.storage.recordResult(23, false, 0, 6, false, 'loss');
+    assert.strictEqual(hZero.ctx.checkAlreadyPlayed(), true);
+    assert.strictEqual(hZero.elements['game-over-headline'].textContent, 'MATCH COMPLETED');
+    assert.strictEqual(hZero.getModalPayload().title, 'GAME OVER');
+    assert.strictEqual(hZero.getModalPayload().score, 0);
+    assert.strictEqual(hZero.getModalPayload().won, false);
+}
+
+// 5. UTC date mismatch discards stale in-progress state
+{
+    const stalePayload = JSON.stringify({
+        puzzleNum: 23,
+        date: yesterdayUtc,
+        state: { found: ['h1', 'h2'], wrong: ['Messi'], hints: ['a1'], lives: 3 },
+    });
+    const h = createHarness({
+        lang: 'es',
+        puzzleNum: 23,
+        initialLocalStorage: { footy_v2_linem_up_inprogress: stalePayload },
+    });
+    h.ctx.restoreInProgressState();
+    assert.strictEqual(h.ctx.foundPlayerIds.size, 0);
+    assert.strictEqual(h.getLives(), 5);
+    assert.strictEqual(h.localStorage.getItem('footy_v2_linem_up_inprogress'), null);
+}
+
+// 6. isBackInTime isolation prevents saving and restoring today's in-progress state
+{
+    const todayPayload = JSON.stringify({
+        puzzleNum: 22,
+        date: todayUtc,
+        state: { found: ['h1'], wrong: ['Neymar'], hints: [], lives: 4 },
+    });
+    const hArchive = createHarness({
+        lang: 'en',
+        puzzleNum: 22,
+        isBackInTime: true,
+        initialLocalStorage: { footy_v2_linem_up_inprogress: todayPayload },
+    });
+    hArchive.ctx.restoreInProgressState();
+    assert.strictEqual(hArchive.ctx.foundPlayerIds.size, 0);
+    assert.strictEqual(hArchive.getLives(), 5);
+
+    hArchive.ctx.foundPlayerIds.add('a2');
+    hArchive.ctx.saveGameProgress();
+    assert.strictEqual(hArchive.localStorage.getItem('footy_v2_linem_up_progress_22'), null);
+    assert.strictEqual(hArchive.localStorage.getItem('footy_v2_linem_up_inprogress'), todayPayload);
+}
+
+// 7. Legacy un-dated key is ignored; FootyStorage in-progress key is saved & restored
+{
+    const legacyOnly = JSON.stringify({ found: ['h1', 'h2'], wrong: ['Hazard'], hints: [], lives: 2 });
+    const hLegacy = createHarness({
+        lang: 'en',
+        puzzleNum: 23,
+        initialLocalStorage: { footy_v2_linem_up_progress_23: legacyOnly },
+    });
+    hLegacy.ctx.restoreInProgressState();
+    assert.strictEqual(hLegacy.ctx.foundPlayerIds.size, 0);
+    assert.strictEqual(hLegacy.getLives(), 5);
+
+    hLegacy.ctx.foundPlayerIds.add('h1');
+    hLegacy.ctx.wrongGuessesSet.add('Suarez');
+    hLegacy.ctx.livesCtrl.set(4);
+    hLegacy.ctx.saveGameProgress();
+
+    // Must write only to FootyStorage inprogress key, not legacy key
+    const storedInProgress = JSON.parse(hLegacy.localStorage.getItem('footy_v2_linem_up_inprogress'));
+    assert.strictEqual(storedInProgress.date, todayUtc);
+    assert.strictEqual(storedInProgress.puzzleNum, 23);
+    assert.deepStrictEqual(storedInProgress.state.found, ['h1']);
+
+    const hRestore = createHarness({
+        lang: 'en',
+        puzzleNum: 23,
+        initialLocalStorage: { footy_v2_linem_up_inprogress: hLegacy.localStorage.getItem('footy_v2_linem_up_inprogress') },
+    });
+    hRestore.ctx.restoreInProgressState();
+    assert.deepStrictEqual(Array.from(hRestore.ctx.foundPlayerIds), ['h1']);
+    assert.deepStrictEqual(hRestore.getAddedWrong(), ['Suarez']);
+    assert.strictEqual(hRestore.getLives(), 4);
+}
+"""
+        result = subprocess.run(
+            ['node', '-e', node_script, BASE_DIR],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(
+            result.returncode,
+            0,
+            f"Node behavioral tests failed:\nSTDOUT:\n{result.stdout}\nSTDERR:\n{result.stderr}",
+        )
 
 if __name__ == '__main__':
     unittest.main()

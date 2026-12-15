@@ -1069,9 +1069,17 @@
                 || (dropdown && typeof dropdown.resolveMatch === 'function' ? await dropdown.resolveMatch(rawVal, { exactOnly: true }) : null);
             const inCatalog = Boolean(resolvedPlayer);
             if (!inCatalog) {
+                const isFetchErr = Boolean(dropdown && typeof dropdown.hasFetchError === 'function' && dropdown.hasFetchError());
+                if (!err.dataset.defaultMsg) err.dataset.defaultMsg = err.textContent.trim();
+                const errMsg = isFetchErr
+                    ? (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
+                        ? FootyI18n.t('catalog_submit_error_players')
+                        : 'Could not verify player — connection issue. Check your connection and try again.')
+                    : err.dataset.defaultMsg;
+                err.textContent = errMsg;
                 err.classList.remove('hidden');
                 if (typeof FootyUI !== 'undefined' && typeof FootyUI.announce === 'function') {
-                    FootyUI.announce(err.textContent, 'assertive');
+                    FootyUI.announce(errMsg, 'assertive');
                 }
                 return;
             }

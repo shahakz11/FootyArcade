@@ -1310,7 +1310,15 @@
                 || (dropdown && typeof dropdown.resolveMatch === 'function' ? await dropdown.resolveMatch(rawVal, { exactOnly: true }) : null);
 
             if (!matchedPlayer) {
-                showError('Player not recognized. Please pick from the dropdown.');
+                const isFetchErr = Boolean(dropdown && typeof dropdown.hasFetchError === 'function' && dropdown.hasFetchError());
+                if (isFetchErr) {
+                    const errMsg = (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function')
+                        ? FootyI18n.t('catalog_submit_error_players')
+                        : 'Could not verify player — connection issue. Check your connection and try again.';
+                    showError(errMsg);
+                } else {
+                    showError('Player not recognized. Please pick from the dropdown.');
+                }
                 return;
             }
 
