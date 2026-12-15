@@ -115,17 +115,34 @@ def load_master_entities():
         with open("all_players.json", "r", encoding="utf-8") as f:
             all_players = json.load(f)
 
+    from scripts.alias_utils import canonicalize_club_key
+
     club_set = set()
     for c in all_clubs:
         if isinstance(c, str):
             club_set.add(normalize_str(c))
+            ckey = canonicalize_club_key(c)
+            if ckey:
+                club_set.add(ckey)
         elif isinstance(c, dict) and "name" in c:
             club_set.add(normalize_str(c["name"]))
+            ckey = canonicalize_club_key(c["name"])
+            if ckey:
+                club_set.add(ckey)
+            for alias in c.get("aliases") or []:
+                if alias:
+                    club_set.add(normalize_str(alias))
+                    akey = canonicalize_club_key(alias)
+                    if akey:
+                        club_set.add(akey)
 
     player_set = set()
     for p in all_players:
         if isinstance(p, dict) and p.get("Name"):
             player_set.add(normalize_str(p["Name"]))
+            for alias in p.get("Aliases") or p.get("aliases") or []:
+                if alias:
+                    player_set.add(normalize_str(alias))
         elif isinstance(p, str):
             player_set.add(normalize_str(p))
 
@@ -430,11 +447,15 @@ class PuzzleVerifier:
         norm = normalize_str(club_name)
         if norm in self.nationality_set:
             return
-        if norm not in self.club_set:
+        from scripts.alias_utils import canonicalize_club_key
+        ckey = canonicalize_club_key(club_name)
+        if norm not in self.club_set and (not ckey or ckey not in self.club_set):
             self.log_issue(game_id, puzzle_num, "ERROR", f"Club '{club_name}' missing from all_clubs.json", "club", club_name)
             if self.fix_mode and not self.dry_run:
                 self.all_clubs.append(club_name)
                 self.club_set.add(norm)
+                if ckey:
+                    self.club_set.add(ckey)
                 self.log_fix(game_id, puzzle_num, "add_club", f"Added '{club_name}' to all_clubs.json")
 
     def ensure_player_exists(self, player_name, game_id, puzzle_num, nationality="", position="Player", market_value=10000000):

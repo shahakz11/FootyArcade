@@ -86,6 +86,12 @@
             } else if (c >= 48 && c <= 57) {
                 out += s[i];
                 prevSpace = false;
+            } else if (c === 38) {
+                if (!prevSpace) {
+                    out += ' ';
+                }
+                out += 'and ';
+                prevSpace = true;
             } else if (c === 32 || c === 9 || c === 10 || c === 13 || c === 45 || c === 46 || c === 95 || c === 39) {
                 if (!prevSpace) {
                     out += ' ';
@@ -194,6 +200,8 @@
         'leicester': 'leicester city', 'leicester city': 'leicester city',
         'leeds': 'leeds united', 'leeds united': 'leeds united',
         'brighton': 'brighton and hove albion', 'brighton hove albion': 'brighton and hove albion', 'brighton and hove albion': 'brighton and hove albion',
+        'nottingham forest': 'nottingham forest', 'nott m forest': 'nottingham forest', 'nottm forest': 'nottingham forest',
+        'ipswich': 'ipswich town', 'ipswich town': 'ipswich town',
         'aston villa': 'aston villa',
 
         // Spain
@@ -268,21 +276,73 @@
         return stripped || norm;
     }
 
+    function _extractClubId(obj) {
+        if (!obj || typeof obj !== 'object') return null;
+        const raw = obj.club_id !== undefined ? obj.club_id : obj.id;
+        if (raw === null || raw === undefined || raw === '') return null;
+        return String(raw);
+    }
+
+    function _extractPlayerId(obj) {
+        if (!obj || typeof obj !== 'object') return null;
+        const raw = obj.player_id !== undefined ? obj.player_id : obj.id;
+        if (raw === null || raw === undefined || raw === '') return null;
+        return String(raw);
+    }
+
     function isClubMatch(guess, target) {
         if (!guess || !target) return false;
+
+        // 1. Canonical club_id match first when both objects carry club_id
+        const idG = _extractClubId(guess);
+        const idT = _extractClubId(target);
+        if (idG !== null && idT !== null) {
+            if (idG === idT) return true;
+            // If both carry authoritative numeric Transfermarkt IDs and they differ, they are distinct clubs
+            if (/^\d+$/.test(idG) && /^\d+$/.test(idT)) return false;
+        }
+
+        // 2. Fallback to normalized strings, aliases, and canonicalClub
         const strG = typeof guess === 'object' && guess ? (guess.name || guess.Name || '') : String(guess);
         const strT = typeof target === 'object' && target ? (target.name || target.Name || '') : String(target);
         if (!strG || !strT) return false;
+
         const normG = normalizeStr(strG);
         const normT = normalizeStr(strT);
-        if (normG === normT) return true;
+        if (normG && normT && normG === normT) return true;
+
         const canonG = canonicalClub(normG);
         const canonT = canonicalClub(normT);
-        return Boolean(canonG && canonT && canonG === canonT);
+        if (canonG && canonT && canonG === canonT) return true;
+
+        // Check aliases on guess or target objects
+        const aliasesG = (typeof guess === 'object' && guess && Array.isArray(guess.aliases || guess.Aliases))
+            ? (guess.aliases || guess.Aliases) : [];
+        const aliasesT = (typeof target === 'object' && target && Array.isArray(target.aliases || target.Aliases))
+            ? (target.aliases || target.Aliases) : [];
+
+        for (let i = 0; i < aliasesG.length; i++) {
+            const normA = normalizeStr(aliasesG[i]);
+            if (normA && (normA === normT || canonicalClub(normA) === canonT)) return true;
+        }
+        for (let i = 0; i < aliasesT.length; i++) {
+            const normA = normalizeStr(aliasesT[i]);
+            if (normA && (normA === normG || canonicalClub(normA) === canonG)) return true;
+        }
+        return false;
     }
 
     function isPlayerMatch(guess, target) {
         if (!guess || !target) return false;
+
+        // 1. Canonical player_id match first when both objects carry player_id
+        const idG = _extractPlayerId(guess);
+        const idT = _extractPlayerId(target);
+        if (idG !== null && idT !== null) {
+            return idG === idT;
+        }
+
+        // 2. Fallback to normalized strings and Aliases
         const strG = typeof guess === 'object' && guess ? (guess.Name || guess.name || guess.player_name || '') : String(guess);
         const strT = typeof target === 'object' && target ? (target.Name || target.name || target.player_name || '') : String(target);
         if (!strG || !strT) return false;
@@ -375,23 +435,54 @@
             return null;
         }
 
+        function makeEntitySlug(text) {
+            const norm = normalizeStr(text);
+            const slug = norm.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+            return slug || 'unknown';
+        }
+
+        function makeCustomPlayerId(name, nat, pos) {
+            const parts = [makeEntitySlug(name)];
+            const natSlug = nat ? makeEntitySlug(canonicalizeCountry(nat)) : '';
+            const posSlug = (pos && String(pos).toLowerCase() !== 'player') ? makeEntitySlug(pos) : '';
+            if (natSlug && natSlug !== 'unknown') parts.push(natSlug);
+            if (posSlug && posSlug !== 'unknown') parts.push(posSlug);
+            return 'custom:player:' + parts.join('-');
+        }
+
+        function makeCustomClubId(name) {
+            return 'custom:club:' + makeEntitySlug(name);
+        }
+
         function unpackTuple(entityType, row) {
             if (!Array.isArray(row)) return row;
             if (entityType === 'clubs') {
-                return {
-                    name: row[0] || '',
+                // Support [name, mv], [name, mv, aliases], [name, mv, club_id], [name, mv, club_id, aliases]
+                const hasExplicitId = row.length > 2 && !Array.isArray(row[2]) && row[2] !== null && row[2] !== undefined && row[2] !== '';
+                const name = row[0] || '';
+                const obj = {
+                    club_id: hasExplicitId ? (row[2] === 'c' ? makeCustomClubId(name) : row[2]) : makeCustomClubId(name),
+                    name,
                     market_value: Number(row[1]) || 0,
-                    aliases: Array.isArray(row[2]) ? row[2] : []
+                    aliases: Array.isArray(row[2]) ? row[2] : (Array.isArray(row[3]) ? row[3] : [])
                 };
+                return obj;
             }
+            // Support [name, nat, pos, mv], [name, nat, pos, mv, aliases], [name, nat, pos, mv, player_id], [name, nat, pos, mv, player_id, aliases]
+            const hasExplicitPid = row.length > 4 && !Array.isArray(row[4]) && row[4] !== null && row[4] !== undefined && row[4] !== '';
+            const name = row[0] || '';
+            const nat = row[1] || '';
+            const pos = row[2] || '';
             const obj = {
-                Name: row[0] || '',
-                Nationality: row[1] || '',
-                Position: row[2] || '',
+                player_id: hasExplicitPid ? (row[4] === 'p' ? makeCustomPlayerId(name, nat, pos) : row[4]) : makeCustomPlayerId(name, nat, pos),
+                Name: name,
+                Nationality: nat,
+                Position: pos,
                 MarketValue: Number(row[3]) || 0
             };
-            if (Array.isArray(row[4]) && row[4].length > 0) {
-                obj.Aliases = row[4];
+            const aliases = Array.isArray(row[4]) ? row[4] : row[5];
+            if (Array.isArray(aliases) && aliases.length > 0) {
+                obj.Aliases = aliases;
             }
             return obj;
         }
@@ -1095,7 +1186,8 @@
             const rawCandidates = [...tier1, ...tier2, ...tier3];
             const candidateLimit = Math.min(rawCandidates.length, maxResults * 3);
 
-            // Deduplicate top candidates by normalized name + canonical nationality + role bucket (preserving distinct homonyms)
+            // Deduplicate top candidates by canonical player_id / club_id first (preserving distinct homonyms),
+            // falling back to normalized name + canonical nationality + role bucket for legacy entries without IDs.
             const uniqueResults = [];
             const seenKeys = new Map();
             for (let i = 0; i < candidateLimit; i++) {
@@ -1103,15 +1195,25 @@
                 const norm = r.normLabel || normalizeStr(r.label);
                 let dedupeKey = norm;
                 if (r.item && typeof r.item === 'object') {
-                    const natKey = r.item._canonNatKey !== undefined
-                        ? r.item._canonNatKey
-                        : normalizeStr(canonicalizeCountry(r.item.Nationality || r.item.nationality || r.item.country || r.item.country_of_citizenship || ''));
-                    if (natKey) {
-                        const rawPos = String(r.item.Position || r.item.position || '').trim().toLowerCase();
-                        const roleBucket = rawPos === 'goalkeeper' ? 'gk' : 'outfield';
-                        dedupeKey = `${norm}|${natKey}|${roleBucket}`;
-                    } else if (r.item.id || r.item.player_id) {
-                        dedupeKey = `${norm}|${r.item.id || r.item.player_id}`;
+                    const pid = r.item.player_id !== undefined && r.item.player_id !== null && r.item.player_id !== ''
+                        ? String(r.item.player_id) : null;
+                    const cid = r.item.club_id !== undefined && r.item.club_id !== null && r.item.club_id !== ''
+                        ? String(r.item.club_id) : null;
+                    if (pid !== null) {
+                        dedupeKey = `pid:${pid}`;
+                    } else if (cid !== null) {
+                        dedupeKey = `cid:${cid}`;
+                    } else {
+                        const natKey = r.item._canonNatKey !== undefined
+                            ? r.item._canonNatKey
+                            : normalizeStr(canonicalizeCountry(r.item.Nationality || r.item.nationality || r.item.country || r.item.country_of_citizenship || ''));
+                        if (natKey) {
+                            const rawPos = String(r.item.Position || r.item.position || '').trim().toLowerCase();
+                            const roleBucket = rawPos === 'goalkeeper' ? 'gk' : 'outfield';
+                            dedupeKey = `${norm}|${natKey}|${roleBucket}`;
+                        } else if (r.item.id) {
+                            dedupeKey = `${norm}|${r.item.id}`;
+                        }
                     }
                 }
                 if (!seenKeys.has(dedupeKey)) {

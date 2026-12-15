@@ -56,6 +56,7 @@ def normalize_player_name(text):
     if not text:
         return ""
     s = INVISIBLE_CHARS_RE.sub("", str(text))
+    s = s.replace("&", " and ")
     s = s.translate(_SPECIAL_LATIN_TRANS)
     s = unicodedata.normalize("NFD", s)
     s = "".join(ch for ch in s if unicodedata.category(ch) != "Mn")

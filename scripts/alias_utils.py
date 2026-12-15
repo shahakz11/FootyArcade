@@ -36,6 +36,158 @@ def normalize_search_text(text):
     return normalize_player_name(text)
 
 
+def make_entity_slug(text):
+    """Creates a deterministic URL/ID-safe ASCII slug from an entity name."""
+    norm = normalize_search_text(text)
+    slug = re.sub(r'[^a-z0-9]+', '-', norm).strip('-')
+    return slug or 'unknown'
+
+
+def make_custom_player_id(name, nationality='', position=''):
+    """Creates a deterministic custom:player:<slug> ID for entries without a Transfermarkt player_id."""
+    parts = [make_entity_slug(name)]
+    nat_slug = make_entity_slug(canonicalize_country(nationality)) if nationality else ''
+    pos_slug = make_entity_slug(position) if position and position.lower() != 'player' else ''
+    if nat_slug and nat_slug != 'unknown':
+        parts.append(nat_slug)
+    if pos_slug and pos_slug != 'unknown':
+        parts.append(pos_slug)
+    return 'custom:player:' + '-'.join(parts)
+
+
+def make_custom_club_id(name):
+    """Creates a deterministic custom:club:<slug> ID for clubs without a Transfermarkt club_id."""
+    return 'custom:club:' + make_entity_slug(name)
+
+
+def normalize_entity_id(raw_id):
+    """Normalizes a numeric Transfermarkt ID to int or preserves a non-empty string ID; returns None if empty."""
+    if raw_id is None or raw_id == '':
+        return None
+    if isinstance(raw_id, bool):
+        return None
+    if isinstance(raw_id, int):
+        return raw_id if raw_id > 0 else None
+    if isinstance(raw_id, float):
+        if raw_id != raw_id:  # NaN
+            return None
+        iv = int(raw_id)
+        return iv if iv > 0 else None
+    s = str(raw_id).strip()
+    if not s or s.lower() == 'nan' or s.lower() == 'none':
+        return None
+    if s.isdigit():
+        iv = int(s)
+        return iv if iv > 0 else None
+    if re.fullmatch(r'\d+\.0+', s):
+        iv = int(float(s))
+        return iv if iv > 0 else None
+    return s
+
+
+def is_numeric_entity_id(eid):
+    return isinstance(eid, int) and not isinstance(eid, bool) and eid > 0
+
+
+# Curated club canonical equivalence map (mirrors FootyUI.CLUB_ALIASES in games/footy-ui.js)
+CLUB_CANONICAL_ALIASES = {
+    'man city': 'manchester city', 'manchester city': 'manchester city',
+    'man utd': 'manchester united', 'man united': 'manchester united', 'manchester united': 'manchester united',
+    'spurs': 'tottenham hotspur', 'tottenham': 'tottenham hotspur', 'tottenham hotspur': 'tottenham hotspur',
+    'newcastle': 'newcastle united', 'newcastle united': 'newcastle united',
+    'west ham': 'west ham united', 'west ham united': 'west ham united',
+    'wolves': 'wolverhampton wanderers', 'wolverhampton': 'wolverhampton wanderers', 'wolverhampton wanderers': 'wolverhampton wanderers',
+    'leicester': 'leicester city', 'leicester city': 'leicester city',
+    'leeds': 'leeds united', 'leeds united': 'leeds united',
+    'brighton': 'brighton and hove albion', 'brighton hove albion': 'brighton and hove albion', 'brighton and hove albion': 'brighton and hove albion',
+    'nottingham forest': 'nottingham forest', 'nott m forest': 'nottingham forest', 'nottm forest': 'nottingham forest',
+    'ipswich': 'ipswich town', 'ipswich town': 'ipswich town',
+    'aston villa': 'aston villa',
+    'barca': 'barcelona', 'fc barcelona': 'barcelona', 'barcelona': 'barcelona',
+    'real madrid': 'real madrid',
+    'atletico': 'atletico madrid', 'atletico madrid': 'atletico madrid', 'atletico de madrid': 'atletico madrid',
+    'athletic bilbao': 'athletic bilbao', 'athletic club': 'athletic bilbao',
+    'sevilla': 'sevilla', 'sevilla fc': 'sevilla',
+    'real betis': 'real betis', 'betis': 'real betis',
+    'real sociedad': 'real sociedad',
+    'villarreal': 'villarreal', 'villarreal cf': 'villarreal',
+    'valencia': 'valencia', 'valencia cf': 'valencia',
+    'celta vigo': 'celta vigo', 'celta de vigo': 'celta vigo',
+    'espanyol': 'espanyol', 'rcd espanyol': 'espanyol',
+    'mallorca': 'mallorca', 'rcd mallorca': 'mallorca',
+    'bayern munich': 'bayern munich', 'bayern munchen': 'bayern munich', 'fc bayern': 'bayern munich', 'fc bayern munchen': 'bayern munich', 'fc bayern munich': 'bayern munich',
+    'dortmund': 'borussia dortmund', 'b dortmund': 'borussia dortmund', 'bor dortmund': 'borussia dortmund', 'borussia dortmund': 'borussia dortmund',
+    'leverkusen': 'bayer leverkusen', 'b leverkusen': 'bayer leverkusen', 'bayer leverkusen': 'bayer leverkusen', 'bayer 04 leverkusen': 'bayer leverkusen',
+    'leipzig': 'rb leipzig', 'rb leipzig': 'rb leipzig', 'rasenballsport leipzig': 'rb leipzig',
+    'm gladbach': 'borussia monchengladbach', 'borussia m gladbach': 'borussia monchengladbach', 'borussia monchengladbach': 'borussia monchengladbach',
+    'schalke': 'schalke 04', 'schalke 04': 'schalke 04', 'fc schalke 04': 'schalke 04',
+    'hoffenheim': 'tsg hoffenheim', 'tsg hoffenheim': 'tsg hoffenheim', 'tsg 1899 hoffenheim': 'tsg hoffenheim',
+    'mainz': 'mainz 05', 'mainz 05': 'mainz 05', '1 fsv mainz 05': 'mainz 05', 'fsv mainz 05': 'mainz 05',
+    'frankfurt': 'eintracht frankfurt', 'eintracht frankfurt': 'eintracht frankfurt',
+    'stuttgart': 'vfb stuttgart', 'vfb stuttgart': 'vfb stuttgart',
+    'wolfsburg': 'vfl wolfsburg', 'vfl wolfsburg': 'vfl wolfsburg',
+    'nuremberg': '1 fc nurnberg', 'nurnberg': '1 fc nurnberg', '1 fc nuremberg': '1 fc nurnberg', '1 fc nurnberg': '1 fc nurnberg',
+    'koln': '1 fc koln', 'cologne': '1 fc koln', 'fc koln': '1 fc koln', '1 fc koln': '1 fc koln',
+    'inter': 'inter milan', 'inter milan': 'inter milan', 'internazionale': 'inter milan', 'fc internazionale': 'inter milan', 'fc internazionale milano': 'inter milan',
+    'ac milan': 'ac milan', 'milan': 'ac milan',
+    'juventus': 'juventus', 'juve': 'juventus', 'juventus fc': 'juventus',
+    'roma': 'as roma', 'as roma': 'as roma',
+    'napoli': 'ssc napoli', 'ssc napoli': 'ssc napoli',
+    'lazio': 'ss lazio', 'ss lazio': 'ss lazio',
+    'atalanta': 'atalanta', 'atalanta bc': 'atalanta',
+    'fiorentina': 'acf fiorentina', 'acf fiorentina': 'acf fiorentina',
+    'psg': 'paris saint germain', 'paris sg': 'paris saint germain', 'paris saint germain': 'paris saint germain',
+    'om': 'marseille', 'olympique marseille': 'marseille', 'olympique de marseille': 'marseille', 'marseille': 'marseille',
+    'ol': 'lyon', 'olympique lyon': 'lyon', 'olympique lyonnais': 'lyon', 'lyon': 'lyon',
+    'monaco': 'as monaco', 'as monaco': 'as monaco',
+    'lille': 'lille osc', 'lille osc': 'lille osc', 'losc lille': 'lille osc',
+    'rennes': 'stade rennais', 'stade rennais': 'stade rennais', 'stade rennais fc': 'stade rennais',
+    'sporting': 'sporting cp', 'sporting lisbon': 'sporting cp', 'sporting cp': 'sporting cp',
+    'benfica': 'sl benfica', 'sl benfica': 'sl benfica',
+    'porto': 'fc porto', 'fc porto': 'fc porto',
+    'ajax': 'afc ajax', 'afc ajax': 'afc ajax',
+    'psv': 'psv eindhoven', 'psv eindhoven': 'psv eindhoven',
+    'feyenoord': 'feyenoord rotterdam', 'feyenoord rotterdam': 'feyenoord rotterdam',
+    'salzburg': 'red bull salzburg', 'rb salzburg': 'red bull salzburg', 'red bull salzburg': 'red bull salzburg',
+    'club brugge': 'club brugge', 'brugge': 'club brugge', 'bruges': 'club brugge',
+    'lyngby': 'lyngby', 'lyngby bk': 'lyngby', 'lyngby boldklub': 'lyngby',
+    'copenhagen': 'fc copenhagen', 'fc copenhagen': 'fc copenhagen',
+}
+
+
+def canonicalize_club_key(name):
+    """
+    Returns a canonical club comparison key for merging obvious club spelling variants
+    (e.g. 'Inter', 'Inter Milan', 'Internazionale' -> 'inter milan';
+     'Arsenal', 'Arsenal FC' -> 'arsenal'; 'FC Porto', 'Porto' -> 'fc porto')
+    without merging distinct reserve/state clubs (e.g. 'B', 'II', '-SC', '-AC').
+    """
+    if not name:
+        return ''
+    raw = str(name).strip()
+    norm = normalize_search_text(raw)
+    if not norm:
+        return ''
+    if norm in CLUB_CANONICAL_ALIASES:
+        return CLUB_CANONICAL_ALIASES[norm]
+    # Preserve Brazilian state suffixes like -SC, -AC, -SP, -MG, -RJ, -BA, -RS, -PR, -PE, -CE, -GO
+    if re.search(r'-[A-Z]{2}$', raw):
+        return norm
+    stripped = re.sub(
+        r'^(1\s+fc|1\s+fsv|fc|cf|ac|as|ss|sv|sc|sd|cd|ud|rc|rcd|fk|sk|bk|if|ifk|ogc|us|afc|ca|vfb|vfl|tsg|bsc|fsv|sl|ssc|acf)\s+',
+        '',
+        norm,
+    )
+    stripped = re.sub(
+        r'\s+(fc|cf|sc|bk|sv|ac|sd|ud|rc|afc|bc|cp|osc)$',
+        '',
+        stripped,
+    ).strip()
+    if stripped in CLUB_CANONICAL_ALIASES:
+        return CLUB_CANONICAL_ALIASES[stripped]
+    return stripped or norm
+
+
 def get_config_path(root_dir=None, for_writing=False):
     """
     Return the path to aliases_config.json.
@@ -258,25 +410,94 @@ def get_hidden_players(config):
 def filter_and_canonicalize_clubs(club_list, config, as_objects=False):
     """
     Takes a raw list of club names (strings or dicts):
-      1. Translates names to canonical display names using alias map.
-      2. Deduplicates while preserving order or descending market value.
+      1. Translates names to canonical display names using alias map (exact or normalized).
+      2. Merges all aliases/variants of a club into a single record per club_id (or canonical club key),
+         eliminating unmerged club collision groups such as Inter / Inter Milan / Internazionale.
       3. Removes any club in the hidden set.
-      4. If as_objects=True, returns list of dicts: {'name': canonical, 'aliases': [...], 'market_value': ...}.
+      4. If as_objects=True, returns list of dicts:
+         {'club_id': ..., 'name': canonical, 'aliases': [...], 'market_value': ...}.
     Returns: cleaned list of strings or objects.
     """
     alias_map = get_club_alias_map(config)
+    alias_map_norm = {normalize_search_text(k): v for k, v in alias_map.items() if k}
     club_groups = get_club_alias_groups(config)
+    configured_display_names = {g.get("display_name", "").strip() for g in config.get("clubs", {}).get("groups", []) if g.get("display_name", "").strip()}
     hidden_clubs = get_hidden_clubs(config)
     hidden_lower = {h.lower() for h in hidden_clubs}
+    hidden_norm = {normalize_search_text(h) for h in hidden_clubs if h}
 
     result = []
-    seen = {} # canonical.lower() -> index in result
-    
+    seen_by_id = {}      # str(club_id) -> index in result
+    seen_by_canon = {}   # canonicalize_club_key(name) -> index in result
+
+    def _resolve_display(raw_name):
+        if raw_name in alias_map:
+            return alias_map[raw_name]
+        n = normalize_search_text(raw_name)
+        if n in alias_map_norm:
+            return alias_map_norm[n]
+        return raw_name
+
+    def _merge_club_into(idx, raw_name, canonical, incoming_cid, incoming_val, incoming_aliases):
+        if not as_objects:
+            return
+        existing = result[idx]
+        old_name = existing["name"]
+        old_cid = existing.get("club_id")
+        old_val = int(existing.get("market_value") or 0)
+
+        # Prefer numeric Transfermarkt club_id over custom:club:*;
+        # if both are numeric, prefer the one with higher market_value (senior club over youth/reserve)
+        if is_numeric_entity_id(incoming_cid):
+            if not is_numeric_entity_id(old_cid) or (incoming_val > old_val):
+                existing["club_id"] = incoming_cid
+                seen_by_id[str(incoming_cid)] = idx
+
+        # Update market value to max
+        if incoming_val > old_val:
+            existing["market_value"] = incoming_val
+
+        # Choose best display name: configured display_name > higher market_value > accented > cleaner shorter name
+        best_name = old_name
+        if canonical in configured_display_names and old_name not in configured_display_names:
+            best_name = canonical
+        elif old_name not in configured_display_names:
+            if incoming_val > old_val:
+                best_name = canonical
+            elif incoming_val == old_val and _has_non_ascii(canonical) and not _has_non_ascii(old_name):
+                best_name = canonical
+            elif incoming_val == old_val and len(canonical) < len(old_name) and not _has_non_ascii(old_name):
+                best_name = canonical
+
+        extra_aliases = list(incoming_aliases or [])
+        if raw_name and raw_name != best_name:
+            extra_aliases.append(raw_name)
+        if canonical and canonical != best_name:
+            extra_aliases.append(canonical)
+        if old_name and old_name != best_name:
+            extra_aliases.append(old_name)
+        if best_name in club_groups:
+            extra_aliases.extend(club_groups[best_name])
+
+        existing["name"] = best_name
+        existing["aliases"] = _merge_aliases(existing.get("aliases") or [], extra_aliases, best_name)
+
+        # Register both keys in lookup tables
+        c_key = canonicalize_club_key(best_name)
+        if c_key:
+            seen_by_canon[c_key] = idx
+        if existing.get("club_id") is not None:
+            seen_by_id[str(existing["club_id"])] = idx
+
     for item in club_list:
         val = 0
+        cid = None
+        item_aliases = []
         if isinstance(item, dict):
             c = (item.get("name") or item.get("Name") or "").strip()
             val = int(item.get("market_value") or item.get("MarketValue") or 0)
+            cid = normalize_entity_id(item.get("club_id") if item.get("club_id") is not None else item.get("id"))
+            item_aliases = list(item.get("aliases") or item.get("Aliases") or [])
         elif isinstance(item, str):
             c = item.strip()
         else:
@@ -285,42 +506,69 @@ def filter_and_canonicalize_clubs(club_list, config, as_objects=False):
         if not c:
             continue
 
-        canonical = alias_map.get(c, c)
-        if canonical.lower() in hidden_lower:
+        canonical = _resolve_display(c)
+        if canonical.lower() in hidden_lower or normalize_search_text(canonical) in hidden_norm:
             continue
 
-        c_lower = canonical.lower()
-        if c_lower not in seen:
-            seen[c_lower] = len(result)
+        canon_key = canonicalize_club_key(canonical)
+        incoming_aliases = list(item_aliases)
+        if c != canonical:
+            incoming_aliases.append(c)
+        if canonical in club_groups:
+            incoming_aliases.extend(club_groups[canonical])
+
+        # Match existing record by club_id first, then by canonical club key
+        existing_idx = None
+        if cid is not None and str(cid) in seen_by_id:
+            existing_idx = seen_by_id[str(cid)]
+        elif canon_key and canon_key in seen_by_canon:
+            existing_idx = seen_by_canon[canon_key]
+
+        if existing_idx is None:
+            idx = len(result)
+            final_cid = cid if cid is not None else make_custom_club_id(canonical)
             if as_objects:
+                merged_aliases = _merge_aliases([], incoming_aliases, canonical)
                 result.append({
+                    "club_id": final_cid,
                     "name": canonical,
-                    "aliases": club_groups.get(canonical, []),
+                    "aliases": merged_aliases,
                     "market_value": val
                 })
             else:
                 result.append(canonical)
+            seen_by_id[str(final_cid)] = idx
+            if canon_key:
+                seen_by_canon[canon_key] = idx
         else:
-            # If already seen as object and this instance has a higher market value, update it
-            if as_objects:
-                idx = seen[c_lower]
-                if val > result[idx].get("market_value", 0):
-                    result[idx]["market_value"] = val
+            _merge_club_into(existing_idx, c, canonical, cid, val, incoming_aliases)
 
     # 5. Guarantee any configured club group is included if not already present
     c_groups_list = config.get("clubs", {}).get("groups", [])
     for g in c_groups_list:
         d_name = g.get("display_name", "").strip()
-        if d_name and d_name.lower() not in seen and d_name.lower() not in hidden_lower:
-            seen[d_name.lower()] = len(result)
+        if not d_name or d_name.lower() in hidden_lower or normalize_search_text(d_name) in hidden_norm:
+            continue
+        canon_key = canonicalize_club_key(d_name)
+        g_aliases = [a.strip() for a in g.get("aliases", []) if a and a.strip()]
+        g_val = int(g.get("market_value", 0) or 0)
+        if canon_key in seen_by_canon:
+            _merge_club_into(seen_by_canon[canon_key], d_name, d_name, None, g_val, g_aliases)
+        else:
+            idx = len(result)
+            cid = make_custom_club_id(d_name)
             if as_objects:
                 result.append({
+                    "club_id": cid,
                     "name": d_name,
-                    "aliases": g.get("aliases", []),
-                    "market_value": int(g.get("market_value", 0))
+                    "aliases": _merge_aliases([], g_aliases, d_name),
+                    "market_value": g_val
                 })
             else:
                 result.append(d_name)
+            seen_by_id[str(cid)] = idx
+            if canon_key:
+                seen_by_canon[canon_key] = idx
 
     return result
 
@@ -408,15 +656,16 @@ def _merge_aliases(existing_aliases, incoming_aliases, display_name=''):
 def filter_and_canonicalize_players(player_list, config):
     """
     Takes a raw list of player dicts or player names (strings):
-      1. Translates names to canonical display names using player alias map.
+      1. Translates names to canonical display names using player alias map,
+         EXCEPT records carrying a canonical player_id are NOT collapsed into
+         empty-metadata '(All)' wildcard groups (preserving real Nationality & Position).
       2. Normalizes country spelling variants to canonical country names.
-      3. Deduplicates dicts by (normalized name, canonical nationality) so
-         same-nationality duplicates merge while distinct homonyms are preserved.
-         Merges keep highest MarketValue, accented display names, merged Aliases,
-         and primary position.
+      3. Deduplicates dicts by player_id when present (preserving distinct same-nationality
+         homonyms such as Ronaldo and Rodri), falling back to (normalized name, canonical
+         nationality) when player_id is absent.
       4. Removes any player in the hidden set.
       5. Attaches 'Aliases' list to each player dict if defined in config.
-      6. Ensures all configured player alias groups are present in the list.
+      6. Guarantees every output dict carries a non-null canonical player_id.
     Returns: cleaned list.
     """
     alias_map = get_player_alias_map(config)
@@ -425,20 +674,35 @@ def filter_and_canonicalize_players(player_list, config):
     hidden_lower = {h.lower() for h in hidden_players}
 
     result = []
-    seen_dict_idx = {}  # (norm_name, canonical_nat_lower, role_bucket) -> index in result
+    seen_by_id = {}              # str(numeric_player_id) -> index in result
+    seen_by_name_nat = {}        # (norm_name, canon_nat_lower, role_bucket) -> index in result (any record)
+    seen_custom_by_name_nat = {} # (norm_name, canon_nat_lower, role_bucket) -> index in result (only non-numeric custom records)
     seen_str = set()
     seen_names = set()
+    seen_real_names = set()      # normalized names of real (non-All) player_id records
 
     for item in player_list:
         if isinstance(item, dict):
             raw_name = (item.get("Name") or item.get("name") or item.get("player_name") or "").strip()
             if not raw_name:
                 continue
-            canonical = alias_map.get(raw_name, raw_name)
-            if canonical.lower() in hidden_lower:
+            pid = normalize_entity_id(item.get("player_id") if item.get("player_id") is not None else item.get("id"))
+            pid_is_num = is_numeric_entity_id(pid)
+            mapped_name = alias_map.get(raw_name, raw_name)
+            mapped_is_all = bool(re.search(r'\(\s*all\s*\)$', mapped_name, re.IGNORECASE))
+
+            # Preserve real player name, Nationality, and Position when record has a player_id
+            # instead of collapsing into empty-metadata '(All)' wildcard duplicates.
+            if pid is not None and mapped_is_all:
+                canonical = raw_name
+                is_all_wildcard = False
+            else:
+                canonical = mapped_name
+                is_all_wildcard = mapped_is_all
+
+            if canonical.lower() in hidden_lower or raw_name.lower() in hidden_lower:
                 continue
 
-            is_all_wildcard = bool(re.search(r'\(\s*all\s*\)$', canonical, re.IGNORECASE))
             raw_nat = (item.get("Nationality") or item.get("nationality") or "").strip()
             canon_nat = "" if is_all_wildcard else canonicalize_country(raw_nat)
             raw_pos = "" if is_all_wildcard else (item.get("Position") or item.get("position") or "").strip()
@@ -449,13 +713,27 @@ def filter_and_canonicalize_players(player_list, config):
                 val = 0.0
 
             norm_name = normalize_search_text(canonical)
-            dedupe_key = (norm_name, canon_nat.lower(), role_bucket)
+            name_nat_key = (norm_name, canon_nat.lower(), role_bucket)
+
+            # Determine merge target:
+            # - Numeric Transfermarkt IDs merge on exact numeric ID, OR upgrade an existing custom-ID
+            #   duplicate with the same (norm_name, canon_nat, role_bucket), while keeping distinct numeric IDs separate.
+            # - Non-numeric / custom IDs merge into any existing record with the same (norm_name, canon_nat, role_bucket).
+            target_idx = None
+            if pid_is_num:
+                if str(pid) in seen_by_id:
+                    target_idx = seen_by_id[str(pid)]
+                elif name_nat_key in seen_custom_by_name_nat:
+                    target_idx = seen_custom_by_name_nat[name_nat_key]
+            else:
+                if name_nat_key in seen_by_name_nat:
+                    target_idx = seen_by_name_nat[name_nat_key]
 
             incoming_aliases = list(item.get("Aliases") or item.get("aliases") or [])
-            if canonical in player_groups:
+            if not (pid is not None and mapped_is_all) and canonical in player_groups:
                 incoming_aliases.extend(player_groups[canonical])
 
-            if dedupe_key not in seen_dict_idx:
+            if target_idx is None:
                 c_item = dict(item)
                 if "Name" in c_item:
                     c_item["Name"] = canonical
@@ -475,15 +753,27 @@ def filter_and_canonicalize_players(player_list, config):
                     if "nationality" in c_item:
                         c_item["nationality"] = canon_nat
 
+                assigned_pid = pid if pid is not None else make_custom_player_id(canonical, canon_nat, raw_pos)
+                c_item["player_id"] = assigned_pid
+
                 merged_aliases = _merge_aliases([], incoming_aliases, canonical)
                 if merged_aliases:
                     c_item["Aliases"] = merged_aliases
 
-                seen_dict_idx[dedupe_key] = len(result)
+                idx = len(result)
+                if pid_is_num:
+                    seen_by_id[str(pid)] = idx
+                else:
+                    seen_custom_by_name_nat[name_nat_key] = idx
+                if name_nat_key not in seen_by_name_nat:
+                    seen_by_name_nat[name_nat_key] = idx
                 seen_names.add(norm_name)
+                if not is_all_wildcard and pid is not None:
+                    seen_real_names.add(norm_name)
                 result.append(c_item)
             else:
-                existing = result[seen_dict_idx[dedupe_key]]
+                existing = result[target_idx]
+                existing_pid_is_num = is_numeric_entity_id(existing.get("player_id"))
                 try:
                     existing_val = float(existing.get("MarketValue") or existing.get("market_value") or 0)
                 except (TypeError, ValueError):
@@ -492,13 +782,28 @@ def filter_and_canonicalize_players(player_list, config):
                 existing_name = (existing.get("Name") or existing.get("name") or existing.get("player_name") or "").strip()
                 existing_pos = (existing.get("Position") or existing.get("position") or "").strip()
 
-                # Keep highest MarketValue and its primary position
+                # Upgrade custom player_id to authoritative numeric Transfermarkt player_id
+                if pid_is_num and not existing_pid_is_num:
+                    existing["player_id"] = pid
+                    seen_by_id[str(pid)] = target_idx
+                    seen_custom_by_name_nat.pop(name_nat_key, None)
+                    seen_by_name_nat[name_nat_key] = target_idx
+                    if not is_all_wildcard:
+                        seen_real_names.add(norm_name)
+                    # Prefer authoritative Transfermarkt record's Position if valid
+                    if raw_pos and raw_pos.lower() != "player":
+                        if "Position" in existing or "Position" in item:
+                            existing["Position"] = raw_pos
+                        elif "position" in existing:
+                            existing["position"] = raw_pos
+
+                # Keep highest MarketValue and its primary position (preferring numeric record's position when present)
                 if val > existing_val:
                     if "MarketValue" in existing or "MarketValue" in item:
                         existing["MarketValue"] = item.get("MarketValue", item.get("market_value", val))
                     elif "market_value" in existing:
                         existing["market_value"] = item.get("market_value", val)
-                    if raw_pos and raw_pos.lower() != "player":
+                    if (pid_is_num or not existing_pid_is_num) and raw_pos and raw_pos.lower() != "player":
                         if "Position" in existing or "Position" in item:
                             existing["Position"] = raw_pos
                         elif "position" in existing:
@@ -543,14 +848,22 @@ def filter_and_canonicalize_players(player_list, config):
         else:
             result.append(item)
 
-    # 6. Guarantee any configured player group is included if not already present
+    # 6. Guarantee any configured non-wildcard player group is included if not already present;
+    #    skip empty-metadata '(All)' wildcard groups when real player_id records already exist.
     p_groups_list = config.get("players", {}).get("groups", [])
     for g in p_groups_list:
         d_name = g.get("display_name", "").strip()
-        d_norm = normalize_search_text(d_name)
-        if d_name and d_norm not in seen_names and d_name.lower() not in hidden_lower:
+        if not d_name or d_name.lower() in hidden_lower:
+            continue
+        is_all_group = bool(re.search(r'\(\s*all\s*\)$', d_name, re.IGNORECASE))
+        base_name = re.sub(r'\s*\(\s*all\s*\)$', '', d_name, flags=re.IGNORECASE).strip()
+        d_norm = normalize_search_text(base_name if is_all_group else d_name)
+        if is_all_group and d_norm in seen_real_names:
+            continue
+        if d_norm not in seen_names:
             seen_names.add(d_norm)
             result.append({
+                "player_id": make_custom_player_id(d_name),
                 "Name": d_name,
                 "Nationality": "",
                 "Position": "",

@@ -138,21 +138,29 @@ class TestPlayerCatalogDedupe(unittest.TestCase):
             with open(shard_path, "r", encoding="utf-8") as f:
                 rows = json.load(f)
             seen_in_shard = set()
+            seen_custom_name_nat = set()
             prev_val = float("inf")
             for row in rows:
                 name = row[0] if len(row) > 0 else ""
                 nat = row[1] if len(row) > 1 else ""
                 pos = (row[2] if len(row) > 2 and row[2] else "").strip()
                 val = float(row[3] if len(row) > 3 and row[3] is not None else 0)
+                pid = row[4] if len(row) > 4 else None
                 self.assertLessEqual(val, prev_val, f"Shard {fname} not sorted by descending MarketValue at {row}")
                 prev_val = val
                 self.assertEqual(nat, canonicalize_country(nat), f"Non-canonical country exported in {fname}: {nat}")
-                is_all_wildcard = name.strip().lower().endswith("(all)")
-                role_bucket = "" if is_all_wildcard else ("gk" if pos.lower() == "goalkeeper" else "outfield")
-                key = (normalize_search_text(name), nat.lower(), role_bucket)
-                self.assertNotIn(key, seen_in_shard, f"Duplicate same-nationality/role player in shard {fname}: {row}")
-                seen_in_shard.add(key)
-                unique_players.add(key)
+                if isinstance(pid, int):
+                    key = ("id", pid)
+                    self.assertNotIn(key, seen_in_shard, f"Duplicate player_id in shard {fname}: {row}")
+                    seen_in_shard.add(key)
+                    unique_players.add(key)
+                else:
+                    is_all_wildcard = name.strip().lower().endswith("(all)")
+                    role_bucket = "" if is_all_wildcard else ("gk" if pos.lower() == "goalkeeper" else "outfield")
+                    key = ("name_nat_role", normalize_search_text(name), nat.lower(), role_bucket)
+                    self.assertNotIn(key, seen_custom_name_nat, f"Duplicate same-nationality/role custom player in shard {fname}: {row}")
+                    seen_custom_name_nat.add(key)
+                    unique_players.add(key)
 
         self.assertGreater(len(unique_players), 50000)
 

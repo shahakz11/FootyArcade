@@ -708,12 +708,13 @@
 
     
     <script id="daily-game-data">
-        const DAILY_PASSPORT_GAME = {"club": "Sporting CP", "total_steps": 4, "steps": [{"step_number": 1, "difficulty": "Easy", "nationality": "Brazil", "pool_size": 52, "sample_players": ["Raphinha", "Marcelo", "Naldo"], "valid_players": ["Raphinha", "Marcelo", "Naldo", "Derlei", "Wendel", "Rômulo", "Luis Guilherme", "Alisson Santos", "Fernando", "Maurício", "Nenê", "Matheus Pereira", "Bruno Tabata", "Bruno César", "Arthur Gomes", "Jefferson", "Elias", "Clayton", "Luiz Phellype", "Matheus Reis", "Pedro Lima", "Xandão", "Ewerton", "Biel", "André Felipe", "Renato Neto", "Evaldo", "Rayan Lucas", "Gerson Magrão", "Renan Ribeiro", "Gladstone", "Eduardo Henrique", "Cristiano", "Mattheus", "Ronny", "Bruno Paulista", "Marcelo Boeck", "Vinícius", "Wallyson", "Diego Callai", "Tinga", "Marcos", "Victor Golas", "Rafael Pontelo", "Pedro Silva", "Alecsandro", "Leandro Machado", "Carlos Jatobá", "Mota", "Yannick Pupo", "Rodrigo Tiuí", "Edson Canhão"]}, {"step_number": 2, "difficulty": "Medium", "nationality": "Uruguay", "pool_size": 8, "sample_players": ["Sebastián Coates", "Carlos Bueno", "Manuel Ugarte"], "valid_players": ["Sebastián Coates", "Carlos Bueno", "Manuel Ugarte", "Maxi Araújo", "Rodrigo Zalazar", "Franco Israel", "Luis Aguiar", "Sebastián Ribas"]}, {"step_number": 3, "difficulty": "Hard", "nationality": "Turkey", "pool_size": 2, "sample_players": ["Merih Demiral", "Atila Turan"], "valid_players": ["Merih Demiral", "Atila Turan"]}, {"step_number": 4, "difficulty": "The Unicorn", "nationality": "Sweden", "pool_size": 1, "sample_players": ["Viktor Gyökeres"], "valid_players": ["Viktor Gyökeres"]}]};
+        const DAILY_PASSPORT_GAME = {"club": "Sporting CP", "total_steps": 4, "steps": [{"step_number": 1, "difficulty": "Easy", "nationality": "Brazil", "pool_size": 52, "sample_players": ["Raphinha", "Marcelo", "Naldo"], "valid_players": ["Raphinha", "Marcelo", "Naldo", "Derlei", "Wendel", "Rômulo", "Luis Guilherme", "Alisson Santos", "Fernando", "Maurício", "Nenê", "Matheus Pereira", "Bruno Tabata", "Bruno César", "Arthur Gomes", "Jefferson", "Elias", "Clayton", "Luiz Phellype", "Matheus Reis", "Pedro Lima", "Xandão", "Ewerton", "Biel", "André Felipe", "Renato Neto", "Evaldo", "Rayan Lucas", "Gerson Magrão", "Renan Ribeiro", "Gladstone", "Eduardo Henrique", "Cristiano", "Mattheus", "Ronny", "Bruno Paulista", "Marcelo Boeck", "Vinícius", "Wallyson", "Diego Callai", "Tinga", "Marcos", "Victor Golas", "Rafael Pontelo", "Pedro Silva", "Alecsandro", "Leandro Machado", "Carlos Jatobá", "Mota", "Yannick Pupo", "Rodrigo Tiuí", "Edson Canhão"], "valid_player_ids": [411295, 44501, 190185, 148666, 9809, 499721, 589911, 957874, 121756, 140682, 1170576, 991800, 830365, 51174, 105456, 1091608, 550495, 53286, 17374, 45717, 29091, 301824, 225984, 739438, 438202, 110074, 401534, 1010290, 1012161, 252922, 158843, 22448, 733579, 371968, 240578, 379249, 816135, 1193867, "custom:player:xandao-brazil-defender", 149249, 214070, 456893, 875328, 104509, 112990, 25106, 1087842, 27303, 95142, 20386, 216118, 207600, 226138, 43847, 343602, 27346, 286772, 742091, 1082804, 146020, 257459, 68465, 848875, 104541, 273442, 14129, 30421, 122844, 974506, 1173632, 44131, 67907, 374089, 29008, 55798, 29249, 14093]}, {"step_number": 2, "difficulty": "Medium", "nationality": "Uruguay", "pool_size": 8, "sample_players": ["Sebastián Coates", "Carlos Bueno", "Manuel Ugarte"], "valid_players": ["Sebastián Coates", "Carlos Bueno", "Manuel Ugarte", "Maxi Araújo", "Rodrigo Zalazar", "Franco Israel", "Luis Aguiar", "Sebastián Ribas"], "valid_player_ids": [102427, 33439, 476701, 572675, 606752, 492319, 51454, 45577]}, {"step_number": 3, "difficulty": "Hard", "nationality": "Turkey", "pool_size": 2, "sample_players": ["Merih Demiral", "Atila Turan"], "valid_players": ["Merih Demiral", "Atila Turan"], "valid_player_ids": [340879, 111063]}, {"step_number": 4, "difficulty": "The Unicorn", "nationality": "Sweden", "pool_size": 1, "sample_players": ["Viktor Gyökeres"], "valid_players": ["Viktor Gyökeres"], "valid_player_ids": [325443]}]};
         const GAME_NOTE = "Includes official transfers and appearances since 1990 + verified historical legends throughout club history (updated to June 2026).";
         const PUZZLE_NUMBER    = 91;
         const PUZZLE_ID        = 91;
         const IS_BACK_IN_TIME  = true;
         const MAX_BACK_DAYS    = 7;
+        const DAY_OFFSET       = 2;
     </script>
     
 <!-- Micro-interaction Script -->
@@ -740,11 +741,11 @@
             'Morocco': '🇲🇦', 'Algeria': '🇩🇿', 'Turkey': '🇹🇷', 'Türkiye': '🇹🇷',
             'Ukraine': '🇺🇦', 'Serbia': '🇷🇸', 'Switzerland': '🇨🇭', 'Austria': '🇦🇹',
             'Czech Republic': '🇨🇿', 'Scotland': '🏴󠁧󠁢󠁳󠁣󠁴󠁿', 'Wales': '🏴󠁧󠁢󠁷󠁬󠁳󠁿',
-            'Republic of Ireland': '🇮🇪', 'Northern Ireland': '🇬🇧', 'Japan': '🇯🇵',
+            'Republic of Ireland': '🇮🇪', 'Ireland': '🇮🇪', 'Northern Ireland': '🇬🇧', 'Japan': '🇯🇵',
             'South Korea': '🇰🇷', 'Australia': '🇦🇺', 'Canada': '🇨🇦', 'Costa Rica': '🇨🇷',
             'Gabon': '🇬🇦', 'Bulgaria': '🇧🇬', 'Finland': '🇫🇮', 'Romania': '🇷🇴',
             'Greece': '🇬🇷', 'Hungary': '🇭🇺', 'Slovakia': '🇸🇰', 'Slovenia': '🇸🇮',
-            'Bosnia & Herzegovina': '🇧🇦', 'North Macedonia': '🇲🇰', 'Montenegro': '🇲🇪',
+            'Bosnia & Herzegovina': '🇧🇦', 'Bosnia and Herzegovina': '🇧🇦', 'North Macedonia': '🇲🇰', 'Montenegro': '🇲🇪',
             'Albania': '🇦🇱', 'Kosovo': '🇽🇰', 'Georgia': '🇬🇪', 'Armenia': '🇦🇲',
             'Israel': '🇮🇱', 'Mali': '🇲🇱', 'Guinea': '🇬🇳', 'Burkina Faso': '🇧🇫',
             'DR Congo': '🇨🇩', 'South Africa': '🇿🇦', 'Togo': '🇹🇬', 'Ecuador': '🇪🇨',
@@ -883,21 +884,26 @@
         const INITIAL_LIVES  = 5;
         const activeGameData = typeof DAILY_PASSPORT_GAME !== 'undefined' ? DAILY_PASSPORT_GAME : null;
 
-        // Deduplicate base player list so spelling/accent variations have only 1 canonical entry
+        // Key playerMap by canonical player_id (falling back to name|nationality|position) so homonyms like Ronaldo and Rodri are never collapsed
         const rawPlayers = typeof ALL_PLAYERS !== 'undefined' ? ALL_PLAYERS : [];
         const playerMap = new Map();
         for (const p of rawPlayers) {
             if (!p || !p.Name) continue;
             const norm = FootyUI.normalizeStr(p.Name);
-            if (!playerMap.has(norm)) {
-                playerMap.set(norm, p);
+            const natKey = FootyUI.normalizeStr(p.Nationality || '');
+            const posKey = FootyUI.normalizeStr(p.Position || '');
+            const key = (p.player_id !== undefined && p.player_id !== null && p.player_id !== '')
+                ? `pid:${p.player_id}`
+                : `${norm}|${natKey}|${posKey}`;
+            if (!playerMap.has(key)) {
+                playerMap.set(key, p);
             } else {
-                const existing = playerMap.get(norm);
+                const existing = playerMap.get(key);
                 const higherValue = Math.max(Number(p.MarketValue || 0), Number(existing.MarketValue || 0));
                 const nationality = existing.Nationality || p.Nationality || '';
-                const position = (existing.Position && existing.Position !== 'Player') ? existing.Position : (p.Position || 'Player');
+                const position = (existing.Position && existing.Position !== 'Player') ? existing.Position : (p.Position || '');
                 const name = (/[^\x00-\x7F]/.test(p.Name) && !/[^\x00-\x7F]/.test(existing.Name)) ? p.Name : existing.Name;
-                playerMap.set(norm, {
+                playerMap.set(key, {
                     ...existing,
                     Name: name,
                     Nationality: nationality,
@@ -905,26 +911,6 @@
                     MarketValue: higherValue
                 });
             }
-        }
-
-        // Ensure all valid players are in the autocomplete index with canonical names
-        if (activeGameData && Array.isArray(activeGameData.steps)) {
-            activeGameData.steps.forEach(st => {
-                if (Array.isArray(st.valid_players)) {
-                    st.valid_players.forEach(vp => {
-                        if (!vp) return;
-                        const nVp = FootyUI.normalizeStr(vp);
-                        if (!playerMap.has(nVp)) {
-                            playerMap.set(nVp, { Name: vp, Nationality: st.nationality || '', Position: 'Player', MarketValue: 50000000 });
-                        } else {
-                            const existing = playerMap.get(nVp);
-                            if (/[^\x00-\x7F]/.test(vp) && !/[^\x00-\x7F]/.test(existing.Name)) {
-                                playerMap.set(nVp, { ...existing, Name: vp });
-                            }
-                        }
-                    });
-                }
-            });
         }
 
         const allPlayersList = Array.from(playerMap.values());
@@ -1034,7 +1020,12 @@
 
                         const inPool = allPlayersList.some(p => FootyUI.normalizeStr(p.Name) === FootyUI.normalizeStr(playerName));
                         if (!inPool) {
-                            allPlayersList.push({ Name: playerName, Nationality: '', Position: 'Player' });
+                            allPlayersList.push({
+                                player_id: ov.player_id != null ? ov.player_id : null,
+                                Name: playerName,
+                                Nationality: '',
+                                Position: ''
+                            });
                         }
                     });
                 });
@@ -1426,8 +1417,14 @@
             const currentStep = activeGameData.steps[activeStepIndex];
             const currentScore = stepRecords.filter(r => r && r.won).length;
 
-            // Check if player was already guessed in an earlier step
-            if (guessedPlayers.some(p => FootyUI.isPlayerMatch(p, playerName) || FootyUI.isPlayerMatch(p, rawVal))) {
+            // Check if player was already guessed in an earlier step (by player_id when available, else name)
+            const alreadyGuessed = guessedPlayers.some(p => {
+                if (typeof p === 'object' && p && p.player_id != null && matchedPlayer.player_id != null) {
+                    return String(p.player_id) === String(matchedPlayer.player_id);
+                }
+                return FootyUI.isPlayerMatch(p, matchedPlayer) || FootyUI.isPlayerMatch(p, rawVal);
+            });
+            if (alreadyGuessed) {
                 FootyUI.trackGuess({
                     guess: playerName,
                     isCorrect: false,
@@ -1443,11 +1440,14 @@
                 return;
             }
 
-            const isStepValid = currentStep.valid_players.some(vp => FootyUI.isPlayerMatch(matchedPlayer, vp) || FootyUI.isPlayerMatch(rawVal, vp));
+            const hasValidIdList = Array.isArray(currentStep.valid_player_ids) && currentStep.valid_player_ids.length > 0;
+            const isStepValid = (hasValidIdList && matchedPlayer.player_id != null)
+                ? currentStep.valid_player_ids.some(vid => String(vid) === String(matchedPlayer.player_id))
+                : currentStep.valid_players.some(vp => FootyUI.isPlayerMatch(matchedPlayer, vp) || FootyUI.isPlayerMatch(rawVal, vp));
 
             if (isStepValid) {
                 // Correct!
-                guessedPlayers.push(playerName);
+                guessedPlayers.push(matchedPlayer.player_id != null ? { Name: playerName, player_id: matchedPlayer.player_id } : playerName);
                 stepRecords[activeStepIndex] = {
                     step: activeStepIndex,
                     won: true,
