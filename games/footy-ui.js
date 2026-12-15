@@ -4671,12 +4671,13 @@
             banner.setAttribute('role', 'region');
             banner.setAttribute('aria-labelledby', 'fa-consent-title');
 
-            const pathname = (typeof window !== 'undefined' && window.location) ? window.location.pathname : '';
-            const isEs = (typeof FootyI18n !== 'undefined' && FootyI18n.getLang() === 'es');
-            const isEsGame = pathname.includes('/es/games/');
-            const isGame = pathname.includes('/games/') || isEsGame;
-            const privacyPath = isEsGame ? '../privacy.html' : (isEs ? 'privacy.html' : (isGame ? '../privacy.html' : 'privacy.html'));
-            const termsPath = isEsGame ? '../terms.html' : (isEs ? 'terms.html' : (isGame ? '../terms.html' : 'terms.html'));
+            const pathname = (typeof window !== 'undefined' && window.location && typeof window.location.pathname === 'string') ? window.location.pathname : '';
+            const isEsPath = pathname === '/es' || pathname.startsWith('/es/');
+            const isEs = typeof FootyI18n !== 'undefined'
+                ? FootyI18n.getLang() === 'es'
+                : isEsPath;
+            const privacyPath = isEs ? '/es/privacy.html' : '/privacy.html';
+            const termsPath = isEs ? '/es/terms.html' : '/terms.html';
             const legalHreflang = '';
             const legalLangCue = '';
 

@@ -326,5 +326,94 @@ assert.strictEqual('visitorId' in varBody, false, 'var_check payload must omit v
 assert.strictEqual('sessionId' in varBody, false, 'var_check payload must omit sessionId when denied');
 console.log('✓ Test 10 Passed: VAR appeal succeeds without visitorId/sessionId when consent is denied');
 
-console.log('\n🎉 ALL 10 GDPR COOKIE CONSENT & GOOGLE CONSENT MODE V2 TESTS PASSED!\n');
+// Test 11: FootyConsent.showBanner outputs root-relative legal links at all route depths (with and without FootyI18n)
+const vm = require('vm');
+function renderBannerHtmlForRoute(pathname, includeI18n = true) {
+    const bodyChildren = [];
+    const mockDoc = {
+        readyState: 'complete',
+        documentElement: { lang: (pathname === '/es' || pathname.startsWith('/es/')) ? 'es' : 'en', style: { setProperty: () => {} } },
+        head: { appendChild: () => {} },
+        body: {
+            children: bodyChildren,
+            classList: { add: () => {}, remove: () => {} },
+            appendChild(el) {
+                bodyChildren.push(el);
+                return el;
+            }
+        },
+        createElement: (tag) => createMockElement(tag),
+        getElementById(id) {
+            return bodyChildren.find(el => el.id === id) || null;
+        },
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        addEventListener: () => {}
+    };
+    const mockWin = {
+        location: { pathname, hostname: 'playmaker.best', href: `https://playmaker.best${pathname}`, search: '', hash: '' },
+        document: mockDoc,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        fetch: global.fetch,
+        gtag: () => {}
+    };
+    const sandbox = {
+        window: mockWin,
+        document: mockDoc,
+        localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+        sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+        navigator: { language: 'en-US', userAgent: 'node-test' },
+        dataLayer: [],
+        gtag: () => {},
+        fetch: global.fetch,
+        console,
+        setTimeout,
+        clearTimeout
+    };
+    sandbox.globalThis = sandbox;
+    sandbox.self = mockWin;
+    if (includeI18n) {
+        vm.runInNewContext(i18nCode, sandbox);
+        sandbox.FootyI18n = mockWin.FootyI18n;
+    }
+    vm.runInNewContext(footyUiCode, sandbox);
+    mockWin.FootyUI.FootyConsent.showBanner();
+    const banner = mockDoc.getElementById('fa-cookie-consent-banner');
+    assert.ok(banner, `Consent banner must render for ${pathname}`);
+    return banner.innerHTML;
+}
+
+const routeCases = [
+    ['/', '/privacy.html', '/terms.html'],
+    ['/es/', '/es/privacy.html', '/es/terms.html'],
+    ['/games/', '/privacy.html', '/terms.html'],
+    ['/es/games/', '/es/privacy.html', '/es/terms.html'],
+    ['/leagues/premier-league/', '/privacy.html', '/terms.html'],
+    ['/es/ligas/premier-league/', '/es/privacy.html', '/es/terms.html'],
+    ['/guides/how-to-play/', '/privacy.html', '/terms.html'],
+    ['/es/guias/como-jugar/', '/es/privacy.html', '/es/terms.html'],
+    ['/missing/deep', '/privacy.html', '/terms.html'],
+    ['/es/missing/deep', '/es/privacy.html', '/es/terms.html'],
+];
+
+for (const [route, expectedPrivacy, expectedTerms] of routeCases) {
+    const htmlWithI18n = renderBannerHtmlForRoute(route, true);
+    assert.ok(htmlWithI18n.includes(`href="${expectedPrivacy}"`), `Banner on ${route} (with FootyI18n) must link to ${expectedPrivacy}`);
+    assert.ok(htmlWithI18n.includes(`href="${expectedTerms}"`), `Banner on ${route} (with FootyI18n) must link to ${expectedTerms}`);
+    assert.ok(!htmlWithI18n.includes('href="../'), `Banner on ${route} must not use relative parent paths`);
+    assert.ok(!htmlWithI18n.includes('href="privacy.html"'), `Banner on ${route} must not use bare relative privacy.html`);
+    assert.ok(!htmlWithI18n.includes('href="terms.html"'), `Banner on ${route} must not use bare relative terms.html`);
+
+    const htmlNoI18n = renderBannerHtmlForRoute(route, false);
+    assert.ok(htmlNoI18n.includes(`href="${expectedPrivacy}"`), `Banner on ${route} (without FootyI18n) must fall back to ${expectedPrivacy}`);
+    assert.ok(htmlNoI18n.includes(`href="${expectedTerms}"`), `Banner on ${route} (without FootyI18n) must fall back to ${expectedTerms}`);
+}
+
+const esRootNoI18n = renderBannerHtmlForRoute('/es', false);
+assert.ok(esRootNoI18n.includes('href="/es/privacy.html"'), 'Banner on /es without FootyI18n must link to /es/privacy.html');
+assert.ok(esRootNoI18n.includes('href="/es/terms.html"'), 'Banner on /es without FootyI18n must link to /es/terms.html');
+console.log('✓ Test 11 Passed: FootyConsent.showBanner uses root-relative legal links across all 10 routes with and without FootyI18n');
+
+console.log('\n🎉 ALL 11 GDPR COOKIE CONSENT & GOOGLE CONSENT MODE V2 TESTS PASSED!\n');
 setImmediate(() => process.exit(0));

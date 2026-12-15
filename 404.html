@@ -83,8 +83,8 @@
                     <span id="cta-lobby-label">ENTER GAME LOBBY</span>
                 </a>
                 <div class="grid grid-cols-2 gap-2 text-xs font-title">
-                    <a href="/games/top_transfers.html" data-locale-game="/games/top_transfers.html" class="p-2.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-on-background transition-colors text-center">Top Transfers</a>
-                    <a href="/games/passport_fc.html" data-locale-game="/games/passport_fc.html" class="p-2.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-on-background transition-colors text-center">Passport FC</a>
+                    <a href="/games/top_transfers.html" id="quick-play-top-transfers" data-locale-game="/games/top_transfers.html" class="p-2.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-on-background transition-colors text-center">Top Transfers</a>
+                    <a href="/games/passport_fc.html" id="quick-play-passport-fc" data-locale-game="/games/passport_fc.html" class="p-2.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-on-background transition-colors text-center">Passport FC</a>
                 </div>
             </div>
         </div>
@@ -92,13 +92,15 @@
 
     <!-- Footer -->
     <footer class="text-center text-xs text-on-surface-variant/40 pb-6 font-mono space-y-3">
-        <div>PLAYMAKER &copy; 2026. ALL RIGHTS RESERVED.</div>
+        <div id="footer-copyright">PLAYMAKER &copy; 2026. ALL RIGHTS RESERVED.</div>
         <div class="fa-footer-links">
-            <a href="/privacy.html" class="hover:underline hover:text-accent transition-colors">Privacy Policy</a>
+            <a href="/about.html" id="footer-about-link" class="hover:underline hover:text-accent transition-colors">About</a>
             <span aria-hidden="true">·</span>
-            <a href="/terms.html" class="hover:underline hover:text-accent transition-colors">Terms &amp; Conditions</a>
+            <a href="/privacy.html" id="footer-privacy-link" class="hover:underline hover:text-accent transition-colors">Privacy Policy</a>
             <span aria-hidden="true">·</span>
-            <a href="javascript:void(0)" data-action="open-cookie-settings" class="hover:underline hover:text-accent transition-colors">Cookie Preferences</a>
+            <a href="/terms.html" id="footer-terms-link" class="hover:underline hover:text-accent transition-colors">Terms &amp; Conditions</a>
+            <span aria-hidden="true">·</span>
+            <a href="javascript:void(0)" id="footer-cookie-link" data-action="open-cookie-settings" class="hover:underline hover:text-accent transition-colors">Cookie Preferences</a>
             <span aria-hidden="true">·</span>
             <a href="/" id="footer-lobby-link" data-locale-lobby class="hover:underline hover:text-accent transition-colors">Arcade Lobby</a>
         </div>
@@ -127,6 +129,29 @@
             if (desc) desc.textContent = 'La jugada o URL que buscabas salió fuera de banda. ¡Vuelve al lobby del arcade para jugar los retos de fútbol de hoy!';
             var ctaLabel = document.getElementById('cta-lobby-label');
             if (ctaLabel) ctaLabel.textContent = 'ENTRAR AL LOBBY';
+            var topTransfersLink = document.getElementById('quick-play-top-transfers');
+            if (topTransfersLink) topTransfersLink.textContent = 'Top Fichajes';
+            var passportFcLink = document.getElementById('quick-play-passport-fc');
+            if (passportFcLink) passportFcLink.textContent = 'Pasaporte FC';
+            var footerCopyright = document.getElementById('footer-copyright');
+            if (footerCopyright) footerCopyright.textContent = 'PLAYMAKER © 2026. TODOS LOS DERECHOS RESERVADOS.';
+            var footerAbout = document.getElementById('footer-about-link');
+            if (footerAbout) {
+                footerAbout.setAttribute('href', '/es/about.html');
+                footerAbout.textContent = 'Acerca de';
+            }
+            var footerPrivacy = document.getElementById('footer-privacy-link');
+            if (footerPrivacy) {
+                footerPrivacy.setAttribute('href', '/es/privacy.html');
+                footerPrivacy.textContent = 'Política de Privacidad';
+            }
+            var footerTerms = document.getElementById('footer-terms-link');
+            if (footerTerms) {
+                footerTerms.setAttribute('href', '/es/terms.html');
+                footerTerms.textContent = 'Términos y Condiciones';
+            }
+            var footerCookie = document.getElementById('footer-cookie-link');
+            if (footerCookie) footerCookie.textContent = 'Preferencias de Cookies';
             var footerLobby = document.getElementById('footer-lobby-link');
             if (footerLobby) footerLobby.textContent = 'Lobby del Arcade';
         })();

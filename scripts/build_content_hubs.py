@@ -1257,9 +1257,11 @@ def render_footer(lang, asset_prefix):
     if is_es:
         rights = "PLAYMAKER &copy; 2026. TODOS LOS DERECHOS RESERVADOS."
         legal = (
-            '<a href="/privacy.html" hreflang="en" class="hover:underline hover:text-accent transition-colors">Política de Privacidad</a>'
+            '<a href="/es/about.html" class="hover:underline hover:text-accent transition-colors">Acerca de</a>'
             '<span aria-hidden="true">·</span>'
-            '<a href="/terms.html" hreflang="en" class="hover:underline hover:text-accent transition-colors">Términos y Condiciones</a>'
+            '<a href="/es/privacy.html" class="hover:underline hover:text-accent transition-colors">Política de Privacidad</a>'
+            '<span aria-hidden="true">·</span>'
+            '<a href="/es/terms.html" class="hover:underline hover:text-accent transition-colors">Términos y Condiciones</a>'
             '<span aria-hidden="true">·</span>'
             '<a href="javascript:void(0)" data-action="open-cookie-settings" class="hover:underline hover:text-accent transition-colors">Preferencias de Cookies</a>'
             '<span aria-hidden="true">·</span>'
@@ -1276,6 +1278,8 @@ def render_footer(lang, asset_prefix):
     else:
         rights = "PLAYMAKER &copy; 2026. ALL RIGHTS RESERVED."
         legal = (
+            '<a href="/about.html" class="hover:underline hover:text-accent transition-colors">About</a>'
+            '<span aria-hidden="true">·</span>'
             '<a href="/privacy.html" class="hover:underline hover:text-accent transition-colors">Privacy Policy</a>'
             '<span aria-hidden="true">·</span>'
             '<a href="/terms.html" class="hover:underline hover:text-accent transition-colors">Terms &amp; Conditions</a>'
