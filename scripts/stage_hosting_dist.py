@@ -24,7 +24,7 @@ from urllib.parse import urlparse
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 # Explicit allowlist of public root files served from Firebase Hosting.
-# Includes the 12 core root files plus about.html, contact.html (sitemap.xml),
+# Includes the 12 core root files plus about.html, contact.html (sitemap.xml)
 # and offline.html (sw.js precache fallback).
 ALLOWED_ROOT_FILES: tuple[str, ...] = (
     "index.html",
