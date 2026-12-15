@@ -41,3 +41,7 @@ StartBacklog.command
 skills-lock.json.bak
 firebase-debug.log
 
+# Firebase Hosting staged output & deploy cache
+dist/
+.firebase/
+
