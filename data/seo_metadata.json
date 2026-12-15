@@ -222,19 +222,19 @@
   "top_scorers": {
     "en": {
       "title": "Top Scorers - Daily Goalscorer Trivia Quiz | Playmaker",
-      "description": "Name the top 10 scorers across Europe's top five leagues, UEFA competitions, and post-2012 club-era leaderboards (2012/13–2025/26) before losing 6 lives. Free daily football trivia on Playmaker.",
+      "description": "Name the top 10 scorers across Europe's top 5 leagues, UEFA competitions & post-2012 club-era tables (2012/13–2025/26) in 6 lives. Free daily trivia.",
       "og_title": "Top Scorers - Daily Goalscorer Trivia Quiz | Playmaker",
-      "og_description": "Name the top 10 scorers across Europe's top five leagues, UEFA competitions, and post-2012 club-era leaderboards (2012/13–2025/26) before losing 6 lives. Free daily football trivia on Playmaker.",
+      "og_description": "Name the top 10 scorers across Europe's top 5 leagues, UEFA competitions & post-2012 club-era tables (2012/13–2025/26) in 6 lives. Free daily trivia.",
       "og_url": "https://playmaker.best/games/top_scorers.html",
       "og_locale": "en_US",
       "og_locale_alternate": "es_ES",
       "og_image_alt": "Playmaker - Top Scorers Daily Goalscorer Trivia Quiz",
       "twitter_title": "Top Scorers - Daily Goalscorer Trivia Quiz | Playmaker",
-      "twitter_description": "Name the top 10 scorers across Europe's top five leagues, UEFA competitions, and post-2012 club-era leaderboards (2012/13–2025/26) before losing 6 lives. Free daily football trivia on Playmaker.",
+      "twitter_description": "Name the top 10 scorers across Europe's top 5 leagues, UEFA competitions & post-2012 club-era tables (2012/13–2025/26) in 6 lives. Free daily trivia.",
       "twitter_image": "https://playmaker.best/assets/social_share.png",
       "jsonld": {
         "video_game_name": "Top Scorers - Daily Goalscorer Trivia Quiz",
-        "video_game_description": "Name the top 10 scorers across Europe's top five leagues, UEFA competitions, and post-2012 club-era leaderboards (2012/13–2025/26) before losing 6 lives. Free daily football trivia on Playmaker.",
+        "video_game_description": "Name the top 10 scorers across Europe's top 5 leagues, UEFA competitions & post-2012 club-era tables (2012/13–2025/26) in 6 lives. Free daily trivia.",
         "genre": [
           "Trivia",
           "Sports"
@@ -276,19 +276,19 @@
     },
     "es": {
       "title": "Máximos Goleadores - Quiz Diario de Goleadores | Playmaker",
-      "description": "Nombra a los 10 máximos goleadores en las cinco grandes ligas europeas, competiciones UEFA y rankings de clubes desde 2012 (2012/13–2025/26) antes de perder tus 6 vidas. Trivia diaria gratis en Playmaker.",
+      "description": "Nombra a los 10 máximos goleadores de las 5 grandes ligas, UEFA y clubes desde 2012 (2012/13–2025/26) con 6 vidas. Trivia diaria gratis en Playmaker.",
       "og_title": "Máximos Goleadores - Quiz Diario de Goleadores | Playmaker",
-      "og_description": "Nombra a los 10 máximos goleadores en las cinco grandes ligas europeas, competiciones UEFA y rankings de clubes desde 2012 (2012/13–2025/26) antes de perder tus 6 vidas. Trivia diaria gratis en Playmaker.",
+      "og_description": "Nombra a los 10 máximos goleadores de las 5 grandes ligas, UEFA y clubes desde 2012 (2012/13–2025/26) con 6 vidas. Trivia diaria gratis en Playmaker.",
       "og_url": "https://playmaker.best/es/games/top_scorers.html",
       "og_locale": "es_ES",
       "og_locale_alternate": "en_US",
       "og_image_alt": "Playmaker - Máximos Goleadores Quiz Diario de Fútbol",
       "twitter_title": "Máximos Goleadores - Quiz Diario de Goleadores | Playmaker",
-      "twitter_description": "Nombra a los 10 máximos goleadores en las cinco grandes ligas europeas, competiciones UEFA y rankings de clubes desde 2012 (2012/13–2025/26) antes de perder tus 6 vidas. Trivia diaria gratis en Playmaker.",
+      "twitter_description": "Nombra a los 10 máximos goleadores de las 5 grandes ligas, UEFA y clubes desde 2012 (2012/13–2025/26) con 6 vidas. Trivia diaria gratis en Playmaker.",
       "twitter_image": "https://playmaker.best/assets/social_share.png",
       "jsonld": {
         "video_game_name": "Máximos Goleadores - Quiz Diario de Goleadores",
-        "video_game_description": "Nombra a los 10 máximos goleadores en las cinco grandes ligas europeas, competiciones UEFA y rankings de clubes desde 2012 (2012/13–2025/26) antes de perder tus 6 vidas. Trivia diaria gratis en Playmaker.",
+        "video_game_description": "Nombra a los 10 máximos goleadores de las 5 grandes ligas, UEFA y clubes desde 2012 (2012/13–2025/26) con 6 vidas. Trivia diaria gratis en Playmaker.",
         "genre": [
           "Trivia",
           "Deportes"
