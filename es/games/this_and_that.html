@@ -1136,7 +1136,7 @@
             }
         }
 
-        function submitGuess() {
+        async function submitGuess() {
             if (gameOver) return;
             const input = document.getElementById('guess-input');
             const val = (input.value || '').trim();
@@ -1147,19 +1147,72 @@
             const nVal = norm(val);
             const isEs = isSpanish();
 
-            // Check if already guessed
-            if (guessedPlayers.has(nVal)) {
-                FootyUI.toast(isEs ? '¡Ya has propuesto a este jugador!' : '¡Ya habías intentado con este jugador!', 'info');
-                input.value = '';
+            // Resolve input against player catalog
+            const selected = dropdown && typeof dropdown.getSelected === 'function' ? dropdown.getSelected() : null;
+            const matchedPlayer = selected
+                || allPlayersList.find(p => FootyUI.isPlayerMatch(p, val) || norm(p.Name) === nVal)
+                || (dropdown && typeof dropdown.resolveMatch === 'function' ? await dropdown.resolveMatch(val) : null)
+                || (dropdown && typeof dropdown.getTopMatch === 'function' ? dropdown.getTopMatch(val) : null);
+
+            if (gameOver) return;
+
+            if (!matchedPlayer) {
+                if (errEl) {
+                    errEl.classList.remove('hidden');
+                    if (typeof FootyUI !== 'undefined' && typeof FootyUI.announce === 'function') {
+                        FootyUI.announce(errEl.textContent, 'assertive');
+                    }
+                }
                 return;
             }
 
-            // Check if answer matches
-            if (nVal in validNormMap) {
+            if (errEl) errEl.classList.add('hidden');
+            input.value = '';
+            const list = document.getElementById('autocomplete-list');
+            if (list) list.classList.add('hidden');
+            if (dropdown && typeof dropdown.clearSelection === 'function') {
+                dropdown.clearSelection();
+            }
+
+            const playerName = matchedPlayer.Name;
+            const normPlayerName = norm(playerName);
+
+            // Match resolved player against valid answers (including bidirectional aliases)
+            let match = null;
+            if (normPlayerName in validNormMap) {
+                match = validNormMap[normPlayerName];
+            } else {
+                for (let i = 0; i < validAnswerNames.length; i++) {
+                    const ansName = validAnswerNames[i];
+                    const ansNorm = norm(ansName);
+                    const ansPlayer = allPlayersList.find(p => norm(p.Name) === ansNorm)
+                        || (typeof FootyUI !== 'undefined' && FootyUI.FootyCatalog && typeof FootyUI.FootyCatalog.findCached === 'function'
+                            ? FootyUI.FootyCatalog.findCached('players', ansName)
+                            : null);
+                    if (FootyUI.isPlayerMatch(matchedPlayer, ansPlayer || ansName)) {
+                        match = { name: ansName, index: i };
+                        break;
+                    }
+                }
+            }
+
+            const canonicalNorm = match ? norm(match.name) : normPlayerName;
+
+            // Block repeat correct, manually revealed, or wrong guesses
+            const alreadyGuessed = guessedPlayers.has(canonicalNorm)
+                || guessedPlayers.has(normPlayerName)
+                || (match && manuallyRevealed.has(match.index))
+                || (wrongGuessesCtrl && wrongGuessesCtrl.has(playerName));
+
+            if (alreadyGuessed) {
+                FootyUI.toast(isEs ? '¡Ya has propuesto a este jugador!' : '¡Ya habías intentado con este jugador!', 'info');
+                return;
+            }
+
+            if (match) {
                 // Correct guess!
-                const match = validNormMap[nVal];
                 revealPlayerCard(match.index, match.name, true);
-                guessedPlayers.add(nVal);
+                guessedPlayers.add(canonicalNorm);
                 score++;
                 document.getElementById('found-count').textContent = score;
                 FootyUI.toast(isEs ? `¡Correcto! ${match.name} cumple ambas condiciones.` : `Correct! ${match.name} matches both statements!`, 'success');
@@ -1172,32 +1225,26 @@
             } else {
                 // Wrong guess
                 livesCtrl.lose();
-                wrongGuessesCtrl.add(val);
-
-                const stmtA = isEs ? (puzzleData.statement_a_es || puzzleData.statement_a) : puzzleData.statement_a;
-                const stmtB = isEs ? (puzzleData.statement_b_es || puzzleData.statement_b) : puzzleData.statement_b;
+                wrongGuessesCtrl.add(playerName);
 
                 FootyUI.showFeedback({
                     isCorrect: false,
                     title: isEs ? 'INCORRECTO' : 'INCORRECT!',
-                    message: isEs ? `${val} no cumple ambas condiciones. Pierdes 1 vida.` : `${val} does not match both statements! Lost 1 life.`,
-                    guess: val,
+                    message: isEs ? `${playerName} no cumple ambas condiciones. Pierdes 1 vida.` : `${playerName} does not match both statements! Lost 1 life.`,
+                    guess: playerName,
                     gameId: GAME_ID,
                     puzzleNum,
                     puzzleId,
                     theme: `${puzzleData.statement_a} & ${puzzleData.statement_b}`,
-                    context: `This & That intersection challenge. Statement A: "${puzzleData.statement_a}", Statement B: "${puzzleData.statement_b}". User guessed: "${val}". Verify if this player genuinely satisfies BOTH conditions in senior football (1990-2026 or verified historic legends). If valid, set verified=true and provide exact career details.`,
+                    context: `This & That intersection challenge. Statement A: "${puzzleData.statement_a}", Statement B: "${puzzleData.statement_b}". User guessed: "${playerName}". Verify if this player genuinely satisfies BOTH conditions in senior football (1990-2026 or verified historic legends). If valid, set verified=true and provide exact career details.`,
                     canVar: true,
                     onVarAccepted: (res) => {
-                        handleVarApproved(val, res);
+                        handleVarApproved(playerName, res);
                     }
                 });
 
                 saveCurrentProgress();
             }
-
-            input.value = '';
-            errEl.classList.add('hidden');
         }
 
         function revealPlayerCard(index, name, isCorrect) {
