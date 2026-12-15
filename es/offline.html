@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Sin Conexión | Playmaker</title>
+  <meta name="robots" content="noindex, nofollow"/>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #080b12;
+      --surface: #111726;
+      --surface-border: rgba(255, 255, 255, 0.12);
+      --text: #f8fafc;
+      --muted: #cbd5e1;
+      --accent: #39ff14;
+      --accent-dark: #051404;
+      --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(circle at 50% 0%, rgba(57, 255, 20, 0.12), transparent 55%),
+        linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+      background-size: 100% 100%, 36px 36px, 36px 36px;
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      line-height: 1.5;
+    }
+    header {
+      width: 100%;
+      padding: 1rem 1.5rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      background: rgba(8, 11, 18, 0.88);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.625rem;
+      color: var(--text);
+      text-decoration: none;
+      font-weight: 800;
+      font-size: 1.125rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      background: var(--accent);
+      box-shadow: 0 0 12px rgba(57, 255, 20, 0.7);
+      flex-shrink: 0;
+    }
+    .header-link {
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 0.8125rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 0.45rem 0.85rem;
+      border-radius: 0.5rem;
+      border: 1px solid rgba(57, 255, 20, 0.4);
+      background: rgba(57, 255, 20, 0.1);
+    }
+    .header-link:hover, .header-link:focus-visible {
+      background: rgba(57, 255, 20, 0.2);
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    main {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+    }
+    .card {
+      width: 100%;
+      max-width: 28rem;
+      background: rgba(17, 23, 38, 0.92);
+      border: 1px solid var(--surface-border);
+      border-radius: 1.25rem;
+      padding: 2rem 1.75rem;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+    .icon-wrap {
+      width: 4rem;
+      height: 4rem;
+      margin: 0 auto 1.25rem;
+      border-radius: 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: var(--amber);
+    }
+    .badge {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--amber);
+      margin-bottom: 0.5rem;
+    }
+    h1 {
+      font-size: 1.875rem;
+      font-weight: 900;
+      letter-spacing: -0.01em;
+      text-transform: uppercase;
+      font-style: italic;
+      margin-bottom: 0.75rem;
+      color: var(--text);
+    }
+    p {
+      color: var(--muted);
+      font-size: 0.95rem;
+      margin-bottom: 1.75rem;
+    }
+    .actions {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+    .btn-primary {
+      width: 100%;
+      appearance: none;
+      border: none;
+      border-radius: 0.75rem;
+      padding: 0.875rem 1.25rem;
+      background: var(--accent);
+      color: var(--accent-dark);
+      font-size: 0.95rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 10px 24px rgba(57, 255, 20, 0.22);
+    }
+    .btn-primary:hover, .btn-primary:focus-visible {
+      filter: brightness(1.08);
+      outline: 2px solid #ffffff;
+      outline-offset: 2px;
+    }
+    .btn-secondary {
+      width: 100%;
+      display: inline-block;
+      text-decoration: none;
+      border-radius: 0.75rem;
+      padding: 0.825rem 1.25rem;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--text);
+      font-size: 0.925rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+    }
+    .btn-secondary:hover, .btn-secondary:focus-visible {
+      background: rgba(255, 255, 255, 0.12);
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .lang-row {
+      margin-top: 1.25rem;
+      font-size: 0.8125rem;
+      color: var(--muted);
+    }
+    .lang-row a {
+      color: var(--accent);
+      text-decoration: underline;
+    }
+    footer {
+      text-align: center;
+      padding: 1rem 1.5rem 1.5rem;
+      font-size: 0.75rem;
+      color: rgba(203, 213, 225, 0.65);
+    }
+    footer a {
+      color: var(--muted);
+      text-decoration: none;
+      margin: 0 0.4rem;
+    }
+    footer a:hover {
+      color: var(--accent);
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <a href="/es/" class="brand">
+      <span class="brand-dot" aria-hidden="true"></span>
+      <span>Playmaker</span>
+    </a>
+    <a href="/es/" class="header-link">Lobby del Arcade</a>
+  </header>
+
+  <main>
+    <section class="card" aria-labelledby="offline-heading">
+      <div class="icon-wrap" aria-hidden="true">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="2" y1="2" x2="22" y2="22"/>
+          <path d="M8.5 16.5a5 5 0 0 1 7 0"/>
+          <path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"/>
+          <path d="M10.71 5.05A16 16 0 0 1 22.58 9"/>
+          <path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"/>
+          <path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"/>
+          <line x1="12" y1="20" x2="12.01" y2="20"/>
+        </svg>
+      </div>
+      <div class="badge">Conexión Perdida</div>
+      <h1 id="offline-heading">Estás Sin Conexión</h1>
+      <p>
+        Este reto aún no está guardado para jugar sin internet. Comprueba tu conexión e inténtalo de nuevo, o vuelve al lobby de Playmaker.
+      </p>
+      <div class="actions">
+        <button type="button" id="retry-btn" class="btn-primary">Reintentar</button>
+        <a href="/es/" class="btn-secondary">Volver al Lobby del Arcade</a>
+      </div>
+      <div class="lang-row">
+        Prefer English? <a href="/offline.html">View in English</a>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div>PLAYMAKER &copy; 2026</div>
+    <div>
+      <a href="/es/">Inicio</a>
+      <span aria-hidden="true">&middot;</span>
+      <a href="/">English</a>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var btn = document.getElementById('retry-btn');
+      if (btn) {
+        btn.addEventListener('click', function () {
+          window.location.reload();
+        });
+      }
+      window.addEventListener('online', function () {
+        window.location.reload();
+      });
+    })();
+  </script>
+</body>
+</html>
