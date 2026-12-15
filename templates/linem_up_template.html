@@ -315,10 +315,10 @@
                         FINAL
                     </span>
                 </div>
-                <div class="text-[10px] sm:text-xs font-mono text-on-surface-variant flex items-center gap-2 sm:gap-3">
+                <div class="text-[10px] sm:text-xs font-mono text-on-surface-variant flex flex-wrap items-center gap-x-2 gap-y-0.5 sm:gap-3 min-w-0">
                     <span id="match-date">2014-05-24</span>
                     <span class="text-white/20">•</span>
-                    <span id="match-stadium" class="truncate max-w-[120px] sm:max-w-none">Estádio da Luz</span>
+                    <span id="match-stadium" class="fa-wrap-text">Estádio da Luz</span>
                 </div>
             </div>
 
@@ -327,7 +327,7 @@
                 <!-- Home Club -->
                 <div class="flex-1 flex items-center justify-end gap-1.5 sm:gap-3 text-right min-w-0">
                     <div class="min-w-0">
-                        <h2 id="home-club-name" class="font-headline text-xs sm:text-xl md:text-2xl text-white tracking-wide truncate">
+                        <h2 id="home-club-name" class="font-headline text-xs sm:text-xl md:text-2xl text-white tracking-wide fa-wrap-club-name">
                             REAL MADRID
                         </h2>
                         <div class="flex items-center justify-end gap-1 mt-0.5">
@@ -354,7 +354,7 @@
                 <div class="flex-1 flex items-center justify-start gap-1.5 sm:gap-3 text-left min-w-0">
                     <img id="away-club-crest" src="../assets/badges/atletico_madrid.png" alt="" class="w-8 h-8 sm:w-12 sm:h-12 object-contain shrink-0 drop-shadow-md" onerror="if(!this.src.endsWith('mystery_origin.png')) this.src=(window.location.pathname.includes('/es/')?'../../':'../')+'assets/badges/mystery_origin.png';"/>
                     <div class="min-w-0">
-                        <h2 id="away-club-name" class="font-headline text-xs sm:text-xl md:text-2xl text-white tracking-wide truncate">
+                        <h2 id="away-club-name" class="font-headline text-xs sm:text-xl md:text-2xl text-white tracking-wide fa-wrap-club-name">
                             ATLÉTICO DE MADRID
                         </h2>
                         <div class="flex items-center justify-start gap-1 mt-0.5">
@@ -734,7 +734,7 @@
 
             // Autocomplete Dropdown (seed puzzle's hidden players for offline resilience)
             const playersData = (typeof ALL_PLAYERS !== 'undefined' && Array.isArray(ALL_PLAYERS)) ? [...ALL_PLAYERS] : [];
-            if (activeGameData) {
+            if (typeof puzzleData !== 'undefined' && puzzleData) {
                 const seenLocal = new Set(playersData.map(p => normStr(p.Name || p.name || '')));
                 const addHidden = (hp) => {
                     const name = typeof hp === 'string' ? hp : (hp && (hp.name || hp.player_name || hp.Name));
@@ -745,8 +745,8 @@
                         playersData.push({ Name: name, Nationality: (hp && hp.nationality) || '', Position: (hp && hp.position) || 'Player', MarketValue: 50000000 });
                     }
                 };
-                if (Array.isArray(activeGameData.home_hidden_players)) activeGameData.home_hidden_players.forEach(addHidden);
-                if (Array.isArray(activeGameData.away_hidden_players)) activeGameData.away_hidden_players.forEach(addHidden);
+                if (Array.isArray(puzzleData.home_hidden_players)) puzzleData.home_hidden_players.forEach(addHidden);
+                if (Array.isArray(puzzleData.away_hidden_players)) puzzleData.away_hidden_players.forEach(addHidden);
             }
             dropdown = new FootyUI.FootyDropdown({
                 catalogType: 'players',
@@ -1124,10 +1124,10 @@
                 
                 const hintContent = isHintRevealed ? `
                     <div class="my-0.5 space-y-0.5 animate-slot-flip min-h-[26px] sm:min-h-[30px] flex flex-col justify-center">
-                        <span class="text-[9px] sm:text-[11px] font-mono text-accent font-bold block line-clamp-1 break-words">
+                        <span class="text-[9px] sm:text-[11px] font-mono text-accent font-bold block fa-wrap-text">
                             ${displayPosition}
                         </span>
-                        <span class="text-[8px] sm:text-[10px] font-mono text-white/90 block line-clamp-1 break-words">
+                        <span class="text-[8px] sm:text-[10px] font-mono text-white/90 block fa-wrap-text">
                             ${p.flag || ''} ${displayNationality}
                         </span>
                     </div>
@@ -1170,11 +1170,11 @@
                         </div>
                     </div>
                     <div class="my-0.5 min-h-[26px] sm:min-h-[30px] flex items-center justify-center">
-                        <span class="text-[9px] sm:text-xs md:text-sm font-title font-bold text-white block line-clamp-2 break-words leading-tight text-center" title="${p.player_name}">
+                        <span class="text-[9px] sm:text-xs md:text-sm font-title font-bold text-white block fa-wrap-text leading-tight text-center" title="${p.player_name}">
                             ${p.player_name}
                         </span>
                     </div>
-                    <div class="text-[8px] sm:text-[10px] font-mono text-on-surface-variant truncate">
+                    <div class="text-[8px] sm:text-[10px] font-mono text-on-surface-variant fa-wrap-text">
                         ${p.flag || ''} ${displayNationality}
                     </div>
                     ${solvedOutcomeBadge}
@@ -1432,11 +1432,11 @@
                                 ${p.number ? `<span>#${p.number}</span>` : ''}
                             </div>
                             <div class="my-0.5 min-h-[26px] sm:min-h-[30px] flex items-center justify-center">
-                                <span class="text-[9px] sm:text-xs md:text-sm font-title font-bold text-error block line-clamp-2 break-words leading-tight" title="${p.player_name}">
+                                <span class="text-[9px] sm:text-xs md:text-sm font-title font-bold text-error block fa-wrap-text leading-tight" title="${p.player_name}">
                                     ${p.player_name}
                                 </span>
                             </div>
-                            <div class="text-[8px] sm:text-[10px] font-mono text-error/80 truncate">
+                            <div class="text-[8px] sm:text-[10px] font-mono text-error/80 fa-wrap-text">
                                 ${p.flag || ''} ${displayNationality}
                             </div>
                             ${missedOutcomeBadge}

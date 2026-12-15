@@ -1551,7 +1551,8 @@ textarea.fa-feedback-input:focus-visible,
     line-height: 1.2;
     letter-spacing: 0.06em;
     text-transform: uppercase;
-    white-space: nowrap;
+    white-space: normal;
+    text-align: center;
     vertical-align: middle;
     max-width: 100%;
     box-sizing: border-box;
@@ -1564,8 +1565,10 @@ textarea.fa-feedback-input:focus-visible,
 }
 
 .fa-outcome-badge__label {
-    overflow: hidden;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    white-space: normal;
+    min-width: 0;
 }
 
 .fa-outcome-badge--solved {
@@ -1798,6 +1801,28 @@ textarea.fa-feedback-input:focus-visible,
     .fa-pwa-btn-install:hover {
         transform: none !important;
     }
+}
+
+/* ── Shared Fluid Text Wrapping (WCAG 2.2 SC 1.4.12 / C36 / C35) ── */
+.fa-wrap-text,
+.fa-wrap-card-copy,
+.fa-wrap-club-name {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    white-space: normal;
+    min-width: 0;
+    overflow: visible;
+    text-overflow: clip;
+    -webkit-line-clamp: unset;
+    line-clamp: unset;
+}
+
+.fa-wrap-card-copy {
+    display: block;
+}
+
+.fa-wrap-club-name {
+    line-height: 1.15;
 }
 
 

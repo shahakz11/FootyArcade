@@ -780,18 +780,18 @@
                         </div>
                     </div>
                     <div class="grid grid-cols-5 gap-2 items-center">
-                        <div class="col-span-2">
+                        <div class="col-span-2 min-w-0">
                             <span class="text-[8px] uppercase font-mono tracking-wider text-on-surface-variant block">FROM</span>
                             <span class="block h-5 w-full rounded shimmer" id="redacted-from-${i}"></span>
-                            <span class="font-bold text-accent text-xs md:text-sm line-clamp-2 hidden" id="revealed-from-${i}">${tr.from_club_name}</span>
+                            <span class="font-bold text-accent text-xs md:text-sm fa-wrap-club-name hidden" id="revealed-from-${i}">${tr.from_club_name}</span>
                         </div>
                         <div class="col-span-1 text-center text-on-surface-variant">
                             <span class="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span>
                         </div>
-                        <div class="col-span-2">
+                        <div class="col-span-2 min-w-0">
                             <span class="text-[8px] uppercase font-mono tracking-wider text-on-surface-variant block">TO</span>
                             <span class="block h-5 w-full rounded shimmer" id="redacted-dest-${i}"></span>
-                            <span class="font-bold text-white text-xs md:text-sm hidden line-clamp-2" id="revealed-dest-${i}">${tr.to_club_name}</span>
+                            <span class="font-bold text-white text-xs md:text-sm hidden fa-wrap-club-name" id="revealed-dest-${i}">${tr.to_club_name}</span>
                         </div>
                     </div>
                 </div>
