@@ -593,6 +593,7 @@
         const IS_BACK_IN_TIME  = true;
         if (typeof FootyI18n !== 'undefined') FootyI18n.setLang('es');
         const MAX_BACK_DAYS    = 7;
+        const DAY_OFFSET       = 4;
     </script>
     
 <!-- Micro-interaction Script -->
@@ -620,6 +621,19 @@
     let manuallyRevealed = new Set();
     let revealedHints = new Set();
     let allPlayersPool = [];
+    let initialTransfersLength = 0;
+
+    function formatOrdinal(n) {
+        const num = parseInt(n, 10);
+        if (!num || num <= 0) return '10th';
+        const mod100 = num % 100;
+        if (mod100 >= 11 && mod100 <= 13) return `${num}th`;
+        const mod10 = num % 10;
+        if (mod10 === 1) return `${num}st`;
+        if (mod10 === 2) return `${num}nd`;
+        if (mod10 === 3) return `${num}rd`;
+        return `${num}th`;
+    }
 
     // ── FootyUI components ────────────────────────────────────
     FootyUI.initAccentColor(ACCENT_HEX);
@@ -629,12 +643,14 @@
 
     // ── Init ──────────────────────────────────────────────────
     document.addEventListener('DOMContentLoaded', () => {
+        initialTransfersLength = Array.isArray(activeGameData.transfers) ? activeGameData.transfers.length : 0;
+
         // Load session-modified puzzle from prior VAR overrules if present
         try {
             const saved = sessionStorage.getItem(`var_transfers_${GAME_ID}_${puzzleNum}`);
             if (saved) {
                 const parsed = JSON.parse(saved);
-                if (Array.isArray(parsed) && parsed.length === 10) {
+                if (Array.isArray(parsed) && initialTransfersLength > 0 && parsed.length === initialTransfersLength) {
                     activeGameData.transfers = parsed;
                 }
             }
@@ -734,7 +750,8 @@
                     }
                     activeGameData.transfers.splice(insertedIndex, 0, newTransfer);
 
-                    if (activeGameData.transfers.length > 10) {
+                    const maxListLength = initialTransfersLength > 0 ? initialTransfersLength : 10;
+                    if (activeGameData.transfers.length > maxListLength) {
                         const dropped = activeGameData.transfers.pop();
                         if (dropped) {
                             guessedPlayers.delete(dropped.player_name);
@@ -1179,9 +1196,10 @@
             const lastTransfer = activeGameData.transfers[activeGameData.transfers.length - 1];
             const lowestFee = parseFloat(lastTransfer?.transfer_fee || lastTransfer?.fee_cleaned || 0);
             const formattedCutoff = lowestFee > 0 ? FootyUI.formatFee(lowestFee) : '€8.0M';
+            const cutoffRankLabel = formatOrdinal(activeGameData.transfers.length);
             const varContext = activeGameData.mode === 'club'
-                ? `Top record signings / incoming transfers TO ${activeGameData.name} (club mode). 10th-place cutoff fee is ${formattedCutoff}. Verify if ${matched.Name} has a legitimate incoming transfer signed BY ${activeGameData.name} meeting or exceeding this cutoff according to official Transfermarkt records. The buying club (to_club) MUST be ${activeGameData.name}. Outgoing departures/sales FROM ${activeGameData.name} are strictly invalid. Return exact fee_amount, year, from_club, and to_club.`
-                : `Top transfers for ${activeGameData.name} players (nationality mode). 10th-place cutoff fee is ${formattedCutoff}. Verify if ${matched.Name} represented ${activeGameData.name} internationally and had a legitimate club-to-club transfer meeting or exceeding this cutoff according to official Transfermarkt records. Return exact fee_amount, year, from_club, and to_club.`;
+                ? `Top record signings / incoming transfers TO ${activeGameData.name} (club mode). ${cutoffRankLabel}-place cutoff fee is ${formattedCutoff}. Verify if ${matched.Name} has a legitimate incoming transfer signed BY ${activeGameData.name} meeting or exceeding this cutoff according to official Transfermarkt records. The buying club (to_club) MUST be ${activeGameData.name}. Outgoing departures/sales FROM ${activeGameData.name} are strictly invalid. Return exact fee_amount, year, from_club, and to_club.`
+                : `Top transfers for ${activeGameData.name} players (nationality mode). ${cutoffRankLabel}-place cutoff fee is ${formattedCutoff}. Verify if ${matched.Name} represented ${activeGameData.name} internationally and had a legitimate club-to-club transfer meeting or exceeding this cutoff according to official Transfermarkt records. Return exact fee_amount, year, from_club, and to_club.`;
             FootyUI.showFeedback({
                 isCorrect: false,
                 title: '¡INCORRECTO!',
@@ -1294,9 +1312,10 @@
         }
         activeGameData.transfers.splice(insertedIndex, 0, newTransfer);
 
-        // 7. Drop the 11th player from answers (e.g. Benjamin Stambouli)
+        // 7. Trim overflow player beyond the initial puzzle list length
+        const maxListLength = initialTransfersLength > 0 ? initialTransfersLength : 10;
         let droppedPlayer = null;
-        if (activeGameData.transfers.length > 10) {
+        if (activeGameData.transfers.length > maxListLength) {
             droppedPlayer = activeGameData.transfers.pop();
             if (droppedPlayer) {
                 guessedPlayers.delete(droppedPlayer.player_name);
@@ -1321,7 +1340,7 @@
             FootyUI.scrollToElement(newRow, { block: 'center' });
         }
 
-        const droppedText = droppedPlayer ? ` (${droppedPlayer.player_name} moved off top 10)` : '';
+        const droppedText = droppedPlayer ? ` (${droppedPlayer.player_name} moved off top ${maxListLength})` : '';
         FootyUI.toast(`VAR Overruled: ${playerName} inserted at #${insertedIndex + 1}!${droppedText}`, 'success');
 
         // 11. Save modified puzzle to sessionStorage

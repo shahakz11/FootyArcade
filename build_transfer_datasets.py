@@ -266,17 +266,19 @@ def main():
 
     # --- 1. Generating Club Transfers ---
     print("Processing Club Transfers...")
-    high_value_transfers = df_transfers[df_transfers['transfer_fee'] > TRANSFER_FEE_THRESHOLD]
-    club_high_value_transfers_count = high_value_transfers['to_club_name'].value_counts()
+    high_value_transfers = df_transfers[df_transfers['transfer_fee'] >= TRANSFER_FEE_THRESHOLD]
+    club_high_value_transfers_count = high_value_transfers.groupby('to_club_name')['player_name'].nunique()
     eligible_clubs = club_high_value_transfers_count[club_high_value_transfers_count >= 10].index.tolist()
 
     print(f"Number of eligible clubs: {len(eligible_clubs)}")
 
     # Compute original eligible clubs to preserve exact daily puzzle sequence
     df_dc_transfers_clean = df_dc_transfers.dropna(subset=['transfer_fee']).copy()
+    df_dc_transfers_clean['player_name'] = df_dc_transfers_clean['player_name'].fillna('').astype(str).str.replace(r'\s*\(\d+\)$', '', regex=True).str.strip()
+    df_dc_transfers_clean = df_dc_transfers_clean[df_dc_transfers_clean['player_name'] != ''].copy()
     df_dc_transfers_clean['to_club_name'] = df_dc_transfers_clean['to_club_name'].apply(clean_club_name)
-    dc_high_val = df_dc_transfers_clean[df_dc_transfers_clean['transfer_fee'] > TRANSFER_FEE_THRESHOLD]
-    dc_counts = dc_high_val['to_club_name'].value_counts()
+    dc_high_val = df_dc_transfers_clean[df_dc_transfers_clean['transfer_fee'] >= TRANSFER_FEE_THRESHOLD]
+    dc_counts = dc_high_val.groupby('to_club_name')['player_name'].nunique()
     orig_eligible_clubs = dc_counts[dc_counts >= 10].index.tolist()
 
     random.seed(42)
@@ -297,7 +299,7 @@ def main():
         selected_club = shuffled_clubs[day % len(shuffled_clubs)]
         club_transfers = df_transfers[
             (df_transfers['to_club_name'] == selected_club) &
-            (df_transfers['transfer_fee'] > TRANSFER_FEE_THRESHOLD)
+            (df_transfers['transfer_fee'] >= TRANSFER_FEE_THRESHOLD)
         ].copy()
 
         # For each player, select only their highest transfer fee (unique player)
@@ -464,9 +466,17 @@ def main():
         (~df_dest_merged['to_club_name'].str.contains(youth_patterns, na=False))
     ].copy()
     
-    # Filter age >= 17 and exclude transfers between the same club/aliases
+    # Filter age >= 17, transfer_fee >= 1M EUR, non-loan moves, and exclude transfers between the same club/aliases
+    DEST_MIN_TRANSFER_FEE = 1_000_000
+    dest_is_loan = (
+        df_dest_clean['transfer_type'].fillna('').astype(str).str.contains('loan', case=False, na=False)
+        if 'transfer_type' in df_dest_clean.columns
+        else pd.Series(False, index=df_dest_clean.index)
+    )
     df_dest_clean = df_dest_clean[
         (df_dest_clean['age_at_transfer'] >= 17) &
+        (df_dest_clean['transfer_fee'] >= DEST_MIN_TRANSFER_FEE) &
+        (~dest_is_loan) &
         (df_dest_clean['from_club_name'].str.strip().str.lower() != df_dest_clean['to_club_name'].str.strip().str.lower())
     ].copy()
 
@@ -494,15 +504,22 @@ def main():
     df_dc_dest_merged['transfer_date'] = pd.to_datetime(df_dc_dest_merged['transfer_date'], format='mixed', errors='coerce')
     df_dc_dest_merged['date_of_birth'] = pd.to_datetime(df_dc_dest_merged['date_of_birth'], format='mixed', errors='coerce')
     df_dc_dest_merged['age_at_transfer'] = (df_dc_dest_merged['transfer_date'] - df_dc_dest_merged['date_of_birth']).dt.days / 365.25
+    df_dc_dest_merged['transfer_fee'] = pd.to_numeric(df_dc_dest_merged['transfer_fee'], errors='coerce')
+    dc_dest_is_loan = (
+        df_dc_dest_merged['transfer_type'].fillna('').astype(str).str.contains('loan', case=False, na=False)
+        if 'transfer_type' in df_dc_dest_merged.columns
+        else pd.Series(False, index=df_dc_dest_merged.index)
+    )
 
     df_dc_dest_clean = df_dc_dest_merged[
         (~df_dc_dest_merged['from_club_name'].str.contains(youth_patterns, na=False)) &
         (~df_dc_dest_merged['to_club_name'].str.contains(youth_patterns, na=False)) &
         (df_dc_dest_merged['age_at_transfer'] >= 17) &
+        (df_dc_dest_merged['transfer_fee'] >= DEST_MIN_TRANSFER_FEE) &
+        (~dc_dest_is_loan) &
         (df_dc_dest_merged['from_club_name'].str.strip().str.lower() != df_dc_dest_merged['to_club_name'].str.strip().str.lower())
     ].copy()
 
-    df_dc_dest_clean['transfer_fee'] = pd.to_numeric(df_dc_dest_clean['transfer_fee'], errors='coerce')
     dc_players_with_big_tr = df_dc_dest_clean[df_dc_dest_clean['transfer_fee'] >= 15_000_000]['player_id'].unique()
     df_dc_dest_clean_big = df_dc_dest_clean[df_dc_dest_clean['player_id'].isin(dc_players_with_big_tr)]
 
@@ -522,19 +539,21 @@ def main():
     random.seed(99)
     random.shuffle(new_dest_pids)
 
-    selected_pids = (orig_dest_pids + new_dest_pids)[:180]
+    candidate_pids = orig_dest_pids + new_dest_pids
     
     dest_games_list = []
     clubs_in_careers = set()
     
-    for day, pid in enumerate(selected_pids):
+    for pid in candidate_pids:
+        if len(dest_games_list) >= num_days:
+            break
         p_transfers = df_dest_eligible[df_dest_eligible['player_id'] == pid].copy()
         raw_recs = p_transfers.to_dict('records')
         cleaned_recs = clean_career_transfers(raw_recs, aliases)
         if len(cleaned_recs) < 2:
             continue
         cleaned_df = pd.DataFrame(cleaned_recs)
-        cleaned_df['game_day'] = day + 1
+        cleaned_df['game_day'] = len(dest_games_list) + 1
         
         # Keep track of clubs for autocomplete
         for _, row in cleaned_df.iterrows():
