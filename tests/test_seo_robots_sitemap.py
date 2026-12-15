@@ -153,6 +153,8 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         self.assertTrue(self.parser.can_fetch("https://playmaker.best/es/"))
         self.assertTrue(self.parser.can_fetch("https://playmaker.best/about.html"))
         self.assertTrue(self.parser.can_fetch("https://playmaker.best/es/about.html"))
+        self.assertTrue(self.parser.can_fetch("https://playmaker.best/contact.html"))
+        self.assertTrue(self.parser.can_fetch("https://playmaker.best/es/contact.html"))
         self.assertTrue(self.parser.can_fetch("https://playmaker.best/privacy.html"))
         self.assertTrue(self.parser.can_fetch("https://playmaker.best/es/privacy.html"))
         self.assertTrue(self.parser.can_fetch("https://playmaker.best/terms.html"))
@@ -166,8 +168,12 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "OAI-SearchBot",
             "ChatGPT-User",
             "ClaudeBot",
+            "Claude-SearchBot",
+            "Claude-User",
             "PerplexityBot",
+            "Perplexity-User",
             "Applebot-Extended",
+            "Google-Extended",
         ]
         test_days = [1, 2, 7]
 
@@ -194,8 +200,12 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "OAI-SearchBot",
             "ChatGPT-User",
             "ClaudeBot",
+            "Claude-SearchBot",
+            "Claude-User",
             "PerplexityBot",
+            "Perplexity-User",
             "Applebot-Extended",
+            "Google-Extended",
         ]
         allowed_urls = [
             "https://playmaker.best/",
@@ -250,36 +260,71 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             )
 
     def test_firebase_json_hardening(self):
-        """Verify firebase.json ignores internal files, sets archive X-Robots-Tag, and defines required redirects."""
+        """Verify firebase.json deploys from dist/ with minimal safety ignores, sets archive X-Robots-Tag, and defines required redirects."""
+        from scripts.stage_hosting_dist import ALLOWED_PUBLIC_DIRS, ALLOWED_ROOT_FILES
+
         firebase_path = os.path.join(self.root_dir, "firebase.json")
         self.assertTrue(os.path.exists(firebase_path), "firebase.json must exist")
         with open(firebase_path, "r", encoding="utf-8") as f:
             config = json.load(f)
 
         hosting = config.get("hosting", {})
+        self.assertEqual(
+            hosting.get("public"),
+            "dist",
+            "firebase.json hosting.public must be 'dist' (allowlist-staged output)",
+        )
+
         ignore = set(hosting.get("ignore", []))
         expected_ignores = {
+            "firebase.json",
+            "**/.*",
+            "**/node_modules/**",
+        }
+        missing_ignores = expected_ignores - ignore
+        self.assertFalse(missing_ignores, f"firebase.json hosting.ignore missing entries: {sorted(missing_ignores)}")
+
+        # Internal files and directories must NOT be in the staging allowlist
+        allowed_roots = set(ALLOWED_ROOT_FILES)
+        allowed_dirs = set(ALLOWED_PUBLIC_DIRS)
+        for internal_file in [
             "admin_tiktok.html",
             "puzzle_calendar_ledger.json",
             "tight_header_stadium.html",
             "package.json",
             "requirements.txt",
             "appsscript.json",
-            "preview_career_flight_*.jpg",
-            "mockups/**",
-            "video_engine/**",
-            "gas/**",
-            "gas_outreach/**",
-            "docs/**",
-            "scripts/**",
-            "supabase/**",
-        }
-        missing_ignores = expected_ignores - ignore
-        self.assertFalse(missing_ignores, f"firebase.json hosting.ignore missing entries: {sorted(missing_ignores)}")
+            "google-apps-script.js",
+        ]:
+            self.assertNotIn(
+                internal_file,
+                allowed_roots,
+                f"Internal file must not be in hosting allowlist: {internal_file}",
+            )
+        for internal_dir in [
+            "mockups",
+            "video_engine",
+            "gas",
+            "gas_outreach",
+            "docs",
+            "scripts",
+            "supabase",
+            "templates",
+            "tests",
+            "data",
+            "private",
+            "reports",
+        ]:
+            self.assertNotIn(
+                internal_dir,
+                allowed_dirs,
+                f"Internal directory must not be in hosting allowlist: {internal_dir}",
+            )
 
         # Public assets must NOT be ignored
         for public_file in ["index.html", "manifest.json", "games.json", "llms.txt", "sitemap.xml", "sw.js"]:
             self.assertNotIn(public_file, ignore, f"Public file must not be ignored in firebase.json: {public_file}")
+            self.assertIn(public_file, allowed_roots, f"Public file must be in hosting allowlist: {public_file}")
 
         # Verify X-Robots-Tag headers on EN and ES archive pages
         headers = hosting.get("headers", [])
@@ -293,6 +338,31 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             header_map.get("/es/games/*_d[1-7].html", {}).get("X-Robots-Tag"),
             "noindex, follow",
             "ES archive pages must send X-Robots-Tag: noindex, follow",
+        )
+
+        # Verify Cache-Control revalidation headers on HTML and clean directory routes
+        for html_source in (
+            "**/*.html",
+            "/",
+            "/es/",
+            "/leagues/**",
+            "/es/ligas/**",
+            "/guides/**",
+            "/es/guias/**",
+        ):
+            self.assertEqual(
+                header_map.get(html_source, {}).get("Cache-Control"),
+                "public, max-age=0, must-revalidate",
+                f"Clean HTML route {html_source} must send Cache-Control: public, max-age=0, must-revalidate",
+            )
+        # Verify static asset cache headers remain intact
+        self.assertEqual(
+            header_map.get("/games/catalog/**", {}).get("Cache-Control"),
+            "public, max-age=31536000, immutable",
+        )
+        self.assertEqual(
+            header_map.get("/games/*.@(css|js)", {}).get("Cache-Control"),
+            "public, max-age=86400",
         )
 
         # Verify 301 clean-URL and template redirects, with specific template redirects before /templates/**
@@ -411,6 +481,8 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "https://playmaker.best/marketing.html",
             "https://playmaker.best/about.html",
             "https://playmaker.best/es/about.html",
+            "https://playmaker.best/contact.html",
+            "https://playmaker.best/es/contact.html",
             "https://playmaker.best/privacy.html",
             "https://playmaker.best/es/privacy.html",
             "https://playmaker.best/terms.html",
@@ -665,6 +737,8 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             os.path.join(self.root_dir, "marketing.html"),
             os.path.join(self.root_dir, "about.html"),
             os.path.join(self.root_dir, "es", "about.html"),
+            os.path.join(self.root_dir, "contact.html"),
+            os.path.join(self.root_dir, "es", "contact.html"),
             os.path.join(self.root_dir, "privacy.html"),
             os.path.join(self.root_dir, "es", "privacy.html"),
             os.path.join(self.root_dir, "terms.html"),

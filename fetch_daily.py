@@ -2525,6 +2525,7 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
     sections.append("  <!-- Legal / Trust / Marketing -->")
     trust_pairs = [
         ("about.html", "es/about.html", "0.8"),
+        ("contact.html", "es/contact.html", "0.8"),
     ]
     for en_file, es_file, priority in trust_pairs:
         en_url = f"{site_url}/{en_file}"

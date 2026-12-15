@@ -34,7 +34,7 @@ ORG_DESCRIPTION = (
 ORG_CONTACT_POINT = {
     "@type": "ContactPoint",
     "contactType": "customer support",
-    "url": f"{SITE_URL}/about.html#contact",
+    "url": f"{SITE_URL}/contact.html",
     "availableLanguage": ["English", "Spanish"],
 }
 
@@ -216,6 +216,8 @@ def render_llms_txt(games):
         f"- **Spanish Hub:** {SITE_URL}/es/",
         f"- **About & Methodology (EN):** {SITE_URL}/about.html",
         f"- **Acerca de y Metodología (ES):** {SITE_URL}/es/about.html",
+        f"- **Contact & Support (EN):** {SITE_URL}/contact.html",
+        f"- **Contacto y Soporte (ES):** {SITE_URL}/es/contact.html",
         f"- **Premier League Trivia Hub (EN / ES):** {SITE_URL}/leagues/premier-league/ | {SITE_URL}/es/ligas/premier-league/",
         f"- **La Liga Trivia Hub (EN / ES):** {SITE_URL}/leagues/la-liga/ | {SITE_URL}/es/ligas/la-liga/",
         f"- **Champions League Trivia Hub (EN / ES):** {SITE_URL}/leagues/champions-league/ | {SITE_URL}/es/ligas/champions-league/",

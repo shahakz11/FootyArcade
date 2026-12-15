@@ -107,6 +107,8 @@ class TestGeoParity(unittest.TestCase):
 
         self.assertIn(f"{SITE_URL}/", content)
         self.assertIn(f"{SITE_URL}/es/", content)
+        self.assertIn(f"{SITE_URL}/contact.html", content)
+        self.assertIn(f"{SITE_URL}/es/contact.html", content)
         self.assertIn("June 2026", content)
         self.assertIn("Transfermarkt", content)
         self.assertIn("00:00 UTC", content)
