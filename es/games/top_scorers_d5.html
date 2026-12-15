@@ -71,8 +71,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap" rel="stylesheet"/>
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../../games/tailwind.min.css?v=12"/>
-    <link rel="stylesheet" href="../../games/footy-ui.css?v=12"/>
+    <link rel="stylesheet" href="../../games/tailwind.min.css?v=13"/>
+    <link rel="stylesheet" href="../../games/footy-ui.css?v=13"/>
     <style>
         /* Wire accent color for footy-ui.css shared components */
         :root { --fa-accent-rgb: 245,158,11; --fa-correct-rgb: 57,255,20; --fa-accent-glow: rgba(245,158,11,0.25); }
@@ -582,18 +582,19 @@
     </div>
 
     <!-- Shared Playmaker JS library -->
-    <script src="../../games/footy-i18n.js?v=12"></script>
-    <script src="../../games/footy-ui.js?v=12"></script>
+    <script src="../../games/footy-i18n.js?v=13"></script>
+    <script src="../../games/footy-ui.js?v=13"></script>
 
 
     <script id="daily-game-data">
-        const DAILY_SCORERS_GAME = {"name": "Ligue 1 2020/21", "scorers": [{"player_name": "Kylian Mbappé", "club_name": "Paris Saint-Germain", "goals": 27, "appearances": 31, "nationality": "France"}, {"player_name": "Memphis Depay", "club_name": "Lyon", "goals": 20, "appearances": 37, "nationality": "Netherlands"}, {"player_name": "Wissam Ben Yedder", "club_name": "Monaco", "goals": 20, "appearances": 37, "nationality": "France"}, {"player_name": "Kevin Volland", "club_name": "Monaco", "goals": 16, "appearances": 35, "nationality": "Germany"}, {"player_name": "Ludovic Ajorque", "club_name": "Strasbourg Alsace", "goals": 16, "appearances": 35, "nationality": "France"}, {"player_name": "Burak Yilmaz", "club_name": "Lille", "goals": 16, "appearances": 28, "nationality": "Türkiye"}, {"player_name": "Gaëtan Laborde", "club_name": "Montpellier HSC", "goals": 16, "appearances": 38, "nationality": "France"}, {"player_name": "Andy Delort", "club_name": "Montpellier HSC", "goals": 15, "appearances": 30, "nationality": "Algeria"}, {"player_name": "Karl Toko Ekambi", "club_name": "Lyon", "goals": 14, "appearances": 35, "nationality": "Cameroon"}, {"player_name": "Boulaye Dia", "club_name": "Stade Reims", "goals": 14, "appearances": 36, "nationality": "Senegal"}]};
+        const DAILY_SCORERS_GAME = {"name": "Ligue 1 2020/21", "scorers": [{"player_name": "Kylian Mbappé", "club_name": "Paris Saint-Germain", "goals": 27, "appearances": 31, "nationality": "France"}, {"player_name": "Memphis Depay", "club_name": "Lyon", "goals": 20, "appearances": 37, "nationality": "Netherlands"}, {"player_name": "Wissam Ben Yedder", "club_name": "Monaco", "goals": 20, "appearances": 37, "nationality": "France"}, {"player_name": "Kevin Volland", "club_name": "Monaco", "goals": 16, "appearances": 35, "nationality": "Germany"}, {"player_name": "Ludovic Ajorque", "club_name": "Strasbourg Alsace", "goals": 16, "appearances": 35, "nationality": "France"}, {"player_name": "Burak Yilmaz", "club_name": "Lille", "goals": 16, "appearances": 28, "nationality": "Turkey"}, {"player_name": "Gaëtan Laborde", "club_name": "Montpellier HSC", "goals": 16, "appearances": 38, "nationality": "France"}, {"player_name": "Andy Delort", "club_name": "Montpellier HSC", "goals": 15, "appearances": 30, "nationality": "Algeria"}, {"player_name": "Karl Toko Ekambi", "club_name": "Lyon", "goals": 14, "appearances": 35, "nationality": "Cameroon"}, {"player_name": "Boulaye Dia", "club_name": "Stade Reims", "goals": 14, "appearances": 36, "nationality": "Senegal"}]};
         const GAME_NOTE = "Datos de goles actualizados a junio de 2026.";
         const PUZZLE_NUMBER    = 137;
         const PUZZLE_ID        = 137;
         const IS_BACK_IN_TIME  = true;
         if (typeof FootyI18n !== 'undefined') FootyI18n.setLang('es');
         const MAX_BACK_DAYS    = 7;
+        const DAY_OFFSET       = 5;
     </script>
     
 <!-- Micro-interaction Script -->

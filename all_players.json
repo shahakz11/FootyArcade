@@ -2958,6 +2958,13 @@
     "MarketValue": 80000000
   },
   {
+    "player_id": "custom:player:maarten-stekelenburg-goalkeeper",
+    "Name": "Maarten Stekelenburg",
+    "Nationality": "Netherlands",
+    "Position": "Goalkeeper",
+    "MarketValue": 80000000
+  },
+  {
     "player_id": 18301,
     "Name": "Maicon",
     "Nationality": "Brazil",
@@ -6508,7 +6515,7 @@
   {
     "player_id": 41982,
     "Name": "Radja Nainggolan",
-    "Nationality": "Unknown",
+    "Nationality": "Belgium",
     "Position": "Midfield",
     "MarketValue": 45000000
   },
@@ -6522,7 +6529,7 @@
   {
     "player_id": "custom:player:radja-nainggolan-midfield",
     "Name": "Radja Nainggolan",
-    "Nationality": "",
+    "Nationality": "Belgium",
     "Position": "Midfield",
     "MarketValue": 45000000
   },
@@ -12397,14 +12404,14 @@
   {
     "player_id": 28021,
     "Name": "Samir Handanovic",
-    "Nationality": "Unknown",
+    "Nationality": "Slovenia",
     "Position": "Goalkeeper",
     "MarketValue": 24000000
   },
   {
     "player_id": "custom:player:samir-handanovic-goalkeeper",
     "Name": "Samir Handanovic",
-    "Nationality": "",
+    "Nationality": "Slovenia",
     "Position": "Goalkeeper",
     "MarketValue": 24000000
   },
@@ -15591,14 +15598,14 @@
   {
     "player_id": 291927,
     "Name": "Burak Yilmaz",
-    "Nationality": "",
+    "Nationality": "Turkey",
     "Position": "Attack",
     "MarketValue": 18000000
   },
   {
     "player_id": 34987,
     "Name": "Burak Yilmaz",
-    "Nationality": "Unknown",
+    "Nationality": "Turkey",
     "Position": "Attack",
     "MarketValue": 18000000,
     "Aliases": [
@@ -15916,14 +15923,14 @@
   {
     "player_id": 109256,
     "Name": "Haris Seferovic",
-    "Nationality": "Unknown",
+    "Nationality": "Switzerland",
     "Position": "Attack",
     "MarketValue": 18000000
   },
   {
     "player_id": "custom:player:haris-seferovic-attack",
     "Name": "Haris Seferovic",
-    "Nationality": "",
+    "Nationality": "Switzerland",
     "Position": "Attack",
     "MarketValue": 18000000
   },
@@ -16780,14 +16787,14 @@
   {
     "player_id": 22328,
     "Name": "Fabio Quagliarella",
-    "Nationality": "Unknown",
+    "Nationality": "Italy",
     "Position": "Attack",
     "MarketValue": 17500000
   },
   {
     "player_id": "custom:player:fabio-quagliarella-attack",
     "Name": "Fabio Quagliarella",
-    "Nationality": "",
+    "Nationality": "Italy",
     "Position": "Attack",
     "MarketValue": 17500000
   },
@@ -17081,14 +17088,14 @@
   {
     "player_id": 89592,
     "Name": "Marvin Plattenhardt",
-    "Nationality": "Unknown",
+    "Nationality": "Germany",
     "Position": "Defender",
     "MarketValue": 17000000
   },
   {
     "player_id": "custom:player:marvin-plattenhardt-defender",
     "Name": "Marvin Plattenhardt",
-    "Nationality": "",
+    "Nationality": "Germany",
     "Position": "Defender",
     "MarketValue": 17000000
   },
@@ -19135,14 +19142,14 @@
   {
     "player_id": 134936,
     "Name": "Jesé",
-    "Nationality": "Unknown",
+    "Nationality": "Spain",
     "Position": "Attack",
     "MarketValue": 15000000
   },
   {
     "player_id": "custom:player:jese-attack",
     "Name": "Jesé",
-    "Nationality": "",
+    "Nationality": "Spain",
     "Position": "Attack",
     "MarketValue": 15000000
   },
@@ -22675,7 +22682,7 @@
   {
     "player_id": 72479,
     "Name": "Clément Grenier",
-    "Nationality": "",
+    "Nationality": "France",
     "Position": "Midfield",
     "MarketValue": 12000000
   },
@@ -22857,7 +22864,7 @@
   {
     "player_id": 24316,
     "Name": "Emiliano Viviano",
-    "Nationality": "",
+    "Nationality": "Italy",
     "Position": "Goalkeeper",
     "MarketValue": 12000000
   },
@@ -24983,13 +24990,6 @@
     "MarketValue": 11000000
   },
   {
-    "player_id": "custom:player:maarten-stekelenburg-goalkeeper",
-    "Name": "Maarten Stekelenburg",
-    "Nationality": "",
-    "Position": "Goalkeeper",
-    "MarketValue": 11000000
-  },
-  {
     "player_id": 62049,
     "Name": "Mame Diouf",
     "Nationality": "Senegal",
@@ -25597,7 +25597,7 @@
   {
     "player_id": 96167,
     "Name": "Amin Younes",
-    "Nationality": "",
+    "Nationality": "Germany",
     "Position": "Attack",
     "MarketValue": 10000000
   },
@@ -25632,7 +25632,7 @@
   {
     "player_id": 39996,
     "Name": "Andriy Pyatov",
-    "Nationality": "",
+    "Nationality": "Ukraine",
     "Position": "Goalkeeper",
     "MarketValue": 10000000
   },
@@ -26300,7 +26300,7 @@
   {
     "player_id": 47543,
     "Name": "Eren Derdiyok",
-    "Nationality": "",
+    "Nationality": "Switzerland",
     "Position": "Attack",
     "MarketValue": 10000000
   },
@@ -26979,14 +26979,14 @@
   {
     "player_id": 205004,
     "Name": "Jorrit Hendrix",
-    "Nationality": "",
+    "Nationality": "Netherlands",
     "Position": "Midfield",
     "MarketValue": 10000000
   },
   {
     "player_id": "custom:player:jorrit-hendrix-defender",
     "Name": "Jorrit Hendrix",
-    "Nationality": "",
+    "Nationality": "Netherlands",
     "Position": "Defender",
     "MarketValue": 10000000
   },
@@ -27413,7 +27413,7 @@
   {
     "player_id": 61560,
     "Name": "Marc Albrighton",
-    "Nationality": "",
+    "Nationality": "England",
     "Position": "Midfield",
     "MarketValue": 10000000
   },
@@ -31584,7 +31584,7 @@
   {
     "player_id": 216181,
     "Name": "Almamy Touré",
-    "Nationality": "",
+    "Nationality": "Mali",
     "Position": "Defender",
     "MarketValue": 8000000
   },
@@ -31773,7 +31773,7 @@
   {
     "player_id": 46791,
     "Name": "Bakary Sako",
-    "Nationality": "",
+    "Nationality": "Mali",
     "Position": "Attack",
     "MarketValue": 8000000
   },
@@ -37726,7 +37726,7 @@
   {
     "player_id": 124769,
     "Name": "Luca Marrone",
-    "Nationality": "",
+    "Nationality": "Italy",
     "Position": "Defender",
     "MarketValue": 7000000
   },
@@ -41296,7 +41296,7 @@
   {
     "player_id": 291110,
     "Name": "Enzo Crivelli",
-    "Nationality": "",
+    "Nationality": "France",
     "Position": "Attack",
     "MarketValue": 6000000
   },
@@ -42136,7 +42136,7 @@
   {
     "player_id": 34787,
     "Name": "Julian Baumgartlinger",
-    "Nationality": "",
+    "Nationality": "Austria",
     "Position": "Midfield",
     "MarketValue": 6000000
   },
@@ -42150,7 +42150,7 @@
   {
     "player_id": "custom:player:julian-baumgartlinger-defender",
     "Name": "Julian Baumgartlinger",
-    "Nationality": "",
+    "Nationality": "Austria",
     "Position": "Defender",
     "MarketValue": 6000000
   },
@@ -42199,7 +42199,7 @@
   {
     "player_id": 112062,
     "Name": "Júnior Caiçara",
-    "Nationality": "",
+    "Nationality": "Brazil",
     "Position": "Defender",
     "MarketValue": 6000000
   },
@@ -43536,7 +43536,7 @@
   {
     "player_id": 119213,
     "Name": "Richmond Boakye",
-    "Nationality": "",
+    "Nationality": "Ghana",
     "Position": "Attack",
     "MarketValue": 6000000
   },
@@ -44257,7 +44257,7 @@
   {
     "player_id": 59908,
     "Name": "Yevgen Seleznyov",
-    "Nationality": "",
+    "Nationality": "Ukraine",
     "Position": "Attack",
     "MarketValue": 6000000
   },
@@ -45639,14 +45639,14 @@
   {
     "player_id": 30003,
     "Name": "Wout Brama",
-    "Nationality": "",
+    "Nationality": "Netherlands",
     "Position": "Midfield",
     "MarketValue": 5500000
   },
   {
     "player_id": "custom:player:wout-brama-defender",
     "Name": "Wout Brama",
-    "Nationality": "",
+    "Nationality": "Netherlands",
     "Position": "Defender",
     "MarketValue": 5500000
   },
@@ -46080,7 +46080,7 @@
   {
     "player_id": 86926,
     "Name": "Alexander Merkel",
-    "Nationality": "",
+    "Nationality": "Kazakhstan",
     "Position": "Midfield",
     "MarketValue": 5000000
   },
@@ -47529,7 +47529,7 @@
   {
     "player_id": 627294,
     "Name": "Fer Niño",
-    "Nationality": "",
+    "Nationality": "Spain",
     "Position": "Attack",
     "MarketValue": 5000000
   },
@@ -49251,7 +49251,7 @@
   {
     "player_id": 67420,
     "Name": "Luke Ayling",
-    "Nationality": "",
+    "Nationality": "England",
     "Position": "Defender",
     "MarketValue": 5000000
   },
@@ -49587,7 +49587,7 @@
   {
     "player_id": 39914,
     "Name": "Mathieu Coutadeur",
-    "Nationality": "",
+    "Nationality": "France",
     "Position": "Midfield",
     "MarketValue": 5000000
   },
@@ -50686,7 +50686,7 @@
   {
     "player_id": 234802,
     "Name": "Renaud Ripart",
-    "Nationality": "",
+    "Nationality": "France",
     "Position": "Attack",
     "MarketValue": 5000000
   },
@@ -53220,7 +53220,7 @@
   {
     "player_id": 74996,
     "Name": "Izet Hajrovic",
-    "Nationality": "",
+    "Nationality": "Bosnia and Herzegovina",
     "Position": "Attack",
     "MarketValue": 4500000
   },
@@ -59380,7 +59380,7 @@
   {
     "player_id": 92899,
     "Name": "Marvin Zeegelaar",
-    "Nationality": "",
+    "Nationality": "Netherlands",
     "Position": "Defender",
     "MarketValue": 4000000
   },
@@ -60017,7 +60017,7 @@
   {
     "player_id": 131694,
     "Name": "Olarenwaju Kayode",
-    "Nationality": "",
+    "Nationality": "Nigeria",
     "Position": "Attack",
     "MarketValue": 4000000
   },
@@ -60388,7 +60388,7 @@
   {
     "player_id": 258018,
     "Name": "Pêpê",
-    "Nationality": "",
+    "Nationality": "Brazil",
     "Position": "Midfield",
     "MarketValue": 4000000
   },
@@ -62957,7 +62957,7 @@
   {
     "player_id": 16101,
     "Name": "Atiba Hutchinson",
-    "Nationality": "",
+    "Nationality": "Canada",
     "Position": "Midfield",
     "MarketValue": 3500000
   },
@@ -62971,7 +62971,7 @@
   {
     "player_id": "custom:player:atiba-hutchinson-defender",
     "Name": "Atiba Hutchinson",
-    "Nationality": "",
+    "Nationality": "Canada",
     "Position": "Defender",
     "MarketValue": 3500000
   },
@@ -63076,7 +63076,7 @@
   {
     "player_id": "custom:player:bjorn-johnsen-attack",
     "Name": "Björn Johnsen",
-    "Nationality": "",
+    "Nationality": "Norway",
     "Position": "Attack",
     "MarketValue": 3500000
   },
@@ -66891,7 +66891,7 @@
   {
     "player_id": 179634,
     "Name": "Robert Bauer",
-    "Nationality": "",
+    "Nationality": "Germany",
     "Position": "Defender",
     "MarketValue": 3500000
   },
@@ -69586,7 +69586,7 @@
   {
     "player_id": 183302,
     "Name": "Ben Pearson",
-    "Nationality": "",
+    "Nationality": "England",
     "Position": "Midfield",
     "MarketValue": 3000000
   },
@@ -70888,7 +70888,7 @@
   {
     "player_id": 173405,
     "Name": "Ergys Kaçe",
-    "Nationality": "",
+    "Nationality": "Albania",
     "Position": "Midfield",
     "MarketValue": 3000000
   },
@@ -70902,7 +70902,7 @@
   {
     "player_id": "custom:player:ergys-kace-defender",
     "Name": "Ergys Kaçe",
-    "Nationality": "",
+    "Nationality": "Albania",
     "Position": "Defender",
     "MarketValue": 3000000
   },
@@ -71833,7 +71833,7 @@
   {
     "player_id": 160431,
     "Name": "Iliass Bel Hassani",
-    "Nationality": "",
+    "Nationality": "Morocco",
     "Position": "Midfield",
     "MarketValue": 3000000
   },
@@ -72078,7 +72078,7 @@
   {
     "player_id": 534700,
     "Name": "Jamie Shackleton",
-    "Nationality": "",
+    "Nationality": "England",
     "Position": "Midfield",
     "MarketValue": 3000000
   },
@@ -72624,7 +72624,7 @@
   {
     "player_id": 915016,
     "Name": "Juan Domínguez",
-    "Nationality": "",
+    "Nationality": "Spain",
     "Position": "Midfield",
     "MarketValue": 3000000
   },
@@ -72855,7 +72855,7 @@
   {
     "player_id": 538045,
     "Name": "Kays Ruiz-Atil",
-    "Nationality": "",
+    "Nationality": "Morocco",
     "Position": "Midfield",
     "MarketValue": 3000000
   },
@@ -74388,7 +74388,7 @@
   {
     "player_id": 76386,
     "Name": "Mustapha Yatabaré",
-    "Nationality": "",
+    "Nationality": "Mali",
     "Position": "Attack",
     "MarketValue": 3000000
   },
@@ -75777,7 +75777,7 @@
   {
     "player_id": 59076,
     "Name": "Sergiy Kravchenko",
-    "Nationality": "",
+    "Nationality": "Ukraine",
     "Position": "Midfield",
     "MarketValue": 3000000
   },
@@ -79102,7 +79102,7 @@
   {
     "player_id": 197613,
     "Name": "Alexandre Guedes",
-    "Nationality": "",
+    "Nationality": "Portugal",
     "Position": "Attack",
     "MarketValue": 2500000
   },
@@ -80110,7 +80110,7 @@
   {
     "player_id": 38978,
     "Name": "Christian Brüls",
-    "Nationality": "",
+    "Nationality": "Belgium",
     "Position": "Midfield",
     "MarketValue": 2500000
   },
@@ -81146,7 +81146,7 @@
   {
     "player_id": 214070,
     "Name": "Ewerton",
-    "Nationality": "",
+    "Nationality": "Brazil",
     "Position": "Midfield",
     "MarketValue": 2500000
   },
@@ -84040,7 +84040,7 @@
   {
     "player_id": 138171,
     "Name": "Mathias Autret",
-    "Nationality": "",
+    "Nationality": "France",
     "Position": "Midfield",
     "MarketValue": 2500000
   },
@@ -86217,7 +86217,7 @@
   {
     "player_id": 406558,
     "Name": "Steven Sessegnon",
-    "Nationality": "",
+    "Nationality": "England",
     "Position": "Defender",
     "MarketValue": 2500000
   },
@@ -86567,7 +86567,7 @@
   {
     "player_id": 86916,
     "Name": "Toni Leistner",
-    "Nationality": "",
+    "Nationality": "Germany",
     "Position": "Defender",
     "MarketValue": 2500000
   },
@@ -86700,7 +86700,7 @@
   {
     "player_id": 115607,
     "Name": "Vidar Örn Kjartansson",
-    "Nationality": "",
+    "Nationality": "Iceland",
     "Position": "Attack",
     "MarketValue": 2500000
   },
@@ -92832,7 +92832,7 @@
   {
     "player_id": 338627,
     "Name": "Francesco Antonucci",
-    "Nationality": "",
+    "Nationality": "Belgium",
     "Position": "Midfield",
     "MarketValue": 2000000
   },
@@ -94659,7 +94659,7 @@
   {
     "player_id": 67089,
     "Name": "Juan Cala",
-    "Nationality": "",
+    "Nationality": "Spain",
     "Position": "Defender",
     "MarketValue": 2000000
   },
@@ -95450,7 +95450,7 @@
   {
     "player_id": 176218,
     "Name": "Lucas Mineiro",
-    "Nationality": "",
+    "Nationality": "Brazil",
     "Position": "Midfield",
     "MarketValue": 2000000
   },
@@ -95611,7 +95611,7 @@
   {
     "player_id": 609883,
     "Name": "Luke Mbete",
-    "Nationality": "",
+    "Nationality": "England",
     "Position": "Defender",
     "MarketValue": 2000000
   },
@@ -96668,7 +96668,7 @@
   {
     "player_id": 179806,
     "Name": "Miha Blazic",
-    "Nationality": "",
+    "Nationality": "Slovenia",
     "Position": "Defender",
     "MarketValue": 2000000
   },
@@ -99048,7 +99048,7 @@
   {
     "player_id": 87299,
     "Name": "Strahil Popov",
-    "Nationality": "",
+    "Nationality": "Bulgaria",
     "Position": "Defender",
     "MarketValue": 2000000
   },
@@ -100119,7 +100119,7 @@
   {
     "player_id": 182446,
     "Name": "Zinho Gano",
-    "Nationality": "",
+    "Nationality": "Guinea-Bissau",
     "Position": "Attack",
     "MarketValue": 2000000
   },
@@ -101862,7 +101862,7 @@
   {
     "player_id": 175448,
     "Name": "Juan Delgado",
-    "Nationality": "",
+    "Nationality": "Spain",
     "Position": "Defender",
     "MarketValue": 1800000
   },
@@ -102646,7 +102646,7 @@
   {
     "player_id": 674921,
     "Name": "Nikola Soldo",
-    "Nationality": "",
+    "Nationality": "Croatia",
     "Position": "Defender",
     "MarketValue": 1800000
   },
@@ -104613,7 +104613,7 @@
   {
     "player_id": 4742,
     "Name": "Christophe Lepoint",
-    "Nationality": "",
+    "Nationality": "Belgium",
     "Position": "Midfield",
     "MarketValue": 1700000
   },
@@ -104809,7 +104809,7 @@
   {
     "player_id": 55143,
     "Name": "Jerónimo Barrales",
-    "Nationality": "",
+    "Nationality": "Argentina",
     "Position": "Attack",
     "MarketValue": 1700000
   },
@@ -106552,14 +106552,14 @@
   {
     "player_id": 303939,
     "Name": "Ahmed El Messaoudi",
-    "Nationality": "",
+    "Nationality": "Morocco",
     "Position": "Midfield",
     "MarketValue": 1500000
   },
   {
     "player_id": "custom:player:ahmed-el-messaoudi-defender",
     "Name": "Ahmed El Messaoudi",
-    "Nationality": "",
+    "Nationality": "Morocco",
     "Position": "Defender",
     "MarketValue": 1500000
   },
@@ -112586,7 +112586,7 @@
   {
     "player_id": 103623,
     "Name": "Lucas",
-    "Nationality": "",
+    "Nationality": "Brazil",
     "Position": "Defender",
     "MarketValue": 1500000
   },
@@ -113503,7 +113503,7 @@
   {
     "player_id": 294895,
     "Name": "Mathías Suárez",
-    "Nationality": "",
+    "Nationality": "Uruguay",
     "Position": "Defender",
     "MarketValue": 1500000
   },
@@ -114490,7 +114490,7 @@
   {
     "player_id": "custom:player:noah-joel-sarenren-bazee-attack",
     "Name": "Noah Joel Sarenren Bazee",
-    "Nationality": "",
+    "Nationality": "Germany",
     "Position": "Attack",
     "MarketValue": 1500000
   },
@@ -116968,7 +116968,7 @@
   {
     "player_id": 553282,
     "Name": "Tjark Ernst",
-    "Nationality": "",
+    "Nationality": "Germany",
     "Position": "Goalkeeper",
     "MarketValue": 1500000
   },
@@ -119649,7 +119649,7 @@
   {
     "player_id": 271498,
     "Name": "Deni Júnior",
-    "Nationality": "",
+    "Nationality": "Brazil",
     "Position": "Attack",
     "MarketValue": 1300000
   },
@@ -121973,7 +121973,7 @@
   {
     "player_id": 187283,
     "Name": "Lucas Bijker",
-    "Nationality": "",
+    "Nationality": "Netherlands",
     "Position": "Defender",
     "MarketValue": 1250000
   },
@@ -125060,7 +125060,7 @@
   {
     "player_id": 62515,
     "Name": "Ivan Bobko",
-    "Nationality": "",
+    "Nationality": "Ukraine",
     "Position": "Midfield",
     "MarketValue": 1200000
   },
@@ -126558,7 +126558,7 @@
   {
     "player_id": 1035048,
     "Name": "Modou Tambedou",
-    "Nationality": "",
+    "Nationality": "Senegal",
     "Position": "Defender",
     "MarketValue": 1200000
   },
@@ -129372,7 +129372,7 @@
   {
     "player_id": 338628,
     "Name": "Adrien Bongiovanni",
-    "Nationality": "",
+    "Nationality": "Belgium",
     "Position": "Attack",
     "MarketValue": 1000000
   },
@@ -132557,7 +132557,7 @@
   {
     "player_id": 214441,
     "Name": "Dimitrios Konstantinidis",
-    "Nationality": "",
+    "Nationality": "Greece",
     "Position": "Defender",
     "MarketValue": 1000000
   },
@@ -133495,7 +133495,7 @@
   {
     "player_id": 330635,
     "Name": "Felix Götze",
-    "Nationality": "",
+    "Nationality": "Germany",
     "Position": "Midfield",
     "MarketValue": 1000000
   },
@@ -135798,7 +135798,7 @@
   {
     "player_id": 255928,
     "Name": "Jordi",
-    "Nationality": "",
+    "Nationality": "Brazil",
     "Position": "Goalkeeper",
     "MarketValue": 1000000
   },
@@ -136561,7 +136561,7 @@
   {
     "player_id": 401920,
     "Name": "Kingsley Michael",
-    "Nationality": "",
+    "Nationality": "Nigeria",
     "Position": "Midfield",
     "MarketValue": 1000000
   },
@@ -137128,7 +137128,7 @@
   {
     "player_id": 124866,
     "Name": "Lorenzo Burnet",
-    "Nationality": "",
+    "Nationality": "Netherlands",
     "Position": "Defender",
     "MarketValue": 1000000
   },
@@ -141020,7 +141020,7 @@
   {
     "player_id": 258188,
     "Name": "Rolando Aarons",
-    "Nationality": "",
+    "Nationality": "Jamaica",
     "Position": "Attack",
     "MarketValue": 1000000
   },
@@ -141125,14 +141125,14 @@
   {
     "player_id": 398324,
     "Name": "Rui Pires",
-    "Nationality": "",
+    "Nationality": "Portugal",
     "Position": "Midfield",
     "MarketValue": 1000000
   },
   {
     "player_id": "custom:player:rui-pires-defender",
     "Name": "Rui Pires",
-    "Nationality": "",
+    "Nationality": "Portugal",
     "Position": "Defender",
     "MarketValue": 1000000
   },
@@ -141860,7 +141860,7 @@
   {
     "player_id": 160361,
     "Name": "Sonny Stevens",
-    "Nationality": "",
+    "Nationality": "Netherlands",
     "Position": "Goalkeeper",
     "MarketValue": 1000000
   },
@@ -142336,7 +142336,7 @@
   {
     "player_id": 69576,
     "Name": "Theodoros Vasilakakis",
-    "Nationality": "",
+    "Nationality": "Greece",
     "Position": "Midfield",
     "MarketValue": 1000000
   },
@@ -142651,7 +142651,7 @@
   {
     "player_id": 136747,
     "Name": "Tomás De Vincenti",
-    "Nationality": "",
+    "Nationality": "Argentina",
     "Position": "Midfield",
     "MarketValue": 1000000
   },
@@ -147166,7 +147166,7 @@
   {
     "player_id": 316983,
     "Name": "Marko Johansson",
-    "Nationality": "",
+    "Nationality": "Sweden",
     "Position": "Goalkeeper",
     "MarketValue": 900000
   },
@@ -147775,7 +147775,7 @@
   {
     "player_id": "custom:player:oguzhan-berber-defender",
     "Name": "Oguzhan Berber",
-    "Nationality": "",
+    "Nationality": "Turkey",
     "Position": "Defender",
     "MarketValue": 900000
   },
@@ -148965,7 +148965,7 @@
   {
     "player_id": 124863,
     "Name": "Tom Boere",
-    "Nationality": "",
+    "Nationality": "Netherlands",
     "Position": "Attack",
     "MarketValue": 900000
   },
@@ -152402,7 +152402,7 @@
   {
     "player_id": 364525,
     "Name": "Bevic Moussiti-Oko",
-    "Nationality": "",
+    "Nationality": "Congo",
     "Position": "Attack",
     "MarketValue": 800000
   },
@@ -153613,7 +153613,7 @@
   {
     "player_id": 416168,
     "Name": "Durel Avounou",
-    "Nationality": "",
+    "Nationality": "Congo",
     "Position": "Midfield",
     "MarketValue": 800000
   },
@@ -154110,7 +154110,7 @@
   {
     "player_id": 93104,
     "Name": "Ferhat Kaplan",
-    "Nationality": "",
+    "Nationality": "Turkey",
     "Position": "Goalkeeper",
     "MarketValue": 800000
   },
@@ -154943,7 +154943,7 @@
   {
     "player_id": 54787,
     "Name": "Ivan Temnikov",
-    "Nationality": "",
+    "Nationality": "Russia",
     "Position": "Defender",
     "MarketValue": 800000
   },
@@ -160165,7 +160165,7 @@
   {
     "player_id": 90769,
     "Name": "Vitaliy Ponomar",
-    "Nationality": "",
+    "Nationality": "Ukraine",
     "Position": "Attack",
     "MarketValue": 800000
   },
@@ -163882,7 +163882,7 @@
   {
     "player_id": 332802,
     "Name": "Petros Giakoumakis",
-    "Nationality": "",
+    "Nationality": "Greece",
     "Position": "Attack",
     "MarketValue": 750000
   },
@@ -165373,7 +165373,7 @@
   {
     "player_id": 231916,
     "Name": "Anthony Belmonte",
-    "Nationality": "",
+    "Nationality": "France",
     "Position": "Midfield",
     "MarketValue": 700000
   },
@@ -167151,7 +167151,7 @@
   {
     "player_id": 79286,
     "Name": "Georgios Manousos",
-    "Nationality": "",
+    "Nationality": "Greece",
     "Position": "Attack",
     "MarketValue": 700000
   },
@@ -167452,7 +167452,7 @@
   {
     "player_id": 352918,
     "Name": "Henrique Gomes",
-    "Nationality": "",
+    "Nationality": "Portugal",
     "Position": "Defender",
     "MarketValue": 700000
   },
@@ -168040,7 +168040,7 @@
   {
     "player_id": 269766,
     "Name": "Jonah Osabutey",
-    "Nationality": "",
+    "Nationality": "Ghana",
     "Position": "Attack",
     "MarketValue": 700000
   },
@@ -169839,7 +169839,7 @@
   {
     "player_id": 99993,
     "Name": "Nicolás Mezquida",
-    "Nationality": "",
+    "Nationality": "Uruguay",
     "Position": "Midfield",
     "MarketValue": 700000
   },
@@ -172009,14 +172009,14 @@
   {
     "player_id": 466806,
     "Name": "Álvaro Sanz",
-    "Nationality": "",
+    "Nationality": "Spain",
     "Position": "Midfield",
     "MarketValue": 700000
   },
   {
     "player_id": "custom:player:alvaro-sanz-defender",
     "Name": "Álvaro Sanz",
-    "Nationality": "",
+    "Nationality": "Spain",
     "Position": "Defender",
     "MarketValue": 700000
   },
@@ -172219,7 +172219,7 @@
   {
     "player_id": 312895,
     "Name": "Aleks Matsukatov",
-    "Nationality": "",
+    "Nationality": "Russia",
     "Position": "Midfield",
     "MarketValue": 650000
   },
@@ -174872,7 +174872,7 @@
   {
     "player_id": 643528,
     "Name": "Yahya Nadrani",
-    "Nationality": "",
+    "Nationality": "Morocco",
     "Position": "Defender",
     "MarketValue": 650000
   },
@@ -175082,14 +175082,14 @@
   {
     "player_id": 427653,
     "Name": "Abou Ba",
-    "Nationality": "",
+    "Nationality": "France",
     "Position": "Midfield",
     "MarketValue": 600000
   },
   {
     "player_id": "custom:player:abou-ba-defender",
     "Name": "Abou Ba",
-    "Nationality": "",
+    "Nationality": "France",
     "Position": "Defender",
     "MarketValue": 600000
   },
@@ -175425,7 +175425,7 @@
   {
     "player_id": 184534,
     "Name": "Alexander Ludwig",
-    "Nationality": "",
+    "Nationality": "Germany",
     "Position": "Defender",
     "MarketValue": 600000
   },
@@ -175544,7 +175544,7 @@
   {
     "player_id": 137610,
     "Name": "Alperen Uysal",
-    "Nationality": "",
+    "Nationality": "Turkey",
     "Position": "Goalkeeper",
     "MarketValue": 600000
   },
@@ -176006,7 +176006,7 @@
   {
     "player_id": 188613,
     "Name": "Artur Anisimov",
-    "Nationality": "",
+    "Nationality": "Russia",
     "Position": "Goalkeeper",
     "MarketValue": 600000
   },
@@ -176412,7 +176412,7 @@
   {
     "player_id": 334157,
     "Name": "Bruce Kamau",
-    "Nationality": "",
+    "Nationality": "Kenya",
     "Position": "Attack",
     "MarketValue": 600000
   },
@@ -176748,7 +176748,7 @@
   {
     "player_id": 253973,
     "Name": "Christos Tasoulis",
-    "Nationality": "",
+    "Nationality": "Greece",
     "Position": "Defender",
     "MarketValue": 600000
   },
@@ -178491,7 +178491,7 @@
   {
     "player_id": 337981,
     "Name": "Gustavo Marmentini",
-    "Nationality": "",
+    "Nationality": "Brazil",
     "Position": "Attack",
     "MarketValue": 600000
   },
@@ -178589,14 +178589,14 @@
   {
     "player_id": 581598,
     "Name": "Harvey White",
-    "Nationality": "",
+    "Nationality": "England",
     "Position": "Midfield",
     "MarketValue": 600000
   },
   {
     "player_id": "custom:player:harvey-white-defender",
     "Name": "Harvey White",
-    "Nationality": "",
+    "Nationality": "England",
     "Position": "Defender",
     "MarketValue": 600000
   },
@@ -179226,14 +179226,14 @@
   {
     "player_id": 50580,
     "Name": "Janus Drachmann",
-    "Nationality": "",
+    "Nationality": "Denmark",
     "Position": "Midfield",
     "MarketValue": 600000
   },
   {
     "player_id": "custom:player:janus-drachmann-defender",
     "Name": "Janus Drachmann",
-    "Nationality": "",
+    "Nationality": "Denmark",
     "Position": "Defender",
     "MarketValue": 600000
   },
@@ -180360,7 +180360,7 @@
   {
     "player_id": 568242,
     "Name": "Lachezar Kotev",
-    "Nationality": "",
+    "Nationality": "Bulgaria",
     "Position": "Midfield",
     "MarketValue": 600000
   },
@@ -180374,7 +180374,7 @@
   {
     "player_id": "custom:player:lachezar-kotev-defender",
     "Name": "Lachezar Kotev",
-    "Nationality": "",
+    "Nationality": "Bulgaria",
     "Position": "Defender",
     "MarketValue": 600000
   },
@@ -183748,7 +183748,7 @@
   {
     "player_id": 324111,
     "Name": "Teun Bijleveld",
-    "Nationality": "",
+    "Nationality": "Netherlands",
     "Position": "Midfield",
     "MarketValue": 600000
   },
@@ -184070,7 +184070,7 @@
   {
     "player_id": 594546,
     "Name": "Uilton",
-    "Nationality": "",
+    "Nationality": "Brazil",
     "Position": "Attack",
     "MarketValue": 600000
   },
@@ -185344,7 +185344,7 @@
   {
     "player_id": 345772,
     "Name": "Bright Enobakhare",
-    "Nationality": "",
+    "Nationality": "Nigeria",
     "Position": "Attack",
     "MarketValue": 550000
   },
@@ -187514,7 +187514,7 @@
   {
     "player_id": 304617,
     "Name": "Albert Sharipov",
-    "Nationality": "",
+    "Nationality": "Russia",
     "Position": "Midfield",
     "MarketValue": 500000
   },
@@ -187969,7 +187969,7 @@
   {
     "player_id": 686150,
     "Name": "Anderson Cordeiro",
-    "Nationality": "",
+    "Nationality": "Brazil",
     "Position": "Attack",
     "MarketValue": 500000
   },
@@ -189929,14 +189929,14 @@
   {
     "player_id": 600464,
     "Name": "David Kobesov",
-    "Nationality": "",
+    "Nationality": "Russia",
     "Position": "Midfield",
     "MarketValue": 500000
   },
   {
     "player_id": "custom:player:david-kobesov-defender",
     "Name": "David Kobesov",
-    "Nationality": "",
+    "Nationality": "Russia",
     "Position": "Defender",
     "MarketValue": 500000
   },
@@ -191658,7 +191658,7 @@
   {
     "player_id": 129212,
     "Name": "Georgios Valerianos",
-    "Nationality": "",
+    "Nationality": "Greece",
     "Position": "Defender",
     "MarketValue": 500000
   },
@@ -193849,7 +193849,7 @@
   {
     "player_id": 336735,
     "Name": "João Vigário",
-    "Nationality": "",
+    "Nationality": "Portugal",
     "Position": "Defender",
     "MarketValue": 500000
   },
@@ -196089,7 +196089,7 @@
   {
     "player_id": 501640,
     "Name": "Maxim Gullit",
-    "Nationality": "",
+    "Nationality": "Netherlands",
     "Position": "Defender",
     "MarketValue": 500000
   },
@@ -196537,7 +196537,7 @@
   {
     "player_id": "custom:player:mohamed-aidara-defender",
     "Name": "Mohamed Aidara",
-    "Nationality": "",
+    "Nationality": "Senegal",
     "Position": "Defender",
     "MarketValue": 500000
   },
@@ -198238,7 +198238,7 @@
   {
     "player_id": 206097,
     "Name": "Ricardo Silva",
-    "Nationality": "",
+    "Nationality": "Cape Verde",
     "Position": "Goalkeeper",
     "MarketValue": 500000
   },
@@ -198483,7 +198483,7 @@
   {
     "player_id": 101927,
     "Name": "Rui Gomes",
-    "Nationality": "",
+    "Nationality": "Angola",
     "Position": "Attack",
     "MarketValue": 500000
   },
@@ -198749,7 +198749,7 @@
   {
     "player_id": 606451,
     "Name": "Sanasi Sy",
-    "Nationality": "",
+    "Nationality": "France",
     "Position": "Defender",
     "MarketValue": 500000
   },
@@ -198833,7 +198833,7 @@
   {
     "player_id": 60923,
     "Name": "Scott Fox",
-    "Nationality": "",
+    "Nationality": "Scotland",
     "Position": "Goalkeeper",
     "MarketValue": 500000
   },
@@ -199288,7 +199288,7 @@
   {
     "player_id": 258506,
     "Name": "Sondre Solholm",
-    "Nationality": "",
+    "Nationality": "Norway",
     "Position": "Defender",
     "MarketValue": 500000
   },
@@ -199764,7 +199764,7 @@
   {
     "player_id": 370889,
     "Name": "Theofanis Mavrommatis",
-    "Nationality": "",
+    "Nationality": "Greece",
     "Position": "Defender",
     "MarketValue": 500000
   },
@@ -205553,7 +205553,7 @@
   {
     "player_id": 482826,
     "Name": "Reda Kharchouch",
-    "Nationality": "",
+    "Nationality": "Netherlands",
     "Position": "Attack",
     "MarketValue": 450000
   },
@@ -207324,7 +207324,7 @@
   {
     "player_id": 288559,
     "Name": "Aleksey Gorodovoy",
-    "Nationality": "",
+    "Nationality": "Russia",
     "Position": "Goalkeeper",
     "MarketValue": 400000
   },
@@ -207583,7 +207583,7 @@
   {
     "player_id": 1025713,
     "Name": "Allyson",
-    "Nationality": "",
+    "Nationality": "Brazil",
     "Position": "Defender",
     "MarketValue": 400000
   },
@@ -208885,7 +208885,7 @@
   {
     "player_id": 655835,
     "Name": "Christian Saydee",
-    "Nationality": "",
+    "Nationality": "England",
     "Position": "Attack",
     "MarketValue": 400000
   },
@@ -209501,7 +209501,7 @@
   {
     "player_id": 258886,
     "Name": "Demetri Mitchell",
-    "Nationality": "",
+    "Nationality": "England",
     "Position": "Defender",
     "MarketValue": 400000
   },
@@ -211314,14 +211314,14 @@
   {
     "player_id": 479636,
     "Name": "Henrique Jocú",
-    "Nationality": "",
+    "Nationality": "Portugal",
     "Position": "Midfield",
     "MarketValue": 400000
   },
   {
     "player_id": "custom:player:henrique-jocu-defender",
     "Name": "Henrique Jocú",
-    "Nationality": "",
+    "Nationality": "Portugal",
     "Position": "Defender",
     "MarketValue": 400000
   },
@@ -213960,7 +213960,7 @@
   {
     "player_id": 716411,
     "Name": "Maissa Ndiaye",
-    "Nationality": "",
+    "Nationality": "Senegal",
     "Position": "Defender",
     "MarketValue": 400000
   },
@@ -216340,7 +216340,7 @@
   {
     "player_id": 747315,
     "Name": "Orest Kostyk",
-    "Nationality": "",
+    "Nationality": "Ukraine",
     "Position": "Goalkeeper",
     "MarketValue": 400000
   },
@@ -217439,7 +217439,7 @@
   {
     "player_id": 225716,
     "Name": "Sam Hendriks",
-    "Nationality": "",
+    "Nationality": "Netherlands",
     "Position": "Attack",
     "MarketValue": 400000
   },
@@ -222255,7 +222255,7 @@
   {
     "player_id": 532745,
     "Name": "David Kokoev",
-    "Nationality": "",
+    "Nationality": "Russia",
     "Position": "Midfield",
     "MarketValue": 350000
   },
@@ -222584,7 +222584,7 @@
   {
     "player_id": 203784,
     "Name": "Dominic Samuel",
-    "Nationality": "",
+    "Nationality": "England",
     "Position": "Attack",
     "MarketValue": 350000
   },
@@ -224964,7 +224964,7 @@
   {
     "player_id": 481468,
     "Name": "Lev Skvortsov",
-    "Nationality": "",
+    "Nationality": "Kazakhstan",
     "Position": "Defender",
     "MarketValue": 350000
   },
@@ -226784,7 +226784,7 @@
   {
     "player_id": 168787,
     "Name": "Roel Janssen",
-    "Nationality": "",
+    "Nationality": "Netherlands",
     "Position": "Defender",
     "MarketValue": 350000
   },
@@ -227344,7 +227344,7 @@
   {
     "player_id": 442804,
     "Name": "Stephen Hammond",
-    "Nationality": "",
+    "Nationality": "Ghana",
     "Position": "Midfield",
     "MarketValue": 350000
   },
@@ -228387,7 +228387,7 @@
   {
     "player_id": 564972,
     "Name": "Gonzalo Paz",
-    "Nationality": "",
+    "Nationality": "Argentina",
     "Position": "Defender",
     "MarketValue": 325000
   },
@@ -228443,7 +228443,7 @@
   {
     "player_id": 518021,
     "Name": "Jack Hamilton",
-    "Nationality": "",
+    "Nationality": "Scotland",
     "Position": "Attack",
     "MarketValue": 325000
   },
@@ -233189,7 +233189,7 @@
   {
     "player_id": 228253,
     "Name": "Filip Sachpekidis",
-    "Nationality": "",
+    "Nationality": "Sweden",
     "Position": "Attack",
     "MarketValue": 300000
   },
@@ -233259,7 +233259,7 @@
   {
     "player_id": 418662,
     "Name": "Florian Chabrolle",
-    "Nationality": "",
+    "Nationality": "France",
     "Position": "Midfield",
     "MarketValue": 300000
   },
@@ -233329,7 +233329,7 @@
   {
     "player_id": "custom:player:francesco-d-onofrio-defender",
     "Name": "Francesco D'Onofrio",
-    "Nationality": "",
+    "Nationality": "Belgium",
     "Position": "Defender",
     "MarketValue": 300000
   },
@@ -235492,7 +235492,7 @@
   {
     "player_id": 118537,
     "Name": "Jorge Hernández",
-    "Nationality": "",
+    "Nationality": "Mexico",
     "Position": "Midfield",
     "MarketValue": 300000
   },
@@ -236416,7 +236416,7 @@
   {
     "player_id": 266414,
     "Name": "Lars Nieuwpoort",
-    "Nationality": "",
+    "Nationality": "Netherlands",
     "Position": "Defender",
     "MarketValue": 300000
   },
@@ -236948,7 +236948,7 @@
   {
     "player_id": 373044,
     "Name": "Maksym Kazakov",
-    "Nationality": "",
+    "Nationality": "Ukraine",
     "Position": "Midfield",
     "MarketValue": 300000
   },
@@ -242443,7 +242443,7 @@
   {
     "player_id": 294008,
     "Name": "Yasin Güreler",
-    "Nationality": "",
+    "Nationality": "Turkey",
     "Position": "Defender",
     "MarketValue": 300000
   },
@@ -243129,7 +243129,7 @@
   {
     "player_id": 457911,
     "Name": "Dzhambulat Dulaev",
-    "Nationality": "",
+    "Nationality": "Russia",
     "Position": "Attack",
     "MarketValue": 275000
   },
@@ -243192,7 +243192,7 @@
   {
     "player_id": "custom:player:faruk-can-genc-defender",
     "Name": "Faruk Can Genc",
-    "Nationality": "",
+    "Nationality": "Turkey",
     "Position": "Defender",
     "MarketValue": 275000
   },
@@ -246209,7 +246209,7 @@
   {
     "player_id": 565817,
     "Name": "Connor McAvoy",
-    "Nationality": "",
+    "Nationality": "Scotland",
     "Position": "Defender",
     "MarketValue": 250000
   },
@@ -246391,7 +246391,7 @@
   {
     "player_id": 628496,
     "Name": "Dani Villahermosa",
-    "Nationality": "",
+    "Nationality": "Spain",
     "Position": "Midfield",
     "MarketValue": 250000
   },
@@ -248169,7 +248169,7 @@
   {
     "player_id": 712561,
     "Name": "Grigoriy Zhilkin",
-    "Nationality": "",
+    "Nationality": "Russia",
     "Position": "Defender",
     "MarketValue": 250000
   },
@@ -248547,14 +248547,14 @@
   {
     "player_id": 282364,
     "Name": "Ilya Kamyshev",
-    "Nationality": "",
+    "Nationality": "Russia",
     "Position": "Midfield",
     "MarketValue": 250000
   },
   {
     "player_id": "custom:player:ilya-kamyshev-defender",
     "Name": "Ilya Kamyshev",
-    "Nationality": "",
+    "Nationality": "Russia",
     "Position": "Defender",
     "MarketValue": 250000
   },
@@ -252635,7 +252635,7 @@
   {
     "player_id": 807318,
     "Name": "Ryan Finnigan",
-    "Nationality": "",
+    "Nationality": "England",
     "Position": "Midfield",
     "MarketValue": 250000
   },
@@ -254665,7 +254665,7 @@
   {
     "player_id": 570909,
     "Name": "Danil Massurenko",
-    "Nationality": "",
+    "Nationality": "Russia",
     "Position": "Attack",
     "MarketValue": 225000
   },
@@ -255407,7 +255407,7 @@
   {
     "player_id": 540271,
     "Name": "Mike van Beijnen",
-    "Nationality": "",
+    "Nationality": "Netherlands",
     "Position": "Defender",
     "MarketValue": 225000
   },
@@ -255428,7 +255428,7 @@
   {
     "player_id": 712560,
     "Name": "Mikhail Sukhoruchenko",
-    "Nationality": "",
+    "Nationality": "Russia",
     "Position": "Defender",
     "MarketValue": 225000
   },
@@ -257234,7 +257234,7 @@
   {
     "player_id": 716525,
     "Name": "Antal Bencze",
-    "Nationality": "",
+    "Nationality": "Hungary",
     "Position": "Goalkeeper",
     "MarketValue": 200000
   },
@@ -257269,7 +257269,7 @@
   {
     "player_id": 699842,
     "Name": "Anton Baydal",
-    "Nationality": "",
+    "Nationality": "Ukraine",
     "Position": "Attack",
     "MarketValue": 200000
   },
@@ -258375,14 +258375,14 @@
   {
     "player_id": 481681,
     "Name": "Christos Voutsas",
-    "Nationality": "",
+    "Nationality": "Greece",
     "Position": "Midfield",
     "MarketValue": 200000
   },
   {
     "player_id": "custom:player:christos-voutsas-defender",
     "Name": "Christos Voutsas",
-    "Nationality": "",
+    "Nationality": "Greece",
     "Position": "Defender",
     "MarketValue": 200000
   },
@@ -259537,7 +259537,7 @@
   {
     "player_id": 693312,
     "Name": "Elias Damergy",
-    "Nationality": "",
+    "Nationality": "Tunisia",
     "Position": "Goalkeeper",
     "MarketValue": 200000
   },
@@ -262172,7 +262172,7 @@
   {
     "player_id": 823768,
     "Name": "Josué Doké",
-    "Nationality": "",
+    "Nationality": "Togo",
     "Position": "Attack",
     "MarketValue": 200000
   },
@@ -264132,7 +264132,7 @@
   {
     "player_id": 636741,
     "Name": "Matheus Nogueira",
-    "Nationality": "",
+    "Nationality": "Brazil",
     "Position": "Goalkeeper",
     "MarketValue": 200000
   },
@@ -264888,7 +264888,7 @@
   {
     "player_id": 330236,
     "Name": "Muhayer Oktay",
-    "Nationality": "",
+    "Nationality": "Turkey",
     "Position": "Midfield",
     "MarketValue": 200000
   },
@@ -266218,7 +266218,7 @@
   {
     "player_id": 816143,
     "Name": "Robson Reis",
-    "Nationality": "",
+    "Nationality": "Brazil",
     "Position": "Defender",
     "MarketValue": 200000
   },
@@ -269298,7 +269298,7 @@
   {
     "player_id": 686825,
     "Name": "Danila Kalin",
-    "Nationality": "",
+    "Nationality": "Russia",
     "Position": "Defender",
     "MarketValue": 175000
   },
@@ -270005,7 +270005,7 @@
   {
     "player_id": 452054,
     "Name": "Joey Müller",
-    "Nationality": "",
+    "Nationality": "Germany",
     "Position": "Defender",
     "MarketValue": 175000
   },
@@ -271405,7 +271405,7 @@
   {
     "player_id": 894415,
     "Name": "Tobias Augustinus-Jensen",
-    "Nationality": "",
+    "Nationality": "Denmark",
     "Position": "Attack",
     "MarketValue": 175000
   },
@@ -272868,7 +272868,7 @@
   {
     "player_id": 315556,
     "Name": "Artem Yuran",
-    "Nationality": "",
+    "Nationality": "Russia",
     "Position": "Defender",
     "MarketValue": 150000
   },
@@ -273134,7 +273134,7 @@
   {
     "player_id": 537760,
     "Name": "Benjamín Garay",
-    "Nationality": "",
+    "Nationality": "Argentina",
     "Position": "Defender",
     "MarketValue": 150000
   },
@@ -274289,7 +274289,7 @@
   {
     "player_id": 691781,
     "Name": "Denis Osokin",
-    "Nationality": "",
+    "Nationality": "Russia",
     "Position": "Defender",
     "MarketValue": 150000
   },
@@ -274387,7 +274387,7 @@
   {
     "player_id": "custom:player:dijlan-aydin-midfield",
     "Name": "Dijlan Aydin",
-    "Nationality": "",
+    "Nationality": "Turkey",
     "Position": "Midfield",
     "MarketValue": 150000
   },
@@ -277470,7 +277470,7 @@
   {
     "player_id": 572891,
     "Name": "Louis Lord",
-    "Nationality": "",
+    "Nationality": "Germany",
     "Position": "Goalkeeper",
     "MarketValue": 150000
   },
@@ -278394,7 +278394,7 @@
   {
     "player_id": 798894,
     "Name": "Maxime Wackers",
-    "Nationality": "",
+    "Nationality": "France",
     "Position": "Defender",
     "MarketValue": 150000
   },
@@ -279283,7 +279283,7 @@
   {
     "player_id": 399907,
     "Name": "Ognjen Stijepovic",
-    "Nationality": "",
+    "Nationality": "Montenegro",
     "Position": "Attack",
     "MarketValue": 150000
   },
@@ -280109,7 +280109,7 @@
   {
     "player_id": 13197,
     "Name": "Rogério",
-    "Nationality": "",
+    "Nationality": "Brazil",
     "Position": "Defender",
     "MarketValue": 150000
   },
@@ -280242,7 +280242,7 @@
   {
     "player_id": 743516,
     "Name": "Ryan Tchato",
-    "Nationality": "",
+    "Nationality": "Cameroon",
     "Position": "Defender",
     "MarketValue": 150000
   },
@@ -280739,7 +280739,7 @@
   {
     "player_id": 707231,
     "Name": "Simon Ramet",
-    "Nationality": "",
+    "Nationality": "France",
     "Position": "Defender",
     "MarketValue": 150000
   },
@@ -282503,7 +282503,7 @@
   {
     "player_id": 669793,
     "Name": "Andrea Bozzolan",
-    "Nationality": "",
+    "Nationality": "Italy",
     "Position": "Defender",
     "MarketValue": 125000
   },
@@ -286528,7 +286528,7 @@
   {
     "player_id": 1029293,
     "Name": "Antoine Nuss",
-    "Nationality": "",
+    "Nationality": "France",
     "Position": "Defender",
     "MarketValue": 100000
   },
@@ -289573,7 +289573,7 @@
   {
     "player_id": 715616,
     "Name": "Gabriele Baldi",
-    "Nationality": "",
+    "Nationality": "Italy",
     "Position": "Goalkeeper",
     "MarketValue": 100000
   },
@@ -289776,7 +289776,7 @@
   {
     "player_id": 651551,
     "Name": "Georgiy Karginov",
-    "Nationality": "",
+    "Nationality": "Russia",
     "Position": "Midfield",
     "MarketValue": 100000
   },
@@ -290105,7 +290105,7 @@
   {
     "player_id": 685697,
     "Name": "Gustav Dahl",
-    "Nationality": "",
+    "Nationality": "Denmark",
     "Position": "Midfield",
     "MarketValue": 100000
   },
@@ -291190,7 +291190,7 @@
   {
     "player_id": 814524,
     "Name": "Joe Wormleighton",
-    "Nationality": "",
+    "Nationality": "England",
     "Position": "Defender",
     "MarketValue": 100000
   },
@@ -291414,7 +291414,7 @@
   {
     "player_id": 688245,
     "Name": "Jordy Schelfhout",
-    "Nationality": "",
+    "Nationality": "Belgium",
     "Position": "Goalkeeper",
     "MarketValue": 100000
   },
@@ -291575,7 +291575,7 @@
   {
     "player_id": 461923,
     "Name": "João Ricciulli",
-    "Nationality": "",
+    "Nationality": "Guinea-Bissau",
     "Position": "Defender",
     "MarketValue": 100000
   },
@@ -291589,7 +291589,7 @@
   {
     "player_id": 738504,
     "Name": "João Victor",
-    "Nationality": "",
+    "Nationality": "Brazil",
     "Position": "Goalkeeper",
     "MarketValue": 100000
   },
@@ -293430,7 +293430,7 @@
   {
     "player_id": "custom:player:matteo-makhabe-midfield",
     "Name": "Matteo Makhabe",
-    "Nationality": "",
+    "Nationality": "France",
     "Position": "Midfield",
     "MarketValue": 100000
   },
@@ -294144,7 +294144,7 @@
   {
     "player_id": 842815,
     "Name": "Mustafa Can Karagöz",
-    "Nationality": "",
+    "Nationality": "Turkey",
     "Position": "Midfield",
     "MarketValue": 100000
   },
@@ -295285,7 +295285,7 @@
   {
     "player_id": 1104344,
     "Name": "Pedro Teixeira",
-    "Nationality": "",
+    "Nationality": "Switzerland",
     "Position": "Goalkeeper",
     "MarketValue": 100000
   },
@@ -296461,7 +296461,7 @@
   {
     "player_id": 211320,
     "Name": "Souleymane Cissé",
-    "Nationality": "",
+    "Nationality": "Senegal",
     "Position": "Defender",
     "MarketValue": 100000
   },
@@ -298393,7 +298393,7 @@
   {
     "player_id": 747454,
     "Name": "Alvi Adilkhanov",
-    "Nationality": "",
+    "Nationality": "Russia",
     "Position": "Midfield",
     "MarketValue": 75000
   },
@@ -302222,14 +302222,14 @@
   {
     "player_id": 704708,
     "Name": "Riccardo Castagnaviz",
-    "Nationality": "",
+    "Nationality": "Italy",
     "Position": "Midfield",
     "MarketValue": 75000
   },
   {
     "player_id": "custom:player:riccardo-castagnaviz-defender",
     "Name": "Riccardo Castagnaviz",
-    "Nationality": "",
+    "Nationality": "Italy",
     "Position": "Defender",
     "MarketValue": 75000
   },
@@ -303104,7 +303104,7 @@
   {
     "player_id": "custom:player:yunus-mertoglu-midfield",
     "Name": "Yunus Mertoglu",
-    "Nationality": "",
+    "Nationality": "Turkey",
     "Position": "Midfield",
     "MarketValue": 75000
   },
@@ -303363,14 +303363,14 @@
   {
     "player_id": 866756,
     "Name": "Abubakar Inalkaev",
-    "Nationality": "",
+    "Nationality": "Russia",
     "Position": "Midfield",
     "MarketValue": 50000
   },
   {
     "player_id": "custom:player:abubakar-inalkaev-defender",
     "Name": "Abubakar Inalkaev",
-    "Nationality": "",
+    "Nationality": "Russia",
     "Position": "Defender",
     "MarketValue": 50000
   },
@@ -306247,7 +306247,7 @@
   {
     "player_id": 774533,
     "Name": "Dmytro Shamych",
-    "Nationality": "",
+    "Nationality": "Ukraine",
     "Position": "Attack",
     "MarketValue": 50000
   },
@@ -308774,7 +308774,7 @@
   {
     "player_id": 606614,
     "Name": "Jacopo De Matteis",
-    "Nationality": "",
+    "Nationality": "Italy",
     "Position": "Goalkeeper",
     "MarketValue": 50000
   },
@@ -314185,7 +314185,7 @@
   {
     "player_id": "custom:player:tahsin-hacimustafaoglu-attack",
     "Name": "Tahsin Hacimustafaoglu",
-    "Nationality": "",
+    "Nationality": "Turkey",
     "Position": "Attack",
     "MarketValue": 50000
   },
@@ -314920,7 +314920,7 @@
   {
     "player_id": 1116069,
     "Name": "Vitaliy Morokhovets",
-    "Nationality": "",
+    "Nationality": "Ukraine",
     "Position": "Defender",
     "MarketValue": 50000
   },
@@ -315270,7 +315270,7 @@
   {
     "player_id": 634116,
     "Name": "Yoel Ramírez",
-    "Nationality": "",
+    "Nationality": "Spain",
     "Position": "Goalkeeper",
     "MarketValue": 50000
   },
@@ -315998,7 +315998,7 @@
   {
     "player_id": 660581,
     "Name": "Arttu Lötjönen",
-    "Nationality": "",
+    "Nationality": "Finland",
     "Position": "Defender",
     "MarketValue": 25000
   },
@@ -316131,7 +316131,7 @@
   {
     "player_id": 618050,
     "Name": "Brent Vugts",
-    "Nationality": "",
+    "Nationality": "Netherlands",
     "Position": "Attack",
     "MarketValue": 25000
   },
@@ -316712,7 +316712,7 @@
   {
     "player_id": 525320,
     "Name": "Gaultiér Overman",
-    "Nationality": "",
+    "Nationality": "Netherlands",
     "Position": "Defender",
     "MarketValue": 25000
   },
@@ -317097,7 +317097,7 @@
   {
     "player_id": 900070,
     "Name": "Jordi Blom",
-    "Nationality": "",
+    "Nationality": "Netherlands",
     "Position": "Attack",
     "MarketValue": 25000
   },
@@ -319239,7 +319239,7 @@
   {
     "player_id": 817790,
     "Name": "Ismail Dibirov",
-    "Nationality": "",
+    "Nationality": "Russia",
     "Position": "Midfield",
     "MarketValue": 10000
   },
@@ -319260,7 +319260,7 @@
   {
     "player_id": 1074059,
     "Name": "Kyrylo Digtyar",
-    "Nationality": "",
+    "Nationality": "Ukraine",
     "Position": "Defender",
     "MarketValue": 10000
   },
@@ -319344,7 +319344,7 @@
   {
     "player_id": 818955,
     "Name": "Matteo Bassi",
-    "Nationality": "",
+    "Nationality": "Italy",
     "Position": "Midfield",
     "MarketValue": 10000
   },
@@ -376670,7 +376670,7 @@
   {
     "player_id": "custom:player:beren-kucukbasarik-midfield",
     "Name": "Beren Kücükbasarik",
-    "Nationality": "",
+    "Nationality": "Turkey",
     "Position": "Midfield",
     "MarketValue": 0
   },
@@ -410886,7 +410886,7 @@
   {
     "player_id": 1138479,
     "Name": "Daniel Vernattus",
-    "Nationality": "",
+    "Nationality": "Ukraine",
     "Position": "Defender",
     "MarketValue": 0
   },
@@ -426993,7 +426993,7 @@
   {
     "player_id": 936584,
     "Name": "Diego Russo",
-    "Nationality": "",
+    "Nationality": "Italy",
     "Position": "Attack",
     "MarketValue": 0
   },
@@ -451437,7 +451437,7 @@
   {
     "player_id": 655142,
     "Name": "Euan Pollock",
-    "Nationality": "",
+    "Nationality": "England",
     "Position": "Attack",
     "MarketValue": 0
   },
@@ -523131,7 +523131,7 @@
   {
     "player_id": 749855,
     "Name": "Jason Bahamboula",
-    "Nationality": "",
+    "Nationality": "Congo",
     "Position": "Attack",
     "MarketValue": 0
   },
@@ -542255,7 +542255,7 @@
   {
     "player_id": 1087102,
     "Name": "Josua Lusamba",
-    "Nationality": "",
+    "Nationality": "DR Congo",
     "Position": "Goalkeeper",
     "MarketValue": 0
   },
@@ -546490,7 +546490,7 @@
   {
     "player_id": 72195,
     "Name": "Juan Domínguez",
-    "Nationality": "",
+    "Nationality": "Mexico",
     "Position": "Defender",
     "MarketValue": 0
   },
@@ -554883,7 +554883,7 @@
   {
     "player_id": "custom:player:kami-doyle-midfield",
     "Name": "Kami Doyle",
-    "Nationality": "",
+    "Nationality": "England",
     "Position": "Midfield",
     "MarketValue": 0
   },
@@ -574602,7 +574602,7 @@
   {
     "player_id": 599589,
     "Name": "Lewis Budinauckas",
-    "Nationality": "",
+    "Nationality": "Scotland",
     "Position": "Goalkeeper",
     "MarketValue": 0
   },
@@ -585046,7 +585046,7 @@
   {
     "player_id": "custom:player:lucas-mineiro-defender",
     "Name": "Lucas Mineiro",
-    "Nationality": "",
+    "Nationality": "Brazil",
     "Position": "Defender",
     "MarketValue": 0
   },
@@ -647591,7 +647591,7 @@
   {
     "player_id": 254124,
     "Name": "Mykola Yarosh",
-    "Nationality": "",
+    "Nationality": "Ukraine",
     "Position": "Goalkeeper",
     "MarketValue": 0
   },
@@ -741041,7 +741041,7 @@
   {
     "player_id": 1128180,
     "Name": "Taras Kyyashko",
-    "Nationality": "",
+    "Nationality": "Ukraine",
     "Position": "Goalkeeper",
     "MarketValue": 0
   },

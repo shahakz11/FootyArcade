@@ -639,13 +639,8 @@ CANONICAL_COUNTRY_MAP = {
 
 def canonicalize_country(country):
     """Normalizes country spelling variants to a single canonical country name."""
-    if not country or not isinstance(country, str):
-        return ''
-    raw = country.strip()
-    if not raw:
-        return ''
-    norm = normalize_search_text(raw.replace('&', ' and ').replace(',', ' '))
-    return CANONICAL_COUNTRY_MAP.get(norm, raw)
+    from scripts.nationality_utils import normalize_nationality
+    return normalize_nationality(country)
 
 
 def _has_non_ascii(text):
@@ -692,8 +687,8 @@ def filter_and_canonicalize_players(player_list, config):
 
     result = []
     seen_by_id = {}              # str(numeric_player_id) -> index in result
-    seen_by_name_nat = {}        # (norm_name, canon_nat_lower) -> index in result (any record)
-    seen_custom_by_name_nat = {} # (norm_name, canon_nat_lower) -> index in result (only non-numeric custom records)
+    seen_by_name_nat = {}        # (norm_name, canon_nat_lower, role_bucket) -> index in result (any record)
+    seen_custom_by_name_nat = {} # (norm_name, canon_nat_lower, role_bucket) -> index in result (only non-numeric custom records)
     seen_str = set()
     seen_names = set()
     seen_real_names = set()      # normalized names of real (non-All) player_id records
@@ -723,18 +718,19 @@ def filter_and_canonicalize_players(player_list, config):
             raw_nat = (item.get("Nationality") or item.get("nationality") or "").strip()
             canon_nat = "" if is_all_wildcard else canonicalize_country(raw_nat)
             raw_pos = "" if is_all_wildcard else (item.get("Position") or item.get("position") or "").strip()
+            role_bucket = "" if is_all_wildcard else ("gk" if raw_pos.lower() == "goalkeeper" else "outfield")
             try:
                 val = float(item.get("MarketValue") or item.get("market_value") or 0)
             except (TypeError, ValueError):
                 val = 0.0
 
             norm_name = normalize_search_text(canonical)
-            name_nat_key = (norm_name, canon_nat.lower())
+            name_nat_key = (norm_name, canon_nat.lower(), role_bucket)
 
             # Determine merge target:
             # - Numeric Transfermarkt IDs merge on exact numeric ID, OR upgrade an existing custom-ID
-            #   duplicate with the same (norm_name, canon_nat), while keeping distinct numeric IDs separate.
-            # - Non-numeric / custom IDs merge into any existing record with the same (norm_name, canon_nat).
+            #   duplicate with the same (norm_name, canon_nat, role_bucket), while keeping distinct numeric IDs separate.
+            # - Non-numeric / custom IDs merge into any existing record with the same (norm_name, canon_nat, role_bucket).
             target_idx = None
             if pid_is_num:
                 if str(pid) in seen_by_id:

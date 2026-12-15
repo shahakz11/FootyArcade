@@ -8,11 +8,13 @@ from scripts.alias_utils import (
     load_aliases_config,
     get_club_alias_map,
     clean_career_transfers,
+    normalize_search_text,
     make_custom_player_id,
     make_custom_club_id,
     normalize_entity_id,
     canonicalize_club_key,
 )
+from scripts.nationality_utils import normalize_nationality
 
 def main():
     print("Loading davidcariboo/player-scores dataset...")
@@ -69,9 +71,9 @@ def main():
     combined_players = pd.concat([df_dc_players, salimt_p_mapped], ignore_index=True)
     df = combined_players.groupby('player_id', as_index=False).first()
 
-    # Clean player names and extract primary country from dual citizenships
+    # Clean player names and normalize primary country from dual citizenships
     df['name'] = df['name'].fillna('').astype(str).str.replace(r'\s*\(\d+\)$', '', regex=True)
-    df['country_of_citizenship'] = df['country_of_citizenship'].fillna('').astype(str).str.split(r'\s{2,}').str[0].str.strip()
+    df['country_of_citizenship'] = df['country_of_citizenship'].fillna('').astype(str).apply(normalize_nationality)
 
     print(f"Total united players: {len(df)}")
 
@@ -334,7 +336,8 @@ def main():
         how='left'
     )
     df_merged_for_nationality.rename(columns={'country_of_citizenship': 'nationality_name'}, inplace=True)
-    df_merged_for_nationality.dropna(subset=['nationality_name'], inplace=True)
+    df_merged_for_nationality['nationality_name'] = df_merged_for_nationality['nationality_name'].fillna('').astype(str).apply(normalize_nationality)
+    df_merged_for_nationality = df_merged_for_nationality[df_merged_for_nationality['nationality_name'] != ''].copy()
 
     high_value_nationality_transfers = df_merged_for_nationality[
         df_merged_for_nationality['transfer_fee'] > TRANSFER_FEE_THRESHOLD
@@ -345,12 +348,15 @@ def main():
     print(f"Number of eligible nationalities: {len(eligible_nationalities)}")
 
     # Compute original eligible nationalities to preserve exact daily puzzle sequence
+    df_dc_players_nat = df_dc_players[['player_id', 'country_of_citizenship']].copy()
+    df_dc_players_nat['country_of_citizenship'] = df_dc_players_nat['country_of_citizenship'].fillna('').astype(str).apply(normalize_nationality)
     df_dc_merged_nat = pd.merge(
         df_dc_transfers_clean,
-        df_dc_players[['player_id', 'country_of_citizenship']],
+        df_dc_players_nat,
         on='player_id',
         how='left'
-    ).rename(columns={'country_of_citizenship': 'nationality_name'}).dropna(subset=['nationality_name'])
+    ).rename(columns={'country_of_citizenship': 'nationality_name'})
+    df_dc_merged_nat = df_dc_merged_nat[df_dc_merged_nat['nationality_name'].fillna('') != '']
     dc_nat_high_val = df_dc_merged_nat[df_dc_merged_nat['transfer_fee'] > TRANSFER_FEE_THRESHOLD]
     dc_nat_unique = dc_nat_high_val.groupby('nationality_name')['player_name'].nunique()
     orig_eligible_nationalities = dc_nat_unique[dc_nat_unique >= 10].index.tolist()
@@ -393,14 +399,19 @@ def main():
     # --- 3. Generating Autocomplete Player List ---
     print("Generating autocomplete player list...")
     df_players_clean = df.dropna(subset=['name']).copy()
-    df_players_clean['country_of_citizenship'] = df_players_clean['country_of_citizenship'].fillna('')
+    df_players_clean['country_of_citizenship'] = df_players_clean['country_of_citizenship'].fillna('').astype(str).apply(normalize_nationality)
     df_players_clean['position'] = df_players_clean['position'].fillna('')
+    # Prefer rows with non-blank nationality when deduplicating by player_id
+    df_players_clean['_has_nat'] = df_players_clean['country_of_citizenship'].ne('')
+    df_players_clean.sort_values(by=['_has_nat'], ascending=False, inplace=True)
     if 'player_id' in df_players_clean.columns:
         df_players_clean.drop_duplicates(subset=['player_id'], inplace=True)
 
+    pid_profile_map = {}
     autocomplete_list = []
     seen_player_ids = set()
     seen_player_names = set()
+    seen_norm_players = set()
     for _, row in df_players_clean.iterrows():
         p_name = str(row['name']).strip()
         if not p_name:
@@ -408,12 +419,15 @@ def main():
         p_nat = str(row['country_of_citizenship']).strip()
         p_pos = str(row['position']).strip()
         pid = normalize_entity_id(row.get('player_id')) if 'player_id' in row else None
+        if pid is not None:
+            pid_profile_map[pid] = (p_nat, p_pos)
         if pid is None:
             pid = make_custom_player_id(p_name, p_nat, p_pos)
         if str(pid) in seen_player_ids:
             continue
         seen_player_ids.add(str(pid))
         seen_player_names.add(p_name.lower())
+        seen_norm_players.add(normalize_search_text(p_name))
         autocomplete_list.append({
             "player_id": pid,
             "Name": p_name,
@@ -421,29 +435,35 @@ def main():
             "Position": p_pos
         })
 
+    # Avoid appending transfer-only blank-nationality stubs when profile data exists
     if 'player_id' in df_transfers.columns:
         t_players = df_transfers[['player_id', 'player_name']].dropna(subset=['player_name']).drop_duplicates(subset=['player_id', 'player_name'])
         for _, trow in t_players.iterrows():
             t_name = str(trow['player_name']).strip()
             if not t_name:
                 continue
+            t_low = t_name.lower()
+            t_norm = normalize_search_text(t_name)
             tid = normalize_entity_id(trow.get('player_id'))
             if tid is not None:
                 if str(tid) in seen_player_ids:
                     continue
+                prof_nat, prof_pos = pid_profile_map.get(tid, ("", "Player"))
                 seen_player_ids.add(str(tid))
-                seen_player_names.add(t_name.lower())
+                seen_player_names.add(t_low)
+                seen_norm_players.add(t_norm)
                 autocomplete_list.append({
                     "player_id": tid,
                     "Name": t_name,
-                    "Nationality": "",
-                    "Position": "Player"
+                    "Nationality": normalize_nationality(prof_nat),
+                    "Position": prof_pos or "Player"
                 })
-            elif t_name.lower() not in seen_player_names:
+            elif t_low not in seen_player_names and t_norm not in seen_norm_players:
                 cid = make_custom_player_id(t_name)
                 if str(cid) not in seen_player_ids:
                     seen_player_ids.add(str(cid))
-                    seen_player_names.add(t_name.lower())
+                    seen_player_names.add(t_low)
+                    seen_norm_players.add(t_norm)
                     autocomplete_list.append({
                         "player_id": cid,
                         "Name": t_name,
@@ -453,18 +473,20 @@ def main():
     else:
         for t_name in df_transfers['player_name'].dropna().unique():
             t_name = str(t_name).strip()
-            if t_name and t_name.lower() not in seen_player_names:
+            t_low = t_name.lower()
+            t_norm = normalize_search_text(t_name)
+            if t_name and t_low not in seen_player_names and t_norm not in seen_norm_players:
                 cid = make_custom_player_id(t_name)
                 if str(cid) not in seen_player_ids:
                     seen_player_ids.add(str(cid))
-                    seen_player_names.add(t_name.lower())
+                    seen_player_names.add(t_low)
+                    seen_norm_players.add(t_norm)
                     autocomplete_list.append({
                         "player_id": cid,
                         "Name": t_name,
                         "Nationality": "",
                         "Position": "Player"
                     })
-
     import json
     with open('all_players.json', 'w', encoding='utf-8') as f_out:
         json.dump(autocomplete_list, f_out, ensure_ascii=False, indent=2)
@@ -668,7 +690,7 @@ def main():
             on='player_id',
             how='left'
         )
-        df_apps_target['country_of_citizenship'] = df_apps_target['country_of_citizenship'].fillna('')
+        df_apps_target['country_of_citizenship'] = df_apps_target['country_of_citizenship'].fillna('').astype(str).apply(normalize_nationality)
 
         def get_primary_club(x):
             valid = [item for item in x if pd.notna(item) and item != '']

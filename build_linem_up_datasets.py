@@ -23,6 +23,7 @@ import json
 import unicodedata
 from datetime import datetime
 import pandas as pd
+from scripts.nationality_utils import normalize_nationality, get_flag_emoji
 
 KAGGLE_DIR = os.path.expanduser('~/.cache/kagglehub/datasets/davidcariboo/player-scores/versions/679/')
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
@@ -33,30 +34,6 @@ DEF_POSITIONS = {'Centre-Back', 'Left-Back', 'Right-Back', 'Defender', 'Sweeper'
 MID_POSITIONS = {'Defensive Midfield', 'Central Midfield', 'Attacking Midfield', 'Left Midfield', 'Right Midfield', 'Midfield', 'midfield'}
 FWD_POSITIONS = {'Centre-Forward', 'Second Striker', 'Left Winger', 'Right Winger', 'Attack'}
 
-# Nationality to Flag Emoji dictionary
-COUNTRY_FLAGS = {
-    'Argentina': '🇦🇷', 'Portugal': '🇵🇹', 'Spain': '🇪🇸', 'France': '🇫🇷',
-    'Germany': '🇩🇪', 'Brazil': '🇧🇷', 'England': '🏴󠁧󠁢󠁥󠁮󠁧󠁿', 'Netherlands': '🇳🇱',
-    'Croatia': '🇭🇷', 'Belgium': '🇧🇪', 'Italy': '🇮🇹', 'Uruguay': '🇺🇾',
-    'Poland': '🇵🇱', 'Norway': '🇳🇴', 'Denmark': '🇩🇰', 'Sweden': '🇸🇪',
-    'Switzerland': '🇨🇭', 'Austria': '🇦🇹', 'Scotland': '🏴󠁧󠁢󠁳󠁣󠁴󠁿', 'Wales': '🏴󠁧󠁢󠁷󠁬󠁳󠁿',
-    'Northern Ireland': '🇬🇧', 'Republic of Ireland': '🇮🇪', 'Ireland': '🇮🇪',
-    'Colombia': '🇨🇴', 'Chile': '🇨🇱', 'Mexico': '🇲🇽', 'Morocco': '🇲🇦',
-    'Senegal': '🇸🇳', 'Nigeria': '🇳🇬', 'Ivory Coast': '🇨🇮', "Cote d'Ivoire": '🇨🇮',
-    'Egypt': '🇪🇬', 'Ghana': '🇬🇭', 'Cameroon': '🇨🇲', 'Algeria': '🇩🇿',
-    'Serbia': '🇷🇸', 'Czech Republic': '🇨🇿', 'Slovakia': '🇸🇰', 'Slovenia': '🇸🇮',
-    'Bosnia-Herzegovina': '🇧🇦', 'Bosnia and Herzegovina': '🇧🇦', 'Ukraine': '🇺🇦',
-    'Turkey': '🇹🇷', 'Greece': '🇬🇷', 'Japan': '🇯🇵', 'South Korea': '🇰🇷',
-    'Korea, South': '🇰🇷', 'Australia': '🇦🇺', 'United States': '🇺🇸', 'Canada': '🇨🇦',
-    'Costa Rica': '🇨🇷', 'Ecuador': '🇪🇨', 'Peru': '🇵🇪', 'Paraguay': '🇵🇾',
-    'Venezuela': '🇻🇪', 'Finland': '🇫🇮', 'Hungary': '🇭🇺', 'Romania': '🇷🇴',
-    'Bulgaria': '🇧🇬', 'Iceland': '🇮🇸', 'Albania': '🇦🇱', 'Georgia': '🇬🇪',
-    'Armenia': '🇦🇲', 'Gabon': '🇬🇦', 'Mali': '🇲🇱', 'Guinea': '🇬🇳',
-    'DR Congo': '🇨🇩', 'Congo': '🇨🇬', 'South Africa': '🇿🇦', 'Tunisia': '🇹🇳',
-    'Israel': '🇮🇱', 'Iran': '🇮🇷', 'Jamaica': '🇯🇲', 'North Macedonia': '🇲🇰',
-    'Montenegro': '🇲🇪', 'Kosovo': '🇽🇰', 'Cyprus': '🇨🇾', 'Luxembourg': '🇱🇺'
-}
-
 def normalize_str(s):
     if not isinstance(s, str):
         return ''
@@ -64,9 +41,7 @@ def normalize_str(s):
     return ''.join(c for c in n if unicodedata.category(c) != 'Mn').strip().lower()
 
 def get_flag(country):
-    if not country:
-        return '🌐'
-    return COUNTRY_FLAGS.get(country, '🌐')
+    return get_flag_emoji(country)
 
 def categorize_position(pos):
     if pos == 'Goalkeeper':
@@ -153,10 +128,11 @@ def select_lineup_with_missing(club_starters, player_meta, ap_lookup, match_date
         norm_name = normalize_str(pname)
         ap = ap_lookup.get(norm_name, {})
         
-        nat = pm.get('country_of_citizenship')
-        if pd.isna(nat) or not nat:
-            nat = ap.get('Nationality') or 'Unknown'
-        if pd.isna(nat) or not nat:
+        raw_nat = pm.get('country_of_citizenship')
+        if pd.isna(raw_nat) or not raw_nat:
+            raw_nat = ap.get('Nationality') or ''
+        nat = normalize_nationality(str(raw_nat)) if not pd.isna(raw_nat) else ''
+        if not nat:
             nat = 'Unknown'
         dob = pm.get('date_of_birth')
         age = calculate_age(dob, match_date)

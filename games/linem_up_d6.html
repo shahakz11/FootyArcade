@@ -75,8 +75,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
     
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../games/tailwind.min.css?v=12"/>
-    <link rel="stylesheet" href="../games/footy-ui.css?v=12"/>
+    <link rel="stylesheet" href="../games/tailwind.min.css?v=13"/>
+    <link rel="stylesheet" href="../games/footy-ui.css?v=13"/>
 
     <style>
         :root {
@@ -736,8 +736,8 @@
     </div>
 
     <!-- Shared Static Libraries -->
-    <script src="../games/footy-i18n.js?v=12"></script>
-    <script src="../games/footy-ui.js?v=12"></script>
+    <script src="../games/footy-i18n.js?v=13"></script>
+    <script src="../games/footy-ui.js?v=13"></script>
 
     
     <script id="daily-game-data">
@@ -747,6 +747,7 @@
         const PUZZLE_ID        = 17;
         const IS_BACK_IN_TIME  = true;
         const MAX_BACK_DAYS    = 7;
+        const DAY_OFFSET       = 6;
     </script>
     
 <!-- Micro-interaction Script -->
@@ -879,11 +880,13 @@
             if (typeof puzzleData !== 'undefined' && puzzleData) {
                 const seenIds = new Set(playersData.filter(p => p && p.player_id != null).map(p => String(p.player_id)));
                 const seenLocal = new Set(playersData.map(p => normStr(p.Name || p.name || '')));
-                const addStarterFallback = (sp) => {
-                    if (!sp || !sp.is_hidden) return;
-                    const name = sp.player_name || sp.autocomplete_name || sp.name || sp.Name;
+                const addStarterFallback = (sp, requireHidden) => {
+                    if (!sp) return;
+                    const isStr = typeof sp === 'string';
+                    if (requireHidden && (isStr || !sp.is_hidden)) return;
+                    const name = isStr ? sp.trim() : (sp.player_name || sp.autocomplete_name || sp.name || sp.Name);
                     if (!name) return;
-                    const pid = sp.player_id != null ? sp.player_id : null;
+                    const pid = (!isStr && sp.player_id != null) ? sp.player_id : null;
                     if (pid != null && seenIds.has(String(pid))) return;
                     const n = normStr(name);
                     if (pid == null && n && seenLocal.has(n)) return;
@@ -891,15 +894,17 @@
                     if (n) seenLocal.add(n);
                     const entry = {
                         Name: name,
-                        Nationality: sp.nationality || '',
-                        Position: sp.position || '',
-                        MarketValue: Number(sp.market_value) || 0
+                        Nationality: (!isStr && (sp.nationality || sp.Nationality)) || '',
+                        Position: (!isStr && (sp.position || sp.Position)) || '',
+                        MarketValue: (!isStr && Number(sp.market_value || sp.MarketValue)) || 0
                     };
                     if (pid != null) entry.player_id = pid;
                     playersData.push(entry);
                 };
-                if (Array.isArray(puzzleData.home_lineup)) puzzleData.home_lineup.forEach(addStarterFallback);
-                if (Array.isArray(puzzleData.away_lineup)) puzzleData.away_lineup.forEach(addStarterFallback);
+                if (Array.isArray(puzzleData.home_lineup)) puzzleData.home_lineup.forEach(sp => addStarterFallback(sp, true));
+                if (Array.isArray(puzzleData.away_lineup)) puzzleData.away_lineup.forEach(sp => addStarterFallback(sp, true));
+                if (Array.isArray(puzzleData.home_hidden_players)) puzzleData.home_hidden_players.forEach(sp => addStarterFallback(sp, false));
+                if (Array.isArray(puzzleData.away_hidden_players)) puzzleData.away_hidden_players.forEach(sp => addStarterFallback(sp, false));
             }
             dropdown = new FootyUI.FootyDropdown({
                 catalogType: 'players',
