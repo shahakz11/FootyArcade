@@ -606,7 +606,7 @@
             if (path === '/' || path === '/index.html') {
                 return '/es/' + search + hash;
             }
-            if (path.startsWith('/games/') || path === '/about.html' || path === '/privacy.html' || path === '/terms.html') {
+            if (path.startsWith('/games/') || path === '/about.html' || path === '/contact.html' || path === '/privacy.html' || path === '/terms.html') {
                 return '/es' + path + search + hash;
             }
             const altEs = getHreflangCounterpart('es');
