@@ -167,15 +167,15 @@
   },
   {
     "date": "2026-10-13",
-    "clash_name": "Atletico Madrid vs Manchester United",
+    "clash_name": "Arsenal vs LOSC Lille",
     "competition": "Champions League",
-    "home_club": "Atletico Madrid",
-    "away_club": "Manchester United",
+    "home_club": "Arsenal",
+    "away_club": "LOSC Lille",
     "hashtags": [
       "#UCL",
       "#ChampionsLeague",
-      "#AtleticoMadrid",
-      "#ManchesterUnited"
+      "#Arsenal",
+      "#LOSCLille"
     ],
     "hook": "⭐ CHAMPIONS LEAGUE NIGHT!"
   },
@@ -406,15 +406,15 @@
   },
   {
     "date": "2026-11-25",
-    "clash_name": "Paris Saint-Germain vs Roma",
+    "clash_name": "LOSC Lille vs Bayern Munich",
     "competition": "Champions League",
-    "home_club": "Paris Saint-Germain",
-    "away_club": "Roma",
+    "home_club": "LOSC Lille",
+    "away_club": "Bayern Munich",
     "hashtags": [
       "#UCL",
       "#ChampionsLeague",
-      "#ParisSaint-Germain",
-      "#Roma"
+      "#LOSCLille",
+      "#BayernMunich"
     ],
     "hook": "⭐ CHAMPIONS LEAGUE NIGHT!"
   },
@@ -668,6 +668,20 @@
       "#PremierLeague"
     ],
     "hook": "⚔️ NORTH WEST DERBY SPECIAL!"
+  },
+  {
+    "date": "2027-01-27",
+    "clash_name": "Roma vs LOSC Lille",
+    "competition": "Champions League",
+    "home_club": "Roma",
+    "away_club": "LOSC Lille",
+    "hashtags": [
+      "#UCL",
+      "#ChampionsLeague",
+      "#Roma",
+      "#LOSCLille"
+    ],
+    "hook": "⭐ CHAMPIONS LEAGUE NIGHT!"
   },
   {
     "date": "2027-01-28",
@@ -1006,20 +1020,6 @@
     "hook": "⚔️ DERBY D'ITALIA SPECIAL!"
   },
   {
-    "date": "2027-05-19",
-    "clash_name": "Manchester United vs Roma (UEL Final)",
-    "competition": "UEFA Europa League",
-    "home_club": "Manchester United",
-    "away_club": "Roma",
-    "hashtags": [
-      "#UELFinal",
-      "#EuropaLeague",
-      "#MUFC",
-      "#Roma"
-    ],
-    "hook": "🏆 EUROPA LEAGUE FINAL!"
-  },
-  {
     "date": "2027-05-23",
     "clash_name": "Tottenham Hotspur vs Manchester United",
     "competition": "Premier League",
@@ -1032,45 +1032,5 @@
       "#PremierLeague"
     ],
     "hook": "⚔️ PREMIER LEAGUE BLOCKBUSTER!"
-  },
-  {
-    "date": "2027-05-26",
-    "clash_name": "Chelsea vs Fiorentina (UECL Final)",
-    "competition": "UEFA Conference League",
-    "home_club": "Chelsea",
-    "away_club": "Fiorentina",
-    "hashtags": [
-      "#UECLFinal",
-      "#ConferenceLeague",
-      "#Chelsea",
-      "#Fiorentina"
-    ],
-    "hook": "🏆 CONFERENCE LEAGUE FINAL!"
-  },
-  {
-    "date": "2027-06-04",
-    "clash_name": "Germany vs Spain (Nations League SF)",
-    "competition": "UEFA Nations League",
-    "home_club": "Germany",
-    "away_club": "Spain",
-    "hashtags": [
-      "#NationsLeague",
-      "#NationsLeagueFinals",
-      "#GERESP"
-    ],
-    "hook": "🏆 NATIONS LEAGUE SEMI-FINAL!"
-  },
-  {
-    "date": "2027-06-06",
-    "clash_name": "France vs Spain (Nations League Final)",
-    "competition": "UEFA Nations League",
-    "home_club": "France",
-    "away_club": "Spain",
-    "hashtags": [
-      "#NationsLeague",
-      "#NationsLeagueFinals",
-      "#FRASPN"
-    ],
-    "hook": "🏆 NATIONS LEAGUE FINAL!"
   }
 ]

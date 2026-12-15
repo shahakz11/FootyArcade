@@ -186,7 +186,7 @@
   {
     "id": "top_scorers",
     "name": "Top Scorers",
-    "description": "Guess the top 10 single-season scorers in Europe's top five leagues and UEFA competitions (2012/13–2024/25) before your lives run out.",
+    "description": "Guess the top 10 scorers across Europe's top five leagues, UEFA competitions, and post-2012 club-era leaderboards (2012/13–2025/26) before your lives run out.",
     "link": "games/top_scorers.html",
     "icon": "sports_soccer",
     "accentHex": "#f59e0b",
@@ -196,24 +196,24 @@
     "templateFile": "top_scorers_template.html",
     "dataVariable": "DAILY_SCORERS_GAME",
     "storageKey": "footy_v2_top_scorers",
-    "note": "Goals data updated to June 2026.",
+    "note": "Goals data updated to June 2026 (2012/13–2025/26 European league, UEFA, and club-era leaderboards).",
     "name_es": "Máximos Goleadores",
     "title_es": "Máximos Goleadores - Quiz Diario de Goleadores | Playmaker",
-    "description_es": "Adivina los 10 máximos goleadores de una temporada en las cinco grandes ligas europeas y competiciones UEFA (2012/13–2024/25).",
+    "description_es": "Adivina los 10 máximos goleadores en las cinco grandes ligas europeas, competiciones UEFA y rankings de clubes desde 2012 (2012/13–2025/26).",
     "link_es": "es/games/top_scorers.html",
-    "note_es": "Datos de goles actualizados a junio de 2026.",
+    "note_es": "Datos de goles actualizados a junio de 2026 (ligas europeas, torneos UEFA y rankings de clubes 2012/13–2025/26).",
     "freshnessDate": "June 2026",
     "freshnessDate_es": "junio de 2026",
     "dataSource": "Transfermarkt",
     "dataSource_es": "Transfermarkt",
-    "geoSummary": "Name the top 10 single-season goalscorers across Europe's top five domestic leagues and UEFA competitions (2012/13 to 2024/25).",
-    "geoSummary_es": "Adivina los 10 máximos goleadores de una temporada en las cinco grandes ligas europeas y competiciones UEFA (2012/13 a 2024/25).",
+    "geoSummary": "Name the top 10 goalscorers across Europe's top five domestic leagues, UEFA competitions, and post-2012 club-era tables (2012/13 to 2025/26).",
+    "geoSummary_es": "Adivina los 10 máximos goleadores en las cinco grandes ligas europeas, competiciones UEFA y rankings de clubes desde 2012 (2012/13 a 2025/26).",
     "difficultyFormat": "Golden boot leaderboard with goal count and nationality hints",
     "difficultyFormat_es": "Tabla de máximos goleadores con pistas de goles y nacionalidad",
     "howToSteps": [
       {
         "name": "Check Today's Scoring Category",
-        "text": "Review the featured single-season leaderboard from Europe's top five domestic leagues or UEFA competitions (2012/13 to 2024/25)."
+        "text": "Review the featured 2012/13 to 2025/26 leaderboard from Europe's top five domestic leagues, UEFA competitions, or a post-2012 club-era table."
       },
       {
         "name": "Guess Top Goalscorers",
@@ -227,7 +227,7 @@
     "howToSteps_es": [
       {
         "name": "Revisa la categoría goleadora",
-        "text": "Consulta la tabla goleadora de la temporada destacada en una de las cinco grandes ligas europeas o competiciones UEFA (2012/13 a 2024/25)."
+        "text": "Consulta la tabla goleadora destacada (2012/13 a 2025/26) de una de las cinco grandes ligas europeas, competiciones UEFA o un club desde 2012."
       },
       {
         "name": "Adivina los goleadores",
@@ -241,7 +241,7 @@
     "faqs": [
       {
         "question": "What is Top Scorers?",
-        "answer": "Top Scorers is a daily football trivia game by Playmaker where you name the top 10 single-season goalscorers from Europe's top five domestic leagues and UEFA competitions (2012/13 to 2024/25)."
+        "answer": "Top Scorers is a daily football trivia game by Playmaker where you name the top 10 goalscorers across Europe's top five domestic leagues, UEFA competitions, and post-2012 club-era leaderboards (2012/13 to 2025/26)."
       },
       {
         "question": "How many lives do I get in Top Scorers?",
@@ -255,7 +255,7 @@
     "faqs_es": [
       {
         "question": "¿Qué es Máximos Goleadores?",
-        "answer": "Máximos Goleadores es un juego diario de trivia de Playmaker donde nombras a los 10 máximos goleadores de una temporada en las cinco grandes ligas europeas y competiciones UEFA (2012/13 a 2024/25)."
+        "answer": "Máximos Goleadores es un juego diario de trivia de Playmaker donde nombras a los 10 máximos goleadores en las cinco grandes ligas europeas, competiciones UEFA y rankings de clubes desde 2012 (2012/13 a 2025/26)."
       },
       {
         "question": "¿Cuántas vidas tengo en Máximos Goleadores?",
@@ -266,12 +266,12 @@
         "answer": "Todos los registros oficiales de goles y partidos sénior provienen de Transfermarkt y están actualizados a junio de 2026."
       }
     ],
-    "articleBody": "Top Scorers is a daily football goalscoring trivia game by Playmaker celebrating Europe's most prolific single-season strikers and golden boot races. Each daily puzzle highlights a specific seasonal top 10 leaderboard from 2012/13 to 2024/25 across the Premier League, La Liga, Serie A, Bundesliga, Ligue 1, UEFA Champions League, or UEFA Europa League. Players name qualifying footballers to fill every position on the board before losing their 6 lives. Correct guesses reveal verified Transfermarkt goal totals, appearances, clubs, and nationalities, while optional hints help crack tougher slots. New puzzles reset daily at 00:00 UTC with a 7-day archive.",
-    "articleBody_es": "Máximos Goleadores es un juego diario de trivia de fútbol de Playmaker dedicado a los artilleros más prolíficos por temporada en Europa. Cada reto diario presenta el top 10 de goleadores de una temporada entre 2012/13 y 2024/25 en Premier League, La Liga, Serie A, Bundesliga, Ligue 1, UEFA Champions League o UEFA Europa League. Debes nombrar a los futbolistas correctos para completar la tabla antes de perder tus 6 vidas. Cada acierto muestra los goles oficiales, partidos, clubes y nacionalidades verificados en Transfermarkt, con pistas opcionales para puestos difíciles. Los retos se renuevan a las 00:00 UTC con 7 días de archivo.",
-    "databaseCoverage": "Verified single-season top 10 goalscoring tables across Europe's top five leagues, UEFA Champions League, and UEFA Europa League (2012/13–2024/25), sourced from Transfermarkt and updated to June 2026.",
-    "databaseCoverage_es": "Tablas oficiales por temporada en las cinco grandes ligas europeas, Champions League y Europa League (2012/13–2024/25), verificadas en Transfermarkt hasta junio de 2026.",
-    "rulesSummary": "Name the top 10 single-season goalscorers across Europe's top five domestic leagues and UEFA competitions (2012/13 to 2024/25).",
-    "rulesSummary_es": "Adivina los 10 máximos goleadores de una temporada en las cinco grandes ligas europeas y competiciones UEFA (2012/13 a 2024/25).",
+    "articleBody": "Top Scorers is a daily football goalscoring trivia game by Playmaker celebrating Europe's most prolific strikers and golden boot races. Each daily puzzle highlights a specific top 10 leaderboard from 2012/13 to 2025/26 across the Premier League, La Liga, Serie A, Bundesliga, Ligue 1, UEFA Champions League, UEFA Europa League, or post-2012 club-era scoring charts. Players name qualifying footballers to fill every position on the board before losing their 6 lives. Correct guesses reveal verified Transfermarkt goal totals, appearances, clubs, and nationalities, while optional hints help crack tougher slots. New puzzles reset daily at 00:00 UTC with a 7-day archive.",
+    "articleBody_es": "Máximos Goleadores es un juego diario de trivia de fútbol de Playmaker dedicado a los artilleros más prolíficos en Europa. Cada reto diario presenta el top 10 de goleadores entre 2012/13 y 2025/26 en Premier League, La Liga, Serie A, Bundesliga, Ligue 1, UEFA Champions League, UEFA Europa League o rankings de clubes desde 2012. Debes nombrar a los futbolistas correctos para completar la tabla antes de perder tus 6 vidas. Cada acierto muestra los goles oficiales, partidos, clubes y nacionalidades verificados en Transfermarkt, con pistas opcionales para puestos difíciles. Los retos se renuevan a las 00:00 UTC con 7 días de archivo.",
+    "databaseCoverage": "Verified top 10 goalscoring tables across Europe's top five leagues, UEFA Champions League, UEFA Europa League, and post-2012 club-era leaderboards (2012/13–2025/26), sourced from Transfermarkt and updated to June 2026.",
+    "databaseCoverage_es": "Tablas oficiales del top 10 en las cinco grandes ligas europeas, Champions League, Europa League y rankings de clubes desde 2012 (2012/13–2025/26), verificadas en Transfermarkt hasta junio de 2026.",
+    "rulesSummary": "Name the top 10 goalscorers across Europe's top five domestic leagues, UEFA competitions, and post-2012 club-era tables (2012/13 to 2025/26).",
+    "rulesSummary_es": "Adivina los 10 máximos goleadores en las cinco grandes ligas europeas, competiciones UEFA y rankings de clubes desde 2012 (2012/13 a 2025/26).",
     "rulesFormat": "Golden boot leaderboard with goal count and nationality hints",
     "rulesFormat_es": "Tabla de máximos goleadores con pistas de goles y nacionalidad"
   },
@@ -468,16 +468,17 @@
     "accentHex": "#f97316",
     "initialLives": 5,
     "maxBackDays": 7,
+    "cycleDays": 365,
     "launchDate": "2026-09-27",
     "templateFile": "played_with_template.html",
     "dataVariable": "DAILY_PLAYEDWITH_GAME",
     "storageKey": "footy_v2_played_with",
-    "note": "Competitive match appearances in top domestic and European competitions (updated to June 2026).",
+    "note": "Post-2012 competitive club co-appearances in top domestic and European competitions (updated to June 2026).",
     "name_es": "Jugó Con",
     "title_es": "Jugó Con - Juego Diario de Compañeros de Fútbol | Playmaker",
     "description_es": "5 compañeros revelados por partidos juntos de menor a mayor. ¡Adivina el jugador misterioso!",
     "link_es": "es/games/played_with.html",
-    "note_es": "Partidos oficiales en competiciones europeas y selecciones (actualizado a junio 2026).",
+    "note_es": "Partidos oficiales juntos en clubes desde 2012 en grandes ligas y competiciones europeas (actualizado a junio de 2026).",
     "freshnessDate": "June 2026",
     "freshnessDate_es": "junio de 2026",
     "dataSource": "Transfermarkt",
@@ -525,7 +526,7 @@
       },
       {
         "question": "Which matches count in Played With?",
-        "answer": "Played With counts competitive senior club and European appearances sourced from Transfermarkt, updated to June 2026."
+        "answer": "Played With counts post-2012 competitive senior club co-appearances in top domestic and European competitions sourced from Transfermarkt, updated to June 2026."
       }
     ],
     "faqs_es": [
@@ -539,13 +540,13 @@
       },
       {
         "question": "¿Qué partidos cuentan en Jugó Con?",
-        "answer": "Jugó Con contabiliza partidos oficiales sénior de clubes y competiciones europeas de Transfermarkt, actualizados a junio de 2026."
+        "answer": "Jugó Con contabiliza partidos oficiales sénior juntos en clubes desde 2012 en grandes ligas y competiciones europeas de Transfermarkt, actualizados a junio de 2026."
       }
     ],
-    "articleBody": "Played With is a daily football teammate deduction challenge by Playmaker where fans identify a mystery star player through five teammates revealed in ascending order of competitive appearances together: their 20th, 10th, 5th, 2nd, and #1 most frequent career partners. Players submit guesses via an autocomplete catalog with 5 lives to solve the puzzle. Every incorrect guess deducts a life and unlocks the next closer teammate, or players can skip forward to inspect additional clues. Powered by verified Transfermarkt match appearance records across top domestic and European competitions, Played With resets daily at 00:00 UTC with a 7-day archive.",
-    "articleBody_es": "Jugó Con es un reto diario de deducción futbolística de Playmaker donde identificas a una estrella misteriosa mediante cinco compañeros revelados en orden ascendente de partidos oficiales compartidos: su 20.º, 10.º, 5.º, 2.º y #1 socio más frecuente. Envía tus respuestas desde el buscador con autocompletado antes de agotar tus 5 vidas. Cada fallo resta una vida y destapa al siguiente compañero, y también puedes saltar para ver una pista más cercana. Respaldado por registros oficiales de partidos de Transfermarkt en ligas domésticas y torneos europeos, se renueva cada día a las 00:00 UTC con 7 días de archivo.",
-    "databaseCoverage": "Competitive senior match appearances in top domestic and European competitions sourced from Transfermarkt, updated to June 2026.",
-    "databaseCoverage_es": "Partidos oficiales sénior en grandes ligas y competiciones europeas verificados en Transfermarkt, actualizados a junio de 2026.",
+    "articleBody": "Played With is a daily football teammate deduction challenge by Playmaker where fans identify a mystery star player through five teammates revealed in ascending order of post-2012 club co-appearances: their 20th, 10th, 5th, 2nd, and #1 most frequent club partners. Players submit guesses via an autocomplete catalog with 5 lives to solve the puzzle. Every incorrect guess deducts a life and unlocks the next closer teammate, or players can skip forward to inspect additional clues. Powered by verified Transfermarkt post-2012 match appearance records across top domestic and European club competitions, Played With resets daily at 00:00 UTC with a 7-day archive.",
+    "articleBody_es": "Jugó Con es un reto diario de deducción futbolística de Playmaker donde identificas a una estrella misteriosa mediante cinco compañeros revelados en orden ascendente de partidos oficiales juntos en clubes desde 2012: su 20.º, 10.º, 5.º, 2.º y #1 socio más frecuente. Envía tus respuestas desde el buscador con autocompletado antes de agotar tus 5 vidas. Cada fallo resta una vida y destapa al siguiente compañero, y también puedes saltar para ver una pista más cercana. Respaldado por registros oficiales de partidos en clubes desde 2012 de Transfermarkt en ligas domésticas y torneos europeos, se renueva cada día a las 00:00 UTC con 7 días de archivo.",
+    "databaseCoverage": "Post-2012 competitive senior club co-appearances in top domestic and European competitions sourced from Transfermarkt, updated to June 2026.",
+    "databaseCoverage_es": "Partidos oficiales sénior juntos en clubes desde 2012 en grandes ligas y competiciones europeas verificados en Transfermarkt, actualizados a junio de 2026.",
     "rulesSummary": "Deduce the mystery footballer from 5 teammates revealed from 20th to #1 most appearances shared.",
     "rulesSummary_es": "Adivina al futbolista misterioso mediante 5 compañeros ordenados del 20.º al #1 con más partidos juntos.",
     "rulesFormat": "5 teammate clue cards ordered from 20th to #1 most shared matches",

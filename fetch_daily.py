@@ -2477,6 +2477,7 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
     sections.append("  <!-- Legal / Trust / Marketing -->")
     trust_pairs = [
         ("about.html", "es/about.html", "0.8"),
+        ("contact.html", "es/contact.html", "0.8"),
     ]
     for en_file, es_file, priority in trust_pairs:
         en_url = f"{site_url}/{en_file}"
@@ -2658,13 +2659,14 @@ def main():
         print(f"📖 Loaded schedule ledger ({len(schedule_ledger)} dates mapped)")
 
     # Determine (chronological_puzzle_num, content_puzzle_id) for target date and game
-    def puzzle_for_offset(off, launch_date_str="", game_id=""):
+    def puzzle_for_offset(off, launch_date_str="", game_id="", cycle_days=TOTAL_DAYS):
         target_date = datetime.today() + timedelta(days=args.offset - off)
         date_str = target_date.strftime("%Y-%m-%d")
         today_str = datetime.today().strftime("%Y-%m-%d")
+        effective_cycle = int(cycle_days) if cycle_days and int(cycle_days) > 0 else TOTAL_DAYS
 
         if args.random:
-            rand_p = rand_mod.randint(1, TOTAL_DAYS)
+            rand_p = rand_mod.randint(1, effective_cycle)
             return rand_p, rand_p
         if args.puzzle > 0:
             p = args.puzzle - off
@@ -2677,7 +2679,7 @@ def main():
         days_diff = (target_date.date() - launch_dt.date()).days
         if days_diff < 0:
             return None, None
-        chrono_pnum = (days_diff % TOTAL_DAYS) + 1
+        chrono_pnum = (days_diff % effective_cycle) + 1
 
         # 2. Content puzzle ID:
         # For past and today (date_str <= today_str): strictly maintain historical puzzle content.
@@ -2715,7 +2717,8 @@ def main():
 
         # Today (offset 0)
         g_launch = game_cfg.get("launchDate", "")
-        pnum_today, content_today = puzzle_for_offset(0, g_launch, game_id=gid)
+        g_cycle_days = game_cfg.get("cycleDays", TOTAL_DAYS)
+        pnum_today, content_today = puzzle_for_offset(0, g_launch, game_id=gid, cycle_days=g_cycle_days)
         if pnum_today is not None:
             compile_game(
                 game_cfg,
@@ -2728,7 +2731,7 @@ def main():
 
         # Back-in-time files
         for d in range(1, max_back + 1):
-            pnum_past, content_past = puzzle_for_offset(d, g_launch, game_id=gid)
+            pnum_past, content_past = puzzle_for_offset(d, g_launch, game_id=gid, cycle_days=g_cycle_days)
             if pnum_past is None:
                 out_name = f"{gid}_d{d}.html"
                 out_path = os.path.join(OUTPUT_DIR, out_name)

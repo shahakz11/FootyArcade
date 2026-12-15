@@ -15,6 +15,8 @@ const rootDir = path.join(__dirname, '..');
 const trustPages = [
     { rel: 'about.html', lang: 'en', canonical: 'https://playmaker.best/about.html', enUrl: 'https://playmaker.best/about.html', esUrl: 'https://playmaker.best/es/about.html' },
     { rel: 'es/about.html', lang: 'es', canonical: 'https://playmaker.best/es/about.html', enUrl: 'https://playmaker.best/about.html', esUrl: 'https://playmaker.best/es/about.html' },
+    { rel: 'contact.html', lang: 'en', canonical: 'https://playmaker.best/contact.html', enUrl: 'https://playmaker.best/contact.html', esUrl: 'https://playmaker.best/es/contact.html' },
+    { rel: 'es/contact.html', lang: 'es', canonical: 'https://playmaker.best/es/contact.html', enUrl: 'https://playmaker.best/contact.html', esUrl: 'https://playmaker.best/es/contact.html' },
     { rel: 'privacy.html', lang: 'en', canonical: 'https://playmaker.best/privacy.html', enUrl: 'https://playmaker.best/privacy.html', esUrl: 'https://playmaker.best/es/privacy.html' },
     { rel: 'es/privacy.html', lang: 'es', canonical: 'https://playmaker.best/es/privacy.html', enUrl: 'https://playmaker.best/privacy.html', esUrl: 'https://playmaker.best/es/privacy.html' },
     { rel: 'terms.html', lang: 'en', canonical: 'https://playmaker.best/terms.html', enUrl: 'https://playmaker.best/terms.html', esUrl: 'https://playmaker.best/es/terms.html' },
@@ -30,13 +32,15 @@ for (const page of trustPages) {
 
 const aboutHtml = htmlByRel['about.html'];
 const esAboutHtml = htmlByRel['es/about.html'];
+const contactHtml = htmlByRel['contact.html'];
+const esContactHtml = htmlByRel['es/contact.html'];
 const privacyHtml = htmlByRel['privacy.html'];
 const esPrivacyHtml = htmlByRel['es/privacy.html'];
 const termsHtml = htmlByRel['terms.html'];
 const esTermsHtml = htmlByRel['es/terms.html'];
 
 // 1. Google Consent Mode v2 Header Script & Cookie Trigger Verification
-console.log("\n[1] Verifying Consent Mode v2 Head Scripts & Cookie Triggers across all 6 trust pages...");
+console.log(`\n[1] Verifying Consent Mode v2 Head Scripts & Cookie Triggers across all ${trustPages.length} trust pages...`);
 for (const page of trustPages) {
     const html = htmlByRel[page.rel];
     assert(html.includes('G-8BC1041NX3'), `${page.rel} must include GA4 measurement tag`);
@@ -45,7 +49,7 @@ for (const page of trustPages) {
     assert(html.includes('data-action="open-cookie-settings"'), `${page.rel} must include cookie preferences trigger`);
     assert(html.includes(`<html class="dark" lang="${page.lang}">`), `${page.rel} must declare lang="${page.lang}"`);
 }
-console.log("✓ Test 1 Passed: Consent Mode v2, GA4 loader, and cookie preferences verified on all 6 pages");
+console.log(`✓ Test 1 Passed: Consent Mode v2, GA4 loader, and cookie preferences verified on all ${trustPages.length} pages`);
 
 // 2. Privacy Policy Content & Disclosures (EN & ES)
 console.log("\n[2] Verifying Privacy Policy Disclosures (EN & ES)...");
@@ -111,8 +115,25 @@ for (const [label, html] of [['about.html', aboutHtml], ['es/about.html', esAbou
     assert(html.includes('"@type": "AboutPage"'), `${label} must include AboutPage JSON-LD`);
     assert(html.includes('"@type": "FAQPage"'), `${label} must include FAQPage JSON-LD`);
     assert(html.includes('"@type": "BreadcrumbList"'), `${label} must include BreadcrumbList JSON-LD`);
+    assert(html.includes('id="contact"'), `${label} must keep #contact anchor for backwards compatibility`);
+    assert(html.includes('href="contact.html"'), `${label} must link to dedicated contact.html`);
 }
 console.log("✓ Test 4 Passed: EN & ES About pages E-E-A-T content and structured data verified");
+
+// 4b. Dedicated Bilingual Contact Pages Content & ContactPage JSON-LD (EN & ES)
+console.log("\n[4b] Verifying Dedicated Contact Pages (EN & ES)...");
+for (const [label, html] of [['contact.html', contactHtml], ['es/contact.html', esContactHtml]]) {
+    assert(html.includes('"@type": "ContactPage"'), `${label} must include ContactPage JSON-LD`);
+    assert(html.includes('"@type": "BreadcrumbList"'), `${label} must include BreadcrumbList JSON-LD`);
+    assert(html.includes('data-action="open-feedback"'), `${label} must include direct feedback modal trigger`);
+    assert(html.includes('Groq AI'), `${label} must document Groq AI VAR pipeline`);
+    assert(html.includes('Google Apps Script'), `${label} must document Google Apps Script backend`);
+    assert(html.includes('https://github.com/shahakz11/FootyArcade/issues'), `${label} must link to GitHub issues`);
+    assert(html.includes('https://www.instagram.com/playmaker.best1'), `${label} must link to Instagram`);
+    assert(html.includes('https://www.tiktok.com/@playmaker.best'), `${label} must link to TikTok`);
+    assert(html.includes('https://www.youtube.com/@best.playmaker'), `${label} must link to YouTube`);
+}
+console.log("✓ Test 4b Passed: EN & ES Contact pages content and ContactPage JSON-LD verified");
 
 // 5. Canonical Links, Reciprocal Hreflang, & Unified Organization JSON-LD
 console.log("\n[5] Verifying Canonical, Hreflang Reciprocity, & Unified Organization JSON-LD...");
@@ -124,15 +145,16 @@ for (const page of trustPages) {
     assert(html.includes(`<link rel="alternate" hreflang="x-default" href="${page.enUrl}"`), `${page.rel} must declare hreflang="x-default"`);
     assert(html.includes('BreadcrumbList'), `${page.rel} must include BreadcrumbList JSON-LD`);
     assert(html.includes('https://playmaker.best/#organization'), `${page.rel} must include unified Organization @id`);
-    assert(html.includes('https://playmaker.best/about.html#contact'), `${page.rel} must include Organization contactPoint`);
+    assert(html.includes('https://playmaker.best/contact.html'), `${page.rel} must include Organization contactPoint pointing to /contact.html`);
     assert(html.includes('https://github.com/shahakz11/FootyArcade'), `${page.rel} must include GitHub in Organization sameAs`);
 }
 
 for (const homeRel of ['index.html', 'es/index.html']) {
     const homeHtml = fs.readFileSync(path.join(rootDir, homeRel), 'utf8');
     assert(homeHtml.includes('https://playmaker.best/#organization'), `${homeRel} must include unified Organization @id`);
-    assert(homeHtml.includes('https://playmaker.best/about.html#contact'), `${homeRel} must include Organization contactPoint`);
+    assert(homeHtml.includes('https://playmaker.best/contact.html'), `${homeRel} must include Organization contactPoint pointing to /contact.html`);
     assert(homeHtml.includes('https://github.com/shahakz11/FootyArcade'), `${homeRel} must include GitHub in Organization sameAs`);
+    assert(homeHtml.includes('href="contact.html"'), `${homeRel} footer must link to contact.html`);
 }
 console.log("✓ Test 5 Passed: Canonical links, reciprocal hreflang, and unified Organization JSON-LD verified");
 
@@ -150,6 +172,8 @@ const makeI18n = (pathname) => {
 
 assert.strictEqual(makeI18n('/about.html').getCounterpartUrl('es'), '/es/about.html');
 assert.strictEqual(makeI18n('/es/about.html').getCounterpartUrl('en'), '/about.html');
+assert.strictEqual(makeI18n('/contact.html').getCounterpartUrl('es'), '/es/contact.html');
+assert.strictEqual(makeI18n('/es/contact.html').getCounterpartUrl('en'), '/contact.html');
 assert.strictEqual(makeI18n('/privacy.html').getCounterpartUrl('es'), '/es/privacy.html');
 assert.strictEqual(makeI18n('/es/privacy.html').getCounterpartUrl('en'), '/privacy.html');
 assert.strictEqual(makeI18n('/terms.html').getCounterpartUrl('es'), '/es/terms.html');

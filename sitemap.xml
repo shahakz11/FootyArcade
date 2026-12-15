@@ -389,6 +389,24 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/about.html"/>
   </url>
   <url>
+    <loc>https://playmaker.best/contact.html</loc>
+    <lastmod>2026-12-15</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/contact.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/contact.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/contact.html"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/es/contact.html</loc>
+    <lastmod>2026-12-15</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/contact.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/contact.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/contact.html"/>
+  </url>
+  <url>
     <loc>https://playmaker.best/marketing.html</loc>
     <lastmod>2026-12-14</lastmod>
     <changefreq>monthly</changefreq>

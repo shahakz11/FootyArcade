@@ -6,6 +6,8 @@
 - **Spanish Hub:** https://playmaker.best/es/
 - **About & Methodology (EN):** https://playmaker.best/about.html
 - **Acerca de y Metodología (ES):** https://playmaker.best/es/about.html
+- **Contact & Support (EN):** https://playmaker.best/contact.html
+- **Contacto y Soporte (ES):** https://playmaker.best/es/contact.html
 - **Premier League Trivia Hub (EN / ES):** https://playmaker.best/leagues/premier-league/ | https://playmaker.best/es/ligas/premier-league/
 - **La Liga Trivia Hub (EN / ES):** https://playmaker.best/leagues/la-liga/ | https://playmaker.best/es/ligas/la-liga/
 - **Champions League Trivia Hub (EN / ES):** https://playmaker.best/leagues/champions-league/ | https://playmaker.best/es/ligas/champions-league/
@@ -22,7 +24,7 @@
 |---|---|:---:|---|---|
 | **Top Transfers** | Name the top 10 all-time record transfer signings for a featured club or nationality. | 5 Lives | Top 10 transfer fee leaderboard with fee and year hints | https://playmaker.best/games/top_transfers.html |
 | **Transfer Destination** | Predict a star footballer's previous clubs step-by-step in reverse chronological order. | 5 Lives | Reverse chronological career timeline revealed step-by-step | https://playmaker.best/games/transfer_destination.html |
-| **Top Scorers** | Name the top 10 single-season goalscorers across Europe's top five domestic leagues and UEFA competitions (2012/13 to 2024/25). | 6 Lives | Golden boot leaderboard with goal count and nationality hints | https://playmaker.best/games/top_scorers.html |
+| **Top Scorers** | Name the top 10 goalscorers across Europe's top five domestic leagues, UEFA competitions, and post-2012 club-era tables (2012/13 to 2025/26). | 6 Lives | Golden boot leaderboard with goal count and nationality hints | https://playmaker.best/games/top_scorers.html |
 | **Club Connect** | Identify the single mystery club that signed all 5 revealed footballers. | 3 Lives | 5 player cards revealed one-by-one from cheapest to most expensive signing | https://playmaker.best/games/club_connect.html |
 | **Player Chain** | Deduce the Mystery Player of the Day by naming footballers across an expanding chain of career clubs. | 5 Lives | Expanding career club ladder with hints and instant-win guess option | https://playmaker.best/games/player_chain.html |
 | **Played With** | Deduce the mystery footballer from 5 teammates revealed from 20th to #1 most appearances shared. | 5 Lives | 5 teammate clue cards ordered from 20th to #1 most shared matches | https://playmaker.best/games/played_with.html |
@@ -37,7 +39,7 @@
 |---|---|:---:|---|---|
 | **Top Fichajes** | Adivina los 10 fichajes récord históricos de un club o nacionalidad destacada. | 5 Vidas | Top 10 histórico de fichajes con pistas de coste y año | https://playmaker.best/es/games/top_transfers.html |
 | **Destino de Fichaje** | Adivina los clubes anteriores de una estrella del fútbol paso a paso en orden cronológico inverso. | 5 Vidas | Cronología inversa de traspasos revelada paso a paso | https://playmaker.best/es/games/transfer_destination.html |
-| **Máximos Goleadores** | Adivina los 10 máximos goleadores de una temporada en las cinco grandes ligas europeas y competiciones UEFA (2012/13 a 2024/25). | 6 Vidas | Tabla de máximos goleadores con pistas de goles y nacionalidad | https://playmaker.best/es/games/top_scorers.html |
+| **Máximos Goleadores** | Adivina los 10 máximos goleadores en las cinco grandes ligas europeas, competiciones UEFA y rankings de clubes desde 2012 (2012/13 a 2025/26). | 6 Vidas | Tabla de máximos goleadores con pistas de goles y nacionalidad | https://playmaker.best/es/games/top_scorers.html |
 | **Conexión de Clubes** | Descubre el único club misterioso que fichó a los 5 futbolistas revelados. | 3 Vidas | 5 cartas reveladas una a una del fichaje más barato al más caro | https://playmaker.best/es/games/club_connect.html |
 | **Cadena de Jugadores** | Deduce al Jugador Misterioso del Día nombrando futbolistas que conecten una cadena creciente de clubes. | 5 Vidas | Escalera progresiva de clubes con pistas y opción de victoria directa | https://playmaker.best/es/games/player_chain.html |
 | **Jugó Con** | Adivina al futbolista misterioso mediante 5 compañeros ordenados del 20.º al #1 con más partidos juntos. | 5 Vidas | 5 cartas de compañeros ordenadas del 20.º al #1 en partidos compartidos | https://playmaker.best/es/games/played_with.html |
