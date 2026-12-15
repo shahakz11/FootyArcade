@@ -54,7 +54,7 @@ HOMEPAGE_FAQS = {
             "answer": (
                 "Playmaker is a free daily football and soccer trivia arcade featuring 10 daily game modes. "
                 "Every day, fresh puzzles test your knowledge of record transfers, career paths, "
-                "teammate chains, starting lineups, and all-time top scorers from leagues worldwide."
+                "teammate chains, starting lineups, and single-season top scorers from Europe's top leagues and UEFA competitions."
             ),
         },
         {
@@ -479,7 +479,7 @@ def build_homepage_jsonld(games, lang="en"):
         website_name = "Playmaker"
         website_desc = (
             "Daily football and soccer trivia games — guess record transfers, career paths, "
-            "player chains, historic lineups, and all-time top scorers."
+            "player chains, historic lineups, and single-season top scorers."
         )
         list_name = "Playmaker Daily Football Trivia Game Modes"
 

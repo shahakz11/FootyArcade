@@ -161,7 +161,7 @@ LEAGUE_CONFIGS = [
                 "counts ruin casual quiz apps. Playmaker eliminates guesswork by grounding every Premier "
                 "League table on this page in the exact Transfermarkt records updated to June 2026 that "
                 "power our daily game boards. Top Transfers excludes temporary loans, Transfer Destination "
-                "tracks permanent senior moves worth €1M or more, and Top Scorers logs official league "
+                "tracks official senior transfers, free transfers, and loans, and Top Scorers logs official league "
                 "goals and appearances across all 13 verified seasons from 2012/13 through 2024/25. "
                 "Reviewing the verified tables above before or after your daily run sharpens your recall "
                 "of era-defining strikers, club record fees, and iconic starting lineups."
@@ -226,8 +226,8 @@ LEAGUE_CONFIGS = [
                 "Las cifras contradictorias entre cesiones, variables y goles en copas suelen arruinar "
                 "otras trivias. En Playmaker cada tabla de esta página utiliza exactamente los mismos "
                 "registros de Transfermarkt actualizados a junio de 2026 que alimentan los juegos "
-                "diarios: Top Fichajes excluye cesiones, Destino de Fichaje recoge traspasos permanentes "
-                "de €1M o más y Máximos Goleadores cubre las 13 temporadas verificadas de 2012/13 a "
+                "diarios: Top Fichajes excluye cesiones, Destino de Fichaje recoge traspasos oficiales "
+                "sénior, agentes libres y cesiones, y Máximos Goleadores cubre las 13 temporadas verificadas de 2012/13 a "
                 "2024/25. Consultar estas tablas consolida tu memoria de goleadores, récords de clubes y "
                 "onces históricos."
             ),
@@ -374,9 +374,9 @@ LEAGUE_CONFIGS = [
                 "Verified Transfermarkt Grounding Across 13 La Liga Seasons",
                 "Every single Pichichi goal count, permanent transfer fee, and starting XI on this hub "
                 "is pulled directly from Playmaker's Transfermarkt datasets updated to June 2026. "
-                "Because Top Transfers excludes loans and Transfer Destination focuses exclusively on "
-                "permanent senior transfers worth €1M or more, there is never ambiguity about youth "
-                "loans or short-term swaps. Use the verified tables above to sharpen your recall of "
+                "Because Top Transfers excludes loans and Transfer Destination tracks official senior "
+                "transfers, free transfers, and loans in reverse chronological order, every club move on the "
+                "timeline is transparent and verified. Use the verified tables above to sharpen your recall of "
                 "Spanish football's greatest goalscoring campaigns, record club signings, and classic "
                 "El Clásico lineups before launching today's live challenge."
             ),
@@ -437,8 +437,8 @@ LEAGUE_CONFIGS = [
                 "Datos verificados de Transfermarkt en 13 temporadas de La Liga",
                 "Cada cifra del Trofeo Pichichi, cada traspaso récord y cada once inicial mostrado en "
                 "este hub procede directamente de las bases de datos de Transfermarkt usadas por "
-                "Playmaker, actualizadas a junio de 2026. Al excluir cesiones en Top Fichajes y "
-                "filtrar traspasos permanentes de €1M+ en Destino de Fichaje, las reglas son siempre "
+                "Playmaker, actualizadas a junio de 2026. Al excluir cesiones en Top Fichajes e "
+                "incluir traspasos oficiales sénior, agentes libres y cesiones en Destino de Fichaje, las reglas son siempre "
                 "transparentes y coherentes en cada reto diario. Además, puedes repasar las tablas de "
                 "goleadores, fichajes históricos y alineaciones verificadas antes de iniciar tu racha "
                 "para refrescar temporadas concretas, dorsales clásicos y cruces entre clubes españoles "
@@ -792,8 +792,8 @@ LEAGUE_CONFIGS = [
                 "Grounded in Verified Transfermarkt Italian Football Records",
                 "Every Capocannoniere tally, permanent transfer fee, and lineup detail on this Serie A "
                 "hub is generated directly from Playmaker's Transfermarkt datasets updated to June 2026. "
-                "Top Transfers excludes loans, Transfer Destination includes permanent senior transfers "
-                "of €1M or more, and Top Scorers spans 13 complete Serie A campaigns from 2012/13 "
+                "Top Transfers excludes loans, Transfer Destination includes official senior transfers, "
+                "free transfers, and loans, and Top Scorers spans 13 complete Serie A campaigns from 2012/13 "
                 "through 2024/25. Study the verified records above to strengthen your Calcio memory "
                 "before launching today's live daily puzzle. Whether you are recalling veteran Italian "
                 "number 9s, blockbuster arrivals in Turin, Milan, and Naples, or classic tactical "
@@ -852,7 +852,7 @@ LEAGUE_CONFIGS = [
                 "Cada marca del Capocannoniere, cada traspaso permanente y cada ficha de partido en este "
                 "hub se calcula directamente desde las bases de datos de Transfermarkt actualizadas a "
                 "junio de 2026 que alimentan Playmaker. Top Fichajes excluye cesiones, Destino de Fichaje "
-                "contempla traspasos permanentes de €1M o más y Máximos Goleadores abarca las 13 "
+                "contempla traspasos oficiales sénior, agentes libres y cesiones, y Máximos Goleadores abarca las 13 "
                 "temporadas verificadas de 2012/13 a 2024/25. Consultar estos registros verificados antes "
                 "de jugar te permite repasar los grandes arietes del Calcio, comparar las inversiones "
                 "históricas de Juventus, Inter, AC Milan, Napoli y Roma en euros y proteger tu racha "
@@ -925,8 +925,8 @@ MODE_STRATEGY_TIPS = {
         "es": "Empieza por las grandes etapas de inversión del club, recuerda que los importes están en euros (€) sin cesiones y usa la pista de año antes de arriesgar tu última vida.",
     },
     "transfer_destination": {
-        "en": "Work strictly backward from the player's most recent permanent club (€1M+ moves only). Use the transfer year gap to spot intermediate stepping-stone clubs.",
-        "es": "Retrocede estrictamente desde el club permanente más reciente (solo traspasos de €1M+). Usa el salto entre años para detectar clubes puente intermedios.",
+        "en": "Work strictly backward from the player's most recent senior club (including paid transfers, free transfers, and loans). Use the transfer year and fee clues to spot intermediate stepping-stone clubs.",
+        "es": "Retrocede estrictamente desde el club sénior más reciente (incluyendo traspasos, agentes libres y cesiones). Usa las pistas de año e importe para detectar clubes puente intermedios.",
     },
     "top_scorers": {
         "en": "You get 6 lives—start with obvious Golden Boot winners and club penalty-takers, then use nationality hints to unlock mid-table or historic finishers.",
@@ -2095,7 +2095,7 @@ def render_how_to_play_guide(games, lang):
             ),
             (
                 "¿Los traspasos de cesión cuentan en Top Fichajes o Destino de Fichaje?",
-                "No. Top Fichajes excluye cesiones y Destino de Fichaje incluye únicamente traspasos permanentes sénior de €1M o más según Transfermarkt."
+                "Top Fichajes excluye cesiones, mientras que Destino de Fichaje incluye traspasos oficiales sénior, agentes libres y cesiones según Transfermarkt."
             ),
             (
                 "¿Cómo puedo ganar al instante en Cadena de Jugadores?",
@@ -2141,7 +2141,7 @@ def render_how_to_play_guide(games, lang):
             ),
             (
                 "Do loan moves count in Top Transfers or Transfer Destination?",
-                "No. Top Transfers excludes loan moves, and Transfer Destination includes permanent senior transfers worth €1M or more based on Transfermarkt records updated to June 2026."
+                "Top Transfers excludes loan moves, while Transfer Destination includes official senior transfers, free transfers, and loans based on Transfermarkt records updated to June 2026."
             ),
             (
                 "How do you get an instant win in Player Chain?",
