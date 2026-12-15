@@ -304,6 +304,208 @@ class TestContrastAccessibility(unittest.TestCase):
         finally:
             httpd.shutdown()
 
+    def test_guess_input_css_rules_and_sw_cache_bump(self):
+        """Verify shared #guess-input resting/hover/focus/forced-colors rules and SW cache bump."""
+        with open(os.path.join(PROJECT_ROOT, "games", "footy-ui.css"), "r", encoding="utf-8") as f:
+            css = f.read()
+
+        self.assertIn("--fa-input-border-resting: #8a8a8a;", css)
+        self.assertRegex(
+            css,
+            r"input#guess-input\s*\{\s*border-color:\s*var\(--fa-input-border-resting,\s*#8a8a8a\);\s*\}",
+        )
+        self.assertNotRegex(
+            css,
+            r"input#guess-input\s*\{[^}]*!important",
+            "Resting input#guess-input border-color must not use !important",
+        )
+        self.assertRegex(
+            css,
+            r"input#guess-input:hover\s*\{\s*border-color:\s*#a3a3a3;\s*\}",
+        )
+        self.assertRegex(
+            css,
+            r"input#guess-input:focus\s*\{\s*border-color:\s*rgb\(var\(--fa-accent-rgb,\s*0,\s*240,\s*255\)\);\s*\}",
+        )
+        self.assertIn("input#guess-input:focus-visible", css)
+        self.assertRegex(
+            css,
+            r"@media\s*\(forced-colors:\s*active\)\s*\{[\s\S]*?input#guess-input\s*\{\s*border-color:\s*CanvasText;\s*\}",
+        )
+
+        with open(os.path.join(PROJECT_ROOT, "sw.js"), "r", encoding="utf-8") as f:
+            sw = f.read()
+        cache_match = re.search(r"const\s+CACHE_NAME\s*=\s*'playmaker-v(\d+)'", sw)
+        self.assertIsNotNone(cache_match, "CACHE_NAME not found in sw.js")
+        self.assertGreaterEqual(int(cache_match.group(1)), 8)
+
+    def test_guess_input_non_text_contrast_all_daily_games(self):
+        """WCAG 2.2 SC 1.4.11: verify resting #guess-input border >= 3:1 against fill and parent across all 10 daily games."""
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("playwright not installed")
+
+        with open(os.path.join(PROJECT_ROOT, "games.json"), "r", encoding="utf-8") as f:
+            games = json.load(f)
+        self.assertEqual(len(games), 10, "Expected 10 daily games in games.json")
+
+        def parse_css_rgba(color_str):
+            nums = [float(x) for x in re.findall(r"[\d.]+", color_str)]
+            if len(nums) == 3:
+                return (nums[0], nums[1], nums[2], 1.0)
+            return (nums[0], nums[1], nums[2], nums[3])
+
+        def composite(fg_rgba, bg_rgb):
+            r, g, b, a = fg_rgba
+            br, bg, bb = bg_rgb
+            return (
+                round(r * a + br * (1.0 - a)),
+                round(g * a + bg * (1.0 - a)),
+                round(b * a + bb * (1.0 - a)),
+            )
+
+        class QuietHandler(http.server.SimpleHTTPRequestHandler):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, directory=PROJECT_ROOT, **kwargs)
+
+            def log_message(self, format, *args):
+                pass
+
+        httpd = socketserver.TCPServer(("127.0.0.1", 0), QuietHandler)
+        port = httpd.server_address[1]
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+
+        try:
+            with sync_playwright() as p:
+                browser = p.chromium.launch(headless=True)
+                context = browser.new_context(viewport={"width": 1280, "height": 800})
+                context.add_init_script(
+                    "localStorage.setItem('playmaker_cookie_consent', 'granted');"
+                )
+                page = context.new_page()
+
+                for game in games:
+                    route = "/" + game["link"].lstrip("/")
+                    page.goto(f"http://127.0.0.1:{port}{route}", wait_until="networkidle")
+
+                    # Blur autofocused inputs (e.g. passport_fc.html) and wait 300ms for CSS transitions
+                    page.evaluate(
+                        """() => {
+                            const input = document.getElementById('guess-input');
+                            if (input) input.blur();
+                        }"""
+                    )
+                    page.wait_for_timeout(300)
+
+                    resting = page.evaluate(
+                        """() => {
+                            const input = document.getElementById('guess-input');
+                            if (!input) return null;
+                            const inputStyle = getComputedStyle(input);
+                            const ancestors = [];
+                            let el = input.parentElement;
+                            while (el) {
+                                ancestors.push(getComputedStyle(el).backgroundColor);
+                                el = el.parentElement;
+                            }
+                            return {
+                                borderColor: inputStyle.borderTopColor,
+                                borderWidth: inputStyle.borderTopWidth,
+                                backgroundColor: inputStyle.backgroundColor,
+                                ancestors,
+                            };
+                        }"""
+                    )
+                    self.assertIsNotNone(resting, f"#guess-input not found on {route}")
+                    self.assertNotEqual(
+                        resting["borderWidth"],
+                        "0px",
+                        f"#guess-input has 0px border on {route}",
+                    )
+
+                    # Resolve effective parent background by compositing ancestor stack from root down
+                    parent_rgb = (14, 14, 14)  # fallback canvas (#0e0e0e)
+                    for bg_str in reversed(resting["ancestors"]):
+                        rgba = parse_css_rgba(bg_str)
+                        if rgba[3] > 0:
+                            parent_rgb = composite(rgba, parent_rgb)
+
+                    fill_rgb = composite(parse_css_rgba(resting["backgroundColor"]), parent_rgb)
+                    border_rgb = composite(parse_css_rgba(resting["borderColor"]), parent_rgb)
+
+                    ratio_vs_fill = contrast_ratio(border_rgb, fill_rgb)
+                    ratio_vs_parent = contrast_ratio(border_rgb, parent_rgb)
+
+                    self.assertGreaterEqual(
+                        ratio_vs_fill,
+                        3.0,
+                        f"{route}: resting #guess-input border {border_rgb} vs fill {fill_rgb} "
+                        f"contrast {ratio_vs_fill:.2f}:1 < 3.0:1",
+                    )
+                    self.assertGreaterEqual(
+                        ratio_vs_parent,
+                        3.0,
+                        f"{route}: resting #guess-input border {border_rgb} vs parent {parent_rgb} "
+                        f"contrast {ratio_vs_parent:.2f}:1 < 3.0:1",
+                    )
+
+                    # Verify keyboard focus preserves 2px accent outline and accent border (G195 / no F78)
+                    page.evaluate(
+                        """() => {
+                            const input = document.getElementById('guess-input');
+                            if (input) input.focus({ focusVisible: true });
+                        }"""
+                    )
+                    page.wait_for_timeout(300)
+                    focused = page.evaluate(
+                        """() => {
+                            const input = document.getElementById('guess-input');
+                            const style = getComputedStyle(input);
+                            return {
+                                borderColor: style.borderTopColor,
+                                outlineWidth: style.outlineWidth,
+                                outlineStyle: style.outlineStyle,
+                                outlineColor: style.outlineColor,
+                                matchesFocusVisible: input.matches(':focus-visible'),
+                            };
+                        }"""
+                    )
+                    expected_accent = hex_to_rgb(game["accentHex"])
+                    focused_border_rgb = tuple(
+                        round(c) for c in parse_css_rgba(focused["borderColor"])[:3]
+                    )
+                    self.assertEqual(
+                        focused_border_rgb,
+                        expected_accent,
+                        f"{route}: focused #guess-input border {focused_border_rgb} != accent {expected_accent}",
+                    )
+                    if focused["matchesFocusVisible"]:
+                        self.assertEqual(
+                            focused["outlineWidth"],
+                            "2px",
+                            f"{route}: expected 2px focus-visible outline",
+                        )
+                        self.assertEqual(
+                            focused["outlineStyle"],
+                            "solid",
+                            f"{route}: expected solid focus-visible outline",
+                        )
+                        focused_outline_rgb = tuple(
+                            round(c) for c in parse_css_rgba(focused["outlineColor"])[:3]
+                        )
+                        self.assertEqual(
+                            focused_outline_rgb,
+                            expected_accent,
+                            f"{route}: focus-visible outline {focused_outline_rgb} != accent {expected_accent}",
+                        )
+
+                context.close()
+                browser.close()
+        finally:
+            httpd.shutdown()
+
 
 if __name__ == "__main__":
     unittest.main()
