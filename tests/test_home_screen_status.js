@@ -164,6 +164,52 @@ status = storage.getTodayStatus();
 assert.strictEqual(status.status, 'unplayed', 'Stale in-progress state should not mark today as in_progress');
 console.log("  ✓ Correctly ignored stale yesterday in-progress state");
 
+// [Test 6b] Back-in-time archive completion does not mark today as played
+console.log("\n[Test 6b] Archive completion leaves today unplayed");
+global.localStorage.clear();
+storage.recordResult(5, true, 5, 5, true, 'win');
+assert.strictEqual(storage.hasPlayedToday(), false, 'Archive completion must leave hasPlayedToday() false');
+assert.strictEqual(storage.getTodayResult(), null, 'Archive completion must leave getTodayResult() null');
+status = storage.getTodayStatus();
+assert.strictEqual(status.status, 'unplayed', 'Archive completion must leave getTodayStatus().status as unplayed');
+console.log("  ✓ Archive win isolated from today's daily status");
+
+// [Test 6c] Archive completion preserves today's saved in-progress state
+console.log("\n[Test 6c] Archive completion preserves active in-progress daily puzzle");
+global.localStorage.clear();
+const savedState = { livesRemaining: 3, currentStep: 2, guessed: ['Modric'] };
+storage.saveInProgress(10, savedState);
+storage.recordResult(5, true, 5, 5, true, 'win');
+status = storage.getTodayStatus();
+assert.strictEqual(status.status, 'in_progress', 'Archive completion must keep status as in_progress');
+assert.strictEqual(status.puzzleNum, 10, 'Archive completion must keep in-progress puzzleNum intact');
+assert.deepStrictEqual(status.state, savedState, 'Archive completion must keep saved state intact');
+storage.clearInProgress(5, true);
+assert.strictEqual(storage.getTodayStatus().status, 'in_progress', 'clearInProgress with isBackInTime=true must keep daily in-progress state');
+console.log("  ✓ Archive completion and back-in-time clearInProgress preserved today's in-progress state");
+
+// [Test 6d] Expired streak returns 0 from getStreak() and getStats().streak
+console.log("\n[Test 6d] Expired streak (2+ UTC days ago) returns 0 while preserving bestStreak");
+global.localStorage.clear();
+const twoDaysAgo = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10);
+global.localStorage.setItem('footy_v2_top_transfers_test', JSON.stringify({
+    played: 4,
+    won: 4,
+    streak: 4,
+    bestStreak: 6,
+    lastPlayedDate: twoDaysAgo,
+    lastPuzzleNum: 8,
+    history: {
+        "8": { won: true, outcome: "win", score: 5, maxScore: 5, date: twoDaysAgo }
+    }
+}));
+assert.strictEqual(storage.getStreak(), 0, 'getStreak() must return 0 when lastPlayedDate is 2+ UTC days ago');
+const expiredStats = storage.getStats();
+assert.strictEqual(expiredStats.streak, 0, 'getStats().streak must return 0 when lastPlayedDate is 2+ UTC days ago');
+assert.strictEqual(expiredStats.bestStreak, 6, 'getStats().bestStreak must preserve historical bestStreak');
+assert.strictEqual(storage.getBestStreak(), 6, 'getBestStreak() must preserve historical bestStreak');
+console.log("  ✓ Expired streak returns 0 while preserving bestStreak");
+
 // [Test 7] Verify index.html, es/index.html, and games/footy-lobby.js integration
 console.log("\n[Test 7] Verify index.html, es/index.html & games/footy-lobby.js source integration");
 const enIndex = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
@@ -204,9 +250,10 @@ console.log("  ✓ Both index.html and es/index.html load games/footy-lobby.js w
 
 // [Test 8] Verify new game boosting and tag coexistence across all states on homepage
 console.log("\n[Test 8] Verify new game boosting and tag coexistence across all states on homepage");
+const recentLaunchDate = new Date(Date.now() - 5 * 86400000).toISOString().slice(0, 10);
 const gamesList = [
     { id: "top_transfers", name: "Top Transfers", status: "live", launchDate: "2026-07-27" },
-    { id: "anyone_but", name: "Anyone But", status: "live", launchDate: "2026-10-31" },
+    { id: "anyone_but", name: "Anyone But", status: "live", launchDate: recentLaunchDate },
     { id: "this_and_that", name: "This & That", status: "coming_soon" }
 ];
 
