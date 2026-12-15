@@ -156,4 +156,66 @@ assert.strictEqual(makeI18n('/terms.html').getCounterpartUrl('es'), '/es/terms.h
 assert.strictEqual(makeI18n('/es/terms.html').getCounterpartUrl('en'), '/terms.html');
 console.log("✓ Test 6 Passed: FootyI18n.getCounterpartUrl handles all bilingual trust pages");
 
+// 7. 404.html and all 12 Content Hubs & Guides Localized Legal Links
+console.log("\n[7] Verifying 404.html and all 12 content hubs/guides link to existing localized legal files...");
+const enHubsAndGuides = [
+    'leagues/premier-league/index.html',
+    'leagues/la-liga/index.html',
+    'leagues/champions-league/index.html',
+    'leagues/serie-a/index.html',
+    'guides/football-wordle-games/index.html',
+    'guides/how-to-play/index.html',
+];
+const esHubsAndGuides = [
+    'es/ligas/premier-league/index.html',
+    'es/ligas/la-liga/index.html',
+    'es/ligas/champions-league/index.html',
+    'es/ligas/serie-a/index.html',
+    'es/guias/juegos-wordle-futbol/index.html',
+    'es/guias/como-jugar/index.html',
+];
+
+for (const rel of enHubsAndGuides) {
+    const html = fs.readFileSync(path.join(rootDir, rel), 'utf8');
+    for (const legalHref of ['/about.html', '/privacy.html', '/terms.html']) {
+        assert(html.includes(`href="${legalHref}"`), `${rel} must link to ${legalHref}`);
+        assert(fs.existsSync(path.join(rootDir, legalHref.slice(1))), `Target legal file ${legalHref} must exist`);
+    }
+}
+
+for (const rel of esHubsAndGuides) {
+    const html = fs.readFileSync(path.join(rootDir, rel), 'utf8');
+    for (const legalHref of ['/es/about.html', '/es/privacy.html', '/es/terms.html']) {
+        assert(html.includes(`href="${legalHref}"`), `${rel} must link to ${legalHref}`);
+        assert(fs.existsSync(path.join(rootDir, legalHref.slice(1))), `Target legal file ${legalHref} must exist`);
+    }
+    assert(!html.includes('href="/privacy.html"'), `${rel} must not link to English /privacy.html`);
+    assert(!html.includes('href="/terms.html"'), `${rel} must not link to English /terms.html`);
+    assert(!html.includes('href="/about.html"'), `${rel} must not link to English /about.html`);
+}
+
+const fourOhFourHtml = fs.readFileSync(path.join(rootDir, '404.html'), 'utf8');
+for (const legalHref of ['/about.html', '/privacy.html', '/terms.html']) {
+    assert(fourOhFourHtml.includes(`href="${legalHref}"`), `404.html must link to ${legalHref}`);
+    assert(fs.existsSync(path.join(rootDir, legalHref.slice(1))), `Target legal file ${legalHref} must exist`);
+}
+for (const esTarget of [
+    "'/es/about.html'",
+    "'/es/privacy.html'",
+    "'/es/terms.html'",
+    "'Acerca de'",
+    "'Política de Privacidad'",
+    "'Términos y Condiciones'",
+    "'Preferencias de Cookies'",
+    "'Top Fichajes'",
+    "'Pasaporte FC'",
+]) {
+    assert(fourOhFourHtml.includes(esTarget), `404.html inline localization must include ${esTarget}`);
+}
+assert(
+    fourOhFourHtml.indexOf("'/es/privacy.html'") < fourOhFourHtml.indexOf('/games/footy-ui.js'),
+    '404.html Spanish localization must run synchronously before footy-ui.js loads'
+);
+console.log("✓ Test 7 Passed: 404.html and all 12 hubs/guides link to existing localized legal files");
+
 console.log("\n🎉 ALL LEGAL & E-E-A-T COMPLIANCE TESTS PASSED SUCCESSFULLY!\n");
