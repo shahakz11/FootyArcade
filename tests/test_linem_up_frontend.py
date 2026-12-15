@@ -7,6 +7,7 @@ UX/UI contract compliance.
 """
 
 import os
+import glob
 import re
 import json
 import subprocess
@@ -174,6 +175,102 @@ class TestLinemUpFrontend(unittest.TestCase):
         self.assertIn('ACERTADOS', es_html)
         self.assertIn('RENDIRSE', es_html)
         self.assertIn('atletico_madrid.png', es_html)
+
+    def test_no_loose_substring_or_word_includes_in_template_and_compiled_pages(self):
+        """Verify template and all 16 compiled EN/ES Lin'em Up pages pass matchedPlayer to FootyUI.isPlayerMatch without substring/word includes."""
+        en_files = sorted(glob.glob(os.path.join(BASE_DIR, 'games', 'linem_up*.html')))
+        es_files = sorted(glob.glob(os.path.join(BASE_DIR, 'es', 'games', 'linem_up*.html')))
+        self.assertEqual(len(en_files), 8, f"Expected 8 EN linem_up pages, found {len(en_files)}")
+        self.assertEqual(len(es_files), 8, f"Expected 8 ES linem_up pages, found {len(es_files)}")
+
+        for path in [TEMPLATE_PATH] + en_files + es_files:
+            with open(path, 'r', encoding='utf-8') as f:
+                html = f.read()
+            self.assertIn('FootyUI.isPlayerMatch(matchedPlayer, p.player_name)', html, f"{path} missing matchedPlayer isPlayerMatch")
+            self.assertNotIn('pNorm.includes(normGuess)', html, f"{path} still has pNorm.includes(normGuess)")
+            self.assertNotIn('normGuess.includes(pNorm)', html, f"{path} still has normGuess.includes(pNorm)")
+            self.assertNotIn('pWords.includes(normGuess)', html, f"{path} still has pWords.includes(normGuess)")
+
+    def test_behavioral_no_mononym_collisions_isco_and_pepe(self):
+        """Verify Isco does not match Francisco Trincão and Pepe does not match Nicolas Pépé while aliases still match."""
+        script = r"""
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const footyUiCode = fs.readFileSync(path.join(process.cwd(), 'games', 'footy-ui.js'), 'utf8');
+const sandbox = {
+    console,
+    window: {},
+    document: {
+        readyState: 'loading',
+        head: { appendChild() {} },
+        body: { appendChild() {} },
+        getElementById: () => null,
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        createElement: () => ({ classList: { add() {}, remove() {} }, setAttribute() {}, appendChild() {}, querySelector: () => null, style: {} }),
+        documentElement: { lang: 'en' },
+        addEventListener: () => {}
+    },
+    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    navigator: { userAgent: '' },
+    location: { pathname: '/games/linem_up.html', search: '', href: 'https://playmaker.best/games/linem_up.html' },
+    addEventListener: () => {},
+    setTimeout,
+    clearTimeout
+};
+sandbox.window = sandbox;
+vm.createContext(sandbox);
+vm.runInContext(footyUiCode, sandbox);
+
+const FootyUI = sandbox.FootyUI;
+const normStr = (s) => FootyUI.normalizeStr(s);
+
+function isStarterMatch(matchedPlayer, p) {
+    const guessName = matchedPlayer.Name || matchedPlayer.name || '';
+    const normGuess = normStr(guessName);
+    if (p.player_id != null && (p.player_id === matchedPlayer.player_id || p.player_id === matchedPlayer.id)) return true;
+    if (FootyUI.isPlayerMatch) {
+        if (FootyUI.isPlayerMatch(matchedPlayer, p.player_name)) return true;
+        if (p.autocomplete_name && FootyUI.isPlayerMatch(matchedPlayer, p.autocomplete_name)) return true;
+    }
+    const pNorm = normStr(p.autocomplete_name || p.player_name);
+    return Boolean(pNorm && pNorm === normGuess);
+}
+
+const isco = { Name: 'Isco', Aliases: ['Francisco Alarcón'] };
+const trincao = { player_id: 101, player_name: 'Francisco Trincão', autocomplete_name: 'Francisco Trincão' };
+const iscoStarter = { player_id: 102, player_name: 'Francisco Alarcón', autocomplete_name: 'Isco' };
+
+if (isStarterMatch(isco, trincao)) {
+    throw new Error('Isco must NOT match Francisco Trincão');
+}
+if (!isStarterMatch(isco, iscoStarter)) {
+    throw new Error('Isco MUST match via catalog alias Francisco Alarcón');
+}
+
+const pepe = { Name: 'Pepe', Aliases: ['Képler Laveran de Lima Ferreira'] };
+const nicolasPepe = { player_id: 201, player_name: 'Nicolas Pépé', autocomplete_name: 'Nicolas Pépé' };
+const realPepe = { player_id: 202, player_name: 'Pepe', autocomplete_name: 'Pepe' };
+
+if (isStarterMatch(pepe, nicolasPepe)) {
+    throw new Error('Pepe must NOT match Nicolas Pépé');
+}
+if (!isStarterMatch(pepe, realPepe)) {
+    throw new Error('Pepe MUST match Pepe');
+}
+
+console.log('PASS');
+"""
+        proc = subprocess.run(
+            ['node', '-e', script],
+            cwd=BASE_DIR,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        self.assertIn('PASS', proc.stdout)
 
     def test_no_duplicate_progress_and_replay_handlers(self):
         all_paths = [TEMPLATE_PATH, *ALL_COMPILED_LINEM_UP_PATHS]

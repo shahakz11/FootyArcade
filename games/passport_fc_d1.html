@@ -1394,12 +1394,11 @@
                 return;
             }
 
-            // Resolve player: 1) dropdown selection, 2) exact name match, 3) async catalog match
+            // Resolve player: 1) dropdown selection, 2) exact name/alias match, 3) exact async catalog match
             const selected = dropdown && typeof dropdown.getSelected === 'function' ? dropdown.getSelected() : null;
             const matchedPlayer = selected 
-                || allPlayersList.find(p => FootyUI.normalizeStr(p.Name) === normVal)
-                || (dropdown && typeof dropdown.resolveMatch === 'function' ? await dropdown.resolveMatch(rawVal) : null)
-                || (dropdown && typeof dropdown.getTopMatch === 'function' ? dropdown.getTopMatch(rawVal) : null);
+                || allPlayersList.find(p => FootyUI.isPlayerMatch(p, rawVal) || FootyUI.normalizeStr(p.Name) === normVal)
+                || (dropdown && typeof dropdown.resolveMatch === 'function' ? await dropdown.resolveMatch(rawVal, { exactOnly: true }) : null);
 
             if (!matchedPlayer) {
                 const isFetchErr = Boolean(dropdown && typeof dropdown.hasFetchError === 'function' && dropdown.hasFetchError());
@@ -1444,7 +1443,7 @@
                 return;
             }
 
-            const isStepValid = currentStep.valid_players.some(vp => FootyUI.isPlayerMatch(playerName, vp) || FootyUI.isPlayerMatch(rawVal, vp));
+            const isStepValid = currentStep.valid_players.some(vp => FootyUI.isPlayerMatch(matchedPlayer, vp) || FootyUI.isPlayerMatch(rawVal, vp));
 
             if (isStepValid) {
                 // Correct!
@@ -1483,6 +1482,23 @@
                     saveCurrentProgress();
                 }
             } else {
+                // Block duplicate wrong guesses without deducting a life
+                if (wrongGuesses && typeof wrongGuesses.has === 'function' && wrongGuesses.has(playerName)) {
+                    FootyUI.trackGuess({
+                        guess: playerName,
+                        isCorrect: false,
+                        isDuplicate: true,
+                        step: activeStepIndex + 1,
+                        target: currentStep.nationality,
+                        lives: livesCtrl.get(),
+                        score: currentScore,
+                        maxScore: activeGameData.total_steps,
+                        extraDetails: 'duplicate wrong guess'
+                    });
+                    showError(`You already guessed ${playerName}!`);
+                    return;
+                }
+
                 // Incorrect
                 livesCtrl.lose(1);
                 wrongGuesses.add(playerName);
