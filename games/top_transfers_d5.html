@@ -591,7 +591,7 @@
 
 
     <script id="daily-game-data">
-        const DAILY_TRANSFER_GAME = {"mode": "club", "name": "Porto", "transfers": [{"player_name": "Samu Aghehowa", "from_club_name": "Atletico Madrid", "to_club_name": "Porto", "transfer_fee": "32000000.0", "transfer_date": "2024-08-23"}, {"player_name": "Nico González", "from_club_name": "Barcelona", "to_club_name": "Porto", "transfer_fee": "21200000.0", "transfer_date": "2023-07-29"}, {"player_name": "David Carmo", "from_club_name": "Braga", "to_club_name": "Porto", "transfer_fee": "20280000.0", "transfer_date": "2022-07-05"}, {"player_name": "Victor Froholdt", "from_club_name": "Copenhagen", "to_club_name": "Porto", "transfer_fee": "20000000.0", "transfer_date": "2025-07-23"}, {"player_name": "Óliver Torres", "from_club_name": "Atletico Madrid", "to_club_name": "Porto", "transfer_fee": "20000000.0", "transfer_date": "2017-07-01"}, {"player_name": "Giannelli Imbula", "from_club_name": "Marseille", "to_club_name": "Porto", "transfer_fee": "20000000.0", "transfer_date": "2015-07-01"}, {"player_name": "Hulk", "from_club_name": "Tokyo Verdy", "to_club_name": "Porto", "transfer_fee": "19000000.0", "transfer_date": "2008-07-25"}, {"player_name": "Jakub Kiwior", "from_club_name": "Arsenal", "to_club_name": "Porto", "transfer_fee": "17000000.0", "transfer_date": "2026-07-01"}, {"player_name": "Pepê", "from_club_name": "Grêmio", "to_club_name": "Porto", "transfer_fee": "15400000.0", "transfer_date": "2021-07-01"}, {"player_name": "Alberto Costa", "from_club_name": "Juventus", "to_club_name": "Porto", "transfer_fee": "15000000.0", "transfer_date": "2025-07-24"}]};
+        const DAILY_TRANSFER_GAME = {"mode": "club", "name": "Genoa", "transfers": [{"player_name": "Andrea Pinamonti", "from_club_name": "Inter", "to_club_name": "Genoa", "transfer_fee": "19500000.0", "transfer_date": "2020-09-01"}, {"player_name": "Stefano Sturaro", "from_club_name": "Juventus", "to_club_name": "Genoa", "transfer_fee": "16500000.0", "transfer_date": "2019-07-01"}, {"player_name": "Mateo Retegui", "from_club_name": "Tigre", "to_club_name": "Genoa", "transfer_fee": "15250000.0", "transfer_date": "2023-07-26"}, {"player_name": "Manolo Portanova", "from_club_name": "Juventus", "to_club_name": "Genoa", "transfer_fee": "12250000.0", "transfer_date": "2021-01-28"}, {"player_name": "Andrea Favilli", "from_club_name": "Juventus", "to_club_name": "Genoa", "transfer_fee": "12000000.0", "transfer_date": "2019-07-01"}, {"player_name": "Domenico Criscito", "from_club_name": "Juventus", "to_club_name": "Genoa", "transfer_fee": "11500000.0", "transfer_date": "2008-07-01"}, {"player_name": "Koni De Winter", "from_club_name": "Juventus", "to_club_name": "Genoa", "transfer_fee": "11000000.0", "transfer_date": "2024-07-01"}, {"player_name": "Gianluca Lapadula", "from_club_name": "AC Milan", "to_club_name": "Genoa", "transfer_fee": "11000000.0", "transfer_date": "2018-08-17"}, {"player_name": "Sergio Floccari", "from_club_name": "Atalanta", "to_club_name": "Genoa", "transfer_fee": "10500000.0", "transfer_date": "2009-07-01"}, {"player_name": "Radu Drăgușin", "from_club_name": "Juventus", "to_club_name": "Genoa", "transfer_fee": "9700000.0", "transfer_date": "2023-07-01"}]};
         const GAME_NOTE = "Transfer data updated to June 2026. Does not include loan moves.";
         const PUZZLE_NUMBER    = 137;
         const PUZZLE_ID        = 137;
@@ -625,6 +625,19 @@
     let manuallyRevealed = new Set();
     let revealedHints = new Set();
     let allPlayersPool = [];
+    let initialTransfersLength = 0;
+
+    function formatOrdinal(n) {
+        const num = parseInt(n, 10);
+        if (!num || num <= 0) return '10th';
+        const mod100 = num % 100;
+        if (mod100 >= 11 && mod100 <= 13) return `${num}th`;
+        const mod10 = num % 10;
+        if (mod10 === 1) return `${num}st`;
+        if (mod10 === 2) return `${num}nd`;
+        if (mod10 === 3) return `${num}rd`;
+        return `${num}th`;
+    }
 
     // ── FootyUI components ────────────────────────────────────
     FootyUI.initAccentColor(ACCENT_HEX);
@@ -634,12 +647,14 @@
 
     // ── Init ──────────────────────────────────────────────────
     document.addEventListener('DOMContentLoaded', () => {
+        initialTransfersLength = Array.isArray(activeGameData.transfers) ? activeGameData.transfers.length : 0;
+
         // Load session-modified puzzle from prior VAR overrules if present
         try {
             const saved = sessionStorage.getItem(`var_transfers_${GAME_ID}_${puzzleNum}`);
             if (saved) {
                 const parsed = JSON.parse(saved);
-                if (Array.isArray(parsed) && parsed.length === 10) {
+                if (Array.isArray(parsed) && initialTransfersLength > 0 && parsed.length === initialTransfersLength) {
                     activeGameData.transfers = parsed;
                 }
             }
@@ -739,7 +754,8 @@
                     }
                     activeGameData.transfers.splice(insertedIndex, 0, newTransfer);
 
-                    if (activeGameData.transfers.length > 10) {
+                    const maxListLength = initialTransfersLength > 0 ? initialTransfersLength : 10;
+                    if (activeGameData.transfers.length > maxListLength) {
                         const dropped = activeGameData.transfers.pop();
                         if (dropped) {
                             guessedPlayers.delete(dropped.player_name);
@@ -1184,9 +1200,10 @@
             const lastTransfer = activeGameData.transfers[activeGameData.transfers.length - 1];
             const lowestFee = parseFloat(lastTransfer?.transfer_fee || lastTransfer?.fee_cleaned || 0);
             const formattedCutoff = lowestFee > 0 ? FootyUI.formatFee(lowestFee) : '€8.0M';
+            const cutoffRankLabel = formatOrdinal(activeGameData.transfers.length);
             const varContext = activeGameData.mode === 'club'
-                ? `Top record signings / incoming transfers TO ${activeGameData.name} (club mode). 10th-place cutoff fee is ${formattedCutoff}. Verify if ${matched.Name} has a legitimate incoming transfer signed BY ${activeGameData.name} meeting or exceeding this cutoff according to official Transfermarkt records. The buying club (to_club) MUST be ${activeGameData.name}. Outgoing departures/sales FROM ${activeGameData.name} are strictly invalid. Return exact fee_amount, year, from_club, and to_club.`
-                : `Top transfers for ${activeGameData.name} players (nationality mode). 10th-place cutoff fee is ${formattedCutoff}. Verify if ${matched.Name} represented ${activeGameData.name} internationally and had a legitimate club-to-club transfer meeting or exceeding this cutoff according to official Transfermarkt records. Return exact fee_amount, year, from_club, and to_club.`;
+                ? `Top record signings / incoming transfers TO ${activeGameData.name} (club mode). ${cutoffRankLabel}-place cutoff fee is ${formattedCutoff}. Verify if ${matched.Name} has a legitimate incoming transfer signed BY ${activeGameData.name} meeting or exceeding this cutoff according to official Transfermarkt records. The buying club (to_club) MUST be ${activeGameData.name}. Outgoing departures/sales FROM ${activeGameData.name} are strictly invalid. Return exact fee_amount, year, from_club, and to_club.`
+                : `Top transfers for ${activeGameData.name} players (nationality mode). ${cutoffRankLabel}-place cutoff fee is ${formattedCutoff}. Verify if ${matched.Name} represented ${activeGameData.name} internationally and had a legitimate club-to-club transfer meeting or exceeding this cutoff according to official Transfermarkt records. Return exact fee_amount, year, from_club, and to_club.`;
             FootyUI.showFeedback({
                 isCorrect: false,
                 title: 'INCORRECT!',
@@ -1299,9 +1316,10 @@
         }
         activeGameData.transfers.splice(insertedIndex, 0, newTransfer);
 
-        // 7. Drop the 11th player from answers (e.g. Benjamin Stambouli)
+        // 7. Trim overflow player beyond the initial puzzle list length
+        const maxListLength = initialTransfersLength > 0 ? initialTransfersLength : 10;
         let droppedPlayer = null;
-        if (activeGameData.transfers.length > 10) {
+        if (activeGameData.transfers.length > maxListLength) {
             droppedPlayer = activeGameData.transfers.pop();
             if (droppedPlayer) {
                 guessedPlayers.delete(droppedPlayer.player_name);
@@ -1326,7 +1344,7 @@
             FootyUI.scrollToElement(newRow, { block: 'center' });
         }
 
-        const droppedText = droppedPlayer ? ` (${droppedPlayer.player_name} moved off top 10)` : '';
+        const droppedText = droppedPlayer ? ` (${droppedPlayer.player_name} moved off top ${maxListLength})` : '';
         FootyUI.toast(`VAR Overruled: ${playerName} inserted at #${insertedIndex + 1}!${droppedText}`, 'success');
 
         // 11. Save modified puzzle to sessionStorage

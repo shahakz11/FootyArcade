@@ -9,6 +9,10 @@ from scripts.alias_utils import (
     get_club_alias_map,
     clean_career_transfers,
     normalize_search_text,
+    make_custom_player_id,
+    make_custom_club_id,
+    normalize_entity_id,
+    canonicalize_club_key,
 )
 from scripts.nationality_utils import normalize_nationality
 
@@ -282,17 +286,19 @@ def main():
 
     # --- 1. Generating Club Transfers ---
     print("Processing Club Transfers...")
-    high_value_transfers = df_transfers[df_transfers['transfer_fee'] > TRANSFER_FEE_THRESHOLD]
-    club_high_value_transfers_count = high_value_transfers['to_club_name'].value_counts()
+    high_value_transfers = df_transfers[df_transfers['transfer_fee'] >= TRANSFER_FEE_THRESHOLD]
+    club_high_value_transfers_count = high_value_transfers.groupby('to_club_name')['player_name'].nunique()
     eligible_clubs = club_high_value_transfers_count[club_high_value_transfers_count >= 10].index.tolist()
 
     print(f"Number of eligible clubs: {len(eligible_clubs)}")
 
     # Compute original eligible clubs to preserve exact daily puzzle sequence
     df_dc_transfers_clean = df_dc_transfers.dropna(subset=['transfer_fee']).copy()
+    df_dc_transfers_clean['player_name'] = df_dc_transfers_clean['player_name'].fillna('').astype(str).str.replace(r'\s*\(\d+\)$', '', regex=True).str.strip()
+    df_dc_transfers_clean = df_dc_transfers_clean[df_dc_transfers_clean['player_name'] != ''].copy()
     df_dc_transfers_clean['to_club_name'] = df_dc_transfers_clean['to_club_name'].apply(clean_club_name)
-    dc_high_val = df_dc_transfers_clean[df_dc_transfers_clean['transfer_fee'] > TRANSFER_FEE_THRESHOLD]
-    dc_counts = dc_high_val['to_club_name'].value_counts()
+    dc_high_val = df_dc_transfers_clean[df_dc_transfers_clean['transfer_fee'] >= TRANSFER_FEE_THRESHOLD]
+    dc_counts = dc_high_val.groupby('to_club_name')['player_name'].nunique()
     orig_eligible_clubs = dc_counts[dc_counts >= 10].index.tolist()
 
     random.seed(42)
@@ -313,7 +319,7 @@ def main():
         selected_club = shuffled_clubs[day % len(shuffled_clubs)]
         club_transfers = df_transfers[
             (df_transfers['to_club_name'] == selected_club) &
-            (df_transfers['transfer_fee'] > TRANSFER_FEE_THRESHOLD)
+            (df_transfers['transfer_fee'] >= TRANSFER_FEE_THRESHOLD)
         ].copy()
 
         # For each player, select only their highest transfer fee (unique player)
@@ -408,48 +414,92 @@ def main():
     df_players_clean = df.dropna(subset=['name']).copy()
     df_players_clean['country_of_citizenship'] = df_players_clean['country_of_citizenship'].fillna('').astype(str).apply(normalize_nationality)
     df_players_clean['position'] = df_players_clean['position'].fillna('')
-    # Prefer rows with non-blank nationality when deduplicating by name
+    # Prefer rows with non-blank nationality when deduplicating by player_id
     df_players_clean['_has_nat'] = df_players_clean['country_of_citizenship'].ne('')
     df_players_clean.sort_values(by=['_has_nat'], ascending=False, inplace=True)
-    df_players_clean.drop_duplicates(subset=['name'], inplace=True)
+    if 'player_id' in df_players_clean.columns:
+        df_players_clean.drop_duplicates(subset=['player_id'], inplace=True)
 
     pid_profile_map = {}
-    for _, row in df_players_clean.iterrows():
-        pid = row.get('player_id')
-        if pd.notna(pid):
-            pid_profile_map[pid] = (row['country_of_citizenship'], row['position'])
-
     autocomplete_list = []
-    seen_players = set()
+    seen_player_ids = set()
+    seen_player_names = set()
     seen_norm_players = set()
     for _, row in df_players_clean.iterrows():
-        p_name = row['name']
-        seen_players.add(p_name.lower())
+        p_name = str(row['name']).strip()
+        if not p_name:
+            continue
+        p_nat = str(row['country_of_citizenship']).strip()
+        p_pos = str(row['position']).strip()
+        pid = normalize_entity_id(row.get('player_id')) if 'player_id' in row else None
+        if pid is not None:
+            pid_profile_map[pid] = (p_nat, p_pos)
+        if pid is None:
+            pid = make_custom_player_id(p_name, p_nat, p_pos)
+        if str(pid) in seen_player_ids:
+            continue
+        seen_player_ids.add(str(pid))
+        seen_player_names.add(p_name.lower())
         seen_norm_players.add(normalize_search_text(p_name))
         autocomplete_list.append({
+            "player_id": pid,
             "Name": p_name,
-            "Nationality": row['country_of_citizenship'],
-            "Position": row['position']
+            "Nationality": p_nat,
+            "Position": p_pos
         })
 
     # Avoid appending transfer-only blank-nationality stubs when profile data exists
-    for _, trow in df_transfers[['player_id', 'player_name']].dropna(subset=['player_name']).drop_duplicates(subset=['player_name']).iterrows():
-        t_name = str(trow['player_name']).strip()
-        if not t_name:
-            continue
-        t_low = t_name.lower()
-        t_norm = normalize_search_text(t_name)
-        if t_low in seen_players or t_norm in seen_norm_players:
-            continue
-        prof_nat, prof_pos = pid_profile_map.get(trow.get('player_id'), ("", "Player"))
-        seen_players.add(t_low)
-        seen_norm_players.add(t_norm)
-        autocomplete_list.append({
-            "Name": t_name,
-            "Nationality": normalize_nationality(prof_nat),
-            "Position": prof_pos or "Player"
-        })
-        
+    if 'player_id' in df_transfers.columns:
+        t_players = df_transfers[['player_id', 'player_name']].dropna(subset=['player_name']).drop_duplicates(subset=['player_id', 'player_name'])
+        for _, trow in t_players.iterrows():
+            t_name = str(trow['player_name']).strip()
+            if not t_name:
+                continue
+            t_low = t_name.lower()
+            t_norm = normalize_search_text(t_name)
+            tid = normalize_entity_id(trow.get('player_id'))
+            if tid is not None:
+                if str(tid) in seen_player_ids:
+                    continue
+                prof_nat, prof_pos = pid_profile_map.get(tid, ("", "Player"))
+                seen_player_ids.add(str(tid))
+                seen_player_names.add(t_low)
+                seen_norm_players.add(t_norm)
+                autocomplete_list.append({
+                    "player_id": tid,
+                    "Name": t_name,
+                    "Nationality": normalize_nationality(prof_nat),
+                    "Position": prof_pos or "Player"
+                })
+            elif t_low not in seen_player_names and t_norm not in seen_norm_players:
+                cid = make_custom_player_id(t_name)
+                if str(cid) not in seen_player_ids:
+                    seen_player_ids.add(str(cid))
+                    seen_player_names.add(t_low)
+                    seen_norm_players.add(t_norm)
+                    autocomplete_list.append({
+                        "player_id": cid,
+                        "Name": t_name,
+                        "Nationality": "",
+                        "Position": "Player"
+                    })
+    else:
+        for t_name in df_transfers['player_name'].dropna().unique():
+            t_name = str(t_name).strip()
+            t_low = t_name.lower()
+            t_norm = normalize_search_text(t_name)
+            if t_name and t_low not in seen_player_names and t_norm not in seen_norm_players:
+                cid = make_custom_player_id(t_name)
+                if str(cid) not in seen_player_ids:
+                    seen_player_ids.add(str(cid))
+                    seen_player_names.add(t_low)
+                    seen_norm_players.add(t_norm)
+                    autocomplete_list.append({
+                        "player_id": cid,
+                        "Name": t_name,
+                        "Nationality": "",
+                        "Position": "Player"
+                    })
     import json
     with open('all_players.json', 'w', encoding='utf-8') as f_out:
         json.dump(autocomplete_list, f_out, ensure_ascii=False, indent=2)
@@ -480,9 +530,17 @@ def main():
         (~df_dest_merged['to_club_name'].str.contains(youth_patterns, na=False))
     ].copy()
     
-    # Filter age >= 17 and exclude transfers between the same club/aliases
+    # Filter age >= 17, transfer_fee >= 1M EUR, non-loan moves, and exclude transfers between the same club/aliases
+    DEST_MIN_TRANSFER_FEE = 1_000_000
+    dest_is_loan = (
+        df_dest_clean['transfer_type'].fillna('').astype(str).str.contains('loan', case=False, na=False)
+        if 'transfer_type' in df_dest_clean.columns
+        else pd.Series(False, index=df_dest_clean.index)
+    )
     df_dest_clean = df_dest_clean[
         (df_dest_clean['age_at_transfer'] >= 17) &
+        (df_dest_clean['transfer_fee'] >= DEST_MIN_TRANSFER_FEE) &
+        (~dest_is_loan) &
         (df_dest_clean['from_club_name'].str.strip().str.lower() != df_dest_clean['to_club_name'].str.strip().str.lower())
     ].copy()
 
@@ -510,15 +568,22 @@ def main():
     df_dc_dest_merged['transfer_date'] = pd.to_datetime(df_dc_dest_merged['transfer_date'], format='mixed', errors='coerce')
     df_dc_dest_merged['date_of_birth'] = pd.to_datetime(df_dc_dest_merged['date_of_birth'], format='mixed', errors='coerce')
     df_dc_dest_merged['age_at_transfer'] = (df_dc_dest_merged['transfer_date'] - df_dc_dest_merged['date_of_birth']).dt.days / 365.25
+    df_dc_dest_merged['transfer_fee'] = pd.to_numeric(df_dc_dest_merged['transfer_fee'], errors='coerce')
+    dc_dest_is_loan = (
+        df_dc_dest_merged['transfer_type'].fillna('').astype(str).str.contains('loan', case=False, na=False)
+        if 'transfer_type' in df_dc_dest_merged.columns
+        else pd.Series(False, index=df_dc_dest_merged.index)
+    )
 
     df_dc_dest_clean = df_dc_dest_merged[
         (~df_dc_dest_merged['from_club_name'].str.contains(youth_patterns, na=False)) &
         (~df_dc_dest_merged['to_club_name'].str.contains(youth_patterns, na=False)) &
         (df_dc_dest_merged['age_at_transfer'] >= 17) &
+        (df_dc_dest_merged['transfer_fee'] >= DEST_MIN_TRANSFER_FEE) &
+        (~dc_dest_is_loan) &
         (df_dc_dest_merged['from_club_name'].str.strip().str.lower() != df_dc_dest_merged['to_club_name'].str.strip().str.lower())
     ].copy()
 
-    df_dc_dest_clean['transfer_fee'] = pd.to_numeric(df_dc_dest_clean['transfer_fee'], errors='coerce')
     dc_players_with_big_tr = df_dc_dest_clean[df_dc_dest_clean['transfer_fee'] >= 15_000_000]['player_id'].unique()
     df_dc_dest_clean_big = df_dc_dest_clean[df_dc_dest_clean['player_id'].isin(dc_players_with_big_tr)]
 
@@ -538,19 +603,21 @@ def main():
     random.seed(99)
     random.shuffle(new_dest_pids)
 
-    selected_pids = (orig_dest_pids + new_dest_pids)[:180]
+    candidate_pids = orig_dest_pids + new_dest_pids
     
     dest_games_list = []
     clubs_in_careers = set()
     
-    for day, pid in enumerate(selected_pids):
+    for pid in candidate_pids:
+        if len(dest_games_list) >= num_days:
+            break
         p_transfers = df_dest_eligible[df_dest_eligible['player_id'] == pid].copy()
         raw_recs = p_transfers.to_dict('records')
         cleaned_recs = clean_career_transfers(raw_recs, aliases)
         if len(cleaned_recs) < 2:
             continue
         cleaned_df = pd.DataFrame(cleaned_recs)
-        cleaned_df['game_day'] = day + 1
+        cleaned_df['game_day'] = len(dest_games_list) + 1
         
         # Keep track of clubs for autocomplete
         for _, row in cleaned_df.iterrows():
@@ -770,21 +837,84 @@ def main():
     clubs_file = os.path.join(path, 'clubs.csv')
     df_clubs_csv = pd.read_csv(clubs_file) if os.path.exists(clubs_file) else pd.DataFrame()
 
-    from_clubs = set(df_transfers['from_club_name'].dropna().apply(clean_club_name).unique())
-    to_clubs = set(df_transfers['to_club_name'].dropna().apply(clean_club_name).unique())
-    csv_clubs = set(df_clubs_csv['name'].dropna().apply(clean_club_name).unique()) if not df_clubs_csv.empty else set()
-    cleaned_careers = set([clean_club_name(c) for c in clubs_in_careers if c])
+    clubs_by_id = {}      # str(club_id) -> {"club_id": ..., "name": ..., "aliases": set()}
+    canon_to_cid = {}     # canonicalize_club_key(name) -> str(club_id)
 
-    existing_all_clubs = set()
+    def _register_club(raw_name, raw_cid=None):
+        if not raw_name or not str(raw_name).strip():
+            return
+        cleaned = clean_club_name(str(raw_name).strip())
+        if not cleaned:
+            return
+        cid = normalize_entity_id(raw_cid)
+        ckey = canonicalize_club_key(cleaned)
+
+        if cid is not None:
+            k = str(cid)
+            if k not in clubs_by_id:
+                clubs_by_id[k] = {"club_id": cid, "name": cleaned, "aliases": set()}
+            else:
+                if cleaned != clubs_by_id[k]["name"]:
+                    clubs_by_id[k]["aliases"].add(cleaned)
+            if raw_name.strip() != clubs_by_id[k]["name"]:
+                clubs_by_id[k]["aliases"].add(raw_name.strip())
+            if ckey and ckey not in canon_to_cid:
+                canon_to_cid[ckey] = k
+        else:
+            if ckey and ckey in canon_to_cid:
+                k = canon_to_cid[ckey]
+                if cleaned != clubs_by_id[k]["name"]:
+                    clubs_by_id[k]["aliases"].add(cleaned)
+                if raw_name.strip() != clubs_by_id[k]["name"]:
+                    clubs_by_id[k]["aliases"].add(raw_name.strip())
+            else:
+                custom_cid = make_custom_club_id(cleaned)
+                k = str(custom_cid)
+                if k not in clubs_by_id:
+                    clubs_by_id[k] = {"club_id": custom_cid, "name": cleaned, "aliases": set()}
+                if raw_name.strip() != clubs_by_id[k]["name"]:
+                    clubs_by_id[k]["aliases"].add(raw_name.strip())
+                if ckey:
+                    canon_to_cid[ckey] = k
+
+    # 1. Authoritative Transfermarkt clubs.csv
+    if not df_clubs_csv.empty:
+        for _, row in df_clubs_csv.iterrows():
+            _register_club(row.get('name'), row.get('club_id'))
+
+    # 2. Transfermarkt club IDs from transfers (from_club_id / to_club_id)
+    for id_col, name_col in (('from_club_id', 'from_club_name'), ('to_club_id', 'to_club_name')):
+        if name_col in df_transfers.columns:
+            cols = [name_col] + ([id_col] if id_col in df_transfers.columns else [])
+            for _, row in df_transfers[cols].dropna(subset=[name_col]).drop_duplicates().iterrows():
+                _register_club(row.get(name_col), row.get(id_col) if id_col in cols else None)
+
+    # 3. Historical career clubs & existing all_clubs.json fallback
+    for c in clubs_in_careers:
+        if c:
+            _register_club(c, None)
+
     if os.path.exists('all_clubs.json'):
         try:
             with open('all_clubs.json', 'r', encoding='utf-8') as f_old:
-                existing_all_clubs = set(json.load(f_old))
+                for item in json.load(f_old):
+                    if isinstance(item, dict):
+                        _register_club(item.get('name') or item.get('Name'), item.get('club_id'))
+                    elif isinstance(item, str):
+                        _register_club(item, None)
         except Exception:
             pass
 
-    raw_clubs = cleaned_careers | from_clubs | to_clubs | csv_clubs | set(c.strip() for c in clubs_in_careers if c) | existing_all_clubs
-    all_autocomplete_clubs = sorted(list(set(c.strip() for c in raw_clubs if c and c.strip())))
+    all_autocomplete_clubs = []
+    for entry in sorted(clubs_by_id.values(), key=lambda x: x["name"].lower()):
+        obj = {
+            "club_id": entry["club_id"],
+            "name": entry["name"],
+        }
+        aliases = sorted(a for a in entry["aliases"] if a and a != entry["name"])
+        if aliases:
+            obj["aliases"] = aliases
+        all_autocomplete_clubs.append(obj)
 
     with open('all_clubs.json', 'w', encoding='utf-8') as f_clubs:
         json.dump(all_autocomplete_clubs, f_clubs, ensure_ascii=False, indent=2)

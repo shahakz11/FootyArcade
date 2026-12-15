@@ -31,22 +31,85 @@ class TestTransferDestinationFiltering(unittest.TestCase):
         invalid_days = counts[counts < 2]
         self.assertEqual(len(invalid_days), 0, f"Days with < 2 transfers: {invalid_days.to_dict()}")
 
-    def test_rafael_leao_puzzle_day_51_clean(self):
-        """Verify that Day 51 (Rafael Leão) transfers are clean and realistic without youth/B-team self moves."""
-        game_data, _ = load_transfer_destination(51)
+    def test_daily_transfer_games_all_180_days_have_10_unique_players(self):
+        """Verify all 180 days in daily_transfer_games.csv have 10 unique players with transfer_fee >= 6M."""
+        csv_path = "daily_transfer_games.csv"
+        self.assertTrue(os.path.exists(csv_path), "daily_transfer_games.csv should exist")
+
+        df = pd.read_csv(csv_path)
+        days = sorted(df['game_day'].unique().tolist())
+        self.assertEqual(days, list(range(1, 181)), "Expected game_day 1..180 in daily_transfer_games.csv")
+
+        row_counts = df.groupby('game_day').size()
+        short_days = row_counts[row_counts != 10]
+        self.assertEqual(len(short_days), 0, f"Days without 10 rows: {short_days.to_dict()}")
+
+        unique_counts = df.groupby('game_day')['player_name'].nunique()
+        dup_days = unique_counts[unique_counts != 10]
+        self.assertEqual(len(dup_days), 0, f"Days without 10 unique players: {dup_days.to_dict()}")
+
+        low_fee = df[pd.to_numeric(df['transfer_fee'], errors='coerce').fillna(0) < 6_000_000]
+        self.assertEqual(len(low_fee), 0, f"Found {len(low_fee)} rows below 6M EUR in daily_transfer_games.csv")
+
+    def test_daily_destination_csv_enforces_1m_min_fee_and_no_loans(self):
+        """Verify all rows in daily_destination_games.csv have transfer_fee >= 1M EUR and exclude loans."""
+        df = pd.read_csv("daily_destination_games.csv")
+        fees = pd.to_numeric(df['transfer_fee'], errors='coerce').fillna(0)
+        low_fee = df[fees < 1_000_000]
+        self.assertEqual(
+            len(low_fee), 0,
+            f"Found {len(low_fee)} rows below 1M EUR: {low_fee[['game_day', 'player_name', 'transfer_fee']].head(5).to_dict('records')}"
+        )
+
+        if 'transfer_type' in df.columns:
+            loans = df[df['transfer_type'].fillna('').astype(str).str.contains('loan', case=False, na=False)]
+            self.assertEqual(
+                len(loans), 0,
+                f"Found {len(loans)} loan rows: {loans[['game_day', 'player_name', 'transfer_type']].head(5).to_dict('records')}"
+            )
+
+    def test_club_spelling_alias_continuity(self):
+        """Verify Atlético-PR / Athletico-PR and TJ Quanjian / TJ Tianhai normalize to continuous career chains."""
+        from scripts.alias_utils import clean_career_transfers
+        mock_raw = [
+            {"from_club_name": "Audax", "to_club_name": "Atlético-PR", "transfer_date": "2018-01-01", "transfer_fee": 1000000, "transfer_type": "Transfer"},
+            {"from_club_name": "Athletico-PR", "to_club_name": "Lyon", "transfer_date": "2020-01-30", "transfer_fee": 20000000, "transfer_type": "Transfer"},
+        ]
+        cleaned = clean_career_transfers(mock_raw)
+        self.assertEqual(len(cleaned), 2)
+        self.assertEqual(cleaned[0]["to_club_name"], cleaned[1]["from_club_name"])
+        self.assertEqual(cleaned[0]["to_club_name"], "Athletico-PR")
+
+        mock_tj = [
+            {"from_club_name": "Zenit S-Pb", "to_club_name": "TJ Quanjian", "transfer_date": "2017-01-03", "transfer_fee": 20000000, "transfer_type": "Transfer"},
+            {"from_club_name": "TJ Tianhai", "to_club_name": "Borussia Dortmund", "transfer_date": "2018-08-06", "transfer_fee": 20000000, "transfer_type": "Transfer"},
+        ]
+        cleaned_tj = clean_career_transfers(mock_tj)
+        self.assertEqual(len(cleaned_tj), 2)
+        self.assertEqual(cleaned_tj[0]["to_club_name"], cleaned_tj[1]["from_club_name"])
+        self.assertEqual(cleaned_tj[0]["to_club_name"], "Tianjin Tianhai")
+
+    def test_rafael_leao_puzzle_clean(self):
+        """Verify Rafael Leão's 1M+ EUR transfers are clean without youth/B-team self moves."""
+        df = pd.read_csv("daily_destination_games.csv")
+        matches = df[df['player_name'].str.contains("Rafael Leão", case=False, na=False)]
+        self.assertGreater(len(matches), 0, "Rafael Leão should be present in daily_destination_games.csv")
+        day_num = int(matches['game_day'].iloc[0])
+
+        game_data, _ = load_transfer_destination(day_num)
         self.assertIsNotNone(game_data)
         self.assertIn("Rafael Leão", game_data["player_name"])
-        
-        # Check transfers
+
         transfers = game_data["transfers"]
         self.assertGreaterEqual(len(transfers), 2)
         for tr in transfers:
             self.assertNotEqual(
                 tr["from_club_name"].strip().lower(),
                 tr["to_club_name"].strip().lower(),
-                f"Found self-transfer in Day 51: {tr}"
+                f"Found self-transfer for Rafael Leão: {tr}"
             )
-        
+            self.assertGreaterEqual(float(tr["transfer_fee"]), 1_000_000)
+
         # Destination game runs reversed (most recent first):
         # Lille -> AC Milan, then Sporting CP -> Lille
         self.assertEqual(transfers[0]["from_club_name"], "Lille")
@@ -54,39 +117,25 @@ class TestTransferDestinationFiltering(unittest.TestCase):
         self.assertEqual(transfers[1]["from_club_name"], "Sporting CP")
         self.assertEqual(transfers[1]["to_club_name"], "Lille")
 
-    def test_edin_dzeko_day_55_clean_and_no_duplicates(self):
-        """Verify that Day 55 (Edin Džeko) has clean sequential career progression without duplicate Fenerbahce/Fiorentina moves."""
-        game_data, _ = load_transfer_destination(55)
+    def test_axel_witsel_continuous_chain_after_alias_normalization(self):
+        """Verify Axel Witsel's career chain has no TJ Quanjian / TJ Tianhai discontinuity."""
+        df = pd.read_csv("daily_destination_games.csv")
+        matches = df[df['player_name'].str.contains("Axel Witsel", case=False, na=False)]
+        self.assertGreater(len(matches), 0, "Axel Witsel should be present in daily_destination_games.csv")
+        day_num = int(matches['game_day'].iloc[0])
+
+        game_data, _ = load_transfer_destination(day_num)
         self.assertIsNotNone(game_data)
-        self.assertIn("Edin Dzeko", game_data["player_name"])
-
         transfers = game_data["transfers"]
-        self.assertGreaterEqual(len(transfers), 6)
+        self.assertGreaterEqual(len(transfers), 4)
 
-        # In destination game, transfers are reversed (recent moves first)
-        from_clubs = [t["from_club_name"] for t in transfers]
-        to_clubs = [t["to_club_name"] for t in transfers]
-
-        # Ensure no identical consecutive from_clubs
+        # Reversed chronological order: transfers[i].from_club_name == transfers[i+1].to_club_name
         for i in range(len(transfers) - 1):
-            self.assertNotEqual(
-                from_clubs[i].lower(),
-                from_clubs[i + 1].lower(),
-                f"Found consecutive duplicate guessing target '{from_clubs[i]}' in Day 55: {transfers}"
+            self.assertEqual(
+                transfers[i]["from_club_name"].lower(),
+                transfers[i + 1]["to_club_name"].lower(),
+                f"Expected continuous chain for Axel Witsel, got break between {transfers[i]} and {transfers[i+1]}"
             )
-            self.assertNotEqual(
-                (from_clubs[i].lower(), to_clubs[i].lower()),
-                (from_clubs[i + 1].lower(), to_clubs[i + 1].lower()),
-                f"Found consecutive duplicate move in Day 55: {transfers[i]} vs {transfers[i+1]}"
-            )
-
-        # Verify key career clubs are present in sequence
-        self.assertEqual(transfers[0]["to_club_name"], "FC Schalke 04")
-        self.assertEqual(transfers[0]["from_club_name"], "Fiorentina")
-        self.assertEqual(transfers[1]["to_club_name"], "Fiorentina")
-        self.assertEqual(transfers[1]["from_club_name"], "Fenerbahce")
-        self.assertEqual(transfers[2]["to_club_name"], "Fenerbahce")
-        self.assertEqual(transfers[2]["from_club_name"], "Inter")
 
     def test_all_180_days_have_no_consecutive_duplicate_targets(self):
         """Verify that all 180 days have no consecutive duplicate target clubs or identical moves."""
@@ -112,14 +161,19 @@ class TestTransferDestinationFiltering(unittest.TestCase):
                         f"Day {day} ({game_data['player_name']}) has consecutive duplicate target '{tr['from_club_name']}'"
                     )
 
-    def test_antoine_griezmann_day_57_multi_spell_career_preserved(self):
-        """Verify that Day 57 (Antoine Griezmann) preserves his multi-spell career across Barcelona and Atletico Madrid."""
-        game_data, _ = load_transfer_destination(57)
+    def test_antoine_griezmann_multi_spell_career_preserved(self):
+        """Verify Antoine Griezmann preserves his multi-spell 1M+ EUR career across Barcelona and Atletico Madrid."""
+        df = pd.read_csv("daily_destination_games.csv")
+        matches = df[df['player_name'].str.contains("Antoine Griezmann", case=False, na=False)]
+        self.assertGreater(len(matches), 0, "Antoine Griezmann should be present in daily_destination_games.csv")
+        day_num = int(matches['game_day'].iloc[0])
+
+        game_data, _ = load_transfer_destination(day_num)
         self.assertIsNotNone(game_data)
         self.assertIn("Antoine Griezmann", game_data["player_name"])
 
         transfers = game_data["transfers"]
-        self.assertGreaterEqual(len(transfers), 6, f"Expected at least 6 career transfers, found {len(transfers)}")
+        self.assertGreaterEqual(len(transfers), 3, f"Expected at least 3 paid career transfers, found {len(transfers)}")
 
         from_clubs = [t["from_club_name"] for t in transfers]
         to_clubs = [t["to_club_name"] for t in transfers]
@@ -128,13 +182,14 @@ class TestTransferDestinationFiltering(unittest.TestCase):
         self.assertIn("Barcelona", from_clubs + to_clubs)
         self.assertIn("Atletico Madrid", from_clubs + to_clubs)
 
-        # No self-transfers
+        # No self-transfers and all >= 1M EUR
         for tr in transfers:
             self.assertNotEqual(
                 tr["from_club_name"].strip().lower(),
                 tr["to_club_name"].strip().lower(),
-                f"Found same-club move in Day 57: {tr}"
+                f"Found same-club move for Antoine Griezmann: {tr}"
             )
+            self.assertGreaterEqual(float(tr["transfer_fee"]), 1_000_000)
 
     def test_same_date_duplicate_deduplication(self):
         """Verify clean_career_transfers deduplicates exact identical moves and same-date duplicates without deleting multi-year spells."""

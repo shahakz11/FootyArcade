@@ -25,6 +25,14 @@ jobs:
         run: |
           python fetch_daily.py --max-back-days 7
 
+      - name: Verify daily puzzles (Blocking Deterministic Gate)
+        run: |
+          python scripts/verify_daily_puzzles.py --offsets 0-7 --no-ai-guard --no-fix --no-report-sheet
+
+      - name: Verify puzzle verifier and VAR guardrails
+        run: |
+          python -m unittest tests/test_puzzle_verifier.py tests/test_var_mechanism.py
+
       - name: Verify GEO parity, SEO robots/sitemap, game suggestions, and Spanish localization
         run: |
           python -m unittest tests/test_geo_parity.py tests/test_seo_robots_sitemap.py tests/test_game_suggestions.py tests/test_spanish_localization.py
@@ -46,11 +54,19 @@ jobs:
           channelId: live
           projectId: footyarcade
 
-      - name: Verify daily puzzles (Tier 1 & Proactive AI Guard)
+      - name: Proactive AI Fact-Check (Advisory Post-Deploy — Search-Grounded Gemini)
         if: github.event_name != 'pull_request'
         continue-on-error: true
         env:
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
-          python scripts/verify_daily_puzzles.py --offset 1 --report-sheet --exit-zero
+          python scripts/verify_daily_puzzles.py --offset 1 --no-fix --report-sheet --exit-zero
+
+      - name: Upload puzzle audit report artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: puzzle-audit-reports
+          path: reports/audit_*.json
+          if-no-files-found: warn
 

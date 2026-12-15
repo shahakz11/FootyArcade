@@ -1,14 +1,43 @@
 import unittest
 import os
+import csv
 import json
 import tempfile
+import shutil
 import sys
+from unittest.mock import patch, MagicMock
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
-from scripts.verify_daily_puzzles import PuzzleVerifier, normalize_str, calculate_puzzle_num
+from scripts.verify_daily_puzzles import (
+    PuzzleVerifier,
+    PRIMARY_AI_MODELS,
+    CONSENSUS_AI_MODELS,
+    GAME_CSV_SCHEMAS,
+    normalize_str,
+    calculate_puzzle_num,
+    parse_offsets_arg,
+    call_ai_api,
+    apply_approved_review_to_csv,
+    sync_approved_reviews,
+)
+
+
+ALL_TEN_MODES = [
+    "top_transfers",
+    "transfer_destination",
+    "top_scorers",
+    "club_connect",
+    "player_chain",
+    "played_with",
+    "passport_fc",
+    "this_and_that",
+    "anyone_but",
+    "linem_up",
+]
+
 
 class TestPuzzleVerifier(unittest.TestCase):
     def setUp(self):
@@ -27,16 +56,108 @@ class TestPuzzleVerifier(unittest.TestCase):
         self.assertTrue(1 <= p_tomorrow <= 180)
         self.assertEqual((p_today % 180) + 1, p_tomorrow)
 
-    def test_audit_today_puzzles_clean(self):
-        # Audit all standard games for day 1
-        for gid in ["top_transfers", "transfer_destination", "top_scorers", "club_connect", "player_chain", "passport_fc"]:
-            self.verifier.run_deterministic_audit(gid, 1)
+    def test_parse_offsets_arg(self):
+        self.assertEqual(parse_offsets_arg("0-7", 1), [0, 1, 2, 3, 4, 5, 6, 7])
+        self.assertEqual(parse_offsets_arg("0,2,5", 1), [0, 2, 5])
+        self.assertEqual(parse_offsets_arg("", 1), [1])
+
+    def test_all_ten_modes_covered_and_clean_on_offsets_0_to_7(self):
+        with open(os.path.join(PROJECT_ROOT, "games.json"), "r", encoding="utf-8") as f:
+            games = json.load(f)
+        registered_ids = [g["id"] for g in games]
+        self.assertEqual(set(registered_ids), set(ALL_TEN_MODES))
+
+        for g in games:
+            gid = g["id"]
+            pnums = []
+            for offset in range(8):
+                pnum = calculate_puzzle_num(offset, g.get("launchDate", ""))
+                pnums.append(pnum)
+                question, summary, _ = self.verifier.run_deterministic_audit(gid, pnum)
+                self.assertIsNotNone(question, f"{gid} offset {offset} (puzzle #{pnum}) returned no question")
+                self.assertTrue(summary, f"{gid} offset {offset} (puzzle #{pnum}) returned empty summary")
+            self.assertEqual(len(set(pnums)), 8, f"Freshness failed for {gid}: {pnums}")
 
         errors = [i for i in self.verifier.issues if i["severity"] == "ERROR"]
-        self.assertEqual(len(errors), 0, f"Expected 0 errors on Puzzle #1, found: {errors}")
+        self.assertEqual(len(errors), 0, f"Expected 0 errors across all 10 modes on offsets 0..7, found: {errors}")
+
+    def test_top_transfers_fewer_than_10_rows_logs_error(self):
+        short_puzzle = {
+            "mode": "club",
+            "name": "Real Madrid",
+            "transfers": [
+                {
+                    "player_name": "Jude Bellingham",
+                    "from_club_name": "Borussia Dortmund",
+                    "to_club_name": "Real Madrid",
+                    "transfer_fee": "103000000",
+                    "transfer_date": "2023-07-01",
+                }
+            ] * 9,
+        }
+        with patch("scripts.verify_daily_puzzles.load_top_transfers", return_value=(short_puzzle, {})):
+            v = PuzzleVerifier(fix_mode=False, dry_run=True)
+            v.audit_top_transfers(999)
+            errors = [i for i in v.issues if i["severity"] == "ERROR" and "minimum 10" in i["message"]]
+            self.assertEqual(len(errors), 1, f"Expected 1 ERROR for <10 transfers, got: {v.issues}")
+
+    def test_played_with_auditor_enforces_5_ordered_steps(self):
+        bad_pw = {
+            "mystery_player": "Lionel Messi",
+            "mystery_nationality": "Argentina",
+            "mystery_position": "Attack",
+            "mystery_peak_value": 180000000,
+            "total_steps": 4,
+            "steps": [
+                {"step_number": 1, "teammate_name": "Neymar", "teammate_nationality": "Brazil", "shared_clubs": ["Barcelona"], "appearances_together": 100},
+                {"step_number": 3, "teammate_name": "Luis Suárez", "teammate_nationality": "Uruguay", "shared_clubs": ["Barcelona"], "appearances_together": 50},
+                {"step_number": 4, "teammate_name": "Xavi", "teammate_nationality": "Spain", "shared_clubs": ["Barcelona"], "appearances_together": 200},
+                {"step_number": 5, "teammate_name": "Andrés Iniesta", "teammate_nationality": "Spain", "shared_clubs": ["Barcelona"], "appearances_together": 250},
+            ],
+        }
+        with patch("scripts.verify_daily_puzzles.load_played_with", return_value=(bad_pw, {})):
+            v = PuzzleVerifier(fix_mode=False, dry_run=True)
+            v.audit_played_with(999)
+            messages = [i["message"] for i in v.issues if i["severity"] == "ERROR"]
+            self.assertTrue(any("exactly 5 teammate steps" in m for m in messages), messages)
+            self.assertTrue(any("not strictly ordered" in m for m in messages), messages)
+            self.assertTrue(any("appearances_together decreased" in m for m in messages), messages)
+
+    def test_this_and_that_auditor_rejects_empty_statements_and_answers(self):
+        bad_tat = {
+            "category": "club_club",
+            "statement_a": "",
+            "statement_b": "Played for Arsenal",
+            "answer_names": [],
+        }
+        with patch("scripts.verify_daily_puzzles.load_this_and_that", return_value=(bad_tat, {})):
+            v = PuzzleVerifier(fix_mode=False, dry_run=True)
+            v.audit_this_and_that(999)
+            messages = [i["message"] for i in v.issues if i["severity"] == "ERROR"]
+            self.assertTrue(any("statement_a" in m for m in messages), messages)
+            self.assertTrue(any("0 answers" in m for m in messages), messages)
+
+    def test_linem_up_auditor_enforces_exact_hidden_counts_and_lineup_membership(self):
+        valid_home = [{"player_name": f"Player {i}"} for i in range(11)]
+        bad_lu = {
+            "clash_name": "Test Derby",
+            "home_club_name": "Real Madrid",
+            "away_club_name": "Barcelona",
+            "home_hidden_players": ["Lionel Messi", "Neymar"],  # only 2 (must be 3)
+            "away_hidden_players": ["Lionel Messi", "Neymar", "Xavi"],
+            "home_lineup": valid_home[:10],  # only 10 (must be 11)
+            "away_lineup": [{"player_name": "Lionel Messi"}] * 11,
+        }
+        with patch("scripts.verify_daily_puzzles.load_linem_up", return_value=(bad_lu, {})):
+            v = PuzzleVerifier(fix_mode=False, dry_run=True)
+            v.audit_linem_up(999)
+            messages = [i["message"] for i in v.issues if i["severity"] == "ERROR"]
+            self.assertTrue(any("3 home hidden players" in m for m in messages), messages)
+            self.assertTrue(any("6 total hidden players" in m for m in messages), messages)
+            self.assertTrue(any("home lineup must have 11 players" in m for m in messages), messages)
+            self.assertTrue(any("not found in away lineup" in m for m in messages), messages)
 
     def test_passport_fc_step2_onward_responses(self):
-        # Verify that Passport FC puzzles from Step 2 onward have valid_players populated
         from fetch_daily import load_passport_fc
         data, _ = load_passport_fc(1)
         self.assertIsNotNone(data)
@@ -47,15 +168,222 @@ class TestPuzzleVerifier(unittest.TestCase):
                 self.assertEqual(len(st["valid_players"]), st["pool_size"])
 
     def test_anomaly_detection_and_auto_fix(self):
-        # Test that verifier detects missing player and can add to database in fix mode
         test_verifier = PuzzleVerifier(fix_mode=True, dry_run=True)
         fake_player = "ZzzTestNonExistentFootballer999"
         test_verifier.ensure_player_exists(fake_player, "test_game", 99)
-        
-        # Verify an issue was recorded
         issues = [i for i in test_verifier.issues if i["entity_val"] == fake_player]
         self.assertEqual(len(issues), 1)
         self.assertEqual(issues[0]["severity"], "ERROR")
+
+    def test_no_groq_models_and_only_search_grounded_gemini(self):
+        all_models = PRIMARY_AI_MODELS + CONSENSUS_AI_MODELS
+        self.assertGreater(len(PRIMARY_AI_MODELS), 0)
+        self.assertGreater(len(CONSENSUS_AI_MODELS), 0)
+        for step in all_models:
+            self.assertEqual(step.get("provider"), "gemini", f"Non-Gemini provider found: {step}")
+            self.assertTrue(step.get("use_search") is True, f"Ungrounded model found: {step}")
+            self.assertNotIn("groq", str(step).lower())
+
+    def test_call_ai_api_skips_cleanly_without_gemini_key(self):
+        with patch.dict(os.environ, {"GEMINI_API_KEY": ""}, clear=False), \
+             patch("os.path.exists", return_value=False):
+            res = call_ai_api(PRIMARY_AI_MODELS, "sys", "usr")
+            self.assertEqual(res.get("status"), "skipped")
+            self.assertIn("GEMINI_API_KEY", res.get("reason", ""))
+
+    def test_sync_approved_reviews_rejects_invalid_schema(self):
+        ok_bad_game, _ = apply_approved_review_to_csv(
+            {"gameId": "nonexistent_mode", "puzzleNum": 1, "field": "club", "current": "A", "correct": "B"},
+            recompile=False,
+        )
+        self.assertFalse(ok_bad_game)
+
+        ok_bad_pnum, _ = apply_approved_review_to_csv(
+            {"gameId": "this_and_that", "puzzleNum": -5, "field": "statement_a", "current": "A", "correct": "B"},
+            recompile=False,
+        )
+        self.assertFalse(ok_bad_pnum)
+
+        ok_bad_field, _ = apply_approved_review_to_csv(
+            {"gameId": "this_and_that", "puzzleNum": 1, "field": "injected_col", "current": "A", "correct": "B"},
+            recompile=False,
+        )
+        self.assertFalse(ok_bad_field)
+
+    def test_sync_approved_reviews_atomic_writeback_and_mark_applied(self):
+        tmpdir = tempfile.mkdtemp(prefix="test_sync_reviews_")
+        self.addCleanup(lambda: shutil.rmtree(tmpdir, ignore_errors=True))
+        tmp_csv = os.path.join(tmpdir, "daily_this_and_that_games.csv")
+
+        fieldnames = [
+            "game_day", "category", "statement_a", "statement_b",
+            "statement_a_es", "statement_b_es", "total_answers", "answer_names", "answer_details"
+        ]
+        initial_row = {
+            "game_day": "1",
+            "category": "club_club",
+            "statement_a": "Played for Barcelona",
+            "statement_b": "Played for Paris Saint-Germain",
+            "statement_a_es": "Jugó en el Barcelona",
+            "statement_b_es": "Jugó en el PSG",
+            "total_answers": "2",
+            "answer_names": json.dumps(["Lionel Messi", "Neymar"]),
+            "answer_details": json.dumps([]),
+        }
+        with open(tmp_csv, "w", encoding="utf-8", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=fieldnames)
+            writer.writeheader()
+            writer.writerow(initial_row)
+
+        def fake_load_tat(pnum):
+            with open(tmp_csv, "r", encoding="utf-8") as f:
+                for r in csv.DictReader(f):
+                    if int(r["game_day"]) == pnum:
+                        names = json.loads(r["answer_names"])
+                        return {
+                            "category": r["category"],
+                            "statement_a": r["statement_a"],
+                            "statement_b": r["statement_b"],
+                            "total_answers": len(names),
+                            "answer_names": names,
+                            "answer_details": [],
+                        }, {}
+            return None, None
+
+        mock_approved_payload = {
+            "status": "success",
+            "approved": [
+                {
+                    "rowIndex": 4,
+                    "gameId": "this_and_that",
+                    "puzzleNum": 1,
+                    "field": "answer_names",
+                    "current": "",
+                    "correct": "Ronaldinho",
+                    "reason": "Human reviewer confirmed Ronaldinho played for both clubs",
+                },
+                {
+                    "rowIndex": 5,
+                    "gameId": "unknown_game",
+                    "puzzleNum": 1,
+                    "field": "bad_field",
+                    "current": "X",
+                    "correct": "Y",
+                    "reason": "Should be rejected",
+                },
+            ],
+        }
+
+        post_requests = []
+
+        class FakeResp:
+            def __init__(self, body):
+                self._body = body.encode("utf-8")
+                self.status = 200
+
+            def read(self):
+                return self._body
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        def fake_urlopen(req, timeout=10):
+            url = req.full_url if hasattr(req, "full_url") else str(req)
+            if "action=get_approved_reviews" in url:
+                return FakeResp(json.dumps(mock_approved_payload))
+            body = json.loads(req.data.decode("utf-8"))
+            post_requests.append(body)
+            return FakeResp(json.dumps({"status": "success", "rowIndex": body.get("rowIndex")}))
+
+        patched_schemas = dict(GAME_CSV_SCHEMAS)
+        patched_schemas["this_and_that"] = dict(GAME_CSV_SCHEMAS["this_and_that"])
+        patched_schemas["this_and_that"]["csv_resolver"] = lambda _pnum: tmp_csv
+
+        with patch("scripts.verify_daily_puzzles.GAME_CSV_SCHEMAS", patched_schemas), \
+             patch("scripts.verify_daily_puzzles.load_this_and_that", side_effect=fake_load_tat), \
+             patch("scripts.verify_daily_puzzles.compile_game") as mock_compile, \
+             patch("urllib.request.urlopen", side_effect=fake_urlopen):
+            applied = sync_approved_reviews(recompile=True)
+
+        self.assertEqual(applied, 1)
+        self.assertEqual(mock_compile.call_count, 1)
+        self.assertEqual(len(post_requests), 1)
+        self.assertEqual(post_requests[0]["type"], "mark_review_applied")
+        self.assertEqual(post_requests[0]["rowIndex"], 4)
+        self.assertEqual(post_requests[0]["gameId"], "this_and_that")
+        self.assertEqual(post_requests[0]["puzzleNum"], 1)
+
+        with open(tmp_csv, "r", encoding="utf-8") as f:
+            updated_rows = list(csv.DictReader(f))
+        self.assertEqual(updated_rows[0]["total_answers"], "3")
+        self.assertIn("Ronaldinho", json.loads(updated_rows[0]["answer_names"]))
+
+    def test_sync_approved_reviews_rolls_back_on_failed_revalidation(self):
+        tmpdir = tempfile.mkdtemp(prefix="test_sync_rollback_")
+        self.addCleanup(lambda: shutil.rmtree(tmpdir, ignore_errors=True))
+        tmp_csv = os.path.join(tmpdir, "daily_this_and_that_games.csv")
+
+        fieldnames = [
+            "game_day", "category", "statement_a", "statement_b",
+            "statement_a_es", "statement_b_es", "total_answers", "answer_names", "answer_details"
+        ]
+        initial_row = {
+            "game_day": "1",
+            "category": "club_club",
+            "statement_a": "Played for Barcelona",
+            "statement_b": "Played for Paris Saint-Germain",
+            "statement_a_es": "Jugó en el Barcelona",
+            "statement_b_es": "Jugó en el PSG",
+            "total_answers": "2",
+            "answer_names": json.dumps(["Lionel Messi", "Neymar"]),
+            "answer_details": json.dumps([]),
+        }
+        with open(tmp_csv, "w", encoding="utf-8", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=fieldnames)
+            writer.writeheader()
+            writer.writerow(initial_row)
+
+        def fake_load_tat(pnum):
+            with open(tmp_csv, "r", encoding="utf-8") as f:
+                for r in csv.DictReader(f):
+                    if int(r["game_day"]) == pnum:
+                        names = json.loads(r["answer_names"])
+                        return {
+                            "category": r["category"],
+                            "statement_a": r["statement_a"],
+                            "statement_b": r["statement_b"],
+                            "total_answers": len(names),
+                            "answer_names": names,
+                            "answer_details": [],
+                        }, {}
+            return None, None
+
+        patched_schemas = dict(GAME_CSV_SCHEMAS)
+        patched_schemas["this_and_that"] = dict(GAME_CSV_SCHEMAS["this_and_that"])
+        patched_schemas["this_and_that"]["csv_resolver"] = lambda _pnum: tmp_csv
+
+        with patch("scripts.verify_daily_puzzles.GAME_CSV_SCHEMAS", patched_schemas), \
+             patch("scripts.verify_daily_puzzles.load_this_and_that", side_effect=fake_load_tat):
+            ok, msg = apply_approved_review_to_csv(
+                {
+                    "gameId": "this_and_that",
+                    "puzzleNum": 1,
+                    "field": "answer_names",
+                    "current": "",
+                    "correct": "ZzzCompletelyFakeNonExistentPlayer999",
+                },
+                recompile=False,
+            )
+
+        self.assertFalse(ok)
+        self.assertIn("rolled back", msg.lower())
+        with open(tmp_csv, "r", encoding="utf-8") as f:
+            rows = list(csv.DictReader(f))
+        self.assertEqual(json.loads(rows[0]["answer_names"]), ["Lionel Messi", "Neymar"])
+
 
 if __name__ == "__main__":
     unittest.main()

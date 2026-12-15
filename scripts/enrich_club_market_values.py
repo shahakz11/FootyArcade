@@ -1,23 +1,86 @@
 import os
+import sys
+import csv
 import glob
 import json
 import re
-import unicodedata
-import pandas as pd
+
+try:
+    import pandas as pd
+except ImportError:
+    pd = None
+
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+
+from scripts.alias_utils import (
+    canonicalize_club_key,
+    filter_and_canonicalize_clubs,
+    is_numeric_entity_id,
+    load_aliases_config,
+    make_custom_club_id,
+    normalize_entity_id,
+    normalize_search_text,
+)
+
 
 def normalize_name(name):
     if not name:
         return ""
-    # Strip any (12345) id suffix
     name = re.sub(r'\s*\(\d+\)$', '', str(name)).strip()
-    # Normalize unicode accents
-    norm = unicodedata.normalize('NFKD', name)
-    norm = ''.join(c for c in norm if not unicodedata.combining(c))
-    return norm.lower().strip()
+    return normalize_search_text(name)
+
+
+def _load_local_transfermarkt_club_ids(base_dir):
+    """
+    Collects authoritative Transfermarkt club_ids from tracked local CSVs
+    (daily_destination_games.csv, daily_linem_up_games.csv) so enrichment
+    preserves real numeric club IDs even without Kaggle cache.
+    Returns: dict[canonical_club_key, (int_club_id, preferred_name)]
+    """
+    by_canon = {}
+
+    def _reg(raw_cid, raw_name):
+        cid = normalize_entity_id(raw_cid)
+        name = str(raw_name or "").strip()
+        if not is_numeric_entity_id(cid) or not name:
+            return
+        ckey = canonicalize_club_key(name)
+        if not ckey:
+            return
+        if ckey not in by_canon:
+            by_canon[ckey] = (cid, name)
+
+    # 1. daily_linem_up_games.csv (authoritative top-flight club IDs)
+    lu_path = os.path.join(base_dir, "daily_linem_up_games.csv")
+    if os.path.exists(lu_path):
+        try:
+            with open(lu_path, "r", encoding="utf-8") as f:
+                for row in csv.DictReader(f):
+                    _reg(row.get("home_club_id"), row.get("home_club_name"))
+                    _reg(row.get("away_club_id"), row.get("away_club_name"))
+        except Exception:
+            pass
+
+    # 2. daily_destination_games.csv (from_club_id / to_club_id)
+    dest_path = os.path.join(base_dir, "daily_destination_games.csv")
+    if os.path.exists(dest_path):
+        try:
+            with open(dest_path, "r", encoding="utf-8") as f:
+                for row in csv.DictReader(f):
+                    _reg(row.get("from_club_id"), row.get("from_club_name"))
+                    _reg(row.get("to_club_id"), row.get("to_club_name"))
+        except Exception:
+            pass
+
+    return by_canon
+
 
 def main():
-    base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    base_dir = BASE_DIR
     all_clubs_path = os.path.join(base_dir, 'all_clubs.json')
+    alias_cfg = load_aliases_config(base_dir)
 
     print(f"Loading existing all_clubs.json from {all_clubs_path}...")
     existing_clubs = []
@@ -26,231 +89,220 @@ def main():
             raw_data = json.load(f)
             for item in raw_data:
                 if isinstance(item, dict):
-                    name = item.get('name') or item.get('Name') or ''
+                    name = (item.get('name') or item.get('Name') or '').strip()
                     if name:
-                        existing_clubs.append(name.strip())
+                        existing_clubs.append({
+                            "club_id": normalize_entity_id(item.get("club_id") if item.get("club_id") is not None else item.get("id")),
+                            "name": name,
+                            "market_value": int(item.get("market_value") or item.get("MarketValue") or 0),
+                            "aliases": list(item.get("aliases") or item.get("Aliases") or []),
+                        })
                 elif isinstance(item, str) and item.strip():
-                    existing_clubs.append(item.strip())
+                    existing_clubs.append({
+                        "club_id": None,
+                        "name": item.strip(),
+                        "market_value": 0,
+                        "aliases": [],
+                    })
     print(f"Total raw clubs in all_clubs.json: {len(existing_clubs)}")
 
-    # 1. Ingest davidcariboo datasets
+    # 1. Ingest davidcariboo datasets (aggregated by club_id when Kaggle cache + pandas available)
     dc_dir = os.path.expanduser('~/.cache/kagglehub/datasets/davidcariboo/player-scores/versions')
-    player_files = sorted(glob.glob(dc_dir + '/**/players.csv', recursive=True))
-    transfer_files = sorted(glob.glob(dc_dir + '/**/transfers.csv', recursive=True))
+    player_files = sorted(glob.glob(dc_dir + '/**/players.csv', recursive=True)) if pd is not None else []
+    transfer_files = sorted(glob.glob(dc_dir + '/**/transfers.csv', recursive=True)) if pd is not None else []
 
-    market_val_by_norm = {}
-    market_val_by_exact = {}
+    market_val_by_cid = {}
+    market_val_by_canon = {}
 
-    # Aggregate squad market value from players.csv
     if player_files:
         latest_player_file = player_files[-1]
-        print(f"Aggregating squad valuations from {latest_player_file}...")
+        print(f"Aggregating squad valuations by club_id from {latest_player_file}...")
         df_players = pd.read_csv(latest_player_file, low_memory=False)
         for _, row in df_players.iterrows():
-            c_name = str(row['current_club_name']) if pd.notna(row['current_club_name']) else ''
-            if not c_name or c_name == 'nan':
-                continue
-            val1 = float(row['market_value_in_eur']) if pd.notna(row['market_value_in_eur']) else 0.0
-            val2 = float(row['highest_market_value_in_eur']) if pd.notna(row['highest_market_value_in_eur']) else 0.0
-            # Current market value is prime indicator of active squad value, highest as secondary floor
+            c_name = str(row['current_club_name']) if pd.notna(row.get('current_club_name')) else ''
+            c_id = normalize_entity_id(row.get('current_club_id'))
+            val1 = float(row['market_value_in_eur']) if pd.notna(row.get('market_value_in_eur')) else 0.0
+            val2 = float(row['highest_market_value_in_eur']) if pd.notna(row.get('highest_market_value_in_eur')) else 0.0
             val = val1 if val1 > 0 else (val2 * 0.5)
             if val <= 0:
                 continue
-            
-            norm = normalize_name(c_name)
-            market_val_by_norm[norm] = market_val_by_norm.get(norm, 0) + val
-            market_val_by_exact[c_name] = market_val_by_exact.get(c_name, 0) + val
+            if c_id is not None:
+                market_val_by_cid[c_id] = market_val_by_cid.get(c_id, 0) + val
+            if c_name and c_name != 'nan':
+                ckey = canonicalize_club_key(c_name)
+                if ckey:
+                    market_val_by_canon[ckey] = market_val_by_canon.get(ckey, 0) + val
 
-    # Aggregate transfer spending from transfers.csv as valuation floor
     if transfer_files:
         latest_transfer_file = transfer_files[-1]
-        print(f"Aggregating transfer volumes from {latest_transfer_file}...")
+        print(f"Aggregating transfer volumes by club_id from {latest_transfer_file}...")
         df_transfers = pd.read_csv(latest_transfer_file, low_memory=False)
         df_transfers['transfer_fee'] = pd.to_numeric(df_transfers['transfer_fee'], errors='coerce').fillna(0.0)
         for _, row in df_transfers.iterrows():
             fee = float(row['transfer_fee'])
             if fee <= 0:
                 continue
-            for col in ['from_club_name', 'to_club_name']:
-                c_name = str(row[col]) if pd.notna(row[col]) else ''
-                if not c_name or c_name == 'nan':
-                    continue
-                norm = normalize_name(c_name)
-                # Transfer volume contribution (scaled)
-                contrib = fee * 0.1
-                market_val_by_norm[norm] = market_val_by_norm.get(norm, 0) + contrib
-                market_val_by_exact[c_name] = market_val_by_exact.get(c_name, 0) + contrib
+            contrib = fee * 0.1
+            for id_col, name_col in (('from_club_id', 'from_club_name'), ('to_club_id', 'to_club_name')):
+                c_id = normalize_entity_id(row.get(id_col))
+                c_name = str(row[name_col]) if pd.notna(row.get(name_col)) else ''
+                if c_id is not None:
+                    market_val_by_cid[c_id] = market_val_by_cid.get(c_id, 0) + contrib
+                if c_name and c_name != 'nan':
+                    ckey = canonicalize_club_key(c_name)
+                    if ckey:
+                        market_val_by_canon[ckey] = market_val_by_canon.get(ckey, 0) + contrib
 
-    # 2. Benchmark curated powerhouse & historic world clubs (floors in EUR)
+    # 2. Curated powerhouse & historic world club benchmarks (keyed canonically so variants never split)
     curated_benchmarks = {
-        # Tier 1 Superclubs (€1.2B - €1.5B)
         "Real Madrid": 1500000000,
         "Manchester City": 1450000000,
         "Arsenal": 1400000000,
-        "Arsenal FC": 1400000000,
         "Barcelona": 1350000000,
-        "FC Barcelona": 1350000000,
         "Bayern Munich": 1300000000,
-        "FC Bayern Munich": 1300000000,
         "Paris Saint-Germain": 1300000000,
-        "PSG": 1300000000,
         "Liverpool": 1250000000,
-        "Liverpool FC": 1250000000,
         "Chelsea": 1200000000,
-        "Chelsea FC": 1200000000,
-
-        # Tier 1.5 Global Giants (€700M - €1.1B)
         "Manchester United": 1000000000,
         "Tottenham Hotspur": 850000000,
-        "Tottenham": 850000000,
         "Inter Milan": 800000000,
-        "Inter": 800000000,
-        "Internazionale": 800000000,
-        "FC Internazionale Milano": 800000000,
         "Juventus": 750000000,
-        "Juventus FC": 750000000,
         "Atlético Madrid": 750000000,
-        "Atlético de Madrid": 750000000,
-        "Atletico Madrid": 750000000,
         "Borussia Dortmund": 700000000,
         "AC Milan": 700000000,
-        "Milan": 700000000,
         "Aston Villa": 650000000,
         "Newcastle United": 650000000,
-        "Newcastle": 650000000,
         "Bayer Leverkusen": 650000000,
         "RB Leipzig": 600000000,
         "Sporting CP": 550000000,
-        "Sporting Lisbon": 550000000,
         "Benfica": 550000000,
-        "SL Benfica": 550000000,
         "FC Porto": 500000000,
-        "Porto": 500000000,
         "Ajax": 500000000,
-        "AFC Ajax": 500000000,
         "AS Roma": 500000000,
-        "Roma": 500000000,
         "Napoli": 500000000,
-        "SSC Napoli": 500000000,
         "Lazio": 450000000,
-        "SS Lazio": 450000000,
         "Atalanta": 450000000,
-        "Atalanta BC": 450000000,
         "Olympique Marseille": 450000000,
-        "Marseille": 450000000,
-        "Monaco": 450000000,
         "AS Monaco": 450000000,
         "Olympique Lyon": 400000000,
-        "Lyon": 400000000,
         "Sevilla": 400000000,
-        "Sevilla FC": 400000000,
         "Real Sociedad": 400000000,
         "Real Betis": 400000000,
         "Athletic Bilbao": 400000000,
-        "Athletic Club": 400000000,
         "Villarreal": 400000000,
-        "Villarreal CF": 400000000,
         "Valencia": 400000000,
-        "Valencia CF": 400000000,
         "Fiorentina": 350000000,
-        "ACF Fiorentina": 350000000,
         "West Ham United": 400000000,
-        "West Ham": 400000000,
         "Brighton": 400000000,
-        "Brighton & Hove Albion": 400000000,
         "Brentford": 350000000,
-        "Brentford FC": 350000000,
         "Crystal Palace": 350000000,
         "Fulham": 350000000,
-        "Fulham FC": 350000000,
         "Everton": 350000000,
-        "Everton FC": 350000000,
         "Wolverhampton Wanderers": 350000000,
-        "Wolves": 350000000,
-
-        # Americas & Rest of World Powerhouses
         "Flamengo": 300000000,
         "Palmeiras": 300000000,
         "Boca Juniors": 250000000,
         "River Plate": 250000000,
         "Santos": 200000000,
-        "Sao Paulo": 200000000,
         "São Paulo": 200000000,
         "Corinthians": 200000000,
-        "Gremio": 200000000,
         "Grêmio": 200000000,
         "Internacional": 200000000,
         "Galatasaray": 300000000,
-        "Fenerbahce": 300000000,
         "Fenerbahçe": 300000000,
-        "Besiktas": 250000000,
         "Beşiktaş": 250000000,
         "Celtic": 250000000,
-        "Celtic FC": 250000000,
         "Rangers": 200000000,
-        "Rangers FC": 200000000,
         "Al-Hilal": 300000000,
         "Al-Nassr": 300000000,
         "Al-Ittihad": 250000000,
         "Inter Miami": 250000000,
-        "Inter Miami CF": 250000000,
         "LA Galaxy": 200000000,
     }
 
     for c_name, bench_val in curated_benchmarks.items():
-        norm = normalize_name(c_name)
-        market_val_by_norm[norm] = max(market_val_by_norm.get(norm, 0), bench_val)
-        market_val_by_exact[c_name] = max(market_val_by_exact.get(c_name, 0), bench_val)
+        ckey = canonicalize_club_key(c_name)
+        market_val_by_canon[ckey] = max(market_val_by_canon.get(ckey, 0), bench_val)
 
-    # 3. Enrich existing clubs
-    seen_names = set()
-    enriched_clubs = []
+    # Load authoritative local Transfermarkt club IDs
+    local_club_ids = _load_local_transfermarkt_club_ids(base_dir)
+    print(f"Loaded {len(local_club_ids):,} authoritative local Transfermarkt club IDs.")
 
-    for raw_name in existing_clubs:
-        norm = normalize_name(raw_name)
-        if not norm or norm in seen_names:
-            continue
-        seen_names.add(norm)
-
-        # Match valuation: 1. Exact, 2. Norm, 3. Cleaned suffix (FC, CF, etc.)
-        val = market_val_by_exact.get(raw_name, 0)
-        if val <= 0:
-            val = market_val_by_norm.get(norm, 0)
-        if val <= 0:
-            # Try stripping common club suffixes/prefixes
-            alt_norm = re.sub(r'^(fc|cf|sc|ac|afc|ssc|as|cd|ud|rcd|us)\s+', '', norm)
-            alt_norm = re.sub(r'\s+(fc|cf|sc|ac|afc|ssc|as|cd|ud|rcd|us|de futbol|futbol club)$', '', alt_norm)
-            if alt_norm != norm:
-                val = market_val_by_norm.get(alt_norm, 0)
-
-        enriched_clubs.append({
-            "name": raw_name,
-            "market_value": int(val)
+    # Attach Transfermarkt club_ids and valuations before canonical merging
+    raw_with_ids = []
+    for item in existing_clubs:
+        name = item["name"]
+        ckey = canonicalize_club_key(name)
+        cid = item.get("club_id")
+        if not is_numeric_entity_id(cid) and ckey in local_club_ids:
+            cid = local_club_ids[ckey][0]
+        val = int(item.get("market_value") or 0)
+        if is_numeric_entity_id(cid) and cid in market_val_by_cid:
+            val = max(val, int(market_val_by_cid[cid]))
+        if ckey in market_val_by_canon:
+            val = max(val, int(market_val_by_canon[ckey]))
+        raw_with_ids.append({
+            "club_id": cid,
+            "name": name,
+            "market_value": val,
+            "aliases": item.get("aliases") or [],
         })
 
-    # Also make sure all curated benchmarks are present in the list
+    # Ensure curated benchmarks are present
     for c_name, bench_val in curated_benchmarks.items():
-        norm = normalize_name(c_name)
-        if norm not in seen_names:
-            seen_names.add(norm)
-            enriched_clubs.append({
-                "name": c_name,
-                "market_value": int(bench_val)
-            })
+        ckey = canonicalize_club_key(c_name)
+        cid = local_club_ids[ckey][0] if ckey in local_club_ids else None
+        raw_with_ids.append({
+            "club_id": cid,
+            "name": c_name,
+            "market_value": int(bench_val),
+            "aliases": [],
+        })
+
+    # Ensure all clubs referenced in local Transfermarkt CSVs are present
+    for ckey, (cid, cname) in local_club_ids.items():
+        raw_with_ids.append({
+            "club_id": cid,
+            "name": cname,
+            "market_value": int(market_val_by_cid.get(cid, market_val_by_canon.get(ckey, 0))),
+            "aliases": [],
+        })
+
+    # Merge all club aliases & spelling variants into one canonical record per club_id
+    enriched_clubs = filter_and_canonicalize_clubs(raw_with_ids, alias_cfg, as_objects=True)
+
+    # Guarantee every club has a unique non-null club_id
+    used_ids = set()
+    for c in enriched_clubs:
+        cid = c.get("club_id")
+        if cid is None or str(cid) in used_ids:
+            base_cid = make_custom_club_id(c["name"])
+            cid = base_cid
+            suffix = 2
+            while str(cid) in used_ids:
+                cid = f"{base_cid}-{suffix}"
+                suffix += 1
+            c["club_id"] = cid
+        used_ids.add(str(cid))
+        # Omit empty aliases list to keep JSON compact
+        if not c.get("aliases"):
+            c.pop("aliases", None)
 
     # Sort descending by market_value, then alphabetical by name
-    enriched_clubs.sort(key=lambda x: (-x['market_value'], x['name'].lower()))
+    enriched_clubs.sort(key=lambda x: (-x['market_value'], x['name'].lower(), str(x['club_id'])))
 
-    print(f"Writing {len(enriched_clubs)} enriched clubs to {all_clubs_path}...")
+    tm_count = sum(1 for c in enriched_clubs if is_numeric_entity_id(c['club_id']))
+    print(f"Writing {len(enriched_clubs)} enriched clubs ({tm_count:,} numeric Transfermarkt IDs, {len(enriched_clubs) - tm_count:,} custom IDs) to {all_clubs_path}...")
     with open(all_clubs_path, 'w', encoding='utf-8') as f:
         json.dump(enriched_clubs, f, ensure_ascii=False, indent=2)
 
     top_10 = enriched_clubs[:10]
     print("\nTop 10 Enriched Clubs by Market Value:")
     for i, c in enumerate(top_10, 1):
-        print(f"  {i}. {c['name']} - €{c['market_value']:,}")
+        print(f"  {i}. [{c['club_id']}] {c['name']} - €{c['market_value']:,}")
 
     print("\nEnrichment complete successfully!")
+
 
 if __name__ == "__main__":
     main()

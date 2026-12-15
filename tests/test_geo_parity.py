@@ -344,9 +344,13 @@ class TestGeoParity(unittest.TestCase):
                 if "loan" in (row.get("transfer_type") or "").lower():
                     has_loan = True
 
-        self.assertTrue(
-            has_under_1m or has_loan,
-            "Expected daily_destination_games.csv to include sub-€1M transfers or loan rows",
+        self.assertFalse(
+            has_under_1m,
+            "Expected daily_destination_games.csv to exclude sub-€1M transfers",
+        )
+        self.assertFalse(
+            has_loan,
+            "Expected daily_destination_games.csv to exclude loan rows",
         )
 
         with open(os.path.join(ROOT_DIR, "data", "seo_metadata.json"), "r", encoding="utf-8") as f:

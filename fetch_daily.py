@@ -38,7 +38,16 @@ from scripts.alias_utils import (
     get_club_alias_map,
     filter_and_canonicalize_clubs,
     filter_and_canonicalize_players,
-    clean_career_transfers
+    clean_career_transfers,
+    canonicalize_club_key,
+    canonicalize_country,
+    make_custom_club_id,
+    make_custom_player_id,
+)
+from scripts.name_normalization import (
+    normalize_player_name,
+    dedupe_canonical_names,
+    dedupe_canonical_records,
 )
 from scripts import build_geo_surfaces
 
@@ -1348,34 +1357,14 @@ def get_processed_all_players():
     return _CACHED_PROCESSED_PLAYERS
 
 
-_SPECIAL_LATIN_TRANS = str.maketrans({
-    "ð": "d", "Ð": "d",
-    "þ": "th", "Þ": "th",
-    "ø": "o", "Ø": "o",
-    "ł": "l", "Ł": "l",
-    "đ": "d", "Đ": "d",
-    "æ": "ae", "Æ": "ae",
-    "œ": "oe", "Œ": "oe",
-    "ß": "ss",
-    "ı": "i", "İ": "i",
-})
-
-
 def normalize_catalog_str(value):
     """Mirrors FootyUI.normalizeStr in games/footy-ui.js for exact shard/query parity."""
     if not value:
         return ""
-    s = str(value)
-    s = re.sub(r"[\u200b-\u200f\u202a-\u202e\ufeff]", "", s)
-    s = s.translate(_SPECIAL_LATIN_TRANS)
-    s = unicodedata.normalize("NFD", s)
-    s = "".join(ch for ch in s if not unicodedata.combining(ch))
-    s = s.lower()
+    s = normalize_player_name(value)
     s = re.sub(r"\s*\(\s*all\s*\)$", "", s, flags=re.IGNORECASE)
     s = re.sub(r"\s+all$", "", s, flags=re.IGNORECASE)
-    s = re.sub(r"[-._']", " ", s)
-    s = re.sub(r"\s+", " ", s).strip()
-    return s
+    return s.strip()
 
 
 def _bucket_prefix(prefix):
@@ -1405,10 +1394,17 @@ def _player_to_tuple(p):
     nat = p.get("Nationality", "") or ""
     pos = p.get("Position", "") or ""
     mv = int(p.get("MarketValue") or 0)
+    pid = p.get("player_id")
+    default_custom = make_custom_player_id(name, nat, pos)
+    is_default_custom = (pid is None or pid == "" or pid == default_custom)
     aliases = p.get("Aliases") or []
+    if is_default_custom:
+        if aliases:
+            return [name, nat, pos, mv, aliases]
+        return [name, nat, pos, mv]
     if aliases:
-        return [name, nat, pos, mv, aliases]
-    return [name, nat, pos, mv]
+        return [name, nat, pos, mv, pid, aliases]
+    return [name, nat, pos, mv, pid]
 
 
 def _club_to_tuple(c):
@@ -1416,10 +1412,240 @@ def _club_to_tuple(c):
         return [c, 0]
     name = c.get("name", "")
     mv = int(c.get("market_value") or 0)
+    cid = c.get("club_id")
+    default_custom = make_custom_club_id(name)
+    is_default_custom = (cid is None or cid == "" or cid == default_custom)
     aliases = c.get("aliases") or []
+    if is_default_custom:
+        if aliases:
+            return [name, mv, aliases]
+        return [name, mv]
     if aliases:
-        return [name, mv, aliases]
-    return [name, mv]
+        return [name, mv, cid, aliases]
+    return [name, mv, cid]
+
+
+_CACHED_CLUB_INDEX = None
+_CACHED_PLAYER_INDEX = None
+
+
+def _get_club_catalog_index():
+    """Returns lookup maps from normalized name / canonical club key -> processed club dict."""
+    global _CACHED_CLUB_INDEX
+    if _CACHED_CLUB_INDEX is not None:
+        return _CACHED_CLUB_INDEX
+    clubs = json.loads(get_processed_all_clubs())
+    by_norm = {}
+    by_canon = {}
+    for c in clubs:
+        if not isinstance(c, dict):
+            continue
+        nm = c.get("name", "")
+        if not nm:
+            continue
+        n = normalize_catalog_str(nm)
+        if n and n not in by_norm:
+            by_norm[n] = c
+        ck = canonicalize_club_key(nm)
+        if ck and ck not in by_canon:
+            by_canon[ck] = c
+        for a in (c.get("aliases") or []):
+            na = normalize_catalog_str(a)
+            if na and na not in by_norm:
+                by_norm[na] = c
+            cka = canonicalize_club_key(a)
+            if cka and cka not in by_canon:
+                by_canon[cka] = c
+    _CACHED_CLUB_INDEX = (by_norm, by_canon)
+    return _CACHED_CLUB_INDEX
+
+
+def _resolve_catalog_club(raw_club_name):
+    """Resolves a raw club name to its canonical (display_name, club_id) from the exported club catalog."""
+    if not raw_club_name:
+        return "", None
+    by_norm, by_canon = _get_club_catalog_index()
+    n = normalize_catalog_str(raw_club_name)
+    hit = by_norm.get(n)
+    if not hit:
+        ck = canonicalize_club_key(raw_club_name)
+        hit = by_canon.get(ck)
+    if hit:
+        return hit.get("name", raw_club_name), hit.get("club_id")
+    return raw_club_name, make_custom_club_id(raw_club_name)
+
+
+def _get_player_catalog_index():
+    """Returns lookup maps from (norm_name, norm_nat) and norm_name -> list of processed player dicts."""
+    global _CACHED_PLAYER_INDEX
+    if _CACHED_PLAYER_INDEX is not None:
+        return _CACHED_PLAYER_INDEX
+    players = json.loads(get_processed_all_players())
+    by_name_nat = {}
+    by_name = {}
+    by_id = {}
+    for p in players:
+        if not isinstance(p, dict):
+            continue
+        pid = p.get("player_id")
+        if pid is not None:
+            by_id[str(pid)] = p
+        nat_norm = normalize_catalog_str(canonicalize_country(p.get("Nationality", "")))
+        names = [p.get("Name", "")] + list(p.get("Aliases") or [])
+        for nm in names:
+            nn = normalize_catalog_str(nm)
+            if not nn:
+                continue
+            by_name.setdefault(nn, []).append(p)
+            if nat_norm:
+                by_name_nat.setdefault((nn, nat_norm), []).append(p)
+    _CACHED_PLAYER_INDEX = (by_name_nat, by_name, by_id)
+    return _CACHED_PLAYER_INDEX
+
+
+def _resolve_catalog_player_ids(player_name, nationality=""):
+    """Resolves a player name (with optional nationality) to matching canonical player_id(s)."""
+    if not player_name:
+        return []
+    by_name_nat, by_name, _ = _get_player_catalog_index()
+    nn = normalize_catalog_str(player_name)
+    if not nn:
+        return []
+    if nationality:
+        nat_norm = normalize_catalog_str(canonicalize_country(nationality))
+        hits = by_name_nat.get((nn, nat_norm))
+        if hits:
+            return [h["player_id"] for h in hits if h.get("player_id") is not None]
+    hits = by_name.get(nn) or []
+    return [h["player_id"] for h in hits if h.get("player_id") is not None]
+
+
+def verify_puzzle_entity_integrity(root_dir=ROOT_DIR):
+    """
+    Compile-time entity integrity check verifying that 100% of puzzle answers
+    across all 10 game modes resolve to an exported catalog player_id or club_id.
+    Returns a dict summary with per-game counts and any unresolved entities.
+    """
+    _, by_player_name, by_player_id = _get_player_catalog_index()
+    by_club_norm, by_club_canon = _get_club_catalog_index()
+
+    def _has_player(name, pid=None):
+        if pid is not None and str(pid) in by_player_id:
+            return True
+        nn = normalize_catalog_str(name)
+        return bool(nn and nn in by_player_name)
+
+    def _has_club(name):
+        n = normalize_catalog_str(name)
+        if n in by_club_norm:
+            return True
+        ck = canonicalize_club_key(name)
+        return bool(ck and ck in by_club_canon)
+
+    unresolved = {}
+
+    def _record(game_key, entity):
+        unresolved.setdefault(game_key, set()).add(entity)
+
+    def _csv_path(name):
+        return os.path.join(root_dir, name)
+
+    # 1. top_transfers (club) + club_connect
+    p = _csv_path("daily_transfer_games.csv")
+    if os.path.exists(p):
+        with open(p, "r", encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                if r.get("player_name") and not _has_player(r["player_name"]):
+                    _record("top_transfers_club", r["player_name"])
+                if r.get("selected_club") and not _has_club(r["selected_club"]):
+                    _record("club_connect", r["selected_club"])
+
+    # 2. top_transfers (nationality)
+    p = _csv_path("daily_nationality_transfer_games.csv")
+    if os.path.exists(p):
+        with open(p, "r", encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                if r.get("player_name") and not _has_player(r["player_name"]):
+                    _record("top_transfers_nationality", r["player_name"])
+
+    # 3. transfer_destination
+    p = _csv_path("daily_destination_games.csv")
+    if os.path.exists(p):
+        with open(p, "r", encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                for col in ("from_club_name", "to_club_name"):
+                    if r.get(col) and not _has_club(r[col]):
+                        _record("transfer_destination", r[col])
+
+    # 4. top_scorers
+    p = _csv_path("daily_scorers_games.csv")
+    if os.path.exists(p):
+        with open(p, "r", encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                if r.get("player_name") and not _has_player(r["player_name"]):
+                    _record("top_scorers", r["player_name"])
+
+    # 5. player_chain
+    p = _csv_path("daily_player_chain_games.csv")
+    if os.path.exists(p):
+        with open(p, "r", encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                if r.get("target_player") and not _has_player(r["target_player"]):
+                    _record("player_chain", r["target_player"])
+                for vp in json.loads(r.get("valid_players") or "[]"):
+                    if vp and not _has_player(vp):
+                        _record("player_chain", vp)
+
+    # 6. passport_fc
+    p = _csv_path("daily_passport_fc_games.csv")
+    if os.path.exists(p):
+        with open(p, "r", encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                for vp in json.loads(r.get("valid_players") or "[]"):
+                    if vp and not _has_player(vp):
+                        _record("passport_fc", vp)
+
+    # 7. played_with
+    p = _csv_path("daily_played_with_games.csv")
+    if os.path.exists(p):
+        with open(p, "r", encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                if r.get("mystery_player") and not _has_player(r["mystery_player"], r.get("mystery_id")):
+                    _record("played_with", r["mystery_player"])
+
+    # 8. anyone_but
+    p = _csv_path("daily_anyone_but_games.csv")
+    if os.path.exists(p):
+        with open(p, "r", encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                if r.get("excluded_player") and not _has_player(r["excluded_player"], r.get("excluded_player_id")):
+                    _record("anyone_but", r["excluded_player"])
+                for ans in json.loads(r.get("answers") or "[]"):
+                    if ans and not _has_player(ans):
+                        _record("anyone_but", ans)
+
+    # 9. this_and_that
+    p = _csv_path("daily_this_and_that_games.csv")
+    if os.path.exists(p):
+        with open(p, "r", encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                for ans in json.loads(r.get("answer_names") or "[]"):
+                    if ans and not _has_player(ans):
+                        _record("this_and_that", ans)
+
+    # 10. linem_up
+    p = _csv_path("daily_linem_up_games.csv")
+    if os.path.exists(p):
+        with open(p, "r", encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                for side in ("home_lineup", "away_lineup"):
+                    for lp in json.loads(r.get(side) or "[]"):
+                        if lp.get("is_hidden"):
+                            nm = lp.get("player_name") or lp.get("autocomplete_name") or ""
+                            if nm and not _has_player(nm, lp.get("player_id")):
+                                _record("linem_up", f"{nm} (id={lp.get('player_id')})")
+
+    return {k: sorted(v) for k, v in unresolved.items()}
 
 
 def _write_catalog_shards(entity_dir, items, tuple_fn, text_fn, sort_key_fn):
@@ -1682,7 +1908,8 @@ def load_club_connect(puzzle_num):
     # Sort ascending by fee → cheapest (most obscure) signing revealed first
     all_rows.sort(key=lambda r: float(r.get("transfer_fee", 0) or 0))
 
-    club = all_rows[0].get("selected_club", "")
+    raw_club = all_rows[0].get("selected_club", "")
+    canon_club, club_id = _resolve_catalog_club(raw_club)
     players = [{
         "player_name":    r.get("player_name", ""),
         "from_club_name": r.get("from_club_name", ""),
@@ -1690,8 +1917,14 @@ def load_club_connect(puzzle_num):
         "transfer_date":  r.get("transfer_date", ""),
     } for r in all_rows[:5]]
 
-    game_data = {"club": club, "players": players}
-    sorted_clubs = sorted(answer_clubs - {""})
+    game_data = {"club": canon_club, "club_id": club_id, "players": players}
+    canon_answer_clubs = {}
+    for c in (answer_clubs - {""}):
+        c_name, c_id = _resolve_catalog_club(c)
+        key = str(c_id) if c_id is not None else c_name.lower()
+        if key not in canon_answer_clubs:
+            canon_answer_clubs[key] = {"club_id": c_id, "name": c_name}
+    sorted_clubs = sorted(canon_answer_clubs.values(), key=lambda x: x["name"].lower())
     extra = {
         "ANSWER_CLUBS": json.dumps(sorted_clubs, ensure_ascii=False),
     }
@@ -1727,13 +1960,14 @@ def load_player_chain(puzzle_num):
     }
 
     for r in rows:
+        valid_players = _dedupe_canonical_names(json.loads(r.get("valid_players", "[]")))
         game_data["steps"].append({
             "step_number":        int(r.get("step_number", 1)),
             "new_constraint":     r.get("new_constraint", ""),
             "club":               r.get("club", ""),
             "active_constraints": json.loads(r.get("active_constraints", "[]")),
             "active_clubs":       json.loads(r.get("active_clubs", "[]")),
-            "valid_players":      json.loads(r.get("valid_players", "[]")),
+            "valid_players":      valid_players,
         })
 
     extra = {}
@@ -1743,22 +1977,7 @@ def load_player_chain(puzzle_num):
 def _dedupe_canonical_names(names):
     if not isinstance(names, list):
         return []
-    seen = {}
-    for name in names:
-        if not name or not isinstance(name, str):
-            continue
-        clean_name = re.sub(r'[\u200b-\u200f\u202a-\u202e\ufeff]', '', name).strip()
-        s = clean_name.replace('ð', 'd').replace('Ð', 'D').replace('þ', 'th').replace('Þ', 'Th')
-        s = s.replace('ø', 'o').replace('Ø', 'O').replace('ł', 'l').replace('Ł', 'L')
-        s = s.replace('đ', 'd').replace('Đ', 'D').replace('æ', 'ae').replace('Æ', 'Ae')
-        s = s.replace('œ', 'oe').replace('Œ', 'Oe').replace('ß', 'ss')
-        norm = ''.join(c for c in unicodedata.normalize('NFD', s) if unicodedata.category(c) != 'Mn').strip().lower()
-        if norm not in seen:
-            seen[norm] = clean_name
-        else:
-            if clean_name != norm and seen[norm] == norm:
-                seen[norm] = clean_name
-    return list(seen.values())
+    return dedupe_canonical_names(names)
 
 
 def load_passport_fc(puzzle_num):
@@ -1791,13 +2010,22 @@ def load_passport_fc(puzzle_num):
         v_players = _dedupe_canonical_names(json.loads(r.get("valid_players", "[]")))
         s_players = _dedupe_canonical_names(json.loads(r.get("sample_players", "[]")))
         p_size = len(v_players) if v_players else int(r.get("pool_size", 0))
+        step_nat = r.get("nationality", "")
+        v_player_ids = []
+        seen_vpids = set()
+        for vp in v_players:
+            for pid in _resolve_catalog_player_ids(vp, step_nat):
+                if str(pid) not in seen_vpids:
+                    seen_vpids.add(str(pid))
+                    v_player_ids.append(pid)
         game_data["steps"].append({
-            "step_number":    int(r.get("step_number", 1)),
-            "difficulty":     r.get("difficulty", ""),
-            "nationality":    r.get("nationality", ""),
-            "pool_size":      p_size,
-            "sample_players": s_players,
-            "valid_players":  v_players,
+            "step_number":      int(r.get("step_number", 1)),
+            "difficulty":       r.get("difficulty", ""),
+            "nationality":      step_nat,
+            "pool_size":        p_size,
+            "sample_players":   s_players,
+            "valid_players":    v_players,
+            "valid_player_ids": v_player_ids,
         })
 
     extra = {}
@@ -1876,11 +2104,11 @@ def load_anyone_but(puzzle_num):
     }
 
     for r in rows:
-        answers = json.loads(r.get("answers", "[]"))
+        answers = _dedupe_canonical_names(json.loads(r.get("answers", "[]")))
         game_data["tables"].append({
             "table_number": int(r.get("table_number", 1)),
             "label": r.get("table_label", ""),
-            "answer_count": int(r.get("answer_count", len(answers))),
+            "answer_count": len(answers),
             "answers": answers
         })
 
@@ -1908,7 +2136,8 @@ def load_this_and_that(puzzle_num):
 
     raw_names = json.loads(row.get("answer_names", "[]"))
     answer_names = _dedupe_canonical_names(raw_names)
-    answer_details = json.loads(row.get("answer_details", "[]"))
+    raw_details = json.loads(row.get("answer_details", "[]"))
+    answer_details = dedupe_canonical_records(raw_details, name_key="name")
 
     game_data = {
         "category": row.get("category", "club_club"),
@@ -2466,6 +2695,11 @@ def main():
 
     # Export standalone player and club libraries
     export_static_libraries()
+    unresolved_entities = verify_puzzle_entity_integrity(ROOT_DIR)
+    if unresolved_entities:
+        print(f"  ⚠️ Entity integrity warnings: {unresolved_entities}")
+    else:
+        print("  ✓ Entity integrity check passed: 100% of puzzle answers resolve to exported catalog IDs")
 
     for game_cfg in games:
         gid = game_cfg["id"]

@@ -13,15 +13,25 @@ import json
 import csv
 from collections import defaultdict
 from datetime import datetime
+
 try:
     import pandas as pd
 except ImportError:
     pd = None
+
 try:
     from player_chain_ml import build_recognizability_index, find_best_chain_for_player
 except ImportError:
     build_recognizability_index = None
     find_best_chain_for_player = None
+
+from scripts.name_normalization import (
+    strip_invisible_chars,
+    normalize_player_name,
+    prefer_canonical_display_name,
+    dedupe_canonical_names,
+)
+from scripts.alias_utils import canonicalize_country
 from scripts.nationality_utils import normalize_nationality
 
 # Patterns to strip youth, reserves, corporate prefixes/suffixes from club names
@@ -293,6 +303,317 @@ def clean_club_name(val):
     return cleaned if cleaned else val
 
 
+MANUAL_LEGENDS = {
+    'Roberto Baggio': {
+        'nationality': 'Italy',
+        'position': 'Attack - Second Striker',
+        'clubs': {'Vicenza', 'Fiorentina', 'Juventus', 'AC Milan', 'Bologna', 'Inter', 'Brescia'}
+    },
+    'Andrea Pirlo': {
+        'nationality': 'Italy',
+        'position': 'Midfield',
+        'clubs': {'Brescia', 'Inter', 'Reggina', 'AC Milan', 'Juventus', 'New York City'}
+    },
+    'Zlatan Ibrahimović': {
+        'nationality': 'Sweden',
+        'position': 'Attack',
+        'clubs': {'Malmö FF', 'Ajax', 'Juventus', 'Inter', 'Barcelona', 'AC Milan', 'Paris Saint-Germain', 'Manchester United', 'LA Galaxy'}
+    },
+    'Cristiano Ronaldo': {
+        'nationality': 'Portugal',
+        'position': 'Attack',
+        'clubs': {'Sporting CP', 'Manchester United', 'Real Madrid', 'Juventus', 'Al-Nassr'}
+    },
+    'Lionel Messi': {
+        'nationality': 'Argentina',
+        'position': 'Attack',
+        'clubs': {'Barcelona', 'Paris Saint-Germain', 'Inter Miami'}
+    },
+    'Álvaro Morata': {
+        'nationality': 'Spain',
+        'position': 'Attack',
+        'clubs': {'Real Madrid', 'Juventus', 'Chelsea', 'Atletico Madrid', 'AC Milan'}
+    },
+    'Alexis Sánchez': {
+        'nationality': 'Chile',
+        'position': 'Attack',
+        'clubs': {'Cobreloa', 'Udinese', 'Colo-Colo', 'River Plate', 'Barcelona', 'Arsenal', 'Manchester United', 'Inter', 'Marseille'}
+    },
+    'Cesc Fàbregas': {
+        'nationality': 'Spain',
+        'position': 'Midfield',
+        'clubs': {'Arsenal', 'Barcelona', 'Chelsea', 'Monaco', 'Como'}
+    },
+    'Angel Di Maria': {
+        'nationality': 'Argentina',
+        'position': 'Attack',
+        'clubs': {'Rosario Central', 'Benfica', 'Real Madrid', 'Manchester United', 'Paris Saint-Germain', 'Juventus'}
+    },
+    'Romelu Lukaku': {
+        'nationality': 'Belgium',
+        'position': 'Attack',
+        'clubs': {'Anderlecht', 'Chelsea', 'West Bromwich Albion', 'Everton', 'Manchester United', 'Inter', 'Roma', 'Napoli'}
+    },
+    'Pierre-Emerick Aubameyang': {
+        'nationality': 'Gabon',
+        'position': 'Attack',
+        'clubs': {'AC Milan', 'Dijon', 'Lille', 'Monaco', 'Saint-Étienne', 'Borussia Dortmund', 'Arsenal', 'Barcelona', 'Chelsea', 'Marseille', 'Al-Qadsiah'}
+    },
+    'Thiago Silva': {
+        'nationality': 'Brazil',
+        'position': 'Defender',
+        'clubs': {'Fluminense', 'AC Milan', 'Paris Saint-Germain', 'Chelsea'}
+    },
+    'Luis Figo': {
+        'nationality': 'Portugal',
+        'position': 'Attack',
+        'clubs': {'Sporting CP', 'Barcelona', 'Real Madrid', 'Inter'}
+    },
+    'Nicolas Anelka': {
+        'nationality': 'France',
+        'position': 'Attack',
+        'clubs': {'Paris Saint-Germain', 'Arsenal', 'Real Madrid', 'Liverpool', 'Manchester City', 'Fenerbahce', 'Bolton Wanderers', 'Chelsea', 'Juventus'}
+    },
+    'Michael Owen': {
+        'nationality': 'England',
+        'position': 'Attack',
+        'clubs': {'Liverpool', 'Real Madrid', 'Newcastle United', 'Manchester United', 'Stoke City'}
+    },
+    'Clarence Seedorf': {
+        'nationality': 'Netherlands',
+        'position': 'Midfield',
+        'clubs': {'Ajax', 'Sampdoria', 'Real Madrid', 'Inter', 'AC Milan', 'Botafogo'}
+    },
+    'Ronaldo': {
+        'nationality': 'Brazil',
+        'position': 'Attack - Centre-Forward',
+        'clubs': {'Cruzeiro', 'PSV Eindhoven', 'Barcelona', 'Inter', 'Real Madrid', 'AC Milan', 'Corinthians'}
+    },
+    'David Beckham': {
+        'nationality': 'England',
+        'position': 'Midfield',
+        'clubs': {'Manchester United', 'Preston', 'Real Madrid', 'LA Galaxy', 'AC Milan', 'Paris Saint-Germain'}
+    },
+    'Thierry Henry': {
+        'nationality': 'France',
+        'position': 'Attack',
+        'clubs': {'Monaco', 'Juventus', 'Arsenal', 'Barcelona', 'New York Red Bulls'}
+    },
+    'Gianluigi Buffon': {
+        'nationality': 'Italy',
+        'position': 'Goalkeeper',
+        'clubs': {'Parma', 'Juventus', 'Paris Saint-Germain'}
+    },
+    'Xabi Alonso': {
+        'nationality': 'Spain',
+        'position': 'Midfield',
+        'clubs': {'Real Sociedad', 'Eibar', 'Liverpool', 'Real Madrid', 'Bayern Munich'}
+    },
+    'Mesut Özil': {
+        'nationality': 'Germany',
+        'position': 'Midfield',
+        'clubs': {'Schalke', 'Werder Bremen', 'Real Madrid', 'Arsenal', 'Fenerbahce', 'Basaksehir'}
+    },
+    'Dani Alves': {
+        'nationality': 'Brazil',
+        'position': 'Defender',
+        'clubs': {'Bahia', 'Sevilla', 'Barcelona', 'Juventus', 'Paris Saint-Germain', 'São Paulo'}
+    },
+    'James Rodríguez': {
+        'nationality': 'Colombia',
+        'position': 'Attack',
+        'clubs': {'Envigado', 'Banfield', 'Porto', 'Monaco', 'Real Madrid', 'Bayern Munich', 'Everton', 'Al-Rayyan', 'Olympiacos', 'São Paulo', 'Rayo Vallecano'}
+    },
+    'Memphis Depay': {
+        'nationality': 'Netherlands',
+        'position': 'Attack',
+        'clubs': {'PSV Eindhoven', 'Manchester United', 'Lyon', 'Barcelona', 'Atletico Madrid', 'Corinthians'}
+    },
+    'Henrikh Mkhitaryan': {
+        'nationality': 'Armenia',
+        'position': 'Midfield',
+        'clubs': {'Pyunik', 'Metalurh Donetsk', 'Shakhtar Donetsk', 'Borussia Dortmund', 'Manchester United', 'Arsenal', 'Roma', 'Inter'}
+    },
+    'Christian Pulisic': {
+        'nationality': 'United States',
+        'position': 'Attack',
+        'clubs': {'Borussia Dortmund', 'Chelsea', 'AC Milan'}
+    },
+    'Karim Benzema': {
+        'nationality': 'France',
+        'position': 'Attack',
+        'clubs': {'Lyon', 'Real Madrid', 'Al-Ittihad'}
+    },
+    'Robert Lewandowski': {
+        'nationality': 'Poland',
+        'position': 'Attack',
+        'clubs': {'Znicz Pruszkow', 'Lech Poznan', 'Borussia Dortmund', 'Bayern Munich', 'Barcelona'}
+    },
+    'Erling Haaland': {
+        'nationality': 'Norway',
+        'position': 'Attack',
+        'clubs': {'Bryne', 'Molde', 'Red Bull Salzburg', 'Borussia Dortmund', 'Manchester City'}
+    },
+    'Jude Bellingham': {
+        'nationality': 'England',
+        'position': 'Midfield',
+        'clubs': {'Birmingham City', 'Borussia Dortmund', 'Real Madrid'}
+    },
+    'Eden Hazard': {
+        'nationality': 'Belgium',
+        'position': 'Attack',
+        'clubs': {'Lille', 'Chelsea', 'Real Madrid'}
+    },
+    'Kevin De Bruyne': {
+        'nationality': 'Belgium',
+        'position': 'Midfield',
+        'clubs': {'Genk', 'Chelsea', 'Werder Bremen', 'Wolfsburg', 'Manchester City'}
+    },
+    'Mohamed Salah': {
+        'nationality': 'Egypt',
+        'position': 'Attack',
+        'clubs': {'El Mokawloon', 'Basel', 'Chelsea', 'Fiorentina', 'Roma', 'Liverpool'}
+    },
+    'Sadio Mané': {
+        'nationality': 'Senegal',
+        'position': 'Attack',
+        'clubs': {'Metz', 'Red Bull Salzburg', 'Southampton', 'Liverpool', 'Bayern Munich', 'Al-Nassr'}
+    },
+    'Gareth Bale': {
+        'nationality': 'Wales',
+        'position': 'Attack',
+        'clubs': {'Southampton', 'Tottenham Hotspur', 'Real Madrid', 'Los Angeles FC'}
+    },
+    'Luka Modrić': {
+        'nationality': 'Croatia',
+        'position': 'Midfield',
+        'clubs': {'Dinamo Zagreb', 'Zrinjski Mostar', 'Inter Zapresic', 'Tottenham Hotspur', 'Real Madrid'}
+    },
+    'Toni Kroos': {
+        'nationality': 'Germany',
+        'position': 'Midfield',
+        'clubs': {'Bayern Munich', 'Bayer Leverkusen', 'Real Madrid'}
+    },
+    'Gonzalo Higuaín': {
+        'nationality': 'Argentina',
+        'position': 'Attack',
+        'clubs': {'River Plate', 'Real Madrid', 'Napoli', 'Juventus', 'AC Milan', 'Chelsea', 'Inter Miami'}
+    },
+}
+
+
+def reconcile_legend_records(
+    records,
+    entity_name,
+    entity_clubs,
+    entity_nationality,
+    club_to_entities,
+    player_metadata,
+    club_cleaner=clean_club_name,
+    overwrite_metadata=False,
+):
+    """
+    Reconciles string-keyed legend records (manual_legends / historical_careers.json)
+    against existing numeric Transfermarkt entity IDs before creating synthetic `legend_*` keys.
+
+    Matches a legend record to an existing numeric Transfermarkt entity when:
+      - normalized name matches (`normalize_player_name`), AND
+      - either canonical nationality matches OR cleaned club sets overlap.
+
+    When multiple numeric homonym candidates exist (e.g. Pedro, Thiago Silva, Ronaldo),
+    ranks candidates to pick the best match by (nationality + club overlap, club overlap,
+    nationality match, lowest numeric ID) while leaving distinct homonyms untouched.
+
+    Falls back to a unified synthetic `legend_<norm_slug>` key only when no numeric
+    Transfermarkt entity matches both the normalized name and the nationality/club guard.
+    """
+    numeric_by_norm = defaultdict(list)
+    for eid, disp in entity_name.items():
+        if isinstance(eid, int):
+            norm = normalize_player_name(disp)
+            if norm:
+                numeric_by_norm[norm].append(eid)
+
+    matched_numeric = 0
+    created_synthetic = 0
+
+    for raw_name, data in records.items():
+        clean_name = strip_invisible_chars(raw_name)
+        norm_name = normalize_player_name(clean_name)
+        if not norm_name:
+            continue
+
+        raw_nat = (data.get('nationality') or '').strip()
+        canon_nat = normalize_nationality(raw_nat)
+        raw_pos = (data.get('position') or '').strip()
+
+        cleaned_clubs = set()
+        for raw_c in data.get('clubs', []):
+            c = club_cleaner(raw_c) if club_cleaner else raw_c
+            if c:
+                cleaned_clubs.add(c)
+
+        best_eid = None
+        best_score = None
+        for cid in numeric_by_norm.get(norm_name, []):
+            c_clubs = entity_clubs.get(cid, set())
+            c_nat_raw = entity_nationality.get(cid) or ''
+            c_nat = canonicalize_country(c_nat_raw)
+
+            club_overlap = len(cleaned_clubs & c_clubs)
+            nat_match = bool(canon_nat) and (
+                canon_nat == c_nat
+                or any(canonicalize_country(tok) == canon_nat for tok in c_clubs)
+            )
+
+            if not (club_overlap > 0 or nat_match):
+                continue
+
+            nat_compatible = nat_match or not c_nat or not canon_nat
+            score = (
+                1 if (nat_match and club_overlap > 0) else 0,
+                club_overlap if nat_compatible else 0,
+                1 if nat_match else 0,
+                club_overlap,
+                -cid,
+            )
+            if best_score is None or score > best_score:
+                best_score = score
+                best_eid = cid
+
+        if best_eid is not None:
+            target_eid = best_eid
+            matched_numeric += 1
+        else:
+            target_eid = f"legend_{norm_name.replace(' ', '_')}"
+            created_synthetic += 1
+
+        prev_name = entity_name.get(target_eid, '')
+        best_display = prefer_canonical_display_name(prev_name, clean_name)
+        entity_name[target_eid] = best_display
+
+        if best_display not in player_metadata:
+            player_metadata[best_display] = {
+                'name': best_display,
+                'nationality': canon_nat,
+                'position': raw_pos,
+            }
+        else:
+            if canon_nat and (overwrite_metadata or not player_metadata[best_display].get('nationality')):
+                player_metadata[best_display]['nationality'] = canon_nat
+            if raw_pos and (overwrite_metadata or not player_metadata[best_display].get('position')):
+                player_metadata[best_display]['position'] = raw_pos
+
+        if canon_nat and target_eid not in entity_nationality:
+            entity_nationality[target_eid] = canon_nat
+
+        for c in cleaned_clubs:
+            entity_clubs[target_eid].add(c)
+            club_to_entities[c].add(target_eid)
+
+    return matched_numeric, created_synthetic
+
+
 def build_player_career_database():
     """
     Combines Davidcariboo and Salimt datasets with all_players.json
@@ -475,254 +796,34 @@ def build_player_career_database():
                     entity_clubs[pid].add(c2)
                     club_to_entities[c2].add(pid)
 
-    # 3. Manual legendary career enrichments (for historical legends)
-    manual_legends = {
-        'Roberto Baggio': {
-            'nationality': 'Italy',
-            'position': 'Attack - Second Striker',
-            'clubs': {'Vicenza', 'Fiorentina', 'Juventus', 'AC Milan', 'Bologna', 'Inter', 'Brescia'}
-        },
-        'Andrea Pirlo': {
-            'nationality': 'Italy',
-            'position': 'Midfield',
-            'clubs': {'Brescia', 'Inter', 'Reggina', 'AC Milan', 'Juventus', 'New York City'}
-        },
-        'Zlatan Ibrahimović': {
-            'nationality': 'Sweden',
-            'position': 'Attack',
-            'clubs': {'Malmö FF', 'Ajax', 'Juventus', 'Inter', 'Barcelona', 'AC Milan', 'Paris Saint-Germain', 'Manchester United', 'LA Galaxy'}
-        },
-        'Cristiano Ronaldo': {
-            'nationality': 'Portugal',
-            'position': 'Attack',
-            'clubs': {'Sporting CP', 'Manchester United', 'Real Madrid', 'Juventus', 'Al-Nassr'}
-        },
-        'Lionel Messi': {
-            'nationality': 'Argentina',
-            'position': 'Attack',
-            'clubs': {'Barcelona', 'Paris Saint-Germain', 'Inter Miami'}
-        },
-        'Álvaro Morata': {
-            'nationality': 'Spain',
-            'position': 'Attack',
-            'clubs': {'Real Madrid', 'Juventus', 'Chelsea', 'Atletico Madrid', 'AC Milan'}
-        },
-        'Alexis Sánchez': {
-            'nationality': 'Chile',
-            'position': 'Attack',
-            'clubs': {'Cobreloa', 'Udinese', 'Colo-Colo', 'River Plate', 'Barcelona', 'Arsenal', 'Manchester United', 'Inter', 'Marseille'}
-        },
-        'Cesc Fàbregas': {
-            'nationality': 'Spain',
-            'position': 'Midfield',
-            'clubs': {'Arsenal', 'Barcelona', 'Chelsea', 'Monaco', 'Como'}
-        },
-        'Angel Di Maria': {
-            'nationality': 'Argentina',
-            'position': 'Attack',
-            'clubs': {'Rosario Central', 'Benfica', 'Real Madrid', 'Manchester United', 'Paris Saint-Germain', 'Juventus'}
-        },
-        'Romelu Lukaku': {
-            'nationality': 'Belgium',
-            'position': 'Attack',
-            'clubs': {'Anderlecht', 'Chelsea', 'West Bromwich Albion', 'Everton', 'Manchester United', 'Inter', 'Roma', 'Napoli'}
-        },
-        'Pierre-Emerick Aubameyang': {
-            'nationality': 'Gabon',
-            'position': 'Attack',
-            'clubs': {'AC Milan', 'Dijon', 'Lille', 'Monaco', 'Saint-Étienne', 'Borussia Dortmund', 'Arsenal', 'Barcelona', 'Chelsea', 'Marseille', 'Al-Qadsiah'}
-        },
-        'Thiago Silva': {
-            'nationality': 'Brazil',
-            'position': 'Defender',
-            'clubs': {'Fluminense', 'AC Milan', 'Paris Saint-Germain', 'Chelsea'}
-        },
-        'Luis Figo': {
-            'nationality': 'Portugal',
-            'position': 'Attack',
-            'clubs': {'Sporting CP', 'Barcelona', 'Real Madrid', 'Inter'}
-        },
-        'Nicolas Anelka': {
-            'nationality': 'France',
-            'position': 'Attack',
-            'clubs': {'Paris Saint-Germain', 'Arsenal', 'Real Madrid', 'Liverpool', 'Manchester City', 'Fenerbahce', 'Bolton Wanderers', 'Chelsea', 'Juventus'}
-        },
-        'Michael Owen': {
-            'nationality': 'England',
-            'position': 'Attack',
-            'clubs': {'Liverpool', 'Real Madrid', 'Newcastle United', 'Manchester United', 'Stoke City'}
-        },
-        'Clarence Seedorf': {
-            'nationality': 'Netherlands',
-            'position': 'Midfield',
-            'clubs': {'Ajax', 'Sampdoria', 'Real Madrid', 'Inter', 'AC Milan', 'Botafogo'}
-        },
-        'Ronaldo': {
-            'nationality': 'Brazil',
-            'position': 'Attack - Centre-Forward',
-            'clubs': {'Cruzeiro', 'PSV Eindhoven', 'Barcelona', 'Inter', 'Real Madrid', 'AC Milan', 'Corinthians'}
-        },
-        'David Beckham': {
-            'nationality': 'England',
-            'position': 'Midfield',
-            'clubs': {'Manchester United', 'Preston', 'Real Madrid', 'LA Galaxy', 'AC Milan', 'Paris Saint-Germain'}
-        },
-        'Thierry Henry': {
-            'nationality': 'France',
-            'position': 'Attack',
-            'clubs': {'Monaco', 'Juventus', 'Arsenal', 'Barcelona', 'New York Red Bulls'}
-        },
-        'Gianluigi Buffon': {
-            'nationality': 'Italy',
-            'position': 'Goalkeeper',
-            'clubs': {'Parma', 'Juventus', 'Paris Saint-Germain'}
-        },
-        'Xabi Alonso': {
-            'nationality': 'Spain',
-            'position': 'Midfield',
-            'clubs': {'Real Sociedad', 'Eibar', 'Liverpool', 'Real Madrid', 'Bayern Munich'}
-        },
-        'Mesut Özil': {
-            'nationality': 'Germany',
-            'position': 'Midfield',
-            'clubs': {'Schalke', 'Werder Bremen', 'Real Madrid', 'Arsenal', 'Fenerbahce', 'Basaksehir'}
-        },
-        'Dani Alves': {
-            'nationality': 'Brazil',
-            'position': 'Defender',
-            'clubs': {'Bahia', 'Sevilla', 'Barcelona', 'Juventus', 'Paris Saint-Germain', 'São Paulo'}
-        },
-        'James Rodríguez': {
-            'nationality': 'Colombia',
-            'position': 'Attack',
-            'clubs': {'Envigado', 'Banfield', 'Porto', 'Monaco', 'Real Madrid', 'Bayern Munich', 'Everton', 'Al-Rayyan', 'Olympiacos', 'São Paulo', 'Rayo Vallecano'}
-        },
-        'Memphis Depay': {
-            'nationality': 'Netherlands',
-            'position': 'Attack',
-            'clubs': {'PSV Eindhoven', 'Manchester United', 'Lyon', 'Barcelona', 'Atletico Madrid', 'Corinthians'}
-        },
-        'Henrikh Mkhitaryan': {
-            'nationality': 'Armenia',
-            'position': 'Midfield',
-            'clubs': {'Pyunik', 'Metalurh Donetsk', 'Shakhtar Donetsk', 'Borussia Dortmund', 'Manchester United', 'Arsenal', 'Roma', 'Inter'}
-        },
-        'Christian Pulisic': {
-            'nationality': 'United States',
-            'position': 'Attack',
-            'clubs': {'Borussia Dortmund', 'Chelsea', 'AC Milan'}
-        },
-        'Karim Benzema': {
-            'nationality': 'France',
-            'position': 'Attack',
-            'clubs': {'Lyon', 'Real Madrid', 'Al-Ittihad'}
-        },
-        'Robert Lewandowski': {
-            'nationality': 'Poland',
-            'position': 'Attack',
-            'clubs': {'Znicz Pruszkow', 'Lech Poznan', 'Borussia Dortmund', 'Bayern Munich', 'Barcelona'}
-        },
-        'Erling Haaland': {
-            'nationality': 'Norway',
-            'position': 'Attack',
-            'clubs': {'Bryne', 'Molde', 'Red Bull Salzburg', 'Borussia Dortmund', 'Manchester City'}
-        },
-        'Jude Bellingham': {
-            'nationality': 'England',
-            'position': 'Midfield',
-            'clubs': {'Birmingham City', 'Borussia Dortmund', 'Real Madrid'}
-        },
-        'Eden Hazard': {
-            'nationality': 'Belgium',
-            'position': 'Attack',
-            'clubs': {'Lille', 'Chelsea', 'Real Madrid'}
-        },
-        'Kevin De Bruyne': {
-            'nationality': 'Belgium',
-            'position': 'Midfield',
-            'clubs': {'Genk', 'Chelsea', 'Werder Bremen', 'Wolfsburg', 'Manchester City'}
-        },
-        'Mohamed Salah': {
-            'nationality': 'Egypt',
-            'position': 'Attack',
-            'clubs': {'El Mokawloon', 'Basel', 'Chelsea', 'Fiorentina', 'Roma', 'Liverpool'}
-        },
-        'Sadio Mané': {
-            'nationality': 'Senegal',
-            'position': 'Attack',
-            'clubs': {'Metz', 'Red Bull Salzburg', 'Southampton', 'Liverpool', 'Bayern Munich', 'Al-Nassr'}
-        },
-        'Gareth Bale': {
-            'nationality': 'Wales',
-            'position': 'Attack',
-            'clubs': {'Southampton', 'Tottenham Hotspur', 'Real Madrid', 'Los Angeles FC'}
-        },
-        'Luka Modrić': {
-            'nationality': 'Croatia',
-            'position': 'Midfield',
-            'clubs': {'Dinamo Zagreb', 'Zrinjski Mostar', 'Inter Zapresic', 'Tottenham Hotspur', 'Real Madrid'}
-        },
-        'Toni Kroos': {
-            'nationality': 'Germany',
-            'position': 'Midfield',
-            'clubs': {'Bayern Munich', 'Bayer Leverkusen', 'Real Madrid'}
-        },
-        'Gonzalo Higuaín': {
-            'nationality': 'Argentina',
-            'position': 'Attack',
-            'clubs': {'River Plate', 'Real Madrid', 'Napoli', 'Juventus', 'AC Milan', 'Chelsea', 'Inter Miami'}
-        },
-    }
+    # 3. Manual legendary career enrichments (reconciled against numeric Transfermarkt IDs)
+    reconcile_legend_records(
+        MANUAL_LEGENDS,
+        entity_name=entity_name,
+        entity_clubs=entity_clubs,
+        entity_nationality=entity_nationality,
+        club_to_entities=club_to_entities,
+        player_metadata=player_metadata,
+        club_cleaner=clean_club_name,
+        overwrite_metadata=True,
+    )
 
-    for name, data in manual_legends.items():
-        canon_nat = normalize_nationality(data.get('nationality', ''))
-        if name not in player_metadata:
-            player_metadata[name] = {
-                'name': name,
-                'nationality': canon_nat,
-                'position': data.get('position', '')
-            }
-        else:
-            if canon_nat:
-                player_metadata[name]['nationality'] = canon_nat
-            if data.get('position'):
-                player_metadata[name]['position'] = data['position']
-
-        legend_id = f"manual_{name.lower().replace(' ', '_')}"
-        entity_name[legend_id] = name
-        for c in data.get('clubs', []):
-            clean_c = clean_club_name(c)
-            if clean_c:
-                entity_clubs[legend_id].add(clean_c)
-                club_to_entities[clean_c].add(legend_id)
-
-    # 4. Offline historical careers enrichment (covers Sneijder, Bergkamp, Kluivert, etc.)
+    # 4. Offline historical careers enrichment (reconciled against numeric Transfermarkt IDs)
     hist_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'historical_careers.json')
     if os.path.exists(hist_file):
         print(f"Loading historical careers from {hist_file}...")
         with open(hist_file, 'r', encoding='utf-8') as f_h:
             hist_data = json.load(f_h)
-        for name, data in hist_data.items():
-            canon_nat = normalize_nationality(data.get('nationality', ''))
-            if name not in player_metadata:
-                player_metadata[name] = {
-                    'name': name,
-                    'nationality': canon_nat,
-                    'position': data.get('position', '')
-                }
-            else:
-                if canon_nat and not player_metadata[name].get('nationality'):
-                    player_metadata[name]['nationality'] = canon_nat
-                if data.get('position') and not player_metadata[name].get('position'):
-                    player_metadata[name]['position'] = data['position']
-
-            legend_id = f"legend_{name.lower().replace(' ', '_')}"
-            entity_name[legend_id] = name
-            for c in data.get('clubs', []):
-                clean_c = clean_club_name(c)
-                if clean_c:
-                    entity_clubs[legend_id].add(clean_c)
-                    club_to_entities[clean_c].add(legend_id)
+        reconcile_legend_records(
+            hist_data,
+            entity_name=entity_name,
+            entity_clubs=entity_clubs,
+            entity_nationality=entity_nationality,
+            club_to_entities=club_to_entities,
+            player_metadata=player_metadata,
+            club_cleaner=clean_club_name,
+            overwrite_metadata=False,
+        )
 
     # 4. Build p_clubs mapping player display name -> union of clubs (for candidate star selection & ML indexing)
     # Also index nationality as constraint entity
@@ -747,6 +848,84 @@ def build_player_career_database():
         print(f"[build_player_career_database] ✅ Cached career database to {cache_path}")
     except Exception as e:
         print(f"[build_player_career_database] Note: Failed to cache career database: {e}")
+    return result
+
+
+def reconcile_cached_career_db(cache_path=None):
+    """
+    Rebuilds `.player_career_db.pkl` in place by stripping legacy synthetic `manual_*` /
+    `legend_*` entities from the cached numeric Transfermarkt base and re-running
+    `reconcile_legend_records` for `MANUAL_LEGENDS` and `historical_careers.json`.
+    """
+    import pickle
+
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    if cache_path is None:
+        cache_path = os.path.join(base_dir, '.player_career_db.pkl')
+
+    with open(cache_path, 'rb') as f:
+        _old_p_clubs, old_player_metadata, _old_c2e, old_entity_name, old_entity_clubs = pickle.load(f)
+
+    # Retain only numeric Transfermarkt entities as the clean base
+    entity_name = {}
+    entity_clubs = defaultdict(set)
+    club_to_entities = defaultdict(set)
+    entity_nationality = {}
+    player_metadata = dict(old_player_metadata)
+
+    for eid, disp in old_entity_name.items():
+        if isinstance(eid, int):
+            clean_disp = strip_invisible_chars(disp)
+            if not clean_disp:
+                continue
+            entity_name[eid] = clean_disp
+            for tok in old_entity_clubs.get(eid, set()):
+                entity_clubs[eid].add(tok)
+                club_to_entities[tok].add(eid)
+
+    # Re-apply manual legends and historical careers with entity reconciliation
+    reconcile_legend_records(
+        MANUAL_LEGENDS,
+        entity_name=entity_name,
+        entity_clubs=entity_clubs,
+        entity_nationality=entity_nationality,
+        club_to_entities=club_to_entities,
+        player_metadata=player_metadata,
+        club_cleaner=clean_club_name,
+        overwrite_metadata=True,
+    )
+
+    hist_file = os.path.join(base_dir, 'historical_careers.json')
+    if os.path.exists(hist_file):
+        with open(hist_file, 'r', encoding='utf-8') as f_h:
+            hist_data = json.load(f_h)
+        reconcile_legend_records(
+            hist_data,
+            entity_name=entity_name,
+            entity_clubs=entity_clubs,
+            entity_nationality=entity_nationality,
+            club_to_entities=club_to_entities,
+            player_metadata=player_metadata,
+            club_cleaner=clean_club_name,
+            overwrite_metadata=False,
+        )
+
+    # Ensure nationality tokens are indexed on every entity
+    for eid, name in entity_name.items():
+        nat = normalize_nationality(entity_nationality.get(eid) or player_metadata.get(name, {}).get('nationality', ''))
+        if nat:
+            club_to_entities[nat].add(eid)
+            entity_clubs[eid].add(nat)
+
+    p_clubs = defaultdict(set)
+    for eid, clubs in entity_clubs.items():
+        pname = entity_name.get(eid)
+        if pname:
+            p_clubs[pname].update(clubs)
+
+    result = (p_clubs, player_metadata, club_to_entities, entity_name, entity_clubs)
+    with open(cache_path, 'wb') as f:
+        pickle.dump(result, f)
     return result
 
 
@@ -819,8 +998,8 @@ def generate_puzzles(p_clubs, player_metadata, club_to_entities, entity_name, to
             valid_entities &= club_to_entities.get(c, set())
             if not valid_entities:
                 break
-        valid_names = {entity_name[eid] for eid in valid_entities if eid in entity_name}
-        return sorted(list(valid_names))
+        raw_names = [entity_name[eid] for eid in valid_entities if eid in entity_name]
+        return sorted(dedupe_canonical_names(raw_names))
 
     # Check if existing daily_player_chain_games.csv exists to preserve canonical day mapping
     canonical_csv = 'daily_player_chain_games.csv'
@@ -878,9 +1057,9 @@ def generate_puzzles(p_clubs, player_metadata, club_to_entities, entity_name, to
                 c_text = f"Played for {club}"
                 cum_constraints.append(c_text)
                 valid = find_valid(set(cum_clubs))
-                if target not in valid:
-                    valid.append(target)
-                    valid.sort()
+                target_norm = normalize_player_name(target)
+                if not any(normalize_player_name(v) == target_norm for v in valid):
+                    valid = sorted(dedupe_canonical_names(valid + [target]))
 
                 puzzle_rows.append({
                     'game_day': day,
