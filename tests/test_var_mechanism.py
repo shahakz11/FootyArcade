@@ -43,27 +43,32 @@ class TestVarMechanism(unittest.TestCase):
             self.assertNotIn("you MUST set accepted=true", c, f"Found forced acceptance prompt in {fpath}")
 
     def test_google_apps_script_var_configuration(self):
-        """Verify google-apps-script.js has strict anti-hallucination rules, Gemini + Groq waterfall, and to_club schema."""
+        """Verify google-apps-script.js has strict anti-hallucination rules, search-grounded Gemini-only waterfall (no Groq), Pending staging, and to_club schema."""
         gas_path = os.path.join(REPO_ROOT, "google-apps-script.js")
         with open(gas_path, "r", encoding="utf-8") as f:
             content = f.read()
 
-        # Check API Keys
+        # Check API Key: Gemini only, zero Groq references
         self.assertIn("GEMINI_API_KEY", content, "Missing GEMINI_API_KEY in google-apps-script.js")
-        self.assertIn("GROQ_API_KEY", content, "Missing GROQ_API_KEY in google-apps-script.js")
+        self.assertNotIn("GROQ_API_KEY", content, "GROQ_API_KEY must be removed from google-apps-script.js")
+        self.assertNotIn("api.groq.com", content, "Groq API calls must be removed from google-apps-script.js")
 
         # Check Gemini search grounded models
         self.assertIn("gemini-2.5-flash", content, "Missing gemini-2.5-flash in google-apps-script.js")
         self.assertIn("gemini-2.5-flash-lite", content, "Missing gemini-2.5-flash-lite in google-apps-script.js")
         self.assertIn("googleSearch", content, "Missing googleSearch tool in google-apps-script.js")
 
-        # Ensure retired Gemini models are not present
+        # Ensure retired Gemini and ungrounded Groq models are not present
         self.assertNotIn("gemini-2.0-flash", content, "Retired gemini-2.0-flash found in google-apps-script.js")
         self.assertNotIn("gemini-1.5-flash", content, "Retired gemini-1.5-flash found in google-apps-script.js")
+        self.assertNotIn("llama-3.3-70b-versatile", content, "Ungrounded Groq model found in google-apps-script.js")
+        self.assertNotIn("llama-3.1-8b-instant", content, "Ungrounded Groq model found in google-apps-script.js")
 
-        # Check Groq models list
-        self.assertIn("llama-3.3-70b-versatile", content, "Missing llama-3.3-70b-versatile in google-apps-script.js")
-        self.assertIn("llama-3.1-8b-instant", content, "Missing llama-3.1-8b-instant in google-apps-script.js")
+        # Check human-approval staging & mark_review_applied endpoint
+        self.assertIn("ensurePuzzleOverridesHeaders", content)
+        self.assertIn("handleMarkReviewApplied", content)
+        self.assertIn("mark_review_applied", content)
+        self.assertIn("rowStatus !== 'Approved'", content)
 
         # Check JSON parser helper
         self.assertIn("function parseVarJsonResponse", content, "Missing parseVarJsonResponse in google-apps-script.js")
@@ -97,7 +102,7 @@ class TestVarMechanism(unittest.TestCase):
         self.assertIn("Model Used", content)
 
     def test_verify_daily_puzzles_ai_waterfall_config(self):
-        """Verify scripts/verify_daily_puzzles.py has PRIMARY_AI_MODELS and CONSENSUS_AI_MODELS configured with search grounding."""
+        """Verify scripts/verify_daily_puzzles.py has PRIMARY_AI_MODELS and CONSENSUS_AI_MODELS configured with search-grounded Gemini only (no Groq)."""
         script_path = os.path.join(REPO_ROOT, "scripts", "verify_daily_puzzles.py")
         with open(script_path, "r", encoding="utf-8") as f:
             content = f.read()
@@ -107,7 +112,8 @@ class TestVarMechanism(unittest.TestCase):
         self.assertIn("gemini-2.5-flash", content)
         self.assertIn("googleSearch", content)
         self.assertIn("GEMINI_API_KEY", content)
-        self.assertIn("GROQ_API_KEY", content)
+        self.assertNotIn("GROQ_API_KEY", content)
+        self.assertNotIn("api.groq.com", content)
     def test_top_transfers_club_mode_var_directionality_in_gas(self):
         """Verify google-apps-script.js enforces incoming record signings for Club Mode and rejects outgoing departures."""
         gas_path = os.path.join(REPO_ROOT, "google-apps-script.js")

@@ -11,7 +11,7 @@
  *    - A popup will appear: "Authorization Required" (נדרשת הרשאה).
  *    - Click "Review Permissions" -> Select your Google Account -> Click "Advanced" (מתקדם) -> Click "Go to (unsafe)" -> Click "Allow" (אישור).
  *    - This grants the required 'external_request' permission for UrlFetchApp.
- * 5. (Recommended) Go to Project Settings (⚙️) -> Script Properties -> Add "GROQ_API_KEY" with your Groq key.
+ * 5. (Recommended) Go to Project Settings (⚙️) -> Script Properties -> Add "GEMINI_API_KEY" with your Gemini key.
  * 6. Click "Deploy" -> "Manage deployments" -> edit (pencil icon) -> select "New version" -> "Deploy".
  *    Make sure "Execute as" is "Me" and "Who has access" is "Anyone".
  * 7. (ONE-TIME REPAIR FOR TASK #17):
@@ -349,6 +349,11 @@ function doPost(e) {
       return handlePuzzleAudit(payload);
     }
 
+    // ── 1c. Mark an Approved Puzzle Review Row as Applied ──────
+    if (type === 'mark_review_applied') {
+      return handleMarkReviewApplied(payload);
+    }
+
     // ── 2. Guard for general feedback/events ─────────────────────
     // Only record events from the production domain, and never from template URLs
     if (url && (url.indexOf('playmaker.best') === -1 || url.indexOf('/templates/') !== -1 || url.indexOf('_template.html') !== -1)) {
@@ -387,13 +392,12 @@ function doPost(e) {
 }
 
 /**
- * Handles real-time VAR checks using Groq high-accuracy models
+ * Handles real-time VAR checks using search-grounded Gemini models only.
  */
 function handleVarCheck(payload) {
   var timestamp = new Date().toISOString();
   var scriptProps = PropertiesService.getScriptProperties();
   var geminiApiKey = scriptProps.getProperty('GEMINI_API_KEY') || '';
-  var groqApiKey = scriptProps.getProperty('GROQ_API_KEY') || '';
 
   var gameId = payload.gameId || '';
   var puzzleNum = payload.puzzleNum || 0;
@@ -427,10 +431,10 @@ function handleVarCheck(payload) {
   var errorDetails = '';
   var prompt = '';
 
-  if (!geminiApiKey && !groqApiKey) {
-    varResult.reason = 'VAR review service error: Neither GEMINI_API_KEY nor GROQ_API_KEY is configured in Script Properties.';
+  if (!geminiApiKey) {
+    varResult.reason = 'VAR review service error: GEMINI_API_KEY is not configured in Script Properties.';
     varResult.isError = true;
-    errorDetails = 'Missing GEMINI_API_KEY and GROQ_API_KEY in Script Properties';
+    errorDetails = 'Missing GEMINI_API_KEY in Script Properties';
   } else {
     try {
       prompt = "You are the official Video Assistant Referee (VAR) for FootyArcade / Playmaker football trivia.\n" +
@@ -464,7 +468,10 @@ function handleVarCheck(payload) {
         "   * The guessed club (" + guess + ") must be a club that ALL listed hint players played for during their senior careers.\n" +
         "- For 'anyone_but':\n" +
         "   * The context specifies the 3 criteria tables and the excluded player. Guessed player (" + guess + ") must satisfy one or more table criteria AND must NOT be the excluded player.\n" +
-        "   * If accepted, specify 'table_number' (integer 1, 2, or 3) and 'table_numbers' (array of integers, e.g. [1] or [1, 2]) indicating which table(s) the player qualifies for, and mention the matching table number in the reason.\n\n" +
+        "   * If accepted, specify 'table_number' (integer 1, 2, or 3) and 'table_numbers' (array of integers, e.g. [1] or [1, 2]) indicating which table(s) the player qualifies for, and mention the matching table number in the reason.\n" +
+        "- For 'this_and_that':\n" +
+        "   * The theme and context specify two intersection criteria statements (Statement A and Statement B). The guessed player (" + guess + ") MUST genuinely satisfy BOTH Statement A AND Statement B based on official senior professional career records (clubs, nationalities, leagues, trophies, managers, or teammates).\n" +
+        "   * If the player satisfies only one of the two statements, or neither statement, or if their career record cannot be verified with 100% certainty, you MUST set accepted=false.\n\n" +
         "OUTPUT SCHEMA:\n" +
         "Return ONLY a valid JSON object matching this schema:\n" +
         "{\n" +
@@ -483,26 +490,11 @@ function handleVarCheck(payload) {
         '  "table_numbers": [1]\n' +
         "}";
 
-      // Build Multi-Tier Waterfall Pipeline
-      var waterfallSteps = [];
-
-      if (geminiApiKey) {
-        // Tier 1: Search-Grounded Gemini (Live 2024–2026 ground-truth verification)
-        waterfallSteps.push({ provider: 'gemini', model: 'gemini-2.5-flash', useSearch: true });
-        waterfallSteps.push({ provider: 'gemini', model: 'gemini-2.5-flash-lite', useSearch: true });
-        // Tier 2: Direct High-Speed Gemini Text Models with native JSON mode
-        waterfallSteps.push({ provider: 'gemini', model: 'gemini-2.5-flash', useSearch: false });
-        waterfallSteps.push({ provider: 'gemini', model: 'gemini-2.5-flash-lite', useSearch: false });
-      }
-
-      if (groqApiKey) {
-        // Tier 2: Groq Ultra-Low Latency LPU Failover (< 0.6s latency)
-        waterfallSteps.push({ provider: 'groq', model: 'meta-llama/llama-3.3-70b-versatile', useSearch: false });
-        waterfallSteps.push({ provider: 'groq', model: 'llama-3.3-70b-versatile', useSearch: false });
-        waterfallSteps.push({ provider: 'groq', model: 'llama-3.1-8b-instant', useSearch: false });
-        waterfallSteps.push({ provider: 'groq', model: 'qwen/qwen3.8-27b', useSearch: false });
-        waterfallSteps.push({ provider: 'groq', model: 'openai/gpt-oss-120b', useSearch: false });
-      }
+      // Build Search-Grounded Gemini Waterfall Pipeline (ungrounded models disallowed)
+      var waterfallSteps = [
+        { provider: 'gemini', model: 'gemini-2.5-flash', useSearch: true },
+        { provider: 'gemini', model: 'gemini-2.5-flash-lite', useSearch: true }
+      ];
 
       var success = false;
       var lastError = "";
@@ -516,129 +508,69 @@ function handleVarCheck(payload) {
         }
         var step = waterfallSteps[s];
         try {
-          if (step.provider === 'gemini') {
-            var geminiUrl = "https://generativelanguage.googleapis.com/v1beta/models/" + step.model + ":generateContent?key=" + geminiApiKey;
-            var geminiBody = {
-              contents: [
-                {
-                  role: "user",
-                  parts: [
-                    { text: "SYSTEM: You are a strict, skeptical official football referee VAR fact-checker. Return ONLY valid JSON matching the requested schema.\n\n" + prompt }
-                  ]
-                }
-              ],
-              generationConfig: {
-                temperature: 0.0
+          var geminiUrl = "https://generativelanguage.googleapis.com/v1beta/models/" + step.model + ":generateContent?key=" + geminiApiKey;
+          var geminiBody = {
+            contents: [
+              {
+                role: "user",
+                parts: [
+                  { text: "SYSTEM: You are a strict, skeptical official football referee VAR fact-checker. Return ONLY valid JSON matching the requested schema.\n\n" + prompt }
+                ]
               }
-            };
-
-            if (step.useSearch) {
-              geminiBody.tools = [{ googleSearch: {} }];
-            } else {
-              geminiBody.generationConfig.responseMimeType = "application/json";
-            }
-
-            var res = UrlFetchApp.fetch(geminiUrl, {
-              method: "post",
-              contentType: "application/json",
-              payload: JSON.stringify(geminiBody),
-              muteHttpExceptions: true
-            });
-
-            var code = res.getResponseCode();
-            var text = res.getContentText();
-            rawResponse = text;
-
-            if (code === 200) {
-              var resJson = JSON.parse(text);
-              var candidate = resJson.candidates && resJson.candidates[0];
-              var partText = '';
-              if (candidate && candidate.content && candidate.content.parts) {
-                for (var p = 0; p < candidate.content.parts.length; p++) {
-                  if (candidate.content.parts[p].text) {
-                    partText += candidate.content.parts[p].text;
-                  }
-                }
-              }
-              var parsed = parseVarJsonResponse(partText);
-              if (parsed && typeof parsed.accepted === 'boolean') {
-                modelUsed = step.model + (step.useSearch ? ' (Search Grounded)' : '');
-                varResult.accepted = parsed.accepted === true;
-                varResult.reason = parsed.reason || (varResult.accepted ? 'Appeal accepted after VAR review!' : 'The VAR challenge was rejected and the on-pitch ruling stands.');
-                varResult.stat = parsed.stat || '';
-                varResult.fee_amount = parsed.fee_amount || 0;
-                varResult.year = parsed.year ? parsed.year.toString() : '';
-                varResult.from_club = parsed.from_club || '';
-                varResult.to_club = parsed.to_club || '';
-                varResult.goals = parsed.goals || 0;
-                varResult.club = parsed.club || '';
-                varResult.appearances = parsed.appearances ? parsed.appearances.toString() : '';
-                varResult.nationality = parsed.nationality || '';
-                varResult.table_number = parsed.table_number || (parsed.table_numbers && parsed.table_numbers[0]) || 0;
-                varResult.table_numbers = Array.isArray(parsed.table_numbers) ? parsed.table_numbers : (parsed.table_number ? [parsed.table_number] : []);
-                success = true;
-                break;
-              } else {
-                lastError = "Gemini " + step.model + " (search=" + step.useSearch + ") 200 invalid JSON: " + partText.substring(0, 150);
-                errorDetails = (errorDetails ? errorDetails + ' | ' : '') + lastError;
-              }
-            } else {
-              lastError = "Gemini " + step.model + " (search=" + step.useSearch + ") HTTP " + code + ": " + text.substring(0, 150);
-              errorDetails = (errorDetails ? errorDetails + ' | ' : '') + lastError;
-            }
-
-          } else if (step.provider === 'groq') {
-            var groqPayload = {
-              model: step.model,
-              messages: [
-                { role: "system", content: "You are a strict, skeptical official football referee VAR fact-checker. Return ONLY valid JSON with keys: accepted, reason, stat, fee_amount, year, from_club, to_club, goals, club, appearances, nationality, table_number, table_numbers." },
-                { role: "user", content: prompt }
-              ],
-              response_format: { type: "json_object" },
+            ],
+            generationConfig: {
               temperature: 0.0
-            };
+            },
+            tools: [{ googleSearch: {} }]
+          };
 
-            var groqRes = UrlFetchApp.fetch("https://api.groq.com/openai/v1/chat/completions", {
-              method: "post",
-              contentType: "application/json",
-              headers: { "Authorization": "Bearer " + groqApiKey },
-              payload: JSON.stringify(groqPayload),
-              muteHttpExceptions: true
-            });
+          var res = UrlFetchApp.fetch(geminiUrl, {
+            method: "post",
+            contentType: "application/json",
+            payload: JSON.stringify(geminiBody),
+            muteHttpExceptions: true
+          });
 
-            var gCode = groqRes.getResponseCode();
-            var gText = groqRes.getContentText();
-            rawResponse = gText;
+          var code = res.getResponseCode();
+          var text = res.getContentText();
+          rawResponse = text;
 
-            if (gCode === 200) {
-              var gJson = JSON.parse(gText);
-              var rawContent = gJson.choices && gJson.choices[0] && gJson.choices[0].message ? gJson.choices[0].message.content : '{}';
-              var parsedG = parseVarJsonResponse(rawContent);
-              if (parsedG && typeof parsedG.accepted === 'boolean') {
-                modelUsed = step.model;
-                varResult.accepted = parsedG.accepted === true;
-                varResult.reason = parsedG.reason || (varResult.accepted ? 'Appeal accepted after VAR review!' : 'The VAR challenge was rejected and the on-pitch ruling stands.');
-                varResult.stat = parsedG.stat || '';
-                varResult.fee_amount = parsedG.fee_amount || 0;
-                varResult.year = parsedG.year ? parsedG.year.toString() : '';
-                varResult.from_club = parsedG.from_club || '';
-                varResult.to_club = parsedG.to_club || '';
-                varResult.goals = parsedG.goals || 0;
-                varResult.club = parsedG.club || '';
-                varResult.appearances = parsedG.appearances ? parsedG.appearances.toString() : '';
-                varResult.nationality = parsedG.nationality || '';
-                varResult.table_number = parsedG.table_number || (parsedG.table_numbers && parsedG.table_numbers[0]) || 0;
-                varResult.table_numbers = Array.isArray(parsedG.table_numbers) ? parsedG.table_numbers : (parsedG.table_number ? [parsedG.table_number] : []);
-                success = true;
-                break;
-              } else {
-                lastError = "Groq " + step.model + " 200 invalid JSON: " + rawContent.substring(0, 150);
-                errorDetails = (errorDetails ? errorDetails + ' | ' : '') + lastError;
+          if (code === 200) {
+            var resJson = JSON.parse(text);
+            var candidate = resJson.candidates && resJson.candidates[0];
+            var partText = '';
+            if (candidate && candidate.content && candidate.content.parts) {
+              for (var p = 0; p < candidate.content.parts.length; p++) {
+                if (candidate.content.parts[p].text) {
+                  partText += candidate.content.parts[p].text;
+                }
               }
+            }
+            var parsed = parseVarJsonResponse(partText);
+            if (parsed && typeof parsed.accepted === 'boolean') {
+              modelUsed = step.model + ' (Search Grounded)';
+              varResult.accepted = parsed.accepted === true;
+              varResult.reason = parsed.reason || (varResult.accepted ? 'Appeal accepted after VAR review!' : 'The VAR challenge was rejected and the on-pitch ruling stands.');
+              varResult.stat = parsed.stat || '';
+              varResult.fee_amount = parsed.fee_amount || 0;
+              varResult.year = parsed.year ? parsed.year.toString() : '';
+              varResult.from_club = parsed.from_club || '';
+              varResult.to_club = parsed.to_club || '';
+              varResult.goals = parsed.goals || 0;
+              varResult.club = parsed.club || '';
+              varResult.appearances = parsed.appearances ? parsed.appearances.toString() : '';
+              varResult.nationality = parsed.nationality || '';
+              varResult.table_number = parsed.table_number || (parsed.table_numbers && parsed.table_numbers[0]) || 0;
+              varResult.table_numbers = Array.isArray(parsed.table_numbers) ? parsed.table_numbers : (parsed.table_number ? [parsed.table_number] : []);
+              success = true;
+              break;
             } else {
-              lastError = "Groq " + step.model + " HTTP " + gCode + ": " + gText.substring(0, 150);
+              lastError = "Gemini " + step.model + " (search=true) 200 invalid JSON: " + partText.substring(0, 150);
               errorDetails = (errorDetails ? errorDetails + ' | ' : '') + lastError;
             }
+          } else {
+            lastError = "Gemini " + step.model + " (search=true) HTTP " + code + ": " + text.substring(0, 150);
+            errorDetails = (errorDetails ? errorDetails + ' | ' : '') + lastError;
           }
         } catch (stepErr) {
           lastError = (step.provider + "/" + step.model) + " Exception: " + stepErr.toString();
@@ -719,7 +651,7 @@ function handleVarCheck(payload) {
 
     sheet.appendRow(varRow);
 
-    // If accepted, record in "Puzzle Overrides" for global synchronization across all players
+    // If accepted, stage in "Puzzle Overrides" with Status = 'Pending' until human approval
     if (varResult.accepted && !varResult.isError) {
       try {
         var overridesSheet = doc.getSheetByName('Puzzle Overrides');
@@ -736,12 +668,15 @@ function handleVarCheck(payload) {
             'From Club',
             'To Club',
             'Goals',
-            'Reason'
+            'Reason',
+            'Status'
           ]);
           overridesSheet.getRange(1, 1, 1, overridesSheet.getLastColumn())
             .setFontWeight('bold')
             .setBackground('#1c1b1b')
             .setFontColor('#39ff14');
+        } else {
+          ensurePuzzleOverridesHeaders(overridesSheet);
         }
 
         var existingRows = overridesSheet.getDataRange().getValues();
@@ -756,6 +691,7 @@ function handleVarCheck(payload) {
         }
 
         if (!alreadySaved) {
+          var newOverrideRow = overridesSheet.getLastRow() + 1;
           overridesSheet.appendRow([
             timestamp,
             gameId,
@@ -767,8 +703,16 @@ function handleVarCheck(payload) {
             varResult.from_club || '',
             varResult.to_club || varResult.club || theme || '',
             varResult.goals || 0,
-            varResult.reason || ''
+            varResult.reason || '',
+            'Pending'
           ]);
+          if (typeof SpreadsheetApp !== 'undefined' && SpreadsheetApp.newDataValidation) {
+            var ovRule = SpreadsheetApp.newDataValidation()
+              .requireValueInList(['Pending', 'Approved', 'Rejected'], true)
+              .setAllowInvalid(false)
+              .build();
+            overridesSheet.getRange(newOverrideRow, 12).setDataValidation(ovRule);
+          }
         }
       } catch (ovErr) {
         console.error('Failed to log puzzle override:', ovErr);
@@ -795,6 +739,87 @@ function handleVarCheck(payload) {
     table_number: varResult.table_number || 0,
     table_numbers: varResult.table_numbers || [],
     isError: varResult.isError === true
+  })).setMimeType(ContentService.MimeType.JSON);
+}
+
+/**
+ * Ensures the Puzzle Overrides sheet includes a Status column for human-approval gating.
+ */
+function ensurePuzzleOverridesHeaders(sheet) {
+  var lastCol = sheet.getLastColumn();
+  if (lastCol === 0) {
+    sheet.appendRow([
+      'Timestamp',
+      'Game ID',
+      'Puzzle Number',
+      'Player Name',
+      'Stat',
+      'Fee Amount',
+      'Year',
+      'From Club',
+      'To Club',
+      'Goals',
+      'Reason',
+      'Status'
+    ]);
+    return 11;
+  }
+  var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+  for (var i = 0; i < headers.length; i++) {
+    if ((headers[i] || '').toString().trim().toLowerCase() === 'status') {
+      return i;
+    }
+  }
+  sheet.getRange(1, lastCol + 1).setValue('Status')
+    .setFontWeight('bold')
+    .setBackground('#1c1b1b')
+    .setFontColor('#39ff14');
+  return lastCol;
+}
+
+/**
+ * Marks a human-approved row in 'Puzzle Review' as applied by writing the ISO timestamp to column J (Applied Date).
+ */
+function handleMarkReviewApplied(payload) {
+  var doc = SpreadsheetApp.getActiveSpreadsheet();
+  var reviewSheet = doc.getSheetByName('Puzzle Review');
+  if (!reviewSheet) {
+    return ContentService.createTextOutput(JSON.stringify({
+      status: 'error',
+      message: 'Puzzle Review sheet not found'
+    })).setMimeType(ContentService.MimeType.JSON);
+  }
+
+  var rowIndex = parseInt(payload.rowIndex, 10);
+  var lastRow = reviewSheet.getLastRow();
+  if (!rowIndex || rowIndex < 2 || rowIndex > lastRow) {
+    return ContentService.createTextOutput(JSON.stringify({
+      status: 'error',
+      message: 'Invalid rowIndex: ' + payload.rowIndex
+    })).setMimeType(ContentService.MimeType.JSON);
+  }
+
+  var rowValues = reviewSheet.getRange(rowIndex, 1, 1, 10).getValues()[0];
+  if (payload.gameId && String(rowValues[2] || '').trim() !== String(payload.gameId).trim()) {
+    return ContentService.createTextOutput(JSON.stringify({
+      status: 'error',
+      message: 'Row gameId mismatch at row ' + rowIndex
+    })).setMimeType(ContentService.MimeType.JSON);
+  }
+  if (payload.puzzleNum && parseInt(rowValues[3], 10) !== parseInt(payload.puzzleNum, 10)) {
+    return ContentService.createTextOutput(JSON.stringify({
+      status: 'error',
+      message: 'Row puzzleNum mismatch at row ' + rowIndex
+    })).setMimeType(ContentService.MimeType.JSON);
+  }
+
+  var appliedDate = payload.appliedDate || new Date().toISOString();
+  reviewSheet.getRange(rowIndex, 10).setValue(appliedDate);
+
+  return ContentService.createTextOutput(JSON.stringify({
+    status: 'success',
+    rowIndex: rowIndex,
+    appliedDate: appliedDate
   })).setMimeType(ContentService.MimeType.JSON);
 }
 
@@ -960,7 +985,7 @@ function doGet(e) {
       })).setMimeType(ContentService.MimeType.JSON);
     }
 
-    // ── 2. Get Global Overrides for Runtime App ──────────────────
+    // ── 2. Get Global Overrides for Runtime App (Human-Approved ONLY) ──
     if (params && params.action === 'get_overrides') {
       var targetGameId = params.gameId || '';
       var targetPuzzleNum = parseInt(params.puzzleNum || '0', 10);
@@ -971,8 +996,22 @@ function doGet(e) {
 
       if (sheet) {
         var data = sheet.getDataRange().getValues();
+        var headerRow = data.length > 0 ? data[0] : [];
+        var statusColIdx = -1;
+        for (var h = 0; h < headerRow.length; h++) {
+          if ((headerRow[h] || '').toString().trim().toLowerCase() === 'status') {
+            statusColIdx = h;
+            break;
+          }
+        }
+
         for (var i = 1; i < data.length; i++) {
           var row = data[i];
+          var rowStatus = statusColIdx >= 0 ? (row[statusColIdx] || '').toString().trim() : '';
+          if (rowStatus !== 'Approved') {
+            continue;
+          }
+
           var rowGameId = row[1];
           var rowPuzzleNum = parseInt(row[2], 10);
 
