@@ -35,6 +35,7 @@ import os
 import sys
 import json
 import csv
+import pickle
 import re
 import time
 import argparse
@@ -68,6 +69,11 @@ from fetch_daily import (
     load_anyone_but,
     load_linem_up,
     _dedupe_canonical_names
+)
+from scripts.nationality_utils import (
+    normalize_nationality,
+    is_known_nationality,
+    get_canonical_nationalities,
 )
 
 FEEDBACK_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbxEG3jA0QduSlh3ZmMR-98lTK1i4AbO-FgmFpymlJTof_8DZpZdmODSto0Q4NTyX7_7OA/exec'
@@ -1410,6 +1416,176 @@ def parse_offsets_arg(offsets_str, default_offset):
     return result or [default_offset]
 
 
+GERMAN_TRANSFERMARKT_LABELS = {
+    "Neukaledonien",
+    "St. Vincent & Grenadinen",
+    "Turks- and Caicosinseln",
+}
+
+KNOWN_SPLIT_NON_CANONICAL_LABELS = {
+    "Türkiye",
+    "Korea, South",
+    "Korea, North",
+    "Cote d'Ivoire",
+    "Côte d'Ivoire",
+    "Bosnia-Herzegovina",
+    "Bosnia & Herzegovina",
+    "Neukaledonien",
+    "St. Vincent & Grenadinen",
+    "Turks- and Caicosinseln",
+    "Southern Sudan",
+    "Hongkong",
+    "Republic of Ireland",
+}
+
+
+def verify_nationality_taxonomy(root_dir=PROJECT_ROOT, verifier=None):
+    """
+    Build-time taxonomy audit across all_players.json, .player_career_db.pkl,
+    all daily game CSVs, and data/daily_linem_up_games.json.
+
+    Verifies:
+      - Zero split / non-canonical nation labels
+      - Zero German Transfermarkt labels
+      - Zero unmapped nationalities (every non-empty value is in data/nationality_taxonomy.json)
+      - Zero '🌐' fallback flags in Lin'em Up datasets
+
+    Returns list of error strings (empty list means PASS).
+    """
+    canonical_set = get_canonical_nationalities(root_dir=root_dir)
+    errors = []
+
+    def _check_value(source, raw_val):
+        if raw_val is None:
+            return
+        val = str(raw_val).strip()
+        if not val or val.lower() in ("unknown", "nan", "none"):
+            return
+        if val in GERMAN_TRANSFERMARKT_LABELS:
+            errors.append(f"{source}: German Transfermarkt label found: '{val}'")
+            return
+        canon = normalize_nationality(val, root_dir=root_dir)
+        if canon != val:
+            errors.append(f"{source}: Non-canonical/split nationality '{val}' (expected '{canon}')")
+            return
+        if val not in canonical_set or not is_known_nationality(val, root_dir=root_dir):
+            errors.append(f"{source}: Unmapped nationality not in data/nationality_taxonomy.json: '{val}'")
+
+    # 1. all_players.json
+    ap_path = os.path.join(root_dir, "all_players.json")
+    if os.path.exists(ap_path):
+        with open(ap_path, "r", encoding="utf-8") as f:
+            ap_data = json.load(f)
+        seen_ap = set()
+        for p in ap_data:
+            nat = p.get("Nationality", "")
+            if nat and nat not in seen_ap:
+                seen_ap.add(nat)
+                _check_value("all_players.json", nat)
+
+    # 2. .player_career_db.pkl
+    pkl_path = os.path.join(root_dir, ".player_career_db.pkl")
+    if os.path.exists(pkl_path):
+        with open(pkl_path, "rb") as f:
+            db = pickle.load(f)
+        if isinstance(db, tuple) and len(db) >= 3:
+            player_metadata = db[1]
+            club_to_entities = db[2]
+            seen_pkl = set()
+            for meta in player_metadata.values():
+                if isinstance(meta, dict):
+                    nat = meta.get("nationality", "")
+                    if nat and nat not in seen_pkl:
+                        seen_pkl.add(nat)
+                        _check_value(".player_career_db.pkl (player_metadata)", nat)
+            for bad_label in sorted(KNOWN_SPLIT_NON_CANONICAL_LABELS):
+                if bad_label in club_to_entities:
+                    errors.append(f".player_career_db.pkl (club_to_entities): Non-canonical country key '{bad_label}'")
+
+    # 3. Simple daily CSVs
+    csv_checks = [
+        ("daily_scorers_games.csv", ["nationality"]),
+        ("daily_nationality_transfer_games.csv", ["nationality_name", "selected_nationality"]),
+        ("daily_passport_fc_games.csv", ["nationality"]),
+        ("daily_played_with_games.csv", ["mystery_nationality", "teammate_nationality"]),
+        ("daily_destination_games.csv", ["country_of_citizenship"]),
+        ("daily_player_chain_games.csv", ["target_nationality"]),
+    ]
+    for fname, cols in csv_checks:
+        fpath = os.path.join(root_dir, fname)
+        if not os.path.exists(fpath):
+            continue
+        seen_vals = set()
+        with open(fpath, "r", encoding="utf-8", newline="") as f:
+            for row in csv.DictReader(f):
+                for col in cols:
+                    val = row.get(col, "")
+                    if val and (col, val) not in seen_vals:
+                        seen_vals.add((col, val))
+                        _check_value(f"{fname}[{col}]", val)
+
+    # 4. daily_this_and_that_games.csv (JSON answer_details)
+    tat_path = os.path.join(root_dir, "daily_this_and_that_games.csv")
+    if os.path.exists(tat_path):
+        seen_tat = set()
+        with open(tat_path, "r", encoding="utf-8", newline="") as f:
+            for row in csv.DictReader(f):
+                if not row.get("answer_details"):
+                    continue
+                for detail in json.loads(row["answer_details"]):
+                    if isinstance(detail, dict):
+                        nat = detail.get("nationality", "")
+                        if nat and nat not in seen_tat:
+                            seen_tat.add(nat)
+                            _check_value("daily_this_and_that_games.csv[answer_details]", nat)
+
+    # 5. data/daily_linem_up_games.json
+    lu_json_path = os.path.join(root_dir, "data", "daily_linem_up_games.json")
+    if os.path.exists(lu_json_path):
+        with open(lu_json_path, "r", encoding="utf-8") as f:
+            lu_games = json.load(f)
+        seen_lu = set()
+        for g in lu_games:
+            gday = g.get("game_day")
+            for side in ("home_lineup", "away_lineup"):
+                for p in g.get(side, []):
+                    nat = p.get("nationality", "")
+                    if nat and nat not in seen_lu:
+                        seen_lu.add(nat)
+                        _check_value("data/daily_linem_up_games.json", nat)
+                    if p.get("flag") == "🌐":
+                        errors.append(
+                            f"data/daily_linem_up_games.json (Day {gday}): Fallback globe '🌐' for {p.get('player_name')} ({nat})"
+                        )
+
+    # 6. daily_linem_up_games.csv
+    lu_csv_path = os.path.join(root_dir, "daily_linem_up_games.csv")
+    if os.path.exists(lu_csv_path):
+        seen_lu_csv = set()
+        with open(lu_csv_path, "r", encoding="utf-8", newline="") as f:
+            for row in csv.DictReader(f):
+                gday = row.get("game_day")
+                for col in ("home_lineup", "away_lineup"):
+                    if not row.get(col):
+                        continue
+                    for p in json.loads(row[col]):
+                        if isinstance(p, dict):
+                            nat = p.get("nationality", "")
+                            if nat and nat not in seen_lu_csv:
+                                seen_lu_csv.add(nat)
+                                _check_value("daily_linem_up_games.csv", nat)
+                            if p.get("flag") == "🌐":
+                                errors.append(
+                                    f"daily_linem_up_games.csv (Day {gday}): Fallback globe '🌐' for {p.get('player_name')} ({nat})"
+                                )
+
+    if verifier is not None:
+        for err in errors:
+            verifier.log_issue("nationality_taxonomy", 0, "ERROR", err)
+
+    return errors
+
+
 def main():
     start_time = time.time()
     parser = argparse.ArgumentParser(description="Proactive Daily Puzzle Verification & Auto-Sync Cron")
@@ -1424,8 +1600,22 @@ def main():
     parser.add_argument("--no-ai-guard", dest="ai_guard", action="store_false", help="Disable LLM fact-checking.")
     parser.add_argument("--report-sheet", action="store_true", default=True, help="Post audit summary to Google Sheet (default: True).")
     parser.add_argument("--no-report-sheet", dest="report_sheet", action="store_false", help="Skip Google Sheet webhook reporting.")
+    parser.add_argument("--taxonomy-only", action="store_true", default=False, help="Run only the nationality taxonomy & flag integrity check across all datasets.")
     parser.add_argument("--exit-zero", action="store_true", default=False, help="Always exit with status code 0 even if issues are flagged.")
     args = parser.parse_args()
+
+    if args.taxonomy_only:
+        print("🔍 Running build-time nationality taxonomy & flag check...")
+        tax_errors = verify_nationality_taxonomy(root_dir=PROJECT_ROOT)
+        if tax_errors:
+            print(f"❌ Nationality taxonomy check FAILED with {len(tax_errors)} error(s):")
+            for err in tax_errors:
+                print(f"  - {err}")
+            if not args.exit_zero:
+                sys.exit(1)
+        else:
+            print("✅ Nationality taxonomy check PASSED: zero split nations, zero German labels, zero unmapped nationalities, zero '🌐' fallback flags.")
+        return
 
     offsets = parse_offsets_arg(args.offsets, args.offset)
     primary_offset = offsets[0]
@@ -1461,6 +1651,11 @@ def main():
     # Phase 0: Sync any Human-Approved Reviews from Google Sheet
     if not args.dry_run and args.fix:
         sync_approved_reviews()
+
+    # Phase 0.5: Build-time nationality taxonomy & flag integrity check
+    tax_errors = verify_nationality_taxonomy(root_dir=PROJECT_ROOT, verifier=verifier)
+    if not tax_errors:
+        print("  ✓ [nationality_taxonomy] Zero split nations, zero German labels, zero unmapped nationalities, zero '🌐' fallback flags.")
 
     # Phase 1: Tier 1 Deterministic Audits (across all requested offsets)
     for g in games:

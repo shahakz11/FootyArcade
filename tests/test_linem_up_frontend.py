@@ -641,5 +641,142 @@ const yesterdayUtc = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
             f"Node behavioral tests failed:\nSTDOUT:\n{result.stdout}\nSTDERR:\n{result.stderr}",
         )
 
+    def test_init_footy_ui_startup_and_hidden_player_seeding_in_node(self):
+        """Execute initFootyUI() from compiled games/linem_up.html without ReferenceError and verify puzzleData seeding."""
+        node_script = r"""
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const assert = require('assert');
+
+const baseDir = process.argv[1];
+
+function runStartupCheck(relPath, overridePuzzleData) {
+    const html = fs.readFileSync(path.join(baseDir, relPath), 'utf8');
+    const scripts = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+    const gameScript = scripts.find(s => s.includes("const GAME_ID") && s.includes("function initFootyUI()"));
+    assert(gameScript, `Could not find game script with initFootyUI in ${relPath}`);
+    assert(!gameScript.includes('activeGameData'), `${relPath} must not reference undeclared activeGameData`);
+
+    let capturedDropdownOpts = null;
+    const elements = {};
+    function makeEl(id) {
+        return {
+            id,
+            classList: { add() {}, remove() {}, contains() { return false; } },
+            addEventListener() {},
+            setAttribute() {},
+            getAttribute() { return null; },
+            style: {},
+            value: '',
+            textContent: '',
+            innerHTML: '',
+            disabled: false,
+            querySelector() { return null; },
+            querySelectorAll() { return []; },
+        };
+    }
+
+    const ctx = {
+        console,
+        Math,
+        Date,
+        Set,
+        Map,
+        Array,
+        Object,
+        JSON,
+        Number,
+        String,
+        Boolean,
+        RegExp,
+        Error,
+        setTimeout: () => 0,
+        clearTimeout: () => {},
+        DAILY_LINEMUP_GAME: overridePuzzleData,
+        PUZZLE_NUMBER: 23,
+        IS_BACK_IN_TIME: false,
+        MAX_BACK_DAYS: 7,
+        ALL_PLAYERS: [{ Name: 'Lionel Messi', Nationality: 'Argentina', Position: 'Attack', MarketValue: 180000000 }],
+        window: { location: { pathname: '/' + relPath, href: 'https://playmaker.best/' + relPath }, addEventListener() {} },
+        document: {
+            addEventListener() {},
+            getElementById(id) {
+                if (!elements[id]) elements[id] = makeEl(id);
+                return elements[id];
+            },
+            querySelector() { return null; },
+            querySelectorAll() { return []; },
+        },
+        FootyI18n: {
+            getLang: () => relPath.startsWith('es/') ? 'es' : 'en',
+            translateNationality: s => s,
+            translatePosition: s => s,
+        },
+        FootyUI: {
+            normalizeStr: s => String(s || '').replace(/[\u0131\u0130]/g, 'i').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, '').trim(),
+            FootyLives: class { constructor(opts) { this.opts = opts; } },
+            FootyWrongGuesses: class { constructor() {} },
+            FootyStorage: class { constructor() {} },
+            FootyModal: class { constructor() {} },
+            FootyDropdown: class {
+                constructor(opts) {
+                    capturedDropdownOpts = opts;
+                    this.opts = opts;
+                }
+            },
+        },
+    };
+    vm.createContext(ctx);
+    vm.runInContext(gameScript, ctx);
+    ctx.initFootyUI();
+    return capturedDropdownOpts;
+}
+
+// 1. Standard startup with home_hidden_players and away_hidden_players in puzzleData
+for (const relPath of ['games/linem_up.html', 'es/games/linem_up.html']) {
+    const opts = runStartupCheck(relPath, {
+        game_day: 23,
+        home_hidden_players: [
+            { name: 'Kenan Yıldız', nationality: 'Turkey', position: 'Attack' },
+            'Barış Alper Yılmaz',
+        ],
+        away_hidden_players: [
+            { player_name: 'Semih Kılıçsoy', nationality: 'Turkey', position: 'Attack' },
+        ],
+        home_lineup: [],
+        away_lineup: [],
+        total_missing: 3,
+    });
+    assert(opts && Array.isArray(opts.data), `FootyDropdown data missing for ${relPath}`);
+    const names = opts.data.map(p => p.Name);
+    assert(names.includes('Lionel Messi'), 'Existing ALL_PLAYERS seed should be preserved');
+    assert(names.includes('Kenan Yıldız'), `home_hidden_players object should seed in ${relPath}`);
+    assert(names.includes('Barış Alper Yılmaz'), `home_hidden_players string should seed in ${relPath}`);
+    assert(names.includes('Semih Kılıçsoy'), `away_hidden_players should seed in ${relPath}`);
+}
+
+// 2. Startup when puzzleData omits home_hidden_players / away_hidden_players
+const optsOmitted = runStartupCheck('games/linem_up.html', {
+    game_day: 23,
+    home_lineup: [],
+    away_lineup: [],
+    total_missing: 0,
+});
+assert(optsOmitted && Array.isArray(optsOmitted.data), 'FootyDropdown data must initialize cleanly when hidden player arrays are omitted');
+assert.strictEqual(optsOmitted.data.length, 1);
+"""
+        result = subprocess.run(
+            ['node', '-e', node_script, BASE_DIR],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(
+            result.returncode,
+            0,
+            f"Lin'em Up startup test failed:\nSTDOUT:\n{result.stdout}\nSTDERR:\n{result.stderr}",
+        )
+
 if __name__ == '__main__':
     unittest.main()

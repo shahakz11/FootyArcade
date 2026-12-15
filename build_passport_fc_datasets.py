@@ -22,33 +22,11 @@ from collections import defaultdict, Counter
 import pandas as pd
 import kagglehub
 from build_player_chain_datasets import clean_club_name
+from scripts.nationality_utils import normalize_nationality
 
-NATION_ALIASES = {
-    "Cote d'Ivoire": "Ivory Coast",
-    "Korea, South": "South Korea",
-    "Korea, North": "North Korea",
-    "Bosnia-Herzegovina": "Bosnia & Herzegovina",
-    "Bosnia and Herzegovina": "Bosnia & Herzegovina",
-    "Türkiye": "Turkey",
-    "The Gambia": "Gambia",
-    "DR Congo": "DR Congo",
-    "Congo": "Congo",
-    "United States": "United States",
-    "Czech Republic": "Czech Republic",
-    "Ireland": "Republic of Ireland",
-}
 
 def clean_nation_name(val):
-    if not val or not isinstance(val, str):
-        return ""
-    val = val.strip()
-    if '  ' in val:
-        val = val.split('  ')[0].strip()
-    if ' / ' in val:
-        val = val.split(' / ')[0].strip()
-    if '/' in val:
-        val = val.split('/')[0].strip()
-    return NATION_ALIASES.get(val, val)
+    return normalize_nationality(val)
 
 def normalize_name(s):
     if not isinstance(s, str):

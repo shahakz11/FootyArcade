@@ -1,0 +1,1999 @@
+{
+  "version": 1,
+  "nations": [
+    {
+      "iso_code": "AF",
+      "fifa_code": "AFG",
+      "canonical_name": "Afghanistan",
+      "demonym": "Afghan",
+      "flag_emoji": "🇦🇫",
+      "aliases": []
+    },
+    {
+      "iso_code": "AL",
+      "fifa_code": "ALB",
+      "canonical_name": "Albania",
+      "demonym": "Albanian",
+      "flag_emoji": "🇦🇱",
+      "aliases": []
+    },
+    {
+      "iso_code": "DZ",
+      "fifa_code": "ALG",
+      "canonical_name": "Algeria",
+      "demonym": "Algerian",
+      "flag_emoji": "🇩🇿",
+      "aliases": []
+    },
+    {
+      "iso_code": "AS",
+      "fifa_code": "ASA",
+      "canonical_name": "American Samoa",
+      "demonym": "American Samoan",
+      "flag_emoji": "🇦🇸",
+      "aliases": []
+    },
+    {
+      "iso_code": "VI",
+      "fifa_code": "VIR",
+      "canonical_name": "American Virgin Islands",
+      "demonym": "US Virgin Islander",
+      "flag_emoji": "🇻🇮",
+      "aliases": [
+        "US Virgin Islands",
+        "U.S. Virgin Islands",
+        "United States Virgin Islands",
+        "Virgin Islands, U.S."
+      ]
+    },
+    {
+      "iso_code": "AD",
+      "fifa_code": "AND",
+      "canonical_name": "Andorra",
+      "demonym": "Andorran",
+      "flag_emoji": "🇦🇩",
+      "aliases": []
+    },
+    {
+      "iso_code": "AO",
+      "fifa_code": "ANG",
+      "canonical_name": "Angola",
+      "demonym": "Angolan",
+      "flag_emoji": "🇦🇴",
+      "aliases": []
+    },
+    {
+      "iso_code": "AI",
+      "fifa_code": "AIA",
+      "canonical_name": "Anguilla",
+      "demonym": "Anguillan",
+      "flag_emoji": "🇦🇮",
+      "aliases": []
+    },
+    {
+      "iso_code": "AG",
+      "fifa_code": "ATG",
+      "canonical_name": "Antigua and Barbuda",
+      "demonym": "Antiguan",
+      "flag_emoji": "🇦🇬",
+      "aliases": [
+        "Antigua & Barbuda"
+      ]
+    },
+    {
+      "iso_code": "AR",
+      "fifa_code": "ARG",
+      "canonical_name": "Argentina",
+      "demonym": "Argentinian",
+      "flag_emoji": "🇦🇷",
+      "aliases": [
+        "Argentine"
+      ]
+    },
+    {
+      "iso_code": "AM",
+      "fifa_code": "ARM",
+      "canonical_name": "Armenia",
+      "demonym": "Armenian",
+      "flag_emoji": "🇦🇲",
+      "aliases": []
+    },
+    {
+      "iso_code": "AW",
+      "fifa_code": "ARU",
+      "canonical_name": "Aruba",
+      "demonym": "Aruban",
+      "flag_emoji": "🇦🇼",
+      "aliases": []
+    },
+    {
+      "iso_code": "AU",
+      "fifa_code": "AUS",
+      "canonical_name": "Australia",
+      "demonym": "Australian",
+      "flag_emoji": "🇦🇺",
+      "aliases": []
+    },
+    {
+      "iso_code": "AT",
+      "fifa_code": "AUT",
+      "canonical_name": "Austria",
+      "demonym": "Austrian",
+      "flag_emoji": "🇦🇹",
+      "aliases": []
+    },
+    {
+      "iso_code": "AZ",
+      "fifa_code": "AZE",
+      "canonical_name": "Azerbaijan",
+      "demonym": "Azerbaijani",
+      "flag_emoji": "🇦🇿",
+      "aliases": []
+    },
+    {
+      "iso_code": "BS",
+      "fifa_code": "BAH",
+      "canonical_name": "Bahamas",
+      "demonym": "Bahamian",
+      "flag_emoji": "🇧🇸",
+      "aliases": [
+        "The Bahamas"
+      ]
+    },
+    {
+      "iso_code": "BH",
+      "fifa_code": "BHR",
+      "canonical_name": "Bahrain",
+      "demonym": "Bahraini",
+      "flag_emoji": "🇧🇭",
+      "aliases": []
+    },
+    {
+      "iso_code": "BD",
+      "fifa_code": "BAN",
+      "canonical_name": "Bangladesh",
+      "demonym": "Bangladeshi",
+      "flag_emoji": "🇧🇩",
+      "aliases": []
+    },
+    {
+      "iso_code": "BB",
+      "fifa_code": "BRB",
+      "canonical_name": "Barbados",
+      "demonym": "Barbadian",
+      "flag_emoji": "🇧🇧",
+      "aliases": []
+    },
+    {
+      "iso_code": "BY",
+      "fifa_code": "BLR",
+      "canonical_name": "Belarus",
+      "demonym": "Belarusian",
+      "flag_emoji": "🇧🇾",
+      "aliases": []
+    },
+    {
+      "iso_code": "BE",
+      "fifa_code": "BEL",
+      "canonical_name": "Belgium",
+      "demonym": "Belgian",
+      "flag_emoji": "🇧🇪",
+      "aliases": []
+    },
+    {
+      "iso_code": "BZ",
+      "fifa_code": "BLZ",
+      "canonical_name": "Belize",
+      "demonym": "Belizean",
+      "flag_emoji": "🇧🇿",
+      "aliases": []
+    },
+    {
+      "iso_code": "BJ",
+      "fifa_code": "BEN",
+      "canonical_name": "Benin",
+      "demonym": "Beninese",
+      "flag_emoji": "🇧🇯",
+      "aliases": []
+    },
+    {
+      "iso_code": "BM",
+      "fifa_code": "BER",
+      "canonical_name": "Bermuda",
+      "demonym": "Bermudian",
+      "flag_emoji": "🇧🇲",
+      "aliases": []
+    },
+    {
+      "iso_code": "BT",
+      "fifa_code": "BHU",
+      "canonical_name": "Bhutan",
+      "demonym": "Bhutanese",
+      "flag_emoji": "🇧🇹",
+      "aliases": []
+    },
+    {
+      "iso_code": "BO",
+      "fifa_code": "BOL",
+      "canonical_name": "Bolivia",
+      "demonym": "Bolivian",
+      "flag_emoji": "🇧🇴",
+      "aliases": []
+    },
+    {
+      "iso_code": "BQ",
+      "fifa_code": "",
+      "canonical_name": "Bonaire",
+      "demonym": "Bonairean",
+      "flag_emoji": "🇧🇶",
+      "aliases": [
+        "Bonaire, Sint Eustatius and Saba"
+      ]
+    },
+    {
+      "iso_code": "BA",
+      "fifa_code": "BIH",
+      "canonical_name": "Bosnia and Herzegovina",
+      "demonym": "Bosnian",
+      "flag_emoji": "🇧🇦",
+      "aliases": [
+        "Bosnia-Herzegovina",
+        "Bosnia & Herzegovina",
+        "Bosnia"
+      ]
+    },
+    {
+      "iso_code": "BW",
+      "fifa_code": "BOT",
+      "canonical_name": "Botswana",
+      "demonym": "Motswana",
+      "flag_emoji": "🇧🇼",
+      "aliases": []
+    },
+    {
+      "iso_code": "BR",
+      "fifa_code": "BRA",
+      "canonical_name": "Brazil",
+      "demonym": "Brazilian",
+      "flag_emoji": "🇧🇷",
+      "aliases": [
+        "Brasil"
+      ]
+    },
+    {
+      "iso_code": "VG",
+      "fifa_code": "VGB",
+      "canonical_name": "British Virgin Islands",
+      "demonym": "British Virgin Islander",
+      "flag_emoji": "🇻🇬",
+      "aliases": [
+        "Virgin Islands, British"
+      ]
+    },
+    {
+      "iso_code": "BN",
+      "fifa_code": "BRU",
+      "canonical_name": "Brunei Darussalam",
+      "demonym": "Bruneian",
+      "flag_emoji": "🇧🇳",
+      "aliases": [
+        "Brunei"
+      ]
+    },
+    {
+      "iso_code": "BG",
+      "fifa_code": "BUL",
+      "canonical_name": "Bulgaria",
+      "demonym": "Bulgarian",
+      "flag_emoji": "🇧🇬",
+      "aliases": []
+    },
+    {
+      "iso_code": "BF",
+      "fifa_code": "BFA",
+      "canonical_name": "Burkina Faso",
+      "demonym": "Burkinabé",
+      "flag_emoji": "🇧🇫",
+      "aliases": [
+        "Burkinabe"
+      ]
+    },
+    {
+      "iso_code": "BI",
+      "fifa_code": "BDI",
+      "canonical_name": "Burundi",
+      "demonym": "Burundian",
+      "flag_emoji": "🇧🇮",
+      "aliases": []
+    },
+    {
+      "iso_code": "KH",
+      "fifa_code": "CAM",
+      "canonical_name": "Cambodia",
+      "demonym": "Cambodian",
+      "flag_emoji": "🇰🇭",
+      "aliases": []
+    },
+    {
+      "iso_code": "CM",
+      "fifa_code": "CMR",
+      "canonical_name": "Cameroon",
+      "demonym": "Cameroonian",
+      "flag_emoji": "🇨🇲",
+      "aliases": []
+    },
+    {
+      "iso_code": "CA",
+      "fifa_code": "CAN",
+      "canonical_name": "Canada",
+      "demonym": "Canadian",
+      "flag_emoji": "🇨🇦",
+      "aliases": []
+    },
+    {
+      "iso_code": "CV",
+      "fifa_code": "CPV",
+      "canonical_name": "Cape Verde",
+      "demonym": "Cape Verdean",
+      "flag_emoji": "🇨🇻",
+      "aliases": [
+        "Cabo Verde"
+      ]
+    },
+    {
+      "iso_code": "KY",
+      "fifa_code": "CAY",
+      "canonical_name": "Cayman Islands",
+      "demonym": "Caymanian",
+      "flag_emoji": "🇰🇾",
+      "aliases": []
+    },
+    {
+      "iso_code": "CF",
+      "fifa_code": "CTA",
+      "canonical_name": "Central African Republic",
+      "demonym": "Central African",
+      "flag_emoji": "🇨🇫",
+      "aliases": []
+    },
+    {
+      "iso_code": "TD",
+      "fifa_code": "CHA",
+      "canonical_name": "Chad",
+      "demonym": "Chadian",
+      "flag_emoji": "🇹🇩",
+      "aliases": []
+    },
+    {
+      "iso_code": "CL",
+      "fifa_code": "CHI",
+      "canonical_name": "Chile",
+      "demonym": "Chilean",
+      "flag_emoji": "🇨🇱",
+      "aliases": []
+    },
+    {
+      "iso_code": "CN",
+      "fifa_code": "CHN",
+      "canonical_name": "China",
+      "demonym": "Chinese",
+      "flag_emoji": "🇨🇳",
+      "aliases": [
+        "China PR",
+        "People's Republic of China"
+      ]
+    },
+    {
+      "iso_code": "TW",
+      "fifa_code": "TPE",
+      "canonical_name": "Chinese Taipei",
+      "demonym": "Taiwanese",
+      "flag_emoji": "🇹🇼",
+      "aliases": [
+        "Taiwan"
+      ]
+    },
+    {
+      "iso_code": "CO",
+      "fifa_code": "COL",
+      "canonical_name": "Colombia",
+      "demonym": "Colombian",
+      "flag_emoji": "🇨🇴",
+      "aliases": []
+    },
+    {
+      "iso_code": "KM",
+      "fifa_code": "COM",
+      "canonical_name": "Comoros",
+      "demonym": "Comorian",
+      "flag_emoji": "🇰🇲",
+      "aliases": []
+    },
+    {
+      "iso_code": "CG",
+      "fifa_code": "CGO",
+      "canonical_name": "Congo",
+      "demonym": "Congolese",
+      "flag_emoji": "🇨🇬",
+      "aliases": [
+        "Republic of the Congo",
+        "Congo-Brazzaville"
+      ]
+    },
+    {
+      "iso_code": "CK",
+      "fifa_code": "COK",
+      "canonical_name": "Cook Islands",
+      "demonym": "Cook Islander",
+      "flag_emoji": "🇨🇰",
+      "aliases": []
+    },
+    {
+      "iso_code": "CR",
+      "fifa_code": "CRC",
+      "canonical_name": "Costa Rica",
+      "demonym": "Costa Rican",
+      "flag_emoji": "🇨🇷",
+      "aliases": []
+    },
+    {
+      "iso_code": "HR",
+      "fifa_code": "CRO",
+      "canonical_name": "Croatia",
+      "demonym": "Croatian",
+      "flag_emoji": "🇭🇷",
+      "aliases": []
+    },
+    {
+      "iso_code": "CU",
+      "fifa_code": "CUB",
+      "canonical_name": "Cuba",
+      "demonym": "Cuban",
+      "flag_emoji": "🇨🇺",
+      "aliases": []
+    },
+    {
+      "iso_code": "CW",
+      "fifa_code": "CUW",
+      "canonical_name": "Curacao",
+      "demonym": "Curaçaoan",
+      "flag_emoji": "🇨🇼",
+      "aliases": [
+        "Curaçao"
+      ]
+    },
+    {
+      "iso_code": "CY",
+      "fifa_code": "CYP",
+      "canonical_name": "Cyprus",
+      "demonym": "Cypriot",
+      "flag_emoji": "🇨🇾",
+      "aliases": []
+    },
+    {
+      "iso_code": "CZ",
+      "fifa_code": "CZE",
+      "canonical_name": "Czech Republic",
+      "demonym": "Czech",
+      "flag_emoji": "🇨🇿",
+      "aliases": [
+        "Czechia"
+      ]
+    },
+    {
+      "iso_code": "CD",
+      "fifa_code": "COD",
+      "canonical_name": "DR Congo",
+      "demonym": "DR Congolese",
+      "flag_emoji": "🇨🇩",
+      "aliases": [
+        "Congo DR",
+        "Democratic Republic of the Congo",
+        "Congo-Kinshasa",
+        "Zaire"
+      ]
+    },
+    {
+      "iso_code": "DK",
+      "fifa_code": "DEN",
+      "canonical_name": "Denmark",
+      "demonym": "Danish",
+      "flag_emoji": "🇩🇰",
+      "aliases": []
+    },
+    {
+      "iso_code": "DJ",
+      "fifa_code": "DJI",
+      "canonical_name": "Djibouti",
+      "demonym": "Djiboutian",
+      "flag_emoji": "🇩🇯",
+      "aliases": []
+    },
+    {
+      "iso_code": "DM",
+      "fifa_code": "DMA",
+      "canonical_name": "Dominica",
+      "demonym": "Dominican",
+      "flag_emoji": "🇩🇲",
+      "aliases": []
+    },
+    {
+      "iso_code": "DO",
+      "fifa_code": "DOM",
+      "canonical_name": "Dominican Republic",
+      "demonym": "Dominican",
+      "flag_emoji": "🇩🇴",
+      "aliases": []
+    },
+    {
+      "iso_code": "EC",
+      "fifa_code": "ECU",
+      "canonical_name": "Ecuador",
+      "demonym": "Ecuadorian",
+      "flag_emoji": "🇪🇨",
+      "aliases": []
+    },
+    {
+      "iso_code": "EG",
+      "fifa_code": "EGY",
+      "canonical_name": "Egypt",
+      "demonym": "Egyptian",
+      "flag_emoji": "🇪🇬",
+      "aliases": []
+    },
+    {
+      "iso_code": "SV",
+      "fifa_code": "SLV",
+      "canonical_name": "El Salvador",
+      "demonym": "Salvadoran",
+      "flag_emoji": "🇸🇻",
+      "aliases": []
+    },
+    {
+      "iso_code": "GB-ENG",
+      "fifa_code": "ENG",
+      "canonical_name": "England",
+      "demonym": "English",
+      "flag_emoji": "🏴󠁧󠁢󠁥󠁮󠁧󠁿",
+      "aliases": []
+    },
+    {
+      "iso_code": "GQ",
+      "fifa_code": "EQG",
+      "canonical_name": "Equatorial Guinea",
+      "demonym": "Equatoguinean",
+      "flag_emoji": "🇬🇶",
+      "aliases": []
+    },
+    {
+      "iso_code": "ER",
+      "fifa_code": "ERI",
+      "canonical_name": "Eritrea",
+      "demonym": "Eritrean",
+      "flag_emoji": "🇪🇷",
+      "aliases": []
+    },
+    {
+      "iso_code": "EE",
+      "fifa_code": "EST",
+      "canonical_name": "Estonia",
+      "demonym": "Estonian",
+      "flag_emoji": "🇪🇪",
+      "aliases": []
+    },
+    {
+      "iso_code": "SZ",
+      "fifa_code": "SWZ",
+      "canonical_name": "Eswatini",
+      "demonym": "Swazi",
+      "flag_emoji": "🇸🇿",
+      "aliases": [
+        "Swaziland"
+      ]
+    },
+    {
+      "iso_code": "ET",
+      "fifa_code": "ETH",
+      "canonical_name": "Ethiopia",
+      "demonym": "Ethiopian",
+      "flag_emoji": "🇪🇹",
+      "aliases": []
+    },
+    {
+      "iso_code": "FK",
+      "fifa_code": "",
+      "canonical_name": "Falkland Islands",
+      "demonym": "Falkland Islander",
+      "flag_emoji": "🇫🇰",
+      "aliases": []
+    },
+    {
+      "iso_code": "FO",
+      "fifa_code": "FRO",
+      "canonical_name": "Faroe Islands",
+      "demonym": "Faroese",
+      "flag_emoji": "🇫🇴",
+      "aliases": []
+    },
+    {
+      "iso_code": "FJ",
+      "fifa_code": "FIJ",
+      "canonical_name": "Fiji",
+      "demonym": "Fijian",
+      "flag_emoji": "🇫🇯",
+      "aliases": []
+    },
+    {
+      "iso_code": "FI",
+      "fifa_code": "FIN",
+      "canonical_name": "Finland",
+      "demonym": "Finnish",
+      "flag_emoji": "🇫🇮",
+      "aliases": []
+    },
+    {
+      "iso_code": "FR",
+      "fifa_code": "FRA",
+      "canonical_name": "France",
+      "demonym": "French",
+      "flag_emoji": "🇫🇷",
+      "aliases": []
+    },
+    {
+      "iso_code": "GF",
+      "fifa_code": "",
+      "canonical_name": "French Guiana",
+      "demonym": "French Guianese",
+      "flag_emoji": "🇬🇫",
+      "aliases": []
+    },
+    {
+      "iso_code": "GA",
+      "fifa_code": "GAB",
+      "canonical_name": "Gabon",
+      "demonym": "Gabonese",
+      "flag_emoji": "🇬🇦",
+      "aliases": []
+    },
+    {
+      "iso_code": "GE",
+      "fifa_code": "GEO",
+      "canonical_name": "Georgia",
+      "demonym": "Georgian",
+      "flag_emoji": "🇬🇪",
+      "aliases": []
+    },
+    {
+      "iso_code": "DE",
+      "fifa_code": "GER",
+      "canonical_name": "Germany",
+      "demonym": "German",
+      "flag_emoji": "🇩🇪",
+      "aliases": [
+        "West Germany",
+        "East Germany"
+      ]
+    },
+    {
+      "iso_code": "GH",
+      "fifa_code": "GHA",
+      "canonical_name": "Ghana",
+      "demonym": "Ghanaian",
+      "flag_emoji": "🇬🇭",
+      "aliases": []
+    },
+    {
+      "iso_code": "GI",
+      "fifa_code": "GIB",
+      "canonical_name": "Gibraltar",
+      "demonym": "Gibraltarian",
+      "flag_emoji": "🇬🇮",
+      "aliases": []
+    },
+    {
+      "iso_code": "GR",
+      "fifa_code": "GRE",
+      "canonical_name": "Greece",
+      "demonym": "Greek",
+      "flag_emoji": "🇬🇷",
+      "aliases": []
+    },
+    {
+      "iso_code": "GD",
+      "fifa_code": "GRN",
+      "canonical_name": "Grenada",
+      "demonym": "Grenadian",
+      "flag_emoji": "🇬🇩",
+      "aliases": []
+    },
+    {
+      "iso_code": "GP",
+      "fifa_code": "",
+      "canonical_name": "Guadeloupe",
+      "demonym": "Guadeloupean",
+      "flag_emoji": "🇬🇵",
+      "aliases": []
+    },
+    {
+      "iso_code": "GU",
+      "fifa_code": "GUM",
+      "canonical_name": "Guam",
+      "demonym": "Guamanian",
+      "flag_emoji": "🇬🇺",
+      "aliases": []
+    },
+    {
+      "iso_code": "GT",
+      "fifa_code": "GUA",
+      "canonical_name": "Guatemala",
+      "demonym": "Guatemalan",
+      "flag_emoji": "🇬🇹",
+      "aliases": []
+    },
+    {
+      "iso_code": "GN",
+      "fifa_code": "GUI",
+      "canonical_name": "Guinea",
+      "demonym": "Guinean",
+      "flag_emoji": "🇬🇳",
+      "aliases": []
+    },
+    {
+      "iso_code": "GW",
+      "fifa_code": "GNB",
+      "canonical_name": "Guinea-Bissau",
+      "demonym": "Bissau-Guinean",
+      "flag_emoji": "🇬🇼",
+      "aliases": []
+    },
+    {
+      "iso_code": "GY",
+      "fifa_code": "GUY",
+      "canonical_name": "Guyana",
+      "demonym": "Guyanese",
+      "flag_emoji": "🇬🇾",
+      "aliases": []
+    },
+    {
+      "iso_code": "HT",
+      "fifa_code": "HAI",
+      "canonical_name": "Haiti",
+      "demonym": "Haitian",
+      "flag_emoji": "🇭🇹",
+      "aliases": []
+    },
+    {
+      "iso_code": "HN",
+      "fifa_code": "HON",
+      "canonical_name": "Honduras",
+      "demonym": "Honduran",
+      "flag_emoji": "🇭🇳",
+      "aliases": []
+    },
+    {
+      "iso_code": "HK",
+      "fifa_code": "HKG",
+      "canonical_name": "Hong Kong",
+      "demonym": "Hong Konger",
+      "flag_emoji": "🇭🇰",
+      "aliases": [
+        "Hongkong",
+        "Hong Kong, China"
+      ]
+    },
+    {
+      "iso_code": "HU",
+      "fifa_code": "HUN",
+      "canonical_name": "Hungary",
+      "demonym": "Hungarian",
+      "flag_emoji": "🇭🇺",
+      "aliases": []
+    },
+    {
+      "iso_code": "IS",
+      "fifa_code": "ISL",
+      "canonical_name": "Iceland",
+      "demonym": "Icelandic",
+      "flag_emoji": "🇮🇸",
+      "aliases": []
+    },
+    {
+      "iso_code": "IN",
+      "fifa_code": "IND",
+      "canonical_name": "India",
+      "demonym": "Indian",
+      "flag_emoji": "🇮🇳",
+      "aliases": []
+    },
+    {
+      "iso_code": "ID",
+      "fifa_code": "IDN",
+      "canonical_name": "Indonesia",
+      "demonym": "Indonesian",
+      "flag_emoji": "🇮🇩",
+      "aliases": []
+    },
+    {
+      "iso_code": "IR",
+      "fifa_code": "IRN",
+      "canonical_name": "Iran",
+      "demonym": "Iranian",
+      "flag_emoji": "🇮🇷",
+      "aliases": [
+        "IR Iran",
+        "Islamic Republic of Iran"
+      ]
+    },
+    {
+      "iso_code": "IQ",
+      "fifa_code": "IRQ",
+      "canonical_name": "Iraq",
+      "demonym": "Iraqi",
+      "flag_emoji": "🇮🇶",
+      "aliases": []
+    },
+    {
+      "iso_code": "IE",
+      "fifa_code": "IRL",
+      "canonical_name": "Ireland",
+      "demonym": "Irish",
+      "flag_emoji": "🇮🇪",
+      "aliases": [
+        "Republic of Ireland"
+      ]
+    },
+    {
+      "iso_code": "IM",
+      "fifa_code": "",
+      "canonical_name": "Isle of Man",
+      "demonym": "Manx",
+      "flag_emoji": "🇮🇲",
+      "aliases": []
+    },
+    {
+      "iso_code": "IL",
+      "fifa_code": "ISR",
+      "canonical_name": "Israel",
+      "demonym": "Israeli",
+      "flag_emoji": "🇮🇱",
+      "aliases": []
+    },
+    {
+      "iso_code": "IT",
+      "fifa_code": "ITA",
+      "canonical_name": "Italy",
+      "demonym": "Italian",
+      "flag_emoji": "🇮🇹",
+      "aliases": []
+    },
+    {
+      "iso_code": "CI",
+      "fifa_code": "CIV",
+      "canonical_name": "Ivory Coast",
+      "demonym": "Ivorian",
+      "flag_emoji": "🇨🇮",
+      "aliases": [
+        "Cote d'Ivoire",
+        "Côte d'Ivoire",
+        "Cote d Ivoire"
+      ]
+    },
+    {
+      "iso_code": "JM",
+      "fifa_code": "JAM",
+      "canonical_name": "Jamaica",
+      "demonym": "Jamaican",
+      "flag_emoji": "🇯🇲",
+      "aliases": []
+    },
+    {
+      "iso_code": "JP",
+      "fifa_code": "JPN",
+      "canonical_name": "Japan",
+      "demonym": "Japanese",
+      "flag_emoji": "🇯🇵",
+      "aliases": []
+    },
+    {
+      "iso_code": "JE",
+      "fifa_code": "",
+      "canonical_name": "Jersey",
+      "demonym": "Jerseyman",
+      "flag_emoji": "🇯🇪",
+      "aliases": []
+    },
+    {
+      "iso_code": "JO",
+      "fifa_code": "JOR",
+      "canonical_name": "Jordan",
+      "demonym": "Jordanian",
+      "flag_emoji": "🇯🇴",
+      "aliases": []
+    },
+    {
+      "iso_code": "KZ",
+      "fifa_code": "KAZ",
+      "canonical_name": "Kazakhstan",
+      "demonym": "Kazakhstani",
+      "flag_emoji": "🇰🇿",
+      "aliases": [
+        "Kazakh"
+      ]
+    },
+    {
+      "iso_code": "KE",
+      "fifa_code": "KEN",
+      "canonical_name": "Kenya",
+      "demonym": "Kenyan",
+      "flag_emoji": "🇰🇪",
+      "aliases": []
+    },
+    {
+      "iso_code": "KI",
+      "fifa_code": "",
+      "canonical_name": "Kiribati",
+      "demonym": "I-Kiribati",
+      "flag_emoji": "🇰🇮",
+      "aliases": []
+    },
+    {
+      "iso_code": "XK",
+      "fifa_code": "KOS",
+      "canonical_name": "Kosovo",
+      "demonym": "Kosovan",
+      "flag_emoji": "🇽🇰",
+      "aliases": []
+    },
+    {
+      "iso_code": "KW",
+      "fifa_code": "KUW",
+      "canonical_name": "Kuwait",
+      "demonym": "Kuwaiti",
+      "flag_emoji": "🇰🇼",
+      "aliases": []
+    },
+    {
+      "iso_code": "KG",
+      "fifa_code": "KGZ",
+      "canonical_name": "Kyrgyzstan",
+      "demonym": "Kyrgyz",
+      "flag_emoji": "🇰🇬",
+      "aliases": [
+        "Kyrgyz Republic"
+      ]
+    },
+    {
+      "iso_code": "LA",
+      "fifa_code": "LAO",
+      "canonical_name": "Laos",
+      "demonym": "Laotian",
+      "flag_emoji": "🇱🇦",
+      "aliases": [
+        "Lao PDR"
+      ]
+    },
+    {
+      "iso_code": "LV",
+      "fifa_code": "LVA",
+      "canonical_name": "Latvia",
+      "demonym": "Latvian",
+      "flag_emoji": "🇱🇻",
+      "aliases": []
+    },
+    {
+      "iso_code": "LB",
+      "fifa_code": "LBN",
+      "canonical_name": "Lebanon",
+      "demonym": "Lebanese",
+      "flag_emoji": "🇱🇧",
+      "aliases": []
+    },
+    {
+      "iso_code": "LS",
+      "fifa_code": "LES",
+      "canonical_name": "Lesotho",
+      "demonym": "Basotho",
+      "flag_emoji": "🇱🇸",
+      "aliases": []
+    },
+    {
+      "iso_code": "LR",
+      "fifa_code": "LBR",
+      "canonical_name": "Liberia",
+      "demonym": "Liberian",
+      "flag_emoji": "🇱🇷",
+      "aliases": []
+    },
+    {
+      "iso_code": "LY",
+      "fifa_code": "LBY",
+      "canonical_name": "Libya",
+      "demonym": "Libyan",
+      "flag_emoji": "🇱🇾",
+      "aliases": []
+    },
+    {
+      "iso_code": "LI",
+      "fifa_code": "LIE",
+      "canonical_name": "Liechtenstein",
+      "demonym": "Liechtensteiner",
+      "flag_emoji": "🇱🇮",
+      "aliases": []
+    },
+    {
+      "iso_code": "LT",
+      "fifa_code": "LTU",
+      "canonical_name": "Lithuania",
+      "demonym": "Lithuanian",
+      "flag_emoji": "🇱🇹",
+      "aliases": []
+    },
+    {
+      "iso_code": "LU",
+      "fifa_code": "LUX",
+      "canonical_name": "Luxembourg",
+      "demonym": "Luxembourgish",
+      "flag_emoji": "🇱🇺",
+      "aliases": []
+    },
+    {
+      "iso_code": "MO",
+      "fifa_code": "MAC",
+      "canonical_name": "Macao",
+      "demonym": "Macanese",
+      "flag_emoji": "🇲🇴",
+      "aliases": [
+        "Macau"
+      ]
+    },
+    {
+      "iso_code": "MG",
+      "fifa_code": "MAD",
+      "canonical_name": "Madagascar",
+      "demonym": "Malagasy",
+      "flag_emoji": "🇲🇬",
+      "aliases": []
+    },
+    {
+      "iso_code": "MW",
+      "fifa_code": "MWI",
+      "canonical_name": "Malawi",
+      "demonym": "Malawian",
+      "flag_emoji": "🇲🇼",
+      "aliases": []
+    },
+    {
+      "iso_code": "MY",
+      "fifa_code": "MAS",
+      "canonical_name": "Malaysia",
+      "demonym": "Malaysian",
+      "flag_emoji": "🇲🇾",
+      "aliases": []
+    },
+    {
+      "iso_code": "MV",
+      "fifa_code": "MDV",
+      "canonical_name": "Maldives",
+      "demonym": "Maldivian",
+      "flag_emoji": "🇲🇻",
+      "aliases": []
+    },
+    {
+      "iso_code": "ML",
+      "fifa_code": "MLI",
+      "canonical_name": "Mali",
+      "demonym": "Malian",
+      "flag_emoji": "🇲🇱",
+      "aliases": []
+    },
+    {
+      "iso_code": "MT",
+      "fifa_code": "MLT",
+      "canonical_name": "Malta",
+      "demonym": "Maltese",
+      "flag_emoji": "🇲🇹",
+      "aliases": []
+    },
+    {
+      "iso_code": "MH",
+      "fifa_code": "",
+      "canonical_name": "Marshall Islands",
+      "demonym": "Marshallese",
+      "flag_emoji": "🇲🇭",
+      "aliases": []
+    },
+    {
+      "iso_code": "MQ",
+      "fifa_code": "",
+      "canonical_name": "Martinique",
+      "demonym": "Martiniquais",
+      "flag_emoji": "🇲🇶",
+      "aliases": []
+    },
+    {
+      "iso_code": "MR",
+      "fifa_code": "MTN",
+      "canonical_name": "Mauritania",
+      "demonym": "Mauritanian",
+      "flag_emoji": "🇲🇷",
+      "aliases": []
+    },
+    {
+      "iso_code": "MU",
+      "fifa_code": "MRI",
+      "canonical_name": "Mauritius",
+      "demonym": "Mauritian",
+      "flag_emoji": "🇲🇺",
+      "aliases": []
+    },
+    {
+      "iso_code": "MX",
+      "fifa_code": "MEX",
+      "canonical_name": "Mexico",
+      "demonym": "Mexican",
+      "flag_emoji": "🇲🇽",
+      "aliases": []
+    },
+    {
+      "iso_code": "FM",
+      "fifa_code": "",
+      "canonical_name": "Micronesia",
+      "demonym": "Micronesian",
+      "flag_emoji": "🇫🇲",
+      "aliases": [
+        "Federated States of Micronesia"
+      ]
+    },
+    {
+      "iso_code": "MD",
+      "fifa_code": "MDA",
+      "canonical_name": "Moldova",
+      "demonym": "Moldovan",
+      "flag_emoji": "🇲🇩",
+      "aliases": []
+    },
+    {
+      "iso_code": "MC",
+      "fifa_code": "",
+      "canonical_name": "Monaco",
+      "demonym": "Monégasque",
+      "flag_emoji": "🇲🇨",
+      "aliases": []
+    },
+    {
+      "iso_code": "MN",
+      "fifa_code": "MNG",
+      "canonical_name": "Mongolia",
+      "demonym": "Mongolian",
+      "flag_emoji": "🇲🇳",
+      "aliases": []
+    },
+    {
+      "iso_code": "ME",
+      "fifa_code": "MNE",
+      "canonical_name": "Montenegro",
+      "demonym": "Montenegrin",
+      "flag_emoji": "🇲🇪",
+      "aliases": []
+    },
+    {
+      "iso_code": "MS",
+      "fifa_code": "MSR",
+      "canonical_name": "Montserrat",
+      "demonym": "Montserratian",
+      "flag_emoji": "🇲🇸",
+      "aliases": []
+    },
+    {
+      "iso_code": "MA",
+      "fifa_code": "MAR",
+      "canonical_name": "Morocco",
+      "demonym": "Moroccan",
+      "flag_emoji": "🇲🇦",
+      "aliases": []
+    },
+    {
+      "iso_code": "MZ",
+      "fifa_code": "MOZ",
+      "canonical_name": "Mozambique",
+      "demonym": "Mozambican",
+      "flag_emoji": "🇲🇿",
+      "aliases": []
+    },
+    {
+      "iso_code": "MM",
+      "fifa_code": "MYA",
+      "canonical_name": "Myanmar",
+      "demonym": "Burmese",
+      "flag_emoji": "🇲🇲",
+      "aliases": [
+        "Burma"
+      ]
+    },
+    {
+      "iso_code": "NA",
+      "fifa_code": "NAM",
+      "canonical_name": "Namibia",
+      "demonym": "Namibian",
+      "flag_emoji": "🇳🇦",
+      "aliases": []
+    },
+    {
+      "iso_code": "NR",
+      "fifa_code": "",
+      "canonical_name": "Nauru",
+      "demonym": "Nauruan",
+      "flag_emoji": "🇳🇷",
+      "aliases": []
+    },
+    {
+      "iso_code": "NP",
+      "fifa_code": "NEP",
+      "canonical_name": "Nepal",
+      "demonym": "Nepalese",
+      "flag_emoji": "🇳🇵",
+      "aliases": []
+    },
+    {
+      "iso_code": "NL",
+      "fifa_code": "NED",
+      "canonical_name": "Netherlands",
+      "demonym": "Dutch",
+      "flag_emoji": "🇳🇱",
+      "aliases": [
+        "Holland",
+        "The Netherlands"
+      ]
+    },
+    {
+      "iso_code": "NC",
+      "fifa_code": "NCL",
+      "canonical_name": "New Caledonia",
+      "demonym": "New Caledonian",
+      "flag_emoji": "🇳🇨",
+      "aliases": [
+        "Neukaledonien"
+      ]
+    },
+    {
+      "iso_code": "NZ",
+      "fifa_code": "NZL",
+      "canonical_name": "New Zealand",
+      "demonym": "New Zealander",
+      "flag_emoji": "🇳🇿",
+      "aliases": []
+    },
+    {
+      "iso_code": "NI",
+      "fifa_code": "NCA",
+      "canonical_name": "Nicaragua",
+      "demonym": "Nicaraguan",
+      "flag_emoji": "🇳🇮",
+      "aliases": []
+    },
+    {
+      "iso_code": "NE",
+      "fifa_code": "NIG",
+      "canonical_name": "Niger",
+      "demonym": "Nigerien",
+      "flag_emoji": "🇳🇪",
+      "aliases": []
+    },
+    {
+      "iso_code": "NG",
+      "fifa_code": "NGA",
+      "canonical_name": "Nigeria",
+      "demonym": "Nigerian",
+      "flag_emoji": "🇳🇬",
+      "aliases": []
+    },
+    {
+      "iso_code": "KP",
+      "fifa_code": "PRK",
+      "canonical_name": "North Korea",
+      "demonym": "North Korean",
+      "flag_emoji": "🇰🇵",
+      "aliases": [
+        "Korea, North",
+        "DPR Korea",
+        "Korea DPR"
+      ]
+    },
+    {
+      "iso_code": "MK",
+      "fifa_code": "MKD",
+      "canonical_name": "North Macedonia",
+      "demonym": "Macedonian",
+      "flag_emoji": "🇲🇰",
+      "aliases": [
+        "Macedonia",
+        "FYR Macedonia",
+        "North Macedonian"
+      ]
+    },
+    {
+      "iso_code": "GB-NIR",
+      "fifa_code": "NIR",
+      "canonical_name": "Northern Ireland",
+      "demonym": "Northern Irish",
+      "flag_emoji": "🇬🇧",
+      "aliases": []
+    },
+    {
+      "iso_code": "NO",
+      "fifa_code": "NOR",
+      "canonical_name": "Norway",
+      "demonym": "Norwegian",
+      "flag_emoji": "🇳🇴",
+      "aliases": []
+    },
+    {
+      "iso_code": "OM",
+      "fifa_code": "OMA",
+      "canonical_name": "Oman",
+      "demonym": "Omani",
+      "flag_emoji": "🇴🇲",
+      "aliases": []
+    },
+    {
+      "iso_code": "PK",
+      "fifa_code": "PAK",
+      "canonical_name": "Pakistan",
+      "demonym": "Pakistani",
+      "flag_emoji": "🇵🇰",
+      "aliases": []
+    },
+    {
+      "iso_code": "PW",
+      "fifa_code": "",
+      "canonical_name": "Palau",
+      "demonym": "Palauan",
+      "flag_emoji": "🇵🇼",
+      "aliases": []
+    },
+    {
+      "iso_code": "PS",
+      "fifa_code": "PLE",
+      "canonical_name": "Palestine",
+      "demonym": "Palestinian",
+      "flag_emoji": "🇵🇸",
+      "aliases": []
+    },
+    {
+      "iso_code": "PA",
+      "fifa_code": "PAN",
+      "canonical_name": "Panama",
+      "demonym": "Panamanian",
+      "flag_emoji": "🇵🇦",
+      "aliases": []
+    },
+    {
+      "iso_code": "PG",
+      "fifa_code": "PNG",
+      "canonical_name": "Papua New Guinea",
+      "demonym": "Papua New Guinean",
+      "flag_emoji": "🇵🇬",
+      "aliases": []
+    },
+    {
+      "iso_code": "PY",
+      "fifa_code": "PAR",
+      "canonical_name": "Paraguay",
+      "demonym": "Paraguayan",
+      "flag_emoji": "🇵🇾",
+      "aliases": []
+    },
+    {
+      "iso_code": "PE",
+      "fifa_code": "PER",
+      "canonical_name": "Peru",
+      "demonym": "Peruvian",
+      "flag_emoji": "🇵🇪",
+      "aliases": []
+    },
+    {
+      "iso_code": "PH",
+      "fifa_code": "PHI",
+      "canonical_name": "Philippines",
+      "demonym": "Filipino",
+      "flag_emoji": "🇵🇭",
+      "aliases": []
+    },
+    {
+      "iso_code": "PL",
+      "fifa_code": "POL",
+      "canonical_name": "Poland",
+      "demonym": "Polish",
+      "flag_emoji": "🇵🇱",
+      "aliases": []
+    },
+    {
+      "iso_code": "PT",
+      "fifa_code": "POR",
+      "canonical_name": "Portugal",
+      "demonym": "Portuguese",
+      "flag_emoji": "🇵🇹",
+      "aliases": []
+    },
+    {
+      "iso_code": "PR",
+      "fifa_code": "PUR",
+      "canonical_name": "Puerto Rico",
+      "demonym": "Puerto Rican",
+      "flag_emoji": "🇵🇷",
+      "aliases": []
+    },
+    {
+      "iso_code": "QA",
+      "fifa_code": "QAT",
+      "canonical_name": "Qatar",
+      "demonym": "Qatari",
+      "flag_emoji": "🇶🇦",
+      "aliases": []
+    },
+    {
+      "iso_code": "RO",
+      "fifa_code": "ROU",
+      "canonical_name": "Romania",
+      "demonym": "Romanian",
+      "flag_emoji": "🇷🇴",
+      "aliases": []
+    },
+    {
+      "iso_code": "RU",
+      "fifa_code": "RUS",
+      "canonical_name": "Russia",
+      "demonym": "Russian",
+      "flag_emoji": "🇷🇺",
+      "aliases": [
+        "Russian Federation",
+        "Soviet Union",
+        "USSR"
+      ]
+    },
+    {
+      "iso_code": "RW",
+      "fifa_code": "RWA",
+      "canonical_name": "Rwanda",
+      "demonym": "Rwandan",
+      "flag_emoji": "🇷🇼",
+      "aliases": []
+    },
+    {
+      "iso_code": "RE",
+      "fifa_code": "",
+      "canonical_name": "Réunion",
+      "demonym": "Réunionese",
+      "flag_emoji": "🇷🇪",
+      "aliases": [
+        "Reunion"
+      ]
+    },
+    {
+      "iso_code": "MF",
+      "fifa_code": "",
+      "canonical_name": "Saint-Martin",
+      "demonym": "Saint-Martinoise",
+      "flag_emoji": "🇲🇫",
+      "aliases": [
+        "Saint Martin"
+      ]
+    },
+    {
+      "iso_code": "WS",
+      "fifa_code": "SAM",
+      "canonical_name": "Samoa",
+      "demonym": "Samoan",
+      "flag_emoji": "🇼🇸",
+      "aliases": []
+    },
+    {
+      "iso_code": "SM",
+      "fifa_code": "SMR",
+      "canonical_name": "San Marino",
+      "demonym": "Sammarinese",
+      "flag_emoji": "🇸🇲",
+      "aliases": []
+    },
+    {
+      "iso_code": "ST",
+      "fifa_code": "STP",
+      "canonical_name": "Sao Tome and Principe",
+      "demonym": "São Toméan",
+      "flag_emoji": "🇸🇹",
+      "aliases": [
+        "São Tomé and Príncipe",
+        "Sao Tome & Principe"
+      ]
+    },
+    {
+      "iso_code": "SA",
+      "fifa_code": "KSA",
+      "canonical_name": "Saudi Arabia",
+      "demonym": "Saudi",
+      "flag_emoji": "🇸🇦",
+      "aliases": [
+        "Saudi Arabian"
+      ]
+    },
+    {
+      "iso_code": "GB-SCT",
+      "fifa_code": "SCO",
+      "canonical_name": "Scotland",
+      "demonym": "Scottish",
+      "flag_emoji": "🏴󠁧󠁢󠁳󠁣󠁴󠁿",
+      "aliases": []
+    },
+    {
+      "iso_code": "SN",
+      "fifa_code": "SEN",
+      "canonical_name": "Senegal",
+      "demonym": "Senegalese",
+      "flag_emoji": "🇸🇳",
+      "aliases": []
+    },
+    {
+      "iso_code": "RS",
+      "fifa_code": "SRB",
+      "canonical_name": "Serbia",
+      "demonym": "Serbian",
+      "flag_emoji": "🇷🇸",
+      "aliases": [
+        "Yugoslavia",
+        "Serbia and Montenegro"
+      ]
+    },
+    {
+      "iso_code": "SC",
+      "fifa_code": "SEY",
+      "canonical_name": "Seychelles",
+      "demonym": "Seychellois",
+      "flag_emoji": "🇸🇨",
+      "aliases": []
+    },
+    {
+      "iso_code": "SL",
+      "fifa_code": "SLE",
+      "canonical_name": "Sierra Leone",
+      "demonym": "Sierra Leonean",
+      "flag_emoji": "🇸🇱",
+      "aliases": []
+    },
+    {
+      "iso_code": "SG",
+      "fifa_code": "SGP",
+      "canonical_name": "Singapore",
+      "demonym": "Singaporean",
+      "flag_emoji": "🇸🇬",
+      "aliases": []
+    },
+    {
+      "iso_code": "SX",
+      "fifa_code": "",
+      "canonical_name": "Sint Maarten",
+      "demonym": "Sint Maartener",
+      "flag_emoji": "🇸🇽",
+      "aliases": []
+    },
+    {
+      "iso_code": "SK",
+      "fifa_code": "SVK",
+      "canonical_name": "Slovakia",
+      "demonym": "Slovak",
+      "flag_emoji": "🇸🇰",
+      "aliases": [
+        "Slovakian"
+      ]
+    },
+    {
+      "iso_code": "SI",
+      "fifa_code": "SVN",
+      "canonical_name": "Slovenia",
+      "demonym": "Slovenian",
+      "flag_emoji": "🇸🇮",
+      "aliases": [
+        "Slovene"
+      ]
+    },
+    {
+      "iso_code": "SB",
+      "fifa_code": "SOL",
+      "canonical_name": "Solomon Islands",
+      "demonym": "Solomon Islander",
+      "flag_emoji": "🇸🇧",
+      "aliases": []
+    },
+    {
+      "iso_code": "SO",
+      "fifa_code": "SOM",
+      "canonical_name": "Somalia",
+      "demonym": "Somali",
+      "flag_emoji": "🇸🇴",
+      "aliases": []
+    },
+    {
+      "iso_code": "ZA",
+      "fifa_code": "RSA",
+      "canonical_name": "South Africa",
+      "demonym": "South African",
+      "flag_emoji": "🇿🇦",
+      "aliases": []
+    },
+    {
+      "iso_code": "KR",
+      "fifa_code": "KOR",
+      "canonical_name": "South Korea",
+      "demonym": "South Korean",
+      "flag_emoji": "🇰🇷",
+      "aliases": [
+        "Korea, South",
+        "Republic of Korea",
+        "Korea Republic"
+      ]
+    },
+    {
+      "iso_code": "SS",
+      "fifa_code": "SSD",
+      "canonical_name": "South Sudan",
+      "demonym": "South Sudanese",
+      "flag_emoji": "🇸🇸",
+      "aliases": [
+        "Southern Sudan"
+      ]
+    },
+    {
+      "iso_code": "ES",
+      "fifa_code": "ESP",
+      "canonical_name": "Spain",
+      "demonym": "Spanish",
+      "flag_emoji": "🇪🇸",
+      "aliases": []
+    },
+    {
+      "iso_code": "LK",
+      "fifa_code": "SRI",
+      "canonical_name": "Sri Lanka",
+      "demonym": "Sri Lankan",
+      "flag_emoji": "🇱🇰",
+      "aliases": []
+    },
+    {
+      "iso_code": "KN",
+      "fifa_code": "SKN",
+      "canonical_name": "St. Kitts & Nevis",
+      "demonym": "Kittitian",
+      "flag_emoji": "🇰🇳",
+      "aliases": [
+        "Saint Kitts and Nevis",
+        "St. Kitts and Nevis",
+        "Saint Kitts & Nevis"
+      ]
+    },
+    {
+      "iso_code": "LC",
+      "fifa_code": "LCA",
+      "canonical_name": "St. Lucia",
+      "demonym": "Saint Lucian",
+      "flag_emoji": "🇱🇨",
+      "aliases": [
+        "Saint Lucia"
+      ]
+    },
+    {
+      "iso_code": "VC",
+      "fifa_code": "VIN",
+      "canonical_name": "St. Vincent & the Grenadines",
+      "demonym": "Vincentian",
+      "flag_emoji": "🇻🇨",
+      "aliases": [
+        "St. Vincent & Grenadinen",
+        "Saint Vincent and the Grenadines",
+        "St. Vincent and the Grenadines",
+        "St. Vincent & Grenadines"
+      ]
+    },
+    {
+      "iso_code": "SD",
+      "fifa_code": "SDN",
+      "canonical_name": "Sudan",
+      "demonym": "Sudanese",
+      "flag_emoji": "🇸🇩",
+      "aliases": []
+    },
+    {
+      "iso_code": "SR",
+      "fifa_code": "SUR",
+      "canonical_name": "Suriname",
+      "demonym": "Surinamese",
+      "flag_emoji": "🇸🇷",
+      "aliases": []
+    },
+    {
+      "iso_code": "SE",
+      "fifa_code": "SWE",
+      "canonical_name": "Sweden",
+      "demonym": "Swedish",
+      "flag_emoji": "🇸🇪",
+      "aliases": []
+    },
+    {
+      "iso_code": "CH",
+      "fifa_code": "SUI",
+      "canonical_name": "Switzerland",
+      "demonym": "Swiss",
+      "flag_emoji": "🇨🇭",
+      "aliases": []
+    },
+    {
+      "iso_code": "SY",
+      "fifa_code": "SYR",
+      "canonical_name": "Syria",
+      "demonym": "Syrian",
+      "flag_emoji": "🇸🇾",
+      "aliases": [
+        "Syrian Arab Republic"
+      ]
+    },
+    {
+      "iso_code": "PF",
+      "fifa_code": "TAH",
+      "canonical_name": "Tahiti",
+      "demonym": "Tahitian",
+      "flag_emoji": "🇵🇫",
+      "aliases": [
+        "French Polynesia"
+      ]
+    },
+    {
+      "iso_code": "TJ",
+      "fifa_code": "TJK",
+      "canonical_name": "Tajikistan",
+      "demonym": "Tajik",
+      "flag_emoji": "🇹🇯",
+      "aliases": []
+    },
+    {
+      "iso_code": "TZ",
+      "fifa_code": "TAN",
+      "canonical_name": "Tanzania",
+      "demonym": "Tanzanian",
+      "flag_emoji": "🇹🇿",
+      "aliases": []
+    },
+    {
+      "iso_code": "TH",
+      "fifa_code": "THA",
+      "canonical_name": "Thailand",
+      "demonym": "Thai",
+      "flag_emoji": "🇹🇭",
+      "aliases": []
+    },
+    {
+      "iso_code": "GM",
+      "fifa_code": "GAM",
+      "canonical_name": "The Gambia",
+      "demonym": "Gambian",
+      "flag_emoji": "🇬🇲",
+      "aliases": [
+        "Gambia"
+      ]
+    },
+    {
+      "iso_code": "TL",
+      "fifa_code": "TLS",
+      "canonical_name": "Timor-Leste",
+      "demonym": "Timorese",
+      "flag_emoji": "🇹🇱",
+      "aliases": [
+        "East Timor"
+      ]
+    },
+    {
+      "iso_code": "TG",
+      "fifa_code": "TOG",
+      "canonical_name": "Togo",
+      "demonym": "Togolese",
+      "flag_emoji": "🇹🇬",
+      "aliases": []
+    },
+    {
+      "iso_code": "TO",
+      "fifa_code": "TGA",
+      "canonical_name": "Tonga",
+      "demonym": "Tongan",
+      "flag_emoji": "🇹🇴",
+      "aliases": []
+    },
+    {
+      "iso_code": "TT",
+      "fifa_code": "TRI",
+      "canonical_name": "Trinidad and Tobago",
+      "demonym": "Trinidadian",
+      "flag_emoji": "🇹🇹",
+      "aliases": [
+        "Trinidad & Tobago"
+      ]
+    },
+    {
+      "iso_code": "TN",
+      "fifa_code": "TUN",
+      "canonical_name": "Tunisia",
+      "demonym": "Tunisian",
+      "flag_emoji": "🇹🇳",
+      "aliases": []
+    },
+    {
+      "iso_code": "TR",
+      "fifa_code": "TUR",
+      "canonical_name": "Turkey",
+      "demonym": "Turkish",
+      "flag_emoji": "🇹🇷",
+      "aliases": [
+        "Türkiye",
+        "Turkiye"
+      ]
+    },
+    {
+      "iso_code": "TM",
+      "fifa_code": "TKM",
+      "canonical_name": "Turkmenistan",
+      "demonym": "Turkmen",
+      "flag_emoji": "🇹🇲",
+      "aliases": []
+    },
+    {
+      "iso_code": "TC",
+      "fifa_code": "TCA",
+      "canonical_name": "Turks and Caicos Islands",
+      "demonym": "Turks and Caicos Islander",
+      "flag_emoji": "🇹🇨",
+      "aliases": [
+        "Turks- and Caicosinseln",
+        "Turks & Caicos Islands",
+        "Turks- and Caicos Islands"
+      ]
+    },
+    {
+      "iso_code": "TV",
+      "fifa_code": "",
+      "canonical_name": "Tuvalu",
+      "demonym": "Tuvaluan",
+      "flag_emoji": "🇹🇻",
+      "aliases": []
+    },
+    {
+      "iso_code": "UG",
+      "fifa_code": "UGA",
+      "canonical_name": "Uganda",
+      "demonym": "Ugandan",
+      "flag_emoji": "🇺🇬",
+      "aliases": []
+    },
+    {
+      "iso_code": "UA",
+      "fifa_code": "UKR",
+      "canonical_name": "Ukraine",
+      "demonym": "Ukrainian",
+      "flag_emoji": "🇺🇦",
+      "aliases": []
+    },
+    {
+      "iso_code": "AE",
+      "fifa_code": "UAE",
+      "canonical_name": "United Arab Emirates",
+      "demonym": "Emirati",
+      "flag_emoji": "🇦🇪",
+      "aliases": [
+        "UAE",
+        "U.A.E."
+      ]
+    },
+    {
+      "iso_code": "GB",
+      "fifa_code": "GBR",
+      "canonical_name": "United Kingdom",
+      "demonym": "British",
+      "flag_emoji": "🇬🇧",
+      "aliases": [
+        "Great Britain",
+        "UK"
+      ]
+    },
+    {
+      "iso_code": "US",
+      "fifa_code": "USA",
+      "canonical_name": "United States",
+      "demonym": "American",
+      "flag_emoji": "🇺🇸",
+      "aliases": [
+        "USA",
+        "U.S.A.",
+        "United States of America"
+      ]
+    },
+    {
+      "iso_code": "UY",
+      "fifa_code": "URU",
+      "canonical_name": "Uruguay",
+      "demonym": "Uruguayan",
+      "flag_emoji": "🇺🇾",
+      "aliases": []
+    },
+    {
+      "iso_code": "UZ",
+      "fifa_code": "UZB",
+      "canonical_name": "Uzbekistan",
+      "demonym": "Uzbek",
+      "flag_emoji": "🇺🇿",
+      "aliases": []
+    },
+    {
+      "iso_code": "VU",
+      "fifa_code": "VAN",
+      "canonical_name": "Vanuatu",
+      "demonym": "Ni-Vanuatu",
+      "flag_emoji": "🇻🇺",
+      "aliases": []
+    },
+    {
+      "iso_code": "VA",
+      "fifa_code": "",
+      "canonical_name": "Vatican City",
+      "demonym": "Vatican",
+      "flag_emoji": "🇻🇦",
+      "aliases": [
+        "Holy See"
+      ]
+    },
+    {
+      "iso_code": "VE",
+      "fifa_code": "VEN",
+      "canonical_name": "Venezuela",
+      "demonym": "Venezuelan",
+      "flag_emoji": "🇻🇪",
+      "aliases": []
+    },
+    {
+      "iso_code": "VN",
+      "fifa_code": "VIE",
+      "canonical_name": "Vietnam",
+      "demonym": "Vietnamese",
+      "flag_emoji": "🇻🇳",
+      "aliases": [
+        "Viet Nam"
+      ]
+    },
+    {
+      "iso_code": "GB-WLS",
+      "fifa_code": "WAL",
+      "canonical_name": "Wales",
+      "demonym": "Welsh",
+      "flag_emoji": "🏴󠁧󠁢󠁷󠁬󠁳󠁿",
+      "aliases": []
+    },
+    {
+      "iso_code": "YE",
+      "fifa_code": "YEM",
+      "canonical_name": "Yemen",
+      "demonym": "Yemeni",
+      "flag_emoji": "🇾🇪",
+      "aliases": []
+    },
+    {
+      "iso_code": "ZM",
+      "fifa_code": "ZAM",
+      "canonical_name": "Zambia",
+      "demonym": "Zambian",
+      "flag_emoji": "🇿🇲",
+      "aliases": []
+    },
+    {
+      "iso_code": "ZW",
+      "fifa_code": "ZIM",
+      "canonical_name": "Zimbabwe",
+      "demonym": "Zimbabwean",
+      "flag_emoji": "🇿🇼",
+      "aliases": []
+    }
+  ]
+}

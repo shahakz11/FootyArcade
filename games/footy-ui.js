@@ -1095,7 +1095,7 @@
             const rawCandidates = [...tier1, ...tier2, ...tier3];
             const candidateLimit = Math.min(rawCandidates.length, maxResults * 3);
 
-            // Deduplicate top candidates by normalized name + canonical nationality (preserving distinct homonyms)
+            // Deduplicate top candidates by normalized name + canonical nationality + role bucket (preserving distinct homonyms)
             const uniqueResults = [];
             const seenKeys = new Map();
             for (let i = 0; i < candidateLimit; i++) {
@@ -1107,7 +1107,9 @@
                         ? r.item._canonNatKey
                         : normalizeStr(canonicalizeCountry(r.item.Nationality || r.item.nationality || r.item.country || r.item.country_of_citizenship || ''));
                     if (natKey) {
-                        dedupeKey = `${norm}|${natKey}`;
+                        const rawPos = String(r.item.Position || r.item.position || '').trim().toLowerCase();
+                        const roleBucket = rawPos === 'goalkeeper' ? 'gk' : 'outfield';
+                        dedupeKey = `${norm}|${natKey}|${roleBucket}`;
                     } else if (r.item.id || r.item.player_id) {
                         dedupeKey = `${norm}|${r.item.id || r.item.player_id}`;
                     }
