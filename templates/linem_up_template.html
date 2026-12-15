@@ -810,11 +810,13 @@
 
             // Reopen modal button
             document.getElementById('reopen-modal-btn')?.addEventListener('click', () => {
-                const score = foundPlayerIds.size;
-                const maxScore = puzzleData.total_missing || 6;
-                const won = score >= maxScore;
-                const isPartial = !won && score >= Math.ceil(maxScore / 2);
-                showResultModal(won, won ? 'win' : (isPartial ? 'partial' : 'loss'), true);
+                const stored = storage.getPuzzleResult(puzzleNum, isBackInTime);
+                const score = (stored && typeof stored.score === 'number') ? stored.score : foundPlayerIds.size;
+                const maxScore = (stored && stored.maxScore) || puzzleData.total_missing || 6;
+                const won = stored ? Boolean(stored.won) : (score >= maxScore);
+                const isPartial = !won && ((stored && stored.outcome === 'partial') || score >= Math.ceil(maxScore / 2));
+                const outcome = won ? 'win' : (isPartial ? 'partial' : ((stored && stored.outcome) || 'loss'));
+                showResultModal(won, outcome, true, score);
             });
 
             // Give Up Button
@@ -1448,8 +1450,8 @@
             });
         }
 
-        function showResultModal(won, outcome = 'win', isRestore = false) {
-            const score = foundPlayerIds.size;
+        function showResultModal(won, outcome = 'win', isRestore = false, scoreOverride = null) {
+            const score = typeof scoreOverride === 'number' ? scoreOverride : foundPlayerIds.size;
             const maxScore = puzzleData.total_missing || 6;
             const isFullWin = won || (score >= maxScore);
             const isPartial = !isFullWin && (outcome === 'partial' || score >= Math.ceil(maxScore / 2));
@@ -1572,9 +1574,6 @@
                 hints: Array.from(revealedHints),
                 lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES
             };
-            try {
-                localStorage.setItem(`footy_v2_${GAME_ID}_progress_${puzzleNum}`, JSON.stringify(state));
-            } catch(e) {}
             storage.saveInProgress(puzzleNum, state, isBackInTime);
         }
 
@@ -1596,7 +1595,7 @@
 
             const isEs = isSpanish();
             const score = result.score !== undefined ? result.score : foundPlayerIds.size;
-            const maxScore = result.maxScore || 6;
+            const maxScore = result.maxScore || puzzleData.total_missing || 6;
             const isFullWin = Boolean(result.won);
             const isPartial = !isFullWin && (result.outcome === 'partial' || score >= Math.ceil(maxScore / 2));
             const outcome = isFullWin ? 'win' : (isPartial ? 'partial' : (result.outcome || 'loss'));
@@ -1613,96 +1612,12 @@
             }
 
             revealAllUnsolved();
-            showResultModal(isFullWin, outcome, true);
+            showResultModal(isFullWin, outcome, true, score);
             return true;
         }
 
         function restoreInProgressState() {
-            let saved = null;
-            try {
-                const raw = localStorage.getItem(`footy_v2_${GAME_ID}_progress_${puzzleNum}`);
-                if (raw) saved = JSON.parse(raw);
-            } catch(e) {}
-            if (!saved) {
-                saved = storage.getInProgress(puzzleNum, isBackInTime);
-            }
-
-            if (saved && typeof saved === 'object') {
-                if (Array.isArray(saved.found)) {
-                    saved.found.forEach(id => foundPlayerIds.add(id));
-                }
-                if (Array.isArray(saved.wrong)) {
-                    saved.wrong.forEach(w => {
-                        wrongGuessesSet.add(w);
-                        wrongGuessesCtrl.add(w);
-                    });
-                }
-                if (Array.isArray(saved.hints)) {
-                    saved.hints.forEach(id => revealedHints.add(id));
-                }
-                if (typeof saved.lives === 'number' && livesCtrl) {
-                    livesCtrl.set(saved.lives);
-                }
-                renderPitchBoards();
-
-                // If saved progress completed the match or expended lives
-                if (foundPlayerIds.size >= (puzzleData.total_missing || 6)) {
-                    endGame(true, 'win');
-                } else if (livesCtrl.isDead()) {
-                    endGame(false, 'loss');
-                }
-            }
-        }
-
-        function saveGameProgress() {
-            if (gameOver || isBackInTime) return;
-            const state = {
-                found: Array.from(foundPlayerIds),
-                wrong: Array.from(wrongGuessesSet),
-                hints: Array.from(revealedHints),
-                lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES
-            };
-            try {
-                localStorage.setItem(`footy_v2_${GAME_ID}_progress_${puzzleNum}`, JSON.stringify(state));
-            } catch(e) {}
-            storage.saveInProgress(puzzleNum, state, isBackInTime);
-        }
-
-        function checkAlreadyPlayed() {
-            const result = storage.getPuzzleResult(puzzleNum, isBackInTime);
-            if (!result) return false;
-
-            gameOver = true;
-            (puzzleData.home_lineup || []).concat(puzzleData.away_lineup || []).forEach(p => {
-                if (p.is_hidden) foundPlayerIds.add(p.player_id);
-            });
-            renderPitchBoards();
-
-            // Hide guess panel and give up button
-            const guessPanel = document.getElementById('fa-guess-panel');
-            if (guessPanel) guessPanel.classList.add('hidden');
-            const giveUpBtn = document.getElementById('give-up-btn');
-            if (giveUpBtn) giveUpBtn.classList.add('hidden');
-
-            const banner = document.getElementById('game-over-banner');
-            if (banner) banner.classList.remove('hidden');
-            const headline = document.getElementById('game-over-headline');
-            if (headline) headline.textContent = result.won ? 'LINEUPS COMPLETED!' : 'MATCH COMPLETED';
-
-            revealAllUnsolved();
-            showResultModal(result.won, result.outcome || (result.won ? 'win' : 'loss'), true);
-            return true;
-        }
-
-        function restoreInProgressState() {
-            let saved = null;
-            try {
-                const raw = localStorage.getItem(`footy_v2_${GAME_ID}_progress_${puzzleNum}`);
-                if (raw) saved = JSON.parse(raw);
-            } catch(e) {}
-            if (!saved) {
-                saved = storage.getInProgress(puzzleNum, isBackInTime);
-            }
+            const saved = storage.getInProgress(puzzleNum, isBackInTime);
 
             if (saved && typeof saved === 'object') {
                 if (Array.isArray(saved.found)) {
