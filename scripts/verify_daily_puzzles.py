@@ -74,7 +74,10 @@ from scripts.nationality_utils import (
     normalize_nationality,
     is_known_nationality,
     get_canonical_nationalities,
+    get_nation_from_demonym,
 )
+from scripts.alias_utils import normalize_search_text
+from scripts.name_normalization import normalize_player_name, dedupe_canonical_names
 
 FEEDBACK_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbxEG3jA0QduSlh3ZmMR-98lTK1i4AbO-FgmFpymlJTof_8DZpZdmODSto0Q4NTyX7_7OA/exec'
 DEFAULT_LAUNCH_DATE = datetime(2026, 7, 27)
@@ -409,6 +412,144 @@ def cross_examine_pool_with_ai(game_id, puzzle_num, step_num, criteria_desc, exi
     }
 
 
+_ANYONE_BUT_REF_CACHE = None
+_ANYONE_BUT_CAREER_DB_CACHE = None
+
+_AB_NAT_CLUB_RE = re.compile(r'^(.+?)\s+who played for\s+(.+)$')
+_AB_NAT_GOALS_RE = re.compile(r'^(.+?)\s+with\s+(\d+)\+\s*career goals$')
+
+
+def _get_anyone_but_ref_data(reload_cache=False):
+    """Lazily load and cache ID-keyed Anyone But reference data for deterministic Tier 1 checks."""
+    global _ANYONE_BUT_REF_CACHE
+    if _ANYONE_BUT_REF_CACHE is not None and not reload_cache:
+        return _ANYONE_BUT_REF_CACHE
+
+    from build_anyone_but_datasets import (
+        load_player_whitelist_with_lookups,
+        load_career_goals,
+    )
+
+    players, by_id, by_norm_name_nat = load_player_whitelist_with_lookups()
+    id_goals = load_career_goals(players, by_id=by_id, by_norm_name_nat=by_norm_name_nat)
+
+    goals_by_nat = {}
+    for rec in id_goals.values():
+        nat = normalize_nationality(rec.get("nationality", ""))
+        name = rec.get("name", "")
+        g = int(rec.get("goals", 0) or 0)
+        if nat and name and g > 0:
+            goals_by_nat.setdefault(nat, []).append((name, g))
+
+    csv_nat_goals = {}
+    csv_path = os.path.join(PROJECT_ROOT, "daily_anyone_but_games.csv")
+    if os.path.exists(csv_path):
+        with open(csv_path, "r", encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                lbl = r.get("table_label", "")
+                m_ng = _AB_NAT_GOALS_RE.match(lbl)
+                if not m_ng:
+                    continue
+                nat = get_nation_from_demonym(m_ng.group(1).strip())
+                thresh = int(m_ng.group(2))
+                if not nat:
+                    continue
+                gday = int(r.get("game_day", 0) or 0)
+                excl_norm = normalize_player_name(r.get("excluded_player", ""))
+                ans_norm = {normalize_player_name(a) for a in json.loads(r.get("answers", "[]"))}
+                csv_nat_goals.setdefault(nat, []).append({
+                    "game_day": gday,
+                    "table_number": int(r.get("table_number", 0) or 0),
+                    "excluded_norm": excl_norm,
+                    "threshold": thresh,
+                    "answers_norm": ans_norm,
+                    "label": lbl,
+                })
+
+    _ANYONE_BUT_REF_CACHE = {
+        "players": players,
+        "by_id": by_id,
+        "by_norm_name_nat": by_norm_name_nat,
+        "id_goals": id_goals,
+        "goals_by_nat": goals_by_nat,
+        "csv_nat_goals": csv_nat_goals,
+    }
+    return _ANYONE_BUT_REF_CACHE
+
+
+def _get_anyone_but_career_db():
+    """Lazily load .player_career_db.pkl only when verifying potential nat_club homonyms."""
+    global _ANYONE_BUT_CAREER_DB_CACHE
+    if _ANYONE_BUT_CAREER_DB_CACHE is not None:
+        return _ANYONE_BUT_CAREER_DB_CACHE
+
+    cache_path = os.path.join(PROJECT_ROOT, ".player_career_db.pkl")
+    if os.path.exists(cache_path):
+        with open(cache_path, "rb") as f:
+            _, _, club_to_entities, entity_name, _ = pickle.load(f)
+        _ANYONE_BUT_CAREER_DB_CACHE = (club_to_entities, entity_name)
+    else:
+        _ANYONE_BUT_CAREER_DB_CACHE = ({}, {})
+    return _ANYONE_BUT_CAREER_DB_CACHE
+
+
+def _expected_nat_goals_pool(ref_data, canon_nat, thresh, excluded_player):
+    """Return dict[normalized_name -> canonical_name] for the complete ID-verified nat_goals pool."""
+    excl_norm = normalize_player_name(excluded_player)
+    raw = [
+        name for name, g in ref_data["goals_by_nat"].get(canon_nat, [])
+        if g >= thresh and normalize_player_name(name) != excl_norm
+    ]
+    deduped = dedupe_canonical_names(raw)
+    return {normalize_player_name(n): n for n in deduped}
+
+
+def _verify_nat_club_answer_nationality(answer_name, req_nat, club_raw, ref_data):
+    """
+    Verify that `answer_name` matches `req_nat` in all_players.json and canonical player_id
+    metadata for `nat_club` tables. Returns (is_valid, reason).
+    """
+    players = ref_data["players"]
+    by_id = ref_data["by_id"]
+    by_norm_name_nat = ref_data["by_norm_name_nat"]
+
+    clean_a = re.sub(r'[\u200b-\u200f\u202a-\u202e\ufeff]', '', str(answer_name or '')).strip()
+    norm_a = normalize_search_text(clean_a)
+
+    # 1. Exact canonical match in all_players.json
+    canon_rec = players.get(clean_a)
+    if canon_rec is not None and canon_rec.get("nationality") == req_nat:
+        return True, ""
+
+    # 2. Check if a (norm_name, req_nat) record exists in all_players.json
+    homonym_rec = by_norm_name_nat.get((norm_a, req_nat))
+    if homonym_rec is None:
+        canon_nat = canon_rec.get("nationality", "Unknown") if canon_rec else "Unknown"
+        return False, f"canonical nationality is '{canon_nat}', expected '{req_nat}'"
+
+    # If the canonical record wasn't found by exact string (e.g. diacritic/invisible alias like Nemanja Vidić)
+    if canon_rec is None:
+        return True, ""
+
+    # Canonical player has a DIFFERENT nationality (potential wrong-nationality homonym like Robinho/Danilo/Simão).
+    # Only allow if a player_id with `req_nat` actually played for `club_raw` in the career database.
+    from build_player_chain_datasets import clean_club_name
+    canon_club = clean_club_name(club_raw) or club_raw
+    club_to_entities, entity_name = _get_anyone_but_career_db()
+    for eid in club_to_entities.get(canon_club, set()):
+        ename = entity_name.get(eid, "")
+        if normalize_search_text(ename) != norm_a:
+            continue
+        id_rec = by_id.get(str(eid))
+        if id_rec and id_rec.get("nationality") == req_nat:
+            return True, ""
+
+    return False, (
+        f"wrong-nationality homonym (canonical nationality is '{canon_rec.get('nationality', 'Unknown')}', "
+        f"no '{req_nat}' player_id verified for '{canon_club}')"
+    )
+
+
 class PuzzleVerifier:
     def __init__(self, fix_mode=False, dry_run=False):
         self.fix_mode = fix_mode
@@ -738,9 +879,15 @@ class PuzzleVerifier:
         if not tables:
             self.log_issue("anyone_but", puzzle_num, "ERROR", "Anyone But has 0 tables")
 
-        excluded_norm = normalize_str(excluded_player)
+        ref_data = _get_anyone_but_ref_data()
+        if not hasattr(self, "_seen_anyone_but_nat_goals"):
+            self._seen_anyone_but_nat_goals = {}
+
+        excluded_norm = normalize_player_name(excluded_player)
         summary_lines = []
         table_list = []
+        day_nat_goals = []
+
         for tbl in tables:
             t_num = tbl.get("table_number", 1)
             t_label = tbl.get("label", "")
@@ -754,8 +901,67 @@ class PuzzleVerifier:
             else:
                 for a in answers:
                     self.ensure_player_exists(a, "anyone_but", puzzle_num)
-                    if excluded_norm and normalize_str(a) == excluded_norm:
+                    if excluded_norm and normalize_player_name(a) == excluded_norm:
                         self.log_issue("anyone_but", puzzle_num, "ERROR", f"Table {t_num} contains excluded player '{excluded_player}'")
+
+                # Tier 1 Check 1 & 3: Nationality validation (nat_club & nat_goals) + ID-verified nat_goals completeness
+                m_nc = _AB_NAT_CLUB_RE.match(t_label)
+                m_ng = _AB_NAT_GOALS_RE.match(t_label)
+
+                if m_nc:
+                    req_nat = get_nation_from_demonym(m_nc.group(1).strip())
+                    club_raw = m_nc.group(2).strip()
+                    if req_nat:
+                        for a in answers:
+                            ok_nat, reason = _verify_nat_club_answer_nationality(a, req_nat, club_raw, ref_data)
+                            if not ok_nat:
+                                self.log_issue(
+                                    "anyone_but",
+                                    puzzle_num,
+                                    "ERROR",
+                                    f"Table {t_num} ({t_label}): nationality mismatch for '{a}' ({reason})",
+                                )
+                elif m_ng:
+                    req_nat = get_nation_from_demonym(m_ng.group(1).strip())
+                    thresh = int(m_ng.group(2))
+                    if req_nat:
+                        expected_map = _expected_nat_goals_pool(ref_data, req_nat, thresh, excluded_player)
+                        actual_map = {normalize_player_name(a): a for a in answers}
+
+                        # Check for unverified / wrong-nationality answers
+                        for norm_a, disp_a in actual_map.items():
+                            if norm_a not in expected_map:
+                                canon_rec = ref_data["players"].get(disp_a)
+                                canon_nat = canon_rec.get("nationality", "Unknown") if canon_rec else "Unknown"
+                                self.log_issue(
+                                    "anyone_but",
+                                    puzzle_num,
+                                    "ERROR",
+                                    f"Table {t_num} ({t_label}): wrong-nationality or unverified answer '{disp_a}' "
+                                    f"(canonical nationality: '{canon_nat}', required: '{req_nat}' with {thresh}+ career goals)",
+                                )
+
+                        # Check for truncated / missing ID-verified qualifying players
+                        missing_norms = sorted(set(expected_map.keys()) - set(actual_map.keys()))
+                        if missing_norms:
+                            missing_sample = [expected_map[k] for k in missing_norms[:5]]
+                            self.log_issue(
+                                "anyone_but",
+                                puzzle_num,
+                                "ERROR",
+                                f"Table {t_num} ({t_label}): truncated nat_goals pool missing {len(missing_norms)} "
+                                f"ID-verified qualifying player(s): {missing_sample}",
+                            )
+
+                        day_nat_goals.append({
+                            "game_day": puzzle_num,
+                            "table_number": t_num,
+                            "nationality": req_nat,
+                            "threshold": thresh,
+                            "excluded_norm": excluded_norm,
+                            "answers_norm": set(actual_map.keys()),
+                            "label": t_label,
+                        })
 
             summary_lines.append(f"- Table {t_num} ({t_label}): {len(answers)} answers (e.g. {answers[:3]})")
             table_list.append({
@@ -763,6 +969,69 @@ class PuzzleVerifier:
                 "label": t_label,
                 "answers": answers
             })
+
+        # Tier 1 Check 2: Same-day subset monotonicity across nat_goals tables of the same nationality
+        for i in range(len(day_nat_goals)):
+            for j in range(i + 1, len(day_nat_goals)):
+                a_tbl = day_nat_goals[i]
+                b_tbl = day_nat_goals[j]
+                if a_tbl["nationality"] != b_tbl["nationality"]:
+                    continue
+                low, high = (a_tbl, b_tbl) if a_tbl["threshold"] <= b_tbl["threshold"] else (b_tbl, a_tbl)
+                if low["threshold"] < high["threshold"]:
+                    inversions = sorted(high["answers_norm"] - low["answers_norm"])
+                    if inversions:
+                        self.log_issue(
+                            "anyone_but",
+                            puzzle_num,
+                            "ERROR",
+                            f"Same-day subset inversion for {low['nationality']}: Table {high['table_number']} "
+                            f"({high['threshold']}+) contains players missing from Table {low['table_number']} "
+                            f"({low['threshold']}+): {inversions[:5]}",
+                        )
+
+        # Tier 1 Check 2b: Cross-day subset monotonicity across nat_goals tables of the same nationality
+        for cur in day_nat_goals:
+            nat = cur["nationality"]
+            peer_entries = list(ref_data["csv_nat_goals"].get(nat, [])) + list(self._seen_anyone_but_nat_goals.get(nat, []))
+            for peer in peer_entries:
+                if peer["game_day"] == puzzle_num:
+                    continue
+                if cur["threshold"] < peer["threshold"]:
+                    inversions = sorted((peer["answers_norm"] - {cur["excluded_norm"]}) - cur["answers_norm"])
+                    if inversions:
+                        self.log_issue(
+                            "anyone_but",
+                            puzzle_num,
+                            "ERROR",
+                            f"Cross-day subset inversion for {nat}: Day {peer['game_day']} ({peer['threshold']}+) "
+                            f"contains players missing from Day {puzzle_num} Table {cur['table_number']} ({cur['threshold']}+): {inversions[:5]}",
+                        )
+                        break
+                elif cur["threshold"] > peer["threshold"]:
+                    inversions = sorted((cur["answers_norm"] - {peer["excluded_norm"]}) - peer["answers_norm"])
+                    if inversions:
+                        self.log_issue(
+                            "anyone_but",
+                            puzzle_num,
+                            "ERROR",
+                            f"Cross-day subset inversion for {nat}: Day {puzzle_num} Table {cur['table_number']} "
+                            f"({cur['threshold']}+) contains players missing from Day {peer['game_day']} ({peer['threshold']}+): {inversions[:5]}",
+                        )
+                        break
+                else:
+                    inversions = sorted((cur["answers_norm"] - {peer["excluded_norm"]}) - peer["answers_norm"])
+                    if inversions:
+                        self.log_issue(
+                            "anyone_but",
+                            puzzle_num,
+                            "ERROR",
+                            f"Cross-day monotonicity mismatch for {nat} ({cur['threshold']}+): Day {puzzle_num} "
+                            f"Table {cur['table_number']} has players missing from Day {peer['game_day']}: {inversions[:5]}",
+                        )
+                        break
+
+            self._seen_anyone_but_nat_goals.setdefault(nat, []).append(cur)
 
         question = f"For excluded player {excluded_player}, are the table criteria and answers accurate without missing prominent qualifying players?"
         summary_str = f"Excluded Player: {excluded_player}\n" + "\n".join(summary_lines)
