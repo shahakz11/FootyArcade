@@ -410,14 +410,82 @@ def cross_examine_pool_with_ai(game_id, puzzle_num, step_num, criteria_desc, exi
 
 
 class PuzzleVerifier:
-    def __init__(self, fix_mode=False, dry_run=False):
+    def __init__(self, fix_mode=False, dry_run=False, check_pool_parity=True):
         self.fix_mode = fix_mode
         self.dry_run = dry_run
+        self.check_pool_parity = check_pool_parity
         self.all_clubs, self.all_players, self.club_set, self.player_set = load_master_entities()
         self.nationality_set = {normalize_str(p.get("Nationality", "")) for p in self.all_players if p.get("Nationality")}
         self.issues = []
         self.fixes = []
         self.ai_checks = []
+        self._tat_engine = None
+
+    def _get_tat_engine(self):
+        """Lazily initialize ThisAndThatEngine for Tier 1 pool-parity checks."""
+        if self._tat_engine is None:
+            if not (
+                os.path.exists(".player_career_db.pkl")
+                and os.path.exists("all_players.json")
+                and os.path.exists(os.path.join("data", "honours_registry.json"))
+            ):
+                return None
+            from build_this_and_that_datasets import ThisAndThatEngine
+            self._tat_engine = ThisAndThatEngine()
+        return self._tat_engine
+
+    def _compute_expected_this_and_that_pool(self, st_a, st_b):
+        """Compute full expected intersection pool for recognized This & That statements.
+        Returns dict {name: mv} or None if statements are not recognized deterministic templates."""
+        from build_this_and_that_datasets import LEAGUES
+
+        def _parse_stmt(stmt):
+            if stmt.startswith("Played for "):
+                return ("club", stmt[len("Played for "):].strip())
+            if stmt.startswith("Represented ") and stmt.endswith(" internationally"):
+                return ("nation", stmt[len("Represented "):-len(" internationally")].strip())
+            for lid, linfo in LEAGUES.items():
+                if stmt == linfo["en"]:
+                    return ("league", lid)
+            if stmt.startswith("Won the "):
+                engine = self._get_tat_engine()
+                if engine is not None:
+                    for h in engine.honours:
+                        if stmt == h["en"]:
+                            return ("trophy", h["id"])
+            return (None, None)
+
+        kind_a, val_a = _parse_stmt(st_a)
+        kind_b, val_b = _parse_stmt(st_b)
+        if not kind_a or not kind_b:
+            return None
+
+        engine = self._get_tat_engine()
+        if engine is None:
+            return None
+
+        # Ensure referenced clubs actually exist in career DB (skip synthetic test mocks)
+        if kind_a == "club" and val_a not in engine.club_to_entities:
+            return None
+        if kind_b == "club" and val_b not in engine.club_to_entities:
+            return None
+
+        if kind_a == "club" and kind_b == "club":
+            p1 = engine.get_club_members(val_a)
+            p2 = engine.get_club_members(val_b)
+            return {n: p1[n] for n in p1 if n in p2}
+
+        by_kind = {kind_a: val_a, kind_b: val_b}
+        if "club" in by_kind and "nation" in by_kind:
+            return engine.get_nation_members(by_kind["club"], by_kind["nation"])
+        if "club" in by_kind and "trophy" in by_kind:
+            return engine.get_trophy_club_members(by_kind["trophy"], by_kind["club"])
+        if "club" in by_kind and "league" in by_kind:
+            league_id = by_kind["league"]
+            if not LEAGUES.get(league_id, {}).get("roster_complete") and not engine.pid_leagues:
+                return None
+            return engine.get_league_members(by_kind["club"], league_id)
+        return None
 
     def log_issue(self, game_id, puzzle_num, severity, message, entity_type=None, entity_val=None):
         issue = {
@@ -855,11 +923,53 @@ class PuzzleVerifier:
         if not answers or len(answers) == 0:
             self.log_issue("this_and_that", puzzle_num, "ERROR", "This & That puzzle has 0 answers")
         else:
+            seen_norms = set()
             for ans in answers:
                 if not ans or not isinstance(ans, str) or not ans.strip():
                     self.log_issue("this_and_that", puzzle_num, "ERROR", "Empty player name in This & That answer_names")
                 else:
                     self.ensure_player_exists(ans, "this_and_that", puzzle_num)
+                    anorm = normalize_str(ans)
+                    if anorm in seen_norms:
+                        self.log_issue("this_and_that", puzzle_num, "ERROR", f"Duplicate answer '{ans}' in This & That")
+                    seen_norms.add(anorm)
+
+            # Tier 1 deterministic pool-parity audit against .player_career_db.pkl,
+            # all_players.json, and data/honours_registry.json
+            if self.check_pool_parity and st_a and st_b:
+                expected_pool = self._compute_expected_this_and_that_pool(st_a, st_b)
+                if expected_pool is not None:
+                    if not (4 <= len(answers) <= 9):
+                        self.log_issue(
+                            "this_and_that",
+                            puzzle_num,
+                            "ERROR",
+                            f"This & That pool size {len(answers)} outside allowed [4, 9] range",
+                        )
+                    from scripts.alias_utils import normalize_search_text
+                    expected_by_norm = {normalize_search_text(n): n for n in expected_pool}
+                    actual_by_norm = {normalize_search_text(n): n for n in answers if isinstance(n, str)}
+
+                    missing = sorted(
+                        expected_by_norm[k] for k in expected_by_norm if k not in actual_by_norm
+                    )
+                    extra = sorted(
+                        actual_by_norm[k] for k in actual_by_norm if k not in expected_by_norm
+                    )
+                    if missing:
+                        self.log_issue(
+                            "this_and_that",
+                            puzzle_num,
+                            "ERROR",
+                            f"Pool parity mismatch for '{st_a}' AND '{st_b}': missing qualifying player(s): {missing}",
+                        )
+                    if extra:
+                        self.log_issue(
+                            "this_and_that",
+                            puzzle_num,
+                            "ERROR",
+                            f"Pool parity mismatch for '{st_a}' AND '{st_b}': non-qualifying player(s): {extra}",
+                        )
 
         question = f"Do all listed players satisfy BOTH '{st_a}' AND '{st_b}'?"
         summary_str = f"Statement A: {st_a}\nStatement B: {st_b}\nAnswers ({len(answers)}): {', '.join(answers)}"
@@ -1320,7 +1430,7 @@ def apply_approved_review_to_csv(item, games_by_id=None, recompile=True):
     # Atomically write updated CSV, then re-validate deterministically
     _atomic_write_csv(csv_path, fieldnames, rows)
 
-    check_verifier = PuzzleVerifier(fix_mode=False, dry_run=True)
+    check_verifier = PuzzleVerifier(fix_mode=False, dry_run=True, check_pool_parity=False)
     check_verifier.run_deterministic_audit(gid, pnum)
     errors = [i for i in check_verifier.issues if i["severity"] == "ERROR"]
     if errors:
