@@ -1,5 +1,5 @@
 game_day,selected_target,player_name,club_name,goals,appearances,nationality
-1,Premier League 2021/22,Heung-min Son,Tottenham Hotspur,23,35,"Korea, South"
+1,Premier League 2021/22,Heung-min Son,Tottenham Hotspur,23,35,South Korea
 1,Premier League 2021/22,Mohamed Salah,Liverpool,23,35,Egypt
 1,Premier League 2021/22,Cristiano Ronaldo,Manchester United,18,30,Portugal
 1,Premier League 2021/22,Harry Kane,Tottenham Hotspur,17,37,England
@@ -7,7 +7,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 1,Premier League 2021/22,Diogo Jota,Liverpool,15,35,Portugal
 1,Premier League 2021/22,Kevin De Bruyne,Manchester City,15,30,Belgium
 1,Premier League 2021/22,Jamie Vardy,Leicester City,15,25,England
-1,Premier League 2021/22,Wilfried Zaha,Crystal Palace,14,33,Cote d'Ivoire
+1,Premier League 2021/22,Wilfried Zaha,Crystal Palace,14,33,Ivory Coast
 1,Premier League 2021/22,Raheem Sterling,Manchester City,13,30,England
 2,Ligue 1 2024/25,Mason Greenwood,Marseille,21,34,England
 2,Ligue 1 2024/25,Ousmane Dembélé,Paris Saint-Germain,21,29,France
@@ -85,7 +85,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 9,Serie A 2017/18,Fabio Quagliarella,UC Sampdoria,19,35,Italy
 9,Serie A 2017/18,Dries Mertens,Napoli,18,38,Belgium
 9,Serie A 2017/18,Gonzalo Higuaín,Juventus,16,35,Argentina
-9,Serie A 2017/18,Edin Dzeko,Associazione Sportiva Roma,16,36,Bosnia-Herzegovina
+9,Serie A 2017/18,Edin Dzeko,Associazione Sportiva Roma,16,36,Bosnia and Herzegovina
 9,Serie A 2017/18,Giovanni Simeone,Fiorentina,14,38,Argentina
 9,Serie A 2017/18,Roberto Inglese,Chievo Verona,12,34,Italy
 9,Serie A 2017/18,Kevin Lasagna,Udinese Calcio,12,29,Italy
@@ -109,7 +109,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 11,Bundesliga 2021/22,Moussa Diaby,Bayer Leverkusen,13,32,France
 11,Bundesliga 2021/22,Max Kruse,Union Berlin,12,30,Germany
 11,Bundesliga 2021/22,Jonas Hofmann,Borussia Mönchengladbach,12,26,Germany
-12,Serie A 2016/17,Edin Dzeko,Associazione Sportiva Roma,29,37,Bosnia-Herzegovina
+12,Serie A 2016/17,Edin Dzeko,Associazione Sportiva Roma,29,37,Bosnia and Herzegovina
 12,Serie A 2016/17,Dries Mertens,Napoli,28,35,Belgium
 12,Serie A 2016/17,Andrea Belotti,Torino,26,35,Italy
 12,Serie A 2016/17,Gonzalo Higuaín,Juventus,24,38,Argentina
@@ -134,7 +134,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 14,UEFA Champions League 2017/18,Sadio Mané,Liverpool,10,11,Senegal
 14,UEFA Champions League 2017/18,Mohamed Salah,Liverpool,10,13,Egypt
 14,UEFA Champions League 2017/18,Wissam Ben Yedder,Sevilla,8,9,France
-14,UEFA Champions League 2017/18,Edin Dzeko,Associazione Sportiva Roma,8,12,Bosnia-Herzegovina
+14,UEFA Champions League 2017/18,Edin Dzeko,Associazione Sportiva Roma,8,12,Bosnia and Herzegovina
 14,UEFA Champions League 2017/18,Edinson Cavani,Paris Saint-Germain,7,8,Uruguay
 14,UEFA Champions League 2017/18,Harry Kane,Tottenham Hotspur,7,7,England
 14,UEFA Champions League 2017/18,Neymar,Paris Saint-Germain,6,7,Brazil
@@ -154,7 +154,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 16,La Liga 2021/22,Vinicius Junior,Real Madrid,17,35,Brazil
 16,La Liga 2021/22,Raúl de Tomás,Espanyol Barcelona,17,34,Spain
 16,La Liga 2021/22,Juanmi,Real Betis Balompié,16,33,Spain
-16,La Liga 2021/22,Enes Ünal,Getafe,16,37,Türkiye
+16,La Liga 2021/22,Enes Ünal,Getafe,16,37,Turkey
 16,La Liga 2021/22,Joselu,Deportivo Alavés,14,37,Spain
 16,La Liga 2021/22,José Luis Morales,Levante,13,35,Spain
 16,La Liga 2021/22,Ángel Correa,Atlético de Madrid,12,36,Argentina
@@ -171,14 +171,14 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 17,UEFA Europa League 2024/25,Kenneth Taylor,Ajax Amsterdam,5,11,Netherlands
 18,UEFA Europa League 2020/21,Gerard Moreno,Villarreal,7,12,Spain
 18,UEFA Europa League 2020/21,Borja Mayoral,Associazione Sportiva Roma,7,13,Spain
-18,UEFA Europa League 2020/21,Yusuf Yazıcı,Lille,7,8,Türkiye
+18,UEFA Europa League 2020/21,Yusuf Yazıcı,Lille,7,8,Turkey
 18,UEFA Europa League 2020/21,Pizzi,Benfica,7,8,Portugal
-18,UEFA Europa League 2020/21,Edin Dzeko,Associazione Sportiva Roma,6,10,Bosnia-Herzegovina
+18,UEFA Europa League 2020/21,Edin Dzeko,Associazione Sportiva Roma,6,10,Bosnia and Herzegovina
 18,UEFA Europa League 2020/21,Carlos Vinícius,Tottenham Hotspur,6,9,Brazil
 18,UEFA Europa League 2020/21,Munas Dabbur,Hoffenheim,6,7,Israel
 18,UEFA Europa League 2020/21,Edinson Cavani,Manchester United,6,5,Uruguay
 18,UEFA Europa League 2020/21,Paco Alcácer,Villarreal,6,10,Spain
-18,UEFA Europa League 2020/21,Nicolas Pépé,Arsenal,6,13,Cote d'Ivoire
+18,UEFA Europa League 2020/21,Nicolas Pépé,Arsenal,6,13,Ivory Coast
 19,Bundesliga 2018/19,Robert Lewandowski,Bayern Munich,22,33,Poland
 19,Bundesliga 2018/19,Paco Alcácer,Borussia Dortmund,18,26,Spain
 19,Bundesliga 2018/19,Kai Havertz,Bayer Leverkusen,17,34,Germany
@@ -188,7 +188,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 19,Bundesliga 2018/19,Marco Reus,Borussia Dortmund,17,27,Germany
 19,Bundesliga 2018/19,Ishak Belfodil,Hoffenheim,16,28,Algeria
 19,Bundesliga 2018/19,Timo Werner,RB Leipzig,16,30,Germany
-19,Bundesliga 2018/19,Sébastien Haller,Eintracht Frankfurt,15,29,Cote d'Ivoire
+19,Bundesliga 2018/19,Sébastien Haller,Eintracht Frankfurt,15,29,Ivory Coast
 20,La Liga 2024/25,Kylian Mbappé,Real Madrid,31,34,France
 20,La Liga 2024/25,Robert Lewandowski,Barcelona,27,34,Poland
 20,La Liga 2024/25,Ante Budimir,Osasuna,21,38,Croatia
@@ -201,11 +201,11 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 20,La Liga 2024/25,Javi Puado,Espanyol Barcelona,12,35,Spain
 21,Premier League 2013/14,Luis Suárez,Liverpool,31,33,Uruguay
 21,Premier League 2013/14,Daniel Sturridge,Liverpool,22,29,England
-21,Premier League 2013/14,Yaya Touré,Manchester City,20,35,Cote d'Ivoire
-21,Premier League 2013/14,Wilfried Bony,Swansea City,17,34,Cote d'Ivoire
+21,Premier League 2013/14,Yaya Touré,Manchester City,20,35,Ivory Coast
+21,Premier League 2013/14,Wilfried Bony,Swansea City,17,34,Ivory Coast
 21,Premier League 2013/14,Wayne Rooney,Manchester United,17,29,England
 21,Premier League 2013/14,Sergio Agüero,Manchester City,17,23,Argentina
-21,Premier League 2013/14,Edin Dzeko,Manchester City,16,31,Bosnia-Herzegovina
+21,Premier League 2013/14,Edin Dzeko,Manchester City,16,31,Bosnia and Herzegovina
 21,Premier League 2013/14,Olivier Giroud,Arsenal,16,36,France
 21,Premier League 2013/14,Jay Rodríguez,Southampton,15,33,England
 21,Premier League 2013/14,Romelu Lukaku,Everton,15,33,Belgium
@@ -237,7 +237,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 24,Serie A 2019/20,João Pedro,Cagliari Calcio,18,36,Italy
 24,Serie A 2019/20,Duván Zapata,Atalanta,18,28,Colombia
 24,Serie A 2019/20,Andrea Belotti,Torino,16,36,Italy
-24,Serie A 2019/20,Edin Dzeko,Associazione Sportiva Roma,16,35,Bosnia-Herzegovina
+24,Serie A 2019/20,Edin Dzeko,Associazione Sportiva Roma,16,35,Bosnia and Herzegovina
 24,Serie A 2019/20,Josip Ilicic,Atalanta,15,26,Slovenia
 25,Serie A 2023/24,Lautaro Martínez,Inter,24,33,Argentina
 25,Serie A 2023/24,Dušan Vlahović,Juventus,16,33,Serbia
@@ -247,7 +247,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 25,Serie A 2023/24,Romelu Lukaku,Associazione Sportiva Roma,13,32,Belgium
 25,Serie A 2023/24,Marcus Thuram,Inter,13,35,France
 25,Serie A 2023/24,Duván Zapata,Torino,13,37,Colombia
-25,Serie A 2023/24,Hakan Çalhanoğlu,Inter,13,32,Türkiye
+25,Serie A 2023/24,Hakan Çalhanoğlu,Inter,13,32,Turkey
 25,Serie A 2023/24,Paulo Dybala,Associazione Sportiva Roma,13,28,Argentina
 26,UEFA Champions League 2022/23,Erling Haaland,Manchester City,12,11,Norway
 26,UEFA Champions League 2022/23,Mohamed Salah,Liverpool,8,8,Egypt
@@ -260,7 +260,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 26,UEFA Champions League 2022/23,Victor Osimhen,Napoli,5,6,Nigeria
 26,UEFA Champions League 2022/23,Rodrygo,Real Madrid,5,12,Brazil
 27,Ligue 1 2013/14,Zlatan Ibrahimović,Paris Saint-Germain,26,33,Sweden
-27,Ligue 1 2013/14,Salomon Kalou,Lille,16,38,Cote d'Ivoire
+27,Ligue 1 2013/14,Salomon Kalou,Lille,16,38,Ivory Coast
 27,Ligue 1 2013/14,Vincent Aboubakar,Lorient,16,35,Cameroon
 27,Ligue 1 2013/14,Wissam Ben Yedder,Toulouse,16,38,France
 27,Ligue 1 2013/14,André-Pierre Gignac,Marseille,16,35,France
@@ -272,7 +272,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 28,Premier League 2020/21,Harry Kane,Tottenham Hotspur,23,35,England
 28,Premier League 2020/21,Mohamed Salah,Liverpool,22,37,Egypt
 28,Premier League 2020/21,Bruno Fernandes,Manchester United,18,37,Portugal
-28,Premier League 2020/21,Heung-min Son,Tottenham Hotspur,17,37,"Korea, South"
+28,Premier League 2020/21,Heung-min Son,Tottenham Hotspur,17,37,South Korea
 28,Premier League 2020/21,Patrick Bamford,Leeds United,17,38,England
 28,Premier League 2020/21,Dominic Calvert-Lewin,Everton,16,33,England
 28,Premier League 2020/21,Jamie Vardy,Leicester City,15,34,England
@@ -316,7 +316,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 32,UEFA Champions League 2018/19,Cristiano Ronaldo,Juventus,6,9,Portugal
 32,UEFA Champions League 2018/19,Moussa Marega,Porto,6,9,Mali
 32,UEFA Champions League 2018/19,Mohamed Salah,Liverpool,5,12,Egypt
-32,UEFA Champions League 2018/19,Edin Dzeko,Associazione Sportiva Roma,5,6,Bosnia-Herzegovina
+32,UEFA Champions League 2018/19,Edin Dzeko,Associazione Sportiva Roma,5,6,Bosnia and Herzegovina
 32,UEFA Champions League 2018/19,Andrej Kramaric,Hoffenheim,5,6,Croatia
 32,UEFA Champions League 2018/19,Neymar,Paris Saint-Germain,5,6,Brazil
 33,La Liga 2022/23,Robert Lewandowski,Barcelona,23,34,Poland
@@ -325,7 +325,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 33,La Liga 2022/23,Borja Iglesias,Real Betis Balompié,15,35,Spain
 33,La Liga 2022/23,Antoine Griezmann,Atlético de Madrid,15,38,France
 33,La Liga 2022/23,Vedat Muriqi,Mallorca,15,35,Kosovo
-33,La Liga 2022/23,Enes Ünal,Getafe,14,35,Türkiye
+33,La Liga 2022/23,Enes Ünal,Getafe,14,35,Turkey
 33,La Liga 2022/23,Álvaro Morata,Atlético de Madrid,13,36,Spain
 33,La Liga 2022/23,Taty Castellanos,Girona,13,35,Argentina
 33,La Liga 2022/23,Nicolas Jackson,Villarreal,12,26,Senegal
@@ -401,7 +401,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 40,Ligue 1 2021/22,Ludovic Ajorque,Strasbourg Alsace,12,36,France
 41,UEFA Champions League 2021/22,Karim Benzema,Real Madrid,15,12,France
 41,UEFA Champions League 2021/22,Robert Lewandowski,Bayern Munich,13,10,Poland
-41,UEFA Champions League 2021/22,Sébastien Haller,Ajax Amsterdam,11,8,Cote d'Ivoire
+41,UEFA Champions League 2021/22,Sébastien Haller,Ajax Amsterdam,11,8,Ivory Coast
 41,UEFA Champions League 2021/22,Mohamed Salah,Liverpool,8,13,Egypt
 41,UEFA Champions League 2021/22,Riyad Mahrez,Manchester City,7,12,Algeria
 41,UEFA Champions League 2021/22,Christopher Nkunku,RB Leipzig,7,6,France
@@ -416,7 +416,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 42,Ligue 1 2022/23,Loïs Openda,Lens,21,38,Belgium
 42,Ligue 1 2022/23,Habib Diallo,Strasbourg Alsace,20,37,Senegal
 42,Ligue 1 2022/23,Wissam Ben Yedder,Monaco,19,32,France
-42,Ligue 1 2022/23,Elye Wahi,Montpellier HSC,19,33,Cote d'Ivoire
+42,Ligue 1 2022/23,Elye Wahi,Montpellier HSC,19,33,Ivory Coast
 42,Ligue 1 2022/23,Terem Moffi,Lorient,18,34,Nigeria
 42,Ligue 1 2022/23,Lionel Messi,Paris Saint-Germain,16,32,Argentina
 43,UEFA Champions League 2016/17,Cristiano Ronaldo,Real Madrid,12,13,Portugal
@@ -454,7 +454,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 46,Ligue 1 2020/21,Wissam Ben Yedder,Monaco,20,37,France
 46,Ligue 1 2020/21,Kevin Volland,Monaco,16,35,Germany
 46,Ligue 1 2020/21,Ludovic Ajorque,Strasbourg Alsace,16,35,France
-46,Ligue 1 2020/21,Burak Yilmaz,Lille,16,28,Türkiye
+46,Ligue 1 2020/21,Burak Yilmaz,Lille,16,28,Turkey
 46,Ligue 1 2020/21,Gaëtan Laborde,Montpellier HSC,16,38,France
 46,Ligue 1 2020/21,Andy Delort,Montpellier HSC,15,30,Algeria
 46,Ligue 1 2020/21,Karl Toko Ekambi,Lyon,14,35,Cameroon
@@ -475,19 +475,19 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 48,Bundesliga 2023/24,Deniz Undav,Stuttgart,18,30,Germany
 48,Bundesliga 2023/24,Maximilian Beier,Hoffenheim,16,33,Germany
 48,Bundesliga 2023/24,Andrej Kramaric,Hoffenheim,15,30,Croatia
-48,Bundesliga 2023/24,Ermedin Demirovic,Augsburg,15,33,Bosnia-Herzegovina
+48,Bundesliga 2023/24,Ermedin Demirovic,Augsburg,15,33,Bosnia and Herzegovina
 48,Bundesliga 2023/24,Victor Boniface,Bayer Leverkusen,14,23,Nigeria
 48,Bundesliga 2023/24,Benjamin Sesko,RB Leipzig,14,31,Slovenia
 48,Bundesliga 2023/24,Donyell Malen,Borussia Dortmund,13,27,Netherlands
 49,Ligue 1 2018/19,Kylian Mbappé,Paris Saint-Germain,33,29,France
-49,Ligue 1 2018/19,Nicolas Pépé,Lille,22,38,Cote d'Ivoire
+49,Ligue 1 2018/19,Nicolas Pépé,Lille,22,38,Ivory Coast
 49,Ligue 1 2018/19,Edinson Cavani,Paris Saint-Germain,18,21,Uruguay
 49,Ligue 1 2018/19,Florian Thauvin,Marseille,16,33,France
 49,Ligue 1 2018/19,Neymar,Paris Saint-Germain,15,17,Brazil
 49,Ligue 1 2018/19,Radamel Falcao,Monaco,15,33,Colombia
 49,Ligue 1 2018/19,Moussa Dembélé,Lyon,15,33,France
 49,Ligue 1 2018/19,Andy Delort,Montpellier HSC,14,36,Algeria
-49,Ligue 1 2018/19,Jonathan Bamba,Lille,13,38,Cote d'Ivoire
+49,Ligue 1 2018/19,Jonathan Bamba,Lille,13,38,Ivory Coast
 49,Ligue 1 2018/19,Wahbi Khazri,Saint-Étienne,13,32,Tunisia
 50,Premier League 2023/24,Erling Haaland,Manchester City,27,31,Norway
 50,Premier League 2023/24,Cole Palmer,Chelsea,22,34,England
@@ -496,7 +496,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 50,Premier League 2023/24,Phil Foden,Manchester City,19,35,England
 50,Premier League 2023/24,Dominic Solanke,Bournemouth,19,38,England
 50,Premier League 2023/24,Mohamed Salah,Liverpool,18,32,Egypt
-50,Premier League 2023/24,Heung-min Son,Tottenham Hotspur,17,35,"Korea, South"
+50,Premier League 2023/24,Heung-min Son,Tottenham Hotspur,17,35,South Korea
 50,Premier League 2023/24,Jean-Philippe Mateta,Crystal Palace,16,35,France
 50,Premier League 2023/24,Jarrod Bowen,West Ham United,16,34,England
 51,Bundesliga 2017/18,Robert Lewandowski,Bayern Munich,29,30,Poland
@@ -526,7 +526,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 53,Bundesliga 2024/25,Tim Kleindienst,Borussia Mönchengladbach,16,31,Germany
 53,Bundesliga 2024/25,Omar Marmoush,Eintracht Frankfurt,15,17,Egypt
 53,Bundesliga 2024/25,Hugo Ekitiké,Eintracht Frankfurt,15,33,France
-53,Bundesliga 2024/25,Ermedin Demirovic,Stuttgart,15,34,Bosnia-Herzegovina
+53,Bundesliga 2024/25,Ermedin Demirovic,Stuttgart,15,34,Bosnia and Herzegovina
 53,Bundesliga 2024/25,Benjamin Sesko,RB Leipzig,13,33,Slovenia
 53,Bundesliga 2024/25,Michael Olise,Bayern Munich,12,34,France
 54,La Liga 2015/16,Luis Suárez,Barcelona,40,35,Uruguay
@@ -573,7 +573,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 58,UEFA Champions League 2012/13,Robert Lewandowski,Borussia Dortmund,10,13,Poland
 58,UEFA Champions League 2012/13,Lionel Messi,Barcelona,8,11,Argentina
 58,UEFA Champions League 2012/13,Thomas Müller,Bayern Munich,8,13,Germany
-58,UEFA Champions League 2012/13,Burak Yilmaz,Galatasaray,8,9,Türkiye
+58,UEFA Champions League 2012/13,Burak Yilmaz,Galatasaray,8,9,Turkey
 58,UEFA Champions League 2012/13,Alan,Braga,5,6,Brazil
 58,UEFA Champions League 2012/13,Jonas,Valencia,5,8,Brazil
 58,UEFA Champions League 2012/13,Karim Benzema,Real Madrid,5,10,France
@@ -643,7 +643,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 65,UEFA Europa League 2018/19,Luka Jović,Eintracht Frankfurt,11,14,Serbia
 65,UEFA Europa League 2018/19,Pierre-Emerick Aubameyang,Arsenal,8,12,Gabon
 65,UEFA Europa League 2018/19,Wissam Ben Yedder,Sevilla,8,8,France
-65,UEFA Europa League 2018/19,Sébastien Haller,Eintracht Frankfurt,6,10,Cote d'Ivoire
+65,UEFA Europa League 2018/19,Sébastien Haller,Eintracht Frankfurt,6,10,Ivory Coast
 65,UEFA Europa League 2018/19,Giovani Lo Celso,Real Betis Balompié,5,7,Argentina
 65,UEFA Europa League 2018/19,Pedro,Chelsea,5,14,Spain
 65,UEFA Europa League 2018/19,Alexandre Lacazette,Arsenal,5,10,France
@@ -667,7 +667,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 67,Bundesliga 2016/17,Max Kruse,Werder Bremen,15,23,Germany
 67,Bundesliga 2016/17,Andrej Kramaric,Hoffenheim,15,34,Croatia
 67,Bundesliga 2016/17,Arjen Robben,Bayern Munich,13,26,Netherlands
-67,Bundesliga 2016/17,Vedad Ibisevic,Hertha Berlin,12,32,Bosnia-Herzegovina
+67,Bundesliga 2016/17,Vedad Ibisevic,Hertha Berlin,12,32,Bosnia and Herzegovina
 67,Bundesliga 2016/17,Serge Gnabry,Werder Bremen,11,27,Germany
 68,Bundesliga 2015/16,Robert Lewandowski,Bayern Munich,30,32,Poland
 68,Bundesliga 2015/16,Pierre-Emerick Aubameyang,Borussia Dortmund,25,31,Gabon
@@ -676,25 +676,25 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 68,Bundesliga 2015/16,Anthony Modeste,Köln,15,34,France
 68,Bundesliga 2015/16,Sandro Wagner,Darmstadt 98,14,32,Germany
 68,Bundesliga 2015/16,Claudio Pizarro,Werder Bremen,14,28,Peru
-68,Bundesliga 2015/16,Salomon Kalou,Hertha Berlin,14,32,Cote d'Ivoire
+68,Bundesliga 2015/16,Salomon Kalou,Hertha Berlin,14,32,Ivory Coast
 68,Bundesliga 2015/16,Raffael,Borussia Mönchengladbach,13,31,Brazil
 68,Bundesliga 2015/16,Daniel Didavi,Stuttgart,13,31,Germany
 69,Bundesliga 2012/13,Stefan Kießling,Bayer Leverkusen,25,34,Germany
 69,Bundesliga 2012/13,Robert Lewandowski,Borussia Dortmund,24,31,Poland
 69,Bundesliga 2012/13,Alexander Meier,Eintracht Frankfurt,16,31,Germany
-69,Bundesliga 2012/13,Vedad Ibisevic,Stuttgart,15,30,Bosnia-Herzegovina
+69,Bundesliga 2012/13,Vedad Ibisevic,Stuttgart,15,30,Bosnia and Herzegovina
 69,Bundesliga 2012/13,Mario Mandzukic,Bayern Munich,15,24,Croatia
 69,Bundesliga 2012/13,Marco Reus,Borussia Dortmund,14,32,Germany
 69,Bundesliga 2012/13,Thomas Müller,Bayern Munich,13,28,Germany
 69,Bundesliga 2012/13,Ádám Szalai,Mainz 05,13,29,Hungary
 69,Bundesliga 2012/13,Mame Diouf,Hannover 96,12,28,Senegal
-69,Bundesliga 2012/13,Heung-min Son,Hamburger,12,33,"Korea, South"
+69,Bundesliga 2012/13,Heung-min Son,Hamburger,12,33,South Korea
 70,UEFA Europa League 2019/20,Bruno Fernandes,Sporting CP,8,10,Portugal
 70,UEFA Europa League 2019/20,Romelu Lukaku,Inter,7,6,Belgium
 70,UEFA Europa League 2019/20,Diogo Jota,Wolverhampton Wanderers,6,8,Portugal
 70,UEFA Europa League 2019/20,Daichi Kamada,Eintracht Frankfurt,6,10,Japan
 70,UEFA Europa League 2019/20,Alfredo Morelos,Rangers,6,9,Colombia
-70,UEFA Europa League 2019/20,Edin Visca,Basaksehir,6,10,Bosnia-Herzegovina
+70,UEFA Europa League 2019/20,Edin Visca,Basaksehir,6,10,Bosnia and Herzegovina
 70,UEFA Europa League 2019/20,Andraz Sporar,Sporting CP,6,8,Slovenia
 70,UEFA Europa League 2019/20,Munir El Haddadi,Sevilla,5,9,Morocco
 70,UEFA Europa League 2019/20,Mason Greenwood,Manchester United,5,9,England
@@ -706,7 +706,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 71,Ligue 1 2012/13,Jérémie Aliadière,Lorient,15,31,France
 71,Ligue 1 2012/13,Anthony Modeste,Bastia,15,36,France
 71,Ligue 1 2012/13,Wissam Ben Yedder,Toulouse,15,34,France
-71,Ligue 1 2012/13,Salomon Kalou,Lille,14,28,Cote d'Ivoire
+71,Ligue 1 2012/13,Salomon Kalou,Lille,14,28,Ivory Coast
 71,Ligue 1 2012/13,Saber Khalifa,Thonon Évian Grand Genève,13,25,Tunisia
 71,Ligue 1 2012/13,André-Pierre Gignac,Marseille,13,31,France
 72,Serie A 2024/25,Mateo Retegui,Atalanta,25,36,Italy
@@ -734,7 +734,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 74,Ligue 1 2014/15,Zlatan Ibrahimović,Paris Saint-Germain,19,24,Sweden
 74,Ligue 1 2014/15,Edinson Cavani,Paris Saint-Germain,18,35,Uruguay
 74,Ligue 1 2014/15,Claudio Beauvue,EA Guingamp,17,36,Guadeloupe
-74,Ligue 1 2014/15,Max Gradel,Saint-Étienne,17,31,Cote d'Ivoire
+74,Ligue 1 2014/15,Max Gradel,Saint-Étienne,17,31,Ivory Coast
 74,Ligue 1 2014/15,Diego Rolán,Girondins Bordeaux,15,36,Uruguay
 74,Ligue 1 2014/15,Wissam Ben Yedder,Toulouse,14,36,France
 74,Ligue 1 2014/15,Nabil Fekir,Lyon,13,34,France
@@ -799,7 +799,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 80,La Liga 2014/15,Sergio García,Espanyol Barcelona,14,35,Spain
 80,La Liga 2014/15,Jonathas,Elche,14,34,Brazil
 80,La Liga 2014/15,Nolito,Celta Vigo,13,36,Spain
-81,UEFA Europa League 2016/17,Edin Dzeko,Associazione Sportiva Roma,8,8,Bosnia-Herzegovina
+81,UEFA Europa League 2016/17,Edin Dzeko,Associazione Sportiva Roma,8,8,Bosnia and Herzegovina
 81,UEFA Europa League 2016/17,Giuliano,AO Zenit Sankt-Peterburg,8,8,Brazil
 81,UEFA Europa League 2016/17,Aritz Aduriz,Athletic Bilbao,7,6,Spain
 81,UEFA Europa League 2016/17,Alexandre Lacazette,Lyon,6,8,France
@@ -909,7 +909,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 91,Ligue 1 2023/24,Gonçalo Ramos,Paris Saint-Germain,11,29,Portugal
 91,Ligue 1 2023/24,Terem Moffi,Nice,11,30,Nigeria
 91,Ligue 1 2023/24,Arnaud Kalimuendo,Rennes,10,30,France
-92,Premier League 2021/22,Heung-min Son,Tottenham Hotspur,23,35,"Korea, South"
+92,Premier League 2021/22,Heung-min Son,Tottenham Hotspur,23,35,South Korea
 92,Premier League 2021/22,Mohamed Salah,Liverpool,23,35,Egypt
 92,Premier League 2021/22,Cristiano Ronaldo,Manchester United,18,30,Portugal
 92,Premier League 2021/22,Harry Kane,Tottenham Hotspur,17,37,England
@@ -917,7 +917,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 92,Premier League 2021/22,Diogo Jota,Liverpool,15,35,Portugal
 92,Premier League 2021/22,Kevin De Bruyne,Manchester City,15,30,Belgium
 92,Premier League 2021/22,Jamie Vardy,Leicester City,15,25,England
-92,Premier League 2021/22,Wilfried Zaha,Crystal Palace,14,33,Cote d'Ivoire
+92,Premier League 2021/22,Wilfried Zaha,Crystal Palace,14,33,Ivory Coast
 92,Premier League 2021/22,Raheem Sterling,Manchester City,13,30,England
 93,Ligue 1 2024/25,Mason Greenwood,Marseille,21,34,England
 93,Ligue 1 2024/25,Ousmane Dembélé,Paris Saint-Germain,21,29,France
@@ -995,7 +995,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 100,Serie A 2017/18,Fabio Quagliarella,UC Sampdoria,19,35,Italy
 100,Serie A 2017/18,Dries Mertens,Napoli,18,38,Belgium
 100,Serie A 2017/18,Gonzalo Higuaín,Juventus,16,35,Argentina
-100,Serie A 2017/18,Edin Dzeko,Associazione Sportiva Roma,16,36,Bosnia-Herzegovina
+100,Serie A 2017/18,Edin Dzeko,Associazione Sportiva Roma,16,36,Bosnia and Herzegovina
 100,Serie A 2017/18,Giovanni Simeone,Fiorentina,14,38,Argentina
 100,Serie A 2017/18,Roberto Inglese,Chievo Verona,12,34,Italy
 100,Serie A 2017/18,Kevin Lasagna,Udinese Calcio,12,29,Italy
@@ -1019,7 +1019,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 102,Bundesliga 2021/22,Moussa Diaby,Bayer Leverkusen,13,32,France
 102,Bundesliga 2021/22,Max Kruse,Union Berlin,12,30,Germany
 102,Bundesliga 2021/22,Jonas Hofmann,Borussia Mönchengladbach,12,26,Germany
-103,Serie A 2016/17,Edin Dzeko,Associazione Sportiva Roma,29,37,Bosnia-Herzegovina
+103,Serie A 2016/17,Edin Dzeko,Associazione Sportiva Roma,29,37,Bosnia and Herzegovina
 103,Serie A 2016/17,Dries Mertens,Napoli,28,35,Belgium
 103,Serie A 2016/17,Andrea Belotti,Torino,26,35,Italy
 103,Serie A 2016/17,Gonzalo Higuaín,Juventus,24,38,Argentina
@@ -1044,7 +1044,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 105,UEFA Champions League 2017/18,Sadio Mané,Liverpool,10,11,Senegal
 105,UEFA Champions League 2017/18,Mohamed Salah,Liverpool,10,13,Egypt
 105,UEFA Champions League 2017/18,Wissam Ben Yedder,Sevilla,8,9,France
-105,UEFA Champions League 2017/18,Edin Dzeko,Associazione Sportiva Roma,8,12,Bosnia-Herzegovina
+105,UEFA Champions League 2017/18,Edin Dzeko,Associazione Sportiva Roma,8,12,Bosnia and Herzegovina
 105,UEFA Champions League 2017/18,Edinson Cavani,Paris Saint-Germain,7,8,Uruguay
 105,UEFA Champions League 2017/18,Harry Kane,Tottenham Hotspur,7,7,England
 105,UEFA Champions League 2017/18,Neymar,Paris Saint-Germain,6,7,Brazil
@@ -1064,7 +1064,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 107,La Liga 2021/22,Vinicius Junior,Real Madrid,17,35,Brazil
 107,La Liga 2021/22,Raúl de Tomás,Espanyol Barcelona,17,34,Spain
 107,La Liga 2021/22,Juanmi,Real Betis Balompié,16,33,Spain
-107,La Liga 2021/22,Enes Ünal,Getafe,16,37,Türkiye
+107,La Liga 2021/22,Enes Ünal,Getafe,16,37,Turkey
 107,La Liga 2021/22,Joselu,Deportivo Alavés,14,37,Spain
 107,La Liga 2021/22,José Luis Morales,Levante,13,35,Spain
 107,La Liga 2021/22,Ángel Correa,Atlético de Madrid,12,36,Argentina
@@ -1081,14 +1081,14 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 108,UEFA Europa League 2024/25,Kenneth Taylor,Ajax Amsterdam,5,11,Netherlands
 109,UEFA Europa League 2020/21,Gerard Moreno,Villarreal,7,12,Spain
 109,UEFA Europa League 2020/21,Borja Mayoral,Associazione Sportiva Roma,7,13,Spain
-109,UEFA Europa League 2020/21,Yusuf Yazıcı,Lille,7,8,Türkiye
+109,UEFA Europa League 2020/21,Yusuf Yazıcı,Lille,7,8,Turkey
 109,UEFA Europa League 2020/21,Pizzi,Benfica,7,8,Portugal
-109,UEFA Europa League 2020/21,Edin Dzeko,Associazione Sportiva Roma,6,10,Bosnia-Herzegovina
+109,UEFA Europa League 2020/21,Edin Dzeko,Associazione Sportiva Roma,6,10,Bosnia and Herzegovina
 109,UEFA Europa League 2020/21,Carlos Vinícius,Tottenham Hotspur,6,9,Brazil
 109,UEFA Europa League 2020/21,Munas Dabbur,Hoffenheim,6,7,Israel
 109,UEFA Europa League 2020/21,Edinson Cavani,Manchester United,6,5,Uruguay
 109,UEFA Europa League 2020/21,Paco Alcácer,Villarreal,6,10,Spain
-109,UEFA Europa League 2020/21,Nicolas Pépé,Arsenal,6,13,Cote d'Ivoire
+109,UEFA Europa League 2020/21,Nicolas Pépé,Arsenal,6,13,Ivory Coast
 110,Bundesliga 2018/19,Robert Lewandowski,Bayern Munich,22,33,Poland
 110,Bundesliga 2018/19,Paco Alcácer,Borussia Dortmund,18,26,Spain
 110,Bundesliga 2018/19,Kai Havertz,Bayer Leverkusen,17,34,Germany
@@ -1098,7 +1098,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 110,Bundesliga 2018/19,Marco Reus,Borussia Dortmund,17,27,Germany
 110,Bundesliga 2018/19,Ishak Belfodil,Hoffenheim,16,28,Algeria
 110,Bundesliga 2018/19,Timo Werner,RB Leipzig,16,30,Germany
-110,Bundesliga 2018/19,Sébastien Haller,Eintracht Frankfurt,15,29,Cote d'Ivoire
+110,Bundesliga 2018/19,Sébastien Haller,Eintracht Frankfurt,15,29,Ivory Coast
 111,La Liga 2024/25,Kylian Mbappé,Real Madrid,31,34,France
 111,La Liga 2024/25,Robert Lewandowski,Barcelona,27,34,Poland
 111,La Liga 2024/25,Ante Budimir,Osasuna,21,38,Croatia
@@ -1111,11 +1111,11 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 111,La Liga 2024/25,Javi Puado,Espanyol Barcelona,12,35,Spain
 112,Premier League 2013/14,Luis Suárez,Liverpool,31,33,Uruguay
 112,Premier League 2013/14,Daniel Sturridge,Liverpool,22,29,England
-112,Premier League 2013/14,Yaya Touré,Manchester City,20,35,Cote d'Ivoire
-112,Premier League 2013/14,Wilfried Bony,Swansea City,17,34,Cote d'Ivoire
+112,Premier League 2013/14,Yaya Touré,Manchester City,20,35,Ivory Coast
+112,Premier League 2013/14,Wilfried Bony,Swansea City,17,34,Ivory Coast
 112,Premier League 2013/14,Wayne Rooney,Manchester United,17,29,England
 112,Premier League 2013/14,Sergio Agüero,Manchester City,17,23,Argentina
-112,Premier League 2013/14,Edin Dzeko,Manchester City,16,31,Bosnia-Herzegovina
+112,Premier League 2013/14,Edin Dzeko,Manchester City,16,31,Bosnia and Herzegovina
 112,Premier League 2013/14,Olivier Giroud,Arsenal,16,36,France
 112,Premier League 2013/14,Jay Rodríguez,Southampton,15,33,England
 112,Premier League 2013/14,Romelu Lukaku,Everton,15,33,Belgium
@@ -1147,7 +1147,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 115,Serie A 2019/20,João Pedro,Cagliari Calcio,18,36,Italy
 115,Serie A 2019/20,Duván Zapata,Atalanta,18,28,Colombia
 115,Serie A 2019/20,Andrea Belotti,Torino,16,36,Italy
-115,Serie A 2019/20,Edin Dzeko,Associazione Sportiva Roma,16,35,Bosnia-Herzegovina
+115,Serie A 2019/20,Edin Dzeko,Associazione Sportiva Roma,16,35,Bosnia and Herzegovina
 115,Serie A 2019/20,Josip Ilicic,Atalanta,15,26,Slovenia
 116,Serie A 2023/24,Lautaro Martínez,Inter,24,33,Argentina
 116,Serie A 2023/24,Dušan Vlahović,Juventus,16,33,Serbia
@@ -1157,7 +1157,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 116,Serie A 2023/24,Romelu Lukaku,Associazione Sportiva Roma,13,32,Belgium
 116,Serie A 2023/24,Marcus Thuram,Inter,13,35,France
 116,Serie A 2023/24,Duván Zapata,Torino,13,37,Colombia
-116,Serie A 2023/24,Hakan Çalhanoğlu,Inter,13,32,Türkiye
+116,Serie A 2023/24,Hakan Çalhanoğlu,Inter,13,32,Turkey
 116,Serie A 2023/24,Paulo Dybala,Associazione Sportiva Roma,13,28,Argentina
 117,UEFA Champions League 2022/23,Erling Haaland,Manchester City,12,11,Norway
 117,UEFA Champions League 2022/23,Mohamed Salah,Liverpool,8,8,Egypt
@@ -1170,7 +1170,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 117,UEFA Champions League 2022/23,Victor Osimhen,Napoli,5,6,Nigeria
 117,UEFA Champions League 2022/23,Rodrygo,Real Madrid,5,12,Brazil
 118,Ligue 1 2013/14,Zlatan Ibrahimović,Paris Saint-Germain,26,33,Sweden
-118,Ligue 1 2013/14,Salomon Kalou,Lille,16,38,Cote d'Ivoire
+118,Ligue 1 2013/14,Salomon Kalou,Lille,16,38,Ivory Coast
 118,Ligue 1 2013/14,Vincent Aboubakar,Lorient,16,35,Cameroon
 118,Ligue 1 2013/14,Wissam Ben Yedder,Toulouse,16,38,France
 118,Ligue 1 2013/14,André-Pierre Gignac,Marseille,16,35,France
@@ -1182,7 +1182,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 119,Premier League 2020/21,Harry Kane,Tottenham Hotspur,23,35,England
 119,Premier League 2020/21,Mohamed Salah,Liverpool,22,37,Egypt
 119,Premier League 2020/21,Bruno Fernandes,Manchester United,18,37,Portugal
-119,Premier League 2020/21,Heung-min Son,Tottenham Hotspur,17,37,"Korea, South"
+119,Premier League 2020/21,Heung-min Son,Tottenham Hotspur,17,37,South Korea
 119,Premier League 2020/21,Patrick Bamford,Leeds United,17,38,England
 119,Premier League 2020/21,Dominic Calvert-Lewin,Everton,16,33,England
 119,Premier League 2020/21,Jamie Vardy,Leicester City,15,34,England
@@ -1226,7 +1226,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 123,UEFA Champions League 2018/19,Cristiano Ronaldo,Juventus,6,9,Portugal
 123,UEFA Champions League 2018/19,Moussa Marega,Porto,6,9,Mali
 123,UEFA Champions League 2018/19,Mohamed Salah,Liverpool,5,12,Egypt
-123,UEFA Champions League 2018/19,Edin Dzeko,Associazione Sportiva Roma,5,6,Bosnia-Herzegovina
+123,UEFA Champions League 2018/19,Edin Dzeko,Associazione Sportiva Roma,5,6,Bosnia and Herzegovina
 123,UEFA Champions League 2018/19,Andrej Kramaric,Hoffenheim,5,6,Croatia
 123,UEFA Champions League 2018/19,Neymar,Paris Saint-Germain,5,6,Brazil
 124,La Liga 2022/23,Robert Lewandowski,Barcelona,23,34,Poland
@@ -1235,7 +1235,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 124,La Liga 2022/23,Borja Iglesias,Real Betis Balompié,15,35,Spain
 124,La Liga 2022/23,Antoine Griezmann,Atlético de Madrid,15,38,France
 124,La Liga 2022/23,Vedat Muriqi,Mallorca,15,35,Kosovo
-124,La Liga 2022/23,Enes Ünal,Getafe,14,35,Türkiye
+124,La Liga 2022/23,Enes Ünal,Getafe,14,35,Turkey
 124,La Liga 2022/23,Álvaro Morata,Atlético de Madrid,13,36,Spain
 124,La Liga 2022/23,Taty Castellanos,Girona,13,35,Argentina
 124,La Liga 2022/23,Nicolas Jackson,Villarreal,12,26,Senegal
@@ -1311,7 +1311,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 131,Ligue 1 2021/22,Ludovic Ajorque,Strasbourg Alsace,12,36,France
 132,UEFA Champions League 2021/22,Karim Benzema,Real Madrid,15,12,France
 132,UEFA Champions League 2021/22,Robert Lewandowski,Bayern Munich,13,10,Poland
-132,UEFA Champions League 2021/22,Sébastien Haller,Ajax Amsterdam,11,8,Cote d'Ivoire
+132,UEFA Champions League 2021/22,Sébastien Haller,Ajax Amsterdam,11,8,Ivory Coast
 132,UEFA Champions League 2021/22,Mohamed Salah,Liverpool,8,13,Egypt
 132,UEFA Champions League 2021/22,Riyad Mahrez,Manchester City,7,12,Algeria
 132,UEFA Champions League 2021/22,Christopher Nkunku,RB Leipzig,7,6,France
@@ -1326,7 +1326,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 133,Ligue 1 2022/23,Loïs Openda,Lens,21,38,Belgium
 133,Ligue 1 2022/23,Habib Diallo,Strasbourg Alsace,20,37,Senegal
 133,Ligue 1 2022/23,Wissam Ben Yedder,Monaco,19,32,France
-133,Ligue 1 2022/23,Elye Wahi,Montpellier HSC,19,33,Cote d'Ivoire
+133,Ligue 1 2022/23,Elye Wahi,Montpellier HSC,19,33,Ivory Coast
 133,Ligue 1 2022/23,Terem Moffi,Lorient,18,34,Nigeria
 133,Ligue 1 2022/23,Lionel Messi,Paris Saint-Germain,16,32,Argentina
 134,UEFA Champions League 2016/17,Cristiano Ronaldo,Real Madrid,12,13,Portugal
@@ -1364,7 +1364,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 137,Ligue 1 2020/21,Wissam Ben Yedder,Monaco,20,37,France
 137,Ligue 1 2020/21,Kevin Volland,Monaco,16,35,Germany
 137,Ligue 1 2020/21,Ludovic Ajorque,Strasbourg Alsace,16,35,France
-137,Ligue 1 2020/21,Burak Yilmaz,Lille,16,28,Türkiye
+137,Ligue 1 2020/21,Burak Yilmaz,Lille,16,28,Turkey
 137,Ligue 1 2020/21,Gaëtan Laborde,Montpellier HSC,16,38,France
 137,Ligue 1 2020/21,Andy Delort,Montpellier HSC,15,30,Algeria
 137,Ligue 1 2020/21,Karl Toko Ekambi,Lyon,14,35,Cameroon
@@ -1385,19 +1385,19 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 139,Bundesliga 2023/24,Deniz Undav,Stuttgart,18,30,Germany
 139,Bundesliga 2023/24,Maximilian Beier,Hoffenheim,16,33,Germany
 139,Bundesliga 2023/24,Andrej Kramaric,Hoffenheim,15,30,Croatia
-139,Bundesliga 2023/24,Ermedin Demirovic,Augsburg,15,33,Bosnia-Herzegovina
+139,Bundesliga 2023/24,Ermedin Demirovic,Augsburg,15,33,Bosnia and Herzegovina
 139,Bundesliga 2023/24,Victor Boniface,Bayer Leverkusen,14,23,Nigeria
 139,Bundesliga 2023/24,Benjamin Sesko,RB Leipzig,14,31,Slovenia
 139,Bundesliga 2023/24,Donyell Malen,Borussia Dortmund,13,27,Netherlands
 140,Ligue 1 2018/19,Kylian Mbappé,Paris Saint-Germain,33,29,France
-140,Ligue 1 2018/19,Nicolas Pépé,Lille,22,38,Cote d'Ivoire
+140,Ligue 1 2018/19,Nicolas Pépé,Lille,22,38,Ivory Coast
 140,Ligue 1 2018/19,Edinson Cavani,Paris Saint-Germain,18,21,Uruguay
 140,Ligue 1 2018/19,Florian Thauvin,Marseille,16,33,France
 140,Ligue 1 2018/19,Neymar,Paris Saint-Germain,15,17,Brazil
 140,Ligue 1 2018/19,Radamel Falcao,Monaco,15,33,Colombia
 140,Ligue 1 2018/19,Moussa Dembélé,Lyon,15,33,France
 140,Ligue 1 2018/19,Andy Delort,Montpellier HSC,14,36,Algeria
-140,Ligue 1 2018/19,Jonathan Bamba,Lille,13,38,Cote d'Ivoire
+140,Ligue 1 2018/19,Jonathan Bamba,Lille,13,38,Ivory Coast
 140,Ligue 1 2018/19,Wahbi Khazri,Saint-Étienne,13,32,Tunisia
 141,Premier League 2023/24,Erling Haaland,Manchester City,27,31,Norway
 141,Premier League 2023/24,Cole Palmer,Chelsea,22,34,England
@@ -1406,7 +1406,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 141,Premier League 2023/24,Phil Foden,Manchester City,19,35,England
 141,Premier League 2023/24,Dominic Solanke,Bournemouth,19,38,England
 141,Premier League 2023/24,Mohamed Salah,Liverpool,18,32,Egypt
-141,Premier League 2023/24,Heung-min Son,Tottenham Hotspur,17,35,"Korea, South"
+141,Premier League 2023/24,Heung-min Son,Tottenham Hotspur,17,35,South Korea
 141,Premier League 2023/24,Jean-Philippe Mateta,Crystal Palace,16,35,France
 141,Premier League 2023/24,Jarrod Bowen,West Ham United,16,34,England
 142,Bundesliga 2017/18,Robert Lewandowski,Bayern Munich,29,30,Poland
@@ -1436,7 +1436,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 144,Bundesliga 2024/25,Tim Kleindienst,Borussia Mönchengladbach,16,31,Germany
 144,Bundesliga 2024/25,Omar Marmoush,Eintracht Frankfurt,15,17,Egypt
 144,Bundesliga 2024/25,Hugo Ekitiké,Eintracht Frankfurt,15,33,France
-144,Bundesliga 2024/25,Ermedin Demirovic,Stuttgart,15,34,Bosnia-Herzegovina
+144,Bundesliga 2024/25,Ermedin Demirovic,Stuttgart,15,34,Bosnia and Herzegovina
 144,Bundesliga 2024/25,Benjamin Sesko,RB Leipzig,13,33,Slovenia
 144,Bundesliga 2024/25,Michael Olise,Bayern Munich,12,34,France
 145,La Liga 2015/16,Luis Suárez,Barcelona,40,35,Uruguay
@@ -1483,7 +1483,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 149,UEFA Champions League 2012/13,Robert Lewandowski,Borussia Dortmund,10,13,Poland
 149,UEFA Champions League 2012/13,Lionel Messi,Barcelona,8,11,Argentina
 149,UEFA Champions League 2012/13,Thomas Müller,Bayern Munich,8,13,Germany
-149,UEFA Champions League 2012/13,Burak Yilmaz,Galatasaray,8,9,Türkiye
+149,UEFA Champions League 2012/13,Burak Yilmaz,Galatasaray,8,9,Turkey
 149,UEFA Champions League 2012/13,Alan,Braga,5,6,Brazil
 149,UEFA Champions League 2012/13,Jonas,Valencia,5,8,Brazil
 149,UEFA Champions League 2012/13,Karim Benzema,Real Madrid,5,10,France
@@ -1553,7 +1553,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 156,UEFA Europa League 2018/19,Luka Jović,Eintracht Frankfurt,11,14,Serbia
 156,UEFA Europa League 2018/19,Pierre-Emerick Aubameyang,Arsenal,8,12,Gabon
 156,UEFA Europa League 2018/19,Wissam Ben Yedder,Sevilla,8,8,France
-156,UEFA Europa League 2018/19,Sébastien Haller,Eintracht Frankfurt,6,10,Cote d'Ivoire
+156,UEFA Europa League 2018/19,Sébastien Haller,Eintracht Frankfurt,6,10,Ivory Coast
 156,UEFA Europa League 2018/19,Giovani Lo Celso,Real Betis Balompié,5,7,Argentina
 156,UEFA Europa League 2018/19,Pedro,Chelsea,5,14,Spain
 156,UEFA Europa League 2018/19,Alexandre Lacazette,Arsenal,5,10,France
@@ -1577,7 +1577,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 158,Bundesliga 2016/17,Max Kruse,Werder Bremen,15,23,Germany
 158,Bundesliga 2016/17,Andrej Kramaric,Hoffenheim,15,34,Croatia
 158,Bundesliga 2016/17,Arjen Robben,Bayern Munich,13,26,Netherlands
-158,Bundesliga 2016/17,Vedad Ibisevic,Hertha Berlin,12,32,Bosnia-Herzegovina
+158,Bundesliga 2016/17,Vedad Ibisevic,Hertha Berlin,12,32,Bosnia and Herzegovina
 158,Bundesliga 2016/17,Serge Gnabry,Werder Bremen,11,27,Germany
 159,Bundesliga 2015/16,Robert Lewandowski,Bayern Munich,30,32,Poland
 159,Bundesliga 2015/16,Pierre-Emerick Aubameyang,Borussia Dortmund,25,31,Gabon
@@ -1586,25 +1586,25 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 159,Bundesliga 2015/16,Anthony Modeste,Köln,15,34,France
 159,Bundesliga 2015/16,Sandro Wagner,Darmstadt 98,14,32,Germany
 159,Bundesliga 2015/16,Claudio Pizarro,Werder Bremen,14,28,Peru
-159,Bundesliga 2015/16,Salomon Kalou,Hertha Berlin,14,32,Cote d'Ivoire
+159,Bundesliga 2015/16,Salomon Kalou,Hertha Berlin,14,32,Ivory Coast
 159,Bundesliga 2015/16,Raffael,Borussia Mönchengladbach,13,31,Brazil
 159,Bundesliga 2015/16,Daniel Didavi,Stuttgart,13,31,Germany
 160,Bundesliga 2012/13,Stefan Kießling,Bayer Leverkusen,25,34,Germany
 160,Bundesliga 2012/13,Robert Lewandowski,Borussia Dortmund,24,31,Poland
 160,Bundesliga 2012/13,Alexander Meier,Eintracht Frankfurt,16,31,Germany
-160,Bundesliga 2012/13,Vedad Ibisevic,Stuttgart,15,30,Bosnia-Herzegovina
+160,Bundesliga 2012/13,Vedad Ibisevic,Stuttgart,15,30,Bosnia and Herzegovina
 160,Bundesliga 2012/13,Mario Mandzukic,Bayern Munich,15,24,Croatia
 160,Bundesliga 2012/13,Marco Reus,Borussia Dortmund,14,32,Germany
 160,Bundesliga 2012/13,Thomas Müller,Bayern Munich,13,28,Germany
 160,Bundesliga 2012/13,Ádám Szalai,Mainz 05,13,29,Hungary
 160,Bundesliga 2012/13,Mame Diouf,Hannover 96,12,28,Senegal
-160,Bundesliga 2012/13,Heung-min Son,Hamburger,12,33,"Korea, South"
+160,Bundesliga 2012/13,Heung-min Son,Hamburger,12,33,South Korea
 161,UEFA Europa League 2019/20,Bruno Fernandes,Sporting CP,8,10,Portugal
 161,UEFA Europa League 2019/20,Romelu Lukaku,Inter,7,6,Belgium
 161,UEFA Europa League 2019/20,Diogo Jota,Wolverhampton Wanderers,6,8,Portugal
 161,UEFA Europa League 2019/20,Daichi Kamada,Eintracht Frankfurt,6,10,Japan
 161,UEFA Europa League 2019/20,Alfredo Morelos,Rangers,6,9,Colombia
-161,UEFA Europa League 2019/20,Edin Visca,Basaksehir,6,10,Bosnia-Herzegovina
+161,UEFA Europa League 2019/20,Edin Visca,Basaksehir,6,10,Bosnia and Herzegovina
 161,UEFA Europa League 2019/20,Andraz Sporar,Sporting CP,6,8,Slovenia
 161,UEFA Europa League 2019/20,Munir El Haddadi,Sevilla,5,9,Morocco
 161,UEFA Europa League 2019/20,Mason Greenwood,Manchester United,5,9,England
@@ -1616,7 +1616,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 162,Ligue 1 2012/13,Jérémie Aliadière,Lorient,15,31,France
 162,Ligue 1 2012/13,Anthony Modeste,Bastia,15,36,France
 162,Ligue 1 2012/13,Wissam Ben Yedder,Toulouse,15,34,France
-162,Ligue 1 2012/13,Salomon Kalou,Lille,14,28,Cote d'Ivoire
+162,Ligue 1 2012/13,Salomon Kalou,Lille,14,28,Ivory Coast
 162,Ligue 1 2012/13,Saber Khalifa,Thonon Évian Grand Genève,13,25,Tunisia
 162,Ligue 1 2012/13,André-Pierre Gignac,Marseille,13,31,France
 163,Serie A 2024/25,Mateo Retegui,Atalanta,25,36,Italy
@@ -1644,7 +1644,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 165,Ligue 1 2014/15,Zlatan Ibrahimović,Paris Saint-Germain,19,24,Sweden
 165,Ligue 1 2014/15,Edinson Cavani,Paris Saint-Germain,18,35,Uruguay
 165,Ligue 1 2014/15,Claudio Beauvue,EA Guingamp,17,36,Guadeloupe
-165,Ligue 1 2014/15,Max Gradel,Saint-Étienne,17,31,Cote d'Ivoire
+165,Ligue 1 2014/15,Max Gradel,Saint-Étienne,17,31,Ivory Coast
 165,Ligue 1 2014/15,Diego Rolán,Girondins Bordeaux,15,36,Uruguay
 165,Ligue 1 2014/15,Wissam Ben Yedder,Toulouse,14,36,France
 165,Ligue 1 2014/15,Nabil Fekir,Lyon,13,34,France
@@ -1709,7 +1709,7 @@ game_day,selected_target,player_name,club_name,goals,appearances,nationality
 171,La Liga 2014/15,Sergio García,Espanyol Barcelona,14,35,Spain
 171,La Liga 2014/15,Jonathas,Elche,14,34,Brazil
 171,La Liga 2014/15,Nolito,Celta Vigo,13,36,Spain
-172,UEFA Europa League 2016/17,Edin Dzeko,Associazione Sportiva Roma,8,8,Bosnia-Herzegovina
+172,UEFA Europa League 2016/17,Edin Dzeko,Associazione Sportiva Roma,8,8,Bosnia and Herzegovina
 172,UEFA Europa League 2016/17,Giuliano,AO Zenit Sankt-Peterburg,8,8,Brazil
 172,UEFA Europa League 2016/17,Aritz Aduriz,Athletic Bilbao,7,6,Spain
 172,UEFA Europa League 2016/17,Alexandre Lacazette,Lyon,6,8,France

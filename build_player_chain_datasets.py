@@ -32,6 +32,7 @@ from scripts.name_normalization import (
     dedupe_canonical_names,
 )
 from scripts.alias_utils import canonicalize_country
+from scripts.nationality_utils import normalize_nationality
 
 # Patterns to strip youth, reserves, corporate prefixes/suffixes from club names
 PREFIX_PATTERN = re.compile(
@@ -543,7 +544,7 @@ def reconcile_legend_records(
             continue
 
         raw_nat = (data.get('nationality') or '').strip()
-        canon_nat = canonicalize_country(raw_nat)
+        canon_nat = normalize_nationality(raw_nat)
         raw_pos = (data.get('position') or '').strip()
 
         cleaned_clubs = set()
@@ -594,17 +595,17 @@ def reconcile_legend_records(
         if best_display not in player_metadata:
             player_metadata[best_display] = {
                 'name': best_display,
-                'nationality': raw_nat,
+                'nationality': canon_nat,
                 'position': raw_pos,
             }
         else:
-            if raw_nat and (overwrite_metadata or not player_metadata[best_display].get('nationality')):
-                player_metadata[best_display]['nationality'] = raw_nat
+            if canon_nat and (overwrite_metadata or not player_metadata[best_display].get('nationality')):
+                player_metadata[best_display]['nationality'] = canon_nat
             if raw_pos and (overwrite_metadata or not player_metadata[best_display].get('position')):
                 player_metadata[best_display]['position'] = raw_pos
 
-        if raw_nat and target_eid not in entity_nationality:
-            entity_nationality[target_eid] = raw_nat
+        if canon_nat and target_eid not in entity_nationality:
+            entity_nationality[target_eid] = canon_nat
 
         for c in cleaned_clubs:
             entity_clubs[target_eid].add(c)
@@ -638,7 +639,7 @@ def build_player_career_database():
         if p['Name'] not in player_metadata:
             player_metadata[p['Name']] = {
                 'name': p['Name'],
-                'nationality': p.get('Nationality', ''),
+                'nationality': normalize_nationality(p.get('Nationality', '')),
                 'position': p.get('Position', '')
             }
 
@@ -672,7 +673,9 @@ def build_player_career_database():
             clean_pname = re.sub(r'\s*\(\d+\)$', '', str(r.name) if pd.notna(r.name) else '').strip()
             dc_id_map[pid] = clean_pname
             if pd.notna(r.country_of_citizenship) and str(r.country_of_citizenship).strip():
-                entity_nationality[pid] = str(r.country_of_citizenship).strip()
+                canon_nat = normalize_nationality(str(r.country_of_citizenship).strip())
+                if canon_nat:
+                    entity_nationality[pid] = canon_nat
             if pd.notna(r.position) and str(r.position).strip():
                 entity_position[pid] = str(r.sub_position if (pd.notna(r.sub_position) and str(r.sub_position).strip()) else r.position).strip()
 
@@ -825,7 +828,7 @@ def build_player_career_database():
     # 4. Build p_clubs mapping player display name -> union of clubs (for candidate star selection & ML indexing)
     # Also index nationality as constraint entity
     for eid, name in entity_name.items():
-        nat = entity_nationality.get(eid) or player_metadata.get(name, {}).get('nationality', '')
+        nat = normalize_nationality(entity_nationality.get(eid) or player_metadata.get(name, {}).get('nationality', ''))
         if nat:
             club_to_entities[nat].add(eid)
             entity_clubs[eid].add(nat)
@@ -909,7 +912,7 @@ def reconcile_cached_career_db(cache_path=None):
 
     # Ensure nationality tokens are indexed on every entity
     for eid, name in entity_name.items():
-        nat = entity_nationality.get(eid) or player_metadata.get(name, {}).get('nationality', '')
+        nat = normalize_nationality(entity_nationality.get(eid) or player_metadata.get(name, {}).get('nationality', ''))
         if nat:
             club_to_entities[nat].add(eid)
             entity_clubs[eid].add(nat)

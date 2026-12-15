@@ -34,6 +34,7 @@ from itertools import combinations
 
 import pandas as pd
 from scripts.alias_utils import load_aliases_config, get_player_alias_map
+from scripts.nationality_utils import normalize_nationality
 
 KNOWN_MANUAL_ALIASES = {
     "Rafa Márquez": "Rafael Márquez",
@@ -452,8 +453,10 @@ def load_player_whitelist():
     info = {}
     for p in data:
         n = p["Name"]
-        if n not in info or p.get("MarketValue", 0) > info[n].get("MarketValue", 0):
-            info[n] = p
+        p_norm = dict(p)
+        p_norm["Nationality"] = normalize_nationality(p.get("Nationality", ""))
+        if n not in info or p_norm.get("MarketValue", 0) > info[n].get("MarketValue", 0):
+            info[n] = p_norm
     return info
 
 
@@ -584,9 +587,10 @@ class ThisAndThatEngine:
 
     def get_nation_members(self, club_name, nationality):
         """Return {name: MV} for players who played for club AND have given nationality."""
+        target_nat = normalize_nationality(nationality)
         members = self.get_club_members(club_name)
         return {n: mv for n, mv in members.items()
-                if self.player_info[n].get("Nationality") == nationality}
+                if normalize_nationality(self.player_info[n].get("Nationality", "")) == target_nat}
 
     def get_league_members(self, club_name, league_id):
         """Return {name: MV} for players who played for club AND appeared in the given league."""
