@@ -37,6 +37,7 @@ def normalize_search_text(text):
         'ø': 'o', 'Ø': 'O', 'ł': 'l', 'Ł': 'L',
         'đ': 'd', 'Đ': 'D', 'æ': 'ae', 'Æ': 'Ae',
         'œ': 'oe', 'Œ': 'Oe', 'ß': 'ss',
+        'ı': 'i', 'İ': 'I',
     }
     for k, v in replacements.items():
         s = s.replace(k, v)
@@ -441,7 +442,7 @@ def filter_and_canonicalize_players(player_list, config):
     hidden_lower = {h.lower() for h in hidden_players}
 
     result = []
-    seen_dict_idx = {}  # (norm_name, canonical_nat_lower) -> index in result
+    seen_dict_idx = {}  # (norm_name, canonical_nat_lower, role_bucket) -> index in result
     seen_str = set()
     seen_names = set()
 
@@ -458,13 +459,14 @@ def filter_and_canonicalize_players(player_list, config):
             raw_nat = (item.get("Nationality") or item.get("nationality") or "").strip()
             canon_nat = "" if is_all_wildcard else canonicalize_country(raw_nat)
             raw_pos = "" if is_all_wildcard else (item.get("Position") or item.get("position") or "").strip()
+            role_bucket = "" if is_all_wildcard else ("gk" if raw_pos.lower() == "goalkeeper" else "outfield")
             try:
                 val = float(item.get("MarketValue") or item.get("market_value") or 0)
             except (TypeError, ValueError):
                 val = 0.0
 
             norm_name = normalize_search_text(canonical)
-            dedupe_key = (norm_name, canon_nat.lower())
+            dedupe_key = (norm_name, canon_nat.lower(), role_bucket)
 
             incoming_aliases = list(item.get("Aliases") or item.get("aliases") or [])
             if canonical in player_groups:

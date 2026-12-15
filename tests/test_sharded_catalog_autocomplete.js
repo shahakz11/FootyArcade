@@ -45,7 +45,7 @@ const elements = {};
 global.document = {
     readyState: 'complete',
     documentElement: { lang: 'en' },
-    scripts: [{ getAttribute: () => '../games/footy-ui.js?v=11' }],
+    scripts: [{ getAttribute: () => '../games/footy-ui.js?v=13' }],
     body: createMockEl('body', 'body'),
     getElementById: (id) => elements[id] || (elements[id] = createMockEl(id)),
     createElement: (tag) => createMockEl(`dyn_${Math.random().toString(36).slice(2)}`, tag),
@@ -113,8 +113,8 @@ async function runTests() {
     const peleItems = playerDropdown.getCurrentItems();
     assert(peleItems.length > 0, 'Pele query should return results');
     assert(peleItems[0].Name === 'Pelé' || peleItems[0].Name === 'Pelé (All)', `Expected Pelé as #1, got ${peleItems[0].Name}`);
-    assert(fetchCalls.some(u => u.includes('/players/pe.json?v=11')), 'Should fetch versioned pe.json shard');
-    console.log(`✓ Test 2 passed: Accented query "Pele" fetches pe.json?v=11 and ranks ${peleItems[0].Name} #1`);
+    assert(fetchCalls.some(u => u.includes('/players/pe.json?v=13')), 'Should fetch versioned pe.json shard');
+    console.log(`✓ Test 2 passed: Accented query "Pele" fetches pe.json?v=13 and ranks ${peleItems[0].Name} #1`);
 
     // 3. Club alias query ("Barca" -> Barcelona)
     fetchCalls = [];
@@ -133,8 +133,8 @@ async function runTests() {
     const barcaItems = clubDropdown.getCurrentItems();
     assert(barcaItems.length > 0, 'Barca query should return results');
     assert.strictEqual(barcaItems[0].name, 'Barcelona', `Expected Barcelona as #1 for Barca, got ${barcaItems[0].name}`);
-    assert(fetchCalls.some(u => u.includes('/clubs/ba.json?v=11')), 'Should fetch versioned ba.json club shard');
-    console.log('✓ Test 3 passed: Club alias "Barca" fetches ba.json?v=11 and ranks Barcelona #1');
+    assert(fetchCalls.some(u => u.includes('/clubs/ba.json?v=13')), 'Should fetch versioned ba.json club shard');
+    console.log('✓ Test 3 passed: Club alias "Barca" fetches ba.json?v=13 and ranks Barcelona #1');
 
     // 4. Stale async response cancellation
     FootyUI.FootyCatalog.clearCache();
@@ -248,6 +248,33 @@ async function runTests() {
     playerDropdown.reset();
     assert.strictEqual(playerDropdown.hasFetchError(), false, 'reset() must clear hasFetchError()');
     console.log('✓ Test 11 passed: resolveMatch tracks and clears fetch error state accurately');
+
+    // 12. Turkish dotless ı queries (yildiz, Yıldız, yilmaz) fetch yi.json?v=13 and return Turkish players
+    FootyUI.FootyCatalog.clearCache();
+    fetchCalls = [];
+    for (const q of ['yildiz', 'Yıldız']) {
+        pInput.value = q;
+        pInput.dispatchEvent({ type: 'input' });
+        await new Promise(r => setTimeout(r, 80));
+        const items = playerDropdown.getCurrentItems();
+        assert(items.some(p => p.Name === 'Kenan Yıldız'), `Query "${q}" should return Kenan Yıldız, got ${items.map(p => p.Name).join(', ')}`);
+    }
+    pInput.value = 'yilmaz';
+    pInput.dispatchEvent({ type: 'input' });
+    await new Promise(r => setTimeout(r, 80));
+    const yilmazItems = playerDropdown.getCurrentItems();
+    assert(yilmazItems.some(p => p.Name === 'Barış Alper Yılmaz'), `Query "yilmaz" should return Barış Alper Yılmaz, got ${yilmazItems.map(p => p.Name).join(', ')}`);
+    assert(fetchCalls.some(u => u.includes('/players/yi.json?v=13')), 'Should fetch versioned yi.json?v=13 shard');
+    console.log('✓ Test 12 passed: Turkish queries "yildiz", "Yıldız", and "yilmaz" fetch yi.json?v=13 and return Kenan Yıldız & Barış Alper Yılmaz');
+
+    // 13. Goalkeeper vs outfield homonyms with same name and nationality remain distinct in search results
+    pInput.value = 'Jesus Corona';
+    pInput.dispatchEvent({ type: 'input' });
+    await new Promise(r => setTimeout(r, 80));
+    const coronaItems = playerDropdown.getCurrentItems().filter(p => p.Name === 'Jesús Corona' && p.Nationality === 'Mexico');
+    const coronaPositions = new Set(coronaItems.map(p => p.Position));
+    assert(coronaPositions.has('Attack') && coronaPositions.has('Goalkeeper'), `Expected both Attack and Goalkeeper Jesús Corona (Mexico), got ${Array.from(coronaPositions).join(', ')}`);
+    console.log('✓ Test 13 passed: Same-nationality goalkeeper and outfield homonyms stay distinct in autocomplete');
 
     console.log('\n🎉 ALL SHARDED ASYNC CATALOG TESTS PASSED!');
 }
