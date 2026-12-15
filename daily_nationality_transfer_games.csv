@@ -49,16 +49,16 @@ Dorgeles Nene,Mali,RB Salzburg,Fenerbahce,18000000.0,2025-08-19,5,Mali
 Mohamed Camara,Mali,Monaco,Al-Sadd,16500000.0,2024-07-30,5,Mali
 Mahamadou Doumbia,Mali,Royal Antwerp,Al-Ittihad,16000000.0,2025-09-08,5,Mali
 Moussa Djenepo,Mali,Standard Liège,Southampton,15700000.0,2019-07-01,5,Mali
-Nicolas Pépé,Cote d'Ivoire,Lille,Arsenal,80000000.0,2019-08-01,6,Cote d'Ivoire
-Sébastien Haller,Cote d'Ivoire,Frankfurt,West Ham United,50000000.0,2019-07-17,6,Cote d'Ivoire
-Didier Drogba,Cote d'Ivoire,Marseille,Chelsea,38500000.0,2004-07-20,6,Cote d'Ivoire
-Eric Bailly,Cote d'Ivoire,Villarreal,Manchester United,38000000.0,2016-07-01,6,Cote d'Ivoire
-Ibrahim Sangaré,Cote d'Ivoire,PSV Eindhoven,Nott'm Forest,35000000.0,2023-09-01,6,Cote d'Ivoire
-Franck Kessié,Cote d'Ivoire,Atalanta,AC Milan,32000000.0,2019-07-01,6,Cote d'Ivoire
-Wilfried Singo,Cote d'Ivoire,Monaco,Galatasaray,30770000.0,2025-08-28,6,Cote d'Ivoire
-Yaya Touré,Cote d'Ivoire,Barcelona,Manchester City,30000000.0,2010-07-02,6,Cote d'Ivoire
-Kader Meïté,Cote d'Ivoire,Rennes,Al-Hilal,30000000.0,2026-02-01,6,Cote d'Ivoire
-Jean Michaël Seri,Cote d'Ivoire,Nice,Fulham,30000000.0,2018-07-12,6,Cote d'Ivoire
+Nicolas Pépé,Ivory Coast,Lille,Arsenal,80000000.0,2019-08-01,6,Ivory Coast
+Sébastien Haller,Ivory Coast,Frankfurt,West Ham United,50000000.0,2019-07-17,6,Ivory Coast
+Didier Drogba,Ivory Coast,Marseille,Chelsea,38500000.0,2004-07-20,6,Ivory Coast
+Eric Bailly,Ivory Coast,Villarreal,Manchester United,38000000.0,2016-07-01,6,Ivory Coast
+Ibrahim Sangaré,Ivory Coast,PSV Eindhoven,Nott'm Forest,35000000.0,2023-09-01,6,Ivory Coast
+Franck Kessié,Ivory Coast,Atalanta,AC Milan,32000000.0,2019-07-01,6,Ivory Coast
+Wilfried Singo,Ivory Coast,Monaco,Galatasaray,30770000.0,2025-08-28,6,Ivory Coast
+Yaya Touré,Ivory Coast,Barcelona,Manchester City,30000000.0,2010-07-02,6,Ivory Coast
+Kader Meïté,Ivory Coast,Rennes,Al-Hilal,30000000.0,2026-02-01,6,Ivory Coast
+Jean Michaël Seri,Ivory Coast,Nice,Fulham,30000000.0,2018-07-12,6,Ivory Coast
 Juan Iturbe,Paraguay,Hellas Verona,Roma,24500000.0,2014-07-16,7,Paraguay
 Miguel Almirón,Paraguay,Atlanta,Newcastle United,24000000.0,2019-01-31,7,Paraguay
 Roque Santa Cruz,Paraguay,Blackburn,Manchester City,21200000.0,2009-07-01,7,Paraguay
@@ -109,26 +109,26 @@ Lazar Markovic,Serbia,Benfica,Liverpool,25000000.0,2014-07-15,11,Serbia
 Aleksandar Kolarov,Serbia,Lazio,Manchester City,23860000.0,2010-07-24,11,Serbia
 Aleksandar Stanković,Serbia,Brugge,Inter,23000000.0,2026-06-28,11,Serbia
 Nikola Maksimović,Serbia,Torino,Napoli,21000000.0,2017-07-01,11,Serbia
-Miralem Pjanić,Bosnia-Herzegovina,Juventus,Barcelona,60000000.0,2020-09-01,12,Bosnia-Herzegovina
-Edin Dzeko,Bosnia-Herzegovina,Wolfsburg,Manchester City,37000000.0,2011-01-07,12,Bosnia-Herzegovina
-Ermedin Demirovic,Bosnia-Herzegovina,Augsburg,Stuttgart,23000000.0,2024-07-16,12,Bosnia-Herzegovina
-Amar Dedić,Bosnia-Herzegovina,RB Salzburg,Benfica,12000000.0,2025-07-14,12,Bosnia-Herzegovina
-Asmir Begovic,Bosnia-Herzegovina,Chelsea,Bournemouth,11500000.0,2017-07-01,12,Bosnia-Herzegovina
-Rade Krunic,Bosnia-Herzegovina,Empoli,AC Milan,8600000.0,2019-07-08,12,Bosnia-Herzegovina
-Zvjezdan Misimovic,Bosnia-Herzegovina,Wolfsburg,Galatasaray,8500000.0,2010-08-01,12,Bosnia-Herzegovina
-Ivan Šunjić,Bosnia-Herzegovina,Dinamo Zagreb,Birmingham,8000000.0,2019-07-26,12,Bosnia-Herzegovina
-Kerim Alajbegovic,Bosnia-Herzegovina,Salzburg,Bayer Leverkusen,8000000.0,2026-07-01,12,Bosnia-Herzegovina
-Benjamin Tahirović,Bosnia-Herzegovina,Roma,Ajax,7500000.0,2023-07-01,12,Bosnia-Herzegovina
-Orkun Kökçü,Türkiye,Benfica,Besiktas,30000000.0,2026-07-01,13,Türkiye
-Ferdi Kadıoğlu,Türkiye,Fenerbahce,Brighton & Hove Albion,30000000.0,2024-08-24,13,Türkiye
-Arda Güler,Türkiye,Fenerbahçe,Real Madrid,28000000.0,2023-07-06,13,Türkiye
-Uğurcan Çakır,Türkiye,Trabzonspor,Galatasaray,27500000.0,2025-09-01,13,Türkiye
-Hakan Çalhanoğlu,Türkiye,Bayer Leverkusen,AC Milan,23300000.0,2017-07-03,13,Türkiye
-Cenk Tosun,Türkiye,Besiktas,Everton,22500000.0,2018-01-05,13,Türkiye
-Kerem Aktürkoğlu,Türkiye,Benfica,Fenerbahce,22500000.0,2025-09-01,13,Türkiye
-Yusuf Akçiçek,Türkiye,Fenerbahçe,Al-Hilal,22000000.0,2025-09-01,13,Türkiye
-Çağlar Söyüncü,Türkiye,Freiburg,Leicester City,21100000.0,2018-08-09,13,Türkiye
-Merih Demiral,Türkiye,Juventus,Atalanta,21000000.0,2022-07-01,13,Türkiye
+Miralem Pjanić,Bosnia and Herzegovina,Juventus,Barcelona,60000000.0,2020-09-01,12,Bosnia and Herzegovina
+Edin Dzeko,Bosnia and Herzegovina,Wolfsburg,Manchester City,37000000.0,2011-01-07,12,Bosnia and Herzegovina
+Ermedin Demirovic,Bosnia and Herzegovina,Augsburg,Stuttgart,23000000.0,2024-07-16,12,Bosnia and Herzegovina
+Amar Dedić,Bosnia and Herzegovina,RB Salzburg,Benfica,12000000.0,2025-07-14,12,Bosnia and Herzegovina
+Asmir Begovic,Bosnia and Herzegovina,Chelsea,Bournemouth,11500000.0,2017-07-01,12,Bosnia and Herzegovina
+Rade Krunic,Bosnia and Herzegovina,Empoli,AC Milan,8600000.0,2019-07-08,12,Bosnia and Herzegovina
+Zvjezdan Misimovic,Bosnia and Herzegovina,Wolfsburg,Galatasaray,8500000.0,2010-08-01,12,Bosnia and Herzegovina
+Ivan Šunjić,Bosnia and Herzegovina,Dinamo Zagreb,Birmingham,8000000.0,2019-07-26,12,Bosnia and Herzegovina
+Kerim Alajbegovic,Bosnia and Herzegovina,Salzburg,Bayer Leverkusen,8000000.0,2026-07-01,12,Bosnia and Herzegovina
+Benjamin Tahirović,Bosnia and Herzegovina,Roma,Ajax,7500000.0,2023-07-01,12,Bosnia and Herzegovina
+Orkun Kökçü,Turkey,Benfica,Besiktas,30000000.0,2026-07-01,13,Turkey
+Ferdi Kadıoğlu,Turkey,Fenerbahce,Brighton & Hove Albion,30000000.0,2024-08-24,13,Turkey
+Arda Güler,Turkey,Fenerbahçe,Real Madrid,28000000.0,2023-07-06,13,Turkey
+Uğurcan Çakır,Turkey,Trabzonspor,Galatasaray,27500000.0,2025-09-01,13,Turkey
+Hakan Çalhanoğlu,Turkey,Bayer Leverkusen,AC Milan,23300000.0,2017-07-03,13,Turkey
+Cenk Tosun,Turkey,Besiktas,Everton,22500000.0,2018-01-05,13,Turkey
+Kerem Aktürkoğlu,Turkey,Benfica,Fenerbahce,22500000.0,2025-09-01,13,Turkey
+Yusuf Akçiçek,Turkey,Fenerbahçe,Al-Hilal,22000000.0,2025-09-01,13,Turkey
+Çağlar Söyüncü,Turkey,Freiburg,Leicester City,21100000.0,2018-08-09,13,Turkey
+Merih Demiral,Turkey,Juventus,Atalanta,21000000.0,2022-07-01,13,Turkey
 Achraf Hakimi,Morocco,Inter,Paris Saint-Germain,68000000.0,2021-07-06,14,Morocco
 Hakim Ziyech,Morocco,Ajax,Chelsea,40000000.0,2020-07-01,14,Morocco
 Nayef Aguerd,Morocco,Rennes,West Ham United,35000000.0,2022-07-01,14,Morocco
@@ -459,16 +459,16 @@ Noah Okafor,Switzerland,AC Milan,Leeds United,19000000.0,2025-08-21,46,Switzerla
 Zeki Amdouni,Switzerland,Basel,Burnley,18600000.0,2023-07-19,46,Switzerland
 Gökhan Inler,Switzerland,Udinese Calcio,Napoli,18000000.0,2011-07-11,46,Switzerland
 Xherdan Shaqiri,Switzerland,Inter,Stoke City,17000000.0,2015-08-11,46,Switzerland
-Min-jae Kim,"Korea, South",Napoli,Bayern Munich,50000000.0,2023-07-18,47,"Korea, South"
-Heung-min Son,"Korea, South",Bayer Leverkusen,Tottenham Hotspur,30000000.0,2015-08-28,47,"Korea, South"
-Kang-in Lee,"Korea, South",Mallorca,Paris Saint-Germain,22000000.0,2023-07-08,47,"Korea, South"
-Hee-chan Hwang,"Korea, South",RB Leipzig,Wolverhampton Wanderers,16700000.0,2022-07-01,47,"Korea, South"
-Hyeon-gyu Oh,"Korea, South",Genk,Besiktas,14000000.0,2026-02-04,47,"Korea, South"
-Kyung-won Kwon,"Korea, South",Al-Ahli (UAE),TJ Quanjian,10500000.0,2017-01-02,47,"Korea, South"
-Ji-sung Park,"Korea, South",PSV Eindhoven,Manchester United,7300000.0,2005-07-05,47,"Korea, South"
-In-beom Hwang,"Korea, South",Red Star,Feyenoord,7000000.0,2024-09-02,47,"Korea, South"
-Sung-yueng Ki,"Korea, South",Celtic,Swansea,7000000.0,2012-08-24,47,"Korea, South"
-Chu-young Park,"Korea, South",Monaco,Arsenal,6500000.0,2011-08-30,47,"Korea, South"
+Min-jae Kim,South Korea,Napoli,Bayern Munich,50000000.0,2023-07-18,47,South Korea
+Heung-min Son,South Korea,Bayer Leverkusen,Tottenham Hotspur,30000000.0,2015-08-28,47,South Korea
+Kang-in Lee,South Korea,Mallorca,Paris Saint-Germain,22000000.0,2023-07-08,47,South Korea
+Hee-chan Hwang,South Korea,RB Leipzig,Wolverhampton Wanderers,16700000.0,2022-07-01,47,South Korea
+Hyeon-gyu Oh,South Korea,Genk,Besiktas,14000000.0,2026-02-04,47,South Korea
+Kyung-won Kwon,South Korea,Al-Ahli (UAE),TJ Quanjian,10500000.0,2017-01-02,47,South Korea
+Ji-sung Park,South Korea,PSV Eindhoven,Manchester United,7300000.0,2005-07-05,47,South Korea
+In-beom Hwang,South Korea,Red Star,Feyenoord,7000000.0,2024-09-02,47,South Korea
+Sung-yueng Ki,South Korea,Celtic,Swansea,7000000.0,2012-08-24,47,South Korea
+Chu-young Park,South Korea,Monaco,Arsenal,6500000.0,2011-08-30,47,South Korea
 Munas Dabbur,Israel,RB Salzburg,Sevilla,17000000.0,2019-07-01,48,Israel
 Oscar Gloukh,Israel,Salzburg,Ajax,14750000.0,2025-08-01,48,Israel
 Eyal Berkovic,Israel,West Ham United,Celtic,8800000.0,1999-07-01,48,Israel
@@ -549,16 +549,16 @@ Dorgeles Nene,Mali,RB Salzburg,Fenerbahce,18000000.0,2025-08-19,55,Mali
 Mohamed Camara,Mali,Monaco,Al-Sadd,16500000.0,2024-07-30,55,Mali
 Mahamadou Doumbia,Mali,Royal Antwerp,Al-Ittihad,16000000.0,2025-09-08,55,Mali
 Moussa Djenepo,Mali,Standard Liège,Southampton,15700000.0,2019-07-01,55,Mali
-Nicolas Pépé,Cote d'Ivoire,Lille,Arsenal,80000000.0,2019-08-01,56,Cote d'Ivoire
-Sébastien Haller,Cote d'Ivoire,Frankfurt,West Ham United,50000000.0,2019-07-17,56,Cote d'Ivoire
-Didier Drogba,Cote d'Ivoire,Marseille,Chelsea,38500000.0,2004-07-20,56,Cote d'Ivoire
-Eric Bailly,Cote d'Ivoire,Villarreal,Manchester United,38000000.0,2016-07-01,56,Cote d'Ivoire
-Ibrahim Sangaré,Cote d'Ivoire,PSV Eindhoven,Nott'm Forest,35000000.0,2023-09-01,56,Cote d'Ivoire
-Franck Kessié,Cote d'Ivoire,Atalanta,AC Milan,32000000.0,2019-07-01,56,Cote d'Ivoire
-Wilfried Singo,Cote d'Ivoire,Monaco,Galatasaray,30770000.0,2025-08-28,56,Cote d'Ivoire
-Yaya Touré,Cote d'Ivoire,Barcelona,Manchester City,30000000.0,2010-07-02,56,Cote d'Ivoire
-Kader Meïté,Cote d'Ivoire,Rennes,Al-Hilal,30000000.0,2026-02-01,56,Cote d'Ivoire
-Jean Michaël Seri,Cote d'Ivoire,Nice,Fulham,30000000.0,2018-07-12,56,Cote d'Ivoire
+Nicolas Pépé,Ivory Coast,Lille,Arsenal,80000000.0,2019-08-01,56,Ivory Coast
+Sébastien Haller,Ivory Coast,Frankfurt,West Ham United,50000000.0,2019-07-17,56,Ivory Coast
+Didier Drogba,Ivory Coast,Marseille,Chelsea,38500000.0,2004-07-20,56,Ivory Coast
+Eric Bailly,Ivory Coast,Villarreal,Manchester United,38000000.0,2016-07-01,56,Ivory Coast
+Ibrahim Sangaré,Ivory Coast,PSV Eindhoven,Nott'm Forest,35000000.0,2023-09-01,56,Ivory Coast
+Franck Kessié,Ivory Coast,Atalanta,AC Milan,32000000.0,2019-07-01,56,Ivory Coast
+Wilfried Singo,Ivory Coast,Monaco,Galatasaray,30770000.0,2025-08-28,56,Ivory Coast
+Yaya Touré,Ivory Coast,Barcelona,Manchester City,30000000.0,2010-07-02,56,Ivory Coast
+Kader Meïté,Ivory Coast,Rennes,Al-Hilal,30000000.0,2026-02-01,56,Ivory Coast
+Jean Michaël Seri,Ivory Coast,Nice,Fulham,30000000.0,2018-07-12,56,Ivory Coast
 Juan Iturbe,Paraguay,Hellas Verona,Roma,24500000.0,2014-07-16,57,Paraguay
 Miguel Almirón,Paraguay,Atlanta,Newcastle United,24000000.0,2019-01-31,57,Paraguay
 Roque Santa Cruz,Paraguay,Blackburn,Manchester City,21200000.0,2009-07-01,57,Paraguay
@@ -609,26 +609,26 @@ Lazar Markovic,Serbia,Benfica,Liverpool,25000000.0,2014-07-15,61,Serbia
 Aleksandar Kolarov,Serbia,Lazio,Manchester City,23860000.0,2010-07-24,61,Serbia
 Aleksandar Stanković,Serbia,Brugge,Inter,23000000.0,2026-06-28,61,Serbia
 Nikola Maksimović,Serbia,Torino,Napoli,21000000.0,2017-07-01,61,Serbia
-Miralem Pjanić,Bosnia-Herzegovina,Juventus,Barcelona,60000000.0,2020-09-01,62,Bosnia-Herzegovina
-Edin Dzeko,Bosnia-Herzegovina,Wolfsburg,Manchester City,37000000.0,2011-01-07,62,Bosnia-Herzegovina
-Ermedin Demirovic,Bosnia-Herzegovina,Augsburg,Stuttgart,23000000.0,2024-07-16,62,Bosnia-Herzegovina
-Amar Dedić,Bosnia-Herzegovina,RB Salzburg,Benfica,12000000.0,2025-07-14,62,Bosnia-Herzegovina
-Asmir Begovic,Bosnia-Herzegovina,Chelsea,Bournemouth,11500000.0,2017-07-01,62,Bosnia-Herzegovina
-Rade Krunic,Bosnia-Herzegovina,Empoli,AC Milan,8600000.0,2019-07-08,62,Bosnia-Herzegovina
-Zvjezdan Misimovic,Bosnia-Herzegovina,Wolfsburg,Galatasaray,8500000.0,2010-08-01,62,Bosnia-Herzegovina
-Ivan Šunjić,Bosnia-Herzegovina,Dinamo Zagreb,Birmingham,8000000.0,2019-07-26,62,Bosnia-Herzegovina
-Kerim Alajbegovic,Bosnia-Herzegovina,Salzburg,Bayer Leverkusen,8000000.0,2026-07-01,62,Bosnia-Herzegovina
-Benjamin Tahirović,Bosnia-Herzegovina,Roma,Ajax,7500000.0,2023-07-01,62,Bosnia-Herzegovina
-Orkun Kökçü,Türkiye,Benfica,Besiktas,30000000.0,2026-07-01,63,Türkiye
-Ferdi Kadıoğlu,Türkiye,Fenerbahce,Brighton & Hove Albion,30000000.0,2024-08-24,63,Türkiye
-Arda Güler,Türkiye,Fenerbahçe,Real Madrid,28000000.0,2023-07-06,63,Türkiye
-Uğurcan Çakır,Türkiye,Trabzonspor,Galatasaray,27500000.0,2025-09-01,63,Türkiye
-Hakan Çalhanoğlu,Türkiye,Bayer Leverkusen,AC Milan,23300000.0,2017-07-03,63,Türkiye
-Cenk Tosun,Türkiye,Besiktas,Everton,22500000.0,2018-01-05,63,Türkiye
-Kerem Aktürkoğlu,Türkiye,Benfica,Fenerbahce,22500000.0,2025-09-01,63,Türkiye
-Yusuf Akçiçek,Türkiye,Fenerbahçe,Al-Hilal,22000000.0,2025-09-01,63,Türkiye
-Çağlar Söyüncü,Türkiye,Freiburg,Leicester City,21100000.0,2018-08-09,63,Türkiye
-Merih Demiral,Türkiye,Juventus,Atalanta,21000000.0,2022-07-01,63,Türkiye
+Miralem Pjanić,Bosnia and Herzegovina,Juventus,Barcelona,60000000.0,2020-09-01,62,Bosnia and Herzegovina
+Edin Dzeko,Bosnia and Herzegovina,Wolfsburg,Manchester City,37000000.0,2011-01-07,62,Bosnia and Herzegovina
+Ermedin Demirovic,Bosnia and Herzegovina,Augsburg,Stuttgart,23000000.0,2024-07-16,62,Bosnia and Herzegovina
+Amar Dedić,Bosnia and Herzegovina,RB Salzburg,Benfica,12000000.0,2025-07-14,62,Bosnia and Herzegovina
+Asmir Begovic,Bosnia and Herzegovina,Chelsea,Bournemouth,11500000.0,2017-07-01,62,Bosnia and Herzegovina
+Rade Krunic,Bosnia and Herzegovina,Empoli,AC Milan,8600000.0,2019-07-08,62,Bosnia and Herzegovina
+Zvjezdan Misimovic,Bosnia and Herzegovina,Wolfsburg,Galatasaray,8500000.0,2010-08-01,62,Bosnia and Herzegovina
+Ivan Šunjić,Bosnia and Herzegovina,Dinamo Zagreb,Birmingham,8000000.0,2019-07-26,62,Bosnia and Herzegovina
+Kerim Alajbegovic,Bosnia and Herzegovina,Salzburg,Bayer Leverkusen,8000000.0,2026-07-01,62,Bosnia and Herzegovina
+Benjamin Tahirović,Bosnia and Herzegovina,Roma,Ajax,7500000.0,2023-07-01,62,Bosnia and Herzegovina
+Orkun Kökçü,Turkey,Benfica,Besiktas,30000000.0,2026-07-01,63,Turkey
+Ferdi Kadıoğlu,Turkey,Fenerbahce,Brighton & Hove Albion,30000000.0,2024-08-24,63,Turkey
+Arda Güler,Turkey,Fenerbahçe,Real Madrid,28000000.0,2023-07-06,63,Turkey
+Uğurcan Çakır,Turkey,Trabzonspor,Galatasaray,27500000.0,2025-09-01,63,Turkey
+Hakan Çalhanoğlu,Turkey,Bayer Leverkusen,AC Milan,23300000.0,2017-07-03,63,Turkey
+Cenk Tosun,Turkey,Besiktas,Everton,22500000.0,2018-01-05,63,Turkey
+Kerem Aktürkoğlu,Turkey,Benfica,Fenerbahce,22500000.0,2025-09-01,63,Turkey
+Yusuf Akçiçek,Turkey,Fenerbahçe,Al-Hilal,22000000.0,2025-09-01,63,Turkey
+Çağlar Söyüncü,Turkey,Freiburg,Leicester City,21100000.0,2018-08-09,63,Turkey
+Merih Demiral,Turkey,Juventus,Atalanta,21000000.0,2022-07-01,63,Turkey
 Achraf Hakimi,Morocco,Inter,Paris Saint-Germain,68000000.0,2021-07-06,64,Morocco
 Hakim Ziyech,Morocco,Ajax,Chelsea,40000000.0,2020-07-01,64,Morocco
 Nayef Aguerd,Morocco,Rennes,West Ham United,35000000.0,2022-07-01,64,Morocco
@@ -959,16 +959,16 @@ Noah Okafor,Switzerland,AC Milan,Leeds United,19000000.0,2025-08-21,96,Switzerla
 Zeki Amdouni,Switzerland,Basel,Burnley,18600000.0,2023-07-19,96,Switzerland
 Gökhan Inler,Switzerland,Udinese Calcio,Napoli,18000000.0,2011-07-11,96,Switzerland
 Xherdan Shaqiri,Switzerland,Inter,Stoke City,17000000.0,2015-08-11,96,Switzerland
-Min-jae Kim,"Korea, South",Napoli,Bayern Munich,50000000.0,2023-07-18,97,"Korea, South"
-Heung-min Son,"Korea, South",Bayer Leverkusen,Tottenham Hotspur,30000000.0,2015-08-28,97,"Korea, South"
-Kang-in Lee,"Korea, South",Mallorca,Paris Saint-Germain,22000000.0,2023-07-08,97,"Korea, South"
-Hee-chan Hwang,"Korea, South",RB Leipzig,Wolverhampton Wanderers,16700000.0,2022-07-01,97,"Korea, South"
-Hyeon-gyu Oh,"Korea, South",Genk,Besiktas,14000000.0,2026-02-04,97,"Korea, South"
-Kyung-won Kwon,"Korea, South",Al-Ahli (UAE),TJ Quanjian,10500000.0,2017-01-02,97,"Korea, South"
-Ji-sung Park,"Korea, South",PSV Eindhoven,Manchester United,7300000.0,2005-07-05,97,"Korea, South"
-In-beom Hwang,"Korea, South",Red Star,Feyenoord,7000000.0,2024-09-02,97,"Korea, South"
-Sung-yueng Ki,"Korea, South",Celtic,Swansea,7000000.0,2012-08-24,97,"Korea, South"
-Chu-young Park,"Korea, South",Monaco,Arsenal,6500000.0,2011-08-30,97,"Korea, South"
+Min-jae Kim,South Korea,Napoli,Bayern Munich,50000000.0,2023-07-18,97,South Korea
+Heung-min Son,South Korea,Bayer Leverkusen,Tottenham Hotspur,30000000.0,2015-08-28,97,South Korea
+Kang-in Lee,South Korea,Mallorca,Paris Saint-Germain,22000000.0,2023-07-08,97,South Korea
+Hee-chan Hwang,South Korea,RB Leipzig,Wolverhampton Wanderers,16700000.0,2022-07-01,97,South Korea
+Hyeon-gyu Oh,South Korea,Genk,Besiktas,14000000.0,2026-02-04,97,South Korea
+Kyung-won Kwon,South Korea,Al-Ahli (UAE),TJ Quanjian,10500000.0,2017-01-02,97,South Korea
+Ji-sung Park,South Korea,PSV Eindhoven,Manchester United,7300000.0,2005-07-05,97,South Korea
+In-beom Hwang,South Korea,Red Star,Feyenoord,7000000.0,2024-09-02,97,South Korea
+Sung-yueng Ki,South Korea,Celtic,Swansea,7000000.0,2012-08-24,97,South Korea
+Chu-young Park,South Korea,Monaco,Arsenal,6500000.0,2011-08-30,97,South Korea
 Munas Dabbur,Israel,RB Salzburg,Sevilla,17000000.0,2019-07-01,98,Israel
 Oscar Gloukh,Israel,Salzburg,Ajax,14750000.0,2025-08-01,98,Israel
 Eyal Berkovic,Israel,West Ham United,Celtic,8800000.0,1999-07-01,98,Israel
@@ -1049,16 +1049,16 @@ Dorgeles Nene,Mali,RB Salzburg,Fenerbahce,18000000.0,2025-08-19,105,Mali
 Mohamed Camara,Mali,Monaco,Al-Sadd,16500000.0,2024-07-30,105,Mali
 Mahamadou Doumbia,Mali,Royal Antwerp,Al-Ittihad,16000000.0,2025-09-08,105,Mali
 Moussa Djenepo,Mali,Standard Liège,Southampton,15700000.0,2019-07-01,105,Mali
-Nicolas Pépé,Cote d'Ivoire,Lille,Arsenal,80000000.0,2019-08-01,106,Cote d'Ivoire
-Sébastien Haller,Cote d'Ivoire,Frankfurt,West Ham United,50000000.0,2019-07-17,106,Cote d'Ivoire
-Didier Drogba,Cote d'Ivoire,Marseille,Chelsea,38500000.0,2004-07-20,106,Cote d'Ivoire
-Eric Bailly,Cote d'Ivoire,Villarreal,Manchester United,38000000.0,2016-07-01,106,Cote d'Ivoire
-Ibrahim Sangaré,Cote d'Ivoire,PSV Eindhoven,Nott'm Forest,35000000.0,2023-09-01,106,Cote d'Ivoire
-Franck Kessié,Cote d'Ivoire,Atalanta,AC Milan,32000000.0,2019-07-01,106,Cote d'Ivoire
-Wilfried Singo,Cote d'Ivoire,Monaco,Galatasaray,30770000.0,2025-08-28,106,Cote d'Ivoire
-Yaya Touré,Cote d'Ivoire,Barcelona,Manchester City,30000000.0,2010-07-02,106,Cote d'Ivoire
-Kader Meïté,Cote d'Ivoire,Rennes,Al-Hilal,30000000.0,2026-02-01,106,Cote d'Ivoire
-Jean Michaël Seri,Cote d'Ivoire,Nice,Fulham,30000000.0,2018-07-12,106,Cote d'Ivoire
+Nicolas Pépé,Ivory Coast,Lille,Arsenal,80000000.0,2019-08-01,106,Ivory Coast
+Sébastien Haller,Ivory Coast,Frankfurt,West Ham United,50000000.0,2019-07-17,106,Ivory Coast
+Didier Drogba,Ivory Coast,Marseille,Chelsea,38500000.0,2004-07-20,106,Ivory Coast
+Eric Bailly,Ivory Coast,Villarreal,Manchester United,38000000.0,2016-07-01,106,Ivory Coast
+Ibrahim Sangaré,Ivory Coast,PSV Eindhoven,Nott'm Forest,35000000.0,2023-09-01,106,Ivory Coast
+Franck Kessié,Ivory Coast,Atalanta,AC Milan,32000000.0,2019-07-01,106,Ivory Coast
+Wilfried Singo,Ivory Coast,Monaco,Galatasaray,30770000.0,2025-08-28,106,Ivory Coast
+Yaya Touré,Ivory Coast,Barcelona,Manchester City,30000000.0,2010-07-02,106,Ivory Coast
+Kader Meïté,Ivory Coast,Rennes,Al-Hilal,30000000.0,2026-02-01,106,Ivory Coast
+Jean Michaël Seri,Ivory Coast,Nice,Fulham,30000000.0,2018-07-12,106,Ivory Coast
 Juan Iturbe,Paraguay,Hellas Verona,Roma,24500000.0,2014-07-16,107,Paraguay
 Miguel Almirón,Paraguay,Atlanta,Newcastle United,24000000.0,2019-01-31,107,Paraguay
 Roque Santa Cruz,Paraguay,Blackburn,Manchester City,21200000.0,2009-07-01,107,Paraguay
@@ -1109,26 +1109,26 @@ Lazar Markovic,Serbia,Benfica,Liverpool,25000000.0,2014-07-15,111,Serbia
 Aleksandar Kolarov,Serbia,Lazio,Manchester City,23860000.0,2010-07-24,111,Serbia
 Aleksandar Stanković,Serbia,Brugge,Inter,23000000.0,2026-06-28,111,Serbia
 Nikola Maksimović,Serbia,Torino,Napoli,21000000.0,2017-07-01,111,Serbia
-Miralem Pjanić,Bosnia-Herzegovina,Juventus,Barcelona,60000000.0,2020-09-01,112,Bosnia-Herzegovina
-Edin Dzeko,Bosnia-Herzegovina,Wolfsburg,Manchester City,37000000.0,2011-01-07,112,Bosnia-Herzegovina
-Ermedin Demirovic,Bosnia-Herzegovina,Augsburg,Stuttgart,23000000.0,2024-07-16,112,Bosnia-Herzegovina
-Amar Dedić,Bosnia-Herzegovina,RB Salzburg,Benfica,12000000.0,2025-07-14,112,Bosnia-Herzegovina
-Asmir Begovic,Bosnia-Herzegovina,Chelsea,Bournemouth,11500000.0,2017-07-01,112,Bosnia-Herzegovina
-Rade Krunic,Bosnia-Herzegovina,Empoli,AC Milan,8600000.0,2019-07-08,112,Bosnia-Herzegovina
-Zvjezdan Misimovic,Bosnia-Herzegovina,Wolfsburg,Galatasaray,8500000.0,2010-08-01,112,Bosnia-Herzegovina
-Ivan Šunjić,Bosnia-Herzegovina,Dinamo Zagreb,Birmingham,8000000.0,2019-07-26,112,Bosnia-Herzegovina
-Kerim Alajbegovic,Bosnia-Herzegovina,Salzburg,Bayer Leverkusen,8000000.0,2026-07-01,112,Bosnia-Herzegovina
-Benjamin Tahirović,Bosnia-Herzegovina,Roma,Ajax,7500000.0,2023-07-01,112,Bosnia-Herzegovina
-Orkun Kökçü,Türkiye,Benfica,Besiktas,30000000.0,2026-07-01,113,Türkiye
-Ferdi Kadıoğlu,Türkiye,Fenerbahce,Brighton & Hove Albion,30000000.0,2024-08-24,113,Türkiye
-Arda Güler,Türkiye,Fenerbahçe,Real Madrid,28000000.0,2023-07-06,113,Türkiye
-Uğurcan Çakır,Türkiye,Trabzonspor,Galatasaray,27500000.0,2025-09-01,113,Türkiye
-Hakan Çalhanoğlu,Türkiye,Bayer Leverkusen,AC Milan,23300000.0,2017-07-03,113,Türkiye
-Cenk Tosun,Türkiye,Besiktas,Everton,22500000.0,2018-01-05,113,Türkiye
-Kerem Aktürkoğlu,Türkiye,Benfica,Fenerbahce,22500000.0,2025-09-01,113,Türkiye
-Yusuf Akçiçek,Türkiye,Fenerbahçe,Al-Hilal,22000000.0,2025-09-01,113,Türkiye
-Çağlar Söyüncü,Türkiye,Freiburg,Leicester City,21100000.0,2018-08-09,113,Türkiye
-Merih Demiral,Türkiye,Juventus,Atalanta,21000000.0,2022-07-01,113,Türkiye
+Miralem Pjanić,Bosnia and Herzegovina,Juventus,Barcelona,60000000.0,2020-09-01,112,Bosnia and Herzegovina
+Edin Dzeko,Bosnia and Herzegovina,Wolfsburg,Manchester City,37000000.0,2011-01-07,112,Bosnia and Herzegovina
+Ermedin Demirovic,Bosnia and Herzegovina,Augsburg,Stuttgart,23000000.0,2024-07-16,112,Bosnia and Herzegovina
+Amar Dedić,Bosnia and Herzegovina,RB Salzburg,Benfica,12000000.0,2025-07-14,112,Bosnia and Herzegovina
+Asmir Begovic,Bosnia and Herzegovina,Chelsea,Bournemouth,11500000.0,2017-07-01,112,Bosnia and Herzegovina
+Rade Krunic,Bosnia and Herzegovina,Empoli,AC Milan,8600000.0,2019-07-08,112,Bosnia and Herzegovina
+Zvjezdan Misimovic,Bosnia and Herzegovina,Wolfsburg,Galatasaray,8500000.0,2010-08-01,112,Bosnia and Herzegovina
+Ivan Šunjić,Bosnia and Herzegovina,Dinamo Zagreb,Birmingham,8000000.0,2019-07-26,112,Bosnia and Herzegovina
+Kerim Alajbegovic,Bosnia and Herzegovina,Salzburg,Bayer Leverkusen,8000000.0,2026-07-01,112,Bosnia and Herzegovina
+Benjamin Tahirović,Bosnia and Herzegovina,Roma,Ajax,7500000.0,2023-07-01,112,Bosnia and Herzegovina
+Orkun Kökçü,Turkey,Benfica,Besiktas,30000000.0,2026-07-01,113,Turkey
+Ferdi Kadıoğlu,Turkey,Fenerbahce,Brighton & Hove Albion,30000000.0,2024-08-24,113,Turkey
+Arda Güler,Turkey,Fenerbahçe,Real Madrid,28000000.0,2023-07-06,113,Turkey
+Uğurcan Çakır,Turkey,Trabzonspor,Galatasaray,27500000.0,2025-09-01,113,Turkey
+Hakan Çalhanoğlu,Turkey,Bayer Leverkusen,AC Milan,23300000.0,2017-07-03,113,Turkey
+Cenk Tosun,Turkey,Besiktas,Everton,22500000.0,2018-01-05,113,Turkey
+Kerem Aktürkoğlu,Turkey,Benfica,Fenerbahce,22500000.0,2025-09-01,113,Turkey
+Yusuf Akçiçek,Turkey,Fenerbahçe,Al-Hilal,22000000.0,2025-09-01,113,Turkey
+Çağlar Söyüncü,Turkey,Freiburg,Leicester City,21100000.0,2018-08-09,113,Turkey
+Merih Demiral,Turkey,Juventus,Atalanta,21000000.0,2022-07-01,113,Turkey
 Achraf Hakimi,Morocco,Inter,Paris Saint-Germain,68000000.0,2021-07-06,114,Morocco
 Hakim Ziyech,Morocco,Ajax,Chelsea,40000000.0,2020-07-01,114,Morocco
 Nayef Aguerd,Morocco,Rennes,West Ham United,35000000.0,2022-07-01,114,Morocco
@@ -1459,16 +1459,16 @@ Noah Okafor,Switzerland,AC Milan,Leeds United,19000000.0,2025-08-21,146,Switzerl
 Zeki Amdouni,Switzerland,Basel,Burnley,18600000.0,2023-07-19,146,Switzerland
 Gökhan Inler,Switzerland,Udinese Calcio,Napoli,18000000.0,2011-07-11,146,Switzerland
 Xherdan Shaqiri,Switzerland,Inter,Stoke City,17000000.0,2015-08-11,146,Switzerland
-Min-jae Kim,"Korea, South",Napoli,Bayern Munich,50000000.0,2023-07-18,147,"Korea, South"
-Heung-min Son,"Korea, South",Bayer Leverkusen,Tottenham Hotspur,30000000.0,2015-08-28,147,"Korea, South"
-Kang-in Lee,"Korea, South",Mallorca,Paris Saint-Germain,22000000.0,2023-07-08,147,"Korea, South"
-Hee-chan Hwang,"Korea, South",RB Leipzig,Wolverhampton Wanderers,16700000.0,2022-07-01,147,"Korea, South"
-Hyeon-gyu Oh,"Korea, South",Genk,Besiktas,14000000.0,2026-02-04,147,"Korea, South"
-Kyung-won Kwon,"Korea, South",Al-Ahli (UAE),TJ Quanjian,10500000.0,2017-01-02,147,"Korea, South"
-Ji-sung Park,"Korea, South",PSV Eindhoven,Manchester United,7300000.0,2005-07-05,147,"Korea, South"
-In-beom Hwang,"Korea, South",Red Star,Feyenoord,7000000.0,2024-09-02,147,"Korea, South"
-Sung-yueng Ki,"Korea, South",Celtic,Swansea,7000000.0,2012-08-24,147,"Korea, South"
-Chu-young Park,"Korea, South",Monaco,Arsenal,6500000.0,2011-08-30,147,"Korea, South"
+Min-jae Kim,South Korea,Napoli,Bayern Munich,50000000.0,2023-07-18,147,South Korea
+Heung-min Son,South Korea,Bayer Leverkusen,Tottenham Hotspur,30000000.0,2015-08-28,147,South Korea
+Kang-in Lee,South Korea,Mallorca,Paris Saint-Germain,22000000.0,2023-07-08,147,South Korea
+Hee-chan Hwang,South Korea,RB Leipzig,Wolverhampton Wanderers,16700000.0,2022-07-01,147,South Korea
+Hyeon-gyu Oh,South Korea,Genk,Besiktas,14000000.0,2026-02-04,147,South Korea
+Kyung-won Kwon,South Korea,Al-Ahli (UAE),TJ Quanjian,10500000.0,2017-01-02,147,South Korea
+Ji-sung Park,South Korea,PSV Eindhoven,Manchester United,7300000.0,2005-07-05,147,South Korea
+In-beom Hwang,South Korea,Red Star,Feyenoord,7000000.0,2024-09-02,147,South Korea
+Sung-yueng Ki,South Korea,Celtic,Swansea,7000000.0,2012-08-24,147,South Korea
+Chu-young Park,South Korea,Monaco,Arsenal,6500000.0,2011-08-30,147,South Korea
 Munas Dabbur,Israel,RB Salzburg,Sevilla,17000000.0,2019-07-01,148,Israel
 Oscar Gloukh,Israel,Salzburg,Ajax,14750000.0,2025-08-01,148,Israel
 Eyal Berkovic,Israel,West Ham United,Celtic,8800000.0,1999-07-01,148,Israel
@@ -1549,16 +1549,16 @@ Dorgeles Nene,Mali,RB Salzburg,Fenerbahce,18000000.0,2025-08-19,155,Mali
 Mohamed Camara,Mali,Monaco,Al-Sadd,16500000.0,2024-07-30,155,Mali
 Mahamadou Doumbia,Mali,Royal Antwerp,Al-Ittihad,16000000.0,2025-09-08,155,Mali
 Moussa Djenepo,Mali,Standard Liège,Southampton,15700000.0,2019-07-01,155,Mali
-Nicolas Pépé,Cote d'Ivoire,Lille,Arsenal,80000000.0,2019-08-01,156,Cote d'Ivoire
-Sébastien Haller,Cote d'Ivoire,Frankfurt,West Ham United,50000000.0,2019-07-17,156,Cote d'Ivoire
-Didier Drogba,Cote d'Ivoire,Marseille,Chelsea,38500000.0,2004-07-20,156,Cote d'Ivoire
-Eric Bailly,Cote d'Ivoire,Villarreal,Manchester United,38000000.0,2016-07-01,156,Cote d'Ivoire
-Ibrahim Sangaré,Cote d'Ivoire,PSV Eindhoven,Nott'm Forest,35000000.0,2023-09-01,156,Cote d'Ivoire
-Franck Kessié,Cote d'Ivoire,Atalanta,AC Milan,32000000.0,2019-07-01,156,Cote d'Ivoire
-Wilfried Singo,Cote d'Ivoire,Monaco,Galatasaray,30770000.0,2025-08-28,156,Cote d'Ivoire
-Yaya Touré,Cote d'Ivoire,Barcelona,Manchester City,30000000.0,2010-07-02,156,Cote d'Ivoire
-Kader Meïté,Cote d'Ivoire,Rennes,Al-Hilal,30000000.0,2026-02-01,156,Cote d'Ivoire
-Jean Michaël Seri,Cote d'Ivoire,Nice,Fulham,30000000.0,2018-07-12,156,Cote d'Ivoire
+Nicolas Pépé,Ivory Coast,Lille,Arsenal,80000000.0,2019-08-01,156,Ivory Coast
+Sébastien Haller,Ivory Coast,Frankfurt,West Ham United,50000000.0,2019-07-17,156,Ivory Coast
+Didier Drogba,Ivory Coast,Marseille,Chelsea,38500000.0,2004-07-20,156,Ivory Coast
+Eric Bailly,Ivory Coast,Villarreal,Manchester United,38000000.0,2016-07-01,156,Ivory Coast
+Ibrahim Sangaré,Ivory Coast,PSV Eindhoven,Nott'm Forest,35000000.0,2023-09-01,156,Ivory Coast
+Franck Kessié,Ivory Coast,Atalanta,AC Milan,32000000.0,2019-07-01,156,Ivory Coast
+Wilfried Singo,Ivory Coast,Monaco,Galatasaray,30770000.0,2025-08-28,156,Ivory Coast
+Yaya Touré,Ivory Coast,Barcelona,Manchester City,30000000.0,2010-07-02,156,Ivory Coast
+Kader Meïté,Ivory Coast,Rennes,Al-Hilal,30000000.0,2026-02-01,156,Ivory Coast
+Jean Michaël Seri,Ivory Coast,Nice,Fulham,30000000.0,2018-07-12,156,Ivory Coast
 Juan Iturbe,Paraguay,Hellas Verona,Roma,24500000.0,2014-07-16,157,Paraguay
 Miguel Almirón,Paraguay,Atlanta,Newcastle United,24000000.0,2019-01-31,157,Paraguay
 Roque Santa Cruz,Paraguay,Blackburn,Manchester City,21200000.0,2009-07-01,157,Paraguay
@@ -1609,26 +1609,26 @@ Lazar Markovic,Serbia,Benfica,Liverpool,25000000.0,2014-07-15,161,Serbia
 Aleksandar Kolarov,Serbia,Lazio,Manchester City,23860000.0,2010-07-24,161,Serbia
 Aleksandar Stanković,Serbia,Brugge,Inter,23000000.0,2026-06-28,161,Serbia
 Nikola Maksimović,Serbia,Torino,Napoli,21000000.0,2017-07-01,161,Serbia
-Miralem Pjanić,Bosnia-Herzegovina,Juventus,Barcelona,60000000.0,2020-09-01,162,Bosnia-Herzegovina
-Edin Dzeko,Bosnia-Herzegovina,Wolfsburg,Manchester City,37000000.0,2011-01-07,162,Bosnia-Herzegovina
-Ermedin Demirovic,Bosnia-Herzegovina,Augsburg,Stuttgart,23000000.0,2024-07-16,162,Bosnia-Herzegovina
-Amar Dedić,Bosnia-Herzegovina,RB Salzburg,Benfica,12000000.0,2025-07-14,162,Bosnia-Herzegovina
-Asmir Begovic,Bosnia-Herzegovina,Chelsea,Bournemouth,11500000.0,2017-07-01,162,Bosnia-Herzegovina
-Rade Krunic,Bosnia-Herzegovina,Empoli,AC Milan,8600000.0,2019-07-08,162,Bosnia-Herzegovina
-Zvjezdan Misimovic,Bosnia-Herzegovina,Wolfsburg,Galatasaray,8500000.0,2010-08-01,162,Bosnia-Herzegovina
-Ivan Šunjić,Bosnia-Herzegovina,Dinamo Zagreb,Birmingham,8000000.0,2019-07-26,162,Bosnia-Herzegovina
-Kerim Alajbegovic,Bosnia-Herzegovina,Salzburg,Bayer Leverkusen,8000000.0,2026-07-01,162,Bosnia-Herzegovina
-Benjamin Tahirović,Bosnia-Herzegovina,Roma,Ajax,7500000.0,2023-07-01,162,Bosnia-Herzegovina
-Orkun Kökçü,Türkiye,Benfica,Besiktas,30000000.0,2026-07-01,163,Türkiye
-Ferdi Kadıoğlu,Türkiye,Fenerbahce,Brighton & Hove Albion,30000000.0,2024-08-24,163,Türkiye
-Arda Güler,Türkiye,Fenerbahçe,Real Madrid,28000000.0,2023-07-06,163,Türkiye
-Uğurcan Çakır,Türkiye,Trabzonspor,Galatasaray,27500000.0,2025-09-01,163,Türkiye
-Hakan Çalhanoğlu,Türkiye,Bayer Leverkusen,AC Milan,23300000.0,2017-07-03,163,Türkiye
-Cenk Tosun,Türkiye,Besiktas,Everton,22500000.0,2018-01-05,163,Türkiye
-Kerem Aktürkoğlu,Türkiye,Benfica,Fenerbahce,22500000.0,2025-09-01,163,Türkiye
-Yusuf Akçiçek,Türkiye,Fenerbahçe,Al-Hilal,22000000.0,2025-09-01,163,Türkiye
-Çağlar Söyüncü,Türkiye,Freiburg,Leicester City,21100000.0,2018-08-09,163,Türkiye
-Merih Demiral,Türkiye,Juventus,Atalanta,21000000.0,2022-07-01,163,Türkiye
+Miralem Pjanić,Bosnia and Herzegovina,Juventus,Barcelona,60000000.0,2020-09-01,162,Bosnia and Herzegovina
+Edin Dzeko,Bosnia and Herzegovina,Wolfsburg,Manchester City,37000000.0,2011-01-07,162,Bosnia and Herzegovina
+Ermedin Demirovic,Bosnia and Herzegovina,Augsburg,Stuttgart,23000000.0,2024-07-16,162,Bosnia and Herzegovina
+Amar Dedić,Bosnia and Herzegovina,RB Salzburg,Benfica,12000000.0,2025-07-14,162,Bosnia and Herzegovina
+Asmir Begovic,Bosnia and Herzegovina,Chelsea,Bournemouth,11500000.0,2017-07-01,162,Bosnia and Herzegovina
+Rade Krunic,Bosnia and Herzegovina,Empoli,AC Milan,8600000.0,2019-07-08,162,Bosnia and Herzegovina
+Zvjezdan Misimovic,Bosnia and Herzegovina,Wolfsburg,Galatasaray,8500000.0,2010-08-01,162,Bosnia and Herzegovina
+Ivan Šunjić,Bosnia and Herzegovina,Dinamo Zagreb,Birmingham,8000000.0,2019-07-26,162,Bosnia and Herzegovina
+Kerim Alajbegovic,Bosnia and Herzegovina,Salzburg,Bayer Leverkusen,8000000.0,2026-07-01,162,Bosnia and Herzegovina
+Benjamin Tahirović,Bosnia and Herzegovina,Roma,Ajax,7500000.0,2023-07-01,162,Bosnia and Herzegovina
+Orkun Kökçü,Turkey,Benfica,Besiktas,30000000.0,2026-07-01,163,Turkey
+Ferdi Kadıoğlu,Turkey,Fenerbahce,Brighton & Hove Albion,30000000.0,2024-08-24,163,Turkey
+Arda Güler,Turkey,Fenerbahçe,Real Madrid,28000000.0,2023-07-06,163,Turkey
+Uğurcan Çakır,Turkey,Trabzonspor,Galatasaray,27500000.0,2025-09-01,163,Turkey
+Hakan Çalhanoğlu,Turkey,Bayer Leverkusen,AC Milan,23300000.0,2017-07-03,163,Turkey
+Cenk Tosun,Turkey,Besiktas,Everton,22500000.0,2018-01-05,163,Turkey
+Kerem Aktürkoğlu,Turkey,Benfica,Fenerbahce,22500000.0,2025-09-01,163,Turkey
+Yusuf Akçiçek,Turkey,Fenerbahçe,Al-Hilal,22000000.0,2025-09-01,163,Turkey
+Çağlar Söyüncü,Turkey,Freiburg,Leicester City,21100000.0,2018-08-09,163,Turkey
+Merih Demiral,Turkey,Juventus,Atalanta,21000000.0,2022-07-01,163,Turkey
 Achraf Hakimi,Morocco,Inter,Paris Saint-Germain,68000000.0,2021-07-06,164,Morocco
 Hakim Ziyech,Morocco,Ajax,Chelsea,40000000.0,2020-07-01,164,Morocco
 Nayef Aguerd,Morocco,Rennes,West Ham United,35000000.0,2022-07-01,164,Morocco
