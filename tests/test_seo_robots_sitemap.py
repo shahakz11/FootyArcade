@@ -153,6 +153,8 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         self.assertTrue(self.parser.can_fetch("https://playmaker.best/es/"))
         self.assertTrue(self.parser.can_fetch("https://playmaker.best/about.html"))
         self.assertTrue(self.parser.can_fetch("https://playmaker.best/es/about.html"))
+        self.assertTrue(self.parser.can_fetch("https://playmaker.best/contact.html"))
+        self.assertTrue(self.parser.can_fetch("https://playmaker.best/es/contact.html"))
         self.assertTrue(self.parser.can_fetch("https://playmaker.best/privacy.html"))
         self.assertTrue(self.parser.can_fetch("https://playmaker.best/es/privacy.html"))
         self.assertTrue(self.parser.can_fetch("https://playmaker.best/terms.html"))
@@ -166,8 +168,12 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "OAI-SearchBot",
             "ChatGPT-User",
             "ClaudeBot",
+            "Claude-SearchBot",
+            "Claude-User",
             "PerplexityBot",
+            "Perplexity-User",
             "Applebot-Extended",
+            "Google-Extended",
         ]
         test_days = [1, 2, 7]
 
@@ -194,8 +200,12 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "OAI-SearchBot",
             "ChatGPT-User",
             "ClaudeBot",
+            "Claude-SearchBot",
+            "Claude-User",
             "PerplexityBot",
+            "Perplexity-User",
             "Applebot-Extended",
+            "Google-Extended",
         ]
         allowed_urls = [
             "https://playmaker.best/",
@@ -293,6 +303,31 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             header_map.get("/es/games/*_d[1-7].html", {}).get("X-Robots-Tag"),
             "noindex, follow",
             "ES archive pages must send X-Robots-Tag: noindex, follow",
+        )
+
+        # Verify Cache-Control revalidation headers on HTML and clean directory routes
+        for html_source in (
+            "**/*.html",
+            "/",
+            "/es/",
+            "/leagues/**",
+            "/es/ligas/**",
+            "/guides/**",
+            "/es/guias/**",
+        ):
+            self.assertEqual(
+                header_map.get(html_source, {}).get("Cache-Control"),
+                "public, max-age=0, must-revalidate",
+                f"Clean HTML route {html_source} must send Cache-Control: public, max-age=0, must-revalidate",
+            )
+        # Verify static asset cache headers remain intact
+        self.assertEqual(
+            header_map.get("/games/catalog/**", {}).get("Cache-Control"),
+            "public, max-age=31536000, immutable",
+        )
+        self.assertEqual(
+            header_map.get("/games/*.@(css|js)", {}).get("Cache-Control"),
+            "public, max-age=86400",
         )
 
         # Verify 301 clean-URL and template redirects, with specific template redirects before /templates/**
@@ -411,6 +446,8 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "https://playmaker.best/marketing.html",
             "https://playmaker.best/about.html",
             "https://playmaker.best/es/about.html",
+            "https://playmaker.best/contact.html",
+            "https://playmaker.best/es/contact.html",
             "https://playmaker.best/privacy.html",
             "https://playmaker.best/es/privacy.html",
             "https://playmaker.best/terms.html",
@@ -665,6 +702,8 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             os.path.join(self.root_dir, "marketing.html"),
             os.path.join(self.root_dir, "about.html"),
             os.path.join(self.root_dir, "es", "about.html"),
+            os.path.join(self.root_dir, "contact.html"),
+            os.path.join(self.root_dir, "es", "contact.html"),
             os.path.join(self.root_dir, "privacy.html"),
             os.path.join(self.root_dir, "es", "privacy.html"),
             os.path.join(self.root_dir, "terms.html"),
