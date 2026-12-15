@@ -7,8 +7,9 @@
     "build:css": "tailwindcss -i src/tailwind.css -o games/tailwind.min.css --minify",
     "deploy:gas": "python3 scripts/deploy_gas.py",
     "predeploy:gas": "python3 scripts/deploy_gas.py --dry-run",
-    "deploy:hosting": "npx firebase-tools deploy --only hosting",
-    "deploy": "python3 scripts/deploy_gas.py && npx firebase-tools deploy --only hosting",
+    "stage:hosting": "python3 scripts/stage_hosting_dist.py",
+    "deploy:hosting": "python3 scripts/stage_hosting_dist.py && npx firebase-tools deploy --only hosting",
+    "deploy": "python3 scripts/deploy_gas.py && python3 scripts/stage_hosting_dist.py && npx firebase-tools deploy --only hosting",
     "test": "python3 -m unittest discover tests"
   },
   "devDependencies": {

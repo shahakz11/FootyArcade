@@ -25,6 +25,11 @@ jobs:
         run: |
           python fetch_daily.py --max-back-days 7
 
+      - name: Stage and verify Firebase Hosting dist
+        run: |
+          python scripts/stage_hosting_dist.py
+          python -m unittest tests/test_stage_hosting_dist.py
+
       - name: Verify daily puzzles (Blocking Deterministic Gate)
         run: |
           python scripts/verify_daily_puzzles.py --offsets 0-7 --no-ai-guard --no-fix --no-report-sheet
