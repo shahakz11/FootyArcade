@@ -208,7 +208,7 @@ class TestSpanishLocalization(unittest.TestCase):
         with open(pc_es, "r", encoding="utf-8") as f:
             pc_content = f.read()
         self.assertIn(">CADENA DE JUGADORES<", pc_content)
-        self.assertIn("El Puzzle de Trayectoria", pc_content)
+        self.assertIn("Jugador Misterioso del Día", pc_content)
         self.assertIn("Pista: Nacionalidad", pc_content)
         self.assertIn("Pista: Posición", pc_content)
         self.assertIn("Victoria Directa:", pc_content)

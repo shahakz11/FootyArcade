@@ -150,11 +150,11 @@
 
             // Cookie Consent & Privacy
             cookie_consent_title: 'COOKIE PREFERENCES',
-            cookie_consent_msg: 'We use cookies and anonymous device telemetry to analyze gameplay traffic, track errors, and improve your daily trivia arcade experience.',
+            cookie_consent_msg: 'We use cookies for gameplay analytics.',
             cookie_consent_accept: 'ACCEPT ALL',
             cookie_consent_decline: 'DECLINE',
             cookie_privacy_link: 'Privacy Policy',
-            cookie_terms_link: 'Terms & Conditions',
+            cookie_terms_link: 'Terms',
             cookie_settings: 'Cookie Preferences',
             toast_consent_saved: 'Cookie preferences saved! 🍪',
 
@@ -385,11 +385,11 @@
 
             // Cookie Consent & Privacy
             cookie_consent_title: 'PREFERENCIAS DE COOKIES',
-            cookie_consent_msg: 'Utilizamos cookies y telemetría de dispositivo anónima para analizar el tráfico del juego, registrar incidencias y mejorar tu experiencia en el arcade diario.',
+            cookie_consent_msg: 'Usamos cookies para analizar el juego.',
             cookie_consent_accept: 'ACEPTAR TODO',
             cookie_consent_decline: 'RECHAZAR',
-            cookie_privacy_link: 'Política de Privacidad',
-            cookie_terms_link: 'Términos y Condiciones',
+            cookie_privacy_link: 'Privacidad',
+            cookie_terms_link: 'Términos',
             cookie_settings: 'Preferencias de Cookies',
             toast_consent_saved: '¡Preferencias de cookies guardadas! 🍪',
 
