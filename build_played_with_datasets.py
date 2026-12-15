@@ -24,6 +24,7 @@ import random
 from collections import defaultdict, Counter
 import pandas as pd
 import kagglehub
+from scripts.nationality_utils import normalize_nationality
 
 # Club name cleaning patterns
 PREFIX_PATTERN = re.compile(
@@ -122,7 +123,7 @@ def load_dataset():
         p_info[pid] = {
             'player_id': pid,
             'name': r['name'] if pd.notna(r['name']) else f"{r.get('first_name', '')} {r.get('last_name', '')}".strip(),
-            'country': r.get('country_of_citizenship', '') if pd.notna(r.get('country_of_citizenship', '')) else '',
+            'country': normalize_nationality(r.get('country_of_citizenship', '')) if pd.notna(r.get('country_of_citizenship', '')) else '',
             'position': r.get('position', '') if pd.notna(r.get('position', '')) else '',
             'sub_position': r.get('sub_position', '') if pd.notna(r.get('sub_position', '')) else '',
             'peak_val': float(r['highest_market_value_in_eur']),

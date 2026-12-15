@@ -391,13 +391,8 @@ CANONICAL_COUNTRY_MAP = {
 
 def canonicalize_country(country):
     """Normalizes country spelling variants to a single canonical country name."""
-    if not country or not isinstance(country, str):
-        return ''
-    raw = country.strip()
-    if not raw:
-        return ''
-    norm = normalize_search_text(raw.replace('&', ' and ').replace(',', ' '))
-    return CANONICAL_COUNTRY_MAP.get(norm, raw)
+    from scripts.nationality_utils import normalize_nationality
+    return normalize_nationality(country)
 
 
 def _has_non_ascii(text):
