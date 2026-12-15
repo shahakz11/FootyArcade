@@ -602,10 +602,10 @@
 
 
     <script id="daily-game-data">
-        const DAILY_DESTINATION_GAME = {"player_name": "Clément Lenglet", "nationality": "France", "position": "Defender", "transfers": [{"transfer_date": "2025-06-09 00:00:00", "from_club_name": "Barcelona", "to_club_name": "Atletico Madrid", "transfer_fee": 0.0, "market_value_in_eur": 7500000.0, "transfer_type": ""}, {"transfer_date": "2025-06-08 00:00:00", "from_club_name": "Atletico Madrid", "to_club_name": "Barcelona", "transfer_fee": 0.0, "market_value_in_eur": 7500000.0, "transfer_type": ""}, {"transfer_date": "2024-08-26 00:00:00", "from_club_name": "Barcelona", "to_club_name": "Atletico Madrid", "transfer_fee": 0.0, "market_value_in_eur": 10000000.0, "transfer_type": ""}, {"transfer_date": "2024-06-30 00:00:00", "from_club_name": "Aston Villa", "to_club_name": "Barcelona", "transfer_fee": 0.0, "market_value_in_eur": 10000000.0, "transfer_type": ""}, {"transfer_date": "2023-09-01 00:00:00", "from_club_name": "Barcelona", "to_club_name": "Aston Villa", "transfer_fee": 0.0, "market_value_in_eur": 10000000.0, "transfer_type": ""}, {"transfer_date": "2023-06-30 00:00:00", "from_club_name": "Tottenham", "to_club_name": "Barcelona", "transfer_fee": 0.0, "market_value_in_eur": 10000000.0, "transfer_type": ""}, {"transfer_date": "2022-07-08 00:00:00", "from_club_name": "Barcelona", "to_club_name": "Tottenham", "transfer_fee": 0.0, "market_value_in_eur": 12000000.0, "transfer_type": ""}, {"transfer_date": "2018-07-12 00:00:00", "from_club_name": "Sevilla", "to_club_name": "Barcelona", "transfer_fee": 35900000.0, "market_value_in_eur": 36000000.0, "transfer_type": ""}, {"transfer_date": "2017-01-04 00:00:00", "from_club_name": "Nancy", "to_club_name": "Sevilla", "transfer_fee": 5400000.0, "market_value_in_eur": 2500000.0, "transfer_type": ""}]};
+        const DAILY_DESTINATION_GAME = {"player_name": "Georginio Rutter", "nationality": "France", "position": "Attack", "transfers": [{"transfer_date": "2024-08-19 00:00:00", "from_club_name": "Leeds United", "to_club_name": "Brighton", "transfer_fee": 46700000.0, "market_value_in_eur": 18000000.0, "transfer_type": ""}, {"transfer_date": "2023-01-14 00:00:00", "from_club_name": "Hoffenheim", "to_club_name": "Leeds United", "transfer_fee": 40500000.0, "market_value_in_eur": 16000000.0, "transfer_type": ""}, {"transfer_date": "2021-02-01 00:00:00", "from_club_name": "Rennes", "to_club_name": "Hoffenheim", "transfer_fee": 750000.0, "market_value_in_eur": 1500000.0, "transfer_type": ""}]};
         const GAME_NOTE = "Transfer data updated to June 2026. Only transfers worth €1M+ are included.";
-        const PUZZLE_NUMBER    = 140;
-        const PUZZLE_ID        = 140;
+        const PUZZLE_NUMBER    = 141;
+        const PUZZLE_ID        = 141;
         const IS_BACK_IN_TIME  = true;
         const MAX_BACK_DAYS    = 7;
     </script>
@@ -920,18 +920,18 @@
                         </div>
                     </div>
                     <div class="grid grid-cols-5 gap-2 items-center">
-                        <div class="col-span-2">
+                        <div class="col-span-2 min-w-0">
                             <span class="text-[8px] uppercase font-mono tracking-wider text-on-surface-variant block">FROM</span>
                             <span class="block h-5 w-full rounded shimmer" id="redacted-from-${i}"></span>
-                            <span class="font-bold text-accent text-xs md:text-sm line-clamp-2 hidden" id="revealed-from-${i}">${tr.from_club_name}</span>
+                            <span class="font-bold text-accent text-xs md:text-sm fa-wrap-club-name hidden" id="revealed-from-${i}">${tr.from_club_name}</span>
                         </div>
                         <div class="col-span-1 text-center text-on-surface-variant">
                             <span class="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span>
                         </div>
-                        <div class="col-span-2">
+                        <div class="col-span-2 min-w-0">
                             <span class="text-[8px] uppercase font-mono tracking-wider text-on-surface-variant block">TO</span>
                             <span class="block h-5 w-full rounded shimmer" id="redacted-dest-${i}"></span>
-                            <span class="font-bold text-white text-xs md:text-sm hidden line-clamp-2" id="revealed-dest-${i}">${tr.to_club_name}</span>
+                            <span class="font-bold text-white text-xs md:text-sm hidden fa-wrap-club-name" id="revealed-dest-${i}">${tr.to_club_name}</span>
                         </div>
                     </div>
                 </div>

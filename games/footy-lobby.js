@@ -371,7 +371,7 @@
                             </div>
                             <div class="space-y-1">
                                 <h4 class="font-headline text-2xl uppercase italic tracking-wide ${isComingSoon ? '' : 'group-hover:transition-colors'}" style="color:rgb(${rgb})">${game.name}</h4>
-                                <p class="text-on-surface-variant text-sm line-clamp-3">${game.description}</p>
+                                <p class="text-on-surface-variant text-sm fa-wrap-card-copy">${game.description}</p>
                             </div>
                         </div>
                         <div class="flex items-center justify-between border-t border-white/5 pt-4 mt-4">
@@ -397,7 +397,7 @@
                             <span class="material-symbols-outlined text-4xl p-2 bg-black/30 rounded-xl text-accent" aria-hidden="true">${game.icon}</span>
                             <div>
                                 <h4 class="font-headline text-2xl uppercase italic text-accent">${game.name}</h4>
-                                <p class="text-on-surface-variant text-sm line-clamp-3">${game.description}</p>
+                                <p class="text-on-surface-variant text-sm fa-wrap-card-copy">${game.description}</p>
                             </div>
                         </div>
                     `;

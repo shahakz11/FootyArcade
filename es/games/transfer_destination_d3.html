@@ -597,10 +597,10 @@
 
 
     <script id="daily-game-data">
-        const DAILY_DESTINATION_GAME = {"player_name": "Nicolás Otamendi", "nationality": "Argentina", "position": "Defender", "transfers": [{"transfer_date": "2026-07-01 00:00:00", "from_club_name": "Benfica", "to_club_name": "River Plate", "transfer_fee": 0.0, "market_value_in_eur": 1000000.0, "transfer_type": ""}, {"transfer_date": "2020-09-29 00:00:00", "from_club_name": "Manchester City", "to_club_name": "Benfica", "transfer_fee": 15000000.0, "market_value_in_eur": 14500000.0, "transfer_type": "Transfer"}, {"transfer_date": "2015-08-20 00:00:00", "from_club_name": "Valencia", "to_club_name": "Manchester City", "transfer_fee": 44500000.0, "market_value_in_eur": 25000000.0, "transfer_type": "Transfer"}, {"transfer_date": "2014-07-01 00:00:00", "from_club_name": "Porto", "to_club_name": "Valencia", "transfer_fee": 12000000.0, "market_value_in_eur": 12000000.0, "transfer_type": "Transfer"}, {"transfer_date": "2014-06-30 00:00:00", "from_club_name": "Atlético-MG", "to_club_name": "Porto", "transfer_fee": 0.0, "market_value_in_eur": 12000000.0, "transfer_type": "Return from loan"}, {"transfer_date": "2014-01-31 00:00:00", "from_club_name": "Porto", "to_club_name": "Atlético-MG", "transfer_fee": 0.0, "market_value_in_eur": 13000000.0, "transfer_type": "Loan"}, {"transfer_date": "2010-08-31 00:00:00", "from_club_name": "Vélez Sarsfield", "to_club_name": "Porto", "transfer_fee": 4000000.0, "market_value_in_eur": 5000000.0, "transfer_type": "Transfer"}, {"transfer_date": "2009-01-01 00:00:00", "from_club_name": "Vélez", "to_club_name": "Vélez Sarsfield", "transfer_fee": 0.0, "market_value_in_eur": 50000.0, "transfer_type": "Transfer"}]};
+        const DAILY_DESTINATION_GAME = {"player_name": "Leroy Sané", "nationality": "Germany", "position": "Attack", "transfers": [{"transfer_date": "2025-07-01 00:00:00", "from_club_name": "Bayern Munich", "to_club_name": "Galatasaray", "transfer_fee": 0.0, "market_value_in_eur": 32000000.0, "transfer_type": ""}, {"transfer_date": "2020-07-15 00:00:00", "from_club_name": "Manchester City", "to_club_name": "Bayern Munich", "transfer_fee": 49000000.0, "market_value_in_eur": 80000000.0, "transfer_type": ""}, {"transfer_date": "2016-08-02 00:00:00", "from_club_name": "FC Schalke 04", "to_club_name": "Manchester City", "transfer_fee": 52000000.0, "market_value_in_eur": 30000000.0, "transfer_type": "Transfer"}]};
         const GAME_NOTE = "Datos actualizados a junio de 2026. Solo transferencias de €1M+.";
-        const PUZZLE_NUMBER    = 138;
-        const PUZZLE_ID        = 138;
+        const PUZZLE_NUMBER    = 139;
+        const PUZZLE_ID        = 139;
         const IS_BACK_IN_TIME  = true;
         if (typeof FootyI18n !== 'undefined') FootyI18n.setLang('es');
         const MAX_BACK_DAYS    = 7;
@@ -916,18 +916,18 @@
                         </div>
                     </div>
                     <div class="grid grid-cols-5 gap-2 items-center">
-                        <div class="col-span-2">
+                        <div class="col-span-2 min-w-0">
                             <span class="text-[8px] uppercase font-mono tracking-wider text-on-surface-variant block">FROM</span>
                             <span class="block h-5 w-full rounded shimmer" id="redacted-from-${i}"></span>
-                            <span class="font-bold text-accent text-xs md:text-sm line-clamp-2 hidden" id="revealed-from-${i}">${tr.from_club_name}</span>
+                            <span class="font-bold text-accent text-xs md:text-sm fa-wrap-club-name hidden" id="revealed-from-${i}">${tr.from_club_name}</span>
                         </div>
                         <div class="col-span-1 text-center text-on-surface-variant">
                             <span class="material-symbols-outlined text-base" aria-hidden="true">arrow_forward</span>
                         </div>
-                        <div class="col-span-2">
+                        <div class="col-span-2 min-w-0">
                             <span class="text-[8px] uppercase font-mono tracking-wider text-on-surface-variant block">TO</span>
                             <span class="block h-5 w-full rounded shimmer" id="redacted-dest-${i}"></span>
-                            <span class="font-bold text-white text-xs md:text-sm hidden line-clamp-2" id="revealed-dest-${i}">${tr.to_club_name}</span>
+                            <span class="font-bold text-white text-xs md:text-sm hidden fa-wrap-club-name" id="revealed-dest-${i}">${tr.to_club_name}</span>
                         </div>
                     </div>
                 </div>

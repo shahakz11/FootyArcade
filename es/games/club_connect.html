@@ -678,11 +678,11 @@
 
 
     <script id="daily-game-data">
-        const DAILY_CLUBCONNECT_GAME = {"club": "Porto", "players": [{"player_name": "Alberto Costa", "from_club_name": "Juventus", "transfer_fee": 15000000.0, "transfer_date": "2025-07-24"}, {"player_name": "Pepê", "from_club_name": "Grêmio", "transfer_fee": 15400000.0, "transfer_date": "2021-07-01"}, {"player_name": "Jakub Kiwior", "from_club_name": "Arsenal", "transfer_fee": 17000000.0, "transfer_date": "2026-07-01"}, {"player_name": "Hulk", "from_club_name": "Tokyo Verdy", "transfer_fee": 19000000.0, "transfer_date": "2008-07-25"}, {"player_name": "Victor Froholdt", "from_club_name": "Copenhagen", "transfer_fee": 20000000.0, "transfer_date": "2025-07-23"}]};
+        const DAILY_CLUBCONNECT_GAME = {"club": "Hoffenheim", "players": [{"player_name": "Andrej Kramaric", "from_club_name": "Leicester City", "transfer_fee": 11000000.0, "transfer_date": "2016-07-01"}, {"player_name": "Mats Rots", "from_club_name": "Twente", "transfer_fee": 12000000.0, "transfer_date": "2026-07-01"}, {"player_name": "Anton Stach", "from_club_name": "Mainz 05", "transfer_fee": 12000000.0, "transfer_date": "2023-09-01"}, {"player_name": "Stanley Nsoki", "from_club_name": "Brugge", "transfer_fee": 12000000.0, "transfer_date": "2022-08-03"}, {"player_name": "Munas Dabbur", "from_club_name": "Sevilla", "transfer_fee": 12000000.0, "transfer_date": "2020-01-07"}]};
         const ANSWER_CLUBS = ["AC Milan", "Ajax", "Al-Ahli", "Al-Duhail", "Al-Hilal", "Al-Ittihad", "Al-Nassr", "Al-Qadsiah", "Al-Rayyan", "Al-Sadd", "Almería", "América", "Anzhi", "Arsenal", "Aston Villa", "Atalanta", "Atletico Madrid", "BJ Guoan", "Barcelona", "Bayer Leverkusen", "Bayern Munich", "Benfica", "Besiktas", "Blackburn", "Bologna", "Borussia Dortmund", "Borussia Mönchengladbach", "Botafogo", "Bournemouth", "Brentford", "Brighton & Hove Albion", "Brugge", "Burnley", "CSKA Moscow", "Cagliari", "Celta Vigo", "Celtic", "Chelsea", "Como", "Cruz Azul", "Crystal Palace", "Dep. La Coruña", "Dinamo Moscow", "Dynamo Kyiv", "E. Frankfurt", "Espanyol", "Everton", "Fenerbahce", "Fenerbahçe", "Feyenoord", "Fiorentina", "Flamengo", "Forest", "Frankfurt", "Freiburg", "Fulham", "G. Bordeaux", "GZ Evergrande", "Galatasaray", "Genoa", "HB CFFC", "Hamburger", "Hertha Berlin", "Hoffenheim", "Inter", "Ipswich", "Juventus", "Krasnodar", "Lazio", "Leeds United", "Leicester City", "Lens", "Lille", "Liverpool", "Lyon", "Manchester City", "Manchester United", "Marseille", "Middlesbrough", "Monaco", "Mönchengladbach", "Napoli", "Newcastle United", "Nice", "Norwich", "Nott'm Forest", "PSV Eindhoven", "Palmeiras", "Paris Saint-Germain", "Parma", "Porto", "R. Strasbourg", "RB Leipzig", "RB Salzburg", "Rangers", "Real Betis", "Real Madrid", "Real Sociedad", "Rennes", "River Plate", "Roma", "Rubin Kazan", "Salzburg", "Sampdoria", "Sassuolo", "Schalke", "Sevilla", "Shakhtar D", "Sheff Utd", "Southampton", "Spartak Moscow", "Sporting CP", "Stoke City", "Stuttgart", "Sunderland", "Swansea", "Tigres UANL", "Torino", "Tottenham Hotspur", "Udinese", "Valencia", "Villarreal", "Watford", "West Brom", "West Ham United", "Wolfsburg", "Wolverhampton Wanderers", "Zenit S-Pb"];
         const GAME_NOTE = "Datos de fichajes actualizados a junio de 2026. Jugadores ordenados por costo de traspaso.";
-        const PUZZLE_NUMBER    = 137;
-        const PUZZLE_ID        = 137;
+        const PUZZLE_NUMBER    = 138;
+        const PUZZLE_ID        = 138;
         const IS_BACK_IN_TIME  = false;
         if (typeof FootyI18n !== 'undefined') FootyI18n.setLang('es');
         const MAX_BACK_DAYS    = 7;
@@ -932,7 +932,7 @@
                             </button>
                             <div id="hint-details-${i}" class="hidden flex flex-col items-center gap-0.5 w-full">
                                 <span class="hint-cell hint-blur text-[8.5px] sm:text-[10px] font-mono text-on-surface-variant/80 leading-tight block break-words text-center w-full" id="card-from-${i}"></span>
-                                <span class="hint-cell hint-blur player-fee text-[9px] sm:text-[10px] font-mono font-bold leading-tight block truncate text-center w-full" id="card-fee-${i}"></span>
+                                <span class="hint-cell hint-blur player-fee text-[9px] sm:text-[10px] font-mono font-bold leading-tight block fa-wrap-text text-center w-full" id="card-fee-${i}"></span>
                             </div>
                         </div>
                     </div>

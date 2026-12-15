@@ -124,9 +124,9 @@ class TestLinemUpFrontend(unittest.TestCase):
         # 9. Flip animation only on newly solved player
         self.assertIn('newlySolvedPlayerId', html)
 
-        # 10. Mobile-responsive slot sizing & 2-line name wrapping
+        # 10. Mobile-responsive slot sizing & fluid name wrapping (WCAG 2.2 SC 1.4.12)
         self.assertIn('min-w-0 max-w-[130px]', html)
-        self.assertIn('line-clamp-2 break-words', html)
+        self.assertIn('fa-wrap-text', html)
 
         # 11. Modal close button listeners
         self.assertIn("document.getElementById('modal-close-btn')?.addEventListener('click', () => modal.hide())", html)
