@@ -1095,7 +1095,7 @@
             const rawCandidates = [...tier1, ...tier2, ...tier3];
             const candidateLimit = Math.min(rawCandidates.length, maxResults * 3);
 
-            // Deduplicate top candidates by normalized name + canonical nationality (preserving distinct homonyms)
+            // Deduplicate top candidates by normalized name + canonical nationality + role bucket (preserving distinct homonyms)
             const uniqueResults = [];
             const seenKeys = new Map();
             for (let i = 0; i < candidateLimit; i++) {
@@ -1107,7 +1107,9 @@
                         ? r.item._canonNatKey
                         : normalizeStr(canonicalizeCountry(r.item.Nationality || r.item.nationality || r.item.country || r.item.country_of_citizenship || ''));
                     if (natKey) {
-                        dedupeKey = `${norm}|${natKey}`;
+                        const rawPos = String(r.item.Position || r.item.position || '').trim().toLowerCase();
+                        const roleBucket = rawPos === 'goalkeeper' ? 'gk' : 'outfield';
+                        dedupeKey = `${norm}|${natKey}|${roleBucket}`;
                     } else if (r.item.id || r.item.player_id) {
                         dedupeKey = `${norm}|${r.item.id || r.item.player_id}`;
                     }
@@ -5957,6 +5959,84 @@
         return `<span class="${classes.join(' ')}" data-outcome="${normalized}"><span class="material-symbols-outlined fa-outcome-badge__icon" aria-hidden="true">${iconName}</span><span class="fa-outcome-badge__label">${label}</span></span>`;
     }
 
+    const COMPETITION_LABELS = {
+        'uefa-champions-league': 'UEFA Champions League',
+        'laliga': 'LaLiga',
+        'fa-cup': 'FA Cup',
+        'premier-league': 'Premier League',
+        'serie-a': 'Serie A',
+        'bundesliga': 'Bundesliga',
+        'ligue-1': 'Ligue 1'
+    };
+
+    const EN_SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const ES_SHORT_MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+
+    /**
+     * Formats a competition slug (e.g. "uefa-champions-league") into a clean display title.
+     * Falls back to hyphen-to-space title case for unknown slugs.
+     *
+     * @param {string} slug
+     * @returns {string}
+     */
+    function formatCompetition(slug) {
+        if (slug == null) return '';
+        const raw = String(slug).trim();
+        if (!raw) return '';
+        const key = raw.toLowerCase();
+        if (Object.prototype.hasOwnProperty.call(COMPETITION_LABELS, key)) {
+            return COMPETITION_LABELS[key];
+        }
+        return raw
+            .replace(/[-_]+/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .split(' ')
+            .map((word) => word ? (word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()) : '')
+            .join(' ');
+    }
+
+    /**
+     * Formats an ISO YYYY-MM-DD date string into a localized human-readable date
+     * (e.g. "May 17, 2023" in English, "17 may 2023" in Spanish).
+     *
+     * @param {string} isoDate
+     * @param {string} [lang]
+     * @returns {string}
+     */
+    function formatMatchDate(isoDate, lang) {
+        if (isoDate == null) return '';
+        const raw = String(isoDate).trim();
+        if (!raw) return '';
+
+        const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+        if (!match) return raw;
+
+        const year = parseInt(match[1], 10);
+        const month = parseInt(match[2], 10);
+        const day = parseInt(match[3], 10);
+
+        if (month < 1 || month > 12 || day < 1 || day > 31) return raw;
+        const utcDate = new Date(Date.UTC(year, month - 1, day));
+        if (
+            utcDate.getUTCFullYear() !== year ||
+            utcDate.getUTCMonth() !== month - 1 ||
+            utcDate.getUTCDate() !== day
+        ) {
+            return raw;
+        }
+
+        const resolvedLang = (typeof lang === 'string' && lang.trim())
+            ? lang.trim().toLowerCase()
+            : ((typeof document !== 'undefined' && document.documentElement && document.documentElement.lang === 'es') ||
+                (typeof location !== 'undefined' && location.pathname && location.pathname.includes('/es/')) ? 'es' : 'en');
+
+        if (resolvedLang.startsWith('es')) {
+            return `${day} ${ES_SHORT_MONTHS[month - 1]} ${year}`;
+        }
+        return `${EN_SHORT_MONTHS[month - 1]} ${day}, ${year}`;
+    }
+
     // ────────────────────────────────────────────────────────
     // Public API
     // ────────────────────────────────────────────────────────
@@ -5982,6 +6062,8 @@
         getUrlSource,
         buildEmojiGrid,
         formatFee,
+        formatCompetition,
+        formatMatchDate,
         todayStr,
         toast,
         confirm: confirmModal,

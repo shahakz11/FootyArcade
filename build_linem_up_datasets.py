@@ -24,6 +24,7 @@ import unicodedata
 from datetime import datetime
 from collections import defaultdict
 import pandas as pd
+from scripts.nationality_utils import normalize_nationality, get_flag_emoji
 
 try:
     import kagglehub
@@ -52,64 +53,6 @@ DEF_POSITIONS = {'Centre-Back', 'Left-Back', 'Right-Back', 'Defender', 'Sweeper'
 MID_POSITIONS = {'Defensive Midfield', 'Central Midfield', 'Attacking Midfield', 'Left Midfield', 'Right Midfield', 'Midfield', 'midfield'}
 FWD_POSITIONS = {'Centre-Forward', 'Second Striker', 'Left Winger', 'Right Winger', 'Attack'}
 
-# Nationality to Flag Emoji dictionary
-COUNTRY_FLAGS = {
-    'Afghanistan': '🇦🇫', 'Albania': '🇦🇱', 'Algeria': '🇩🇿', 'Andorra': '🇦🇩',
-    'Angola': '🇦🇴', 'Antigua and Barbuda': '🇦🇬', 'Argentina': '🇦🇷', 'Armenia': '🇦🇲',
-    'Aruba': '🇦🇼', 'Australia': '🇦🇺', 'Austria': '🇦🇹', 'Azerbaijan': '🇦🇿',
-    'Bahrain': '🇧🇭', 'Bangladesh': '🇧🇩', 'Barbados': '🇧🇧', 'Belarus': '🇧🇾',
-    'Belgium': '🇧🇪', 'Belize': '🇧🇿', 'Benin': '🇧🇯', 'Bermuda': '🇧🇲',
-    'Bhutan': '🇧🇹', 'Bolivia': '🇧🇴', 'Bonaire': '🇧🇶', 'Bosnia-Herzegovina': '🇧🇦',
-    'Bosnia and Herzegovina': '🇧🇦', 'Botswana': '🇧🇼', 'Brazil': '🇧🇷', 'Brunei Darussalam': '🇧🇳',
-    'Bulgaria': '🇧🇬', 'Burkina Faso': '🇧🇫', 'Burundi': '🇧🇮', 'Cambodia': '🇰🇭',
-    'Cameroon': '🇨🇲', 'Canada': '🇨🇦', 'Cape Verde': '🇨🇻', 'Central African Republic': '🇨🇫',
-    'Chad': '🇹🇩', 'Chile': '🇨🇱', 'China': '🇨🇳', 'Chinese Taipei': '🇹🇼',
-    'Colombia': '🇨🇴', 'Comoros': '🇰🇲', 'Congo': '🇨🇬', 'Costa Rica': '🇨🇷',
-    "Cote d'Ivoire": '🇨🇮', "Côte d'Ivoire": '🇨🇮', 'Croatia': '🇭🇷', 'Cuba': '🇨🇺',
-    'Curacao': '🇨🇼', 'Curaçao': '🇨🇼', 'Cyprus': '🇨🇾', 'Czech Republic': '🇨🇿',
-    'Czechia': '🇨🇿', 'DR Congo': '🇨🇩', 'Denmark': '🇩🇰', 'Dominican Republic': '🇩🇴',
-    'Ecuador': '🇪🇨', 'Egypt': '🇪🇬', 'El Salvador': '🇸🇻', 'England': '🏴󠁧󠁢󠁥󠁮󠁧󠁿',
-    'Equatorial Guinea': '🇬🇶', 'Eritrea': '🇪🇷', 'Estonia': '🇪🇪', 'Ethiopia': '🇪🇹',
-    'Faroe Islands': '🇫🇴', 'Fiji': '🇫🇯', 'Finland': '🇫🇮', 'France': '🇫🇷',
-    'French Guiana': '🇬🇫', 'Gabon': '🇬🇦', 'Gambia': '🇬🇲', 'Georgia': '🇬🇪',
-    'Germany': '🇩🇪', 'Ghana': '🇬🇭', 'Gibraltar': '🇬🇮', 'Greece': '🇬🇷',
-    'Grenada': '🇬🇩', 'Guadeloupe': '🇬🇵', 'Guatemala': '🇬🇹', 'Guinea': '🇬🇳',
-    'Guinea-Bissau': '🇬🇼', 'Guyana': '🇬🇾', 'Haiti': '🇭🇹', 'Honduras': '🇭🇳',
-    'Hongkong': '🇭🇰', 'Hong Kong': '🇭🇰', 'Hungary': '🇭🇺', 'Iceland': '🇮🇸',
-    'India': '🇮🇳', 'Indonesia': '🇮🇩', 'Iran': '🇮🇷', 'Iraq': '🇮🇶',
-    'Ireland': '🇮🇪', 'Israel': '🇮🇱', 'Italy': '🇮🇹', 'Ivory Coast': '🇨🇮',
-    'Jamaica': '🇯🇲', 'Japan': '🇯🇵', 'Jordan': '🇯🇴', 'Kazakhstan': '🇰🇿',
-    'Kenya': '🇰🇪', 'Korea, North': '🇰🇵', 'Korea, South': '🇰🇷', 'Kosovo': '🇽🇰',
-    'Kyrgyzstan': '🇰🇬', 'Laos': '🇱🇦', 'Latvia': '🇱🇻', 'Lebanon': '🇱🇧',
-    'Liberia': '🇱🇷', 'Libya': '🇱🇾', 'Liechtenstein': '🇱🇮', 'Lithuania': '🇱🇹',
-    'Luxembourg': '🇱🇺', 'Macao': '🇲🇴', 'Madagascar': '🇲🇬', 'Malawi': '🇲🇼',
-    'Malaysia': '🇲🇾', 'Maldives': '🇲🇻', 'Mali': '🇲🇱', 'Malta': '🇲🇹',
-    'Martinique': '🇲🇶', 'Mauritania': '🇲🇷', 'Mauritius': '🇲🇺', 'Mexico': '🇲🇽',
-    'Moldova': '🇲🇩', 'Monaco': '🇲🇨', 'Mongolia': '🇲🇳', 'Montenegro': '🇲🇪',
-    'Montserrat': '🇲🇸', 'Morocco': '🇲🇦', 'Mozambique': '🇲🇿', 'Myanmar': '🇲🇲',
-    'Netherlands': '🇳🇱', 'Neukaledonien': '🇳🇨', 'New Caledonia': '🇳🇨', 'New Zealand': '🇳🇿',
-    'Nicaragua': '🇳🇮', 'Niger': '🇳🇪', 'Nigeria': '🇳🇬', 'North Korea': '🇰🇵',
-    'North Macedonia': '🇲🇰', 'Northern Ireland': '🇬🇧', 'Norway': '🇳🇴', 'Oman': '🇴🇲',
-    'Pakistan': '🇵🇰', 'Palestine': '🇵🇸', 'Panama': '🇵🇦', 'Papua New Guinea': '🇵🇬',
-    'Paraguay': '🇵🇾', 'Peru': '🇵🇪', 'Philippines': '🇵🇭', 'Poland': '🇵🇱',
-    'Portugal': '🇵🇹', 'Puerto Rico': '🇵🇷', 'Qatar': '🇶🇦', 'Republic of Ireland': '🇮🇪',
-    'Romania': '🇷🇴', 'Russia': '🇷🇺', 'Rwanda': '🇷🇼', 'Réunion': '🇷🇪',
-    'Saint-Martin': '🇲🇫', 'San Marino': '🇸🇲', 'Sao Tome and Principe': '🇸🇹',
-    'Saudi Arabia': '🇸🇦', 'Scotland': '🏴󠁧󠁢󠁳󠁣󠁴󠁿', 'Senegal': '🇸🇳', 'Serbia': '🇷🇸',
-    'Seychelles': '🇸🇨', 'Sierra Leone': '🇸🇱', 'Singapore': '🇸🇬', 'Sint Maarten': '🇸🇽',
-    'Slovakia': '🇸🇰', 'Slovenia': '🇸🇮', 'Somalia': '🇸🇴', 'South Africa': '🇿🇦',
-    'South Korea': '🇰🇷', 'Southern Sudan': '🇸🇸', 'Spain': '🇪🇸', 'Sri Lanka': '🇱🇰',
-    'St. Kitts & Nevis': '🇰🇳', 'St. Lucia': '🇱🇨', 'St. Vincent & Grenadinen': '🇻🇨',
-    'Sudan': '🇸🇩', 'Suriname': '🇸🇷', 'Sweden': '🇸🇪', 'Switzerland': '🇨🇭',
-    'Syria': '🇸🇾', 'Tahiti': '🇵🇫', 'Tajikistan': '🇹🇯', 'Tanzania': '🇹🇿',
-    'Thailand': '🇹🇭', 'The Gambia': '🇬🇲', 'Timor-Leste': '🇹🇱', 'Togo': '🇹🇬',
-    'Trinidad and Tobago': '🇹🇹', 'Tunisia': '🇹🇳', 'Turkey': '🇹🇷', 'Turkiye': '🇹🇷',
-    'Türkiye': '🇹🇷', 'Turkmenistan': '🇹🇲', 'Uganda': '🇺🇬', 'Ukraine': '🇺🇦',
-    'United Arab Emirates': '🇦🇪', 'United States': '🇺🇸', 'Uruguay': '🇺🇾',
-    'Uzbekistan': '🇺🇿', 'Vanuatu': '🇻🇺', 'Venezuela': '🇻🇪', 'Vietnam': '🇻🇳',
-    'Wales': '🏴󠁧󠁢󠁷󠁬󠁳󠁿', 'Yemen': '🇾🇪', 'Zambia': '🇿🇲', 'Zimbabwe': '🇿🇼',
-}
-
 def normalize_str(s):
     if not isinstance(s, str):
         return ''
@@ -117,9 +60,7 @@ def normalize_str(s):
     return ''.join(c for c in n if unicodedata.category(c) != 'Mn').strip().lower()
 
 def get_flag(country):
-    if not country:
-        return '🌐'
-    return COUNTRY_FLAGS.get(country, '🌐')
+    return get_flag_emoji(country)
 
 def categorize_position(pos):
     if pos == 'Goalkeeper':
@@ -219,10 +160,11 @@ def select_lineup_with_missing(club_starters, player_meta, ap_lookup, match_date
         if not ap and pm.get('name'):
             ap = ap_lookup.get(normalize_str(pm.get('name', '')), {})
         
-        nat = pm.get('country_of_citizenship')
-        if pd.isna(nat) or not str(nat).strip():
-            nat = ap.get('Nationality') or 'Unknown'
-        if pd.isna(nat) or not str(nat).strip():
+        raw_nat = pm.get('country_of_citizenship')
+        if pd.isna(raw_nat) or not str(raw_nat).strip():
+            raw_nat = ap.get('Nationality') or ''
+        nat = normalize_nationality(str(raw_nat)) if not pd.isna(raw_nat) else ''
+        if not nat:
             nat = 'Unknown'
         nat = str(nat).strip()
         dob = pm.get('date_of_birth')
