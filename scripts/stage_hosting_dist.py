@@ -30,6 +30,7 @@ ALLOWED_ROOT_FILES: tuple[str, ...] = (
     "index.html",
     "404.html",
     "about.html",
+    "contact.html",
     "offline.html",
     "privacy.html",
     "terms.html",
