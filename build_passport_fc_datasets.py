@@ -22,6 +22,10 @@ from collections import defaultdict, Counter
 import pandas as pd
 import kagglehub
 from build_player_chain_datasets import clean_club_name
+from scripts.name_normalization import (
+    normalize_player_name,
+    dedupe_canonical_names,
+)
 from scripts.nationality_utils import normalize_nationality
 
 
@@ -29,11 +33,7 @@ def clean_nation_name(val):
     return normalize_nationality(val)
 
 def normalize_name(s):
-    if not isinstance(s, str):
-        return ""
-    s = re.sub(r'[\u200b-\u200f\u202a-\u202e\ufeff]', '', s)
-    s = s.replace('ð', 'd').replace('Ð', 'D').replace('þ', 'th').replace('Þ', 'Th')
-    return ''.join(c for c in unicodedata.normalize('NFD', s) if unicodedata.category(c) != 'Mn').strip()
+    return normalize_player_name(s)
 
 MAJOR_CLUBS = [
     # Spain
@@ -95,19 +95,7 @@ MAJOR_CLUBS = [
 ]
 
 def deduplicate_canonical_names(names):
-    seen = {}
-    for p in names:
-        if not p or not isinstance(p, str):
-            continue
-        clean_p = re.sub(r'[\u200b-\u200f\u202a-\u202e\ufeff]', '', p).strip()
-        norm = normalize_name(clean_p).lower()
-        if norm not in seen:
-            seen[norm] = clean_p
-        else:
-            # Prefer version with accented letters if one exists
-            if any(ord(c) > 127 for c in clean_p) and not any(ord(c) > 127 for c in seen[norm]):
-                seen[norm] = clean_p
-    return list(seen.values())
+    return dedupe_canonical_names(names)
 
 
 def load_data():

@@ -14,6 +14,11 @@ import json
 import re
 import unicodedata
 
+try:
+    from scripts.name_normalization import normalize_player_name
+except ImportError:
+    from name_normalization import normalize_player_name
+
 CONFIG_RELATIVE_PATH = os.path.join("data", "aliases_config.json")
 LEGACY_CONFIG_RELATIVE_PATH = os.path.join("private", "aliases_config.json")
 
@@ -22,30 +27,13 @@ def normalize_search_text(text):
     """
     Normalizes a search query or entity name:
       - Strips invisible unicode marks
-      - Maps special characters (ø->o, ł->l, đ->d, æ->ae, œ->oe, ß->ss, etc.)
+      - Maps special characters (ı/İ->i, ø->o, ł->l, đ->d, æ->ae, œ->oe, ß->ss, etc.)
       - Strips NFD diacritics / accents (e.g. ü -> u, ö -> o, é -> e)
       - Normalizes punctuation (-._') to spaces
       - Lowercases and collapses multiple spaces
     e.g. 'Nürnberg' -> 'nurnberg', 'Mönchengladbach' -> 'monchengladbach'
     """
-    if not text:
-        return ''
-    s = str(text)
-    s = re.sub(r'[\u200b-\u200f\u202a-\u202e\ufeff]', '', s)
-    replacements = {
-        'ð': 'd', 'Ð': 'D', 'þ': 'th', 'Þ': 'Th',
-        'ø': 'o', 'Ø': 'O', 'ł': 'l', 'Ł': 'L',
-        'đ': 'd', 'Đ': 'D', 'æ': 'ae', 'Æ': 'Ae',
-        'œ': 'oe', 'Œ': 'Oe', 'ß': 'ss',
-        'ı': 'i', 'İ': 'i', '&': ' and ',
-    }
-    for k, v in replacements.items():
-        s = s.replace(k, v)
-    s = ''.join(c for c in unicodedata.normalize('NFD', s) if unicodedata.category(c) != 'Mn')
-    s = s.lower()
-    s = re.sub(r'[-._\']', ' ', s)
-    s = re.sub(r'\s+', ' ', s)
-    return s.strip()
+    return normalize_player_name(text)
 
 
 def make_entity_slug(text):
@@ -979,6 +967,14 @@ KNOWN_CANONICAL_CLUBS = {
     'real madrid castilla': "Real Madrid",
     'castilla': "Real Madrid",
     'real madrid b': "Real Madrid",
+    'atletico pr': "Athletico-PR",
+    'athletico pr': "Athletico-PR",
+    'atletico paranaense': "Athletico-PR",
+    'athletico paranaense': "Athletico-PR",
+    'tj quanjian': "Tianjin Tianhai",
+    'tj tianhai': "Tianjin Tianhai",
+    'tianjin quanjian': "Tianjin Tianhai",
+    'tianjin tianhai': "Tianjin Tianhai",
 }
 
 

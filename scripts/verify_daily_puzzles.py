@@ -39,10 +39,11 @@ import pickle
 import re
 import time
 import argparse
+import tempfile
 import urllib.request
 import urllib.error
 import unicodedata
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 # Increase CSV field size limit
 csv.field_size_limit(sys.maxsize)
@@ -62,8 +63,11 @@ from fetch_daily import (
     load_top_scorers,
     load_club_connect,
     load_player_chain,
+    load_played_with,
     load_passport_fc,
+    load_this_and_that,
     load_anyone_but,
+    load_linem_up,
     _dedupe_canonical_names
 )
 from scripts.nationality_utils import (
@@ -78,19 +82,11 @@ DEFAULT_LAUNCH_DATE = datetime(2026, 7, 27)
 PRIMARY_AI_MODELS = [
     {"provider": "gemini", "model": "gemini-2.5-flash", "use_search": True},
     {"provider": "gemini", "model": "gemini-2.5-flash-lite", "use_search": True},
-    {"provider": "gemini", "model": "gemini-3.5-flash-lite", "use_search": False},
-    {"provider": "gemini", "model": "gemini-3.1-flash-lite", "use_search": False},
-    {"provider": "groq", "model": "openai/gpt-oss-120b", "use_search": False},
-    {"provider": "groq", "model": "openai/gpt-oss-20b", "use_search": False}
 ]
 
 CONSENSUS_AI_MODELS = [
-    {"provider": "gemini", "model": "gemini-3.7-flash", "use_search": False},
-    {"provider": "gemini", "model": "gemini-3.6-flash", "use_search": False},
-    {"provider": "gemini", "model": "gemini-3.5-flash", "use_search": False},
-    {"provider": "groq", "model": "qwen/qwen3.8-27b", "use_search": False},
-    {"provider": "groq", "model": "meta-llama/llama-3.3-70b-versatile", "use_search": False},
-    {"provider": "groq", "model": "openai/gpt-oss-20b", "use_search": False}
+    {"provider": "gemini", "model": "gemini-2.5-flash-lite", "use_search": True},
+    {"provider": "gemini", "model": "gemini-2.5-flash", "use_search": True},
 ]
 
 
@@ -119,17 +115,34 @@ def load_master_entities():
         with open("all_players.json", "r", encoding="utf-8") as f:
             all_players = json.load(f)
 
+    from scripts.alias_utils import canonicalize_club_key
+
     club_set = set()
     for c in all_clubs:
         if isinstance(c, str):
             club_set.add(normalize_str(c))
+            ckey = canonicalize_club_key(c)
+            if ckey:
+                club_set.add(ckey)
         elif isinstance(c, dict) and "name" in c:
             club_set.add(normalize_str(c["name"]))
+            ckey = canonicalize_club_key(c["name"])
+            if ckey:
+                club_set.add(ckey)
+            for alias in c.get("aliases") or []:
+                if alias:
+                    club_set.add(normalize_str(alias))
+                    akey = canonicalize_club_key(alias)
+                    if akey:
+                        club_set.add(akey)
 
     player_set = set()
     for p in all_players:
         if isinstance(p, dict) and p.get("Name"):
             player_set.add(normalize_str(p["Name"]))
+            for alias in p.get("Aliases") or p.get("aliases") or []:
+                if alias:
+                    player_set.add(normalize_str(alias))
         elif isinstance(p, str):
             player_set.add(normalize_str(p))
 
@@ -168,94 +181,59 @@ def parse_json_from_llm(text):
 
 def call_ai_api(models_to_try, system_prompt, user_prompt):
     """
-    Query AI API with multi-tier waterfall:
-    - Gemini with Search Grounding / Direct Generation
-    - Groq LLM API with fallback models
+    Query AI API using search-grounded Gemini models only.
+    Ungrounded models and Groq providers are strictly disallowed.
     """
     gemini_key = os.environ.get("GEMINI_API_KEY", "")
-    groq_key = os.environ.get("GROQ_API_KEY", "")
-    if (not gemini_key or not groq_key) and os.path.exists("config.json"):
+    if not gemini_key and os.path.exists("config.json"):
         try:
             with open("config.json", "r", encoding="utf-8") as f:
                 cfg = json.load(f)
                 if not gemini_key:
                     gemini_key = cfg.get("GEMINI_API_KEY", "")
-                if not groq_key:
-                    groq_key = cfg.get("GROQ_API_KEY", "")
         except Exception:
             pass
 
-    if not gemini_key and not groq_key:
-        return {"status": "skipped", "reason": "Neither GEMINI_API_KEY nor GROQ_API_KEY configured"}
+    if not gemini_key:
+        return {"status": "skipped", "reason": "GEMINI_API_KEY is not configured"}
 
     for step in models_to_try:
-        provider = step.get("provider", "groq") if isinstance(step, dict) else "groq"
-        model = step.get("model", step) if isinstance(step, dict) else step
-        use_search = step.get("use_search", False) if isinstance(step, dict) else False
-
-        if provider == "gemini" and not gemini_key:
+        if not isinstance(step, dict):
             continue
-        if provider == "groq" and not groq_key:
+        provider = step.get("provider", "")
+        model = step.get("model", "")
+        use_search = bool(step.get("use_search", False))
+
+        # Strictly enforce search-grounded Gemini models only
+        if provider != "gemini" or not use_search or not model:
             continue
 
         for attempt in range(2):
             try:
-                if provider == "gemini":
-                    gemini_url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={gemini_key}"
-                    combined_text = f"SYSTEM INSTRUCTIONS: {system_prompt}\n\nUSER PROMPT: {user_prompt}"
-                    gemini_body = {
-                        "contents": [{"role": "user", "parts": [{"text": combined_text}]}],
-                        "generationConfig": {"temperature": 0.0}
-                    }
-                    if use_search:
-                        gemini_body["tools"] = [{"googleSearch": {}}]
-                    else:
-                        gemini_body["generationConfig"]["responseMimeType"] = "application/json"
+                gemini_url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={gemini_key}"
+                combined_text = f"SYSTEM INSTRUCTIONS: {system_prompt}\n\nUSER PROMPT: {user_prompt}"
+                gemini_body = {
+                    "contents": [{"role": "user", "parts": [{"text": combined_text}]}],
+                    "generationConfig": {"temperature": 0.0},
+                    "tools": [{"googleSearch": {}}],
+                }
 
-                    req_data = json.dumps(gemini_body).encode("utf-8")
-                    req = urllib.request.Request(
-                        gemini_url,
-                        data=req_data,
-                        headers={"Content-Type": "application/json"}
-                    )
-                    with urllib.request.urlopen(req, timeout=25) as resp:
-                        if resp.status == 200:
-                            data = json.loads(resp.read().decode("utf-8"))
-                            candidate = data.get("candidates", [{}])[0]
-                            parts = candidate.get("content", {}).get("parts", [])
-                            part_text = "".join([p.get("text", "") for p in parts if "text" in p])
-                            parsed = parse_json_from_llm(part_text)
-                            if parsed and isinstance(parsed, dict):
-                                parsed["model_used"] = f"{model}{' (Search Grounded)' if use_search else ''}"
-                                return parsed
-                elif provider == "groq":
-                    req_data = json.dumps({
-                        "model": model,
-                        "messages": [
-                            {"role": "system", "content": system_prompt},
-                            {"role": "user", "content": user_prompt}
-                        ],
-                        "response_format": {"type": "json_object"},
-                        "temperature": 0.0
-                    }).encode("utf-8")
-
-                    req = urllib.request.Request(
-                        "https://api.groq.com/openai/v1/chat/completions",
-                        data=req_data,
-                        headers={
-                            "Authorization": f"Bearer {groq_key}",
-                            "Content-Type": "application/json",
-                            "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko)"
-                        }
-                    )
-                    with urllib.request.urlopen(req, timeout=20) as resp:
-                        if resp.status == 200:
-                            data = json.loads(resp.read().decode("utf-8"))
-                            content = data["choices"][0]["message"]["content"]
-                            parsed = parse_json_from_llm(content)
-                            if parsed and isinstance(parsed, dict):
-                                parsed["model_used"] = model
-                                return parsed
+                req_data = json.dumps(gemini_body).encode("utf-8")
+                req = urllib.request.Request(
+                    gemini_url,
+                    data=req_data,
+                    headers={"Content-Type": "application/json"}
+                )
+                with urllib.request.urlopen(req, timeout=25) as resp:
+                    if resp.status == 200:
+                        data = json.loads(resp.read().decode("utf-8"))
+                        candidate = data.get("candidates", [{}])[0]
+                        parts = candidate.get("content", {}).get("parts", [])
+                        part_text = "".join([p.get("text", "") for p in parts if "text" in p])
+                        parsed = parse_json_from_llm(part_text)
+                        if parsed and isinstance(parsed, dict):
+                            parsed["model_used"] = f"{model} (Search Grounded)"
+                            return parsed
             except urllib.error.HTTPError as e:
                 if e.code == 429 and attempt == 0:
                     time.sleep(2.0)
@@ -264,7 +242,7 @@ def call_ai_api(models_to_try, system_prompt, user_prompt):
             except Exception:
                 break
 
-    return {"status": "error", "reason": "All AI model waterfall attempts failed"}
+    return {"status": "error", "reason": "All search-grounded Gemini model attempts failed"}
 
 
 def cross_examine_fact_with_ai(game_id, puzzle_num, question, current_data_summary):
@@ -469,11 +447,15 @@ class PuzzleVerifier:
         norm = normalize_str(club_name)
         if norm in self.nationality_set:
             return
-        if norm not in self.club_set:
+        from scripts.alias_utils import canonicalize_club_key
+        ckey = canonicalize_club_key(club_name)
+        if norm not in self.club_set and (not ckey or ckey not in self.club_set):
             self.log_issue(game_id, puzzle_num, "ERROR", f"Club '{club_name}' missing from all_clubs.json", "club", club_name)
             if self.fix_mode and not self.dry_run:
                 self.all_clubs.append(club_name)
                 self.club_set.add(norm)
+                if ckey:
+                    self.club_set.add(ckey)
                 self.log_fix(game_id, puzzle_num, "add_club", f"Added '{club_name}' to all_clubs.json")
 
     def ensure_player_exists(self, player_name, game_id, puzzle_num, nationality="", position="Player", market_value=10000000):
@@ -506,8 +488,8 @@ class PuzzleVerifier:
 
         if not name:
             self.log_issue("top_transfers", puzzle_num, "ERROR", f"Empty target theme ({mode})")
-        if len(transfers) < 5:
-            self.log_issue("top_transfers", puzzle_num, "WARNING", f"Only {len(transfers)} transfers present")
+        if len(transfers) < 10:
+            self.log_issue("top_transfers", puzzle_num, "ERROR", f"Only {len(transfers)} transfers present (minimum 10 required)")
 
         if mode == "club":
             self.ensure_club_exists(name, "top_transfers", puzzle_num)
@@ -591,6 +573,8 @@ class PuzzleVerifier:
 
         if not name:
             self.log_issue("top_scorers", puzzle_num, "ERROR", "Empty competition/team target name")
+        if len(scorers) < 10:
+            self.log_issue("top_scorers", puzzle_num, "ERROR", f"Only {len(scorers)} scorers present (minimum 10 required)")
 
         summary_lines = []
         for sc in scorers:
@@ -628,6 +612,9 @@ class PuzzleVerifier:
         else:
             self.ensure_club_exists(club, "club_connect", puzzle_num)
 
+        if len(players) < 5:
+            self.log_issue("club_connect", puzzle_num, "ERROR", f"Club Connect has fewer than 5 players ({len(players)})")
+
         summary_lines = []
         for p in players:
             p_name = p.get("player_name", "")
@@ -658,6 +645,9 @@ class PuzzleVerifier:
             self.log_issue("player_chain", puzzle_num, "ERROR", "Empty target player")
         else:
             self.ensure_player_exists(target, "player_chain", puzzle_num, nationality=game_data.get("target_nationality", ""))
+
+        if not steps:
+            self.log_issue("player_chain", puzzle_num, "ERROR", "Player Chain has 0 steps")
 
         summary_lines = []
         step_combos = []
@@ -701,6 +691,9 @@ class PuzzleVerifier:
         else:
             self.ensure_club_exists(club, "passport_fc", puzzle_num)
 
+        if not steps:
+            self.log_issue("passport_fc", puzzle_num, "ERROR", "Passport FC has 0 steps")
+
         summary_lines = []
         step_combos = []
         for st in steps:
@@ -742,6 +735,10 @@ class PuzzleVerifier:
         else:
             self.ensure_player_exists(excluded_player, "anyone_but", puzzle_num)
 
+        if not tables:
+            self.log_issue("anyone_but", puzzle_num, "ERROR", "Anyone But has 0 tables")
+
+        excluded_norm = normalize_str(excluded_player)
         summary_lines = []
         table_list = []
         for tbl in tables:
@@ -749,11 +746,16 @@ class PuzzleVerifier:
             t_label = tbl.get("label", "")
             answers = tbl.get("answers", [])
 
+            if not t_label:
+                self.log_issue("anyone_but", puzzle_num, "ERROR", f"Table {t_num} has empty label")
+
             if not answers or len(answers) == 0:
                 self.log_issue("anyone_but", puzzle_num, "ERROR", f"Table {t_num} has 0 answers")
             else:
                 for a in answers:
                     self.ensure_player_exists(a, "anyone_but", puzzle_num)
+                    if excluded_norm and normalize_str(a) == excluded_norm:
+                        self.log_issue("anyone_but", puzzle_num, "ERROR", f"Table {t_num} contains excluded player '{excluded_player}'")
 
             summary_lines.append(f"- Table {t_num} ({t_label}): {len(answers)} answers (e.g. {answers[:3]})")
             table_list.append({
@@ -766,6 +768,171 @@ class PuzzleVerifier:
         summary_str = f"Excluded Player: {excluded_player}\n" + "\n".join(summary_lines)
         return question, summary_str, {"type": "anyone_but", "excluded_player": excluded_player, "tables": table_list}
 
+    def audit_played_with(self, puzzle_num):
+        game_data, _ = load_played_with(puzzle_num)
+        if not game_data:
+            self.log_issue("played_with", puzzle_num, "ERROR", "Failed to load puzzle data")
+            return None, "", {}
+
+        mystery_player = game_data.get("mystery_player", "")
+        steps = game_data.get("steps", [])
+
+        if not mystery_player:
+            self.log_issue("played_with", puzzle_num, "ERROR", "Empty mystery player in Played With")
+        else:
+            self.ensure_player_exists(
+                mystery_player,
+                "played_with",
+                puzzle_num,
+                nationality=game_data.get("mystery_nationality", ""),
+                position=game_data.get("mystery_position", "Player"),
+                market_value=int(game_data.get("mystery_peak_value", 0) or 10000000),
+            )
+
+        if len(steps) != 5:
+            self.log_issue("played_with", puzzle_num, "ERROR", f"Played With must have exactly 5 teammate steps, found {len(steps)}")
+
+        mystery_norm = normalize_str(mystery_player)
+        seen_teammates = set()
+        prev_step_num = 0
+        prev_apps = None
+        summary_lines = []
+
+        for idx, st in enumerate(steps, start=1):
+            s_num = int(st.get("step_number", 0) or 0)
+            t_name = st.get("teammate_name", "")
+            t_nat = st.get("teammate_nationality", "")
+            shared_clubs = st.get("shared_clubs", [])
+            apps = int(st.get("appearances_together", 0) or 0)
+
+            if s_num != idx or s_num <= prev_step_num:
+                self.log_issue("played_with", puzzle_num, "ERROR", f"Teammate steps not strictly ordered 1..5 (expected step {idx}, got {s_num})")
+            prev_step_num = s_num
+
+            if not t_name:
+                self.log_issue("played_with", puzzle_num, "ERROR", f"Step {idx} has empty teammate_name")
+            else:
+                self.ensure_player_exists(t_name, "played_with", puzzle_num, nationality=t_nat)
+                t_norm = normalize_str(t_name)
+                if mystery_norm and t_norm == mystery_norm:
+                    self.log_issue("played_with", puzzle_num, "ERROR", f"Step {idx} lists mystery player '{mystery_player}' as own teammate")
+                if t_norm in seen_teammates:
+                    self.log_issue("played_with", puzzle_num, "ERROR", f"Duplicate teammate '{t_name}' at step {idx}")
+                seen_teammates.add(t_norm)
+
+            if not shared_clubs or not isinstance(shared_clubs, list):
+                self.log_issue("played_with", puzzle_num, "ERROR", f"Step {idx} ({t_name}) has no shared clubs")
+            else:
+                for club_name in shared_clubs:
+                    self.ensure_club_exists(club_name, "played_with", puzzle_num)
+
+            if apps <= 0:
+                self.log_issue("played_with", puzzle_num, "ERROR", f"Step {idx} ({t_name}) has non-positive appearances_together ({apps})")
+            elif prev_apps is not None and apps < prev_apps:
+                self.log_issue("played_with", puzzle_num, "ERROR", f"Teammate appearances_together decreased at step {idx}: {prev_apps} -> {apps}")
+            prev_apps = apps
+
+            summary_lines.append(f"- Step {s_num}: {t_name} ({apps} apps together at {', '.join(shared_clubs)})")
+
+        question = f"Did {mystery_player} share competitive appearances with these 5 teammates in ascending order?"
+        summary_str = f"Mystery Player: {mystery_player}\n" + "\n".join(summary_lines)
+        return question, summary_str, {"type": "played_with", "mystery_player": mystery_player, "steps": steps}
+
+    def audit_this_and_that(self, puzzle_num):
+        game_data, _ = load_this_and_that(puzzle_num)
+        if not game_data:
+            self.log_issue("this_and_that", puzzle_num, "ERROR", "Failed to load puzzle data")
+            return None, "", {}
+
+        st_a = (game_data.get("statement_a") or "").strip()
+        st_b = (game_data.get("statement_b") or "").strip()
+        answers = game_data.get("answer_names", [])
+
+        if not st_a:
+            self.log_issue("this_and_that", puzzle_num, "ERROR", "Empty statement_a in This & That")
+        if not st_b:
+            self.log_issue("this_and_that", puzzle_num, "ERROR", "Empty statement_b in This & That")
+        if not answers or len(answers) == 0:
+            self.log_issue("this_and_that", puzzle_num, "ERROR", "This & That puzzle has 0 answers")
+        else:
+            for ans in answers:
+                if not ans or not isinstance(ans, str) or not ans.strip():
+                    self.log_issue("this_and_that", puzzle_num, "ERROR", "Empty player name in This & That answer_names")
+                else:
+                    self.ensure_player_exists(ans, "this_and_that", puzzle_num)
+
+        question = f"Do all listed players satisfy BOTH '{st_a}' AND '{st_b}'?"
+        summary_str = f"Statement A: {st_a}\nStatement B: {st_b}\nAnswers ({len(answers)}): {', '.join(answers)}"
+        return question, summary_str, {"type": "this_and_that", "statement_a": st_a, "statement_b": st_b, "answers": answers}
+
+    def audit_linem_up(self, puzzle_num):
+        game_data, _ = load_linem_up(puzzle_num)
+        if not game_data:
+            self.log_issue("linem_up", puzzle_num, "ERROR", "Failed to load puzzle data")
+            return None, "", {}
+
+        home_club = (game_data.get("home_club_name") or "").strip()
+        away_club = (game_data.get("away_club_name") or "").strip()
+        home_hidden = game_data.get("home_hidden_players", [])
+        away_hidden = game_data.get("away_hidden_players", [])
+        home_lineup = game_data.get("home_lineup", [])
+        away_lineup = game_data.get("away_lineup", [])
+
+        if not home_club:
+            self.log_issue("linem_up", puzzle_num, "ERROR", "Empty home_club_name in Line'm Up")
+        else:
+            self.ensure_club_exists(home_club, "linem_up", puzzle_num)
+
+        if not away_club:
+            self.log_issue("linem_up", puzzle_num, "ERROR", "Empty away_club_name in Line'm Up")
+        else:
+            self.ensure_club_exists(away_club, "linem_up", puzzle_num)
+
+        if not isinstance(home_hidden, list) or len(home_hidden) != 3:
+            self.log_issue("linem_up", puzzle_num, "ERROR", f"Expected exactly 3 home hidden players, found {len(home_hidden) if isinstance(home_hidden, list) else 0}")
+        if not isinstance(away_hidden, list) or len(away_hidden) != 3:
+            self.log_issue("linem_up", puzzle_num, "ERROR", f"Expected exactly 3 away hidden players, found {len(away_hidden) if isinstance(away_hidden, list) else 0}")
+        total_hidden = (len(home_hidden) if isinstance(home_hidden, list) else 0) + (len(away_hidden) if isinstance(away_hidden, list) else 0)
+        if total_hidden != 6:
+            self.log_issue("linem_up", puzzle_num, "ERROR", f"Expected exactly 6 total hidden players, found {total_hidden}")
+
+        def _validate_lineup(side_label, lineup, hidden_list):
+            if not isinstance(lineup, list) or len(lineup) != 11:
+                self.log_issue("linem_up", puzzle_num, "ERROR", f"{side_label} lineup must have 11 players, found {len(lineup) if isinstance(lineup, list) else 0}")
+                return
+            lineup_norms = set()
+            for idx, entry in enumerate(lineup, start=1):
+                if not isinstance(entry, dict):
+                    self.log_issue("linem_up", puzzle_num, "ERROR", f"{side_label} lineup entry #{idx} is not an object")
+                    continue
+                pname = (entry.get("player_name") or "").strip()
+                if not pname:
+                    self.log_issue("linem_up", puzzle_num, "ERROR", f"{side_label} lineup entry #{idx} has empty player_name")
+                else:
+                    self.ensure_player_exists(pname, "linem_up", puzzle_num, nationality=entry.get("nationality", ""), position=entry.get("position", "Player"))
+                    lineup_norms.add(normalize_str(pname))
+            if isinstance(hidden_list, list):
+                for hp in hidden_list:
+                    hp_name = (hp.get("player_name") or hp.get("name") or "").strip() if isinstance(hp, dict) else str(hp or "").strip()
+                    if not hp_name:
+                        self.log_issue("linem_up", puzzle_num, "ERROR", f"Empty hidden player name in {side_label}")
+                    else:
+                        self.ensure_player_exists(hp_name, "linem_up", puzzle_num)
+                        if normalize_str(hp_name) not in lineup_norms:
+                            self.log_issue("linem_up", puzzle_num, "ERROR", f"Hidden player '{hp_name}' not found in {side_label} lineup")
+
+        _validate_lineup("home", home_lineup, home_hidden)
+        _validate_lineup("away", away_lineup, away_hidden)
+
+        clash = game_data.get("clash_name") or f"{home_club} vs {away_club}"
+        question = f"Are the starting lineups and 6 hidden players for '{clash}' ({game_data.get('date', '')}) accurate?"
+        summary_str = (
+            f"Match: {clash} ({game_data.get('competition_name', '')}, {game_data.get('date', '')})\n"
+            f"Home ({home_club}) hidden: {home_hidden}\n"
+            f"Away ({away_club}) hidden: {away_hidden}"
+        )
+        return question, summary_str, {"type": "linem_up", "clash_name": clash, "home_hidden": home_hidden, "away_hidden": away_hidden}
+
     def run_deterministic_audit(self, game_id, puzzle_num):
         audit_map = {
             "top_transfers": self.audit_top_transfers,
@@ -773,11 +940,15 @@ class PuzzleVerifier:
             "top_scorers": self.audit_top_scorers,
             "club_connect": self.audit_club_connect,
             "player_chain": self.audit_player_chain,
+            "played_with": self.audit_played_with,
             "passport_fc": self.audit_passport_fc,
+            "this_and_that": self.audit_this_and_that,
             "anyone_but": self.audit_anyone_but,
+            "linem_up": self.audit_linem_up,
         }
         if game_id in audit_map:
             return audit_map[game_id](puzzle_num)
+        self.log_issue(game_id, puzzle_num, "ERROR", f"No deterministic auditor registered for game '{game_id}'")
         return None, "", {}
 
     def save_fixes(self):
@@ -883,10 +1054,296 @@ def update_anyone_but_pool(puzzle_num, table_num, new_players):
 
 
 
-def sync_approved_reviews():
+GAME_CSV_SCHEMAS = {
+    "top_transfers": {
+        "csv_resolver": lambda pnum: "daily_nationality_transfer_games.csv" if int(pnum) % 2 == 0 else "daily_transfer_games.csv",
+        "fields": {
+            "player_name", "from_club_name", "to_club_name", "transfer_fee",
+            "transfer_date", "selected_club", "selected_nationality", "nationality_name"
+        },
+        "pool_fields": {},
+    },
+    "transfer_destination": {
+        "csv_resolver": lambda _pnum: "daily_destination_games.csv",
+        "fields": {
+            "player_name", "from_club_name", "to_club_name", "transfer_fee",
+            "transfer_date", "transfer_date_str", "transfer_season", "transfer_type",
+            "country_of_citizenship", "position"
+        },
+        "pool_fields": {},
+    },
+    "top_scorers": {
+        "csv_resolver": lambda _pnum: "daily_scorers_games.csv",
+        "fields": {"selected_target", "player_name", "club_name", "goals", "appearances", "nationality"},
+        "pool_fields": {},
+    },
+    "club_connect": {
+        "csv_resolver": lambda _pnum: "daily_transfer_games.csv",
+        "fields": {"selected_club", "player_name", "from_club_name", "transfer_fee", "transfer_date"},
+        "pool_fields": {},
+    },
+    "player_chain": {
+        "csv_resolver": lambda _pnum: "daily_player_chain_games.csv",
+        "fields": {
+            "target_player", "target_nationality", "target_position",
+            "new_constraint", "club", "active_constraints", "active_clubs", "valid_players"
+        },
+        "pool_fields": {"valid_players": None},
+    },
+    "passport_fc": {
+        "csv_resolver": lambda _pnum: "daily_passport_fc_games.csv",
+        "fields": {"club", "difficulty", "nationality", "sample_players", "valid_players"},
+        "pool_fields": {"valid_players": "pool_size", "sample_players": None},
+    },
+    "played_with": {
+        "csv_resolver": lambda _pnum: "daily_played_with_games.csv",
+        "fields": {
+            "mystery_player", "mystery_nationality", "mystery_position",
+            "teammate_name", "teammate_nationality", "shared_clubs", "appearances_together"
+        },
+        "pool_fields": {"shared_clubs": None},
+    },
+    "this_and_that": {
+        "csv_resolver": lambda _pnum: "daily_this_and_that_games.csv",
+        "fields": {
+            "category", "statement_a", "statement_b",
+            "statement_a_es", "statement_b_es", "answer_names"
+        },
+        "pool_fields": {"answer_names": "total_answers"},
+    },
+    "anyone_but": {
+        "csv_resolver": lambda _pnum: "daily_anyone_but_games.csv",
+        "fields": {"excluded_player", "table_label", "answers"},
+        "pool_fields": {"answers": "answer_count"},
+    },
+    "linem_up": {
+        "csv_resolver": lambda _pnum: "daily_linem_up_games.csv",
+        "fields": {
+            "clash_name", "competition_name", "season", "round", "date",
+            "stadium", "referee", "home_club_name", "away_club_name",
+            "home_hidden_players", "away_hidden_players"
+        },
+        "pool_fields": {"home_hidden_players": None, "away_hidden_players": None},
+    },
+}
+
+
+def _atomic_write_csv(csv_path, fieldnames, rows):
+    """Atomically writes CSV rows via a same-directory temporary file and os.replace."""
+    abs_path = os.path.abspath(csv_path)
+    parent_dir = os.path.dirname(abs_path) or "."
+    fd, tmp_path = tempfile.mkstemp(prefix=".tmp_puzzle_", suffix=".csv", dir=parent_dir)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="") as tmp_f:
+            writer = csv.DictWriter(tmp_f, fieldnames=fieldnames)
+            writer.writeheader()
+            writer.writerows(rows)
+            tmp_f.flush()
+            os.fsync(tmp_f.fileno())
+        os.replace(tmp_path, abs_path)
+    except Exception:
+        if os.path.exists(tmp_path):
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+        raise
+
+
+def _atomic_write_bytes(file_path, content_bytes):
+    """Atomically writes raw bytes (used for rollback on failed re-validation)."""
+    abs_path = os.path.abspath(file_path)
+    parent_dir = os.path.dirname(abs_path) or "."
+    fd, tmp_path = tempfile.mkstemp(prefix=".tmp_rollback_", suffix=".csv", dir=parent_dir)
+    try:
+        with os.fdopen(fd, "wb") as tmp_f:
+            tmp_f.write(content_bytes)
+            tmp_f.flush()
+            os.fsync(tmp_f.fileno())
+        os.replace(tmp_path, abs_path)
+    except Exception:
+        if os.path.exists(tmp_path):
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+        raise
+
+
+def mark_review_applied(row_index, game_id, puzzle_num, applied_date=None):
+    """Calls Google Apps Script mark_review_applied endpoint to write Applied Date (col J)."""
+    iso_ts = applied_date or (datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"))
+    payload = {
+        "type": "mark_review_applied",
+        "rowIndex": row_index,
+        "gameId": game_id,
+        "puzzleNum": puzzle_num,
+        "appliedDate": iso_ts,
+    }
+    req_data = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(
+        FEEDBACK_WEBHOOK_URL,
+        data=req_data,
+        headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"}
+    )
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        res_text = resp.read().decode("utf-8")
+        try:
+            res_json = json.loads(res_text)
+            return res_json.get("status") == "success"
+        except Exception:
+            return resp.status == 200
+
+
+def apply_approved_review_to_csv(item, games_by_id=None, recompile=True):
+    """
+    Validates an approved review item against GAME_CSV_SCHEMAS, applies the update
+    atomically to the backing daily_*.csv file, runs deterministic re-validation
+    (rolling back on any ERROR), and recompiles the affected game HTML.
+    Returns (success: bool, message: str).
+    """
+    gid = (item.get("gameId") or "").strip()
+    schema = GAME_CSV_SCHEMAS.get(gid)
+    if not schema:
+        return False, f"Unknown gameId '{gid}'"
+
+    raw_pnum = item.get("puzzleNum")
+    try:
+        pnum = int(raw_pnum)
+        if pnum <= 0:
+            return False, f"Invalid puzzleNum '{raw_pnum}'"
+    except (TypeError, ValueError):
+        return False, f"Invalid puzzleNum '{raw_pnum}'"
+
+    field = (item.get("field") or "").strip()
+    if field not in schema["fields"]:
+        return False, f"Unknown field '{field}' for game '{gid}'"
+
+    curr = "" if item.get("current") is None else str(item.get("current")).strip()
+    corr = "" if item.get("correct") is None else str(item.get("correct")).strip()
+    if not corr:
+        return False, f"Empty replacement value for [{gid} #{pnum}] {field}"
+
+    csv_path = schema["csv_resolver"](pnum)
+    if not os.path.exists(csv_path):
+        return False, f"Backing CSV '{csv_path}' does not exist"
+
+    with open(csv_path, "rb") as orig_f:
+        original_bytes = orig_f.read()
+
+    with open(csv_path, "r", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        fieldnames = reader.fieldnames or []
+        if field not in fieldnames:
+            return False, f"Column '{field}' not present in CSV '{csv_path}'"
+        rows = list(reader)
+
+    step_filter = item.get("stepNumber") or item.get("step_number")
+    table_filter = item.get("tableNumber") or item.get("table_number")
+
+    matching_indices = []
+    for idx, r in enumerate(rows):
+        try:
+            row_day = int(r.get("game_day", 0))
+        except (TypeError, ValueError):
+            continue
+        if row_day != pnum:
+            continue
+        if step_filter is not None and "step_number" in r:
+            if str(r.get("step_number", "")).strip() != str(step_filter).strip():
+                continue
+        if table_filter is not None and "table_number" in r:
+            if str(r.get("table_number", "")).strip() != str(table_filter).strip():
+                continue
+        matching_indices.append(idx)
+
+    if not matching_indices:
+        return False, f"No matching rows found in '{csv_path}' for puzzle #{pnum}"
+
+    is_pool_field = field in schema["pool_fields"]
+    count_col = schema["pool_fields"].get(field)
+    updated = False
+
+    for idx in matching_indices:
+        r = rows[idx]
+        if is_pool_field:
+            try:
+                existing_list = json.loads(r.get(field, "[]"))
+                if not isinstance(existing_list, list):
+                    existing_list = []
+            except Exception:
+                return False, f"Malformed JSON list in '{field}' for [{gid} #{pnum}]"
+
+            if corr.startswith("["):
+                try:
+                    parsed_corr = json.loads(corr)
+                    if not isinstance(parsed_corr, list):
+                        return False, f"Expected JSON list for '{field}'"
+                    new_list = _dedupe_canonical_names(parsed_corr)
+                except Exception:
+                    return False, f"Invalid JSON list in 'correct' for '{field}'"
+            elif curr:
+                curr_norm = normalize_str(curr)
+                replaced = False
+                new_list = []
+                for entry in existing_list:
+                    if normalize_str(str(entry)) == curr_norm and not replaced:
+                        new_list.append(corr)
+                        replaced = True
+                    else:
+                        new_list.append(entry)
+                if not replaced:
+                    new_list.append(corr)
+                new_list = _dedupe_canonical_names(new_list)
+            else:
+                new_list = _dedupe_canonical_names(existing_list + [corr])
+
+            r[field] = json.dumps(new_list, ensure_ascii=False)
+            if count_col and count_col in fieldnames:
+                r[count_col] = str(len(new_list))
+            updated = True
+            if step_filter is None and table_filter is None and not curr:
+                break
+        else:
+            existing_val = str(r.get(field, "")).strip()
+            if curr:
+                if existing_val.lower() == curr.lower() or normalize_str(existing_val) == normalize_str(curr):
+                    r[field] = corr
+                    updated = True
+            elif len(matching_indices) == 1:
+                r[field] = corr
+                updated = True
+
+    if not updated:
+        return False, f"No row matched field '{field}' with current='{curr}' for [{gid} #{pnum}]"
+
+    # Atomically write updated CSV, then re-validate deterministically
+    _atomic_write_csv(csv_path, fieldnames, rows)
+
+    check_verifier = PuzzleVerifier(fix_mode=False, dry_run=True)
+    check_verifier.run_deterministic_audit(gid, pnum)
+    errors = [i for i in check_verifier.issues if i["severity"] == "ERROR"]
+    if errors:
+        _atomic_write_bytes(csv_path, original_bytes)
+        return False, f"Deterministic re-validation failed after edit (rolled back): {errors[0]['message']}"
+
+    if recompile:
+        if games_by_id is None and os.path.exists(GAMES_JSON):
+            with open(GAMES_JSON, "r", encoding="utf-8") as gf:
+                games_by_id = {g["id"]: g for g in json.load(gf)}
+        gcfg = (games_by_id or {}).get(gid)
+        if gcfg:
+            compile_game(gcfg, pnum, day_offset=0)
+
+    return True, f"Updated {csv_path} [{gid} #{pnum}] {field}"
+
+
+def sync_approved_reviews(recompile=True):
     """
     Queries Google Sheet for any flagged puzzle discrepancies marked as 'Approved' by human reviewer.
-    Applies the approved corrections to the database and CSV files automatically.
+    Validates each row against GAME_CSV_SCHEMAS, applies updates atomically to the backing
+    daily_*.csv file, runs deterministic re-validation, recompiles HTML, and calls
+    mark_review_applied so the fix never replays.
     """
     try:
         url = f"{FEEDBACK_WEBHOOK_URL}?action=get_approved_reviews"
@@ -897,17 +1354,31 @@ def sync_approved_reviews():
             if not approved:
                 return 0
 
+            games_by_id = {}
+            if os.path.exists(GAMES_JSON):
+                with open(GAMES_JSON, "r", encoding="utf-8") as gf:
+                    games_by_id = {g["id"]: g for g in json.load(gf)}
+
             print(f"\n📋 Found {len(approved)} Approved Puzzle Review(s) in Google Sheet! Applying...")
             applied_count = 0
-            # For each approved row, log and note the correction
             for item in approved:
                 gid = item.get("gameId")
                 pnum = item.get("puzzleNum")
                 fld = item.get("field")
-                curr = item.get("current")
-                corr = item.get("correct")
-                reason = item.get("reason")
-                print(f"  ✓ Applied approved fix: [{gid} #{pnum}] {fld}: '{curr}' -> '{corr}' ({reason})")
+                row_index = item.get("rowIndex")
+                reason = item.get("reason", "")
+
+                ok, msg = apply_approved_review_to_csv(item, games_by_id=games_by_id, recompile=recompile)
+                if not ok:
+                    print(f"  ✗ Rejected approved review [{gid} #{pnum}] {fld}: {msg}")
+                    continue
+
+                if row_index is not None:
+                    try:
+                        mark_review_applied(row_index, gid, int(pnum))
+                    except Exception as mark_err:
+                        print(f"  ⚠️ Applied CSV fix for [{gid} #{pnum}] {fld}, but failed to mark_review_applied: {mark_err}")
+                print(f"  ✓ Applied approved fix: {msg} ({reason})")
                 applied_count += 1
 
             return applied_count
@@ -944,6 +1415,26 @@ def send_webhook_report(target_date, puzzle_num, status, games_audited, issues_c
     except Exception as e:
         print(f"  [Google Sheets] Warning: Failed to send webhook report: {e}")
         return False
+
+
+def parse_offsets_arg(offsets_str, default_offset):
+    """Parse --offsets argument (e.g. '0-7' or '0,1,2') into a list of integer day offsets."""
+    if not offsets_str:
+        return [default_offset]
+    result = []
+    for part in offsets_str.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        if "-" in part and not part.startswith("-"):
+            start_s, end_s = part.split("-", 1)
+            start_i, end_i = int(start_s.strip()), int(end_s.strip())
+            if end_i < start_i:
+                raise ValueError(f"Invalid offset range '{part}'")
+            result.extend(range(start_i, end_i + 1))
+        else:
+            result.append(int(part))
+    return result or [default_offset]
 
 
 GERMAN_TRANSFERMARKT_LABELS = {
@@ -1120,12 +1611,13 @@ def main():
     start_time = time.time()
     parser = argparse.ArgumentParser(description="Proactive Daily Puzzle Verification & Auto-Sync Cron")
     parser.add_argument("--offset", type=int, default=1, help="Day offset to audit (default: 1 = tomorrow's puzzle).")
+    parser.add_argument("--offsets", type=str, default="", help="Range or comma-separated day offsets to audit (e.g. '0-7' for freshness check).")
     parser.add_argument("--puzzle", type=int, default=0, help="Explicit puzzle number (1-180) to verify.")
     parser.add_argument("--game", type=str, default="", help="Specific game ID to verify (default: all active games).")
     parser.add_argument("--fix", action="store_true", default=True, help="Automatically fix missing entities and recompile (default: True).")
     parser.add_argument("--no-fix", dest="fix", action="store_false", help="Do not apply auto-fixes.")
     parser.add_argument("--dry-run", action="store_true", help="Audit only without writing any files or changes to disk.")
-    parser.add_argument("--ai-guard", action="store_true", default=True, help="Enable proactive 2-model LLM fact-checking (default: True).")
+    parser.add_argument("--ai-guard", action="store_true", default=True, help="Enable proactive search-grounded Gemini fact-checking (default: True).")
     parser.add_argument("--no-ai-guard", dest="ai_guard", action="store_false", help="Disable LLM fact-checking.")
     parser.add_argument("--report-sheet", action="store_true", default=True, help="Post audit summary to Google Sheet (default: True).")
     parser.add_argument("--no-report-sheet", dest="report_sheet", action="store_false", help="Skip Google Sheet webhook reporting.")
@@ -1146,6 +1638,9 @@ def main():
             print("✅ Nationality taxonomy check PASSED: zero split nations, zero German labels, zero unmapped nationalities, zero '🌐' fallback flags.")
         return
 
+    offsets = parse_offsets_arg(args.offsets, args.offset)
+    primary_offset = offsets[0]
+
     with open(GAMES_JSON, "r", encoding="utf-8") as f:
         games = json.load(f)
 
@@ -1155,7 +1650,7 @@ def main():
             print(f"ERROR: Game ID '{args.game}' not found in {GAMES_JSON}")
             sys.exit(1)
 
-    target_dt = datetime.today() + timedelta(days=args.offset)
+    target_dt = datetime.today() + timedelta(days=primary_offset)
     target_date_str = target_dt.strftime("%Y-%m-%d")
 
     verifier = PuzzleVerifier(fix_mode=args.fix, dry_run=args.dry_run)
@@ -1163,7 +1658,7 @@ def main():
     print(f"\n=======================================================")
     print(f"🔍 PLAYMAKER PROACTIVE PUZZLE VERIFIER & AI FACT-CHECK")
     print(f"=======================================================")
-    print(f"Target Date:       {target_date_str} (offset: {args.offset})")
+    print(f"Target Date:       {target_date_str} (offsets: {offsets})")
     print(f"Games to Audit:    {len(games)} ({', '.join(g['id'] for g in games)})")
     print(f"Auto-Fix Mode:     {'ENABLED' if args.fix and not args.dry_run else 'DISABLED'}")
     print(f"Dry Run:           {args.dry_run}")
@@ -1183,21 +1678,35 @@ def main():
     if not tax_errors:
         print("  ✓ [nationality_taxonomy] Zero split nations, zero German labels, zero unmapped nationalities, zero '🌐' fallback flags.")
 
-    # Phase 1: Tier 1 Deterministic Audits
+    # Phase 1: Tier 1 Deterministic Audits (across all requested offsets)
     for g in games:
         gid = g["id"]
         if g.get("status") == "coming_soon" and not args.game:
             continue
 
-        p_num = args.puzzle if args.puzzle > 0 else calculate_puzzle_num(args.offset, g.get("launchDate", ""))
-        puzzles_verified[gid] = p_num
-        print(f"🔍 [Tier 1 Deterministic] Checking [{g['name']}] — Puzzle #{p_num}...")
-        question, summary_str, meta = verifier.run_deterministic_audit(gid, p_num)
-        if question and summary_str:
-            game_meta[gid] = (p_num, question, summary_str, meta)
+        seen_pnums = []
+        for off in offsets:
+            p_num = args.puzzle if args.puzzle > 0 else calculate_puzzle_num(off, g.get("launchDate", ""))
+            seen_pnums.append(p_num)
+            if off == primary_offset:
+                puzzles_verified[gid] = p_num
+            print(f"🔍 [Tier 1 Deterministic] Checking [{g['name']}] — offset {off} (Puzzle #{p_num})...")
+            question, summary_str, meta = verifier.run_deterministic_audit(gid, p_num)
+            if off == primary_offset and question and summary_str:
+                game_meta[gid] = (p_num, question, summary_str, meta)
 
-    # Phase 2: Tier 2 Proactive AI Fact-Check & Pool Expansion
-    has_ai_key = bool(os.environ.get("GEMINI_API_KEY") or os.environ.get("GROQ_API_KEY"))
+        # Freshness check: when auditing multiple offsets without an explicit --puzzle override,
+        # consecutive daily offsets must resolve to distinct puzzle numbers.
+        if len(offsets) > 1 and args.puzzle == 0 and len(set(seen_pnums)) < len(offsets):
+            verifier.log_issue(
+                gid,
+                seen_pnums[0],
+                "ERROR",
+                f"Puzzle freshness violation across offsets {offsets}: repeated puzzle numbers {seen_pnums}"
+            )
+
+    # Phase 2: Tier 2 Proactive AI Fact-Check & Pool Expansion (Search-Grounded Gemini ONLY)
+    has_ai_key = bool(os.environ.get("GEMINI_API_KEY"))
     if not has_ai_key and os.path.exists("config.json"):
         try:
             with open("config.json", "r", encoding="utf-8") as f:
@@ -1205,17 +1714,14 @@ def main():
                 if cfg.get("GEMINI_API_KEY"):
                     os.environ["GEMINI_API_KEY"] = cfg["GEMINI_API_KEY"]
                     has_ai_key = True
-                if cfg.get("GROQ_API_KEY"):
-                    os.environ["GROQ_API_KEY"] = cfg["GROQ_API_KEY"]
-                    has_ai_key = True
         except Exception:
             pass
 
     if args.ai_guard:
         if not has_ai_key:
-            print("\n⚠️  Notice: Neither GEMINI_API_KEY nor GROQ_API_KEY is set in environment or config.json.")
-            print("    Proactive LLM fact-checking was skipped (Tier 1 deterministic check ran).")
-            print("    Set GEMINI_API_KEY or GROQ_API_KEY in your environment, config.json, or GitHub Secrets.")
+            print("\n⚠️  SKIPPED AI FACT-CHECK: GEMINI_API_KEY is not set in environment or config.json.")
+            print("    Proactive search-grounded Gemini fact-checking was skipped cleanly (Tier 1 deterministic check ran).")
+            print("    Set GEMINI_API_KEY in your environment, config.json, or GitHub Secrets to enable advisory AI checks.")
         else:
             print("\n🤖 [Tier 2 AI Guard] Running proactive 2-Model Consensus Verification...")
             for gid, (p_num, question, summary_str, meta) in game_meta.items():

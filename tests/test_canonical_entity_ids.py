@@ -86,10 +86,10 @@ class TestCanonicalEntityIds(unittest.TestCase):
 
     def test_club_connect_canonicalization_and_ids(self):
         for day, expected_name, expected_id in [
-            (29, "Nottingham Forest", 703),
-            (76, "Ipswich Town", 677),
-            (91, "Brighton", 39336),
-            (157, "Nottingham Forest", 703),
+            (32, "Ipswich Town", 677),
+            (61, "Brighton", 39336),
+            (81, "Nottingham Forest", 703),
+            (168, "Ipswich Town", 677),
         ]:
             g, _ = fetch_daily.load_club_connect(day)
             self.assertIsNotNone(g, f"Club Connect day {day} missing")

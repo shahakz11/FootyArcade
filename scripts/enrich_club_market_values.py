@@ -259,6 +259,15 @@ def main():
             "aliases": [],
         })
 
+    # Ensure all clubs referenced in local Transfermarkt CSVs are present
+    for ckey, (cid, cname) in local_club_ids.items():
+        raw_with_ids.append({
+            "club_id": cid,
+            "name": cname,
+            "market_value": int(market_val_by_cid.get(cid, market_val_by_canon.get(ckey, 0))),
+            "aliases": [],
+        })
+
     # Merge all club aliases & spelling variants into one canonical record per club_id
     enriched_clubs = filter_and_canonicalize_clubs(raw_with_ids, alias_cfg, as_objects=True)
 
