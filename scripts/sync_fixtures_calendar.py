@@ -60,6 +60,18 @@ CLUB_ALIASES = {
     "roma": "Roma",
     "ss lazio": "Lazio",
     "lazio": "Lazio",
+    "olympique de marseille": "Olympique Marseille",
+    "olympique marseille": "Olympique Marseille",
+    "om": "Olympique Marseille",
+    "as monaco fc": "AS Monaco",
+    "as monaco": "AS Monaco",
+    "monaco": "AS Monaco",
+    "olympique lyonnais": "Olympique Lyon",
+    "olympique lyon": "Olympique Lyon",
+    "ol": "Olympique Lyon",
+    "lille osc": "LOSC Lille",
+    "losc lille": "LOSC Lille",
+    "lille": "LOSC Lille",
 }
 
 def normalize_club_name(name):
@@ -269,6 +281,8 @@ def get_derby_metadata(home, away, comp):
         return "Derby della Capitale", "⚔️ DERBY DELLA CAPITALE SPECIAL!", ["#DerbyDellaCapitale", "#Roma", "#Lazio", "#SerieA"]
     if pair == {"Bayern Munich", "Borussia Dortmund"}:
         return "Der Klassiker", "⚔️ DER KLASSIKER SPECIAL!", ["#DerKlassiker", "#BVBFCB", "#Bundesliga", "#BayernMunich", "#BVB"]
+    if pair == {"Paris Saint-Germain", "Olympique Marseille"}:
+        return "Le Classique", "⚔️ LE CLASSIQUE SPECIAL!", ["#LeClassique", "#PSG", "#OM", "#Ligue1"]
 
     th = "#" + home.replace(" ", "")
     ta = "#" + away.replace(" ", "")
@@ -394,24 +408,6 @@ CURATED_TOURNAMENT_FIXTURES = [
         "hashtags": ["#UEL", "#EuropaLeague", "#Lazio", "#RealSociedad"],
         "hook": "⭐ EUROPA LEAGUE SHOWDOWN!"
     },
-    {
-        "date": "2027-05-19",
-        "clash_name": "Manchester United vs Roma (UEL Final)",
-        "competition": "UEFA Europa League",
-        "home_club": "Manchester United",
-        "away_club": "Roma",
-        "hashtags": ["#UELFinal", "#EuropaLeague", "#MUFC", "#Roma"],
-        "hook": "🏆 EUROPA LEAGUE FINAL!"
-    },
-    {
-        "date": "2027-05-26",
-        "clash_name": "Chelsea vs Fiorentina (UECL Final)",
-        "competition": "UEFA Conference League",
-        "home_club": "Chelsea",
-        "away_club": "Fiorentina",
-        "hashtags": ["#UECLFinal", "#ConferenceLeague", "#Chelsea", "#Fiorentina"],
-        "hook": "🏆 CONFERENCE LEAGUE FINAL!"
-    },
     # UEFA Nations League International Windows
     {
         "date": "2026-10-09",
@@ -475,31 +471,13 @@ CURATED_TOURNAMENT_FIXTURES = [
         "away_club": "Croatia",
         "hashtags": ["#NationsLeague", "#France", "#Croatia", "#FRACRO"],
         "hook": "🌍 NATIONS LEAGUE QUARTER-FINAL!"
-    },
-    {
-        "date": "2027-06-04",
-        "clash_name": "Germany vs Spain (Nations League SF)",
-        "competition": "UEFA Nations League",
-        "home_club": "Germany",
-        "away_club": "Spain",
-        "hashtags": ["#NationsLeague", "#NationsLeagueFinals", "#GERESP"],
-        "hook": "🏆 NATIONS LEAGUE SEMI-FINAL!"
-    },
-    {
-        "date": "2027-06-06",
-        "clash_name": "France vs Spain (Nations League Final)",
-        "competition": "UEFA Nations League",
-        "home_club": "France",
-        "away_club": "Spain",
-        "hashtags": ["#NationsLeague", "#NationsLeagueFinals", "#FRASPN"],
-        "hook": "🏆 NATIONS LEAGUE FINAL!"
     }
 ]
 
 def sync_football_data_api(api_key=None, raw_cache_path="data/raw_api/football_data_raw.json"):
     """
     Sync and build authentic calendar from Football-Data.org API with rate limit safety.
-    Competitions: PL (Premier League), PD (La Liga), SA (Serie A), BL1 (Bundesliga), CL (Champions League).
+    Competitions: PL (Premier League), PD (La Liga), SA (Serie A), BL1 (Bundesliga), FL1 (Ligue 1), CL (Champions League).
     """
     import time
     token = api_key or os.environ.get("FOOTBALL_DATA_API_KEY")
@@ -514,41 +492,59 @@ def sync_football_data_api(api_key=None, raw_cache_path="data/raw_api/football_d
         except Exception as e:
             print(f"⚠️ Could not read cache: {e}")
 
-    if not raw_data:
-        if not token:
-            print("⚠️ No API key provided! You can pass --api-key or export FOOTBALL_DATA_API_KEY.")
-            return
-        comps = ["CL", "PD", "SA", "BL1", "PL"]
-        headers = {"X-Auth-Token": token}
-        for comp in comps:
-            print(f"Fetching {comp} from Football-Data API (rate limit safety: 6.5s delay)...")
-            url = f"https://api.football-data.org/v4/competitions/{comp}/matches"
-            req = urllib.request.Request(url, headers=headers)
-            try:
-                with urllib.request.urlopen(req, timeout=15) as resp:
-                    data = json.loads(resp.read().decode("utf-8"))
-                    raw_data[comp] = data
-                    print(f"  ✓ {comp}: {len(data.get('matches', []))} matches received")
-            except Exception as e:
-                print(f"  ❌ {comp} error: {e}")
-            time.sleep(6.5) # respect 10 calls/min rate limit
+    comps = ["CL", "PD", "SA", "BL1", "PL", "FL1"]
+    missing_comps = [c for c in comps if c not in raw_data]
 
-        os.makedirs(os.path.dirname(raw_cache_path), exist_ok=True)
-        with open(raw_cache_path, "w", encoding="utf-8") as f:
-            json.dump(raw_data, f, indent=2, ensure_ascii=False)
+    if missing_comps:
+        if not token:
+            if not raw_data:
+                print("⚠️ No API key provided! You can pass --api-key or export FOOTBALL_DATA_API_KEY.")
+                return
+            print(f"⚠️ No API key provided; skipping live fetch for missing competitions: {', '.join(missing_comps)}")
+        else:
+            headers = {"X-Auth-Token": token}
+            fetched_any = False
+            for comp in missing_comps:
+                print(f"Fetching {comp} from Football-Data API (rate limit safety: 6.5s delay)...")
+                url = f"https://api.football-data.org/v4/competitions/{comp}/matches"
+                req = urllib.request.Request(url, headers=headers)
+                try:
+                    with urllib.request.urlopen(req, timeout=15) as resp:
+                        data = json.loads(resp.read().decode("utf-8"))
+                        raw_data[comp] = data
+                        fetched_any = True
+                        print(f"  ✓ {comp}: {len(data.get('matches', []))} matches received")
+                except Exception as e:
+                    print(f"  ❌ {comp} error: {e}")
+                time.sleep(6.5) # respect 10 calls/min rate limit
+
+            if fetched_any:
+                os.makedirs(os.path.dirname(raw_cache_path), exist_ok=True)
+                with open(raw_cache_path, "w", encoding="utf-8") as f:
+                    json.dump(raw_data, f, indent=2, ensure_ascii=False)
 
     # Process all matches
     TOP_TEAMS = {
         "Real Madrid", "Barcelona", "Arsenal", "Chelsea", "Manchester City",
         "Manchester United", "Liverpool", "Tottenham Hotspur", "Bayern Munich",
         "Borussia Dortmund", "Inter", "AC Milan", "Juventus", "Paris Saint-Germain",
-        "Atletico Madrid", "Roma", "Lazio"
+        "Atletico Madrid", "Roma", "Lazio",
+        "Olympique Marseille", "AS Monaco", "Olympique Lyon", "LOSC Lille"
+    }
+
+    COMP_NAMES = {
+        "PL": "Premier League",
+        "PD": "La Liga",
+        "SA": "Serie A",
+        "BL1": "Bundesliga",
+        "FL1": "Ligue 1",
+        "CL": "Champions League",
     }
 
     all_events = []
-    for comp_code in ["CL", "PD", "SA", "BL1", "PL"]:
+    for comp_code in comps:
         comp_data = raw_data.get(comp_code, {})
-        comp_name = "Premier League" if comp_code == "PL" else ("La Liga" if comp_code == "PD" else ("Serie A" if comp_code == "SA" else ("Bundesliga" if comp_code == "BL1" else "Champions League")))
+        comp_name = COMP_NAMES.get(comp_code, "Champions League")
         for m in comp_data.get("matches", []):
             h = normalize_club_name(m.get("homeTeam", {}).get("name", ""))
             a = normalize_club_name(m.get("awayTeam", {}).get("name", ""))
@@ -571,7 +567,7 @@ def sync_football_data_api(api_key=None, raw_cache_path="data/raw_api/football_d
 
     def match_priority(e):
         c = e["clash_name"].lower()
-        if any(k in c for k in ["clásico", "clasico", "madonnina", "klassiker", "north london", "manchester derby", "north west", "derby d", "madrid derby", "capitale"]):
+        if any(k in c for k in ["clásico", "clasico", "classique", "madonnina", "klassiker", "north london", "manchester derby", "north west", "derby d", "madrid derby", "capitale"]):
             return 1
         if e["competition"] == "Champions League":
             return 2

@@ -6067,7 +6067,8 @@
         'fa-cup': 'FA Cup',
         'premier-league': 'Premier League',
         'serie-a': 'Serie A',
-        'bundesliga': 'Bundesliga'
+        'bundesliga': 'Bundesliga',
+        'ligue-1': 'Ligue 1'
     };
 
     const EN_SHORT_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

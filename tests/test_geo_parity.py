@@ -417,13 +417,14 @@ class TestGeoParity(unittest.TestCase):
         self.assertIn("cesiones", es_td)
 
     def test_csv_vs_copy_top_scorers_parity(self):
-        """Fail if any EN or ES surface claims all-time club or national team tables when daily_scorers_games.csv contains only seasonal league and UEFA targets."""
+        """Fail if any EN or ES surface claims all-time or national team tables when daily_scorers_games.csv contains only 2012/13-2025/26 seasonal league/UEFA and post-2012 club-era targets."""
         csv_path = os.path.join(ROOT_DIR, "daily_scorers_games.csv")
         self.assertTrue(os.path.exists(csv_path), "daily_scorers_games.csv must exist")
 
         seasonal_pattern = re.compile(
             r"^(Premier League|La Liga|Serie A|Bundesliga|Ligue 1|UEFA Champions League|UEFA Europa League)\s+\d{4}/\d{2}$"
         )
+        club_era_pattern = re.compile(r"^.+\s+\(2012[–-]2026\)$")
         targets = set()
         with open(csv_path, "r", encoding="utf-8", newline="") as f:
             for row in csv.DictReader(f):
@@ -432,10 +433,10 @@ class TestGeoParity(unittest.TestCase):
                     targets.add(target)
 
         self.assertGreater(len(targets), 0, "daily_scorers_games.csv must contain targets")
-        all_seasonal_league_or_uefa = all(seasonal_pattern.match(t) for t in targets)
+        all_valid_targets = all(seasonal_pattern.match(t) or club_era_pattern.match(t) for t in targets)
         self.assertTrue(
-            all_seasonal_league_or_uefa,
-            "Expected daily_scorers_games.csv to contain exclusively single-season league and UEFA targets",
+            all_valid_targets,
+            "Expected daily_scorers_games.csv to contain exclusively seasonal league/UEFA or post-2012 club-era targets",
         )
 
         with open(os.path.join(ROOT_DIR, "data", "seo_metadata.json"), "r", encoding="utf-8") as f:

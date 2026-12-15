@@ -191,7 +191,7 @@ class TestSpanishLocalization(unittest.TestCase):
         self.assertIn(">Goles<", ts_content)
         self.assertIn(">Partidos<", ts_content)
         self.assertIn(">Nacionalidad<", ts_content)
-        self.assertIn("top 10 de goleadores de una temporada", ts_content)
+        self.assertIn("top 10 de goleadores entre 2012/13 y 2025/26", ts_content)
         self.assertIn('id="fa-game-suggestions"', ts_content)
 
         # Check club_connect
