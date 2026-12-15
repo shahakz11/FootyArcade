@@ -867,7 +867,6 @@
                 });
             }
 
-            document.getElementById('modal-share-btn').addEventListener('click', doShare);
             document.getElementById('modal-close-btn')?.addEventListener('click', () => {
                 if (modal && typeof modal.hide === 'function') modal.hide();
                 else document.getElementById('result-modal')?.classList.add('hidden');
@@ -1278,6 +1277,7 @@
 
             modal.show({
                 gameId: GAME_ID,
+                puzzleNum: puzzleNum,
                 won: isFullWin,
                 outcome: outcome,
                 isPartial: isPartial,
@@ -1285,6 +1285,10 @@
                 message: modalMsg,
                 score: totalSolved,
                 maxScore: totalTarget,
+                lives: livesCtrl ? livesCtrl.get() : 0,
+                initialLives: INITIAL_LIVES,
+                targetName: activeGameData.excluded_player,
+                customEmojiGrid: buildAnyoneButEmojiGrid(),
                 streak: stats.streak || 0,
                 backInTimeLinks: bitLinks
             });
@@ -1433,6 +1437,7 @@
 
             modal.show({
                 gameId: GAME_ID,
+                puzzleNum: puzzleNum,
                 won: isFullWin,
                 outcome: outcome,
                 isPartial: isPartial,
@@ -1441,42 +1446,24 @@
                 message: modalMsg,
                 score: totalSolved,
                 maxScore: totalTarget,
+                lives: livesCtrl ? livesCtrl.get() : 0,
+                initialLives: INITIAL_LIVES,
+                targetName: activeGameData.excluded_player,
+                customEmojiGrid: buildAnyoneButEmojiGrid(),
                 streak: stats.streak || 0,
                 backInTimeLinks: bitLinks
             });
         }
 
-        function doShare() {
-            let totalTarget = 0;
-            let totalSolved = 0;
-            (activeGameData.tables || []).forEach((tbl, idx) => {
-                totalTarget += tbl.answers.length;
-                totalSolved += (solvedAnswers[idx] ? solvedAnswers[idx].size : 0);
-            });
-
-            // Build 3-column emoji progress
-            const colEmojis = (activeGameData.tables || []).map((tbl, idx) => {
+        function buildAnyoneButEmojiGrid() {
+            return (activeGameData.tables || []).map((tbl, idx) => {
                 const s = solvedAnswers[idx] ? solvedAnswers[idx].size : 0;
-                const tot = tbl.answers.length;
+                const tot = tbl.answers.length || 1;
                 const pct = s / tot;
                 if (pct === 1) return '🟩';
                 if (pct >= 0.5) return '🟨';
                 return '⬛';
             }).join('');
-
-            const lines = [
-                `⚽ Playmaker — Anyone But #${puzzleNum}`,
-                `🚫 ${activeGameData.excluded_player}`,
-                `${colEmojis}`,
-                `✅ ${totalSolved}/${totalTarget} solved · ❤️ ${INITIAL_LIVES - (livesCtrl ? livesCtrl.get() : 0)} lives used`,
-                `🔗 https://playmaker.best/games/anyone_but.html`
-            ];
-
-            const shareText = lines.join('\n');
-            FootyUI.share({
-                title: 'Anyone But — Playmaker',
-                text: shareText
-            });
         }
     </script>
 </body>

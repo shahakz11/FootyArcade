@@ -2803,9 +2803,21 @@
         const isEs = (typeof FootyI18n !== 'undefined' && FootyI18n.getLang() === 'es') ||
                      (typeof window !== 'undefined' && window.location && window.location.pathname.includes('/es/'));
 
-        let titleLine = isEs
-            ? `⚽ Playmaker: ${opts.gameName || (typeof FootyI18n !== 'undefined' ? FootyI18n.t('game_' + gameId) : 'Trivia de Fútbol')} #${puzzleNum}`
-            : `⚽ Playmaker: ${opts.gameName || 'Daily Football Quiz'} #${puzzleNum}`;
+        const regEntry = GAMES_REGISTRY.find(g => g.id === gameId);
+        let fallbackGameName = opts.gameName;
+        if (!fallbackGameName && regEntry) {
+            if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function') {
+                const translated = FootyI18n.t(regEntry.nameKey, regEntry.defaultName, isEs ? 'es' : 'en');
+                fallbackGameName = (translated && translated !== regEntry.nameKey) ? translated : regEntry.defaultName;
+            } else {
+                fallbackGameName = regEntry.defaultName;
+            }
+        }
+        if (!fallbackGameName) {
+            fallbackGameName = isEs ? 'Trivia de Fútbol' : 'Daily Football Quiz';
+        }
+
+        let titleLine = `⚽ Playmaker: ${fallbackGameName} #${puzzleNum}`;
         let subLine = '';
         let emojiGrid = opts.customEmojiGrid || '';
         let statusLine = '';
@@ -2931,10 +2943,88 @@
                 }
                 break;
             }
+            case 'played_with': {
+                titleLine = isEs ? `⚽ Playmaker: Jugó Con #${puzzleNum}` : `⚽ Playmaker: Played With #${puzzleNum}`;
+                subLine = isEs ? `🤝 Compañeros del Jugador Misterioso` : `🤝 Mystery Player Teammates`;
+                if (isEs) {
+                    statusLine = won
+                        ? `🏆 ¡JUGADOR MISTERIOSO ADIVINADO! (${score}/${maxScore}) · ❤️ ${lives} vidas`
+                        : (isPartial
+                            ? `🎖️ ${score}/${maxScore} · ❤️ ${lives} vidas`
+                            : `❌ Jugador Misterioso Fallado · ❤️ ${lives} vidas`);
+                } else {
+                    statusLine = won
+                        ? `🏆 MYSTERY PLAYER SOLVED! (${score}/${maxScore}) · ❤️ ${lives} left`
+                        : (isPartial
+                            ? `🎖️ ${score}/${maxScore} · ❤️ ${lives} left`
+                            : `❌ Mystery Player Missed · ❤️ ${lives} left`);
+                }
+                break;
+            }
+            case 'this_and_that': {
+                titleLine = isEs ? `⚽ Playmaker: Esto y Aquello #${puzzleNum}` : `⚽ Playmaker: This & That #${puzzleNum}`;
+                const rawTarget = (opts.targetName || '').trim();
+                const isGenericTarget = !rawTarget || /^(this\s*&\s*that|esto\s+y\s+aquello)$/i.test(rawTarget);
+                subLine = isGenericTarget
+                    ? (isEs ? `🔀 Intersección de Futbolistas` : `🔀 Footballer Intersection`)
+                    : `🔀 ${rawTarget}`;
+                if (isEs) {
+                    statusLine = won
+                        ? `🏆 ¡TODOS LOS ${maxScore} JUGADORES ENCONTRADOS! · ❤️ ${lives} vidas`
+                        : (isPartial
+                            ? `🎖️ ¡INTERSECCIÓN SUPERADA! · ${score}/${maxScore} jugadores encontrados · ❤️ ${lives} vidas`
+                            : `🎯 ${score}/${maxScore} jugadores encontrados · ❤️ ${lives} vidas`);
+                } else {
+                    statusLine = won
+                        ? `🏆 ALL ${maxScore} PLAYERS FOUND! · ❤️ ${lives} left`
+                        : (isPartial
+                            ? `🎖️ INTERSECTION SURVIVED! · ${score}/${maxScore} players found · ❤️ ${lives} left`
+                            : `🎯 ${score}/${maxScore} players found · ❤️ ${lives} left`);
+                }
+                break;
+            }
+            case 'anyone_but': {
+                titleLine = isEs ? `⚽ Playmaker: Cualquiera Menos #${puzzleNum}` : `⚽ Playmaker: Anyone But #${puzzleNum}`;
+                const excluded = opts.targetName || (typeof DAILY_ANYONE_BUT_GAME !== 'undefined' ? DAILY_ANYONE_BUT_GAME.excluded_player : '');
+                subLine = excluded
+                    ? `🚫 ${excluded}`
+                    : (isEs ? `🚫 Trivia Inversa` : `🚫 Inverse Football Trivia`);
+                if (isEs) {
+                    statusLine = won
+                        ? `🏆 ¡TODAS LAS ${maxScore} CASILLAS CONQUISTADAS! · ❤️ ${lives} vidas`
+                        : (isPartial
+                            ? `🎖️ ¡TABLAS SUPERADAS! · ${score}/${maxScore} resueltas · ❤️ ${lives} vidas`
+                            : `🎯 ${score}/${maxScore} resueltas · ❤️ ${lives} vidas`);
+                } else {
+                    statusLine = won
+                        ? `🏆 ALL ${maxScore} SLOTS CONQUERED! · ❤️ ${lives} left`
+                        : (isPartial
+                            ? `🎖️ TABLES SURVIVED! · ${score}/${maxScore} solved · ❤️ ${lives} left`
+                            : `🎯 ${score}/${maxScore} solved · ❤️ ${lives} left`);
+                }
+                break;
+            }
+            case 'linem_up': {
+                titleLine = `⚽ Playmaker: Lin'em Up #${puzzleNum}`;
+                const clash = opts.targetName || (typeof DAILY_LINEM_UP_GAME !== 'undefined' ? `${DAILY_LINEM_UP_GAME.clash_name} (${DAILY_LINEM_UP_GAME.season})` : (isEs ? 'Alineación Histórica' : 'Historic Lineup'));
+                subLine = `🏆 ${clash}`;
+                if (isEs) {
+                    statusLine = won
+                        ? `🏆 ¡TODOS LOS ${maxScore} TITULARES ENCONTRADOS! · ❤️ ${lives} vidas`
+                        : (isPartial
+                            ? `🎖️ ¡ALINEACIÓN SUPERADA! · ${score}/${maxScore} titulares acertados · ❤️ ${lives} vidas`
+                            : `🎯 ${score}/${maxScore} titulares acertados · ❤️ ${lives} vidas`);
+                } else {
+                    statusLine = won
+                        ? `🏆 ALL ${maxScore} STARTERS FOUND! · ❤️ ${lives} left`
+                        : (isPartial
+                            ? `🎖️ LINEUP SURVIVED! · ${score}/${maxScore} starters solved · ❤️ ${lives} left`
+                            : `🎯 ${score}/${maxScore} starters solved · ❤️ ${lives} left`);
+                }
+                break;
+            }
             default: {
-                titleLine = isEs
-                    ? `⚽ Playmaker: ${opts.gameName || 'Trivia de Fútbol'} #${puzzleNum}`
-                    : `⚽ Playmaker: ${opts.gameName || 'Daily Quiz'} #${puzzleNum}`;
+                titleLine = `⚽ Playmaker: ${fallbackGameName} #${puzzleNum}`;
                 if (isEs) {
                     statusLine = won 
                         ? `✅ ${score}/${maxScore} correctos · ❤️ ${lives} vidas` 

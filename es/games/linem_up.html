@@ -1609,7 +1609,18 @@
                         ? `Encontraste ${score} de ${maxScore} titulares de este clásico encuentro.` 
                         : `You found ${score} of ${maxScore} missing starters from this classic encounter.`));
 
+            const homeMissing = (puzzleData.home_lineup || []).filter(p => p.is_hidden);
+            const awayMissing = (puzzleData.away_lineup || []).filter(p => p.is_hidden);
+            const homeGrid = homeMissing.map(p => foundPlayerIds.has(p.player_id) ? '🟩' : '🟥').join('');
+            const awayGrid = awayMissing.map(p => foundPlayerIds.has(p.player_id) ? '🟩' : '🟥').join('');
+            const customEmojiGrid = [
+                `🛡️ ${puzzleData.home_club_name}: ${homeGrid}`,
+                `⚔️ ${puzzleData.away_club_name}: ${awayGrid}`
+            ].join('\n');
+
             modal.show({
+                gameId:          GAME_ID,
+                puzzleNum:       puzzleNum,
                 isRestore:       isRestore,
                 won:             isFullWin,
                 isPartial:       isPartial,
@@ -1618,42 +1629,18 @@
                 message:         msg,
                 score:           score,
                 maxScore:        maxScore,
+                lives:           livesCtrl ? livesCtrl.get() : 0,
+                initialVidas:    INITIAL_LIVES,
                 streak:          stats.streak || 0,
                 bestStreak:      stats.bestStreak || 0,
+                targetName:      `${puzzleData.clash_name} (${puzzleData.season})`,
                 extraText:       `${puzzleData.clash_name} (${puzzleData.season})`,
+                customEmojiGrid: customEmojiGrid,
                 backInTimeLinks: bitLinks
             });
 
             if (bitLinks.length) {
                 document.getElementById('bit-wrapper')?.classList.remove('hidden');
-            }
-
-            const shareBtn = document.getElementById('modal-share-btn');
-            if (shareBtn) {
-                shareBtn.onclick = () => {
-                    const homeMissing = (puzzleData.home_lineup || []).filter(p => p.is_hidden);
-                    const awayMissing = (puzzleData.away_lineup || []).filter(p => p.is_hidden);
-
-                    const homeGrid = homeMissing.map(p => foundPlayerIds.has(p.player_id) ? '🟩' : '🟥').join('');
-                    const awayGrid = awayMissing.map(p => foundPlayerIds.has(p.player_id) ? '🟩' : '🟥').join('');
-
-                    const shareText = [
-                        `⚽ Playmaker — Lin'em Up #${puzzleNum}`,
-                        `🏆 ${puzzleData.clash_name} (${puzzleData.season})`,
-                        `🛡️ ${puzzleData.home_club_name}: ${homeGrid}`,
-                        `⚔️ ${puzzleData.away_club_name}: ${awayGrid}`,
-                        isEs
-                            ? `✅ ${score}/${maxScore} titulares acertados · ❤️ ${livesCtrl.get()} vidas restantes`
-                            : `✅ ${score}/${maxScore} starters solved · ❤️ ${livesCtrl.get()} lives left`,
-                        window.location.href
-                    ].join('\n');
-
-                    navigator.clipboard.writeText(shareText).then(() => {
-                        FootyUI.toast(isEs ? '¡Resultado copiado al portapapeles! 📋' : 'Copied result to clipboard! 📋', 'success');
-                    }).catch(() => {
-                        FootyUI.toast(isEs ? '¡Compartido!' : 'Shared!', 'info');
-                    });
-                };
             }
         }
 
