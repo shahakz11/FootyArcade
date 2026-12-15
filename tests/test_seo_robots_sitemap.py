@@ -5,11 +5,14 @@ Validates:
 1. robots.txt rules using RFC 9309 / Googlebot specification (longest-match, wildcard, and end-of-path support).
 2. https://playmaker.best/games/transfer_destination.html is 100% crawlable (Allowed).
 3. All canonical English and Spanish game URLs are crawlable.
-4. Back-in-time day variant archives (_d1.html ... _d180.html) are blocked in robots.txt.
-5. Internal build files (.json, .csv, .py, /templates/) are blocked, while manifest.json and games.json are allowed.
-6. sitemap.xml validity, existence of referenced paths on disk, and crawlability.
+4. Back-in-time day variant archives (_d1.html ... _d7.html) are crawlable so crawlers can read noindex, follow and canonical tags.
+5. Internal build files and directories are blocked across * and all AI search crawlers, while manifest.json, games.json, and llms.txt are allowed.
+6. firebase.json excludes internal files/directories, sends X-Robots-Tag: noindex, follow for archives, and defines clean-URL and template redirects.
+7. Generated archive HTML files emit noindex, follow while daily game pages keep index, follow.
+8. sitemap.xml validity, existence of referenced paths on disk, and crawlability.
 """
 
+import glob
 import html as html_lib
 import json
 import os
@@ -28,31 +31,63 @@ import fetch_daily
 
 
 class RFC9309RobotsParser:
-    """RFC 9309 & Googlebot robots.txt parser supporting *, $, and longest-match precedence."""
+    """RFC 9309 & Googlebot robots.txt parser supporting User-agent groups, *, $, and longest-match precedence."""
 
     def __init__(self, robots_txt: str):
-        self.rules = []
+        self.groups = {}
+        current_agents = []
+        seen_rule_in_group = False
+
         for line in robots_txt.splitlines():
             line = line.split("#")[0].strip()
             if not line:
                 continue
-            if line.lower().startswith("allow:"):
-                pattern = line[6:].strip()
-                if pattern:
-                    self.rules.append((pattern, True))
-            elif line.lower().startswith("disallow:"):
-                pattern = line[9:].strip()
-                if pattern:
-                    self.rules.append((pattern, False))
 
-    def can_fetch(self, url_or_path: str) -> bool:
+            lower = line.lower()
+            if lower.startswith("user-agent:"):
+                agent = line[11:].strip().lower()
+                if not agent:
+                    continue
+                if seen_rule_in_group:
+                    current_agents = []
+                    seen_rule_in_group = False
+                current_agents.append(agent)
+                self.groups.setdefault(agent, [])
+            elif lower.startswith("allow:"):
+                pattern = line[6:].strip()
+                if current_agents:
+                    seen_rule_in_group = True
+                    if pattern:
+                        for agent in current_agents:
+                            self.groups[agent].append((pattern, True))
+            elif lower.startswith("disallow:"):
+                pattern = line[9:].strip()
+                if current_agents:
+                    seen_rule_in_group = True
+                    if pattern:
+                        for agent in current_agents:
+                            self.groups[agent].append((pattern, False))
+
+    def _rules_for_agent(self, user_agent: str):
+        ua = (user_agent or "*").strip().lower()
+        if ua in self.groups:
+            return self.groups[ua]
+        # RFC 9309: match longest matching product token prefix if not exact, else fallback to "*"
+        matching_tokens = [token for token in self.groups if token != "*" and ua.startswith(token)]
+        if matching_tokens:
+            best = max(matching_tokens, key=len)
+            return self.groups[best]
+        return self.groups.get("*", [])
+
+    def can_fetch(self, url_or_path: str, user_agent: str = "*") -> bool:
         if "://" in url_or_path:
             path = "/" + url_or_path.split("://", 1)[1].split("/", 1)[1] if "/" in url_or_path.split("://", 1)[1] else "/"
         else:
             path = url_or_path if url_or_path.startswith("/") else "/" + url_or_path
 
+        rules = self._rules_for_agent(user_agent)
         matches = []
-        for pattern, allow in self.rules:
+        for pattern, allow in rules:
             pat = pattern
             has_end = pat.endswith("$")
             if has_end:
@@ -123,35 +158,207 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         self.assertTrue(self.parser.can_fetch("https://playmaker.best/terms.html"))
         self.assertTrue(self.parser.can_fetch("https://playmaker.best/es/terms.html"))
 
-    def test_back_in_time_variants_are_blocked(self):
-        """Verify day archive pages (_d1.html ... _d180.html) are disallowed for all live modes."""
-        test_days = [1, 2, 10, 50, 180]
+    def test_back_in_time_variants_are_crawlable(self):
+        """Verify day archive pages (_d1.html ... _d7.html) are crawlable so engines can read noindex, follow and canonicals."""
+        crawlers = [
+            "*",
+            "GPTBot",
+            "OAI-SearchBot",
+            "ChatGPT-User",
+            "ClaudeBot",
+            "PerplexityBot",
+            "Applebot-Extended",
+        ]
+        test_days = [1, 2, 7]
 
-        for slug in self.live_slugs:
-            for day in test_days:
-                en_variant = f"https://playmaker.best/games/{slug}_d{day}.html"
-                es_variant = f"https://playmaker.best/es/games/{slug}_d{day}.html"
+        for agent in crawlers:
+            for slug in self.live_slugs:
+                for day in test_days:
+                    en_variant = f"https://playmaker.best/games/{slug}_d{day}.html"
+                    es_variant = f"https://playmaker.best/es/games/{slug}_d{day}.html"
 
-                self.assertFalse(
-                    self.parser.can_fetch(en_variant),
-                    f"EN archive variant must be disallowed: {en_variant}"
-                )
-                self.assertFalse(
-                    self.parser.can_fetch(es_variant),
-                    f"ES archive variant must be disallowed: {es_variant}"
-                )
+                    self.assertTrue(
+                        self.parser.can_fetch(en_variant, user_agent=agent),
+                        f"EN archive variant must be crawlable for {agent}: {en_variant}"
+                    )
+                    self.assertTrue(
+                        self.parser.can_fetch(es_variant, user_agent=agent),
+                        f"ES archive variant must be crawlable for {agent}: {es_variant}"
+                    )
 
     def test_internal_assets_and_data_files(self):
-        """Verify raw data files are blocked, while JSON endpoints needed by PWA/Lobby are allowed."""
-        # Allowed JSON / public configs
-        self.assertTrue(self.parser.can_fetch("https://playmaker.best/manifest.json"))
-        self.assertTrue(self.parser.can_fetch("https://playmaker.best/games.json"))
-        self.assertTrue(self.parser.can_fetch("https://playmaker.best/games.json?v=123"))
+        """Verify raw data files and internal directories are blocked across * and all AI search crawlers."""
+        crawlers = [
+            "*",
+            "GPTBot",
+            "OAI-SearchBot",
+            "ChatGPT-User",
+            "ClaudeBot",
+            "PerplexityBot",
+            "Applebot-Extended",
+        ]
+        allowed_urls = [
+            "https://playmaker.best/",
+            "https://playmaker.best/es/",
+            "https://playmaker.best/manifest.json",
+            "https://playmaker.best/games.json",
+            "https://playmaker.best/games.json?v=123",
+            "https://playmaker.best/llms.txt",
+            "https://playmaker.best/sitemap.xml",
+            "https://playmaker.best/sw.js",
+            "https://playmaker.best/games/top_transfers.html",
+            "https://playmaker.best/es/games/top_transfers.html",
+        ]
+        blocked_urls = [
+            "https://playmaker.best/templates/top_transfers_template.html",
+            "https://playmaker.best/data/daily_transfers.csv",
+            "https://playmaker.best/reports/audit.html",
+            "https://playmaker.best/mockups/concept.html",
+            "https://playmaker.best/video_engine/render.js",
+            "https://playmaker.best/gas/Code.gs",
+            "https://playmaker.best/gas_outreach/Code.gs",
+            "https://playmaker.best/docs/README.md",
+            "https://playmaker.best/scripts/verify_daily_puzzles.py",
+            "https://playmaker.best/supabase/schema.sql",
+            "https://playmaker.best/fetch_daily.py",
+            "https://playmaker.best/daily_transfer_games.csv",
+            "https://playmaker.best/notebook.ipynb",
+            "https://playmaker.best/cache.pkl",
+        ]
 
-        # Blocked sensitive/build paths
-        self.assertFalse(self.parser.can_fetch("https://playmaker.best/templates/top_transfers_template.html"))
-        self.assertFalse(self.parser.can_fetch("https://playmaker.best/data/daily_transfers.csv"))
-        self.assertFalse(self.parser.can_fetch("https://playmaker.best/fetch_daily.py"))
+        for agent in crawlers:
+            for url in allowed_urls:
+                self.assertTrue(
+                    self.parser.can_fetch(url, user_agent=agent),
+                    f"Public URL must be allowed for {agent}: {url}"
+                )
+            for url in blocked_urls:
+                self.assertFalse(
+                    self.parser.can_fetch(url, user_agent=agent),
+                    f"Internal path must be disallowed for {agent}: {url}"
+                )
+
+        # Bulk training crawlers remain fully blocked
+        for bulk_agent in ["CCBot", "anthropic-ai", "Bytespider"]:
+            self.assertFalse(
+                self.parser.can_fetch("https://playmaker.best/", user_agent=bulk_agent),
+                f"Bulk training crawler must be disallowed: {bulk_agent}"
+            )
+            self.assertFalse(
+                self.parser.can_fetch("https://playmaker.best/games/top_transfers.html", user_agent=bulk_agent),
+                f"Bulk training crawler must be disallowed on games: {bulk_agent}"
+            )
+
+    def test_firebase_json_hardening(self):
+        """Verify firebase.json ignores internal files, sets archive X-Robots-Tag, and defines required redirects."""
+        firebase_path = os.path.join(self.root_dir, "firebase.json")
+        self.assertTrue(os.path.exists(firebase_path), "firebase.json must exist")
+        with open(firebase_path, "r", encoding="utf-8") as f:
+            config = json.load(f)
+
+        hosting = config.get("hosting", {})
+        ignore = set(hosting.get("ignore", []))
+        expected_ignores = {
+            "admin_tiktok.html",
+            "puzzle_calendar_ledger.json",
+            "tight_header_stadium.html",
+            "package.json",
+            "requirements.txt",
+            "appsscript.json",
+            "preview_career_flight_*.jpg",
+            "mockups/**",
+            "video_engine/**",
+            "gas/**",
+            "gas_outreach/**",
+            "docs/**",
+            "scripts/**",
+            "supabase/**",
+        }
+        missing_ignores = expected_ignores - ignore
+        self.assertFalse(missing_ignores, f"firebase.json hosting.ignore missing entries: {sorted(missing_ignores)}")
+
+        # Public assets must NOT be ignored
+        for public_file in ["index.html", "manifest.json", "games.json", "llms.txt", "sitemap.xml", "sw.js"]:
+            self.assertNotIn(public_file, ignore, f"Public file must not be ignored in firebase.json: {public_file}")
+
+        # Verify X-Robots-Tag headers on EN and ES archive pages
+        headers = hosting.get("headers", [])
+        header_map = {h["source"]: {kv["key"]: kv["value"] for kv in h.get("headers", [])} for h in headers}
+        self.assertEqual(
+            header_map.get("/games/*_d[1-7].html", {}).get("X-Robots-Tag"),
+            "noindex, follow",
+            "EN archive pages must send X-Robots-Tag: noindex, follow",
+        )
+        self.assertEqual(
+            header_map.get("/es/games/*_d[1-7].html", {}).get("X-Robots-Tag"),
+            "noindex, follow",
+            "ES archive pages must send X-Robots-Tag: noindex, follow",
+        )
+
+        # Verify 301 clean-URL and template redirects, with specific template redirects before /templates/**
+        redirects = hosting.get("redirects", [])
+        redirect_by_source = {r["source"]: (r["destination"], r.get("type"), idx) for idx, r in enumerate(redirects)}
+
+        expected_redirects = {
+            "/index.html": "/",
+            "/es/index.html": "/es/",
+            "/templates/played_with_template.html": "/games/played_with.html",
+            "/templates/this_and_that_template.html": "/games/this_and_that.html",
+            "/templates/linem_up_template.html": "/games/linem_up.html",
+        }
+        catch_all = redirect_by_source.get("/templates/**")
+        self.assertIsNotNone(catch_all, "firebase.json must keep /templates/** catch-all redirect")
+        catch_all_idx = catch_all[2]
+
+        for source, expected_dest in expected_redirects.items():
+            self.assertIn(source, redirect_by_source, f"Missing redirect for {source}")
+            dest, rtype, idx = redirect_by_source[source]
+            self.assertEqual(dest, expected_dest, f"Wrong redirect destination for {source}")
+            self.assertEqual(rtype, 301, f"Redirect for {source} must be HTTP 301")
+            if source.startswith("/templates/"):
+                self.assertLess(
+                    idx,
+                    catch_all_idx,
+                    f"Template redirect {source} must appear before /templates/** catch-all",
+                )
+
+    def test_archive_and_daily_meta_robots_tags(self):
+        """Verify generated _d1-_d7 archive HTML files emit noindex, follow while daily pages keep index, follow."""
+        archive_files = sorted(
+            glob.glob(os.path.join(self.root_dir, "games", "*_d[1-7].html"))
+            + glob.glob(os.path.join(self.root_dir, "es", "games", "*_d[1-7].html"))
+        )
+        self.assertEqual(
+            len(archive_files),
+            140,
+            f"Expected 140 EN+ES _d1-_d7 archive files, found {len(archive_files)}",
+        )
+
+        for fpath in archive_files:
+            with open(fpath, "r", encoding="utf-8") as f:
+                content = f.read()
+            self.assertIn(
+                '<meta name="robots" content="noindex, follow"/>',
+                content,
+                f"Archive file must emit noindex, follow: {fpath}",
+            )
+
+        with open(os.path.join(self.root_dir, "games.json"), "r", encoding="utf-8") as f:
+            games = json.load(f)
+
+        active_ids = [g["id"] for g in games if g.get("status") != "coming_soon"]
+        self.assertGreaterEqual(len(active_ids), 10)
+        for gid in active_ids:
+            for rel in (os.path.join("games", f"{gid}.html"), os.path.join("es", "games", f"{gid}.html")):
+                fpath = os.path.join(self.root_dir, rel)
+                self.assertTrue(os.path.exists(fpath), f"Daily game file missing: {fpath}")
+                with open(fpath, "r", encoding="utf-8") as f:
+                    content = f.read()
+                self.assertRegex(
+                    content,
+                    r'<meta\s+name="robots"\s+content="index,\s*follow[^"]*"\s*/?>',
+                    f"Daily game file must keep index, follow: {fpath}",
+                )
 
     def test_sitemap_xml_structure_and_completeness(self):
         """Verify sitemap.xml is valid XML with all live EN/ES URLs, xhtml:link alternates, and fresh lastmod."""
