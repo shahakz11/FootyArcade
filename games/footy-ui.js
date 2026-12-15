@@ -233,7 +233,7 @@
         'napoli': 'ssc napoli', 'ssc napoli': 'ssc napoli',
         'lazio': 'ss lazio', 'ss lazio': 'ss lazio',
         'atalanta': 'atalanta', 'atalanta bc': 'atalanta',
-        'fiorentina': 'acf fiorentina', 'acf fiorentina': 'fiorentina',
+        'fiorentina': 'acf fiorentina', 'acf fiorentina': 'acf fiorentina',
 
         // France
         'psg': 'paris saint germain', 'paris sg': 'paris saint germain', 'paris saint germain': 'paris saint germain',
@@ -1383,7 +1383,7 @@
                 e.preventDefault();
                 activeIndex = (activeIndex - 1 + currentItems.length) % currentItems.length;
                 highlight(activeIndex);
-            } else if (e.key === 'Enter' || e.key === 'Tab') {
+            } else if (e.key === 'Enter') {
                 if (activeIndex >= 0) {
                     e.preventDefault();
                     if (e.stopImmediatePropagation) e.stopImmediatePropagation();
@@ -1393,6 +1393,8 @@
                     if (e.stopImmediatePropagation) e.stopImmediatePropagation();
                     select(currentItems[0]);
                 }
+            } else if (e.key === 'Tab') {
+                closeList(false);
             } else if (e.key === 'Escape') {
                 e.preventDefault();
                 closeList(false);
