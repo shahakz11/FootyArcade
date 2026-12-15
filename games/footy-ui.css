@@ -11,6 +11,7 @@
     --fa-consent-height: 0px;
     --fa-scroll-padding-top: calc(var(--fa-header-height) + 16px);
     --fa-scroll-padding-bottom: calc(84px + var(--fa-consent-height, 0px) + env(safe-area-inset-bottom, 0px));
+    --fa-input-border-resting: #8a8a8a;
 }
 
 html {
@@ -755,8 +756,19 @@ textarea.fa-feedback-input:focus,
     box-shadow: 0 0 10px var(--fa-accent-glow, rgba(57, 255, 20, 0.15));
 }
 
-/* ── Shared high-contrast keyboard focus outlines ────────── */
-#guess-input:focus-visible,
+/* ── Shared high-contrast guess input borders (WCAG 2.2 SC 1.4.11 / G209) ── */
+input#guess-input {
+    border-color: var(--fa-input-border-resting, #8a8a8a);
+}
+input#guess-input:hover {
+    border-color: #a3a3a3;
+}
+input#guess-input:focus {
+    border-color: rgb(var(--fa-accent-rgb, 0, 240, 255));
+}
+
+/* ── Shared high-contrast keyboard focus outlines (WCAG 2.2 G195) ────────── */
+input#guess-input:focus-visible,
 input.fa-feedback-input:focus-visible,
 select.fa-feedback-input:focus-visible,
 textarea.fa-feedback-input:focus-visible,
@@ -1614,6 +1626,10 @@ textarea.fa-feedback-input:focus-visible,
 }
 
 @media (forced-colors: active) {
+    input#guess-input {
+        border-color: CanvasText;
+    }
+
     .fa-outcome-badge {
         border: 1px solid CanvasText;
         background: Canvas;
