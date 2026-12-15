@@ -424,27 +424,36 @@
             }
         }
 
-        async function loadSeed(entityType) {
+        async function loadSeedResult(entityType) {
             const type = entityType === 'clubs' ? 'clubs' : 'players';
-            if (seedCache[type] !== null) return seedCache[type];
+            if (seedCache[type] !== null) {
+                return { ok: true, notFound: false, items: seedCache[type], cached: true };
+            }
             if (seedInflight[type]) return seedInflight[type];
             const p = fetchJson(buildUrl(type, '_seed')).then((res) => {
                 seedInflight[type] = null;
                 if (res.ok) {
                     const items = unpackList(type, res.data);
                     seedCache[type] = items;
-                    return items;
+                    return { ok: true, notFound: Boolean(res.notFound), items, cached: false };
                 }
-                return [];
+                return { ok: false, notFound: false, items: [], cached: false };
             });
             seedInflight[type] = p;
             return p;
         }
 
-        async function loadShard(entityType, prefix) {
+        async function loadSeed(entityType) {
+            const res = await loadSeedResult(entityType);
+            return res.items;
+        }
+
+        async function loadShardResult(entityType, prefix) {
             const type = entityType === 'clubs' ? 'clubs' : 'players';
-            if (!prefix) return loadSeed(type);
-            if (shardCache[type].has(prefix)) return shardCache[type].get(prefix);
+            if (!prefix) return loadSeedResult(type);
+            if (shardCache[type].has(prefix)) {
+                return { ok: true, notFound: false, items: shardCache[type].get(prefix), cached: true };
+            }
             if (inflight[type].has(prefix)) return inflight[type].get(prefix);
 
             const p = fetchJson(buildUrl(type, prefix)).then((res) => {
@@ -452,12 +461,17 @@
                 if (res.ok) {
                     const items = unpackList(type, res.data);
                     shardCache[type].set(prefix, items);
-                    return items;
+                    return { ok: true, notFound: Boolean(res.notFound), items, cached: false };
                 }
-                return null;
+                return { ok: false, notFound: false, items: [], cached: false };
             });
             inflight[type].set(prefix, p);
             return p;
+        }
+
+        async function loadShard(entityType, prefix) {
+            const res = await loadShardResult(entityType, prefix);
+            return res.ok ? res.items : null;
         }
 
         function getCachedForQuery(entityType, query) {
@@ -553,7 +567,9 @@
             getShardPrefix,
             unpackTuple,
             loadSeed,
+            loadSeedResult,
             loadShard,
+            loadShardResult,
             getCachedForQuery,
             getLoadedItems,
             findCached,
@@ -606,6 +622,8 @@
         let statusTimer = null;
         let loadingTimer = null;
         let requestSeq = 0;
+        let lastFetchError = false;
+        let lastQuery = '';
 
         function getMinQueryLength() {
             if (typeof cfg.minQueryLength === 'number') return cfg.minQueryLength;
@@ -1189,13 +1207,69 @@
             }
         }
 
-        function renderList(items, query) {
+        function buildErrorRow(message, isFooter) {
+            const row = document.createElement('div');
+            row.className = isFooter ? 'fa-dropdown-error-footer' : 'fa-dropdown-error';
+            row.setAttribute('data-fa-dropdown-error', isFooter ? 'partial' : 'empty');
+
+            const content = document.createElement('div');
+            content.className = 'fa-dropdown-error-content';
+
+            const icon = document.createElement('span');
+            icon.className = 'fa-dropdown-error-icon';
+            icon.setAttribute('aria-hidden', 'true');
+            icon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/></svg>';
+            content.appendChild(icon);
+
+            const text = document.createElement('span');
+            text.className = 'fa-dropdown-error-text';
+            text.textContent = message;
+            content.appendChild(text);
+
+            const retryBtn = document.createElement('button');
+            retryBtn.type = 'button';
+            retryBtn.setAttribute('type', 'button');
+            retryBtn.className = 'fa-dropdown-retry-btn';
+            retryBtn.textContent = i18nText('catalog_retry', null, 'Retry');
+            retryBtn.addEventListener('click', (e) => {
+                if (e && typeof e.preventDefault === 'function') e.preventDefault();
+                if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+                runQuery((input.value || '').trim() || lastQuery, { focusInput: true });
+            });
+            retryBtn.addEventListener('keydown', (e) => {
+                if (!e) return;
+                if (e.key === 'Escape') {
+                    if (typeof e.preventDefault === 'function') e.preventDefault();
+                    closeList(false);
+                    input.focus();
+                } else if (e.key === 'Tab' && !e.shiftKey) {
+                    closeList(false);
+                }
+            });
+
+            row.appendChild(content);
+            row.appendChild(retryBtn);
+            return row;
+        }
+
+        function renderList(items, query, opts) {
+            const fetchError = Boolean(opts && opts.fetchError);
             list.innerHTML = '';
             activeIndex = -1;
             currentItems = items;
             removeAttr(input, 'aria-activedescendant');
 
             if (!items.length) {
+                if (fetchError) {
+                    const errMsg = isClubDropdown
+                        ? i18nText('catalog_error_clubs', null, 'Could not load club list. Check your connection.')
+                        : i18nText('catalog_error_players', null, 'Could not load player list. Check your connection.');
+                    list.appendChild(buildErrorRow(errMsg, false));
+                    list.classList.remove('hidden');
+                    input.setAttribute('aria-expanded', 'true');
+                    announceStatus(errMsg);
+                    return;
+                }
                 closeList(false);
                 if (input.value && input.value.trim()) {
                     const noMatchMsg = isClubDropdown
@@ -1249,6 +1323,11 @@
                 target.appendChild(row);
             });
 
+            if (fetchError) {
+                const partialMsg = i18nText('catalog_partial_offline', null, 'Offline — showing cached results.');
+                target.appendChild(buildErrorRow(partialMsg, true));
+            }
+
             if (frag) {
                 list.appendChild(frag);
             }
@@ -1258,7 +1337,12 @@
             const countMsg = items.length === 1
                 ? i18nText('results_available_one', null, '1 result available')
                 : i18nText('results_available_many', { count: items.length }, `${items.length} results available`);
-            announceStatus(countMsg);
+            if (fetchError) {
+                const partialMsg = i18nText('catalog_partial_offline', null, 'Offline — showing cached results.');
+                announceStatus(`${countMsg}. ${partialMsg}`);
+            } else {
+                announceStatus(countMsg);
+            }
         }
 
         function highlight(idx) {
@@ -1279,6 +1363,7 @@
 
         function select(item) {
             selectedItem = item;
+            lastFetchError = false;
             input.value = getItemLabel(item);
             closeList(false);
             if (statusEl) statusEl.textContent = '';
@@ -1293,6 +1378,9 @@
         // Public method — returns the currently selected item (null if none)
         this.getSelected = () => selectedItem;
 
+        // Public method — returns whether the latest catalog fetch failed
+        this.hasFetchError = () => lastFetchError;
+
         // Public method — update dataset
         this.setData = (newData) => {
             cfg.data = newData;
@@ -1303,8 +1391,88 @@
         this.reset = () => {
             input.value = '';
             selectedItem = null;
+            lastFetchError = false;
+            lastQuery = '';
             closeList(true);
             if (statusEl) statusEl.textContent = '';
+        };
+
+        function runQuery(rawQ, opts) {
+            clearTimeout(loadingTimer);
+            const q = String(rawQ || '').trim();
+            lastQuery = q;
+            const mySeq = ++requestSeq;
+
+            if (!q || q.length < getMinQueryLength()) {
+                lastFetchError = false;
+                closeList(true);
+                if (statusEl) statusEl.textContent = '';
+                return Promise.resolve([]);
+            }
+            if (!catalogType) {
+                lastFetchError = false;
+                const matches = searchAndRank(cfg.data, q).slice(0, maxResults);
+                renderList(matches, q, { fetchError: false });
+                return Promise.resolve(matches);
+            }
+
+            const cached = FootyCatalog.getCachedForQuery(catalogType, q);
+            if (cached !== null) {
+                lastFetchError = false;
+                const matches = searchAndRank(mergePool(cfg.data, cached), q).slice(0, maxResults);
+                renderList(matches, q, { fetchError: false });
+                return Promise.resolve(matches);
+            }
+
+            // Subtle loading indicator only if fetch takes >120ms
+            loadingTimer = setTimeout(() => {
+                if (mySeq === requestSeq && input.value.trim() === q) {
+                    showLoading();
+                }
+            }, 120);
+
+            const prefix = FootyCatalog.getShardPrefix(q);
+            const fetchPromise = prefix
+                ? FootyCatalog.loadShardResult(catalogType, prefix)
+                : FootyCatalog.loadSeedResult(catalogType);
+
+            // Opportunistically warm seed in background on first interaction for offline resilience
+            if (prefix) {
+                FootyCatalog.loadSeed(catalogType).catch(() => {});
+            }
+
+            return fetchPromise.then((res) => {
+                clearTimeout(loadingTimer);
+                if (mySeq !== requestSeq) return null; // cancel stale response
+                if (input.value.trim() !== q) return null;
+                const failed = !(res && res.ok);
+                lastFetchError = failed;
+                const poolSource = failed
+                    ? FootyCatalog.getLoadedItems(catalogType)
+                    : res.items;
+                const matches = searchAndRank(mergePool(cfg.data, poolSource), q).slice(0, maxResults);
+                renderList(matches, q, { fetchError: failed });
+                if (opts && opts.focusInput) input.focus();
+                return matches;
+            }).catch(() => {
+                clearTimeout(loadingTimer);
+                if (mySeq !== requestSeq) return null;
+                if (input.value.trim() !== q) return null;
+                lastFetchError = true;
+                const fallbackPool = mergePool(cfg.data, FootyCatalog.getLoadedItems(catalogType));
+                const matches = searchAndRank(fallbackPool, q).slice(0, maxResults);
+                renderList(matches, q, { fetchError: true });
+                if (opts && opts.focusInput) input.focus();
+                return matches;
+            });
+        }
+
+        // Public method — retry fetching the active or most recent query without clearing input
+        this.retryLastQuery = (opts) => {
+            clearTimeout(debounceTimer);
+            const q = (input.value || '').trim() || lastQuery;
+            if (!q) return Promise.resolve([]);
+            return runQuery(q, opts);
         };
 
         // Debounce helper
@@ -1313,66 +1481,22 @@
             clearTimeout(debounceTimer);
             clearTimeout(loadingTimer);
             selectedItem = null; // typing invalidates a previous selection
-            const mySeq = ++requestSeq;
+            ++requestSeq; // invalidate any in-flight request immediately
             debounceTimer = setTimeout(() => {
-                const q = input.value.trim();
-                if (!q || q.length < getMinQueryLength()) {
-                    closeList(true);
-                    if (statusEl) statusEl.textContent = '';
-                    return;
-                }
-                if (!catalogType) {
-                    const matches = searchAndRank(cfg.data, q).slice(0, maxResults);
-                    renderList(matches, q);
-                    return;
-                }
-
-                const cached = FootyCatalog.getCachedForQuery(catalogType, q);
-                if (cached !== null) {
-                    const matches = searchAndRank(mergePool(cfg.data, cached), q).slice(0, maxResults);
-                    renderList(matches, q);
-                    return;
-                }
-
-                // Subtle loading indicator only if fetch takes >120ms
-                loadingTimer = setTimeout(() => {
-                    if (mySeq === requestSeq && input.value.trim() === q) {
-                        showLoading();
-                    }
-                }, 120);
-
-                const prefix = FootyCatalog.getShardPrefix(q);
-                const fetchPromise = prefix
-                    ? FootyCatalog.loadShard(catalogType, prefix)
-                    : FootyCatalog.loadSeed(catalogType);
-
-                // Opportunistically warm seed in background on first interaction for offline resilience
-                if (prefix) {
-                    FootyCatalog.loadSeed(catalogType).catch(() => {});
-                }
-
-                fetchPromise.then((remoteItems) => {
-                    clearTimeout(loadingTimer);
-                    if (mySeq !== requestSeq) return; // cancel stale response
-                    if (input.value.trim() !== q) return;
-                    const poolSource = (remoteItems === null)
-                        ? FootyCatalog.getLoadedItems(catalogType)
-                        : remoteItems;
-                    const matches = searchAndRank(mergePool(cfg.data, poolSource), q).slice(0, maxResults);
-                    renderList(matches, q);
-                }).catch(() => {
-                    clearTimeout(loadingTimer);
-                    if (mySeq !== requestSeq) return;
-                    const fallbackPool = mergePool(cfg.data, FootyCatalog.getLoadedItems(catalogType));
-                    const matches = searchAndRank(fallbackPool, q).slice(0, maxResults);
-                    renderList(matches, q);
-                });
+                runQuery(input.value);
             }, catalogType ? 20 : 80);
         });
 
         input.addEventListener('keydown', (e) => {
-            if (list.classList.contains('hidden') || !currentItems.length) {
+            if (list.classList.contains('hidden')) {
                 // No dropdown open — Enter submits directly
+                return;
+            }
+            if (!currentItems.length) {
+                if (e.key === 'Escape') {
+                    e.preventDefault();
+                    closeList(false);
+                }
                 return;
             }
             if (e.key === 'ArrowDown') {
@@ -1394,7 +1518,9 @@
                     select(currentItems[0]);
                 }
             } else if (e.key === 'Tab') {
-                closeList(false);
+                if (!lastFetchError) {
+                    closeList(false);
+                }
             } else if (e.key === 'Escape') {
                 e.preventDefault();
                 closeList(false);
@@ -1426,11 +1552,15 @@
         // Public method — async match resolver for form submission (fetches shard if needed)
         this.resolveMatch = async (query, opts) => {
             const q = (query || input.value || '').trim();
-            if (!q) return null;
+            if (!q) {
+                lastFetchError = false;
+                return null;
+            }
             const exactOnly = Boolean(opts && opts.exactOnly);
             const matchFn = catalogType === 'clubs' ? isClubMatch : isPlayerMatch;
 
             if (selectedItem && matchFn(selectedItem, q)) {
+                lastFetchError = false;
                 return selectedItem;
             }
 
@@ -1449,21 +1579,32 @@
             };
 
             const localExact = findExact(local);
-            if (localExact) return localExact;
+            if (localExact) {
+                lastFetchError = false;
+                return localExact;
+            }
 
             let pool = local;
             if (catalogType) {
                 const prefix = FootyCatalog.getShardPrefix(q);
-                let remote = FootyCatalog.getCachedForQuery(catalogType, q);
-                if (remote === null) {
-                    remote = prefix
-                        ? await FootyCatalog.loadShard(catalogType, prefix)
-                        : await FootyCatalog.loadSeed(catalogType);
+                const cached = FootyCatalog.getCachedForQuery(catalogType, q);
+                let source;
+                if (cached !== null) {
+                    lastFetchError = false;
+                    source = cached;
+                } else {
+                    const res = prefix
+                        ? await FootyCatalog.loadShardResult(catalogType, prefix)
+                        : await FootyCatalog.loadSeedResult(catalogType);
+                    const failed = !(res && res.ok);
+                    lastFetchError = failed;
+                    source = failed ? FootyCatalog.getLoadedItems(catalogType) : res.items;
                 }
-                const source = (remote === null) ? FootyCatalog.getLoadedItems(catalogType) : remote;
                 pool = mergePool(local, source);
                 const remoteExact = findExact(pool);
                 if (remoteExact) return remoteExact;
+            } else {
+                lastFetchError = false;
             }
 
             if (exactOnly) return null;

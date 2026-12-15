@@ -31,7 +31,7 @@ function createMockEl(id, tag = 'div') {
         removeAttribute: (k) => { delete attrs[k]; },
         addEventListener: (ev, fn) => { (listeners[ev] = listeners[ev] || []).push(fn); },
         dispatchEvent: (ev) => { (listeners[ev.type] || []).forEach(fn => fn(ev)); },
-        appendChild: (child) => { el.children.push(child); child.parentNode = el; return child; },
+        appendChild: (child) => { el.children.push(child); child.parentNode = el; if (child.id) elements[child.id] = child; return child; },
         focus: () => {},
         scrollIntoView: () => {},
         contains: () => false,
@@ -173,6 +173,81 @@ async function runTests() {
     assert(offlineCached.length > 0 && offlineCached[0].Name === 'Erling Haaland', 'Previously cached shard must remain searchable offline');
     offlineMode = false;
     console.log('✓ Test 6 passed: Offline fallback searches local puzzle answers and cached shards');
+
+    // 7. FootyCatalog.loadShardResult distinguishes network/HTTP errors from empty 404 shards & never caches failures
+    FootyUI.FootyCatalog.clearCache();
+    offlineMode = true;
+    const netFailRes = await FootyUI.FootyCatalog.loadShardResult('players', 'zi');
+    assert.strictEqual(netFailRes.ok, false, 'Offline loadShardResult must return ok: false');
+    assert.strictEqual(netFailRes.notFound, false, 'Offline loadShardResult must return notFound: false');
+    assert.strictEqual(FootyUI.FootyCatalog.getCachedForQuery('players', 'Zidane'), null, 'Failed shard fetch must NOT be cached');
+    offlineMode = false;
+
+    const missingShardRes = await FootyUI.FootyCatalog.loadShardResult('players', 'qq');
+    assert.strictEqual(missingShardRes.ok, true, '404 empty shard must return ok: true');
+    assert.strictEqual(missingShardRes.notFound, true, '404 empty shard must return notFound: true');
+    assert.deepStrictEqual(missingShardRes.items, [], '404 empty shard must return empty items');
+    assert(Array.isArray(FootyUI.FootyCatalog.getCachedForQuery('players', 'qqtest')), '404 empty shard may be cached as empty');
+    console.log('✓ Test 7 passed: loadShardResult distinguishes network errors from 404 empty shards without caching failures');
+
+    // 8. Offline uncached search keeps dropdown open with inline error row, Retry button, and no zero-match announcement
+    FootyUI.FootyCatalog.clearCache();
+    offlineMode = true;
+    pInput.value = 'Zidane';
+    pInput.dispatchEvent({ type: 'input' });
+    await new Promise(r => setTimeout(r, 80));
+    assert.strictEqual(playerDropdown.hasFetchError(), true, 'hasFetchError() must be true after failed shard fetch');
+    assert.strictEqual(pList.classList.contains('hidden'), false, 'Dropdown must stay open on failed shard fetch');
+    assert.strictEqual(pInput.getAttribute('aria-expanded'), 'true', 'aria-expanded must remain true on failed shard fetch');
+    const errRow = pList.children.find(c => c.getAttribute('data-fa-dropdown-error') === 'empty');
+    assert(errRow, 'Dropdown must render inline error row when fetch fails with zero matches');
+    const retryBtn = errRow.children.find(c => c.tagName === 'BUTTON');
+    assert(retryBtn, 'Inline error row must include a Retry button');
+    await new Promise(r => setTimeout(r, 270));
+    const pStatusEl = document.getElementById('p-list-status');
+    assert(pStatusEl && /Could not load player list/i.test(pStatusEl.textContent), `Status live region should announce connection error, got "${pStatusEl && pStatusEl.textContent}"`);
+    assert(!/No matching players found/i.test(pStatusEl.textContent), 'Status live region must never announce zero matches on fetch error');
+    console.log('✓ Test 8 passed: Failed shard fetch keeps dropdown open with inline error row, Retry button, and connection status announcement');
+
+    // 9. Clicking Retry after restoring network loads shard and populates matches without clearing input
+    offlineMode = false;
+    retryBtn.dispatchEvent({ type: 'click', preventDefault: () => {}, stopPropagation: () => {} });
+    await new Promise(r => setTimeout(r, 80));
+    assert.strictEqual(pInput.value, 'Zidane', 'Retry must not clear the typed input');
+    assert.strictEqual(playerDropdown.hasFetchError(), false, 'hasFetchError() must clear after Retry succeeds');
+    const zidaneItems = playerDropdown.getCurrentItems();
+    assert(zidaneItems.length > 0 && zidaneItems.some(p => /Zidane/i.test(p.Name)), 'Retry must load shard and populate matching options');
+    assert(!pList.children.some(c => c.getAttribute('data-fa-dropdown-error')), 'Error row must disappear after Retry succeeds');
+    console.log('✓ Test 9 passed: Retry recovers from failed fetch without clearing input');
+
+    // 10. Partial offline results render cached/local matches plus compact offline footer with Retry button
+    FootyUI.FootyCatalog.clearCache();
+    offlineMode = true;
+    pInput.value = 'Custom Offline';
+    pInput.dispatchEvent({ type: 'input' });
+    await new Promise(r => setTimeout(r, 80));
+    assert.strictEqual(playerDropdown.hasFetchError(), true, 'Partial offline search must still flag hasFetchError()');
+    assert.strictEqual(playerDropdown.getCurrentItems().length, 1, 'Partial offline search must still render local match');
+    const partialFooter = pList.children.find(c => c.getAttribute('data-fa-dropdown-error') === 'partial');
+    assert(partialFooter, 'Partial offline search must append compact offline footer');
+    assert(partialFooter.children.some(c => c.tagName === 'BUTTON'), 'Partial offline footer must include Retry button');
+    console.log('✓ Test 10 passed: Partial offline results include compact footer with Retry button');
+
+    // 11. resolveMatch sets hasFetchError() on offline failure and clears it on subsequent online invalid guess
+    FootyUI.FootyCatalog.clearCache();
+    offlineMode = true;
+    const offlineResolved = await playerDropdown.resolveMatch('Zidane');
+    assert.strictEqual(offlineResolved, null, 'resolveMatch must return null on uncached offline failure');
+    assert.strictEqual(playerDropdown.hasFetchError(), true, 'hasFetchError() must be true after offline resolveMatch failure');
+
+    offlineMode = false;
+    const onlineInvalid = await playerDropdown.resolveMatch('qqnotarealplayerxyz');
+    assert.strictEqual(onlineInvalid, null, 'resolveMatch must return null for genuinely invalid player online');
+    assert.strictEqual(playerDropdown.hasFetchError(), false, 'hasFetchError() must clear after online fetch succeeds even with no match');
+
+    playerDropdown.reset();
+    assert.strictEqual(playerDropdown.hasFetchError(), false, 'reset() must clear hasFetchError()');
+    console.log('✓ Test 11 passed: resolveMatch tracks and clears fetch error state accurately');
 
     console.log('\n🎉 ALL SHARDED ASYNC CATALOG TESTS PASSED!');
 }

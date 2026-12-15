@@ -886,9 +886,17 @@
             return FootyUI.normalizeStr(name) === normRaw;
         }) || (dropdown && typeof dropdown.resolveMatch === 'function' ? await dropdown.resolveMatch(rawGuess, { exactOnly: true }) : null);
         if (!matched) {
+            const isFetchErr = Boolean(dropdown && typeof dropdown.hasFetchError === 'function' && dropdown.hasFetchError());
+            if (!errEl.dataset.defaultMsg) errEl.dataset.defaultMsg = errEl.textContent.trim();
+            const errMsg = isFetchErr
+                ? (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
+                    ? FootyI18n.t('catalog_submit_error_clubs')
+                    : 'Could not verify club — connection issue. Check your connection and try again.')
+                : errEl.dataset.defaultMsg;
+            errEl.textContent = errMsg;
             errEl.classList.remove('hidden');
             if (typeof FootyUI !== 'undefined' && typeof FootyUI.announce === 'function') {
-                FootyUI.announce(errEl.textContent, 'assertive');
+                FootyUI.announce(errMsg, 'assertive');
             }
             return;
         }

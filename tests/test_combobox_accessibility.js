@@ -320,13 +320,15 @@ async function runTests() {
         const inputTag = inputMatch[0];
         assert(!inputTag.includes('focus:outline-none'), `${file} #guess-input must not contain focus:outline-none`);
         assert(!inputTag.includes('focus:ring-0'), `${file} #guess-input must not contain focus:ring-0`);
+        assert(html.includes('hasFetchError'), `${file} submit handler must check dropdown.hasFetchError()`);
     }
-    console.log('✓ Test 4 passed: All 10 game templates expose <label for="guess-input"> and preserve focus outlines');
+    console.log('✓ Test 4 passed: All 10 game templates expose <label for="guess-input">, preserve focus outlines, and check hasFetchError()');
 
     // ── Test 5: footy-ui.css focus-visible & active dropdown row styles ──
     const css = fs.readFileSync(path.join(rootDir, 'games', 'footy-ui.css'), 'utf8');
     assert(css.includes('#guess-input:focus-visible'), 'footy-ui.css must style #guess-input:focus-visible');
     assert(css.includes('.fa-feedback-input:focus-visible'), 'footy-ui.css must style .fa-feedback-input:focus-visible');
+    assert(css.includes('.fa-dropdown-retry-btn:focus-visible'), 'footy-ui.css must style .fa-dropdown-retry-btn:focus-visible');
     const feedbackBaseBlock = css.match(/\.fa-feedback-input\s*\{[^}]*\}/);
     assert(feedbackBaseBlock && !/transition\s*:\s*all\b/.test(feedbackBaseBlock[0]), '.fa-feedback-input must not use transition: all (which delays outline/box-shadow)');
     const feedbackFocusMatch = css.match(/\.fa-feedback-input:focus\s*\{[^}]*\}/);
@@ -349,6 +351,65 @@ async function runTests() {
     const activeRowBlock = css.match(/\.fa-dropdown-row\.fa-active\s*\{[^}]*\}/);
     assert(activeRowBlock && activeRowBlock[0].includes('border-left'), '.fa-dropdown-row.fa-active must define a left accent border');
     console.log('✓ Test 5 passed: footy-ui.css defines :focus-visible outlines and active option styling');
+
+    // ── Test 6: Offline catalog fetch error ARIA announcements & Retry keyboard handling ──
+    const prevFetch = global.fetch;
+    global.fetch = async () => { throw new Error('Network down'); };
+    FootyUI.FootyCatalog.clearCache();
+
+    const errInput = createMockElement('offline-input', 'input');
+    errInput.setAttribute('placeholder', 'Type and select player name...');
+    const errList = createMockElement('offline-list', 'div');
+    errList.classList.add('hidden');
+    body.appendChild(errInput);
+    body.appendChild(errList);
+
+    const errDropdown = new FootyUI.FootyDropdown({
+        catalogType: 'players',
+        inputId: 'offline-input',
+        listId: 'offline-list',
+        data: [],
+        labelFn: p => p.Name
+    });
+
+    errInput.value = 'Bellingham';
+    errInput._dispatch('input');
+    await new Promise(r => setTimeout(r, 80));
+
+    assert.strictEqual(errDropdown.hasFetchError(), true, 'Offline dropdown must report hasFetchError() === true');
+    assert.strictEqual(errList.classList.contains('hidden'), false, 'Offline dropdown must stay open');
+    assert.strictEqual(errInput.getAttribute('aria-expanded'), 'true', 'aria-expanded must be true when showing inline error');
+    const errRow = errList.children.find(c => c.getAttribute('data-fa-dropdown-error') === 'empty');
+    assert(errRow, 'Offline dropdown must render inline error container');
+    const retryBtn = errRow.children.find(c => c.tagName === 'BUTTON');
+    assert(retryBtn && retryBtn.getAttribute('type') === 'button', 'Retry control must be a native <button type="button">');
+
+    await new Promise(r => setTimeout(r, 270));
+    const offlineStatus = document.getElementById('offline-list-status');
+    assert(offlineStatus, 'Polite status region must exist for offline dropdown');
+    assert.strictEqual(offlineStatus.textContent, 'Could not load player list. Check your connection.');
+
+    // Tab on input while error row is open must NOT hide the dropdown so focus can reach Retry button
+    errInput._dispatch('keydown', { key: 'Tab', preventDefault: () => {} });
+    assert.strictEqual(errList.classList.contains('hidden'), false, 'Tab must keep error dropdown open so Retry button is focusable');
+
+    // Escape on Retry button closes list and returns focus to input
+    errInput.focused = false;
+    retryBtn._dispatch('keydown', { key: 'Escape', preventDefault: () => {} });
+    assert.strictEqual(errList.classList.contains('hidden'), true, 'Escape on Retry button must close dropdown');
+    assert.strictEqual(errInput.getAttribute('aria-expanded'), 'false', 'aria-expanded must become false after Escape');
+    assert.strictEqual(errInput.focused, true, 'Escape on Retry button must return focus to input');
+
+    // Spanish localization of error announcement
+    global.FootyI18n.setLang('es');
+    errInput.value = 'Zidane';
+    errInput._dispatch('input');
+    await new Promise(r => setTimeout(r, 80));
+    await new Promise(r => setTimeout(r, 270));
+    assert.strictEqual(offlineStatus.textContent, 'No se pudo cargar la lista de jugadores. Comprueba tu conexión.');
+    global.FootyI18n.setLang('en');
+    global.fetch = prevFetch;
+    console.log('✓ Test 6 passed: Offline dropdown error ARIA announcements, Spanish localization, and keyboard navigation');
 
     console.log('\n✅ All combobox accessibility tests PASSED!');
 }
