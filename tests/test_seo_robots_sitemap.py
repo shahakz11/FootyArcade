@@ -260,36 +260,71 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             )
 
     def test_firebase_json_hardening(self):
-        """Verify firebase.json ignores internal files, sets archive X-Robots-Tag, and defines required redirects."""
+        """Verify firebase.json deploys from dist/ with minimal safety ignores, sets archive X-Robots-Tag, and defines required redirects."""
+        from scripts.stage_hosting_dist import ALLOWED_PUBLIC_DIRS, ALLOWED_ROOT_FILES
+
         firebase_path = os.path.join(self.root_dir, "firebase.json")
         self.assertTrue(os.path.exists(firebase_path), "firebase.json must exist")
         with open(firebase_path, "r", encoding="utf-8") as f:
             config = json.load(f)
 
         hosting = config.get("hosting", {})
+        self.assertEqual(
+            hosting.get("public"),
+            "dist",
+            "firebase.json hosting.public must be 'dist' (allowlist-staged output)",
+        )
+
         ignore = set(hosting.get("ignore", []))
         expected_ignores = {
+            "firebase.json",
+            "**/.*",
+            "**/node_modules/**",
+        }
+        missing_ignores = expected_ignores - ignore
+        self.assertFalse(missing_ignores, f"firebase.json hosting.ignore missing entries: {sorted(missing_ignores)}")
+
+        # Internal files and directories must NOT be in the staging allowlist
+        allowed_roots = set(ALLOWED_ROOT_FILES)
+        allowed_dirs = set(ALLOWED_PUBLIC_DIRS)
+        for internal_file in [
             "admin_tiktok.html",
             "puzzle_calendar_ledger.json",
             "tight_header_stadium.html",
             "package.json",
             "requirements.txt",
             "appsscript.json",
-            "preview_career_flight_*.jpg",
-            "mockups/**",
-            "video_engine/**",
-            "gas/**",
-            "gas_outreach/**",
-            "docs/**",
-            "scripts/**",
-            "supabase/**",
-        }
-        missing_ignores = expected_ignores - ignore
-        self.assertFalse(missing_ignores, f"firebase.json hosting.ignore missing entries: {sorted(missing_ignores)}")
+            "google-apps-script.js",
+        ]:
+            self.assertNotIn(
+                internal_file,
+                allowed_roots,
+                f"Internal file must not be in hosting allowlist: {internal_file}",
+            )
+        for internal_dir in [
+            "mockups",
+            "video_engine",
+            "gas",
+            "gas_outreach",
+            "docs",
+            "scripts",
+            "supabase",
+            "templates",
+            "tests",
+            "data",
+            "private",
+            "reports",
+        ]:
+            self.assertNotIn(
+                internal_dir,
+                allowed_dirs,
+                f"Internal directory must not be in hosting allowlist: {internal_dir}",
+            )
 
         # Public assets must NOT be ignored
         for public_file in ["index.html", "manifest.json", "games.json", "llms.txt", "sitemap.xml", "sw.js"]:
             self.assertNotIn(public_file, ignore, f"Public file must not be ignored in firebase.json: {public_file}")
+            self.assertIn(public_file, allowed_roots, f"Public file must be in hosting allowlist: {public_file}")
 
         # Verify X-Robots-Tag headers on EN and ES archive pages
         headers = hosting.get("headers", [])

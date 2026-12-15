@@ -1,0 +1,299 @@
+#!/usr/bin/env python3
+"""Stage allowlisted public web assets into dist/ for Firebase Hosting.
+
+Removes any prior dist/ directory, copies only explicitly allowlisted public
+root files and asset directories (excluding dotfiles and OS metadata), and
+runs a verification pass to ensure all required public routes exist and no
+internal or forbidden files leak into the deployment bundle.
+
+Uses only the Python 3.10+ standard library.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import re
+import shutil
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+from typing import Iterable
+from urllib.parse import urlparse
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+# Explicit allowlist of public root files served from Firebase Hosting.
+# Includes the 12 core root files plus about.html (sitemap.xml) and
+# offline.html (sw.js precache fallback).
+ALLOWED_ROOT_FILES: tuple[str, ...] = (
+    "index.html",
+    "404.html",
+    "about.html",
+    "offline.html",
+    "privacy.html",
+    "terms.html",
+    "marketing.html",
+    "games.json",
+    "manifest.json",
+    "sw.js",
+    "favicon.ico",
+    "robots.txt",
+    "sitemap.xml",
+    "llms.txt",
+)
+
+# Explicit allowlist of public top-level directories served from Firebase Hosting.
+# Includes games/, es/, and assets/ plus leagues/ and guides/ (sitemap.xml & robots.txt).
+ALLOWED_PUBLIC_DIRS: tuple[str, ...] = (
+    "games",
+    "es",
+    "assets",
+    "leagues",
+    "guides",
+)
+
+# Extensions that must never appear in the staged hosting bundle.
+FORBIDDEN_EXTENSIONS: frozenset[str] = frozenset(
+    {
+        ".py",
+        ".pyc",
+        ".ipynb",
+        ".csv",
+        ".md",
+        ".pkl",
+        ".command",
+        ".yml",
+        ".bak",
+    }
+)
+
+# OS metadata and cache names to skip while copying and reject during verification.
+IGNORED_METADATA_NAMES: frozenset[str] = frozenset(
+    {
+        ".DS_Store",
+        "Thumbs.db",
+        "Desktop.ini",
+        "__pycache__",
+    }
+)
+
+
+def _is_hidden_or_metadata(name: str) -> bool:
+    return name.startswith(".") or name in IGNORED_METADATA_NAMES
+
+
+def _copy_ignore(_directory: str, names: list[str]) -> set[str]:
+    return {name for name in names if _is_hidden_or_metadata(name)}
+
+
+def stage_hosting_dist(
+    repo_root: Path = REPO_ROOT,
+    dist_dir: Path | None = None,
+) -> Path:
+    """Clean and populate dist_dir with only allowlisted public assets."""
+    repo_root = Path(repo_root).resolve()
+    target_dir = Path(dist_dir).resolve() if dist_dir is not None else repo_root / "dist"
+
+    if target_dir == repo_root:
+        raise ValueError("dist_dir must not be the repository root")
+
+    if target_dir.exists():
+        shutil.rmtree(target_dir)
+    target_dir.mkdir(parents=True, exist_ok=True)
+
+    missing_sources: list[str] = []
+
+    for filename in ALLOWED_ROOT_FILES:
+        src = repo_root / filename
+        if not src.is_file():
+            missing_sources.append(filename)
+            continue
+        shutil.copy2(src, target_dir / filename)
+
+    for dirname in ALLOWED_PUBLIC_DIRS:
+        src_dir = repo_root / dirname
+        if not src_dir.is_dir():
+            missing_sources.append(f"{dirname}/")
+            continue
+        shutil.copytree(src_dir, target_dir / dirname, ignore=_copy_ignore)
+
+    if missing_sources:
+        raise FileNotFoundError(
+            "Missing required public source path(s): " + ", ".join(sorted(missing_sources))
+        )
+
+    return target_dir
+
+
+def _extract_sitemap_paths(sitemap_path: Path) -> list[str]:
+    tree = ET.parse(sitemap_path)
+    root = tree.getroot()
+    ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+    paths: list[str] = []
+    for loc in root.findall(".//sm:loc", ns):
+        if not loc.text:
+            continue
+        parsed = urlparse(loc.text.strip())
+        rel = parsed.path.lstrip("/")
+        if not rel or rel.endswith("/"):
+            rel = f"{rel}index.html"
+        paths.append(rel)
+    return paths
+
+
+def _extract_sw_precache_paths(sw_path: Path) -> list[str]:
+    content = sw_path.read_text(encoding="utf-8")
+    match = re.search(r"PRECACHE_ASSETS\s*=\s*\[(.*?)\];", content, re.DOTALL)
+    if not match:
+        return []
+    raw_entries = re.findall(r"['\"]([^'\"]+)['\"]", match.group(1))
+    paths: list[str] = []
+    for entry in raw_entries:
+        cleaned = entry.split("?", 1)[0].split("#", 1)[0].strip()
+        if cleaned.startswith("http://") or cleaned.startswith("https://"):
+            continue
+        rel = cleaned.lstrip("./").lstrip("/")
+        if not rel or rel.endswith("/"):
+            rel = f"{rel}index.html"
+        paths.append(rel)
+    return paths
+
+
+def verify_staged_dist(
+    dist_dir: Path,
+    allowed_root_files: Iterable[str] = ALLOWED_ROOT_FILES,
+    allowed_public_dirs: Iterable[str] = ALLOWED_PUBLIC_DIRS,
+    forbidden_extensions: frozenset[str] = FORBIDDEN_EXTENSIONS,
+) -> tuple[list[str], dict[str, int]]:
+    """Verify staged dist/ contents and return (errors, stats)."""
+    dist_dir = Path(dist_dir).resolve()
+    errors: list[str] = []
+    allowed_files_set = set(allowed_root_files)
+    allowed_dirs_set = set(allowed_public_dirs)
+
+    if not dist_dir.is_dir():
+        return [f"Staged dist directory does not exist: {dist_dir}"], {
+            "files": 0,
+            "sitemap_routes": 0,
+            "sw_assets": 0,
+        }
+
+    # 1. Verify all allowlisted root files exist.
+    for filename in sorted(allowed_files_set):
+        if not (dist_dir / filename).is_file():
+            errors.append(f"Missing required public root file in dist/: {filename}")
+
+    # 2. Verify all allowlisted public directories exist and are non-empty.
+    for dirname in sorted(allowed_dirs_set):
+        dir_path = dist_dir / dirname
+        if not dir_path.is_dir():
+            errors.append(f"Missing required public directory in dist/: {dirname}/")
+        elif not any(dir_path.rglob("*")):
+            errors.append(f"Public directory in dist/ is empty: {dirname}/")
+
+    # 3. Verify no unexpected top-level entries exist in dist/.
+    for entry in sorted(dist_dir.iterdir(), key=lambda p: p.name):
+        if entry.is_dir():
+            if entry.name not in allowed_dirs_set:
+                errors.append(f"Unexpected top-level directory in dist/: {entry.name}/")
+        else:
+            if entry.name not in allowed_files_set:
+                errors.append(f"Unexpected top-level file in dist/: {entry.name}")
+
+    # 4. Walk every file in dist/ and reject dotfiles, OS metadata, and forbidden extensions.
+    total_files = 0
+    for root, dirs, files in os.walk(dist_dir):
+        rel_root = Path(root).relative_to(dist_dir)
+        for dname in dirs:
+            if _is_hidden_or_metadata(dname):
+                rel = (rel_root / dname).as_posix()
+                errors.append(f"Forbidden hidden/metadata directory in dist/: {rel}/")
+        for fname in files:
+            total_files += 1
+            rel_path = (rel_root / fname).as_posix()
+            if _is_hidden_or_metadata(fname):
+                errors.append(f"Forbidden hidden/metadata file in dist/: {rel_path}")
+            ext = Path(fname).suffix.lower()
+            if ext in forbidden_extensions:
+                errors.append(f"Forbidden file extension ({ext}) in dist/: {rel_path}")
+
+    # 5. Verify sitemap.xml routes exist in dist/.
+    sitemap_routes = 0
+    sitemap_path = dist_dir / "sitemap.xml"
+    if sitemap_path.is_file():
+        for rel in _extract_sitemap_paths(sitemap_path):
+            sitemap_routes += 1
+            if not (dist_dir / rel).is_file():
+                errors.append(f"Sitemap route missing from dist/: {rel}")
+
+    # 6. Verify sw.js PRECACHE_ASSETS exist in dist/.
+    sw_assets = 0
+    sw_path = dist_dir / "sw.js"
+    if sw_path.is_file():
+        for rel in _extract_sw_precache_paths(sw_path):
+            sw_assets += 1
+            if not (dist_dir / rel).is_file():
+                errors.append(f"Service worker precache asset missing from dist/: {rel}")
+
+    return errors, {
+        "files": total_files,
+        "sitemap_routes": sitemap_routes,
+        "sw_assets": sw_assets,
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Stage allowlisted public web assets into dist/ for Firebase Hosting."
+    )
+    parser.add_argument(
+        "--root",
+        type=Path,
+        default=REPO_ROOT,
+        help="Repository root directory (defaults to parent of scripts/).",
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=None,
+        help="Destination dist directory (defaults to <root>/dist).",
+    )
+    parser.add_argument(
+        "--verify-only",
+        action="store_true",
+        help="Skip staging and only verify the existing dist directory.",
+    )
+    args = parser.parse_args(argv)
+
+    repo_root = args.root.resolve()
+    dist_dir = args.output.resolve() if args.output is not None else repo_root / "dist"
+
+    if not args.verify_only:
+        try:
+            stage_hosting_dist(repo_root=repo_root, dist_dir=dist_dir)
+        except (FileNotFoundError, ValueError) as exc:
+            print(f"[stage_hosting_dist] ERROR: {exc}", file=sys.stderr)
+            return 1
+
+    errors, stats = verify_staged_dist(dist_dir)
+    if errors:
+        print(
+            f"[stage_hosting_dist] FAILED with {len(errors)} error(s):",
+            file=sys.stderr,
+        )
+        for err in errors:
+            print(f"  - {err}", file=sys.stderr)
+        return 1
+
+    print(
+        "[stage_hosting_dist] OK: "
+        f"staged {stats['files']} public files into {dist_dir} "
+        f"({len(ALLOWED_ROOT_FILES)} root files, {len(ALLOWED_PUBLIC_DIRS)} public dirs, "
+        f"{stats['sitemap_routes']} sitemap routes, {stats['sw_assets']} SW precache assets verified)."
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
