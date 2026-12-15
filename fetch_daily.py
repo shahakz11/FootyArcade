@@ -2018,6 +2018,7 @@ STRIP_PATTERNS = {
         r'const\s+PUZZLE_ID\s*=\s*\d+;',
         r'const\s+IS_BACK_IN_TIME\s*=\s*(true|false);',
         r'const\s+MAX_BACK_DAYS\s*=\s*\d+;',
+        r'const\s+DAY_OFFSET\s*=\s*\d+;',
         r'const\s+GAME_NOTE\s*=\s*"[^"]*";',
     ],
     "transfer_destination": [
@@ -2027,6 +2028,7 @@ STRIP_PATTERNS = {
         r'const\s+PUZZLE_ID\s*=\s*\d+;',
         r'const\s+IS_BACK_IN_TIME\s*=\s*(true|false);',
         r'const\s+MAX_BACK_DAYS\s*=\s*\d+;',
+        r'const\s+DAY_OFFSET\s*=\s*\d+;',
         r'const\s+GAME_NOTE\s*=\s*"[^"]*";',
     ],
     "top_scorers": [
@@ -2036,6 +2038,7 @@ STRIP_PATTERNS = {
         r'const\s+PUZZLE_ID\s*=\s*\d+;',
         r'const\s+IS_BACK_IN_TIME\s*=\s*(true|false);',
         r'const\s+MAX_BACK_DAYS\s*=\s*\d+;',
+        r'const\s+DAY_OFFSET\s*=\s*\d+;',
         r'const\s+GAME_NOTE\s*=\s*"[^"]*";',
     ],
     "club_connect": [
@@ -2046,6 +2049,7 @@ STRIP_PATTERNS = {
         r'const\s+PUZZLE_ID\s*=\s*\d+;',
         r'const\s+IS_BACK_IN_TIME\s*=\s*(true|false);',
         r'const\s+MAX_BACK_DAYS\s*=\s*\d+;',
+        r'const\s+DAY_OFFSET\s*=\s*\d+;',
         r'const\s+GAME_NOTE\s*=\s*"[^"]*";',
     ],
     "player_chain": [
@@ -2055,6 +2059,7 @@ STRIP_PATTERNS = {
         r'const\s+PUZZLE_ID\s*=\s*\d+;',
         r'const\s+IS_BACK_IN_TIME\s*=\s*(true|false);',
         r'const\s+MAX_BACK_DAYS\s*=\s*\d+;',
+        r'const\s+DAY_OFFSET\s*=\s*\d+;',
         r'const\s+GAME_NOTE\s*=\s*"[^"]*";',
     ],
     "passport_fc": [
@@ -2064,6 +2069,7 @@ STRIP_PATTERNS = {
         r'const\s+PUZZLE_ID\s*=\s*\d+;',
         r'const\s+IS_BACK_IN_TIME\s*=\s*(true|false);',
         r'const\s+MAX_BACK_DAYS\s*=\s*\d+;',
+        r'const\s+DAY_OFFSET\s*=\s*\d+;',
         r'const\s+GAME_NOTE\s*=\s*"[^"]*";',
     ],
     "played_with": [
@@ -2073,6 +2079,7 @@ STRIP_PATTERNS = {
         r'const\s+PUZZLE_ID\s*=\s*\d+;',
         r'const\s+IS_BACK_IN_TIME\s*=\s*(true|false);',
         r'const\s+MAX_BACK_DAYS\s*=\s*\d+;',
+        r'const\s+DAY_OFFSET\s*=\s*\d+;',
         r'const\s+GAME_NOTE\s*=\s*"[^"]*";',
     ],
     "this_and_that": [
@@ -2082,6 +2089,7 @@ STRIP_PATTERNS = {
         r'const\s+PUZZLE_ID\s*=\s*\d+;',
         r'const\s+IS_BACK_IN_TIME\s*=\s*(true|false);',
         r'const\s+MAX_BACK_DAYS\s*=\s*\d+;',
+        r'const\s+DAY_OFFSET\s*=\s*\d+;',
         r'const\s+GAME_NOTE\s*=\s*"[^"]*";',
     ],
     "anyone_but": [
@@ -2091,6 +2099,7 @@ STRIP_PATTERNS = {
         r'const\s+PUZZLE_ID\s*=\s*\d+;',
         r'const\s+IS_BACK_IN_TIME\s*=\s*(true|false);',
         r'const\s+MAX_BACK_DAYS\s*=\s*\d+;',
+        r'const\s+DAY_OFFSET\s*=\s*\d+;',
         r'const\s+GAME_NOTE\s*=\s*"[^"]*";',
     ],
     "linem_up": [
@@ -2100,6 +2109,7 @@ STRIP_PATTERNS = {
         r'const\s+PUZZLE_ID\s*=\s*\d+;',
         r'const\s+IS_BACK_IN_TIME\s*=\s*(true|false);',
         r'const\s+MAX_BACK_DAYS\s*=\s*\d+;',
+        r'const\s+DAY_OFFSET\s*=\s*\d+;',
         r'const\s+GAME_NOTE\s*=\s*"[^"]*";',
     ],
 }
@@ -2324,6 +2334,7 @@ def compile_game(game_cfg, puzzle_num, day_offset=0, max_back_days=7, content_pu
         const PUZZLE_ID        = {content_id};
         const IS_BACK_IN_TIME  = {'true' if is_back_in_time else 'false'};
         const MAX_BACK_DAYS    = {max_back_days};
+        const DAY_OFFSET       = {day_offset};
     </script>
     """
 
