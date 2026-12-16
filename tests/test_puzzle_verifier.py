@@ -16,6 +16,7 @@ from scripts.verify_daily_puzzles import (
     PRIMARY_AI_MODELS,
     CONSENSUS_AI_MODELS,
     GAME_CSV_SCHEMAS,
+    load_master_entities,
     normalize_str,
     calculate_puzzle_num,
     parse_offsets_arg,
@@ -41,8 +42,20 @@ ALL_TEN_MODES = [
 
 
 class TestPuzzleVerifier(unittest.TestCase):
-    def setUp(self):
-        self.verifier = PuzzleVerifier(fix_mode=False, dry_run=True)
+    @classmethod
+    def setUpClass(cls):
+        cls._cached_master_entities = load_master_entities()
+
+        def _cloned_master_entities():
+            all_clubs, all_players, club_set, player_set = cls._cached_master_entities
+            return list(all_clubs), list(all_players), set(club_set), set(player_set)
+
+        patcher = patch(
+            "scripts.verify_daily_puzzles.load_master_entities",
+            side_effect=_cloned_master_entities,
+        )
+        patcher.start()
+        cls.addClassCleanup(patcher.stop)
 
     def test_normalize_str(self):
         self.assertEqual(normalize_str("Lionel Messi"), "lionel messi")
@@ -63,6 +76,7 @@ class TestPuzzleVerifier(unittest.TestCase):
         self.assertEqual(parse_offsets_arg("", 1), [1])
 
     def test_all_ten_modes_covered_and_clean_on_offsets_0_to_7(self):
+        verifier = PuzzleVerifier(fix_mode=False, dry_run=True)
         with open(os.path.join(PROJECT_ROOT, "games.json"), "r", encoding="utf-8") as f:
             games = json.load(f)
         registered_ids = [g["id"] for g in games]
@@ -74,12 +88,12 @@ class TestPuzzleVerifier(unittest.TestCase):
             for offset in range(8):
                 pnum = calculate_puzzle_num(offset, g.get("launchDate", ""))
                 pnums.append(pnum)
-                question, summary, _ = self.verifier.run_deterministic_audit(gid, pnum)
+                question, summary, _ = verifier.run_deterministic_audit(gid, pnum)
                 self.assertIsNotNone(question, f"{gid} offset {offset} (puzzle #{pnum}) returned no question")
                 self.assertTrue(summary, f"{gid} offset {offset} (puzzle #{pnum}) returned empty summary")
             self.assertEqual(len(set(pnums)), 8, f"Freshness failed for {gid}: {pnums}")
 
-        errors = [i for i in self.verifier.issues if i["severity"] == "ERROR"]
+        errors = [i for i in verifier.issues if i["severity"] == "ERROR"]
         self.assertEqual(len(errors), 0, f"Expected 0 errors across all 10 modes on offsets 0..7, found: {errors}")
 
     def test_top_transfers_fewer_than_10_rows_logs_error(self):

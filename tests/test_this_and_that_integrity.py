@@ -37,7 +37,7 @@ from build_this_and_that_datasets import (
 )
 from scripts.alias_utils import normalize_search_text
 from scripts.sync_honours_registry import CatalogResolver
-from scripts.verify_daily_puzzles import PuzzleVerifier
+from scripts.verify_daily_puzzles import PuzzleVerifier, load_master_entities
 
 
 class TestThisAndThatIntegrity(unittest.TestCase):
@@ -56,6 +56,19 @@ class TestThisAndThatIntegrity(unittest.TestCase):
 
         with open(OUTPUT_CSV, "r", encoding="utf-8") as f:
             cls.rows = list(csv.DictReader(f))
+
+        cls._cached_master_entities = load_master_entities()
+
+        def _cloned_master_entities():
+            all_clubs, all_players, club_set, player_set = cls._cached_master_entities
+            return list(all_clubs), list(all_players), set(club_set), set(player_set)
+
+        patcher = patch(
+            "scripts.verify_daily_puzzles.load_master_entities",
+            side_effect=_cloned_master_entities,
+        )
+        patcher.start()
+        cls.addClassCleanup(patcher.stop)
 
     def test_honours_registry_100_percent_canonical_resolution(self):
         """100% of names in data/honours_registry.json resolve deterministically to all_players.json."""
