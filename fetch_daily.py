@@ -306,7 +306,59 @@ def build_game_jsonld_from_registry(game_id, lang, seo_metadata=None):
     }
 
 
-def render_head_metadata_and_jsonld(html_content, game_id, lang="en", seo_metadata=None, title_override=None):
+def format_archive_title(base_title, lang="en", puzzle_num=None, day_offset=0, is_back_in_time=False):
+    """
+    Formats a localized archive title when building a back-in-time archive page
+    (day_offset > 0 or is_back_in_time is True), placing the unique archive label
+    and puzzle number at the front of the title (WCAG 2.2 SC 2.4.2 / G88 / G127).
+    Returns base_title unchanged for today's daily page.
+    """
+    clean_base = str(base_title).strip()
+    is_archive = bool(is_back_in_time) or (day_offset is not None and day_offset > 0)
+    if not is_archive:
+        return clean_base
+    prefix = "Archivo" if lang == "es" else "Archive"
+    if puzzle_num is not None:
+        return f"{prefix} #{puzzle_num} | {clean_base}"
+    return f"{prefix} | {clean_base}"
+
+
+def _rewrite_title_tags(head_html, game_id, title_val, og_title_val=None, twitter_title_val=None):
+    """
+    Rewrites <title>, og:title, and twitter:title strictly inside <head> with proper HTML escaping.
+    Fails fast with ValueError if no <title> element is present.
+    """
+    title_text_escaped = html_lib.escape(title_val, quote=False)
+
+    head_html, title_count = re.subn(
+        r'(<title\b[^>]*>)(.*?)(</title>)',
+        lambda m: f"{m.group(1)}{title_text_escaped}{m.group(3)}",
+        head_html,
+        count=1,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    if title_count == 0:
+        raise ValueError(
+            f"Missing <title> element in compiled HTML for game '{game_id}'"
+        )
+
+    resolved_og = title_val if og_title_val is None else og_title_val
+    resolved_twitter = title_val if twitter_title_val is None else twitter_title_val
+    head_html = _set_or_insert_meta_tag(head_html, "property", "og:title", resolved_og)
+    head_html = _set_or_insert_meta_tag(head_html, "name", "twitter:title", resolved_twitter)
+    return head_html
+
+
+def render_head_metadata_and_jsonld(
+    html_content,
+    game_id,
+    lang="en",
+    seo_metadata=None,
+    title_override=None,
+    puzzle_num=None,
+    day_offset=0,
+    is_back_in_time=False,
+):
     """
     Renders <title>, <meta name="description">, OpenGraph tags, Twitter Card tags,
     and the <script type="application/ld+json"> block strictly inside <head> from data/seo_metadata.json.
@@ -324,26 +376,39 @@ def render_head_metadata_and_jsonld(html_content, game_id, lang="en", seo_metada
         head_html = html_content
         rest_html = ""
 
-    title_val = title_override.strip() if isinstance(title_override, str) and title_override.strip() else entry["title"].strip()
-    title_text_escaped = html_lib.escape(title_val, quote=False)
+    base_title = title_override.strip() if isinstance(title_override, str) and title_override.strip() else entry["title"].strip()
+    base_og_title = base_title if title_override else entry["og_title"].strip()
+    base_twitter_title = base_title if title_override else entry["twitter_title"].strip()
 
-    head_html, title_count = re.subn(
-        r'(<title\b[^>]*>)(.*?)(</title>)',
-        lambda m: f"{m.group(1)}{title_text_escaped}{m.group(3)}",
-        head_html,
-        count=1,
-        flags=re.IGNORECASE | re.DOTALL,
+    title_val = format_archive_title(
+        base_title,
+        lang=lang,
+        puzzle_num=puzzle_num,
+        day_offset=day_offset,
+        is_back_in_time=is_back_in_time,
     )
-    if title_count == 0:
-        raise ValueError(
-            f"Missing <title> element in compiled HTML for game '{game_id}'"
-        )
+    og_title_val = format_archive_title(
+        base_og_title,
+        lang=lang,
+        puzzle_num=puzzle_num,
+        day_offset=day_offset,
+        is_back_in_time=is_back_in_time,
+    )
+    twitter_title_val = format_archive_title(
+        base_twitter_title,
+        lang=lang,
+        puzzle_num=puzzle_num,
+        day_offset=day_offset,
+        is_back_in_time=is_back_in_time,
+    )
 
-    og_title_val = title_val if title_override else entry["og_title"]
-    twitter_title_val = title_val if title_override else entry["twitter_title"]
-
-    head_html = _set_or_insert_meta_tag(head_html, "property", "og:title", og_title_val)
-    head_html = _set_or_insert_meta_tag(head_html, "name", "twitter:title", twitter_title_val)
+    head_html = _rewrite_title_tags(
+        head_html,
+        game_id,
+        title_val,
+        og_title_val=og_title_val,
+        twitter_title_val=twitter_title_val,
+    )
 
     if entry is not None:
         head_html = _set_or_insert_meta_tag(head_html, "name", "description", entry["description"])
@@ -455,6 +520,8 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
         lang="es",
         seo_metadata=seo_metadata,
         title_override=title_override,
+        puzzle_num=puzzle_num,
+        is_back_in_time=is_back_in_time,
     )
     if game_id == "linem_up":
         head_html = head_html.replace(
@@ -2772,7 +2839,14 @@ def compile_game(game_cfg, puzzle_num, day_offset=0, max_back_days=7, content_pu
     compiled = build_geo_surfaces.inject_game_static_links(compiled, resolved_games, game_id, lang="en")
 
     # Render English <head> metadata and JSON-LD from data/seo_metadata.json
-    compiled = render_head_metadata_and_jsonld(compiled, game_id, lang="en")
+    compiled = render_head_metadata_and_jsonld(
+        compiled,
+        game_id,
+        lang="en",
+        puzzle_num=puzzle_num,
+        day_offset=day_offset,
+        is_back_in_time=is_back_in_time,
+    )
 
     # Normalize shared asset query string versions across EN and ES compiled pages
     compiled = inject_asset_version(compiled, ASSET_VERSION)

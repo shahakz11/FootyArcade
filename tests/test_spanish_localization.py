@@ -372,15 +372,16 @@ class TestSpanishLocalization(unittest.TestCase):
             self.assertTrue(game["title_es"].strip(), f"games.json entry '{gid}' title_es must be non-empty")
 
     def test_all_spanish_game_pages_and_archives_have_localized_titles(self):
-        """Verify all 80 es/games/*.html pages (today + _d1.._d7) match title_es in title, og:title, and twitter:title."""
+        """Verify all es/games/*.html pages (today + _d1.._d7) match daily title_es or archive-prefixed title_es in title, og:title, and twitter:title."""
         title_re = re.compile(r"<title\b[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
         meta_tag_re = re.compile(r"<meta\b[^>]*>", re.IGNORECASE)
         content_attr_re = re.compile(r'\bcontent\s*=\s*(["\'])(.*?)\1', re.IGNORECASE | re.DOTALL)
+        puzzle_num_re = re.compile(r"\bconst\s+PUZZLE_NUMBER\s*=\s*(\d+)\s*;")
 
         checked_files = 0
         for game in self.live_games:
             gid = game["id"]
-            expected_title = game["title_es"].strip()
+            base_title_es = game["title_es"].strip()
             max_back_days = game.get("maxBackDays", 7)
 
             # Extract the English template title to ensure it never leaks into Spanish builds
@@ -404,6 +405,14 @@ class TestSpanishLocalization(unittest.TestCase):
                 rel_path = os.path.relpath(es_path, self.root_dir)
                 self.assertRegex(es_html, r'<html\b[^>]*\blang="es"', f"{rel_path} must declare <html lang='es'>")
 
+                if day_offset == 0:
+                    expected_title = base_title_es
+                else:
+                    pnum_match = puzzle_num_re.search(es_html)
+                    self.assertIsNotNone(pnum_match, f"{rel_path} is missing PUZZLE_NUMBER constant")
+                    puzzle_num = int(pnum_match.group(1))
+                    expected_title = f"Archivo #{puzzle_num} | {base_title_es}"
+
                 title_match = title_re.search(es_html)
                 self.assertIsNotNone(title_match, f"{rel_path} is missing <title>")
                 actual_title = html.unescape(title_match.group(1)).strip()
@@ -417,6 +426,12 @@ class TestSpanishLocalization(unittest.TestCase):
                     en_template_title,
                     f"{rel_path} <title> still matches untranslated English template title",
                 )
+                if day_offset > 0:
+                    self.assertNotEqual(
+                        actual_title,
+                        base_title_es,
+                        f"{rel_path} archive <title> must not duplicate today's daily title",
+                    )
 
                 og_title = None
                 twitter_title = None
@@ -445,7 +460,7 @@ class TestSpanishLocalization(unittest.TestCase):
         self.assertGreaterEqual(checked_files, 81, "Expected to verify at least 81 Spanish game pages (11 today + >=70 archives)")
 
     def test_localize_for_spanish_title_rewriting_and_fail_fast(self):
-        """Verify structural title rewriting handles drift/entities/escaping and fails fast on missing title_es or <title>."""
+        """Verify structural title rewriting handles drift/entities/escaping, archive prefixes, and fails fast on missing title_es or <title>."""
         sample_html = (
             '<!DOCTYPE html><html lang="en"><head>'
             '<title>Drifted &amp; Arbitrary English Title | Playmaker</title>'
@@ -470,6 +485,59 @@ class TestSpanishLocalization(unittest.TestCase):
         self.assertNotIn("Drifted", result)
         self.assertNotIn("Totally Different OG", result)
         self.assertNotIn("Reversed Attr Twitter Title", result)
+
+        # Spanish archive page must prepend Archivo #<N> | with proper escaping
+        es_archive_result = fetch_daily.localize_for_spanish(sample_html, cfg, puzzle_num=42, is_back_in_time=True)
+        self.assertIn(
+            '<title>Archivo #42 | Esto &amp; Aquello — "Quiz" &lt;Diario&gt; | Playmaker</title>',
+            es_archive_result,
+        )
+        self.assertIn(
+            'property="og:title" content="Archivo #42 | Esto &amp; Aquello — &quot;Quiz&quot; &lt;Diario&gt; | Playmaker"',
+            es_archive_result,
+        )
+        self.assertIn(
+            'content="Archivo #42 | Esto &amp; Aquello — &quot;Quiz&quot; &lt;Diario&gt; | Playmaker" name="twitter:title"',
+            es_archive_result,
+        )
+
+        # English archive page via render_head_metadata_and_jsonld must prepend Archive #<N> |
+        en_daily = fetch_daily.render_head_metadata_and_jsonld(
+            sample_html, "this_and_that", lang="en", puzzle_num=42, day_offset=0, is_back_in_time=False
+        )
+        self.assertIn(
+            "<title>Football Trivia Grid Quiz - This &amp; That | Playmaker</title>",
+            en_daily,
+        )
+        en_archive = fetch_daily.render_head_metadata_and_jsonld(
+            sample_html, "this_and_that", lang="en", puzzle_num=42, day_offset=3, is_back_in_time=True
+        )
+        self.assertIn(
+            "<title>Archive #42 | Football Trivia Grid Quiz - This &amp; That | Playmaker</title>",
+            en_archive,
+        )
+        self.assertIn(
+            'property="og:title" content="Archive #42 | Football Trivia Grid Quiz - This &amp; That | Playmaker"',
+            en_archive,
+        )
+        self.assertIn(
+            'content="Archive #42 | Football Trivia Grid Quiz - This &amp; That | Playmaker" name="twitter:title"',
+            en_archive,
+        )
+
+        # Direct helper checks
+        self.assertEqual(
+            fetch_daily.format_archive_title("Base Title | Playmaker", lang="en", puzzle_num=7, day_offset=0),
+            "Base Title | Playmaker",
+        )
+        self.assertEqual(
+            fetch_daily.format_archive_title("Base Title | Playmaker", lang="en", puzzle_num=7, day_offset=2),
+            "Archive #7 | Base Title | Playmaker",
+        )
+        self.assertEqual(
+            fetch_daily.format_archive_title("Título Base | Playmaker", lang="es", puzzle_num=7, is_back_in_time=True),
+            "Archivo #7 | Título Base | Playmaker",
+        )
 
         # Missing title_es must fail fast
         with self.assertRaises(ValueError):
@@ -749,6 +817,7 @@ class TestSpanishLocalization(unittest.TestCase):
             r"\bPlayers receive\b",
         ]
 
+        puzzle_num_re = re.compile(r"\bconst\s+PUZZLE_NUMBER\s*=\s*(\d+)\s*;")
         checked_files = 0
         for game in self.live_games:
             gid = game["id"]
@@ -767,15 +836,36 @@ class TestSpanishLocalization(unittest.TestCase):
                     rel_path = os.path.relpath(fpath, self.root_dir)
                     title, meta, ld_blocks = self._parse_head_meta_tags(content)
 
-                    self.assertEqual(title, expected["title"], f"{rel_path} <title> mismatch")
+                    if day_offset == 0:
+                        expected_title = expected["title"]
+                        expected_og_title = expected["og_title"]
+                        expected_twitter_title = expected["twitter_title"]
+                    else:
+                        pnum_match = puzzle_num_re.search(content)
+                        self.assertIsNotNone(pnum_match, f"{rel_path} is missing PUZZLE_NUMBER constant")
+                        puzzle_num = int(pnum_match.group(1))
+                        expected_title = fetch_daily.format_archive_title(
+                            expected["title"], lang=lang, puzzle_num=puzzle_num, day_offset=day_offset
+                        )
+                        expected_og_title = fetch_daily.format_archive_title(
+                            expected["og_title"], lang=lang, puzzle_num=puzzle_num, day_offset=day_offset
+                        )
+                        expected_twitter_title = fetch_daily.format_archive_title(
+                            expected["twitter_title"], lang=lang, puzzle_num=puzzle_num, day_offset=day_offset
+                        )
+                        self.assertNotEqual(title, expected["title"], f"{rel_path} archive <title> duplicates daily title")
+                        self.assertNotEqual(meta.get("og:title"), expected["og_title"], f"{rel_path} archive og:title duplicates daily title")
+                        self.assertNotEqual(meta.get("twitter:title"), expected["twitter_title"], f"{rel_path} archive twitter:title duplicates daily title")
+
+                    self.assertEqual(title, expected_title, f"{rel_path} <title> mismatch")
                     self.assertEqual(meta.get("description"), expected["description"], f"{rel_path} description mismatch")
-                    self.assertEqual(meta.get("og:title"), expected["og_title"], f"{rel_path} og:title mismatch")
+                    self.assertEqual(meta.get("og:title"), expected_og_title, f"{rel_path} og:title mismatch")
                     self.assertEqual(meta.get("og:description"), expected["og_description"], f"{rel_path} og:description mismatch")
                     self.assertEqual(meta.get("og:url"), expected["og_url"], f"{rel_path} og:url mismatch")
                     self.assertEqual(meta.get("og:locale"), expected["og_locale"], f"{rel_path} og:locale mismatch")
                     self.assertEqual(meta.get("og:locale:alternate"), expected["og_locale_alternate"], f"{rel_path} og:locale:alternate mismatch")
                     self.assertEqual(meta.get("og:image:alt"), expected["og_image_alt"], f"{rel_path} og:image:alt mismatch")
-                    self.assertEqual(meta.get("twitter:title"), expected["twitter_title"], f"{rel_path} twitter:title mismatch")
+                    self.assertEqual(meta.get("twitter:title"), expected_twitter_title, f"{rel_path} twitter:title mismatch")
                     self.assertEqual(meta.get("twitter:description"), expected["twitter_description"], f"{rel_path} twitter:description mismatch")
                     self.assertEqual(meta.get("twitter:image"), expected["twitter_image"], f"{rel_path} twitter:image mismatch")
 
