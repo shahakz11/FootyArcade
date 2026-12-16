@@ -1,0 +1,184 @@
+import http.server
+import socketserver
+import threading
+import time
+from playwright.sync_api import sync_playwright
+
+
+class ReusableTCPServer(socketserver.TCPServer):
+    allow_reuse_address = True
+
+
+def main():
+    httpd = ReusableTCPServer(("", 0), http.server.SimpleHTTPRequestHandler)
+    port = httpd.server_address[1]
+
+    server_thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    server_thread.start()
+    time.sleep(0.2)
+
+    try:
+        with sync_playwright() as p:
+            browser = p.chromium.launch(headless=True)
+
+            # ─────────────────────────────────────────────────────────────
+            # 1. Desktop & Core Mechanics Test
+            # ─────────────────────────────────────────────────────────────
+            page = browser.new_page(viewport={"width": 1280, "height": 800})
+            page.goto(f"http://localhost:{port}/games/teammates.html")
+            page.wait_for_load_state("domcontentloaded")
+            page.wait_for_selector("header")
+            page.wait_for_selector("#main-player-name")
+
+            print(f"Page Title: {page.title()}")
+
+            # 1. Verify Puzzle badge & Main Player header
+            puzzle_badge = page.locator("#puzzle-badge").inner_text().strip()
+            print(f"✓ Puzzle badge: {puzzle_badge}")
+            assert "PUZZLE #" in puzzle_badge, f"Expected PUZZLE #, got {puzzle_badge}"
+
+            main_name = page.locator("#main-player-name").inner_text().strip()
+            print(f"✓ Main player: {main_name}")
+            assert len(main_name) > 1, "Main player name should be populated"
+
+            assert page.locator("#current-round-num").inner_text().strip() == "1"
+            assert page.locator("#current-score-num").inner_text().strip() == "0"
+
+            # 2. Verify Teammate portrait (img or fallback) is present
+            teammate_img = page.locator("#teammate-img")
+            assert teammate_img.count() == 1, "Teammate image element should exist"
+            img_src = teammate_img.get_attribute("src") or ""
+            print(f"✓ Teammate portrait src: {img_src[:60]}...")
+            assert len(img_src) > 0, "Teammate portrait src should be set"
+
+            # 3. Verify Shared Club Hint button & panel
+            hint_btn = page.locator("#hint-btn")
+            assert hint_btn.is_visible(), "Hint button should be visible"
+            hint_btn.click()
+            page.wait_for_selector("#hint-panel:not(.hidden)")
+            clubs_text = page.locator("#hint-clubs-list").inner_text().strip()
+            print(f"✓ Shared club hint revealed: {clubs_text}")
+            assert len(clubs_text) > 1, "Shared clubs list should be populated"
+
+            # 4. Autocomplete + Wrong Guess test
+            guess_input = page.locator("#guess-input")
+            submit_btn = page.locator("#submit-btn")
+            submit_label = submit_btn.inner_text().strip()
+            assert submit_label.lower() == "submit", f"Expected Submit CTA label, got {submit_label!r}"
+            round1_answer = page.evaluate("TEAMMATES_DATA.teammates[0].name")
+            wrong_name = "Cristiano Ronaldo" if "ronaldo" not in round1_answer.lower() else "Lionel Messi"
+
+            guess_input.fill(wrong_name)
+            page.wait_for_timeout(150)
+            submit_btn.click()
+            page.wait_for_timeout(150)
+            assert page.locator("#current-round-num").inner_text().strip() == "1", "Wrong guess should keep round at 1"
+            print(f"✓ Wrong guess '{wrong_name}' handled without advancing round")
+
+            # 5. Correct Guess on Round 1
+            guess_input.fill(round1_answer)
+            page.wait_for_timeout(100)
+            submit_btn.click()
+            page.wait_for_timeout(200)
+            assert page.locator("#current-score-num").inner_text().strip() == "1", "Score should increment to 1"
+            assert page.locator("#current-round-num").inner_text().strip() == "2", "Round should advance to 2"
+            print(f"✓ Correct guess '{round1_answer}' incremented score to 1/10 and advanced to Round 2")
+
+            # 6. Skip through rounds 2..10 to reach 10-round summary
+            skip_btn = page.locator("#skip-btn")
+            for r in range(2, 11):
+                assert page.locator("#current-round-num").inner_text().strip() == str(r)
+                skip_btn.click()
+                page.wait_for_timeout(120)
+
+            page.wait_for_selector("#result-modal:not(.hidden)")
+            modal_score = page.locator("#modal-score").inner_text().strip()
+            print(f"✓ Result modal opened with score: {modal_score}")
+            assert modal_score == "1/10", f"Expected 1/10 in modal, got {modal_score}"
+
+            # Close modal and verify inline summary card with 10-round breakdown
+            page.locator("#modal-close-btn").click()
+            page.wait_for_selector("#inline-summary-card:not(.hidden)")
+            inline_score = page.locator("#inline-score-display").inner_text().strip()
+            breakdown_count = page.locator("#inline-breakdown-list > div").count()
+            print(f"✓ Inline summary visible: {inline_score}, {breakdown_count} round rows")
+            assert inline_score == "1/10"
+            assert breakdown_count == 10, f"Expected 10 breakdown rows, got {breakdown_count}"
+
+            # ─────────────────────────────────────────────────────────────
+            # 2. Mobile Responsive Test (375x667 iPhone SE)
+            # ─────────────────────────────────────────────────────────────
+            mobile_page = browser.new_page(viewport={"width": 375, "height": 667})
+            mobile_page.goto(f"http://localhost:{port}/games/teammates.html")
+            mobile_page.wait_for_load_state("domcontentloaded")
+            mobile_page.wait_for_selector("#guess-controls")
+
+            scroll_width = mobile_page.evaluate("document.documentElement.scrollWidth")
+            inner_width = mobile_page.evaluate("window.innerWidth")
+            print(f"✓ Mobile Viewport: innerWidth={inner_width}, scrollWidth={scroll_width}")
+            assert scroll_width <= inner_width + 1, f"Horizontal overflow on mobile: {scroll_width} > {inner_width}"
+
+            submit_box = mobile_page.locator("#submit-btn").bounding_box()
+            assert submit_box is not None and submit_box["height"] >= 44, (
+                f"Submit button touch height must be >= 44px, got {submit_box['height'] if submit_box else 0}"
+            )
+            print("✓ Mobile UX & touch targets verified")
+
+            # ─────────────────────────────────────────────────────────────
+            # 3. Spanish Localization & Back-in-Time File Check
+            # ─────────────────────────────────────────────────────────────
+            es_page = browser.new_page()
+            es_page.goto(f"http://localhost:{port}/es/games/teammates.html")
+            es_page.wait_for_load_state("domcontentloaded")
+            es_page.wait_for_selector("h1")
+            h1_text = es_page.locator("h1").inner_text().strip()
+            print(f"✓ Spanish H1: {h1_text}")
+            assert "COMPAÑEROS" in h1_text, f"Expected COMPAÑEROS in Spanish H1, got {h1_text}"
+
+            article_text = es_page.locator("article").inner_text().lower()
+            assert "compañeros" in article_text
+            print("✓ Spanish article text verified")
+
+            # ─────────────────────────────────────────────────────────────
+            # 4. Back-in-Time (teammates_d1.html) Autocomplete Dropdown & Submit Test
+            # ─────────────────────────────────────────────────────────────
+            d1_page = browser.new_page(viewport={"width": 1280, "height": 800})
+            d1_page.goto(f"http://localhost:{port}/games/teammates_d1.html")
+            d1_page.wait_for_load_state("domcontentloaded")
+            d1_page.wait_for_selector("#main-player-name")
+
+            d1_submit_btn = d1_page.locator("#submit-btn")
+            d1_submit_label = d1_submit_btn.inner_text().strip()
+            assert d1_submit_label.lower() == "submit", f"Expected Submit CTA label on d1, got {d1_submit_label!r}"
+
+            d1_r1_answer = d1_page.evaluate("TEAMMATES_DATA.teammates[0].name")
+            query = d1_r1_answer.split()[-1][:4] if len(d1_r1_answer.split()[-1]) >= 4 else d1_r1_answer[:4]
+            d1_input = d1_page.locator("#guess-input")
+            d1_input.click()
+            d1_input.type(query, delay=30)
+
+            d1_list = d1_page.locator("#autocomplete-list")
+            d1_page.wait_for_function(
+                "() => { const el = document.getElementById('autocomplete-list'); return el && !el.classList.contains('hidden') && el.children.length > 0; }",
+                timeout=5000,
+            )
+            dropdown_text = d1_list.inner_text().strip()
+            assert len(dropdown_text) > 0, "Expected non-empty autocomplete dropdown on teammates_d1.html"
+            print(f"✓ teammates_d1.html autocomplete dropdown populated for '{query}' ({d1_list.locator('> *').count()} items)")
+
+            d1_input.fill(d1_r1_answer)
+            d1_page.wait_for_timeout(150)
+            d1_submit_btn.click()
+            d1_page.wait_for_timeout(200)
+            assert d1_page.locator("#current-score-num").inner_text().strip() == "1", "d1 score should increment to 1"
+            assert d1_page.locator("#current-round-num").inner_text().strip() == "2", "d1 round should advance to 2"
+            print(f"✓ teammates_d1.html submitted '{d1_r1_answer}' with Submit CTA and advanced to Round 2")
+
+            browser.close()
+            print("\n🏆 ALL TEAMMATES E2E TESTS PASSING!")
+    finally:
+        httpd.shutdown()
+
+
+if __name__ == "__main__":
+    main()

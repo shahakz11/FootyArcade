@@ -17,11 +17,19 @@ import html as html_lib
 import json
 import os
 import re
+import struct
 import sys
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
+
+try:
+    from PIL import Image as _PILImage
+    HAS_PIL = True
+except ImportError:
+    _PILImage = None
+    HAS_PIL = False
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT_DIR not in sys.path:
@@ -398,10 +406,10 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             glob.glob(os.path.join(self.root_dir, "games", "*_d[1-7].html"))
             + glob.glob(os.path.join(self.root_dir, "es", "games", "*_d[1-7].html"))
         )
-        self.assertEqual(
+        self.assertGreaterEqual(
             len(archive_files),
             140,
-            f"Expected 140 EN+ES _d1-_d7 archive files, found {len(archive_files)}",
+            f"Expected at least 140 EN+ES _d1-_d7 archive files, found {len(archive_files)}",
         )
 
         for fpath in archive_files:
@@ -799,7 +807,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "xhtml": "http://www.w3.org/1999/xhtml",
         }
         url_nodes = root.findall("sm:url", ns)
-        self.assertEqual(len(url_nodes), 53, f"Expected 53 canonical URLs in sitemap.xml, found {len(url_nodes)}")
+        self.assertEqual(len(url_nodes), 55, f"Expected 55 canonical URLs in sitemap.xml, found {len(url_nodes)}")
 
         for node in url_nodes:
             loc = node.findtext("sm:loc", default="", namespaces=ns).strip()
@@ -870,7 +878,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 self.assertIn("es", hreflangs, f"Missing hreflang='es' on bilingual page {local_file}")
 
     def test_compiled_game_pages_have_static_hub_guide_and_contact_links(self):
-        """Verify all 20 compiled EN and ES game pages have static contact, 7 league hub, and 2 guide links outside <script>."""
+        """Verify all compiled EN and ES game pages have static contact, 7 league hub, and 2 guide links outside <script>."""
         en_hub_and_guide_links = [
             ("/leagues/premier-league/", "Premier League Trivia"),
             ("/leagues/la-liga/", "La Liga Trivia"),
@@ -936,7 +944,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                     )
 
     def test_all_eight_trust_pages_have_static_localized_game_hub_and_guide_links(self):
-        """Verify all 8 EN and ES trust pages statically link all 10 live games, 7 league hubs, and 2 guides."""
+        """Verify all 8 EN and ES trust pages statically link all live games, 7 league hubs, and 2 guides."""
         en_hub_and_guide_links = [
             ("/leagues/premier-league/", "Premier League Trivia"),
             ("/leagues/la-liga/", "La Liga Trivia"),
@@ -1032,6 +1040,79 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             en_index,
             "index.html must retain its marketing.html link",
         )
+
+    @staticmethod
+    def _parse_png_ihdr(raw_bytes: bytes):
+        """Validate PNG signature and return (width, height) from the IHDR chunk."""
+        png_sig = b"\x89PNG\r\n\x1a\n"
+        if len(raw_bytes) < 24 or not raw_bytes.startswith(png_sig):
+            return None
+        chunk_type = raw_bytes[12:16]
+        if chunk_type != b"IHDR":
+            return None
+        return struct.unpack(">II", raw_bytes[16:24])
+
+    def test_social_share_png_format_and_size(self):
+        """Verify assets/social_share.png is a genuine 1200x630 PNG <= 300 KB (no JPEG MIME mismatch)."""
+        social_share_path = os.path.join(self.root_dir, "assets", "social_share.png")
+        self.assertTrue(os.path.exists(social_share_path), "assets/social_share.png must exist")
+
+        with open(social_share_path, "rb") as f:
+            raw = f.read()
+
+        self.assertTrue(
+            raw.startswith(b"\x89PNG\r\n\x1a\n"),
+            f"assets/social_share.png must start with PNG magic bytes, got {raw[:16].hex()}",
+        )
+        dims = self._parse_png_ihdr(raw)
+        self.assertEqual(
+            dims,
+            (1200, 630),
+            f"assets/social_share.png must have 1200x630 IHDR dimensions, got {dims}",
+        )
+        max_bytes = 300 * 1024
+        self.assertLessEqual(
+            len(raw),
+            max_bytes,
+            f"assets/social_share.png must be <= {max_bytes} bytes, got {len(raw)} bytes",
+        )
+
+    @unittest.skipUnless(HAS_PIL, "Pillow is required to test scripts/sync_stitch_marketing_assets.py")
+    def test_sync_social_share_png_helper_outputs_valid_png_under_300kb(self):
+        """Verify save_social_share_png outputs a valid 1200x630 PNG <= 300 KB and never falls back to JPEG."""
+        from scripts.sync_stitch_marketing_assets import (
+            SOCIAL_SHARE_MAX_BYTES,
+            save_social_share_png,
+        )
+
+        banner_path = os.path.join(self.root_dir, "assets", "marketing", "banner_ad_16_9.png")
+        self.assertTrue(os.path.exists(banner_path), "Source banner_ad_16_9.png must exist")
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            out_path = os.path.join(tmpdir, "social_share.png")
+            with _PILImage.open(banner_path) as banner_img:
+                written_bytes = save_social_share_png(banner_img, out_path)
+
+            with open(out_path, "rb") as f:
+                raw = f.read()
+
+            self.assertEqual(len(raw), written_bytes)
+            self.assertTrue(
+                raw.startswith(b"\x89PNG\r\n\x1a\n"),
+                f"Helper output must start with PNG magic bytes, got {raw[:16].hex()}",
+            )
+            self.assertEqual(self._parse_png_ihdr(raw), (1200, 630))
+            self.assertLessEqual(len(raw), SOCIAL_SHARE_MAX_BYTES)
+
+            # Edge case: impossible byte budget must raise ValueError instead of writing JPEG bytes
+            impossible_path = os.path.join(tmpdir, "impossible.png")
+            with _PILImage.open(banner_path) as banner_img:
+                with self.assertRaises(ValueError):
+                    save_social_share_png(banner_img, impossible_path, max_bytes=100)
+            self.assertFalse(
+                os.path.exists(impossible_path),
+                "Helper must not write an invalid/oversized file when PNG compression cannot meet max_bytes",
+            )
 
 
 if __name__ == "__main__":

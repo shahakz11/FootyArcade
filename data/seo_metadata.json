@@ -1098,5 +1098,115 @@
         ]
       }
     }
+  },
+  "teammates": {
+    "en": {
+      "title": "Football Teammates Portrait Quiz - Teammates | Playmaker",
+      "description": "Play our daily 10-round football teammate portrait quiz. Identify 10 career teammates of today's star from their photos and shared clubs on Playmaker.",
+      "og_title": "Football Teammates Portrait Quiz - Teammates | Playmaker",
+      "og_description": "Play our daily 10-round football teammate portrait quiz. Identify 10 career teammates of today's star from their photos and shared clubs on Playmaker.",
+      "og_url": "https://playmaker.best/games/teammates.html",
+      "og_locale": "en_US",
+      "og_locale_alternate": "es_ES",
+      "og_image_alt": "Playmaker - Football Teammates Portrait Quiz (Teammates)",
+      "twitter_title": "Football Teammates Portrait Quiz - Teammates | Playmaker",
+      "twitter_description": "Play our daily 10-round football teammate portrait quiz. Identify 10 career teammates of today's star from their photos and shared clubs on Playmaker.",
+      "twitter_image": "https://playmaker.best/assets/social_share.png",
+      "jsonld": {
+        "video_game_name": "Football Teammates Portrait Quiz - Teammates",
+        "video_game_description": "Play our daily 10-round football teammate portrait quiz. Identify 10 career teammates of today's star from their photos and shared clubs on Playmaker.",
+        "genre": [
+          "Trivia",
+          "Sports"
+        ],
+        "breadcrumb_home": "Home",
+        "breadcrumb_home_url": "https://playmaker.best/",
+        "breadcrumb_game": "Teammates",
+        "howto_name": "How to Play Teammates",
+        "howto_description": "Step-by-step instructions for playing Teammates on Playmaker.",
+        "howto_steps": [
+          {
+            "name": "Check Today's Featured Star",
+            "text": "Review the featured footballer in the header and prepare for 10 rounds ordered from highest to lowest peak market value."
+          },
+          {
+            "name": "Identify the Teammate Portrait",
+            "text": "Look at the teammate's portrait and use autocomplete to guess their name, or skip the round if you're stumped."
+          },
+          {
+            "name": "Reveal Shared Club Hints",
+            "text": "Use the Hint button to reveal the shared club(s), matches played together, and position before submitting your guess."
+          }
+        ],
+        "faqs": [
+          {
+            "question": "What is Teammates?",
+            "answer": "Teammates is a daily 10-round football portrait quiz by Playmaker where you identify 10 career teammates of a featured star player."
+          },
+          {
+            "question": "How are the 10 rounds ordered in Teammates?",
+            "answer": "Rounds progress from Round 1 (highest peak market value teammate, easiest) to Round 10 (lowest peak market value teammate, hardest)."
+          },
+          {
+            "question": "Where are Teammates portraits and co-appearances sourced from?",
+            "answer": "Player portraits, peak market values, and competitive co-appearances are sourced from Transfermarkt records."
+          }
+        ]
+      }
+    },
+    "es": {
+      "title": "Quiz Diario de Retratos de Compañeros - Compañeros | Playmaker",
+      "description": "Juega gratis al quiz diario de 10 rondas de retratos. Identifica a 10 compañeros de la estrella de hoy por sus fotos y clubes compartidos en Playmaker.",
+      "og_title": "Quiz Diario de Retratos de Compañeros - Compañeros | Playmaker",
+      "og_description": "Juega gratis al quiz diario de 10 rondas de retratos. Identifica a 10 compañeros de la estrella de hoy por sus fotos y clubes compartidos en Playmaker.",
+      "og_url": "https://playmaker.best/es/games/teammates.html",
+      "og_locale": "es_ES",
+      "og_locale_alternate": "en_US",
+      "og_image_alt": "Playmaker - Quiz Diario de Compañeros (Compañeros)",
+      "twitter_title": "Quiz Diario de Retratos de Compañeros - Compañeros | Playmaker",
+      "twitter_description": "Juega gratis al quiz diario de 10 rondas de retratos. Identifica a 10 compañeros de la estrella de hoy por sus fotos y clubes compartidos en Playmaker.",
+      "twitter_image": "https://playmaker.best/assets/social_share.png",
+      "jsonld": {
+        "video_game_name": "Quiz Diario de Retratos de Compañeros - Compañeros",
+        "video_game_description": "Juega gratis al quiz diario de 10 rondas de retratos. Identifica a 10 compañeros de la estrella de hoy por sus fotos y clubes compartidos en Playmaker.",
+        "genre": [
+          "Trivia",
+          "Deportes"
+        ],
+        "breadcrumb_home": "Inicio",
+        "breadcrumb_home_url": "https://playmaker.best/es/",
+        "breadcrumb_game": "Compañeros",
+        "howto_name": "Cómo jugar a Compañeros",
+        "howto_description": "Instrucciones paso a paso para jugar a Compañeros en Playmaker.",
+        "howto_steps": [
+          {
+            "name": "Observa a la estrella del día",
+            "text": "Revisa al futbolista destacado en la cabecera y prepárate para 10 rondas ordenadas de mayor a menor valor de mercado máximo."
+          },
+          {
+            "name": "Identifica el retrato del compañero",
+            "text": "Mira la foto del compañero y usa el buscador con autocompletado para adivinar su nombre, o salta la ronda si no lo conoces."
+          },
+          {
+            "name": "Revela pistas de clubes compartidos",
+            "text": "Usa el botón de pista para ver los clubes en común, partidos jugados juntos y posición antes de enviar tu respuesta."
+          }
+        ],
+        "faqs": [
+          {
+            "question": "¿Qué es Compañeros?",
+            "answer": "Compañeros es un quiz diario de 10 rondas de Playmaker donde identificas a 10 compañeros de carrera de un futbolista estrella."
+          },
+          {
+            "question": "¿Cómo se ordenan las 10 rondas en Compañeros?",
+            "answer": "Las rondas van desde la Ronda 1 (compañero con mayor valor de mercado máximo, más fácil) hasta la Ronda 10 (menor valor máximo, más difícil)."
+          },
+          {
+            "question": "¿De dónde proceden las fotos y partidos juntos?",
+            "answer": "Los retratos de jugadores, valores de mercado y partidos competitivos juntos proceden de registros de Transfermarkt."
+          }
+        ]
+      }
+    }
   }
 }

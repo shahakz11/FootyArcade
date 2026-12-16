@@ -36,6 +36,7 @@ ALL_TEN_MODES = [
     "this_and_that",
     "anyone_but",
     "linem_up",
+    "teammates",
 ]
 
 

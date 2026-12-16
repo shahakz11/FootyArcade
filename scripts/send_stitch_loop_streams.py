@@ -1,0 +1,358 @@
+#!/usr/bin/env python3
+"""Collect Football project data streams and send them to Stitch Loop."""
+
+import argparse
+import csv
+import glob
+import json
+import os
+import subprocess
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def count_csv_rows(path: Path) -> int:
+    if not path.exists():
+        return 0
+    with path.open("r", encoding="utf-8", errors="ignore") as f:
+        return max(0, sum(1 for _ in csv.reader(f)) - 1)
+
+
+def collect_puzzle_schedule_health() -> dict:
+    ledger_path = ROOT / "data" / "puzzle_schedule_ledger.json"
+    ledger_summary = {"exists": ledger_path.exists()}
+    if ledger_path.exists():
+        try:
+            data = json.loads(ledger_path.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                ledger_summary["keys"] = list(data.keys())[:20]
+                ledger_summary["entry_count"] = len(data)
+            elif isinstance(data, list):
+                ledger_summary["entry_count"] = len(data)
+        except Exception as e:
+            ledger_summary["error"] = str(e)
+
+    daily_csvs = {}
+    for p in sorted(ROOT.glob("daily_*.csv")):
+        daily_csvs[p.name] = {
+            "rows": count_csv_rows(p),
+            "modified_utc": datetime.fromtimestamp(
+                p.stat().st_mtime, tz=timezone.utc
+            ).isoformat(),
+        }
+
+    return {
+        "dataSource": "football-puzzle-schedule-health",
+        "description": "Daily football puzzle CSV row counts, modification timestamps, and schedule ledger summary.",
+        "annotations": {"project": "football", "stream": "puzzle_schedule_health"},
+        "data": {
+            "collected_at_utc": datetime.now(timezone.utc).isoformat(),
+            "ledger": ledger_summary,
+            "daily_csvs": daily_csvs,
+        },
+    }
+
+
+def collect_games_and_reports() -> dict:
+    games_json = ROOT / "games.json"
+    games_summary = {"exists": games_json.exists()}
+    if games_json.exists():
+        try:
+            data = json.loads(games_json.read_text(encoding="utf-8"))
+            if isinstance(data, list):
+                games_summary["count"] = len(data)
+            elif isinstance(data, dict):
+                games_summary["keys"] = list(data.keys())[:30]
+                games_summary["count"] = len(data)
+        except Exception as e:
+            games_summary["error"] = str(e)
+
+    reports_dir = ROOT / "reports"
+    report_files = []
+    if reports_dir.exists():
+        for p in sorted(reports_dir.iterdir()):
+            if p.is_file():
+                report_files.append(
+                    {
+                        "name": p.name,
+                        "size_bytes": p.stat().st_size,
+                        "modified_utc": datetime.fromtimestamp(
+                            p.stat().st_mtime, tz=timezone.utc
+                        ).isoformat(),
+                    }
+                )
+
+    return {
+        "dataSource": "football-games-and-reports",
+        "description": "Football games.json catalog summary and reports directory inventory.",
+        "annotations": {"project": "football", "stream": "games_and_reports"},
+        "data": {
+            "collected_at_utc": datetime.now(timezone.utc).isoformat(),
+            "games_json": games_summary,
+            "reports": report_files[:50],
+        },
+    }
+
+
+def collect_shorts_and_outreach() -> dict:
+    shorts_dir = ROOT / "output_shorts"
+    shorts_count = 0
+    latest_shorts = []
+    if shorts_dir.exists():
+        files = [p for p in shorts_dir.rglob("*") if p.is_file()]
+        shorts_count = len(files)
+        files.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+        latest_shorts = [
+            {
+                "name": p.name,
+                "size_bytes": p.stat().st_size,
+                "modified_utc": datetime.fromtimestamp(
+                    p.stat().st_mtime, tz=timezone.utc
+                ).isoformat(),
+            }
+            for p in files[:10]
+        ]
+
+    en_leads = ROOT / "outreach_english_leads.csv"
+    es_leads = ROOT / "outreach_spanish_leads.csv"
+
+    return {
+        "dataSource": "football-shorts-and-outreach",
+        "description": "Output shorts video count/latest files and English/Spanish outreach lead counts.",
+        "annotations": {"project": "football", "stream": "shorts_and_outreach"},
+        "data": {
+            "collected_at_utc": datetime.now(timezone.utc).isoformat(),
+            "output_shorts_count": shorts_count,
+            "latest_shorts": latest_shorts,
+            "outreach_leads": {
+                "english_rows": count_csv_rows(en_leads),
+                "spanish_rows": count_csv_rows(es_leads),
+            },
+        },
+    }
+
+
+def collect_backend_status() -> dict:
+    return {
+        "dataSource": "football-backend-config-snapshot",
+        "description": "Snapshot of Firebase, Supabase, and Google Apps Script configuration presence in the Football repo.",
+        "annotations": {"project": "football", "stream": "backend_config"},
+        "data": {
+            "collected_at_utc": datetime.now(timezone.utc).isoformat(),
+            "firebase_configured": (ROOT / "firebase.json").exists(),
+            "firebaserc_configured": (ROOT / ".firebaserc").exists(),
+            "supabase_dir_exists": (ROOT / "supabase").exists(),
+            "gas_dir_exists": (ROOT / "gas").exists(),
+        },
+    }
+
+
+def collect_social_media_performance() -> dict:
+    """Collect YouTube, Instagram, and TikTok content & performance from local caches and ledgers."""
+    private_dir = ROOT / "private"
+    yt_cache_path = private_dir / "youtube_videos_cache.json"
+    ig_cache_path = private_dir / "instagram_videos_cache.json"
+    ig_ledger_path = private_dir / "instagram_ledger.json"
+    tt_ledger_path = private_dir / "tiktok_ledger.json"
+
+    yt_summary = {"exists": yt_cache_path.exists()}
+    if yt_cache_path.exists():
+        try:
+            yt_data = json.loads(yt_cache_path.read_text(encoding="utf-8"))
+            videos = yt_data if isinstance(yt_data, list) else yt_data.get("items", yt_data.get("videos", []))
+            if isinstance(videos, list):
+                yt_summary["cached_video_count"] = len(videos)
+                yt_summary["recent_titles"] = [
+                    v.get("title") or v.get("snippet", {}).get("title")
+                    for v in videos[:5]
+                    if isinstance(v, dict)
+                ]
+        except Exception as e:
+            yt_summary["error"] = str(e)
+
+    ig_summary = {"exists": ig_cache_path.exists()}
+    if ig_cache_path.exists():
+        try:
+            ig_data = json.loads(ig_cache_path.read_text(encoding="utf-8"))
+            media = ig_data if isinstance(ig_data, list) else ig_data.get("data", ig_data.get("media", []))
+            if isinstance(media, list):
+                ig_summary["cached_media_count"] = len(media)
+                ig_summary["recent_captions"] = [
+                    (m.get("caption") or "")[:80]
+                    for m in media[:5]
+                    if isinstance(m, dict)
+                ]
+        except Exception as e:
+            ig_summary["error"] = str(e)
+
+    if ig_ledger_path.exists():
+        try:
+            ig_ledger = json.loads(ig_ledger_path.read_text(encoding="utf-8"))
+            ig_summary["ledger_entries"] = len(ig_ledger) if isinstance(ig_ledger, (list, dict)) else 0
+        except Exception:
+            pass
+
+    tt_summary = {"exists": tt_ledger_path.exists()}
+    if tt_ledger_path.exists():
+        try:
+            tt_ledger = json.loads(tt_ledger_path.read_text(encoding="utf-8"))
+            tt_summary["ledger_entries"] = len(tt_ledger) if isinstance(tt_ledger, (list, dict)) else 0
+        except Exception:
+            pass
+
+    return {
+        "dataSource": "football-social-media-performance",
+        "description": "YouTube, Instagram, and TikTok cached content counts, recent titles/captions, and upload ledger summaries.",
+        "annotations": {"project": "football", "stream": "social_media_performance"},
+        "data": {
+            "collected_at_utc": datetime.now(timezone.utc).isoformat(),
+            "youtube": yt_summary,
+            "instagram": ig_summary,
+            "tiktok": tt_summary,
+        },
+    }
+
+
+def collect_gsc_and_ga4_performance() -> dict:
+    """Collect Google Search Console (last 28 days) and GA4 configuration/analytics summary."""
+    gsc_summary = {"available": False}
+    sa_candidates = [
+        Path.home() / ".config" / "gcloud" / "footyarcade-gsc-sa.json",
+        ROOT / "private" / "footyarcade-gsc-sa.json",
+    ]
+    sa_path = next((p for p in sa_candidates if p.exists()), None)
+
+    if sa_path:
+        try:
+            from datetime import timedelta
+            from google.oauth2 import service_account
+            from googleapiclient.discovery import build
+
+            creds = service_account.Credentials.from_service_account_file(
+                str(sa_path),
+                scopes=["https://www.googleapis.com/auth/webmasters.readonly"],
+            )
+            service = build("searchconsole", "v1", credentials=creds)
+            sites = service.sites().list().execute().get("siteEntry", [])
+            site_url = sites[0]["siteUrl"] if sites else "sc-domain:playmaker.best"
+
+            end_date = datetime.now(timezone.utc).date()
+            start_date = end_date - timedelta(days=28)
+
+            resp = (
+                service.searchanalytics()
+                .query(
+                    siteUrl=site_url,
+                    body={
+                        "startDate": start_date.isoformat(),
+                        "endDate": end_date.isoformat(),
+                        "dimensions": ["query"],
+                        "rowLimit": 10,
+                    },
+                )
+                .execute()
+            )
+            rows = resp.get("rows", [])
+            total_clicks = sum(r.get("clicks", 0) for r in rows)
+            total_impressions = sum(r.get("impressions", 0) for r in rows)
+
+            gsc_summary = {
+                "available": True,
+                "site_url": site_url,
+                "period": f"{start_date.isoformat()} to {end_date.isoformat()}",
+                "top_queries_clicks": total_clicks,
+                "top_queries_impressions": total_impressions,
+                "top_queries": [
+                    {
+                        "query": r["keys"][0],
+                        "clicks": r.get("clicks", 0),
+                        "impressions": r.get("impressions", 0),
+                        "ctr": round(r.get("ctr", 0), 4),
+                        "position": round(r.get("position", 0), 2),
+                    }
+                    for r in rows
+                ],
+            }
+        except Exception as e:
+            gsc_summary["error"] = str(e)
+
+    ga4_summary = {
+        "configured_via_env": bool(os.getenv("GA4_PROPERTY_ID")),
+        "property_id": os.getenv("GA4_PROPERTY_ID", "unset"),
+    }
+
+    return {
+        "dataSource": "football-gsc-ga4-performance",
+        "description": "Google Search Console 28-day search analytics (clicks, impressions, top queries) and GA4 property status.",
+        "annotations": {"project": "football", "stream": "gsc_ga4_performance"},
+        "data": {
+            "collected_at_utc": datetime.now(timezone.utc).isoformat(),
+            "gsc": gsc_summary,
+            "ga4": ga4_summary,
+        },
+    }
+
+
+def run_stitch_create(payload: dict, dry_run: bool = False) -> tuple[int, str]:
+    cmd = ["stitch", "create", "context", "--json", json.dumps(payload)]
+    if dry_run:
+        cmd.append("--dry-run")
+    proc = subprocess.run(cmd, capture_output=True, text=True, cwd=str(ROOT))
+    output = (proc.stdout or "") + (proc.stderr or "")
+    return proc.returncode, output.strip()
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Send Football project data streams to Stitch Loop."
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Validate payloads with stitch create context --dry-run without sending live data.",
+    )
+    parser.add_argument(
+        "--check-schema",
+        action="store_true",
+        help="Print stitch create context --schema before running.",
+    )
+    args = parser.parse_args()
+
+    if args.check_schema:
+        schema_proc = subprocess.run(
+            ["stitch", "create", "context", "--schema"],
+            capture_output=True,
+            text=True,
+            cwd=str(ROOT),
+        )
+        print("=== stitch create context --schema ===")
+        print(schema_proc.stdout or schema_proc.stderr)
+
+    streams = [
+        collect_puzzle_schedule_health(),
+        collect_games_and_reports(),
+        collect_shorts_and_outreach(),
+        collect_backend_status(),
+        collect_social_media_performance(),
+        collect_gsc_and_ga4_performance(),
+    ]
+
+    exit_code = 0
+    for payload in streams:
+        ds = payload["dataSource"]
+        rc, out = run_stitch_create(payload, dry_run=args.dry_run)
+        status = "OK" if rc == 0 else f"FAILED (rc={rc})"
+        print(f"[{status}] {ds}")
+        if out:
+            print(f"  {out}")
+        if rc != 0:
+            exit_code = rc
+
+    return exit_code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

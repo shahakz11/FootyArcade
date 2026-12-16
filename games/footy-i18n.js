@@ -49,6 +49,7 @@
             game_this_and_that: 'This & That',
             game_anyone_but: 'Anyone But',
             game_linem_up: "Lin'em Up",
+            game_teammates: 'Teammates',
 
             // More Daily Challenges suggestions
             more_daily_challenges: 'MORE DAILY CHALLENGES',
@@ -62,6 +63,7 @@
             tagline_this_and_that: 'Name footballers who match BOTH statements',
             tagline_anyone_but: 'Inverse trivia: guess anyone except the star',
             tagline_linem_up: 'Guess the missing starters from historic matches',
+            tagline_teammates: 'Name 10 teammates of today\'s star from photos',
             badge_new: 'NEW ✨',
             badge_solved: 'SOLVED ✅',
             badge_partial: 'PARTIAL ⚡',
@@ -153,6 +155,26 @@
             share_passport_loss: '⛔ VISA DENIED · {score}/4 Stamps Unlocked',
             share_played_with_solved: '✨ SOLVED IN {score}/5 CLUES! · ❤️ {lives} left',
             share_played_with_lost: '❌ Mystery Player Missed · 💔 Out of lives',
+            share_teammates_score: '📸 TEAMMATES · {score}/10 named for {player}',
+
+            // Teammates Game
+            teammates_title: 'TEAMMATES',
+            teammates_subtitle: 'Name 10 Teammates of Today\'s Star',
+            teammates_desc: 'Identify 10 teammates of today\'s featured player from their portrait, ordered from highest to lowest peak market value.',
+            teammates_who_is: 'Who is this teammate?',
+            teammates_round_of: 'Round {round}/10',
+            teammates_peak_value: 'Peak: €{val}M',
+            teammates_hint_btn: 'Hint: Shared Clubs',
+            teammates_shared_clubs: 'Shared Club(s)',
+            teammates_matches_together: '{count} matches together',
+            teammates_name_btn: 'SUBMIT',
+            teammates_skip_btn: 'SKIP',
+            teammates_guessed_badge: 'Guessed',
+            teammates_skipped_badge: 'Skipped',
+            teammates_breakdown_title: 'ROUND BREAKDOWN',
+            teammates_wrong_guess: 'Not {name} — try again or use a hint!',
+            teammates_skipped_toast: 'Skipped — it was {name}',
+            teammates_correct_toast: 'Correct! It is {name} ⚽',
 
             // Cookie Consent & Privacy
             cookie_consent_title: 'COOKIE PREFERENCES',
@@ -290,6 +312,7 @@
             game_this_and_that: 'Esto y Aquello',
             game_anyone_but: 'Cualquiera Menos',
             game_linem_up: "Lin'em Up",
+            game_teammates: 'Compañeros',
 
             // More Daily Challenges suggestions
             more_daily_challenges: 'MÁS DESAFÍOS DIARIOS',
@@ -303,6 +326,7 @@
             tagline_this_and_that: 'Nombra futbolistas que cumplen AMBAS condiciones',
             tagline_anyone_but: 'Trivia inversa: adivina a todos excepto a la estrella',
             tagline_linem_up: 'Adivina los titulares faltantes de partidos históricos',
+            tagline_teammates: 'Nombra a 10 compañeros de la estrella de hoy por su foto',
             badge_new: 'NUEVO ✨',
             badge_solved: 'RESUELTO ✅',
             badge_partial: 'PARCIAL ⚡',
@@ -394,6 +418,26 @@
             share_passport_loss: '⛔ VISA DENEGADA · {score}/4 Sellos Desbloqueados',
             share_played_with_solved: '✨ ¡RESUELTO EN {score}/5 PISTAS! · ❤️ {lives} vidas',
             share_played_with_lost: '❌ Jugador Misterioso no adivinado · 💔 Sin vidas',
+            share_teammates_score: '📸 COMPAÑEROS · {score}/10 acertados de {player}',
+
+            // Teammates Game
+            teammates_title: 'COMPAÑEROS',
+            teammates_subtitle: 'Nombra a 10 Compañeros de la Estrella',
+            teammates_desc: 'Identifica a 10 compañeros del jugador destacado de hoy por su retrato, ordenados de mayor a menor valor de mercado.',
+            teammates_who_is: '¿Quién es este compañero?',
+            teammates_round_of: 'Ronda {round}/10',
+            teammates_peak_value: 'Máx: €{val}M',
+            teammates_hint_btn: 'Pista: Clubes en Común',
+            teammates_shared_clubs: 'Club(es) en Común',
+            teammates_matches_together: '{count} partidos juntos',
+            teammates_name_btn: 'ENVIAR',
+            teammates_skip_btn: 'SALTAR',
+            teammates_guessed_badge: 'Acertado',
+            teammates_skipped_badge: 'Saltado',
+            teammates_breakdown_title: 'RESUMEN POR RONDA',
+            teammates_wrong_guess: 'No es {name} — ¡intenta de nuevo o usa una pista!',
+            teammates_skipped_toast: 'Saltado — era {name}',
+            teammates_correct_toast: '¡Correcto! Es {name} ⚽',
 
             // Cookie Consent & Privacy
             cookie_consent_title: 'PREFERENCIAS DE COOKIES',
