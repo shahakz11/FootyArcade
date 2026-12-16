@@ -3,16 +3,20 @@ test_icon_accessibility.py — Decorative Icon aria-hidden & Icon-Only Button Gu
 ==================================================================================
 Validates that:
 1. Every `.material-symbols-outlined` element across all static HTML pages,
-   all 10 game templates, `games/footy-ui.js`, `games/footy-lobby.js`, and all
+   all 11 game templates, `games/footy-ui.js`, `games/footy-lobby.js`, and all
    compiled English/Spanish game pages sets `aria-hidden="true"`.
-2. `FootyModal` in `games/footy-ui.js` sets `iconEl.setAttribute('aria-hidden', 'true')`
+2. Every inline `<svg>` inside a labeled `<a>` or `<button>` across all static
+   HTML pages, all 11 game templates, shared JS, and all compiled English/Spanish
+   game pages sets `aria-hidden="true"`.
+3. `FootyModal` in `games/footy-ui.js` sets `iconEl.setAttribute('aria-hidden', 'true')`
    when dynamically updating `#modal-icon` across win, partial, and loss states.
-3. Every icon-only `<button>` (and icon-only `<a>`) across all source files and
+4. Every icon-only `<button>` (and icon-only `<a>`) across all source files and
    compiled pages exposes a non-empty `aria-label` (or `aria-labelledby`).
-4. Required bilingual `aria-label` keys exist in both English and Spanish in
+5. Required bilingual `aria-label` keys exist in both English and Spanish in
    `games/footy-i18n.js`.
-5. Fixture tests confirm the validator fails when an icon omits `aria-hidden="true"`
-   or when an icon-only `<button>` omits `aria-label` or sets an empty `aria-label=""`.
+6. Fixture tests confirm the validators fail when a decorative icon or inline
+   `<svg>` inside a labeled control omits `aria-hidden="true"`, or when an
+   icon-only `<button>` omits `aria-label` or sets an empty `aria-label=""`.
 """
 
 import glob
@@ -27,9 +31,15 @@ ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 STATIC_HTML_FILES = [
     "index.html",
-    "es/index.html",
+    "about.html",
+    "contact.html",
     "privacy.html",
     "terms.html",
+    "es/index.html",
+    "es/about.html",
+    "es/contact.html",
+    "es/privacy.html",
+    "es/terms.html",
     "404.html",
     "marketing.html",
 ]
@@ -57,6 +67,9 @@ MATERIAL_ELEMENT_RE = re.compile(
     r"<(?P<tag>[a-zA-Z0-9]+)\b[^>]*material-symbols-outlined[^>]*>.*?</(?P=tag)>",
     re.DOTALL,
 )
+
+SVG_OPEN_TAG_RE = re.compile(r"<svg\b(?P<attrs>[^>]*)>", re.DOTALL | re.IGNORECASE)
+SVG_ELEMENT_RE = re.compile(r"<svg\b[^>]*>.*?</svg>", re.DOTALL | re.IGNORECASE)
 
 NON_EMPTY_ARIA_LABEL_RE = re.compile(
     r"\baria-(?:label|labelledby)\s*=\s*[\"']([^\"']+)[\"']",
@@ -122,6 +135,36 @@ def validate_icon_only_controls(content: str, label: str = "<fixture>") -> list[
     return errors
 
 
+def validate_decorative_svgs_in_controls(content: str, label: str = "<fixture>") -> list[str]:
+    """Return errors for any inline `<svg>` inside a labeled `<a>` or `<button>` missing `aria-hidden=\"true\"`."""
+    errors: list[str] = []
+    for match in INTERACTIVE_TAG_RE.finditer(content):
+        inner = match.group("inner")
+        svg_matches = list(SVG_OPEN_TAG_RE.finditer(inner))
+        if not svg_matches:
+            continue
+
+        attrs = match.group("attrs")
+        aria_match = NON_EMPTY_ARIA_LABEL_RE.search(attrs)
+        has_aria_label = bool(aria_match and aria_match.group(1).strip())
+
+        without_icons = MATERIAL_ELEMENT_RE.sub("", SVG_ELEMENT_RE.sub("", inner))
+        visible_text = re.sub(r"<[^>]+>", "", without_icons).strip()
+        if not has_aria_label and not visible_text:
+            continue
+
+        tag = match.group("tag").lower()
+        for svg_match in svg_matches:
+            svg_attrs = svg_match.group("attrs")
+            if not ARIA_HIDDEN_TRUE_RE.search(svg_attrs):
+                line = _line_number(content, match.start("inner") + svg_match.start())
+                snippet = " ".join(svg_match.group(0).split())
+                errors.append(
+                    f"{label}:L{line}: Inline <svg> inside labeled <{tag}> missing aria-hidden=\"true\": {snippet}"
+                )
+    return errors
+
+
 class TestIconAccessibility(unittest.TestCase):
 
     def test_all_source_files_hide_decorative_icons(self):
@@ -161,6 +204,47 @@ class TestIconAccessibility(unittest.TestCase):
             all_errors,
             [],
             "Unhidden Material Symbols icons found in compiled game pages:\n" + "\n".join(all_errors),
+        )
+
+    def test_all_source_files_hide_decorative_svgs_in_controls(self):
+        """Every inline `<svg>` inside a labeled `<a>` or `<button>` in source files must set aria-hidden=\"true\"."""
+        paths = (
+            [os.path.join(ROOT_DIR, rel) for rel in STATIC_HTML_FILES]
+            + sorted(glob.glob(os.path.join(ROOT_DIR, "templates", "*_template.html")))
+            + [os.path.join(ROOT_DIR, rel) for rel in JS_SOURCE_FILES]
+        )
+
+        all_errors: list[str] = []
+        for fpath in paths:
+            rel_path = os.path.relpath(fpath, ROOT_DIR)
+            with open(fpath, "r", encoding="utf-8") as fh:
+                all_errors.extend(validate_decorative_svgs_in_controls(fh.read(), label=rel_path))
+
+        self.assertEqual(
+            all_errors,
+            [],
+            "Unhidden decorative <svg> elements inside labeled controls found in source files:\n"
+            + "\n".join(all_errors),
+        )
+
+    def test_all_compiled_game_pages_hide_decorative_svgs_in_controls(self):
+        """Every compiled EN and ES game page must set aria-hidden=\"true\" on inline `<svg>` elements inside labeled controls."""
+        en_pages = sorted(glob.glob(os.path.join(ROOT_DIR, "games", "*.html")))
+        es_pages = sorted(glob.glob(os.path.join(ROOT_DIR, "es", "games", "*.html")))
+        self.assertGreaterEqual(len(en_pages), 10, "Expected compiled EN game pages")
+        self.assertGreaterEqual(len(es_pages), 10, "Expected compiled ES game pages")
+
+        all_errors: list[str] = []
+        for fpath in en_pages + es_pages:
+            rel_path = os.path.relpath(fpath, ROOT_DIR)
+            with open(fpath, "r", encoding="utf-8") as fh:
+                all_errors.extend(validate_decorative_svgs_in_controls(fh.read(), label=rel_path))
+
+        self.assertEqual(
+            all_errors,
+            [],
+            "Unhidden decorative <svg> elements inside labeled controls found in compiled game pages:\n"
+            + "\n".join(all_errors),
         )
 
     def test_footy_modal_sets_aria_hidden_on_dynamic_icon(self):
@@ -251,6 +335,43 @@ class TestIconAccessibility(unittest.TestCase):
         errors_empty = validate_icon_only_controls(fixture_empty, label="fixture_empty_aria")
         self.assertEqual(len(errors_missing), 1, f"Expected 1 error, got: {errors_missing}")
         self.assertEqual(len(errors_empty), 1, f"Expected 1 error, got: {errors_empty}")
+
+    def test_fixture_fails_when_inline_svg_in_labeled_control_omits_aria_hidden(self):
+        """Negative test: an inline <svg> inside a labeled <a> or <button> omitting aria-hidden=\"true\" must fail."""
+        fixture_unhidden_link = (
+            '<a href="https://www.instagram.com/playmaker.best1" aria-label="Playmaker on Instagram">'
+            '<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M0 0h24v24H0z"/></svg>'
+            '</a>'
+        )
+        fixture_unhidden_button = (
+            '<button aria-label="Share">'
+            '<svg class="w-4 h-4" viewBox="0 0 24 24"><path d="M0 0h24v24H0z"/></svg>'
+            '</button>'
+        )
+        fixture_unhidden_text_link = (
+            '<a href="https://www.youtube.com/@best.playmaker">'
+            '<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M0 0h24v24H0z"/></svg>'
+            '<span>YouTube</span>'
+            '</a>'
+        )
+        fixture_hidden_link = (
+            '<a href="https://www.instagram.com/playmaker.best1" aria-label="Playmaker on Instagram">'
+            '<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M0 0h24v24H0z"/></svg>'
+            '</a>'
+        )
+
+        errors_link = validate_decorative_svgs_in_controls(fixture_unhidden_link, label="fixture_svg_link")
+        errors_button = validate_decorative_svgs_in_controls(fixture_unhidden_button, label="fixture_svg_button")
+        errors_text_link = validate_decorative_svgs_in_controls(fixture_unhidden_text_link, label="fixture_svg_text_link")
+        errors_hidden = validate_decorative_svgs_in_controls(fixture_hidden_link, label="fixture_svg_hidden")
+
+        self.assertEqual(len(errors_link), 1, f"Expected 1 error, got: {errors_link}")
+        self.assertIn('aria-hidden="true"', errors_link[0])
+        self.assertEqual(len(errors_button), 1, f"Expected 1 error, got: {errors_button}")
+        self.assertIn('aria-hidden="true"', errors_button[0])
+        self.assertEqual(len(errors_text_link), 1, f"Expected 1 error, got: {errors_text_link}")
+        self.assertIn('aria-hidden="true"', errors_text_link[0])
+        self.assertEqual(errors_hidden, [], f"Expected 0 errors for hidden SVG, got: {errors_hidden}")
 
 
 if __name__ == "__main__":
