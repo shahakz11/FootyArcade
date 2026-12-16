@@ -2,7 +2,7 @@
   {
     "id": "top_transfers",
     "name": "Top Transfers",
-    "description": "Guess the top record signings for a specific club and nationality before your lives run out.",
+    "description": "Guess the top 10 record football and soccer signings for a specific club or nationality before your lives run out.",
     "link": "games/top_transfers.html",
     "icon": "payments",
     "accentHex": "#00f0ff",
@@ -14,7 +14,7 @@
     "storageKey": "footy_v2_top_transfers",
     "note": "Transfer data updated to June 2026. Does not include loan moves.",
     "name_es": "Top Fichajes",
-    "title_es": "Top Fichajes - Quiz Diario de Fichajes de Fútbol | Playmaker",
+    "title_es": "Quiz de Fichajes de Fútbol - Top Fichajes | Playmaker",
     "description_es": "Adivina los fichajes récord para un club o nacionalidad antes de quedarte sin vidas.",
     "link_es": "es/games/top_transfers.html",
     "note_es": "Datos de transferencias actualizados a junio de 2026. No incluye cesiones.",
@@ -22,7 +22,7 @@
     "freshnessDate_es": "junio de 2026",
     "dataSource": "Transfermarkt",
     "dataSource_es": "Transfermarkt",
-    "geoSummary": "Name the top 10 all-time record transfer signings for a featured club or nationality.",
+    "geoSummary": "Daily football and soccer transfer quiz: name the top 10 all-time record signings for a featured club or nationality.",
     "geoSummary_es": "Adivina los 10 fichajes récord históricos de un club o nacionalidad destacada.",
     "difficultyFormat": "Top 10 transfer fee leaderboard with fee and year hints",
     "difficultyFormat_es": "Top 10 histórico de fichajes con pistas de coste y año",
@@ -57,7 +57,7 @@
     "faqs": [
       {
         "question": "What is Top Transfers?",
-        "answer": "Top Transfers is a free daily football quiz by Playmaker where players guess the top 10 all-time record transfer signings for a specific club or nationality."
+        "answer": "Top Transfers is a free daily football and soccer transfer quiz by Playmaker where players guess the top 10 all-time record signings for a featured club or nationality."
       },
       {
         "question": "How many lives do I get in Top Transfers?",
@@ -82,7 +82,7 @@
         "answer": "Todos los importes y registros oficiales de fichajes sin cesiones provienen de Transfermarkt y están actualizados a junio de 2026."
       }
     ],
-    "articleBody": "Top Transfers is a daily football transfer leaderboard quiz by Playmaker where fans guess the top 10 all-time record signings for a featured club or nationality. Each daily challenge presents ten hidden leaderboard slots ordered from the most expensive signing down to the tenth largest fee. Players enter footballer names to fill the board before running out of 5 lives. Correct answers lock in with their verified Transfermarkt fee in Euros, buying club, selling club, and signing year, excluding loan moves. Hints reveal transfer fees or signing years for locked rows, and fresh puzzles reset daily at 00:00 UTC with a 7-day archive.",
+    "articleBody": "Top Transfers is a daily football and soccer transfer quiz by Playmaker where fans guess the top 10 all-time record signings for a featured club or nationality. Like a transfer market Wordle, each daily challenge presents ten hidden leaderboard slots ordered from the most expensive signing down to the tenth largest fee. Players enter footballer names to fill the board before running out of 5 lives. Correct answers lock in with their verified Transfermarkt fee in Euros, buying club, selling club, and signing year, excluding loan moves. Hints reveal transfer fees or signing years, and fresh puzzles reset daily at 00:00 UTC.",
     "articleBody_es": "Top Fichajes es un quiz diario de traspasos de fútbol de Playmaker. Adivina los 10 fichajes récord históricos de un club o una nacionalidad destacada. Cada reto diario presenta diez casillas ocultas ordenadas desde el traspaso más caro hasta el décimo mayor importe. Introduce nombres de futbolistas para completar la tabla antes de perder tus 5 vidas. Cada acierto muestra el coste verificado en Transfermarkt en euros, el club comprador, el club vendedor y el año del fichaje, sin incluir cesiones. Las pistas revelan importes o años y los retos se renuevan diariamente a las 00:00 UTC.",
     "databaseCoverage": "Verified senior club transfers sourced from Transfermarkt, updated to June 2026. Loan moves are excluded.",
     "databaseCoverage_es": "Fichajes oficiales de clubes sénior verificados en Transfermarkt, actualizados a junio de 2026. No incluye cesiones.",
@@ -94,7 +94,7 @@
   {
     "id": "transfer_destination",
     "name": "Transfer Destination",
-    "description": "Guess the career path of a star player step-by-step. Predict their previous clubs in reverse chronological order.",
+    "description": "Guess the football and soccer career path of a star player step-by-step in reverse chronological order.",
     "link": "games/transfer_destination.html",
     "icon": "alt_route",
     "accentHex": "#39ff14",
@@ -106,7 +106,7 @@
     "storageKey": "footy_v2_transfer_destination",
     "note": "Transfer data updated to June 2026. Includes official senior transfers, free transfers, and loans.",
     "name_es": "Destino de Fichaje",
-    "title_es": "Destino de Fichaje - Quiz Diario de Trayectorias | Playmaker",
+    "title_es": "Quiz de Trayectorias de Fútbol - Destino de Fichaje | Playmaker",
     "description_es": "Adivina la trayectoria de un futbolista paso a paso en orden cronológico inverso.",
     "link_es": "es/games/transfer_destination.html",
     "note_es": "Datos actualizados a junio de 2026. Incluye traspasos oficiales sénior, agentes libres y cesiones.",
@@ -114,7 +114,7 @@
     "freshnessDate_es": "junio de 2026",
     "dataSource": "Transfermarkt",
     "dataSource_es": "Transfermarkt",
-    "geoSummary": "Predict a star footballer's previous clubs step-by-step in reverse chronological order.",
+    "geoSummary": "Daily football and soccer career path quiz: predict a star player's previous clubs in reverse chronological order.",
     "geoSummary_es": "Adivina los clubes anteriores de una estrella del fútbol paso a paso en orden cronológico inverso.",
     "difficultyFormat": "Reverse chronological career timeline revealed step-by-step",
     "difficultyFormat_es": "Cronología inversa de traspasos revelada paso a paso",
@@ -149,7 +149,7 @@
     "faqs": [
       {
         "question": "What is Transfer Destination?",
-        "answer": "Transfer Destination is a daily football career puzzle by Playmaker where you trace a star player's previous clubs in reverse chronological order."
+        "answer": "Transfer Destination is a daily football and soccer career path quiz by Playmaker where you trace a star player's previous clubs in reverse chronological order."
       },
       {
         "question": "How many lives do I get in Transfer Destination?",
@@ -174,7 +174,7 @@
         "answer": "Destino de Fichaje utiliza registros de Transfermarkt actualizados a junio de 2026 e incluye traspasos oficiales sénior, agentes libres y cesiones."
       }
     ],
-    "articleBody": "Transfer Destination is a daily football career path quiz by Playmaker where players predict a star footballer's previous clubs in reverse chronological order. Each puzzle starts from the footballer's most recent club and challenges you to work backward through every qualifying career move until you reach where their journey began. You have 5 lives to complete the career timeline using transfer years and fee hints. Verified Transfermarkt records include official senior transfers, free transfers, and loans, giving you complete club histories across top leagues. Track your daily streak, share spoiler-free results, and replay the last 7 days with daily resets at 00:00 UTC.",
+    "articleBody": "Transfer Destination is a daily football and soccer career path quiz by Playmaker where players predict a star footballer's previous clubs in reverse chronological order. Inspired by daily Wordle puzzles, each challenge starts from the footballer's most recent club and asks you to work backward through every qualifying career move until you reach where their journey began. You have 5 lives to complete the career timeline using transfer years and fee hints. Verified Transfermarkt records include official senior transfers, free transfers, and loans across top leagues. Track your daily streak and replay the last 7 days with daily resets at 00:00 UTC.",
     "articleBody_es": "Destino de Fichaje es un quiz diario de trayectorias de fútbol de Playmaker donde adivinas los clubes anteriores de una estrella paso a paso en orden cronológico inverso. Cada reto comienza en el club más reciente del futbolista y te desafía a retroceder por cada movimiento válido hasta sus inicios. Dispones de 5 vidas para completar la línea temporal apoyándote en pistas de años e importes. Los registros verificados de Transfermarkt incluyen traspasos oficiales sénior, agentes libres y cesiones para reflejar historiales completos. Mantén tu racha diaria, comparte resultados sin spoilers y disfruta de 7 días de archivo con reinicio a las 00:00 UTC.",
     "databaseCoverage": "Verified official senior transfers, free transfers, and loans sourced from Transfermarkt, updated to June 2026.",
     "databaseCoverage_es": "Traspasos oficiales sénior, agentes libres y cesiones verificados en Transfermarkt, actualizados a junio de 2026.",
@@ -186,7 +186,7 @@
   {
     "id": "top_scorers",
     "name": "Top Scorers",
-    "description": "Guess the top 10 scorers across Europe's top five leagues, UEFA competitions, and post-2012 club-era leaderboards (2012/13–2025/26) before your lives run out.",
+    "description": "Guess the top 10 soccer scorers across Europe's top five leagues, UEFA competitions, and post-2012 club-era leaderboards (2012/13–2025/26) before your lives run out.",
     "link": "games/top_scorers.html",
     "icon": "sports_soccer",
     "accentHex": "#f59e0b",
@@ -198,7 +198,7 @@
     "storageKey": "footy_v2_top_scorers",
     "note": "Goals data updated to June 2026 (2012/13–2025/26 European league, UEFA, and club-era leaderboards).",
     "name_es": "Máximos Goleadores",
-    "title_es": "Máximos Goleadores - Quiz Diario de Goleadores | Playmaker",
+    "title_es": "Quiz de Máximos Goleadores - Trivia de Fútbol | Playmaker",
     "description_es": "Adivina los 10 máximos goleadores en las cinco grandes ligas europeas, competiciones UEFA y rankings de clubes desde 2012 (2012/13–2025/26).",
     "link_es": "es/games/top_scorers.html",
     "note_es": "Datos de goles actualizados a junio de 2026 (ligas europeas, torneos UEFA y rankings de clubes 2012/13–2025/26).",
@@ -206,7 +206,7 @@
     "freshnessDate_es": "junio de 2026",
     "dataSource": "Transfermarkt",
     "dataSource_es": "Transfermarkt",
-    "geoSummary": "Name the top 10 goalscorers across Europe's top five domestic leagues, UEFA competitions, and post-2012 club-era tables (2012/13 to 2025/26).",
+    "geoSummary": "Daily football and soccer top scorers quiz: name the top 10 goalscorers across Europe's top five domestic leagues, UEFA competitions, and post-2012 club-era tables (2012/13 to 2025/26).",
     "geoSummary_es": "Adivina los 10 máximos goleadores en las cinco grandes ligas europeas, competiciones UEFA y rankings de clubes desde 2012 (2012/13 a 2025/26).",
     "difficultyFormat": "Golden boot leaderboard with goal count and nationality hints",
     "difficultyFormat_es": "Tabla de máximos goleadores con pistas de goles y nacionalidad",
@@ -241,7 +241,7 @@
     "faqs": [
       {
         "question": "What is Top Scorers?",
-        "answer": "Top Scorers is a daily football trivia game by Playmaker where you name the top 10 goalscorers across Europe's top five domestic leagues, UEFA competitions, and post-2012 club-era leaderboards (2012/13 to 2025/26)."
+        "answer": "Top Scorers is a daily football and soccer top scorers quiz by Playmaker where you name the top 10 goalscorers across Europe's top five domestic leagues, UEFA competitions, and post-2012 club-era leaderboards (2012/13 to 2025/26)."
       },
       {
         "question": "How many lives do I get in Top Scorers?",
@@ -266,7 +266,7 @@
         "answer": "Todos los registros oficiales de goles y partidos sénior provienen de Transfermarkt y están actualizados a junio de 2026."
       }
     ],
-    "articleBody": "Top Scorers is a daily football goalscoring trivia game by Playmaker celebrating Europe's most prolific strikers and golden boot races. Each daily puzzle highlights a specific top 10 leaderboard from 2012/13 to 2025/26 across the Premier League, La Liga, Serie A, Bundesliga, Ligue 1, UEFA Champions League, UEFA Europa League, or post-2012 club-era scoring charts. Players name qualifying footballers to fill every position on the board before losing their 6 lives. Correct guesses reveal verified Transfermarkt goal totals, appearances, clubs, and nationalities, while optional hints help crack tougher slots. New puzzles reset daily at 00:00 UTC with a 7-day archive.",
+    "articleBody": "Top Scorers is a daily football and soccer top scorers quiz by Playmaker celebrating Europe's most prolific strikers and golden boot races. Built as a daily Wordle-style leaderboard challenge, each puzzle highlights a top 10 table from 2012/13 to 2025/26 across the Premier League, La Liga, Serie A, Bundesliga, Ligue 1, UEFA Champions League, UEFA Europa League, or post-2012 club-era scoring charts. Players name qualifying footballers to fill every slot before losing 6 lives. Correct guesses reveal verified Transfermarkt goal totals, appearances, clubs, and nationalities, while optional hints crack tougher slots. New puzzles reset daily at 00:00 UTC with a 7-day archive.",
     "articleBody_es": "Máximos Goleadores es un juego diario de trivia de fútbol de Playmaker dedicado a los artilleros más prolíficos en Europa. Cada reto diario presenta el top 10 de goleadores entre 2012/13 y 2025/26 en Premier League, La Liga, Serie A, Bundesliga, Ligue 1, UEFA Champions League, UEFA Europa League o rankings de clubes desde 2012. Debes nombrar a los futbolistas correctos para completar la tabla antes de perder tus 6 vidas. Cada acierto muestra los goles oficiales, partidos, clubes y nacionalidades verificados en Transfermarkt, con pistas opcionales para puestos difíciles. Los retos se renuevan a las 00:00 UTC con 7 días de archivo.",
     "databaseCoverage": "Verified top 10 goalscoring tables across Europe's top five leagues, UEFA Champions League, UEFA Europa League, and post-2012 club-era leaderboards (2012/13–2025/26), sourced from Transfermarkt and updated to June 2026.",
     "databaseCoverage_es": "Tablas oficiales del top 10 en las cinco grandes ligas europeas, Champions League, Europa League y rankings de clubes desde 2012 (2012/13–2025/26), verificadas en Transfermarkt hasta junio de 2026.",
@@ -278,7 +278,7 @@
   {
     "id": "club_connect",
     "name": "Club Connect",
-    "description": "5 players. 1 club signed them all. Guess the club before all players are revealed.",
+    "description": "5 players. 1 mystery soccer club signed them all. Guess the football club before all players are revealed.",
     "link": "games/club_connect.html",
     "icon": "hub",
     "accentHex": "#e879f9",
@@ -290,7 +290,7 @@
     "storageKey": "footy_v2_club_connect",
     "note": "Transfer data updated to June 2026. Players ordered from least to most expensive signing.",
     "name_es": "Conexión de Clubes",
-    "title_es": "Conexión de Clubes - Puzzle Diario de Fútbol | Playmaker",
+    "title_es": "Adivina el Club de Fútbol - Conexión de Clubes | Playmaker",
     "description_es": "5 jugadores. 1 club los fichó a todos. Adivina el club antes de revelar a todos los futbolistas.",
     "link_es": "es/games/club_connect.html",
     "note_es": "Datos de fichajes actualizados a junio de 2026. Jugadores ordenados por costo de traspaso.",
@@ -298,7 +298,7 @@
     "freshnessDate_es": "junio de 2026",
     "dataSource": "Transfermarkt",
     "dataSource_es": "Transfermarkt",
-    "geoSummary": "Identify the single mystery club that signed all 5 revealed footballers.",
+    "geoSummary": "Daily guess the soccer club quiz: identify the single mystery club that signed all 5 revealed footballers.",
     "geoSummary_es": "Descubre el único club misterioso que fichó a los 5 futbolistas revelados.",
     "difficultyFormat": "5 player cards revealed one-by-one from cheapest to most expensive signing",
     "difficultyFormat_es": "5 cartas reveladas una a una del fichaje más barato al más caro",
@@ -333,7 +333,7 @@
     "faqs": [
       {
         "question": "What is Club Connect?",
-        "answer": "Club Connect is a daily football puzzle by Playmaker where five footballers share one mystery buying club that signed them all."
+        "answer": "Club Connect is a daily guess the soccer club quiz by Playmaker where five footballers share one mystery buying club that signed them all."
       },
       {
         "question": "How many lives do I get in Club Connect?",
@@ -358,7 +358,7 @@
         "answer": "Los cinco fichajes se ordenan del traspaso más barato al más caro según datos de Transfermarkt actualizados a junio de 2026."
       }
     ],
-    "articleBody": "Club Connect is a daily football connection puzzle by Playmaker that challenges fans to deduce the single mystery club that signed five revealed footballers. Each daily puzzle displays five signing cards ordered from the cheapest transfer fee up to the marquee record signing. One player is revealed immediately as your starting clue. Players submit club guesses before exhausting their 3 lives, with every wrong guess deducting a life and flipping the next player card to reveal fee, year, and position details. Built on verified Transfermarkt transfer histories, Club Connect resets daily at 00:00 UTC with local streak tracking and a 7-day archive.",
+    "articleBody": "Club Connect is a daily football and guess the soccer club quiz by Playmaker that challenges fans to deduce the single mystery club that signed five revealed footballers. Designed like a daily Wordle deduction puzzle, each board displays five signing cards ordered from the cheapest transfer fee up to the marquee signing. One player is revealed immediately as your starting clue. Players submit club guesses before exhausting 3 lives, with every wrong guess deducting a life and flipping the next player card to reveal fee, year, and position details. Built on verified Transfermarkt transfer histories, Club Connect resets daily at 00:00 UTC.",
     "articleBody_es": "Conexión de Clubes es un puzzle diario de fútbol de Playmaker: ¿Qué Club Fichó a los 5 Jugadores? Cada reto diario muestra cinco cartas de fichajes ordenadas desde el traspaso más barato hasta la contratación estrella. Un futbolista aparece revelado desde el inicio como primera pista. Envía el nombre del club antes de agotar tus 3 vidas; cada error resta una vida y destapa la siguiente carta con detalles de coste, año y posición. Basado en historiales verificados de Transfermarkt, el juego se actualiza diariamente a las 00:00 UTC con rachas locales y 7 días de archivo jugable.",
     "databaseCoverage": "Verified senior domestic and international club signings sourced from Transfermarkt, updated to June 2026.",
     "databaseCoverage_es": "Fichajes oficiales nacionales e internacionales verificados en Transfermarkt, actualizados a junio de 2026.",
@@ -382,7 +382,7 @@
     "storageKey": "footy_v2_player_chain",
     "note": "Transfer and career data updated to June 2026.",
     "name_es": "Cadena de Jugadores",
-    "title_es": "Cadena de Jugadores - Puzzle Diario de Trayectorias | Playmaker",
+    "title_es": "Wordle de Fútbol por Clubes - Cadena de Jugadores | Playmaker",
     "description_es": "Adivina al Jugador Misterioso del Día nombrando futbolistas que conecten la cadena de clubes.",
     "link_es": "es/games/player_chain.html",
     "note_es": "Datos de trayectoria y fichajes actualizados a junio de 2026.",
@@ -450,7 +450,7 @@
         "answer": "Cadena de Jugadores utiliza historiales verificados de trayectorias y traspasos sénior de Transfermarkt, actualizados a junio de 2026."
       }
     ],
-    "articleBody": "Player Chain is a daily football career connection puzzle by Playmaker where fans deduce the Mystery Player of the Day through an expanding chain of career clubs. Starting from a single anchor club, players advance step-by-step by naming footballers who played for all clubs currently listed in the chain. Each validated link reveals the next club plus optional nationality and position clues. You have 5 lives to climb the full ladder or trigger an instant win by naming the Mystery Player early. Powered by verified Transfermarkt career histories across top European leagues, Player Chain resets daily at 00:00 UTC with a 7-day archive.",
+    "articleBody": "Player Chain is a daily football and soccer Wordle career chain puzzle by Playmaker where fans deduce the Mystery Player of the Day through an expanding chain of career clubs. Starting from a single anchor club, players advance step-by-step by naming footballers who played for all clubs currently listed in the chain. Each validated link reveals the next club plus optional nationality and position clues. You have 5 lives to climb the full ladder or trigger an instant win by naming the Mystery Player early. Powered by verified Transfermarkt career histories across top leagues, Player Chain resets daily at 00:00 UTC with a 7-day archive.",
     "articleBody_es": "Cadena de Jugadores es un puzzle diario de trayectorias de Playmaker donde los aficionados deducen al Jugador Misterioso del Día a través de una cadena creciente de clubes. Partiendo de un club inicial, avanzas paso a paso nombrando futbolistas que jugaron en todos los clubes mostrados. Cada acierto desbloquea el siguiente club junto con pistas opcionales de nacionalidad y posición. Dispones de 5 vidas para completar la escalera o lograr una victoria directa si identificas al jugador antes del final. Basado en historiales verificados de Transfermarkt, el juego se reinicia a las 00:00 UTC con 7 días de archivo.",
     "databaseCoverage": "Verified senior club career and transfer histories sourced from Transfermarkt, updated to June 2026.",
     "databaseCoverage_es": "Historiales oficiales de clubes y traspasos sénior verificados en Transfermarkt, actualizados a junio de 2026.",
@@ -475,7 +475,7 @@
     "storageKey": "footy_v2_played_with",
     "note": "Post-2012 competitive club co-appearances in top domestic and European competitions (updated to June 2026).",
     "name_es": "Jugó Con",
-    "title_es": "Jugó Con - Juego Diario de Compañeros de Fútbol | Playmaker",
+    "title_es": "Adivina el Futbolista por Compañeros - Jugó Con | Playmaker",
     "description_es": "5 compañeros revelados por partidos juntos de menor a mayor. ¡Adivina el jugador misterioso!",
     "link_es": "es/games/played_with.html",
     "note_es": "Partidos oficiales juntos en clubes desde 2012 en grandes ligas y competiciones europeas (actualizado a junio de 2026).",
@@ -543,7 +543,7 @@
         "answer": "Jugó Con contabiliza partidos oficiales sénior juntos en clubes desde 2012 en grandes ligas y competiciones europeas de Transfermarkt, actualizados a junio de 2026."
       }
     ],
-    "articleBody": "Played With is a daily football teammate deduction challenge by Playmaker where fans identify a mystery star player through five teammates revealed in ascending order of post-2012 club co-appearances: their 20th, 10th, 5th, 2nd, and #1 most frequent club partners. Players submit guesses via an autocomplete catalog with 5 lives to solve the puzzle. Every incorrect guess deducts a life and unlocks the next closer teammate, or players can skip forward to inspect additional clues. Powered by verified Transfermarkt post-2012 match appearance records across top domestic and European club competitions, Played With resets daily at 00:00 UTC with a 7-day archive.",
+    "articleBody": "Played With is a daily football and soccer teammate guessing game by Playmaker where fans identify a mystery star player through five teammates revealed in ascending order of post-2012 club co-appearances: their 20th, 10th, 5th, 2nd, and #1 most frequent club partners. Players submit guesses via an autocomplete catalog with 5 lives to solve the puzzle. Every incorrect guess deducts a life and unlocks the next closer teammate, or players can skip forward to inspect additional clues. Powered by verified Transfermarkt post-2012 match appearance records across top domestic and European club competitions, Played With resets daily at 00:00 UTC with a 7-day archive.",
     "articleBody_es": "Jugó Con es un reto diario de deducción futbolística de Playmaker donde identificas a una estrella misteriosa mediante cinco compañeros revelados en orden ascendente de partidos oficiales juntos en clubes desde 2012: su 20.º, 10.º, 5.º, 2.º y #1 socio más frecuente. Envía tus respuestas desde el buscador con autocompletado antes de agotar tus 5 vidas. Cada fallo resta una vida y destapa al siguiente compañero, y también puedes saltar para ver una pista más cercana. Respaldado por registros oficiales de partidos en clubes desde 2012 de Transfermarkt en ligas domésticas y torneos europeos, se renueva cada día a las 00:00 UTC con 7 días de archivo.",
     "databaseCoverage": "Post-2012 competitive senior club co-appearances in top domestic and European competitions sourced from Transfermarkt, updated to June 2026.",
     "databaseCoverage_es": "Partidos oficiales sénior juntos en clubes desde 2012 en grandes ligas y competiciones europeas verificados en Transfermarkt, actualizados a junio de 2026.",
@@ -567,7 +567,7 @@
     "storageKey": "footy_v2_passport_fc",
     "note": "Includes official transfers and appearances since 1990 + verified historical legends throughout club history (updated to June 2026).",
     "name_es": "Pasaporte FC",
-    "title_es": "Pasaporte FC - Puzzle Diario de Nacionalidades | Playmaker",
+    "title_es": "Quiz de Nacionalidades de Fútbol - Pasaporte FC | Playmaker",
     "description_es": "Completa el pasaporte del club desbloqueando 4 sellos progresivos de nacionalidades.",
     "link_es": "es/games/passport_fc.html",
     "note_es": "Fichajes y partidos oficiales desde 1990 + leyendas históricas verificadas (junio 2026).",
@@ -635,7 +635,7 @@
         "answer": "Se incluyen fichajes y partidos oficiales desde 1990 más leyendas históricas verificadas de Transfermarkt, actualizados a junio de 2026."
       }
     ],
-    "articleBody": "Passport FC is a daily football nationality trivia puzzle by Playmaker where fans collect four progressive nationality stamps for a featured anchor club. Each daily challenge pairs one iconic club with four escalating difficulty tiers. Players name any qualifying footballer who made senior appearances or signed for that club while representing the active nation, working with 5 lives to complete the passport. The ladder begins with major footballing nations that offer large talent pools before ascending to The Unicorn, a rare country with only one or two eligible legends in club history. Grounded in Transfermarkt records, Passport FC resets daily at 00:00 UTC.",
+    "articleBody": "Passport FC is a daily football and soccer nationality quiz by Playmaker where fans collect four progressive nationality stamps for a featured anchor club. Each daily challenge pairs one iconic club with four escalating difficulty tiers. Players name any qualifying footballer who made senior appearances or signed for that club while representing the active nation, working with 5 lives to complete the passport. The ladder begins with major footballing nations that offer large talent pools before ascending to The Unicorn, a rare country with only one or two eligible legends in club history. Grounded in Transfermarkt records, Passport FC resets daily at 00:00 UTC.",
     "articleBody_es": "Pasaporte FC es un puzzle diario de nacionalidades de fútbol de Playmaker donde los aficionados reúnen cuatro sellos progresivos para un club ancla destacado. Cada reto diario combina un club histórico con cuatro niveles de dificultad creciente. Con 5 vidas disponibles, debes nombrar a cualquier futbolista elegible que haya jugado en el primer equipo o fichado por ese club representando a la nación activa. La escalera comienza con grandes potencias futbolísticas y asciende hasta El Unicornio, un país insólito con solo uno o dos jugadores en toda la historia del club. Basado en datos de Transfermarkt, se renueva a las 00:00 UTC.",
     "databaseCoverage": "Official senior appearances and transfers since 1990 plus verified historic legends sourced from Transfermarkt, updated to June 2026.",
     "databaseCoverage_es": "Partidos oficiales y fichajes sénior desde 1990 más leyendas históricas verificadas en Transfermarkt, actualizados a junio de 2026.",
@@ -659,7 +659,7 @@
     "note": "Data updated to June 2026.",
     "launchDate": "2026-11-02",
     "name_es": "Esto y Aquello",
-    "title_es": "Esto y Aquello - Quiz Diario de Intersección | Playmaker",
+    "title_es": "Quiz de Intersección de Fútbol - Esto y Aquello | Playmaker",
     "description_es": "Nombra todos los jugadores que cumplen AMBAS condiciones simultáneamente.",
     "link_es": "es/games/this_and_that.html",
     "note_es": "Datos actualizados a junio de 2026.",
@@ -727,7 +727,7 @@
         "answer": "Todos los pasos por clubes, nacionalidades y plantillas de liga están verificados en Transfermarkt hasta junio de 2026, con títulos de UEFA Champions League, Copa del Mundo (1990–2026) y Balón de Oro (1956–2026) sincronizados desde Wikidata."
       }
     ],
-    "articleBody": "This & That is a daily football intersection trivia game by Playmaker where fans name every footballer satisfying two career criteria simultaneously. Daily boards feature dual-club rivalries, club-and-nationality pairings, MLS and Saudi Pro League spells, and major honour winners (UEFA Champions League & FIFA World Cup 1990–2026, Ballon d'Or 1956–2026). Search qualifying names in the autocomplete dropdown to clear every slot before losing 5 lives. Correct answers reveal verified career records, with hints for tricky slots. Fresh puzzles publish daily at 00:00 UTC with streak tracking and a 7-day archive.",
+    "articleBody": "This & That is a daily football and soccer trivia grid quiz by Playmaker where fans name every footballer satisfying two career criteria simultaneously. Daily boards feature dual-club rivalries, club-and-nationality pairings, MLS and Saudi Pro League spells, and major honour winners (UEFA Champions League & FIFA World Cup 1990–2026, Ballon d'Or 1956–2026). Search qualifying names in the autocomplete dropdown to clear every slot before losing 5 lives. Correct answers reveal verified career records, with hints for tricky slots. Fresh puzzles publish daily at 00:00 UTC with streak tracking and a 7-day archive.",
     "articleBody_es": "Esto y Aquello es un desafío diario de trivia de intersección de Playmaker donde nombras a todos los futbolistas que cumplen dos criterios simultáneamente. Los tableros incluyen pasos por dos clubes, club y nacionalidad, etapas en MLS y Liga Pro Saudí, y campeones de grandes títulos (Champions League y Mundial 1990–2026, Balón de Oro 1956–2026). Selecciona nombres válidos en el buscador para completar el tablero antes de perder tus 5 vidas. Nuevos retos diarios a las 00:00 UTC con rachas y 7 días de archivo.",
     "databaseCoverage": "Senior club spells, nationalities, and MLS/Saudi Pro League rosters from Transfermarkt (1990–June 2026), plus UCL & World Cup (1990–2026) and Ballon d'Or (1956–2026) honours from Wikidata.",
     "databaseCoverage_es": "Etapas en clubes sénior, nacionalidades y plantillas de MLS/Liga Pro Saudí de Transfermarkt (1990–junio de 2026), más Champions League y Mundial (1990–2026) y Balón de Oro (1956–2026) de Wikidata.",
@@ -751,7 +751,7 @@
     "note": "Official appearances and transfers from 1990 up to June 2026.",
     "launchDate": "2026-10-31",
     "name_es": "Cualquiera Menos",
-    "title_es": "Cualquiera Menos - Trivia Inversa Diaria de Fútbol | Playmaker",
+    "title_es": "Trivia Inversa de Fútbol - Cualquiera Menos | Playmaker",
     "description_es": "Adivina futbolistas que cumplen los criterios excepto para el jugador clave.",
     "link_es": "es/games/anyone_but.html",
     "note_es": "Apariciones y traspasos oficiales desde 1990 hasta junio de 2026.",
@@ -819,7 +819,7 @@
         "answer": "Todas las apariciones, clubes e hitos están verificados con datos de Transfermarkt desde 1990 hasta junio de 2026."
       }
     ],
-    "articleBody": "Anyone But is a daily inverse football trivia puzzle by Playmaker where fans name footballers who satisfy three distinct career criteria tables while avoiding one iconic excluded star. Each daily challenge pairs an excluded superstar with three simultaneous categories such as shared club spells, transfer valuation milestones, or career goal tallies. Players submit qualifying names with 5 lives to uncover every slot across all three tables. Smart guesses that fit multiple categories trigger multi-hit combos, filling several rows at once. Powered by verified Transfermarkt records from 1990 onward, Anyone But resets daily at 00:00 UTC with a 7-day archive.",
+    "articleBody": "Anyone But is a daily inverse football and soccer trivia quiz by Playmaker where fans name footballers who satisfy three distinct career criteria tables while avoiding one iconic excluded star. Each daily challenge pairs an excluded superstar with three simultaneous categories such as shared club spells, transfer valuation milestones, or career goal tallies. Players submit qualifying names with 5 lives to uncover every slot across all three tables. Smart guesses that fit multiple categories trigger multi-hit combos, filling several rows at once. Powered by verified Transfermarkt records from 1990 onward, Anyone But resets daily at 00:00 UTC with a 7-day archive.",
     "articleBody_es": "Cualquiera Menos es un puzzle diario de trivia inversa de fútbol de Playmaker donde nombras futbolistas que cumplen tres tablas de criterios evitando a una estrella excluida emblemática. Cada reto diario presenta al jugador excluido junto con tres categorías simultáneas, como clubes compartidos, hitos de traspasos o cifras de goles. Con 5 vidas disponibles, introduce futbolistas válidos para completar todas las casillas de las tres tablas. Los aciertos que encajan en varias categorías activan combos múltiples en un solo intento. Basado en registros verificados de Transfermarkt desde 1990, se actualiza diariamente a las 00:00 UTC con archivo de 7 días.",
     "databaseCoverage": "Official senior appearances and transfers from 1990 up to June 2026 sourced from Transfermarkt.",
     "databaseCoverage_es": "Apariciones y traspasos oficiales sénior desde 1990 hasta junio de 2026 verificados en Transfermarkt.",
@@ -842,8 +842,8 @@
     "dataVariable": "DAILY_LINEMUP_GAME",
     "storageKey": "footy_v2_linem_up",
     "note": "Official starting lineups from UEFA, FIFA, and domestic league match records.",
-    "name_es": "Lin'em Up",
-    "title_es": "Lin'em Up - Quiz Diario de Alineaciones Históricas | Playmaker",
+    "name_es": "Once Inicial",
+    "title_es": "Quiz de Alineaciones Históricas - Once Inicial | Playmaker",
     "description_es": "Adivina los 6 titulares faltantes (3 por equipo) de partidos históricos legendarios.",
     "link_es": "es/games/linem_up.html",
     "note_es": "Alineaciones titulares oficiales de la UEFA, FIFA y ligas domésticas.",
@@ -899,20 +899,20 @@
     ],
     "faqs_es": [
       {
-        "question": "¿Qué es Lin'em Up?",
-        "answer": "Lin'em Up es un quiz diario de alineaciones históricas de Playmaker donde identificas a los 6 titulares faltantes (3 por equipo) de partidos legendarios."
+        "question": "¿Qué es Once Inicial?",
+        "answer": "Once Inicial es un quiz diario de alineaciones históricas de fútbol de Playmaker donde identificas a los 6 titulares faltantes (3 por equipo) de partidos legendarios."
       },
       {
-        "question": "¿Cuántas vidas tengo en Lin'em Up?",
-        "answer": "Dispones de 5 vidas en Lin'em Up. Cada intento se comprueba en ambos onces titulares a la vez y cada fallo resta 1 vida."
+        "question": "¿Cuántas vidas tengo en Once Inicial?",
+        "answer": "Dispones de 5 vidas en Once Inicial. Cada intento se comprueba en ambos onces titulares a la vez y cada fallo resta 1 vida."
       },
       {
-        "question": "¿De dónde proceden las alineaciones de Lin'em Up?",
+        "question": "¿De dónde proceden las alineaciones de Once Inicial?",
         "answer": "Las alineaciones se verifican en Transfermarkt junto con registros oficiales de la UEFA, la FIFA y ligas domésticas actualizados a junio de 2026."
       }
     ],
-    "articleBody": "Lin'em Up is a daily football lineup deduction challenge by Playmaker where fans reconstruct starting XIs from iconic historic matches. Each puzzle displays both teams in their tactical formations with six missing starters, three per side, shown as blank slots. Using position, shirt number, and optional nationality hints, players search and submit names that are checked against both teams simultaneously before running out of 5 lives. Verified through Transfermarkt alongside official UEFA, FIFA, and domestic league match records, Lin'em Up covers Champions League finals, World Cup classics, and famous derbies, resetting daily at 00:00 UTC with a 7-day archive.",
-    "articleBody_es": "Lin'em Up es un reto diario de alineaciones de fútbol de Playmaker donde los aficionados reconstruyen los onces iniciales de partidos históricos legendarios. Cada desafío muestra a ambos equipos en su formación táctica con seis titulares faltantes, tres por bando, en casillas vacías. Con pistas de posición, dorsal y nacionalidad, envía futbolistas que se comprueban en ambos equipos a la vez antes de agotar tus 5 vidas. Verificado en Transfermarkt junto con registros oficiales de la UEFA, la FIFA y ligas domésticas, incluye finales de Champions, clásicos mundialistas y derbis, con reinicio diario a las 00:00 UTC.",
+    "articleBody": "Lin'em Up is a daily missing 11 football and soccer lineup quiz by Playmaker where fans reconstruct starting XIs from iconic historic matches. Each puzzle displays both teams in their tactical formations with six missing starters, three per side, shown as blank slots. Using position, shirt number, and optional nationality hints, players search and submit names checked against both teams simultaneously before running out of 5 lives. Verified through Transfermarkt alongside official UEFA, FIFA, and domestic league match records, Lin'em Up covers Champions League finals, World Cup classics, and famous derbies, resetting daily at 00:00 UTC with a 7-day archive.",
+    "articleBody_es": "Once Inicial es un quiz diario de alineaciones históricas de fútbol de Playmaker donde los aficionados reconstruyen los onces iniciales de partidos legendarios. Cada desafío muestra a ambos equipos en su formación táctica con seis titulares faltantes, tres por bando, en casillas vacías. Con pistas de posición, dorsal y nacionalidad, envía futbolistas que se comprueban en ambos equipos a la vez antes de agotar tus 5 vidas. Verificado en Transfermarkt junto con registros oficiales de la UEFA, la FIFA y ligas domésticas, incluye finales de Champions, clásicos mundialistas y derbis, con reinicio diario a las 00:00 UTC.",
     "databaseCoverage": "Official starting lineups verified via Transfermarkt plus official UEFA, FIFA, and domestic league records, updated to June 2026.",
     "databaseCoverage_es": "Alineaciones titulares oficiales verificadas en Transfermarkt, además de registros oficiales de la UEFA, la FIFA y ligas domésticas, actualizados a junio de 2026.",
     "rulesSummary": "Deduce the 6 missing starters (3 per team) from iconic historic football match lineups.",
