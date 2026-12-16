@@ -384,6 +384,96 @@ class TestPuzzleVerifier(unittest.TestCase):
             rows = list(csv.DictReader(f))
         self.assertEqual(json.loads(rows[0]["answer_names"]), ["Lionel Messi", "Neymar"])
 
+    def test_anyone_but_auditor_rejects_wrong_nationality_homonyms(self):
+        """Tier 1 audit_anyone_but() fails deterministically on wrong-nationality homonyms in nat_goals and nat_club."""
+        from fetch_daily import load_anyone_but
+
+        day1, _ = load_anyone_but(1)
+        bad_puzzle = {
+            "excluded_player": day1["excluded_player"],
+            "tables": [
+                {
+                    "table_number": 1,
+                    "label": "Portuguese who played for Manchester City",
+                    "answers": ["Rúben Dias", "João Cancelo", "Robinho"],  # Brazilian Robinho homonym
+                },
+                {
+                    "table_number": 2,
+                    "label": "Portuguese with 100+ career goals",
+                    "answers": list(day1["tables"][2]["answers"]) + ["Robinho"],  # Brazilian Robinho homonym
+                },
+                {
+                    "table_number": 3,
+                    "label": "Brazilian with 150+ career goals",
+                    "answers": ["Neymar", "Robinho", "Simão"],  # Portuguese Simão homonym
+                },
+            ],
+        }
+        with patch("scripts.verify_daily_puzzles.load_anyone_but", return_value=(bad_puzzle, {})):
+            v = PuzzleVerifier(fix_mode=False, dry_run=True)
+            v.audit_anyone_but(999)
+            messages = [i["message"] for i in v.issues if i["severity"] == "ERROR"]
+            self.assertTrue(any("Robinho" in m and "nationality mismatch" in m for m in messages), messages)
+            self.assertTrue(any("Robinho" in m and "wrong-nationality" in m for m in messages), messages)
+            self.assertTrue(any("Simão" in m and "wrong-nationality" in m for m in messages), messages)
+
+    def test_anyone_but_auditor_rejects_subset_inversion(self):
+        """Tier 1 audit_anyone_but() fails deterministically when a higher nat_goals table has a player missing from a lower table."""
+        from fetch_daily import load_anyone_but
+
+        day73, _ = load_anyone_but(73)
+        t2_without_modric = [a for a in day73["tables"][1]["answers"] if a != "Luka Modrić"]
+        bad_day73 = {
+            "excluded_player": day73["excluded_player"],
+            "tables": [
+                day73["tables"][0],
+                {
+                    "table_number": 2,
+                    "label": day73["tables"][1]["label"],
+                    "answers": t2_without_modric,
+                },
+                day73["tables"][2],  # Still contains Luka Modrić (75+)
+            ],
+        }
+        with patch("scripts.verify_daily_puzzles.load_anyone_but", return_value=(bad_day73, {})):
+            v = PuzzleVerifier(fix_mode=False, dry_run=True)
+            v.audit_anyone_but(999)
+            messages = [i["message"] for i in v.issues if i["severity"] == "ERROR"]
+            self.assertTrue(any("Same-day subset inversion" in m and "luka modric" in m for m in messages), messages)
+            self.assertTrue(any("truncated nat_goals pool" in m and "Luka Modrić" in m for m in messages), messages)
+
+    def test_anyone_but_auditor_rejects_truncated_nat_goals_pool(self):
+        """Tier 1 audit_anyone_but() fails deterministically when qualifying legends are omitted from nat_goals tables."""
+        from fetch_daily import load_anyone_but
+
+        day12, _ = load_anyone_but(12)
+        truncated_t3 = [a for a in day12["tables"][2]["answers"] if a not in {"Alan Shearer", "Gary Lineker"}]
+        bad_day12 = {
+            "excluded_player": day12["excluded_player"],
+            "tables": [
+                day12["tables"][0],
+                day12["tables"][1],
+                {
+                    "table_number": 3,
+                    "label": day12["tables"][2]["label"],
+                    "answers": truncated_t3,
+                },
+            ],
+        }
+        with patch("scripts.verify_daily_puzzles.load_anyone_but", return_value=(bad_day12, {})):
+            v = PuzzleVerifier(fix_mode=False, dry_run=True)
+            v.audit_anyone_but(999)
+            messages = [i["message"] for i in v.issues if i["severity"] == "ERROR"]
+            self.assertTrue(any("truncated nat_goals pool" in m and "Alan Shearer" in m for m in messages), messages)
+
+    def test_anyone_but_auditor_passes_all_180_days(self):
+        """All 180 regenerated Anyone But puzzles pass deterministic Tier 1 audit_anyone_but() with 0 errors."""
+        v = PuzzleVerifier(fix_mode=False, dry_run=True)
+        for gday in range(1, 181):
+            v.audit_anyone_but(gday)
+        errors = [i for i in v.issues if i["severity"] == "ERROR"]
+        self.assertEqual(len(errors), 0, f"Expected 0 Tier 1 errors across 180 Anyone But puzzles, found: {errors[:10]}")
+
 
 if __name__ == "__main__":
     unittest.main()
