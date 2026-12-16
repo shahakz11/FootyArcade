@@ -2012,6 +2012,16 @@ textarea.fa-feedback-input:focus-visible,
     line-height: 1.15;
 }
 
+/* ── Visible Game Page FAQ Accordion ── */
+.fa-faq-item[open] {
+    border-color: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.45);
+}
+
+.fa-faq-item summary::-webkit-details-marker {
+    display: none;
+}
+
+
 
 
 

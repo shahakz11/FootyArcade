@@ -281,6 +281,107 @@ class TestGeoParity(unittest.TestCase):
                     else:
                         self.assertIn("orden cronológico inverso", raw_ld.lower())
 
+                # Zero duplicate HTML microdata
+                self.assertNotIn("itemscope", content, f"{rel} must not duplicate microdata with itemscope")
+                self.assertNotIn("itemprop=", content, f"{rel} must not duplicate microdata with itemprop")
+
+                # 1:1 visible HTML HowTo steps <-> JSON-LD HowTo.step parity
+                howto_faq_match = re.search(
+                    r"<!-- GEO:HOWTO_FAQ_START -->([\s\S]*?)<!-- GEO:HOWTO_FAQ_END -->",
+                    content,
+                )
+                self.assertIsNotNone(howto_faq_match, f"{rel} missing GEO:HOWTO_FAQ_START/END block")
+                howto_faq_html = howto_faq_match.group(1)
+
+                ld_steps = [
+                    (step["name"].strip(), step["text"].strip())
+                    for step in howto.get("step", [])
+                ]
+                html_step_matches = re.findall(
+                    r"<li\b[^>]*>[\s\S]*?<h3[^>]*>([\s\S]*?)</h3>\s*<p[^>]*>([\s\S]*?)</p>[\s\S]*?</li>",
+                    howto_faq_html,
+                    flags=re.IGNORECASE,
+                )
+                html_steps = [(_strip_tags(n), _strip_tags(t)) for n, t in html_step_matches]
+                self.assertGreaterEqual(len(html_steps), 3, f"{rel} must render >= 3 visible HowTo steps")
+                self.assertEqual(
+                    html_steps,
+                    ld_steps,
+                    f"{rel} visible HTML HowTo steps must match JSON-LD HowTo 1:1",
+                )
+
+                # 1:1 visible HTML FAQ <details> <-> JSON-LD FAQPage parity
+                ld_faqs = [
+                    (q["name"].strip(), q["acceptedAnswer"]["text"].strip())
+                    for q in faq.get("mainEntity", [])
+                ]
+                html_faq_matches = re.findall(
+                    r"<details\b[^>]*>\s*<summary[^>]*>([\s\S]*?)</summary>\s*<div[^>]*>\s*<p>([\s\S]*?)</p>",
+                    howto_faq_html,
+                    flags=re.IGNORECASE,
+                )
+                html_faqs = [(_strip_tags(q), _strip_tags(a)) for q, a in html_faq_matches]
+                self.assertGreaterEqual(len(html_faqs), 3, f"{rel} must render >= 3 visible HTML FAQs")
+                self.assertEqual(
+                    html_faqs,
+                    ld_faqs,
+                    f"{rel} visible HTML FAQs must match JSON-LD FAQPage 1:1",
+                )
+
+                if lang == "es":
+                    for bleed in ("How to Play ", "FREQUENTLY ASKED QUESTIONS", "Players receive "):
+                        self.assertNotIn(
+                            bleed,
+                            howto_faq_html,
+                            f"{rel} visible HowTo/FAQ HTML has English bleed: {bleed}",
+                        )
+
+    def test_all_10_templates_have_howto_faq_markers_outside_article(self):
+        for g in self.live_games:
+            gid = g["id"]
+            rel = f"templates/{gid}_template.html"
+            fpath = os.path.join(ROOT_DIR, rel)
+            self.assertTrue(os.path.exists(fpath), f"Missing template: {rel}")
+            with open(fpath, "r", encoding="utf-8") as f:
+                content = f.read()
+
+            art_end = content.find("<!-- GEO:ARTICLE_END -->")
+            hf_start = content.find("<!-- GEO:HOWTO_FAQ_START -->")
+            hf_end = content.find("<!-- GEO:HOWTO_FAQ_END -->")
+            sugg_pos = content.find('id="fa-game-suggestions"')
+
+            self.assertNotEqual(art_end, -1, f"{rel} missing GEO:ARTICLE_END")
+            self.assertNotEqual(hf_start, -1, f"{rel} missing GEO:HOWTO_FAQ_START")
+            self.assertNotEqual(hf_end, -1, f"{rel} missing GEO:HOWTO_FAQ_END")
+            self.assertNotEqual(sugg_pos, -1, f"{rel} missing #fa-game-suggestions")
+            self.assertLess(art_end, hf_start, f"{rel} HOWTO_FAQ_START must come after ARTICLE_END")
+            self.assertLess(hf_start, hf_end, f"{rel} HOWTO_FAQ_START must precede HOWTO_FAQ_END")
+            self.assertLess(hf_end, sugg_pos, f"{rel} HOWTO_FAQ_END must come above #fa-game-suggestions")
+
+    def test_games_json_and_seo_metadata_howto_faq_zero_drift(self):
+        seo_path = os.path.join(ROOT_DIR, "data", "seo_metadata.json")
+        with open(seo_path, "r", encoding="utf-8") as f:
+            seo_meta = json.load(f)
+
+        for g in self.live_games:
+            gid = g["id"]
+            self.assertIn(gid, seo_meta, f"data/seo_metadata.json missing game '{gid}'")
+            for lang, steps_key, faqs_key in [
+                ("en", "howToSteps", "faqs"),
+                ("es", "howToSteps_es", "faqs_es"),
+            ]:
+                ld = seo_meta[gid][lang]["jsonld"]
+                self.assertEqual(
+                    g.get(steps_key),
+                    ld.get("howto_steps"),
+                    f"{gid} ({lang}) howToSteps drifted between games.json and data/seo_metadata.json",
+                )
+                self.assertEqual(
+                    g.get(faqs_key),
+                    ld.get("faqs"),
+                    f"{gid} ({lang}) faqs drifted between games.json and data/seo_metadata.json",
+                )
+
     def test_all_20_game_pages_article_word_count_and_grounding(self):
         for g in self.live_games:
             gid = g["id"]
