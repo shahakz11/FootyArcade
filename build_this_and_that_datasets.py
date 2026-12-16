@@ -55,7 +55,7 @@ KNOWN_MANUAL_ALIASES = {
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 OUTPUT_CSV = os.path.join(ROOT_DIR, "daily_this_and_that_games.csv")
 HONOURS_REGISTRY_PATH = os.path.join(ROOT_DIR, "data", "honours_registry.json")
-CYCLE_LENGTH = 180
+CYCLE_LENGTH = 360
 MIN_ANSWERS = 4
 MAX_ANSWERS = 9
 STAR_MV = 30_000_000      # At least 1 player must exceed this in every puzzle
@@ -880,7 +880,44 @@ def verify_output(output_path):
 # Entry point
 # ─────────────────────────────────────────────────────────────
 
+def _read_existing_tat_prefix(csv_path, preserve_max_day=180):
+    if not os.path.exists(csv_path) or preserve_max_day <= 0:
+        return "", None, 0, set()
+    with open(csv_path, "r", encoding="utf-8", newline="") as f:
+        raw_lines = f.readlines()
+    if not raw_lines:
+        return "", None, 0, set()
+    header = next(csv.reader([raw_lines[0]]))
+    gday_idx = header.index("game_day")
+    sta_idx = header.index("statement_a")
+    stb_idx = header.index("statement_b")
+    kept_lines = [raw_lines[0]]
+    max_day = 0
+    used_keys = set()
+    for line in raw_lines[1:]:
+        if not line.strip():
+            continue
+        row = next(csv.reader([line]))
+        day = int(float(row[gday_idx]))
+        if day <= preserve_max_day:
+            kept_lines.append(line)
+            if day > max_day:
+                max_day = day
+            used_keys.add(tuple(sorted([row[sta_idx].strip(), row[stb_idx].strip()])))
+    raw_prefix = "".join(kept_lines)
+    if raw_prefix and not raw_prefix.endswith("\n"):
+        raw_prefix += "\n"
+    return raw_prefix, header, max_day, used_keys
+
+
 def main():
+    import argparse
+    parser = argparse.ArgumentParser(description="Playmaker — This & That Dataset Generator")
+    parser.add_argument("--append-expand", action="store_true", help="Append Days preserve_days+1..target_days while preserving Days 1..preserve_days verbatim")
+    parser.add_argument("--target-days", type=int, default=CYCLE_LENGTH, help="Target total days (default: 360)")
+    parser.add_argument("--preserve-days", type=int, default=180, help="Preserve existing Days 1..N verbatim (default: 180)")
+    args = parser.parse_args()
+
     print("=" * 65)
     print("  Playmaker — This & That Dataset Generator")
     print("=" * 65)
@@ -891,6 +928,92 @@ def main():
     if not all_candidates:
         print("ERROR: No candidates generated. Check data sources.")
         sys.exit(1)
+
+    if args.append_expand:
+        raw_prefix, existing_cols, existing_max_day, used_keys = _read_existing_tat_prefix(
+            OUTPUT_CSV, preserve_max_day=args.preserve_days
+        )
+        needed = max(0, args.target_days - existing_max_day)
+        rng = random.Random(RANDOM_SEED + 180)
+
+        # Deduplicate & exclude all scenarios already in Days 1..existing_max_day
+        seen_keys = set(used_keys)
+        fresh = []
+        for c in all_candidates:
+            key = tuple(sorted([c["statement_a"].strip(), c["statement_b"].strip()]))
+            if key in seen_keys:
+                continue
+            seen_keys.add(key)
+            fresh.append(c)
+
+        # Sort by quality score descending
+        fresh.sort(key=lambda x: (-x.get("score", 0), x["statement_a"], x["statement_b"]))
+
+        club_usage = defaultdict(int)
+        max_club_uses = 24
+        selected_new = []
+        for cand in fresh:
+            if len(selected_new) >= needed:
+                break
+            clubs_in = [ec for ec in ELITE_CLUBS if ec in cand["statement_a"] or ec in cand["statement_b"]]
+            if any(club_usage[c] >= max_club_uses for c in clubs_in):
+                continue
+            selected_new.append(cand)
+            for c in clubs_in:
+                club_usage[c] += 1
+
+        if len(selected_new) < needed:
+            chosen_keys = {tuple(sorted([p["statement_a"].strip(), p["statement_b"].strip()])) for p in selected_new}
+            for cand in fresh:
+                if len(selected_new) >= needed:
+                    break
+                key = tuple(sorted([cand["statement_a"].strip(), cand["statement_b"].strip()]))
+                if key in chosen_keys:
+                    continue
+                selected_new.append(cand)
+                chosen_keys.add(key)
+
+        rng.shuffle(selected_new)
+        fieldnames = existing_cols or [
+            "game_day", "category",
+            "statement_a", "statement_b",
+            "statement_a_es", "statement_b_es",
+            "total_answers", "answer_names", "answer_details",
+        ]
+        new_rows = []
+        for idx_p, p in enumerate(selected_new):
+            gday = existing_max_day + idx_p + 1
+            details = []
+            for name in p["answer_names"]:
+                pi = engine.player_info.get(name, {})
+                details.append({
+                    "name": name,
+                    "nationality": pi.get("Nationality", ""),
+                    "position": pi.get("Position", ""),
+                    "market_value": pi.get("MarketValue", 0),
+                    "detail_a": p["statement_a"],
+                    "detail_b": p["statement_b"],
+                    "detail_a_es": p["statement_a_es"],
+                    "detail_b_es": p["statement_b_es"],
+                })
+            new_rows.append({
+                "game_day":       gday,
+                "category":       p["category"],
+                "statement_a":    p["statement_a"],
+                "statement_b":    p["statement_b"],
+                "statement_a_es": p["statement_a_es"],
+                "statement_b_es": p["statement_b_es"],
+                "total_answers":  p["total_answers"],
+                "answer_names":   json.dumps(p["answer_names"], ensure_ascii=False),
+                "answer_details": json.dumps(details, ensure_ascii=False),
+            })
+
+        with open(OUTPUT_CSV, "w", newline="", encoding="utf-8") as f:
+            f.write(raw_prefix)
+            writer = csv.DictWriter(f, fieldnames=fieldnames)
+            writer.writerows(new_rows)
+        print(f"\n✅ Appended {len(new_rows)} puzzles (total {existing_max_day + len(new_rows)} days, preserved 1..{existing_max_day}) → {OUTPUT_CSV}")
+        return
 
     puzzles = engine.select_180_puzzles(all_candidates)
 

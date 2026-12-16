@@ -585,7 +585,7 @@
   "2026-09-18": {
     "puzzles": {
       "club_connect": 50,
-      "top_transfers": 55,
+      "top_transfers": 56,
       "top_scorers": 54,
       "transfer_destination": 54,
       "player_chain": 8,
@@ -595,9 +595,9 @@
   },
   "2026-09-19": {
     "puzzles": {
-      "club_connect": 85,
-      "top_transfers": 85,
-      "top_scorers": 56,
+      "club_connect": 155,
+      "top_transfers": 155,
+      "top_scorers": 62,
       "transfer_destination": 55,
       "player_chain": 9,
       "passport_fc": 6
@@ -618,9 +618,9 @@
   },
   "2026-09-20": {
     "puzzles": {
-      "club_connect": 166,
-      "top_transfers": 56,
-      "top_scorers": 55,
+      "club_connect": 92,
+      "top_transfers": 227,
+      "top_scorers": 59,
       "transfer_destination": 56,
       "player_chain": 10,
       "passport_fc": 7
@@ -642,9 +642,9 @@
   },
   "2026-09-21": {
     "puzzles": {
-      "club_connect": 53,
-      "top_transfers": 57,
-      "top_scorers": 57,
+      "club_connect": 51,
+      "top_transfers": 58,
+      "top_scorers": 55,
       "transfer_destination": 57,
       "player_chain": 11,
       "passport_fc": 8
@@ -653,9 +653,9 @@
   },
   "2026-09-22": {
     "puzzles": {
-      "club_connect": 54,
+      "club_connect": 53,
       "top_transfers": 59,
-      "top_scorers": 58,
+      "top_scorers": 56,
       "transfer_destination": 58,
       "player_chain": 12,
       "passport_fc": 9
@@ -664,9 +664,9 @@
   },
   "2026-09-23": {
     "puzzles": {
-      "club_connect": 55,
+      "club_connect": 54,
       "top_transfers": 60,
-      "top_scorers": 59,
+      "top_scorers": 57,
       "transfer_destination": 59,
       "player_chain": 13,
       "passport_fc": 10
@@ -675,9 +675,9 @@
   },
   "2026-09-24": {
     "puzzles": {
-      "club_connect": 93,
-      "top_transfers": 93,
-      "top_scorers": 60,
+      "club_connect": 290,
+      "top_transfers": 61,
+      "top_scorers": 58,
       "transfer_destination": 60,
       "player_chain": 14,
       "passport_fc": 11
@@ -687,7 +687,7 @@
       "competition": "UEFA Europa League",
       "home_club": "Tottenham Hotspur",
       "away_club": "Roma",
-      "featured_club": "Tottenham Hotspur",
+      "featured_club": "Roma",
       "hook": "⭐ EUROPA LEAGUE BLOCKBUSTER!",
       "hashtags": [
         "#UEL",
@@ -700,8 +700,8 @@
   "2026-09-25": {
     "puzzles": {
       "club_connect": 56,
-      "top_transfers": 61,
-      "top_scorers": 61,
+      "top_transfers": 62,
+      "top_scorers": 60,
       "transfer_destination": 61,
       "player_chain": 15,
       "passport_fc": 12
@@ -710,9 +710,9 @@
   },
   "2026-09-26": {
     "puzzles": {
-      "club_connect": 57,
-      "top_transfers": 62,
-      "top_scorers": 62,
+      "club_connect": 58,
+      "top_transfers": 63,
+      "top_scorers": 61,
       "transfer_destination": 62,
       "player_chain": 16,
       "passport_fc": 13
@@ -722,7 +722,7 @@
   "2026-09-27": {
     "puzzles": {
       "club_connect": 59,
-      "top_transfers": 64,
+      "top_transfers": 65,
       "top_scorers": 63,
       "transfer_destination": 63,
       "player_chain": 17,
@@ -733,7 +733,7 @@
   "2026-09-28": {
     "puzzles": {
       "club_connect": 60,
-      "top_transfers": 65,
+      "top_transfers": 66,
       "top_scorers": 64,
       "transfer_destination": 64,
       "player_chain": 18,
@@ -744,7 +744,7 @@
   "2026-09-29": {
     "puzzles": {
       "club_connect": 61,
-      "top_transfers": 66,
+      "top_transfers": 67,
       "top_scorers": 65,
       "transfer_destination": 65,
       "player_chain": 19,
@@ -755,7 +755,7 @@
   "2026-09-30": {
     "puzzles": {
       "club_connect": 62,
-      "top_transfers": 67,
+      "top_transfers": 68,
       "top_scorers": 66,
       "transfer_destination": 66,
       "player_chain": 20,
@@ -765,9 +765,9 @@
   },
   "2026-10-01": {
     "puzzles": {
-      "club_connect": 137,
-      "top_transfers": 137,
-      "top_scorers": 70,
+      "club_connect": 90,
+      "top_transfers": 225,
+      "top_scorers": 69,
       "transfer_destination": 67,
       "player_chain": 21,
       "passport_fc": 18
@@ -789,7 +789,7 @@
   },
   "2026-10-02": {
     "puzzles": {
-      "club_connect": 64,
+      "club_connect": 63,
       "top_transfers": 69,
       "top_scorers": 67,
       "transfer_destination": 68,
@@ -801,7 +801,7 @@
   "2026-10-03": {
     "puzzles": {
       "club_connect": 65,
-      "top_transfers": 70,
+      "top_transfers": 72,
       "top_scorers": 68,
       "transfer_destination": 69,
       "player_chain": 23,
@@ -812,8 +812,8 @@
   "2026-10-04": {
     "puzzles": {
       "club_connect": 66,
-      "top_transfers": 71,
-      "top_scorers": 69,
+      "top_transfers": 74,
+      "top_scorers": 70,
       "transfer_destination": 70,
       "player_chain": 24,
       "passport_fc": 21
@@ -823,7 +823,7 @@
   "2026-10-05": {
     "puzzles": {
       "club_connect": 67,
-      "top_transfers": 72,
+      "top_transfers": 75,
       "top_scorers": 71,
       "transfer_destination": 71,
       "player_chain": 25,
@@ -833,8 +833,8 @@
   },
   "2026-10-06": {
     "puzzles": {
-      "club_connect": 69,
-      "top_transfers": 73,
+      "club_connect": 68,
+      "top_transfers": 76,
       "top_scorers": 72,
       "transfer_destination": 72,
       "player_chain": 26,
@@ -844,8 +844,8 @@
   },
   "2026-10-07": {
     "puzzles": {
-      "club_connect": 70,
-      "top_transfers": 74,
+      "club_connect": 69,
+      "top_transfers": 77,
       "top_scorers": 73,
       "transfer_destination": 73,
       "player_chain": 27,
@@ -855,8 +855,8 @@
   },
   "2026-10-08": {
     "puzzles": {
-      "club_connect": 71,
-      "top_transfers": 75,
+      "club_connect": 72,
+      "top_transfers": 78,
       "top_scorers": 74,
       "transfer_destination": 74,
       "player_chain": 28,
@@ -866,7 +866,7 @@
   },
   "2026-10-09": {
     "puzzles": {
-      "club_connect": 72,
+      "club_connect": 74,
       "top_transfers": 92,
       "top_scorers": 75,
       "transfer_destination": 75,
@@ -890,7 +890,7 @@
   },
   "2026-10-10": {
     "puzzles": {
-      "club_connect": 73,
+      "club_connect": 75,
       "top_transfers": 52,
       "top_scorers": 76,
       "transfer_destination": 76,
@@ -914,9 +914,9 @@
   },
   "2026-10-11": {
     "puzzles": {
-      "club_connect": 63,
-      "top_transfers": 63,
-      "top_scorers": 82,
+      "club_connect": 87,
+      "top_transfers": 87,
+      "top_scorers": 106,
       "transfer_destination": 77,
       "player_chain": 31,
       "passport_fc": 28
@@ -938,8 +938,8 @@
   },
   "2026-10-12": {
     "puzzles": {
-      "club_connect": 74,
-      "top_transfers": 76,
+      "club_connect": 76,
+      "top_transfers": 79,
       "top_scorers": 77,
       "transfer_destination": 78,
       "player_chain": 32,
@@ -949,33 +949,33 @@
   },
   "2026-10-13": {
     "puzzles": {
-      "club_connect": 58,
-      "top_transfers": 77,
-      "top_scorers": 86,
+      "club_connect": 148,
+      "top_transfers": 283,
+      "top_scorers": 80,
       "transfer_destination": 79,
       "player_chain": 33,
       "passport_fc": 30
     },
     "matchday_context": {
-      "clash_name": "Atletico Madrid vs Manchester United",
+      "clash_name": "Arsenal vs LOSC Lille",
       "competition": "Champions League",
-      "home_club": "Atletico Madrid",
-      "away_club": "Manchester United",
-      "featured_club": "Manchester United",
+      "home_club": "Arsenal",
+      "away_club": "LOSC Lille",
+      "featured_club": "Arsenal",
       "hook": "⭐ CHAMPIONS LEAGUE NIGHT!",
       "hashtags": [
         "#UCL",
         "#ChampionsLeague",
-        "#AtleticoMadrid",
-        "#ManchesterUnited"
+        "#Arsenal",
+        "#LOSCLille"
       ]
     }
   },
   "2026-10-14": {
     "puzzles": {
-      "club_connect": 135,
-      "top_transfers": 135,
-      "top_scorers": 98,
+      "club_connect": 73,
+      "top_transfers": 73,
+      "top_scorers": 87,
       "transfer_destination": 80,
       "player_chain": 34,
       "passport_fc": 31
@@ -997,8 +997,8 @@
   },
   "2026-10-15": {
     "puzzles": {
-      "club_connect": 75,
-      "top_transfers": 78,
+      "club_connect": 77,
+      "top_transfers": 80,
       "top_scorers": 78,
       "transfer_destination": 81,
       "player_chain": 35,
@@ -1008,8 +1008,8 @@
   },
   "2026-10-16": {
     "puzzles": {
-      "club_connect": 76,
-      "top_transfers": 79,
+      "club_connect": 78,
+      "top_transfers": 81,
       "top_scorers": 79,
       "transfer_destination": 82,
       "player_chain": 36,
@@ -1019,9 +1019,9 @@
   },
   "2026-10-17": {
     "puzzles": {
-      "club_connect": 77,
-      "top_transfers": 80,
-      "top_scorers": 80,
+      "club_connect": 79,
+      "top_transfers": 83,
+      "top_scorers": 81,
       "transfer_destination": 83,
       "player_chain": 37,
       "passport_fc": 34
@@ -1030,9 +1030,9 @@
   },
   "2026-10-18": {
     "puzzles": {
-      "club_connect": 51,
-      "top_transfers": 179,
-      "top_scorers": 85,
+      "club_connect": 153,
+      "top_transfers": 153,
+      "top_scorers": 86,
       "transfer_destination": 84,
       "player_chain": 38,
       "passport_fc": 35
@@ -1053,9 +1053,9 @@
   },
   "2026-10-19": {
     "puzzles": {
-      "club_connect": 78,
-      "top_transfers": 81,
-      "top_scorers": 81,
+      "club_connect": 80,
+      "top_transfers": 84,
+      "top_scorers": 82,
       "transfer_destination": 85,
       "player_chain": 39,
       "passport_fc": 36
@@ -1064,9 +1064,9 @@
   },
   "2026-10-20": {
     "puzzles": {
-      "club_connect": 171,
-      "top_transfers": 171,
-      "top_scorers": 105,
+      "club_connect": 64,
+      "top_transfers": 199,
+      "top_scorers": 116,
       "transfer_destination": 86,
       "player_chain": 40,
       "passport_fc": 37
@@ -1088,9 +1088,9 @@
   },
   "2026-10-21": {
     "puzzles": {
-      "club_connect": 133,
-      "top_transfers": 133,
-      "top_scorers": 117,
+      "club_connect": 55,
+      "top_transfers": 55,
+      "top_scorers": 119,
       "transfer_destination": 87,
       "player_chain": 41,
       "passport_fc": 38
@@ -1112,9 +1112,9 @@
   },
   "2026-10-22": {
     "puzzles": {
-      "club_connect": 127,
-      "top_transfers": 127,
-      "top_scorers": 88,
+      "club_connect": 132,
+      "top_transfers": 267,
+      "top_scorers": 97,
       "transfer_destination": 88,
       "player_chain": 42,
       "passport_fc": 39
@@ -1136,8 +1136,8 @@
   },
   "2026-10-23": {
     "puzzles": {
-      "club_connect": 79,
-      "top_transfers": 82,
+      "club_connect": 81,
+      "top_transfers": 85,
       "top_scorers": 83,
       "transfer_destination": 89,
       "player_chain": 43,
@@ -1147,9 +1147,9 @@
   },
   "2026-10-24": {
     "puzzles": {
-      "club_connect": 68,
-      "top_transfers": 83,
-      "top_scorers": 92,
+      "club_connect": 82,
+      "top_transfers": 217,
+      "top_scorers": 108,
       "transfer_destination": 90,
       "player_chain": 44,
       "passport_fc": 41
@@ -1171,9 +1171,9 @@
   },
   "2026-10-25": {
     "puzzles": {
-      "club_connect": 90,
-      "top_transfers": 84,
-      "top_scorers": 94,
+      "club_connect": 99,
+      "top_transfers": 99,
+      "top_scorers": 85,
       "transfer_destination": 91,
       "player_chain": 45,
       "passport_fc": 42
@@ -1195,7 +1195,7 @@
   },
   "2026-10-26": {
     "puzzles": {
-      "club_connect": 80,
+      "club_connect": 83,
       "top_transfers": 86,
       "top_scorers": 84,
       "transfer_destination": 92,
@@ -1206,9 +1206,9 @@
   },
   "2026-10-27": {
     "puzzles": {
-      "club_connect": 81,
-      "top_transfers": 87,
-      "top_scorers": 87,
+      "club_connect": 84,
+      "top_transfers": 88,
+      "top_scorers": 88,
       "transfer_destination": 93,
       "player_chain": 47,
       "passport_fc": 44
@@ -1217,7 +1217,7 @@
   },
   "2026-10-28": {
     "puzzles": {
-      "club_connect": 82,
+      "club_connect": 85,
       "top_transfers": 89,
       "top_scorers": 89,
       "transfer_destination": 94,
@@ -1228,8 +1228,8 @@
   },
   "2026-10-29": {
     "puzzles": {
-      "club_connect": 83,
-      "top_transfers": 91,
+      "club_connect": 86,
+      "top_transfers": 90,
       "top_scorers": 90,
       "transfer_destination": 95,
       "player_chain": 49,
@@ -1239,8 +1239,8 @@
   },
   "2026-10-30": {
     "puzzles": {
-      "club_connect": 84,
-      "top_transfers": 94,
+      "club_connect": 88,
+      "top_transfers": 91,
       "top_scorers": 91,
       "transfer_destination": 96,
       "player_chain": 50,
@@ -1250,9 +1250,9 @@
   },
   "2026-10-31": {
     "puzzles": {
-      "club_connect": 140,
-      "top_transfers": 95,
-      "top_scorers": 102,
+      "club_connect": 190,
+      "top_transfers": 325,
+      "top_scorers": 112,
       "transfer_destination": 97,
       "player_chain": 51,
       "passport_fc": 48
@@ -1262,7 +1262,7 @@
       "competition": "Bundesliga",
       "home_club": "Bayern Munich",
       "away_club": "Borussia Dortmund",
-      "featured_club": "Borussia Dortmund",
+      "featured_club": "Bayern Munich",
       "hook": "⚔️ DER KLASSIKER SPECIAL!",
       "hashtags": [
         "#DerKlassiker",
@@ -1275,9 +1275,9 @@
   },
   "2026-11-01": {
     "puzzles": {
-      "club_connect": 175,
-      "top_transfers": 175,
-      "top_scorers": 95,
+      "club_connect": 71,
+      "top_transfers": 71,
+      "top_scorers": 100,
       "transfer_destination": 98,
       "player_chain": 52,
       "passport_fc": 49
@@ -1300,9 +1300,9 @@
   },
   "2026-11-02": {
     "puzzles": {
-      "club_connect": 86,
-      "top_transfers": 96,
-      "top_scorers": 93,
+      "club_connect": 89,
+      "top_transfers": 93,
+      "top_scorers": 92,
       "transfer_destination": 99,
       "player_chain": 53,
       "passport_fc": 50
@@ -1311,9 +1311,9 @@
   },
   "2026-11-03": {
     "puzzles": {
-      "club_connect": 87,
-      "top_transfers": 97,
-      "top_scorers": 120,
+      "club_connect": 57,
+      "top_transfers": 57,
+      "top_scorers": 142,
       "transfer_destination": 100,
       "player_chain": 54,
       "passport_fc": 51
@@ -1335,9 +1335,9 @@
   },
   "2026-11-04": {
     "puzzles": {
-      "club_connect": 89,
-      "top_transfers": 98,
-      "top_scorers": 96,
+      "club_connect": 91,
+      "top_transfers": 94,
+      "top_scorers": 93,
       "transfer_destination": 101,
       "player_chain": 55,
       "passport_fc": 52
@@ -1346,9 +1346,9 @@
   },
   "2026-11-05": {
     "puzzles": {
-      "club_connect": 91,
-      "top_transfers": 99,
-      "top_scorers": 108,
+      "club_connect": 138,
+      "top_transfers": 273,
+      "top_scorers": 111,
       "transfer_destination": 102,
       "player_chain": 56,
       "passport_fc": 53
@@ -1370,9 +1370,9 @@
   },
   "2026-11-06": {
     "puzzles": {
-      "club_connect": 92,
-      "top_transfers": 100,
-      "top_scorers": 97,
+      "club_connect": 93,
+      "top_transfers": 95,
+      "top_scorers": 94,
       "transfer_destination": 103,
       "player_chain": 57,
       "passport_fc": 54
@@ -1382,8 +1382,8 @@
   "2026-11-07": {
     "puzzles": {
       "club_connect": 94,
-      "top_transfers": 101,
-      "top_scorers": 99,
+      "top_transfers": 96,
+      "top_scorers": 95,
       "transfer_destination": 104,
       "player_chain": 58,
       "passport_fc": 55
@@ -1392,9 +1392,9 @@
   },
   "2026-11-08": {
     "puzzles": {
-      "club_connect": 95,
-      "top_transfers": 102,
-      "top_scorers": 3,
+      "club_connect": 227,
+      "top_transfers": 97,
+      "top_scorers": 114,
       "transfer_destination": 105,
       "player_chain": 59,
       "passport_fc": 56
@@ -1416,9 +1416,9 @@
   },
   "2026-11-09": {
     "puzzles": {
-      "club_connect": 96,
-      "top_transfers": 103,
-      "top_scorers": 100,
+      "club_connect": 95,
+      "top_transfers": 98,
+      "top_scorers": 96,
       "transfer_destination": 106,
       "player_chain": 60,
       "passport_fc": 57
@@ -1427,9 +1427,9 @@
   },
   "2026-11-10": {
     "puzzles": {
-      "club_connect": 97,
-      "top_transfers": 104,
-      "top_scorers": 101,
+      "club_connect": 96,
+      "top_transfers": 100,
+      "top_scorers": 98,
       "transfer_destination": 107,
       "player_chain": 61,
       "passport_fc": 58
@@ -1438,9 +1438,9 @@
   },
   "2026-11-11": {
     "puzzles": {
-      "club_connect": 98,
-      "top_transfers": 105,
-      "top_scorers": 103,
+      "club_connect": 97,
+      "top_transfers": 101,
+      "top_scorers": 99,
       "transfer_destination": 108,
       "player_chain": 62,
       "passport_fc": 59
@@ -1449,9 +1449,9 @@
   },
   "2026-11-12": {
     "puzzles": {
-      "club_connect": 99,
-      "top_transfers": 106,
-      "top_scorers": 104,
+      "club_connect": 98,
+      "top_transfers": 102,
+      "top_scorers": 101,
       "transfer_destination": 109,
       "player_chain": 63,
       "passport_fc": 60
@@ -1461,8 +1461,8 @@
   "2026-11-13": {
     "puzzles": {
       "club_connect": 100,
-      "top_transfers": 107,
-      "top_scorers": 106,
+      "top_transfers": 103,
+      "top_scorers": 102,
       "transfer_destination": 110,
       "player_chain": 64,
       "passport_fc": 61
@@ -1473,7 +1473,7 @@
     "puzzles": {
       "club_connect": 101,
       "top_transfers": 130,
-      "top_scorers": 107,
+      "top_scorers": 103,
       "transfer_destination": 111,
       "player_chain": 65,
       "passport_fc": 62
@@ -1496,8 +1496,8 @@
   "2026-11-15": {
     "puzzles": {
       "club_connect": 102,
-      "top_transfers": 108,
-      "top_scorers": 109,
+      "top_transfers": 104,
+      "top_scorers": 104,
       "transfer_destination": 112,
       "player_chain": 66,
       "passport_fc": 63
@@ -1507,8 +1507,8 @@
   "2026-11-16": {
     "puzzles": {
       "club_connect": 103,
-      "top_transfers": 109,
-      "top_scorers": 110,
+      "top_transfers": 105,
+      "top_scorers": 105,
       "transfer_destination": 113,
       "player_chain": 67,
       "passport_fc": 64
@@ -1519,7 +1519,7 @@
     "puzzles": {
       "club_connect": 104,
       "top_transfers": 126,
-      "top_scorers": 111,
+      "top_scorers": 107,
       "transfer_destination": 114,
       "player_chain": 68,
       "passport_fc": 65
@@ -1542,8 +1542,8 @@
   "2026-11-18": {
     "puzzles": {
       "club_connect": 105,
-      "top_transfers": 110,
-      "top_scorers": 112,
+      "top_transfers": 106,
+      "top_scorers": 109,
       "transfer_destination": 115,
       "player_chain": 69,
       "passport_fc": 66
@@ -1553,8 +1553,8 @@
   "2026-11-19": {
     "puzzles": {
       "club_connect": 106,
-      "top_transfers": 111,
-      "top_scorers": 113,
+      "top_transfers": 107,
+      "top_scorers": 110,
       "transfer_destination": 116,
       "player_chain": 70,
       "passport_fc": 67
@@ -1564,8 +1564,8 @@
   "2026-11-20": {
     "puzzles": {
       "club_connect": 107,
-      "top_transfers": 112,
-      "top_scorers": 114,
+      "top_transfers": 108,
+      "top_scorers": 113,
       "transfer_destination": 117,
       "player_chain": 71,
       "passport_fc": 68
@@ -1574,9 +1574,9 @@
   },
   "2026-11-21": {
     "puzzles": {
-      "club_connect": 108,
-      "top_transfers": 113,
-      "top_scorers": 1,
+      "club_connect": 222,
+      "top_transfers": 357,
+      "top_scorers": 7,
       "transfer_destination": 118,
       "player_chain": 72,
       "passport_fc": 69
@@ -1598,8 +1598,8 @@
   },
   "2026-11-22": {
     "puzzles": {
-      "club_connect": 109,
-      "top_transfers": 114,
+      "club_connect": 108,
+      "top_transfers": 109,
       "top_scorers": 115,
       "transfer_destination": 119,
       "player_chain": 73,
@@ -1609,9 +1609,9 @@
   },
   "2026-11-23": {
     "puzzles": {
-      "club_connect": 110,
-      "top_transfers": 115,
-      "top_scorers": 116,
+      "club_connect": 109,
+      "top_transfers": 110,
+      "top_scorers": 117,
       "transfer_destination": 120,
       "player_chain": 74,
       "passport_fc": 71
@@ -1620,9 +1620,9 @@
   },
   "2026-11-24": {
     "puzzles": {
-      "club_connect": 52,
-      "top_transfers": 116,
-      "top_scorers": 7,
+      "club_connect": 12,
+      "top_transfers": 205,
+      "top_scorers": 17,
       "transfer_destination": 121,
       "player_chain": 75,
       "passport_fc": 72
@@ -1644,32 +1644,32 @@
   },
   "2026-11-25": {
     "puzzles": {
-      "club_connect": 111,
-      "top_transfers": 117,
-      "top_scorers": 14,
+      "club_connect": 325,
+      "top_transfers": 111,
+      "top_scorers": 18,
       "transfer_destination": 122,
       "player_chain": 76,
       "passport_fc": 73
     },
     "matchday_context": {
-      "clash_name": "Paris Saint-Germain vs Roma",
+      "clash_name": "LOSC Lille vs Bayern Munich",
       "competition": "Champions League",
-      "home_club": "Paris Saint-Germain",
-      "away_club": "Roma",
-      "featured_club": "Paris Saint-Germain",
+      "home_club": "LOSC Lille",
+      "away_club": "Bayern Munich",
+      "featured_club": "Bayern Munich",
       "hook": "⭐ CHAMPIONS LEAGUE NIGHT!",
       "hashtags": [
         "#UCL",
         "#ChampionsLeague",
-        "#ParisSaint-Germain",
-        "#Roma"
+        "#LOSCLille",
+        "#BayernMunich"
       ]
     }
   },
   "2026-11-26": {
     "puzzles": {
-      "club_connect": 112,
-      "top_transfers": 118,
+      "club_connect": 19,
+      "top_transfers": 19,
       "top_scorers": 5,
       "transfer_destination": 123,
       "player_chain": 77,
@@ -1692,8 +1692,8 @@
   },
   "2026-11-27": {
     "puzzles": {
-      "club_connect": 113,
-      "top_transfers": 119,
+      "club_connect": 110,
+      "top_transfers": 112,
       "top_scorers": 118,
       "transfer_destination": 124,
       "player_chain": 78,
@@ -1703,9 +1703,9 @@
   },
   "2026-11-28": {
     "puzzles": {
-      "club_connect": 180,
-      "top_transfers": 7,
-      "top_scorers": 15,
+      "club_connect": 283,
+      "top_transfers": 343,
+      "top_scorers": 8,
       "transfer_destination": 125,
       "player_chain": 79,
       "passport_fc": 76
@@ -1727,9 +1727,9 @@
   },
   "2026-11-29": {
     "puzzles": {
-      "club_connect": 114,
-      "top_transfers": 120,
-      "top_scorers": 119,
+      "club_connect": 111,
+      "top_transfers": 113,
+      "top_scorers": 120,
       "transfer_destination": 126,
       "player_chain": 80,
       "passport_fc": 77
@@ -1738,8 +1738,8 @@
   },
   "2026-11-30": {
     "puzzles": {
-      "club_connect": 115,
-      "top_transfers": 121,
+      "club_connect": 112,
+      "top_transfers": 114,
       "top_scorers": 121,
       "transfer_destination": 127,
       "player_chain": 81,
@@ -1749,8 +1749,8 @@
   },
   "2026-12-01": {
     "puzzles": {
-      "club_connect": 116,
-      "top_transfers": 122,
+      "club_connect": 113,
+      "top_transfers": 115,
       "top_scorers": 122,
       "transfer_destination": 128,
       "player_chain": 82,
@@ -1760,8 +1760,8 @@
   },
   "2026-12-02": {
     "puzzles": {
-      "club_connect": 117,
-      "top_transfers": 123,
+      "club_connect": 114,
+      "top_transfers": 116,
       "top_scorers": 123,
       "transfer_destination": 129,
       "player_chain": 83,
@@ -1771,8 +1771,8 @@
   },
   "2026-12-03": {
     "puzzles": {
-      "club_connect": 118,
-      "top_transfers": 124,
+      "club_connect": 115,
+      "top_transfers": 117,
       "top_scorers": 124,
       "transfer_destination": 130,
       "player_chain": 84,
@@ -1782,8 +1782,8 @@
   },
   "2026-12-04": {
     "puzzles": {
-      "club_connect": 119,
-      "top_transfers": 125,
+      "club_connect": 116,
+      "top_transfers": 118,
       "top_scorers": 125,
       "transfer_destination": 131,
       "player_chain": 85,
@@ -1793,9 +1793,9 @@
   },
   "2026-12-05": {
     "puzzles": {
-      "club_connect": 120,
-      "top_transfers": 128,
-      "top_scorers": 21,
+      "club_connect": 117,
+      "top_transfers": 119,
+      "top_scorers": 146,
       "transfer_destination": 132,
       "player_chain": 86,
       "passport_fc": 83
@@ -1817,9 +1817,9 @@
   },
   "2026-12-06": {
     "puzzles": {
-      "club_connect": 121,
-      "top_transfers": 129,
-      "top_scorers": 22,
+      "club_connect": 217,
+      "top_transfers": 120,
+      "top_scorers": 149,
       "transfer_destination": 133,
       "player_chain": 87,
       "passport_fc": 84
@@ -1841,8 +1841,8 @@
   },
   "2026-12-07": {
     "puzzles": {
-      "club_connect": 122,
-      "top_transfers": 131,
+      "club_connect": 118,
+      "top_transfers": 121,
       "top_scorers": 126,
       "transfer_destination": 134,
       "player_chain": 88,
@@ -1852,9 +1852,9 @@
   },
   "2026-12-08": {
     "puzzles": {
-      "club_connect": 7,
-      "top_transfers": 132,
-      "top_scorers": 26,
+      "club_connect": 234,
+      "top_transfers": 122,
+      "top_scorers": 19,
       "transfer_destination": 135,
       "player_chain": 89,
       "passport_fc": 86
@@ -1864,7 +1864,7 @@
       "competition": "Champions League",
       "home_club": "Barcelona",
       "away_club": "Manchester City",
-      "featured_club": "Manchester City",
+      "featured_club": "Barcelona",
       "hook": "⭐ CHAMPIONS LEAGUE NIGHT!",
       "hashtags": [
         "#UCL",
@@ -1876,9 +1876,9 @@
   },
   "2026-12-09": {
     "puzzles": {
-      "club_connect": 12,
-      "top_transfers": 134,
-      "top_scorers": 29,
+      "club_connect": 70,
+      "top_transfers": 187,
+      "top_scorers": 20,
       "transfer_destination": 136,
       "player_chain": 90,
       "passport_fc": 87
@@ -1900,9 +1900,9 @@
   },
   "2026-12-10": {
     "puzzles": {
-      "club_connect": 126,
-      "top_transfers": 136,
-      "top_scorers": 17,
+      "club_connect": 249,
+      "top_transfers": 249,
+      "top_scorers": 13,
       "transfer_destination": 137,
       "player_chain": 91,
       "passport_fc": 88
@@ -1924,8 +1924,8 @@
   },
   "2026-12-11": {
     "puzzles": {
-      "club_connect": 123,
-      "top_transfers": 138,
+      "club_connect": 119,
+      "top_transfers": 123,
       "top_scorers": 127,
       "transfer_destination": 138,
       "player_chain": 92,
@@ -1935,9 +1935,9 @@
   },
   "2026-12-12": {
     "puzzles": {
-      "club_connect": 124,
-      "top_transfers": 139,
-      "top_scorers": 28,
+      "club_connect": 208,
+      "top_transfers": 124,
+      "top_scorers": 39,
       "transfer_destination": 139,
       "player_chain": 93,
       "passport_fc": 90
@@ -1959,9 +1959,9 @@
   },
   "2026-12-13": {
     "puzzles": {
-      "club_connect": 34,
-      "top_transfers": 141,
-      "top_scorers": 4,
+      "club_connect": 26,
+      "top_transfers": 297,
+      "top_scorers": 1,
       "transfer_destination": 140,
       "player_chain": 94,
       "passport_fc": 91
@@ -1983,8 +1983,8 @@
   },
   "2026-12-14": {
     "puzzles": {
-      "club_connect": 125,
-      "top_transfers": 142,
+      "club_connect": 120,
+      "top_transfers": 125,
       "top_scorers": 128,
       "transfer_destination": 141,
       "player_chain": 95,
@@ -1994,8 +1994,8 @@
   },
   "2026-12-15": {
     "puzzles": {
-      "club_connect": 128,
-      "top_transfers": 143,
+      "club_connect": 121,
+      "top_transfers": 127,
       "top_scorers": 129,
       "transfer_destination": 142,
       "player_chain": 96,
@@ -2005,8 +2005,8 @@
   },
   "2026-12-16": {
     "puzzles": {
-      "club_connect": 129,
-      "top_transfers": 144,
+      "club_connect": 122,
+      "top_transfers": 128,
       "top_scorers": 130,
       "transfer_destination": 143,
       "player_chain": 97,
@@ -2016,8 +2016,8 @@
   },
   "2026-12-17": {
     "puzzles": {
-      "club_connect": 130,
-      "top_transfers": 145,
+      "club_connect": 123,
+      "top_transfers": 129,
       "top_scorers": 131,
       "transfer_destination": 144,
       "player_chain": 98,
@@ -2027,8 +2027,8 @@
   },
   "2026-12-18": {
     "puzzles": {
-      "club_connect": 131,
-      "top_transfers": 146,
+      "club_connect": 124,
+      "top_transfers": 131,
       "top_scorers": 132,
       "transfer_destination": 145,
       "player_chain": 99,
@@ -2038,9 +2038,9 @@
   },
   "2026-12-19": {
     "puzzles": {
-      "club_connect": 132,
-      "top_transfers": 147,
-      "top_scorers": 35,
+      "club_connect": 357,
+      "top_transfers": 132,
+      "top_scorers": 44,
       "transfer_destination": 146,
       "player_chain": 100,
       "passport_fc": 97
@@ -2062,8 +2062,8 @@
   },
   "2026-12-20": {
     "puzzles": {
-      "club_connect": 179,
-      "top_transfers": 148,
+      "club_connect": 17,
+      "top_transfers": 17,
       "top_scorers": 9,
       "transfer_destination": 147,
       "player_chain": 101,
@@ -2085,8 +2085,8 @@
   },
   "2026-12-21": {
     "puzzles": {
-      "club_connect": 134,
-      "top_transfers": 149,
+      "club_connect": 125,
+      "top_transfers": 133,
       "top_scorers": 133,
       "transfer_destination": 148,
       "player_chain": 102,
@@ -2096,8 +2096,8 @@
   },
   "2026-12-22": {
     "puzzles": {
-      "club_connect": 136,
-      "top_transfers": 150,
+      "club_connect": 126,
+      "top_transfers": 134,
       "top_scorers": 134,
       "transfer_destination": 149,
       "player_chain": 103,
@@ -2107,8 +2107,8 @@
   },
   "2026-12-23": {
     "puzzles": {
-      "club_connect": 138,
-      "top_transfers": 151,
+      "club_connect": 127,
+      "top_transfers": 135,
       "top_scorers": 135,
       "transfer_destination": 150,
       "player_chain": 104,
@@ -2118,8 +2118,8 @@
   },
   "2026-12-24": {
     "puzzles": {
-      "club_connect": 139,
-      "top_transfers": 153,
+      "club_connect": 128,
+      "top_transfers": 136,
       "top_scorers": 136,
       "transfer_destination": 151,
       "player_chain": 105,
@@ -2129,8 +2129,8 @@
   },
   "2026-12-25": {
     "puzzles": {
-      "club_connect": 141,
-      "top_transfers": 154,
+      "club_connect": 129,
+      "top_transfers": 137,
       "top_scorers": 137,
       "transfer_destination": 152,
       "player_chain": 106,
@@ -2140,8 +2140,8 @@
   },
   "2026-12-26": {
     "puzzles": {
-      "club_connect": 142,
-      "top_transfers": 155,
+      "club_connect": 130,
+      "top_transfers": 138,
       "top_scorers": 138,
       "transfer_destination": 153,
       "player_chain": 107,
@@ -2151,8 +2151,8 @@
   },
   "2026-12-27": {
     "puzzles": {
-      "club_connect": 143,
-      "top_transfers": 156,
+      "club_connect": 131,
+      "top_transfers": 139,
       "top_scorers": 139,
       "transfer_destination": 154,
       "player_chain": 108,
@@ -2162,8 +2162,8 @@
   },
   "2026-12-28": {
     "puzzles": {
-      "club_connect": 144,
-      "top_transfers": 157,
+      "club_connect": 133,
+      "top_transfers": 140,
       "top_scorers": 140,
       "transfer_destination": 155,
       "player_chain": 109,
@@ -2173,8 +2173,8 @@
   },
   "2026-12-29": {
     "puzzles": {
-      "club_connect": 145,
-      "top_transfers": 158,
+      "club_connect": 134,
+      "top_transfers": 141,
       "top_scorers": 141,
       "transfer_destination": 156,
       "player_chain": 110,
@@ -2184,9 +2184,9 @@
   },
   "2026-12-30": {
     "puzzles": {
-      "club_connect": 146,
-      "top_transfers": 159,
-      "top_scorers": 142,
+      "club_connect": 135,
+      "top_transfers": 142,
+      "top_scorers": 143,
       "transfer_destination": 157,
       "player_chain": 111,
       "passport_fc": 108
@@ -2195,9 +2195,9 @@
   },
   "2026-12-31": {
     "puzzles": {
-      "club_connect": 147,
-      "top_transfers": 160,
-      "top_scorers": 143,
+      "club_connect": 136,
+      "top_transfers": 143,
+      "top_scorers": 144,
       "transfer_destination": 158,
       "player_chain": 112,
       "passport_fc": 109
@@ -2206,9 +2206,9 @@
   },
   "2027-01-01": {
     "puzzles": {
-      "club_connect": 148,
-      "top_transfers": 161,
-      "top_scorers": 144,
+      "club_connect": 137,
+      "top_transfers": 144,
+      "top_scorers": 145,
       "transfer_destination": 159,
       "player_chain": 113,
       "passport_fc": 110
@@ -2217,9 +2217,9 @@
   },
   "2027-01-02": {
     "puzzles": {
-      "club_connect": 149,
-      "top_transfers": 163,
-      "top_scorers": 145,
+      "club_connect": 139,
+      "top_transfers": 145,
+      "top_scorers": 147,
       "transfer_destination": 160,
       "player_chain": 114,
       "passport_fc": 111
@@ -2228,9 +2228,9 @@
   },
   "2027-01-03": {
     "puzzles": {
-      "club_connect": 93,
-      "top_transfers": 93,
-      "top_scorers": 39,
+      "club_connect": 343,
+      "top_transfers": 146,
+      "top_scorers": 46,
       "transfer_destination": 161,
       "player_chain": 115,
       "passport_fc": 112
@@ -2240,7 +2240,7 @@
       "competition": "Premier League",
       "home_club": "Manchester City",
       "away_club": "Tottenham Hotspur",
-      "featured_club": "Tottenham Hotspur",
+      "featured_club": "Manchester City",
       "hook": "⚔️ PREMIER LEAGUE BLOCKBUSTER!",
       "hashtags": [
         "#TOTMCI",
@@ -2252,9 +2252,9 @@
   },
   "2027-01-04": {
     "puzzles": {
-      "club_connect": 150,
-      "top_transfers": 164,
-      "top_scorers": 146,
+      "club_connect": 140,
+      "top_transfers": 149,
+      "top_scorers": 148,
       "transfer_destination": 162,
       "player_chain": 116,
       "passport_fc": 113
@@ -2263,9 +2263,9 @@
   },
   "2027-01-05": {
     "puzzles": {
-      "club_connect": 151,
-      "top_transfers": 165,
-      "top_scorers": 147,
+      "club_connect": 141,
+      "top_transfers": 150,
+      "top_scorers": 150,
       "transfer_destination": 163,
       "player_chain": 117,
       "passport_fc": 114
@@ -2275,8 +2275,8 @@
   "2027-01-06": {
     "puzzles": {
       "club_connect": 162,
-      "top_transfers": 167,
-      "top_scorers": 10,
+      "top_transfers": 151,
+      "top_scorers": 28,
       "transfer_destination": 164,
       "player_chain": 118,
       "passport_fc": 115
@@ -2297,9 +2297,9 @@
   },
   "2027-01-07": {
     "puzzles": {
-      "club_connect": 153,
-      "top_transfers": 168,
-      "top_scorers": 148,
+      "club_connect": 142,
+      "top_transfers": 152,
+      "top_scorers": 151,
       "transfer_destination": 165,
       "player_chain": 119,
       "passport_fc": 116
@@ -2308,9 +2308,9 @@
   },
   "2027-01-08": {
     "puzzles": {
-      "club_connect": 154,
-      "top_transfers": 169,
-      "top_scorers": 149,
+      "club_connect": 143,
+      "top_transfers": 154,
+      "top_scorers": 152,
       "transfer_destination": 166,
       "player_chain": 120,
       "passport_fc": 117
@@ -2319,9 +2319,9 @@
   },
   "2027-01-09": {
     "puzzles": {
-      "club_connect": 155,
-      "top_transfers": 170,
-      "top_scorers": 150,
+      "club_connect": 144,
+      "top_transfers": 156,
+      "top_scorers": 153,
       "transfer_destination": 167,
       "player_chain": 121,
       "passport_fc": 118
@@ -2330,9 +2330,9 @@
   },
   "2027-01-10": {
     "puzzles": {
-      "club_connect": 88,
-      "top_transfers": 51,
-      "top_scorers": 12,
+      "club_connect": 52,
+      "top_transfers": 157,
+      "top_scorers": 33,
       "transfer_destination": 168,
       "player_chain": 122,
       "passport_fc": 119
@@ -2355,9 +2355,9 @@
   },
   "2027-01-11": {
     "puzzles": {
-      "club_connect": 156,
-      "top_transfers": 172,
-      "top_scorers": 151,
+      "club_connect": 145,
+      "top_transfers": 158,
+      "top_scorers": 154,
       "transfer_destination": 169,
       "player_chain": 123,
       "passport_fc": 120
@@ -2366,9 +2366,9 @@
   },
   "2027-01-12": {
     "puzzles": {
-      "club_connect": 157,
-      "top_transfers": 173,
-      "top_scorers": 152,
+      "club_connect": 146,
+      "top_transfers": 159,
+      "top_scorers": 155,
       "transfer_destination": 170,
       "player_chain": 124,
       "passport_fc": 121
@@ -2377,9 +2377,9 @@
   },
   "2027-01-13": {
     "puzzles": {
-      "club_connect": 158,
-      "top_transfers": 174,
-      "top_scorers": 153,
+      "club_connect": 149,
+      "top_transfers": 160,
+      "top_scorers": 156,
       "transfer_destination": 171,
       "player_chain": 125,
       "passport_fc": 122
@@ -2388,9 +2388,9 @@
   },
   "2027-01-14": {
     "puzzles": {
-      "club_connect": 159,
-      "top_transfers": 176,
-      "top_scorers": 154,
+      "club_connect": 150,
+      "top_transfers": 161,
+      "top_scorers": 157,
       "transfer_destination": 172,
       "player_chain": 126,
       "passport_fc": 123
@@ -2399,9 +2399,9 @@
   },
   "2027-01-15": {
     "puzzles": {
-      "club_connect": 160,
-      "top_transfers": 177,
-      "top_scorers": 155,
+      "club_connect": 151,
+      "top_transfers": 163,
+      "top_scorers": 158,
       "transfer_destination": 173,
       "player_chain": 127,
       "passport_fc": 124
@@ -2410,9 +2410,9 @@
   },
   "2027-01-16": {
     "puzzles": {
-      "club_connect": 161,
-      "top_transfers": 178,
-      "top_scorers": 156,
+      "club_connect": 152,
+      "top_transfers": 164,
+      "top_scorers": 159,
       "transfer_destination": 174,
       "player_chain": 128,
       "passport_fc": 125
@@ -2421,9 +2421,9 @@
   },
   "2027-01-17": {
     "puzzles": {
-      "club_connect": 163,
-      "top_transfers": 1,
-      "top_scorers": 157,
+      "club_connect": 154,
+      "top_transfers": 165,
+      "top_scorers": 160,
       "transfer_destination": 175,
       "player_chain": 129,
       "passport_fc": 126
@@ -2432,9 +2432,9 @@
   },
   "2027-01-18": {
     "puzzles": {
-      "club_connect": 164,
-      "top_transfers": 2,
-      "top_scorers": 158,
+      "club_connect": 156,
+      "top_transfers": 166,
+      "top_scorers": 161,
       "transfer_destination": 176,
       "player_chain": 130,
       "passport_fc": 127
@@ -2443,9 +2443,9 @@
   },
   "2027-01-19": {
     "puzzles": {
-      "club_connect": 63,
-      "top_transfers": 63,
-      "top_scorers": 32,
+      "club_connect": 187,
+      "top_transfers": 87,
+      "top_scorers": 36,
       "transfer_destination": 177,
       "player_chain": 131,
       "passport_fc": 128
@@ -2455,7 +2455,7 @@
       "competition": "Champions League",
       "home_club": "Inter",
       "away_club": "Liverpool",
-      "featured_club": "Liverpool",
+      "featured_club": "Inter",
       "hook": "⭐ CHAMPIONS LEAGUE NIGHT!",
       "hashtags": [
         "#UCL",
@@ -2467,8 +2467,8 @@
   },
   "2027-01-20": {
     "puzzles": {
-      "club_connect": 5,
-      "top_transfers": 5,
+      "club_connect": 192,
+      "top_transfers": 327,
       "top_scorers": 38,
       "transfer_destination": 178,
       "player_chain": 132,
@@ -2479,7 +2479,7 @@
       "competition": "Champions League",
       "home_club": "Manchester United",
       "away_club": "Bayern Munich",
-      "featured_club": "Bayern Munich",
+      "featured_club": "Manchester United",
       "hook": "⭐ CHAMPIONS LEAGUE NIGHT!",
       "hashtags": [
         "#UCL",
@@ -2491,9 +2491,9 @@
   },
   "2027-01-21": {
     "puzzles": {
-      "club_connect": 44,
-      "top_transfers": 3,
-      "top_scorers": 159,
+      "club_connect": 352,
+      "top_transfers": 15,
+      "top_scorers": 162,
       "transfer_destination": 179,
       "player_chain": 133,
       "passport_fc": 130
@@ -2503,7 +2503,7 @@
       "competition": "UEFA Conference League",
       "home_club": "Chelsea",
       "away_club": "Real Betis",
-      "featured_club": "Real Betis",
+      "featured_club": "Chelsea",
       "hook": "⭐ CONFERENCE LEAGUE SPECIAL!",
       "hashtags": [
         "#UECL",
@@ -2515,9 +2515,9 @@
   },
   "2027-01-22": {
     "puzzles": {
-      "club_connect": 165,
-      "top_transfers": 4,
-      "top_scorers": 160,
+      "club_connect": 157,
+      "top_transfers": 167,
+      "top_scorers": 163,
       "transfer_destination": 180,
       "player_chain": 134,
       "passport_fc": 131
@@ -2526,10 +2526,10 @@
   },
   "2027-01-23": {
     "puzzles": {
-      "club_connect": 58,
-      "top_transfers": 6,
-      "top_scorers": 50,
-      "transfer_destination": 1,
+      "club_connect": 327,
+      "top_transfers": 168,
+      "top_scorers": 49,
+      "transfer_destination": 181,
       "player_chain": 135,
       "passport_fc": 132
     },
@@ -2550,10 +2550,10 @@
   },
   "2027-01-24": {
     "puzzles": {
-      "club_connect": 167,
-      "top_transfers": 8,
-      "top_scorers": 161,
-      "transfer_destination": 2,
+      "club_connect": 158,
+      "top_transfers": 169,
+      "top_scorers": 164,
+      "transfer_destination": 182,
       "player_chain": 136,
       "passport_fc": 133
     },
@@ -2561,10 +2561,10 @@
   },
   "2027-01-25": {
     "puzzles": {
-      "club_connect": 168,
-      "top_transfers": 9,
-      "top_scorers": 162,
-      "transfer_destination": 3,
+      "club_connect": 159,
+      "top_transfers": 170,
+      "top_scorers": 165,
+      "transfer_destination": 183,
       "player_chain": 137,
       "passport_fc": 134
     },
@@ -2572,10 +2572,10 @@
   },
   "2027-01-26": {
     "puzzles": {
-      "club_connect": 169,
-      "top_transfers": 10,
-      "top_scorers": 163,
-      "transfer_destination": 4,
+      "club_connect": 160,
+      "top_transfers": 171,
+      "top_scorers": 166,
+      "transfer_destination": 184,
       "player_chain": 138,
       "passport_fc": 135
     },
@@ -2583,21 +2583,34 @@
   },
   "2027-01-27": {
     "puzzles": {
-      "club_connect": 170,
-      "top_transfers": 11,
-      "top_scorers": 164,
-      "transfer_destination": 5,
+      "club_connect": 155,
+      "top_transfers": 155,
+      "top_scorers": 60,
+      "transfer_destination": 185,
       "player_chain": 139,
       "passport_fc": 136
     },
-    "matchday_context": null
+    "matchday_context": {
+      "clash_name": "Roma vs LOSC Lille",
+      "competition": "Champions League",
+      "home_club": "Roma",
+      "away_club": "LOSC Lille",
+      "featured_club": "Roma",
+      "hook": "⭐ CHAMPIONS LEAGUE NIGHT!",
+      "hashtags": [
+        "#UCL",
+        "#ChampionsLeague",
+        "#Roma",
+        "#LOSCLille"
+      ]
+    }
   },
   "2027-01-28": {
     "puzzles": {
-      "club_connect": 8,
-      "top_transfers": 13,
-      "top_scorers": 18,
-      "transfer_destination": 6,
+      "club_connect": 297,
+      "top_transfers": 35,
+      "top_scorers": 15,
+      "transfer_destination": 186,
       "player_chain": 140,
       "passport_fc": 137
     },
@@ -2606,7 +2619,7 @@
       "competition": "UEFA Europa League",
       "home_club": "Lazio",
       "away_club": "Real Sociedad",
-      "featured_club": "Real Sociedad",
+      "featured_club": "Lazio",
       "hook": "⭐ EUROPA LEAGUE SHOWDOWN!",
       "hashtags": [
         "#UEL",
@@ -2618,10 +2631,10 @@
   },
   "2027-01-29": {
     "puzzles": {
-      "club_connect": 172,
-      "top_transfers": 14,
-      "top_scorers": 165,
-      "transfer_destination": 7,
+      "club_connect": 161,
+      "top_transfers": 172,
+      "top_scorers": 167,
+      "transfer_destination": 187,
       "player_chain": 141,
       "passport_fc": 138
     },
@@ -2629,10 +2642,10 @@
   },
   "2027-01-30": {
     "puzzles": {
-      "club_connect": 135,
-      "top_transfers": 135,
-      "top_scorers": 52,
-      "transfer_destination": 8,
+      "club_connect": 73,
+      "top_transfers": 73,
+      "top_scorers": 61,
+      "transfer_destination": 188,
       "player_chain": 142,
       "passport_fc": 139
     },
@@ -2653,10 +2666,10 @@
   },
   "2027-01-31": {
     "puzzles": {
-      "club_connect": 47,
-      "top_transfers": 47,
-      "top_scorers": 24,
-      "transfer_destination": 9,
+      "club_connect": 206,
+      "top_transfers": 341,
+      "top_scorers": 42,
+      "transfer_destination": 189,
       "player_chain": 143,
       "passport_fc": 140
     },
@@ -2677,10 +2690,10 @@
   },
   "2027-02-01": {
     "puzzles": {
-      "club_connect": 173,
-      "top_transfers": 15,
-      "top_scorers": 166,
-      "transfer_destination": 10,
+      "club_connect": 163,
+      "top_transfers": 173,
+      "top_scorers": 168,
+      "transfer_destination": 190,
       "player_chain": 144,
       "passport_fc": 141
     },
@@ -2688,10 +2701,10 @@
   },
   "2027-02-02": {
     "puzzles": {
-      "club_connect": 174,
-      "top_transfers": 16,
-      "top_scorers": 167,
-      "transfer_destination": 11,
+      "club_connect": 164,
+      "top_transfers": 174,
+      "top_scorers": 169,
+      "transfer_destination": 191,
       "player_chain": 145,
       "passport_fc": 142
     },
@@ -2699,10 +2712,10 @@
   },
   "2027-02-03": {
     "puzzles": {
-      "club_connect": 176,
-      "top_transfers": 17,
-      "top_scorers": 168,
-      "transfer_destination": 12,
+      "club_connect": 165,
+      "top_transfers": 175,
+      "top_scorers": 170,
+      "transfer_destination": 192,
       "player_chain": 146,
       "passport_fc": 143
     },
@@ -2710,10 +2723,10 @@
   },
   "2027-02-04": {
     "puzzles": {
-      "club_connect": 177,
-      "top_transfers": 18,
-      "top_scorers": 169,
-      "transfer_destination": 13,
+      "club_connect": 166,
+      "top_transfers": 176,
+      "top_scorers": 171,
+      "transfer_destination": 193,
       "player_chain": 147,
       "passport_fc": 144
     },
@@ -2721,10 +2734,10 @@
   },
   "2027-02-05": {
     "puzzles": {
-      "club_connect": 178,
-      "top_transfers": 19,
-      "top_scorers": 170,
-      "transfer_destination": 14,
+      "club_connect": 167,
+      "top_transfers": 177,
+      "top_scorers": 172,
+      "transfer_destination": 194,
       "player_chain": 148,
       "passport_fc": 145
     },
@@ -2732,10 +2745,10 @@
   },
   "2027-02-06": {
     "puzzles": {
-      "club_connect": 68,
-      "top_transfers": 20,
-      "top_scorers": 73,
-      "transfer_destination": 15,
+      "club_connect": 82,
+      "top_transfers": 217,
+      "top_scorers": 106,
+      "transfer_destination": 195,
       "player_chain": 149,
       "passport_fc": 146
     },
@@ -2756,10 +2769,10 @@
   },
   "2027-02-07": {
     "puzzles": {
-      "club_connect": 90,
-      "top_transfers": 21,
-      "top_scorers": 6,
-      "transfer_destination": 16,
+      "club_connect": 99,
+      "top_transfers": 99,
+      "top_scorers": 23,
+      "transfer_destination": 196,
       "player_chain": 150,
       "passport_fc": 147
     },
@@ -2780,10 +2793,10 @@
   },
   "2027-02-08": {
     "puzzles": {
-      "club_connect": 1,
-      "top_transfers": 22,
-      "top_scorers": 171,
-      "transfer_destination": 17,
+      "club_connect": 168,
+      "top_transfers": 178,
+      "top_scorers": 173,
+      "transfer_destination": 197,
       "player_chain": 151,
       "passport_fc": 148
     },
@@ -2791,10 +2804,10 @@
   },
   "2027-02-09": {
     "puzzles": {
-      "club_connect": 2,
-      "top_transfers": 23,
-      "top_scorers": 172,
-      "transfer_destination": 18,
+      "club_connect": 169,
+      "top_transfers": 179,
+      "top_scorers": 174,
+      "transfer_destination": 198,
       "player_chain": 152,
       "passport_fc": 149
     },
@@ -2802,10 +2815,10 @@
   },
   "2027-02-10": {
     "puzzles": {
-      "club_connect": 3,
-      "top_transfers": 25,
-      "top_scorers": 75,
-      "transfer_destination": 19,
+      "club_connect": 170,
+      "top_transfers": 180,
+      "top_scorers": 108,
+      "transfer_destination": 199,
       "player_chain": 153,
       "passport_fc": 150
     },
@@ -2814,7 +2827,7 @@
       "competition": "Premier League",
       "home_club": "Tottenham Hotspur",
       "away_club": "Manchester City",
-      "featured_club": "Manchester City",
+      "featured_club": "Tottenham Hotspur",
       "hook": "⚔️ PREMIER LEAGUE BLOCKBUSTER!",
       "hashtags": [
         "#TOTMCI",
@@ -2826,10 +2839,10 @@
   },
   "2027-02-11": {
     "puzzles": {
-      "club_connect": 4,
-      "top_transfers": 26,
-      "top_scorers": 173,
-      "transfer_destination": 20,
+      "club_connect": 171,
+      "top_transfers": 181,
+      "top_scorers": 175,
+      "transfer_destination": 200,
       "player_chain": 154,
       "passport_fc": 151
     },
@@ -2837,10 +2850,10 @@
   },
   "2027-02-12": {
     "puzzles": {
-      "club_connect": 6,
-      "top_transfers": 27,
-      "top_scorers": 174,
-      "transfer_destination": 21,
+      "club_connect": 172,
+      "top_transfers": 182,
+      "top_scorers": 176,
+      "transfer_destination": 201,
       "player_chain": 155,
       "passport_fc": 152
     },
@@ -2848,10 +2861,10 @@
   },
   "2027-02-13": {
     "puzzles": {
-      "club_connect": 9,
-      "top_transfers": 28,
-      "top_scorers": 175,
-      "transfer_destination": 22,
+      "club_connect": 173,
+      "top_transfers": 183,
+      "top_scorers": 177,
+      "transfer_destination": 202,
       "player_chain": 156,
       "passport_fc": 153
     },
@@ -2859,10 +2872,10 @@
   },
   "2027-02-14": {
     "puzzles": {
-      "club_connect": 175,
-      "top_transfers": 175,
-      "top_scorers": 25,
-      "transfer_destination": 23,
+      "club_connect": 322,
+      "top_transfers": 71,
+      "top_scorers": 62,
+      "transfer_destination": 203,
       "player_chain": 157,
       "passport_fc": 154
     },
@@ -2871,7 +2884,7 @@
       "competition": "Serie A",
       "home_club": "Inter",
       "away_club": "AC Milan",
-      "featured_club": "AC Milan",
+      "featured_club": "Inter",
       "hook": "⚔️ DERBY DELLA MADONNINA SPECIAL!",
       "hashtags": [
         "#InterMilan",
@@ -2884,10 +2897,10 @@
   },
   "2027-02-15": {
     "puzzles": {
-      "club_connect": 10,
-      "top_transfers": 29,
-      "top_scorers": 176,
-      "transfer_destination": 24,
+      "club_connect": 174,
+      "top_transfers": 184,
+      "top_scorers": 178,
+      "transfer_destination": 204,
       "player_chain": 158,
       "passport_fc": 155
     },
@@ -2895,10 +2908,10 @@
   },
   "2027-02-16": {
     "puzzles": {
-      "club_connect": 11,
-      "top_transfers": 30,
-      "top_scorers": 177,
-      "transfer_destination": 25,
+      "club_connect": 175,
+      "top_transfers": 185,
+      "top_scorers": 179,
+      "transfer_destination": 205,
       "player_chain": 159,
       "passport_fc": 156
     },
@@ -2906,10 +2919,10 @@
   },
   "2027-02-17": {
     "puzzles": {
-      "club_connect": 13,
-      "top_transfers": 31,
-      "top_scorers": 178,
-      "transfer_destination": 26,
+      "club_connect": 176,
+      "top_transfers": 186,
+      "top_scorers": 180,
+      "transfer_destination": 206,
       "player_chain": 160,
       "passport_fc": 157
     },
@@ -2917,10 +2930,10 @@
   },
   "2027-02-18": {
     "puzzles": {
-      "club_connect": 14,
-      "top_transfers": 32,
-      "top_scorers": 179,
-      "transfer_destination": 27,
+      "club_connect": 177,
+      "top_transfers": 188,
+      "top_scorers": 181,
+      "transfer_destination": 207,
       "player_chain": 161,
       "passport_fc": 158
     },
@@ -2928,10 +2941,10 @@
   },
   "2027-02-19": {
     "puzzles": {
-      "club_connect": 15,
-      "top_transfers": 33,
-      "top_scorers": 180,
-      "transfer_destination": 28,
+      "club_connect": 178,
+      "top_transfers": 189,
+      "top_scorers": 182,
+      "transfer_destination": 208,
       "player_chain": 162,
       "passport_fc": 159
     },
@@ -2939,10 +2952,10 @@
   },
   "2027-02-20": {
     "puzzles": {
-      "club_connect": 16,
-      "top_transfers": 35,
-      "top_scorers": 2,
-      "transfer_destination": 29,
+      "club_connect": 179,
+      "top_transfers": 191,
+      "top_scorers": 183,
+      "transfer_destination": 209,
       "player_chain": 163,
       "passport_fc": 160
     },
@@ -2950,10 +2963,10 @@
   },
   "2027-02-21": {
     "puzzles": {
-      "club_connect": 17,
-      "top_transfers": 36,
-      "top_scorers": 3,
-      "transfer_destination": 30,
+      "club_connect": 180,
+      "top_transfers": 193,
+      "top_scorers": 184,
+      "transfer_destination": 210,
       "player_chain": 164,
       "passport_fc": 161
     },
@@ -2961,10 +2974,10 @@
   },
   "2027-02-22": {
     "puzzles": {
-      "club_connect": 18,
-      "top_transfers": 37,
-      "top_scorers": 8,
-      "transfer_destination": 31,
+      "club_connect": 181,
+      "top_transfers": 194,
+      "top_scorers": 185,
+      "transfer_destination": 211,
       "player_chain": 165,
       "passport_fc": 162
     },
@@ -2972,10 +2985,10 @@
   },
   "2027-02-23": {
     "puzzles": {
-      "club_connect": 19,
-      "top_transfers": 39,
-      "top_scorers": 11,
-      "transfer_destination": 32,
+      "club_connect": 182,
+      "top_transfers": 195,
+      "top_scorers": 186,
+      "transfer_destination": 212,
       "player_chain": 166,
       "passport_fc": 163
     },
@@ -2983,10 +2996,10 @@
   },
   "2027-02-24": {
     "puzzles": {
-      "club_connect": 20,
-      "top_transfers": 40,
-      "top_scorers": 13,
-      "transfer_destination": 33,
+      "club_connect": 183,
+      "top_transfers": 196,
+      "top_scorers": 187,
+      "transfer_destination": 213,
       "player_chain": 167,
       "passport_fc": 164
     },
@@ -2994,10 +3007,10 @@
   },
   "2027-02-25": {
     "puzzles": {
-      "club_connect": 21,
-      "top_transfers": 41,
-      "top_scorers": 16,
-      "transfer_destination": 34,
+      "club_connect": 184,
+      "top_transfers": 197,
+      "top_scorers": 188,
+      "transfer_destination": 214,
       "player_chain": 168,
       "passport_fc": 165
     },
@@ -3005,10 +3018,10 @@
   },
   "2027-02-26": {
     "puzzles": {
-      "club_connect": 22,
-      "top_transfers": 42,
-      "top_scorers": 19,
-      "transfer_destination": 35,
+      "club_connect": 185,
+      "top_transfers": 198,
+      "top_scorers": 189,
+      "transfer_destination": 215,
       "player_chain": 169,
       "passport_fc": 166
     },
@@ -3016,10 +3029,10 @@
   },
   "2027-02-27": {
     "puzzles": {
-      "club_connect": 23,
-      "top_transfers": 44,
-      "top_scorers": 76,
-      "transfer_destination": 36,
+      "club_connect": 87,
+      "top_transfers": 200,
+      "top_scorers": 190,
+      "transfer_destination": 216,
       "player_chain": 170,
       "passport_fc": 167
     },
@@ -3028,7 +3041,7 @@
       "competition": "Premier League",
       "home_club": "Tottenham Hotspur",
       "away_club": "Liverpool",
-      "featured_club": "Tottenham Hotspur",
+      "featured_club": "Liverpool",
       "hook": "⚔️ PREMIER LEAGUE BLOCKBUSTER!",
       "hashtags": [
         "#TOTLIV",
@@ -3040,10 +3053,10 @@
   },
   "2027-02-28": {
     "puzzles": {
-      "club_connect": 25,
-      "top_transfers": 45,
-      "top_scorers": 20,
-      "transfer_destination": 37,
+      "club_connect": 186,
+      "top_transfers": 201,
+      "top_scorers": 191,
+      "transfer_destination": 217,
       "player_chain": 171,
       "passport_fc": 168
     },
@@ -3051,10 +3064,10 @@
   },
   "2027-03-01": {
     "puzzles": {
-      "club_connect": 26,
-      "top_transfers": 46,
-      "top_scorers": 23,
-      "transfer_destination": 38,
+      "club_connect": 188,
+      "top_transfers": 202,
+      "top_scorers": 192,
+      "transfer_destination": 218,
       "player_chain": 172,
       "passport_fc": 169
     },
@@ -3062,10 +3075,10 @@
   },
   "2027-03-02": {
     "puzzles": {
-      "club_connect": 27,
-      "top_transfers": 48,
-      "top_scorers": 27,
-      "transfer_destination": 39,
+      "club_connect": 189,
+      "top_transfers": 203,
+      "top_scorers": 193,
+      "transfer_destination": 219,
       "player_chain": 173,
       "passport_fc": 170
     },
@@ -3073,10 +3086,10 @@
   },
   "2027-03-03": {
     "puzzles": {
-      "club_connect": 28,
-      "top_transfers": 49,
-      "top_scorers": 30,
-      "transfer_destination": 40,
+      "club_connect": 191,
+      "top_transfers": 204,
+      "top_scorers": 194,
+      "transfer_destination": 220,
       "player_chain": 174,
       "passport_fc": 171
     },
@@ -3084,10 +3097,10 @@
   },
   "2027-03-04": {
     "puzzles": {
-      "club_connect": 29,
-      "top_transfers": 50,
-      "top_scorers": 31,
-      "transfer_destination": 41,
+      "club_connect": 193,
+      "top_transfers": 207,
+      "top_scorers": 195,
+      "transfer_destination": 221,
       "player_chain": 175,
       "passport_fc": 172
     },
@@ -3095,10 +3108,10 @@
   },
   "2027-03-05": {
     "puzzles": {
-      "club_connect": 30,
-      "top_transfers": 53,
-      "top_scorers": 33,
-      "transfer_destination": 42,
+      "club_connect": 194,
+      "top_transfers": 209,
+      "top_scorers": 196,
+      "transfer_destination": 222,
       "player_chain": 176,
       "passport_fc": 173
     },
@@ -3106,10 +3119,10 @@
   },
   "2027-03-06": {
     "puzzles": {
-      "club_connect": 133,
-      "top_transfers": 133,
-      "top_scorers": 48,
-      "transfer_destination": 43,
+      "club_connect": 205,
+      "top_transfers": 205,
+      "top_scorers": 11,
+      "transfer_destination": 223,
       "player_chain": 177,
       "passport_fc": 174
     },
@@ -3118,7 +3131,7 @@
       "competition": "Bundesliga",
       "home_club": "Borussia Dortmund",
       "away_club": "Bayern Munich",
-      "featured_club": "Bayern Munich",
+      "featured_club": "Borussia Dortmund",
       "hook": "⚔️ DER KLASSIKER SPECIAL!",
       "hashtags": [
         "#DerKlassiker",
@@ -3131,10 +3144,10 @@
   },
   "2027-03-07": {
     "puzzles": {
-      "club_connect": 85,
-      "top_transfers": 85,
-      "top_scorers": 34,
-      "transfer_destination": 44,
+      "club_connect": 19,
+      "top_transfers": 19,
+      "top_scorers": 72,
+      "transfer_destination": 224,
       "player_chain": 178,
       "passport_fc": 175
     },
@@ -3154,10 +3167,10 @@
   },
   "2027-03-08": {
     "puzzles": {
-      "club_connect": 31,
-      "top_transfers": 54,
-      "top_scorers": 36,
-      "transfer_destination": 45,
+      "club_connect": 195,
+      "top_transfers": 210,
+      "top_scorers": 197,
+      "transfer_destination": 225,
       "player_chain": 179,
       "passport_fc": 176
     },
@@ -3165,10 +3178,10 @@
   },
   "2027-03-09": {
     "puzzles": {
-      "club_connect": 32,
-      "top_transfers": 55,
-      "top_scorers": 37,
-      "transfer_destination": 46,
+      "club_connect": 196,
+      "top_transfers": 211,
+      "top_scorers": 198,
+      "transfer_destination": 226,
       "player_chain": 180,
       "passport_fc": 177
     },
@@ -3176,45 +3189,45 @@
   },
   "2027-03-10": {
     "puzzles": {
-      "club_connect": 33,
-      "top_transfers": 56,
-      "top_scorers": 40,
-      "transfer_destination": 47,
-      "player_chain": 1,
+      "club_connect": 197,
+      "top_transfers": 212,
+      "top_scorers": 199,
+      "transfer_destination": 227,
+      "player_chain": 181,
       "passport_fc": 178
     },
     "matchday_context": null
   },
   "2027-03-11": {
     "puzzles": {
-      "club_connect": 35,
-      "top_transfers": 57,
-      "top_scorers": 41,
-      "transfer_destination": 48,
-      "player_chain": 2,
+      "club_connect": 198,
+      "top_transfers": 213,
+      "top_scorers": 200,
+      "transfer_destination": 228,
+      "player_chain": 182,
       "passport_fc": 179
     },
     "matchday_context": null
   },
   "2027-03-12": {
     "puzzles": {
-      "club_connect": 36,
-      "top_transfers": 59,
-      "top_scorers": 42,
-      "transfer_destination": 49,
-      "player_chain": 3,
+      "club_connect": 200,
+      "top_transfers": 214,
+      "top_scorers": 201,
+      "transfer_destination": 229,
+      "player_chain": 183,
       "passport_fc": 180
     },
     "matchday_context": null
   },
   "2027-03-13": {
     "puzzles": {
-      "club_connect": 52,
-      "top_transfers": 60,
-      "top_scorers": 1,
-      "transfer_destination": 50,
-      "player_chain": 4,
-      "passport_fc": 1
+      "club_connect": 12,
+      "top_transfers": 283,
+      "top_scorers": 7,
+      "transfer_destination": 230,
+      "player_chain": 184,
+      "passport_fc": 181
     },
     "matchday_context": {
       "clash_name": "Arsenal vs Chelsea (London Derby)",
@@ -3233,12 +3246,12 @@
   },
   "2027-03-14": {
     "puzzles": {
-      "club_connect": 51,
-      "top_transfers": 179,
-      "top_scorers": 56,
-      "transfer_destination": 51,
-      "player_chain": 5,
-      "passport_fc": 2
+      "club_connect": 153,
+      "top_transfers": 153,
+      "top_scorers": 86,
+      "transfer_destination": 231,
+      "player_chain": 185,
+      "passport_fc": 182
     },
     "matchday_context": {
       "clash_name": "Lazio vs Juventus",
@@ -3256,74 +3269,74 @@
   },
   "2027-03-15": {
     "puzzles": {
-      "club_connect": 37,
-      "top_transfers": 61,
-      "top_scorers": 43,
-      "transfer_destination": 52,
-      "player_chain": 6,
-      "passport_fc": 3
+      "club_connect": 201,
+      "top_transfers": 215,
+      "top_scorers": 202,
+      "transfer_destination": 232,
+      "player_chain": 186,
+      "passport_fc": 183
     },
     "matchday_context": null
   },
   "2027-03-16": {
     "puzzles": {
-      "club_connect": 39,
-      "top_transfers": 62,
-      "top_scorers": 44,
-      "transfer_destination": 53,
-      "player_chain": 7,
-      "passport_fc": 4
+      "club_connect": 202,
+      "top_transfers": 216,
+      "top_scorers": 203,
+      "transfer_destination": 233,
+      "player_chain": 187,
+      "passport_fc": 184
     },
     "matchday_context": null
   },
   "2027-03-17": {
     "puzzles": {
-      "club_connect": 40,
-      "top_transfers": 64,
-      "top_scorers": 45,
-      "transfer_destination": 54,
-      "player_chain": 8,
-      "passport_fc": 5
+      "club_connect": 203,
+      "top_transfers": 218,
+      "top_scorers": 204,
+      "transfer_destination": 234,
+      "player_chain": 188,
+      "passport_fc": 185
     },
     "matchday_context": null
   },
   "2027-03-18": {
     "puzzles": {
-      "club_connect": 41,
-      "top_transfers": 65,
-      "top_scorers": 46,
-      "transfer_destination": 55,
-      "player_chain": 9,
-      "passport_fc": 6
+      "club_connect": 204,
+      "top_transfers": 219,
+      "top_scorers": 205,
+      "transfer_destination": 235,
+      "player_chain": 189,
+      "passport_fc": 186
     },
     "matchday_context": null
   },
   "2027-03-19": {
     "puzzles": {
-      "club_connect": 42,
-      "top_transfers": 66,
-      "top_scorers": 47,
-      "transfer_destination": 56,
-      "player_chain": 10,
-      "passport_fc": 7
+      "club_connect": 207,
+      "top_transfers": 220,
+      "top_scorers": 206,
+      "transfer_destination": 236,
+      "player_chain": 190,
+      "passport_fc": 187
     },
     "matchday_context": null
   },
   "2027-03-20": {
     "puzzles": {
-      "club_connect": 7,
-      "top_transfers": 7,
-      "top_scorers": 15,
-      "transfer_destination": 57,
-      "player_chain": 11,
-      "passport_fc": 8
+      "club_connect": 57,
+      "top_transfers": 57,
+      "top_scorers": 8,
+      "transfer_destination": 237,
+      "player_chain": 191,
+      "passport_fc": 188
     },
     "matchday_context": {
       "clash_name": "Manchester Derby",
       "competition": "Premier League",
       "home_club": "Manchester City",
       "away_club": "Manchester United",
-      "featured_club": "Manchester City",
+      "featured_club": "Manchester United",
       "hook": "⚔️ MANCHESTER DERBY SPECIAL!",
       "hashtags": [
         "#ManchesterDerby",
@@ -3335,56 +3348,56 @@
   },
   "2027-03-21": {
     "puzzles": {
-      "club_connect": 45,
-      "top_transfers": 67,
-      "top_scorers": 49,
-      "transfer_destination": 58,
-      "player_chain": 12,
-      "passport_fc": 9
+      "club_connect": 209,
+      "top_transfers": 221,
+      "top_scorers": 207,
+      "transfer_destination": 238,
+      "player_chain": 192,
+      "passport_fc": 189
     },
     "matchday_context": null
   },
   "2027-03-22": {
     "puzzles": {
-      "club_connect": 46,
-      "top_transfers": 69,
-      "top_scorers": 51,
-      "transfer_destination": 59,
-      "player_chain": 13,
-      "passport_fc": 10
+      "club_connect": 210,
+      "top_transfers": 223,
+      "top_scorers": 208,
+      "transfer_destination": 239,
+      "player_chain": 193,
+      "passport_fc": 190
     },
     "matchday_context": null
   },
   "2027-03-23": {
     "puzzles": {
-      "club_connect": 48,
-      "top_transfers": 70,
-      "top_scorers": 53,
-      "transfer_destination": 60,
-      "player_chain": 14,
-      "passport_fc": 11
+      "club_connect": 211,
+      "top_transfers": 224,
+      "top_scorers": 209,
+      "transfer_destination": 240,
+      "player_chain": 194,
+      "passport_fc": 191
     },
     "matchday_context": null
   },
   "2027-03-24": {
     "puzzles": {
-      "club_connect": 49,
-      "top_transfers": 71,
-      "top_scorers": 54,
-      "transfer_destination": 61,
-      "player_chain": 15,
-      "passport_fc": 12
+      "club_connect": 212,
+      "top_transfers": 225,
+      "top_scorers": 210,
+      "transfer_destination": 241,
+      "player_chain": 195,
+      "passport_fc": 192
     },
     "matchday_context": null
   },
   "2027-03-25": {
     "puzzles": {
-      "club_connect": 50,
-      "top_transfers": 72,
-      "top_scorers": 55,
-      "transfer_destination": 62,
-      "player_chain": 16,
-      "passport_fc": 13
+      "club_connect": 213,
+      "top_transfers": 22,
+      "top_scorers": 211,
+      "transfer_destination": 242,
+      "player_chain": 196,
+      "passport_fc": 193
     },
     "matchday_context": {
       "clash_name": "Netherlands vs Spain",
@@ -3403,34 +3416,34 @@
   },
   "2027-03-26": {
     "puzzles": {
-      "club_connect": 53,
-      "top_transfers": 73,
-      "top_scorers": 57,
-      "transfer_destination": 63,
-      "player_chain": 17,
-      "passport_fc": 14
+      "club_connect": 214,
+      "top_transfers": 226,
+      "top_scorers": 212,
+      "transfer_destination": 243,
+      "player_chain": 197,
+      "passport_fc": 194
     },
     "matchday_context": null
   },
   "2027-03-27": {
     "puzzles": {
-      "club_connect": 54,
-      "top_transfers": 74,
-      "top_scorers": 58,
-      "transfer_destination": 64,
-      "player_chain": 18,
-      "passport_fc": 15
+      "club_connect": 215,
+      "top_transfers": 228,
+      "top_scorers": 213,
+      "transfer_destination": 244,
+      "player_chain": 198,
+      "passport_fc": 195
     },
     "matchday_context": null
   },
   "2027-03-28": {
     "puzzles": {
-      "club_connect": 55,
-      "top_transfers": 80,
-      "top_scorers": 59,
-      "transfer_destination": 65,
-      "player_chain": 19,
-      "passport_fc": 16
+      "club_connect": 216,
+      "top_transfers": 30,
+      "top_scorers": 214,
+      "transfer_destination": 245,
+      "player_chain": 199,
+      "passport_fc": 196
     },
     "matchday_context": {
       "clash_name": "France vs Croatia",
@@ -3449,78 +3462,78 @@
   },
   "2027-03-29": {
     "puzzles": {
-      "club_connect": 56,
-      "top_transfers": 75,
-      "top_scorers": 60,
-      "transfer_destination": 66,
-      "player_chain": 20,
-      "passport_fc": 17
+      "club_connect": 218,
+      "top_transfers": 229,
+      "top_scorers": 215,
+      "transfer_destination": 246,
+      "player_chain": 200,
+      "passport_fc": 197
     },
     "matchday_context": null
   },
   "2027-03-30": {
     "puzzles": {
-      "club_connect": 57,
-      "top_transfers": 76,
-      "top_scorers": 61,
-      "transfer_destination": 67,
-      "player_chain": 21,
-      "passport_fc": 18
+      "club_connect": 219,
+      "top_transfers": 230,
+      "top_scorers": 216,
+      "transfer_destination": 247,
+      "player_chain": 201,
+      "passport_fc": 198
     },
     "matchday_context": null
   },
   "2027-03-31": {
     "puzzles": {
-      "club_connect": 59,
-      "top_transfers": 77,
-      "top_scorers": 62,
-      "transfer_destination": 68,
-      "player_chain": 22,
-      "passport_fc": 19
+      "club_connect": 220,
+      "top_transfers": 231,
+      "top_scorers": 217,
+      "transfer_destination": 248,
+      "player_chain": 202,
+      "passport_fc": 199
     },
     "matchday_context": null
   },
   "2027-04-01": {
     "puzzles": {
-      "club_connect": 60,
-      "top_transfers": 78,
-      "top_scorers": 63,
-      "transfer_destination": 69,
-      "player_chain": 23,
-      "passport_fc": 20
+      "club_connect": 221,
+      "top_transfers": 232,
+      "top_scorers": 218,
+      "transfer_destination": 249,
+      "player_chain": 203,
+      "passport_fc": 200
     },
     "matchday_context": null
   },
   "2027-04-02": {
     "puzzles": {
-      "club_connect": 61,
-      "top_transfers": 79,
-      "top_scorers": 64,
-      "transfer_destination": 70,
-      "player_chain": 24,
-      "passport_fc": 21
+      "club_connect": 223,
+      "top_transfers": 233,
+      "top_scorers": 219,
+      "transfer_destination": 250,
+      "player_chain": 204,
+      "passport_fc": 201
     },
     "matchday_context": null
   },
   "2027-04-03": {
     "puzzles": {
-      "club_connect": 62,
-      "top_transfers": 81,
-      "top_scorers": 65,
-      "transfer_destination": 71,
-      "player_chain": 25,
-      "passport_fc": 22
+      "club_connect": 224,
+      "top_transfers": 235,
+      "top_scorers": 220,
+      "transfer_destination": 251,
+      "player_chain": 205,
+      "passport_fc": 202
     },
     "matchday_context": null
   },
   "2027-04-04": {
     "puzzles": {
-      "club_connect": 24,
-      "top_transfers": 82,
-      "top_scorers": 80,
-      "transfer_destination": 72,
-      "player_chain": 26,
-      "passport_fc": 23
+      "club_connect": 11,
+      "top_transfers": 11,
+      "top_scorers": 41,
+      "transfer_destination": 252,
+      "player_chain": 206,
+      "passport_fc": 203
     },
     "matchday_context": {
       "clash_name": "Madrid Derby",
@@ -3539,85 +3552,85 @@
   },
   "2027-04-05": {
     "puzzles": {
-      "club_connect": 64,
-      "top_transfers": 83,
-      "top_scorers": 66,
-      "transfer_destination": 73,
-      "player_chain": 27,
-      "passport_fc": 24
+      "club_connect": 225,
+      "top_transfers": 236,
+      "top_scorers": 221,
+      "transfer_destination": 253,
+      "player_chain": 207,
+      "passport_fc": 204
     },
     "matchday_context": null
   },
   "2027-04-06": {
     "puzzles": {
-      "club_connect": 65,
-      "top_transfers": 84,
-      "top_scorers": 67,
-      "transfer_destination": 74,
-      "player_chain": 28,
-      "passport_fc": 25
+      "club_connect": 226,
+      "top_transfers": 237,
+      "top_scorers": 222,
+      "transfer_destination": 254,
+      "player_chain": 208,
+      "passport_fc": 205
     },
     "matchday_context": null
   },
   "2027-04-07": {
     "puzzles": {
-      "club_connect": 66,
-      "top_transfers": 86,
-      "top_scorers": 68,
-      "transfer_destination": 75,
-      "player_chain": 29,
-      "passport_fc": 26
+      "club_connect": 228,
+      "top_transfers": 238,
+      "top_scorers": 223,
+      "transfer_destination": 255,
+      "player_chain": 209,
+      "passport_fc": 206
     },
     "matchday_context": null
   },
   "2027-04-08": {
     "puzzles": {
-      "club_connect": 67,
-      "top_transfers": 87,
-      "top_scorers": 69,
-      "transfer_destination": 76,
-      "player_chain": 30,
-      "passport_fc": 27
+      "club_connect": 229,
+      "top_transfers": 239,
+      "top_scorers": 224,
+      "transfer_destination": 256,
+      "player_chain": 210,
+      "passport_fc": 207
     },
     "matchday_context": null
   },
   "2027-04-09": {
     "puzzles": {
-      "club_connect": 69,
-      "top_transfers": 89,
-      "top_scorers": 70,
-      "transfer_destination": 77,
-      "player_chain": 31,
-      "passport_fc": 28
+      "club_connect": 230,
+      "top_transfers": 240,
+      "top_scorers": 225,
+      "transfer_destination": 257,
+      "player_chain": 211,
+      "passport_fc": 208
     },
     "matchday_context": null
   },
   "2027-04-10": {
     "puzzles": {
-      "club_connect": 70,
-      "top_transfers": 91,
-      "top_scorers": 71,
-      "transfer_destination": 78,
-      "player_chain": 32,
-      "passport_fc": 29
+      "club_connect": 231,
+      "top_transfers": 241,
+      "top_scorers": 226,
+      "transfer_destination": 258,
+      "player_chain": 212,
+      "passport_fc": 209
     },
     "matchday_context": null
   },
   "2027-04-11": {
     "puzzles": {
-      "club_connect": 71,
-      "top_transfers": 92,
-      "top_scorers": 4,
-      "transfer_destination": 79,
-      "player_chain": 33,
-      "passport_fc": 30
+      "club_connect": 290,
+      "top_transfers": 242,
+      "top_scorers": 1,
+      "transfer_destination": 259,
+      "player_chain": 213,
+      "passport_fc": 210
     },
     "matchday_context": {
       "clash_name": "Inter vs Roma",
       "competition": "Serie A",
       "home_club": "Inter",
       "away_club": "Roma",
-      "featured_club": "Inter",
+      "featured_club": "Roma",
       "hook": "⚔️ SERIE A MATCHDAY SPECIAL!",
       "hashtags": [
         "#Inter",
@@ -3628,78 +3641,78 @@
   },
   "2027-04-12": {
     "puzzles": {
-      "club_connect": 72,
-      "top_transfers": 94,
-      "top_scorers": 72,
-      "transfer_destination": 80,
-      "player_chain": 34,
-      "passport_fc": 31
+      "club_connect": 232,
+      "top_transfers": 243,
+      "top_scorers": 227,
+      "transfer_destination": 260,
+      "player_chain": 214,
+      "passport_fc": 211
     },
     "matchday_context": null
   },
   "2027-04-13": {
     "puzzles": {
-      "club_connect": 73,
-      "top_transfers": 95,
-      "top_scorers": 74,
-      "transfer_destination": 81,
-      "player_chain": 35,
-      "passport_fc": 32
+      "club_connect": 233,
+      "top_transfers": 244,
+      "top_scorers": 228,
+      "transfer_destination": 261,
+      "player_chain": 215,
+      "passport_fc": 212
     },
     "matchday_context": null
   },
   "2027-04-14": {
     "puzzles": {
-      "club_connect": 74,
-      "top_transfers": 96,
-      "top_scorers": 77,
-      "transfer_destination": 82,
-      "player_chain": 36,
-      "passport_fc": 33
+      "club_connect": 235,
+      "top_transfers": 245,
+      "top_scorers": 229,
+      "transfer_destination": 262,
+      "player_chain": 216,
+      "passport_fc": 213
     },
     "matchday_context": null
   },
   "2027-04-15": {
     "puzzles": {
-      "club_connect": 75,
-      "top_transfers": 97,
-      "top_scorers": 78,
-      "transfer_destination": 83,
-      "player_chain": 37,
-      "passport_fc": 34
+      "club_connect": 236,
+      "top_transfers": 246,
+      "top_scorers": 230,
+      "transfer_destination": 263,
+      "player_chain": 217,
+      "passport_fc": 214
     },
     "matchday_context": null
   },
   "2027-04-16": {
     "puzzles": {
-      "club_connect": 76,
-      "top_transfers": 98,
-      "top_scorers": 79,
-      "transfer_destination": 84,
-      "player_chain": 38,
-      "passport_fc": 35
+      "club_connect": 237,
+      "top_transfers": 247,
+      "top_scorers": 231,
+      "transfer_destination": 264,
+      "player_chain": 218,
+      "passport_fc": 215
     },
     "matchday_context": null
   },
   "2027-04-17": {
     "puzzles": {
-      "club_connect": 77,
-      "top_transfers": 99,
-      "top_scorers": 81,
-      "transfer_destination": 85,
-      "player_chain": 39,
-      "passport_fc": 36
+      "club_connect": 238,
+      "top_transfers": 248,
+      "top_scorers": 232,
+      "transfer_destination": 265,
+      "player_chain": 219,
+      "passport_fc": 216
     },
     "matchday_context": null
   },
   "2027-04-18": {
     "puzzles": {
-      "club_connect": 34,
-      "top_transfers": 100,
+      "club_connect": 26,
+      "top_transfers": 297,
       "top_scorers": 9,
-      "transfer_destination": 86,
-      "player_chain": 40,
-      "passport_fc": 37
+      "transfer_destination": 266,
+      "player_chain": 220,
+      "passport_fc": 217
     },
     "matchday_context": {
       "clash_name": "Derby della Capitale",
@@ -3718,67 +3731,67 @@
   },
   "2027-04-19": {
     "puzzles": {
-      "club_connect": 78,
-      "top_transfers": 101,
-      "top_scorers": 82,
-      "transfer_destination": 87,
-      "player_chain": 41,
-      "passport_fc": 38
+      "club_connect": 239,
+      "top_transfers": 249,
+      "top_scorers": 233,
+      "transfer_destination": 267,
+      "player_chain": 221,
+      "passport_fc": 218
     },
     "matchday_context": null
   },
   "2027-04-20": {
     "puzzles": {
-      "club_connect": 79,
-      "top_transfers": 102,
-      "top_scorers": 83,
-      "transfer_destination": 88,
-      "player_chain": 42,
-      "passport_fc": 39
+      "club_connect": 240,
+      "top_transfers": 250,
+      "top_scorers": 234,
+      "transfer_destination": 268,
+      "player_chain": 222,
+      "passport_fc": 219
     },
     "matchday_context": null
   },
   "2027-04-21": {
     "puzzles": {
-      "club_connect": 80,
-      "top_transfers": 103,
-      "top_scorers": 84,
-      "transfer_destination": 89,
-      "player_chain": 43,
-      "passport_fc": 40
+      "club_connect": 241,
+      "top_transfers": 251,
+      "top_scorers": 235,
+      "transfer_destination": 269,
+      "player_chain": 223,
+      "passport_fc": 220
     },
     "matchday_context": null
   },
   "2027-04-22": {
     "puzzles": {
-      "club_connect": 81,
-      "top_transfers": 104,
-      "top_scorers": 85,
-      "transfer_destination": 90,
-      "player_chain": 44,
-      "passport_fc": 41
+      "club_connect": 242,
+      "top_transfers": 252,
+      "top_scorers": 236,
+      "transfer_destination": 270,
+      "player_chain": 224,
+      "passport_fc": 221
     },
     "matchday_context": null
   },
   "2027-04-23": {
     "puzzles": {
-      "club_connect": 82,
-      "top_transfers": 105,
-      "top_scorers": 86,
-      "transfer_destination": 91,
-      "player_chain": 45,
-      "passport_fc": 42
+      "club_connect": 243,
+      "top_transfers": 253,
+      "top_scorers": 237,
+      "transfer_destination": 271,
+      "player_chain": 225,
+      "passport_fc": 222
     },
     "matchday_context": null
   },
   "2027-04-24": {
     "puzzles": {
-      "club_connect": 83,
-      "top_transfers": 106,
-      "top_scorers": 21,
-      "transfer_destination": 92,
-      "player_chain": 46,
-      "passport_fc": 43
+      "club_connect": 217,
+      "top_transfers": 343,
+      "top_scorers": 39,
+      "transfer_destination": 272,
+      "player_chain": 226,
+      "passport_fc": 223
     },
     "matchday_context": {
       "clash_name": "Chelsea vs Manchester City",
@@ -3797,78 +3810,78 @@
   },
   "2027-04-25": {
     "puzzles": {
-      "club_connect": 84,
-      "top_transfers": 107,
-      "top_scorers": 87,
-      "transfer_destination": 93,
-      "player_chain": 47,
-      "passport_fc": 44
+      "club_connect": 244,
+      "top_transfers": 254,
+      "top_scorers": 238,
+      "transfer_destination": 273,
+      "player_chain": 227,
+      "passport_fc": 224
     },
     "matchday_context": null
   },
   "2027-04-26": {
     "puzzles": {
-      "club_connect": 86,
-      "top_transfers": 108,
-      "top_scorers": 88,
-      "transfer_destination": 94,
-      "player_chain": 48,
-      "passport_fc": 45
+      "club_connect": 245,
+      "top_transfers": 255,
+      "top_scorers": 239,
+      "transfer_destination": 274,
+      "player_chain": 228,
+      "passport_fc": 225
     },
     "matchday_context": null
   },
   "2027-04-27": {
     "puzzles": {
-      "club_connect": 87,
-      "top_transfers": 109,
-      "top_scorers": 89,
-      "transfer_destination": 95,
-      "player_chain": 49,
-      "passport_fc": 46
+      "club_connect": 246,
+      "top_transfers": 256,
+      "top_scorers": 240,
+      "transfer_destination": 275,
+      "player_chain": 229,
+      "passport_fc": 226
     },
     "matchday_context": null
   },
   "2027-04-28": {
     "puzzles": {
-      "club_connect": 89,
-      "top_transfers": 110,
-      "top_scorers": 90,
-      "transfer_destination": 96,
-      "player_chain": 50,
-      "passport_fc": 47
+      "club_connect": 247,
+      "top_transfers": 257,
+      "top_scorers": 241,
+      "transfer_destination": 276,
+      "player_chain": 230,
+      "passport_fc": 227
     },
     "matchday_context": null
   },
   "2027-04-29": {
     "puzzles": {
-      "club_connect": 91,
-      "top_transfers": 111,
-      "top_scorers": 91,
-      "transfer_destination": 97,
-      "player_chain": 51,
-      "passport_fc": 48
+      "club_connect": 248,
+      "top_transfers": 258,
+      "top_scorers": 242,
+      "transfer_destination": 277,
+      "player_chain": 231,
+      "passport_fc": 228
     },
     "matchday_context": null
   },
   "2027-04-30": {
     "puzzles": {
-      "club_connect": 92,
-      "top_transfers": 112,
-      "top_scorers": 92,
-      "transfer_destination": 98,
-      "player_chain": 52,
-      "passport_fc": 49
+      "club_connect": 249,
+      "top_transfers": 259,
+      "top_scorers": 243,
+      "transfer_destination": 278,
+      "player_chain": 232,
+      "passport_fc": 229
     },
     "matchday_context": null
   },
   "2027-05-01": {
     "puzzles": {
-      "club_connect": 180,
-      "top_transfers": 93,
-      "top_scorers": 22,
-      "transfer_destination": 99,
-      "player_chain": 53,
-      "passport_fc": 50
+      "club_connect": 148,
+      "top_transfers": 260,
+      "top_scorers": 44,
+      "transfer_destination": 279,
+      "player_chain": 233,
+      "passport_fc": 230
     },
     "matchday_context": {
       "clash_name": "North London Derby",
@@ -3887,12 +3900,12 @@
   },
   "2027-05-02": {
     "puzzles": {
-      "club_connect": 63,
-      "top_transfers": 63,
-      "top_scorers": 28,
-      "transfer_destination": 100,
-      "player_chain": 54,
-      "passport_fc": 51
+      "club_connect": 222,
+      "top_transfers": 87,
+      "top_scorers": 46,
+      "transfer_destination": 280,
+      "player_chain": 234,
+      "passport_fc": 231
     },
     "matchday_context": {
       "clash_name": "Chelsea vs Liverpool",
@@ -3911,74 +3924,74 @@
   },
   "2027-05-03": {
     "puzzles": {
-      "club_connect": 94,
-      "top_transfers": 113,
-      "top_scorers": 93,
-      "transfer_destination": 101,
-      "player_chain": 55,
-      "passport_fc": 52
+      "club_connect": 250,
+      "top_transfers": 261,
+      "top_scorers": 244,
+      "transfer_destination": 281,
+      "player_chain": 235,
+      "passport_fc": 232
     },
     "matchday_context": null
   },
   "2027-05-04": {
     "puzzles": {
-      "club_connect": 95,
-      "top_transfers": 114,
-      "top_scorers": 94,
-      "transfer_destination": 102,
-      "player_chain": 56,
-      "passport_fc": 53
+      "club_connect": 251,
+      "top_transfers": 262,
+      "top_scorers": 245,
+      "transfer_destination": 282,
+      "player_chain": 236,
+      "passport_fc": 233
     },
     "matchday_context": null
   },
   "2027-05-05": {
     "puzzles": {
-      "club_connect": 96,
-      "top_transfers": 115,
-      "top_scorers": 95,
-      "transfer_destination": 103,
-      "player_chain": 57,
-      "passport_fc": 54
+      "club_connect": 252,
+      "top_transfers": 263,
+      "top_scorers": 246,
+      "transfer_destination": 283,
+      "player_chain": 237,
+      "passport_fc": 234
     },
     "matchday_context": null
   },
   "2027-05-06": {
     "puzzles": {
-      "club_connect": 97,
-      "top_transfers": 116,
-      "top_scorers": 96,
-      "transfer_destination": 104,
-      "player_chain": 58,
-      "passport_fc": 55
+      "club_connect": 253,
+      "top_transfers": 264,
+      "top_scorers": 247,
+      "transfer_destination": 284,
+      "player_chain": 238,
+      "passport_fc": 235
     },
     "matchday_context": null
   },
   "2027-05-07": {
     "puzzles": {
-      "club_connect": 98,
-      "top_transfers": 117,
-      "top_scorers": 97,
-      "transfer_destination": 105,
-      "player_chain": 59,
-      "passport_fc": 56
+      "club_connect": 254,
+      "top_transfers": 265,
+      "top_scorers": 248,
+      "transfer_destination": 285,
+      "player_chain": 239,
+      "passport_fc": 236
     },
     "matchday_context": null
   },
   "2027-05-08": {
     "puzzles": {
-      "club_connect": 93,
-      "top_transfers": 118,
-      "top_scorers": 35,
-      "transfer_destination": 106,
-      "player_chain": 60,
-      "passport_fc": 57
+      "club_connect": 352,
+      "top_transfers": 266,
+      "top_scorers": 49,
+      "transfer_destination": 286,
+      "player_chain": 240,
+      "passport_fc": 237
     },
     "matchday_context": {
       "clash_name": "Chelsea vs Tottenham Hotspur",
       "competition": "Premier League",
       "home_club": "Tottenham Hotspur",
       "away_club": "Chelsea",
-      "featured_club": "Tottenham Hotspur",
+      "featured_club": "Chelsea",
       "hook": "⚔️ LONDON DERBY CLASH!",
       "hashtags": [
         "#LondonDerby",
@@ -3990,12 +4003,12 @@
   },
   "2027-05-09": {
     "puzzles": {
-      "club_connect": 152,
-      "top_transfers": 119,
-      "top_scorers": 107,
-      "transfer_destination": 107,
-      "player_chain": 61,
-      "passport_fc": 58
+      "club_connect": 147,
+      "top_transfers": 147,
+      "top_scorers": 59,
+      "transfer_destination": 287,
+      "player_chain": 241,
+      "passport_fc": 238
     },
     "matchday_context": {
       "clash_name": "El Clásico",
@@ -4014,78 +4027,78 @@
   },
   "2027-05-10": {
     "puzzles": {
-      "club_connect": 99,
-      "top_transfers": 120,
-      "top_scorers": 98,
-      "transfer_destination": 108,
-      "player_chain": 62,
-      "passport_fc": 59
+      "club_connect": 255,
+      "top_transfers": 267,
+      "top_scorers": 249,
+      "transfer_destination": 288,
+      "player_chain": 242,
+      "passport_fc": 239
     },
     "matchday_context": null
   },
   "2027-05-11": {
     "puzzles": {
-      "club_connect": 100,
-      "top_transfers": 121,
-      "top_scorers": 99,
-      "transfer_destination": 109,
-      "player_chain": 63,
-      "passport_fc": 60
+      "club_connect": 256,
+      "top_transfers": 268,
+      "top_scorers": 250,
+      "transfer_destination": 289,
+      "player_chain": 243,
+      "passport_fc": 240
     },
     "matchday_context": null
   },
   "2027-05-12": {
     "puzzles": {
-      "club_connect": 101,
-      "top_transfers": 122,
-      "top_scorers": 100,
-      "transfer_destination": 110,
-      "player_chain": 64,
-      "passport_fc": 61
+      "club_connect": 257,
+      "top_transfers": 269,
+      "top_scorers": 251,
+      "transfer_destination": 290,
+      "player_chain": 244,
+      "passport_fc": 241
     },
     "matchday_context": null
   },
   "2027-05-13": {
     "puzzles": {
-      "club_connect": 102,
-      "top_transfers": 123,
-      "top_scorers": 101,
-      "transfer_destination": 111,
-      "player_chain": 65,
-      "passport_fc": 62
+      "club_connect": 258,
+      "top_transfers": 270,
+      "top_scorers": 252,
+      "transfer_destination": 291,
+      "player_chain": 245,
+      "passport_fc": 242
     },
     "matchday_context": null
   },
   "2027-05-14": {
     "puzzles": {
-      "club_connect": 103,
-      "top_transfers": 124,
-      "top_scorers": 102,
-      "transfer_destination": 112,
-      "player_chain": 66,
-      "passport_fc": 63
+      "club_connect": 259,
+      "top_transfers": 271,
+      "top_scorers": 253,
+      "transfer_destination": 292,
+      "player_chain": 246,
+      "passport_fc": 243
     },
     "matchday_context": null
   },
   "2027-05-15": {
     "puzzles": {
-      "club_connect": 104,
-      "top_transfers": 125,
-      "top_scorers": 103,
-      "transfer_destination": 113,
-      "player_chain": 67,
-      "passport_fc": 64
+      "club_connect": 260,
+      "top_transfers": 272,
+      "top_scorers": 254,
+      "transfer_destination": 293,
+      "player_chain": 247,
+      "passport_fc": 244
     },
     "matchday_context": null
   },
   "2027-05-16": {
     "puzzles": {
-      "club_connect": 179,
-      "top_transfers": 51,
-      "top_scorers": 10,
-      "transfer_destination": 114,
-      "player_chain": 68,
-      "passport_fc": 65
+      "club_connect": 17,
+      "top_transfers": 17,
+      "top_scorers": 28,
+      "transfer_destination": 294,
+      "player_chain": 248,
+      "passport_fc": 245
     },
     "matchday_context": {
       "clash_name": "Derby d'Italia",
@@ -4105,98 +4118,85 @@
   },
   "2027-05-17": {
     "puzzles": {
-      "club_connect": 105,
-      "top_transfers": 126,
-      "top_scorers": 104,
-      "transfer_destination": 115,
-      "player_chain": 69,
-      "passport_fc": 66
+      "club_connect": 261,
+      "top_transfers": 273,
+      "top_scorers": 255,
+      "transfer_destination": 295,
+      "player_chain": 249,
+      "passport_fc": 246
     },
     "matchday_context": null
   },
   "2027-05-18": {
     "puzzles": {
-      "club_connect": 106,
-      "top_transfers": 127,
-      "top_scorers": 105,
-      "transfer_destination": 116,
-      "player_chain": 70,
-      "passport_fc": 67
+      "club_connect": 262,
+      "top_transfers": 274,
+      "top_scorers": 256,
+      "transfer_destination": 296,
+      "player_chain": 250,
+      "passport_fc": 247
     },
     "matchday_context": null
   },
   "2027-05-19": {
     "puzzles": {
-      "club_connect": 58,
-      "top_transfers": 128,
-      "top_scorers": 5,
-      "transfer_destination": 117,
-      "player_chain": 71,
-      "passport_fc": 68
+      "club_connect": 263,
+      "top_transfers": 275,
+      "top_scorers": 257,
+      "transfer_destination": 297,
+      "player_chain": 251,
+      "passport_fc": 248
     },
-    "matchday_context": {
-      "clash_name": "Manchester United vs Roma (UEL Final)",
-      "competition": "UEFA Europa League",
-      "home_club": "Manchester United",
-      "away_club": "Roma",
-      "featured_club": "Manchester United",
-      "hook": "🏆 EUROPA LEAGUE FINAL!",
-      "hashtags": [
-        "#UELFinal",
-        "#EuropaLeague",
-        "#MUFC",
-        "#Roma"
-      ]
-    }
+    "matchday_context": null
   },
   "2027-05-20": {
     "puzzles": {
-      "club_connect": 107,
-      "top_transfers": 129,
-      "top_scorers": 106,
-      "transfer_destination": 118,
-      "player_chain": 72,
-      "passport_fc": 69
+      "club_connect": 264,
+      "top_transfers": 276,
+      "top_scorers": 258,
+      "transfer_destination": 298,
+      "player_chain": 252,
+      "passport_fc": 249
     },
     "matchday_context": null
   },
   "2027-05-21": {
     "puzzles": {
-      "club_connect": 108,
-      "top_transfers": 130,
-      "top_scorers": 108,
-      "transfer_destination": 119,
-      "player_chain": 73,
-      "passport_fc": 70
+      "club_connect": 265,
+      "top_transfers": 277,
+      "top_scorers": 259,
+      "transfer_destination": 299,
+      "player_chain": 253,
+      "passport_fc": 250
     },
     "matchday_context": null
   },
   "2027-05-22": {
     "puzzles": {
-      "club_connect": 109,
-      "top_transfers": 131,
-      "top_scorers": 109,
-      "transfer_destination": 120,
-      "player_chain": 74,
-      "passport_fc": 71
+      "club_connect": 266,
+      "top_transfers": 278,
+      "top_scorers": 260,
+      "transfer_destination": 300,
+      "player_chain": 254,
+      "passport_fc": 251
     },
     "matchday_context": null
   },
   "2027-05-23": {
     "puzzles": {
-      "club_connect": 110,
-      "top_transfers": 132,
-      "top_scorers": 39,
-      "transfer_destination": 121,
-      "player_chain": 75,
-      "passport_fc": 72
+      "club_connect": 192,
+      "top_transfers": 327,
+      "top_scorers": 61,
+      "transfer_destination": 301,
+      "player_chain": 255,
+      "passport_fc": 252
     },
     "matchday_context": {
       "clash_name": "Tottenham Hotspur vs Manchester United",
       "competition": "Premier League",
       "home_club": "Tottenham Hotspur",
       "away_club": "Manchester United",
-      "featured_club": "Tottenham Hotspur",
+      "featured_club": "Manchester United",
       "hook": "⚔️ PREMIER LEAGUE BLOCKBUSTER!",
       "hashtags": [
         "#TOTMUN",
@@ -4208,742 +4208,705 @@
   },
   "2027-05-24": {
     "puzzles": {
-      "club_connect": 111,
-      "top_transfers": 134,
-      "top_scorers": 110,
-      "transfer_destination": 122,
-      "player_chain": 76,
-      "passport_fc": 73
+      "club_connect": 267,
+      "top_transfers": 279,
+      "top_scorers": 261,
+      "transfer_destination": 302,
+      "player_chain": 256,
+      "passport_fc": 253
     },
     "matchday_context": null
   },
   "2027-05-25": {
     "puzzles": {
-      "club_connect": 112,
-      "top_transfers": 136,
-      "top_scorers": 111,
-      "transfer_destination": 123,
-      "player_chain": 77,
-      "passport_fc": 74
+      "club_connect": 268,
+      "top_transfers": 280,
+      "top_scorers": 262,
+      "transfer_destination": 303,
+      "player_chain": 257,
+      "passport_fc": 254
     },
     "matchday_context": null
   },
   "2027-05-26": {
     "puzzles": {
-      "club_connect": 68,
-      "top_transfers": 137,
-      "top_scorers": 112,
-      "transfer_destination": 124,
-      "player_chain": 78,
-      "passport_fc": 75
+      "club_connect": 269,
+      "top_transfers": 281,
+      "top_scorers": 263,
+      "transfer_destination": 304,
+      "player_chain": 258,
+      "passport_fc": 255
     },
-    "matchday_context": {
-      "clash_name": "Chelsea vs Fiorentina (UECL Final)",
-      "competition": "UEFA Conference League",
-      "home_club": "Chelsea",
-      "away_club": "Fiorentina",
-      "featured_club": "Chelsea",
-      "hook": "🏆 CONFERENCE LEAGUE FINAL!",
-      "hashtags": [
-        "#UECLFinal",
-        "#ConferenceLeague",
-        "#Chelsea",
-        "#Fiorentina"
-      ]
-    }
+    "matchday_context": null
   },
   "2027-05-27": {
     "puzzles": {
-      "club_connect": 113,
-      "top_transfers": 138,
-      "top_scorers": 113,
-      "transfer_destination": 125,
-      "player_chain": 79,
-      "passport_fc": 76
+      "club_connect": 270,
+      "top_transfers": 284,
+      "top_scorers": 264,
+      "transfer_destination": 305,
+      "player_chain": 259,
+      "passport_fc": 256
     },
     "matchday_context": null
   },
   "2027-05-28": {
     "puzzles": {
-      "club_connect": 114,
-      "top_transfers": 139,
-      "top_scorers": 114,
-      "transfer_destination": 126,
-      "player_chain": 80,
-      "passport_fc": 77
+      "club_connect": 271,
+      "top_transfers": 285,
+      "top_scorers": 265,
+      "transfer_destination": 306,
+      "player_chain": 260,
+      "passport_fc": 257
     },
     "matchday_context": null
   },
   "2027-05-29": {
     "puzzles": {
-      "club_connect": 115,
-      "top_transfers": 141,
-      "top_scorers": 115,
-      "transfer_destination": 127,
-      "player_chain": 81,
-      "passport_fc": 78
+      "club_connect": 272,
+      "top_transfers": 286,
+      "top_scorers": 266,
+      "transfer_destination": 307,
+      "player_chain": 261,
+      "passport_fc": 258
     },
     "matchday_context": null
   },
   "2027-05-30": {
     "puzzles": {
-      "club_connect": 116,
-      "top_transfers": 142,
-      "top_scorers": 116,
-      "transfer_destination": 128,
-      "player_chain": 82,
-      "passport_fc": 79
+      "club_connect": 273,
+      "top_transfers": 287,
+      "top_scorers": 267,
+      "transfer_destination": 308,
+      "player_chain": 262,
+      "passport_fc": 259
     },
     "matchday_context": null
   },
   "2027-05-31": {
     "puzzles": {
-      "club_connect": 117,
-      "top_transfers": 143,
-      "top_scorers": 117,
-      "transfer_destination": 129,
-      "player_chain": 83,
-      "passport_fc": 80
+      "club_connect": 274,
+      "top_transfers": 289,
+      "top_scorers": 268,
+      "transfer_destination": 309,
+      "player_chain": 263,
+      "passport_fc": 260
     },
     "matchday_context": null
   },
   "2027-06-01": {
     "puzzles": {
-      "club_connect": 118,
-      "top_transfers": 144,
-      "top_scorers": 118,
-      "transfer_destination": 130,
-      "player_chain": 84,
-      "passport_fc": 81
+      "club_connect": 275,
+      "top_transfers": 291,
+      "top_scorers": 269,
+      "transfer_destination": 310,
+      "player_chain": 264,
+      "passport_fc": 261
     },
     "matchday_context": null
   },
   "2027-06-02": {
     "puzzles": {
-      "club_connect": 119,
-      "top_transfers": 145,
-      "top_scorers": 119,
-      "transfer_destination": 131,
-      "player_chain": 85,
-      "passport_fc": 82
+      "club_connect": 276,
+      "top_transfers": 292,
+      "top_scorers": 270,
+      "transfer_destination": 311,
+      "player_chain": 265,
+      "passport_fc": 262
     },
     "matchday_context": null
   },
   "2027-06-03": {
     "puzzles": {
-      "club_connect": 120,
-      "top_transfers": 146,
-      "top_scorers": 120,
-      "transfer_destination": 132,
-      "player_chain": 86,
-      "passport_fc": 83
+      "club_connect": 277,
+      "top_transfers": 293,
+      "top_scorers": 271,
+      "transfer_destination": 312,
+      "player_chain": 266,
+      "passport_fc": 263
     },
     "matchday_context": null
   },
   "2027-06-04": {
     "puzzles": {
-      "club_connect": 121,
-      "top_transfers": 26,
-      "top_scorers": 121,
-      "transfer_destination": 133,
-      "player_chain": 87,
-      "passport_fc": 84
+      "club_connect": 278,
+      "top_transfers": 294,
+      "top_scorers": 272,
+      "transfer_destination": 313,
+      "player_chain": 267,
+      "passport_fc": 264
     },
-    "matchday_context": {
-      "clash_name": "Germany vs Spain (Nations League SF)",
-      "competition": "UEFA Nations League",
-      "home_club": "Germany",
-      "away_club": "Spain",
-      "featured_club": "Germany",
-      "hook": "🏆 NATIONS LEAGUE SEMI-FINAL!",
-      "hashtags": [
-        "#NationsLeague",
-        "#NationsLeagueFinals",
-        "#GERESP"
-      ]
-    }
+    "matchday_context": null
   },
   "2027-06-05": {
     "puzzles": {
-      "club_connect": 122,
-      "top_transfers": 147,
-      "top_scorers": 122,
-      "transfer_destination": 134,
-      "player_chain": 88,
-      "passport_fc": 85
+      "club_connect": 279,
+      "top_transfers": 295,
+      "top_scorers": 273,
+      "transfer_destination": 314,
+      "player_chain": 268,
+      "passport_fc": 265
     },
     "matchday_context": null
   },
   "2027-06-06": {
     "puzzles": {
-      "club_connect": 123,
-      "top_transfers": 30,
-      "top_scorers": 123,
-      "transfer_destination": 135,
-      "player_chain": 89,
-      "passport_fc": 86
+      "club_connect": 280,
+      "top_transfers": 296,
+      "top_scorers": 274,
+      "transfer_destination": 315,
+      "player_chain": 269,
+      "passport_fc": 266
     },
-    "matchday_context": {
-      "clash_name": "France vs Spain (Nations League Final)",
-      "competition": "UEFA Nations League",
-      "home_club": "France",
-      "away_club": "Spain",
-      "featured_club": "France",
-      "hook": "🏆 NATIONS LEAGUE FINAL!",
-      "hashtags": [
-        "#NationsLeague",
-        "#NationsLeagueFinals",
-        "#FRASPN"
-      ]
-    }
+    "matchday_context": null
   },
   "2027-06-07": {
     "puzzles": {
-      "club_connect": 124,
-      "top_transfers": 148,
-      "top_scorers": 124,
-      "transfer_destination": 136,
-      "player_chain": 90,
-      "passport_fc": 87
+      "club_connect": 281,
+      "top_transfers": 298,
+      "top_scorers": 275,
+      "transfer_destination": 316,
+      "player_chain": 270,
+      "passport_fc": 267
     },
     "matchday_context": null
   },
   "2027-06-08": {
     "puzzles": {
-      "club_connect": 125,
-      "top_transfers": 149,
-      "top_scorers": 125,
-      "transfer_destination": 137,
-      "player_chain": 91,
-      "passport_fc": 88
+      "club_connect": 284,
+      "top_transfers": 299,
+      "top_scorers": 276,
+      "transfer_destination": 317,
+      "player_chain": 271,
+      "passport_fc": 268
     },
     "matchday_context": null
   },
   "2027-06-09": {
     "puzzles": {
-      "club_connect": 126,
-      "top_transfers": 150,
-      "top_scorers": 126,
-      "transfer_destination": 138,
-      "player_chain": 92,
-      "passport_fc": 89
+      "club_connect": 285,
+      "top_transfers": 300,
+      "top_scorers": 277,
+      "transfer_destination": 318,
+      "player_chain": 272,
+      "passport_fc": 269
     },
     "matchday_context": null
   },
   "2027-06-10": {
     "puzzles": {
-      "club_connect": 127,
-      "top_transfers": 151,
-      "top_scorers": 127,
-      "transfer_destination": 139,
-      "player_chain": 93,
-      "passport_fc": 90
+      "club_connect": 286,
+      "top_transfers": 301,
+      "top_scorers": 278,
+      "transfer_destination": 319,
+      "player_chain": 273,
+      "passport_fc": 270
     },
     "matchday_context": null
   },
   "2027-06-11": {
     "puzzles": {
-      "club_connect": 128,
-      "top_transfers": 153,
-      "top_scorers": 128,
-      "transfer_destination": 140,
-      "player_chain": 94,
-      "passport_fc": 91
+      "club_connect": 287,
+      "top_transfers": 302,
+      "top_scorers": 279,
+      "transfer_destination": 320,
+      "player_chain": 274,
+      "passport_fc": 271
     },
     "matchday_context": null
   },
   "2027-06-12": {
     "puzzles": {
-      "club_connect": 129,
-      "top_transfers": 154,
-      "top_scorers": 129,
-      "transfer_destination": 141,
-      "player_chain": 95,
-      "passport_fc": 92
+      "club_connect": 289,
+      "top_transfers": 303,
+      "top_scorers": 280,
+      "transfer_destination": 321,
+      "player_chain": 275,
+      "passport_fc": 272
     },
     "matchday_context": null
   },
   "2027-06-13": {
     "puzzles": {
-      "club_connect": 130,
-      "top_transfers": 155,
-      "top_scorers": 130,
-      "transfer_destination": 142,
-      "player_chain": 96,
-      "passport_fc": 93
+      "club_connect": 291,
+      "top_transfers": 304,
+      "top_scorers": 281,
+      "transfer_destination": 322,
+      "player_chain": 276,
+      "passport_fc": 273
     },
     "matchday_context": null
   },
   "2027-06-14": {
     "puzzles": {
-      "club_connect": 131,
-      "top_transfers": 156,
-      "top_scorers": 131,
-      "transfer_destination": 143,
-      "player_chain": 97,
-      "passport_fc": 94
+      "club_connect": 292,
+      "top_transfers": 305,
+      "top_scorers": 282,
+      "transfer_destination": 323,
+      "player_chain": 277,
+      "passport_fc": 274
     },
     "matchday_context": null
   },
   "2027-06-15": {
     "puzzles": {
-      "club_connect": 132,
-      "top_transfers": 157,
-      "top_scorers": 132,
-      "transfer_destination": 144,
-      "player_chain": 98,
-      "passport_fc": 95
+      "club_connect": 293,
+      "top_transfers": 306,
+      "top_scorers": 283,
+      "transfer_destination": 324,
+      "player_chain": 278,
+      "passport_fc": 275
     },
     "matchday_context": null
   },
   "2027-06-16": {
     "puzzles": {
-      "club_connect": 134,
-      "top_transfers": 158,
-      "top_scorers": 133,
-      "transfer_destination": 145,
-      "player_chain": 99,
-      "passport_fc": 96
+      "club_connect": 294,
+      "top_transfers": 307,
+      "top_scorers": 284,
+      "transfer_destination": 325,
+      "player_chain": 279,
+      "passport_fc": 276
     },
     "matchday_context": null
   },
   "2027-06-17": {
     "puzzles": {
-      "club_connect": 136,
-      "top_transfers": 159,
-      "top_scorers": 134,
-      "transfer_destination": 146,
-      "player_chain": 100,
-      "passport_fc": 97
+      "club_connect": 295,
+      "top_transfers": 308,
+      "top_scorers": 285,
+      "transfer_destination": 326,
+      "player_chain": 280,
+      "passport_fc": 277
     },
     "matchday_context": null
   },
   "2027-06-18": {
     "puzzles": {
-      "club_connect": 137,
-      "top_transfers": 160,
-      "top_scorers": 135,
-      "transfer_destination": 147,
-      "player_chain": 101,
-      "passport_fc": 98
+      "club_connect": 296,
+      "top_transfers": 309,
+      "top_scorers": 286,
+      "transfer_destination": 327,
+      "player_chain": 281,
+      "passport_fc": 278
     },
     "matchday_context": null
   },
   "2027-06-19": {
     "puzzles": {
-      "club_connect": 138,
-      "top_transfers": 161,
-      "top_scorers": 136,
-      "transfer_destination": 148,
-      "player_chain": 102,
-      "passport_fc": 99
+      "club_connect": 298,
+      "top_transfers": 310,
+      "top_scorers": 287,
+      "transfer_destination": 328,
+      "player_chain": 282,
+      "passport_fc": 279
     },
     "matchday_context": null
   },
   "2027-06-20": {
     "puzzles": {
-      "club_connect": 139,
-      "top_transfers": 163,
-      "top_scorers": 137,
-      "transfer_destination": 149,
-      "player_chain": 103,
-      "passport_fc": 100
+      "club_connect": 299,
+      "top_transfers": 311,
+      "top_scorers": 288,
+      "transfer_destination": 329,
+      "player_chain": 283,
+      "passport_fc": 280
     },
     "matchday_context": null
   },
   "2027-06-21": {
     "puzzles": {
-      "club_connect": 141,
-      "top_transfers": 164,
-      "top_scorers": 138,
-      "transfer_destination": 150,
-      "player_chain": 104,
-      "passport_fc": 101
+      "club_connect": 300,
+      "top_transfers": 312,
+      "top_scorers": 289,
+      "transfer_destination": 330,
+      "player_chain": 284,
+      "passport_fc": 281
     },
     "matchday_context": null
   },
   "2027-06-22": {
     "puzzles": {
-      "club_connect": 142,
-      "top_transfers": 165,
-      "top_scorers": 139,
-      "transfer_destination": 151,
-      "player_chain": 105,
-      "passport_fc": 102
+      "club_connect": 301,
+      "top_transfers": 313,
+      "top_scorers": 290,
+      "transfer_destination": 331,
+      "player_chain": 285,
+      "passport_fc": 282
     },
     "matchday_context": null
   },
   "2027-06-23": {
     "puzzles": {
-      "club_connect": 143,
-      "top_transfers": 167,
-      "top_scorers": 140,
-      "transfer_destination": 152,
-      "player_chain": 106,
-      "passport_fc": 103
+      "club_connect": 302,
+      "top_transfers": 314,
+      "top_scorers": 291,
+      "transfer_destination": 332,
+      "player_chain": 286,
+      "passport_fc": 283
     },
     "matchday_context": null
   },
   "2027-06-24": {
     "puzzles": {
-      "club_connect": 144,
-      "top_transfers": 168,
-      "top_scorers": 141,
-      "transfer_destination": 153,
-      "player_chain": 107,
-      "passport_fc": 104
+      "club_connect": 303,
+      "top_transfers": 315,
+      "top_scorers": 292,
+      "transfer_destination": 333,
+      "player_chain": 287,
+      "passport_fc": 284
     },
     "matchday_context": null
   },
   "2027-06-25": {
     "puzzles": {
-      "club_connect": 145,
-      "top_transfers": 169,
-      "top_scorers": 142,
-      "transfer_destination": 154,
-      "player_chain": 108,
-      "passport_fc": 105
+      "club_connect": 304,
+      "top_transfers": 316,
+      "top_scorers": 293,
+      "transfer_destination": 334,
+      "player_chain": 288,
+      "passport_fc": 285
     },
     "matchday_context": null
   },
   "2027-06-26": {
     "puzzles": {
-      "club_connect": 146,
-      "top_transfers": 170,
-      "top_scorers": 143,
-      "transfer_destination": 155,
-      "player_chain": 109,
-      "passport_fc": 106
+      "club_connect": 305,
+      "top_transfers": 317,
+      "top_scorers": 294,
+      "transfer_destination": 335,
+      "player_chain": 289,
+      "passport_fc": 286
     },
     "matchday_context": null
   },
   "2027-06-27": {
     "puzzles": {
-      "club_connect": 147,
-      "top_transfers": 172,
-      "top_scorers": 144,
-      "transfer_destination": 156,
-      "player_chain": 110,
-      "passport_fc": 107
+      "club_connect": 306,
+      "top_transfers": 318,
+      "top_scorers": 295,
+      "transfer_destination": 336,
+      "player_chain": 290,
+      "passport_fc": 287
     },
     "matchday_context": null
   },
   "2027-06-28": {
     "puzzles": {
-      "club_connect": 148,
-      "top_transfers": 173,
-      "top_scorers": 145,
-      "transfer_destination": 157,
-      "player_chain": 111,
-      "passport_fc": 108
+      "club_connect": 307,
+      "top_transfers": 319,
+      "top_scorers": 296,
+      "transfer_destination": 337,
+      "player_chain": 291,
+      "passport_fc": 288
     },
     "matchday_context": null
   },
   "2027-06-29": {
     "puzzles": {
-      "club_connect": 149,
-      "top_transfers": 174,
-      "top_scorers": 146,
-      "transfer_destination": 158,
-      "player_chain": 112,
-      "passport_fc": 109
+      "club_connect": 308,
+      "top_transfers": 320,
+      "top_scorers": 297,
+      "transfer_destination": 338,
+      "player_chain": 292,
+      "passport_fc": 289
     },
     "matchday_context": null
   },
   "2027-06-30": {
     "puzzles": {
-      "club_connect": 150,
-      "top_transfers": 176,
-      "top_scorers": 147,
-      "transfer_destination": 159,
-      "player_chain": 113,
-      "passport_fc": 110
+      "club_connect": 309,
+      "top_transfers": 321,
+      "top_scorers": 298,
+      "transfer_destination": 339,
+      "player_chain": 293,
+      "passport_fc": 290
     },
     "matchday_context": null
   },
   "2027-07-01": {
     "puzzles": {
-      "club_connect": 151,
-      "top_transfers": 177,
-      "top_scorers": 148,
-      "transfer_destination": 160,
-      "player_chain": 114,
-      "passport_fc": 111
+      "club_connect": 310,
+      "top_transfers": 323,
+      "top_scorers": 299,
+      "transfer_destination": 340,
+      "player_chain": 294,
+      "passport_fc": 291
     },
     "matchday_context": null
   },
   "2027-07-02": {
     "puzzles": {
-      "club_connect": 153,
-      "top_transfers": 178,
-      "top_scorers": 149,
-      "transfer_destination": 161,
-      "player_chain": 115,
-      "passport_fc": 112
+      "club_connect": 311,
+      "top_transfers": 324,
+      "top_scorers": 300,
+      "transfer_destination": 341,
+      "player_chain": 295,
+      "passport_fc": 292
     },
     "matchday_context": null
   },
   "2027-07-03": {
     "puzzles": {
-      "club_connect": 154,
-      "top_transfers": 1,
-      "top_scorers": 150,
-      "transfer_destination": 162,
-      "player_chain": 116,
-      "passport_fc": 113
+      "club_connect": 312,
+      "top_transfers": 326,
+      "top_scorers": 301,
+      "transfer_destination": 342,
+      "player_chain": 296,
+      "passport_fc": 293
     },
     "matchday_context": null
   },
   "2027-07-04": {
     "puzzles": {
-      "club_connect": 155,
-      "top_transfers": 2,
-      "top_scorers": 151,
-      "transfer_destination": 163,
-      "player_chain": 117,
-      "passport_fc": 114
+      "club_connect": 313,
+      "top_transfers": 328,
+      "top_scorers": 302,
+      "transfer_destination": 343,
+      "player_chain": 297,
+      "passport_fc": 294
     },
     "matchday_context": null
   },
   "2027-07-05": {
     "puzzles": {
-      "club_connect": 156,
-      "top_transfers": 3,
-      "top_scorers": 152,
-      "transfer_destination": 164,
-      "player_chain": 118,
-      "passport_fc": 115
+      "club_connect": 314,
+      "top_transfers": 329,
+      "top_scorers": 303,
+      "transfer_destination": 344,
+      "player_chain": 298,
+      "passport_fc": 295
     },
     "matchday_context": null
   },
   "2027-07-06": {
     "puzzles": {
-      "club_connect": 157,
-      "top_transfers": 4,
-      "top_scorers": 153,
-      "transfer_destination": 165,
-      "player_chain": 119,
-      "passport_fc": 116
+      "club_connect": 315,
+      "top_transfers": 330,
+      "top_scorers": 304,
+      "transfer_destination": 345,
+      "player_chain": 299,
+      "passport_fc": 296
     },
     "matchday_context": null
   },
   "2027-07-07": {
     "puzzles": {
-      "club_connect": 158,
-      "top_transfers": 6,
-      "top_scorers": 154,
-      "transfer_destination": 166,
-      "player_chain": 120,
-      "passport_fc": 117
+      "club_connect": 316,
+      "top_transfers": 331,
+      "top_scorers": 305,
+      "transfer_destination": 346,
+      "player_chain": 300,
+      "passport_fc": 297
     },
     "matchday_context": null
   },
   "2027-07-08": {
     "puzzles": {
-      "club_connect": 159,
-      "top_transfers": 8,
-      "top_scorers": 155,
-      "transfer_destination": 167,
-      "player_chain": 121,
-      "passport_fc": 118
+      "club_connect": 317,
+      "top_transfers": 332,
+      "top_scorers": 306,
+      "transfer_destination": 347,
+      "player_chain": 301,
+      "passport_fc": 298
     },
     "matchday_context": null
   },
   "2027-07-09": {
     "puzzles": {
-      "club_connect": 160,
-      "top_transfers": 9,
-      "top_scorers": 156,
-      "transfer_destination": 168,
-      "player_chain": 122,
-      "passport_fc": 119
+      "club_connect": 318,
+      "top_transfers": 333,
+      "top_scorers": 307,
+      "transfer_destination": 348,
+      "player_chain": 302,
+      "passport_fc": 299
     },
     "matchday_context": null
   },
   "2027-07-10": {
     "puzzles": {
-      "club_connect": 161,
-      "top_transfers": 10,
-      "top_scorers": 157,
-      "transfer_destination": 169,
-      "player_chain": 123,
-      "passport_fc": 120
+      "club_connect": 319,
+      "top_transfers": 335,
+      "top_scorers": 308,
+      "transfer_destination": 349,
+      "player_chain": 303,
+      "passport_fc": 300
     },
     "matchday_context": null
   },
   "2027-07-11": {
     "puzzles": {
-      "club_connect": 163,
-      "top_transfers": 11,
-      "top_scorers": 158,
-      "transfer_destination": 170,
-      "player_chain": 124,
-      "passport_fc": 121
+      "club_connect": 320,
+      "top_transfers": 336,
+      "top_scorers": 309,
+      "transfer_destination": 350,
+      "player_chain": 304,
+      "passport_fc": 301
     },
     "matchday_context": null
   },
   "2027-07-12": {
     "puzzles": {
-      "club_connect": 164,
-      "top_transfers": 13,
-      "top_scorers": 159,
-      "transfer_destination": 171,
-      "player_chain": 125,
-      "passport_fc": 122
+      "club_connect": 321,
+      "top_transfers": 337,
+      "top_scorers": 310,
+      "transfer_destination": 351,
+      "player_chain": 305,
+      "passport_fc": 302
     },
     "matchday_context": null
   },
   "2027-07-13": {
     "puzzles": {
-      "club_connect": 165,
-      "top_transfers": 14,
-      "top_scorers": 160,
-      "transfer_destination": 172,
-      "player_chain": 126,
-      "passport_fc": 123
+      "club_connect": 323,
+      "top_transfers": 338,
+      "top_scorers": 311,
+      "transfer_destination": 352,
+      "player_chain": 306,
+      "passport_fc": 303
     },
     "matchday_context": null
   },
   "2027-07-14": {
     "puzzles": {
-      "club_connect": 167,
-      "top_transfers": 15,
-      "top_scorers": 161,
-      "transfer_destination": 173,
-      "player_chain": 127,
-      "passport_fc": 124
+      "club_connect": 324,
+      "top_transfers": 339,
+      "top_scorers": 312,
+      "transfer_destination": 353,
+      "player_chain": 307,
+      "passport_fc": 304
     },
     "matchday_context": null
   },
   "2027-07-15": {
     "puzzles": {
-      "club_connect": 168,
-      "top_transfers": 16,
-      "top_scorers": 162,
-      "transfer_destination": 174,
-      "player_chain": 128,
-      "passport_fc": 125
+      "club_connect": 326,
+      "top_transfers": 342,
+      "top_scorers": 313,
+      "transfer_destination": 354,
+      "player_chain": 308,
+      "passport_fc": 305
     },
     "matchday_context": null
   },
   "2027-07-16": {
     "puzzles": {
-      "club_connect": 169,
-      "top_transfers": 17,
-      "top_scorers": 163,
-      "transfer_destination": 175,
-      "player_chain": 129,
-      "passport_fc": 126
+      "club_connect": 328,
+      "top_transfers": 344,
+      "top_scorers": 314,
+      "transfer_destination": 355,
+      "player_chain": 309,
+      "passport_fc": 306
     },
     "matchday_context": null
   },
   "2027-07-17": {
     "puzzles": {
-      "club_connect": 170,
-      "top_transfers": 18,
-      "top_scorers": 164,
-      "transfer_destination": 176,
-      "player_chain": 130,
-      "passport_fc": 127
+      "club_connect": 329,
+      "top_transfers": 345,
+      "top_scorers": 315,
+      "transfer_destination": 356,
+      "player_chain": 310,
+      "passport_fc": 307
     },
     "matchday_context": null
   },
   "2027-07-18": {
     "puzzles": {
-      "club_connect": 172,
-      "top_transfers": 19,
-      "top_scorers": 165,
-      "transfer_destination": 177,
-      "player_chain": 131,
-      "passport_fc": 128
+      "club_connect": 330,
+      "top_transfers": 346,
+      "top_scorers": 316,
+      "transfer_destination": 357,
+      "player_chain": 311,
+      "passport_fc": 308
     },
     "matchday_context": null
   },
   "2027-07-19": {
     "puzzles": {
-      "club_connect": 173,
-      "top_transfers": 20,
-      "top_scorers": 166,
-      "transfer_destination": 178,
-      "player_chain": 132,
-      "passport_fc": 129
+      "club_connect": 331,
+      "top_transfers": 347,
+      "top_scorers": 317,
+      "transfer_destination": 358,
+      "player_chain": 312,
+      "passport_fc": 309
     },
     "matchday_context": null
   },
   "2027-07-20": {
     "puzzles": {
-      "club_connect": 174,
-      "top_transfers": 21,
-      "top_scorers": 167,
-      "transfer_destination": 179,
-      "player_chain": 133,
-      "passport_fc": 130
+      "club_connect": 332,
+      "top_transfers": 348,
+      "top_scorers": 318,
+      "transfer_destination": 359,
+      "player_chain": 313,
+      "passport_fc": 310
     },
     "matchday_context": null
   },
   "2027-07-21": {
     "puzzles": {
-      "club_connect": 176,
-      "top_transfers": 22,
-      "top_scorers": 168,
-      "transfer_destination": 180,
-      "player_chain": 134,
-      "passport_fc": 131
+      "club_connect": 333,
+      "top_transfers": 349,
+      "top_scorers": 319,
+      "transfer_destination": 360,
+      "player_chain": 314,
+      "passport_fc": 311
     },
     "matchday_context": null
   },
   "2027-07-22": {
     "puzzles": {
-      "club_connect": 177,
-      "top_transfers": 23,
-      "top_scorers": 169,
+      "club_connect": 335,
+      "top_transfers": 350,
+      "top_scorers": 320,
       "transfer_destination": 1,
-      "player_chain": 135,
-      "passport_fc": 132
+      "player_chain": 315,
+      "passport_fc": 312
     },
     "matchday_context": null
   },
   "2027-07-23": {
     "puzzles": {
-      "club_connect": 178,
-      "top_transfers": 25,
-      "top_scorers": 170,
+      "club_connect": 336,
+      "top_transfers": 351,
+      "top_scorers": 321,
       "transfer_destination": 2,
-      "player_chain": 136,
-      "passport_fc": 133
+      "player_chain": 316,
+      "passport_fc": 313
     },
     "matchday_context": null
   },
   "2027-07-24": {
     "puzzles": {
-      "club_connect": 1,
-      "top_transfers": 27,
-      "top_scorers": 171,
+      "club_connect": 337,
+      "top_transfers": 353,
+      "top_scorers": 322,
       "transfer_destination": 3,
-      "player_chain": 137,
-      "passport_fc": 134
+      "player_chain": 317,
+      "passport_fc": 314
     },
     "matchday_context": null
   },
   "2027-07-25": {
     "puzzles": {
-      "club_connect": 2,
-      "top_transfers": 28,
-      "top_scorers": 172,
+      "club_connect": 338,
+      "top_transfers": 354,
+      "top_scorers": 323,
       "transfer_destination": 4,
-      "player_chain": 138,
-      "passport_fc": 135
+      "player_chain": 318,
+      "passport_fc": 315
     },
     "matchday_context": null
   },
   "2027-07-26": {
     "puzzles": {
-      "club_connect": 3,
-      "top_transfers": 29,
-      "top_scorers": 173,
+      "club_connect": 339,
+      "top_transfers": 355,
+      "top_scorers": 324,
       "transfer_destination": 5,
-      "player_chain": 139,
-      "passport_fc": 136
+      "player_chain": 319,
+      "passport_fc": 316
     },
     "matchday_context": null
   }

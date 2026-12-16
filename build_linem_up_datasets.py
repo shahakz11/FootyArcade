@@ -19,7 +19,9 @@ Outputs:
 """
 
 import os
+import csv
 import json
+import argparse
 import unicodedata
 from datetime import datetime
 from collections import defaultdict
@@ -287,7 +289,7 @@ CURATED_ICONIC_MATCHES = [
     3229392, # Day 46: 2020 Serie A — Inter Milan 4-2 AC Milan (Madonnina Comeback from 0-2)
 ]
 
-TARGET_TOTAL_MATCHES = 180
+TARGET_TOTAL_MATCHES = 360
 ALGORITHMIC_COMPETITIONS = {'CL', 'GB1', 'ES1', 'IT1', 'L1', 'FR1'}
 COMP_MIN_QUOTAS = {
     'FR1': 18,
@@ -335,7 +337,15 @@ def build_match_record(day_idx, g, home_enriched, away_enriched, comp_map, exist
         'away_lineup': json.dumps(away_enriched)
     }
 
-def validate_enriched_match(home_enriched, away_enriched):
+def _norm_ascii(s):
+    if not s:
+        return ""
+    s = unicodedata.normalize("NFKD", str(s))
+    s = "".join(c for c in s if not unicodedata.combining(c))
+    return " ".join(s.lower().strip().split())
+
+
+def validate_enriched_match(home_enriched, away_enriched, all_players_norm=None):
     if home_enriched is None or away_enriched is None:
         return False
     if len(home_enriched) != 11 or len(away_enriched) != 11:
@@ -348,10 +358,52 @@ def validate_enriched_match(home_enriched, away_enriched):
         return False
     if any(not p.get('in_autocomplete') for p in hidden):
         return False
+    if all_players_norm is not None:
+        for p in all_starters:
+            pname = _norm_ascii(p.get('player_name', ''))
+            if not pname or pname not in all_players_norm:
+                return False
+        for p in hidden:
+            aname = _norm_ascii(p.get('autocomplete_name', ''))
+            pname = _norm_ascii(p.get('player_name', ''))
+            if not aname or aname != pname or aname not in all_players_norm:
+                return False
     return True
 
-def generate_linem_up_dataset():
-    print("Loading datasets...")
+def _read_existing_linem_up_prefix(csv_path, json_path, preserve_max_day=180):
+    if not os.path.exists(csv_path) or preserve_max_day <= 0:
+        return "", None, [], 0, pd.DataFrame()
+    with open(csv_path, "r", encoding="utf-8", newline="") as f:
+        raw_lines = f.readlines()
+    if not raw_lines:
+        return "", None, [], 0, pd.DataFrame()
+    header = next(csv.reader([raw_lines[0]]))
+    gday_idx = header.index("game_day")
+    kept_lines = [raw_lines[0]]
+    max_day = 0
+    for line in raw_lines[1:]:
+        if not line.strip():
+            continue
+        row = next(csv.reader([line]))
+        day = int(float(row[gday_idx]))
+        if day <= preserve_max_day:
+            kept_lines.append(line)
+            if day > max_day:
+                max_day = day
+    raw_prefix = "".join(kept_lines)
+    if raw_prefix and not raw_prefix.endswith("\n"):
+        raw_prefix += "\n"
+    existing_df = pd.read_csv(csv_path)
+    existing_df = existing_df[existing_df["game_day"] <= preserve_max_day].copy()
+    existing_json = []
+    if os.path.exists(json_path):
+        with open(json_path, "r", encoding="utf-8") as jf:
+            existing_json = [r for r in json.load(jf) if int(r.get("game_day", 0)) <= preserve_max_day]
+    return raw_prefix, header, existing_json, max_day, existing_df
+
+
+def generate_linem_up_dataset(target_days=TARGET_TOTAL_MATCHES, preserve_days=180):
+    print(f"Loading datasets (target_days={target_days}, preserve_days={preserve_days})...")
     games_df = pd.read_csv(os.path.join(KAGGLE_DIR, 'games.csv'), on_bad_lines='skip', low_memory=False)
     lineups_df = pd.read_csv(os.path.join(KAGGLE_DIR, 'game_lineups.csv'), on_bad_lines='skip', low_memory=False)
     competitions_df = pd.read_csv(os.path.join(KAGGLE_DIR, 'competitions.csv'), on_bad_lines='skip', low_memory=False)
@@ -361,10 +413,38 @@ def generate_linem_up_dataset():
     
     player_meta, ap_lookup = build_player_catalog()
 
+    all_players_norm = set()
+    ap_json = os.path.join(BASE_DIR, 'all_players.json')
+    if os.path.exists(ap_json):
+        with open(ap_json, 'r', encoding='utf-8') as f_ap:
+            for item in json.load(f_ap):
+                if isinstance(item, dict) and item.get('Name'):
+                    all_players_norm.add(_norm_ascii(item['Name']))
+                    for al in item.get('Aliases') or item.get('aliases') or []:
+                        if al:
+                            all_players_norm.add(_norm_ascii(al))
+
+    all_clubs_norm = set()
+    ac_json = os.path.join(BASE_DIR, 'all_clubs.json')
+    if os.path.exists(ac_json):
+        with open(ac_json, 'r', encoding='utf-8') as f_ac:
+            for item in json.load(f_ac):
+                if isinstance(item, dict) and item.get('name'):
+                    all_clubs_norm.add(_norm_ascii(item['name']))
+                    for al in item.get('aliases') or []:
+                        if al:
+                            all_clubs_norm.add(_norm_ascii(al))
+
     # Pre-filter starting lineups and index by game_id for fast hybrid lookup
     starters_df = lineups_df[lineups_df['type'] == 'starting_lineup'].copy()
     lineups_by_game = {gid: grp for gid, grp in starters_df.groupby('game_id')}
     games_by_id = games_df.set_index('game_id', drop=False)
+
+    csv_path = os.path.join(BASE_DIR, 'daily_linem_up_games.csv')
+    json_path = os.path.join(BASE_DIR, 'data', 'daily_linem_up_games.json')
+    raw_prefix, existing_cols, existing_json, existing_max_day, existing_df = _read_existing_linem_up_prefix(
+        csv_path, json_path, preserve_max_day=preserve_days
+    )
 
     curated_records = []
     used_game_ids = set()
@@ -372,36 +452,46 @@ def generate_linem_up_dataset():
     comp_counts = defaultdict(int)
     season_counts = defaultdict(int)
 
-    # 1. Preserve curated iconic matches first (Days 1..46) to protect historical puzzle numbers
-    for game_id in CURATED_ICONIC_MATCHES:
-        if game_id not in games_by_id.index:
-            print(f"Skipping {game_id}: Not found in games.csv")
-            continue
-        g = games_by_id.loc[game_id]
-        if isinstance(g, pd.DataFrame):
-            g = g.iloc[0]
-        m_lineups = lineups_by_game.get(game_id)
-        if m_lineups is None:
-            continue
-        home_starters = m_lineups[m_lineups['club_id'] == g['home_club_id']]
-        away_starters = m_lineups[m_lineups['club_id'] == g['away_club_id']]
-        if len(home_starters) != 11 or len(away_starters) != 11:
-            print(f"Skipping {game_id}: Lineup counts ({len(home_starters)}, {len(away_starters)}) != 11")
-            continue
-        home_enriched = select_lineup_with_missing(home_starters, player_meta, ap_lookup, g['date'])
-        away_enriched = select_lineup_with_missing(away_starters, player_meta, ap_lookup, g['date'])
-        if not validate_enriched_match(home_enriched, away_enriched):
-            print(f"Skipping curated {game_id}: failed flag or autocomplete validation")
-            continue
-        rec = build_match_record(len(curated_records) + 1, g, home_enriched, away_enriched, comp_map, existing_badges)
-        curated_records.append(rec)
-        used_game_ids.add(int(game_id))
-        pair_key = (int(g['season']), tuple(sorted([int(g['home_club_id']), int(g['away_club_id'])])))
-        used_pair_season.add(pair_key)
-        comp_counts[g['competition_id']] += 1
-        season_counts[int(g['season'])] += 1
+    if existing_max_day > 0:
+        for _, row in existing_df.iterrows():
+            gid = int(row['game_id'])
+            used_game_ids.add(gid)
+            pair_key = (int(row['season']), tuple(sorted([int(row['home_club_id']), int(row['away_club_id'])])))
+            used_pair_season.add(pair_key)
+            comp_counts[str(row['competition'])] += 1
+            season_counts[int(row['season'])] += 1
+        print(f"Preserving existing Days 1..{existing_max_day} verbatim ({len(used_game_ids)} matches).")
+    else:
+        # 1. Preserve curated iconic matches first (Days 1..46) to protect historical puzzle numbers
+        for game_id in CURATED_ICONIC_MATCHES:
+            if game_id not in games_by_id.index:
+                print(f"Skipping {game_id}: Not found in games.csv")
+                continue
+            g = games_by_id.loc[game_id]
+            if isinstance(g, pd.DataFrame):
+                g = g.iloc[0]
+            m_lineups = lineups_by_game.get(game_id)
+            if m_lineups is None:
+                continue
+            home_starters = m_lineups[m_lineups['club_id'] == g['home_club_id']]
+            away_starters = m_lineups[m_lineups['club_id'] == g['away_club_id']]
+            if len(home_starters) != 11 or len(away_starters) != 11:
+                print(f"Skipping {game_id}: Lineup counts ({len(home_starters)}, {len(away_starters)}) != 11")
+                continue
+            home_enriched = select_lineup_with_missing(home_starters, player_meta, ap_lookup, g['date'])
+            away_enriched = select_lineup_with_missing(away_starters, player_meta, ap_lookup, g['date'])
+            if not validate_enriched_match(home_enriched, away_enriched):
+                print(f"Skipping curated {game_id}: failed flag or autocomplete validation")
+                continue
+            rec = build_match_record(len(curated_records) + 1, g, home_enriched, away_enriched, comp_map, existing_badges)
+            curated_records.append(rec)
+            used_game_ids.add(int(game_id))
+            pair_key = (int(g['season']), tuple(sorted([int(g['home_club_id']), int(g['away_club_id'])])))
+            used_pair_season.add(pair_key)
+            comp_counts[g['competition_id']] += 1
+            season_counts[int(g['season'])] += 1
 
-    print(f"Preserved {len(curated_records)} curated iconic matches.")
+        print(f"Preserved {len(curated_records)} curated iconic matches.")
 
     # 2. Algorithmic selector over Kaggle games.csv + game_lineups.csv
     cand_games = games_df[
@@ -468,12 +558,15 @@ def generate_linem_up_dataset():
         pair_key = (int(g['season']), tuple(sorted([int(g['home_club_id']), int(g['away_club_id'])])))
         if pair_key in used_pair_season:
             return False
+        if all_clubs_norm:
+            if _norm_ascii(g['home_club_name']) not in all_clubs_norm or _norm_ascii(g['away_club_name']) not in all_clubs_norm:
+                return False
         m_lineups = lineups_by_game.get(gid)
         home_starters = m_lineups[m_lineups['club_id'] == g['home_club_id']]
         away_starters = m_lineups[m_lineups['club_id'] == g['away_club_id']]
         home_enriched = select_lineup_with_missing(home_starters, player_meta, ap_lookup, g['date'])
         away_enriched = select_lineup_with_missing(away_starters, player_meta, ap_lookup, g['date'])
-        if not validate_enriched_match(home_enriched, away_enriched):
+        if not validate_enriched_match(home_enriched, away_enriched, all_players_norm=all_players_norm):
             return False
         rec = build_match_record(0, g, home_enriched, away_enriched, comp_map, existing_badges)
         algo_selected.append((g['competition_id'], rec))
@@ -517,8 +610,9 @@ def generate_linem_up_dataset():
                 if season_counts[target_season] >= RECENT_SEASON_MIN_QUOTA:
                     break
 
-    # Phase B: Fill remaining slots up to TARGET_TOTAL_MATCHES with highest-scoring remaining candidates
-    needed = TARGET_TOTAL_MATCHES - len(curated_records)
+    # Phase B: Fill remaining slots up to target_days with highest-scoring remaining candidates
+    base_count = existing_max_day if existing_max_day > 0 else len(curated_records)
+    needed = max(0, target_days - base_count)
     if len(algo_selected) < needed:
         for _, s_int, gid, cid in scored_candidates:
             if len(algo_selected) >= needed:
@@ -536,35 +630,64 @@ def generate_linem_up_dataset():
             if buckets[c]:
                 interleaved_algo.append(buckets[c].pop(0))
 
-    match_records = list(curated_records)
-    for rec in interleaved_algo:
-        rec['game_day'] = len(match_records) + 1
-        match_records.append(rec)
+    if existing_max_day > 0:
+        new_records = []
+        for idx_new, rec in enumerate(interleaved_algo):
+            rec['game_day'] = existing_max_day + idx_new + 1
+            new_records.append(rec)
+        print(f"Appending {len(new_records)} verified matches (total {existing_max_day + len(new_records)}, preserved 1..{existing_max_day}).")
+        print(f"Competition breakdown: {dict(comp_counts)}")
+        print(f"Recent seasons: 2024/25={season_counts[2024]}, 2025/26={season_counts[2025]}")
 
-    print(f"Extracted {len(match_records)} verified matches (curated={len(curated_records)}, algorithmic={len(interleaved_algo)}).")
-    print(f"Competition breakdown: {dict(comp_counts)}")
-    print(f"Recent seasons: 2024/25={season_counts[2024]}, 2025/26={season_counts[2025]}")
-    
-    # Save CSV
-    csv_path = os.path.join(BASE_DIR, 'daily_linem_up_games.csv')
-    df_out = pd.DataFrame(match_records)
-    df_out.to_csv(csv_path, index=False)
-    print(f"Saved dataset to {csv_path} ({len(df_out)} rows)")
-    
-    # Save JSON
-    json_path = os.path.join(BASE_DIR, 'data', 'daily_linem_up_games.json')
-    json_records = []
-    for r in match_records:
-        rec_copy = dict(r)
-        rec_copy['home_hidden_players'] = json.loads(r['home_hidden_players'])
-        rec_copy['away_hidden_players'] = json.loads(r['away_hidden_players'])
-        rec_copy['home_lineup'] = json.loads(r['home_lineup'])
-        rec_copy['away_lineup'] = json.loads(r['away_lineup'])
-        json_records.append(rec_copy)
+        with open(csv_path, 'w', encoding='utf-8', newline='') as f_out:
+            f_out.write(raw_prefix)
+            if new_records:
+                df_new = pd.DataFrame(new_records)
+                f_out.write(df_new[existing_cols].to_csv(index=False, header=False))
+        print(f"Saved dataset to {csv_path} ({existing_max_day + len(new_records)} rows)")
+
+        new_json_records = []
+        for r in new_records:
+            rec_copy = dict(r)
+            rec_copy['home_hidden_players'] = json.loads(r['home_hidden_players'])
+            rec_copy['away_hidden_players'] = json.loads(r['away_hidden_players'])
+            rec_copy['home_lineup'] = json.loads(r['home_lineup'])
+            rec_copy['away_lineup'] = json.loads(r['away_lineup'])
+            new_json_records.append(rec_copy)
+        combined_json = list(existing_json) + new_json_records
+        with open(json_path, 'w', encoding='utf-8') as f:
+            json.dump(combined_json, f, indent=2, ensure_ascii=False)
+        print(f"Saved JSON to {json_path} ({len(combined_json)} entries)")
+    else:
+        match_records = list(curated_records)
+        for rec in interleaved_algo:
+            rec['game_day'] = len(match_records) + 1
+            match_records.append(rec)
+
+        print(f"Extracted {len(match_records)} verified matches (curated={len(curated_records)}, algorithmic={len(interleaved_algo)}).")
+        print(f"Competition breakdown: {dict(comp_counts)}")
+        print(f"Recent seasons: 2024/25={season_counts[2024]}, 2025/26={season_counts[2025]}")
         
-    with open(json_path, 'w', encoding='utf-8') as f:
-        json.dump(json_records, f, indent=2, ensure_ascii=False)
-    print(f"Saved JSON to {json_path}")
+        df_out = pd.DataFrame(match_records)
+        df_out.to_csv(csv_path, index=False)
+        print(f"Saved dataset to {csv_path} ({len(df_out)} rows)")
+        
+        json_records = []
+        for r in match_records:
+            rec_copy = dict(r)
+            rec_copy['home_hidden_players'] = json.loads(r['home_hidden_players'])
+            rec_copy['away_hidden_players'] = json.loads(r['away_hidden_players'])
+            rec_copy['home_lineup'] = json.loads(r['home_lineup'])
+            rec_copy['away_lineup'] = json.loads(r['away_lineup'])
+            json_records.append(rec_copy)
+            
+        with open(json_path, 'w', encoding='utf-8') as f:
+            json.dump(json_records, f, indent=2, ensure_ascii=False)
+        print(f"Saved JSON to {json_path}")
 
 if __name__ == '__main__':
-    generate_linem_up_dataset()
+    parser = argparse.ArgumentParser(description="Build or append-expand Lin'em Up dataset")
+    parser.add_argument('--target-days', type=int, default=TARGET_TOTAL_MATCHES, help="Target total days (default: 360)")
+    parser.add_argument('--preserve-days', type=int, default=180, help="Preserve existing Days 1..N verbatim (default: 180)")
+    args = parser.parse_args()
+    generate_linem_up_dataset(target_days=args.target_days, preserve_days=args.preserve_days)

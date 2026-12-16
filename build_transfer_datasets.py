@@ -1,5 +1,8 @@
 import os
 import re
+import csv
+import json
+import argparse
 import pandas as pd
 import random
 import kagglehub
@@ -16,7 +19,57 @@ from scripts.alias_utils import (
 )
 from scripts.nationality_utils import normalize_nationality
 
+
+def _read_existing_csv_prefix(csv_path, preserve_max_day=180):
+    """Read exact raw header + rows for game_day <= preserve_max_day to preserve bytes verbatim."""
+    if not os.path.exists(csv_path):
+        return "", None, 0, pd.DataFrame()
+    with open(csv_path, "r", encoding="utf-8", newline="") as f:
+        raw_lines = f.readlines()
+    if not raw_lines:
+        return "", None, 0, pd.DataFrame()
+    header = next(csv.reader([raw_lines[0]]))
+    gday_idx = header.index("game_day")
+    kept_lines = [raw_lines[0]]
+    max_day = 0
+    for line in raw_lines[1:]:
+        if not line.strip():
+            continue
+        row = next(csv.reader([line]))
+        day = int(float(row[gday_idx]))
+        if day <= preserve_max_day:
+            kept_lines.append(line)
+            if day > max_day:
+                max_day = day
+    raw_prefix = "".join(kept_lines)
+    if raw_prefix and not raw_prefix.endswith("\n"):
+        raw_prefix += "\n"
+    existing_df = pd.read_csv(csv_path)
+    existing_df = existing_df[existing_df["game_day"] <= preserve_max_day].copy()
+    return raw_prefix, header, max_day, existing_df
+
+
+def _has_verified_club_location(club_name, get_club_location_fn):
+    if get_club_location_fn is None:
+        return True
+    loc = get_club_location_fn(club_name)
+    if (
+        loc.get("country") == "Europe"
+        and abs(loc.get("lat", 0.0) - 48.8566) < 0.001
+        and abs(loc.get("lon", 0.0) - 2.3522) < 0.001
+    ):
+        return False
+    return True
+
+
 def main():
+    parser = argparse.ArgumentParser(description="Build or append-expand Wave 1 transfer & scorer datasets")
+    parser.add_argument("--target-days", type=int, default=360, help="Target total days per dataset (default: 360)")
+    parser.add_argument("--preserve-days", type=int, default=180, help="Preserve existing Days 1..N verbatim (default: 180)")
+    parser.add_argument("--skip-catalogs", action="store_true", help="Skip regenerating all_players.json and all_clubs.json")
+    args = parser.parse_args()
+    num_days = args.target_days
+    preserve_days = args.preserve_days
     print("Loading davidcariboo/player-scores dataset...")
     try:
         path = kagglehub.dataset_download("davidcariboo/player-scores")
@@ -312,11 +365,29 @@ def main():
 
     shuffled_clubs = orig_shuffled_clubs + new_shuffled_clubs
 
+    existing_prefix, existing_cols, existing_max_day, existing_club_df = _read_existing_csv_prefix(
+        'daily_transfer_games.csv', preserve_max_day=preserve_days
+    )
     all_game_data = []
-    num_days = 180
+    last_club_day = {}
+    if not existing_club_df.empty:
+        for _, r in existing_club_df[['game_day', 'selected_club']].drop_duplicates().iterrows():
+            c_name = str(r['selected_club'])
+            d_val = int(r['game_day'])
+            if d_val > last_club_day.get(c_name, -999):
+                last_club_day[c_name] = d_val
 
-    for day in range(num_days):
-        selected_club = shuffled_clubs[day % len(shuffled_clubs)]
+    for day_idx in range(existing_max_day, num_days):
+        day_num = day_idx + 1
+        if existing_max_day > 0:
+            # LRU selection over shuffled_clubs guarantees >= len(shuffled_clubs) >= 136 days between repeats (>100-day freeze)
+            selected_club = min(
+                shuffled_clubs,
+                key=lambda c: (last_club_day.get(c, -999), shuffled_clubs.index(c)),
+            )
+            last_club_day[selected_club] = day_num
+        else:
+            selected_club = shuffled_clubs[day_idx % len(shuffled_clubs)]
         club_transfers = df_transfers[
             (df_transfers['to_club_name'] == selected_club) &
             (df_transfers['transfer_fee'] >= TRANSFER_FEE_THRESHOLD)
@@ -329,14 +400,21 @@ def main():
         top_transfers = unique_player_transfers.sort_values(by='transfer_fee', ascending=False).head(10)
         
         # Add metadata columns
-        top_transfers['game_day'] = day + 1
+        top_transfers['game_day'] = day_num
         top_transfers['selected_club'] = selected_club
         
         all_game_data.append(top_transfers[['player_name', 'from_club_name', 'to_club_name', 'transfer_fee', 'transfer_date', 'game_day', 'selected_club']])
 
-    club_df = pd.concat(all_game_data, ignore_index=True)
-    club_df.to_csv('daily_transfer_games.csv', index=False)
-    print(f"Successfully generated club game data and saved to 'daily_transfer_games.csv'")
+    if existing_max_day > 0:
+        with open('daily_transfer_games.csv', 'w', encoding='utf-8', newline='') as f_out:
+            f_out.write(existing_prefix)
+            if all_game_data:
+                new_club_df = pd.concat(all_game_data, ignore_index=True)
+                f_out.write(new_club_df[existing_cols].to_csv(index=False, header=False))
+    else:
+        club_df = pd.concat(all_game_data, ignore_index=True)
+        club_df.to_csv('daily_transfer_games.csv', index=False)
+    print(f"Successfully generated club game data ({num_days} days, preserved 1..{existing_max_day}) in 'daily_transfer_games.csv'")
 
 
     # --- 2. Generating Nationality Transfers ---
@@ -385,10 +463,29 @@ def main():
 
     shuffled_nationalities = orig_shuffled_nats + new_shuffled_nats
 
+    nat_prefix, nat_cols, nat_existing_max, existing_nat_df = _read_existing_csv_prefix(
+        'daily_nationality_transfer_games.csv', preserve_max_day=preserve_days
+    )
+    last_nat_day = {}
+    if not existing_nat_df.empty:
+        for _, r in existing_nat_df[['game_day', 'selected_nationality']].drop_duplicates().iterrows():
+            n_name = str(r['selected_nationality'])
+            d_val = int(r['game_day'])
+            if d_val > last_nat_day.get(n_name, -999):
+                last_nat_day[n_name] = d_val
+
     all_game_data_nationality = []
 
-    for day in range(num_days):
-        selected_nationality = shuffled_nationalities[day % len(shuffled_nationalities)]
+    for day_idx in range(nat_existing_max, num_days):
+        day_num = day_idx + 1
+        if nat_existing_max > 0:
+            selected_nationality = min(
+                shuffled_nationalities,
+                key=lambda n: (last_nat_day.get(n, -999), shuffled_nationalities.index(n)),
+            )
+            last_nat_day[selected_nationality] = day_num
+        else:
+            selected_nationality = shuffled_nationalities[day_idx % len(shuffled_nationalities)]
         nationality_transfers = df_merged_for_nationality[
             (df_merged_for_nationality['nationality_name'] == selected_nationality) &
             (df_merged_for_nationality['transfer_fee'] > TRANSFER_FEE_THRESHOLD)
@@ -400,14 +497,21 @@ def main():
 
         top_transfers = unique_player_transfers.sort_values(by='transfer_fee', ascending=False).head(10)
         
-        top_transfers['game_day'] = day + 1
+        top_transfers['game_day'] = day_num
         top_transfers['selected_nationality'] = selected_nationality
 
         all_game_data_nationality.append(top_transfers[['player_name', 'nationality_name', 'from_club_name', 'to_club_name', 'transfer_fee', 'transfer_date', 'game_day', 'selected_nationality']])
 
-    nat_df = pd.concat(all_game_data_nationality, ignore_index=True)
-    nat_df.to_csv('daily_nationality_transfer_games.csv', index=False)
-    print(f"Successfully generated nationality game data and saved to 'daily_nationality_transfer_games.csv'")
+    if nat_existing_max > 0:
+        with open('daily_nationality_transfer_games.csv', 'w', encoding='utf-8', newline='') as f_out:
+            f_out.write(nat_prefix)
+            if all_game_data_nationality:
+                new_nat_df = pd.concat(all_game_data_nationality, ignore_index=True)
+                f_out.write(new_nat_df[nat_cols].to_csv(index=False, header=False))
+    else:
+        nat_df = pd.concat(all_game_data_nationality, ignore_index=True)
+        nat_df.to_csv('daily_nationality_transfer_games.csv', index=False)
+    print(f"Successfully generated nationality game data ({num_days} days, preserved 1..{nat_existing_max}) in 'daily_nationality_transfer_games.csv'")
 
     # --- 3. Generating Autocomplete Player List ---
     print("Generating autocomplete player list...")
@@ -500,15 +604,17 @@ def main():
                         "Nationality": "",
                         "Position": "Player"
                     })
-    import json
-    with open('all_players.json', 'w', encoding='utf-8') as f_out:
-        json.dump(autocomplete_list, f_out, ensure_ascii=False, indent=2)
-    print(f"Successfully generated autocomplete list with {len(autocomplete_list)} players in 'all_players.json'")
-    try:
-        from scripts.enrich_player_market_values import main as enrich_market_values
-        enrich_market_values()
-    except Exception as e:
-        print(f"Warning: Could not enrich player market values: {e}")
+    if not args.skip_catalogs:
+        with open('all_players.json', 'w', encoding='utf-8') as f_out:
+            json.dump(autocomplete_list, f_out, ensure_ascii=False, indent=2)
+        print(f"Successfully generated autocomplete list with {len(autocomplete_list)} players in 'all_players.json'")
+        try:
+            from scripts.enrich_player_market_values import main as enrich_market_values
+            enrich_market_values()
+        except Exception as e:
+            print(f"Warning: Could not enrich player market values: {e}")
+    else:
+        print("Skipping all_players.json rewrite (--skip-catalogs)")
 
     # --- 4. Generating Transfer Destination Games ---
     print("Processing Transfer Destination Games...")
@@ -604,42 +710,108 @@ def main():
     random.shuffle(new_dest_pids)
 
     candidate_pids = orig_dest_pids + new_dest_pids
-    
+
+    dest_prefix, dest_cols, dest_existing_max, existing_dest_df = _read_existing_csv_prefix(
+        'daily_destination_games.csv', preserve_max_day=preserve_days
+    )
+    used_dest_pids = set()
+    used_dest_names = set()
+    if not existing_dest_df.empty:
+        if 'player_id' in existing_dest_df.columns:
+            used_dest_pids = set(existing_dest_df['player_id'].dropna().astype(int).tolist())
+        if 'player_name' in existing_dest_df.columns:
+            used_dest_names = {normalize_search_text(n) for n in existing_dest_df['player_name'].dropna().tolist()}
+
+    try:
+        from video_engine.geo_manager import get_club_location as _get_club_location
+    except Exception:
+        _get_club_location = None
+
+    known_clubs_norm = set()
+    if os.path.exists('all_clubs.json'):
+        with open('all_clubs.json', 'r', encoding='utf-8') as f_cl:
+            for item in json.load(f_cl):
+                if isinstance(item, dict):
+                    if item.get('name'):
+                        known_clubs_norm.add(normalize_search_text(item['name']))
+                    for al in item.get('aliases') or []:
+                        known_clubs_norm.add(normalize_search_text(al))
+
     dest_games_list = []
     clubs_in_careers = set()
-    
+    needed_dest_days = max(0, num_days - dest_existing_max)
+
     for pid in candidate_pids:
-        if len(dest_games_list) >= num_days:
+        if len(dest_games_list) >= needed_dest_days:
             break
+        if int(pid) in used_dest_pids:
+            continue
         p_transfers = df_dest_eligible[df_dest_eligible['player_id'] == pid].copy()
+        if p_transfers.empty:
+            continue
+        p_name_val = str(p_transfers['player_name'].iloc[0]).strip()
+        if normalize_search_text(p_name_val) in used_dest_names:
+            continue
         raw_recs = p_transfers.to_dict('records')
         cleaned_recs = clean_career_transfers(raw_recs, aliases)
         if len(cleaned_recs) < 2:
             continue
+        # Ensure all clubs have verified coordinates and exist in catalog (for append-only Days 181+)
+        if dest_existing_max > 0:
+            clubs_ok = True
+            for rec in cleaned_recs:
+                fc = str(rec.get('from_club_name') or '').strip()
+                tc = str(rec.get('to_club_name') or '').strip()
+                if not fc or not tc:
+                    clubs_ok = False
+                    break
+                if known_clubs_norm and (normalize_search_text(fc) not in known_clubs_norm or normalize_search_text(tc) not in known_clubs_norm):
+                    clubs_ok = False
+                    break
+                if not _has_verified_club_location(fc, _get_club_location) or not _has_verified_club_location(tc, _get_club_location):
+                    clubs_ok = False
+                    break
+            if not clubs_ok:
+                continue
         cleaned_df = pd.DataFrame(cleaned_recs)
-        cleaned_df['game_day'] = len(dest_games_list) + 1
-        
+        cleaned_df['game_day'] = dest_existing_max + len(dest_games_list) + 1
+        used_dest_pids.add(int(pid))
+        used_dest_names.add(normalize_search_text(p_name_val))
+
         # Keep track of clubs for autocomplete
         for _, row in cleaned_df.iterrows():
             if pd.notna(row['from_club_name']):
                 clubs_in_careers.add(row['from_club_name'])
             if pd.notna(row['to_club_name']):
                 clubs_in_careers.add(row['to_club_name'])
-            
+
         dest_games_list.append(cleaned_df)
-        
-    dest_games_df = pd.concat(dest_games_list, ignore_index=True)
-    if 'transfer_date_str' not in dest_games_df.columns:
-        dest_games_df['transfer_date_str'] = dest_games_df['transfer_date'].astype(str)
-    
-    # Fill NaN columns with appropriate empty strings/values
-    dest_games_df['from_club_name'] = dest_games_df['from_club_name'].fillna('')
-    dest_games_df['to_club_name'] = dest_games_df['to_club_name'].fillna('')
-    dest_games_df['transfer_fee'] = dest_games_df['transfer_fee'].fillna(0.0)
-    dest_games_df['market_value_in_eur'] = dest_games_df['market_value_in_eur'].fillna(0.0)
-    
-    dest_games_df.to_csv('daily_destination_games.csv', index=False)
-    print(f"Successfully generated destination game data for 180 days in 'daily_destination_games.csv'")
+
+    if dest_existing_max > 0:
+        with open('daily_destination_games.csv', 'w', encoding='utf-8', newline='') as f_out:
+            f_out.write(dest_prefix)
+            if dest_games_list:
+                new_dest_df = pd.concat(dest_games_list, ignore_index=True)
+                if 'transfer_date_str' not in new_dest_df.columns:
+                    new_dest_df['transfer_date_str'] = new_dest_df['transfer_date'].astype(str)
+                new_dest_df['from_club_name'] = new_dest_df['from_club_name'].fillna('')
+                new_dest_df['to_club_name'] = new_dest_df['to_club_name'].fillna('')
+                new_dest_df['transfer_fee'] = new_dest_df['transfer_fee'].fillna(0.0)
+                new_dest_df['market_value_in_eur'] = new_dest_df['market_value_in_eur'].fillna(0.0)
+                for col in dest_cols:
+                    if col not in new_dest_df.columns:
+                        new_dest_df[col] = ''
+                f_out.write(new_dest_df[dest_cols].to_csv(index=False, header=False))
+    else:
+        dest_games_df = pd.concat(dest_games_list, ignore_index=True)
+        if 'transfer_date_str' not in dest_games_df.columns:
+            dest_games_df['transfer_date_str'] = dest_games_df['transfer_date'].astype(str)
+        dest_games_df['from_club_name'] = dest_games_df['from_club_name'].fillna('')
+        dest_games_df['to_club_name'] = dest_games_df['to_club_name'].fillna('')
+        dest_games_df['transfer_fee'] = dest_games_df['transfer_fee'].fillna(0.0)
+        dest_games_df['market_value_in_eur'] = dest_games_df['market_value_in_eur'].fillna(0.0)
+        dest_games_df.to_csv('daily_destination_games.csv', index=False)
+    print(f"Successfully generated destination game data ({dest_existing_max + len(dest_games_list)} days, preserved 1..{dest_existing_max}) in 'daily_destination_games.csv'")
     
     # --- 6. Generating Top Scorers Games (Leagues & International/European Cups) ---
     print("Processing Top Scorers Games (Top 5 Leagues + Champions League, Europa League, World Cup)...")
@@ -800,35 +972,117 @@ def main():
 
         # Rank clubs by combined top-10 post-2012 goals so the biggest European clubs are selected
         club_era_candidates.sort(key=lambda x: (-x[0], x[1]))
-        needed_club_targets = max(0, num_days - len(seasonal_targets))
-        club_era_targets = [
-            (f"{club_name} (2012–2026)", top10)
-            for _, club_name, top10 in club_era_candidates[:needed_club_targets]
-        ]
 
-        all_unique_targets = seasonal_targets + club_era_targets
-        # Deterministically shuffle all unique targets across 180 days (zero repeats)
-        random.seed(88)
-        shuffled_targets = all_unique_targets.copy()
-        random.shuffle(shuffled_targets)
-
-        all_scorer_game_data = []
-        for day in range(min(num_days, len(shuffled_targets))):
-            target_label, top_scorers = shuffled_targets[day]
-            top_scorers = top_scorers.copy()
-            top_scorers['game_day'] = day + 1
-            top_scorers['selected_target'] = target_label
-
-            all_scorer_game_data.append(top_scorers[['game_day', 'selected_target', 'player_name', 'club_name', 'goals', 'appearances', 'country_of_citizenship']])
-
-        scorers_df = pd.concat(all_scorer_game_data, ignore_index=True)
-        scorers_df.rename(columns={'country_of_citizenship': 'nationality'}, inplace=True)
-        scorers_df.to_csv('daily_scorers_games.csv', index=False)
-        print(
-            f"Successfully generated top scorers game data "
-            f"({len(seasonal_targets)} seasonal editions + {len(club_era_targets)} post-2012 club-era targets = {len(all_unique_targets)} unique targets) "
-            f"and saved to 'daily_scorers_games.csv'"
+        # 6c. Additional European top-flight club-era targets (NL1, PO1, TR1, SC1, BE1, GR1, DK1, RU1, UKR1)
+        # so 360-day pools have zero target repeats while preserving Days 1..180 verbatim.
+        extra_euro_comps = {'NL1', 'PO1', 'TR1', 'SC1', 'BE1', 'GR1', 'DK1', 'RU1', 'UKR1', 'GB1', 'ES1', 'IT1', 'L1', 'FR1', 'CL', 'EL'}
+        existing_cand_clubs = {cn for _, cn, _ in club_era_candidates}
+        df_euro_apps = df_apps_merged[
+            (df_apps_merged['competition_id'].isin(extra_euro_comps)) &
+            (df_apps_merged['season'] >= 2012)
+        ].copy()
+        df_euro_apps['goals'] = pd.to_numeric(df_euro_apps['goals'], errors='coerce').fillna(0).astype(int)
+        df_euro_apps = df_euro_apps[df_euro_apps['goals'] > 0].copy()
+        df_euro_apps['club_name'] = (
+            df_euro_apps['player_club_id']
+            .map(lambda cid: club_id_to_name.get(int(cid), '') if pd.notna(cid) else '')
+            .apply(clean_club_name)
         )
+        df_euro_apps = df_euro_apps[
+            (df_euro_apps['club_name'].fillna('').str.strip() != '') &
+            (~df_euro_apps['club_name'].isin(existing_cand_clubs))
+        ].copy()
+        df_euro_apps = pd.merge(
+            df_euro_apps,
+            df[['player_id', 'country_of_citizenship']],
+            on='player_id',
+            how='left',
+        )
+        df_euro_apps['country_of_citizenship'] = (
+            df_euro_apps['country_of_citizenship'].fillna('').astype(str).apply(normalize_nationality)
+        )
+        euro_club_stats = df_euro_apps.groupby(['club_name', 'player_id', 'player_name', 'country_of_citizenship']).agg(
+            goals=('goals', 'sum'),
+            appearances=('appearance_id', 'count'),
+        ).reset_index()
+        euro_club_candidates = []
+        for club_name, grp in euro_club_stats.groupby('club_name'):
+            if not club_name or len(grp) < 10:
+                continue
+            top10 = grp.sort_values(by=['goals', 'appearances'], ascending=[False, True]).head(10).copy()
+            euro_club_candidates.append((int(top10['goals'].sum()), club_name, top10))
+        euro_club_candidates.sort(key=lambda x: (-x[0], x[1]))
+        all_club_era_candidates = club_era_candidates + euro_club_candidates
+
+        scorers_prefix, scorers_cols, scorers_existing_max, existing_scorers_df = _read_existing_csv_prefix(
+            'daily_scorers_games.csv', preserve_max_day=preserve_days
+        )
+        if scorers_existing_max > 0:
+            existing_targets = set(existing_scorers_df['selected_target'].dropna().astype(str).tolist())
+            needed_new = max(0, num_days - scorers_existing_max)
+            extra_pool = [
+                (label, top10)
+                for label, top10 in seasonal_targets
+                if label not in existing_targets
+            ] + [
+                (f"{club_name} (2012–2026)", top10)
+                for _, club_name, top10 in all_club_era_candidates
+                if f"{club_name} (2012–2026)" not in existing_targets
+            ]
+            extra_targets = extra_pool[:needed_new]
+            random.seed(188)
+            shuffled_extra = extra_targets.copy()
+            random.shuffle(shuffled_extra)
+
+            new_scorer_data = []
+            for idx_extra, (target_label, top_scorers) in enumerate(shuffled_extra):
+                top_scorers = top_scorers.copy()
+                top_scorers['game_day'] = scorers_existing_max + idx_extra + 1
+                top_scorers['selected_target'] = target_label
+                top_scorers['country_of_citizenship'] = top_scorers['country_of_citizenship'].fillna('').astype(str).apply(normalize_nationality)
+                new_scorer_data.append(top_scorers[['game_day', 'selected_target', 'player_name', 'club_name', 'goals', 'appearances', 'country_of_citizenship']])
+
+            with open('daily_scorers_games.csv', 'w', encoding='utf-8', newline='') as f_out:
+                f_out.write(scorers_prefix)
+                if new_scorer_data:
+                    new_scorers_df = pd.concat(new_scorer_data, ignore_index=True)
+                    new_scorers_df.rename(columns={'country_of_citizenship': 'nationality'}, inplace=True)
+                    f_out.write(new_scorers_df[scorers_cols].to_csv(index=False, header=False))
+            print(
+                f"Successfully appended {len(new_scorer_data)} top scorers targets "
+                f"(total {scorers_existing_max + len(new_scorer_data)} days, preserved 1..{scorers_existing_max}) "
+                f"to 'daily_scorers_games.csv'"
+            )
+        else:
+            needed_club_targets = max(0, num_days - len(seasonal_targets))
+            club_era_targets = [
+                (f"{club_name} (2012–2026)", top10)
+                for _, club_name, top10 in club_era_candidates[:needed_club_targets]
+            ]
+
+            all_unique_targets = seasonal_targets + club_era_targets
+            # Deterministically shuffle all unique targets (zero repeats)
+            random.seed(88)
+            shuffled_targets = all_unique_targets.copy()
+            random.shuffle(shuffled_targets)
+
+            all_scorer_game_data = []
+            for day in range(min(num_days, len(shuffled_targets))):
+                target_label, top_scorers = shuffled_targets[day]
+                top_scorers = top_scorers.copy()
+                top_scorers['game_day'] = day + 1
+                top_scorers['selected_target'] = target_label
+
+                all_scorer_game_data.append(top_scorers[['game_day', 'selected_target', 'player_name', 'club_name', 'goals', 'appearances', 'country_of_citizenship']])
+
+            scorers_df = pd.concat(all_scorer_game_data, ignore_index=True)
+            scorers_df.rename(columns={'country_of_citizenship': 'nationality'}, inplace=True)
+            scorers_df.to_csv('daily_scorers_games.csv', index=False)
+            print(
+                f"Successfully generated top scorers game data "
+                f"({len(seasonal_targets)} seasonal editions + {len(club_era_targets)} post-2012 club-era targets = {len(all_unique_targets)} unique targets) "
+                f"and saved to 'daily_scorers_games.csv'"
+            )
     else:
         print("  WARNING: appearances.csv, clubs.csv, or games.csv not found. Skipping top scorers generation.")
 
@@ -915,6 +1169,10 @@ def main():
         if aliases:
             obj["aliases"] = aliases
         all_autocomplete_clubs.append(obj)
+
+    if args.skip_catalogs:
+        print("Skipping all_clubs.json rewrite (--skip-catalogs)")
+        return
 
     with open('all_clubs.json', 'w', encoding='utf-8') as f_clubs:
         json.dump(all_autocomplete_clubs, f_clubs, ensure_ascii=False, indent=2)

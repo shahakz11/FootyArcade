@@ -21,24 +21,30 @@ class TestTransferDestinationFiltering(unittest.TestCase):
         same_club = df[df['from_club_name'].str.strip().str.lower() == df['to_club_name'].str.strip().str.lower()]
         self.assertEqual(len(same_club), 0, f"Found {len(same_club)} same-club transfers in CSV: {same_club[['game_day', 'player_name', 'from_club_name', 'to_club_name']].to_dict('records')}")
 
-    def test_all_180_days_have_at_least_two_transfers(self):
-        """Verify that all 180 puzzle days have at least 2 distinct transfers."""
+    def test_all_cycle_days_have_at_least_two_transfers(self):
+        """Verify that all puzzle days (1..cycleDays) have at least 2 distinct transfers."""
+        import json as _json
+        with open("games.json", "r", encoding="utf-8") as f:
+            cycle_days = next(int(g["cycleDays"]) for g in _json.load(f) if g["id"] == "transfer_destination")
         df = pd.read_csv("daily_destination_games.csv")
         days = df['game_day'].unique()
-        self.assertEqual(len(days), 180, f"Expected 180 days, found {len(days)}")
+        self.assertEqual(len(days), cycle_days, f"Expected {cycle_days} days, found {len(days)}")
         
         counts = df.groupby('game_day').size()
         invalid_days = counts[counts < 2]
         self.assertEqual(len(invalid_days), 0, f"Days with < 2 transfers: {invalid_days.to_dict()}")
 
-    def test_daily_transfer_games_all_180_days_have_10_unique_players(self):
-        """Verify all 180 days in daily_transfer_games.csv have 10 unique players with transfer_fee >= 6M."""
+    def test_daily_transfer_games_all_cycle_days_have_10_unique_players(self):
+        """Verify all cycle days in daily_transfer_games.csv have 10 unique players with transfer_fee >= 6M."""
+        import json as _json
+        with open("games.json", "r", encoding="utf-8") as f:
+            cycle_days = next(int(g["cycleDays"]) for g in _json.load(f) if g["id"] == "top_transfers")
         csv_path = "daily_transfer_games.csv"
         self.assertTrue(os.path.exists(csv_path), "daily_transfer_games.csv should exist")
 
         df = pd.read_csv(csv_path)
         days = sorted(df['game_day'].unique().tolist())
-        self.assertEqual(days, list(range(1, 181)), "Expected game_day 1..180 in daily_transfer_games.csv")
+        self.assertEqual(days, list(range(1, cycle_days + 1)), f"Expected game_day 1..{cycle_days} in daily_transfer_games.csv")
 
         row_counts = df.groupby('game_day').size()
         short_days = row_counts[row_counts != 10]

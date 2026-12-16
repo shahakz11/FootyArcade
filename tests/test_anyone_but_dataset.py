@@ -17,10 +17,14 @@ class TestAnyoneButDataset(unittest.TestCase):
         self.assertTrue(os.path.exists(CSV_PATH), f"{CSV_PATH} does not exist")
 
     def test_puzzle_count_and_tables(self):
+        games_json = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'games.json')
+        with open(games_json, 'r', encoding='utf-8') as f:
+            cycle_days = next(int(g['cycleDays']) for g in json.load(f) if g['id'] == 'anyone_but')
+
         with open(CSV_PATH, 'r', encoding='utf-8') as f:
             rows = list(csv.DictReader(f))
 
-        self.assertEqual(len(rows), 180 * 3, f"Expected 540 rows, got {len(rows)}")
+        self.assertEqual(len(rows), cycle_days * 3, f"Expected {cycle_days * 3} rows, got {len(rows)}")
 
         puzzles = {}
         for r in rows:
@@ -29,7 +33,7 @@ class TestAnyoneButDataset(unittest.TestCase):
                 puzzles[gday] = []
             puzzles[gday].append(r)
 
-        self.assertEqual(len(puzzles), 180, f"Expected 180 puzzles, got {len(puzzles)}")
+        self.assertEqual(len(puzzles), cycle_days, f"Expected {cycle_days} puzzles, got {len(puzzles)}")
 
         for gday, tables in puzzles.items():
             self.assertEqual(len(tables), 3, f"Puzzle #{gday} must have exactly 3 tables")

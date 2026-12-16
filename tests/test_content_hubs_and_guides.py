@@ -97,7 +97,11 @@ class TestContentHubsAndGuides(unittest.TestCase):
                     )
                     for nation in expected_nations:
                         self.assertIn(nation, html, f"{rel_path} missing World Cup champion nation {nation}")
-                    for marker in ("1,800", "50", "720", "Neymar", "Kylian Mbappé", "Jude Bellingham", "Florian Wirtz", "Enzo Fernández", "Darwin Núñez", "Kepa Arrizabalaga", "Mateo Retegui"):
+                    with open(REPO_ROOT / "games.json", "r", encoding="utf-8") as _fg:
+                        _cycle_by_id = {g["id"]: int(g.get("cycleDays", 180)) for g in json.load(_fg)}
+                    _nat_rows_fmt = f"{_cycle_by_id['top_transfers'] * 10:,}"
+                    _pfc_rows_str = str(_cycle_by_id["passport_fc"] * 4)
+                    for marker in (_nat_rows_fmt, "50", _pfc_rows_str, "Neymar", "Kylian Mbappé", "Jude Bellingham", "Florian Wirtz", "Enzo Fernández", "Darwin Núñez", "Kepa Arrizabalaga", "Mateo Retegui"):
                         self.assertIn(marker, html, f"{rel_path} missing verified World Cup dataset marker {marker}")
                     game_prefix = "/es/games/" if lang == "es" else "/games/"
                     for mode in ("top_transfers.html", "passport_fc.html", "transfer_destination.html", "this_and_that.html"):

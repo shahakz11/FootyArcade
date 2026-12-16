@@ -124,7 +124,9 @@ class TestNationalityTaxonomy(unittest.TestCase):
             rows = list(csv.DictReader(f))
 
         days = {(r["game_day"], r["table_number"]): r for r in rows}
-        self.assertEqual(len({r["game_day"] for r in rows}), 180)
+        with open(os.path.join(ROOT_DIR, "games.json"), "r", encoding="utf-8") as f:
+            ab_cycle = next(int(g["cycleDays"]) for g in json.load(f) if g["id"] == "anyone_but")
+        self.assertEqual(len({r["game_day"] for r in rows}), ab_cycle)
 
         day28_t3 = set(json.loads(days[("28", "3")]["answers"]))
         self.assertIn("Sergej Barbarez", day28_t3)

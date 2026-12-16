@@ -49,14 +49,17 @@ class TestContextualScheduler(unittest.TestCase):
         """Validates that ledger covers 365 days with all 6 games assigned valid puzzle numbers."""
         self.assertEqual(len(self.ledger), 365, "Schedule ledger must contain exactly 365 days")
         games = ["top_transfers", "transfer_destination", "top_scorers", "club_connect", "player_chain", "passport_fc"]
-        
+        with open(os.path.join(BASE_DIR, "games.json"), "r", encoding="utf-8") as f:
+            cycle_map = {g["id"]: int(g.get("cycleDays", 180)) for g in json.load(f)}
+
         for date_str, day_data in self.ledger.items():
             puzzles = day_data.get("puzzles", {})
             for g in games:
                 self.assertIn(g, puzzles, f"{date_str} must have puzzle for {g}")
                 pnum = puzzles[g]
+                max_p = cycle_map.get(g, 180)
                 self.assertIsInstance(pnum, int, f"{date_str} {g} puzzle must be int")
-                self.assertTrue(1 <= pnum <= 180, f"{date_str} {g} puzzle #{pnum} must be between 1 and 180")
+                self.assertTrue(1 <= pnum <= max_p, f"{date_str} {g} puzzle #{pnum} must be between 1 and {max_p}")
 
     def test_100_day_freeze_constraint(self):
         """Audits all 365 days and asserts zero 100-day repeat freeze violations across all games."""
@@ -104,7 +107,9 @@ class TestContextualScheduler(unittest.TestCase):
         self.assertIn("2026-10-25", ledger)
         puzzles = ledger["2026-10-25"]["puzzles"]
         self.assertIn("top_scorers", puzzles)
-        self.assertTrue(1 <= puzzles["top_scorers"] <= 180)
+        with open(os.path.join(BASE_DIR, "games.json"), "r", encoding="utf-8") as f:
+            ts_cycle = next(int(g.get("cycleDays", 180)) for g in json.load(f) if g["id"] == "top_scorers")
+        self.assertTrue(1 <= puzzles["top_scorers"] <= ts_cycle)
 
     def test_is_puzzle_context_matched(self):
         """Tests the logic that determines if a puzzle is relevant to the active matchday context."""

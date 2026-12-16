@@ -93,9 +93,10 @@ def get_today_puzzle_day(game_id):
             if g["id"] == game_id:
                 launch_str = g.get("launchDate", "2026-07-10")
                 launch_d = datetime.datetime.strptime(launch_str, "%Y-%m-%d").date()
+                cycle_days = int(g.get("cycleDays") or 180)
                 today = datetime.date.today()
                 diff = (today - launch_d).days
-                return (diff % 180) + 1 if diff >= 0 else 1
+                return (diff % cycle_days) + 1 if diff >= 0 else 1
     return 1
 
 def extract_puzzle_data(game_type, day=None, custom_seed=None):

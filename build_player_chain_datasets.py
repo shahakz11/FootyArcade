@@ -11,6 +11,7 @@ import os
 import re
 import json
 import csv
+import argparse
 from collections import defaultdict
 from datetime import datetime
 
@@ -1180,10 +1181,193 @@ def generate_puzzles(p_clubs, player_metadata, club_to_entities, entity_name, to
     return puzzle_rows
 
 
-def main():
-    p_clubs, player_metadata, club_to_entities, entity_name, entity_clubs = build_player_career_database()
-    puzzle_rows = generate_puzzles(p_clubs, player_metadata, club_to_entities, entity_name, total_puzzles=180)
+def _read_existing_chain_prefix(csv_path, preserve_max_day=180):
+    if not os.path.exists(csv_path) or preserve_max_day <= 0:
+        return "", None, 0, set()
+    with open(csv_path, "r", encoding="utf-8", newline="") as f:
+        raw_lines = f.readlines()
+    if not raw_lines:
+        return "", None, 0, set()
+    header = next(csv.reader([raw_lines[0]]))
+    gday_idx = header.index("game_day")
+    target_idx = header.index("target_player")
+    kept_lines = [raw_lines[0]]
+    max_day = 0
+    used_targets = set()
+    for line in raw_lines[1:]:
+        if not line.strip():
+            continue
+        row = next(csv.reader([line]))
+        day = int(float(row[gday_idx]))
+        if day <= preserve_max_day:
+            kept_lines.append(line)
+            if day > max_day:
+                max_day = day
+            used_targets.add(normalize_player_name(row[target_idx]).lower())
+    raw_prefix = "".join(kept_lines)
+    if raw_prefix and not raw_prefix.endswith("\n"):
+        raw_prefix += "\n"
+    return raw_prefix, header, max_day, used_targets
 
+
+def generate_append_puzzles(p_clubs, player_metadata, club_to_entities, entity_name, start_day, target_total_puzzles, used_targets_norm):
+    """Generate append-only 4-phase puzzles for start_day..target_total_puzzles."""
+    needed = max(0, target_total_puzzles - start_day + 1)
+    if needed <= 0:
+        return []
+
+    print(f"Generating {needed} new append-only Player Chain puzzles (Days {start_day}..{target_total_puzzles})...")
+    df_dest = pd.read_csv('daily_destination_games.csv') if os.path.exists('daily_destination_games.csv') else pd.DataFrame()
+    dest_stars = list(dict.fromkeys(df_dest['player_name'].tolist())) if not df_dest.empty else []
+
+    rec_map = build_recognizability_index(p_clubs, player_metadata)
+
+    # Load all_players.json & all_clubs.json whitelists so every appended puzzle passes PuzzleVerifier
+    all_players_norm = set()
+    if os.path.exists('all_players.json'):
+        with open('all_players.json', 'r', encoding='utf-8') as f_ap:
+            for item in json.load(f_ap):
+                if isinstance(item, dict) and item.get('Name'):
+                    all_players_norm.add(normalize_player_name(item['Name']).lower())
+                    for al in item.get('Aliases') or item.get('aliases') or []:
+                        if al:
+                            all_players_norm.add(normalize_player_name(al).lower())
+
+    all_clubs_norm = set()
+    if os.path.exists('all_clubs.json'):
+        with open('all_clubs.json', 'r', encoding='utf-8') as f_ac:
+            for item in json.load(f_ac):
+                if isinstance(item, dict) and item.get('name'):
+                    all_clubs_norm.add(normalize_player_name(item['name']).lower())
+                    for al in item.get('aliases') or []:
+                        if al:
+                            all_clubs_norm.add(normalize_player_name(al).lower())
+
+    def find_valid(club_set):
+        if not club_set:
+            return []
+        club_list = list(club_set)
+        valid_entities = club_to_entities.get(club_list[0], set()).copy()
+        for c in club_list[1:]:
+            valid_entities &= club_to_entities.get(c, set())
+            if not valid_entities:
+                break
+        raw_names = [entity_name[eid] for eid in valid_entities if eid in entity_name]
+        deduped = sorted(dedupe_canonical_names(raw_names))
+        if all_players_norm:
+            deduped = [n for n in deduped if normalize_player_name(n).lower() in all_players_norm]
+        return deduped
+
+    seen = set(used_targets_norm)
+    all_candidates = []
+    for s in dest_stars:
+        sn = normalize_player_name(s).lower()
+        if sn not in seen and s in p_clubs and len(p_clubs[s]) >= 4:
+            if not all_players_norm or sn in all_players_norm:
+                all_candidates.append(s)
+                seen.add(sn)
+
+    remaining_candidates = []
+    for p, clubs in p_clubs.items():
+        pn = normalize_player_name(p).lower()
+        if pn not in seen and len(clubs) >= 4:
+            if all_players_norm and pn not in all_players_norm:
+                continue
+            rec = rec_map.get(p, 0.0)
+            if rec >= 0.25:
+                score = rec * min(len(clubs), 6)
+                remaining_candidates.append((score, p))
+
+    remaining_candidates.sort(key=lambda x: x[0], reverse=True)
+    for _, p in remaining_candidates:
+        pn = normalize_player_name(p).lower()
+        if pn not in seen:
+            all_candidates.append(p)
+            seen.add(pn)
+
+    new_puzzles = []
+    for candidate in all_candidates:
+        if len(new_puzzles) >= needed:
+            break
+        meta = player_metadata.get(candidate, {})
+        nat = normalize_nationality(meta.get('nationality', '') or '')
+        pos = meta.get('position', 'Forward') or 'Forward'
+        cand_clubs = [
+            c for c in p_clubs.get(candidate, [])
+            if c != nat and (not all_clubs_norm or normalize_player_name(c).lower() in all_clubs_norm)
+        ]
+        if len(cand_clubs) + (1 if nat and nat in club_to_entities else 0) < 4:
+            continue
+
+        # Sort and cap cand_clubs to top 7 to keep permutation search fast
+        cand_clubs.sort(key=lambda c: len(club_to_entities.get(c, set())), reverse=True)
+        res = find_best_chain_for_player(
+            candidate, cand_clubs[:7], club_to_entities, rec_map, entity_name=entity_name, nationality=nat
+        )
+        chain = res[0]
+        if not chain or len(chain) != 4:
+            continue
+
+        # Verify all non-nationality clubs exist in all_clubs_norm
+        if all_clubs_norm and any(c != nat and normalize_player_name(c).lower() not in all_clubs_norm for c in chain):
+            continue
+
+        cum_clubs = []
+        cum_constraints = []
+        steps_rows = []
+        prev_pool = float('inf')
+        ok = True
+        for step_idx, club in enumerate(chain):
+            cum_clubs.append(club)
+            c_text = f"Played for {club}"
+            cum_constraints.append(c_text)
+            valid = find_valid(set(cum_clubs))
+            if candidate not in valid:
+                ok = False
+                break
+            pool_sz = len(valid)
+            if prev_pool > 1 and pool_sz >= prev_pool:
+                ok = False
+                break
+            if prev_pool == 1 and pool_sz != 1:
+                ok = False
+                break
+            prev_pool = pool_sz
+            steps_rows.append({
+                'target_player': candidate,
+                'target_nationality': nat,
+                'target_position': pos,
+                'total_steps': len(chain),
+                'step_number': step_idx + 1,
+                'new_constraint': c_text,
+                'club': club,
+                'active_constraints': json.dumps(cum_constraints, ensure_ascii=False),
+                'active_clubs': json.dumps(cum_clubs, ensure_ascii=False),
+                'valid_players': json.dumps(valid, ensure_ascii=False),
+            })
+
+        if not ok or prev_pool > 3:
+            continue
+        new_puzzles.append(steps_rows)
+
+    puzzle_rows = []
+    for idx_p, p_steps in enumerate(new_puzzles):
+        day_num = start_day + idx_p
+        for st in p_steps:
+            st['game_day'] = day_num
+            puzzle_rows.append(st)
+
+    print(f"Generated {len(new_puzzles)}/{needed} new 4-phase Player Chain puzzles ({len(puzzle_rows)} step rows).")
+    return puzzle_rows
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Build or append-expand Player Chain dataset")
+    parser.add_argument('--target-days', type=int, default=360, help="Target total days (default: 360)")
+    parser.add_argument('--preserve-days', type=int, default=180, help="Preserve existing Days 1..N verbatim (default: 180)")
+    args = parser.parse_args()
+
+    p_clubs, player_metadata, club_to_entities, entity_name, entity_clubs = build_player_career_database()
     out_file = 'daily_player_chain_games.csv'
     fieldnames = [
         'game_day',
@@ -1199,6 +1383,27 @@ def main():
         'valid_players',
     ]
 
+    raw_prefix, existing_cols, existing_max_day, used_targets_norm = _read_existing_chain_prefix(
+        out_file, preserve_max_day=args.preserve_days
+    )
+    if existing_max_day > 0 and args.target_days > existing_max_day:
+        new_rows = generate_append_puzzles(
+            p_clubs,
+            player_metadata,
+            club_to_entities,
+            entity_name,
+            start_day=existing_max_day + 1,
+            target_total_puzzles=args.target_days,
+            used_targets_norm=used_targets_norm,
+        )
+        with open(out_file, 'w', encoding='utf-8', newline='') as f:
+            f.write(raw_prefix)
+            writer = csv.DictWriter(f, fieldnames=existing_cols or fieldnames)
+            writer.writerows(new_rows)
+        print(f"Saved append-expanded dataset ({args.target_days} days, preserved 1..{existing_max_day}) to {out_file}.")
+        return
+
+    puzzle_rows = generate_puzzles(p_clubs, player_metadata, club_to_entities, entity_name, total_puzzles=args.target_days)
     with open(out_file, 'w', encoding='utf-8', newline='') as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()
