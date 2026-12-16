@@ -10,6 +10,7 @@ Validates:
 """
 
 import functools
+import glob
 import http.server
 import json
 import os
@@ -19,6 +20,29 @@ import threading
 import unittest
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+class _ThreadingHTTPServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
+    daemon_threads = True
+
+
+def _parse_css_rgba(color_str: str):
+    nums = [float(x) for x in re.findall(r"[\d.]+", color_str)]
+    if len(nums) == 3:
+        return (nums[0], nums[1], nums[2], 1.0)
+    if len(nums) >= 4:
+        return (nums[0], nums[1], nums[2], nums[3])
+    return (0.0, 0.0, 0.0, 0.0)
+
+
+def _composite_rgba_over_rgb(fg_rgba, bg_rgb):
+    r, g, b, a = fg_rgba
+    br, bg, bb = bg_rgb
+    return (
+        round(r * a + br * (1.0 - a)),
+        round(g * a + bg * (1.0 - a)),
+        round(b * a + bb * (1.0 - a)),
+    )
 
 
 def hex_to_rgb(hex_color: str):
@@ -232,7 +256,7 @@ class TestContrastAccessibility(unittest.TestCase):
             def log_message(self, format, *args):
                 pass
 
-        httpd = socketserver.TCPServer(("127.0.0.1", 0), QuietHandler)
+        httpd = _ThreadingHTTPServer(("127.0.0.1", 0), QuietHandler)
         port = httpd.server_address[1]
         thread = threading.Thread(target=httpd.serve_forever, daemon=True)
         thread.start()
@@ -240,7 +264,13 @@ class TestContrastAccessibility(unittest.TestCase):
         try:
             with sync_playwright() as p:
                 browser = p.chromium.launch(headless=True)
-                context = browser.new_context(viewport={"width": 1280, "height": 900})
+                context = browser.new_context(
+                    viewport={"width": 1280, "height": 900},
+                    service_workers="block",
+                )
+                context.add_init_script(
+                    "localStorage.setItem('playmaker_cookie_consent', 'granted');"
+                )
                 page = context.new_page()
 
                 for route in (
@@ -248,6 +278,10 @@ class TestContrastAccessibility(unittest.TestCase):
                     "/es/games/this_and_that.html",
                     "/games/anyone_but.html",
                     "/es/games/anyone_but.html",
+                    "/answers/index.html",
+                    "/es/respuestas/index.html",
+                    "/trivia/index.html",
+                    "/es/trivia/index.html",
                 ):
                     page.goto(f"http://127.0.0.1:{port}{route}", wait_until="networkidle")
                     page.add_script_tag(path=axe_path)
@@ -278,7 +312,10 @@ class TestContrastAccessibility(unittest.TestCase):
                     ("first-visit", None),
                     ("returning-user", "localStorage.setItem('playmaker_cookie_consent', 'granted');"),
                 ):
-                    m_ctx = browser.new_context(viewport={"width": 1280, "height": 900})
+                    m_ctx = browser.new_context(
+                        viewport={"width": 1280, "height": 900},
+                        service_workers="block",
+                    )
                     if init_script:
                         m_ctx.add_init_script(init_script)
                     m_page = m_ctx.new_page()
@@ -417,22 +454,13 @@ class TestContrastAccessibility(unittest.TestCase):
 
         with open(os.path.join(PROJECT_ROOT, "games.json"), "r", encoding="utf-8") as f:
             games = json.load(f)
-        self.assertGreaterEqual(len(games), 10, "Expected at least 10 daily games in games.json")
+        self.assertGreaterEqual(len(games), 11, "Expected at least 11 daily games in games.json")
 
         def parse_css_rgba(color_str):
-            nums = [float(x) for x in re.findall(r"[\d.]+", color_str)]
-            if len(nums) == 3:
-                return (nums[0], nums[1], nums[2], 1.0)
-            return (nums[0], nums[1], nums[2], nums[3])
+            return _parse_css_rgba(color_str)
 
         def composite(fg_rgba, bg_rgb):
-            r, g, b, a = fg_rgba
-            br, bg, bb = bg_rgb
-            return (
-                round(r * a + br * (1.0 - a)),
-                round(g * a + bg * (1.0 - a)),
-                round(b * a + bb * (1.0 - a)),
-            )
+            return _composite_rgba_over_rgb(fg_rgba, bg_rgb)
 
         class QuietHandler(http.server.SimpleHTTPRequestHandler):
             def __init__(self, *args, **kwargs):
@@ -441,7 +469,7 @@ class TestContrastAccessibility(unittest.TestCase):
             def log_message(self, format, *args):
                 pass
 
-        httpd = socketserver.TCPServer(("127.0.0.1", 0), QuietHandler)
+        httpd = _ThreadingHTTPServer(("127.0.0.1", 0), QuietHandler)
         port = httpd.server_address[1]
         thread = threading.Thread(target=httpd.serve_forever, daemon=True)
         thread.start()
@@ -449,7 +477,10 @@ class TestContrastAccessibility(unittest.TestCase):
         try:
             with sync_playwright() as p:
                 browser = p.chromium.launch(headless=True)
-                context = browser.new_context(viewport={"width": 1280, "height": 800})
+                context = browser.new_context(
+                    viewport={"width": 1280, "height": 800},
+                    service_workers="block",
+                )
                 context.add_init_script(
                     "localStorage.setItem('playmaker_cookie_consent', 'granted');"
                 )
@@ -532,22 +563,21 @@ class TestContrastAccessibility(unittest.TestCase):
                         """() => {
                             const input = document.getElementById('guess-input');
                             const style = getComputedStyle(input);
-                            const rootAccent = getComputedStyle(document.documentElement)
-                                .getPropertyValue('--fa-accent-rgb')
-                                .trim();
+                            const accentVar = getComputedStyle(document.documentElement)
+                                .getPropertyValue('--fa-accent-rgb').trim();
                             return {
                                 borderColor: style.borderTopColor,
                                 outlineWidth: style.outlineWidth,
                                 outlineStyle: style.outlineStyle,
                                 outlineColor: style.outlineColor,
+                                accentVar,
                                 matchesFocusVisible: input.matches(':focus-visible'),
-                                rootAccent,
                             };
                         }"""
                     )
-                    if focused["rootAccent"]:
+                    if focused["accentVar"]:
                         expected_accent = tuple(
-                            int(x.strip()) for x in focused["rootAccent"].split(",")[:3]
+                            int(round(float(c))) for c in re.findall(r"[\d.]+", focused["accentVar"])[:3]
                         )
                     else:
                         expected_accent = hex_to_rgb(game["accentHex"])
@@ -584,6 +614,259 @@ class TestContrastAccessibility(unittest.TestCase):
         finally:
             httpd.shutdown()
 
+    def test_centralized_aa_contrast_tokens_and_static_markup(self):
+        """Verify centralized AA tokens in footy-ui.css and clean contrast markup across all templates, static, compiled, and generated pages."""
+        with open(os.path.join(PROJECT_ROOT, "games", "footy-ui.css"), "r", encoding="utf-8") as f:
+            css = f.read()
+
+        for token in (
+            "--fa-text-muted: #a3a3a3;",
+            "--fa-text-placeholder: #a3a3a3;",
+            "--fa-text-locked: #a3a3a3;",
+            "--fa-text-geo-meta: #a3a3a3;",
+        ):
+            self.assertIn(token, css, f"Missing AA contrast token {token} in games/footy-ui.css")
+
+        self.assertRegex(
+            css,
+            r"input#guess-input::placeholder\s*\{[^}]*color:\s*var\(--fa-text-placeholder,\s*#a3a3a3\);[^}]*opacity:\s*1;",
+        )
+        self.assertRegex(
+            css,
+            r"footer\s*\{[^}]*color:\s*var\(--fa-text-muted,\s*#a3a3a3\);",
+        )
+        self.assertRegex(
+            css,
+            r"\.fa-geo-meta\s*\{[^}]*background-color:\s*#131313;[^}]*color:\s*var\(--fa-text-geo-meta,\s*#a3a3a3\);",
+        )
+        self.assertRegex(
+            css,
+            r"\.fa-locked-surface\s*\{[^}]*background-color:\s*#131313;[^}]*color:\s*var\(--fa-text-locked,\s*#a3a3a3\);",
+        )
+        self.assertRegex(
+            css,
+            r"\.fa-locked-text\s*\{[^}]*color:\s*var\(--fa-text-locked,\s*#a3a3a3\);",
+        )
+
+        # Verify zero failing footer opacity, placeholder opacity, GEO metadata /70, or empty archive /40 across all HTML outputs
+        static_pages = [
+            "index.html",
+            "es/index.html",
+            "about.html",
+            "es/about.html",
+            "contact.html",
+            "es/contact.html",
+            "privacy.html",
+            "es/privacy.html",
+            "terms.html",
+            "es/terms.html",
+            "404.html",
+        ]
+        all_html = (
+            [os.path.join(PROJECT_ROOT, p) for p in static_pages]
+            + sorted(glob.glob(os.path.join(PROJECT_ROOT, "templates", "*.html")))
+            + sorted(glob.glob(os.path.join(PROJECT_ROOT, "games", "*.html")))
+            + sorted(glob.glob(os.path.join(PROJECT_ROOT, "es", "games", "*.html")))
+            + sorted(glob.glob(os.path.join(PROJECT_ROOT, "leagues", "*", "index.html")))
+            + sorted(glob.glob(os.path.join(PROJECT_ROOT, "es", "ligas", "*", "index.html")))
+            + sorted(glob.glob(os.path.join(PROJECT_ROOT, "guides", "*", "index.html")))
+            + sorted(glob.glob(os.path.join(PROJECT_ROOT, "es", "guias", "*", "index.html")))
+            + [
+                os.path.join(PROJECT_ROOT, "trivia", "index.html"),
+                os.path.join(PROJECT_ROOT, "es", "trivia", "index.html"),
+                os.path.join(PROJECT_ROOT, "answers", "index.html"),
+                os.path.join(PROJECT_ROOT, "es", "respuestas", "index.html"),
+            ]
+        )
+
+        footer_bad_re = re.compile(r"<footer\b[^>]*text-on-surface-variant/(?:40|60)")
+        placeholder_bad_re = re.compile(
+            r'id="guess-input"[^>]*?(?:placeholder:text-white/\d+|placeholder-white/\d+|placeholder:text-on-surface-variant/\d+)'
+        )
+        geo_bad_re = re.compile(
+            r'border-t border-white/5 pt-3 space-y-2 text-xs font-mono text-on-surface-variant/70'
+        )
+        archive_empty_bad = 'text-center text-on-surface-variant/40">—</td>'
+
+        for path in all_html:
+            rel = os.path.relpath(path, PROJECT_ROOT)
+            with open(path, "r", encoding="utf-8") as f:
+                html = f.read()
+            self.assertIsNone(footer_bad_re.search(html), f"Low-contrast footer opacity class in {rel}")
+            self.assertIsNone(
+                placeholder_bad_re.search(html),
+                f"Low-contrast #guess-input placeholder opacity class in {rel}",
+            )
+            self.assertIsNone(geo_bad_re.search(html), f"Low-contrast GEO metadata /70 class in {rel}")
+            self.assertNotIn(archive_empty_bad, html, f"Low-contrast empty archive cell in {rel}")
+
+    def test_playwright_composited_luminance_aa_contrast(self):
+        """WCAG 2.2 SC 1.4.3: verify composited luminance contrast >= 4.5:1 (3:1 large) across homepages, all 11 games, trust pages, 404, hubs, guides, trivia, and answers."""
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("playwright not installed")
+
+        with open(os.path.join(PROJECT_ROOT, "games.json"), "r", encoding="utf-8") as f:
+            games = json.load(f)
+
+        game_routes = ["/" + g["link"].lstrip("/") for g in games] + [
+            "/" + g["link_es"].lstrip("/") for g in games
+        ]
+        static_routes = [
+            "/index.html",
+            "/es/index.html",
+            "/about.html",
+            "/es/about.html",
+            "/contact.html",
+            "/es/contact.html",
+            "/privacy.html",
+            "/es/privacy.html",
+            "/terms.html",
+            "/es/terms.html",
+            "/404.html",
+        ]
+        hub_routes = [
+            "/leagues/premier-league/index.html",
+            "/es/ligas/premier-league/index.html",
+            "/guides/football-wordle-games/index.html",
+            "/es/guias/juegos-wordle-futbol/index.html",
+            "/trivia/index.html",
+            "/es/trivia/index.html",
+            "/answers/index.html",
+            "/es/respuestas/index.html",
+        ]
+
+        class QuietHandler(http.server.SimpleHTTPRequestHandler):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, directory=PROJECT_ROOT, **kwargs)
+
+            def log_message(self, format, *args):
+                pass
+
+        httpd = _ThreadingHTTPServer(("127.0.0.1", 0), QuietHandler)
+        port = httpd.server_address[1]
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+
+        js_probe = """() => {
+            function isVisible(el) {
+                const st = getComputedStyle(el);
+                if (st.display === 'none' || st.visibility === 'hidden') return false;
+                const rect = el.getBoundingClientRect();
+                return rect.width > 0 && rect.height > 0;
+            }
+            function effectiveOpacity(el) {
+                let op = 1.0;
+                let cur = el;
+                while (cur && cur.nodeType === 1) {
+                    op *= parseFloat(getComputedStyle(cur).opacity || '1');
+                    cur = cur.parentElement;
+                }
+                return op;
+            }
+            function bgStack(el) {
+                const stack = [];
+                let cur = el;
+                while (cur && cur.nodeType === 1) {
+                    const st = getComputedStyle(cur);
+                    stack.push({ bg: st.backgroundColor, opacity: parseFloat(st.opacity || '1') });
+                    cur = cur.parentElement;
+                }
+                return stack;
+            }
+            function sample(el, label, pseudo) {
+                const st = pseudo ? getComputedStyle(el, pseudo) : getComputedStyle(el);
+                const fontSize = parseFloat(st.fontSize || '16');
+                const fontWeight = parseInt(st.fontWeight || '400', 10) || 400;
+                const op = effectiveOpacity(el) * (pseudo ? parseFloat(st.opacity || '1') : 1.0);
+                return {
+                    label,
+                    color: st.color,
+                    fontSize,
+                    fontWeight,
+                    opacity: op,
+                    bgStack: bgStack(el),
+                };
+            }
+            const results = [];
+            const footer = document.querySelector('footer');
+            if (footer && isVisible(footer)) {
+                results.push(sample(footer, 'footer', null));
+                const firstLink = footer.querySelector('a');
+                if (firstLink && isVisible(firstLink)) {
+                    results.push(sample(firstLink, 'footer a', null));
+                }
+            }
+            const input = document.getElementById('guess-input');
+            if (input && isVisible(input)) {
+                results.push(sample(input, '#guess-input::placeholder', '::placeholder'));
+            }
+            for (const el of document.querySelectorAll('.fa-geo-meta')) {
+                if (isVisible(el)) {
+                    results.push(sample(el, '.fa-geo-meta', null));
+                }
+            }
+            for (const el of document.querySelectorAll('.fa-locked-text')) {
+                if (isVisible(el) && (el.textContent || '').trim().length > 0) {
+                    results.push(sample(el, '.fa-locked-text:' + (el.textContent || '').trim().slice(0, 24), null));
+                }
+            }
+            for (const td of document.querySelectorAll('table td')) {
+                if (isVisible(td) && (td.textContent || '').trim() === '—') {
+                    results.push(sample(td, 'archive-empty-cell', null));
+                    break;
+                }
+            }
+            return results;
+        }"""
+
+        def evaluate_sample(route, item):
+            bg_rgb = (14, 14, 14)  # #0e0e0e canvas fallback
+            for layer in reversed(item["bgStack"]):
+                r, g, b, a = _parse_css_rgba(layer["bg"])
+                eff_a = a * layer["opacity"]
+                if eff_a > 0:
+                    bg_rgb = _composite_rgba_over_rgb((r, g, b, eff_a), bg_rgb)
+            fr, fg, fb, fa = _parse_css_rgba(item["color"])
+            fg_rgb = _composite_rgba_over_rgb((fr, fg, fb, fa * item["opacity"]), bg_rgb)
+            ratio = contrast_ratio(fg_rgb, bg_rgb)
+            is_large = item["fontSize"] >= 24.0 or (
+                item["fontSize"] >= 18.66 and item["fontWeight"] >= 700
+            )
+            threshold = 3.0 if is_large else 4.5
+            self.assertGreaterEqual(
+                ratio,
+                threshold,
+                f"{route} [{item['label']}]: composited contrast {ratio:.2f}:1 < {threshold}:1 "
+                f"(fg={fg_rgb}, bg={bg_rgb}, opacity={item['opacity']:.2f}, size={item['fontSize']}px)",
+            )
+
+        try:
+            with sync_playwright() as p:
+                browser = p.chromium.launch(headless=True)
+                for route in static_routes + game_routes + hub_routes:
+                    ctx = browser.new_context(
+                        viewport={"width": 1280, "height": 800},
+                        service_workers="block",
+                    )
+                    ctx.add_init_script(
+                        "localStorage.setItem('playmaker_cookie_consent', 'granted');"
+                    )
+                    page = ctx.new_page()
+                    page.goto(f"http://127.0.0.1:{port}{route}", wait_until="networkidle")
+                    page.wait_for_timeout(150)
+                    samples = page.evaluate(js_probe)
+                    self.assertGreater(
+                        len(samples), 0, f"No contrast probe elements found on {route}"
+                    )
+                    for item in samples:
+                        evaluate_sample(route, item)
+                    ctx.close()
+                browser.close()
+        finally:
+            httpd.shutdown()
+
     def test_feedback_modal_and_anyone_but_icon_non_text_contrast(self):
         """WCAG 2.2 SC 1.4.11: verify #fa-feedback-modal input borders and Anyone But hint icons achieve >= 3:1 contrast."""
         try:
@@ -592,19 +875,10 @@ class TestContrastAccessibility(unittest.TestCase):
             self.skipTest("playwright not installed")
 
         def parse_css_rgba(color_str):
-            nums = [float(x) for x in re.findall(r"[\d.]+", color_str)]
-            if len(nums) == 3:
-                return (nums[0], nums[1], nums[2], 1.0)
-            return (nums[0], nums[1], nums[2], nums[3])
+            return _parse_css_rgba(color_str)
 
         def composite(fg_rgba, bg_rgb):
-            r, g, b, a = fg_rgba
-            br, bg, bb = bg_rgb
-            return (
-                round(r * a + br * (1.0 - a)),
-                round(g * a + bg * (1.0 - a)),
-                round(b * a + bb * (1.0 - a)),
-            )
+            return _composite_rgba_over_rgb(fg_rgba, bg_rgb)
 
         def resolve_parent_bg(ancestors):
             parent_rgb = (14, 14, 14)
@@ -621,10 +895,7 @@ class TestContrastAccessibility(unittest.TestCase):
             def log_message(self, format, *args):
                 pass
 
-        class ThreadingHTTPServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
-            daemon_threads = True
-
-        httpd = ThreadingHTTPServer(("127.0.0.1", 0), QuietHandler)
+        httpd = _ThreadingHTTPServer(("127.0.0.1", 0), QuietHandler)
         port = httpd.server_address[1]
         thread = threading.Thread(target=httpd.serve_forever, daemon=True)
         thread.start()
@@ -778,7 +1049,6 @@ class TestContrastAccessibility(unittest.TestCase):
                                 self.assertEqual(f_focus["outlineStyle"], "solid")
 
                     ctx.close()
-
                 browser.close()
         finally:
             httpd.shutdown()

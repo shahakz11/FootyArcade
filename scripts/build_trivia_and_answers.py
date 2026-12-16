@@ -1718,7 +1718,7 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
                     f'<td class="py-2.5 px-2 text-center"><a href="{href}" class="inline-block px-2 py-1 rounded-lg bg-white/5 hover:bg-accent/20 hover:text-accent border border-white/10 transition-colors">#{pnum}</a></td>'
                 )
             else:
-                cells_html.append('<td class="py-2.5 px-2 text-center text-on-surface-variant/40">—</td>')
+                cells_html.append('<td class="py-2.5 px-2 text-center text-on-surface-variant">—</td>')
         archive_rows_html.append(f"""                        <tr class="hover:bg-white/5 transition-colors">
                             <td class="py-2.5 pr-4 font-bold whitespace-nowrap" style="color:{col}">{esc(mname)}</td>
                             {''.join(cells_html)}

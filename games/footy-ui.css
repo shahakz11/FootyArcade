@@ -13,6 +13,10 @@
     --fa-scroll-padding-top: calc(var(--fa-header-height) + 16px);
     --fa-scroll-padding-bottom: calc(84px + var(--fa-consent-height, 0px) + env(safe-area-inset-bottom, 0px));
     --fa-input-border-resting: #8a8a8a;
+    --fa-text-muted: #a3a3a3;
+    --fa-text-placeholder: #a3a3a3;
+    --fa-text-locked: #a3a3a3;
+    --fa-text-geo-meta: #a3a3a3;
 }
 
 html {
@@ -905,6 +909,10 @@ input#guess-input:hover {
 input#guess-input:focus {
     border-color: rgb(var(--fa-accent-rgb, 0, 240, 255));
 }
+input#guess-input::placeholder {
+    color: var(--fa-text-placeholder, #a3a3a3);
+    opacity: 1;
+}
 
 /* ── Shared high-contrast keyboard focus outlines (WCAG 2.2 G195) ────────── */
 input#guess-input:focus-visible,
@@ -1650,6 +1658,26 @@ textarea.fa-feedback-input:focus-visible,
 
 .fa-suggestions-back a:hover {
     color: #39ff14;
+}
+
+/* ── Shared AA Text Contrast Rules (WCAG 2.2 SC 1.4.3 / G18 / G145 / F24 / F83) ── */
+footer {
+    color: var(--fa-text-muted, #a3a3a3);
+}
+
+.fa-geo-meta {
+    background-color: #131313;
+    color: var(--fa-text-geo-meta, #a3a3a3);
+}
+
+.fa-locked-surface {
+    background-color: #131313;
+    border-color: rgba(255, 255, 255, 0.08);
+    color: var(--fa-text-locked, #a3a3a3);
+}
+
+.fa-locked-text {
+    color: var(--fa-text-locked, #a3a3a3);
 }
 
 /* ── Shared Footer Link Layout (WCAG 2.2 SC 2.5.8 / W3C Technique C42) ── */
