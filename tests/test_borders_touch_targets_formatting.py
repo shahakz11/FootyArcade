@@ -4,10 +4,11 @@ tests/test_borders_touch_targets_formatting.py
 ==============================================
 Regression tests covering:
 1. Zero occurrences of invalid `border-white/8` across templates/, games/, and es/games/.
-2. Shared `.fa-social-link` WCAG 2.2 SC 2.5.8 CSS rules and template/compiled wiring across all 10 games.
+2. Shared `.fa-social-link` WCAG 2.2 SC 2.5.8 CSS rules and template/compiled wiring across all 11 games.
 3. Enlarged `.slot-hint-btn` pill CSS rules and Lin'em Up EN/ES markup.
 4. `FootyUI.formatCompetition()` and `FootyUI.formatMatchDate()` helpers and `renderMatchHeader()` wiring.
 5. Preservation of PR #21 responsive mobile header reflow rules.
+6. Local `tailwind.min.css` loaded before `footy-ui.css` with zero `cdn.tailwindcss.com` references.
 """
 
 import csv
@@ -26,6 +27,7 @@ ALL_GAME_IDS = [
     'passport_fc',
     'played_with',
     'player_chain',
+    'teammates',
     'this_and_that',
     'top_scorers',
     'top_transfers',
@@ -120,6 +122,33 @@ class TestBordersTouchTargetsFormatting(unittest.TestCase):
                         anchor,
                         f'{rel} has social anchor missing .fa-social-link: {anchor}',
                     )
+
+    def test_local_tailwind_loaded_before_footy_ui_without_cdn(self):
+        search_paths = (
+            sorted(glob.glob(os.path.join(BASE_DIR, 'templates', '*_template.html')))
+            + sorted(glob.glob(os.path.join(BASE_DIR, 'games', '*.html')))
+            + sorted(glob.glob(os.path.join(BASE_DIR, 'es', 'games', '*.html')))
+        )
+        self.assertGreater(len(search_paths), 100, 'Expected templates and compiled EN/ES pages')
+
+        for path in search_paths:
+            rel = os.path.relpath(path, BASE_DIR)
+            with open(path, 'r', encoding='utf-8') as f:
+                content = f.read()
+            self.assertNotIn(
+                'cdn.tailwindcss.com',
+                content,
+                f'{rel} must not load cdn.tailwindcss.com',
+            )
+            tw_idx = content.find('tailwind.min.css')
+            ui_idx = content.find('footy-ui.css')
+            self.assertNotEqual(tw_idx, -1, f'{rel} missing local tailwind.min.css stylesheet')
+            self.assertNotEqual(ui_idx, -1, f'{rel} missing footy-ui.css stylesheet')
+            self.assertLess(
+                tw_idx,
+                ui_idx,
+                f'{rel} must load tailwind.min.css before footy-ui.css',
+            )
 
     def test_linem_up_slot_hint_pill_and_formatter_wiring(self):
         for rel in (
