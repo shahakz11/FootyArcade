@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-    <title>Quiz de Máximos Goleadores - Trivia de Fútbol | Playmaker</title>
+    <title>Archivo #138 | Quiz de Máximos Goleadores - Trivia de Fútbol | Playmaker</title>
     <meta name="description" content="Nombra a los 10 máximos goleadores en las cinco grandes ligas, torneos UEFA y rankings de clubes desde 2012 (2012/13–2025/26). Trivia diaria de fútbol."/>
     <meta name="robots" content="noindex, follow"/>
     <link rel="canonical" href="https://playmaker.best/es/games/top_scorers.html" />
@@ -21,7 +21,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="../../assets/apple-touch-icon.png"/>
     
     <!-- Social Share Preview (OpenGraph / Twitter) -->
-    <meta property="og:title" content="Quiz de Máximos Goleadores - Trivia de Fútbol | Playmaker"/>
+    <meta property="og:title" content="Archivo #138 | Quiz de Máximos Goleadores - Trivia de Fútbol | Playmaker"/>
     <meta property="og:description" content="Nombra a los 10 máximos goleadores en las cinco grandes ligas, torneos UEFA y rankings de clubes desde 2012 (2012/13–2025/26). Trivia diaria de fútbol."/>
     <meta property="og:image" content="https://playmaker.best/assets/social_share.png"/>
     <meta property="og:image:secure_url" content="https://playmaker.best/assets/social_share.png"/>
@@ -34,7 +34,7 @@
     <meta property="og:locale:alternate" content="en_US"/>
     <meta property="og:url" content="https://playmaker.best/es/games/top_scorers.html"/>
     <meta name="twitter:card" content="summary_large_image"/>
-    <meta name="twitter:title" content="Quiz de Máximos Goleadores - Trivia de Fútbol | Playmaker"/>
+    <meta name="twitter:title" content="Archivo #138 | Quiz de Máximos Goleadores - Trivia de Fútbol | Playmaker"/>
     <meta name="twitter:description" content="Nombra a los 10 máximos goleadores en las cinco grandes ligas, torneos UEFA y rankings de clubes desde 2012 (2012/13–2025/26). Trivia diaria de fútbol."/>
     <meta name="twitter:image" content="https://playmaker.best/assets/social_share.png"/>
 
@@ -549,7 +549,7 @@
                 <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
             </a>
         </div>
-        <div>PLAYMAKER &copy; 2026. ALL RIGHTS RESERVED.</div>
+        <div>PLAYMAKER &copy; 2026. TODOS LOS DERECHOS RESERVADOS.</div>
         <div class="fa-footer-links">
             <a href="../about.html" class="hover:underline hover:text-accent transition-colors">Acerca de</a>
             <span aria-hidden="true">·</span>
@@ -934,7 +934,7 @@
             won: result.won,
             outcome,
             isPartial,
-            title: result.won ? 'COMPLETED' : (isPartial ? 'SOLID EFFORT!' : 'GAME OVER'),
+            title: result.won ? 'COMPLETED' : (isPartial ? '¡BUEN INTENTO!' : 'GAME OVER'),
             message: result.won
                 ? 'You have already completed this puzzle.'
                 : (isPartial
@@ -1051,10 +1051,13 @@
         const tbody = document.getElementById('table-body');
         tbody.textContent = '';
 
-        const hintAria = typeof FootyI18n !== 'undefined' ? FootyI18n.t('row_hint_aria', 'Reveal all hints for this row') : 'Reveal all hints for this row';
-        const revealAria = typeof FootyI18n !== 'undefined' ? FootyI18n.t('row_reveal_aria', 'Reveal this player') : 'Reveal this player';
-
         activeGameData.scorers.forEach((scorer, i) => {
+            const hintAria = typeof FootyI18n !== 'undefined'
+                ? FootyI18n.t('row_hint_aria', { num: i + 1 })
+                : `Reveal all hints for row #${i + 1}`;
+            const revealAria = typeof FootyI18n !== 'undefined'
+                ? FootyI18n.t('row_reveal_aria', { num: i + 1 })
+                : `Reveal player for row #${i + 1}`;
             const isGuessed = guessedPlayers.has(scorer.player_name);
             const isManual = manuallyRevealed.has(scorer.player_name);
             const hasHints = isGuessed || isManual || revealedHints.has(scorer.player_name);
@@ -1231,9 +1234,20 @@
         document.getElementById(`hint-apps-${index}`)?.classList.add('hint-revealed');
         document.getElementById(`hint-nat-${index}`)?.classList.add('hint-revealed');
         const btn = document.getElementById(`hint-btn-${index}`);
-        if (btn) {
-            btn.disabled = true;
-            btn.innerHTML = '<span class="material-symbols-outlined text-lg text-correct/40" aria-hidden="true">check_circle</span>';
+        const disableHintBtn = () => {
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<span class="material-symbols-outlined text-lg text-correct/40" aria-hidden="true">check_circle</span>';
+            }
+        };
+        if (!silent && typeof FootyUI !== 'undefined' && typeof FootyUI.preserveFocusOnRemoval === 'function') {
+            FootyUI.preserveFocusOnRemoval(btn, disableHintBtn, {
+                container: '#table-body',
+                preferredTarget: `#reveal-btn-${index}`,
+                fallbackSelectors: ['#guess-input']
+            });
+        } else {
+            disableHintBtn();
         }
         if (!silent && !gameOver) {
             const hintToastMsg = (typeof FootyI18n !== 'undefined' && FootyI18n.t)
@@ -1522,10 +1536,20 @@
         textEl.classList.remove('hidden');
         if (redactEl) redactEl.classList.add('hidden');
 
-        revealHint(index, true);
-        document.getElementById(`row-actions-${index}`)?.style.setProperty('display', 'none');
-        document.getElementById(`hint-btn-${index}`)?.style.setProperty('display','none');
-        document.getElementById(`reveal-btn-${index}`)?.style.setProperty('display','none');
+        const hideRowActions = () => {
+            revealHint(index, true);
+            document.getElementById(`row-actions-${index}`)?.style.setProperty('display', 'none');
+            document.getElementById(`hint-btn-${index}`)?.style.setProperty('display','none');
+            document.getElementById(`reveal-btn-${index}`)?.style.setProperty('display','none');
+        };
+        if (isManual && typeof FootyUI !== 'undefined' && typeof FootyUI.preserveFocusOnRemoval === 'function') {
+            FootyUI.preserveFocusOnRemoval(document.getElementById(`reveal-btn-${index}`), hideRowActions, {
+                container: '#table-body',
+                fallbackSelectors: ['#guess-input']
+            });
+        } else {
+            hideRowActions();
+        }
 
         const outcomeEl = document.getElementById(`row-outcome-${index}`);
         if (outcomeEl && FootyUI.renderOutcomeBadge) {
@@ -1596,7 +1620,7 @@
 
         const bitLinks = isBackInTime ? [] : FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage);
 
-        const modalTitle = isFullWin ? 'GOLDEN BOOT' : (isPartial ? 'SOLID EFFORT!' : 'GAME OVER');
+        const modalTitle = isFullWin ? 'GOLDEN BOOT' : (isPartial ? '¡BUEN INTENTO!' : 'GAME OVER');
         const modalMsg = isFullWin
             ? 'Incredible! You solved the scorers grid flawlessly.'
             : (isPartial

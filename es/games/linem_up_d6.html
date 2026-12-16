@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-    <title>Quiz de Alineaciones Históricas - Once Inicial | Playmaker</title>
+    <title>Archivo #18 | Quiz de Alineaciones Históricas - Once Inicial | Playmaker</title>
     <meta name="description" content="Adivina los 6 titulares faltantes de partidos históricos legendarios, 3 por equipo. Juega gratis este quiz diario de alineaciones en Playmaker."/>
     <meta name="keywords" content="once inicial, quiz alineaciones historicas futbol, onces iniciales, trivia de futbol, playmaker, alineaciones champions league"/>
     <meta name="robots" content="noindex, follow"/>
@@ -23,7 +23,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="../../assets/apple-touch-icon.png"/>
 
     <!-- Social Share Preview (OpenGraph / Twitter) -->
-    <meta property="og:title" content="Quiz de Alineaciones Históricas - Once Inicial | Playmaker"/>
+    <meta property="og:title" content="Archivo #18 | Quiz de Alineaciones Históricas - Once Inicial | Playmaker"/>
     <meta property="og:description" content="Adivina los 6 titulares faltantes de partidos históricos legendarios, 3 por equipo. Juega gratis este quiz diario de alineaciones en Playmaker."/>
     <meta property="og:image" content="https://playmaker.best/assets/social_share.png"/>
     <meta property="og:image:secure_url" content="https://playmaker.best/assets/social_share.png"/>
@@ -37,7 +37,7 @@
     <meta property="og:locale:alternate" content="en_US"/>
     <meta name="twitter:card" content="summary_large_image"/>
     <meta name="twitter:site" content="@best.playmaker"/>
-    <meta name="twitter:title" content="Quiz de Alineaciones Históricas - Once Inicial | Playmaker"/>
+    <meta name="twitter:title" content="Archivo #18 | Quiz de Alineaciones Históricas - Once Inicial | Playmaker"/>
     <meta name="twitter:description" content="Adivina los 6 titulares faltantes de partidos históricos legendarios, 3 por equipo. Juega gratis este quiz diario de alineaciones en Playmaker."/>
     <meta name="twitter:image" content="https://playmaker.best/assets/social_share.png"/>
 
@@ -390,7 +390,7 @@
                     </button>
                 </div>
                 <div id="error-message" role="alert" aria-atomic="true" class="text-error text-xs font-mono mt-1.5 pl-1 hidden">
-                    Please select a footballer from the dropdown list.
+                    Por favor selecciona un futbolista de la lista desplegable.
                 </div>
             </form>
         </section>
@@ -399,12 +399,8 @@
         <section id="game-over-banner" class="bg-surface border border-white/10 rounded-3xl p-4 sm:p-5 shadow-xl hidden">
             <div class="flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left">
                 <div>
-                    <h3 id="game-over-headline" class="font-headline text-lg sm:text-xl text-white tracking-wide uppercase italic">
-                        MATCH COMPLETED
-                    </h3>
-                    <p class="text-xs text-on-surface-variant font-mono">
-                        Review all 22 starters from this historic clash below.
-                    </p>
+                    <h3 id="game-over-headline" class="font-headline text-lg sm:text-xl text-white tracking-wide uppercase italic">PARTIDO FINALIZADO</h3>
+                    <p class="text-xs text-on-surface-variant font-mono">Revisa los 22 titulares de este partido histórico abajo.</p>
                 </div>
                 <button id="reopen-modal-btn" class="px-5 py-2.5 rounded-xl bg-accent text-black font-headline text-sm uppercase italic hover:brightness-110 active:scale-95 transition-all flex items-center gap-1.5 shadow-lg shadow-accent/10 cursor-pointer">
                     <span class="material-symbols-outlined text-base" aria-hidden="true">leaderboard</span>
@@ -690,7 +686,7 @@
                 <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
             </a>
         </div>
-        <div>PLAYMAKER &copy; 2026. ALL RIGHTS RESERVED.</div>
+        <div>PLAYMAKER &copy; 2026. TODOS LOS DERECHOS RESERVADOS.</div>
         <div class="fa-footer-links">
             <a href="../about.html" class="hover:underline hover:text-accent transition-colors">Acerca de</a>
             <span aria-hidden="true">·</span>
@@ -1343,6 +1339,7 @@
             board.innerHTML = '';
 
             const lines = organizeIntoLines(lineup, formation);
+            let slotIndex = 0;
 
             lines.forEach((line) => {
                 if (line.players.length === 0) return;
@@ -1350,7 +1347,8 @@
                 rowEl.className = 'flex items-stretch justify-around gap-1 sm:gap-2 my-1';
 
                 line.players.forEach((p) => {
-                    const slotEl = createPlayerSlotElement(teamSide, p);
+                    slotIndex += 1;
+                    const slotEl = createPlayerSlotElement(teamSide, p, slotIndex);
                     rowEl.appendChild(slotEl);
                 });
 
@@ -1358,7 +1356,7 @@
             });
         }
 
-        function createPlayerSlotElement(teamSide, p) {
+        function createPlayerSlotElement(teamSide, p, slotIndex) {
             const isFound = foundPlayerIds.has(p.player_id);
             const isMissing = p.is_hidden && !isFound;
             const isHintRevealed = revealedHints.has(p.player_id);
@@ -1380,6 +1378,19 @@
             if (isMissing) {
                 // Missing Player: Displayed in BLANK with position in formation
                 card.className = 'flex-1 min-w-0 max-w-[130px] rounded-lg sm:rounded-xl p-1 sm:p-2 text-center transition-all slot-blank-card flex flex-col justify-between';
+                const teamName = (teamSide === 'home' ? puzzleData.home_club_name : puzzleData.away_club_name)
+                    || (teamSide === 'home' ? 'Club 1' : 'Club 2');
+                const hasJerseyNum = p.number !== undefined && p.number !== null && String(p.number).trim() !== '';
+                const rawHintAria = typeof FootyI18n !== 'undefined'
+                    ? (hasJerseyNum
+                        ? FootyI18n.t('starter_hint_aria', { team: teamName, zone: displayZone, num: p.number })
+                        : FootyI18n.t('starter_hint_aria_no_num', { team: teamName, zone: displayZone, index: slotIndex || 1 }))
+                    : (hasJerseyNum
+                        ? `${isEs ? 'Pista para' : 'Hint for'} ${teamName} ${displayZone} #${p.number}`
+                        : `${isEs ? 'Pista para' : 'Hint for'} ${teamName} ${displayZone} ${isEs ? 'titular' : 'starter'} ${slotIndex || 1}`);
+                const escapedHintAria = (typeof FootyI18n !== 'undefined' && FootyI18n.escapeAttr)
+                    ? FootyI18n.escapeAttr(rawHintAria)
+                    : String(rawHintAria).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
                 
                 const hintContent = isHintRevealed ? `
                     <div class="my-0.5 space-y-0.5 animate-slot-flip min-h-[26px] sm:min-h-[30px] flex flex-col justify-center">
@@ -1392,7 +1403,7 @@
                     </div>
                 ` : `
                     <div class="flex flex-col items-center justify-center my-1 w-full">
-                        <button type="button" class="slot-hint-btn w-full rounded-full bg-accent/15 border border-accent/40 text-accent text-[10px] sm:text-[11px] font-mono font-bold tracking-wide hover:bg-accent/25 transition-all flex items-center justify-center gap-1 cursor-pointer" onclick="window.revealSlotHint(${p.player_id})" title="${isEs ? 'Mostrar pista de nacionalidad y posición' : 'Reveal nationality & detailed position hint'}">
+                        <button type="button" class="slot-hint-btn w-full rounded-full bg-accent/15 border border-accent/40 text-accent text-[10px] sm:text-[11px] font-mono font-bold tracking-wide hover:bg-accent/25 transition-all flex items-center justify-center gap-1 cursor-pointer" onclick="window.revealSlotHint(${p.player_id})" title="${isEs ? 'Mostrar pista de nacionalidad y posición' : 'Reveal nationality & detailed position hint'}" aria-label="${escapedHintAria}">
                             <span class="material-symbols-outlined text-[13px] sm:text-sm" aria-hidden="true">lightbulb</span>
                             <span>${isEs ? 'PISTA' : 'HINT'}</span>
                         </button>
@@ -1448,6 +1459,20 @@
             if (typeof FootyUI.trackHint === 'function') {
                 FootyUI.trackHint(GAME_ID);
             }
+            const triggerEl = (document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('slot-hint-btn'))
+                ? document.activeElement
+                : null;
+            if (typeof FootyUI !== 'undefined' && typeof FootyUI.preserveFocusOnRemoval === 'function') {
+                FootyUI.preserveFocusOnRemoval(triggerEl, () => {
+                    renderPitchBoards();
+                }, {
+                    container: '#lineup-boards-container',
+                    itemSelector: '.slot-hint-btn',
+                    fallbackSelectors: ['#guess-input']
+                });
+            } else {
+                renderPitchBoards();
+            }
             const isEs = isSpanish();
             const allStarters = (puzzleData.home_lineup || []).concat(puzzleData.away_lineup || []);
             const p = allStarters.find(x => x.player_id === playerId);
@@ -1459,7 +1484,6 @@
                     : ((typeof FootyI18n !== 'undefined' && FootyI18n.translateZone) ? FootyI18n.translateZone(p.zone) : (p.zone || ''));
                 FootyUI.toast(`💡 ${hintLabel}: ${p.flag || ''} ${hintNat} · ${hintPos}`, 'info');
             }
-            renderPitchBoards();
             saveGameProgress();
         };
 
@@ -1509,7 +1533,7 @@
                             : 'Could not verify player — connection issue. Check your connection and try again.'))
                     : (isEs
                         ? 'Por favor selecciona un futbolista de la lista desplegable.'
-                        : 'Please select a footballer from the dropdown list.');
+                        : 'Por favor selecciona un futbolista de la lista desplegable.');
                 if (errEl) {
                     errEl.textContent = errMsg;
                     errEl.classList.remove('hidden');
@@ -1728,10 +1752,16 @@
 
             const bitLinks = isBackInTime ? [] : FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
             
+            const lineupsCompletedLabel = (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function')
+                ? FootyI18n.t('outcome_lineups_completed')
+                : '¡LÍNEAS COMPLETAS!';
+            const solidEffortLabel = (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function')
+                ? FootyI18n.t('outcome_solid_effort')
+                : '¡BUEN INTENTO!';
             let title = isFullWin 
-                ? (isEs ? '¡LÍNEAS COMPLETAS!' : 'LINEUPS COMPLETED!') 
+                ? lineupsCompletedLabel 
                 : (isPartial 
-                    ? (isEs ? '¡BUEN INTENTO!' : 'SOLID EFFORT!') 
+                    ? solidEffortLabel 
                     : (outcome === 'giveup' ? (isEs ? 'RENDIDO' : 'SURRENDERED') : (isEs ? 'FIN DEL JUEGO' : 'GAME OVER')));
 
             let msg = isFullWin 
@@ -1803,11 +1833,12 @@
             if (banner) banner.classList.remove('hidden');
             const headline = document.getElementById('game-over-headline');
             if (headline) {
+                const hasI18n = typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function';
                 headline.textContent = isFullWin 
-                    ? (isEs ? '¡LÍNEAS COMPLETAS!' : 'LINEUPS COMPLETED!') 
+                    ? (hasI18n ? FootyI18n.t('outcome_lineups_completed') : '¡LÍNEAS COMPLETAS!') 
                     : (isPartial 
-                        ? (isEs ? '¡BUEN INTENTO!' : 'SOLID EFFORT!') 
-                        : (isEs ? 'PARTIDO FINALIZADO' : 'MATCH COMPLETED'));
+                        ? (hasI18n ? FootyI18n.t('outcome_solid_effort') : '¡BUEN INTENTO!') 
+                        : (hasI18n ? FootyI18n.t('outcome_match_completed') : 'PARTIDO FINALIZADO'));
             }
 
             // Blur input to dismiss mobile keyboard
@@ -1872,11 +1903,12 @@
             if (banner) banner.classList.remove('hidden');
             const headline = document.getElementById('game-over-headline');
             if (headline) {
+                const hasI18n = typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function';
                 headline.textContent = isFullWin 
-                    ? (isEs ? '¡LÍNEAS COMPLETAS!' : 'LINEUPS COMPLETED!') 
+                    ? (hasI18n ? FootyI18n.t('outcome_lineups_completed') : '¡LÍNEAS COMPLETAS!') 
                     : (isPartial 
-                        ? (isEs ? '¡BUEN INTENTO!' : 'SOLID EFFORT!') 
-                        : (isEs ? 'PARTIDO FINALIZADO' : 'MATCH COMPLETED'));
+                        ? (hasI18n ? FootyI18n.t('outcome_solid_effort') : '¡BUEN INTENTO!') 
+                        : (hasI18n ? FootyI18n.t('outcome_match_completed') : 'PARTIDO FINALIZADO'));
             }
 
             revealAllUnsolved();

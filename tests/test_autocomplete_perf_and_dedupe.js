@@ -144,12 +144,15 @@ async function runTests() {
     assert(coldMatch && coldMatch.Name === 'Moisés Caicedo', 'Cold query must return Moisés Caicedo');
     assert(coldMs < 16, `Cold first-keystroke must stay under 16 ms (got ${coldMs.toFixed(2)} ms)`);
 
+    const listbox = list.children.find(c => c.getAttribute('role') === 'listbox');
+    assert(listbox, 'Inner listbox container must be created inside #autocomplete-list');
+
     // 2. Typing a 1-character query on large catalog does not open dropdown or render rows
     input.value = 'a';
     input._dispatch('input');
     await new Promise(r => setTimeout(r, 120));
     assert.strictEqual(list.classList.contains('hidden'), true, '1-char query on large catalog must keep dropdown hidden');
-    assert.strictEqual(list.children.length, 0, '1-char query must render 0 rows');
+    assert.strictEqual(listbox.children.length, 0, '1-char query must render 0 rows');
     console.log('✓ 1-character query on large catalog renders 0 rows and keeps list closed');
 
     // Wait for idle indexing to finish
@@ -178,7 +181,7 @@ async function runTests() {
         await new Promise(r => setTimeout(r, 110));
 
         assert.strictEqual(list.classList.contains('hidden'), false, `Dropdown must open for "${tc.query}"`);
-        const matchingRows = list.children.filter(row => {
+        const matchingRows = listbox.children.filter(row => {
             const labelSpan = row.children[0];
             return FootyUI.normalizeStr(labelSpan.textContent) === FootyUI.normalizeStr(tc.expectedName);
         });
@@ -209,8 +212,8 @@ async function runTests() {
         input.value = q2;
         input._dispatch('input');
         await new Promise(r => setTimeout(r, 110));
-        assert(list.children.length > 0 && list.children.length <= 25, `Expected 1..25 rows for "${q2}", got ${list.children.length}`);
-        console.log(`✓ 2-char warm query "${q2}": ${dt.toFixed(2)} ms, ${list.children.length} rows`);
+        assert(listbox.children.length > 0 && listbox.children.length <= 25, `Expected 1..25 rows for "${q2}", got ${listbox.children.length}`);
+        console.log(`✓ 2-char warm query "${q2}": ${dt.toFixed(2)} ms, ${listbox.children.length} rows`);
     }
 
     // 5. Runtime safeguard: dynamic duplicate with variant nationality is deduplicated, while distinct homonyms stay separate
@@ -234,15 +237,18 @@ async function runTests() {
         onSelect: () => {}
     });
 
+    const dynamicListbox = dynamicList.children.find(c => c.getAttribute('role') === 'listbox');
+    assert(dynamicListbox, 'Dynamic dropdown must create inner listbox');
+
     dynamicInput.value = 'drogba';
     dynamicInput._dispatch('input');
     await new Promise(r => setTimeout(r, 110));
-    assert.strictEqual(dynamicList.children.length, 1, 'Runtime safeguard must dedupe Cote d\'Ivoire vs Ivory Coast');
+    assert.strictEqual(dynamicListbox.children.length, 1, 'Runtime safeguard must dedupe Cote d\'Ivoire vs Ivory Coast');
 
     dynamicInput.value = 'danilo';
     dynamicInput._dispatch('input');
     await new Promise(r => setTimeout(r, 110));
-    assert.strictEqual(dynamicList.children.length, 2, 'Distinct homonyms with different nationalities must remain separate rows');
+    assert.strictEqual(dynamicListbox.children.length, 2, 'Distinct homonyms with different nationalities must remain separate rows');
     console.log('✓ Runtime canonical nationality deduplication and distinct homonym preservation verified');
 
     console.log('\n✅ All autocomplete perf, idle index, dedupe, and badge tests PASSED!');

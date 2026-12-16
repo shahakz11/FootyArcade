@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Guess the Footballer by Teammates - Played With | Playmaker</title>
+    <title>Archive #77 | Guess the Footballer by Teammates - Played With | Playmaker</title>
     <meta name="description"
         content="Guess the mystery footballer from 5 soccer teammates ranked from 20th to #1 most appearances together. Free daily football trivia on Playmaker." />
     <meta name="keywords"
@@ -26,7 +26,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="../assets/apple-touch-icon.png" />
 
     <!-- Social Share Preview (OpenGraph / Twitter) -->
-    <meta property="og:title" content="Guess the Footballer by Teammates - Played With | Playmaker" />
+    <meta property="og:title" content="Archive #77 | Guess the Footballer by Teammates - Played With | Playmaker" />
     <meta property="og:description"
         content="Guess the mystery footballer from 5 soccer teammates ranked from 20th to #1 most appearances together. Free daily football trivia on Playmaker." />
     <meta property="og:image" content="https://playmaker.best/assets/social_share.png" />
@@ -41,7 +41,7 @@
     <meta property="og:locale:alternate" content="es_ES"/>
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:site" content="@best.playmaker" />
-    <meta name="twitter:title" content="Guess the Footballer by Teammates - Played With | Playmaker" />
+    <meta name="twitter:title" content="Archive #77 | Guess the Footballer by Teammates - Played With | Playmaker" />
     <meta name="twitter:description"
         content="Guess the mystery footballer from 5 soccer teammates ranked from 20th to #1 most appearances together. Free daily football trivia on Playmaker." />
     <meta name="twitter:image" content="https://playmaker.best/assets/social_share.png" />
@@ -254,7 +254,7 @@
             <span class="text-white/20 text-[10px] select-none">|</span>
             <a href="/es/games/played_with.html" onclick="if(typeof FootyI18n!=='undefined')FootyI18n.setLang('es')"
                 class="px-2 py-0.5 rounded transition-all text-on-surface-variant hover:text-white"
-                title="Cambiar a Español">ES</a>
+                title="Cambiar a Español" lang="es">ES</a>
         </div>
         <div class="flex items-center gap-2 text-on-surface-variant">
             <button id="how-to-play-btn"
@@ -1045,8 +1045,19 @@
                     : (activeGameData ? activeGameData.mystery_nationality : '');
                 const natEl = document.getElementById('mystery-nat-text');
                 if (natEl) natEl.textContent = natVal;
-                document.getElementById('hint-nat-btn')?.classList.add('hidden');
-                document.getElementById('player-nat-badge')?.classList.remove('hidden');
+                const natBtn = document.getElementById('hint-nat-btn');
+                const mutateNatHint = () => {
+                    natBtn?.classList.add('hidden');
+                    document.getElementById('player-nat-badge')?.classList.remove('hidden');
+                };
+                if (typeof FootyUI !== 'undefined' && typeof FootyUI.preserveFocusOnRemoval === 'function') {
+                    FootyUI.preserveFocusOnRemoval(natBtn, mutateNatHint, {
+                        preferredTarget: '#hint-pos-btn',
+                        fallbackSelectors: ['#guess-input']
+                    });
+                } else {
+                    mutateNatHint();
+                }
                 saveCurrentProgress();
                 FootyUI.trackHint({
                     hintType: 'nationality',
@@ -1070,8 +1081,19 @@
                     : (activeGameData ? activeGameData.mystery_position : '');
                 const posEl = document.getElementById('mystery-pos-text');
                 if (posEl) posEl.textContent = posVal;
-                document.getElementById('hint-pos-btn')?.classList.add('hidden');
-                document.getElementById('player-pos-badge')?.classList.remove('hidden');
+                const posBtn = document.getElementById('hint-pos-btn');
+                const mutatePosHint = () => {
+                    posBtn?.classList.add('hidden');
+                    document.getElementById('player-pos-badge')?.classList.remove('hidden');
+                };
+                if (typeof FootyUI !== 'undefined' && typeof FootyUI.preserveFocusOnRemoval === 'function') {
+                    FootyUI.preserveFocusOnRemoval(posBtn, mutatePosHint, {
+                        preferredTarget: '#hint-nat-btn',
+                        fallbackSelectors: ['#guess-input']
+                    });
+                } else {
+                    mutatePosHint();
+                }
                 saveCurrentProgress();
                 FootyUI.trackHint({
                     hintType: 'position',
@@ -1094,7 +1116,17 @@
                 if (!isNaN(idx) && activeGameData && activeGameData.steps && activeGameData.steps[idx]) {
                     const step = activeGameData.steps[idx];
                     revealedMatchHints.add(idx);
-                    renderClueCards();
+                    if (typeof FootyUI !== 'undefined' && typeof FootyUI.preserveFocusOnRemoval === 'function') {
+                        FootyUI.preserveFocusOnRemoval(btn, () => {
+                            renderClueCards();
+                        }, {
+                            container: '#clue-cards-section',
+                            itemSelector: '.reveal-matches-btn',
+                            fallbackSelectors: ['#guess-input']
+                        });
+                    } else {
+                        renderClueCards();
+                    }
                     saveCurrentProgress();
                     FootyUI.trackHint({
                         step: idx + 1,
@@ -1221,14 +1253,23 @@
 
                 if (isUnlocked) {
                     const isHintRevealed = revealedMatchHints.has(idx) || gameOver;
+                    const revealBtnText = (typeof FootyI18n !== 'undefined' && FootyI18n.t)
+                        ? FootyI18n.t('reveal_matches_btn')
+                        : 'Reveal Matches';
+                    const rawRevealAria = (typeof FootyI18n !== 'undefined' && FootyI18n.t)
+                        ? FootyI18n.t('reveal_matches_aria', { name: step.teammate_name || '', num: idx + 1 })
+                        : `Reveal Matches for ${step.teammate_name || ''} (Clue #${idx + 1})`;
+                    const escapedRevealAria = (typeof FootyI18n !== 'undefined' && FootyI18n.escapeAttr)
+                        ? FootyI18n.escapeAttr(rawRevealAria)
+                        : String(rawRevealAria).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
                     const matchesDisplay = isHintRevealed
                         ? `<div class="inline-flex flex-col items-center px-3.5 py-1.5 bg-accent/15 border border-accent/40 rounded-xl shadow-lg animate-fadeIn">
                                <span class="font-headline text-2xl text-accent leading-none">${step.appearances_together}</span>
                                <span class="text-[9px] font-mono text-accent uppercase font-bold tracking-tight">Matches</span>
                            </div>`
-                        : `<button type="button" class="reveal-matches-btn px-3 py-2 bg-white/5 hover:bg-accent/15 border border-white/10 hover:border-accent/50 rounded-xl text-xs font-mono text-on-surface hover:text-accent flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer shadow-sm" data-step-idx="${idx}" title="Reveal matches together">
+                        : `<button type="button" class="reveal-matches-btn px-3 py-2 bg-white/5 hover:bg-accent/15 border border-white/10 hover:border-accent/50 rounded-xl text-xs font-mono text-on-surface hover:text-accent flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer shadow-sm" data-step-idx="${idx}" title="Reveal matches together" aria-label="${escapedRevealAria}">
                                <span class="material-symbols-outlined text-sm text-accent" aria-hidden="true">lightbulb</span>
-                               <span class="font-bold">Reveal Matches</span>
+                               <span class="font-bold">${revealBtnText}</span>
                            </button>`;
 
                     card.innerHTML = `

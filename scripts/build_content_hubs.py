@@ -1631,6 +1631,14 @@ def esc_attr(value):
     return html_lib.escape(str(value), quote=True)
 
 
+def render_scrollable_table_wrapper(table_html, heading_id):
+    return (
+        f'            <div class="overflow-x-auto fa-scroll-region" tabindex="0" role="region" aria-labelledby="{esc_attr(heading_id)}">\n'
+        f"{table_html}\n"
+        f"            </div>"
+    )
+
+
 def format_eur(amount):
     val = float(amount)
     if val >= 1_000_000:
@@ -2438,13 +2446,7 @@ def render_league_hub(cfg, records, lang):
         th_clubs_cov = "Clubes" if is_es else "Clubs"
         th_tiers = "Niveles de Dificultad" if is_es else "Difficulty Tiers"
 
-        data_sections_html = f"""        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
-                <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{esc(intl_transfers_h2)}</h2>
-                <span class="font-mono text-xs text-[#00f0ff] uppercase tracking-wider">{esc(intl_transfers_pill)}</span>
-            </div>
-            <div class="overflow-x-auto">
-                <table class="w-full text-left border-collapse">
+        champ_transfers_table_html = f"""                <table class="w-full text-left border-collapse">
                     <thead>
                         <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
                             <th scope="col" class="py-3 pr-4">{th_nation}</th>
@@ -2457,18 +2459,9 @@ def render_league_hub(cfg, records, lang):
                     <tbody class="divide-y divide-white/5 text-sm">
 {chr(10).join(champ_rows_html)}
                     </tbody>
-                </table>
-            </div>
-            <p class="font-mono text-xs text-on-surface-variant/80 border-t border-white/5 pt-4">{esc(intl_transfers_note)}</p>
-        </section>
+                </table>"""
 
-        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
-                <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{esc(passport_h2)}</h2>
-                <span class="font-mono text-xs text-accent uppercase tracking-wider">{esc(passport_pill)}</span>
-            </div>
-            <div class="overflow-x-auto">
-                <table class="w-full text-left border-collapse">
+        passport_table_html = f"""                <table class="w-full text-left border-collapse">
                     <thead>
                         <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
                             <th scope="col" class="py-3 pr-4">{th_nation}</th>
@@ -2480,8 +2473,23 @@ def render_league_hub(cfg, records, lang):
                     <tbody class="divide-y divide-white/5 text-sm">
 {chr(10).join(passport_rows_html)}
                     </tbody>
-                </table>
+                </table>"""
+
+        data_sections_html = f"""        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
+                <h2 id="world-cup-champion-transfers-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{esc(intl_transfers_h2)}</h2>
+                <span class="font-mono text-xs text-[#00f0ff] uppercase tracking-wider">{esc(intl_transfers_pill)}</span>
             </div>
+{render_scrollable_table_wrapper(champ_transfers_table_html, "world-cup-champion-transfers-heading")}
+            <p class="font-mono text-xs text-on-surface-variant/80 border-t border-white/5 pt-4">{esc(intl_transfers_note)}</p>
+        </section>
+
+        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
+                <h2 id="world-cup-passport-coverage-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{esc(passport_h2)}</h2>
+                <span class="font-mono text-xs text-accent uppercase tracking-wider">{esc(passport_pill)}</span>
+            </div>
+{render_scrollable_table_wrapper(passport_table_html, "world-cup-passport-coverage-heading")}
             <p class="font-mono text-xs text-on-surface-variant/80 border-t border-white/5 pt-4">{esc(passport_note)}</p>
         </section>"""
     else:
@@ -2562,13 +2570,7 @@ def render_league_hub(cfg, records, lang):
         th_year = "Año" if is_es else "Year"
         th_fee = "Coste" if is_es else "Fee"
 
-        data_sections_html = f"""        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
-                <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{esc(records_h2)}</h2>
-                <span class="font-mono text-xs text-accent uppercase tracking-wider">{esc(archive_pill)}</span>
-            </div>
-            <div class="overflow-x-auto">
-                <table class="w-full text-left border-collapse">
+        records_table_html = f"""                <table class="w-full text-left border-collapse">
                     <thead>
                         <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
                             <th scope="col" class="py-3 pr-4">{th_season}</th>
@@ -2580,18 +2582,9 @@ def render_league_hub(cfg, records, lang):
                     <tbody class="divide-y divide-white/5 text-sm">
 {chr(10).join(scorer_rows_html)}
                     </tbody>
-                </table>
-            </div>
-            <p class="font-mono text-xs text-on-surface-variant/80 border-t border-white/5 pt-4">{esc(coverage_note)}</p>
-        </section>
+                </table>"""
 
-        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
-                <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{esc(transfers_h2)}</h2>
-                <span class="font-mono text-xs text-[#00f0ff] uppercase tracking-wider">TRANSFERMARKT LEDGER</span>
-            </div>
-            <div class="overflow-x-auto">
-                <table class="w-full text-left border-collapse">
+        transfers_table_html = f"""                <table class="w-full text-left border-collapse">
                     <thead>
                         <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
                             <th scope="col" class="py-3 pr-4">{th_buyer}</th>
@@ -2604,8 +2597,23 @@ def render_league_hub(cfg, records, lang):
                     <tbody class="divide-y divide-white/5 text-sm">
 {chr(10).join(transfer_rows_html)}
                     </tbody>
-                </table>
+                </table>"""
+
+        data_sections_html = f"""        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
+                <h2 id="league-records-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{esc(records_h2)}</h2>
+                <span class="font-mono text-xs text-accent uppercase tracking-wider">{esc(archive_pill)}</span>
             </div>
+{render_scrollable_table_wrapper(records_table_html, "league-records-heading")}
+            <p class="font-mono text-xs text-on-surface-variant/80 border-t border-white/5 pt-4">{esc(coverage_note)}</p>
+        </section>
+
+        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
+                <h2 id="league-transfers-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{esc(transfers_h2)}</h2>
+                <span class="font-mono text-xs text-[#00f0ff] uppercase tracking-wider">TRANSFERMARKT LEDGER</span>
+            </div>
+{render_scrollable_table_wrapper(transfers_table_html, "league-transfers-heading")}
         </section>{linem_section_html}"""
 
     editorial_blocks = cfg["editorial_es"] if is_es else cfg["editorial_en"]

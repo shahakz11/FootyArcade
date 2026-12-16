@@ -7,6 +7,7 @@
 
 /* ── Layout tokens & root scroll padding (WCAG 2.2 SC 2.4.11 / C43) ── */
 :root {
+    color-scheme: dark;
     --fa-header-height: 64px;
     --fa-consent-height: 0px;
     --fa-scroll-padding-top: calc(var(--fa-header-height) + 16px);
@@ -25,6 +26,13 @@ html {
 
 body.fa-consent-open {
     padding-bottom: calc(var(--fa-consent-height, 0px) + env(safe-area-inset-bottom, 0px) + 16px);
+}
+
+/* ── Shared two-color keyboard focus ring (WCAG 2.2 SC 2.4.7 / 1.4.11 / 2.4.13, G195, C40) ── */
+:where(a, button, summary, input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible {
+    outline: 2px solid rgb(var(--fa-accent-rgb, 57, 255, 20));
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px #0b0d0e;
 }
 
 /* ── Background turf dot-grid ─────────────────────────────── */
@@ -82,6 +90,24 @@ body.fa-consent-open {
 }
 
 /* ── Autocomplete dropdown rows ──────────────────────────── */
+.fa-dropdown-shell {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+.fa-dropdown-shell.hidden,
+.fa-dropdown-listbox.hidden,
+.fa-dropdown-feedback.hidden {
+    display: none;
+}
+.fa-dropdown-listbox {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+}
+.fa-dropdown-feedback {
+    flex-shrink: 0;
+}
 .fa-dropdown-row {
     padding: 12px 16px 12px 12px;
     cursor: pointer;
@@ -395,7 +421,7 @@ body.fa-consent-open {
     background: rgba(30, 41, 59, 0.4);
     backdrop-filter: blur(20px);
     border: 1px solid rgba(255, 255, 255, 0.05);
-    transition: all 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: background-color 0.35s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.35s cubic-bezier(0.4, 0, 0.2, 1), color 0.35s cubic-bezier(0.4, 0, 0.2, 1), transform 0.35s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.35s cubic-bezier(0.4, 0, 0.2, 1);
 }
 .glass-card:hover {
     border-color: #39ff14;
@@ -968,7 +994,7 @@ textarea.fa-feedback-input:focus-visible,
     padding: 5px 10px;
     border-radius: 8px;
     cursor: pointer;
-    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: background-color 0.2s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.2s cubic-bezier(0.4, 0, 0.2, 1), color 0.2s cubic-bezier(0.4, 0, 0.2, 1), transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1);
     box-shadow: 0 0 12px rgba(57, 255, 20, 0.15);
 }
 .fa-var-btn:hover {
@@ -1308,7 +1334,7 @@ textarea.fa-feedback-input:focus-visible,
     border-radius: 10px;
     border: none;
     cursor: pointer;
-    transition: all 0.15s ease;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
     box-shadow: 0 0 15px rgba(57, 255, 20, 0.35);
     display: inline-flex;
     align-items: center;
@@ -1455,7 +1481,7 @@ textarea.fa-feedback-input:focus-visible,
     gap: 12px;
     text-decoration: none;
     color: #e5e2e1;
-    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: background-color 0.2s cubic-bezier(0.4, 0, 0.2, 1), border-color 0.2s cubic-bezier(0.4, 0, 0.2, 1), color 0.2s cubic-bezier(0.4, 0, 0.2, 1), transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.2s cubic-bezier(0.4, 0, 0.2, 1);
     position: relative;
     box-sizing: border-box;
 }
@@ -1843,6 +1869,13 @@ footer {
 }
 
 @media (forced-colors: active) {
+    :where(a, button, summary, input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible {
+        outline: 2px solid CanvasText;
+        outline: 2px solid Highlight;
+        outline-offset: 2px;
+        box-shadow: none;
+    }
+
     input#guess-input {
         border-color: CanvasText;
     }
@@ -2073,6 +2106,22 @@ footer {
 
 .fa-faq-item summary::-webkit-details-marker {
     display: none;
+}
+
+/* ── Shared Scrollable Table Region Focus Indicator (WCAG 2.2 SC 2.1.1 / SC 2.4.7 / G195 / C40) ── */
+.fa-scroll-region:focus-visible {
+    outline: 2px solid rgb(var(--fa-accent-rgb, 0, 240, 255));
+    outline-offset: 2px;
+    border-radius: 6px;
+    box-shadow: 0 0 0 2px #0b0d0e;
+}
+
+@media (forced-colors: active) {
+    .fa-scroll-region:focus-visible {
+        outline: 2px solid Highlight;
+        outline-offset: 2px;
+        box-shadow: none;
+    }
 }
 
 

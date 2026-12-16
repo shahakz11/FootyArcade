@@ -241,7 +241,7 @@
             <span class="text-white/20 text-[10px] select-none">|</span>
             <a href="/es/games/teammates.html" onclick="if(typeof FootyI18n!=='undefined')FootyI18n.setLang('es')"
                 class="px-2 py-0.5 rounded transition-all text-on-surface-variant hover:text-white"
-                title="Cambiar a Español">ES</a>
+                title="Cambiar a Español" lang="es">ES</a>
         </div>
         <div class="flex items-center gap-2 text-on-surface-variant">
             <button id="how-to-play-btn"
@@ -409,7 +409,7 @@
                     <span id="hint-btn-label">Hint: Shared Clubs</span>
                 </button>
 
-                <div id="hint-panel"
+                <div id="hint-panel" tabindex="-1"
                     class="hidden w-full bg-background/70 border border-accent/25 rounded-xl p-3.5 text-center space-y-2 animate-fadeIn">
                     <div class="text-[10px] font-mono uppercase tracking-widest text-accent font-bold">
                         <span id="hint-shared-clubs-title">Shared Club(s)</span>
@@ -1256,7 +1256,17 @@
             const teammate = activeGameData.teammates[currentRoundIdx];
             if (!teammate) return;
             currentRoundHintRevealed = true;
-            renderState();
+            const hintBtn = document.getElementById('hint-btn');
+            if (typeof FootyUI !== 'undefined' && typeof FootyUI.preserveFocusOnRemoval === 'function') {
+                FootyUI.preserveFocusOnRemoval(hintBtn, () => {
+                    renderState();
+                }, {
+                    preferredTarget: '#hint-panel',
+                    fallbackSelectors: ['#guess-input']
+                });
+            } else {
+                renderState();
+            }
             saveCurrentProgress();
             FootyUI.trackHint({
                 hintType: 'shared_clubs',

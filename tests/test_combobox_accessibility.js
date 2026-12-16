@@ -189,10 +189,20 @@ async function runTests() {
     assert.strictEqual(input.getAttribute('role'), 'combobox');
     assert.strictEqual(input.getAttribute('aria-autocomplete'), 'list');
     assert.strictEqual(input.getAttribute('aria-expanded'), 'false');
-    assert.strictEqual(input.getAttribute('aria-controls'), 'autocomplete-list');
+    assert.strictEqual(input.getAttribute('aria-controls'), 'autocomplete-list-listbox');
     assert.strictEqual(input.getAttribute('aria-label'), null, 'Should not set aria-label when <label for> exists');
-    assert.strictEqual(list.getAttribute('role'), 'listbox');
-    assert.strictEqual(list.getAttribute('aria-label'), 'Matching players');
+    assert.strictEqual(list.getAttribute('role'), null, 'Popup shell #autocomplete-list must not have role="listbox"');
+
+    const listbox = document.getElementById('autocomplete-list-listbox');
+    const feedback = document.getElementById('autocomplete-list-feedback');
+    assert(listbox, 'Inner listbox container #autocomplete-list-listbox must be created');
+    assert(feedback, 'Sibling feedback container #autocomplete-list-feedback must be created');
+    assert.strictEqual(listbox.parentNode, list, 'Inner listbox must be a direct child of #autocomplete-list');
+    assert.strictEqual(feedback.parentNode, list, 'Sibling feedback must be a direct child of #autocomplete-list');
+    assert.strictEqual(listbox.getAttribute('role'), 'listbox');
+    assert.strictEqual(listbox.getAttribute('aria-label'), 'Matching players');
+    assert.strictEqual(feedback.classList.contains('fa-dropdown-feedback'), true);
+    assert.strictEqual(feedback.classList.contains('hidden'), true);
 
     const statusEl = document.getElementById('autocomplete-list-status');
     assert(statusEl, 'Status live region must be created');
@@ -206,10 +216,12 @@ async function runTests() {
     input._dispatch('input');
     await new Promise(r => setTimeout(r, 110));
 
-    assert.strictEqual(list.classList.contains('hidden'), false, 'List should open on matches');
+    assert.strictEqual(list.classList.contains('hidden'), false, 'List shell should open on matches');
+    assert.strictEqual(listbox.classList.contains('hidden'), false, 'Inner listbox should be visible on matches');
+    assert.strictEqual(feedback.classList.contains('hidden'), true, 'Feedback container should remain hidden on online matches');
     assert.strictEqual(input.getAttribute('aria-expanded'), 'true');
-    assert.strictEqual(list.children.length, 3);
-    list.children.forEach((row, idx) => {
+    assert.strictEqual(listbox.children.length, 3);
+    listbox.children.forEach((row, idx) => {
         assert.strictEqual(row.id, `autocomplete-list-row-${idx}`);
         assert.strictEqual(row.getAttribute('role'), 'option');
         assert.strictEqual(row.getAttribute('aria-selected'), 'false');
@@ -222,23 +234,25 @@ async function runTests() {
     // ArrowDown -> row 0
     input._dispatch('keydown', { key: 'ArrowDown', preventDefault: () => {} });
     assert.strictEqual(input.getAttribute('aria-activedescendant'), 'autocomplete-list-row-0');
-    assert.strictEqual(list.children[0].getAttribute('aria-selected'), 'true');
-    assert.strictEqual(list.children[1].getAttribute('aria-selected'), 'false');
+    assert.strictEqual(listbox.children[0].getAttribute('aria-selected'), 'true');
+    assert.strictEqual(listbox.children[1].getAttribute('aria-selected'), 'false');
 
     // ArrowDown -> row 1
     input._dispatch('keydown', { key: 'ArrowDown', preventDefault: () => {} });
     assert.strictEqual(input.getAttribute('aria-activedescendant'), 'autocomplete-list-row-1');
-    assert.strictEqual(list.children[0].getAttribute('aria-selected'), 'false');
-    assert.strictEqual(list.children[1].getAttribute('aria-selected'), 'true');
+    assert.strictEqual(listbox.children[0].getAttribute('aria-selected'), 'false');
+    assert.strictEqual(listbox.children[1].getAttribute('aria-selected'), 'true');
 
     // ArrowUp -> back to row 0
     input._dispatch('keydown', { key: 'ArrowUp', preventDefault: () => {} });
     assert.strictEqual(input.getAttribute('aria-activedescendant'), 'autocomplete-list-row-0');
-    assert.strictEqual(list.children[0].getAttribute('aria-selected'), 'true');
+    assert.strictEqual(listbox.children[0].getAttribute('aria-selected'), 'true');
 
-    // Escape closes list and clears aria-activedescendant
+    // Escape closes list, inner listbox, and feedback, and clears aria-activedescendant
     input._dispatch('keydown', { key: 'Escape', preventDefault: () => {} });
     assert.strictEqual(list.classList.contains('hidden'), true);
+    assert.strictEqual(listbox.classList.contains('hidden'), true);
+    assert.strictEqual(feedback.classList.contains('hidden'), true);
     assert.strictEqual(input.getAttribute('aria-expanded'), 'false');
     assert.strictEqual(input.getAttribute('aria-activedescendant'), null);
 
@@ -288,7 +302,9 @@ async function runTests() {
         labelFn: c => c.name
     });
     assert.strictEqual(legacyInput.getAttribute('aria-label'), 'Type club name', 'ARIA14 fallback should populate aria-label from placeholder');
-    assert.strictEqual(legacyList.getAttribute('aria-label'), 'Clubes coincidentes', 'Listbox aria-label should be localized in Spanish');
+    const legacyListbox = document.getElementById('legacy-club-list-listbox');
+    assert(legacyListbox, 'Legacy club inner listbox must be created');
+    assert.strictEqual(legacyListbox.getAttribute('aria-label'), 'Clubes coincidentes', 'Listbox aria-label should be localized in Spanish');
     global.FootyI18n.setLang('en');
     console.log('✓ Test 2 passed: ARIA14 fallback and Spanish i18n localization');
 
@@ -372,15 +388,37 @@ async function runTests() {
         labelFn: p => p.Name
     });
 
+    const errListbox = document.getElementById('offline-list-listbox');
+    const errFeedback = document.getElementById('offline-list-feedback');
+    assert(errListbox && errListbox.getAttribute('role') === 'listbox', 'Offline dropdown must create inner role="listbox"');
+    assert(errFeedback && errFeedback.classList.contains('fa-dropdown-feedback'), 'Offline dropdown must create sibling feedback container');
+    assert.strictEqual(errInput.getAttribute('aria-controls'), 'offline-list-listbox');
+    assert.strictEqual(errList.getAttribute('role'), null, 'Offline popup shell must not have role="listbox"');
+
+    // Helper: every direct child of [role="listbox"] must have role="option"
+    const assertListboxOnlyOptions = (lb, label) => {
+        lb.children.forEach((child, idx) => {
+            assert.strictEqual(
+                child.getAttribute('role'),
+                'option',
+                `${label}: child #${idx} of [role="listbox"] must have role="option", got "${child.getAttribute('role')}"`
+            );
+        });
+    };
+
     errInput.value = 'Bellingham';
     errInput._dispatch('input');
     await new Promise(r => setTimeout(r, 80));
 
     assert.strictEqual(errDropdown.hasFetchError(), true, 'Offline dropdown must report hasFetchError() === true');
-    assert.strictEqual(errList.classList.contains('hidden'), false, 'Offline dropdown must stay open');
-    assert.strictEqual(errInput.getAttribute('aria-expanded'), 'true', 'aria-expanded must be true when showing inline error');
-    const errRow = errList.children.find(c => c.getAttribute('data-fa-dropdown-error') === 'empty');
-    assert(errRow, 'Offline dropdown must render inline error container');
+    assert.strictEqual(errList.classList.contains('hidden'), false, 'Offline dropdown shell must stay open');
+    assert.strictEqual(errListbox.classList.contains('hidden'), true, 'Inner listbox must remain hidden on empty offline error');
+    assert.strictEqual(errListbox.children.length, 0, 'Inner listbox must remain empty on empty offline error');
+    assertListboxOnlyOptions(errListbox, 'empty-offline');
+    assert.strictEqual(errFeedback.classList.contains('hidden'), false, 'Sibling feedback container must be visible on empty offline error');
+    assert.strictEqual(errInput.getAttribute('aria-expanded'), 'false', 'aria-expanded must be false when only empty inline error is shown');
+    const errRow = errFeedback.children.find(c => c.getAttribute('data-fa-dropdown-error') === 'empty');
+    assert(errRow, 'Offline dropdown must render inline error container inside sibling feedback');
     const retryBtn = errRow.children.find(c => c.tagName === 'BUTTON');
     assert(retryBtn && retryBtn.getAttribute('type') === 'button', 'Retry control must be a native <button type="button">');
 
@@ -393,12 +431,48 @@ async function runTests() {
     errInput._dispatch('keydown', { key: 'Tab', preventDefault: () => {} });
     assert.strictEqual(errList.classList.contains('hidden'), false, 'Tab must keep error dropdown open so Retry button is focusable');
 
-    // Escape on Retry button closes list and returns focus to input
+    // Escape on Retry button closes list, hides both children, and returns focus to input
     errInput.focused = false;
     retryBtn._dispatch('keydown', { key: 'Escape', preventDefault: () => {} });
     assert.strictEqual(errList.classList.contains('hidden'), true, 'Escape on Retry button must close dropdown');
+    assert.strictEqual(errListbox.classList.contains('hidden'), true, 'Escape must hide inner listbox');
+    assert.strictEqual(errFeedback.classList.contains('hidden'), true, 'Escape must hide sibling feedback container');
     assert.strictEqual(errInput.getAttribute('aria-expanded'), 'false', 'aria-expanded must become false after Escape');
     assert.strictEqual(errInput.focused, true, 'Escape on Retry button must return focus to input');
+
+    // Delayed loading state renders role="status" inside sibling feedback, keeping listbox hidden and aria-expanded="false"
+    let resolveSlowFetch;
+    global.fetch = () => new Promise((_, reject) => { resolveSlowFetch = () => reject(new Error('Slow network failed')); });
+    FootyUI.FootyCatalog.clearCache();
+    errInput.value = 'Pedri';
+    errInput._dispatch('input');
+    await new Promise(r => setTimeout(r, 175));
+    assert.strictEqual(errList.classList.contains('hidden'), false, 'Popup shell must open for loading indicator');
+    assert.strictEqual(errListbox.classList.contains('hidden'), true, 'Inner listbox must remain hidden during loading');
+    assert.strictEqual(errListbox.children.length, 0, 'Inner listbox must contain zero children during loading');
+    assertListboxOnlyOptions(errListbox, 'loading');
+    assert.strictEqual(errFeedback.classList.contains('hidden'), false, 'Sibling feedback must be visible during loading');
+    const loadingRow = errFeedback.children.find(c => c.classList.contains('fa-dropdown-loading'));
+    assert(loadingRow && loadingRow.getAttribute('role') === 'status', 'Loading indicator with role="status" must render inside sibling feedback');
+    assert.strictEqual(errInput.getAttribute('aria-expanded'), 'false', 'aria-expanded must remain false during loading');
+    resolveSlowFetch();
+    await new Promise(r => setTimeout(r, 50));
+
+    // Partial offline state with cached local data: options in listbox, compact Retry footer in sibling feedback
+    global.fetch = async () => { throw new Error('Network down'); };
+    FootyUI.FootyCatalog.clearCache();
+    errDropdown.setData([{ Name: 'Toni Kroos', Nationality: 'Germany', Position: 'Midfield', MarketValue: 80000000 }]);
+    errInput.value = 'Kroos';
+    errInput._dispatch('input');
+    await new Promise(r => setTimeout(r, 80));
+    assert.strictEqual(errList.classList.contains('hidden'), false, 'Partial offline popup shell must open');
+    assert.strictEqual(errListbox.classList.contains('hidden'), false, 'Inner listbox must be visible for partial offline matches');
+    assert.strictEqual(errListbox.children.length, 1, 'Inner listbox must contain only matching options');
+    assertListboxOnlyOptions(errListbox, 'partial-offline');
+    assert.strictEqual(errFeedback.classList.contains('hidden'), false, 'Sibling feedback must be visible for partial offline footer');
+    assert(errFeedback.children.some(c => c.getAttribute('data-fa-dropdown-error') === 'partial'), 'Sibling feedback must contain partial offline footer');
+    assert.strictEqual(errInput.getAttribute('aria-expanded'), 'true', 'aria-expanded must be true when partial offline options are visible');
+    errDropdown.setData([]);
 
     // Spanish localization of error announcement
     global.FootyI18n.setLang('es');
@@ -409,7 +483,7 @@ async function runTests() {
     assert.strictEqual(offlineStatus.textContent, 'No se pudo cargar la lista de jugadores. Comprueba tu conexión.');
     global.FootyI18n.setLang('en');
     global.fetch = prevFetch;
-    console.log('✓ Test 6 passed: Offline dropdown error ARIA announcements, Spanish localization, and keyboard navigation');
+    console.log('✓ Test 6 passed: Offline dropdown error ARIA announcements, loading/partial-offline split, Spanish localization, and keyboard navigation');
 
     console.log('\n✅ All combobox accessibility tests PASSED!');
 }

@@ -190,24 +190,33 @@ async function runTests() {
     assert(Array.isArray(FootyUI.FootyCatalog.getCachedForQuery('players', 'qqtest')), '404 empty shard may be cached as empty');
     console.log('✓ Test 7 passed: loadShardResult distinguishes network errors from 404 empty shards without caching failures');
 
-    // 8. Offline uncached search keeps dropdown open with inline error row, Retry button, and no zero-match announcement
+    // 8. Offline uncached search keeps dropdown open with inline error row in sibling feedback, Retry button, and no zero-match announcement
+    const pListbox = document.getElementById('p-list-listbox');
+    const pFeedback = document.getElementById('p-list-feedback');
+    assert.strictEqual(pList.getAttribute('role'), null, 'Popup shell #p-list must not have role="listbox"');
+    assert.strictEqual(pListbox.getAttribute('role'), 'listbox', 'Inner #p-list-listbox must have role="listbox"');
+    assert.strictEqual(pInput.getAttribute('aria-controls'), 'p-list-listbox', 'aria-controls must target #p-list-listbox');
+
     FootyUI.FootyCatalog.clearCache();
     offlineMode = true;
     pInput.value = 'Zidane';
     pInput.dispatchEvent({ type: 'input' });
     await new Promise(r => setTimeout(r, 80));
     assert.strictEqual(playerDropdown.hasFetchError(), true, 'hasFetchError() must be true after failed shard fetch');
-    assert.strictEqual(pList.classList.contains('hidden'), false, 'Dropdown must stay open on failed shard fetch');
-    assert.strictEqual(pInput.getAttribute('aria-expanded'), 'true', 'aria-expanded must remain true on failed shard fetch');
-    const errRow = pList.children.find(c => c.getAttribute('data-fa-dropdown-error') === 'empty');
-    assert(errRow, 'Dropdown must render inline error row when fetch fails with zero matches');
+    assert.strictEqual(pList.classList.contains('hidden'), false, 'Dropdown shell must stay open on failed shard fetch');
+    assert.strictEqual(pListbox.classList.contains('hidden'), true, 'Inner listbox must remain hidden on empty failed shard fetch');
+    assert.strictEqual(pListbox.children.length, 0, 'Inner listbox must have zero children on empty failed shard fetch');
+    assert.strictEqual(pFeedback.classList.contains('hidden'), false, 'Sibling feedback must be visible on failed shard fetch');
+    assert.strictEqual(pInput.getAttribute('aria-expanded'), 'false', 'aria-expanded must be false when only inline error feedback is visible');
+    const errRow = pFeedback.children.find(c => c.getAttribute('data-fa-dropdown-error') === 'empty');
+    assert(errRow, 'Dropdown must render inline error row inside sibling feedback when fetch fails with zero matches');
     const retryBtn = errRow.children.find(c => c.tagName === 'BUTTON');
     assert(retryBtn, 'Inline error row must include a Retry button');
     await new Promise(r => setTimeout(r, 270));
     const pStatusEl = document.getElementById('p-list-status');
     assert(pStatusEl && /Could not load player list/i.test(pStatusEl.textContent), `Status live region should announce connection error, got "${pStatusEl && pStatusEl.textContent}"`);
     assert(!/No matching players found/i.test(pStatusEl.textContent), 'Status live region must never announce zero matches on fetch error');
-    console.log('✓ Test 8 passed: Failed shard fetch keeps dropdown open with inline error row, Retry button, and connection status announcement');
+    console.log('✓ Test 8 passed: Failed shard fetch keeps dropdown open with inline error row in sibling feedback, Retry button, and connection status announcement');
 
     // 9. Clicking Retry after restoring network loads shard and populates matches without clearing input
     offlineMode = false;
@@ -217,10 +226,14 @@ async function runTests() {
     assert.strictEqual(playerDropdown.hasFetchError(), false, 'hasFetchError() must clear after Retry succeeds');
     const zidaneItems = playerDropdown.getCurrentItems();
     assert(zidaneItems.length > 0 && zidaneItems.some(p => /Zidane/i.test(p.Name)), 'Retry must load shard and populate matching options');
-    assert(!pList.children.some(c => c.getAttribute('data-fa-dropdown-error')), 'Error row must disappear after Retry succeeds');
+    assert.strictEqual(pInput.getAttribute('aria-expanded'), 'true', 'aria-expanded must become true when Retry populates options');
+    assert.strictEqual(pListbox.classList.contains('hidden'), false, 'Inner listbox must be visible after Retry succeeds');
+    assert(pListbox.children.length > 0 && pListbox.children.every(c => c.getAttribute('role') === 'option'), 'Inner listbox must contain only role="option" children after Retry');
+    assert.strictEqual(pFeedback.classList.contains('hidden'), true, 'Sibling feedback must hide after Retry succeeds');
+    assert(!pFeedback.children.some(c => c.getAttribute('data-fa-dropdown-error')), 'Error row must disappear after Retry succeeds');
     console.log('✓ Test 9 passed: Retry recovers from failed fetch without clearing input');
 
-    // 10. Partial offline results render cached/local matches plus compact offline footer with Retry button
+    // 10. Partial offline results render cached/local matches in listbox plus compact offline footer in sibling feedback
     FootyUI.FootyCatalog.clearCache();
     offlineMode = true;
     pInput.value = 'Custom Offline';
@@ -228,10 +241,15 @@ async function runTests() {
     await new Promise(r => setTimeout(r, 80));
     assert.strictEqual(playerDropdown.hasFetchError(), true, 'Partial offline search must still flag hasFetchError()');
     assert.strictEqual(playerDropdown.getCurrentItems().length, 1, 'Partial offline search must still render local match');
-    const partialFooter = pList.children.find(c => c.getAttribute('data-fa-dropdown-error') === 'partial');
-    assert(partialFooter, 'Partial offline search must append compact offline footer');
+    assert.strictEqual(pInput.getAttribute('aria-expanded'), 'true', 'aria-expanded must be true for partial offline matches');
+    assert.strictEqual(pListbox.classList.contains('hidden'), false, 'Inner listbox must be visible for partial offline matches');
+    assert.strictEqual(pListbox.children.length, 1, 'Inner listbox must contain only the matching option row');
+    assert(pListbox.children.every(c => c.getAttribute('role') === 'option'), 'Every direct child of [role="listbox"] must have role="option"');
+    assert.strictEqual(pFeedback.classList.contains('hidden'), false, 'Sibling feedback must be visible for partial offline footer');
+    const partialFooter = pFeedback.children.find(c => c.getAttribute('data-fa-dropdown-error') === 'partial');
+    assert(partialFooter, 'Partial offline search must append compact offline footer inside sibling feedback');
     assert(partialFooter.children.some(c => c.tagName === 'BUTTON'), 'Partial offline footer must include Retry button');
-    console.log('✓ Test 10 passed: Partial offline results include compact footer with Retry button');
+    console.log('✓ Test 10 passed: Partial offline results split options into listbox and compact footer into sibling feedback');
 
     // 11. resolveMatch sets hasFetchError() on offline failure and clears it on subsequent online invalid guess
     FootyUI.FootyCatalog.clearCache();

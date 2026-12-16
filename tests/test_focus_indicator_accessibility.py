@@ -1,0 +1,364 @@
+"""
+tests/test_focus_indicator_accessibility.py — WCAG 2.2 SC 2.4.7 / 1.4.11 / 2.4.13
+==================================================================================
+Validates:
+1. :root in games/footy-ui.css declares `color-scheme: dark`.
+2. Shared zero-specificity-wrapped `:where(...):focus-visible` two-color ring
+   (2px solid accent outline, 2px offset, #0b0d0e inner halo) without `outline: none` / `0`.
+3. Element-qualified input focus rules (`input#guess-input:focus-visible`,
+   `input.fa-feedback-input:focus-visible`) remain intact over Tailwind Play CDN.
+4. Focusable shared classes (`.glass-card`, `.fa-var-btn`, `.fa-pwa-btn-install`,
+   `.fa-suggestion-card`) do not use `transition: all`.
+5. `@media (forced-colors: active)` preserves a visible 2px focus outline.
+6. Headless Chromium Playwright keyboard-focus contrast audit reports 0 failures
+   (< 3:1 contrast) across index.html, games/top_transfers.html,
+   es/games/top_transfers.html, games/teammates.html, contact.html,
+   trivia/index.html, and about.html.
+"""
+
+import http.server
+import os
+import re
+import socketserver
+import threading
+import unittest
+
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FOOTY_UI_CSS = os.path.join(PROJECT_ROOT, "games", "footy-ui.css")
+
+AUDITED_ROUTES = [
+    "/index.html",
+    "/games/top_transfers.html",
+    "/es/games/top_transfers.html",
+    "/games/teammates.html",
+    "/contact.html",
+    "/trivia/index.html",
+    "/about.html",
+]
+
+
+def parse_css_rgba(color_str):
+    nums = [float(x) for x in re.findall(r"[\d.]+", color_str)]
+    if len(nums) == 3:
+        return (nums[0], nums[1], nums[2], 1.0)
+    if len(nums) >= 4:
+        return (nums[0], nums[1], nums[2], nums[3])
+    return (0.0, 0.0, 0.0, 1.0)
+
+
+def composite(fg_rgba, bg_rgb):
+    r, g, b, a = fg_rgba
+    br, bg, bb = bg_rgb
+    return (
+        round(r * a + br * (1.0 - a)),
+        round(g * a + bg * (1.0 - a)),
+        round(b * a + bb * (1.0 - a)),
+    )
+
+
+def relative_luminance(rgb):
+    def channel(c):
+        s = c / 255.0
+        return s / 12.92 if s <= 0.03928 else ((s + 0.055) / 1.055) ** 2.4
+
+    r, g, b = rgb
+    return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
+
+
+def contrast_ratio(rgb1, rgb2):
+    l1 = relative_luminance(rgb1)
+    l2 = relative_luminance(rgb2)
+    lighter, darker = max(l1, l2), min(l1, l2)
+    return (lighter + 0.05) / (darker + 0.05)
+
+
+class TestFocusIndicatorAccessibility(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        with open(FOOTY_UI_CSS, "r", encoding="utf-8") as f:
+            cls.css = f.read()
+
+    def test_root_declares_dark_color_scheme(self):
+        match = re.search(r":root\s*\{([^}]+)\}", self.css)
+        self.assertIsNotNone(match, ":root block must exist in games/footy-ui.css")
+        self.assertRegex(
+            match.group(1),
+            r"color-scheme\s*:\s*dark\s*;",
+            ":root must declare `color-scheme: dark;`",
+        )
+
+    def test_shared_focus_visible_two_color_ring_and_guardrails(self):
+        rule_match = re.search(
+            r":where\(\s*a\s*,\s*button\s*,\s*summary\s*,\s*input\s*,\s*select\s*,\s*textarea\s*,\s*\[tabindex\]:not\(\[tabindex=\"-1\"\]\)\s*\):focus-visible\s*\{([^}]+)\}",
+            self.css,
+        )
+        self.assertIsNotNone(
+            rule_match,
+            "Shared :where(a, button, summary, input, select, textarea, [tabindex]:not([tabindex=\"-1\"])):focus-visible rule must exist",
+        )
+        body = rule_match.group(1)
+        self.assertIn(
+            "outline: 2px solid rgb(var(--fa-accent-rgb, 57, 255, 20));",
+            body,
+            "Shared :focus-visible rule must set 2px solid accent outline",
+        )
+        self.assertRegex(
+            body,
+            r"outline-offset\s*:\s*2px\s*;",
+            "Shared :focus-visible rule must set outline-offset: 2px",
+        )
+        self.assertRegex(
+            body,
+            r"box-shadow\s*:\s*0\s+0\s+0\s+2px\s+#0b0d0e\s*;",
+            "Shared :focus-visible rule must set dark #0b0d0e inner separation halo",
+        )
+
+        # Guardrail: no :focus-visible block may suppress focus outlines (Failure F78)
+        for m in re.finditer(r"([^{}]+:focus-visible[^{}]*)\{([^}]+)\}", self.css):
+            block = m.group(2)
+            self.assertNotRegex(
+                block,
+                r"outline\s*:\s*(none|0)\b",
+                f"Focus-visible rule {m.group(1).strip()} must not remove outlines (F78)",
+            )
+
+        # Element-qualified form input focus rules must remain preserved over Tailwind Play CDN
+        self.assertIn("input#guess-input:focus-visible", self.css)
+        self.assertIn("input.fa-feedback-input:focus-visible", self.css)
+
+    def test_no_transition_all_on_focusable_shared_classes(self):
+        focusable_classes = [
+            ".glass-card",
+            ".fa-var-btn",
+            ".fa-pwa-btn-install",
+            ".fa-suggestion-card",
+        ]
+        for cls_name in focusable_classes:
+            pattern = re.escape(cls_name) + r"\s*\{([^}]+)\}"
+            match = re.search(pattern, self.css)
+            self.assertIsNotNone(match, f"{cls_name} rule must exist in games/footy-ui.css")
+            self.assertNotRegex(
+                match.group(1),
+                r"transition\s*:\s*all\b",
+                f"{cls_name} must not use `transition: all` (interpolates focus outlines)",
+            )
+
+    def test_forced_colors_preserves_focus_outline(self):
+        match = re.search(r"@media\s*\(forced-colors:\s*active\)\s*\{([\s\S]*?)\n\}", self.css)
+        self.assertIsNotNone(match, "@media (forced-colors: active) block must exist")
+        block = match.group(1)
+        self.assertIn(":focus-visible", block, "forced-colors block must style :focus-visible")
+        self.assertRegex(
+            block,
+            r"outline\s*:\s*2px\s+solid\s+(Highlight|CanvasText)\s*;",
+            "forced-colors :focus-visible rule must preserve a 2px Highlight/CanvasText outline",
+        )
+
+    def test_playwright_keyboard_focus_contrast_audit(self):
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("playwright is not installed in this environment")
+
+        class QuietHandler(http.server.SimpleHTTPRequestHandler):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, directory=PROJECT_ROOT, **kwargs)
+
+            def log_message(self, format, *args):
+                pass
+
+        httpd = socketserver.TCPServer(("127.0.0.1", 0), QuietHandler)
+        port = httpd.server_address[1]
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+
+        failures = []
+        total_audited = 0
+
+        try:
+            with sync_playwright() as p:
+                browser = p.chromium.launch(headless=True)
+                context = browser.new_context(viewport={"width": 1280, "height": 800})
+                context.add_init_script(
+                    "localStorage.setItem('playmaker_cookie_consent', 'granted');"
+                )
+                page = context.new_page()
+
+                for route in AUDITED_ROUTES:
+                    page.goto(f"http://127.0.0.1:{port}{route}", wait_until="domcontentloaded")
+                    page.wait_for_timeout(400)
+
+                    # 1. Verify html computes color-scheme: dark
+                    color_scheme = page.evaluate(
+                        "() => getComputedStyle(document.documentElement).colorScheme"
+                    )
+                    self.assertIn(
+                        "dark",
+                        color_scheme,
+                        f"{route}: expected html color-scheme to include 'dark', got {color_scheme!r}",
+                    )
+
+                    # 2. Enter keyboard modality and audit every visible focusable control
+                    page.keyboard.press("Tab")
+                    controls = page.evaluate(
+                        """() => {
+                            const sel = [
+                                'a[href]',
+                                'button:not([disabled])',
+                                'summary',
+                                'input:not([type="hidden"]):not([disabled])',
+                                'select:not([disabled])',
+                                'textarea:not([disabled])',
+                                '[tabindex]:not([tabindex="-1"])'
+                            ].join(', ');
+                            const nodes = Array.from(document.querySelectorAll(sel));
+                            const results = [];
+                            for (const el of nodes) {
+                                const rect = el.getBoundingClientRect();
+                                const baseStyle = getComputedStyle(el);
+                                if (
+                                    rect.width < 2 ||
+                                    rect.height < 2 ||
+                                    baseStyle.display === 'none' ||
+                                    baseStyle.visibility === 'hidden' ||
+                                    parseFloat(baseStyle.opacity) === 0
+                                ) {
+                                    continue;
+                                }
+                                el.focus({ focusVisible: true });
+                                if (typeof el.getAnimations === 'function') {
+                                    for (const anim of el.getAnimations()) {
+                                        try { anim.finish(); } catch (_) {}
+                                    }
+                                }
+                                const s = getComputedStyle(el);
+                                const ancestors = [];
+                                let cur = el.parentElement;
+                                while (cur) {
+                                    ancestors.push(getComputedStyle(cur).backgroundColor);
+                                    cur = cur.parentElement;
+                                }
+                                results.push({
+                                    tag: el.tagName.toLowerCase(),
+                                    id: el.id || '',
+                                    cls: (typeof el.className === 'string' ? el.className : '').slice(0, 80),
+                                    matchesFocusVisible: el.matches(':focus-visible'),
+                                    outlineStyle: s.outlineStyle,
+                                    outlineWidth: s.outlineWidth,
+                                    outlineColor: s.outlineColor,
+                                    outlineOffset: s.outlineOffset,
+                                    boxShadow: s.boxShadow,
+                                    backgroundColor: s.backgroundColor,
+                                    ancestors,
+                                });
+                            }
+                            return results;
+                        }"""
+                    )
+
+                    self.assertGreater(
+                        len(controls),
+                        0,
+                        f"{route}: expected visible focusable controls",
+                    )
+
+                    for ctrl in controls:
+                        if not ctrl["matchesFocusVisible"]:
+                            continue
+                        total_audited += 1
+                        label = f"{route} <{ctrl['tag']}#{ctrl['id']}> ({ctrl['cls']})"
+
+                        width_px = float(re.findall(r"[\d.]+", ctrl["outlineWidth"] or "0")[0])
+                        if ctrl["outlineStyle"] == "none" or width_px < 1.5:
+                            failures.append(
+                                f"{label}: missing/thin outline ({ctrl['outlineWidth']} {ctrl['outlineStyle']})"
+                            )
+                            continue
+
+                        parent_rgb = (14, 14, 14)  # #0e0e0e canvas fallback
+                        for bg_str in reversed(ctrl["ancestors"]):
+                            rgba = parse_css_rgba(bg_str)
+                            if rgba[3] > 0:
+                                parent_rgb = composite(rgba, parent_rgb)
+
+                        outline_rgb = composite(parse_css_rgba(ctrl["outlineColor"]), parent_rgb)
+                        ratio_vs_parent = contrast_ratio(outline_rgb, parent_rgb)
+                        if ratio_vs_parent < 3.0:
+                            failures.append(
+                                f"{label}: outline {outline_rgb} vs parent {parent_rgb} = {ratio_vs_parent:.2f}:1 (< 3.0:1)"
+                            )
+
+                    # 3. Verify Tailwind Play CDN does not override input#guess-input on games/teammates.html
+                    if route == "/games/teammates.html":
+                        page.evaluate(
+                            """() => {
+                                const el = document.getElementById('guess-input');
+                                if (el) el.focus({ focusVisible: true });
+                            }"""
+                        )
+                        page.wait_for_timeout(250)
+                        tm_input = page.evaluate(
+                            """() => {
+                                const el = document.getElementById('guess-input');
+                                if (!el) return null;
+                                const s = getComputedStyle(el);
+                                return {
+                                    outlineWidth: s.outlineWidth,
+                                    outlineStyle: s.outlineStyle,
+                                    outlineColor: s.outlineColor,
+                                    matchesFocusVisible: el.matches(':focus-visible'),
+                                };
+                            }"""
+                        )
+                        self.assertIsNotNone(tm_input, "games/teammates.html must have #guess-input")
+                        self.assertTrue(tm_input["matchesFocusVisible"])
+                        self.assertEqual(tm_input["outlineWidth"], "2px")
+                        self.assertEqual(tm_input["outlineStyle"], "solid")
+                        tm_outline_rgb = tuple(
+                            round(c) for c in parse_css_rgba(tm_input["outlineColor"])[:3]
+                        )
+                        self.assertGreaterEqual(
+                            contrast_ratio(tm_outline_rgb, (14, 14, 14)),
+                            3.0,
+                            f"games/teammates.html #guess-input outline {tm_outline_rgb} contrast < 3:1",
+                        )
+
+                # 4. Verify forced-colors: active preserves a visible 2px solid focus outline
+                page.emulate_media(forced_colors="active")
+                page.goto(f"http://127.0.0.1:{port}/index.html", wait_until="domcontentloaded")
+                page.wait_for_timeout(300)
+                page.keyboard.press("Tab")
+                fc_info = page.evaluate(
+                    """() => {
+                        const el = document.querySelector('details summary');
+                        if (!el) return null;
+                        el.focus({ focusVisible: true });
+                        const s = getComputedStyle(el);
+                        return {
+                            outlineWidth: s.outlineWidth,
+                            outlineStyle: s.outlineStyle,
+                            matchesFocusVisible: el.matches(':focus-visible'),
+                        };
+                    }"""
+                )
+                self.assertIsNotNone(fc_info)
+                self.assertTrue(fc_info["matchesFocusVisible"])
+                self.assertEqual(fc_info["outlineWidth"], "2px")
+                self.assertEqual(fc_info["outlineStyle"], "solid")
+
+                context.close()
+                browser.close()
+        finally:
+            httpd.shutdown()
+
+        self.assertGreater(total_audited, 100, f"Expected >100 audited controls, got {total_audited}")
+        self.assertEqual(
+            failures,
+            [],
+            f"Found {len(failures)} focus-visible contrast failures out of {total_audited} controls:\n"
+            + "\n".join(failures[:20]),
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
