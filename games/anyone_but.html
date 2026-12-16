@@ -727,7 +727,7 @@
 
     
     <script id="daily-game-data">
-        const DAILY_ANYONEBUT_GAME = {"excluded_player": "Paul Pogba", "excluded_player_id": 122153, "total_tables": 3, "tables": [{"table_number": 1, "label": "French who played for Manchester United", "answer_count": 13, "answers": ["Anthony Martial", "David Bellion", "Eric Cantona", "Fabien Barthez", "Gabriel Obertan", "Laurent Blanc", "Leny Yoro", "Louis Saha", "Mikaël Silvestre", "Morgan Schneiderlin", "Patrice Evra", "Raphaël Varane", "Willy Kambwala"]}, {"table_number": 2, "label": "Played for BOTH Juventus & Manchester United", "answer_count": 7, "answers": ["Carlos Tevez", "Cristiano Ronaldo", "Edwin van der Sar", "Matthijs de Ligt", "Patrice Evra", "Zlatan Ibrahimović", "Ángel Di María"]}, {"table_number": 3, "label": "Played for Manchester United (peak market value ≥ €80M)", "answer_count": 9, "answers": ["Bruno Fernandes", "Bryan Mbeumo", "Casemiro", "Christian Eriksen", "Cristiano Ronaldo", "Jadon Sancho", "Marcus Rashford", "Raphaël Varane", "Romelu Lukaku"]}]};
+        const DAILY_ANYONEBUT_GAME = {"excluded_player": "Paul Pogba", "excluded_player_id": 122153, "total_tables": 3, "tables": [{"table_number": 1, "label": "French who played for Manchester United", "answer_count": 13, "answers": ["Anthony Martial", "David Bellion", "Eric Cantona", "Fabien Barthez", "Gabriel Obertan", "Laurent Blanc", "Leny Yoro", "Louis Saha", "Mikaël Silvestre", "Morgan Schneiderlin", "Patrice Evra", "Raphaël Varane", "Willy Kambwala"]}, {"table_number": 2, "label": "Played for BOTH Juventus \u0026 Manchester United", "answer_count": 7, "answers": ["Carlos Tevez", "Cristiano Ronaldo", "Edwin van der Sar", "Matthijs de Ligt", "Patrice Evra", "Zlatan Ibrahimović", "Ángel Di María"]}, {"table_number": 3, "label": "Played for Manchester United (peak market value ≥ €80M)", "answer_count": 9, "answers": ["Bruno Fernandes", "Bryan Mbeumo", "Casemiro", "Christian Eriksen", "Cristiano Ronaldo", "Jadon Sancho", "Marcus Rashford", "Raphaël Varane", "Romelu Lukaku"]}]};
         const GAME_NOTE = "Official appearances and transfers from 1990 up to June 2026.";
         const PUZZLE_NUMBER    = 47;
         const PUZZLE_ID        = 47;
@@ -977,7 +977,6 @@
             container.textContent = '';
 
             const slotHintTitle = typeof FootyI18n !== 'undefined' ? FootyI18n.t('slot_hint_title', 'Reveal hint for this slot') : 'Reveal hint for this slot';
-            const slotHintAria = typeof FootyI18n !== 'undefined' ? FootyI18n.t('slot_hint_aria', 'Reveal hint for this slot') : 'Reveal hint for this slot';
 
             (activeGameData.tables || []).forEach((tbl, tIdx) => {
                 const solvedSet = solvedAnswers[tIdx] || new Set();
@@ -1009,7 +1008,7 @@
                 slotsWrap.className = 'space-y-1.5 flex-1 overflow-y-auto max-h-80 sm:max-h-96 pr-1';
                 slotsWrap.id = `table-slots-${tIdx}`;
 
-                tbl.answers.forEach(ans => {
+                tbl.answers.forEach((ans, sIdx) => {
                     const isSolved = solvedSet.has(ans);
                     const hintKey = `${tIdx}_${ans}`;
                     const isHinted = revealedHints.has(hintKey) || revealedHints.has(ans);
@@ -1058,6 +1057,9 @@
                         maskedSpan.className = 'tracking-widest';
                         maskedSpan.textContent = '? ? ? ? ?';
 
+                        const slotHintAria = typeof FootyI18n !== 'undefined'
+                            ? FootyI18n.t('slot_hint_aria', { label: tbl.label || '', num: sIdx + 1 })
+                            : `Reveal hint for ${tbl.label || ''} slot #${sIdx + 1}`;
                         const hintBtn = document.createElement('button');
                         hintBtn.type = 'button';
                         hintBtn.className = 'text-accent/60 hover:text-accent transition-colors p-0.5 rounded cursor-pointer';

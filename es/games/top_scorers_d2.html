@@ -1051,10 +1051,13 @@
         const tbody = document.getElementById('table-body');
         tbody.textContent = '';
 
-        const hintAria = typeof FootyI18n !== 'undefined' ? FootyI18n.t('row_hint_aria', 'Reveal all hints for this row') : 'Reveal all hints for this row';
-        const revealAria = typeof FootyI18n !== 'undefined' ? FootyI18n.t('row_reveal_aria', 'Reveal this player') : 'Reveal this player';
-
         activeGameData.scorers.forEach((scorer, i) => {
+            const hintAria = typeof FootyI18n !== 'undefined'
+                ? FootyI18n.t('row_hint_aria', { num: i + 1 })
+                : `Reveal all hints for row #${i + 1}`;
+            const revealAria = typeof FootyI18n !== 'undefined'
+                ? FootyI18n.t('row_reveal_aria', { num: i + 1 })
+                : `Reveal player for row #${i + 1}`;
             const isGuessed = guessedPlayers.has(scorer.player_name);
             const isManual = manuallyRevealed.has(scorer.player_name);
             const hasHints = isGuessed || isManual || revealedHints.has(scorer.player_name);

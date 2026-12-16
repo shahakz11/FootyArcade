@@ -718,7 +718,7 @@
 
     
     <script id="daily-game-data">
-        const DAILY_ANYONEBUT_GAME = {"excluded_player": "Jude Bellingham", "excluded_player_id": 581678, "total_tables": 3, "tables": [{"table_number": 1, "label": "Inglés que jugó en Borussia Dortmund", "answer_count": 3, "answers": ["Jadon Sancho", "Jamie Gittens", "Jobe Bellingham"]}, {"table_number": 2, "label": "Jugó tanto en Borussia Dortmund como en Real Madrid", "answer_count": 3, "answers": ["Achraf Hakimi", "Nuri Sahin", "Reinier"]}, {"table_number": 3, "label": "Jugó en Borussia Dortmund (valor de mercado máx. ≥ €80M)", "answer_count": 6, "answers": ["Achraf Hakimi", "Alexander Isak", "Erling Haaland", "Jadon Sancho", "Ousmane Dembélé", "Robert Lewandowski"]}]};
+        const DAILY_ANYONEBUT_GAME = {"excluded_player": "Jude Bellingham", "excluded_player_id": 581678, "total_tables": 3, "tables": [{"table_number": 1, "label": "Inglés que jugó en Borussia Dortmund", "answer_count": 3, "answers": ["Jadon Sancho", "Jamie Gittens", "Jobe Bellingham"]}, {"table_number": 2, "label": "Played for BOTH Borussia Dortmund \u0026 Real Madrid", "answer_count": 3, "answers": ["Achraf Hakimi", "Nuri Sahin", "Reinier"]}, {"table_number": 3, "label": "Jugó en Borussia Dortmund (valor de mercado máx. ≥ €80M)", "answer_count": 6, "answers": ["Achraf Hakimi", "Alexander Isak", "Erling Haaland", "Jadon Sancho", "Ousmane Dembélé", "Robert Lewandowski"]}]};
         const GAME_NOTE = "Apariciones y traspasos oficiales desde 1990 hasta junio de 2026.";
         const PUZZLE_NUMBER    = 40;
         const PUZZLE_ID        = 40;
@@ -969,7 +969,6 @@
             container.textContent = '';
 
             const slotHintTitle = typeof FootyI18n !== 'undefined' ? FootyI18n.t('slot_hint_title', 'Reveal hint for this slot') : 'Reveal hint for this slot';
-            const slotHintAria = typeof FootyI18n !== 'undefined' ? FootyI18n.t('slot_hint_aria', 'Reveal hint for this slot') : 'Reveal hint for this slot';
 
             (activeGameData.tables || []).forEach((tbl, tIdx) => {
                 const solvedSet = solvedAnswers[tIdx] || new Set();
@@ -1001,7 +1000,7 @@
                 slotsWrap.className = 'space-y-1.5 flex-1 overflow-y-auto max-h-80 sm:max-h-96 pr-1';
                 slotsWrap.id = `table-slots-${tIdx}`;
 
-                tbl.answers.forEach(ans => {
+                tbl.answers.forEach((ans, sIdx) => {
                     const isSolved = solvedSet.has(ans);
                     const hintKey = `${tIdx}_${ans}`;
                     const isHinted = revealedHints.has(hintKey) || revealedHints.has(ans);
@@ -1050,6 +1049,9 @@
                         maskedSpan.className = 'tracking-widest';
                         maskedSpan.textContent = '? ? ? ? ?';
 
+                        const slotHintAria = typeof FootyI18n !== 'undefined'
+                            ? FootyI18n.t('slot_hint_aria', { label: tbl.label || '', num: sIdx + 1 })
+                            : `Reveal hint for ${tbl.label || ''} slot #${sIdx + 1}`;
                         const hintBtn = document.createElement('button');
                         hintBtn.type = 'button';
                         hintBtn.className = 'text-accent/60 hover:text-accent transition-colors p-0.5 rounded cursor-pointer';

@@ -969,7 +969,6 @@
             container.textContent = '';
 
             const slotHintTitle = typeof FootyI18n !== 'undefined' ? FootyI18n.t('slot_hint_title', 'Reveal hint for this slot') : 'Reveal hint for this slot';
-            const slotHintAria = typeof FootyI18n !== 'undefined' ? FootyI18n.t('slot_hint_aria', 'Reveal hint for this slot') : 'Reveal hint for this slot';
 
             (activeGameData.tables || []).forEach((tbl, tIdx) => {
                 const solvedSet = solvedAnswers[tIdx] || new Set();
@@ -1001,7 +1000,7 @@
                 slotsWrap.className = 'space-y-1.5 flex-1 overflow-y-auto max-h-80 sm:max-h-96 pr-1';
                 slotsWrap.id = `table-slots-${tIdx}`;
 
-                tbl.answers.forEach(ans => {
+                tbl.answers.forEach((ans, sIdx) => {
                     const isSolved = solvedSet.has(ans);
                     const hintKey = `${tIdx}_${ans}`;
                     const isHinted = revealedHints.has(hintKey) || revealedHints.has(ans);
@@ -1050,6 +1049,9 @@
                         maskedSpan.className = 'tracking-widest';
                         maskedSpan.textContent = '? ? ? ? ?';
 
+                        const slotHintAria = typeof FootyI18n !== 'undefined'
+                            ? FootyI18n.t('slot_hint_aria', { label: tbl.label || '', num: sIdx + 1 })
+                            : `Reveal hint for ${tbl.label || ''} slot #${sIdx + 1}`;
                         const hintBtn = document.createElement('button');
                         hintBtn.type = 'button';
                         hintBtn.className = 'text-accent/60 hover:text-accent transition-colors p-0.5 rounded cursor-pointer';

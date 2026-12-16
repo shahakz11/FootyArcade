@@ -693,7 +693,7 @@
 
 
     <script id="daily-game-data">
-        const DAILY_TRANSFER_GAME = {"mode": "nationality", "name": "Nigeria", "transfers": [{"player_name": "Victor Osimhen", "from_club_name": "Lille", "to_club_name": "Napoli", "transfer_fee": "78900000.0", "transfer_date": "2020-09-01"}, {"player_name": "Ademola Lookman", "from_club_name": "Atalanta", "to_club_name": "Atletico Madrid", "transfer_fee": "35000000.0", "transfer_date": "2026-02-02"}, {"player_name": "George Ilenikhena", "from_club_name": "Monaco", "to_club_name": "Al-Ittihad", "transfer_fee": "33000000.0", "transfer_date": "2026-02-02"}, {"player_name": "Alex Iwobi", "from_club_name": "Arsenal", "to_club_name": "Everton", "transfer_fee": "30400000.0", "transfer_date": "2019-08-08"}, {"player_name": "Zadok Yohanna", "from_club_name": "AIK", "to_club_name": "Brighton & Hove Albion", "transfer_fee": "28000000.0", "transfer_date": "2026-07-01"}, {"player_name": "Kelechi Iheanacho", "from_club_name": "Manchester City", "to_club_name": "Leicester City", "transfer_fee": "27700000.0", "transfer_date": "2017-08-03"}, {"player_name": "Tolu Arokodare", "from_club_name": "Genk", "to_club_name": "Wolverhampton Wanderers", "transfer_fee": "26000000.0", "transfer_date": "2025-09-01"}, {"player_name": "Nathan Tella", "from_club_name": "Southampton", "to_club_name": "Bayer Leverkusen", "transfer_fee": "23300000.0", "transfer_date": "2023-08-27"}, {"player_name": "Odion Ighalo", "from_club_name": "Watford", "to_club_name": "CC Yatai", "transfer_fee": "23300000.0", "transfer_date": "2017-01-31"}, {"player_name": "Calvin Bassey", "from_club_name": "Rangers", "to_club_name": "Ajax", "transfer_fee": "23000000.0", "transfer_date": "2022-07-20"}]};
+        const DAILY_TRANSFER_GAME = {"mode": "nationality", "name": "Nigeria", "transfers": [{"player_name": "Victor Osimhen", "from_club_name": "Lille", "to_club_name": "Napoli", "transfer_fee": "78900000.0", "transfer_date": "2020-09-01"}, {"player_name": "Ademola Lookman", "from_club_name": "Atalanta", "to_club_name": "Atletico Madrid", "transfer_fee": "35000000.0", "transfer_date": "2026-02-02"}, {"player_name": "George Ilenikhena", "from_club_name": "Monaco", "to_club_name": "Al-Ittihad", "transfer_fee": "33000000.0", "transfer_date": "2026-02-02"}, {"player_name": "Alex Iwobi", "from_club_name": "Arsenal", "to_club_name": "Everton", "transfer_fee": "30400000.0", "transfer_date": "2019-08-08"}, {"player_name": "Zadok Yohanna", "from_club_name": "AIK", "to_club_name": "Brighton \u0026 Hove Albion", "transfer_fee": "28000000.0", "transfer_date": "2026-07-01"}, {"player_name": "Kelechi Iheanacho", "from_club_name": "Manchester City", "to_club_name": "Leicester City", "transfer_fee": "27700000.0", "transfer_date": "2017-08-03"}, {"player_name": "Tolu Arokodare", "from_club_name": "Genk", "to_club_name": "Wolverhampton Wanderers", "transfer_fee": "26000000.0", "transfer_date": "2025-09-01"}, {"player_name": "Nathan Tella", "from_club_name": "Southampton", "to_club_name": "Bayer Leverkusen", "transfer_fee": "23300000.0", "transfer_date": "2023-08-27"}, {"player_name": "Odion Ighalo", "from_club_name": "Watford", "to_club_name": "CC Yatai", "transfer_fee": "23300000.0", "transfer_date": "2017-01-31"}, {"player_name": "Calvin Bassey", "from_club_name": "Rangers", "to_club_name": "Ajax", "transfer_fee": "23000000.0", "transfer_date": "2022-07-20"}]};
         const GAME_NOTE = "Transfer data updated to June 2026. Does not include loan moves.";
         const PUZZLE_NUMBER    = 136;
         const PUZZLE_ID        = 136;
@@ -1079,10 +1079,13 @@
         const tbody = document.getElementById('table-body');
         tbody.textContent = '';
 
-        const hintAria = typeof FootyI18n !== 'undefined' ? FootyI18n.t('row_hint_aria', 'Reveal all hints for this row') : 'Reveal all hints for this row';
-        const revealAria = typeof FootyI18n !== 'undefined' ? FootyI18n.t('row_reveal_aria', 'Reveal this player') : 'Reveal this player';
-
         activeGameData.transfers.forEach((tr, i) => {
+            const hintAria = typeof FootyI18n !== 'undefined'
+                ? FootyI18n.t('row_hint_aria', { num: i + 1 })
+                : `Reveal all hints for row #${i + 1}`;
+            const revealAria = typeof FootyI18n !== 'undefined'
+                ? FootyI18n.t('row_reveal_aria', { num: i + 1 })
+                : `Reveal player for row #${i + 1}`;
             const fromClub = tr.from_club_name || '—';
             const toClub   = tr.to_club_name || '—';
             const transferRoute = `${fromClub} ➔ ${toClub}`;

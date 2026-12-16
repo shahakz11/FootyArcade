@@ -727,7 +727,7 @@
 
     
     <script id="daily-game-data">
-        const DAILY_ANYONEBUT_GAME = {"excluded_player": "Filip Kostić", "excluded_player_id": 161011, "total_tables": 3, "tables": [{"table_number": 1, "label": "Serbian who played for Fenerbahce", "answer_count": 4, "answers": ["Dušan Tadić", "Lazar Markovic", "Milos Krasic", "Misko Mirkovic"]}, {"table_number": 2, "label": "Played for BOTH Fenerbahce & Juventus", "answer_count": 8, "answers": ["Diego", "Leonardo Bonucci", "Mame Thiam", "Mauricio Isla", "Milos Krasic", "Nicolas Anelka", "Reto Ziegler", "Stephen Appiah"]}, {"table_number": 3, "label": "Serbian with 50+ career goals", "answer_count": 14, "answers": ["Adem Ljajic", "Aleksandar Kolarov", "Aleksandar Mitrović", "Andrija Zivkovic", "Branislav Ivanovic", "Dejan Stankovic", "Dušan Tadić", "Dušan Vlahović", "Filip Djuricic", "Lazar Markovic", "Lazar Samardžić", "Luka Jović", "Luka Milivojevic", "Vanja Vlahović"]}]};
+        const DAILY_ANYONEBUT_GAME = {"excluded_player": "Filip Kostić", "excluded_player_id": 161011, "total_tables": 3, "tables": [{"table_number": 1, "label": "Serbian who played for Fenerbahce", "answer_count": 4, "answers": ["Dušan Tadić", "Lazar Markovic", "Milos Krasic", "Misko Mirkovic"]}, {"table_number": 2, "label": "Played for BOTH Fenerbahce \u0026 Juventus", "answer_count": 8, "answers": ["Diego", "Leonardo Bonucci", "Mame Thiam", "Mauricio Isla", "Milos Krasic", "Nicolas Anelka", "Reto Ziegler", "Stephen Appiah"]}, {"table_number": 3, "label": "Serbian with 50+ career goals", "answer_count": 14, "answers": ["Adem Ljajic", "Aleksandar Kolarov", "Aleksandar Mitrović", "Andrija Zivkovic", "Branislav Ivanovic", "Dejan Stankovic", "Dušan Tadić", "Dušan Vlahović", "Filip Djuricic", "Lazar Markovic", "Lazar Samardžić", "Luka Jović", "Luka Milivojevic", "Vanja Vlahović"]}]};
         const GAME_NOTE = "Official appearances and transfers from 1990 up to June 2026.";
         const PUZZLE_NUMBER    = 45;
         const PUZZLE_ID        = 45;
@@ -977,7 +977,6 @@
             container.textContent = '';
 
             const slotHintTitle = typeof FootyI18n !== 'undefined' ? FootyI18n.t('slot_hint_title', 'Reveal hint for this slot') : 'Reveal hint for this slot';
-            const slotHintAria = typeof FootyI18n !== 'undefined' ? FootyI18n.t('slot_hint_aria', 'Reveal hint for this slot') : 'Reveal hint for this slot';
 
             (activeGameData.tables || []).forEach((tbl, tIdx) => {
                 const solvedSet = solvedAnswers[tIdx] || new Set();
@@ -1009,7 +1008,7 @@
                 slotsWrap.className = 'space-y-1.5 flex-1 overflow-y-auto max-h-80 sm:max-h-96 pr-1';
                 slotsWrap.id = `table-slots-${tIdx}`;
 
-                tbl.answers.forEach(ans => {
+                tbl.answers.forEach((ans, sIdx) => {
                     const isSolved = solvedSet.has(ans);
                     const hintKey = `${tIdx}_${ans}`;
                     const isHinted = revealedHints.has(hintKey) || revealedHints.has(ans);
@@ -1058,6 +1057,9 @@
                         maskedSpan.className = 'tracking-widest';
                         maskedSpan.textContent = '? ? ? ? ?';
 
+                        const slotHintAria = typeof FootyI18n !== 'undefined'
+                            ? FootyI18n.t('slot_hint_aria', { label: tbl.label || '', num: sIdx + 1 })
+                            : `Reveal hint for ${tbl.label || ''} slot #${sIdx + 1}`;
                         const hintBtn = document.createElement('button');
                         hintBtn.type = 'button';
                         hintBtn.className = 'text-accent/60 hover:text-accent transition-colors p-0.5 rounded cursor-pointer';

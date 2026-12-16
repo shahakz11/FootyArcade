@@ -1343,6 +1343,7 @@
             board.innerHTML = '';
 
             const lines = organizeIntoLines(lineup, formation);
+            let slotIndex = 0;
 
             lines.forEach((line) => {
                 if (line.players.length === 0) return;
@@ -1350,7 +1351,8 @@
                 rowEl.className = 'flex items-stretch justify-around gap-1 sm:gap-2 my-1';
 
                 line.players.forEach((p) => {
-                    const slotEl = createPlayerSlotElement(teamSide, p);
+                    slotIndex += 1;
+                    const slotEl = createPlayerSlotElement(teamSide, p, slotIndex);
                     rowEl.appendChild(slotEl);
                 });
 
@@ -1358,7 +1360,7 @@
             });
         }
 
-        function createPlayerSlotElement(teamSide, p) {
+        function createPlayerSlotElement(teamSide, p, slotIndex) {
             const isFound = foundPlayerIds.has(p.player_id);
             const isMissing = p.is_hidden && !isFound;
             const isHintRevealed = revealedHints.has(p.player_id);
@@ -1380,6 +1382,19 @@
             if (isMissing) {
                 // Missing Player: Displayed in BLANK with position in formation
                 card.className = 'flex-1 min-w-0 max-w-[130px] rounded-lg sm:rounded-xl p-1 sm:p-2 text-center transition-all slot-blank-card flex flex-col justify-between';
+                const teamName = (teamSide === 'home' ? puzzleData.home_club_name : puzzleData.away_club_name)
+                    || (teamSide === 'home' ? 'Club 1' : 'Club 2');
+                const hasJerseyNum = p.number !== undefined && p.number !== null && String(p.number).trim() !== '';
+                const rawHintAria = typeof FootyI18n !== 'undefined'
+                    ? (hasJerseyNum
+                        ? FootyI18n.t('starter_hint_aria', { team: teamName, zone: displayZone, num: p.number })
+                        : FootyI18n.t('starter_hint_aria_no_num', { team: teamName, zone: displayZone, index: slotIndex || 1 }))
+                    : (hasJerseyNum
+                        ? `${isEs ? 'Pista para' : 'Hint for'} ${teamName} ${displayZone} #${p.number}`
+                        : `${isEs ? 'Pista para' : 'Hint for'} ${teamName} ${displayZone} ${isEs ? 'titular' : 'starter'} ${slotIndex || 1}`);
+                const escapedHintAria = (typeof FootyI18n !== 'undefined' && FootyI18n.escapeAttr)
+                    ? FootyI18n.escapeAttr(rawHintAria)
+                    : String(rawHintAria).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
                 
                 const hintContent = isHintRevealed ? `
                     <div class="my-0.5 space-y-0.5 animate-slot-flip min-h-[26px] sm:min-h-[30px] flex flex-col justify-center">
@@ -1392,7 +1407,7 @@
                     </div>
                 ` : `
                     <div class="flex flex-col items-center justify-center my-1 w-full">
-                        <button type="button" class="slot-hint-btn w-full rounded-full bg-accent/15 border border-accent/40 text-accent text-[10px] sm:text-[11px] font-mono font-bold tracking-wide hover:bg-accent/25 transition-all flex items-center justify-center gap-1 cursor-pointer" onclick="window.revealSlotHint(${p.player_id})" title="${isEs ? 'Mostrar pista de nacionalidad y posición' : 'Reveal nationality & detailed position hint'}">
+                        <button type="button" class="slot-hint-btn w-full rounded-full bg-accent/15 border border-accent/40 text-accent text-[10px] sm:text-[11px] font-mono font-bold tracking-wide hover:bg-accent/25 transition-all flex items-center justify-center gap-1 cursor-pointer" onclick="window.revealSlotHint(${p.player_id})" title="${isEs ? 'Mostrar pista de nacionalidad y posición' : 'Reveal nationality & detailed position hint'}" aria-label="${escapedHintAria}">
                             <span class="material-symbols-outlined text-[13px] sm:text-sm" aria-hidden="true">lightbulb</span>
                             <span>${isEs ? 'PISTA' : 'HINT'}</span>
                         </button>

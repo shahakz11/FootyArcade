@@ -1018,25 +1018,31 @@
         const playerLabel = isEs ? 'Jugador' : 'Player';
         const hintBtnText = isEs ? 'PISTA' : 'HINT';
         activeGameData.players.forEach((_, i) => {
+            const lockedAriaRaw = typeof FootyI18n !== 'undefined'
+                ? FootyI18n.t('club_connect_hint_aria_locked', { num: i + 1 })
+                : (isEs ? `Pista para Jugador #${i + 1}` : `Hint for Player #${i + 1}`);
+            const lockedAriaEscaped = (typeof FootyI18n !== 'undefined' && FootyI18n.escapeAttr)
+                ? FootyI18n.escapeAttr(lockedAriaRaw)
+                : String(lockedAriaRaw).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
             const wrapper = document.createElement('div');
             wrapper.className = 'player-card' + (i === 0 ? ' card-current' : '');
             wrapper.id = `card-wrapper-${i}`;
             wrapper.innerHTML = `
                 <div class="card-inner" id="card-inner-${i}">
                     <!-- Front: locked -->
-                    <div class="card-face card-locked card-front flex flex-col items-center justify-center gap-1 p-2 text-center">
+                    <div class="card-face card-locked card-front flex flex-col items-center justify-center gap-1 p-2 text-center" id="card-front-${i}">
                         <span class="material-symbols-outlined lock-icon" aria-hidden="true">lock</span>
                         <span class="text-[10px] font-mono uppercase tracking-widest text-on-surface-variant/50 text-center w-full block">${playerLabel} ${i + 1}</span>
                     </div>
                     <!-- Back: revealed -->
-                    <div class="card-face card-back card-revealed p-1.5 sm:p-3 flex flex-col items-center justify-between text-center" id="card-revealed-${i}">
+                    <div class="card-face card-back card-revealed p-1.5 sm:p-3 flex flex-col items-center justify-between text-center" id="card-revealed-${i}" inert aria-hidden="true">
                         <div class="flex flex-col items-center gap-0.5 w-full">
                             <span class="material-symbols-outlined text-accent text-sm sm:text-lg shrink-0" style="font-variation-settings:'FILL' 1" aria-hidden="true">person</span>
                             <span class="font-bold text-[10px] sm:text-xs leading-snug text-on-background player-name-text w-full break-words text-center" id="card-name-${i}"></span>
                         </div>
                         
                         <div class="flex flex-col items-center justify-center w-full my-1">
-                            <button onclick="revealCardHint(${i})" id="btn-hint-${i}" class="card-hint-btn">
+                            <button type="button" onclick="revealCardHint(${i})" id="btn-hint-${i}" class="card-hint-btn" aria-label="${lockedAriaEscaped}" disabled>
                                 <span class="material-symbols-outlined" style="font-size:10px" aria-hidden="true">lightbulb</span> ${hintBtnText}
                             </button>
                             <div id="hint-details-${i}" class="hidden flex flex-col items-center gap-0.5 w-full">
@@ -1062,6 +1068,29 @@
         document.getElementById(`card-from-${index}`).textContent = isEs ? `desde ${p.from_club_name}` : `from ${p.from_club_name}`;
         document.getElementById(`card-fee-${index}`).textContent  =
             p.transfer_fee > 0 ? `€${(p.transfer_fee / 1e6).toFixed(1)}m` : (isEs ? 'Libre / No revelado' : 'Free/Undisclosed');
+
+        // Expose revealed face and hide locked front face from keyboard & assistive tech
+        const frontFace = document.getElementById(`card-front-${index}`);
+        if (frontFace) {
+            frontFace.inert = true;
+            frontFace.setAttribute('inert', '');
+            frontFace.setAttribute('aria-hidden', 'true');
+        }
+        const revealedFace = document.getElementById(`card-revealed-${index}`);
+        if (revealedFace) {
+            revealedFace.inert = false;
+            revealedFace.removeAttribute('inert');
+            revealedFace.removeAttribute('aria-hidden');
+        }
+        const hintBtn = document.getElementById(`btn-hint-${index}`);
+        if (hintBtn) {
+            hintBtn.disabled = false;
+            hintBtn.removeAttribute('disabled');
+            const hintAria = typeof FootyI18n !== 'undefined'
+                ? FootyI18n.t('club_connect_hint_aria', { name: p.player_name || '', num: index + 1 })
+                : (isEs ? `Pista para ${p.player_name || ''} (Jugador #${index + 1})` : `Hint for ${p.player_name || ''} (Player #${index + 1})`);
+            hintBtn.setAttribute('aria-label', hintAria);
+        }
 
         // Flip card
         setTimeout(() => {

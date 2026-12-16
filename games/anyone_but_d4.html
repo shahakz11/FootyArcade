@@ -727,7 +727,7 @@
 
     
     <script id="daily-game-data">
-        const DAILY_ANYONEBUT_GAME = {"excluded_player": "Frenkie de Jong", "excluded_player_id": 326330, "total_tables": 3, "tables": [{"table_number": 1, "label": "Dutch who played for Barcelona", "answer_count": 17, "answers": ["Boudewijn Zenden", "Douglas", "Edgar Davids", "Frank de Boer", "Giovanni van Bronckhorst", "Ibrahim Afellay", "Jasper Cillessen", "Johan Cruyff", "Luuk de Jong", "Marc Overmars", "Mark van Bommel", "Memphis Depay", "Patrick Kluivert", "Phillip Cocu", "Ronald Koeman", "Ronald de Boer", "Winston Bogarde"]}, {"table_number": 2, "label": "Played for BOTH Ajax & Barcelona", "answer_count": 21, "answers": ["André Onana", "Bojan Krkic", "Edgar Davids", "Frank de Boer", "Gabri", "Isaac Cuenca", "Jari Litmanen", "Jasper Cillessen", "Johan Cruyff", "Luis Suárez", "Marc Overmars", "Maxwell", "Michael Laudrup", "Oleguer", "Patrick Kluivert", "Ronald Koeman", "Ronald de Boer", "Sergiño Dest", "Thomas Vermaelen", "Winston Bogarde", "Zlatan Ibrahimović"]}, {"table_number": 3, "label": "Played for Ajax (peak market value ≥ €80M)", "answer_count": 3, "answers": ["Christian Eriksen", "Luis Suárez", "Ryan Gravenberch"]}]};
+        const DAILY_ANYONEBUT_GAME = {"excluded_player": "Frenkie de Jong", "excluded_player_id": 326330, "total_tables": 3, "tables": [{"table_number": 1, "label": "Dutch who played for Barcelona", "answer_count": 17, "answers": ["Boudewijn Zenden", "Douglas", "Edgar Davids", "Frank de Boer", "Giovanni van Bronckhorst", "Ibrahim Afellay", "Jasper Cillessen", "Johan Cruyff", "Luuk de Jong", "Marc Overmars", "Mark van Bommel", "Memphis Depay", "Patrick Kluivert", "Phillip Cocu", "Ronald Koeman", "Ronald de Boer", "Winston Bogarde"]}, {"table_number": 2, "label": "Played for BOTH Ajax \u0026 Barcelona", "answer_count": 21, "answers": ["André Onana", "Bojan Krkic", "Edgar Davids", "Frank de Boer", "Gabri", "Isaac Cuenca", "Jari Litmanen", "Jasper Cillessen", "Johan Cruyff", "Luis Suárez", "Marc Overmars", "Maxwell", "Michael Laudrup", "Oleguer", "Patrick Kluivert", "Ronald Koeman", "Ronald de Boer", "Sergiño Dest", "Thomas Vermaelen", "Winston Bogarde", "Zlatan Ibrahimović"]}, {"table_number": 3, "label": "Played for Ajax (peak market value ≥ €80M)", "answer_count": 3, "answers": ["Christian Eriksen", "Luis Suárez", "Ryan Gravenberch"]}]};
         const GAME_NOTE = "Official appearances and transfers from 1990 up to June 2026.";
         const PUZZLE_NUMBER    = 43;
         const PUZZLE_ID        = 43;
@@ -977,7 +977,6 @@
             container.textContent = '';
 
             const slotHintTitle = typeof FootyI18n !== 'undefined' ? FootyI18n.t('slot_hint_title', 'Reveal hint for this slot') : 'Reveal hint for this slot';
-            const slotHintAria = typeof FootyI18n !== 'undefined' ? FootyI18n.t('slot_hint_aria', 'Reveal hint for this slot') : 'Reveal hint for this slot';
 
             (activeGameData.tables || []).forEach((tbl, tIdx) => {
                 const solvedSet = solvedAnswers[tIdx] || new Set();
@@ -1009,7 +1008,7 @@
                 slotsWrap.className = 'space-y-1.5 flex-1 overflow-y-auto max-h-80 sm:max-h-96 pr-1';
                 slotsWrap.id = `table-slots-${tIdx}`;
 
-                tbl.answers.forEach(ans => {
+                tbl.answers.forEach((ans, sIdx) => {
                     const isSolved = solvedSet.has(ans);
                     const hintKey = `${tIdx}_${ans}`;
                     const isHinted = revealedHints.has(hintKey) || revealedHints.has(ans);
@@ -1058,6 +1057,9 @@
                         maskedSpan.className = 'tracking-widest';
                         maskedSpan.textContent = '? ? ? ? ?';
 
+                        const slotHintAria = typeof FootyI18n !== 'undefined'
+                            ? FootyI18n.t('slot_hint_aria', { label: tbl.label || '', num: sIdx + 1 })
+                            : `Reveal hint for ${tbl.label || ''} slot #${sIdx + 1}`;
                         const hintBtn = document.createElement('button');
                         hintBtn.type = 'button';
                         hintBtn.className = 'text-accent/60 hover:text-accent transition-colors p-0.5 rounded cursor-pointer';
