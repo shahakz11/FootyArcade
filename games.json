@@ -647,7 +647,7 @@
   {
     "id": "this_and_that",
     "name": "This & That",
-    "description": "Name all players who match BOTH statements — e.g. played for Barcelona AND Argentina, or scored 50+ PL & La Liga goals.",
+    "description": "Name all players who match BOTH statements — e.g. played for Real Madrid & Bayern Munich, or won the Champions League & played for Chelsea.",
     "link": "games/this_and_that.html",
     "icon": "join_inner",
     "accentHex": "#c084fc",
@@ -665,8 +665,8 @@
     "note_es": "Datos actualizados a junio de 2026.",
     "freshnessDate": "June 2026",
     "freshnessDate_es": "junio de 2026",
-    "dataSource": "Transfermarkt",
-    "dataSource_es": "Transfermarkt",
+    "dataSource": "Transfermarkt & Wikidata",
+    "dataSource_es": "Transfermarkt y Wikidata",
     "geoSummary": "Name all footballers who satisfy two overlapping career criteria simultaneously.",
     "geoSummary_es": "Nombra a todos los futbolistas que cumplen dos condiciones deportivas simultáneamente.",
     "difficultyFormat": "Dual-criteria intersection board with club and position hints",
@@ -674,7 +674,7 @@
     "howToSteps": [
       {
         "name": "Read Both Career Statements",
-        "text": "Inspect the two criteria shown at the top of the board, such as dual-club histories or scoring milestones."
+        "text": "Inspect the two criteria shown at the top of the board, such as dual-club histories, club-and-nation pairings, league spells, or major honours."
       },
       {
         "name": "Find Every Matching Player",
@@ -688,7 +688,7 @@
     "howToSteps_es": [
       {
         "name": "Lee ambas condiciones",
-        "text": "Revisa los dos criterios de la parte superior, como pasos por dos clubes o marcas goleadoras compartidas."
+        "text": "Revisa los dos criterios de la parte superior, como pasos por dos clubes, combinaciones de club y país, ligas o grandes títulos."
       },
       {
         "name": "Encuentra a cada jugador válido",
@@ -710,7 +710,7 @@
       },
       {
         "question": "Where is This & That player data verified?",
-        "answer": "All club spells, nationalities, and career stat intersections are verified against Transfermarkt records updated to June 2026."
+        "answer": "All club spells, nationalities, and league rosters are verified against Transfermarkt records updated to June 2026, with UEFA Champions League, FIFA World Cup (1990–2026), and Ballon d'Or (1956–2026) honours synced from Wikidata."
       }
     ],
     "faqs_es": [
@@ -724,13 +724,13 @@
       },
       {
         "question": "¿Con qué base de datos se verifica Esto y Aquello?",
-        "answer": "Todos los pasos por clubes, nacionalidades y estadísticas están verificados en Transfermarkt, actualizados a junio de 2026."
+        "answer": "Todos los pasos por clubes, nacionalidades y plantillas de liga están verificados en Transfermarkt hasta junio de 2026, con títulos de UEFA Champions League, Copa del Mundo (1990–2026) y Balón de Oro (1956–2026) sincronizados desde Wikidata."
       }
     ],
-    "articleBody": "This & That is a daily football intersection trivia game by Playmaker where fans name every footballer who satisfies two distinct career criteria simultaneously. Daily boards feature dual-club rivalries, nationality-and-club pairings, multi-league goalscoring milestones, and iconic tournament winners. Players search and select qualifying names from the autocomplete dropdown to clear every slot on the board before losing their 5 lives. Each correct answer reveals verified Transfermarkt career records, while optional hints help unlock tricky edge cases. Fresh puzzles publish every day at 00:00 UTC with local streak tracking, shareable results, and a 7-day back-in-time archive.",
-    "articleBody_es": "Esto y Aquello es un desafío diario de trivia de intersección de Playmaker donde identificas a todos los futbolistas que cumplen dos criterios deportivos simultáneamente. Los tableros diarios incluyen pasos por dos clubes históricos, combinaciones de club y nacionalidad, hitos goleadores multiligas y campeones de grandes torneos. Selecciona nombres válidos en el buscador con autocompletado para completar cada casilla antes de perder tus 5 vidas. Cada acierto muestra registros oficiales verificados en Transfermarkt, con pistas opcionales para desbloquear jugadores difíciles. Nuevos retos se publican a las 00:00 UTC con rachas locales y 7 días de archivo.",
-    "databaseCoverage": "Verified senior club spells, nationalities, and career scoring records sourced from Transfermarkt, updated to June 2026.",
-    "databaseCoverage_es": "Etapas en clubes sénior, nacionalidades y registros goleadores verificados en Transfermarkt, actualizados a junio de 2026.",
+    "articleBody": "This & That is a daily football intersection trivia game by Playmaker where fans name every footballer satisfying two career criteria simultaneously. Daily boards feature dual-club rivalries, club-and-nationality pairings, MLS and Saudi Pro League spells, and major honour winners (UEFA Champions League & FIFA World Cup 1990–2026, Ballon d'Or 1956–2026). Search qualifying names in the autocomplete dropdown to clear every slot before losing 5 lives. Correct answers reveal verified career records, with hints for tricky slots. Fresh puzzles publish daily at 00:00 UTC with streak tracking and a 7-day archive.",
+    "articleBody_es": "Esto y Aquello es un desafío diario de trivia de intersección de Playmaker donde nombras a todos los futbolistas que cumplen dos criterios simultáneamente. Los tableros incluyen pasos por dos clubes, club y nacionalidad, etapas en MLS y Liga Pro Saudí, y campeones de grandes títulos (Champions League y Mundial 1990–2026, Balón de Oro 1956–2026). Selecciona nombres válidos en el buscador para completar el tablero antes de perder tus 5 vidas. Nuevos retos diarios a las 00:00 UTC con rachas y 7 días de archivo.",
+    "databaseCoverage": "Senior club spells, nationalities, and MLS/Saudi Pro League rosters from Transfermarkt (1990–June 2026), plus UCL & World Cup (1990–2026) and Ballon d'Or (1956–2026) honours from Wikidata.",
+    "databaseCoverage_es": "Etapas en clubes sénior, nacionalidades y plantillas de MLS/Liga Pro Saudí de Transfermarkt (1990–junio de 2026), más Champions League y Mundial (1990–2026) y Balón de Oro (1956–2026) de Wikidata.",
     "rulesSummary": "Name all footballers who satisfy two overlapping career criteria simultaneously.",
     "rulesSummary_es": "Nombra a todos los futbolistas que cumplen dos condiciones deportivas simultáneamente.",
     "rulesFormat": "Dual-criteria intersection board with club and position hints",
