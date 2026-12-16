@@ -8,9 +8,12 @@ Automated test suite verifying:
 """
 
 import os
+import re
 import sys
 import json
+import tempfile
 import unittest
+from unittest.mock import patch, MagicMock
 
 # Ensure repo root is on sys.path
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -29,7 +32,7 @@ from scripts.alias_utils import (
     filter_hidden_players,
     normalize_search_text
 )
-from scripts.alias_portal import app
+from scripts.alias_portal import app, CSRF_TOKEN
 
 
 class TestAliasPortal(unittest.TestCase):
@@ -87,6 +90,14 @@ class TestAliasPortal(unittest.TestCase):
         if self.original_content is not None and os.path.exists(self.cfg_path):
             with open(self.cfg_path, "w", encoding="utf-8") as f:
                 f.write(self.original_content)
+
+    def _post_headers(self, origin="http://localhost", token=None):
+        headers = {"Origin": origin}
+        if token is None:
+            headers["X-CSRF-Token"] = CSRF_TOKEN
+        elif token != "":
+            headers["X-CSRF-Token"] = token
+        return headers
 
     def test_alias_mapping(self):
         mock_config = {
@@ -331,7 +342,8 @@ class TestAliasPortal(unittest.TestCase):
             "hidden": False
         }
         curr_data["clubs"]["groups"].append(test_group)
-        self.client.post('/api/config', json=curr_data)
+        save_res = self.client.post('/api/config', json=curr_data, headers=self._post_headers())
+        self.assertEqual(save_res.status_code, 200)
 
         # Test separation
         sep_res = self.client.post('/api/alias/separate', json={
@@ -339,7 +351,7 @@ class TestAliasPortal(unittest.TestCase):
             "group_display_name": "Temp Test Club",
             "alias_to_separate": "Temp Sub Alias",
             "new_display_name": "Temp Sub Alias"
-        })
+        }, headers=self._post_headers())
         self.assertEqual(sep_res.status_code, 200)
         sep_json = json.loads(sep_res.data)
         self.assertEqual(sep_json["status"], "success")
@@ -351,7 +363,7 @@ class TestAliasPortal(unittest.TestCase):
             g for g in clean_data["clubs"]["groups"] 
             if g["display_name"] not in ("Temp Test Club", "Temp Sub Alias")
         ]
-        self.client.post('/api/config', json=clean_data)
+        self.client.post('/api/config', json=clean_data, headers=self._post_headers())
 
     def test_api_disambiguation_candidates(self):
         res = self.client.get('/api/players/disambiguation-candidates')
@@ -412,7 +424,7 @@ class TestAliasPortal(unittest.TestCase):
         orig_hidden = list(curr_cfg["players"].get("hidden", []))
 
         curr_cfg["players"]["hidden"] = mock_rich_hidden
-        save_res = self.client.post('/api/config', json=curr_cfg)
+        save_res = self.client.post('/api/config', json=curr_cfg, headers=self._post_headers())
         self.assertEqual(save_res.status_code, 200)
         saved_cfg = json.loads(save_res.data)["config"]
 
@@ -428,7 +440,7 @@ class TestAliasPortal(unittest.TestCase):
 
         # Cleanup
         curr_cfg["players"]["hidden"] = orig_hidden
-        self.client.post('/api/config', json=curr_cfg)
+        self.client.post('/api/config', json=curr_cfg, headers=self._post_headers())
 
     def test_all_homonym_player_aliases_configured(self):
         """Verify that all duplicate/homonym players (Fernandinho, Rafinha, Fernando, Willian, etc.) have (All) aliases."""
@@ -455,6 +467,197 @@ class TestAliasPortal(unittest.TestCase):
         # Check that Fernandinho (All) has 'Fernandinho' in its Aliases
         f_item = next(p for p in canon_list if isinstance(p, dict) and p["Name"] == "Fernandinho (All)")
         self.assertIn("Fernandinho", f_item.get("Aliases", []))
+
+    def test_portal_binds_loopback_only(self):
+        portal_path = os.path.join(ROOT_DIR, "scripts", "alias_portal.py")
+        with open(portal_path, "r", encoding="utf-8") as f:
+            source = f.read()
+        self.assertIn('app.run(host="127.0.0.1"', source)
+        self.assertNotIn('app.run(host="0.0.0.0"', source)
+
+    def test_index_embeds_csrf_token_and_fetch_headers(self):
+        res = self.client.get("/")
+        self.assertEqual(res.status_code, 200)
+        html = res.get_data(as_text=True)
+        self.assertIn(f'const CSRF_TOKEN = "{CSRF_TOKEN}";', html)
+        self.assertGreaterEqual(html.count("'X-CSRF-Token': CSRF_TOKEN"), 3)
+
+    def test_post_endpoints_reject_cross_origin_and_text_plain(self):
+        before_content = None
+        if os.path.exists(self.cfg_path):
+            with open(self.cfg_path, "r", encoding="utf-8") as f:
+                before_content = f.read()
+
+        payload = json.dumps({"version": 1, "clubs": {"groups": [], "hidden_standalone": []}, "players": {"groups": [], "hidden": []}})
+
+        with patch("scripts.alias_portal.subprocess.run") as mock_run:
+            for endpoint in ("/api/config", "/api/alias/separate", "/api/sync-games"):
+                res = self.client.post(
+                    endpoint,
+                    base_url="http://127.0.0.1:5050",
+                    data=payload,
+                    content_type="text/plain",
+                    headers={"Origin": "https://untrusted.example"},
+                )
+                self.assertIn(res.status_code, (403, 415), f"{endpoint} should reject cross-origin text/plain POST")
+            mock_run.assert_not_called()
+
+        if before_content is not None:
+            with open(self.cfg_path, "r", encoding="utf-8") as f:
+                self.assertEqual(f.read(), before_content)
+
+    def test_post_endpoints_reject_non_json_content_type_with_415(self):
+        headers = self._post_headers(origin="http://127.0.0.1:5050")
+        with patch("scripts.alias_portal.subprocess.run") as mock_run:
+            for endpoint in ("/api/config", "/api/alias/separate", "/api/sync-games"):
+                res = self.client.post(
+                    endpoint,
+                    base_url="http://127.0.0.1:5050",
+                    data='{"version": 1}',
+                    content_type="text/plain",
+                    headers=headers,
+                )
+                self.assertEqual(res.status_code, 415, f"{endpoint} should return 415 for text/plain")
+            mock_run.assert_not_called()
+
+    def test_post_endpoints_enforce_host_origin_and_csrf_token(self):
+        # Missing CSRF token -> 403
+        res_no_token = self.client.post(
+            "/api/config",
+            base_url="http://127.0.0.1:5050",
+            json={"version": 1},
+            headers={"Origin": "http://127.0.0.1:5050"},
+        )
+        self.assertEqual(res_no_token.status_code, 403)
+
+        # Wrong CSRF token -> 403
+        res_bad_token = self.client.post(
+            "/api/config",
+            base_url="http://127.0.0.1:5050",
+            json={"version": 1},
+            headers={"Origin": "http://127.0.0.1:5050", "X-CSRF-Token": "wrong-token"},
+        )
+        self.assertEqual(res_bad_token.status_code, 403)
+
+        # Missing Origin -> 403
+        res_no_origin = self.client.post(
+            "/api/config",
+            base_url="http://127.0.0.1:5050",
+            json={"version": 1},
+            headers={"X-CSRF-Token": CSRF_TOKEN},
+        )
+        self.assertEqual(res_no_origin.status_code, 403)
+
+        # Cross-origin Origin -> 403
+        res_bad_origin = self.client.post(
+            "/api/config",
+            base_url="http://127.0.0.1:5050",
+            json={"version": 1},
+            headers={"Origin": "https://untrusted.example", "X-CSRF-Token": CSRF_TOKEN},
+        )
+        self.assertEqual(res_bad_origin.status_code, 403)
+
+        # Non-loopback Host -> 403
+        res_bad_host = self.client.post(
+            "/api/config",
+            base_url="http://192.168.1.50:5050",
+            json={"version": 1},
+            headers={"Origin": "http://192.168.1.50:5050", "X-CSRF-Token": CSRF_TOKEN},
+        )
+        self.assertEqual(res_bad_host.status_code, 403)
+
+        # Legitimate POST from http://127.0.0.1:5050 and http://localhost:5050 -> 200
+        curr_cfg = json.loads(self.client.get("/api/config").data)["config"]
+        for local_origin in ("http://127.0.0.1:5050", "http://localhost:5050"):
+            res_ok = self.client.post(
+                "/api/config",
+                base_url=local_origin,
+                json=curr_cfg,
+                headers={"Origin": local_origin, "X-CSRF-Token": CSRF_TOKEN},
+            )
+            self.assertEqual(res_ok.status_code, 200, f"Expected 200 for legitimate POST from {local_origin}")
+
+        with patch("scripts.alias_portal.subprocess.run") as mock_run:
+            mock_run.return_value = MagicMock(returncode=0, stdout="", stderr="")
+            res_sync = self.client.post(
+                "/api/sync-games",
+                base_url="http://localhost:5050",
+                json={},
+                headers={"Origin": "http://localhost:5050", "X-CSRF-Token": CSRF_TOKEN},
+            )
+            self.assertEqual(res_sync.status_code, 200)
+            mock_run.assert_called_once()
+
+    def test_compile_game_escapes_inline_script_json(self):
+        import fetch_daily
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tpl_dir = os.path.join(tmpdir, "templates")
+            out_dir = os.path.join(tmpdir, "games")
+            es_out_dir = os.path.join(tmpdir, "es", "games")
+            os.makedirs(tpl_dir, exist_ok=True)
+            os.makedirs(out_dir, exist_ok=True)
+            os.makedirs(es_out_dir, exist_ok=True)
+
+            tpl_path = os.path.join(tpl_dir, "xss_test_template.html")
+            with open(tpl_path, "w", encoding="utf-8") as f:
+                f.write("<!doctype html><html><head><title>T</title></head><body><!-- Micro-interaction Script --></body></html>")
+
+            malicious_game_data = {
+                "player": "Evil </script><script>alert(1)</script> & Co",
+                "club": "FC <Test> & Friends",
+            }
+            malicious_extra = {
+                "ALL_CLUBS": json.dumps(["Real </script><img src=x>", "A & B"], ensure_ascii=False),
+            }
+
+            def fake_loader(_content_id):
+                return malicious_game_data, malicious_extra
+
+            game_cfg = {
+                "id": "xss_test",
+                "templateFile": "xss_test_template.html",
+                "note": "Note </script> & <tag>",
+            }
+
+            with patch.object(fetch_daily, "TEMPLATES_DIR", tpl_dir), \
+                 patch.object(fetch_daily, "OUTPUT_DIR", out_dir), \
+                 patch.object(fetch_daily, "ES_OUTPUT_DIR", es_out_dir), \
+                 patch.dict(fetch_daily.GAME_LOADERS, {"xss_test": fake_loader}), \
+                 patch.dict(fetch_daily.GAME_DATA_VAR, {"xss_test": "DAILY_GAME"}), \
+                 patch.object(fetch_daily.build_geo_surfaces, "inject_game_geo_blocks", side_effect=lambda html, *a, **kw: html), \
+                 patch.object(fetch_daily.build_geo_surfaces, "inject_game_static_links", side_effect=lambda html, *a, **kw: html), \
+                 patch.object(fetch_daily, "render_head_metadata_and_jsonld", side_effect=lambda html, *a, **kw: html), \
+                 patch.object(fetch_daily, "inject_asset_version", side_effect=lambda html, *a, **kw: html), \
+                 patch.object(fetch_daily, "localize_for_spanish", side_effect=lambda html, *a, **kw: html):
+                ok = fetch_daily.compile_game(game_cfg, puzzle_num=1, day_offset=0, all_games=[])
+                self.assertTrue(ok)
+
+            compiled_path = os.path.join(out_dir, "xss_test.html")
+            with open(compiled_path, "r", encoding="utf-8") as f:
+                compiled_html = f.read()
+
+            match = re.search(
+                r'<script id="daily-game-data">(.*?)</script>',
+                compiled_html,
+                flags=re.DOTALL,
+            )
+            self.assertIsNotNone(match, "Expected <script id='daily-game-data'> block")
+            script_body = match.group(1)
+            self.assertNotIn("</script>", script_body.lower())
+            self.assertNotIn("</", script_body)
+            self.assertNotIn("<", script_body)
+            self.assertNotIn(">", script_body)
+            self.assertNotIn("&", script_body)
+
+            # Verify escaped JSON still decodes back to the exact original payloads
+            game_data_match = re.search(r"const DAILY_GAME = (\{.*?\});", script_body)
+            self.assertIsNotNone(game_data_match)
+            self.assertEqual(json.loads(game_data_match.group(1)), malicious_game_data)
+
+            clubs_match = re.search(r"const ALL_CLUBS = (\[.*?\]);", script_body)
+            self.assertIsNotNone(clubs_match)
+            self.assertEqual(json.loads(clubs_match.group(1)), ["Real </script><img src=x>", "A & B"])
 
 
 if __name__ == '__main__':
