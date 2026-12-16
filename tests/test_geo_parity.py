@@ -38,6 +38,14 @@ FORBIDDEN_GLOBAL_PHRASES = [
     "septiembre de 2026",
     "july 2026",
     "julio de 2026",
+    "all-time top scorers",
+    "club, league, or national team",
+    "club, liga o selección",
+    "goleadores históricos",
+    "€1m+",
+    "€1m or more",
+    "€1m o más",
+    "worth €1m",
 ]
 
 
@@ -516,6 +524,81 @@ class TestGeoParity(unittest.TestCase):
                     lower,
                     f"{label} contradicts daily_scorers_games.csv with forbidden phrase: {phrase}",
                 )
+
+    def test_non_branded_intent_titles_and_soccer_coverage(self):
+        """Verify all 20 canonical EN/ES pages lead <title> and VideoGame.name with non-branded search intent and all 10 EN pages include football and soccer."""
+        en_intent_terms = ("football", "soccer", "footballer", "wordle", "missing 11")
+        es_intent_terms = ("quiz", "adivina", "wordle", "trivia")
+
+        for g in self.live_games:
+            gid = g["id"]
+            en_name = g["name"].lower()
+            es_name = g["name_es"].lower()
+
+            # English canonical page
+            en_path = os.path.join(ROOT_DIR, "games", f"{gid}.html")
+            with open(en_path, "r", encoding="utf-8") as f:
+                en_html = f.read()
+
+            en_title_m = re.search(r"<title\b[^>]*>(.*?)</title>", en_html, flags=re.IGNORECASE | re.DOTALL)
+            self.assertIsNotNone(en_title_m, f"games/{gid}.html missing <title>")
+            en_title = html_lib.unescape(en_title_m.group(1)).strip()
+            en_prefix = en_title.split(" - ", 1)[0].lower()
+            self.assertFalse(
+                en_title.lower().startswith(en_name),
+                f"games/{gid}.html <title> should lead with non-branded intent, got: {en_title}",
+            )
+            self.assertTrue(
+                any(term in en_prefix for term in en_intent_terms),
+                f"games/{gid}.html <title> prefix missing non-branded intent term: {en_title}",
+            )
+            self.assertTrue(
+                en_title.endswith("| Playmaker"),
+                f"games/{gid}.html <title> must end with '| Playmaker': {en_title}",
+            )
+
+            en_ld = json.loads(_extract_jsonld(en_html)[0])
+            en_vg = next(n for n in en_ld["@graph"] if n.get("@type") == "VideoGame")
+            self.assertFalse(
+                en_vg["name"].lower().startswith(en_name),
+                f"games/{gid}.html VideoGame.name should lead with non-branded intent: {en_vg['name']}",
+            )
+
+            # Verify natural whole-word football and soccer coverage in visible <article>
+            art_m = re.search(r"<article\b[\s\S]*?</article>", en_html, flags=re.IGNORECASE)
+            self.assertIsNotNone(art_m, f"games/{gid}.html missing <article>")
+            art_text = _strip_tags(art_m.group(0))
+            self.assertRegex(art_text, r"\bfootball\b", f"games/{gid}.html <article> must include 'football'")
+            self.assertRegex(art_text, r"\bsoccer\b", f"games/{gid}.html <article> must include 'soccer'")
+
+            # Spanish canonical page
+            es_path = os.path.join(ROOT_DIR, "es", "games", f"{gid}.html")
+            with open(es_path, "r", encoding="utf-8") as f:
+                es_html = f.read()
+
+            es_title_m = re.search(r"<title\b[^>]*>(.*?)</title>", es_html, flags=re.IGNORECASE | re.DOTALL)
+            self.assertIsNotNone(es_title_m, f"es/games/{gid}.html missing <title>")
+            es_title = html_lib.unescape(es_title_m.group(1)).strip()
+            es_prefix = es_title.split(" - ", 1)[0].lower()
+            self.assertFalse(
+                es_title.lower().startswith(es_name),
+                f"es/games/{gid}.html <title> should lead with non-branded Spanish intent, got: {es_title}",
+            )
+            self.assertTrue(
+                any(term in es_prefix for term in es_intent_terms),
+                f"es/games/{gid}.html <title> prefix missing Spanish intent term: {es_title}",
+            )
+            self.assertTrue(
+                es_title.endswith("| Playmaker"),
+                f"es/games/{gid}.html <title> must end with '| Playmaker': {es_title}",
+            )
+
+            es_ld = json.loads(_extract_jsonld(es_html)[0])
+            es_vg = next(n for n in es_ld["@graph"] if n.get("@type") == "VideoGame")
+            self.assertFalse(
+                es_vg["name"].lower().startswith(es_name),
+                f"es/games/{gid}.html VideoGame.name should lead with non-branded intent: {es_vg['name']}",
+            )
 
 
 if __name__ == "__main__":

@@ -761,9 +761,9 @@ LEAGUE_CONFIGS = [
                 "domestic switches as well as moves to and from England or Spain."
             ),
             (
-                "Milan Derbies, Tactical Formations, and Lin'em Up Lineups",
+                "The 2020 Milan Derby, Tactical Formations, and Lin'em Up",
                 "Italian football's tactical heritage shines in Playmaker's Lin'em Up mode, where our "
-                "verified archive includes classic Serie A drama such as {sample_match} alongside Italian "
+                "verified Serie A archive features the classic {sample_match} match alongside Italian "
                 "giants competing across European knockout nights. Recognizing three-at-the-back systems "
                 "(3-5-2 and 3-4-2-1) versus classic 4-2-3-1 shapes helps you map wing-backs and mezzalas "
                 "immediately when reconstructing hidden starters from shirt numbers and nationality flags."
@@ -821,9 +821,9 @@ LEAGUE_CONFIGS = [
                 "en Cadena de Jugadores, Esto y Aquello y Destino de Fichaje."
             ),
             (
-                "Derbis italianos, sistemas tácticos y alineaciones en Lin'em Up",
+                "El derbi de Milán 2020, sistemas tácticos y Lin'em Up",
                 "La escuela táctica del Calcio brilla en Lin'em Up, donde nuestro archivo verificado "
-                "incluye duelos clásicos de la Serie A como {sample_match} además de grandes noches "
+                "de la Serie A destaca el duelo clásico {sample_match} además de grandes noches "
                 "europeas de clubes italianos. Distinguir sistemas de tres centrales (3-5-2) frente a "
                 "bloques 4-2-3-1 te ayuda a identificar carrileros e interiores a partir del dorsal y "
                 "la nacionalidad."
@@ -2228,7 +2228,11 @@ def render_league_hub(cfg, records, lang):
         linem_desc_es = (
             f"Reconstruye 6 titulares ocultos en alineaciones históricas europeas con estrellas de {league_name}."
             if records["linem_count"] == 0
-            else f"Reconstruye 6 titulares ocultos en alineaciones históricas de {league_name} y Europa."
+            else (
+                f"Reconstruye 6 titulares ocultos en {records['linem_count']} alineación histórica de {league_name} y Europa."
+                if records["linem_count"] == 1
+                else f"Reconstruye 6 titulares ocultos en {records['linem_count']} alineaciones históricas de {league_name} y Europa."
+            )
         )
 
         challenges = [
@@ -2512,9 +2516,17 @@ def render_league_hub(cfg, records, lang):
                         </div>
                     </a>""")
             matches_h2 = (
-                f"PARTIDOS HISTÓRICOS EN LIN'EM UP ({records['linem_count']} VERIFICADOS)"
+                (
+                    f"PARTIDO HISTÓRICO EN LIN'EM UP ({records['linem_count']} VERIFICADO)"
+                    if records["linem_count"] == 1
+                    else f"PARTIDOS HISTÓRICOS EN LIN'EM UP ({records['linem_count']} VERIFICADOS)"
+                )
                 if is_es
-                else f"ICONIC {league_name.upper()} MATCHES IN LIN'EM UP ({records['linem_count']} VERIFIED)"
+                else (
+                    f"ICONIC {league_name.upper()} MATCH IN LIN'EM UP ({records['linem_count']} VERIFIED)"
+                    if records["linem_count"] == 1
+                    else f"ICONIC {league_name.upper()} MATCHES IN LIN'EM UP ({records['linem_count']} VERIFIED)"
+                )
             )
             linem_section_html = f"""
 

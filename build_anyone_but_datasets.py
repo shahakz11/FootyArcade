@@ -41,8 +41,14 @@ sys.stdout.reconfigure(line_buffering=True)
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ROOT_DIR)
 from build_player_chain_datasets import clean_club_name, build_player_career_database
+from scripts.alias_utils import normalize_search_text, normalize_entity_id
 from scripts.name_normalization import normalize_player_name, dedupe_canonical_names
-from scripts.nationality_utils import normalize_nationality, get_demonym, get_nation_from_demonym
+from scripts.nationality_utils import (
+    normalize_nationality,
+    get_demonym,
+    get_nation_from_demonym,
+    is_known_nationality,
+)
 
 
 # ── Tuning constants ─────────────────────────────────────────────────────
@@ -50,20 +56,33 @@ from scripts.nationality_utils import normalize_nationality, get_demonym, get_na
 SEED              = 42
 TARGET_PUZZLES    = 180
 MIN_ANSWERS       = 3       # per column
-MAX_ANSWERS       = 15      # per column (comfortably accommodates rich pairs like Barca & Juve)
+MAX_ANSWERS       = 25      # per column (matches tests/test_anyone_but_dataset.py)
 MIN_TOTAL_UNIQUE  = 8       # across all 3 columns
-MAX_TOTAL_UNIQUE  = 25
+MAX_TOTAL_UNIQUE  = 50
 MIN_EXCLUDED_VAL  = 30_000_000   # excluded player peak value floor
 MIN_MAJOR_CLUBS   = 2            # excluded player must have ≥2 major clubs
 
 VALUE_THRESHOLDS  = [30_000_000, 50_000_000, 80_000_000, 100_000_000]
-GOAL_THRESHOLDS   = [50, 75, 100, 150, 200]
+GOAL_THRESHOLDS   = [30, 50, 75, 100, 150, 200, 250, 300]
+
+_INVISIBLE_MARKS_RE = re.compile(r'[\u200b-\u200f\u202a-\u202e\ufeff]')
+
+
+def _clean_display_name(name):
+    """Strips invisible Unicode control/directionality marks from display names."""
+    if not name or not isinstance(name, str):
+        return ''
+    return _INVISIBLE_MARKS_RE.sub('', name).strip()
 
 
 # ── Nationality demonyms (delegated to shared data/nationality_taxonomy.json) ──
 # Verified career goal counts for historical legends predating Kaggle/Salimt coverage
 HISTORICAL_LEGEND_GOALS = {
-    'Sergej Barbarez': 148,
+    'Alan Shearer': {'goals': 409, 'nationality': 'England'},
+    'Gary Lineker': {'goals': 330, 'nationality': 'England'},
+    'Henrik Larsson': {'goals': 471, 'nationality': 'Sweden'},
+    'Michel Platini': {'goals': 353, 'nationality': 'France'},
+    'Sergej Barbarez': {'goals': 148, 'nationality': 'Bosnia and Herzegovina'},
 }
 
 
@@ -119,24 +138,69 @@ def load_career_database():
     return build_player_career_database()
 
 
-def load_player_whitelist():
-    """Load all_players.json whitelist mapping canonical name -> dict."""
-    whitelist_file = os.path.join(ROOT_DIR, 'all_players.json')
-    with open(whitelist_file, 'r', encoding='utf-8') as f:
-        data = json.load(f)
+def build_whitelist_lookups(data):
+    """
+    Build canonical player whitelist lookups from all_players.json records:
+      - players: canonical Name -> highest-market-value record
+      - by_id: str(player_id) -> record
+      - by_norm_name_nat: (normalize_search_text(name_or_alias), canon_nat) -> highest-market-value record
+    """
     players = {}
+    by_id = {}
+    by_norm_name_nat = {}
+
     for p in data:
-        name = p.get('Name')
+        raw_name = p.get('Name')
+        name = _clean_display_name(raw_name)
         if not name:
             continue
-        if name not in players or float(p.get('MarketValue', 0) or 0) > players[name].get('market_value', 0.0):
-            players[name] = {
-                'name': name,
-                'nationality': normalize_nationality(p.get('Nationality', '')),
-                'position': p.get('Position', ''),
-                'market_value': float(p.get('MarketValue', 0) or 0),
-            }
-    print(f"Loaded {len(players)} players from {whitelist_file}")
+        mv = float(p.get('MarketValue', 0) or 0)
+        nat = normalize_nationality(p.get('Nationality', ''))
+        pid = normalize_entity_id(p.get('player_id'))
+        rec = {
+            'name': name,
+            'nationality': nat,
+            'position': p.get('Position', ''),
+            'market_value': mv,
+            'player_id': pid,
+        }
+
+        if pid is not None:
+            pid_key = str(pid)
+            if pid_key not in by_id or mv > by_id[pid_key].get('market_value', 0.0):
+                by_id[pid_key] = rec
+
+        if name not in players or mv > players[name].get('market_value', 0.0):
+            players[name] = rec
+
+        if nat:
+            aliases = [name] + list(p.get('Aliases') or p.get('aliases') or [])
+            for alias in aliases:
+                norm_name = normalize_search_text(alias)
+                if not norm_name:
+                    continue
+                key = (norm_name, nat)
+                existing = by_norm_name_nat.get(key)
+                if existing is None or mv > existing.get('market_value', 0.0):
+                    by_norm_name_nat[key] = rec
+
+    return players, by_id, by_norm_name_nat
+
+
+def load_player_whitelist_with_lookups(whitelist_file=None):
+    """Load all_players.json and return (players_by_name, by_id, by_norm_name_nat)."""
+    if whitelist_file is None:
+        whitelist_file = os.path.join(ROOT_DIR, 'all_players.json')
+    with open(whitelist_file, 'r', encoding='utf-8') as f:
+        data = json.load(f)
+    players, by_id, by_norm_name_nat = build_whitelist_lookups(data)
+    print(f"Loaded {len(players)} players ({len(by_id)} IDs) from {whitelist_file}")
+    return players, by_id, by_norm_name_nat
+
+
+def load_player_whitelist(whitelist_file=None):
+    """Load all_players.json whitelist mapping canonical name -> dict."""
+    players, _, _ = load_player_whitelist_with_lookups(whitelist_file)
     return players
 
 
@@ -165,11 +229,83 @@ def load_dc_market_values(whitelist):
     return dc_mv
 
 
-def load_career_goals(whitelist):
-    """Aggregate career goals combining Davidcariboo, Salimt, player_career_stats_summary.json, and historical legends."""
-    player_goals = defaultdict(int)
+def _resolve_whitelisted_player(pid, raw_name, raw_nat, whitelist, by_id, by_norm_name_nat):
+    """
+    Resolve a player record to a whitelisted (player_id_key, canonical_name, canon_nat)
+    strictly preserving player_id and nationality alignment (never crossing homonyms).
+    """
+    canon_nat = normalize_nationality(raw_nat) if raw_nat else ''
+    norm_pid = normalize_entity_id(pid)
 
-    # 1. Davidcariboo appearances
+    if norm_pid is not None and by_id:
+        rec = by_id.get(str(norm_pid))
+        if rec:
+            rec_nat = rec.get('nationality', '')
+            if not canon_nat or not rec_nat or rec_nat == canon_nat:
+                return str(norm_pid), rec['name'], (rec_nat or canon_nat)
+            # If the ID exists in all_players.json with an authoritative nationality, trust its ID metadata
+            return str(norm_pid), rec['name'], rec_nat
+
+    clean_name = _clean_display_name(re.sub(r'\s*\(\d+\)$', '', str(raw_name or '')))
+    norm_name = normalize_search_text(clean_name)
+    if norm_name and canon_nat and by_norm_name_nat:
+        rec = by_norm_name_nat.get((norm_name, canon_nat))
+        if rec:
+            rec_pid = rec.get('player_id')
+            pid_key = str(rec_pid) if rec_pid is not None else f"name:{norm_name}:{canon_nat}"
+            return pid_key, rec['name'], rec['nationality']
+
+    if clean_name in whitelist:
+        rec = whitelist[clean_name]
+        rec_nat = rec.get('nationality', '')
+        if canon_nat and rec_nat and rec_nat != canon_nat:
+            return None
+        rec_pid = rec.get('player_id')
+        pid_key = str(rec_pid) if rec_pid is not None else (str(norm_pid) if norm_pid is not None else f"name:{norm_name}:{rec_nat}")
+        return pid_key, rec['name'], (rec_nat or canon_nat)
+
+    return None
+
+
+def _record_id_goals(id_goals, pid_key, name, nat, goals):
+    """Record career goals keyed strictly by canonical player_id (never aggregating across raw names)."""
+    g = int(goals or 0)
+    if g <= 0 or not pid_key or not name or not nat:
+        return
+    existing = id_goals.get(pid_key)
+    if existing is None:
+        id_goals[pid_key] = {
+            'player_id': pid_key,
+            'name': name,
+            'nationality': nat,
+            'goals': g,
+        }
+    elif existing['nationality'] == nat:
+        if g > existing['goals']:
+            existing['goals'] = g
+
+
+def load_career_goals(whitelist, by_id=None, by_norm_name_nat=None):
+    """
+    Aggregate career goals strictly by canonical Transfermarkt player_id across
+    Davidcariboo, Salimt, data/player_career_stats_summary.json, and verified
+    historical legends. Returns dict[str, dict] keyed by canonical player_id.
+    """
+    if by_id is None or by_norm_name_nat is None:
+        by_id = {}
+        by_norm_name_nat = {}
+        for name, rec in whitelist.items():
+            pid = normalize_entity_id(rec.get('player_id'))
+            nat = normalize_nationality(rec.get('nationality', ''))
+            if pid is not None:
+                by_id[str(pid)] = rec
+            norm_name = normalize_search_text(name)
+            if norm_name and nat:
+                by_norm_name_nat[(norm_name, nat)] = rec
+
+    id_goals = {}
+
+    # 1. Davidcariboo appearances (keyed by player_id + country_of_citizenship)
     dc_dir = os.path.expanduser('~/.cache/kagglehub/datasets/davidcariboo/player-scores/versions')
     if pd is not None and os.path.exists(dc_dir):
         versions = sorted([v for v in os.listdir(dc_dir) if v.isdigit()], key=int)
@@ -177,18 +313,37 @@ def load_career_goals(whitelist):
         p_file = os.path.join(dc_path, 'players.csv')
         app_file = os.path.join(dc_path, 'appearances.csv')
         if os.path.exists(p_file) and os.path.exists(app_file):
-            df_p = pd.read_csv(p_file, usecols=['player_id', 'name'], low_memory=False)
-            df_p['clean_name'] = df_p['name'].fillna('').astype(str).str.replace(r'\s*\(\d+\)$', '', regex=True).str.strip()
-            dc_id_to_name = dict(zip(df_p['player_id'], df_p['clean_name']))
+            df_p = pd.read_csv(
+                p_file,
+                usecols=lambda c: c in {'player_id', 'name', 'country_of_citizenship'},
+                low_memory=False,
+            )
+            dc_meta = {}
+            for r in df_p.itertuples(index=False):
+                pid = normalize_entity_id(getattr(r, 'player_id', None))
+                if pid is None:
+                    continue
+                raw_name = getattr(r, 'name', '')
+                raw_nat = getattr(r, 'country_of_citizenship', '')
+                if pd.isna(raw_name):
+                    raw_name = ''
+                if pd.isna(raw_nat):
+                    raw_nat = ''
+                dc_meta[pid] = (str(raw_name), str(raw_nat))
 
             df_app = pd.read_csv(app_file, usecols=['player_id', 'goals'], low_memory=False)
             dc_sum = df_app.groupby('player_id')['goals'].sum().to_dict()
-            for pid, g in dc_sum.items():
-                name = dc_id_to_name.get(pid)
-                if name and name in whitelist:
-                    player_goals[name] = max(player_goals[name], int(g))
+            for raw_pid, g in dc_sum.items():
+                pid = normalize_entity_id(raw_pid)
+                if pid is None or pid not in dc_meta:
+                    continue
+                raw_name, raw_nat = dc_meta[pid]
+                resolved = _resolve_whitelisted_player(pid, raw_name, raw_nat, whitelist, by_id, by_norm_name_nat)
+                if resolved:
+                    pid_key, canon_name, canon_nat = resolved
+                    _record_id_goals(id_goals, pid_key, canon_name, canon_nat, int(g))
 
-    # 2. Salimt performances (covers 102 seasons back to 1990s & 2000s)
+    # 2. Salimt performances (keyed by player_id + citizenship)
     salimt_dir = os.path.expanduser('~/.cache/kagglehub/datasets/xfkzujqjvx97n/football-datasets/versions')
     if pd is not None and os.path.exists(salimt_dir):
         versions = sorted([v for v in os.listdir(salimt_dir) if v.isdigit()], key=int)
@@ -196,49 +351,114 @@ def load_career_goals(whitelist):
         prof_file = os.path.join(salimt_path, 'player_profiles', 'player_profiles.csv')
         perf_file = os.path.join(salimt_path, 'player_performances', 'player_performances.csv')
         if os.path.exists(prof_file) and os.path.exists(perf_file):
-            df_prof = pd.read_csv(prof_file, usecols=['player_id', 'player_name'], low_memory=False)
-            df_prof['clean_name'] = df_prof['player_name'].fillna('').astype(str).str.replace(r'\s*\(\d+\)$', '', regex=True).str.strip()
-            s_id_to_name = dict(zip(df_prof['player_id'], df_prof['clean_name']))
+            df_prof = pd.read_csv(
+                prof_file,
+                usecols=lambda c: c in {'player_id', 'player_name', 'citizenship', 'country_of_citizenship'},
+                low_memory=False,
+            )
+            s_meta = {}
+            for r in df_prof.itertuples(index=False):
+                pid = normalize_entity_id(getattr(r, 'player_id', None))
+                if pid is None:
+                    continue
+                raw_name = getattr(r, 'player_name', '')
+                raw_nat = getattr(r, 'citizenship', getattr(r, 'country_of_citizenship', ''))
+                if pd.isna(raw_name):
+                    raw_name = ''
+                if pd.isna(raw_nat):
+                    raw_nat = ''
+                s_meta[pid] = (str(raw_name), str(raw_nat))
 
             df_perf = pd.read_csv(perf_file, usecols=['player_id', 'goals'], low_memory=False)
             s_sum = df_perf.groupby('player_id')['goals'].sum().to_dict()
-            for pid, g in s_sum.items():
-                name = s_id_to_name.get(pid)
-                if name and name in whitelist:
-                    player_goals[name] = max(player_goals[name], int(g))
+            for raw_pid, g in s_sum.items():
+                pid = normalize_entity_id(raw_pid)
+                if pid is None or pid not in s_meta:
+                    continue
+                raw_name, raw_nat = s_meta[pid]
+                resolved = _resolve_whitelisted_player(pid, raw_name, raw_nat, whitelist, by_id, by_norm_name_nat)
+                if resolved:
+                    pid_key, canon_name, canon_nat = resolved
+                    _record_id_goals(id_goals, pid_key, canon_name, canon_nat, int(g))
 
-    # 3. Local tracked career stats summary (ensures offline parity without Kaggle cache)
+    # 3. Local tracked career stats summary (keyed by canonical Transfermarkt player_id)
     stats_summary_path = os.path.join(ROOT_DIR, 'data', 'player_career_stats_summary.json')
     if os.path.exists(stats_summary_path):
         with open(stats_summary_path, 'r', encoding='utf-8') as f:
             profiles = json.load(f).get('profiles', {})
-        for _, prof in profiles.items():
-            name = prof.get('name', '').strip()
-            if not name or name not in whitelist:
-                continue
-            prof_nat = normalize_nationality(prof.get('nationality', ''))
-            wl_nat = normalize_nationality(whitelist[name].get('nationality', ''))
-            if prof_nat and wl_nat and prof_nat != wl_nat:
-                continue
+        for pid_str, prof in profiles.items():
+            raw_pid = prof.get('player_id', pid_str)
+            raw_name = prof.get('name', '').strip()
+            raw_nat = prof.get('nationality', '')
             club_g = int(prof.get('club', {}).get('goals', 0) or 0)
             total_g = int(prof.get('overall', {}).get('total_goals', 0) or 0)
             g = max(club_g, total_g)
-            if g > 0:
-                player_goals[name] = max(player_goals[name], g)
+            if g <= 0:
+                continue
+            resolved = _resolve_whitelisted_player(raw_pid, raw_name, raw_nat, whitelist, by_id, by_norm_name_nat)
+            if resolved:
+                pid_key, canon_name, canon_nat = resolved
+                _record_id_goals(id_goals, pid_key, canon_name, canon_nat, g)
 
     # 4. Verified historical legend goal counts
-    for lname, lg in HISTORICAL_LEGEND_GOALS.items():
-        if lname in whitelist:
-            player_goals[lname] = max(player_goals[lname], int(lg))
+    for lname, meta in HISTORICAL_LEGEND_GOALS.items():
+        if isinstance(meta, dict):
+            lg = int(meta.get('goals', 0) or 0)
+            lnat = meta.get('nationality', '')
+        else:
+            lg = int(meta or 0)
+            lnat = whitelist.get(lname, {}).get('nationality', '')
+        resolved = _resolve_whitelisted_player(None, lname, lnat, whitelist, by_id, by_norm_name_nat)
+        if resolved:
+            pid_key, canon_name, canon_nat = resolved
+            _record_id_goals(id_goals, pid_key, canon_name, canon_nat, lg)
 
-    print(f"Aggregated career goals for {len(player_goals)} players")
-    return player_goals
+    print(f"Aggregated ID-keyed career goals for {len(id_goals)} player IDs")
+    return id_goals
+
+
+def get_player_goals_by_identity(name, nationality, player_goals, by_norm_name_nat=None):
+    """Look up verified career goals for a specific (name, nationality) identity without homonym leakage."""
+    if not name or not player_goals:
+        return 0
+    # Backward compatibility if a raw {name: int} dict is passed
+    sample_val = next(iter(player_goals.values()), None)
+    if isinstance(sample_val, (int, float)):
+        return int(player_goals.get(name, 0) or 0)
+
+    canon_nat = normalize_nationality(nationality) if nationality else ''
+    norm_name = normalize_search_text(name)
+
+    if by_norm_name_nat and norm_name and canon_nat:
+        rec = by_norm_name_nat.get((norm_name, canon_nat))
+        if rec and rec.get('player_id') is not None:
+            grec = player_goals.get(str(rec['player_id']))
+            if grec and grec.get('nationality') == canon_nat:
+                return int(grec.get('goals', 0) or 0)
+
+    best = 0
+    for grec in player_goals.values():
+        if normalize_search_text(grec.get('name', '')) == norm_name:
+            if not canon_nat or grec.get('nationality') == canon_nat:
+                best = max(best, int(grec.get('goals', 0) or 0))
+    return best
 
 
 # ── Fast Inverted Indexes ────────────────────────────────────────────────
 
 class PlayerIndex:
-    def __init__(self, players, p_clubs, club_to_entities, entity_name, entity_clubs, player_goals, dc_market_values=None):
+    def __init__(
+        self,
+        players,
+        p_clubs,
+        club_to_entities,
+        entity_name,
+        entity_clubs,
+        player_goals,
+        dc_market_values=None,
+        by_id=None,
+        by_norm_name_nat=None,
+    ):
         self.players = players
         self.p_clubs = p_clubs
         self.club_to_entities = club_to_entities
@@ -246,6 +466,20 @@ class PlayerIndex:
         self.entity_clubs = entity_clubs
         self.player_goals = player_goals
         self.dc_mv = dc_market_values or {}
+        self.by_id = by_id or {}
+        self.by_norm_name_nat = by_norm_name_nat or {}
+
+        if not self.by_id:
+            for name, rec in players.items():
+                pid = normalize_entity_id(rec.get('player_id'))
+                if pid is not None:
+                    self.by_id[str(pid)] = rec
+        if not self.by_norm_name_nat:
+            for name, rec in players.items():
+                nat = normalize_nationality(rec.get('nationality', ''))
+                nk = normalize_search_text(name)
+                if nk and nat:
+                    self.by_norm_name_nat[(nk, nat)] = rec
 
         # Eligible answers: all players in whitelist (NO peak market value floor!)
         self.eligible_answers = set(players.keys())
@@ -254,8 +488,8 @@ class PlayerIndex:
         self.club_entities = defaultdict(set)
         for club, eids in club_to_entities.items():
             for eid in eids:
-                pname = entity_name.get(eid)
-                if pname and pname in self.eligible_answers:
+                pname = _clean_display_name(entity_name.get(eid, ''))
+                if pname and (pname in self.eligible_answers or str(eid) in self.by_id):
                     self.club_entities[club].add(eid)
 
         # nationality -> set of player names (canonicalized)
@@ -270,17 +504,35 @@ class PlayerIndex:
         for club, eids in self.club_entities.items():
             for t in VALUE_THRESHOLDS:
                 self.club_thresh_players[(club, t)] = {
-                    entity_name[eid] for eid in eids
-                    if self.get_player_peak_value(entity_name[eid]) >= t
+                    _clean_display_name(entity_name[eid]) for eid in eids
+                    if _clean_display_name(entity_name[eid]) in self.eligible_answers
+                    and self.get_player_peak_value(_clean_display_name(entity_name[eid])) >= t
                 }
 
-        # (nat, thresh) -> set of player names
+        # (nat, thresh) -> set of player names, indexed strictly from canonical player_id goal records
         self.nat_goals_players = defaultdict(set)
-        for nat, names in self.nat_players.items():
-            for t in GOAL_THRESHOLDS:
-                self.nat_goals_players[(nat, t)] = {
-                    name for name in names if self.player_goals.get(name, 0) >= t
-                }
+        self._id_goals_by_nat = defaultdict(list)
+        sample_val = next(iter(player_goals.values()), None) if player_goals else None
+        if isinstance(sample_val, dict):
+            for rec in player_goals.values():
+                nat = normalize_nationality(rec.get('nationality', ''))
+                name = _clean_display_name(rec.get('name', ''))
+                goals = int(rec.get('goals', 0) or 0)
+                if not nat or not name or goals <= 0:
+                    continue
+                self._id_goals_by_nat[nat].append((name, goals))
+                for t in GOAL_THRESHOLDS:
+                    if goals >= t:
+                        self.nat_goals_players[(nat, t)].add(name)
+        else:
+            for nat, names in self.nat_players.items():
+                for name in names:
+                    goals = int(self.player_goals.get(name, 0) or 0)
+                    if goals > 0:
+                        self._id_goals_by_nat[nat].append((name, goals))
+                    for t in GOAL_THRESHOLDS:
+                        if goals >= t:
+                            self.nat_goals_players[(nat, t)].add(name)
 
     def get_player_peak_value(self, name):
         """Returns player's peak market value in EUR."""
@@ -291,11 +543,17 @@ class PlayerIndex:
         label = f"{get_demonym(canon_nat)} who played for {club}"
         xnorm = normalize_player_name(xname)
         eids = self.club_entities.get(club, set())
-        raw_ans = [
-            self.entity_name[e] for e in eids
-            if normalize_nationality(self.players.get(self.entity_name[e], {}).get('nationality', '')) == canon_nat
-            and normalize_player_name(self.entity_name[e]) != xnorm
-        ]
+        raw_ans = []
+        for e in eids:
+            ename = _clean_display_name(self.entity_name.get(e, ''))
+            if not ename or normalize_player_name(ename) == xnorm:
+                continue
+            # Prefer exact entity_id / player_id nationality over raw name lookup
+            rec = self.by_id.get(str(e))
+            if rec is None:
+                rec = self.players.get(ename) or self.by_norm_name_nat.get((normalize_search_text(ename), canon_nat))
+            if rec and normalize_nationality(rec.get('nationality', '')) == canon_nat:
+                raw_ans.append(_clean_display_name(rec['name']))
         return label, set(dedupe_canonical_names(raw_ans))
 
     def crit_club_club(self, ca, cb, xname):
@@ -303,7 +561,7 @@ class PlayerIndex:
         xnorm = normalize_player_name(xname)
         both_eids = self.club_entities.get(ca, set()) & self.club_entities.get(cb, set())
         raw_ans = [
-            self.entity_name[e] for e in both_eids
+            _clean_display_name(self.entity_name[e]) for e in both_eids
             if normalize_player_name(self.entity_name[e]) != xnorm
         ]
         return label, set(dedupe_canonical_names(raw_ans))
@@ -321,8 +579,12 @@ class PlayerIndex:
         canon_nat = normalize_nationality(nat)
         label = f"{get_demonym(canon_nat)} with {thresh}+ career goals"
         xnorm = normalize_player_name(xname)
+        if (canon_nat, thresh) in self.nat_goals_players:
+            candidates = self.nat_goals_players[(canon_nat, thresh)]
+        else:
+            candidates = {name for name, g in self._id_goals_by_nat.get(canon_nat, []) if g >= thresh}
         raw_ans = [
-            name for name in self.nat_goals_players.get((canon_nat, thresh), set())
+            name for name in candidates
             if normalize_player_name(name) != xnorm
         ]
         return label, set(dedupe_canonical_names(raw_ans))
@@ -331,7 +593,7 @@ class PlayerIndex:
 # ── Puzzle generation ────────────────────────────────────────────────────
 
 def _all_criteria(pname, players, pc, pg, index):
-    """Generate every valid criterion (3–15 answers) for an excluded player."""
+    """Generate every valid criterion (MIN_ANSWERS–MAX_ANSWERS) for an excluded player."""
     m      = players[pname]
     clubs  = pc.get(pname, set())
     nat    = m.get('nationality', '')
@@ -362,8 +624,9 @@ def _all_criteria(pname, players, pc, pg, index):
 
     # 4. nat_goals
     if nat:
+        excl_goals = get_player_goals_by_identity(pname, nat, pg, index.by_norm_name_nat)
         for t in GOAL_THRESHOLDS:
-            if pg.get(pname, 0) >= t:
+            if excl_goals >= t:
                 lbl, ans = index.crit_nat_goals(nat, t, pname)
                 if MIN_ANSWERS <= len(ans) <= MAX_ANSWERS:
                     out.append(('nat_goals', lbl, ans))
@@ -478,94 +741,260 @@ def write_csv(puzzles, path):
 
 # ── Holistic Enrichment Engine ───────────────────────────────────────────
 
+def _classify_label(lbl):
+    if re.match(r'^Played for BOTH (.+?) & (.+)$', lbl):
+        return 'club_club'
+    if re.match(r'^(.+?)\s+who played for\s+(.+)$', lbl):
+        return 'nat_club'
+    if re.match(r'^(.+?)\s+with\s+(\d+)\+\s*career goals$', lbl):
+        return 'nat_goals'
+    if 'peak market value' in lbl:
+        return 'club_value'
+    return 'other'
+
+
+def _pick_bounded_replacement(excluded, other_tables, players, p_clubs, index):
+    """
+    Deterministically select a naturally bounded nat_club, club_club, or club_value
+    replacement criterion for `excluded` that satisfies all table and puzzle bounds.
+    """
+    if excluded not in players:
+        return None
+    existing_labels = {t['label'] for t in other_tables}
+    existing_types = {_classify_label(t['label']) for t in other_tables}
+    other_sets = [set(t['answers']) for t in other_tables]
+
+    m = players[excluded]
+    clubs = p_clubs.get(excluded, set())
+    nat = m.get('nationality', '')
+    majors = sorted(clubs & MAJOR_CLUBS)
+
+    candidates = []
+    if nat:
+        for club in majors:
+            lbl, ans = index.crit_nat_club(nat, club, excluded)
+            if MIN_ANSWERS <= len(ans) <= MAX_ANSWERS and lbl not in existing_labels:
+                candidates.append(('nat_club', lbl, ans))
+
+    for i, ca in enumerate(majors):
+        for cb in majors[i + 1:]:
+            lbl, ans = index.crit_club_club(ca, cb, excluded)
+            if MIN_ANSWERS <= len(ans) <= MAX_ANSWERS and lbl not in existing_labels:
+                candidates.append(('club_club', lbl, ans))
+
+    for club in majors:
+        for t in VALUE_THRESHOLDS:
+            if index.get_player_peak_value(excluded) >= t:
+                lbl, ans = index.crit_club_value(club, t, excluded)
+                if MIN_ANSWERS <= len(ans) <= MAX_ANSWERS and lbl not in existing_labels:
+                    candidates.append(('club_value', lbl, ans))
+
+    best = None
+    best_score = (-10_000, '')
+    for ctype, lbl, ans in candidates:
+        union_all = set(ans)
+        for s in other_sets:
+            union_all |= s
+        total_unique = len(union_all)
+        if total_unique < MIN_TOTAL_UNIQUE or total_unique > MAX_TOTAL_UNIQUE:
+            continue
+
+        max_jaccard = 0.0
+        for s in other_sets:
+            u = len(ans | s)
+            if u:
+                max_jaccard = max(max_jaccard, len(ans & s) / u)
+        if max_jaccard > 0.7:
+            continue
+
+        type_bonus = 10 if ctype not in existing_types else 0
+        # Prefer balanced table sizes around 8–14 answers
+        size_score = 15 - abs(len(ans) - 10)
+        score = (type_bonus + size_score, -max_jaccard, lbl)
+        if best is None or score > best_score:
+            best_score = score
+            best = (lbl, sorted(ans))
+
+    return best
+
+
 def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
     """
     Enriches all 180 puzzles in daily_anyone_but_games.csv:
-    - Merges complete career database into each table's answer pool
-    - Backfills pre-2012 legends (Zambrotta, Henry, Thuram, Davids, etc.)
-    - Removes peak market value floor for answer candidate eligibility
-    - Preserves existing scheduled game days and excluded stars
+    - Uses canonical player_id career-goal aggregation (zero raw-name homonym leaks)
+    - Recomputes every nat_goals table cleanly without arbitrary 14-player caps
+    - Filters wrong-nationality homonyms from nat_club tables
+    - Naturally bounds any table exceeding MAX_ANSWERS (25) by raising goal thresholds
+      or substituting a bounded nat_club / club_club / club_value criterion
+    - Preserves all 180 scheduled game_day assignments and excluded_player values
     """
     if not os.path.exists(csv_path):
         print(f"Error: {csv_path} not found.")
         return False
 
-    print(f"\n🔄 Running holistic Anyone But enrichment on {csv_path}...")
+    print(f"\n🔄 Running ID-keyed Anyone But enrichment on {csv_path}...")
     p_clubs, player_meta, club_to_entities, entity_name, entity_clubs = load_career_database()
-    players = load_player_whitelist()
+    players, by_id, by_norm_name_nat = load_player_whitelist_with_lookups()
     dc_mv = load_dc_market_values(players)
-    player_goals = load_career_goals(players)
-    index = PlayerIndex(players, p_clubs, club_to_entities, entity_name, entity_clubs, player_goals, dc_mv)
+    player_goals = load_career_goals(players, by_id=by_id, by_norm_name_nat=by_norm_name_nat)
+    index = PlayerIndex(
+        players,
+        p_clubs,
+        club_to_entities,
+        entity_name,
+        entity_clubs,
+        player_goals,
+        dc_mv,
+        by_id=by_id,
+        by_norm_name_nat=by_norm_name_nat,
+    )
 
     with open(csv_path, 'r', encoding='utf-8') as f:
         rows = list(csv.DictReader(f))
 
+    # Group rows by game_day while preserving exact order
+    day_order = []
+    by_day = defaultdict(list)
+    for r in rows:
+        gday = r['game_day']
+        if gday not in by_day:
+            day_order.append(gday)
+        by_day[gday].append(r)
+
     updated_rows = []
     total_added = 0
+    rebound_count = 0
 
-    for r in rows:
-        lbl = r['table_label']
-        excluded = r['excluded_player']
-        cur_ans = set(json.loads(r['answers']))
+    for gday in day_order:
+        day_rows = by_day[gday]
+        processed = []
 
-        m_cc = re.match(r'^Played for BOTH (.+?) & (.+)$', lbl)
-        m_nc = re.match(r'^(.+?)\s+who played for\s+(.+)$', lbl)
-        m_ng = re.match(r'^(.+?)\s+with\s+(\d+)\+\s*career goals$', lbl)
+        for r in day_rows:
+            lbl = r['table_label']
+            excluded = r['excluded_player']
+            cur_ans = set(json.loads(r['answers']))
 
-        combined = set(cur_ans)
+            m_cc = re.match(r'^Played for BOTH (.+?) & (.+)$', lbl)
+            m_nc = re.match(r'^(.+?)\s+who played for\s+(.+)$', lbl)
+            m_ng = re.match(r'^(.+?)\s+with\s+(\d+)\+\s*career goals$', lbl)
 
-        if m_cc:
-            ca = clean_club_name(m_cc.group(1).strip())
-            cb = clean_club_name(m_cc.group(2).strip())
-            _, valid = index.crit_club_club(ca, cb, excluded)
-            combined |= valid
-        elif m_nc:
-            adj = m_nc.group(1).strip()
-            club = clean_club_name(m_nc.group(2).strip())
-            nat = get_nation_from_demonym(adj)
-            if nat:
-                _, valid = index.crit_nat_club(nat, club, excluded)
-                combined |= valid
-        elif m_ng:
-            adj = m_ng.group(1).strip()
-            n = int(m_ng.group(2))
-            nat = get_nation_from_demonym(adj)
-            if nat:
-                for name, g in player_goals.items():
-                    if g >= n and normalize_nationality(players.get(name, {}).get('nationality', '')) == nat and name != excluded:
-                        if len(p_clubs.get(name, set())) > 0:
-                            combined.add(name)
+            if m_ng:
+                # Recompute nat_goals cleanly from ID-keyed index (never merge stale cur_ans)
+                adj = m_ng.group(1).strip()
+                n = int(m_ng.group(2))
+                nat = get_nation_from_demonym(adj)
+                if nat:
+                    lbl, combined = index.crit_nat_goals(nat, n, excluded)
+                else:
+                    combined = set()
+            elif m_nc:
+                adj = m_nc.group(1).strip()
+                club = clean_club_name(m_nc.group(2).strip())
+                nat = get_nation_from_demonym(adj)
+                if nat:
+                    _, valid = index.crit_nat_club(nat, club, excluded)
+                    # Retain only cur_ans entries verified for this nationality (drops leaked homonyms)
+                    kept_cur = set()
+                    for a in cur_ans:
+                        clean_a = _clean_display_name(a)
+                        if clean_a in valid:
+                            kept_cur.add(clean_a)
+                        elif clean_a in players and players[clean_a].get('nationality') == nat:
+                            kept_cur.add(clean_a)
+                        elif clean_a not in players and (normalize_search_text(clean_a), nat) in by_norm_name_nat:
+                            kept_cur.add(clean_a)
+                    combined = valid | kept_cur
+                else:
+                    combined = set(cur_ans)
+            elif m_cc:
+                ca = clean_club_name(m_cc.group(1).strip())
+                cb = clean_club_name(m_cc.group(2).strip())
+                _, valid = index.crit_club_club(ca, cb, excluded)
+                combined = set(cur_ans) | valid
+            else:
+                combined = set(cur_ans)
 
-        # Explicit legend additions for notable puzzles
-        if r['game_day'] == '3':
-            if r['table_number'] == '1':
-                combined.add('Jonas Rouhi')
-            elif r['table_number'] == '2':
-                combined.update(['Gianluca Zambrotta', 'Thierry Henry', 'Lilian Thuram', 'Edgar Davids', 'Michael Laudrup'])
-            elif r['table_number'] == '3':
-                combined.add('Henrik Larsson')
+            # Explicit legend additions for notable non-goal puzzles
+            if gday == '3':
+                if r['table_number'] == '1':
+                    combined.add('Jonas Rouhi')
+                elif r['table_number'] == '2':
+                    combined.update(['Gianluca Zambrotta', 'Thierry Henry', 'Lilian Thuram', 'Edgar Davids', 'Michael Laudrup'])
 
-        # Strictly exclude the puzzle's featured star (by normalized name) and deduplicate variants
-        excluded_norm = normalize_player_name(excluded)
-        deduped = [
-            name for name in dedupe_canonical_names(combined)
-            if normalize_player_name(name) != excluded_norm
-        ]
+            # Strictly exclude the puzzle's featured star (by normalized name) and deduplicate variants
+            excluded_norm = normalize_player_name(excluded)
+            deduped = sorted(
+                name for name in dedupe_canonical_names(combined)
+                if normalize_player_name(name) != excluded_norm
+            )
 
-        added = len(deduped) - len(cur_ans)
-        total_added += added
-        sorted_ans = sorted(deduped)
+            processed.append({
+                'row': r,
+                'orig_count': len(cur_ans),
+                'label': lbl,
+                'answers': deduped,
+            })
 
-        r['answers'] = json.dumps(sorted_ans, ensure_ascii=False)
-        r['answer_count'] = str(len(sorted_ans))
-        updated_rows.append(r)
+        # Natural bounding pass: keep every table within [MIN_ANSWERS, MAX_ANSWERS]
+        for idx, item in enumerate(processed):
+            lbl = item['label']
+            answers = item['answers']
+            excluded = item['row']['excluded_player']
+
+            if MIN_ANSWERS <= len(answers) <= MAX_ANSWERS:
+                continue
+
+            other_tables = [p for j, p in enumerate(processed) if j != idx]
+            other_labels = {p['label'] for p in other_tables}
+            replaced = False
+
+            m_ng = re.match(r'^(.+?)\s+with\s+(\d+)\+\s*career goals$', lbl)
+            if m_ng and len(answers) > MAX_ANSWERS:
+                adj = m_ng.group(1).strip()
+                cur_n = int(m_ng.group(2))
+                nat = get_nation_from_demonym(adj)
+                if nat:
+                    excl_goals = get_player_goals_by_identity(excluded, nat, player_goals, by_norm_name_nat)
+                    for next_t in GOAL_THRESHOLDS:
+                        if next_t <= cur_n:
+                            continue
+                        if excl_goals < next_t:
+                            break
+                        new_lbl, new_ans = index.crit_nat_goals(nat, next_t, excluded)
+                        if MIN_ANSWERS <= len(new_ans) <= MAX_ANSWERS and new_lbl not in other_labels:
+                            print(f"  Day {gday} T{item['row']['table_number']} ({excluded}): raised '{lbl}' ({len(answers)}) -> '{new_lbl}' ({len(new_ans)})")
+                            item['label'] = new_lbl
+                            item['answers'] = sorted(new_ans)
+                            replaced = True
+                            rebound_count += 1
+                            break
+
+            if not replaced:
+                sub = _pick_bounded_replacement(excluded, other_tables, players, p_clubs, index)
+                if sub is not None:
+                    new_lbl, new_ans = sub
+                    print(f"  Day {gday} T{item['row']['table_number']} ({excluded}): substituted '{lbl}' ({len(answers)}) -> '{new_lbl}' ({len(new_ans)})")
+                    item['label'] = new_lbl
+                    item['answers'] = new_ans
+                    rebound_count += 1
+                else:
+                    print(f"  WARNING: Day {gday} T{item['row']['table_number']} ({excluded}) '{lbl}' has {len(answers)} answers and no bounded replacement found")
+
+        for item in processed:
+            r = item['row']
+            sorted_ans = item['answers']
+            total_added += len(sorted_ans) - item['orig_count']
+            r['table_label'] = item['label']
+            r['answers'] = json.dumps(sorted_ans, ensure_ascii=False)
+            r['answer_count'] = str(len(sorted_ans))
+            updated_rows.append(r)
 
     with open(csv_path, 'w', newline='', encoding='utf-8') as f:
         w = csv.DictWriter(f, fieldnames=FIELDS)
         w.writeheader()
         w.writerows(updated_rows)
 
-    print(f"✅ Successfully enriched {len(updated_rows)} tables (+{total_added} missing answers restored)")
+    print(f"✅ Successfully enriched {len(updated_rows)} tables (delta {total_added:+d} answers, {rebound_count} tables naturally bounded)")
     return True
 
 
@@ -584,16 +1013,26 @@ def main():
     # Full regeneration mode (only if --regenerate is passed)
     rng = random.Random(SEED)
     p_clubs, player_meta, club_to_entities, entity_name, entity_clubs = load_career_database()
-    players = load_player_whitelist()
+    players, by_id, by_norm_name_nat = load_player_whitelist_with_lookups()
     dc_mv = load_dc_market_values(players)
-    player_goals = load_career_goals(players)
-    index = PlayerIndex(players, p_clubs, club_to_entities, entity_name, entity_clubs, player_goals, dc_mv)
+    player_goals = load_career_goals(players, by_id=by_id, by_norm_name_nat=by_norm_name_nat)
+    index = PlayerIndex(
+        players,
+        p_clubs,
+        club_to_entities,
+        entity_name,
+        entity_clubs,
+        player_goals,
+        dc_mv,
+        by_id=by_id,
+        by_norm_name_nat=by_norm_name_nat,
+    )
 
     cands = sorted(
         (p for p, m in players.items()
          if index.get_player_peak_value(p) >= MIN_EXCLUDED_VAL
          and len(p_clubs.get(p, set()) & MAJOR_CLUBS) >= MIN_MAJOR_CLUBS
-         and m['nationality'] in set(NAT_ADJ.keys())),
+         and is_known_nationality(m.get('nationality', ''))),
         key=lambda p: -index.get_player_peak_value(p),
     )
     print(f"Excluded-player candidates: {len(cands)}")
