@@ -25,8 +25,27 @@ DATA_DIR = os.path.join(BASE_DIR, "data")
 FIXTURES_FILE = os.path.join(DATA_DIR, "fixtures_calendar.json")
 LEDGER_FILE = os.path.join(DATA_DIR, "puzzle_schedule_ledger.json")
 
-TOTAL_PUZZLES = 180
+TOTAL_PUZZLES = 180  # fallback only when cycleDays is omitted in games.json
 FREEZE_DAYS = 100
+GAMES_JSON_FILE = os.path.join(BASE_DIR, "games.json")
+
+
+def load_game_cycle_days(games_json_path=None):
+    """Load per-game cycleDays from games.json."""
+    path = games_json_path or GAMES_JSON_FILE
+    if not os.path.exists(path):
+        return {}
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            games = json.load(f)
+        return {
+            g["id"]: int(g["cycleDays"])
+            for g in games
+            if g.get("id") and g.get("cycleDays") is not None and int(g["cycleDays"]) > 0
+        }
+    except Exception as e:
+        print(f"⚠️ Error loading {path}: {e}")
+        return {}
 
 # Base Launch Date: 2026-07-27 (Playmaker Day 1)
 DEFAULT_START_DATE = datetime.date(2026, 7, 27)
@@ -117,6 +136,10 @@ def build_schedule_ledger(start_date=DEFAULT_START_DATE, total_days=365):
     """
     fixtures_map = load_fixtures_map()
     club_puzzles, nat_puzzles, scorers_comp_puzzles = load_puzzle_metadata()
+    cycle_days_map = load_game_cycle_days()
+
+    def game_cycle(game_id):
+        return cycle_days_map.get(game_id, TOTAL_PUZZLES)
 
     # State tracking
     # last_used_puzzles[game_id][puzzle_id] = day_index
@@ -140,7 +163,7 @@ def build_schedule_ledger(start_date=DEFAULT_START_DATE, total_days=365):
     rotation_cursor = {}
     for gid, ld in LAUNCH_DATES.items():
         tom_diff = ((TODAY_DATE + datetime.timedelta(days=1)) - ld).days
-        rotation_cursor[gid] = (tom_diff % TOTAL_PUZZLES) + 1
+        rotation_cursor[gid] = (tom_diff % game_cycle(gid)) + 1
 
     # Reverse lookup: puzzle_num -> club in daily_transfer_games.csv
     puzzle_to_club = {}
@@ -172,10 +195,11 @@ def build_schedule_ledger(start_date=DEFAULT_START_DATE, total_days=365):
         }
         for gid, ld in LAUNCH_DATES.items():
             diff = (c_date - ld).days
+            g_cycle = game_cycle(gid)
             if diff >= 0:
-                pnum = (diff % TOTAL_PUZZLES) + 1
+                pnum = (diff % g_cycle) + 1
             else:
-                pnum = ((PRE_LAUNCH_FILLERS[gid] + diff - 1) % TOTAL_PUZZLES) + 1
+                pnum = ((PRE_LAUNCH_FILLERS[gid] + diff - 1) % g_cycle) + 1
             last_used_puzzles[gid][pnum] = d_idx
             day_entry["puzzles"][gid] = pnum
             if gid in ["top_transfers", "club_connect"]:
@@ -270,13 +294,14 @@ def build_schedule_ledger(start_date=DEFAULT_START_DATE, total_days=365):
 
         if not selected_cc:
             # Fallback to rotation
+            cc_cycle = game_cycle("club_connect")
             curr = rotation_cursor["club_connect"]
-            for offset in range(TOTAL_PUZZLES):
-                candidate = ((curr + offset - 1) % TOTAL_PUZZLES) + 1
+            for offset in range(cc_cycle):
+                candidate = ((curr + offset - 1) % cc_cycle) + 1
                 if is_puzzle_valid("club_connect", candidate, is_matchday=False):
                     selected_cc = candidate
                     record_selection("club_connect", candidate)
-                    rotation_cursor["club_connect"] = (candidate % TOTAL_PUZZLES) + 1
+                    rotation_cursor["club_connect"] = (candidate % cc_cycle) + 1
                     break
 
         # B. Top Transfers (Club or Nationality Matchday Target)
@@ -309,13 +334,14 @@ def build_schedule_ledger(start_date=DEFAULT_START_DATE, total_days=365):
 
         if not selected_tt:
             # Fallback to rotation
+            tt_cycle = game_cycle("top_transfers")
             curr = rotation_cursor["top_transfers"]
-            for offset in range(TOTAL_PUZZLES):
-                candidate = ((curr + offset - 1) % TOTAL_PUZZLES) + 1
+            for offset in range(tt_cycle):
+                candidate = ((curr + offset - 1) % tt_cycle) + 1
                 if is_puzzle_valid("top_transfers", candidate, is_matchday=False):
                     selected_tt = candidate
                     record_selection("top_transfers", candidate)
-                    rotation_cursor["top_transfers"] = (candidate % TOTAL_PUZZLES) + 1
+                    rotation_cursor["top_transfers"] = (candidate % tt_cycle) + 1
                     break
 
         # Set finalized matchday context if active
@@ -344,23 +370,25 @@ def build_schedule_ledger(start_date=DEFAULT_START_DATE, total_days=365):
 
         if not selected_ts:
             # Fallback to rotation
+            ts_cycle = game_cycle("top_scorers")
             curr = rotation_cursor["top_scorers"]
-            for offset in range(TOTAL_PUZZLES):
-                candidate = ((curr + offset - 1) % TOTAL_PUZZLES) + 1
+            for offset in range(ts_cycle):
+                candidate = ((curr + offset - 1) % ts_cycle) + 1
                 if is_puzzle_valid("top_scorers", candidate):
                     selected_ts = candidate
                     record_selection("top_scorers", candidate)
-                    rotation_cursor["top_scorers"] = (candidate % TOTAL_PUZZLES) + 1
+                    rotation_cursor["top_scorers"] = (candidate % ts_cycle) + 1
                     break
 
         # D. Standard Player Journey Games (Transfer Destination, Player Chain, Passport FC)
         for gid in ["transfer_destination", "player_chain", "passport_fc"]:
+            g_cycle = game_cycle(gid)
             curr = rotation_cursor[gid]
-            for offset in range(TOTAL_PUZZLES):
-                candidate = ((curr + offset - 1) % TOTAL_PUZZLES) + 1
+            for offset in range(g_cycle):
+                candidate = ((curr + offset - 1) % g_cycle) + 1
                 if is_puzzle_valid(gid, candidate):
                     record_selection(gid, candidate)
-                    rotation_cursor[gid] = (candidate % TOTAL_PUZZLES) + 1
+                    rotation_cursor[gid] = (candidate % g_cycle) + 1
                     break
 
         ledger[date_str] = day_entry
@@ -386,6 +414,7 @@ def audit_schedule_freeze(ledger=None):
     print(f"\n🔍 Auditing schedule ledger across {len(sorted_dates)} dates ({sorted_dates[0]} to {sorted_dates[-1]})...")
 
     games = ["top_transfers", "transfer_destination", "top_scorers", "club_connect", "player_chain", "passport_fc"]
+    cycle_days_map = load_game_cycle_days()
     last_seen_puzzles = {g: {} for g in games}
     issues = []
     matchdays_count = 0
@@ -400,6 +429,10 @@ def audit_schedule_freeze(ledger=None):
             pnum = puzzles.get(g)
             if pnum is None:
                 issues.append(f"{date_str}: Missing puzzle assignment for game '{g}'")
+                continue
+            max_pnum = cycle_days_map.get(g, TOTAL_PUZZLES)
+            if not (1 <= pnum <= max_pnum):
+                issues.append(f"{date_str}: Out-of-bounds puzzle #{pnum} for game '{g}' (expected 1..{max_pnum})")
                 continue
 
             last_day = last_seen_puzzles[g].get(pnum)

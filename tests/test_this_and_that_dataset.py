@@ -38,11 +38,13 @@ class TestThisAndThatDataset(unittest.TestCase):
         self.assertTrue(os.path.exists(self.csv_path), "daily_this_and_that_games.csv does not exist")
         self.assertGreater(len(self.rows), 0, "daily_this_and_that_games.csv is empty")
 
-    def test_continuous_180_days(self):
-        """Verify exactly 180 continuous daily puzzles (game_day 1 to 180)."""
-        self.assertEqual(len(self.rows), 180, f"Expected 180 puzzles, found {len(self.rows)}")
+    def test_continuous_cycle_days(self):
+        """Verify continuous daily puzzles matching this_and_that cycleDays in games.json."""
+        with open(os.path.join(PROJECT_ROOT, "games.json"), "r", encoding="utf-8") as f:
+            cycle_days = next(int(g["cycleDays"]) for g in json.load(f) if g["id"] == "this_and_that")
+        self.assertEqual(len(self.rows), cycle_days, f"Expected {cycle_days} puzzles, found {len(self.rows)}")
         days = [int(r["game_day"]) for r in self.rows]
-        self.assertEqual(days, list(range(1, 181)), "game_day sequence is not continuous 1..180")
+        self.assertEqual(days, list(range(1, cycle_days + 1)), f"game_day sequence is not continuous 1..{cycle_days}")
 
     def test_goldilocks_pool_sizing(self):
         """Verify every challenge has between 4 and 9 answers."""

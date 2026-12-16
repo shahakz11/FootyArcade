@@ -54,7 +54,7 @@ from scripts.nationality_utils import (
 # ── Tuning constants ─────────────────────────────────────────────────────
 
 SEED              = 42
-TARGET_PUZZLES    = 180
+TARGET_PUZZLES    = 360
 MIN_ANSWERS       = 3       # per column
 MAX_ANSWERS       = 25      # per column (matches tests/test_anyone_but_dataset.py)
 MIN_TOTAL_UNIQUE  = 8       # across all 3 columns
@@ -998,14 +998,137 @@ def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
     return True
 
 
+def _read_existing_anyone_but_prefix(csv_path, preserve_max_day=180):
+    if not os.path.exists(csv_path) or preserve_max_day <= 0:
+        return "", None, 0, set()
+    with open(csv_path, "r", encoding="utf-8", newline="") as f:
+        raw_lines = f.readlines()
+    if not raw_lines:
+        return "", None, 0, set()
+    header = next(csv.reader([raw_lines[0]]))
+    gday_idx = header.index("game_day")
+    excl_idx = header.index("excluded_player")
+    kept_lines = [raw_lines[0]]
+    max_day = 0
+    used_excluded = set()
+    for line in raw_lines[1:]:
+        if not line.strip():
+            continue
+        row = next(csv.reader([line]))
+        day = int(float(row[gday_idx]))
+        if day <= preserve_max_day:
+            kept_lines.append(line)
+            if day > max_day:
+                max_day = day
+            used_excluded.add(normalize_player_name(row[excl_idx]).lower())
+    raw_prefix = "".join(kept_lines)
+    if raw_prefix and not raw_prefix.endswith("\n"):
+        raw_prefix += "\n"
+    return raw_prefix, header, max_day, used_excluded
+
+
+def append_expand_dataset(csv_path="daily_anyone_but_games.csv", target_days=TARGET_PUZZLES, preserve_days=180):
+    raw_prefix, existing_cols, existing_max_day, used_excluded_norm = _read_existing_anyone_but_prefix(
+        csv_path, preserve_max_day=preserve_days
+    )
+    needed = max(0, target_days - existing_max_day)
+    if needed <= 0:
+        print(f"Already at {existing_max_day} days (target={target_days}).")
+        return True
+
+    print(f"\n🔄 Append-expanding Anyone But from Day {existing_max_day + 1} to Day {target_days} ({needed} new puzzles)...")
+    rng = random.Random(SEED + 180)
+    p_clubs, player_meta, club_to_entities, entity_name, entity_clubs = load_career_database()
+    players, by_id, by_norm_name_nat = load_player_whitelist_with_lookups()
+    dc_mv = load_dc_market_values(players)
+    player_goals = load_career_goals(players, by_id=by_id, by_norm_name_nat=by_norm_name_nat)
+    index = PlayerIndex(
+        players,
+        p_clubs,
+        club_to_entities,
+        entity_name,
+        entity_clubs,
+        player_goals,
+        dc_mv,
+        by_id=by_id,
+        by_norm_name_nat=by_norm_name_nat,
+    )
+
+    # Primary tier (>= 30M) + secondary tier (>= 10M) sorted by peak value
+    cands = sorted(
+        (p for p, m in players.items()
+         if index.get_player_peak_value(p) >= 10_000_000
+         and len(p_clubs.get(p, set()) & MAJOR_CLUBS) >= MIN_MAJOR_CLUBS
+         and is_known_nationality(m.get('nationality', ''))
+         and normalize_player_name(p).lower() not in used_excluded_norm),
+        key=lambda p: -index.get_player_peak_value(p),
+    )
+    print(f"New excluded-player candidates: {len(cands)}")
+
+    new_puzzles = []
+    used = set(used_excluded_norm)
+    for pname in cands:
+        if len(new_puzzles) >= needed:
+            break
+        pnorm = normalize_player_name(pname).lower()
+        if pnorm in used:
+            continue
+        combo = best_puzzle_for(pname, players, p_clubs, player_goals, index)
+        if combo is None:
+            continue
+        new_puzzles.append({
+            'excluded_player': pname,
+            'excluded_player_id': players.get(pname, {}).get('id', 0) or 0,
+            'val': index.get_player_peak_value(pname),
+            'tables': [
+                {
+                    'label': c[1],
+                    'answers': sorted(c[2]),
+                }
+                for c in combo
+            ],
+        })
+        used.add(pnorm)
+
+    scheduled = schedule(new_puzzles, rng)
+    cols = existing_cols or FIELDS
+    new_rows = []
+    for idx_p, puz in enumerate(scheduled):
+        gday = existing_max_day + idx_p + 1
+        for tnum, tbl in enumerate(puz['tables'], start=1):
+            ans = sorted(tbl['answers'])
+            new_rows.append({
+                'game_day': gday,
+                'excluded_player': puz['excluded_player'],
+                'excluded_player_id': puz.get('excluded_player_id', 0),
+                'table_number': tnum,
+                'total_tables': len(puz['tables']),
+                'table_label': tbl['label'],
+                'answer_count': len(ans),
+                'answers': json.dumps(ans, ensure_ascii=False),
+            })
+
+    with open(csv_path, 'w', encoding='utf-8', newline='') as f_out:
+        f_out.write(raw_prefix)
+        writer = csv.DictWriter(f_out, fieldnames=cols)
+        writer.writerows(new_rows)
+
+    print(f"✅ Appended {len(scheduled)} new Anyone But puzzles (total {existing_max_day + len(scheduled)} days, preserved 1..{existing_max_day}) to {csv_path}")
+    return True
+
+
 # ── Main ─────────────────────────────────────────────────────────────────
 
 def main():
     base_dir = os.path.dirname(os.path.abspath(__file__))
     os.chdir(base_dir)
 
-    # By default, enrich existing dataset to preserve launched puzzles
     csv_path = os.path.join(base_dir, 'daily_anyone_but_games.csv')
+    if '--append-expand' in sys.argv:
+        append_expand_dataset(csv_path, target_days=TARGET_PUZZLES, preserve_days=180)
+        return
+
+    # By default, enrich existing dataset to preserve launched puzzles
     if os.path.exists(csv_path) and '--regenerate' not in sys.argv:
         enrich_dataset(csv_path)
         return

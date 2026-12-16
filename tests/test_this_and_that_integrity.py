@@ -178,9 +178,11 @@ class TestThisAndThatIntegrity(unittest.TestCase):
                     f"Whitelisted player '{low_mv_player}' was dropped by _is_valid_answer",
                 )
 
-    def test_all_180_puzzles_full_pool_parity(self):
-        """All 180 rows of daily_this_and_that_games.csv match exact full intersections with zero dropped players."""
-        self.assertEqual(len(self.rows), 180)
+    def test_all_cycle_puzzles_full_pool_parity(self):
+        """All rows of daily_this_and_that_games.csv (1..cycleDays) match exact full intersections with zero dropped players."""
+        with open(os.path.join(PROJECT_ROOT, "games.json"), "r", encoding="utf-8") as f:
+            cycle_days = next(int(g["cycleDays"]) for g in json.load(f) if g["id"] == "this_and_that")
+        self.assertEqual(len(self.rows), cycle_days)
         seen_scenarios = set()
         verifier = PuzzleVerifier(fix_mode=False, dry_run=True)
         verifier._tat_engine = self.engine

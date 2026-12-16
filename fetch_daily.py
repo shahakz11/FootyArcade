@@ -59,8 +59,40 @@ csv.field_size_limit(sys.maxsize)
 # ─────────────────────────────────────────────────────────────
 # Constants
 # ─────────────────────────────────────────────────────────────
-TOTAL_DAYS   = 180   # puzzle cycle length
+TOTAL_DAYS   = 180   # default fallback puzzle cycle length when cycleDays is omitted in games.json
 GAMES_JSON   = "games.json"
+
+
+def load_game_cycle_days(games_json_path=None, games=None):
+    """Return a dict mapping game_id -> explicit cycleDays from games.json."""
+    if games is None:
+        path = games_json_path or os.path.join(ROOT_DIR, GAMES_JSON)
+        if not os.path.exists(path):
+            return {}
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                games = json.load(f)
+        except Exception:
+            return {}
+    result = {}
+    for g in games:
+        gid = g.get("id")
+        cd = g.get("cycleDays")
+        if gid and cd is not None:
+            try:
+                cd_int = int(cd)
+                if cd_int > 0:
+                    result[gid] = cd_int
+            except (TypeError, ValueError):
+                pass
+    return result
+
+
+def get_game_cycle_days(game_id, games=None, default=TOTAL_DAYS):
+    """Return configured cycleDays for game_id from games.json, falling back to default."""
+    if not game_id:
+        return default
+    return load_game_cycle_days(games=games).get(game_id, default)
 TEMPLATES_DIR = "templates"
 OUTPUT_DIR   = "games"
 CATALOG_DIR  = os.path.join(OUTPUT_DIR, "catalog")
@@ -2800,11 +2832,15 @@ def main():
     if schedule_ledger:
         print(f"📖 Loaded schedule ledger ({len(schedule_ledger)} dates mapped)")
 
+    cycle_days_by_game = load_game_cycle_days(games=all_games)
+
     # Determine (chronological_puzzle_num, content_puzzle_id) for target date and game
-    def puzzle_for_offset(off, launch_date_str="", game_id="", cycle_days=TOTAL_DAYS):
+    def puzzle_for_offset(off, launch_date_str="", game_id="", cycle_days=None):
         target_date = datetime.today() + timedelta(days=args.offset - off)
         date_str = target_date.strftime("%Y-%m-%d")
         today_str = datetime.today().strftime("%Y-%m-%d")
+        if cycle_days is None and game_id:
+            cycle_days = cycle_days_by_game.get(game_id, TOTAL_DAYS)
         effective_cycle = int(cycle_days) if cycle_days and int(cycle_days) > 0 else TOTAL_DAYS
 
         if args.random:

@@ -274,8 +274,22 @@ def load_destination_puzzle(target_date=None, puzzle_num_override=None):
                 pass
         if not puzzle_id:
             launch_dt = datetime.date(2026, 7, 27)
+            cycle_days = 180
+            games_json_path = os.path.join(BASE_DIR, "games.json")
+            if os.path.exists(games_json_path):
+                try:
+                    with open(games_json_path, "r", encoding="utf-8") as f:
+                        for g in json.load(f):
+                            if g.get("id") == "transfer_destination":
+                                if g.get("launchDate"):
+                                    launch_dt = datetime.datetime.strptime(g["launchDate"], "%Y-%m-%d").date()
+                                if g.get("cycleDays") and int(g["cycleDays"]) > 0:
+                                    cycle_days = int(g["cycleDays"])
+                                break
+                except Exception:
+                    pass
             diff = (target_dt - launch_dt).days
-            puzzle_id = (diff % 180) + 1
+            puzzle_id = (diff % cycle_days) + 1
 
     if not os.path.exists(DESTINATION_CSV):
         raise FileNotFoundError(f"Missing {DESTINATION_CSV}")
@@ -1001,7 +1015,7 @@ def main():
     parser = argparse.ArgumentParser(description="Playmaker Career Flight Map Short Video Generator")
     parser.add_argument("--date", type=str, default=None, help="Target date YYYY-MM-DD (defaults to n-2, two days ago)")
     parser.add_argument("--days-back", type=int, default=2, help="Number of days back from today (default 2)")
-    parser.add_argument("--puzzle", type=int, default=None, help="Direct puzzle number override (1-180)")
+    parser.add_argument("--puzzle", type=int, default=None, help="Direct puzzle number override (1..cycleDays)")
     parser.add_argument("--output", type=str, default=None, help="Output MP4 video path")
     parser.add_argument("--preview", action="store_true", help="Generate single preview JPEG frame instead of full video")
     parser.add_argument("--force", action="store_true", help="Force re-rendering even if output file exists")

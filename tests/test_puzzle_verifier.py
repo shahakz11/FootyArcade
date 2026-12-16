@@ -64,11 +64,33 @@ class TestPuzzleVerifier(unittest.TestCase):
         self.assertEqual(normalize_str("Łukasz Fabiański"), "lukasz fabianski")
 
     def test_calculate_puzzle_num(self):
+        # Default 180 fallback when no game_id or cycle_days supplied
         p_today = calculate_puzzle_num(0)
         p_tomorrow = calculate_puzzle_num(1)
         self.assertTrue(1 <= p_today <= 180)
         self.assertTrue(1 <= p_tomorrow <= 180)
         self.assertEqual((p_today % 180) + 1, p_tomorrow)
+
+        # Per-game cycleDays from games.json (360-day and 365-day modes)
+        with open(os.path.join(PROJECT_ROOT, "games.json"), "r", encoding="utf-8") as f:
+            games = json.load(f)
+        for g in games:
+            gid = g["id"]
+            cycle = int(g["cycleDays"])
+            self.assertGreaterEqual(cycle, 360, f"{gid} must have cycleDays >= 360")
+            p0 = calculate_puzzle_num(0, g.get("launchDate", ""), cycle_days=cycle, game_id=gid)
+            p1 = calculate_puzzle_num(1, g.get("launchDate", ""), cycle_days=cycle, game_id=gid)
+            self.assertTrue(1 <= p0 <= cycle, f"{gid} p0={p0} out of 1..{cycle}")
+            self.assertTrue(1 <= p1 <= cycle, f"{gid} p1={p1} out of 1..{cycle}")
+            self.assertEqual((p0 % cycle) + 1, p1, f"{gid} wrap mismatch for cycle={cycle}")
+
+        # Explicit 365-day wrap check for teammates
+        teammates = next(g for g in games if g["id"] == "teammates")
+        self.assertEqual(teammates["cycleDays"], 365)
+        self.assertEqual(
+            calculate_puzzle_num(0, teammates["launchDate"], cycle_days=365, game_id="teammates"),
+            calculate_puzzle_num(365, teammates["launchDate"], cycle_days=365, game_id="teammates"),
+        )
 
     def test_parse_offsets_arg(self):
         self.assertEqual(parse_offsets_arg("0-7", 1), [0, 1, 2, 3, 4, 5, 6, 7])
@@ -86,7 +108,7 @@ class TestPuzzleVerifier(unittest.TestCase):
             gid = g["id"]
             pnums = []
             for offset in range(8):
-                pnum = calculate_puzzle_num(offset, g.get("launchDate", ""))
+                pnum = calculate_puzzle_num(offset, g.get("launchDate", ""), cycle_days=g.get("cycleDays"), game_id=gid)
                 pnums.append(pnum)
                 question, summary, _ = verifier.run_deterministic_audit(gid, pnum)
                 self.assertIsNotNone(question, f"{gid} offset {offset} (puzzle #{pnum}) returned no question")
@@ -481,13 +503,16 @@ class TestPuzzleVerifier(unittest.TestCase):
             messages = [i["message"] for i in v.issues if i["severity"] == "ERROR"]
             self.assertTrue(any("truncated nat_goals pool" in m and "Alan Shearer" in m for m in messages), messages)
 
-    def test_anyone_but_auditor_passes_all_180_days(self):
-        """All 180 regenerated Anyone But puzzles pass deterministic Tier 1 audit_anyone_but() with 0 errors."""
+    def test_anyone_but_auditor_passes_all_cycle_days(self):
+        """All Anyone But puzzles (1..cycleDays) pass deterministic Tier 1 audit_anyone_but() with 0 errors."""
+        with open(os.path.join(PROJECT_ROOT, "games.json"), "r", encoding="utf-8") as f:
+            games = {g["id"]: g for g in json.load(f)}
+        cycle_days = int(games["anyone_but"]["cycleDays"])
         v = PuzzleVerifier(fix_mode=False, dry_run=True)
-        for gday in range(1, 181):
+        for gday in range(1, cycle_days + 1):
             v.audit_anyone_but(gday)
         errors = [i for i in v.issues if i["severity"] == "ERROR"]
-        self.assertEqual(len(errors), 0, f"Expected 0 Tier 1 errors across 180 Anyone But puzzles, found: {errors[:10]}")
+        self.assertEqual(len(errors), 0, f"Expected 0 Tier 1 errors across {cycle_days} Anyone But puzzles, found: {errors[:10]}")
 
 
 if __name__ == "__main__":

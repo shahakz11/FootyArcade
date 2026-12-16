@@ -152,13 +152,31 @@ def load_master_entities():
     return all_clubs, all_players, club_set, player_set
 
 
-def calculate_puzzle_num(offset_days, launch_date_str=""):
+def _load_cycle_days_map():
+    if not os.path.exists(GAMES_JSON):
+        return {}
+    try:
+        with open(GAMES_JSON, "r", encoding="utf-8") as f:
+            games = json.load(f)
+        return {
+            g["id"]: int(g["cycleDays"])
+            for g in games
+            if g.get("id") and g.get("cycleDays") is not None and int(g["cycleDays"]) > 0
+        }
+    except Exception:
+        return {}
+
+
+def calculate_puzzle_num(offset_days, launch_date_str="", cycle_days=None, game_id=""):
     launch_dt = datetime.strptime(launch_date_str, "%Y-%m-%d") if launch_date_str else DEFAULT_LAUNCH_DATE
     target_date = datetime.today() + timedelta(days=offset_days)
     days_diff = (target_date.date() - launch_dt.date()).days
     if days_diff < 0:
         return 1
-    return (days_diff % TOTAL_DAYS) + 1
+    if cycle_days is None and game_id:
+        cycle_days = _load_cycle_days_map().get(game_id)
+    effective_cycle = int(cycle_days) if cycle_days and int(cycle_days) > 0 else TOTAL_DAYS
+    return (days_diff % effective_cycle) + 1
 
 
 def parse_json_from_llm(text):
@@ -2040,7 +2058,7 @@ def main():
     parser = argparse.ArgumentParser(description="Proactive Daily Puzzle Verification & Auto-Sync Cron")
     parser.add_argument("--offset", type=int, default=1, help="Day offset to audit (default: 1 = tomorrow's puzzle).")
     parser.add_argument("--offsets", type=str, default="", help="Range or comma-separated day offsets to audit (e.g. '0-7' for freshness check).")
-    parser.add_argument("--puzzle", type=int, default=0, help="Explicit puzzle number (1-180) to verify.")
+    parser.add_argument("--puzzle", type=int, default=0, help="Explicit puzzle number (1..cycleDays) to verify.")
     parser.add_argument("--game", type=str, default="", help="Specific game ID to verify (default: all active games).")
     parser.add_argument("--fix", action="store_true", default=True, help="Automatically fix missing entities and recompile (default: True).")
     parser.add_argument("--no-fix", dest="fix", action="store_false", help="Do not apply auto-fixes.")
@@ -2114,7 +2132,16 @@ def main():
 
         seen_pnums = []
         for off in offsets:
-            p_num = args.puzzle if args.puzzle > 0 else calculate_puzzle_num(off, g.get("launchDate", ""))
+            p_num = (
+                args.puzzle
+                if args.puzzle > 0
+                else calculate_puzzle_num(
+                    off,
+                    g.get("launchDate", ""),
+                    cycle_days=g.get("cycleDays"),
+                    game_id=gid,
+                )
+            )
             seen_pnums.append(p_num)
             if off == primary_offset:
                 puzzles_verified[gid] = p_num

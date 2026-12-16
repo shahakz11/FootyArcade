@@ -15,7 +15,9 @@ Outputs: daily_passport_fc_games.csv
 """
 
 import os
+import csv
 import json
+import math
 import re
 import unicodedata
 from collections import defaultdict, Counter
@@ -370,17 +372,46 @@ def load_data():
     return club_nat_sorted, club_nat_prominence, player_prominence
 
 
-def build_puzzles(club_nat_players, club_nat_prominence, total_days=180):
-    print(f"Building {total_days} daily puzzles...")
+def _read_existing_passport_prefix(csv_path, preserve_max_day=180):
+    if not os.path.exists(csv_path) or preserve_max_day <= 0:
+        return "", None, 0, pd.DataFrame()
+    with open(csv_path, "r", encoding="utf-8", newline="") as f:
+        raw_lines = f.readlines()
+    if not raw_lines:
+        return "", None, 0, pd.DataFrame()
+    header = next(csv.reader([raw_lines[0]]))
+    gday_idx = header.index("game_day")
+    kept_lines = [raw_lines[0]]
+    max_day = 0
+    for line in raw_lines[1:]:
+        if not line.strip():
+            continue
+        row = next(csv.reader([line]))
+        day = int(float(row[gday_idx]))
+        if day <= preserve_max_day:
+            kept_lines.append(line)
+            if day > max_day:
+                max_day = day
+    raw_prefix = "".join(kept_lines)
+    if raw_prefix and not raw_prefix.endswith("\n"):
+        raw_prefix += "\n"
+    existing_df = pd.read_csv(csv_path)
+    existing_df = existing_df[existing_df["game_day"] <= preserve_max_day].copy()
+    return raw_prefix, header, max_day, existing_df
 
-    # Build balanced club schedule: each of the 45 clubs appears 4 times across 180 days
+
+def build_puzzles(club_nat_players, club_nat_prominence, total_days=360, preserve_days=180):
+    print(f"Building {total_days} daily puzzles (preserve_days={preserve_days})...")
+
+    # Build balanced club schedule: each of the 45 clubs appears evenly across total_days
     leagues = ["Spain", "England", "Italy", "Germany", "France", "Netherlands", "Portugal", "Turkey", "Scotland"]
     by_league = defaultdict(list)
     for c in MAJOR_CLUBS:
         by_league[c['country']].append(c['name'])
 
+    num_cycles = max(4, math.ceil(total_days / len(MAJOR_CLUBS)))
     all_cycles = []
-    for cycle in range(4):
+    for cycle in range(num_cycles):
         cycle_clubs = []
         league_ptrs = {k: 0 for k in leagues}
         while any(by_league[k] for k in leagues if league_ptrs[k] < len(by_league[k])):
@@ -389,7 +420,7 @@ def build_puzzles(club_nat_players, club_nat_prominence, total_days=180):
                     c = by_league[l][league_ptrs[l]]
                     cycle_clubs.append(c)
                     league_ptrs[l] += 1
-        shift = (cycle * 11) % 45
+        shift = (cycle * 11) % len(MAJOR_CLUBS)
         rotated = cycle_clubs[shift:] + cycle_clubs[:shift]
         all_cycles.extend(rotated)
 
@@ -398,32 +429,70 @@ def build_puzzles(club_nat_players, club_nat_prominence, total_days=180):
         b_idx = all_cycles.index('Barcelona')
         all_cycles[0], all_cycles[b_idx] = all_cycles[b_idx], all_cycles[0]
 
+    out_csv = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'daily_passport_fc_games.csv')
+    raw_prefix, existing_cols, existing_max_day, existing_df = _read_existing_passport_prefix(
+        out_csv, preserve_max_day=preserve_days
+    )
+
     puzzle_schedule = []
     used_combos = defaultdict(set)
     used_unicorns = defaultdict(set)
     used_nats = defaultdict(Counter)
 
-    # Day 1: Curated Barcelona puzzle
-    barca_nats = club_nat_players.get('Barcelona', {})
-    day1_puzzle = {
-        'game_day': 1,
-        'club': 'Barcelona',
-        'steps': [
-            {'step': 1, 'difficulty': 'Easy', 'nationality': 'France', 'count': len(barca_nats.get('France', [])), 'players': barca_nats.get('France', [])},
-            {'step': 2, 'difficulty': 'Medium', 'nationality': 'Argentina', 'count': len(barca_nats.get('Argentina', [])), 'players': barca_nats.get('Argentina', [])},
-            {'step': 3, 'difficulty': 'Hard', 'nationality': 'Ivory Coast', 'count': len(barca_nats.get('Ivory Coast', [])), 'players': barca_nats.get('Ivory Coast', [])},
-            {'step': 4, 'difficulty': 'The Unicorn', 'nationality': 'Iceland', 'count': len(barca_nats.get('Iceland', [])), 'players': barca_nats.get('Iceland', [])},
-        ]
-    }
-    puzzle_schedule.append(day1_puzzle)
-    used_combos['Barcelona'].add(('France', 'Argentina', 'Ivory Coast', 'Iceland'))
-    used_unicorns['Barcelona'].add('Iceland')
-    for n in ['France', 'Argentina', 'Ivory Coast', 'Iceland']:
-        used_nats['Barcelona'][n] += 1
+    if existing_max_day > 0:
+        # Seed used combos/unicorns/nats from preserved Days 1..existing_max_day
+        for _, grp in existing_df.groupby('game_day'):
+            grp = grp.sort_values('step_number')
+            club = str(grp['club'].iloc[0])
+            nats_seq = tuple(str(n) for n in grp['nationality'].tolist())
+            if len(nats_seq) == 4:
+                used_combos[club].add(nats_seq)
+                used_unicorns[club].add(nats_seq[-1])
+            for n in nats_seq:
+                used_nats[club][n] += 1
+        start_day = existing_max_day + 1
+    else:
+        # Day 1: Curated Barcelona puzzle
+        barca_nats = club_nat_players.get('Barcelona', {})
+        day1_puzzle = {
+            'game_day': 1,
+            'club': 'Barcelona',
+            'steps': [
+                {'step': 1, 'difficulty': 'Easy', 'nationality': 'France', 'count': len(barca_nats.get('France', [])), 'players': barca_nats.get('France', [])},
+                {'step': 2, 'difficulty': 'Medium', 'nationality': 'Argentina', 'count': len(barca_nats.get('Argentina', [])), 'players': barca_nats.get('Argentina', [])},
+                {'step': 3, 'difficulty': 'Hard', 'nationality': 'Ivory Coast', 'count': len(barca_nats.get('Ivory Coast', [])), 'players': barca_nats.get('Ivory Coast', [])},
+                {'step': 4, 'difficulty': 'The Unicorn', 'nationality': 'Iceland', 'count': len(barca_nats.get('Iceland', [])), 'players': barca_nats.get('Iceland', [])},
+            ]
+        }
+        puzzle_schedule.append(day1_puzzle)
+        used_combos['Barcelona'].add(('France', 'Argentina', 'Ivory Coast', 'Iceland'))
+        used_unicorns['Barcelona'].add('Iceland')
+        for n in ['France', 'Argentina', 'Ivory Coast', 'Iceland']:
+            used_nats['Barcelona'][n] += 1
+        start_day = 2
 
-    for day in range(2, total_days + 1):
+    all_players_norm = set()
+    ap_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'all_players.json')
+    if os.path.exists(ap_path):
+        with open(ap_path, 'r', encoding='utf-8') as f_ap:
+            for item in json.load(f_ap):
+                if isinstance(item, dict) and item.get('Name'):
+                    all_players_norm.add(normalize_name(item['Name']).lower())
+                    for al in item.get('Aliases') or item.get('aliases') or []:
+                        if al:
+                            all_players_norm.add(normalize_name(al).lower())
+
+    for day in range(start_day, total_days + 1):
         chosen_club = all_cycles[day - 1]
-        nats = club_nat_players.get(chosen_club, {})
+        raw_nats = club_nat_players.get(chosen_club, {})
+        if existing_max_day > 0 and all_players_norm:
+            nats = {
+                n: [p for p in pl if normalize_name(p).lower() in all_players_norm]
+                for n, pl in raw_nats.items()
+            }
+            nats = {n: pl for n, pl in nats.items() if pl}
+        else:
+            nats = raw_nats
         proms = club_nat_prominence.get(chosen_club, {})
         nat_counts = used_nats[chosen_club]
 
@@ -517,10 +586,17 @@ def build_puzzles(club_nat_players, club_nat_prominence, total_days=180):
                 'valid_players': json.dumps(canon_players, ensure_ascii=False)
             })
 
-    df_out = pd.DataFrame(csv_rows)
-    out_csv = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'daily_passport_fc_games.csv')
-    df_out.to_csv(out_csv, index=False, encoding='utf-8')
-    print(f"\nSuccessfully generated {len(df_out)} steps ({total_days} puzzles) to {out_csv}")
+    df_new = pd.DataFrame(csv_rows)
+    if existing_max_day > 0:
+        with open(out_csv, 'w', encoding='utf-8', newline='') as f_out:
+            f_out.write(raw_prefix)
+            if not df_new.empty:
+                f_out.write(df_new[existing_cols].to_csv(index=False, header=False))
+        df_out = pd.read_csv(out_csv)
+    else:
+        df_out = df_new
+        df_out.to_csv(out_csv, index=False, encoding='utf-8')
+    print(f"\nSuccessfully generated {len(df_out)} steps ({total_days} puzzles, preserved 1..{existing_max_day}) to {out_csv}")
     return df_out
 
 
@@ -565,14 +641,29 @@ def enrich_existing_puzzles(club_nat_players, player_prominence):
 def main():
     import argparse
     parser = argparse.ArgumentParser(description="Passport FC Dataset Builder & Enricher")
-    parser.add_argument('--regenerate-all', action='store_true', help="Re-generate all 180 puzzle combinations from scratch")
+    parser.add_argument('--regenerate-all', action='store_true', help="Re-generate all puzzle combinations from scratch")
+    parser.add_argument('--target-days', type=int, default=360, help="Target total days (default: 360)")
+    parser.add_argument('--preserve-days', type=int, default=180, help="Preserve existing Days 1..N verbatim (default: 180)")
+    parser.add_argument('--append-expand', action='store_true', help="Append new puzzles for Days preserve_days+1..target_days while preserving Days 1..preserve_days verbatim")
     args = parser.parse_args()
 
     club_nat_players, club_nat_prominence, player_prominence = load_data()
     out_csv = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'daily_passport_fc_games.csv')
 
-    if args.regenerate_all or not os.path.exists(out_csv):
-        df_puzzles = build_puzzles(club_nat_players, club_nat_prominence, total_days=180)
+    if args.append_expand:
+        df_puzzles = build_puzzles(
+            club_nat_players,
+            club_nat_prominence,
+            total_days=args.target_days,
+            preserve_days=args.preserve_days,
+        )
+    elif args.regenerate_all or not os.path.exists(out_csv):
+        df_puzzles = build_puzzles(
+            club_nat_players,
+            club_nat_prominence,
+            total_days=args.target_days,
+            preserve_days=0,
+        )
     else:
         df_puzzles = enrich_existing_puzzles(club_nat_players, player_prominence)
 
