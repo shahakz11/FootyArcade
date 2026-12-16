@@ -2,20 +2,26 @@
 """
 scripts/build_content_hubs.py — Bilingual League Hubs & Evergreen Guides Generator
 ==================================================================================
-Deterministically builds 12 static HTML pages directly from Playmaker's verified
+Deterministically builds 18 static HTML pages directly from Playmaker's verified
 Transfermarkt datasets and games.json:
 
-  English League Hubs:
+  English League & Competition Hubs:
     - leagues/premier-league/index.html
     - leagues/la-liga/index.html
     - leagues/champions-league/index.html
     - leagues/serie-a/index.html
+    - leagues/bundesliga/index.html
+    - leagues/ligue-1/index.html
+    - leagues/world-cup/index.html
 
-  Spanish League Hubs:
+  Spanish League & Competition Hubs:
     - es/ligas/premier-league/index.html
     - es/ligas/la-liga/index.html
     - es/ligas/champions-league/index.html
     - es/ligas/serie-a/index.html
+    - es/ligas/bundesliga/index.html
+    - es/ligas/ligue-1/index.html
+    - es/ligas/mundial/index.html
 
   Evergreen Bilingual Guides:
     - guides/football-wordle-games/index.html
@@ -755,9 +761,9 @@ LEAGUE_CONFIGS = [
                 "domestic switches as well as moves to and from England or Spain."
             ),
             (
-                "Milan Derbies, Tactical Formations, and Lin'em Up Lineups",
+                "The 2020 Milan Derby, Tactical Formations, and Lin'em Up",
                 "Italian football's tactical heritage shines in Playmaker's Lin'em Up mode, where our "
-                "verified archive includes classic Serie A drama such as {sample_match} alongside Italian "
+                "verified Serie A archive features the classic {sample_match} match alongside Italian "
                 "giants competing across European knockout nights. Recognizing three-at-the-back systems "
                 "(3-5-2 and 3-4-2-1) versus classic 4-2-3-1 shapes helps you map wing-backs and mezzalas "
                 "immediately when reconstructing hidden starters from shirt numbers and nationality flags."
@@ -815,9 +821,9 @@ LEAGUE_CONFIGS = [
                 "en Cadena de Jugadores, Esto y Aquello y Destino de Fichaje."
             ),
             (
-                "Derbis italianos, sistemas tácticos y alineaciones en Lin'em Up",
+                "El derbi de Milán 2020, sistemas tácticos y Lin'em Up",
                 "La escuela táctica del Calcio brilla en Lin'em Up, donde nuestro archivo verificado "
-                "incluye duelos clásicos de la Serie A como {sample_match} además de grandes noches "
+                "de la Serie A destaca el duelo clásico {sample_match} además de grandes noches "
                 "europeas de clubes italianos. Distinguir sistemas de tres centrales (3-5-2) frente a "
                 "bloques 4-2-3-1 te ayuda a identificar carrileros e interiores a partir del dorsal y "
                 "la nacionalidad."
@@ -898,7 +904,669 @@ LEAGUE_CONFIGS = [
             ),
         ],
     },
+    {
+        "slug": "bundesliga",
+        "en_path": "/leagues/bundesliga/",
+        "es_path": "/es/ligas/bundesliga/",
+        "scorers_prefix": "Bundesliga",
+        "linem_up_comp": "bundesliga",
+        "transfer_clubs": [
+            "Bayern Munich",
+            "RB Leipzig",
+            "Wolfsburg",
+            "Borussia Dortmund",
+            "Bayer Leverkusen",
+            "Frankfurt",
+        ],
+        "name_en": "Bundesliga",
+        "name_es": "Bundesliga",
+        "award_en": "Torjägerkanone",
+        "award_es": "Torjägerkanone",
+        "title_en": "Bundesliga Trivia Games & German Football Quizzes | Playmaker",
+        "title_es": "Trivia de la Bundesliga y Quizzes de Fútbol Alemán | Playmaker",
+        "desc_en": (
+            "Play free daily Bundesliga football and soccer trivia backed by Transfermarkt: "
+            "13 Torjägerkanone seasons, club record signings, and Der Klassiker XIs."
+        ),
+        "desc_es": (
+            "Juega gratis a quizzes diarios de la Bundesliga con Transfermarkt: 13 temporadas "
+            "de la Torjägerkanone, fichajes récord alemanes y Der Klassiker."
+        ),
+        "hero_sub_en": (
+            "Play free daily Bundesliga football and soccer quizzes backed by verified "
+            "Transfermarkt records across Germany's top flight. No sign-up required."
+        ),
+        "hero_sub_es": (
+            "Juega gratis a los retos diarios de trivia de la Bundesliga respaldados por "
+            "registros verificados de Transfermarkt. Sin registro."
+        ),
+        "editorial_en": [
+            (
+                "Torjägerkanone Scoring Feats Across 13 Verified Bundesliga Seasons",
+                "Germany's top flight is renowned for high-tempo transitions, packed terraces, and "
+                "extraordinary single-season goalscoring streaks. Across the 13 verified Transfermarkt "
+                "Bundesliga seasons archived in Playmaker (from 2012/13 through 2024/25), the race for "
+                "the Torjägerkanone showcases both relentless dominance in Munich and breakthrough "
+                "campaigns from Dortmund, Leverkusen, Leipzig, Frankfurt, and Bremen. In our verified "
+                "dataset, {peak_scorer} holds the single-season benchmark with {peak_goals} goals for "
+                "{peak_club} in {peak_season}, while {latest_scorer} topped the {latest_season} scoring "
+                "table with {latest_goals} goals for {latest_club}. Because Bundesliga clubs play a "
+                "34-match schedule rather than 38, hitting 30 or 40 goals represents an elite strike rate "
+                "that separates casual fans from daily Top Scorers specialists."
+            ),
+            (
+                "German Club Record Signings and Smart Bundesliga Recruitment",
+                "Unlike leagues driven purely by mega-transfers, Bundesliga clubs combine disciplined "
+                "scouting with selective record investments. Within Playmaker's verified Transfermarkt "
+                "transfer ledger (updated to June 2026 and excluding loan moves), {top_transfer_player} "
+                "headlines our tracked German club signings at {top_transfer_fee} for {top_transfer_club} "
+                "({top_transfer_year}), alongside landmark arrivals at RB Leipzig, Wolfsburg, Borussia "
+                "Dortmund, Bayer Leverkusen, and Frankfurt. When tackling Top Transfers or Club Connect, "
+                "pay close attention to clubs like Dortmund, Leipzig, and Leverkusen, whose record incoming "
+                "fees sit in a tightly clustered €30M–€50M band where arrival year hints are decisive."
+            ),
+            (
+                "Der Klassiker Starting XI Memory in Lin'em Up",
+                "Playmaker's Lin'em Up mode includes {linem_count} verified Bundesliga showdown—"
+                "{sample_match}—challenging you to reconstruct six hidden starters across both rivals "
+                "using formation slots, shirt numbers, and nationality flags. Historic Der Klassiker "
+                "meetings pack international regulars from Germany, Poland, England, Belgium, and "
+                "France into a single tactical sheet. Matching squad numbers with wing-back, pivot, "
+                "and wide-forward zones lets you unlock hidden starters without burning early hints."
+            ),
+            (
+                "Why Bundesliga Career Bridges Dominate Crossover Trivia Modes",
+                "German football acts as one of the world's premier development bridges into the "
+                "Premier League, La Liga, and Serie A. Stars who broke through at Borussia Dortmund, "
+                "RB Leipzig, Bayer Leverkusen, Wolfsburg, or Frankfurt routinely appear in Transfer "
+                "Destination, Player Chain, Played With, This & That, and Anyone But. Remembering "
+                "which Premier League or La Liga icons made an earlier stop in the Bundesliga—or moved "
+                "directly between Munich and Dortmund—unlocks multi-club intersections on clue one."
+            ),
+            (
+                "Passport FC Stamps and International Pipelines in German Football",
+                "Bundesliga squads have long blended German core internationals with deep pipelines "
+                "from Poland, Austria, Switzerland, France, Japan, Brazil, and the United States. "
+                "In Passport FC, Bayern Munich, Borussia Dortmund, and Bayer Leverkusen frequently "
+                "reward players who recall both headline superstars and one-player unicorn nationalities "
+                "who earned senior Bundesliga minutes since 1990. Pairing domestic German club memory "
+                "with international squad history strengthens your streak across all 10 daily modes."
+            ),
+            (
+                "Verified Transfermarkt Grounding Updated to June 2026",
+                "Every Torjägerkanone goal tally, permanent club transfer fee, and starting lineup "
+                "displayed on this hub comes directly from the verified Transfermarkt datasets updated "
+                "to June 2026 that power Playmaker's daily puzzles. Top Transfers excludes temporary "
+                "loans, Transfer Destination traces official senior transfers, free transfers, and loans "
+                "in reverse chronological order, and Top Scorers logs official Bundesliga goals across "
+                "all 13 archived campaigns from 2012/13 through 2024/25. Studying the verified scoring "
+                "champions, club-record investments, and Der Klassiker lineup above before launching "
+                "your daily run helps you separate 34-match scoring benchmarks from cup totals and "
+                "protect your streak across all 10 modes. Every mode resets daily at 00:00 UTC with "
+                "zero sign-up, a 7-day playable archive, and live VAR appeals."
+            ),
+        ],
+        "editorial_es": [
+            (
+                "Hazañas de la Torjägerkanone en 13 temporadas verificadas de la Bundesliga",
+                "La máxima categoría alemana destaca por su ritmo ofensivo, estadios llenos y rachas "
+                "goleadoras históricas. En las 13 temporadas verificadas de Transfermarkt archivadas en "
+                "Playmaker (de 2012/13 a 2024/25), la lucha por la Torjägerkanone reúne tanto el "
+                "dominio sostenido del Bayern Munich como campañas memorables de Dortmund, Leverkusen, "
+                "Leipzig, Frankfurt y Bremen. En nuestra base de datos verificada, {peak_scorer} firma "
+                "el techo de una sola temporada con {peak_goals} goles para {peak_club} en "
+                "{peak_season}, mientras que {latest_scorer} lideró {latest_season} con {latest_goals} "
+                "tantos en {latest_club}. Como la Bundesliga disputa 34 jornadas en lugar de 38, superar "
+                "la barrera de los 30 o 40 goles exige una eficacia extraordinaria."
+            ),
+            (
+                "Fichajes récord de clubes alemanes y trampas del mercado de la Bundesliga",
+                "A diferencia de ligas centradas únicamente en traspasos desorbitados, los clubes "
+                "alemanes combinan detección temprana de talento con inversiones récord muy selectivas. "
+                "En el registro verificado de Transfermarkt incluido en Playmaker (actualizado a junio "
+                "de 2026 y sin cesiones), {top_transfer_player} encabeza los fichajes rastreados en "
+                "Alemania con {top_transfer_fee} para {top_transfer_club} ({top_transfer_year}), junto "
+                "a llegadas históricas en RB Leipzig, Wolfsburg, Borussia Dortmund, Bayer Leverkusen y "
+                "Frankfurt. En Top Fichajes y Conexión de Clubes, muchos récords alemanes se concentran "
+                "en la franja de 30 a 50 millones de euros, por lo que el año de llegada resulta clave."
+            ),
+            (
+                "Alineaciones de Der Klassiker y memoria táctica en Lin'em Up",
+                "El modo Lin'em Up de Playmaker incluye {linem_count} duelo verificado de la "
+                "Bundesliga —{sample_match}— donde debes reconstruir seis titulares ocultos entre ambos "
+                "equipos mediante el esquema táctico, el dorsal y la bandera del país. Los grandes "
+                "enfrentamientos entre Bayern Munich y Borussia Dortmund reúnen internacionales de "
+                "Alemania, Polonia, Inglaterra, Bélgica y Francia en un mismo once, premiando a quien "
+                "cruza bien los dorsales clásicos con cada demarcación del campo."
+            ),
+            (
+                "Por qué las carreras en la Bundesliga brillan en los modos cruzados",
+                "El fútbol alemán funciona como uno de los grandes trampolines hacia la Premier League, "
+                "La Liga y la Serie A. Figuras que despegaron en Borussia Dortmund, RB Leipzig, Bayer "
+                "Leverkusen, Wolfsburg o Frankfurt aparecen constantemente en Destino de Fichaje, "
+                "Cadena de Jugadores, Jugó Con, Esto y Aquello y Cualquiera Menos. Recordar qué "
+                "estrellas actuales pasaron por Alemania antes de dar el salto europeo —o cruzaron "
+                "directamente entre Múnich y Dortmund— resuelve tableros enteros con muy pocas pistas."
+            ),
+            (
+                "Sellos de Pasaporte FC y diversidad internacional en Alemania",
+                "Las plantillas de la Bundesliga combinan históricamente una sólida base alemana con "
+                "talento procedente de Polonia, Austria, Suiza, Francia, Japón, Brasil y Estados "
+                "Unidos. En Pasaporte FC, clubes como Bayern Munich, Borussia Dortmund y Bayer "
+                "Leverkusen ponen a prueba tu memoria desde selecciones habituales hasta unicornios de "
+                "un solo jugador con minutos oficiales desde 1990."
+            ),
+            (
+                "Respaldado por datos verificados de Transfermarkt hasta junio de 2026",
+                "Cada marca de la Torjägerkanone, cada traspaso permanente en euros y cada alineación "
+                "de este hub se genera directamente desde las bases de datos de Transfermarkt "
+                "actualizadas a junio de 2026 que alimentan Playmaker. Top Fichajes excluye cesiones, "
+                "Destino de Fichaje recoge traspasos oficiales sénior, agentes libres y cesiones, y "
+                "Máximos Goleadores cubre las 13 temporadas verificadas de 2012/13 a 2024/25. Repasar "
+                "las tablas de campeones de goleo, fichajes récord de Bayern Munich, RB Leipzig, "
+                "Wolfsburg, Borussia Dortmund, Bayer Leverkusen y Frankfurt y el once de Der Klassiker "
+                "te permite llegar preparado al reinicio diario de las 00:00 UTC sin registro, con "
+                "7 días de archivo jugable y apelación al VAR en directo."
+            ),
+        ],
+        "faqs_en": [
+            (
+                "How many Bundesliga seasons are covered in Playmaker's Top Scorers archive?",
+                "Playmaker's verified Transfermarkt archive covers 13 complete Bundesliga seasons from 2012/13 through 2024/25, updated to June 2026."
+            ),
+            (
+                "Who holds the highest single-season goal tally in Playmaker's Bundesliga archive?",
+                "{peak_scorer} holds the highest verified single-season tally in our Bundesliga dataset with {peak_goals} goals for {peak_club} in {peak_season}."
+            ),
+            (
+                "Which Bundesliga match is featured in Playmaker's Lin'em Up mode?",
+                "Playmaker's Lin'em Up archive includes {linem_count} verified Bundesliga classic: {sample_match}, complete with starting XIs, formations, shirt numbers, and nationalities."
+            ),
+            (
+                "Which German clubs are included in Playmaker's verified transfer records?",
+                "Our verified Transfermarkt ledger tracks all-time permanent record signings for Bayern Munich, RB Leipzig, Wolfsburg, Borussia Dortmund, Bayer Leverkusen, Frankfurt, and other German clubs."
+            ),
+            (
+                "Do I need an account to play Bundesliga trivia on Playmaker?",
+                "No. All 10 daily Playmaker modes are 100% free with zero sign-up, resetting at 00:00 UTC with a 7-day playable archive and local browser streak tracking."
+            ),
+        ],
+        "faqs_es": [
+            (
+                "¿Cuántas temporadas de la Bundesliga cubre Máximos Goleadores en Playmaker?",
+                "El archivo verificado de Transfermarkt en Playmaker cubre 13 temporadas completas de la Bundesliga desde 2012/13 hasta 2024/25, actualizadas a junio de 2026."
+            ),
+            (
+                "¿Quién tiene el récord de goles en una temporada en el archivo de la Bundesliga?",
+                "{peak_scorer} posee la mejor marca verificada de una campaña en nuestro archivo de la Bundesliga con {peak_goals} goles para {peak_club} en {peak_season}."
+            ),
+            (
+                "¿Qué partido de la Bundesliga aparece en Lin'em Up?",
+                "El archivo de Lin'em Up incluye {linem_count} clásico verificado de la Bundesliga: {sample_match}, con onces iniciales completos, formaciones, dorsales y nacionalidades."
+            ),
+            (
+                "¿Qué clubes alemanes aparecen en los fichajes récord de Playmaker?",
+                "Nuestro registro verificado de Transfermarkt incluye los fichajes permanentes récord de Bayern Munich, RB Leipzig, Wolfsburg, Borussia Dortmund, Bayer Leverkusen, Frankfurt y otros clubes alemanes."
+            ),
+            (
+                "¿Es gratis jugar a la trivia de la Bundesliga sin registro?",
+                "Sí. Los 10 modos diarios de Playmaker son 100% gratuitos, sin cuenta, se reinician a las 00:00 UTC y guardan tu racha localmente en el navegador."
+            ),
+        ],
+    },
+    {
+        "slug": "ligue-1",
+        "en_path": "/leagues/ligue-1/",
+        "es_path": "/es/ligas/ligue-1/",
+        "scorers_prefix": "Ligue 1",
+        "linem_up_comp": "ligue-1",
+        "transfer_clubs": [
+            "Paris Saint-Germain",
+            "AS Monaco",
+            "Marseille",
+            "Lyon",
+            "Rennes",
+            "Lille",
+        ],
+        "name_en": "Ligue 1",
+        "name_es": "Ligue 1",
+        "award_en": "Ligue 1 Top Scorer",
+        "award_es": "Máximo Goleador de Ligue 1",
+        "title_en": "Ligue 1 Trivia Games & Daily French Football Quizzes | Playmaker",
+        "title_es": "Trivia de la Ligue 1 y Quizzes de Fútbol Francés | Playmaker",
+        "desc_en": (
+            "Play free daily Ligue 1 football and soccer trivia backed by Transfermarkt: "
+            "13 French scoring seasons and record signings for PSG, Monaco, and Lyon."
+        ),
+        "desc_es": (
+            "Juega gratis a quizzes diarios de la Ligue 1 con Transfermarkt: 13 temporadas "
+            "de máximos goleadores y fichajes récord de PSG, Monaco, Marseille y Lyon."
+        ),
+        "hero_sub_en": (
+            "Play free daily Ligue 1 football and soccer quizzes backed by verified Transfermarkt "
+            "records across France's top division. No sign-up required."
+        ),
+        "hero_sub_es": (
+            "Juega gratis a los retos diarios de trivia de la Ligue 1 respaldados por registros "
+            "verificados de Transfermarkt. Sin registro."
+        ),
+        "editorial_en": [
+            (
+                "Ligue 1 Goalscoring Dynasties Across 13 Verified Seasons",
+                "France's top flight has served as both a showcase for Parisian superstar attacks and "
+                "a launchpad for world-class strikers across Lyon, Monaco, Marseille, and Lille. "
+                "Across the 13 verified Transfermarkt Ligue 1 seasons archived in Playmaker (from "
+                "2012/13 through 2024/25), the golden boot ledger tracks towering tallies from Zlatan "
+                "Ibrahimović, Edinson Cavani, and Kylian Mbappé alongside breakthrough campaigns from "
+                "Alexandre Lacazette, Wissam Ben Yedder, Mason Greenwood, and Ousmane Dembélé. In our "
+                "verified dataset, {peak_scorer} sets the single-season benchmark with {peak_goals} "
+                "goals for {peak_club} in {peak_season}, while {latest_scorer} finished atop the "
+                "{latest_season} chart with {latest_goals} goals for {latest_club}."
+            ),
+            (
+                "World-Record PSG Signings and French Club Transfer Ledgers",
+                "Ligue 1 owns the single largest transfer fee in football history alongside some of "
+                "Europe's sharpest selling and recruiting clubs. Within Playmaker's verified "
+                "Transfermarkt transfer ledger (updated to June 2026 and excluding loan moves), "
+                "{top_transfer_player} headlines our tracked French club signings at "
+                "{top_transfer_fee} for {top_transfer_club} ({top_transfer_year}), followed by record "
+                "arrivals at AS Monaco, Marseille, Lyon, Rennes, and Lille. In Top Transfers and Club "
+                "Connect, remembering how PSG's blockbuster fees contrast with €25M–€45M club records "
+                "across the rest of France helps you narrow down buying clubs immediately."
+            ),
+            (
+                "Why French Academies Power Transfer Destination and Player Chain",
+                "No league exports more elite players to the Premier League, La Liga, Serie A, and "
+                "Bundesliga than Ligue 1. Academy graduates and breakout stars from Lyon, Monaco, "
+                "Rennes, Lille, and Marseille sit at the center of Playmaker's Transfer Destination "
+                "career paths and Player Chain bridges. Tracing a player's reverse-chronological "
+                "moves often leads straight back to a formative Ligue 1 spell in northern France, "
+                "Brittany, or the Côte d'Azur—making French club recall one of the highest-leverage "
+                "skills for protecting a long daily streak."
+            ),
+            (
+                "Teammate Clues and International Pipelines in Played With & Passport FC",
+                "Ligue 1's deep connections to Francophone Africa, Brazil, Argentina, Portugal, and "
+                "Belgium make French clubs prime fixtures in Passport FC and Played With. In Passport "
+                "FC, Paris Saint-Germain, Lyon, Monaco, and Marseille challenge you to progress from "
+                "common French and Brazilian internationals to rare one-player unicorns who made "
+                "senior appearances since 1990. In Played With, spotting a Parisian front three or a "
+                "classic Lyon or Monaco title core lets you name the mystery player within two clues."
+            ),
+            (
+                "Instant-Play Daily Ligue 1 Football & Soccer Trivia Without Sign-Up",
+                "Every Ligue 1 trivia challenge on Playmaker runs instantly in your browser on "
+                "desktop or mobile with zero account walls. Test your memory of 13 verified French "
+                "scoring charts in Top Scorers, guess club-record investments in Top Transfers, "
+                "reconstruct reverse career timelines in Transfer Destination, and put French "
+                "cross-border stars to work in Lin'em Up's European nights, This & That, and Anyone "
+                "But. All 10 daily modes reset simultaneously at 00:00 UTC with a 7-day playable "
+                "archive and live VAR appeals."
+            ),
+            (
+                "Transparent Transfermarkt Verification Updated to June 2026",
+                "Every Ligue 1 top-scorer figure and permanent club transfer fee published on this "
+                "hub comes straight from Playmaker's verified Transfermarkt datasets updated to June "
+                "2026. We never fabricate domestic lineup counts or unverified cup totals: Top Scorers "
+                "reflects official Ligue 1 league goals across all 13 verified seasons from 2012/13 "
+                "through 2024/25, Top Transfers excludes loan spells, and Transfer Destination tracks "
+                "official senior transfers, free transfers, and loans. Reviewing the verified tables "
+                "above sharpens your recall before today's daily run."
+            ),
+        ],
+        "editorial_es": [
+            (
+                "Dinastías goleadoras de la Ligue 1 en 13 temporadas verificadas",
+                "La máxima categoría francesa combina el poder ofensivo del Paris Saint-Germain con "
+                "grandes artilleros surgidos en Lyon, AS Monaco, Marseille y Lille. En las 13 "
+                "temporadas verificadas de Transfermarkt archivadas en Playmaker (de 2012/13 a "
+                "2024/25), la tabla de máximos goleadores recorre las marcas históricas de Zlatan "
+                "Ibrahimović, Edinson Cavani y Kylian Mbappé junto a campañas sobresalientes de "
+                "Alexandre Lacazette, Wissam Ben Yedder, Mason Greenwood y Ousmane Dembélé. En "
+                "nuestra base de datos verificada, {peak_scorer} establece el récord de una campaña "
+                "con {peak_goals} goles para {peak_club} en {peak_season}, mientras que "
+                "{latest_scorer} lideró {latest_season} con {latest_goals} tantos en {latest_club}."
+            ),
+            (
+                "Fichajes récord del PSG y el registro histórico de clubes franceses",
+                "La Ligue 1 alberga el traspaso más caro de la historia del fútbol junto a algunos "
+                "de los clubes mejor gestionados de Europa en captación y venta de talento. En el "
+                "registro verificado de Transfermarkt incluido en Playmaker (actualizado a junio de "
+                "2026 y sin cesiones), {top_transfer_player} encabeza las llegadas rastreadas en "
+                "Francia con {top_transfer_fee} para {top_transfer_club} ({top_transfer_year}), "
+                "seguido por los fichajes récord de AS Monaco, Marseille, Lyon, Rennes y Lille. En "
+                "Top Fichajes y Conexión de Clubes, distinguir las cifras astronómicas del PSG de "
+                "los récords de 25 a 45 millones del resto de clubes franceses acelera cada deducción."
+            ),
+            (
+                "Por qué las canteras francesas dominan Destino de Fichaje y Cadena de Jugadores",
+                "Ninguna liga exporta más talento de élite hacia la Premier League, La Liga, la "
+                "Serie A y la Bundesliga que la Ligue 1. Canteranos y figuras revelación de Lyon, "
+                "AS Monaco, Rennes, Lille y Marseille protagonizan a diario Destino de Fichaje y "
+                "Cadena de Jugadores. Reconstruir una trayectoria en orden cronológico inverso suele "
+                "conducir a una etapa formativa en el fútbol francés, convirtiendo tu memoria de la "
+                "Ligue 1 en una ventaja decisiva para mantener viva tu racha."
+            ),
+            (
+                "Pistas de vestuario y nacionalidades en Jugó Con y Pasaporte FC",
+                "El vínculo histórico de la Ligue 1 con el África francófona, Brasil, Argentina, "
+                "Portugal y Bélgica convierte a los clubes franceses en protagonistas habituales de "
+                "Pasaporte FC y Jugó Con. En Pasaporte FC, Paris Saint-Germain, Lyon, AS Monaco y "
+                "Marseille te retan a avanzar desde selecciones frecuentes hasta unicornios de un "
+                "solo futbolista desde 1990, mientras que en Jugó Con reconocer un tridente de París "
+                "o un bloque campeón de Mónaco o Lyon desbloquea el puzzle en dos pistas."
+            ),
+            (
+                "Trivia diaria de la Ligue 1 gratis y sin registro",
+                "Todos los retos de la Ligue 1 en Playmaker se abren al instante en el navegador "
+                "desde móvil u ordenador sin crear cuenta ni descargar aplicaciones. Pon a prueba tu "
+                "memoria en 13 campañas verificadas de Máximos Goleadores, acierta los fichajes más "
+                "caros en Top Fichajes, recorre carreras en orden inverso en Destino de Fichaje y "
+                "aprovecha tu conocimiento del fútbol francés en Esto y Aquello, Cualquiera Menos y "
+                "noches europeas de Lin'em Up. Los 10 modos se actualizan a las 00:00 UTC con 7 días "
+                "de archivo y apelación VAR."
+            ),
+            (
+                "Verificación transparente de Transfermarkt actualizada a junio de 2026",
+                "Cada cifra de máximos goleadores y cada fichaje permanente en euros que aparece en "
+                "este hub procede directamente de las bases de datos verificadas de Transfermarkt "
+                "usadas por Playmaker hasta junio de 2026. Nunca inventamos cifras ni partidos no "
+                "verificados: Máximos Goleadores cubre exclusivamente las 13 temporadas oficiales de "
+                "Ligue 1 de 2012/13 a 2024/25, Top Fichajes excluye cesiones y Destino de Fichaje "
+                "recoge traspasos oficiales sénior, agentes libres y cesiones. Consultar estas tablas "
+                "consolida tu memoria antes de iniciar la partida diaria."
+            ),
+        ],
+        "faqs_en": [
+            (
+                "How many Ligue 1 seasons are covered in Playmaker's Top Scorers archive?",
+                "Playmaker's verified Transfermarkt archive covers 13 complete Ligue 1 seasons from 2012/13 through 2024/25, updated to June 2026."
+            ),
+            (
+                "Who holds the highest single-season goal tally in Playmaker's Ligue 1 archive?",
+                "{peak_scorer} holds the highest verified single-season tally in our Ligue 1 dataset with {peak_goals} goals for {peak_club} in {peak_season}."
+            ),
+            (
+                "Who led Ligue 1 scoring in the 2024/25 season?",
+                "{latest_scorer} topped the verified {latest_season} Ligue 1 scoring chart with {latest_goals} goals ({latest_club})."
+            ),
+            (
+                "Which French clubs are included in Playmaker's verified transfer records?",
+                "Our verified Transfermarkt ledger tracks all-time permanent record signings for Paris Saint-Germain, AS Monaco, Marseille, Lyon, Rennes, Lille, and more French clubs."
+            ),
+            (
+                "Is Playmaker's Ligue 1 trivia free to play without an account?",
+                "Yes. Every Playmaker mode is 100% free with zero sign-up, daily 00:00 UTC resets, a 7-day playable archive, and local streak saving."
+            ),
+        ],
+        "faqs_es": [
+            (
+                "¿Cuántas temporadas de la Ligue 1 cubre Máximos Goleadores en Playmaker?",
+                "El archivo verificado de Transfermarkt en Playmaker cubre 13 temporadas completas de la Ligue 1 desde 2012/13 hasta 2024/25, actualizadas a junio de 2026."
+            ),
+            (
+                "¿Quién tiene el récord de goles en una temporada en el archivo de la Ligue 1?",
+                "{peak_scorer} posee la mejor marca verificada de una temporada en nuestro archivo de la Ligue 1 con {peak_goals} goles para {peak_club} en {peak_season}."
+            ),
+            (
+                "¿Quién fue el máximo goleador de la Ligue 1 en la temporada 2024/25?",
+                "{latest_scorer} lideró la tabla verificada de la Ligue 1 {latest_season} con {latest_goals} goles ({latest_club})."
+            ),
+            (
+                "¿Qué clubes franceses aparecen en los fichajes récord de Playmaker?",
+                "Nuestro registro verificado de Transfermarkt incluye los fichajes permanentes récord de Paris Saint-Germain, AS Monaco, Marseille, Lyon, Rennes, Lille y otros clubes franceses."
+            ),
+            (
+                "¿Es gratis jugar a la trivia de la Ligue 1 sin registro?",
+                "Sí. Todos los modos de Playmaker son 100% gratuitos, sin cuenta, con reinicio diario a las 00:00 UTC y archivo jugable de 7 días."
+            ),
+        ],
+    },
+    {
+        "slug": "world-cup",
+        "hub_type": "international",
+        "en_path": "/leagues/world-cup/",
+        "es_path": "/es/ligas/mundial/",
+        "scorers_prefix": "",
+        "linem_up_comp": "",
+        "transfer_clubs": [],
+        "world_cup_nations": [
+            "Brazil",
+            "France",
+            "England",
+            "Germany",
+            "Argentina",
+            "Uruguay",
+            "Spain",
+            "Italy",
+        ],
+        "name_en": "World Cup",
+        "name_es": "Mundial",
+        "award_en": "World Cup Champion Nations",
+        "award_es": "Selecciones Campeonas del Mundo",
+        "title_en": "World Cup Trivia Games & International Quizzes | Playmaker",
+        "title_es": "Trivia del Mundial de Fútbol y Selecciones Gratis | Playmaker",
+        "desc_en": (
+            "Play free daily World Cup and international football trivia backed by Transfermarkt: "
+            "all 8 champion nations, 50 FIFA nationalities, and 720 Passport FC stamps."
+        ),
+        "desc_es": (
+            "Juega gratis a quizzes diarios del Mundial con Transfermarkt: las 8 selecciones "
+            "campeonas, 50 nacionalidades FIFA y 720 sellos de Pasaporte FC."
+        ),
+        "hero_sub_en": (
+            "Play free daily World Cup and international soccer trivia backed by verified "
+            "Transfermarkt nationality records across 50 FIFA nations. No sign-up required."
+        ),
+        "hero_sub_es": (
+            "Juega gratis a retos diarios de trivia del Mundial y selecciones respaldados por "
+            "registros verificados de Transfermarkt en 50 nacionalidades FIFA. Sin registro."
+        ),
+        "editorial_en": [
+            (
+                "How World Cup Champion Nations Shape Playmaker's International Trivia",
+                "Only eight nations in football history have lifted the FIFA World Cup trophy: "
+                "Brazil, France, England, Germany, Argentina, Uruguay, Spain, and Italy. Their "
+                "players anchor the global transfer market and appear across nearly every daily "
+                "board in Playmaker. Grounded strictly in Playmaker's verified Transfermarkt "
+                "nationality transfer ledger ({nationality_transfer_rows_count} records across "
+                "{nationality_count} FIFA nationalities, updated to June 2026), {top_transfer_player} "
+                "holds the all-time global benchmark among World Cup winning nations at "
+                "{top_transfer_fee} ({top_transfer_nation}, {top_transfer_year}). Knowing how each "
+                "champion nation's record fees stack up gives you an instant edge in nationality-based "
+                "Top Transfers boards."
+            ),
+            (
+                "50 Tracked FIFA Nationalities in Top Transfers",
+                "Playmaker's Top Transfers mode goes far beyond club ledgers by rotating through "
+                "{nationality_count} verified FIFA nationalities—spanning South American powerhouses, "
+                "European champions, African icons, Asian trailblazers, and CONCACAF stars. Across "
+                "our {nationality_transfer_rows_count} verified permanent transfer records (excluding "
+                "loans and updated to June 2026), spotting national record holders like Neymar for "
+                "Brazil, Kylian Mbappé for France, Jude Bellingham for England, Florian Wirtz for "
+                "Germany, Enzo Fernández for Argentina, Darwin Núñez for Uruguay, Kepa Arrizabalaga "
+                "for Spain, and Mateo Retegui for Italy separates quick wins from blown lives."
+            ),
+            (
+                "Unlocking Nationality Stamps Across 720 Verified Passport FC Puzzles",
+                "Passport FC turns international football geography into a four-tier daily puzzle. "
+                "Built from {passport_total_rows} verified club-nationality rows covering "
+                "{passport_nation_count} distinct nationalities across {passport_club_count} major "
+                "clubs since 1990, each daily board asks you to stamp four progressive difficulty "
+                "tiers—Easy, Medium, Hard, and The Unicorn. World Cup champion nations such as "
+                "Brazil, France, Spain, and Argentina frequently anchor early stamps, while Uruguay, "
+                "Germany, Italy, and England regularly appear across Medium and Hard tiers—and even "
+                "occasional one-player unicorns at specific European clubs."
+            ),
+            (
+                "Tracing International Stars in Transfer Destination and This & That",
+                "World Cup winners and national-team regulars rarely spend their entire careers in "
+                "a single country. In Transfer Destination, you reconstruct a star international's "
+                "senior career in reverse chronological order across official paid transfers, free "
+                "transfers, and loans—moving from Premier League or La Liga giants back to boyhood "
+                "academies in Buenos Aires, São Paulo, Montevideo, or Paris. Meanwhile, This & That "
+                "and Anyone But test dual-criteria intersections between national-team nationalities "
+                "and elite European clubs, rewarding fans who connect international squads to club "
+                "histories without risking extra lives."
+            ),
+            (
+                "Free Daily World Cup Soccer Trivia With Zero Sign-Up",
+                "Whether you are brushing up on international football history between tournaments "
+                "or testing your global squad memory every morning, Playmaker launches every mode "
+                "instantly in your browser with zero sign-up or app downloads. Jump straight into "
+                "Top Transfers for nationality fee leaderboards, Passport FC for progressive country "
+                "stamps, Transfer Destination for reverse career timelines, and This & That for "
+                "club-and-nation intersections. All 10 daily modes reset simultaneously at 00:00 UTC, "
+                "preserve a 7-day playable archive, and save your streaks locally."
+            ),
+            (
+                "Strictly Grounded in Verified Transfermarkt Nationality Datasets",
+                "Accuracy matters even more in international trivia, where dual nationalities, loan "
+                "clauses, and youth caps often create confusion. Every record displayed on this World "
+                "Cup hub comes directly from Playmaker's verified Transfermarkt datasets updated to "
+                "June 2026: {nationality_transfer_rows_count} permanent nationality transfer entries "
+                "across {nationality_count} FIFA nations and {passport_total_rows} verified Passport "
+                "FC nationality stamps. We never fabricate tournament-only scorer tables—every number "
+                "on this page mirrors the exact live data powering today's Playmaker challenges, "
+                "backed by our live VAR appeal button. Reviewing the verified champion-nation transfer "
+                "ledger and Passport FC difficulty distribution above prepares you to recognize record "
+                "fees in euros, spot rare club-country overlaps, and switch seamlessly between English "
+                "and Spanish at any time without losing your daily streak."
+            ),
+        ],
+        "editorial_es": [
+            (
+                "Cómo las 8 selecciones campeonas del mundo marcan la trivia internacional",
+                "Solo ocho selecciones en toda la historia del fútbol han levantado la Copa del "
+                "Mundo de la FIFA: Brasil, Francia, Inglaterra, Alemania, Argentina, Uruguay, España "
+                "e Italia. Sus futbolistas lideran el mercado global y protagonizan casi todos los "
+                "tableros diarios de Playmaker. Con base estricta en nuestro archivo verificado de "
+                "traspasos por nacionalidad de Transfermarkt ({nationality_transfer_rows_count} "
+                "registros en {nationality_count} nacionalidades FIFA, actualizados a junio de 2026), "
+                "{top_transfer_player} marca el techo histórico entre selecciones campeonas con "
+                "{top_transfer_fee} ({top_transfer_nation_es}, {top_transfer_year}). Dominar los "
+                "fichajes récord de cada campeona te da ventaja inmediata en Top Fichajes."
+            ),
+            (
+                "50 nacionalidades FIFA verificadas en Top Fichajes",
+                "El modo Top Fichajes de Playmaker va mucho más allá de los clubes al recorrer "
+                "{nationality_count} nacionalidades FIFA verificadas, desde potencias sudamericanas "
+                "y europeas hasta referentes de África, Asia y CONCACAF. En nuestros "
+                "{nationality_transfer_rows_count} traspasos permanentes verificados (sin cesiones y "
+                "actualizados a junio de 2026), recordar récords nacionales como Neymar en Brasil, "
+                "Kylian Mbappé en Francia, Jude Bellingham en Inglaterra, Florian Wirtz en Alemania, "
+                "Enzo Fernández en Argentina, Darwin Núñez en Uruguay, Kepa Arrizabalaga en España y "
+                "Mateo Retegui en Italia marca la diferencia entre ganar o perder vidas."
+            ),
+            (
+                "Sellos de nacionalidad en 720 registros verificados de Pasaporte FC",
+                "Pasaporte FC convierte la geografía del fútbol internacional en un reto progresivo "
+                "de cuatro niveles. Construido sobre {passport_total_rows} filas verificadas de "
+                "club-nacionalidad que abarcan {passport_nation_count} nacionalidades distintas en "
+                "{passport_club_count} grandes clubes desde 1990, cada tablero diario te pide "
+                "completar los niveles Fácil, Medio, Difícil y El Unicornio. Selecciones campeonas "
+                "como Brasil, Francia, España y Argentina dominan los primeros sellos, mientras que "
+                "Uruguay, Alemania, Italia e Inglaterra brillan en niveles intermedios y avanzados."
+            ),
+            (
+                "Rastrea carreras internacionales en Destino de Fichaje y Esto y Aquello",
+                "Los campeones del mundo e internacionales absolutos rara vez pasan toda su carrera "
+                "en un solo país. En Destino de Fichaje debes reconstruir en orden cronológico "
+                "inverso la trayectoria sénior de una estrella a través de traspasos oficiales, "
+                "agentes libres y cesiones, viajando desde gigantes europeos hasta canteras de "
+                "Buenos Aires, São Paulo, Montevideo o París. Además, Esto y Aquello y Cualquiera "
+                "Menos cruzan nacionalidades con clubes históricos para premiar tu memoria global."
+            ),
+            (
+                "Trivia diaria del Mundial gratis y sin registro",
+                "Tanto si repasas la historia de las selecciones campeonas como si pones a prueba "
+                "tu conocimiento internacional cada mañana, Playmaker abre cada modo al instante en "
+                "el navegador sin cuentas ni descargas. Entra directamente en Top Fichajes para "
+                "rankings por nacionalidad, Pasaporte FC para sellos de países, Destino de Fichaje "
+                "para trayectorias inversas y Esto y Aquello para cruces entre club y selección. "
+                "Los 10 modos diarios se reinician a las 00:00 UTC con 7 días de archivo y rachas "
+                "guardadas en tu navegador."
+            ),
+            (
+                "Datos verificados de Transfermarkt por nacionalidad hasta junio de 2026",
+                "La precisión es esencial en la trivia internacional, donde las dobles "
+                "nacionalidades, las opciones de compra y las convocatorias juveniles suelen generar "
+                "dudas. Cada registro de este hub del Mundial procede directamente de las bases de "
+                "datos verificadas de Transfermarkt actualizadas a junio de 2026: "
+                "{nationality_transfer_rows_count} traspasos permanentes en {nationality_count} "
+                "selecciones FIFA y {passport_total_rows} sellos verificados de Pasaporte FC en "
+                "{passport_club_count} clubes y {passport_nation_count} nacionalidades desde 1990. "
+                "Nunca inventamos tablas de goleadores no verificadas: cada cifra refleja exactamente "
+                "los datos vivos de Playmaker y cuenta con botón VAR en tiempo real. Repasar las "
+                "tablas superiores de traspasos récord de las 8 selecciones campeonas y sus niveles "
+                "en Pasaporte FC te ayuda a memorizar cifras exactas en euros, detectar cruces entre "
+                "clubes y países y cambiar al instante entre español e inglés sin perder tu racha."
+            ),
+        ],
+        "faqs_en": [
+            (
+                "How many FIFA nationalities are tracked in Playmaker's Top Transfers dataset?",
+                "Playmaker's verified Transfermarkt nationality transfer archive covers {nationality_count} FIFA nationalities across {nationality_transfer_rows_count} permanent transfer records, updated to June 2026."
+            ),
+            (
+                "Are all 8 FIFA World Cup winning nations included in Playmaker?",
+                "Yes. Brazil, France, England, Germany, Argentina, Uruguay, Spain, and Italy are all featured across Playmaker's nationality transfer leaderboards and Passport FC nationality stamps."
+            ),
+            (
+                "Who holds the highest verified transfer fee among World Cup champion nations?",
+                "{top_transfer_player} ({top_transfer_nation}) holds the highest verified permanent transfer fee in our dataset at {top_transfer_fee} ({top_transfer_year})."
+            ),
+            (
+                "How does Passport FC test World Cup and international football knowledge?",
+                "Passport FC draws from {passport_total_rows} verified club-nationality stamps across {passport_nation_count} nationalities and {passport_club_count} clubs since 1990, progressing from Easy to The Unicorn."
+            ),
+            (
+                "Can I play Playmaker's World Cup trivia in Spanish as well as English?",
+                "Yes. Click EN | ES in the header to switch directly between /leagues/world-cup/ and /es/ligas/mundial/ and play all 10 daily modes in either language."
+            ),
+        ],
+        "faqs_es": [
+            (
+                "¿Cuántas nacionalidades FIFA incluye el archivo de Top Fichajes en Playmaker?",
+                "El archivo verificado de Transfermarkt por nacionalidad en Playmaker cubre {nationality_count} nacionalidades FIFA en {nationality_transfer_rows_count} traspasos permanentes, actualizados a junio de 2026."
+            ),
+            (
+                "¿Están incluidas las 8 selecciones campeonas del Mundial en Playmaker?",
+                "Sí. Brasil, Francia, Inglaterra, Alemania, Argentina, Uruguay, España e Italia aparecen tanto en los rankings de traspasos por nacionalidad como en los sellos de Pasaporte FC."
+            ),
+            (
+                "¿Quién tiene el fichaje verificado más caro entre selecciones campeonas del mundo?",
+                "{top_transfer_player} ({top_transfer_nation_es}) registra el traspaso permanente verificado más alto en nuestra base de datos con {top_transfer_fee} ({top_transfer_year})."
+            ),
+            (
+                "¿Cómo pone a prueba Pasaporte FC el conocimiento de fútbol internacional?",
+                "Pasaporte FC utiliza {passport_total_rows} sellos verificados de club y nacionalidad en {passport_nation_count} países y {passport_club_count} clubes desde 1990, desde nivel Fácil hasta El Unicornio."
+            ),
+            (
+                "¿Puedo cambiar entre español e inglés en el hub del Mundial?",
+                "Sí. Pulsa EN | ES en la cabecera para pasar directamente entre /es/ligas/mundial/ y /leagues/world-cup/ y jugar los 10 modos diarios en ambos idiomas."
+            ),
+        ],
+    },
 ]
+
+NATION_NAMES_ES = {
+    "Brazil": "Brasil",
+    "France": "Francia",
+    "England": "Inglaterra",
+    "Germany": "Alemania",
+    "Argentina": "Argentina",
+    "Uruguay": "Uruguay",
+    "Spain": "España",
+    "Italy": "Italia",
+}
+
+PASSPORT_DIFFICULTY_ES = {
+    "Easy": "Fácil",
+    "Medium": "Medio",
+    "Hard": "Difícil",
+    "The Unicorn": "El Unicornio",
+}
 
 GUIDE_ROUTES = {
     "football_wordle": {
@@ -986,8 +1654,8 @@ def load_datasets(root_dir):
         for row in csv.DictReader(f):
             target = row.get("selected_target", "").strip()
             for cfg in LEAGUE_CONFIGS:
-                prefix = cfg["scorers_prefix"]
-                if target.startswith(prefix + " "):
+                prefix = cfg.get("scorers_prefix", "")
+                if prefix and target.startswith(prefix + " "):
                     season = target[len(prefix) + 1:].strip()
                     key = (row["player_name"].strip(), row["club_name"].strip(), int(row["goals"]))
                     scorers_by_league[prefix][season][key] = {
@@ -1027,10 +1695,143 @@ def load_datasets(root_dir):
             comp = m.get("competition_name", "").strip()
             linem_by_comp[comp].append(m)
 
-    return games, scorers_by_league, transfers_by_club, linem_by_comp
+    # 4. Nationality transfers (1,800 rows across 50 FIFA nationalities)
+    nat_transfers_by_nation = defaultdict(dict)
+    nat_total_rows = 0
+    nat_csv = os.path.join(root_dir, "daily_nationality_transfer_games.csv")
+    if os.path.exists(nat_csv):
+        with open(nat_csv, "r", encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                nat_total_rows += 1
+                nation = row.get("selected_nationality", "").strip()
+                fee = float(row.get("transfer_fee") or 0)
+                date_str = row.get("transfer_date", "").strip()
+                year = date_str[:4] if len(date_str) >= 4 else ""
+                to_club = row.get("to_club_name", "").strip()
+                key = (row["player_name"].strip(), to_club, year)
+                if key not in nat_transfers_by_nation[nation] or fee > nat_transfers_by_nation[nation][key]["fee"]:
+                    nat_transfers_by_nation[nation][key] = {
+                        "nation": nation,
+                        "player_name": row["player_name"].strip(),
+                        "from_club": row.get("from_club_name", "").strip(),
+                        "to_club": to_club,
+                        "fee": fee,
+                        "fee_str": format_eur(fee),
+                        "date": date_str,
+                        "year": year,
+                    }
+    nationality_transfers = {
+        "by_nation": nat_transfers_by_nation,
+        "total_rows": nat_total_rows,
+        "nation_count": len(nat_transfers_by_nation),
+    }
+
+    # 5. Passport FC nationality stamp coverage (720 rows across 86 nationalities & 45 clubs)
+    passport_by_nation = {}
+    passport_total_rows = 0
+    passport_all_clubs = set()
+    passport_csv = os.path.join(root_dir, "daily_passport_fc_games.csv")
+    if os.path.exists(passport_csv):
+        with open(passport_csv, "r", encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                passport_total_rows += 1
+                nation = row.get("nationality", "").strip()
+                club = row.get("club", "").strip()
+                diff = row.get("difficulty", "").strip()
+                if club:
+                    passport_all_clubs.add(club)
+                if nation not in passport_by_nation:
+                    passport_by_nation[nation] = {
+                        "nation": nation,
+                        "stamps": 0,
+                        "clubs": set(),
+                        "difficulties": defaultdict(int),
+                    }
+                entry = passport_by_nation[nation]
+                entry["stamps"] += 1
+                if club:
+                    entry["clubs"].add(club)
+                if diff:
+                    entry["difficulties"][diff] += 1
+    passport_fc = {
+        "by_nation": passport_by_nation,
+        "total_rows": passport_total_rows,
+        "nation_count": len(passport_by_nation),
+        "club_count": len(passport_all_clubs),
+    }
+
+    return games, scorers_by_league, transfers_by_club, linem_by_comp, nationality_transfers, passport_fc
 
 
-def compute_league_records(cfg, scorers_by_league, transfers_by_club, linem_by_comp):
+def compute_league_records(
+    cfg,
+    scorers_by_league,
+    transfers_by_club,
+    linem_by_comp,
+    nationality_transfers=None,
+    passport_fc=None,
+):
+    if cfg.get("hub_type") == "international":
+        nat_data = nationality_transfers or {"by_nation": {}, "total_rows": 0, "nation_count": 0}
+        pass_data = passport_fc or {"by_nation": {}, "total_rows": 0, "nation_count": 0, "club_count": 0}
+
+        champion_transfer_rows = []
+        for nation in cfg.get("world_cup_nations", []):
+            entries = list(nat_data["by_nation"].get(nation, {}).values())
+            if not entries:
+                continue
+            top = max(entries, key=lambda e: e["fee"])
+            champion_transfer_rows.append(top)
+        champion_transfer_rows.sort(key=lambda e: -e["fee"])
+
+        diff_order = ["Easy", "Medium", "Hard", "The Unicorn"]
+        passport_nation_rows = []
+        for nation in cfg.get("world_cup_nations", []):
+            info = pass_data["by_nation"].get(nation)
+            if not info:
+                continue
+            tiers_en = ", ".join(
+                f"{d} ({info['difficulties'][d]})"
+                for d in diff_order
+                if info["difficulties"].get(d, 0) > 0
+            )
+            tiers_es = ", ".join(
+                f"{PASSPORT_DIFFICULTY_ES.get(d, d)} ({info['difficulties'][d]})"
+                for d in diff_order
+                if info["difficulties"].get(d, 0) > 0
+            )
+            passport_nation_rows.append({
+                "nation": nation,
+                "stamps": info["stamps"],
+                "club_count": len(info["clubs"]),
+                "tiers_en": tiers_en,
+                "tiers_es": tiers_es,
+            })
+        passport_nation_rows.sort(key=lambda r: (-r["stamps"], r["nation"]))
+
+        top_transfer = champion_transfer_rows[0] if champion_transfer_rows else {
+            "nation": "", "player_name": "", "from_club": "", "to_club": "", "fee_str": "", "year": ""
+        }
+        return {
+            "is_international": True,
+            "season_count": 0,
+            "season_rows": [],
+            "peak": {"season": "", "scorers": "", "clubs": "", "goals": 0},
+            "latest": {"season": "", "scorers": "", "clubs": "", "goals": 0},
+            "transfer_rows": [],
+            "champion_transfer_rows": champion_transfer_rows,
+            "passport_nation_rows": passport_nation_rows,
+            "nationality_transfer_rows_count": nat_data["total_rows"],
+            "nationality_count": nat_data["nation_count"],
+            "passport_total_rows": pass_data["total_rows"],
+            "passport_nation_count": pass_data["nation_count"],
+            "passport_club_count": pass_data["club_count"],
+            "top_transfer": top_transfer,
+            "linem_count": 0,
+            "linem_matches": [],
+            "sample_match": "",
+        }
+
     prefix = cfg["scorers_prefix"]
     season_map = scorers_by_league[prefix]
     season_rows = []
@@ -1091,6 +1892,7 @@ def compute_league_records(cfg, scorers_by_league, transfers_by_club, linem_by_c
     )
 
     return {
+        "is_international": False,
         "season_count": len(season_rows),
         "season_rows": season_rows,
         "peak": peak_entry or latest,
@@ -1264,6 +2066,9 @@ def render_footer(lang, asset_prefix):
             ("/es/ligas/la-liga/", "La Liga"),
             ("/es/ligas/champions-league/", "Champions League"),
             ("/es/ligas/serie-a/", "Serie A"),
+            ("/es/ligas/bundesliga/", "Bundesliga"),
+            ("/es/ligas/ligue-1/", "Ligue 1"),
+            ("/es/ligas/mundial/", "Mundial"),
             ("/es/guias/juegos-wordle-futbol/", "Juegos Wordle de Fútbol"),
             ("/es/guias/como-jugar/", "Cómo Jugar"),
             ("/es/trivia/", "Preguntas de Trivia"),
@@ -1287,6 +2092,9 @@ def render_footer(lang, asset_prefix):
             ("/leagues/la-liga/", "La Liga Trivia"),
             ("/leagues/champions-league/", "Champions League Trivia"),
             ("/leagues/serie-a/", "Serie A Trivia"),
+            ("/leagues/bundesliga/", "Bundesliga Trivia"),
+            ("/leagues/ligue-1/", "Ligue 1 Trivia"),
+            ("/leagues/world-cup/", "World Cup Trivia"),
             ("/guides/football-wordle-games/", "Football Wordle Guide"),
             ("/guides/how-to-play/", "How to Play"),
             ("/trivia/", "Football Trivia Bank"),
@@ -1324,6 +2132,8 @@ def render_league_hub(cfg, records, lang):
     hero_sub = cfg["hero_sub_es"] if is_es else cfg["hero_sub_en"]
     game_prefix = "/es/games/" if is_es else "/games/"
 
+    is_intl = bool(records.get("is_international"))
+    top_transfer_nation = records["top_transfer"].get("nation", "")
     fmt_ctx = {
         "peak_scorer": records["peak"]["scorers"],
         "peak_goals": records["peak"]["goals"],
@@ -1337,67 +2147,148 @@ def render_league_hub(cfg, records, lang):
         "top_transfer_fee": records["top_transfer"]["fee_str"],
         "top_transfer_club": records["top_transfer"]["to_club"],
         "top_transfer_year": records["top_transfer"]["year"],
+        "top_transfer_nation": top_transfer_nation,
+        "top_transfer_nation_es": NATION_NAMES_ES.get(top_transfer_nation, top_transfer_nation),
         "linem_count": records["linem_count"],
         "sample_match": records["sample_match"],
+        "nationality_transfer_rows_count": f"{records.get('nationality_transfer_rows_count', 0):,}",
+        "nationality_count": records.get("nationality_count", 0),
+        "passport_total_rows": records.get("passport_total_rows", 0),
+        "passport_nation_count": records.get("passport_nation_count", 0),
+        "passport_club_count": records.get("passport_club_count", 0),
     }
 
-    match_badge_en = f"{records['linem_count']} MATCH" if records["linem_count"] == 1 else f"{records['linem_count']} MATCHES"
-    match_badge_es = f"{records['linem_count']} PARTIDO" if records["linem_count"] == 1 else f"{records['linem_count']} PARTIDOS"
+    if is_intl:
+        challenges = [
+            {
+                "id": "top_transfers",
+                "href": f"{game_prefix}top_transfers.html",
+                "title": "TOP FICHAJES" if is_es else "TOP TRANSFERS",
+                "badge": f"{records['nationality_count']} NACIONALIDADES" if is_es else f"{records['nationality_count']} NATIONALITIES",
+                "icon": "payments",
+                "color": "#00f0ff",
+                "desc": (
+                    f"Adivina los 10 fichajes más caros por selección en {records['nationality_count']} nacionalidades FIFA verificadas."
+                    if is_es
+                    else f"Name the top 10 record permanent signings across {records['nationality_count']} tracked FIFA nationalities."
+                ),
+            },
+            {
+                "id": "passport_fc",
+                "href": f"{game_prefix}passport_fc.html",
+                "title": "PASAPORTE FC" if is_es else "PASSPORT FC",
+                "badge": f"{records['passport_total_rows']} SELLOS" if is_es else f"{records['passport_total_rows']} STAMPS",
+                "icon": "public",
+                "color": "#a855f7",
+                "desc": (
+                    f"Desbloquea 4 sellos progresivos de nacionalidad (de Fácil a El Unicornio) en {records['passport_club_count']} clubes."
+                    if is_es
+                    else f"Unlock 4 progressive nationality stamps (Easy to The Unicorn) across {records['passport_club_count']} clubs."
+                ),
+            },
+            {
+                "id": "transfer_destination",
+                "href": f"{game_prefix}transfer_destination.html",
+                "title": "DESTINO DE FICHAJE" if is_es else "TRANSFER DESTINATION",
+                "badge": "TRAYECTORIA" if is_es else "CAREER PATH",
+                "icon": "alt_route",
+                "color": "#39ff14",
+                "desc": (
+                    "Recorre paso a paso y en orden inverso la carrera sénior de estrellas internacionales y campeones del mundo."
+                    if is_es
+                    else "Trace World Cup stars and international career paths club-by-club in reverse chronological order."
+                ),
+            },
+            {
+                "id": "this_and_that",
+                "href": f"{game_prefix}this_and_that.html",
+                "title": "ESTO Y AQUELLO" if is_es else "THIS & THAT",
+                "badge": "CRUCE INTERNACIONAL" if is_es else "CLUB × NATION",
+                "icon": "join_inner",
+                "color": "#f59e0b",
+                "desc": (
+                    "Encuentra futbolistas que cumplan dos criterios combinados de club, liga o nacionalidad internacional."
+                    if is_es
+                    else "Name players matching dual intersections of international nationalities, leagues, and iconic clubs."
+                ),
+            },
+        ]
+    else:
+        match_badge_en = (
+            "EUROPEAN XIs"
+            if records["linem_count"] == 0
+            else (f"{records['linem_count']} MATCH" if records["linem_count"] == 1 else f"{records['linem_count']} MATCHES")
+        )
+        match_badge_es = (
+            "ONCES EUROPEOS"
+            if records["linem_count"] == 0
+            else (f"{records['linem_count']} PARTIDO" if records["linem_count"] == 1 else f"{records['linem_count']} PARTIDOS")
+        )
+        linem_desc_en = (
+            f"Reconstruct 6 hidden starters in iconic European starting XIs featuring {league_name} stars."
+            if records["linem_count"] == 0
+            else f"Reconstruct missing starters from {records['linem_count']} iconic {league_name} starting XI {'match' if records['linem_count'] == 1 else 'matches'}."
+        )
+        linem_desc_es = (
+            f"Reconstruye 6 titulares ocultos en alineaciones históricas europeas con estrellas de {league_name}."
+            if records["linem_count"] == 0
+            else (
+                f"Reconstruye 6 titulares ocultos en {records['linem_count']} alineación histórica de {league_name} y Europa."
+                if records["linem_count"] == 1
+                else f"Reconstruye 6 titulares ocultos en {records['linem_count']} alineaciones históricas de {league_name} y Europa."
+            )
+        )
 
-    challenges = [
-        {
-            "id": "top_scorers",
-            "href": f"{game_prefix}top_scorers.html",
-            "title": "MÁXIMOS GOLEADORES" if is_es else "TOP SCORERS",
-            "badge": award_name.upper(),
-            "icon": "emoji_events",
-            "color": "#f59e0b",
-            "desc": (
-                f"Adivina el top 10 de goleadores de {league_name} en {records['season_count']} temporadas verificadas."
-                if is_es
-                else f"Guess the top 10 {league_name} {award_name} leaders across {records['season_count']} verified seasons."
-            ),
-        },
-        {
-            "id": "top_transfers",
-            "href": f"{game_prefix}top_transfers.html",
-            "title": "TOP FICHAJES" if is_es else "TOP TRANSFERS",
-            "badge": "RÉCORDS DE CLUB" if is_es else "CLUB RECORDS",
-            "icon": "payments",
-            "color": "#00f0ff",
-            "desc": (
-                f"Nombra los fichajes permanentes más caros de los clubes históricos de {league_name}."
-                if is_es
-                else f"Name all-time record signings for {league_name} clubs using verified Transfermarkt fees."
-            ),
-        },
-        {
-            "id": "linem_up",
-            "href": f"{game_prefix}linem_up.html",
-            "title": "LIN'EM UP",
-            "badge": match_badge_es if is_es else match_badge_en,
-            "icon": "scoreboard",
-            "color": "#a3e635",
-            "desc": (
-                f"Reconstruye 6 titulares ocultos en alineaciones históricas de {league_name} y Europa."
-                if is_es
-                else f"Reconstruct missing starters from {records['linem_count']} iconic {league_name} starting XI {'match' if records['linem_count'] == 1 else 'matches'}."
-            ),
-        },
-        {
-            "id": "transfer_destination",
-            "href": f"{game_prefix}transfer_destination.html",
-            "title": "DESTINO DE FICHAJE" if is_es else "TRANSFER DESTINATION",
-            "badge": "TRAYECTORIA" if is_es else "CAREER PATH",
-            "icon": "alt_route",
-            "color": "#39ff14",
-            "desc": (
-                f"Recorre paso a paso y en orden inverso la trayectoria de estrellas de {league_name}."
-                if is_es
-                else f"Trace {league_name} star career paths club-by-club in reverse chronological order."
-            ),
-        },
-    ]
+        challenges = [
+            {
+                "id": "top_scorers",
+                "href": f"{game_prefix}top_scorers.html",
+                "title": "MÁXIMOS GOLEADORES" if is_es else "TOP SCORERS",
+                "badge": award_name.upper(),
+                "icon": "emoji_events",
+                "color": "#f59e0b",
+                "desc": (
+                    f"Adivina el top 10 de goleadores de {league_name} en {records['season_count']} temporadas verificadas."
+                    if is_es
+                    else f"Guess the top 10 {league_name} {award_name} leaders across {records['season_count']} verified seasons."
+                ),
+            },
+            {
+                "id": "top_transfers",
+                "href": f"{game_prefix}top_transfers.html",
+                "title": "TOP FICHAJES" if is_es else "TOP TRANSFERS",
+                "badge": "RÉCORDS DE CLUB" if is_es else "CLUB RECORDS",
+                "icon": "payments",
+                "color": "#00f0ff",
+                "desc": (
+                    f"Nombra los fichajes permanentes más caros de los clubes históricos de {league_name}."
+                    if is_es
+                    else f"Name all-time record signings for {league_name} clubs using verified Transfermarkt fees."
+                ),
+            },
+            {
+                "id": "linem_up",
+                "href": f"{game_prefix}linem_up.html",
+                "title": "LIN'EM UP",
+                "badge": match_badge_es if is_es else match_badge_en,
+                "icon": "scoreboard",
+                "color": "#a3e635",
+                "desc": linem_desc_es if is_es else linem_desc_en,
+            },
+            {
+                "id": "transfer_destination",
+                "href": f"{game_prefix}transfer_destination.html",
+                "title": "DESTINO DE FICHAJE" if is_es else "TRANSFER DESTINATION",
+                "badge": "TRAYECTORIA" if is_es else "CAREER PATH",
+                "icon": "alt_route",
+                "color": "#39ff14",
+                "desc": (
+                    f"Recorre paso a paso y en orden inverso la trayectoria de estrellas de {league_name}."
+                    if is_es
+                    else f"Trace {league_name} star career paths club-by-club in reverse chronological order."
+                ),
+            },
+        ]
 
     faqs_raw = cfg["faqs_es"] if is_es else cfg["faqs_en"]
     faqs = [(q.format(**fmt_ctx), a.format(**fmt_ctx)) for q, a in faqs_raw]
@@ -1484,18 +2375,128 @@ def render_league_hub(cfg, records, lang):
                     </div>
                 </a>""")
 
-    scorer_rows_html = []
-    for row in records["season_rows"]:
-        scorer_rows_html.append(f"""                        <tr class="hover:bg-white/5 transition-colors">
+    if is_intl:
+        champ_rows_html = []
+        for tr in records["champion_transfer_rows"]:
+            nation_lbl = NATION_NAMES_ES.get(tr["nation"], tr["nation"]) if is_es else tr["nation"]
+            champ_rows_html.append(f"""                        <tr class="hover:bg-white/5 transition-colors">
+                            <td class="py-3 pr-4 font-medium text-on-background">{esc(nation_lbl)}</td>
+                            <td class="py-3 px-4 text-on-background">{esc(tr['player_name'])}</td>
+                            <td class="py-3 px-4 text-on-surface-variant">{esc(tr['from_club'])} → {esc(tr['to_club'])}</td>
+                            <td class="py-3 px-4 font-mono text-xs text-on-surface-variant">{esc(tr['year'])}</td>
+                            <td class="py-3 pl-4 text-right font-mono text-sm font-bold text-[#00f0ff]">{esc(tr['fee_str'])}</td>
+                        </tr>""")
+
+        passport_rows_html = []
+        for pr in records["passport_nation_rows"]:
+            nation_lbl = NATION_NAMES_ES.get(pr["nation"], pr["nation"]) if is_es else pr["nation"]
+            tiers_str = pr["tiers_es"] if is_es else pr["tiers_en"]
+            passport_rows_html.append(f"""                        <tr class="hover:bg-white/5 transition-colors">
+                            <td class="py-3 pr-4 font-medium text-on-background">{esc(nation_lbl)}</td>
+                            <td class="py-3 px-4 text-center font-mono text-sm font-bold text-accent">{pr['stamps']}</td>
+                            <td class="py-3 px-4 text-center font-mono text-xs text-on-surface-variant">{pr['club_count']}</td>
+                            <td class="py-3 pl-4 text-xs sm:text-sm text-on-surface-variant">{esc(tiers_str)}</td>
+                        </tr>""")
+
+        intl_transfers_h2 = (
+            "TRASPASOS RÉCORD DE LAS 8 SELECCIONES CAMPEONAS DEL MUNDO"
+            if is_es
+            else "VERIFIED RECORD TRANSFERS — ALL 8 WORLD CUP CHAMPION NATIONS"
+        )
+        intl_transfers_pill = (
+            f"{records['nationality_transfer_rows_count']:,} REGISTROS · {records['nationality_count']} NACIONALIDADES"
+            if is_es
+            else f"{records['nationality_transfer_rows_count']:,} RECORDS · {records['nationality_count']} NATIONALITIES"
+        )
+        intl_transfers_note = (
+            f"Basado en {records['nationality_transfer_rows_count']:,} traspasos permanentes verificados de Transfermarkt en {records['nationality_count']} nacionalidades FIFA (sin cesiones), actualizados a junio de 2026."
+            if is_es
+            else f"Grounded in {records['nationality_transfer_rows_count']:,} verified permanent Transfermarkt nationality transfer records across {records['nationality_count']} FIFA nationalities (excluding loans), updated to June 2026."
+        )
+        passport_h2 = (
+            "COBERTURA DE SELLOS EN PASAPORTE FC POR SELECCIÓN CAMPEONA"
+            if is_es
+            else "PASSPORT FC NATIONALITY STAMP COVERAGE — CHAMPION NATIONS"
+        )
+        passport_pill = (
+            f"{records['passport_total_rows']} SELLOS · {records['passport_nation_count']} PAÍSES"
+            if is_es
+            else f"{records['passport_total_rows']} STAMPS · {records['passport_nation_count']} NATIONS"
+        )
+        passport_note = (
+            f"Extraído de {records['passport_total_rows']} sellos verificados de Pasaporte FC en {records['passport_club_count']} clubes y {records['passport_nation_count']} nacionalidades con apariciones sénior desde 1990 (actualizado a junio de 2026)."
+            if is_es
+            else f"Sourced from {records['passport_total_rows']} verified Passport FC stamps covering {records['passport_nation_count']} nationalities across {records['passport_club_count']} clubs since 1990, updated to June 2026."
+        )
+
+        th_nation = "Selección" if is_es else "Nation"
+        th_player = "Jugador" if is_es else "Player"
+        th_move = "Traspaso" if is_es else "Transfer"
+        th_year = "Año" if is_es else "Year"
+        th_fee = "Coste" if is_es else "Fee"
+        th_stamps = "Sellos" if is_es else "Stamps"
+        th_clubs_cov = "Clubes" if is_es else "Clubs"
+        th_tiers = "Niveles de Dificultad" if is_es else "Difficulty Tiers"
+
+        data_sections_html = f"""        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
+                <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{esc(intl_transfers_h2)}</h2>
+                <span class="font-mono text-xs text-[#00f0ff] uppercase tracking-wider">{esc(intl_transfers_pill)}</span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
+                            <th scope="col" class="py-3 pr-4">{th_nation}</th>
+                            <th scope="col" class="py-3 px-4">{th_player}</th>
+                            <th scope="col" class="py-3 px-4">{th_move}</th>
+                            <th scope="col" class="py-3 px-4">{th_year}</th>
+                            <th scope="col" class="py-3 pl-4 text-right">{th_fee}</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-white/5 text-sm">
+{chr(10).join(champ_rows_html)}
+                    </tbody>
+                </table>
+            </div>
+            <p class="font-mono text-xs text-on-surface-variant/80 border-t border-white/5 pt-4">{esc(intl_transfers_note)}</p>
+        </section>
+
+        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
+                <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{esc(passport_h2)}</h2>
+                <span class="font-mono text-xs text-accent uppercase tracking-wider">{esc(passport_pill)}</span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
+                            <th scope="col" class="py-3 pr-4">{th_nation}</th>
+                            <th scope="col" class="py-3 px-4 text-center">{th_stamps}</th>
+                            <th scope="col" class="py-3 px-4 text-center">{th_clubs_cov}</th>
+                            <th scope="col" class="py-3 pl-4">{th_tiers}</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-white/5 text-sm">
+{chr(10).join(passport_rows_html)}
+                    </tbody>
+                </table>
+            </div>
+            <p class="font-mono text-xs text-on-surface-variant/80 border-t border-white/5 pt-4">{esc(passport_note)}</p>
+        </section>"""
+    else:
+        scorer_rows_html = []
+        for row in records["season_rows"]:
+            scorer_rows_html.append(f"""                        <tr class="hover:bg-white/5 transition-colors">
                             <td class="py-3 pr-4 font-mono text-xs sm:text-sm text-on-surface-variant">{esc(row['season'])}</td>
                             <td class="py-3 px-4 font-medium text-on-background">{esc(row['scorers'])}</td>
                             <td class="py-3 px-4 text-on-surface-variant">{esc(row['clubs'])}</td>
                             <td class="py-3 pl-4 text-right font-mono text-sm font-bold text-accent">{row['goals']}</td>
                         </tr>""")
 
-    transfer_rows_html = []
-    for tr in records["transfer_rows"]:
-        transfer_rows_html.append(f"""                        <tr class="hover:bg-white/5 transition-colors">
+        transfer_rows_html = []
+        for tr in records["transfer_rows"]:
+            transfer_rows_html.append(f"""                        <tr class="hover:bg-white/5 transition-colors">
                             <td class="py-3 pr-4 font-medium text-on-background">{esc(tr['to_club'])}</td>
                             <td class="py-3 px-4 text-on-background">{esc(tr['player_name'])}</td>
                             <td class="py-3 px-4 text-on-surface-variant">{esc(tr['from_club'])}</td>
@@ -1503,9 +2504,11 @@ def render_league_hub(cfg, records, lang):
                             <td class="py-3 pl-4 text-right font-mono text-sm font-bold text-[#00f0ff]">{esc(tr['fee_str'])}</td>
                         </tr>""")
 
-    match_cards_html = []
-    for m in records["linem_matches"][:6]:
-        match_cards_html.append(f"""                    <a href="{game_prefix}linem_up.html" class="bg-black/40 border border-white/10 hover:border-[#a3e635]/40 rounded-xl p-4 flex flex-col justify-between gap-2 transition-colors">
+        linem_section_html = ""
+        if records["linem_count"] > 0:
+            match_cards_html = []
+            for m in records["linem_matches"][:6]:
+                match_cards_html.append(f"""                    <a href="{game_prefix}linem_up.html" class="bg-black/40 border border-white/10 hover:border-[#a3e635]/40 rounded-xl p-4 flex flex-col justify-between gap-2 transition-colors">
                         <div class="flex items-center justify-between gap-2 font-mono text-[11px] text-on-surface-variant">
                             <span>{esc(m.get('date', ''))}</span>
                             <span class="text-[#a3e635]">{esc(m.get('round', ''))}</span>
@@ -1516,6 +2519,94 @@ def render_league_hub(cfg, records, lang):
                             <span class="text-on-background font-bold">{m.get('home_club_score', 0)}–{m.get('away_club_score', 0)}</span>
                         </div>
                     </a>""")
+            matches_h2 = (
+                (
+                    f"PARTIDO HISTÓRICO EN LIN'EM UP ({records['linem_count']} VERIFICADO)"
+                    if records["linem_count"] == 1
+                    else f"PARTIDOS HISTÓRICOS EN LIN'EM UP ({records['linem_count']} VERIFICADOS)"
+                )
+                if is_es
+                else (
+                    f"ICONIC {league_name.upper()} MATCH IN LIN'EM UP ({records['linem_count']} VERIFIED)"
+                    if records["linem_count"] == 1
+                    else f"ICONIC {league_name.upper()} MATCHES IN LIN'EM UP ({records['linem_count']} VERIFIED)"
+                )
+            )
+            linem_section_html = f"""
+
+        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
+                <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{esc(matches_h2)}</h2>
+                <a href="{game_prefix}linem_up.html" class="font-mono text-xs text-[#a3e635] hover:underline uppercase tracking-wider">{"Jugar Lin'em Up" if is_es else "Play Lin'em Up"}</a>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+{chr(10).join(match_cards_html)}
+            </div>
+        </section>"""
+
+        records_h2 = "RÉCORDS VERIFICADOS DE TRANSFERMARKT" if is_es else "VERIFIED TRANSFERMARKT LEAGUE RECORDS"
+        archive_pill = f"ARCHIVO {award_name.upper()} ({records['season_count']} TEMPORADAS)" if is_es else f"{award_name.upper()} ARCHIVE ({records['season_count']} SEASONS)"
+        transfers_h2 = f"FICHAJES RÉCORD DE CLUBES DE {league_name.upper()}" if is_es else f"VERIFIED {league_name.upper()} CLUB RECORD SIGNINGS"
+        coverage_note = (
+            "Todos los goles, fichajes y alineaciones están verificados con registros de Transfermarkt (y registros oficiales de la UEFA y ligas domésticas para Lin'em Up), actualizados a junio de 2026."
+            if is_es
+            else "All goal totals, permanent transfer fees, and starting lineups are grounded in verified Transfermarkt records (plus official UEFA and domestic league match sheets for Lin'em Up), updated to June 2026."
+        )
+        th_season = "Temporada" if is_es else "Season"
+        th_scorer = "Máximo Goleador" if is_es else "Top Scorer"
+        th_club = "Club"
+        th_goals = "Goles" if is_es else "Goals"
+        th_buyer = "Club Comprador" if is_es else "Buying Club"
+        th_player = "Jugador" if is_es else "Player"
+        th_from = "Procedencia" if is_es else "From Club"
+        th_year = "Año" if is_es else "Year"
+        th_fee = "Coste" if is_es else "Fee"
+
+        data_sections_html = f"""        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
+                <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{esc(records_h2)}</h2>
+                <span class="font-mono text-xs text-accent uppercase tracking-wider">{esc(archive_pill)}</span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
+                            <th scope="col" class="py-3 pr-4">{th_season}</th>
+                            <th scope="col" class="py-3 px-4">{th_scorer}</th>
+                            <th scope="col" class="py-3 px-4">{th_club}</th>
+                            <th scope="col" class="py-3 pl-4 text-right">{th_goals}</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-white/5 text-sm">
+{chr(10).join(scorer_rows_html)}
+                    </tbody>
+                </table>
+            </div>
+            <p class="font-mono text-xs text-on-surface-variant/80 border-t border-white/5 pt-4">{esc(coverage_note)}</p>
+        </section>
+
+        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
+                <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{esc(transfers_h2)}</h2>
+                <span class="font-mono text-xs text-[#00f0ff] uppercase tracking-wider">TRANSFERMARKT LEDGER</span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
+                            <th scope="col" class="py-3 pr-4">{th_buyer}</th>
+                            <th scope="col" class="py-3 px-4">{th_player}</th>
+                            <th scope="col" class="py-3 px-4">{th_from}</th>
+                            <th scope="col" class="py-3 px-4">{th_year}</th>
+                            <th scope="col" class="py-3 pl-4 text-right">{th_fee}</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-white/5 text-sm">
+{chr(10).join(transfer_rows_html)}
+                    </tbody>
+                </table>
+            </div>
+        </section>{linem_section_html}"""
 
     editorial_blocks = cfg["editorial_es"] if is_es else cfg["editorial_en"]
     editorial_html = []
@@ -1578,32 +2669,9 @@ def render_league_hub(cfg, records, lang):
         else f"PLAY TODAY'S {league_name.upper()} CHALLENGES"
     )
     modes_pill = "4 MODOS INSTANTÁNEOS" if is_es else "4 INSTANT-PLAY MODES"
-    records_h2 = "RÉCORDS VERIFICADOS DE TRANSFERMARKT" if is_es else "VERIFIED TRANSFERMARKT LEAGUE RECORDS"
-    archive_pill = f"ARCHIVO {award_name.upper()} ({records['season_count']} TEMPORADAS)" if is_es else f"{award_name.upper()} ARCHIVE ({records['season_count']} SEASONS)"
-    transfers_h2 = f"FICHAJES RÉCORD DE CLUBES DE {league_name.upper()}" if is_es else f"VERIFIED {league_name.upper()} CLUB RECORD SIGNINGS"
-    matches_h2 = (
-        f"PARTIDOS HISTÓRICOS EN LIN'EM UP ({records['linem_count']} VERIFICADOS)"
-        if is_es
-        else f"ICONIC {league_name.upper()} MATCHES IN LIN'EM UP ({records['linem_count']} VERIFIED)"
-    )
     editorial_h2 = f"GUÍA DE TRIVIA DE {league_name.upper()}" if is_es else f"{league_name.upper()} TRIVIA & RECORD GUIDE"
     faq_h2 = "PREGUNTAS FRECUENTES" if is_es else "FREQUENTLY ASKED QUESTIONS"
     explore_h2 = "EXPLORA MÁS LIGAS Y GUÍAS" if is_es else "EXPLORE MORE LEAGUES & GUIDES"
-    coverage_note = (
-        "Todos los goles, fichajes y alineaciones están verificados con registros de Transfermarkt (y registros oficiales de la UEFA y ligas domésticas para Lin'em Up), actualizados a junio de 2026."
-        if is_es
-        else "All goal totals, permanent transfer fees, and starting lineups are grounded in verified Transfermarkt records (plus official UEFA and domestic league match sheets for Lin'em Up), updated to June 2026."
-    )
-
-    th_season = "Temporada" if is_es else "Season"
-    th_scorer = "Máximo Goleador" if is_es else "Top Scorer"
-    th_club = "Club"
-    th_goals = "Goles" if is_es else "Goals"
-    th_buyer = "Club Comprador" if is_es else "Buying Club"
-    th_player = "Jugador" if is_es else "Player"
-    th_from = "Procedencia" if is_es else "From Club"
-    th_year = "Año" if is_es else "Year"
-    th_fee = "Coste" if is_es else "Fee"
 
     head_html = render_head(
         lang=lang,
@@ -1649,61 +2717,7 @@ def render_league_hub(cfg, records, lang):
             </div>
         </section>
 
-        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
-                <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{esc(records_h2)}</h2>
-                <span class="font-mono text-xs text-accent uppercase tracking-wider">{esc(archive_pill)}</span>
-            </div>
-            <div class="overflow-x-auto">
-                <table class="w-full text-left border-collapse">
-                    <thead>
-                        <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
-                            <th scope="col" class="py-3 pr-4">{th_season}</th>
-                            <th scope="col" class="py-3 px-4">{th_scorer}</th>
-                            <th scope="col" class="py-3 px-4">{th_club}</th>
-                            <th scope="col" class="py-3 pl-4 text-right">{th_goals}</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-white/5 text-sm">
-{chr(10).join(scorer_rows_html)}
-                    </tbody>
-                </table>
-            </div>
-            <p class="font-mono text-xs text-on-surface-variant/80 border-t border-white/5 pt-4">{esc(coverage_note)}</p>
-        </section>
-
-        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
-                <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{esc(transfers_h2)}</h2>
-                <span class="font-mono text-xs text-[#00f0ff] uppercase tracking-wider">TRANSFERMARKT LEDGER</span>
-            </div>
-            <div class="overflow-x-auto">
-                <table class="w-full text-left border-collapse">
-                    <thead>
-                        <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
-                            <th scope="col" class="py-3 pr-4">{th_buyer}</th>
-                            <th scope="col" class="py-3 px-4">{th_player}</th>
-                            <th scope="col" class="py-3 px-4">{th_from}</th>
-                            <th scope="col" class="py-3 px-4">{th_year}</th>
-                            <th scope="col" class="py-3 pl-4 text-right">{th_fee}</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-white/5 text-sm">
-{chr(10).join(transfer_rows_html)}
-                    </tbody>
-                </table>
-            </div>
-        </section>
-
-        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
-                <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{esc(matches_h2)}</h2>
-                <a href="{game_prefix}linem_up.html" class="font-mono text-xs text-[#a3e635] hover:underline uppercase tracking-wider">{"Jugar Lin'em Up" if is_es else "Play Lin'em Up"}</a>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-{chr(10).join(match_cards_html)}
-            </div>
-        </section>
+{data_sections_html}
 
         <article class="glass-card rounded-2xl p-6 sm:p-8 space-y-6 border border-white/10">
             <h2 class="font-headline text-2xl sm:text-3xl italic uppercase text-accent tracking-wide">{esc(editorial_h2)}</h2>
@@ -2316,11 +3330,25 @@ def write_page(root_dir, url_path, html_content):
 def generate_all_content_hubs(root_dir, puzzle_for_offset_fn=None, build_date=None):
     from scripts import build_trivia_and_answers
 
-    games, scorers_by_league, transfers_by_club, linem_by_comp = load_datasets(root_dir)
+    (
+        games,
+        scorers_by_league,
+        transfers_by_club,
+        linem_by_comp,
+        nationality_transfers,
+        passport_fc,
+    ) = load_datasets(root_dir)
     written = []
 
     for cfg in LEAGUE_CONFIGS:
-        records = compute_league_records(cfg, scorers_by_league, transfers_by_club, linem_by_comp)
+        records = compute_league_records(
+            cfg,
+            scorers_by_league,
+            transfers_by_club,
+            linem_by_comp,
+            nationality_transfers=nationality_transfers,
+            passport_fc=passport_fc,
+        )
         en_html = render_league_hub(cfg, records, lang="en")
         es_html = render_league_hub(cfg, records, lang="es")
         written.append(write_page(root_dir, cfg["en_path"], en_html))

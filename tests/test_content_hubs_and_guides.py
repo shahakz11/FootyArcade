@@ -14,6 +14,9 @@ LEAGUE_HUB_PAIRS = [
     ("leagues/la-liga/index.html", "es/ligas/la-liga/index.html", "/leagues/la-liga/", "/es/ligas/la-liga/", "laliga"),
     ("leagues/champions-league/index.html", "es/ligas/champions-league/index.html", "/leagues/champions-league/", "/es/ligas/champions-league/", "uefa-champions-league"),
     ("leagues/serie-a/index.html", "es/ligas/serie-a/index.html", "/leagues/serie-a/", "/es/ligas/serie-a/", "serie-a"),
+    ("leagues/bundesliga/index.html", "es/ligas/bundesliga/index.html", "/leagues/bundesliga/", "/es/ligas/bundesliga/", "bundesliga"),
+    ("leagues/ligue-1/index.html", "es/ligas/ligue-1/index.html", "/leagues/ligue-1/", "/es/ligas/ligue-1/", "ligue-1"),
+    ("leagues/world-cup/index.html", "es/ligas/mundial/index.html", "/leagues/world-cup/", "/es/ligas/mundial/", None),
 ]
 
 GUIDE_PAIRS = [
@@ -82,14 +85,37 @@ class TestContentHubsAndGuides(unittest.TestCase):
                 word_count = len(re.findall(r"\b\w+\b", article_text))
                 self.assertGreaterEqual(word_count, 600, f"{rel_path} has only {word_count} words in <article>")
 
-                # Verified Transfermarkt 2012/13 and 2024/25 seasons present
-                self.assertIn("2012/13", html, f"{rel_path} missing 2012/13 season")
-                self.assertIn("2024/25", html, f"{rel_path} missing 2024/25 season")
+                # Freshness grounding
                 self.assertIn("June 2026" if lang == "en" else "junio de 2026", html)
 
-                # Expected Lin'em Up match count appears
-                expected_count = comp_counts[comp_key]
-                self.assertIn(str(expected_count), html, f"{rel_path} missing verified Lin'em Up count {expected_count}")
+                if comp_key is None:
+                    # International World Cup hub grounded in nationality transfers & Passport FC
+                    expected_nations = (
+                        ("Brazil", "France", "England", "Germany", "Argentina", "Uruguay", "Spain", "Italy")
+                        if lang == "en"
+                        else ("Brasil", "Francia", "Inglaterra", "Alemania", "Argentina", "Uruguay", "España", "Italia")
+                    )
+                    for nation in expected_nations:
+                        self.assertIn(nation, html, f"{rel_path} missing World Cup champion nation {nation}")
+                    for marker in ("1,800", "50", "720", "Neymar", "Kylian Mbappé", "Jude Bellingham", "Florian Wirtz", "Enzo Fernández", "Darwin Núñez", "Kepa Arrizabalaga", "Mateo Retegui"):
+                        self.assertIn(marker, html, f"{rel_path} missing verified World Cup dataset marker {marker}")
+                    game_prefix = "/es/games/" if lang == "es" else "/games/"
+                    for mode in ("top_transfers.html", "passport_fc.html", "transfer_destination.html", "this_and_that.html"):
+                        self.assertIn(f"{game_prefix}{mode}", html, f"{rel_path} missing link to {game_prefix}{mode}")
+                    self.assertNotIn("PARTIDOS HISTÓRICOS EN LIN'EM UP", html)
+                    self.assertNotIn("MATCHES IN LIN'EM UP", html)
+                else:
+                    # Verified Transfermarkt 2012/13 and 2024/25 seasons present
+                    self.assertIn("2012/13", html, f"{rel_path} missing 2012/13 season")
+                    self.assertIn("2024/25", html, f"{rel_path} missing 2024/25 season")
+
+                    # Expected Lin'em Up match count appears when > 0, and section omitted when == 0
+                    expected_count = comp_counts.get(comp_key, 0)
+                    if expected_count > 0:
+                        self.assertIn(str(expected_count), html, f"{rel_path} missing verified Lin'em Up count {expected_count}")
+                    else:
+                        self.assertNotIn("PARTIDOS HISTÓRICOS EN LIN'EM UP", html, f"{rel_path} should omit empty Lin'em Up section")
+                        self.assertNotIn("MATCHES IN LIN'EM UP", html, f"{rel_path} should omit empty Lin'em Up section")
 
                 # JSON-LD schemas
                 blocks = extract_json_ld_blocks(html)
@@ -181,6 +207,10 @@ class TestContentHubsAndGuides(unittest.TestCase):
           ['/leagues/la-liga/', '/es/ligas/la-liga/'],
           ['/leagues/champions-league/', '/es/ligas/champions-league/'],
           ['/leagues/serie-a/', '/es/ligas/serie-a/'],
+          ['/leagues/bundesliga/', '/es/ligas/bundesliga/'],
+          ['/leagues/ligue-1/', '/es/ligas/ligue-1/'],
+          ['/leagues/world-cup/', '/es/ligas/mundial/'],
+          ['/leagues/world-cup/index.html', '/es/ligas/mundial/'],
           ['/guides/football-wordle-games/', '/es/guias/juegos-wordle-futbol/'],
           ['/guides/football-wordle-games/index.html', '/es/guias/juegos-wordle-futbol/'],
           ['/guides/how-to-play/', '/es/guias/como-jugar/'],
@@ -220,7 +250,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
         locs = [el.text.strip() for el in root.findall("sm:url/sm:loc", ns)]
 
         self.assertEqual(len(locs), len(set(locs)), "Duplicate URLs in sitemap.xml")
-        self.assertEqual(len(locs), 47, f"Expected 47 URLs in sitemap.xml, found {len(locs)}")
+        self.assertEqual(len(locs), 53, f"Expected 53 URLs in sitemap.xml, found {len(locs)}")
 
         expected_new = [
             f"{SITE_ORIGIN}/games/this_and_that.html",
@@ -233,6 +263,12 @@ class TestContentHubsAndGuides(unittest.TestCase):
             f"{SITE_ORIGIN}/es/ligas/champions-league/",
             f"{SITE_ORIGIN}/leagues/serie-a/",
             f"{SITE_ORIGIN}/es/ligas/serie-a/",
+            f"{SITE_ORIGIN}/leagues/bundesliga/",
+            f"{SITE_ORIGIN}/es/ligas/bundesliga/",
+            f"{SITE_ORIGIN}/leagues/ligue-1/",
+            f"{SITE_ORIGIN}/es/ligas/ligue-1/",
+            f"{SITE_ORIGIN}/leagues/world-cup/",
+            f"{SITE_ORIGIN}/es/ligas/mundial/",
             f"{SITE_ORIGIN}/guides/football-wordle-games/",
             f"{SITE_ORIGIN}/es/guias/juegos-wordle-futbol/",
             f"{SITE_ORIGIN}/guides/how-to-play/",
@@ -273,11 +309,19 @@ class TestContentHubsAndGuides(unittest.TestCase):
 
         self.assertIn("soccer", en_home.lower())
         self.assertIn("soccer", llms_txt.lower())
-        for slug in ("premier-league", "la-liga", "champions-league", "serie-a"):
-            self.assertIn(f"leagues/{slug}/", en_home)
-            self.assertIn(f"ligas/{slug}/", es_home)
-            self.assertIn(f"/leagues/{slug}/", llms_txt)
-            self.assertIn(f"/es/ligas/{slug}/", llms_txt)
+        for en_slug, es_slug in (
+            ("premier-league", "premier-league"),
+            ("la-liga", "la-liga"),
+            ("champions-league", "champions-league"),
+            ("serie-a", "serie-a"),
+            ("bundesliga", "bundesliga"),
+            ("ligue-1", "ligue-1"),
+            ("world-cup", "mundial"),
+        ):
+            self.assertIn(f"leagues/{en_slug}/", en_home)
+            self.assertIn(f"ligas/{es_slug}/", es_home)
+            self.assertIn(f"/leagues/{en_slug}/", llms_txt)
+            self.assertIn(f"/es/ligas/{es_slug}/", llms_txt)
         for guide in ("guides/football-wordle-games/", "guides/how-to-play/"):
             self.assertIn(guide, en_home)
             self.assertIn(f"/{guide}", llms_txt)
@@ -291,7 +335,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
         ] + [
             (en_rel, es_rel) for en_rel, es_rel, *_ in GUIDE_PAIRS
         ]
-        self.assertEqual(len(all_pairs), 6)
+        self.assertEqual(len(all_pairs), 9)
 
         for en_rel, es_rel in all_pairs:
             en_html = (REPO_ROOT / en_rel).read_text(encoding="utf-8")

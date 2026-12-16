@@ -187,6 +187,9 @@ const enHubsAndGuides = [
     'leagues/la-liga/index.html',
     'leagues/champions-league/index.html',
     'leagues/serie-a/index.html',
+    'leagues/bundesliga/index.html',
+    'leagues/ligue-1/index.html',
+    'leagues/world-cup/index.html',
     'guides/football-wordle-games/index.html',
     'guides/how-to-play/index.html',
 ];
@@ -195,6 +198,9 @@ const esHubsAndGuides = [
     'es/ligas/la-liga/index.html',
     'es/ligas/champions-league/index.html',
     'es/ligas/serie-a/index.html',
+    'es/ligas/bundesliga/index.html',
+    'es/ligas/ligue-1/index.html',
+    'es/ligas/mundial/index.html',
     'es/guias/juegos-wordle-futbol/index.html',
     'es/guias/como-jugar/index.html',
 ];
