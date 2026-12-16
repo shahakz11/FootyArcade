@@ -991,6 +991,115 @@ class TestSpanishLocalization(unittest.TestCase):
         self.assertIn(">ONCE INICIAL<", lu_content)
         self.assertIn("Quiz Diario de Alineaciones Históricas de Fútbol", lu_content)
 
+    def test_all_spanish_game_pages_zero_untranslated_ui_strings_and_localized_footer(self):
+        """Verify all compiled es/games/*.html pages localize the footer and contain zero targeted English UI strings."""
+        es_games_dir = os.path.join(self.root_dir, "es", "games")
+        es_pages = sorted(
+            os.path.join(es_games_dir, fname)
+            for fname in os.listdir(es_games_dir)
+            if fname.endswith(".html")
+        )
+        self.assertGreaterEqual(len(es_pages), 81, "Expected at least 81 compiled Spanish game pages")
+
+        forbidden_patterns = [
+            (r"ALL RIGHTS RESERVED\.", "ALL RIGHTS RESERVED."),
+            (r">\s*MATCH\s+COMPLETED\s*<", "MATCH COMPLETED heading"),
+            (r">\s*THE\s+MYSTERY\s+PLAYER\s+WAS\s*<", "THE MYSTERY PLAYER WAS"),
+            (r">\s*THE\s+PLAYER\s+WAS\s*<", "THE PLAYER WAS"),
+            (r">\s*PUZZLE\s+COMPLETE!\s*<", "PUZZLE COMPLETE!"),
+            (r">\s*CONNECTED!\s*<", "CONNECTED!"),
+            (r">\s*LIVES\s*<", ">LIVES<"),
+            (r'Solved:\s*<span id="found-count">', 'Solved: <span id="found-count">'),
+            (r"Explore all eligible footballers who played for the anchor club for each nation\.", "Passport FC explore paragraph"),
+            (r"Explore the complete club chain and all eligible footballers for each step\.", "Player Chain explore paragraph"),
+            (r"Please select a valid footballer from the list\.", "Anyone But dropdown alert"),
+            (r"Please select a footballer from the dropdown list\.", "Lin'em Up dropdown alert"),
+            (r"Review all 22 starters from this historic clash below\.", "Lin'em Up review paragraph"),
+            (r"LINEUPS COMPLETED!", "LINEUPS COMPLETED!"),
+            (r"MATCH COMPLETED", "MATCH COMPLETED"),
+            (r">\s*TODAY'S STAR\s*<", "TODAY'S STAR"),
+            (r"Difficulty: Easiest → Hardest", "Difficulty: Easiest -> Hardest"),
+            (r">\s*Round 1/10\s*<", "Round 1/10"),
+            (r">\s*Who is this teammate\?\s*<", "Who is this teammate?"),
+            (r'placeholder="Type teammate\'s name\.\.\."', "Type teammate's name..."),
+            (r'title="Skip this round"', "Skip this round"),
+            (r">\s*ROUND BREAKDOWN\s*<", "ROUND BREAKDOWN"),
+        ]
+        compiled_patterns = [(re.compile(pat), label) for pat, label in forbidden_patterns]
+
+        for page_path in es_pages:
+            rel_path = os.path.relpath(page_path, self.root_dir)
+            with open(page_path, "r", encoding="utf-8") as f:
+                content = f.read()
+
+            self.assertIn(
+                "PLAYMAKER &copy; 2026. TODOS LOS DERECHOS RESERVADOS.",
+                content,
+                f"{rel_path} must include localized Spanish copyright footer",
+            )
+            for rx, label in compiled_patterns:
+                self.assertIsNone(
+                    rx.search(content),
+                    f"{rel_path} still contains untranslated English UI string ({label})",
+                )
+
+    def test_english_core_pages_es_switcher_declares_lang_es(self):
+        """Verify index.html and all live English daily game pages declare lang='es' on the ES switcher anchor (WCAG H58)."""
+        en_core_pages = [os.path.join(self.root_dir, "index.html")] + [
+            os.path.join(self.root_dir, "games", f"{g['id']}.html")
+            for g in self.live_games
+        ]
+        self.assertGreaterEqual(len(en_core_pages), 11, "Expected index.html plus all live English game pages")
+
+        switcher_re = re.compile(r'<div\b[^>]*id="lang-switcher"[^>]*>.*?</div>', re.DOTALL)
+        es_anchor_re = re.compile(
+            r'<a\b[^>]*href="/es/[^"]*"[^>]*\blang="es"[^>]*>ES</a>|<a\b[^>]*\blang="es"[^>]*href="/es/[^"]*"[^>]*>ES</a>',
+            re.DOTALL,
+        )
+
+        for page_path in en_core_pages:
+            rel_path = os.path.relpath(page_path, self.root_dir)
+            with open(page_path, "r", encoding="utf-8") as f:
+                content = f.read()
+            sw_match = switcher_re.search(content)
+            self.assertIsNotNone(sw_match, f"{rel_path} is missing #lang-switcher")
+            switcher_html = sw_match.group(0)
+            self.assertIsNotNone(
+                es_anchor_re.search(switcher_html),
+                f"{rel_path} ES switcher link must declare lang='es': {switcher_html}",
+            )
+
+    def test_linem_up_runtime_outcome_i18n_keys(self):
+        """Verify FootyI18n defines Lin'em Up outcome keys in EN/ES and linem_up_template.html uses FootyI18n.t()."""
+        node_script = """
+        const fs = require('fs');
+        const code = fs.readFileSync('games/footy-i18n.js', 'utf8');
+        eval(code);
+        console.log(JSON.stringify({
+            en_win: FootyI18n.t('outcome_lineups_completed', {}, 'en'),
+            es_win: FootyI18n.t('outcome_lineups_completed', {}, 'es'),
+            en_done: FootyI18n.t('outcome_match_completed', {}, 'en'),
+            es_done: FootyI18n.t('outcome_match_completed', {}, 'es'),
+            en_partial: FootyI18n.t('outcome_solid_effort', {}, 'en'),
+            es_partial: FootyI18n.t('outcome_solid_effort', {}, 'es'),
+        }));
+        """
+        res = subprocess.run(["node", "-e", node_script], cwd=self.root_dir, capture_output=True, text=True)
+        self.assertEqual(res.returncode, 0, f"Node i18n outcome keys test failed: {res.stderr}")
+        data = json.loads(res.stdout.strip())
+        self.assertEqual(data["en_win"], "LINEUPS COMPLETED!")
+        self.assertEqual(data["es_win"], "¡LÍNEAS COMPLETAS!")
+        self.assertEqual(data["en_done"], "MATCH COMPLETED")
+        self.assertEqual(data["es_done"], "PARTIDO FINALIZADO")
+        self.assertEqual(data["en_partial"], "SOLID EFFORT!")
+        self.assertEqual(data["es_partial"], "¡BUEN INTENTO!")
+
+        tpl_path = os.path.join(self.root_dir, "templates", "linem_up_template.html")
+        with open(tpl_path, "r", encoding="utf-8") as f:
+            tpl = f.read()
+        self.assertIn("FootyI18n.t('outcome_lineups_completed')", tpl)
+        self.assertIn("FootyI18n.t('outcome_match_completed')", tpl)
+
 
 if __name__ == "__main__":
     unittest.main()
