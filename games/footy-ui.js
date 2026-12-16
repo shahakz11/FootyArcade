@@ -753,11 +753,14 @@
         const placeholderText = (typeof input.getAttribute === 'function' ? input.getAttribute('placeholder') : null) || input.placeholder || '';
         const isClubDropdown = cfg.entityType === 'club' || /\bclub\b/i.test(placeholderText);
 
+        const listboxId = `${cfg.listId}-listbox`;
+        const feedbackId = `${cfg.listId}-feedback`;
+
         // WAI-ARIA 1.2 editable combobox with list autocomplete
         input.setAttribute('role', 'combobox');
         input.setAttribute('aria-autocomplete', 'list');
         input.setAttribute('aria-expanded', 'false');
-        input.setAttribute('aria-controls', cfg.listId);
+        input.setAttribute('aria-controls', listboxId);
 
         // ARIA14 fallback: only set aria-label from placeholder when no programmatic label exists
         const existingAriaLabel = typeof input.getAttribute === 'function' ? input.getAttribute('aria-label') : null;
@@ -776,14 +779,33 @@
             input.setAttribute('aria-label', fallbackName);
         }
 
-        // Listbox role & accessible name
-        list.setAttribute('role', 'listbox');
-        if (!(typeof list.getAttribute === 'function' && list.getAttribute('aria-label'))) {
-            const listboxLabel = cfg.listboxLabel || (isClubDropdown
-                ? i18nText('listbox_matching_clubs', null, 'Matching clubs')
-                : i18nText('listbox_matching_players', null, 'Matching players'));
-            list.setAttribute('aria-label', listboxLabel);
+        // Keep #autocomplete-list as a neutral popup shell; host listbox and sibling feedback inside
+        const existingListAriaLabel = typeof list.getAttribute === 'function' ? list.getAttribute('aria-label') : null;
+        removeAttr(list, 'role');
+        removeAttr(list, 'aria-label');
+        list.classList.add('fa-dropdown-shell');
+
+        const existingChildren = list.children ? Array.from(list.children) : [];
+        let listboxEl = existingChildren.find(c => c && c.id === listboxId) || null;
+        if (!listboxEl) {
+            listboxEl = document.createElement('div');
+            listboxEl.id = listboxId;
+            list.appendChild(listboxEl);
         }
+        listboxEl.className = 'fa-dropdown-listbox hidden';
+        listboxEl.setAttribute('role', 'listbox');
+        const listboxLabel = cfg.listboxLabel || existingListAriaLabel || (isClubDropdown
+            ? i18nText('listbox_matching_clubs', null, 'Matching clubs')
+            : i18nText('listbox_matching_players', null, 'Matching players'));
+        listboxEl.setAttribute('aria-label', listboxLabel);
+
+        let feedbackEl = existingChildren.find(c => c && c.id === feedbackId) || null;
+        if (!feedbackEl) {
+            feedbackEl = document.createElement('div');
+            feedbackEl.id = feedbackId;
+            list.appendChild(feedbackEl);
+        }
+        feedbackEl.className = 'fa-dropdown-feedback hidden';
 
         // Visually hidden polite status live region for debounced match-count announcements
         const statusId = `${cfg.listId}-status`;
@@ -813,6 +835,8 @@
         function closeList(clearItems) {
             clearTimeout(loadingTimer);
             list.classList.add('hidden');
+            listboxEl.classList.add('hidden');
+            feedbackEl.classList.add('hidden');
             input.setAttribute('aria-expanded', 'false');
             removeAttr(input, 'aria-activedescendant');
             activeIndex = -1;
@@ -821,7 +845,12 @@
         }
 
         function showLoading() {
-            list.innerHTML = '';
+            listboxEl.innerHTML = '';
+            listboxEl.classList.add('hidden');
+            feedbackEl.innerHTML = '';
+            activeIndex = -1;
+            currentItems = [];
+            removeAttr(input, 'aria-activedescendant');
             const row = document.createElement('div');
             row.className = 'fa-dropdown-loading';
             row.setAttribute('role', 'status');
@@ -829,9 +858,10 @@
             const isEs = (typeof document !== 'undefined' && document.documentElement && document.documentElement.lang === 'es') ||
                 (typeof location !== 'undefined' && location.pathname && location.pathname.includes('/es/'));
             row.textContent = i18nText('searching', null, isEs ? 'Buscando...' : 'Searching...');
-            list.appendChild(row);
+            feedbackEl.appendChild(row);
+            feedbackEl.classList.remove('hidden');
             list.classList.remove('hidden');
-            input.setAttribute('aria-expanded', 'true');
+            input.setAttribute('aria-expanded', 'false');
         }
 
         function mergePool(localItems, remoteItems) {
@@ -1358,7 +1388,8 @@
 
         function renderList(items, query, opts) {
             const fetchError = Boolean(opts && opts.fetchError);
-            list.innerHTML = '';
+            listboxEl.innerHTML = '';
+            feedbackEl.innerHTML = '';
             activeIndex = -1;
             currentItems = items;
             removeAttr(input, 'aria-activedescendant');
@@ -1368,9 +1399,11 @@
                     const errMsg = isClubDropdown
                         ? i18nText('catalog_error_clubs', null, 'Could not load club list. Check your connection.')
                         : i18nText('catalog_error_players', null, 'Could not load player list. Check your connection.');
-                    list.appendChild(buildErrorRow(errMsg, false));
+                    listboxEl.classList.add('hidden');
+                    feedbackEl.appendChild(buildErrorRow(errMsg, false));
+                    feedbackEl.classList.remove('hidden');
                     list.classList.remove('hidden');
-                    input.setAttribute('aria-expanded', 'true');
+                    input.setAttribute('aria-expanded', 'false');
                     announceStatus(errMsg);
                     return;
                 }
@@ -1389,7 +1422,7 @@
             const frag = typeof document.createDocumentFragment === 'function'
                 ? document.createDocumentFragment()
                 : null;
-            const target = frag || list;
+            const target = frag || listboxEl;
             const activeQuery = typeof query === 'string' ? query : (input.value || '').trim();
 
             items.forEach((item, idx) => {
@@ -1427,13 +1460,17 @@
                 target.appendChild(row);
             });
 
+            if (frag) {
+                listboxEl.appendChild(frag);
+            }
+            listboxEl.classList.remove('hidden');
+
             if (fetchError) {
                 const partialMsg = i18nText('catalog_partial_offline', null, 'Offline — showing cached results.');
-                target.appendChild(buildErrorRow(partialMsg, true));
-            }
-
-            if (frag) {
-                list.appendChild(frag);
+                feedbackEl.appendChild(buildErrorRow(partialMsg, true));
+                feedbackEl.classList.remove('hidden');
+            } else {
+                feedbackEl.classList.add('hidden');
             }
 
             list.classList.remove('hidden');
