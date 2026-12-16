@@ -1453,6 +1453,20 @@
             if (typeof FootyUI.trackHint === 'function') {
                 FootyUI.trackHint(GAME_ID);
             }
+            const triggerEl = (document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('slot-hint-btn'))
+                ? document.activeElement
+                : null;
+            if (typeof FootyUI !== 'undefined' && typeof FootyUI.preserveFocusOnRemoval === 'function') {
+                FootyUI.preserveFocusOnRemoval(triggerEl, () => {
+                    renderPitchBoards();
+                }, {
+                    container: '#lineup-boards-container',
+                    itemSelector: '.slot-hint-btn',
+                    fallbackSelectors: ['#guess-input']
+                });
+            } else {
+                renderPitchBoards();
+            }
             const isEs = isSpanish();
             const allStarters = (puzzleData.home_lineup || []).concat(puzzleData.away_lineup || []);
             const p = allStarters.find(x => x.player_id === playerId);
@@ -1464,7 +1478,6 @@
                     : ((typeof FootyI18n !== 'undefined' && FootyI18n.translateZone) ? FootyI18n.translateZone(p.zone) : (p.zone || ''));
                 FootyUI.toast(`💡 ${hintLabel}: ${p.flag || ''} ${hintNat} · ${hintPos}`, 'info');
             }
-            renderPitchBoards();
             saveGameProgress();
         };
 

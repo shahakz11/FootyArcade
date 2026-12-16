@@ -1248,9 +1248,20 @@
         document.getElementById(`hint-date-${index}`)?.classList.add('hint-revealed');
         document.getElementById(`hint-date-mob-${index}`)?.classList.add('hint-revealed');
         const btn = document.getElementById(`hint-btn-${index}`);
-        if (btn) {
-            btn.disabled = true;
-            btn.innerHTML = '<span class="material-symbols-outlined text-lg text-correct/40" aria-hidden="true">check_circle</span>';
+        const disableHintBtn = () => {
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<span class="material-symbols-outlined text-lg text-correct/40" aria-hidden="true">check_circle</span>';
+            }
+        };
+        if (!silent && typeof FootyUI !== 'undefined' && typeof FootyUI.preserveFocusOnRemoval === 'function') {
+            FootyUI.preserveFocusOnRemoval(btn, disableHintBtn, {
+                container: '#table-body',
+                preferredTarget: `#reveal-btn-${index}`,
+                fallbackSelectors: ['#guess-input']
+            });
+        } else {
+            disableHintBtn();
         }
         if (!silent && !gameOver) {
             const hintToastMsg = (typeof FootyI18n !== 'undefined' && FootyI18n.t)
@@ -1560,10 +1571,20 @@
         textEl.classList.remove('hidden');
         if (redactEl) redactEl.classList.add('hidden');
 
-        revealHint(index, true);
-        document.getElementById(`row-actions-${index}`)?.style.setProperty('display', 'none');
-        document.getElementById(`hint-btn-${index}`)?.style.setProperty('display','none');
-        document.getElementById(`reveal-btn-${index}`)?.style.setProperty('display','none');
+        const hideRowActions = () => {
+            revealHint(index, true);
+            document.getElementById(`row-actions-${index}`)?.style.setProperty('display', 'none');
+            document.getElementById(`hint-btn-${index}`)?.style.setProperty('display','none');
+            document.getElementById(`reveal-btn-${index}`)?.style.setProperty('display','none');
+        };
+        if (isManual && typeof FootyUI !== 'undefined' && typeof FootyUI.preserveFocusOnRemoval === 'function') {
+            FootyUI.preserveFocusOnRemoval(document.getElementById(`reveal-btn-${index}`), hideRowActions, {
+                container: '#table-body',
+                fallbackSelectors: ['#guess-input']
+            });
+        } else {
+            hideRowActions();
+        }
 
         const outcomeEl = document.getElementById(`row-outcome-${index}`);
         if (outcomeEl && FootyUI.renderOutcomeBadge) {

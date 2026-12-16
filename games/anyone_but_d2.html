@@ -727,7 +727,7 @@
 
     
     <script id="daily-game-data">
-        const DAILY_ANYONEBUT_GAME = {"excluded_player": "Filip Kostić", "excluded_player_id": 161011, "total_tables": 3, "tables": [{"table_number": 1, "label": "Serbian who played for Fenerbahce", "answer_count": 4, "answers": ["Dušan Tadić", "Lazar Markovic", "Milos Krasic", "Misko Mirkovic"]}, {"table_number": 2, "label": "Played for BOTH Fenerbahce & Juventus", "answer_count": 8, "answers": ["Diego", "Leonardo Bonucci", "Mame Thiam", "Mauricio Isla", "Milos Krasic", "Nicolas Anelka", "Reto Ziegler", "Stephen Appiah"]}, {"table_number": 3, "label": "Serbian with 50+ career goals", "answer_count": 14, "answers": ["Adem Ljajic", "Aleksandar Kolarov", "Aleksandar Mitrović", "Andrija Zivkovic", "Branislav Ivanovic", "Dejan Stankovic", "Dušan Tadić", "Dušan Vlahović", "Filip Djuricic", "Lazar Markovic", "Lazar Samardžić", "Luka Jović", "Luka Milivojevic", "Vanja Vlahović"]}]};
+        const DAILY_ANYONEBUT_GAME = {"excluded_player": "Filip Kostić", "excluded_player_id": 161011, "total_tables": 3, "tables": [{"table_number": 1, "label": "Serbian who played for Fenerbahce", "answer_count": 4, "answers": ["Dušan Tadić", "Lazar Markovic", "Milos Krasic", "Misko Mirkovic"]}, {"table_number": 2, "label": "Played for BOTH Fenerbahce \u0026 Juventus", "answer_count": 8, "answers": ["Diego", "Leonardo Bonucci", "Mame Thiam", "Mauricio Isla", "Milos Krasic", "Nicolas Anelka", "Reto Ziegler", "Stephen Appiah"]}, {"table_number": 3, "label": "Serbian with 50+ career goals", "answer_count": 14, "answers": ["Adem Ljajic", "Aleksandar Kolarov", "Aleksandar Mitrović", "Andrija Zivkovic", "Branislav Ivanovic", "Dejan Stankovic", "Dušan Tadić", "Dušan Vlahović", "Filip Djuricic", "Lazar Markovic", "Lazar Samardžić", "Luka Jović", "Luka Milivojevic", "Vanja Vlahović"]}]};
         const GAME_NOTE = "Official appearances and transfers from 1990 up to June 2026.";
         const PUZZLE_NUMBER    = 45;
         const PUZZLE_ID        = 45;
@@ -963,7 +963,16 @@
                     lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES
                 });
             }
-            renderTables();
+            if (typeof FootyUI !== 'undefined' && typeof FootyUI.preserveFocusOnRemoval === 'function') {
+                FootyUI.preserveFocusOnRemoval(document.activeElement, () => {
+                    renderTables();
+                }, {
+                    container: '#tables-container',
+                    fallbackSelectors: ['#guess-input']
+                });
+            } else {
+                renderTables();
+            }
             saveCurrentProgress();
             const isEs = isSpanish();
             FootyUI.toast(isEs ? '¡Pista revelada! 💡' : 'Hint revealed! 💡', 'info', { silentAnnounce: true });

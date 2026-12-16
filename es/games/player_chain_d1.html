@@ -1019,8 +1019,19 @@
                     step: activeStepIndex + 1,
                     lives: livesCtrl.get()
                 });
-                document.getElementById('hint-nat-btn').classList.add('hidden');
-                document.getElementById('player-nat-badge').classList.remove('hidden');
+                const natBtn = document.getElementById('hint-nat-btn');
+                const mutateNatHint = () => {
+                    if (natBtn) natBtn.classList.add('hidden');
+                    document.getElementById('player-nat-badge').classList.remove('hidden');
+                };
+                if (typeof FootyUI !== 'undefined' && typeof FootyUI.preserveFocusOnRemoval === 'function') {
+                    FootyUI.preserveFocusOnRemoval(natBtn, mutateNatHint, {
+                        preferredTarget: '#hint-pos-btn',
+                        fallbackSelectors: ['#guess-input']
+                    });
+                } else {
+                    mutateNatHint();
+                }
                 const isEs = (typeof FootyI18n !== 'undefined' && FootyI18n.getLang && FootyI18n.getLang() === 'es') ||
                              (typeof document !== 'undefined' && document.documentElement.lang === 'es') ||
                              (typeof location !== 'undefined' && location.pathname.includes('/es/'));
@@ -1039,8 +1050,19 @@
                     step: activeStepIndex + 1,
                     lives: livesCtrl.get()
                 });
-                document.getElementById('hint-pos-btn').classList.add('hidden');
-                document.getElementById('player-pos-badge').classList.remove('hidden');
+                const posBtn = document.getElementById('hint-pos-btn');
+                const mutatePosHint = () => {
+                    if (posBtn) posBtn.classList.add('hidden');
+                    document.getElementById('player-pos-badge').classList.remove('hidden');
+                };
+                if (typeof FootyUI !== 'undefined' && typeof FootyUI.preserveFocusOnRemoval === 'function') {
+                    FootyUI.preserveFocusOnRemoval(posBtn, mutatePosHint, {
+                        preferredTarget: '#hint-nat-btn',
+                        fallbackSelectors: ['#guess-input']
+                    });
+                } else {
+                    mutatePosHint();
+                }
                 const isEs = (typeof FootyI18n !== 'undefined' && FootyI18n.getLang && FootyI18n.getLang() === 'es') ||
                              (typeof document !== 'undefined' && document.documentElement.lang === 'es') ||
                              (typeof location !== 'undefined' && location.pathname.includes('/es/'));
