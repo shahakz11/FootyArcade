@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8"/>
     <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-    <title>Adivina el Club de Fútbol - Conexión de Clubes | Playmaker</title>
+    <title>Archivo #132 | Adivina el Club de Fútbol - Conexión de Clubes | Playmaker</title>
     <meta name="description" content="Cinco jugadores ficharon por el mismo club misterioso. Adivina el club antes de revelar las cinco pistas en este puzzle diario gratis en Playmaker."/>
     <meta name="robots" content="noindex, follow"/>
     <link rel="canonical" href="https://playmaker.best/es/games/club_connect.html" />
@@ -21,7 +21,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="../../assets/apple-touch-icon.png"/>
 
     <!-- Social Share Preview (OpenGraph / Twitter) -->
-    <meta property="og:title" content="Adivina el Club de Fútbol - Conexión de Clubes | Playmaker"/>
+    <meta property="og:title" content="Archivo #132 | Adivina el Club de Fútbol - Conexión de Clubes | Playmaker"/>
     <meta property="og:description" content="Cinco jugadores ficharon por el mismo club misterioso. Adivina el club antes de revelar las cinco pistas en este puzzle diario gratis en Playmaker."/>
     <meta property="og:image" content="https://playmaker.best/assets/social_share.png"/>
     <meta property="og:image:secure_url" content="https://playmaker.best/assets/social_share.png"/>
@@ -34,7 +34,7 @@
     <meta property="og:locale:alternate" content="en_US"/>
     <meta property="og:url" content="https://playmaker.best/es/games/club_connect.html"/>
     <meta name="twitter:card" content="summary_large_image"/>
-    <meta name="twitter:title" content="Adivina el Club de Fútbol - Conexión de Clubes | Playmaker"/>
+    <meta name="twitter:title" content="Archivo #132 | Adivina el Club de Fútbol - Conexión de Clubes | Playmaker"/>
     <meta name="twitter:description" content="Cinco jugadores ficharon por el mismo club misterioso. Adivina el club antes de revelar las cinco pistas en este puzzle diario gratis en Playmaker."/>
     <meta name="twitter:image" content="https://playmaker.best/assets/social_share.png"/>
 
@@ -638,7 +638,7 @@
                 <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
             </a>
         </div>
-        <div>PLAYMAKER &copy; 2026. ALL RIGHTS RESERVED.</div>
+        <div>PLAYMAKER &copy; 2026. TODOS LOS DERECHOS RESERVADOS.</div>
         <div class="fa-footer-links">
             <a href="../about.html" class="hover:underline hover:text-accent transition-colors">Acerca de</a>
             <span aria-hidden="true">·</span>
@@ -733,7 +733,7 @@
             <span id="modal-icon" class="material-symbols-outlined text-5xl sm:text-6xl text-accent" aria-hidden="true">emoji_events</span>
 
             <div class="space-y-1 sm:space-y-2">
-                <h3 id="modal-title" class="font-headline text-3xl sm:text-4xl text-accent uppercase italic tracking-wide">CONNECTED!</h3>
+                <h3 id="modal-title" class="font-headline text-3xl sm:text-4xl text-accent uppercase italic tracking-wide">¡CONECTADO!</h3>
                 <p id="modal-message" class="text-on-surface-variant text-xs sm:text-sm"></p>
             </div>
 
@@ -1018,25 +1018,31 @@
         const playerLabel = isEs ? 'Jugador' : 'Player';
         const hintBtnText = isEs ? 'PISTA' : 'HINT';
         activeGameData.players.forEach((_, i) => {
+            const lockedAriaRaw = typeof FootyI18n !== 'undefined'
+                ? FootyI18n.t('club_connect_hint_aria_locked', { num: i + 1 })
+                : (isEs ? `Pista para Jugador #${i + 1}` : `Hint for Player #${i + 1}`);
+            const lockedAriaEscaped = (typeof FootyI18n !== 'undefined' && FootyI18n.escapeAttr)
+                ? FootyI18n.escapeAttr(lockedAriaRaw)
+                : String(lockedAriaRaw).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
             const wrapper = document.createElement('div');
             wrapper.className = 'player-card' + (i === 0 ? ' card-current' : '');
             wrapper.id = `card-wrapper-${i}`;
             wrapper.innerHTML = `
                 <div class="card-inner" id="card-inner-${i}">
                     <!-- Front: locked -->
-                    <div class="card-face card-locked card-front flex flex-col items-center justify-center gap-1 p-2 text-center">
+                    <div class="card-face card-locked card-front flex flex-col items-center justify-center gap-1 p-2 text-center" id="card-front-${i}">
                         <span class="material-symbols-outlined lock-icon" aria-hidden="true">lock</span>
                         <span class="text-[10px] font-mono uppercase tracking-widest text-on-surface-variant/50 text-center w-full block">${playerLabel} ${i + 1}</span>
                     </div>
                     <!-- Back: revealed -->
-                    <div class="card-face card-back card-revealed p-1.5 sm:p-3 flex flex-col items-center justify-between text-center" id="card-revealed-${i}">
+                    <div class="card-face card-back card-revealed p-1.5 sm:p-3 flex flex-col items-center justify-between text-center" id="card-revealed-${i}" inert aria-hidden="true">
                         <div class="flex flex-col items-center gap-0.5 w-full">
                             <span class="material-symbols-outlined text-accent text-sm sm:text-lg shrink-0" style="font-variation-settings:'FILL' 1" aria-hidden="true">person</span>
                             <span class="font-bold text-[10px] sm:text-xs leading-snug text-on-background player-name-text w-full break-words text-center" id="card-name-${i}"></span>
                         </div>
                         
                         <div class="flex flex-col items-center justify-center w-full my-1">
-                            <button onclick="revealCardHint(${i})" id="btn-hint-${i}" class="card-hint-btn">
+                            <button type="button" onclick="revealCardHint(${i})" id="btn-hint-${i}" class="card-hint-btn" aria-label="${lockedAriaEscaped}" disabled>
                                 <span class="material-symbols-outlined" style="font-size:10px" aria-hidden="true">lightbulb</span> ${hintBtnText}
                             </button>
                             <div id="hint-details-${i}" class="hidden flex flex-col items-center gap-0.5 w-full">
@@ -1062,6 +1068,29 @@
         document.getElementById(`card-from-${index}`).textContent = isEs ? `desde ${p.from_club_name}` : `from ${p.from_club_name}`;
         document.getElementById(`card-fee-${index}`).textContent  =
             p.transfer_fee > 0 ? `€${(p.transfer_fee / 1e6).toFixed(1)}m` : (isEs ? 'Libre / No revelado' : 'Free/Undisclosed');
+
+        // Expose revealed face and hide locked front face from keyboard & assistive tech
+        const frontFace = document.getElementById(`card-front-${index}`);
+        if (frontFace) {
+            frontFace.inert = true;
+            frontFace.setAttribute('inert', '');
+            frontFace.setAttribute('aria-hidden', 'true');
+        }
+        const revealedFace = document.getElementById(`card-revealed-${index}`);
+        if (revealedFace) {
+            revealedFace.inert = false;
+            revealedFace.removeAttribute('inert');
+            revealedFace.removeAttribute('aria-hidden');
+        }
+        const hintBtn = document.getElementById(`btn-hint-${index}`);
+        if (hintBtn) {
+            hintBtn.disabled = false;
+            hintBtn.removeAttribute('disabled');
+            const hintAria = typeof FootyI18n !== 'undefined'
+                ? FootyI18n.t('club_connect_hint_aria', { name: p.player_name || '', num: index + 1 })
+                : (isEs ? `Pista para ${p.player_name || ''} (Jugador #${index + 1})` : `Hint for ${p.player_name || ''} (Player #${index + 1})`);
+            hintBtn.setAttribute('aria-label', hintAria);
+        }
 
         // Flip card
         setTimeout(() => {

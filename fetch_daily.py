@@ -99,7 +99,7 @@ CATALOG_DIR  = os.path.join(OUTPUT_DIR, "catalog")
 ES_OUTPUT_DIR = os.path.join("es", "games")
 LEDGER_FILE  = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "13"
+ASSET_VERSION = "14"
 CATALOG_SEED_LIMIT = 500
 
 from scripts import build_content_hubs
@@ -306,7 +306,59 @@ def build_game_jsonld_from_registry(game_id, lang, seo_metadata=None):
     }
 
 
-def render_head_metadata_and_jsonld(html_content, game_id, lang="en", seo_metadata=None, title_override=None):
+def format_archive_title(base_title, lang="en", puzzle_num=None, day_offset=0, is_back_in_time=False):
+    """
+    Formats a localized archive title when building a back-in-time archive page
+    (day_offset > 0 or is_back_in_time is True), placing the unique archive label
+    and puzzle number at the front of the title (WCAG 2.2 SC 2.4.2 / G88 / G127).
+    Returns base_title unchanged for today's daily page.
+    """
+    clean_base = str(base_title).strip()
+    is_archive = bool(is_back_in_time) or (day_offset is not None and day_offset > 0)
+    if not is_archive:
+        return clean_base
+    prefix = "Archivo" if lang == "es" else "Archive"
+    if puzzle_num is not None:
+        return f"{prefix} #{puzzle_num} | {clean_base}"
+    return f"{prefix} | {clean_base}"
+
+
+def _rewrite_title_tags(head_html, game_id, title_val, og_title_val=None, twitter_title_val=None):
+    """
+    Rewrites <title>, og:title, and twitter:title strictly inside <head> with proper HTML escaping.
+    Fails fast with ValueError if no <title> element is present.
+    """
+    title_text_escaped = html_lib.escape(title_val, quote=False)
+
+    head_html, title_count = re.subn(
+        r'(<title\b[^>]*>)(.*?)(</title>)',
+        lambda m: f"{m.group(1)}{title_text_escaped}{m.group(3)}",
+        head_html,
+        count=1,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    if title_count == 0:
+        raise ValueError(
+            f"Missing <title> element in compiled HTML for game '{game_id}'"
+        )
+
+    resolved_og = title_val if og_title_val is None else og_title_val
+    resolved_twitter = title_val if twitter_title_val is None else twitter_title_val
+    head_html = _set_or_insert_meta_tag(head_html, "property", "og:title", resolved_og)
+    head_html = _set_or_insert_meta_tag(head_html, "name", "twitter:title", resolved_twitter)
+    return head_html
+
+
+def render_head_metadata_and_jsonld(
+    html_content,
+    game_id,
+    lang="en",
+    seo_metadata=None,
+    title_override=None,
+    puzzle_num=None,
+    day_offset=0,
+    is_back_in_time=False,
+):
     """
     Renders <title>, <meta name="description">, OpenGraph tags, Twitter Card tags,
     and the <script type="application/ld+json"> block strictly inside <head> from data/seo_metadata.json.
@@ -324,26 +376,39 @@ def render_head_metadata_and_jsonld(html_content, game_id, lang="en", seo_metada
         head_html = html_content
         rest_html = ""
 
-    title_val = title_override.strip() if isinstance(title_override, str) and title_override.strip() else entry["title"].strip()
-    title_text_escaped = html_lib.escape(title_val, quote=False)
+    base_title = title_override.strip() if isinstance(title_override, str) and title_override.strip() else entry["title"].strip()
+    base_og_title = base_title if title_override else entry["og_title"].strip()
+    base_twitter_title = base_title if title_override else entry["twitter_title"].strip()
 
-    head_html, title_count = re.subn(
-        r'(<title\b[^>]*>)(.*?)(</title>)',
-        lambda m: f"{m.group(1)}{title_text_escaped}{m.group(3)}",
-        head_html,
-        count=1,
-        flags=re.IGNORECASE | re.DOTALL,
+    title_val = format_archive_title(
+        base_title,
+        lang=lang,
+        puzzle_num=puzzle_num,
+        day_offset=day_offset,
+        is_back_in_time=is_back_in_time,
     )
-    if title_count == 0:
-        raise ValueError(
-            f"Missing <title> element in compiled HTML for game '{game_id}'"
-        )
+    og_title_val = format_archive_title(
+        base_og_title,
+        lang=lang,
+        puzzle_num=puzzle_num,
+        day_offset=day_offset,
+        is_back_in_time=is_back_in_time,
+    )
+    twitter_title_val = format_archive_title(
+        base_twitter_title,
+        lang=lang,
+        puzzle_num=puzzle_num,
+        day_offset=day_offset,
+        is_back_in_time=is_back_in_time,
+    )
 
-    og_title_val = title_val if title_override else entry["og_title"]
-    twitter_title_val = title_val if title_override else entry["twitter_title"]
-
-    head_html = _set_or_insert_meta_tag(head_html, "property", "og:title", og_title_val)
-    head_html = _set_or_insert_meta_tag(head_html, "name", "twitter:title", twitter_title_val)
+    head_html = _rewrite_title_tags(
+        head_html,
+        game_id,
+        title_val,
+        og_title_val=og_title_val,
+        twitter_title_val=twitter_title_val,
+    )
 
     if entry is not None:
         head_html = _set_or_insert_meta_tag(head_html, "name", "description", entry["description"])
@@ -455,6 +520,8 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
         lang="es",
         seo_metadata=seo_metadata,
         title_override=title_override,
+        puzzle_num=puzzle_num,
+        is_back_in_time=is_back_in_time,
     )
     if game_id == "linem_up":
         head_html = head_html.replace(
@@ -498,7 +565,7 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
         es_html
     )
     es_html = re.sub(
-        r'class="px-2 py-0\.5 rounded transition-all text-on-surface-variant hover:text-white"\s+title="Cambiar a Español">ES</a>',
+        r'class="px-2 py-0\.5 rounded transition-all text-on-surface-variant hover:text-white"\s+(?:lang="es"\s+)?title="Cambiar a Español"(?:\s+lang="es")?>ES</a>',
         'class="px-2 py-0.5 rounded transition-all bg-accent/20 text-accent font-bold shadow-sm" title="Cambiar a Español" hreflang="es">ES</a>',
         es_html
     )
@@ -625,7 +692,6 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
         ('Reveal next teammate clue', 'Revelar siguiente pista de compañero'),
         ('title="Reveal appearances together"', 'title="Revelar partidos jugados juntos"'),
         ('<span>Matches</span>', '<span>Partidos</span>'),
-        ('Matches</span>', 'Partidos</span>'),
         ('is not the mystery player of the day!', 'no es el jugador misterioso de hoy.'),
         ("is today's mystery player!", 'es el jugador misterioso de hoy.'),
         ('Reveals after incorrect guess or skip', 'Se revela tras un fallo o al saltar'),
@@ -640,6 +706,7 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
         ('THE EXCLUDED PLAYER', 'CUALQUIERA MENOS'),
         ('Type a footballer name...', 'Escribe el nombre de un futbolista...'),
         ('Solved: <span id="solved-count">', 'Aciertos: <span id="solved-count">'),
+        ('Solved: <span id="found-count">', 'Aciertos: <span id="found-count">'),
         ('Wrong Guesses:', 'Intentos Fallidos:'),
         ('<strong class="text-white font-title">1. Anyone But:</strong> At the top, you\'ll see today\'s excluded star. They fit all 3 tables below, but you <strong class="text-error">CANNOT</strong> guess them!',
          '<strong class="text-white font-title">1. Cualquiera Menos:</strong> Arriba verás a la estrella excluida de hoy. Cumple con las 3 tablas, ¡pero <strong class="text-error">NO PUEDES</strong> adivinarlo!'),
@@ -761,11 +828,16 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
 
         # Error & Alert Messages
         ('Please select a player name from the dropdown.', 'Por favor selecciona un jugador de la lista desplegable.'),
+        ('Please select a valid footballer from the list.', 'Por favor selecciona un futbolista válido de la lista.'),
+        ('Please select a footballer from the dropdown list.', 'Por favor selecciona un futbolista de la lista desplegable.'),
         ('Please select a club from the autocomplete list.', 'Por favor selecciona un club de la lista desplegable.'),
         ('Please select a club from the dropdown.', 'Por favor selecciona un club de la lista desplegable.'),
         ('Please pick a footballer from the dropdown.', 'Por favor selecciona un futbolista de la lista desplegable.'),
 
         # Modal End-Game Strings
+        ('>PUZZLE COMPLETE!<', '>¡PUZZLE COMPLETADO!<'),
+        ('>CONNECTED!<', '>¡CONECTADO!<'),
+        ('>THE PLAYER WAS<', '>EL JUGADOR ERA<'),
         ('>Guessed</span>', '>Adivinados</span>'),
         ('>Streak</span>', '>Racha</span>'),
         ('>Best</span>', '>Récord</span>'),
@@ -796,6 +868,7 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
         ('>GUESS ANY MISSING STARTER (FROM EITHER TEAM)<', '>ADIVINA CUALQUIER TITULAR (DE CUALQUIER EQUIPO)<'),
         ('>SOLVED</span>', '>ACERTADOS</span>'),
         ('>LIVES</span>', '>VIDAS</span>'),
+        ('>LIVES<', '>VIDAS<'),
         ('>GIVE UP</button>', '>RENDIRSE</button>'),
         ('>GIVE UP<', '>RENDIRSE<'),
         ('>Give Up</button>', '>Rendirse</button>'),
@@ -843,6 +916,7 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
         ('Privacy Policy', 'Política de Privacidad'),
         ('Terms & Conditions', 'Términos y Condiciones'),
         ('Terms &amp; Conditions', 'Términos y Condiciones'),
+        ('PLAYMAKER &copy; 2026. ALL RIGHTS RESERVED.', 'PLAYMAKER &copy; 2026. TODOS LOS DERECHOS RESERVADOS.'),
         ('Cookie Preferences', 'Preferencias de Cookies'),
         ('COOKIE PREFERENCES', 'PREFERENCIAS DE COOKIES'),
         ('All Games', 'Todos los Juegos'),
@@ -991,6 +1065,25 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
          '<strong>Cobertura de Datos:</strong> Apariciones, traspasos y títulos oficiales en categoría sénior desde 1990 hasta junio de 2026 junto a leyendas históricas verificadas.'),
         ('Official senior appearances, transfers, and honours from 1990 up to June 2026 alongside verified historic legends.',
          'Apariciones, traspasos y títulos oficiales en categoría sénior desde 1990 hasta junio de 2026 junto a leyendas históricas verificadas.'),
+
+        # Teammates Static UI & How to Play Modal
+        ('Difficulty: Easiest → Hardest', 'Dificultad: Más fácil → Más difícil'),
+        ('Round <span id="current-round-num">1</span>/10', 'Ronda <span id="current-round-num">1</span>/10'),
+        ('Score: <span id="current-score-num">0</span>/10', 'Puntuación: <span id="current-score-num">0</span>/10'),
+        ('>Hint: Shared Clubs<', '>Pista: Clubes en Común<'),
+        ('>Shared Club(s)<', '>Club(es) en Común<'),
+        ('placeholder="Type teammate\'s name..."', 'placeholder="Escribe el nombre del compañero..."'),
+        ('title="Skip this round"', 'title="Saltar esta ronda"'),
+        ('>FINAL SCORE<', '>PUNTUACIÓN FINAL<'),
+        ('>Portrait Unavailable<', '>Retrato No Disponible<'),
+        ('<p><strong class="text-white font-title">1. Today\'s Star:</strong> Each daily puzzle features one star footballer and 10 of their career teammates.</p>',
+         '<p><strong class="text-white font-title">1. La Estrella de Hoy:</strong> Cada reto diario presenta a una estrella del fútbol y a 10 de sus compañeros de carrera.</p>'),
+        ('<p><strong class="text-white font-title">2. 10 Progressive Rounds:</strong> Teammates are ordered from highest peak market value (Round 1, easiest) to lowest (Round 10, hardest).</p>',
+         '<p><strong class="text-white font-title">2. 10 Rondas Progresivas:</strong> Los compañeros se ordenan de mayor valor de mercado máximo (Ronda 1, más fácil) a menor (Ronda 10, más difícil).</p>'),
+        ('<p><strong class="text-white font-title">3. Name or Skip:</strong> Type the teammate\'s name using autocomplete (or exact name) to score, or skip to move to the next round.</p>',
+         '<p><strong class="text-white font-title">3. Nombra o Salta:</strong> Escribe el nombre del compañero usando el autocompletado (o nombre exacto) para sumar puntos, o salta a la siguiente ronda.</p>'),
+        ('<p><strong class="text-white font-title">4. Shared Club Hints:</strong> Tap <em>Hint: Shared Clubs</em> to see which club(s) they played together at, plus matches played together.</p>',
+         '<p><strong class="text-white font-title">4. Pistas de Clubes en Común:</strong> Pulsa <em>Pista: Clubes en Común</em> para ver en qué club(es) jugaron juntos y cuántos partidos compartieron.</p>'),
     ]
 
     for orig, rep in global_replacements:
@@ -1024,7 +1117,19 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
         (r'>\s*Revealed:\s*<span', '>Revelados: <span'),
         (r'>\s*MAGNIFICENT!\s*<', '>¡MAGNÍFICO!<'),
         (r'aria-label="Close modal"', 'aria-label="Cerrar ventana"'),
-        (r'>\s*THE MYSTERY PLAYER WAS\s*<', '>EL JUGADOR MISTERIOSO ERA<'),
+        (r'>\s*THE\s+MYSTERY\s+PLAYER\s+WAS\s*<', '>EL JUGADOR MISTERIOSO ERA<'),
+        (r'>\s*THE\s+PLAYER\s+WAS\s*<', '>EL JUGADOR ERA<'),
+        (r'>\s*MATCH\s+COMPLETED\s*<', '>PARTIDO FINALIZADO<'),
+        (r'>\s*PUZZLE\s+COMPLETE!\s*<', '>¡PUZZLE COMPLETADO!<'),
+        (r'>\s*CONNECTED!\s*<', '>¡CONECTADO!<'),
+        (r'>\s*Review all 22 starters from this historic clash below\.\s*<', '>Revisa los 22 titulares de este partido histórico abajo.<'),
+        (r'>\s*Explore all eligible footballers who played for the anchor club for each nation\.\s*<', '>Explora todos los futbolistas válidos que jugaron en el club ancla para cada país.<'),
+        (r'>\s*Explore the complete club chain and all eligible footballers for each step\.\s*<', '>Explora la cadena completa de clubes y todos los futbolistas válidos de cada paso.<'),
+        (r'>\s*TODAY\'S STAR\s*<', '>LA ESTRELLA DE HOY<'),
+        (r'>\s*Round 1/10\s*<', '>Ronda 1/10<'),
+        (r'>\s*Who is this teammate\?\s*<', '>¿Quién es este compañero?<'),
+        (r'>\s*ROUND BREAKDOWN\s*<', '>RESUMEN POR RONDA<'),
+        (r'>\s*SUMMARY\s*</button>', '>RESUMEN</button>'),
         (r'>\s*MYSTERY PLAYER OF THE DAY\s*<', '>JUGADOR MISTERIOSO DEL DÍA<'),
         (r'<span class="material-symbols-outlined text-md" aria-hidden="true">share</span>\s*SHARE', '<span class="material-symbols-outlined text-md" aria-hidden="true">share</span> COMPARTIR'),
         (r'>\s*THIS &amp; THAT\s*<', '>ESTO Y AQUELLO<'),
@@ -1260,6 +1365,11 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
          "`PASAPORTE FC #${puzzleNum} ✈️\\nClub: ${activeGameData.club}\\n${grid}\\nPuntuación: ${score}/${total} • ${hearts}\\nhttps://playmaker.best/es/games/passport_fc.html`"),
         ("url: 'https://playmaker.best/games/player_chain.html'",
          "url: 'https://playmaker.best/es/games/player_chain.html'"),
+
+        # Lin'em Up JS fallback labels (runtime uses FootyI18n.t)
+        ("'LINEUPS COMPLETED!'", "'¡LÍNEAS COMPLETAS!'"),
+        ("'SOLID EFFORT!'", "'¡BUEN INTENTO!'"),
+        ("'MATCH COMPLETED'", "'PARTIDO FINALIZADO'"),
     ]
 
     for orig, rep in js_replacements:
@@ -2772,7 +2882,14 @@ def compile_game(game_cfg, puzzle_num, day_offset=0, max_back_days=7, content_pu
     compiled = build_geo_surfaces.inject_game_static_links(compiled, resolved_games, game_id, lang="en")
 
     # Render English <head> metadata and JSON-LD from data/seo_metadata.json
-    compiled = render_head_metadata_and_jsonld(compiled, game_id, lang="en")
+    compiled = render_head_metadata_and_jsonld(
+        compiled,
+        game_id,
+        lang="en",
+        puzzle_num=puzzle_num,
+        day_offset=day_offset,
+        is_back_in_time=is_back_in_time,
+    )
 
     # Normalize shared asset query string versions across EN and ES compiled pages
     compiled = inject_asset_version(compiled, ASSET_VERSION)

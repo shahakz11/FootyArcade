@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-    <title>Quiz de Intersección de Fútbol - Esto y Aquello | Playmaker</title>
+    <title>Archivo #40 | Quiz de Intersección de Fútbol - Esto y Aquello | Playmaker</title>
     <meta name="description" content="Nombra a todos los futbolistas que cumplen ambas condiciones con registros oficiales de carrera. Completa el tablero gratis en Playmaker."/>
     <meta name="keywords" content="this and that, football trivia, football intersection, soccer quiz, daily football puzzle, dual statement quiz, playmaker"/>
     <meta name="robots" content="noindex, follow"/>
@@ -23,7 +23,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="../../assets/apple-touch-icon.png"/>
 
     <!-- Social Share Preview (OpenGraph / Twitter) -->
-    <meta property="og:title" content="Quiz de Intersección de Fútbol - Esto y Aquello | Playmaker"/>
+    <meta property="og:title" content="Archivo #40 | Quiz de Intersección de Fútbol - Esto y Aquello | Playmaker"/>
     <meta property="og:description" content="Nombra a todos los futbolistas que cumplen ambas condiciones con registros oficiales de carrera. Completa el tablero gratis en Playmaker."/>
     <meta property="og:image" content="https://playmaker.best/assets/social_share.png"/>
     <meta property="og:image:secure_url" content="https://playmaker.best/assets/social_share.png"/>
@@ -37,7 +37,7 @@
     <meta property="og:locale:alternate" content="en_US"/>
     <meta name="twitter:card" content="summary_large_image"/>
     <meta name="twitter:site" content="@best.playmaker"/>
-    <meta name="twitter:title" content="Quiz de Intersección de Fútbol - Esto y Aquello | Playmaker"/>
+    <meta name="twitter:title" content="Archivo #40 | Quiz de Intersección de Fútbol - Esto y Aquello | Playmaker"/>
     <meta name="twitter:description" content="Nombra a todos los futbolistas que cumplen ambas condiciones con registros oficiales de carrera. Completa el tablero gratis en Playmaker."/>
     <meta name="twitter:image" content="https://playmaker.best/assets/social_share.png"/>
 
@@ -77,8 +77,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,diversity_3,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
     
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../../games/tailwind.min.css?v=13"/>
-    <link rel="stylesheet" href="../../games/footy-ui.css?v=13"/>
+    <link rel="stylesheet" href="../../games/tailwind.min.css?v=14"/>
+    <link rel="stylesheet" href="../../games/footy-ui.css?v=14"/>
 
     <style>
         :root {
@@ -327,7 +327,7 @@
                     </button>
                 </div>
                 <div class="text-accent font-mono text-xs sm:text-sm font-bold uppercase tracking-wider">
-                    Solved: <span id="found-count">0</span>/<span id="total-count">0</span>
+                    Aciertos: <span id="found-count">0</span>/<span id="total-count">0</span>
                 </div>
             </div>
         </section>
@@ -627,7 +627,7 @@
                 <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
             </a>
         </div>
-        <div>PLAYMAKER &copy; 2026. ALL RIGHTS RESERVED.</div>
+        <div>PLAYMAKER &copy; 2026. TODOS LOS DERECHOS RESERVADOS.</div>
         <div class="fa-footer-links">
             <a href="../about.html" class="hover:underline hover:text-accent transition-colors">Acerca de</a>
             <span aria-hidden="true">·</span>
@@ -778,8 +778,8 @@
     </div>
 
     <!-- Shared Static Libraries -->
-    <script src="../../games/footy-i18n.js?v=13"></script>
-    <script src="../../games/footy-ui.js?v=13"></script>
+    <script src="../../games/footy-i18n.js?v=14"></script>
+    <script src="../../games/footy-ui.js?v=14"></script>
 
     
     <script id="daily-game-data">
@@ -1051,7 +1051,18 @@
 
             revealedHints.add(index);
             const hintBtn = document.getElementById(`hint-btn-${index}`);
-            if (hintBtn) hintBtn.classList.add('hidden');
+            const applyHintHide = () => {
+                if (hintBtn) hintBtn.classList.add('hidden');
+            };
+            if (!silent && typeof FootyUI !== 'undefined' && typeof FootyUI.preserveFocusOnRemoval === 'function') {
+                FootyUI.preserveFocusOnRemoval(hintBtn, applyHintHide, {
+                    container: '#answers-grid',
+                    itemSelector: 'button[id^="hint-btn-"]',
+                    fallbackSelectors: ['#guess-input']
+                });
+            } else {
+                applyHintHide();
+            }
 
             const details = (puzzleData.answer_details || []).find(d => norm(d.name) === norm(name)) || {};
             let nat = details.nationality || '';
@@ -1099,11 +1110,20 @@
                 onConfirm: () => {
                     manuallyRevealed.add(index);
                     const hintBtn = document.getElementById(`hint-btn-${index}`);
-                    if (hintBtn) hintBtn.classList.add('hidden');
                     const revealBtn = document.getElementById(`reveal-btn-${index}`);
-                    if (revealBtn) revealBtn.classList.add('hidden');
-
-                    revealPlayerCard(index, name, false);
+                    const applyManualReveal = () => {
+                        if (hintBtn) hintBtn.classList.add('hidden');
+                        if (revealBtn) revealBtn.classList.add('hidden');
+                        revealPlayerCard(index, name, false);
+                    };
+                    if (typeof FootyUI !== 'undefined' && typeof FootyUI.preserveFocusOnRemoval === 'function') {
+                        FootyUI.preserveFocusOnRemoval(revealBtn, applyManualReveal, {
+                            container: '#answers-grid',
+                            fallbackSelectors: ['#guess-input']
+                        });
+                    } else {
+                        applyManualReveal();
+                    }
 
                     if (typeof FootyUI.trackHint === 'function') {
                         FootyUI.trackHint({ gameId: GAME_ID, puzzleNum, index, player: name, type: 'manual_reveal' });
@@ -1513,7 +1533,7 @@
             const bitLinks = isBackInTime ? [] : FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage);
             const isEs = isSpanish();
 
-            let modalTitle = won ? 'MASTERMIND' : (isPartial ? 'SOLID EFFORT!' : 'GAME OVER');
+            let modalTitle = won ? 'MASTERMIND' : (isPartial ? '¡BUEN INTENTO!' : 'GAME OVER');
             let modalMsg = won
                 ? 'Flawless intersection! You identified every qualifying footballer.'
                 : (isPartial
@@ -1741,7 +1761,7 @@
                     ? '¡Intersección impecable! Identificaste a todos los futbolistas que cumplen ambas premisas.'
                     : 'Flawless intersection! You identified every qualifying footballer.';
             } else if (isPartial) {
-                modalTitle = isEs ? '¡BUEN INTENTO!' : 'SOLID EFFORT!';
+                modalTitle = isEs ? '¡BUEN INTENTO!' : '¡BUEN INTENTO!';
                 modalMsg = isEs
                     ? `¡Gran conocimiento! Descubriste ${score} de ${totalAnswers} futbolistas válidos.`
                     : `Great knowledge! You uncovered ${score} out of ${totalAnswers} matching players.`;

@@ -753,11 +753,14 @@
         const placeholderText = (typeof input.getAttribute === 'function' ? input.getAttribute('placeholder') : null) || input.placeholder || '';
         const isClubDropdown = cfg.entityType === 'club' || /\bclub\b/i.test(placeholderText);
 
+        const listboxId = `${cfg.listId}-listbox`;
+        const feedbackId = `${cfg.listId}-feedback`;
+
         // WAI-ARIA 1.2 editable combobox with list autocomplete
         input.setAttribute('role', 'combobox');
         input.setAttribute('aria-autocomplete', 'list');
         input.setAttribute('aria-expanded', 'false');
-        input.setAttribute('aria-controls', cfg.listId);
+        input.setAttribute('aria-controls', listboxId);
 
         // ARIA14 fallback: only set aria-label from placeholder when no programmatic label exists
         const existingAriaLabel = typeof input.getAttribute === 'function' ? input.getAttribute('aria-label') : null;
@@ -776,14 +779,33 @@
             input.setAttribute('aria-label', fallbackName);
         }
 
-        // Listbox role & accessible name
-        list.setAttribute('role', 'listbox');
-        if (!(typeof list.getAttribute === 'function' && list.getAttribute('aria-label'))) {
-            const listboxLabel = cfg.listboxLabel || (isClubDropdown
-                ? i18nText('listbox_matching_clubs', null, 'Matching clubs')
-                : i18nText('listbox_matching_players', null, 'Matching players'));
-            list.setAttribute('aria-label', listboxLabel);
+        // Keep #autocomplete-list as a neutral popup shell; host listbox and sibling feedback inside
+        const existingListAriaLabel = typeof list.getAttribute === 'function' ? list.getAttribute('aria-label') : null;
+        removeAttr(list, 'role');
+        removeAttr(list, 'aria-label');
+        list.classList.add('fa-dropdown-shell');
+
+        const existingChildren = list.children ? Array.from(list.children) : [];
+        let listboxEl = existingChildren.find(c => c && c.id === listboxId) || null;
+        if (!listboxEl) {
+            listboxEl = document.createElement('div');
+            listboxEl.id = listboxId;
+            list.appendChild(listboxEl);
         }
+        listboxEl.className = 'fa-dropdown-listbox hidden';
+        listboxEl.setAttribute('role', 'listbox');
+        const listboxLabel = cfg.listboxLabel || existingListAriaLabel || (isClubDropdown
+            ? i18nText('listbox_matching_clubs', null, 'Matching clubs')
+            : i18nText('listbox_matching_players', null, 'Matching players'));
+        listboxEl.setAttribute('aria-label', listboxLabel);
+
+        let feedbackEl = existingChildren.find(c => c && c.id === feedbackId) || null;
+        if (!feedbackEl) {
+            feedbackEl = document.createElement('div');
+            feedbackEl.id = feedbackId;
+            list.appendChild(feedbackEl);
+        }
+        feedbackEl.className = 'fa-dropdown-feedback hidden';
 
         // Visually hidden polite status live region for debounced match-count announcements
         const statusId = `${cfg.listId}-status`;
@@ -813,6 +835,8 @@
         function closeList(clearItems) {
             clearTimeout(loadingTimer);
             list.classList.add('hidden');
+            listboxEl.classList.add('hidden');
+            feedbackEl.classList.add('hidden');
             input.setAttribute('aria-expanded', 'false');
             removeAttr(input, 'aria-activedescendant');
             activeIndex = -1;
@@ -821,7 +845,12 @@
         }
 
         function showLoading() {
-            list.innerHTML = '';
+            listboxEl.innerHTML = '';
+            listboxEl.classList.add('hidden');
+            feedbackEl.innerHTML = '';
+            activeIndex = -1;
+            currentItems = [];
+            removeAttr(input, 'aria-activedescendant');
             const row = document.createElement('div');
             row.className = 'fa-dropdown-loading';
             row.setAttribute('role', 'status');
@@ -829,9 +858,10 @@
             const isEs = (typeof document !== 'undefined' && document.documentElement && document.documentElement.lang === 'es') ||
                 (typeof location !== 'undefined' && location.pathname && location.pathname.includes('/es/'));
             row.textContent = i18nText('searching', null, isEs ? 'Buscando...' : 'Searching...');
-            list.appendChild(row);
+            feedbackEl.appendChild(row);
+            feedbackEl.classList.remove('hidden');
             list.classList.remove('hidden');
-            input.setAttribute('aria-expanded', 'true');
+            input.setAttribute('aria-expanded', 'false');
         }
 
         function mergePool(localItems, remoteItems) {
@@ -1358,7 +1388,8 @@
 
         function renderList(items, query, opts) {
             const fetchError = Boolean(opts && opts.fetchError);
-            list.innerHTML = '';
+            listboxEl.innerHTML = '';
+            feedbackEl.innerHTML = '';
             activeIndex = -1;
             currentItems = items;
             removeAttr(input, 'aria-activedescendant');
@@ -1368,9 +1399,11 @@
                     const errMsg = isClubDropdown
                         ? i18nText('catalog_error_clubs', null, 'Could not load club list. Check your connection.')
                         : i18nText('catalog_error_players', null, 'Could not load player list. Check your connection.');
-                    list.appendChild(buildErrorRow(errMsg, false));
+                    listboxEl.classList.add('hidden');
+                    feedbackEl.appendChild(buildErrorRow(errMsg, false));
+                    feedbackEl.classList.remove('hidden');
                     list.classList.remove('hidden');
-                    input.setAttribute('aria-expanded', 'true');
+                    input.setAttribute('aria-expanded', 'false');
                     announceStatus(errMsg);
                     return;
                 }
@@ -1389,7 +1422,7 @@
             const frag = typeof document.createDocumentFragment === 'function'
                 ? document.createDocumentFragment()
                 : null;
-            const target = frag || list;
+            const target = frag || listboxEl;
             const activeQuery = typeof query === 'string' ? query : (input.value || '').trim();
 
             items.forEach((item, idx) => {
@@ -1427,13 +1460,17 @@
                 target.appendChild(row);
             });
 
+            if (frag) {
+                listboxEl.appendChild(frag);
+            }
+            listboxEl.classList.remove('hidden');
+
             if (fetchError) {
                 const partialMsg = i18nText('catalog_partial_offline', null, 'Offline — showing cached results.');
-                target.appendChild(buildErrorRow(partialMsg, true));
-            }
-
-            if (frag) {
-                list.appendChild(frag);
+                feedbackEl.appendChild(buildErrorRow(partialMsg, true));
+                feedbackEl.classList.remove('hidden');
+            } else {
+                feedbackEl.classList.add('hidden');
             }
 
             list.classList.remove('hidden');
@@ -2388,9 +2425,208 @@
             setDismissible,
             isOpen,
             getStack,
-            getFocusableElements
+            getFocusableElements,
+            focusSafely,
+            isElementVisible
         };
     })();
+
+    // ────────────────────────────────────────────────────────
+    // 2b. Shared Focus Handoff Helpers (WCAG 2.2 SC 2.4.3)
+    // ────────────────────────────────────────────────────────
+    function isElementFocusableTarget(el) {
+        if (!el || typeof el.focus !== 'function') return false;
+        if (el.isConnected === false) return false;
+        if (el.disabled) return false;
+        const boundary = (typeof document !== 'undefined' && document.body) ? document.body : null;
+        return FootyDialog.isElementVisible(el, boundary);
+    }
+
+    function resolveFocusElement(candidate) {
+        if (!candidate) return null;
+        if (typeof candidate === 'string') {
+            if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return null;
+            try {
+                return document.querySelector(candidate);
+            } catch (_) {
+                return null;
+            }
+        }
+        return candidate;
+    }
+
+    function queryContainerFocusables(container, itemSelector) {
+        if (!container) return [];
+        if (itemSelector && typeof container.querySelectorAll === 'function') {
+            let matches = [];
+            try {
+                matches = Array.from(container.querySelectorAll(itemSelector));
+            } catch (_) {
+                matches = [];
+            }
+            return matches.filter((el) => {
+                if (!el || el.disabled || el.isConnected === false) return false;
+                if (typeof el.getAttribute === 'function' && el.getAttribute('tabindex') === '-1') return false;
+                return FootyDialog.isElementVisible(el, container);
+            });
+        }
+        return FootyDialog.getFocusableElements(container);
+    }
+
+    /**
+     * Safely moves keyboard focus to the first connected, visible, focusable candidate
+     * without triggering viewport scroll jumps (uses FootyDialog.focusSafely).
+     *
+     * @param {Element|string|Array<Element|string>|null} target
+     * @param {string|Array<Element|string>} [fallbackSelectors=['#guess-input']]
+     * @returns {Element|null} The element that received focus, or null if none succeeded.
+     */
+    function moveFocusSafely(target, fallbackSelectors) {
+        const candidates = [];
+        if (Array.isArray(target)) {
+            candidates.push(...target);
+        } else if (target) {
+            candidates.push(target);
+        }
+
+        const fallbacks = fallbackSelectors === undefined
+            ? ['#guess-input']
+            : (Array.isArray(fallbackSelectors) ? fallbackSelectors : (fallbackSelectors ? [fallbackSelectors] : []));
+        candidates.push(...fallbacks);
+
+        for (let i = 0; i < candidates.length; i++) {
+            const el = resolveFocusElement(candidates[i]);
+            if (el && isElementFocusableTarget(el)) {
+                if (FootyDialog.focusSafely(el)) {
+                    return el;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Runs a DOM mutation (hiding, disabling, or replacing controls via innerHTML) while
+     * preserving logical keyboard focus order when the activated trigger or container held focus.
+     *
+     * @param {Element|string|null} triggerEl
+     * @param {Function} mutationFn
+     * @param {object} [options]
+     * @param {Element|string} [options.container]
+     * @param {string} [options.itemSelector]
+     * @param {Element|string|Function} [options.preferredTarget]
+     * @param {string|Array<Element|string>} [options.fallbackSelectors=['#guess-input']]
+     * @param {boolean} [options.force=false]
+     * @returns {*} The return value of mutationFn.
+     */
+    function preserveFocusOnRemoval(triggerEl, mutationFn, options) {
+        if (typeof mutationFn !== 'function') return undefined;
+        const opts = options || {};
+        const doc = typeof document !== 'undefined' ? document : null;
+        const resolvedTrigger = resolveFocusElement(triggerEl);
+        const resolvedContainer = resolveFocusElement(opts.container);
+        const activeBefore = doc ? doc.activeElement : null;
+
+        const triggerHeldFocus = Boolean(
+            resolvedTrigger &&
+            activeBefore &&
+            (activeBefore === resolvedTrigger ||
+                (typeof resolvedTrigger.contains === 'function' && resolvedTrigger.contains(activeBefore)))
+        );
+        const containerHeldFocus = Boolean(
+            resolvedContainer &&
+            activeBefore &&
+            activeBefore !== doc.body &&
+            activeBefore !== doc.documentElement &&
+            typeof resolvedContainer.contains === 'function' &&
+            resolvedContainer.contains(activeBefore)
+        );
+        const hadFocus = Boolean(opts.force) || triggerHeldFocus || containerHeldFocus;
+
+        if (!hadFocus) {
+            return mutationFn();
+        }
+
+        let prevIndex = -1;
+        let nextSiblingEl = null;
+        let prevSiblingEl = null;
+
+        if (resolvedContainer) {
+            const preList = queryContainerFocusables(resolvedContainer, opts.itemSelector);
+            const needle = resolvedTrigger || activeBefore;
+            prevIndex = preList.indexOf(needle);
+            if (prevIndex === -1 && activeBefore && activeBefore !== needle) {
+                prevIndex = preList.indexOf(activeBefore);
+            }
+            if (prevIndex === -1 && needle) {
+                prevIndex = preList.findIndex((item) => typeof item.contains === 'function' && item.contains(needle));
+            }
+            if (prevIndex >= 0) {
+                nextSiblingEl = preList[prevIndex + 1] || null;
+                prevSiblingEl = preList[prevIndex - 1] || null;
+            }
+        }
+
+        const result = mutationFn();
+
+        // Do not steal focus if mutation opened a modal dialog
+        if (FootyDialog.isOpen()) {
+            return result;
+        }
+
+        // If focus already moved intentionally to another connected, visible focusable control, keep it
+        const activeAfter = doc ? doc.activeElement : null;
+        if (
+            activeAfter &&
+            activeAfter !== doc.body &&
+            activeAfter !== doc.documentElement &&
+            activeAfter !== resolvedTrigger &&
+            activeAfter !== activeBefore &&
+            isElementFocusableTarget(activeAfter)
+        ) {
+            return result;
+        }
+
+        // Priority 1: Explicit preferredTarget
+        if (opts.preferredTarget) {
+            const preferred = typeof opts.preferredTarget === 'function'
+                ? opts.preferredTarget()
+                : opts.preferredTarget;
+            if (preferred && moveFocusSafely(preferred, [])) {
+                return result;
+            }
+        }
+
+        // Priority 2: Next (or previous if last) focusable control in DOM order within container
+        const postContainer = resolveFocusElement(opts.container) || resolvedContainer;
+        if (postContainer) {
+            if (nextSiblingEl && nextSiblingEl !== resolvedTrigger && isElementFocusableTarget(nextSiblingEl)) {
+                if (moveFocusSafely(nextSiblingEl, [])) {
+                    return result;
+                }
+            }
+
+            const postList = queryContainerFocusables(postContainer, opts.itemSelector);
+            if (postList.length > 0) {
+                const targetIdx = prevIndex >= 0 ? Math.min(prevIndex, postList.length - 1) : 0;
+                if (moveFocusSafely(postList[targetIdx], [])) {
+                    return result;
+                }
+            }
+
+            if (prevSiblingEl && prevSiblingEl !== resolvedTrigger && isElementFocusableTarget(prevSiblingEl)) {
+                if (moveFocusSafely(prevSiblingEl, [])) {
+                    return result;
+                }
+            }
+        }
+
+        // Priority 3: Fallback selectors (defaults to '#guess-input')
+        const fallbacks = opts.fallbackSelectors !== undefined ? opts.fallbackSelectors : ['#guess-input'];
+        moveFocusSafely(null, fallbacks);
+
+        return result;
+    }
 
     // ────────────────────────────────────────────────────────
     // 3. FootyModal — End-game modal (success / failure)
@@ -6247,6 +6483,8 @@
         FootyCatalog,
         loadCatalog: (type) => FootyCatalog.loadSeed(type),
         FootyDialog,
+        moveFocusSafely,
+        preserveFocusOnRemoval,
         FootyDropdown,
         FootyLives,
         FootyModal,
