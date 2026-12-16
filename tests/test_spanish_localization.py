@@ -312,7 +312,7 @@ class TestSpanishLocalization(unittest.TestCase):
             os.path.join(self.root_dir, "es", "games", f"{g['id']}.html")
             for g in self.live_games
         ]
-        self.assertEqual(len(pages), 11, "Expected es/index.html plus 10 Spanish game pages")
+        self.assertEqual(len(pages), 12, "Expected es/index.html plus 11 Spanish game pages")
 
         for page_path in pages:
             with open(page_path, "r", encoding="utf-8") as f:
@@ -364,7 +364,7 @@ class TestSpanishLocalization(unittest.TestCase):
 
     def test_games_json_requires_non_empty_title_es(self):
         """Verify every live game in games.json defines a non-empty title_es string."""
-        self.assertEqual(len(self.live_games), 10, "Expected 10 live games in games.json")
+        self.assertEqual(len(self.live_games), 11, "Expected 11 live games in games.json")
         for game in self.live_games:
             gid = game["id"]
             self.assertIn("title_es", game, f"games.json entry '{gid}' is missing required 'title_es'")
@@ -440,7 +440,7 @@ class TestSpanishLocalization(unittest.TestCase):
                 )
                 checked_files += 1
 
-        self.assertEqual(checked_files, 80, "Expected to verify all 80 Spanish game pages (10 today + 70 archives)")
+        self.assertEqual(checked_files, 88, "Expected to verify all 88 Spanish game pages (11 today + 77 archives)")
 
     def test_localize_for_spanish_title_rewriting_and_fail_fast(self):
         """Verify structural title rewriting handles drift/entities/escaping and fails fast on missing title_es or <title>."""
@@ -817,7 +817,7 @@ class TestSpanishLocalization(unittest.TestCase):
 
                     checked_files += 1
 
-        self.assertEqual(checked_files, 160, "Expected to verify all 160 compiled EN/ES game and archive pages")
+        self.assertEqual(checked_files, 176, "Expected to verify all 176 compiled EN/ES game and archive pages")
 
     def test_static_pages_og_locale_and_social_tags(self):
         """Verify index.html, es/index.html, marketing.html, privacy.html, and terms.html declare og:locale and social tags."""

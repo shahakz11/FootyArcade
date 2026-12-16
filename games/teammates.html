@@ -1,0 +1,1513 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Football Teammates Portrait Quiz - Teammates | Playmaker</title>
+    <meta name="description"
+        content="Play our daily 10-round football teammate portrait quiz. Identify 10 career teammates of today's star from their photos and shared clubs on Playmaker." />
+    <meta name="keywords"
+        content="teammates, football trivia, soccer quiz, guess the footballer, daily football puzzle, playmaker" />
+    <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
+    <meta name="theme-color" content="#0e0e0e" />
+    <link rel="canonical" href="https://playmaker.best/games/teammates.html" />
+    <link rel="alternate" hreflang="en" href="https://playmaker.best/games/teammates.html" />
+    <link rel="alternate" hreflang="es" href="https://playmaker.best/es/games/teammates.html" />
+    <link rel="alternate" hreflang="x-default" href="https://playmaker.best/games/teammates.html" />
+
+    <!-- PWA Web Manifest & Favicons -->
+    <link rel="manifest" href="../manifest.json" />
+    <link rel="shortcut icon" href="../favicon.ico" />
+    <link rel="icon" type="image/x-icon" href="../favicon.ico" />
+    <link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="../assets/favicon-192.png" />
+    <link rel="icon" type="image/png" sizes="512x512" href="../assets/favicon.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="../assets/apple-touch-icon.png" />
+
+    <!-- Social Share Preview (OpenGraph / Twitter) -->
+    <meta property="og:title" content="Football Teammates Portrait Quiz - Teammates | Playmaker" />
+    <meta property="og:description"
+        content="Play our daily 10-round football teammate portrait quiz. Identify 10 career teammates of today's star from their photos and shared clubs on Playmaker." />
+    <meta property="og:image" content="https://playmaker.best/assets/social_share.png" />
+    <meta property="og:image:secure_url" content="https://playmaker.best/assets/social_share.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Playmaker - Football Teammates Portrait Quiz (Teammates)" />
+    <meta property="og:url" content="https://playmaker.best/games/teammates.html" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="en_US"/>
+    <meta property="og:locale:alternate" content="es_ES"/>
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:site" content="@best.playmaker" />
+    <meta name="twitter:title" content="Football Teammates Portrait Quiz - Teammates | Playmaker" />
+    <meta name="twitter:description"
+        content="Play our daily 10-round football teammate portrait quiz. Identify 10 career teammates of today's star from their photos and shared clubs on Playmaker." />
+    <meta name="twitter:image" content="https://playmaker.best/assets/social_share.png" />
+
+    <!-- Google tag (gtag.js) with Google Consent Mode v2 -->
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      var _storedConsent = null;
+      try { _storedConsent = localStorage.getItem('playmaker_cookie_consent') || (localStorage.getItem('footy_consent') === 'accepted' ? 'granted' : (localStorage.getItem('footy_consent') === 'declined' ? 'denied' : null)); } catch(e) {}
+      if (_storedConsent === 'granted') {
+        gtag('consent', 'default', {
+          'ad_storage': 'granted',
+          'ad_user_data': 'granted',
+          'ad_personalization': 'granted',
+          'analytics_storage': 'granted'
+        });
+      } else {
+        gtag('consent', 'default', {
+          'ad_storage': 'denied',
+          'ad_user_data': 'denied',
+          'ad_personalization': 'denied',
+          'analytics_storage': 'denied',
+          'wait_for_update': 500
+        });
+      }
+      gtag("js", new Date());
+      gtag("config", "G-8BC1041NX3");
+    </script>
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
+
+    <!-- Tailwind & Google Fonts -->
+    <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,diversity_3,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
+
+    <!-- Shared Playmaker styles -->
+    <link rel="stylesheet" href="../games/footy-ui.css?v=13" />
+
+    <script id="tailwind-config">
+        tailwind.config = {
+            darkMode: "class",
+            theme: {
+                extend: {
+                    colors: {
+                        background: "#0e0e0e",
+                        surface: "#131313",
+                        "surface-container-low": "#1c1b1b",
+                        "surface-container": "#201f1f",
+                        "surface-container-high": "#2a2a2a",
+                        "surface-container-highest": "#353534",
+                        "on-background": "#e5e2e1",
+                        "on-surface-variant": "#a3a3a3",
+                        error: "#ff4d4d",
+                        correct: "#22c55e",
+                        accent: "#38bdf8",
+                        "primary-container": "#38bdf8",
+                    },
+                    fontFamily: {
+                        headline: ["Anton", "sans-serif"],
+                        title: ["Space Grotesk", "sans-serif"],
+                        body: ["Archivo Narrow", "sans-serif"],
+                        mono: ["Space Grotesk", "monospace"]
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        :root {
+            --fa-accent-rgb: 56, 189, 248;
+            --fa-accent-glow: rgba(56, 189, 248, 0.25);
+        }
+
+        .neon-text-glow {
+            text-shadow: 0 0 20px rgba(56, 189, 248, 0.4);
+        }
+
+        .portrait-frame {
+            background: radial-gradient(circle at 50% 35%, rgba(56, 189, 248, 0.16), rgba(19, 19, 19, 0.95) 75%);
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(4px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .animate-fadeIn {
+            animation: fadeIn 0.25s ease-out forwards;
+        }
+    </style>
+
+    <!-- JSON-LD Structured Data for SEO -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "VideoGame",
+          "name": "Football Teammates Portrait Quiz - Teammates",
+          "description": "Play our daily 10-round football teammate portrait quiz. Identify 10 career teammates of today's star from their photos and shared clubs on Playmaker.",
+          "inLanguage": "en",
+          "url": "https://playmaker.best/games/teammates.html",
+          "image": "https://playmaker.best/assets/logo.png",
+          "genre": [
+            "Trivia",
+            "Sports"
+          ],
+          "gamePlatform": "Web",
+          "applicationCategory": "Game",
+          "isAccessibleForFree": true,
+          "author": {
+            "@type": "Organization",
+            "name": "Playmaker",
+            "url": "https://playmaker.best/",
+            "logo": "https://playmaker.best/assets/logo.png"
+          },
+          "offers": {
+            "@type": "Offer",
+            "price": "0",
+            "priceCurrency": "USD"
+          }
+        },
+        {
+          "@type": "BreadcrumbList",
+          "itemListElement": [
+            {
+              "@type": "ListItem",
+              "position": 1,
+              "name": "Home",
+              "item": "https://playmaker.best/"
+            },
+            {
+              "@type": "ListItem",
+              "position": 2,
+              "name": "Teammates",
+              "item": "https://playmaker.best/games/teammates.html"
+            }
+          ]
+        },
+        {
+          "@type": "HowTo",
+          "name": "How to Play Teammates",
+          "description": "Step-by-step instructions for playing Teammates on Playmaker.",
+          "step": [
+            {
+              "@type": "HowToStep",
+              "position": 1,
+              "name": "Check Today's Featured Star",
+              "text": "Review the featured footballer in the header and prepare for 10 rounds ordered from highest to lowest peak market value."
+            },
+            {
+              "@type": "HowToStep",
+              "position": 2,
+              "name": "Identify the Teammate Portrait",
+              "text": "Look at the teammate's portrait and use autocomplete to guess their name, or skip the round if you're stumped."
+            },
+            {
+              "@type": "HowToStep",
+              "position": 3,
+              "name": "Reveal Shared Club Hints",
+              "text": "Use the Hint button to reveal the shared club(s), matches played together, and position before submitting your guess."
+            }
+          ]
+        },
+        {
+          "@type": "FAQPage",
+          "mainEntity": [
+            {
+              "@type": "Question",
+              "name": "What is Teammates?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Teammates is a daily 10-round football portrait quiz by Playmaker where you identify 10 career teammates of a featured star player."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "How are the 10 rounds ordered in Teammates?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Rounds progress from Round 1 (highest peak market value teammate, easiest) to Round 10 (lowest peak market value teammate, hardest)."
+              }
+            },
+            {
+              "@type": "Question",
+              "name": "Where are Teammates portraits and co-appearances sourced from?",
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": "Player portraits, peak market values, and competitive co-appearances are sourced from Transfermarkt records."
+              }
+            }
+          ]
+        }
+      ]
+    }
+    </script>
+</head>
+
+<body class="bg-background text-on-background font-body turf-pattern min-h-screen pb-24">
+
+    <!-- Header (Matching standard Playmaker pattern) -->
+    <header
+        class="fixed top-0 w-full z-50 bg-background/80 backdrop-blur-xl border-b border-white/5 h-16 flex items-center justify-between px-4 sm:px-6 shadow-xl">
+        <a href="../index.html"
+            class="text-on-surface-variant hover:text-accent transition-colors flex items-center gap-3"
+            aria-label="Back to game lobby">
+            <span class="material-symbols-outlined text-xl sm:text-2xl" aria-hidden="true">arrow_back</span>
+            <img src="../assets/playmaker_header_logo.png" alt="PLAYMAKER" class="h-7 md:h-8 w-auto object-contain" />
+        </a>
+        <div id="lang-switcher"
+            class="flex items-center bg-white/5 border border-white/10 rounded-lg p-0.5 font-mono text-xs select-none mr-1">
+            <a href="/games/teammates.html" onclick="if(typeof FootyI18n!=='undefined')FootyI18n.setLang('en')"
+                class="px-2 py-0.5 rounded transition-all bg-accent/20 text-accent font-bold shadow-sm"
+                title="Switch to English">EN</a>
+            <span class="text-white/20 text-[10px] select-none">|</span>
+            <a href="/es/games/teammates.html" onclick="if(typeof FootyI18n!=='undefined')FootyI18n.setLang('es')"
+                class="px-2 py-0.5 rounded transition-all text-on-surface-variant hover:text-white"
+                title="Cambiar a Español">ES</a>
+        </div>
+        <div class="flex items-center gap-2 text-on-surface-variant">
+            <button id="how-to-play-btn"
+                class="text-on-surface-variant hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5 cursor-pointer"
+                aria-label="How to play instructions" title="How to play">
+                <span class="material-symbols-outlined text-xl" aria-hidden="true">help_outline</span>
+            </button>
+            <a href="https://www.instagram.com/playmaker.best1" target="_blank" rel="noopener noreferrer"
+                class="hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5"
+                aria-label="Playmaker on Instagram" title="Instagram">
+                <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24">
+                    <path
+                        d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z" />
+                </svg>
+            </a>
+            <a href="https://www.tiktok.com/@playmaker.best" target="_blank" rel="noopener noreferrer"
+                class="hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5"
+                aria-label="Playmaker on TikTok" title="TikTok">
+                <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24">
+                    <path
+                        d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64c.298-.002.595.042.88.13V9.4a6.33 6.33 0 0 0-1-.08A6.34 6.34 0 0 0 3 15.66a6.34 6.34 0 0 0 10.82 4.49 6.27 6.27 0 0 0 1.87-4.49V8.69a8.18 8.18 0 0 0 4.9 1.6V6.84a4.85 4.85 0 0 1-1-.15z" />
+                </svg>
+            </a>
+            <a href="https://www.youtube.com/@best.playmaker" target="_blank" rel="noopener noreferrer"
+                class="hover:text-accent transition-colors flex items-center gap-1.5" aria-label="Playmaker on YouTube"
+                title="YouTube">
+                <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24">
+                    <path
+                        d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
+                </svg>
+            </a>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="pt-24 px-4 max-w-2xl mx-auto space-y-5">
+
+        <!-- Game Intro Header -->
+        <section class="text-center space-y-2.5">
+            <div class="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4">
+                <h1 id="game-title-heading"
+                    class="font-headline text-2xl sm:text-3xl tracking-wider text-accent uppercase italic neon-text-glow">
+                    TEAMMATES
+                </h1>
+                <div class="flex items-center gap-1.5 sm:gap-2">
+                    <a id="nav-back-btn"
+                        class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center cursor-pointer gap-1 px-2.5 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10"
+                        title="Play previous puzzle (back in time)">
+                        <span class="material-symbols-outlined text-base" aria-hidden="true">chevron_left</span>
+                        <span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline">Prev</span>
+                    </a>
+                    <span id="puzzle-badge"
+                        class="font-mono text-xs font-bold uppercase tracking-wider bg-white/5 border border-white/10 px-3 py-1 rounded-lg cursor-help text-on-background"
+                        title="Daily puzzle number. Use arrows to play past puzzles!">PUZZLE #1</span>
+                    <a id="nav-front-btn"
+                        class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center cursor-pointer gap-1 px-2.5 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10"
+                        title="Play newer/today's puzzle">
+                        <span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline">Next</span>
+                        <span class="material-symbols-outlined text-base" aria-hidden="true">chevron_right</span>
+                    </a>
+                </div>
+            </div>
+            <h2 id="game-subtitle-heading"
+                class="font-title text-sm sm:text-base font-bold uppercase tracking-widest text-on-surface-variant">
+                Name 10 Teammates of Today's Star
+            </h2>
+        </section>
+
+        <!-- Game Note Bar (injected by compiler via GAME_NOTE) -->
+        <div id="game-note-bar" class="hidden max-w-xl mx-auto">
+            <div
+                class="flex items-center gap-2 px-4 py-2.5 bg-white/[0.03] border border-white/8 rounded-xl text-[11px] font-mono text-on-surface-variant/70">
+                <span class="material-symbols-outlined shrink-0" style="font-size:14px" aria-hidden="true">info</span>
+                <span id="game-note-text"></span>
+            </div>
+        </div>
+
+        <!-- Today's Main Player Header Card + 10-Round Progress Bar -->
+        <section id="main-player-header"
+            class="bg-surface/80 border border-accent/25 rounded-2xl p-4 sm:p-5 shadow-2xl space-y-4">
+            <div class="flex items-center gap-4">
+                <div class="relative shrink-0 w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden border border-accent/40 bg-background flex items-center justify-center">
+                    <img id="main-player-img" src="" alt="Featured player portrait"
+                        class="w-full h-full object-cover object-top" />
+                    <div id="main-player-img-fallback"
+                        class="hidden w-full h-full flex items-center justify-center bg-surface-container-high text-accent">
+                        <span class="material-symbols-outlined text-3xl" aria-hidden="true">person</span>
+                    </div>
+                </div>
+                <div class="flex-1 min-w-0">
+                    <div class="text-[10px] font-mono uppercase tracking-widest text-accent font-bold">
+                        TODAY'S STAR
+                    </div>
+                    <h3 id="main-player-name"
+                        class="font-headline text-2xl sm:text-3xl text-white uppercase italic tracking-wide truncate">
+                        ...
+                    </h3>
+                    <div class="flex flex-wrap items-center gap-2 mt-1">
+                        <span id="main-player-meta" class="text-xs font-mono text-on-surface-variant"></span>
+                        <span id="main-player-peak-badge"
+                            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-accent/15 border border-accent/30 text-accent font-mono text-[11px] font-bold">
+                            Peak: €0M
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 10-Round Progress Bar -->
+            <div class="space-y-2 pt-1 border-t border-white/5">
+                <div class="flex items-center justify-between text-xs font-mono">
+                    <span id="round-counter-label" class="text-accent font-bold uppercase tracking-wider">
+                        Round <span id="current-round-num">1</span>/10
+                    </span>
+                    <span id="difficulty-label" class="text-on-surface-variant text-[11px]">
+                        Difficulty: Easiest → Hardest
+                    </span>
+                    <span id="score-counter-label" class="text-white font-bold uppercase tracking-wider">
+                        Score: <span id="current-score-num">0</span>/10
+                    </span>
+                </div>
+                <div id="round-progress-bar" class="grid grid-cols-10 gap-1.5" role="progressbar"
+                    aria-valuemin="1" aria-valuemax="10" aria-valuenow="1" aria-label="10-round progress">
+                    <!-- 10 segments rendered dynamically -->
+                </div>
+            </div>
+        </section>
+
+        <!-- Active Round Card (Teammate Portrait + Hint + Name/Skip) -->
+        <section id="active-round-card"
+            class="bg-surface-container border border-white/10 rounded-2xl p-4 sm:p-6 shadow-2xl space-y-5 relative z-30">
+
+            <div class="flex items-center justify-between gap-2">
+                <span id="round-tier-badge"
+                    class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-accent/10 border border-accent/30 text-accent font-mono text-xs uppercase font-bold tracking-wider">
+                    Round 1/10
+                </span>
+                <span id="teammate-peak-badge"
+                    class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white/5 border border-white/10 text-on-surface-variant font-mono text-xs font-bold">
+                    Peak: €0M
+                </span>
+            </div>
+
+            <!-- Teammate Portrait -->
+            <div class="flex flex-col items-center text-center space-y-3">
+                <div
+                    class="portrait-frame w-36 h-44 sm:w-44 sm:h-52 rounded-2xl overflow-hidden border-2 border-accent/30 shadow-2xl flex items-center justify-center relative">
+                    <img id="teammate-img" src="" alt="Mystery teammate portrait"
+                        class="w-full h-full object-cover object-top" />
+                    <div id="teammate-img-fallback"
+                        class="hidden w-full h-full flex flex-col items-center justify-center gap-2 text-on-surface-variant p-4">
+                        <span class="material-symbols-outlined text-5xl text-accent/70" aria-hidden="true">person_search</span>
+                        <span class="text-[11px] font-mono uppercase tracking-wider opacity-70">Portrait Unavailable</span>
+                    </div>
+                </div>
+                <p id="who-is-prompt" class="font-title text-lg sm:text-xl font-bold text-white tracking-wide">
+                    Who is this teammate?
+                </p>
+            </div>
+
+            <!-- Hint Button & Shared Clubs Panel -->
+            <div class="flex flex-col items-center space-y-3">
+                <button id="hint-btn" type="button"
+                    class="px-4 py-2 rounded-xl border border-white/15 bg-white/5 hover:bg-accent/15 hover:border-accent/40 text-on-surface-variant hover:text-accent font-mono text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer active:scale-95">
+                    <span class="material-symbols-outlined text-sm text-accent" aria-hidden="true">lightbulb</span>
+                    <span id="hint-btn-label">Hint: Shared Clubs</span>
+                </button>
+
+                <div id="hint-panel"
+                    class="hidden w-full bg-background/70 border border-accent/25 rounded-xl p-3.5 text-center space-y-2 animate-fadeIn">
+                    <div class="text-[10px] font-mono uppercase tracking-widest text-accent font-bold">
+                        <span id="hint-shared-clubs-title">Shared Club(s)</span>
+                    </div>
+                    <div id="hint-clubs-list" class="flex flex-wrap items-center justify-center gap-1.5">
+                        <!-- Club pills rendered dynamically -->
+                    </div>
+                    <div id="hint-extra-meta" class="text-xs font-mono text-on-surface-variant pt-1"></div>
+                </div>
+            </div>
+
+            <!-- Name (Autocomplete) or Skip Controls -->
+            <div id="guess-controls" class="space-y-3 pt-1">
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <div class="flex-grow relative">
+                        <input id="guess-input"
+                            class="w-full bg-background border border-white/10 rounded-xl h-12 px-4 text-base font-bold text-on-background focus:border-accent transition-all placeholder:text-white/25"
+                            placeholder="Type teammate's name..." type="text" autocomplete="off" autocorrect="off"
+                            autocapitalize="off" spellcheck="false" inputmode="text" />
+                        <div id="autocomplete-list"
+                            class="absolute left-0 right-0 mt-2 bg-surface border border-white/10 rounded-xl shadow-2xl overflow-y-auto max-h-60 z-50 hidden">
+                        </div>
+                    </div>
+                    <div class="flex gap-2 shrink-0">
+                        <button id="submit-btn" type="button"
+                            class="flex-1 sm:flex-initial h-12 px-5 sm:px-6 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all cursor-pointer">
+                            SUBMIT
+                        </button>
+                        <button id="skip-btn" type="button"
+                            class="h-12 px-4 bg-white/5 border border-white/10 text-on-surface-variant hover:bg-white/10 hover:text-white rounded-xl transition-all flex items-center justify-center gap-1 font-mono text-xs font-bold uppercase tracking-wider cursor-pointer"
+                            title="Skip this round">
+                            <span class="material-symbols-outlined text-base" aria-hidden="true">skip_next</span>
+                            <span id="skip-btn-label">SKIP</span>
+                        </button>
+                    </div>
+                </div>
+                <div id="error-message" role="alert" aria-atomic="true" class="text-error font-bold text-xs text-center hidden"></div>
+                <div id="round-wrong-guesses" class="flex flex-wrap gap-1.5 justify-center hidden"></div>
+            </div>
+        </section>
+
+        <!-- Inline Completed Summary Card (visible after game over if modal is closed) -->
+        <section id="inline-summary-card"
+            class="hidden bg-surface/80 border border-accent/25 rounded-2xl p-5 space-y-4 shadow-2xl animate-fadeIn">
+            <div class="flex items-center justify-between">
+                <div>
+                    <div class="text-[10px] font-mono uppercase tracking-widest text-accent font-bold">FINAL SCORE</div>
+                    <div id="inline-score-display" class="font-headline text-3xl text-white">0/10</div>
+                </div>
+                <div class="flex gap-2">
+                    <button id="inline-share-btn" type="button"
+                        class="px-4 py-2.5 bg-accent text-black font-headline text-sm uppercase italic rounded-xl hover:brightness-110 transition-all flex items-center gap-1.5 cursor-pointer">
+                        <span class="material-symbols-outlined text-base" aria-hidden="true">share</span> SHARE
+                    </button>
+                    <button id="inline-modal-btn" type="button"
+                        class="px-4 py-2.5 bg-white/5 border border-white/10 text-white font-mono text-xs font-bold uppercase rounded-xl hover:bg-white/10 transition-all cursor-pointer">
+                        SUMMARY
+                    </button>
+                </div>
+            </div>
+            <div id="inline-breakdown-list" class="space-y-2"></div>
+        </section>
+
+        <!-- Static Crawlable SEO/GEO Section & Cross-Game Directory -->
+        <section class="max-w-2xl mx-auto px-4 mt-14 space-y-8" aria-label="Game Guide and More Challenges">
+            <article class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4">
+                <h2 class="font-headline text-xl uppercase italic text-accent tracking-wide">
+                    What is Teammates?
+                </h2>
+                <p class="font-body text-on-surface-variant text-sm leading-relaxed">
+                    Teammates is a daily 10-round football and soccer portrait challenge by Playmaker. Each day spotlights one elite star from Europe's top five leagues and 10 of their verified career teammates, sorted in descending order of peak market value from Round 1 (easiest) to Round 10 (hardest). Examine each Transfermarkt portrait, type the player's name using fast autocomplete, or skip when stumped. Need a clue? Reveal the shared club or clubs where both footballers appeared together, along with their co-appearance count and playing position.
+                </p>
+                <p class="font-body text-on-surface-variant text-sm leading-relaxed">
+                    Whether you follow Premier League, LaLiga, Bundesliga, Serie A, or Ligue 1, Teammates tests your memory of iconic dressing rooms and unexpected squad links across modern football history. Complete all 10 rounds to view your full round-by-round breakdown and share your emoji grid.
+                </p>
+                <div class="border-t border-white/5 pt-3 space-y-2 text-xs font-mono text-on-surface-variant/70">
+                    <p><strong>Data Source:</strong> Verified Transfermarkt player portraits, valuations, and co-appearance records (updated June 2026).</p>
+                    <p><strong>Daily Reset:</strong> A new puzzle unlocks every day at 00:00 UTC with 7 days of archive challenges.</p>
+                </div>
+            </article>
+
+            <!-- More Daily Challenges -->
+            <div id="fa-game-suggestions" data-current-game="teammates">
+            <!-- GEO:SUGGESTIONS_START -->
+                <section class="fa-suggestions-wrapper">
+                    <div class="fa-suggestions-header">
+                        <span class="material-symbols-outlined text-sm text-accent" aria-hidden="true">grid_view</span>
+                        <h3>MORE DAILY CHALLENGES</h3>
+                    </div>
+                    <div class="fa-suggestions-grid">
+                        <a href="top_transfers.html" class="fa-suggestion-card" data-game-id="top_transfers">
+                            <div class="fa-suggestion-icon-wrap" style="color: #00f0ff">
+                                <span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">payments</span>
+                            </div>
+                            <div class="fa-suggestion-content">
+                                <div class="fa-suggestion-title-row">
+                                    <span class="fa-suggestion-title" style="color: #00f0ff">Top Transfers</span>
+                                </div>
+                                <p class="fa-suggestion-tagline">Name the top 10 all-time record transfer signings for a featured club or nationality.</p>
+                            </div>
+                        </a>
+                        <a href="transfer_destination.html" class="fa-suggestion-card" data-game-id="transfer_destination">
+                            <div class="fa-suggestion-icon-wrap" style="color: #39ff14">
+                                <span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">alt_route</span>
+                            </div>
+                            <div class="fa-suggestion-content">
+                                <div class="fa-suggestion-title-row">
+                                    <span class="fa-suggestion-title" style="color: #39ff14">Transfer Destination</span>
+                                </div>
+                                <p class="fa-suggestion-tagline">Predict a star footballer's previous clubs step-by-step in reverse chronological order.</p>
+                            </div>
+                        </a>
+                        <a href="top_scorers.html" class="fa-suggestion-card" data-game-id="top_scorers">
+                            <div class="fa-suggestion-icon-wrap" style="color: #f59e0b">
+                                <span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">sports_soccer</span>
+                            </div>
+                            <div class="fa-suggestion-content">
+                                <div class="fa-suggestion-title-row">
+                                    <span class="fa-suggestion-title" style="color: #f59e0b">Top Scorers</span>
+                                </div>
+                                <p class="fa-suggestion-tagline">Name the top 10 goalscorers across Europe's top five domestic leagues, UEFA competitions, and post-2012 club-era tables (2012/13 to 2025/26).</p>
+                            </div>
+                        </a>
+                        <a href="club_connect.html" class="fa-suggestion-card" data-game-id="club_connect">
+                            <div class="fa-suggestion-icon-wrap" style="color: #e879f9">
+                                <span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">hub</span>
+                            </div>
+                            <div class="fa-suggestion-content">
+                                <div class="fa-suggestion-title-row">
+                                    <span class="fa-suggestion-title" style="color: #e879f9">Club Connect</span>
+                                </div>
+                                <p class="fa-suggestion-tagline">Identify the single mystery club that signed all 5 revealed footballers.</p>
+                            </div>
+                        </a>
+                        <a href="player_chain.html" class="fa-suggestion-card" data-game-id="player_chain">
+                            <div class="fa-suggestion-icon-wrap" style="color: #38bdf8">
+                                <span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">link</span>
+                            </div>
+                            <div class="fa-suggestion-content">
+                                <div class="fa-suggestion-title-row">
+                                    <span class="fa-suggestion-title" style="color: #38bdf8">Player Chain</span>
+                                </div>
+                                <p class="fa-suggestion-tagline">Deduce the Mystery Player of the Day by naming footballers across an expanding chain of career clubs.</p>
+                            </div>
+                        </a>
+                        <a href="played_with.html" class="fa-suggestion-card" data-game-id="played_with">
+                            <div class="fa-suggestion-icon-wrap" style="color: #f97316">
+                                <span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">group</span>
+                            </div>
+                            <div class="fa-suggestion-content">
+                                <div class="fa-suggestion-title-row">
+                                    <span class="fa-suggestion-title" style="color: #f97316">Played With</span>
+                                </div>
+                                <p class="fa-suggestion-tagline">Deduce the mystery footballer from 5 teammates revealed from 20th to #1 most appearances shared.</p>
+                            </div>
+                        </a>
+                        <a href="passport_fc.html" class="fa-suggestion-card" data-game-id="passport_fc">
+                            <div class="fa-suggestion-icon-wrap" style="color: #10b981">
+                                <span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">public</span>
+                            </div>
+                            <div class="fa-suggestion-content">
+                                <div class="fa-suggestion-title-row">
+                                    <span class="fa-suggestion-title" style="color: #10b981">Passport FC</span>
+                                </div>
+                                <p class="fa-suggestion-tagline">Collect 4 progressive nationality stamps for today's anchor club, from common nations to rare 1-player unicorns.</p>
+                            </div>
+                        </a>
+                        <a href="this_and_that.html" class="fa-suggestion-card" data-game-id="this_and_that">
+                            <div class="fa-suggestion-icon-wrap" style="color: #c084fc">
+                                <span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">join_inner</span>
+                            </div>
+                            <div class="fa-suggestion-content">
+                                <div class="fa-suggestion-title-row">
+                                    <span class="fa-suggestion-title" style="color: #c084fc">This &amp; That</span>
+                                </div>
+                                <p class="fa-suggestion-tagline">Name all footballers who satisfy two overlapping career criteria simultaneously.</p>
+                            </div>
+                        </a>
+                        <a href="anyone_but.html" class="fa-suggestion-card" data-game-id="anyone_but">
+                            <div class="fa-suggestion-icon-wrap" style="color: #ff0055">
+                                <span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">person_off</span>
+                            </div>
+                            <div class="fa-suggestion-content">
+                                <div class="fa-suggestion-title-row">
+                                    <span class="fa-suggestion-title" style="color: #ff0055">Anyone But</span>
+                                </div>
+                                <p class="fa-suggestion-tagline">Inverse football trivia: fill 3 criteria tables while avoiding today's excluded superstar.</p>
+                            </div>
+                        </a>
+                        <a href="linem_up.html" class="fa-suggestion-card" data-game-id="linem_up">
+                            <div class="fa-suggestion-icon-wrap" style="color: #a3e635">
+                                <span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">scoreboard</span>
+                            </div>
+                            <div class="fa-suggestion-content">
+                                <div class="fa-suggestion-title-row">
+                                    <span class="fa-suggestion-title" style="color: #a3e635">Lin'em Up</span>
+                                </div>
+                                <p class="fa-suggestion-tagline">Deduce the 6 missing starters (3 per team) from iconic historic football match lineups.</p>
+                            </div>
+                        </a>
+                    </div>
+                    <div class="fa-suggestions-back">
+                        <a href="../index.html">← Back to Playmaker</a>
+                    </div>
+                </section>
+            <!-- GEO:SUGGESTIONS_END -->
+            </div>
+        </section>
+    </main>
+
+    <!-- How To Play Modal -->
+    <div id="how-to-play-modal" role="dialog" aria-modal="true" aria-labelledby="how-to-play-title"
+        class="fixed inset-0 bg-black/85 backdrop-blur-md flex items-center justify-center p-4 z-50 hidden">
+        <div
+            class="bg-surface border border-accent/30 w-full max-w-md rounded-3xl p-6 space-y-5 shadow-2xl relative text-left">
+            <button id="close-how-to-play-btn"
+                class="absolute top-4 right-4 text-on-surface-variant hover:text-white transition-colors bg-white/5 hover:bg-white/10 rounded-full p-1.5 cursor-pointer"
+                aria-label="Close how to play modal">
+                <span class="material-symbols-outlined text-xl block" aria-hidden="true">close</span>
+            </button>
+            <div class="flex items-center gap-2 text-accent">
+                <span class="material-symbols-outlined text-2xl" aria-hidden="true">help_outline</span>
+                <h3 id="how-to-play-title" class="font-headline text-2xl uppercase tracking-wide text-white">HOW TO PLAY</h3>
+            </div>
+            <div class="space-y-3 font-body text-sm text-on-surface-variant leading-relaxed">
+                <p><strong class="text-white font-title">1. Today's Star:</strong> Each daily puzzle features one star footballer and 10 of their career teammates.</p>
+                <p><strong class="text-white font-title">2. 10 Progressive Rounds:</strong> Teammates are ordered from highest peak market value (Round 1, easiest) to lowest (Round 10, hardest).</p>
+                <p><strong class="text-white font-title">3. Name or Skip:</strong> Type the teammate's name using autocomplete (or exact name) to score, or skip to move to the next round.</p>
+                <p><strong class="text-white font-title">4. Shared Club Hints:</strong> Tap <em>Hint: Shared Clubs</em> to see which club(s) they played together at, plus matches played together.</p>
+            </div>
+            <button id="close-how-to-play-btn2"
+                class="w-full py-3 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all cursor-pointer">
+                GOT IT
+            </button>
+        </div>
+    </div>
+
+    <!-- End Game Result Modal -->
+    <div id="result-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"
+        class="fixed inset-0 bg-black/90 backdrop-blur-md flex flex-col items-center justify-start sm:justify-center p-3 sm:p-6 py-6 z-50 overflow-y-auto hidden">
+        <div
+            class="fa-modal-card bg-surface border border-accent/20 w-full max-w-md rounded-3xl p-5 sm:p-7 text-center space-y-4 shadow-2xl relative max-h-[88vh] overflow-y-auto my-auto">
+            <button id="modal-close-btn"
+                class="sticky top-0 float-right -mr-1 -mt-1 text-on-surface-variant hover:text-white transition-colors bg-black/40 hover:bg-black/80 rounded-full p-1.5 z-30 backdrop-blur-sm cursor-pointer"
+                aria-label="Close modal">
+                <span class="material-symbols-outlined text-xl block" aria-hidden="true">close</span>
+            </button>
+
+            <span id="modal-icon" class="material-symbols-outlined text-5xl sm:text-6xl text-accent" aria-hidden="true">emoji_events</span>
+
+            <div class="space-y-1">
+                <h3 id="modal-title"
+                    class="font-headline text-3xl sm:text-4xl text-accent uppercase italic tracking-wide">COMPLETED</h3>
+                <p id="modal-message" class="text-on-surface-variant text-xs sm:text-sm"></p>
+            </div>
+
+            <!-- Stats Grid -->
+            <div class="bg-black/30 border border-white/5 rounded-2xl p-3 sm:p-4 flex justify-around">
+                <div>
+                    <span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">Score</span>
+                    <span id="modal-score" class="font-headline text-2xl sm:text-3xl text-accent">0/10</span>
+                </div>
+                <div>
+                    <span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">Streak</span>
+                    <span id="modal-streak" class="font-headline text-2xl sm:text-3xl text-white">0</span>
+                </div>
+                <div>
+                    <span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">Best</span>
+                    <span id="modal-best" class="font-headline text-2xl sm:text-3xl text-on-surface-variant">0</span>
+                </div>
+            </div>
+
+            <!-- Per-Round Breakdown -->
+            <div class="text-left space-y-2">
+                <div id="modal-breakdown-heading" class="text-[10px] font-mono uppercase tracking-widest text-on-surface-variant font-bold">
+                    ROUND BREAKDOWN
+                </div>
+                <div id="modal-breakdown-list" class="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+                    <!-- Rendered dynamically -->
+                </div>
+            </div>
+
+            <!-- Back in Time -->
+            <div id="bit-wrapper" class="hidden space-y-2">
+                <p class="text-xs uppercase font-mono tracking-widest text-on-surface-variant">Play Past Puzzles</p>
+                <div id="back-in-time-container" class="flex flex-wrap gap-2 justify-center"></div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex gap-3 pt-1">
+                <button id="modal-share-btn"
+                    class="flex-1 py-3 bg-accent text-black font-headline text-base sm:text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer">
+                    <span class="material-symbols-outlined text-md" aria-hidden="true">share</span> SHARE
+                </button>
+                <button id="modal-close-btn2"
+                    class="flex-1 py-3 bg-surface-container-high border border-white/10 text-white font-headline text-base sm:text-lg uppercase italic rounded-xl hover:bg-surface-container-highest transition-all cursor-pointer">
+                    CLOSE
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="mt-20 text-center text-xs text-on-surface-variant/40 pb-12 font-mono space-y-4">
+        <div class="flex items-center justify-center gap-6 text-on-surface-variant">
+            <a href="https://www.instagram.com/playmaker.best1" target="_blank" rel="noopener noreferrer"
+                class="hover:text-accent transition-colors flex items-center gap-1.5" aria-label="Playmaker on Instagram">
+                <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24">
+                    <path
+                        d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z" />
+                </svg>
+            </a>
+            <a href="https://www.tiktok.com/@playmaker.best" target="_blank" rel="noopener noreferrer"
+                class="hover:text-accent transition-colors flex items-center gap-1.5" aria-label="Playmaker on TikTok">
+                <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24">
+                    <path
+                        d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-5.2 1.74 2.89 2.89 0 0 1 2.31-4.64c.298-.002.595.042.88.13V9.4a6.33 6.33 0 0 0-1-.08A6.34 6.34 0 0 0 3 15.66a6.34 6.34 0 0 0 10.82 4.49 6.27 6.27 0 0 0 1.87-4.49V8.69a8.18 8.18 0 0 0 4.9 1.6V6.84a4.85 4.85 0 0 1-1-.15z" />
+                </svg>
+            </a>
+            <a href="https://www.youtube.com/@best.playmaker" target="_blank" rel="noopener noreferrer"
+                class="hover:text-accent transition-colors flex items-center gap-1.5" aria-label="Playmaker on YouTube">
+                <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24">
+                    <path
+                        d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
+                </svg>
+            </a>
+        </div>
+        <div>PLAYMAKER &copy; 2026. ALL RIGHTS RESERVED.</div>
+        <div class="fa-footer-links">
+            <a href="../privacy.html" class="hover:underline hover:text-accent transition-colors">Privacy Policy</a>
+            <span aria-hidden="true">·</span>
+            <a href="../terms.html" class="hover:underline hover:text-accent transition-colors">Terms &amp; Conditions</a>
+            <span aria-hidden="true">·</span>
+            <a href="javascript:void(0)" data-action="open-cookie-settings" class="hover:underline hover:text-accent transition-colors">Cookie Preferences</a>
+            <span aria-hidden="true">·</span>
+            <a href="../index.html" class="hover:underline hover:text-accent transition-colors">All Games</a>
+        </div>
+        <!-- GEO:GAME_FOOTER_LINKS_START -->
+        <div class="fa-footer-links mt-2">
+            <a href="top_transfers.html" class="hover:underline hover:text-accent transition-colors">Top Transfers</a>
+            <span aria-hidden="true">·</span>
+            <a href="transfer_destination.html" class="hover:underline hover:text-accent transition-colors">Transfer Destination</a>
+            <span aria-hidden="true">·</span>
+            <a href="top_scorers.html" class="hover:underline hover:text-accent transition-colors">Top Scorers</a>
+            <span aria-hidden="true">·</span>
+            <a href="club_connect.html" class="hover:underline hover:text-accent transition-colors">Club Connect</a>
+            <span aria-hidden="true">·</span>
+            <a href="player_chain.html" class="hover:underline hover:text-accent transition-colors">Player Chain</a>
+            <span aria-hidden="true">·</span>
+            <a href="played_with.html" class="hover:underline hover:text-accent transition-colors">Played With</a>
+            <span aria-hidden="true">·</span>
+            <a href="passport_fc.html" class="hover:underline hover:text-accent transition-colors">Passport FC</a>
+            <span aria-hidden="true">·</span>
+            <a href="this_and_that.html" class="hover:underline hover:text-accent transition-colors">This &amp; That</a>
+            <span aria-hidden="true">·</span>
+            <a href="anyone_but.html" class="hover:underline hover:text-accent transition-colors">Anyone But</a>
+            <span aria-hidden="true">·</span>
+            <a href="linem_up.html" class="hover:underline hover:text-accent transition-colors">Lin'em Up</a>
+        </div>
+        <!-- GEO:GAME_FOOTER_LINKS_END -->
+    </footer>
+
+    <!-- Shared component libraries -->
+    <script src="../games/footy-i18n.js?v=13"></script>
+    <script src="../games/footy-ui.js?v=13"></script>
+
+    
+    <script id="daily-game-data">
+        const TEAMMATES_DATA = {"game_day": 1, "main_player": {"player_id": 502670, "name": "Khvicha Kvaratskhelia", "nationality": "Georgia", "position": "Attack", "peak_value_eur": 140000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/502670-1777411223.jpg?lm=1"}, "teammates": [{"player_id": 487469, "name": "Vitinha", "nationality": "Portugal", "position": "Midfield", "peak_value_eur": 140000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/487469-1749415169.jpg?lm=1", "shared_clubs": ["Paris Saint-Germain"], "matches_together": 72}, {"player_id": 616341, "name": "Nuno Mendes", "nationality": "Portugal", "position": "Defender", "peak_value_eur": 80000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/616341-1749417164.jpg?lm=1", "shared_clubs": ["Paris Saint-Germain"], "matches_together": 61}, {"player_id": 350219, "name": "Fabián Ruiz", "nationality": "Spain", "position": "Midfield", "peak_value_eur": 60000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/350219-1718958379.jpg?lm=1", "shared_clubs": ["Paris Saint-Germain"], "matches_together": 53}, {"player_id": 316889, "name": "Hirving Lozano", "nationality": "Mexico", "position": "Attack", "peak_value_eur": 45000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/316889-1771754525.jpg?lm=1", "shared_clubs": ["Napoli"], "matches_together": 36}, {"player_id": 405885, "name": "Giacomo Raspadori", "nationality": "Italy", "position": "Attack", "peak_value_eur": 35000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/405885-1708552564.jpg?lm=1", "shared_clubs": ["Napoli"], "matches_together": 84}, {"player_id": 513245, "name": "Jesper Lindstrøm", "nationality": "Denmark", "position": "Attack", "peak_value_eur": 28000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/513245-1663065433.jpg?lm=1", "shared_clubs": ["Napoli"], "matches_together": 26}, {"player_id": 376514, "name": "Mathías Olivera", "nationality": "Uruguay", "position": "Defender", "peak_value_eur": 20000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/376514-1681910576.jpg?lm=1", "shared_clubs": ["Napoli"], "matches_together": 81}, {"player_id": 82070, "name": "Diego Demme", "nationality": "Germany", "position": "Midfield", "peak_value_eur": 17000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/82070-1720778481.jpg?lm=1", "shared_clubs": ["Napoli"], "matches_together": 8}, {"player_id": 59187, "name": "Oleg Shatov", "nationality": "Russia", "position": "Midfield", "peak_value_eur": 14000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/59187-1600613194.png?lm=1", "shared_clubs": ["Rubin Kazan"], "matches_together": 16}, {"player_id": 662261, "name": "Rafa Marín", "nationality": "Spain", "position": "Defender", "peak_value_eur": 12000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/662261-1725529332.jpg?lm=1", "shared_clubs": ["Napoli"], "matches_together": 1}]};
+        const GAME_NOTE = "Player portraits and co-appearances sourced from Transfermarkt records.";
+        const PUZZLE_NUMBER    = 1;
+        const PUZZLE_ID        = 1;
+        const IS_BACK_IN_TIME  = false;
+        const MAX_BACK_DAYS    = 7;
+        const DAY_OFFSET       = 0;
+    </script>
+    
+<!-- Micro-interaction Script -->
+    <script id="daily-game-data">
+        
+        
+        
+        
+        
+        
+    </script>
+
+    <!-- Game Engine Logic -->
+    <script>
+        const GAME_ID = 'teammates';
+        const ACCENT_HEX = '#38bdf8';
+        const TOTAL_ROUNDS = 10;
+
+        const puzzleNum = (typeof PUZZLE_NUMBER !== 'undefined') ? PUZZLE_NUMBER : 1;
+        const isBackInTime = (typeof IS_BACK_IN_TIME !== 'undefined') ? IS_BACK_IN_TIME : false;
+        const maxBackDays = (typeof MAX_BACK_DAYS !== 'undefined') ? MAX_BACK_DAYS : 7;
+        const gameNote = (typeof GAME_NOTE !== 'undefined') ? GAME_NOTE : '';
+
+        function tr(key, params, fallback) {
+            if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function') {
+                const val = FootyI18n.t(key, params);
+                if (val && val !== key) return val;
+            }
+            let out = fallback || key;
+            if (params && typeof params === 'object') {
+                Object.keys(params).forEach(k => {
+                    out = out.replace(new RegExp('\\{' + k + '\\}', 'g'), String(params[k]));
+                });
+            }
+            return out;
+        }
+
+        function isSpanish() {
+            return (typeof FootyI18n !== 'undefined' && FootyI18n.getLang && FootyI18n.getLang() === 'es') ||
+                (typeof document !== 'undefined' && document.documentElement.lang === 'es') ||
+                (typeof location !== 'undefined' && location.pathname.includes('/es/'));
+        }
+
+        function formatPeakMillions(val) {
+            const num = Number(val || 0);
+            if (!num || isNaN(num)) return '0';
+            return String(Math.round(num / 1000000));
+        }
+
+        function parseSharedClubs(raw) {
+            if (Array.isArray(raw)) return raw.filter(Boolean).map(String);
+            if (typeof raw === 'string' && raw.trim()) {
+                try {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed)) return parsed.filter(Boolean).map(String);
+                } catch (_) {}
+                return raw.split(/[|,;]/).map(s => s.trim()).filter(Boolean);
+            }
+            return [];
+        }
+
+        function normalizeGameData(raw) {
+            if (!raw) return null;
+            const mp = raw.main_player || {};
+            const mainPlayer = {
+                player_id: mp.player_id || raw.player_id || null,
+                name: mp.name || raw.main_player_name || raw.name || 'Mystery Star',
+                nationality: mp.nationality || raw.nationality || '',
+                position: mp.position || raw.position || '',
+                peak_value_eur: Number(mp.peak_value_eur || mp.peak_value || raw.peak_value_eur || raw.peak_value || 0),
+                image_url: mp.image_url || raw.image_url || ''
+            };
+            const list = Array.isArray(raw.teammates) ? raw.teammates : (Array.isArray(raw.rounds) ? raw.rounds : []);
+            const teammates = list.slice(0, TOTAL_ROUNDS).map((t, idx) => ({
+                round: Number(t.round || (idx + 1)),
+                player_id: t.player_id || null,
+                name: t.name || t.teammate_name || '',
+                nationality: t.nationality || t.teammate_nationality || '',
+                position: t.position || t.teammate_position || '',
+                peak_value_eur: Number(t.peak_value_eur || t.peak_value || 0),
+                image_url: t.image_url || '',
+                shared_clubs: parseSharedClubs(t.shared_clubs),
+                matches_together: Number(t.matches_together || t.appearances_together || 0)
+            }));
+            return { main_player: mainPlayer, teammates };
+        }
+
+        const activeGameData = normalizeGameData((typeof TEAMMATES_DATA !== 'undefined') ? TEAMMATES_DATA : null);
+
+        // Deduplicate and pre-index local player pool (full catalog loads lazily via FootyCatalog)
+        const rawPlayers = (typeof ALL_PLAYERS !== 'undefined') ? ALL_PLAYERS : [];
+        const playerMap = new Map();
+        for (let i = 0; i < rawPlayers.length; i++) {
+            const p = rawPlayers[i];
+            if (!p) continue;
+            const pName = p.Name || p.name;
+            if (!pName) continue;
+            const norm = FootyUI.normalizeStr(pName);
+            if (!playerMap.has(norm)) {
+                playerMap.set(norm, {
+                    Name: pName,
+                    Nationality: p.Nationality || p.country || '',
+                    Position: p.Position || p.position || '',
+                    MarketValue: Number(p.MarketValue || p.market_value || 0) || 0
+                });
+            }
+        }
+        const allPlayersList = Array.from(playerMap.values());
+
+        // Session State
+        let currentRoundIdx = 0; // 0 .. 9
+        let roundResults = [];   // [{ round, name, peak_value_eur, shared_clubs, status: 'guessed'|'skipped', hintUsed }]
+        let currentRoundHintRevealed = false;
+        let currentRoundWrongGuesses = [];
+        let gameOver = false;
+
+        // FootyUI Controller Instances
+        let dropdown, modal, storage;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            FootyUI.initAccentColor(ACCENT_HEX);
+            storage = new FootyUI.FootyStorage(GAME_ID);
+
+            dropdown = new FootyUI.FootyDropdown({
+                catalogType: 'players',
+                inputId: 'guess-input',
+                listId: 'autocomplete-list',
+                data: allPlayersList,
+                maxResults: 25,
+                labelFn: p => p.Name,
+                badgeFn: p => {
+                    if (!p || (p.Name && /\(all\)$/i.test(p.Name))) return '';
+                    return `${p.Nationality || ''}${p.Position ? ' · ' + p.Position : ''}`;
+                }
+            });
+
+            modal = new FootyUI.FootyModal({
+                modalId: 'result-modal',
+                iconId: 'modal-icon',
+                titleId: 'modal-title',
+                messageId: 'modal-message',
+                scoreId: 'modal-score',
+                streakId: 'modal-streak',
+                backInTimeContainerId: 'back-in-time-container'
+            });
+
+            setupEvents();
+            initUI();
+            checkAlreadyPlayed();
+            if (!gameOver && !isBackInTime) {
+                restoreInProgressState();
+            }
+            renderState();
+        });
+
+        function setupEvents() {
+            document.getElementById('submit-btn').addEventListener('click', submitGuess);
+            document.getElementById('skip-btn').addEventListener('click', skipRound);
+            document.getElementById('hint-btn').addEventListener('click', revealHint);
+
+            document.getElementById('guess-input').addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    const list = document.getElementById('autocomplete-list');
+                    if (list && !list.classList.contains('hidden') && dropdown) {
+                        dropdown.selectHighlightedOrTop();
+                    }
+                    submitGuess();
+                }
+            });
+
+            // How To Play Modal
+            const htpModal = document.getElementById('how-to-play-modal');
+            document.getElementById('how-to-play-btn').addEventListener('click', () => {
+                htpModal.classList.remove('hidden');
+            });
+            document.getElementById('close-how-to-play-btn').addEventListener('click', () => {
+                htpModal.classList.add('hidden');
+            });
+            document.getElementById('close-how-to-play-btn2').addEventListener('click', () => {
+                htpModal.classList.add('hidden');
+            });
+            htpModal.addEventListener('click', (e) => {
+                if (e.target === htpModal) htpModal.classList.add('hidden');
+            });
+
+            // Result Modal Buttons & Share
+            document.getElementById('modal-close-btn').addEventListener('click', () => modal.hide());
+            document.getElementById('modal-close-btn2').addEventListener('click', () => modal.hide());
+            document.getElementById('modal-share-btn').addEventListener('click', triggerShare);
+            document.getElementById('inline-share-btn').addEventListener('click', triggerShare);
+            document.getElementById('inline-modal-btn').addEventListener('click', () => showEndModal(true));
+        }
+
+        function initUI() {
+            document.getElementById('puzzle-badge').textContent = `${tr('puzzle', null, 'PUZZLE')} #${puzzleNum}`;
+
+            const titleEl = document.getElementById('game-title-heading');
+            if (titleEl) titleEl.textContent = tr('teammates_title', null, 'TEAMMATES');
+            const subEl = document.getElementById('game-subtitle-heading');
+            if (subEl) subEl.textContent = tr('teammates_subtitle', null, "Name 10 Teammates of Today's Star");
+            const promptEl = document.getElementById('who-is-prompt');
+            if (promptEl) promptEl.textContent = tr('teammates_who_is', null, 'Who is this teammate?');
+            const hintLabel = document.getElementById('hint-btn-label');
+            if (hintLabel) hintLabel.textContent = tr('teammates_hint_btn', null, 'Hint: Shared Clubs');
+            const clubsTitle = document.getElementById('hint-shared-clubs-title');
+            if (clubsTitle) clubsTitle.textContent = tr('teammates_shared_clubs', null, 'Shared Club(s)');
+            const submitBtn = document.getElementById('submit-btn');
+            if (submitBtn) submitBtn.textContent = tr('teammates_name_btn', null, 'SUBMIT');
+            const skipLabel = document.getElementById('skip-btn-label');
+            if (skipLabel) skipLabel.textContent = tr('teammates_skip_btn', null, 'SKIP');
+
+            if (gameNote) {
+                document.getElementById('game-note-text').textContent = gameNote;
+                document.getElementById('game-note-bar').classList.remove('hidden');
+            }
+
+            // Back-in-time Prev/Next navigation
+            let currentOffset = 0;
+            const match = window.location.pathname.match(/_d(\d+)\.html$/);
+            if (match) currentOffset = parseInt(match[1], 10);
+
+            const backBtn = document.getElementById('nav-back-btn');
+            const frontBtn = document.getElementById('nav-front-btn');
+
+            if (currentOffset + 1 <= maxBackDays && puzzleNum > 1) {
+                backBtn.href = `${GAME_ID}_d${currentOffset + 1}.html`;
+                backBtn.classList.remove('hidden');
+            } else {
+                backBtn.classList.add('hidden');
+                backBtn.removeAttribute('href');
+            }
+
+            if (currentOffset > 1) {
+                frontBtn.href = `${GAME_ID}_d${currentOffset - 1}.html`;
+            } else if (currentOffset === 1) {
+                frontBtn.href = `${GAME_ID}.html`;
+            } else {
+                frontBtn.classList.add('opacity-30', 'pointer-events-none');
+                frontBtn.removeAttribute('href');
+            }
+
+            // Render Main Player header
+            if (activeGameData && activeGameData.main_player) {
+                const mp = activeGameData.main_player;
+                document.getElementById('main-player-name').textContent = mp.name;
+                const natVal = (typeof FootyI18n !== 'undefined' && FootyI18n.translateNationality)
+                    ? FootyI18n.translateNationality(mp.nationality) : mp.nationality;
+                const posVal = (typeof FootyI18n !== 'undefined' && FootyI18n.translatePosition)
+                    ? FootyI18n.translatePosition(mp.position) : mp.position;
+                document.getElementById('main-player-meta').textContent = [natVal, posVal].filter(Boolean).join(' · ');
+                document.getElementById('main-player-peak-badge').textContent = tr('teammates_peak_value', { val: formatPeakMillions(mp.peak_value_eur) }, `Peak: €${formatPeakMillions(mp.peak_value_eur)}M`);
+
+                setPortraitWithFallback('main-player-img', 'main-player-img-fallback', mp.image_url, mp.name);
+            }
+
+            FootyUI.initLanguageSwitcher();
+            FootyUI.initGameSuggestions();
+        }
+
+        function setPortraitWithFallback(imgId, fallbackId, url, altText) {
+            const imgEl = document.getElementById(imgId);
+            const fbEl = document.getElementById(fallbackId);
+            if (!imgEl || !fbEl) return;
+
+            imgEl.alt = altText || 'Player portrait';
+            if (!url || /default\.jpg$/i.test(url)) {
+                imgEl.classList.add('hidden');
+                imgEl.removeAttribute('src');
+                fbEl.classList.remove('hidden');
+                return;
+            }
+
+            fbEl.classList.add('hidden');
+            imgEl.classList.remove('hidden');
+            imgEl.onerror = function () {
+                this.onerror = null;
+                this.classList.add('hidden');
+                fbEl.classList.remove('hidden');
+            };
+            imgEl.src = url;
+        }
+
+        function renderProgressBar() {
+            const bar = document.getElementById('round-progress-bar');
+            if (!bar) return;
+            const total = activeGameData ? activeGameData.teammates.length : TOTAL_ROUNDS;
+            bar.innerHTML = '';
+
+            for (let i = 0; i < total; i++) {
+                const seg = document.createElement('div');
+                const res = roundResults[i];
+                let cls = 'h-2.5 rounded-full transition-all ';
+                if (res && res.status === 'guessed') {
+                    cls += 'bg-correct shadow-[0_0_8px_rgba(34,197,94,0.5)]';
+                } else if (res && res.status === 'skipped') {
+                    cls += 'bg-error/70';
+                } else if (!gameOver && i === currentRoundIdx) {
+                    cls += 'bg-accent animate-pulse shadow-[0_0_8px_rgba(56,189,248,0.6)]';
+                } else {
+                    cls += 'bg-white/10';
+                }
+                seg.className = cls;
+                seg.title = `Round ${i + 1}`;
+                bar.appendChild(seg);
+            }
+
+            const score = roundResults.filter(r => r.status === 'guessed').length;
+            const displayRound = gameOver ? total : Math.min(currentRoundIdx + 1, total);
+            document.getElementById('current-round-num').textContent = displayRound;
+            document.getElementById('current-score-num').textContent = score;
+            bar.setAttribute('aria-valuenow', String(displayRound));
+        }
+
+        function renderState() {
+            renderProgressBar();
+            if (!activeGameData || !activeGameData.teammates.length) return;
+
+            const total = activeGameData.teammates.length;
+            const activeCard = document.getElementById('active-round-card');
+            const summaryCard = document.getElementById('inline-summary-card');
+
+            if (gameOver || currentRoundIdx >= total) {
+                activeCard.classList.add('hidden');
+                summaryCard.classList.remove('hidden');
+                renderInlineSummary();
+                return;
+            }
+
+            activeCard.classList.remove('hidden');
+            summaryCard.classList.add('hidden');
+
+            const teammate = activeGameData.teammates[currentRoundIdx];
+            const roundNumber = currentRoundIdx + 1;
+            document.getElementById('round-tier-badge').textContent = tr('teammates_round_of', { round: roundNumber }, `Round ${roundNumber}/${total}`);
+            document.getElementById('teammate-peak-badge').textContent = tr('teammates_peak_value', { val: formatPeakMillions(teammate.peak_value_eur) }, `Peak: €${formatPeakMillions(teammate.peak_value_eur)}M`);
+
+            setPortraitWithFallback('teammate-img', 'teammate-img-fallback', teammate.image_url, `Teammate #${roundNumber}`);
+
+            // Hint state
+            const hintBtn = document.getElementById('hint-btn');
+            const hintPanel = document.getElementById('hint-panel');
+            if (currentRoundHintRevealed) {
+                hintBtn.classList.add('hidden');
+                hintPanel.classList.remove('hidden');
+                renderHintPanel(teammate);
+            } else {
+                hintBtn.classList.remove('hidden');
+                hintPanel.classList.add('hidden');
+            }
+
+            // Wrong guesses for current round
+            renderRoundWrongGuesses();
+            document.getElementById('error-message').classList.add('hidden');
+        }
+
+        function renderHintPanel(teammate) {
+            const clubsContainer = document.getElementById('hint-clubs-list');
+            clubsContainer.innerHTML = '';
+            const clubs = teammate.shared_clubs && teammate.shared_clubs.length ? teammate.shared_clubs : ['—'];
+            clubs.forEach(club => {
+                const pill = document.createElement('span');
+                pill.className = 'px-3 py-1 rounded-lg bg-accent/15 border border-accent/35 text-accent font-mono text-xs font-bold';
+                pill.textContent = club;
+                clubsContainer.appendChild(pill);
+            });
+
+            const metaParts = [];
+            if (teammate.matches_together > 0) {
+                metaParts.push(tr('teammates_matches_together', { count: teammate.matches_together }, `${teammate.matches_together} matches together`));
+            }
+            if (teammate.position) {
+                const posVal = (typeof FootyI18n !== 'undefined' && FootyI18n.translatePosition)
+                    ? FootyI18n.translatePosition(teammate.position) : teammate.position;
+                metaParts.push(posVal);
+            }
+            document.getElementById('hint-extra-meta').textContent = metaParts.join(' · ');
+        }
+
+        function revealHint() {
+            if (gameOver || !activeGameData) return;
+            const teammate = activeGameData.teammates[currentRoundIdx];
+            if (!teammate) return;
+            currentRoundHintRevealed = true;
+            renderState();
+            saveCurrentProgress();
+            FootyUI.trackHint({
+                hintType: 'shared_clubs',
+                step: currentRoundIdx + 1,
+                target: teammate.name
+            });
+            FootyUI.toast(tr('toast_hint_revealed', null, 'Hint revealed! 💡'), 'info');
+        }
+
+        function renderRoundWrongGuesses() {
+            const container = document.getElementById('round-wrong-guesses');
+            container.innerHTML = '';
+            if (!currentRoundWrongGuesses.length) {
+                container.classList.add('hidden');
+                return;
+            }
+            container.classList.remove('hidden');
+            currentRoundWrongGuesses.forEach(name => {
+                const chip = document.createElement('span');
+                chip.className = 'px-2.5 py-1 rounded-lg bg-error/15 border border-error/30 text-error font-mono text-xs';
+                chip.textContent = name;
+                container.appendChild(chip);
+            });
+        }
+
+        async function submitGuess() {
+            if (gameOver || !activeGameData) return;
+            const teammate = activeGameData.teammates[currentRoundIdx];
+            if (!teammate) return;
+
+            const input = document.getElementById('guess-input');
+            const rawVal = input.value.trim();
+            if (!rawVal) return;
+
+            const normVal = FootyUI.normalizeStr(rawVal);
+            let candidateName = null;
+
+            // Accept exact teammate name directly even if not in catalog
+            if (FootyUI.isPlayerMatch(rawVal, teammate.name)) {
+                candidateName = teammate.name;
+            } else {
+                const selected = dropdown && typeof dropdown.getSelected === 'function' ? dropdown.getSelected() : null;
+                const matchedPlayer = selected
+                    || allPlayersList.find(p => FootyUI.normalizeStr(p.Name) === normVal)
+                    || (dropdown && typeof dropdown.resolveMatch === 'function' ? await dropdown.resolveMatch(rawVal) : null)
+                    || (dropdown && typeof dropdown.getTopMatch === 'function' ? dropdown.getTopMatch(rawVal) : null);
+
+                if (matchedPlayer) {
+                    candidateName = matchedPlayer.Name;
+                }
+            }
+
+            if (!candidateName) {
+                const isFetchErr = Boolean(dropdown && typeof dropdown.hasFetchError === 'function' && dropdown.hasFetchError());
+                if (isFetchErr) {
+                    const errMsg = (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function')
+                        ? FootyI18n.t('catalog_submit_error_players')
+                        : 'Could not verify player — connection issue. Check your connection and try again.';
+                    showError(errMsg);
+                } else {
+                    showError(tr('toast_invalid_selection', null, 'Please select a player from the dropdown or type the exact name.'));
+                }
+                return;
+            }
+
+            input.value = '';
+            document.getElementById('autocomplete-list')?.classList.add('hidden');
+            if (dropdown && typeof dropdown.clearSelection === 'function') {
+                dropdown.clearSelection();
+            }
+
+            if (FootyUI.isPlayerMatch(candidateName, teammate.name)) {
+                // Correct!
+                roundResults.push({
+                    round: currentRoundIdx + 1,
+                    name: teammate.name,
+                    peak_value_eur: teammate.peak_value_eur,
+                    shared_clubs: teammate.shared_clubs,
+                    status: 'guessed',
+                    hintUsed: currentRoundHintRevealed
+                });
+
+                FootyUI.trackGuess({
+                    guess: candidateName,
+                    isCorrect: true,
+                    step: currentRoundIdx + 1,
+                    target: teammate.name,
+                    score: roundResults.filter(r => r.status === 'guessed').length,
+                    maxScore: activeGameData.teammates.length
+                });
+
+                FootyUI.toast(tr('teammates_correct_toast', { name: teammate.name }, `Correct! It is ${teammate.name} ⚽`), 'success');
+                advanceRound();
+            } else {
+                if (currentRoundWrongGuesses.some(g => FootyUI.isPlayerMatch(g, candidateName))) {
+                    FootyUI.toast(tr('toast_already_guessed', { name: candidateName }, `"${candidateName}" was already guessed!`), 'warning');
+                    return;
+                }
+                currentRoundWrongGuesses.push(candidateName);
+                shakeInput();
+                FootyUI.toast(tr('teammates_wrong_guess', { name: candidateName }, `Not ${candidateName} — try again or use a hint!`), 'error');
+                FootyUI.trackGuess({
+                    guess: candidateName,
+                    isCorrect: false,
+                    step: currentRoundIdx + 1,
+                    target: teammate.name,
+                    score: roundResults.filter(r => r.status === 'guessed').length,
+                    maxScore: activeGameData.teammates.length
+                });
+                saveCurrentProgress();
+                renderRoundWrongGuesses();
+            }
+        }
+
+        function skipRound() {
+            if (gameOver || !activeGameData) return;
+            const teammate = activeGameData.teammates[currentRoundIdx];
+            if (!teammate) return;
+
+            roundResults.push({
+                round: currentRoundIdx + 1,
+                name: teammate.name,
+                peak_value_eur: teammate.peak_value_eur,
+                shared_clubs: teammate.shared_clubs,
+                status: 'skipped',
+                hintUsed: currentRoundHintRevealed
+            });
+
+            FootyUI.trackSkip({
+                step: currentRoundIdx + 1,
+                puzzle: puzzleNum,
+                target: teammate.name
+            });
+
+            FootyUI.toast(tr('teammates_skipped_toast', { name: teammate.name }, `Skipped — it was ${teammate.name}`), 'info');
+            advanceRound();
+        }
+
+        function advanceRound() {
+            currentRoundIdx += 1;
+            currentRoundHintRevealed = false;
+            currentRoundWrongGuesses = [];
+
+            const total = activeGameData ? activeGameData.teammates.length : TOTAL_ROUNDS;
+            if (currentRoundIdx >= total) {
+                endGame();
+            } else {
+                saveCurrentProgress();
+                renderState();
+            }
+        }
+
+        function renderBreakdownInto(containerId) {
+            const container = document.getElementById(containerId);
+            if (!container) return;
+            container.innerHTML = '';
+
+            roundResults.forEach(r => {
+                const isGuessed = r.status === 'guessed';
+                const row = document.createElement('div');
+                row.className = `flex items-center justify-between gap-2 px-3 py-2 rounded-xl border text-xs ${
+                    isGuessed
+                        ? 'bg-correct/10 border-correct/30'
+                        : 'bg-white/[0.03] border-white/10'
+                }`;
+
+                const clubsText = (r.shared_clubs || []).join(', ');
+                const statusLabel = isGuessed
+                    ? tr('teammates_guessed_badge', null, 'Guessed')
+                    : tr('teammates_skipped_badge', null, 'Skipped');
+
+                row.innerHTML = `
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <span class="font-mono font-bold text-on-surface-variant w-5 shrink-0">#${r.round}</span>
+                        <div class="min-w-0">
+                            <div class="font-title font-bold text-white truncate">${r.name}</div>
+                            ${clubsText ? `<div class="text-[10px] font-mono text-on-surface-variant truncate">${clubsText}</div>` : ''}
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <span class="px-2 py-0.5 rounded bg-white/5 border border-white/10 font-mono text-[10px] text-on-surface-variant">€${formatPeakMillions(r.peak_value_eur)}M</span>
+                        <span class="px-2 py-0.5 rounded font-mono text-[10px] font-bold ${isGuessed ? 'bg-correct/20 text-correct' : 'bg-error/20 text-error'}">${isGuessed ? '✅' : '⏭️'} ${statusLabel}</span>
+                    </div>
+                `;
+                container.appendChild(row);
+            });
+        }
+
+        function renderInlineSummary() {
+            const total = activeGameData ? activeGameData.teammates.length : TOTAL_ROUNDS;
+            const score = roundResults.filter(r => r.status === 'guessed').length;
+            document.getElementById('inline-score-display').textContent = `${score}/${total}`;
+            renderBreakdownInto('inline-breakdown-list');
+        }
+
+        function generateEmojiGrid() {
+            const cells = roundResults.map(r => (r.status === 'guessed' ? '🟩' : '⬛'));
+            while (cells.length < TOTAL_ROUNDS) cells.push('⬛');
+            return `${cells.slice(0, 5).join('')}\n${cells.slice(5, 10).join('')}`;
+        }
+
+        function generateShareText() {
+            const total = activeGameData ? activeGameData.teammates.length : TOTAL_ROUNDS;
+            const score = roundResults.filter(r => r.status === 'guessed').length;
+            const mpName = activeGameData ? activeGameData.main_player.name : 'Today\'s Star';
+            const grid = generateEmojiGrid();
+            const es = isSpanish();
+            const title = es ? `COMPAÑEROS #${puzzleNum}` : `TEAMMATES #${puzzleNum}`;
+            const url = es ? 'https://playmaker.best/es/games/teammates.html' : 'https://playmaker.best/games/teammates.html';
+            return `${title} 📸\n${mpName}: ${score}/${total}\n${grid}\n${url}`;
+        }
+
+        function triggerShare() {
+            FootyUI.share({
+                title: `Playmaker Teammates #${puzzleNum}`,
+                text: generateShareText()
+            });
+        }
+
+        function showEndModal(isRestore) {
+            const total = activeGameData ? activeGameData.teammates.length : TOTAL_ROUNDS;
+            const score = roundResults.filter(r => r.status === 'guessed').length;
+            const won = score >= Math.ceil(total / 2);
+            const outcome = score === total ? 'win' : (score > 0 ? 'partial' : 'loss');
+            const mpName = activeGameData ? activeGameData.main_player.name : '';
+
+            const stats = storage.getStats();
+            document.getElementById('modal-best').textContent = stats.bestStreak || 0;
+            const headEl = document.getElementById('modal-breakdown-heading');
+            if (headEl) headEl.textContent = tr('teammates_breakdown_title', null, 'ROUND BREAKDOWN');
+            renderBreakdownInto('modal-breakdown-list');
+
+            const bitLinks = isBackInTime ? [] : FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
+
+            modal.show({
+                won: won,
+                outcome: outcome,
+                score: score,
+                maxScore: total,
+                streak: stats.streak || 0,
+                isRestore: Boolean(isRestore),
+                title: score === total ? tr('outcome_perfect_title', null, 'MASTERMIND!') : (won ? tr('outcome_win_title', null, 'COMPLETED!') : tr('outcome_partial_title', null, 'FINAL WHISTLE')),
+                message: `${mpName} — ${score}/${total}`,
+                backInTimeLinks: bitLinks
+            });
+        }
+
+        function endGame() {
+            gameOver = true;
+            const total = activeGameData ? activeGameData.teammates.length : TOTAL_ROUNDS;
+            const score = roundResults.filter(r => r.status === 'guessed').length;
+            const won = score >= Math.ceil(total / 2);
+            const outcome = score === total ? 'win' : (score > 0 ? 'partial' : 'loss');
+
+            storage.recordResult(puzzleNum, won, score, total, isBackInTime, outcome, { roundResults });
+            renderState();
+            showEndModal(false);
+        }
+
+        function showError(msg) {
+            const errElem = document.getElementById('error-message');
+            errElem.textContent = msg;
+            errElem.classList.remove('hidden');
+            if (typeof FootyUI !== 'undefined' && typeof FootyUI.announce === 'function') {
+                FootyUI.announce(msg, 'assertive');
+            }
+        }
+
+        function shakeInput() {
+            const panel = document.getElementById('active-round-card');
+            panel.classList.add('animate-shake');
+            setTimeout(() => panel.classList.remove('animate-shake'), 400);
+        }
+
+        function saveCurrentProgress() {
+            if (gameOver || isBackInTime) return;
+            storage.saveInProgress(puzzleNum, {
+                currentRoundIdx,
+                roundResults,
+                currentRoundHintRevealed,
+                currentRoundWrongGuesses
+            });
+        }
+
+        function restoreInProgressState() {
+            const inProgress = storage.getInProgress(puzzleNum, isBackInTime);
+            if (!inProgress) return;
+            if (typeof inProgress.currentRoundIdx === 'number') {
+                currentRoundIdx = inProgress.currentRoundIdx;
+            }
+            if (Array.isArray(inProgress.roundResults)) {
+                roundResults = inProgress.roundResults;
+            }
+            currentRoundHintRevealed = Boolean(inProgress.currentRoundHintRevealed);
+            if (Array.isArray(inProgress.currentRoundWrongGuesses)) {
+                currentRoundWrongGuesses = inProgress.currentRoundWrongGuesses;
+            }
+        }
+
+        function checkAlreadyPlayed() {
+            const res = storage.getPuzzleResult(puzzleNum, isBackInTime);
+            if (!res) return;
+            gameOver = true;
+            if (Array.isArray(res.roundResults)) {
+                roundResults = res.roundResults;
+            }
+            currentRoundIdx = activeGameData ? activeGameData.teammates.length : TOTAL_ROUNDS;
+            renderState();
+            showEndModal(true);
+        }
+    </script>
+</body>
+
+</html>

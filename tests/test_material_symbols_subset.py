@@ -252,7 +252,7 @@ class TestMaterialSymbolsSubset(unittest.TestCase):
         es_game_paths = sorted(glob.glob(os.path.join(ROOT_DIR, "es", "games", "*.html")))
 
         self.assertEqual(len(static_paths), 6, "Expected 6 static root HTML files")
-        self.assertEqual(len(template_paths), 10, "Expected 10 game templates")
+        self.assertEqual(len(template_paths), 11, "Expected 11 game templates")
         self.assertGreaterEqual(len(en_game_paths), 61, "Expected compiled EN game HTML files")
         self.assertGreaterEqual(len(es_game_paths), 61, "Expected compiled ES game HTML files")
 

@@ -342,19 +342,27 @@ def render_head_metadata_and_jsonld(html_content, game_id, lang="en", seo_metada
         )
 
         # Render JSON-LD @graph via json.dumps(..., ensure_ascii=False)
+        payload = json.dumps(
+            build_game_jsonld_from_registry(game_id, lang, seo_metadata=registry),
+            indent=2,
+            ensure_ascii=False,
+        )
+        indented_payload = "\n".join(("    " + line if line else "") for line in payload.splitlines())
+        jsonld_script = f'    <script type="application/ld+json">\n{indented_payload}\n    </script>'
         if "<!-- GEO:JSONLD_START -->" in head_html and "<!-- GEO:JSONLD_END -->" in head_html:
-            payload = json.dumps(
-                build_game_jsonld_from_registry(game_id, lang, seo_metadata=registry),
-                indent=2,
-                ensure_ascii=False,
-            )
-            indented_payload = "\n".join(("    " + line if line else "") for line in payload.splitlines())
-            jsonld_script = f'    <script type="application/ld+json">\n{indented_payload}\n    </script>'
             head_html = re.sub(
                 r'(<!-- GEO:JSONLD_START -->)[\s\S]*?(<!-- GEO:JSONLD_END -->)',
                 lambda m: f"{m.group(1)}\n{jsonld_script}\n{m.group(2)}",
                 head_html,
                 count=1,
+            )
+        elif re.search(r'<script\s+type=["\']application/ld\+json["\']\s*>[\s\S]*?</script>', head_html, flags=re.IGNORECASE):
+            head_html = re.sub(
+                r'<script\s+type=["\']application/ld\+json["\']\s*>[\s\S]*?</script>',
+                lambda _m: jsonld_script.lstrip(),
+                head_html,
+                count=1,
+                flags=re.IGNORECASE,
             )
 
     return head_html + rest_html
@@ -1232,6 +1240,7 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
         "this_and_that": ("THIS & THAT", "ESTO Y AQUELLO"),
         "anyone_but": ("ANYONE BUT", "CUALQUIERA MENOS"),
         "linem_up": ("LIN'EM UP", "ONCE INICIAL"),
+        "teammates": ("TEAMMATES", "COMPAÑEROS"),
     }
     if game_id in game_titles:
         en_t, es_t = game_titles[game_id]
@@ -1278,6 +1287,10 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
             "Daily Missing 11 Football &amp; Soccer Lineup Quiz",
             "Quiz Diario de Alineaciones Históricas de Fútbol",
         ),
+        "teammates": (
+            "Daily Football &amp; Soccer Teammate Portrait Quiz",
+            "Quiz Diario de Retratos de Compañeros de Fútbol",
+        ),
     }
     if game_id in game_intent_subtitles:
         en_sub, es_sub = game_intent_subtitles[game_id]
@@ -1320,10 +1333,29 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
             "Name players who satisfy the 3 criteria tables below. You can guess <strong class=\"text-white\">ANYONE</strong> — except today's excluded star!",
             "Nombra futbolistas que cumplan con las 3 tablas de criterios de abajo. ¡Puedes elegir a <strong class=\"text-white\">CUALQUIERA</strong> — excepto a la estrella excluida de hoy!"
         ),
+        "teammates": (
+            "Name 10 Teammates of Today's Star",
+            "Nombra 10 Compañeros de la Estrella de Hoy"
+        ),
     }
     if game_id in game_descriptions:
         en_d, es_d = game_descriptions[game_id]
         es_html = es_html.replace(en_d, es_d)
+
+    if game_id == "teammates":
+        es_html = es_html.replace("What is Teammates?", "¿Qué es Compañeros?")
+        es_html = es_html.replace(
+            "Teammates is a daily 10-round football and soccer portrait challenge by Playmaker. Each day spotlights one elite star from Europe's top five leagues and 10 of their verified career teammates, sorted in descending order of peak market value from Round 1 (easiest) to Round 10 (hardest). Examine each Transfermarkt portrait, type the player's name using fast autocomplete, or skip when stumped. Need a clue? Reveal the shared club or clubs where both footballers appeared together, along with their co-appearance count and playing position. Whether you follow Premier League, LaLiga, Bundesliga, Serie A, or Ligue 1, Teammates tests your memory of iconic dressing rooms and unexpected squad links across modern football history. Complete all 10 rounds to view your full round-by-round breakdown and share your emoji grid.",
+            "Compañeros es un reto diario de 10 rondas de retratos de fútbol y soccer de Playmaker. Cada día destaca a una estrella de las cinco grandes ligas de Europa y a 10 compañeros verificados de su carrera, ordenados de mayor a menor valor de mercado máximo desde la Ronda 1 (más fácil) hasta la Ronda 10 (más difícil). Examina cada retrato de Transfermarkt, escribe el nombre del futbolista con el autocompletado rápido o salta la ronda si te atascas. ¿Necesitas una pista? Revela el club o clubes compartidos donde jugaron juntos, además de sus partidos juntos y posición. Ya sigas la Premier League, LaLiga, Bundesliga, Serie A o Ligue 1, Compañeros pone a prueba tu memoria sobre vestuarios icónicos. Completa las 10 rondas para ver el desglose y compartir tu cuadrícula."
+        )
+        es_html = es_html.replace(
+            "<strong>Data Source:</strong> Verified Transfermarkt player portraits, valuations, and co-appearance records (updated June 2026).",
+            "<strong>Fuente de Datos:</strong> Retratos, valoraciones y registros de partidos juntos verificados en Transfermarkt (actualizado en junio de 2026)."
+        )
+        es_html = es_html.replace(
+            "<strong>Daily Reset:</strong> A new puzzle unlocks every day at 00:00 UTC with 7 days of archive challenges.",
+            "<strong>Reinicio Diario:</strong> Un nuevo puzzle se desbloquea cada día a las 00:00 UTC con 7 días de archivo jugable."
+        )
 
     # Localize Anyone But table criteria labels in compiled JSON data
     if game_id == "anyone_but":
@@ -2264,6 +2296,40 @@ def load_linem_up(puzzle_num):
     return game_data, extra
 
 
+def load_teammates(puzzle_num):
+    """Returns (game_data_dict, extra_data_dict) for the teammates game."""
+    csv_path = "daily_teammates_games.csv"
+    if not os.path.exists(csv_path):
+        print(f"  ERROR: {csv_path} not found.")
+        return None, None
+
+    row = None
+    with open(csv_path, "r", encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            if int(r.get("game_day", 0)) == puzzle_num:
+                row = r
+                break
+
+    if not row:
+        print(f"  WARNING: No teammates data for puzzle #{puzzle_num}")
+        return None, None
+
+    teammates = json.loads(row.get("teammates", "[]"))
+    game_data = {
+        "game_day": int(row.get("game_day", puzzle_num)),
+        "main_player": {
+            "player_id": int(row.get("player_id", 0)),
+            "name": row.get("name", ""),
+            "nationality": row.get("nationality", ""),
+            "position": row.get("position", ""),
+            "peak_value_eur": int(float(row.get("peak_value_eur", 0))),
+            "image_url": row.get("image_url", ""),
+        },
+        "teammates": teammates,
+    }
+    return game_data, {}
+
+
 # Map game id → loader function
 GAME_LOADERS = {
     "top_transfers":        load_top_transfers,
@@ -2276,6 +2342,7 @@ GAME_LOADERS = {
     "this_and_that":        load_this_and_that,
     "anyone_but":           load_anyone_but,
     "linem_up":             load_linem_up,
+    "teammates":            load_teammates,
 }
 
 # Map game id → the JS variable name for the main data object
@@ -2290,6 +2357,7 @@ GAME_DATA_VAR = {
     "this_and_that":        "DAILY_THISANDTHAT_GAME",
     "anyone_but":           "DAILY_ANYONEBUT_GAME",
     "linem_up":             "DAILY_LINEMUP_GAME",
+    "teammates":            "TEAMMATES_DATA",
 }
 
 # Patterns to strip from a template before injecting fresh data
@@ -2387,6 +2455,16 @@ STRIP_PATTERNS = {
     ],
     "linem_up": [
         r'const\s+DAILY_LINEMUP_GAME\s*=\s*\{[\s\S]*?\};',
+        r'const\s+ALL_PLAYERS\s*=\s*\[[\s\S]*?\];',
+        r'const\s+PUZZLE_NUMBER\s*=\s*\d+;',
+        r'const\s+PUZZLE_ID\s*=\s*\d+;',
+        r'const\s+IS_BACK_IN_TIME\s*=\s*(true|false);',
+        r'const\s+MAX_BACK_DAYS\s*=\s*\d+;',
+        r'const\s+DAY_OFFSET\s*=\s*\d+;',
+        r'const\s+GAME_NOTE\s*=\s*"[^"]*";',
+    ],
+    "teammates": [
+        r'const\s+TEAMMATES_DATA\s*=\s*\{[\s\S]*?\};',
         r'const\s+ALL_PLAYERS\s*=\s*\[[\s\S]*?\];',
         r'const\s+PUZZLE_NUMBER\s*=\s*\d+;',
         r'const\s+PUZZLE_ID\s*=\s*\d+;',

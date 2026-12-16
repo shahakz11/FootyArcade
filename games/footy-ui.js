@@ -5803,6 +5803,17 @@
             defaultTagline: 'Guess the missing 6 starters from historic matches',
             launchDate: '2026-11-23',
             file: 'linem_up.html'
+        },
+        {
+            id: 'teammates',
+            icon: 'diversity_3',
+            color: '#06b6d4',
+            nameKey: 'game_teammates',
+            taglineKey: 'tagline_teammates',
+            defaultName: 'Teammates',
+            defaultTagline: 'Identify 10 teammates from photos and shared clubs',
+            launchDate: '2026-12-09',
+            file: 'teammates.html'
         }
     ];
 

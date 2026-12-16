@@ -130,6 +130,18 @@
             icon: 'scoreboard',
             accentHex: '#a3e635',
             launchDate: '2026-11-23'
+        },
+        {
+            id: 'teammates',
+            name: 'Teammates',
+            name_es: 'Compañeros',
+            description: "Identify 10 teammates of today's star player from their photos and shared clubs — from easiest to hardest.",
+            description_es: 'Identifica a 10 compañeros de la estrella de hoy a partir de sus fotos y clubes compartidos, de más fácil a más difícil.',
+            link: 'games/teammates.html',
+            link_es: 'es/games/teammates.html',
+            icon: 'diversity_3',
+            accentHex: '#06b6d4',
+            launchDate: '2026-12-09'
         }
     ];
 

@@ -73,7 +73,7 @@ class TestGeoParity(unittest.TestCase):
         cls.live_games = [g for g in cls.games if g.get("status") != "coming_soon"]
 
     def test_games_json_geo_registry_completeness(self):
-        self.assertEqual(len(self.live_games), 10, "Expected 10 live modes in games.json")
+        self.assertEqual(len(self.live_games), 11, "Expected 11 live modes in games.json")
         required_keys = [
             "freshnessDate",
             "freshnessDate_es",
@@ -170,10 +170,10 @@ class TestGeoParity(unittest.TestCase):
             self.assertNotIn("SearchAction", ld_blocks[0], f"{rel} JSON-LD must not contain SearchAction")
             self.assertNotIn("?q=", ld_blocks[0], f"{rel} JSON-LD must not contain unhandled ?q= target")
 
-            # 3. ItemList lists all 10 live modes with canonical URLs and localized names
+            # 3. ItemList lists all 11 live modes with canonical URLs and localized names
             item_list = next(n for n in graph if n.get("@type") == "ItemList")
             items = item_list.get("itemListElement", [])
-            self.assertEqual(len(items), 10, f"{rel} ItemList must list all 10 live game modes")
+            self.assertEqual(len(items), 11, f"{rel} ItemList must list all 11 live game modes")
             for idx, g in enumerate(self.live_games):
                 expected_name = g["name_es"] if lang == "es" else g["name"]
                 expected_url = (
@@ -216,7 +216,7 @@ class TestGeoParity(unittest.TestCase):
             self.assertIsNotNone(table_match, f"{rel} missing overview table")
             tbody = table_match.group(1) or table_match.group(2)
             rows = re.findall(r"<tr>[\s\S]*?</tr>", tbody, flags=re.IGNORECASE)
-            self.assertEqual(len(rows), 10, f"{rel} overview table must cover all 10 live game modes")
+            self.assertEqual(len(rows), 11, f"{rel} overview table must cover all 11 live game modes")
             lives_unit = "Vidas" if lang == "es" else "Lives"
             for idx, g in enumerate(self.live_games):
                 expected_name = g["name_es"] if lang == "es" else g["name"]

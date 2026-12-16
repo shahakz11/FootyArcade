@@ -400,8 +400,8 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         )
         self.assertEqual(
             len(archive_files),
-            140,
-            f"Expected 140 EN+ES _d1-_d7 archive files, found {len(archive_files)}",
+            154,
+            f"Expected 154 EN+ES _d1-_d7 archive files, found {len(archive_files)}",
         )
 
         for fpath in archive_files:
@@ -799,7 +799,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "xhtml": "http://www.w3.org/1999/xhtml",
         }
         url_nodes = root.findall("sm:url", ns)
-        self.assertEqual(len(url_nodes), 53, f"Expected 53 canonical URLs in sitemap.xml, found {len(url_nodes)}")
+        self.assertEqual(len(url_nodes), 55, f"Expected 55 canonical URLs in sitemap.xml, found {len(url_nodes)}")
 
         for node in url_nodes:
             loc = node.findtext("sm:loc", default="", namespaces=ns).strip()
