@@ -685,6 +685,65 @@ def render_homepage_faqs(lang="en", indent="        "):
     return _indent_block(raw, indent)
 
 
+FOOTER_HUB_LINKS = {
+    "en": [
+        ("/leagues/premier-league/", "Premier League Trivia"),
+        ("/leagues/la-liga/", "La Liga Trivia"),
+        ("/leagues/champions-league/", "Champions League Trivia"),
+        ("/leagues/serie-a/", "Serie A Trivia"),
+        ("/leagues/bundesliga/", "Bundesliga Trivia"),
+        ("/leagues/ligue-1/", "Ligue 1 Trivia"),
+        ("/leagues/world-cup/", "World Cup Trivia"),
+        ("/guides/football-wordle-games/", "Football Wordle Guide"),
+        ("/guides/how-to-play/", "How to Play"),
+        ("/trivia/", "Football Trivia Bank"),
+        ("/answers/", "Yesterday's Answers"),
+    ],
+    "es": [
+        ("/es/ligas/premier-league/", "Premier League"),
+        ("/es/ligas/la-liga/", "La Liga"),
+        ("/es/ligas/champions-league/", "Champions League"),
+        ("/es/ligas/serie-a/", "Serie A"),
+        ("/es/ligas/bundesliga/", "Bundesliga"),
+        ("/es/ligas/ligue-1/", "Ligue 1"),
+        ("/es/ligas/mundial/", "Mundial"),
+        ("/es/guias/juegos-wordle-futbol/", "Juegos Wordle de Fútbol"),
+        ("/es/guias/como-jugar/", "Cómo Jugar"),
+        ("/es/trivia/", "Preguntas de Trivia"),
+        ("/es/respuestas/", "Respuestas de Ayer"),
+    ],
+}
+
+TRUST_FOOTER_PAGES = (
+    ("about.html", "en"),
+    ("es/about.html", "es"),
+    ("contact.html", "en"),
+    ("es/contact.html", "es"),
+    ("privacy.html", "en"),
+    ("es/privacy.html", "es"),
+    ("terms.html", "en"),
+    ("es/terms.html", "es"),
+)
+
+
+def _render_hub_and_guide_footer_lines(lang="en"):
+    hub_links = FOOTER_HUB_LINKS["es" if lang == "es" else "en"]
+    lines = ['<div class="fa-footer-links mt-2">']
+    for idx, (href, label) in enumerate(hub_links):
+        if idx > 0:
+            lines.append('    <span aria-hidden="true">·</span>')
+        lines.append(
+            f'    <a href="{href}" class="hover:underline hover:text-accent transition-colors">{_escape_text(label)}</a>'
+        )
+    lines.append("</div>")
+    return lines
+
+
+def render_hub_and_guide_footer_links(lang="en", indent="        "):
+    """Renders the localized league hub, guide, trivia, and answers .fa-footer-links row."""
+    return _indent_block("\n".join(_render_hub_and_guide_footer_lines(lang=lang)), indent)
+
+
 def render_homepage_footer_links(games, lang="en", indent="        "):
     live_games = get_live_games(games)
     is_es = lang == "es"
@@ -698,43 +757,7 @@ def render_homepage_footer_links(games, lang="en", indent="        "):
             f'    <a href="games/{gid}.html" class="hover:underline hover:text-accent transition-colors">{_escape_text(name)}</a>'
         )
     lines.append("</div>")
-
-    if is_es:
-        hub_links = [
-            ("/es/ligas/premier-league/", "Premier League"),
-            ("/es/ligas/la-liga/", "La Liga"),
-            ("/es/ligas/champions-league/", "Champions League"),
-            ("/es/ligas/serie-a/", "Serie A"),
-            ("/es/ligas/bundesliga/", "Bundesliga"),
-            ("/es/ligas/ligue-1/", "Ligue 1"),
-            ("/es/ligas/mundial/", "Mundial"),
-            ("/es/guias/juegos-wordle-futbol/", "Juegos Wordle de Fútbol"),
-            ("/es/guias/como-jugar/", "Cómo Jugar"),
-            ("/es/trivia/", "Preguntas de Trivia"),
-            ("/es/respuestas/", "Respuestas de Ayer"),
-        ]
-    else:
-        hub_links = [
-            ("/leagues/premier-league/", "Premier League Trivia"),
-            ("/leagues/la-liga/", "La Liga Trivia"),
-            ("/leagues/champions-league/", "Champions League Trivia"),
-            ("/leagues/serie-a/", "Serie A Trivia"),
-            ("/leagues/bundesliga/", "Bundesliga Trivia"),
-            ("/leagues/ligue-1/", "Ligue 1 Trivia"),
-            ("/leagues/world-cup/", "World Cup Trivia"),
-            ("/guides/football-wordle-games/", "Football Wordle Guide"),
-            ("/guides/how-to-play/", "How to Play"),
-            ("/trivia/", "Football Trivia Bank"),
-            ("/answers/", "Yesterday's Answers"),
-        ]
-    lines.append('<div class="fa-footer-links mt-2">')
-    for idx, (href, label) in enumerate(hub_links):
-        if idx > 0:
-            lines.append('    <span aria-hidden="true">·</span>')
-        lines.append(
-            f'    <a href="{href}" class="hover:underline hover:text-accent transition-colors">{_escape_text(label)}</a>'
-        )
-    lines.append("</div>")
+    lines.extend(_render_hub_and_guide_footer_lines(lang=lang))
     return _indent_block("\n".join(lines), indent)
 
 
@@ -831,7 +854,7 @@ def render_game_suggestions_fallback(games, current_game_id, lang="en", indent="
 
 
 def render_game_footer_links(games, current_game_id, lang="en", indent="        "):
-    """Renders static sibling-mode .fa-footer-links row for a game page footer."""
+    """Renders static sibling-mode and localized hub/guide .fa-footer-links rows for a game page footer."""
     live_games = [g for g in get_live_games(games) if g.get("id") != current_game_id]
     is_es = lang == "es"
     lines = ['<div class="fa-footer-links mt-2">']
@@ -844,6 +867,7 @@ def render_game_footer_links(games, current_game_id, lang="en", indent="        
             f'    <a href="{gid}.html" class="hover:underline hover:text-accent transition-colors">{_escape_text(name)}</a>'
         )
     lines.append("</div>")
+    lines.extend(_render_hub_and_guide_footer_lines(lang=lang))
     return _indent_block("\n".join(lines), indent)
 
 
@@ -903,12 +927,12 @@ def inject_game_static_links(html_content, games, current_game_id, lang="en"):
     return updated
 
 
-def sync_legal_footer(games, file_path):
-    """Updates the marked footer mode links block in privacy.html or terms.html."""
+def sync_legal_footer(games, file_path, lang="en"):
+    """Updates the marked footer mode, hub, and guide links block in an EN or ES trust page."""
     with open(file_path, "r", encoding="utf-8") as f:
         content = f.read()
 
-    footer_html = render_homepage_footer_links(games, lang="en", indent="        ")
+    footer_html = render_homepage_footer_links(games, lang=lang, indent="        ")
     content, matched = _replace_between_markers(
         content,
         "<!-- GEO:LEGAL_FOOTER_LINKS_START -->",
@@ -926,15 +950,15 @@ def sync_legal_footer(games, file_path):
 
 
 def generate_all_geo_surfaces(games, root_dir):
-    """Regenerates llms.txt, index.html, es/index.html, privacy.html, and terms.html deterministically from games.json."""
+    """Regenerates llms.txt, index.html, es/index.html, and all 8 EN/ES trust page footers deterministically from games.json."""
     llms_path = write_llms_txt(games, root_dir)
     en_home = sync_homepage(games, os.path.join(root_dir, "index.html"), lang="en")
     es_home = sync_homepage(games, os.path.join(root_dir, "es", "index.html"), lang="es")
     outputs = {"llms": llms_path, "en_home": en_home, "es_home": es_home}
-    for legal_name in ("privacy.html", "terms.html"):
-        legal_path = os.path.join(root_dir, legal_name)
-        if os.path.exists(legal_path):
-            outputs[legal_name] = sync_legal_footer(games, legal_path)
+    for rel_path, lang in TRUST_FOOTER_PAGES:
+        trust_path = os.path.join(root_dir, *rel_path.split("/"))
+        if os.path.exists(trust_path):
+            outputs[rel_path] = sync_legal_footer(games, trust_path, lang=lang)
     return outputs
 
 

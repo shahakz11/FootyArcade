@@ -869,6 +869,170 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             else:
                 self.assertIn("es", hreflangs, f"Missing hreflang='es' on bilingual page {local_file}")
 
+    def test_compiled_game_pages_have_static_hub_guide_and_contact_links(self):
+        """Verify all 20 compiled EN and ES game pages have static contact, 7 league hub, and 2 guide links outside <script>."""
+        en_hub_and_guide_links = [
+            ("/leagues/premier-league/", "Premier League Trivia"),
+            ("/leagues/la-liga/", "La Liga Trivia"),
+            ("/leagues/champions-league/", "Champions League Trivia"),
+            ("/leagues/serie-a/", "Serie A Trivia"),
+            ("/leagues/bundesliga/", "Bundesliga Trivia"),
+            ("/leagues/ligue-1/", "Ligue 1 Trivia"),
+            ("/leagues/world-cup/", "World Cup Trivia"),
+            ("/guides/football-wordle-games/", "Football Wordle Guide"),
+            ("/guides/how-to-play/", "How to Play"),
+        ]
+        es_hub_and_guide_links = [
+            ("/es/ligas/premier-league/", "Premier League"),
+            ("/es/ligas/la-liga/", "La Liga"),
+            ("/es/ligas/champions-league/", "Champions League"),
+            ("/es/ligas/serie-a/", "Serie A"),
+            ("/es/ligas/bundesliga/", "Bundesliga"),
+            ("/es/ligas/ligue-1/", "Ligue 1"),
+            ("/es/ligas/mundial/", "Mundial"),
+            ("/es/guias/juegos-wordle-futbol/", "Juegos Wordle de Fútbol"),
+            ("/es/guias/como-jugar/", "Cómo Jugar"),
+        ]
+
+        for game in self.live_games:
+            gid = game["id"]
+            for lang, rel_path, expected_contact_label, expected_links, forbidden_prefix in (
+                ("en", f"games/{gid}.html", "Contact", en_hub_and_guide_links, "/es/ligas/"),
+                ("es", f"es/games/{gid}.html", "Contacto", es_hub_and_guide_links, "/leagues/"),
+            ):
+                fpath = os.path.join(self.root_dir, rel_path)
+                self.assertTrue(os.path.exists(fpath), f"Missing compiled page: {rel_path}")
+                with open(fpath, "r", encoding="utf-8") as f:
+                    content = f.read()
+
+                static_html = re.sub(r"<script\b[^>]*>[\s\S]*?</script>", "", content, flags=re.IGNORECASE)
+                footer_match = re.search(r"<footer\b[\s\S]*?</footer>", static_html, flags=re.IGNORECASE)
+                self.assertIsNotNone(footer_match, f"{rel_path} missing <footer>")
+                footer_html = footer_match.group(0)
+
+                contact_pattern = rf'<a\s+href="\.\./contact\.html"[^>]*>{re.escape(expected_contact_label)}</a>'
+                self.assertRegex(
+                    footer_html,
+                    contact_pattern,
+                    f"{rel_path} footer missing static ../contact.html link labeled '{expected_contact_label}'",
+                )
+
+                self.assertNotIn(
+                    f'href="{forbidden_prefix}',
+                    footer_html,
+                    f"{rel_path} footer has cross-locale hub link prefix '{forbidden_prefix}'",
+                )
+
+                for href, label in expected_links:
+                    self.assertIn(
+                        f'href="{href}"',
+                        footer_html,
+                        f"{rel_path} footer missing static link to {href}",
+                    )
+                    self.assertIn(
+                        f">{html_lib.escape(label, quote=False)}</a>",
+                        footer_html,
+                        f"{rel_path} footer missing localized label '{label}' for {href}",
+                    )
+
+    def test_all_eight_trust_pages_have_static_localized_game_hub_and_guide_links(self):
+        """Verify all 8 EN and ES trust pages statically link all 10 live games, 7 league hubs, and 2 guides."""
+        en_hub_and_guide_links = [
+            ("/leagues/premier-league/", "Premier League Trivia"),
+            ("/leagues/la-liga/", "La Liga Trivia"),
+            ("/leagues/champions-league/", "Champions League Trivia"),
+            ("/leagues/serie-a/", "Serie A Trivia"),
+            ("/leagues/bundesliga/", "Bundesliga Trivia"),
+            ("/leagues/ligue-1/", "Ligue 1 Trivia"),
+            ("/leagues/world-cup/", "World Cup Trivia"),
+            ("/guides/football-wordle-games/", "Football Wordle Guide"),
+            ("/guides/how-to-play/", "How to Play"),
+        ]
+        es_hub_and_guide_links = [
+            ("/es/ligas/premier-league/", "Premier League"),
+            ("/es/ligas/la-liga/", "La Liga"),
+            ("/es/ligas/champions-league/", "Champions League"),
+            ("/es/ligas/serie-a/", "Serie A"),
+            ("/es/ligas/bundesliga/", "Bundesliga"),
+            ("/es/ligas/ligue-1/", "Ligue 1"),
+            ("/es/ligas/mundial/", "Mundial"),
+            ("/es/guias/juegos-wordle-futbol/", "Juegos Wordle de Fútbol"),
+            ("/es/guias/como-jugar/", "Cómo Jugar"),
+        ]
+
+        trust_pages = (
+            ("about.html", "en"),
+            ("es/about.html", "es"),
+            ("contact.html", "en"),
+            ("es/contact.html", "es"),
+            ("privacy.html", "en"),
+            ("es/privacy.html", "es"),
+            ("terms.html", "en"),
+            ("es/terms.html", "es"),
+        )
+
+        for rel_path, lang in trust_pages:
+            fpath = os.path.join(self.root_dir, *rel_path.split("/"))
+            self.assertTrue(os.path.exists(fpath), f"Missing trust page: {rel_path}")
+            with open(fpath, "r", encoding="utf-8") as f:
+                content = f.read()
+
+            static_html = re.sub(r"<script\b[^>]*>[\s\S]*?</script>", "", content, flags=re.IGNORECASE)
+            footer_match = re.search(r"<footer\b[\s\S]*?</footer>", static_html, flags=re.IGNORECASE)
+            self.assertIsNotNone(footer_match, f"{rel_path} missing <footer>")
+            footer_html = footer_match.group(0)
+
+            for g in self.live_games:
+                gid = g["id"]
+                expected_name = html_lib.escape(g["name_es"] if lang == "es" else g["name"], quote=False)
+                self.assertIn(
+                    f'href="games/{gid}.html"',
+                    footer_html,
+                    f"{rel_path} footer missing live game link games/{gid}.html",
+                )
+                self.assertIn(
+                    f">{expected_name}</a>",
+                    footer_html,
+                    f"{rel_path} footer missing localized game label '{expected_name}'",
+                )
+
+            expected_links = es_hub_and_guide_links if lang == "es" else en_hub_and_guide_links
+            forbidden_prefix = "/leagues/" if lang == "es" else "/es/ligas/"
+            self.assertNotIn(
+                f'href="{forbidden_prefix}',
+                footer_html,
+                f"{rel_path} footer has cross-locale hub link prefix '{forbidden_prefix}'",
+            )
+            for href, label in expected_links:
+                self.assertIn(
+                    f'href="{href}"',
+                    footer_html,
+                    f"{rel_path} footer missing static link to {href}",
+                )
+                self.assertIn(
+                    f">{html_lib.escape(label, quote=False)}</a>",
+                    footer_html,
+                    f"{rel_path} footer missing localized label '{label}' for {href}",
+                )
+
+    def test_spanish_homepage_has_no_english_marketing_link(self):
+        """Verify es/index.html has 0 links to marketing.html while index.html retains its marketing.html link."""
+        with open(os.path.join(self.root_dir, "es", "index.html"), "r", encoding="utf-8") as f:
+            es_index = f.read()
+        self.assertNotIn(
+            "marketing.html",
+            es_index,
+            "es/index.html must not link to English-only marketing.html",
+        )
+
+        with open(os.path.join(self.root_dir, "index.html"), "r", encoding="utf-8") as f:
+            en_index = f.read()
+        self.assertIn(
+            'href="marketing.html"',
+            en_index,
+            "index.html must retain its marketing.html link",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

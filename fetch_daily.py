@@ -436,6 +436,11 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
         es_html
     )
     es_html = re.sub(
+        r'<a\s+href="\.\./contact\.html"([^>]*)>Contact</a>',
+        r'<a href="../contact.html"\1>Contacto</a>',
+        es_html
+    )
+    es_html = re.sub(
         r'<a\s+href="\.\./privacy\.html"([^>]*)>Privacy Policy</a>',
         r'<a href="../privacy.html"\1>Política de Privacidad</a>',
         es_html
