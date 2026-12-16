@@ -1598,11 +1598,21 @@ def _atomic_write_bytes(file_path, content_bytes):
         raise
 
 
+def get_admin_api_token():
+    """Returns the ADMIN_API_TOKEN secret from environment variables, or empty string if unset."""
+    return os.environ.get("ADMIN_API_TOKEN", "").strip()
+
+
 def mark_review_applied(row_index, game_id, puzzle_num, applied_date=None):
     """Calls Google Apps Script mark_review_applied endpoint to write Applied Date (col J)."""
+    admin_token = get_admin_api_token()
+    if not admin_token:
+        print("  [Google Sheets] Warning: ADMIN_API_TOKEN not set; skipping mark_review_applied.")
+        return False
     iso_ts = applied_date or (datetime.now(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z"))
     payload = {
         "type": "mark_review_applied",
+        "adminToken": admin_token,
         "rowIndex": row_index,
         "gameId": game_id,
         "puzzleNum": puzzle_num,
@@ -1774,10 +1784,24 @@ def sync_approved_reviews(recompile=True):
     mark_review_applied so the fix never replays.
     """
     try:
-        url = f"{FEEDBACK_WEBHOOK_URL}?action=get_approved_reviews"
-        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        admin_token = get_admin_api_token()
+        if not admin_token:
+            print("  [Google Sheets] Note: ADMIN_API_TOKEN not set; skipping approved reviews sync.")
+            return 0
+        req_payload = json.dumps({
+            "type": "get_approved_reviews",
+            "adminToken": admin_token,
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            FEEDBACK_WEBHOOK_URL,
+            data=req_payload,
+            headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"}
+        )
         with urllib.request.urlopen(req, timeout=10) as resp:
             data = json.loads(resp.read().decode("utf-8"))
+            if data.get("status") != "success":
+                print(f"  [Google Sheets] Note: Could not fetch approved reviews: {data.get('message', 'unexpected status')}")
+                return 0
             approved = data.get("approved", [])
             if not approved:
                 return 0
@@ -1816,8 +1840,14 @@ def sync_approved_reviews(recompile=True):
 
 
 def send_webhook_report(target_date, puzzle_num, status, games_audited, issues_count, fixes_count, exec_time, summary, flagged_reviews=None):
+    admin_token = get_admin_api_token()
+    if not admin_token:
+        print("  [Google Sheets] Warning: ADMIN_API_TOKEN not set; skipping webhook report.")
+        return False
+
     payload = {
         "type": "puzzle_audit",
+        "adminToken": admin_token,
         "targetDate": target_date,
         "puzzleNum": puzzle_num,
         "status": status,
@@ -1838,6 +1868,13 @@ def send_webhook_report(target_date, puzzle_num, status, games_audited, issues_c
         )
         with urllib.request.urlopen(req, timeout=10) as resp:
             res_text = resp.read().decode("utf-8")
+            try:
+                res_json = json.loads(res_text)
+                if res_json.get("status") != "success":
+                    print(f"  [Google Sheets] Warning: Webhook report rejected: {res_text}")
+                    return False
+            except Exception:
+                pass
             print(f"  [Google Sheets] Audit logged to 'Puzzle Audits' & 'Puzzle Review' tabs: {res_text}")
             return True
     except Exception as e:

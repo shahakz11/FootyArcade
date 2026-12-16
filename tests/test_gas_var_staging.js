@@ -50,7 +50,7 @@ function createMockSheet(initialRows = []) {
     };
 }
 
-function loadGasSandbox({ geminiKey = '', sheets = {}, urlFetchHandler = null }) {
+function loadGasSandbox({ geminiKey = '', adminToken = '', sheets = {}, urlFetchHandler = null }) {
     const gasCode = fs.readFileSync(path.join(REPO_ROOT, 'google-apps-script.js'), 'utf8');
     const urlFetchCalls = [];
 
@@ -67,7 +67,11 @@ function loadGasSandbox({ geminiKey = '', sheets = {}, urlFetchHandler = null })
         Logger: { log: () => {} },
         PropertiesService: {
             getScriptProperties: () => ({
-                getProperty: (key) => (key === 'GEMINI_API_KEY' ? geminiKey : ''),
+                getProperty: (key) => {
+                    if (key === 'GEMINI_API_KEY') return geminiKey;
+                    if (key === 'ADMIN_API_TOKEN') return adminToken;
+                    return '';
+                },
             }),
         },
         SpreadsheetApp: {
@@ -214,6 +218,7 @@ function runTests() {
         ]);
         const { sandbox } = loadGasSandbox({
             geminiKey: 'test-key',
+            adminToken: 'test-admin-token',
             sheets: { 'Puzzle Review': reviewSheet },
         });
 
@@ -222,6 +227,7 @@ function runTests() {
             postData: {
                 contents: JSON.stringify({
                     type: 'mark_review_applied',
+                    adminToken: 'test-admin-token',
                     rowIndex: 2,
                     gameId: 'this_and_that',
                     puzzleNum: 1,
@@ -235,7 +241,7 @@ function runTests() {
         assert.strictEqual(reviewSheet._rows[1][9], ts, 'Column J (Applied Date) must be updated');
 
         // get_approved_reviews should now exclude row 2 because Applied Date is set
-        const remOut = sandbox.doGet({ parameter: { action: 'get_approved_reviews' } });
+        const remOut = sandbox.doGet({ parameter: { action: 'get_approved_reviews', adminToken: 'test-admin-token' } });
         const remRes = JSON.parse(remOut.getContent());
         assert.strictEqual(remRes.approved.length, 0, 'Applied review row must no longer be returned by get_approved_reviews');
         console.log('  ✓ mark_review_applied writes Applied Date to column J and prevents replay');

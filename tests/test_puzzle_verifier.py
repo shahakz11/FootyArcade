@@ -307,17 +307,20 @@ class TestPuzzleVerifier(unittest.TestCase):
 
         def fake_urlopen(req, timeout=10):
             url = req.full_url if hasattr(req, "full_url") else str(req)
-            if "action=get_approved_reviews" in url:
-                return FakeResp(json.dumps(mock_approved_payload))
+            self.assertNotIn("adminToken", url, "ADMIN_API_TOKEN must never be passed in URL query string")
+            self.assertNotIn("action=get_approved_reviews", url, "get_approved_reviews must use POST body")
             body = json.loads(req.data.decode("utf-8"))
             post_requests.append(body)
+            if body.get("type") == "get_approved_reviews":
+                return FakeResp(json.dumps(mock_approved_payload))
             return FakeResp(json.dumps({"status": "success", "rowIndex": body.get("rowIndex")}))
 
         patched_schemas = dict(GAME_CSV_SCHEMAS)
         patched_schemas["this_and_that"] = dict(GAME_CSV_SCHEMAS["this_and_that"])
         patched_schemas["this_and_that"]["csv_resolver"] = lambda _pnum: tmp_csv
 
-        with patch("scripts.verify_daily_puzzles.GAME_CSV_SCHEMAS", patched_schemas), \
+        with patch.dict(os.environ, {"ADMIN_API_TOKEN": "test-admin-secret"}), \
+             patch("scripts.verify_daily_puzzles.GAME_CSV_SCHEMAS", patched_schemas), \
              patch("scripts.verify_daily_puzzles.load_this_and_that", side_effect=fake_load_tat), \
              patch("scripts.verify_daily_puzzles.compile_game") as mock_compile, \
              patch("urllib.request.urlopen", side_effect=fake_urlopen):
@@ -325,16 +328,54 @@ class TestPuzzleVerifier(unittest.TestCase):
 
         self.assertEqual(applied, 1)
         self.assertEqual(mock_compile.call_count, 1)
-        self.assertEqual(len(post_requests), 1)
-        self.assertEqual(post_requests[0]["type"], "mark_review_applied")
-        self.assertEqual(post_requests[0]["rowIndex"], 4)
-        self.assertEqual(post_requests[0]["gameId"], "this_and_that")
-        self.assertEqual(post_requests[0]["puzzleNum"], 1)
+        self.assertEqual(len(post_requests), 2)
+        self.assertEqual(post_requests[0]["type"], "get_approved_reviews")
+        self.assertEqual(post_requests[0]["adminToken"], "test-admin-secret")
+        self.assertEqual(post_requests[1]["type"], "mark_review_applied")
+        self.assertEqual(post_requests[1]["adminToken"], "test-admin-secret")
+        self.assertEqual(post_requests[1]["rowIndex"], 4)
+        self.assertEqual(post_requests[1]["gameId"], "this_and_that")
+        self.assertEqual(post_requests[1]["puzzleNum"], 1)
 
         with open(tmp_csv, "r", encoding="utf-8") as f:
             updated_rows = list(csv.DictReader(f))
         self.assertEqual(updated_rows[0]["total_answers"], "3")
         self.assertIn("Ronaldinho", json.loads(updated_rows[0]["answer_names"]))
+
+    def test_admin_webhook_helpers_require_admin_api_token(self):
+        from scripts.verify_daily_puzzles import send_webhook_report, mark_review_applied
+
+        with patch.dict(os.environ, {"ADMIN_API_TOKEN": ""}), \
+             patch("urllib.request.urlopen") as mock_urlopen:
+            self.assertEqual(sync_approved_reviews(recompile=False), 0)
+            self.assertFalse(mark_review_applied(2, "top_transfers", 1))
+            self.assertFalse(send_webhook_report("2026-12-16", 1, "PASS", "all", 0, 0, 1.2, "ok"))
+            mock_urlopen.assert_not_called()
+
+        captured = []
+
+        class FakeResp:
+            status = 200
+            def read(self):
+                return json.dumps({"status": "success"}).encode("utf-8")
+            def __enter__(self):
+                return self
+            def __exit__(self, *args):
+                return False
+
+        def fake_urlopen(req, timeout=10):
+            self.assertNotIn("adminToken", req.full_url)
+            captured.append(json.loads(req.data.decode("utf-8")))
+            return FakeResp()
+
+        with patch.dict(os.environ, {"ADMIN_API_TOKEN": "cron-secret-xyz"}), \
+             patch("urllib.request.urlopen", side_effect=fake_urlopen):
+            ok = send_webhook_report("2026-12-16", 1, "PASS", "all", 0, 0, 1.2, "ok")
+
+        self.assertTrue(ok)
+        self.assertEqual(len(captured), 1)
+        self.assertEqual(captured[0]["type"], "puzzle_audit")
+        self.assertEqual(captured[0]["adminToken"], "cron-secret-xyz")
 
     def test_sync_approved_reviews_rolls_back_on_failed_revalidation(self):
         tmpdir = tempfile.mkdtemp(prefix="test_sync_rollback_")
