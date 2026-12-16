@@ -88,7 +88,73 @@ REQUIRED_I18N_ARIA_KEYS = [
     "slot_hint_aria",
     "card_hint_aria",
     "card_reveal_aria",
+    "starter_hint_aria",
+    "starter_hint_aria_no_num",
+    "club_connect_hint_aria",
+    "club_connect_hint_aria_locked",
+    "reveal_matches_btn",
+    "reveal_matches_aria",
 ]
+
+REQUIRED_I18N_PLACEHOLDERS = {
+    "card_hint_aria": ["{num}"],
+    "card_reveal_aria": ["{num}"],
+    "slot_hint_aria": ["{label}", "{num}"],
+    "row_hint_aria": ["{num}"],
+    "row_reveal_aria": ["{num}"],
+    "starter_hint_aria": ["{team}", "{zone}", "{num}"],
+    "starter_hint_aria_no_num": ["{team}", "{zone}", "{index}"],
+    "club_connect_hint_aria": ["{name}", "{num}"],
+    "club_connect_hint_aria_locked": ["{num}"],
+    "reveal_matches_aria": ["{name}", "{num}"],
+}
+
+
+def validate_i18n_placeholders(translations: dict) -> list[str]:
+    """Return errors for any required parameterized aria-label key missing expected placeholders."""
+    errors: list[str] = []
+    for lang in ("en", "es"):
+        lang_dict = translations.get(lang, {})
+        for key, placeholders in REQUIRED_I18N_PLACEHOLDERS.items():
+            val = lang_dict.get(key, "")
+            if not val:
+                errors.append(f"{lang}.{key}: missing translation")
+                continue
+            for token in placeholders:
+                if token not in val:
+                    errors.append(f"{lang}.{key}: missing required placeholder {token} in {val!r}")
+    return errors
+
+
+def validate_label_in_name(buttons: list[dict], label: str = "<fixture>") -> list[str]:
+    """Return errors for visible-text buttons whose accessible name does not begin with their visible text (SC 2.5.3)."""
+    errors: list[str] = []
+    for idx, btn in enumerate(buttons):
+        visible = " ".join(str(btn.get("visible_text", "")).split()).strip()
+        accessible = " ".join(str(btn.get("accessible_name", "")).split()).strip()
+        if not visible:
+            continue
+        if not accessible.lower().startswith(visible.lower()):
+            errors.append(
+                f"{label}[{idx}]: SC 2.5.3 mismatch — accessible name {accessible!r} "
+                f"does not start with visible label {visible!r}"
+            )
+    return errors
+
+
+def validate_unique_hint_reveal_names(buttons: list[dict], label: str = "<fixture>") -> list[str]:
+    """Return errors when multiple hint or reveal buttons share an identical accessible name (SC 2.4.6)."""
+    errors: list[str] = []
+    seen: dict[str, int] = {}
+    for btn in buttons:
+        name = " ".join(str(btn.get("accessible_name", "")).split()).strip()
+        if not name:
+            continue
+        seen[name] = seen.get(name, 0) + 1
+    for name, count in seen.items():
+        if count > 1:
+            errors.append(f"{label}: duplicate hint/reveal button accessible name {name!r} ({count}x)")
+    return errors
 
 
 def _line_number(content: str, offset: int) -> int:
@@ -335,6 +401,177 @@ class TestIconAccessibility(unittest.TestCase):
         errors_empty = validate_icon_only_controls(fixture_empty, label="fixture_empty_aria")
         self.assertEqual(len(errors_missing), 1, f"Expected 1 error, got: {errors_missing}")
         self.assertEqual(len(errors_empty), 1, f"Expected 1 error, got: {errors_empty}")
+
+    def test_i18n_parameterized_aria_placeholders_and_escape_attr(self):
+        """Verify all parameterized aria-label keys define required placeholders in EN/ES and escapeAttr works."""
+        node_script = """
+        const fs = require('fs');
+        eval(fs.readFileSync('games/footy-i18n.js', 'utf8'));
+        console.log(JSON.stringify({
+            en: FootyI18n.TRANSLATIONS.en,
+            es: FootyI18n.TRANSLATIONS.es,
+            escaped: FootyI18n.escapeAttr('O\\'Brien "The King" & <Star>')
+        }));
+        """
+        res = subprocess.run(
+            ["node", "-e", node_script],
+            cwd=ROOT_DIR,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(res.returncode, 0, f"Failed to load footy-i18n.js: {res.stderr}")
+        payload = json.loads(res.stdout.strip())
+        errors = validate_i18n_placeholders(payload)
+        self.assertEqual(errors, [], "Missing placeholders in footy-i18n.js:\n" + "\n".join(errors))
+        self.assertEqual(payload["escaped"], "O&#39;Brien &quot;The King&quot; &amp; &lt;Star&gt;")
+
+    def test_i18n_visible_label_in_name_parity(self):
+        """Verify visible-text hint/reveal button aria-labels begin with their visible text in EN and ES (SC 2.5.3)."""
+        node_script = """
+        const fs = require('fs');
+        eval(fs.readFileSync('games/footy-i18n.js', 'utf8'));
+        const results = {};
+        for (const lang of ['en', 'es']) {
+            const hintVisible = lang === 'es' ? 'PISTA' : 'HINT';
+            const revealMatchesVisible = FootyI18n.t('reveal_matches_btn', {}, lang);
+            results[lang] = [
+                {
+                    visible_text: hintVisible,
+                    accessible_name: FootyI18n.t('starter_hint_aria', { team: 'Real Madrid', zone: 'FWD', num: 9 }, lang),
+                },
+                {
+                    visible_text: hintVisible,
+                    accessible_name: FootyI18n.t('starter_hint_aria_no_num', { team: 'Real Madrid', zone: 'FWD', index: 1 }, lang),
+                },
+                {
+                    visible_text: hintVisible,
+                    accessible_name: FootyI18n.t('club_connect_hint_aria', { name: 'Kylian Mbappé', num: 1 }, lang),
+                },
+                {
+                    visible_text: hintVisible,
+                    accessible_name: FootyI18n.t('club_connect_hint_aria_locked', { num: 2 }, lang),
+                },
+                {
+                    visible_text: revealMatchesVisible,
+                    accessible_name: FootyI18n.t('reveal_matches_aria', { name: 'Luka Modrić', num: 1 }, lang),
+                },
+            ];
+        }
+        console.log(JSON.stringify(results));
+        """
+        res = subprocess.run(
+            ["node", "-e", node_script],
+            cwd=ROOT_DIR,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(res.returncode, 0, f"Failed to run SC 2.5.3 node check: {res.stderr}")
+        results = json.loads(res.stdout.strip())
+        for lang, buttons in results.items():
+            errors = validate_label_in_name(buttons, label=f"footy-i18n:{lang}")
+            self.assertEqual(errors, [], "\n".join(errors))
+            dup_errors = validate_unique_hint_reveal_names(buttons, label=f"footy-i18n:{lang}")
+            self.assertEqual(dup_errors, [], "\n".join(dup_errors))
+
+    def test_compiled_pages_disambiguate_hint_and_reveal_buttons(self):
+        """Verify all 96 compiled EN/ES pages for the 6 affected games include parameterized aria-labels and fixes."""
+        game_checks = {
+            "anyone_but": [
+                "FootyI18n.t('slot_hint_aria', { label:",
+            ],
+            "top_transfers": [
+                "FootyI18n.t('row_hint_aria', { num: i + 1 })",
+                "FootyI18n.t('row_reveal_aria', { num: i + 1 })",
+            ],
+            "top_scorers": [
+                "FootyI18n.t('row_hint_aria', { num: i + 1 })",
+                "FootyI18n.t('row_reveal_aria', { num: i + 1 })",
+            ],
+            "linem_up": [
+                "FootyI18n.t('starter_hint_aria'",
+                "FootyI18n.t('starter_hint_aria_no_num'",
+                'aria-label="${escapedHintAria}"',
+            ],
+            "club_connect": [
+                "FootyI18n.t('club_connect_hint_aria_locked'",
+                "FootyI18n.t('club_connect_hint_aria'",
+                'id="card-revealed-${i}" inert aria-hidden="true"',
+                "revealedFace.removeAttribute('inert')",
+            ],
+            "played_with": [
+                "FootyI18n.t('reveal_matches_btn')",
+                "FootyI18n.t('reveal_matches_aria'",
+                'aria-label="${escapedRevealAria}"',
+            ],
+        }
+        total_checked = 0
+        for game_id, required_snippets in game_checks.items():
+            en_files = sorted(glob.glob(os.path.join(ROOT_DIR, "games", f"{game_id}*.html")))
+            es_files = sorted(glob.glob(os.path.join(ROOT_DIR, "es", "games", f"{game_id}*.html")))
+            self.assertGreaterEqual(len(en_files), 8, f"Expected >= 8 EN pages for {game_id}")
+            self.assertGreaterEqual(len(es_files), 8, f"Expected >= 8 ES pages for {game_id}")
+            for fpath in en_files + es_files:
+                total_checked += 1
+                rel = os.path.relpath(fpath, ROOT_DIR)
+                with open(fpath, "r", encoding="utf-8") as fh:
+                    content = fh.read()
+                for snippet in required_snippets:
+                    self.assertIn(snippet, content, f"{rel} missing expected snippet: {snippet}")
+                if game_id == "played_with" and rel.startswith("es/"):
+                    self.assertNotIn("Reveal Partidos", content, f"{rel} still contains broken 'Reveal Partidos'")
+        self.assertGreaterEqual(total_checked, 96, f"Expected >= 96 compiled pages checked, got {total_checked}")
+
+    def test_fixture_fails_when_i18n_placeholder_missing(self):
+        """Negative test: missing placeholder in parameterized aria-label key must fail validation."""
+        bad_translations = {
+            "en": {
+                "card_hint_aria": "Reveal hint for card #{num}",
+                "card_reveal_aria": "Reveal player #{num}",
+                "slot_hint_aria": "Reveal hint for this slot",
+                "row_hint_aria": "Reveal all hints for this row",
+                "row_reveal_aria": "Reveal player for row #{num}",
+                "starter_hint_aria": "Hint for {team} {zone} #{num}",
+                "starter_hint_aria_no_num": "Hint for {team} {zone} starter {index}",
+                "club_connect_hint_aria": "Hint for {name} (Player #{num})",
+                "club_connect_hint_aria_locked": "Hint for Player #{num}",
+                "reveal_matches_aria": "Reveal Matches for {name} (Clue #{num})",
+            },
+            "es": {
+                "card_hint_aria": "Revelar pista para la tarjeta #{num}",
+                "card_reveal_aria": "Revelar jugador #{num}",
+                "slot_hint_aria": "Revelar pista para {label} casilla #{num}",
+                "row_hint_aria": "Revelar todas las pistas de la fila #{num}",
+                "row_reveal_aria": "Revelar jugador de la fila #{num}",
+                "starter_hint_aria": "Pista para {team} {zone} #{num}",
+                "starter_hint_aria_no_num": "Pista para {team} {zone} titular {index}",
+                "club_connect_hint_aria": "Pista para {name} (Jugador #{num})",
+                "club_connect_hint_aria_locked": "Pista para Jugador #{num}",
+                "reveal_matches_aria": "Revelar Partidos de {name} (Pista #{num})",
+            },
+        }
+        errors = validate_i18n_placeholders(bad_translations)
+        self.assertEqual(len(errors), 3, f"Expected 3 placeholder errors, got: {errors}")
+
+    def test_fixture_fails_when_hint_reveal_labels_duplicate(self):
+        """Negative test: duplicate hint/reveal button accessible names must fail validation."""
+        duplicate_buttons = [
+            {"accessible_name": "Reveal all hints for this row"},
+            {"accessible_name": "Reveal all hints for this row"},
+            {"accessible_name": "Reveal player for row #1"},
+        ]
+        errors = validate_unique_hint_reveal_names(duplicate_buttons, label="fixture_dups")
+        self.assertEqual(len(errors), 1, f"Expected 1 duplicate error, got: {errors}")
+        self.assertIn("2x", errors[0])
+
+    def test_fixture_fails_when_visible_label_not_in_accessible_name(self):
+        """Negative test: visible button text not matching start of accessible name must fail SC 2.5.3 validation."""
+        mismatch_buttons = [
+            {"visible_text": "Reveal Matches", "accessible_name": "Show appearances for Luka Modrić"},
+            {"visible_text": "PISTA", "accessible_name": "Pista para Real Madrid DEL #9"},
+        ]
+        errors = validate_label_in_name(mismatch_buttons, label="fixture_sc253")
+        self.assertEqual(len(errors), 1, f"Expected 1 SC 2.5.3 error, got: {errors}")
+        self.assertIn("SC 2.5.3", errors[0])
 
     def test_fixture_fails_when_inline_svg_in_labeled_control_omits_aria_hidden(self):
         """Negative test: an inline <svg> inside a labeled <a> or <button> omitting aria-hidden=\"true\" must fail."""

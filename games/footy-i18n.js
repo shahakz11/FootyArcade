@@ -200,12 +200,18 @@
             card_reveal_title: 'Reveal this player',
             card_reveal_aria: 'Reveal player #{num}',
             slot_hint_title: 'Reveal hint for this slot',
-            slot_hint_aria: 'Reveal hint for this slot',
+            slot_hint_aria: 'Reveal hint for {label} slot #{num}',
             feedback_close_aria: 'Close feedback',
             modal_close_aria: 'Close result modal',
-            row_hint_aria: 'Reveal all hints for this row',
-            row_reveal_aria: 'Reveal this player',
+            row_hint_aria: 'Reveal all hints for row #{num}',
+            row_reveal_aria: 'Reveal player for row #{num}',
             step_reveal_aria: 'Reveal this step (costs 1 life)',
+            starter_hint_aria: 'Hint for {team} {zone} #{num}',
+            starter_hint_aria_no_num: 'Hint for {team} {zone} starter {index}',
+            club_connect_hint_aria: 'Hint for {name} (Player #{num})',
+            club_connect_hint_aria_locked: 'Hint for Player #{num}',
+            reveal_matches_btn: 'Reveal Matches',
+            reveal_matches_aria: 'Reveal Matches for {name} (Clue #{num})',
 
             // Screen-Reader Live-Region Announcements (WCAG 2.2 4.1.3)
             a11y_lives_remaining_one: '1 life remaining',
@@ -463,12 +469,18 @@
             card_reveal_title: 'Revelar este jugador',
             card_reveal_aria: 'Revelar jugador #{num}',
             slot_hint_title: 'Revelar pista para esta casilla',
-            slot_hint_aria: 'Revelar pista para esta casilla',
+            slot_hint_aria: 'Revelar pista para {label} casilla #{num}',
             feedback_close_aria: 'Cerrar comentarios',
             modal_close_aria: 'Cerrar ventana de resultados',
-            row_hint_aria: 'Revelar todas las pistas de esta fila',
-            row_reveal_aria: 'Revelar este jugador',
+            row_hint_aria: 'Revelar todas las pistas de la fila #{num}',
+            row_reveal_aria: 'Revelar jugador de la fila #{num}',
             step_reveal_aria: 'Revelar este paso (cuesta 1 vida)',
+            starter_hint_aria: 'Pista para {team} {zone} #{num}',
+            starter_hint_aria_no_num: 'Pista para {team} {zone} titular {index}',
+            club_connect_hint_aria: 'Pista para {name} (Jugador #{num})',
+            club_connect_hint_aria_locked: 'Pista para Jugador #{num}',
+            reveal_matches_btn: 'Revelar Partidos',
+            reveal_matches_aria: 'Revelar Partidos de {name} (Pista #{num})',
 
             // Screen-Reader Live-Region Announcements (WCAG 2.2 4.1.3)
             a11y_lives_remaining_one: 'Queda 1 vida',
@@ -564,6 +576,19 @@
                 localStorage.setItem('playmaker_lang', lang);
             }
         } catch (e) {}
+    }
+
+    /**
+     * Escapes a string for safe interpolation inside double- or single-quoted HTML attributes.
+     */
+    function escapeAttr(val) {
+        if (val === null || val === undefined) return '';
+        return String(val)
+            .replace(/&/g, '&amp;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
     }
 
     /**
@@ -989,6 +1014,7 @@
         getLang,
         setLang,
         t,
+        escapeAttr,
         applyTranslations,
         getCounterpartUrl,
         switchLanguage,

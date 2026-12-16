@@ -692,7 +692,6 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
         ('Reveal next teammate clue', 'Revelar siguiente pista de compañero'),
         ('title="Reveal appearances together"', 'title="Revelar partidos jugados juntos"'),
         ('<span>Matches</span>', '<span>Partidos</span>'),
-        ('Matches</span>', 'Partidos</span>'),
         ('is not the mystery player of the day!', 'no es el jugador misterioso de hoy.'),
         ("is today's mystery player!", 'es el jugador misterioso de hoy.'),
         ('Reveals after incorrect guess or skip', 'Se revela tras un fallo o al saltar'),
