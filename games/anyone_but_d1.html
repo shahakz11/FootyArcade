@@ -727,7 +727,7 @@
 
     
     <script id="daily-game-data">
-        const DAILY_ANYONEBUT_GAME = {"excluded_player": "Mohammed Kudus", "excluded_player_id": 543499, "total_tables": 3, "tables": [{"table_number": 1, "label": "Played for BOTH Ajax & Tottenham Hotspur", "answer_count": 12, "answers": ["Christian Eriksen", "Davinson Sánchez", "Edgar Davids", "Jan Vertonghen", "Mido", "Mounir El Hamdaoui", "Rafael van der Vaart", "Steven Bergwijn", "Steven Pienaar", "Teemu Tainio", "Thimothée Atouba", "Toby Alderweireld"]}, {"table_number": 2, "label": "Played for West Ham United (peak market value ≥ €50M)", "answer_count": 7, "answers": ["Carlos Soler", "Declan Rice", "Evan Ferguson", "Jarrod Bowen", "Kalvin Phillips", "Lucas Paquetá", "Mateus Fernandes"]}, {"table_number": 3, "label": "Ghanaian with 50+ career goals", "answer_count": 8, "answers": ["André Ayew", "Antoine Semenyo", "Iñaki Williams", "Jordan Ayew", "Kevin-Prince Boateng", "Michael Essien", "Sulley Muntari", "Thomas Partey"]}]};
+        const DAILY_ANYONEBUT_GAME = {"excluded_player": "Mohammed Kudus", "excluded_player_id": 543499, "total_tables": 3, "tables": [{"table_number": 1, "label": "Played for BOTH Ajax \u0026 Tottenham Hotspur", "answer_count": 12, "answers": ["Christian Eriksen", "Davinson Sánchez", "Edgar Davids", "Jan Vertonghen", "Mido", "Mounir El Hamdaoui", "Rafael van der Vaart", "Steven Bergwijn", "Steven Pienaar", "Teemu Tainio", "Thimothée Atouba", "Toby Alderweireld"]}, {"table_number": 2, "label": "Played for West Ham United (peak market value ≥ €50M)", "answer_count": 7, "answers": ["Carlos Soler", "Declan Rice", "Evan Ferguson", "Jarrod Bowen", "Kalvin Phillips", "Lucas Paquetá", "Mateus Fernandes"]}, {"table_number": 3, "label": "Ghanaian with 50+ career goals", "answer_count": 8, "answers": ["André Ayew", "Antoine Semenyo", "Iñaki Williams", "Jordan Ayew", "Kevin-Prince Boateng", "Michael Essien", "Sulley Muntari", "Thomas Partey"]}]};
         const GAME_NOTE = "Official appearances and transfers from 1990 up to June 2026.";
         const PUZZLE_NUMBER    = 46;
         const PUZZLE_ID        = 46;
@@ -1083,13 +1083,18 @@
             });
         }
 
-        function updateScoreBar() {
+        function getScoreTotals() {
             let totalTarget = 0;
             let totalSolved = 0;
-            (activeGameData.tables || []).forEach((tbl, idx) => {
+            (activeGameData?.tables || []).forEach((tbl, idx) => {
                 totalTarget += tbl.answers.length;
                 totalSolved += (solvedAnswers[idx] ? solvedAnswers[idx].size : 0);
             });
+            return { score: totalSolved, maxScore: totalTarget };
+        }
+
+        function updateScoreBar() {
+            const { score: totalSolved, maxScore: totalTarget } = getScoreTotals();
 
             const solvedEl = document.getElementById('solved-count');
             const totalEl = document.getElementById('total-target-count');
@@ -1272,6 +1277,20 @@
             // CHECK 2: Already guessed (correct or wrong)
             const alreadyWrong = wrongGuessesCtrl && typeof wrongGuessesCtrl.has === 'function' && wrongGuessesCtrl.has(canonicalName);
             if (guessedPlayers.has(normCanonical) || alreadyWrong) {
+                const totals = getScoreTotals();
+                if (typeof FootyUI.trackGuess === 'function') {
+                    FootyUI.trackGuess({
+                        guess: canonicalName,
+                        isCorrect: false,
+                        isDuplicate: true,
+                        step: 1,
+                        target: activeGameData ? activeGameData.excluded_player : '',
+                        lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
+                        score: totals.score,
+                        maxScore: totals.maxScore,
+                        extraDetails: 'duplicate guess'
+                    });
+                }
                 FootyUI.toast(isEs ? `¡Ya adivinaste a ${canonicalName}!` : `Already guessed ${canonicalName}!`, 'info');
                 return;
             }
@@ -1292,6 +1311,19 @@
 
             if (matchedTableIndices.length > 0) {
                 // Correct guess!
+                const totals = getScoreTotals();
+                if (typeof FootyUI.trackGuess === 'function') {
+                    FootyUI.trackGuess({
+                        guess: canonicalName,
+                        isCorrect: true,
+                        isDuplicate: false,
+                        step: matchedTableIndices[0] + 1,
+                        target: activeGameData ? activeGameData.excluded_player : '',
+                        lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
+                        score: totals.score,
+                        maxScore: totals.maxScore
+                    });
+                }
                 renderTables();
                 updateScoreBar();
                 saveCurrentProgress();
@@ -1311,6 +1343,19 @@
                 // Incorrect guess
                 livesCtrl.lose();
                 wrongGuessesCtrl.add(canonicalName);
+                const totals = getScoreTotals();
+                if (typeof FootyUI.trackGuess === 'function') {
+                    FootyUI.trackGuess({
+                        guess: canonicalName,
+                        isCorrect: false,
+                        isDuplicate: false,
+                        step: 1,
+                        target: activeGameData ? activeGameData.excluded_player : '',
+                        lives: livesCtrl ? livesCtrl.get() : 0,
+                        score: totals.score,
+                        maxScore: totals.maxScore
+                    });
+                }
                 saveCurrentProgress();
 
                 const criteriaContext = (activeGameData.tables || [])
