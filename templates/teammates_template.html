@@ -141,6 +141,7 @@
     </style>
 
     <!-- JSON-LD Structured Data for SEO -->
+    <!-- GEO:JSONLD_START -->
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -247,6 +248,7 @@
       ]
     }
     </script>
+<!-- GEO:JSONLD_END -->
 </head>
 
 <body class="bg-background text-on-background font-body turf-pattern min-h-screen pb-24">
@@ -502,6 +504,7 @@
 
         <!-- Static Crawlable SEO/GEO Section & Cross-Game Directory -->
         <section class="max-w-2xl mx-auto px-4 mt-14 space-y-8" aria-label="Game Guide and More Challenges">
+            <!-- GEO:ARTICLE_START -->
             <article class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4">
                 <h2 class="font-headline text-xl uppercase italic text-accent tracking-wide">
                     What is Teammates?
@@ -517,9 +520,15 @@
                     <p><strong>Daily Reset:</strong> A new puzzle unlocks every day at 00:00 UTC with 7 days of archive challenges.</p>
                 </div>
             </article>
+<!-- GEO:ARTICLE_END -->
+
+            <!-- GEO:HOWTO_FAQ_START -->
+            <!-- GEO:HOWTO_FAQ_END -->
 
             <!-- More Daily Challenges -->
-            <div id="fa-game-suggestions" data-current-game="teammates"></div>
+            <div id="fa-game-suggestions" data-current-game="teammates">
+                <!-- GEO:SUGGESTIONS_START --><!-- GEO:SUGGESTIONS_END -->
+            </div>
         </section>
     </main>
 
@@ -652,6 +661,8 @@
             <span aria-hidden="true">·</span>
             <a href="../index.html" class="hover:underline hover:text-accent transition-colors">All Games</a>
         </div>
+        <!-- GEO:GAME_FOOTER_LINKS_START -->
+        <!-- GEO:GAME_FOOTER_LINKS_END -->
     </footer>
 
     <!-- Shared component libraries -->
