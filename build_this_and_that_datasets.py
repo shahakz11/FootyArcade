@@ -13,9 +13,9 @@ Criteria Archetypes:
   4. Trophy ∩ Club/League (~15%): e.g. "Won the Champions League AND played in MLS"
 
 Constraints:
-  - Answer pool: 4–9 players (the "Goldilocks" range)
+  - Answer pool: 4–9 players (the "Goldilocks" range), never truncated
   - All answers must appear in all_players.json (autocomplete whitelist)
-  - Minimum MarketValue: €5M to avoid obscure benchwarmers
+  - No market-value floor: every whitelisted player matching both statements qualifies
   - At least 1 player with MarketValue ≥ €30M per puzzle (star anchor)
   - No repeated puzzle scenarios across 180 days
 
@@ -32,8 +32,11 @@ import unicodedata
 from collections import defaultdict
 from itertools import combinations
 
-import pandas as pd
-from scripts.alias_utils import load_aliases_config, get_player_alias_map
+from scripts.alias_utils import (
+    load_aliases_config,
+    get_player_alias_map,
+    normalize_search_text,
+)
 from scripts.nationality_utils import normalize_nationality
 
 KNOWN_MANUAL_ALIASES = {
@@ -51,10 +54,10 @@ KNOWN_MANUAL_ALIASES = {
 # ─────────────────────────────────────────────────────────────
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 OUTPUT_CSV = os.path.join(ROOT_DIR, "daily_this_and_that_games.csv")
+HONOURS_REGISTRY_PATH = os.path.join(ROOT_DIR, "data", "honours_registry.json")
 CYCLE_LENGTH = 180
 MIN_ANSWERS = 4
 MAX_ANSWERS = 9
-MIN_MV = 5_000_000        # Minimum market value to count as a valid answer
 STAR_MV = 30_000_000      # At least 1 player must exceed this in every puzzle
 RANDOM_SEED = 42
 
@@ -215,13 +218,30 @@ LEAGUES = {
         "comp_ids": ["MLS1"],
         "en": "Played in Major League Soccer (MLS)",
         "es": "Jugó en la Major League Soccer (MLS)",
-        "clubs": [],
+        "roster_complete": True,
+        "clubs": [
+            "Atlanta", "Atlanta United", "Austin", "Charlotte", "Chicago", "Chicago Fire",
+            "Chivas USA", "Cincinnati", "Colorado", "Colorado Rapids", "Columbus", "Columbus Crew",
+            "D.C. United", "DC United", "Dallas", "Dallas Burn", "Houston", "Inter Miami",
+            "Kansas City", "LA Galaxy", "LAFC", "Los Angeles", "MetroStars", "Miami",
+            "Miami Fusion", "Minnesota", "Montreal", "Montréal", "Montreal Impact",
+            "NY/NJ MetroStars", "Nashville", "New England", "New York", "New York City",
+            "New York Red Bulls", "Orlando", "Orlando City", "Philadelphia", "Portland",
+            "SJ Earthquakes", "Salt Lake", "San Diego", "San Jose Clash", "Seattle",
+            "Seattle Sounders", "St. Louis CITY", "Tampa Bay Mutiny", "Toronto", "Vancouver",
+        ],
     },
     "Saudi Pro League": {
         "comp_ids": ["SA1"],
         "en": "Played in the Saudi Pro League",
         "es": "Jugó en la Liga Pro Saudí",
-        "clubs": [],
+        "roster_complete": True,
+        "clubs": [
+            "Abha", "Al-Adalah", "Al-Ahli", "Al-Batin", "Al-Ettifaq", "Al-Faisaly",
+            "Al-Fateh", "Al-Fayha", "Al-Hazem", "Al-Hilal", "Al-Ittihad", "Al-Khaleej",
+            "Al-Kholood", "Al-Najma", "Al-Nassr", "Al-Okhdood", "Al-Orobah", "Al-Qadsiah",
+            "Al-Raed", "Al-Riyadh", "Al-Shoulla", "Al-Taawoun", "Al-Tai", "Al-Wehda", "Damac",
+        ],
     },
 }
 
@@ -243,168 +263,15 @@ DISALLOWED_PLAYER_CLUBS = {
     ("Juan Cruz", "Inter"),
 }
 
-# Trophy / Accolade criteria (strictly audited sets of verified winners)
-# Each is a dict: en/es strings + a set of canonical player names
-TROPHIES = [
-    {
-        "id": "ucl_winner",
-        "en": "Won the UEFA Champions League",
-        "es": "Ganó la UEFA Champions League",
-        "players": {
-            # Real Madrid era
-            "Cristiano Ronaldo", "Karim Benzema", "Luka Modrić", "Toni Kroos", "Gareth Bale",
-            "Sergio Ramos", "Marcelo", "Casemiro", "Dani Carvajal", "Isco", "Keylor Navas",
-            "Raphaël Varane", "Lucas Vázquez", "Nacho Fernández", "Marco Asensio", "Vinicius Junior",
-            "Rodrygo", "Thibaut Courtois", "Éder Militão", "David Alaba", "Federico Valverde",
-            "Iker Casillas", "Raúl", "Fernando Hierro", "Roberto Carlos", "Fernando Morientes",
-            "Steve McManaman", "Zinedine Zidane", "Luis Figo", "Claude Makélélé", "Clarence Seedorf",
-            "Christian Panucci", "Guti", "Alvaro Arbeloa", "Álvaro Morata",
-            # Barcelona era
-            "Lionel Messi", "Andrés Iniesta", "Xavi", "Carles Puyol", "Gerard Piqué",
-            "Sergio Busquets", "Dani Alves", "Javier Mascherano", "Jordi Alba", "Neymar",
-            "Luis Suárez", "Ivan Rakitić", "Marc-André ter Stegen", "Pedro", "David Villa",
-            "Thierry Henry", "Samuel Eto'o", "Ronaldinho", "Deco", "Ludovic Giuly",
-            "Juliano Belletti", "Rafael Márquez", "Giovanni van Bronckhorst", "Mark van Bommel",
-            "Víctor Valdés", "Éric Abidal", "Seydou Keita", "Bojan Krkić", "Yaya Touré",
-            # Bayern Munich era
-            "Manuel Neuer", "Thomas Müller", "Robert Lewandowski", "Joshua Kimmich", "Kingsley Coman",
-            "Alphonso Davies", "Jérôme Boateng", "Thiago Alcántara", "Leon Goretzka",
-            "Serge Gnabry", "Philipp Lahm", "Bastian Schweinsteiger", "Franck Ribéry", "Arjen Robben",
-            "Mario Mandžukić", "Javi Martínez", "Dante", "Claudio Pizarro",
-            "Oliver Kahn", "Stefan Effenberg", "Giovane Élber", "Hasan Salihamidžić", "Samuel Kuffour",
-            # Chelsea era
-            "Didier Drogba", "Frank Lampard", "John Terry", "Petr Čech", "Petr Cech",
-            "Ashley Cole", "Gary Cahill", "David Luiz", "Ramires", "John Obi Mikel",
-            "Salomon Kalou", "Fernando Torres", "Juan Mata", "N'Golo Kanté", "Mason Mount",
-            "Kai Havertz", "Jorginho", "Antonio Rüdiger", "César Azpilicueta", "Thiago Silva",
-            "Reece James", "Ben Chilwell", "Hakim Ziyech", "Christian Pulisic", "Édouard Mendy",
-            # Liverpool era
-            "Mohamed Salah", "Sadio Mané", "Roberto Firmino", "Virgil van Dijk", "Alisson",
-            "Jordan Henderson", "James Milner", "Georginio Wijnaldum", "Fabinho",
-            "Trent Alexander-Arnold", "Andrew Robertson", "Divock Origi", "Xherdan Shaqiri",
-            "Steven Gerrard", "Xabi Alonso", "Jamie Carragher", "Sami Hyypiä", "Jerzy Dudek",
-            "Milan Baroš", "Luis García", "Dietmar Hamann", "Harry Kewell", "John Arne Riise",
-            "Djibril Cissé", "Vladimir Šmicer",
-            # Man City era
-            "Erling Haaland", "Kevin De Bruyne", "İlkay Gündoğan", "Bernardo Silva", "Rodri",
-            "Jack Grealish", "Phil Foden", "John Stones", "Rúben Dias", "Kyle Walker",
-            "Manuel Akanji", "Ederson", "Riyad Mahrez", "Julián Álvarez", "Nathan Aké",
-            # Inter 2010
-            "Javier Zanetti", "Diego Milito", "Wesley Sneijder", "Esteban Cambiasso",
-            "Walter Samuel", "Lúcio", "Maicon", "Júlio César", "Goran Pandev", "Cristian Chivu",
-            "Dejan Stanković", "Marco Materazzi",
-            # AC Milan era
-            "Paolo Maldini", "Alessandro Nesta", "Andrea Pirlo", "Gennaro Gattuso", "Kaká",
-            "Filippo Inzaghi", "Andriy Shevchenko", "Massimo Ambrosini", "Dida", "Cafu",
-            "Alessandro Costacurta", "Rivaldo", "Jaap Stam",
-            # Man Utd era
-            "Wayne Rooney", "Carlos Tevez", "Ryan Giggs", "Paul Scholes",
-            "Rio Ferdinand", "Nemanja Vidić", "Patrice Evra", "Edwin van der Sar", "Michael Carrick",
-            "Wes Brown", "John O'Shea", "Darren Fletcher", "Park Ji-sung", "Nani",
-            "Peter Schmeichel", "Roy Keane", "David Beckham", "Andy Cole", "Dwight Yorke",
-            "Teddy Sheringham", "Ole Gunnar Solskjaer", "Nicky Butt", "Denis Irwin",
-            "Gary Neville", "Phil Neville",
-        },
-    },
-    {
-        "id": "world_cup_winner",
-        "en": "Won the FIFA World Cup",
-        "es": "Ganó la Copa del Mundo",
-        "players": {
-            # 2022: Argentina
-            "Lionel Messi", "Ángel Di María", "Julián Álvarez", "Alexis Mac Allister",
-            "Rodrigo De Paul", "Enzo Fernández", "Cristian Romero", "Nicolás Otamendi",
-            "Nahuel Molina", "Nicolás Tagliafico", "Emiliano Martínez", "Lautaro Martínez",
-            "Leandro Paredes", "Lisandro Martínez", "Gonzalo Montiel", "Marcos Acuña",
-            "Paulo Dybala", "Papu Gómez", "Germán Pezzella", "Exequiel Palacios", "Ángel Correa",
-            # 2018: France
-            "Kylian Mbappé", "Antoine Griezmann", "Olivier Giroud", "Paul Pogba",
-            "N'Golo Kanté", "Blaise Matuidi", "Raphaël Varane", "Samuel Umtiti",
-            "Lucas Hernández", "Benjamin Pavard", "Hugo Lloris", "Nabil Fekir",
-            "Ousmane Dembélé", "Corentin Tolisso", "Steven Nzonzi", "Presnel Kimpembe",
-            "Steve Mandanda", "Alphonse Areola", "Djibril Sidibé", "Adil Rami", "Benjamin Mendy",
-            # 2014: Germany
-            "Manuel Neuer", "Philipp Lahm", "Jérôme Boateng", "Mats Hummels",
-            "Benedikt Höwedes", "Bastian Schweinsteiger", "Sami Khedira", "Toni Kroos",
-            "Mesut Özil", "Thomas Müller", "Miroslav Klose", "Mario Götze",
-            "André Schürrle", "Per Mertesacker", "Lukas Podolski", "Julian Draxler",
-            "Matthias Ginter", "Shkodran Mustafi", "Roman Weidenfeller",
-            # 2010: Spain
-            "Iker Casillas", "Sergio Ramos", "Gerard Piqué", "Carles Puyol", "Joan Capdevila",
-            "Sergio Busquets", "Xabi Alonso", "Xavi", "Andrés Iniesta", "Pedro",
-            "David Villa", "Fernando Torres", "Cesc Fàbregas", "Jesús Navas", "Carlos Marchena",
-            "Juan Mata", "Fernando Llorente", "Javi Martínez", "Álvaro Arbeloa", "Pepe Reina",
-            "Víctor Valdés", "Raúl Albiol", "David Silva",
-            # 2006: Italy
-            "Gianluigi Buffon", "Gianluca Zambrotta", "Fabio Cannavaro", "Marco Materazzi",
-            "Fabio Grosso", "Gennaro Gattuso", "Andrea Pirlo", "Mauro Camoranesi",
-            "Simone Perrotta", "Francesco Totti", "Luca Toni", "Alessandro Del Piero",
-            "Daniele De Rossi", "Vincenzo Iaquinta", "Alberto Gilardino", "Filippo Inzaghi",
-            "Alessandro Nesta", "Andrea Barzagli", "Massimo Oddo",
-            # 2002: Brazil
-            "Marcos", "Cafu", "Lúcio", "Roque Júnior", "Edmílson", "Roberto Carlos",
-            "Gilberto Silva", "Kléberson", "Ronaldinho", "Rivaldo", "Ronaldo",
-            "Denílson", "Juninho Paulista", "Vampeta", "Luizão", "Kaká", "Juliano Belletti", "Dida",
-            # 1998: France
-            "Fabien Barthez", "Lilian Thuram", "Laurent Blanc", "Marcel Desailly", "Bixente Lizarazu",
-            "Didier Deschamps", "Emmanuel Petit", "Christian Karembeu", "Zinedine Zidane",
-            "Youri Djorkaeff", "Stéphane Guivarc'h", "Christophe Dugarry", "Thierry Henry",
-            "David Trezeguet", "Patrick Vieira", "Robert Pires", "Frank Leboeuf",
-            # 1994: Brazil
-            "Romário", "Bebeto", "Mauro Silva", "Dunga", "Branco", "Aldair", "Márcio Santos",
-            "Jorginho", "Taffarel", "Zinho", "Mazinho", "Raí", "Cafu", "Ronaldo",
-            # 1990: Germany
-            "Lothar Matthäus", "Jürgen Klinsmann", "Rudi Völler", "Andreas Brehme", "Thomas Hässler",
-            "Guido Buchwald", "Jürgen Kohler", "Klaus Augenthaler", "Thomas Berthold", "Bodo Illgner",
-        },
-    },
-    {
-        "id": "mls_career",
-        "en": "Played in Major League Soccer (MLS)",
-        "es": "Jugó en la Major League Soccer (MLS)",
-        "players": {
-            "David Beckham", "Thierry Henry", "Steven Gerrard", "Frank Lampard",
-            "Wayne Rooney", "Didier Drogba", "Andrea Pirlo", "Kaká", "David Villa",
-            "Zlatan Ibrahimović", "Sebastian Giovinco", "Bastian Schweinsteiger",
-            "Gareth Bale", "Gonzalo Higuaín", "Giorgio Chiellini", "Lorenzo Insigne",
-            "Federico Bernardeschi", "Christian Benteke", "Xherdan Shaqiri", "Riqui Puig",
-            "Carlos Vela", "Javier Hernández", "Denis Bouanga", "Hugo Lloris", "Olivier Giroud",
-            "Luis Suárez", "Lionel Messi", "Sergio Busquets", "Jordi Alba", "Blaise Matuidi",
-            "Robbie Keane", "Tim Howard", "Clint Dempsey", "Landon Donovan", "Nani",
-            "Josef Martínez", "Carlos Valderrama", "Freddie Ljungberg", "Cuauhtémoc Blanco",
-            "Giovani dos Santos", "Jonathan dos Santos", "Jermaine Jones",
-        },
-    },
-    {
-        "id": "ballon_dor",
-        "en": "Won the Ballon d'Or",
-        "es": "Ganó el Balón de Oro",
-        "players": {
-            "Lionel Messi", "Cristiano Ronaldo", "Karim Benzema", "Luka Modrić",
-            "Kaká", "Fabio Cannavaro", "Ronaldinho", "Andriy Shevchenko", "Pavel Nedvěd",
-            "Ronaldo", "Michael Owen", "Rivaldo", "Zinedine Zidane", "Matthias Sammer",
-            "George Weah", "Hristo Stoichkov", "Roberto Baggio", "Marco van Basten",
-            "Jean-Pierre Papin", "Lothar Matthäus", "Ruud Gullit", "Michel Platini",
-            "Karl-Heinz Rummenigge", "Kevin Keegan", "Franz Beckenbauer", "Johan Cruyff",
-            "Gerd Müller", "Bobby Charlton", "Eusébio", "George Best", "Luis Suárez",
-            "Alfredo Di Stéfano",
-        },
-    },
-    {
-        "id": "saudi_career",
-        "en": "Played in the Saudi Pro League",
-        "es": "Jugó en la Liga Pro Saudí",
-        "players": {
-            "Cristiano Ronaldo", "Karim Benzema", "Neymar", "Sadio Mané",
-            "Roberto Firmino", "Rúben Neves", "N'Golo Kanté", "Kalidou Koulibaly",
-            "Allan Saint-Maximin", "Gabri Veiga", "Jordan Henderson",
-            "Marcelo Brozović", "Ivan Rakitić", "Aleksandar Mitrović",
-            "Moussa Diaby", "Aymeric Laporte", "Yassine Bounou", "Riyad Mahrez",
-            "Franck Kessié", "Fabinho", "Alex Telles", "Otávio", "Luiz Gustavo",
-            "Ever Banega", "David Ospina",
-        },
-    },
-]
+def load_honours_registry(registry_path=HONOURS_REGISTRY_PATH):
+    """Load versioned CC0 Wikidata honours registry from data/honours_registry.json."""
+    if not os.path.exists(registry_path):
+        raise FileNotFoundError(
+            f"{registry_path} not found. Run scripts/sync_honours_registry.py first."
+        )
+    with open(registry_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    return data.get("honours", [])
 
 # Target top nations for Club ∩ Nation puzzles
 TOP_NATIONS = [
@@ -473,14 +340,17 @@ def load_player_appearances_by_league():
     dc_path = _best_dc_path()
     app_file = os.path.join(dc_path, "appearances.csv")
     if not os.path.exists(app_file):
-        print("  WARNING: appearances.csv not found — league archetype disabled.")
+        print("  INFO: appearances.csv not found — using .player_career_db.pkl club rosters for roster-complete leagues.")
         return {}
     print("  Loading appearances.csv for league membership...")
-    df = pd.read_csv(app_file, usecols=["player_id", "competition_id"], low_memory=False)
     result = defaultdict(set)
-    for pid, comp in zip(df["player_id"], df["competition_id"]):
-        if pd.notna(pid) and pd.notna(comp):
-            result[int(pid)].add(str(comp))
+    with open(app_file, "r", encoding="utf-8", newline="") as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            pid = (row.get("player_id") or "").strip()
+            comp = (row.get("competition_id") or "").strip()
+            if pid.isdigit() and comp:
+                result[int(pid)].add(comp)
     return result
 
 
@@ -490,9 +360,15 @@ def load_dc_player_name_map():
     pf = os.path.join(dc_path, "players.csv")
     if not os.path.exists(pf):
         return {}
-    df = pd.read_csv(pf, usecols=["player_id", "name"], low_memory=False)
-    return {int(r["player_id"]): re.sub(r'\s*\(\d+\)$', '', str(r["name"])).strip()
-            for _, r in df.iterrows() if pd.notna(r["name"])}
+    result = {}
+    with open(pf, "r", encoding="utf-8", newline="") as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            pid = (row.get("player_id") or "").strip()
+            name = (row.get("name") or "").strip()
+            if pid.isdigit() and name:
+                result[int(pid)] = re.sub(r'\s*\(\d+\)$', '', name).strip()
+    return result
 
 
 # ─────────────────────────────────────────────────────────────
@@ -521,7 +397,25 @@ class ThisAndThatEngine:
         print("Loading player aliases config...")
         alias_cfg = load_aliases_config()
         self.alias_map = get_player_alias_map(alias_cfg)
+        self.alias_map_norm = {
+            normalize_search_text(k): v for k, v in self.alias_map.items() if k
+        }
         print(f"  ✓ {len(self.alias_map)} player alias mappings loaded")
+
+        print("Loading honours registry (data/honours_registry.json)...")
+        self.honours = load_honours_registry()
+        self.honours_by_id = {}
+        self.honour_norm_sets = {}
+        for h in self.honours:
+            hid = h["id"]
+            self.honours_by_id[hid] = h
+            norm_set = set()
+            for pname in h.get("players", []):
+                canon = self._canonicalize_player_name(pname)
+                norm_set.add(normalize_search_text(canon))
+                norm_set.add(normalize_search_text(pname))
+            self.honour_norm_sets[hid] = norm_set
+        print(f"  ✓ {len(self.honours)} honour registries loaded")
 
         print("Loading appearances by league...")
         self.pid_leagues = load_player_appearances_by_league()
@@ -549,27 +443,29 @@ class ThisAndThatEngine:
                 self.name_to_dc_pid[name] = dc_norm[key]
         print(f"  ✓ name_to_dc_pid: {len(self.name_to_dc_pid)} entries")
 
+    def _canonicalize_player_name(self, name):
+        """Canonicalize a player name via manual overrides and aliases_config."""
+        if not name:
+            return ""
+        if name in KNOWN_MANUAL_ALIASES:
+            name = KNOWN_MANUAL_ALIASES[name]
+        elif name in self.alias_map:
+            name = self.alias_map[name]
+        else:
+            norm = normalize_search_text(name)
+            if norm in self.alias_map_norm:
+                name = self.alias_map_norm[norm]
+        return name
+
     def _resolve_entity_name(self, pid):
         n = self.entity_name.get(pid, "")
         if not n:
             n = self.player_metadata.get(pid, {}).get("name", "")
-        # Canonicalize aliases
-        if n in KNOWN_MANUAL_ALIASES:
-            n = KNOWN_MANUAL_ALIASES[n]
-        elif n in self.alias_map:
-            n = self.alias_map[n]
-        return n
+        return self._canonicalize_player_name(n)
 
-    def _is_valid_answer(self, name, mv_threshold=MIN_MV):
-        """Returns True if name is in whitelist with sufficient market value or is a legend."""
-        if name not in self.whitelist:
-            return False
-        mv = self.player_info[name].get("MarketValue", 0)
-        if mv >= mv_threshold:
-            return True
-        if name in self.legends:
-            return True
-        return False
+    def _is_valid_answer(self, name):
+        """Returns True for every whitelisted player in all_players.json (no market-value floor)."""
+        return name in self.whitelist
 
     def get_club_members(self, club_name):
         """Return a {name: MarketValue} dict of valid players who played for club_name."""
@@ -592,25 +488,52 @@ class ThisAndThatEngine:
         return {n: mv for n, mv in members.items()
                 if normalize_nationality(self.player_info[n].get("Nationality", "")) == target_nat}
 
+    def get_league_roster_players(self, league_id):
+        """Return set of canonical player names who played for any club in league_id via .player_career_db.pkl."""
+        league_info = LEAGUES.get(league_id, {})
+        roster_players = set()
+        for lclub in league_info.get("clubs", []):
+            roster_players.update(self.get_club_members(lclub).keys())
+        return roster_players
+
     def get_league_members(self, club_name, league_id):
-        """Return {name: MV} for players who played for club AND appeared in the given league."""
-        comp_ids = set(LEAGUES[league_id]["comp_ids"])
+        """Return {name: MV} for players who played for club AND appeared in the given league.
+        Uses deterministic .player_career_db.pkl club-roster queries for roster-complete leagues
+        (MLS, Saudi Pro League) unioned with Davidcariboo appearances.csv comp_ids when available."""
+        league_info = LEAGUES[league_id]
+        comp_ids = set(league_info["comp_ids"])
+        roster_complete = bool(league_info.get("roster_complete", False))
         members = self.get_club_members(club_name)
+
+        # Avoid generating incomplete pools for Top 5 leagues when appearances.csv is unavailable
+        if not roster_complete and not self.pid_leagues:
+            return {}
+
+        roster_players = self.get_league_roster_players(league_id) if roster_complete else set()
         result = {}
         for name, mv in members.items():
+            in_roster = name in roster_players
             dc_pid = self.name_to_dc_pid.get(name)
-            if dc_pid and self.pid_leagues.get(dc_pid, set()).intersection(comp_ids):
+            in_dc = bool(dc_pid and self.pid_leagues.get(dc_pid, set()).intersection(comp_ids))
+            if in_roster or in_dc:
                 result[name] = mv
         return result
 
     def get_trophy_club_members(self, trophy_id, club_name):
-        """Intersect trophy winner set with club membership."""
-        trophy = next((t for t in TROPHIES if t["id"] == trophy_id), None)
-        if not trophy:
+        """Intersect normalized canonical honour registry winners with club membership."""
+        trophy_norm_set = self.honour_norm_sets.get(trophy_id)
+        if not trophy_norm_set:
             return {}
-        trophy_set = trophy["players"]
         club_members = self.get_club_members(club_name)
-        return {n: mv for n, mv in club_members.items() if n in trophy_set}
+        result = {}
+        for name, mv in club_members.items():
+            canon = self._canonicalize_player_name(name)
+            if (
+                normalize_search_text(name) in trophy_norm_set
+                or normalize_search_text(canon) in trophy_norm_set
+            ):
+                result[name] = mv
+        return result
 
     def _validate_pool(self, pool, scenario_key=""):
         """Validate pool meets Goldilocks criteria. Returns (is_valid, sorted_names)."""
@@ -722,7 +645,7 @@ class ThisAndThatEngine:
         """Archetype 4: Trophy/Accolade ∩ Club puzzles."""
         candidates = []
         print("  Generating Trophy ∩ Club candidates...")
-        for trophy in TROPHIES:
+        for trophy in self.honours:
             for club in ELITE_CLUBS:
                 pool = self.get_trophy_club_members(trophy["id"], club)
                 valid, sorted_names = self._validate_pool(pool)
