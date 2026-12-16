@@ -1075,8 +1075,72 @@ function doGet(e) {
 }
 
 /**
+ * Atomically checks and increments per-minute and daily Giphy upstream fetch
+ * counters in ScriptCache under a short-lived script lock.
+ * Fails closed (returns false) if either budget is exhausted or if LockService
+ * / CacheService is unavailable, times out, or throws.
+ */
+function consumeGiphyFetchBudget_(cache) {
+  var PER_MINUTE_BUDGET = 30;
+  var DAILY_BUDGET = 1000;
+  var LOCK_TIMEOUT_MS = 3000;
+  var MINUTE_TTL_SECONDS = 120;
+  var DAILY_TTL_SECONDS = 21600; // 6 hours (Apps Script CacheService maximum)
+
+  var lock = null;
+  var lockAcquired = false;
+  try {
+    var activeCache = cache || CacheService.getScriptCache();
+    if (!activeCache) {
+      return false;
+    }
+
+    lock = LockService.getScriptLock();
+    if (!lock || !lock.tryLock(LOCK_TIMEOUT_MS)) {
+      return false;
+    }
+    lockAcquired = true;
+
+    var now = new Date();
+    var minuteBucket = Math.floor(now.getTime() / 60000);
+    var utcDay = now.toISOString().slice(0, 10);
+    var minuteKey = 'giphy_budget_min_' + minuteBucket;
+    var dayKey = 'giphy_budget_day_' + utcDay;
+
+    var rawMin = activeCache.get(minuteKey);
+    var rawDay = activeCache.get(dayKey);
+    var minCount = rawMin !== null && rawMin !== undefined && rawMin !== '' ? parseInt(rawMin, 10) : 0;
+    var dayCount = rawDay !== null && rawDay !== undefined && rawDay !== '' ? parseInt(rawDay, 10) : 0;
+
+    if (isNaN(minCount) || minCount < 0 || isNaN(dayCount) || dayCount < 0) {
+      return false;
+    }
+
+    if (minCount >= PER_MINUTE_BUDGET || dayCount >= DAILY_BUDGET) {
+      return false;
+    }
+
+    activeCache.put(minuteKey, String(minCount + 1), MINUTE_TTL_SECONDS);
+    activeCache.put(dayKey, String(dayCount + 1), DAILY_TTL_SECONDS);
+    return true;
+  } catch (budgetErr) {
+    console.warn('Giphy fetch budget check failed closed:', budgetErr);
+    return false;
+  } finally {
+    if (lock && lockAcquired) {
+      try {
+        lock.releaseLock();
+      } catch (releaseErr) {
+        console.warn('Giphy budget lock release failed:', releaseErr);
+      }
+    }
+  }
+}
+
+/**
  * Proxies Giphy GIF searches server-side using GIPHY_API_KEY from Script Properties.
- * Validates and length-limits the query, caches candidate URLs via CacheService,
+ * Validates, normalizes, and length-limits the query, caches candidate URLs via
+ * CacheService, enforces per-minute and daily upstream fetch budgets on cache misses,
  * and returns only a single selected GIF URL.
  */
 function handleGiphySearch(params) {
@@ -1086,7 +1150,17 @@ function handleGiphySearch(params) {
 
   try {
     var rawQuery = (params && (params.q !== undefined ? params.q : params.query)) || '';
-    var query = String(rawQuery).trim().replace(/\s+/g, ' ').slice(0, MAX_QUERY_LENGTH);
+    var normalizedRaw = String(rawQuery);
+    if (typeof normalizedRaw.normalize === 'function') {
+      normalizedRaw = normalizedRaw.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    }
+    var query = normalizedRaw
+      .toLowerCase()
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, MAX_QUERY_LENGTH)
+      .trim();
 
     if (!query) {
       return ContentService.createTextOutput(JSON.stringify({
@@ -1106,7 +1180,7 @@ function handleGiphySearch(params) {
       })).setMimeType(ContentService.MimeType.JSON);
     }
 
-    var cacheKey = 'giphy_v1_' + query.toLowerCase();
+    var cacheKey = 'giphy_v1_' + query;
     var cache = null;
     try {
       cache = CacheService.getScriptCache();
@@ -1125,6 +1199,14 @@ function handleGiphySearch(params) {
       }
     } catch (cacheReadErr) {
       console.warn('Giphy cache read failed:', cacheReadErr);
+    }
+
+    if (!consumeGiphyFetchBudget_(cache)) {
+      return ContentService.createTextOutput(JSON.stringify({
+        status: 'error',
+        gifUrl: null,
+        message: 'Giphy rate limit exceeded'
+      })).setMimeType(ContentService.MimeType.JSON);
     }
 
     var giphyUrl = 'https://api.giphy.com/v1/gifs/search?api_key=' + encodeURIComponent(giphyApiKey) +
