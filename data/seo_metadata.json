@@ -797,7 +797,7 @@
         "howto_steps": [
           {
             "name": "Read Both Career Statements",
-            "text": "Inspect the two criteria shown at the top of the board, such as dual-club histories or scoring milestones."
+            "text": "Inspect the two criteria shown at the top of the board, such as dual-club histories, club-and-nation pairings, league spells, or major honours."
           },
           {
             "name": "Find Every Matching Player",
@@ -819,7 +819,7 @@
           },
           {
             "question": "Where is This & That player data verified?",
-            "answer": "All club spells, nationalities, and career stat intersections are verified against Transfermarkt records updated to June 2026."
+            "answer": "All club spells, nationalities, and league rosters are verified against Transfermarkt records updated to June 2026, with UEFA Champions League, FIFA World Cup (1990–2026), and Ballon d'Or (1956–2026) honours synced from Wikidata."
           }
         ]
       }
@@ -851,7 +851,7 @@
         "howto_steps": [
           {
             "name": "Lee ambas condiciones",
-            "text": "Revisa los dos criterios de la parte superior, como pasos por dos clubes o marcas goleadoras compartidas."
+            "text": "Revisa los dos criterios de la parte superior, como pasos por dos clubes, combinaciones de club y país, ligas o grandes títulos."
           },
           {
             "name": "Encuentra a cada jugador válido",
@@ -873,7 +873,7 @@
           },
           {
             "question": "¿Con qué base de datos se verifica Esto y Aquello?",
-            "answer": "Todos los pasos por clubes, nacionalidades y estadísticas están verificados en Transfermarkt, actualizados a junio de 2026."
+            "answer": "Todos los pasos por clubes, nacionalidades y plantillas de liga están verificados en Transfermarkt hasta junio de 2026, con títulos de UEFA Champions League, Copa del Mundo (1990–2026) y Balón de Oro (1956–2026) sincronizados desde Wikidata."
           }
         ]
       }

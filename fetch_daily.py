@@ -1341,8 +1341,10 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
         "if (typeof FootyI18n !== 'undefined') FootyI18n.setLang('es');\n        const MAX_BACK_DAYS"
     )
 
-    # 8. Inject canonical Spanish <article> GEO block and static sibling links in <body> from games.json
-    es_html = build_geo_surfaces.inject_game_geo_blocks(es_html, game_cfg, lang="es")
+    # 8. Inject canonical Spanish <article>, visible How-To/FAQ, and static sibling links in <body>
+    es_html = build_geo_surfaces.inject_game_geo_blocks(
+        es_html, game_cfg, lang="es", seo_metadata=load_seo_metadata()
+    )
     resolved_games = all_games if all_games is not None else load_all_games()
     es_html = build_geo_surfaces.inject_game_static_links(es_html, resolved_games, game_id, lang="es")
 
@@ -2634,9 +2636,11 @@ def compile_game(game_cfg, puzzle_num, day_offset=0, max_back_days=7, content_pu
     else:
         compiled = html.replace("</body>", injection + "\n</body>")
 
-    # Inject canonical English <article> GEO block and static sibling links from games.json
+    # Inject canonical English <article>, visible How-To/FAQ, and static sibling links
     resolved_games = all_games if all_games is not None else load_all_games()
-    compiled = build_geo_surfaces.inject_game_geo_blocks(compiled, game_cfg, lang="en")
+    compiled = build_geo_surfaces.inject_game_geo_blocks(
+        compiled, game_cfg, lang="en", seo_metadata=load_seo_metadata()
+    )
     compiled = build_geo_surfaces.inject_game_static_links(compiled, resolved_games, game_id, lang="en")
 
     # Render English <head> metadata and JSON-LD from data/seo_metadata.json

@@ -446,13 +446,107 @@ def render_game_article(game_cfg, lang="en", indent="            "):
     return _indent_block(raw, indent)
 
 
-def inject_game_geo_blocks(html_content, game_cfg, lang="en"):
-    """Injects canonical JSON-LD and <article> blocks into a game HTML page."""
+_CACHED_SEO_METADATA = None
+
+
+def load_seo_metadata(root_dir=None):
+    """Loads canonical data/seo_metadata.json registry (cached)."""
+    global _CACHED_SEO_METADATA
+    if root_dir is None and _CACHED_SEO_METADATA is not None:
+        return _CACHED_SEO_METADATA
+    base_dir = root_dir or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    seo_path = os.path.join(base_dir, "data", "seo_metadata.json")
+    if not os.path.exists(seo_path):
+        return {}
+    with open(seo_path, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    if root_dir is None:
+        _CACHED_SEO_METADATA = data
+    return data
+
+
+def render_game_howto_faq(game_cfg, lang="en", indent="            ", seo_metadata=None):
+    """
+    Renders visible 3-step How-To card and 3-item collapsible <details> FAQ accordion
+    from the canonical data/seo_metadata.json registry (falling back to game_cfg) so
+    visible HTML and JSON-LD HowTo/FAQPage remain strictly 1:1.
+    """
+    is_es = lang == "es"
+    gid = game_cfg["id"]
+    registry = seo_metadata if seo_metadata is not None else load_seo_metadata()
+    ld_entry = registry.get(gid, {}).get(lang, {}).get("jsonld") if registry else None
+
+    if ld_entry:
+        howto_heading = ld_entry["howto_name"]
+        steps_src = ld_entry["howto_steps"]
+        faqs_src = ld_entry["faqs"]
+    elif is_es:
+        howto_heading = f"Cómo jugar a {game_cfg['name_es']}"
+        steps_src = game_cfg.get("howToSteps_es", [])
+        faqs_src = game_cfg.get("faqs_es", [])
+    else:
+        howto_heading = f"How to Play {game_cfg['name']}"
+        steps_src = game_cfg.get("howToSteps", [])
+        faqs_src = game_cfg.get("faqs", [])
+
+    faq_heading = "PREGUNTAS FRECUENTES" if is_es else "FREQUENTLY ASKED QUESTIONS"
+
+    step_items = []
+    for idx, step in enumerate(steps_src, start=1):
+        step_items.extend([
+            '        <li class="flex items-start gap-3">',
+            f'            <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">{idx:02d}</span>',
+            '            <div class="min-w-0">',
+            f'                <h3 class="font-title text-sm font-bold text-on-background">{_escape_text(step["name"])}</h3>',
+            f'                <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">{_escape_text(step["text"])}</p>',
+            '            </div>',
+            '        </li>',
+        ])
+
+    faq_items = []
+    for idx, faq in enumerate(faqs_src):
+        open_attr = " open" if idx == 0 else ""
+        faq_items.extend([
+            f'        <details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors"{open_attr}>',
+            '            <summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">',
+            f'                <span>{_escape_text(faq["question"])}</span>',
+            '                <svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>',
+            '            </summary>',
+            '            <div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">',
+            f'                <p>{_escape_text(faq["answer"])}</p>',
+            '            </div>',
+            '        </details>',
+        ])
+
+    raw = "\n".join([
+        '<section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="howto-heading">',
+        '    <h2 id="howto-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">',
+        f'        {_escape_text(howto_heading)}',
+        '    </h2>',
+        '    <ol class="space-y-4">',
+        *step_items,
+        '    </ol>',
+        '</section>',
+        '<section class="space-y-4" aria-labelledby="faq-heading">',
+        f'    <h2 id="faq-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{_escape_text(faq_heading)}</h2>',
+        '    <div class="space-y-3">',
+        *faq_items,
+        '    </div>',
+        '</section>',
+    ])
+    return _indent_block(raw, indent)
+
+
+def inject_game_geo_blocks(html_content, game_cfg, lang="en", seo_metadata=None):
+    """Injects canonical JSON-LD, <article>, and visible How-To/FAQ blocks into a game HTML page."""
     if not game_cfg or "geoSummary" not in game_cfg or "articleBody" not in game_cfg:
         return html_content
 
     jsonld_script = render_game_jsonld_script(game_cfg, lang=lang, indent="    ")
     article_html = render_game_article(game_cfg, lang=lang, indent="            ")
+    howto_faq_html = render_game_howto_faq(
+        game_cfg, lang=lang, indent="            ", seo_metadata=seo_metadata
+    )
 
     updated, _ = _replace_between_markers(
         html_content,
@@ -465,6 +559,12 @@ def inject_game_geo_blocks(html_content, game_cfg, lang="en"):
         "<!-- GEO:ARTICLE_START -->",
         "<!-- GEO:ARTICLE_END -->",
         article_html,
+    )
+    updated, _ = _replace_between_markers(
+        updated,
+        "<!-- GEO:HOWTO_FAQ_START -->",
+        "<!-- GEO:HOWTO_FAQ_END -->",
+        howto_faq_html,
     )
     return updated
 
