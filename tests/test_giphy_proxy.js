@@ -11,6 +11,7 @@ const REPO_ROOT = path.resolve(__dirname, '..');
 function createMockElement(id, tagName = 'div') {
     const classes = new Set();
     const children = [];
+    const attrs = {};
     let text = '';
     return {
         id,
@@ -18,6 +19,11 @@ function createMockElement(id, tagName = 'div') {
         src: '',
         style: {},
         dataset: {},
+        setAttribute: (k, v) => { attrs[k] = String(v); },
+        getAttribute: (k) => (Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null),
+        removeAttribute: (k) => { delete attrs[k]; },
+        hasAttribute: (k) => Object.prototype.hasOwnProperty.call(attrs, k),
+        focus: () => {},
         classList: {
             add: (...cls) => cls.forEach(c => classes.add(c)),
             remove: (...cls) => cls.forEach(c => classes.delete(c)),
@@ -158,9 +164,32 @@ function buildFrontendSandbox(footyUiSource, fetchImpl) {
     return { sandbox, mockElements };
 }
 
-function loadGasSandbox({ apiKey = '', cacheStore = {}, urlFetchHandler = null }) {
+function loadGasSandbox({
+    apiKey = '',
+    cacheStore = {},
+    urlFetchHandler = null,
+    lockService = null,
+    cacheService = null
+}) {
     const gasCode = fs.readFileSync(path.join(REPO_ROOT, 'gas', 'Code.js'), 'utf8');
     const urlFetchCalls = [];
+
+    const defaultCacheService = {
+        getScriptCache: () => ({
+            get: (k) => (Object.prototype.hasOwnProperty.call(cacheStore, k) ? cacheStore[k] : null),
+            put: (k, v, ttl) => {
+                cacheStore[k] = v;
+                cacheStore.__lastTtl = ttl;
+            }
+        })
+    };
+
+    const defaultLockService = {
+        getScriptLock: () => ({
+            tryLock: () => true,
+            releaseLock: () => {}
+        })
+    };
 
     const sandbox = {
         console: { log: () => {}, warn: () => {}, error: () => {} },
@@ -170,15 +199,8 @@ function loadGasSandbox({ apiKey = '', cacheStore = {}, urlFetchHandler = null }
                 getProperty: (key) => (key === 'GIPHY_API_KEY' ? apiKey : '')
             })
         },
-        CacheService: {
-            getScriptCache: () => ({
-                get: (k) => (Object.prototype.hasOwnProperty.call(cacheStore, k) ? cacheStore[k] : null),
-                put: (k, v, ttl) => {
-                    cacheStore[k] = v;
-                    cacheStore.__lastTtl = ttl;
-                }
-            })
-        },
+        CacheService: cacheService || defaultCacheService,
+        LockService: lockService || defaultLockService,
         UrlFetchApp: {
             fetch: (url, opts) => {
                 urlFetchCalls.push({ url, opts });
@@ -346,16 +368,16 @@ async function runTests() {
         assert(!raw1.includes('super-secret-giphy-key'), 'Response must never leak API key');
         assert.strictEqual(urlFetchCalls.length, 1);
         assert(urlFetchCalls[0].url.includes('rating=g'), 'Giphy call must enforce rating=g');
-        assert(urlFetchCalls[0].url.includes('q=Soccer%20Celebration'), 'Query must be normalized');
+        assert(urlFetchCalls[0].url.includes('q=soccer%20celebration'), 'Query must be normalized to lowercase alphanumeric and single spaces');
         assert.strictEqual(cacheStore.__lastTtl, 21600, 'Should cache valid results for 6 hours');
 
-        // Second call with different casing should hit cache
-        const out2 = sandbox.doGet({ parameter: { action: 'giphy_search', q: 'soccer celebration' } });
+        // Second call with different casing and punctuation variants should hit cache
+        const out2 = sandbox.doGet({ parameter: { action: 'giphy_search', q: 'Soccer!!!   Celebration?' } });
         const parsed2 = JSON.parse(out2.getContent());
         assert.strictEqual(parsed2.status, 'success');
         assert(parsed2.gifUrl, 'Cache hit should return a GIF URL');
         assert.strictEqual(urlFetchCalls.length, 1, 'Cache hit must not call UrlFetchApp again');
-        console.log('  ✓ GAS giphy_search enforces rating=g, caches results, and returns only selected gifUrl');
+        console.log('  ✓ GAS giphy_search enforces rating=g, normalizes punctuation/case, caches results, and returns only selected gifUrl');
     }
 
     // 4d. Overlong query truncation
@@ -390,6 +412,139 @@ async function runTests() {
         assert.strictEqual(parsed.gifUrl, null);
         assert(!raw.includes('TOP_SECRET_KEY_12345'), 'Error response must not leak GIPHY_API_KEY');
         console.log('  ✓ GAS giphy_search handles exceptions without leaking GIPHY_API_KEY');
+    }
+
+    // 4f. Per-minute upstream fetch budget throttles cache-busting bursts while keeping cached queries unthrottled
+    {
+        const cacheStore = {};
+        const { sandbox, urlFetchCalls } = loadGasSandbox({
+            apiKey: 'budget-test-key',
+            cacheStore,
+            urlFetchHandler: () => ({
+                getResponseCode: () => 200,
+                getContentText: () => JSON.stringify({
+                    data: [
+                        { images: { downsized_medium: { url: 'https://media.giphy.com/media/probe/giphy.gif' } } }
+                    ]
+                })
+            })
+        });
+
+        let rateLimitedCount = 0;
+        for (let i = 1; i <= 65; i++) {
+            const out = sandbox.doGet({ parameter: { action: 'giphy_search', q: `inert-probe-${i}` } });
+            const parsed = JSON.parse(out.getContent());
+            if (parsed.status === 'error') {
+                assert.strictEqual(parsed.gifUrl, null);
+                assert.strictEqual(parsed.message, 'Giphy rate limit exceeded');
+                rateLimitedCount++;
+            } else {
+                assert.strictEqual(parsed.status, 'success');
+                assert.strictEqual(parsed.gifUrl, 'https://media.giphy.com/media/probe/giphy.gif');
+            }
+        }
+
+        assert(urlFetchCalls.length > 0 && urlFetchCalls.length < 65, `Expected upstream fetches to be capped below 65, got ${urlFetchCalls.length}`);
+        assert.strictEqual(urlFetchCalls.length, 30, 'Expected per-minute budget cap of 30 upstream fetches');
+        assert.strictEqual(rateLimitedCount, 35, 'Expected remaining 35 burst requests to be rate-limited');
+
+        // Previously cached query must remain unthrottled even after budget is exhausted
+        const cachedOut = sandbox.doGet({ parameter: { action: 'giphy_search', q: 'inert-probe-1' } });
+        const cachedParsed = JSON.parse(cachedOut.getContent());
+        assert.strictEqual(cachedParsed.status, 'success');
+        assert.strictEqual(cachedParsed.gifUrl, 'https://media.giphy.com/media/probe/giphy.gif');
+        assert.strictEqual(urlFetchCalls.length, 30, 'Cached lookup must not trigger UrlFetchApp.fetch');
+        console.log('  ✓ GAS giphy_search enforces per-minute upstream fetch budget while serving cached queries');
+    }
+
+    // 4g. Daily upstream fetch budget fails closed on cache misses while serving cached queries
+    {
+        const utcDay = new Date().toISOString().slice(0, 10);
+        const cacheStore = {
+            [`giphy_budget_day_${utcDay}`]: '1000',
+            'giphy_v1_cached var': JSON.stringify(['https://media.giphy.com/media/var/giphy.gif'])
+        };
+        const { sandbox, urlFetchCalls } = loadGasSandbox({
+            apiKey: 'daily-budget-key',
+            cacheStore
+        });
+
+        const missOut = sandbox.doGet({ parameter: { action: 'giphy_search', q: 'uncached query' } });
+        const missParsed = JSON.parse(missOut.getContent());
+        assert.strictEqual(missParsed.status, 'error');
+        assert.strictEqual(missParsed.gifUrl, null);
+        assert.strictEqual(missParsed.message, 'Giphy rate limit exceeded');
+        assert.strictEqual(urlFetchCalls.length, 0, 'Daily budget cap must block uncached UrlFetchApp.fetch');
+
+        const hitOut = sandbox.doGet({ parameter: { action: 'giphy_search', q: 'Cached VAR!' } });
+        const hitParsed = JSON.parse(hitOut.getContent());
+        assert.strictEqual(hitParsed.status, 'success');
+        assert.strictEqual(hitParsed.gifUrl, 'https://media.giphy.com/media/var/giphy.gif');
+        assert.strictEqual(urlFetchCalls.length, 0);
+        console.log('  ✓ GAS giphy_search enforces daily upstream fetch budget');
+    }
+
+    // 4h. Fail closed when LockService times out/throws or CacheService throws
+    {
+        // Lock timeout
+        const lockTimeoutEnv = loadGasSandbox({
+            apiKey: 'lock-key',
+            lockService: {
+                getScriptLock: () => ({
+                    tryLock: () => false,
+                    releaseLock: () => {}
+                })
+            }
+        });
+        const timeoutParsed = JSON.parse(
+            lockTimeoutEnv.sandbox.doGet({ parameter: { action: 'giphy_search', q: 'goal' } }).getContent()
+        );
+        assert.strictEqual(timeoutParsed.status, 'error');
+        assert.strictEqual(timeoutParsed.gifUrl, null);
+        assert.strictEqual(timeoutParsed.message, 'Giphy rate limit exceeded');
+        assert.strictEqual(lockTimeoutEnv.urlFetchCalls.length, 0, 'Lock timeout must fail closed');
+
+        // LockService throws
+        const lockThrowEnv = loadGasSandbox({
+            apiKey: 'lock-key',
+            lockService: {
+                getScriptLock: () => { throw new Error('LockService unavailable'); }
+            }
+        });
+        const lockThrowParsed = JSON.parse(
+            lockThrowEnv.sandbox.doGet({ parameter: { action: 'giphy_search', q: 'goal' } }).getContent()
+        );
+        assert.strictEqual(lockThrowParsed.status, 'error');
+        assert.strictEqual(lockThrowParsed.gifUrl, null);
+        assert.strictEqual(lockThrowParsed.message, 'Giphy rate limit exceeded');
+        assert.strictEqual(lockThrowEnv.urlFetchCalls.length, 0, 'LockService error must fail closed');
+
+        // CacheService throws
+        const cacheThrowEnv = loadGasSandbox({
+            apiKey: 'cache-key',
+            cacheService: {
+                getScriptCache: () => { throw new Error('CacheService unavailable'); }
+            }
+        });
+        const cacheThrowParsed = JSON.parse(
+            cacheThrowEnv.sandbox.doGet({ parameter: { action: 'giphy_search', q: 'goal' } }).getContent()
+        );
+        assert.strictEqual(cacheThrowParsed.status, 'error');
+        assert.strictEqual(cacheThrowParsed.gifUrl, null);
+        assert.strictEqual(cacheThrowParsed.message, 'Giphy rate limit exceeded');
+        assert.strictEqual(cacheThrowEnv.urlFetchCalls.length, 0, 'CacheService error must fail closed');
+        console.log('  ✓ GAS giphy_search fails closed when LockService or CacheService fails/times out');
+    }
+
+    // 4i. Punctuation-only queries are rejected as empty without consuming budget
+    {
+        const { sandbox, urlFetchCalls } = loadGasSandbox({ apiKey: 'test-key' });
+        const out = sandbox.doGet({ parameter: { action: 'giphy_search', q: '!!! --- ???' } });
+        const parsed = JSON.parse(out.getContent());
+        assert.strictEqual(parsed.status, 'error');
+        assert.strictEqual(parsed.gifUrl, null);
+        assert.strictEqual(urlFetchCalls.length, 0);
+        console.log('  ✓ GAS giphy_search rejects punctuation-only queries');
     }
 
     console.log('\n✅ All Giphy Apps Script proxy tests passed!');

@@ -188,6 +188,7 @@ function runTests() {
             postData: {
                 contents: JSON.stringify({
                     type: 'var_check',
+                    gameId: 'top_transfers',
                     guess: 'Test Player',
                 }),
             },
@@ -234,6 +235,7 @@ function runTests() {
             postData: {
                 contents: JSON.stringify({
                     type: 'var_check',
+                    gameId: 'top_transfers',
                     guess: 'Test Player',
                 }),
             },

@@ -7,6 +7,122 @@ const OUTREACH_TAB_ES = "Outreach - Spanish";
 const OUTREACH_TAB_EN = "Outreach - English";
 const SENDER_NAME = "Playmaker Team";
 const SPREADSHEET_ID = "1ZNJ57i7kVUYrdW4q4S3lRe4NqYUM7-lL4RQtSzX0_8Q";
+const OUTREACH_API_TOKEN_PROPERTY = "OUTREACH_API_TOKEN";
+const STATUS_OPTIONS = ["PENDING_REVIEW", "READY", "SENT", "BOUNCED", "FALLBACK_SENT", "SKIP", "ERROR"];
+const PUBLIC_FQDN_REGEX = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+const IPV4_LITERAL_REGEX = /^\d{1,3}(?:\.\d{1,3}){3}$/;
+const BLOCKED_DOMAIN_SUFFIXES = [
+  ".local",
+  ".internal",
+  ".localhost",
+  ".localdomain",
+  ".lan",
+  ".home.arpa",
+  ".intranet",
+  ".corp"
+];
+
+/**
+ * Constant-time string comparison to prevent timing leaks on shared secrets.
+ */
+function constantTimeEquals(a, b) {
+  if (typeof a !== "string" || typeof b !== "string") return false;
+  const lenA = a.length;
+  const lenB = b.length;
+  let diff = lenA ^ lenB;
+  const maxLen = Math.max(lenA, lenB);
+  for (let i = 0; i < maxLen; i++) {
+    const charA = i < lenA ? a.charCodeAt(i) : 0;
+    const charB = i < lenB ? b.charCodeAt(i) : 0;
+    diff |= charA ^ charB;
+  }
+  return diff === 0;
+}
+
+/**
+ * Validates the caller-supplied API token against Script Properties (fails closed).
+ */
+function isAuthorizedRequest(e, payload) {
+  let expectedToken = "";
+  try {
+    const props = PropertiesService.getScriptProperties();
+    expectedToken = props ? String(props.getProperty(OUTREACH_API_TOKEN_PROPERTY) || "") : "";
+  } catch (err) {
+    return false;
+  }
+  if (!expectedToken) {
+    return false;
+  }
+
+  let suppliedToken = "";
+  if (payload && typeof payload.token === "string") {
+    suppliedToken = payload.token;
+  } else if (e && e.parameter && typeof e.parameter.token === "string") {
+    suppliedToken = e.parameter.token;
+  }
+  if (!suppliedToken) {
+    return false;
+  }
+
+  return constantTimeEquals(expectedToken, suppliedToken);
+}
+
+/**
+ * Standard JSON response for unauthorized HTTP requests.
+ */
+function unauthorizedResponse() {
+  return ContentService.createTextOutput(JSON.stringify({ status: "unauthorized" }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+/**
+ * Validates and normalizes a raw domain input against a strict public FQDN allowlist.
+ * Rejects credentials, ports, query/fragment delimiters, whitespace, IPv4/IPv6 literals,
+ * and non-public/local hostnames before any outbound UrlFetchApp.fetch call.
+ */
+function validateAndNormalizeDomain(rawDomain) {
+  if (typeof rawDomain !== "string") {
+    throw new Error("Dominio inválido");
+  }
+
+  const trimmed = rawDomain.trim();
+  if (!trimmed) {
+    throw new Error("Dominio inválido");
+  }
+
+  let domain = trimmed
+    .replace(/^https?:\/\//i, "")
+    .replace(/\/+$/, "")
+    .replace(/^www\./i, "")
+    .toLowerCase();
+
+  if (
+    !domain ||
+    domain.length > 253 ||
+    /[@:?#\s\\\/\[\]]/.test(domain) ||
+    IPV4_LITERAL_REGEX.test(domain) ||
+    !PUBLIC_FQDN_REGEX.test(domain) ||
+    domain === "localhost" ||
+    BLOCKED_DOMAIN_SUFFIXES.some(suffix => domain.endsWith(suffix))
+  ) {
+    throw new Error("Dominio inválido");
+  }
+
+  return domain;
+}
+
+/**
+ * Prevents spreadsheet formula injection by prefixing values that begin with
+ * =, +, -, or @ (even after leading whitespace) with a single quote.
+ */
+function sanitizeSheetCell(value) {
+  if (value === null || value === undefined) return "";
+  const str = String(value);
+  if (/^[\t\r\n ]*[=+\-@]/.test(str)) {
+    return "'" + str;
+  }
+  return str;
+}
 
 /**
  * Returns active spreadsheet or opens via ID fallback
@@ -306,7 +422,7 @@ function setupSheetTab(tabName, leads) {
 
   // Status dropdown validation
   const statusRule = SpreadsheetApp.newDataValidation()
-    .requireValueInList(["READY", "SENT", "BOUNCED", "FALLBACK_SENT", "SKIP", "ERROR"], true)
+    .requireValueInList(STATUS_OPTIONS, true)
     .build();
   sheet.getRange(2, 1, Math.max(sheet.getLastRow() - 1, 1), 1).setDataValidation(statusRule);
 
@@ -375,7 +491,7 @@ function promptProspectDomains() {
   });
 
   const tabName = isSpanish ? OUTREACH_TAB_ES : OUTREACH_TAB_EN;
-  let summaryMsg = "✅ ¡Proceso completado!\nSe agregaron " + addedCount + " prospectos nuevos a la pestaña '" + tabName + "' listos para enviar.";
+  let summaryMsg = "✅ ¡Proceso completado!\nSe agregaron " + addedCount + " prospectos nuevos a la pestaña '" + tabName + "' en estado 'PENDING_REVIEW' para revisión.";
   if (errors.length > 0) {
     summaryMsg += "\n\n⚠️ No se pudieron analizar:\n- " + errors.join("\n- ");
   }
@@ -386,14 +502,7 @@ function promptProspectDomains() {
  * Crawls a domain, extracts emails/forms/socials, creates tailored pitch, and appends to Sheet
  */
 function prospectAndAddDomain(rawDomain, isSpanish) {
-  let domain = rawDomain.trim().toLowerCase()
-    .replace(/^https?:\/\//i, "")
-    .replace(/\/.*$/, "")
-    .replace(/^www\./i, "");
-
-  if (!domain || !domain.includes(".")) {
-    throw new Error("Dominio inválido");
-  }
+  const domain = validateAndNormalizeDomain(rawDomain);
 
   const ss = getTargetSpreadsheet();
   const tabName = isSpanish ? OUTREACH_TAB_ES : OUTREACH_TAB_EN;
@@ -421,7 +530,7 @@ function prospectAndAddDomain(rawDomain, isSpanish) {
   try {
     const res = UrlFetchApp.fetch(homeUrl, {
       muteHttpExceptions: true,
-      followRedirects: true,
+      followRedirects: false,
       headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" }
     });
     if (res.getResponseCode() === 200) {
@@ -430,8 +539,10 @@ function prospectAndAddDomain(rawDomain, isSpanish) {
   } catch (e) {
     try {
       homeUrl = "http://" + domain;
-      const res = UrlFetchApp.fetch(homeUrl, { muteHttpExceptions: true, followRedirects: true });
-      html = res.getContentText() || "";
+      const res = UrlFetchApp.fetch(homeUrl, { muteHttpExceptions: true, followRedirects: false });
+      if (res.getResponseCode() === 200) {
+        html = res.getContentText() || "";
+      }
     } catch (e2) {}
   }
 
@@ -472,7 +583,7 @@ function prospectAndAddDomain(rawDomain, isSpanish) {
     try {
       const subRes = UrlFetchApp.fetch(subUrl, {
         muteHttpExceptions: true,
-        followRedirects: true,
+        followRedirects: false,
         headers: { "User-Agent": "Mozilla/5.0" }
       });
       if (subRes.getResponseCode() === 200) {
@@ -550,26 +661,26 @@ function prospectAndAddDomain(rawDomain, isSpanish) {
            "Best regards,\n\nPlaymaker Team\nhttps://playmaker.best";
   }
 
-  const initialStatus = primaryEmail ? "READY" : "FALLBACK_SENT";
-  const notesLog = primaryEmail ? "Auto-prospectado desde " + domain : "Sin email público detectado. Usar Fallback Channel";
+  const initialStatus = primaryEmail ? "PENDING_REVIEW" : "FALLBACK_SENT";
+  const notesLog = primaryEmail ? "Auto-prospectado desde " + domain + " (Pendiente de revisión)" : "Sin email público detectado. Usar Fallback Channel";
 
   sheet.appendRow([
     initialStatus,
-    company,
+    sanitizeSheetCell(company),
     isSpanish ? "Medio Deportivo / Web" : "Sports Media / Web",
-    primaryEmail,
+    sanitizeSheetCell(primaryEmail),
     fallbackChannel,
-    fallbackUrl,
-    subject,
-    body,
+    sanitizeSheetCell(fallbackUrl),
+    sanitizeSheetCell(subject),
+    sanitizeSheetCell(body),
     "",
-    notesLog
+    sanitizeSheetCell(notesLog)
   ]);
 
   // Apply status dropdown validation to newly appended row
   const lastRow = sheet.getLastRow();
   const statusRule = SpreadsheetApp.newDataValidation()
-    .requireValueInList(["READY", "SENT", "BOUNCED", "FALLBACK_SENT", "SKIP", "ERROR"], true)
+    .requireValueInList(STATUS_OPTIONS, true)
     .build();
   sheet.getRange(lastRow, 1).setDataValidation(statusRule);
 
@@ -714,7 +825,7 @@ function resetActiveTabToReady() {
   if (lastRow > 1) {
     for (let r = 2; r <= lastRow; r++) {
       const current = sheet.getRange(r, 1).getValue();
-      if (current !== "SKIP") {
+      if (current !== "SKIP" && current !== "PENDING_REVIEW") {
         sheet.getRange(r, 1).setValue("READY");
         sheet.getRange(r, 9).setValue("");
         sheet.getRange(r, 10).setValue("");
@@ -724,11 +835,9 @@ function resetActiveTabToReady() {
 }
 
 /**
- * HTTP Web App Endpoints
+ * Dispatches authenticated read/setup actions shared by doGet and doPost.
  */
-function doGet(e) {
-  const action = (e && e.parameter && e.parameter.action) || "bounces";
-  
+function dispatchGetAction(action) {
   if (action === "bounces") {
     const res = detectAndMarkBounces();
     return ContentService.createTextOutput(JSON.stringify({ status: "ok", action: "bounces", result: res }))
@@ -751,26 +860,47 @@ function doGet(e) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
+/**
+ * HTTP Web App Endpoints
+ */
+function doGet(e) {
+  if (!isAuthorizedRequest(e, null)) {
+    return unauthorizedResponse();
+  }
+
+  const action = (e && e.parameter && e.parameter.action) || "bounces";
+  return dispatchGetAction(action);
+}
+
 function doPost(e) {
+  let payload = {};
+  if (e && e.postData && e.postData.contents) {
+    try {
+      const parsed = JSON.parse(e.postData.contents);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        payload = parsed;
+      }
+    } catch (err) {}
+  }
+
+  if (!isAuthorizedRequest(e, payload)) {
+    return unauthorizedResponse();
+  }
+
   try {
-    let payload = {};
-    if (e && e.postData && e.postData.contents) {
-      try {
-        payload = JSON.parse(e.postData.contents);
-      } catch (err) {}
-    }
-    const action = payload.action || (e && e.parameter && e.parameter.action);
+    const action = payload.action || (e && e.parameter && e.parameter.action) || "bounces";
 
     if (action === "prospect_domain") {
-      const domain = payload.domain || e.parameter.domain;
+      const domain = payload.domain !== undefined ? payload.domain : (e && e.parameter && e.parameter.domain);
       const isSpanish = payload.isSpanish !== undefined ? payload.isSpanish : (e && e.parameter && e.parameter.isSpanish !== "false");
       const res = prospectAndAddDomain(domain, isSpanish);
       return ContentService.createTextOutput(JSON.stringify({ status: "ok", result: res }))
         .setMimeType(ContentService.MimeType.JSON);
     }
-  } catch(err) {
+
+    return dispatchGetAction(action);
+  } catch (err) {
     return ContentService.createTextOutput(JSON.stringify({ status: "error", message: err.message }))
       .setMimeType(ContentService.MimeType.JSON);
   }
-  return doGet(e);
 }

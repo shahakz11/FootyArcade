@@ -7,6 +7,7 @@ extracts contact channels (emails, contact forms, social media), and can push th
 into the Google Sheet outreach tabs.
 """
 
+import os
 import sys
 import re
 import json
@@ -23,7 +24,8 @@ except ImportError:
 
 
 USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
-DEPLOYED_WEBAPP_URL = "https://script.google.com/macros/s/AKfycbxqlsST0oCjrnbesl2n4eE4EBNtVekspWi7hPWwGdRtaHf6WA9gROf84TmyVdxQsuI89A/exec"
+WEBAPP_URL_ENV = "OUTREACH_WEBAPP_URL"
+API_TOKEN_ENV = "OUTREACH_API_TOKEN"
 
 # Common email extraction regex
 EMAIL_REGEX = re.compile(r'[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+')
@@ -164,16 +166,32 @@ def scan_prospect_domain(domain: str) -> Dict[str, any]:
     }
 
 
-def push_to_google_sheet(domain: str, is_spanish: bool = True, webapp_url: str = DEPLOYED_WEBAPP_URL) -> bool:
+def push_to_google_sheet(
+    domain: str,
+    is_spanish: bool = True,
+    webapp_url: Optional[str] = None,
+    api_token: Optional[str] = None,
+) -> bool:
     """Sends a prospect domain directly into the bound Google Sheet via deployed Web App."""
+    target_url = (webapp_url if webapp_url is not None else os.environ.get(WEBAPP_URL_ENV, "")).strip()
+    token = (api_token if api_token is not None else os.environ.get(API_TOKEN_ENV, "")).strip()
+
+    if not target_url:
+        print(f"Error pushing {domain}: {WEBAPP_URL_ENV} environment variable is not set.")
+        return False
+    if not token:
+        print(f"Error pushing {domain}: {API_TOKEN_ENV} environment variable is not set.")
+        return False
+
     payload = {
         "action": "prospect_domain",
         "domain": domain,
-        "isSpanish": is_spanish
+        "isSpanish": is_spanish,
+        "token": token,
     }
     try:
         data = json.dumps(payload).encode("utf-8")
-        req = urllib.request.Request(webapp_url, data=data, headers={"Content-Type": "application/json"})
+        req = urllib.request.Request(target_url, data=data, headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=15) as resp:
             res_json = json.loads(resp.read().decode("utf-8"))
             return res_json.get("status") == "ok"
