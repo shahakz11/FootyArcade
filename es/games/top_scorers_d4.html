@@ -71,8 +71,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap" rel="stylesheet"/>
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,diversity_3,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../../games/tailwind.min.css?v=13"/>
-    <link rel="stylesheet" href="../../games/footy-ui.css?v=13"/>
+    <link rel="stylesheet" href="../../games/tailwind.min.css?v=14"/>
+    <link rel="stylesheet" href="../../games/footy-ui.css?v=14"/>
     <style>
         /* Wire accent color for footy-ui.css shared components */
         :root { --fa-accent-rgb: 245,158,11; --fa-correct-rgb: 57,255,20; --fa-accent-glow: rgba(245,158,11,0.25); }
@@ -241,7 +241,7 @@
 
         <!-- Game Note / Disclaimer (injected by compiler via GAME_NOTE) -->
         <div id="game-note-bar" class="hidden max-w-2xl mx-auto">
-            <div class="flex items-center gap-2 px-4 py-2.5 bg-white/[0.03] border border-white/10 rounded-xl text-[11px] font-mono text-on-surface-variant/70">
+            <div class="flex items-center gap-2 px-4 py-2.5 bg-white/[0.03] border border-white/10 rounded-xl text-[11px] font-mono text-on-surface-variant">
                 <span class="material-symbols-outlined shrink-0" style="font-size:14px" aria-hidden="true">info</span>
                 <span id="game-note-text"></span>
             </div>
@@ -283,7 +283,7 @@
                     <div class="flex-grow relative">
                         <input
                             id="guess-input"
-                            class="w-full bg-surface-container-low border border-white/10 rounded-xl h-12 px-4 text-base font-bold text-on-background focus:border-accent transition-all placeholder:text-white/20"
+                            class="w-full bg-surface-container-low border border-white/10 rounded-xl h-12 px-4 text-base font-bold text-on-background focus:border-accent transition-all"
                             placeholder="Escribe y selecciona el nombre del jugador..."
                             type="text"
                             autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" inputmode="text"
@@ -335,7 +335,7 @@
                 <p class="font-body text-on-surface-variant text-sm leading-relaxed">
                     Máximos Goleadores es un juego diario de trivia de fútbol de Playmaker dedicado a los artilleros más prolíficos en Europa. Cada reto diario presenta el top 10 de goleadores entre 2012/13 y 2025/26 en Premier League, La Liga, Serie A, Bundesliga, Ligue 1, UEFA Champions League, UEFA Europa League o rankings de clubes desde 2012. Debes nombrar a los futbolistas correctos para completar la tabla antes de perder tus 6 vidas. Cada acierto muestra los goles oficiales, partidos, clubes y nacionalidades verificados en Transfermarkt, con pistas opcionales para puestos difíciles. Los retos se renuevan a las 00:00 UTC con 7 días de archivo.
                 </p>
-                <div class="border-t border-white/5 pt-3 space-y-2 text-xs font-mono text-on-surface-variant/70">
+                <div class="fa-geo-meta border-t border-white/5 pt-3 px-3 py-2.5 rounded-xl space-y-2 text-xs font-mono text-on-surface-variant">
                     <p><strong>Cobertura de la Base de Datos:</strong> Tablas oficiales del top 10 en las cinco grandes ligas europeas, Champions League, Europa League y rankings de clubes desde 2012 (2012/13–2025/26), verificadas en Transfermarkt hasta junio de 2026.</p>
                     <p><strong>Verificación VAR:</strong> Los jugadores pueden enviar cualquier respuesta disputada al motor automatizado del VAR para apelar registros reales de fichajes y partidos.</p>
                 </div>
@@ -536,7 +536,7 @@
     </main>
 
     <!-- Footer -->
-    <footer class="mt-20 text-center text-xs text-on-surface-variant/40 pb-12 font-mono space-y-4">
+    <footer class="mt-20 text-center text-xs text-on-surface-variant pb-12 font-mono space-y-4">
         <!-- Social Channels -->
         <div class="flex items-center justify-center gap-4 text-on-surface-variant">
             <a href="https://www.instagram.com/playmaker.best1" target="_blank" rel="noopener noreferrer" class="fa-social-link hover:text-accent transition-colors rounded-lg hover:bg-white/5" aria-label="Playmaker en Instagram">
@@ -684,8 +684,8 @@
     </div>
 
     <!-- Shared Playmaker JS library -->
-    <script src="../../games/footy-i18n.js?v=13"></script>
-    <script src="../../games/footy-ui.js?v=13"></script>
+    <script src="../../games/footy-i18n.js?v=14"></script>
+    <script src="../../games/footy-ui.js?v=14"></script>
 
 
     <script id="daily-game-data">

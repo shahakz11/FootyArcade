@@ -437,7 +437,7 @@ def render_game_article(game_cfg, lang="en", indent="            "):
         '    <p class="font-body text-on-surface-variant text-sm leading-relaxed">',
         f'        {_escape_text(body)}',
         '    </p>',
-        '    <div class="border-t border-white/5 pt-3 space-y-2 text-xs font-mono text-on-surface-variant/70">',
+        '    <div class="fa-geo-meta border-t border-white/5 pt-3 px-3 py-2.5 rounded-xl space-y-2 text-xs font-mono text-on-surface-variant">',
         f'        <p><strong>{_escape_text(cov_label)}</strong> {_escape_text(cov_text)}</p>',
         f'        <p><strong>{_escape_text(var_label)}</strong> {_escape_text(var_text)}</p>',
         '    </div>',

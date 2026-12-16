@@ -99,7 +99,7 @@ CATALOG_DIR  = os.path.join(OUTPUT_DIR, "catalog")
 ES_OUTPUT_DIR = os.path.join("es", "games")
 LEDGER_FILE  = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "13"
+ASSET_VERSION = "14"
 CATALOG_SEED_LIMIT = 500
 
 from scripts import build_content_hubs
@@ -1109,8 +1109,8 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
         ("Step ${step.step_number} — Locked", "Paso ${step.step_number} — Bloqueado"),
         ("Complete Step ${step.step_number - 1} to reveal next constraint",
          "Completa el Paso ${step.step_number - 1} para desbloquear la siguiente pista"),
-        ("<span class=\"text-[10px] font-mono uppercase text-on-surface-variant/60 mr-1\">Clubs:</span>",
-         "<span class=\"text-[10px] font-mono uppercase text-on-surface-variant/60 mr-1\">Clubes:</span>"),
+        ("<span class=\"text-[10px] font-mono uppercase text-on-surface-variant mr-1\">Clubs:</span>",
+         "<span class=\"text-[10px] font-mono uppercase text-on-surface-variant mr-1\">Clubes:</span>"),
         ("Your pick: <strong class=\"font-bold\">${rec.guessed}</strong>",
          "Tu elección: <strong class=\"font-bold\">${rec.guessed}</strong>"),
         ("<span class=\"text-xs font-mono px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/25\">Skipped</span>",

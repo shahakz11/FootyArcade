@@ -8,6 +8,8 @@ module.exports = {
     "./marketing.html",
     "./about.html",
     "./es/about.html",
+    "./contact.html",
+    "./es/contact.html",
     "./privacy.html",
     "./es/privacy.html",
     "./terms.html",
@@ -23,6 +25,7 @@ module.exports = {
     "./templates/*.html",
     "./scripts/build_content_hubs.py",
     "./scripts/build_trivia_and_answers.py",
+    "./scripts/build_geo_surfaces.py",
     "./games/footy-ui.js",
     "./games/footy-lobby.js",
     "./games/footy-i18n.js"

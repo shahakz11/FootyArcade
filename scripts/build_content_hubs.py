@@ -2106,7 +2106,7 @@ def render_footer(lang, asset_prefix):
         for href, label in hub_links
     )
 
-    return f"""    <footer class="mt-20 border-t border-white/5 pt-10 text-center text-xs text-on-surface-variant/60 pb-12 font-mono space-y-4 px-4">
+    return f"""    <footer class="mt-20 border-t border-white/5 pt-10 text-center text-xs text-on-surface-variant pb-12 font-mono space-y-4 px-4">
         <div>{rights}</div>
         <div class="fa-footer-links">{legal}</div>
         <div class="fa-footer-links">{hub_html}</div>
