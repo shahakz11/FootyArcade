@@ -851,12 +851,15 @@ body.fa-consent-open {
 .fa-feedback-input {
     width: 100%;
     background: #0e0e0e;
-    border: 1px solid rgba(255, 255, 255, 0.08);
+    border: 1px solid var(--fa-input-border-resting, #8a8a8a);
     border-radius: 12px;
     padding: 10px 14px;
     font-size: 0.875rem;
     color: #e5e2e1;
     transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+.fa-feedback-input:hover {
+    border-color: #a3a3a3;
 }
 input.fa-feedback-input:focus,
 select.fa-feedback-input:focus,
@@ -887,6 +890,21 @@ textarea.fa-feedback-input:focus-visible,
     outline-offset: 2px;
     border-color: rgb(var(--fa-accent-rgb, 0, 240, 255));
     box-shadow: 0 0 0 2px #0b0d0e, 0 0 12px var(--fa-accent-glow, rgba(0, 240, 255, 0.2));
+}
+
+/* ── Shared high-contrast icon-only accent action button (WCAG 2.2 SC 1.4.11 / G207) ── */
+.fa-icon-action-btn {
+    color: rgb(var(--fa-accent-rgb, 57, 255, 20));
+    background-color: transparent;
+    transition: background-color 0.2s ease, color 0.2s ease;
+}
+.fa-icon-action-btn:hover {
+    color: rgb(var(--fa-accent-rgb, 57, 255, 20));
+    background-color: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.15);
+}
+.fa-icon-action-btn:focus-visible {
+    outline: 2px solid rgb(var(--fa-accent-rgb, 57, 255, 20));
+    outline-offset: 2px;
 }
 .fa-feedback-error {
     display: flex;
@@ -1799,6 +1817,14 @@ textarea.fa-feedback-input:focus-visible,
 @media (forced-colors: active) {
     input#guess-input {
         border-color: CanvasText;
+    }
+
+    .fa-feedback-input {
+        border-color: CanvasText;
+    }
+
+    .fa-icon-action-btn {
+        color: ButtonText;
     }
 
     .fa-outcome-badge {
