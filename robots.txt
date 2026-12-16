@@ -9,13 +9,17 @@ Allow: /llms.txt
 Allow: /games/*.html$
 Allow: /es/games/*.html$
 
-# Explicitly allow canonical game endpoints, league hubs, and evergreen guides
+# Explicitly allow canonical game endpoints, league hubs, evergreen guides, trivia banks, and answer hubs
 Allow: /games/transfer_destination.html
 Allow: /es/games/transfer_destination.html
 Allow: /leagues/
 Allow: /es/ligas/
 Allow: /guides/
 Allow: /es/guias/
+Allow: /trivia/
+Allow: /es/trivia/
+Allow: /answers/
+Allow: /es/respuestas/
 
 # Block internal build artifacts and non-public directories from crawling
 Disallow: /templates/
@@ -46,6 +50,10 @@ User-agent: Applebot-Extended
 User-agent: Google-Extended
 Allow: /
 Allow: /llms.txt
+Allow: /trivia/
+Allow: /es/trivia/
+Allow: /answers/
+Allow: /es/respuestas/
 Disallow: /templates/
 Disallow: /data/
 Disallow: /reports/

@@ -227,6 +227,8 @@ def render_llms_txt(games):
         f"- **World Cup Trivia Hub (EN / ES):** {SITE_URL}/leagues/world-cup/ | {SITE_URL}/es/ligas/mundial/",
         f"- **Football Wordle & Soccer Trivia Guide (EN / ES):** {SITE_URL}/guides/football-wordle-games/ | {SITE_URL}/es/guias/juegos-wordle-futbol/",
         f"- **How to Play All 10 Modes Guide (EN / ES):** {SITE_URL}/guides/how-to-play/ | {SITE_URL}/es/guias/como-jugar/",
+        f"- **Football Trivia Questions & Answers Bank (EN / ES):** {SITE_URL}/trivia/ | {SITE_URL}/es/trivia/",
+        f"- **Yesterday's Playmaker Answers & 7-Day Archive Hub (EN / ES):** {SITE_URL}/answers/ | {SITE_URL}/es/respuestas/",
         "",
         "## Daily Game Modes (English)",
         "",
@@ -708,6 +710,8 @@ def render_homepage_footer_links(games, lang="en", indent="        "):
             ("/es/ligas/mundial/", "Mundial"),
             ("/es/guias/juegos-wordle-futbol/", "Juegos Wordle de Fútbol"),
             ("/es/guias/como-jugar/", "Cómo Jugar"),
+            ("/es/trivia/", "Preguntas de Trivia"),
+            ("/es/respuestas/", "Respuestas de Ayer"),
         ]
     else:
         hub_links = [
@@ -720,6 +724,8 @@ def render_homepage_footer_links(games, lang="en", indent="        "):
             ("/leagues/world-cup/", "World Cup Trivia"),
             ("/guides/football-wordle-games/", "Football Wordle Guide"),
             ("/guides/how-to-play/", "How to Play"),
+            ("/trivia/", "Football Trivia Bank"),
+            ("/answers/", "Yesterday's Answers"),
         ]
     lines.append('<div class="fa-footer-links mt-2">')
     for idx, (href, label) in enumerate(hub_links):

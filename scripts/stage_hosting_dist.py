@@ -45,13 +45,15 @@ ALLOWED_ROOT_FILES: tuple[str, ...] = (
 )
 
 # Explicit allowlist of public top-level directories served from Firebase Hosting.
-# Includes games/, es/, and assets/ plus leagues/ and guides/ (sitemap.xml & robots.txt).
+# Includes games/, es/, and assets/ plus leagues/, guides/, trivia/, and answers/ (sitemap.xml & robots.txt).
 ALLOWED_PUBLIC_DIRS: tuple[str, ...] = (
     "games",
     "es",
     "assets",
     "leagues",
     "guides",
+    "trivia",
+    "answers",
 )
 
 # Extensions that must never appear in the staged hosting bundle.

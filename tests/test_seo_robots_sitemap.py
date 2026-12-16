@@ -471,6 +471,8 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "https://playmaker.best/leagues/world-cup/",
             "https://playmaker.best/guides/football-wordle-games/",
             "https://playmaker.best/guides/how-to-play/",
+            "https://playmaker.best/trivia/",
+            "https://playmaker.best/answers/",
         ]
         es_content_hub_urls = [
             "https://playmaker.best/es/ligas/premier-league/",
@@ -482,6 +484,8 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "https://playmaker.best/es/ligas/mundial/",
             "https://playmaker.best/es/guias/juegos-wordle-futbol/",
             "https://playmaker.best/es/guias/como-jugar/",
+            "https://playmaker.best/es/trivia/",
+            "https://playmaker.best/es/respuestas/",
         ]
         utility_urls = [
             "https://playmaker.best/marketing.html",
@@ -787,7 +791,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             self.assertTrue(bool(q.get("acceptedAnswer", {}).get("text")), "Question acceptedAnswer must have text")
 
     def test_canonical_metadata_lengths_and_hreflang(self):
-        """Verify all 49 canonical sitemap URLs satisfy title/description length bounds and hreflang rules."""
+        """Verify all 53 canonical sitemap URLs satisfy title/description length bounds and hreflang rules."""
         tree = ET.parse(self.sitemap_xml_path)
         root = tree.getroot()
         ns = {
@@ -795,7 +799,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "xhtml": "http://www.w3.org/1999/xhtml",
         }
         url_nodes = root.findall("sm:url", ns)
-        self.assertEqual(len(url_nodes), 49, f"Expected 49 canonical URLs in sitemap.xml, found {len(url_nodes)}")
+        self.assertEqual(len(url_nodes), 53, f"Expected 53 canonical URLs in sitemap.xml, found {len(url_nodes)}")
 
         for node in url_nodes:
             loc = node.findtext("sm:loc", default="", namespaces=ns).strip()

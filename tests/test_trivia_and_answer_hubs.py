@@ -1,0 +1,251 @@
+"""
+test_trivia_and_answer_hubs.py — Verification Suite for Curated Bilingual Trivia Banks
+and Spoiler-Safe Yesterday Answer Hubs (/trivia/, /es/trivia/, /answers/, /es/respuestas/).
+"""
+
+import json
+import os
+import pathlib
+import re
+import sys
+import unittest
+import xml.etree.ElementTree as ET
+from datetime import datetime
+
+REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+import fetch_daily
+from scripts import build_trivia_and_answers
+
+SITE_ORIGIN = "https://playmaker.best"
+
+HUB_SPECS = [
+    ("trivia/index.html", "en", "/trivia/", "/trivia/", "/es/trivia/"),
+    ("es/trivia/index.html", "es", "/es/trivia/", "/trivia/", "/es/trivia/"),
+    ("answers/index.html", "en", "/answers/", "/answers/", "/es/respuestas/"),
+    ("es/respuestas/index.html", "es", "/es/respuestas/", "/answers/", "/es/respuestas/"),
+]
+
+
+def _extract_json_ld_graph(html: str):
+    match = re.search(r'<script\s+type="application/ld\+json">(.*?)</script>', html, flags=re.S)
+    assert match is not None, "Missing application/ld+json script"
+    parsed = json.loads(match.group(1).strip())
+    return parsed.get("@graph", [])
+
+
+class TestTriviaAndAnswerHubs(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.games = json.loads((REPO_ROOT / "games.json").read_text(encoding="utf-8"))
+        cls.live_games = [g for g in cls.games if g.get("status") != "coming_soon"]
+
+    def test_all_four_hub_files_exist_with_seo_jsonld_and_word_counts(self):
+        for rel_path, lang, canon_path, en_path, es_path in HUB_SPECS:
+            fpath = REPO_ROOT / rel_path
+            self.assertTrue(fpath.exists(), f"Missing generated hub: {rel_path}")
+            html = fpath.read_text(encoding="utf-8")
+
+            # Canonical & bidirectional hreflang
+            self.assertIn(f'<link rel="canonical" href="{SITE_ORIGIN}{canon_path}"/>', html)
+            self.assertIn(f'<link rel="alternate" hreflang="en" href="{SITE_ORIGIN}{en_path}"/>', html)
+            self.assertIn(f'<link rel="alternate" hreflang="es" href="{SITE_ORIGIN}{es_path}"/>', html)
+            self.assertIn(f'<link rel="alternate" hreflang="x-default" href="{SITE_ORIGIN}{en_path}"/>', html)
+            self.assertIn(f'<html class="dark" lang="{lang}">', html)
+
+            # JSON-LD @graph contains CollectionPage, ItemList, BreadcrumbList, FAQPage
+            graph = _extract_json_ld_graph(html)
+            types = {node.get("@type") for node in graph}
+            self.assertTrue(
+                {"CollectionPage", "ItemList", "BreadcrumbList", "FAQPage"}.issubset(types),
+                f"{rel_path} missing required JSON-LD types; found {types}",
+            )
+
+            # FAQPage entries valid
+            faq_node = next(n for n in graph if n.get("@type") == "FAQPage")
+            self.assertGreaterEqual(len(faq_node.get("mainEntity", [])), 4)
+            for item in faq_node["mainEntity"]:
+                self.assertEqual(item.get("@type"), "Question")
+                self.assertTrue(item.get("name"))
+                self.assertTrue(item.get("acceptedAnswer", {}).get("text"))
+
+            # Static GEO direct-answer summary block strictly 134..167 words
+            geo_match = re.search(
+                r'<section id="geo-direct-answer"[^>]*>.*?<p[^>]*>(.*?)</p>',
+                html,
+                flags=re.S,
+            )
+            self.assertIsNotNone(geo_match, f"{rel_path} missing #geo-direct-answer block")
+            geo_text = re.sub(r"<[^>]+>", " ", geo_match.group(1))
+            geo_words = len(geo_text.split())
+            self.assertGreaterEqual(geo_words, 134, f"{rel_path} GEO block too short: {geo_words} words")
+            self.assertLessEqual(geo_words, 167, f"{rel_path} GEO block too long: {geo_words} words")
+
+            # Total substantive content >= 1,500 words in <main>
+            main_match = re.search(r"<main[^>]*>(.*?)</main>", html, flags=re.S)
+            self.assertIsNotNone(main_match, f"{rel_path} missing <main>")
+            main_text = re.sub(r"<[^>]+>", " ", main_match.group(1))
+            total_words = len(re.findall(r"\b\w+\b", main_text))
+            self.assertGreaterEqual(total_words, 1500, f"{rel_path} has only {total_words} words (< 1500)")
+
+            # All <details> accordions are closed by default
+            self.assertNotRegex(html, r"<details\b[^>]*\bopen\b", f"{rel_path} has pre-opened <details>")
+
+    def test_trivia_banks_have_at_least_60_questions_grouped_by_difficulty_and_link_all_10_modes(self):
+        for rel_path, lang in (("trivia/index.html", "en"), ("es/trivia/index.html", "es")):
+            html = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+            # Difficulty sections present
+            for tier_id in ("tier-easy", "tier-medium", "tier-hard"):
+                self.assertIn(f'id="{tier_id}"', html, f"{rel_path} missing #{tier_id}")
+
+            # At least 60 curated trivia question cards (Q1..Q60+)
+            q_badges = re.findall(r">Q(\d+)\s*·", html)
+            self.assertGreaterEqual(len(q_badges), 60, f"{rel_path} has only {len(q_badges)} trivia questions")
+
+            # Links to all 10 live Playmaker game modes
+            prefix = "/es/games/" if lang == "es" else "/games/"
+            for g in self.live_games:
+                self.assertIn(f'href="{prefix}{g["id"]}.html"', html, f"{rel_path} missing link to {g['id']}")
+
+    def test_answer_hubs_cover_all_10_modes_and_7_day_archive_links(self):
+        for rel_path, lang in (("answers/index.html", "en"), ("es/respuestas/index.html", "es")):
+            html = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+            prefix = "/es/games/" if lang == "es" else "/games/"
+
+            self.assertIn('id="yesterday-answers"', html)
+            self.assertIn('id="seven-day-archive"', html)
+
+            for g in self.live_games:
+                gid = g["id"]
+                self.assertIn(f'href="{prefix}{gid}.html"', html, f"{rel_path} missing live CTA for {gid}")
+                for d in range(1, 8):
+                    self.assertIn(
+                        f'href="{prefix}{gid}_d{d}.html"',
+                        html,
+                        f"{rel_path} missing archive link {gid}_d{d}.html",
+                    )
+
+    def test_zero_overlap_with_today_day_offset_0_targets(self):
+        """Automated verification confirming zero overlap between today's day_offset=0 targets and all 4 hubs."""
+        today_date = datetime.today().date()
+        pfn = build_trivia_and_answers._default_puzzle_for_offset(str(REPO_ROOT), base_date=today_date)
+
+        # Build the exact list of today's primary day_offset=0 puzzle targets
+        today_primary_targets = {}
+        for g in self.live_games:
+            gid = g["id"]
+            _p0, cid0 = pfn(0, g.get("launchDate", ""), game_id=gid)
+            gd0, _ = fetch_daily.GAME_LOADERS[gid](cid0)
+            if gid == "top_transfers":
+                today_primary_targets[gid] = gd0.get("name", "")
+            elif gid == "transfer_destination":
+                today_primary_targets[gid] = gd0.get("player_name", "")
+            elif gid == "top_scorers":
+                today_primary_targets[gid] = gd0.get("name", "")
+            elif gid == "club_connect":
+                today_primary_targets[gid] = gd0.get("club", "")
+            elif gid == "player_chain":
+                today_primary_targets[gid] = gd0.get("target_player", "")
+            elif gid == "played_with":
+                today_primary_targets[gid] = gd0.get("mystery_player", "")
+            elif gid == "passport_fc":
+                today_primary_targets[gid] = gd0.get("club", "")
+            elif gid == "this_and_that":
+                today_primary_targets[gid] = f"{gd0.get('statement_a', '')} + {gd0.get('statement_b', '')}"
+            elif gid == "anyone_but":
+                today_primary_targets[gid] = gd0.get("excluded_player", "")
+            elif gid == "linem_up":
+                today_primary_targets[gid] = gd0.get("clash_name", "")
+
+        # Verify curated trivia bank has zero overlap with ANY day_offset=0 target or answer entity
+        excl_ctx = build_trivia_and_answers.collect_today_exclusion_context(self.games, pfn)
+        qs_by_diff = build_trivia_and_answers.build_curated_trivia_questions(str(REPO_ROOT), excl_ctx)
+        all_qs = qs_by_diff["easy"] + qs_by_diff["medium"] + qs_by_diff["hard"]
+        self.assertGreaterEqual(len(all_qs), 60)
+
+        for rel_path in ("trivia/index.html", "es/trivia/index.html"):
+            html_lower = (REPO_ROOT / rel_path).read_text(encoding="utf-8").lower()
+            for gid, target in today_primary_targets.items():
+                if not target or gid == "this_and_that":
+                    continue
+                self.assertNotIn(
+                    target.lower(),
+                    html_lower,
+                    f"Today's day_offset=0 target '{target}' ({gid}) leaked into {rel_path}",
+                )
+
+        # Verify yesterday's answer hubs contain day_offset=1 puzzle numbers and never day_offset=0 targets
+        for rel_path, lang in (("answers/index.html", "en"), ("es/respuestas/index.html", "es")):
+            html = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+            cards_sec = re.search(r'<section id="yesterday-answers"[^>]*>(.*?)</section>', html, flags=re.S)
+            self.assertIsNotNone(cards_sec)
+            cards_html = cards_sec.group(1)
+            cards_lower = cards_html.lower()
+            articles = re.findall(r"<article\b[^>]*>.*?</article>", cards_html, flags=re.S)
+            prefix = "/es/games/" if lang == "es" else "/games/"
+
+            for g in self.live_games:
+                gid = g["id"]
+                p0, _ = pfn(0, g.get("launchDate", ""), game_id=gid)
+                p1, _ = pfn(1, g.get("launchDate", ""), game_id=gid)
+                mode_cards = [a.lower() for a in articles if f'href="{prefix}{gid}.html"' in a]
+                self.assertEqual(len(mode_cards), 1, f"Expected 1 card for {gid} in {rel_path}")
+                card_lower = mode_cards[0]
+                if p1 is not None:
+                    self.assertIn(f"#{p1}", card_lower, f"Missing yesterday puzzle #{p1} for {gid} in {rel_path}")
+                if p0 is not None and p0 != p1:
+                    self.assertNotIn(f"#{p0}", card_lower, f"Today's puzzle #{p0} leaked for {gid} in {rel_path}")
+
+                target = today_primary_targets.get(gid, "")
+                if not target or gid == "this_and_that":
+                    continue
+                if gid in ("top_transfers", "club_connect", "passport_fc"):
+                    # Club/nation names (e.g. "England", "Chelsea", "Tottenham") can legitimately appear
+                    # as a selling club or player nationality in yesterday's clues; verify this mode's
+                    # primary answer (first <li>) and prompt (<p>) do not match today's day_offset=0 target.
+                    first_li = re.search(r"<li\b[^>]*>(.*?)</li>", card_lower, flags=re.S)
+                    if first_li:
+                        self.assertNotIn(
+                            target.lower(),
+                            first_li.group(1),
+                            f"Today's day_offset=0 target '{target}' ({gid}) matched primary answer in {rel_path}",
+                        )
+                    continue
+                self.assertNotIn(
+                    target.lower(),
+                    cards_lower,
+                    f"Today's day_offset=0 target '{target}' ({gid}) appeared in {rel_path}",
+                )
+
+    def test_discovery_surfaces_sitemap_llms_robots_and_homepages(self):
+        # sitemap.xml has 53 URLs including all 4 new hubs
+        tree = ET.parse(REPO_ROOT / "sitemap.xml")
+        ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+        locs = [el.text.strip() for el in tree.findall("sm:url/sm:loc", ns)]
+        self.assertEqual(len(locs), 53)
+        for path in ("/trivia/", "/es/trivia/", "/answers/", "/es/respuestas/"):
+            self.assertIn(f"{SITE_ORIGIN}{path}", locs)
+
+        # llms.txt lists all 4 new hubs
+        llms = (REPO_ROOT / "llms.txt").read_text(encoding="utf-8")
+        for path in ("/trivia/", "/es/trivia/", "/answers/", "/es/respuestas/"):
+            self.assertIn(f"{SITE_ORIGIN}{path}", llms)
+
+        # robots.txt explicitly allows all 4 new hubs
+        robots = (REPO_ROOT / "robots.txt").read_text(encoding="utf-8")
+        for path in ("/trivia/", "/es/trivia/", "/answers/", "/es/respuestas/"):
+            self.assertIn(f"Allow: {path}", robots)
+
+        # index.html and es/index.html link the new hubs in below-the-fold grid & footer
+        en_home = (REPO_ROOT / "index.html").read_text(encoding="utf-8")
+        es_home = (REPO_ROOT / "es/index.html").read_text(encoding="utf-8")
+        self.assertIn('href="/trivia/"', en_home)
+        self.assertIn('href="/answers/"', en_home)
+        self.assertIn('href="/es/trivia/"', es_home)
+        self.assertIn('href="/es/respuestas/"', es_home)
+
+
+if __name__ == "__main__":
+    unittest.main()

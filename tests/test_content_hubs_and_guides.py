@@ -214,6 +214,10 @@ class TestContentHubsAndGuides(unittest.TestCase):
           ['/guides/football-wordle-games/', '/es/guias/juegos-wordle-futbol/'],
           ['/guides/football-wordle-games/index.html', '/es/guias/juegos-wordle-futbol/'],
           ['/guides/how-to-play/', '/es/guias/como-jugar/'],
+          ['/trivia/', '/es/trivia/'],
+          ['/trivia/index.html', '/es/trivia/'],
+          ['/answers/', '/es/respuestas/'],
+          ['/answers/index.html', '/es/respuestas/'],
         ];
 
         for (const [enPath, esPath] of pairs) {
@@ -246,7 +250,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
         locs = [el.text.strip() for el in root.findall("sm:url/sm:loc", ns)]
 
         self.assertEqual(len(locs), len(set(locs)), "Duplicate URLs in sitemap.xml")
-        self.assertEqual(len(locs), 49, f"Expected 49 URLs in sitemap.xml, found {len(locs)}")
+        self.assertEqual(len(locs), 53, f"Expected 53 URLs in sitemap.xml, found {len(locs)}")
 
         expected_new = [
             f"{SITE_ORIGIN}/games/this_and_that.html",
@@ -269,6 +273,10 @@ class TestContentHubsAndGuides(unittest.TestCase):
             f"{SITE_ORIGIN}/es/guias/juegos-wordle-futbol/",
             f"{SITE_ORIGIN}/guides/how-to-play/",
             f"{SITE_ORIGIN}/es/guias/como-jugar/",
+            f"{SITE_ORIGIN}/trivia/",
+            f"{SITE_ORIGIN}/es/trivia/",
+            f"{SITE_ORIGIN}/answers/",
+            f"{SITE_ORIGIN}/es/respuestas/",
         ]
         for url in expected_new:
             self.assertIn(url, locs, f"Missing {url} in sitemap.xml")
@@ -282,7 +290,16 @@ class TestContentHubsAndGuides(unittest.TestCase):
 
         # robots.txt allows all new hubs and guides
         robots = (REPO_ROOT / "robots.txt").read_text(encoding="utf-8")
-        for path in ("Allow: /leagues/", "Allow: /es/ligas/", "Allow: /guides/", "Allow: /es/guias/"):
+        for path in (
+            "Allow: /leagues/",
+            "Allow: /es/ligas/",
+            "Allow: /guides/",
+            "Allow: /es/guias/",
+            "Allow: /trivia/",
+            "Allow: /es/trivia/",
+            "Allow: /answers/",
+            "Allow: /es/respuestas/",
+        ):
             self.assertIn(path, robots)
 
         # Homepage US soccer terminology & below-the-fold discovery links

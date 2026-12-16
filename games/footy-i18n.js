@@ -550,7 +550,9 @@
         '/leagues/ligue-1/': '/es/ligas/ligue-1/',
         '/leagues/world-cup/': '/es/ligas/mundial/',
         '/guides/football-wordle-games/': '/es/guias/juegos-wordle-futbol/',
-        '/guides/how-to-play/': '/es/guias/como-jugar/'
+        '/guides/how-to-play/': '/es/guias/como-jugar/',
+        '/trivia/': '/es/trivia/',
+        '/answers/': '/es/respuestas/'
     };
 
     const COUNTERPART_ROUTES_ES_TO_EN = Object.keys(COUNTERPART_ROUTES_EN_TO_ES).reduce(function (acc, enPath) {

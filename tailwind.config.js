@@ -16,8 +16,13 @@ module.exports = {
     "./es/ligas/**/*.html",
     "./guides/**/*.html",
     "./es/guias/**/*.html",
+    "./trivia/**/*.html",
+    "./es/trivia/**/*.html",
+    "./answers/**/*.html",
+    "./es/respuestas/**/*.html",
     "./templates/*.html",
     "./scripts/build_content_hubs.py",
+    "./scripts/build_trivia_and_answers.py",
     "./games/footy-ui.js",
     "./games/footy-lobby.js",
     "./games/footy-i18n.js"

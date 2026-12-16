@@ -184,6 +184,24 @@
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/guias/como-jugar/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/guides/how-to-play/"/>
   </url>
+  <url>
+    <loc>https://playmaker.best/trivia/</loc>
+    <lastmod>2026-12-16</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/trivia/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/trivia/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/trivia/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/answers/</loc>
+    <lastmod>2026-12-16</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/answers/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/respuestas/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/answers/"/>
+  </url>
 
   <!-- Spanish Pages -->
   <url>
@@ -367,6 +385,24 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/how-to-play/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/guias/como-jugar/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/guides/how-to-play/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/es/trivia/</loc>
+    <lastmod>2026-12-16</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/trivia/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/trivia/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/trivia/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/es/respuestas/</loc>
+    <lastmod>2026-12-16</lastmod>
+    <changefreq>daily</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/answers/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/respuestas/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/answers/"/>
   </url>
 
   <!-- Legal / Trust / Marketing -->
