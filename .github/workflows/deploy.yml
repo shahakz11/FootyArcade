@@ -34,9 +34,9 @@ jobs:
         run: |
           python scripts/verify_daily_puzzles.py --offsets 0-7 --no-ai-guard --no-fix --no-report-sheet
 
-      - name: Verify puzzle verifier and VAR guardrails
+      - name: Verify puzzle verifier, This & That integrity, and VAR guardrails
         run: |
-          python -m unittest tests/test_puzzle_verifier.py tests/test_var_mechanism.py
+          python -m unittest tests/test_puzzle_verifier.py tests/test_this_and_that_integrity.py tests/test_var_mechanism.py
 
       - name: Verify GEO parity, SEO robots/sitemap, game suggestions, and Spanish localization
         run: |

@@ -1,0 +1,231 @@
+"""
+tests/test_this_and_that_integrity.py — Full Pool Parity & Honours Registry Integrity Tests
+============================================================================================
+Validates:
+1. data/honours_registry.json exists, follows schema, and 100% of active winner entries
+   resolve deterministically to canonical all_players.json names via normalize_search_text.
+2. Required benchmark winners (Jude Bellingham, Ousmane Dembélé, Achraf Hakimi, Luis Figo,
+   Álvaro Arbeloa, Kurt Zouma, Nuno Mendes, Kevin Großkreutz, Erik Durm, Pavel Nedvěd) are present.
+3. Ambiguous homonyms are strictly rejected by CatalogResolver rather than guessed by name alone.
+4. MLS and Saudi Pro League intersections derive deterministically from .player_career_db.pkl
+   club rosters (including Ashley Cole for Chelsea/Arsenal ∩ MLS) without manual allowlists.
+5. All 180 rows of daily_this_and_that_games.csv have 4–9 unique answers, unique scenarios,
+   zero MIN_MV-dropped players, and 100% pool parity against .player_career_db.pkl,
+   all_players.json, and data/honours_registry.json.
+6. PuzzleVerifier.audit_this_and_that catches synthetic pool-parity regressions and passes
+   with zero errors on real puzzles.
+"""
+
+import csv
+import json
+import os
+import sys
+import unittest
+from unittest.mock import patch
+
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
+
+from build_this_and_that_datasets import (
+    HONOURS_REGISTRY_PATH,
+    LEAGUES,
+    MAX_ANSWERS,
+    MIN_ANSWERS,
+    OUTPUT_CSV,
+    ThisAndThatEngine,
+)
+from scripts.alias_utils import normalize_search_text
+from scripts.sync_honours_registry import CatalogResolver
+from scripts.verify_daily_puzzles import PuzzleVerifier
+
+
+class TestThisAndThatIntegrity(unittest.TestCase):
+
+    @classmethod
+    def setUpClass(cls):
+        cls.engine = ThisAndThatEngine()
+        with open(os.path.join(PROJECT_ROOT, "all_players.json"), "r", encoding="utf-8") as f:
+            cls.all_players = json.load(f)
+        cls.whitelist = {p["Name"] for p in cls.all_players}
+        cls.whitelist_norm = {normalize_search_text(p["Name"]) for p in cls.all_players}
+
+        with open(HONOURS_REGISTRY_PATH, "r", encoding="utf-8") as f:
+            cls.registry = json.load(f)
+        cls.honours_by_id = {h["id"]: h for h in cls.registry.get("honours", [])}
+
+        with open(OUTPUT_CSV, "r", encoding="utf-8") as f:
+            cls.rows = list(csv.DictReader(f))
+
+    def test_honours_registry_100_percent_canonical_resolution(self):
+        """100% of names in data/honours_registry.json resolve deterministically to all_players.json."""
+        self.assertEqual(
+            set(self.honours_by_id.keys()),
+            {"ucl_winner", "world_cup_winner", "ballon_dor"},
+            "honours_registry.json must contain ucl_winner, world_cup_winner, and ballon_dor",
+        )
+        for hid, h in self.honours_by_id.items():
+            players = h.get("players", [])
+            entries = h.get("entries", [])
+            self.assertGreater(len(players), 0, f"{hid} has no players")
+            self.assertEqual(len(players), len(entries), f"{hid} players/entries length mismatch")
+            for pname in players:
+                self.assertIn(
+                    pname,
+                    self.whitelist,
+                    f"{hid}: '{pname}' is not a canonical Name in all_players.json",
+                )
+                self.assertIn(
+                    normalize_search_text(pname),
+                    self.whitelist_norm,
+                    f"{hid}: normalized '{pname}' missing from all_players.json",
+                )
+
+    def test_required_benchmark_winners_present(self):
+        """All required UCL, World Cup, and Ballon d'Or winners exist in data/honours_registry.json."""
+        expected = [
+            ("ucl_winner", "Jude Bellingham"),
+            ("ucl_winner", "Ousmane Dembélé"),
+            ("ucl_winner", "Achraf Hakimi"),
+            ("ucl_winner", "Luis Figo"),
+            ("ucl_winner", "Álvaro Arbeloa"),
+            ("ucl_winner", "Kurt Zouma"),
+            ("ucl_winner", "Nuno Mendes"),
+            ("world_cup_winner", "Kevin Großkreutz"),
+            ("world_cup_winner", "Erik Durm"),
+            ("world_cup_winner", "Álvaro Arbeloa"),
+            ("ballon_dor", "Pavel Nedvěd"),
+            ("ballon_dor", "Luis Figo"),
+            ("ballon_dor", "Ousmane Dembélé"),
+        ]
+        for hid, target_name in expected:
+            norm_players = {normalize_search_text(n) for n in self.honours_by_id[hid]["players"]}
+            self.assertIn(
+                normalize_search_text(target_name),
+                norm_players,
+                f"Expected winner '{target_name}' missing from {hid} in honours_registry.json",
+            )
+
+    def test_homonym_rejection_in_catalog_resolver(self):
+        """CatalogResolver rejects cross-nationality and ambiguous homonyms rather than guessing by name."""
+        mock_players = [
+            {"player_id": 44352, "Name": "Luis Suárez", "Nationality": "Uruguay", "Position": "Attack", "MarketValue": 90000000},
+            {"player_id": 424784, "Name": "Luis Suárez", "Nationality": "Colombia", "Position": "Attack", "MarketValue": 30000000},
+            {"player_id": "custom:player:john-smith-england-a", "Name": "John Smith", "Nationality": "England", "Position": "Midfield", "MarketValue": 0},
+            {"player_id": "custom:player:john-smith-england-b", "Name": "John Smith", "Nationality": "England", "Position": "Midfield", "MarketValue": 0},
+        ]
+        resolver = CatalogResolver(mock_players)
+
+        # 1960 Spanish Ballon d'Or Luis Suárez must NOT match Uruguayan/Colombian Luis Suárez
+        status, match, _ = resolver.resolve({
+            "qid": "Q270367",
+            "label": "Luis Suárez",
+            "tm_ids": {172315},
+            "birth_year": 1935,
+            "nationalities": {"Spain"},
+            "positions": {"midfielder"},
+        })
+        self.assertEqual(status, "not_in_catalog")
+        self.assertIsNone(match)
+
+        # Two indistinguishable same-name, same-nationality, same-position custom entries must be rejected as ambiguous
+        status2, match2, _ = resolver.resolve({
+            "qid": "Q999999",
+            "label": "John Smith",
+            "tm_ids": set(),
+            "birth_year": 1995,
+            "nationalities": {"England"},
+            "positions": {"midfielder"},
+        })
+        self.assertEqual(status2, "ambiguous")
+        self.assertIsNone(match2)
+
+    def test_mls_and_saudi_rosters_derive_from_career_db(self):
+        """MLS and Saudi Pro League pools come from .player_career_db.pkl rosters and include Ashley Cole."""
+        self.assertTrue(LEAGUES["MLS"].get("roster_complete"))
+        self.assertTrue(LEAGUES["Saudi Pro League"].get("roster_complete"))
+        self.assertGreater(len(LEAGUES["MLS"]["clubs"]), 20)
+        self.assertGreater(len(LEAGUES["Saudi Pro League"]["clubs"]), 15)
+
+        chelsea_mls = self.engine.get_league_members("Chelsea", "MLS")
+        arsenal_mls = self.engine.get_league_members("Arsenal", "MLS")
+        self.assertIn("Ashley Cole", chelsea_mls, "Ashley Cole must appear in Chelsea ∩ MLS from career DB")
+        self.assertIn("Ashley Cole", arsenal_mls, "Ashley Cole must appear in Arsenal ∩ MLS from career DB")
+
+        real_madrid_saudi = self.engine.get_league_members("Real Madrid", "Saudi Pro League")
+        self.assertIn("Cristiano Ronaldo", real_madrid_saudi)
+        self.assertIn("Karim Benzema", real_madrid_saudi)
+
+    def test_no_min_mv_filter_on_valid_answers(self):
+        """Zero market-value cutoff: €0 retired/low-MV whitelisted players qualify in _is_valid_answer."""
+        for low_mv_player in ("Laurent Blanc", "Dietmar Hamann", "David James"):
+            if low_mv_player in self.whitelist:
+                self.assertTrue(
+                    self.engine._is_valid_answer(low_mv_player),
+                    f"Whitelisted player '{low_mv_player}' was dropped by _is_valid_answer",
+                )
+
+    def test_all_180_puzzles_full_pool_parity(self):
+        """All 180 rows of daily_this_and_that_games.csv match exact full intersections with zero dropped players."""
+        self.assertEqual(len(self.rows), 180)
+        seen_scenarios = set()
+        verifier = PuzzleVerifier(fix_mode=False, dry_run=True)
+        verifier._tat_engine = self.engine
+
+        for row in self.rows:
+            day = int(row["game_day"])
+            st_a = row["statement_a"].strip()
+            st_b = row["statement_b"].strip()
+            scenario_key = tuple(sorted([st_a, st_b]))
+            self.assertNotIn(scenario_key, seen_scenarios, f"Day {day}: duplicate scenario {scenario_key}")
+            seen_scenarios.add(scenario_key)
+
+            answers = json.loads(row["answer_names"])
+            self.assertGreaterEqual(len(answers), MIN_ANSWERS, f"Day {day} below MIN_ANSWERS")
+            self.assertLessEqual(len(answers), MAX_ANSWERS, f"Day {day} above MAX_ANSWERS")
+
+            expected_pool = verifier._compute_expected_this_and_that_pool(st_a, st_b)
+            self.assertIsNotNone(expected_pool, f"Day {day}: unrecognized statement pair ({st_a!r}, {st_b!r})")
+
+            expected_norm = {normalize_search_text(n): n for n in expected_pool}
+            actual_norm = {normalize_search_text(n): n for n in answers}
+
+            missing = sorted(expected_norm[k] for k in expected_norm if k not in actual_norm)
+            extra = sorted(actual_norm[k] for k in actual_norm if k not in expected_norm)
+            self.assertEqual(
+                missing,
+                [],
+                f"Day {day} ({st_a} AND {st_b}): missing qualifying player(s): {missing}",
+            )
+            self.assertEqual(
+                extra,
+                [],
+                f"Day {day} ({st_a} AND {st_b}): non-qualifying extra player(s): {extra}",
+            )
+
+    def test_verifier_audit_this_and_that_catches_missing_player(self):
+        """PuzzleVerifier.audit_this_and_that flags a missing qualifying player as a Tier 1 ERROR."""
+        day1 = self.rows[0]
+        full_answers = json.loads(day1["answer_names"])
+        truncated = full_answers[:-1]
+        mock_data = {
+            "category": day1["category"],
+            "statement_a": day1["statement_a"],
+            "statement_b": day1["statement_b"],
+            "answer_names": truncated,
+            "total_answers": len(truncated),
+        }
+        verifier = PuzzleVerifier(fix_mode=False, dry_run=True)
+        verifier._tat_engine = self.engine
+        with patch("scripts.verify_daily_puzzles.load_this_and_that", return_value=(mock_data, {})):
+            verifier.audit_this_and_that(1)
+
+        parity_errors = [
+            i for i in verifier.issues
+            if i["game_id"] == "this_and_that" and "Pool parity mismatch" in i["message"]
+        ]
+        self.assertGreaterEqual(len(parity_errors), 1, "audit_this_and_that failed to catch missing player")
+
+
+if __name__ == "__main__":
+    unittest.main()

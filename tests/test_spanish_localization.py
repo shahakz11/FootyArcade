@@ -142,6 +142,7 @@ class TestSpanishLocalization(unittest.TestCase):
             "club_connect": "CONEXIÓN DE CLUBES",
             "player_chain": "CADENA DE JUGADORES",
             "passport_fc": "PASAPORTE FC",
+            "linem_up": "ONCE INICIAL",
         }
         for gid, expected_title in title_map.items():
             es_file = os.path.join(self.root_dir, "es", "games", f"{gid}.html")
@@ -865,13 +866,36 @@ class TestSpanishLocalization(unittest.TestCase):
         )
         result = fetch_daily.localize_for_spanish(sample_html, {"id": "this_and_that"}, puzzle_num=1, is_back_in_time=False)
         title, meta, _ = self._parse_head_meta_tags(result)
-        self.assertEqual(title, "Esto y Aquello - Quiz Diario de Intersección | Playmaker")
+        self.assertEqual(title, "Quiz de Intersección de Fútbol - Esto y Aquello | Playmaker")
         self.assertEqual(
             meta.get("description"),
             "Nombra a todos los futbolistas que cumplen ambas condiciones con registros oficiales de carrera. Completa el tablero gratis en Playmaker.",
         )
         self.assertNotIn("Every correct guess", meta.get("description", ""))
         self.assertIn("¡Nombra a todos los futbolistas que cumplen AMBAS condiciones simultáneamente!", result.split("</head>")[1])
+
+    def test_zero_linem_up_leaks_on_spanish_pages(self):
+        """Verify es/index.html and all 10 es/games/*.html localize linem_up as Once Inicial with zero Lin'em Up leaks."""
+        es_pages = [os.path.join(self.root_dir, "es", "index.html")] + [
+            os.path.join(self.root_dir, "es", "games", f"{g['id']}.html")
+            for g in self.live_games
+        ]
+        for fpath in es_pages:
+            rel = os.path.relpath(fpath, self.root_dir)
+            with open(fpath, "r", encoding="utf-8") as f:
+                content = f.read()
+            self.assertNotRegex(
+                content,
+                re.compile(r"lin'em up", re.IGNORECASE),
+                f"{rel} must not contain untranslated 'Lin'em Up' string",
+            )
+
+        lu_es = os.path.join(self.root_dir, "es", "games", "linem_up.html")
+        with open(lu_es, "r", encoding="utf-8") as f:
+            lu_content = f.read()
+        self.assertIn("Once Inicial", lu_content)
+        self.assertIn(">ONCE INICIAL<", lu_content)
+        self.assertIn("Quiz Diario de Alineaciones Históricas de Fútbol", lu_content)
 
 
 if __name__ == "__main__":

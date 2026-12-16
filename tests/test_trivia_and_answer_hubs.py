@@ -177,15 +177,41 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
                 )
 
         # Verify yesterday's answer hubs contain day_offset=1 puzzle numbers and never day_offset=0 targets
-        for rel_path in ("answers/index.html", "es/respuestas/index.html"):
+        for rel_path, lang in (("answers/index.html", "en"), ("es/respuestas/index.html", "es")):
             html = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
             cards_sec = re.search(r'<section id="yesterday-answers"[^>]*>(.*?)</section>', html, flags=re.S)
             self.assertIsNotNone(cards_sec)
-            cards_lower = cards_sec.group(1).lower()
-            for gid, target in today_primary_targets.items():
-                if not target or gid in ("this_and_that", "top_transfers", "passport_fc"):
-                    # Note: clubs/nations like "England" or "Chelsea" can appear as a player's club/nation in
-                    # yesterday's unrelated mode; verify the mode-specific primary target does not match day_offset=0.
+            cards_html = cards_sec.group(1)
+            cards_lower = cards_html.lower()
+            articles = re.findall(r"<article\b[^>]*>.*?</article>", cards_html, flags=re.S)
+            prefix = "/es/games/" if lang == "es" else "/games/"
+
+            for g in self.live_games:
+                gid = g["id"]
+                p0, _ = pfn(0, g.get("launchDate", ""), game_id=gid)
+                p1, _ = pfn(1, g.get("launchDate", ""), game_id=gid)
+                mode_cards = [a.lower() for a in articles if f'href="{prefix}{gid}.html"' in a]
+                self.assertEqual(len(mode_cards), 1, f"Expected 1 card for {gid} in {rel_path}")
+                card_lower = mode_cards[0]
+                if p1 is not None:
+                    self.assertIn(f"#{p1}", card_lower, f"Missing yesterday puzzle #{p1} for {gid} in {rel_path}")
+                if p0 is not None and p0 != p1:
+                    self.assertNotIn(f"#{p0}", card_lower, f"Today's puzzle #{p0} leaked for {gid} in {rel_path}")
+
+                target = today_primary_targets.get(gid, "")
+                if not target or gid == "this_and_that":
+                    continue
+                if gid in ("top_transfers", "club_connect", "passport_fc"):
+                    # Club/nation names (e.g. "England", "Chelsea", "Tottenham") can legitimately appear
+                    # as a selling club or player nationality in yesterday's clues; verify this mode's
+                    # primary answer (first <li>) and prompt (<p>) do not match today's day_offset=0 target.
+                    first_li = re.search(r"<li\b[^>]*>(.*?)</li>", card_lower, flags=re.S)
+                    if first_li:
+                        self.assertNotIn(
+                            target.lower(),
+                            first_li.group(1),
+                            f"Today's day_offset=0 target '{target}' ({gid}) matched primary answer in {rel_path}",
+                        )
                     continue
                 self.assertNotIn(
                     target.lower(),
