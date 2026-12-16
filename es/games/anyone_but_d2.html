@@ -75,8 +75,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,diversity_3,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
     
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../../games/tailwind.min.css?v=13"/>
-    <link rel="stylesheet" href="../../games/footy-ui.css?v=13"/>
+    <link rel="stylesheet" href="../../games/tailwind.min.css?v=14"/>
+    <link rel="stylesheet" href="../../games/footy-ui.css?v=14"/>
 
     <style>
         :root {
@@ -713,12 +713,12 @@
     </footer>
 
     <!-- Shared component libraries -->
-    <script src="../../games/footy-i18n.js?v=13"></script>
-    <script src="../../games/footy-ui.js?v=13"></script>
+    <script src="../../games/footy-i18n.js?v=14"></script>
+    <script src="../../games/footy-ui.js?v=14"></script>
 
     
     <script id="daily-game-data">
-        const DAILY_ANYONEBUT_GAME = {"excluded_player": "Filip Kostić", "excluded_player_id": 161011, "total_tables": 3, "tables": [{"table_number": 1, "label": "Serbio que jugó en Fenerbahce", "answer_count": 4, "answers": ["Dušan Tadić", "Lazar Markovic", "Milos Krasic", "Misko Mirkovic"]}, {"table_number": 2, "label": "Jugó tanto en Fenerbahce como en Juventus", "answer_count": 8, "answers": ["Diego", "Leonardo Bonucci", "Mame Thiam", "Mauricio Isla", "Milos Krasic", "Nicolas Anelka", "Reto Ziegler", "Stephen Appiah"]}, {"table_number": 3, "label": "Serbio con 50+ goles en su carrera", "answer_count": 14, "answers": ["Adem Ljajic", "Aleksandar Kolarov", "Aleksandar Mitrović", "Andrija Zivkovic", "Branislav Ivanovic", "Dejan Stankovic", "Dušan Tadić", "Dušan Vlahović", "Filip Djuricic", "Lazar Markovic", "Lazar Samardžić", "Luka Jović", "Luka Milivojevic", "Vanja Vlahović"]}]};
+        const DAILY_ANYONEBUT_GAME = {"excluded_player": "Filip Kostić", "excluded_player_id": 161011, "total_tables": 3, "tables": [{"table_number": 1, "label": "Serbio que jugó en Fenerbahce", "answer_count": 4, "answers": ["Dušan Tadić", "Lazar Markovic", "Milos Krasic", "Misko Mirkovic"]}, {"table_number": 2, "label": "Played for BOTH Fenerbahce \u0026 Juventus", "answer_count": 8, "answers": ["Diego", "Leonardo Bonucci", "Mame Thiam", "Mauricio Isla", "Milos Krasic", "Nicolas Anelka", "Reto Ziegler", "Stephen Appiah"]}, {"table_number": 3, "label": "Serbio con 50+ goles en su carrera", "answer_count": 14, "answers": ["Adem Ljajic", "Aleksandar Kolarov", "Aleksandar Mitrović", "Andrija Zivkovic", "Branislav Ivanovic", "Dejan Stankovic", "Dušan Tadić", "Dušan Vlahović", "Filip Djuricic", "Lazar Markovic", "Lazar Samardžić", "Luka Jović", "Luka Milivojevic", "Vanja Vlahović"]}]};
         const GAME_NOTE = "Apariciones y traspasos oficiales desde 1990 hasta junio de 2026.";
         const PUZZLE_NUMBER    = 45;
         const PUZZLE_ID        = 45;
@@ -1052,7 +1052,7 @@
 
                         const hintBtn = document.createElement('button');
                         hintBtn.type = 'button';
-                        hintBtn.className = 'text-accent/60 hover:text-accent transition-colors p-0.5 rounded cursor-pointer';
+                        hintBtn.className = 'fa-icon-action-btn transition-colors p-0.5 rounded cursor-pointer';
                         hintBtn.title = slotHintTitle;
                         hintBtn.setAttribute('aria-label', slotHintAria);
                         hintBtn.addEventListener('click', () => revealSlotHint(tIdx, ans));

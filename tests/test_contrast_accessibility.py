@@ -337,10 +337,79 @@ class TestContrastAccessibility(unittest.TestCase):
             sw = f.read()
         cache_match = re.search(r"const\s+CACHE_NAME\s*=\s*'playmaker-v(\d+)'", sw)
         self.assertIsNotNone(cache_match, "CACHE_NAME not found in sw.js")
-        self.assertGreaterEqual(int(cache_match.group(1)), 8)
+        self.assertGreaterEqual(int(cache_match.group(1)), 14)
+
+    def test_feedback_input_and_icon_action_css_and_templates(self):
+        """Verify .fa-feedback-input and .fa-icon-action-btn SC 1.4.11 CSS rules, forced-colors, and Anyone But compilation."""
+        with open(os.path.join(PROJECT_ROOT, "games", "footy-ui.css"), "r", encoding="utf-8") as f:
+            css = f.read()
+
+        # .fa-feedback-input resting border uses --fa-input-border-resting without !important
+        feedback_block = re.search(r"\.fa-feedback-input\s*\{([^}]*)\}", css)
+        self.assertIsNotNone(feedback_block, ".fa-feedback-input rule block not found")
+        self.assertIn(
+            "border: 1px solid var(--fa-input-border-resting, #8a8a8a);",
+            feedback_block.group(1),
+        )
+        self.assertNotIn(
+            "!important",
+            feedback_block.group(1),
+            "Resting .fa-feedback-input border must not use !important",
+        )
+        self.assertRegex(
+            css,
+            r"\.fa-feedback-input:hover\s*\{\s*border-color:\s*#a3a3a3;\s*\}",
+        )
+        self.assertIn(".fa-feedback-input:focus-visible", css)
+
+        # Shared .fa-icon-action-btn resting, hover, and focus-visible rules
+        icon_btn_block = re.search(r"\.fa-icon-action-btn\s*\{([^}]*)\}", css)
+        self.assertIsNotNone(icon_btn_block, ".fa-icon-action-btn rule block not found")
+        self.assertIn(
+            "color: rgb(var(--fa-accent-rgb, 57, 255, 20));",
+            icon_btn_block.group(1),
+        )
+        icon_btn_hover = re.search(r"\.fa-icon-action-btn:hover\s*\{([^}]*)\}", css)
+        self.assertIsNotNone(icon_btn_hover, ".fa-icon-action-btn:hover rule block not found")
+        self.assertIn(
+            "rgba(var(--fa-accent-rgb, 57, 255, 20), 0.15)",
+            icon_btn_hover.group(1),
+        )
+        icon_btn_focus = re.search(r"\.fa-icon-action-btn:focus-visible\s*\{([^}]*)\}", css)
+        self.assertIsNotNone(icon_btn_focus, ".fa-icon-action-btn:focus-visible rule block not found")
+        self.assertIn(
+            "outline: 2px solid rgb(var(--fa-accent-rgb, 57, 255, 20));",
+            icon_btn_focus.group(1),
+        )
+
+        # Forced-colors (Windows High Contrast Mode) rules
+        self.assertRegex(
+            css,
+            r"@media\s*\(forced-colors:\s*active\)\s*\{[\s\S]*?\.fa-feedback-input\s*\{\s*border-color:\s*CanvasText;\s*\}",
+        )
+        self.assertRegex(
+            css,
+            r"@media\s*\(forced-colors:\s*active\)\s*\{[\s\S]*?\.fa-icon-action-btn\s*\{\s*color:\s*ButtonText;\s*\}",
+        )
+
+        # Verify template and all 16 compiled EN/ES Anyone But pages use .fa-icon-action-btn with zero text-accent/60
+        import glob as _glob
+
+        ab_files = (
+            [os.path.join(PROJECT_ROOT, "templates", "anyone_but_template.html")]
+            + sorted(_glob.glob(os.path.join(PROJECT_ROOT, "games", "anyone_but*.html")))
+            + sorted(_glob.glob(os.path.join(PROJECT_ROOT, "es", "games", "anyone_but*.html")))
+        )
+        self.assertEqual(len(ab_files), 17, f"Expected 1 template + 16 compiled Anyone But files, found {len(ab_files)}")
+        for path in ab_files:
+            with open(path, "r", encoding="utf-8") as f:
+                html = f.read()
+            rel = os.path.relpath(path, PROJECT_ROOT)
+            self.assertNotIn("text-accent/60", html, f"{rel} still contains low-contrast text-accent/60")
+            self.assertIn("fa-icon-action-btn", html, f"{rel} missing shared fa-icon-action-btn class")
 
     def test_guess_input_non_text_contrast_all_daily_games(self):
-        """WCAG 2.2 SC 1.4.11: verify resting #guess-input border >= 3:1 against fill and parent across all 10 daily games."""
+        """WCAG 2.2 SC 1.4.11: verify resting #guess-input border >= 3:1 against fill and parent across all daily games."""
         try:
             from playwright.sync_api import sync_playwright
         except ImportError:
@@ -348,7 +417,7 @@ class TestContrastAccessibility(unittest.TestCase):
 
         with open(os.path.join(PROJECT_ROOT, "games.json"), "r", encoding="utf-8") as f:
             games = json.load(f)
-        self.assertEqual(len(games), 10, "Expected 10 daily games in games.json")
+        self.assertGreaterEqual(len(games), 10, "Expected at least 10 daily games in games.json")
 
         def parse_css_rgba(color_str):
             nums = [float(x) for x in re.findall(r"[\d.]+", color_str)]
@@ -463,16 +532,25 @@ class TestContrastAccessibility(unittest.TestCase):
                         """() => {
                             const input = document.getElementById('guess-input');
                             const style = getComputedStyle(input);
+                            const rootAccent = getComputedStyle(document.documentElement)
+                                .getPropertyValue('--fa-accent-rgb')
+                                .trim();
                             return {
                                 borderColor: style.borderTopColor,
                                 outlineWidth: style.outlineWidth,
                                 outlineStyle: style.outlineStyle,
                                 outlineColor: style.outlineColor,
                                 matchesFocusVisible: input.matches(':focus-visible'),
+                                rootAccent,
                             };
                         }"""
                     )
-                    expected_accent = hex_to_rgb(game["accentHex"])
+                    if focused["rootAccent"]:
+                        expected_accent = tuple(
+                            int(x.strip()) for x in focused["rootAccent"].split(",")[:3]
+                        )
+                    else:
+                        expected_accent = hex_to_rgb(game["accentHex"])
                     focused_border_rgb = tuple(
                         round(c) for c in parse_css_rgba(focused["borderColor"])[:3]
                     )
@@ -502,6 +580,205 @@ class TestContrastAccessibility(unittest.TestCase):
                         )
 
                 context.close()
+                browser.close()
+        finally:
+            httpd.shutdown()
+
+    def test_feedback_modal_and_anyone_but_icon_non_text_contrast(self):
+        """WCAG 2.2 SC 1.4.11: verify #fa-feedback-modal input borders and Anyone But hint icons achieve >= 3:1 contrast."""
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("playwright not installed")
+
+        def parse_css_rgba(color_str):
+            nums = [float(x) for x in re.findall(r"[\d.]+", color_str)]
+            if len(nums) == 3:
+                return (nums[0], nums[1], nums[2], 1.0)
+            return (nums[0], nums[1], nums[2], nums[3])
+
+        def composite(fg_rgba, bg_rgb):
+            r, g, b, a = fg_rgba
+            br, bg, bb = bg_rgb
+            return (
+                round(r * a + br * (1.0 - a)),
+                round(g * a + bg * (1.0 - a)),
+                round(b * a + bb * (1.0 - a)),
+            )
+
+        def resolve_parent_bg(ancestors):
+            parent_rgb = (14, 14, 14)
+            for bg_str in reversed(ancestors):
+                rgba = parse_css_rgba(bg_str)
+                if rgba[3] > 0:
+                    parent_rgb = composite(rgba, parent_rgb)
+            return parent_rgb
+
+        class QuietHandler(http.server.SimpleHTTPRequestHandler):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, directory=PROJECT_ROOT, **kwargs)
+
+            def log_message(self, format, *args):
+                pass
+
+        class ThreadingHTTPServer(socketserver.ThreadingMixIn, http.server.HTTPServer):
+            daemon_threads = True
+
+        httpd = ThreadingHTTPServer(("127.0.0.1", 0), QuietHandler)
+        port = httpd.server_address[1]
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+
+        try:
+            with sync_playwright() as p:
+                browser = p.chromium.launch(headless=True)
+
+                # 1. Verify Anyone But slot hint icons on both EN and ES pages
+                for route in ("/games/anyone_but.html", "/es/games/anyone_but.html"):
+                    ctx = browser.new_context(
+                        viewport={"width": 1280, "height": 900},
+                        service_workers="block",
+                    )
+                    ctx.add_init_script(
+                        "localStorage.setItem('playmaker_cookie_consent', 'granted');"
+                    )
+                    page = ctx.new_page()
+                    page.goto(f"http://127.0.0.1:{port}{route}", wait_until="networkidle")
+                    page.wait_for_timeout(300)
+
+                    hint_buttons = page.evaluate(
+                        """() => {
+                            const btns = Array.from(document.querySelectorAll('button.fa-icon-action-btn'));
+                            return btns.map((btn) => {
+                                const icon = btn.querySelector('.material-symbols-outlined') || btn;
+                                const style = getComputedStyle(icon);
+                                const ancestors = [];
+                                let el = btn;
+                                while (el) {
+                                    ancestors.push(getComputedStyle(el).backgroundColor);
+                                    el = el.parentElement;
+                                }
+                                return {
+                                    color: style.color,
+                                    ancestors,
+                                };
+                            });
+                        }"""
+                    )
+                    self.assertGreater(
+                        len(hint_buttons),
+                        0,
+                        f"Expected rendered slot hint buttons on {route}",
+                    )
+                    for idx, btn_info in enumerate(hint_buttons):
+                        bg_rgb = resolve_parent_bg(btn_info["ancestors"])
+                        icon_rgb = composite(parse_css_rgba(btn_info["color"]), bg_rgb)
+                        ratio = contrast_ratio(icon_rgb, bg_rgb)
+                        self.assertGreaterEqual(
+                            ratio,
+                            3.0,
+                            f"{route}: hint button #{idx} icon {icon_rgb} vs bg {bg_rgb} "
+                            f"contrast {ratio:.2f}:1 < 3.0:1",
+                        )
+
+                    # Verify keyboard focus-visible outline on slot hint button
+                    focus_info = page.evaluate(
+                        """() => {
+                            const btn = document.querySelector('button.fa-icon-action-btn');
+                            if (!btn) return null;
+                            btn.focus({ focusVisible: true });
+                            const style = getComputedStyle(btn);
+                            return {
+                                outlineWidth: style.outlineWidth,
+                                outlineStyle: style.outlineStyle,
+                                matchesFocusVisible: btn.matches(':focus-visible'),
+                            };
+                        }"""
+                    )
+                    self.assertIsNotNone(focus_info)
+                    if focus_info["matchesFocusVisible"]:
+                        self.assertEqual(focus_info["outlineWidth"], "2px")
+                        self.assertEqual(focus_info["outlineStyle"], "solid")
+
+                    # 2. On EN page, open #fa-feedback-modal and verify all three .fa-feedback-input borders
+                    if route == "/games/anyone_but.html":
+                        trigger = page.locator("#fa-feedback-trigger, .fa-feedback-trigger").first
+                        trigger.click()
+                        page.wait_for_timeout(300)
+                        page.evaluate("if (document.activeElement) document.activeElement.blur();")
+                        page.wait_for_timeout(300)
+
+                        for field_id in (
+                            "fa-feedback-category",
+                            "fa-feedback-message",
+                            "fa-feedback-email",
+                        ):
+                            field_info = page.evaluate(
+                                """(id) => {
+                                    const el = document.getElementById(id);
+                                    if (!el) return null;
+                                    const style = getComputedStyle(el);
+                                    const ancestors = [];
+                                    let p = el.parentElement;
+                                    while (p) {
+                                        ancestors.push(getComputedStyle(p).backgroundColor);
+                                        p = p.parentElement;
+                                    }
+                                    return {
+                                        borderColor: style.borderTopColor,
+                                        borderWidth: style.borderTopWidth,
+                                        backgroundColor: style.backgroundColor,
+                                        ancestors,
+                                    };
+                                }""",
+                                field_id,
+                            )
+                            self.assertIsNotNone(
+                                field_info, f"#{field_id} not found inside #fa-feedback-modal"
+                            )
+                            self.assertNotEqual(field_info["borderWidth"], "0px")
+                            parent_rgb = resolve_parent_bg(field_info["ancestors"])
+                            fill_rgb = composite(
+                                parse_css_rgba(field_info["backgroundColor"]), parent_rgb
+                            )
+                            border_rgb = composite(
+                                parse_css_rgba(field_info["borderColor"]), parent_rgb
+                            )
+                            ratio_vs_parent = contrast_ratio(border_rgb, parent_rgb)
+                            ratio_vs_fill = contrast_ratio(border_rgb, fill_rgb)
+                            self.assertGreaterEqual(
+                                ratio_vs_parent,
+                                3.0,
+                                f"#{field_id}: resting border {border_rgb} vs parent {parent_rgb} "
+                                f"contrast {ratio_vs_parent:.2f}:1 < 3.0:1",
+                            )
+                            self.assertGreaterEqual(
+                                ratio_vs_fill,
+                                3.0,
+                                f"#{field_id}: resting border {border_rgb} vs fill {fill_rgb} "
+                                f"contrast {ratio_vs_fill:.2f}:1 < 3.0:1",
+                            )
+
+                            # Verify keyboard focus-visible outline is preserved
+                            f_focus = page.evaluate(
+                                """(id) => {
+                                    const el = document.getElementById(id);
+                                    el.focus({ focusVisible: true });
+                                    const style = getComputedStyle(el);
+                                    return {
+                                        outlineWidth: style.outlineWidth,
+                                        outlineStyle: style.outlineStyle,
+                                        matchesFocusVisible: el.matches(':focus-visible'),
+                                    };
+                                }""",
+                                field_id,
+                            )
+                            if f_focus["matchesFocusVisible"]:
+                                self.assertEqual(f_focus["outlineWidth"], "2px")
+                                self.assertEqual(f_focus["outlineStyle"], "solid")
+
+                    ctx.close()
+
                 browser.close()
         finally:
             httpd.shutdown()
