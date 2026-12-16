@@ -1,9 +1,13 @@
+import functools
+import http.server
 import json
 import pathlib
 import re
 import subprocess
+import threading
 import unittest
 import xml.etree.ElementTree as ET
+from html.parser import HTMLParser
 
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -374,6 +378,207 @@ class TestContentHubsAndGuides(unittest.TestCase):
             self.assertNotIn('href="/about.html"', es_footer)
             self.assertNotIn('href="/privacy.html"', es_footer)
             self.assertNotIn('href="/terms.html"', es_footer)
+
+    def test_league_hub_tables_have_accessible_scroll_region_wrappers(self):
+        class _LeagueTableParser(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.heading_ids = []
+                self.overflow_wrappers = []
+
+            def handle_starttag(self, tag, attrs):
+                attr_map = dict(attrs)
+                if tag == "h2" and attr_map.get("id"):
+                    self.heading_ids.append(attr_map["id"])
+                if tag == "div":
+                    classes = attr_map.get("class", "").split()
+                    if "overflow-x-auto" in classes:
+                        self.overflow_wrappers.append((classes, attr_map))
+
+        css = (REPO_ROOT / "games/footy-ui.css").read_text(encoding="utf-8")
+        self.assertIn(".fa-scroll-region:focus-visible", css)
+        self.assertRegex(css, r"@media\s*\(\s*forced-colors\s*:\s*active\s*\)\s*\{[^}]*\.fa-scroll-region:focus-visible")
+
+        total_wrappers = 0
+        for en_rel, es_rel, *_ in LEAGUE_HUB_PAIRS:
+            for rel_path in (en_rel, es_rel):
+                html = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+                parser = _LeagueTableParser()
+                parser.feed(html)
+
+                self.assertEqual(
+                    len(parser.overflow_wrappers),
+                    2,
+                    f"Expected 2 table scroll wrappers in {rel_path}, found {len(parser.overflow_wrappers)}",
+                )
+                self.assertEqual(
+                    len(parser.heading_ids),
+                    len(set(parser.heading_ids)),
+                    f"Duplicate <h2> id attributes in {rel_path}: {parser.heading_ids}",
+                )
+
+                for classes, attrs in parser.overflow_wrappers:
+                    self.assertIn("fa-scroll-region", classes, f"{rel_path} wrapper missing fa-scroll-region class")
+                    self.assertEqual(attrs.get("tabindex"), "0", f"{rel_path} wrapper missing tabindex='0'")
+                    self.assertEqual(attrs.get("role"), "region", f"{rel_path} wrapper missing role='region'")
+                    labelled_by = attrs.get("aria-labelledby")
+                    self.assertTrue(labelled_by, f"{rel_path} wrapper missing aria-labelledby")
+                    self.assertIn(
+                        labelled_by,
+                        parser.heading_ids,
+                        f"{rel_path} aria-labelledby='{labelled_by}' does not match any <h2> id ({parser.heading_ids})",
+                    )
+                    total_wrappers += 1
+
+        self.assertEqual(total_wrappers, 28, f"Expected 28 league hub table wrappers, verified {total_wrappers}")
+
+    def test_playwright_league_hub_table_keyboard_scroll(self):
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("playwright not installed")
+
+        class _QuietHandler(http.server.SimpleHTTPRequestHandler):
+            def log_message(self, format, *args):
+                pass
+
+        handler = functools.partial(_QuietHandler, directory=str(REPO_ROOT))
+        httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+        port = httpd.server_address[1]
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+
+        all_hub_routes = []
+        for en_rel, es_rel, *_ in LEAGUE_HUB_PAIRS:
+            all_hub_routes.append(f"/{en_rel}")
+            all_hub_routes.append(f"/{es_rel}")
+
+        try:
+            with sync_playwright() as p:
+                browser = p.chromium.launch(headless=True, args=["--no-sandbox", "--disable-gpu"])
+                try:
+                    for width, height in ((320, 640), (375, 812)):
+                        ctx = browser.new_context(
+                            viewport={"width": width, "height": height},
+                            service_workers="block",
+                        )
+                        ctx.add_init_script("localStorage.setItem('playmaker_cookie_consent', 'granted');")
+                        page = ctx.new_page()
+                        page.route(
+                            "**/*",
+                            lambda req: req.continue_()
+                            if req.request.url.startswith(f"http://127.0.0.1:{port}")
+                            else req.abort(),
+                        )
+                        overflow_scrolled = 0
+                        for route in all_hub_routes:
+                            page.goto(f"http://127.0.0.1:{port}{route}", wait_until="domcontentloaded")
+                            region_count = page.locator(".fa-scroll-region").count()
+                            self.assertEqual(
+                                region_count,
+                                2,
+                                f"{route} at {width}x{height} expected 2 .fa-scroll-region elements, found {region_count}",
+                            )
+
+                            reached_ids = set()
+                            for _ in range(120):
+                                page.keyboard.press("Tab")
+                                active = page.evaluate(
+                                    """() => {
+                                        const el = document.activeElement;
+                                        if (!el || !el.classList.contains('fa-scroll-region')) return null;
+                                        const style = window.getComputedStyle(el);
+                                        return {
+                                            labelledBy: el.getAttribute('aria-labelledby'),
+                                            focusVisible: el.matches(':focus-visible'),
+                                            outlineStyle: style.outlineStyle,
+                                            outlineWidth: parseFloat(style.outlineWidth) || 0,
+                                            scrollWidth: el.scrollWidth,
+                                            clientWidth: el.clientWidth,
+                                            scrollLeft: el.scrollLeft,
+                                        };
+                                    }"""
+                                )
+                                if not active:
+                                    continue
+                                lid = active["labelledBy"]
+                                if lid in reached_ids:
+                                    continue
+                                reached_ids.add(lid)
+
+                                self.assertTrue(
+                                    active["focusVisible"],
+                                    f"{route} ({lid}) at {width}x{height} did not match :focus-visible on Tab",
+                                )
+                                self.assertNotEqual(
+                                    active["outlineStyle"],
+                                    "none",
+                                    f"{route} ({lid}) at {width}x{height} has outline-style: none",
+                                )
+                                self.assertGreaterEqual(
+                                    active["outlineWidth"],
+                                    2.0,
+                                    f"{route} ({lid}) at {width}x{height} outline-width < 2px ({active['outlineWidth']})",
+                                )
+
+                                if active["scrollWidth"] > active["clientWidth"]:
+                                    before_left = active["scrollLeft"]
+                                    page.keyboard.press("ArrowRight")
+                                    page.wait_for_function(
+                                        "(prev) => document.activeElement && document.activeElement.scrollLeft > prev",
+                                        arg=before_left,
+                                        timeout=2000,
+                                    )
+                                    # Wait for smooth-scroll animation to settle before testing ArrowLeft
+                                    page.wait_for_timeout(200)
+                                    after_right = page.evaluate("() => document.activeElement.scrollLeft")
+                                    self.assertGreater(
+                                        after_right,
+                                        before_left,
+                                        f"{route} ({lid}) at {width}x{height} failed to scroll right on ArrowRight "
+                                        f"(scrollWidth={active['scrollWidth']}, clientWidth={active['clientWidth']})",
+                                    )
+                                    page.keyboard.press("ArrowLeft")
+                                    page.wait_for_function(
+                                        "(prev) => document.activeElement && document.activeElement.scrollLeft < prev",
+                                        arg=after_right,
+                                        timeout=2000,
+                                    )
+                                    after_left = page.evaluate("() => document.activeElement.scrollLeft")
+                                    self.assertLess(
+                                        after_left,
+                                        after_right,
+                                        f"{route} ({lid}) at {width}x{height} failed to scroll left on ArrowLeft",
+                                    )
+                                    overflow_scrolled += 1
+
+                                if len(reached_ids) == region_count:
+                                    break
+
+                            self.assertEqual(
+                                len(reached_ids),
+                                region_count,
+                                f"{route} at {width}x{height} only reached {len(reached_ids)}/{region_count} table regions via Tab",
+                            )
+
+                        if width == 320:
+                            self.assertEqual(
+                                overflow_scrolled,
+                                28,
+                                f"Expected all 28 table wrappers to overflow and scroll at 320x640, got {overflow_scrolled}",
+                            )
+                        else:
+                            self.assertGreaterEqual(
+                                overflow_scrolled,
+                                20,
+                                f"Expected overflowing table wrappers to scroll at 375x812, got {overflow_scrolled}",
+                            )
+                        ctx.close()
+                finally:
+                    browser.close()
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
 
 
 if __name__ == "__main__":

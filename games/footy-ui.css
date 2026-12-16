@@ -2021,6 +2021,22 @@ textarea.fa-feedback-input:focus-visible,
     display: none;
 }
 
+/* ── Shared Scrollable Table Region Focus Indicator (WCAG 2.2 SC 2.1.1 / SC 2.4.7 / G195 / C40) ── */
+.fa-scroll-region:focus-visible {
+    outline: 2px solid rgb(var(--fa-accent-rgb, 0, 240, 255));
+    outline-offset: 2px;
+    border-radius: 6px;
+    box-shadow: 0 0 0 2px #0b0d0e;
+}
+
+@media (forced-colors: active) {
+    .fa-scroll-region:focus-visible {
+        outline: 2px solid Highlight;
+        outline-offset: 2px;
+        box-shadow: none;
+    }
+}
+
 
 
 
