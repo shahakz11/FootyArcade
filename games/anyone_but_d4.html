@@ -963,7 +963,16 @@
                     lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES
                 });
             }
-            renderTables();
+            if (typeof FootyUI !== 'undefined' && typeof FootyUI.preserveFocusOnRemoval === 'function') {
+                FootyUI.preserveFocusOnRemoval(document.activeElement, () => {
+                    renderTables();
+                }, {
+                    container: '#tables-container',
+                    fallbackSelectors: ['#guess-input']
+                });
+            } else {
+                renderTables();
+            }
             saveCurrentProgress();
             const isEs = isSpanish();
             FootyUI.toast(isEs ? '¡Pista revelada! 💡' : 'Hint revealed! 💡', 'info', { silentAnnounce: true });

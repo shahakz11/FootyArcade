@@ -1049,7 +1049,18 @@
 
             revealedHints.add(index);
             const hintBtn = document.getElementById(`hint-btn-${index}`);
-            if (hintBtn) hintBtn.classList.add('hidden');
+            const applyHintHide = () => {
+                if (hintBtn) hintBtn.classList.add('hidden');
+            };
+            if (!silent && typeof FootyUI !== 'undefined' && typeof FootyUI.preserveFocusOnRemoval === 'function') {
+                FootyUI.preserveFocusOnRemoval(hintBtn, applyHintHide, {
+                    container: '#answers-grid',
+                    itemSelector: 'button[id^="hint-btn-"]',
+                    fallbackSelectors: ['#guess-input']
+                });
+            } else {
+                applyHintHide();
+            }
 
             const details = (puzzleData.answer_details || []).find(d => norm(d.name) === norm(name)) || {};
             let nat = details.nationality || '';
@@ -1097,11 +1108,20 @@
                 onConfirm: () => {
                     manuallyRevealed.add(index);
                     const hintBtn = document.getElementById(`hint-btn-${index}`);
-                    if (hintBtn) hintBtn.classList.add('hidden');
                     const revealBtn = document.getElementById(`reveal-btn-${index}`);
-                    if (revealBtn) revealBtn.classList.add('hidden');
-
-                    revealPlayerCard(index, name, false);
+                    const applyManualReveal = () => {
+                        if (hintBtn) hintBtn.classList.add('hidden');
+                        if (revealBtn) revealBtn.classList.add('hidden');
+                        revealPlayerCard(index, name, false);
+                    };
+                    if (typeof FootyUI !== 'undefined' && typeof FootyUI.preserveFocusOnRemoval === 'function') {
+                        FootyUI.preserveFocusOnRemoval(revealBtn, applyManualReveal, {
+                            container: '#answers-grid',
+                            fallbackSelectors: ['#guess-input']
+                        });
+                    } else {
+                        applyManualReveal();
+                    }
 
                     if (typeof FootyUI.trackHint === 'function') {
                         FootyUI.trackHint({ gameId: GAME_ID, puzzleNum, index, player: name, type: 'manual_reveal' });

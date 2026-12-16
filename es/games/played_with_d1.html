@@ -1027,8 +1027,19 @@
                     : (activeGameData ? activeGameData.mystery_nationality : '');
                 const natEl = document.getElementById('mystery-nat-text');
                 if (natEl) natEl.textContent = natVal;
-                document.getElementById('hint-nat-btn')?.classList.add('hidden');
-                document.getElementById('player-nat-badge')?.classList.remove('hidden');
+                const natBtn = document.getElementById('hint-nat-btn');
+                const mutateNatHint = () => {
+                    natBtn?.classList.add('hidden');
+                    document.getElementById('player-nat-badge')?.classList.remove('hidden');
+                };
+                if (typeof FootyUI !== 'undefined' && typeof FootyUI.preserveFocusOnRemoval === 'function') {
+                    FootyUI.preserveFocusOnRemoval(natBtn, mutateNatHint, {
+                        preferredTarget: '#hint-pos-btn',
+                        fallbackSelectors: ['#guess-input']
+                    });
+                } else {
+                    mutateNatHint();
+                }
                 saveCurrentProgress();
                 FootyUI.trackHint({
                     hintType: 'nationality',
@@ -1052,8 +1063,19 @@
                     : (activeGameData ? activeGameData.mystery_position : '');
                 const posEl = document.getElementById('mystery-pos-text');
                 if (posEl) posEl.textContent = posVal;
-                document.getElementById('hint-pos-btn')?.classList.add('hidden');
-                document.getElementById('player-pos-badge')?.classList.remove('hidden');
+                const posBtn = document.getElementById('hint-pos-btn');
+                const mutatePosHint = () => {
+                    posBtn?.classList.add('hidden');
+                    document.getElementById('player-pos-badge')?.classList.remove('hidden');
+                };
+                if (typeof FootyUI !== 'undefined' && typeof FootyUI.preserveFocusOnRemoval === 'function') {
+                    FootyUI.preserveFocusOnRemoval(posBtn, mutatePosHint, {
+                        preferredTarget: '#hint-nat-btn',
+                        fallbackSelectors: ['#guess-input']
+                    });
+                } else {
+                    mutatePosHint();
+                }
                 saveCurrentProgress();
                 FootyUI.trackHint({
                     hintType: 'position',
@@ -1076,7 +1098,17 @@
                 if (!isNaN(idx) && activeGameData && activeGameData.steps && activeGameData.steps[idx]) {
                     const step = activeGameData.steps[idx];
                     revealedMatchHints.add(idx);
-                    renderClueCards();
+                    if (typeof FootyUI !== 'undefined' && typeof FootyUI.preserveFocusOnRemoval === 'function') {
+                        FootyUI.preserveFocusOnRemoval(btn, () => {
+                            renderClueCards();
+                        }, {
+                            container: '#clue-cards-section',
+                            itemSelector: '.reveal-matches-btn',
+                            fallbackSelectors: ['#guess-input']
+                        });
+                    } else {
+                        renderClueCards();
+                    }
                     saveCurrentProgress();
                     FootyUI.trackHint({
                         step: idx + 1,

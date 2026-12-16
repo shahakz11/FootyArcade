@@ -2425,9 +2425,208 @@
             setDismissible,
             isOpen,
             getStack,
-            getFocusableElements
+            getFocusableElements,
+            focusSafely,
+            isElementVisible
         };
     })();
+
+    // ────────────────────────────────────────────────────────
+    // 2b. Shared Focus Handoff Helpers (WCAG 2.2 SC 2.4.3)
+    // ────────────────────────────────────────────────────────
+    function isElementFocusableTarget(el) {
+        if (!el || typeof el.focus !== 'function') return false;
+        if (el.isConnected === false) return false;
+        if (el.disabled) return false;
+        const boundary = (typeof document !== 'undefined' && document.body) ? document.body : null;
+        return FootyDialog.isElementVisible(el, boundary);
+    }
+
+    function resolveFocusElement(candidate) {
+        if (!candidate) return null;
+        if (typeof candidate === 'string') {
+            if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return null;
+            try {
+                return document.querySelector(candidate);
+            } catch (_) {
+                return null;
+            }
+        }
+        return candidate;
+    }
+
+    function queryContainerFocusables(container, itemSelector) {
+        if (!container) return [];
+        if (itemSelector && typeof container.querySelectorAll === 'function') {
+            let matches = [];
+            try {
+                matches = Array.from(container.querySelectorAll(itemSelector));
+            } catch (_) {
+                matches = [];
+            }
+            return matches.filter((el) => {
+                if (!el || el.disabled || el.isConnected === false) return false;
+                if (typeof el.getAttribute === 'function' && el.getAttribute('tabindex') === '-1') return false;
+                return FootyDialog.isElementVisible(el, container);
+            });
+        }
+        return FootyDialog.getFocusableElements(container);
+    }
+
+    /**
+     * Safely moves keyboard focus to the first connected, visible, focusable candidate
+     * without triggering viewport scroll jumps (uses FootyDialog.focusSafely).
+     *
+     * @param {Element|string|Array<Element|string>|null} target
+     * @param {string|Array<Element|string>} [fallbackSelectors=['#guess-input']]
+     * @returns {Element|null} The element that received focus, or null if none succeeded.
+     */
+    function moveFocusSafely(target, fallbackSelectors) {
+        const candidates = [];
+        if (Array.isArray(target)) {
+            candidates.push(...target);
+        } else if (target) {
+            candidates.push(target);
+        }
+
+        const fallbacks = fallbackSelectors === undefined
+            ? ['#guess-input']
+            : (Array.isArray(fallbackSelectors) ? fallbackSelectors : (fallbackSelectors ? [fallbackSelectors] : []));
+        candidates.push(...fallbacks);
+
+        for (let i = 0; i < candidates.length; i++) {
+            const el = resolveFocusElement(candidates[i]);
+            if (el && isElementFocusableTarget(el)) {
+                if (FootyDialog.focusSafely(el)) {
+                    return el;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Runs a DOM mutation (hiding, disabling, or replacing controls via innerHTML) while
+     * preserving logical keyboard focus order when the activated trigger or container held focus.
+     *
+     * @param {Element|string|null} triggerEl
+     * @param {Function} mutationFn
+     * @param {object} [options]
+     * @param {Element|string} [options.container]
+     * @param {string} [options.itemSelector]
+     * @param {Element|string|Function} [options.preferredTarget]
+     * @param {string|Array<Element|string>} [options.fallbackSelectors=['#guess-input']]
+     * @param {boolean} [options.force=false]
+     * @returns {*} The return value of mutationFn.
+     */
+    function preserveFocusOnRemoval(triggerEl, mutationFn, options) {
+        if (typeof mutationFn !== 'function') return undefined;
+        const opts = options || {};
+        const doc = typeof document !== 'undefined' ? document : null;
+        const resolvedTrigger = resolveFocusElement(triggerEl);
+        const resolvedContainer = resolveFocusElement(opts.container);
+        const activeBefore = doc ? doc.activeElement : null;
+
+        const triggerHeldFocus = Boolean(
+            resolvedTrigger &&
+            activeBefore &&
+            (activeBefore === resolvedTrigger ||
+                (typeof resolvedTrigger.contains === 'function' && resolvedTrigger.contains(activeBefore)))
+        );
+        const containerHeldFocus = Boolean(
+            resolvedContainer &&
+            activeBefore &&
+            activeBefore !== doc.body &&
+            activeBefore !== doc.documentElement &&
+            typeof resolvedContainer.contains === 'function' &&
+            resolvedContainer.contains(activeBefore)
+        );
+        const hadFocus = Boolean(opts.force) || triggerHeldFocus || containerHeldFocus;
+
+        if (!hadFocus) {
+            return mutationFn();
+        }
+
+        let prevIndex = -1;
+        let nextSiblingEl = null;
+        let prevSiblingEl = null;
+
+        if (resolvedContainer) {
+            const preList = queryContainerFocusables(resolvedContainer, opts.itemSelector);
+            const needle = resolvedTrigger || activeBefore;
+            prevIndex = preList.indexOf(needle);
+            if (prevIndex === -1 && activeBefore && activeBefore !== needle) {
+                prevIndex = preList.indexOf(activeBefore);
+            }
+            if (prevIndex === -1 && needle) {
+                prevIndex = preList.findIndex((item) => typeof item.contains === 'function' && item.contains(needle));
+            }
+            if (prevIndex >= 0) {
+                nextSiblingEl = preList[prevIndex + 1] || null;
+                prevSiblingEl = preList[prevIndex - 1] || null;
+            }
+        }
+
+        const result = mutationFn();
+
+        // Do not steal focus if mutation opened a modal dialog
+        if (FootyDialog.isOpen()) {
+            return result;
+        }
+
+        // If focus already moved intentionally to another connected, visible focusable control, keep it
+        const activeAfter = doc ? doc.activeElement : null;
+        if (
+            activeAfter &&
+            activeAfter !== doc.body &&
+            activeAfter !== doc.documentElement &&
+            activeAfter !== resolvedTrigger &&
+            activeAfter !== activeBefore &&
+            isElementFocusableTarget(activeAfter)
+        ) {
+            return result;
+        }
+
+        // Priority 1: Explicit preferredTarget
+        if (opts.preferredTarget) {
+            const preferred = typeof opts.preferredTarget === 'function'
+                ? opts.preferredTarget()
+                : opts.preferredTarget;
+            if (preferred && moveFocusSafely(preferred, [])) {
+                return result;
+            }
+        }
+
+        // Priority 2: Next (or previous if last) focusable control in DOM order within container
+        const postContainer = resolveFocusElement(opts.container) || resolvedContainer;
+        if (postContainer) {
+            if (nextSiblingEl && nextSiblingEl !== resolvedTrigger && isElementFocusableTarget(nextSiblingEl)) {
+                if (moveFocusSafely(nextSiblingEl, [])) {
+                    return result;
+                }
+            }
+
+            const postList = queryContainerFocusables(postContainer, opts.itemSelector);
+            if (postList.length > 0) {
+                const targetIdx = prevIndex >= 0 ? Math.min(prevIndex, postList.length - 1) : 0;
+                if (moveFocusSafely(postList[targetIdx], [])) {
+                    return result;
+                }
+            }
+
+            if (prevSiblingEl && prevSiblingEl !== resolvedTrigger && isElementFocusableTarget(prevSiblingEl)) {
+                if (moveFocusSafely(prevSiblingEl, [])) {
+                    return result;
+                }
+            }
+        }
+
+        // Priority 3: Fallback selectors (defaults to '#guess-input')
+        const fallbacks = opts.fallbackSelectors !== undefined ? opts.fallbackSelectors : ['#guess-input'];
+        moveFocusSafely(null, fallbacks);
+
+        return result;
+    }
 
     // ────────────────────────────────────────────────────────
     // 3. FootyModal — End-game modal (success / failure)
@@ -6284,6 +6483,8 @@
         FootyCatalog,
         loadCatalog: (type) => FootyCatalog.loadSeed(type),
         FootyDialog,
+        moveFocusSafely,
+        preserveFocusOnRemoval,
         FootyDropdown,
         FootyLives,
         FootyModal,
