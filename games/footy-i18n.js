@@ -546,6 +546,9 @@
         '/leagues/la-liga/': '/es/ligas/la-liga/',
         '/leagues/champions-league/': '/es/ligas/champions-league/',
         '/leagues/serie-a/': '/es/ligas/serie-a/',
+        '/leagues/bundesliga/': '/es/ligas/bundesliga/',
+        '/leagues/ligue-1/': '/es/ligas/ligue-1/',
+        '/leagues/world-cup/': '/es/ligas/mundial/',
         '/guides/football-wordle-games/': '/es/guias/juegos-wordle-futbol/',
         '/guides/how-to-play/': '/es/guias/como-jugar/'
     };
