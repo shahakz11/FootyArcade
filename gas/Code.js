@@ -392,12 +392,34 @@ function doPost(e) {
 }
 
 /**
+ * Redacts sensitive API keys and credential query parameters from log/error text.
+ */
+function redactSensitiveText(text, secrets) {
+  if (text === null || text === undefined) return '';
+  var sanitized = String(text);
+  sanitized = sanitized.replace(/([?&](?:api_)?key=)[^&#\s"'<>]+/gi, '$1[REDACTED]');
+  if (Array.isArray(secrets)) {
+    for (var i = 0; i < secrets.length; i++) {
+      var secret = secrets[i];
+      if (typeof secret === 'string' && secret.length > 0) {
+        sanitized = sanitized.split(secret).join('[REDACTED]');
+        var encodedSecret = encodeURIComponent(secret);
+        if (encodedSecret && encodedSecret !== secret) {
+          sanitized = sanitized.split(encodedSecret).join('[REDACTED]');
+        }
+      }
+    }
+  }
+  return sanitized;
+}
+
+/**
  * Handles real-time VAR checks using search-grounded Gemini models only.
  */
 function handleVarCheck(payload) {
   var timestamp = new Date().toISOString();
   var scriptProps = PropertiesService.getScriptProperties();
-  var geminiApiKey = scriptProps.getProperty('GEMINI_API_KEY') || '';
+  var geminiApiKey = (scriptProps.getProperty('GEMINI_API_KEY') || '').trim();
 
   var gameId = payload.gameId || '';
   var puzzleNum = payload.puzzleNum || 0;
@@ -508,7 +530,7 @@ function handleVarCheck(payload) {
         }
         var step = waterfallSteps[s];
         try {
-          var geminiUrl = "https://generativelanguage.googleapis.com/v1beta/models/" + step.model + ":generateContent?key=" + geminiApiKey;
+          var geminiUrl = "https://generativelanguage.googleapis.com/v1beta/models/" + step.model + ":generateContent";
           var geminiBody = {
             contents: [
               {
@@ -527,6 +549,9 @@ function handleVarCheck(payload) {
           var res = UrlFetchApp.fetch(geminiUrl, {
             method: "post",
             contentType: "application/json",
+            headers: {
+              "x-goog-api-key": geminiApiKey
+            },
             payload: JSON.stringify(geminiBody),
             muteHttpExceptions: true
           });
@@ -579,7 +604,7 @@ function handleVarCheck(payload) {
       }
 
       if (!success) {
-        varResult.reason = 'VAR review service error: All waterfall models failed. Last error: ' + lastError;
+        varResult.reason = 'VAR review service is temporarily unavailable. Please try again shortly.';
         varResult.isError = true;
       } else if (varResult.accepted && !varResult.isError) {
         // Deterministic Programmatic Threshold & Anti-Hallucination Guards
@@ -607,7 +632,7 @@ function handleVarCheck(payload) {
       }
 
     } catch (apiErr) {
-      varResult.reason = 'VAR evaluation exception: ' + apiErr.toString();
+      varResult.reason = 'VAR review service is temporarily unavailable. Please try again shortly.';
       varResult.isError = true;
       errorDetails = (errorDetails ? errorDetails + ' | ' : '') + apiErr.toString();
     }
@@ -620,6 +645,10 @@ function handleVarCheck(payload) {
     if (!sheet) {
       sheet = doc.insertSheet('VAR Reviews');
     }
+
+    var sensitiveSecrets = [geminiApiKey];
+    var safeErrorDetails = redactSensitiveText(errorDetails, sensitiveSecrets);
+    var safeRawResponse = redactSensitiveText(rawResponse, sensitiveSecrets);
 
     var varHeaders = ensureVarReviewsHeaders(sheet);
     var varRow = buildVarReviewsRow(varHeaders, {
@@ -643,9 +672,9 @@ function handleVarCheck(payload) {
       nationality: varResult.nationality,
       modelUsed: modelUsed,
       prompt: prompt,
-      rawResponse: rawResponse,
+      rawResponse: safeRawResponse,
       requestPayload: JSON.stringify(payload),
-      errorDetails: errorDetails,
+      errorDetails: safeErrorDetails,
       url: url
     });
 
