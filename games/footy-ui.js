@@ -3592,12 +3592,8 @@
                 ${opts.isCorrect ? 'check_circle' : 'cancel'}
             </span>
             <div style="flex: 1;">
-                <h4 class="font-headline text-lg uppercase italic tracking-wide" style="color: ${color}; margin: 0; line-height: 1.2;">
-                    ${opts.title}
-                </h4>
-                <p class="text-on-surface-variant text-xs font-semibold" style="margin: 4px 0 0 0; color: #a3a3a3; line-height: 1.3;">
-                    ${opts.message}
-                </p>
+                <h4 class="font-headline text-lg uppercase italic tracking-wide" style="color: ${color}; margin: 0; line-height: 1.2;"></h4>
+                <p class="text-on-surface-variant text-xs font-semibold" style="margin: 4px 0 0 0; color: #a3a3a3; line-height: 1.3;"></p>
                 ${canShowVar ? `
                 <div style="margin-top: 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px;">
                     <button id="fa-feedback-var-btn" class="fa-var-btn" type="button">
@@ -3609,6 +3605,10 @@
                 ` : ''}
             </div>
         `;
+        const feedbackTitleEl = card.querySelector('h4');
+        if (feedbackTitleEl) feedbackTitleEl.textContent = opts.title || '';
+        const feedbackMsgEl = card.querySelector('p');
+        if (feedbackMsgEl) feedbackMsgEl.textContent = opts.message || '';
 
         backdrop.appendChild(card);
         document.body.appendChild(backdrop);
@@ -3712,7 +3712,7 @@
                     ${varT('var_check_in_progress', 'VAR CHECK IN PROGRESS')}
                 </h3>
                 <p style="margin: 4px 0 0 0; font-size: 0.82rem; color: #a3a3a3;">
-                    ${varT('var_appealing', 'Appealing:')} <strong style="color: #ffffff;">${opts.guess}</strong>
+                    ${varT('var_appealing', 'Appealing:')} <strong id="var-appeal-guess" style="color: #ffffff;"></strong>
                 </p>
             </div>
 
@@ -3749,6 +3749,9 @@
                 </button>
             </div>
         `;
+
+        const appealGuessEl = modalCard.querySelector('#var-appeal-guess');
+        if (appealGuessEl) appealGuessEl.textContent = String(opts.guess);
 
         modalBackdrop.appendChild(modalCard);
         document.body.appendChild(modalBackdrop);
@@ -3916,7 +3919,7 @@
             if (result.accepted) {
                 modalCard.classList.add('accepted');
                 if (titleEl) {
-                    titleEl.innerHTML = varT('var_overruled_title', 'DECISION OVERRULED! ⚽');
+                    titleEl.textContent = varT('var_overruled_title', 'DECISION OVERRULED! ⚽');
                     titleEl.style.color = '#39ff14';
                 }
 
@@ -3935,20 +3938,35 @@
                     : varT('var_max_reviews_reached', '✓ MAX 3 VAR REVIEWS REACHED (0 LEFT)');
 
                 if (statusTextEl) {
-                    statusTextEl.innerHTML = `
-                        <div style="background: rgba(57, 255, 20, 0.12); border: 1px solid rgba(57, 255, 20, 0.35); border-radius: 10px; padding: 12px; margin-top: 8px; text-align: left;">
-                            <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 6px;">
-                                <span class="material-symbols-outlined text-sm" style="color: #39ff14;" aria-hidden="true">check_circle</span>
-                                <span style="color: #39ff14; font-weight: 700; font-size: 0.75rem; text-transform: uppercase;">${varT('var_appeal_upheld', 'APPEAL UPHELD — DECISION OVERRULED')}</span>
-                            </div>
-                            <p style="margin: 0 0 6px 0; color: #e5e2e1; font-size: 0.82rem; line-height: 1.4; font-family: system-ui, sans-serif;">
-                                ${result.reason || varT('var_criteria_met', 'Criteria met according to official records.')}
-                            </p>
-                            <div style="font-family: 'Space Grotesk', monospace; font-size: 0.68rem; font-weight: 700; color: #39ff14; letter-spacing: 0.05em; text-transform: uppercase;">
-                                ${tokenStatusNote}
-                            </div>
-                        </div>
-                    `;
+                    statusTextEl.textContent = '';
+                    const box = document.createElement('div');
+                    box.setAttribute('style', 'background: rgba(57, 255, 20, 0.12); border: 1px solid rgba(57, 255, 20, 0.35); border-radius: 10px; padding: 12px; margin-top: 8px; text-align: left;');
+
+                    const headerRow = document.createElement('div');
+                    headerRow.setAttribute('style', 'display: flex; align-items: center; gap: 6px; margin-bottom: 6px;');
+                    const iconEl = document.createElement('span');
+                    iconEl.className = 'material-symbols-outlined text-sm';
+                    iconEl.setAttribute('style', 'color: #39ff14;');
+                    iconEl.setAttribute('aria-hidden', 'true');
+                    iconEl.textContent = 'check_circle';
+                    const headerLabel = document.createElement('span');
+                    headerLabel.setAttribute('style', 'color: #39ff14; font-weight: 700; font-size: 0.75rem; text-transform: uppercase;');
+                    headerLabel.textContent = varT('var_appeal_upheld', 'APPEAL UPHELD — DECISION OVERRULED');
+                    headerRow.appendChild(iconEl);
+                    headerRow.appendChild(headerLabel);
+
+                    const reasonEl = document.createElement('p');
+                    reasonEl.setAttribute('style', 'margin: 0 0 6px 0; color: #e5e2e1; font-size: 0.82rem; line-height: 1.4; font-family: system-ui, sans-serif;');
+                    reasonEl.textContent = result.reason || varT('var_criteria_met', 'Criteria met according to official records.');
+
+                    const noteEl = document.createElement('div');
+                    noteEl.setAttribute('style', "font-family: 'Space Grotesk', monospace; font-size: 0.68rem; font-weight: 700; color: #39ff14; letter-spacing: 0.05em; text-transform: uppercase;");
+                    noteEl.textContent = tokenStatusNote;
+
+                    box.appendChild(headerRow);
+                    box.appendChild(reasonEl);
+                    box.appendChild(noteEl);
+                    statusTextEl.appendChild(box);
                 }
 
                 if (dismissBtn) {
@@ -4002,19 +4020,26 @@
                 }
 
                 if (statusTextEl) {
-                    statusTextEl.innerHTML = `
-                        <div style="background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.4); border-radius: 12px; padding: 14px; margin-top: 8px; text-align: left;">
-                            <div style="font-family: 'Space Grotesk', monospace; color: #f59e0b; font-weight: 700; font-size: 0.75rem; letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 6px;">
-                                ${varT('var_technical_error', 'TECHNICAL ERROR — TOKEN RESTORED')}
-                            </div>
-                            <p style="margin: 0 0 8px 0; color: #d4d4d4; font-size: 0.82rem; line-height: 1.45; font-family: system-ui, sans-serif;">
-                                ${result.reason || varT('var_timeout_default', 'VAR review server timed out. Your token has been restored.')}
-                            </p>
-                            <div style="font-family: 'Space Grotesk', monospace; font-size: 0.68rem; font-weight: 700; color: #39ff14; letter-spacing: 0.05em; text-transform: uppercase;">
-                                ${varT('var_token_preserved', '1 VAR TOKEN PRESERVED FOR RETRY')}
-                            </div>
-                        </div>
-                    `;
+                    statusTextEl.textContent = '';
+                    const box = document.createElement('div');
+                    box.setAttribute('style', 'background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.4); border-radius: 12px; padding: 14px; margin-top: 8px; text-align: left;');
+
+                    const headingEl = document.createElement('div');
+                    headingEl.setAttribute('style', "font-family: 'Space Grotesk', monospace; color: #f59e0b; font-weight: 700; font-size: 0.75rem; letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 6px;");
+                    headingEl.textContent = varT('var_technical_error', 'TECHNICAL ERROR — TOKEN RESTORED');
+
+                    const reasonEl = document.createElement('p');
+                    reasonEl.setAttribute('style', 'margin: 0 0 8px 0; color: #d4d4d4; font-size: 0.82rem; line-height: 1.45; font-family: system-ui, sans-serif;');
+                    reasonEl.textContent = result.reason || varT('var_timeout_default', 'VAR review server timed out. Your token has been restored.');
+
+                    const noteEl = document.createElement('div');
+                    noteEl.setAttribute('style', "font-family: 'Space Grotesk', monospace; font-size: 0.68rem; font-weight: 700; color: #39ff14; letter-spacing: 0.05em; text-transform: uppercase;");
+                    noteEl.textContent = varT('var_token_preserved', '1 VAR TOKEN PRESERVED FOR RETRY');
+
+                    box.appendChild(headingEl);
+                    box.appendChild(reasonEl);
+                    box.appendChild(noteEl);
+                    statusTextEl.appendChild(box);
                 }
 
                 if (actionCont) {
@@ -4051,22 +4076,35 @@
                 if (badgeEl) badgeEl.textContent = varT('var_left_badge', { count: 0 }, '0 left');
 
                 if (titleEl) {
-                    titleEl.innerHTML = varT('var_decision_stands_title', 'DECISION STANDS ❌');
+                    titleEl.textContent = varT('var_decision_stands_title', 'DECISION STANDS ❌');
                     titleEl.style.color = '#ff4d4d';
                 }
 
                 if (statusTextEl) {
-                    statusTextEl.innerHTML = `
-                        <div style="background: rgba(255, 77, 77, 0.1); border: 1px solid rgba(255, 77, 77, 0.3); border-radius: 10px; padding: 14px; margin-top: 8px; text-align: left;">
-                            <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 6px;">
-                                <span class="material-symbols-outlined text-sm" style="color: #ff4d4d;" aria-hidden="true">cancel</span>
-                                <span style="color: #ff4d4d; font-weight: 700; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em;">${varT('var_challenge_failed', 'VAR CHALLENGE FAILED')}</span>
-                            </div>
-                            <p style="margin: 0; color: #e5e2e1; font-size: 0.88rem; line-height: 1.4; font-family: system-ui, sans-serif;">
-                                ${result.reason || varT('var_challenge_failed_default', 'The VAR challenge failed and the decision stands.')}
-                            </p>
-                        </div>
-                    `;
+                    statusTextEl.textContent = '';
+                    const box = document.createElement('div');
+                    box.setAttribute('style', 'background: rgba(255, 77, 77, 0.1); border: 1px solid rgba(255, 77, 77, 0.3); border-radius: 10px; padding: 14px; margin-top: 8px; text-align: left;');
+
+                    const headerRow = document.createElement('div');
+                    headerRow.setAttribute('style', 'display: flex; align-items: center; gap: 6px; margin-bottom: 6px;');
+                    const iconEl = document.createElement('span');
+                    iconEl.className = 'material-symbols-outlined text-sm';
+                    iconEl.setAttribute('style', 'color: #ff4d4d;');
+                    iconEl.setAttribute('aria-hidden', 'true');
+                    iconEl.textContent = 'cancel';
+                    const headerLabel = document.createElement('span');
+                    headerLabel.setAttribute('style', 'color: #ff4d4d; font-weight: 700; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em;');
+                    headerLabel.textContent = varT('var_challenge_failed', 'VAR CHALLENGE FAILED');
+                    headerRow.appendChild(iconEl);
+                    headerRow.appendChild(headerLabel);
+
+                    const reasonEl = document.createElement('p');
+                    reasonEl.setAttribute('style', 'margin: 0; color: #e5e2e1; font-size: 0.88rem; line-height: 1.4; font-family: system-ui, sans-serif;');
+                    reasonEl.textContent = result.reason || varT('var_challenge_failed_default', 'The VAR challenge failed and the decision stands.');
+
+                    box.appendChild(headerRow);
+                    box.appendChild(reasonEl);
+                    statusTextEl.appendChild(box);
                 }
 
                 if (dismissBtn) {
@@ -5151,6 +5189,53 @@
     }
 
     // ── Global Puzzle Overrides (Real-time Cloud Sync) ───────
+    function sanitizeOverrideText(value, maxLen = 300) {
+        if (value === null || value === undefined) return '';
+        let str = String(value);
+        str = str.replace(/<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)>/gi, '');
+        str = str.replace(/<[^>]*>/g, '');
+        str = str.replace(/[<>]/g, '');
+        str = str.replace(/[\r\n\t]+/g, ' ').replace(/[\u0000-\u001F\u007F]/g, '');
+        str = str.replace(/\s{2,}/g, ' ').trim();
+        if (maxLen > 0 && str.length > maxLen) {
+            str = str.slice(0, maxLen).trim();
+        }
+        return str;
+    }
+
+    function sanitizeOverrideRecord(ov) {
+        if (!ov || typeof ov !== 'object') return null;
+        const sanitized = {
+            gameId: sanitizeOverrideText(ov.gameId, 64),
+            puzzleNum: Number.isFinite(Number(ov.puzzleNum)) ? parseInt(ov.puzzleNum, 10) : 0,
+            player_name: sanitizeOverrideText(ov.player_name, 150),
+            stat: sanitizeOverrideText(ov.stat, 120),
+            fee_amount: Number(ov.fee_amount) || 0,
+            year: sanitizeOverrideText(ov.year, 32),
+            from_club: sanitizeOverrideText(ov.from_club, 120),
+            to_club: sanitizeOverrideText(ov.to_club, 120),
+            club: sanitizeOverrideText(ov.club, 120),
+            goals: parseInt(ov.goals, 10) || 0,
+            appearances: sanitizeOverrideText(ov.appearances, 32),
+            nationality: sanitizeOverrideText(ov.nationality, 80),
+            reason: sanitizeOverrideText(ov.reason, 400)
+        };
+        if (ov.table_number !== undefined) {
+            sanitized.table_number = parseInt(ov.table_number, 10) || 0;
+        }
+        if (Array.isArray(ov.table_numbers)) {
+            sanitized.table_numbers = ov.table_numbers
+                .map(n => parseInt(n, 10) || 0)
+                .filter(n => n > 0);
+        }
+        return sanitized;
+    }
+
+    function sanitizeOverrideList(list) {
+        if (!Array.isArray(list)) return [];
+        return list.map(sanitizeOverrideRecord).filter(Boolean);
+    }
+
     async function syncPuzzleOverrides(gameId, puzzleNum, onApply) {
         if (!gameId || !puzzleNum || !FEEDBACK_WEBHOOK_URL) return;
 
@@ -5163,8 +5248,8 @@
             const cached = localStorage.getItem(cacheKey);
             const cachedTime = parseInt(localStorage.getItem(cacheTimeKey) || '0', 10);
             if (cached && (now - cachedTime < 15 * 60 * 1000)) {
-                const parsed = JSON.parse(cached);
-                if (Array.isArray(parsed) && parsed.length > 0 && typeof onApply === 'function') {
+                const parsed = sanitizeOverrideList(JSON.parse(cached));
+                if (parsed.length > 0 && typeof onApply === 'function') {
                     onApply(parsed);
                 }
             }
@@ -5177,10 +5262,11 @@
             if (res.ok) {
                 const data = await res.json();
                 if (data.status === 'success' && Array.isArray(data.overrides)) {
-                    localStorage.setItem(cacheKey, JSON.stringify(data.overrides));
+                    const sanitizedOverrides = sanitizeOverrideList(data.overrides);
+                    localStorage.setItem(cacheKey, JSON.stringify(sanitizedOverrides));
                     localStorage.setItem(cacheTimeKey, now.toString());
-                    if (data.overrides.length > 0 && typeof onApply === 'function') {
-                        onApply(data.overrides);
+                    if (sanitizedOverrides.length > 0 && typeof onApply === 'function') {
+                        onApply(sanitizedOverrides);
                     }
                 }
             }
