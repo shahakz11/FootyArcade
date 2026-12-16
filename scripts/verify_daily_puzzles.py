@@ -1312,6 +1312,54 @@ class PuzzleVerifier:
         )
         return question, summary_str, {"type": "linem_up", "clash_name": clash, "home_hidden": home_hidden, "away_hidden": away_hidden}
 
+    def audit_teammates(self, puzzle_num):
+        from fetch_daily import load_teammates
+        res = load_teammates(puzzle_num)
+        game_data = res[0] if isinstance(res, tuple) else res
+        if not game_data:
+            self.log_issue("teammates", puzzle_num, "ERROR", "Missing or invalid puzzle data")
+            return None, "", {}
+
+        main_player = game_data.get("main_player") or {}
+        main_name = (main_player.get("name") or "").strip()
+        if not main_name:
+            self.log_issue("teammates", puzzle_num, "ERROR", "Missing main_player name")
+        else:
+            self.ensure_player_exists(main_name, "teammates", puzzle_num)
+
+        main_val = float(main_player.get("peak_value_eur") or 0)
+        if main_val <= 40_000_000:
+            self.log_issue("teammates", puzzle_num, "ERROR", f"Main player '{main_name}' peak_value_eur {main_val} <= 40M")
+
+        teammates = game_data.get("teammates") or []
+        if len(teammates) != 10:
+            self.log_issue("teammates", puzzle_num, "ERROR", f"Expected 10 teammates, found {len(teammates)}")
+
+        prev_val = None
+        for idx, t in enumerate(teammates, 1):
+            t_name = (t.get("name") or "").strip()
+            if not t_name:
+                self.log_issue("teammates", puzzle_num, "ERROR", f"Empty teammate name at round {idx}")
+            else:
+                self.ensure_player_exists(t_name, "teammates", puzzle_num)
+
+            t_val = float(t.get("peak_value_eur") or 0)
+            if t_val <= 10_000_000:
+                self.log_issue("teammates", puzzle_num, "ERROR", f"Teammate '{t_name}' peak_value_eur {t_val} <= 10M")
+            if prev_val is not None and t_val > prev_val:
+                self.log_issue("teammates", puzzle_num, "ERROR", f"Teammate '{t_name}' ({t_val}) breaks descending difficulty order (prev {prev_val})")
+            prev_val = t_val
+
+            img_url = (t.get("image_url") or "").strip()
+            if not img_url or "default.jpg" in img_url:
+                self.log_issue("teammates", puzzle_num, "ERROR", f"Teammate '{t_name}' missing valid Transfermarkt image_url")
+            if not (t.get("shared_clubs") or []):
+                self.log_issue("teammates", puzzle_num, "ERROR", f"Teammate '{t_name}' missing shared_clubs")
+
+        question = f"Did all 10 teammates ({main_name}) play together at the listed shared clubs?"
+        summary_str = f"Main Player: {main_name} (€{int(main_val/1e6)}M) | Teammates: {len(teammates)}"
+        return question, summary_str, {"type": "teammates", "main_player": main_name, "teammates_count": len(teammates)}
+
     def run_deterministic_audit(self, game_id, puzzle_num):
         audit_map = {
             "top_transfers": self.audit_top_transfers,
@@ -1324,6 +1372,7 @@ class PuzzleVerifier:
             "this_and_that": self.audit_this_and_that,
             "anyone_but": self.audit_anyone_but,
             "linem_up": self.audit_linem_up,
+            "teammates": self.audit_teammates,
         }
         if game_id in audit_map:
             return audit_map[game_id](puzzle_num)
