@@ -11,12 +11,12 @@
  *    - A popup will appear: "Authorization Required" (נדרשת הרשאה).
  *    - Click "Review Permissions" -> Select your Google Account -> Click "Advanced" (מתקדם) -> Click "Go to (unsafe)" -> Click "Allow" (אישור).
  *    - This grants the required 'external_request' permission for UrlFetchApp.
- * 5. (Recommended) Go to Project Settings (⚙️) -> Script Properties -> Add "GEMINI_API_KEY" with your Gemini key.
+ * 5. (Required) Go to Project Settings (⚙️) -> Script Properties -> Add "GEMINI_API_KEY" with your Gemini key and "ADMIN_API_TOKEN" with a strong random secret for cron/admin routes.
  * 6. Click "Deploy" -> "Manage deployments" -> edit (pencil icon) -> select "New version" -> "Deploy".
  *    Make sure "Execute as" is "Me" and "Who has access" is "Anyone".
  * 7. (ONE-TIME REPAIR FOR TASK #17):
  *    - Select function "repairFeedbackSheet" from the Apps Script editor toolbar and click "Run" (▶).
- *    - OR simply open in your browser: <WEB_APP_URL>?action=repair_feedback
+ *    - This function is intentionally editor-only and is not exposed via HTTP doGet.
  *    - This will auto-migrate headers and unshift any previously corrupted feedback rows!
  */
 
@@ -327,6 +327,151 @@ function buildVarReviewsRow(headers, data) {
   });
 }
 
+/**
+ * Constant-time string comparison over character codes to avoid timing side channels.
+ */
+function constantTimeEquals(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string') {
+    return false;
+  }
+  var lenA = a.length;
+  var lenB = b.length;
+  var maxLen = Math.max(lenA, lenB);
+  var diff = lenA ^ lenB;
+  for (var i = 0; i < maxLen; i++) {
+    var codeA = i < lenA ? a.charCodeAt(i) : 0;
+    var codeB = i < lenB ? b.charCodeAt(i) : 0;
+    diff |= (codeA ^ codeB);
+  }
+  return diff === 0;
+}
+
+/**
+ * Verifies a caller-supplied adminToken against Script Properties ADMIN_API_TOKEN.
+ * Fails closed whenever ADMIN_API_TOKEN is unset/empty or providedToken is invalid.
+ */
+function isValidAdminToken(providedToken) {
+  if (typeof providedToken !== 'string') {
+    return false;
+  }
+  var trimmedProvided = providedToken.trim();
+  if (!trimmedProvided) {
+    return false;
+  }
+  var expectedToken = (PropertiesService.getScriptProperties().getProperty('ADMIN_API_TOKEN') || '').trim();
+  if (!expectedToken) {
+    return false;
+  }
+  return constantTimeEquals(trimmedProvided, expectedToken);
+}
+
+/**
+ * Returns a standard JSON unauthorized response without touching any sheet.
+ */
+function buildUnauthorizedResponse() {
+  return ContentService.createTextOutput(JSON.stringify({
+    status: 'error',
+    message: 'Unauthorized'
+  })).setMimeType(ContentService.MimeType.JSON);
+}
+
+var VAR_ALLOWED_GAME_IDS = {
+  top_transfers: true,
+  transfer_destination: true,
+  top_scorers: true,
+  club_connect: true,
+  player_chain: true,
+  played_with: true,
+  passport_fc: true,
+  this_and_that: true,
+  anyone_but: true,
+  linem_up: true,
+  teammates: true
+};
+
+var VAR_MAX_GUESS_LENGTH = 100;
+var VAR_MAX_THEME_LENGTH = 200;
+var VAR_MAX_CONTEXT_LENGTH = 500;
+var VAR_MAX_WATERFALL_ATTEMPTS = 2;
+var VAR_RATE_LIMIT_WINDOW_SEC = 60;
+var VAR_VISITOR_MAX_PER_WINDOW = 5;
+var VAR_GLOBAL_MAX_PER_WINDOW = 30;
+
+/**
+ * Validates VAR appeal payload fields against strict allowlists and length bounds.
+ */
+function validateVarPayload(payload) {
+  var gameId = typeof payload.gameId === 'string' ? payload.gameId.trim() : '';
+  if (!gameId || !Object.prototype.hasOwnProperty.call(VAR_ALLOWED_GAME_IDS, gameId)) {
+    return 'Invalid or unsupported gameId';
+  }
+  if (typeof payload.guess !== 'string' || !payload.guess.trim()) {
+    return 'Missing or invalid guess';
+  }
+  if (payload.guess.trim().length > VAR_MAX_GUESS_LENGTH) {
+    return 'Guess exceeds maximum length of ' + VAR_MAX_GUESS_LENGTH + ' characters';
+  }
+  if (payload.theme !== undefined && payload.theme !== null) {
+    if (typeof payload.theme !== 'string') {
+      return 'Invalid theme';
+    }
+    if (payload.theme.length > VAR_MAX_THEME_LENGTH) {
+      return 'Theme exceeds maximum length of ' + VAR_MAX_THEME_LENGTH + ' characters';
+    }
+  }
+  if (payload.context !== undefined && payload.context !== null) {
+    if (typeof payload.context !== 'string') {
+      return 'Invalid context';
+    }
+    if (payload.context.length > VAR_MAX_CONTEXT_LENGTH) {
+      return 'Context exceeds maximum length of ' + VAR_MAX_CONTEXT_LENGTH + ' characters';
+    }
+  }
+  return null;
+}
+
+/**
+ * Enforces per-visitor and global rate limits for VAR checks using CacheService.getScriptCache().
+ * Returns { allowed: boolean, scope?: string }.
+ */
+function checkAndIncrementVarRateLimit(visitorId, sessionId) {
+  if (typeof CacheService === 'undefined' || !CacheService || typeof CacheService.getScriptCache !== 'function') {
+    return { allowed: true };
+  }
+  try {
+    var cache = CacheService.getScriptCache();
+    if (!cache) {
+      return { allowed: true };
+    }
+    var bucket = Math.floor(Date.now() / (VAR_RATE_LIMIT_WINDOW_SEC * 1000));
+    var rawActor = (typeof visitorId === 'string' && visitorId.trim())
+      ? visitorId.trim()
+      : ((typeof sessionId === 'string' && sessionId.trim()) ? sessionId.trim() : 'anon');
+    var actorKey = rawActor.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64) || 'anon';
+
+    var visitorCacheKey = 'var_rl_v_' + bucket + '_' + actorKey;
+    var globalCacheKey = 'var_rl_g_' + bucket;
+
+    var visitorCount = parseInt(cache.get(visitorCacheKey) || '0', 10) || 0;
+    var globalCount = parseInt(cache.get(globalCacheKey) || '0', 10) || 0;
+
+    if (visitorCount >= VAR_VISITOR_MAX_PER_WINDOW) {
+      return { allowed: false, scope: 'visitor' };
+    }
+    if (globalCount >= VAR_GLOBAL_MAX_PER_WINDOW) {
+      return { allowed: false, scope: 'global' };
+    }
+
+    var ttl = VAR_RATE_LIMIT_WINDOW_SEC + 5;
+    cache.put(visitorCacheKey, String(visitorCount + 1), ttl);
+    cache.put(globalCacheKey, String(globalCount + 1), ttl);
+    return { allowed: true };
+  } catch (rlErr) {
+    console.warn('VAR rate limit cache error:', rlErr);
+    return { allowed: true };
+  }
+}
+
 function doPost(e) {
   try {
     if (!e || !e.postData || !e.postData.contents) {
@@ -336,6 +481,10 @@ function doPost(e) {
 
     // Parse incoming payload
     var payload = JSON.parse(e.postData.contents);
+    if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+      return ContentService.createTextOutput(JSON.stringify({ status: 'error', message: 'Invalid payload' }))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
     var type = payload.type || 'feedback';
     var url = (payload.url || '').toLowerCase();
 
@@ -344,14 +493,28 @@ function doPost(e) {
       return handleVarCheck(payload);
     }
 
-    // ── 1b. Daily Puzzle Verification Cron Audit Report ─────────
+    // ── 1b. Daily Puzzle Verification Cron Audit Report (Admin Auth Required) ──
     if (type === 'puzzle_audit') {
+      if (!isValidAdminToken(payload.adminToken)) {
+        return buildUnauthorizedResponse();
+      }
       return handlePuzzleAudit(payload);
     }
 
-    // ── 1c. Mark an Approved Puzzle Review Row as Applied ──────
+    // ── 1c. Mark an Approved Puzzle Review Row as Applied (Admin Auth Required) ──
     if (type === 'mark_review_applied') {
+      if (!isValidAdminToken(payload.adminToken)) {
+        return buildUnauthorizedResponse();
+      }
       return handleMarkReviewApplied(payload);
+    }
+
+    // ── 1d. Fetch Approved Puzzle Reviews via POST body (Admin Auth Required) ──
+    if (type === 'get_approved_reviews') {
+      if (!isValidAdminToken(payload.adminToken)) {
+        return buildUnauthorizedResponse();
+      }
+      return handleGetApprovedReviews();
     }
 
     // ── 2. Guard for general feedback/events ─────────────────────
@@ -417,18 +580,41 @@ function redactSensitiveText(text, secrets) {
  * Handles real-time VAR checks using search-grounded Gemini models only.
  */
 function handleVarCheck(payload) {
+  var validationError = validateVarPayload(payload);
+  if (validationError) {
+    return ContentService.createTextOutput(JSON.stringify({
+      status: 'error',
+      accepted: false,
+      isError: true,
+      message: validationError,
+      reason: validationError
+    })).setMimeType(ContentService.MimeType.JSON);
+  }
+
+  var visitorId = payload.visitorId || '';
+  var sessionId = payload.sessionId || '';
+  var rateLimitResult = checkAndIncrementVarRateLimit(visitorId, sessionId);
+  if (!rateLimitResult.allowed) {
+    return ContentService.createTextOutput(JSON.stringify({
+      status: 'error',
+      accepted: false,
+      isError: true,
+      rateLimited: true,
+      message: 'Rate limit exceeded. Please wait before submitting another VAR appeal.',
+      reason: 'Too many VAR appeals in a short period. Please wait a minute and try again.'
+    })).setMimeType(ContentService.MimeType.JSON);
+  }
+
   var timestamp = new Date().toISOString();
   var scriptProps = PropertiesService.getScriptProperties();
   var geminiApiKey = (scriptProps.getProperty('GEMINI_API_KEY') || '').trim();
 
-  var gameId = payload.gameId || '';
+  var gameId = payload.gameId.trim();
   var puzzleNum = payload.puzzleNum || 0;
   var puzzleId = payload.puzzleId !== undefined ? payload.puzzleId : (payload.contentPuzzleId !== undefined ? payload.contentPuzzleId : puzzleNum);
-  var theme = payload.theme || '';
-  var guess = payload.guess || '';
-  var context = payload.context || '';
-  var visitorId = payload.visitorId || '';
-  var sessionId = payload.sessionId || '';
+  var theme = (payload.theme || '').trim();
+  var guess = payload.guess.trim();
+  var context = (payload.context || '').trim();
   var url = payload.url || '';
 
   var varResult = {
@@ -521,8 +707,9 @@ function handleVarCheck(payload) {
       var success = false;
       var lastError = "";
       var startTime = new Date().getTime();
+      var maxAttempts = Math.min(waterfallSteps.length, VAR_MAX_WATERFALL_ATTEMPTS);
 
-      for (var s = 0; s < waterfallSteps.length; s++) {
+      for (var s = 0; s < maxAttempts; s++) {
         // Guard against total Apps Script execution exceeding gateway limits (22s max)
         if (new Date().getTime() - startTime > 22000) {
           lastError = "VAR evaluation reached 22s deadline limit before completing waterfall.";
@@ -650,6 +837,13 @@ function handleVarCheck(payload) {
     var safeErrorDetails = redactSensitiveText(errorDetails, sensitiveSecrets);
     var safeRawResponse = redactSensitiveText(rawResponse, sensitiveSecrets);
 
+    var safePayloadForLog = {};
+    for (var pk in payload) {
+      if (Object.prototype.hasOwnProperty.call(payload, pk) && pk !== 'adminToken') {
+        safePayloadForLog[pk] = payload[pk];
+      }
+    }
+
     var varHeaders = ensureVarReviewsHeaders(sheet);
     var varRow = buildVarReviewsRow(varHeaders, {
       timestamp: timestamp,
@@ -673,7 +867,7 @@ function handleVarCheck(payload) {
       modelUsed: modelUsed,
       prompt: prompt,
       rawResponse: safeRawResponse,
-      requestPayload: JSON.stringify(payload),
+      requestPayload: JSON.stringify(safePayloadForLog),
       errorDetails: safeErrorDetails,
       url: url
     });
@@ -963,55 +1157,59 @@ function handlePuzzleAudit(payload) {
   })).setMimeType(ContentService.MimeType.JSON);
 }
 
+/**
+ * Returns rows in 'Puzzle Review' marked 'Approved' that have not yet been applied.
+ * Must only be invoked after isValidAdminToken succeeds.
+ */
+function handleGetApprovedReviews() {
+  var doc = SpreadsheetApp.getActiveSpreadsheet();
+  var reviewSheet = doc.getSheetByName('Puzzle Review');
+  var approved = [];
+
+  if (reviewSheet) {
+    var data = reviewSheet.getDataRange().getValues();
+    for (var i = 1; i < data.length; i++) {
+      var row = data[i];
+      var status = (row[8] || '').toString().trim();
+      var appliedDate = row[9];
+
+      // Return rows marked 'Approved' that have not yet been marked applied
+      if (status === 'Approved' && !appliedDate) {
+        approved.push({
+          rowIndex: i + 1, // 1-indexed for sheet
+          targetDate: row[1],
+          gameId: row[2],
+          puzzleNum: parseInt(row[3], 10),
+          field: row[4],
+          current: row[5],
+          correct: row[6],
+          reason: row[7]
+        });
+      }
+    }
+  }
+
+  return ContentService.createTextOutput(JSON.stringify({
+    status: 'success',
+    approved: approved
+  })).setMimeType(ContentService.MimeType.JSON);
+}
+
 function doGet(e) {
   try {
     var params = e ? e.parameter : {};
 
-    // ── 0. Repair Feedback Sheet Historical Data ─────────────────
-    if (params && params.action === 'repair_feedback') {
-      var repairResult = repairFeedbackSheet();
-      return ContentService.createTextOutput(JSON.stringify(repairResult))
-        .setMimeType(ContentService.MimeType.JSON);
-    }
-
-    // ── 0b. Proxy Giphy GIF Search (keeps GIPHY_API_KEY server-side) ──
+    // ── 0. Proxy Giphy GIF Search (keeps GIPHY_API_KEY server-side) ──
     if (params && params.action === 'giphy_search') {
       return handleGiphySearch(params);
     }
 
-    // ── 1. Get Approved Reviews for Auto-Applying Fixes ──────────
+    // ── 1. Get Approved Reviews for Auto-Applying Fixes (Admin Auth Required) ──
     if (params && params.action === 'get_approved_reviews') {
-      var doc = SpreadsheetApp.getActiveSpreadsheet();
-      var reviewSheet = doc.getSheetByName('Puzzle Review');
-      var approved = [];
-
-      if (reviewSheet) {
-        var data = reviewSheet.getDataRange().getValues();
-        for (var i = 1; i < data.length; i++) {
-          var row = data[i];
-          var status = (row[8] || '').toString().trim();
-          var appliedDate = row[9];
-
-          // Return rows marked 'Approved' that have not yet been marked applied
-          if (status === 'Approved' && !appliedDate) {
-            approved.push({
-              rowIndex: i + 1, // 1-indexed for sheet
-              targetDate: row[1],
-              gameId: row[2],
-              puzzleNum: parseInt(row[3], 10),
-              field: row[4],
-              current: row[5],
-              correct: row[6],
-              reason: row[7]
-            });
-          }
-        }
+      if (!isValidAdminToken(params.adminToken)) {
+        return buildUnauthorizedResponse();
       }
-
-      return ContentService.createTextOutput(JSON.stringify({
-        status: 'success',
-        approved: approved
-      })).setMimeType(ContentService.MimeType.JSON);
+      return handleGetApprovedReviews();
     }
 
     // ── 2. Get Global Overrides for Runtime App (Human-Approved ONLY) ──
@@ -1064,6 +1262,14 @@ function doGet(e) {
       return ContentService.createTextOutput(JSON.stringify({
         status: 'success',
         overrides: overrides
+      })).setMimeType(ContentService.MimeType.JSON);
+    }
+
+    // Reject unknown or removed actions (such as repair_feedback) with JSON error
+    if (params && params.action) {
+      return ContentService.createTextOutput(JSON.stringify({
+        status: 'error',
+        message: 'Unsupported action'
       })).setMimeType(ContentService.MimeType.JSON);
     }
   } catch (err) {
@@ -1193,7 +1399,7 @@ function handleGiphySearch(params) {
 
 /**
  * Repairs historical corrupted rows in the 'Feedback' sheet where UUIDs were shifted into Category/Message.
- * Can be run from the Apps Script editor or triggered via doGet(?action=repair_feedback).
+ * Intended to be run manually from the Apps Script editor toolbar only (not exposed over HTTP).
  */
 function repairFeedbackSheet() {
   try {
