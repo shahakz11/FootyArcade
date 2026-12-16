@@ -1077,7 +1077,10 @@
 
     function renderTable() {
         const tbody = document.getElementById('table-body');
-        tbody.innerHTML = '';
+        tbody.textContent = '';
+
+        const hintAria = typeof FootyI18n !== 'undefined' ? FootyI18n.t('row_hint_aria', 'Reveal all hints for this row') : 'Reveal all hints for this row';
+        const revealAria = typeof FootyI18n !== 'undefined' ? FootyI18n.t('row_reveal_aria', 'Reveal this player') : 'Reveal this player';
 
         activeGameData.transfers.forEach((tr, i) => {
             const fromClub = tr.from_club_name || '—';
@@ -1099,47 +1102,135 @@
             row.className = rowClass;
 
             const nameColorClass = isManual ? 'text-error/80' : 'text-white';
-            const badgeHtml = tr.is_var ? '<span class="var-approved-badge">VAR</span>' : '';
-            const yearStr = tr.transfer_date ? tr.transfer_date.split('-')[0] : '—';
+            const yearStr = tr.transfer_date ? String(tr.transfer_date).split('-')[0] : '—';
             const outcomeStatus = isGuessed ? (isManual ? 'revealed' : 'solved') : (gameOver ? 'missed' : '');
             const outcomeBadgeHtml = (outcomeStatus && FootyUI.renderOutcomeBadge) ? FootyUI.renderOutcomeBadge(outcomeStatus) : '';
+            const hintStateClass = hasHints ? 'hint-revealed' : 'hint-blur';
 
-            row.innerHTML = `
-                <td class="py-3 px-2 font-mono text-xs font-bold text-center text-on-surface-variant">${i + 1}</td>
-                <td class="py-3 px-3 font-bold ${nameColorClass} relative">
-                    <span class="player-name ${isGuessed ? '' : 'hidden'}">
-                        <span class="inline-flex items-center gap-2">
-                            <span>${tr.player_name}</span>
-                            ${badgeHtml}
-                        </span>
-                    </span>
-                    <div class="redacted-box w-full max-w-[7rem] sm:w-32 sm:max-w-none h-5 rounded-md shimmer ${isGuessed ? 'hidden' : ''}"></div>
-                    <div class="sm:hidden text-[10px] font-normal text-on-surface-variant mt-1 space-x-2">
-                        <span class="hint-cell ${hasHints ? 'hint-revealed' : 'hint-blur'}" id="hint-club-mob-${i}">${transferRoute}</span>
-                        <span class="hint-cell ${hasHints ? 'hint-revealed' : 'hint-blur'}" id="hint-date-mob-${i}">(${yearStr})</span>
-                    </div>
-                </td>
-                <td class="py-3 px-3 text-sm text-on-surface-variant hidden sm:table-cell">
-                    <span class="hint-cell ${hasHints ? 'hint-revealed' : 'hint-blur'}" id="hint-club-${i}">${transferRoute}</span>
-                </td>
-                <td class="py-3 px-3 text-right font-mono font-bold text-accent">
-                    <span class="hint-cell ${hasHints ? 'hint-revealed' : 'hint-blur'}" id="hint-fee-${i}">${FootyUI.formatFee(tr.transfer_fee)}</span>
-                </td>
-                <td class="py-3 px-3 text-center font-mono text-xs text-on-surface-variant hidden md:table-cell">
-                    <span class="hint-cell ${hasHints ? 'hint-revealed' : 'hint-blur'}" id="hint-date-${i}">${yearStr}</span>
-                </td>
-                <td class="py-3 px-3 text-center">
-                    <div id="row-actions-${i}" class="flex items-center justify-center gap-2" style="${(isGuessed || gameOver) ? 'display: none;' : ''}">
-                        <button onclick="revealHint(${i})" id="hint-btn-${i}" class="text-accent hover:text-correct transition-colors" title="${typeof FootyI18n !== 'undefined' ? FootyI18n.t('row_hint_aria', 'Reveal all hints for this row') : 'Reveal all hints for this row'}" aria-label="${typeof FootyI18n !== 'undefined' ? FootyI18n.t('row_hint_aria', 'Reveal all hints for this row') : 'Reveal all hints for this row'}" ${hasHints ? 'disabled' : ''}>
-                            <span class="material-symbols-outlined text-lg ${hasHints ? 'text-correct/40' : ''}" aria-hidden="true">${hasHints ? 'check_circle' : 'lightbulb'}</span>
-                        </button>
-                        <button onclick="revealPlayerRow(${i})" id="reveal-btn-${i}" class="text-accent hover:text-correct transition-colors" title="${typeof FootyI18n !== 'undefined' ? FootyI18n.t('row_reveal_aria', 'Reveal this player') : 'Reveal this player'}" aria-label="${typeof FootyI18n !== 'undefined' ? FootyI18n.t('row_reveal_aria', 'Reveal this player') : 'Reveal this player'}">
-                            <span class="material-symbols-outlined text-lg" aria-hidden="true">visibility</span>
-                        </button>
-                    </div>
-                    <div id="row-outcome-${i}" class="flex items-center justify-center ${outcomeStatus ? '' : 'hidden'}">${outcomeBadgeHtml}</div>
-                </td>
-            `;
+            // 1. Rank cell
+            const rankTd = document.createElement('td');
+            rankTd.className = 'py-3 px-2 font-mono text-xs font-bold text-center text-on-surface-variant';
+            rankTd.textContent = String(i + 1);
+            row.appendChild(rankTd);
+
+            // 2. Player name + mobile hints cell
+            const nameTd = document.createElement('td');
+            nameTd.className = `py-3 px-3 font-bold ${nameColorClass} relative`;
+
+            const playerNameWrap = document.createElement('span');
+            playerNameWrap.className = `player-name ${isGuessed ? '' : 'hidden'}`;
+            const inlineWrap = document.createElement('span');
+            inlineWrap.className = 'inline-flex items-center gap-2';
+            const nameTextSpan = document.createElement('span');
+            nameTextSpan.textContent = tr.player_name || '';
+            inlineWrap.appendChild(nameTextSpan);
+            if (tr.is_var) {
+                const varBadge = document.createElement('span');
+                varBadge.className = 'var-approved-badge';
+                varBadge.textContent = 'VAR';
+                inlineWrap.appendChild(varBadge);
+            }
+            playerNameWrap.appendChild(inlineWrap);
+            nameTd.appendChild(playerNameWrap);
+
+            const redactedBox = document.createElement('div');
+            redactedBox.className = `redacted-box w-full max-w-[7rem] sm:w-32 sm:max-w-none h-5 rounded-md shimmer ${isGuessed ? 'hidden' : ''}`;
+            nameTd.appendChild(redactedBox);
+
+            const mobHints = document.createElement('div');
+            mobHints.className = 'sm:hidden text-[10px] font-normal text-on-surface-variant mt-1 space-x-2';
+            const mobClubSpan = document.createElement('span');
+            mobClubSpan.className = `hint-cell ${hintStateClass}`;
+            mobClubSpan.id = `hint-club-mob-${i}`;
+            mobClubSpan.textContent = transferRoute;
+            const mobDateSpan = document.createElement('span');
+            mobDateSpan.className = `hint-cell ${hintStateClass}`;
+            mobDateSpan.id = `hint-date-mob-${i}`;
+            mobDateSpan.textContent = `(${yearStr})`;
+            mobHints.appendChild(mobClubSpan);
+            mobHints.appendChild(mobDateSpan);
+            nameTd.appendChild(mobHints);
+            row.appendChild(nameTd);
+
+            // 3. Desktop club route cell
+            const clubTd = document.createElement('td');
+            clubTd.className = 'py-3 px-3 text-sm text-on-surface-variant hidden sm:table-cell';
+            const clubSpan = document.createElement('span');
+            clubSpan.className = `hint-cell ${hintStateClass}`;
+            clubSpan.id = `hint-club-${i}`;
+            clubSpan.textContent = transferRoute;
+            clubTd.appendChild(clubSpan);
+            row.appendChild(clubTd);
+
+            // 4. Fee cell
+            const feeTd = document.createElement('td');
+            feeTd.className = 'py-3 px-3 text-right font-mono font-bold text-accent';
+            const feeSpan = document.createElement('span');
+            feeSpan.className = `hint-cell ${hintStateClass}`;
+            feeSpan.id = `hint-fee-${i}`;
+            feeSpan.textContent = FootyUI.formatFee(tr.transfer_fee);
+            feeTd.appendChild(feeSpan);
+            row.appendChild(feeTd);
+
+            // 5. Year cell
+            const dateTd = document.createElement('td');
+            dateTd.className = 'py-3 px-3 text-center font-mono text-xs text-on-surface-variant hidden md:table-cell';
+            const dateSpan = document.createElement('span');
+            dateSpan.className = `hint-cell ${hintStateClass}`;
+            dateSpan.id = `hint-date-${i}`;
+            dateSpan.textContent = yearStr;
+            dateTd.appendChild(dateSpan);
+            row.appendChild(dateTd);
+
+            // 6. Actions & outcome cell
+            const actionsTd = document.createElement('td');
+            actionsTd.className = 'py-3 px-3 text-center';
+
+            const actionsDiv = document.createElement('div');
+            actionsDiv.id = `row-actions-${i}`;
+            actionsDiv.className = 'flex items-center justify-center gap-2';
+            if (isGuessed || gameOver) {
+                actionsDiv.style.display = 'none';
+            }
+
+            const hintBtn = document.createElement('button');
+            hintBtn.type = 'button';
+            hintBtn.id = `hint-btn-${i}`;
+            hintBtn.className = 'text-accent hover:text-correct transition-colors';
+            hintBtn.title = hintAria;
+            hintBtn.setAttribute('aria-label', hintAria);
+            if (hasHints) hintBtn.disabled = true;
+            hintBtn.addEventListener('click', () => revealHint(i));
+            const hintIcon = document.createElement('span');
+            hintIcon.className = hasHints ? 'material-symbols-outlined text-lg text-correct/40' : 'material-symbols-outlined text-lg';
+            hintIcon.setAttribute('aria-hidden', 'true');
+            hintIcon.textContent = hasHints ? 'check_circle' : 'lightbulb';
+            hintBtn.appendChild(hintIcon);
+
+            const revealBtn = document.createElement('button');
+            revealBtn.type = 'button';
+            revealBtn.id = `reveal-btn-${i}`;
+            revealBtn.className = 'text-accent hover:text-correct transition-colors';
+            revealBtn.title = revealAria;
+            revealBtn.setAttribute('aria-label', revealAria);
+            revealBtn.addEventListener('click', () => revealPlayerRow(i));
+            const revealIcon = document.createElement('span');
+            revealIcon.className = 'material-symbols-outlined text-lg';
+            revealIcon.setAttribute('aria-hidden', 'true');
+            revealIcon.textContent = 'visibility';
+            revealBtn.appendChild(revealIcon);
+
+            actionsDiv.appendChild(hintBtn);
+            actionsDiv.appendChild(revealBtn);
+            actionsTd.appendChild(actionsDiv);
+
+            const outcomeDiv = document.createElement('div');
+            outcomeDiv.id = `row-outcome-${i}`;
+            outcomeDiv.className = `flex items-center justify-center ${outcomeStatus ? '' : 'hidden'}`;
+            if (outcomeBadgeHtml) outcomeDiv.innerHTML = outcomeBadgeHtml;
+            actionsTd.appendChild(outcomeDiv);
+
+            row.appendChild(actionsTd);
             tbody.appendChild(row);
         });
     }

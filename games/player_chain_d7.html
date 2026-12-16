@@ -1867,9 +1867,9 @@
                 : (activeGameData.target_position || 'Forward');
 
             const container = document.getElementById('summary-steps-container');
-            container.innerHTML = '';
+            container.textContent = '';
 
-            const normTarget = FootyUI.normalizeStr(activeGameData.target_player);
+            const isEs = document.documentElement.lang === 'es';
 
             activeGameData.steps.forEach((step, idx) => {
                 const rec = stepRecords[idx];
@@ -1879,16 +1879,69 @@
                 const constraintsStr = step.active_clubs.join(' & ');
                 const validList = step.valid_players || [];
 
-                let userGuessHtml = '';
+                const topRow = document.createElement('div');
+                topRow.className = 'flex flex-wrap items-center justify-between gap-2 border-b border-white/5 pb-3';
+
+                const leftCol = document.createElement('div');
+                const stepMeta = document.createElement('div');
+                stepMeta.className = 'text-[10px] font-mono uppercase tracking-widest text-accent font-bold';
+                stepMeta.textContent = `${isEs ? 'PASO' : 'STEP'} ${step.step_number} · ${step.club}`;
+
+                const playedForP = document.createElement('p');
+                playedForP.className = 'font-title text-sm sm:text-base font-bold text-on-background mt-0.5';
+                playedForP.appendChild(document.createTextNode(isEs ? 'Jugó en: ' : 'Played for: '));
+                const constraintsSpan = document.createElement('span');
+                constraintsSpan.className = 'text-accent';
+                constraintsSpan.textContent = constraintsStr;
+                playedForP.appendChild(constraintsSpan);
+
+                leftCol.appendChild(stepMeta);
+                leftCol.appendChild(playedForP);
+
+                const rightCol = document.createElement('div');
                 if (rec && rec.guessed) {
                     const isWinPick = rec.status === 'instant_win';
-                    userGuessHtml = `<span class="text-xs font-mono px-2.5 py-1 rounded-lg ${isWinPick ? 'bg-amber-400/15 text-amber-300 border border-amber-400/30' : 'bg-correct/15 text-correct border border-correct/30'}">Your pick: <strong class="font-bold">${rec.guessed}</strong></span>`;
+                    const pickSpan = document.createElement('span');
+                    pickSpan.className = `text-xs font-mono px-2.5 py-1 rounded-lg ${isWinPick ? 'bg-amber-400/15 text-amber-300 border border-amber-400/30' : 'bg-correct/15 text-correct border border-correct/30'}`;
+                    pickSpan.appendChild(document.createTextNode(isEs ? 'Tu elección: ' : 'Your pick: '));
+                    const guessStrong = document.createElement('strong');
+                    guessStrong.className = 'font-bold';
+                    guessStrong.textContent = rec.guessed;
+                    pickSpan.appendChild(guessStrong);
+                    rightCol.appendChild(pickSpan);
                 } else if (rec && rec.status === 'skipped') {
-                    userGuessHtml = `<span class="text-xs font-mono px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/25">Skipped</span>`;
+                    const skipSpan = document.createElement('span');
+                    skipSpan.className = 'text-xs font-mono px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/25';
+                    skipSpan.textContent = isEs ? 'Saltado' : 'Skipped';
+                    rightCol.appendChild(skipSpan);
                 }
 
-                // Format valid players pills (starring Roberto Baggio / target player)
-                const badgesHtml = validList.map(p => {
+                topRow.appendChild(leftCol);
+                topRow.appendChild(rightCol);
+                card.appendChild(topRow);
+
+                const details = document.createElement('details');
+                details.className = 'group cursor-pointer';
+
+                const summary = document.createElement('summary');
+                summary.className = 'text-xs font-mono text-on-surface-variant hover:text-accent cursor-pointer flex items-center justify-between py-1 transition-colors select-none';
+                const summaryLabel = document.createElement('span');
+                summaryLabel.className = 'font-medium';
+                summaryLabel.textContent = isEs
+                    ? `Mostrar los ${validList.length} futbolistas válidos`
+                    : `Show all ${validList.length} valid footballers`;
+                const expandIcon = document.createElement('span');
+                expandIcon.className = 'material-symbols-outlined text-sm transition-transform group-open:rotate-180';
+                expandIcon.setAttribute('aria-hidden', 'true');
+                expandIcon.textContent = 'expand_more';
+                summary.appendChild(summaryLabel);
+                summary.appendChild(expandIcon);
+                details.appendChild(summary);
+
+                const detailsContent = document.createElement('div');
+                detailsContent.className = 'details-content mt-3 pt-3 border-t border-white/5 flex flex-wrap gap-1.5';
+
+                validList.forEach(p => {
                     const isTarget = FootyUI.isPlayerMatch(p, activeGameData.target_player);
                     const isUserGuessed = guessedPlayers.some(g => FootyUI.isPlayerMatch(g, p));
 
@@ -1901,29 +1954,14 @@
                         cls += 'bg-surface-container-high text-on-surface-variant border-white/5 hover:border-white/10';
                     }
 
-                    return `<span class="${cls}">${p} ${isTarget ? '⭐' : ''}</span>`;
-                }).join('');
+                    const badge = document.createElement('span');
+                    badge.className = cls;
+                    badge.textContent = isTarget ? `${p} ⭐` : p;
+                    detailsContent.appendChild(badge);
+                });
 
-                card.innerHTML = `
-                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/5 pb-3">
-                        <div>
-                            <div class="text-[10px] font-mono uppercase tracking-widest text-accent font-bold">STEP ${step.step_number} · ${step.club}</div>
-                            <p class="font-title text-sm sm:text-base font-bold text-on-background mt-0.5">Played for: <span class="text-accent">${constraintsStr}</span></p>
-                        </div>
-                        <div>${userGuessHtml}</div>
-                    </div>
-
-                    <details class="group cursor-pointer">
-                        <summary class="text-xs font-mono text-on-surface-variant hover:text-accent cursor-pointer flex items-center justify-between py-1 transition-colors select-none">
-                            <span class="font-medium">Show all ${validList.length} valid footballers</span>
-                            <span class="material-symbols-outlined text-sm transition-transform group-open:rotate-180" aria-hidden="true">expand_more</span>
-                        </summary>
-                        <div class="details-content mt-3 pt-3 border-t border-white/5 flex flex-wrap gap-1.5">
-                            ${badgesHtml}
-                        </div>
-                    </details>
-                `;
-
+                details.appendChild(detailsContent);
+                card.appendChild(details);
                 container.appendChild(card);
             });
         }

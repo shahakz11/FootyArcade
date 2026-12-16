@@ -974,7 +974,10 @@
             const container = document.getElementById('tables-container');
             if (!container || !activeGameData) return;
 
-            container.innerHTML = '';
+            container.textContent = '';
+
+            const slotHintTitle = typeof FootyI18n !== 'undefined' ? FootyI18n.t('slot_hint_title', 'Reveal hint for this slot') : 'Reveal hint for this slot';
+            const slotHintAria = typeof FootyI18n !== 'undefined' ? FootyI18n.t('slot_hint_aria', 'Reveal hint for this slot') : 'Reveal hint for this slot';
 
             (activeGameData.tables || []).forEach((tbl, tIdx) => {
                 const solvedSet = solvedAnswers[tIdx] || new Set();
@@ -984,62 +987,98 @@
                 const col = document.createElement('div');
                 col.className = 'bg-surface border border-white/10 rounded-2xl p-4 sm:p-5 flex flex-col space-y-3 shadow-xl';
 
-                col.innerHTML = `
-                    <div class="flex items-start justify-between gap-2 border-b border-white/5 pb-3">
-                        <div class="pr-2">
-                            <h3 class="font-title text-sm sm:text-base font-bold text-white leading-tight">${tbl.label}</h3>
-                        </div>
-                        <span class="font-mono text-xs font-bold px-2 py-0.5 rounded-lg bg-white/5 border border-white/10 text-on-surface-variant shrink-0">
-                            ${solvedCount}/${totalAns}
-                        </span>
-                    </div>
+                const header = document.createElement('div');
+                header.className = 'flex items-start justify-between gap-2 border-b border-white/5 pb-3';
 
-                    <div class="space-y-1.5 flex-1 overflow-y-auto max-h-80 sm:max-h-96 pr-1" id="table-slots-${tIdx}">
-                        ${tbl.answers.map(ans => {
-                            const isSolved = solvedSet.has(ans);
-                            const hintKey = `${tIdx}_${ans}`;
-                            const isHinted = revealedHints.has(hintKey) || revealedHints.has(ans);
+                const titleWrap = document.createElement('div');
+                titleWrap.className = 'pr-2';
+                const heading = document.createElement('h3');
+                heading.className = 'font-title text-sm sm:text-base font-bold text-white leading-tight';
+                heading.textContent = tbl.label || '';
+                titleWrap.appendChild(heading);
 
-                            if (isSolved) {
-                                return `
-                                    <div class="slot-solved px-3 py-2 rounded-xl border text-xs sm:text-sm font-mono flex items-center justify-between font-bold animate-fadeIn">
-                                        <span>${ans}</span>
-                                        <span class="material-symbols-outlined text-sm" aria-hidden="true">check_circle</span>
-                                    </div>
-                                `;
-                            } else if (gameOver) {
-                                return `
-                                    <div class="slot-revealed px-3 py-2 rounded-xl border text-xs sm:text-sm font-mono flex items-center justify-between">
-                                        <span>${ans}</span>
-                                        <span class="text-[10px] uppercase font-bold text-error">Missed</span>
-                                    </div>
-                                `;
-                            } else if (isHinted) {
-                                return `
-                                    <div class="px-3 py-2 rounded-xl border border-dashed border-accent/40 bg-accent/5 text-xs sm:text-sm font-mono text-accent flex items-center justify-between">
-                                        <span class="font-bold flex items-center gap-1.5">
-                                            <span class="material-symbols-outlined text-xs" aria-hidden="true">lightbulb</span>
-                                            <span>${getHintText(ans)}</span>
-                                        </span>
-                                        <span class="text-[10px] uppercase font-bold text-accent/70">Hint</span>
-                                    </div>
-                                `;
-                            } else {
-                                const slotHintTitle = typeof FootyI18n !== 'undefined' ? FootyI18n.t('slot_hint_title', 'Reveal hint for this slot') : 'Reveal hint for this slot';
-                                const slotHintAria = typeof FootyI18n !== 'undefined' ? FootyI18n.t('slot_hint_aria', 'Reveal hint for this slot') : 'Reveal hint for this slot';
-                                return `
-                                    <div class="px-3 py-2 rounded-xl border border-dashed border-white/10 text-xs sm:text-sm font-mono text-on-surface-variant flex items-center justify-between">
-                                        <span class="tracking-widest">? ? ? ? ?</span>
-                                        <button onclick="revealSlotHint(${tIdx}, '${ans.replace(/'/g, "\\'")}')" class="text-accent/60 hover:text-accent transition-colors p-0.5 rounded cursor-pointer" title="${slotHintTitle}" aria-label="${slotHintAria}">
-                                            <span class="material-symbols-outlined text-base" aria-hidden="true">lightbulb</span>
-                                        </button>
-                                    </div>
-                                `;
-                            }
-                        }).join('')}
-                    </div>
-                `;
+                const counter = document.createElement('span');
+                counter.className = 'font-mono text-xs font-bold px-2 py-0.5 rounded-lg bg-white/5 border border-white/10 text-on-surface-variant shrink-0';
+                counter.textContent = `${solvedCount}/${totalAns}`;
 
+                header.appendChild(titleWrap);
+                header.appendChild(counter);
+                col.appendChild(header);
+
+                const slotsWrap = document.createElement('div');
+                slotsWrap.className = 'space-y-1.5 flex-1 overflow-y-auto max-h-80 sm:max-h-96 pr-1';
+                slotsWrap.id = `table-slots-${tIdx}`;
+
+                tbl.answers.forEach(ans => {
+                    const isSolved = solvedSet.has(ans);
+                    const hintKey = `${tIdx}_${ans}`;
+                    const isHinted = revealedHints.has(hintKey) || revealedHints.has(ans);
+                    const slotEl = document.createElement('div');
+
+                    if (isSolved) {
+                        slotEl.className = 'slot-solved px-3 py-2 rounded-xl border text-xs sm:text-sm font-mono flex items-center justify-between font-bold animate-fadeIn';
+                        const nameSpan = document.createElement('span');
+                        nameSpan.textContent = ans;
+                        const iconSpan = document.createElement('span');
+                        iconSpan.className = 'material-symbols-outlined text-sm';
+                        iconSpan.setAttribute('aria-hidden', 'true');
+                        iconSpan.textContent = 'check_circle';
+                        slotEl.appendChild(nameSpan);
+                        slotEl.appendChild(iconSpan);
+                    } else if (gameOver) {
+                        slotEl.className = 'slot-revealed px-3 py-2 rounded-xl border text-xs sm:text-sm font-mono flex items-center justify-between';
+                        const nameSpan = document.createElement('span');
+                        nameSpan.textContent = ans;
+                        const missedSpan = document.createElement('span');
+                        missedSpan.className = 'text-[10px] uppercase font-bold text-error';
+                        missedSpan.textContent = 'Missed';
+                        slotEl.appendChild(nameSpan);
+                        slotEl.appendChild(missedSpan);
+                    } else if (isHinted) {
+                        slotEl.className = 'px-3 py-2 rounded-xl border border-dashed border-accent/40 bg-accent/5 text-xs sm:text-sm font-mono text-accent flex items-center justify-between';
+                        const hintWrap = document.createElement('span');
+                        hintWrap.className = 'font-bold flex items-center gap-1.5';
+                        const iconSpan = document.createElement('span');
+                        iconSpan.className = 'material-symbols-outlined text-xs';
+                        iconSpan.setAttribute('aria-hidden', 'true');
+                        iconSpan.textContent = 'lightbulb';
+                        const hintTextSpan = document.createElement('span');
+                        hintTextSpan.textContent = getHintText(ans);
+                        hintWrap.appendChild(iconSpan);
+                        hintWrap.appendChild(hintTextSpan);
+
+                        const labelSpan = document.createElement('span');
+                        labelSpan.className = 'text-[10px] uppercase font-bold text-accent/70';
+                        labelSpan.textContent = 'Hint';
+                        slotEl.appendChild(hintWrap);
+                        slotEl.appendChild(labelSpan);
+                    } else {
+                        slotEl.className = 'px-3 py-2 rounded-xl border border-dashed border-white/10 text-xs sm:text-sm font-mono text-on-surface-variant flex items-center justify-between';
+                        const maskedSpan = document.createElement('span');
+                        maskedSpan.className = 'tracking-widest';
+                        maskedSpan.textContent = '? ? ? ? ?';
+
+                        const hintBtn = document.createElement('button');
+                        hintBtn.type = 'button';
+                        hintBtn.className = 'text-accent/60 hover:text-accent transition-colors p-0.5 rounded cursor-pointer';
+                        hintBtn.title = slotHintTitle;
+                        hintBtn.setAttribute('aria-label', slotHintAria);
+                        hintBtn.addEventListener('click', () => revealSlotHint(tIdx, ans));
+
+                        const iconSpan = document.createElement('span');
+                        iconSpan.className = 'material-symbols-outlined text-base';
+                        iconSpan.setAttribute('aria-hidden', 'true');
+                        iconSpan.textContent = 'lightbulb';
+                        hintBtn.appendChild(iconSpan);
+
+                        slotEl.appendChild(maskedSpan);
+                        slotEl.appendChild(hintBtn);
+                    }
+
+                    slotsWrap.appendChild(slotEl);
+                });
+
+                col.appendChild(slotsWrap);
                 container.appendChild(col);
             });
         }

@@ -414,6 +414,27 @@ function redactSensitiveText(text, secrets) {
 }
 
 /**
+ * Strips HTML tags, angle brackets, and ASCII control characters from VAR text
+ * while preserving legitimate accents, apostrophes, hyphens, and punctuation.
+ */
+function sanitizeVarText(value, maxLen) {
+  if (value === null || value === undefined) return '';
+  var str = String(value);
+  // Strip script/style blocks and HTML tags
+  str = str.replace(/<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)>/gi, '');
+  str = str.replace(/<[^>]*>/g, '');
+  // Strip any remaining angle brackets
+  str = str.replace(/[<>]/g, '');
+  // Replace whitespace control chars with spaces and drop remaining ASCII control chars
+  str = str.replace(/[\r\n\t]+/g, ' ').replace(/[\u0000-\u001F\u007F]/g, '');
+  str = str.replace(/\s{2,}/g, ' ').trim();
+  if (typeof maxLen === 'number' && maxLen > 0 && str.length > maxLen) {
+    str = str.substring(0, maxLen).trim();
+  }
+  return str;
+}
+
+/**
  * Handles real-time VAR checks using search-grounded Gemini models only.
  */
 function handleVarCheck(payload) {
@@ -421,15 +442,15 @@ function handleVarCheck(payload) {
   var scriptProps = PropertiesService.getScriptProperties();
   var geminiApiKey = (scriptProps.getProperty('GEMINI_API_KEY') || '').trim();
 
-  var gameId = payload.gameId || '';
+  var gameId = sanitizeVarText(payload.gameId || '', 64);
   var puzzleNum = payload.puzzleNum || 0;
   var puzzleId = payload.puzzleId !== undefined ? payload.puzzleId : (payload.contentPuzzleId !== undefined ? payload.contentPuzzleId : puzzleNum);
-  var theme = payload.theme || '';
-  var guess = payload.guess || '';
-  var context = payload.context || '';
-  var visitorId = payload.visitorId || '';
-  var sessionId = payload.sessionId || '';
-  var url = payload.url || '';
+  var theme = sanitizeVarText(payload.theme || '', 200);
+  var guess = sanitizeVarText(payload.guess || '', 150);
+  var context = sanitizeVarText(payload.context || '', 600);
+  var visitorId = sanitizeVarText(payload.visitorId || '', 128);
+  var sessionId = sanitizeVarText(payload.sessionId || '', 128);
+  var url = sanitizeVarText(payload.url || '', 500);
 
   var varResult = {
     accepted: false,
@@ -575,18 +596,20 @@ function handleVarCheck(payload) {
             if (parsed && typeof parsed.accepted === 'boolean') {
               modelUsed = step.model + ' (Search Grounded)';
               varResult.accepted = parsed.accepted === true;
-              varResult.reason = parsed.reason || (varResult.accepted ? 'Appeal accepted after VAR review!' : 'The VAR challenge was rejected and the on-pitch ruling stands.');
-              varResult.stat = parsed.stat || '';
-              varResult.fee_amount = parsed.fee_amount || 0;
-              varResult.year = parsed.year ? parsed.year.toString() : '';
-              varResult.from_club = parsed.from_club || '';
-              varResult.to_club = parsed.to_club || '';
-              varResult.goals = parsed.goals || 0;
-              varResult.club = parsed.club || '';
-              varResult.appearances = parsed.appearances ? parsed.appearances.toString() : '';
-              varResult.nationality = parsed.nationality || '';
-              varResult.table_number = parsed.table_number || (parsed.table_numbers && parsed.table_numbers[0]) || 0;
-              varResult.table_numbers = Array.isArray(parsed.table_numbers) ? parsed.table_numbers : (parsed.table_number ? [parsed.table_number] : []);
+              varResult.reason = sanitizeVarText(parsed.reason || (varResult.accepted ? 'Appeal accepted after VAR review!' : 'The VAR challenge was rejected and the on-pitch ruling stands.'), 400);
+              varResult.stat = sanitizeVarText(parsed.stat || '', 120);
+              varResult.fee_amount = Number(parsed.fee_amount) || 0;
+              varResult.year = sanitizeVarText(parsed.year ? parsed.year.toString() : '', 32);
+              varResult.from_club = sanitizeVarText(parsed.from_club || '', 120);
+              varResult.to_club = sanitizeVarText(parsed.to_club || '', 120);
+              varResult.goals = parseInt(parsed.goals, 10) || 0;
+              varResult.club = sanitizeVarText(parsed.club || '', 120);
+              varResult.appearances = sanitizeVarText(parsed.appearances ? parsed.appearances.toString() : '', 32);
+              varResult.nationality = sanitizeVarText(parsed.nationality || '', 80);
+              varResult.table_number = parseInt(parsed.table_number || (parsed.table_numbers && parsed.table_numbers[0]) || 0, 10) || 0;
+              varResult.table_numbers = Array.isArray(parsed.table_numbers)
+                ? parsed.table_numbers.map(function (n) { return parseInt(n, 10) || 0; }).filter(function (n) { return n > 0; })
+                : (varResult.table_number ? [varResult.table_number] : []);
               success = true;
               break;
             } else {
@@ -723,16 +746,16 @@ function handleVarCheck(payload) {
           var newOverrideRow = overridesSheet.getLastRow() + 1;
           overridesSheet.appendRow([
             timestamp,
-            gameId,
+            sanitizeVarText(gameId, 64),
             puzzleNum,
-            guess,
-            varResult.stat || '',
-            varResult.fee_amount || 0,
-            varResult.year || '',
-            varResult.from_club || '',
-            varResult.to_club || varResult.club || theme || '',
-            varResult.goals || 0,
-            varResult.reason || '',
+            sanitizeVarText(guess, 150),
+            sanitizeVarText(varResult.stat || '', 120),
+            Number(varResult.fee_amount) || 0,
+            sanitizeVarText(varResult.year || '', 32),
+            sanitizeVarText(varResult.from_club || '', 120),
+            sanitizeVarText(varResult.to_club || varResult.club || theme || '', 120),
+            parseInt(varResult.goals, 10) || 0,
+            sanitizeVarText(varResult.reason || '', 400),
             'Pending'
           ]);
           if (typeof SpreadsheetApp !== 'undefined' && SpreadsheetApp.newDataValidation) {
@@ -755,16 +778,16 @@ function handleVarCheck(payload) {
   return ContentService.createTextOutput(JSON.stringify({
     status: 'success',
     accepted: varResult.accepted,
-    reason: varResult.reason,
-    stat: varResult.stat,
-    fee_amount: varResult.fee_amount,
-    year: varResult.year,
-    from_club: varResult.from_club,
-    to_club: varResult.to_club,
-    goals: varResult.goals,
-    club: varResult.club,
-    appearances: varResult.appearances,
-    nationality: varResult.nationality,
+    reason: sanitizeVarText(varResult.reason, 400),
+    stat: sanitizeVarText(varResult.stat, 120),
+    fee_amount: Number(varResult.fee_amount) || 0,
+    year: sanitizeVarText(varResult.year, 32),
+    from_club: sanitizeVarText(varResult.from_club, 120),
+    to_club: sanitizeVarText(varResult.to_club, 120),
+    goals: parseInt(varResult.goals, 10) || 0,
+    club: sanitizeVarText(varResult.club, 120),
+    appearances: sanitizeVarText(varResult.appearances, 32),
+    nationality: sanitizeVarText(varResult.nationality, 80),
     table_number: varResult.table_number || 0,
     table_numbers: varResult.table_numbers || [],
     isError: varResult.isError === true
@@ -1041,21 +1064,21 @@ function doGet(e) {
             continue;
           }
 
-          var rowGameId = row[1];
+          var rowGameId = sanitizeVarText(row[1], 64);
           var rowPuzzleNum = parseInt(row[2], 10);
 
           if ((!targetGameId || rowGameId === targetGameId) && (!targetPuzzleNum || rowPuzzleNum === targetPuzzleNum)) {
             overrides.push({
               gameId: rowGameId,
               puzzleNum: rowPuzzleNum,
-              player_name: row[3],
-              stat: row[4],
-              fee_amount: row[5],
-              year: row[6],
-              from_club: row[7],
-              to_club: row[8],
-              goals: row[9],
-              reason: row[10]
+              player_name: sanitizeVarText(row[3], 150),
+              stat: sanitizeVarText(row[4], 120),
+              fee_amount: Number(row[5]) || 0,
+              year: sanitizeVarText(row[6], 32),
+              from_club: sanitizeVarText(row[7], 120),
+              to_club: sanitizeVarText(row[8], 120),
+              goals: parseInt(row[9], 10) || 0,
+              reason: sanitizeVarText(row[10], 400)
             });
           }
         }
