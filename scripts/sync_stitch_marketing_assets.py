@@ -13,6 +13,9 @@ from PIL import Image
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ASSETS_DIR = os.path.join(BASE_DIR, "assets")
 MARKETING_DIR = os.path.join(ASSETS_DIR, "marketing")
+SOCIAL_SHARE_SIZE = (1200, 630)
+SOCIAL_SHARE_MAX_BYTES = 300 * 1024
+PNG_QUANTIZE_COLORS = (256, 128, 64)
 
 STITCH_ASSETS = {
     "banner_16_9": {
@@ -58,6 +61,74 @@ def fetch_image(base_url, width):
         data = resp.read()
     return Image.open(io.BytesIO(data))
 
+def _encode_png_bytes(img):
+    """Encode a PIL Image into optimized PNG bytes in memory."""
+    buf = io.BytesIO()
+    img.save(buf, format="PNG", optimize=True, compress_level=9)
+    return buf.getvalue()
+
+
+def save_social_share_png(
+    source_img,
+    output_path,
+    target_size=SOCIAL_SHARE_SIZE,
+    max_bytes=SOCIAL_SHARE_MAX_BYTES,
+    color_steps=PNG_QUANTIZE_COLORS,
+):
+    """
+    Center-crop and resize source_img to target_size (default 1200x630) and save
+    it as a valid PNG <= max_bytes (default 300 KB).
+
+    If the full-color PNG exceeds max_bytes, quantize to an indexed PNG with
+    Image.Quantize.FASTOCTREE stepping down through color_steps (256, 128, 64).
+    Never writes JPEG bytes to a .png path; raises ValueError if still too large.
+    """
+    og_w, og_h = target_size
+    w_orig, h_orig = source_img.size
+    aspect_target = og_w / og_h
+    aspect_orig = w_orig / h_orig
+
+    if aspect_orig > aspect_target:
+        # Source is wider, scale by height then crop width
+        new_h = og_h
+        new_w = max(og_w, int(w_orig * (og_h / h_orig)))
+        resized = source_img.resize((new_w, new_h), Image.Resampling.LANCZOS)
+        left = (new_w - og_w) // 2
+        og_img = resized.crop((left, 0, left + og_w, og_h))
+    else:
+        new_w = og_w
+        new_h = max(og_h, int(h_orig * (og_w / w_orig)))
+        resized = source_img.resize((new_w, new_h), Image.Resampling.LANCZOS)
+        top = (new_h - og_h) // 2
+        og_img = resized.crop((0, top, og_w, top + og_h))
+
+    png_bytes = _encode_png_bytes(og_img)
+    if len(png_bytes) > max_bytes:
+        quant_source = og_img if og_img.mode in ("RGB", "RGBA") else og_img.convert("RGB")
+        smallest_bytes = len(png_bytes)
+        png_bytes = None
+        for colors in color_steps:
+            quantized = quant_source.quantize(colors=colors, method=Image.Quantize.FASTOCTREE)
+            candidate = _encode_png_bytes(quantized)
+            smallest_bytes = min(smallest_bytes, len(candidate))
+            if len(candidate) <= max_bytes:
+                png_bytes = candidate
+                break
+        if png_bytes is None:
+            raise ValueError(
+                f"Unable to encode {output_path} as a valid PNG <= {max_bytes:,} bytes "
+                f"even after quantizing down to {min(color_steps)} colors "
+                f"(smallest: {smallest_bytes:,} bytes)"
+            )
+
+    parent_dir = os.path.dirname(os.path.abspath(output_path))
+    if parent_dir:
+        os.makedirs(parent_dir, exist_ok=True)
+    with open(output_path, "wb") as f:
+        f.write(png_bytes)
+    return len(png_bytes)
+
+
 def main():
     os.makedirs(MARKETING_DIR, exist_ok=True)
     print(f"🔄 Syncing Stitch marketing assets to {ASSETS_DIR} ...")
@@ -71,38 +142,10 @@ def main():
 
     # Standard WhatsApp / OpenGraph 1200x630
     print("  Optimizing social_share.png for WhatsApp / OpenGraph (1200x630)...")
-    # Resize to 1200 width maintaining aspect ratio
-    og_w = 1200
-    og_h = 630
-    # Center crop / resize
-    w_orig, h_orig = banner_img.size
-    aspect_target = og_w / og_h
-    aspect_orig = w_orig / h_orig
-
-    if aspect_orig > aspect_target:
-        # Source is wider, scale by height then crop width
-        new_h = og_h
-        new_w = int(w_orig * (og_h / h_orig))
-        resized = banner_img.resize((new_w, new_h), Image.Resampling.LANCZOS)
-        left = (new_w - og_w) // 2
-        og_img = resized.crop((left, 0, left + og_w, og_h))
-    else:
-        new_w = og_w
-        new_h = int(h_orig * (og_w / w_orig))
-        resized = banner_img.resize((new_w, new_h), Image.Resampling.LANCZOS)
-        top = (new_h - og_h) // 2
-        og_img = resized.crop((0, top, og_w, top + og_h))
-
     social_share_path = os.path.join(ASSETS_DIR, "social_share.png")
-    # WhatsApp requires <300KB for quick link preview caching
-    og_img.save(social_share_path, "PNG", optimize=True)
-    size_kb = os.path.getsize(social_share_path) / 1024
-    if size_kb > 300:
-        # Fallback to high-quality JPEG if PNG is too large
-        og_rgb = og_img.convert("RGB")
-        og_rgb.save(social_share_path, "JPEG", quality=90, optimize=True)
-        size_kb = os.path.getsize(social_share_path) / 1024
-    print(f"  ✓ Saved {social_share_path} ({size_kb:.1f} KB)")
+    # WhatsApp requires <=300KB for quick link preview caching
+    size_bytes = save_social_share_png(banner_img, social_share_path)
+    print(f"  ✓ Saved {social_share_path} ({size_bytes / 1024:.1f} KB)")
 
     # 2. 1:1 Social Media Card
     print("  Downloading 1:1 Social Media Card...")
