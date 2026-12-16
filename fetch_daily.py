@@ -498,7 +498,7 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
         es_html
     )
     es_html = re.sub(
-        r'class="px-2 py-0\.5 rounded transition-all text-on-surface-variant hover:text-white"\s+title="Cambiar a Español">ES</a>',
+        r'class="px-2 py-0\.5 rounded transition-all text-on-surface-variant hover:text-white"\s+(?:lang="es"\s+)?title="Cambiar a Español"(?:\s+lang="es")?>ES</a>',
         'class="px-2 py-0.5 rounded transition-all bg-accent/20 text-accent font-bold shadow-sm" title="Cambiar a Español" hreflang="es">ES</a>',
         es_html
     )
@@ -640,6 +640,7 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
         ('THE EXCLUDED PLAYER', 'CUALQUIERA MENOS'),
         ('Type a footballer name...', 'Escribe el nombre de un futbolista...'),
         ('Solved: <span id="solved-count">', 'Aciertos: <span id="solved-count">'),
+        ('Solved: <span id="found-count">', 'Aciertos: <span id="found-count">'),
         ('Wrong Guesses:', 'Intentos Fallidos:'),
         ('<strong class="text-white font-title">1. Anyone But:</strong> At the top, you\'ll see today\'s excluded star. They fit all 3 tables below, but you <strong class="text-error">CANNOT</strong> guess them!',
          '<strong class="text-white font-title">1. Cualquiera Menos:</strong> Arriba verás a la estrella excluida de hoy. Cumple con las 3 tablas, ¡pero <strong class="text-error">NO PUEDES</strong> adivinarlo!'),
@@ -761,11 +762,16 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
 
         # Error & Alert Messages
         ('Please select a player name from the dropdown.', 'Por favor selecciona un jugador de la lista desplegable.'),
+        ('Please select a valid footballer from the list.', 'Por favor selecciona un futbolista válido de la lista.'),
+        ('Please select a footballer from the dropdown list.', 'Por favor selecciona un futbolista de la lista desplegable.'),
         ('Please select a club from the autocomplete list.', 'Por favor selecciona un club de la lista desplegable.'),
         ('Please select a club from the dropdown.', 'Por favor selecciona un club de la lista desplegable.'),
         ('Please pick a footballer from the dropdown.', 'Por favor selecciona un futbolista de la lista desplegable.'),
 
         # Modal End-Game Strings
+        ('>PUZZLE COMPLETE!<', '>¡PUZZLE COMPLETADO!<'),
+        ('>CONNECTED!<', '>¡CONECTADO!<'),
+        ('>THE PLAYER WAS<', '>EL JUGADOR ERA<'),
         ('>Guessed</span>', '>Adivinados</span>'),
         ('>Streak</span>', '>Racha</span>'),
         ('>Best</span>', '>Récord</span>'),
@@ -796,6 +802,7 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
         ('>GUESS ANY MISSING STARTER (FROM EITHER TEAM)<', '>ADIVINA CUALQUIER TITULAR (DE CUALQUIER EQUIPO)<'),
         ('>SOLVED</span>', '>ACERTADOS</span>'),
         ('>LIVES</span>', '>VIDAS</span>'),
+        ('>LIVES<', '>VIDAS<'),
         ('>GIVE UP</button>', '>RENDIRSE</button>'),
         ('>GIVE UP<', '>RENDIRSE<'),
         ('>Give Up</button>', '>Rendirse</button>'),
@@ -843,6 +850,7 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
         ('Privacy Policy', 'Política de Privacidad'),
         ('Terms & Conditions', 'Términos y Condiciones'),
         ('Terms &amp; Conditions', 'Términos y Condiciones'),
+        ('PLAYMAKER &copy; 2026. ALL RIGHTS RESERVED.', 'PLAYMAKER &copy; 2026. TODOS LOS DERECHOS RESERVADOS.'),
         ('Cookie Preferences', 'Preferencias de Cookies'),
         ('COOKIE PREFERENCES', 'PREFERENCIAS DE COOKIES'),
         ('All Games', 'Todos los Juegos'),
@@ -991,6 +999,25 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
          '<strong>Cobertura de Datos:</strong> Apariciones, traspasos y títulos oficiales en categoría sénior desde 1990 hasta junio de 2026 junto a leyendas históricas verificadas.'),
         ('Official senior appearances, transfers, and honours from 1990 up to June 2026 alongside verified historic legends.',
          'Apariciones, traspasos y títulos oficiales en categoría sénior desde 1990 hasta junio de 2026 junto a leyendas históricas verificadas.'),
+
+        # Teammates Static UI & How to Play Modal
+        ('Difficulty: Easiest → Hardest', 'Dificultad: Más fácil → Más difícil'),
+        ('Round <span id="current-round-num">1</span>/10', 'Ronda <span id="current-round-num">1</span>/10'),
+        ('Score: <span id="current-score-num">0</span>/10', 'Puntuación: <span id="current-score-num">0</span>/10'),
+        ('>Hint: Shared Clubs<', '>Pista: Clubes en Común<'),
+        ('>Shared Club(s)<', '>Club(es) en Común<'),
+        ('placeholder="Type teammate\'s name..."', 'placeholder="Escribe el nombre del compañero..."'),
+        ('title="Skip this round"', 'title="Saltar esta ronda"'),
+        ('>FINAL SCORE<', '>PUNTUACIÓN FINAL<'),
+        ('>Portrait Unavailable<', '>Retrato No Disponible<'),
+        ('<p><strong class="text-white font-title">1. Today\'s Star:</strong> Each daily puzzle features one star footballer and 10 of their career teammates.</p>',
+         '<p><strong class="text-white font-title">1. La Estrella de Hoy:</strong> Cada reto diario presenta a una estrella del fútbol y a 10 de sus compañeros de carrera.</p>'),
+        ('<p><strong class="text-white font-title">2. 10 Progressive Rounds:</strong> Teammates are ordered from highest peak market value (Round 1, easiest) to lowest (Round 10, hardest).</p>',
+         '<p><strong class="text-white font-title">2. 10 Rondas Progresivas:</strong> Los compañeros se ordenan de mayor valor de mercado máximo (Ronda 1, más fácil) a menor (Ronda 10, más difícil).</p>'),
+        ('<p><strong class="text-white font-title">3. Name or Skip:</strong> Type the teammate\'s name using autocomplete (or exact name) to score, or skip to move to the next round.</p>',
+         '<p><strong class="text-white font-title">3. Nombra o Salta:</strong> Escribe el nombre del compañero usando el autocompletado (o nombre exacto) para sumar puntos, o salta a la siguiente ronda.</p>'),
+        ('<p><strong class="text-white font-title">4. Shared Club Hints:</strong> Tap <em>Hint: Shared Clubs</em> to see which club(s) they played together at, plus matches played together.</p>',
+         '<p><strong class="text-white font-title">4. Pistas de Clubes en Común:</strong> Pulsa <em>Pista: Clubes en Común</em> para ver en qué club(es) jugaron juntos y cuántos partidos compartieron.</p>'),
     ]
 
     for orig, rep in global_replacements:
@@ -1024,7 +1051,19 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
         (r'>\s*Revealed:\s*<span', '>Revelados: <span'),
         (r'>\s*MAGNIFICENT!\s*<', '>¡MAGNÍFICO!<'),
         (r'aria-label="Close modal"', 'aria-label="Cerrar ventana"'),
-        (r'>\s*THE MYSTERY PLAYER WAS\s*<', '>EL JUGADOR MISTERIOSO ERA<'),
+        (r'>\s*THE\s+MYSTERY\s+PLAYER\s+WAS\s*<', '>EL JUGADOR MISTERIOSO ERA<'),
+        (r'>\s*THE\s+PLAYER\s+WAS\s*<', '>EL JUGADOR ERA<'),
+        (r'>\s*MATCH\s+COMPLETED\s*<', '>PARTIDO FINALIZADO<'),
+        (r'>\s*PUZZLE\s+COMPLETE!\s*<', '>¡PUZZLE COMPLETADO!<'),
+        (r'>\s*CONNECTED!\s*<', '>¡CONECTADO!<'),
+        (r'>\s*Review all 22 starters from this historic clash below\.\s*<', '>Revisa los 22 titulares de este partido histórico abajo.<'),
+        (r'>\s*Explore all eligible footballers who played for the anchor club for each nation\.\s*<', '>Explora todos los futbolistas válidos que jugaron en el club ancla para cada país.<'),
+        (r'>\s*Explore the complete club chain and all eligible footballers for each step\.\s*<', '>Explora la cadena completa de clubes y todos los futbolistas válidos de cada paso.<'),
+        (r'>\s*TODAY\'S STAR\s*<', '>LA ESTRELLA DE HOY<'),
+        (r'>\s*Round 1/10\s*<', '>Ronda 1/10<'),
+        (r'>\s*Who is this teammate\?\s*<', '>¿Quién es este compañero?<'),
+        (r'>\s*ROUND BREAKDOWN\s*<', '>RESUMEN POR RONDA<'),
+        (r'>\s*SUMMARY\s*</button>', '>RESUMEN</button>'),
         (r'>\s*MYSTERY PLAYER OF THE DAY\s*<', '>JUGADOR MISTERIOSO DEL DÍA<'),
         (r'<span class="material-symbols-outlined text-md" aria-hidden="true">share</span>\s*SHARE', '<span class="material-symbols-outlined text-md" aria-hidden="true">share</span> COMPARTIR'),
         (r'>\s*THIS &amp; THAT\s*<', '>ESTO Y AQUELLO<'),
@@ -1260,6 +1299,11 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
          "`PASAPORTE FC #${puzzleNum} ✈️\\nClub: ${activeGameData.club}\\n${grid}\\nPuntuación: ${score}/${total} • ${hearts}\\nhttps://playmaker.best/es/games/passport_fc.html`"),
         ("url: 'https://playmaker.best/games/player_chain.html'",
          "url: 'https://playmaker.best/es/games/player_chain.html'"),
+
+        # Lin'em Up JS fallback labels (runtime uses FootyI18n.t)
+        ("'LINEUPS COMPLETED!'", "'¡LÍNEAS COMPLETAS!'"),
+        ("'SOLID EFFORT!'", "'¡BUEN INTENTO!'"),
+        ("'MATCH COMPLETED'", "'PARTIDO FINALIZADO'"),
     ]
 
     for orig, rep in js_replacements:
