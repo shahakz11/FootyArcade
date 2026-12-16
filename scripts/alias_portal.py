@@ -8,8 +8,10 @@ Serves on http://localhost:5050 by default.
 
 import os
 import sys
+import hmac
 import json
 import logging
+import secrets
 import subprocess
 import threading
 from flask import Flask, jsonify, request, render_template_string
@@ -31,6 +33,40 @@ app = Flask(__name__)
 # Suppress noisy Flask dev server logs
 log = logging.getLogger('werkzeug')
 log.setLevel(logging.ERROR)
+
+CSRF_TOKEN = secrets.token_urlsafe(32)
+
+
+def _get_allowed_hosts():
+    port = int(app.config.get("PORTAL_PORT") or os.environ.get("PORT", 5050))
+    allowed = {f"127.0.0.1:{port}", f"localhost:{port}"}
+    if app.config.get("TESTING"):
+        allowed.update({"127.0.0.1", "localhost"})
+    return allowed
+
+
+@app.before_request
+def enforce_local_post_security():
+    if request.method != "POST":
+        return None
+
+    host = (request.host or "").strip().lower()
+    if host not in _get_allowed_hosts():
+        return jsonify({"status": "error", "message": "Forbidden host"}), 403
+
+    origin = (request.headers.get("Origin") or "").strip().lower()
+    expected_origin = f"http://{host}"
+    if not origin or origin != expected_origin:
+        return jsonify({"status": "error", "message": "Forbidden origin"}), 403
+
+    token = request.headers.get("X-CSRF-Token", "")
+    if not token or not hmac.compare_digest(token, CSRF_TOKEN):
+        return jsonify({"status": "error", "message": "Invalid or missing CSRF token"}), 403
+
+    if request.mimetype != "application/json":
+        return jsonify({"status": "error", "message": "Content-Type must be application/json"}), 415
+
+    return None
 
 
 def trigger_game_sync():
@@ -547,7 +583,7 @@ def _sanitize_hidden_players(raw_hidden):
 
 @app.route("/api/config", methods=["POST"])
 def api_save_config():
-    data = request.get_json(force=True, silent=True)
+    data = request.get_json(silent=True)
     if not data or not isinstance(data, dict):
         return jsonify({"status": "error", "message": "Invalid JSON body"}), 400
     
@@ -572,7 +608,7 @@ def api_save_config():
 
 @app.route("/api/alias/separate", methods=["POST"])
 def api_separate_alias():
-    data = request.get_json(force=True, silent=True)
+    data = request.get_json(silent=True)
     if not data or not isinstance(data, dict):
         return jsonify({"status": "error", "message": "Invalid JSON body"}), 400
     
@@ -1009,6 +1045,7 @@ PORTAL_HTML = r"""<!DOCTYPE html>
 
     <!-- JavaScript Application Logic -->
     <script>
+        const CSRF_TOKEN = {{ csrf_token | tojson }};
         let config = { version: 1, clubs: { groups: [], hidden_standalone: [] }, players: { groups: [], hidden: [] } };
         let activeTab = 'groups';
         let modalEntityType = 'clubs';
@@ -1264,7 +1301,10 @@ PORTAL_HTML = r"""<!DOCTYPE html>
             try {
                 const res = await fetch('/api/alias/separate', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-Token': CSRF_TOKEN
+                    },
                     body: JSON.stringify({
                         entity_type: entityType,
                         group_display_name: groupName,
@@ -1807,7 +1847,10 @@ PORTAL_HTML = r"""<!DOCTYPE html>
                 showSavedBanner('Saving & Syncing...');
                 const res = await fetch('/api/config', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-Token': CSRF_TOKEN
+                    },
                     body: JSON.stringify(config)
                 });
                 const data = await res.json();
@@ -1832,7 +1875,14 @@ PORTAL_HTML = r"""<!DOCTYPE html>
                 spin.classList.add('animate-spin');
                 showSavedBanner('Recompiling games...');
 
-                const res = await fetch('/api/sync-games', { method: 'POST' });
+                const res = await fetch('/api/sync-games', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-Token': CSRF_TOKEN
+                    },
+                    body: '{}'
+                });
                 const data = await res.json();
                 if (data.status === 'success') {
                     showSavedBanner('Games Recompiled! ✅');
@@ -1896,12 +1946,13 @@ PORTAL_HTML = r"""<!DOCTYPE html>
 
 @app.route("/")
 def index():
-    return render_template_string(PORTAL_HTML)
+    return render_template_string(PORTAL_HTML, csrf_token=CSRF_TOKEN)
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5050))
+    app.config["PORTAL_PORT"] = port
     print(f"==================================================")
     print(f"⚽ Playmaker Aliases & Dropdown Portal")
     print(f"🌐 Running on: http://localhost:{port}")
     print(f"==================================================")
-    app.run(host="0.0.0.0", port=port, debug=False)
+    app.run(host="127.0.0.1", port=port, debug=False)

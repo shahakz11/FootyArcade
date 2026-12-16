@@ -2653,6 +2653,17 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
 # ─────────────────────────────────────────────────────────────
 # Core compiler
 # ─────────────────────────────────────────────────────────────
+def _escape_inline_script_json(raw_json: str) -> str:
+    """Escape characters that can break out of an inline HTML <script> block."""
+    return (
+        raw_json
+        .replace("</", "<\\/")
+        .replace("<", "\\u003c")
+        .replace(">", "\\u003e")
+        .replace("&", "\\u0026")
+    )
+
+
 def compile_game(game_cfg, puzzle_num, day_offset=0, max_back_days=7, content_puzzle_id=None, all_games=None):
     """
     Compile a single game HTML for a given puzzle_num.
@@ -2694,15 +2705,17 @@ def compile_game(game_cfg, puzzle_num, day_offset=0, max_back_days=7, content_pu
     # Build injection block
     extra_lines = []
     for var_name, json_str in (extra or {}).items():
-        extra_lines.append(f"        const {var_name} = {json_str};")
+        safe_extra_json = _escape_inline_script_json(json_str)
+        extra_lines.append(f"        const {var_name} = {safe_extra_json};")
 
-    # Inject game note (escaped for JS string)
-    safe_note = game_note.replace('\\', '\\\\').replace('"', '\\"')
+    # Inject game note (escaped for JS string and inline script context)
+    safe_note = _escape_inline_script_json(game_note.replace('\\', '\\\\').replace('"', '\\"'))
     extra_lines.append(f'        const GAME_NOTE = "{safe_note}";')
 
+    safe_game_data_json = _escape_inline_script_json(json.dumps(game_data, ensure_ascii=False))
     injection = f"""
     <script id="daily-game-data">
-        const {data_var_name} = {json.dumps(game_data, ensure_ascii=False)};
+        const {data_var_name} = {safe_game_data_json};
 {chr(10).join(extra_lines)}
         const PUZZLE_NUMBER    = {puzzle_num};
         const PUZZLE_ID        = {content_id};
