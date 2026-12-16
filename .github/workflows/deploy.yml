@@ -9,8 +9,13 @@ on:
       - main
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.head_ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  build_and_deploy:
+  compile_and_stage:
+    name: Compile, Stage & Verify Site Guardrails
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -30,13 +35,9 @@ jobs:
           python scripts/stage_hosting_dist.py
           python -m unittest tests/test_stage_hosting_dist.py
 
-      - name: Verify daily puzzles (Blocking Deterministic Gate)
+      - name: Verify VAR guardrails on compiled pages
         run: |
-          python scripts/verify_daily_puzzles.py --offsets 0-7 --no-ai-guard --no-fix --no-report-sheet
-
-      - name: Verify puzzle verifier, This & That integrity, and VAR guardrails
-        run: |
-          python -m unittest tests/test_puzzle_verifier.py tests/test_this_and_that_integrity.py tests/test_var_mechanism.py
+          python -m unittest tests/test_var_mechanism.py
 
       - name: Verify GEO parity, dataset claims parity, content hubs, SEO robots/sitemap, game suggestions, and Spanish localization
         run: |
@@ -50,8 +51,81 @@ jobs:
         run: |
           python -m unittest tests/test_icon_accessibility.py
 
-      - name: Deploy to Firebase Hosting
+      - name: Package compiled site outputs for deploy
         if: github.event_name != 'pull_request'
+        run: |
+          tar -czf /tmp/compiled-site.tar.gz -C dist --exclude='./assets' .
+
+      - name: Upload compiled site artifact
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: compiled-site
+          path: /tmp/compiled-site.tar.gz
+          retention-days: 1
+
+  verify_daily_puzzles:
+    name: Verify Daily Puzzles (Deterministic Gate)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Verify daily puzzles (Blocking Deterministic Gate)
+        run: |
+          python scripts/verify_daily_puzzles.py --offsets 0-7 --no-ai-guard --no-fix --no-report-sheet
+
+  verify_puzzle_integrity:
+    name: Verify Puzzle Verifier & This & That Integrity
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Verify puzzle verifier and This & That integrity
+        run: |
+          python -m unittest tests/test_puzzle_verifier.py tests/test_this_and_that_integrity.py
+
+  deploy:
+    name: Deploy to Firebase Hosting
+    needs:
+      - compile_and_stage
+      - verify_daily_puzzles
+      - verify_puzzle_integrity
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
+      - name: Download compiled site artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: compiled-site
+          path: /tmp/compiled-site
+
+      - name: Stage and verify Firebase Hosting dist
+        run: |
+          rm -rf games es leagues guides trivia answers
+          tar -xzf /tmp/compiled-site/compiled-site.tar.gz -C .
+          python scripts/stage_hosting_dist.py
+
+      - name: Deploy to Firebase Hosting
         uses: FirebaseExtended/action-hosting-deploy@v0
         with:
           repoToken: '${{ secrets.GITHUB_TOKEN }}'
@@ -59,8 +133,21 @@ jobs:
           channelId: live
           projectId: footyarcade
 
+  proactive_ai_fact_check:
+    name: Proactive AI Fact-Check (Advisory)
+    if: github.event_name != 'pull_request'
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+
       - name: Proactive AI Fact-Check (Advisory Post-Deploy — Search-Grounded Gemini)
-        if: github.event_name != 'pull_request'
         continue-on-error: true
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -74,4 +161,5 @@ jobs:
           name: puzzle-audit-reports
           path: reports/audit_*.json
           if-no-files-found: warn
+
 
