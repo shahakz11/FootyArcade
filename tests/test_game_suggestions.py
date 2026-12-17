@@ -61,6 +61,71 @@ class TestGameSuggestions(unittest.TestCase):
                 f"Game {game_id} color in footy-ui.js does not match games.json ({expected_color})",
             )
 
+    def test_launch_date_and_cycle_days_parity_with_games_json(self):
+        """Verify launchDate and cycleDays in footy-ui.js and footy-lobby.js match games.json for all live modes."""
+        targets = [
+            (os.path.join(self.root_dir, "games", "footy-ui.js"), "GAMES_REGISTRY"),
+            (os.path.join(self.root_dir, "games", "footy-lobby.js"), "FALLBACK_GAMES"),
+        ]
+
+        for file_path, array_name in targets:
+            self.assertTrue(os.path.exists(file_path), f"Missing {file_path}")
+            with open(file_path, "r", encoding="utf-8") as f:
+                content = f.read()
+
+            array_match = re.search(
+                rf"const\s+{array_name}\s*=\s*\[([\s\S]*?)\];", content
+            )
+            self.assertIsNotNone(
+                array_match, f"Could not locate {array_name} array in {file_path}"
+            )
+            array_body = array_match.group(1)
+
+            for game in self.live_games:
+                game_id = game["id"]
+                expected_launch = game.get("launchDate")
+                expected_cycle = game.get("cycleDays")
+                self.assertTrue(
+                    expected_launch, f"games.json entry {game_id} missing launchDate"
+                )
+                self.assertIsNotNone(
+                    expected_cycle, f"games.json entry {game_id} missing cycleDays"
+                )
+
+                block_match = re.search(
+                    rf"\{{[^{{}}]*id:\s*['\"]{re.escape(game_id)}['\"][^{{}}]*\}}",
+                    array_body,
+                )
+                self.assertIsNotNone(
+                    block_match,
+                    f"Game '{game_id}' object block missing from {array_name} in {os.path.basename(file_path)}",
+                )
+                block = block_match.group(0)
+
+                launch_match = re.search(r"launchDate:\s*['\"]([^'\"]+)['\"]", block)
+                self.assertIsNotNone(
+                    launch_match,
+                    f"Game '{game_id}' missing launchDate in {array_name} ({os.path.basename(file_path)})",
+                )
+                self.assertEqual(
+                    launch_match.group(1),
+                    expected_launch,
+                    f"Game '{game_id}' launchDate mismatch in {array_name} ({os.path.basename(file_path)}): "
+                    f"got {launch_match.group(1)!r}, expected {expected_launch!r}",
+                )
+
+                cycle_match = re.search(r"cycleDays:\s*(\d+)", block)
+                self.assertIsNotNone(
+                    cycle_match,
+                    f"Game '{game_id}' missing cycleDays in {array_name} ({os.path.basename(file_path)})",
+                )
+                self.assertEqual(
+                    int(cycle_match.group(1)),
+                    int(expected_cycle),
+                    f"Game '{game_id}' cycleDays mismatch in {array_name} ({os.path.basename(file_path)}): "
+                    f"got {cycle_match.group(1)}, expected {expected_cycle}",
+                )
+
     def test_i18n_dictionary_completeness(self):
         """Verify all necessary suggestion tokens exist in both English and Spanish in footy-i18n.js."""
         i18n_path = os.path.join(self.root_dir, "games", "footy-i18n.js")
