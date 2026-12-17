@@ -3,7 +3,7 @@
  * Deterministic offline Node VM runtime contract tests for games/footy-ui.js and gas/Code.js:
  *  1. GA4 page_view deduplication (webhook receives page_view, gtag does not double-fire)
  *  2. trackEvent schema forwarding (outcome, locale, isBackInTime) to webhook and gtag
- *  3. detectGameStart consent handling (never drops/detaches before consent; fires once after consent)
+ *  3. game_start consent guard, interactive-only detectGameStart, restore guard, and gameplay-event auto-start
  *  4. gas/Code.js buildEventsRow and ensureEventsHeaders mapping
  */
 
@@ -267,12 +267,19 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
         maxScore: 5
     });
 
-    assert.strictEqual(esEnv.fetchCalls.length, 1, 'trackGuess should send 1 webhook POST');
-    const esWebhook = esEnv.fetchCalls[0].body;
+    assert.strictEqual(esEnv.fetchCalls.length, 2, 'trackGuess on a fresh session should emit game_start followed by guess');
+    assert.strictEqual(esEnv.fetchCalls[0].body.eventName, 'game_start', 'game_start must be dispatched before guess');
+    assert.strictEqual(esEnv.fetchCalls[0].body.locale, 'es', 'auto-emitted game_start must forward locale=es');
+    assert.strictEqual(esEnv.fetchCalls[0].body.isBackInTime, true, 'auto-emitted game_start must forward isBackInTime=true');
+
+    const esWebhook = esEnv.fetchCalls[1].body;
+    assert.strictEqual(esWebhook.eventName, 'guess');
     assert.strictEqual(esWebhook.outcome, 'win');
     assert.strictEqual(esWebhook.locale, 'es', 'Spanish route must forward locale=es');
     assert.strictEqual(esWebhook.isBackInTime, true, '_d3.html route must forward isBackInTime=true');
 
+    const esGtagEvents = esEnv.gtagCalls.filter((c) => c[0] === 'event').map((c) => c[1]);
+    assert.deepStrictEqual(esGtagEvents, ['game_start', 'guess'], 'gtag must receive game_start before guess');
     const esGtag = esEnv.gtagCalls.find((c) => c[0] === 'event' && c[1] === 'guess');
     assert.ok(esGtag, 'gtag must receive guess event');
     assert.strictEqual(esGtag[2].outcome, 'win');
@@ -341,63 +348,216 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     console.log('  ✓ Test 2 Passed: trackEvent forwards outcome, locale, isBackInTime, consent_status, and suggestion fields to webhook and gtag');
 }
 
-// ── Test 3: detectGameStart consent handling ─────────────────────────────────
+// ── Test 3: game_start consent guard, interactive-only detectGameStart, restore guard, & gameplay auto-start ─
 {
-    const env = createRuntimeEnv({
-        url: 'https://playmaker.best/games/anyone_but.html',
-        consent: null
-    });
-
-    const guessPanelClickEvent = {
+    const makeGuessPanelEmptyClick = () => ({
         type: 'click',
         target: {
             closest: (sel) => (sel === '#fa-guess-panel' ? { id: 'fa-guess-panel' } : null)
         }
-    };
+    });
+    const makeGuessInputKeydown = (disabled = false) => ({
+        type: 'keydown',
+        key: 'a',
+        target: {
+            closest: (sel) => (sel === '#guess-input' ? { id: 'guess-input', disabled } : null)
+        }
+    });
+    const makeRevealButtonClick = (disabled = false) => ({
+        type: 'click',
+        target: {
+            closest: (sel) => (sel === 'button[onclick*="reveal"]'
+                ? {
+                    tagName: 'BUTTON',
+                    disabled,
+                    hasAttribute: (attr) => attr === 'disabled' && disabled,
+                    getAttribute: () => null
+                }
+                : null)
+        }
+    });
 
-    // Before consent is granted: interaction must not fire game_start and must NOT detach listener
-    env.doc.dispatchDocumentEvent('click', guessPanelClickEvent);
-    assert.strictEqual(
-        env.fetchCalls.filter((c) => c.body && c.body.eventName === 'game_start').length,
-        0,
-        'game_start must not fire when consent is unset'
-    );
-    assert.strictEqual(
-        env.gtagCalls.filter((c) => c[0] === 'event' && c[1] === 'game_start').length,
-        0,
-        'gtag game_start must not fire when consent is unset'
-    );
-    assert.ok(
-        (env.docListeners.click || []).length > 0,
-        'detectGameStart click listener must remain attached while consent is unset'
-    );
+    // 3a. Clicking empty space in #fa-guess-panel or disabled reveal button never emits game_start;
+    //     typing in #guess-input before consent does not detach listeners, and after consent emits exactly 1 game_start.
+    {
+        const env = createRuntimeEnv({
+            url: 'https://playmaker.best/games/anyone_but.html',
+            consent: null
+        });
 
-    // Grant consent, then interact -> game_start fires once and detaches
-    env.FootyUI.FootyConsent.setConsent('granted');
-    env.fetchCalls.length = 0;
-    env.gtagCalls.length = 0;
+        // Empty panel click and keydown before consent -> 0 game_start, listeners remain attached
+        env.doc.dispatchDocumentEvent('click', makeGuessPanelEmptyClick());
+        env.doc.dispatchDocumentEvent('keydown', makeGuessInputKeydown(false));
+        assert.strictEqual(
+            env.fetchCalls.filter((c) => c.body && c.body.eventName === 'game_start').length,
+            0,
+            'game_start must not fire when consent is unset'
+        );
+        assert.strictEqual(
+            env.gtagCalls.filter((c) => c[0] === 'event' && c[1] === 'game_start').length,
+            0,
+            'gtag game_start must not fire when consent is unset'
+        );
+        assert.ok(
+            (env.docListeners.click || []).length > 0 && (env.docListeners.keydown || []).length > 0,
+            'detectGameStart listeners must remain attached while consent is unset'
+        );
 
-    env.doc.dispatchDocumentEvent('click', guessPanelClickEvent);
-    assert.strictEqual(
-        env.fetchCalls.filter((c) => c.body && c.body.eventName === 'game_start').length,
-        1,
-        'game_start must fire once after consent is granted'
-    );
-    assert.strictEqual(
-        env.gtagCalls.filter((c) => c[0] === 'event' && c[1] === 'game_start').length,
-        1,
-        'gtag game_start must fire once after consent is granted'
-    );
+        // Grant consent
+        env.FootyUI.FootyConsent.setConsent('granted');
+        env.fetchCalls.length = 0;
+        env.gtagCalls.length = 0;
 
-    // Second click must NOT double-fire game_start
-    env.doc.dispatchDocumentEvent('click', guessPanelClickEvent);
-    assert.strictEqual(
-        env.fetchCalls.filter((c) => c.body && c.body.eventName === 'game_start').length,
-        1,
-        'Subsequent clicks must not double-fire game_start'
-    );
+        // Empty space inside #fa-guess-panel must emit 0 game_start even after consent
+        env.doc.dispatchDocumentEvent('click', makeGuessPanelEmptyClick());
+        // Disabled reveal button must emit 0 game_start even after consent
+        env.doc.dispatchDocumentEvent('click', makeRevealButtonClick(true));
+        // Disabled #guess-input keydown must emit 0 game_start even after consent
+        env.doc.dispatchDocumentEvent('keydown', makeGuessInputKeydown(true));
+        assert.strictEqual(
+            env.fetchCalls.filter((c) => c.body && c.body.eventName === 'game_start').length,
+            0,
+            'Empty panel clicks and disabled controls must emit 0 game_start events'
+        );
+        assert.ok(
+            (env.docListeners.keydown || []).length > 0,
+            'Listeners must remain attached after non-qualifying interactions'
+        );
 
-    console.log('  ✓ Test 3 Passed: detectGameStart respects consent state and fires game_start exactly once after grant');
+        // Real interactive keydown on enabled #guess-input -> emits 1 game_start and detaches listeners
+        env.doc.dispatchDocumentEvent('keydown', makeGuessInputKeydown(false));
+        assert.strictEqual(
+            env.fetchCalls.filter((c) => c.body && c.body.eventName === 'game_start').length,
+            1,
+            'game_start must fire once on #guess-input keydown after consent is granted'
+        );
+        assert.strictEqual(
+            env.gtagCalls.filter((c) => c[0] === 'event' && c[1] === 'game_start').length,
+            1,
+            'gtag game_start must fire once after consent is granted'
+        );
+        assert.strictEqual((env.docListeners.click || []).length, 0, 'click listener must detach after game_start');
+        assert.strictEqual((env.docListeners.keydown || []).length, 0, 'keydown listener must detach after game_start');
+
+        // Subsequent interactions and explicit trackEvent('game_start') must NOT emit a second game_start
+        env.doc.dispatchDocumentEvent('keydown', makeGuessInputKeydown(false));
+        env.doc.dispatchDocumentEvent('click', makeRevealButtonClick(false));
+        env.FootyUI.trackEvent('game_start');
+        env.FootyUI.trackGuess({ guess: 'Pedri', isCorrect: true });
+        assert.strictEqual(
+            env.fetchCalls.filter((c) => c.body && c.body.eventName === 'game_start').length,
+            1,
+            'Must never emit more than 1 game_start per page load'
+        );
+    }
+
+    // 3b. Enabled button[onclick*="reveal"] click before consent -> kept attached; after consent -> fires 1 game_start
+    {
+        const env = createRuntimeEnv({
+            url: 'https://playmaker.best/games/club_connect.html',
+            consent: null
+        });
+
+        env.doc.dispatchDocumentEvent('click', makeRevealButtonClick(false));
+        assert.strictEqual(
+            env.fetchCalls.filter((c) => c.body && c.body.eventName === 'game_start').length,
+            0,
+            'Enabled reveal click before consent must not emit game_start'
+        );
+        assert.ok((env.docListeners.click || []).length > 0, 'click listener must stay attached before consent');
+
+        env.FootyUI.FootyConsent.setConsent('granted');
+        env.fetchCalls.length = 0;
+        env.gtagCalls.length = 0;
+
+        env.doc.dispatchDocumentEvent('click', makeRevealButtonClick(false));
+        assert.strictEqual(
+            env.fetchCalls.filter((c) => c.body && c.body.eventName === 'game_start').length,
+            1,
+            'Enabled reveal click after consent must emit 1 game_start'
+        );
+        assert.strictEqual((env.docListeners.click || []).length, 0, 'click listener must detach after reveal game_start');
+    }
+
+    // 3c. Restored completed puzzle via FootyModal.show({ isRestore: true }) emits 0 game_start events
+    for (const initialConsent of [null, 'granted']) {
+        const env = createRuntimeEnv({
+            url: 'https://playmaker.best/games/top_transfers.html',
+            consent: initialConsent
+        });
+        const modal = new env.FootyUI.FootyModal('end-game-modal');
+        modal.show({ won: true, score: 5, maxScore: 5, isRestore: true });
+
+        if (initialConsent !== 'granted') {
+            env.FootyUI.FootyConsent.setConsent('granted');
+        }
+        env.fetchCalls.length = 0;
+        env.gtagCalls.length = 0;
+
+        env.doc.dispatchDocumentEvent('click', makeGuessPanelEmptyClick());
+        env.doc.dispatchDocumentEvent('keydown', makeGuessInputKeydown(false));
+        env.doc.dispatchDocumentEvent('click', makeRevealButtonClick(false));
+
+        assert.strictEqual(
+            env.fetchCalls.filter((c) => c.body && c.body.eventName === 'game_start').length,
+            0,
+            `Restored completed puzzle (initialConsent=${initialConsent}) must emit 0 game_start events`
+        );
+        assert.strictEqual(
+            env.gtagCalls.filter((c) => c[0] === 'event' && c[1] === 'game_start').length,
+            0,
+            `Restored completed puzzle (initialConsent=${initialConsent}) must emit 0 gtag game_start events`
+        );
+    }
+
+    // 3d. Automatic game_start emission inside trackEvent for guess, hint, skip, give_up, extra_life
+    const triggerCases = [
+        ['guess', (ui) => ui.trackGuess({ guess: 'Kylian Mbappe', isCorrect: true })],
+        ['hint', (ui) => ui.trackHint({ step: 1 })],
+        ['skip', (ui) => ui.trackSkip({ step: 2 })],
+        ['give_up', (ui) => ui.trackGiveUp({ score: 1, maxScore: 5 })],
+        ['extra_life', (ui) => ui.trackExtraLife({ lives: 4 })]
+    ];
+
+    for (const [eventName, triggerFn] of triggerCases) {
+        const env = createRuntimeEnv({
+            url: 'https://playmaker.best/games/passport_fc.html',
+            consent: null
+        });
+
+        // Before consent: nothing emitted, flag not latched
+        triggerFn(env.FootyUI);
+        assert.strictEqual(env.fetchCalls.length, 0, `${eventName} before consent must emit 0 events`);
+
+        // Grant consent mid-page, then trigger gameplay event
+        env.FootyUI.FootyConsent.setConsent('granted');
+        env.fetchCalls.length = 0;
+        env.gtagCalls.length = 0;
+
+        triggerFn(env.FootyUI);
+        const webhookNames = env.fetchCalls.map((c) => c.body && c.body.eventName);
+        const gtagNames = env.gtagCalls.filter((c) => c[0] === 'event').map((c) => c[1]);
+
+        assert.deepStrictEqual(
+            webhookNames,
+            ['game_start', eventName],
+            `Webhook must emit ['game_start', '${eventName}'] in order`
+        );
+        assert.deepStrictEqual(
+            gtagNames,
+            ['game_start', eventName],
+            `GA4 gtag must emit ['game_start', '${eventName}'] in order`
+        );
+        assert.strictEqual((env.docListeners.click || []).length, 0, 'Auto game_start must detach click listener');
+        assert.strictEqual((env.docListeners.keydown || []).length, 0, 'Auto game_start must detach keydown listener');
+
+        // Second gameplay event must not emit another game_start
+        env.FootyUI.trackHint({ step: 2 });
+        const gameStartCount = env.fetchCalls.filter((c) => c.body && c.body.eventName === 'game_start').length;
+        assert.strictEqual(gameStartCount, 1, `Second gameplay event after ${eventName} must not re-emit game_start`);
+    }
+
+    console.log('  ✓ Test 3 Passed: game_start respects consent, ignores whitespace/disabled/restored puzzles, and auto-emits before gameplay events');
 }
 
 // ── Test 4: gas/Code.js buildEventsRow & ensureEventsHeaders mapping ─────────
