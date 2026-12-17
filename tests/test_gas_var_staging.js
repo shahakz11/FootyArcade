@@ -62,9 +62,23 @@ function loadGasSandbox({ geminiKey = '', adminToken = '', sheets = {}, urlFetch
         },
     };
 
+    const cacheStore = new Map();
     const sandbox = {
         console: { log: () => {}, warn: () => {}, error: () => {} },
         Logger: { log: () => {} },
+        CacheService: {
+            getScriptCache: () => ({
+                get: (k) => (cacheStore.has(k) ? cacheStore.get(k) : null),
+                put: (k, v) => { cacheStore.set(k, String(v)); },
+                remove: (k) => { cacheStore.delete(k); },
+            }),
+        },
+        LockService: {
+            getScriptLock: () => ({
+                tryLock: () => true,
+                releaseLock: () => {},
+            }),
+        },
         PropertiesService: {
             getScriptProperties: () => ({
                 getProperty: (key) => {
@@ -201,6 +215,7 @@ function runTests() {
 
         // Human approves the row -> now get_overrides returns it
         ovSheet._rows[1][11] = 'Approved';
+        sandbox.invalidateOverridesCache_('top_transfers');
         const getApprovedOut = sandbox.doGet({
             parameter: { action: 'get_overrides', gameId: 'top_transfers', puzzleNum: '10' },
         });

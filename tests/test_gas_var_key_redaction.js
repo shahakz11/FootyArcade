@@ -62,9 +62,23 @@ function loadGasSandbox({ geminiKey = '', sheets = {}, urlFetchHandler = null })
         },
     };
 
+    const cacheStore = new Map();
     const sandbox = {
         console: { log: () => {}, warn: () => {}, error: () => {} },
         Logger: { log: () => {} },
+        CacheService: {
+            getScriptCache: () => ({
+                get: (k) => (cacheStore.has(k) ? cacheStore.get(k) : null),
+                put: (k, v) => { cacheStore.set(k, String(v)); },
+                remove: (k) => { cacheStore.delete(k); },
+            }),
+        },
+        LockService: {
+            getScriptLock: () => ({
+                tryLock: () => true,
+                releaseLock: () => {},
+            }),
+        },
         PropertiesService: {
             getScriptProperties: () => ({
                 getProperty: (key) => (key === 'GEMINI_API_KEY' ? geminiKey : ''),

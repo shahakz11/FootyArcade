@@ -201,6 +201,12 @@ function loadGasSandbox({
         CacheService: cacheService || {
             getScriptCache: () => mockCache,
         },
+        LockService: {
+            getScriptLock: () => ({
+                tryLock: () => true,
+                releaseLock: () => {},
+            }),
+        },
         PropertiesService: {
             getScriptProperties: () => ({
                 getProperty: (key) => {

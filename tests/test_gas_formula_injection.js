@@ -109,6 +109,12 @@ function loadAnalyticsSandbox({
                 put: (k, v) => { cacheStore.set(k, String(v)); },
             }),
         },
+        LockService: {
+            getScriptLock: () => ({
+                tryLock: () => true,
+                releaseLock: () => {},
+            }),
+        },
         PropertiesService: {
             getScriptProperties: () => ({
                 getProperty: (key) => {
