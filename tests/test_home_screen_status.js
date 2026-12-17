@@ -217,14 +217,14 @@ const esIndex = fs.readFileSync(path.join(__dirname, '..', 'es', 'index.html'), 
 const lobbyJs = fs.readFileSync(path.join(__dirname, '..', 'games', 'footy-lobby.js'), 'utf8');
 
 // English entry point assertions
-assert.ok(enIndex.includes('games/footy-lobby.js'), 'index.html must load games/footy-lobby.js');
+assert.ok(enIndex.includes('games/footy-lobby.min.js'), 'index.html must load games/footy-lobby.min.js');
 assert.ok(enIndex.includes('FootyLobby.init('), 'index.html must call FootyLobby.init');
 assert.ok(!enIndex.includes('FALLBACK_GAMES'), 'index.html must not define FALLBACK_GAMES inline');
 assert.ok(!enIndex.includes('function loadGames'), 'index.html must not define loadGames inline');
 assert.ok(!enIndex.includes('function calculateGlobalStats'), 'index.html must not define calculateGlobalStats inline');
 
 // Spanish entry point assertions
-assert.ok(esIndex.includes('../games/footy-lobby.js'), 'es/index.html must load ../games/footy-lobby.js');
+assert.ok(esIndex.includes('../games/footy-lobby.min.js'), 'es/index.html must load ../games/footy-lobby.min.js');
 assert.ok(esIndex.includes('FootyLobby.init('), 'es/index.html must call FootyLobby.init');
 assert.ok(!esIndex.includes('FALLBACK_GAMES'), 'es/index.html must not define FALLBACK_GAMES inline');
 assert.ok(!esIndex.includes('function loadGames'), 'es/index.html must not define loadGames inline');

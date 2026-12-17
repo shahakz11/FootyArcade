@@ -141,13 +141,13 @@ class TestBordersTouchTargetsFormatting(unittest.TestCase):
                 f'{rel} must not load cdn.tailwindcss.com',
             )
             tw_idx = content.find('tailwind.min.css')
-            ui_idx = content.find('footy-ui.css')
+            ui_idx = content.find('footy-ui.min.css')
             self.assertNotEqual(tw_idx, -1, f'{rel} missing local tailwind.min.css stylesheet')
-            self.assertNotEqual(ui_idx, -1, f'{rel} missing footy-ui.css stylesheet')
+            self.assertNotEqual(ui_idx, -1, f'{rel} missing footy-ui.min.css stylesheet')
             self.assertLess(
                 tw_idx,
                 ui_idx,
-                f'{rel} must load tailwind.min.css before footy-ui.css',
+                f'{rel} must load tailwind.min.css before footy-ui.min.css',
             )
 
     def test_linem_up_slot_hint_pill_and_formatter_wiring(self):

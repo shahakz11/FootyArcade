@@ -5,6 +5,8 @@
   "private": true,
   "scripts": {
     "build:css": "tailwindcss -i src/tailwind.css -o games/tailwind.min.css --minify",
+    "build:runtime": "esbuild games/footy-ui.js --minify --outfile=games/footy-ui.min.js && esbuild games/footy-i18n.js --minify --outfile=games/footy-i18n.min.js && esbuild games/footy-lobby.js --minify --outfile=games/footy-lobby.min.js && esbuild games/footy-ui.css --minify --outfile=games/footy-ui.min.css",
+    "build:assets": "npm run build:css && npm run build:runtime",
     "deploy:gas": "python3 scripts/deploy_gas.py",
     "predeploy:gas": "python3 scripts/deploy_gas.py --dry-run",
     "stage:hosting": "python3 scripts/stage_hosting_dist.py",
@@ -15,6 +17,7 @@
   "devDependencies": {
     "@tailwindcss/container-queries": "^0.1.1",
     "@tailwindcss/forms": "^0.5.11",
+    "esbuild": "^0.28.2",
     "tailwindcss": "^3.4.19"
   }
 }

@@ -391,7 +391,7 @@
                             const src = document.scripts[i].getAttribute
                                 ? (document.scripts[i].getAttribute('src') || document.scripts[i].src || '')
                                 : (document.scripts[i].src || '');
-                            if (src && src.includes('footy-ui.js')) {
+                            if (src && /(?:^|\/)footy-ui(?:\.min)?\.js(?:\?|$)/.test(src)) {
                                 scriptSrc = src;
                                 break;
                             }
@@ -406,7 +406,7 @@
                         if (m) version = decodeURIComponent(m[1]);
                     }
                     const cleanSrc = qIdx !== -1 ? scriptSrc.slice(0, qIdx) : scriptSrc;
-                    baseUrl = cleanSrc.replace(/\/footy-ui\.js$/, '/catalog');
+                    baseUrl = cleanSrc.replace(/\/footy-ui(?:\.min)?\.js$/, '/catalog');
                 }
             } catch (e) {}
             resolvedConfig = { baseUrl, version };
@@ -5983,16 +5983,30 @@
         const now = Date.now();
 
         // 1. Check local cache (valid for 15 minutes)
+        let hasFreshCache = false;
+        let cachedOverrides = [];
         try {
             const cached = localStorage.getItem(cacheKey);
             const cachedTime = parseInt(localStorage.getItem(cacheTimeKey) || '0', 10);
-            if (cached && (now - cachedTime < 15 * 60 * 1000)) {
-                const parsed = sanitizeOverrideList(JSON.parse(cached));
-                if (parsed.length > 0 && typeof onApply === 'function') {
-                    onApply(parsed);
+            if (cached && cachedTime > 0 && (now - cachedTime < 15 * 60 * 1000)) {
+                const rawParsed = JSON.parse(cached);
+                if (Array.isArray(rawParsed)) {
+                    cachedOverrides = sanitizeOverrideList(rawParsed);
+                    hasFreshCache = true;
                 }
             }
         } catch (e) {}
+
+        if (hasFreshCache) {
+            if (cachedOverrides.length > 0 && typeof onApply === 'function') {
+                try {
+                    onApply(cachedOverrides);
+                } catch (applyErr) {
+                    console.debug('[FootyUI] Cached overrides apply error:', applyErr);
+                }
+            }
+            return;
+        }
 
         // 2. Fetch fresh overrides from Apps Script backend
         try {
@@ -6002,8 +6016,10 @@
                 const data = await res.json();
                 if (data.status === 'success' && Array.isArray(data.overrides)) {
                     const sanitizedOverrides = sanitizeOverrideList(data.overrides);
-                    localStorage.setItem(cacheKey, JSON.stringify(sanitizedOverrides));
-                    localStorage.setItem(cacheTimeKey, now.toString());
+                    try {
+                        localStorage.setItem(cacheKey, JSON.stringify(sanitizedOverrides));
+                        localStorage.setItem(cacheTimeKey, now.toString());
+                    } catch (storageErr) {}
                     if (sanitizedOverrides.length > 0 && typeof onApply === 'function') {
                         onApply(sanitizedOverrides);
                     }
