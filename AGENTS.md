@@ -62,12 +62,30 @@ To configure or rotate the `CLASPRC_JSON` GitHub Actions repository secret:
 
 ## Running Tests
 
-Run `npm test` or the targeted hosting staging and CI test suites:
+Requires **Python 3.10** (standard library only) and **Node.js 20** on `PATH` (matching `.github/workflows/deploy.yml`).
+
+Run the full blocking pull-request CI verification suite locally:
+
+```bash
+npm run verify:ci
+```
+
+To also validate Google Apps Script sync and clasp configuration (run in the `detect_changes` CI job):
 
 ```bash
 npm run predeploy:gas
-python3 -m unittest tests/test_deploy_gas.py tests/test_stage_hosting_dist.py
-python3 -m unittest tests/test_geo_parity.py tests/test_seo_robots_sitemap.py tests/test_game_suggestions.py tests/test_spanish_localization.py
-python3 -m unittest tests/test_puzzle_verifier.py tests/test_var_mechanism.py
-python3 -m unittest tests/test_material_symbols_subset.py tests/test_icon_accessibility.py
+python3 -m unittest tests/test_deploy_gas.py
 ```
+
+Or run individual CI stages via `scripts/verify_ci.py`:
+
+```bash
+python3 scripts/verify_ci.py --stage compile_and_stage
+python3 scripts/verify_ci.py --stage verify_daily_puzzles
+python3 scripts/verify_ci.py --stage verify_puzzle_integrity
+```
+
+Notes:
+- Running `npm run verify:ci` (or `--stage compile_and_stage`) executes `fetch_daily.py --max-back-days 7` and `scripts/stage_hosting_dist.py`, which refreshes generated puzzle outputs in the working tree and rebuilds the gitignored `dist/` directory. Review `git status` before committing so unintended generated diffs are not included.
+- If you edit shared runtime assets (`games/footy-ui.js`, `games/footy-i18n.js`, `games/footy-lobby.js`, or `games/footy-ui.css`), run `npm run build:runtime` beforehand (as CI does in `compile_and_stage`).
+
