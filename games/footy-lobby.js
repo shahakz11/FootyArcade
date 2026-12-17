@@ -15,7 +15,7 @@
             id: 'top_transfers',
             name: 'Top Transfers',
             name_es: 'Top Fichajes',
-            description: 'Guess the top record signings for a specific club and nationality before your lives run out.',
+            description: 'Guess the top 10 record football and soccer signings for a specific club or nationality before your lives run out.',
             description_es: 'Adivina los fichajes récord para un club o nacionalidad antes de quedarte sin vidas.',
             link: 'games/top_transfers.html',
             link_es: 'es/games/top_transfers.html',
@@ -27,7 +27,7 @@
             id: 'transfer_destination',
             name: 'Transfer Destination',
             name_es: 'Destino de Fichaje',
-            description: 'Guess the career path of a star player step-by-step. Predict their previous clubs in reverse chronological order.',
+            description: 'Guess the football and soccer career path of a star player step-by-step in reverse chronological order.',
             description_es: 'Adivina la trayectoria de un futbolista paso a paso en orden cronológico inverso.',
             link: 'games/transfer_destination.html',
             link_es: 'es/games/transfer_destination.html',
@@ -39,8 +39,8 @@
             id: 'top_scorers',
             name: 'Top Scorers',
             name_es: 'Máximos Goleadores',
-            description: 'Guess the top 10 single-season scorers in Europe\'s top five leagues and UEFA competitions (2012/13–2024/25) before your lives run out.',
-            description_es: 'Adivina los 10 máximos goleadores de una temporada en las cinco grandes ligas europeas y competiciones UEFA (2012/13–2024/25).',
+            description: 'Guess the top 10 soccer scorers across Europe\'s top five leagues, UEFA competitions, and post-2012 club-era leaderboards (2012/13–2025/26) before your lives run out.',
+            description_es: 'Adivina los 10 máximos goleadores en las cinco grandes ligas europeas, competiciones UEFA y rankings de clubes desde 2012 (2012/13–2025/26).',
             link: 'games/top_scorers.html',
             link_es: 'es/games/top_scorers.html',
             icon: 'sports_soccer',
@@ -51,7 +51,7 @@
             id: 'club_connect',
             name: 'Club Connect',
             name_es: 'Conexión de Clubes',
-            description: '5 players. 1 club signed them all. Guess the club before all players are revealed.',
+            description: '5 players. 1 mystery soccer club signed them all. Guess the football club before all players are revealed.',
             description_es: '5 jugadores. 1 club los fichó a todos. Adivina el club antes de revelar a todos los futbolistas.',
             link: 'games/club_connect.html',
             link_es: 'es/games/club_connect.html',
@@ -99,7 +99,7 @@
             id: 'this_and_that',
             name: 'This & That',
             name_es: 'Esto y Aquello',
-            description: 'Name all players who match BOTH statements — e.g. played for Barcelona AND Argentina, or scored 50+ PL & La Liga goals.',
+            description: 'Name all players who match BOTH statements — e.g. played for Real Madrid & Bayern Munich, or won the Champions League & played for Chelsea.',
             description_es: 'Nombra todos los jugadores que cumplen AMBAS condiciones simultáneamente.',
             link: 'games/this_and_that.html',
             link_es: 'es/games/this_and_that.html',
@@ -141,7 +141,7 @@
             link_es: 'es/games/teammates.html',
             icon: 'diversity_3',
             accentHex: '#06b6d4',
-            launchDate: '2026-12-09'
+            launchDate: '2026-12-16'
         }
     ];
 
@@ -271,6 +271,7 @@
 
         const snapshot = progressApi.getSnapshot({
             games: Array.isArray(cfg.games) && cfg.games.length ? cfg.games : undefined,
+            statusByGameId: cfg.statusByGameId || undefined,
             context: 'hub',
             lang
         });
@@ -361,57 +362,79 @@
         return snapshot;
     }
 
-    async function loadGames(config) {
-        const opts = config || {};
-        const lang = opts.lang === 'es' ? 'es' : 'en';
-        const gamesJsonUrl = opts.gamesJsonUrl || (lang === 'es' ? '../games.json' : 'games.json');
-        const copy = LOCALE_STRINGS[lang] || LOCALE_STRINGS.en;
+    function getCatalogSignature(games) {
+        return JSON.stringify((games || []).map(g => [
+            g.id || '',
+            g.name || '',
+            g.description || '',
+            g.link || '',
+            g.icon || '',
+            g.accentHex || '',
+            g.status || '',
+            g.launchDate || '',
+            typeof g.puzzleNum === 'number' ? g.puzzleNum : ''
+        ]));
+    }
 
-        const grid = document.getElementById('games-grid');
-        if (!grid) return;
-
-        let games = FALLBACK_GAMES.map(g => localizeGame(g, lang));
-
-        try {
-            const separator = gamesJsonUrl.includes('?') ? '&' : '?';
-            const res = await fetch(gamesJsonUrl + separator + 't=' + Date.now());
-            if (res.ok) {
-                const rawGames = await res.json();
-                games = rawGames.map(g => localizeGame(g, lang));
-            }
-        } catch (e) {
-            console.log(copy.fallbackLog, e);
+    function appendCardsBatched(grid, cards) {
+        if (typeof document !== 'undefined' && typeof document.createDocumentFragment === 'function') {
+            const fragment = document.createDocumentFragment();
+            cards.forEach(card => fragment.appendChild(card));
+            grid.appendChild(fragment);
+        } else {
+            cards.forEach(card => grid.appendChild(card));
         }
+    }
+
+    function renderGamesCatalog(games, { lang, grid, copy, storageMap }) {
+        const statsByGameId = new Map();
+        const statusByGameId = new Map();
 
         try {
             // Separate live vs coming-soon for ordering (live first, sorted by status)
             const rawLiveGames = games.filter(g => g.status !== 'coming_soon');
             const futureGames  = games.filter(g => g.status === 'coming_soon');
 
-            try {
-                renderDailyProgressStrip({ lang, games: rawLiveGames });
-            } catch (_) {}
-
             const liveGames = rawLiveGames.map((game, originalIndex) => {
                 let todayStatus = { status: 'unplayed' };
+                let stats = { played: 0, won: 0, streak: 0, bestStreak: 0 };
                 try {
                     if (typeof FootyUI !== 'undefined' && typeof FootyUI.FootyStorage === 'function') {
-                        const storage = new FootyUI.FootyStorage(game.id);
-                        todayStatus = storage.getTodayStatus();
+                        let storage = storageMap.get(game.id);
+                        if (!storage) {
+                            storage = new FootyUI.FootyStorage(game.id);
+                            storageMap.set(game.id, storage);
+                        }
+                        if (typeof storage.getLobbyState === 'function') {
+                            const state = storage.getLobbyState();
+                            todayStatus = state.todayStatus || todayStatus;
+                            stats = state.stats || stats;
+                        } else {
+                            todayStatus = storage.getTodayStatus();
+                            stats = typeof storage.getStats === 'function' ? storage.getStats() : stats;
+                        }
                     }
                 } catch (_) {}
+                statusByGameId.set(game.id, todayStatus);
+                statsByGameId.set(game.id, stats);
+
                 const rank = STATUS_PRIORITY[todayStatus.status] || 1;
                 const isNew = isNewGameFn(game);
                 const puzzleNum = getPuzzleNumFn(game);
                 return {
                     ...game,
                     todayStatus,
+                    stats,
                     rank,
                     isNew,
                     puzzleNum,
                     originalIndex
                 };
             });
+
+            try {
+                renderDailyProgressStrip({ lang, games: rawLiveGames, statusByGameId });
+            } catch (_) {}
 
             // Boost new games (puzzles #1 to #30) so they appear first during that time.
             liveGames.sort((a, b) => {
@@ -425,7 +448,7 @@
             });
             const orderedGames = [...liveGames, ...futureGames];
 
-            grid.innerHTML = '';
+            const cards = [];
             orderedGames.forEach(game => {
                 // Derive Tailwind-like inline styles from accentHex
                 const hex = game.accentHex || '#39ff14';
@@ -435,21 +458,9 @@
                 const rgb = `${r},${g},${b}`;
 
                 const isComingSoon = game.status === 'coming_soon';
-
-                // Check puzzle status today (via FootyUI.FootyStorage or precomputed)
-                let todayStatus = { status: 'unplayed' };
-                let stats = { streak: 0 };
-                try {
-                    if (!isComingSoon && typeof FootyUI !== 'undefined' && typeof FootyUI.FootyStorage === 'function') {
-                        const storage = new FootyUI.FootyStorage(game.id);
-                        todayStatus = game.todayStatus || storage.getTodayStatus();
-                        stats = storage.getStats();
-                    } else if (game.todayStatus) {
-                        todayStatus = game.todayStatus;
-                    }
-                } catch (_) {}
-
-                const isNew = !isComingSoon && isNewGameFn(game);
+                const todayStatus = game.todayStatus || { status: 'unplayed' };
+                const stats = game.stats || { streak: 0 };
+                const isNew = !isComingSoon && (typeof game.isNew === 'boolean' ? game.isNew : isNewGameFn(game));
 
                 const newBadgeHtml = isNew ? `
                         <span class="fa-new-game-tag font-mono text-[10px] font-bold bg-[#00f0ff]/15 border border-[#00f0ff]/40 text-[#00f0ff] px-2.5 py-1 rounded-full uppercase tracking-wider flex items-center gap-1 shadow-sm shadow-[#00f0ff]/10">
@@ -529,12 +540,14 @@
                             <span class="material-symbols-outlined text-on-surface-variant ${isComingSoon ? '' : 'group-hover:translate-x-1 transition-transform'}" aria-hidden="true">${isComingSoon ? 'lock' : 'arrow_forward'}</span>
                         </div>
                     `;
-                grid.appendChild(card);
+                cards.push(card);
             });
+
+            grid.innerHTML = '';
+            appendCardsBatched(grid, cards);
         } catch (renderError) {
             console.error(copy.renderErrorLog, renderError);
-            grid.innerHTML = '';
-            FALLBACK_GAMES.forEach(rawGame => {
+            const fallbackCards = FALLBACK_GAMES.map(rawGame => {
                 const game = localizeGame(rawGame, lang);
                 const card = document.createElement('a');
                 card.href = game.link;
@@ -552,9 +565,29 @@
                             </div>
                         </div>
                     `;
-                grid.appendChild(card);
+                return card;
             });
+            grid.innerHTML = '';
+            appendCardsBatched(grid, fallbackCards);
         }
+
+        return { storageMap, statsByGameId, statusByGameId };
+    }
+
+    function loadGames(config) {
+        const opts = config || {};
+        const lang = opts.lang === 'es' ? 'es' : 'en';
+        const gamesJsonUrl = opts.gamesJsonUrl || (lang === 'es' ? '../games.json' : 'games.json');
+        const copy = LOCALE_STRINGS[lang] || LOCALE_STRINGS.en;
+
+        const grid = document.getElementById('games-grid');
+        if (!grid) return null;
+
+        const storageMap = new Map();
+        const initialGames = FALLBACK_GAMES.map(g => localizeGame(g, lang));
+        let renderedSignature = getCatalogSignature(initialGames);
+
+        const initialRender = renderGamesCatalog(initialGames, { lang, grid, copy, storageMap });
 
         // Delegated click listener for lobby game cards (consent-gated via FootyUI.trackEvent)
         grid._faLobbyLang = lang;
@@ -586,20 +619,71 @@
                 }
             });
         }
+
+        // Non-blocking background revalidation against canonical games.json URL (no ?t= cache-buster)
+        let refreshPromise = Promise.resolve(false);
+        if (typeof fetch === 'function') {
+            refreshPromise = Promise.resolve()
+                .then(() => fetch(gamesJsonUrl))
+                .then((res) => {
+                    if (!res || !res.ok) return null;
+                    return res.json();
+                })
+                .then((rawGames) => {
+                    if (!Array.isArray(rawGames) || rawGames.length === 0) return false;
+                    const fetchedGames = rawGames.map(g => localizeGame(g, lang));
+                    const nextSignature = getCatalogSignature(fetchedGames);
+                    if (nextSignature === renderedSignature) {
+                        return false;
+                    }
+                    renderedSignature = nextSignature;
+                    const updated = renderGamesCatalog(fetchedGames, { lang, grid, copy, storageMap });
+                    calculateGlobalStats(updated.statsByGameId);
+                    return true;
+                })
+                .catch((e) => {
+                    console.log(copy.fallbackLog, e);
+                    return false;
+                });
+        }
+
+        return {
+            rendered: true,
+            signature: renderedSignature,
+            storageMap,
+            statsByGameId: initialRender.statsByGameId,
+            refreshPromise
+        };
     }
 
-    function calculateGlobalStats() {
+    function calculateGlobalStats(preloadedStats) {
         let totalPlayed = 0, totalWins = 0, bestStreak = 0;
 
-        // Scan all footy_v2_* keys in localStorage
         try {
-            for (let i = 0; i < localStorage.length; i++) {
-                const key = localStorage.key(i);
-                if (!key?.startsWith('footy_v2_')) continue;
-                const data = JSON.parse(localStorage.getItem(key) || '{}');
-                totalPlayed += data.played    || 0;
-                totalWins   += data.won       || 0;
-                bestStreak   = Math.max(bestStreak, data.bestStreak || 0);
+            if (preloadedStats && typeof preloadedStats.forEach === 'function' && preloadedStats.size > 0) {
+                preloadedStats.forEach((data) => {
+                    if (!data) return;
+                    totalPlayed += data.played || 0;
+                    totalWins   += data.won    || 0;
+                    bestStreak   = Math.max(bestStreak, data.bestStreak || 0);
+                });
+            } else if (Array.isArray(preloadedStats) && preloadedStats.length > 0) {
+                preloadedStats.forEach((data) => {
+                    if (!data) return;
+                    totalPlayed += data.played || 0;
+                    totalWins   += data.won    || 0;
+                    bestStreak   = Math.max(bestStreak, data.bestStreak || 0);
+                });
+            } else {
+                // Fallback: scan all footy_v2_* keys in localStorage (excluding in-progress keys)
+                for (let i = 0; i < localStorage.length; i++) {
+                    const key = localStorage.key(i);
+                    if (!key?.startsWith('footy_v2_') || key.includes('_inprogress')) continue;
+                    const data = JSON.parse(localStorage.getItem(key) || '{}');
+                    totalPlayed += data.played    || 0;
+                    totalWins   += data.won       || 0;
+                    bestStreak   = Math.max(bestStreak, data.bestStreak || 0);
+                }
             }
         } catch (e) {
             console.error('Stats error:', e);
@@ -626,9 +710,9 @@
             FootyUI.initAccentColor(accentColor);
         }
 
-        const startApp = async () => {
-            await loadGames({ lang, gamesJsonUrl });
-            calculateGlobalStats();
+        const startApp = () => {
+            const renderResult = loadGames({ lang, gamesJsonUrl });
+            calculateGlobalStats(renderResult && renderResult.statsByGameId);
         };
 
         if (document.readyState === 'loading') {
@@ -643,6 +727,7 @@
         loadGames,
         calculateGlobalStats,
         renderDailyProgressStrip,
+        getCatalogSignature,
         FALLBACK_GAMES,
         LOCALE_STRINGS
     };

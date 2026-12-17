@@ -4702,13 +4702,43 @@
      */
     function FootyStorage(gameId) {
         const KEY = `footy_v2_${gameId}`;
+        const INPROGRESS_KEY = `footy_v2_${gameId}_inprogress`;
+        let cachedMainRaw = undefined;
+        let cachedMainData = null;
+        let cachedInProgressRaw = undefined;
+        let cachedInProgressData = null;
+
+        function invalidateMainCache() {
+            cachedMainRaw = undefined;
+            cachedMainData = null;
+        }
+
+        function invalidateInProgressCache() {
+            cachedInProgressRaw = undefined;
+            cachedInProgressData = null;
+        }
+
+        function cloneMainData(d) {
+            return {
+                played: d.played,
+                won: d.won,
+                streak: d.streak,
+                bestStreak: d.bestStreak,
+                lastPlayedDate: d.lastPlayedDate,
+                lastPuzzleNum: d.lastPuzzleNum,
+                history: Object.assign({}, d.history)
+            };
+        }
 
         function load() {
             try {
                 const raw = localStorage.getItem(KEY);
+                if (cachedMainData !== null && raw === cachedMainRaw) {
+                    return cloneMainData(cachedMainData);
+                }
                 if (raw) {
                     const parsed = JSON.parse(raw);
-                    return {
+                    const normalized = {
                         played: parsed.played || 0,
                         won: parsed.won || 0,
                         streak: parsed.streak || 0,
@@ -4717,8 +4747,15 @@
                         lastPuzzleNum: parsed.lastPuzzleNum !== undefined ? parsed.lastPuzzleNum : null,
                         history: parsed.history ? Object.assign({}, parsed.history) : {}
                     };
+                    cachedMainRaw = raw;
+                    cachedMainData = normalized;
+                    return cloneMainData(normalized);
                 }
-            } catch (_) { }
+                cachedMainRaw = raw;
+                cachedMainData = null;
+            } catch (_) {
+                invalidateMainCache();
+            }
             return {
                 played: 0,
                 won: 0,
@@ -4731,7 +4768,36 @@
         }
 
         function save(data) {
-            try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (_) { }
+            invalidateMainCache();
+            try {
+                const serialized = JSON.stringify(data);
+                localStorage.setItem(KEY, serialized);
+                cachedMainRaw = serialized;
+                cachedMainData = cloneMainData(data);
+            } catch (_) {
+                invalidateMainCache();
+            }
+        }
+
+        function loadInProgressData() {
+            try {
+                const raw = localStorage.getItem(INPROGRESS_KEY);
+                if (cachedInProgressRaw !== undefined && raw === cachedInProgressRaw) {
+                    return cachedInProgressData;
+                }
+                if (!raw) {
+                    cachedInProgressRaw = raw;
+                    cachedInProgressData = null;
+                    return null;
+                }
+                const parsed = JSON.parse(raw);
+                cachedInProgressRaw = raw;
+                cachedInProgressData = parsed;
+                return parsed;
+            } catch (_) {
+                invalidateInProgressCache();
+                return null;
+            }
         }
 
         /** Returns today's ISO date string "YYYY-MM-DD" */
@@ -4782,9 +4848,7 @@
             return false;
         };
 
-        /** Returns today's completed result if present */
-        this.getTodayResult = () => {
-            const d = load();
+        function resolveTodayResult(d) {
             const today = todayStr();
             if (d.lastPlayedDate === today && d.lastPuzzleNum !== null) {
                 const lastKey = String(d.lastPuzzleNum);
@@ -4800,7 +4864,28 @@
                 }
             }
             return null;
-        };
+        }
+
+        function resolveTodayStatus(d) {
+            const res = resolveTodayResult(d);
+            if (res) {
+                if (res.won || res.outcome === 'win') {
+                    return { status: 'won', score: res.score, maxScore: res.maxScore, outcome: 'win' };
+                }
+                if (res.outcome === 'partial') {
+                    return { status: 'partial', score: res.score, maxScore: res.maxScore, outcome: 'partial' };
+                }
+                return { status: 'loss', score: res.score, maxScore: res.maxScore, outcome: 'loss' };
+            }
+            const data = loadInProgressData();
+            if (data && data.date === todayStr() && data.state) {
+                return { status: 'in_progress', state: data.state, puzzleNum: data.puzzleNum };
+            }
+            return { status: 'unplayed' };
+        }
+
+        /** Returns today's completed result if present */
+        this.getTodayResult = () => resolveTodayResult(load());
 
         /** Returns true if this specific puzzleNum is already in history */
         this.hasPlayedPuzzle = (puzzleNum, isBackInTime = false) => {
@@ -4838,6 +4923,8 @@
                     d.lastPuzzleNum = null;
                 }
                 save(d);
+            } else {
+                invalidateMainCache();
             }
             return d;
         };
@@ -4908,10 +4995,14 @@
                 }
                 return;
             }
+            invalidateInProgressCache();
             try {
-                const inprogressKey = `footy_v2_${gameId}_inprogress`;
-                localStorage.removeItem(inprogressKey);
-            } catch (_) {}
+                localStorage.removeItem(INPROGRESS_KEY);
+                cachedInProgressRaw = null;
+                cachedInProgressData = null;
+            } catch (_) {
+                invalidateInProgressCache();
+            }
         };
 
         /** Save mid-game in-progress state for today's puzzle or a Back-in-Time archive puzzle */
@@ -4933,15 +5024,20 @@
                 } catch (_) {}
                 return;
             }
+            invalidateInProgressCache();
             try {
-                const inprogressKey = `footy_v2_${gameId}_inprogress`;
                 const payload = {
                     puzzleNum: Number(puzzleNum),
                     date: todayStr(),
                     state: state
                 };
-                localStorage.setItem(inprogressKey, JSON.stringify(payload));
-            } catch (_) {}
+                const serialized = JSON.stringify(payload);
+                localStorage.setItem(INPROGRESS_KEY, serialized);
+                cachedInProgressRaw = serialized;
+                cachedInProgressData = payload;
+            } catch (_) {
+                invalidateInProgressCache();
+            }
         };
 
         /** Retrieve in-progress state for current or archive puzzle, discarding if stale/mismatched */
@@ -4966,11 +5062,9 @@
                 }
             }
             try {
-                const inprogressKey = `footy_v2_${gameId}_inprogress`;
-                const raw = localStorage.getItem(inprogressKey);
-                if (!raw) return null;
-                const data = JSON.parse(raw);
-                if (!data || data.date !== todayStr() || Number(data.puzzleNum) !== Number(puzzleNum)) {
+                const data = loadInProgressData();
+                if (!data) return null;
+                if (data.date !== todayStr() || Number(data.puzzleNum) !== Number(puzzleNum)) {
                     // Stale or different day / different puzzle -> clean up to prevent spoilers
                     this.clearInProgress();
                     return null;
@@ -4984,42 +5078,19 @@
         /** Returns true if there is an active mid-game in-progress session for today */
         this.hasInProgressToday = () => {
             if (this.hasPlayedToday()) return false;
-            try {
-                const inprogressKey = `footy_v2_${gameId}_inprogress`;
-                const raw = localStorage.getItem(inprogressKey);
-                if (!raw) return false;
-                const data = JSON.parse(raw);
-                return Boolean(data && data.date === todayStr() && data.state);
-            } catch (_) {
-                return false;
-            }
+            const data = loadInProgressData();
+            return Boolean(data && data.date === todayStr() && data.state);
         };
 
         /** Returns comprehensive today status: 'won' | 'partial' | 'loss' | 'in_progress' | 'unplayed' */
-        this.getTodayStatus = () => {
-            const res = this.getTodayResult();
-            if (res) {
-                if (res.won || res.outcome === 'win') {
-                    return { status: 'won', score: res.score, maxScore: res.maxScore, outcome: 'win' };
-                }
-                if (res.outcome === 'partial') {
-                    return { status: 'partial', score: res.score, maxScore: res.maxScore, outcome: 'partial' };
-                }
-                return { status: 'loss', score: res.score, maxScore: res.maxScore, outcome: 'loss' };
-            }
-            if (this.hasInProgressToday()) {
-                try {
-                    const inprogressKey = `footy_v2_${gameId}_inprogress`;
-                    const raw = localStorage.getItem(inprogressKey);
-                    if (raw) {
-                        const data = JSON.parse(raw);
-                        if (data && data.date === todayStr() && data.state) {
-                            return { status: 'in_progress', state: data.state, puzzleNum: data.puzzleNum };
-                        }
-                    }
-                } catch (_) {}
-            }
-            return { status: 'unplayed' };
+        this.getTodayStatus = () => resolveTodayStatus(load());
+
+        /** Returns today's status and full stats in a single storage read pass */
+        this.getLobbyState = () => {
+            const d = load();
+            const todayStatus = resolveTodayStatus(d);
+            const stats = Object.assign({}, d, { streak: getActiveStreak(d) });
+            return { todayStatus, stats };
         };
 
         /** Record a completed game result */
@@ -7358,13 +7429,20 @@
             const excludeGameId = opts.excludeGameId || '';
             const sourceList = Array.isArray(opts.games) && opts.games.length ? opts.games : GAMES_REGISTRY;
             const liveGames = sourceList.filter(g => g && g.status !== 'coming_soon');
+            const statusByGameId = opts.statusByGameId || null;
 
             const enriched = liveGames.map((game, originalIndex) => {
                 let todayStatus = { status: 'unplayed' };
-                try {
-                    const storage = new FootyStorage(game.id);
-                    todayStatus = storage.getTodayStatus();
-                } catch (_) {}
+                if (statusByGameId && typeof statusByGameId.get === 'function' && statusByGameId.has(game.id)) {
+                    todayStatus = statusByGameId.get(game.id);
+                } else if (statusByGameId && Object.prototype.hasOwnProperty.call(statusByGameId, game.id)) {
+                    todayStatus = statusByGameId[game.id];
+                } else {
+                    try {
+                        const storage = new FootyStorage(game.id);
+                        todayStatus = storage.getTodayStatus();
+                    } catch (_) {}
+                }
                 const status = (todayStatus && todayStatus.status) || 'unplayed';
                 const isCompleted = COMPLETED_STATUSES.has(status);
                 const isNew = isNewGame(game);
