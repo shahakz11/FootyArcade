@@ -501,7 +501,6 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "https://playmaker.best/es/respuestas/",
         ]
         utility_urls = [
-            "https://playmaker.best/marketing.html",
             "https://playmaker.best/about.html",
             "https://playmaker.best/es/about.html",
             "https://playmaker.best/contact.html",
@@ -806,7 +805,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             self.assertTrue(bool(q.get("acceptedAnswer", {}).get("text")), "Question acceptedAnswer must have text")
 
     def test_canonical_metadata_lengths_and_hreflang(self):
-        """Verify all 53 canonical sitemap URLs satisfy title/description length bounds and hreflang rules."""
+        """Verify all 56 canonical sitemap URLs satisfy title/description length bounds and hreflang rules."""
         tree = ET.parse(self.sitemap_xml_path)
         root = tree.getroot()
         ns = {
@@ -814,7 +813,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "xhtml": "http://www.w3.org/1999/xhtml",
         }
         url_nodes = root.findall("sm:url", ns)
-        self.assertEqual(len(url_nodes), 57, f"Expected 57 canonical URLs in sitemap.xml, found {len(url_nodes)}")
+        self.assertEqual(len(url_nodes), 56, f"Expected 56 canonical URLs in sitemap.xml, found {len(url_nodes)}")
 
         for node in url_nodes:
             loc = node.findtext("sm:loc", default="", namespaces=ns).strip()
@@ -871,18 +870,8 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                     hreflangs[hl_m.group(1).strip()] = href_m.group(1).strip()
 
             self.assertIn("en", hreflangs, f"Missing hreflang='en' in {local_file}")
+            self.assertIn("es", hreflangs, f"Missing hreflang='es' on bilingual page {local_file}")
             self.assertIn("x-default", hreflangs, f"Missing hreflang='x-default' in {local_file}")
-
-            if loc == "https://playmaker.best/marketing.html":
-                self.assertEqual(
-                    set(hreflangs.keys()),
-                    {"en", "x-default"},
-                    f"marketing.html should only declare en and x-default hreflang, got {sorted(hreflangs.keys())}",
-                )
-                self.assertEqual(hreflangs["en"], loc)
-                self.assertEqual(hreflangs["x-default"], loc)
-            else:
-                self.assertIn("es", hreflangs, f"Missing hreflang='es' on bilingual page {local_file}")
 
     def test_compiled_game_pages_have_static_hub_guide_and_contact_links(self):
         """Verify all compiled EN and ES game pages have static contact, 7 league hub, and 2 guide links outside <script>."""
@@ -1234,6 +1223,135 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             [],
             f"Found {len(violations)} internal link(s) or manifest start_url hitting firebase.json redirects:\n"
             + "\n".join(violations[:30]),
+        )
+
+    def _collect_allowlisted_public_html(self):
+        from pathlib import Path
+        from scripts.stage_hosting_dist import ALLOWED_PUBLIC_DIRS, ALLOWED_ROOT_FILES
+
+        root = Path(self.root_dir)
+        html_files = []
+        for fname in ALLOWED_ROOT_FILES:
+            if fname.endswith(".html"):
+                p = root / fname
+                if p.is_file():
+                    html_files.append(p)
+        for dname in ALLOWED_PUBLIC_DIRS:
+            dpath = root / dname
+            if dpath.is_dir():
+                for p in sorted(dpath.rglob("*.html")):
+                    if not any(part.startswith(".") for part in p.relative_to(root).parts):
+                        html_files.append(p)
+        return sorted(set(html_files))
+
+    def test_sitemap_is_100_percent_bilingual_and_excludes_marketing(self):
+        """Verify every sitemap.xml URL declares en, es, and x-default alternates, and marketing.html is noindex."""
+        tree = ET.parse(self.sitemap_xml_path)
+        root = tree.getroot()
+        ns = {
+            "sm": "http://www.sitemaps.org/schemas/sitemap/0.9",
+            "xhtml": "http://www.w3.org/1999/xhtml",
+        }
+        url_nodes = root.findall("sm:url", ns)
+        self.assertEqual(len(url_nodes), 56)
+
+        locs = []
+        for node in url_nodes:
+            loc = node.findtext("sm:loc", default="", namespaces=ns).strip()
+            locs.append(loc)
+            alts = {
+                link.attrib.get("hreflang"): link.attrib.get("href")
+                for link in node.findall("xhtml:link", ns)
+                if link.attrib.get("rel") == "alternate"
+            }
+            self.assertEqual(
+                set(alts.keys()),
+                {"en", "es", "x-default"},
+                f"Sitemap URL {loc} must have en, es, and x-default alternates, got {sorted(alts.keys())}",
+            )
+
+        self.assertNotIn(
+            "https://playmaker.best/marketing.html",
+            locs,
+            "English-only marketing.html must be excluded from bilingual sitemap.xml",
+        )
+
+        marketing_path = os.path.join(self.root_dir, "marketing.html")
+        with open(marketing_path, "r", encoding="utf-8") as f:
+            marketing_html = f.read()
+        self.assertRegex(
+            marketing_html,
+            r'<meta\s+name="robots"\s+content="noindex,\s*follow"\s*/?>',
+            "marketing.html must declare <meta name=\"robots\" content=\"noindex, follow\"/>",
+        )
+
+    def test_all_public_images_declare_integer_dimensions(self):
+        """Verify every <img> tag across all allowlisted public HTML files declares integer width and height."""
+        from html.parser import HTMLParser
+        from pathlib import Path
+
+        class _ImgCollector(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.imgs = []
+
+            def handle_starttag(self, tag, attrs):
+                if tag.lower() == "img":
+                    self.imgs.append(dict(attrs))
+
+        root = Path(self.root_dir)
+        html_files = self._collect_allowlisted_public_html()
+        self.assertGreaterEqual(len(html_files), 150)
+
+        violations = []
+        total_imgs = 0
+        for html_path in html_files:
+            rel = html_path.relative_to(root).as_posix()
+            parser = _ImgCollector()
+            parser.feed(html_path.read_text(encoding="utf-8", errors="ignore"))
+            for img in parser.imgs:
+                total_imgs += 1
+                w = (img.get("width") or "").strip()
+                h = (img.get("height") or "").strip()
+                if not (w.isdigit() and h.isdigit() and int(w) > 0 and int(h) > 0):
+                    violations.append(f"{rel}: <img> missing valid integer width/height -> {img}")
+
+        self.assertGreater(total_imgs, 0, "Expected to inspect at least one <img> tag")
+        self.assertEqual(
+            violations,
+            [],
+            f"Found {len(violations)} <img> tag(s) without positive integer width/height:\n"
+            + "\n".join(violations[:20]),
+        )
+
+    def test_all_public_pages_use_unified_css_version(self):
+        """Verify all allowlisted public HTML pages load the unified ASSET_VERSION stylesheet query parameter."""
+        from pathlib import Path
+
+        root = Path(self.root_dir)
+        expected_version = fetch_daily.ASSET_VERSION
+        html_files = self._collect_allowlisted_public_html()
+        self.assertGreaterEqual(len(html_files), 150)
+
+        css_pattern = re.compile(
+            r'href=["\']([^"\']*(?:tailwind\.min\.css|footy-ui(?:\.min)?\.css)(?:\?v=([^"\']*))?)["\']',
+            re.IGNORECASE,
+        )
+        violations = []
+        for html_path in html_files:
+            rel = html_path.relative_to(root).as_posix()
+            content = html_path.read_text(encoding="utf-8", errors="ignore")
+            for match in css_pattern.finditer(content):
+                href, ver = match.group(1), match.group(2)
+                if ver != expected_version:
+                    violations.append(
+                        f"{rel}: stylesheet {href!r} uses ?v={ver!r} (expected ?v={expected_version!r})"
+                    )
+
+        self.assertEqual(
+            violations,
+            [],
+            f"Found {len(violations)} stale stylesheet reference(s):\n" + "\n".join(violations[:20]),
         )
 
 

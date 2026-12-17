@@ -20,6 +20,7 @@ import re
 
 SITE_URL = "https://playmaker.best"
 LOGO_URL = f"{SITE_URL}/assets/logo.png"
+SOCIAL_SHARE_URL = f"{SITE_URL}/assets/social_share.png"
 SOCIAL_SAME_AS = [
     "https://www.instagram.com/playmaker.best1",
     "https://www.tiktok.com/@playmaker.best",
@@ -371,10 +372,12 @@ def build_game_jsonld(game_cfg, lang="en"):
                 "description": description,
                 "inLanguage": "es" if is_es else "en",
                 "url": game_url,
-                "image": LOGO_URL,
+                "image": SOCIAL_SHARE_URL,
                 "genre": genre,
                 "gamePlatform": "Web",
-                "applicationCategory": "Game",
+                "operatingSystem": "Web",
+                "playMode": "SinglePlayer",
+                "applicationCategory": "GameApplication",
                 "isAccessibleForFree": True,
                 "author": {
                     "@type": "Organization",

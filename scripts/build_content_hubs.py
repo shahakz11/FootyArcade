@@ -2035,7 +2035,7 @@ def render_header(lang, asset_prefix, en_path, es_path):
 
     return f"""    <header class="fixed top-0 w-full z-50 bg-background/80 backdrop-blur-xl border-b border-white/5 h-16 flex items-center justify-between px-4 sm:px-6 shadow-[0_4px_30px_rgba(0,0,0,0.8)]">
         <a href="{home_href}" class="flex items-center group" aria-label="PLAYMAKER Home">
-            <img src="{asset_prefix}assets/playmaker_header_logo.png" alt="PLAYMAKER" class="h-8 md:h-9 w-auto object-contain transition-transform group-hover:scale-105"/>
+            <img src="{asset_prefix}assets/playmaker_header_logo.png" alt="PLAYMAKER" width="465" height="127" class="h-8 md:h-9 w-auto object-contain transition-transform group-hover:scale-105"/>
         </a>
         <div class="flex items-center gap-3 sm:gap-4">
             <div id="lang-switcher" class="flex items-center bg-white/5 border border-white/10 rounded-lg p-0.5 font-mono text-xs select-none">

@@ -423,7 +423,7 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/answers/"/>
   </url>
 
-  <!-- Legal / Trust / Marketing -->
+  <!-- Legal / Trust -->
   <url>
     <loc>https://playmaker.best/about.html</loc>
     <lastmod>2026-12-17</lastmod>
@@ -477,12 +477,6 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/report-bug.html"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/report-bug.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/report-bug.html"/>
-  </url>
-  <url>
-    <loc>https://playmaker.best/marketing.html</loc>
-    <lastmod>2026-12-16</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.6</priority>
   </url>
   <url>
     <loc>https://playmaker.best/privacy.html</loc>
