@@ -29,7 +29,7 @@ from scripts.alias_utils import (
 def normalize_name(name):
     if not name:
         return ""
-    name = re.sub(r'\s*\(\d+\)$', '', str(name)).strip()
+    name = re.sub(r"\s*\(\d+\)$", "", str(name)).strip()
     return normalize_search_text(name)
 
 
@@ -58,8 +58,8 @@ def _load_local_transfermarkt_club_ids(base_dir):
             by_canon[ckey] = (cid, name)
 
     # 1. Transfermarkt clubs.csv from local Kaggle cache (highest authority when present)
-    dc_dir = os.path.expanduser('~/.cache/kagglehub/datasets/davidcariboo/player-scores/versions')
-    clubs_csv_files = sorted(glob.glob(dc_dir + '/**/clubs.csv', recursive=True))
+    dc_dir = os.path.expanduser("~/.cache/kagglehub/datasets/davidcariboo/player-scores/versions")
+    clubs_csv_files = sorted(glob.glob(dc_dir + "/**/clubs.csv", recursive=True))
     if clubs_csv_files:
         try:
             with open(clubs_csv_files[-1], "r", encoding="utf-8") as f:
@@ -86,7 +86,10 @@ def _load_local_transfermarkt_club_ids(base_dir):
         try:
             with open(dest_path, "r", encoding="utf-8") as f:
                 for row in csv.DictReader(f):
-                    for id_col, name_col in (("from_club_id", "from_club_name"), ("to_club_id", "to_club_name")):
+                    for id_col, name_col in (
+                        ("from_club_id", "from_club_name"),
+                        ("to_club_id", "to_club_name"),
+                    ):
                         cid = normalize_entity_id(row.get(id_col))
                         name = str(row.get(name_col) or "").strip()
                         if not is_numeric_entity_id(cid) or not name:
@@ -118,37 +121,51 @@ def _load_local_transfermarkt_club_ids(base_dir):
 
 def main():
     base_dir = BASE_DIR
-    all_clubs_path = os.path.join(base_dir, 'all_clubs.json')
+    all_clubs_path = os.path.join(base_dir, "all_clubs.json")
     alias_cfg = load_aliases_config(base_dir)
 
     print(f"Loading existing all_clubs.json from {all_clubs_path}...")
     existing_clubs = []
     if os.path.exists(all_clubs_path):
-        with open(all_clubs_path, 'r', encoding='utf-8') as f:
+        with open(all_clubs_path, "r", encoding="utf-8") as f:
             raw_data = json.load(f)
             for item in raw_data:
                 if isinstance(item, dict):
-                    name = (item.get('name') or item.get('Name') or '').strip()
+                    name = (item.get("name") or item.get("Name") or "").strip()
                     if name:
-                        existing_clubs.append({
-                            "club_id": normalize_entity_id(item.get("club_id") if item.get("club_id") is not None else item.get("id")),
-                            "name": name,
-                            "market_value": int(item.get("market_value") or item.get("MarketValue") or 0),
-                            "aliases": list(item.get("aliases") or item.get("Aliases") or []),
-                        })
+                        existing_clubs.append(
+                            {
+                                "club_id": normalize_entity_id(
+                                    item.get("club_id")
+                                    if item.get("club_id") is not None
+                                    else item.get("id")
+                                ),
+                                "name": name,
+                                "market_value": int(
+                                    item.get("market_value") or item.get("MarketValue") or 0
+                                ),
+                                "aliases": list(item.get("aliases") or item.get("Aliases") or []),
+                            }
+                        )
                 elif isinstance(item, str) and item.strip():
-                    existing_clubs.append({
-                        "club_id": None,
-                        "name": item.strip(),
-                        "market_value": 0,
-                        "aliases": [],
-                    })
+                    existing_clubs.append(
+                        {
+                            "club_id": None,
+                            "name": item.strip(),
+                            "market_value": 0,
+                            "aliases": [],
+                        }
+                    )
     print(f"Total raw clubs in all_clubs.json: {len(existing_clubs)}")
 
     # 1. Ingest davidcariboo datasets (aggregated by club_id when Kaggle cache + pandas available)
-    dc_dir = os.path.expanduser('~/.cache/kagglehub/datasets/davidcariboo/player-scores/versions')
-    player_files = sorted(glob.glob(dc_dir + '/**/players.csv', recursive=True)) if pd is not None else []
-    transfer_files = sorted(glob.glob(dc_dir + '/**/transfers.csv', recursive=True)) if pd is not None else []
+    dc_dir = os.path.expanduser("~/.cache/kagglehub/datasets/davidcariboo/player-scores/versions")
+    player_files = (
+        sorted(glob.glob(dc_dir + "/**/players.csv", recursive=True)) if pd is not None else []
+    )
+    transfer_files = (
+        sorted(glob.glob(dc_dir + "/**/transfers.csv", recursive=True)) if pd is not None else []
+    )
 
     market_val_by_cid = {}
     market_val_by_canon = {}
@@ -158,16 +175,24 @@ def main():
         print(f"Aggregating squad valuations by club_id from {latest_player_file}...")
         df_players = pd.read_csv(latest_player_file, low_memory=False)
         for _, row in df_players.iterrows():
-            c_name = str(row['current_club_name']) if pd.notna(row.get('current_club_name')) else ''
-            c_id = normalize_entity_id(row.get('current_club_id'))
-            val1 = float(row['market_value_in_eur']) if pd.notna(row.get('market_value_in_eur')) else 0.0
-            val2 = float(row['highest_market_value_in_eur']) if pd.notna(row.get('highest_market_value_in_eur')) else 0.0
+            c_name = str(row["current_club_name"]) if pd.notna(row.get("current_club_name")) else ""
+            c_id = normalize_entity_id(row.get("current_club_id"))
+            val1 = (
+                float(row["market_value_in_eur"])
+                if pd.notna(row.get("market_value_in_eur"))
+                else 0.0
+            )
+            val2 = (
+                float(row["highest_market_value_in_eur"])
+                if pd.notna(row.get("highest_market_value_in_eur"))
+                else 0.0
+            )
             val = val1 if val1 > 0 else (val2 * 0.5)
             if val <= 0:
                 continue
             if c_id is not None:
                 market_val_by_cid[c_id] = market_val_by_cid.get(c_id, 0) + val
-            if c_name and c_name != 'nan':
+            if c_name and c_name != "nan":
                 ckey = canonicalize_club_key(c_name)
                 if ckey:
                     market_val_by_canon[ckey] = market_val_by_canon.get(ckey, 0) + val
@@ -176,18 +201,23 @@ def main():
         latest_transfer_file = transfer_files[-1]
         print(f"Aggregating transfer volumes by club_id from {latest_transfer_file}...")
         df_transfers = pd.read_csv(latest_transfer_file, low_memory=False)
-        df_transfers['transfer_fee'] = pd.to_numeric(df_transfers['transfer_fee'], errors='coerce').fillna(0.0)
+        df_transfers["transfer_fee"] = pd.to_numeric(
+            df_transfers["transfer_fee"], errors="coerce"
+        ).fillna(0.0)
         for _, row in df_transfers.iterrows():
-            fee = float(row['transfer_fee'])
+            fee = float(row["transfer_fee"])
             if fee <= 0:
                 continue
             contrib = fee * 0.1
-            for id_col, name_col in (('from_club_id', 'from_club_name'), ('to_club_id', 'to_club_name')):
+            for id_col, name_col in (
+                ("from_club_id", "from_club_name"),
+                ("to_club_id", "to_club_name"),
+            ):
                 c_id = normalize_entity_id(row.get(id_col))
-                c_name = str(row[name_col]) if pd.notna(row.get(name_col)) else ''
+                c_name = str(row[name_col]) if pd.notna(row.get(name_col)) else ""
                 if c_id is not None:
                     market_val_by_cid[c_id] = market_val_by_cid.get(c_id, 0) + contrib
-                if c_name and c_name != 'nan':
+                if c_name and c_name != "nan":
                     ckey = canonicalize_club_key(c_name)
                     if ckey:
                         market_val_by_canon[ckey] = market_val_by_canon.get(ckey, 0) + contrib
@@ -282,35 +312,41 @@ def main():
             val = max(val, int(market_val_by_cid[cid]))
         if ckey in market_val_by_canon:
             val = max(val, int(market_val_by_canon[ckey]))
-        raw_with_ids.append({
-            "club_id": cid,
-            "name": name,
-            "market_value": val,
-            "aliases": item.get("aliases") or [],
-            "authoritative_senior_id": is_auth_senior,
-        })
+        raw_with_ids.append(
+            {
+                "club_id": cid,
+                "name": name,
+                "market_value": val,
+                "aliases": item.get("aliases") or [],
+                "authoritative_senior_id": is_auth_senior,
+            }
+        )
 
     # Ensure curated benchmarks are present
     for c_name, bench_val in curated_benchmarks.items():
         ckey = canonicalize_club_key(c_name)
         cid = local_club_ids[ckey][0] if ckey in local_club_ids else None
-        raw_with_ids.append({
-            "club_id": cid,
-            "name": c_name,
-            "market_value": int(bench_val),
-            "aliases": [],
-            "authoritative_senior_id": cid is not None,
-        })
+        raw_with_ids.append(
+            {
+                "club_id": cid,
+                "name": c_name,
+                "market_value": int(bench_val),
+                "aliases": [],
+                "authoritative_senior_id": cid is not None,
+            }
+        )
 
     # Ensure all clubs referenced in local Transfermarkt CSVs are present
     for ckey, (cid, cname) in local_club_ids.items():
-        raw_with_ids.append({
-            "club_id": cid,
-            "name": cname,
-            "market_value": int(market_val_by_cid.get(cid, market_val_by_canon.get(ckey, 0))),
-            "aliases": [],
-            "authoritative_senior_id": True,
-        })
+        raw_with_ids.append(
+            {
+                "club_id": cid,
+                "name": cname,
+                "market_value": int(market_val_by_cid.get(cid, market_val_by_canon.get(ckey, 0))),
+                "aliases": [],
+                "authoritative_senior_id": True,
+            }
+        )
 
     # Merge all club aliases & spelling variants into one canonical record per club_id
     enriched_clubs = filter_and_canonicalize_clubs(raw_with_ids, alias_cfg, as_objects=True)
@@ -333,11 +369,13 @@ def main():
             c.pop("aliases", None)
 
     # Sort descending by market_value, then alphabetical by name
-    enriched_clubs.sort(key=lambda x: (-x['market_value'], x['name'].lower(), str(x['club_id'])))
+    enriched_clubs.sort(key=lambda x: (-x["market_value"], x["name"].lower(), str(x["club_id"])))
 
-    tm_count = sum(1 for c in enriched_clubs if is_numeric_entity_id(c['club_id']))
-    print(f"Writing {len(enriched_clubs)} enriched clubs ({tm_count:,} numeric Transfermarkt IDs, {len(enriched_clubs) - tm_count:,} custom IDs) to {all_clubs_path}...")
-    with open(all_clubs_path, 'w', encoding='utf-8') as f:
+    tm_count = sum(1 for c in enriched_clubs if is_numeric_entity_id(c["club_id"]))
+    print(
+        f"Writing {len(enriched_clubs)} enriched clubs ({tm_count:,} numeric Transfermarkt IDs, {len(enriched_clubs) - tm_count:,} custom IDs) to {all_clubs_path}..."
+    )
+    with open(all_clubs_path, "w", encoding="utf-8") as f:
         json.dump(enriched_clubs, f, ensure_ascii=False, indent=2)
 
     top_10 = enriched_clubs[:10]

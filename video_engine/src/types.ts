@@ -97,7 +97,7 @@ export interface OutroCTA {
   badgeLabel?: string;
 }
 
-export interface LineUpVideoPayload {
+export type LineUpVideoPayload = {
   video_id?: string;
   videoId?: string;
   game_day?: number;
@@ -123,7 +123,7 @@ export interface LineUpVideoPayload {
   rounds: Round[];
   outro_cta?: OutroCTA;
   outroCta?: OutroCTA;
-}
+};
 
 // ----------------- Normalized Accessors -----------------
 

@@ -21,7 +21,6 @@ Asserts:
 """
 
 import os
-import sys
 import threading
 import functools
 import unittest
@@ -133,7 +132,9 @@ class TestHintFocusPreservation(unittest.TestCase):
                 info2 = self._active_info(page)
                 self._assert_not_body(info2, f"{lang_prefix}/this_and_that #hint-btn-1")
                 self.assertEqual(info2["id"], "hint-btn-2")
-                self._assert_forward_tab_does_not_restart(page, f"{lang_prefix}/this_and_that #hint-btn-2")
+                self._assert_forward_tab_does_not_restart(
+                    page, f"{lang_prefix}/this_and_that #hint-btn-2"
+                )
             finally:
                 ctx.close()
 
@@ -157,7 +158,9 @@ class TestHintFocusPreservation(unittest.TestCase):
                 info2 = self._active_info(page)
                 self._assert_not_body(info2, f"{lang_prefix}/top_scorers #reveal-btn-0 confirm")
                 self.assertEqual(info2["id"], "hint-btn-1")
-                self._assert_forward_tab_does_not_restart(page, f"{lang_prefix}/top_scorers #hint-btn-1")
+                self._assert_forward_tab_does_not_restart(
+                    page, f"{lang_prefix}/top_scorers #hint-btn-1"
+                )
             finally:
                 ctx.close()
 
@@ -181,7 +184,9 @@ class TestHintFocusPreservation(unittest.TestCase):
                 info2 = self._active_info(page)
                 self._assert_not_body(info2, f"{lang_prefix}/top_transfers #reveal-btn-0 confirm")
                 self.assertEqual(info2["id"], "hint-btn-1")
-                self._assert_forward_tab_does_not_restart(page, f"{lang_prefix}/top_transfers #hint-btn-1")
+                self._assert_forward_tab_does_not_restart(
+                    page, f"{lang_prefix}/top_transfers #hint-btn-1"
+                )
             finally:
                 ctx.close()
 
@@ -236,14 +241,18 @@ class TestHintFocusPreservation(unittest.TestCase):
             ctx, page = self._open_page(f"{lang_prefix}/linem_up.html")
             try:
                 count_before = page.locator(".slot-hint-btn").count()
-                self.assertGreaterEqual(count_before, 2, "Expected at least 2 .slot-hint-btn controls")
+                self.assertGreaterEqual(
+                    count_before, 2, "Expected at least 2 .slot-hint-btn controls"
+                )
 
                 # Activate first slot hint button with Enter -> focuses next .slot-hint-btn
                 self._activate_key(page, page.locator(".slot-hint-btn").first, "Enter")
                 info = self._active_info(page)
                 self._assert_not_body(info, f"{lang_prefix}/linem_up .slot-hint-btn #1")
                 self.assertIn("slot-hint-btn", info["cls"])
-                self._assert_forward_tab_does_not_restart(page, f"{lang_prefix}/linem_up .slot-hint-btn")
+                self._assert_forward_tab_does_not_restart(
+                    page, f"{lang_prefix}/linem_up .slot-hint-btn"
+                )
             finally:
                 ctx.close()
 
@@ -256,7 +265,9 @@ class TestHintFocusPreservation(unittest.TestCase):
                 info = self._active_info(page)
                 self._assert_not_body(info, f"{lang_prefix}/teammates #hint-btn")
                 self.assertEqual(info["id"], "hint-panel")
-                self._assert_forward_tab_does_not_restart(page, f"{lang_prefix}/teammates #hint-panel")
+                self._assert_forward_tab_does_not_restart(
+                    page, f"{lang_prefix}/teammates #hint-panel"
+                )
             finally:
                 ctx.close()
 
@@ -266,7 +277,9 @@ class TestHintFocusPreservation(unittest.TestCase):
             try:
                 btns = page.locator("#tables-container button")
                 count_before = btns.count()
-                self.assertGreaterEqual(count_before, 2, "Expected at least 2 slot hint buttons in Anyone But")
+                self.assertGreaterEqual(
+                    count_before, 2, "Expected at least 2 slot hint buttons in Anyone But"
+                )
 
                 # Activate first slot hint button with Enter -> focuses next button in #tables-container
                 self._activate_key(page, btns.first, "Enter")
@@ -278,7 +291,9 @@ class TestHintFocusPreservation(unittest.TestCase):
                     return Boolean(c && c.contains(document.activeElement));
                 }""")
                 self.assertTrue(in_tables, f"Focus should remain in #tables-container: {info}")
-                self._assert_forward_tab_does_not_restart(page, f"{lang_prefix}/anyone_but slot hint")
+                self._assert_forward_tab_does_not_restart(
+                    page, f"{lang_prefix}/anyone_but slot hint"
+                )
             finally:
                 ctx.close()
 

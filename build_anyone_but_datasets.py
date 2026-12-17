@@ -58,36 +58,36 @@ from scripts.nationality_utils import (
 
 # ── Tuning constants ─────────────────────────────────────────────────────
 
-SEED              = 42
-TARGET_PUZZLES    = 360
-MIN_ANSWERS       = 3       # per column
-MAX_ANSWERS       = 25      # per column (matches tests/test_anyone_but_dataset.py)
-MIN_TOTAL_UNIQUE  = 8       # across all 3 columns
-MAX_TOTAL_UNIQUE  = 50
-MIN_EXCLUDED_VAL  = 30_000_000   # excluded player peak value floor
-MIN_MAJOR_CLUBS   = 2            # excluded player must have ≥2 major clubs
+SEED = 42
+TARGET_PUZZLES = 360
+MIN_ANSWERS = 3  # per column
+MAX_ANSWERS = 25  # per column (matches tests/test_anyone_but_dataset.py)
+MIN_TOTAL_UNIQUE = 8  # across all 3 columns
+MAX_TOTAL_UNIQUE = 50
+MIN_EXCLUDED_VAL = 30_000_000  # excluded player peak value floor
+MIN_MAJOR_CLUBS = 2  # excluded player must have ≥2 major clubs
 
-VALUE_THRESHOLDS  = [30_000_000, 50_000_000, 80_000_000, 100_000_000]
-GOAL_THRESHOLDS   = [30, 50, 75, 100, 150, 200, 250, 300]
+VALUE_THRESHOLDS = [30_000_000, 50_000_000, 80_000_000, 100_000_000]
+GOAL_THRESHOLDS = [30, 50, 75, 100, 150, 200, 250, 300]
 
-_INVISIBLE_MARKS_RE = re.compile(r'[\u200b-\u200f\u202a-\u202e\ufeff]')
+_INVISIBLE_MARKS_RE = re.compile(r"[\u200b-\u200f\u202a-\u202e\ufeff]")
 
 
 def _clean_display_name(name):
     """Strips invisible Unicode control/directionality marks from display names."""
     if not name or not isinstance(name, str):
-        return ''
-    return _INVISIBLE_MARKS_RE.sub('', name).strip()
+        return ""
+    return _INVISIBLE_MARKS_RE.sub("", name).strip()
 
 
 # ── Nationality demonyms (delegated to shared data/nationality_taxonomy.json) ──
 # Verified career goal counts for historical legends predating Kaggle/Salimt coverage
 HISTORICAL_LEGEND_GOALS = {
-    'Alan Shearer': {'goals': 409, 'nationality': 'England'},
-    'Gary Lineker': {'goals': 330, 'nationality': 'England'},
-    'Henrik Larsson': {'goals': 471, 'nationality': 'Sweden'},
-    'Michel Platini': {'goals': 353, 'nationality': 'France'},
-    'Sergej Barbarez': {'goals': 148, 'nationality': 'Bosnia and Herzegovina'},
+    "Alan Shearer": {"goals": 409, "nationality": "England"},
+    "Gary Lineker": {"goals": 330, "nationality": "England"},
+    "Henrik Larsson": {"goals": 471, "nationality": "Sweden"},
+    "Michel Platini": {"goals": 353, "nationality": "France"},
+    "Sergej Barbarez": {"goals": 148, "nationality": "Bosnia and Herzegovina"},
 }
 
 
@@ -95,34 +95,86 @@ HISTORICAL_LEGEND_GOALS = {
 
 RAW_MAJOR_CLUBS = {
     # England
-    'Arsenal', 'Aston Villa', 'Chelsea', 'Everton', 'Leeds United',
-    'Leicester City', 'Liverpool', 'Manchester City', 'Manchester United',
-    'Newcastle United', 'Southampton', 'Tottenham Hotspur', 'West Ham United',
+    "Arsenal",
+    "Aston Villa",
+    "Chelsea",
+    "Everton",
+    "Leeds United",
+    "Leicester City",
+    "Liverpool",
+    "Manchester City",
+    "Manchester United",
+    "Newcastle United",
+    "Southampton",
+    "Tottenham Hotspur",
+    "West Ham United",
     # Spain
-    'Atletico Madrid', 'Barcelona', 'Real Betis', 'Real Madrid',
-    'Real Sociedad', 'Sevilla', 'Valencia', 'Villarreal', 'Athletic Bilbao',
+    "Atletico Madrid",
+    "Barcelona",
+    "Real Betis",
+    "Real Madrid",
+    "Real Sociedad",
+    "Sevilla",
+    "Valencia",
+    "Villarreal",
+    "Athletic Bilbao",
     # Germany
-    'Bayer Leverkusen', 'Bayern Munich', 'Borussia Dortmund',
-    'RB Leipzig', 'Schalke', 'VfL Wolfsburg', 'Eintracht Frankfurt',
+    "Bayer Leverkusen",
+    "Bayern Munich",
+    "Borussia Dortmund",
+    "RB Leipzig",
+    "Schalke",
+    "VfL Wolfsburg",
+    "Eintracht Frankfurt",
     # Italy
-    'AC Milan', 'Fiorentina', 'Roma', 'Atalanta',
-    'Inter', 'Juventus', 'Lazio', 'Napoli',
+    "AC Milan",
+    "Fiorentina",
+    "Roma",
+    "Atalanta",
+    "Inter",
+    "Juventus",
+    "Lazio",
+    "Napoli",
     # France
-    'Monaco', 'Lille', 'Lyon', 'Marseille',
-    'Paris Saint-Germain',
+    "Monaco",
+    "Lille",
+    "Lyon",
+    "Marseille",
+    "Paris Saint-Germain",
     # Portugal / Netherlands / Belgium
-    'Ajax', 'Anderlecht', 'Benfica', 'Club Brugge', 'Porto',
-    'Feyenoord', 'PSV Eindhoven', 'Sporting CP',
+    "Ajax",
+    "Anderlecht",
+    "Benfica",
+    "Club Brugge",
+    "Porto",
+    "Feyenoord",
+    "PSV Eindhoven",
+    "Sporting CP",
     # Other Europe
-    'Besiktas', 'Celtic', 'Dynamo Kyiv', 'Fenerbahce', 'Galatasaray',
-    'Rangers', 'Red Bull Salzburg', 'Shakhtar Donetsk',
-    'Zenit St. Petersburg',
+    "Besiktas",
+    "Celtic",
+    "Dynamo Kyiv",
+    "Fenerbahce",
+    "Galatasaray",
+    "Rangers",
+    "Red Bull Salzburg",
+    "Shakhtar Donetsk",
+    "Zenit St. Petersburg",
     # South America
-    'Boca Juniors', 'Corinthians', 'Flamengo', 'Gremio',
-    'Internacional', 'Palmeiras', 'River Plate', 'Santos FC',
-    'Sao Paulo FC',
+    "Boca Juniors",
+    "Corinthians",
+    "Flamengo",
+    "Gremio",
+    "Internacional",
+    "Palmeiras",
+    "River Plate",
+    "Santos FC",
+    "Sao Paulo FC",
     # Rest of world
-    'Al-Hilal', 'Al-Nassr', 'Inter Miami', 'LA Galaxy',
+    "Al-Hilal",
+    "Al-Nassr",
+    "Inter Miami",
+    "LA Galaxy",
 }
 
 MAJOR_CLUBS = {clean_club_name(c) or c for c in RAW_MAJOR_CLUBS}
@@ -130,12 +182,14 @@ MAJOR_CLUBS = {clean_club_name(c) or c for c in RAW_MAJOR_CLUBS}
 
 # ── Data loading ─────────────────────────────────────────────────────────
 
+
 def load_career_database():
     """Load unified career database (.player_career_db.pkl)."""
-    cache_path = os.path.join(ROOT_DIR, '.player_career_db.pkl')
+    cache_path = os.path.join(ROOT_DIR, ".player_career_db.pkl")
     if os.path.exists(cache_path):
         import pickle
-        with open(cache_path, 'rb') as f:
+
+        with open(cache_path, "rb") as f:
             data = pickle.load(f)
             print(f"Loaded career database from {cache_path}")
             return data
@@ -155,38 +209,38 @@ def build_whitelist_lookups(data):
     by_norm_name_nat = {}
 
     for p in data:
-        raw_name = p.get('Name')
+        raw_name = p.get("Name")
         name = _clean_display_name(raw_name)
         if not name:
             continue
-        mv = float(p.get('MarketValue', 0) or 0)
-        nat = normalize_nationality(p.get('Nationality', ''))
-        pid = normalize_entity_id(p.get('player_id'))
+        mv = float(p.get("MarketValue", 0) or 0)
+        nat = normalize_nationality(p.get("Nationality", ""))
+        pid = normalize_entity_id(p.get("player_id"))
         rec = {
-            'name': name,
-            'nationality': nat,
-            'position': p.get('Position', ''),
-            'market_value': mv,
-            'player_id': pid,
+            "name": name,
+            "nationality": nat,
+            "position": p.get("Position", ""),
+            "market_value": mv,
+            "player_id": pid,
         }
 
         if pid is not None:
             pid_key = str(pid)
-            if pid_key not in by_id or mv > by_id[pid_key].get('market_value', 0.0):
+            if pid_key not in by_id or mv > by_id[pid_key].get("market_value", 0.0):
                 by_id[pid_key] = rec
 
-        if name not in players or mv > players[name].get('market_value', 0.0):
+        if name not in players or mv > players[name].get("market_value", 0.0):
             players[name] = rec
 
         if nat:
-            aliases = [name] + list(p.get('Aliases') or p.get('aliases') or [])
+            aliases = [name] + list(p.get("Aliases") or p.get("aliases") or [])
             for alias in aliases:
                 norm_name = normalize_search_text(alias)
                 if not norm_name:
                     continue
                 key = (norm_name, nat)
                 existing = by_norm_name_nat.get(key)
-                if existing is None or mv > existing.get('market_value', 0.0):
+                if existing is None or mv > existing.get("market_value", 0.0):
                     by_norm_name_nat[key] = rec
 
     return players, by_id, by_norm_name_nat
@@ -195,8 +249,8 @@ def build_whitelist_lookups(data):
 def load_player_whitelist_with_lookups(whitelist_file=None):
     """Load all_players.json and return (players_by_name, by_id, by_norm_name_nat)."""
     if whitelist_file is None:
-        whitelist_file = os.path.join(ROOT_DIR, 'all_players.json')
-    with open(whitelist_file, 'r', encoding='utf-8') as f:
+        whitelist_file = os.path.join(ROOT_DIR, "all_players.json")
+    with open(whitelist_file, "r", encoding="utf-8") as f:
         raw_data = json.load(f)
     data = filter_and_canonicalize_players(raw_data, load_aliases_config())
     players, by_id, by_norm_name_nat = build_whitelist_lookups(data)
@@ -212,23 +266,23 @@ def load_player_whitelist(whitelist_file=None):
 
 def load_dc_market_values(whitelist):
     """Augment with Transfermarkt peak values from Davidcariboo for value criteria."""
-    dc_dir = os.path.expanduser('~/.cache/kagglehub/datasets/davidcariboo/player-scores/versions')
+    dc_dir = os.path.expanduser("~/.cache/kagglehub/datasets/davidcariboo/player-scores/versions")
     if os.path.exists(dc_dir):
         versions = sorted([v for v in os.listdir(dc_dir) if v.isdigit()], key=int)
-        dc_path = os.path.join(dc_dir, versions[-1]) if versions else os.path.join(dc_dir, '679')
+        dc_path = os.path.join(dc_dir, versions[-1]) if versions else os.path.join(dc_dir, "679")
     else:
-        dc_path = os.path.join(dc_dir, '679')
+        dc_path = os.path.join(dc_dir, "679")
 
-    p_file = os.path.join(dc_path, 'players.csv')
+    p_file = os.path.join(dc_path, "players.csv")
     if pd is None or not os.path.exists(p_file):
         return {}
 
-    df = pd.read_csv(p_file, usecols=['name', 'highest_market_value_in_eur'], low_memory=False)
+    df = pd.read_csv(p_file, usecols=["name", "highest_market_value_in_eur"], low_memory=False)
     dc_mv = {}
     for r in df.itertuples(index=False):
         if pd.isna(r.name) or pd.isna(r.highest_market_value_in_eur):
             continue
-        clean_name = re.sub(r'\s*\(\d+\)$', '', str(r.name)).strip()
+        clean_name = re.sub(r"\s*\(\d+\)$", "", str(r.name)).strip()
         val = float(r.highest_market_value_in_eur)
         if clean_name in whitelist:
             dc_mv[clean_name] = max(dc_mv.get(clean_name, 0.0), val)
@@ -240,35 +294,39 @@ def _resolve_whitelisted_player(pid, raw_name, raw_nat, whitelist, by_id, by_nor
     Resolve a player record to a whitelisted (player_id_key, canonical_name, canon_nat)
     strictly preserving player_id and nationality alignment (never crossing homonyms).
     """
-    canon_nat = normalize_nationality(raw_nat) if raw_nat else ''
+    canon_nat = normalize_nationality(raw_nat) if raw_nat else ""
     norm_pid = normalize_entity_id(pid)
 
     if norm_pid is not None and by_id:
         rec = by_id.get(str(norm_pid))
         if rec:
-            rec_nat = rec.get('nationality', '')
+            rec_nat = rec.get("nationality", "")
             if not canon_nat or not rec_nat or rec_nat == canon_nat:
-                return str(norm_pid), rec['name'], (rec_nat or canon_nat)
+                return str(norm_pid), rec["name"], (rec_nat or canon_nat)
             # If the ID exists in all_players.json with an authoritative nationality, trust its ID metadata
-            return str(norm_pid), rec['name'], rec_nat
+            return str(norm_pid), rec["name"], rec_nat
 
-    clean_name = _clean_display_name(re.sub(r'\s*\(\d+\)$', '', str(raw_name or '')))
+    clean_name = _clean_display_name(re.sub(r"\s*\(\d+\)$", "", str(raw_name or "")))
     norm_name = normalize_search_text(clean_name)
     if norm_name and canon_nat and by_norm_name_nat:
         rec = by_norm_name_nat.get((norm_name, canon_nat))
         if rec:
-            rec_pid = rec.get('player_id')
+            rec_pid = rec.get("player_id")
             pid_key = str(rec_pid) if rec_pid is not None else f"name:{norm_name}:{canon_nat}"
-            return pid_key, rec['name'], rec['nationality']
+            return pid_key, rec["name"], rec["nationality"]
 
     if clean_name in whitelist:
         rec = whitelist[clean_name]
-        rec_nat = rec.get('nationality', '')
+        rec_nat = rec.get("nationality", "")
         if canon_nat and rec_nat and rec_nat != canon_nat:
             return None
-        rec_pid = rec.get('player_id')
-        pid_key = str(rec_pid) if rec_pid is not None else (str(norm_pid) if norm_pid is not None else f"name:{norm_name}:{rec_nat}")
-        return pid_key, rec['name'], (rec_nat or canon_nat)
+        rec_pid = rec.get("player_id")
+        pid_key = (
+            str(rec_pid)
+            if rec_pid is not None
+            else (str(norm_pid) if norm_pid is not None else f"name:{norm_name}:{rec_nat}")
+        )
+        return pid_key, rec["name"], (rec_nat or canon_nat)
 
     return None
 
@@ -281,14 +339,14 @@ def _record_id_goals(id_goals, pid_key, name, nat, goals):
     existing = id_goals.get(pid_key)
     if existing is None:
         id_goals[pid_key] = {
-            'player_id': pid_key,
-            'name': name,
-            'nationality': nat,
-            'goals': g,
+            "player_id": pid_key,
+            "name": name,
+            "nationality": nat,
+            "goals": g,
         }
-    elif existing['nationality'] == nat:
-        if g > existing['goals']:
-            existing['goals'] = g
+    elif existing["nationality"] == nat:
+        if g > existing["goals"]:
+            existing["goals"] = g
 
 
 def load_career_goals(whitelist, by_id=None, by_norm_name_nat=None):
@@ -301,8 +359,8 @@ def load_career_goals(whitelist, by_id=None, by_norm_name_nat=None):
         by_id = {}
         by_norm_name_nat = {}
         for name, rec in whitelist.items():
-            pid = normalize_entity_id(rec.get('player_id'))
-            nat = normalize_nationality(rec.get('nationality', ''))
+            pid = normalize_entity_id(rec.get("player_id"))
+            nat = normalize_nationality(rec.get("nationality", ""))
             if pid is not None:
                 by_id[str(pid)] = rec
             norm_name = normalize_search_text(name)
@@ -312,96 +370,108 @@ def load_career_goals(whitelist, by_id=None, by_norm_name_nat=None):
     id_goals = {}
 
     # 1. Davidcariboo appearances (keyed by player_id + country_of_citizenship)
-    dc_dir = os.path.expanduser('~/.cache/kagglehub/datasets/davidcariboo/player-scores/versions')
+    dc_dir = os.path.expanduser("~/.cache/kagglehub/datasets/davidcariboo/player-scores/versions")
     if pd is not None and os.path.exists(dc_dir):
         versions = sorted([v for v in os.listdir(dc_dir) if v.isdigit()], key=int)
-        dc_path = os.path.join(dc_dir, versions[-1]) if versions else os.path.join(dc_dir, '679')
-        p_file = os.path.join(dc_path, 'players.csv')
-        app_file = os.path.join(dc_path, 'appearances.csv')
+        dc_path = os.path.join(dc_dir, versions[-1]) if versions else os.path.join(dc_dir, "679")
+        p_file = os.path.join(dc_path, "players.csv")
+        app_file = os.path.join(dc_path, "appearances.csv")
         if os.path.exists(p_file) and os.path.exists(app_file):
             df_p = pd.read_csv(
                 p_file,
-                usecols=lambda c: c in {'player_id', 'name', 'country_of_citizenship'},
+                usecols=lambda c: c in {"player_id", "name", "country_of_citizenship"},
                 low_memory=False,
             )
             dc_meta = {}
             for r in df_p.itertuples(index=False):
-                pid = normalize_entity_id(getattr(r, 'player_id', None))
+                pid = normalize_entity_id(getattr(r, "player_id", None))
                 if pid is None:
                     continue
-                raw_name = getattr(r, 'name', '')
-                raw_nat = getattr(r, 'country_of_citizenship', '')
+                raw_name = getattr(r, "name", "")
+                raw_nat = getattr(r, "country_of_citizenship", "")
                 if pd.isna(raw_name):
-                    raw_name = ''
+                    raw_name = ""
                 if pd.isna(raw_nat):
-                    raw_nat = ''
+                    raw_nat = ""
                 dc_meta[pid] = (str(raw_name), str(raw_nat))
 
-            df_app = pd.read_csv(app_file, usecols=['player_id', 'goals'], low_memory=False)
-            dc_sum = df_app.groupby('player_id')['goals'].sum().to_dict()
+            df_app = pd.read_csv(app_file, usecols=["player_id", "goals"], low_memory=False)
+            dc_sum = df_app.groupby("player_id")["goals"].sum().to_dict()
             for raw_pid, g in dc_sum.items():
                 pid = normalize_entity_id(raw_pid)
                 if pid is None or pid not in dc_meta:
                     continue
                 raw_name, raw_nat = dc_meta[pid]
-                resolved = _resolve_whitelisted_player(pid, raw_name, raw_nat, whitelist, by_id, by_norm_name_nat)
+                resolved = _resolve_whitelisted_player(
+                    pid, raw_name, raw_nat, whitelist, by_id, by_norm_name_nat
+                )
                 if resolved:
                     pid_key, canon_name, canon_nat = resolved
                     _record_id_goals(id_goals, pid_key, canon_name, canon_nat, int(g))
 
     # 2. Salimt performances (keyed by player_id + citizenship)
-    salimt_dir = os.path.expanduser('~/.cache/kagglehub/datasets/xfkzujqjvx97n/football-datasets/versions')
+    salimt_dir = os.path.expanduser(
+        "~/.cache/kagglehub/datasets/xfkzujqjvx97n/football-datasets/versions"
+    )
     if pd is not None and os.path.exists(salimt_dir):
         versions = sorted([v for v in os.listdir(salimt_dir) if v.isdigit()], key=int)
-        salimt_path = os.path.join(salimt_dir, versions[-1]) if versions else os.path.join(salimt_dir, '2')
-        prof_file = os.path.join(salimt_path, 'player_profiles', 'player_profiles.csv')
-        perf_file = os.path.join(salimt_path, 'player_performances', 'player_performances.csv')
+        salimt_path = (
+            os.path.join(salimt_dir, versions[-1]) if versions else os.path.join(salimt_dir, "2")
+        )
+        prof_file = os.path.join(salimt_path, "player_profiles", "player_profiles.csv")
+        perf_file = os.path.join(salimt_path, "player_performances", "player_performances.csv")
         if os.path.exists(prof_file) and os.path.exists(perf_file):
             df_prof = pd.read_csv(
                 prof_file,
-                usecols=lambda c: c in {'player_id', 'player_name', 'citizenship', 'country_of_citizenship'},
+                usecols=lambda c: (
+                    c in {"player_id", "player_name", "citizenship", "country_of_citizenship"}
+                ),
                 low_memory=False,
             )
             s_meta = {}
             for r in df_prof.itertuples(index=False):
-                pid = normalize_entity_id(getattr(r, 'player_id', None))
+                pid = normalize_entity_id(getattr(r, "player_id", None))
                 if pid is None:
                     continue
-                raw_name = getattr(r, 'player_name', '')
-                raw_nat = getattr(r, 'citizenship', getattr(r, 'country_of_citizenship', ''))
+                raw_name = getattr(r, "player_name", "")
+                raw_nat = getattr(r, "citizenship", getattr(r, "country_of_citizenship", ""))
                 if pd.isna(raw_name):
-                    raw_name = ''
+                    raw_name = ""
                 if pd.isna(raw_nat):
-                    raw_nat = ''
+                    raw_nat = ""
                 s_meta[pid] = (str(raw_name), str(raw_nat))
 
-            df_perf = pd.read_csv(perf_file, usecols=['player_id', 'goals'], low_memory=False)
-            s_sum = df_perf.groupby('player_id')['goals'].sum().to_dict()
+            df_perf = pd.read_csv(perf_file, usecols=["player_id", "goals"], low_memory=False)
+            s_sum = df_perf.groupby("player_id")["goals"].sum().to_dict()
             for raw_pid, g in s_sum.items():
                 pid = normalize_entity_id(raw_pid)
                 if pid is None or pid not in s_meta:
                     continue
                 raw_name, raw_nat = s_meta[pid]
-                resolved = _resolve_whitelisted_player(pid, raw_name, raw_nat, whitelist, by_id, by_norm_name_nat)
+                resolved = _resolve_whitelisted_player(
+                    pid, raw_name, raw_nat, whitelist, by_id, by_norm_name_nat
+                )
                 if resolved:
                     pid_key, canon_name, canon_nat = resolved
                     _record_id_goals(id_goals, pid_key, canon_name, canon_nat, int(g))
 
     # 3. Local tracked career stats summary (keyed by canonical Transfermarkt player_id)
-    stats_summary_path = os.path.join(ROOT_DIR, 'data', 'player_career_stats_summary.json')
+    stats_summary_path = os.path.join(ROOT_DIR, "data", "player_career_stats_summary.json")
     if os.path.exists(stats_summary_path):
-        with open(stats_summary_path, 'r', encoding='utf-8') as f:
-            profiles = json.load(f).get('profiles', {})
+        with open(stats_summary_path, "r", encoding="utf-8") as f:
+            profiles = json.load(f).get("profiles", {})
         for pid_str, prof in profiles.items():
-            raw_pid = prof.get('player_id', pid_str)
-            raw_name = prof.get('name', '').strip()
-            raw_nat = prof.get('nationality', '')
-            club_g = int(prof.get('club', {}).get('goals', 0) or 0)
-            total_g = int(prof.get('overall', {}).get('total_goals', 0) or 0)
+            raw_pid = prof.get("player_id", pid_str)
+            raw_name = prof.get("name", "").strip()
+            raw_nat = prof.get("nationality", "")
+            club_g = int(prof.get("club", {}).get("goals", 0) or 0)
+            total_g = int(prof.get("overall", {}).get("total_goals", 0) or 0)
             g = max(club_g, total_g)
             if g <= 0:
                 continue
-            resolved = _resolve_whitelisted_player(raw_pid, raw_name, raw_nat, whitelist, by_id, by_norm_name_nat)
+            resolved = _resolve_whitelisted_player(
+                raw_pid, raw_name, raw_nat, whitelist, by_id, by_norm_name_nat
+            )
             if resolved:
                 pid_key, canon_name, canon_nat = resolved
                 _record_id_goals(id_goals, pid_key, canon_name, canon_nat, g)
@@ -409,12 +479,14 @@ def load_career_goals(whitelist, by_id=None, by_norm_name_nat=None):
     # 4. Verified historical legend goal counts
     for lname, meta in HISTORICAL_LEGEND_GOALS.items():
         if isinstance(meta, dict):
-            lg = int(meta.get('goals', 0) or 0)
-            lnat = meta.get('nationality', '')
+            lg = int(meta.get("goals", 0) or 0)
+            lnat = meta.get("nationality", "")
         else:
             lg = int(meta or 0)
-            lnat = whitelist.get(lname, {}).get('nationality', '')
-        resolved = _resolve_whitelisted_player(None, lname, lnat, whitelist, by_id, by_norm_name_nat)
+            lnat = whitelist.get(lname, {}).get("nationality", "")
+        resolved = _resolve_whitelisted_player(
+            None, lname, lnat, whitelist, by_id, by_norm_name_nat
+        )
         if resolved:
             pid_key, canon_name, canon_nat = resolved
             _record_id_goals(id_goals, pid_key, canon_name, canon_nat, lg)
@@ -432,25 +504,26 @@ def get_player_goals_by_identity(name, nationality, player_goals, by_norm_name_n
     if isinstance(sample_val, (int, float)):
         return int(player_goals.get(name, 0) or 0)
 
-    canon_nat = normalize_nationality(nationality) if nationality else ''
+    canon_nat = normalize_nationality(nationality) if nationality else ""
     norm_name = normalize_search_text(name)
 
     if by_norm_name_nat and norm_name and canon_nat:
         rec = by_norm_name_nat.get((norm_name, canon_nat))
-        if rec and rec.get('player_id') is not None:
-            grec = player_goals.get(str(rec['player_id']))
-            if grec and grec.get('nationality') == canon_nat:
-                return int(grec.get('goals', 0) or 0)
+        if rec and rec.get("player_id") is not None:
+            grec = player_goals.get(str(rec["player_id"]))
+            if grec and grec.get("nationality") == canon_nat:
+                return int(grec.get("goals", 0) or 0)
 
     best = 0
     for grec in player_goals.values():
-        if normalize_search_text(grec.get('name', '')) == norm_name:
-            if not canon_nat or grec.get('nationality') == canon_nat:
-                best = max(best, int(grec.get('goals', 0) or 0))
+        if normalize_search_text(grec.get("name", "")) == norm_name:
+            if not canon_nat or grec.get("nationality") == canon_nat:
+                best = max(best, int(grec.get("goals", 0) or 0))
     return best
 
 
 # ── Fast Inverted Indexes ────────────────────────────────────────────────
+
 
 class PlayerIndex:
     def __init__(
@@ -477,12 +550,12 @@ class PlayerIndex:
 
         if not self.by_id:
             for name, rec in players.items():
-                pid = normalize_entity_id(rec.get('player_id'))
+                pid = normalize_entity_id(rec.get("player_id"))
                 if pid is not None:
                     self.by_id[str(pid)] = rec
         if not self.by_norm_name_nat:
             for name, rec in players.items():
-                nat = normalize_nationality(rec.get('nationality', ''))
+                nat = normalize_nationality(rec.get("nationality", ""))
                 nk = normalize_search_text(name)
                 if nk and nat:
                     self.by_norm_name_nat[(nk, nat)] = rec
@@ -494,14 +567,14 @@ class PlayerIndex:
         self.club_entities = defaultdict(set)
         for club, eids in club_to_entities.items():
             for eid in eids:
-                pname = _clean_display_name(entity_name.get(eid, ''))
+                pname = _clean_display_name(entity_name.get(eid, ""))
                 if pname and (pname in self.eligible_answers or str(eid) in self.by_id):
                     self.club_entities[club].add(eid)
 
         # nationality -> set of player names (canonicalized)
         self.nat_players = defaultdict(set)
         for name, m in players.items():
-            nat = normalize_nationality(m.get('nationality', ''))
+            nat = normalize_nationality(m.get("nationality", ""))
             if nat:
                 self.nat_players[nat].add(name)
 
@@ -510,7 +583,8 @@ class PlayerIndex:
         for club, eids in self.club_entities.items():
             for t in VALUE_THRESHOLDS:
                 self.club_thresh_players[(club, t)] = {
-                    _clean_display_name(entity_name[eid]) for eid in eids
+                    _clean_display_name(entity_name[eid])
+                    for eid in eids
                     if _clean_display_name(entity_name[eid]) in self.eligible_answers
                     and self.get_player_peak_value(_clean_display_name(entity_name[eid])) >= t
                 }
@@ -521,9 +595,9 @@ class PlayerIndex:
         sample_val = next(iter(player_goals.values()), None) if player_goals else None
         if isinstance(sample_val, dict):
             for rec in player_goals.values():
-                nat = normalize_nationality(rec.get('nationality', ''))
-                name = _clean_display_name(rec.get('name', ''))
-                goals = int(rec.get('goals', 0) or 0)
+                nat = normalize_nationality(rec.get("nationality", ""))
+                name = _clean_display_name(rec.get("name", ""))
+                goals = int(rec.get("goals", 0) or 0)
                 if not nat or not name or goals <= 0:
                     continue
                 self._id_goals_by_nat[nat].append((name, goals))
@@ -542,7 +616,7 @@ class PlayerIndex:
 
     def get_player_peak_value(self, name):
         """Returns player's peak market value in EUR."""
-        return max(self.dc_mv.get(name, 0.0), self.players.get(name, {}).get('market_value', 0.0))
+        return max(self.dc_mv.get(name, 0.0), self.players.get(name, {}).get("market_value", 0.0))
 
     def crit_nat_club(self, nat, club, xname):
         canon_nat = normalize_nationality(nat)
@@ -551,15 +625,17 @@ class PlayerIndex:
         eids = self.club_entities.get(club, set())
         raw_ans = []
         for e in eids:
-            ename = _clean_display_name(self.entity_name.get(e, ''))
+            ename = _clean_display_name(self.entity_name.get(e, ""))
             if not ename or normalize_player_name(ename) == xnorm:
                 continue
             # Prefer exact entity_id / player_id nationality over raw name lookup
             rec = self.by_id.get(str(e))
             if rec is None:
-                rec = self.players.get(ename) or self.by_norm_name_nat.get((normalize_search_text(ename), canon_nat))
-            if rec and normalize_nationality(rec.get('nationality', '')) == canon_nat:
-                raw_ans.append(_clean_display_name(rec['name']))
+                rec = self.players.get(ename) or self.by_norm_name_nat.get(
+                    (normalize_search_text(ename), canon_nat)
+                )
+            if rec and normalize_nationality(rec.get("nationality", "")) == canon_nat:
+                raw_ans.append(_clean_display_name(rec["name"]))
         return label, set(dedupe_canonical_names(raw_ans))
 
     def crit_club_club(self, ca, cb, xname):
@@ -567,7 +643,8 @@ class PlayerIndex:
         xnorm = normalize_player_name(xname)
         both_eids = self.club_entities.get(ca, set()) & self.club_entities.get(cb, set())
         raw_ans = [
-            _clean_display_name(self.entity_name[e]) for e in both_eids
+            _clean_display_name(self.entity_name[e])
+            for e in both_eids
             if normalize_player_name(self.entity_name[e]) != xnorm
         ]
         return label, set(dedupe_canonical_names(raw_ans))
@@ -576,7 +653,8 @@ class PlayerIndex:
         label = f"Played for {club} (peak market value ≥ €{thresh // 1_000_000}M)"
         xnorm = normalize_player_name(xname)
         raw_ans = [
-            name for name in self.club_thresh_players.get((club, thresh), set())
+            name
+            for name in self.club_thresh_players.get((club, thresh), set())
             if normalize_player_name(name) != xnorm
         ]
         return label, set(dedupe_canonical_names(raw_ans))
@@ -588,37 +666,37 @@ class PlayerIndex:
         if (canon_nat, thresh) in self.nat_goals_players:
             candidates = self.nat_goals_players[(canon_nat, thresh)]
         else:
-            candidates = {name for name, g in self._id_goals_by_nat.get(canon_nat, []) if g >= thresh}
-        raw_ans = [
-            name for name in candidates
-            if normalize_player_name(name) != xnorm
-        ]
+            candidates = {
+                name for name, g in self._id_goals_by_nat.get(canon_nat, []) if g >= thresh
+            }
+        raw_ans = [name for name in candidates if normalize_player_name(name) != xnorm]
         return label, set(dedupe_canonical_names(raw_ans))
 
 
 # ── Puzzle generation ────────────────────────────────────────────────────
 
+
 def _all_criteria(pname, players, pc, pg, index):
     """Generate every valid criterion (MIN_ANSWERS–MAX_ANSWERS) for an excluded player."""
-    m      = players[pname]
-    clubs  = pc.get(pname, set())
-    nat    = m.get('nationality', '')
+    m = players[pname]
+    clubs = pc.get(pname, set())
+    nat = m.get("nationality", "")
     majors = sorted(clubs & MAJOR_CLUBS)
-    out    = []
+    out = []
 
     # 1. nat_club
     if nat:
         for club in majors:
             lbl, ans = index.crit_nat_club(nat, club, pname)
             if MIN_ANSWERS <= len(ans) <= MAX_ANSWERS:
-                out.append(('nat_club', lbl, ans))
+                out.append(("nat_club", lbl, ans))
 
     # 2. club_club
     for i, ca in enumerate(majors):
-        for cb in majors[i + 1:]:
+        for cb in majors[i + 1 :]:
             lbl, ans = index.crit_club_club(ca, cb, pname)
             if MIN_ANSWERS <= len(ans) <= MAX_ANSWERS:
-                out.append(('club_club', lbl, ans))
+                out.append(("club_club", lbl, ans))
 
     # 3. club_value
     for club in majors:
@@ -626,7 +704,7 @@ def _all_criteria(pname, players, pc, pg, index):
             if index.get_player_peak_value(pname) >= t:
                 lbl, ans = index.crit_club_value(club, t, pname)
                 if MIN_ANSWERS <= len(ans) <= MAX_ANSWERS:
-                    out.append(('club_value', lbl, ans))
+                    out.append(("club_value", lbl, ans))
 
     # 4. nat_goals
     if nat:
@@ -635,7 +713,7 @@ def _all_criteria(pname, players, pc, pg, index):
             if excl_goals >= t:
                 lbl, ans = index.crit_nat_goals(nat, t, pname)
                 if MIN_ANSWERS <= len(ans) <= MAX_ANSWERS:
-                    out.append(('nat_goals', lbl, ans))
+                    out.append(("nat_goals", lbl, ans))
 
     return out
 
@@ -660,7 +738,7 @@ def _score_combo(c1, c2, c3):
     types = len({t1, t2, t3})
     score = types * 5
     sizes = sorted([len(a1), len(a2), len(a3)])
-    score -= (sizes[2] - sizes[0])
+    score -= sizes[2] - sizes[0]
     xovers = sum(1 for p in union if sum(p in s for s in [a1, a2, a3]) >= 2)
     score += min(xovers, 4) * 2
     score += total
@@ -690,30 +768,31 @@ def best_puzzle_for(pname, players, pc, pg, index):
 
 # ── Tiered scheduling ────────────────────────────────────────────────────
 
+
 def schedule(puzzles, rng):
     """Assign game_day 1–180 with weekly tier rotation."""
-    t1 = [p for p in puzzles if p['val'] >= 90_000_000]
-    t2 = [p for p in puzzles if 50_000_000 <= p['val'] < 90_000_000]
-    t3 = [p for p in puzzles if p['val'] < 50_000_000]
+    t1 = [p for p in puzzles if p["val"] >= 90_000_000]
+    t2 = [p for p in puzzles if 50_000_000 <= p["val"] < 90_000_000]
+    t3 = [p for p in puzzles if p["val"] < 50_000_000]
     for tier in (t1, t2, t3):
         rng.shuffle(tier)
     print(f"  Tiers: T1(≥90M)={len(t1)}  T2(50-89M)={len(t2)}  T3(<50M)={len(t3)}")
 
-    pattern = ['t1', 't2', 't3', 't2', 't1', 't3', 't2']
-    iters   = {'t1': iter(t1), 't2': iter(t2), 't3': iter(t3)}
+    pattern = ["t1", "t2", "t3", "t2", "t1", "t3", "t2"]
+    iters = {"t1": iter(t1), "t2": iter(t2), "t3": iter(t3)}
 
     out = []
     for day in range(1, TARGET_PUZZLES + 1):
         slot = pattern[(day - 1) % len(pattern)]
         p = next(iters[slot], None)
         if p is None:
-            for fb in ('t2', 't3', 't1'):
+            for fb in ("t2", "t3", "t1"):
                 p = next(iters[fb], None)
                 if p:
                     break
         if p is None:
             break
-        p['game_day'] = day
+        p["game_day"] = day
         out.append(p)
     return out
 
@@ -721,42 +800,50 @@ def schedule(puzzles, rng):
 # ── CSV writer ───────────────────────────────────────────────────────────
 
 FIELDS = [
-    'game_day', 'excluded_player', 'excluded_player_id',
-    'table_number', 'total_tables', 'table_label',
-    'answers', 'answer_count',
+    "game_day",
+    "excluded_player",
+    "excluded_player_id",
+    "table_number",
+    "total_tables",
+    "table_label",
+    "answers",
+    "answer_count",
 ]
 
 
 def write_csv(puzzles, path):
-    with open(path, 'w', newline='', encoding='utf-8') as f:
+    with open(path, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=FIELDS)
         w.writeheader()
         for p in puzzles:
-            for idx, tbl in enumerate(p['tables'], 1):
-                w.writerow({
-                    'game_day':            p['game_day'],
-                    'excluded_player':     p['excluded_player'],
-                    'excluded_player_id':  p['excluded_player_id'],
-                    'table_number':        idx,
-                    'total_tables':        len(p['tables']),
-                    'table_label':         tbl['label'],
-                    'answers':             json.dumps(tbl['answers'], ensure_ascii=False),
-                    'answer_count':        len(tbl['answers']),
-                })
+            for idx, tbl in enumerate(p["tables"], 1):
+                w.writerow(
+                    {
+                        "game_day": p["game_day"],
+                        "excluded_player": p["excluded_player"],
+                        "excluded_player_id": p["excluded_player_id"],
+                        "table_number": idx,
+                        "total_tables": len(p["tables"]),
+                        "table_label": tbl["label"],
+                        "answers": json.dumps(tbl["answers"], ensure_ascii=False),
+                        "answer_count": len(tbl["answers"]),
+                    }
+                )
 
 
 # ── Holistic Enrichment Engine ───────────────────────────────────────────
 
+
 def _classify_label(lbl):
-    if re.match(r'^Played for BOTH (.+?) & (.+)$', lbl):
-        return 'club_club'
-    if re.match(r'^(.+?)\s+who played for\s+(.+)$', lbl):
-        return 'nat_club'
-    if re.match(r'^(.+?)\s+with\s+(\d+)\+\s*career goals$', lbl):
-        return 'nat_goals'
-    if 'peak market value' in lbl:
-        return 'club_value'
-    return 'other'
+    if re.match(r"^Played for BOTH (.+?) & (.+)$", lbl):
+        return "club_club"
+    if re.match(r"^(.+?)\s+who played for\s+(.+)$", lbl):
+        return "nat_club"
+    if re.match(r"^(.+?)\s+with\s+(\d+)\+\s*career goals$", lbl):
+        return "nat_goals"
+    if "peak market value" in lbl:
+        return "club_value"
+    return "other"
 
 
 def _pick_bounded_replacement(excluded, other_tables, players, p_clubs, index):
@@ -766,13 +853,13 @@ def _pick_bounded_replacement(excluded, other_tables, players, p_clubs, index):
     """
     if excluded not in players:
         return None
-    existing_labels = {t['label'] for t in other_tables}
-    existing_types = {_classify_label(t['label']) for t in other_tables}
-    other_sets = [set(t['answers']) for t in other_tables]
+    existing_labels = {t["label"] for t in other_tables}
+    existing_types = {_classify_label(t["label"]) for t in other_tables}
+    other_sets = [set(t["answers"]) for t in other_tables]
 
     m = players[excluded]
     clubs = p_clubs.get(excluded, set())
-    nat = m.get('nationality', '')
+    nat = m.get("nationality", "")
     majors = sorted(clubs & MAJOR_CLUBS)
 
     candidates = []
@@ -780,23 +867,23 @@ def _pick_bounded_replacement(excluded, other_tables, players, p_clubs, index):
         for club in majors:
             lbl, ans = index.crit_nat_club(nat, club, excluded)
             if MIN_ANSWERS <= len(ans) <= MAX_ANSWERS and lbl not in existing_labels:
-                candidates.append(('nat_club', lbl, ans))
+                candidates.append(("nat_club", lbl, ans))
 
     for i, ca in enumerate(majors):
-        for cb in majors[i + 1:]:
+        for cb in majors[i + 1 :]:
             lbl, ans = index.crit_club_club(ca, cb, excluded)
             if MIN_ANSWERS <= len(ans) <= MAX_ANSWERS and lbl not in existing_labels:
-                candidates.append(('club_club', lbl, ans))
+                candidates.append(("club_club", lbl, ans))
 
     for club in majors:
         for t in VALUE_THRESHOLDS:
             if index.get_player_peak_value(excluded) >= t:
                 lbl, ans = index.crit_club_value(club, t, excluded)
                 if MIN_ANSWERS <= len(ans) <= MAX_ANSWERS and lbl not in existing_labels:
-                    candidates.append(('club_value', lbl, ans))
+                    candidates.append(("club_value", lbl, ans))
 
     best = None
-    best_score = (-10_000, '')
+    best_score = (-10_000, "")
     for ctype, lbl, ans in candidates:
         union_all = set(ans)
         for s in other_sets:
@@ -855,14 +942,14 @@ def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
         by_norm_name_nat=by_norm_name_nat,
     )
 
-    with open(csv_path, 'r', encoding='utf-8') as f:
+    with open(csv_path, "r", encoding="utf-8") as f:
         rows = list(csv.DictReader(f))
 
     # Group rows by game_day while preserving exact order
     day_order = []
     by_day = defaultdict(list)
     for r in rows:
-        gday = r['game_day']
+        gday = r["game_day"]
         if gday not in by_day:
             day_order.append(gday)
         by_day[gday].append(r)
@@ -876,13 +963,13 @@ def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
         processed = []
 
         for r in day_rows:
-            lbl = r['table_label']
-            excluded = r['excluded_player']
-            cur_ans = set(json.loads(r['answers']))
+            lbl = r["table_label"]
+            excluded = r["excluded_player"]
+            cur_ans = set(json.loads(r["answers"]))
 
-            m_cc = re.match(r'^Played for BOTH (.+?) & (.+)$', lbl)
-            m_nc = re.match(r'^(.+?)\s+who played for\s+(.+)$', lbl)
-            m_ng = re.match(r'^(.+?)\s+with\s+(\d+)\+\s*career goals$', lbl)
+            m_cc = re.match(r"^Played for BOTH (.+?) & (.+)$", lbl)
+            m_nc = re.match(r"^(.+?)\s+who played for\s+(.+)$", lbl)
+            m_ng = re.match(r"^(.+?)\s+with\s+(\d+)\+\s*career goals$", lbl)
 
             if m_ng:
                 # Recompute nat_goals cleanly from ID-keyed index (never merge stale cur_ans)
@@ -905,9 +992,12 @@ def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
                         clean_a = _clean_display_name(a)
                         if clean_a in valid:
                             kept_cur.add(clean_a)
-                        elif clean_a in players and players[clean_a].get('nationality') == nat:
+                        elif clean_a in players and players[clean_a].get("nationality") == nat:
                             kept_cur.add(clean_a)
-                        elif clean_a not in players and (normalize_search_text(clean_a), nat) in by_norm_name_nat:
+                        elif (
+                            clean_a not in players
+                            and (normalize_search_text(clean_a), nat) in by_norm_name_nat
+                        ):
                             kept_cur.add(clean_a)
                     combined = valid | kept_cur
                 else:
@@ -921,56 +1011,74 @@ def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
                 combined = set(cur_ans)
 
             # Explicit legend additions for notable non-goal puzzles
-            if gday == '3':
-                if r['table_number'] == '1':
-                    combined.add('Jonas Rouhi')
-                elif r['table_number'] == '2':
-                    combined.update(['Gianluca Zambrotta', 'Thierry Henry', 'Lilian Thuram', 'Edgar Davids', 'Michael Laudrup'])
+            if gday == "3":
+                if r["table_number"] == "1":
+                    combined.add("Jonas Rouhi")
+                elif r["table_number"] == "2":
+                    combined.update(
+                        [
+                            "Gianluca Zambrotta",
+                            "Thierry Henry",
+                            "Lilian Thuram",
+                            "Edgar Davids",
+                            "Michael Laudrup",
+                        ]
+                    )
 
             # Strictly exclude the puzzle's featured star (by normalized name) and deduplicate variants
             excluded_norm = normalize_player_name(excluded)
             deduped = sorted(
-                name for name in dedupe_canonical_names(combined)
+                name
+                for name in dedupe_canonical_names(combined)
                 if normalize_player_name(name) != excluded_norm
             )
 
-            processed.append({
-                'row': r,
-                'orig_count': len(cur_ans),
-                'label': lbl,
-                'answers': deduped,
-            })
+            processed.append(
+                {
+                    "row": r,
+                    "orig_count": len(cur_ans),
+                    "label": lbl,
+                    "answers": deduped,
+                }
+            )
 
         # Natural bounding pass: keep every table within [MIN_ANSWERS, MAX_ANSWERS]
         for idx, item in enumerate(processed):
-            lbl = item['label']
-            answers = item['answers']
-            excluded = item['row']['excluded_player']
+            lbl = item["label"]
+            answers = item["answers"]
+            excluded = item["row"]["excluded_player"]
 
             if MIN_ANSWERS <= len(answers) <= MAX_ANSWERS:
                 continue
 
             other_tables = [p for j, p in enumerate(processed) if j != idx]
-            other_labels = {p['label'] for p in other_tables}
+            other_labels = {p["label"] for p in other_tables}
             replaced = False
 
-            m_ng = re.match(r'^(.+?)\s+with\s+(\d+)\+\s*career goals$', lbl)
+            m_ng = re.match(r"^(.+?)\s+with\s+(\d+)\+\s*career goals$", lbl)
             if m_ng and len(answers) > MAX_ANSWERS:
                 adj = m_ng.group(1).strip()
                 cur_n = int(m_ng.group(2))
                 nat = get_nation_from_demonym(adj)
                 if nat:
-                    excl_goals = get_player_goals_by_identity(excluded, nat, player_goals, by_norm_name_nat)
+                    excl_goals = get_player_goals_by_identity(
+                        excluded, nat, player_goals, by_norm_name_nat
+                    )
                     for next_t in GOAL_THRESHOLDS:
                         if next_t <= cur_n:
                             continue
                         if excl_goals < next_t:
                             break
                         new_lbl, new_ans = index.crit_nat_goals(nat, next_t, excluded)
-                        if MIN_ANSWERS <= len(new_ans) <= MAX_ANSWERS and new_lbl not in other_labels:
-                            print(f"  Day {gday} T{item['row']['table_number']} ({excluded}): raised '{lbl}' ({len(answers)}) -> '{new_lbl}' ({len(new_ans)})")
-                            item['label'] = new_lbl
-                            item['answers'] = sorted(new_ans)
+                        if (
+                            MIN_ANSWERS <= len(new_ans) <= MAX_ANSWERS
+                            and new_lbl not in other_labels
+                        ):
+                            print(
+                                f"  Day {gday} T{item['row']['table_number']} ({excluded}): raised '{lbl}' ({len(answers)}) -> '{new_lbl}' ({len(new_ans)})"
+                            )
+                            item["label"] = new_lbl
+                            item["answers"] = sorted(new_ans)
                             replaced = True
                             rebound_count += 1
                             break
@@ -979,28 +1087,34 @@ def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
                 sub = _pick_bounded_replacement(excluded, other_tables, players, p_clubs, index)
                 if sub is not None:
                     new_lbl, new_ans = sub
-                    print(f"  Day {gday} T{item['row']['table_number']} ({excluded}): substituted '{lbl}' ({len(answers)}) -> '{new_lbl}' ({len(new_ans)})")
-                    item['label'] = new_lbl
-                    item['answers'] = new_ans
+                    print(
+                        f"  Day {gday} T{item['row']['table_number']} ({excluded}): substituted '{lbl}' ({len(answers)}) -> '{new_lbl}' ({len(new_ans)})"
+                    )
+                    item["label"] = new_lbl
+                    item["answers"] = new_ans
                     rebound_count += 1
                 else:
-                    print(f"  WARNING: Day {gday} T{item['row']['table_number']} ({excluded}) '{lbl}' has {len(answers)} answers and no bounded replacement found")
+                    print(
+                        f"  WARNING: Day {gday} T{item['row']['table_number']} ({excluded}) '{lbl}' has {len(answers)} answers and no bounded replacement found"
+                    )
 
         for item in processed:
-            r = item['row']
-            sorted_ans = item['answers']
-            total_added += len(sorted_ans) - item['orig_count']
-            r['table_label'] = item['label']
-            r['answers'] = json.dumps(sorted_ans, ensure_ascii=False)
-            r['answer_count'] = str(len(sorted_ans))
+            r = item["row"]
+            sorted_ans = item["answers"]
+            total_added += len(sorted_ans) - item["orig_count"]
+            r["table_label"] = item["label"]
+            r["answers"] = json.dumps(sorted_ans, ensure_ascii=False)
+            r["answer_count"] = str(len(sorted_ans))
             updated_rows.append(r)
 
-    with open(csv_path, 'w', newline='', encoding='utf-8') as f:
+    with open(csv_path, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=FIELDS)
         w.writeheader()
         w.writerows(updated_rows)
 
-    print(f"✅ Successfully enriched {len(updated_rows)} tables (delta {total_added:+d} answers, {rebound_count} tables naturally bounded)")
+    print(
+        f"✅ Successfully enriched {len(updated_rows)} tables (delta {total_added:+d} answers, {rebound_count} tables naturally bounded)"
+    )
     return True
 
 
@@ -1033,16 +1147,20 @@ def _read_existing_anyone_but_prefix(csv_path, preserve_max_day=180):
     return raw_prefix, header, max_day, used_excluded
 
 
-def append_expand_dataset(csv_path="daily_anyone_but_games.csv", target_days=TARGET_PUZZLES, preserve_days=180):
-    raw_prefix, existing_cols, existing_max_day, used_excluded_norm = _read_existing_anyone_but_prefix(
-        csv_path, preserve_max_day=preserve_days
+def append_expand_dataset(
+    csv_path="daily_anyone_but_games.csv", target_days=TARGET_PUZZLES, preserve_days=180
+):
+    raw_prefix, existing_cols, existing_max_day, used_excluded_norm = (
+        _read_existing_anyone_but_prefix(csv_path, preserve_max_day=preserve_days)
     )
     needed = max(0, target_days - existing_max_day)
     if needed <= 0:
         print(f"Already at {existing_max_day} days (target={target_days}).")
         return True
 
-    print(f"\n🔄 Append-expanding Anyone But from Day {existing_max_day + 1} to Day {target_days} ({needed} new puzzles)...")
+    print(
+        f"\n🔄 Append-expanding Anyone But from Day {existing_max_day + 1} to Day {target_days} ({needed} new puzzles)..."
+    )
     rng = random.Random(SEED + 180)
     p_clubs, player_meta, club_to_entities, entity_name, entity_clubs = load_career_database()
     players, by_id, by_norm_name_nat = load_player_whitelist_with_lookups()
@@ -1062,11 +1180,14 @@ def append_expand_dataset(csv_path="daily_anyone_but_games.csv", target_days=TAR
 
     # Primary tier (>= 30M) + secondary tier (>= 10M) sorted by peak value
     cands = sorted(
-        (p for p, m in players.items()
-         if index.get_player_peak_value(p) >= 10_000_000
-         and len(p_clubs.get(p, set()) & MAJOR_CLUBS) >= MIN_MAJOR_CLUBS
-         and is_known_nationality(m.get('nationality', ''))
-         and normalize_player_name(p).lower() not in used_excluded_norm),
+        (
+            p
+            for p, m in players.items()
+            if index.get_player_peak_value(p) >= 10_000_000
+            and len(p_clubs.get(p, set()) & MAJOR_CLUBS) >= MIN_MAJOR_CLUBS
+            and is_known_nationality(m.get("nationality", ""))
+            and normalize_player_name(p).lower() not in used_excluded_norm
+        ),
         key=lambda p: -index.get_player_peak_value(p),
     )
     print(f"New excluded-player candidates: {len(cands)}")
@@ -1082,18 +1203,20 @@ def append_expand_dataset(csv_path="daily_anyone_but_games.csv", target_days=TAR
         combo = best_puzzle_for(pname, players, p_clubs, player_goals, index)
         if combo is None:
             continue
-        new_puzzles.append({
-            'excluded_player': pname,
-            'excluded_player_id': players.get(pname, {}).get('id', 0) or 0,
-            'val': index.get_player_peak_value(pname),
-            'tables': [
-                {
-                    'label': c[1],
-                    'answers': sorted(c[2]),
-                }
-                for c in combo
-            ],
-        })
+        new_puzzles.append(
+            {
+                "excluded_player": pname,
+                "excluded_player_id": players.get(pname, {}).get("id", 0) or 0,
+                "val": index.get_player_peak_value(pname),
+                "tables": [
+                    {
+                        "label": c[1],
+                        "answers": sorted(c[2]),
+                    }
+                    for c in combo
+                ],
+            }
+        )
         used.add(pnorm)
 
     scheduled = schedule(new_puzzles, rng)
@@ -1101,41 +1224,46 @@ def append_expand_dataset(csv_path="daily_anyone_but_games.csv", target_days=TAR
     new_rows = []
     for idx_p, puz in enumerate(scheduled):
         gday = existing_max_day + idx_p + 1
-        for tnum, tbl in enumerate(puz['tables'], start=1):
-            ans = sorted(tbl['answers'])
-            new_rows.append({
-                'game_day': gday,
-                'excluded_player': puz['excluded_player'],
-                'excluded_player_id': puz.get('excluded_player_id', 0),
-                'table_number': tnum,
-                'total_tables': len(puz['tables']),
-                'table_label': tbl['label'],
-                'answer_count': len(ans),
-                'answers': json.dumps(ans, ensure_ascii=False),
-            })
+        for tnum, tbl in enumerate(puz["tables"], start=1):
+            ans = sorted(tbl["answers"])
+            new_rows.append(
+                {
+                    "game_day": gday,
+                    "excluded_player": puz["excluded_player"],
+                    "excluded_player_id": puz.get("excluded_player_id", 0),
+                    "table_number": tnum,
+                    "total_tables": len(puz["tables"]),
+                    "table_label": tbl["label"],
+                    "answer_count": len(ans),
+                    "answers": json.dumps(ans, ensure_ascii=False),
+                }
+            )
 
-    with open(csv_path, 'w', encoding='utf-8', newline='') as f_out:
+    with open(csv_path, "w", encoding="utf-8", newline="") as f_out:
         f_out.write(raw_prefix)
         writer = csv.DictWriter(f_out, fieldnames=cols)
         writer.writerows(new_rows)
 
-    print(f"✅ Appended {len(scheduled)} new Anyone But puzzles (total {existing_max_day + len(scheduled)} days, preserved 1..{existing_max_day}) to {csv_path}")
+    print(
+        f"✅ Appended {len(scheduled)} new Anyone But puzzles (total {existing_max_day + len(scheduled)} days, preserved 1..{existing_max_day}) to {csv_path}"
+    )
     return True
 
 
 # ── Main ─────────────────────────────────────────────────────────────────
 
+
 def main():
     base_dir = os.path.dirname(os.path.abspath(__file__))
     os.chdir(base_dir)
 
-    csv_path = os.path.join(base_dir, 'daily_anyone_but_games.csv')
-    if '--append-expand' in sys.argv:
+    csv_path = os.path.join(base_dir, "daily_anyone_but_games.csv")
+    if "--append-expand" in sys.argv:
         append_expand_dataset(csv_path, target_days=TARGET_PUZZLES, preserve_days=180)
         return
 
     # By default, enrich existing dataset to preserve launched puzzles
-    if os.path.exists(csv_path) and '--regenerate' not in sys.argv:
+    if os.path.exists(csv_path) and "--regenerate" not in sys.argv:
         enrich_dataset(csv_path)
         return
 
@@ -1158,16 +1286,19 @@ def main():
     )
 
     cands = sorted(
-        (p for p, m in players.items()
-         if index.get_player_peak_value(p) >= MIN_EXCLUDED_VAL
-         and len(p_clubs.get(p, set()) & MAJOR_CLUBS) >= MIN_MAJOR_CLUBS
-         and is_known_nationality(m.get('nationality', ''))),
+        (
+            p
+            for p, m in players.items()
+            if index.get_player_peak_value(p) >= MIN_EXCLUDED_VAL
+            and len(p_clubs.get(p, set()) & MAJOR_CLUBS) >= MIN_MAJOR_CLUBS
+            and is_known_nationality(m.get("nationality", ""))
+        ),
         key=lambda p: -index.get_player_peak_value(p),
     )
     print(f"Excluded-player candidates: {len(cands)}")
 
     puzzles = []
-    used    = set()
+    used = set()
     for pname in cands:
         if len(puzzles) >= TARGET_PUZZLES:
             break
@@ -1176,18 +1307,20 @@ def main():
         combo = best_puzzle_for(pname, players, p_clubs, player_goals, index)
         if combo is None:
             continue
-        puzzles.append({
-            'excluded_player':    pname,
-            'excluded_player_id': 0,
-            'val':                index.get_player_peak_value(pname),
-            'tables': [
-                {
-                    'label':   c[1],
-                    'answers': sorted(c[2]),
-                }
-                for c in combo
-            ],
-        })
+        puzzles.append(
+            {
+                "excluded_player": pname,
+                "excluded_player_id": 0,
+                "val": index.get_player_peak_value(pname),
+                "tables": [
+                    {
+                        "label": c[1],
+                        "answers": sorted(c[2]),
+                    }
+                    for c in combo
+                ],
+            }
+        )
         used.add(pname)
 
     scheduled = schedule(puzzles, rng)
@@ -1195,5 +1328,5 @@ def main():
     print(f"Wrote {csv_path}")
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

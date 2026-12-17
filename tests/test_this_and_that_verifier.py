@@ -26,7 +26,6 @@ from scripts.verify_this_and_that_llm import (
 
 
 class TestThisAndThatVerifier(unittest.TestCase):
-
     def setUp(self):
         self.mock_catalog = {
             _normalize_name("Frank Lampard"): {
@@ -85,11 +84,13 @@ class TestThisAndThatVerifier(unittest.TestCase):
 
     def test_parse_json_clean(self):
         """Test parsing valid clean JSON text."""
-        raw = json.dumps({
-            "qualifying_players": ["Frank Lampard", "Carlos Tevez"],
-            "confidence": 0.98,
-            "notes": "Both won UCL and played for West Ham"
-        })
+        raw = json.dumps(
+            {
+                "qualifying_players": ["Frank Lampard", "Carlos Tevez"],
+                "confidence": 0.98,
+                "notes": "Both won UCL and played for West Ham",
+            }
+        )
         parsed = parse_json_response(raw)
         self.assertIsNotNone(parsed)
         self.assertIn("qualifying_players", parsed)
@@ -122,7 +123,7 @@ class TestThisAndThatVerifier(unittest.TestCase):
         self.assertEqual(parsed_2["qualifying_players"], ["Joe Cole"])
 
         # Test embedded raw JSON
-        embedded = "Preamble: {\"qualifying_players\": [\"Michael Carrick\"]} Trailing thoughts."
+        embedded = 'Preamble: {"qualifying_players": ["Michael Carrick"]} Trailing thoughts.'
         parsed_3 = parse_json_response(embedded)
         self.assertIsNotNone(parsed_3)
         self.assertEqual(parsed_3["qualifying_players"], ["Michael Carrick"])
@@ -135,20 +136,32 @@ class TestThisAndThatVerifier(unittest.TestCase):
             "model_used": "gemini-2.5-flash",
         }
 
-        csv_rows = [{
-            "game_day": "1",
-            "category": "trophy_club",
-            "statement_a": "Won the UEFA Champions League",
-            "statement_b": "Played for West Ham United",
-            "statement_a_es": "Ganó la UEFA Champions League",
-            "statement_b_es": "Jugó en el West Ham United",
-            "total_answers": "2",
-            "answer_names": json.dumps(["Frank Lampard", "Rio Ferdinand"]),
-            "answer_details": json.dumps([
-                {"name": "Frank Lampard", "detail_a": "Won the UEFA Champions League", "detail_b": "Played for West Ham United"},
-                {"name": "Rio Ferdinand", "detail_a": "Won the UEFA Champions League", "detail_b": "Played for West Ham United"},
-            ]),
-        }]
+        csv_rows = [
+            {
+                "game_day": "1",
+                "category": "trophy_club",
+                "statement_a": "Won the UEFA Champions League",
+                "statement_b": "Played for West Ham United",
+                "statement_a_es": "Ganó la UEFA Champions League",
+                "statement_b_es": "Jugó en el West Ham United",
+                "total_answers": "2",
+                "answer_names": json.dumps(["Frank Lampard", "Rio Ferdinand"]),
+                "answer_details": json.dumps(
+                    [
+                        {
+                            "name": "Frank Lampard",
+                            "detail_a": "Won the UEFA Champions League",
+                            "detail_b": "Played for West Ham United",
+                        },
+                        {
+                            "name": "Rio Ferdinand",
+                            "detail_a": "Won the UEFA Champions League",
+                            "detail_b": "Played for West Ham United",
+                        },
+                    ]
+                ),
+            }
+        ]
         csv_path = self._create_temp_csv(csv_rows)
 
         status, missing, model_used = verify_puzzle(1, csv_path=csv_path, catalog=self.mock_catalog)
@@ -165,19 +178,27 @@ class TestThisAndThatVerifier(unittest.TestCase):
             "model_used": "gemini-2.5-flash",
         }
 
-        csv_rows = [{
-            "game_day": "1",
-            "category": "trophy_club",
-            "statement_a": "Won the UEFA Champions League",
-            "statement_b": "Played for West Ham United",
-            "statement_a_es": "Ganó la UEFA Champions League",
-            "statement_b_es": "Jugó en el West Ham United",
-            "total_answers": "1",
-            "answer_names": json.dumps(["Frank Lampard"]),
-            "answer_details": json.dumps([
-                {"name": "Frank Lampard", "detail_a": "Won the UEFA Champions League", "detail_b": "Played for West Ham United"},
-            ]),
-        }]
+        csv_rows = [
+            {
+                "game_day": "1",
+                "category": "trophy_club",
+                "statement_a": "Won the UEFA Champions League",
+                "statement_b": "Played for West Ham United",
+                "statement_a_es": "Ganó la UEFA Champions League",
+                "statement_b_es": "Jugó en el West Ham United",
+                "total_answers": "1",
+                "answer_names": json.dumps(["Frank Lampard"]),
+                "answer_details": json.dumps(
+                    [
+                        {
+                            "name": "Frank Lampard",
+                            "detail_a": "Won the UEFA Champions League",
+                            "detail_b": "Played for West Ham United",
+                        },
+                    ]
+                ),
+            }
+        ]
         csv_path = self._create_temp_csv(csv_rows)
 
         status, missing, model_used = verify_puzzle(1, csv_path=csv_path, catalog=self.mock_catalog)
@@ -195,20 +216,32 @@ class TestThisAndThatVerifier(unittest.TestCase):
             "model_used": "gemini-2.5-flash-lite",
         }
 
-        csv_rows = [{
-            "game_day": "1",
-            "category": "trophy_club",
-            "statement_a": "Won the UEFA Champions League",
-            "statement_b": "Played for West Ham United",
-            "statement_a_es": "Ganó la UEFA Champions League",
-            "statement_b_es": "Jugó en el West Ham United",
-            "total_answers": "2",
-            "answer_names": json.dumps(["Frank Lampard", "Rio Ferdinand"]),
-            "answer_details": json.dumps([
-                {"name": "Frank Lampard", "detail_a": "Won the UEFA Champions League", "detail_b": "Played for West Ham United"},
-                {"name": "Rio Ferdinand", "detail_a": "Won the UEFA Champions League", "detail_b": "Played for West Ham United"},
-            ]),
-        }]
+        csv_rows = [
+            {
+                "game_day": "1",
+                "category": "trophy_club",
+                "statement_a": "Won the UEFA Champions League",
+                "statement_b": "Played for West Ham United",
+                "statement_a_es": "Ganó la UEFA Champions League",
+                "statement_b_es": "Jugó en el West Ham United",
+                "total_answers": "2",
+                "answer_names": json.dumps(["Frank Lampard", "Rio Ferdinand"]),
+                "answer_details": json.dumps(
+                    [
+                        {
+                            "name": "Frank Lampard",
+                            "detail_a": "Won the UEFA Champions League",
+                            "detail_b": "Played for West Ham United",
+                        },
+                        {
+                            "name": "Rio Ferdinand",
+                            "detail_a": "Won the UEFA Champions League",
+                            "detail_b": "Played for West Ham United",
+                        },
+                    ]
+                ),
+            }
+        ]
         csv_path = self._create_temp_csv(csv_rows)
 
         status, missing, model_used = verify_puzzle(1, csv_path=csv_path, catalog=self.mock_catalog)
@@ -226,9 +259,17 @@ class TestThisAndThatVerifier(unittest.TestCase):
             status = 200
 
             def read(self):
-                return json.dumps({
-                    "candidates": [{"content": {"parts": [{"text": '{"qualifying_players": ["Joe Cole"]}'}]}}]
-                }).encode("utf-8")
+                return json.dumps(
+                    {
+                        "candidates": [
+                            {
+                                "content": {
+                                    "parts": [{"text": '{"qualifying_players": ["Joe Cole"]}'}]
+                                }
+                            }
+                        ]
+                    }
+                ).encode("utf-8")
 
             def __enter__(self):
                 return self
@@ -245,7 +286,9 @@ class TestThisAndThatVerifier(unittest.TestCase):
 
         self.assertEqual(len(captured), 1)
         req = captured[0]
-        self.assertTrue(req.full_url.startswith("https://generativelanguage.googleapis.com/v1beta/models/"))
+        self.assertTrue(
+            req.full_url.startswith("https://generativelanguage.googleapis.com/v1beta/models/")
+        )
         self.assertTrue(req.full_url.endswith(":generateContent"))
         self.assertNotIn("key=", req.full_url)
         headers = {k.lower(): v for k, v in req.header_items()}
@@ -255,22 +298,26 @@ class TestThisAndThatVerifier(unittest.TestCase):
     def test_update_puzzle_in_csv_appends_under_9(self):
         """Test that --fix appends missing players if pool < 9, capping at 9."""
         initial_answers = [f"Player {i}" for i in range(1, 8)]  # 7 players
-        csv_rows = [{
-            "game_day": "1",
-            "category": "trophy_club",
-            "statement_a": "Won the UEFA Champions League",
-            "statement_b": "Played for West Ham United",
-            "statement_a_es": "Ganó la UEFA Champions League",
-            "statement_b_es": "Jugó en el West Ham United",
-            "total_answers": str(len(initial_answers)),
-            "answer_names": json.dumps(initial_answers),
-            "answer_details": json.dumps([{"name": p} for p in initial_answers]),
-        }]
+        csv_rows = [
+            {
+                "game_day": "1",
+                "category": "trophy_club",
+                "statement_a": "Won the UEFA Champions League",
+                "statement_b": "Played for West Ham United",
+                "statement_a_es": "Ganó la UEFA Champions League",
+                "statement_b_es": "Jugó en el West Ham United",
+                "total_answers": str(len(initial_answers)),
+                "answer_names": json.dumps(initial_answers),
+                "answer_details": json.dumps([{"name": p} for p in initial_answers]),
+            }
+        ]
         csv_path = self._create_temp_csv(csv_rows)
 
         # 3 missing candidates, but only 2 slots remaining (9 - 7 = 2)
         missing_candidates = ["Joe Cole", "Michael Carrick", "Javier Mascherano"]
-        updated, added = update_puzzle_in_csv(1, missing_candidates, csv_path=csv_path, catalog=self.mock_catalog, dry_run=False)
+        updated, added = update_puzzle_in_csv(
+            1, missing_candidates, csv_path=csv_path, catalog=self.mock_catalog, dry_run=False
+        )
 
         self.assertTrue(updated)
         self.assertEqual(added, ["Joe Cole", "Michael Carrick"])
@@ -297,40 +344,48 @@ class TestThisAndThatVerifier(unittest.TestCase):
     def test_update_puzzle_in_csv_skips_when_pool_full(self):
         """Test that update_puzzle_in_csv does nothing if pool >= 9."""
         initial_answers = [f"Player {i}" for i in range(1, 10)]  # 9 players
-        csv_rows = [{
-            "game_day": "1",
-            "category": "trophy_club",
-            "statement_a": "A",
-            "statement_b": "B",
-            "statement_a_es": "A_es",
-            "statement_b_es": "B_es",
-            "total_answers": "9",
-            "answer_names": json.dumps(initial_answers),
-            "answer_details": json.dumps([{"name": p} for p in initial_answers]),
-        }]
+        csv_rows = [
+            {
+                "game_day": "1",
+                "category": "trophy_club",
+                "statement_a": "A",
+                "statement_b": "B",
+                "statement_a_es": "A_es",
+                "statement_b_es": "B_es",
+                "total_answers": "9",
+                "answer_names": json.dumps(initial_answers),
+                "answer_details": json.dumps([{"name": p} for p in initial_answers]),
+            }
+        ]
         csv_path = self._create_temp_csv(csv_rows)
 
-        updated, added = update_puzzle_in_csv(1, ["Joe Cole"], csv_path=csv_path, catalog=self.mock_catalog)
+        updated, added = update_puzzle_in_csv(
+            1, ["Joe Cole"], csv_path=csv_path, catalog=self.mock_catalog
+        )
         self.assertFalse(updated)
         self.assertEqual(added, [])
 
     def test_update_puzzle_in_csv_dry_run(self):
         """Test that dry_run=True returns changes without modifying CSV."""
         initial_answers = ["Frank Lampard"]
-        csv_rows = [{
-            "game_day": "1",
-            "category": "trophy_club",
-            "statement_a": "A",
-            "statement_b": "B",
-            "statement_a_es": "A_es",
-            "statement_b_es": "B_es",
-            "total_answers": "1",
-            "answer_names": json.dumps(initial_answers),
-            "answer_details": json.dumps([{"name": "Frank Lampard"}]),
-        }]
+        csv_rows = [
+            {
+                "game_day": "1",
+                "category": "trophy_club",
+                "statement_a": "A",
+                "statement_b": "B",
+                "statement_a_es": "A_es",
+                "statement_b_es": "B_es",
+                "total_answers": "1",
+                "answer_names": json.dumps(initial_answers),
+                "answer_details": json.dumps([{"name": "Frank Lampard"}]),
+            }
+        ]
         csv_path = self._create_temp_csv(csv_rows)
 
-        updated, added = update_puzzle_in_csv(1, ["Joe Cole"], csv_path=csv_path, catalog=self.mock_catalog, dry_run=True)
+        updated, added = update_puzzle_in_csv(
+            1, ["Joe Cole"], csv_path=csv_path, catalog=self.mock_catalog, dry_run=True
+        )
         self.assertTrue(updated)
         self.assertEqual(added, ["Joe Cole"])
 

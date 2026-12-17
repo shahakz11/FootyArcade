@@ -15,20 +15,22 @@ import scipy.io.wavfile as wavfile
 import imageio_ffmpeg
 
 SAMPLE_RATE = 44100
-DEFAULT_VOICE = "en-GB-RyanNeural" # Energetic British sports commentator tone
+DEFAULT_VOICE = "en-GB-RyanNeural"  # Energetic British sports commentator tone
 DEFAULT_RATE = "+28%"
+
 
 def _clean_text_for_speech(text):
     """Sanitizes text for clean pronunciation by the TTS engine."""
     t = str(text or "").strip()
     # Expand common football abbreviations
-    t = re.sub(r'\bFC\b', 'F C', t)
-    t = re.sub(r'\bUCL\b', 'Champions League', t)
-    t = re.sub(r'\bPL\b', 'Premier League', t)
-    t = re.sub(r'\bCR7\b', 'Cristiano Ronaldo', t)
-    t = re.sub(r'#(\d+)', r'number \1', t)
-    t = re.sub(r'\s+', ' ', t).strip()
+    t = re.sub(r"\bFC\b", "F C", t)
+    t = re.sub(r"\bUCL\b", "Champions League", t)
+    t = re.sub(r"\bPL\b", "Premier League", t)
+    t = re.sub(r"\bCR7\b", "Cristiano Ronaldo", t)
+    t = re.sub(r"#(\d+)", r"number \1", t)
+    t = re.sub(r"\s+", " ", t).strip()
     return t
+
 
 async def synthesize_text_to_wav(text, output_wav_path, voice=DEFAULT_VOICE, rate=DEFAULT_RATE):
     """
@@ -55,11 +57,15 @@ async def synthesize_text_to_wav(text, output_wav_path, voice=DEFAULT_VOICE, rat
 
         ffmpeg_exe = imageio_ffmpeg.get_ffmpeg_exe()
         cmd = [
-            ffmpeg_exe, "-y",
-            "-i", temp_mp3,
-            "-ar", str(SAMPLE_RATE),
-            "-ac", "1",
-            output_wav_path
+            ffmpeg_exe,
+            "-y",
+            "-i",
+            temp_mp3,
+            "-ar",
+            str(SAMPLE_RATE),
+            "-ac",
+            "1",
+            output_wav_path,
         ]
         res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         if res.returncode == 0 and os.path.exists(output_wav_path):
@@ -76,6 +82,7 @@ async def synthesize_text_to_wav(text, output_wav_path, voice=DEFAULT_VOICE, rat
             except Exception:
                 pass
 
+
 def format_fee_spoken(fee):
     """Formats numeric transfer fees into natural spoken phrases."""
     try:
@@ -89,6 +96,7 @@ def format_fee_spoken(fee):
     except Exception:
         return "record fee"
 
+
 def get_game_voice_script(game_id, target_name="", extra_data=None):
     """
     Generates a structured commentary script tailored to today's specific puzzle data.
@@ -99,20 +107,44 @@ def get_game_voice_script(game_id, target_name="", extra_data=None):
 
     if game_id == "top_transfers":
         transfers = extra_data.get("transfers", [])
-        t1_fee = format_fee_spoken(transfers[0].get("transfer_fee")) if len(transfers) > 0 else "record fee"
-        t2_from = transfers[1].get("from_club_name", "another club") if len(transfers) > 1 else "another club"
-        t2_fee = format_fee_spoken(transfers[1].get("transfer_fee")) if len(transfers) > 1 else "huge fee"
-        p2_name = transfers[1].get("player_name", "this superstar") if len(transfers) > 1 else "this superstar"
-        t5_from = transfers[4].get("from_club_name", "another club") if len(transfers) > 4 else "another club"
-        t5_fee = format_fee_spoken(transfers[4].get("transfer_fee")) if len(transfers) > 4 else "big fee"
-        p5_name = transfers[4].get("player_name", "this baller") if len(transfers) > 4 else "this baller"
+        t1_fee = (
+            format_fee_spoken(transfers[0].get("transfer_fee"))
+            if len(transfers) > 0
+            else "record fee"
+        )
+        t2_from = (
+            transfers[1].get("from_club_name", "another club")
+            if len(transfers) > 1
+            else "another club"
+        )
+        t2_fee = (
+            format_fee_spoken(transfers[1].get("transfer_fee"))
+            if len(transfers) > 1
+            else "huge fee"
+        )
+        p2_name = (
+            transfers[1].get("player_name", "this superstar")
+            if len(transfers) > 1
+            else "this superstar"
+        )
+        t5_from = (
+            transfers[4].get("from_club_name", "another club")
+            if len(transfers) > 4
+            else "another club"
+        )
+        t5_fee = (
+            format_fee_spoken(transfers[4].get("transfer_fee")) if len(transfers) > 4 else "big fee"
+        )
+        p5_name = (
+            transfers[4].get("player_name", "this baller") if len(transfers) > 4 else "this baller"
+        )
 
         return {
             "intro": f"Can you guess {clean_target or 'this club'}'s record signings? Only real ballers know number one!",
             "guess_5": f"Number five: from {t5_from} for {t5_fee}... {p5_name}!",
             "guess_2": f"Number two: from {t2_from} for {t2_fee}... {p2_name}!",
             "cliffhanger": f"Now the big one! Number one for {t1_fee}! Who is this superstar? Guess now!",
-            "outro": "Drop your guess in the comments right now! Check your answer on playmaker.best!"
+            "outro": "Drop your guess in the comments right now! Check your answer on playmaker.best!",
         }
     elif game_id == "top_scorers":
         scorers = extra_data.get("scorers", [])
@@ -124,13 +156,25 @@ def get_game_voice_script(game_id, target_name="", extra_data=None):
             "intro": f"{clean_target or 'Team'} top goalscorers! Name them!",
             "guess_5": f"Number five! {s5.get('goals', 14)} goals, {s5.get('club_name', 'his club')}!",
             "guess_2": f"Number two! {s2.get('goals', 15)} goals, {s2.get('club_name', 'his club')}!",
-            "cliffhanger": f"Who is number one with {s1_goals} goals? Comment before it loops!"
+            "cliffhanger": f"Who is number one with {s1_goals} goals? Comment before it loops!",
         }
     elif game_id == "transfer_destination":
         transfers = extra_data.get("transfers", [])
-        step1_to = transfers[0].get("to_club_name", "his current club") if len(transfers) > 0 else "his current club"
-        step1_from = transfers[0].get("from_club_name", "his previous club") if len(transfers) > 0 else "his previous club"
-        step2_from = transfers[1].get("from_club_name", "his earlier club") if len(transfers) > 1 else "another club"
+        step1_to = (
+            transfers[0].get("to_club_name", "his current club")
+            if len(transfers) > 0
+            else "his current club"
+        )
+        step1_from = (
+            transfers[0].get("from_club_name", "his previous club")
+            if len(transfers) > 0
+            else "his previous club"
+        )
+        step2_from = (
+            transfers[1].get("from_club_name", "his earlier club")
+            if len(transfers) > 1
+            else "another club"
+        )
         target_player = clean_target or "this mystery legend"
 
         return {
@@ -138,7 +182,7 @@ def get_game_voice_script(game_id, target_name="", extra_data=None):
             "step_1": f"He played for {step1_to}... before that, {step1_from}!",
             "step_2": f"Before that, {step2_from}!",
             "cliffhanger": "Before that... which club did he start at? Guess before it loops!",
-            "outro": "Drop the mystery club in the comments! Check your score on playmaker.best!"
+            "outro": "Drop the mystery club in the comments! Check your score on playmaker.best!",
         }
     elif game_id == "club_connect":
         players = extra_data.get("players", [])
@@ -149,37 +193,46 @@ def get_game_voice_script(game_id, target_name="", extra_data=None):
             "intro": "Which club connects these stars?",
             "clue_1": f"Clue one! {p1} played here!",
             "clue_2": f"Clue two! {p2} played here!",
-            "cliffhanger": "What club connects them? Guess before it loops!"
+            "cliffhanger": "What club connects them? Guess before it loops!",
         }
     elif game_id == "player_chain":
         steps = extra_data.get("steps", [])
         s1_club = steps[0].get("club", "this club") if steps else "this club"
-        s2_clubs = " and ".join(steps[1].get("active_clubs", [])) if len(steps) > 1 else "these clubs"
+        s2_clubs = (
+            " and ".join(steps[1].get("active_clubs", [])) if len(steps) > 1 else "these clubs"
+        )
 
         return {
             "intro": "Crack today's teammate chain!",
             "step_1": f"Teammate at {s1_club}!",
             "step_2": f"Connecting {s2_clubs}!",
-            "cliffhanger": "Who is the mystery target? Guess before it loops!"
+            "cliffhanger": "Who is the mystery target? Guess before it loops!",
         }
     elif game_id == "passport_fc":
         steps = extra_data.get("steps", [])
         n1 = steps[0].get("nationality", "first nationality") if steps else "first nationality"
-        n2 = steps[1].get("nationality", "second nationality") if len(steps) > 1 else "second nationality"
+        n2 = (
+            steps[1].get("nationality", "second nationality")
+            if len(steps) > 1
+            else "second nationality"
+        )
 
         return {
             "intro": f"Complete the {clean_target or 'club'} passport!",
             "step_1": f"Name a {n1} star for {clean_target}!",
             "step_2": f"Name a {n2} star for this club!",
-            "cliffhanger": "Name the remaining stars! Comment before it loops!"
+            "cliffhanger": "Name the remaining stars! Comment before it loops!",
         }
     else:
         return {
             "intro": "Daily Football Quiz! Guess the answer!",
-            "cliffhanger": "Drop your guess before the video loops!"
+            "cliffhanger": "Drop your guess before the video loops!",
         }
 
-async def pre_synthesize_voice_script(script_dict, temp_dir, voice=DEFAULT_VOICE, rate=DEFAULT_RATE):
+
+async def pre_synthesize_voice_script(
+    script_dict, temp_dir, voice=DEFAULT_VOICE, rate=DEFAULT_RATE
+):
     """
     Synthesizes each cue in script_dict to temp_dir and returns:
     { cue_key: {"text": text, "wav_path": path, "duration": dur_sec} }
@@ -201,6 +254,7 @@ async def pre_synthesize_voice_script(script_dict, temp_dir, voice=DEFAULT_VOICE
             results[key] = {"text": text, "wav_path": None, "duration": 2.0}
     return results
 
+
 def generate_narration_audio_track_from_cues(cue_placements, total_duration, output_wav_path):
     """
     Assembles synthesized audio cue files placed at specific timestamps into a single WAV track.
@@ -211,7 +265,12 @@ def generate_narration_audio_track_from_cues(cue_placements, total_duration, out
     any_success = False
 
     for wav_path, time_sec in cue_placements:
-        if not wav_path or not os.path.exists(wav_path) or time_sec < 0 or time_sec >= total_duration:
+        if (
+            not wav_path
+            or not os.path.exists(wav_path)
+            or time_sec < 0
+            or time_sec >= total_duration
+        ):
             continue
         try:
             sr, data = wavfile.read(wav_path)
@@ -246,7 +305,10 @@ def generate_narration_audio_track_from_cues(cue_placements, total_duration, out
     wavfile.write(output_wav_path, SAMPLE_RATE, audio_pcm)
     return output_wav_path
 
-async def generate_narration_audio_track(voice_events, total_duration, output_wav_path, voice=DEFAULT_VOICE, rate=DEFAULT_RATE):
+
+async def generate_narration_audio_track(
+    voice_events, total_duration, output_wav_path, voice=DEFAULT_VOICE, rate=DEFAULT_RATE
+):
     """
     Given a list of (cue_text, timestamp_sec), synthesizes each cue and places it
     at timestamp_sec on a silent 44.1kHz audio buffer.
@@ -304,20 +366,19 @@ async def generate_narration_audio_track(voice_events, total_duration, output_wa
     wavfile.write(output_wav_path, SAMPLE_RATE, audio_pcm)
     return output_wav_path
 
+
 if __name__ == "__main__":
     # Quick standalone test
     async def _test():
         script = get_game_voice_script("top_transfers", "Chelsea")
         print("Test Script:", script)
-        events = [
-            (script["intro"], 0.2),
-            (script["guess_5"], 4.0),
-            (script["cliffhanger"], 8.0)
-        ]
+        events = [(script["intro"], 0.2), (script["guess_5"], 4.0), (script["cliffhanger"], 8.0)]
         out_path = "test_narration.wav"
         res = await generate_narration_audio_track(events, 14.0, out_path)
         if res and os.path.exists(res):
-            print(f"✅ Narration track successfully generated: {res} ({os.path.getsize(res)} bytes)")
+            print(
+                f"✅ Narration track successfully generated: {res} ({os.path.getsize(res)} bytes)"
+            )
             os.remove(res)
 
     asyncio.run(_test())

@@ -9,583 +9,709 @@ const path = require('path');
 const vm = require('vm');
 
 function createMockElement(id = 'elem', tagName = 'div') {
-    const classes = new Set();
-    const children = [];
-    const attrs = {};
-    const listeners = {};
-    const el = {
-        id,
-        tagName: tagName.toUpperCase(),
-        nodeType: 1,
-        style: {},
-        classList: {
-            add: (...cls) => cls.forEach(c => classes.add(c)),
-            remove: (...cls) => cls.forEach(c => classes.delete(c)),
-            toggle: (c, force) => {
-                if (force === undefined) {
-                    if (classes.has(c)) classes.delete(c);
-                    else classes.add(c);
-                } else if (force) {
-                    classes.add(c);
-                } else {
-                    classes.delete(c);
-                }
-            },
-            contains: (c) => classes.has(c)
-        },
-        innerHTML: '',
-        textContent: '',
-        value: '',
-        title: '',
-        parentElement: null,
-        parentNode: null,
-        children,
-        firstElementChild: null,
-        appendChild: (child) => {
-            child.parentElement = el;
-            child.parentNode = el;
-            children.push(child);
-            if (!el.firstElementChild) el.firstElementChild = child;
-            return child;
-        },
-        removeChild: (child) => {
-            const idx = children.indexOf(child);
-            if (idx >= 0) children.splice(idx, 1);
-            return child;
-        },
-        insertBefore: (newNode, refNode) => {
-            newNode.parentElement = el;
-            newNode.parentNode = el;
-            const idx = children.indexOf(refNode);
-            if (idx >= 0) children.splice(idx, 0, newNode);
-            else children.push(newNode);
-            return newNode;
-        },
-        querySelector: (sel) => {
-            if (sel && sel.startsWith('#')) {
-                const targetId = sel.slice(1);
-                const queue = [...children];
-                while (queue.length) {
-                    const node = queue.shift();
-                    if (node.id === targetId) return node;
-                    if (Array.isArray(node.children)) queue.push(...node.children);
-                }
-            }
-            if (sel && sel.includes('fa-modal-card')) {
-                const queue = [...children];
-                while (queue.length) {
-                    const node = queue.shift();
-                    if (node.classList && node.classList.contains('fa-modal-card')) return node;
-                    if (Array.isArray(node.children)) queue.push(...node.children);
-                }
-            }
-            return createMockElement(sel || 'qs');
-        },
-        querySelectorAll: () => [],
-        getAttribute: (k) => (k in attrs ? attrs[k] : null),
-        setAttribute: (k, v) => { attrs[k] = String(v); },
-        hasAttribute: (k) => k in attrs,
-        removeAttribute: (k) => { delete attrs[k]; },
-        addEventListener: (ev, fn) => {
-            if (!listeners[ev]) listeners[ev] = [];
-            listeners[ev].push(fn);
-        },
-        removeEventListener: () => {},
-        focus: () => {},
-        select: () => {},
-        remove: () => {
-            if (el.parentNode && Array.isArray(el.parentNode.children)) {
-                const idx = el.parentNode.children.indexOf(el);
-                if (idx >= 0) el.parentNode.children.splice(idx, 1);
-            }
+  const classes = new Set();
+  const children = [];
+  const attrs = {};
+  const listeners = {};
+  const el = {
+    id,
+    tagName: tagName.toUpperCase(),
+    nodeType: 1,
+    style: {},
+    classList: {
+      add: (...cls) => cls.forEach((c) => classes.add(c)),
+      remove: (...cls) => cls.forEach((c) => classes.delete(c)),
+      toggle: (c, force) => {
+        if (force === undefined) {
+          if (classes.has(c)) classes.delete(c);
+          else classes.add(c);
+        } else if (force) {
+          classes.add(c);
+        } else {
+          classes.delete(c);
         }
-    };
-    return el;
+      },
+      contains: (c) => classes.has(c),
+    },
+    innerHTML: '',
+    textContent: '',
+    value: '',
+    title: '',
+    parentElement: null,
+    parentNode: null,
+    children,
+    firstElementChild: null,
+    appendChild: (child) => {
+      child.parentElement = el;
+      child.parentNode = el;
+      children.push(child);
+      if (!el.firstElementChild) el.firstElementChild = child;
+      return child;
+    },
+    removeChild: (child) => {
+      const idx = children.indexOf(child);
+      if (idx >= 0) children.splice(idx, 1);
+      return child;
+    },
+    insertBefore: (newNode, refNode) => {
+      newNode.parentElement = el;
+      newNode.parentNode = el;
+      const idx = children.indexOf(refNode);
+      if (idx >= 0) children.splice(idx, 0, newNode);
+      else children.push(newNode);
+      return newNode;
+    },
+    querySelector: (sel) => {
+      if (sel && sel.startsWith('#')) {
+        const targetId = sel.slice(1);
+        const queue = [...children];
+        while (queue.length) {
+          const node = queue.shift();
+          if (node.id === targetId) return node;
+          if (Array.isArray(node.children)) queue.push(...node.children);
+        }
+      }
+      if (sel && sel.includes('fa-modal-card')) {
+        const queue = [...children];
+        while (queue.length) {
+          const node = queue.shift();
+          if (node.classList && node.classList.contains('fa-modal-card')) return node;
+          if (Array.isArray(node.children)) queue.push(...node.children);
+        }
+      }
+      return createMockElement(sel || 'qs');
+    },
+    querySelectorAll: () => [],
+    getAttribute: (k) => (k in attrs ? attrs[k] : null),
+    setAttribute: (k, v) => {
+      attrs[k] = String(v);
+    },
+    hasAttribute: (k) => k in attrs,
+    removeAttribute: (k) => {
+      delete attrs[k];
+    },
+    addEventListener: (ev, fn) => {
+      if (!listeners[ev]) listeners[ev] = [];
+      listeners[ev].push(fn);
+    },
+    removeEventListener: () => {},
+    focus: () => {},
+    select: () => {},
+    remove: () => {
+      if (el.parentNode && Array.isArray(el.parentNode.children)) {
+        const idx = el.parentNode.children.indexOf(el);
+        if (idx >= 0) el.parentNode.children.splice(idx, 1);
+      }
+    },
+  };
+  return el;
 }
 
 function createMockWindow(opts = {}) {
-    const lang = opts.lang || 'en';
-    const url = opts.url || (lang === 'es'
-        ? 'https://playmaker.best/es/games/anyone_but.html'
-        : 'https://playmaker.best/games/anyone_but.html');
-    const parsedUrl = new URL(url);
-    const sessionStorageStore = {};
-    const localStorageStore = { footy_lang: lang };
-    const elementsById = new Map();
-    const fetchCalls = [];
-    const openedUrls = [];
-    let execCommandCalls = [];
-    let clipboardWrites = [];
+  const lang = opts.lang || 'en';
+  const url =
+    opts.url ||
+    (lang === 'es'
+      ? 'https://playmaker.best/es/games/anyone_but.html'
+      : 'https://playmaker.best/games/anyone_but.html');
+  const parsedUrl = new URL(url);
+  const sessionStorageStore = {};
+  const localStorageStore = { footy_lang: lang };
+  const elementsById = new Map();
+  const fetchCalls = [];
+  const openedUrls = [];
+  let execCommandCalls = [];
+  let clipboardWrites = [];
 
-    const body = createMockElement('body', 'body');
+  const body = createMockElement('body', 'body');
 
-    const DYNAMIC_MODAL_IDS = new Set([
-        'modal-whatsapp-btn',
-        'modal-emoji-preview',
-        'modal-gif-container',
-        'modal-gif',
-        'fa-post-game-bar',
-        'fa-reopen-modal-btn',
-        'fa-toast-container',
-        'reopen-modal-btn'
-    ]);
+  const DYNAMIC_MODAL_IDS = new Set([
+    'modal-whatsapp-btn',
+    'modal-emoji-preview',
+    'modal-gif-container',
+    'modal-gif',
+    'fa-post-game-bar',
+    'fa-reopen-modal-btn',
+    'fa-toast-container',
+    'reopen-modal-btn',
+  ]);
 
-    const getOrCreateEl = (id) => {
-        if (elementsById.has(id)) return elementsById.get(id);
-        if (DYNAMIC_MODAL_IDS.has(id)) return null;
-        return createMockElement(id);
-    };
+  const getOrCreateEl = (id) => {
+    if (elementsById.has(id)) return elementsById.get(id);
+    if (DYNAMIC_MODAL_IDS.has(id)) return null;
+    return createMockElement(id);
+  };
 
-    const registerEl = (el) => {
-        if (el && el.id) elementsById.set(el.id, el);
-        return el;
-    };
+  const registerEl = (el) => {
+    if (el && el.id) elementsById.set(el.id, el);
+    return el;
+  };
 
-    const mockDoc = {
-        nodeType: 9,
-        referrer: '',
-        documentElement: { lang },
-        getElementById: (id) => getOrCreateEl(id),
-        querySelector: (sel) => {
-            if (sel && sel.startsWith('#')) return getOrCreateEl(sel.slice(1));
-            return createMockElement(sel || 'qs');
-        },
-        querySelectorAll: () => [],
-        addEventListener: () => {},
-        readyState: 'complete',
-        createElement: (tag) => createMockElement('', tag),
-        execCommand: (cmd) => {
-            execCommandCalls.push(cmd);
-            return true;
-        },
-        body
-    };
+  const mockDoc = {
+    nodeType: 9,
+    referrer: '',
+    documentElement: { lang },
+    getElementById: (id) => getOrCreateEl(id),
+    querySelector: (sel) => {
+      if (sel && sel.startsWith('#')) return getOrCreateEl(sel.slice(1));
+      return createMockElement(sel || 'qs');
+    },
+    querySelectorAll: () => [],
+    addEventListener: () => {},
+    readyState: 'complete',
+    createElement: (tag) => createMockElement('', tag),
+    execCommand: (cmd) => {
+      execCommandCalls.push(cmd);
+      return true;
+    },
+    body,
+  };
 
-    const clipboardWriteFn = opts.rejectClipboard
-        ? () => Promise.reject(new Error('Clipboard permission denied'))
-        : (text) => {
-            clipboardWrites.push(text);
-            return Promise.resolve();
-        };
+  const clipboardWriteFn = opts.rejectClipboard
+    ? () => Promise.reject(new Error('Clipboard permission denied'))
+    : (text) => {
+        clipboardWrites.push(text);
+        return Promise.resolve();
+      };
 
-    let fakeNow = 1000000;
-    const FakeDate = class extends Date {
-        static now() { return fakeNow; }
-    };
+  let fakeNow = 1000000;
+  const FakeDate = class extends Date {
+    static now() {
+      return fakeNow;
+    }
+  };
 
-    const mockWin = {
-        location: {
-            href: url,
-            origin: parsedUrl.origin,
-            hostname: parsedUrl.hostname,
-            pathname: parsedUrl.pathname,
-            search: parsedUrl.search
-        },
-        document: mockDoc,
-        sessionStorage: {
-            getItem: (k) => (k in sessionStorageStore ? sessionStorageStore[k] : null),
-            setItem: (k, v) => { sessionStorageStore[k] = String(v); },
-            removeItem: (k) => { delete sessionStorageStore[k]; }
-        },
-        localStorage: {
-            getItem: (k) => (k in localStorageStore ? localStorageStore[k] : null),
-            setItem: (k, v) => { localStorageStore[k] = String(v); },
-            removeItem: (k) => { delete localStorageStore[k]; }
-        },
-        fetch: (u, init) => {
-            fetchCalls.push({ url: u, init });
-            return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
-        },
-        open: (u, target, features) => {
-            openedUrls.push({ url: u, target, features });
-        },
-        navigator: {
-            clipboard: { writeText: clipboardWriteFn },
-            userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)'
-        },
-        addEventListener: () => {},
-        removeEventListener: () => {},
-        setTimeout: (fn) => { return 1; },
-        clearTimeout: () => {},
-        URL,
-        URLSearchParams,
-        console,
-        Date: FakeDate,
-        Math,
-        JSON,
-        Promise,
-        crypto: {
-            randomUUID: () => '11111111-2222-3333-4444-555555555555'
-        }
-    };
+  const mockWin = {
+    location: {
+      href: url,
+      origin: parsedUrl.origin,
+      hostname: parsedUrl.hostname,
+      pathname: parsedUrl.pathname,
+      search: parsedUrl.search,
+    },
+    document: mockDoc,
+    sessionStorage: {
+      getItem: (k) => (k in sessionStorageStore ? sessionStorageStore[k] : null),
+      setItem: (k, v) => {
+        sessionStorageStore[k] = String(v);
+      },
+      removeItem: (k) => {
+        delete sessionStorageStore[k];
+      },
+    },
+    localStorage: {
+      getItem: (k) => (k in localStorageStore ? localStorageStore[k] : null),
+      setItem: (k, v) => {
+        localStorageStore[k] = String(v);
+      },
+      removeItem: (k) => {
+        delete localStorageStore[k];
+      },
+    },
+    fetch: (u, init) => {
+      fetchCalls.push({ url: u, init });
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+    },
+    open: (u, target, features) => {
+      openedUrls.push({ url: u, target, features });
+    },
+    navigator: {
+      clipboard: { writeText: clipboardWriteFn },
+      userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
+    },
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    setTimeout: (fn) => {
+      return 1;
+    },
+    clearTimeout: () => {},
+    URL,
+    URLSearchParams,
+    console,
+    Date: FakeDate,
+    Math,
+    JSON,
+    Promise,
+    crypto: {
+      randomUUID: () => '11111111-2222-3333-4444-555555555555',
+    },
+  };
 
-    mockDoc.defaultView = mockWin;
-    mockWin.window = mockWin;
-    mockWin.global = mockWin;
+  mockDoc.defaultView = mockWin;
+  mockWin.window = mockWin;
+  mockWin.global = mockWin;
 
-    return {
-        mockWin,
-        registerEl,
-        fetchCalls,
-        openedUrls,
-        clipboardWrites,
-        execCommandCalls,
-        advanceTime: (ms) => { fakeNow += ms; }
-    };
+  return {
+    mockWin,
+    registerEl,
+    fetchCalls,
+    openedUrls,
+    clipboardWrites,
+    execCommandCalls,
+    advanceTime: (ms) => {
+      fakeNow += ms;
+    },
+  };
 }
 
 function loadFootyEnv(mockWin) {
-    const i18nCode = fs.readFileSync(path.join(__dirname, '../games/footy-i18n.js'), 'utf8');
-    const uiCode = fs.readFileSync(path.join(__dirname, '../games/footy-ui.js'), 'utf8');
-    const context = vm.createContext(mockWin);
-    vm.runInContext(i18nCode, context);
-    vm.runInContext(uiCode, context);
-    return { FootyUI: mockWin.FootyUI, FootyI18n: mockWin.FootyI18n };
+  const i18nCode = fs.readFileSync(path.join(__dirname, '../games/footy-i18n.js'), 'utf8');
+  const uiCode = fs.readFileSync(path.join(__dirname, '../games/footy-ui.js'), 'utf8');
+  const context = vm.createContext(mockWin);
+  vm.runInContext(i18nCode, context);
+  vm.runInContext(uiCode, context);
+  return { FootyUI: mockWin.FootyUI, FootyI18n: mockWin.FootyI18n };
 }
 
 console.log('▶ Running Share Formatting & Modal Wiring Unit Tests...');
 
 const EXPECTED_TITLES = {
-    en: {
-        top_transfers: 'Top Transfers',
-        transfer_destination: 'Transfer Destination',
-        top_scorers: 'Top Scorers',
-        club_connect: 'Club Connect',
-        player_chain: 'Player Chain',
-        played_with: 'Played With',
-        passport_fc: 'Passport FC',
-        this_and_that: 'This & That',
-        anyone_but: 'Anyone But',
-        linem_up: "Lin'em Up",
-        teammates: 'Teammates'
-    },
-    es: {
-        top_transfers: 'Top Fichajes',
-        transfer_destination: 'Destino de Fichaje',
-        top_scorers: 'Máximos Goleadores',
-        club_connect: 'Conexión de Clubes',
-        player_chain: 'Cadena de Jugadores',
-        played_with: 'Jugó Con',
-        passport_fc: 'Pasaporte FC',
-        this_and_that: 'Esto y Aquello',
-        anyone_but: 'Cualquiera Menos',
-        linem_up: "Lin'em Up",
-        teammates: 'Compañeros'
-    }
+  en: {
+    top_transfers: 'Top Transfers',
+    transfer_destination: 'Transfer Destination',
+    top_scorers: 'Top Scorers',
+    club_connect: 'Club Connect',
+    player_chain: 'Player Chain',
+    played_with: 'Played With',
+    passport_fc: 'Passport FC',
+    this_and_that: 'This & That',
+    anyone_but: 'Anyone But',
+    linem_up: "Lin'em Up",
+    teammates: 'Teammates',
+  },
+  es: {
+    top_transfers: 'Top Fichajes',
+    transfer_destination: 'Destino de Fichaje',
+    top_scorers: 'Máximos Goleadores',
+    club_connect: 'Conexión de Clubes',
+    player_chain: 'Cadena de Jugadores',
+    played_with: 'Jugó Con',
+    passport_fc: 'Pasaporte FC',
+    this_and_that: 'Esto y Aquello',
+    anyone_but: 'Cualquiera Menos',
+    linem_up: "Lin'em Up",
+    teammates: 'Compañeros',
+  },
 };
 
 // Test 1: Validate buildShareText() for all 11 GAMES_REGISTRY IDs across win/partial/loss in EN and ES
 for (const lang of ['en', 'es']) {
-    const { mockWin } = createMockWindow({ lang });
-    const { FootyUI } = loadFootyEnv(mockWin);
-    const registryIds = FootyUI.GAMES_REGISTRY.map(g => g.id);
-    assert.strictEqual(registryIds.length, 11, 'GAMES_REGISTRY should contain all 11 games');
+  const { mockWin } = createMockWindow({ lang });
+  const { FootyUI } = loadFootyEnv(mockWin);
+  const registryIds = FootyUI.GAMES_REGISTRY.map((g) => g.id);
+  assert.strictEqual(registryIds.length, 11, 'GAMES_REGISTRY should contain all 11 games');
 
-    for (const gameId of registryIds) {
-        const expectedTitle = EXPECTED_TITLES[lang][gameId];
-        assert.ok(expectedTitle, `Missing expected ${lang} title mapping for ${gameId}`);
+  for (const gameId of registryIds) {
+    const expectedTitle = EXPECTED_TITLES[lang][gameId];
+    assert.ok(expectedTitle, `Missing expected ${lang} title mapping for ${gameId}`);
 
-        const scenarios = [
-            { outcome: 'win', won: true, isPartial: false, score: 5, maxScore: 5, lives: 4 },
-            { outcome: 'partial', won: false, isPartial: true, score: 3, maxScore: 5, lives: 2 },
-            { outcome: 'loss', won: false, isPartial: false, score: 1, maxScore: 5, lives: 0 }
-        ];
+    const scenarios = [
+      { outcome: 'win', won: true, isPartial: false, score: 5, maxScore: 5, lives: 4 },
+      { outcome: 'partial', won: false, isPartial: true, score: 3, maxScore: 5, lives: 2 },
+      { outcome: 'loss', won: false, isPartial: false, score: 1, maxScore: 5, lives: 0 },
+    ];
 
-        for (const sc of scenarios) {
-            const shareText = FootyUI.buildShareText({
-                gameId,
-                puzzleNum: 42,
-                won: sc.won,
-                outcome: sc.outcome,
-                isPartial: sc.isPartial,
-                score: sc.score,
-                maxScore: sc.maxScore,
-                lives: sc.lives,
-                initialLives: 5,
-                targetName: gameId === 'played_with' ? 'SECRET_MYSTERY_PLAYER_XYZ' : 'Test Target',
-                url: `https://playmaker.best/${lang === 'es' ? 'es/' : ''}games/${gameId}.html`
-            }, 'share');
+    for (const sc of scenarios) {
+      const shareText = FootyUI.buildShareText(
+        {
+          gameId,
+          puzzleNum: 42,
+          won: sc.won,
+          outcome: sc.outcome,
+          isPartial: sc.isPartial,
+          score: sc.score,
+          maxScore: sc.maxScore,
+          lives: sc.lives,
+          initialLives: 5,
+          targetName: gameId === 'played_with' ? 'SECRET_MYSTERY_PLAYER_XYZ' : 'Test Target',
+          url: `https://playmaker.best/${lang === 'es' ? 'es/' : ''}games/${gameId}.html`,
+        },
+        'share'
+      );
 
-            assert.ok(
-                shareText.includes(`⚽ Playmaker: ${expectedTitle} #42`),
-                `[${lang}/${gameId}/${sc.outcome}] Expected title "${expectedTitle} #42" in:\n${shareText}`
-            );
-            assert.ok(
-                !shareText.includes('Daily Quiz') && !shareText.includes('Daily Football Quiz'),
-                `[${lang}/${gameId}/${sc.outcome}] Must not fall back to generic Daily Quiz title`
-            );
-            assert.ok(
-                shareText.includes('utm_source=share'),
-                `[${lang}/${gameId}/${sc.outcome}] Must include utm_source=share`
-            );
-            assert.ok(
-                shareText.includes('utm_medium=social_share'),
-                `[${lang}/${gameId}/${sc.outcome}] Must include utm_medium=social_share`
-            );
-            assert.ok(
-                shareText.includes(`utm_campaign=${gameId}`),
-                `[${lang}/${gameId}/${sc.outcome}] Must include utm_campaign=${gameId}`
-            );
+      assert.ok(
+        shareText.includes(`⚽ Playmaker: ${expectedTitle} #42`),
+        `[${lang}/${gameId}/${sc.outcome}] Expected title "${expectedTitle} #42" in:\n${shareText}`
+      );
+      assert.ok(
+        !shareText.includes('Daily Quiz') && !shareText.includes('Daily Football Quiz'),
+        `[${lang}/${gameId}/${sc.outcome}] Must not fall back to generic Daily Quiz title`
+      );
+      assert.ok(
+        shareText.includes('utm_source=share'),
+        `[${lang}/${gameId}/${sc.outcome}] Must include utm_source=share`
+      );
+      assert.ok(
+        shareText.includes('utm_medium=social_share'),
+        `[${lang}/${gameId}/${sc.outcome}] Must include utm_medium=social_share`
+      );
+      assert.ok(
+        shareText.includes(`utm_campaign=${gameId}`),
+        `[${lang}/${gameId}/${sc.outcome}] Must include utm_campaign=${gameId}`
+      );
 
-            // Check remaining lives (club_connect uses "Out of lives"/"Sin vidas" when !won; teammates has no lives mechanic)
-            if (gameId === 'teammates') {
-                assert.ok(
-                    shareText.includes('📸 Test Target'),
-                    `[${lang}/teammates/${sc.outcome}] Expected star subtitle "📸 Test Target" in:\n${shareText}`
-                );
-                assert.ok(
-                    !shareText.includes('❤️') && !shareText.includes('vidas') && !shareText.includes('left') && !shareText.includes('💔'),
-                    `[${lang}/teammates/${sc.outcome}] Must not include a lives suffix in:\n${shareText}`
-                );
-            } else if (gameId === 'club_connect' && !sc.won) {
-                const expectedOutOfLives = lang === 'es' ? '💔 Sin vidas' : '💔 Out of lives';
-                assert.ok(
-                    shareText.includes(expectedOutOfLives),
-                    `[${lang}/${gameId}/${sc.outcome}] Expected "${expectedOutOfLives}" in:\n${shareText}`
-                );
-            } else {
-                const expectedLivesToken = lang === 'es' ? `❤️ ${sc.lives} vidas` : `❤️ ${sc.lives} left`;
-                assert.ok(
-                    shareText.includes(expectedLivesToken),
-                    `[${lang}/${gameId}/${sc.outcome}] Expected lives "${expectedLivesToken}" in:\n${shareText}`
-                );
-            }
+      // Check remaining lives (club_connect uses "Out of lives"/"Sin vidas" when !won; teammates has no lives mechanic)
+      if (gameId === 'teammates') {
+        assert.ok(
+          shareText.includes('📸 Test Target'),
+          `[${lang}/teammates/${sc.outcome}] Expected star subtitle "📸 Test Target" in:\n${shareText}`
+        );
+        assert.ok(
+          !shareText.includes('❤️') &&
+            !shareText.includes('vidas') &&
+            !shareText.includes('left') &&
+            !shareText.includes('💔'),
+          `[${lang}/teammates/${sc.outcome}] Must not include a lives suffix in:\n${shareText}`
+        );
+      } else if (gameId === 'club_connect' && !sc.won) {
+        const expectedOutOfLives = lang === 'es' ? '💔 Sin vidas' : '💔 Out of lives';
+        assert.ok(
+          shareText.includes(expectedOutOfLives),
+          `[${lang}/${gameId}/${sc.outcome}] Expected "${expectedOutOfLives}" in:\n${shareText}`
+        );
+      } else {
+        const expectedLivesToken = lang === 'es' ? `❤️ ${sc.lives} vidas` : `❤️ ${sc.lives} left`;
+        assert.ok(
+          shareText.includes(expectedLivesToken),
+          `[${lang}/${gameId}/${sc.outcome}] Expected lives "${expectedLivesToken}" in:\n${shareText}`
+        );
+      }
 
-            // Spoiler guard: Played With must NEVER leak the mystery player name in share text
-            if (gameId === 'played_with') {
-                assert.ok(
-                    !shareText.includes('SECRET_MYSTERY_PLAYER_XYZ'),
-                    `[${lang}/played_with/${sc.outcome}] Must not leak mystery player answer in share card!`
-                );
-            }
+      // Spoiler guard: Played With must NEVER leak the mystery player name in share text
+      if (gameId === 'played_with') {
+        assert.ok(
+          !shareText.includes('SECRET_MYSTERY_PLAYER_XYZ'),
+          `[${lang}/played_with/${sc.outcome}] Must not leak mystery player answer in share card!`
+        );
+      }
 
-            // WhatsApp share URL attribution check
-            const waText = FootyUI.buildShareText({
-                gameId,
-                puzzleNum: 42,
-                won: sc.won,
-                outcome: sc.outcome,
-                isPartial: sc.isPartial,
-                score: sc.score,
-                maxScore: sc.maxScore,
-                lives: sc.lives,
-                initialLives: 5,
-                targetName: gameId === 'played_with' ? 'SECRET_MYSTERY_PLAYER_XYZ' : 'Test Target',
-                url: `https://playmaker.best/${lang === 'es' ? 'es/' : ''}games/${gameId}.html`
-            }, 'whatsapp');
-            assert.ok(
-                waText.includes('utm_source=whatsapp'),
-                `[${lang}/${gameId}/${sc.outcome}] WhatsApp share text must include utm_source=whatsapp`
-            );
-            assert.ok(
-                waText.includes('utm_medium=social_share'),
-                `[${lang}/${gameId}/${sc.outcome}] WhatsApp share text must include utm_medium=social_share`
-            );
-            assert.ok(
-                waText.includes(`utm_campaign=${gameId}`),
-                `[${lang}/${gameId}/${sc.outcome}] WhatsApp share text must include utm_campaign=${gameId}`
-            );
-        }
+      // WhatsApp share URL attribution check
+      const waText = FootyUI.buildShareText(
+        {
+          gameId,
+          puzzleNum: 42,
+          won: sc.won,
+          outcome: sc.outcome,
+          isPartial: sc.isPartial,
+          score: sc.score,
+          maxScore: sc.maxScore,
+          lives: sc.lives,
+          initialLives: 5,
+          targetName: gameId === 'played_with' ? 'SECRET_MYSTERY_PLAYER_XYZ' : 'Test Target',
+          url: `https://playmaker.best/${lang === 'es' ? 'es/' : ''}games/${gameId}.html`,
+        },
+        'whatsapp'
+      );
+      assert.ok(
+        waText.includes('utm_source=whatsapp'),
+        `[${lang}/${gameId}/${sc.outcome}] WhatsApp share text must include utm_source=whatsapp`
+      );
+      assert.ok(
+        waText.includes('utm_medium=social_share'),
+        `[${lang}/${gameId}/${sc.outcome}] WhatsApp share text must include utm_medium=social_share`
+      );
+      assert.ok(
+        waText.includes(`utm_campaign=${gameId}`),
+        `[${lang}/${gameId}/${sc.outcome}] WhatsApp share text must include utm_campaign=${gameId}`
+      );
     }
-    console.log(`  ✓ Verified buildShareText() for all 11 games (win/partial/loss) in ${lang.toUpperCase()}`);
+  }
+  console.log(
+    `  ✓ Verified buildShareText() for all 11 games (win/partial/loss) in ${lang.toUpperCase()}`
+  );
 }
 
 // Test 1b: Teammates customEmojiGrid, partial-win formatting, and missing targetName fallback in EN and ES
 for (const lang of ['en', 'es']) {
-    const { mockWin } = createMockWindow({ lang });
-    const { FootyUI } = loadFootyEnv(mockWin);
-    const grid = '🟩⬛🟩🟩⬛\n🟩🟩⬛🟩🟩';
+  const { mockWin } = createMockWindow({ lang });
+  const { FootyUI } = loadFootyEnv(mockWin);
+  const grid = '🟩⬛🟩🟩⬛\n🟩🟩⬛🟩🟩';
 
-    const partialText = FootyUI.buildShareText({
-        gameId: 'teammates',
-        puzzleNum: 15,
-        won: true,
-        isPartial: true,
-        outcome: 'partial',
-        score: 7,
-        maxScore: 10,
-        targetName: 'Lionel Messi',
-        customEmojiGrid: grid,
-        url: `https://playmaker.best/${lang === 'es' ? 'es/' : ''}games/teammates.html`
-    }, 'share');
+  const partialText = FootyUI.buildShareText(
+    {
+      gameId: 'teammates',
+      puzzleNum: 15,
+      won: true,
+      isPartial: true,
+      outcome: 'partial',
+      score: 7,
+      maxScore: 10,
+      targetName: 'Lionel Messi',
+      customEmojiGrid: grid,
+      url: `https://playmaker.best/${lang === 'es' ? 'es/' : ''}games/teammates.html`,
+    },
+    'share'
+  );
 
-    const expectedTitle = lang === 'es' ? '⚽ Playmaker: Compañeros #15' : '⚽ Playmaker: Teammates #15';
-    assert.ok(partialText.includes(expectedTitle), `[${lang}] Expected title "${expectedTitle}" in:\n${partialText}`);
-    assert.ok(partialText.includes('📸 Lionel Messi'), `[${lang}] Expected star name in:\n${partialText}`);
-    assert.ok(partialText.includes(grid), `[${lang}] Expected 2x5 customEmojiGrid in:\n${partialText}`);
-    assert.ok(partialText.includes('7/10'), `[${lang}] Expected 7/10 partial score in:\n${partialText}`);
-    assert.ok(partialText.includes('utm_source=share'), `[${lang}] Expected utm_source=share in:\n${partialText}`);
-    assert.ok(
-        !partialText.includes('❤️') && !partialText.includes('vidas') && !partialText.includes('left'),
-        `[${lang}] Teammates share card must omit lives suffix:\n${partialText}`
-    );
+  const expectedTitle =
+    lang === 'es' ? '⚽ Playmaker: Compañeros #15' : '⚽ Playmaker: Teammates #15';
+  assert.ok(
+    partialText.includes(expectedTitle),
+    `[${lang}] Expected title "${expectedTitle}" in:\n${partialText}`
+  );
+  assert.ok(
+    partialText.includes('📸 Lionel Messi'),
+    `[${lang}] Expected star name in:\n${partialText}`
+  );
+  assert.ok(
+    partialText.includes(grid),
+    `[${lang}] Expected 2x5 customEmojiGrid in:\n${partialText}`
+  );
+  assert.ok(
+    partialText.includes('7/10'),
+    `[${lang}] Expected 7/10 partial score in:\n${partialText}`
+  );
+  assert.ok(
+    partialText.includes('utm_source=share'),
+    `[${lang}] Expected utm_source=share in:\n${partialText}`
+  );
+  assert.ok(
+    !partialText.includes('❤️') && !partialText.includes('vidas') && !partialText.includes('left'),
+    `[${lang}] Teammates share card must omit lives suffix:\n${partialText}`
+  );
 
-    const fallbackText = FootyUI.buildShareText({
-        gameId: 'teammates',
-        puzzleNum: 15,
-        won: false,
-        isPartial: false,
-        outcome: 'loss',
-        score: 0,
-        maxScore: 10,
-        targetName: '',
-        customEmojiGrid: '⬛⬛⬛⬛⬛\n⬛⬛⬛⬛⬛',
-        url: `https://playmaker.best/${lang === 'es' ? 'es/' : ''}games/teammates.html`
-    }, 'whatsapp');
+  const fallbackText = FootyUI.buildShareText(
+    {
+      gameId: 'teammates',
+      puzzleNum: 15,
+      won: false,
+      isPartial: false,
+      outcome: 'loss',
+      score: 0,
+      maxScore: 10,
+      targetName: '',
+      customEmojiGrid: '⬛⬛⬛⬛⬛\n⬛⬛⬛⬛⬛',
+      url: `https://playmaker.best/${lang === 'es' ? 'es/' : ''}games/teammates.html`,
+    },
+    'whatsapp'
+  );
 
-    const expectedFallbackStar = lang === 'es' ? '📸 Estrella del Día' : "📸 Today's Star";
-    assert.ok(fallbackText.includes(expectedFallbackStar), `[${lang}] Expected fallback star label in:\n${fallbackText}`);
-    assert.ok(!fallbackText.includes('undefined'), `[${lang}] Must never print undefined in:\n${fallbackText}`);
-    assert.ok(fallbackText.includes('utm_source=whatsapp'), `[${lang}] Expected utm_source=whatsapp in:\n${fallbackText}`);
+  const expectedFallbackStar = lang === 'es' ? '📸 Estrella del Día' : "📸 Today's Star";
+  assert.ok(
+    fallbackText.includes(expectedFallbackStar),
+    `[${lang}] Expected fallback star label in:\n${fallbackText}`
+  );
+  assert.ok(
+    !fallbackText.includes('undefined'),
+    `[${lang}] Must never print undefined in:\n${fallbackText}`
+  );
+  assert.ok(
+    fallbackText.includes('utm_source=whatsapp'),
+    `[${lang}] Expected utm_source=whatsapp in:\n${fallbackText}`
+  );
 }
-console.log('  ✓ Verified Teammates customEmojiGrid, partial-win status, and fallback star label in EN and ES');
+console.log(
+  '  ✓ Verified Teammates customEmojiGrid, partial-win status, and fallback star label in EN and ES'
+);
 
 // Test 2: Future game added to GAMES_REGISTRY resolves its name instead of 'Daily Quiz'
 {
-    const { mockWin } = createMockWindow({ lang: 'en' });
-    const { FootyUI } = loadFootyEnv(mockWin);
-    FootyUI.GAMES_REGISTRY.push({
-        id: 'future_trivia',
-        nameKey: 'game_future_trivia',
-        defaultName: 'Future Trivia',
-        file: 'future_trivia.html'
-    });
-    const text = FootyUI.buildShareText({
-        gameId: 'future_trivia',
-        puzzleNum: 7,
-        won: true,
-        score: 3,
-        maxScore: 3,
-        lives: 4
-    }, 'share');
-    assert.ok(text.includes('⚽ Playmaker: Future Trivia #7'), `Expected registry fallback name, got:\n${text}`);
-    assert.ok(!text.includes('Daily Quiz'), 'Must never fall back to Daily Quiz for registered games');
-    console.log('  ✓ Resolves fallback game name from GAMES_REGISTRY for future games');
+  const { mockWin } = createMockWindow({ lang: 'en' });
+  const { FootyUI } = loadFootyEnv(mockWin);
+  FootyUI.GAMES_REGISTRY.push({
+    id: 'future_trivia',
+    nameKey: 'game_future_trivia',
+    defaultName: 'Future Trivia',
+    file: 'future_trivia.html',
+  });
+  const text = FootyUI.buildShareText(
+    {
+      gameId: 'future_trivia',
+      puzzleNum: 7,
+      won: true,
+      score: 3,
+      maxScore: 3,
+      lives: 4,
+    },
+    'share'
+  );
+  assert.ok(
+    text.includes('⚽ Playmaker: Future Trivia #7'),
+    `Expected registry fallback name, got:\n${text}`
+  );
+  assert.ok(
+    !text.includes('Daily Quiz'),
+    'Must never fall back to Daily Quiz for registered games'
+  );
+  console.log('  ✓ Resolves fallback game name from GAMES_REGISTRY for future games');
 }
 
 // Test 3: FootyModal.show() wires #modal-share-btn, #modal-whatsapp-btn, and #modal-emoji-preview,
 // and FootyUI.share() tracks telemetry, throttles within 600ms, and uses _fallbackShare() on clipboard rejection
 async function runAsyncModalTests() {
-    const env = createMockWindow({
-        lang: 'en',
-        url: 'https://playmaker.best/games/linem_up.html',
-        rejectClipboard: true
-    });
-    const { FootyUI } = loadFootyEnv(env.mockWin);
+  const env = createMockWindow({
+    lang: 'en',
+    url: 'https://playmaker.best/games/linem_up.html',
+    rejectClipboard: true,
+  });
+  const { FootyUI } = loadFootyEnv(env.mockWin);
 
-    const modal = env.registerEl(createMockElement('result-modal', 'div'));
-    const card = createMockElement('modal-card', 'div');
-    card.classList.add('fa-modal-card');
-    const actionRow = createMockElement('modal-actions', 'div');
-    const shareBtn = env.registerEl(createMockElement('modal-share-btn', 'button'));
-    actionRow.appendChild(shareBtn);
-    card.appendChild(actionRow);
-    modal.appendChild(card);
+  const modal = env.registerEl(createMockElement('result-modal', 'div'));
+  const card = createMockElement('modal-card', 'div');
+  card.classList.add('fa-modal-card');
+  const actionRow = createMockElement('modal-actions', 'div');
+  const shareBtn = env.registerEl(createMockElement('modal-share-btn', 'button'));
+  actionRow.appendChild(shareBtn);
+  card.appendChild(actionRow);
+  modal.appendChild(card);
 
-    // Ensure dynamically created buttons can also be found via getElementById
-    const origInsertBefore = actionRow.insertBefore.bind(actionRow);
-    actionRow.insertBefore = (node, ref) => {
-        env.registerEl(node);
-        return origInsertBefore(node, ref);
-    };
-    const origCardInsertBefore = card.insertBefore.bind(card);
-    card.insertBefore = (node, ref) => {
-        env.registerEl(node);
-        return origCardInsertBefore(node, ref);
-    };
+  // Ensure dynamically created buttons can also be found via getElementById
+  const origInsertBefore = actionRow.insertBefore.bind(actionRow);
+  actionRow.insertBefore = (node, ref) => {
+    env.registerEl(node);
+    return origInsertBefore(node, ref);
+  };
+  const origCardInsertBefore = card.insertBefore.bind(card);
+  card.insertBefore = (node, ref) => {
+    env.registerEl(node);
+    return origCardInsertBefore(node, ref);
+  };
 
-    const modalCtrl = new FootyUI.FootyModal({ modalId: 'result-modal' });
-    modalCtrl.show({
-        gameId: 'linem_up',
-        puzzleNum: 19,
-        won: true,
-        outcome: 'win',
-        score: 6,
-        maxScore: 6,
-        lives: 4,
-        initialLives: 5,
-        targetName: 'Real Madrid vs Barcelona (2011)',
-        customEmojiGrid: '🛡️ Real Madrid: 🟩🟩🟩\n⚔️ Barcelona: 🟩🟩🟩'
-    });
+  const modalCtrl = new FootyUI.FootyModal({ modalId: 'result-modal' });
+  modalCtrl.show({
+    gameId: 'linem_up',
+    puzzleNum: 19,
+    won: true,
+    outcome: 'win',
+    score: 6,
+    maxScore: 6,
+    lives: 4,
+    initialLives: 5,
+    targetName: 'Real Madrid vs Barcelona (2011)',
+    customEmojiGrid: '🛡️ Real Madrid: 🟩🟩🟩\n⚔️ Barcelona: 🟩🟩🟩',
+  });
 
-    const waBtn = env.mockWin.document.getElementById('modal-whatsapp-btn');
-    const emojiPreview = env.mockWin.document.getElementById('modal-emoji-preview');
-    assert.strictEqual(typeof shareBtn.onclick, 'function', 'FootyModal.show() must wire #modal-share-btn.onclick');
-    assert.strictEqual(typeof waBtn.onclick, 'function', 'FootyModal.show() must wire #modal-whatsapp-btn.onclick');
-    assert.strictEqual(typeof emojiPreview.onclick, 'function', 'FootyModal.show() must wire #modal-emoji-preview.onclick');
+  const waBtn = env.mockWin.document.getElementById('modal-whatsapp-btn');
+  const emojiPreview = env.mockWin.document.getElementById('modal-emoji-preview');
+  assert.strictEqual(
+    typeof shareBtn.onclick,
+    'function',
+    'FootyModal.show() must wire #modal-share-btn.onclick'
+  );
+  assert.strictEqual(
+    typeof waBtn.onclick,
+    'function',
+    'FootyModal.show() must wire #modal-whatsapp-btn.onclick'
+  );
+  assert.strictEqual(
+    typeof emojiPreview.onclick,
+    'function',
+    'FootyModal.show() must wire #modal-emoji-preview.onclick'
+  );
 
-    // Click SHARE -> clipboard rejects -> falls back to document.execCommand('copy')
-    shareBtn.onclick({ preventDefault: () => {} });
-    await new Promise(resolve => setImmediate(resolve));
-    assert.strictEqual(env.execCommandCalls.filter(c => c === 'copy').length, 1, 'Rejected clipboard write must fall back to _fallbackShare() execCommand("copy")');
+  // Click SHARE -> clipboard rejects -> falls back to document.execCommand('copy')
+  shareBtn.onclick({ preventDefault: () => {} });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.strictEqual(
+    env.execCommandCalls.filter((c) => c === 'copy').length,
+    1,
+    'Rejected clipboard write must fall back to _fallbackShare() execCommand("copy")'
+  );
 
-    // Immediate second click within 600ms is throttled
-    shareBtn.onclick({ preventDefault: () => {} });
-    await new Promise(resolve => setImmediate(resolve));
-    assert.strictEqual(env.execCommandCalls.filter(c => c === 'copy').length, 1, 'Second share click within 600ms must be throttled');
+  // Immediate second click within 600ms is throttled
+  shareBtn.onclick({ preventDefault: () => {} });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.strictEqual(
+    env.execCommandCalls.filter((c) => c === 'copy').length,
+    1,
+    'Second share click within 600ms must be throttled'
+  );
 
-    // Click after 700ms succeeds again
-    env.advanceTime(700);
-    shareBtn.onclick({ preventDefault: () => {} });
-    await new Promise(resolve => setImmediate(resolve));
-    assert.strictEqual(env.execCommandCalls.filter(c => c === 'copy').length, 2, 'Share click after 600ms throttle window must execute');
+  // Click after 700ms succeeds again
+  env.advanceTime(700);
+  shareBtn.onclick({ preventDefault: () => {} });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.strictEqual(
+    env.execCommandCalls.filter((c) => c === 'copy').length,
+    2,
+    'Share click after 600ms throttle window must execute'
+  );
 
-    // Click WHATSAPP -> opens api.whatsapp.com with accurate text and utm_source=whatsapp
-    waBtn.onclick({ preventDefault: () => {} });
-    assert.strictEqual(env.openedUrls.length, 1, 'WhatsApp button must open WhatsApp share URL');
-    const decodedWa = decodeURIComponent(env.openedUrls[0].url.split('text=')[1]);
-    assert.ok(decodedWa.includes("⚽ Playmaker: Lin'em Up #19"), 'WhatsApp text must include Lin\'em Up title');
-    assert.ok(decodedWa.includes('🏆 Real Madrid vs Barcelona (2011)'), 'WhatsApp text must include clash subtitle');
-    assert.ok(decodedWa.includes('🛡️ Real Madrid: 🟩🟩🟩'), 'WhatsApp text must include custom emoji grid');
-    assert.ok(decodedWa.includes('❤️ 4 left'), 'WhatsApp text must include real remaining lives');
-    assert.ok(decodedWa.includes('utm_source=whatsapp'), 'WhatsApp text must include utm_source=whatsapp');
-    assert.ok(decodedWa.includes('utm_medium=social_share'), 'WhatsApp text must include utm_medium=social_share');
-    assert.ok(decodedWa.includes('utm_campaign=linem_up'), 'WhatsApp text must include utm_campaign=linem_up');
+  // Click WHATSAPP -> opens api.whatsapp.com with accurate text and utm_source=whatsapp
+  waBtn.onclick({ preventDefault: () => {} });
+  assert.strictEqual(env.openedUrls.length, 1, 'WhatsApp button must open WhatsApp share URL');
+  const decodedWa = decodeURIComponent(env.openedUrls[0].url.split('text=')[1]);
+  assert.ok(
+    decodedWa.includes("⚽ Playmaker: Lin'em Up #19"),
+    "WhatsApp text must include Lin'em Up title"
+  );
+  assert.ok(
+    decodedWa.includes('🏆 Real Madrid vs Barcelona (2011)'),
+    'WhatsApp text must include clash subtitle'
+  );
+  assert.ok(
+    decodedWa.includes('🛡️ Real Madrid: 🟩🟩🟩'),
+    'WhatsApp text must include custom emoji grid'
+  );
+  assert.ok(decodedWa.includes('❤️ 4 left'), 'WhatsApp text must include real remaining lives');
+  assert.ok(
+    decodedWa.includes('utm_source=whatsapp'),
+    'WhatsApp text must include utm_source=whatsapp'
+  );
+  assert.ok(
+    decodedWa.includes('utm_medium=social_share'),
+    'WhatsApp text must include utm_medium=social_share'
+  );
+  assert.ok(
+    decodedWa.includes('utm_campaign=linem_up'),
+    'WhatsApp text must include utm_campaign=linem_up'
+  );
 
-    const waUrlMatch = decodedWa.match(/https:\/\/\S+/);
-    assert.ok(waUrlMatch, 'WhatsApp text must include canonical share URL');
-    const parsedShareUrl = new URL(waUrlMatch[0]);
-    assert.deepStrictEqual(
-        Array.from(parsedShareUrl.searchParams.keys()).sort(),
-        ['utm_campaign', 'utm_medium', 'utm_source'],
-        'Share URL must only contain UTM parameters (no visitorId, sessionId, or score)'
-    );
+  const waUrlMatch = decodedWa.match(/https:\/\/\S+/);
+  assert.ok(waUrlMatch, 'WhatsApp text must include canonical share URL');
+  const parsedShareUrl = new URL(waUrlMatch[0]);
+  assert.deepStrictEqual(
+    Array.from(parsedShareUrl.searchParams.keys()).sort(),
+    ['utm_campaign', 'utm_medium', 'utm_source'],
+    'Share URL must only contain UTM parameters (no visitorId, sessionId, or score)'
+  );
 
-    console.log('  ✓ Verified FootyModal.show() wiring, 600ms throttle, WhatsApp share, and clipboard fallback');
+  console.log(
+    '  ✓ Verified FootyModal.show() wiring, 600ms throttle, WhatsApp share, and clipboard fallback'
+  );
 }
 
 // Test 4: Static regression guard on the five updated templates
 {
-    const updatedTemplates = [
-        'anyone_but_template.html',
-        'passport_fc_template.html',
-        'played_with_template.html',
-        'this_and_that_template.html',
-        'linem_up_template.html',
-        'teammates_template.html'
-    ];
-    for (const file of updatedTemplates) {
-        const content = fs.readFileSync(path.join(__dirname, '../templates', file), 'utf8');
-        assert.ok(
-            !/getElementById\(['"]modal-share-btn['"]\)\??\.addEventListener\(\s*['"]click['"]/.test(content),
-            `${file} must not bind duplicate addEventListener('click') on #modal-share-btn`
-        );
-        assert.ok(
-            !/function\s+doShare\s*\(/.test(content),
-            `${file} must not contain unused doShare() helper`
-        );
-    }
-    const linemUp = fs.readFileSync(path.join(__dirname, '../templates/linem_up_template.html'), 'utf8');
+  const updatedTemplates = [
+    'anyone_but_template.html',
+    'passport_fc_template.html',
+    'played_with_template.html',
+    'this_and_that_template.html',
+    'linem_up_template.html',
+    'teammates_template.html',
+  ];
+  for (const file of updatedTemplates) {
+    const content = fs.readFileSync(path.join(__dirname, '../templates', file), 'utf8');
     assert.ok(
-        !linemUp.includes('navigator.clipboard.writeText'),
-        'linem_up_template.html must not bypass FootyUI.share() with raw navigator.clipboard.writeText'
+      !/getElementById\(['"]modal-share-btn['"]\)\??\.addEventListener\(\s*['"]click['"]/.test(
+        content
+      ),
+      `${file} must not bind duplicate addEventListener('click') on #modal-share-btn`
     );
-    console.log('  ✓ Verified no duplicate #modal-share-btn listeners, doShare(), or clipboard overrides in updated templates');
+    assert.ok(
+      !/function\s+doShare\s*\(/.test(content),
+      `${file} must not contain unused doShare() helper`
+    );
+  }
+  const linemUp = fs.readFileSync(
+    path.join(__dirname, '../templates/linem_up_template.html'),
+    'utf8'
+  );
+  assert.ok(
+    !linemUp.includes('navigator.clipboard.writeText'),
+    'linem_up_template.html must not bypass FootyUI.share() with raw navigator.clipboard.writeText'
+  );
+  console.log(
+    '  ✓ Verified no duplicate #modal-share-btn listeners, doShare(), or clipboard overrides in updated templates'
+  );
 }
 
-runAsyncModalTests().then(() => {
+runAsyncModalTests()
+  .then(() => {
     console.log('\n🎉 ALL SHARE FORMATTING & MODAL WIRING TESTS PASSED!\n');
-}).catch((err) => {
+  })
+  .catch((err) => {
     console.error(err);
     process.exit(1);
-});
+  });

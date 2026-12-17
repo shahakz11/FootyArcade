@@ -8,7 +8,6 @@ import subprocess
 import sys
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
-from pathlib import Path
 from unittest import mock
 
 from scripts.verify_ci import REPO_ROOT, STAGES, build_command, run_stages
@@ -86,9 +85,11 @@ class TestCiParity(unittest.TestCase):
 
     def test_runner_fails_fast_when_node_missing(self):
         stderr = io.StringIO()
-        with mock.patch("scripts.verify_ci.shutil.which", return_value=None), mock.patch(
-            "scripts.verify_ci.subprocess.run"
-        ) as mock_run, redirect_stderr(stderr):
+        with (
+            mock.patch("scripts.verify_ci.shutil.which", return_value=None),
+            mock.patch("scripts.verify_ci.subprocess.run") as mock_run,
+            redirect_stderr(stderr),
+        ):
             rc = run_stages(stage="compile_and_stage")
 
         self.assertEqual(rc, 1)
@@ -105,14 +106,11 @@ class TestCiParity(unittest.TestCase):
 
         stdout = io.StringIO()
         stderr = io.StringIO()
-        with mock.patch(
-            "scripts.verify_ci.shutil.which", return_value="/usr/bin/node"
-        ), mock.patch(
-            "scripts.verify_ci.subprocess.run", side_effect=fake_run
-        ), redirect_stdout(
-            stdout
-        ), redirect_stderr(
-            stderr
+        with (
+            mock.patch("scripts.verify_ci.shutil.which", return_value="/usr/bin/node"),
+            mock.patch("scripts.verify_ci.subprocess.run", side_effect=fake_run),
+            redirect_stdout(stdout),
+            redirect_stderr(stderr),
         ):
             rc = run_stages(stage="compile_and_stage")
 

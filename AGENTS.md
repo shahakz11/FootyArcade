@@ -60,6 +60,51 @@ To configure or rotate the `CLASPRC_JSON` GitHub Actions repository secret:
 - Preview locally from the repository root using `./StartServer.command` or `python3 -m http.server 8000`. Source files remain at the repository root so local preview works without a build step.
 - Deploy hosting manually with `npm run deploy:hosting` (or `npm run deploy` for Apps Script + Hosting), which automatically runs `python3 scripts/stage_hosting_dist.py` first.
 
+## Pre-Commit, Linting, Formatting & Typechecking
+
+All Python, JavaScript, and TypeScript code is checked locally via `pre-commit` and enforced in strict mode on every pull request and push to `main` by `.github/workflows/lint.yml`.
+
+### One-Time Setup
+
+```bash
+npm ci
+npm --prefix video_engine ci
+pip install ruff pre-commit
+pre-commit install
+```
+
+### Verification Commands (Parity with `.github/workflows/lint.yml`)
+
+Run the full polyglot check suite in one command:
+
+```bash
+npm run check:all
+```
+
+Or run individual checks (these match the exact commands executed by `.github/workflows/lint.yml`):
+
+| Command | Scope | Config |
+| --- | --- | --- |
+| `ruff check .` | Python lint check across root, `scripts/`, and `tests/` | `pyproject.toml` (`py310`) |
+| `ruff format --check .` | Python formatting check | `pyproject.toml` |
+| `npm run lint:js` | JavaScript lint check (browser, GAS, Node tests/configs) | `eslint.config.mjs` |
+| `npm run format:check` | JavaScript formatting check | `.prettierrc.json`, `.prettierignore` |
+| `npm --prefix video_engine run typecheck` | TypeScript strict typecheck (`tsc --noEmit`) | `video_engine/tsconfig.json` |
+| `npm run lint` | Runs `npm run lint:js && ruff check .` | `eslint.config.mjs`, `pyproject.toml` |
+| `npm run typecheck` | Alias for `npm --prefix video_engine run typecheck` | `video_engine/tsconfig.json` |
+| `pre-commit run --all-files` | Runs all pre-commit hooks (YAML/JSON/AST/merge-conflict/whitespace, Ruff, ESLint, Prettier, `tsc --noEmit`) | `.pre-commit-config.yaml` |
+
+Auto-formatting helpers (run before committing when format checks fail):
+
+```bash
+ruff format .
+npx prettier --write .
+```
+
+Notes:
+- After formatting or editing `google-apps-script.js`, run `npm run predeploy:gas` to keep `gas/Code.js` byte-for-byte synchronized.
+- After formatting or editing `games/footy-ui.js`, `games/footy-i18n.js`, or `games/footy-lobby.js`, run `npm run build:runtime` to refresh the minified assets.
+
 ## Running Tests
 
 Requires **Python 3.10** (standard library only) and **Node.js 20** on `PATH` (matching `.github/workflows/deploy.yml`).

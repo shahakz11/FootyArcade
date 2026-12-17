@@ -3,7 +3,6 @@ tests/test_var_mechanism.py — Test Suite for VAR Review Mechanism & Anti-Hallu
 """
 
 import os
-import re
 import unittest
 import glob
 
@@ -11,7 +10,6 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 class TestVarMechanism(unittest.TestCase):
-
     def test_no_hardcoded_club_fallbacks_in_top_transfers_template(self):
         """Ensure templates/top_transfers_template.html has no hardcoded Schalke or Huntelaar fallbacks."""
         template_path = os.path.join(REPO_ROOT, "templates", "top_transfers_template.html")
@@ -19,15 +17,27 @@ class TestVarMechanism(unittest.TestCase):
             content = f.read()
 
         # Check for hardcoded fallbacks
-        self.assertNotIn("|| 'Schalke'", content, "Found hardcoded 'Schalke' fallback in top_transfers_template.html")
-        self.assertNotIn("playerName.toLowerCase().includes('huntelaar')", content, "Found hardcoded Huntelaar check in top_transfers_template.html")
-        self.assertNotIn("you MUST set accepted=true", content, "Found forced acceptance prompt in top_transfers_template.html")
+        self.assertNotIn(
+            "|| 'Schalke'",
+            content,
+            "Found hardcoded 'Schalke' fallback in top_transfers_template.html",
+        )
+        self.assertNotIn(
+            "playerName.toLowerCase().includes('huntelaar')",
+            content,
+            "Found hardcoded Huntelaar check in top_transfers_template.html",
+        )
+        self.assertNotIn(
+            "you MUST set accepted=true",
+            content,
+            "Found forced acceptance prompt in top_transfers_template.html",
+        )
 
     def test_no_hardcoded_club_fallbacks_in_compiled_top_transfers(self):
         """Ensure all compiled top_transfers HTML files (English & Spanish) are free of hardcoded fallbacks."""
         patterns = [
             os.path.join(REPO_ROOT, "games", "top_transfers*.html"),
-            os.path.join(REPO_ROOT, "es", "games", "top_transfers*.html")
+            os.path.join(REPO_ROOT, "es", "games", "top_transfers*.html"),
         ]
         files = []
         for p in patterns:
@@ -39,8 +49,14 @@ class TestVarMechanism(unittest.TestCase):
             with open(fpath, "r", encoding="utf-8") as f:
                 c = f.read()
             self.assertNotIn("|| 'Schalke'", c, f"Found hardcoded 'Schalke' fallback in {fpath}")
-            self.assertNotIn("playerName.toLowerCase().includes('huntelaar')", c, f"Found hardcoded Huntelaar check in {fpath}")
-            self.assertNotIn("you MUST set accepted=true", c, f"Found forced acceptance prompt in {fpath}")
+            self.assertNotIn(
+                "playerName.toLowerCase().includes('huntelaar')",
+                c,
+                f"Found hardcoded Huntelaar check in {fpath}",
+            )
+            self.assertNotIn(
+                "you MUST set accepted=true", c, f"Found forced acceptance prompt in {fpath}"
+            )
 
     def test_google_apps_script_var_configuration(self):
         """Verify google-apps-script.js has strict anti-hallucination rules, search-grounded Gemini-only waterfall (no Groq), Pending staging, and to_club schema."""
@@ -50,19 +66,39 @@ class TestVarMechanism(unittest.TestCase):
 
         # Check API Key: Gemini only, zero Groq references
         self.assertIn("GEMINI_API_KEY", content, "Missing GEMINI_API_KEY in google-apps-script.js")
-        self.assertNotIn("GROQ_API_KEY", content, "GROQ_API_KEY must be removed from google-apps-script.js")
-        self.assertNotIn("api.groq.com", content, "Groq API calls must be removed from google-apps-script.js")
+        self.assertNotIn(
+            "GROQ_API_KEY", content, "GROQ_API_KEY must be removed from google-apps-script.js"
+        )
+        self.assertNotIn(
+            "api.groq.com", content, "Groq API calls must be removed from google-apps-script.js"
+        )
 
         # Check Gemini search grounded models
-        self.assertIn("gemini-2.5-flash", content, "Missing gemini-2.5-flash in google-apps-script.js")
-        self.assertIn("gemini-2.5-flash-lite", content, "Missing gemini-2.5-flash-lite in google-apps-script.js")
+        self.assertIn(
+            "gemini-2.5-flash", content, "Missing gemini-2.5-flash in google-apps-script.js"
+        )
+        self.assertIn(
+            "gemini-2.5-flash-lite",
+            content,
+            "Missing gemini-2.5-flash-lite in google-apps-script.js",
+        )
         self.assertIn("googleSearch", content, "Missing googleSearch tool in google-apps-script.js")
 
         # Ensure retired Gemini and ungrounded Groq models are not present
-        self.assertNotIn("gemini-2.0-flash", content, "Retired gemini-2.0-flash found in google-apps-script.js")
-        self.assertNotIn("gemini-1.5-flash", content, "Retired gemini-1.5-flash found in google-apps-script.js")
-        self.assertNotIn("llama-3.3-70b-versatile", content, "Ungrounded Groq model found in google-apps-script.js")
-        self.assertNotIn("llama-3.1-8b-instant", content, "Ungrounded Groq model found in google-apps-script.js")
+        self.assertNotIn(
+            "gemini-2.0-flash", content, "Retired gemini-2.0-flash found in google-apps-script.js"
+        )
+        self.assertNotIn(
+            "gemini-1.5-flash", content, "Retired gemini-1.5-flash found in google-apps-script.js"
+        )
+        self.assertNotIn(
+            "llama-3.3-70b-versatile",
+            content,
+            "Ungrounded Groq model found in google-apps-script.js",
+        )
+        self.assertNotIn(
+            "llama-3.1-8b-instant", content, "Ungrounded Groq model found in google-apps-script.js"
+        )
 
         # Check human-approval staging & mark_review_applied endpoint
         self.assertIn("ensurePuzzleOverridesHeaders", content)
@@ -71,10 +107,16 @@ class TestVarMechanism(unittest.TestCase):
         self.assertIn("rowStatus !== 'Approved'", content)
 
         # Check JSON parser helper
-        self.assertIn("function parseVarJsonResponse", content, "Missing parseVarJsonResponse in google-apps-script.js")
+        self.assertIn(
+            "function parseVarJsonResponse",
+            content,
+            "Missing parseVarJsonResponse in google-apps-script.js",
+        )
 
         # Check strict anti-hallucination prompt rules
-        self.assertIn("ZERO HALLUCINATION POLICY", content, "Missing ZERO HALLUCINATION POLICY in prompt")
+        self.assertIn(
+            "ZERO HALLUCINATION POLICY", content, "Missing ZERO HALLUCINATION POLICY in prompt"
+        )
         self.assertIn("DEFAULT TO REJECT", content, "Missing DEFAULT TO REJECT rule in prompt")
         self.assertIn("to_club", content, "Missing to_club in schema/return output")
         self.assertIn("from_club", content, "Missing from_club in schema/return output")
@@ -114,6 +156,7 @@ class TestVarMechanism(unittest.TestCase):
         self.assertIn("GEMINI_API_KEY", content)
         self.assertNotIn("GROQ_API_KEY", content)
         self.assertNotIn("api.groq.com", content)
+
     def test_top_transfers_club_mode_var_directionality_in_gas(self):
         """Verify google-apps-script.js enforces incoming record signings for Club Mode and rejects outgoing departures."""
         gas_path = os.path.join(REPO_ROOT, "google-apps-script.js")
@@ -133,6 +176,7 @@ class TestVarMechanism(unittest.TestCase):
 
         self.assertIn("Top record signings / incoming transfers TO", content)
         self.assertIn("Outgoing departures/sales FROM", content)
+
     def test_google_apps_script_fee_and_goals_cutoff_enforcement(self):
         """Verify google-apps-script.js has deterministic cutoff parsing and threshold rejection."""
         gas_path = os.path.join(REPO_ROOT, "google-apps-script.js")
@@ -168,14 +212,35 @@ class TestVarMechanism(unittest.TestCase):
         for fpath in paths:
             with open(fpath, "r", encoding="utf-8") as f:
                 content = f.read()
-            self.assertNotIn("parsed.length === 10", content, f"Hardcoded parsed.length === 10 found in {fpath}")
-            self.assertNotIn("10th-place cutoff fee is", content, f"Hardcoded 10th-place cutoff label found in {fpath}")
-            self.assertNotIn("activeGameData.transfers.length > 10", content, f"Hardcoded > 10 trim check found in {fpath}")
-            self.assertIn("initialTransfersLength > 0 && parsed.length === initialTransfersLength", content, f"Missing dynamic VAR restore length check in {fpath}")
-            self.assertIn("${cutoffRankLabel}-place cutoff fee is ${formattedCutoff}", content, f"Missing dynamic cutoff rank label in {fpath}")
-            self.assertIn("activeGameData.transfers.length > maxListLength", content, f"Missing dynamic VAR trim check in {fpath}")
+            self.assertNotIn(
+                "parsed.length === 10", content, f"Hardcoded parsed.length === 10 found in {fpath}"
+            )
+            self.assertNotIn(
+                "10th-place cutoff fee is",
+                content,
+                f"Hardcoded 10th-place cutoff label found in {fpath}",
+            )
+            self.assertNotIn(
+                "activeGameData.transfers.length > 10",
+                content,
+                f"Hardcoded > 10 trim check found in {fpath}",
+            )
+            self.assertIn(
+                "initialTransfersLength > 0 && parsed.length === initialTransfersLength",
+                content,
+                f"Missing dynamic VAR restore length check in {fpath}",
+            )
+            self.assertIn(
+                "${cutoffRankLabel}-place cutoff fee is ${formattedCutoff}",
+                content,
+                f"Missing dynamic cutoff rank label in {fpath}",
+            )
+            self.assertIn(
+                "activeGameData.transfers.length > maxListLength",
+                content,
+                f"Missing dynamic VAR trim check in {fpath}",
+            )
 
 
 if __name__ == "__main__":
     unittest.main()
-

@@ -19,7 +19,6 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 class TestPassportFcFrontend(unittest.TestCase):
-
     def setUp(self):
         self.template_path = os.path.join(PROJECT_ROOT, "templates", "passport_fc_template.html")
         with open(self.template_path, "r", encoding="utf-8") as f:
@@ -33,31 +32,53 @@ class TestPassportFcFrontend(unittest.TestCase):
         self.assertIn("wrongGuesses.has(playerName)", self.template_html)
 
         # Ensure wrongGuesses.has(playerName) is checked before livesCtrl.lose(1) inside !isStepValid
-        else_idx = self.template_html.find("} else {\n                // Block duplicate wrong guesses")
+        else_idx = self.template_html.find(
+            "} else {\n                // Block duplicate wrong guesses"
+        )
         has_idx = self.template_html.find("wrongGuesses.has(playerName)", else_idx)
         lose_idx = self.template_html.find("livesCtrl.lose(1);", else_idx)
-        self.assertGreater(else_idx, 0, "Expected duplicate wrong guess guard inside !isStepValid else branch")
+        self.assertGreater(
+            else_idx, 0, "Expected duplicate wrong guess guard inside !isStepValid else branch"
+        )
         self.assertGreater(has_idx, else_idx)
-        self.assertLess(has_idx, lose_idx, "wrongGuesses.has(playerName) must run before livesCtrl.lose(1)")
+        self.assertLess(
+            has_idx, lose_idx, "wrongGuesses.has(playerName) must run before livesCtrl.lose(1)"
+        )
 
     def test_all_compiled_en_and_es_pages_match_template_logic(self):
         """Verify all 16 compiled EN and ES Passport FC pages include hardened guess validation."""
         en_files = sorted(glob.glob(os.path.join(PROJECT_ROOT, "games", "passport_fc*.html")))
         es_files = sorted(glob.glob(os.path.join(PROJECT_ROOT, "es", "games", "passport_fc*.html")))
-        self.assertEqual(len(en_files), 8, f"Expected 8 EN passport_fc pages, found {len(en_files)}")
-        self.assertEqual(len(es_files), 8, f"Expected 8 ES passport_fc pages, found {len(es_files)}")
+        self.assertEqual(
+            len(en_files), 8, f"Expected 8 EN passport_fc pages, found {len(en_files)}"
+        )
+        self.assertEqual(
+            len(es_files), 8, f"Expected 8 ES passport_fc pages, found {len(es_files)}"
+        )
 
         for path in en_files + es_files:
             with open(path, "r", encoding="utf-8") as f:
                 html = f.read()
-            self.assertIn("dropdown.resolveMatch(rawVal, { exactOnly: true })", html, f"{path} missing exactOnly")
+            self.assertIn(
+                "dropdown.resolveMatch(rawVal, { exactOnly: true })",
+                html,
+                f"{path} missing exactOnly",
+            )
             self.assertNotIn("dropdown.getTopMatch", html, f"{path} still has getTopMatch fallback")
             self.assertIn("wrongGuesses.has(playerName)", html, f"{path} missing wrongGuesses.has")
-            self.assertIn("FootyUI.isPlayerMatch(matchedPlayer, vp)", html, f"{path} missing matchedPlayer alias check")
+            self.assertIn(
+                "FootyUI.isPlayerMatch(matchedPlayer, vp)",
+                html,
+                f"{path} missing matchedPlayer alias check",
+            )
 
-        with open(os.path.join(PROJECT_ROOT, "games", "passport_fc.html"), "r", encoding="utf-8") as f:
+        with open(
+            os.path.join(PROJECT_ROOT, "games", "passport_fc.html"), "r", encoding="utf-8"
+        ) as f:
             self.assertIn("showError(`You already guessed ${playerName}!`);", f.read())
-        with open(os.path.join(PROJECT_ROOT, "es", "games", "passport_fc.html"), "r", encoding="utf-8") as f:
+        with open(
+            os.path.join(PROJECT_ROOT, "es", "games", "passport_fc.html"), "r", encoding="utf-8"
+        ) as f:
             self.assertIn("showError(`¡Ya habías intentado con ${playerName}!`);", f.read())
 
     def test_behavioral_duplicate_wrong_guess_and_cross_step_reuse(self):
@@ -159,8 +180,12 @@ console.log('PASS');
         """Verify all 16 compiled EN and ES Passport FC pages wire backInTimeLinks and FootyI18n.t() modal keys."""
         en_files = sorted(glob.glob(os.path.join(PROJECT_ROOT, "games", "passport_fc*.html")))
         es_files = sorted(glob.glob(os.path.join(PROJECT_ROOT, "es", "games", "passport_fc*.html")))
-        self.assertEqual(len(en_files), 8, f"Expected 8 EN passport_fc pages, found {len(en_files)}")
-        self.assertEqual(len(es_files), 8, f"Expected 8 ES passport_fc pages, found {len(es_files)}")
+        self.assertEqual(
+            len(en_files), 8, f"Expected 8 EN passport_fc pages, found {len(en_files)}"
+        )
+        self.assertEqual(
+            len(es_files), 8, f"Expected 8 ES passport_fc pages, found {len(es_files)}"
+        )
 
         required_snippets = [
             "isBackInTime ? [] : FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum)",

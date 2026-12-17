@@ -84,7 +84,7 @@ def parse_json_response(text):
     e = text.rfind("}")
     if s != -1 and e != -1 and e > s:
         try:
-            return json.loads(text[s:e+1])
+            return json.loads(text[s : e + 1])
         except Exception:
             pass
 
@@ -93,7 +93,7 @@ def parse_json_response(text):
     e = text.rfind("]")
     if s != -1 and e != -1 and e > s:
         try:
-            return json.loads(text[s:e+1])
+            return json.loads(text[s : e + 1])
         except Exception:
             pass
 
@@ -120,7 +120,7 @@ def call_gemini(system_prompt, user_prompt, use_search=True, api_key=None):
         combined = f"SYSTEM INSTRUCTIONS: {system_prompt}\n\nUSER PROMPT: {user_prompt}"
         body = {
             "contents": [{"role": "user", "parts": [{"text": combined}]}],
-            "generationConfig": {"temperature": 0.0}
+            "generationConfig": {"temperature": 0.0},
         }
         if search_enabled:
             body["tools"] = [{"googleSearch": {}}]
@@ -135,7 +135,7 @@ def call_gemini(system_prompt, user_prompt, use_search=True, api_key=None):
                 headers={
                     "Content-Type": "application/json",
                     "x-goog-api-key": api_key,
-                }
+                },
             )
             with urllib.request.urlopen(req, timeout=25) as resp:
                 if resp.status == 200:
@@ -204,7 +204,7 @@ def load_all_players_catalog(catalog_path=None):
                 with open(p, "r", encoding="utf-8") as f:
                     content = f.read().strip()
                     if content.startswith("var ALL_PLAYERS ="):
-                        content = content[len("var ALL_PLAYERS ="):].rstrip("; ")
+                        content = content[len("var ALL_PLAYERS =") :].rstrip("; ")
                     data = json.loads(content)
                     catalog = {}
                     for item in data:
@@ -250,7 +250,13 @@ def _build_catalog_lookup(catalog):
     return {}
 
 
-def update_puzzle_in_csv(puzzle_day, missing_players, csv_path="daily_this_and_that_games.csv", catalog=None, dry_run=False):
+def update_puzzle_in_csv(
+    puzzle_day,
+    missing_players,
+    csv_path="daily_this_and_that_games.csv",
+    catalog=None,
+    dry_run=False,
+):
     """
     Appends approved missing players into CSV if existing pool < 9 (up to a maximum total of 9).
     Returns (updated_bool, added_players).
@@ -289,7 +295,11 @@ def update_puzzle_in_csv(puzzle_day, missing_players, csv_path="daily_this_and_t
                             for p_name in to_add:
                                 cur_names.append(p_name)
                                 norm_p = _normalize_name(p_name)
-                                p_entry = catalog_lookup.get(norm_p, {}) if isinstance(catalog_lookup, dict) else {}
+                                p_entry = (
+                                    catalog_lookup.get(norm_p, {})
+                                    if isinstance(catalog_lookup, dict)
+                                    else {}
+                                )
                                 if not isinstance(p_entry, dict):
                                     p_entry = {}
                                 detail = {
@@ -300,7 +310,7 @@ def update_puzzle_in_csv(puzzle_day, missing_players, csv_path="daily_this_and_t
                                     "detail_a": r.get("statement_a", ""),
                                     "detail_b": r.get("statement_b", ""),
                                     "detail_a_es": r.get("statement_a_es", ""),
-                                    "detail_b_es": r.get("statement_b_es", "")
+                                    "detail_b_es": r.get("statement_b_es", ""),
                                 }
                                 cur_details.append(detail)
 
@@ -320,7 +330,14 @@ def update_puzzle_in_csv(puzzle_day, missing_players, csv_path="daily_this_and_t
     return updated, added_players
 
 
-def verify_puzzle(puzzle_day, csv_path="daily_this_and_that_games.csv", catalog=None, api_key=None, fix=False, dry_run=False):
+def verify_puzzle(
+    puzzle_day,
+    csv_path="daily_this_and_that_games.csv",
+    catalog=None,
+    api_key=None,
+    fix=False,
+    dry_run=False,
+):
     """
     Takes a puzzle day, extracts statement_a and statement_b, and existing answers.
     Prompts Gemini with both statements to identify all footballers who qualify for BOTH statements simultaneously.
@@ -428,18 +445,30 @@ def verify_puzzle(puzzle_day, csv_path="daily_this_and_that_games.csv", catalog=
             missing_players.append(canonical_name)
 
     if fix and missing_players:
-        update_puzzle_in_csv(puzzle_day, missing_players, csv_path=csv_path, catalog=catalog_lookup, dry_run=dry_run)
+        update_puzzle_in_csv(
+            puzzle_day, missing_players, csv_path=csv_path, catalog=catalog_lookup, dry_run=dry_run
+        )
 
     return "ok", missing_players, model_used
 
 
 def main():
     parser = argparse.ArgumentParser(description="Verify This & That puzzles with Gemini API")
-    parser.add_argument("--puzzle", type=int, default=None, help="Specific puzzle day to verify (e.g. 1)")
+    parser.add_argument(
+        "--puzzle", type=int, default=None, help="Specific puzzle day to verify (e.g. 1)"
+    )
     parser.add_argument("--limit", type=int, default=None, help="Limit number of puzzles to verify")
-    parser.add_argument("--fix", action="store_true", help="Auto-append approved missing players into CSV if pool < 9")
-    parser.add_argument("--dry-run", action="store_true", help="Simulate fixes without modifying CSV")
-    parser.add_argument("--csv", default="daily_this_and_that_games.csv", help="Path to This & That games CSV")
+    parser.add_argument(
+        "--fix",
+        action="store_true",
+        help="Auto-append approved missing players into CSV if pool < 9",
+    )
+    parser.add_argument(
+        "--dry-run", action="store_true", help="Simulate fixes without modifying CSV"
+    )
+    parser.add_argument(
+        "--csv", default="daily_this_and_that_games.csv", help="Path to This & That games CSV"
+    )
     args = parser.parse_args()
 
     api_key = get_gemini_api_key()
@@ -459,10 +488,12 @@ def main():
         puzzles = list(range(1, limit + 1))
 
     for day in puzzles:
-        print(f"\n=======================================================")
+        print("\n=======================================================")
         print(f"🔍 Auditing This & That Puzzle #{day}")
-        print(f"=======================================================")
-        status, missing, model_used = verify_puzzle(day, csv_path=args.csv, catalog=catalog, api_key=api_key)
+        print("=======================================================")
+        status, missing, model_used = verify_puzzle(
+            day, csv_path=args.csv, catalog=catalog, api_key=api_key
+        )
         if status == "error":
             print(f"  ⚠️  AI Verification error/skipped: {model_used}")
             continue
@@ -470,14 +501,18 @@ def main():
         if not missing:
             print(f"  ✅ Perfect! Model {model_used} found 0 missing qualifying players.")
         else:
-            print(f"  ⚠️  Model {model_used} found {len(missing)} missing qualifying player(s): {missing}")
+            print(
+                f"  ⚠️  Model {model_used} found {len(missing)} missing qualifying player(s): {missing}"
+            )
             if args.fix:
-                updated, added = update_puzzle_in_csv(day, missing, csv_path=args.csv, catalog=catalog, dry_run=args.dry_run)
+                updated, added = update_puzzle_in_csv(
+                    day, missing, csv_path=args.csv, catalog=catalog, dry_run=args.dry_run
+                )
                 if updated:
                     prefix = "[DRY-RUN] Would add" if args.dry_run else "🔧 Fixed! Appended"
                     print(f"  {prefix} {added} into puzzle #{day} in {args.csv}")
                 else:
-                    print(f"  ℹ️  Pool already at limit (>=9) or no eligible players to append.")
+                    print("  ℹ️  Pool already at limit (>=9) or no eligible players to append.")
 
     print("\n✅ Verification run complete.")
 

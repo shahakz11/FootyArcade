@@ -26,7 +26,9 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
 
         # Adaptive manifest must exist for players with sorted split2 and split3 arrays
         manifest_path = os.path.join(players_dir, "_manifest.json")
-        self.assertTrue(os.path.isfile(manifest_path), "Missing games/catalog/players/_manifest.json")
+        self.assertTrue(
+            os.path.isfile(manifest_path), "Missing games/catalog/players/_manifest.json"
+        )
         with open(manifest_path, "r", encoding="utf-8") as f:
             manifest = json.load(f)
         self.assertIsInstance(manifest.get("split2"), list)
@@ -53,8 +55,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
 
         # Average player shard gzipped size must stay under 10 KB, and no single shard may exceed size caps
         p_shards = [
-            f for f in p_files
-            if not f.endswith("_seed.json") and not f.endswith("_manifest.json")
+            f for f in p_files if not f.endswith("_seed.json") and not f.endswith("_manifest.json")
         ]
         self.assertGreater(len(p_shards), 400)
         gz_sizes = []
@@ -70,7 +71,9 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             if gz_len > max_gz[0]:
                 max_gz = (gz_len, os.path.basename(f))
         avg_kb = (sum(gz_sizes) / len(gz_sizes)) / 1024.0
-        self.assertLess(avg_kb, 10.0, f"Average player shard gzipped size too large: {avg_kb:.2f} KB")
+        self.assertLess(
+            avg_kb, 10.0, f"Average player shard gzipped size too large: {avg_kb:.2f} KB"
+        )
         self.assertLessEqual(
             max_raw[0],
             100 * 1024,
@@ -87,8 +90,14 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         with open(ma_path, "rb") as fh:
             ma_raw = fh.read()
         ma_items = json.loads(ma_raw)
-        self.assertLessEqual(len(ma_items), 520, f"ma.json preview shard too large: {len(ma_items)} items")
-        self.assertLessEqual(len(ma_raw), 30 * 1024, f"ma.json preview exceeds 30 KB raw: {len(ma_raw) / 1024.0:.1f} KB")
+        self.assertLessEqual(
+            len(ma_items), 520, f"ma.json preview shard too large: {len(ma_items)} items"
+        )
+        self.assertLessEqual(
+            len(ma_raw),
+            30 * 1024,
+            f"ma.json preview exceeds 30 KB raw: {len(ma_raw) / 1024.0:.1f} KB",
+        )
         self.assertLessEqual(
             len(gzip.compress(ma_raw, compresslevel=6)),
             10 * 1024,
@@ -156,7 +165,9 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                 html = f.read()
             rel = os.path.relpath(path, ROOT_DIR)
             self.assertNotIn("cdn.tailwindcss.com", html, f"Tailwind CDN still present in {rel}")
-            self.assertNotIn("footy-players.js", html, f"footy-players.js still referenced in {rel}")
+            self.assertNotIn(
+                "footy-players.js", html, f"footy-players.js still referenced in {rel}"
+            )
             self.assertNotIn("footy-clubs.js", html, f"footy-clubs.js still referenced in {rel}")
 
     def test_unused_club_catalog_removed_from_linem_up_and_this_and_that(self):
@@ -187,7 +198,12 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             rel = os.path.relpath(path, ROOT_DIR)
             matches = asset_re.findall(html)
             found_assets = {m[0] for m in matches}
-            expected_assets = {"tailwind.min.css", "footy-ui.min.css", "footy-ui.min.js", "footy-i18n.min.js"}
+            expected_assets = {
+                "tailwind.min.css",
+                "footy-ui.min.css",
+                "footy-ui.min.js",
+                "footy-i18n.min.js",
+            }
             if path in homepages:
                 expected_assets.add("footy-lobby.min.js")
             self.assertEqual(
@@ -232,6 +248,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
 
         # scripts/build_content_hubs.py must share fetch_daily.ASSET_VERSION
         from scripts import build_content_hubs
+
         self.assertEqual(build_content_hubs.ASSET_VERSION, expected_v)
 
         # Localized offline fallback pages must exist, be self-contained, and use root-relative links
@@ -246,8 +263,12 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             self.assertIn(expected_lang, offline_html)
             self.assertIn(expected_home, offline_html)
             self.assertIn("<style>", offline_html)
-            self.assertNotIn('rel="stylesheet"', offline_html, f"{rel_path} must not depend on external CSS")
-            self.assertNotIn("<script src=", offline_html, f"{rel_path} must not depend on external JS")
+            self.assertNotIn(
+                'rel="stylesheet"', offline_html, f"{rel_path} must not depend on external CSS"
+            )
+            self.assertNotIn(
+                "<script src=", offline_html, f"{rel_path} must not depend on external JS"
+            )
 
         with open(os.path.join(ROOT_DIR, "firebase.json"), "r", encoding="utf-8") as f:
             fb = json.load(f)
@@ -280,7 +301,9 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         match = re.search(r"const\s+FAST_DIACRITIC_MAP\s*=\s*\{(.*?)\};", js, re.S)
         self.assertIsNotNone(match, "FAST_DIACRITIC_MAP not found in games/footy-ui.js")
         pairs = re.findall(r"'([^']+)'\s*:\s*'([^']+)'", match.group(1))
-        self.assertGreaterEqual(len(pairs), 173, f"Expected at least 173 FAST_DIACRITIC_MAP keys, found {len(pairs)}")
+        self.assertGreaterEqual(
+            len(pairs), 173, f"Expected at least 173 FAST_DIACRITIC_MAP keys, found {len(pairs)}"
+        )
 
         mismatches = []
         for char, expected in pairs:
@@ -295,13 +318,19 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         with open(yi_path, "r", encoding="utf-8") as f:
             yi_names = {row[0] for row in json.load(f)}
         for expected_player in ("Kenan Yıldız", "Rıdvan Yılmaz", "Çınar Yıldızlı"):
-            self.assertIn(expected_player, yi_names, f"{expected_player} missing from games/catalog/players/yi.json")
+            self.assertIn(
+                expected_player,
+                yi_names,
+                f"{expected_player} missing from games/catalog/players/yi.json",
+            )
 
         yl_path = os.path.join(ROOT_DIR, "games", "catalog", "players", "yl.json")
         if os.path.isfile(yl_path):
             with open(yl_path, "r", encoding="utf-8") as f:
                 yl_names = {row[0] for row in json.load(f)}
-            self.assertNotIn("Kenan Yıldız", yl_names, "Kenan Yıldız should not be mis-sharded into yl.json")
+            self.assertNotIn(
+                "Kenan Yıldız", yl_names, "Kenan Yıldız should not be mis-sharded into yl.json"
+            )
 
     def test_llm_verifier_reads_all_players_json_directly(self):
         catalog = load_all_players_catalog()
@@ -334,7 +363,11 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
                 min_bytes = f.read()
 
             self.assertGreater(len(min_bytes), 0, f"games/{min_name} must not be empty")
-            self.assertLess(len(min_bytes), len(src_bytes), f"games/{min_name} must be smaller than games/{src_name}")
+            self.assertLess(
+                len(min_bytes),
+                len(src_bytes),
+                f"games/{min_name} must be smaller than games/{src_name}",
+            )
 
             total_src_raw += len(src_bytes)
             total_src_gz += len(gzip.compress(src_bytes, compresslevel=6))
@@ -348,14 +381,20 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         gz_reduction = 1.0 - (total_min_gz / total_src_gz)
         self.assertLess(raw_kb, 300.0, f"Combined minified raw size too large: {raw_kb:.2f} KB")
         self.assertLess(gz_kb, 85.0, f"Combined minified gz6 size too large: {gz_kb:.2f} KB")
-        self.assertGreater(raw_reduction, 0.40, f"Expected >40% raw reduction, got {raw_reduction*100:.1f}%")
-        self.assertGreater(gz_reduction, 0.25, f"Expected >25% gz6 reduction, got {gz_reduction*100:.1f}%")
+        self.assertGreater(
+            raw_reduction, 0.40, f"Expected >40% raw reduction, got {raw_reduction * 100:.1f}%"
+        )
+        self.assertGreater(
+            gz_reduction, 0.25, f"Expected >25% gz6 reduction, got {gz_reduction * 100:.1f}%"
+        )
 
         # CSS custom properties must be preserved in footy-ui.min.css
         with open(os.path.join(ROOT_DIR, "games", "footy-ui.min.css"), "r", encoding="utf-8") as f:
             min_css = f.read()
         for prop in ("--fa-accent-rgb", "--fa-consent-height"):
-            self.assertIn(prop, min_css, f"Missing CSS custom property {prop} in games/footy-ui.min.css")
+            self.assertIn(
+                prop, min_css, f"Missing CSS custom property {prop} in games/footy-ui.min.css"
+            )
 
         # Verify Node vm execution exports window.FootyI18n, window.FootyUI, window.FootyLobby
         # and resolves /catalog from footy-ui.min.js?v=<ASSET_VERSION>
@@ -453,7 +492,9 @@ const lobbyCode = fs.readFileSync('games/footy-lobby.min.js', 'utf8');
             text=True,
             check=False,
         )
-        self.assertEqual(res.returncode, 0, f"Node vm parity check failed:\n{res.stderr}\n{res.stdout}")
+        self.assertEqual(
+            res.returncode, 0, f"Node vm parity check failed:\n{res.stderr}\n{res.stdout}"
+        )
 
         # Verify all deployed HTML pages load .min.* assets with zero unminified runtime tags
         unmin_tag_re = re.compile(
@@ -466,34 +507,57 @@ const lobbyCode = fs.readFileSync('games/footy-lobby.min.js', 'utf8');
             [
                 os.path.join(ROOT_DIR, p)
                 for p in (
-                    "index.html", "es/index.html",
-                    "about.html", "es/about.html",
-                    "contact.html", "es/contact.html",
-                    "report-bug.html", "es/report-bug.html",
-                    "privacy.html", "es/privacy.html",
-                    "terms.html", "es/terms.html",
-                    "marketing.html", "404.html",
+                    "index.html",
+                    "es/index.html",
+                    "about.html",
+                    "es/about.html",
+                    "contact.html",
+                    "es/contact.html",
+                    "report-bug.html",
+                    "es/report-bug.html",
+                    "privacy.html",
+                    "es/privacy.html",
+                    "terms.html",
+                    "es/terms.html",
+                    "marketing.html",
+                    "404.html",
                 )
                 if os.path.isfile(os.path.join(ROOT_DIR, p))
             ]
             + sorted(glob.glob(os.path.join(ROOT_DIR, "games", "*.html")))
             + sorted(glob.glob(os.path.join(ROOT_DIR, "es", "games", "*.html")))
             + sorted(glob.glob(os.path.join(ROOT_DIR, "leagues", "**", "*.html"), recursive=True))
-            + sorted(glob.glob(os.path.join(ROOT_DIR, "es", "ligas", "**", "*.html"), recursive=True))
+            + sorted(
+                glob.glob(os.path.join(ROOT_DIR, "es", "ligas", "**", "*.html"), recursive=True)
+            )
             + sorted(glob.glob(os.path.join(ROOT_DIR, "guides", "**", "*.html"), recursive=True))
-            + sorted(glob.glob(os.path.join(ROOT_DIR, "es", "guias", "**", "*.html"), recursive=True))
+            + sorted(
+                glob.glob(os.path.join(ROOT_DIR, "es", "guias", "**", "*.html"), recursive=True)
+            )
             + sorted(glob.glob(os.path.join(ROOT_DIR, "trivia", "**", "*.html"), recursive=True))
-            + sorted(glob.glob(os.path.join(ROOT_DIR, "es", "trivia", "**", "*.html"), recursive=True))
+            + sorted(
+                glob.glob(os.path.join(ROOT_DIR, "es", "trivia", "**", "*.html"), recursive=True)
+            )
             + sorted(glob.glob(os.path.join(ROOT_DIR, "answers", "**", "*.html"), recursive=True))
-            + sorted(glob.glob(os.path.join(ROOT_DIR, "es", "respuestas", "**", "*.html"), recursive=True))
+            + sorted(
+                glob.glob(
+                    os.path.join(ROOT_DIR, "es", "respuestas", "**", "*.html"), recursive=True
+                )
+            )
         )
-        self.assertGreaterEqual(len(deployed_pages), 182, f"Expected >=182 deployed pages, found {len(deployed_pages)}")
+        self.assertGreaterEqual(
+            len(deployed_pages), 182, f"Expected >=182 deployed pages, found {len(deployed_pages)}"
+        )
         for path in deployed_pages:
             with open(path, "r", encoding="utf-8") as f:
                 html = f.read()
             rel = os.path.relpath(path, ROOT_DIR)
-            self.assertIsNone(unmin_tag_re.search(html), f"Unminified runtime asset tag found in {rel}")
-            self.assertIsNotNone(min_tag_re.search(html), f"Expected minified runtime asset tag in {rel}")
+            self.assertIsNone(
+                unmin_tag_re.search(html), f"Unminified runtime asset tag found in {rel}"
+            )
+            self.assertIsNotNone(
+                min_tag_re.search(html), f"Expected minified runtime asset tag in {rel}"
+            )
 
 
 if __name__ == "__main__":

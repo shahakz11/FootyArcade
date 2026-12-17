@@ -2,7 +2,6 @@ import functools
 import glob
 from http.server import HTTPServer, SimpleHTTPRequestHandler
 import os
-import re
 import threading
 import unittest
 
@@ -34,7 +33,6 @@ def _extract_function_body(content, func_signature_prefix):
 
 
 class TestPassportFcInitialLoad(unittest.TestCase):
-
     def test_passport_fc_template_no_static_barcelona_flash(self):
         """Verify templates/passport_fc_template.html has neutral placeholders and no hardcoded Barcelona in hero/step DOM."""
         template_path = os.path.join(REPO_ROOT, "templates", "passport_fc_template.html")
@@ -45,33 +43,33 @@ class TestPassportFcInitialLoad(unittest.TestCase):
         self.assertRegex(
             content,
             r'<h3 id="anchor-club-name"[^>]*>\s*\.\.\.\s*</h3>',
-            "Anchor club name header must not contain hardcoded club text like BARCELONA."
+            "Anchor club name header must not contain hardcoded club text like BARCELONA.",
         )
 
         # 2. Anchor club subtext should contain "..."
         self.assertRegex(
             content,
             r'<strong id="anchor-club-subtext"[^>]*>\.\.\.</strong>',
-            "Anchor club subtext strong tag must not be hardcoded to Barcelona."
+            "Anchor club subtext strong tag must not be hardcoded to Barcelona.",
         )
 
         # 3. Active step label should be neutral
         self.assertIn('id="active-step-label"', content)
-        self.assertIn('STEP 1 — NAME A QUALIFYING FOOTBALLER:', content)
-        self.assertNotIn('STEP 1 — NAME A FRENCH PLAYER FOR BARCELONA:', content)
+        self.assertIn("STEP 1 — NAME A QUALIFYING FOOTBALLER:", content)
+        self.assertNotIn("STEP 1 — NAME A FRENCH PLAYER FOR BARCELONA:", content)
 
         # 4. Guess input placeholder should be generic
         self.assertRegex(
             content,
             r'placeholder="Type player name\.\.\."',
-            "Input placeholder must be neutral and not mention Barcelona/French."
+            "Input placeholder must be neutral and not mention Barcelona/French.",
         )
 
         # 5. Modal club name should be neutral "..."
         self.assertRegex(
             content,
             r'<span id="modal-club-name"[^>]*>\.\.\.</span>',
-            "Modal club name must be neutral placeholder."
+            "Modal club name must be neutral placeholder.",
         )
 
         # 6. initUI() JS fallback should not default to BARCELONA
@@ -83,8 +81,12 @@ class TestPassportFcInitialLoad(unittest.TestCase):
         en_games = glob.glob(os.path.join(REPO_ROOT, "games", "passport_fc*.html"))
         es_games = glob.glob(os.path.join(REPO_ROOT, "es", "games", "passport_fc*.html"))
 
-        self.assertTrue(len(en_games) > 0, "Expected at least 1 English compiled passport game file")
-        self.assertTrue(len(es_games) > 0, "Expected at least 1 Spanish compiled passport game file")
+        self.assertTrue(
+            len(en_games) > 0, "Expected at least 1 English compiled passport game file"
+        )
+        self.assertTrue(
+            len(es_games) > 0, "Expected at least 1 Spanish compiled passport game file"
+        )
 
         for game_file in en_games + es_games:
             with open(game_file, "r", encoding="utf-8") as f:
@@ -96,38 +98,38 @@ class TestPassportFcInitialLoad(unittest.TestCase):
             self.assertRegex(
                 content,
                 r'<h3 id="anchor-club-name"[^>]*>\s*\.\.\.\s*</h3>',
-                f"File {rel_path} has hardcoded anchor-club-name instead of clean placeholder."
+                f"File {rel_path} has hardcoded anchor-club-name instead of clean placeholder.",
             )
 
             # Check subtext
             self.assertRegex(
                 content,
                 r'<strong id="anchor-club-subtext"[^>]*>\.\.\.</strong>',
-                f"File {rel_path} has hardcoded anchor-club-subtext."
+                f"File {rel_path} has hardcoded anchor-club-subtext.",
             )
 
             # Check step label does not have legacy Barcelona string
             self.assertNotIn(
-                'NAME A FRENCH PLAYER FOR BARCELONA',
+                "NAME A FRENCH PLAYER FOR BARCELONA",
                 content,
-                f"File {rel_path} contains legacy French player Barcelona text."
+                f"File {rel_path} contains legacy French player Barcelona text.",
             )
             self.assertNotIn(
-                'NOMBRA A UN JUGADOR FRANCÉS DEL BARCELONA',
+                "NOMBRA A UN JUGADOR FRANCÉS DEL BARCELONA",
                 content,
-                f"File {rel_path} contains legacy Spanish French player Barcelona text."
+                f"File {rel_path} contains legacy Spanish French player Barcelona text.",
             )
 
             # Check input placeholder does not mention Barcelona
             self.assertNotIn(
-                'French footballer who played for Barcelona',
+                "French footballer who played for Barcelona",
                 content,
-                f"File {rel_path} contains hardcoded French footballer placeholder."
+                f"File {rel_path} contains hardcoded French footballer placeholder.",
             )
             self.assertNotIn(
-                'futbolista francés que haya jugado en el Barcelona',
+                "futbolista francés que haya jugado en el Barcelona",
                 content,
-                f"File {rel_path} contains hardcoded Spanish placeholder."
+                f"File {rel_path} contains hardcoded Spanish placeholder.",
             )
 
     def _assert_gated_focus_contract(self, content, label):
@@ -195,8 +197,12 @@ class TestPassportFcInitialLoad(unittest.TestCase):
 
         en_games = sorted(glob.glob(os.path.join(REPO_ROOT, "games", "passport_fc*.html")))
         es_games = sorted(glob.glob(os.path.join(REPO_ROOT, "es", "games", "passport_fc*.html")))
-        self.assertEqual(len(en_games), 8, f"Expected 8 EN Passport FC pages, found {len(en_games)}")
-        self.assertEqual(len(es_games), 8, f"Expected 8 ES Passport FC pages, found {len(es_games)}")
+        self.assertEqual(
+            len(en_games), 8, f"Expected 8 EN Passport FC pages, found {len(en_games)}"
+        )
+        self.assertEqual(
+            len(es_games), 8, f"Expected 8 ES Passport FC pages, found {len(es_games)}"
+        )
 
         for game_file in en_games + es_games:
             rel_path = os.path.relpath(game_file, REPO_ROOT)
@@ -246,10 +252,25 @@ class TestPassportFcInitialLoad(unittest.TestCase):
                                     puzzleNum: typeof puzzleNum !== 'undefined' ? puzzleNum : null,
                                 };
                             }""")
-                            self.assertEqual(fresh["scrollY"], 0, f"{route} fresh load scrolled to {fresh['scrollY']}")
-                            self.assertFalse(fresh["isInputFocused"], f"{route} fresh load should not focus #guess-input")
-                            self.assertGreaterEqual(fresh["h1Top"], 0, f"{route} h1 top clipped above viewport: {fresh['h1Top']}")
-                            self.assertLess(fresh["h1Bottom"], fresh["viewportHeight"], f"{route} h1 not visible in viewport")
+                            self.assertEqual(
+                                fresh["scrollY"],
+                                0,
+                                f"{route} fresh load scrolled to {fresh['scrollY']}",
+                            )
+                            self.assertFalse(
+                                fresh["isInputFocused"],
+                                f"{route} fresh load should not focus #guess-input",
+                            )
+                            self.assertGreaterEqual(
+                                fresh["h1Top"],
+                                0,
+                                f"{route} h1 top clipped above viewport: {fresh['h1Top']}",
+                            )
+                            self.assertLess(
+                                fresh["h1Bottom"],
+                                fresh["viewportHeight"],
+                                f"{route} h1 not visible in viewport",
+                            )
 
                             # 2. Reload with saved in-progress state in localStorage
                             page.evaluate("""() => {
@@ -278,11 +299,30 @@ class TestPassportFcInitialLoad(unittest.TestCase):
                                     progressStep: progressStep ? progressStep.textContent.trim() : null,
                                 };
                             }""")
-                            self.assertEqual(restored["progressStep"], "2", f"{route} did not restore saved in-progress step")
-                            self.assertEqual(restored["scrollY"], 0, f"{route} saved-state restore scrolled to {restored['scrollY']}")
-                            self.assertFalse(restored["isInputFocused"], f"{route} saved-state restore should not focus #guess-input")
-                            self.assertGreaterEqual(restored["h1Top"], 0, f"{route} h1 top clipped on restore: {restored['h1Top']}")
-                            self.assertLess(restored["h1Bottom"], restored["viewportHeight"], f"{route} h1 not visible on restore")
+                            self.assertEqual(
+                                restored["progressStep"],
+                                "2",
+                                f"{route} did not restore saved in-progress step",
+                            )
+                            self.assertEqual(
+                                restored["scrollY"],
+                                0,
+                                f"{route} saved-state restore scrolled to {restored['scrollY']}",
+                            )
+                            self.assertFalse(
+                                restored["isInputFocused"],
+                                f"{route} saved-state restore should not focus #guess-input",
+                            )
+                            self.assertGreaterEqual(
+                                restored["h1Top"],
+                                0,
+                                f"{route} h1 top clipped on restore: {restored['h1Top']}",
+                            )
+                            self.assertLess(
+                                restored["h1Bottom"],
+                                restored["viewportHeight"],
+                                f"{route} h1 not visible on restore",
+                            )
 
                             context.close()
                 finally:

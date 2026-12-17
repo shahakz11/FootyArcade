@@ -23,15 +23,12 @@ from scripts.verify_daily_puzzles import (
     ProviderRateLimiter,
     load_master_entities,
     normalize_str,
-    footy_normalize_club_str,
     footy_canonical_club,
     footy_is_club_match,
     calculate_puzzle_num,
     parse_offsets_arg,
     call_ai_api,
     execute_tier2_tasks,
-    update_player_chain_pools,
-    reset_ai_runtime_state,
     apply_approved_review_to_csv,
     sync_approved_reviews,
     main as verifier_main,
@@ -120,15 +117,25 @@ class TestPuzzleVerifier(unittest.TestCase):
             gid = g["id"]
             pnums = []
             for offset in range(8):
-                pnum = calculate_puzzle_num(offset, g.get("launchDate", ""), cycle_days=g.get("cycleDays"), game_id=gid)
+                pnum = calculate_puzzle_num(
+                    offset, g.get("launchDate", ""), cycle_days=g.get("cycleDays"), game_id=gid
+                )
                 pnums.append(pnum)
                 question, summary, _ = verifier.run_deterministic_audit(gid, pnum)
-                self.assertIsNotNone(question, f"{gid} offset {offset} (puzzle #{pnum}) returned no question")
-                self.assertTrue(summary, f"{gid} offset {offset} (puzzle #{pnum}) returned empty summary")
+                self.assertIsNotNone(
+                    question, f"{gid} offset {offset} (puzzle #{pnum}) returned no question"
+                )
+                self.assertTrue(
+                    summary, f"{gid} offset {offset} (puzzle #{pnum}) returned empty summary"
+                )
             self.assertEqual(len(set(pnums)), 8, f"Freshness failed for {gid}: {pnums}")
 
         errors = [i for i in verifier.issues if i["severity"] == "ERROR"]
-        self.assertEqual(len(errors), 0, f"Expected 0 errors across all 10 modes on offsets 0..7, found: {errors}")
+        self.assertEqual(
+            len(errors),
+            0,
+            f"Expected 0 errors across all 10 modes on offsets 0..7, found: {errors}",
+        )
 
     def test_top_transfers_fewer_than_10_rows_logs_error(self):
         short_puzzle = {
@@ -142,12 +149,17 @@ class TestPuzzleVerifier(unittest.TestCase):
                     "transfer_fee": "103000000",
                     "transfer_date": "2023-07-01",
                 }
-            ] * 9,
+            ]
+            * 9,
         }
-        with patch("scripts.verify_daily_puzzles.load_top_transfers", return_value=(short_puzzle, {})):
+        with patch(
+            "scripts.verify_daily_puzzles.load_top_transfers", return_value=(short_puzzle, {})
+        ):
             v = PuzzleVerifier(fix_mode=False, dry_run=True)
             v.audit_top_transfers(999)
-            errors = [i for i in v.issues if i["severity"] == "ERROR" and "minimum 10" in i["message"]]
+            errors = [
+                i for i in v.issues if i["severity"] == "ERROR" and "minimum 10" in i["message"]
+            ]
             self.assertEqual(len(errors), 1, f"Expected 1 ERROR for <10 transfers, got: {v.issues}")
 
     def test_played_with_auditor_enforces_5_ordered_steps(self):
@@ -158,10 +170,34 @@ class TestPuzzleVerifier(unittest.TestCase):
             "mystery_peak_value": 180000000,
             "total_steps": 4,
             "steps": [
-                {"step_number": 1, "teammate_name": "Neymar", "teammate_nationality": "Brazil", "shared_clubs": ["Barcelona"], "appearances_together": 100},
-                {"step_number": 3, "teammate_name": "Luis Suárez", "teammate_nationality": "Uruguay", "shared_clubs": ["Barcelona"], "appearances_together": 50},
-                {"step_number": 4, "teammate_name": "Xavi", "teammate_nationality": "Spain", "shared_clubs": ["Barcelona"], "appearances_together": 200},
-                {"step_number": 5, "teammate_name": "Andrés Iniesta", "teammate_nationality": "Spain", "shared_clubs": ["Barcelona"], "appearances_together": 250},
+                {
+                    "step_number": 1,
+                    "teammate_name": "Neymar",
+                    "teammate_nationality": "Brazil",
+                    "shared_clubs": ["Barcelona"],
+                    "appearances_together": 100,
+                },
+                {
+                    "step_number": 3,
+                    "teammate_name": "Luis Suárez",
+                    "teammate_nationality": "Uruguay",
+                    "shared_clubs": ["Barcelona"],
+                    "appearances_together": 50,
+                },
+                {
+                    "step_number": 4,
+                    "teammate_name": "Xavi",
+                    "teammate_nationality": "Spain",
+                    "shared_clubs": ["Barcelona"],
+                    "appearances_together": 200,
+                },
+                {
+                    "step_number": 5,
+                    "teammate_name": "Andrés Iniesta",
+                    "teammate_nationality": "Spain",
+                    "shared_clubs": ["Barcelona"],
+                    "appearances_together": 250,
+                },
             ],
         }
         with patch("scripts.verify_daily_puzzles.load_played_with", return_value=(bad_pw, {})):
@@ -203,11 +239,14 @@ class TestPuzzleVerifier(unittest.TestCase):
             messages = [i["message"] for i in v.issues if i["severity"] == "ERROR"]
             self.assertTrue(any("3 home hidden players" in m for m in messages), messages)
             self.assertTrue(any("6 total hidden players" in m for m in messages), messages)
-            self.assertTrue(any("home lineup must have 11 players" in m for m in messages), messages)
+            self.assertTrue(
+                any("home lineup must have 11 players" in m for m in messages), messages
+            )
             self.assertTrue(any("not found in away lineup" in m for m in messages), messages)
 
     def test_passport_fc_step2_onward_responses(self):
         from fetch_daily import load_passport_fc
+
         data, _ = load_passport_fc(1)
         self.assertIsNotNone(data)
         self.assertEqual(len(data["steps"]), 4)
@@ -234,8 +273,10 @@ class TestPuzzleVerifier(unittest.TestCase):
             self.assertNotIn("groq", str(step).lower())
 
     def test_call_ai_api_skips_cleanly_without_gemini_key(self):
-        with patch.dict(os.environ, {"GEMINI_API_KEY": ""}, clear=False), \
-             patch("os.path.exists", return_value=False):
+        with (
+            patch.dict(os.environ, {"GEMINI_API_KEY": ""}, clear=False),
+            patch("os.path.exists", return_value=False),
+        ):
             res = call_ai_api(PRIMARY_AI_MODELS, "sys", "usr")
             self.assertEqual(res.get("status"), "skipped")
             self.assertIn("GEMINI_API_KEY", res.get("reason", ""))
@@ -247,9 +288,9 @@ class TestPuzzleVerifier(unittest.TestCase):
             status = 200
 
             def read(self):
-                return json.dumps({
-                    "candidates": [{"content": {"parts": [{"text": '{"verified": true}'}]}}]
-                }).encode("utf-8")
+                return json.dumps(
+                    {"candidates": [{"content": {"parts": [{"text": '{"verified": true}'}]}}]}
+                ).encode("utf-8")
 
             def __enter__(self):
                 return self
@@ -261,13 +302,17 @@ class TestPuzzleVerifier(unittest.TestCase):
             captured.append(req)
             return FakeResp()
 
-        with patch.dict(os.environ, {"GEMINI_API_KEY": "INERT_TEST_GEMINI_KEY"}, clear=False), \
-             patch("urllib.request.urlopen", side_effect=fake_urlopen):
+        with (
+            patch.dict(os.environ, {"GEMINI_API_KEY": "INERT_TEST_GEMINI_KEY"}, clear=False),
+            patch("urllib.request.urlopen", side_effect=fake_urlopen),
+        ):
             res = call_ai_api(PRIMARY_AI_MODELS, "sys", "usr")
 
         self.assertEqual(len(captured), 1)
         req = captured[0]
-        self.assertTrue(req.full_url.startswith("https://generativelanguage.googleapis.com/v1beta/models/"))
+        self.assertTrue(
+            req.full_url.startswith("https://generativelanguage.googleapis.com/v1beta/models/")
+        )
         self.assertTrue(req.full_url.endswith(":generateContent"))
         self.assertNotIn("key=", req.full_url)
         headers = {k.lower(): v for k, v in req.header_items()}
@@ -276,19 +321,37 @@ class TestPuzzleVerifier(unittest.TestCase):
 
     def test_sync_approved_reviews_rejects_invalid_schema(self):
         ok_bad_game, _ = apply_approved_review_to_csv(
-            {"gameId": "nonexistent_mode", "puzzleNum": 1, "field": "club", "current": "A", "correct": "B"},
+            {
+                "gameId": "nonexistent_mode",
+                "puzzleNum": 1,
+                "field": "club",
+                "current": "A",
+                "correct": "B",
+            },
             recompile=False,
         )
         self.assertFalse(ok_bad_game)
 
         ok_bad_pnum, _ = apply_approved_review_to_csv(
-            {"gameId": "this_and_that", "puzzleNum": -5, "field": "statement_a", "current": "A", "correct": "B"},
+            {
+                "gameId": "this_and_that",
+                "puzzleNum": -5,
+                "field": "statement_a",
+                "current": "A",
+                "correct": "B",
+            },
             recompile=False,
         )
         self.assertFalse(ok_bad_pnum)
 
         ok_bad_field, _ = apply_approved_review_to_csv(
-            {"gameId": "this_and_that", "puzzleNum": 1, "field": "injected_col", "current": "A", "correct": "B"},
+            {
+                "gameId": "this_and_that",
+                "puzzleNum": 1,
+                "field": "injected_col",
+                "current": "A",
+                "correct": "B",
+            },
             recompile=False,
         )
         self.assertFalse(ok_bad_field)
@@ -299,8 +362,15 @@ class TestPuzzleVerifier(unittest.TestCase):
         tmp_csv = os.path.join(tmpdir, "daily_this_and_that_games.csv")
 
         fieldnames = [
-            "game_day", "category", "statement_a", "statement_b",
-            "statement_a_es", "statement_b_es", "total_answers", "answer_names", "answer_details"
+            "game_day",
+            "category",
+            "statement_a",
+            "statement_b",
+            "statement_a_es",
+            "statement_b_es",
+            "total_answers",
+            "answer_names",
+            "answer_details",
         ]
         initial_row = {
             "game_day": "1",
@@ -375,8 +445,12 @@ class TestPuzzleVerifier(unittest.TestCase):
 
         def fake_urlopen(req, timeout=10):
             url = req.full_url if hasattr(req, "full_url") else str(req)
-            self.assertNotIn("adminToken", url, "ADMIN_API_TOKEN must never be passed in URL query string")
-            self.assertNotIn("action=get_approved_reviews", url, "get_approved_reviews must use POST body")
+            self.assertNotIn(
+                "adminToken", url, "ADMIN_API_TOKEN must never be passed in URL query string"
+            )
+            self.assertNotIn(
+                "action=get_approved_reviews", url, "get_approved_reviews must use POST body"
+            )
             body = json.loads(req.data.decode("utf-8"))
             post_requests.append(body)
             if body.get("type") == "get_approved_reviews":
@@ -387,11 +461,13 @@ class TestPuzzleVerifier(unittest.TestCase):
         patched_schemas["this_and_that"] = dict(GAME_CSV_SCHEMAS["this_and_that"])
         patched_schemas["this_and_that"]["csv_resolver"] = lambda _pnum: tmp_csv
 
-        with patch.dict(os.environ, {"ADMIN_API_TOKEN": "test-admin-secret"}), \
-             patch("scripts.verify_daily_puzzles.GAME_CSV_SCHEMAS", patched_schemas), \
-             patch("scripts.verify_daily_puzzles.load_this_and_that", side_effect=fake_load_tat), \
-             patch("scripts.verify_daily_puzzles.compile_game") as mock_compile, \
-             patch("urllib.request.urlopen", side_effect=fake_urlopen):
+        with (
+            patch.dict(os.environ, {"ADMIN_API_TOKEN": "test-admin-secret"}),
+            patch("scripts.verify_daily_puzzles.GAME_CSV_SCHEMAS", patched_schemas),
+            patch("scripts.verify_daily_puzzles.load_this_and_that", side_effect=fake_load_tat),
+            patch("scripts.verify_daily_puzzles.compile_game") as mock_compile,
+            patch("urllib.request.urlopen", side_effect=fake_urlopen),
+        ):
             applied = sync_approved_reviews(recompile=True)
 
         self.assertEqual(applied, 1)
@@ -413,8 +489,10 @@ class TestPuzzleVerifier(unittest.TestCase):
     def test_admin_webhook_helpers_require_admin_api_token(self):
         from scripts.verify_daily_puzzles import send_webhook_report, mark_review_applied
 
-        with patch.dict(os.environ, {"ADMIN_API_TOKEN": ""}), \
-             patch("urllib.request.urlopen") as mock_urlopen:
+        with (
+            patch.dict(os.environ, {"ADMIN_API_TOKEN": ""}),
+            patch("urllib.request.urlopen") as mock_urlopen,
+        ):
             self.assertEqual(sync_approved_reviews(recompile=False), 0)
             self.assertFalse(mark_review_applied(2, "top_transfers", 1))
             self.assertFalse(send_webhook_report("2026-12-16", 1, "PASS", "all", 0, 0, 1.2, "ok"))
@@ -424,10 +502,13 @@ class TestPuzzleVerifier(unittest.TestCase):
 
         class FakeResp:
             status = 200
+
             def read(self):
                 return json.dumps({"status": "success"}).encode("utf-8")
+
             def __enter__(self):
                 return self
+
             def __exit__(self, *args):
                 return False
 
@@ -436,8 +517,10 @@ class TestPuzzleVerifier(unittest.TestCase):
             captured.append(json.loads(req.data.decode("utf-8")))
             return FakeResp()
 
-        with patch.dict(os.environ, {"ADMIN_API_TOKEN": "cron-secret-xyz"}), \
-             patch("urllib.request.urlopen", side_effect=fake_urlopen):
+        with (
+            patch.dict(os.environ, {"ADMIN_API_TOKEN": "cron-secret-xyz"}),
+            patch("urllib.request.urlopen", side_effect=fake_urlopen),
+        ):
             ok = send_webhook_report("2026-12-16", 1, "PASS", "all", 0, 0, 1.2, "ok")
 
         self.assertTrue(ok)
@@ -451,8 +534,15 @@ class TestPuzzleVerifier(unittest.TestCase):
         tmp_csv = os.path.join(tmpdir, "daily_this_and_that_games.csv")
 
         fieldnames = [
-            "game_day", "category", "statement_a", "statement_b",
-            "statement_a_es", "statement_b_es", "total_answers", "answer_names", "answer_details"
+            "game_day",
+            "category",
+            "statement_a",
+            "statement_b",
+            "statement_a_es",
+            "statement_b_es",
+            "total_answers",
+            "answer_names",
+            "answer_details",
         ]
         initial_row = {
             "game_day": "1",
@@ -489,8 +579,10 @@ class TestPuzzleVerifier(unittest.TestCase):
         patched_schemas["this_and_that"] = dict(GAME_CSV_SCHEMAS["this_and_that"])
         patched_schemas["this_and_that"]["csv_resolver"] = lambda _pnum: tmp_csv
 
-        with patch("scripts.verify_daily_puzzles.GAME_CSV_SCHEMAS", patched_schemas), \
-             patch("scripts.verify_daily_puzzles.load_this_and_that", side_effect=fake_load_tat):
+        with (
+            patch("scripts.verify_daily_puzzles.GAME_CSV_SCHEMAS", patched_schemas),
+            patch("scripts.verify_daily_puzzles.load_this_and_that", side_effect=fake_load_tat),
+        ):
             ok, msg = apply_approved_review_to_csv(
                 {
                     "gameId": "this_and_that",
@@ -519,12 +611,17 @@ class TestPuzzleVerifier(unittest.TestCase):
                 {
                     "table_number": 1,
                     "label": "Portuguese who played for Manchester City",
-                    "answers": ["Rúben Dias", "João Cancelo", "Robinho"],  # Brazilian Robinho homonym
+                    "answers": [
+                        "Rúben Dias",
+                        "João Cancelo",
+                        "Robinho",
+                    ],  # Brazilian Robinho homonym
                 },
                 {
                     "table_number": 2,
                     "label": "Portuguese with 100+ career goals",
-                    "answers": list(day1["tables"][2]["answers"]) + ["Robinho"],  # Brazilian Robinho homonym
+                    "answers": list(day1["tables"][2]["answers"])
+                    + ["Robinho"],  # Brazilian Robinho homonym
                 },
                 {
                     "table_number": 3,
@@ -537,9 +634,15 @@ class TestPuzzleVerifier(unittest.TestCase):
             v = PuzzleVerifier(fix_mode=False, dry_run=True)
             v.audit_anyone_but(999)
             messages = [i["message"] for i in v.issues if i["severity"] == "ERROR"]
-            self.assertTrue(any("Robinho" in m and "nationality mismatch" in m for m in messages), messages)
-            self.assertTrue(any("Robinho" in m and "wrong-nationality" in m for m in messages), messages)
-            self.assertTrue(any("Simão" in m and "wrong-nationality" in m for m in messages), messages)
+            self.assertTrue(
+                any("Robinho" in m and "nationality mismatch" in m for m in messages), messages
+            )
+            self.assertTrue(
+                any("Robinho" in m and "wrong-nationality" in m for m in messages), messages
+            )
+            self.assertTrue(
+                any("Simão" in m and "wrong-nationality" in m for m in messages), messages
+            )
 
     def test_anyone_but_auditor_rejects_subset_inversion(self):
         """Tier 1 audit_anyone_but() fails deterministically when a higher nat_goals table has a player missing from a lower table."""
@@ -563,15 +666,23 @@ class TestPuzzleVerifier(unittest.TestCase):
             v = PuzzleVerifier(fix_mode=False, dry_run=True)
             v.audit_anyone_but(999)
             messages = [i["message"] for i in v.issues if i["severity"] == "ERROR"]
-            self.assertTrue(any("Same-day subset inversion" in m and "luka modric" in m for m in messages), messages)
-            self.assertTrue(any("truncated nat_goals pool" in m and "Luka Modrić" in m for m in messages), messages)
+            self.assertTrue(
+                any("Same-day subset inversion" in m and "luka modric" in m for m in messages),
+                messages,
+            )
+            self.assertTrue(
+                any("truncated nat_goals pool" in m and "Luka Modrić" in m for m in messages),
+                messages,
+            )
 
     def test_anyone_but_auditor_rejects_truncated_nat_goals_pool(self):
         """Tier 1 audit_anyone_but() fails deterministically when qualifying legends are omitted from nat_goals tables."""
         from fetch_daily import load_anyone_but
 
         day12, _ = load_anyone_but(12)
-        truncated_t3 = [a for a in day12["tables"][2]["answers"] if a not in {"Alan Shearer", "Gary Lineker"}]
+        truncated_t3 = [
+            a for a in day12["tables"][2]["answers"] if a not in {"Alan Shearer", "Gary Lineker"}
+        ]
         bad_day12 = {
             "excluded_player": day12["excluded_player"],
             "tables": [
@@ -588,7 +699,10 @@ class TestPuzzleVerifier(unittest.TestCase):
             v = PuzzleVerifier(fix_mode=False, dry_run=True)
             v.audit_anyone_but(999)
             messages = [i["message"] for i in v.issues if i["severity"] == "ERROR"]
-            self.assertTrue(any("truncated nat_goals pool" in m and "Alan Shearer" in m for m in messages), messages)
+            self.assertTrue(
+                any("truncated nat_goals pool" in m and "Alan Shearer" in m for m in messages),
+                messages,
+            )
 
     def test_anyone_but_auditor_passes_all_cycle_days(self):
         """All Anyone But puzzles (1..cycleDays) pass deterministic Tier 1 audit_anyone_but() with 0 errors."""
@@ -599,17 +713,50 @@ class TestPuzzleVerifier(unittest.TestCase):
         for gday in range(1, cycle_days + 1):
             v.audit_anyone_but(gday)
         errors = [i for i in v.issues if i["severity"] == "ERROR"]
-        self.assertEqual(len(errors), 0, f"Expected 0 Tier 1 errors across {cycle_days} Anyone But puzzles, found: {errors[:10]}")
+        self.assertEqual(
+            len(errors),
+            0,
+            f"Expected 0 Tier 1 errors across {cycle_days} Anyone But puzzles, found: {errors[:10]}",
+        )
 
     def test_top_scorers_auditor_catches_duplicate_names_and_ids(self):
         dup_board = {
             "name": "Test League 2024/25",
             "scorers": [
-                {"player_name": "Lionel Messi", "player_id": 28003, "club_name": "Barcelona", "goals": 30, "appearances": 35, "nationality": "Argentina"},
-                {"player_name": "Lionel  Messi", "player_id": 999999, "club_name": "Barcelona", "goals": 25, "appearances": 34, "nationality": "Argentina"},
-                {"player_name": "Neymar", "player_id": 28003, "club_name": "Barcelona", "goals": 20, "appearances": 30, "nationality": "Brazil"},
-            ] + [
-                {"player_name": f"Player {i}", "player_id": 1000 + i, "club_name": "Barcelona", "goals": 10, "appearances": 25, "nationality": "Spain"}
+                {
+                    "player_name": "Lionel Messi",
+                    "player_id": 28003,
+                    "club_name": "Barcelona",
+                    "goals": 30,
+                    "appearances": 35,
+                    "nationality": "Argentina",
+                },
+                {
+                    "player_name": "Lionel  Messi",
+                    "player_id": 999999,
+                    "club_name": "Barcelona",
+                    "goals": 25,
+                    "appearances": 34,
+                    "nationality": "Argentina",
+                },
+                {
+                    "player_name": "Neymar",
+                    "player_id": 28003,
+                    "club_name": "Barcelona",
+                    "goals": 20,
+                    "appearances": 30,
+                    "nationality": "Brazil",
+                },
+            ]
+            + [
+                {
+                    "player_name": f"Player {i}",
+                    "player_id": 1000 + i,
+                    "club_name": "Barcelona",
+                    "goals": 10,
+                    "appearances": 25,
+                    "nationality": "Spain",
+                }
                 for i in range(7)
             ],
         }
@@ -618,47 +765,121 @@ class TestPuzzleVerifier(unittest.TestCase):
             v.audit_top_scorers(999)
             err_msgs = [i["message"] for i in v.issues if i["severity"] == "ERROR"]
             self.assertTrue(any("Duplicate scorer player_name" in m for m in err_msgs), err_msgs)
-            self.assertTrue(any("Duplicate scorer player_id '28003'" in m for m in err_msgs), err_msgs)
+            self.assertTrue(
+                any("Duplicate scorer player_id '28003'" in m for m in err_msgs), err_msgs
+            )
 
         # Duplicate-name regression check (two distinct player_ids sharing 'Wanderson')
         wanderson_board = {
             "name": "Krasnodar (2012–2026)",
             "scorers": [
-                {"player_name": "Wanderson", "player_id": 111001, "club_name": "Krasnodar", "goals": 50, "appearances": 120, "nationality": "Brazil"},
-                {"player_name": "Wanderson", "player_id": 111002, "club_name": "Krasnodar", "goals": 35, "appearances": 110, "nationality": "Brazil"},
-            ] + [
-                {"player_name": f"Krasnodar Player {i}", "player_id": 112000 + i, "club_name": "Krasnodar", "goals": 25 - i, "appearances": 80, "nationality": "Russia"}
+                {
+                    "player_name": "Wanderson",
+                    "player_id": 111001,
+                    "club_name": "Krasnodar",
+                    "goals": 50,
+                    "appearances": 120,
+                    "nationality": "Brazil",
+                },
+                {
+                    "player_name": "Wanderson",
+                    "player_id": 111002,
+                    "club_name": "Krasnodar",
+                    "goals": 35,
+                    "appearances": 110,
+                    "nationality": "Brazil",
+                },
+            ]
+            + [
+                {
+                    "player_name": f"Krasnodar Player {i}",
+                    "player_id": 112000 + i,
+                    "club_name": "Krasnodar",
+                    "goals": 25 - i,
+                    "appearances": 80,
+                    "nationality": "Russia",
+                }
                 for i in range(8)
             ],
         }
-        with patch("scripts.verify_daily_puzzles.load_top_scorers", return_value=(wanderson_board, {})):
+        with patch(
+            "scripts.verify_daily_puzzles.load_top_scorers", return_value=(wanderson_board, {})
+        ):
             v_wanderson = PuzzleVerifier(fix_mode=False, dry_run=True)
             v_wanderson.audit_top_scorers(236)
             wanderson_errs = [i["message"] for i in v_wanderson.issues if i["severity"] == "ERROR"]
-            self.assertTrue(any("Duplicate scorer player_name" in m and "Wanderson" in m for m in wanderson_errs), wanderson_errs)
-            self.assertFalse(any("Duplicate scorer player_id" in m for m in wanderson_errs), wanderson_errs)
+            self.assertTrue(
+                any(
+                    "Duplicate scorer player_name" in m and "Wanderson" in m for m in wanderson_errs
+                ),
+                wanderson_errs,
+            )
+            self.assertFalse(
+                any("Duplicate scorer player_id" in m for m in wanderson_errs), wanderson_errs
+            )
 
         # Real dataset check: Puzzle #236 (rebuilt in PR #100) has 10 unique player_ids and 0 errors
         v_real = PuzzleVerifier(fix_mode=False, dry_run=True)
         v_real.audit_top_scorers(236)
         real_errs = [i["message"] for i in v_real.issues if i["severity"] == "ERROR"]
-        self.assertEqual(real_errs, [], f"Expected 0 errors on rebuilt Top Scorers #236, got: {real_errs}")
+        self.assertEqual(
+            real_errs, [], f"Expected 0 errors on rebuilt Top Scorers #236, got: {real_errs}"
+        )
 
     def test_top_scorers_auditor_validates_goals_and_appearances(self):
         bad_stats_board = {
             "name": "Test Stats Board",
             "scorers": [
-                {"player_name": "Lionel Messi", "club_name": "Barcelona", "goals": -2, "appearances": 30, "nationality": "Argentina"},
-                {"player_name": "Neymar", "club_name": "Barcelona", "goals": 15, "appearances": -1, "nationality": "Brazil"},
-                {"player_name": "Luis Suárez", "club_name": "Barcelona", "goals": 10, "appearances": 0, "nationality": "Uruguay"},
-                {"player_name": "Xavi", "club_name": "Barcelona", "goals": 45, "appearances": 10, "nationality": "Spain"},
-                {"player_name": "Andrés Iniesta", "club_name": "Barcelona", "goals": 15, "appearances": 12, "nationality": "Spain"},
-            ] + [
-                {"player_name": f"Player {i}", "club_name": "Barcelona", "goals": 10, "appearances": 25, "nationality": "Spain"}
+                {
+                    "player_name": "Lionel Messi",
+                    "club_name": "Barcelona",
+                    "goals": -2,
+                    "appearances": 30,
+                    "nationality": "Argentina",
+                },
+                {
+                    "player_name": "Neymar",
+                    "club_name": "Barcelona",
+                    "goals": 15,
+                    "appearances": -1,
+                    "nationality": "Brazil",
+                },
+                {
+                    "player_name": "Luis Suárez",
+                    "club_name": "Barcelona",
+                    "goals": 10,
+                    "appearances": 0,
+                    "nationality": "Uruguay",
+                },
+                {
+                    "player_name": "Xavi",
+                    "club_name": "Barcelona",
+                    "goals": 45,
+                    "appearances": 10,
+                    "nationality": "Spain",
+                },
+                {
+                    "player_name": "Andrés Iniesta",
+                    "club_name": "Barcelona",
+                    "goals": 15,
+                    "appearances": 12,
+                    "nationality": "Spain",
+                },
+            ]
+            + [
+                {
+                    "player_name": f"Player {i}",
+                    "club_name": "Barcelona",
+                    "goals": 10,
+                    "appearances": 25,
+                    "nationality": "Spain",
+                }
                 for i in range(5)
             ],
         }
-        with patch("scripts.verify_daily_puzzles.load_top_scorers", return_value=(bad_stats_board, {})):
+        with patch(
+            "scripts.verify_daily_puzzles.load_top_scorers", return_value=(bad_stats_board, {})
+        ):
             v = PuzzleVerifier(fix_mode=False, dry_run=True)
             v.audit_top_scorers(999)
             err_msgs = [i["message"] for i in v.issues if i["severity"] == "ERROR"]
@@ -686,18 +907,42 @@ class TestPuzzleVerifier(unittest.TestCase):
             "nationality": "Spain",
             "position": "Defender",
             "transfers": [
-                {"from_club_name": "Manchester City", "to_club_name": "Paris Saint-Germain", "transfer_date": "2024-07-01", "transfer_fee": 20000000},
-                {"from_club_name": "Unknown Ghost FC", "to_club_name": "Man City", "transfer_date": "2018-01-30", "transfer_fee": 65000000},
+                {
+                    "from_club_name": "Manchester City",
+                    "to_club_name": "Paris Saint-Germain",
+                    "transfer_date": "2024-07-01",
+                    "transfer_fee": 20000000,
+                },
+                {
+                    "from_club_name": "Unknown Ghost FC",
+                    "to_club_name": "Man City",
+                    "transfer_date": "2018-01-30",
+                    "transfer_fee": 65000000,
+                },
             ],
         }
-        with patch("scripts.verify_daily_puzzles.load_transfer_destination", return_value=(mixed_td, {})):
+        with patch(
+            "scripts.verify_daily_puzzles.load_transfer_destination", return_value=(mixed_td, {})
+        ):
             v = PuzzleVerifier(fix_mode=False, dry_run=True)
             v.audit_transfer_destination(999)
             err_msgs = [i["message"] for i in v.issues if i["severity"] == "ERROR"]
-            self.assertTrue(any("from_club_name 'Unknown Ghost FC'" in m and "FootyUI.isClubMatch" in m for m in err_msgs), err_msgs)
-            self.assertTrue(any("Non-canonical to_club_name 'Man City'" in m for m in err_msgs), err_msgs)
-            self.assertFalse(any("from_club_name 'Manchester City'" in m for m in err_msgs), err_msgs)
-            self.assertFalse(any("to_club_name 'Paris Saint-Germain'" in m for m in err_msgs), err_msgs)
+            self.assertTrue(
+                any(
+                    "from_club_name 'Unknown Ghost FC'" in m and "FootyUI.isClubMatch" in m
+                    for m in err_msgs
+                ),
+                err_msgs,
+            )
+            self.assertTrue(
+                any("Non-canonical to_club_name 'Man City'" in m for m in err_msgs), err_msgs
+            )
+            self.assertFalse(
+                any("from_club_name 'Manchester City'" in m for m in err_msgs), err_msgs
+            )
+            self.assertFalse(
+                any("to_club_name 'Paris Saint-Germain'" in m for m in err_msgs), err_msgs
+            )
 
         # Real dataset regression check: Transfer Destination Puzzle #87 (canonicalized to 'Athletic Club') passes cleanly
         v_real = PuzzleVerifier(fix_mode=False, dry_run=True)
@@ -714,13 +959,43 @@ class TestPuzzleVerifier(unittest.TestCase):
             {"club_id": "", "name": "Broken ID FC", "aliases": []},
         ]
         corrupt_players = [
-            {"player_id": 19726, "Name": "Nemanja Vidic\u200e", "Nationality": "Serbia", "Position": "Defender"},
+            {
+                "player_id": 19726,
+                "Name": "Nemanja Vidic\u200e",
+                "Nationality": "Serbia",
+                "Position": "Defender",
+            },
             {"player_id": 68290, "Name": "Neymar", "Nationality": "Brazil", "Position": "Midfield"},
-            {"player_id": 68290, "Name": "Neymar Dup", "Nationality": "Brazil", "Position": "Attack"},
-            {"player_id": "custom:player:neymar-brazil-attack", "Name": "Neymar", "Nationality": "Brazil", "Position": "Attack"},
-            {"player_id": None, "Name": "No ID Player", "Nationality": "Spain", "Position": "Midfield"},
-            {"player_id": "custom:player:ghost-1", "Name": "Ghost Player", "Nationality": "France", "Position": "Attack"},
-            {"player_id": "custom:player:ghost-2", "Name": "Ghost Player", "Nationality": "France", "Position": "Defender"},
+            {
+                "player_id": 68290,
+                "Name": "Neymar Dup",
+                "Nationality": "Brazil",
+                "Position": "Attack",
+            },
+            {
+                "player_id": "custom:player:neymar-brazil-attack",
+                "Name": "Neymar",
+                "Nationality": "Brazil",
+                "Position": "Attack",
+            },
+            {
+                "player_id": None,
+                "Name": "No ID Player",
+                "Nationality": "Spain",
+                "Position": "Midfield",
+            },
+            {
+                "player_id": "custom:player:ghost-1",
+                "Name": "Ghost Player",
+                "Nationality": "France",
+                "Position": "Attack",
+            },
+            {
+                "player_id": "custom:player:ghost-2",
+                "Name": "Ghost Player",
+                "Nationality": "France",
+                "Position": "Defender",
+            },
         ]
         with patch(
             "scripts.verify_daily_puzzles.load_master_entities",
@@ -730,15 +1005,38 @@ class TestPuzzleVerifier(unittest.TestCase):
             count = v.audit_master_entities()
             self.assertGreaterEqual(count, 8)
             err_msgs = [i["message"] for i in v.issues if i["severity"] == "ERROR"]
-            self.assertTrue(any("invisible Unicode" in m and "Nemanja Vidic" in m for m in err_msgs), err_msgs)
-            self.assertTrue(any("invisible Unicode" in m and "La Granja" in m for m in err_msgs), err_msgs)
-            self.assertTrue(any("duplicate canonical player_id=68290" in m for m in err_msgs), err_msgs)
+            self.assertTrue(
+                any("invisible Unicode" in m and "Nemanja Vidic" in m for m in err_msgs), err_msgs
+            )
+            self.assertTrue(
+                any("invisible Unicode" in m and "La Granja" in m for m in err_msgs), err_msgs
+            )
+            self.assertTrue(
+                any("duplicate canonical player_id=68290" in m for m in err_msgs), err_msgs
+            )
             self.assertTrue(any("duplicate canonical club_id=418" in m for m in err_msgs), err_msgs)
-            self.assertTrue(any("broken or missing canonical player_id=None" in m for m in err_msgs), err_msgs)
-            self.assertTrue(any("broken or missing canonical club_id=''" in m for m in err_msgs), err_msgs)
-            self.assertTrue(any("custom player_id 'custom:player:neymar-brazil-attack' collides" in m and "conflicting position" in m for m in err_msgs), err_msgs)
-            self.assertTrue(any("custom club_id 'custom:club:real-madrid' collides" in m for m in err_msgs), err_msgs)
-            self.assertTrue(any("Ghost Player" in m and "conflicting positions" in m for m in err_msgs), err_msgs)
+            self.assertTrue(
+                any("broken or missing canonical player_id=None" in m for m in err_msgs), err_msgs
+            )
+            self.assertTrue(
+                any("broken or missing canonical club_id=''" in m for m in err_msgs), err_msgs
+            )
+            self.assertTrue(
+                any(
+                    "custom player_id 'custom:player:neymar-brazil-attack' collides" in m
+                    and "conflicting position" in m
+                    for m in err_msgs
+                ),
+                err_msgs,
+            )
+            self.assertTrue(
+                any("custom club_id 'custom:club:real-madrid' collides" in m for m in err_msgs),
+                err_msgs,
+            )
+            self.assertTrue(
+                any("Ghost Player" in m and "conflicting positions" in m for m in err_msgs),
+                err_msgs,
+            )
 
     def test_this_and_that_missing_appearances_emits_warning_and_strict_error(self):
         fake_engine = MagicMock()
@@ -753,13 +1051,19 @@ class TestPuzzleVerifier(unittest.TestCase):
             "answer_names": ["Thierry Henry", "Dennis Bergkamp", "Patrick Vieira", "Bukayo Saka"],
         }
 
-        with patch("scripts.verify_daily_puzzles.load_this_and_that", return_value=(tat_puzzle, {})):
+        with patch(
+            "scripts.verify_daily_puzzles.load_this_and_that", return_value=(tat_puzzle, {})
+        ):
             # Default mode: WARNING + recorded in skipped_league_checks
             v_warn = PuzzleVerifier(fix_mode=False, dry_run=True, strict_league_data=False)
             v_warn._tat_engine = fake_engine
             v_warn.audit_this_and_that(42)
             self.assertEqual(len(v_warn.skipped_league_checks), 1)
-            warns = [i for i in v_warn.issues if i["severity"] == "WARNING" and "appearances.csv missing" in i["message"]]
+            warns = [
+                i
+                for i in v_warn.issues
+                if i["severity"] == "WARNING" and "appearances.csv missing" in i["message"]
+            ]
             self.assertEqual(len(warns), 1, v_warn.issues)
 
             # Strict mode: ERROR
@@ -767,7 +1071,11 @@ class TestPuzzleVerifier(unittest.TestCase):
             v_strict._tat_engine = fake_engine
             v_strict.audit_this_and_that(42)
             self.assertEqual(len(v_strict.skipped_league_checks), 1)
-            errs = [i for i in v_strict.issues if i["severity"] == "ERROR" and "appearances.csv missing" in i["message"]]
+            errs = [
+                i
+                for i in v_strict.issues
+                if i["severity"] == "ERROR" and "appearances.csv missing" in i["message"]
+            ]
             self.assertEqual(len(errs), 1, v_strict.issues)
 
     def test_cli_all_days_and_dry_run_no_write(self):
@@ -777,8 +1085,18 @@ class TestPuzzleVerifier(unittest.TestCase):
         with open(fake_games_path, "w", encoding="utf-8") as f:
             json.dump(
                 [
-                    {"id": "top_transfers", "name": "Top Transfers", "cycleDays": 3, "launchDate": "2026-07-27"},
-                    {"id": "top_scorers", "name": "Top Scorers", "cycleDays": 2, "launchDate": "2026-07-27"},
+                    {
+                        "id": "top_transfers",
+                        "name": "Top Transfers",
+                        "cycleDays": 3,
+                        "launchDate": "2026-07-27",
+                    },
+                    {
+                        "id": "top_scorers",
+                        "name": "Top Scorers",
+                        "cycleDays": 2,
+                        "launchDate": "2026-07-27",
+                    },
                 ],
                 f,
             )
@@ -793,11 +1111,25 @@ class TestPuzzleVerifier(unittest.TestCase):
         os.chdir(tmpdir)
         self.addCleanup(lambda: os.chdir(orig_cwd))
 
-        with patch("scripts.verify_daily_puzzles.GAMES_JSON", fake_games_path), \
-             patch("scripts.verify_daily_puzzles.verify_nationality_taxonomy", return_value=[]), \
-             patch.object(PuzzleVerifier, "audit_master_entities", return_value=0) as mock_master, \
-             patch.object(PuzzleVerifier, "run_deterministic_audit", autospec=True, side_effect=fake_run_audit), \
-             patch("sys.argv", ["verify_daily_puzzles.py", "--all-days", "--no-ai-guard", "--no-fix", "--no-report-sheet", "--dry-run"]):
+        with (
+            patch("scripts.verify_daily_puzzles.GAMES_JSON", fake_games_path),
+            patch("scripts.verify_daily_puzzles.verify_nationality_taxonomy", return_value=[]),
+            patch.object(PuzzleVerifier, "audit_master_entities", return_value=0) as mock_master,
+            patch.object(
+                PuzzleVerifier, "run_deterministic_audit", autospec=True, side_effect=fake_run_audit
+            ),
+            patch(
+                "sys.argv",
+                [
+                    "verify_daily_puzzles.py",
+                    "--all-days",
+                    "--no-ai-guard",
+                    "--no-fix",
+                    "--no-report-sheet",
+                    "--dry-run",
+                ],
+            ),
+        ):
             verifier_main()
 
         self.assertEqual(mock_master.call_count, 1)
@@ -826,9 +1158,17 @@ class TestPuzzleVerifier(unittest.TestCase):
             status = 200
 
             def read(self):
-                return json.dumps({
-                    "candidates": [{"content": {"parts": [{"text": '{"all_factual": true, "notes": "ok"}'}]}}]
-                }).encode("utf-8")
+                return json.dumps(
+                    {
+                        "candidates": [
+                            {
+                                "content": {
+                                    "parts": [{"text": '{"all_factual": true, "notes": "ok"}'}]
+                                }
+                            }
+                        ]
+                    }
+                ).encode("utf-8")
 
             def __enter__(self):
                 return self
@@ -843,8 +1183,10 @@ class TestPuzzleVerifier(unittest.TestCase):
                 raise urllib.error.HTTPError(req.full_url, 404, "Not Found", Message(), None)
             return FakeResp()
 
-        with patch.dict(os.environ, {"GEMINI_API_KEY": "INERT_TEST_GEMINI_KEY"}, clear=False), \
-             patch("urllib.request.urlopen", side_effect=fake_urlopen):
+        with (
+            patch.dict(os.environ, {"GEMINI_API_KEY": "INERT_TEST_GEMINI_KEY"}, clear=False),
+            patch("urllib.request.urlopen", side_effect=fake_urlopen),
+        ):
             for _ in range(4):
                 res = call_ai_api(
                     PRIMARY_AI_MODELS,
@@ -871,9 +1213,9 @@ class TestPuzzleVerifier(unittest.TestCase):
             status = 200
 
             def read(self):
-                return json.dumps({
-                    "candidates": [{"content": {"parts": [{"text": '{"verified": true}'}]}}]
-                }).encode("utf-8")
+                return json.dumps(
+                    {"candidates": [{"content": {"parts": [{"text": '{"verified": true}'}]}}]}
+                ).encode("utf-8")
 
             def __enter__(self):
                 return self
@@ -889,9 +1231,13 @@ class TestPuzzleVerifier(unittest.TestCase):
                 raise urllib.error.HTTPError(req.full_url, 429, "Too Many Requests", hdrs, None)
             return FakeResp()
 
-        with patch.dict(os.environ, {"GEMINI_API_KEY": "INERT_TEST_GEMINI_KEY"}, clear=False), \
-             patch("urllib.request.urlopen", side_effect=fake_urlopen), \
-             patch("scripts.verify_daily_puzzles.time.sleep", side_effect=lambda s: sleeps.append(s)):
+        with (
+            patch.dict(os.environ, {"GEMINI_API_KEY": "INERT_TEST_GEMINI_KEY"}, clear=False),
+            patch("urllib.request.urlopen", side_effect=fake_urlopen),
+            patch(
+                "scripts.verify_daily_puzzles.time.sleep", side_effect=lambda s: sleeps.append(s)
+            ),
+        ):
             res = call_ai_api(
                 PRIMARY_AI_MODELS,
                 "sys",
@@ -913,10 +1259,34 @@ class TestPuzzleVerifier(unittest.TestCase):
 
         fieldnames = ["game_day", "step_number", "club", "active_clubs", "valid_players"]
         initial_rows = [
-            {"game_day": "7", "step_number": "1", "club": "Arsenal", "active_clubs": '["Arsenal"]', "valid_players": '["Thierry Henry"]'},
-            {"game_day": "7", "step_number": "2", "club": "Barcelona", "active_clubs": '["Arsenal", "Barcelona"]', "valid_players": '["Thierry Henry"]'},
-            {"game_day": "7", "step_number": "3", "club": "Chelsea", "active_clubs": '["Arsenal", "Barcelona", "Chelsea"]', "valid_players": '["Cesc Fabregas"]'},
-            {"game_day": "7", "step_number": "4", "club": "AC Milan", "active_clubs": '["Arsenal", "Barcelona", "Chelsea", "AC Milan"]', "valid_players": '["Olivier Giroud"]'},
+            {
+                "game_day": "7",
+                "step_number": "1",
+                "club": "Arsenal",
+                "active_clubs": '["Arsenal"]',
+                "valid_players": '["Thierry Henry"]',
+            },
+            {
+                "game_day": "7",
+                "step_number": "2",
+                "club": "Barcelona",
+                "active_clubs": '["Arsenal", "Barcelona"]',
+                "valid_players": '["Thierry Henry"]',
+            },
+            {
+                "game_day": "7",
+                "step_number": "3",
+                "club": "Chelsea",
+                "active_clubs": '["Arsenal", "Barcelona", "Chelsea"]',
+                "valid_players": '["Cesc Fabregas"]',
+            },
+            {
+                "game_day": "7",
+                "step_number": "4",
+                "club": "AC Milan",
+                "active_clubs": '["Arsenal", "Barcelona", "Chelsea", "AC Milan"]',
+                "valid_players": '["Olivier Giroud"]',
+            },
         ]
         with open(csv_path, "w", encoding="utf-8", newline="") as f:
             writer = csv.DictWriter(f, fieldnames=fieldnames)
@@ -932,10 +1302,26 @@ class TestPuzzleVerifier(unittest.TestCase):
                     "type": "player_chain",
                     "target": "Cesc Fabregas",
                     "steps": [
-                        {"step_number": 1, "active_clubs": ["Arsenal"], "valid_players": ["Thierry Henry"]},
-                        {"step_number": 2, "active_clubs": ["Arsenal", "Barcelona"], "valid_players": ["Thierry Henry"]},
-                        {"step_number": 3, "active_clubs": ["Arsenal", "Barcelona", "Chelsea"], "valid_players": ["Cesc Fabregas"]},
-                        {"step_number": 4, "active_clubs": ["Arsenal", "Barcelona", "Chelsea", "AC Milan"], "valid_players": ["Olivier Giroud"]},
+                        {
+                            "step_number": 1,
+                            "active_clubs": ["Arsenal"],
+                            "valid_players": ["Thierry Henry"],
+                        },
+                        {
+                            "step_number": 2,
+                            "active_clubs": ["Arsenal", "Barcelona"],
+                            "valid_players": ["Thierry Henry"],
+                        },
+                        {
+                            "step_number": 3,
+                            "active_clubs": ["Arsenal", "Barcelona", "Chelsea"],
+                            "valid_players": ["Cesc Fabregas"],
+                        },
+                        {
+                            "step_number": 4,
+                            "active_clubs": ["Arsenal", "Barcelona", "Chelsea", "AC Milan"],
+                            "valid_players": ["Olivier Giroud"],
+                        },
                     ],
                 },
             )
@@ -954,14 +1340,27 @@ class TestPuzzleVerifier(unittest.TestCase):
         self.addCleanup(lambda: os.chdir(orig_cwd))
 
         from scripts.verify_daily_puzzles import _atomic_write_csv as real_atomic_write
+
         v = PuzzleVerifier(fix_mode=True, dry_run=False)
-        with patch("scripts.verify_daily_puzzles.cross_examine_pool_with_ai", side_effect=fake_pool_ai), \
-             patch("scripts.verify_daily_puzzles._atomic_write_csv", wraps=real_atomic_write) as mock_write:
+        with (
+            patch(
+                "scripts.verify_daily_puzzles.cross_examine_pool_with_ai", side_effect=fake_pool_ai
+            ),
+            patch(
+                "scripts.verify_daily_puzzles._atomic_write_csv", wraps=real_atomic_write
+            ) as mock_write,
+        ):
             execute_tier2_tasks(v, game_meta, max_workers=3, dry_run=False, fix_mode=True)
 
-        self.assertEqual(mock_write.call_count, 1, f"Expected exactly 1 batched CSV write, got {mock_write.call_count}")
+        self.assertEqual(
+            mock_write.call_count,
+            1,
+            f"Expected exactly 1 batched CSV write, got {mock_write.call_count}",
+        )
         with open(csv_path, "r", encoding="utf-8") as f:
-            rows_by_step = {int(r["step_number"]): json.loads(r["valid_players"]) for r in csv.DictReader(f)}
+            rows_by_step = {
+                int(r["step_number"]): json.loads(r["valid_players"]) for r in csv.DictReader(f)
+            }
         self.assertEqual(rows_by_step[1], ["Thierry Henry"])
         self.assertIn("Verified Player Step 2", rows_by_step[2])
         self.assertIn("Verified Player Step 3", rows_by_step[3])
@@ -981,7 +1380,11 @@ class TestPuzzleVerifier(unittest.TestCase):
                     "target": "Test Target",
                     "steps": [
                         {"step_number": 2, "active_clubs": ["A", "B"], "valid_players": ["P1"]},
-                        {"step_number": 3, "active_clubs": ["A", "B", "C"], "valid_players": ["P1"]},
+                        {
+                            "step_number": 3,
+                            "active_clubs": ["A", "B", "C"],
+                            "valid_players": ["P1"],
+                        },
                     ],
                 },
             ),
@@ -1031,8 +1434,10 @@ class TestPuzzleVerifier(unittest.TestCase):
             }
 
         v = PuzzleVerifier(fix_mode=True, dry_run=True)
-        with patch("scripts.verify_daily_puzzles.cross_examine_fact_with_ai", side_effect=fake_fact), \
-             patch("scripts.verify_daily_puzzles.cross_examine_pool_with_ai", side_effect=fake_pool):
+        with (
+            patch("scripts.verify_daily_puzzles.cross_examine_fact_with_ai", side_effect=fake_fact),
+            patch("scripts.verify_daily_puzzles.cross_examine_pool_with_ai", side_effect=fake_pool),
+        ):
             execute_tier2_tasks(v, game_meta, max_workers=4, dry_run=True, fix_mode=True)
 
         check_keys = [
@@ -1085,9 +1490,21 @@ class TestPuzzleVerifier(unittest.TestCase):
                     "type": "player_chain",
                     "target": "Target",
                     "steps": [
-                        {"step_number": 2, "active_clubs": ["C1", "C2"], "valid_players": ["Existing"]},
-                        {"step_number": 3, "active_clubs": ["C1", "C2", "C3"], "valid_players": ["Existing"]},
-                        {"step_number": 4, "active_clubs": ["C1", "C2", "C3", "C4"], "valid_players": ["Existing"]},
+                        {
+                            "step_number": 2,
+                            "active_clubs": ["C1", "C2"],
+                            "valid_players": ["Existing"],
+                        },
+                        {
+                            "step_number": 3,
+                            "active_clubs": ["C1", "C2", "C3"],
+                            "valid_players": ["Existing"],
+                        },
+                        {
+                            "step_number": 4,
+                            "active_clubs": ["C1", "C2", "C3", "C4"],
+                            "valid_players": ["Existing"],
+                        },
                     ],
                 },
             ),
@@ -1128,9 +1545,9 @@ class TestPuzzleVerifier(unittest.TestCase):
             status = 200
 
             def __init__(self, payload_dict):
-                self._raw = json.dumps({
-                    "candidates": [{"content": {"parts": [{"text": json.dumps(payload_dict)}]}}]
-                }).encode("utf-8")
+                self._raw = json.dumps(
+                    {"candidates": [{"content": {"parts": [{"text": json.dumps(payload_dict)}]}}]}
+                ).encode("utf-8")
 
             def read(self):
                 return self._raw
@@ -1151,7 +1568,10 @@ class TestPuzzleVerifier(unittest.TestCase):
                 return FakeResp({"verified": True, "reason": "Confirmed"})
             with counter_lock:
                 call_counter["primary"] += 1
-            if "Criteria: Played for all of these clubs during their career: C1 & C2\n" in prompt_text:
+            if (
+                "Criteria: Played for all of these clubs during their career: C1 & C2\n"
+                in prompt_text
+            ):
                 return FakeResp({"qualifying_players": ["Cand1", "Cand2", "Cand3"]})
             if "Criteria: Played for Arsenal and is of France nationality\n" in prompt_text:
                 return FakeResp({"qualifying_players": ["Cand4", "Cand5", "Cand6"]})
@@ -1163,8 +1583,10 @@ class TestPuzzleVerifier(unittest.TestCase):
         tracker = ModelHealthTracker()
         limiter = ProviderRateLimiter(min_interval_sec=0.02)
 
-        with patch.dict(os.environ, {"GEMINI_API_KEY": "INERT_TEST_GEMINI_KEY"}, clear=False), \
-             patch("urllib.request.urlopen", side_effect=fake_urlopen):
+        with (
+            patch.dict(os.environ, {"GEMINI_API_KEY": "INERT_TEST_GEMINI_KEY"}, clear=False),
+            patch("urllib.request.urlopen", side_effect=fake_urlopen),
+        ):
             t0 = time.monotonic()
             execute_tier2_tasks(
                 v,

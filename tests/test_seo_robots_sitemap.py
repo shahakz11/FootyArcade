@@ -26,6 +26,7 @@ from datetime import datetime, timezone
 
 try:
     from PIL import Image as _PILImage
+
     HAS_PIL = True
 except ImportError:
     _PILImage = None
@@ -89,7 +90,11 @@ class RFC9309RobotsParser:
 
     def can_fetch(self, url_or_path: str, user_agent: str = "*") -> bool:
         if "://" in url_or_path:
-            path = "/" + url_or_path.split("://", 1)[1].split("/", 1)[1] if "/" in url_or_path.split("://", 1)[1] else "/"
+            path = (
+                "/" + url_or_path.split("://", 1)[1].split("/", 1)[1]
+                if "/" in url_or_path.split("://", 1)[1]
+                else "/"
+            )
         else:
             path = url_or_path if url_or_path.startswith("/") else "/" + url_or_path
 
@@ -115,7 +120,6 @@ class RFC9309RobotsParser:
 
 
 class TestSeoRobotsAndSitemap(unittest.TestCase):
-
     def setUp(self):
         self.root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         self.robots_txt_path = os.path.join(self.root_dir, "robots.txt")
@@ -148,7 +152,9 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
 
     def test_all_canonical_games_allowed(self):
         """Verify all live canonical game modes from games.json are crawlable in English and Spanish."""
-        self.assertGreaterEqual(len(self.live_slugs), 10, "Expected at least 10 live modes in games.json")
+        self.assertGreaterEqual(
+            len(self.live_slugs), 10, "Expected at least 10 live modes in games.json"
+        )
         for slug in self.live_slugs:
             en_url = f"https://playmaker.best/games/{slug}.html"
             es_url = f"https://playmaker.best/es/games/{slug}.html"
@@ -193,11 +199,11 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
 
                     self.assertTrue(
                         self.parser.can_fetch(en_variant, user_agent=agent),
-                        f"EN archive variant must be crawlable for {agent}: {en_variant}"
+                        f"EN archive variant must be crawlable for {agent}: {en_variant}",
                     )
                     self.assertTrue(
                         self.parser.can_fetch(es_variant, user_agent=agent),
-                        f"ES archive variant must be crawlable for {agent}: {es_variant}"
+                        f"ES archive variant must be crawlable for {agent}: {es_variant}",
                     )
 
     def test_internal_assets_and_data_files(self):
@@ -248,23 +254,25 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             for url in allowed_urls:
                 self.assertTrue(
                     self.parser.can_fetch(url, user_agent=agent),
-                    f"Public URL must be allowed for {agent}: {url}"
+                    f"Public URL must be allowed for {agent}: {url}",
                 )
             for url in blocked_urls:
                 self.assertFalse(
                     self.parser.can_fetch(url, user_agent=agent),
-                    f"Internal path must be disallowed for {agent}: {url}"
+                    f"Internal path must be disallowed for {agent}: {url}",
                 )
 
         # Bulk training crawlers remain fully blocked
         for bulk_agent in ["CCBot", "anthropic-ai", "Bytespider"]:
             self.assertFalse(
                 self.parser.can_fetch("https://playmaker.best/", user_agent=bulk_agent),
-                f"Bulk training crawler must be disallowed: {bulk_agent}"
+                f"Bulk training crawler must be disallowed: {bulk_agent}",
             )
             self.assertFalse(
-                self.parser.can_fetch("https://playmaker.best/games/top_transfers.html", user_agent=bulk_agent),
-                f"Bulk training crawler must be disallowed on games: {bulk_agent}"
+                self.parser.can_fetch(
+                    "https://playmaker.best/games/top_transfers.html", user_agent=bulk_agent
+                ),
+                f"Bulk training crawler must be disallowed on games: {bulk_agent}",
             )
 
     def test_firebase_json_hardening(self):
@@ -290,7 +298,10 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "**/node_modules/**",
         }
         missing_ignores = expected_ignores - ignore
-        self.assertFalse(missing_ignores, f"firebase.json hosting.ignore missing entries: {sorted(missing_ignores)}")
+        self.assertFalse(
+            missing_ignores,
+            f"firebase.json hosting.ignore missing entries: {sorted(missing_ignores)}",
+        )
 
         # Internal files and directories must NOT be in the staging allowlist
         allowed_roots = set(ALLOWED_ROOT_FILES)
@@ -330,13 +341,30 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             )
 
         # Public assets must NOT be ignored
-        for public_file in ["index.html", "manifest.json", "games.json", "llms.txt", "sitemap.xml", "sw.js"]:
-            self.assertNotIn(public_file, ignore, f"Public file must not be ignored in firebase.json: {public_file}")
-            self.assertIn(public_file, allowed_roots, f"Public file must be in hosting allowlist: {public_file}")
+        for public_file in [
+            "index.html",
+            "manifest.json",
+            "games.json",
+            "llms.txt",
+            "sitemap.xml",
+            "sw.js",
+        ]:
+            self.assertNotIn(
+                public_file,
+                ignore,
+                f"Public file must not be ignored in firebase.json: {public_file}",
+            )
+            self.assertIn(
+                public_file,
+                allowed_roots,
+                f"Public file must be in hosting allowlist: {public_file}",
+            )
 
         # Verify X-Robots-Tag headers on EN and ES archive pages
         headers = hosting.get("headers", [])
-        header_map = {h["source"]: {kv["key"]: kv["value"] for kv in h.get("headers", [])} for h in headers}
+        header_map = {
+            h["source"]: {kv["key"]: kv["value"] for kv in h.get("headers", [])} for h in headers
+        }
         self.assertEqual(
             header_map.get("/games/*_d[1-7].html", {}).get("X-Robots-Tag"),
             "noindex, follow",
@@ -379,7 +407,9 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
 
         # Verify 301 clean-URL and template redirects, with specific template redirects before /templates/**
         redirects = hosting.get("redirects", [])
-        redirect_by_source = {r["source"]: (r["destination"], r.get("type"), idx) for idx, r in enumerate(redirects)}
+        redirect_by_source = {
+            r["source"]: (r["destination"], r.get("type"), idx) for idx, r in enumerate(redirects)
+        }
 
         expected_redirects = {
             "/index.html": "/",
@@ -432,7 +462,10 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         active_ids = [g["id"] for g in games if g.get("status") != "coming_soon"]
         self.assertGreaterEqual(len(active_ids), 10)
         for gid in active_ids:
-            for rel in (os.path.join("games", f"{gid}.html"), os.path.join("es", "games", f"{gid}.html")):
+            for rel in (
+                os.path.join("games", f"{gid}.html"),
+                os.path.join("es", "games", f"{gid}.html"),
+            ):
                 fpath = os.path.join(self.root_dir, rel)
                 self.assertTrue(os.path.exists(fpath), f"Daily game file missing: {fpath}")
                 with open(fpath, "r", encoding="utf-8") as f:
@@ -542,7 +575,9 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         daily_dates = set()
         for expected in expected_pages:
             self.assertIn(expected, urls_by_loc, f"Sitemap missing canonical URL: {expected}")
-            self.assertTrue(self.parser.can_fetch(expected), f"Sitemap URL must be crawlable: {expected}")
+            self.assertTrue(
+                self.parser.can_fetch(expected), f"Sitemap URL must be crawlable: {expected}"
+            )
 
             lastmod = urls_by_loc[expected]["lastmod"]
             self.assertRegex(
@@ -559,9 +594,15 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 local_file = os.path.join(self.root_dir, rel_path, "index.html")
             else:
                 local_file = os.path.join(self.root_dir, rel_path)
-            self.assertTrue(os.path.exists(local_file), f"Target file for sitemap URL must exist: {local_file}")
+            self.assertTrue(
+                os.path.exists(local_file), f"Target file for sitemap URL must exist: {local_file}"
+            )
 
-        self.assertEqual(len(daily_dates), 1, f"All daily sitemap entries must share one build date, got {daily_dates}")
+        self.assertEqual(
+            len(daily_dates),
+            1,
+            f"All daily sitemap entries must share one build date, got {daily_dates}",
+        )
 
         # Verify bidirectional xhtml:link alternates on EN & ES hubs
         expected_hub_alts = {
@@ -603,7 +644,10 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             tree = ET.parse(out_path)
             root = tree.getroot()
             ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
-            locs = {n.findtext("sm:loc", namespaces=ns): n.findtext("sm:lastmod", namespaces=ns) for n in root.findall("sm:url", ns)}
+            locs = {
+                n.findtext("sm:loc", namespaces=ns): n.findtext("sm:lastmod", namespaces=ns)
+                for n in root.findall("sm:url", ns)
+            }
             self.assertNotIn("https://playmaker.best/games/future_unreleased_mode.html", locs)
             self.assertEqual(locs["https://playmaker.best/"], today_utc)
             self.assertEqual(locs["https://playmaker.best/es/"], today_utc)
@@ -618,7 +662,9 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             with open(fpath, "r", encoding="utf-8") as f:
                 content = f.read()
 
-            noscript_match = re.search(r"<noscript>([\s\S]*?)</noscript>", content, flags=re.IGNORECASE)
+            noscript_match = re.search(
+                r"<noscript>([\s\S]*?)</noscript>", content, flags=re.IGNORECASE
+            )
             self.assertIsNotNone(noscript_match, f"{rel_path} missing <noscript> block")
             noscript_html = noscript_match.group(1)
 
@@ -637,11 +683,17 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             for g in self.live_games:
                 gid = g["id"]
                 href = f'href="games/{gid}.html"'
-                expected_name = html_lib.escape(g["name_es"] if lang == "es" else g["name"], quote=False)
+                expected_name = html_lib.escape(
+                    g["name_es"] if lang == "es" else g["name"], quote=False
+                )
                 self.assertIn(href, noscript_html, f"{rel_path} <noscript> missing {gid}")
                 self.assertIn(href, table_html, f"{rel_path} rules table missing {gid}")
                 self.assertIn(href, footer_html, f"{rel_path} <footer> missing {gid}")
-                self.assertIn(expected_name, footer_html, f"{rel_path} <footer> missing localized name for {gid}")
+                self.assertIn(
+                    expected_name,
+                    footer_html,
+                    f"{rel_path} <footer> missing localized name for {gid}",
+                )
 
         for legal_file in ("privacy.html", "terms.html"):
             fpath = os.path.join(self.root_dir, legal_file)
@@ -650,7 +702,9 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             footer_match = re.search(r"<footer\b[\s\S]*?</footer>", content, flags=re.IGNORECASE)
             self.assertIsNotNone(footer_match, f"{legal_file} missing <footer>")
             footer_html = footer_match.group(0)
-            self.assertIn("fa-footer-links", footer_html, f"{legal_file} footer must use .fa-footer-links")
+            self.assertIn(
+                "fa-footer-links", footer_html, f"{legal_file} footer must use .fa-footer-links"
+            )
             for g in self.live_games:
                 gid = g["id"]
                 self.assertIn(
@@ -667,14 +721,19 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             siblings = [g for g in self.live_games if g["id"] != current_id]
             self.assertEqual(len(siblings), expected_sibling_count)
 
-            for lang, rel_path in (("en", f"games/{current_id}.html"), ("es", f"es/games/{current_id}.html")):
+            for lang, rel_path in (
+                ("en", f"games/{current_id}.html"),
+                ("es", f"es/games/{current_id}.html"),
+            ):
                 fpath = os.path.join(self.root_dir, rel_path)
                 self.assertTrue(os.path.exists(fpath), f"Missing compiled page: {rel_path}")
                 with open(fpath, "r", encoding="utf-8") as f:
                     content = f.read()
 
                 # Strip <script> tags so we strictly verify static crawler-visible HTML
-                static_html = re.sub(r"<script\b[^>]*>[\s\S]*?</script>", "", content, flags=re.IGNORECASE)
+                static_html = re.sub(
+                    r"<script\b[^>]*>[\s\S]*?</script>", "", content, flags=re.IGNORECASE
+                )
 
                 # Verify #fa-game-suggestions static fallback block
                 sugg_match = re.search(
@@ -689,17 +748,29 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                     r"<!-- GEO:GAME_FOOTER_LINKS_START -->([\s\S]*?)<!-- GEO:GAME_FOOTER_LINKS_END -->",
                     static_html,
                 )
-                self.assertIsNotNone(footer_match, f"{rel_path} missing static footer sibling links block")
+                self.assertIsNotNone(
+                    footer_match, f"{rel_path} missing static footer sibling links block"
+                )
                 footer_html = footer_match.group(1)
                 self.assertIn('class="fa-footer-links mt-2"', footer_html)
 
                 # Must not self-link inside sibling blocks
-                self.assertNotIn(f'href="{current_id}.html"', sugg_html, f"{rel_path} suggestions must not self-link")
-                self.assertNotIn(f'href="{current_id}.html"', footer_html, f"{rel_path} footer must not self-link")
+                self.assertNotIn(
+                    f'href="{current_id}.html"',
+                    sugg_html,
+                    f"{rel_path} suggestions must not self-link",
+                )
+                self.assertNotIn(
+                    f'href="{current_id}.html"',
+                    footer_html,
+                    f"{rel_path} footer must not self-link",
+                )
 
                 for sib in siblings:
                     sib_id = sib["id"]
-                    sib_name = html_lib.escape(sib["name_es"] if lang == "es" else sib["name"], quote=False)
+                    sib_name = html_lib.escape(
+                        sib["name_es"] if lang == "es" else sib["name"], quote=False
+                    )
                     self.assertIn(
                         f'href="{sib_id}.html"',
                         sugg_html,
@@ -730,11 +801,14 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
 
         self.assertIn('content="noindex, follow"', content, "404 page must have noindex, follow")
         self.assertIn("dark", content, "404 page must match site dark theme")
-        self.assertIn("games/top_transfers.html", content, "404 page should provide links to top game modes")
+        self.assertIn(
+            "games/top_transfers.html", content, "404 page should provide links to top game modes"
+        )
 
     def test_viewports_allow_user_zoom(self):
         """Verify no HTML templates or game modes disable accessibility zoom."""
         import glob
+
         html_files = glob.glob(os.path.join(self.root_dir, "templates", "*.html")) + [
             os.path.join(self.root_dir, "index.html"),
             os.path.join(self.root_dir, "es", "index.html"),
@@ -746,17 +820,18 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             self.assertNotIn(
                 "user-scalable=no",
                 content,
-                f"File {fpath} must not disable user-scalable for mobile SEO accessibility"
+                f"File {fpath} must not disable user-scalable for mobile SEO accessibility",
             )
             self.assertNotIn(
                 "maximum-scale=1.0",
                 content,
-                f"File {fpath} must not restrict maximum-scale for mobile SEO accessibility"
+                f"File {fpath} must not restrict maximum-scale for mobile SEO accessibility",
             )
 
     def test_google_fonts_preconnect_hints(self):
         """Verify Google fonts preconnect tags are present on primary pages and templates."""
         import glob
+
         check_files = [
             os.path.join(self.root_dir, "index.html"),
             os.path.join(self.root_dir, "es", "index.html"),
@@ -777,17 +852,18 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             self.assertIn(
                 'rel="preconnect" href="https://fonts.googleapis.com"',
                 content,
-                f"File {fpath} missing preconnect for fonts.googleapis.com"
+                f"File {fpath} missing preconnect for fonts.googleapis.com",
             )
             self.assertIn(
                 'rel="preconnect" href="https://fonts.gstatic.com"',
                 content,
-                f"File {fpath} missing preconnect for fonts.gstatic.com"
+                f"File {fpath} missing preconnect for fonts.gstatic.com",
             )
 
     def test_spanish_faq_schema_validity(self):
         """Verify es/index.html FAQPage schema has valid @type: Question entries."""
         import json
+
         es_index = os.path.join(self.root_dir, "es", "index.html")
         with open(es_index, "r", encoding="utf-8") as f:
             content = f.read()
@@ -802,9 +878,16 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         main_entities = faq_nodes[0].get("mainEntity", [])
         self.assertGreater(len(main_entities), 3, "FAQPage must contain question entities")
         for q in main_entities:
-            self.assertEqual(q.get("@type"), "Question", f"Every FAQ entry must have @type: Question, got {q.get('@type')}")
+            self.assertEqual(
+                q.get("@type"),
+                "Question",
+                f"Every FAQ entry must have @type: Question, got {q.get('@type')}",
+            )
             self.assertTrue(bool(q.get("name")), "Question name must not be empty")
-            self.assertTrue(bool(q.get("acceptedAnswer", {}).get("text")), "Question acceptedAnswer must have text")
+            self.assertTrue(
+                bool(q.get("acceptedAnswer", {}).get("text")),
+                "Question acceptedAnswer must have text",
+            )
 
     def test_canonical_metadata_lengths_and_hreflang(self):
         """Verify all 58 canonical sitemap URLs satisfy title/description length bounds and hreflang rules."""
@@ -815,7 +898,9 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "xhtml": "http://www.w3.org/1999/xhtml",
         }
         url_nodes = root.findall("sm:url", ns)
-        self.assertEqual(len(url_nodes), 58, f"Expected 58 canonical URLs in sitemap.xml, found {len(url_nodes)}")
+        self.assertEqual(
+            len(url_nodes), 58, f"Expected 58 canonical URLs in sitemap.xml, found {len(url_nodes)}"
+        )
 
         for node in url_nodes:
             loc = node.findtext("sm:loc", default="", namespaces=ns).strip()
@@ -825,11 +910,15 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             else:
                 local_file = os.path.join(self.root_dir, rel_path)
 
-            self.assertTrue(os.path.exists(local_file), f"Missing local file for {loc}: {local_file}")
+            self.assertTrue(
+                os.path.exists(local_file), f"Missing local file for {loc}: {local_file}"
+            )
             with open(local_file, "r", encoding="utf-8") as f:
                 content = f.read()
 
-            title_match = re.search(r"<title\b[^>]*>(.*?)</title>", content, flags=re.IGNORECASE | re.DOTALL)
+            title_match = re.search(
+                r"<title\b[^>]*>(.*?)</title>", content, flags=re.IGNORECASE | re.DOTALL
+            )
             self.assertIsNotNone(title_match, f"Missing <title> in {local_file}")
             title_text = html_lib.unescape(title_match.group(1)).strip()
             self.assertGreater(len(title_text), 0, f"Empty <title> in {local_file}")
@@ -841,33 +930,43 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
 
             desc_value = None
             for meta_tag in re.findall(r"<meta\b[^>]*>", content, flags=re.IGNORECASE):
-                name_m = re.search(r'\bname\s*=\s*["\']description["\']', meta_tag, flags=re.IGNORECASE)
+                name_m = re.search(
+                    r'\bname\s*=\s*["\']description["\']', meta_tag, flags=re.IGNORECASE
+                )
                 if name_m:
-                    content_m = re.search(r'\bcontent\s*=\s*"([^"]*)"', meta_tag, flags=re.IGNORECASE)
+                    content_m = re.search(
+                        r'\bcontent\s*=\s*"([^"]*)"', meta_tag, flags=re.IGNORECASE
+                    )
                     if not content_m:
-                        content_m = re.search(r"\bcontent\s*=\s*'([^']*)'", meta_tag, flags=re.IGNORECASE)
+                        content_m = re.search(
+                            r"\bcontent\s*=\s*'([^']*)'", meta_tag, flags=re.IGNORECASE
+                        )
                     if content_m:
                         desc_value = html_lib.unescape(content_m.group(1)).strip()
                         break
 
-            self.assertIsNotNone(desc_value, f"Missing <meta name=\"description\"> in {local_file}")
+            self.assertIsNotNone(desc_value, f'Missing <meta name="description"> in {local_file}')
             self.assertGreaterEqual(
                 len(desc_value),
                 100,
-                f"<meta name=\"description\"> too short ({len(desc_value)} < 100 chars) in {local_file}: {desc_value!r}",
+                f'<meta name="description"> too short ({len(desc_value)} < 100 chars) in {local_file}: {desc_value!r}',
             )
             self.assertLessEqual(
                 len(desc_value),
                 160,
-                f"<meta name=\"description\"> too long ({len(desc_value)} > 160 chars) in {local_file}: {desc_value!r}",
+                f'<meta name="description"> too long ({len(desc_value)} > 160 chars) in {local_file}: {desc_value!r}',
             )
 
             hreflangs = {}
             for link_tag in re.findall(r"<link\b[^>]*>", content, flags=re.IGNORECASE):
                 if not re.search(r'\brel\s*=\s*["\']alternate["\']', link_tag, flags=re.IGNORECASE):
                     continue
-                hl_m = re.search(r'\bhreflang\s*=\s*["\']([^"\']+)["\']', link_tag, flags=re.IGNORECASE)
-                href_m = re.search(r'\bhref\s*=\s*["\']([^"\']+)["\']', link_tag, flags=re.IGNORECASE)
+                hl_m = re.search(
+                    r'\bhreflang\s*=\s*["\']([^"\']+)["\']', link_tag, flags=re.IGNORECASE
+                )
+                href_m = re.search(
+                    r'\bhref\s*=\s*["\']([^"\']+)["\']', link_tag, flags=re.IGNORECASE
+                )
                 if hl_m and href_m:
                     hreflangs[hl_m.group(1).strip()] = href_m.group(1).strip()
 
@@ -911,12 +1010,18 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 with open(fpath, "r", encoding="utf-8") as f:
                     content = f.read()
 
-                static_html = re.sub(r"<script\b[^>]*>[\s\S]*?</script>", "", content, flags=re.IGNORECASE)
-                footer_match = re.search(r"<footer\b[\s\S]*?</footer>", static_html, flags=re.IGNORECASE)
+                static_html = re.sub(
+                    r"<script\b[^>]*>[\s\S]*?</script>", "", content, flags=re.IGNORECASE
+                )
+                footer_match = re.search(
+                    r"<footer\b[\s\S]*?</footer>", static_html, flags=re.IGNORECASE
+                )
                 self.assertIsNotNone(footer_match, f"{rel_path} missing <footer>")
                 footer_html = footer_match.group(0)
 
-                contact_pattern = rf'<a\s+href="\.\./contact\.html"[^>]*>{re.escape(expected_contact_label)}</a>'
+                contact_pattern = (
+                    rf'<a\s+href="\.\./contact\.html"[^>]*>{re.escape(expected_contact_label)}</a>'
+                )
                 self.assertRegex(
                     footer_html,
                     contact_pattern,
@@ -983,14 +1088,20 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             with open(fpath, "r", encoding="utf-8") as f:
                 content = f.read()
 
-            static_html = re.sub(r"<script\b[^>]*>[\s\S]*?</script>", "", content, flags=re.IGNORECASE)
-            footer_match = re.search(r"<footer\b[\s\S]*?</footer>", static_html, flags=re.IGNORECASE)
+            static_html = re.sub(
+                r"<script\b[^>]*>[\s\S]*?</script>", "", content, flags=re.IGNORECASE
+            )
+            footer_match = re.search(
+                r"<footer\b[\s\S]*?</footer>", static_html, flags=re.IGNORECASE
+            )
             self.assertIsNotNone(footer_match, f"{rel_path} missing <footer>")
             footer_html = footer_match.group(0)
 
             for g in self.live_games:
                 gid = g["id"]
-                expected_name = html_lib.escape(g["name_es"] if lang == "es" else g["name"], quote=False)
+                expected_name = html_lib.escape(
+                    g["name_es"] if lang == "es" else g["name"], quote=False
+                )
                 self.assertIn(
                     f'href="games/{gid}.html"',
                     footer_html,
@@ -1075,7 +1186,9 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             f"assets/social_share.png must be <= {max_bytes} bytes, got {len(raw)} bytes",
         )
 
-    @unittest.skipUnless(HAS_PIL, "Pillow is required to test scripts/sync_stitch_marketing_assets.py")
+    @unittest.skipUnless(
+        HAS_PIL, "Pillow is required to test scripts/sync_stitch_marketing_assets.py"
+    )
     def test_sync_social_share_png_helper_outputs_valid_png_under_300kb(self):
         """Verify save_social_share_png outputs a valid 1200x630 PNG <= 300 KB and never falls back to JPEG."""
         from scripts.sync_stitch_marketing_assets import (
@@ -1128,7 +1241,9 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 h1_match = re.search(r"<h1\b[^>]*>(.*?)</h1>", content, flags=re.S | re.I)
                 self.assertIsNotNone(h1_match, f"{rel_path} missing <h1>")
                 h1_html = h1_match.group(1)
-                self.assertIn('class="fa-h1-mod"', h1_html, f"{rel_path} <h1> missing .fa-h1-mod span")
+                self.assertIn(
+                    'class="fa-h1-mod"', h1_html, f"{rel_path} <h1> missing .fa-h1-mod span"
+                )
                 h1_text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", h1_html)).strip().lower()
                 self.assertTrue(
                     any(kw in h1_text for kw in keywords),
@@ -1148,7 +1263,9 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         with open(root / "firebase.json", "r", encoding="utf-8") as f:
             fb_config = json.load(f)
         redirect_sources = [
-            r["source"] for r in fb_config.get("hosting", {}).get("redirects", []) if r.get("source")
+            r["source"]
+            for r in fb_config.get("hosting", {}).get("redirects", [])
+            if r.get("source")
         ]
         self.assertIn("/index.html", redirect_sources)
         self.assertIn("/es/index.html", redirect_sources)
@@ -1202,7 +1319,9 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             f"Expected at least 150 allowlisted public HTML files, found {len(html_files)}",
         )
 
-        href_pattern = re.compile(r"""<a\b[^>]*\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')""", re.IGNORECASE)
+        href_pattern = re.compile(
+            r"""<a\b[^>]*\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')""", re.IGNORECASE
+        )
         for html_path in html_files:
             rel = html_path.relative_to(root).as_posix()
             base_url = f"https://playmaker.best/{rel}"
@@ -1284,7 +1403,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         self.assertRegex(
             marketing_html,
             r'<meta\s+name="robots"\s+content="noindex,\s*follow"\s*/?>',
-            "marketing.html must declare <meta name=\"robots\" content=\"noindex, follow\"/>",
+            'marketing.html must declare <meta name="robots" content="noindex, follow"/>',
         )
 
     def test_all_public_images_declare_integer_dimensions(self):
@@ -1353,10 +1472,10 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         self.assertEqual(
             violations,
             [],
-            f"Found {len(violations)} stale stylesheet reference(s):\n" + "\n".join(violations[:20]),
+            f"Found {len(violations)} stale stylesheet reference(s):\n"
+            + "\n".join(violations[:20]),
         )
 
 
 if __name__ == "__main__":
     unittest.main()
-

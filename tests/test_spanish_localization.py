@@ -25,7 +25,6 @@ import fetch_daily
 
 
 class TestSpanishLocalization(unittest.TestCase):
-
     def setUp(self):
         self.root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         self.games_json_path = os.path.join(self.root_dir, "games.json")
@@ -46,10 +45,10 @@ class TestSpanishLocalization(unittest.TestCase):
         eval(code);
         const enKeys = Object.keys(FootyI18n.TRANSLATIONS.en);
         const esKeys = Object.keys(FootyI18n.TRANSLATIONS.es);
-        
+
         const missingInEs = enKeys.filter(k => !(k in FootyI18n.TRANSLATIONS.es));
         const missingInEn = esKeys.filter(k => !(k in FootyI18n.TRANSLATIONS.en));
-        
+
         console.log(JSON.stringify({
             enCount: enKeys.length,
             esCount: esKeys.length,
@@ -59,11 +58,17 @@ class TestSpanishLocalization(unittest.TestCase):
             sampleEn: FootyI18n.t('game_top_transfers', {}, 'en')
         }));
         """
-        res = subprocess.run(["node", "-e", node_script], cwd=self.root_dir, capture_output=True, text=True)
+        res = subprocess.run(
+            ["node", "-e", node_script], cwd=self.root_dir, capture_output=True, text=True
+        )
         self.assertEqual(res.returncode, 0, f"Node i18n test failed: {res.stderr}")
         data = json.loads(res.stdout.strip())
-        self.assertEqual(len(data["missingInEs"]), 0, f"Missing keys in ES dictionary: {data['missingInEs']}")
-        self.assertEqual(len(data["missingInEn"]), 0, f"Missing keys in EN dictionary: {data['missingInEn']}")
+        self.assertEqual(
+            len(data["missingInEs"]), 0, f"Missing keys in ES dictionary: {data['missingInEs']}"
+        )
+        self.assertEqual(
+            len(data["missingInEn"]), 0, f"Missing keys in EN dictionary: {data['missingInEn']}"
+        )
         self.assertEqual(data["sampleEs"], "Top Fichajes")
         self.assertEqual(data["sampleEn"], "Top Transfers")
 
@@ -78,8 +83,12 @@ class TestSpanishLocalization(unittest.TestCase):
         self.assertIn('lang="es"', content)
         self.assertIn('<link rel="canonical" href="https://playmaker.best/es/"', content)
         self.assertIn('<link rel="alternate" hreflang="en" href="https://playmaker.best/"', content)
-        self.assertIn('<link rel="alternate" hreflang="es" href="https://playmaker.best/es/"', content)
-        self.assertIn('<link rel="alternate" hreflang="x-default" href="https://playmaker.best/"', content)
+        self.assertIn(
+            '<link rel="alternate" hreflang="es" href="https://playmaker.best/es/"', content
+        )
+        self.assertIn(
+            '<link rel="alternate" hreflang="x-default" href="https://playmaker.best/"', content
+        )
         self.assertIn("TRIVIA DE FÚTBOL", content)
         self.assertIn("SELECCIONA UN RETO", content)
         self.assertIn("TABLA DE POSICIONES", content)
@@ -93,8 +102,12 @@ class TestSpanishLocalization(unittest.TestCase):
             content = f.read()
 
         self.assertIn('<link rel="alternate" hreflang="en" href="https://playmaker.best/"', content)
-        self.assertIn('<link rel="alternate" hreflang="es" href="https://playmaker.best/es/"', content)
-        self.assertIn('<link rel="alternate" hreflang="x-default" href="https://playmaker.best/"', content)
+        self.assertIn(
+            '<link rel="alternate" hreflang="es" href="https://playmaker.best/es/"', content
+        )
+        self.assertIn(
+            '<link rel="alternate" hreflang="x-default" href="https://playmaker.best/"', content
+        )
         self.assertIn('id="lang-switcher"', content)
 
     def test_all_live_games_dual_compilation(self):
@@ -117,10 +130,21 @@ class TestSpanishLocalization(unittest.TestCase):
             self.assertIn('lang="es"', es_content, f"{es_file} must have lang=es")
 
             # Verify canonical and alternate hreflang
-            self.assertIn(f'<link rel="canonical" href="https://playmaker.best/games/{gid}.html"', en_content)
-            self.assertIn(f'<link rel="canonical" href="https://playmaker.best/es/games/{gid}.html"', es_content)
-            self.assertIn(f'<link rel="alternate" hreflang="es" href="https://playmaker.best/es/games/{gid}.html"', en_content)
-            self.assertIn(f'<link rel="alternate" hreflang="es" href="https://playmaker.best/es/games/{gid}.html"', es_content)
+            self.assertIn(
+                f'<link rel="canonical" href="https://playmaker.best/games/{gid}.html"', en_content
+            )
+            self.assertIn(
+                f'<link rel="canonical" href="https://playmaker.best/es/games/{gid}.html"',
+                es_content,
+            )
+            self.assertIn(
+                f'<link rel="alternate" hreflang="es" href="https://playmaker.best/es/games/{gid}.html"',
+                en_content,
+            )
+            self.assertIn(
+                f'<link rel="alternate" hreflang="es" href="https://playmaker.best/es/games/{gid}.html"',
+                es_content,
+            )
 
             # Verify relative asset depth in Spanish file (../../)
             self.assertIn('href="../../assets/', es_content)
@@ -148,7 +172,9 @@ class TestSpanishLocalization(unittest.TestCase):
             es_file = os.path.join(self.root_dir, "es", "games", f"{gid}.html")
             with open(es_file, "r", encoding="utf-8") as f:
                 content = f.read()
-            self.assertIn(f">{expected_title}<", content, f"{gid} must have Spanish title {expected_title}")
+            self.assertIn(
+                f">{expected_title}<", content, f"{gid} must have Spanish title {expected_title}"
+            )
             self.assertIn("FootyI18n.setLang('es')", content)
 
     def test_spanish_ui_elements_and_tables(self):
@@ -266,7 +292,9 @@ class TestSpanishLocalization(unittest.TestCase):
             switcherEs
         }));
         """
-        res = subprocess.run(["node", "-e", node_script], cwd=self.root_dir, capture_output=True, text=True)
+        res = subprocess.run(
+            ["node", "-e", node_script], cwd=self.root_dir, capture_output=True, text=True
+        )
         self.assertEqual(res.returncode, 0, f"Node accessible i18n test failed: {res.stderr}")
         data = json.loads(res.stdout.strip())
 
@@ -309,8 +337,7 @@ class TestSpanishLocalization(unittest.TestCase):
         ]
 
         pages = [os.path.join(self.root_dir, "es", "index.html")] + [
-            os.path.join(self.root_dir, "es", "games", f"{g['id']}.html")
-            for g in self.live_games
+            os.path.join(self.root_dir, "es", "games", f"{g['id']}.html") for g in self.live_games
         ]
         self.assertEqual(len(pages), 12, "Expected es/index.html plus 11 Spanish game pages")
 
@@ -323,17 +350,22 @@ class TestSpanishLocalization(unittest.TestCase):
                 self.assertNotIn(
                     forbidden,
                     content,
-                    f"{rel_path} still contains untranslated attribute: {forbidden}"
+                    f"{rel_path} still contains untranslated attribute: {forbidden}",
                 )
 
-            self.assertIn('title="Cambiar a Inglés"', content, f"{rel_path} must localize English switcher tooltip")
-            self.assertIn('lang="en"', content, f"{rel_path} must mark English switcher text with lang='en'")
+            self.assertIn(
+                'title="Cambiar a Inglés"',
+                content,
+                f"{rel_path} must localize English switcher tooltip",
+            )
+            self.assertIn(
+                'lang="en"', content, f"{rel_path} must mark English switcher text with lang='en'"
+            )
 
     def test_spanish_legal_links_point_to_localized_pages(self):
         """Verify about.html, privacy.html, and terms.html links on Spanish pages point to localized Spanish pages without English-only cues."""
         pages = [os.path.join(self.root_dir, "es", "index.html")] + [
-            os.path.join(self.root_dir, "es", "games", f"{g['id']}.html")
-            for g in self.live_games
+            os.path.join(self.root_dir, "es", "games", f"{g['id']}.html") for g in self.live_games
         ]
 
         legal_link_re = re.compile(
@@ -348,28 +380,54 @@ class TestSpanishLocalization(unittest.TestCase):
             rel_path = os.path.relpath(page_path, self.root_dir)
             matches = list(legal_link_re.finditer(content))
             if rel_path == os.path.join("es", "index.html"):
-                self.assertGreaterEqual(len(matches), 3, "es/index.html must include about, privacy, and terms links")
+                self.assertGreaterEqual(
+                    len(matches), 3, "es/index.html must include about, privacy, and terms links"
+                )
             for m in matches:
                 anchor_html = m.group(0)
                 href = m.group(1)
                 checked_links += 1
-                self.assertNotIn('hreflang="en"', anchor_html, f"{rel_path} Spanish legal link should not declare hreflang='en': {anchor_html}")
-                self.assertNotIn("(en inglés)", anchor_html, f"{rel_path} Spanish legal link should not include '(en inglés)' cue: {anchor_html}")
+                self.assertNotIn(
+                    'hreflang="en"',
+                    anchor_html,
+                    f"{rel_path} Spanish legal link should not declare hreflang='en': {anchor_html}",
+                )
+                self.assertNotIn(
+                    "(en inglés)",
+                    anchor_html,
+                    f"{rel_path} Spanish legal link should not include '(en inglés)' cue: {anchor_html}",
+                )
                 if rel_path == os.path.join("es", "index.html"):
-                    self.assertFalse(href.startswith("../"), f"{rel_path} legal link should resolve inside /es/: {href}")
+                    self.assertFalse(
+                        href.startswith("../"),
+                        f"{rel_path} legal link should resolve inside /es/: {href}",
+                    )
                 else:
-                    self.assertTrue(href.startswith("../") and not href.startswith("../../"), f"{rel_path} legal link should resolve to /es/: {href}")
+                    self.assertTrue(
+                        href.startswith("../") and not href.startswith("../../"),
+                        f"{rel_path} legal link should resolve to /es/: {href}",
+                    )
 
-        self.assertGreaterEqual(checked_links, 33, "Expected about, privacy, and terms links on es/index.html and Spanish game footers")
+        self.assertGreaterEqual(
+            checked_links,
+            33,
+            "Expected about, privacy, and terms links on es/index.html and Spanish game footers",
+        )
 
     def test_games_json_requires_non_empty_title_es(self):
         """Verify every live game in games.json defines a non-empty title_es string."""
         self.assertEqual(len(self.live_games), 11, "Expected 11 live games in games.json")
         for game in self.live_games:
             gid = game["id"]
-            self.assertIn("title_es", game, f"games.json entry '{gid}' is missing required 'title_es'")
-            self.assertIsInstance(game["title_es"], str, f"games.json entry '{gid}' title_es must be a string")
-            self.assertTrue(game["title_es"].strip(), f"games.json entry '{gid}' title_es must be non-empty")
+            self.assertIn(
+                "title_es", game, f"games.json entry '{gid}' is missing required 'title_es'"
+            )
+            self.assertIsInstance(
+                game["title_es"], str, f"games.json entry '{gid}' title_es must be a string"
+            )
+            self.assertTrue(
+                game["title_es"].strip(), f"games.json entry '{gid}' title_es must be non-empty"
+            )
 
     def test_all_spanish_game_pages_and_archives_have_localized_titles(self):
         """Verify all es/games/*.html pages (today + _d1.._d7) match daily title_es or archive-prefixed title_es in title, og:title, and twitter:title."""
@@ -385,7 +443,9 @@ class TestSpanishLocalization(unittest.TestCase):
             max_back_days = game.get("maxBackDays", 7)
 
             # Extract the English template title to ensure it never leaks into Spanish builds
-            template_path = os.path.join(self.root_dir, "templates", game.get("templateFile", f"{gid}_template.html"))
+            template_path = os.path.join(
+                self.root_dir, "templates", game.get("templateFile", f"{gid}_template.html")
+            )
             with open(template_path, "r", encoding="utf-8") as tf:
                 template_html = tf.read()
             en_title_match = title_re.search(template_html)
@@ -403,13 +463,17 @@ class TestSpanishLocalization(unittest.TestCase):
                     es_html = f.read()
 
                 rel_path = os.path.relpath(es_path, self.root_dir)
-                self.assertRegex(es_html, r'<html\b[^>]*\blang="es"', f"{rel_path} must declare <html lang='es'>")
+                self.assertRegex(
+                    es_html, r'<html\b[^>]*\blang="es"', f"{rel_path} must declare <html lang='es'>"
+                )
 
                 if day_offset == 0:
                     expected_title = base_title_es
                 else:
                     pnum_match = puzzle_num_re.search(es_html)
-                    self.assertIsNotNone(pnum_match, f"{rel_path} is missing PUZZLE_NUMBER constant")
+                    self.assertIsNotNone(
+                        pnum_match, f"{rel_path} is missing PUZZLE_NUMBER constant"
+                    )
                     puzzle_num = int(pnum_match.group(1))
                     expected_title = f"Archivo #{puzzle_num} | {base_title_es}"
 
@@ -457,23 +521,29 @@ class TestSpanishLocalization(unittest.TestCase):
                 )
                 checked_files += 1
 
-        self.assertGreaterEqual(checked_files, 81, "Expected to verify at least 81 Spanish game pages (11 today + >=70 archives)")
+        self.assertGreaterEqual(
+            checked_files,
+            81,
+            "Expected to verify at least 81 Spanish game pages (11 today + >=70 archives)",
+        )
 
     def test_localize_for_spanish_title_rewriting_and_fail_fast(self):
         """Verify structural title rewriting handles drift/entities/escaping, archive prefixes, and fails fast on missing title_es or <title>."""
         sample_html = (
             '<!DOCTYPE html><html lang="en"><head>'
-            '<title>Drifted &amp; Arbitrary English Title | Playmaker</title>'
+            "<title>Drifted &amp; Arbitrary English Title | Playmaker</title>"
             '<meta property="og:title" content="Totally Different OG &amp; Title"/>'
             '<meta content="Reversed Attr Twitter Title" name="twitter:title" />'
-            '</head><body></body></html>'
+            "</head><body></body></html>"
         )
         cfg = {
             "id": "this_and_that",
             "title_es": 'Esto & Aquello — "Quiz" <Diario> | Playmaker',
             "note_es": "Nota",
         }
-        result = fetch_daily.localize_for_spanish(sample_html, cfg, puzzle_num=1, is_back_in_time=False)
+        result = fetch_daily.localize_for_spanish(
+            sample_html, cfg, puzzle_num=1, is_back_in_time=False
+        )
         self.assertIn(
             '<title>Esto &amp; Aquello — "Quiz" &lt;Diario&gt; | Playmaker</title>',
             result,
@@ -487,7 +557,9 @@ class TestSpanishLocalization(unittest.TestCase):
         self.assertNotIn("Reversed Attr Twitter Title", result)
 
         # Spanish archive page must prepend Archivo #<N> | with proper escaping
-        es_archive_result = fetch_daily.localize_for_spanish(sample_html, cfg, puzzle_num=42, is_back_in_time=True)
+        es_archive_result = fetch_daily.localize_for_spanish(
+            sample_html, cfg, puzzle_num=42, is_back_in_time=True
+        )
         self.assertIn(
             '<title>Archivo #42 | Esto &amp; Aquello — "Quiz" &lt;Diario&gt; | Playmaker</title>',
             es_archive_result,
@@ -503,14 +575,24 @@ class TestSpanishLocalization(unittest.TestCase):
 
         # English archive page via render_head_metadata_and_jsonld must prepend Archive #<N> |
         en_daily = fetch_daily.render_head_metadata_and_jsonld(
-            sample_html, "this_and_that", lang="en", puzzle_num=42, day_offset=0, is_back_in_time=False
+            sample_html,
+            "this_and_that",
+            lang="en",
+            puzzle_num=42,
+            day_offset=0,
+            is_back_in_time=False,
         )
         self.assertIn(
             "<title>Football Trivia Grid Quiz - This &amp; That | Playmaker</title>",
             en_daily,
         )
         en_archive = fetch_daily.render_head_metadata_and_jsonld(
-            sample_html, "this_and_that", lang="en", puzzle_num=42, day_offset=3, is_back_in_time=True
+            sample_html,
+            "this_and_that",
+            lang="en",
+            puzzle_num=42,
+            day_offset=3,
+            is_back_in_time=True,
         )
         self.assertIn(
             "<title>Archive #42 | Football Trivia Grid Quiz - This &amp; That | Playmaker</title>",
@@ -527,26 +609,37 @@ class TestSpanishLocalization(unittest.TestCase):
 
         # Direct helper checks
         self.assertEqual(
-            fetch_daily.format_archive_title("Base Title | Playmaker", lang="en", puzzle_num=7, day_offset=0),
+            fetch_daily.format_archive_title(
+                "Base Title | Playmaker", lang="en", puzzle_num=7, day_offset=0
+            ),
             "Base Title | Playmaker",
         )
         self.assertEqual(
-            fetch_daily.format_archive_title("Base Title | Playmaker", lang="en", puzzle_num=7, day_offset=2),
+            fetch_daily.format_archive_title(
+                "Base Title | Playmaker", lang="en", puzzle_num=7, day_offset=2
+            ),
             "Archive #7 | Base Title | Playmaker",
         )
         self.assertEqual(
-            fetch_daily.format_archive_title("Título Base | Playmaker", lang="es", puzzle_num=7, is_back_in_time=True),
+            fetch_daily.format_archive_title(
+                "Título Base | Playmaker", lang="es", puzzle_num=7, is_back_in_time=True
+            ),
             "Archivo #7 | Título Base | Playmaker",
         )
 
         # Missing title_es must fail fast
         with self.assertRaises(ValueError):
-            fetch_daily.localize_for_spanish(sample_html, {"id": "broken_game"}, puzzle_num=1, is_back_in_time=False)
+            fetch_daily.localize_for_spanish(
+                sample_html, {"id": "broken_game"}, puzzle_num=1, is_back_in_time=False
+            )
 
         # Empty/whitespace title_es must fail fast
         with self.assertRaises(ValueError):
             fetch_daily.localize_for_spanish(
-                sample_html, {"id": "broken_game", "title_es": "   "}, puzzle_num=1, is_back_in_time=False
+                sample_html,
+                {"id": "broken_game", "title_es": "   "},
+                puzzle_num=1,
+                is_back_in_time=False,
             )
 
         # Missing <title> element must fail fast
@@ -605,7 +698,9 @@ class TestSpanishLocalization(unittest.TestCase):
             esGameWithEnStorage: evalAtPath('/es/games/linem_up.html', 'en'),
         }));
         """
-        res = subprocess.run(["node", "-e", node_script], cwd=self.root_dir, capture_output=True, text=True)
+        res = subprocess.run(
+            ["node", "-e", node_script], cwd=self.root_dir, capture_output=True, text=True
+        )
         self.assertEqual(res.returncode, 0, f"Node detectLang test failed: {res.stderr}")
         data = json.loads(res.stdout.strip())
 
@@ -734,13 +829,19 @@ class TestSpanishLocalization(unittest.TestCase):
     @staticmethod
     def _parse_head_meta_tags(html_content):
         head = re.split(r"</head>", html_content, maxsplit=1, flags=re.IGNORECASE)[0]
-        title_match = re.search(r"<title\b[^>]*>(.*?)</title>", head, flags=re.IGNORECASE | re.DOTALL)
+        title_match = re.search(
+            r"<title\b[^>]*>(.*?)</title>", head, flags=re.IGNORECASE | re.DOTALL
+        )
         title = html.unescape(title_match.group(1)).strip() if title_match else None
 
         meta_map = {}
         for tag in re.findall(r"<meta\b[^>]*>", head, flags=re.IGNORECASE):
-            key_match = re.search(r'\b(?:name|property)\s*=\s*(["\'])(.*?)\1', tag, flags=re.IGNORECASE)
-            val_match = re.search(r'\bcontent\s*=\s*(["\'])(.*?)\1', tag, flags=re.IGNORECASE | re.DOTALL)
+            key_match = re.search(
+                r'\b(?:name|property)\s*=\s*(["\'])(.*?)\1', tag, flags=re.IGNORECASE
+            )
+            val_match = re.search(
+                r'\bcontent\s*=\s*(["\'])(.*?)\1', tag, flags=re.IGNORECASE | re.DOTALL
+            )
             if key_match and val_match:
                 meta_map[key_match.group(2).lower()] = html.unescape(val_match.group(2)).strip()
 
@@ -789,14 +890,22 @@ class TestSpanishLocalization(unittest.TestCase):
             gid = game["id"]
             self.assertIn(gid, registry, f"data/seo_metadata.json missing game '{gid}'")
             for lang in ("en", "es"):
-                self.assertIn(lang, registry[gid], f"data/seo_metadata.json '{gid}' missing '{lang}'")
+                self.assertIn(
+                    lang, registry[gid], f"data/seo_metadata.json '{gid}' missing '{lang}'"
+                )
                 entry = registry[gid][lang]
                 for key in required_meta_keys:
-                    self.assertIn(key, entry, f"data/seo_metadata.json '{gid}.{lang}' missing '{key}'")
+                    self.assertIn(
+                        key, entry, f"data/seo_metadata.json '{gid}.{lang}' missing '{key}'"
+                    )
                 ld = entry["jsonld"]
                 for key in required_jsonld_keys:
-                    self.assertIn(key, ld, f"data/seo_metadata.json '{gid}.{lang}.jsonld' missing '{key}'")
-                self.assertEqual(len(ld["howto_steps"]), 3, f"{gid}.{lang} must define 3 HowTo steps")
+                    self.assertIn(
+                        key, ld, f"data/seo_metadata.json '{gid}.{lang}.jsonld' missing '{key}'"
+                    )
+                self.assertEqual(
+                    len(ld["howto_steps"]), 3, f"{gid}.{lang} must define 3 HowTo steps"
+                )
                 self.assertEqual(len(ld["faqs"]), 3, f"{gid}.{lang} must define 3 FAQ entries")
 
     def test_bilingual_head_metadata_and_jsonld_all_games_and_archives(self):
@@ -822,7 +931,10 @@ class TestSpanishLocalization(unittest.TestCase):
         for game in self.live_games:
             gid = game["id"]
             max_back_days = game.get("maxBackDays", 7)
-            for lang, base_dir in (("en", os.path.join("games")), ("es", os.path.join("es", "games"))):
+            for lang, base_dir in (
+                ("en", os.path.join("games")),
+                ("es", os.path.join("es", "games")),
+            ):
                 expected = registry[gid][lang]
                 for day_offset in range(max_back_days + 1):
                     fname = f"{gid}.html" if day_offset == 0 else f"{gid}_d{day_offset}.html"
@@ -842,34 +954,95 @@ class TestSpanishLocalization(unittest.TestCase):
                         expected_twitter_title = expected["twitter_title"]
                     else:
                         pnum_match = puzzle_num_re.search(content)
-                        self.assertIsNotNone(pnum_match, f"{rel_path} is missing PUZZLE_NUMBER constant")
+                        self.assertIsNotNone(
+                            pnum_match, f"{rel_path} is missing PUZZLE_NUMBER constant"
+                        )
                         puzzle_num = int(pnum_match.group(1))
                         expected_title = fetch_daily.format_archive_title(
-                            expected["title"], lang=lang, puzzle_num=puzzle_num, day_offset=day_offset
+                            expected["title"],
+                            lang=lang,
+                            puzzle_num=puzzle_num,
+                            day_offset=day_offset,
                         )
                         expected_og_title = fetch_daily.format_archive_title(
-                            expected["og_title"], lang=lang, puzzle_num=puzzle_num, day_offset=day_offset
+                            expected["og_title"],
+                            lang=lang,
+                            puzzle_num=puzzle_num,
+                            day_offset=day_offset,
                         )
                         expected_twitter_title = fetch_daily.format_archive_title(
-                            expected["twitter_title"], lang=lang, puzzle_num=puzzle_num, day_offset=day_offset
+                            expected["twitter_title"],
+                            lang=lang,
+                            puzzle_num=puzzle_num,
+                            day_offset=day_offset,
                         )
-                        self.assertNotEqual(title, expected["title"], f"{rel_path} archive <title> duplicates daily title")
-                        self.assertNotEqual(meta.get("og:title"), expected["og_title"], f"{rel_path} archive og:title duplicates daily title")
-                        self.assertNotEqual(meta.get("twitter:title"), expected["twitter_title"], f"{rel_path} archive twitter:title duplicates daily title")
+                        self.assertNotEqual(
+                            title,
+                            expected["title"],
+                            f"{rel_path} archive <title> duplicates daily title",
+                        )
+                        self.assertNotEqual(
+                            meta.get("og:title"),
+                            expected["og_title"],
+                            f"{rel_path} archive og:title duplicates daily title",
+                        )
+                        self.assertNotEqual(
+                            meta.get("twitter:title"),
+                            expected["twitter_title"],
+                            f"{rel_path} archive twitter:title duplicates daily title",
+                        )
 
                     self.assertEqual(title, expected_title, f"{rel_path} <title> mismatch")
-                    self.assertEqual(meta.get("description"), expected["description"], f"{rel_path} description mismatch")
-                    self.assertEqual(meta.get("og:title"), expected_og_title, f"{rel_path} og:title mismatch")
-                    self.assertEqual(meta.get("og:description"), expected["og_description"], f"{rel_path} og:description mismatch")
-                    self.assertEqual(meta.get("og:url"), expected["og_url"], f"{rel_path} og:url mismatch")
-                    self.assertEqual(meta.get("og:locale"), expected["og_locale"], f"{rel_path} og:locale mismatch")
-                    self.assertEqual(meta.get("og:locale:alternate"), expected["og_locale_alternate"], f"{rel_path} og:locale:alternate mismatch")
-                    self.assertEqual(meta.get("og:image:alt"), expected["og_image_alt"], f"{rel_path} og:image:alt mismatch")
-                    self.assertEqual(meta.get("twitter:title"), expected_twitter_title, f"{rel_path} twitter:title mismatch")
-                    self.assertEqual(meta.get("twitter:description"), expected["twitter_description"], f"{rel_path} twitter:description mismatch")
-                    self.assertEqual(meta.get("twitter:image"), expected["twitter_image"], f"{rel_path} twitter:image mismatch")
+                    self.assertEqual(
+                        meta.get("description"),
+                        expected["description"],
+                        f"{rel_path} description mismatch",
+                    )
+                    self.assertEqual(
+                        meta.get("og:title"), expected_og_title, f"{rel_path} og:title mismatch"
+                    )
+                    self.assertEqual(
+                        meta.get("og:description"),
+                        expected["og_description"],
+                        f"{rel_path} og:description mismatch",
+                    )
+                    self.assertEqual(
+                        meta.get("og:url"), expected["og_url"], f"{rel_path} og:url mismatch"
+                    )
+                    self.assertEqual(
+                        meta.get("og:locale"),
+                        expected["og_locale"],
+                        f"{rel_path} og:locale mismatch",
+                    )
+                    self.assertEqual(
+                        meta.get("og:locale:alternate"),
+                        expected["og_locale_alternate"],
+                        f"{rel_path} og:locale:alternate mismatch",
+                    )
+                    self.assertEqual(
+                        meta.get("og:image:alt"),
+                        expected["og_image_alt"],
+                        f"{rel_path} og:image:alt mismatch",
+                    )
+                    self.assertEqual(
+                        meta.get("twitter:title"),
+                        expected_twitter_title,
+                        f"{rel_path} twitter:title mismatch",
+                    )
+                    self.assertEqual(
+                        meta.get("twitter:description"),
+                        expected["twitter_description"],
+                        f"{rel_path} twitter:description mismatch",
+                    )
+                    self.assertEqual(
+                        meta.get("twitter:image"),
+                        expected["twitter_image"],
+                        f"{rel_path} twitter:image mismatch",
+                    )
 
-                    self.assertEqual(len(ld_blocks), 1, f"{rel_path} must have 1 JSON-LD script in <head>")
+                    self.assertEqual(
+                        len(ld_blocks), 1, f"{rel_path} must have 1 JSON-LD script in <head>"
+                    )
                     ld_data = json.loads(ld_blocks[0])
                     graph = ld_data.get("@graph", [])
                     by_type = {node.get("@type"): node for node in graph}
@@ -880,29 +1053,58 @@ class TestSpanishLocalization(unittest.TestCase):
                     )
 
                     vg = by_type["VideoGame"]
-                    self.assertEqual(vg.get("inLanguage"), lang, f"{rel_path} VideoGame.inLanguage mismatch")
-                    self.assertEqual(vg.get("url"), expected["og_url"], f"{rel_path} VideoGame.url mismatch")
-                    self.assertEqual(vg.get("genre"), expected["jsonld"]["genre"], f"{rel_path} VideoGame.genre mismatch")
-                    self.assertTrue(vg.get("isAccessibleForFree"), f"{rel_path} VideoGame.isAccessibleForFree must be True")
+                    self.assertEqual(
+                        vg.get("inLanguage"), lang, f"{rel_path} VideoGame.inLanguage mismatch"
+                    )
+                    self.assertEqual(
+                        vg.get("url"), expected["og_url"], f"{rel_path} VideoGame.url mismatch"
+                    )
+                    self.assertEqual(
+                        vg.get("genre"),
+                        expected["jsonld"]["genre"],
+                        f"{rel_path} VideoGame.genre mismatch",
+                    )
+                    self.assertTrue(
+                        vg.get("isAccessibleForFree"),
+                        f"{rel_path} VideoGame.isAccessibleForFree must be True",
+                    )
 
                     bc = by_type["BreadcrumbList"]["itemListElement"]
-                    self.assertEqual(bc[0]["name"], expected["jsonld"]["breadcrumb_home"], f"{rel_path} Breadcrumb home mismatch")
-                    self.assertEqual(bc[1]["name"], expected["jsonld"]["breadcrumb_game"], f"{rel_path} Breadcrumb game mismatch")
+                    self.assertEqual(
+                        bc[0]["name"],
+                        expected["jsonld"]["breadcrumb_home"],
+                        f"{rel_path} Breadcrumb home mismatch",
+                    )
+                    self.assertEqual(
+                        bc[1]["name"],
+                        expected["jsonld"]["breadcrumb_game"],
+                        f"{rel_path} Breadcrumb game mismatch",
+                    )
 
-                    self.assertEqual(len(by_type["HowTo"].get("step", [])), 3, f"{rel_path} HowTo must have 3 steps")
-                    self.assertEqual(len(by_type["FAQPage"].get("mainEntity", [])), 3, f"{rel_path} FAQPage must have 3 FAQs")
+                    self.assertEqual(
+                        len(by_type["HowTo"].get("step", [])),
+                        3,
+                        f"{rel_path} HowTo must have 3 steps",
+                    )
+                    self.assertEqual(
+                        len(by_type["FAQPage"].get("mainEntity", [])),
+                        3,
+                        f"{rel_path} FAQPage must have 3 FAQs",
+                    )
 
                     if lang == "es":
-                        es_head_text = "\n".join([
-                            title or "",
-                            meta.get("description", ""),
-                            meta.get("og:title", ""),
-                            meta.get("og:description", ""),
-                            meta.get("og:image:alt", ""),
-                            meta.get("twitter:title", ""),
-                            meta.get("twitter:description", ""),
-                            ld_blocks[0],
-                        ])
+                        es_head_text = "\n".join(
+                            [
+                                title or "",
+                                meta.get("description", ""),
+                                meta.get("og:title", ""),
+                                meta.get("og:description", ""),
+                                meta.get("og:image:alt", ""),
+                                meta.get("twitter:title", ""),
+                                meta.get("twitter:description", ""),
+                                ld_blocks[0],
+                            ]
+                        )
                         for pat in es_english_bleed_patterns:
                             self.assertIsNone(
                                 re.search(pat, es_head_text, flags=re.IGNORECASE),
@@ -911,7 +1113,11 @@ class TestSpanishLocalization(unittest.TestCase):
 
                     checked_files += 1
 
-        self.assertGreaterEqual(checked_files, 162, "Expected to verify at least 162 compiled EN/ES game and archive pages")
+        self.assertGreaterEqual(
+            checked_files,
+            162,
+            "Expected to verify at least 162 compiled EN/ES game and archive pages",
+        )
 
     def test_static_pages_og_locale_and_social_tags(self):
         """Verify index.html, es/index.html, marketing.html, privacy.html, and terms.html declare og:locale and social tags."""
@@ -922,14 +1128,26 @@ class TestSpanishLocalization(unittest.TestCase):
             ("privacy.html", "en_US", None, True, None),
             ("terms.html", "en_US", None, True, None),
         ]
-        for rel_path, expected_locale, expected_alt, require_twitter_img, expected_ld_lang in expected_static:
+        for (
+            rel_path,
+            expected_locale,
+            expected_alt,
+            require_twitter_img,
+            expected_ld_lang,
+        ) in expected_static:
             fpath = os.path.join(self.root_dir, rel_path)
             with open(fpath, "r", encoding="utf-8") as f:
                 content = f.read()
             _, meta, ld_blocks = self._parse_head_meta_tags(content)
-            self.assertEqual(meta.get("og:locale"), expected_locale, f"{rel_path} og:locale mismatch")
+            self.assertEqual(
+                meta.get("og:locale"), expected_locale, f"{rel_path} og:locale mismatch"
+            )
             if expected_alt is not None:
-                self.assertEqual(meta.get("og:locale:alternate"), expected_alt, f"{rel_path} og:locale:alternate mismatch")
+                self.assertEqual(
+                    meta.get("og:locale:alternate"),
+                    expected_alt,
+                    f"{rel_path} og:locale:alternate mismatch",
+                )
             if require_twitter_img:
                 self.assertEqual(
                     meta.get("twitter:image"),
@@ -940,13 +1158,17 @@ class TestSpanishLocalization(unittest.TestCase):
                 self.assertEqual(len(ld_blocks), 1, f"{rel_path} must contain 1 JSON-LD script")
                 ld_data = json.loads(ld_blocks[0])
                 website = next(n for n in ld_data["@graph"] if n.get("@type") == "WebSite")
-                self.assertEqual(website.get("inLanguage"), expected_ld_lang, f"{rel_path} WebSite.inLanguage mismatch")
+                self.assertEqual(
+                    website.get("inLanguage"),
+                    expected_ld_lang,
+                    f"{rel_path} WebSite.inLanguage mismatch",
+                )
 
     def test_body_replacements_do_not_corrupt_head_metadata(self):
         """Verify UI string replacements in localize_for_spanish are scoped strictly to <body> and never corrupt <head>."""
         sample_html = (
             '<!DOCTYPE html><html lang="en"><head>'
-            '<title>This &amp; That — Daily Football Intersection Quiz | Playmaker</title>'
+            "<title>This &amp; That — Daily Football Intersection Quiz | Playmaker</title>"
             '<meta name="description" content="Name all footballers who match BOTH statements simultaneously! Every correct guess reveals verified career records."/>'
             '<meta property="og:title" content="This &amp; That"/>'
             '<meta property="og:description" content="Name all footballers who match BOTH statements simultaneously! Play now!"/>'
@@ -956,9 +1178,11 @@ class TestSpanishLocalization(unittest.TestCase):
             '<meta name="twitter:title" content="This &amp; That"/>'
             '<meta name="twitter:description" content="Name all footballers who match BOTH statements simultaneously!"/>'
             '<meta name="twitter:image" content="https://playmaker.best/assets/social_share.png"/>'
-            '</head><body><p>Name all footballers who match BOTH statements simultaneously!</p></body></html>'
+            "</head><body><p>Name all footballers who match BOTH statements simultaneously!</p></body></html>"
         )
-        result = fetch_daily.localize_for_spanish(sample_html, {"id": "this_and_that"}, puzzle_num=1, is_back_in_time=False)
+        result = fetch_daily.localize_for_spanish(
+            sample_html, {"id": "this_and_that"}, puzzle_num=1, is_back_in_time=False
+        )
         title, meta, _ = self._parse_head_meta_tags(result)
         self.assertEqual(title, "Quiz de Intersección de Fútbol - Esto y Aquello | Playmaker")
         self.assertEqual(
@@ -966,13 +1190,15 @@ class TestSpanishLocalization(unittest.TestCase):
             "Nombra a todos los futbolistas que cumplen ambas condiciones con registros oficiales de carrera. Completa el tablero gratis en Playmaker.",
         )
         self.assertNotIn("Every correct guess", meta.get("description", ""))
-        self.assertIn("¡Nombra a todos los futbolistas que cumplen AMBAS condiciones simultáneamente!", result.split("</head>")[1])
+        self.assertIn(
+            "¡Nombra a todos los futbolistas que cumplen AMBAS condiciones simultáneamente!",
+            result.split("</head>")[1],
+        )
 
     def test_zero_linem_up_leaks_on_spanish_pages(self):
         """Verify es/index.html and all 10 es/games/*.html localize linem_up as Once Inicial with zero Lin'em Up leaks."""
         es_pages = [os.path.join(self.root_dir, "es", "index.html")] + [
-            os.path.join(self.root_dir, "es", "games", f"{g['id']}.html")
-            for g in self.live_games
+            os.path.join(self.root_dir, "es", "games", f"{g['id']}.html") for g in self.live_games
         ]
         for fpath in es_pages:
             rel = os.path.relpath(fpath, self.root_dir)
@@ -999,7 +1225,9 @@ class TestSpanishLocalization(unittest.TestCase):
             for fname in os.listdir(es_games_dir)
             if fname.endswith(".html")
         )
-        self.assertGreaterEqual(len(es_pages), 81, "Expected at least 81 compiled Spanish game pages")
+        self.assertGreaterEqual(
+            len(es_pages), 81, "Expected at least 81 compiled Spanish game pages"
+        )
 
         forbidden_patterns = [
             (r"ALL RIGHTS RESERVED\.", "ALL RIGHTS RESERVED."),
@@ -1014,12 +1242,24 @@ class TestSpanishLocalization(unittest.TestCase):
             (r">\s*[0-3]/3\s+FOUND\s*<", "0/3..3/3 FOUND"),
             (r">\s*[0-3]\s+MISSING\s*<", "0..3 MISSING"),
             (r"Eligible Players", "Passport FC Eligible Players"),
-            (r"View all \$\{canonicalPool\.length\} qualifying players", "Passport FC View all qualifying players"),
-            (r"Explore all eligible footballers who played for the anchor club for each nation\.", "Passport FC explore paragraph"),
-            (r"Explore the complete club chain and all eligible footballers for each step\.", "Player Chain explore paragraph"),
+            (
+                r"View all \$\{canonicalPool\.length\} qualifying players",
+                "Passport FC View all qualifying players",
+            ),
+            (
+                r"Explore all eligible footballers who played for the anchor club for each nation\.",
+                "Passport FC explore paragraph",
+            ),
+            (
+                r"Explore the complete club chain and all eligible footballers for each step\.",
+                "Player Chain explore paragraph",
+            ),
             (r"Please select a valid footballer from the list\.", "Anyone But dropdown alert"),
             (r"Please select a footballer from the dropdown list\.", "Lin'em Up dropdown alert"),
-            (r"Review all 22 starters from this historic clash below\.", "Lin'em Up review paragraph"),
+            (
+                r"Review all 22 starters from this historic clash below\.",
+                "Lin'em Up review paragraph",
+            ),
             (r"LINEUPS COMPLETED!", "LINEUPS COMPLETED!"),
             (r"MATCH COMPLETED", "MATCH COMPLETED"),
             (r">\s*TODAY'S STAR\s*<", "TODAY'S STAR"),
@@ -1051,10 +1291,11 @@ class TestSpanishLocalization(unittest.TestCase):
     def test_english_core_pages_es_switcher_declares_lang_es(self):
         """Verify index.html and all live English daily game pages declare lang='es' on the ES switcher anchor (WCAG H58)."""
         en_core_pages = [os.path.join(self.root_dir, "index.html")] + [
-            os.path.join(self.root_dir, "games", f"{g['id']}.html")
-            for g in self.live_games
+            os.path.join(self.root_dir, "games", f"{g['id']}.html") for g in self.live_games
         ]
-        self.assertGreaterEqual(len(en_core_pages), 11, "Expected index.html plus all live English game pages")
+        self.assertGreaterEqual(
+            len(en_core_pages), 11, "Expected index.html plus all live English game pages"
+        )
 
         switcher_re = re.compile(r'<div\b[^>]*id="lang-switcher"[^>]*>.*?</div>', re.DOTALL)
         es_anchor_re = re.compile(
@@ -1089,7 +1330,9 @@ class TestSpanishLocalization(unittest.TestCase):
             es_partial: FootyI18n.t('outcome_solid_effort', {}, 'es'),
         }));
         """
-        res = subprocess.run(["node", "-e", node_script], cwd=self.root_dir, capture_output=True, text=True)
+        res = subprocess.run(
+            ["node", "-e", node_script], cwd=self.root_dir, capture_output=True, text=True
+        )
         self.assertEqual(res.returncode, 0, f"Node i18n outcome keys test failed: {res.stderr}")
         data = json.loads(res.stdout.strip())
         self.assertEqual(data["en_win"], "LINEUPS COMPLETED!")
@@ -1105,7 +1348,9 @@ class TestSpanishLocalization(unittest.TestCase):
         self.assertIn("FootyI18n.t('outcome_lineups_completed')", tpl)
         self.assertIn("FootyI18n.t('outcome_match_completed')", tpl)
 
-    def test_cookie_consent_banner_root_absolute_legal_links_across_nested_spanish_hubs_and_guides(self):
+    def test_cookie_consent_banner_root_absolute_legal_links_across_nested_spanish_hubs_and_guides(
+        self,
+    ):
         """Execute FootyConsent.showBanner across /es/, /es/games/, all six nested Spanish league/guide hubs, and English routes."""
         node_script = r"""
         const fs = require('fs');
@@ -1209,8 +1454,12 @@ class TestSpanishLocalization(unittest.TestCase):
         }
         console.log(JSON.stringify(out));
         """
-        res = subprocess.run(["node", "-e", node_script], cwd=self.root_dir, capture_output=True, text=True)
-        self.assertEqual(res.returncode, 0, f"Node FootyConsent.showBanner test failed: {res.stderr}")
+        res = subprocess.run(
+            ["node", "-e", node_script], cwd=self.root_dir, capture_output=True, text=True
+        )
+        self.assertEqual(
+            res.returncode, 0, f"Node FootyConsent.showBanner test failed: {res.stderr}"
+        )
         rendered = json.loads(res.stdout.strip())
 
         es_routes = [
@@ -1231,15 +1480,27 @@ class TestSpanishLocalization(unittest.TestCase):
         ]
         for route in es_routes:
             html_out = rendered[route]
-            self.assertIn('href="/es/privacy.html"', html_out, f"{route} banner must link to /es/privacy.html")
-            self.assertIn('href="/es/terms.html"', html_out, f"{route} banner must link to /es/terms.html")
-            self.assertNotIn('href="../', html_out, f"{route} banner must not emit relative parent legal paths")
+            self.assertIn(
+                'href="/es/privacy.html"', html_out, f"{route} banner must link to /es/privacy.html"
+            )
+            self.assertIn(
+                'href="/es/terms.html"', html_out, f"{route} banner must link to /es/terms.html"
+            )
+            self.assertNotIn(
+                'href="../', html_out, f"{route} banner must not emit relative parent legal paths"
+            )
 
         for route in en_routes:
             html_out = rendered[route]
-            self.assertIn('href="/privacy.html"', html_out, f"{route} banner must link to /privacy.html")
-            self.assertIn('href="/terms.html"', html_out, f"{route} banner must link to /terms.html")
-            self.assertNotIn('href="../', html_out, f"{route} banner must not emit relative parent legal paths")
+            self.assertIn(
+                'href="/privacy.html"', html_out, f"{route} banner must link to /privacy.html"
+            )
+            self.assertIn(
+                'href="/terms.html"', html_out, f"{route} banner must link to /terms.html"
+            )
+            self.assertNotIn(
+                'href="../', html_out, f"{route} banner must not emit relative parent legal paths"
+            )
 
     def test_passport_fc_summary_breakdown_i18n_keys(self):
         """Verify FootyI18n defines EN/ES keys for Passport FC summary breakdown cards and difficulty tiers."""
@@ -1265,7 +1526,9 @@ class TestSpanishLocalization(unittest.TestCase):
         }
         console.log(JSON.stringify(out));
         """
-        res = subprocess.run(["node", "-e", node_script], cwd=self.root_dir, capture_output=True, text=True)
+        res = subprocess.run(
+            ["node", "-e", node_script], cwd=self.root_dir, capture_output=True, text=True
+        )
         self.assertEqual(res.returncode, 0, f"Node Passport FC i18n test failed: {res.stderr}")
         data = json.loads(res.stdout.strip())
         self.assertEqual(data["en"]["passport_eligible_players"], "12 Eligible Players")
@@ -1276,7 +1539,9 @@ class TestSpanishLocalization(unittest.TestCase):
         self.assertEqual(data["es"]["passport_skipped"], "Saltado")
         self.assertEqual(data["en"]["passport_unfinished"], "Unfinished")
         self.assertEqual(data["es"]["passport_unfinished"], "Sin completar")
-        self.assertEqual(data["en"]["passport_view_all_qualifying"], "View all 12 qualifying players")
+        self.assertEqual(
+            data["en"]["passport_view_all_qualifying"], "View all 12 qualifying players"
+        )
         self.assertEqual(data["es"]["passport_view_all_qualifying"], "Ver los 12 jugadores válidos")
         self.assertEqual(data["en"]["passport_difficulty_easy"], "Easy")
         self.assertEqual(data["es"]["passport_difficulty_easy"], "Fácil")
@@ -1304,4 +1569,3 @@ class TestSpanishLocalization(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-

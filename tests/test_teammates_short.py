@@ -26,17 +26,19 @@ import render_teammates_short as rts
 def make_sample_puzzle(puzzle_num: int = 1) -> dict:
     teammates = []
     for i in range(1, 11):
-        teammates.append({
-            "round": i,
-            "player_id": 1000 + i,
-            "name": f"Test Teammate {i}" if i != 5 else "Luka Modrić",
-            "nationality": "Croatia" if i == 5 else "Spain",
-            "position": "Midfield",
-            "peak_value_eur": (11 - i) * 10_000_000,
-            "image_url": "https://img.a.transfermarkt.technology/portrait/header/default.jpg",
-            "shared_clubs": ["Real Madrid", "Tottenham Hotspur"] if i == 5 else ["Real Madrid"],
-            "matches_together": 120 - i * 5,
-        })
+        teammates.append(
+            {
+                "round": i,
+                "player_id": 1000 + i,
+                "name": f"Test Teammate {i}" if i != 5 else "Luka Modrić",
+                "nationality": "Croatia" if i == 5 else "Spain",
+                "position": "Midfield",
+                "peak_value_eur": (11 - i) * 10_000_000,
+                "image_url": "https://img.a.transfermarkt.technology/portrait/header/default.jpg",
+                "shared_clubs": ["Real Madrid", "Tottenham Hotspur"] if i == 5 else ["Real Madrid"],
+                "matches_together": 120 - i * 5,
+            }
+        )
     return {
         "puzzle_num": puzzle_num,
         "main_player": {
@@ -107,16 +109,18 @@ class TestTeammatesShortUnit(unittest.TestCase):
                     ],
                 )
                 writer.writeheader()
-                writer.writerow({
-                    "puzzle_num": 1,
-                    "main_player_id": sample["main_player"]["player_id"],
-                    "main_player_name": sample["main_player"]["name"],
-                    "main_player_nationality": sample["main_player"]["nationality"],
-                    "main_player_position": sample["main_player"]["position"],
-                    "main_player_peak_value_eur": sample["main_player"]["peak_value_eur"],
-                    "main_player_image_url": sample["main_player"]["image_url"],
-                    "teammates_json": json.dumps(sample["teammates"]),
-                })
+                writer.writerow(
+                    {
+                        "puzzle_num": 1,
+                        "main_player_id": sample["main_player"]["player_id"],
+                        "main_player_name": sample["main_player"]["name"],
+                        "main_player_nationality": sample["main_player"]["nationality"],
+                        "main_player_position": sample["main_player"]["position"],
+                        "main_player_peak_value_eur": sample["main_player"]["peak_value_eur"],
+                        "main_player_image_url": sample["main_player"]["image_url"],
+                        "teammates_json": json.dumps(sample["teammates"]),
+                    }
+                )
 
             loaded = rts.load_teammates_puzzle(puzzle_num=1, csv_path=csv_path)
             self.assertEqual(loaded["puzzle_num"], 1)
@@ -174,12 +178,17 @@ class TestTeammatesShortRenderMP4(unittest.TestCase):
             if ffprobe_exe:
                 cmd = [
                     ffprobe_exe,
-                    "-v", "error",
-                    "-show_entries", "stream=codec_type,width,height,r_frame_rate",
-                    "-of", "json",
+                    "-v",
+                    "error",
+                    "-show_entries",
+                    "stream=codec_type,width,height,r_frame_rate",
+                    "-of",
+                    "json",
                     out_mp4,
                 ]
-                proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
+                proc = subprocess.run(
+                    cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True
+                )
                 info = json.loads(proc.stdout.decode("utf-8"))
                 streams = info.get("streams", [])
                 video_streams = [s for s in streams if s.get("codec_type") == "video"]

@@ -86,7 +86,9 @@ class TestDeployGasScript(unittest.TestCase):
     def test_verify_web_app_health_success(self):
         with mock.patch(
             "scripts.deploy_gas.urllib.request.urlopen",
-            return_value=_FakeResponse(200, "<h3>FootyArcade Analytics & VAR Webhook is active!</h3>"),
+            return_value=_FakeResponse(
+                200, "<h3>FootyArcade Analytics & VAR Webhook is active!</h3>"
+            ),
         ):
             ok, msg = deploy_gas.verify_web_app_health("https://example.invalid/exec")
         self.assertTrue(ok)
@@ -121,9 +123,12 @@ class TestDeployGasScript(unittest.TestCase):
 
     def test_strict_mode_exits_nonzero_on_failed_health_check(self):
         fake_ok = subprocess.CompletedProcess(args=["clasp"], returncode=0, stdout="ok", stderr="")
-        with mock.patch("scripts.deploy_gas.subprocess.run", return_value=fake_ok) as mock_run, mock.patch(
-            "scripts.deploy_gas.urllib.request.urlopen",
-            return_value=_FakeResponse(200, "unexpected body"),
+        with (
+            mock.patch("scripts.deploy_gas.subprocess.run", return_value=fake_ok) as mock_run,
+            mock.patch(
+                "scripts.deploy_gas.urllib.request.urlopen",
+                return_value=_FakeResponse(200, "unexpected body"),
+            ),
         ):
             buf = io.StringIO()
             with redirect_stdout(buf):
@@ -137,9 +142,12 @@ class TestDeployGasScript(unittest.TestCase):
 
     def test_strict_mode_exits_nonzero_on_network_error(self):
         fake_ok = subprocess.CompletedProcess(args=["clasp"], returncode=0, stdout="ok", stderr="")
-        with mock.patch("scripts.deploy_gas.subprocess.run", return_value=fake_ok), mock.patch(
-            "scripts.deploy_gas.urllib.request.urlopen",
-            side_effect=urllib.error.URLError("connection refused"),
+        with (
+            mock.patch("scripts.deploy_gas.subprocess.run", return_value=fake_ok),
+            mock.patch(
+                "scripts.deploy_gas.urllib.request.urlopen",
+                side_effect=urllib.error.URLError("connection refused"),
+            ),
         ):
             buf = io.StringIO()
             with redirect_stdout(buf):
@@ -149,9 +157,12 @@ class TestDeployGasScript(unittest.TestCase):
 
     def test_non_strict_mode_warns_and_succeeds_on_health_check_failure(self):
         fake_ok = subprocess.CompletedProcess(args=["clasp"], returncode=0, stdout="ok", stderr="")
-        with mock.patch("scripts.deploy_gas.subprocess.run", return_value=fake_ok), mock.patch(
-            "scripts.deploy_gas.urllib.request.urlopen",
-            side_effect=urllib.error.URLError("temporary outage"),
+        with (
+            mock.patch("scripts.deploy_gas.subprocess.run", return_value=fake_ok),
+            mock.patch(
+                "scripts.deploy_gas.urllib.request.urlopen",
+                side_effect=urllib.error.URLError("temporary outage"),
+            ),
         ):
             buf = io.StringIO()
             with redirect_stdout(buf):
@@ -197,7 +208,10 @@ class TestDeployWorkflowContract(unittest.TestCase):
         self.assertIn("CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}", self.workflow_text)
         self.assertIn("umask 077", self.workflow_text)
         self.assertIn('chmod 600 "$HOME/.clasprc.json"', self.workflow_text)
-        self.assertIn('python3 scripts/deploy_gas.py --strict --description "CI deploy ${GITHUB_SHA}"', self.workflow_text)
+        self.assertIn(
+            'python3 scripts/deploy_gas.py --strict --description "CI deploy ${GITHUB_SHA}"',
+            self.workflow_text,
+        )
         self.assertIn('rm -f "$HOME/.clasprc.json"', self.workflow_text)
         self.assertRegex(
             self.workflow_text,
@@ -240,6 +254,7 @@ class TestDeployWorkflowContract(unittest.TestCase):
         script = "\n".join(line[10:] for line in match.group(1).splitlines())
 
         with tempfile.TemporaryDirectory() as tmpdir:
+
             def git(*args):
                 return subprocess.check_output(["git", *args], cwd=tmpdir, text=True).strip()
 
@@ -289,7 +304,13 @@ class TestDeployWorkflowContract(unittest.TestCase):
                         "GITHUB_OUTPUT": gh_out,
                     }
                 )
-                res = subprocess.run(["bash", "-euo", "pipefail", "-c", script], cwd=tmpdir, env=env, capture_output=True, text=True)
+                res = subprocess.run(
+                    ["bash", "-euo", "pipefail", "-c", script],
+                    cwd=tmpdir,
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                )
                 self.assertEqual(res.returncode, 0, msg=res.stderr)
                 with open(gh_out, "r", encoding="utf-8") as fh:
                     return fh.read().strip()
@@ -297,9 +318,15 @@ class TestDeployWorkflowContract(unittest.TestCase):
             self.assertEqual(run_detect("push", sha_base, sha_frontend), "deploy_gas=false")
             self.assertEqual(run_detect("push", sha_frontend, sha_gas), "deploy_gas=true")
             self.assertEqual(run_detect("workflow_dispatch", "", sha_gas, ""), "deploy_gas=false")
-            self.assertEqual(run_detect("workflow_dispatch", "", sha_gas, "false"), "deploy_gas=false")
-            self.assertEqual(run_detect("workflow_dispatch", "", sha_gas, "true"), "deploy_gas=true")
-            self.assertEqual(run_detect("pull_request", sha_frontend, sha_gas, ""), "deploy_gas=false")
+            self.assertEqual(
+                run_detect("workflow_dispatch", "", sha_gas, "false"), "deploy_gas=false"
+            )
+            self.assertEqual(
+                run_detect("workflow_dispatch", "", sha_gas, "true"), "deploy_gas=true"
+            )
+            self.assertEqual(
+                run_detect("pull_request", sha_frontend, sha_gas, ""), "deploy_gas=false"
+            )
 
 
 if __name__ == "__main__":

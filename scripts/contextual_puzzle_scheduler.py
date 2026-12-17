@@ -47,6 +47,7 @@ def load_game_cycle_days(games_json_path=None):
         print(f"⚠️ Error loading {path}: {e}")
         return {}
 
+
 # Base Launch Date: 2026-07-27 (Playmaker Day 1)
 DEFAULT_START_DATE = datetime.date(2026, 7, 27)
 TODAY_DATE = datetime.date(2026, 9, 15)
@@ -62,11 +63,8 @@ LAUNCH_DATES = {
 }
 
 # Pre-launch filler offsets for dates before each game launched
-PRE_LAUNCH_FILLERS = {
-    "club_connect": 121,
-    "player_chain": 131,
-    "passport_fc": 141
-}
+PRE_LAUNCH_FILLERS = {"club_connect": 121, "player_chain": 131, "passport_fc": 141}
+
 
 def load_fixtures_map():
     """Load fixtures mapped by YYYY-MM-DD."""
@@ -79,6 +77,7 @@ def load_fixtures_map():
     except Exception as e:
         print(f"⚠️ Error loading {FIXTURES_FILE}: {e}")
         return {}
+
 
 def load_puzzle_metadata():
     """
@@ -119,11 +118,23 @@ def load_puzzle_metadata():
                 target = r.get("selected_target", "").strip()
                 pnum = int(r.get("game_day", 1))
                 # Index by words (e.g. "Premier League", "Champions League", "La Liga", "Serie A", "Bundesliga", "Europa League")
-                for key in ["Premier League", "Champions League", "La Liga", "Serie A", "Bundesliga", "Europa League", "UEFA Europa League"]:
-                    if (key.lower() in target.lower() or ("europa" in key.lower() and "europa" in target.lower())) and pnum not in scorers_comp_puzzles[key]:
+                for key in [
+                    "Premier League",
+                    "Champions League",
+                    "La Liga",
+                    "Serie A",
+                    "Bundesliga",
+                    "Europa League",
+                    "UEFA Europa League",
+                ]:
+                    if (
+                        key.lower() in target.lower()
+                        or ("europa" in key.lower() and "europa" in target.lower())
+                    ) and pnum not in scorers_comp_puzzles[key]:
                         scorers_comp_puzzles[key].append(pnum)
 
     return transfer_club_puzzles, transfer_nat_puzzles, scorers_comp_puzzles
+
 
 def build_schedule_ledger(start_date=DEFAULT_START_DATE, total_days=365):
     """
@@ -149,13 +160,10 @@ def build_schedule_ledger(start_date=DEFAULT_START_DATE, total_days=365):
         "top_scorers": {},
         "club_connect": {},
         "player_chain": {},
-        "passport_fc": {}
+        "passport_fc": {},
     }
     # last_used_clubs[game_id][club_name] = day_index
-    last_used_clubs = {
-        "top_transfers": {},
-        "club_connect": {}
-    }
+    last_used_clubs = {"top_transfers": {}, "club_connect": {}}
     # last_featured_derby[derby_key] = club_name
     last_featured_derby = {}
 
@@ -173,10 +181,23 @@ def build_schedule_ledger(start_date=DEFAULT_START_DATE, total_days=365):
 
     # Marquee clubs whose puzzles are reserved for matchday clashes
     marquee_clubs = {
-        "Real Madrid", "Barcelona", "Arsenal", "Chelsea", "Manchester City",
-        "Manchester United", "Liverpool", "Tottenham Hotspur", "Bayern Munich",
-        "Borussia Dortmund", "Inter", "AC Milan", "Juventus", "Paris Saint-Germain",
-        "Atletico Madrid", "Roma", "Lazio"
+        "Real Madrid",
+        "Barcelona",
+        "Arsenal",
+        "Chelsea",
+        "Manchester City",
+        "Manchester United",
+        "Liverpool",
+        "Tottenham Hotspur",
+        "Bayern Munich",
+        "Borussia Dortmund",
+        "Inter",
+        "AC Milan",
+        "Juventus",
+        "Paris Saint-Germain",
+        "Atletico Madrid",
+        "Roma",
+        "Lazio",
     }
     marquee_puzzles = set()
     for c in marquee_clubs:
@@ -189,10 +210,7 @@ def build_schedule_ledger(start_date=DEFAULT_START_DATE, total_days=365):
     for d_idx in range(today_idx + 1):
         c_date = start_date + datetime.timedelta(days=d_idx)
         d_str = c_date.strftime("%Y-%m-%d")
-        day_entry = {
-            "puzzles": {},
-            "matchday_context": None
-        }
+        day_entry = {"puzzles": {}, "matchday_context": None}
         for gid, ld in LAUNCH_DATES.items():
             diff = (c_date - ld).days
             g_cycle = game_cycle(gid)
@@ -214,10 +232,7 @@ def build_schedule_ledger(start_date=DEFAULT_START_DATE, total_days=365):
         date_str = current_date.strftime("%Y-%m-%d")
         fixture = fixtures_map.get(date_str)
 
-        day_entry = {
-            "puzzles": {},
-            "matchday_context": None
-        }
+        day_entry = {"puzzles": {}, "matchday_context": None}
 
         # ── 1. Determine Matchday Context (if any) ───────────────────────────
         target_club_top_transfers = None
@@ -307,12 +322,18 @@ def build_schedule_ledger(start_date=DEFAULT_START_DATE, total_days=365):
         # B. Top Transfers (Club or Nationality Matchday Target)
         selected_tt = None
         if target_club_top_transfers:
-            cand_list = [chosen_club_actual, alt_club] if chosen_club_actual else [chosen_club, alt_club]
+            cand_list = (
+                [chosen_club_actual, alt_club] if chosen_club_actual else [chosen_club, alt_club]
+            )
             for candidate in cand_list:
                 if not candidate:
                     continue
                 # If international match, check nationality pool (even numbers)
-                if fixture and fixture.get("competition") in ["International", "UEFA Nations League", "Nations League"]:
+                if fixture and fixture.get("competition") in [
+                    "International",
+                    "UEFA Nations League",
+                    "Nations League",
+                ]:
                     nat_cands = [p for p in nat_puzzles.get(candidate, []) if p % 2 == 0]
                     for p in nat_cands:
                         if is_puzzle_valid("top_transfers", p, is_matchday=True):
@@ -355,7 +376,9 @@ def build_schedule_ledger(start_date=DEFAULT_START_DATE, total_days=365):
                 "away_club": away,
                 "featured_club": featured,
                 "hook": fixture.get("hook", f"⚔️ {clash_name.upper()} SPECIAL!"),
-                "hashtags": fixture.get("hashtags", [f"#{home.replace(' ', '')}", f"#{away.replace(' ', '')}"])
+                "hashtags": fixture.get(
+                    "hashtags", [f"#{home.replace(' ', '')}", f"#{away.replace(' ', '')}"]
+                ),
             }
 
         # C. Top Scorers (Competition Matchday Target)
@@ -395,6 +418,7 @@ def build_schedule_ledger(start_date=DEFAULT_START_DATE, total_days=365):
 
     return ledger
 
+
 def audit_schedule_freeze(ledger=None):
     """
     Audits the generated schedule ledger for:
@@ -411,9 +435,18 @@ def audit_schedule_freeze(ledger=None):
             ledger = json.load(f)
 
     sorted_dates = sorted(ledger.keys())
-    print(f"\n🔍 Auditing schedule ledger across {len(sorted_dates)} dates ({sorted_dates[0]} to {sorted_dates[-1]})...")
+    print(
+        f"\n🔍 Auditing schedule ledger across {len(sorted_dates)} dates ({sorted_dates[0]} to {sorted_dates[-1]})..."
+    )
 
-    games = ["top_transfers", "transfer_destination", "top_scorers", "club_connect", "player_chain", "passport_fc"]
+    games = [
+        "top_transfers",
+        "transfer_destination",
+        "top_scorers",
+        "club_connect",
+        "player_chain",
+        "passport_fc",
+    ]
     cycle_days_map = load_game_cycle_days()
     last_seen_puzzles = {g: {} for g in games}
     issues = []
@@ -432,7 +465,9 @@ def audit_schedule_freeze(ledger=None):
                 continue
             max_pnum = cycle_days_map.get(g, TOTAL_PUZZLES)
             if not (1 <= pnum <= max_pnum):
-                issues.append(f"{date_str}: Out-of-bounds puzzle #{pnum} for game '{g}' (expected 1..{max_pnum})")
+                issues.append(
+                    f"{date_str}: Out-of-bounds puzzle #{pnum} for game '{g}' (expected 1..{max_pnum})"
+                )
                 continue
 
             last_day = last_seen_puzzles[g].get(pnum)
@@ -452,11 +487,14 @@ def audit_schedule_freeze(ledger=None):
             print(f"  ... and {len(issues) - 10} more.")
         return False, issues
     else:
-        print(f"✅ 100% Audit Success!")
+        print("✅ 100% Audit Success!")
         print(f"  • 0 freeze violations across {len(sorted_dates)} days.")
         print(f"  • All {len(games)} games have valid puzzle assignments for every date.")
-        print(f"  • {matchdays_count} active matchday derbies & special events successfully contextualized.")
+        print(
+            f"  • {matchdays_count} active matchday derbies & special events successfully contextualized."
+        )
         return True, []
+
 
 def save_ledger(ledger):
     """Saves the schedule ledger to data/puzzle_schedule_ledger.json."""
@@ -465,12 +503,19 @@ def save_ledger(ledger):
         json.dump(ledger, f, indent=2, ensure_ascii=False)
     print(f"💾 Saved schedule ledger to {LEDGER_FILE}")
 
+
 def main():
     parser = argparse.ArgumentParser(description="Contextual Puzzle Scheduler Engine")
     parser.add_argument("--generate", action="store_true", help="Generate full schedule ledger")
-    parser.add_argument("--days", type=int, default=365, help="Number of days to schedule (default: 365)")
-    parser.add_argument("--audit-freeze", action="store_true", help="Verify 100-day freeze constraint across ledger")
-    parser.add_argument("--show-date", type=str, help="Display schedule details for a specific date (YYYY-MM-DD)")
+    parser.add_argument(
+        "--days", type=int, default=365, help="Number of days to schedule (default: 365)"
+    )
+    parser.add_argument(
+        "--audit-freeze", action="store_true", help="Verify 100-day freeze constraint across ledger"
+    )
+    parser.add_argument(
+        "--show-date", type=str, help="Display schedule details for a specific date (YYYY-MM-DD)"
+    )
 
     args = parser.parse_args()
 
@@ -510,6 +555,7 @@ def main():
         sys.exit(0 if valid else 1)
 
     parser.print_help()
+
 
 if __name__ == "__main__":
     main()

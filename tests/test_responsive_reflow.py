@@ -15,15 +15,16 @@ import unittest
 
 try:
     from playwright.sync_api import sync_playwright
+
     HAS_PLAYWRIGHT = True
 except ImportError:
     HAS_PLAYWRIGHT = False
 
-BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 
 
 def read_file(rel_path: str) -> str:
-    with open(os.path.join(BASE_DIR, rel_path), 'r', encoding='utf-8') as f:
+    with open(os.path.join(BASE_DIR, rel_path), "r", encoding="utf-8") as f:
         return f.read()
 
 
@@ -41,127 +42,144 @@ class _ThreadedHTTPServer(socketserver.ThreadingMixIn, socketserver.TCPServer):
 
 
 class TestResponsiveReflow(unittest.TestCase):
-
     def test_footy_ui_css_reflow_rules(self):
-        css = read_file('games/footy-ui.css')
+        css = read_file("games/footy-ui.css")
 
         # Requirement 1: #fa-lives-bar wraps cleanly (WCAG Technique C31)
-        lives_match = re.search(r'#fa-lives-bar\s*\{([^}]+)\}', css)
-        self.assertIsNotNone(lives_match, '#fa-lives-bar rule missing')
-        self.assertIn('flex-wrap: wrap', lives_match.group(1))
-        self.assertIn('gap:', lives_match.group(1))
+        lives_match = re.search(r"#fa-lives-bar\s*\{([^}]+)\}", css)
+        self.assertIsNotNone(lives_match, "#fa-lives-bar rule missing")
+        self.assertIn("flex-wrap: wrap", lives_match.group(1))
+        self.assertIn("gap:", lives_match.group(1))
 
         # Requirement 2: .fa-leaderboard-table mobile reflow (WCAG Technique C32)
-        self.assertIn('table.fa-leaderboard-table', css)
-        self.assertIn('table-layout: fixed', css)
-        self.assertIn('overflow-wrap: anywhere', css)
-        self.assertIn('.fa-leaderboard-table .redacted-box', css)
-        self.assertIn('max-width: 7rem', css)
-        self.assertIn('.fa-leaderboard-table button:focus-visible', css)
+        self.assertIn("table.fa-leaderboard-table", css)
+        self.assertIn("table-layout: fixed", css)
+        self.assertIn("overflow-wrap: anywhere", css)
+        self.assertIn(".fa-leaderboard-table .redacted-box", css)
+        self.assertIn("max-width: 7rem", css)
+        self.assertIn(".fa-leaderboard-table button:focus-visible", css)
 
         # Requirement 4: .fa-game-header mobile reflow
-        self.assertIn('header.fa-game-header', css)
-        self.assertIn('.fa-game-header-brand', css)
-        self.assertIn('.fa-game-header-controls', css)
-        self.assertIn('.fa-game-header-title', css)
+        self.assertIn("header.fa-game-header", css)
+        self.assertIn(".fa-game-header-brand", css)
+        self.assertIn(".fa-game-header-controls", css)
+        self.assertIn(".fa-game-header-title", css)
 
         # Requirement 5: .fa-standings-stats fluid 3-column grid
-        self.assertIn('div.fa-standings-stats', css)
-        self.assertIn('grid-template-columns: repeat(3, minmax(0, 1fr))', css)
-        self.assertIn('min-width: 0', css)
+        self.assertIn("div.fa-standings-stats", css)
+        self.assertIn("grid-template-columns: repeat(3, minmax(0, 1fr))", css)
+        self.assertIn("min-width: 0", css)
 
     def test_leaderboard_templates_and_compiled_pages(self):
         for rel in (
-            'templates/top_transfers_template.html',
-            'templates/top_scorers_template.html',
-            'games/top_transfers.html',
-            'es/games/top_transfers.html',
-            'games/top_scorers.html',
-            'es/games/top_scorers.html',
+            "templates/top_transfers_template.html",
+            "templates/top_scorers_template.html",
+            "games/top_transfers.html",
+            "es/games/top_transfers.html",
+            "games/top_scorers.html",
+            "es/games/top_scorers.html",
         ):
             html = read_file(rel)
-            self.assertIn('fa-leaderboard-table', html, f'{rel} missing .fa-leaderboard-table')
-            self.assertNotIn('redacted-box w-28', html, f'{rel} still has fixed w-28 redacted bar')
-            self.assertIn('redacted-box w-full max-w-[7rem]', html, f'{rel} missing fluid redacted bar')
+            self.assertIn("fa-leaderboard-table", html, f"{rel} missing .fa-leaderboard-table")
+            self.assertNotIn("redacted-box w-28", html, f"{rel} still has fixed w-28 redacted bar")
+            self.assertIn(
+                "redacted-box w-full max-w-[7rem]", html, f"{rel} missing fluid redacted bar"
+            )
 
         # Ensure Spanish table headers stayed localized during compilation
-        es_transfers = read_file('es/games/top_transfers.html')
-        self.assertIn('>Coste<', es_transfers)
-        self.assertIn('>Acciones<', es_transfers)
+        es_transfers = read_file("es/games/top_transfers.html")
+        self.assertIn(">Coste<", es_transfers)
+        self.assertIn(">Acciones<", es_transfers)
 
-        es_scorers = read_file('es/games/top_scorers.html')
-        self.assertIn('>Goles<', es_scorers)
-        self.assertIn('>Acciones<', es_scorers)
+        es_scorers = read_file("es/games/top_scorers.html")
+        self.assertIn(">Goles<", es_scorers)
+        self.assertIn(">Acciones<", es_scorers)
 
     def test_linem_up_header_classes(self):
         for rel in (
-            'templates/linem_up_template.html',
-            'games/linem_up.html',
-            'es/games/linem_up.html',
+            "templates/linem_up_template.html",
+            "games/linem_up.html",
+            "es/games/linem_up.html",
         ):
             html = read_file(rel)
-            self.assertIn('fa-game-header', html, f'{rel} missing .fa-game-header')
-            self.assertIn('fa-game-header-brand', html, f'{rel} missing .fa-game-header-brand')
-            self.assertIn('fa-game-header-title', html, f'{rel} missing .fa-game-header-title')
-            self.assertIn('fa-game-header-controls', html, f'{rel} missing .fa-game-header-controls')
+            self.assertIn("fa-game-header", html, f"{rel} missing .fa-game-header")
+            self.assertIn("fa-game-header-brand", html, f"{rel} missing .fa-game-header-brand")
+            self.assertIn("fa-game-header-title", html, f"{rel} missing .fa-game-header-title")
+            self.assertIn(
+                "fa-game-header-controls", html, f"{rel} missing .fa-game-header-controls"
+            )
 
             # Mobile stacked scoreboard columns and badges
             self.assertIn(
-                'flex-1 flex flex-col-reverse items-center text-center gap-1.5 sm:flex-row sm:justify-end sm:text-right sm:gap-3 min-w-0',
+                "flex-1 flex flex-col-reverse items-center text-center gap-1.5 sm:flex-row sm:justify-end sm:text-right sm:gap-3 min-w-0",
                 html,
-                f'{rel} missing stacked mobile home scoreboard column',
+                f"{rel} missing stacked mobile home scoreboard column",
             )
             self.assertIn(
-                'flex-1 flex flex-col items-center text-center gap-1.5 sm:flex-row sm:justify-start sm:text-left sm:gap-3 min-w-0',
+                "flex-1 flex flex-col items-center text-center gap-1.5 sm:flex-row sm:justify-start sm:text-left sm:gap-3 min-w-0",
                 html,
-                f'{rel} missing stacked mobile away scoreboard column',
+                f"{rel} missing stacked mobile away scoreboard column",
             )
             for badge_id in (
-                'home-formation-badge',
-                'home-found-badge',
-                'away-formation-badge',
-                'away-found-badge',
+                "home-formation-badge",
+                "home-found-badge",
+                "away-formation-badge",
+                "away-found-badge",
             ):
                 m = re.search(rf'id="{badge_id}"[^>]*class="([^"]+)"', html)
-                self.assertIsNotNone(m, f'{rel} missing #{badge_id}')
+                self.assertIsNotNone(m, f"{rel} missing #{badge_id}")
                 classes = m.group(1)
-                self.assertNotIn('py-0.2', classes, f'{rel} #{badge_id} still has invalid py-0.2 padding')
-                self.assertIn('whitespace-nowrap', classes, f'{rel} #{badge_id} missing whitespace-nowrap')
-                self.assertIn('max-w-full', classes, f'{rel} #{badge_id} missing max-w-full')
-                self.assertIn('py-0.5', classes, f'{rel} #{badge_id} missing py-0.5')
+                self.assertNotIn(
+                    "py-0.2", classes, f"{rel} #{badge_id} still has invalid py-0.2 padding"
+                )
+                self.assertIn(
+                    "whitespace-nowrap", classes, f"{rel} #{badge_id} missing whitespace-nowrap"
+                )
+                self.assertIn("max-w-full", classes, f"{rel} #{badge_id} missing max-w-full")
+                self.assertIn("py-0.5", classes, f"{rel} #{badge_id} missing py-0.5")
 
             # Shortened placeholder text
-            if rel.startswith('es/'):
-                self.assertIn('placeholder="Escribe un futbolista..."', html, f'{rel} missing shortened ES placeholder')
+            if rel.startswith("es/"):
+                self.assertIn(
+                    'placeholder="Escribe un futbolista..."',
+                    html,
+                    f"{rel} missing shortened ES placeholder",
+                )
             else:
-                self.assertIn('placeholder="Type footballer name..."', html, f'{rel} missing shortened EN placeholder')
+                self.assertIn(
+                    'placeholder="Type footballer name..."',
+                    html,
+                    f"{rel} missing shortened EN placeholder",
+                )
 
-    @unittest.skipUnless(HAS_PLAYWRIGHT, 'playwright is not installed')
+    @unittest.skipUnless(HAS_PLAYWRIGHT, "playwright is not installed")
     def test_linem_up_mobile_scoreboard_and_placeholder_layout(self):
-        server = _ThreadedHTTPServer(('127.0.0.1', 0), _QuietHandler)
+        server = _ThreadedHTTPServer(("127.0.0.1", 0), _QuietHandler)
         port = server.server_address[1]
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
             with sync_playwright() as p:
-                browser = p.chromium.launch(headless=True, args=['--no-sandbox', '--disable-gpu'])
+                browser = p.chromium.launch(headless=True, args=["--no-sandbox", "--disable-gpu"])
                 try:
                     routes = [
-                        ('/games/linem_up.html', 'Type footballer name...'),
-                        ('/es/games/linem_up.html', 'Escribe un futbolista...'),
-                        ('/es/games/linem_up_d1.html', 'Escribe un futbolista...'),
+                        ("/games/linem_up.html", "Type footballer name..."),
+                        ("/es/games/linem_up.html", "Escribe un futbolista..."),
+                        ("/es/games/linem_up_d1.html", "Escribe un futbolista..."),
                     ]
                     for route, expected_placeholder in routes:
                         ctx = browser.new_context(
-                            viewport={'width': 390, 'height': 844},
-                            service_workers='block',
+                            viewport={"width": 390, "height": 844},
+                            service_workers="block",
                         )
-                        ctx.add_init_script("localStorage.setItem('playmaker_cookie_consent', 'accepted');")
+                        ctx.add_init_script(
+                            "localStorage.setItem('playmaker_cookie_consent', 'accepted');"
+                        )
                         page = ctx.new_page()
-                        page.goto(f'http://127.0.0.1:{port}{route}', wait_until='networkidle')
-                        page.wait_for_selector('#match-header-card')
+                        page.goto(f"http://127.0.0.1:{port}{route}", wait_until="networkidle")
+                        page.wait_for_selector("#match-header-card")
 
-                        metrics = page.evaluate('''() => {
+                        metrics = page.evaluate("""() => {
                             const rect = (id) => {
                                 const el = document.getElementById(id);
                                 const r = el.getBoundingClientRect();
@@ -178,30 +196,30 @@ class TestResponsiveReflow(unittest.TestCase):
                                 },
                                 placeholder: inp ? inp.placeholder : '',
                             };
-                        }''')
+                        }""")
                         ctx.close()
 
-                        card = metrics['card']
-                        for name, badge in metrics['badges'].items():
+                        card = metrics["card"]
+                        for name, badge in metrics["badges"].items():
                             self.assertGreaterEqual(
-                                badge['left'],
-                                card['left'],
-                                f'{route} {name} overflows #match-header-card left edge',
+                                badge["left"],
+                                card["left"],
+                                f"{route} {name} overflows #match-header-card left edge",
                             )
                             self.assertLessEqual(
-                                badge['right'],
-                                card['right'],
-                                f'{route} {name} overflows #match-header-card right edge',
+                                badge["right"],
+                                card["right"],
+                                f"{route} {name} overflows #match-header-card right edge",
                             )
                             self.assertLessEqual(
-                                badge['height'],
+                                badge["height"],
                                 24.0,
-                                f'{route} {name} wrapped onto multiple lines (height={badge["height"]})',
+                                f"{route} {name} wrapped onto multiple lines (height={badge['height']})",
                             )
                         self.assertEqual(
-                            metrics['placeholder'],
+                            metrics["placeholder"],
                             expected_placeholder,
-                            f'{route} #guess-input placeholder mismatch',
+                            f"{route} #guess-input placeholder mismatch",
                         )
                 finally:
                     browser.close()
@@ -210,10 +228,10 @@ class TestResponsiveReflow(unittest.TestCase):
             server.server_close()
 
     def test_lobby_standings_stats_classes(self):
-        for rel in ('index.html', 'es/index.html'):
+        for rel in ("index.html", "es/index.html"):
             html = read_file(rel)
-            self.assertIn('fa-standings-stats', html, f'{rel} missing .fa-standings-stats')
+            self.assertIn("fa-standings-stats", html, f"{rel} missing .fa-standings-stats")
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

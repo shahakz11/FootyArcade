@@ -24,7 +24,7 @@ from scripts.badge_manager import get_club_badge, normalize_club_name
 from narration_tts import (
     get_game_voice_script,
     pre_synthesize_voice_script,
-    generate_narration_audio_track_from_cues
+    generate_narration_audio_track_from_cues,
 )
 from audio_sfx import build_audio_track, mux_audio_to_video
 
@@ -33,24 +33,33 @@ HEIGHT = 1920
 FPS = 30
 
 # Brand colors
-NEON_GREEN = (57, 255, 20)       # #39FF14
-CYAN_SHOCK = (0, 240, 255)       # #00F0FF
-ACCENT_PINK = (255, 0, 85)       # #FF0055
-GOLD_STAR   = (255, 215, 0)       # #FFD700
-WHITE       = (255, 255, 255)
+NEON_GREEN = (57, 255, 20)  # #39FF14
+CYAN_SHOCK = (0, 240, 255)  # #00F0FF
+ACCENT_PINK = (255, 0, 85)  # #FF0055
+GOLD_STAR = (255, 215, 0)  # #FFD700
+WHITE = (255, 255, 255)
 DARK_SURFACE = (18, 24, 38, 230)
-CARD_BORDER  = (255, 255, 255, 40)
+CARD_BORDER = (255, 255, 255, 40)
+
 
 def get_font(size, bold=False):
     font_paths = [
         os.path.join(BASE_DIR, "assets", "fonts", "Arial-Bold.ttf" if bold else "Arial.ttf"),
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
-        "/usr/share/fonts/truetype/freefont/FreeSansBold.ttf" if bold else "/usr/share/fonts/truetype/freefont/FreeSans.ttf",
-        "/System/Library/Fonts/Supplemental/Arial Bold.ttf" if bold else "/System/Library/Fonts/Supplemental/Arial.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+        if bold
+        else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"
+        if bold
+        else "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+        "/usr/share/fonts/truetype/freefont/FreeSansBold.ttf"
+        if bold
+        else "/usr/share/fonts/truetype/freefont/FreeSans.ttf",
+        "/System/Library/Fonts/Supplemental/Arial Bold.ttf"
+        if bold
+        else "/System/Library/Fonts/Supplemental/Arial.ttf",
         "/System/Library/Fonts/Helvetica.ttc",
         "/System/Library/Fonts/SFNS.ttf",
-        "/System/Library/Fonts/Avenir.ttc"
+        "/System/Library/Fonts/Avenir.ttc",
     ]
     for p in font_paths:
         if os.path.exists(p):
@@ -64,6 +73,7 @@ def get_font(size, bold=False):
         pass
     return ImageFont.load_default()
 
+
 def format_fee(fee):
     try:
         val = float(fee)
@@ -71,10 +81,11 @@ def format_fee(fee):
             m = val / 1_000_000.0
             return f"€{m:.1f}M" if m % 1 != 0 else f"€{int(m)}M"
         elif val >= 1_000:
-            return f"€{int(val/1000)}K"
+            return f"€{int(val / 1000)}K"
         return f"€{int(val)}"
     except Exception:
         return str(fee)
+
 
 def create_stadium_background(width=WIDTH, height=HEIGHT):
     """Creates a sleek, atmospheric dark sports stadium background."""
@@ -86,7 +97,7 @@ def create_stadium_background(width=WIDTH, height=HEIGHT):
         ratio = y / height
         # subtle green tint at bottom pitch
         r = int(10 + 6 * ratio)
-        g = int(14 + 20 * (ratio ** 1.8))
+        g = int(14 + 20 * (ratio**1.8))
         b = int(22 + 15 * (1 - ratio))
         draw.line([(0, y), (width, y)], fill=(r, g, b, 255))
 
@@ -96,14 +107,23 @@ def create_stadium_background(width=WIDTH, height=HEIGHT):
     # Left beam
     bdraw.polygon([(0, 0), (int(width * 0.45), height), (0, height)], fill=(0, 240, 255, 12))
     # Right beam
-    bdraw.polygon([(width, 0), (width, height), (int(width * 0.55), height)], fill=(57, 255, 20, 12))
-    
+    bdraw.polygon(
+        [(width, 0), (width, height), (int(width * 0.55), height)], fill=(57, 255, 20, 12)
+    )
+
     # Pitch line arcs at bottom
-    bdraw.arc([int(width * 0.1), height - 260, int(width * 0.9), height + 400], start=180, end=360, fill=(255, 255, 255, 20), width=3)
+    bdraw.arc(
+        [int(width * 0.1), height - 260, int(width * 0.9), height + 400],
+        start=180,
+        end=360,
+        fill=(255, 255, 255, 20),
+        width=3,
+    )
     bdraw.line([(0, height - 140), (width, height - 140)], fill=(255, 255, 255, 22), width=3)
 
     img = Image.alpha_composite(img, beam_layer)
     return img
+
 
 def draw_player_silhouette(size=(220, 240)):
     """Generates a clean athletic player silhouette with subtle neon edge glow."""
@@ -115,17 +135,40 @@ def draw_player_silhouette(size=(220, 240)):
     center_x = w // 2
     head_r = int(w * 0.22)
     head_cy = int(h * 0.30)
-    draw.ellipse([center_x - head_r, head_cy - head_r, center_x + head_r, head_cy + head_r], fill=(22, 30, 48, 240))
+    draw.ellipse(
+        [center_x - head_r, head_cy - head_r, center_x + head_r, head_cy + head_r],
+        fill=(22, 30, 48, 240),
+    )
 
     # Shoulders / jersey
     torso_top = int(h * 0.48)
-    draw.chord([int(w * 0.05), torso_top, int(w * 0.95), int(h * 1.3)], start=180, end=360, fill=(22, 30, 48, 240))
-    
+    draw.chord(
+        [int(w * 0.05), torso_top, int(w * 0.95), int(h * 1.3)],
+        start=180,
+        end=360,
+        fill=(22, 30, 48, 240),
+    )
+
     # Subtle inner glow line
-    draw.ellipse([center_x - head_r, head_cy - head_r, center_x + head_r, head_cy + head_r], outline=(57, 255, 20, 100), width=2)
+    draw.ellipse(
+        [center_x - head_r, head_cy - head_r, center_x + head_r, head_cy + head_r],
+        outline=(57, 255, 20, 100),
+        width=2,
+    )
     return im
 
-def render_transfer_card(from_club, to_club, fee_str, player_name=None, rank=None, is_mystery=False, mystery_countdown=None, card_width=920, card_height=180):
+
+def render_transfer_card(
+    from_club,
+    to_club,
+    fee_str,
+    player_name=None,
+    rank=None,
+    is_mystery=False,
+    mystery_countdown=None,
+    card_width=920,
+    card_height=180,
+):
     """
     Renders an individual glassmorphism transfer card with official club crests.
     """
@@ -137,7 +180,13 @@ def render_transfer_card(from_club, to_club, fee_str, player_name=None, rank=Non
     border_width = 3 if not is_mystery else 4
 
     # Card background
-    draw.rounded_rectangle([0, 0, card_width, card_height], radius=24, fill=bg_fill, outline=border_color, width=border_width)
+    draw.rounded_rectangle(
+        [0, 0, card_width, card_height],
+        radius=24,
+        fill=bg_fill,
+        outline=border_color,
+        width=border_width,
+    )
 
     # Rank badge on top left corner
     if rank is not None:
@@ -167,7 +216,10 @@ def render_transfer_card(from_club, to_club, fee_str, player_name=None, rank=Non
     arrow_y = 88
     arrow_color = (57, 255, 20, 255) if not is_mystery else (255, 215, 0, 255)
     draw.line([(center_x - 55, arrow_y), (center_x + 45, arrow_y)], fill=arrow_color, width=5)
-    draw.polygon([(center_x + 40, arrow_y - 8), (center_x + 58, arrow_y), (center_x + 40, arrow_y + 8)], fill=arrow_color)
+    draw.polygon(
+        [(center_x + 40, arrow_y - 8), (center_x + 58, arrow_y), (center_x + 40, arrow_y + 8)],
+        fill=arrow_color,
+    )
 
     # Player Name or Mystery status
     font_player = get_font(36, bold=True)
@@ -187,7 +239,10 @@ def render_transfer_card(from_club, to_club, fee_str, player_name=None, rank=Non
 
     return card
 
-def render_mystery_spotlight_card(from_club, to_club, fee_str, countdown_sec, card_width=920, card_height=420):
+
+def render_mystery_spotlight_card(
+    from_club, to_club, fee_str, countdown_sec, card_width=920, card_height=420
+):
     """
     Renders the dramatic large Mystery Centerpiece Card with player silhouette,
     circular countdown dial, and glowing mystery aura.
@@ -196,12 +251,26 @@ def render_mystery_spotlight_card(from_club, to_club, fee_str, countdown_sec, ca
     draw = ImageDraw.Draw(card)
 
     # Gold/Neon pulsating outline
-    draw.rounded_rectangle([0, 0, card_width, card_height], radius=32, fill=(16, 22, 38, 250), outline=(255, 215, 0, 255), width=5)
+    draw.rounded_rectangle(
+        [0, 0, card_width, card_height],
+        radius=32,
+        fill=(16, 22, 38, 250),
+        outline=(255, 215, 0, 255),
+        width=5,
+    )
 
     # Golden badge: NUMBER 1 RECORD SIGNING
-    draw.rounded_rectangle([card_width // 2 - 200, -8, card_width // 2 + 200, 50], radius=16, fill=(255, 215, 0, 255))
+    draw.rounded_rectangle(
+        [card_width // 2 - 200, -8, card_width // 2 + 200, 50], radius=16, fill=(255, 215, 0, 255)
+    )
     font_head = get_font(30, bold=True)
-    draw.text((card_width // 2, 22), "🏆 #1 RECORD SIGNING", fill=(0, 0, 0, 255), font=font_head, anchor="mm")
+    draw.text(
+        (card_width // 2, 22),
+        "🏆 #1 RECORD SIGNING",
+        fill=(0, 0, 0, 255),
+        font=font_head,
+        anchor="mm",
+    )
 
     # Club Badges
     badge_size = (130, 130)
@@ -216,8 +285,13 @@ def render_mystery_spotlight_card(from_club, to_club, fee_str, countdown_sec, ca
     draw.text((center_x, 115), fee_str, fill=(255, 255, 255, 255), font=font_fee, anchor="mm")
 
     arrow_y = 155
-    draw.line([(center_x - 65, arrow_y), (center_x + 55, arrow_y)], fill=(57, 255, 20, 255), width=6)
-    draw.polygon([(center_x + 50, arrow_y - 10), (center_x + 72, arrow_y), (center_x + 50, arrow_y + 10)], fill=(57, 255, 20, 255))
+    draw.line(
+        [(center_x - 65, arrow_y), (center_x + 55, arrow_y)], fill=(57, 255, 20, 255), width=6
+    )
+    draw.polygon(
+        [(center_x + 50, arrow_y - 10), (center_x + 72, arrow_y), (center_x + 50, arrow_y + 10)],
+        fill=(57, 255, 20, 255),
+    )
 
     # Center Silhouette
     sil = draw_player_silhouette(size=(190, 200))
@@ -226,28 +300,61 @@ def render_mystery_spotlight_card(from_club, to_club, fee_str, countdown_sec, ca
     # Circular Countdown Timer Dial
     timer_cy = 280
     dial_r = 52
-    draw.ellipse([center_x - dial_r, timer_cy - dial_r, center_x + dial_r, timer_cy + dial_r], fill=(10, 14, 24, 245), outline=(57, 255, 20, 255), width=4)
-    
+    draw.ellipse(
+        [center_x - dial_r, timer_cy - dial_r, center_x + dial_r, timer_cy + dial_r],
+        fill=(10, 14, 24, 245),
+        outline=(57, 255, 20, 255),
+        width=4,
+    )
+
     # Dynamic Arc countdown
     if countdown_sec is not None:
         rem_clamped = max(0.0, min(3.0, countdown_sec))
         frac = rem_clamped / 3.0
         angle = int(360 * frac)
         if angle > 0:
-            draw.arc([center_x - dial_r, timer_cy - dial_r, center_x + dial_r, timer_cy + dial_r], start=-90, end=-90 + angle, fill=(255, 215, 0, 255), width=6)
-        
+            draw.arc(
+                [center_x - dial_r, timer_cy - dial_r, center_x + dial_r, timer_cy + dial_r],
+                start=-90,
+                end=-90 + angle,
+                fill=(255, 215, 0, 255),
+                width=6,
+            )
+
         display_sec = int(math.ceil(rem_clamped)) if rem_clamped > 0 else 0
         timer_text = f"{display_sec}s" if display_sec > 0 else "0s"
         font_timer = get_font(42, bold=True)
-        draw.text((center_x, timer_cy - 2), timer_text, fill=(57, 255, 20, 255), font=font_timer, anchor="mm")
+        draw.text(
+            (center_x, timer_cy - 2),
+            timer_text,
+            fill=(57, 255, 20, 255),
+            font=font_timer,
+            anchor="mm",
+        )
 
     # Bottom Mystery Teaser Text
     font_teaser = get_font(34, bold=True)
-    draw.text((center_x, 385), "CAN YOU NAME HIM BEFORE TIME OUT?", fill=(255, 215, 0, 255), font=font_teaser, anchor="mm")
+    draw.text(
+        (center_x, 385),
+        "CAN YOU NAME HIM BEFORE TIME OUT?",
+        fill=(255, 215, 0, 255),
+        font=font_teaser,
+        anchor="mm",
+    )
 
     return card
 
-def render_career_step_card(step_num, from_club, to_club, fee_str, is_mystery=False, mystery_countdown=None, card_width=920, card_height=170):
+
+def render_career_step_card(
+    step_num,
+    from_club,
+    to_club,
+    fee_str,
+    is_mystery=False,
+    mystery_countdown=None,
+    card_width=920,
+    card_height=170,
+):
     """
     Renders a backwards career path card for Transfer Destination.
     """
@@ -256,7 +363,9 @@ def render_career_step_card(step_num, from_club, to_club, fee_str, is_mystery=Fa
 
     bg_fill = (18, 24, 38, 235) if not is_mystery else (30, 20, 42, 245)
     border_color = (57, 255, 20, 180) if not is_mystery else (255, 215, 0, 240)
-    draw.rounded_rectangle([0, 0, card_width, card_height], radius=22, fill=bg_fill, outline=border_color, width=3)
+    draw.rounded_rectangle(
+        [0, 0, card_width, card_height], radius=22, fill=bg_fill, outline=border_color, width=3
+    )
 
     # Step indicator pill
     font_step = get_font(24, bold=True)
@@ -273,25 +382,48 @@ def render_career_step_card(step_num, from_club, to_club, fee_str, is_mystery=Fa
     center_x = card_width // 2
     # Arrow
     draw.line([(center_x - 50, 95), (center_x + 40, 95)], fill=(0, 240, 255, 255), width=5)
-    draw.polygon([(center_x - 50, 87), (center_x - 68, 95), (center_x - 50, 103)], fill=(0, 240, 255, 255))
-    
+    draw.polygon(
+        [(center_x - 50, 87), (center_x - 68, 95), (center_x - 50, 103)], fill=(0, 240, 255, 255)
+    )
+
     font_sub = get_font(24, bold=False)
-    draw.text((center_x, 62), "TRANSFERRED FROM", fill=(148, 163, 184, 255), font=font_sub, anchor="mm")
+    draw.text(
+        (center_x, 62), "TRANSFERRED FROM", fill=(148, 163, 184, 255), font=font_sub, anchor="mm"
+    )
 
     if is_mystery:
         # Mystery box on right
-        draw.rounded_rectangle([card_width - 160, 40, card_width - 40, 145], radius=16, fill=(255, 215, 0, 40), outline=(255, 215, 0, 240), width=3)
+        draw.rounded_rectangle(
+            [card_width - 160, 40, card_width - 40, 145],
+            radius=16,
+            fill=(255, 215, 0, 40),
+            outline=(255, 215, 0, 240),
+            width=3,
+        )
         font_q = get_font(52, bold=True)
         draw.text((card_width - 100, 92), "❓", font=font_q, anchor="mm")
-        
+
         font_label = get_font(30, bold=True)
-        draw.text((center_x, 130), "MYSTERY ORIGIN CLUB", fill=(255, 215, 0, 255), font=font_label, anchor="mm")
+        draw.text(
+            (center_x, 130),
+            "MYSTERY ORIGIN CLUB",
+            fill=(255, 215, 0, 255),
+            font=font_label,
+            anchor="mm",
+        )
     else:
         card.alpha_composite(from_badge, (card_width - 50 - badge_size[0], 48))
         font_club = get_font(32, bold=True)
-        draw.text((center_x, 130), normalize_club_name(from_club).upper(), fill=(255, 255, 255, 255), font=font_club, anchor="mm")
+        draw.text(
+            (center_x, 130),
+            normalize_club_name(from_club).upper(),
+            fill=(255, 255, 255, 255),
+            font=font_club,
+            anchor="mm",
+        )
 
     return card
+
 
 def render_top_header(title_text, subtitle_text="🔥 ONLY 1% CAN SOLVE THIS!"):
     """Renders the top neon arcade title banner."""
@@ -300,7 +432,9 @@ def render_top_header(title_text, subtitle_text="🔥 ONLY 1% CAN SOLVE THIS!"):
 
     # Top Banner Box
     bx0, by0, bx1, by1 = 50, 40, WIDTH - 50, 180
-    draw.rounded_rectangle([bx0, by0, bx1, by1], radius=24, fill=(10, 14, 26, 240), outline=NEON_GREEN, width=4)
+    draw.rounded_rectangle(
+        [bx0, by0, bx1, by1], radius=24, fill=(10, 14, 26, 240), outline=NEON_GREEN, width=4
+    )
 
     # Title text
     font_title = get_font(48, bold=True)
@@ -309,11 +443,14 @@ def render_top_header(title_text, subtitle_text="🔥 ONLY 1% CAN SOLVE THIS!"):
     # Subtitle pill
     pill_w, pill_h = 440, 40
     px0 = (WIDTH - pill_w) // 2
-    draw.rounded_rectangle([px0, 135, px0 + pill_w, 135 + pill_h], radius=12, fill=(255, 0, 85, 240))
+    draw.rounded_rectangle(
+        [px0, 135, px0 + pill_w, 135 + pill_h], radius=12, fill=(255, 0, 85, 240)
+    )
     font_sub = get_font(24, bold=True)
     draw.text((WIDTH // 2, 155), subtitle_text, fill=WHITE, font=font_sub, anchor="mm")
 
     return header
+
 
 def render_bottom_cta():
     """Renders the bottom high-contrast call to action banner."""
@@ -322,16 +459,23 @@ def render_bottom_cta():
 
     # CTA Button Box
     bx0, by0, bx1, by1 = 60, 20, WIDTH - 60, 130
-    draw.rounded_rectangle([bx0, by0, bx1, by1], radius=26, fill=(10, 14, 26, 245), outline=CYAN_SHOCK, width=4)
+    draw.rounded_rectangle(
+        [bx0, by0, bx1, by1], radius=26, fill=(10, 14, 26, 245), outline=CYAN_SHOCK, width=4
+    )
 
     font_cta = get_font(42, bold=True)
-    draw.text((WIDTH // 2, 75), "👇 COMMENT YOUR ANSWER", fill=NEON_GREEN, font=font_cta, anchor="mm")
+    draw.text(
+        (WIDTH // 2, 75), "👇 COMMENT YOUR ANSWER", fill=NEON_GREEN, font=font_cta, anchor="mm"
+    )
 
     # Website link
     font_url = get_font(30, bold=True)
-    draw.text((WIDTH // 2, 170), "playmaker.best", fill=(200, 210, 230, 240), font=font_url, anchor="mm")
+    draw.text(
+        (WIDTH // 2, 170), "playmaker.best", fill=(200, 210, 230, 240), font=font_url, anchor="mm"
+    )
 
     return cta
+
 
 def load_game_payload(game_id, day_offset=0):
     """
@@ -347,28 +491,32 @@ def load_game_payload(game_id, day_offset=0):
             html_file = os.path.join(BASE_DIR, "games", f"{game_id}.html")
 
     if not os.path.exists(html_file):
-        raise FileNotFoundError(f"Compiled game file {html_file} not found. Run fetch_daily.py first.")
+        raise FileNotFoundError(
+            f"Compiled game file {html_file} not found. Run fetch_daily.py first."
+        )
 
     with open(html_file, "r", encoding="utf-8") as f:
         html = f.read()
 
     if game_id == "top_transfers":
-        m = re.search(r'const\s+DAILY_TRANSFER_GAME\s*=\s*(\{[\s\S]*?\});', html)
+        m = re.search(r"const\s+DAILY_TRANSFER_GAME\s*=\s*(\{[\s\S]*?\});", html)
         if not m:
             raise ValueError(f"DAILY_TRANSFER_GAME not found in {html_file}")
         data = json.loads(m.group(1))
         target_name = data.get("name", "Unknown")
         mode = data.get("mode", "club")
         raw_transfers = data.get("transfers", [])
-        sorted_transfers = sorted(raw_transfers, key=lambda x: float(x.get("transfer_fee", 0)), reverse=True)
+        sorted_transfers = sorted(
+            raw_transfers, key=lambda x: float(x.get("transfer_fee", 0)), reverse=True
+        )
         return {
             "game_id": "top_transfers",
             "target_name": target_name,
             "mode": mode,
-            "transfers": sorted_transfers[:5]
+            "transfers": sorted_transfers[:5],
         }
     elif game_id == "transfer_destination":
-        m = re.search(r'const\s+DAILY_DESTINATION_GAME\s*=\s*(\{[\s\S]*?\});', html)
+        m = re.search(r"const\s+DAILY_DESTINATION_GAME\s*=\s*(\{[\s\S]*?\});", html)
         if not m:
             raise ValueError(f"DAILY_DESTINATION_GAME not found in {html_file}")
         data = json.loads(m.group(1))
@@ -378,10 +526,11 @@ def load_game_payload(game_id, day_offset=0):
             "target_name": target_player,
             "nationality": data.get("nationality", ""),
             "position": data.get("position", ""),
-            "transfers": data.get("transfers", [])
+            "transfers": data.get("transfers", []),
         }
     else:
         raise ValueError(f"Unsupported game_id: {game_id}")
+
 
 async def render_arcade_video(game_id="top_transfers", output_path=None, force=False):
     """
@@ -393,7 +542,7 @@ async def render_arcade_video(game_id="top_transfers", output_path=None, force=F
     date_str = datetime.date.today().strftime("%Y-%m-%d")
 
     if not output_path:
-        sanitized = re.sub(r'[^\w\-]', '', target_name.replace(' ', '_'))
+        sanitized = re.sub(r"[^\w\-]", "", target_name.replace(" ", "_"))
         output_path = os.path.join(BASE_DIR, f"output_arcade_{game_id}_{sanitized}_{date_str}.mp4")
 
     if not force and os.path.exists(output_path) and os.path.getsize(output_path) > 1000000:
@@ -402,12 +551,12 @@ async def render_arcade_video(game_id="top_transfers", output_path=None, force=F
 
     # 1. Synthesize Audio & Commentary
     voice_script = get_game_voice_script(game_id, target_name=target_name, extra_data=payload)
-    
+
     with tempfile.TemporaryDirectory(prefix=f"arcade_{game_id}_") as temp_dir:
         print("🎙️ Pre-synthesizing voice cues...")
         cues = await pre_synthesize_voice_script(voice_script, temp_dir)
         for k, v in cues.items():
-            print(f"   [{k}]: \"{v['text']}\" ({v['duration']:.2f}s)")
+            print(f'   [{k}]: "{v["text"]}" ({v["duration"]:.2f}s)')
 
         # Timeline Layout (in seconds)
         # Total duration ~ 19.0 seconds
@@ -419,61 +568,63 @@ async def render_arcade_video(game_id="top_transfers", output_path=None, force=F
 
         # Beat 1: Intro (0.0s to 3.5s)
         cue_timeline.append((cues["intro"]["wav_path"], 0.3))
-        sfx_timeline.append(('whoosh', 0.1))
+        sfx_timeline.append(("whoosh", 0.1))
 
         # Beat 2: Warmup Clues (3.5s to 10.5s)
         if game_id == "top_transfers":
             cue_timeline.append((cues["guess_5"]["wav_path"], 3.5))
-            sfx_timeline.append(('whoosh', 3.4))
-            sfx_timeline.append(('correct', 5.5))
+            sfx_timeline.append(("whoosh", 3.4))
+            sfx_timeline.append(("correct", 5.5))
 
             cue_timeline.append((cues["guess_2"]["wav_path"], 7.0))
-            sfx_timeline.append(('whoosh', 6.9))
-            sfx_timeline.append(('correct', 9.0))
+            sfx_timeline.append(("whoosh", 6.9))
+            sfx_timeline.append(("correct", 9.0))
 
             # Beat 3: Mystery Cliffhanger (10.5s to 16.5s)
             cue_timeline.append((cues["cliffhanger"]["wav_path"], 10.5))
-            sfx_timeline.append(('sub_drop', 10.4))
-            sfx_timeline.append(('tick_3', 13.0))
-            sfx_timeline.append(('tick_2', 14.0))
-            sfx_timeline.append(('tick_1', 15.0))
+            sfx_timeline.append(("sub_drop", 10.4))
+            sfx_timeline.append(("tick_3", 13.0))
+            sfx_timeline.append(("tick_2", 14.0))
+            sfx_timeline.append(("tick_1", 15.0))
 
             # Beat 4: Outro CTA (16.5s to 19.0s)
             cue_timeline.append((cues["outro"]["wav_path"], 16.2))
-        else: # transfer_destination
+        else:  # transfer_destination
             cue_timeline.append((cues["step_1"]["wav_path"], 3.5))
-            sfx_timeline.append(('whoosh', 3.4))
-            sfx_timeline.append(('correct', 5.5))
+            sfx_timeline.append(("whoosh", 3.4))
+            sfx_timeline.append(("correct", 5.5))
 
             cue_timeline.append((cues["step_2"]["wav_path"], 7.0))
-            sfx_timeline.append(('whoosh', 6.9))
-            sfx_timeline.append(('correct', 9.0))
+            sfx_timeline.append(("whoosh", 6.9))
+            sfx_timeline.append(("correct", 9.0))
 
             cue_timeline.append((cues["cliffhanger"]["wav_path"], 10.5))
-            sfx_timeline.append(('sub_drop', 10.4))
-            sfx_timeline.append(('tick_3', 13.0))
-            sfx_timeline.append(('tick_2', 14.0))
-            sfx_timeline.append(('tick_1', 15.0))
+            sfx_timeline.append(("sub_drop", 10.4))
+            sfx_timeline.append(("tick_3", 13.0))
+            sfx_timeline.append(("tick_2", 14.0))
+            sfx_timeline.append(("tick_1", 15.0))
 
             cue_timeline.append((cues["outro"]["wav_path"], 16.2))
 
         # Build composite audio
         voice_wav = os.path.join(temp_dir, "master_voice.wav")
         generate_narration_audio_track_from_cues(cue_timeline, TOTAL_DURATION, voice_wav)
-        
+
         master_audio_wav = os.path.join(temp_dir, "master_audio.wav")
         build_audio_track(sfx_timeline, TOTAL_DURATION, master_audio_wav, voice_wav_path=voice_wav)
 
         # 2. Render Video Frames
         print(f"🖼️ Rendering {TOTAL_FRAMES} high-resolution frames (1080x1920 @ {FPS}fps)...")
         raw_video_path = os.path.join(temp_dir, "video_silent.mp4")
-        fourcc = cv2.VideoWriter_fourcc(*'mp4v')
+        fourcc = cv2.VideoWriter_fourcc(*"mp4v")
         video_writer = cv2.VideoWriter(raw_video_path, fourcc, FPS, (WIDTH, HEIGHT))
 
         # Pre-render static base templates
         bg_base = create_stadium_background(WIDTH, HEIGHT)
         header_base = render_top_header(
-            f"CAN YOU GUESS {target_name}'S RECORD TRANSFERS?" if game_id == "top_transfers" else f"GUESS {target_name}'S CAREER BACKWARDS!"
+            f"CAN YOU GUESS {target_name}'S RECORD TRANSFERS?"
+            if game_id == "top_transfers"
+            else f"GUESS {target_name}'S CAREER BACKWARDS!"
         )
         cta_base = render_bottom_cta()
 
@@ -493,7 +644,7 @@ async def render_arcade_video(game_id="top_transfers", output_path=None, force=F
                         to_club=t5.get("to_club_name") or target_name,
                         fee_str=format_fee(t5.get("transfer_fee", 0)),
                         player_name=t5.get("player_name", ""),
-                        rank=5
+                        rank=5,
                     )
                     frame_img.alpha_composite(c5, (80, 260))
 
@@ -505,7 +656,7 @@ async def render_arcade_video(game_id="top_transfers", output_path=None, force=F
                         to_club=t2.get("to_club_name") or target_name,
                         fee_str=format_fee(t2.get("transfer_fee", 0)),
                         player_name=t2.get("player_name", ""),
-                        rank=2
+                        rank=2,
                     )
                     frame_img.alpha_composite(c2, (80, 470))
 
@@ -517,11 +668,11 @@ async def render_arcade_video(game_id="top_transfers", output_path=None, force=F
                         from_club=t1.get("from_club_name", "Origin Club"),
                         to_club=t1.get("to_club_name") or target_name,
                         fee_str=format_fee(t1.get("transfer_fee", 0)),
-                        countdown_sec=countdown_rem
+                        countdown_sec=countdown_rem,
                     )
                     frame_img.alpha_composite(c1, (80, 680))
 
-            else: # transfer_destination
+            else:  # transfer_destination
                 # Step 1 enters at t=3.5s
                 if t >= 3.5 and len(transfers) > 0:
                     s1 = transfers[0]
@@ -529,7 +680,7 @@ async def render_arcade_video(game_id="top_transfers", output_path=None, force=F
                         step_num=1,
                         from_club=s1.get("from_club_name", "Previous Club"),
                         to_club=s1.get("to_club_name", "Current Club"),
-                        fee_str=format_fee(s1.get("transfer_fee", 0))
+                        fee_str=format_fee(s1.get("transfer_fee", 0)),
                     )
                     frame_img.alpha_composite(c1, (80, 260))
 
@@ -540,7 +691,7 @@ async def render_arcade_video(game_id="top_transfers", output_path=None, force=F
                         step_num=2,
                         from_club=s2.get("from_club_name", "Earlier Club"),
                         to_club=s2.get("to_club_name", s1.get("from_club_name", "Club")),
-                        fee_str=format_fee(s2.get("transfer_fee", 0))
+                        fee_str=format_fee(s2.get("transfer_fee", 0)),
                     )
                     frame_img.alpha_composite(c2, (80, 460))
 
@@ -550,9 +701,12 @@ async def render_arcade_video(game_id="top_transfers", output_path=None, force=F
                     s_mystery = transfers[-1]
                     c_myst = render_mystery_spotlight_card(
                         from_club="Mystery Origin",
-                        to_club=s_mystery.get("to_club_name") or s_mystery.get("from_club_name", "First Club"),
-                        fee_str=format_fee(s_mystery.get("transfer_fee", 0)) if s_mystery.get("transfer_fee") else "YOUTH / ACADEMY",
-                        countdown_sec=countdown_rem
+                        to_club=s_mystery.get("to_club_name")
+                        or s_mystery.get("from_club_name", "First Club"),
+                        fee_str=format_fee(s_mystery.get("transfer_fee", 0))
+                        if s_mystery.get("transfer_fee")
+                        else "YOUTH / ACADEMY",
+                        countdown_sec=countdown_rem,
                     )
                     frame_img.alpha_composite(c_myst, (80, 660))
 
@@ -565,7 +719,9 @@ async def render_arcade_video(game_id="top_transfers", output_path=None, force=F
             video_writer.write(bgr_frame)
 
             if f_idx % 60 == 0:
-                print(f"   Progress: {f_idx}/{TOTAL_FRAMES} frames ({int(f_idx/TOTAL_FRAMES*100)}%)...")
+                print(
+                    f"   Progress: {f_idx}/{TOTAL_FRAMES} frames ({int(f_idx / TOTAL_FRAMES * 100)}%)..."
+                )
 
         video_writer.release()
         print("✅ Frame rendering complete! Muxing audio track...")
@@ -579,10 +735,14 @@ async def render_arcade_video(game_id="top_transfers", output_path=None, force=F
         else:
             raise RuntimeError("FFmpeg audio-video muxing failed.")
 
+
 if __name__ == "__main__":
     import argparse
+
     parser = argparse.ArgumentParser()
-    parser.add_argument("--game", default="top_transfers", choices=["top_transfers", "transfer_destination"])
+    parser.add_argument(
+        "--game", default="top_transfers", choices=["top_transfers", "transfer_destination"]
+    )
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args()
 

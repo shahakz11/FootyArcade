@@ -26,7 +26,10 @@ CONFIG_FILE = os.path.join(PRIVATE_DIR, "tiktok_config.json")
 LEDGER_FILE = os.path.join(PRIVATE_DIR, "tiktok_ledger.json")
 LOG_FILE = os.path.join(PRIVATE_DIR, "tiktok_uploader.log")
 
-DEFAULT_CHUNK_SIZE = 10 * 1024 * 1024  # 10 MB per chunk (TikTok minimum is 5MB, max 64MB; total size is allowed for small files)
+DEFAULT_CHUNK_SIZE = (
+    10 * 1024 * 1024
+)  # 10 MB per chunk (TikTok minimum is 5MB, max 64MB; total size is allowed for small files)
+
 
 def log_message(msg):
     """Logs message with timestamp to stdout and private/tiktok_uploader.log."""
@@ -40,7 +43,9 @@ def log_message(msg):
     except Exception:
         pass
 
+
 # ── Configuration Management & Token Refresh ──────────────────────────────────
+
 
 def load_config():
     """Loads TikTok configuration from private/tiktok_config.json."""
@@ -52,11 +57,13 @@ def load_config():
     with open(CONFIG_FILE, "r", encoding="utf-8") as f:
         return json.load(f)
 
+
 def save_config(config):
     """Saves TikTok configuration to private/tiktok_config.json."""
     os.makedirs(PRIVATE_DIR, exist_ok=True)
     with open(CONFIG_FILE, "w", encoding="utf-8") as f:
         json.dump(config, f, indent=2)
+
 
 def refresh_access_token(config=None):
     """
@@ -74,21 +81,25 @@ def refresh_access_token(config=None):
     if not client_key or not client_secret:
         raise ValueError("client_key and client_secret are required in tiktok_config.json")
     if not refresh_token:
-        raise ValueError("refresh_token is missing in tiktok_config.json. Re-authenticate via exchange_tiktok_token.py")
+        raise ValueError(
+            "refresh_token is missing in tiktok_config.json. Re-authenticate via exchange_tiktok_token.py"
+        )
 
     url = "https://open.tiktokapis.com/v2/oauth/token/"
-    payload = urllib.parse.urlencode({
-        "client_key": client_key,
-        "client_secret": client_secret,
-        "grant_type": "refresh_token",
-        "refresh_token": refresh_token
-    }).encode("utf-8")
+    payload = urllib.parse.urlencode(
+        {
+            "client_key": client_key,
+            "client_secret": client_secret,
+            "grant_type": "refresh_token",
+            "refresh_token": refresh_token,
+        }
+    ).encode("utf-8")
 
     req = urllib.request.Request(
         url,
         data=payload,
         headers={"Content-Type": "application/x-www-form-urlencoded"},
-        method="POST"
+        method="POST",
     )
 
     try:
@@ -122,8 +133,11 @@ def refresh_access_token(config=None):
     config["refresh_expires_at"] = now_ts + int(refresh_expires_in)
 
     save_config(config)
-    log_message(f"🔄 TikTok access token refreshed successfully (valid for ~{expires_in // 3600} hours).")
+    log_message(
+        f"🔄 TikTok access token refreshed successfully (valid for ~{expires_in // 3600} hours)."
+    )
     return config
+
 
 def get_valid_access_token():
     """Returns a valid access token, auto-refreshing if expired or within 5 minutes of expiring."""
@@ -138,7 +152,9 @@ def get_valid_access_token():
 
     return config["access_token"]
 
+
 # ── Connection Verification ──────────────────────────────────────────────────
+
 
 def check_connection(silent=False):
     """
@@ -157,9 +173,9 @@ def check_connection(silent=False):
         data=b"{}",
         headers={
             "Authorization": f"Bearer {token}",
-            "Content-Type": "application/json; charset=UTF-8"
+            "Content-Type": "application/json; charset=UTF-8",
         },
-        method="POST"
+        method="POST",
     )
 
     try:
@@ -170,7 +186,9 @@ def check_connection(silent=False):
             user_sub = c_data.get("user", {})
             username = c_data.get("creator_username") or user_sub.get("username")
             if username:
-                display_name = c_data.get("creator_nickname") or user_sub.get("display_name", username)
+                display_name = c_data.get("creator_nickname") or user_sub.get(
+                    "display_name", username
+                )
                 avatar_url = c_data.get("creator_avatar_url") or user_sub.get("avatar_url", "")
                 open_id = user_sub.get("open_id") or config.get("open_id", "")
                 if not silent:
@@ -181,7 +199,7 @@ def check_connection(silent=False):
                     "avatar_url": avatar_url,
                     "open_id": open_id,
                     "privacy_levels": c_data.get("privacy_level_options", []),
-                    "max_duration": c_data.get("max_video_post_duration_sec", 600)
+                    "max_duration": c_data.get("max_video_post_duration_sec", 600),
                 }
     except Exception:
         pass
@@ -189,11 +207,7 @@ def check_connection(silent=False):
     # Fallback to user/info if Login Kit scope is present
     fields = "avatar_url,display_name,username,open_id"
     url = f"https://open.tiktokapis.com/v2/user/info/?fields={fields}"
-    req = urllib.request.Request(
-        url,
-        headers={"Authorization": f"Bearer {token}"},
-        method="GET"
-    )
+    req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"}, method="GET")
 
     try:
         with urllib.request.urlopen(req, timeout=15) as resp:
@@ -206,7 +220,9 @@ def check_connection(silent=False):
 
     error_info = data.get("error", {})
     if error_info.get("code") and error_info.get("code") != "ok":
-        raise RuntimeError(f"TikTok API Error: {error_info.get('message', 'Unknown error')} (code: {error_info.get('code')})")
+        raise RuntimeError(
+            f"TikTok API Error: {error_info.get('message', 'Unknown error')} (code: {error_info.get('code')})"
+        )
 
     user_info = data.get("data", {}).get("user", {})
     username = user_info.get("username", "unknown")
@@ -221,10 +237,12 @@ def check_connection(silent=False):
         "username": username,
         "display_name": display_name,
         "avatar_url": avatar_url,
-        "open_id": open_id
+        "open_id": open_id,
     }
 
+
 # ── Resumable Chunked Video Upload (TikTok Content Posting API v2) ───────────
+
 
 def init_video_publish(
     video_path,
@@ -235,7 +253,7 @@ def init_video_publish(
     disable_comment=False,
     disable_stitch=False,
     chunk_size=DEFAULT_CHUNK_SIZE,
-    is_aigc=True
+    is_aigc=True,
 ):
     """
     Initializes a video publish request via TikTok Content Posting API v2.
@@ -262,7 +280,7 @@ def init_video_publish(
     token = get_valid_access_token()
     url = "https://open.tiktokapis.com/v2/post/publish/video/init/"
 
-    raw_text = (title or caption or "")
+    raw_text = title or caption or ""
     post_title = clean_tiktok_caption(raw_text)[:2200]
 
     body = {
@@ -273,14 +291,14 @@ def init_video_publish(
             "disable_comment": disable_comment,
             "disable_stitch": disable_stitch,
             "video_cover_timestamp_ms": 1000,
-            "is_aigc": bool(is_aigc)
+            "is_aigc": bool(is_aigc),
         },
         "source_info": {
             "source": "FILE_UPLOAD",
             "video_size": total_size,
             "chunk_size": actual_chunk_size,
-            "total_chunk_count": total_chunks
-        }
+            "total_chunk_count": total_chunks,
+        },
     }
 
     req_data = json.dumps(body).encode("utf-8")
@@ -289,9 +307,9 @@ def init_video_publish(
         data=req_data,
         headers={
             "Authorization": f"Bearer {token}",
-            "Content-Type": "application/json; charset=UTF-8"
+            "Content-Type": "application/json; charset=UTF-8",
         },
-        method="POST"
+        method="POST",
     )
 
     try:
@@ -300,14 +318,16 @@ def init_video_publish(
     except urllib.error.HTTPError as e:
         err_msg = e.read().decode("utf-8")
         if "unaudited_client" in err_msg or "unaudited" in err_msg.lower():
-            log_message("ℹ️ Direct public post requires app audit. Falling back to Creator Inbox / Draft mode...")
+            log_message(
+                "ℹ️ Direct public post requires app audit. Falling back to Creator Inbox / Draft mode..."
+            )
             inbox_url = "https://open.tiktokapis.com/v2/post/publish/inbox/video/init/"
             inbox_body = {
                 "source_info": {
                     "source": "FILE_UPLOAD",
                     "video_size": total_size,
                     "chunk_size": actual_chunk_size,
-                    "total_chunk_count": total_chunks
+                    "total_chunk_count": total_chunks,
                 }
             }
             inbox_req = urllib.request.Request(
@@ -315,9 +335,9 @@ def init_video_publish(
                 data=json.dumps(inbox_body).encode("utf-8"),
                 headers={
                     "Authorization": f"Bearer {token}",
-                    "Content-Type": "application/json; charset=UTF-8"
+                    "Content-Type": "application/json; charset=UTF-8",
                 },
-                method="POST"
+                method="POST",
             )
             try:
                 with urllib.request.urlopen(inbox_req, timeout=30) as inbox_resp:
@@ -332,7 +352,9 @@ def init_video_publish(
 
     error_info = data.get("error", {})
     if error_info.get("code") and error_info.get("code") != "ok":
-        raise RuntimeError(f"TikTok init video error: {error_info.get('message')} (code: {error_info.get('code')})")
+        raise RuntimeError(
+            f"TikTok init video error: {error_info.get('message')} (code: {error_info.get('code')})"
+        )
 
     res_data = data.get("data", {})
     publish_id = res_data.get("publish_id")
@@ -343,6 +365,7 @@ def init_video_publish(
 
     return publish_id, upload_url, total_chunks, actual_chunk_size, total_size
 
+
 def upload_video_chunks(video_path, upload_url, actual_chunk_size, total_size):
     """
     Streams video binary bytes to upload_url in chunks with Content-Range header.
@@ -350,7 +373,9 @@ def upload_video_chunks(video_path, upload_url, actual_chunk_size, total_size):
     Content-Range: bytes <start>-<end>/<total>
     Content-Type: video/mp4
     """
-    log_message(f"📤 Uploading video ({total_size / (1024*1024):.2f} MB) in chunks of {actual_chunk_size / (1024*1024):.2f} MB...")
+    log_message(
+        f"📤 Uploading video ({total_size / (1024 * 1024):.2f} MB) in chunks of {actual_chunk_size / (1024 * 1024):.2f} MB..."
+    )
 
     with open(video_path, "rb") as f:
         bytes_sent = 0
@@ -367,15 +392,10 @@ def upload_video_chunks(video_path, upload_url, actual_chunk_size, total_size):
             headers = {
                 "Content-Type": "video/mp4",
                 "Content-Range": f"bytes {start}-{end}/{total_size}",
-                "Content-Length": str(len(chunk_data))
+                "Content-Length": str(len(chunk_data)),
             }
 
-            req = urllib.request.Request(
-                upload_url,
-                data=chunk_data,
-                headers=headers,
-                method="PUT"
-            )
+            req = urllib.request.Request(upload_url, data=chunk_data, headers=headers, method="PUT")
 
             retries = 3
             while retries > 0:
@@ -393,7 +413,9 @@ def upload_video_chunks(video_path, upload_url, actual_chunk_size, total_size):
                     time.sleep(2)
                     if retries == 0:
                         err_body = e.read().decode("utf-8") if hasattr(e, "read") else ""
-                        raise RuntimeError(f"Chunk upload failed at bytes {start}-{end} (HTTP {e.code}): {err_body}")
+                        raise RuntimeError(
+                            f"Chunk upload failed at bytes {start}-{end} (HTTP {e.code}): {err_body}"
+                        )
                 except Exception as e:
                     retries -= 1
                     time.sleep(2)
@@ -403,9 +425,12 @@ def upload_video_chunks(video_path, upload_url, actual_chunk_size, total_size):
             bytes_sent += len(chunk_data)
             chunk_idx += 1
             progress_pct = (bytes_sent / total_size) * 100
-            log_message(f"   ✓ Chunk {chunk_idx}: bytes {start}-{end}/{total_size} uploaded ({progress_pct:.1f}%)")
+            log_message(
+                f"   ✓ Chunk {chunk_idx}: bytes {start}-{end}/{total_size} uploaded ({progress_pct:.1f}%)"
+            )
 
     log_message("✅ All video chunks uploaded successfully.")
+
 
 def poll_publish_status(publish_id, max_attempts=30, interval_seconds=3):
     """
@@ -424,9 +449,9 @@ def poll_publish_status(publish_id, max_attempts=30, interval_seconds=3):
             data=req_data,
             headers={
                 "Authorization": f"Bearer {token}",
-                "Content-Type": "application/json; charset=UTF-8"
+                "Content-Type": "application/json; charset=UTF-8",
             },
-            method="POST"
+            method="POST",
         )
 
         try:
@@ -447,7 +472,9 @@ def poll_publish_status(publish_id, max_attempts=30, interval_seconds=3):
 
         if status in ("SUCCESS", "SEND_TO_USER_INBOX"):
             if status == "SEND_TO_USER_INBOX":
-                log_message(f"🎉 TikTok upload delivered to Creator Inbox! Publish ID: {publish_id}")
+                log_message(
+                    f"🎉 TikTok upload delivered to Creator Inbox! Publish ID: {publish_id}"
+                )
             else:
                 log_message(f"🎉 TikTok publish SUCCESS! Publish ID: {publish_id}")
             return res_data
@@ -455,15 +482,20 @@ def poll_publish_status(publish_id, max_attempts=30, interval_seconds=3):
             fail_reason = res_data.get("fail_reason", "Unknown failure reason")
             raise RuntimeError(f"TikTok video publish FAILED: {fail_reason}")
         elif status in ("PROCESSING_UPLOAD", "PROCESSING_DOWNLOAD", "CHECK_PASS", "UPLOADING"):
-            log_message(f"⏳ Processing TikTok video... (attempt {attempt}/{max_attempts}, status: {status})")
+            log_message(
+                f"⏳ Processing TikTok video... (attempt {attempt}/{max_attempts}, status: {status})"
+            )
         else:
             log_message(f"ℹ️ Status: {status} (attempt {attempt}/{max_attempts})")
 
         time.sleep(interval_seconds)
 
     # If timed out, return last status rather than crashing hard if already processing
-    log_message(f"⚠️ Polling timed out after {max_attempts * interval_seconds}s for publish ID: {publish_id}. Status remains {status}.")
+    log_message(
+        f"⚠️ Polling timed out after {max_attempts * interval_seconds}s for publish ID: {publish_id}. Status remains {status}."
+    )
     return res_data
+
 
 def upload_tiktok_now(
     video_path,
@@ -474,7 +506,7 @@ def upload_tiktok_now(
     disable_comment=False,
     disable_stitch=False,
     poll_status=True,
-    is_aigc=True
+    is_aigc=True,
 ):
     """
     High-level function: initializes, uploads chunks, and optionally polls status.
@@ -489,7 +521,7 @@ def upload_tiktok_now(
         disable_duet=disable_duet,
         disable_comment=disable_comment,
         disable_stitch=disable_stitch,
-        is_aigc=is_aigc
+        is_aigc=is_aigc,
     )
 
     upload_video_chunks(video_path, upload_url, chunk_size, total_size)
@@ -500,7 +532,9 @@ def upload_tiktok_now(
 
     return publish_id, result_data
 
+
 # ── Deduplication & Ledger ───────────────────────────────────────────────────
+
 
 def _load_ledger():
     if os.path.exists(LEDGER_FILE):
@@ -511,10 +545,12 @@ def _load_ledger():
             return {}
     return {}
 
+
 def _save_ledger(ledger):
     os.makedirs(PRIVATE_DIR, exist_ok=True)
     with open(LEDGER_FILE, "w", encoding="utf-8") as f:
         json.dump(ledger, f, indent=2)
+
 
 def is_already_posted(game_id, date_str, target_name=""):
     """
@@ -533,10 +569,14 @@ def is_already_posted(game_id, date_str, target_name=""):
     if target_name and target_name.strip():
         norm_target = target_name.strip().lower()
         for k, v in ledger.items():
-            if v.get("date") == date_str and v.get("target_name", "").strip().lower() == norm_target:
+            if (
+                v.get("date") == date_str
+                and v.get("target_name", "").strip().lower() == norm_target
+            ):
                 return True, v.get("publish_id", "In Local Ledger")
 
     return False, ""
+
 
 def mark_as_posted(game_id, date_str, publish_id, target_name="", post_data=None):
     """Records an uploaded video in private/tiktok_ledger.json."""
@@ -548,11 +588,13 @@ def mark_as_posted(game_id, date_str, publish_id, target_name="", post_data=None
         "publish_id": publish_id,
         "target_name": target_name,
         "posted_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-        "post_data": post_data or {}
+        "post_data": post_data or {},
     }
     _save_ledger(ledger)
 
+
 # ── Caption Helper ────────────────────────────────────────────────────────────
+
 
 def clean_tiktok_caption(caption: str) -> str:
     """
@@ -565,15 +607,16 @@ def clean_tiktok_caption(caption: str) -> str:
     if not caption:
         return ""
     import re
+
     text = caption
     # Remove #reels, #reel, #linkinbio hashtags (case-insensitive)
     text = re.sub(r"(?i)#reels\b", "", text)
     text = re.sub(r"(?i)#reel\b", "", text)
     text = re.sub(r"(?i)#linkinbio\b", "", text)
-    
+
     # Remove "(link in bio!)", "link in bio!", "(link in bio)", "link in bio"
     text = re.sub(r"(?i)\(?\s*link\s+in\s+bio\s*!?\s*\)?", "", text)
-    
+
     # Clean up empty parens and normalize spaces
     text = re.sub(r"\(\s*\)", "", text)
     text = re.sub(r"[ \t]+", " ", text)
@@ -586,13 +629,17 @@ def clean_tiktok_caption(caption: str) -> str:
 
     return text.strip()
 
-def build_tiktok_caption(game_id="top_transfers", target_name="", matchday_context=None, date_str=None):
+
+def build_tiktok_caption(
+    game_id="top_transfers", target_name="", matchday_context=None, date_str=None
+):
     """
     Generates high-converting, viral caption with relevant hashtags for TikTok.
     Excludes #reels and 'link in bio', optimizing for TikTok algorithmic distribution.
     """
     try:
         from scripts.instagram_uploader import build_instagram_caption
+
         raw_cap = build_instagram_caption(game_id, target_name, matchday_context, date_str)
         return clean_tiktok_caption(raw_cap)
     except Exception:
@@ -601,19 +648,40 @@ def build_tiktok_caption(game_id="top_transfers", target_name="", matchday_conte
             f"Daily Football Challenge! Can you guess {target_name or 'the answer'}? ⚽ #football #soccer #trivia #playmaker"
         )
 
+
 # ── CLI Interface ────────────────────────────────────────────────────────────
 
+
 def main():
-    parser = argparse.ArgumentParser(description="Playmaker TikTok Video Uploader & Verification CLI")
-    parser.add_argument("--verify", "--check", dest="verify", action="store_true", help="Verify TikTok connection and access token")
-    parser.add_argument("--refresh-token", action="store_true", help="Manually force refresh TikTok OAuth access token")
+    parser = argparse.ArgumentParser(
+        description="Playmaker TikTok Video Uploader & Verification CLI"
+    )
+    parser.add_argument(
+        "--verify",
+        "--check",
+        dest="verify",
+        action="store_true",
+        help="Verify TikTok connection and access token",
+    )
+    parser.add_argument(
+        "--refresh-token",
+        action="store_true",
+        help="Manually force refresh TikTok OAuth access token",
+    )
     parser.add_argument("--upload", type=str, help="Path to video file to upload to TikTok")
     parser.add_argument("--caption", type=str, help="Caption for the TikTok post")
     parser.add_argument("--title", type=str, help="Title for the post (max 150 chars)")
-    parser.add_argument("--privacy", default="PUBLIC_TO_EVERYONE", choices=["PUBLIC_TO_EVERYONE", "MUTUAL_FOLLOW_FRIENDS", "SELF_ONLY", "FOLLOWER_OF_CREATOR"], help="Privacy level")
+    parser.add_argument(
+        "--privacy",
+        default="PUBLIC_TO_EVERYONE",
+        choices=["PUBLIC_TO_EVERYONE", "MUTUAL_FOLLOW_FRIENDS", "SELF_ONLY", "FOLLOWER_OF_CREATOR"],
+        help="Privacy level",
+    )
     parser.add_argument("--game", default="daily_short", help="Game ID for ledger tracking")
     parser.add_argument("--target", default="", help="Target name for ledger tracking")
-    parser.add_argument("--dry-run", action="store_true", help="Validate credentials and file without uploading")
+    parser.add_argument(
+        "--dry-run", action="store_true", help="Validate credentials and file without uploading"
+    )
     parser.add_argument("--no-poll", action="store_true", help="Do not poll status after upload")
 
     args = parser.parse_args()
@@ -656,7 +724,7 @@ def main():
                 caption=caption,
                 privacy_level=args.privacy,
                 title=args.title,
-                poll_status=not args.no_poll
+                poll_status=not args.no_poll,
             )
             today_str = datetime.date.today().strftime("%Y-%m-%d")
             mark_as_posted(args.game, today_str, publish_id, target_name=args.target, post_data=res)
@@ -667,6 +735,7 @@ def main():
         return
 
     parser.print_help()
+
 
 if __name__ == "__main__":
     main()

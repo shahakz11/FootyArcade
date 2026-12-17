@@ -14,18 +14,70 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 SITE_ORIGIN = "https://playmaker.best"
 
 LEAGUE_HUB_PAIRS = [
-    ("leagues/premier-league/index.html", "es/ligas/premier-league/index.html", "/leagues/premier-league/", "/es/ligas/premier-league/", "premier-league"),
-    ("leagues/la-liga/index.html", "es/ligas/la-liga/index.html", "/leagues/la-liga/", "/es/ligas/la-liga/", "laliga"),
-    ("leagues/champions-league/index.html", "es/ligas/champions-league/index.html", "/leagues/champions-league/", "/es/ligas/champions-league/", "uefa-champions-league"),
-    ("leagues/serie-a/index.html", "es/ligas/serie-a/index.html", "/leagues/serie-a/", "/es/ligas/serie-a/", "serie-a"),
-    ("leagues/bundesliga/index.html", "es/ligas/bundesliga/index.html", "/leagues/bundesliga/", "/es/ligas/bundesliga/", "bundesliga"),
-    ("leagues/ligue-1/index.html", "es/ligas/ligue-1/index.html", "/leagues/ligue-1/", "/es/ligas/ligue-1/", "ligue-1"),
-    ("leagues/world-cup/index.html", "es/ligas/mundial/index.html", "/leagues/world-cup/", "/es/ligas/mundial/", None),
+    (
+        "leagues/premier-league/index.html",
+        "es/ligas/premier-league/index.html",
+        "/leagues/premier-league/",
+        "/es/ligas/premier-league/",
+        "premier-league",
+    ),
+    (
+        "leagues/la-liga/index.html",
+        "es/ligas/la-liga/index.html",
+        "/leagues/la-liga/",
+        "/es/ligas/la-liga/",
+        "laliga",
+    ),
+    (
+        "leagues/champions-league/index.html",
+        "es/ligas/champions-league/index.html",
+        "/leagues/champions-league/",
+        "/es/ligas/champions-league/",
+        "uefa-champions-league",
+    ),
+    (
+        "leagues/serie-a/index.html",
+        "es/ligas/serie-a/index.html",
+        "/leagues/serie-a/",
+        "/es/ligas/serie-a/",
+        "serie-a",
+    ),
+    (
+        "leagues/bundesliga/index.html",
+        "es/ligas/bundesliga/index.html",
+        "/leagues/bundesliga/",
+        "/es/ligas/bundesliga/",
+        "bundesliga",
+    ),
+    (
+        "leagues/ligue-1/index.html",
+        "es/ligas/ligue-1/index.html",
+        "/leagues/ligue-1/",
+        "/es/ligas/ligue-1/",
+        "ligue-1",
+    ),
+    (
+        "leagues/world-cup/index.html",
+        "es/ligas/mundial/index.html",
+        "/leagues/world-cup/",
+        "/es/ligas/mundial/",
+        None,
+    ),
 ]
 
 GUIDE_PAIRS = [
-    ("guides/football-wordle-games/index.html", "es/guias/juegos-wordle-futbol/index.html", "/guides/football-wordle-games/", "/es/guias/juegos-wordle-futbol/"),
-    ("guides/how-to-play/index.html", "es/guias/como-jugar/index.html", "/guides/how-to-play/", "/es/guias/como-jugar/"),
+    (
+        "guides/football-wordle-games/index.html",
+        "es/guias/juegos-wordle-futbol/index.html",
+        "/guides/football-wordle-games/",
+        "/es/guias/juegos-wordle-futbol/",
+    ),
+    (
+        "guides/how-to-play/index.html",
+        "es/guias/como-jugar/index.html",
+        "/guides/how-to-play/",
+        "/es/guias/como-jugar/",
+    ),
 ]
 
 
@@ -57,7 +109,9 @@ def extract_visible_faq_questions(html: str):
 
 class TestContentHubsAndGuides(unittest.TestCase):
     def test_league_hubs_exist_and_have_valid_seo_schema_and_copy(self):
-        linem_up_data = json.loads((REPO_ROOT / "data/daily_linem_up_games.json").read_text(encoding="utf-8"))
+        linem_up_data = json.loads(
+            (REPO_ROOT / "data/daily_linem_up_games.json").read_text(encoding="utf-8")
+        )
         comp_counts = {}
         for item in linem_up_data:
             comp = item.get("competition_name", "")
@@ -66,7 +120,10 @@ class TestContentHubsAndGuides(unittest.TestCase):
         for en_rel, es_rel, en_path, es_path, comp_key in LEAGUE_HUB_PAIRS:
             en_url = f"{SITE_ORIGIN}{en_path}"
             es_url = f"{SITE_ORIGIN}{es_path}"
-            for lang, rel_path, expected_canonical in (("en", en_rel, en_url), ("es", es_rel, es_url)):
+            for lang, rel_path, expected_canonical in (
+                ("en", en_rel, en_url),
+                ("es", es_rel, es_url),
+            ):
                 page_path = REPO_ROOT / rel_path
                 self.assertTrue(page_path.exists(), f"Missing league hub: {rel_path}")
                 html = page_path.read_text(encoding="utf-8")
@@ -87,7 +144,9 @@ class TestContentHubsAndGuides(unittest.TestCase):
                 self.assertIsNotNone(article_match, f"Missing <article> in {rel_path}")
                 article_text = re.sub(r"<[^>]+>", " ", article_match.group(1))
                 word_count = len(re.findall(r"\b\w+\b", article_text))
-                self.assertGreaterEqual(word_count, 600, f"{rel_path} has only {word_count} words in <article>")
+                self.assertGreaterEqual(
+                    word_count, 600, f"{rel_path} has only {word_count} words in <article>"
+                )
 
                 # Freshness grounding
                 self.assertIn("June 2026" if lang == "en" else "junio de 2026", html)
@@ -95,21 +154,69 @@ class TestContentHubsAndGuides(unittest.TestCase):
                 if comp_key is None:
                     # International World Cup hub grounded in nationality transfers & Passport FC
                     expected_nations = (
-                        ("Brazil", "France", "England", "Germany", "Argentina", "Uruguay", "Spain", "Italy")
+                        (
+                            "Brazil",
+                            "France",
+                            "England",
+                            "Germany",
+                            "Argentina",
+                            "Uruguay",
+                            "Spain",
+                            "Italy",
+                        )
                         if lang == "en"
-                        else ("Brasil", "Francia", "Inglaterra", "Alemania", "Argentina", "Uruguay", "España", "Italia")
+                        else (
+                            "Brasil",
+                            "Francia",
+                            "Inglaterra",
+                            "Alemania",
+                            "Argentina",
+                            "Uruguay",
+                            "España",
+                            "Italia",
+                        )
                     )
                     for nation in expected_nations:
-                        self.assertIn(nation, html, f"{rel_path} missing World Cup champion nation {nation}")
+                        self.assertIn(
+                            nation, html, f"{rel_path} missing World Cup champion nation {nation}"
+                        )
                     with open(REPO_ROOT / "games.json", "r", encoding="utf-8") as _fg:
-                        _cycle_by_id = {g["id"]: int(g.get("cycleDays", 180)) for g in json.load(_fg)}
+                        _cycle_by_id = {
+                            g["id"]: int(g.get("cycleDays", 180)) for g in json.load(_fg)
+                        }
                     _nat_rows_fmt = f"{_cycle_by_id['top_transfers'] * 10:,}"
                     _pfc_rows_str = str(_cycle_by_id["passport_fc"] * 4)
-                    for marker in (_nat_rows_fmt, "50", _pfc_rows_str, "Neymar", "Kylian Mbappé", "Jude Bellingham", "Florian Wirtz", "Enzo Fernández", "Darwin Núñez", "Kepa Arrizabalaga", "Mateo Retegui"):
-                        self.assertIn(marker, html, f"{rel_path} missing verified World Cup dataset marker {marker}")
+                    for marker in (
+                        _nat_rows_fmt,
+                        "50",
+                        _pfc_rows_str,
+                        "Neymar",
+                        "Kylian Mbappé",
+                        "Jude Bellingham",
+                        "Florian Wirtz",
+                        "Enzo Fernández",
+                        "Darwin Núñez",
+                        "Kepa Arrizabalaga",
+                        "Mateo Retegui",
+                    ):
+                        self.assertIn(
+                            marker,
+                            html,
+                            f"{rel_path} missing verified World Cup dataset marker {marker}",
+                        )
                     game_prefix = "/es/games/" if lang == "es" else "/games/"
-                    for mode in ("top_transfers.html", "passport_fc.html", "transfer_destination.html", "this_and_that.html", "teammates.html"):
-                        self.assertIn(f"{game_prefix}{mode}", html, f"{rel_path} missing link to {game_prefix}{mode}")
+                    for mode in (
+                        "top_transfers.html",
+                        "passport_fc.html",
+                        "transfer_destination.html",
+                        "this_and_that.html",
+                        "teammates.html",
+                    ):
+                        self.assertIn(
+                            f"{game_prefix}{mode}",
+                            html,
+                            f"{rel_path} missing link to {game_prefix}{mode}",
+                        )
                     self.assertNotIn("PARTIDOS HISTÓRICOS EN ONCE INICIAL", html)
                     self.assertNotIn("MATCHES IN LIN'EM UP", html)
                 else:
@@ -120,17 +227,37 @@ class TestContentHubsAndGuides(unittest.TestCase):
                     # Expected Lin'em Up match count appears when > 0, and section omitted when == 0
                     expected_count = comp_counts.get(comp_key, 0)
                     if expected_count > 0:
-                        self.assertIn(str(expected_count), html, f"{rel_path} missing verified Lin'em Up count {expected_count}")
+                        self.assertIn(
+                            str(expected_count),
+                            html,
+                            f"{rel_path} missing verified Lin'em Up count {expected_count}",
+                        )
                     else:
-                        self.assertNotIn("PARTIDOS HISTÓRICOS EN ONCE INICIAL", html, f"{rel_path} should omit empty Once Inicial section")
-                        self.assertNotIn("MATCHES IN LIN'EM UP", html, f"{rel_path} should omit empty Lin'em Up section")
+                        self.assertNotIn(
+                            "PARTIDOS HISTÓRICOS EN ONCE INICIAL",
+                            html,
+                            f"{rel_path} should omit empty Once Inicial section",
+                        )
+                        self.assertNotIn(
+                            "MATCHES IN LIN'EM UP",
+                            html,
+                            f"{rel_path} should omit empty Lin'em Up section",
+                        )
 
                 # Teammates / Compañeros card, diversity_3 Material Symbol, and Spanish entity purity
                 game_prefix = "/es/games/" if lang == "es" else "/games/"
-                self.assertIn(f"{game_prefix}teammates.html", html, f"{rel_path} missing Teammates/Compañeros card link")
-                self.assertIn("diversity_3", html, f"{rel_path} missing diversity_3 Material Symbol")
+                self.assertIn(
+                    f"{game_prefix}teammates.html",
+                    html,
+                    f"{rel_path} missing Teammates/Compañeros card link",
+                )
+                self.assertIn(
+                    "diversity_3", html, f"{rel_path} missing diversity_3 Material Symbol"
+                )
                 if lang == "es":
-                    self.assertNotIn("Lin'em Up", html, f"{rel_path} must use Once Inicial instead of Lin'em Up")
+                    self.assertNotIn(
+                        "Lin'em Up", html, f"{rel_path} must use Once Inicial instead of Lin'em Up"
+                    )
 
                 # JSON-LD schemas
                 blocks = extract_json_ld_blocks(html)
@@ -153,13 +280,19 @@ class TestContentHubsAndGuides(unittest.TestCase):
                     if lang == "es"
                     else f"{len(item_urls)} INSTANT-PLAY MODES"
                 )
-                self.assertIn(expected_pill, html, f"{rel_path} missing dynamic pill '{expected_pill}'")
+                self.assertIn(
+                    expected_pill, html, f"{rel_path} missing dynamic pill '{expected_pill}'"
+                )
 
                 # FAQ parity
                 faq_block = next(b for b in blocks if b.get("@type") == "FAQPage")
                 schema_questions = [q["name"] for q in faq_block["mainEntity"]]
                 visible_questions = extract_visible_faq_questions(html)
-                self.assertEqual(len(visible_questions), len(schema_questions), f"FAQ count mismatch in {rel_path}")
+                self.assertEqual(
+                    len(visible_questions),
+                    len(schema_questions),
+                    f"FAQ count mismatch in {rel_path}",
+                )
                 self.assertGreaterEqual(len(schema_questions), 4)
 
     def test_guides_exist_have_valid_schema_and_cover_all_active_modes(self):
@@ -170,7 +303,10 @@ class TestContentHubsAndGuides(unittest.TestCase):
         for en_rel, es_rel, en_path, es_path in GUIDE_PAIRS:
             en_url = f"{SITE_ORIGIN}{en_path}"
             es_url = f"{SITE_ORIGIN}{es_path}"
-            for lang, rel_path, expected_canonical in (("en", en_rel, en_url), ("es", es_rel, es_url)):
+            for lang, rel_path, expected_canonical in (
+                ("en", en_rel, en_url),
+                ("es", es_rel, es_url),
+            ):
                 page_path = REPO_ROOT / rel_path
                 self.assertTrue(page_path.exists(), f"Missing guide: {rel_path}")
                 html = page_path.read_text(encoding="utf-8")
@@ -202,7 +338,11 @@ class TestContentHubsAndGuides(unittest.TestCase):
                 faq_block = next(b for b in blocks if b.get("@type") == "FAQPage")
                 schema_questions = [q["name"] for q in faq_block["mainEntity"]]
                 visible_questions = extract_visible_faq_questions(html)
-                self.assertEqual(len(visible_questions), len(schema_questions), f"FAQ count mismatch in {rel_path}")
+                self.assertEqual(
+                    len(visible_questions),
+                    len(schema_questions),
+                    f"FAQ count mismatch in {rel_path}",
+                )
                 self.assertGreaterEqual(len(schema_questions), 4)
 
     def test_i18n_counterpart_url_mapping_for_hubs_and_guides(self):
@@ -364,9 +504,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
             self.assertIn(f"/es/{guide}", llms_txt)
 
     def test_hubs_and_guides_have_localized_footer_legal_links(self):
-        all_pairs = [
-            (en_rel, es_rel) for en_rel, es_rel, *_ in LEAGUE_HUB_PAIRS
-        ] + [
+        all_pairs = [(en_rel, es_rel) for en_rel, es_rel, *_ in LEAGUE_HUB_PAIRS] + [
             (en_rel, es_rel) for en_rel, es_rel, *_ in GUIDE_PAIRS
         ]
         self.assertEqual(len(all_pairs), 9)
@@ -383,7 +521,9 @@ class TestContentHubsAndGuides(unittest.TestCase):
             ):
                 self.assertIn(f'href="{href}"', en_footer, f"{en_rel} footer missing {href}")
                 self.assertIn(label, en_footer, f"{en_rel} footer missing {label}")
-                self.assertTrue((REPO_ROOT / href.lstrip("/")).exists(), f"Missing target file for {href}")
+                self.assertTrue(
+                    (REPO_ROOT / href.lstrip("/")).exists(), f"Missing target file for {href}"
+                )
             self.assertIn('data-action="open-cookie-settings"', en_footer)
 
             es_html = (REPO_ROOT / es_rel).read_text(encoding="utf-8")
@@ -397,10 +537,16 @@ class TestContentHubsAndGuides(unittest.TestCase):
             ):
                 self.assertIn(f'href="{href}"', es_footer, f"{es_rel} footer missing {href}")
                 self.assertIn(label, es_footer, f"{es_rel} footer missing {label}")
-                self.assertTrue((REPO_ROOT / href.lstrip("/")).exists(), f"Missing target file for {href}")
+                self.assertTrue(
+                    (REPO_ROOT / href.lstrip("/")).exists(), f"Missing target file for {href}"
+                )
             self.assertIn('data-action="open-cookie-settings"', es_footer)
             self.assertIn("Preferencias de Cookies", es_footer)
-            self.assertNotIn('hreflang="en"', es_footer, f"{es_rel} footer must not include hreflang='en' on Spanish legal links")
+            self.assertNotIn(
+                'hreflang="en"',
+                es_footer,
+                f"{es_rel} footer must not include hreflang='en' on Spanish legal links",
+            )
             self.assertNotIn('href="/about.html"', es_footer)
             self.assertNotIn('href="/privacy.html"', es_footer)
             self.assertNotIn('href="/terms.html"', es_footer)
@@ -423,7 +569,10 @@ class TestContentHubsAndGuides(unittest.TestCase):
 
         css = (REPO_ROOT / "games/footy-ui.css").read_text(encoding="utf-8")
         self.assertIn(".fa-scroll-region:focus-visible", css)
-        self.assertRegex(css, r"@media\s*\(\s*forced-colors\s*:\s*active\s*\)\s*\{[^}]*\.fa-scroll-region:focus-visible")
+        self.assertRegex(
+            css,
+            r"@media\s*\(\s*forced-colors\s*:\s*active\s*\)\s*\{[^}]*\.fa-scroll-region:focus-visible",
+        )
 
         total_wrappers = 0
         for en_rel, es_rel, *_ in LEAGUE_HUB_PAIRS:
@@ -444,9 +593,17 @@ class TestContentHubsAndGuides(unittest.TestCase):
                 )
 
                 for classes, attrs in parser.overflow_wrappers:
-                    self.assertIn("fa-scroll-region", classes, f"{rel_path} wrapper missing fa-scroll-region class")
-                    self.assertEqual(attrs.get("tabindex"), "0", f"{rel_path} wrapper missing tabindex='0'")
-                    self.assertEqual(attrs.get("role"), "region", f"{rel_path} wrapper missing role='region'")
+                    self.assertIn(
+                        "fa-scroll-region",
+                        classes,
+                        f"{rel_path} wrapper missing fa-scroll-region class",
+                    )
+                    self.assertEqual(
+                        attrs.get("tabindex"), "0", f"{rel_path} wrapper missing tabindex='0'"
+                    )
+                    self.assertEqual(
+                        attrs.get("role"), "region", f"{rel_path} wrapper missing role='region'"
+                    )
                     labelled_by = attrs.get("aria-labelledby")
                     self.assertTrue(labelled_by, f"{rel_path} wrapper missing aria-labelledby")
                     self.assertIn(
@@ -456,7 +613,9 @@ class TestContentHubsAndGuides(unittest.TestCase):
                     )
                     total_wrappers += 1
 
-        self.assertEqual(total_wrappers, 28, f"Expected 28 league hub table wrappers, verified {total_wrappers}")
+        self.assertEqual(
+            total_wrappers, 28, f"Expected 28 league hub table wrappers, verified {total_wrappers}"
+        )
 
     def test_playwright_league_hub_table_keyboard_scroll(self):
         try:
@@ -488,17 +647,23 @@ class TestContentHubsAndGuides(unittest.TestCase):
                             viewport={"width": width, "height": height},
                             service_workers="block",
                         )
-                        ctx.add_init_script("localStorage.setItem('playmaker_cookie_consent', 'granted');")
+                        ctx.add_init_script(
+                            "localStorage.setItem('playmaker_cookie_consent', 'granted');"
+                        )
                         page = ctx.new_page()
                         page.route(
                             "**/*",
-                            lambda req: req.continue_()
-                            if req.request.url.startswith(f"http://127.0.0.1:{port}")
-                            else req.abort(),
+                            lambda req: (
+                                req.continue_()
+                                if req.request.url.startswith(f"http://127.0.0.1:{port}")
+                                else req.abort()
+                            ),
                         )
                         overflow_scrolled = 0
                         for route in all_hub_routes:
-                            page.goto(f"http://127.0.0.1:{port}{route}", wait_until="domcontentloaded")
+                            page.goto(
+                                f"http://127.0.0.1:{port}{route}", wait_until="domcontentloaded"
+                            )
                             region_count = page.locator(".fa-scroll-region").count()
                             self.assertEqual(
                                 region_count,
@@ -557,7 +722,9 @@ class TestContentHubsAndGuides(unittest.TestCase):
                                     )
                                     # Wait for smooth-scroll animation to settle before testing ArrowLeft
                                     page.wait_for_timeout(200)
-                                    after_right = page.evaluate("() => document.activeElement.scrollLeft")
+                                    after_right = page.evaluate(
+                                        "() => document.activeElement.scrollLeft"
+                                    )
                                     self.assertGreater(
                                         after_right,
                                         before_left,
@@ -570,7 +737,9 @@ class TestContentHubsAndGuides(unittest.TestCase):
                                         arg=after_right,
                                         timeout=2000,
                                     )
-                                    after_left = page.evaluate("() => document.activeElement.scrollLeft")
+                                    after_left = page.evaluate(
+                                        "() => document.activeElement.scrollLeft"
+                                    )
                                     self.assertLess(
                                         after_left,
                                         after_right,
@@ -659,22 +828,32 @@ class TestContentHubsAndGuides(unittest.TestCase):
         )
         for rel_path, expected_formats, teammates_label in specs:
             html = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
-            self.assertIn('id="wordle-format-comparison-heading"', html, f"{rel_path} missing comparison heading id")
+            self.assertIn(
+                'id="wordle-format-comparison-heading"',
+                html,
+                f"{rel_path} missing comparison heading id",
+            )
             self.assertIn(
                 'class="overflow-x-auto fa-scroll-region" tabindex="0" role="region" aria-labelledby="wordle-format-comparison-heading"',
                 html,
                 f"{rel_path} comparison table missing accessible .fa-scroll-region wrapper",
             )
             for fmt in expected_formats:
-                self.assertIn(fmt, html, f"{rel_path} missing format row '{fmt}' in comparison table")
-            self.assertIn(teammates_label, html, f"{rel_path} missing 11th mode '{teammates_label}'")
+                self.assertIn(
+                    fmt, html, f"{rel_path} missing format row '{fmt}' in comparison table"
+                )
+            self.assertIn(
+                teammates_label, html, f"{rel_path} missing 11th mode '{teammates_label}'"
+            )
             self.assertIn("11", html, f"{rel_path} must reference 11 active modes")
 
             blocks = extract_json_ld_blocks(html)
             faq_block = next(b for b in blocks if b.get("@type") == "FAQPage")
             schema_questions = [q["name"] for q in faq_block["mainEntity"]]
             visible_questions = extract_visible_faq_questions(html)
-            self.assertEqual(visible_questions, schema_questions, f"1:1 FAQ parity mismatch in {rel_path}")
+            self.assertEqual(
+                visible_questions, schema_questions, f"1:1 FAQ parity mismatch in {rel_path}"
+            )
             self.assertGreaterEqual(len(schema_questions), 6)
 
     def test_no_zero_lives_or_stale_mode_counts_and_guides_index_valid(self):
@@ -706,12 +885,18 @@ class TestContentHubsAndGuides(unittest.TestCase):
             html = page_path.read_text(encoding="utf-8")
             self.assertIn(f'<link rel="canonical" href="{expected_canonical}"', html)
             self.assertIn(f'<link rel="alternate" hreflang="en" href="{SITE_ORIGIN}/guides/"', html)
-            self.assertIn(f'<link rel="alternate" hreflang="es" href="{SITE_ORIGIN}/es/guias/"', html)
-            self.assertIn(f'<link rel="alternate" hreflang="x-default" href="{SITE_ORIGIN}/guides/"', html)
+            self.assertIn(
+                f'<link rel="alternate" hreflang="es" href="{SITE_ORIGIN}/es/guias/"', html
+            )
+            self.assertIn(
+                f'<link rel="alternate" hreflang="x-default" href="{SITE_ORIGIN}/guides/"', html
+            )
             for link in guide_links:
                 self.assertIn(f'href="{link}"', html, f"{rel_path} missing link to {link}")
             for legal_href in legal_links:
-                self.assertIn(f'href="{legal_href}"', html, f"{rel_path} footer missing {legal_href}")
+                self.assertIn(
+                    f'href="{legal_href}"', html, f"{rel_path} footer missing {legal_href}"
+                )
             blocks = extract_json_ld_blocks(html)
             types = {b.get("@type") for b in blocks}
             self.assertTrue(

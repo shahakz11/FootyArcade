@@ -43,8 +43,8 @@ JOB_SPECS = [
             "minutes": [0],
             "mdays": [-1],
             "months": [-1],
-            "wdays": [-1]
-        }
+            "wdays": [-1],
+        },
     },
     {
         "title": "⚽ Playmaker 2: Evening UGC Short & Reel",
@@ -60,8 +60,8 @@ JOB_SPECS = [
             "minutes": [0],
             "mdays": [-1],
             "months": [-1],
-            "wdays": [-1]
-        }
+            "wdays": [-1],
+        },
     },
     {
         "title": "⚽ Playmaker 5: Afternoon Played With Short & Reel",
@@ -77,8 +77,8 @@ JOB_SPECS = [
             "minutes": [0],
             "mdays": [-1],
             "months": [-1],
-            "wdays": [-1]
-        }
+            "wdays": [-1],
+        },
     },
     {
         "title": "⚽ Playmaker 6: Night This & That Short & Reel",
@@ -94,8 +94,8 @@ JOB_SPECS = [
             "minutes": [0],
             "mdays": [-1],
             "months": [-1],
-            "wdays": [-1]
-        }
+            "wdays": [-1],
+        },
     },
     {
         "title": "⚽ Playmaker 7: Early Morning Lin'em Up Head-to-Head Short & Reel",
@@ -111,8 +111,8 @@ JOB_SPECS = [
             "minutes": [0],
             "mdays": [-1],
             "months": [-1],
-            "wdays": [-1]
-        }
+            "wdays": [-1],
+        },
     },
     {
         "title": "⚽ Playmaker 3: Midnight Firebase Deploy",
@@ -128,8 +128,8 @@ JOB_SPECS = [
             "minutes": [0],
             "mdays": [-1],
             "months": [-1],
-            "wdays": [-1]
-        }
+            "wdays": [-1],
+        },
     },
     {
         "title": "⚽ Playmaker 4: Social Media Auto-Reply Bot",
@@ -145,10 +145,11 @@ JOB_SPECS = [
             "minutes": [30],
             "mdays": [-1],
             "months": [-1],
-            "wdays": [-1]
-        }
-    }
+            "wdays": [-1],
+        },
+    },
 ]
+
 
 def print_manual_setup(github_token):
     print("\n" + "=" * 78)
@@ -164,14 +165,17 @@ def print_manual_setup(github_token):
         print(f"    • Description:  {spec['description']}")
         print(f"    • Schedule:     {spec['cron_display']}")
         print(f"    • URL:          {dispatch_url}")
-        print(f"    • Method:       POST")
+        print("    • Method:       POST")
         print(f"    • Request Body: {body_json}")
-        print(f"    • Headers:")
-        print(f"        Authorization: Bearer <GITHUB_CRON_TOKEN> (fine-grained GitHub PAT with Actions: Read & Write)")
-        print(f"        Accept:        application/vnd.github+json")
-        print(f"        Content-Type:  application/json")
-        print(f"        User-Agent:    Playmaker-Cron")
+        print("    • Headers:")
+        print(
+            "        Authorization: Bearer <GITHUB_CRON_TOKEN> (fine-grained GitHub PAT with Actions: Read & Write)"
+        )
+        print("        Accept:        application/vnd.github+json")
+        print("        Content-Type:  application/json")
+        print("        User-Agent:    Playmaker-Cron")
         print("-" * 78)
+
 
 def deploy_via_cronjob_api(api_key, github_token):
     import time
@@ -185,7 +189,7 @@ def deploy_via_cronjob_api(api_key, github_token):
     try:
         req = urllib.request.Request(
             "https://api.cron-job.org/jobs",
-            headers={"Authorization": f"Bearer {api_key}", "User-Agent": "Playmaker-Setup"}
+            headers={"Authorization": f"Bearer {api_key}", "User-Agent": "Playmaker-Setup"},
         )
         with urllib.request.urlopen(req) as resp:
             data = json.loads(resp.read().decode())
@@ -194,12 +198,19 @@ def deploy_via_cronjob_api(api_key, github_token):
                 jid = j.get("jobId")
                 existing_jobs[title] = jid
                 # Check for obsolete H2H carousel jobs or outdated Lin'em Up jobs
-                if "H2H" in title or "Carousel" in title or ("Lin'em" in title and "Early Morning" not in title):
+                if (
+                    "H2H" in title
+                    or "Carousel" in title
+                    or ("Lin'em" in title and "Early Morning" not in title)
+                ):
                     print(f"  🗑️ Removing obsolete job: '{title}' (ID: {jid})...")
                     del_req = urllib.request.Request(
                         f"https://api.cron-job.org/jobs/{jid}",
-                        headers={"Authorization": f"Bearer {api_key}", "User-Agent": "Playmaker-Setup"},
-                        method="DELETE"
+                        headers={
+                            "Authorization": f"Bearer {api_key}",
+                            "User-Agent": "Playmaker-Setup",
+                        },
+                        method="DELETE",
                     )
                     try:
                         urllib.request.urlopen(del_req)
@@ -251,10 +262,10 @@ def deploy_via_cronjob_api(api_key, github_token):
                         "Authorization": f"Bearer {github_token}",
                         "Accept": "application/vnd.github+json",
                         "Content-Type": "application/json",
-                        "User-Agent": "Playmaker-Cron"
+                        "User-Agent": "Playmaker-Cron",
                     },
-                    "body": body_json
-                }
+                    "body": body_json,
+                },
             }
         }
 
@@ -267,9 +278,9 @@ def deploy_via_cronjob_api(api_key, github_token):
                 headers={
                     "Authorization": f"Bearer {api_key}",
                     "Content-Type": "application/json",
-                    "User-Agent": "Playmaker-Setup"
+                    "User-Agent": "Playmaker-Setup",
                 },
-                method="PUT"
+                method="PUT",
             )
             try:
                 with urllib.request.urlopen(req) as resp:
@@ -281,7 +292,9 @@ def deploy_via_cronjob_api(api_key, github_token):
             except urllib.error.HTTPError as e:
                 if e.code == 429:
                     wait_time = (attempt + 1) * 3.5
-                    print(f"  ⏳ Rate limit hit for '{title}'. Pausing for {wait_time:.1f}s before retry...")
+                    print(
+                        f"  ⏳ Rate limit hit for '{title}'. Pausing for {wait_time:.1f}s before retry..."
+                    )
                     time.sleep(wait_time)
                 else:
                     err_msg = e.read().decode()
@@ -292,6 +305,7 @@ def deploy_via_cronjob_api(api_key, github_token):
                 break
 
     print("\n✨ All active Playmaker jobs are synchronized in cron-job.org!")
+
 
 def main():
     parser = argparse.ArgumentParser(
@@ -318,7 +332,9 @@ def main():
             gh_token = ""
 
     if not gh_token:
-        print("❌ Missing GITHUB_CRON_TOKEN. Set GITHUB_CRON_TOKEN in the environment or enter it interactively.")
+        print(
+            "❌ Missing GITHUB_CRON_TOKEN. Set GITHUB_CRON_TOKEN in the environment or enter it interactively."
+        )
         sys.exit(1)
 
     cron_api_key = os.getenv("CRONJOB_API_KEY", "").strip()
@@ -334,8 +350,13 @@ def main():
         deploy_via_cronjob_api(cron_api_key, gh_token)
     else:
         print_manual_setup(gh_token)
-        print("\n💡 Tip: To automatically deploy jobs via API without exposing secrets on the command line, run:")
-        print("    CRONJOB_API_KEY=<key> GITHUB_CRON_TOKEN=<fine-grained-token> python3 scripts/setup_cronjob_org.py\n")
+        print(
+            "\n💡 Tip: To automatically deploy jobs via API without exposing secrets on the command line, run:"
+        )
+        print(
+            "    CRONJOB_API_KEY=<key> GITHUB_CRON_TOKEN=<fine-grained-token> python3 scripts/setup_cronjob_org.py\n"
+        )
+
 
 if __name__ == "__main__":
     main()

@@ -20,7 +20,6 @@ import hashlib
 import argparse
 import datetime
 import tempfile
-import subprocess
 import urllib.request
 from io import BytesIO
 from typing import Optional, Dict, Any, List, Tuple
@@ -51,6 +50,7 @@ from narration_tts import (
 
 try:
     import imageio_ffmpeg
+
     FFMPEG_EXE = imageio_ffmpeg.get_ffmpeg_exe()
 except Exception:
     FFMPEG_EXE = "ffmpeg"
@@ -67,10 +67,10 @@ PORTRAIT_CACHE_DIR = os.path.join(BASE_DIR, "assets", "portraits")
 
 # Difficulty tier colors by round (1-10)
 DIFFICULTY_TIERS = {
-    (1, 3): ("EASY", (67, 160, 71)),       # Vibrant Green #43A047
-    (4, 6): ("MEDIUM", (253, 216, 53)),    # Amber #FDD835
-    (7, 8): ("HARD", (251, 140, 0)),       # Orange #FB8C00
-    (9, 10): ("EXPERT", (229, 57, 53)),    # Crimson #E53935
+    (1, 3): ("EASY", (67, 160, 71)),  # Vibrant Green #43A047
+    (4, 6): ("MEDIUM", (253, 216, 53)),  # Amber #FDD835
+    (7, 8): ("HARD", (251, 140, 0)),  # Orange #FB8C00
+    (9, 10): ("EXPERT", (229, 57, 53)),  # Crimson #E53935
 }
 
 
@@ -87,9 +87,15 @@ def get_font(size: int, bold: bool = True) -> ImageFont.FreeTypeFont:
     font_paths = [
         os.path.join(BASE_DIR, "assets", "fonts", "Arial-Bold.ttf" if bold else "Arial.ttf"),
         "/Library/Fonts/Arial Bold.ttf" if bold else "/Library/Fonts/Arial.ttf",
-        "/System/Library/Fonts/Supplemental/Arial Bold.ttf" if bold else "/System/Library/Fonts/Supplemental/Arial.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+        "/System/Library/Fonts/Supplemental/Arial Bold.ttf"
+        if bold
+        else "/System/Library/Fonts/Supplemental/Arial.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+        if bold
+        else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"
+        if bold
+        else "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
         "/System/Library/Fonts/Helvetica.ttc",
         "/System/Library/Fonts/SFNS.ttf",
     ]
@@ -122,8 +128,18 @@ def draw_text_with_outline_and_shadow(
     x, y = position
     if shadow_offset is None:
         shadow_offset = stroke_width + 4
-    draw.text((x + shadow_offset, y + shadow_offset), text, font=font, fill=shadow_color, anchor=anchor)
-    draw.text((x, y), text, font=font, fill=fill_color, stroke_width=stroke_width, stroke_fill=stroke_color, anchor=anchor)
+    draw.text(
+        (x + shadow_offset, y + shadow_offset), text, font=font, fill=shadow_color, anchor=anchor
+    )
+    draw.text(
+        (x, y),
+        text,
+        font=font,
+        fill=fill_color,
+        stroke_width=stroke_width,
+        stroke_fill=stroke_color,
+        anchor=anchor,
+    )
 
 
 def calculate_adaptive_font_size(
@@ -164,7 +180,9 @@ def format_market_value(value_eur: Any) -> str:
     return f"€{int(round(val))}"
 
 
-def center_crop_and_fill(frame: np.ndarray, target_w: int = WIDTH, target_h: int = HEIGHT) -> np.ndarray:
+def center_crop_and_fill(
+    frame: np.ndarray, target_w: int = WIDTH, target_h: int = HEIGHT
+) -> np.ndarray:
     """Scales and center-crops a video frame to fill target_w x target_h without stretching."""
     fh, fw = frame.shape[:2]
     scale = max(target_w / fw, target_h / fh)
@@ -172,7 +190,7 @@ def center_crop_and_fill(frame: np.ndarray, target_w: int = WIDTH, target_h: int
     resized = cv2.resize(frame, (nw, nh), interpolation=cv2.INTER_LANCZOS4)
     x1 = (nw - target_w) // 2
     y1 = (nh - target_h) // 2
-    return resized[y1:y1 + target_h, x1:x1 + target_w]
+    return resized[y1 : y1 + target_h, x1 : x1 + target_w]
 
 
 def create_fallback_background(width: int = WIDTH, height: int = HEIGHT) -> Image.Image:
@@ -192,19 +210,36 @@ def create_placeholder_portrait(player_name: str = "", size: int = 440) -> Image
 
     # Subtle radial-like concentric rings
     cx, cy = size // 2, size // 2
-    draw.ellipse((16, 16, size - 16, size - 16), fill=(32, 46, 72, 255), outline=(72, 102, 148, 200), width=4)
+    draw.ellipse(
+        (16, 16, size - 16, size - 16), fill=(32, 46, 72, 255), outline=(72, 102, 148, 200), width=4
+    )
 
     # Silhouette head + shoulders
     head_r = int(size * 0.16)
-    draw.ellipse((cx - head_r, cy - int(size * 0.22), cx + head_r, cy - int(size * 0.22) + head_r * 2), fill=(85, 110, 145, 220))
+    draw.ellipse(
+        (cx - head_r, cy - int(size * 0.22), cx + head_r, cy - int(size * 0.22) + head_r * 2),
+        fill=(85, 110, 145, 220),
+    )
     sh_w, sh_h = int(size * 0.56), int(size * 0.34)
-    draw.pieslice((cx - sh_w // 2, cy + int(size * 0.08), cx + sh_w // 2, cy + int(size * 0.08) + sh_h * 2), 180, 360, fill=(85, 110, 145, 220))
+    draw.pieslice(
+        (cx - sh_w // 2, cy + int(size * 0.08), cx + sh_w // 2, cy + int(size * 0.08) + sh_h * 2),
+        180,
+        360,
+        fill=(85, 110, 145, 220),
+    )
 
     # Optional initials badge
     parts = [p for p in str(player_name or "").strip().split() if p]
     initials = "".join(p[0].upper() for p in parts[:2]) if parts else "?"
     font = get_font(int(size * 0.22), bold=True)
-    draw_text_with_outline_and_shadow(draw, (cx, cy + int(size * 0.02)), initials, font=font, fill_color=(255, 255, 255, 235), stroke_width=4)
+    draw_text_with_outline_and_shadow(
+        draw,
+        (cx, cy + int(size * 0.02)),
+        initials,
+        font=font,
+        fill_color=(255, 255, 255, 235),
+        stroke_width=4,
+    )
     return img
 
 
@@ -326,7 +361,11 @@ def load_teammates_puzzle(
             raise ValueError(f"puzzle_num {target_num} must be >= 1")
     elif date_str is not None:
         try:
-            dt = date_str if isinstance(date_str, datetime.date) else datetime.datetime.strptime(date_str, "%Y-%m-%d").date()
+            dt = (
+                date_str
+                if isinstance(date_str, datetime.date)
+                else datetime.datetime.strptime(date_str, "%Y-%m-%d").date()
+            )
         except Exception as e:
             raise ValueError(f"Invalid date format '{date_str}', expected YYYY-MM-DD: {e}")
         target_num = get_puzzle_day_for_date(dt, total_puzzles=total_puzzles)
@@ -352,9 +391,13 @@ def load_teammates_puzzle(
     main_player = {
         "player_id": int(first.get("main_player_id", first.get("player_id", 0)) or 0),
         "name": str(first.get("main_player_name", first.get("main_name", first.get("name", "")))),
-        "nationality": str(first.get("main_player_nationality", first.get("nationality", "")) or ""),
+        "nationality": str(
+            first.get("main_player_nationality", first.get("nationality", "")) or ""
+        ),
         "position": str(first.get("main_player_position", first.get("position", "")) or ""),
-        "peak_value_eur": int(float(first.get("main_player_peak_value_eur", first.get("peak_value_eur", 0)) or 0)),
+        "peak_value_eur": int(
+            float(first.get("main_player_peak_value_eur", first.get("peak_value_eur", 0)) or 0)
+        ),
         "image_url": str(first.get("main_player_image_url", first.get("image_url", "")) or ""),
     }
 
@@ -366,17 +409,27 @@ def load_teammates_puzzle(
                 raw_tm = json.loads(str(first[json_col]))
                 if isinstance(raw_tm, list):
                     for idx_tm, tm in enumerate(raw_tm, start=1):
-                        teammates.append({
-                            "round": int(tm.get("round", idx_tm)),
-                            "player_id": int(tm.get("player_id", 0) or 0),
-                            "name": str(tm.get("name", "")),
-                            "nationality": str(tm.get("nationality", "") or ""),
-                            "position": str(tm.get("position", "") or ""),
-                            "peak_value_eur": int(float(tm.get("peak_value_eur", tm.get("highest_market_value_in_eur", 0)) or 0)),
-                            "image_url": str(tm.get("image_url", "") or ""),
-                            "shared_clubs": _parse_shared_clubs(tm.get("shared_clubs", [])),
-                            "matches_together": int(tm.get("matches_together", 0) or 0),
-                        })
+                        teammates.append(
+                            {
+                                "round": int(tm.get("round", idx_tm)),
+                                "player_id": int(tm.get("player_id", 0) or 0),
+                                "name": str(tm.get("name", "")),
+                                "nationality": str(tm.get("nationality", "") or ""),
+                                "position": str(tm.get("position", "") or ""),
+                                "peak_value_eur": int(
+                                    float(
+                                        tm.get(
+                                            "peak_value_eur",
+                                            tm.get("highest_market_value_in_eur", 0),
+                                        )
+                                        or 0
+                                    )
+                                ),
+                                "image_url": str(tm.get("image_url", "") or ""),
+                                "shared_clubs": _parse_shared_clubs(tm.get("shared_clubs", [])),
+                                "matches_together": int(tm.get("matches_together", 0) or 0),
+                            }
+                        )
                     break
             except Exception:
                 pass
@@ -384,34 +437,42 @@ def load_teammates_puzzle(
     if not teammates and len(rows) > 1:
         # Long format: one row per teammate
         for idx_tm, (_, r) in enumerate(rows.iterrows(), start=1):
-            teammates.append({
-                "round": int(r.get("round", r.get("step_number", idx_tm))),
-                "player_id": int(r.get("teammate_id", r.get("teammate_player_id", 0)) or 0),
-                "name": str(r.get("teammate_name", "")),
-                "nationality": str(r.get("teammate_nationality", "") or ""),
-                "position": str(r.get("teammate_position", "") or ""),
-                "peak_value_eur": int(float(r.get("teammate_peak_value_eur", r.get("peak_value_eur", 0)) or 0)),
-                "image_url": str(r.get("teammate_image_url", r.get("image_url", "")) or ""),
-                "shared_clubs": _parse_shared_clubs(r.get("shared_clubs", [])),
-                "matches_together": int(r.get("matches_together", 0) or 0),
-            })
+            teammates.append(
+                {
+                    "round": int(r.get("round", r.get("step_number", idx_tm))),
+                    "player_id": int(r.get("teammate_id", r.get("teammate_player_id", 0)) or 0),
+                    "name": str(r.get("teammate_name", "")),
+                    "nationality": str(r.get("teammate_nationality", "") or ""),
+                    "position": str(r.get("teammate_position", "") or ""),
+                    "peak_value_eur": int(
+                        float(r.get("teammate_peak_value_eur", r.get("peak_value_eur", 0)) or 0)
+                    ),
+                    "image_url": str(r.get("teammate_image_url", r.get("image_url", "")) or ""),
+                    "shared_clubs": _parse_shared_clubs(r.get("shared_clubs", [])),
+                    "matches_together": int(r.get("matches_together", 0) or 0),
+                }
+            )
 
     if not teammates:
         # Numbered columns fallback (teammate_1_name .. teammate_10_name)
         for i in range(1, 11):
             prefix = f"teammate_{i}_"
             if f"{prefix}name" in first.index and pd.notna(first.get(f"{prefix}name")):
-                teammates.append({
-                    "round": i,
-                    "player_id": int(first.get(f"{prefix}player_id", first.get(f"{prefix}id", 0)) or 0),
-                    "name": str(first.get(f"{prefix}name", "")),
-                    "nationality": str(first.get(f"{prefix}nationality", "") or ""),
-                    "position": str(first.get(f"{prefix}position", "") or ""),
-                    "peak_value_eur": int(float(first.get(f"{prefix}peak_value_eur", 0) or 0)),
-                    "image_url": str(first.get(f"{prefix}image_url", "") or ""),
-                    "shared_clubs": _parse_shared_clubs(first.get(f"{prefix}shared_clubs", [])),
-                    "matches_together": int(first.get(f"{prefix}matches_together", 0) or 0),
-                })
+                teammates.append(
+                    {
+                        "round": i,
+                        "player_id": int(
+                            first.get(f"{prefix}player_id", first.get(f"{prefix}id", 0)) or 0
+                        ),
+                        "name": str(first.get(f"{prefix}name", "")),
+                        "nationality": str(first.get(f"{prefix}nationality", "") or ""),
+                        "position": str(first.get(f"{prefix}position", "") or ""),
+                        "peak_value_eur": int(float(first.get(f"{prefix}peak_value_eur", 0) or 0)),
+                        "image_url": str(first.get(f"{prefix}image_url", "") or ""),
+                        "shared_clubs": _parse_shared_clubs(first.get(f"{prefix}shared_clubs", [])),
+                        "matches_together": int(first.get(f"{prefix}matches_together", 0) or 0),
+                    }
+                )
 
     if not teammates:
         raise ValueError(f"No teammates found in puzzle #{sel_num}")
@@ -440,8 +501,15 @@ def generate_social_copy(puzzle_data: Dict[str, Any], round_num: int = 5) -> Dic
 
     hashtags = [
         f"#teammates_{p_num}",
-        "#football", "#soccer", "#ballknowledge", "#footballquiz",
-        "#premierleague", "#laliga", "#championsleague", "#shorts", "#reels",
+        "#football",
+        "#soccer",
+        "#ballknowledge",
+        "#footballquiz",
+        "#premierleague",
+        "#laliga",
+        "#championsleague",
+        "#shorts",
+        "#reels",
     ]
     caption = (
         f"GUESS THE TEAMMATE #{p_num} ⚽️🤔\n\n"
@@ -449,8 +517,7 @@ def generate_social_copy(puzzle_data: Dict[str, Any], round_num: int = 5) -> Dic
         f"Shared Club(s): {clubs}\n"
         f"Difficulty: Round {round_num}/10\n\n"
         f"Did you get it before the countdown hit 0? 👇 Drop your score below!\n\n"
-        f"🎮 Play all 10 rounds daily on playmaker.best (FootyArcade)!\n\n"
-        + " ".join(hashtags)
+        f"🎮 Play all 10 rounds daily on playmaker.best (FootyArcade)!\n\n" + " ".join(hashtags)
     )
     return {
         "youtube_title": title,
@@ -459,12 +526,16 @@ def generate_social_copy(puzzle_data: Dict[str, Any], round_num: int = 5) -> Dic
     }
 
 
-def _apply_circular_mask(img: Image.Image, border_color: Tuple[int, int, int], border_width: int = 10) -> Image.Image:
+def _apply_circular_mask(
+    img: Image.Image, border_color: Tuple[int, int, int], border_width: int = 10
+) -> Image.Image:
     """Crops portrait into a crisp circle with a glowing colored border."""
     w, h = img.size
     out = Image.new("RGBA", (w + border_width * 2, h + border_width * 2), (0, 0, 0, 0))
     draw = ImageDraw.Draw(out)
-    draw.ellipse((0, 0, w + border_width * 2 - 1, h + border_width * 2 - 1), fill=(*border_color, 255))
+    draw.ellipse(
+        (0, 0, w + border_width * 2 - 1, h + border_width * 2 - 1), fill=(*border_color, 255)
+    )
 
     mask = Image.new("L", (w, h), 0)
     mask_draw = ImageDraw.Draw(mask)
@@ -527,10 +598,22 @@ def render_teammates_frame(
     draw_ol = ImageDraw.Draw(overlay)
 
     # Top Hook Card (always visible)
-    draw_ol.rounded_rectangle((70, 110, WIDTH - 70, 325), radius=28, fill=(14, 22, 38, 215), outline=(255, 213, 79, 220), width=4)
+    draw_ol.rounded_rectangle(
+        (70, 110, WIDTH - 70, 325),
+        radius=28,
+        fill=(14, 22, 38, 215),
+        outline=(255, 213, 79, 220),
+        width=4,
+    )
 
     # Difficulty Pill
-    draw_ol.rounded_rectangle((240, 360, WIDTH - 240, 430), radius=24, fill=(18, 28, 46, 220), outline=(*tier_color, 255), width=3)
+    draw_ol.rounded_rectangle(
+        (240, 360, WIDTH - 240, 430),
+        radius=24,
+        fill=(18, 28, 46, 220),
+        outline=(*tier_color, 255),
+        width=3,
+    )
 
     # Show Teammate Portrait + Hint Card from progress >= 0.15
     show_clue = progress >= 0.15
@@ -539,30 +622,58 @@ def render_teammates_frame(
 
     if show_clue:
         # Shared Clubs Hint Pill
-        draw_ol.rounded_rectangle((80, 960, WIDTH - 80, 1150), radius=26, fill=(16, 24, 42, 220), outline=(64, 196, 255, 200), width=3)
+        draw_ol.rounded_rectangle(
+            (80, 960, WIDTH - 80, 1150),
+            radius=26,
+            fill=(16, 24, 42, 220),
+            outline=(64, 196, 255, 200),
+            width=3,
+        )
 
     if show_countdown:
         # Countdown Banner + Progress Bar
-        draw_ol.rounded_rectangle((140, 1200, WIDTH - 140, 1430), radius=28, fill=(22, 16, 36, 230), outline=(255, 179, 0, 240), width=4)
+        draw_ol.rounded_rectangle(
+            (140, 1200, WIDTH - 140, 1430),
+            radius=28,
+            fill=(22, 16, 36, 230),
+            outline=(255, 179, 0, 240),
+            width=4,
+        )
         cd_frac = (progress - 0.45) / 0.27
         bar_w = int((WIDTH - 360) * max(0.0, min(1.0, 1.0 - cd_frac)))
         draw_ol.rounded_rectangle((180, 1380, WIDTH - 180, 1402), radius=11, fill=(50, 55, 75, 200))
         if bar_w > 12:
-            draw_ol.rounded_rectangle((180, 1380, 180 + bar_w, 1402), radius=11, fill=(255, 179, 0, 255))
+            draw_ol.rounded_rectangle(
+                (180, 1380, 180 + bar_w, 1402), radius=11, fill=(255, 179, 0, 255)
+            )
 
     if show_reveal:
         # Reveal Card (Teammate Name + Peak Value)
-        draw_ol.rounded_rectangle((70, 1190, WIDTH - 70, 1460), radius=30, fill=(12, 34, 24, 235), outline=(0, 230, 118, 255), width=5)
+        draw_ol.rounded_rectangle(
+            (70, 1190, WIDTH - 70, 1460),
+            radius=30,
+            fill=(12, 34, 24, 235),
+            outline=(0, 230, 118, 255),
+            width=5,
+        )
 
     # Bottom CTA Pill (always visible)
-    draw_ol.rounded_rectangle((90, 1580, WIDTH - 90, 1775), radius=26, fill=(12, 18, 32, 220), outline=(64, 196, 255, 180), width=3)
+    draw_ol.rounded_rectangle(
+        (90, 1580, WIDTH - 90, 1775),
+        radius=26,
+        fill=(12, 18, 32, 220),
+        outline=(64, 196, 255, 180),
+        width=3,
+    )
 
     base = Image.alpha_composite(base, overlay)
 
     # Composite circular portrait in center (Y=470..930)
     if show_clue and portrait_img is not None:
         border_col = (0, 230, 118) if show_reveal else tier_color
-        circ_portrait = _apply_circular_mask(portrait_img.resize((420, 420), Image.Resampling.LANCZOS), border_col, border_width=10)
+        circ_portrait = _apply_circular_mask(
+            portrait_img.resize((420, 420), Image.Resampling.LANCZOS), border_col, border_width=10
+        )
         px = (WIDTH - circ_portrait.width) // 2
         py = 475
         base.alpha_composite(circ_portrait, (px, py))
@@ -571,7 +682,8 @@ def render_teammates_frame(
 
     # Header Texts
     draw_text_with_outline_and_shadow(
-        draw, (WIDTH // 2, 175),
+        draw,
+        (WIDTH // 2, 175),
         "GUESS THE TEAMMATE",
         font=get_font(58, bold=True),
         fill_color=(255, 255, 255),
@@ -580,7 +692,8 @@ def render_teammates_frame(
     main_label = f"Played with: {main_name}"
     main_fs = calculate_adaptive_font_size(main_label, max_width=860, base_size=44, min_size=26)
     draw_text_with_outline_and_shadow(
-        draw, (WIDTH // 2, 260),
+        draw,
+        (WIDTH // 2, 260),
         main_label,
         font=get_font(main_fs, bold=True),
         fill_color=(255, 213, 79),
@@ -589,7 +702,8 @@ def render_teammates_frame(
 
     # Difficulty Badge Text
     draw_text_with_outline_and_shadow(
-        draw, (WIDTH // 2, 395),
+        draw,
+        (WIDTH // 2, 395),
         f"ROUND {round_num}/10  •  {tier_label}",
         font=get_font(32, bold=True),
         fill_color=tier_color,
@@ -598,7 +712,8 @@ def render_teammates_frame(
 
     if not show_clue:
         draw_text_with_outline_and_shadow(
-            draw, (WIDTH // 2, 760),
+            draw,
+            (WIDTH // 2, 760),
             "WHO IS THIS BALLER?",
             font=get_font(62, bold=True),
             fill_color=(255, 255, 255),
@@ -607,15 +722,19 @@ def render_teammates_frame(
     else:
         # Shared Clubs Hint
         draw_text_with_outline_and_shadow(
-            draw, (WIDTH // 2, 1010),
+            draw,
+            (WIDTH // 2, 1010),
             "SHARED CLUB(S)",
             font=get_font(30, bold=True),
             fill_color=(64, 196, 255),
             stroke_width=4,
         )
-        clubs_fs = calculate_adaptive_font_size(clubs_text, max_width=840, base_size=42, min_size=24)
+        clubs_fs = calculate_adaptive_font_size(
+            clubs_text, max_width=840, base_size=42, min_size=24
+        )
         draw_text_with_outline_and_shadow(
-            draw, (WIDTH // 2, 1085),
+            draw,
+            (WIDTH // 2, 1085),
             clubs_text,
             font=get_font(clubs_fs, bold=True),
             fill_color=(255, 255, 255),
@@ -626,14 +745,16 @@ def render_teammates_frame(
         cd_frac = (progress - 0.45) / 0.27
         cd_num = 3 - min(2, int(cd_frac * 3))
         draw_text_with_outline_and_shadow(
-            draw, (WIDTH // 2, 1255),
+            draw,
+            (WIDTH // 2, 1255),
             "LOCK IN YOUR GUESS!",
             font=get_font(34, bold=True),
             fill_color=(255, 213, 79),
             stroke_width=4,
         )
         draw_text_with_outline_and_shadow(
-            draw, (WIDTH // 2, 1325),
+            draw,
+            (WIDTH // 2, 1325),
             str(cd_num),
             font=get_font(84, bold=True),
             fill_color=(255, 255, 255),
@@ -643,14 +764,16 @@ def render_teammates_frame(
     if show_reveal:
         name_fs = calculate_adaptive_font_size(tm_name, max_width=860, base_size=60, min_size=30)
         draw_text_with_outline_and_shadow(
-            draw, (WIDTH // 2, 1280),
+            draw,
+            (WIDTH // 2, 1280),
             tm_name,
             font=get_font(name_fs, bold=True),
             fill_color=(0, 240, 120),
             stroke_width=6,
         )
         draw_text_with_outline_and_shadow(
-            draw, (WIDTH // 2, 1385),
+            draw,
+            (WIDTH // 2, 1385),
             f"Peak Market Value: {peak_val_str}",
             font=get_font(40, bold=True),
             fill_color=(255, 213, 79),
@@ -659,14 +782,16 @@ def render_teammates_frame(
 
     # Bottom CTA
     draw_text_with_outline_and_shadow(
-        draw, (WIDTH // 2, 1645),
+        draw,
+        (WIDTH // 2, 1645),
         "PLAY ALL 10 ROUNDS DAILY",
         font=get_font(38, bold=True),
         fill_color=(255, 255, 255),
         stroke_width=4,
     )
     draw_text_with_outline_and_shadow(
-        draw, (WIDTH // 2, 1715),
+        draw,
+        (WIDTH // 2, 1715),
         "PLAYMAKER.BEST  •  FOOTYARCADE",
         font=get_font(34, bold=True),
         fill_color=(64, 196, 255),
@@ -791,7 +916,9 @@ def render_teammates_video(
         voice_wav = None
         if not no_tts:
             try:
-                voice_wav = asyncio.run(_synthesize_teammates_voice(puzzle_data, round_num, duration, temp_dir))
+                voice_wav = asyncio.run(
+                    _synthesize_teammates_voice(puzzle_data, round_num, duration, temp_dir)
+                )
             except Exception as e:
                 print(f"⚠️ TTS unavailable, falling back to SFX only: {e}")
                 voice_wav = None
@@ -822,14 +949,24 @@ def main():
     parser = argparse.ArgumentParser(description="Render 'Teammates' 9:16 Vertical Video Short")
     parser.add_argument("--puzzle-num", type=int, default=None, help="1-indexed puzzle number")
     parser.add_argument("--date", type=str, default=None, help="Target date YYYY-MM-DD")
-    parser.add_argument("--round", type=int, default=5, help="Teammate round to feature (1-10, default 5)")
+    parser.add_argument(
+        "--round", type=int, default=5, help="Teammate round to feature (1-10, default 5)"
+    )
     parser.add_argument("--output", type=str, default=None, help="Output MP4 file path")
     parser.add_argument("--bg", type=str, default=None, help="Optional custom B-roll clip path")
-    parser.add_argument("--duration", type=float, default=DURATION_SEC, help="Video duration in seconds")
+    parser.add_argument(
+        "--duration", type=float, default=DURATION_SEC, help="Video duration in seconds"
+    )
     parser.add_argument("--fps", type=int, default=FPS, help="Frames per second (default 30)")
-    parser.add_argument("--no-tts", action="store_true", help="Disable edge-tts narration (fast / offline mode)")
-    parser.add_argument("--fast", action="store_true", help="Fast test mode (2.0s duration, no TTS, no B-roll)")
-    parser.add_argument("--preview", action="store_true", help="Render single preview JPEG instead of MP4")
+    parser.add_argument(
+        "--no-tts", action="store_true", help="Disable edge-tts narration (fast / offline mode)"
+    )
+    parser.add_argument(
+        "--fast", action="store_true", help="Fast test mode (2.0s duration, no TTS, no B-roll)"
+    )
+    parser.add_argument(
+        "--preview", action="store_true", help="Render single preview JPEG instead of MP4"
+    )
     args = parser.parse_args()
 
     puzzle = load_teammates_puzzle(puzzle_num=args.puzzle_num, date_str=args.date)
@@ -841,8 +978,12 @@ def main():
         out_img = args.output or f"preview_teammates_{puzzle['puzzle_num']}.jpg"
         teammates = puzzle.get("teammates", [])
         tm = teammates[max(0, min(len(teammates) - 1, args.round - 1))]
-        portrait = download_or_cache_portrait(tm.get("image_url", ""), player_id=tm.get("player_id"), player_name=tm.get("name", ""))
-        frame = render_teammates_frame(None, puzzle, portrait, round_num=args.round, frame_idx=240, total_frames=315)
+        portrait = download_or_cache_portrait(
+            tm.get("image_url", ""), player_id=tm.get("player_id"), player_name=tm.get("name", "")
+        )
+        frame = render_teammates_frame(
+            None, puzzle, portrait, round_num=args.round, frame_idx=240, total_frames=315
+        )
         frame.convert("RGB").save(out_img, quality=95)
         print(f"📸 Preview saved to {out_img}")
         return
@@ -851,7 +992,9 @@ def main():
     if not output_path:
         out_dir = os.path.join(BASE_DIR, "output")
         os.makedirs(out_dir, exist_ok=True)
-        output_path = os.path.join(out_dir, f"teammates_puzzle_{puzzle['puzzle_num']}_r{args.round}.mp4")
+        output_path = os.path.join(
+            out_dir, f"teammates_puzzle_{puzzle['puzzle_num']}_r{args.round}.mp4"
+        )
 
     dur = 2.0 if args.fast else args.duration
     no_tts = True if args.fast else args.no_tts

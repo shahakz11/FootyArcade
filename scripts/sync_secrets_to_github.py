@@ -14,6 +14,7 @@ import urllib.error
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PRIVATE_DIR = os.path.join(BASE_DIR, "private")
 
+
 def get_git_credentials():
     token = os.getenv("GITHUB_TOKEN") or os.getenv("GH_TOKEN")
     if token:
@@ -21,18 +22,19 @@ def get_git_credentials():
 
     try:
         res = subprocess.run(
-            ['git', 'credential', 'fill'],
-            input=b'protocol=https\nhost=github.com\n',
+            ["git", "credential", "fill"],
+            input=b"protocol=https\nhost=github.com\n",
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
-            timeout=5
+            timeout=5,
         )
         for line in res.stdout.decode().splitlines():
-            if line.startswith('password='):
-                return line.split('=', 1)[1]
+            if line.startswith("password="):
+                return line.split("=", 1)[1]
     except Exception:
         pass
     return None
+
 
 def sync_secrets(owner="shahakz11", repo="FootyArcade"):
     try:
@@ -54,8 +56,8 @@ def sync_secrets(owner="shahakz11", repo="FootyArcade"):
             headers={
                 "User-Agent": "Mozilla/5.0",
                 "Authorization": f"Bearer {token}",
-                "Accept": "application/vnd.github+json"
-            }
+                "Accept": "application/vnd.github+json",
+            },
         )
         with urllib.request.urlopen(req) as resp:
             pk_info = json.loads(resp.read().decode())
@@ -70,21 +72,18 @@ def sync_secrets(owner="shahakz11", repo="FootyArcade"):
     def set_github_secret(secret_name, secret_value):
         encrypted = sealed_box.encrypt(secret_value.encode("utf-8"))
         encrypted_b64 = base64.b64encode(encrypted).decode("utf-8")
-        
-        payload = {
-            "encrypted_value": encrypted_b64,
-            "key_id": key_id
-        }
-        
+
+        payload = {"encrypted_value": encrypted_b64, "key_id": key_id}
+
         put_req = urllib.request.Request(
             f"https://api.github.com/repos/{owner}/{repo}/actions/secrets/{secret_name}",
             data=json.dumps(payload).encode("utf-8"),
             headers={
                 "User-Agent": "Mozilla/5.0",
                 "Authorization": f"Bearer {token}",
-                "Accept": "application/vnd.github+json"
+                "Accept": "application/vnd.github+json",
             },
-            method="PUT"
+            method="PUT",
         )
         with urllib.request.urlopen(put_req) as resp:
             if resp.status in (201, 204):
@@ -95,7 +94,7 @@ def sync_secrets(owner="shahakz11", repo="FootyArcade"):
                 return False
 
     print("🔄 Syncing local credentials to GitHub Actions secrets...")
-    
+
     # Sync YOUTUBE_TOKEN_JSON
     json_path = os.path.join(PRIVATE_DIR, "youtube_token.json")
     if os.path.exists(json_path):
@@ -122,6 +121,7 @@ def sync_secrets(owner="shahakz11", repo="FootyArcade"):
 
     print("✨ Sync completed successfully!")
     return True
+
 
 if __name__ == "__main__":
     sync_secrets()

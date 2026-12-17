@@ -20,6 +20,7 @@ POSSIBLE_KEY_PATHS = [
     os.path.join(os.path.dirname(os.path.dirname(__file__)), "private", "service_account.json"),
 ]
 
+
 def find_credentials():
     for p in POSSIBLE_KEY_PATHS:
         if os.path.exists(p):
@@ -32,6 +33,7 @@ def find_credentials():
             except Exception:
                 continue
     return None, None
+
 
 def run_gsc_audit():
     key_path, key_data = find_credentials()
@@ -57,7 +59,9 @@ def run_gsc_audit():
         site_entries = sites_res.get("siteEntry", [])
         if not site_entries:
             print("WARNING: The service account has no sites in Google Search Console.")
-            print(f"Make sure you added '{key_data.get('client_email')}' in Search Console Settings -> Users and permissions.")
+            print(
+                f"Make sure you added '{key_data.get('client_email')}' in Search Console Settings -> Users and permissions."
+            )
             return
 
         print(f"Found {len(site_entries)} site(s) in GSC:")
@@ -67,9 +71,9 @@ def run_gsc_audit():
         # Audit each site
         for s in site_entries:
             site_url = s.get("siteUrl")
-            print(f"\n=======================================================")
+            print("\n=======================================================")
             print(f"Auditing Property: {site_url}")
-            print(f"=======================================================")
+            print("=======================================================")
 
             # 1. Sitemaps
             print("\n--- Sitemaps Status ---")
@@ -84,7 +88,9 @@ def run_gsc_audit():
                     print(f"  Status: {sm.get('isPending') and 'Pending' or 'Processed'}")
                     print(f"  Errors: {sm.get('errors', 0)}, Warnings: {sm.get('warnings', 0)}")
                     for contents in sm.get("contents", []):
-                        print(f"    Type: {contents.get('type')}, Submitted: {contents.get('submitted')}, Indexed: {contents.get('indexed')}")
+                        print(
+                            f"    Type: {contents.get('type')}, Submitted: {contents.get('submitted')}, Indexed: {contents.get('indexed')}"
+                        )
             except Exception as e:
                 print(f"  Error fetching sitemaps: {e}")
 
@@ -95,7 +101,7 @@ def run_gsc_audit():
                     "startDate": "2026-09-28",
                     "endDate": "2026-10-25",
                     "dimensions": ["date"],
-                    "rowLimit": 30
+                    "rowLimit": 30,
                 }
                 res = service.searchanalytics().query(siteUrl=site_url, body=request).execute()
                 rows = res.get("rows", [])
@@ -111,30 +117,35 @@ def run_gsc_audit():
                     "startDate": "2026-09-28",
                     "endDate": "2026-10-25",
                     "dimensions": ["query"],
-                    "rowLimit": 10
+                    "rowLimit": 10,
                 }
                 q_res = service.searchanalytics().query(siteUrl=site_url, body=q_req).execute()
                 print("\n  Top 10 Queries:")
                 for r in q_res.get("rows", []):
-                    print(f"   - {r['keys'][0]}: {r.get('clicks', 0)} clicks, {r.get('impressions', 0)} imp, pos {r.get('position', 0):.1f}")
+                    print(
+                        f"   - {r['keys'][0]}: {r.get('clicks', 0)} clicks, {r.get('impressions', 0)} imp, pos {r.get('position', 0):.1f}"
+                    )
 
                 # Top Pages
                 p_req = {
                     "startDate": "2026-09-28",
                     "endDate": "2026-10-25",
                     "dimensions": ["page"],
-                    "rowLimit": 10
+                    "rowLimit": 10,
                 }
                 p_res = service.searchanalytics().query(siteUrl=site_url, body=p_req).execute()
                 print("\n  Top 10 Pages:")
                 for r in p_res.get("rows", []):
-                    print(f"   - {r['keys'][0]}: {r.get('clicks', 0)} clicks, {r.get('impressions', 0)} imp")
+                    print(
+                        f"   - {r['keys'][0]}: {r.get('clicks', 0)} clicks, {r.get('impressions', 0)} imp"
+                    )
 
             except Exception as e:
                 print(f"  Error querying search analytics: {e}")
 
     except Exception as e:
         print(f"GSC API Error: {e}")
+
 
 if __name__ == "__main__":
     run_gsc_audit()
