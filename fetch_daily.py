@@ -2104,7 +2104,16 @@ def load_top_scorers(puzzle_num):
             if int(r.get("game_day", 1)) == puzzle_num:
                 if not game_data["name"]:
                     game_data["name"] = r.get("selected_target", "")
+                raw_pid = (r.get("player_id") or "").strip()
+                if raw_pid:
+                    try:
+                        player_id = int(float(raw_pid))
+                    except (ValueError, TypeError):
+                        player_id = raw_pid
+                else:
+                    player_id = None
                 game_data["scorers"].append({
+                    "player_id":    player_id,
                     "player_name":  r.get("player_name", ""),
                     "club_name":    r.get("club_name", ""),
                     "goals":        int(float(r.get("goals", "0"))),
