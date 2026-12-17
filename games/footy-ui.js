@@ -2645,6 +2645,16 @@
     function FootyModal(cfg) {
         const modal = document.getElementById(cfg.modalId || 'result-modal');
         let hasTrackedGameEnd = false;
+        let stopDailyCountdown = null;
+
+        function clearDailyCountdown() {
+            if (typeof stopDailyCountdown === 'function') {
+                try {
+                    stopDailyCountdown();
+                } catch (_) {}
+                stopDailyCountdown = null;
+            }
+        }
 
         function isElementVisible(el) {
             if (!el) return false;
@@ -2759,6 +2769,7 @@
         };
 
         this.hide = () => {
+            clearDailyCountdown();
             modal?.classList.add('hidden');
             if (modal) {
                 FootyDialog.close(modal);
@@ -3052,6 +3063,132 @@
                     share(opts);
                 };
             }
+
+            // Daily Progress Bar + Primary Next-Game CTA (injected cleanly without template edits)
+            try {
+                clearDailyCountdown();
+                if (modal && modalCard && typeof document.createElement === 'function') {
+                    const activeGameId = opts.gameId || getActiveGameMetadata().gameId || '';
+                    const isEs = isSpanishLocale();
+                    const lang = isEs ? 'es' : 'en';
+                    const t = (k, paramsOrFallback, fb) => {
+                        if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function') {
+                            const hasParams = paramsOrFallback && typeof paramsOrFallback === 'object';
+                            const res = hasParams
+                                ? FootyI18n.t(k, paramsOrFallback, lang)
+                                : FootyI18n.t(k, {}, lang);
+                            if (res && res !== k) return res;
+                        }
+                        return typeof paramsOrFallback === 'string' ? paramsOrFallback : (fb || k);
+                    };
+
+                    const snapshot = FootyDailyProgress.getSnapshot({
+                        excludeGameId: activeGameId,
+                        context: 'game',
+                        lang
+                    });
+
+                    const actionGroup = (shareBtn && shareBtn.parentElement) ||
+                        (typeof modal.querySelector === 'function' ? modal.querySelector('.flex.gap-3.pt-1') : null);
+                    if (actionGroup && actionGroup.classList && typeof actionGroup.classList.add === 'function') {
+                        actionGroup.classList.add('fa-modal-secondary-actions');
+                    }
+
+                    // 1) Compact Daily Progress Bar
+                    let progressEl = document.getElementById('fa-modal-daily-progress');
+                    if (!progressEl) {
+                        progressEl = document.createElement('div');
+                        progressEl.id = 'fa-modal-daily-progress';
+                        progressEl.className = 'fa-modal-daily-progress';
+                        if (typeof modalCard.insertBefore === 'function') {
+                            if (emojiPreviewEl && emojiPreviewEl.parentElement === modalCard) {
+                                modalCard.insertBefore(progressEl, emojiPreviewEl);
+                            } else if (actionGroup && actionGroup.parentElement === modalCard) {
+                                modalCard.insertBefore(progressEl, actionGroup);
+                            } else if (typeof modalCard.appendChild === 'function') {
+                                modalCard.appendChild(progressEl);
+                            }
+                        }
+                    }
+
+                    const playedLabel = snapshot.allCompleted
+                        ? t('daily_progress_completed', { completed: snapshot.completed, total: snapshot.total }, `${snapshot.completed} / ${snapshot.total} COMPLETED`)
+                        : t('daily_progress_played', { completed: snapshot.completed, total: snapshot.total }, `${snapshot.completed} / ${snapshot.total} PLAYED TODAY`);
+                    const resetLabel = t('daily_reset_in', isEs ? 'REINICIO EN' : 'NEXT RESET IN');
+                    const initialCountdown = FootyDailyProgress.formatUtcCountdown();
+
+                    progressEl.innerHTML = `
+                        <div class="fa-modal-daily-progress-header">
+                            <span class="fa-modal-daily-progress-count">${playedLabel}</span>
+                            <span class="fa-modal-daily-progress-reset">${resetLabel} <span id="fa-modal-reset-timer" class="fa-modal-reset-timer">${initialCountdown}</span></span>
+                        </div>
+                        <div class="fa-modal-daily-progress-track">
+                            <div class="fa-modal-daily-progress-fill" role="progressbar" aria-label="${playedLabel}" aria-valuemin="0" aria-valuemax="${snapshot.total}" aria-valuenow="${snapshot.completed}" style="width: ${snapshot.percent}%;"></div>
+                        </div>
+                    `;
+
+                    const timerEl = (typeof progressEl.querySelector === 'function' ? progressEl.querySelector('#fa-modal-reset-timer') : null) ||
+                        document.getElementById('fa-modal-reset-timer');
+                    if (timerEl) {
+                        stopDailyCountdown = FootyDailyProgress.startUtcCountdown((formatted) => {
+                            timerEl.textContent = formatted;
+                        });
+                    }
+
+                    // 2) Primary Next-Game CTA (or All-Completed hub link)
+                    let ctaWrap = document.getElementById('fa-modal-next-game-wrap');
+                    if (!ctaWrap) {
+                        ctaWrap = document.createElement('div');
+                        ctaWrap.id = 'fa-modal-next-game-wrap';
+                        ctaWrap.className = 'fa-modal-next-cta-wrap';
+                        if (typeof modalCard.insertBefore === 'function' && actionGroup && actionGroup.parentElement === modalCard) {
+                            modalCard.insertBefore(ctaWrap, actionGroup);
+                        } else if (typeof modalCard.appendChild === 'function') {
+                            modalCard.appendChild(ctaWrap);
+                        }
+                    }
+
+                    if (!snapshot.allCompleted && snapshot.nextGame) {
+                        const nextGame = snapshot.nextGame;
+                        const playNextText = t('play_next_game', { game: nextGame.title }, `${isEs ? 'SIGUIENTE' : 'PLAY NEXT'}: ${nextGame.title}`);
+                        const leftText = snapshot.remaining === 1
+                            ? t('daily_left_one', isEs ? '1 RESTANTE' : '1 LEFT')
+                            : t('daily_left_count', { count: snapshot.remaining }, isEs ? `${snapshot.remaining} RESTANTES` : `${snapshot.remaining} LEFT`);
+
+                        ctaWrap.innerHTML = `
+                            <a id="fa-modal-next-game-cta" href="${nextGame.url}" class="fa-modal-next-cta" data-game-id="${nextGame.id}">
+                                <span class="fa-modal-next-cta-title">${playNextText}</span>
+                                <span class="fa-modal-next-cta-pill">
+                                    <span>${leftText}</span>
+                                    <span class="material-symbols-outlined fa-modal-next-cta-arrow" aria-hidden="true">arrow_forward</span>
+                                </span>
+                            </a>
+                        `;
+
+                        const nextCtaEl = (typeof ctaWrap.querySelector === 'function' ? ctaWrap.querySelector('#fa-modal-next-game-cta') : null) ||
+                            document.getElementById('fa-modal-next-game-cta');
+                        if (nextCtaEl && typeof nextCtaEl.addEventListener === 'function') {
+                            nextCtaEl.addEventListener('click', () => {
+                                trackEvent('next_game_cta_click', {
+                                    from_game: activeGameId || 'unknown',
+                                    to_game: nextGame.id,
+                                    daily_completed: snapshot.completed,
+                                    locale: snapshot.locale
+                                });
+                            });
+                        }
+                    } else {
+                        const hubUrl = FootyDailyProgress.resolveHubUrl({ context: 'game', lang });
+                        const allDoneText = t('daily_all_done_cta', isEs ? 'TODO COMPLETADO — IR AL INICIO' : 'ALL DONE — BACK TO HUB');
+                        ctaWrap.innerHTML = `
+                            <a id="fa-modal-all-done-cta" href="${hubUrl}" class="fa-modal-all-done-cta">
+                                <span class="material-symbols-outlined" style="font-size:16px" aria-hidden="true">home</span>
+                                <span>${allDoneText}</span>
+                            </a>
+                        `;
+                    }
+                }
+            } catch (_) {}
 
             // Back-in-time links
             if (cfg.backInTimeContainerId && opts.backInTimeLinks?.length) {
@@ -5636,6 +5773,7 @@
         if (params.consent_status !== undefined) payload.consent_status = params.consent_status;
         if (params.from_game !== undefined) payload.from_game = params.from_game;
         if (params.to_game !== undefined) payload.to_game = params.to_game;
+        if (params.daily_completed !== undefined) payload.daily_completed = params.daily_completed;
         if (params.target_status !== undefined) payload.target_status = params.target_status;
         if (params.sort_rank !== undefined) payload.sort_rank = params.sort_rank;
         if (params.card_status !== undefined) payload.card_status = params.card_status;
@@ -5667,6 +5805,7 @@
                 if (payload.consent_status !== undefined) gtagParams.consent_status = payload.consent_status;
                 if (payload.from_game !== undefined) gtagParams.from_game = payload.from_game;
                 if (payload.to_game !== undefined) gtagParams.to_game = payload.to_game;
+                if (payload.daily_completed !== undefined) gtagParams.daily_completed = payload.daily_completed;
                 if (payload.target_status !== undefined) gtagParams.target_status = payload.target_status;
                 if (payload.sort_rank !== undefined) gtagParams.sort_rank = payload.sort_rank;
                 if (payload.card_status !== undefined) gtagParams.card_status = payload.card_status;
@@ -6626,6 +6765,208 @@
         return pNum >= 1 && pNum <= 30;
     }
 
+    // ────────────────────────────────────────────────────────
+    // Shared Daily Progress & UTC Midnight Countdown Helper
+    // ────────────────────────────────────────────────────────
+    const FootyDailyProgress = (() => {
+        const COMPLETED_STATUSES = new Set(['won', 'partial', 'loss']);
+        const NEXT_PRIORITY = {
+            unplayed: 1,
+            in_progress: 2
+        };
+
+        function getMsUntilUtcMidnight(nowInput) {
+            const now = nowInput instanceof Date
+                ? nowInput
+                : (typeof nowInput === 'number' ? new Date(nowInput) : new Date());
+            const nextMidnightUtc = Date.UTC(
+                now.getUTCFullYear(),
+                now.getUTCMonth(),
+                now.getUTCDate() + 1,
+                0, 0, 0, 0
+            );
+            return Math.max(0, nextMidnightUtc - now.getTime());
+        }
+
+        function formatUtcCountdown(nowInput) {
+            const totalSeconds = Math.max(0, Math.floor(getMsUntilUtcMidnight(nowInput) / 1000));
+            const hours = Math.floor(totalSeconds / 3600);
+            const minutes = Math.floor((totalSeconds % 3600) / 60);
+            const seconds = totalSeconds % 60;
+            const pad = (n) => String(n).padStart(2, '0');
+            return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
+        }
+
+        function startUtcCountdown(onTick, intervalMs = 1000) {
+            if (typeof onTick === 'function') {
+                onTick(formatUtcCountdown());
+            }
+            if (typeof setInterval !== 'function') {
+                return () => {};
+            }
+            const timerId = setInterval(() => {
+                if (typeof onTick === 'function') {
+                    onTick(formatUtcCountdown());
+                }
+            }, intervalMs);
+            if (timerId && typeof timerId.unref === 'function') {
+                timerId.unref();
+            }
+            let stopped = false;
+            return () => {
+                if (stopped) return;
+                stopped = true;
+                if (typeof clearInterval === 'function') {
+                    clearInterval(timerId);
+                }
+            };
+        }
+
+        function resolveLocale(opts = {}) {
+            if (opts.lang === 'es' || opts.locale === 'es') return 'es';
+            if (opts.lang === 'en' || opts.locale === 'en') return 'en';
+            const isI18nEs = typeof FootyI18n !== 'undefined' && typeof FootyI18n.getLang === 'function' && FootyI18n.getLang() === 'es';
+            const isPathEs = typeof window !== 'undefined' && window.location && typeof window.location.pathname === 'string' &&
+                (window.location.pathname === '/es' || window.location.pathname.startsWith('/es/') || window.location.pathname.includes('/es/'));
+            return (isI18nEs || isPathEs) ? 'es' : 'en';
+        }
+
+        function inferContext(opts = {}) {
+            if (opts.context === 'hub' || opts.context === 'game') return opts.context;
+            const pathname = (typeof window !== 'undefined' && window.location && typeof window.location.pathname === 'string')
+                ? window.location.pathname
+                : '';
+            if (pathname.includes('/games/')) return 'game';
+            if (pathname === '/' || pathname === '/index.html' || pathname === '/es' || pathname === '/es/' || pathname === '/es/index.html') {
+                return 'hub';
+            }
+            return 'root';
+        }
+
+        function extractGameFile(gameOrFile) {
+            if (!gameOrFile) return '';
+            if (typeof gameOrFile === 'string') {
+                return gameOrFile.replace(/^.*\//, '');
+            }
+            if (gameOrFile.file) return String(gameOrFile.file).replace(/^.*\//, '');
+            if (gameOrFile.link) return String(gameOrFile.link).replace(/^.*\//, '');
+            if (gameOrFile.id) return `${gameOrFile.id}.html`;
+            return '';
+        }
+
+        function resolveGameUrl(gameOrFile, opts = {}) {
+            const file = extractGameFile(gameOrFile);
+            if (!file) return '#';
+            const lang = resolveLocale(opts);
+            const context = inferContext(opts);
+            if (context === 'game') {
+                return file;
+            }
+            if (context === 'hub') {
+                return `games/${file}`;
+            }
+            return lang === 'es' ? `/es/games/${file}` : `../games/${file}`;
+        }
+
+        function resolveHubUrl(opts = {}) {
+            const lang = resolveLocale(opts);
+            const context = inferContext(opts);
+            if (context === 'game') {
+                return lang === 'es' ? '../../es/' : '../index.html';
+            }
+            return lang === 'es' ? '/es/' : '/';
+        }
+
+        function getLocalizedGameTitle(game, lang) {
+            if (!game) return '';
+            if (lang === 'es' && game.name_es) return game.name_es;
+            if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function' && game.nameKey) {
+                const translated = FootyI18n.t(game.nameKey, {}, lang);
+                if (translated && translated !== game.nameKey) return translated;
+            }
+            return game.defaultName || game.name || game.id || '';
+        }
+
+        function getSnapshot(opts = {}) {
+            const lang = resolveLocale(opts);
+            const context = inferContext(opts);
+            const excludeGameId = opts.excludeGameId || '';
+            const sourceList = Array.isArray(opts.games) && opts.games.length ? opts.games : GAMES_REGISTRY;
+            const liveGames = sourceList.filter(g => g && g.status !== 'coming_soon');
+
+            const enriched = liveGames.map((game, originalIndex) => {
+                let todayStatus = { status: 'unplayed' };
+                try {
+                    const storage = new FootyStorage(game.id);
+                    todayStatus = storage.getTodayStatus();
+                } catch (_) {}
+                const status = (todayStatus && todayStatus.status) || 'unplayed';
+                const isCompleted = COMPLETED_STATUSES.has(status);
+                const isNew = isNewGame(game);
+                const puzzleNum = getGamePuzzleNum(game);
+                const title = getLocalizedGameTitle(game, lang);
+                const url = resolveGameUrl(game, { lang, context });
+
+                return {
+                    id: game.id,
+                    title,
+                    icon: game.icon || 'sports_soccer',
+                    color: game.color || game.accentHex || '#39ff14',
+                    file: extractGameFile(game),
+                    url,
+                    status,
+                    todayStatus,
+                    isCompleted,
+                    isNew,
+                    puzzleNum,
+                    originalIndex
+                };
+            });
+
+            const total = enriched.length;
+            const completed = enriched.filter(g => g.isCompleted).length;
+            const remaining = Math.max(0, total - completed);
+            const allCompleted = total > 0 && remaining === 0;
+            const percent = total > 0 ? Math.round((completed / total) * 100) : 0;
+
+            const candidates = enriched
+                .filter(g => !g.isCompleted && g.id !== excludeGameId)
+                .map(g => Object.assign({}, g, { rank: NEXT_PRIORITY[g.status] || 1 }));
+
+            candidates.sort((a, b) => {
+                const newA = a.isNew ? 0 : 1;
+                const newB = b.isNew ? 0 : 1;
+                if (newA !== newB) return newA - newB;
+                if (a.isNew && b.isNew && a.rank === b.rank && a.puzzleNum !== b.puzzleNum) {
+                    return a.puzzleNum - b.puzzleNum;
+                }
+                return (a.rank - b.rank) || (a.originalIndex - b.originalIndex);
+            });
+
+            const nextGame = candidates.length > 0 ? candidates[0] : null;
+
+            return {
+                completed,
+                total,
+                remaining,
+                percent,
+                allCompleted,
+                nextGame,
+                games: enriched,
+                locale: lang
+            };
+        }
+
+        return {
+            getSnapshot,
+            getMsUntilUtcMidnight,
+            formatUtcCountdown,
+            startUtcCountdown,
+            resolveGameUrl,
+            resolveHubUrl
+        };
+    })();
+
     function initGameSuggestions(opts = {}) {
         const container = document.getElementById(opts.containerId || 'fa-game-suggestions');
         if (!container) return;
@@ -6966,6 +7307,7 @@
         initLanguageSwitcher,
         initGameSuggestions,
         GAMES_REGISTRY,
+        FootyDailyProgress,
         isNewGame,
         getGamePuzzleNum,
         prefersReducedMotion,

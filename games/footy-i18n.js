@@ -137,6 +137,16 @@
             score: 'Score',
             post_game_completed: 'Game Completed',
             view_results_share: 'View Results & Share',
+            daily_progress_title: "TODAY'S PROGRESS",
+            daily_progress_played: '{completed} / {total} PLAYED TODAY',
+            daily_progress_completed: '{completed} / {total} COMPLETED',
+            daily_reset_in: 'NEXT RESET IN',
+            play_next_label: 'PLAY NEXT',
+            play_next_game: 'PLAY NEXT: {game}',
+            daily_left_count: '{count} LEFT',
+            daily_left_one: '1 LEFT',
+            daily_all_done_cta: 'ALL DONE — BACK TO HUB',
+            daily_all_done_badge: 'ALL {total} COMPLETED',
 
             // Share Card Titles & Descriptions
             share_header: 'Playmaker',
@@ -429,6 +439,16 @@
             score: 'Puntuación',
             post_game_completed: 'Juego Completado',
             view_results_share: 'Ver Resultados y Compartir',
+            daily_progress_title: 'PROGRESO DE HOY',
+            daily_progress_played: '{completed} / {total} JUGADOS HOY',
+            daily_progress_completed: '{completed} / {total} COMPLETADOS',
+            daily_reset_in: 'REINICIO EN',
+            play_next_label: 'SIGUIENTE',
+            play_next_game: 'SIGUIENTE: {game}',
+            daily_left_count: '{count} RESTANTES',
+            daily_left_one: '1 RESTANTE',
+            daily_all_done_cta: 'TODO COMPLETADO — IR AL INICIO',
+            daily_all_done_badge: 'TODOS LOS {total} COMPLETADOS',
 
             // Share Card Titles & Descriptions
             share_header: 'Playmaker',

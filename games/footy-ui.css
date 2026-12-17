@@ -2216,6 +2216,391 @@ footer {
     }
 }
 
+/* ── Shared Daily Progress Bar & Next-Game CTA (Modal + Hub) ── */
+.fa-modal-daily-progress {
+    width: 100%;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 0.75rem;
+    padding: 0.625rem 0.875rem;
+    margin-top: 0.625rem !important;
+    margin-bottom: 0.5rem !important;
+    text-align: left;
+}
+
+.fa-modal-daily-progress-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.5rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.6875rem;
+    line-height: 1.3;
+    margin-bottom: 0.45rem;
+}
+
+.fa-modal-daily-progress-count {
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #ffffff;
+}
+
+.fa-modal-daily-progress-reset {
+    font-variant-numeric: tabular-nums;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #a3a3a3;
+}
+
+.fa-modal-reset-timer {
+    color: #e5e7eb;
+    font-weight: 700;
+}
+
+.fa-modal-daily-progress-track {
+    width: 100%;
+    height: 6px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 9999px;
+    overflow: hidden;
+}
+
+.fa-modal-daily-progress-fill {
+    height: 100%;
+    background: #00ff87;
+    border-radius: 9999px;
+    box-shadow: 0 0 8px rgba(0, 255, 135, 0.55);
+    transition: width 0.3s ease;
+}
+
+.fa-modal-next-cta-wrap {
+    width: 100%;
+    margin-top: 0.625rem !important;
+    margin-bottom: 0.5rem !important;
+}
+
+.fa-modal-next-cta {
+    width: 100%;
+    min-height: 44px;
+    padding: 0.7rem 0.95rem;
+    border-radius: 0.75rem;
+    background: linear-gradient(90deg, #00ff87 0%, #00e676 100%);
+    box-shadow: 0 4px 20px rgba(0, 255, 135, 0.25);
+    color: #06120c;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    text-decoration: none;
+    cursor: pointer;
+    transition: filter 0.15s ease, box-shadow 0.15s ease;
+}
+
+.fa-modal-next-cta:hover {
+    filter: brightness(1.06);
+    box-shadow: 0 6px 24px rgba(0, 255, 135, 0.4);
+}
+
+.fa-modal-next-cta-title {
+    font-size: 0.875rem;
+    font-weight: 900;
+    font-style: italic;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    line-height: 1.2;
+    text-align: left;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.fa-modal-next-cta-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    background: rgba(0, 0, 0, 0.18);
+    color: #06120c;
+    padding: 0.2rem 0.6rem;
+    border-radius: 9999px;
+    font-size: 0.6875rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    white-space: nowrap;
+    flex-shrink: 0;
+}
+
+.fa-modal-next-cta-arrow {
+    font-size: 14px !important;
+    line-height: 1 !important;
+}
+
+.fa-modal-all-done-cta {
+    width: 100%;
+    min-height: 44px;
+    padding: 0.65rem 1rem;
+    border-radius: 0.75rem;
+    background: rgba(0, 255, 135, 0.1);
+    border: 1px solid rgba(0, 255, 135, 0.35);
+    color: #00ff87;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    font-size: 0.75rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    text-decoration: none;
+    transition: background-color 0.15s ease;
+}
+
+.fa-modal-all-done-cta:hover {
+    background: rgba(0, 255, 135, 0.18);
+}
+
+.fa-modal-secondary-actions {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem !important;
+    padding-top: 0 !important;
+    margin-top: 0.5rem !important;
+    width: 100%;
+}
+
+.fa-modal-secondary-actions > button {
+    min-height: 40px;
+    padding: 0.5rem 0.35rem !important;
+    font-size: 0.75rem !important;
+    line-height: 1.1;
+    border-radius: 0.625rem !important;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem !important;
+    white-space: nowrap;
+    min-width: 0;
+    box-shadow: none !important;
+}
+
+.fa-modal-secondary-actions > #modal-whatsapp-btn {
+    background: rgba(37, 211, 102, 0.14) !important;
+    border: 1px solid rgba(37, 211, 102, 0.45) !important;
+    color: #25D366 !important;
+}
+
+.fa-modal-secondary-actions > #modal-whatsapp-btn:hover {
+    background: rgba(37, 211, 102, 0.24) !important;
+}
+
+.fa-modal-secondary-actions > #modal-share-btn {
+    background: transparent !important;
+    border: 1px solid rgba(var(--fa-accent-rgb, 0, 229, 255), 0.6) !important;
+    color: rgb(var(--fa-accent-rgb, 0, 229, 255)) !important;
+}
+
+.fa-modal-secondary-actions > #modal-share-btn:hover {
+    background: rgba(var(--fa-accent-rgb, 0, 229, 255), 0.12) !important;
+}
+
+.fa-modal-secondary-actions > #modal-close-btn2 {
+    background: rgba(255, 255, 255, 0.06) !important;
+    border: 1px solid rgba(255, 255, 255, 0.15) !important;
+    color: #d1d5db !important;
+}
+
+.fa-modal-secondary-actions > #modal-close-btn2:hover {
+    background: rgba(255, 255, 255, 0.12) !important;
+    color: #ffffff !important;
+}
+
+.fa-modal-secondary-actions .material-symbols-outlined {
+    font-size: 14px !important;
+}
+
+/* ── Hub Daily Progress Strip (index.html & es/index.html) ── */
+.fa-daily-strip {
+    background: linear-gradient(180deg, rgba(20, 28, 30, 0.92) 0%, rgba(12, 16, 18, 0.96) 100%);
+    border: 1px solid rgba(57, 255, 20, 0.22);
+    border-radius: 1rem;
+    padding: 0.875rem 1.125rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.875rem 1.25rem;
+    box-shadow: 0 12px 30px -14px rgba(0, 0, 0, 0.7);
+}
+
+.fa-daily-strip.hidden {
+    display: none;
+}
+
+.fa-daily-strip-main {
+    flex: 1 1 260px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+}
+
+.fa-daily-strip-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.35rem 0.75rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.75rem;
+}
+
+.fa-daily-strip-count {
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #ffffff;
+}
+
+.fa-daily-strip-reset {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-variant-numeric: tabular-nums;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #a3a3a3;
+}
+
+.fa-daily-strip-clock {
+    font-size: 14px !important;
+    color: #00ff87;
+}
+
+.fa-daily-strip-timer {
+    color: #f3f4f6;
+    font-weight: 700;
+}
+
+.fa-daily-strip-segments {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+    height: 8px;
+}
+
+.fa-daily-strip-seg {
+    flex: 1 1 0;
+    height: 100%;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.fa-daily-strip-seg--won {
+    background: #00ff87;
+    box-shadow: 0 0 6px rgba(0, 255, 135, 0.45);
+}
+
+.fa-daily-strip-seg--partial {
+    background: #f59e0b;
+}
+
+.fa-daily-strip-seg--loss {
+    background: #ff4d4d;
+}
+
+.fa-daily-strip-seg--in_progress {
+    background: rgba(251, 146, 60, 0.55);
+    border: 1px solid #fb923c;
+}
+
+.fa-daily-strip-action {
+    flex: 0 0 auto;
+}
+
+.fa-daily-strip-cta {
+    min-height: 44px;
+    padding: 0.625rem 0.95rem;
+    border-radius: 0.75rem;
+    background: linear-gradient(90deg, #00ff87 0%, #00e676 100%);
+    box-shadow: 0 4px 18px rgba(0, 255, 135, 0.24);
+    color: #06120c;
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+    text-decoration: none;
+    cursor: pointer;
+    transition: filter 0.15s ease, box-shadow 0.15s ease;
+}
+
+.fa-daily-strip-cta:hover {
+    filter: brightness(1.06);
+    box-shadow: 0 6px 22px rgba(0, 255, 135, 0.38);
+}
+
+.fa-daily-strip-cta-title {
+    font-size: 0.8125rem;
+    font-weight: 900;
+    font-style: italic;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    line-height: 1.2;
+}
+
+.fa-daily-strip-cta-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.2rem;
+    background: rgba(0, 0, 0, 0.18);
+    color: #06120c;
+    padding: 0.2rem 0.55rem;
+    border-radius: 9999px;
+    font-size: 0.6875rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+}
+
+.fa-daily-strip-cta-arrow {
+    font-size: 14px !important;
+    line-height: 1 !important;
+}
+
+.fa-daily-strip-done-badge {
+    min-height: 40px;
+    padding: 0.5rem 0.9rem;
+    border-radius: 0.75rem;
+    background: rgba(0, 255, 135, 0.12);
+    border: 1px solid rgba(0, 255, 135, 0.35);
+    color: #00ff87;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.75rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+@media (max-width: 639px) {
+    .fa-daily-strip {
+        padding: 0.75rem 0.875rem;
+        gap: 0.75rem;
+    }
+
+    .fa-daily-strip-action {
+        width: 100%;
+    }
+
+    .fa-daily-strip-cta,
+    .fa-daily-strip-done-badge {
+        width: 100%;
+    }
+}
+
 
 
 
