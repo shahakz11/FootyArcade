@@ -823,9 +823,6 @@
             document.getElementById('add-life-btn')?.addEventListener('click', () => {
                 if (!gameOver && livesCtrl) {
                     livesCtrl.add();
-                    if (typeof FootyUI.trackExtraLife === 'function') {
-                        FootyUI.trackExtraLife({ lives: livesCtrl.get() });
-                    }
                 }
             });
 
@@ -1229,7 +1226,7 @@
             if (gameOver) return;
             revealedHints.add(playerId);
             if (typeof FootyUI.trackHint === 'function') {
-                FootyUI.trackHint(GAME_ID);
+                FootyUI.trackHint({ gameId: GAME_ID, step: playerId });
             }
             const triggerEl = (document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('slot-hint-btn'))
                 ? document.activeElement
@@ -1363,7 +1360,15 @@
                 newlySolvedPlayerId = matchedMissing.player_id;
 
                 if (typeof FootyUI.trackGuess === 'function') {
-                    FootyUI.trackGuess(GAME_ID, guessName, true);
+                    FootyUI.trackGuess({
+                        gameId: GAME_ID,
+                        guess: guessName,
+                        isCorrect: true,
+                        score: foundPlayerIds.size,
+                        maxScore: puzzleData.total_missing || 6,
+                        lives: livesCtrl.get(),
+                        target: matchedMissing.player_name
+                    });
                 }
 
                 dropdown.clearSelection();
@@ -1430,7 +1435,14 @@
             wrongGuessesSet.add(guessName);
             wrongGuessesCtrl.add(guessName);
             if (typeof FootyUI.trackGuess === 'function') {
-                FootyUI.trackGuess(GAME_ID, guessName, false);
+                FootyUI.trackGuess({
+                    gameId: GAME_ID,
+                    guess: guessName,
+                    isCorrect: false,
+                    score: foundPlayerIds.size,
+                    maxScore: puzzleData.total_missing || 6,
+                    lives: livesCtrl.get()
+                });
             }
             dropdown.clearSelection();
             dropdown.reset();
@@ -1622,11 +1634,6 @@
 
             // Record in storage
             storage.recordResult(puzzleNum, isFullWin, score, maxScore, isBackInTime, finalOutcome);
-
-            // Track Game End Event
-            if (typeof FootyUI.trackGameEnd === 'function') {
-                FootyUI.trackGameEnd(GAME_ID, isFullWin, score, maxScore, finalOutcome);
-            }
 
             // Clear in-progress state
             storage.clearInProgress(puzzleNum, isBackInTime);

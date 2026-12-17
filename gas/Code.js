@@ -66,6 +66,7 @@ function buildFeedbackRow(headers, payload, timestamp) {
 function buildEventsRow(headers, payload, timestamp) {
   return headers.map(function(header) {
     var h = (header || '').toString().trim().toLowerCase();
+    if (h.indexOf('back') !== -1) return payload.isBackInTime !== undefined ? payload.isBackInTime : '';
     if (h.indexOf('time') !== -1 || h.indexOf('date') !== -1) return timestamp;
     if (h.indexOf('event') !== -1) return payload.eventName || '';
     if (h.indexOf('game') !== -1) return payload.gameId || '';
@@ -79,6 +80,8 @@ function buildEventsRow(headers, payload, timestamp) {
     if (h === 'score') return payload.score !== undefined ? payload.score : '';
     if (h.indexOf('live') !== -1) return payload.lives !== undefined ? payload.lives : (payload.livesLeft !== undefined ? payload.livesLeft : '');
     if (h === 'won') return payload.won !== undefined ? payload.won : '';
+    if (h === 'outcome' || h.indexOf('outcome') !== -1) return payload.outcome !== undefined ? payload.outcome : '';
+    if (h === 'locale' || h === 'lang' || h.indexOf('locale') !== -1 || h.indexOf('language') !== -1) return payload.locale || '';
     if (h.indexOf('correct') !== -1) return payload.isCorrect !== undefined ? payload.isCorrect : (payload.correct !== undefined ? payload.correct : '');
     if (h.indexOf('guess') !== -1) return payload.guess !== undefined ? payload.guess : '';
     if (h.indexOf('step') !== -1 || h.indexOf('slot') !== -1) return payload.step !== undefined ? payload.step : (payload.slot !== undefined ? payload.slot : '');
@@ -110,6 +113,9 @@ function ensureEventsHeaders(sheet) {
     'Max Score',
     'Lives Left',
     'Won',
+    'Outcome',
+    'Locale',
+    'Is Back In Time',
     'Is Correct',
     'Guess',
     'Step',
@@ -135,6 +141,9 @@ function ensureEventsHeaders(sheet) {
 
   var expectedCols = [
     { name: 'Puzzle ID', check: function(n) { return n.some(function(h) { return h.indexOf('puzzle id') !== -1 || h === 'puzzle_id'; }); } },
+    { name: 'Outcome', check: function(n) { return n.some(function(h) { return h === 'outcome' || h.indexOf('outcome') !== -1; }); } },
+    { name: 'Locale', check: function(n) { return n.some(function(h) { return h === 'locale' || h === 'lang' || h.indexOf('locale') !== -1 || h.indexOf('language') !== -1; }); } },
+    { name: 'Is Back In Time', check: function(n) { return n.some(function(h) { return h.indexOf('back') !== -1; }); } },
     { name: 'Is Correct', check: function(n) { return n.some(function(h) { return h.indexOf('correct') !== -1; }); } },
     { name: 'Guess', check: function(n) { return n.some(function(h) { return h.indexOf('guess') !== -1; }); } },
     { name: 'Step', check: function(n) { return n.some(function(h) { return h.indexOf('step') !== -1 || h.indexOf('slot') !== -1; }); } },

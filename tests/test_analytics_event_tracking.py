@@ -5,15 +5,256 @@ import unittest
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+ALL_11_MODES = (
+    "anyone_but",
+    "club_connect",
+    "linem_up",
+    "passport_fc",
+    "played_with",
+    "player_chain",
+    "teammates",
+    "this_and_that",
+    "top_scorers",
+    "top_transfers",
+    "transfer_destination",
+)
+
+SKIP_TRACKED_MODES = (
+    "passport_fc",
+    "played_with",
+    "player_chain",
+    "teammates",
+)
+
+TRACK_CALL_RE = re.compile(r"FootyUI\.(track[A-Za-z]+)\s*\(")
+
+
+def _extract_balanced_call_args(content, open_paren_index):
+    """Extract the raw argument substring inside (...) starting at open_paren_index."""
+    depth = 0
+    in_single = False
+    in_double = False
+    in_template = False
+    in_line_comment = False
+    in_block_comment = False
+    i = open_paren_index
+    n = len(content)
+    while i < n:
+        ch = content[i]
+        nxt = content[i + 1] if i + 1 < n else ""
+        if in_line_comment:
+            if ch == "\n":
+                in_line_comment = False
+        elif in_block_comment:
+            if ch == "*" and nxt == "/":
+                in_block_comment = False
+                i += 1
+        elif in_single:
+            if ch == "\\":
+                i += 1
+            elif ch == "'":
+                in_single = False
+        elif in_double:
+            if ch == "\\":
+                i += 1
+            elif ch == '"':
+                in_double = False
+        elif in_template:
+            if ch == "\\":
+                i += 1
+            elif ch == "`":
+                in_template = False
+        else:
+            if ch == "/" and nxt == "/":
+                in_line_comment = True
+                i += 1
+            elif ch == "/" and nxt == "*":
+                in_block_comment = True
+                i += 1
+            elif ch == "'":
+                in_single = True
+            elif ch == '"':
+                in_double = True
+            elif ch == "`":
+                in_template = True
+            elif ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+                if depth == 0:
+                    return content[open_paren_index + 1 : i]
+        i += 1
+    return None
+
+
+def _split_top_level_args(arg_str):
+    """Split a JS argument string by top-level commas, respecting quotes, comments, and nesting."""
+    args = []
+    buf = []
+    paren_depth = 0
+    brace_depth = 0
+    bracket_depth = 0
+    in_single = False
+    in_double = False
+    in_template = False
+    in_line_comment = False
+    in_block_comment = False
+    i = 0
+    n = len(arg_str)
+    while i < n:
+        ch = arg_str[i]
+        nxt = arg_str[i + 1] if i + 1 < n else ""
+        if in_line_comment:
+            buf.append(ch)
+            if ch == "\n":
+                in_line_comment = False
+        elif in_block_comment:
+            buf.append(ch)
+            if ch == "*" and nxt == "/":
+                buf.append(nxt)
+                in_block_comment = False
+                i += 1
+        elif in_single:
+            buf.append(ch)
+            if ch == "\\" and i + 1 < n:
+                buf.append(nxt)
+                i += 1
+            elif ch == "'":
+                in_single = False
+        elif in_double:
+            buf.append(ch)
+            if ch == "\\" and i + 1 < n:
+                buf.append(nxt)
+                i += 1
+            elif ch == '"':
+                in_double = False
+        elif in_template:
+            buf.append(ch)
+            if ch == "\\" and i + 1 < n:
+                buf.append(nxt)
+                i += 1
+            elif ch == "`":
+                in_template = False
+        else:
+            if ch == "/" and nxt == "/":
+                buf.append(ch)
+                buf.append(nxt)
+                in_line_comment = True
+                i += 1
+            elif ch == "/" and nxt == "*":
+                buf.append(ch)
+                buf.append(nxt)
+                in_block_comment = True
+                i += 1
+            elif ch == "'":
+                in_single = True
+                buf.append(ch)
+            elif ch == '"':
+                in_double = True
+                buf.append(ch)
+            elif ch == "`":
+                in_template = True
+                buf.append(ch)
+            elif ch == "(":
+                paren_depth += 1
+                buf.append(ch)
+            elif ch == ")":
+                paren_depth -= 1
+                buf.append(ch)
+            elif ch == "{":
+                brace_depth += 1
+                buf.append(ch)
+            elif ch == "}":
+                brace_depth -= 1
+                buf.append(ch)
+            elif ch == "[":
+                bracket_depth += 1
+                buf.append(ch)
+            elif ch == "]":
+                bracket_depth -= 1
+                buf.append(ch)
+            elif ch == "," and paren_depth == 0 and brace_depth == 0 and bracket_depth == 0:
+                args.append("".join(buf).strip())
+                buf = []
+            else:
+                buf.append(ch)
+        i += 1
+    tail = "".join(buf).strip()
+    if tail:
+        args.append(tail)
+    return args
+
+
+def _iter_track_calls(content):
+    """Yield (method_name, line_number, raw_args) for every FootyUI.track*(...) call."""
+    for match in TRACK_CALL_RE.finditer(content):
+        method = match.group(1)
+        open_idx = match.end() - 1
+        line_no = content.count("\n", 0, match.start()) + 1
+        raw_args = _extract_balanced_call_args(content, open_idx)
+        yield method, line_no, raw_args
+
 
 class TestAnalyticsEventTracking(unittest.TestCase):
 
-    def test_google_apps_script_event_headers(self):
-        """Verify google-apps-script.js includes all required Events headers and dynamic mapper logic."""
-        gas_path = os.path.join(REPO_ROOT, "google-apps-script.js")
-        with open(gas_path, "r", encoding="utf-8") as f:
-            gas_content = f.read()
+    def _assert_track_calls_contract(self, rel_path, content):
+        """Assert every FootyUI.track* call uses an object payload and never duplicates FootyLives.add / modal.show."""
+        calls = list(_iter_track_calls(content))
+        self.assertGreater(len(calls), 0, f"{rel_path} has no FootyUI.track* calls")
 
+        for method, line_no, raw_args in calls:
+            self.assertIsNotNone(
+                raw_args,
+                f"{rel_path}:{line_no} has unbalanced parentheses in FootyUI.{method}(...)",
+            )
+            args = _split_top_level_args(raw_args)
+            if method == "trackEvent":
+                self.assertGreaterEqual(
+                    len(args),
+                    1,
+                    f"{rel_path}:{line_no} FootyUI.trackEvent() must pass eventName",
+                )
+                self.assertLessEqual(
+                    len(args),
+                    2,
+                    f"{rel_path}:{line_no} FootyUI.trackEvent() accepts at most 2 arguments",
+                )
+                if len(args) == 2:
+                    self.assertTrue(
+                        args[1].startswith("{") and args[1].endswith("}"),
+                        f"{rel_path}:{line_no} FootyUI.trackEvent params must be an object literal, got: {args[1]!r}",
+                    )
+            else:
+                self.assertEqual(
+                    len(args),
+                    1,
+                    f"{rel_path}:{line_no} FootyUI.{method}() must take exactly 1 object argument, got {len(args)}: {raw_args!r}",
+                )
+                self.assertTrue(
+                    args[0].startswith("{") and args[0].endswith("}"),
+                    f"{rel_path}:{line_no} FootyUI.{method}() must pass an object literal {{...}}, got: {args[0]!r}",
+                )
+
+        uses_footy_lives_add = bool(re.search(r"new\s+FootyUI\.FootyLives\s*\(", content)) and bool(
+            re.search(r"\b\w+\.add\s*\(", content)
+        )
+        if uses_footy_lives_add:
+            self.assertNotIn(
+                "FootyUI.trackExtraLife(",
+                content,
+                f"{rel_path} calls FootyUI.trackExtraLife() alongside FootyLives.add(), which double-fires extra_life",
+            )
+
+        uses_modal_show = bool(re.search(r"\bmodal\.show\s*\(", content))
+        if uses_modal_show:
+            self.assertNotIn(
+                "FootyUI.trackGameEnd(",
+                content,
+                f"{rel_path} calls FootyUI.trackGameEnd() alongside modal.show(), which double-fires game_end",
+            )
+
+    def test_google_apps_script_event_headers(self):
+        """Verify gas/Code.js and google-apps-script.js include all required Events headers and dynamic mapper logic."""
         expected_headers = [
             "Timestamp",
             "Event Name",
@@ -24,6 +265,9 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             "Max Score",
             "Lives Left",
             "Won",
+            "Outcome",
+            "Locale",
+            "Is Back In Time",
             "Is Correct",
             "Guess",
             "Step",
@@ -35,19 +279,28 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             "URL Source",
         ]
 
-        for header in expected_headers:
-            self.assertTrue(
-                f"'{header}'" in gas_content or f'"{header}"' in gas_content,
-                f"Missing header '{header}' in google-apps-script.js",
-            )
+        for gas_rel in ("gas/Code.js", "google-apps-script.js"):
+            with self.subTest(file=gas_rel):
+                gas_path = os.path.join(REPO_ROOT, gas_rel)
+                with open(gas_path, "r", encoding="utf-8") as f:
+                    gas_content = f.read()
 
-        self.assertIn("ensureEventsHeaders", gas_content)
-        self.assertIn("buildEventsRow", gas_content)
-        self.assertTrue("payload.puzzleId" in gas_content or "payload.puzzleNum" in gas_content)
-        self.assertTrue("payload.isCorrect" in gas_content or "payload.correct" in gas_content)
-        self.assertIn("payload.guess", gas_content)
-        self.assertTrue("payload.step" in gas_content or "payload.slot" in gas_content)
-        self.assertIn("payload.target", gas_content)
+                for header in expected_headers:
+                    self.assertTrue(
+                        f"'{header}'" in gas_content or f'"{header}"' in gas_content,
+                        f"Missing header '{header}' in {gas_rel}",
+                    )
+
+                self.assertIn("ensureEventsHeaders", gas_content)
+                self.assertIn("buildEventsRow", gas_content)
+                self.assertTrue("payload.puzzleId" in gas_content or "payload.puzzleNum" in gas_content)
+                self.assertIn("payload.outcome", gas_content)
+                self.assertIn("payload.locale", gas_content)
+                self.assertIn("payload.isBackInTime", gas_content)
+                self.assertTrue("payload.isCorrect" in gas_content or "payload.correct" in gas_content)
+                self.assertIn("payload.guess", gas_content)
+                self.assertTrue("payload.step" in gas_content or "payload.slot" in gas_content)
+                self.assertIn("payload.target", gas_content)
 
     def test_footy_ui_tracking_exports_and_helpers(self):
         """Verify games/footy-ui.js exports semantic event helper functions and handles event payloads."""
@@ -82,117 +335,69 @@ class TestAnalyticsEventTracking(unittest.TestCase):
         # Verify FootyLives triggers extra_life
         self.assertTrue("'extra_life'" in ui_content or '"extra_life"' in ui_content)
 
-    def test_top_transfers_template_event_instrumentation(self):
-        """Verify top_transfers_template.html tracks guess, hint, and give up."""
-        path = os.path.join(REPO_ROOT, "templates", "top_transfers_template.html")
-        with open(path, "r", encoding="utf-8") as f:
-            content = f.read()
+    def test_all_11_mode_templates_analytics_contract(self):
+        """Parameterized contract test covering all 11 Arcade mode templates."""
+        with open(os.path.join(REPO_ROOT, "games.json"), "r", encoding="utf-8") as f:
+            games = json.load(f)
+        registry_modes = tuple(sorted(g["id"] for g in games))
+        self.assertEqual(
+            registry_modes,
+            ALL_11_MODES,
+            "ALL_11_MODES must stay in sync with every game mode in games.json",
+        )
 
-        self.assertIn("FootyUI.trackGuess", content)
-        self.assertIn("FootyUI.trackHint", content)
-        self.assertIn("FootyUI.trackGiveUp", content)
+        for mode in ALL_11_MODES:
+            rel_path = f"templates/{mode}_template.html"
+            with self.subTest(mode=mode):
+                full_path = os.path.join(REPO_ROOT, rel_path)
+                self.assertTrue(os.path.exists(full_path), f"Missing template {rel_path}")
+                with open(full_path, "r", encoding="utf-8") as f:
+                    content = f.read()
 
-    def test_top_scorers_template_event_instrumentation(self):
-        """Verify top_scorers_template.html tracks guess, hint, and give up."""
-        path = os.path.join(REPO_ROOT, "templates", "top_scorers_template.html")
-        with open(path, "r", encoding="utf-8") as f:
-            content = f.read()
+                self.assertIn("FootyUI.trackGuess(", content, f"{rel_path} missing FootyUI.trackGuess")
+                self.assertIn("FootyUI.trackHint(", content, f"{rel_path} missing FootyUI.trackHint")
+                self.assertIn("FootyUI.trackGiveUp(", content, f"{rel_path} missing FootyUI.trackGiveUp")
+                if mode in SKIP_TRACKED_MODES:
+                    self.assertIn("FootyUI.trackSkip(", content, f"{rel_path} missing FootyUI.trackSkip")
 
-        self.assertIn("FootyUI.trackGuess", content)
-        self.assertIn("FootyUI.trackHint", content)
-        self.assertIn("FootyUI.trackGiveUp", content)
+                self.assertIn('id="fa-guess-panel"', content, f"{rel_path} missing #fa-guess-panel")
+                self.assertTrue(
+                    'id="puzzle-badge"' in content or "window.PUZZLE_NUMBER" in content,
+                    f"{rel_path} missing #puzzle-badge / window.PUZZLE_NUMBER metadata",
+                )
+                self.assertIn("function checkAlreadyPlayed", content, f"{rel_path} missing checkAlreadyPlayed")
+                self.assertIn("isRestore", content, f"{rel_path} missing isRestore restore guard")
 
-    def test_transfer_destination_template_event_instrumentation(self):
-        """Verify transfer_destination_template.html tracks guess, hint, and give up."""
-        path = os.path.join(REPO_ROOT, "templates", "transfer_destination_template.html")
-        with open(path, "r", encoding="utf-8") as f:
-            content = f.read()
+                self._assert_track_calls_contract(rel_path, content)
 
-        self.assertIn("FootyUI.trackGuess", content)
-        self.assertIn("FootyUI.trackHint", content)
-        self.assertIn("FootyUI.trackGiveUp", content)
-
-    def test_club_connect_template_event_instrumentation(self):
-        """Verify club_connect_template.html tracks guess, hint, and give up."""
-        path = os.path.join(REPO_ROOT, "templates", "club_connect_template.html")
-        with open(path, "r", encoding="utf-8") as f:
-            content = f.read()
-
-        self.assertIn("FootyUI.trackGuess", content)
-        self.assertIn("FootyUI.trackHint", content)
-        self.assertIn("FootyUI.trackGiveUp", content)
-
-    def test_player_chain_template_event_instrumentation(self):
-        """Verify player_chain_template.html tracks guess, hint, skip, and give up."""
-        path = os.path.join(REPO_ROOT, "templates", "player_chain_template.html")
-        with open(path, "r", encoding="utf-8") as f:
-            content = f.read()
-
-        self.assertIn("FootyUI.trackGuess", content)
-        self.assertIn("FootyUI.trackHint", content)
-        self.assertIn("FootyUI.trackSkip", content)
-        self.assertIn("FootyUI.trackGiveUp", content)
-
-    def test_passport_fc_template_event_instrumentation(self):
-        """Verify passport_fc_template.html tracks guess, hint, skip, and give up, and triggers both success and failure feedback toasts."""
+    def test_passport_fc_template_feedback_toasts(self):
+        """Verify passport_fc_template.html retains success and failure feedback toasts."""
         path = os.path.join(REPO_ROOT, "templates", "passport_fc_template.html")
         with open(path, "r", encoding="utf-8") as f:
             content = f.read()
 
-        self.assertIn("FootyUI.trackGuess", content)
-        self.assertIn("FootyUI.trackHint", content)
-        self.assertIn("FootyUI.trackSkip", content)
-        self.assertIn("FootyUI.trackGiveUp", content)
         # Verify success feedback toast on right answer (Task #35)
         self.assertIn("STAMP COLLECTED!", content)
         # Verify incorrect guess feedback and VAR remain intact
         self.assertIn("INCORRECT GUESS", content)
 
-    def test_anyone_but_template_event_instrumentation(self):
-        """Verify anyone_but_template.html tracks correct, wrong, and duplicate guesses, hints, and give up."""
-        path = os.path.join(REPO_ROOT, "templates", "anyone_but_template.html")
-        with open(path, "r", encoding="utf-8") as f:
-            content = f.read()
-
-        self.assertGreaterEqual(content.count("FootyUI.trackGuess("), 3)
-        self.assertIn("isDuplicate: true", content)
-        self.assertIn("FootyUI.trackHint", content)
-        self.assertIn("FootyUI.trackGiveUp", content)
-        self.assertIn('id="fa-guess-panel"', content)
-        self.assertIn('id="puzzle-badge"', content)
-
-    def test_this_and_that_template_event_instrumentation(self):
-        """Verify this_and_that_template.html tracks guesses (including duplicates), hints, give up, and puzzle metadata."""
-        path = os.path.join(REPO_ROOT, "templates", "this_and_that_template.html")
-        with open(path, "r", encoding="utf-8") as f:
-            content = f.read()
-
-        self.assertGreaterEqual(content.count("FootyUI.trackGuess("), 3)
-        self.assertIn("isDuplicate: true", content)
-        self.assertIn("FootyUI.trackHint", content)
-        self.assertIn("FootyUI.trackGiveUp", content)
-        self.assertIn('id="fa-guess-panel"', content)
-        self.assertIn('id="puzzle-badge"', content)
-        self.assertIn("window.PUZZLE_NUMBER", content)
-
-    def test_teammates_template_event_instrumentation(self):
-        """Verify teammates_template.html aligns shared instrumentation, #fa-guess-panel, trackGiveUp, and asset version."""
-        path = os.path.join(REPO_ROOT, "templates", "teammates_template.html")
-        with open(path, "r", encoding="utf-8") as f:
-            content = f.read()
-
-        self.assertGreaterEqual(content.count("FootyUI.trackGuess("), 3)
-        self.assertIn("isDuplicate: true", content)
-        self.assertIn("FootyUI.trackHint", content)
-        self.assertIn("FootyUI.trackSkip", content)
-        self.assertIn("FootyUI.trackGiveUp", content)
-        self.assertIn('id="fa-guess-panel"', content)
-        self.assertIn('id="puzzle-badge"', content)
-        self.assertNotIn("footy-ui.js?v=9", content)
-        self.assertIn("footy-ui.js?v=12", content)
+    def test_anyone_but_this_and_that_and_teammates_duplicate_guess_tracking(self):
+        """Verify anyone_but, this_and_that, and teammates track duplicate guesses and expected metadata."""
+        for mode in ("anyone_but", "this_and_that", "teammates"):
+            rel_path = f"templates/{mode}_template.html"
+            with self.subTest(mode=mode):
+                with open(os.path.join(REPO_ROOT, rel_path), "r", encoding="utf-8") as f:
+                    content = f.read()
+                self.assertGreaterEqual(content.count("FootyUI.trackGuess("), 3)
+                self.assertIn("isDuplicate: true", content)
+                if mode == "this_and_that":
+                    self.assertIn("window.PUZZLE_NUMBER", content)
+                if mode == "teammates":
+                    self.assertNotIn("footy-ui.js?v=9", content)
+                    self.assertIn("footy-ui.js?v=12", content)
 
     def test_all_22_compiled_daily_mode_pages_have_full_funnel_coverage(self):
-        """Verify 100% core gameplay funnel coverage across all 22 EN and ES daily mode pages."""
+        """Verify 100% core gameplay funnel coverage and call-signature contracts across all 22 EN and ES daily mode pages."""
         with open(os.path.join(REPO_ROOT, "games.json"), "r", encoding="utf-8") as f:
             games = json.load(f)
 
@@ -202,47 +407,27 @@ class TestAnalyticsEventTracking(unittest.TestCase):
         for g in games:
             game_id = g["id"]
             for rel_path in (f"games/{game_id}.html", f"es/games/{game_id}.html"):
-                full_path = os.path.join(REPO_ROOT, rel_path)
-                self.assertTrue(os.path.exists(full_path), f"Missing compiled page {rel_path}")
-                with open(full_path, "r", encoding="utf-8") as f:
-                    content = f.read()
+                with self.subTest(page=rel_path):
+                    full_path = os.path.join(REPO_ROOT, rel_path)
+                    self.assertTrue(os.path.exists(full_path), f"Missing compiled page {rel_path}")
+                    with open(full_path, "r", encoding="utf-8") as f:
+                        content = f.read()
 
-                self.assertIn("FootyUI.trackGuess", content, f"{rel_path} missing FootyUI.trackGuess")
-                self.assertIn("FootyUI.trackGiveUp", content, f"{rel_path} missing FootyUI.trackGiveUp")
-                self.assertIn('id="fa-guess-panel"', content, f"{rel_path} missing #fa-guess-panel")
-                self.assertTrue(
-                    'id="puzzle-badge"' in content or "window.PUZZLE_NUMBER" in content,
-                    f"{rel_path} missing #puzzle-badge / window.PUZZLE_NUMBER metadata",
-                )
-                checked += 1
+                    self.assertIn("FootyUI.trackGuess(", content, f"{rel_path} missing FootyUI.trackGuess")
+                    self.assertIn("FootyUI.trackHint(", content, f"{rel_path} missing FootyUI.trackHint")
+                    self.assertIn("FootyUI.trackGiveUp(", content, f"{rel_path} missing FootyUI.trackGiveUp")
+                    self.assertIn('id="fa-guess-panel"', content, f"{rel_path} missing #fa-guess-panel")
+                    self.assertTrue(
+                        'id="puzzle-badge"' in content or "window.PUZZLE_NUMBER" in content,
+                        f"{rel_path} missing #puzzle-badge / window.PUZZLE_NUMBER metadata",
+                    )
+                    self._assert_track_calls_contract(rel_path, content)
+                    checked += 1
 
         self.assertEqual(checked, 22)
 
-    def test_compiled_games_contain_event_tracking(self):
-        """Verify compiled games in games/ and es/games/ include the updated tracking calls."""
-        games_to_check = [
-            "games/top_transfers.html",
-            "games/top_scorers.html",
-            "games/transfer_destination.html",
-            "games/club_connect.html",
-            "games/player_chain.html",
-            "games/passport_fc.html",
-            "es/games/top_transfers.html",
-            "es/games/passport_fc.html",
-        ]
-
-        for rel_path in games_to_check:
-            full_path = os.path.join(REPO_ROOT, rel_path)
-            self.assertTrue(os.path.exists(full_path), f"File {rel_path} does not exist")
-            with open(full_path, "r", encoding="utf-8") as f:
-                content = f.read()
-            self.assertTrue(
-                "FootyUI.trackGuess" in content or "FootyUI.trackGiveUp" in content,
-                f"{rel_path} is missing compiled event tracking hooks",
-            )
-
     def test_puzzle_id_injection_and_template_definitions(self):
-        """Verify fetch_daily.py compiles PUZZLE_ID and all game templates define puzzleId."""
+        """Verify fetch_daily.py compiles PUZZLE_ID and game templates define puzzleId / PUZZLE_ID."""
         fetch_daily_path = os.path.join(REPO_ROOT, "fetch_daily.py")
         with open(fetch_daily_path, "r", encoding="utf-8") as f:
             fetch_content = f.read()
@@ -264,24 +449,6 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                 content = f.read()
             self.assertIn("puzzleId", content, f"Missing puzzleId definition in {tmpl_rel}")
 
-    def test_restore_game_prevents_duplicate_game_end_event(self):
-        """Verify templates and compiled games set isRestore flag to prevent refiring game_end on landing."""
-        templates_to_check = [
-            "templates/top_transfers_template.html",
-            "templates/top_scorers_template.html",
-            "templates/transfer_destination_template.html",
-            "templates/club_connect_template.html",
-            "templates/player_chain_template.html",
-        ]
-
-        for tmpl_rel in templates_to_check:
-            full_path = os.path.join(REPO_ROOT, tmpl_rel)
-            with open(full_path, "r", encoding="utf-8") as f:
-                content = f.read()
-            self.assertIn("function checkAlreadyPlayed", content, f"Missing checkAlreadyPlayed in {tmpl_rel}")
-            self.assertIn("isRestore", content, f"Missing isRestore in {tmpl_rel}")
-
-
     def test_traffic_source_collection_and_mapping(self):
         """Verify getUrlSource collects google, instagram, tiktok, youtube, etc. and GAS maps it to Events sheet."""
         footy_ui_path = os.path.join(REPO_ROOT, "games", "footy-ui.js")
@@ -298,12 +465,13 @@ class TestAnalyticsEventTracking(unittest.TestCase):
         self.assertIn("twitter", ui_content)
 
         # Check GAS mapping
-        gas_path = os.path.join(REPO_ROOT, "google-apps-script.js")
-        with open(gas_path, "r", encoding="utf-8") as f:
-            gas_content = f.read()
+        for gas_rel in ("gas/Code.js", "google-apps-script.js"):
+            gas_path = os.path.join(REPO_ROOT, gas_rel)
+            with open(gas_path, "r", encoding="utf-8") as f:
+                gas_content = f.read()
 
-        self.assertIn("URL Source", gas_content)
-        self.assertIn("payload.urlSource", gas_content)
+            self.assertIn("URL Source", gas_content)
+            self.assertIn("payload.urlSource", gas_content)
 
 
 if __name__ == "__main__":

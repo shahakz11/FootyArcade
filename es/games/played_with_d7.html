@@ -1142,10 +1142,6 @@
                 addLifeBtn.addEventListener('click', () => {
                     if (gameOver || livesCtrl.get() >= INITIAL_LIVES) return;
                     livesCtrl.add(1);
-                    FootyUI.trackExtraLife({
-                        lives: livesCtrl.get(),
-                        step: revealedClues.length
-                    });
                     FootyUI.toast('+1 Vida restored!', 'success');
                 });
             }

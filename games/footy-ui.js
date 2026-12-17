@@ -5320,6 +5320,27 @@
         return { gameId, isBackInTime, puzzleNum, puzzleId };
     }
 
+    function getActiveLocale(params = {}) {
+        if (params && typeof params.locale === 'string' && params.locale.trim()) {
+            return params.locale.trim().toLowerCase();
+        }
+        try {
+            if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.getLang === 'function') {
+                const lang = FootyI18n.getLang();
+                if (lang) return String(lang).trim().toLowerCase();
+            }
+        } catch (_) {}
+        if (typeof window !== 'undefined' && window.location && typeof window.location.pathname === 'string') {
+            const p = window.location.pathname;
+            if (p === '/es' || p.startsWith('/es/')) return 'es';
+        }
+        if (typeof document !== 'undefined' && document.documentElement && document.documentElement.lang) {
+            const docLang = String(document.documentElement.lang).trim().toLowerCase();
+            if (docLang) return docLang.slice(0, 2);
+        }
+        return 'en';
+    }
+
     function trackEvent(eventName, params = {}) {
         if (FootyConsent.getConsent() !== 'granted') {
             return;
@@ -5328,6 +5349,8 @@
         if (!FEEDBACK_WEBHOOK_URL || FEEDBACK_WEBHOOK_URL.includes('XXXX')) {
             return;
         }
+
+        params = (params && typeof params === 'object') ? params : {};
 
         if (typeof window !== 'undefined' && window.location) {
             const host = window.location.hostname;
@@ -5346,6 +5369,7 @@
 
         const meta = getActiveGameMetadata();
         const urlSource = params.urlSource || params.source || getUrlSource();
+        const locale = getActiveLocale(params);
 
         let extraDetails = params.extraDetails || '';
         if (urlSource && !extraDetails.includes('source:')) {
@@ -5370,6 +5394,8 @@
             maxScore: params.maxScore,
             lives: params.lives !== undefined ? params.lives : params.livesLeft,
             won: params.won,
+            outcome: params.outcome !== undefined ? params.outcome : undefined,
+            locale: locale,
             isCorrect: params.isCorrect !== undefined ? params.isCorrect : (params.correct !== undefined ? params.correct : undefined),
             guess: params.guess !== undefined ? params.guess : undefined,
             step: params.step !== undefined ? params.step : (params.slot !== undefined ? params.slot : undefined),
@@ -5386,14 +5412,17 @@
             timestamp: new Date().toISOString()
         };
 
-        // Bridge to Google Analytics 4 (gtag)
-        if (typeof window !== 'undefined' && typeof window.gtag === 'function') {
+        // Bridge to Google Analytics 4 (gtag).
+        // Skip 'page_view' because gtag('config', ...) already emits GA4's automatic page_view.
+        if (eventName !== 'page_view' && typeof window !== 'undefined' && typeof window.gtag === 'function') {
             try {
                 window.gtag('event', eventName, {
                     game_id: payload.gameId,
                     puzzle_id: payload.puzzleId,
                     puzzle_num: payload.puzzleNum,
                     won: payload.won,
+                    outcome: payload.outcome,
+                    locale: payload.locale,
                     score: payload.score,
                     max_score: payload.maxScore,
                     lives: payload.lives,
@@ -5738,9 +5767,11 @@
     let gameStarted = false;
     function detectGameStart(e) {
         if (gameStarted) return;
+        if (!e || !e.target || typeof e.target.closest !== 'function') return;
         if (e.target.closest('#fa-guess-panel') || 
             e.target.closest('button[onclick*="reveal"]') || 
             (e.type === 'keydown' && e.target.closest('#guess-input'))) {
+            if (FootyConsent.getConsent() !== 'granted') return;
             gameStarted = true;
             trackEvent('game_start');
             document.removeEventListener('click', detectGameStart, true);

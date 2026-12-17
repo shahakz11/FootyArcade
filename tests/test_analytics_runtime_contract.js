@@ -1,0 +1,443 @@
+/**
+ * tests/test_analytics_runtime_contract.js
+ * Deterministic offline Node VM runtime contract tests for games/footy-ui.js and gas/Code.js:
+ *  1. GA4 page_view deduplication (webhook receives page_view, gtag does not double-fire)
+ *  2. trackEvent schema forwarding (outcome, locale, isBackInTime) to webhook and gtag
+ *  3. detectGameStart consent handling (never drops/detaches before consent; fires once after consent)
+ *  4. gas/Code.js buildEventsRow and ensureEventsHeaders mapping
+ */
+
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const REPO_ROOT = path.join(__dirname, '..');
+const FOOTY_UI_CODE = fs.readFileSync(path.join(REPO_ROOT, 'games', 'footy-ui.js'), 'utf8');
+const FOOTY_I18N_CODE = fs.readFileSync(path.join(REPO_ROOT, 'games', 'footy-i18n.js'), 'utf8');
+const GAS_CODE = fs.readFileSync(path.join(REPO_ROOT, 'gas', 'Code.js'), 'utf8');
+
+function createMockElement(id = '', tagName = 'DIV') {
+    const classes = new Set();
+    return {
+        id,
+        tagName: tagName.toUpperCase(),
+        style: { setProperty: () => {} },
+        dataset: {},
+        innerHTML: '',
+        textContent: '',
+        children: [],
+        classList: {
+            add: (...cls) => cls.forEach((c) => classes.add(c)),
+            remove: (...cls) => cls.forEach((c) => classes.delete(c)),
+            contains: (c) => classes.has(c)
+        },
+        appendChild(child) {
+            this.children.push(child);
+            return child;
+        },
+        getAttribute: () => null,
+        setAttribute: () => {},
+        querySelector: (sel) => createMockElement(sel || '', 'DIV'),
+        querySelectorAll: () => [],
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        remove: () => {}
+    };
+}
+
+function createRuntimeEnv({
+    url = 'https://playmaker.best/games/linem_up.html',
+    consent = null,
+    puzzleNum = 42,
+    puzzleId = 1042,
+    includeI18n = true
+} = {}) {
+    const parsedUrl = new URL(url);
+    const isEs = parsedUrl.pathname === '/es' || parsedUrl.pathname.startsWith('/es/');
+
+    const localStorageStore = {};
+    if (consent) {
+        localStorageStore.playmaker_cookie_consent = consent;
+    }
+    const sessionStorageStore = {};
+
+    const fetchCalls = [];
+    const gtagCalls = [];
+    const docListeners = {};
+
+    const badgeEl = createMockElement('puzzle-badge', 'SPAN');
+    badgeEl.textContent = `#${puzzleNum}`;
+
+    const mockDoc = {
+        readyState: 'complete',
+        referrer: '',
+        documentElement: {
+            lang: isEs ? 'es' : 'en',
+            style: { setProperty: () => {} }
+        },
+        head: createMockElement('head', 'HEAD'),
+        body: createMockElement('body', 'BODY'),
+        createElement: (tag) => createMockElement('', tag),
+        getElementById: (id) => {
+            if (id === 'puzzle-badge') return badgeEl;
+            return null;
+        },
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        addEventListener: (event, handler) => {
+            if (!docListeners[event]) docListeners[event] = [];
+            docListeners[event].push(handler);
+        },
+        removeEventListener: (event, handler) => {
+            if (!docListeners[event]) return;
+            docListeners[event] = docListeners[event].filter((h) => h !== handler);
+        },
+        dispatchDocumentEvent: (eventName, eventObj) => {
+            const list = (docListeners[eventName] || []).slice();
+            for (const handler of list) {
+                handler(eventObj);
+            }
+        }
+    };
+
+    const mockFetch = (fetchUrl, opts) => {
+        fetchCalls.push({
+            url: fetchUrl,
+            opts,
+            body: opts && opts.body ? JSON.parse(opts.body) : null
+        });
+        return Promise.resolve({
+            ok: true,
+            text: () => Promise.resolve(JSON.stringify({ status: 'success' })),
+            json: () => Promise.resolve({ status: 'success' })
+        });
+    };
+
+    const mockGtag = (...args) => {
+        gtagCalls.push(args);
+    };
+
+    const mockWin = {
+        location: {
+            href: url,
+            hostname: parsedUrl.hostname,
+            pathname: parsedUrl.pathname,
+            search: parsedUrl.search,
+            hash: parsedUrl.hash
+        },
+        document: mockDoc,
+        PUZZLE_NUMBER: puzzleNum,
+        PUZZLE_ID: puzzleId,
+        gtag: mockGtag,
+        dataLayer: [],
+        fetch: mockFetch,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        matchMedia: () => ({ matches: false })
+    };
+
+    const sandbox = {
+        window: mockWin,
+        self: mockWin,
+        document: mockDoc,
+        localStorage: {
+            getItem: (k) => (Object.prototype.hasOwnProperty.call(localStorageStore, k) ? localStorageStore[k] : null),
+            setItem: (k, v) => { localStorageStore[k] = String(v); },
+            removeItem: (k) => { delete localStorageStore[k]; },
+            clear: () => { Object.keys(localStorageStore).forEach((k) => delete localStorageStore[k]); }
+        },
+        sessionStorage: {
+            getItem: (k) => (Object.prototype.hasOwnProperty.call(sessionStorageStore, k) ? sessionStorageStore[k] : null),
+            setItem: (k, v) => { sessionStorageStore[k] = String(v); },
+            removeItem: (k) => { delete sessionStorageStore[k]; },
+            clear: () => { Object.keys(sessionStorageStore).forEach((k) => delete sessionStorageStore[k]); }
+        },
+        navigator: {
+            language: isEs ? 'es-ES' : 'en-US',
+            userAgent: 'node-vm-test',
+            clipboard: { writeText: () => Promise.resolve() }
+        },
+        location: mockWin.location,
+        gtag: mockGtag,
+        dataLayer: mockWin.dataLayer,
+        fetch: mockFetch,
+        URL,
+        URLSearchParams,
+        console,
+        Date,
+        Math,
+        JSON,
+        setTimeout: () => 0,
+        clearTimeout: () => {},
+        crypto: {
+            randomUUID: () => '11111111-2222-3333-4444-555555555555'
+        }
+    };
+    sandbox.globalThis = sandbox;
+    mockWin.window = mockWin;
+
+    const context = vm.createContext(sandbox);
+    if (includeI18n) {
+        vm.runInContext(FOOTY_I18N_CODE, context);
+        sandbox.FootyI18n = mockWin.FootyI18n;
+    }
+    vm.runInContext(FOOTY_UI_CODE, context);
+
+    return {
+        FootyUI: mockWin.FootyUI,
+        doc: mockDoc,
+        fetchCalls,
+        gtagCalls,
+        docListeners
+    };
+}
+
+console.log('▶ Running Analytics Runtime Contract Tests...\n');
+
+// ── Test 1: GA4 page_view deduplication ──────────────────────────────────────
+{
+    const { FootyUI, fetchCalls, gtagCalls } = createRuntimeEnv({
+        url: 'https://playmaker.best/games/linem_up.html',
+        consent: 'granted'
+    });
+
+    const webhookPageViews = fetchCalls.filter((c) => c.body && c.body.eventName === 'page_view');
+    const gtagPageViews = gtagCalls.filter((c) => c[0] === 'event' && c[1] === 'page_view');
+
+    assert.strictEqual(webhookPageViews.length, 1, 'Apps Script webhook should receive exactly 1 page_view on load');
+    assert.strictEqual(gtagPageViews.length, 0, 'GA4 gtag must NOT double-fire page_view (gtag config already sends it)');
+    assert.strictEqual(webhookPageViews[0].body.locale, 'en', 'page_view webhook payload must include locale=en');
+    assert.strictEqual(webhookPageViews[0].body.isBackInTime, false, 'daily page_view must set isBackInTime=false');
+
+    // Explicit trackEvent('page_view') must also not emit gtag('event', 'page_view')
+    FootyUI.trackEvent('page_view');
+    const gtagPageViewsAfter = gtagCalls.filter((c) => c[0] === 'event' && c[1] === 'page_view');
+    assert.strictEqual(gtagPageViewsAfter.length, 0, 'Explicit trackEvent("page_view") must still skip gtag page_view');
+    console.log('  ✓ Test 1 Passed: GA4 page_view is deduplicated while Apps Script webhook still receives page_view');
+}
+
+// ── Test 2: trackEvent schema forwarding (outcome, locale, isBackInTime) ─────
+{
+    // 2a. English daily page
+    const enEnv = createRuntimeEnv({
+        url: 'https://playmaker.best/games/linem_up.html',
+        consent: 'granted',
+        puzzleNum: 77,
+        puzzleId: 7701
+    });
+    enEnv.fetchCalls.length = 0;
+    enEnv.gtagCalls.length = 0;
+
+    enEnv.FootyUI.trackGameEnd({
+        won: false,
+        outcome: 'partial',
+        score: 4,
+        maxScore: 6
+    });
+
+    assert.strictEqual(enEnv.fetchCalls.length, 1, 'trackGameEnd should send 1 webhook POST');
+    const webhookPayload = enEnv.fetchCalls[0].body;
+    assert.strictEqual(webhookPayload.eventName, 'game_end');
+    assert.strictEqual(webhookPayload.outcome, 'partial', 'webhook payload must forward outcome');
+    assert.strictEqual(webhookPayload.locale, 'en', 'webhook payload must forward locale=en');
+    assert.strictEqual(webhookPayload.isBackInTime, false, 'webhook payload must forward isBackInTime=false');
+
+    const gtagGameEnd = enEnv.gtagCalls.find((c) => c[0] === 'event' && c[1] === 'game_end');
+    assert.ok(gtagGameEnd, 'gtag must receive game_end event');
+    assert.strictEqual(gtagGameEnd[2].outcome, 'partial', 'gtag payload must forward outcome');
+    assert.strictEqual(gtagGameEnd[2].locale, 'en', 'gtag payload must forward locale=en');
+    assert.strictEqual(gtagGameEnd[2].is_back_in_time, false, 'gtag payload must forward is_back_in_time=false');
+
+    // 2b. Spanish Back-In-Time archive page
+    const esEnv = createRuntimeEnv({
+        url: 'https://playmaker.best/es/games/top_transfers_d3.html',
+        consent: 'granted',
+        puzzleNum: 201,
+        puzzleId: 9201
+    });
+    esEnv.fetchCalls.length = 0;
+    esEnv.gtagCalls.length = 0;
+
+    esEnv.FootyUI.trackGuess({
+        guess: 'Lionel Messi',
+        isCorrect: true,
+        outcome: 'win',
+        score: 1,
+        maxScore: 5
+    });
+
+    assert.strictEqual(esEnv.fetchCalls.length, 1, 'trackGuess should send 1 webhook POST');
+    const esWebhook = esEnv.fetchCalls[0].body;
+    assert.strictEqual(esWebhook.outcome, 'win');
+    assert.strictEqual(esWebhook.locale, 'es', 'Spanish route must forward locale=es');
+    assert.strictEqual(esWebhook.isBackInTime, true, '_d3.html route must forward isBackInTime=true');
+
+    const esGtag = esEnv.gtagCalls.find((c) => c[0] === 'event' && c[1] === 'guess');
+    assert.ok(esGtag, 'gtag must receive guess event');
+    assert.strictEqual(esGtag[2].outcome, 'win');
+    assert.strictEqual(esGtag[2].locale, 'es');
+    assert.strictEqual(esGtag[2].is_back_in_time, true);
+
+    console.log('  ✓ Test 2 Passed: trackEvent forwards outcome, locale, and isBackInTime to webhook and gtag');
+}
+
+// ── Test 3: detectGameStart consent handling ─────────────────────────────────
+{
+    const env = createRuntimeEnv({
+        url: 'https://playmaker.best/games/anyone_but.html',
+        consent: null
+    });
+
+    const guessPanelClickEvent = {
+        type: 'click',
+        target: {
+            closest: (sel) => (sel === '#fa-guess-panel' ? { id: 'fa-guess-panel' } : null)
+        }
+    };
+
+    // Before consent is granted: interaction must not fire game_start and must NOT detach listener
+    env.doc.dispatchDocumentEvent('click', guessPanelClickEvent);
+    assert.strictEqual(
+        env.fetchCalls.filter((c) => c.body && c.body.eventName === 'game_start').length,
+        0,
+        'game_start must not fire when consent is unset'
+    );
+    assert.strictEqual(
+        env.gtagCalls.filter((c) => c[0] === 'event' && c[1] === 'game_start').length,
+        0,
+        'gtag game_start must not fire when consent is unset'
+    );
+    assert.ok(
+        (env.docListeners.click || []).length > 0,
+        'detectGameStart click listener must remain attached while consent is unset'
+    );
+
+    // Grant consent, then interact -> game_start fires once and detaches
+    env.FootyUI.FootyConsent.setConsent('granted');
+    env.fetchCalls.length = 0;
+    env.gtagCalls.length = 0;
+
+    env.doc.dispatchDocumentEvent('click', guessPanelClickEvent);
+    assert.strictEqual(
+        env.fetchCalls.filter((c) => c.body && c.body.eventName === 'game_start').length,
+        1,
+        'game_start must fire once after consent is granted'
+    );
+    assert.strictEqual(
+        env.gtagCalls.filter((c) => c[0] === 'event' && c[1] === 'game_start').length,
+        1,
+        'gtag game_start must fire once after consent is granted'
+    );
+
+    // Second click must NOT double-fire game_start
+    env.doc.dispatchDocumentEvent('click', guessPanelClickEvent);
+    assert.strictEqual(
+        env.fetchCalls.filter((c) => c.body && c.body.eventName === 'game_start').length,
+        1,
+        'Subsequent clicks must not double-fire game_start'
+    );
+
+    console.log('  ✓ Test 3 Passed: detectGameStart respects consent state and fires game_start exactly once after grant');
+}
+
+// ── Test 4: gas/Code.js buildEventsRow & ensureEventsHeaders mapping ─────────
+{
+    const gasContext = vm.createContext({ console, Date });
+    vm.runInContext(
+        GAS_CODE + '\nthis.buildEventsRow = buildEventsRow;\nthis.ensureEventsHeaders = ensureEventsHeaders;',
+        gasContext
+    );
+
+    // Mock empty Google Sheet to verify default headers
+    const appendedRows = [];
+    const mockEmptySheet = {
+        getLastColumn: () => 0,
+        appendRow: (row) => appendedRows.push(row),
+        getRange: () => ({
+            setFontWeight: function () { return this; },
+            setBackground: function () { return this; },
+            setFontColor: function () { return this; }
+        })
+    };
+
+    const headers = gasContext.ensureEventsHeaders(mockEmptySheet);
+    assert.strictEqual(appendedRows.length, 1, 'ensureEventsHeaders should initialize headers on empty sheet');
+    for (const requiredCol of ['Outcome', 'Locale', 'Is Back In Time', 'URL Source', 'Puzzle ID']) {
+        assert.ok(headers.includes(requiredCol), `ensureEventsHeaders must include "${requiredCol}"`);
+    }
+
+    const payload = {
+        eventName: 'game_end',
+        gameId: 'linem_up',
+        puzzleNum: 42,
+        puzzleId: 1042,
+        score: 4,
+        maxScore: 6,
+        lives: 0,
+        won: false,
+        outcome: 'partial',
+        locale: 'es',
+        isBackInTime: true,
+        isCorrect: '',
+        guess: '',
+        step: 6,
+        target: 'El Clasico',
+        extraDetails: 'SOLID EFFORT! | source: instagram',
+        url: 'https://playmaker.best/es/games/linem_up_d2.html',
+        visitorId: 'v_abc',
+        sessionId: 's_xyz',
+        urlSource: 'instagram'
+    };
+
+    const ts = '2026-12-17T12:00:00.000Z';
+    const row = gasContext.buildEventsRow(headers, payload, ts);
+
+    assert.strictEqual(row[headers.indexOf('Timestamp')], ts);
+    assert.strictEqual(row[headers.indexOf('Event Name')], 'game_end');
+    assert.strictEqual(row[headers.indexOf('Game ID')], 'linem_up');
+    assert.strictEqual(row[headers.indexOf('Puzzle Number')], 42);
+    assert.strictEqual(row[headers.indexOf('Puzzle ID')], 1042);
+    assert.strictEqual(row[headers.indexOf('Score')], 4);
+    assert.strictEqual(row[headers.indexOf('Max Score')], 6);
+    assert.strictEqual(row[headers.indexOf('Lives Left')], 0);
+    assert.strictEqual(row[headers.indexOf('Won')], false);
+    assert.strictEqual(row[headers.indexOf('Outcome')], 'partial');
+    assert.strictEqual(row[headers.indexOf('Locale')], 'es');
+    assert.strictEqual(row[headers.indexOf('Is Back In Time')], true);
+    assert.strictEqual(row[headers.indexOf('Step')], 6);
+    assert.strictEqual(row[headers.indexOf('Target')], 'El Clasico');
+    assert.strictEqual(row[headers.indexOf('URL')], 'https://playmaker.best/es/games/linem_up_d2.html');
+    assert.strictEqual(row[headers.indexOf('Visitor ID')], 'v_abc');
+    assert.strictEqual(row[headers.indexOf('Session ID')], 's_xyz');
+    assert.strictEqual(row[headers.indexOf('URL Source')], 'instagram');
+
+    // Mock legacy sheet missing Outcome, Locale, Is Back In Time -> ensureEventsHeaders appends them
+    const legacyCols = ['Timestamp', 'Event Name', 'Game ID', 'Puzzle Number', 'Score', 'Max Score', 'Lives Left', 'Won'];
+    const addedCols = [];
+    const mockLegacySheet = {
+        getLastColumn: () => legacyCols.length + addedCols.length,
+        getRange: (_r, _c, _nr, nc) => {
+            if (nc) {
+                return { getValues: () => [legacyCols.slice()] };
+            }
+            return {
+                setValue: function (val) {
+                    addedCols.push(val);
+                    return this;
+                },
+                setFontWeight: function () { return this; },
+                setBackground: function () { return this; },
+                setFontColor: function () { return this; }
+            };
+        }
+    };
+    const migratedHeaders = gasContext.ensureEventsHeaders(mockLegacySheet);
+    assert.ok(migratedHeaders.includes('Outcome'), 'Legacy sheet migration must add Outcome');
+    assert.ok(migratedHeaders.includes('Locale'), 'Legacy sheet migration must add Locale');
+    assert.ok(migratedHeaders.includes('Is Back In Time'), 'Legacy sheet migration must add Is Back In Time');
+
+    console.log('  ✓ Test 4 Passed: gas/Code.js buildEventsRow and ensureEventsHeaders map all schema fields accurately');
+}
+
+console.log('\n🎉 ALL ANALYTICS RUNTIME CONTRACT TESTS PASSED!\n');
