@@ -135,6 +135,15 @@ global.window = {
     fetch: global.fetch
 };
 
+// Mock navigator (Node <21 does not define global.navigator)
+if (typeof global.navigator === 'undefined') {
+    global.navigator = {
+        userAgent: 'node-test',
+        language: 'en-US',
+        clipboard: { writeText: () => Promise.resolve() }
+    };
+}
+
 // Mock dataLayer & gtag
 const gtagCalls = [];
 global.dataLayer = [];
