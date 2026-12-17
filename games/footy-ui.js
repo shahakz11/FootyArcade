@@ -2843,11 +2843,24 @@
             const isRestore = Boolean(opts.isRestore || opts.restore || opts.track === false);
             if (!isRestore && !hasTrackedGameEnd) {
                 hasTrackedGameEnd = true;
+                let storageStats = null;
+                try {
+                    const activeGameId = opts.gameId || getActiveGameMetadata().gameId;
+                    if (activeGameId && activeGameId !== 'lobby') {
+                        storageStats = new FootyStorage(activeGameId).getStats();
+                    }
+                } catch (_) {}
+                const streakValue = (opts.streak !== undefined && opts.streak !== null && opts.streak !== '')
+                    ? Number(opts.streak)
+                    : (storageStats && typeof storageStats.streak === 'number' ? storageStats.streak : 0);
+                const isReturningPlayer = Boolean(storageStats && Number(storageStats.played) > 1);
                 trackEvent('game_end', {
                     won: opts.won,
                     outcome: outcome,
                     score: opts.score,
                     maxScore: opts.maxScore,
+                    streak: streakValue,
+                    is_returning_player: isReturningPlayer,
                     extraDetails: opts.title
                 });
             }
@@ -3041,11 +3054,30 @@
                 const container = document.getElementById(cfg.backInTimeContainerId);
                 if (container) {
                     container.innerHTML = '';
-                    opts.backInTimeLinks.forEach(link => {
+                    opts.backInTimeLinks.forEach((link, idx) => {
                         const a = document.createElement('a');
                         a.href = link.href;
                         a.className = 'fa-bit-link';
                         a.innerHTML = `<span class="material-symbols-outlined" style="font-size:14px" aria-hidden="true">history</span>${link.label}`;
+                        const archiveGameId = link.gameId || opts.gameId || getActiveGameMetadata().gameId;
+                        const daysAgo = (typeof link.daysAgo === 'number' && !isNaN(link.daysAgo))
+                            ? link.daysAgo
+                            : (() => {
+                                const m = String(link.href || '').match(/_d(\d+)\.html/i);
+                                return m ? parseInt(m[1], 10) : (idx + 1);
+                            })();
+                        if (typeof a.setAttribute === 'function') {
+                            if (archiveGameId) a.setAttribute('data-game-id', archiveGameId);
+                            a.setAttribute('data-days-ago', String(daysAgo));
+                        }
+                        if (typeof a.addEventListener === 'function') {
+                            a.addEventListener('click', () => {
+                                trackEvent('archive_replay_click', {
+                                    game_id: archiveGameId,
+                                    days_ago: daysAgo
+                                });
+                            });
+                        }
                         container.appendChild(a);
                     });
                     container.parentElement?.classList.remove('hidden');
@@ -3086,10 +3118,10 @@
     // 4. FootyShare — Standardised Game-Specific Share Cards
     // ────────────────────────────────────────────────────────
     /**
-     * Constructs a clean canonical share URL with the given source parameter (e.g. utm_source=whatsapp or utm_source=share).
+     * Constructs a clean canonical share URL with utm_source, utm_medium=social_share, and utm_campaign=<gameId>.
      * Automatically strips existing tracking parameters to prevent compounding.
      */
-    function buildShareUrl(rawUrl, source) {
+    function buildShareUrl(rawUrl, source, gameId) {
         let base = rawUrl;
         if (!base) {
             if (typeof window !== 'undefined' && window.location) {
@@ -3106,6 +3138,20 @@
                 base = 'https://playmaker.best/';
             }
         }
+        const resolveCampaignGameId = (pathname) => {
+            if (gameId && typeof gameId === 'string' && gameId.trim()) {
+                return gameId.trim();
+            }
+            if (typeof pathname === 'string') {
+                const match = pathname.match(/\/games\/([a-zA-Z0-9_-]+?)(?:_d\d+)?\.html/);
+                if (match && match[1]) return match[1];
+            }
+            try {
+                const meta = getActiveGameMetadata();
+                if (meta && meta.gameId) return meta.gameId;
+            } catch (_) {}
+            return '';
+        };
         try {
             const parsed = new URL(base, 'https://playmaker.best');
             parsed.searchParams.delete('utm_source');
@@ -3115,11 +3161,20 @@
             parsed.searchParams.delete('source');
             if (source) {
                 parsed.searchParams.set('utm_source', source);
+                parsed.searchParams.set('utm_medium', 'social_share');
+                const campaign = resolveCampaignGameId(parsed.pathname);
+                if (campaign) {
+                    parsed.searchParams.set('utm_campaign', campaign);
+                }
             }
             return parsed.toString();
         } catch (e) {
             const clean = (base || 'https://playmaker.best/').split('?')[0];
-            return source ? `${clean}?utm_source=${encodeURIComponent(source)}` : clean;
+            if (!source) return clean;
+            const campaign = resolveCampaignGameId(clean);
+            const query = `utm_source=${encodeURIComponent(source)}&utm_medium=social_share` +
+                (campaign ? `&utm_campaign=${encodeURIComponent(campaign)}` : '');
+            return `${clean}?${query}`;
         }
     }
 
@@ -3281,7 +3336,7 @@
         const initialLives = opts.initialLives !== undefined ? opts.initialLives : 5;
         const livesUsed = Math.max(0, initialLives - lives);
         const shareSource = source || opts.shareSource || opts.source || 'share';
-        const url = buildShareUrl(opts.url, shareSource);
+        const url = buildShareUrl(opts.url, shareSource, gameId);
 
         const isEs = (typeof FootyI18n !== 'undefined' && FootyI18n.getLang() === 'es') ||
                      (typeof window !== 'undefined' && window.location && window.location.pathname.includes('/es/'));
@@ -3548,15 +3603,16 @@
 
         opts = opts || lastEndGameOpts || {};
         const shareSource = opts.source || opts.shareSource || 'share';
+        const resolvedGameId = opts.gameId || getActiveGameMetadata().gameId;
         const text = buildShareText(opts, shareSource);
-        const shareUrl = buildShareUrl(opts.url, shareSource);
+        const shareUrl = buildShareUrl(opts.url, shareSource, resolvedGameId);
 
         trackEvent('share', {
             method: 'clipboard',
             urlSource: shareSource,
             shareUrl: shareUrl,
             extraDetails: `source: ${shareSource}`,
-            gameId: opts.gameId || getActiveGameMetadata().gameId,
+            gameId: resolvedGameId,
             won: opts.won,
             outcome: opts.outcome || (opts.won ? 'win' : (opts.isPartial ? 'partial' : 'loss')),
             score: opts.score,
@@ -3588,15 +3644,16 @@
 
         opts = opts || lastEndGameOpts || {};
         const shareSource = 'whatsapp';
+        const resolvedGameId = opts.gameId || getActiveGameMetadata().gameId;
         const text = buildShareText(opts, shareSource);
-        const shareUrl = buildShareUrl(opts.url, shareSource);
+        const shareUrl = buildShareUrl(opts.url, shareSource, resolvedGameId);
 
         trackEvent('share', {
             method: 'whatsapp',
             urlSource: shareSource,
             shareUrl: shareUrl,
             extraDetails: `source: ${shareSource}`,
-            gameId: opts.gameId || getActiveGameMetadata().gameId,
+            gameId: resolvedGameId,
             won: opts.won,
             outcome: opts.outcome || (opts.won ? 'win' : (opts.isPartial ? 'partial' : 'loss')),
             score: opts.score,
@@ -4858,7 +4915,9 @@
             const label = labels[d - 1] || (isEs ? `Hace ${d} días` : `${d} days ago`);
             links.push({
                 label,
-                href: `${gameId}_d${d}.html`
+                href: `${gameId}_d${d}.html`,
+                gameId,
+                daysAgo: d
             });
         }
         return links;
@@ -5387,7 +5446,7 @@
             eventName: eventName,
             visitorId: getVisitorId(),
             sessionId: getSessionId(),
-            gameId: params.gameId || meta.gameId,
+            gameId: params.gameId || params.game_id || meta.gameId,
             puzzleNum: puzzleNum,
             puzzleId: puzzleId,
             score: params.score,
@@ -5412,12 +5471,18 @@
             timestamp: new Date().toISOString()
         };
 
+        if (params.to_game !== undefined) payload.to_game = params.to_game;
+        if (params.card_status !== undefined) payload.card_status = params.card_status;
+        if (params.days_ago !== undefined) payload.days_ago = params.days_ago;
+        if (params.streak !== undefined) payload.streak = params.streak;
+        if (params.is_returning_player !== undefined) payload.is_returning_player = params.is_returning_player;
+
         // Bridge to Google Analytics 4 (gtag)
         // Skip manual page_view forwarding because gtag("config", "G-8BC1041NX3")
         // already emits an automatic GA4 page_view on every public page load.
         if (eventName !== 'page_view' && typeof window !== 'undefined' && typeof window.gtag === 'function') {
             try {
-                window.gtag('event', eventName, {
+                const gtagParams = {
                     game_id: payload.gameId,
                     puzzle_id: payload.puzzleId,
                     puzzle_num: payload.puzzleNum,
@@ -5432,7 +5497,13 @@
                     traffic_source: payload.trafficSource,
                     method: payload.method,
                     extra_details: payload.extraDetails
-                });
+                };
+                if (payload.to_game !== undefined) gtagParams.to_game = payload.to_game;
+                if (payload.card_status !== undefined) gtagParams.card_status = payload.card_status;
+                if (payload.days_ago !== undefined) gtagParams.days_ago = payload.days_ago;
+                if (payload.streak !== undefined) gtagParams.streak = payload.streak;
+                if (payload.is_returning_player !== undefined) gtagParams.is_returning_player = payload.is_returning_player;
+                window.gtag('event', eventName, gtagParams);
             } catch (gtagErr) {
                 // Ignore analytics dispatch errors
             }

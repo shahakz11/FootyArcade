@@ -367,7 +367,13 @@
                 }
 
                 const card = document.createElement(isComingSoon ? 'div' : 'a');
-                if (!isComingSoon) card.href = game.link;
+                if (!isComingSoon) {
+                    card.href = game.link;
+                    if (typeof card.setAttribute === 'function') {
+                        card.setAttribute('data-game-id', game.id);
+                        card.setAttribute('data-card-status', todayStatus.status || 'unplayed');
+                    }
+                }
                 card.className = `glass-card rounded-2xl p-6 flex flex-col justify-between min-h-[220px] ${isComingSoon ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer group'} block`;
                 card.style.cssText = `--fa-accent-rgb:${rgb};`;
                 if (isComingSoon) card.title = copy.comingSoonTitle;
@@ -403,6 +409,10 @@
                 const game = localizeGame(rawGame, lang);
                 const card = document.createElement('a');
                 card.href = game.link;
+                if (typeof card.setAttribute === 'function') {
+                    card.setAttribute('data-game-id', game.id);
+                    card.setAttribute('data-card-status', 'unplayed');
+                }
                 card.className = 'glass-card rounded-2xl p-6 flex flex-col justify-between min-h-[220px] cursor-pointer group block';
                 card.innerHTML = `
                         <div class="space-y-4">
@@ -414,6 +424,37 @@
                         </div>
                     `;
                 grid.appendChild(card);
+            });
+        }
+
+        // Delegated click listener for lobby game cards (consent-gated via FootyUI.trackEvent)
+        grid._faLobbyLang = lang;
+        if (!grid._faLobbyClickBound && typeof grid.addEventListener === 'function') {
+            grid._faLobbyClickBound = true;
+            grid.addEventListener('click', (event) => {
+                let card = null;
+                if (event && event.target) {
+                    if (typeof event.target.closest === 'function') {
+                        card = event.target.closest('a[data-game-id]');
+                    } else if (
+                        typeof event.target.getAttribute === 'function' &&
+                        event.target.getAttribute('data-game-id') &&
+                        String(event.target.tagName || '').toUpperCase() === 'A'
+                    ) {
+                        card = event.target;
+                    }
+                }
+                if (!card || typeof card.getAttribute !== 'function') return;
+                const toGame = card.getAttribute('data-game-id');
+                if (!toGame) return;
+                const cardStatus = card.getAttribute('data-card-status') || 'unplayed';
+                if (typeof FootyUI !== 'undefined' && typeof FootyUI.trackEvent === 'function') {
+                    FootyUI.trackEvent('lobby_game_click', {
+                        to_game: toGame,
+                        card_status: cardStatus,
+                        locale: grid._faLobbyLang || lang
+                    });
+                }
             });
         }
     }
