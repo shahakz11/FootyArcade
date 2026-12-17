@@ -490,14 +490,14 @@ test('startVarReview() announces start and decision once, keeping 800ms spinner 
     assert.strictEqual(polite.textContent, 'VAR overruled: appeal upheld. Confirmed in official transfer records.');
 });
 
-// 10. Static verification across all 10 templates, compiled EN/ES game pages, and CSS
-test('All 10 templates and compiled EN/ES pages expose role="alert" aria-atomic="true" on #error-message', () => {
+// 10. Static verification across all 11 templates, compiled EN/ES game pages, and CSS
+test('All 11 templates and compiled EN/ES pages expose role="alert" aria-atomic="true" on #error-message', () => {
     const css = fs.readFileSync(path.join(ROOT_DIR, 'games', 'footy-ui.css'), 'utf8');
     assert.ok(css.includes('.fa-sr-only'), 'games/footy-ui.css must define .fa-sr-only');
 
     const games = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'games.json'), 'utf8'))
         .filter(g => g.status !== 'coming_soon');
-    assert.strictEqual(games.length, 10, 'expected 10 live games');
+    assert.strictEqual(games.length, 11, 'expected 11 live games');
 
     const alertRe = /<div[^>]*id="error-message"[^>]*role="alert"[^>]*aria-atomic="true"/;
     for (const g of games) {

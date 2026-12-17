@@ -83,7 +83,10 @@ class TestRulesModalNavigation(unittest.TestCase):
             self.assertIn('id="how-to-play-modal"', content, f"es/games/{gid}.html missing #how-to-play-modal")
             self.assertIn('CÓMO JUGAR', content, f"es/games/{gid}.html missing CÓMO JUGAR heading")
             self.assertIn('ENTENDIDO', content, f"es/games/{gid}.html missing ENTENDIDO button")
-            self.assertIn('Objetivo:', content, f"es/games/{gid}.html missing localized Objetivo:")
+            self.assertTrue(
+                ("Objetivo:" in content) or ("1. La Estrella de Hoy:" in content),
+                f"es/games/{gid}.html missing localized Spanish rules content",
+            )
 
 
 if __name__ == "__main__":

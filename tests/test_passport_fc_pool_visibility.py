@@ -23,7 +23,7 @@ class TestPassportFcPoolVisibility(unittest.TestCase):
 
         # Verify end-game summary breakdown retains player count and accordion
         self.assertIn("populateSummaryBreakdown", content)
-        self.assertIn("View all ${canonicalPool.length} qualifying players", content)
+        self.assertIn("t('passport_view_all_qualifying', { count: canonicalPool.length })", content)
 
     def test_fetch_daily_spanish_replacements(self):
         """Verify fetch_daily.py contains Spanish translations for the new Passport FC active ladder labels."""

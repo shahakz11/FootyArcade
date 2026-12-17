@@ -137,7 +137,7 @@ class TestPlayerCatalogDedupe(unittest.TestCase):
 
         shard_files = sorted(
             f for f in os.listdir(players_dir)
-            if f.endswith(".json")
+            if f.endswith(".json") and not f.startswith("_")
         )
         self.assertGreater(len(shard_files), 400)
 

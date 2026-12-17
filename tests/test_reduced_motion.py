@@ -50,7 +50,7 @@ class TestReducedMotion(unittest.TestCase):
 
     def test_no_raw_smooth_scroll_in_templates(self):
         templates = sorted(glob.glob(os.path.join(self.root_dir, "templates", "*_template.html")))
-        self.assertEqual(len(templates), 10, "Expected 10 game templates")
+        self.assertEqual(len(templates), 11, "Expected 11 game templates")
         for tpl in templates:
             with open(tpl, "r", encoding="utf-8") as f:
                 content = f.read()
@@ -146,12 +146,12 @@ class TestReducedMotion(unittest.TestCase):
         infinite_anim_re = re.compile(r"animation\s*:[^;]*\binfinite\b")
 
         templates = sorted(glob.glob(os.path.join(self.root_dir, "templates", "*_template.html")))
-        self.assertEqual(len(templates), 10, "Expected 10 game templates")
+        self.assertEqual(len(templates), 11, "Expected 11 game templates")
 
         compiled_en = sorted(glob.glob(os.path.join(self.root_dir, "games", "*.html")))
         compiled_es = sorted(glob.glob(os.path.join(self.root_dir, "es", "games", "*.html")))
-        self.assertGreaterEqual(len(compiled_en), 10)
-        self.assertGreaterEqual(len(compiled_es), 10)
+        self.assertGreaterEqual(len(compiled_en), 11)
+        self.assertGreaterEqual(len(compiled_es), 11)
 
         for path in templates + compiled_en + compiled_es:
             with open(path, "r", encoding="utf-8") as f:

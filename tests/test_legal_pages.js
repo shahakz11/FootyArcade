@@ -99,7 +99,7 @@ assert(esTermsHtml.includes('Uso Justo Nominativo'), "es/terms.html must contain
 assert(esTermsHtml.includes('FIFA') && esTermsHtml.includes('UEFA'), "es/terms.html must disclaim FIFA/UEFA affiliation");
 assert(esTermsHtml.includes('Transfermarkt'), "es/terms.html must cite Transfermarkt");
 assert(esTermsHtml.includes('14 de diciembre de 2026'), "es/terms.html must display refreshed Spanish last-updated date");
-assert(esTermsHtml.includes("Lin'em Up") && esTermsHtml.includes('Top Fichajes') && esTermsHtml.includes('Cualquiera Menos'), "es/terms.html must list localized game modes");
+assert(esTermsHtml.includes('Once Inicial') && esTermsHtml.includes('Top Fichajes') && esTermsHtml.includes('Cualquiera Menos') && esTermsHtml.includes('Compañeros'), "es/terms.html must list localized game modes");
 console.log("✓ Test 3 Passed: EN & ES Terms of service IP, fair use, Transfermarkt, and 10-mode coverage verified");
 
 // 4. E-E-A-T About Pages Content & Structured Data (EN & ES)
@@ -125,7 +125,10 @@ console.log("\n[4b] Verifying Dedicated Contact Pages (EN & ES)...");
 for (const [label, html] of [['contact.html', contactHtml], ['es/contact.html', esContactHtml]]) {
     assert(html.includes('"@type": "ContactPage"'), `${label} must include ContactPage JSON-LD`);
     assert(html.includes('"@type": "BreadcrumbList"'), `${label} must include BreadcrumbList JSON-LD`);
-    assert(html.includes('data-action="open-feedback"'), `${label} must include direct feedback modal trigger`);
+    assert(
+        html.includes('id="contact-form"') && html.includes('submitFeedbackPayload'),
+        `${label} must include inline contact form wired to submitFeedbackPayload`
+    );
     assert(html.includes('Groq AI'), `${label} must document Groq AI VAR pipeline`);
     assert(html.includes('Google Apps Script'), `${label} must document Google Apps Script backend`);
     assert(html.includes('https://github.com/shahakz11/FootyArcade/issues'), `${label} must link to GitHub issues`);

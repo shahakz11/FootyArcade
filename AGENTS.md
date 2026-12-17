@@ -38,6 +38,7 @@ Production releases deploy the Google Apps Script backend **before** Firebase Ho
 | `npm run deploy:hosting` | Stages `dist/` and deploys Firebase Hosting only. |
 | `npm run deploy` | Full-stack release: runs `scripts/deploy_gas.py` first, then stages and deploys Firebase Hosting. |
 | `npm test` | Runs the Python unittest discovery suite (`python3 -m unittest discover tests`). |
+| `npm run test:js` | Runs all JavaScript test suites (`tests/test_*.js`) via `node scripts/run_js_tests.js`. |
 
 ### Dual `.clasp.json` Configurations (Important)
 
@@ -62,9 +63,11 @@ To configure or rotate the `CLASPRC_JSON` GitHub Actions repository secret:
 
 ## Running Tests
 
+### Deploy-Gate CI Suite (`.github/workflows/deploy.yml`)
+
 Requires **Python 3.10** (standard library only) and **Node.js 20** on `PATH` (matching `.github/workflows/deploy.yml`).
 
-Run the full blocking pull-request CI verification suite locally:
+Run the full blocking deploy-gate pull-request verification suite locally:
 
 ```bash
 npm run verify:ci
@@ -77,7 +80,7 @@ npm run predeploy:gas
 python3 -m unittest tests/test_deploy_gas.py
 ```
 
-Or run individual CI stages via `scripts/verify_ci.py`:
+Or run individual deploy-gate CI stages via `scripts/verify_ci.py`:
 
 ```bash
 python3 scripts/verify_ci.py --stage compile_and_stage
@@ -85,7 +88,47 @@ python3 scripts/verify_ci.py --stage verify_daily_puzzles
 python3 scripts/verify_ci.py --stage verify_puzzle_integrity
 ```
 
+The `deploy.yml` stages execute `fetch_daily.py --max-back-days 7`, `scripts/stage_hosting_dist.py`, `scripts/verify_daily_puzzles.py --offsets 0-7`, the core JS runtime tests (`test_cookie_consent.js`, `test_traffic_source_tracking.js`, `test_footy_storage_dates.js`, `test_analytics_runtime_contract.js`), and the core Python deployment guardrails (`test_analytics_event_tracking.py`, `test_stage_hosting_dist.py`, `test_var_mechanism.py`, `test_dataset_claims_parity.py`, `test_geo_parity.py`, `test_content_hubs_and_guides.py`, `test_seo_robots_sitemap.py`, `test_game_suggestions.py`, `test_spanish_localization.py`, `test_material_symbols_subset.py`, `test_icon_accessibility.py`, `test_ci_parity.py`, `test_puzzle_verifier.py`, `test_this_and_that_integrity.py`, plus `test_deploy_gas.py` in `detect_changes`).
+
 Notes:
 - Running `npm run verify:ci` (or `--stage compile_and_stage`) executes `fetch_daily.py --max-back-days 7` and `scripts/stage_hosting_dist.py`, which refreshes generated puzzle outputs in the working tree and rebuilds the gitignored `dist/` directory. Review `git status` before committing so unintended generated diffs are not included.
 - If you edit shared runtime assets (`games/footy-ui.js`, `games/footy-i18n.js`, `games/footy-lobby.js`, or `games/footy-ui.css`), run `npm run build:runtime` beforehand (as CI does in `compile_and_stage`).
+
+### Parallel Test & Build CI Suite (`.github/workflows/ci.yml`)
+
+`.github/workflows/ci.yml` runs on every `pull_request` to `main`, `push` to `main`, and `workflow_dispatch` across six parallel jobs without slowing down `deploy.yml`:
+
+1. **JavaScript Tests (`js-tests`)** — Node.js 20, zero dependencies:
+   ```bash
+   npm run test:js
+   ```
+   Runs every `tests/test_*.js` suite via `scripts/run_js_tests.js` and fails non-zero if any suite fails.
+
+2. **CSS Build Check (`css-build-check`)** — Node.js 20 + root `npm ci`:
+   ```bash
+   npm run build:css
+   git diff --exit-code games/tailwind.min.css
+   ```
+   Verifies `games/tailwind.min.css` compiles cleanly and matches the committed bundle.
+
+3. **Video Engine TypeScript & Remotion Build (`video-engine-build`)** — Node.js 20 + `video_engine/package-lock.json` + Python (`numpy`, `Pillow`) + `ffmpeg`:
+   ```bash
+   cd video_engine && npm ci --no-audit --no-fund && npx tsc --noEmit && npm run build
+   cd .. && python3 -m unittest tests/test_remotion_composition.py
+   ```
+   (Ensure `video_engine/public/assets` and `video_engine/public/data` symlinks exist pointing to `../../assets` and `../../data`.)
+
+4. **Python Stdlib Tests (`python-stdlib-tests`)** — Python 3.10, standard library only:
+   Runs all non-deploy stdlib Python unit test suites in `tests/` (dataset, frontend, accessibility, verifier, security headers, Apps Script feedback, outreach, TikTok uploader, trivia/answer hubs, etc.). See the `python-stdlib-tests` job in `.github/workflows/ci.yml` for the full explicit list.
+
+5. **Python Pipeline Tests (`python-pipeline-tests`)** — Python 3.12 + `pip install -r requirements.txt flask kagglehub` + `ffmpeg`:
+   Runs all optional-dependency Python suites (video rendering, Remotion payload extraction, shorts/carousels, alias portal, scheduler, teammates dataset/short, player stats aggregator, top scorers, transfer filtering, upload scheduling). See the `python-pipeline-tests` job in `.github/workflows/ci.yml` for the full explicit list.
+
+6. **Playwright E2E Tests (`playwright-e2e-tests`)** — Python 3.12 + `playwright` + Chromium (`python3 -m playwright install --with-deps chromium`):
+   ```bash
+   python3 tests/test_played_with_e2e.py
+   python3 tests/test_teammates_e2e.py
+   python3 -m unittest tests/test_hint_focus_preservation.py
+   ```
+
 

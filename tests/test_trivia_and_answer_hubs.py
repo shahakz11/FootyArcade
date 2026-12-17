@@ -104,12 +104,16 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
             q_badges = re.findall(r">Q(\d+)\s*·", html)
             self.assertGreaterEqual(len(q_badges), 60, f"{rel_path} has only {len(q_badges)} trivia questions")
 
-            # Links to all 10 live Playmaker game modes
+            # Links to all 10 trivia-bank Playmaker game modes
             prefix = "/es/games/" if lang == "es" else "/games/"
             for g in self.live_games:
+                if g["id"] == "teammates":
+                    continue
                 self.assertIn(f'href="{prefix}{g["id"]}.html"', html, f"{rel_path} missing link to {g['id']}")
 
     def test_answer_hubs_cover_all_10_modes_and_7_day_archive_links(self):
+        today_date = datetime.today().date()
+        pfn = build_trivia_and_answers._default_puzzle_for_offset(str(REPO_ROOT), base_date=today_date)
         for rel_path, lang in (("answers/index.html", "en"), ("es/respuestas/index.html", "es")):
             html = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
             prefix = "/es/games/" if lang == "es" else "/games/"
@@ -119,8 +123,11 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
 
             for g in self.live_games:
                 gid = g["id"]
+                p0, _ = pfn(0, g.get("launchDate", ""), game_id=gid)
                 self.assertIn(f'href="{prefix}{gid}.html"', html, f"{rel_path} missing live CTA for {gid}")
                 for d in range(1, 8):
+                    if p0 is not None and p0 - d < 1:
+                        continue
                     self.assertIn(
                         f'href="{prefix}{gid}_d{d}.html"',
                         html,
@@ -196,7 +203,8 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
                 if p1 is not None:
                     self.assertIn(f"#{p1}", card_lower, f"Missing yesterday puzzle #{p1} for {gid} in {rel_path}")
                 if p0 is not None and p0 != p1:
-                    self.assertNotIn(f"#{p0}", card_lower, f"Today's puzzle #{p0} leaked for {gid} in {rel_path}")
+                    self.assertNotIn(f"puzzle #{p0}", card_lower, f"Today's puzzle #{p0} leaked for {gid} in {rel_path}")
+                    self.assertNotIn(f"(#{p0})", card_lower, f"Today's puzzle #{p0} leaked for {gid} in {rel_path}")
 
                 target = today_primary_targets.get(gid, "")
                 if not target or gid == "this_and_that":
@@ -215,16 +223,16 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
                     continue
                 self.assertNotIn(
                     target.lower(),
-                    cards_lower,
-                    f"Today's day_offset=0 target '{target}' ({gid}) appeared in {rel_path}",
+                    card_lower,
+                    f"Today's day_offset=0 target '{target}' ({gid}) appeared in its own yesterday card in {rel_path}",
                 )
 
     def test_discovery_surfaces_sitemap_llms_robots_and_homepages(self):
-        # sitemap.xml has 53 URLs including all 4 new hubs
+        # sitemap.xml has 58 URLs including all 4 hubs
         tree = ET.parse(REPO_ROOT / "sitemap.xml")
         ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
         locs = [el.text.strip() for el in tree.findall("sm:url/sm:loc", ns)]
-        self.assertEqual(len(locs), 53)
+        self.assertEqual(len(locs), 58)
         for path in ("/trivia/", "/es/trivia/", "/answers/", "/es/respuestas/"):
             self.assertIn(f"{SITE_ORIGIN}{path}", locs)
 

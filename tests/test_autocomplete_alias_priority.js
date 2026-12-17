@@ -185,6 +185,22 @@ async function runTests() {
         return new Promise(resolve => setTimeout(resolve, 110));
     };
 
+    const getOptionRows = (listEl) => {
+        const rows = [];
+        const walk = (node) => {
+            if (!node || !Array.isArray(node.children)) return;
+            for (const child of node.children) {
+                if (child.className && child.className.includes('fa-dropdown-row')) {
+                    rows.push(child);
+                } else {
+                    walk(child);
+                }
+            }
+        };
+        walk(listEl);
+        return rows;
+    };
+
     // Test 1: Query 'fernandinho' must rank 'Fernandinho (All)' at #1 (Tier 1)
     console.log("Test 1: Query 'fernandinho' priority for 'Fernandinho (All)'");
     const playerInput = getMockElement('test-player-input');
@@ -204,8 +220,9 @@ async function runTests() {
 
     await typeAndSearch(playerInput, 'fernandinho');
 
-    assert(playerList.children.length > 0, "Dropdown should have rendered rows");
-    const firstRow = playerList.children[0];
+    const playerRows = getOptionRows(playerList);
+    assert(playerRows.length > 0, "Dropdown should have rendered rows");
+    const firstRow = playerRows[0];
     const firstRowLabel = firstRow.children.find(c => c.tagName === 'span' && !c.className.includes('fa-row-badge'));
 
     assert.strictEqual(firstRowLabel.textContent, 'Fernandinho (All)', "First result must be 'Fernandinho (All)'");
@@ -234,8 +251,9 @@ async function runTests() {
 
     await typeAndSearch(clubInput, 'barcel');
 
-    assert(clubList.children.length > 0, "Club dropdown should render rows");
-    const firstClubRow = clubList.children[0];
+    const clubRows = getOptionRows(clubList);
+    assert(clubRows.length > 0, "Club dropdown should render rows");
+    const firstClubRow = clubRows[0];
     const firstClubLabel = firstClubRow.children.find(c => c.tagName === 'span');
     assert.strictEqual(firstClubLabel.textContent, 'Barcelona', "First club must be 'Barcelona'");
 
@@ -247,8 +265,9 @@ async function runTests() {
     console.log("Test 3: Query 'rafinha'");
     await typeAndSearch(playerInput, 'rafinha');
 
-    assert(playerList.children.length > 0, "Should render Rafinha rows");
-    const firstRafinhaRow = playerList.children[0];
+    const rafinhaRows = getOptionRows(playerList);
+    assert(rafinhaRows.length > 0, "Should render Rafinha rows");
+    const firstRafinhaRow = rafinhaRows[0];
     const firstRafinhaLabel = firstRafinhaRow.children.find(c => c.tagName === 'span' && !c.className.includes('fa-row-badge'));
     assert.strictEqual(firstRafinhaLabel.textContent, 'Rafinha (All)', "First result must be 'Rafinha (All)'");
     console.log("✓ 'Rafinha (All)' ranked #1 for exact query 'rafinha'");
@@ -313,16 +332,18 @@ async function runTests() {
     });
 
     await typeAndSearch(extraInput, 'ilkay');
-    assert(extraList.children.length === 1, 'ASCII query "ilkay" should match İlkay Gündoğan');
+    const ilkayRows = getOptionRows(extraList);
+    assert(ilkayRows.length === 1, 'ASCII query "ilkay" should match İlkay Gündoğan');
     assert.strictEqual(
-        extraList.children[0].children.find(c => c.tagName === 'span' && !c.className.includes('fa-row-badge')).textContent,
+        ilkayRows[0].children.find(c => c.tagName === 'span' && !c.className.includes('fa-row-badge')).textContent,
         'İlkay Gündoğan'
     );
 
     await typeAndSearch(extraInput, 'yilmaz');
-    assert(extraList.children.length === 1, 'ASCII query "yilmaz" should match Burak Yılmaz');
+    const yilmazRows = getOptionRows(extraList);
+    assert(yilmazRows.length === 1, 'ASCII query "yilmaz" should match Burak Yılmaz');
     assert.strictEqual(
-        extraList.children[0].children.find(c => c.tagName === 'span' && !c.className.includes('fa-row-badge')).textContent,
+        yilmazRows[0].children.find(c => c.tagName === 'span' && !c.className.includes('fa-row-badge')).textContent,
         'Burak Yılmaz'
     );
     console.log("✓ Turkish dotless ı and dotted İ names match ASCII queries");
@@ -330,8 +351,9 @@ async function runTests() {
     // Test 5: Homonym / aliased players retain nationality/position badges while (All) stays badge-free
     console.log("Test 5: Homonym badges preserved for aliased players, suppressed for (All)");
     await typeAndSearch(extraInput, 'gabriel');
-    assert.strictEqual(extraList.children.length, 3, 'Should render both homonyms and (All) entry');
-    const gabrielRows = extraList.children.map(row => ({
+    const gabrielOptionRows = getOptionRows(extraList);
+    assert.strictEqual(gabrielOptionRows.length, 3, 'Should render both homonyms and (All) entry');
+    const gabrielRows = gabrielOptionRows.map(row => ({
         label: row.children.find(c => c.tagName === 'span' && !c.className.includes('fa-row-badge')).textContent,
         badge: (row.children.find(c => c.className && c.className.includes('fa-row-badge')) || {}).textContent || ''
     }));

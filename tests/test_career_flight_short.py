@@ -57,25 +57,22 @@ class TestCareerFlightShort(unittest.TestCase):
         Verifies that transfers are ordered chronologically from first club to last club,
         reversing the puzzle's default reverse chronological order.
         """
-        # Puzzle #75 is Paul Pogba
-        data = load_destination_puzzle(puzzle_num_override=75)
-        self.assertEqual(data["player_name"], "Paul Pogba")
-        self.assertEqual(data["nationality"], "France")
+        # Puzzle #10 is Danilo (Santos -> Porto -> Real Madrid -> Manchester City -> Juventus)
+        data = load_destination_puzzle(puzzle_num_override=10)
+        self.assertEqual(data["player_name"], "Danilo")
+        self.assertEqual(data["nationality"], "Brazil")
 
         legs = data["legs"]
-        self.assertGreaterEqual(len(legs), 2)
+        self.assertGreaterEqual(len(legs), 4)
 
-        # First leg must start from Manchester United and go to Juventus (12/13)
-        self.assertEqual(legs[0]["from_club"], "Manchester United")
-        self.assertEqual(legs[0]["to_club"], "Juventus")
-
-        # Second leg must be Juventus -> Manchester United (16/17)
-        self.assertEqual(legs[1]["from_club"], "Juventus")
-        self.assertEqual(legs[1]["to_club"], "Manchester United")
-
-        # Third leg must be Manchester United -> Juventus (22/23)
-        self.assertEqual(legs[2]["from_club"], "Manchester United")
-        self.assertEqual(legs[2]["to_club"], "Juventus")
+        self.assertEqual(legs[0]["from_club"], "Santos")
+        self.assertEqual(legs[0]["to_club"], "Porto")
+        self.assertEqual(legs[1]["from_club"], "Porto")
+        self.assertEqual(legs[1]["to_club"], "Real Madrid")
+        self.assertEqual(legs[2]["from_club"], "Real Madrid")
+        self.assertEqual(legs[2]["to_club"], "Manchester City")
+        self.assertEqual(legs[3]["from_club"], "Manchester City")
+        self.assertEqual(legs[3]["to_club"], "Juventus")
 
     def test_geo_resolution_and_distance(self):
         """Verifies club coordinates and accurate haversine distances."""
@@ -133,37 +130,37 @@ class TestCareerFlightShort(unittest.TestCase):
     def test_metadata_generation(self):
         """Verifies rich SEO-optimized metadata generation for YouTube and Instagram."""
         from render_career_flight_short import generate_career_flight_metadata
-        data = load_destination_puzzle(puzzle_num_override=75)
+        data = load_destination_puzzle(puzzle_num_override=10)
         meta = generate_career_flight_metadata(data)
 
         # YouTube Title
         yt_title = meta["youtube_title"]
-        self.assertIn("Paul Pogba", yt_title)
+        self.assertIn("Danilo", yt_title)
         self.assertIn("#Shorts", yt_title)
         self.assertLessEqual(len(yt_title), 100)
 
         # YouTube Description
         yt_desc = meta["youtube_description"]
-        self.assertIn("Paul Pogba", yt_desc)
+        self.assertIn("Danilo", yt_desc)
         self.assertIn("Total Distance Flown", yt_desc)
         self.assertIn("https://playmaker.best/games/transfer_destination.html", yt_desc)
         self.assertIn("#football", yt_desc)
-        self.assertIn("#PaulPogba", yt_desc)
+        self.assertIn("#Danilo", yt_desc)
 
         # YouTube Tags
         yt_tags = meta["youtube_tags"]
         self.assertIsInstance(yt_tags, list)
-        self.assertIn("Paul Pogba", yt_tags)
+        self.assertIn("Danilo", yt_tags)
         self.assertIn("career flight map", yt_tags)
         self.assertIn("Shorts", yt_tags)
 
         # Instagram Caption
         ig_caption = meta["instagram_caption"]
-        self.assertIn("PAUL POGBA", ig_caption)
+        self.assertIn("DANILO", ig_caption)
         self.assertIn("RATE HIS CAREER", ig_caption)
         self.assertIn("playmaker.best", ig_caption)
         self.assertIn("#reels", ig_caption)
-        self.assertIn("#PaulPogba", ig_caption)
+        self.assertIn("#Danilo", ig_caption)
         self.assertIn("#flightradar", ig_caption)
         self.assertGreaterEqual(len([w for w in ig_caption.split() if w.startswith("#")]), 15)
 
@@ -251,30 +248,29 @@ class TestCareerFlightShort(unittest.TestCase):
         Verifies that domestic transfers are assigned 'car' travel method
         and international transfers are assigned 'flight' travel method.
         """
-        # Puzzle #20: Nathan Aké (all domestic in England: Chelsea, Watford, Bournemouth, Man City)
-        ake_data = load_destination_puzzle(puzzle_num_override=20)
+        # Puzzle #14: Nathan Aké (all domestic in England)
+        ake_data = load_destination_puzzle(puzzle_num_override=14)
         self.assertEqual(ake_data["player_name"], "Nathan Aké")
         for leg in ake_data["legs"]:
             self.assertEqual(leg["travel_method"], "car", f"Domestic leg {leg['from_club']} -> {leg['to_club']} must be car")
             self.assertTrue(leg["is_domestic"])
 
-        # Puzzle #75: Paul Pogba (all international between England & Italy)
-        pogba_data = load_destination_puzzle(puzzle_num_override=75)
-        for leg in pogba_data["legs"]:
+        # Puzzle #10: Danilo (all international transfers)
+        danilo_data = load_destination_puzzle(puzzle_num_override=10)
+        for leg in danilo_data["legs"]:
             self.assertEqual(leg["travel_method"], "flight", f"International leg {leg['from_club']} -> {leg['to_club']} must be flight")
             self.assertFalse(leg["is_domestic"])
 
-        # Puzzle #1: Karim Benzema (Lyon -> Real Madrid: flight, Real Madrid -> Al-Ittihad: flight, Al-Ittihad -> Al-Hilal: car)
-        benzema_data = load_destination_puzzle(puzzle_num_override=1)
-        legs = benzema_data["legs"]
-        self.assertEqual(legs[0]["travel_method"], "flight")
-        self.assertEqual(legs[1]["travel_method"], "flight")
-        self.assertEqual(legs[2]["travel_method"], "car") # Al-Ittihad -> Al-Hilal (Saudi Arabia)
+        # Puzzle #7: Ademola Lookman (mixed domestic car + international flight)
+        lookman_data = load_destination_puzzle(puzzle_num_override=7)
+        methods = [leg["travel_method"] for leg in lookman_data["legs"]]
+        self.assertIn("car", methods)
+        self.assertIn("flight", methods)
 
     def test_metadata_for_domestic_and_mixed_transfers(self):
         """Verifies metadata adapts title, description, and hashtags for car travel and mixed routes."""
         # Nathan Aké: All domestic
-        ake_data = load_destination_puzzle(puzzle_num_override=20)
+        ake_data = load_destination_puzzle(puzzle_num_override=14)
         ake_meta = generate_career_flight_metadata(ake_data)
         self.assertIn("Career Road Trip", ake_meta["youtube_title"])
         self.assertIn("🚗", ake_meta["youtube_title"])
@@ -284,16 +280,16 @@ class TestCareerFlightShort(unittest.TestCase):
         self.assertIn("career road trip", ake_meta["youtube_tags"])
         self.assertIn("car travel", ake_meta["youtube_tags"])
 
-        # Karim Benzema: Mixed
-        benzema_data = load_destination_puzzle(puzzle_num_override=1)
-        benz_meta = generate_career_flight_metadata(benzema_data)
-        self.assertIn("Career Journey", benz_meta["youtube_title"])
-        self.assertIn("✈️🚗", benz_meta["youtube_title"])
-        self.assertIn("flown", benz_meta["youtube_description"])
-        self.assertIn("driven", benz_meta["youtube_description"])
-        self.assertIn("COMPLETE CAREER JOURNEY", benz_meta["instagram_caption"])
-        self.assertIn("🚗", benz_meta["instagram_caption"])
-        self.assertIn("✈️", benz_meta["instagram_caption"])
+        # Ademola Lookman: Mixed
+        lookman_data = load_destination_puzzle(puzzle_num_override=7)
+        lookman_meta = generate_career_flight_metadata(lookman_data)
+        self.assertIn("Career Journey", lookman_meta["youtube_title"])
+        self.assertIn("✈️🚗", lookman_meta["youtube_title"])
+        self.assertIn("flown", lookman_meta["youtube_description"])
+        self.assertIn("driven", lookman_meta["youtube_description"])
+        self.assertIn("COMPLETE CAREER JOURNEY", lookman_meta["instagram_caption"])
+        self.assertIn("🚗", lookman_meta["instagram_caption"])
+        self.assertIn("✈️", lookman_meta["instagram_caption"])
 
     def test_render_frame_with_car_travel(self):
         """Verifies frame compositor renders correctly with car travel without crashing."""

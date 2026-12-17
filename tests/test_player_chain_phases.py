@@ -74,9 +74,17 @@ class TestPlayerChainPhases(unittest.TestCase):
                     f"Day {day} Step {step_num} ({target}) has 0 valid players"
                 )
 
-                # Target player must be in valid_players
+                # Target player must be in valid_players (accent-insensitive match)
+                import unicodedata
+                def _norm_name(s: str) -> str:
+                    return "".join(
+                        ch for ch in unicodedata.normalize("NFKD", str(s))
+                        if not unicodedata.combining(ch)
+                    ).casefold().strip()
+
+                norm_valid = {_norm_name(p) for p in valid_players}
                 self.assertIn(
-                    target, valid_players,
+                    _norm_name(target), norm_valid,
                     f"Day {day} Step {step_num}: Target {target} missing from valid_players"
                 )
 

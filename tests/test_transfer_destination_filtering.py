@@ -117,9 +117,9 @@ class TestTransferDestinationFiltering(unittest.TestCase):
             self.assertGreaterEqual(float(tr["transfer_fee"]), 1_000_000)
 
         # Destination game runs reversed (most recent first):
-        # Lille -> AC Milan, then Sporting CP -> Lille
+        # Lille -> Milan, then Sporting CP -> Lille
         self.assertEqual(transfers[0]["from_club_name"], "Lille")
-        self.assertEqual(transfers[0]["to_club_name"], "AC Milan")
+        self.assertEqual(transfers[0]["to_club_name"], "Milan")
         self.assertEqual(transfers[1]["from_club_name"], "Sporting CP")
         self.assertEqual(transfers[1]["to_club_name"], "Lille")
 
@@ -233,9 +233,9 @@ class TestTransferDestinationFiltering(unittest.TestCase):
                 game_data, _ = load_transfer_destination(999)
                 self.assertIsNotNone(game_data)
                 self.assertEqual(len(game_data["transfers"]), 2)
-                # transfers are reversed (recent first): Lille -> AC Milan, Sporting CP -> Lille
+                # transfers are reversed (recent first): Lille -> Milan, Sporting CP -> Lille
                 self.assertEqual(game_data["transfers"][0]["from_club_name"], "Lille")
-                self.assertEqual(game_data["transfers"][0]["to_club_name"], "AC Milan")
+                self.assertEqual(game_data["transfers"][0]["to_club_name"], "Milan")
                 self.assertEqual(game_data["transfers"][1]["from_club_name"], "Sporting CP")
                 self.assertEqual(game_data["transfers"][1]["to_club_name"], "Lille")
             finally:
