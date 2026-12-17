@@ -39,6 +39,9 @@ var APPROVED_REVIEWS_CACHE_KEY = 'approved_reviews_v1';
 var SHEET_HEADERS_CACHE_KEY_EVENTS = 'sheet_headers_v1_events';
 var SHEET_HEADERS_CACHE_KEY_FEEDBACK = 'sheet_headers_v1_feedback';
 var SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS = 'sheet_headers_v1_var_reviews';
+var SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES = 'sheet_headers_v1_puzzle_overrides';
+var OVERRIDE_KEYS_CACHE_KEY = 'override_keys_v1';
+var OVERRIDE_KEYS_CACHE_TTL_SECONDS = 21600; // 6 hours (Apps Script CacheService maximum)
 
 /**
  * Computes UTF-8 byte length of a string without relying on Node-only APIs.
@@ -449,6 +452,11 @@ function ensureFeedbackHeaders(sheet) {
  * Ensures VAR Reviews sheet headers include all standard and debugging columns without shifting existing data.
  */
 function ensureVarReviewsHeaders(sheet) {
+  var cachedHeaders = safeCacheGetJson_(SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS);
+  if (Array.isArray(cachedHeaders) && cachedHeaders.length >= 24) {
+    return cachedHeaders.slice();
+  }
+
   var lastCol = sheet.getLastColumn();
   var defaultVarHeaders = [
     'Timestamp',
@@ -485,11 +493,6 @@ function ensureVarReviewsHeaders(sheet) {
       .setFontColor('#39ff14');
     safeCachePutJson_(SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS, defaultVarHeaders, SHEET_HEADERS_CACHE_TTL_SECONDS);
     return defaultVarHeaders;
-  }
-
-  var cachedHeaders = safeCacheGetJson_(SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS);
-  if (Array.isArray(cachedHeaders) && cachedHeaders.length === lastCol) {
-    return cachedHeaders.slice();
   }
 
   var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
@@ -638,6 +641,9 @@ var VAR_MAX_GUESS_LENGTH = 100;
 var VAR_MAX_THEME_LENGTH = 200;
 var VAR_MAX_CONTEXT_LENGTH = 500;
 var VAR_MAX_WATERFALL_ATTEMPTS = 2;
+var VAR_DEADLINE_MS = 22000;
+var VAR_LOG_MAX_RAW_RESPONSE_CHARS = 8000;
+var VAR_LOG_MAX_REQUEST_PAYLOAD_CHARS = 4000;
 var VAR_RATE_LIMIT_WINDOW_SEC = 60;
 var VAR_VISITOR_MAX_PER_WINDOW = 5;
 var VAR_GLOBAL_MAX_PER_WINDOW = 30;
@@ -982,9 +988,276 @@ function sanitizeVarText(value, maxLen) {
 }
 
 /**
- * Handles real-time VAR checks using search-grounded Gemini models only.
+ * Truncates oversized log strings before writing to Google Sheets while preserving readability.
+ */
+function truncateLogText_(text, maxChars) {
+  if (text === null || text === undefined) return '';
+  var str = String(text);
+  if (typeof maxChars !== 'number' || maxChars <= 0 || str.length <= maxChars) {
+    return str;
+  }
+  var suffix = '...[TRUNCATED]';
+  if (maxChars <= suffix.length) {
+    return str.substring(0, maxChars);
+  }
+  return str.substring(0, maxChars - suffix.length) + suffix;
+}
+
+/**
+ * Builds a normalized deduplication key for Puzzle Overrides rows: gameId|puzzleNum|guessLower.
+ */
+function buildOverrideDedupKey_(gameId, puzzleNum, guess) {
+  return String(gameId || '') + '|' + (parseInt(puzzleNum, 10) || 0) + '|' + String(guess || '').toLowerCase();
+}
+
+/**
+ * Returns the game-specific VAR verification criteria block scoped to the active gameId.
+ */
+function getVarGameCriteria_(gameId, theme, guess) {
+  var criteriaByGame = {
+    top_transfers:
+      "- For 'top_transfers':\n" +
+      "   * Mode Check: Determine if the theme is a Club (e.g. 'Real Madrid', 'Arsenal', 'Wolverhampton Wanderers') or a Nationality (e.g. 'Ivory Coast', 'Brazil', 'France').\n" +
+      "   * If Club Mode: The puzzle is strictly for RECORD SIGNINGS / INCOMING ARRIVALS to that club. The guessed player (" + guess + ") MUST have completed a senior professional transfer TO that club (the target club MUST be the buying club / 'to_club') with an official fee meeting or exceeding the cutoff fee. If the incoming fee is below the cutoff (e.g. €17.5M < €23.0M cutoff), or if it is an outgoing sale/departure FROM the club, set accepted=false. Outgoing sales/departures FROM the club (where the target club was the selling club / 'from_club') are STRICTLY INVALID and MUST be rejected with accepted=false. Return exact 'from_club', 'to_club', 'year', and 'fee_amount'.\n" +
+      "   * If Nationality Mode: The guessed player (" + guess + ") MUST be an official international representative of that country in senior football AND must have had a senior club-to-club transfer with an official fee meeting or exceeding the cutoff fee. If the fee is below the cutoff, set accepted=false. Return the exact selling club ('from_club'), buying club ('to_club'), 'year', 'fee_amount', and 'nationality'. If the player is NOT of that nationality or their record transfer fee is below the cutoff, set accepted=false.",
+    top_scorers:
+      "- For 'top_scorers':\n" +
+      "   * The guessed player (" + guess + ") MUST have scored goals in the EXACT competition and season specified in '" + theme + "'.\n" +
+      "   * The 'goals' field MUST be strictly the goals scored ONLY in that competition and season (NEVER domestic league or all-competition totals). If their goals equal or exceed the 10th-place cutoff, set accepted=true, otherwise accepted=false.",
+    player_chain:
+      "- For 'player_chain':\n" +
+      "   * The context specifies required clubs (e.g. 'Must have played for Club A & Club B & Club C'). The guessed player (" + guess + ") MUST have played senior professional matches for ALL listed clubs. If they missed even one club, set accepted=false.",
+    passport_fc:
+      "- For 'passport_fc':\n" +
+      "   * The theme is the Anchor Club and the context specifies the nationality. The guessed player (" + guess + ") MUST have represented that nationality internationally AND played for the anchor club in their senior career. If both true, set accepted=true, else false.",
+    transfer_destination:
+      "- For 'transfer_destination':\n" +
+      "   * The guessed club (" + guess + ") must be a club the target player actually played for / signed for in their senior career.",
+    club_connect:
+      "- For 'club_connect':\n" +
+      "   * The guessed club (" + guess + ") must be a club that ALL listed hint players played for during their senior careers.",
+    anyone_but:
+      "- For 'anyone_but':\n" +
+      "   * The context specifies the 3 criteria tables and the excluded player. Guessed player (" + guess + ") must satisfy one or more table criteria AND must NOT be the excluded player.\n" +
+      "   * If accepted, specify 'table_number' (integer 1, 2, or 3) and 'table_numbers' (array of integers, e.g. [1] or [1, 2]) indicating which table(s) the player qualifies for, and mention the matching table number in the reason.",
+    this_and_that:
+      "- For 'this_and_that':\n" +
+      "   * The theme and context specify two intersection criteria statements (Statement A and Statement B). The guessed player (" + guess + ") MUST genuinely satisfy BOTH Statement A AND Statement B based on official senior professional career records (clubs, nationalities, leagues, trophies, managers, or teammates).\n" +
+      "   * If the player satisfies only one of the two statements, or neither statement, or if their career record cannot be verified with 100% certainty, you MUST set accepted=false."
+  };
+
+  if (Object.prototype.hasOwnProperty.call(criteriaByGame, gameId)) {
+    return criteriaByGame[gameId];
+  }
+  return "- For '" + gameId + "':\n" +
+    "   * Verify strictly against official senior professional football records that '" + guess + "' satisfies the theme ('" + theme + "') and extra context. If it cannot be verified with 100% certainty, set accepted=false.";
+}
+
+/**
+ * Builds the VAR referee prompt scoped strictly to the active gameId while preserving
+ * shared anti-hallucination rules and the exact JSON output schema.
+ */
+function buildVarPrompt(gameId, theme, guess, context) {
+  return "You are the official Video Assistant Referee (VAR) for FootyArcade / Playmaker football trivia.\n" +
+    "A player guessed '" + guess + "' and it was flagged incorrect. The player appealed for an official VAR Review.\n\n" +
+    "APPEAL DETAILS:\n" +
+    "- Game Type: " + gameId + "\n" +
+    "- Puzzle Theme / Target: " + theme + "\n" +
+    "- Guessed Player / Answer: " + guess + "\n" +
+    "- Extra Context / Cutoff: " + context + "\n\n" +
+    "STRICT FACT-CHECKING RULES (You must be strict, impartial, and skeptical):\n" +
+    "1. DEFAULT TO REJECT (accepted=false): Most appeals are invalid guesses. Overturn the pitch ruling (accepted=true) ONLY if you can verify with 100% historical accuracy against official football databases (Transfermarkt, FIFA, UEFA) that the guess meets all requirements.\n" +
+    "2. ZERO HALLUCINATION POLICY & PLAYER DISAMBIGUATION: NEVER invent fake transfers, imaginary clubs, unverified transfer fees, or fictitious player records. Verify recent and historical transfers up through 2026. Search specifically for the exact first name and last name of '" + guess + "' to avoid confusing with different players sharing the same surname (e.g. Yan Diomande to Real Madrid in 2026 is distinct from Mohamed Diomande or Ousmane Diomande). If the player never played for the club, is not of that nationality, or the transfer fee is below the cutoff, you MUST set accepted=false.\n" +
+    "3. STRICT NUMERIC THRESHOLD ENFORCEMENT (Compare fees/goals mathematically):\n" +
+    "   * For 'top_transfers': You MUST compare the official transfer fee mathematically against the cutoff fee provided in Extra Context. If the transfer fee is even €1 below the cutoff fee (for example, a fee of €17.5M when the cutoff is €23.0M), the transfer is NOT a top record signing and you MUST set accepted=false with a reason stating the fee is below the cutoff.\n" +
+    "   * For 'top_scorers': You MUST compare the goals scored in that competition mathematically against the cutoff goals. If goals < cutoff, you MUST set accepted=false.\n\n" +
+    "GAME SPECIFIC VERIFICATION CRITERIA:\n" +
+    getVarGameCriteria_(gameId, theme, guess) + "\n\n" +
+    "OUTPUT SCHEMA:\n" +
+    "Return ONLY a valid JSON object matching this schema:\n" +
+    "{\n" +
+    '  "accepted": true,\n' +
+    '  "reason": "1 concise factual sentence explaining the referee ruling and exact historical record",\n' +
+    '  "stat": "Short stat label (e.g. \'€35.0M Transfer\' or \'8 Goals\')",\n' +
+    '  "fee_amount": 35000000,\n' +
+    '  "year": "2021",\n' +
+    '  "from_club": "Selling Club Name",\n' +
+    '  "to_club": "Buying Club Name",\n' +
+    '  "goals": 0,\n' +
+    '  "club": "Club Name",\n' +
+    '  "appearances": "10",\n' +
+    '  "nationality": "Country Name",\n' +
+    '  "table_number": 1,\n' +
+    '  "table_numbers": [1]\n' +
+    "}";
+}
+
+/**
+ * Evaluates a single Gemini HTTPResponse object and extracts a parsed VAR verdict if valid.
+ */
+function evaluateGeminiVarResponse_(step, res) {
+  var code = res.getResponseCode();
+  var text = res.getContentText();
+  if (code === 200) {
+    var resJson = JSON.parse(text);
+    var candidate = resJson.candidates && resJson.candidates[0];
+    var partText = '';
+    if (candidate && candidate.content && candidate.content.parts) {
+      for (var p = 0; p < candidate.content.parts.length; p++) {
+        if (candidate.content.parts[p].text) {
+          partText += candidate.content.parts[p].text;
+        }
+      }
+    }
+    var parsed = parseVarJsonResponse(partText);
+    if (parsed && typeof parsed.accepted === 'boolean') {
+      return {
+        ok: true,
+        parsed: parsed,
+        modelUsed: step.model + ' (Search Grounded)',
+        rawResponse: text,
+        error: ''
+      };
+    }
+    return {
+      ok: false,
+      rawResponse: text,
+      error: "Gemini " + step.model + " (search=true) 200 invalid JSON: " + partText.substring(0, 150)
+    };
+  }
+  return {
+    ok: false,
+    rawResponse: text,
+    error: "Gemini " + step.model + " (search=true) HTTP " + code + ": " + text.substring(0, 150)
+  };
+}
+
+/**
+ * Executes a bounded tier of search-grounded Gemini models in parallel using UrlFetchApp.fetchAll
+ * and selects the highest-priority valid JSON verdict.
+ */
+function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey) {
+  var batchRequests = [];
+  for (var i = 0; i < tierSteps.length; i++) {
+    var step = tierSteps[i];
+    var geminiUrl = "https://generativelanguage.googleapis.com/v1beta/models/" + step.model + ":generateContent";
+    var geminiBody = {
+      contents: [
+        {
+          role: "user",
+          parts: [
+            { text: "SYSTEM: You are a strict, skeptical official football referee VAR fact-checker. Return ONLY valid JSON matching the requested schema.\n\n" + prompt }
+          ]
+        }
+      ],
+      generationConfig: {
+        temperature: 0.0
+      },
+      tools: [{ googleSearch: {} }]
+    };
+    batchRequests.push({
+      url: geminiUrl,
+      method: "post",
+      contentType: "application/json",
+      headers: {
+        "x-goog-api-key": geminiApiKey
+      },
+      payload: JSON.stringify(geminiBody),
+      muteHttpExceptions: true
+    });
+  }
+
+  var batchErrors = [];
+  var lastRawResponse = '';
+
+  if (typeof UrlFetchApp !== 'undefined' && UrlFetchApp && typeof UrlFetchApp.fetchAll === 'function') {
+    var responses;
+    try {
+      responses = UrlFetchApp.fetchAll(batchRequests);
+    } catch (batchErr) {
+      return {
+        success: false,
+        rawResponse: '',
+        errorDetails: 'Gemini batch Exception: ' + batchErr.toString()
+      };
+    }
+
+    for (var r = 0; r < responses.length; r++) {
+      var stepMeta = tierSteps[r];
+      try {
+        var evaluated = evaluateGeminiVarResponse_(stepMeta, responses[r]);
+        if (evaluated.rawResponse) {
+          lastRawResponse = evaluated.rawResponse;
+        }
+        if (evaluated.ok) {
+          return {
+            success: true,
+            parsed: evaluated.parsed,
+            modelUsed: evaluated.modelUsed,
+            rawResponse: evaluated.rawResponse,
+            errorDetails: batchErrors.join(' | ')
+          };
+        }
+        if (evaluated.error) {
+          batchErrors.push(evaluated.error);
+        }
+      } catch (evalErr) {
+        batchErrors.push((stepMeta.provider + "/" + stepMeta.model) + " Exception: " + evalErr.toString());
+      }
+    }
+
+    return {
+      success: false,
+      rawResponse: lastRawResponse,
+      errorDetails: batchErrors.join(' | ')
+    };
+  }
+
+  // Compatibility fallback for local unit-test mocks that only stub UrlFetchApp.fetch
+  for (var f = 0; f < batchRequests.length; f++) {
+    var req = batchRequests[f];
+    var fStep = tierSteps[f];
+    try {
+      var res = UrlFetchApp.fetch(req.url, {
+        method: req.method,
+        contentType: req.contentType,
+        headers: req.headers,
+        payload: req.payload,
+        muteHttpExceptions: req.muteHttpExceptions
+      });
+      var fEval = evaluateGeminiVarResponse_(fStep, res);
+      if (fEval.rawResponse) {
+        lastRawResponse = fEval.rawResponse;
+      }
+      if (fEval.ok) {
+        return {
+          success: true,
+          parsed: fEval.parsed,
+          modelUsed: fEval.modelUsed,
+          rawResponse: fEval.rawResponse,
+          errorDetails: batchErrors.join(' | ')
+        };
+      }
+      if (fEval.error) {
+        batchErrors.push(fEval.error);
+      }
+    } catch (fetchErr) {
+      batchErrors.push((fStep.provider + "/" + fStep.model) + " Exception: " + fetchErr.toString());
+    }
+  }
+
+  return {
+    success: false,
+    rawResponse: lastRawResponse,
+    errorDetails: batchErrors.join(' | ')
+  };
+}
+
+/**
+ * Handles real-time VAR checks using tiered parallel search-grounded Gemini models.
  */
 function handleVarCheck(payload) {
+  var requestStartMs = Date.now();
   var validationError = validateVarPayload(payload);
   if (validationError) {
     return ContentService.createTextOutput(JSON.stringify({
@@ -1075,6 +1348,9 @@ function handleVarCheck(payload) {
   var rawResponse = '';
   var errorDetails = '';
   var prompt = '';
+  var tierUsed = 0;
+  var llmStartMs = Date.now();
+  var llmElapsedMs = 0;
 
   if (!geminiApiKey) {
     varResult.reason = 'VAR review service error: GEMINI_API_KEY is not configured in Script Properties.';
@@ -1082,150 +1358,59 @@ function handleVarCheck(payload) {
     errorDetails = 'Missing GEMINI_API_KEY in Script Properties';
   } else {
     try {
-      prompt = "You are the official Video Assistant Referee (VAR) for FootyArcade / Playmaker football trivia.\n" +
-        "A player guessed '" + guess + "' and it was flagged incorrect. The player appealed for an official VAR Review.\n\n" +
-        "APPEAL DETAILS:\n" +
-        "- Game Type: " + gameId + "\n" +
-        "- Puzzle Theme / Target: " + theme + "\n" +
-        "- Guessed Player / Answer: " + guess + "\n" +
-        "- Extra Context / Cutoff: " + context + "\n\n" +
-        "STRICT FACT-CHECKING RULES (You must be strict, impartial, and skeptical):\n" +
-        "1. DEFAULT TO REJECT (accepted=false): Most appeals are invalid guesses. Overturn the pitch ruling (accepted=true) ONLY if you can verify with 100% historical accuracy against official football databases (Transfermarkt, FIFA, UEFA) that the guess meets all requirements.\n" +
-        "2. ZERO HALLUCINATION POLICY & PLAYER DISAMBIGUATION: NEVER invent fake transfers, imaginary clubs, unverified transfer fees, or fictitious player records. Verify recent and historical transfers up through 2026. Search specifically for the exact first name and last name of '" + guess + "' to avoid confusing with different players sharing the same surname (e.g. Yan Diomande to Real Madrid in 2026 is distinct from Mohamed Diomande or Ousmane Diomande). If the player never played for the club, is not of that nationality, or the transfer fee is below the cutoff, you MUST set accepted=false.\n" +
-        "3. STRICT NUMERIC THRESHOLD ENFORCEMENT (Compare fees/goals mathematically):\n" +
-        "   * For 'top_transfers': You MUST compare the official transfer fee mathematically against the cutoff fee provided in Extra Context. If the transfer fee is even €1 below the cutoff fee (for example, a fee of €17.5M when the cutoff is €23.0M), the transfer is NOT a top record signing and you MUST set accepted=false with a reason stating the fee is below the cutoff.\n" +
-        "   * For 'top_scorers': You MUST compare the goals scored in that competition mathematically against the cutoff goals. If goals < cutoff, you MUST set accepted=false.\n\n" +
-        "GAME SPECIFIC VERIFICATION CRITERIA:\n" +
-        "- For 'top_transfers':\n" +
-        "   * Mode Check: Determine if the theme is a Club (e.g. 'Real Madrid', 'Arsenal', 'Wolverhampton Wanderers') or a Nationality (e.g. 'Ivory Coast', 'Brazil', 'France').\n" +
-        "   * If Club Mode: The puzzle is strictly for RECORD SIGNINGS / INCOMING ARRIVALS to that club. The guessed player (" + guess + ") MUST have completed a senior professional transfer TO that club (the target club MUST be the buying club / 'to_club') with an official fee meeting or exceeding the cutoff fee. If the incoming fee is below the cutoff (e.g. €17.5M < €23.0M cutoff), or if it is an outgoing sale/departure FROM the club, set accepted=false. Outgoing sales/departures FROM the club (where the target club was the selling club / 'from_club') are STRICTLY INVALID and MUST be rejected with accepted=false. Return exact 'from_club', 'to_club', 'year', and 'fee_amount'.\n" +
-        "   * If Nationality Mode: The guessed player (" + guess + ") MUST be an official international representative of that country in senior football AND must have had a senior club-to-club transfer with an official fee meeting or exceeding the cutoff fee. If the fee is below the cutoff, set accepted=false. Return the exact selling club ('from_club'), buying club ('to_club'), 'year', 'fee_amount', and 'nationality'. If the player is NOT of that nationality or their record transfer fee is below the cutoff, set accepted=false.\n" +
-        "- For 'top_scorers':\n" +
-        "   * The guessed player (" + guess + ") MUST have scored goals in the EXACT competition and season specified in '" + theme + "'.\n" +
-        "   * The 'goals' field MUST be strictly the goals scored ONLY in that competition and season (NEVER domestic league or all-competition totals). If their goals equal or exceed the 10th-place cutoff, set accepted=true, otherwise accepted=false.\n" +
-        "- For 'player_chain':\n" +
-        "   * The context specifies required clubs (e.g. 'Must have played for Club A & Club B & Club C'). The guessed player (" + guess + ") MUST have played senior professional matches for ALL listed clubs. If they missed even one club, set accepted=false.\n" +
-        "- For 'passport_fc':\n" +
-        "   * The theme is the Anchor Club and the context specifies the nationality. The guessed player (" + guess + ") MUST have represented that nationality internationally AND played for the anchor club in their senior career. If both true, set accepted=true, else false.\n" +
-        "- For 'transfer_destination':\n" +
-        "   * The guessed club (" + guess + ") must be a club the target player actually played for / signed for in their senior career.\n" +
-        "- For 'club_connect':\n" +
-        "   * The guessed club (" + guess + ") must be a club that ALL listed hint players played for during their senior careers.\n" +
-        "- For 'anyone_but':\n" +
-        "   * The context specifies the 3 criteria tables and the excluded player. Guessed player (" + guess + ") must satisfy one or more table criteria AND must NOT be the excluded player.\n" +
-        "   * If accepted, specify 'table_number' (integer 1, 2, or 3) and 'table_numbers' (array of integers, e.g. [1] or [1, 2]) indicating which table(s) the player qualifies for, and mention the matching table number in the reason.\n" +
-        "- For 'this_and_that':\n" +
-        "   * The theme and context specify two intersection criteria statements (Statement A and Statement B). The guessed player (" + guess + ") MUST genuinely satisfy BOTH Statement A AND Statement B based on official senior professional career records (clubs, nationalities, leagues, trophies, managers, or teammates).\n" +
-        "   * If the player satisfies only one of the two statements, or neither statement, or if their career record cannot be verified with 100% certainty, you MUST set accepted=false.\n\n" +
-        "OUTPUT SCHEMA:\n" +
-        "Return ONLY a valid JSON object matching this schema:\n" +
-        "{\n" +
-        '  "accepted": true,\n' +
-        '  "reason": "1 concise factual sentence explaining the referee ruling and exact historical record",\n' +
-        '  "stat": "Short stat label (e.g. \'€35.0M Transfer\' or \'8 Goals\')",\n' +
-        '  "fee_amount": 35000000,\n' +
-        '  "year": "2021",\n' +
-        '  "from_club": "Selling Club Name",\n' +
-        '  "to_club": "Buying Club Name",\n' +
-        '  "goals": 0,\n' +
-        '  "club": "Club Name",\n' +
-        '  "appearances": "10",\n' +
-        '  "nationality": "Country Name",\n' +
-        '  "table_number": 1,\n' +
-        '  "table_numbers": [1]\n' +
-        "}";
+      prompt = buildVarPrompt(gameId, theme, guess, context);
 
-      // Build Search-Grounded Gemini Waterfall Pipeline (ungrounded models disallowed)
-      var waterfallSteps = [
-        { provider: 'gemini', model: 'gemini-2.5-flash', useSearch: true },
-        { provider: 'gemini', model: 'gemini-2.5-flash-lite', useSearch: true }
+      // Two bounded parallel search-grounded Gemini tiers (ungrounded models disallowed)
+      var modelTiers = [
+        [
+          { provider: 'gemini', model: 'gemini-2.5-flash', useSearch: true },
+          { provider: 'gemini', model: 'gemini-2.5-flash-lite', useSearch: true }
+        ],
+        [
+          { provider: 'gemini', model: 'gemini-2.5-flash-lite', useSearch: true },
+          { provider: 'gemini', model: 'gemini-2.5-flash', useSearch: true }
+        ]
       ];
 
       var success = false;
-      var lastError = "";
-      var startTime = new Date().getTime();
-      var maxAttempts = Math.min(waterfallSteps.length, VAR_MAX_WATERFALL_ATTEMPTS);
+      var maxTiers = Math.min(modelTiers.length, VAR_MAX_WATERFALL_ATTEMPTS);
 
-      for (var s = 0; s < maxAttempts; s++) {
-        // Guard against total Apps Script execution exceeding gateway limits (22s max)
-        if (new Date().getTime() - startTime > 22000) {
-          lastError = "VAR evaluation reached 22s deadline limit before completing waterfall.";
+      for (var t = 0; t < maxTiers; t++) {
+        if (t > 0 && (Date.now() - llmStartMs) >= VAR_DEADLINE_MS) {
+          var deadlineErr = "VAR evaluation reached " + Math.round(VAR_DEADLINE_MS / 1000) + "s deadline limit before Tier " + (t + 1) + ".";
+          errorDetails = (errorDetails ? errorDetails + ' | ' : '') + deadlineErr;
           break;
         }
-        var step = waterfallSteps[s];
-        try {
-          var geminiUrl = "https://generativelanguage.googleapis.com/v1beta/models/" + step.model + ":generateContent";
-          var geminiBody = {
-            contents: [
-              {
-                role: "user",
-                parts: [
-                  { text: "SYSTEM: You are a strict, skeptical official football referee VAR fact-checker. Return ONLY valid JSON matching the requested schema.\n\n" + prompt }
-                ]
-              }
-            ],
-            generationConfig: {
-              temperature: 0.0
-            },
-            tools: [{ googleSearch: {} }]
-          };
 
-          var res = UrlFetchApp.fetch(geminiUrl, {
-            method: "post",
-            contentType: "application/json",
-            headers: {
-              "x-goog-api-key": geminiApiKey
-            },
-            payload: JSON.stringify(geminiBody),
-            muteHttpExceptions: true
-          });
+        var tierOutcome = runVarModelTierBatch_(modelTiers[t], prompt, geminiApiKey);
+        if (tierOutcome.rawResponse) {
+          rawResponse = tierOutcome.rawResponse;
+        }
+        if (tierOutcome.errorDetails) {
+          errorDetails = (errorDetails ? errorDetails + ' | ' : '') + tierOutcome.errorDetails;
+        }
 
-          var code = res.getResponseCode();
-          var text = res.getContentText();
-          rawResponse = text;
-
-          if (code === 200) {
-            var resJson = JSON.parse(text);
-            var candidate = resJson.candidates && resJson.candidates[0];
-            var partText = '';
-            if (candidate && candidate.content && candidate.content.parts) {
-              for (var p = 0; p < candidate.content.parts.length; p++) {
-                if (candidate.content.parts[p].text) {
-                  partText += candidate.content.parts[p].text;
-                }
-              }
-            }
-            var parsed = parseVarJsonResponse(partText);
-            if (parsed && typeof parsed.accepted === 'boolean') {
-              modelUsed = step.model + ' (Search Grounded)';
-              varResult.accepted = parsed.accepted === true;
-              varResult.reason = sanitizeVarText(parsed.reason || (varResult.accepted ? 'Appeal accepted after VAR review!' : 'The VAR challenge was rejected and the on-pitch ruling stands.'), 400);
-              varResult.stat = sanitizeVarText(parsed.stat || '', 120);
-              varResult.fee_amount = Number(parsed.fee_amount) || 0;
-              varResult.year = sanitizeVarText(parsed.year ? parsed.year.toString() : '', 32);
-              varResult.from_club = sanitizeVarText(parsed.from_club || '', 120);
-              varResult.to_club = sanitizeVarText(parsed.to_club || '', 120);
-              varResult.goals = parseInt(parsed.goals, 10) || 0;
-              varResult.club = sanitizeVarText(parsed.club || '', 120);
-              varResult.appearances = sanitizeVarText(parsed.appearances ? parsed.appearances.toString() : '', 32);
-              varResult.nationality = sanitizeVarText(parsed.nationality || '', 80);
-              varResult.table_number = parseInt(parsed.table_number || (parsed.table_numbers && parsed.table_numbers[0]) || 0, 10) || 0;
-              varResult.table_numbers = Array.isArray(parsed.table_numbers)
-                ? parsed.table_numbers.map(function (n) { return parseInt(n, 10) || 0; }).filter(function (n) { return n > 0; })
-                : (varResult.table_number ? [varResult.table_number] : []);
-              success = true;
-              break;
-            } else {
-              lastError = "Gemini " + step.model + " (search=true) 200 invalid JSON: " + partText.substring(0, 150);
-              errorDetails = (errorDetails ? errorDetails + ' | ' : '') + lastError;
-            }
-          } else {
-            lastError = "Gemini " + step.model + " (search=true) HTTP " + code + ": " + text.substring(0, 150);
-            errorDetails = (errorDetails ? errorDetails + ' | ' : '') + lastError;
-          }
-        } catch (stepErr) {
-          lastError = (step.provider + "/" + step.model) + " Exception: " + stepErr.toString();
-          errorDetails = (errorDetails ? errorDetails + ' | ' : '') + lastError;
+        if (tierOutcome.success && tierOutcome.parsed) {
+          var parsed = tierOutcome.parsed;
+          tierUsed = t + 1;
+          modelUsed = tierOutcome.modelUsed;
+          varResult.accepted = parsed.accepted === true;
+          varResult.reason = sanitizeVarText(parsed.reason || (varResult.accepted ? 'Appeal accepted after VAR review!' : 'The VAR challenge was rejected and the on-pitch ruling stands.'), 400);
+          varResult.stat = sanitizeVarText(parsed.stat || '', 120);
+          varResult.fee_amount = Number(parsed.fee_amount) || 0;
+          varResult.year = sanitizeVarText(parsed.year ? parsed.year.toString() : '', 32);
+          varResult.from_club = sanitizeVarText(parsed.from_club || '', 120);
+          varResult.to_club = sanitizeVarText(parsed.to_club || '', 120);
+          varResult.goals = parseInt(parsed.goals, 10) || 0;
+          varResult.club = sanitizeVarText(parsed.club || '', 120);
+          varResult.appearances = sanitizeVarText(parsed.appearances ? parsed.appearances.toString() : '', 32);
+          varResult.nationality = sanitizeVarText(parsed.nationality || '', 80);
+          varResult.table_number = parseInt(parsed.table_number || (parsed.table_numbers && parsed.table_numbers[0]) || 0, 10) || 0;
+          varResult.table_numbers = Array.isArray(parsed.table_numbers)
+            ? parsed.table_numbers.map(function (n) { return parseInt(n, 10) || 0; }).filter(function (n) { return n > 0; })
+            : (varResult.table_number ? [varResult.table_number] : []);
+          success = true;
+          break;
         }
       }
 
@@ -1263,18 +1448,24 @@ function handleVarCheck(payload) {
       errorDetails = (errorDetails ? errorDetails + ' | ' : '') + apiErr.toString();
     }
   }
+  llmElapsedMs = Date.now() - llmStartMs;
 
   // Log to "VAR Reviews" tab in Google Sheet
+  var sheetsStartMs = Date.now();
   try {
     var doc = SpreadsheetApp.getActiveSpreadsheet();
     var sheet = doc.getSheetByName('VAR Reviews');
     if (!sheet) {
       sheet = doc.insertSheet('VAR Reviews');
+      safeCacheRemoveKeys_([SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS]);
     }
 
     var sensitiveSecrets = [geminiApiKey];
     var safeErrorDetails = redactSensitiveText(errorDetails, sensitiveSecrets);
-    var safeRawResponse = redactSensitiveText(rawResponse, sensitiveSecrets);
+    var safeRawResponse = truncateLogText_(
+      redactSensitiveText(rawResponse, sensitiveSecrets),
+      VAR_LOG_MAX_RAW_RESPONSE_CHARS
+    );
 
     var safePayloadForLog = {};
     for (var pk in payload) {
@@ -1282,6 +1473,10 @@ function handleVarCheck(payload) {
         safePayloadForLog[pk] = payload[pk];
       }
     }
+    var safeRequestPayload = truncateLogText_(
+      JSON.stringify(safePayloadForLog),
+      VAR_LOG_MAX_REQUEST_PAYLOAD_CHARS
+    );
 
     var varHeaders = ensureVarReviewsHeaders(sheet);
     var varRow = buildVarReviewsRow(varHeaders, {
@@ -1306,7 +1501,7 @@ function handleVarCheck(payload) {
       modelUsed: modelUsed,
       prompt: prompt,
       rawResponse: safeRawResponse,
-      requestPayload: JSON.stringify(safePayloadForLog),
+      requestPayload: safeRequestPayload,
       errorDetails: safeErrorDetails,
       url: url
     });
@@ -1317,6 +1512,7 @@ function handleVarCheck(payload) {
     if (varResult.accepted && !varResult.isError) {
       try {
         var overridesSheet = doc.getSheetByName('Puzzle Overrides');
+        var createdOverridesSheet = false;
         if (!overridesSheet) {
           overridesSheet = doc.insertSheet('Puzzle Overrides');
           overridesSheet.appendRow([
@@ -1333,27 +1529,36 @@ function handleVarCheck(payload) {
             'Reason',
             'Status'
           ]);
-          overridesSheet.getRange(1, 1, 1, overridesSheet.getLastColumn())
+          overridesSheet.getRange(1, 1, 1, 12)
             .setFontWeight('bold')
             .setBackground('#1c1b1b')
             .setFontColor('#39ff14');
+          safeCachePutJson_(SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES, 11, SHEET_HEADERS_CACHE_TTL_SECONDS);
+          createdOverridesSheet = true;
         } else {
           ensurePuzzleOverridesHeaders(overridesSheet);
         }
 
-        var existingRows = overridesSheet.getDataRange().getValues();
+        var dedupKey = buildOverrideDedupKey_(gameId, puzzleNum, guess);
+        var overrideKeyIndex = createdOverridesSheet ? {} : safeCacheGetJson_(OVERRIDE_KEYS_CACHE_KEY);
         var alreadySaved = false;
-        for (var r = 1; r < existingRows.length; r++) {
-          if (existingRows[r][1] === gameId &&
-            parseInt(existingRows[r][2], 10) === parseInt(puzzleNum, 10) &&
-            existingRows[r][3].toString().toLowerCase() === guess.toLowerCase()) {
-            alreadySaved = true;
-            break;
+
+        if (overrideKeyIndex && typeof overrideKeyIndex === 'object' && !Array.isArray(overrideKeyIndex)) {
+          alreadySaved = Object.prototype.hasOwnProperty.call(overrideKeyIndex, dedupKey);
+        } else {
+          overrideKeyIndex = {};
+          var existingRows = overridesSheet.getDataRange().getValues();
+          for (var r = 1; r < existingRows.length; r++) {
+            var rowKey = buildOverrideDedupKey_(existingRows[r][1], existingRows[r][2], existingRows[r][3]);
+            overrideKeyIndex[rowKey] = 1;
+            if (rowKey === dedupKey) {
+              alreadySaved = true;
+            }
           }
+          safeCachePutJson_(OVERRIDE_KEYS_CACHE_KEY, overrideKeyIndex, OVERRIDE_KEYS_CACHE_TTL_SECONDS);
         }
 
         if (!alreadySaved) {
-          var newOverrideRow = overridesSheet.getLastRow() + 1;
           overridesSheet.appendRow(sanitizeRow([
             timestamp,
             sanitizeVarText(gameId, 64),
@@ -1369,12 +1574,15 @@ function handleVarCheck(payload) {
             'Pending'
           ]));
           if (typeof SpreadsheetApp !== 'undefined' && SpreadsheetApp.newDataValidation) {
+            var newOverrideRow = overridesSheet.getLastRow();
             var ovRule = SpreadsheetApp.newDataValidation()
               .requireValueInList(['Pending', 'Approved', 'Rejected'], true)
               .setAllowInvalid(false)
               .build();
             overridesSheet.getRange(newOverrideRow, 12).setDataValidation(ovRule);
           }
+          overrideKeyIndex[dedupKey] = 1;
+          safeCachePutJson_(OVERRIDE_KEYS_CACHE_KEY, overrideKeyIndex, OVERRIDE_KEYS_CACHE_TTL_SECONDS);
           invalidateOverridesCache_(gameId);
         }
       } catch (ovErr) {
@@ -1384,6 +1592,22 @@ function handleVarCheck(payload) {
   } catch (sheetErr) {
     // Non-blocking if sheet logging fails
     console.error('Sheet logging error:', sheetErr);
+  }
+  var sheetsElapsedMs = Date.now() - sheetsStartMs;
+  var totalElapsedMs = Date.now() - requestStartMs;
+
+  if (typeof Logger !== 'undefined' && Logger && typeof Logger.log === 'function') {
+    Logger.log(JSON.stringify({
+      event: 'var_check_timing',
+      gameId: gameId,
+      tierUsed: tierUsed,
+      modelUsed: modelUsed,
+      llmElapsedMs: llmElapsedMs,
+      sheetsElapsedMs: sheetsElapsedMs,
+      totalElapsedMs: totalElapsedMs,
+      accepted: varResult.accepted === true,
+      isError: varResult.isError === true
+    }));
   }
 
   var responsePayload = {
@@ -1414,8 +1638,14 @@ function handleVarCheck(payload) {
 
 /**
  * Ensures the Puzzle Overrides sheet includes a Status column for human-approval gating.
+ * Caches the Status column index in ScriptCache for 6 hours to avoid redundant Sheets reads.
  */
 function ensurePuzzleOverridesHeaders(sheet) {
+  var cachedStatusColIdx = safeCacheGetJson_(SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES);
+  if (typeof cachedStatusColIdx === 'number' && cachedStatusColIdx >= 0) {
+    return cachedStatusColIdx;
+  }
+
   var lastCol = sheet.getLastColumn();
   if (lastCol === 0) {
     sheet.appendRow([
@@ -1432,11 +1662,13 @@ function ensurePuzzleOverridesHeaders(sheet) {
       'Reason',
       'Status'
     ]);
+    safeCachePutJson_(SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES, 11, SHEET_HEADERS_CACHE_TTL_SECONDS);
     return 11;
   }
   var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
   for (var i = 0; i < headers.length; i++) {
     if ((headers[i] || '').toString().trim().toLowerCase() === 'status') {
+      safeCachePutJson_(SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES, i, SHEET_HEADERS_CACHE_TTL_SECONDS);
       return i;
     }
   }
@@ -1444,6 +1676,7 @@ function ensurePuzzleOverridesHeaders(sheet) {
     .setFontWeight('bold')
     .setBackground('#1c1b1b')
     .setFontColor('#39ff14');
+  safeCachePutJson_(SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES, lastCol, SHEET_HEADERS_CACHE_TTL_SECONDS);
   return lastCol;
 }
 

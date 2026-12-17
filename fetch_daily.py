@@ -886,7 +886,7 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
         ('>GIVE UP</button>', '>RENDIRSE</button>'),
         ('>GIVE UP<', '>RENDIRSE<'),
         ('>Give Up</button>', '>Rendirse</button>'),
-        ('placeholder="Type footballer name (e.g. Cristiano Ronaldo)..."', 'placeholder="Escribe el nombre del futbolista (ej. Cristiano Ronaldo)..."'),
+        ('placeholder="Type footballer name..."', 'placeholder="Escribe un futbolista..."'),
         ('>3 MISSING<', '>3 FALTAN<'),
         ('>0/3 FOUND<', '>0/3 ENCONTRADOS<'),
         ('>1/3 FOUND<', '>1/3 ENCONTRADOS<'),

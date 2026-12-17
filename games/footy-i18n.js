@@ -206,6 +206,12 @@
             passport_difficulty_medium: 'Medium',
             passport_difficulty_hard: 'Hard',
             passport_difficulty_unicorn: 'The Unicorn',
+            passport_modal_win_title: 'LADDER CONQUERED!',
+            passport_modal_partial_title: 'LADDER SURVIVED!',
+            passport_modal_loss_title: 'OUT OF LIVES!',
+            passport_modal_win_msg: 'Outstanding! You mastered the nationality ladder for {club}.',
+            passport_modal_partial_msg: 'Ladder survived! You completed {score} of {total} passport steps for {club}.',
+            passport_modal_loss_msg: 'Tough break! You completed {score} of {total} steps for {club}.',
 
             // Cookie Consent & Privacy
             cookie_consent_title: 'COOKIE PREFERENCES',
@@ -526,6 +532,12 @@
             passport_difficulty_medium: 'Medio',
             passport_difficulty_hard: 'Difícil',
             passport_difficulty_unicorn: 'El Unicornio',
+            passport_modal_win_title: '¡ESCALERA CONQUISTADA!',
+            passport_modal_partial_title: '¡ESCALERA SUPERADA!',
+            passport_modal_loss_title: '¡SIN VIDAS!',
+            passport_modal_win_msg: '¡Impresionante! Dominaste la escalera de nacionalidades de {club}.',
+            passport_modal_partial_msg: '¡Escalera superada! Completaste {score} de {total} sellos del pasaporte de {club}.',
+            passport_modal_loss_msg: '¡Lástima! Completaste {score} de {total} pasos para {club}.',
 
             // Cookie Consent & Privacy
             cookie_consent_title: 'PREFERENCIAS DE COOKIES',
