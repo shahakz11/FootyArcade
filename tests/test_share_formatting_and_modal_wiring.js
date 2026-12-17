@@ -327,8 +327,17 @@ for (const lang of ['en', 'es']) {
                 `[${lang}/${gameId}/${sc.outcome}] Must include utm_campaign=${gameId}`
             );
 
-            // Check remaining lives (club_connect is binary win/loss and uses "Out of lives" / "Sin vidas" when !won)
-            if (gameId === 'club_connect' && !sc.won) {
+            // Check remaining lives (club_connect uses "Out of lives"/"Sin vidas" when !won; teammates has no lives mechanic)
+            if (gameId === 'teammates') {
+                assert.ok(
+                    shareText.includes('📸 Test Target'),
+                    `[${lang}/teammates/${sc.outcome}] Expected star subtitle "📸 Test Target" in:\n${shareText}`
+                );
+                assert.ok(
+                    !shareText.includes('❤️') && !shareText.includes('vidas') && !shareText.includes('left') && !shareText.includes('💔'),
+                    `[${lang}/teammates/${sc.outcome}] Must not include a lives suffix in:\n${shareText}`
+                );
+            } else if (gameId === 'club_connect' && !sc.won) {
                 const expectedOutOfLives = lang === 'es' ? '💔 Sin vidas' : '💔 Out of lives';
                 assert.ok(
                     shareText.includes(expectedOutOfLives),
@@ -380,6 +389,56 @@ for (const lang of ['en', 'es']) {
     }
     console.log(`  ✓ Verified buildShareText() for all 11 games (win/partial/loss) in ${lang.toUpperCase()}`);
 }
+
+// Test 1b: Teammates customEmojiGrid, partial-win formatting, and missing targetName fallback in EN and ES
+for (const lang of ['en', 'es']) {
+    const { mockWin } = createMockWindow({ lang });
+    const { FootyUI } = loadFootyEnv(mockWin);
+    const grid = '🟩⬛🟩🟩⬛\n🟩🟩⬛🟩🟩';
+
+    const partialText = FootyUI.buildShareText({
+        gameId: 'teammates',
+        puzzleNum: 15,
+        won: true,
+        isPartial: true,
+        outcome: 'partial',
+        score: 7,
+        maxScore: 10,
+        targetName: 'Lionel Messi',
+        customEmojiGrid: grid,
+        url: `https://playmaker.best/${lang === 'es' ? 'es/' : ''}games/teammates.html`
+    }, 'share');
+
+    const expectedTitle = lang === 'es' ? '⚽ Playmaker: Compañeros #15' : '⚽ Playmaker: Teammates #15';
+    assert.ok(partialText.includes(expectedTitle), `[${lang}] Expected title "${expectedTitle}" in:\n${partialText}`);
+    assert.ok(partialText.includes('📸 Lionel Messi'), `[${lang}] Expected star name in:\n${partialText}`);
+    assert.ok(partialText.includes(grid), `[${lang}] Expected 2x5 customEmojiGrid in:\n${partialText}`);
+    assert.ok(partialText.includes('7/10'), `[${lang}] Expected 7/10 partial score in:\n${partialText}`);
+    assert.ok(partialText.includes('utm_source=share'), `[${lang}] Expected utm_source=share in:\n${partialText}`);
+    assert.ok(
+        !partialText.includes('❤️') && !partialText.includes('vidas') && !partialText.includes('left'),
+        `[${lang}] Teammates share card must omit lives suffix:\n${partialText}`
+    );
+
+    const fallbackText = FootyUI.buildShareText({
+        gameId: 'teammates',
+        puzzleNum: 15,
+        won: false,
+        isPartial: false,
+        outcome: 'loss',
+        score: 0,
+        maxScore: 10,
+        targetName: '',
+        customEmojiGrid: '⬛⬛⬛⬛⬛\n⬛⬛⬛⬛⬛',
+        url: `https://playmaker.best/${lang === 'es' ? 'es/' : ''}games/teammates.html`
+    }, 'whatsapp');
+
+    const expectedFallbackStar = lang === 'es' ? '📸 Estrella del Día' : "📸 Today's Star";
+    assert.ok(fallbackText.includes(expectedFallbackStar), `[${lang}] Expected fallback star label in:\n${fallbackText}`);
+    assert.ok(!fallbackText.includes('undefined'), `[${lang}] Must never print undefined in:\n${fallbackText}`);
+    assert.ok(fallbackText.includes('utm_source=whatsapp'), `[${lang}] Expected utm_source=whatsapp in:\n${fallbackText}`);
+}
+console.log('  ✓ Verified Teammates customEmojiGrid, partial-win status, and fallback star label in EN and ES');
 
 // Test 2: Future game added to GAMES_REGISTRY resolves its name instead of 'Daily Quiz'
 {
@@ -502,7 +561,8 @@ async function runAsyncModalTests() {
         'passport_fc_template.html',
         'played_with_template.html',
         'this_and_that_template.html',
-        'linem_up_template.html'
+        'linem_up_template.html',
+        'teammates_template.html'
     ];
     for (const file of updatedTemplates) {
         const content = fs.readFileSync(path.join(__dirname, '../templates', file), 'utf8');

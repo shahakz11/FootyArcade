@@ -26,6 +26,8 @@ import os
 import re
 import unittest
 
+from scripts.build_geo_surfaces import format_lives_label
+
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SITE_URL = "https://playmaker.best"
 
@@ -133,13 +135,13 @@ class TestGeoParity(unittest.TestCase):
             self.assertIn(en_url, content, f"llms.txt missing EN URL: {en_url}")
             self.assertIn(es_url, content, f"llms.txt missing ES URL: {es_url}")
 
-            # Verify row matches canonical initialLives
+            # Verify row matches canonical lives label
             en_row = [line for line in content.splitlines() if en_url in line]
             es_row = [line for line in content.splitlines() if es_url in line]
             self.assertEqual(len(en_row), 1, f"Expected 1 EN row for {gid} in llms.txt")
             self.assertEqual(len(es_row), 1, f"Expected 1 ES row for {gid} in llms.txt")
-            self.assertIn(f"{lives} Lives", en_row[0], f"llms.txt EN lives mismatch for {gid}")
-            self.assertIn(f"{lives} Vidas", es_row[0], f"llms.txt ES lives mismatch for {gid}")
+            self.assertIn(format_lives_label(g, lang="en"), en_row[0], f"llms.txt EN lives mismatch for {gid}")
+            self.assertIn(format_lives_label(g, lang="es"), es_row[0], f"llms.txt ES lives mismatch for {gid}")
 
     def test_homepages_jsonld_itemlist_and_faq_parity(self):
         pages = [
@@ -207,7 +209,7 @@ class TestGeoParity(unittest.TestCase):
                 f"{rel} visible HTML FAQs must match JSON-LD FAQPage 1:1",
             )
 
-            # 6. Overview table covers all 10 live modes with matching initialLives
+            # 6. Overview table covers all live modes with matching lives labels
             table_match = re.search(
                 r'<table\s+aria-labelledby="game-modes-overview-heading"[\s\S]*?<tbody>([\s\S]*?)</tbody>|<table\s+aria-labelledby="game-modes-overview-heading"[\s\S]*?<tbody[^>]*>([\s\S]*?)</tbody>',
                 content,
@@ -217,12 +219,12 @@ class TestGeoParity(unittest.TestCase):
             tbody = table_match.group(1) or table_match.group(2)
             rows = re.findall(r"<tr>[\s\S]*?</tr>", tbody, flags=re.IGNORECASE)
             self.assertEqual(len(rows), 11, f"{rel} overview table must cover all 11 live game modes")
-            lives_unit = "Vidas" if lang == "es" else "Lives"
             for idx, g in enumerate(self.live_games):
                 expected_name = g["name_es"] if lang == "es" else g["name"]
+                expected_lives = format_lives_label(g, lang=lang)
                 self.assertIn(f'href="games/{g["id"]}.html"', rows[idx])
                 self.assertIn(html_lib.escape(expected_name, quote=False), rows[idx])
-                self.assertIn(f'{g["initialLives"]} {lives_unit}', rows[idx])
+                self.assertIn(html_lib.escape(expected_lives, quote=False), rows[idx])
 
     def test_all_20_game_pages_jsonld_completeness_and_locale_purity(self):
         es_bleed_tokens = [

@@ -24,8 +24,10 @@ Transfermarkt datasets and games.json:
     - es/ligas/mundial/index.html
 
   Evergreen Bilingual Guides:
+    - guides/index.html
     - guides/football-wordle-games/index.html
     - guides/how-to-play/index.html
+    - es/guias/index.html
     - es/guias/juegos-wordle-futbol/index.html
     - es/guias/como-jugar/index.html
 """
@@ -42,6 +44,7 @@ if _ROOT_DIR not in sys.path:
     sys.path.insert(0, _ROOT_DIR)
 
 from fetch_daily import ASSET_VERSION
+from scripts.build_geo_surfaces import format_lives_label
 
 SITE_URL = "https://playmaker.best"
 LOGO_URL = f"{SITE_URL}/assets/logo.png"
@@ -1570,6 +1573,10 @@ PASSPORT_DIFFICULTY_ES = {
 }
 
 GUIDE_ROUTES = {
+    "guides_index": {
+        "en_path": "/guides/",
+        "es_path": "/es/guias/",
+    },
     "football_wordle": {
         "en_path": "/guides/football-wordle-games/",
         "es_path": "/es/guias/juegos-wordle-futbol/",
@@ -2833,7 +2840,7 @@ def render_wordle_guide(games, lang):
     canonical_url = f"{SITE_URL}{canonical_path}"
     home_url = f"{SITE_URL}/es/" if is_es else f"{SITE_URL}/"
     home_href = "/es/" if is_es else "/"
-    guides_anchor = "/es/#explora-guias" if is_es else "/#explore-guides"
+    guides_anchor = GUIDE_ROUTES["guides_index"]["es_path"] if is_es else GUIDE_ROUTES["guides_index"]["en_path"]
     game_prefix = "/es/games/" if is_es else "/games/"
 
     if is_es:
@@ -3139,9 +3146,8 @@ def render_wordle_guide(games, lang):
         name = g["name_es"] if is_es else g["name"]
         obj = g["geoSummary_es"] if is_es else g["geoSummary"]
         fmt = g["difficultyFormat_es"] if is_es else g["difficultyFormat"]
-        lives = g.get("initialLives", 5)
         accent = g.get("accentHex", "#39ff14")
-        lives_txt = f"{lives} Vidas" if is_es else f"{lives} Lives"
+        lives_txt = esc(format_lives_label(g, lang=lang))
         play_txt = "Jugar" if is_es else "Play"
         rows_html.append(f"""                        <tr class="hover:bg-white/5 transition-colors">
                             <td class="py-3 pr-4 font-bold" style="color:{accent}"><a href="{game_prefix}{gid}.html" class="hover:underline">{esc(name)}</a></td>
@@ -3292,7 +3298,9 @@ def render_how_to_play_guide(games, lang):
     mode_count = len(games)
     games_by_id = {g["id"]: g for g in games}
     linem_name = games_by_id.get("linem_up", {}).get("name_es" if is_es else "name", "Once Inicial" if is_es else "Lin'em Up")
-    teammates_name = games_by_id.get("teammates", {}).get("name_es" if is_es else "name", "Compañeros" if is_es else "Teammates")
+    teammates_cfg = games_by_id.get("teammates", {"initialLives": 0})
+    teammates_name = teammates_cfg.get("name_es" if is_es else "name", "Compañeros" if is_es else "Teammates")
+    teammates_lives_lbl = format_lives_label(teammates_cfg, lang=lang)
     five_life_names = [
         g["name_es"] if is_es else g["name"]
         for g in games
@@ -3310,7 +3318,7 @@ def render_how_to_play_guide(games, lang):
     canonical_url = f"{SITE_URL}{canonical_path}"
     home_url = f"{SITE_URL}/es/" if is_es else f"{SITE_URL}/"
     home_href = "/es/" if is_es else "/"
-    guides_anchor = "/es/#explora-guias" if is_es else "/#explore-guides"
+    guides_anchor = GUIDE_ROUTES["guides_index"]["es_path"] if is_es else GUIDE_ROUTES["guides_index"]["en_path"]
     game_prefix = "/es/games/" if is_es else "/games/"
 
     if is_es:
@@ -3329,7 +3337,7 @@ def render_how_to_play_guide(games, lang):
             f"Para jugar a Playmaker elige cualquiera de los {mode_count} modos diarios, escribe nombres de "
             "futbolistas o clubes en el buscador con autocompletado y resuelve el tablero antes de "
             f"quedarte sin vidas ({club_connect_lives} vidas en Conexión de Clubes, {top_scorers_lives} en Máximos Goleadores, "
-            f"5 en los {five_life_count} modos estándar y formato de 10 rondas de retratos sin vidas en {teammates_name}). "
+            f"5 en los {five_life_count} modos estándar y {teammates_lives_lbl.lower()} en {teammates_name}). "
             "Todos los juegos son gratuitos, sin registro, se reinician a las 00:00 "
             "UTC e incluyen archivo de 7 días y botón de apelación al VAR."
         )
@@ -3344,7 +3352,7 @@ def render_how_to_play_guide(games, lang):
         faqs = [
             (
                 "¿Cuántas vidas tengo en cada modo de Playmaker?",
-                f"Dispones de {top_scorers_lives} vidas en Máximos Goleadores, {club_connect_lives} vidas en Conexión de Clubes, 5 vidas en {five_life_count} modos diarios ({five_life_list}), y 0 vidas en {teammates_name} (formato de 10 rondas secuenciales de retratos)."
+                f"Dispones de {top_scorers_lives} vidas en Máximos Goleadores, {club_connect_lives} vidas en Conexión de Clubes, 5 vidas en {five_life_count} modos diarios ({five_life_list}), y {teammates_lives_lbl.lower()} en {teammates_name}."
             ),
             (
                 "¿Cómo funciona la apelación al VAR en Playmaker?",
@@ -3379,7 +3387,7 @@ def render_how_to_play_guide(games, lang):
             f"Pick any of Playmaker's {mode_count} daily football and soccer trivia modes, type player or club "
             "names into the autocomplete search box, and solve the board before your lives run out "
             f"({club_connect_lives} lives in Club Connect, {top_scorers_lives} lives in Top Scorers, 5 lives across {five_life_count} modes, "
-            f"plus a 10-round portrait format with 0 lives in {teammates_name}). "
+            f"plus {teammates_lives_lbl.lower()} in {teammates_name}). "
             "Every puzzle is free with zero sign-up, resets at 00:00 UTC, and includes a 7-day archive "
             "plus real-time VAR appeals."
         )
@@ -3395,7 +3403,7 @@ def render_how_to_play_guide(games, lang):
         faqs = [
             (
                 "How many lives do you get in each Playmaker mode?",
-                f"You get {top_scorers_lives} lives in Top Scorers, {club_connect_lives} lives in Club Connect, 5 lives in {five_life_count} daily modes ({five_life_list}), and 0 lives in {teammates_name} (10 sequential portrait rounds)."
+                f"You get {top_scorers_lives} lives in Top Scorers, {club_connect_lives} lives in Club Connect, 5 lives in {five_life_count} daily modes ({five_life_list}), and {teammates_lives_lbl.lower()} in {teammates_name}."
             ),
             (
                 "How does the VAR appeal system work?",
@@ -3457,11 +3465,10 @@ def render_how_to_play_guide(games, lang):
         name = g["name_es"] if is_es else g["name"]
         summary = g["geoSummary_es"] if is_es else g["geoSummary"]
         steps = g["howToSteps_es"] if is_es else g["howToSteps"]
-        lives = g.get("initialLives", 5)
         accent = g.get("accentHex", "#39ff14")
         icon = g.get("icon", "sports_soccer")
         tip = MODE_STRATEGY_TIPS.get(gid, {}).get(lang, "")
-        lives_txt = f"{lives} VIDAS" if is_es else f"{lives} LIVES"
+        lives_txt = esc(format_lives_label(g, lang=lang, uppercase=True))
         play_txt = f"JUGAR {name.upper()}" if is_es else f"PLAY {name.upper()}"
         tip_lbl = "CONSEJO PRO:" if is_es else "PRO TIP:"
 
@@ -3566,6 +3573,232 @@ def render_how_to_play_guide(games, lang):
 """
 
 
+def render_guides_index(games, lang):
+    is_es = lang == "es"
+    mode_count = len(games)
+    asset_prefix = "../../" if is_es else "../"
+    en_path = GUIDE_ROUTES["guides_index"]["en_path"]
+    es_path = GUIDE_ROUTES["guides_index"]["es_path"]
+    canonical_path = es_path if is_es else en_path
+    canonical_url = f"{SITE_URL}{canonical_path}"
+    home_url = f"{SITE_URL}/es/" if is_es else f"{SITE_URL}/"
+    home_href = "/es/" if is_es else "/"
+    game_prefix = "/es/games/" if is_es else "/games/"
+
+    wordle_path = GUIDE_ROUTES["football_wordle"]["es_path"] if is_es else GUIDE_ROUTES["football_wordle"]["en_path"]
+    howto_path = GUIDE_ROUTES["how_to_play"]["es_path"] if is_es else GUIDE_ROUTES["how_to_play"]["en_path"]
+
+    if is_es:
+        title = "Guías y Reglas de Trivia de Fútbol | Playmaker"
+        description = (
+            "Explora las guías de trivia de fútbol de Playmaker: compara 6 formatos Wordle diarios "
+            f"y domina reglas, vidas y VAR en los {mode_count} modos."
+        )
+        h1_html = 'GUÍAS DE <span class="text-primary-container neon-text-glow">TRIVIA DE FÚTBOL</span>'
+        subtitle = (
+            f"Guías editoriales, comparativas de formatos y reglas paso a paso para los {mode_count} "
+            "modos diarios gratuitos de Playmaker."
+        )
+        crumb_label = "Guías"
+        guides_list = [
+            {
+                "href": wordle_path,
+                "url": f"{SITE_URL}{wordle_path}",
+                "badge": "COMPARATIVA · 6 FORMATOS",
+                "title": "Juegos Wordle de Fútbol",
+                "desc": (
+                    "Comparativa objetiva de los seis formatos diarios de trivia futbolística "
+                    f"y tabla completa de los {mode_count} modos gratuitos de Playmaker."
+                ),
+                "cta": "Leer Guía",
+                "accent": "#00f0ff",
+                "icon": "auto_awesome",
+            },
+            {
+                "href": howto_path,
+                "url": f"{SITE_URL}{howto_path}",
+                "badge": f"REGLAS Y ESTRATEGIA · {mode_count} MODOS",
+                "title": f"Cómo Jugar los {mode_count} Modos",
+                "desc": (
+                    "Reglas completas, desglose de vidas, apelaciones al VAR, archivo de 7 días "
+                    f"y consejos ganadores para los {mode_count} retos diarios."
+                ),
+                "cta": "Ver Reglas",
+                "accent": "#f59e0b",
+                "icon": "rule",
+            },
+        ]
+        modes_heading = f"LOS {mode_count} MODOS DIARIOS ACTIVOS"
+        hubs_heading = "EXPLORA HUBS DE LIGAS, TRIVIA Y RESPUESTAS"
+        trivia_href, trivia_lbl = "/es/trivia/", "Preguntas de Trivia"
+        answers_href, answers_lbl = "/es/respuestas/", "Respuestas de Ayer"
+    else:
+        title = "Football Trivia Guides & Rules | Playmaker"
+        description = (
+            "Explore Playmaker's football trivia guides: compare 6 daily football Wordle formats "
+            f"and learn rules, lives, and VAR tips for all {mode_count} modes."
+        )
+        h1_html = 'FOOTBALL TRIVIA <span class="text-primary-container neon-text-glow">GUIDES</span>'
+        subtitle = (
+            f"Editorial breakdowns, format comparisons, and step-by-step rules across all {mode_count} "
+            "free daily Playmaker modes."
+        )
+        crumb_label = "Guides"
+        guides_list = [
+            {
+                "href": wordle_path,
+                "url": f"{SITE_URL}{wordle_path}",
+                "badge": "COMPARISON · 6 FORMATS",
+                "title": "Best Daily Football Wordle Games",
+                "desc": (
+                    "Side-by-side comparison of six daily football Wordle formats and a full "
+                    f"rules breakdown of all {mode_count} free Playmaker modes."
+                ),
+                "cta": "Read Guide",
+                "accent": "#00f0ff",
+                "icon": "auto_awesome",
+            },
+            {
+                "href": howto_path,
+                "url": f"{SITE_URL}{howto_path}",
+                "badge": f"RULES & STRATEGY · {mode_count} MODES",
+                "title": f"How to Play All {mode_count} Modes",
+                "desc": (
+                    "Complete rules, lives labels, VAR appeal walkthroughs, 7-day archive tips, "
+                    f"and pro strategy for all {mode_count} daily challenges."
+                ),
+                "cta": "View Rules",
+                "accent": "#f59e0b",
+                "icon": "rule",
+            },
+        ]
+        modes_heading = f"ALL {mode_count} ACTIVE DAILY MODES"
+        hubs_heading = "EXPLORE LEAGUE HUBS, TRIVIA & ANSWERS"
+        trivia_href, trivia_lbl = "/trivia/", "Football Trivia Bank"
+        answers_href, answers_lbl = "/answers/", "Yesterday's Answers"
+
+    jsonld_obj = {
+        "@context": "https://schema.org",
+        "@graph": [
+            {
+                "@type": "CollectionPage",
+                "name": title.replace(" | Playmaker", ""),
+                "description": description,
+                "url": canonical_url,
+                "inLanguage": lang,
+                "dateModified": DATE_MODIFIED,
+                "isPartOf": {"@type": "WebSite", "name": "Playmaker", "url": home_url},
+            },
+            {
+                "@type": "ItemList",
+                "name": "Guías de Playmaker" if is_es else "Playmaker Guides",
+                "numberOfItems": len(guides_list),
+                "itemListElement": [
+                    {
+                        "@type": "ListItem",
+                        "position": idx,
+                        "name": item["title"],
+                        "url": item["url"],
+                    }
+                    for idx, item in enumerate(guides_list, start=1)
+                ],
+            },
+            {
+                "@type": "BreadcrumbList",
+                "itemListElement": [
+                    {"@type": "ListItem", "position": 1, "name": "Inicio" if is_es else "Home", "item": home_url},
+                    {"@type": "ListItem", "position": 2, "name": crumb_label, "item": canonical_url},
+                ],
+            },
+        ],
+    }
+
+    guide_cards_html = "\n".join(
+        f"""            <a href="{item['href']}" class="glass-card rounded-2xl p-6 sm:p-8 border border-white/10 hover:border-white/25 transition-colors flex flex-col justify-between gap-6 group">
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between gap-3">
+                        <span class="font-mono text-[11px] uppercase tracking-widest font-bold" style="color:{item['accent']}">{esc(item['badge'])}</span>
+                        <span class="w-10 h-10 rounded-xl flex items-center justify-center border" style="background:{item['accent']}18;border-color:{item['accent']}45;color:{item['accent']}">
+                            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">{item['icon']}</span>
+                        </span>
+                    </div>
+                    <h2 class="font-headline text-3xl italic uppercase text-on-background group-hover:text-accent transition-colors">{esc(item['title'])}</h2>
+                    <p class="font-body text-sm sm:text-base text-on-surface-variant leading-relaxed">{esc(item['desc'])}</p>
+                </div>
+                <div class="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-wider font-bold" style="color:{item['accent']}">
+                    <span>{esc(item['cta'])}</span>
+                    <span class="material-symbols-outlined text-[16px] group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span>
+                </div>
+            </a>"""
+        for item in guides_list
+    )
+
+    mode_pills_html = "\n".join(
+        f"""                <a href="{game_prefix}{g['id']}.html" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between gap-3 border border-white/10 hover:border-white/25 transition-colors">
+                    <div class="min-w-0">
+                        <span class="block font-headline text-lg italic uppercase truncate" style="color:{g.get('accentHex', '#39ff14')}">{esc(g['name_es'] if is_es else g['name'])}</span>
+                        <span class="block font-mono text-[11px] text-on-surface-variant">{esc(format_lives_label(g, lang=lang))}</span>
+                    </div>
+                    <span class="material-symbols-outlined text-[18px] shrink-0" style="color:{g.get('accentHex', '#39ff14')}" aria-hidden="true">arrow_forward</span>
+                </a>"""
+        for g in games
+    )
+
+    league_links = "".join(
+        f'<a href="{c["es_path"] if is_es else c["en_path"]}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors">'
+        f'<span class="font-headline text-lg italic uppercase text-on-background">{esc(c["name_es"] if is_es else c["name_en"])}</span>'
+        f'<span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a>'
+        for c in LEAGUE_CONFIGS
+    )
+
+    head_html = render_head(lang, title, description, canonical_path, en_path, es_path, asset_prefix, jsonld_obj, og_type="website")
+    header_html = render_header(lang, asset_prefix, en_path, es_path)
+    footer_html = render_footer(lang, asset_prefix)
+
+    return f"""{head_html}
+<body class="bg-background text-on-background font-body hub-hero-glow min-h-screen flex flex-col">
+{header_html}
+    <main class="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-28 pb-12 space-y-12">
+        <section class="text-center max-w-3xl mx-auto space-y-4">
+            <nav aria-label="Breadcrumb" class="flex items-center justify-center gap-2 font-mono text-xs text-on-surface-variant/80">
+                <a href="{home_href}" class="hover:text-on-background transition-colors">{"Inicio" if is_es else "Home"}</a>
+                <span aria-hidden="true" class="text-white/25">/</span>
+                <span class="text-accent font-semibold">{esc(crumb_label)}</span>
+            </nav>
+            <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background">{h1_html}</h1>
+            <p class="font-title text-base sm:text-lg text-on-surface-variant max-w-2xl mx-auto">{esc(subtitle)}</p>
+        </section>
+
+        <section class="grid grid-cols-1 md:grid-cols-2 gap-6">
+{guide_cards_html}
+        </section>
+
+        <section class="space-y-4">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{esc(modes_heading)}</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+{mode_pills_html}
+            </div>
+        </section>
+
+        <section class="space-y-4">
+            <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{esc(hubs_heading)}</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {league_links}
+                <a href="{trivia_href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-[#c084fc]/40 transition-colors">
+                    <span class="font-headline text-lg italic uppercase text-[#c084fc]">{esc(trivia_lbl)}</span>
+                    <span class="material-symbols-outlined text-[#c084fc] text-[18px]" aria-hidden="true">arrow_forward</span>
+                </a>
+                <a href="{answers_href}" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-[#10b981]/40 transition-colors">
+                    <span class="font-headline text-lg italic uppercase text-[#10b981]">{esc(answers_lbl)}</span>
+                    <span class="material-symbols-outlined text-[#10b981] text-[18px]" aria-hidden="true">arrow_forward</span>
+                </a>
+            </div>
+        </section>
+    </main>
+{footer_html}
+"""
+
+
 def write_page(root_dir, url_path, html_content):
     rel_dir = url_path.strip("/")
     out_dir = os.path.join(root_dir, rel_dir)
@@ -3603,6 +3836,8 @@ def generate_all_content_hubs(root_dir, puzzle_for_offset_fn=None, build_date=No
         written.append(write_page(root_dir, cfg["en_path"], en_html))
         written.append(write_page(root_dir, cfg["es_path"], es_html))
 
+    written.append(write_page(root_dir, GUIDE_ROUTES["guides_index"]["en_path"], render_guides_index(games, lang="en")))
+    written.append(write_page(root_dir, GUIDE_ROUTES["guides_index"]["es_path"], render_guides_index(games, lang="es")))
     written.append(write_page(root_dir, GUIDE_ROUTES["football_wordle"]["en_path"], render_wordle_guide(games, lang="en")))
     written.append(write_page(root_dir, GUIDE_ROUTES["football_wordle"]["es_path"], render_wordle_guide(games, lang="es")))
     written.append(write_page(root_dir, GUIDE_ROUTES["how_to_play"]["en_path"], render_how_to_play_guide(games, lang="en")))
