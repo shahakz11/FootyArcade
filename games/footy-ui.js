@@ -2809,6 +2809,8 @@
      * @param {string}   cfg.streakId       — streak span ID
      * @param {string}   [cfg.extraInfoId]  — optional extra element (e.g. player name)
      * @param {string}   [cfg.backInTimeContainerId] — container for back-in-time links
+     * @param {Function} [cfg.onSecondaryClose] — optional callback invoked after hide() when #modal-close-btn2 is clicked
+     * @param {boolean}  [cfg.closeOnBackdrop]  — optional flag to hide modal when clicking the backdrop element
      */
     function FootyModal(cfg) {
         const modal = document.getElementById(cfg.modalId || 'result-modal');
@@ -2954,10 +2956,20 @@
                     btn.addEventListener('click', () => {
                         if (FootyDialog.isOpen(modal)) {
                             this.hide();
+                            if (sel === '#modal-close-btn2' && typeof cfg.onSecondaryClose === 'function') {
+                                cfg.onSecondaryClose();
+                            }
                         }
                     });
                 }
             });
+            if (cfg.closeOnBackdrop && typeof modal.addEventListener === 'function') {
+                modal.addEventListener('click', (e) => {
+                    if (e.target === modal && FootyDialog.isOpen(modal)) {
+                        this.hide();
+                    }
+                });
+            }
         }
 
         function buildGiphyQuery(opts) {

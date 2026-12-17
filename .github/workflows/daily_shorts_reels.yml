@@ -65,17 +65,44 @@ jobs:
           fi
           ffmpeg -version | head -n 1
 
-      - name: Set up Python 3.13
+      - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: '3.13'
+          python-version-file: '.python-version'
           cache: 'pip'
 
       - name: Install Python dependencies
         run: |
           pip install --upgrade pip
           pip install -r requirements.txt
+
+      - name: Extract pinned Playwright version
+        id: playwright-version
+        run: |
+          PLAYWRIGHT_VERSION="$(grep -iE '^playwright==' requirements.txt | head -n 1 | sed -E 's/^playwright==([^ ;#]+).*/\1/I')"
+          if [ -z "$PLAYWRIGHT_VERSION" ]; then
+            echo "❌ Error: Could not determine pinned playwright version from requirements.txt" >&2
+            exit 1
+          fi
+          echo "version=${PLAYWRIGHT_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "Pinned Playwright version: ${PLAYWRIGHT_VERSION}"
+
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ steps.playwright-version.outputs.version }}
+
+      - name: Install Playwright Chromium (cache miss)
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: |
           python3 -m playwright install --with-deps chromium
+
+      - name: Install Playwright OS dependencies (cache hit)
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: |
+          python3 -m playwright install-deps chromium
 
       - name: Set up Node.js for Remotion Video Engine
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0

@@ -1088,7 +1088,11 @@
                 extraInfoId:           'modal-club-name',
                 gifContainerId:        'modal-gif-container',
                 gifId:                 'modal-gif',
-                backInTimeContainerId: 'back-in-time-container'
+                backInTimeContainerId: 'back-in-time-container',
+                onSecondaryClose:      () => {
+                    const sum = document.getElementById('endgame-summary-section');
+                    if (sum) FootyUI.scrollToElement(sum);
+                }
             });
 
             setupEvents();
@@ -1180,20 +1184,6 @@
                         endGame(false);
                     }
                 });
-            });
-
-            // How To Play Modal
-            const htpModal = document.getElementById('how-to-play-modal');
-            document.getElementById('how-to-play-btn').addEventListener('click', () => htpModal.classList.remove('hidden'));
-            document.getElementById('close-how-to-play-btn').addEventListener('click', () => htpModal.classList.add('hidden'));
-            document.getElementById('close-how-to-play-btn2').addEventListener('click', () => htpModal.classList.add('hidden'));
-
-            // Result Modal Close
-            document.getElementById('modal-close-btn').addEventListener('click', () => modal.hide());
-            document.getElementById('modal-close-btn2').addEventListener('click', () => {
-                modal.hide();
-                const sum = document.getElementById('endgame-summary-section');
-                if (sum) FootyUI.scrollToElement(sum);
             });
 
             // Add Life button

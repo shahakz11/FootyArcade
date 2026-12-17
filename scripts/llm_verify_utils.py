@@ -13,7 +13,6 @@ import re
 import sys
 import tempfile
 import time
-import unicodedata
 import urllib.error
 import urllib.request
 from contextlib import nullcontext
@@ -22,6 +21,11 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
+
+try:
+    from scripts.alias_utils import normalize_text
+except ImportError:
+    from alias_utils import normalize_text
 
 DEFAULT_GEMINI_MODELS = ("gemini-2.5-flash", "gemini-2.5-flash-lite")
 GEMINI_API_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models"
@@ -182,7 +186,16 @@ def normalize_name(s):
     """Normalizes a string for accent-insensitive and case-insensitive comparison."""
     if not s or not isinstance(s, str):
         return ""
-    return "".join(c for c in unicodedata.normalize("NFKD", s) if not unicodedata.combining(c)).lower().strip()
+    return normalize_text(
+        s,
+        strip_invisible=False,
+        latin_map=None,
+        unicode_form="NFKD",
+        ascii_only=False,
+        lowercase=True,
+        punctuation_mode="preserve",
+        collapse_whitespace=False,
+    )
 
 
 def load_all_players_catalog(catalog_path=None, include_aliases=True, fallback_js=True):

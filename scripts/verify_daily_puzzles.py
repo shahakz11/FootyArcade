@@ -44,7 +44,6 @@ import threading
 import concurrent.futures
 import urllib.request
 import urllib.error
-import unicodedata
 from contextlib import nullcontext
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
@@ -80,13 +79,26 @@ from scripts.nationality_utils import (
     get_canonical_nationalities,
     get_nation_from_demonym,
 )
-from scripts.alias_utils import (
-    CLUB_CANONICAL_ALIASES,
-    canonicalize_club_key,
-    canonicalize_country,
-    is_numeric_entity_id,
-    normalize_search_text,
-)
+try:
+    from scripts.alias_utils import (
+        CLUB_CANONICAL_ALIASES,
+        INVISIBLE_CHARS_RE as INVISIBLE_UNICODE_RE,
+        canonicalize_club_key,
+        canonicalize_country,
+        is_numeric_entity_id,
+        normalize_search_text,
+        normalize_text,
+    )
+except ImportError:
+    from alias_utils import (
+        CLUB_CANONICAL_ALIASES,
+        INVISIBLE_CHARS_RE as INVISIBLE_UNICODE_RE,
+        canonicalize_club_key,
+        canonicalize_country,
+        is_numeric_entity_id,
+        normalize_search_text,
+        normalize_text,
+    )
 from scripts.name_normalization import normalize_player_name, dedupe_canonical_names
 from scripts.llm_verify_utils import (
     atomic_write_csv as _atomic_write_csv,
@@ -97,7 +109,6 @@ from scripts.llm_verify_utils import (
     update_anyone_but_csv_pools,
 )
 
-INVISIBLE_UNICODE_RE = re.compile(r'[\u200b-\u200f\u202a-\u202e\ufeff]')
 _FOOTY_CLUB_PREFIX_RE = re.compile(
     r'^(1\s+fc|1\s+fsv|fc|cf|ac|as|ss|sv|sc|sd|cd|ud|rc|rcd|fk|sk|bk|if|ifk|ogc|us|afc|ca|vfb|vfl|tsg|bsc|fsv)\s+'
 )
@@ -201,14 +212,16 @@ CONSENSUS_AI_MODELS = [
 def normalize_str(s):
     if not s or not isinstance(s, str):
         return ""
-    s = re.sub(r'[\u200b-\u200f\u202a-\u202e\ufeff]', '', s).strip()
-    s = s.replace('ð', 'd').replace('Ð', 'D').replace('þ', 'th').replace('Þ', 'Th')
-    s = s.replace('ø', 'o').replace('Ø', 'O').replace('ł', 'l').replace('Ł', 'L')
-    s = s.replace('đ', 'd').replace('Đ', 'D').replace('æ', 'ae').replace('Æ', 'Ae')
-    s = s.replace('œ', 'oe').replace('Œ', 'Oe').replace('ß', 'ss')
-    s = s.replace('ı', 'i').replace('İ', 'I')
-    norm = ''.join(c for c in unicodedata.normalize('NFD', s) if unicodedata.category(c) != 'Mn')
-    return norm.strip().lower()
+    return normalize_text(
+        s,
+        strip_invisible=True,
+        latin_map="icelandic_full",
+        unicode_form="NFD",
+        ascii_only=False,
+        lowercase=True,
+        punctuation_mode="preserve",
+        collapse_whitespace=False,
+    )
 
 
 def load_master_entities():

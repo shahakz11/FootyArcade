@@ -22,6 +22,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BASE_DIR)
 
 from audio_sfx import build_audio_track, mux_audio_to_video
+from scripts.alias_utils import normalize_text
 
 WIDTH = 1080
 HEIGHT = 1920
@@ -37,8 +38,6 @@ FLAG_EMOJIS = {
     "Norway": "🇳🇴", "Poland": "🇵🇱", "Colombia": "🇨🇴", "Chile": "🇨🇱",
     "Denmark": "🇩🇰", "Serbia": "🇷🇸", "Wales": "🏴󠁧󠁢󠁷󠁬󠁳󠁿"
 }
-
-import unicodedata
 
 SPECIAL_BADGE_MAP = {
     'inter': 'inter_milan.png',
@@ -74,7 +73,16 @@ def resolve_criteria_info(statement):
 
     if s.startswith("Played for "):
         club = s.replace("Played for ", "").strip()
-        clean = unicodedata.normalize('NFKD', club).encode('ascii', 'ignore').decode('utf-8').lower()
+        clean = normalize_text(
+            club,
+            strip_invisible=False,
+            latin_map=None,
+            unicode_form='NFKD',
+            ascii_only=True,
+            lowercase=True,
+            punctuation_mode='preserve',
+            collapse_whitespace=False,
+        )
         badge_file = SPECIAL_BADGE_MAP.get(clean) or SPECIAL_BADGE_MAP.get(club.lower())
         if not badge_file:
             slug = clean.replace(' ', '_').replace('-', '_') + '.png'
