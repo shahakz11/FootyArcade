@@ -26,6 +26,35 @@ What this command checks:
 
 If you intentionally add a new public root file, public top-level directory, or web asset subdirectory, add it to `ALLOWED_ROOT_FILES`, `ALLOWED_PUBLIC_DIRS`, or `ALLOWED_ASSET_SUBDIRS` in `scripts/stage_hosting_dist.py`.
 
+## Google Apps Script Deployment & Release Commands
+
+Production releases deploy the Google Apps Script backend **before** Firebase Hosting so client and backend contracts never skew:
+
+| Command | Purpose |
+| --- | --- |
+| `npm run predeploy:gas` | Syncs `google-apps-script.js` → `gas/Code.js` and validates `gas/.clasp.json` & `gas/appsscript.json` (`python3 scripts/deploy_gas.py --dry-run`). |
+| `npm run deploy:gas` | Pushes `gas/` via pinned `@google/clasp`, redeploys the fixed Playmaker Web App deployment, and runs the health check (`python3 scripts/deploy_gas.py`). Add `-- --strict` to fail non-zero if the HTTP health check fails. |
+| `npm run stage:hosting` | Builds and validates the staged `dist/` directory (`python3 scripts/stage_hosting_dist.py`). |
+| `npm run deploy:hosting` | Stages `dist/` and deploys Firebase Hosting only. |
+| `npm run deploy` | Full-stack release: runs `scripts/deploy_gas.py` first, then stages and deploys Firebase Hosting. |
+| `npm test` | Runs the Python unittest discovery suite (`python3 -m unittest discover tests`). |
+
+### Dual `.clasp.json` Configurations (Important)
+
+This repository contains **two separate** clasp configurations:
+- **`gas/.clasp.json` (Playmaker production backend)**: Targets Script ID `1spPqr-OJaBXN_Mf8wUsep5u-acjvt_eUTIe-bptdNZvGsN9e29Xd0cq7` and Web App Deployment ID `AKfycbxEG3jA0QduSlh3ZmMR-98lTK1i4AbO-FgmFpymlJTof_8DZpZdmODSto0Q4NTyX7_7OA`. `scripts/deploy_gas.py` always runs from `gas/` and enforces this `scriptId`.
+- **Root `.clasp.json` (`gas_outreach` project)**: Targets Script ID `1QgXgt2vedJ9zB_KXszSSKlRtM9qiOp9o-K9zqgZ3bGh05Jpw0x6lFlJt` (`rootDir: "gas_outreach"`). Never run `clasp push` from the repository root when deploying Playmaker.
+
+### CI `CLASPRC_JSON` Secret Setup
+
+`.github/workflows/deploy.yml` automatically deploys Apps Script ahead of Firebase Hosting whenever a push to `main` modifies `google-apps-script.js`, `gas/**`, or `scripts/deploy_gas.py`, or when triggered manually via `workflow_dispatch` with `deploy_gas: true` (midnight cronjob dispatches omit inputs, so `deploy_gas` defaults to `false`).
+
+To configure or rotate the `CLASPRC_JSON` GitHub Actions repository secret:
+1. Run `npx @google/clasp login` locally with the Google account that owns the Playmaker Apps Script project.
+2. Copy the full JSON contents of `~/.clasprc.json`.
+3. Store it in GitHub → **Settings → Secrets and variables → Actions → `CLASPRC_JSON`**.
+4. In CI, `deploy_gas` writes `$HOME/.clasprc.json` with `chmod 600`, fails fast if `CLASPRC_JSON` is empty, executes `python3 scripts/deploy_gas.py --strict`, and removes `$HOME/.clasprc.json` in an `if: always()` cleanup step.
+
 ## Local Development
 
 - Preview locally from the repository root using `./StartServer.command` or `python3 -m http.server 8000`. Source files remain at the repository root so local preview works without a build step.
@@ -33,10 +62,11 @@ If you intentionally add a new public root file, public top-level directory, or 
 
 ## Running Tests
 
-Run the hosting staging tests and CI test suites:
+Run `npm test` or the targeted hosting staging and CI test suites:
 
 ```bash
-python3 -m unittest tests/test_stage_hosting_dist.py
+npm run predeploy:gas
+python3 -m unittest tests/test_deploy_gas.py tests/test_stage_hosting_dist.py
 python3 -m unittest tests/test_geo_parity.py tests/test_seo_robots_sitemap.py tests/test_game_suggestions.py tests/test_spanish_localization.py
 python3 -m unittest tests/test_puzzle_verifier.py tests/test_var_mechanism.py
 python3 -m unittest tests/test_material_symbols_subset.py tests/test_icon_accessibility.py

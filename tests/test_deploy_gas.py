@@ -1,0 +1,306 @@
+import io
+import json
+import os
+import re
+import shutil
+import subprocess
+import tempfile
+import unittest
+import urllib.error
+from contextlib import redirect_stdout
+from unittest import mock
+
+import scripts.deploy_gas as deploy_gas
+
+ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+WORKFLOW_PATH = os.path.join(ROOT_DIR, ".github", "workflows", "deploy.yml")
+PACKAGE_JSON_PATH = os.path.join(ROOT_DIR, "package.json")
+AGENTS_MD_PATH = os.path.join(ROOT_DIR, "AGENTS.md")
+README_MD_PATH = os.path.join(ROOT_DIR, "README.md")
+
+
+class _FakeResponse:
+    def __init__(self, status, body):
+        self.status = status
+        self._body = body.encode("utf-8")
+
+    def read(self):
+        return self._body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        return False
+
+
+class TestDeployGasScript(unittest.TestCase):
+    def test_build_clasp_cmd_prefers_local_bin(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            bin_dir = os.path.join(tmpdir, "node_modules", ".bin")
+            os.makedirs(bin_dir)
+            bin_name = "clasp.cmd" if os.name == "nt" else "clasp"
+            bin_path = os.path.join(bin_dir, bin_name)
+            with open(bin_path, "w", encoding="utf-8") as fh:
+                fh.write("#!/bin/sh\n")
+
+            cmd = deploy_gas.build_clasp_cmd(["push", "-f"], root_dir=tmpdir)
+            self.assertEqual(cmd, [bin_path, "push", "-f"])
+
+    def test_build_clasp_cmd_falls_back_to_pinned_npx(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            cmd = deploy_gas.build_clasp_cmd(["deploy", "-i", "ID"], root_dir=tmpdir)
+            self.assertEqual(
+                cmd,
+                ["npx", "--yes", f"@google/clasp@{deploy_gas.CLASP_VERSION}", "deploy", "-i", "ID"],
+            )
+            self.assertNotIn("@google/clasp", [cmd[1]])
+
+    def test_package_json_pins_exact_clasp_version(self):
+        with open(PACKAGE_JSON_PATH, "r", encoding="utf-8") as fh:
+            pkg = json.load(fh)
+        dev_deps = pkg.get("devDependencies", {})
+        self.assertIn("@google/clasp", dev_deps)
+        self.assertEqual(dev_deps["@google/clasp"], deploy_gas.CLASP_VERSION)
+        self.assertFalse(dev_deps["@google/clasp"].startswith(("^", "~")))
+
+    def test_validate_clasp_config_accepts_playmaker_script_id(self):
+        clasp_path = os.path.join(ROOT_DIR, "gas", ".clasp.json")
+        cfg = deploy_gas.validate_clasp_config(clasp_path)
+        self.assertEqual(cfg["scriptId"], deploy_gas.EXPECTED_SCRIPT_ID)
+
+    def test_validate_clasp_config_rejects_outreach_script_id(self):
+        root_clasp_path = os.path.join(ROOT_DIR, ".clasp.json")
+        with self.assertRaises(RuntimeError):
+            deploy_gas.validate_clasp_config(root_clasp_path)
+
+    def test_dry_run_exits_zero_without_running_clasp(self):
+        with mock.patch("scripts.deploy_gas.subprocess.run") as mock_run:
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                with self.assertRaises(SystemExit) as cm:
+                    deploy_gas.main(["--dry-run"])
+            self.assertEqual(cm.exception.code, 0)
+            mock_run.assert_not_called()
+
+    def test_verify_web_app_health_success(self):
+        with mock.patch(
+            "scripts.deploy_gas.urllib.request.urlopen",
+            return_value=_FakeResponse(200, "<h3>FootyArcade Analytics & VAR Webhook is active!</h3>"),
+        ):
+            ok, msg = deploy_gas.verify_web_app_health("https://example.invalid/exec")
+        self.assertTrue(ok)
+        self.assertIn("200", msg)
+
+    def test_verify_web_app_health_unexpected_body(self):
+        with mock.patch(
+            "scripts.deploy_gas.urllib.request.urlopen",
+            return_value=_FakeResponse(200, "<html>Google Sign In</html>"),
+        ):
+            ok, msg = deploy_gas.verify_web_app_health("https://example.invalid/exec")
+        self.assertFalse(ok)
+        self.assertIn("200", msg)
+
+    def test_verify_web_app_health_non_200(self):
+        with mock.patch(
+            "scripts.deploy_gas.urllib.request.urlopen",
+            return_value=_FakeResponse(503, "FootyArcade unavailable"),
+        ):
+            ok, msg = deploy_gas.verify_web_app_health("https://example.invalid/exec")
+        self.assertFalse(ok)
+        self.assertIn("503", msg)
+
+    def test_verify_web_app_health_network_error(self):
+        with mock.patch(
+            "scripts.deploy_gas.urllib.request.urlopen",
+            side_effect=urllib.error.URLError("timed out"),
+        ):
+            ok, msg = deploy_gas.verify_web_app_health("https://example.invalid/exec")
+        self.assertFalse(ok)
+        self.assertIn("timed out", msg)
+
+    def test_strict_mode_exits_nonzero_on_failed_health_check(self):
+        fake_ok = subprocess.CompletedProcess(args=["clasp"], returncode=0, stdout="ok", stderr="")
+        with mock.patch("scripts.deploy_gas.subprocess.run", return_value=fake_ok) as mock_run, mock.patch(
+            "scripts.deploy_gas.urllib.request.urlopen",
+            return_value=_FakeResponse(200, "unexpected body"),
+        ):
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                with self.assertRaises(SystemExit) as cm:
+                    deploy_gas.main(["--strict", "--description", "CI deploy abc1234"])
+            self.assertEqual(cm.exception.code, 1)
+            self.assertEqual(mock_run.call_count, 2)
+            deploy_call_cmd = mock_run.call_args_list[1].args[0]
+            self.assertIn(deploy_gas.DEPLOYMENT_ID, deploy_call_cmd)
+            self.assertIn("CI deploy abc1234", deploy_call_cmd)
+
+    def test_strict_mode_exits_nonzero_on_network_error(self):
+        fake_ok = subprocess.CompletedProcess(args=["clasp"], returncode=0, stdout="ok", stderr="")
+        with mock.patch("scripts.deploy_gas.subprocess.run", return_value=fake_ok), mock.patch(
+            "scripts.deploy_gas.urllib.request.urlopen",
+            side_effect=urllib.error.URLError("connection refused"),
+        ):
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                with self.assertRaises(SystemExit) as cm:
+                    deploy_gas.main(["--strict"])
+            self.assertEqual(cm.exception.code, 1)
+
+    def test_non_strict_mode_warns_and_succeeds_on_health_check_failure(self):
+        fake_ok = subprocess.CompletedProcess(args=["clasp"], returncode=0, stdout="ok", stderr="")
+        with mock.patch("scripts.deploy_gas.subprocess.run", return_value=fake_ok), mock.patch(
+            "scripts.deploy_gas.urllib.request.urlopen",
+            side_effect=urllib.error.URLError("temporary outage"),
+        ):
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                deploy_gas.main(["--description", "Local test"])
+            self.assertIn("non-fatal", buf.getvalue())
+
+
+class TestDeployWorkflowContract(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        with open(WORKFLOW_PATH, "r", encoding="utf-8") as fh:
+            cls.workflow_text = fh.read()
+
+    def test_workflow_yaml_parses_cleanly(self):
+        ruby = shutil.which("ruby")
+        if ruby:
+            res = subprocess.run(
+                [ruby, "-ryaml", "-e", f'YAML.load_file("{WORKFLOW_PATH}")'],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res.returncode, 0, msg=res.stderr)
+
+    def test_permissions_and_concurrency_declared(self):
+        self.assertRegex(self.workflow_text, r"(?m)^permissions:\n  contents: read$")
+        self.assertRegex(self.workflow_text, r"(?m)^concurrency:\n  group:")
+        self.assertRegex(self.workflow_text, r"(?m)^  cancel-in-progress:")
+
+    def test_workflow_dispatch_deploy_gas_input_defaults_false(self):
+        self.assertRegex(
+            self.workflow_text,
+            r"workflow_dispatch:\n    inputs:\n      deploy_gas:\n(?:        .*\n)*?        type: boolean\n        required: false\n        default: false",
+        )
+
+    def test_detect_changes_job_runs_dry_run_and_outputs_deploy_gas(self):
+        self.assertIn("detect_changes:", self.workflow_text)
+        self.assertIn("python3 scripts/deploy_gas.py --dry-run", self.workflow_text)
+        self.assertIn("deploy_gas: ${{ steps.changes.outputs.deploy_gas }}", self.workflow_text)
+        self.assertIn("-- google-apps-script.js gas/ scripts/deploy_gas.py", self.workflow_text)
+
+    def test_deploy_gas_job_security_and_strict_mode(self):
+        self.assertIn("deploy_gas:", self.workflow_text)
+        self.assertIn("CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}", self.workflow_text)
+        self.assertIn("umask 077", self.workflow_text)
+        self.assertIn('chmod 600 "$HOME/.clasprc.json"', self.workflow_text)
+        self.assertIn('python3 scripts/deploy_gas.py --strict --description "CI deploy ${GITHUB_SHA}"', self.workflow_text)
+        self.assertIn('rm -f "$HOME/.clasprc.json"', self.workflow_text)
+        self.assertRegex(
+            self.workflow_text,
+            r"name: Clean up clasp credentials\n        if: always\(\)\n        run: \|\n          rm -f \"\$HOME/\.clasprc\.json\"",
+        )
+
+    def test_hosting_deploy_gated_on_detect_changes_and_deploy_gas(self):
+        self.assertRegex(
+            self.workflow_text,
+            r"deploy:\n    name: Deploy to Firebase Hosting\n    needs:\n(?:      - .+\n)*      - detect_changes\n      - deploy_gas",
+        )
+        self.assertIn("needs.detect_changes.result == 'success'", self.workflow_text)
+        self.assertIn(
+            "(needs.deploy_gas.result == 'success' || needs.deploy_gas.result == 'skipped')",
+            self.workflow_text,
+        )
+
+    def test_docs_cover_release_commands_and_clasp_configs(self):
+        for doc_path in (AGENTS_MD_PATH, README_MD_PATH):
+            with open(doc_path, "r", encoding="utf-8") as fh:
+                content = fh.read()
+            for token in (
+                "npm run predeploy:gas",
+                "npm run deploy:gas",
+                "npm run deploy",
+                "npm test",
+                "gas/.clasp.json",
+                ".clasp.json",
+                "CLASPRC_JSON",
+            ):
+                self.assertIn(token, content, msg=f"Missing {token!r} in {doc_path}")
+
+    def test_detect_changes_shell_logic_scenarios(self):
+        """Simulate detect_changes step across push, workflow_dispatch, and PR events."""
+        match = re.search(
+            r"id: changes\n(?:        .*\n)*?        run: \|\n((?:          .*\n)+)",
+            self.workflow_text,
+        )
+        self.assertIsNotNone(match, "Could not locate detect_changes shell script in deploy.yml")
+        script = "\n".join(line[10:] for line in match.group(1).splitlines())
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            def git(*args):
+                return subprocess.check_output(["git", *args], cwd=tmpdir, text=True).strip()
+
+            git("init")
+            git("config", "user.email", "test@example.com")
+            git("config", "user.name", "Test")
+
+            os.makedirs(os.path.join(tmpdir, "gas"), exist_ok=True)
+            os.makedirs(os.path.join(tmpdir, "scripts"), exist_ok=True)
+            for rel, body in (
+                ("index.html", "v1"),
+                ("google-apps-script.js", "v1"),
+                ("gas/Code.js", "v1"),
+                ("scripts/deploy_gas.py", "v1"),
+            ):
+                with open(os.path.join(tmpdir, rel), "w", encoding="utf-8") as fh:
+                    fh.write(body)
+            git("add", ".")
+            git("commit", "-m", "initial")
+            sha_base = git("rev-parse", "HEAD")
+
+            # Commit 1: frontend-only change
+            with open(os.path.join(tmpdir, "index.html"), "w", encoding="utf-8") as fh:
+                fh.write("v2")
+            git("add", "index.html")
+            git("commit", "-m", "frontend only")
+            sha_frontend = git("rev-parse", "HEAD")
+
+            # Commit 2: google-apps-script.js change
+            with open(os.path.join(tmpdir, "google-apps-script.js"), "w", encoding="utf-8") as fh:
+                fh.write("v2")
+            git("add", "google-apps-script.js")
+            git("commit", "-m", "backend change")
+            sha_gas = git("rev-parse", "HEAD")
+
+            def run_detect(event_name, before_sha="", current_sha="", dispatch_input=""):
+                gh_out = os.path.join(tmpdir, "github_output.txt")
+                if os.path.exists(gh_out):
+                    os.remove(gh_out)
+                env = os.environ.copy()
+                env.update(
+                    {
+                        "EVENT_NAME": event_name,
+                        "BEFORE_SHA": before_sha,
+                        "CURRENT_SHA": current_sha,
+                        "DISPATCH_DEPLOY_GAS": dispatch_input,
+                        "GITHUB_OUTPUT": gh_out,
+                    }
+                )
+                res = subprocess.run(["bash", "-euo", "pipefail", "-c", script], cwd=tmpdir, env=env, capture_output=True, text=True)
+                self.assertEqual(res.returncode, 0, msg=res.stderr)
+                with open(gh_out, "r", encoding="utf-8") as fh:
+                    return fh.read().strip()
+
+            self.assertEqual(run_detect("push", sha_base, sha_frontend), "deploy_gas=false")
+            self.assertEqual(run_detect("push", sha_frontend, sha_gas), "deploy_gas=true")
+            self.assertEqual(run_detect("workflow_dispatch", "", sha_gas, ""), "deploy_gas=false")
+            self.assertEqual(run_detect("workflow_dispatch", "", sha_gas, "false"), "deploy_gas=false")
+            self.assertEqual(run_detect("workflow_dispatch", "", sha_gas, "true"), "deploy_gas=true")
+            self.assertEqual(run_detect("pull_request", sha_frontend, sha_gas, ""), "deploy_gas=false")
+
+
+if __name__ == "__main__":
+    unittest.main()
