@@ -17,14 +17,13 @@ Sets up all Playmaker daily automated cloud cron jobs:
 import os
 import sys
 import json
+import getpass
 import argparse
 import urllib.request
 import urllib.error
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, BASE_DIR)
-
-from scripts.sync_secrets_to_github import get_git_credentials
 
 GITHUB_OWNER = "shahakz11"
 GITHUB_REPO = "FootyArcade"
@@ -168,7 +167,7 @@ def print_manual_setup(github_token):
         print(f"    • Method:       POST")
         print(f"    • Request Body: {body_json}")
         print(f"    • Headers:")
-        print(f"        Authorization: Bearer {github_token[:8]}... (GitHub PAT)")
+        print(f"        Authorization: Bearer <GITHUB_CRON_TOKEN> (fine-grained GitHub PAT with Actions: Read & Write)")
         print(f"        Accept:        application/vnd.github+json")
         print(f"        Content-Type:  application/json")
         print(f"        User-Agent:    Playmaker-Cron")
@@ -244,7 +243,7 @@ def deploy_via_cronjob_api(api_key, github_token):
                 "title": title,
                 "url": dispatch_url,
                 "enabled": True,
-                "saveResponses": True,
+                "saveResponses": False,
                 "schedule": spec["schedule"],
                 "requestMethod": 1,  # 1 = POST
                 "extendedData": {
@@ -295,24 +294,48 @@ def deploy_via_cronjob_api(api_key, github_token):
     print("\n✨ All active Playmaker jobs are synchronized in cron-job.org!")
 
 def main():
-    parser = argparse.ArgumentParser(description="Setup cron-job.org schedules for Playmaker")
-    parser.add_argument("--api-key", type=str, default="", help="cron-job.org API Key (from console.cron-job.org/settings/api)")
-    parser.add_argument("--github-token", type=str, default="", help="GitHub Personal Access Token (defaults to local credential)")
-    args = parser.parse_args()
+    parser = argparse.ArgumentParser(
+        description=(
+            "Setup cron-job.org schedules for Playmaker. "
+            "Provide secrets via GITHUB_CRON_TOKEN and CRONJOB_API_KEY environment variables "
+            "or interactive hidden prompts (secret CLI flags are intentionally disabled)."
+        )
+    )
+    parser.parse_args()
 
-    gh_token = args.github_token or get_git_credentials()
+    gh_token = os.getenv("GITHUB_CRON_TOKEN", "").strip()
     if not gh_token:
-        print("❌ Could not find a GitHub Personal Access Token. Please provide --github-token <TOKEN>.")
+        print(
+            "⚠️  Security notice: Do NOT reuse broad local `git credential fill` personal tokens.\n"
+            "   Create a dedicated fine-grained GitHub PAT scoped ONLY to Actions (Read & Write) "
+            f"for {GITHUB_OWNER}/{GITHUB_REPO}."
+        )
+        try:
+            gh_token = getpass.getpass(
+                "Enter dedicated fine-grained GitHub workflow-dispatch token (GITHUB_CRON_TOKEN): "
+            ).strip()
+        except EOFError:
+            gh_token = ""
+
+    if not gh_token:
+        print("❌ Missing GITHUB_CRON_TOKEN. Set GITHUB_CRON_TOKEN in the environment or enter it interactively.")
         sys.exit(1)
 
-    cron_api_key = args.api_key or os.getenv("CRONJOB_API_KEY", "")
+    cron_api_key = os.getenv("CRONJOB_API_KEY", "").strip()
+    if not cron_api_key:
+        try:
+            cron_api_key = getpass.getpass(
+                "Enter cron-job.org API Key (CRONJOB_API_KEY, leave blank for manual setup guide): "
+            ).strip()
+        except EOFError:
+            cron_api_key = ""
 
     if cron_api_key:
         deploy_via_cronjob_api(cron_api_key, gh_token)
     else:
         print_manual_setup(gh_token)
-        print("\n💡 Tip: To automatically deploy all 5 jobs in 1 second via API, run:")
-        print(f"    python3 scripts/setup_cronjob_org.py --api-key <YOUR_CRONJOB_API_KEY>\n")
+        print("\n💡 Tip: To automatically deploy jobs via API without exposing secrets on the command line, run:")
+        print("    CRONJOB_API_KEY=<key> GITHUB_CRON_TOKEN=<fine-grained-token> python3 scripts/setup_cronjob_org.py\n")
 
 if __name__ == "__main__":
     main()

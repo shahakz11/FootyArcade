@@ -51,9 +51,12 @@ def check_connection(silent=False):
     token = config["access_token"]
     page_id = config["page_id"]
     
-    url = f"https://graph.facebook.com/v21.0/{page_id}?fields=id,name,instagram_business_account{{id,username}}&access_token={token}"
+    query = urllib.parse.urlencode({
+        "fields": "id,name,instagram_business_account{id,username}",
+    })
+    url = f"https://graph.facebook.com/v21.0/{urllib.parse.quote(str(page_id), safe='')}?{query}"
     try:
-        req = urllib.request.Request(url)
+        req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"})
         with urllib.request.urlopen(req, timeout=15) as resp:
             data = json.loads(resp.read().decode("utf-8"))
             ig_account = data.get("instagram_business_account")
@@ -167,8 +170,12 @@ def is_already_posted(game_id, date_str, target_name=""):
         ig_user_id = config.get("ig_user_id")
         if not token or not ig_user_id:
             return False, ""
-        url = f"https://graph.facebook.com/v21.0/{ig_user_id}/media?fields=id,caption,timestamp,permalink&limit=15&access_token={token}"
-        req = urllib.request.Request(url)
+        query = urllib.parse.urlencode({
+            "fields": "id,caption,timestamp,permalink",
+            "limit": 15,
+        })
+        url = f"https://graph.facebook.com/v21.0/{urllib.parse.quote(str(ig_user_id), safe='')}/media?{query}"
+        req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"})
         with urllib.request.urlopen(req, timeout=12) as resp:
             data = json.loads(resp.read().decode("utf-8"))
 
@@ -241,13 +248,12 @@ def fetch_trending_audio(audio_type="music", search_query=None):
         params = {
             "audio_type": audio_type,
             "ig_user_id": ig_user_id,
-            "access_token": token
         }
         if search_query:
             params["search_query"] = search_query
 
         url = f"https://graph.facebook.com/v21.0/ig_audio?{urllib.parse.urlencode(params)}"
-        req = urllib.request.Request(url)
+        req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"})
         with urllib.request.urlopen(req, timeout=15) as resp:
             data = json.loads(resp.read().decode("utf-8"))
             return data.get("audio", data.get("data", []))
@@ -288,12 +294,11 @@ def upload_reel_now(video_path, caption=None, share_to_feed=True, audio_name=Non
     log_message(f"🚀 [Instagram] Initializing Reels container for {os.path.basename(video_path)} ({file_size / (1024*1024):.2f} MB)...")
 
     # Step 1: Create media container
-    container_url = f"https://graph.facebook.com/v21.0/{ig_user_id}/media"
+    container_url = f"https://graph.facebook.com/v21.0/{urllib.parse.quote(str(ig_user_id), safe='')}/media"
     container_data = {
         "upload_type": "resumable",
         "media_type": "REELS",
         "share_to_feed": "true" if share_to_feed else "false",
-        "access_token": token
     }
     if caption:
         container_data["caption"] = caption
@@ -301,7 +306,15 @@ def upload_reel_now(video_path, caption=None, share_to_feed=True, audio_name=Non
         container_data["audio_name"] = selected_audio_name
 
     encoded_data = urllib.parse.urlencode(container_data).encode("utf-8")
-    req = urllib.request.Request(container_url, data=encoded_data, method="POST")
+    req = urllib.request.Request(
+        container_url,
+        data=encoded_data,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/x-www-form-urlencoded",
+        },
+        method="POST",
+    )
 
     try:
         with urllib.request.urlopen(req, timeout=30) as resp:
@@ -348,14 +361,15 @@ def upload_reel_now(video_path, caption=None, share_to_feed=True, audio_name=Non
     log_message(f"⏳ [Instagram] Binary uploaded. Polling Meta video processing...")
 
     # Step 3: Poll container status until FINISHED
-    status_url = f"https://graph.facebook.com/v21.0/{container_id}?fields=status_code,status&access_token={token}"
+    status_query = urllib.parse.urlencode({"fields": "status_code,status"})
+    status_url = f"https://graph.facebook.com/v21.0/{urllib.parse.quote(str(container_id), safe='')}?{status_query}"
     max_polls = 60 # 5 minutes total (60 * 5s)
     processed = False
 
     for poll in range(max_polls):
         time.sleep(5)
         try:
-            req = urllib.request.Request(status_url)
+            req = urllib.request.Request(status_url, headers={"Authorization": f"Bearer {token}"})
             with urllib.request.urlopen(req, timeout=15) as resp:
                 status_res = json.loads(resp.read().decode("utf-8"))
                 status_code = status_res.get("status_code", "")
@@ -377,13 +391,20 @@ def upload_reel_now(video_path, caption=None, share_to_feed=True, audio_name=Non
     log_message(f"✨ [Instagram] Video processed! Publishing Reel...")
 
     # Step 4: Publish media
-    publish_url = f"https://graph.facebook.com/v21.0/{ig_user_id}/media_publish"
+    publish_url = f"https://graph.facebook.com/v21.0/{urllib.parse.quote(str(ig_user_id), safe='')}/media_publish"
     publish_data = urllib.parse.urlencode({
         "creation_id": container_id,
-        "access_token": token
     }).encode("utf-8")
 
-    pub_req = urllib.request.Request(publish_url, data=publish_data, method="POST")
+    pub_req = urllib.request.Request(
+        publish_url,
+        data=publish_data,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/x-www-form-urlencoded",
+        },
+        method="POST",
+    )
     try:
         with urllib.request.urlopen(pub_req, timeout=30) as resp:
             pub_res = json.loads(resp.read().decode("utf-8"))
@@ -395,8 +416,9 @@ def upload_reel_now(video_path, caption=None, share_to_feed=True, audio_name=Non
     # Step 5: Query permalink
     permalink = f"https://www.instagram.com/reel/{ig_media_id}/"
     try:
-        detail_url = f"https://graph.facebook.com/v21.0/{ig_media_id}?fields=permalink&access_token={token}"
-        req = urllib.request.Request(detail_url)
+        detail_query = urllib.parse.urlencode({"fields": "permalink"})
+        detail_url = f"https://graph.facebook.com/v21.0/{urllib.parse.quote(str(ig_media_id), safe='')}?{detail_query}"
+        req = urllib.request.Request(detail_url, headers={"Authorization": f"Bearer {token}"})
         with urllib.request.urlopen(req, timeout=15) as resp:
             detail_res = json.loads(resp.read().decode("utf-8"))
             if "permalink" in detail_res:
@@ -516,11 +538,12 @@ def process_queue(force_all=False):
 
 def wait_for_container(container_id, token, max_attempts=20, delay=2):
     """Polls a Meta Graph API container until status is FINISHED or raises on ERROR."""
-    status_url = f"https://graph.facebook.com/v21.0/{container_id}?fields=status_code,status&access_token={token}"
+    status_query = urllib.parse.urlencode({"fields": "status_code,status"})
+    status_url = f"https://graph.facebook.com/v21.0/{urllib.parse.quote(str(container_id), safe='')}?{status_query}"
     for attempt in range(max_attempts):
         time.sleep(delay)
         try:
-            req = urllib.request.Request(status_url)
+            req = urllib.request.Request(status_url, headers={"Authorization": f"Bearer {token}"})
             with urllib.request.urlopen(req, timeout=15) as resp:
                 status_res = json.loads(resp.read().decode("utf-8"))
                 status_code = status_res.get("status_code", "")
@@ -539,8 +562,9 @@ def fetch_permalink(media_id, token):
     """Retrieves permalink URL for published Instagram media."""
     permalink = f"https://www.instagram.com/p/{media_id}/"
     try:
-        detail_url = f"https://graph.facebook.com/v21.0/{media_id}?fields=permalink&access_token={token}"
-        req = urllib.request.Request(detail_url)
+        detail_query = urllib.parse.urlencode({"fields": "permalink"})
+        detail_url = f"https://graph.facebook.com/v21.0/{urllib.parse.quote(str(media_id), safe='')}?{detail_query}"
+        req = urllib.request.Request(detail_url, headers={"Authorization": f"Bearer {token}"})
         with urllib.request.urlopen(req, timeout=15) as resp:
             detail_res = json.loads(resp.read().decode("utf-8"))
             if "permalink" in detail_res:
@@ -744,14 +768,21 @@ def run_daemon(max_iterations=120):
 
 def upload_carousel_item_container(image_url, token, ig_user_id):
     """Creates a single carousel item container on Instagram Graph API."""
-    url = f"https://graph.facebook.com/v21.0/{ig_user_id}/media"
+    url = f"https://graph.facebook.com/v21.0/{urllib.parse.quote(str(ig_user_id), safe='')}/media"
     data = {
         "image_url": image_url,
         "is_carousel_item": "true",
-        "access_token": token
     }
     encoded = urllib.parse.urlencode(data).encode("utf-8")
-    req = urllib.request.Request(url, data=encoded, method="POST")
+    req = urllib.request.Request(
+        url,
+        data=encoded,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/x-www-form-urlencoded",
+        },
+        method="POST",
+    )
     with urllib.request.urlopen(req, timeout=20) as resp:
         res = json.loads(resp.read().decode("utf-8"))
         return res["id"]
@@ -787,17 +818,24 @@ def upload_carousel_now(slides_or_urls, caption=None, max_retries=3):
 
     # Step 2: Create parent CAROUSEL container
     log_message(f"📦 [Instagram] Creating parent CAROUSEL container with {len(child_ids)} slides...")
-    parent_url = f"https://graph.facebook.com/v21.0/{ig_user_id}/media"
+    parent_url = f"https://graph.facebook.com/v21.0/{urllib.parse.quote(str(ig_user_id), safe='')}/media"
     parent_data = {
         "media_type": "CAROUSEL",
         "children": ",".join(child_ids),
-        "access_token": token
     }
     if caption:
         parent_data["caption"] = caption
 
     encoded = urllib.parse.urlencode(parent_data).encode("utf-8")
-    req = urllib.request.Request(parent_url, data=encoded, method="POST")
+    req = urllib.request.Request(
+        parent_url,
+        data=encoded,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/x-www-form-urlencoded",
+        },
+        method="POST",
+    )
     with urllib.request.urlopen(req, timeout=30) as resp:
         parent_res = json.loads(resp.read().decode("utf-8"))
         carousel_container_id = parent_res["id"]
@@ -808,13 +846,20 @@ def upload_carousel_now(slides_or_urls, caption=None, max_retries=3):
 
     # Step 4: Publish carousel
     log_message(f"🚀 [Instagram] Publishing Carousel (Container ID: {carousel_container_id})...")
-    publish_url = f"https://graph.facebook.com/v21.0/{ig_user_id}/media_publish"
+    publish_url = f"https://graph.facebook.com/v21.0/{urllib.parse.quote(str(ig_user_id), safe='')}/media_publish"
     publish_data = urllib.parse.urlencode({
         "creation_id": carousel_container_id,
-        "access_token": token
     }).encode("utf-8")
 
-    req = urllib.request.Request(publish_url, data=publish_data, method="POST")
+    req = urllib.request.Request(
+        publish_url,
+        data=publish_data,
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/x-www-form-urlencoded",
+        },
+        method="POST",
+    )
     with urllib.request.urlopen(req, timeout=30) as resp:
         pub_res = json.loads(resp.read().decode("utf-8"))
         ig_media_id = pub_res["id"]
