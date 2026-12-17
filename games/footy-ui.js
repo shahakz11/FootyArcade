@@ -6584,6 +6584,362 @@
     }
 
     // ────────────────────────────────────────────────────────
+    // Shared Runtime Statistics Modal (#stats-btn & #stats-modal)
+    // ────────────────────────────────────────────────────────
+    const CLUE_STATS_GAMES = new Set(['club_connect', 'played_with']);
+    let statsCountdownInterval = null;
+    let activeStatsGameId = null;
+
+    function statsT(key, fallback) {
+        if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function') {
+            const val = FootyI18n.t(key, fallback);
+            if (val && val !== key) return val;
+        }
+        return fallback;
+    }
+
+    function escapeStatsHtml(str) {
+        return String(str == null ? '' : str)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    }
+
+    function classifyStatsBucket(gameId, entry) {
+        if (!entry || typeof entry !== 'object') return null;
+        if (CLUE_STATS_GAMES.has(gameId)) {
+            if (!entry.won || entry.outcome === 'loss') return 'missed';
+            const rawScore = Number(entry.score);
+            const maxS = Number(entry.maxScore) || 5;
+            const clues = gameId === 'played_with'
+                ? (Number.isFinite(rawScore) ? Math.min(5, Math.max(1, Math.round(maxS + 1 - rawScore))) : 5)
+                : (Number.isFinite(rawScore) ? Math.min(5, Math.max(1, Math.round(rawScore))) : 5);
+            return String(clues);
+        }
+
+        const score = Number(entry.score);
+        const maxScore = Number(entry.maxScore);
+        if (Number.isFinite(maxScore) && maxScore > 0) {
+            if (!Number.isFinite(score) || score <= 0) return 'missed';
+            const pct = (score / maxScore) * 100;
+            if (pct >= 100) return '100%';
+            if (pct >= 75) return '75-99%';
+            if (pct >= 50) return '50-74%';
+            return '1-49%';
+        }
+        return entry.won ? '100%' : 'missed';
+    }
+
+    function computeGameStatsData(gameId) {
+        const storage = new FootyStorage(gameId);
+        const stats = storage.getStats();
+        const played = Number(stats.played) || 0;
+        const won = Number(stats.won) || 0;
+        const winPct = played > 0 ? Math.round((won / played) * 100) : 0;
+        const streak = Number(stats.streak) || 0;
+        const bestStreak = Number(stats.bestStreak) || 0;
+        const hasPlayedToday = storage.hasPlayedToday();
+        const todayResult = hasPlayedToday ? storage.getTodayResult() : null;
+        const todayBucket = todayResult ? classifyStatsBucket(gameId, todayResult) : null;
+
+        const isClueGame = CLUE_STATS_GAMES.has(gameId);
+        const isEs = isSpanishLocale();
+        const missedLabel = statsT('stats_missed', isEs ? 'Fallado' : 'Missed');
+
+        const bucketDefs = isClueGame
+            ? [
+                { key: '1', label: '1' },
+                { key: '2', label: '2' },
+                { key: '3', label: '3' },
+                { key: '4', label: '4' },
+                { key: '5', label: '5' },
+                { key: 'missed', label: missedLabel }
+            ]
+            : [
+                { key: '100%', label: '100%' },
+                { key: '75-99%', label: '75–99%' },
+                { key: '50-74%', label: '50–74%' },
+                { key: '1-49%', label: '1–49%' },
+                { key: 'missed', label: missedLabel }
+            ];
+
+        const counts = Object.create(null);
+        bucketDefs.forEach((b) => { counts[b.key] = 0; });
+
+        const history = stats.history || {};
+        let totalDistributed = 0;
+        Object.keys(history).forEach((k) => {
+            if (typeof k === 'string' && k.startsWith('bit_')) return;
+            const bucket = classifyStatsBucket(gameId, history[k]);
+            if (bucket && Object.prototype.hasOwnProperty.call(counts, bucket)) {
+                counts[bucket]++;
+                totalDistributed++;
+            }
+        });
+
+        let maxCount = 0;
+        bucketDefs.forEach((b) => {
+            if (counts[b.key] > maxCount) maxCount = counts[b.key];
+        });
+
+        const distribution = bucketDefs.map((b) => ({
+            key: b.key,
+            label: b.label,
+            count: counts[b.key],
+            pct: maxCount > 0 && counts[b.key] > 0 ? Math.max(14, Math.round((counts[b.key] / maxCount) * 100)) : 0,
+            isToday: todayBucket === b.key
+        }));
+
+        return {
+            gameId,
+            played,
+            won,
+            winPct,
+            streak,
+            bestStreak,
+            isClueGame,
+            hasPlayedToday,
+            todayResult,
+            todayBucket,
+            totalDistributed,
+            lastPuzzleNum: stats.lastPuzzleNum,
+            distribution
+        };
+    }
+
+    function formatTimeUntilNextUtcDay() {
+        const now = new Date();
+        const nextUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+        const diffSec = Math.max(0, Math.floor((nextUtc - now.getTime()) / 1000));
+        const hours = String(Math.floor(diffSec / 3600)).padStart(2, '0');
+        const mins = String(Math.floor((diffSec % 3600) / 60)).padStart(2, '0');
+        const secs = String(diffSec % 60).padStart(2, '0');
+        return `${hours}:${mins}:${secs}`;
+    }
+
+    function stopStatsCountdown() {
+        if (statsCountdownInterval !== null) {
+            clearInterval(statsCountdownInterval);
+            statsCountdownInterval = null;
+        }
+    }
+
+    function closeStatsModal() {
+        stopStatsCountdown();
+        const modal = document.getElementById('stats-modal');
+        if (!modal) return;
+        modal.classList.add('hidden');
+        FootyDialog.close(modal);
+    }
+
+    function resolveStatsGameId(explicitGameId) {
+        if (explicitGameId && explicitGameId !== 'lobby') return explicitGameId;
+        const meta = getActiveGameMetadata();
+        if (meta && meta.gameId && meta.gameId !== 'lobby') return meta.gameId;
+        if (typeof window !== 'undefined' && typeof window.GAME_ID === 'string' && window.GAME_ID && window.GAME_ID !== 'lobby') {
+            return window.GAME_ID;
+        }
+        return null;
+    }
+
+    function openStatsModal(explicitGameId, triggerEl) {
+        const gameId = resolveStatsGameId(explicitGameId);
+        if (!gameId || typeof document === 'undefined' || !document.body) return;
+        activeStatsGameId = gameId;
+
+        const data = computeGameStatsData(gameId);
+        const regEntry = GAMES_REGISTRY.find((g) => g.id === gameId);
+        const isEs = isSpanishLocale();
+        const gameTitle = regEntry
+            ? statsT(regEntry.nameKey, regEntry.defaultName)
+            : gameId.replace(/_/g, ' ');
+
+        const statsTitle = statsT('stats_title', isEs ? 'Estadísticas' : 'Statistics');
+        const closeAria = statsT('stats_close_aria', isEs ? 'Cerrar estadísticas' : 'Close statistics');
+        const playedLabel = statsT('played', isEs ? 'Jugadas' : 'Played');
+        const winPctLabel = statsT('win_pct', isEs ? '% Victoria' : 'Win %');
+        const streakLabel = statsT('streak', isEs ? 'Racha' : 'Streak');
+        const bestStreakLabel = statsT('best_streak', isEs ? 'Mejor Racha' : 'Best Streak');
+        const distTitle = data.isClueGame
+            ? statsT('stats_clue_distribution', isEs ? 'Distribución de Pistas' : 'Clue Distribution')
+            : statsT('stats_score_distribution', isEs ? 'Distribución de Puntuación' : 'Score Distribution');
+        const emptyStateText = statsT(
+            'stats_empty_state',
+            isEs
+                ? 'Completa el puzzle de hoy para ver tu distribución de puntuaciones.'
+                : "Complete today's puzzle to see your score distribution."
+        );
+        const nextPuzzleLabel = statsT('next_puzzle_in', isEs ? 'Siguiente puzzle en' : 'Next puzzle in');
+        const shareLabel = statsT('share', isEs ? 'Compartir' : 'Share');
+
+        let distBodyHtml = '';
+        if (data.totalDistributed === 0) {
+            distBodyHtml = `<p class="fa-stats-empty" id="stats-empty-state">${escapeStatsHtml(emptyStateText)}</p>`;
+        } else {
+            const rowsHtml = data.distribution.map((row) => {
+                const widthStyle = row.count > 0 ? `width: ${row.pct}%` : 'width: 10%';
+                const labelCls = row.isToday ? 'fa-stats-bar-label is-today' : 'fa-stats-bar-label';
+                const barCls = row.isToday
+                    ? 'fa-stats-bar-fill is-today'
+                    : (row.count === 0 ? 'fa-stats-bar-fill is-zero' : 'fa-stats-bar-fill');
+                return `
+                    <div class="fa-stats-bar-row" data-bucket="${escapeStatsHtml(row.key)}">
+                        <span class="${labelCls}">${escapeStatsHtml(row.label)}</span>
+                        <div class="fa-stats-bar-track">
+                            <div class="${barCls}" style="${widthStyle}">${row.count}</div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            distBodyHtml = `<div class="fa-stats-bars" id="stats-distribution-bars">${rowsHtml}</div>`;
+        }
+
+        const footerHiddenCls = data.hasPlayedToday ? '' : ' hidden';
+        const countdownInitial = data.hasPlayedToday ? formatTimeUntilNextUtcDay() : '00:00:00';
+
+        let modal = document.getElementById('stats-modal');
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.id = 'stats-modal';
+            modal.className = 'hidden';
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) closeStatsModal();
+            });
+            document.body.appendChild(modal);
+        }
+
+        modal.innerHTML = `
+            <section class="fa-modal-card fa-stats-card" data-stats-game="${escapeStatsHtml(gameId)}">
+                <div class="fa-stats-header">
+                    <div>
+                        <h2 id="stats-modal-title" class="font-headline fa-stats-title">${escapeStatsHtml(gameTitle)}</h2>
+                        <p class="fa-stats-subtitle">${escapeStatsHtml(statsTitle)}</p>
+                    </div>
+                    <button id="stats-close-btn" type="button" class="fa-stats-close-btn" aria-label="${escapeStatsHtml(closeAria)}">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                            <path d="M6 18L18 6M6 6l12 12"></path>
+                        </svg>
+                    </button>
+                </div>
+
+                <div class="fa-stats-strip" role="group" aria-label="${escapeStatsHtml(statsTitle)}">
+                    <div class="fa-stats-metric">
+                        <span id="stats-val-played" class="font-headline fa-stats-metric-val">${data.played}</span>
+                        <span class="fa-stats-metric-label">${escapeStatsHtml(playedLabel)}</span>
+                    </div>
+                    <div class="fa-stats-metric">
+                        <span id="stats-val-winpct" class="font-headline fa-stats-metric-val">${data.winPct}%</span>
+                        <span class="fa-stats-metric-label">${escapeStatsHtml(winPctLabel)}</span>
+                    </div>
+                    <div class="fa-stats-metric">
+                        <span id="stats-val-streak" class="font-headline fa-stats-metric-val">${data.streak}</span>
+                        <span class="fa-stats-metric-label">${escapeStatsHtml(streakLabel)}</span>
+                    </div>
+                    <div class="fa-stats-metric">
+                        <span id="stats-val-beststreak" class="font-headline fa-stats-metric-val is-accent">${data.bestStreak}</span>
+                        <span class="fa-stats-metric-label">${escapeStatsHtml(bestStreakLabel)}</span>
+                    </div>
+                </div>
+
+                <div class="fa-stats-dist">
+                    <h3 class="fa-stats-dist-title">${escapeStatsHtml(distTitle)}</h3>
+                    ${distBodyHtml}
+                </div>
+
+                <footer class="fa-stats-footer${footerHiddenCls}" id="stats-modal-footer">
+                    <div>
+                        <p class="fa-stats-countdown-label">${escapeStatsHtml(nextPuzzleLabel)}</p>
+                        <p class="fa-stats-countdown-time" id="stats-countdown-timer">${countdownInitial}</p>
+                    </div>
+                    <button id="stats-share-btn" type="button" class="font-headline fa-stats-share-btn">
+                        <span>${escapeStatsHtml(shareLabel)}</span>
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+                            <path d="M7.217 10.907a2.25 2.25 0 100 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186l9.566-5.314m-9.566 7.5l9.566 5.314m0 0a2.25 2.25 0 103.935 2.186 2.25 2.25 0 00-3.935-2.186zm0-12.814a2.25 2.25 0 103.933-2.185 2.25 2.25 0 00-3.933 2.185z"></path>
+                        </svg>
+                    </button>
+                </footer>
+            </section>
+        `;
+
+        const closeBtn = modal.querySelector('#stats-close-btn');
+        if (closeBtn) {
+            closeBtn.addEventListener('click', closeStatsModal);
+        }
+
+        const shareBtn = modal.querySelector('#stats-share-btn');
+        if (shareBtn) {
+            shareBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                if (lastEndGameOpts) {
+                    share(lastEndGameOpts);
+                } else if (data.todayResult) {
+                    const meta = getActiveGameMetadata();
+                    share({
+                        gameId: activeStatsGameId,
+                        puzzleNum: data.lastPuzzleNum || (meta && meta.puzzleNum) || 0,
+                        won: Boolean(data.todayResult.won),
+                        outcome: data.todayResult.outcome || (data.todayResult.won ? 'win' : 'loss'),
+                        score: data.todayResult.score,
+                        maxScore: data.todayResult.maxScore
+                    });
+                }
+            });
+        }
+
+        stopStatsCountdown();
+        if (data.hasPlayedToday) {
+            statsCountdownInterval = setInterval(() => {
+                const timerEl = document.getElementById('stats-countdown-timer');
+                if (timerEl) {
+                    timerEl.textContent = formatTimeUntilNextUtcDay();
+                } else {
+                    stopStatsCountdown();
+                }
+            }, 1000);
+            if (statsCountdownInterval && typeof statsCountdownInterval.unref === 'function') {
+                statsCountdownInterval.unref();
+            }
+        }
+
+        modal.classList.remove('hidden');
+        FootyDialog.open(modal, {
+            triggerEl: triggerEl || document.getElementById('stats-btn'),
+            labelledBy: 'stats-modal-title',
+            onRequestClose: closeStatsModal
+        });
+        trackEvent('stats_modal_open', { game_id: gameId });
+    }
+
+    function initStatsModal() {
+        if (typeof document === 'undefined') return;
+        const gameId = resolveStatsGameId();
+        if (!gameId) return;
+
+        const htpBtn = document.getElementById('how-to-play-btn');
+        if (!htpBtn || !htpBtn.parentNode) return;
+        if (document.getElementById('stats-btn')) return;
+
+        const isEs = isSpanishLocale();
+        const btnAria = statsT('stats_btn_aria', isEs ? 'Ver estadísticas' : 'View statistics');
+        const btnTitle = statsT('stats_title', isEs ? 'Estadísticas' : 'Statistics');
+
+        const statsBtn = document.createElement('button');
+        statsBtn.id = 'stats-btn';
+        statsBtn.type = 'button';
+        statsBtn.className = 'fa-header-stats-btn text-on-surface-variant hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5 cursor-pointer';
+        statsBtn.setAttribute('aria-label', btnAria);
+        statsBtn.setAttribute('title', btnTitle);
+        statsBtn.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z"></path></svg>`;
+
+        statsBtn.addEventListener('click', () => {
+            openStatsModal(gameId, statsBtn);
+        });
+
+        htpBtn.parentNode.insertBefore(statsBtn, htpBtn);
+    }
+
+    // ────────────────────────────────────────────────────────
     // More Daily Challenges Suggestions Component
     // ────────────────────────────────────────────────────────
     const DEFAULT_LAUNCH_DATE = '2026-07-27';
@@ -7305,6 +7661,10 @@
         showIOSInstallSheet,
         renderPWABanner,
         initLanguageSwitcher,
+        initStatsModal,
+        openStatsModal,
+        closeStatsModal,
+        computeGameStatsData,
         initGameSuggestions,
         GAMES_REGISTRY,
         FootyDailyProgress,
@@ -7327,6 +7687,7 @@
             initPWAInstall();
             initLanguageSwitcher();
             initHowToPlay();
+            initStatsModal();
             autoInitSuggestions();
             trackEvent('page_view');
         });
@@ -7337,6 +7698,7 @@
         initPWAInstall();
         initLanguageSwitcher();
         initHowToPlay();
+        initStatsModal();
         autoInitSuggestions();
         trackEvent('page_view');
     }
