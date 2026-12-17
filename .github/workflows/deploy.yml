@@ -162,6 +162,7 @@ jobs:
 
   proactive_ai_fact_check:
     name: Proactive AI Fact-Check (Advisory)
+    needs: [deploy]
     if: github.event_name != 'pull_request'
     continue-on-error: true
     runs-on: ubuntu-latest
@@ -175,12 +176,12 @@ jobs:
           python-version: '3.10'
 
       - name: Proactive AI Fact-Check (Advisory Post-Deploy — Search-Grounded Gemini)
-        continue-on-error: true
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           ADMIN_API_TOKEN: ${{ secrets.ADMIN_API_TOKEN }}
         run: |
-          python scripts/verify_daily_puzzles.py --offset 1 --no-fix --report-sheet --exit-zero
+          rm -f reports/audit_*.json
+          python scripts/verify_daily_puzzles.py --offset 1 --no-fix --report-sheet
 
       - name: Upload puzzle audit report artifact
         if: always()
