@@ -9,6 +9,9 @@
 (function (global) {
     'use strict';
 
+    const DEFAULT_LAUNCH_DATE = '2026-07-27';
+    const DEFAULT_CYCLE_DAYS = 180;
+
     // ── Fallback game list (matches games.json) ──────────────────
     const FALLBACK_GAMES = [
         {
@@ -21,7 +24,8 @@
             link_es: 'es/games/top_transfers.html',
             icon: 'payments',
             accentHex: '#00f0ff',
-            launchDate: '2026-07-27'
+            launchDate: '2026-07-27',
+            cycleDays: 360
         },
         {
             id: 'transfer_destination',
@@ -33,7 +37,8 @@
             link_es: 'es/games/transfer_destination.html',
             icon: 'alt_route',
             accentHex: '#39ff14',
-            launchDate: '2026-07-27'
+            launchDate: '2026-07-27',
+            cycleDays: 360
         },
         {
             id: 'top_scorers',
@@ -45,7 +50,8 @@
             link_es: 'es/games/top_scorers.html',
             icon: 'sports_soccer',
             accentHex: '#f59e0b',
-            launchDate: '2026-07-27'
+            launchDate: '2026-07-27',
+            cycleDays: 360
         },
         {
             id: 'club_connect',
@@ -57,7 +63,8 @@
             link_es: 'es/games/club_connect.html',
             icon: 'hub',
             accentHex: '#e879f9',
-            launchDate: '2026-07-31'
+            launchDate: '2026-07-31',
+            cycleDays: 360
         },
         {
             id: 'player_chain',
@@ -69,7 +76,8 @@
             link_es: 'es/games/player_chain.html',
             icon: 'link',
             accentHex: '#38bdf8',
-            launchDate: '2026-09-11'
+            launchDate: '2026-09-11',
+            cycleDays: 360
         },
         {
             id: 'played_with',
@@ -81,7 +89,8 @@
             link_es: 'es/games/played_with.html',
             icon: 'group',
             accentHex: '#f97316',
-            launchDate: '2026-09-27'
+            launchDate: '2026-09-27',
+            cycleDays: 365
         },
         {
             id: 'passport_fc',
@@ -93,7 +102,8 @@
             link_es: 'es/games/passport_fc.html',
             icon: 'public',
             accentHex: '#10b981',
-            launchDate: '2026-09-14'
+            launchDate: '2026-09-14',
+            cycleDays: 360
         },
         {
             id: 'this_and_that',
@@ -105,7 +115,8 @@
             link_es: 'es/games/this_and_that.html',
             icon: 'join_inner',
             accentHex: '#c084fc',
-            launchDate: '2026-11-02'
+            launchDate: '2026-11-02',
+            cycleDays: 360
         },
         {
             id: 'anyone_but',
@@ -117,7 +128,8 @@
             link_es: 'es/games/anyone_but.html',
             icon: 'person_off',
             accentHex: '#ff0055',
-            launchDate: '2026-10-31'
+            launchDate: '2026-10-31',
+            cycleDays: 360
         },
         {
             id: 'linem_up',
@@ -129,7 +141,8 @@
             link_es: 'es/games/linem_up.html',
             icon: 'scoreboard',
             accentHex: '#a3e635',
-            launchDate: '2026-11-23'
+            launchDate: '2026-11-23',
+            cycleDays: 360
         },
         {
             id: 'teammates',
@@ -141,7 +154,8 @@
             link_es: 'es/games/teammates.html',
             icon: 'diversity_3',
             accentHex: '#06b6d4',
-            launchDate: '2026-12-16'
+            launchDate: '2026-12-16',
+            cycleDays: 365
         }
     ];
 
@@ -198,42 +212,74 @@
         };
     }
 
-    function isNewGameFn(game) {
-        try {
-            if (typeof FootyUI !== 'undefined' && typeof FootyUI.isNewGame === 'function') {
-                return FootyUI.isNewGame(game);
-            }
-        } catch (_) {}
-        if (!game || game.status === 'coming_soon') return false;
-        const launchStr = game.launchDate || '2026-07-27';
-        const parts = launchStr.split('-').map(Number);
-        if (parts.length !== 3 || isNaN(parts[0])) return false;
+    function getLaunchDaysDiff(launchStr, targetDate) {
+        if (!launchStr) return null;
+        const parts = String(launchStr).split('-').map(Number);
+        if (parts.length !== 3 || parts.some(isNaN)) return null;
         const launchUtc = Date.UTC(parts[0], parts[1] - 1, parts[2]);
-        const now = new Date();
-        const todayUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-        const daysDiff = Math.floor((todayUtc - launchUtc) / (86400 * 1000));
-        if (daysDiff < 0) return false;
-        const pNum = (daysDiff % 180) + 1;
-        return pNum >= 1 && pNum <= 30;
+
+        let targetUtc;
+        if (targetDate instanceof Date) {
+            targetUtc = Date.UTC(targetDate.getUTCFullYear(), targetDate.getUTCMonth(), targetDate.getUTCDate());
+        } else if (typeof targetDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(targetDate)) {
+            const tParts = targetDate.split('-').map(Number);
+            targetUtc = Date.UTC(tParts[0], tParts[1] - 1, tParts[2]);
+        } else {
+            const now = new Date();
+            targetUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+        }
+        return Math.floor((targetUtc - launchUtc) / (86400 * 1000));
     }
 
-    function getPuzzleNumFn(g) {
+    function resolveCycleDays(game) {
+        const rawCycle = game && game.cycleDays !== undefined ? parseInt(game.cycleDays, 10) : NaN;
+        if (Number.isFinite(rawCycle) && rawCycle > 0) return rawCycle;
+        if (game && game.id) {
+            const fallbackEntry = FALLBACK_GAMES.find(g => g.id === game.id);
+            const fallbackCycle = fallbackEntry && fallbackEntry.cycleDays !== undefined ? parseInt(fallbackEntry.cycleDays, 10) : NaN;
+            if (Number.isFinite(fallbackCycle) && fallbackCycle > 0) return fallbackCycle;
+        }
+        return DEFAULT_CYCLE_DAYS;
+    }
+
+    function isNewGameFn(game, targetDate) {
+        try {
+            if (typeof FootyUI !== 'undefined' && typeof FootyUI.isNewGame === 'function') {
+                return targetDate !== undefined ? FootyUI.isNewGame(game, targetDate) : FootyUI.isNewGame(game);
+            }
+        } catch (_) {}
+        if (!game) return false;
+        if (typeof game === 'string') {
+            const found = FALLBACK_GAMES.find(g => g.id === game);
+            return found ? isNewGameFn(found, targetDate) : false;
+        }
+        if (game.status === 'coming_soon') return false;
+        if (typeof game.isNew === 'boolean') return game.isNew;
+        if (!game.launchDate && typeof game.puzzleNum === 'number' && game.puzzleNum > 0) {
+            return game.puzzleNum >= 1 && game.puzzleNum <= 30;
+        }
+        const launchStr = game.launchDate || DEFAULT_LAUNCH_DATE;
+        const daysDiff = getLaunchDaysDiff(launchStr, targetDate);
+        return daysDiff !== null && daysDiff >= 0 && daysDiff < 30;
+    }
+
+    function getPuzzleNumFn(g, targetDate) {
         try {
             if (typeof FootyUI !== 'undefined' && typeof FootyUI.getGamePuzzleNum === 'function') {
-                return FootyUI.getGamePuzzleNum(g);
+                return targetDate !== undefined ? FootyUI.getGamePuzzleNum(g, targetDate) : FootyUI.getGamePuzzleNum(g);
             }
         } catch (_) {}
         if (!g) return 0;
+        if (typeof g === 'string') {
+            const found = FALLBACK_GAMES.find(item => item.id === g);
+            return found ? getPuzzleNumFn(found, targetDate) : 0;
+        }
         if (typeof g.puzzleNum === 'number' && g.puzzleNum > 0) return g.puzzleNum;
-        const launchStr = g.launchDate || '2026-07-27';
-        const parts = launchStr.split('-').map(Number);
-        if (parts.length !== 3 || isNaN(parts[0])) return 0;
-        const launchUtc = Date.UTC(parts[0], parts[1] - 1, parts[2]);
-        const now = new Date();
-        const todayUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-        const daysDiff = Math.floor((todayUtc - launchUtc) / (86400 * 1000));
-        if (daysDiff < 0) return 0;
-        return (daysDiff % 180) + 1;
+        const launchStr = g.launchDate || DEFAULT_LAUNCH_DATE;
+        const daysDiff = getLaunchDaysDiff(launchStr, targetDate);
+        if (daysDiff === null || daysDiff < 0) return 0;
+        const effectiveCycle = resolveCycleDays(g);
+        return (daysDiff % effectiveCycle) + 1;
     }
 
     let stopDailyStripCountdown = null;
@@ -728,6 +774,8 @@
         calculateGlobalStats,
         renderDailyProgressStrip,
         getCatalogSignature,
+        isNewGame: isNewGameFn,
+        getPuzzleNum: getPuzzleNumFn,
         FALLBACK_GAMES,
         LOCALE_STRINGS
     };
