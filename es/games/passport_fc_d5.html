@@ -1310,7 +1310,7 @@
                     if (isSkipped) {
                         statusBadge = `<span class="inline-flex items-center gap-1 text-xs font-mono text-error font-bold"><span class="material-symbols-outlined text-sm" aria-hidden="true">cancel</span> Saltado</span>`;
                     } else {
-                        statusBadge = `<span class="inline-flex items-center gap-1 text-xs font-mono text-correct font-bold"><span class="material-symbols-outlined text-sm" aria-hidden="true">check_circle</span> Completado</span>`;
+                        statusBadge = `<span class="inline-flex items-center gap-1 text-xs font-mono text-correct font-bold"><span class="material-symbols-outlined text-sm" aria-hidden="true">check_circle</span>Aciertos</span>`;
                     }
                 } else if (isCurrent) {
                     statusBadge = `<span class="inline-flex items-center gap-1 text-xs font-mono text-accent font-bold"><span class="material-symbols-outlined text-sm" aria-hidden="true">sync</span> En Curso</span>`;
@@ -1344,7 +1344,7 @@
                             <div>
                                 <div class="flex items-center gap-2">
                                     <span class="font-headline text-lg sm:text-xl text-on-background uppercase tracking-wide">${st.nationality}</span>
-                                    <span class="text-[10px] font-mono px-2 py-0.5 rounded-md ${diffPill}">${st.difficulty.toUpperCase()}</span>
+                                    <span class="text-[10px] font-mono px-2 py-0.5 rounded-md ${diffPill}">${localizeDifficulty(st.difficulty).toUpperCase()}</span>
                                 </div>
                                 <span class="text-xs font-mono text-on-surface-variant">${poolText}</span>
                             </div>
@@ -1782,9 +1782,29 @@
             renderLadderUI();
         }
 
+        function localizeDifficulty(difficulty) {
+            const diffMap = {
+                'Easy': 'passport_difficulty_easy',
+                'Medium': 'passport_difficulty_medium',
+                'Hard': 'passport_difficulty_hard',
+                'The Unicorn': 'passport_difficulty_unicorn'
+            };
+            const key = diffMap[difficulty];
+            if (key && typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function') {
+                return FootyI18n.t(key);
+            }
+            return difficulty || '';
+        }
+
         function populateSummaryBreakdown() {
             const container = document.getElementById('summary-breakdown-container');
             container.textContent = '';
+
+            const t = (key, params) => (
+                typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
+                    ? FootyI18n.t(key, params)
+                    : key
+            );
 
             const steps = activeGameData.steps || [];
             steps.forEach((st, idx) => {
@@ -1810,7 +1830,9 @@
                 natSpan.textContent = st.nationality || '';
                 const subSpan = document.createElement('span');
                 subSpan.className = 'text-[11px] font-mono text-on-surface-variant block';
-                subSpan.textContent = `${st.difficulty} • ${poolCount} Eligible Players`;
+                const localizedDiff = localizeDifficulty(st.difficulty);
+                const eligibleText = t('passport_eligible_players', { count: poolCount });
+                subSpan.textContent = `${localizedDiff} • ${eligibleText}`;
                 metaWrap.appendChild(natSpan);
                 metaWrap.appendChild(subSpan);
                 leftWrap.appendChild(flagSpan);
@@ -1825,12 +1847,16 @@
                     statusBadge.className = 'text-xs font-mono text-correct font-bold flex items-center gap-1';
                     statusIcon.textContent = 'check_circle';
                     statusBadge.appendChild(statusIcon);
-                    statusBadge.appendChild(document.createTextNode(` Solved: ${rec.guessed || ''}`));
+                    const solvedText = t('passport_solved_player', { player: rec.guessed || '' });
+                    statusBadge.appendChild(document.createTextNode(` ${solvedText}`));
                 } else {
                     statusBadge.className = 'text-xs font-mono text-error font-bold flex items-center gap-1';
                     statusIcon.textContent = 'cancel';
                     statusBadge.appendChild(statusIcon);
-                    statusBadge.appendChild(document.createTextNode(` ${rec ? 'Skipped' : 'Unfinished'}`));
+                    const missedText = rec
+                        ? t('passport_skipped')
+                        : t('passport_unfinished');
+                    statusBadge.appendChild(document.createTextNode(` ${missedText}`));
                 }
                 statusWrap.appendChild(statusBadge);
 
@@ -1846,7 +1872,7 @@
                 const summary = document.createElement('summary');
                 summary.className = 'text-xs font-mono text-accent hover:underline flex items-center gap-1';
                 const summaryLabel = document.createElement('span');
-                summaryLabel.textContent = `View all ${canonicalPool.length} qualifying players`;
+                summaryLabel.textContent = t('passport_view_all_qualifying', { count: canonicalPool.length });
                 const expandIcon = document.createElement('span');
                 expandIcon.className = 'material-symbols-outlined text-xs';
                 expandIcon.setAttribute('aria-hidden', 'true');
