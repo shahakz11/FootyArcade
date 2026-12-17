@@ -7,9 +7,11 @@ import unittest
 from pathlib import Path
 
 from scripts.stage_hosting_dist import (
+    ALLOWED_ASSET_SUBDIRS,
     ALLOWED_PUBLIC_DIRS,
     ALLOWED_ROOT_FILES,
     FORBIDDEN_EXTENSIONS,
+    MAX_DIST_BYTES,
     main,
     stage_hosting_dist,
     verify_staged_dist,
@@ -28,16 +30,49 @@ class TestStageHostingDist(unittest.TestCase):
             errors, stats = verify_staged_dist(dist_dir)
             self.assertEqual(errors, [], f"Unexpected verification errors: {errors}")
             self.assertGreater(stats["files"], 100)
+            self.assertGreater(stats["bytes"], 0)
+            self.assertLessEqual(stats["bytes"], MAX_DIST_BYTES)
+            self.assertLess(stats["bytes"], 50 * 1024 * 1024)
             self.assertGreater(stats["sitemap_routes"], 20)
             self.assertGreater(stats["sw_assets"], 5)
+            self.assertGreaterEqual(stats["active_games"], 11)
 
-            # Confirm all 12 core root files plus about.html and offline.html exist
+            # Confirm all core root files exist
             for fname in ALLOWED_ROOT_FILES:
                 self.assertTrue((dist_dir / fname).is_file(), f"Missing {fname} in dist/")
 
             # Confirm all public directories exist
             for dname in ALLOWED_PUBLIC_DIRS:
                 self.assertTrue((dist_dir / dname).is_dir(), f"Missing {dname}/ in dist/")
+
+            # Confirm allowlisted assets subdirectories and root icons exist
+            for subdir in ALLOWED_ASSET_SUBDIRS:
+                self.assertTrue(
+                    (dist_dir / "assets" / subdir).is_dir(),
+                    f"Missing assets/{subdir}/ in dist/",
+                )
+            for root_icon in ("favicon.png", "favicon-192.png", "social_share.png", "logo.png"):
+                self.assertTrue(
+                    (dist_dir / "assets" / root_icon).is_file(),
+                    f"Missing assets/{root_icon} in dist/",
+                )
+
+            # Confirm non-web assets subdirectories and media files are absent
+            forbidden_asset_entries = [
+                "broll",
+                "avatar_clips",
+                "audio",
+                "players",
+                "fonts",
+                "map",
+                "portraits",
+                "preview_short.mp4",
+            ]
+            for entry_name in forbidden_asset_entries:
+                self.assertFalse(
+                    (dist_dir / "assets" / entry_name).exists(),
+                    f"Leaked non-web asset in dist/assets/: {entry_name}",
+                )
 
             # Confirm internal directories and root files are absent
             forbidden_dirs = [
@@ -99,6 +134,72 @@ class TestStageHostingDist(unittest.TestCase):
             exit_code = main(["--output", str(dist_dir), "--verify-only"])
             self.assertNotEqual(exit_code, 0)
 
+    def test_verify_fails_when_sw_precache_or_active_game_missing(self):
+        """Verification fails if a sw.js precache asset or an active game page is missing."""
+        with tempfile.TemporaryDirectory() as tmp:
+            dist_dir = Path(tmp) / "dist"
+            stage_hosting_dist(repo_root=REPO_ROOT, dist_dir=dist_dir)
+
+            # Remove a sw.js precached asset
+            favicon_png = dist_dir / "assets" / "favicon.png"
+            favicon_bytes = favicon_png.read_bytes()
+            favicon_png.unlink()
+            errors, _ = verify_staged_dist(dist_dir)
+            self.assertTrue(
+                any("Service worker precache asset missing" in err and "assets/favicon.png" in err for err in errors),
+                f"Expected SW precache error, got {errors}",
+            )
+            favicon_png.write_bytes(favicon_bytes)
+
+            # Remove an active game HTML page declared in games.json
+            game_page = dist_dir / "games" / "top_transfers.html"
+            game_page.unlink()
+            errors, _ = verify_staged_dist(dist_dir)
+            self.assertTrue(
+                any("Active game page missing" in err and "games/top_transfers.html" in err for err in errors),
+                f"Expected active game error, got {errors}",
+            )
+
+    def test_verify_fails_when_non_web_asset_dir_or_file_staged(self):
+        """Verification fails if a non-web directory or media file is staged into dist/assets/."""
+        with tempfile.TemporaryDirectory() as tmp:
+            dist_dir = Path(tmp) / "dist"
+            stage_hosting_dist(repo_root=REPO_ROOT, dist_dir=dist_dir)
+
+            broll_dir = dist_dir / "assets" / "broll"
+            broll_dir.mkdir()
+            (broll_dir / "clip.mp4").write_bytes(b"fake-video")
+            errors, _ = verify_staged_dist(dist_dir)
+            self.assertTrue(
+                any("Unexpected asset directory" in err and "assets/broll/" in err for err in errors),
+                f"Expected unexpected asset directory error, got {errors}",
+            )
+            (broll_dir / "clip.mp4").unlink()
+            broll_dir.rmdir()
+
+            preview_mp4 = dist_dir / "assets" / "preview_short.mp4"
+            preview_mp4.write_bytes(b"fake-video")
+            errors, _ = verify_staged_dist(dist_dir)
+            self.assertTrue(
+                any("assets/preview_short.mp4" in err for err in errors),
+                f"Expected error for assets/preview_short.mp4, got {errors}",
+            )
+
+    def test_verify_fails_when_dist_exceeds_max_bytes(self):
+        """Verification fails if staged dist/ exceeds the configured byte-size ceiling."""
+        with tempfile.TemporaryDirectory() as tmp:
+            dist_dir = Path(tmp) / "dist"
+            stage_hosting_dist(repo_root=REPO_ROOT, dist_dir=dist_dir)
+
+            errors, stats = verify_staged_dist(dist_dir, max_dist_bytes=1024)
+            self.assertGreater(stats["bytes"], 1024)
+            self.assertTrue(
+                any("exceeds ceiling" in err for err in errors),
+                f"Expected byte-size ceiling error, got {errors}",
+            )
+            exit_code = main(["--output", str(dist_dir), "--verify-only", "--max-bytes", "1024"])
+            self.assertNotEqual(exit_code, 0)
+
     def test_verify_fails_on_forbidden_extensions_and_dotfiles(self):
         """Verification rejects every forbidden extension and hidden dotfile in dist/."""
         with tempfile.TemporaryDirectory() as tmp:
@@ -124,7 +225,7 @@ class TestStageHostingDist(unittest.TestCase):
             )
 
     def test_new_top_level_directory_and_dotfiles_excluded_automatically(self):
-        """Any new top-level directory or dotfile in public dirs is excluded by default."""
+        """Any new top-level directory, non-web asset folder, or dotfile is excluded by default."""
         with tempfile.TemporaryDirectory() as tmp:
             fake_root = Path(tmp) / "repo"
             fake_root.mkdir()
@@ -139,7 +240,12 @@ class TestStageHostingDist(unittest.TestCase):
                     )
                 elif fname == "sw.js":
                     (fake_root / fname).write_text(
-                        "const PRECACHE_ASSETS = ['./', './index.html'];",
+                        "const PRECACHE_ASSETS = ['./', './index.html', './assets/favicon.png'];",
+                        encoding="utf-8",
+                    )
+                elif fname == "games.json":
+                    (fake_root / fname).write_text(
+                        json.dumps([{"id": "sample", "link": "games/sample.html", "link_es": "es/sample.html"}]),
                         encoding="utf-8",
                     )
                 else:
@@ -148,7 +254,19 @@ class TestStageHostingDist(unittest.TestCase):
             for dname in ALLOWED_PUBLIC_DIRS:
                 d = fake_root / dname
                 d.mkdir()
-                (d / "sample.html").write_text("ok", encoding="utf-8")
+                if dname == "assets":
+                    (d / "favicon.png").write_bytes(b"png")
+                    (d / "preview_short.mp4").write_bytes(b"mp4")
+                    for subdir in ALLOWED_ASSET_SUBDIRS:
+                        sd = d / subdir
+                        sd.mkdir()
+                        (sd / "badge.png").write_bytes(b"png")
+                        (sd / ".DS_Store").write_text("ignore-me", encoding="utf-8")
+                    non_web_asset_dir = d / "new_video_broll"
+                    non_web_asset_dir.mkdir()
+                    (non_web_asset_dir / "raw.mp4").write_bytes(b"mp4")
+                else:
+                    (d / "sample.html").write_text("ok", encoding="utf-8")
                 (d / ".DS_Store").write_text("ignore-me", encoding="utf-8")
 
             # Add a brand-new internal directory and scratch file at repo root
@@ -162,6 +280,12 @@ class TestStageHostingDist(unittest.TestCase):
             self.assertEqual(exit_code, 0)
             self.assertFalse((dist_dir / "new_ml_pipeline").exists())
             self.assertFalse((dist_dir / "scratch_notes.txt").exists())
+            self.assertFalse((dist_dir / "assets" / "preview_short.mp4").exists())
+            self.assertFalse((dist_dir / "assets" / "new_video_broll").exists())
+            self.assertTrue((dist_dir / "assets" / "favicon.png").is_file())
+            for subdir in ALLOWED_ASSET_SUBDIRS:
+                self.assertTrue((dist_dir / "assets" / subdir / "badge.png").is_file())
+                self.assertFalse((dist_dir / "assets" / subdir / ".DS_Store").exists())
             for dname in ALLOWED_PUBLIC_DIRS:
                 self.assertFalse((dist_dir / dname / ".DS_Store").exists())
 
