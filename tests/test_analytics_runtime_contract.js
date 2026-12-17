@@ -279,7 +279,66 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     assert.strictEqual(esGtag[2].locale, 'es');
     assert.strictEqual(esGtag[2].is_back_in_time, true);
 
-    console.log('  ✓ Test 2 Passed: trackEvent forwards outcome, locale, and isBackInTime to webhook and gtag');
+    // 2c. cookie_consent_decision forwards consent_status to both GAS and GA4
+    enEnv.fetchCalls.length = 0;
+    enEnv.gtagCalls.length = 0;
+    enEnv.FootyUI.FootyConsent.setConsent('granted');
+
+    const consentWebhook = enEnv.fetchCalls.find((c) => c.body && c.body.eventName === 'cookie_consent_decision');
+    assert.ok(consentWebhook, 'webhook must receive cookie_consent_decision');
+    assert.strictEqual(consentWebhook.body.consent_status, 'granted', 'webhook payload must forward consent_status');
+    assert.strictEqual(consentWebhook.body.locale, 'en', 'cookie_consent_decision webhook must include locale');
+
+    const consentGtag = enEnv.gtagCalls.find((c) => c[0] === 'event' && c[1] === 'cookie_consent_decision');
+    assert.ok(consentGtag, 'gtag must receive cookie_consent_decision');
+    assert.strictEqual(consentGtag[2].consent_status, 'granted', 'gtag payload must forward consent_status');
+    assert.strictEqual(consentGtag[2].locale, 'en', 'cookie_consent_decision gtag must include locale');
+
+    // 2d. game_suggestion_click forwards from_game, to_game, target_status, sort_rank, and locale
+    esEnv.fetchCalls.length = 0;
+    esEnv.gtagCalls.length = 0;
+    esEnv.FootyUI.trackEvent('game_suggestion_click', {
+        from_game: 'top_transfers',
+        to_game: 'linem_up',
+        target_status: 'unplayed',
+        sort_rank: 1,
+        locale: 'es'
+    });
+
+    assert.strictEqual(esEnv.fetchCalls.length, 1, 'game_suggestion_click should send 1 webhook POST');
+    const sugWebhook = esEnv.fetchCalls[0].body;
+    assert.strictEqual(sugWebhook.from_game, 'top_transfers', 'webhook payload must forward from_game');
+    assert.strictEqual(sugWebhook.to_game, 'linem_up', 'webhook payload must forward to_game');
+    assert.strictEqual(sugWebhook.target_status, 'unplayed', 'webhook payload must forward target_status');
+    assert.strictEqual(sugWebhook.sort_rank, 1, 'webhook payload must forward sort_rank');
+    assert.strictEqual(sugWebhook.locale, 'es', 'webhook payload must forward locale');
+
+    const sugGtag = esEnv.gtagCalls.find((c) => c[0] === 'event' && c[1] === 'game_suggestion_click');
+    assert.ok(sugGtag, 'gtag must receive game_suggestion_click');
+    assert.strictEqual(sugGtag[2].from_game, 'top_transfers', 'gtag payload must forward from_game');
+    assert.strictEqual(sugGtag[2].to_game, 'linem_up', 'gtag payload must forward to_game');
+    assert.strictEqual(sugGtag[2].target_status, 'unplayed', 'gtag payload must forward target_status');
+    assert.strictEqual(sugGtag[2].sort_rank, 1, 'gtag payload must forward sort_rank');
+    assert.strictEqual(sugGtag[2].locale, 'es', 'gtag payload must forward locale');
+
+    // 2e. Pathname-derived locale works even without FootyI18n loaded
+    const esNoI18nEnv = createRuntimeEnv({
+        url: 'https://playmaker.best/es/games/linem_up.html',
+        consent: 'granted',
+        includeI18n: false
+    });
+    esNoI18nEnv.fetchCalls.length = 0;
+    esNoI18nEnv.gtagCalls.length = 0;
+    esNoI18nEnv.FootyUI.trackEvent('pwa_prompt_outcome', { outcome: 'accepted' });
+
+    assert.strictEqual(esNoI18nEnv.fetchCalls[0].body.locale, 'es', 'webhook must derive locale=es from /es/ path without FootyI18n');
+    assert.strictEqual(esNoI18nEnv.fetchCalls[0].body.outcome, 'accepted', 'webhook must forward pwa_prompt_outcome outcome');
+    const pwaGtag = esNoI18nEnv.gtagCalls.find((c) => c[0] === 'event' && c[1] === 'pwa_prompt_outcome');
+    assert.ok(pwaGtag, 'gtag must receive pwa_prompt_outcome');
+    assert.strictEqual(pwaGtag[2].locale, 'es', 'gtag must derive locale=es from /es/ path without FootyI18n');
+    assert.strictEqual(pwaGtag[2].outcome, 'accepted', 'gtag must forward pwa_prompt_outcome outcome');
+
+    console.log('  ✓ Test 2 Passed: trackEvent forwards outcome, locale, isBackInTime, consent_status, and suggestion fields to webhook and gtag');
 }
 
 // ── Test 3: detectGameStart consent handling ─────────────────────────────────
@@ -405,6 +464,16 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     assert.strictEqual(row[headers.indexOf('Outcome')], 'partial');
     assert.strictEqual(row[headers.indexOf('Locale')], 'es');
     assert.strictEqual(row[headers.indexOf('Is Back In Time')], true);
+    assert.notStrictEqual(row[headers.indexOf('Is Back In Time')], ts, 'Is Back In Time must never be clobbered by timestamp');
+
+    const dailyRow = gasContext.buildEventsRow(headers, { ...payload, isBackInTime: false, locale: 'en', outcome: 'win' }, ts);
+    assert.strictEqual(dailyRow[headers.indexOf('Is Back In Time')], false, 'Daily play must write boolean false to Is Back In Time');
+    assert.strictEqual(dailyRow[headers.indexOf('Outcome')], 'win');
+    assert.strictEqual(dailyRow[headers.indexOf('Locale')], 'en');
+
+    // Verify gas/Code.js and google-apps-script.js remain byte-identical
+    const rootGasCode = fs.readFileSync(path.join(REPO_ROOT, 'google-apps-script.js'), 'utf8');
+    assert.strictEqual(GAS_CODE, rootGasCode, 'gas/Code.js and google-apps-script.js must remain byte-identical');
     assert.strictEqual(row[headers.indexOf('Step')], 6);
     assert.strictEqual(row[headers.indexOf('Target')], 'El Clasico');
     assert.strictEqual(row[headers.indexOf('URL')], 'https://playmaker.best/es/games/linem_up_d2.html');
