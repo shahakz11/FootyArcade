@@ -3795,6 +3795,29 @@
                 }
                 break;
             }
+            case 'teammates': {
+                titleLine = isEs ? `⚽ Playmaker: Compañeros #${puzzleNum}` : `⚽ Playmaker: Teammates #${puzzleNum}`;
+                const starName = (opts.targetName || '').trim() ||
+                    (typeof TEAMMATES_DATA !== 'undefined' && TEAMMATES_DATA && TEAMMATES_DATA.main_player && TEAMMATES_DATA.main_player.name
+                        ? String(TEAMMATES_DATA.main_player.name).trim()
+                        : (isEs ? 'Estrella del Día' : "Today's Star"));
+                subLine = `📸 ${starName}`;
+                const isFullWin = outcome === 'win' || (won && !isPartial);
+                if (isEs) {
+                    statusLine = isFullWin
+                        ? `🏆 ¡TODOS LOS ${maxScore} COMPAÑEROS ADIVINADOS!`
+                        : (isPartial
+                            ? `🎖️ ${score}/${maxScore} compañeros adivinados`
+                            : `🎯 ${score}/${maxScore} compañeros adivinados`);
+                } else {
+                    statusLine = isFullWin
+                        ? `🏆 ALL ${maxScore} TEAMMATES NAMED!`
+                        : (isPartial
+                            ? `🎖️ ${score}/${maxScore} teammates named`
+                            : `🎯 ${score}/${maxScore} teammates named`);
+                }
+                break;
+            }
             default: {
                 titleLine = `⚽ Playmaker: ${fallbackGameName} #${puzzleNum}`;
                 if (isEs) {
@@ -5023,7 +5046,7 @@
         };
 
         /** Record a completed game result */
-        this.recordResult = (puzzleNum, won, score, maxScore, isBackInTime = false, outcome = null) => {
+        this.recordResult = (puzzleNum, won, score, maxScore, isBackInTime = false, outcome = null, extra = null) => {
             this.clearInProgress(puzzleNum, isBackInTime);
             const d = load();
             const today = todayStr();
@@ -5052,7 +5075,10 @@
                 d.lastPuzzleNum = puzzleNum;
             }
             // Always record in history (even back-in-time, separately keyed)
-            d.history[histKey] = { won, outcome: resolvedOutcome, score, maxScore, date: today };
+            const histEntry = (extra && typeof extra === 'object' && !Array.isArray(extra))
+                ? Object.assign({}, extra, { won, outcome: resolvedOutcome, score, maxScore, date: today })
+                : { won, outcome: resolvedOutcome, score, maxScore, date: today };
+            d.history[histKey] = histEntry;
             save(d);
             return Object.assign({}, d, { streak: getActiveStreak(d) });
         };
