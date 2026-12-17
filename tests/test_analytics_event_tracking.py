@@ -305,6 +305,87 @@ class TestAnalyticsEventTracking(unittest.TestCase):
         self.assertIn("URL Source", gas_content)
         self.assertIn("payload.urlSource", gas_content)
 
+    def test_all_templates_use_object_payloads_for_footy_ui_tracking(self):
+        """Reject non-object positional arguments in FootyUI.track* calls across all game templates."""
+        templates_dir = os.path.join(REPO_ROOT, "templates")
+        track_call_re = re.compile(
+            r"FootyUI\.track(?:Guess|Hint|Skip|GiveUp|ExtraLife|VarAppeal|VarDecision|GameEnd)\s*\(\s*([^)]*?)\)"
+        )
+
+        for fname in sorted(os.listdir(templates_dir)):
+            if not fname.endswith("_template.html"):
+                continue
+            full_path = os.path.join(templates_dir, fname)
+            with open(full_path, "r", encoding="utf-8") as f:
+                content = f.read()
+
+            for match in track_call_re.finditer(content):
+                arg_text = match.group(1).strip()
+                self.assertTrue(
+                    arg_text.startswith("{"),
+                    f"{fname} has non-object tracking call: {match.group(0)}",
+                )
+
+    def test_no_duplicate_track_game_end_or_track_extra_life_in_templates(self):
+        """Reject duplicate FootyUI.trackGameEnd (when modal.show tracks game_end) and FootyUI.trackExtraLife (when FootyLives.add tracks extra_life)."""
+        templates_dir = os.path.join(REPO_ROOT, "templates")
+
+        for fname in sorted(os.listdir(templates_dir)):
+            if not fname.endswith("_template.html"):
+                continue
+            full_path = os.path.join(templates_dir, fname)
+            with open(full_path, "r", encoding="utf-8") as f:
+                content = f.read()
+
+            if "modal.show(" in content:
+                self.assertNotIn(
+                    "FootyUI.trackGameEnd(",
+                    content,
+                    f"{fname} calls FootyUI.trackGameEnd() alongside modal.show(), causing duplicate game_end events",
+                )
+
+            if ".add(" in content and "FootyLives" in content:
+                self.assertNotIn(
+                    "FootyUI.trackExtraLife(",
+                    content,
+                    f"{fname} calls FootyUI.trackExtraLife() alongside FootyLives.add(), causing duplicate extra_life events",
+                )
+
+    def test_linem_up_and_played_with_compiled_en_es_tracking_regression(self):
+        """Verify compiled EN/ES Lin'em Up and Played With pages (daily + archive) have schema-compliant tracking without duplicates."""
+        track_call_re = re.compile(
+            r"FootyUI\.track(?:Guess|Hint|Skip|GiveUp|ExtraLife|VarAppeal|VarDecision|GameEnd)\s*\(\s*([^)]*?)\)"
+        )
+        suffixes = [""] + [f"_d{d}" for d in range(1, 8)]
+
+        for prefix in ("games", os.path.join("es", "games")):
+            for suffix in suffixes:
+                linem_rel = os.path.join(prefix, f"linem_up{suffix}.html")
+                with open(os.path.join(REPO_ROOT, linem_rel), "r", encoding="utf-8") as f:
+                    linem_html = f.read()
+
+                self.assertNotIn("FootyUI.trackGameEnd(", linem_html, f"{linem_rel} must not call FootyUI.trackGameEnd()")
+                self.assertNotIn("FootyUI.trackExtraLife(", linem_html, f"{linem_rel} must not call FootyUI.trackExtraLife()")
+                self.assertIn("isRestore:", linem_html, f"{linem_rel} must pass isRestore to modal.show")
+                for match in track_call_re.finditer(linem_html):
+                    self.assertTrue(
+                        match.group(1).strip().startswith("{"),
+                        f"{linem_rel} has non-object tracking call: {match.group(0)}",
+                    )
+                self.assertIn("isCorrect: true", linem_html, f"{linem_rel} missing isCorrect: true in trackGuess")
+                self.assertIn("isCorrect: false", linem_html, f"{linem_rel} missing isCorrect: false in trackGuess")
+
+                pw_rel = os.path.join(prefix, f"played_with{suffix}.html")
+                with open(os.path.join(REPO_ROOT, pw_rel), "r", encoding="utf-8") as f:
+                    pw_html = f.read()
+
+                self.assertNotIn("FootyUI.trackExtraLife(", pw_html, f"{pw_rel} must not call FootyUI.trackExtraLife()")
+                for match in track_call_re.finditer(pw_html):
+                    self.assertTrue(
+                        match.group(1).strip().startswith("{"),
+                        f"{pw_rel} has non-object tracking call: {match.group(0)}",
+                    )
+
 
 if __name__ == "__main__":
     unittest.main()
