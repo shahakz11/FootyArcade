@@ -258,7 +258,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
         locs = [el.text.strip() for el in root.findall("sm:url/sm:loc", ns)]
 
         self.assertEqual(len(locs), len(set(locs)), "Duplicate URLs in sitemap.xml")
-        self.assertEqual(len(locs), 55, f"Expected 55 URLs in sitemap.xml, found {len(locs)}")
+        self.assertEqual(len(locs), 57, f"Expected 57 URLs in sitemap.xml, found {len(locs)}")
 
         expected_new = [
             f"{SITE_ORIGIN}/games/this_and_that.html",

@@ -200,5 +200,123 @@ class TestGoogleAppsScriptFeedback(unittest.TestCase):
         self.assertEqual(clean[1], "Question")
         self.assertEqual(clean[2], "How does daily scoring work?")
 
+    def test_gas_ensure_feedback_headers_and_build_row_puzzle_metadata(self):
+        """Execute actual ensureFeedbackHeaders and buildFeedbackRow from gas/Code.js via Node."""
+        import json
+        import os
+        import subprocess
+
+        root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        gas_path = os.path.join(root_dir, "gas", "Code.js")
+        root_gas_path = os.path.join(root_dir, "google-apps-script.js")
+
+        with open(gas_path, "r", encoding="utf-8") as f1, open(root_gas_path, "r", encoding="utf-8") as f2:
+            self.assertEqual(f1.read(), f2.read(), "gas/Code.js and google-apps-script.js must stay byte-identical")
+
+        node_script = r"""
+const fs = require('fs');
+const vm = require('vm');
+const code = fs.readFileSync(process.argv[1], 'utf8');
+const sandbox = { console };
+vm.createContext(sandbox);
+vm.runInContext(code, sandbox);
+
+function makeFakeSheet(initialHeaders) {
+  const row1 = initialHeaders ? initialHeaders.slice() : [];
+  const makeRange = (r, c, numR, numC) => ({
+    getValues: () => [row1.slice(c - 1, c - 1 + numC)],
+    setValue: (v) => { row1[c - 1] = v; return makeRange(r, c, numR, numC); },
+    setFontWeight: () => makeRange(r, c, numR, numC),
+    setBackground: () => makeRange(r, c, numR, numC),
+    setFontColor: () => makeRange(r, c, numR, numC),
+  });
+  return {
+    getLastColumn: () => row1.length,
+    appendRow: (arr) => { row1.push(...arr); },
+    getRange: (r, c, numR, numC) => makeRange(r, c, numR || 1, numC || 1),
+    _row1: row1,
+  };
+}
+
+// 1. Legacy 5-column sheet migration appends Visitor ID, Session ID, and 5 puzzle columns on the right
+const legacySheet = makeFakeSheet(['Timestamp', 'Category', 'Message', 'Email', 'URL']);
+const migratedHeaders = sandbox.ensureFeedbackHeaders(legacySheet);
+
+// 2. Empty sheet initializes all 12 columns
+const emptySheet = makeFakeSheet([]);
+const defaultHeaders = sandbox.ensureFeedbackHeaders(emptySheet);
+
+// 3. Build row with full puzzle metadata
+const payload = {
+  type: 'feedback',
+  category: 'Wrong / Missing Answer',
+  message: 'Benfica signed all 5 players',
+  email: 'fan@example.com',
+  visitorId: 'vis-123',
+  sessionId: 'ses-456',
+  url: 'https://playmaker.best/games/club_connect_d2.html',
+  gameId: 'club_connect',
+  puzzleNum: 138,
+  puzzleId: 42,
+  isBackInTime: true,
+  guess: 'SL Benfica'
+};
+const ts = '2026-12-17T12:00:00.000Z';
+const migratedRow = sandbox.buildFeedbackRow(migratedHeaders, payload, ts);
+const defaultRow = sandbox.buildFeedbackRow(defaultHeaders, payload, ts);
+
+// 4. Re-running ensureFeedbackHeaders is idempotent
+const rerunHeaders = sandbox.ensureFeedbackHeaders(legacySheet);
+
+console.log(JSON.stringify({
+  migratedHeaders,
+  defaultHeaders,
+  migratedRow,
+  defaultRow,
+  rerunHeaders
+}));
+"""
+        proc = subprocess.run(
+            ["node", "-e", node_script, gas_path],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        res = json.loads(proc.stdout)
+
+        expected_migrated = [
+            "Timestamp", "Category", "Message", "Email", "URL",
+            "Visitor ID", "Session ID",
+            "Game ID", "Puzzle Number", "Puzzle ID", "Back in Time", "Disputed Guess",
+        ]
+        self.assertEqual(res["migratedHeaders"], expected_migrated)
+        self.assertEqual(res["rerunHeaders"], expected_migrated)
+
+        # Legacy columns 0..4 stay unshifted!
+        row = res["migratedRow"]
+        self.assertEqual(row[0], "2026-12-17T12:00:00.000Z")
+        self.assertEqual(row[1], "Wrong / Missing Answer")
+        self.assertEqual(row[2], "Benfica signed all 5 players")
+        self.assertEqual(row[3], "fan@example.com")
+        self.assertEqual(row[4], "https://playmaker.best/games/club_connect_d2.html")
+        self.assertEqual(row[5], "vis-123")
+        self.assertEqual(row[6], "ses-456")
+        self.assertEqual(row[7], "club_connect")
+        self.assertEqual(row[8], 138)
+        self.assertEqual(row[9], 42)
+        self.assertEqual(row[10], True)
+        self.assertEqual(row[11], "SL Benfica")
+
+        # Default headers on brand-new sheet
+        self.assertEqual(
+            res["defaultHeaders"],
+            [
+                "Timestamp", "Category", "Message", "Email",
+                "Visitor ID", "Session ID", "URL",
+                "Game ID", "Puzzle Number", "Puzzle ID", "Back in Time", "Disputed Guess",
+            ],
+        )
+        self.assertEqual(res["defaultRow"][7:], ["club_connect", 138, 42, True, "SL Benfica"])
+
 if __name__ == "__main__":
     unittest.main()

@@ -550,6 +550,15 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
         es_html
     )
     es_html = re.sub(
+        r'<a\s+href="\.\./report-bug\.html"([^>]*)>Report Bug</a>',
+        r'<a href="../report-bug.html"\1>Reportar Error</a>',
+        es_html
+    )
+    es_html = es_html.replace(
+        'aria-label="Report puzzle issue" title="Report puzzle issue"',
+        'aria-label="Reportar problema del puzzle" title="Reportar problema del puzzle"'
+    )
+    es_html = re.sub(
         r'<a\s+href="\.\./privacy\.html"([^>]*)>Privacy Policy</a>',
         r'<a href="../privacy.html"\1>Política de Privacidad</a>',
         es_html
@@ -2783,6 +2792,7 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
     trust_pairs = [
         ("about.html", "es/about.html", "0.8"),
         ("contact.html", "es/contact.html", "0.8"),
+        ("report-bug.html", "es/report-bug.html", "0.8"),
     ]
     for en_file, es_file, priority in trust_pairs:
         en_url = f"{site_url}/{en_file}"

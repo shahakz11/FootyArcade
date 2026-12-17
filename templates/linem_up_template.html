@@ -264,6 +264,9 @@
             <button id="how-to-play-btn" class="p-2 text-on-surface-variant hover:text-white transition-colors cursor-pointer rounded-lg hover:bg-white/5" aria-label="How to play instructions">
                 <span class="material-symbols-outlined text-2xl" aria-hidden="true">help_outline</span>
             </button>
+            <button type="button" data-action="open-feedback" class="fa-header-report-btn text-on-surface-variant hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5 cursor-pointer" aria-label="Report puzzle issue" title="Report puzzle issue">
+                <span class="material-symbols-outlined text-xl" aria-hidden="true">flag</span>
+            </button>
         </div>
     </header>
 
@@ -476,17 +479,77 @@
                     What is Lin'em Up?
                 </h2>
                 <p class="font-body text-on-surface-variant text-sm leading-relaxed">
-                    Lin'em Up is a daily football lineup deduction challenge by Playmaker where fans reconstruct starting XIs from iconic historic matches. Each puzzle displays both teams in their tactical formations with six missing starters, three per side, shown as blank slots. Using position, shirt number, and optional nationality hints, players search and submit names that are checked against both teams simultaneously before running out of 5 lives. Verified through Transfermarkt alongside official UEFA, FIFA, and domestic league match records, Lin'em Up covers Champions League finals, World Cup classics, and famous derbies, resetting daily at 00:00 UTC with a 7-day archive.
+                    Lin'em Up is a daily missing 11 football and soccer lineup quiz by Playmaker where fans reconstruct starting XIs from iconic historic matches. Each puzzle displays both teams in their tactical formations with six missing starters, three per side, shown as blank slots. Using position, shirt number, and optional nationality hints, players search and submit names checked against both teams simultaneously before running out of 5 lives. Verified through Transfermarkt alongside official UEFA, FIFA, and domestic league match records, Lin'em Up covers Champions League finals, World Cup classics, and famous derbies, resetting daily at 00:00 UTC with a 7-day archive.
                 </p>
                 <div class="fa-geo-meta border-t border-white/5 pt-3 px-3 py-2.5 rounded-xl space-y-2 text-xs font-mono text-on-surface-variant">
                     <p><strong>Database Coverage:</strong> Official starting lineups verified via Transfermarkt plus official UEFA, FIFA, and domestic league records, updated to June 2026.</p>
-                    <p><strong>VAR Verification:</strong> Players can submit any disputed answer to the automated VAR engine to appeal real-world transfer and appearance records.</p>
+                    <p><strong>Issue Reporting:</strong> Fixed-answer puzzles do not use automated VAR appeals; use the in-game Report Issue button or /report-bug to flag data errors.</p>
                 </div>
             </article>
 <!-- GEO:ARTICLE_END -->
 
             <!-- GEO:HOWTO_FAQ_START -->
-            <!-- GEO:HOWTO_FAQ_END -->
+            <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="howto-heading">
+                <h2 id="howto-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
+                    How to Play Lin'em Up
+                </h2>
+                <ol class="space-y-4">
+                    <li class="flex items-start gap-3">
+                        <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">01</span>
+                        <div class="min-w-0">
+                            <h3 class="font-title text-sm font-bold text-on-background">Study Both Tactical Formations</h3>
+                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Inspect the historic match fixture, scoreline, and both starting XIs with six missing starters (three per team).</p>
+                        </div>
+                    </li>
+                    <li class="flex items-start gap-3">
+                        <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">02</span>
+                        <div class="min-w-0">
+                            <h3 class="font-title text-sm font-bold text-on-background">Guess Missing Starters</h3>
+                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Type and select players from autocomplete — each guess checks both teams simultaneously before your 5 lives run out.</p>
+                        </div>
+                    </li>
+                    <li class="flex items-start gap-3">
+                        <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">03</span>
+                        <div class="min-w-0">
+                            <h3 class="font-title text-sm font-bold text-on-background">Use Slot Hints to Complete the Pitch</h3>
+                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Reveal nationality or tactical role hints on any blank slot to identify all six missing starters.</p>
+                        </div>
+                    </li>
+                </ol>
+            </section>
+            <section class="space-y-4" aria-labelledby="faq-heading">
+                <h2 id="faq-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">FREQUENTLY ASKED QUESTIONS</h2>
+                <div class="space-y-3">
+                    <details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors" open>
+                        <summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
+                            <span>What is Lin'em Up?</span>
+                            <svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+                        </summary>
+                        <div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
+                            <p>Lin'em Up is a daily historic lineup quiz by Playmaker where you identify 6 missing starters (3 per team) from iconic football matches.</p>
+                        </div>
+                    </details>
+                    <details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors">
+                        <summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
+                            <span>How many lives do I get in Lin'em Up?</span>
+                            <svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+                        </summary>
+                        <div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
+                            <p>Players receive 5 lives in Lin'em Up. Each guess is checked against both starting XIs simultaneously, and wrong guesses deduct 1 life.</p>
+                        </div>
+                    </details>
+                    <details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors">
+                        <summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
+                            <span>Where are Lin'em Up starting lineups sourced from?</span>
+                            <svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+                        </summary>
+                        <div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
+                            <p>Starting lineups are verified against Transfermarkt alongside official UEFA, FIFA, and domestic league match records updated to June 2026.</p>
+                        </div>
+                    </details>
+                </div>
+            </section>
+<!-- GEO:HOWTO_FAQ_END -->
 
             <!-- More Daily Challenges Suggestions Component -->
             <div id="fa-game-suggestions" data-current-game="linem_up">
@@ -515,6 +578,8 @@
             <a href="../about.html" class="hover:underline hover:text-accent transition-colors">About</a>
             <span aria-hidden="true">·</span>
             <a href="../contact.html" class="hover:underline hover:text-accent transition-colors">Contact</a>
+            <span aria-hidden="true">·</span>
+            <a href="../report-bug.html" class="hover:underline hover:text-accent transition-colors">Report Bug</a>
             <span aria-hidden="true">·</span>
             <a href="../privacy.html" class="hover:underline hover:text-accent transition-colors">Privacy Policy</a>
             <span aria-hidden="true">·</span>
@@ -1452,7 +1517,13 @@
             dropdown.reset();
             if (input) input.value = '';
 
-            FootyUI.toast(isEs ? `❌ ¡${guessName} no fue titular en este partido!` : `❌ ${guessName} was not in this match's starting XI!`, 'error');
+            FootyUI.showFeedback({
+                isCorrect: false,
+                title: isEs ? 'NO FUE TITULAR' : 'NOT A STARTER',
+                message: isEs ? `${guessName} no fue titular en este partido.` : `${guessName} was not in this match's starting XI.`,
+                guess: guessName,
+                canVar: false
+            });
             saveGameProgress();
         }
 

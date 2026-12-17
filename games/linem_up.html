@@ -264,6 +264,9 @@
             <button id="how-to-play-btn" class="p-2 text-on-surface-variant hover:text-white transition-colors cursor-pointer rounded-lg hover:bg-white/5" aria-label="How to play instructions">
                 <span class="material-symbols-outlined text-2xl" aria-hidden="true">help_outline</span>
             </button>
+            <button type="button" data-action="open-feedback" class="fa-header-report-btn text-on-surface-variant hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5 cursor-pointer" aria-label="Report puzzle issue" title="Report puzzle issue">
+                <span class="material-symbols-outlined text-xl" aria-hidden="true">flag</span>
+            </button>
         </div>
     </header>
 
@@ -480,7 +483,7 @@
                 </p>
                 <div class="fa-geo-meta border-t border-white/5 pt-3 px-3 py-2.5 rounded-xl space-y-2 text-xs font-mono text-on-surface-variant">
                     <p><strong>Database Coverage:</strong> Official starting lineups verified via Transfermarkt plus official UEFA, FIFA, and domestic league records, updated to June 2026.</p>
-                    <p><strong>VAR Verification:</strong> Players can submit any disputed answer to the automated VAR engine to appeal real-world transfer and appearance records.</p>
+                    <p><strong>Issue Reporting:</strong> Fixed-answer puzzles do not use automated VAR appeals; use the in-game Report Issue button or /report-bug to flag data errors.</p>
                 </div>
             </article>
 <!-- GEO:ARTICLE_END -->
@@ -697,6 +700,8 @@
             <a href="../about.html" class="hover:underline hover:text-accent transition-colors">About</a>
             <span aria-hidden="true">·</span>
             <a href="../contact.html" class="hover:underline hover:text-accent transition-colors">Contact</a>
+            <span aria-hidden="true">·</span>
+            <a href="../report-bug.html" class="hover:underline hover:text-accent transition-colors">Report Bug</a>
             <span aria-hidden="true">·</span>
             <a href="../privacy.html" class="hover:underline hover:text-accent transition-colors">Privacy Policy</a>
             <span aria-hidden="true">·</span>
@@ -1689,7 +1694,13 @@
             dropdown.reset();
             if (input) input.value = '';
 
-            FootyUI.toast(isEs ? `❌ ¡${guessName} no fue titular en este partido!` : `❌ ${guessName} was not in this match's starting XI!`, 'error');
+            FootyUI.showFeedback({
+                isCorrect: false,
+                title: isEs ? 'NO FUE TITULAR' : 'NOT A STARTER',
+                message: isEs ? `${guessName} no fue titular en este partido.` : `${guessName} was not in this match's starting XI.`,
+                guess: guessName,
+                canVar: false
+            });
             saveGameProgress();
         }
 

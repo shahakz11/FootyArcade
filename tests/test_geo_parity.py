@@ -701,6 +701,52 @@ class TestGeoParity(unittest.TestCase):
                 f"es/games/{gid}.html VideoGame.name should lead with non-branded intent: {es_vg['name']}",
             )
 
+    def test_supports_var_copy_accuracy_and_support_routes(self):
+        """Verify supportsVar metadata matches VAR vs issue-reporting copy across EN/ES game pages and clean rewrites."""
+        var_ids = {"top_scorers", "top_transfers", "player_chain", "passport_fc", "anyone_but", "this_and_that"}
+        non_var_ids = {"club_connect", "played_with", "transfer_destination", "linem_up", "teammates"}
+
+        for g in self.live_games:
+            gid = g["id"]
+            self.assertIn("supportsVar", g, f"games.json entry '{gid}' missing supportsVar boolean")
+            self.assertIsInstance(g["supportsVar"], bool, f"games.json '{gid}' supportsVar must be boolean")
+            expected_var = gid in var_ids
+            if gid in var_ids or gid in non_var_ids:
+                self.assertEqual(g["supportsVar"], expected_var, f"Unexpected supportsVar value for {gid}")
+
+            for lang, rel in [("en", f"games/{gid}.html"), ("es", f"es/games/{gid}.html")]:
+                with open(os.path.join(ROOT_DIR, rel), "r", encoding="utf-8") as f:
+                    html = f.read()
+                art_m = re.search(r"<article\b[^>]*>([\s\S]*?)</article>", html, flags=re.IGNORECASE)
+                self.assertIsNotNone(art_m, f"{rel} missing <article>")
+                art_text = _strip_tags(art_m.group(0))
+                if g["supportsVar"]:
+                    if lang == "en":
+                        self.assertIn("VAR Verification", art_text, f"{rel} should describe VAR Verification")
+                    else:
+                        self.assertIn("Verificación VAR", art_text, f"{rel} should describe Verificación VAR")
+                else:
+                    if lang == "en":
+                        self.assertIn("Issue Reporting", art_text, f"{rel} non-VAR mode should describe Issue Reporting")
+                        self.assertNotIn("automated VAR engine", art_text, f"{rel} must not claim automated VAR")
+                    else:
+                        self.assertIn("Reporte de Errores", art_text, f"{rel} non-VAR mode should describe Reporte de Errores")
+                        self.assertNotIn("motor automatizado del VAR", art_text, f"{rel} must not claim automated VAR")
+
+                # Every game page must include header report button and Report Bug footer link
+                self.assertIn('data-action="open-feedback"', html, f"{rel} missing header report button")
+                self.assertIn("../report-bug.html", html, f"{rel} missing ../report-bug.html footer link")
+
+        # Verify firebase.json clean support route rewrites
+        with open(os.path.join(ROOT_DIR, "firebase.json"), "r", encoding="utf-8") as f:
+            fb = json.load(f)
+        rewrites = fb.get("hosting", {}).get("rewrites", [])
+        rewrite_map = {r.get("source"): r.get("destination") for r in rewrites}
+        self.assertEqual(rewrite_map.get("/report-bug"), "/report-bug.html")
+        self.assertEqual(rewrite_map.get("/contact"), "/contact.html")
+        self.assertEqual(rewrite_map.get("/es/report-bug"), "/es/report-bug.html")
+        self.assertEqual(rewrite_map.get("/es/contact"), "/es/contact.html")
+
 
 if __name__ == "__main__":
     unittest.main()

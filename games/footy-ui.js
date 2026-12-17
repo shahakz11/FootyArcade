@@ -3884,6 +3884,10 @@
         card.style.setProperty('--feedback-color', color);
         card.style.setProperty('--feedback-glow', glow);
 
+        const canShowReportIssue = !opts.isCorrect && !canShowVar;
+        const tFeedback = (key, fallback) => (typeof FootyI18n !== 'undefined' && FootyI18n.t ? FootyI18n.t(key, fallback) : fallback);
+        const reportIssueLabel = tFeedback('feedback_report_issue_link', isSpanishLocale() ? 'Reportar problema' : 'Report Issue');
+
         card.innerHTML = `
             <span class="material-symbols-outlined text-4xl shrink-0" style="color: ${color}" aria-hidden="true">
                 ${opts.isCorrect ? 'check_circle' : 'cancel'}
@@ -3899,7 +3903,14 @@
                         <span class="fa-var-badge">${typeof FootyI18n !== 'undefined' && FootyI18n.t ? FootyI18n.t('var_left_badge', { count: 1 }) : '1 left'}</span>
                     </button>
                 </div>
-                ` : ''}
+                ` : (canShowReportIssue ? `
+                <div>
+                    <button id="fa-feedback-report-btn" class="fa-report-issue-link" type="button">
+                        <span class="material-symbols-outlined" style="font-size: 14px;" aria-hidden="true">flag</span>
+                        <span>${reportIssueLabel}</span>
+                    </button>
+                </div>
+                ` : '')}
             </div>
         `;
         const feedbackTitleEl = card.querySelector('h4');
@@ -3911,7 +3922,7 @@
         document.body.appendChild(backdrop);
 
         let dismissTimer = null;
-        const dismissDelay = canShowVar ? 5500 : 1500;
+        const dismissDelay = canShowVar ? 5500 : (canShowReportIssue ? 4000 : 1500);
 
         function dismiss() {
             if (!backdrop.parentNode) return;
@@ -3934,6 +3945,21 @@
                     clearTimeout(dismissTimer);
                     backdrop.remove();
                     startVarReview(opts);
+                });
+            }
+        } else if (canShowReportIssue) {
+            const reportBtn = card.querySelector('#fa-feedback-report-btn');
+            if (reportBtn) {
+                reportBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    clearTimeout(dismissTimer);
+                    backdrop.remove();
+                    openFeedback({
+                        category: 'Wrong / Missing Answer',
+                        guess: opts.guess || '',
+                        gameId,
+                        triggerEl: reportBtn
+                    });
                 });
             }
         }
@@ -5664,8 +5690,96 @@
         }
     }
 
-    function initFeedbackSystem() {
+    let openFeedbackModalHandler = null;
+
+    function getGameDisplayName(gameId) {
+        if (!gameId || gameId === 'lobby') return '';
+        const entry = Array.isArray(GAMES_REGISTRY)
+            ? GAMES_REGISTRY.find(g => g.id === gameId)
+            : null;
+        if (entry) {
+            if (typeof FootyI18n !== 'undefined' && FootyI18n.t) {
+                return FootyI18n.t(entry.nameKey, entry.defaultName);
+            }
+            return entry.defaultName;
+        }
+        return gameId.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+    }
+
+    async function submitFeedbackPayload(rawPayload) {
         const isEs = isSpanishLocale();
+        const host = window.location.hostname;
+        const path = window.location.pathname;
+        if (host !== 'playmaker.best' && host !== 'www.playmaker.best') {
+            toast(isEs ? 'Los comentarios solo se envían en el sitio oficial.' : 'Feedback is only submitted on the live site.', 'info');
+            return { skipped: true, reason: 'non_production_host' };
+        }
+        if (path.includes('/templates/') || path.endsWith('_template.html')) {
+            return { skipped: true, reason: 'template_path' };
+        }
+
+        const hasConsent = FootyConsent.getConsent() === 'granted';
+        const payload = Object.assign({
+            type: 'feedback',
+            url: window.location.href,
+            timestamp: new Date().toISOString()
+        }, rawPayload);
+
+        if (hasConsent) {
+            payload.visitorId = getVisitorId();
+            payload.sessionId = getSessionId();
+        } else {
+            delete payload.visitorId;
+            delete payload.sessionId;
+        }
+
+        if (!FEEDBACK_WEBHOOK_URL || FEEDBACK_WEBHOOK_URL.includes('XXXX')) {
+            throw new Error('Webhook URL not configured');
+        }
+
+        const res = await fetch(FEEDBACK_WEBHOOK_URL, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'text/plain;charset=utf-8'
+            },
+            body: JSON.stringify(payload)
+        });
+
+        if (!res.ok) {
+            throw new Error(`HTTP ${res.status}`);
+        }
+
+        const responseText = await res.text();
+        let data;
+        try {
+            data = JSON.parse(responseText);
+        } catch (parseErr) {
+            throw new Error('Invalid JSON response');
+        }
+
+        if (!data || data.status !== 'success') {
+            throw new Error((data && (data.message || data.reason)) || 'Feedback was not saved');
+        }
+
+        return { ok: true, data, payload };
+    }
+
+    function openFeedback(prefill) {
+        if (typeof openFeedbackModalHandler !== 'function') {
+            initFeedbackSystem();
+        }
+        if (typeof openFeedbackModalHandler === 'function') {
+            openFeedbackModalHandler(prefill || {});
+        }
+    }
+
+    function initFeedbackSystem() {
+        if (document.getElementById('fa-feedback-modal')) {
+            return;
+        }
+        const isEs = isSpanishLocale();
+        const t = (key, fallback) => (typeof FootyI18n !== 'undefined' && FootyI18n.t ? FootyI18n.t(key, fallback) : fallback);
+
         // Create feedback trigger (docked in footer on <1024px, fixed bottom-left on >=1024px)
         const trigger = document.createElement('button');
         trigger.type = 'button';
@@ -5673,7 +5787,7 @@
         trigger.id = 'fa-feedback-btn';
         trigger.innerHTML = `
             <span class="material-symbols-outlined" style="font-size: 18px" aria-hidden="true">rate_review</span>
-            <span>${isEs ? 'Comentarios' : 'Feedback'}</span>
+            <span>${t('feedback', isEs ? 'Comentarios' : 'Feedback')}</span>
         `;
         const dock = document.createElement('div');
         dock.className = 'fa-feedback-dock';
@@ -5686,6 +5800,11 @@
             feedbackHost.appendChild(dock);
         }
 
+        const reportBugPath = isEs ? '/es/report-bug' : '/report-bug';
+        const contactPath = isEs ? '/es/contact' : '/contact';
+        const submitLabel = t('feedback_submit_btn', isEs ? 'ENVIAR REPORTE' : 'SUBMIT REPORT');
+        const submittingLabel = t('feedback_submitting_btn', isEs ? 'ENVIANDO...' : 'SUBMITTING...');
+
         // Create modal
         const modal = document.createElement('div');
         modal.className = 'fa-feedback-modal-backdrop hidden';
@@ -5695,31 +5814,33 @@
         modal.setAttribute('aria-labelledby', 'fa-feedback-title');
         modal.innerHTML = `
             <div class="fa-feedback-modal-card">
-                <button id="fa-feedback-close" aria-label="${typeof FootyI18n !== 'undefined' ? FootyI18n.t('feedback_close_aria', isEs ? 'Cerrar comentarios' : 'Close feedback') : (isEs ? 'Cerrar comentarios' : 'Close feedback')}" class="absolute top-4 right-4 text-on-surface-variant hover:text-white transition-colors" type="button">
+                <button id="fa-feedback-close" aria-label="${t('feedback_close_aria', isEs ? 'Cerrar comentarios' : 'Close feedback')}" class="absolute top-4 right-4 text-on-surface-variant hover:text-white transition-colors" type="button">
                     <span class="material-symbols-outlined text-2xl" aria-hidden="true">close</span>
                 </button>
-                <h2 id="fa-feedback-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide mb-2">${isEs ? 'ENVIAR COMENTARIOS' : 'SEND FEEDBACK'}</h2>
-                <p class="text-on-surface-variant text-xs mb-4">${isEs ? '¿Tienes una sugerencia o encontraste un error? ¡Cuéntanos!' : 'Have a bug report or a suggestion? Let us know!'}</p>
+                <h2 id="fa-feedback-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide mb-2">${t('feedback_modal_title_puzzle', isEs ? 'REPORTAR PROBLEMA DEL PUZZLE' : 'REPORT PUZZLE ISSUE')}</h2>
+                <div id="fa-feedback-context-pill" class="fa-feedback-context-pill hidden" aria-live="polite"></div>
+                <p id="fa-feedback-subtitle" class="text-on-surface-variant text-xs mb-4">${t('feedback_modal_subtitle', isEs ? '¿Tienes una sugerencia o encontraste un error? ¡Cuéntanos!' : 'Have a bug report or a suggestion? Let us know!')}</p>
                 
                 <form id="fa-feedback-form" class="space-y-4 text-left">
                     <div>
-                        <label for="fa-feedback-category" class="block text-[10px] font-mono uppercase tracking-widest text-on-surface-variant mb-1.5">${isEs ? 'Categoría' : 'Category'}</label>
+                        <label for="fa-feedback-category" class="block text-[10px] font-mono uppercase tracking-widest text-on-surface-variant mb-1.5">${t('feedback_category_label', isEs ? 'Categoría' : 'Category')}</label>
                         <select id="fa-feedback-category" class="fa-feedback-input" style="color-scheme: dark;" required>
-                            <option value="Suggestion">${isEs ? 'Sugerencia' : 'Suggestion'}</option>
-                            <option value="Bug Report">${isEs ? 'Reporte de Error' : 'Bug Report'}</option>
-                            <option value="Question">${isEs ? 'Pregunta' : 'Question'}</option>
-                            <option value="Other">${isEs ? 'Otro' : 'Other'}</option>
+                            <option value="Wrong / Missing Answer">${t('feedback_cat_wrong_answer', isEs ? 'Respuesta Incorrecta / Faltante' : 'Wrong / Missing Answer')}</option>
+                            <option value="Player / Transfer Data Error">${t('feedback_cat_data_error', isEs ? 'Error de Datos de Jugador / Fichaje' : 'Player / Transfer Data Error')}</option>
+                            <option value="Bug Report">${t('feedback_cat_bug_report', isEs ? 'Reporte de Error' : 'Bug Report')}</option>
+                            <option value="Suggestion">${t('feedback_cat_suggestion', isEs ? 'Sugerencia' : 'Suggestion')}</option>
+                            <option value="General Contact">${t('feedback_cat_general_contact', isEs ? 'Contacto General' : 'General Contact')}</option>
                         </select>
                     </div>
                     
                     <div>
-                        <label for="fa-feedback-message" class="block text-[10px] font-mono uppercase tracking-widest text-on-surface-variant mb-1.5">${isEs ? 'Tu Mensaje' : 'Your Message'}</label>
-                        <textarea id="fa-feedback-message" rows="4" class="fa-feedback-input" placeholder="${isEs ? '¿Qué te gustaría decirnos?...' : "What's on your mind?..."}" required></textarea>
+                        <label for="fa-feedback-message" class="block text-[10px] font-mono uppercase tracking-widest text-on-surface-variant mb-1.5">${t('feedback_message_label', isEs ? 'Tu Mensaje' : 'Your Message')}</label>
+                        <textarea id="fa-feedback-message" rows="3" class="fa-feedback-input" placeholder="${t('feedback_message_placeholder', isEs ? 'Describe el jugador faltante, club incorrecto o error...' : 'Describe the missing player, wrong club, or bug...')}" required></textarea>
                     </div>
                     
                     <div>
-                        <label for="fa-feedback-email" class="block text-[10px] font-mono uppercase tracking-widest text-on-surface-variant mb-1.5">${isEs ? 'Correo Electrónico (Opcional)' : 'Email (Optional)'}</label>
-                        <input type="email" id="fa-feedback-email" class="fa-feedback-input" placeholder="${typeof FootyI18n !== 'undefined' ? FootyI18n.t('feedback_email_placeholder', 'your@email.com') : 'your@email.com'}">
+                        <label for="fa-feedback-email" class="block text-[10px] font-mono uppercase tracking-widest text-on-surface-variant mb-1.5">${t('feedback_email_label', isEs ? 'Correo Electrónico (Opcional)' : 'Email (Optional)')}</label>
+                        <input type="email" id="fa-feedback-email" class="fa-feedback-input" placeholder="${t('feedback_email_placeholder', isEs ? 'tu@correo.com' : 'your@email.com')}">
                     </div>
 
                     <div id="fa-feedback-error" class="fa-feedback-error hidden" role="alert">
@@ -5727,19 +5848,40 @@
                         <button type="button" id="fa-feedback-retry" class="fa-feedback-retry-btn">${isEs ? 'REINTENTAR' : 'RETRY'}</button>
                     </div>
                     
-                    <div class="pt-2">
+                    <div class="pt-1">
                         <button type="submit" id="fa-feedback-submit" class="w-full py-3 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-2">
-                            ${isEs ? 'ENVIAR COMENTARIOS' : 'SUBMIT FEEDBACK'}
+                            ${submitLabel}
                         </button>
                     </div>
                 </form>
+
+                <p class="fa-feedback-secondary-links">
+                    ${t('feedback_full_form_label', isEs ? 'Formulario:' : 'Full form:')} <a id="fa-feedback-report-bug-link" href="${reportBugPath}">${reportBugPath}</a>
+                    <span aria-hidden="true"> · </span>
+                    ${t('feedback_contact_label', isEs ? 'Contacto:' : 'Contact:')} <a id="fa-feedback-contact-link" href="${contactPath}">${contactPath}</a>
+                </p>
             </div>
         `;
         document.body.appendChild(modal);
 
+        const titleEl = modal.querySelector('#fa-feedback-title');
+        const subtitleEl = modal.querySelector('#fa-feedback-subtitle');
+        const contextPillEl = modal.querySelector('#fa-feedback-context-pill');
+        const reportBugLinkEl = modal.querySelector('#fa-feedback-report-bug-link');
+        const categoryEl = modal.querySelector('#fa-feedback-category');
+        const messageEl = modal.querySelector('#fa-feedback-message');
+        const emailEl = modal.querySelector('#fa-feedback-email');
         const errorBox = modal.querySelector('#fa-feedback-error');
         const errorMsgEl = modal.querySelector('#fa-feedback-error-msg');
         const retryBtn = modal.querySelector('#fa-feedback-retry');
+
+        let activeFeedbackContext = {
+            gameId: 'lobby',
+            puzzleNum: 0,
+            puzzleId: 0,
+            isBackInTime: false,
+            guess: ''
+        };
 
         const clearFeedbackError = () => {
             if (errorBox) errorBox.classList.add('hidden');
@@ -5751,6 +5893,63 @@
             if (errorBox) errorBox.classList.remove('hidden');
         };
 
+        const syncContextUI = (prefillOpts) => {
+            const meta = getActiveGameMetadata();
+            const prefill = (prefillOpts && typeof prefillOpts === 'object') ? prefillOpts : {};
+            const gameId = prefill.gameId || meta.gameId || 'lobby';
+            const puzzleNum = prefill.puzzleNum !== undefined ? prefill.puzzleNum : meta.puzzleNum;
+            const puzzleId = prefill.puzzleId !== undefined ? prefill.puzzleId : meta.puzzleId;
+            const isBackInTime = prefill.isBackInTime !== undefined ? Boolean(prefill.isBackInTime) : Boolean(meta.isBackInTime);
+            const guess = typeof prefill.guess === 'string' ? prefill.guess.trim() : '';
+
+            activeFeedbackContext = { gameId, puzzleNum, puzzleId, isBackInTime, guess };
+
+            const isGamePage = Boolean(gameId && gameId !== 'lobby');
+            if (titleEl) {
+                titleEl.textContent = isGamePage
+                    ? t('feedback_modal_title_puzzle', isEs ? 'REPORTAR PROBLEMA DEL PUZZLE' : 'REPORT PUZZLE ISSUE')
+                    : t('feedback_modal_title_general', isEs ? 'ENVIAR COMENTARIOS' : 'SEND FEEDBACK');
+            }
+
+            if (contextPillEl) {
+                if (isGamePage) {
+                    const parts = [getGameDisplayName(gameId)];
+                    if (puzzleNum) parts.push(`Puzzle #${puzzleNum}`);
+                    if (isBackInTime) parts.push(t('feedback_archive_badge', isEs ? 'Archivo' : 'Archive'));
+                    if (guess) parts.push(`${t('feedback_guess_label', isEs ? 'Respuesta' : 'Guess')}: ${guess}`);
+                    contextPillEl.textContent = parts.join(' · ');
+                    contextPillEl.classList.remove('hidden');
+                    if (subtitleEl) subtitleEl.classList.add('hidden');
+                } else {
+                    contextPillEl.textContent = '';
+                    contextPillEl.classList.add('hidden');
+                    if (subtitleEl) subtitleEl.classList.remove('hidden');
+                }
+            }
+
+            if (reportBugLinkEl) {
+                const params = new URLSearchParams();
+                if (isGamePage) params.set('game', gameId);
+                if (puzzleNum) params.set('puzzle', String(puzzleNum));
+                if (guess) params.set('guess', guess);
+                if (isBackInTime) params.set('backInTime', '1');
+                const qs = params.toString();
+                reportBugLinkEl.setAttribute('href', qs ? `${reportBugPath}?${qs}` : reportBugPath);
+            }
+
+            if (categoryEl) {
+                const desiredCategory = prefill.category || (isGamePage ? 'Wrong / Missing Answer' : 'Bug Report');
+                const hasOption = Array.from(categoryEl.options).some(opt => opt.value === desiredCategory);
+                if (hasOption) {
+                    categoryEl.value = desiredCategory;
+                }
+            }
+
+            if (messageEl && typeof prefill.message === 'string' && prefill.message.trim()) {
+                messageEl.value = prefill.message;
+            }
+        };
+
         // Close modal
         const closeBtn = modal.querySelector('#fa-feedback-close');
         const closeModal = () => {
@@ -5760,23 +5959,33 @@
         if (closeBtn) closeBtn.addEventListener('click', closeModal);
 
         // Open modal helper
-        const openFeedbackModal = (triggerEl) => {
+        const openFeedbackModal = (prefillOrTrigger) => {
+            const isElement = prefillOrTrigger && typeof prefillOrTrigger === 'object' && typeof prefillOrTrigger.nodeType === 'number';
+            const prefill = isElement ? { triggerEl: prefillOrTrigger } : (prefillOrTrigger || {});
             clearFeedbackError();
+            syncContextUI(prefill);
             modal.classList.remove('hidden');
             FootyDialog.open(modal, {
                 labelledBy: 'fa-feedback-title',
-                triggerEl: triggerEl || trigger,
+                triggerEl: prefill.triggerEl || trigger,
                 onRequestClose: closeModal
             });
-            trackEvent('feedback_open');
+            trackEvent('feedback_open', {
+                extraDetails: activeFeedbackContext.gameId !== 'lobby' ? activeFeedbackContext.gameId : ''
+            });
         };
 
-        trigger.addEventListener('click', () => openFeedbackModal(trigger));
+        openFeedbackModalHandler = openFeedbackModal;
+
+        trigger.addEventListener('click', () => openFeedbackModal({ triggerEl: trigger }));
 
         document.querySelectorAll('[data-action="open-feedback"]').forEach(btn => {
             btn.addEventListener('click', (e) => {
                 if (e && e.preventDefault) e.preventDefault();
-                openFeedbackModal(btn);
+                const btnPrefill = { triggerEl: btn };
+                const attrCat = btn.getAttribute('data-feedback-category');
+                if (attrCat) btnPrefill.category = attrCat;
+                openFeedbackModal(btnPrefill);
             });
         });
 
@@ -5792,73 +6001,42 @@
         const submitBtn = modal.querySelector('#fa-feedback-submit');
 
         const submitFeedback = async () => {
-            const host = window.location.hostname;
-            const path = window.location.pathname;
-            if (host !== 'playmaker.best' && host !== 'www.playmaker.best') {
-                toast(isEs ? 'Los comentarios solo se envían en el sitio oficial.' : 'Feedback is only submitted on the live site.', 'info');
-                return;
-            }
-            if (path.includes('/templates/') || path.endsWith('_template.html')) {
-                return;
-            }
+            const category = categoryEl ? categoryEl.value : 'Bug Report';
+            const message = messageEl ? messageEl.value : '';
+            const email = emailEl ? emailEl.value : '';
 
-            const category = modal.querySelector('#fa-feedback-category').value;
-            const message = modal.querySelector('#fa-feedback-message').value;
-            const email = modal.querySelector('#fa-feedback-email').value;
+            const meta = getActiveGameMetadata();
+            const gameId = activeFeedbackContext.gameId || meta.gameId || 'lobby';
+            const puzzleNum = activeFeedbackContext.puzzleNum !== undefined ? activeFeedbackContext.puzzleNum : meta.puzzleNum;
+            const puzzleId = activeFeedbackContext.puzzleId !== undefined ? activeFeedbackContext.puzzleId : meta.puzzleId;
+            const isBackInTime = activeFeedbackContext.isBackInTime !== undefined ? activeFeedbackContext.isBackInTime : meta.isBackInTime;
+            const guess = activeFeedbackContext.guess || '';
 
             clearFeedbackError();
             submitBtn.disabled = true;
             if (retryBtn) retryBtn.disabled = true;
-            submitBtn.textContent = isEs ? 'ENVIANDO...' : 'SUBMITTING...';
-
-            const hasConsent = FootyConsent.getConsent() === 'granted';
-            const payload = {
-                type: 'feedback',
-                category,
-                message,
-                email,
-                url: window.location.href,
-                timestamp: new Date().toISOString()
-            };
-            if (hasConsent) {
-                payload.visitorId = getVisitorId();
-                payload.sessionId = getSessionId();
-            }
+            submitBtn.textContent = submittingLabel;
 
             try {
-                if (!FEEDBACK_WEBHOOK_URL || FEEDBACK_WEBHOOK_URL.includes('XXXX')) {
-                    throw new Error('Webhook URL not configured');
-                }
-
-                const res = await fetch(FEEDBACK_WEBHOOK_URL, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'text/plain;charset=utf-8'
-                    },
-                    body: JSON.stringify(payload)
+                const result = await submitFeedbackPayload({
+                    category,
+                    message,
+                    email,
+                    gameId,
+                    puzzleNum,
+                    puzzleId,
+                    isBackInTime,
+                    guess
                 });
-
-                if (!res.ok) {
-                    throw new Error(`HTTP ${res.status}`);
-                }
-
-                const responseText = await res.text();
-                let data;
-                try {
-                    data = JSON.parse(responseText);
-                } catch (parseErr) {
-                    throw new Error('Invalid JSON response');
-                }
-
-                if (!data || data.status !== 'success') {
-                    throw new Error((data && (data.message || data.reason)) || 'Feedback was not saved');
+                if (result && result.skipped) {
+                    return;
                 }
 
                 clearFeedbackError();
-                toast(isEs ? '¡Comentarios enviados! Muchas gracias.' : 'Feedback submitted! Thank you.', 'success');
+                toast(isEs ? '¡Reporte enviado! Muchas gracias.' : 'Report submitted! Thank you.', 'success');
                 trackEvent('feedback_submit', { extraDetails: category });
-                modal.querySelector('#fa-feedback-message').value = '';
-                modal.querySelector('#fa-feedback-email').value = '';
+                if (messageEl) messageEl.value = '';
+                if (emailEl) emailEl.value = '';
                 closeModal();
             } catch (err) {
                 console.error('[FootyUI] Feedback submission error:', err);
@@ -5870,7 +6048,7 @@
             } finally {
                 submitBtn.disabled = false;
                 if (retryBtn) retryBtn.disabled = false;
-                submitBtn.textContent = isEs ? 'ENVIAR COMENTARIOS' : 'SUBMIT FEEDBACK';
+                submitBtn.textContent = submitLabel;
             }
         };
 
@@ -6668,6 +6846,9 @@
         toast,
         confirm: confirmModal,
         showFeedback,
+        openFeedback,
+        getActiveGameMetadata,
+        submitFeedbackPayload,
         startVarReview,
         getVarState: () => varState,
         trackEvent,
