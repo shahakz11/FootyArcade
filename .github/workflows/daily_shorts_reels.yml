@@ -38,6 +38,9 @@ on:
         default: false
         type: boolean
 
+permissions:
+  contents: read
+
 # Prevent concurrent runs
 concurrency:
   group: daily-shorts-reels
@@ -52,7 +55,7 @@ jobs:
 
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Set up FFmpeg
         run: |
@@ -63,7 +66,7 @@ jobs:
           ffmpeg -version | head -n 1
 
       - name: Set up Python 3.13
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: '3.13'
           cache: 'pip'
@@ -75,7 +78,7 @@ jobs:
           python3 -m playwright install --with-deps chromium
 
       - name: Set up Node.js for Remotion Video Engine
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '20'
           cache: 'npm'
@@ -140,24 +143,34 @@ jobs:
           INPUT_FAST: ${{ github.event.inputs.fast }}
           INPUT_FORCE: ${{ github.event.inputs.force }}
         run: |
-          CMD="python3 -u scripts/upload_daily_shorts.py"
+          CMD=(python3 -u scripts/upload_daily_shorts.py)
           if [ -n "$INPUT_MODE" ]; then
-            CMD="$CMD --mode $INPUT_MODE"
+            if [[ ! "$INPUT_MODE" =~ ^[a-z0-9_]+$ ]]; then
+              echo "❌ Invalid mode: must match ^[a-z0-9_]+$." >&2
+              exit 1
+            fi
+            CMD+=(--mode "$INPUT_MODE")
           fi
           if [ -n "$INPUT_GAME" ]; then
-            CMD="$CMD --game $INPUT_GAME"
+            if [[ ! "$INPUT_GAME" =~ ^[a-z0-9_]+$ ]]; then
+              echo "❌ Invalid game ID: must match ^[a-z0-9_]+$." >&2
+              exit 1
+            fi
+            CMD+=(--game "$INPUT_GAME")
           fi
           if [ "$INPUT_DRY_RUN" = "true" ]; then
-            CMD="$CMD --dry-run"
+            CMD+=(--dry-run)
           fi
           if [ "$INPUT_FAST" = "true" ]; then
-            CMD="$CMD --fast"
+            CMD+=(--fast)
           fi
           if [ "$INPUT_FORCE" = "true" ]; then
-            CMD="$CMD --force"
+            CMD+=(--force)
           fi
-          echo "Executing: $CMD"
-          $CMD
+          printf 'Executing:'
+          printf ' %q' "${CMD[@]}"
+          printf '\n'
+          "${CMD[@]}"
 
       - name: Auto-Reply to Correct Answers on Recent Reels
         run: |
