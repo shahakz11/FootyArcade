@@ -15,6 +15,7 @@
     "test": "python3 -m unittest discover tests"
   },
   "devDependencies": {
+    "@google/clasp": "3.4.1",
     "@tailwindcss/container-queries": "^0.1.1",
     "@tailwindcss/forms": "^0.5.11",
     "esbuild": "^0.28.2",
