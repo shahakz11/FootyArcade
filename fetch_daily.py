@@ -101,8 +101,9 @@ CATALOG_DIR  = os.path.join(OUTPUT_DIR, "catalog")
 ES_OUTPUT_DIR = os.path.join("es", "games")
 LEDGER_FILE  = os.path.join("data", "puzzle_schedule_ledger.json")
 SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
-ASSET_VERSION = "15"
+ASSET_VERSION = "16"
 CATALOG_SEED_LIMIT = 500
+CATALOG_SPLIT_THRESHOLD = 2000
 
 from scripts import build_content_hubs
 
@@ -1621,9 +1622,9 @@ def _bucket_prefix(prefix):
     return prefix if re.fullmatch(r"[a-z]{2}", prefix) else "_other"
 
 
-def _extract_prefixes(texts):
-    """Returns all normalized 2-character word prefixes for a list of strings."""
-    prefixes = set()
+def _extract_catalog_tokens(texts):
+    """Returns all normalized alphanumeric word and collapsed tokens (len >= 2) for a list of strings."""
+    tokens = set()
     for text in texts:
         norm = normalize_catalog_str(text)
         if not norm:
@@ -1631,11 +1632,86 @@ def _extract_prefixes(texts):
         for word in norm.split():
             clean_word = re.sub(r"[^a-z0-9]", "", word)
             if len(clean_word) >= 2:
-                prefixes.add(_bucket_prefix(clean_word[:2]))
+                tokens.add(clean_word)
         collapsed = re.sub(r"[^a-z0-9]", "", norm)
         if len(collapsed) >= 2:
-            prefixes.add(_bucket_prefix(collapsed[:2]))
-    return prefixes
+            tokens.add(collapsed)
+    return tokens
+
+
+def _extract_terminal_short_tokens(texts):
+    """Returns (short2, short3) sets of exact 2- or 3-letter tokens that end a name/alias query."""
+    short2 = set()
+    short3 = set()
+    for text in texts:
+        norm = normalize_catalog_str(text)
+        if not norm:
+            continue
+        raw_words = norm.split()
+        first_idx = -1
+        first_tok = None
+        for idx, word in enumerate(raw_words):
+            clean_word = re.sub(r"[^a-z0-9]", "", word)
+            if len(clean_word) >= 2:
+                first_idx = idx
+                first_tok = clean_word
+                break
+        if first_tok is None:
+            collapsed = re.sub(r"[^a-z0-9]", "", norm)
+            if len(collapsed) >= 2:
+                first_tok = collapsed
+                first_idx = len(raw_words) - 1
+        if first_tok is not None and first_idx == len(raw_words) - 1:
+            if len(first_tok) == 2 and re.fullmatch(r"[a-z]{2}", first_tok):
+                short2.add(first_tok)
+            elif len(first_tok) == 3 and re.fullmatch(r"[a-z]{3}", first_tok):
+                short3.add(first_tok)
+    return short2, short3
+
+
+def resolve_catalog_shard_prefix(query, manifest=None):
+    """Mirrors FootyCatalog.getShardPrefix(query, manifest) in games/footy-ui.js."""
+    norm = normalize_catalog_str(query)
+    if not norm:
+        return None
+    raw_words = norm.split()
+    tok = None
+    tok_idx = -1
+    for idx, word in enumerate(raw_words):
+        clean_word = re.sub(r"[^a-z0-9]", "", word)
+        if len(clean_word) >= 2:
+            tok = clean_word
+            tok_idx = idx
+            break
+    if tok is None:
+        collapsed = re.sub(r"[^a-z0-9]", "", norm)
+        if len(collapsed) >= 2:
+            tok = collapsed
+            tok_idx = len(raw_words) - 1
+    if tok is None:
+        return None
+    p2 = tok[:2]
+    if not re.fullmatch(r"[a-z]{2}", p2):
+        return "_other"
+    split2 = set(manifest.get("split2") or []) if isinstance(manifest, dict) else set()
+    if p2 not in split2:
+        return p2
+    if len(tok) == 2:
+        return f"{p2}_" if tok_idx < len(raw_words) - 1 else p2
+    c3 = tok[2]
+    p3 = p2 + (c3 if "a" <= c3 <= "z" else "_")
+    split3 = set(manifest.get("split3") or []) if isinstance(manifest, dict) else set()
+    if p3 not in split3:
+        return p3
+    if len(tok) == 3:
+        return f"{p3}_" if tok_idx < len(raw_words) - 1 else p3
+    c4 = tok[3]
+    return p3 + (c4 if "a" <= c4 <= "z" else "_")
+
+
+def _extract_prefixes(texts):
+    """Returns all normalized 2-character word prefixes for a list of strings."""
+    return {_bucket_prefix(tok[:2]) for tok in _extract_catalog_tokens(texts)}
 
 
 def _player_to_tuple(p):
@@ -1897,8 +1973,8 @@ def verify_puzzle_entity_integrity(root_dir=ROOT_DIR):
     return {k: sorted(v) for k, v in unresolved.items()}
 
 
-def _write_catalog_shards(entity_dir, items, tuple_fn, text_fn, sort_key_fn):
-    """Writes 2-char prefix JSON shards and _seed.json for an entity catalog."""
+def _write_catalog_shards(entity_dir, items, tuple_fn, text_fn, sort_key_fn, split_threshold=None):
+    """Writes prefix JSON shards, _seed.json, and optional adaptive _manifest.json for an entity catalog."""
     os.makedirs(entity_dir, exist_ok=True)
     # Remove stale shard files from previous runs
     for fname in os.listdir(entity_dir):
@@ -1906,33 +1982,136 @@ def _write_catalog_shards(entity_dir, items, tuple_fn, text_fn, sort_key_fn):
             os.remove(os.path.join(entity_dir, fname))
 
     sorted_items = sorted(items, key=sort_key_fn)
+    sorted_tuples = [tuple_fn(item) for item in sorted_items]
 
     # Top-500 seed file for instant 1-char suggestions and offline fallback
-    seed_tuples = [tuple_fn(item) for item in sorted_items[:CATALOG_SEED_LIMIT]]
+    seed_tuples = sorted_tuples[:CATALOG_SEED_LIMIT]
     seed_path = os.path.join(entity_dir, "_seed.json")
     with open(seed_path, "w", encoding="utf-8") as f:
         json.dump(seed_tuples, f, ensure_ascii=False, separators=(",", ":"))
 
-    # Group into 2-char prefix buckets
-    shards = {}
-    for item in sorted_items:
-        tup = tuple_fn(item)
-        for prefix in _extract_prefixes(text_fn(item)):
-            shards.setdefault(prefix, []).append(tup)
+    if not split_threshold:
+        # Standard 2-char prefix buckets (e.g. clubs)
+        shards = {}
+        for item, tup in zip(sorted_items, sorted_tuples):
+            for prefix in _extract_prefixes(text_fn(item)):
+                shards.setdefault(prefix, []).append(tup)
 
-    total_bytes = 0
-    for prefix, bucket in sorted(shards.items()):
+        total_bytes = 0
+        for prefix, bucket in sorted(shards.items()):
+            shard_path = os.path.join(entity_dir, f"{prefix}.json")
+            payload = json.dumps(bucket, ensure_ascii=False, separators=(",", ":"))
+            with open(shard_path, "w", encoding="utf-8") as f:
+                f.write(payload)
+            total_bytes += len(payload.encode("utf-8"))
+
+        return len(shards), total_bytes, os.path.getsize(seed_path)
+
+    # Adaptive 2 -> 3 -> 4 prefix sub-sharding for large catalogs (players)
+    item_tokens = []
+    item_shorts = []
+    buckets2 = {}
+    for idx, item in enumerate(sorted_items):
+        texts = text_fn(item)
+        tokens = _extract_catalog_tokens(texts)
+        item_tokens.append(tokens)
+        item_shorts.append(_extract_terminal_short_tokens(texts))
+        for p2 in {_bucket_prefix(tok[:2]) for tok in tokens}:
+            buckets2.setdefault(p2, []).append(idx)
+
+    split2 = sorted(
+        p2 for p2, idxs in buckets2.items()
+        if p2 != "_other" and len(idxs) > split_threshold
+    )
+    split2_set = set(split2)
+
+    buckets3 = {}
+    for p2 in split2:
+        for idx in buckets2[p2]:
+            seen3 = set()
+            for tok in item_tokens[idx]:
+                if tok[:2] != p2:
+                    continue
+                if len(tok) == 2:
+                    seen3.add(f"{p2}_")
+                else:
+                    c3 = tok[2]
+                    seen3.add(p2 + (c3 if "a" <= c3 <= "z" else "_"))
+            for k3 in seen3:
+                buckets3.setdefault(k3, []).append(idx)
+
+    split3 = sorted(
+        p3 for p3, idxs in buckets3.items()
+        if not p3.endswith("_") and len(idxs) > split_threshold
+    )
+    split3_set = set(split3)
+
+    buckets4 = {}
+    for p3 in split3:
+        for idx in buckets3[p3]:
+            seen4 = set()
+            for tok in item_tokens[idx]:
+                if len(tok) < 3 or tok[:3] != p3:
+                    continue
+                if len(tok) == 3:
+                    seen4.add(f"{p3}_")
+                else:
+                    c4 = tok[3]
+                    seen4.add(p3 + (c4 if "a" <= c4 <= "z" else "_"))
+            for k4 in seen4:
+                buckets4.setdefault(k4, []).append(idx)
+
+    final_shards = {}
+    for p2, idxs in buckets2.items():
+        if p2 not in split2_set:
+            final_shards[p2] = idxs
+        else:
+            preview = list(idxs[:CATALOG_SEED_LIMIT])
+            preview_set = set(preview)
+            for idx in idxs[CATALOG_SEED_LIMIT:]:
+                if p2 in item_shorts[idx][0] and idx not in preview_set:
+                    preview.append(idx)
+                    preview_set.add(idx)
+            final_shards[p2] = preview
+
+    for k3, idxs in buckets3.items():
+        if k3 not in split3_set:
+            final_shards[k3] = idxs
+        else:
+            preview = list(idxs[:CATALOG_SEED_LIMIT])
+            preview_set = set(preview)
+            for idx in idxs[CATALOG_SEED_LIMIT:]:
+                if k3 in item_shorts[idx][1] and idx not in preview_set:
+                    preview.append(idx)
+                    preview_set.add(idx)
+            final_shards[k3] = preview
+
+    for k4, idxs in buckets4.items():
+        final_shards[k4] = idxs
+
+    manifest_path = os.path.join(entity_dir, "_manifest.json")
+    manifest_payload = json.dumps(
+        {"split2": split2, "split3": split3},
+        ensure_ascii=False,
+        separators=(",", ":"),
+    )
+    with open(manifest_path, "w", encoding="utf-8") as f:
+        f.write(manifest_payload)
+
+    total_bytes = len(manifest_payload.encode("utf-8"))
+    for prefix, idxs in sorted(final_shards.items()):
         shard_path = os.path.join(entity_dir, f"{prefix}.json")
+        bucket = [sorted_tuples[i] for i in idxs]
         payload = json.dumps(bucket, ensure_ascii=False, separators=(",", ":"))
         with open(shard_path, "w", encoding="utf-8") as f:
             f.write(payload)
         total_bytes += len(payload.encode("utf-8"))
 
-    return len(shards), total_bytes, os.path.getsize(seed_path)
+    return len(final_shards), total_bytes, os.path.getsize(seed_path)
 
 
 def export_static_libraries():
-    """Exports 2-char prefix-sharded JSON catalogs + top-500 seed files under games/catalog/."""
+    """Exports prefix-sharded JSON catalogs + top-500 seed files under games/catalog/."""
     os.makedirs(OUTPUT_DIR, exist_ok=True)
     players_dir = os.path.join(CATALOG_DIR, "players")
     clubs_dir = os.path.join(CATALOG_DIR, "clubs")
@@ -1944,6 +2123,7 @@ def export_static_libraries():
         tuple_fn=_player_to_tuple,
         text_fn=lambda p: [p.get("Name", "")] + list(p.get("Aliases") or []),
         sort_key_fn=lambda p: (-int(p.get("MarketValue") or 0), p.get("Name", "")),
+        split_threshold=CATALOG_SPLIT_THRESHOLD,
     )
     print(
         f"  ✓ Exported {p_shards} player shards to {players_dir} "
@@ -1957,6 +2137,7 @@ def export_static_libraries():
         tuple_fn=_club_to_tuple,
         text_fn=lambda c: ([c.get("name", "")] + list(c.get("aliases") or [])) if isinstance(c, dict) else [str(c)],
         sort_key_fn=lambda c: (-int(c.get("market_value") or 0), c.get("name", "")) if isinstance(c, dict) else (0, str(c)),
+        split_threshold=None,
     )
     print(
         f"  ✓ Exported {c_shards} club shards to {clubs_dir} "

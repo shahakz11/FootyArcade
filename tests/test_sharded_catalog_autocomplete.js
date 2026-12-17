@@ -106,15 +106,16 @@ async function runTests() {
     assert.strictEqual(fetchCalls.length, 0, 'Zero catalog requests should occur on initial load');
     console.log('✓ Test 1 passed: Zero catalog fetches on initial load');
 
-    // 2. Typing accented/alias queries fetches only the matching 2-char shard
+    // 2. Typing accented/alias queries fetches _manifest.json and the matching adaptive shard
     pInput.value = 'Pele';
     pInput.dispatchEvent({ type: 'input' });
     await new Promise(r => setTimeout(r, 80));
     const peleItems = playerDropdown.getCurrentItems();
     assert(peleItems.length > 0, 'Pele query should return results');
     assert(peleItems[0].Name === 'Pelé' || peleItems[0].Name === 'Pelé (All)', `Expected Pelé as #1, got ${peleItems[0].Name}`);
-    assert(fetchCalls.some(u => u.includes('/players/pe.json?v=13')), 'Should fetch versioned pe.json shard');
-    console.log(`✓ Test 2 passed: Accented query "Pele" fetches pe.json?v=13 and ranks ${peleItems[0].Name} #1`);
+    assert(fetchCalls.some(u => u.includes('/players/_manifest.json?v=13')), 'Should fetch versioned _manifest.json');
+    assert(fetchCalls.some(u => u.includes('/players/pel.json?v=13')), 'Should fetch versioned adaptive pel.json shard');
+    console.log(`✓ Test 2 passed: Accented query "Pele" fetches _manifest.json + pel.json?v=13 and ranks ${peleItems[0].Name} #1`);
 
     // 3. Club alias query ("Barca" -> Barcelona)
     fetchCalls = [];
@@ -305,6 +306,82 @@ async function runTests() {
     const coronaPositions = new Set(coronaItems.map(p => p.Position));
     assert(coronaPositions.has('Attack') && coronaPositions.has('Goalkeeper'), `Expected both Attack and Goalkeeper Jesús Corona (Mexico), got ${Array.from(coronaPositions).join(', ')}`);
     console.log('✓ Test 13 passed: Same-nationality goalkeeper and outfield homonyms stay distinct in autocomplete');
+
+    // 14. Adaptive 2-char preview ("ma"), 3-char preview ("mar"), and 4-char drill-down ("marc", "maradona")
+    FootyUI.FootyCatalog.clearCache();
+    fetchCalls = [];
+    pInput.value = 'ma';
+    pInput.dispatchEvent({ type: 'input' });
+    await new Promise(r => setTimeout(r, 80));
+    assert(fetchCalls.some(u => u.includes('/players/_manifest.json?v=13')), 'Hot 2-char query should load _manifest.json');
+    assert(fetchCalls.some(u => u.includes('/players/ma.json?v=13')), 'Hot 2-char query should load ma.json preview shard');
+    assert(playerDropdown.getCurrentItems().length > 0, 'ma preview query should return ranked suggestions');
+    const maCached = FootyUI.FootyCatalog.getCachedForQuery('players', 'ma');
+    assert(Array.isArray(maCached) && maCached.length <= 520, `ma.json preview shard should be capped (~500), got ${maCached && maCached.length}`);
+
+    fetchCalls = [];
+    pInput.value = 'mar';
+    pInput.dispatchEvent({ type: 'input' });
+    await new Promise(r => setTimeout(r, 80));
+    assert(!fetchCalls.some(u => u.includes('_manifest.json')), '_manifest.json must be cached for the session');
+    assert(fetchCalls.some(u => u.includes('/players/mar.json?v=13')), '3-char split prefix should load mar.json preview shard');
+    assert(playerDropdown.getCurrentItems().length > 0, 'mar preview query should return suggestions');
+
+    fetchCalls = [];
+    pInput.value = 'marc';
+    pInput.dispatchEvent({ type: 'input' });
+    await new Promise(r => setTimeout(r, 80));
+    assert(fetchCalls.some(u => u.includes('/players/marc.json?v=13')), '4-char drill-down should load marc.json');
+    assert(playerDropdown.getCurrentItems().some(p => /\bMarc/i.test(p.Name)), 'marc query should return Marc/Marco players');
+
+    fetchCalls = [];
+    pInput.value = 'maradona';
+    pInput.dispatchEvent({ type: 'input' });
+    await new Promise(r => setTimeout(r, 80));
+    assert(fetchCalls.some(u => u.includes('/players/mara.json?v=13')), 'maradona should load mara.json');
+    assert(playerDropdown.getCurrentItems().some(p => /Maradona/i.test(p.Name)), 'maradona query should return Diego Maradona');
+    console.log('✓ Test 14 passed: Adaptive 2->3->4 drill-down (ma -> mar -> marc -> maradona) caches manifest and loads compact sub-shards');
+
+    // 15. Adaptive resolveMatch for full names, exact 2-letter words in split prefixes, and non-hot prefixes
+    FootyUI.FootyCatalog.clearCache();
+    fetchCalls = [];
+    const maradonaResolved = await playerDropdown.resolveMatch('Diego Maradona');
+    assert(maradonaResolved && /Maradona/i.test(maradonaResolved.Name), `Expected Diego Maradona, got ${maradonaResolved && maradonaResolved.Name}`);
+    assert(fetchCalls.some(u => u.includes('/players/die.json?v=13')), 'Diego Maradona should resolve via die.json');
+
+    fetchCalls = [];
+    const reusResolved = await playerDropdown.resolveMatch('Marco Reus');
+    assert(reusResolved && reusResolved.Name === 'Marco Reus', `Expected Marco Reus, got ${reusResolved && reusResolved.Name}`);
+    assert(fetchCalls.some(u => u.includes('/players/marc.json?v=13')), 'Marco Reus should resolve via marc.json');
+
+    fetchCalls = [];
+    const kdbResolved = await playerDropdown.resolveMatch('De Bruyne');
+    assert(kdbResolved && /De Bruyne/i.test(kdbResolved.Name), `Expected Kevin De Bruyne, got ${kdbResolved && kdbResolved.Name}`);
+    assert(fetchCalls.some(u => u.includes('/players/de_.json?v=13')), 'Exact 2-letter word "De Bruyne" should resolve via de_.json');
+
+    fetchCalls = [];
+    const leResolved = await playerDropdown.resolveMatch('Lê');
+    assert(leResolved && leResolved.Name === 'Lê', `Expected exact 2-letter player Lê, got ${leResolved && leResolved.Name}`);
+    assert(fetchCalls.some(u => u.includes('/players/le.json?v=13')), 'Single-word 2-letter player Lê should resolve via le.json preview');
+
+    fetchCalls = [];
+    const messiResolved = await playerDropdown.resolveMatch('Messi');
+    assert(messiResolved && /Messi/i.test(messiResolved.Name), `Expected Lionel Messi, got ${messiResolved && messiResolved.Name}`);
+    assert(fetchCalls.some(u => u.includes('/players/me.json?v=13')), 'Non-hot prefix "Messi" should resolve via me.json');
+    console.log('✓ Test 15 passed: Adaptive resolveMatch resolves Diego Maradona, Marco Reus, De Bruyne (de_), Lê (le), and Messi (me)');
+
+    // 16. Offline manifest failure + Retry recovery on adaptive 4-char query
+    FootyUI.FootyCatalog.clearCache();
+    offlineMode = true;
+    pInput.value = 'Marco Reus';
+    pInput.dispatchEvent({ type: 'input' });
+    await new Promise(r => setTimeout(r, 80));
+    assert.strictEqual(playerDropdown.hasFetchError(), true, 'Offline manifest fetch must set hasFetchError()');
+    offlineMode = false;
+    await playerDropdown.retryLastQuery();
+    assert.strictEqual(playerDropdown.hasFetchError(), false, 'Retry after restoring network must recover manifest + marc.json');
+    assert(playerDropdown.getCurrentItems().some(p => p.Name === 'Marco Reus'), 'Retry must populate Marco Reus');
+    console.log('✓ Test 16 passed: Offline manifest failure recovers cleanly via Retry');
 
     console.log('\n🎉 ALL SHARDED ASYNC CATALOG TESTS PASSED!');
 }
