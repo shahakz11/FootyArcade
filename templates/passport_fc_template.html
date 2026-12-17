@@ -1248,7 +1248,7 @@
             });
         }
 
-        function updateActiveStepPanel() {
+        function updateActiveStepPanel({ focusInput = false } = {}) {
             if (gameOver || !activeGameData) {
                 document.getElementById('fa-guess-panel').classList.add('hidden');
                 return;
@@ -1295,7 +1295,13 @@
             }
             const list = document.getElementById('autocomplete-list');
             if (list) list.classList.add('hidden');
-            input.focus();
+            if (focusInput && input && typeof input.focus === 'function') {
+                try {
+                    input.focus({ preventScroll: true });
+                } catch (_) {
+                    input.focus();
+                }
+            }
         }
 
         function revealActiveHint() {
@@ -1457,7 +1463,7 @@
                     endGame(true);
                 } else {
                     renderLadderUI();
-                    updateActiveStepPanel();
+                    updateActiveStepPanel({ focusInput: true });
                     saveCurrentProgress();
                 }
             } else {
@@ -1571,7 +1577,7 @@
                         endGame(true);
                     } else {
                         renderLadderUI();
-                        updateActiveStepPanel();
+                        updateActiveStepPanel({ focusInput: true });
                         saveCurrentProgress();
                     }
                 }
