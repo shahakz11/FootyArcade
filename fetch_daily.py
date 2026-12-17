@@ -2968,6 +2968,7 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
         ("leagues/bundesliga/", "es/ligas/bundesliga/", "weekly", "0.85"),
         ("leagues/ligue-1/", "es/ligas/ligue-1/", "weekly", "0.85"),
         ("leagues/world-cup/", "es/ligas/mundial/", "weekly", "0.85"),
+        ("guides/", "es/guias/", "monthly", "0.85"),
         ("guides/football-wordle-games/", "es/guias/juegos-wordle-futbol/", "monthly", "0.85"),
         ("guides/how-to-play/", "es/guias/como-jugar/", "monthly", "0.85"),
         ("trivia/", "es/trivia/", "weekly", "0.85"),

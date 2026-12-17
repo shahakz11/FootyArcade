@@ -947,6 +947,8 @@
     "icon": "diversity_3",
     "accentHex": "#06b6d4",
     "initialLives": 0,
+    "livesLabel": "Unlimited (10 rounds)",
+    "livesLabel_es": "Sin límite (10 rondas)",
     "maxBackDays": 7,
     "cycleDays": 365,
     "launchDate": "2026-12-16",

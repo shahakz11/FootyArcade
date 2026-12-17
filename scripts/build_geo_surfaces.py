@@ -8,7 +8,7 @@ from games.json:
   2. Per-game JSON-LD @graph (VideoGame, BreadcrumbList, HowTo, FAQPage)
   3. Per-game <article> answer blocks (134-167 words, Transfermarkt-grounded)
   4. Homepage JSON-LD @graph (Organization, WebSite without SearchAction,
-     WebApplication, ItemList of all 10 modes, FAQPage), 10-mode overview
+     WebApplication, ItemList of all live modes, FAQPage), live-mode overview
      tables, 1:1 synchronized HTML FAQs (without duplicate microdata),
      noscript fallback cards, and footer mode links for index.html & es/index.html.
 """
@@ -201,6 +201,23 @@ def get_live_games(games):
     return [g for g in games if g.get("status") != "coming_soon"]
 
 
+def format_lives_label(game_cfg, lang="en", uppercase=False):
+    """Formats the human-readable lives label from games.json without printing '0 Lives' / '0 Vidas'."""
+    is_es = lang == "es"
+    custom_key = "livesLabel_es" if is_es else "livesLabel"
+    custom = game_cfg.get(custom_key)
+    if isinstance(custom, str) and custom.strip():
+        label = custom.strip()
+    else:
+        lives = game_cfg.get("initialLives", 5)
+        if lives == 0:
+            label = "Sin límite" if is_es else "Unlimited"
+        else:
+            unit = "Vidas" if is_es else "Lives"
+            label = f"{lives} {unit}"
+    return label.upper() if uppercase else label
+
+
 def _escape_text(value):
     return html_lib.escape(str(value), quote=False)
 
@@ -257,6 +274,7 @@ def render_llms_txt(games):
         f"- **Bundesliga Trivia Hub (EN / ES):** {SITE_URL}/leagues/bundesliga/ | {SITE_URL}/es/ligas/bundesliga/",
         f"- **Ligue 1 Trivia Hub (EN / ES):** {SITE_URL}/leagues/ligue-1/ | {SITE_URL}/es/ligas/ligue-1/",
         f"- **World Cup Trivia Hub (EN / ES):** {SITE_URL}/leagues/world-cup/ | {SITE_URL}/es/ligas/mundial/",
+        f"- **Guides Index (EN / ES):** {SITE_URL}/guides/ | {SITE_URL}/es/guias/",
         f"- **Football Wordle & Soccer Trivia Guide (EN / ES):** {SITE_URL}/guides/football-wordle-games/ | {SITE_URL}/es/guias/juegos-wordle-futbol/",
         f"- **How to Play All {len(live_games)} Modes Guide (EN / ES):** {SITE_URL}/guides/how-to-play/ | {SITE_URL}/es/guias/como-jugar/",
         f"- **Football Trivia Questions & Answers Bank (EN / ES):** {SITE_URL}/trivia/ | {SITE_URL}/es/trivia/",
@@ -270,9 +288,9 @@ def render_llms_txt(games):
 
     for g in live_games:
         gid = g["id"]
-        lives = g.get("initialLives", 5)
+        lives_str = format_lives_label(g, lang="en")
         lines.append(
-            f"| **{g['name']}** | {g['geoSummary']} | {lives} Lives | "
+            f"| **{g['name']}** | {g['geoSummary']} | {lives_str} | "
             f"{g['difficultyFormat']} | {SITE_URL}/games/{gid}.html |"
         )
 
@@ -286,9 +304,9 @@ def render_llms_txt(games):
 
     for g in live_games:
         gid = g["id"]
-        lives = g.get("initialLives", 5)
+        lives_str = format_lives_label(g, lang="es")
         lines.append(
-            f"| **{g['name_es']}** | {g['geoSummary_es']} | {lives} Vidas | "
+            f"| **{g['name_es']}** | {g['geoSummary_es']} | {lives_str} | "
             f"{g['difficultyFormat_es']} | {SITE_URL}/es/games/{gid}.html |"
         )
 
@@ -748,14 +766,12 @@ def render_homepage_overview_table(games, lang="en", indent="        "):
         col_obj = "Objetivo Principal"
         col_lives = "Vidas"
         col_fmt = "Formato y Dificultad"
-        lives_unit = "Vidas"
     else:
         heading = "DAILY GAME MODES & RULES OVERVIEW"
         col_mode = "Game Mode"
         col_obj = "Core Objective"
         col_lives = "Lives"
         col_fmt = "Difficulty & Format"
-        lives_unit = "Lives"
 
     rows = []
     for g in live_games:
@@ -768,12 +784,12 @@ def render_homepage_overview_table(games, lang="en", indent="        "):
         else:
             obj = g.get("rulesSummary") or g.get("geoSummary") or g.get("description", "")
             fmt = g.get("rulesFormat") or g.get("difficultyFormat") or ""
-        lives = g.get("initialLives", 5)
+        lives_str = format_lives_label(g, lang=lang)
         rows.extend([
             "                <tr>",
             f'                    <td class="py-3 pr-4 font-bold text-[{accent}]"><a href="games/{gid}.html" class="hover:underline">{_escape_text(name)}</a></td>',
             f'                    <td class="py-3 px-4">{_escape_text(obj)}</td>',
-            f'                    <td class="py-3 px-4 text-center font-bold text-on-background">{lives} {lives_unit}</td>',
+            f'                    <td class="py-3 px-4 text-center font-bold text-on-background">{_escape_text(lives_str)}</td>',
             f'                    <td class="py-3 pl-4">{_escape_text(fmt)}</td>',
             "                </tr>",
         ])
@@ -906,9 +922,40 @@ def render_homepage_footer_links(games, lang="en", indent="        "):
     return _indent_block("\n".join(lines), indent)
 
 
+def _sync_mode_count_copy(content, mode_count, lang="en"):
+    """Keeps static mode-count copy in homepage and about pages synchronized with games.json."""
+    if lang == "es":
+        patterns = [
+            (r"(Juega gratis a )\d+( juegos diarios)", rf"\g<1>{mode_count}\2"),
+            (r"(Cómo Jugar los )\d+( Modos)", rf"\g<1>{mode_count}\2"),
+            (r"(en )\d+( juegos diarios de fútbol)", rf"\g<1>{mode_count}\2"),
+            (r"(en )\d+( modos diarios de trivia de fútbol)", rf"\g<1>{mode_count}\2"),
+            (r"(Con )\d+( modos diarios)", rf"\g<1>{mode_count}\2"),
+            (r"(en los )\d+( modos activos)", rf"\g<1>{mode_count}\2"),
+            (r"(Los )\d+( modos diarios)", rf"\g<1>{mode_count}\2"),
+            (r"(Los )\d+( modos de juego diarios)", rf"\g<1>{mode_count}\2"),
+        ]
+    else:
+        patterns = [
+            (r"(Play )\d+( free daily football)", rf"\g<1>{mode_count}\2"),
+            (r"(How to Play All )\d+( Modes)", rf"\g<1>{mode_count}\2"),
+            (r"(for )\d+( daily football trivia modes)", rf"\g<1>{mode_count}\2"),
+            (r"(across )\d+( daily trivia modes)", rf"\g<1>{mode_count}\2"),
+            (r"(across all )\d+( active modes)", rf"\g<1>{mode_count}\2"),
+            (r"(with )\d+( daily modes)", rf"\g<1>{mode_count}\2"),
+            (r"(All )\d+( daily (?:game )?modes)", rf"\g<1>{mode_count}\2"),
+        ]
+    for pat, repl in patterns:
+        content = re.sub(pat, repl, content)
+    return content
+
+
 def sync_homepage(games, file_path, lang="en"):
     with open(file_path, "r", encoding="utf-8") as f:
         content = f.read()
+
+    mode_count = len(get_live_games(games))
+    content = _sync_mode_count_copy(content, mode_count, lang=lang)
 
     replacements = [
         (
@@ -1117,6 +1164,9 @@ def sync_legal_footer(games, file_path, lang="en"):
     with open(file_path, "r", encoding="utf-8") as f:
         content = f.read()
 
+    mode_count = len(get_live_games(games))
+    if os.path.basename(file_path) == "about.html":
+        content = _sync_mode_count_copy(content, mode_count, lang=lang)
     content = _sync_org_description_in_jsonld(content, games, lang=lang)
 
     footer_html = render_homepage_footer_links(games, lang=lang, indent="        ")
