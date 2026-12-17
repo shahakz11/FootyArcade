@@ -186,6 +186,39 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             "public, max-age=0, must-revalidate",
         )
 
+    def test_fast_diacritic_map_parity_and_turkish_player_shards(self):
+        from scripts.alias_utils import normalize_search_text
+
+        footy_ui_path = os.path.join(ROOT_DIR, "games", "footy-ui.js")
+        with open(footy_ui_path, "r", encoding="utf-8") as f:
+            js = f.read()
+
+        match = re.search(r"const\s+FAST_DIACRITIC_MAP\s*=\s*\{(.*?)\};", js, re.S)
+        self.assertIsNotNone(match, "FAST_DIACRITIC_MAP not found in games/footy-ui.js")
+        pairs = re.findall(r"'([^']+)'\s*:\s*'([^']+)'", match.group(1))
+        self.assertGreaterEqual(len(pairs), 173, f"Expected at least 173 FAST_DIACRITIC_MAP keys, found {len(pairs)}")
+
+        mismatches = []
+        for char, expected in pairs:
+            got_catalog = fetch_daily.normalize_catalog_str(char)
+            got_alias = normalize_search_text(char)
+            if got_catalog != expected or got_alias != expected:
+                mismatches.append((char, hex(ord(char)), expected, got_catalog, got_alias))
+        self.assertEqual(mismatches, [], f"FAST_DIACRITIC_MAP parity mismatches: {mismatches}")
+
+        # Verify Turkish dotless-i players are sharded under yi.json (not mis-sharded into yl.json)
+        yi_path = os.path.join(ROOT_DIR, "games", "catalog", "players", "yi.json")
+        with open(yi_path, "r", encoding="utf-8") as f:
+            yi_names = {row[0] for row in json.load(f)}
+        for expected_player in ("Kenan Yıldız", "Rıdvan Yılmaz", "Çınar Yıldızlı"):
+            self.assertIn(expected_player, yi_names, f"{expected_player} missing from games/catalog/players/yi.json")
+
+        yl_path = os.path.join(ROOT_DIR, "games", "catalog", "players", "yl.json")
+        if os.path.isfile(yl_path):
+            with open(yl_path, "r", encoding="utf-8") as f:
+                yl_names = {row[0] for row in json.load(f)}
+            self.assertNotIn("Kenan Yıldız", yl_names, "Kenan Yıldız should not be mis-sharded into yl.json")
+
     def test_llm_verifier_reads_all_players_json_directly(self):
         catalog = load_all_players_catalog()
         self.assertGreater(len(catalog), 100000)

@@ -267,10 +267,10 @@ async function runTests() {
     assert.strictEqual(playerDropdown.hasFetchError(), false, 'reset() must clear hasFetchError()');
     console.log('✓ Test 11 passed: resolveMatch tracks and clears fetch error state accurately');
 
-    // 12. Turkish dotless ı queries (yildiz, Yıldız, yilmaz) fetch yi.json?v=13 and return Turkish players
+    // 12. Turkish dotless ı queries (Yildiz, Yıldız, yilmaz, Rıdvan Yılmaz, Çınar Yıldızlı) resolve Turkish players
     FootyUI.FootyCatalog.clearCache();
     fetchCalls = [];
-    for (const q of ['yildiz', 'Yıldız']) {
+    for (const q of ['Yildiz', 'yildiz', 'Yıldız']) {
         pInput.value = q;
         pInput.dispatchEvent({ type: 'input' });
         await new Promise(r => setTimeout(r, 80));
@@ -282,8 +282,20 @@ async function runTests() {
     await new Promise(r => setTimeout(r, 80));
     const yilmazItems = playerDropdown.getCurrentItems();
     assert(yilmazItems.some(p => p.Name === 'Barış Alper Yılmaz'), `Query "yilmaz" should return Barış Alper Yılmaz, got ${yilmazItems.map(p => p.Name).join(', ')}`);
+    for (const [q, expectedName] of [
+        ['Rıdvan Yılmaz', 'Rıdvan Yılmaz'],
+        ['Ridvan Yilmaz', 'Rıdvan Yılmaz'],
+        ['Çınar Yıldızlı', 'Çınar Yıldızlı'],
+        ['Cinar Yildizli', 'Çınar Yıldızlı'],
+    ]) {
+        pInput.value = q;
+        pInput.dispatchEvent({ type: 'input' });
+        await new Promise(r => setTimeout(r, 80));
+        const items = playerDropdown.getCurrentItems();
+        assert(items.some(p => p.Name === expectedName), `Query "${q}" should return ${expectedName}, got ${items.map(p => p.Name).join(', ')}`);
+    }
     assert(fetchCalls.some(u => u.includes('/players/yi.json?v=13')), 'Should fetch versioned yi.json?v=13 shard');
-    console.log('✓ Test 12 passed: Turkish queries "yildiz", "Yıldız", and "yilmaz" fetch yi.json?v=13 and return Kenan Yıldız & Barış Alper Yılmaz');
+    console.log('✓ Test 12 passed: Turkish queries "Yildiz", "Yıldız", "yilmaz", "Rıdvan Yılmaz", and "Çınar Yıldızlı" resolve Turkish players via sharded catalog');
 
     // 13. Goalkeeper vs outfield homonyms with same name and nationality remain distinct in search results
     pInput.value = 'Jesus Corona';

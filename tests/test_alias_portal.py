@@ -200,6 +200,10 @@ class TestAliasPortal(unittest.TestCase):
         self.assertEqual(normalize_search_text("Borussia Mönchengladbach"), "borussia monchengladbach")
         self.assertEqual(normalize_search_text("Al-Nassr"), "al nassr")
         self.assertEqual(normalize_search_text("Ángel Di María"), "angel di maria")
+        self.assertEqual(normalize_search_text("Kenan Yıldız"), "kenan yildiz")
+        self.assertEqual(normalize_search_text("Rıdvan Yılmaz"), "ridvan yilmaz")
+        self.assertEqual(normalize_search_text("Çınar Yıldızlı"), "cinar yildizli")
+        self.assertEqual(normalize_search_text("İstanbul"), "istanbul")
 
     def test_api_search_clubs(self):
         res = self.client.get('/api/search/clubs?q=madrid&limit=5')
