@@ -11,14 +11,14 @@
 - **Report a Bug / Data Error (EN):** https://playmaker.best/report-bug.html
 - **Reportar Error / Datos (ES):** https://playmaker.best/es/report-bug.html
 - **Premier League Trivia Hub (EN / ES):** https://playmaker.best/leagues/premier-league/ | https://playmaker.best/es/ligas/premier-league/
-- **La Liga Trivia Hub (EN / ES):** https://playmaker.best/leagues/la-liga/ | https://playmaker.best/es/ligas/la-liga/
+- **La Liga / LaLiga Trivia Hub (EN / ES):** https://playmaker.best/leagues/la-liga/ | https://playmaker.best/es/ligas/la-liga/
 - **Champions League Trivia Hub (EN / ES):** https://playmaker.best/leagues/champions-league/ | https://playmaker.best/es/ligas/champions-league/
 - **Serie A Trivia Hub (EN / ES):** https://playmaker.best/leagues/serie-a/ | https://playmaker.best/es/ligas/serie-a/
 - **Bundesliga Trivia Hub (EN / ES):** https://playmaker.best/leagues/bundesliga/ | https://playmaker.best/es/ligas/bundesliga/
 - **Ligue 1 Trivia Hub (EN / ES):** https://playmaker.best/leagues/ligue-1/ | https://playmaker.best/es/ligas/ligue-1/
 - **World Cup Trivia Hub (EN / ES):** https://playmaker.best/leagues/world-cup/ | https://playmaker.best/es/ligas/mundial/
 - **Football Wordle & Soccer Trivia Guide (EN / ES):** https://playmaker.best/guides/football-wordle-games/ | https://playmaker.best/es/guias/juegos-wordle-futbol/
-- **How to Play All 10 Modes Guide (EN / ES):** https://playmaker.best/guides/how-to-play/ | https://playmaker.best/es/guias/como-jugar/
+- **How to Play All 11 Modes Guide (EN / ES):** https://playmaker.best/guides/how-to-play/ | https://playmaker.best/es/guias/como-jugar/
 - **Football Trivia Questions & Answers Bank (EN / ES):** https://playmaker.best/trivia/ | https://playmaker.best/es/trivia/
 - **Yesterday's Playmaker Answers & 7-Day Archive Hub (EN / ES):** https://playmaker.best/answers/ | https://playmaker.best/es/respuestas/
 

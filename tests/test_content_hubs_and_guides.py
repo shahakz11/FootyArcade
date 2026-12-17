@@ -108,9 +108,9 @@ class TestContentHubsAndGuides(unittest.TestCase):
                     for marker in (_nat_rows_fmt, "50", _pfc_rows_str, "Neymar", "Kylian Mbappé", "Jude Bellingham", "Florian Wirtz", "Enzo Fernández", "Darwin Núñez", "Kepa Arrizabalaga", "Mateo Retegui"):
                         self.assertIn(marker, html, f"{rel_path} missing verified World Cup dataset marker {marker}")
                     game_prefix = "/es/games/" if lang == "es" else "/games/"
-                    for mode in ("top_transfers.html", "passport_fc.html", "transfer_destination.html", "this_and_that.html"):
+                    for mode in ("top_transfers.html", "passport_fc.html", "transfer_destination.html", "this_and_that.html", "teammates.html"):
                         self.assertIn(f"{game_prefix}{mode}", html, f"{rel_path} missing link to {game_prefix}{mode}")
-                    self.assertNotIn("PARTIDOS HISTÓRICOS EN LIN'EM UP", html)
+                    self.assertNotIn("PARTIDOS HISTÓRICOS EN ONCE INICIAL", html)
                     self.assertNotIn("MATCHES IN LIN'EM UP", html)
                 else:
                     # Verified Transfermarkt 2012/13 and 2024/25 seasons present
@@ -122,8 +122,15 @@ class TestContentHubsAndGuides(unittest.TestCase):
                     if expected_count > 0:
                         self.assertIn(str(expected_count), html, f"{rel_path} missing verified Lin'em Up count {expected_count}")
                     else:
-                        self.assertNotIn("PARTIDOS HISTÓRICOS EN LIN'EM UP", html, f"{rel_path} should omit empty Lin'em Up section")
+                        self.assertNotIn("PARTIDOS HISTÓRICOS EN ONCE INICIAL", html, f"{rel_path} should omit empty Once Inicial section")
                         self.assertNotIn("MATCHES IN LIN'EM UP", html, f"{rel_path} should omit empty Lin'em Up section")
+
+                # Teammates / Compañeros card, diversity_3 Material Symbol, and Spanish entity purity
+                game_prefix = "/es/games/" if lang == "es" else "/games/"
+                self.assertIn(f"{game_prefix}teammates.html", html, f"{rel_path} missing Teammates/Compañeros card link")
+                self.assertIn("diversity_3", html, f"{rel_path} missing diversity_3 Material Symbol")
+                if lang == "es":
+                    self.assertNotIn("Lin'em Up", html, f"{rel_path} must use Once Inicial instead of Lin'em Up")
 
                 # JSON-LD schemas
                 blocks = extract_json_ld_blocks(html)
@@ -132,6 +139,21 @@ class TestContentHubsAndGuides(unittest.TestCase):
                     {"CollectionPage", "ItemList", "BreadcrumbList", "FAQPage"}.issubset(types),
                     f"{rel_path} missing required schema types; found {types}",
                 )
+
+                # ItemList includes teammates.html and matches the instant-play mode pill count
+                item_list = next(b for b in blocks if b.get("@type") == "ItemList")
+                item_urls = [el.get("url", "") for el in item_list.get("itemListElement", [])]
+                self.assertIn(
+                    f"{SITE_ORIGIN}{game_prefix}teammates.html",
+                    item_urls,
+                    f"{rel_path} ItemList JSON-LD missing teammates.html",
+                )
+                expected_pill = (
+                    f"{len(item_urls)} MODOS INSTANTÁNEOS"
+                    if lang == "es"
+                    else f"{len(item_urls)} INSTANT-PLAY MODES"
+                )
+                self.assertIn(expected_pill, html, f"{rel_path} missing dynamic pill '{expected_pill}'")
 
                 # FAQ parity
                 faq_block = next(b for b in blocks if b.get("@type") == "FAQPage")
@@ -579,6 +601,77 @@ class TestContentHubsAndGuides(unittest.TestCase):
         finally:
             httpd.shutdown()
             httpd.server_close()
+
+    def test_spanish_mundial_grammar_and_laliga_keyword_blending(self):
+        mundial_html = (REPO_ROOT / "es/ligas/mundial/index.html").read_text(encoding="utf-8")
+        h1_match = re.search(r"<h1[^>]*>(.*?)</h1>", mundial_html, flags=re.S)
+        self.assertIsNotNone(h1_match, "es/ligas/mundial/index.html missing <h1>")
+        h1_text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", h1_match.group(1))).strip()
+        self.assertEqual(h1_text, "TRIVIA DEL MUNDIAL")
+        self.assertNotIn("TRIVIA DE MUNDIAL", mundial_html)
+        self.assertIn("JUEGA LOS RETOS DEL MUNDIAL HOY", mundial_html)
+        self.assertIn("GUÍA DE TRIVIA DEL MUNDIAL", mundial_html)
+
+        blocks = extract_json_ld_blocks(mundial_html)
+        itemlist = next(b for b in blocks if b.get("@type") == "ItemList")
+        self.assertEqual(itemlist.get("name"), "Retos de Trivia del Mundial")
+
+        for rel_path in (
+            "es/ligas/la-liga/index.html",
+            "es/index.html",
+            "es/guias/juegos-wordle-futbol/index.html",
+            "llms.txt",
+        ):
+            content = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+            self.assertIn("LaLiga", content, f"{rel_path} must include official 'LaLiga' spelling")
+            self.assertIn("La Liga", content, f"{rel_path} must include 'La Liga' spelling")
+
+    def test_wordle_guides_have_six_format_comparison_table_and_eleven_mode_faq_parity(self):
+        specs = (
+            (
+                "guides/football-wordle-games/index.html",
+                (
+                    "Career Path",
+                    "Missing XI",
+                    "Teammates",
+                    "Transfer Fees",
+                    "Dual-Criteria Grid",
+                    "Inverse Trivia",
+                ),
+                "Teammates",
+            ),
+            (
+                "es/guias/juegos-wordle-futbol/index.html",
+                (
+                    "Trayectoria de Carrera",
+                    "Once Incompleto (Missing XI)",
+                    "Compañeros de Equipo",
+                    "Costes de Fichajes",
+                    "Cuadrícula de Doble Criterio",
+                    "Trivia Inversa",
+                ),
+                "Compañeros",
+            ),
+        )
+        for rel_path, expected_formats, teammates_label in specs:
+            html = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+            self.assertIn('id="wordle-format-comparison-heading"', html, f"{rel_path} missing comparison heading id")
+            self.assertIn(
+                'class="overflow-x-auto fa-scroll-region" tabindex="0" role="region" aria-labelledby="wordle-format-comparison-heading"',
+                html,
+                f"{rel_path} comparison table missing accessible .fa-scroll-region wrapper",
+            )
+            for fmt in expected_formats:
+                self.assertIn(fmt, html, f"{rel_path} missing format row '{fmt}' in comparison table")
+            self.assertIn(teammates_label, html, f"{rel_path} missing 11th mode '{teammates_label}'")
+            self.assertIn("11", html, f"{rel_path} must reference 11 active modes")
+
+            blocks = extract_json_ld_blocks(html)
+            faq_block = next(b for b in blocks if b.get("@type") == "FAQPage")
+            schema_questions = [q["name"] for q in faq_block["mainEntity"]]
+            visible_questions = extract_visible_faq_questions(html)
+            self.assertEqual(visible_questions, schema_questions, f"1:1 FAQ parity mismatch in {rel_path}")
+            self.assertGreaterEqual(len(schema_questions), 6)
 
 
 if __name__ == "__main__":

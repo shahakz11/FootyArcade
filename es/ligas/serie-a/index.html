@@ -53,7 +53,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com"/>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap" rel="stylesheet"/>
-    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,diversity_3,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
     <link rel="stylesheet" href="../../../games/tailwind.min.css?v=16"/>
     <link rel="stylesheet" href="../../../games/footy-ui.min.css?v=16"/>
     <style>
@@ -86,7 +86,7 @@
         {
           "@type": "ItemList",
           "name": "Retos de Trivia de Serie A",
-          "numberOfItems": 4,
+          "numberOfItems": 5,
           "itemListElement": [
             {
               "@type": "ListItem",
@@ -103,7 +103,7 @@
             {
               "@type": "ListItem",
               "position": 3,
-              "name": "LIN'EM UP",
+              "name": "ONCE INICIAL",
               "url": "https://playmaker.best/es/games/linem_up.html"
             },
             {
@@ -111,6 +111,12 @@
               "position": 4,
               "name": "DESTINO DE FICHAJE",
               "url": "https://playmaker.best/es/games/transfer_destination.html"
+            },
+            {
+              "@type": "ListItem",
+              "position": 5,
+              "name": "COMPAÑEROS",
+              "url": "https://playmaker.best/es/games/teammates.html"
             }
           ]
         },
@@ -163,7 +169,7 @@
               "name": "¿Es gratis jugar a la trivia de la Serie A sin cuenta?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Sí. Los 10 modos diarios de Playmaker son 100% gratuitos, sin registro y guardan tu racha localmente en el navegador."
+                "text": "Sí. Los 11 modos diarios de Playmaker son 100% gratuitos, sin registro y guardan tu racha localmente en el navegador."
               }
             },
             {
@@ -225,7 +231,7 @@
         <section class="space-y-6">
             <div class="flex items-center justify-between border-b border-white/10 pb-3">
                 <h2 class="font-title text-xs sm:text-sm font-bold uppercase tracking-widest text-on-surface-variant">JUEGA LOS RETOS DE SERIE A HOY</h2>
-                <span class="font-mono text-[11px] uppercase tracking-wider text-accent/90 hidden sm:inline-block">4 MODOS INSTANTÁNEOS</span>
+                <span class="font-mono text-[11px] uppercase tracking-wider text-accent/90 hidden sm:inline-block">5 MODOS INSTANTÁNEOS</span>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <a href="/es/games/top_scorers.html" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-2xl p-6 transition-all duration-200">
@@ -268,7 +274,7 @@
                             </div>
                             <span class="px-2.5 py-0.5 rounded-full border font-mono text-[11px] uppercase tracking-wider" style="background:#a3e63518;border-color:#a3e63555;color:#a3e635">30 PARTIDOS</span>
                         </div>
-                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-2" style="color:#a3e635">LIN'EM UP</h3>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-2" style="color:#a3e635">ONCE INICIAL</h3>
                         <p class="font-body text-sm text-on-surface-variant mb-6 leading-relaxed">Reconstruye 6 titulares ocultos en 30 alineaciones históricas de Serie A y Europa.</p>
                     </div>
                     <div class="pt-4 border-t border-white/10 flex items-center justify-between font-mono text-xs tracking-wider uppercase" style="color:#a3e635">
@@ -288,6 +294,22 @@
                         <p class="font-body text-sm text-on-surface-variant mb-6 leading-relaxed">Recorre paso a paso y en orden inverso la trayectoria de estrellas de Serie A.</p>
                     </div>
                     <div class="pt-4 border-t border-white/10 flex items-center justify-between font-mono text-xs tracking-wider uppercase" style="color:#39ff14">
+                        <span>JUGAR RETO</span>
+                        <span class="material-symbols-outlined text-[18px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                    </div>
+                </a>
+                <a href="/es/games/teammates.html" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-2xl p-6 transition-all duration-200">
+                    <div>
+                        <div class="flex items-start justify-between mb-5">
+                            <div class="w-10 h-10 rounded-lg flex items-center justify-center border" style="background:#06b6d418;border-color:#06b6d440;color:#06b6d4">
+                                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">diversity_3</span>
+                            </div>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[11px] uppercase tracking-wider" style="background:#06b6d418;border-color:#06b6d455;color:#06b6d4">10 RONDAS</span>
+                        </div>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-2" style="color:#06b6d4">COMPAÑEROS</h3>
+                        <p class="font-body text-sm text-on-surface-variant mb-6 leading-relaxed">Identifica a 10 compañeros de carrera de estrellas de Serie A por sus fotos y clubes compartidos.</p>
+                    </div>
+                    <div class="pt-4 border-t border-white/10 flex items-center justify-between font-mono text-xs tracking-wider uppercase" style="color:#06b6d4">
                         <span>JUGAR RETO</span>
                         <span class="material-symbols-outlined text-[18px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
                     </div>
@@ -398,7 +420,7 @@
                     </tbody>
                 </table>
             </div>
-            <p class="font-mono text-xs text-on-surface-variant/80 border-t border-white/5 pt-4">Todos los goles, fichajes y alineaciones están verificados con registros de Transfermarkt (y registros oficiales de la UEFA y ligas domésticas para Lin'em Up), actualizados a junio de 2026.</p>
+            <p class="font-mono text-xs text-on-surface-variant/80 border-t border-white/5 pt-4">Todos los goles, fichajes y alineaciones están verificados con registros de Transfermarkt (y registros oficiales de la UEFA y ligas domésticas para Once Inicial), actualizados a junio de 2026.</p>
         </section>
 
         <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
@@ -453,8 +475,8 @@
 
         <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
-                <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-background">PARTIDOS HISTÓRICOS EN LIN'EM UP (30 VERIFICADOS)</h2>
-                <a href="/es/games/linem_up.html" class="font-mono text-xs text-[#a3e635] hover:underline uppercase tracking-wider">Jugar Lin'em Up</a>
+                <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-background">PARTIDOS HISTÓRICOS EN ONCE INICIAL (30 VERIFICADOS)</h2>
+                <a href="/es/games/linem_up.html" class="font-mono text-xs text-[#a3e635] hover:underline uppercase tracking-wider">Jugar Once Inicial</a>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                     <a href="/es/games/linem_up.html" class="bg-black/40 border border-white/10 hover:border-[#a3e635]/40 rounded-xl p-4 flex flex-col justify-between gap-2 transition-colors">
@@ -538,12 +560,12 @@
                     <p class="font-body text-on-surface-variant text-base leading-relaxed">Los clubes de la Serie A han protagonizado grandes inversiones históricas y traspasos directos entre rivales directos. En el registro verificado de Transfermarkt incluido en Playmaker (actualizado a junio de 2026 y sin cesiones), Cristiano Ronaldo lidera los fichajes rastreados en Italia con €117M para Juventus (2018), junto a fichajes icónicos de Napoli, Inter, AC Milan y Roma. Recordar los intercambios entre Juventus, Inter, Milan y Napoli es una ventaja enorme en Cadena de Jugadores, Esto y Aquello y Destino de Fichaje.</p>
                 </div>
                 <div class="space-y-2">
-                    <h3 class="font-title text-lg font-bold text-on-background">El derbi de Milán 2020, sistemas tácticos y Lin'em Up</h3>
-                    <p class="font-body text-on-surface-variant text-base leading-relaxed">La escuela táctica del Calcio brilla en Lin'em Up, donde nuestro archivo verificado de la Serie A destaca el duelo clásico Inter Milan vs Associazione Sportiva Roma (5–2, 2026) además de grandes noches europeas de clubes italianos. Distinguir sistemas de tres centrales (3-5-2) frente a bloques 4-2-3-1 te ayuda a identificar carrileros e interiores a partir del dorsal y la nacionalidad.</p>
+                    <h3 class="font-title text-lg font-bold text-on-background">El derbi de Milán 2020, sistemas tácticos y Once Inicial</h3>
+                    <p class="font-body text-on-surface-variant text-base leading-relaxed">La escuela táctica del Calcio brilla en Once Inicial, donde nuestro archivo verificado de la Serie A destaca el duelo clásico Inter Milan vs Associazione Sportiva Roma (5–2, 2026) además de grandes noches europeas de clubes italianos. Distinguir sistemas de tres centrales (3-5-2) frente a bloques 4-2-3-1 te ayuda a identificar carrileros e interiores a partir del dorsal y la nacionalidad.</p>
                 </div>
                 <div class="space-y-2">
                     <h3 class="font-title text-lg font-bold text-on-background">Juega gratis a la trivia diaria de la Serie A sin registro</h3>
-                    <p class="font-body text-on-surface-variant text-base leading-relaxed">Inicia cualquier reto de la Serie A en Playmaker en un clic y sin crear cuenta. Pon a prueba tu memoria de 13 temporadas del Capocannoniere en Máximos Goleadores, adivina los fichajes récord italianos en Top Fichajes, reconstruye carreras en orden inverso con Destino de Fichaje y resuelve onces históricos en Lin'em Up. Todos los modos se actualizan cada día a las 00:00 UTC con 7 días de archivo y botón VAR.</p>
+                    <p class="font-body text-on-surface-variant text-base leading-relaxed">Inicia cualquier reto de la Serie A en Playmaker en un clic y sin crear cuenta. Pon a prueba tu memoria de 13 temporadas del Capocannoniere en Máximos Goleadores, adivina los fichajes récord italianos en Top Fichajes, reconstruye carreras en orden inverso con Destino de Fichaje y resuelve onces históricos en Once Inicial. Todos los modos se actualizan cada día a las 00:00 UTC con 7 días de archivo y botón VAR.</p>
                 </div>
                 <div class="space-y-2">
                     <h3 class="font-title text-lg font-bold text-on-background">Por qué las rivalidades del Calcio brillan en los modos cruzados de Playmaker</h3>
@@ -551,7 +573,7 @@
                 </div>
                 <div class="space-y-2">
                     <h3 class="font-title text-lg font-bold text-on-background">Respaldado por registros verificados de Transfermarkt hasta junio de 2026</h3>
-                    <p class="font-body text-on-surface-variant text-base leading-relaxed">Cada marca del Capocannoniere, cada traspaso permanente y cada ficha de partido en este hub se calcula directamente desde las bases de datos de Transfermarkt actualizadas a junio de 2026 que alimentan Playmaker. Top Fichajes excluye cesiones, Destino de Fichaje contempla traspasos oficiales sénior, agentes libres y cesiones, y Máximos Goleadores abarca las 13 temporadas verificadas de 2012/13 a 2024/25. Consultar estos registros verificados antes de jugar te permite repasar los grandes arietes del Calcio, comparar las inversiones históricas de Juventus, Inter, AC Milan, Napoli y Roma en euros y proteger tu racha diaria con total precisión y transparencia en los 10 modos gratuitos de Playmaker. Tanto si juegas desde móvil como en ordenador, cada reto se abre sin registro y con archivo jugable de los últimos 7 días.</p>
+                    <p class="font-body text-on-surface-variant text-base leading-relaxed">Cada marca del Capocannoniere, cada traspaso permanente y cada ficha de partido en este hub se calcula directamente desde las bases de datos de Transfermarkt actualizadas a junio de 2026 que alimentan Playmaker. Top Fichajes excluye cesiones, Destino de Fichaje contempla traspasos oficiales sénior, agentes libres y cesiones, y Máximos Goleadores abarca las 13 temporadas verificadas de 2012/13 a 2024/25. Consultar estos registros verificados antes de jugar te permite repasar los grandes arietes del Calcio, comparar las inversiones históricas de Juventus, Inter, AC Milan, Napoli y Roma en euros y proteger tu racha diaria con total precisión y transparencia en los 11 modos gratuitos de Playmaker. Tanto si juegas desde móvil como en ordenador, cada reto se abre sin registro y con archivo jugable de los últimos 7 días.</p>
                 </div>
             </div>
         </article>
@@ -580,7 +602,7 @@
                 <details class="glass-card rounded-xl p-4 group">
                     <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">¿Es gratis jugar a la trivia de la Serie A sin cuenta?</summary>
                     <div class="mt-3 text-on-surface-variant text-sm leading-relaxed">
-                        <p>Sí. Los 10 modos diarios de Playmaker son 100% gratuitos, sin registro y guardan tu racha localmente en el navegador.</p>
+                        <p>Sí. Los 11 modos diarios de Playmaker son 100% gratuitos, sin registro y guardan tu racha localmente en el navegador.</p>
                     </div>
                 </details>
                 <details class="glass-card rounded-xl p-4 group">
@@ -595,14 +617,14 @@
         <section class="space-y-4">
             <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">EXPLORA MÁS LIGAS Y GUÍAS</h2>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                <a href="/es/ligas/premier-league/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Premier League</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/es/ligas/la-liga/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">La Liga</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/es/ligas/champions-league/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Champions League</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/es/ligas/bundesliga/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Bundesliga</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/es/ligas/ligue-1/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Ligue 1</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/es/ligas/mundial/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Mundial</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/es/guias/juegos-wordle-futbol/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-[#00f0ff]/40 transition-colors"><span class="font-headline text-lg italic uppercase text-[#00f0ff]">Juegos Wordle de Fútbol</span><span class="material-symbols-outlined text-[#00f0ff] text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/es/guias/como-jugar/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-[#f59e0b]/40 transition-colors"><span class="font-headline text-lg italic uppercase text-[#f59e0b]">Cómo Jugar los 10 Modos</span><span class="material-symbols-outlined text-[#f59e0b] text-[18px]" aria-hidden="true">arrow_forward</span></a>
+                <a href="/es/ligas/premier-league/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Premier League</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/es/ligas/la-liga/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">La Liga</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/es/ligas/champions-league/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Champions League</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/es/ligas/bundesliga/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Bundesliga</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/es/ligas/ligue-1/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Ligue 1</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/es/ligas/mundial/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Mundial</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/es/guias/juegos-wordle-futbol/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-[#00f0ff]/40 transition-colors"><span class="font-headline text-lg italic uppercase text-[#00f0ff]">Juegos Wordle de Fútbol</span><span class="material-symbols-outlined text-[#00f0ff] text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/es/guias/como-jugar/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-[#f59e0b]/40 transition-colors"><span class="font-headline text-lg italic uppercase text-[#f59e0b]">Cómo Jugar los 11 Modos</span><span class="material-symbols-outlined text-[#f59e0b] text-[18px]" aria-hidden="true">arrow_forward</span></a>
             </div>
         </section>
     </main>
     <footer class="mt-20 border-t border-white/5 pt-10 text-center text-xs text-on-surface-variant pb-12 font-mono space-y-4 px-4">
         <div>PLAYMAKER &copy; 2026. TODOS LOS DERECHOS RESERVADOS.</div>
         <div class="fa-footer-links"><a href="/es/about.html" class="hover:underline hover:text-accent transition-colors">Acerca de</a><span aria-hidden="true">·</span><a href="/es/privacy.html" class="hover:underline hover:text-accent transition-colors">Política de Privacidad</a><span aria-hidden="true">·</span><a href="/es/terms.html" class="hover:underline hover:text-accent transition-colors">Términos y Condiciones</a><span aria-hidden="true">·</span><a href="javascript:void(0)" data-action="open-cookie-settings" class="hover:underline hover:text-accent transition-colors">Preferencias de Cookies</a><span aria-hidden="true">·</span><a href="/es/" class="hover:underline hover:text-accent transition-colors">Arcade Diario</a></div>
-        <div class="fa-footer-links"><a href="/es/ligas/premier-league/" class="hover:underline hover:text-accent transition-colors">Premier League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/la-liga/" class="hover:underline hover:text-accent transition-colors">La Liga</a> <span aria-hidden="true">·</span> <a href="/es/ligas/champions-league/" class="hover:underline hover:text-accent transition-colors">Champions League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/serie-a/" class="hover:underline hover:text-accent transition-colors">Serie A</a> <span aria-hidden="true">·</span> <a href="/es/ligas/bundesliga/" class="hover:underline hover:text-accent transition-colors">Bundesliga</a> <span aria-hidden="true">·</span> <a href="/es/ligas/ligue-1/" class="hover:underline hover:text-accent transition-colors">Ligue 1</a> <span aria-hidden="true">·</span> <a href="/es/ligas/mundial/" class="hover:underline hover:text-accent transition-colors">Mundial</a> <span aria-hidden="true">·</span> <a href="/es/guias/juegos-wordle-futbol/" class="hover:underline hover:text-accent transition-colors">Juegos Wordle de Fútbol</a> <span aria-hidden="true">·</span> <a href="/es/guias/como-jugar/" class="hover:underline hover:text-accent transition-colors">Cómo Jugar</a> <span aria-hidden="true">·</span> <a href="/es/trivia/" class="hover:underline hover:text-accent transition-colors">Preguntas de Trivia</a> <span aria-hidden="true">·</span> <a href="/es/respuestas/" class="hover:underline hover:text-accent transition-colors">Respuestas de Ayer</a></div>
+        <div class="fa-footer-links"><a href="/es/ligas/premier-league/" class="hover:underline hover:text-accent transition-colors">Premier League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/la-liga/" class="hover:underline hover:text-accent transition-colors">LaLiga / La Liga</a> <span aria-hidden="true">·</span> <a href="/es/ligas/champions-league/" class="hover:underline hover:text-accent transition-colors">Champions League</a> <span aria-hidden="true">·</span> <a href="/es/ligas/serie-a/" class="hover:underline hover:text-accent transition-colors">Serie A</a> <span aria-hidden="true">·</span> <a href="/es/ligas/bundesliga/" class="hover:underline hover:text-accent transition-colors">Bundesliga</a> <span aria-hidden="true">·</span> <a href="/es/ligas/ligue-1/" class="hover:underline hover:text-accent transition-colors">Ligue 1</a> <span aria-hidden="true">·</span> <a href="/es/ligas/mundial/" class="hover:underline hover:text-accent transition-colors">Mundial</a> <span aria-hidden="true">·</span> <a href="/es/guias/juegos-wordle-futbol/" class="hover:underline hover:text-accent transition-colors">Juegos Wordle de Fútbol</a> <span aria-hidden="true">·</span> <a href="/es/guias/como-jugar/" class="hover:underline hover:text-accent transition-colors">Cómo Jugar</a> <span aria-hidden="true">·</span> <a href="/es/trivia/" class="hover:underline hover:text-accent transition-colors">Preguntas de Trivia</a> <span aria-hidden="true">·</span> <a href="/es/respuestas/" class="hover:underline hover:text-accent transition-colors">Respuestas de Ayer</a></div>
     </footer>
     <script src="../../../games/footy-i18n.min.js?v=16"></script>
     <script src="../../../games/footy-ui.min.js?v=16"></script>

@@ -1,7 +1,7 @@
 # Generative Engine Optimization (GEO) Audit Report
 **Target Platform:** [Playmaker](https://playmaker.best) (`playmaker.best`)  
-**Audit Date:** December 15, 2026  
-**Architecture:** 10-Mode Bilingual Daily Football Trivia Arcade (English `/` & Spanish `/es/`)  
+**Audit Date:** December 17, 2026  
+**Architecture:** 11-Mode Bilingual Daily Football Trivia Arcade (English `/` & Spanish `/es/`)  
 **Framework:** GEO Standard (Google AI Overviews, ChatGPT Search, Perplexity, Bing Copilot)
 
 ---
@@ -17,7 +17,7 @@
 ============================================================
 ```
 
-Following the post-PR #36 GEO and content-hub rollout, Playmaker operates a single-source-of-truth bilingual architecture across **10 live daily game modes** (20 compiled EN/ES game pages), **8 bilingual league trivia hubs** (Premier League, La Liga, Champions League, Serie A in EN and ES), **4 bilingual editorial guides**, and bilingual About/Methodology pages. All public metadata, JSON-LD graphs, `/llms.txt`, and 134–167 word `<article>` answer blocks are deterministically generated from `games.json` and Transfermarkt CSV datasets updated to **June 2026**, guarded by automated CI parity test suites (`tests/test_geo_parity.py`, `tests/test_dataset_claims_parity.py`, `tests/test_content_hubs_and_guides.py`, and `tests/test_seo_robots_sitemap.py`).
+Playmaker operates a single-source-of-truth bilingual architecture across **11 live daily game modes** (22 compiled EN/ES game pages), **14 bilingual league trivia hubs** (Premier League, La Liga, Champions League, Serie A, Bundesliga, Ligue 1, and World Cup in EN and ES), **4 bilingual editorial guides**, **4 bilingual trivia & spoiler-safe answer hubs** (`/trivia/`, `/es/trivia/`, `/answers/`, `/es/respuestas/`), and bilingual About/Methodology and trust pages (**57 canonical URLs** in `sitemap.xml`). All public metadata, JSON-LD graphs, `/llms.txt`, and 134–167 word `<article>` answer blocks are deterministically generated from `games.json` and Transfermarkt datasets updated to **June 2026**, guarded by automated CI parity test suites (`tests/test_geo_parity.py`, `tests/test_dataset_claims_parity.py`, `tests/test_content_hubs_and_guides.py`, and `tests/test_seo_robots_sitemap.py`).
 
 Remaining score headroom (9 points) is concentrated in off-site authority signals (Wikidata/Wikipedia entity creation, Reddit/community mentions) and optional `VideoObject` schema embeds for the Shorts/Reels pipeline.
 
@@ -27,10 +27,10 @@ Remaining score headroom (9 points) is concentrated in off-site authority signal
 
 | AI Search Platform | Readiness Score | Primary Citation Drivers | Status & Assessment |
 |---|:---:|---|---|
-| **Google AI Overviews** | **93 / 100** | Unified JSON-LD `@graph` (`Organization`, `WebSite`, `WebApplication`, `ItemList`, `VideoGame`, `HowTo`, `FAQPage`, `CollectionPage`), 1:1 HTML↔JSON-LD FAQ parity, bilingual `hreflang` | **Excellent**: Zero duplicate microdata, no dead `SearchAction`, verified CSV-grounded copy across all 10 modes and 4 league hubs. |
-| **ChatGPT (SearchGPT / GPTBot)** | **91 / 100** | Explicit `GPTBot`, `OAI-SearchBot`, and `ChatGPT-User` allowance in `robots.txt`; bilingual `/llms.txt` covering all 20 EN/ES game URLs and hubs | **Excellent**: Deterministic definitional passages (134–167 words) on every EN and ES game page with Transfermarkt attribution. |
-| **Perplexity AI** | **89 / 100** | Explicit `PerplexityBot` allowance, tabular 10-mode overviews on `index.html`, `es/index.html`, and `/llms.txt`, verified Transfermarkt records | **Very Strong**: Direct-answer tables and CSV-verified league hub stats; can grow further via off-site football community citations. |
-| **Bing Copilot** | **91 / 100** | Complete OpenGraph/Twitter metadata, automated 41-URL `sitemap.xml`, fast static HTML delivery, clean EN/ES canonical hierarchy | **Excellent**: Non-indexable 7-day archive pages (`*_d1.html`–`*_d7.html`) protect crawl budget while canonical routes stay clean. |
+| **Google AI Overviews** | **93 / 100** | Unified JSON-LD `@graph` (`Organization`, `WebSite`, `WebApplication`, `ItemList`, `VideoGame`, `HowTo`, `FAQPage`, `CollectionPage`), 1:1 HTML↔JSON-LD FAQ parity, bilingual `hreflang` | **Excellent**: Zero duplicate microdata, no dead `SearchAction`, localized EN/ES `Organization.description`, verified CSV-grounded copy across all 11 modes and 14 league hubs. |
+| **ChatGPT (SearchGPT / GPTBot)** | **91 / 100** | Explicit `GPTBot`, `OAI-SearchBot`, and `ChatGPT-User` allowance in `robots.txt`; bilingual `/llms.txt` covering all 22 EN/ES game URLs and hubs | **Excellent**: Deterministic definitional passages (134–167 words) on every EN and ES game page with Transfermarkt attribution. |
+| **Perplexity AI** | **89 / 100** | Explicit `PerplexityBot` allowance, tabular 11-mode overviews on `index.html`, `es/index.html`, and `/llms.txt`, verified Transfermarkt records | **Very Strong**: Direct-answer tables and CSV-verified league hub stats; can grow further via off-site football community citations. |
+| **Bing Copilot** | **91 / 100** | Complete OpenGraph/Twitter metadata, automated 57-URL `sitemap.xml`, fast static HTML delivery, clean EN/ES canonical hierarchy | **Excellent**: Non-indexable 7-day archive pages (`*_d1.html`–`*_d7.html`) protect crawl budget while canonical routes stay clean. |
 
 ---
 
@@ -51,34 +51,34 @@ Remaining score headroom (9 points) is concentrated in off-site authority signal
 ```
 
 ### 3.1 Citability Score (24/25)
-- **Optimal Passage Length (134–167 words across all 20 game pages):**
+- **Optimal Passage Length (134–167 words across all 22 game pages):**
   - `scripts/build_geo_surfaces.py` injects a static, Transfermarkt-grounded `<article>` block into every compiled EN and ES game page, enforced within the 134–167 word window by `tests/test_geo_parity.py`.
 - **CSV-to-Copy Factual Parity:**
   - `tests/test_dataset_claims_parity.py` and `tests/test_geo_parity.py` verify that public copy matches `daily_scorers_games.csv` (91 seasonal club-competition tables from 2012/13–2024/25 across Europe's top 5 leagues + UEFA Champions League and Europa League), `daily_destination_games.csv`, and `daily_linem_up_games.csv` (including singular verified Serie A derby wording for the 2020 Inter Milan vs AC Milan match).
 - **Unified Data Freshness & Attribution:**
-  - Every EN and ES surface consistently cites **Transfermarkt** (plus official UEFA, FIFA, and domestic league match sheets for Lin'em Up) updated to **June 2026** (`junio de 2026`).
+  - Every EN and ES surface consistently cites **Transfermarkt** (plus official UEFA, FIFA, and domestic league match sheets for Lin'em Up / Once Inicial) updated to **June 2026** (`junio de 2026`).
 
 ### 3.2 Structural Readability (19/20)
-- **10-Mode Comparative Tables:** Both `index.html` and `es/index.html` render semantic 10-mode overview tables alongside `/llms.txt` Markdown tables with exact `initialLives` parity (6 lives in Top Scorers, 3 lives in Club Connect, 5 lives across the other 8 modes).
-- **1:1 Synchronized FAQs:** Visible `<details>`/`<summary>` FAQ accordions match JSON-LD `FAQPage` entities 1:1 on homepages, all 20 game pages, all 8 league hubs, and all 4 guides with zero duplicate HTML microdata.
+- **11-Mode Comparative Tables:** Both `index.html` and `es/index.html` render semantic 11-mode overview tables alongside `/llms.txt` Markdown tables with exact `initialLives` parity (6 lives in Top Scorers, 3 lives in Club Connect, 10-round portrait format with `initialLives: 0` in Teammates / Compañeros, and 5 lives across the other 8 modes).
+- **1:1 Synchronized FAQs:** Visible `<details>`/`<summary>` FAQ accordions match JSON-LD `FAQPage` entities 1:1 on homepages, all 22 game pages, all 14 league hubs, all 4 guides, and all 4 trivia/answers hubs with zero duplicate HTML microdata.
 
 ### 3.3 Multi-Modal Content (12/15)
 - **Visual & Brand Assets:** Optimized SVG/raster brand logos, `social_share.png` OpenGraph previews, and subsetted Material Symbols icons verified by `tests/test_material_symbols_subset.py`.
 - **Opportunity:** Embed `VideoObject` JSON-LD and short preview clips from the automated Shorts/Reels pipeline (`video_engine/`) where appropriate without blocking above-the-fold gameplay.
 
 ### 3.4 Authority & Brand Signals (17/20)
-- **Entity Linking:** `Organization` JSON-LD includes `sameAs` links to Instagram (`@playmaker.best1`), TikTok (`@playmaker.best`), YouTube (`@best.playmaker`), and GitHub (`shahakz11/FootyArcade`), plus bilingual About & Methodology pages (`/about.html`, `/es/about.html`).
+- **Entity Linking:** `Organization` JSON-LD includes localized English and Spanish descriptions, `sameAs` links to Instagram (`@playmaker.best1`), TikTok (`@playmaker.best`), YouTube (`@best.playmaker`), and GitHub (`shahakz11/FootyArcade`), plus bilingual About & Methodology pages (`/about.html`, `/es/about.html`).
 - **VAR Verification Mechanism:** Real-time automated Video Assistant Referee (VAR) appeals provide transparent, user-verifiable trust signals.
 - **Opportunity:** Expand off-site entity footprint (Wikidata entry, football trivia community threads, and external editorial citations).
 
 ### 3.5 Technical Accessibility (19/20)
 - **Unobstructed Above-the-Fold Gameplay:** Interactive game boards render immediately above the fold on all `/` and `/es/` routes; crawlable `<article>` context and cross-game links sit cleanly below the board.
 - **Explicit AI Crawler Directives (`robots.txt`):** Explicitly allows `GPTBot`, `OAI-SearchBot`, `ChatGPT-User`, `ClaudeBot`, `PerplexityBot`, and `Applebot-Extended` for `/` and `/llms.txt`, while disallowing internal build directories (`/templates/`, `/data/`, `/scripts/`, `*.csv`, `*.py`) and bulk training scrapers (`CCBot`, `anthropic-ai`, `Bytespider`).
-- **Bilingual Index Hygiene:** 41 canonical URLs in `sitemap.xml` with mutual `en` / `es` / `x-default` `hreflang` links; 7-day archive pages (`*_d1.html`–`*_d7.html`) remain `noindex`.
+- **Bilingual Index Hygiene:** 57 canonical URLs in `sitemap.xml` with mutual `en` / `es` / `x-default` `hreflang` links; 7-day archive pages (`*_d1.html`–`*_d7.html`) remain `noindex`.
 
 ---
 
-## 4. Current 10-Mode Bilingual Inventory
+## 4. Current 11-Mode Bilingual Inventory
 
 | # | English Mode | Spanish Mode | Lives | Canonical EN / ES URLs |
 |---:|---|---|:---:|---|
@@ -91,7 +91,8 @@ Remaining score headroom (9 points) is concentrated in off-site authority signal
 | 7 | **Passport FC** | **Pasaporte FC** | 5 | `/games/passport_fc.html` · `/es/games/passport_fc.html` |
 | 8 | **This & That** | **Esto y Aquello** | 5 | `/games/this_and_that.html` · `/es/games/this_and_that.html` |
 | 9 | **Anyone But** | **Cualquiera Menos** | 5 | `/games/anyone_but.html` · `/es/games/anyone_but.html` |
-| 10 | **Lin'em Up** | **Lin'em Up** | 5 | `/games/linem_up.html` · `/es/games/linem_up.html` |
+| 10 | **Lin'em Up** | **Once Inicial** | 5 | `/games/linem_up.html` · `/es/games/linem_up.html` |
+| 11 | **Teammates** | **Compañeros** | 0 (10 rounds) | `/games/teammates.html` · `/es/games/teammates.html` |
 
 ---
 
@@ -103,8 +104,13 @@ Remaining score headroom (9 points) is concentrated in off-site authority signal
 - **La Liga Hub:** `https://playmaker.best/leagues/la-liga/` · `https://playmaker.best/es/ligas/la-liga/`
 - **Champions League Hub:** `https://playmaker.best/leagues/champions-league/` · `https://playmaker.best/es/ligas/champions-league/`
 - **Serie A Hub:** `https://playmaker.best/leagues/serie-a/` · `https://playmaker.best/es/ligas/serie-a/`
+- **Bundesliga Hub:** `https://playmaker.best/leagues/bundesliga/` · `https://playmaker.best/es/ligas/bundesliga/`
+- **Ligue 1 Hub:** `https://playmaker.best/leagues/ligue-1/` · `https://playmaker.best/es/ligas/ligue-1/`
+- **World Cup Hub:** `https://playmaker.best/leagues/world-cup/` · `https://playmaker.best/es/ligas/mundial/`
 - **Football Wordle Guide:** `https://playmaker.best/guides/football-wordle-games/` · `https://playmaker.best/es/guias/juegos-wordle-futbol/`
-- **How to Play All 10 Modes Guide:** `https://playmaker.best/guides/how-to-play/` · `https://playmaker.best/es/guias/como-jugar/`
+- **How to Play All 11 Modes Guide:** `https://playmaker.best/guides/how-to-play/` · `https://playmaker.best/es/guias/como-jugar/`
+- **Curated Football Trivia Bank:** `https://playmaker.best/trivia/` · `https://playmaker.best/es/trivia/`
+- **Spoiler-Safe Yesterday's Answers:** `https://playmaker.best/answers/` · `https://playmaker.best/es/respuestas/`
 - **LLM Manifest:** `https://playmaker.best/llms.txt` (generated deterministically by `scripts/build_geo_surfaces.py`)
 
 ---
@@ -113,9 +119,9 @@ Remaining score headroom (9 points) is concentrated in off-site authority signal
 
 | Test Suite | Enforced Invariants |
 |---|---|
-| `tests/test_geo_parity.py` | `games.json` registry completeness, `/llms.txt` 20-URL & lives parity, homepage JSON-LD `@graph` & 1:1 FAQ parity, 20-page JSON-LD locale purity, 134–167 word `<article>` bounds. |
-| `tests/test_dataset_claims_parity.py` | Direct CSV-to-copy parity across `daily_scorers_games.csv`, `daily_destination_games.csv`, and `daily_linem_up_games.csv` (Top Scorers seasonal scope, Transfer Destination fee wording, Serie A singular derby lineup wording, and `GEO-ANALYSIS.md` currency). |
-| `tests/test_content_hubs_and_guides.py` | Bilingual league hubs & guides schema (`CollectionPage`, `Article`, `ItemList`, `BreadcrumbList`, `FAQPage`), >=600-word hub articles, canonical/hreflang symmetry, 41-URL sitemap parity. |
+| `tests/test_geo_parity.py` | `games.json` registry completeness, `/llms.txt` 22-URL & lives parity, dynamic live mode count parity across all sitemap pages, localized Spanish `Organization.description`, zero `Lin'em Up` bleed on Spanish pages, `answers` `CollectionPage.description` vs `ItemList.numberOfItems` alignment, homepage JSON-LD `@graph` & 1:1 FAQ parity, 134–167 word `<article>` bounds. |
+| `tests/test_dataset_claims_parity.py` | Direct CSV-to-copy parity across `daily_scorers_games.csv`, `daily_destination_games.csv`, and `daily_linem_up_games.csv` (Top Scorers seasonal scope, Transfer Destination fee wording, Serie A singular derby lineup wording, and `GEO-ANALYSIS.md` 11-mode currency). |
+| `tests/test_content_hubs_and_guides.py` | Bilingual league hubs & guides schema (`CollectionPage`, `Article`, `ItemList`, `BreadcrumbList`, `FAQPage`), `Teammates` / `Compañeros` card & `ItemList` coverage across all 14 league hubs, `diversity_3` Material Symbols subsetting, >=600-word hub articles, canonical/hreflang symmetry, 57-URL sitemap parity. |
 | `tests/test_seo_robots_sitemap.py` | `robots.txt` AI crawler rules, `sitemap.xml` completeness, and non-indexable archive guardrails. |
 
 ---
@@ -124,4 +130,4 @@ Remaining score headroom (9 points) is concentrated in off-site authority signal
 
 1. **Off-Site Entity Authority:** Establish Wikidata item linking and organic community discussions around daily football trivia streaks.
 2. **VideoObject Schema:** Optionally pair daily Shorts/Reels recaps with structured `VideoObject` metadata on editorial guides.
-3. **Ongoing Dataset Parity:** Keep `scripts/build_geo_surfaces.py`, `scripts/build_content_hubs.py`, and `tests/test_dataset_claims_parity.py` in lockstep whenever Transfermarkt CSV datasets expand.
+3. **Ongoing Dataset Parity:** Keep `scripts/build_geo_surfaces.py`, `scripts/build_content_hubs.py`, `scripts/build_trivia_and_answers.py`, and CI parity tests in lockstep whenever `games.json` or Transfermarkt datasets expand.
