@@ -15,6 +15,8 @@ from scripts.alias_utils import (
     make_custom_player_id,
     make_custom_club_id,
     normalize_entity_id,
+    is_numeric_entity_id,
+    is_youth_or_reserve_club_name,
     canonicalize_club_key,
 )
 from scripts.nationality_utils import normalize_nationality
@@ -523,8 +525,41 @@ def main():
         return cleaned if cleaned else val
 
     print("Normalizing club names in dataset...")
-    df_transfers['from_club_name'] = df_transfers['from_club_name'].apply(clean_club_name)
-    df_transfers['to_club_name'] = df_transfers['to_club_name'].apply(clean_club_name)
+    # Track youth/reserve rows BEFORE stripping suffixes so youth club_ids (e.g. Arsenal 9249,
+    # Porto 10331, Ajax 8817, Man City 6930/9265) never leak onto senior canonical club keys.
+    clubs_file_early = os.path.join(path, 'clubs.csv')
+    senior_cid_by_canon = {}
+    if os.path.exists(clubs_file_early):
+        try:
+            df_clubs_early = pd.read_csv(clubs_file_early)
+            for _, crow in df_clubs_early.iterrows():
+                raw_cn = str(crow.get('name') or '').strip()
+                raw_cid = normalize_entity_id(crow.get('club_id'))
+                if raw_cn and is_numeric_entity_id(raw_cid) and not is_youth_or_reserve_club_name(raw_cn):
+                    ck = canonicalize_club_key(clean_club_name(raw_cn))
+                    if ck and (ck not in senior_cid_by_canon or raw_cid < senior_cid_by_canon[ck]):
+                        senior_cid_by_canon[ck] = raw_cid
+        except Exception:
+            pass
+
+    for id_col, name_col in (('from_club_id', 'from_club_name'), ('to_club_id', 'to_club_name')):
+        raw_series = df_transfers[name_col].fillna('').astype(str)
+        youth_mask = raw_series.apply(is_youth_or_reserve_club_name)
+        df_transfers[name_col] = raw_series.apply(clean_club_name)
+        if id_col in df_transfers.columns:
+            # Replace youth/reserve club_ids with the authoritative senior club_id when known, else clear
+            def _reconcile_transfer_cid(row_name, row_cid, is_youth):
+                ck = canonicalize_club_key(row_name)
+                if ck in senior_cid_by_canon:
+                    return senior_cid_by_canon[ck]
+                if is_youth:
+                    return None
+                return row_cid
+
+            df_transfers[id_col] = [
+                _reconcile_transfer_cid(nm, cid, is_y)
+                for nm, cid, is_y in zip(df_transfers[name_col], df_transfers[id_col], youth_mask)
+            ]
 
     print("Deduplicating transfer records...")
     df_transfers.sort_values(by='transfer_fee', ascending=False, inplace=True)
@@ -1260,47 +1295,63 @@ def main():
     clubs_by_id = {}      # str(club_id) -> {"club_id": ..., "name": ..., "aliases": set()}
     canon_to_cid = {}     # canonicalize_club_key(name) -> str(club_id)
 
-    def _register_club(raw_name, raw_cid=None):
+    def _register_club(raw_name, raw_cid=None, authoritative=False):
         if not raw_name or not str(raw_name).strip():
             return
-        cleaned = clean_club_name(str(raw_name).strip())
+        raw_str = str(raw_name).strip()
+        is_youth = is_youth_or_reserve_club_name(raw_str)
+        cleaned = clean_club_name(raw_str)
         if not cleaned:
             return
-        cid = normalize_entity_id(raw_cid)
+        # Never bind a youth/reserve numeric club_id onto a senior canonical club key
+        cid = None if is_youth else normalize_entity_id(raw_cid)
         ckey = canonicalize_club_key(cleaned)
 
         if cid is not None:
+            # If an authoritative senior ID already exists for this canonical key and incoming is not authoritative,
+            # attach aliases to the authoritative senior record instead of creating a conflicting ID.
+            if not authoritative and ckey and ckey in canon_to_cid and canon_to_cid[ckey] in clubs_by_id:
+                existing_k = canon_to_cid[ckey]
+                if clubs_by_id[existing_k].get("authoritative"):
+                    if cleaned != clubs_by_id[existing_k]["name"]:
+                        clubs_by_id[existing_k]["aliases"].add(cleaned)
+                    if raw_str != clubs_by_id[existing_k]["name"]:
+                        clubs_by_id[existing_k]["aliases"].add(raw_str)
+                    return
+
             k = str(cid)
             if k not in clubs_by_id:
-                clubs_by_id[k] = {"club_id": cid, "name": cleaned, "aliases": set()}
+                clubs_by_id[k] = {"club_id": cid, "name": cleaned, "aliases": set(), "authoritative": authoritative}
             else:
+                if authoritative:
+                    clubs_by_id[k]["authoritative"] = True
                 if cleaned != clubs_by_id[k]["name"]:
                     clubs_by_id[k]["aliases"].add(cleaned)
-            if raw_name.strip() != clubs_by_id[k]["name"]:
-                clubs_by_id[k]["aliases"].add(raw_name.strip())
-            if ckey and ckey not in canon_to_cid:
+            if raw_str != clubs_by_id[k]["name"]:
+                clubs_by_id[k]["aliases"].add(raw_str)
+            if ckey and (authoritative or ckey not in canon_to_cid):
                 canon_to_cid[ckey] = k
         else:
             if ckey and ckey in canon_to_cid:
                 k = canon_to_cid[ckey]
                 if cleaned != clubs_by_id[k]["name"]:
                     clubs_by_id[k]["aliases"].add(cleaned)
-                if raw_name.strip() != clubs_by_id[k]["name"]:
-                    clubs_by_id[k]["aliases"].add(raw_name.strip())
+                if raw_str != clubs_by_id[k]["name"]:
+                    clubs_by_id[k]["aliases"].add(raw_str)
             else:
                 custom_cid = make_custom_club_id(cleaned)
                 k = str(custom_cid)
                 if k not in clubs_by_id:
-                    clubs_by_id[k] = {"club_id": custom_cid, "name": cleaned, "aliases": set()}
-                if raw_name.strip() != clubs_by_id[k]["name"]:
-                    clubs_by_id[k]["aliases"].add(raw_name.strip())
+                    clubs_by_id[k] = {"club_id": custom_cid, "name": cleaned, "aliases": set(), "authoritative": False}
+                if raw_str != clubs_by_id[k]["name"]:
+                    clubs_by_id[k]["aliases"].add(raw_str)
                 if ckey:
                     canon_to_cid[ckey] = k
 
     # 1. Authoritative Transfermarkt clubs.csv
     if not df_clubs_csv.empty:
         for _, row in df_clubs_csv.iterrows():
-            _register_club(row.get('name'), row.get('club_id'))
+            _register_club(row.get('name'), row.get('club_id'), authoritative=True)
 
     # 2. Transfermarkt club IDs from transfers (from_club_id / to_club_id)
     for id_col, name_col in (('from_club_id', 'from_club_name'), ('to_club_id', 'to_club_name')):

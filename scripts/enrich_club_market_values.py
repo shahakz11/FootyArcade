@@ -18,6 +18,7 @@ from scripts.alias_utils import (
     canonicalize_club_key,
     filter_and_canonicalize_clubs,
     is_numeric_entity_id,
+    is_youth_or_reserve_club_name,
     load_aliases_config,
     make_custom_club_id,
     normalize_entity_id,
@@ -34,45 +35,83 @@ def normalize_name(name):
 
 def _load_local_transfermarkt_club_ids(base_dir):
     """
-    Collects authoritative Transfermarkt club_ids from tracked local CSVs
-    (daily_destination_games.csv, daily_linem_up_games.csv) so enrichment
-    preserves real numeric club IDs even without Kaggle cache.
+    Collects authoritative senior Transfermarkt club_ids deterministically from:
+      1. Transfermarkt clubs.csv in local Kaggle cache (if present), excluding youth/reserve squads
+      2. daily_linem_up_games.csv (authoritative top-flight senior club IDs)
+      3. daily_destination_games.csv (deterministic senior selection by highest frequency,
+         breaking ties by lowest numeric Transfermarkt club_id, excluding youth/reserve names)
     Returns: dict[canonical_club_key, (int_club_id, preferred_name)]
     """
     by_canon = {}
 
-    def _reg(raw_cid, raw_name):
+    def _reg_authoritative(raw_cid, raw_name):
         cid = normalize_entity_id(raw_cid)
         name = str(raw_name or "").strip()
         if not is_numeric_entity_id(cid) or not name:
             return
+        if is_youth_or_reserve_club_name(name):
+            return
         ckey = canonicalize_club_key(name)
         if not ckey:
             return
-        if ckey not in by_canon:
+        if ckey not in by_canon or cid < by_canon[ckey][0]:
             by_canon[ckey] = (cid, name)
 
-    # 1. daily_linem_up_games.csv (authoritative top-flight club IDs)
+    # 1. Transfermarkt clubs.csv from local Kaggle cache (highest authority when present)
+    dc_dir = os.path.expanduser('~/.cache/kagglehub/datasets/davidcariboo/player-scores/versions')
+    clubs_csv_files = sorted(glob.glob(dc_dir + '/**/clubs.csv', recursive=True))
+    if clubs_csv_files:
+        try:
+            with open(clubs_csv_files[-1], "r", encoding="utf-8") as f:
+                for row in csv.DictReader(f):
+                    _reg_authoritative(row.get("club_id"), row.get("name"))
+        except Exception:
+            pass
+
+    # 2. daily_linem_up_games.csv (authoritative top-flight senior club IDs)
     lu_path = os.path.join(base_dir, "daily_linem_up_games.csv")
     if os.path.exists(lu_path):
         try:
             with open(lu_path, "r", encoding="utf-8") as f:
                 for row in csv.DictReader(f):
-                    _reg(row.get("home_club_id"), row.get("home_club_name"))
-                    _reg(row.get("away_club_id"), row.get("away_club_name"))
+                    _reg_authoritative(row.get("home_club_id"), row.get("home_club_name"))
+                    _reg_authoritative(row.get("away_club_id"), row.get("away_club_name"))
         except Exception:
             pass
 
-    # 2. daily_destination_games.csv (from_club_id / to_club_id)
+    # 3. daily_destination_games.csv (deterministic senior selection: highest frequency, then lowest numeric ID)
+    dest_candidates = {}  # ckey -> dict[cid, {"count": int, "name": str}]
     dest_path = os.path.join(base_dir, "daily_destination_games.csv")
     if os.path.exists(dest_path):
         try:
             with open(dest_path, "r", encoding="utf-8") as f:
                 for row in csv.DictReader(f):
-                    _reg(row.get("from_club_id"), row.get("from_club_name"))
-                    _reg(row.get("to_club_id"), row.get("to_club_name"))
+                    for id_col, name_col in (("from_club_id", "from_club_name"), ("to_club_id", "to_club_name")):
+                        cid = normalize_entity_id(row.get(id_col))
+                        name = str(row.get(name_col) or "").strip()
+                        if not is_numeric_entity_id(cid) or not name:
+                            continue
+                        if is_youth_or_reserve_club_name(name):
+                            continue
+                        ckey = canonicalize_club_key(name)
+                        if not ckey or ckey in by_canon:
+                            continue
+                        bucket = dest_candidates.setdefault(ckey, {})
+                        if cid not in bucket:
+                            bucket[cid] = {"count": 0, "name": name}
+                        bucket[cid]["count"] += 1
         except Exception:
             pass
+
+    for ckey, cid_map in dest_candidates.items():
+        if ckey in by_canon:
+            continue
+        # Deterministic senior-club selection: most frequent numeric ID, then lowest Transfermarkt ID
+        best_cid, best_meta = min(
+            cid_map.items(),
+            key=lambda kv: (-kv[1]["count"], kv[0]),
+        )
+        by_canon[ckey] = (best_cid, best_meta["name"])
 
     return by_canon
 
@@ -234,8 +273,10 @@ def main():
         name = item["name"]
         ckey = canonicalize_club_key(name)
         cid = item.get("club_id")
-        if not is_numeric_entity_id(cid) and ckey in local_club_ids:
+        is_auth_senior = False
+        if ckey in local_club_ids:
             cid = local_club_ids[ckey][0]
+            is_auth_senior = True
         val = int(item.get("market_value") or 0)
         if is_numeric_entity_id(cid) and cid in market_val_by_cid:
             val = max(val, int(market_val_by_cid[cid]))
@@ -246,6 +287,7 @@ def main():
             "name": name,
             "market_value": val,
             "aliases": item.get("aliases") or [],
+            "authoritative_senior_id": is_auth_senior,
         })
 
     # Ensure curated benchmarks are present
@@ -257,6 +299,7 @@ def main():
             "name": c_name,
             "market_value": int(bench_val),
             "aliases": [],
+            "authoritative_senior_id": cid is not None,
         })
 
     # Ensure all clubs referenced in local Transfermarkt CSVs are present
@@ -266,6 +309,7 @@ def main():
             "name": cname,
             "market_value": int(market_val_by_cid.get(cid, market_val_by_canon.get(ckey, 0))),
             "aliases": [],
+            "authoritative_senior_id": True,
         })
 
     # Merge all club aliases & spelling variants into one canonical record per club_id

@@ -704,7 +704,7 @@
 
 
     <script id="daily-game-data">
-        const DAILY_DESTINATION_GAME = {"player_name": "George Ilenikhena", "nationality": "Nigeria", "position": "Attack", "transfers": [{"transfer_date": "2026-02-02 00:00:00", "from_club_name": "AS Monaco", "to_club_name": "Al-Ittihad", "transfer_fee": 33000000.0, "market_value_in_eur": 12000000.0, "transfer_type": ""}, {"transfer_date": "2024-07-25 00:00:00", "from_club_name": "Royal Antwerp", "to_club_name": "AS Monaco", "transfer_fee": 18750000.0, "market_value_in_eur": 10000000.0, "transfer_type": ""}]};
+        const DAILY_DESTINATION_GAME = {"player_name": "George Ilenikhena", "nationality": "Nigeria", "position": "Attack", "transfers": [{"transfer_date": "2026-02-02 00:00:00", "from_club_name": "AS Monaco", "from_club_id": 162, "to_club_name": "Al-Ittihad", "to_club_id": 8023, "transfer_fee": 33000000.0, "market_value_in_eur": 12000000.0, "transfer_type": ""}, {"transfer_date": "2024-07-25 00:00:00", "from_club_name": "Royal Antwerp", "from_club_id": 1096, "to_club_name": "AS Monaco", "to_club_id": 162, "transfer_fee": 18750000.0, "market_value_in_eur": 10000000.0, "transfer_type": ""}]};
         const GAME_NOTE = "Transfer data updated to June 2026. Includes official senior transfers, free transfers, and loans.";
         const PUZZLE_NUMBER    = 140;
         const PUZZLE_ID        = 140;
@@ -726,15 +726,22 @@
         : { player_name: "Cristiano Ronaldo", nationality: "Portugal", position: "Attack", transfers: [] };
     const rawClubs      = typeof ALL_CLUBS !== 'undefined' ? ALL_CLUBS : [];
     const allClubs      = rawClubs.map(c => (typeof c === 'object' && c ? c : { name: c, aliases: [] }));
-    // Ensure all clubs from the active puzzle are guaranteed to be in allClubs
+    // Ensure all clubs from the active puzzle are guaranteed to be in allClubs (deduplicated by club_id / isClubMatch)
     if (activeGameData && Array.isArray(activeGameData.transfers)) {
+        const ensurePuzzleClub = (clubName, clubId) => {
+            if (!clubName) return;
+            const targetObj = clubId != null ? { name: clubName, club_id: clubId } : clubName;
+            const exists = allClubs.some(c =>
+                (clubId != null && c.club_id != null && String(c.club_id) === String(clubId))
+                || (typeof FootyUI !== 'undefined' && FootyUI.isClubMatch ? FootyUI.isClubMatch(c, targetObj) : c.name === clubName)
+            );
+            if (!exists) {
+                allClubs.push(clubId != null ? { name: clubName, club_id: clubId, aliases: [] } : { name: clubName, aliases: [] });
+            }
+        };
         activeGameData.transfers.forEach(tr => {
-            if (tr.from_club_name && !allClubs.some(c => c.name === tr.from_club_name)) {
-                allClubs.push({ name: tr.from_club_name, aliases: [] });
-            }
-            if (tr.to_club_name && !allClubs.some(c => c.name === tr.to_club_name)) {
-                allClubs.push({ name: tr.to_club_name, aliases: [] });
-            }
+            ensurePuzzleClub(tr.from_club_name, tr.from_club_id);
+            ensurePuzzleClub(tr.to_club_name, tr.to_club_id);
         });
     }
     const puzzleNum     = typeof PUZZLE_NUMBER !== 'undefined' ? PUZZLE_NUMBER : 0;
@@ -1168,9 +1175,13 @@
             return;
         }
 
-        const targetClub = activeGameData.transfers[activeStep].from_club_name;
+        const activeTransfer = activeGameData.transfers[activeStep];
+        const targetClub = activeTransfer.from_club_name;
+        const targetClubObj = activeTransfer.from_club_id != null
+            ? { name: targetClub, club_id: activeTransfer.from_club_id }
+            : targetClub;
         const isMatch = FootyUI.isClubMatch
-            ? FootyUI.isClubMatch(guessedName, targetClub)
+            ? FootyUI.isClubMatch(matched, targetClubObj)
             : (FootyUI.normalizeStr(guessedName) === FootyUI.normalizeStr(targetClub));
 
         if (isMatch) {

@@ -18,11 +18,15 @@ from scripts.verify_daily_puzzles import (
     GAME_CSV_SCHEMAS,
     load_master_entities,
     normalize_str,
+    footy_normalize_club_str,
+    footy_canonical_club,
+    footy_is_club_match,
     calculate_puzzle_num,
     parse_offsets_arg,
     call_ai_api,
     apply_approved_review_to_csv,
     sync_approved_reviews,
+    main as verifier_main,
 )
 
 
@@ -554,6 +558,221 @@ class TestPuzzleVerifier(unittest.TestCase):
             v.audit_anyone_but(gday)
         errors = [i for i in v.issues if i["severity"] == "ERROR"]
         self.assertEqual(len(errors), 0, f"Expected 0 Tier 1 errors across {cycle_days} Anyone But puzzles, found: {errors[:10]}")
+
+    def test_top_scorers_auditor_catches_duplicate_names_and_ids(self):
+        dup_board = {
+            "name": "Test League 2024/25",
+            "scorers": [
+                {"player_name": "Lionel Messi", "player_id": 28003, "club_name": "Barcelona", "goals": 30, "appearances": 35, "nationality": "Argentina"},
+                {"player_name": "Lionel  Messi", "player_id": 999999, "club_name": "Barcelona", "goals": 25, "appearances": 34, "nationality": "Argentina"},
+                {"player_name": "Neymar", "player_id": 28003, "club_name": "Barcelona", "goals": 20, "appearances": 30, "nationality": "Brazil"},
+            ] + [
+                {"player_name": f"Player {i}", "player_id": 1000 + i, "club_name": "Barcelona", "goals": 10, "appearances": 25, "nationality": "Spain"}
+                for i in range(7)
+            ],
+        }
+        with patch("scripts.verify_daily_puzzles.load_top_scorers", return_value=(dup_board, {})):
+            v = PuzzleVerifier(fix_mode=False, dry_run=True)
+            v.audit_top_scorers(999)
+            err_msgs = [i["message"] for i in v.issues if i["severity"] == "ERROR"]
+            self.assertTrue(any("Duplicate scorer player_name" in m for m in err_msgs), err_msgs)
+            self.assertTrue(any("Duplicate scorer player_id '28003'" in m for m in err_msgs), err_msgs)
+
+        # Duplicate-name regression check (two distinct player_ids sharing 'Wanderson')
+        wanderson_board = {
+            "name": "Krasnodar (2012–2026)",
+            "scorers": [
+                {"player_name": "Wanderson", "player_id": 111001, "club_name": "Krasnodar", "goals": 50, "appearances": 120, "nationality": "Brazil"},
+                {"player_name": "Wanderson", "player_id": 111002, "club_name": "Krasnodar", "goals": 35, "appearances": 110, "nationality": "Brazil"},
+            ] + [
+                {"player_name": f"Krasnodar Player {i}", "player_id": 112000 + i, "club_name": "Krasnodar", "goals": 25 - i, "appearances": 80, "nationality": "Russia"}
+                for i in range(8)
+            ],
+        }
+        with patch("scripts.verify_daily_puzzles.load_top_scorers", return_value=(wanderson_board, {})):
+            v_wanderson = PuzzleVerifier(fix_mode=False, dry_run=True)
+            v_wanderson.audit_top_scorers(236)
+            wanderson_errs = [i["message"] for i in v_wanderson.issues if i["severity"] == "ERROR"]
+            self.assertTrue(any("Duplicate scorer player_name" in m and "Wanderson" in m for m in wanderson_errs), wanderson_errs)
+            self.assertFalse(any("Duplicate scorer player_id" in m for m in wanderson_errs), wanderson_errs)
+
+        # Real dataset check: Puzzle #236 (rebuilt in PR #100) has 10 unique player_ids and 0 errors
+        v_real = PuzzleVerifier(fix_mode=False, dry_run=True)
+        v_real.audit_top_scorers(236)
+        real_errs = [i["message"] for i in v_real.issues if i["severity"] == "ERROR"]
+        self.assertEqual(real_errs, [], f"Expected 0 errors on rebuilt Top Scorers #236, got: {real_errs}")
+
+    def test_top_scorers_auditor_validates_goals_and_appearances(self):
+        bad_stats_board = {
+            "name": "Test Stats Board",
+            "scorers": [
+                {"player_name": "Lionel Messi", "club_name": "Barcelona", "goals": -2, "appearances": 30, "nationality": "Argentina"},
+                {"player_name": "Neymar", "club_name": "Barcelona", "goals": 15, "appearances": -1, "nationality": "Brazil"},
+                {"player_name": "Luis Suárez", "club_name": "Barcelona", "goals": 10, "appearances": 0, "nationality": "Uruguay"},
+                {"player_name": "Xavi", "club_name": "Barcelona", "goals": 45, "appearances": 10, "nationality": "Spain"},
+                {"player_name": "Andrés Iniesta", "club_name": "Barcelona", "goals": 15, "appearances": 12, "nationality": "Spain"},
+            ] + [
+                {"player_name": f"Player {i}", "club_name": "Barcelona", "goals": 10, "appearances": 25, "nationality": "Spain"}
+                for i in range(5)
+            ],
+        }
+        with patch("scripts.verify_daily_puzzles.load_top_scorers", return_value=(bad_stats_board, {})):
+            v = PuzzleVerifier(fix_mode=False, dry_run=True)
+            v.audit_top_scorers(999)
+            err_msgs = [i["message"] for i in v.issues if i["severity"] == "ERROR"]
+            warn_msgs = [i["message"] for i in v.issues if i["severity"] == "WARNING"]
+            self.assertTrue(any("Negative goals (-2)" in m for m in err_msgs), err_msgs)
+            self.assertTrue(any("Negative appearances (-1)" in m for m in err_msgs), err_msgs)
+            self.assertTrue(any("10 goals with 0 appearances" in m for m in err_msgs), err_msgs)
+            self.assertTrue(any("goals (45) > appearances (10)" in m for m in err_msgs), err_msgs)
+            self.assertTrue(any("goals (15) > appearances (12)" in m for m in warn_msgs), warn_msgs)
+
+    def test_transfer_destination_footy_ui_club_match_parity(self):
+        # Helper parity checks against FootyUI.canonicalClub / FootyUI.isClubMatch
+        self.assertEqual(footy_canonical_club("Man City"), "manchester city")
+        self.assertEqual(footy_canonical_club("PSG"), "paris saint germain")
+        self.assertEqual(footy_canonical_club("Athletic Bilbao"), "athletic bilbao")
+        self.assertEqual(footy_canonical_club("Athletic Club"), "athletic bilbao")
+        self.assertTrue(footy_is_club_match("Manchester City", "Man City"))
+        self.assertTrue(footy_is_club_match("Athletic Club", "Athletic Bilbao"))
+        self.assertTrue(footy_is_club_match("Athletic Club", "Athletic"))
+        self.assertFalse(footy_is_club_match("Athletic Club", "Unknown Ghost FC"))
+
+        # Canonical primary catalog names pass; drifted aliases flag Non-canonical; unselectable names flag FootyUI.isClubMatch
+        mixed_td = {
+            "player_name": "Aymeric Laporte",
+            "nationality": "Spain",
+            "position": "Defender",
+            "transfers": [
+                {"from_club_name": "Manchester City", "to_club_name": "Paris Saint-Germain", "transfer_date": "2024-07-01", "transfer_fee": 20000000},
+                {"from_club_name": "Unknown Ghost FC", "to_club_name": "Man City", "transfer_date": "2018-01-30", "transfer_fee": 65000000},
+            ],
+        }
+        with patch("scripts.verify_daily_puzzles.load_transfer_destination", return_value=(mixed_td, {})):
+            v = PuzzleVerifier(fix_mode=False, dry_run=True)
+            v.audit_transfer_destination(999)
+            err_msgs = [i["message"] for i in v.issues if i["severity"] == "ERROR"]
+            self.assertTrue(any("from_club_name 'Unknown Ghost FC'" in m and "FootyUI.isClubMatch" in m for m in err_msgs), err_msgs)
+            self.assertTrue(any("Non-canonical to_club_name 'Man City'" in m for m in err_msgs), err_msgs)
+            self.assertFalse(any("from_club_name 'Manchester City'" in m for m in err_msgs), err_msgs)
+            self.assertFalse(any("to_club_name 'Paris Saint-Germain'" in m for m in err_msgs), err_msgs)
+
+        # Real dataset regression check: Transfer Destination Puzzle #87 (canonicalized to 'Athletic Club') passes cleanly
+        v_real = PuzzleVerifier(fix_mode=False, dry_run=True)
+        v_real.audit_transfer_destination(87)
+        real_errs = [i["message"] for i in v_real.issues if i["severity"] == "ERROR"]
+        self.assertEqual(real_errs, [], real_errs)
+
+    def test_audit_master_entities_detects_catalog_corruption(self):
+        corrupt_clubs = [
+            {"club_id": 418, "name": "Real Madrid", "aliases": []},
+            {"club_id": 418, "name": "Real Madrid Duplicate", "aliases": []},
+            {"club_id": "custom:club:real-madrid", "name": "Real Madrid", "aliases": []},
+            {"club_id": "custom:club:bad-uni", "name": "La Granja\u200e", "aliases": []},
+            {"club_id": "", "name": "Broken ID FC", "aliases": []},
+        ]
+        corrupt_players = [
+            {"player_id": 19726, "Name": "Nemanja Vidic\u200e", "Nationality": "Serbia", "Position": "Defender"},
+            {"player_id": 68290, "Name": "Neymar", "Nationality": "Brazil", "Position": "Midfield"},
+            {"player_id": 68290, "Name": "Neymar Dup", "Nationality": "Brazil", "Position": "Attack"},
+            {"player_id": "custom:player:neymar-brazil-attack", "Name": "Neymar", "Nationality": "Brazil", "Position": "Attack"},
+            {"player_id": None, "Name": "No ID Player", "Nationality": "Spain", "Position": "Midfield"},
+            {"player_id": "custom:player:ghost-1", "Name": "Ghost Player", "Nationality": "France", "Position": "Attack"},
+            {"player_id": "custom:player:ghost-2", "Name": "Ghost Player", "Nationality": "France", "Position": "Defender"},
+        ]
+        with patch(
+            "scripts.verify_daily_puzzles.load_master_entities",
+            return_value=(corrupt_clubs, corrupt_players, set(), set()),
+        ):
+            v = PuzzleVerifier(fix_mode=False, dry_run=True)
+            count = v.audit_master_entities()
+            self.assertGreaterEqual(count, 8)
+            err_msgs = [i["message"] for i in v.issues if i["severity"] == "ERROR"]
+            self.assertTrue(any("invisible Unicode" in m and "Nemanja Vidic" in m for m in err_msgs), err_msgs)
+            self.assertTrue(any("invisible Unicode" in m and "La Granja" in m for m in err_msgs), err_msgs)
+            self.assertTrue(any("duplicate canonical player_id=68290" in m for m in err_msgs), err_msgs)
+            self.assertTrue(any("duplicate canonical club_id=418" in m for m in err_msgs), err_msgs)
+            self.assertTrue(any("broken or missing canonical player_id=None" in m for m in err_msgs), err_msgs)
+            self.assertTrue(any("broken or missing canonical club_id=''" in m for m in err_msgs), err_msgs)
+            self.assertTrue(any("custom player_id 'custom:player:neymar-brazil-attack' collides" in m and "conflicting position" in m for m in err_msgs), err_msgs)
+            self.assertTrue(any("custom club_id 'custom:club:real-madrid' collides" in m for m in err_msgs), err_msgs)
+            self.assertTrue(any("Ghost Player" in m and "conflicting positions" in m for m in err_msgs), err_msgs)
+
+    def test_this_and_that_missing_appearances_emits_warning_and_strict_error(self):
+        fake_engine = MagicMock()
+        fake_engine.club_to_entities = {"Arsenal": {1, 2, 3}}
+        fake_engine.pid_leagues = {}
+        fake_engine.honours = []
+
+        tat_puzzle = {
+            "category": "club_league",
+            "statement_a": "Played for Arsenal",
+            "statement_b": "Played in the Premier League",
+            "answer_names": ["Thierry Henry", "Dennis Bergkamp", "Patrick Vieira", "Bukayo Saka"],
+        }
+
+        with patch("scripts.verify_daily_puzzles.load_this_and_that", return_value=(tat_puzzle, {})):
+            # Default mode: WARNING + recorded in skipped_league_checks
+            v_warn = PuzzleVerifier(fix_mode=False, dry_run=True, strict_league_data=False)
+            v_warn._tat_engine = fake_engine
+            v_warn.audit_this_and_that(42)
+            self.assertEqual(len(v_warn.skipped_league_checks), 1)
+            warns = [i for i in v_warn.issues if i["severity"] == "WARNING" and "appearances.csv missing" in i["message"]]
+            self.assertEqual(len(warns), 1, v_warn.issues)
+
+            # Strict mode: ERROR
+            v_strict = PuzzleVerifier(fix_mode=False, dry_run=True, strict_league_data=True)
+            v_strict._tat_engine = fake_engine
+            v_strict.audit_this_and_that(42)
+            self.assertEqual(len(v_strict.skipped_league_checks), 1)
+            errs = [i for i in v_strict.issues if i["severity"] == "ERROR" and "appearances.csv missing" in i["message"]]
+            self.assertEqual(len(errs), 1, v_strict.issues)
+
+    def test_cli_all_days_and_dry_run_no_write(self):
+        tmpdir = tempfile.mkdtemp(prefix="test_verifier_dry_run_")
+        self.addCleanup(lambda: shutil.rmtree(tmpdir, ignore_errors=True))
+        fake_games_path = os.path.join(tmpdir, "games.json")
+        with open(fake_games_path, "w", encoding="utf-8") as f:
+            json.dump(
+                [
+                    {"id": "top_transfers", "name": "Top Transfers", "cycleDays": 3, "launchDate": "2026-07-27"},
+                    {"id": "top_scorers", "name": "Top Scorers", "cycleDays": 2, "launchDate": "2026-07-27"},
+                ],
+                f,
+            )
+
+        audited_calls = []
+
+        def fake_run_audit(self_v, gid, pnum):
+            audited_calls.append((gid, pnum))
+            return "Q", "S", {"type": "standard"}
+
+        orig_cwd = os.getcwd()
+        os.chdir(tmpdir)
+        self.addCleanup(lambda: os.chdir(orig_cwd))
+
+        with patch("scripts.verify_daily_puzzles.GAMES_JSON", fake_games_path), \
+             patch("scripts.verify_daily_puzzles.verify_nationality_taxonomy", return_value=[]), \
+             patch.object(PuzzleVerifier, "audit_master_entities", return_value=0) as mock_master, \
+             patch.object(PuzzleVerifier, "run_deterministic_audit", autospec=True, side_effect=fake_run_audit), \
+             patch("sys.argv", ["verify_daily_puzzles.py", "--all-days", "--no-ai-guard", "--no-fix", "--no-report-sheet", "--dry-run"]):
+            verifier_main()
+
+        self.assertEqual(mock_master.call_count, 1)
+        self.assertEqual(
+            audited_calls,
+            [
+                ("top_transfers", 1),
+                ("top_transfers", 2),
+                ("top_transfers", 3),
+                ("top_scorers", 1),
+                ("top_scorers", 2),
+            ],
+        )
+        self.assertFalse(
+            os.path.exists(os.path.join(tmpdir, "reports")),
+            "--dry-run must never create reports/ or write audit_<date>.json",
+        )
 
 
 if __name__ == "__main__":

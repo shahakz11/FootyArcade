@@ -41,8 +41,10 @@ from scripts.alias_utils import (
     clean_career_transfers,
     canonicalize_club_key,
     canonicalize_country,
+    is_numeric_entity_id,
     make_custom_club_id,
     make_custom_player_id,
+    normalize_entity_id,
 )
 from scripts.name_normalization import (
     normalize_player_name,
@@ -2074,10 +2076,22 @@ def load_transfer_destination(puzzle_num):
 
     cleaned_transfers = clean_career_transfers(day_rows, alias_map)
     for tr in cleaned_transfers:
+        from_name, from_cid = _resolve_catalog_club(tr.get("from_club_name", ""))
+        to_name, to_cid = _resolve_catalog_club(tr.get("to_club_name", ""))
+        if not is_numeric_entity_id(from_cid):
+            raw_from_cid = normalize_entity_id(tr.get("from_club_id"))
+            if is_numeric_entity_id(raw_from_cid):
+                from_cid = raw_from_cid
+        if not is_numeric_entity_id(to_cid):
+            raw_to_cid = normalize_entity_id(tr.get("to_club_id"))
+            if is_numeric_entity_id(raw_to_cid):
+                to_cid = raw_to_cid
         game_data["transfers"].append({
             "transfer_date":       tr.get("transfer_date_str", tr.get("transfer_date", "")),
-            "from_club_name":      tr.get("from_club_name", ""),
-            "to_club_name":        tr.get("to_club_name", ""),
+            "from_club_name":      from_name,
+            "from_club_id":        from_cid,
+            "to_club_name":        to_name,
+            "to_club_id":          to_cid,
             "transfer_fee":        float(tr.get("transfer_fee", 0.0) or 0.0),
             "market_value_in_eur": float(tr.get("market_value_in_eur", 0.0) or 0.0),
             "transfer_type":       tr.get("transfer_type", ""),

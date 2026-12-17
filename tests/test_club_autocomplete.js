@@ -120,6 +120,9 @@ assert.strictEqual(FootyUI.isClubMatch("Fiorentina", "ACF Fiorentina"), true, "i
 assert.strictEqual(FootyUI.isClubMatch("ACF Fiorentina", "Fiorentina"), true, "isClubMatch should recognize ACF Fiorentina as Fiorentina");
 assert.strictEqual(FootyUI.isClubMatch({ name: "ACF Fiorentina" }, "Fiorentina"), true, "isClubMatch should match Fiorentina club object");
 assert.strictEqual(FootyUI.isClubMatch({ name: "Fiorentina" }, "ACF Fiorentina"), true, "isClubMatch should match ACF Fiorentina against Fiorentina object");
+assert.strictEqual(FootyUI.isClubMatch({ club_id: 621, name: "Athletic Club", aliases: ["Athletic Bilbao", "Athletic"] }, { club_id: 621, name: "Athletic Club" }), true, "isClubMatch should match Athletic Club by club_id");
+assert.strictEqual(FootyUI.isClubMatch("Athletic Club", "Athletic"), true, "isClubMatch should recognize Athletic as Athletic Club");
+assert.strictEqual(FootyUI.isClubMatch({ club_id: 5, name: "Milan", aliases: ["AC Milan"] }, "AC Milan"), true, "isClubMatch should recognize AC Milan as Milan");
 
 console.log("✓ isClubMatch successfully handles canonical names, aliases, and objects.");
 

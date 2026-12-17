@@ -82,11 +82,14 @@ global.localStorage = {
     setItem: (k, v) => { global.localStorage._data[k] = String(v); },
     removeItem: (k) => { delete global.localStorage._data[k]; }
 };
-global.navigator = {
-    clipboard: {
-        writeText: () => Promise.resolve()
-    }
-};
+if (typeof global.navigator === 'undefined') {
+    global.navigator = {
+        userAgent: 'node-test',
+        clipboard: {
+            writeText: () => Promise.resolve()
+        }
+    };
+}
 
 const footyUiCode = fs.readFileSync(path.join(__dirname, '..', 'games', 'footy-ui.js'), 'utf8');
 eval(footyUiCode);

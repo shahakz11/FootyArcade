@@ -90,7 +90,7 @@ class TestCanonicalEntityIds(unittest.TestCase):
     def test_club_connect_canonicalization_and_ids(self):
         for day, expected_name, expected_id in [
             (32, "Ipswich Town", 677),
-            (61, "Brighton", 39336),
+            (61, "Brighton", 1237),
             (81, "Nottingham Forest", 703),
             (168, "Ipswich Town", 677),
         ]:
@@ -219,7 +219,15 @@ assert.strictEqual(
     'Distinct club_id values must NOT match'
 );
 assert.strictEqual(
-    FootyUI.isClubMatch({ club_id: 39336, name: 'Brighton', aliases: ['Brighton & Hove Albion'] }, 'Brighton and Hove Albion'),
+    FootyUI.isClubMatch({ club_id: 1237, name: 'Brighton', aliases: ['Brighton & Hove Albion'] }, 'Brighton and Hove Albion'),
+    true
+);
+assert.strictEqual(
+    FootyUI.isClubMatch({ club_id: 621, name: 'Athletic Club', aliases: ['Athletic Bilbao', 'Athletic'] }, 'Athletic'),
+    true
+);
+assert.strictEqual(
+    FootyUI.isClubMatch('Athletic Club', 'Athletic'),
     true
 );
 
@@ -231,7 +239,9 @@ function loadClubShard(prefix) {
 const clubCases = [
     { prefix: 'no', query: 'Nottingham Forest', answer: { club_id: 703, name: 'Nottingham Forest' } },
     { prefix: 'ip', query: 'Ipswich Town', answer: { club_id: 677, name: 'Ipswich Town' } },
-    { prefix: 'br', query: 'Brighton', answer: { club_id: 39336, name: 'Brighton' } },
+    { prefix: 'br', query: 'Brighton', answer: { club_id: 1237, name: 'Brighton' } },
+    { prefix: 'sp', query: 'Sporting CP', answer: { club_id: 336, name: 'Sporting CP' } },
+    { prefix: 'at', query: 'Athletic Club', answer: { club_id: 621, name: 'Athletic Club' } },
 ];
 for (const tc of clubCases) {
     const items = loadClubShard(tc.prefix);
@@ -313,6 +323,150 @@ console.log('NODE_CANONICAL_ENTITY_IDS_PASS');
         self.assertIn(375885, by_id)
         self.assertEqual(by_id[19726]["Name"], "Nemanja Vidic")
         self.assertNotIn("\u200e", by_id[19726]["Name"])
+
+    def test_zero_club_id_conflicts_and_zero_drifted_csv_names(self):
+        import csv
+        from scripts.alias_utils import normalize_entity_id
+
+        primary_names = {c["name"] for c in self.all_clubs}
+        by_canon = {
+            canonicalize_club_key(c["name"]): c
+            for c in self.all_clubs
+            if canonicalize_club_key(c["name"])
+        }
+
+        # Verify Sporting CP (336) and Brighton (1237) carry senior IDs
+        self.assertEqual(by_canon[canonicalize_club_key("Brighton")]["club_id"], 1237)
+        self.assertEqual(by_canon[canonicalize_club_key("Sporting CP")]["club_id"], 336)
+
+        # Verify 0 numeric club_id conflicts & 0 drifted names in daily_destination_games.csv
+        with open(os.path.join(ROOT_DIR, "daily_destination_games.csv"), "r", encoding="utf-8") as f:
+            dest_rows = list(csv.DictReader(f))
+        self.assertGreaterEqual(len(dest_rows), 1000)
+        for r in dest_rows:
+            for nc, ic in (("from_club_name", "from_club_id"), ("to_club_name", "to_club_id")):
+                nm = (r.get(nc) or "").strip()
+                if not nm:
+                    continue
+                self.assertIn(nm, primary_names, f"Drifted club name in daily_destination_games.csv: {nm}")
+                cid = normalize_entity_id(r.get(ic))
+                cat = by_canon.get(canonicalize_club_key(nm))
+                if cat and is_numeric_entity_id(cid) and is_numeric_entity_id(cat.get("club_id")):
+                    self.assertEqual(
+                        cid,
+                        cat["club_id"],
+                        f"Numeric club_id conflict for {nm}: CSV={cid} vs catalog={cat['club_id']}",
+                    )
+
+        # Verify 0 drifted club names in daily_transfer_games.csv & daily_passport_fc_games.csv
+        for fname, cols in (
+            ("daily_transfer_games.csv", ("from_club_name", "to_club_name", "selected_club")),
+            ("daily_passport_fc_games.csv", ("club",)),
+        ):
+            with open(os.path.join(ROOT_DIR, fname), "r", encoding="utf-8") as f:
+                for r in csv.DictReader(f):
+                    for col in cols:
+                        nm = (r.get(col) or "").strip()
+                        if nm:
+                            self.assertIn(nm, primary_names, f"Drifted club name in {fname} ({col}): {nm}")
+
+    def test_transfer_destination_footy_ui_is_club_match_zero_false_rejections(self):
+        node_script = r"""
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const root = process.argv[1];
+const footyUiCode = fs.readFileSync(path.join(root, 'games', 'footy-ui.js'), 'utf8');
+const sandbox = {
+    console,
+    window: {},
+    document: {
+        readyState: 'loading',
+        head: { appendChild() {} },
+        body: { appendChild() {} },
+        getElementById: () => null,
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        createElement: () => ({ classList: { add() {}, remove() {} }, setAttribute() {}, appendChild() {}, querySelector: () => null, style: {} }),
+        documentElement: { lang: 'en' },
+        addEventListener: () => {}
+    },
+    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    navigator: { userAgent: '' },
+    location: { pathname: '/games/transfer_destination.html', search: '', href: 'https://playmaker.best/games/transfer_destination.html' },
+    addEventListener: () => {},
+    setTimeout,
+    clearTimeout,
+};
+sandbox.window = sandbox;
+vm.createContext(sandbox);
+vm.runInContext(footyUiCode, sandbox);
+const FootyUI = sandbox.FootyUI;
+
+const allClubs = JSON.parse(fs.readFileSync(path.join(root, 'all_clubs.json'), 'utf8'));
+const byName = new Map(allClubs.map(c => [c.name, c]));
+
+const csvText = fs.readFileSync(path.join(root, 'daily_destination_games.csv'), 'utf8');
+const lines = csvText.trim().split(/\r?\n/);
+const headers = lines[0].split(',');
+const idxFromName = headers.indexOf('from_club_name');
+const idxFromId = headers.indexOf('from_club_id');
+const idxToName = headers.indexOf('to_club_name');
+const idxToId = headers.indexOf('to_club_id');
+const idxDay = headers.indexOf('game_day');
+
+// Simple CSV line parser handling quoted fields
+function parseCsvLine(line) {
+    const out = [];
+    let cur = '';
+    let inQ = false;
+    for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (ch === '"') {
+            if (inQ && line[i + 1] === '"') { cur += '"'; i++; }
+            else inQ = !inQ;
+        } else if (ch === ',' && !inQ) {
+            out.push(cur); cur = '';
+        } else {
+            cur += ch;
+        }
+    }
+    out.push(cur);
+    return out;
+}
+
+let checked = 0;
+for (let i = 1; i < lines.length; i++) {
+    const cols = parseCsvLine(lines[i]);
+    for (const [ni, ii] of [[idxFromName, idxFromId], [idxToName, idxToId]]) {
+        const nm = (cols[ni] || '').trim();
+        if (!nm) continue;
+        const cat = byName.get(nm);
+        assert(cat, `Row ${i} (day ${cols[idxDay]}): '${nm}' missing from all_clubs.json primary names`);
+        const rawId = (cols[ii] || '').trim();
+        const numId = rawId && /^\d+(\.0+)?$/.test(rawId) ? parseInt(rawId, 10) : null;
+        const targetObj = numId != null ? { name: nm, club_id: numId } : { name: nm };
+        assert.strictEqual(
+            FootyUI.isClubMatch(cat, targetObj),
+            true,
+            `Row ${i} (day ${cols[idxDay]}): FootyUI.isClubMatch rejected catalog club ${JSON.stringify(cat)} for target ${JSON.stringify(targetObj)}`
+        );
+        checked++;
+    }
+}
+assert(checked >= 2000, `Expected >=2000 checked club endpoints, got ${checked}`);
+console.log(`DESTINATION_IS_CLUB_MATCH_PARITY_PASS (${checked} endpoints)`);
+"""
+        proc = subprocess.run(
+            ["node", "-e", node_script, ROOT_DIR],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, f"STDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}")
+        self.assertIn("DESTINATION_IS_CLUB_MATCH_PARITY_PASS", proc.stdout)
 
 
 if __name__ == "__main__":

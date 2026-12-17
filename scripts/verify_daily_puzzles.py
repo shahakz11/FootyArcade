@@ -76,8 +76,100 @@ from scripts.nationality_utils import (
     get_canonical_nationalities,
     get_nation_from_demonym,
 )
-from scripts.alias_utils import normalize_search_text
+from scripts.alias_utils import (
+    CLUB_CANONICAL_ALIASES,
+    canonicalize_club_key,
+    canonicalize_country,
+    is_numeric_entity_id,
+    normalize_search_text,
+)
 from scripts.name_normalization import normalize_player_name, dedupe_canonical_names
+
+INVISIBLE_UNICODE_RE = re.compile(r'[\u200b-\u200f\u202a-\u202e\ufeff]')
+_FOOTY_CLUB_PREFIX_RE = re.compile(
+    r'^(1\s+fc|1\s+fsv|fc|cf|ac|as|ss|sv|sc|sd|cd|ud|rc|rcd|fk|sk|bk|if|ifk|ogc|us|afc|ca|vfb|vfl|tsg|bsc|fsv)\s+'
+)
+_FOOTY_CLUB_SUFFIX_RE = re.compile(
+    r'\s+(fc|cf|sc|bk|sv|ac|sd|ud|rc|united|city|hotspur|wanderers|albion|b|ii)$'
+)
+_FOOTY_TRAILING_ALL_RE = re.compile(r'(?:\s*\(\s*all\s*\)|\s+all)$', re.IGNORECASE)
+
+
+def footy_normalize_club_str(s):
+    """Mirrors FootyUI.normalizeStr in games/footy-ui.js:L73-L129."""
+    if not s:
+        return ""
+    raw = str(s).replace("&", " and ")
+    norm = normalize_search_text(raw)
+    if norm.endswith("all") or norm.endswith(")"):
+        norm = _FOOTY_TRAILING_ALL_RE.sub("", norm).strip()
+    return norm
+
+
+def footy_canonical_club(s):
+    """Mirrors FootyUI.canonicalClub in games/footy-ui.js:L267-L277."""
+    norm = footy_normalize_club_str(s)
+    if not norm:
+        return ""
+    if norm in CLUB_CANONICAL_ALIASES:
+        return CLUB_CANONICAL_ALIASES[norm]
+    stripped = _FOOTY_CLUB_PREFIX_RE.sub("", norm)
+    stripped = _FOOTY_CLUB_SUFFIX_RE.sub("", stripped).strip()
+    if stripped in CLUB_CANONICAL_ALIASES:
+        return CLUB_CANONICAL_ALIASES[stripped]
+    return stripped or norm
+
+
+def _extract_club_id(obj):
+    if not isinstance(obj, dict):
+        return None
+    raw = obj.get("club_id") if "club_id" in obj else obj.get("id")
+    if raw is None or raw == "":
+        return None
+    return str(raw)
+
+
+def footy_is_club_match(guess, target):
+    """Mirrors FootyUI.isClubMatch in games/footy-ui.js:L293-L333."""
+    if not guess or not target:
+        return False
+
+    id_g = _extract_club_id(guess)
+    id_t = _extract_club_id(target)
+    if id_g is not None and id_t is not None:
+        if id_g == id_t:
+            return True
+        if id_g.isdigit() and id_t.isdigit():
+            return False
+
+    str_g = (guess.get("name") or guess.get("Name") or "") if isinstance(guess, dict) else str(guess)
+    str_t = (target.get("name") or target.get("Name") or "") if isinstance(target, dict) else str(target)
+    if not str_g or not str_t:
+        return False
+
+    norm_g = footy_normalize_club_str(str_g)
+    norm_t = footy_normalize_club_str(str_t)
+    if norm_g and norm_t and norm_g == norm_t:
+        return True
+
+    canon_g = footy_canonical_club(norm_g)
+    canon_t = footy_canonical_club(norm_t)
+    if canon_g and canon_t and canon_g == canon_t:
+        return True
+
+    aliases_g = (guess.get("aliases") or guess.get("Aliases") or []) if isinstance(guess, dict) else []
+    aliases_t = (target.get("aliases") or target.get("Aliases") or []) if isinstance(target, dict) else []
+    if isinstance(aliases_g, list):
+        for alias in aliases_g:
+            norm_a = footy_normalize_club_str(alias)
+            if norm_a and (norm_a == norm_t or footy_canonical_club(norm_a) == canon_t):
+                return True
+    if isinstance(aliases_t, list):
+        for alias in aliases_t:
+            norm_a = footy_normalize_club_str(alias)
+            if norm_a and (norm_a == norm_g or footy_canonical_club(norm_a) == canon_g):
+                return True
+    return False
 
 FEEDBACK_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbxEG3jA0QduSlh3ZmMR-98lTK1i4AbO-FgmFpymlJTof_8DZpZdmODSto0Q4NTyX7_7OA/exec'
 DEFAULT_LAUNCH_DATE = datetime(2026, 7, 27)
@@ -102,6 +194,7 @@ def normalize_str(s):
     s = s.replace('ø', 'o').replace('Ø', 'O').replace('ł', 'l').replace('Ł', 'L')
     s = s.replace('đ', 'd').replace('Đ', 'D').replace('æ', 'ae').replace('Æ', 'Ae')
     s = s.replace('œ', 'oe').replace('Œ', 'Oe').replace('ß', 'ss')
+    s = s.replace('ı', 'i').replace('İ', 'I')
     norm = ''.join(c for c in unicodedata.normalize('NFD', s) if unicodedata.category(c) != 'Mn')
     return norm.strip().lower()
 
@@ -150,6 +243,79 @@ def load_master_entities():
             player_set.add(normalize_str(p))
 
     return all_clubs, all_players, club_set, player_set
+
+
+def _build_primary_club_catalog_index(all_clubs):
+    """Builds primary-name lookup tables from all_clubs.json for strict canonical & club_id verification."""
+    from scripts.alias_utils import canonicalize_club_key, is_numeric_entity_id, normalize_entity_id
+
+    primary_by_name = {}
+    primary_by_canon = {}
+    for c in all_clubs:
+        if isinstance(c, dict) and c.get("name"):
+            name = c["name"].strip()
+            cid = normalize_entity_id(c.get("club_id") if c.get("club_id") is not None else c.get("id"))
+            entry = {
+                "name": name,
+                "club_id": cid,
+                "aliases": list(c.get("aliases") or []),
+            }
+            primary_by_name[name] = entry
+            ckey = canonicalize_club_key(name)
+            if ckey and ckey not in primary_by_canon:
+                primary_by_canon[ckey] = entry
+        elif isinstance(c, str) and c.strip():
+            name = c.strip()
+            entry = {"name": name, "club_id": None, "aliases": []}
+            primary_by_name[name] = entry
+            ckey = canonicalize_club_key(name)
+            if ckey and ckey not in primary_by_canon:
+                primary_by_canon[ckey] = entry
+    return primary_by_name, primary_by_canon
+
+
+def _python_is_club_match(guess_obj, target_obj):
+    """Python parity mirror of FootyUI.isClubMatch (ID-first numeric check, then normalized/canonical/alias)."""
+    from scripts.alias_utils import canonicalize_club_key, is_numeric_entity_id, normalize_entity_id, normalize_search_text
+
+    if not guess_obj or not target_obj:
+        return False
+
+    id_g = normalize_entity_id(guess_obj.get("club_id")) if isinstance(guess_obj, dict) else None
+    id_t = normalize_entity_id(target_obj.get("club_id")) if isinstance(target_obj, dict) else None
+    if id_g is not None and id_t is not None:
+        if str(id_g) == str(id_t):
+            return True
+        if is_numeric_entity_id(id_g) and is_numeric_entity_id(id_t):
+            return False
+
+    str_g = guess_obj.get("name", "") if isinstance(guess_obj, dict) else str(guess_obj)
+    str_t = target_obj.get("name", "") if isinstance(target_obj, dict) else str(target_obj)
+    if not str_g or not str_t:
+        return False
+
+    norm_g = normalize_search_text(str_g)
+    norm_t = normalize_search_text(str_t)
+    if norm_g and norm_t and norm_g == norm_t:
+        return True
+
+    canon_g = canonicalize_club_key(norm_g)
+    canon_t = canonicalize_club_key(norm_t)
+    if canon_g and canon_t and canon_g == canon_t:
+        return True
+
+    aliases_g = (guess_obj.get("aliases") or []) if isinstance(guess_obj, dict) else []
+    aliases_t = (target_obj.get("aliases") or []) if isinstance(target_obj, dict) else []
+    for a in aliases_g:
+        na = normalize_search_text(a)
+        if na and (na == norm_t or canonicalize_club_key(na) == canon_t):
+            return True
+    for a in aliases_t:
+        na = normalize_search_text(a)
+        if na and (na == norm_g or canonicalize_club_key(na) == canon_g):
+            return True
+
+    return False
 
 
 def _load_cycle_days_map():
@@ -569,16 +735,55 @@ def _verify_nat_club_answer_nationality(answer_name, req_nat, club_raw, ref_data
 
 
 class PuzzleVerifier:
-    def __init__(self, fix_mode=False, dry_run=False, check_pool_parity=True):
+    def __init__(self, fix_mode=False, dry_run=False, check_pool_parity=True, strict_league_data=False):
         self.fix_mode = fix_mode
         self.dry_run = dry_run
         self.check_pool_parity = check_pool_parity
+        self.strict_league_data = strict_league_data
         self.all_clubs, self.all_players, self.club_set, self.player_set = load_master_entities()
+        self.primary_clubs_by_name, self.primary_clubs_by_canon = _build_primary_club_catalog_index(self.all_clubs)
         self.nationality_set = {normalize_str(p.get("Nationality", "")) for p in self.all_players if p.get("Nationality")}
         self.issues = []
         self.fixes = []
         self.ai_checks = []
+        self.skipped_league_checks = []
         self._tat_engine = None
+        self._selectable_club_norms = set()
+        self._selectable_club_canons = set()
+        self._rebuild_selectable_club_index()
+
+    def _rebuild_selectable_club_index(self):
+        """Precompute normalized and FootyUI.canonicalClub keys for selectable club names in all_clubs.json."""
+        self._selectable_club_norms = set()
+        self._selectable_club_canons = set()
+        for c in self.all_clubs:
+            cname = c.get("name", "") if isinstance(c, dict) else (c if isinstance(c, str) else "")
+            if not cname:
+                continue
+            norm = footy_normalize_club_str(cname)
+            if norm:
+                self._selectable_club_norms.add(norm)
+                canon = footy_canonical_club(norm)
+                if canon:
+                    self._selectable_club_canons.add(canon)
+
+    def is_selectable_club_match(self, club_name):
+        """
+        Verify whether `club_name` can be matched on the frontend by selecting a club
+        from all_clubs.json (mirrors transfer_destination_template.html calling
+        FootyUI.isClubMatch(matched.name, targetClub)).
+        """
+        if not club_name:
+            return False
+        norm = footy_normalize_club_str(club_name)
+        if not norm:
+            return False
+        if norm in self._selectable_club_norms:
+            return True
+        canon = footy_canonical_club(norm)
+        if canon and canon in self._selectable_club_canons:
+            return True
+        return False
 
     def _get_tat_engine(self):
         """Lazily initialize ThisAndThatEngine for Tier 1 pool-parity checks."""
@@ -593,7 +798,7 @@ class PuzzleVerifier:
             self._tat_engine = ThisAndThatEngine()
         return self._tat_engine
 
-    def _compute_expected_this_and_that_pool(self, st_a, st_b):
+    def _compute_expected_this_and_that_pool(self, st_a, st_b, puzzle_num=None):
         """Compute full expected intersection pool for recognized This & That statements.
         Returns dict {name: mv} or None if statements are not recognized deterministic templates."""
         from build_this_and_that_datasets import LEAGUES
@@ -642,6 +847,15 @@ class PuzzleVerifier:
         if "club" in by_kind and "league" in by_kind:
             league_id = by_kind["league"]
             if not LEAGUES.get(league_id, {}).get("roster_complete") and not engine.pid_leagues:
+                severity = "ERROR" if self.strict_league_data else "WARNING"
+                self.skipped_league_checks.append((puzzle_num, league_id, st_a, st_b))
+                self.log_issue(
+                    "this_and_that",
+                    puzzle_num if puzzle_num is not None else 0,
+                    severity,
+                    f"Skipped league pool-parity check for '{st_a}' AND '{st_b}' (league='{league_id}'): "
+                    f"appearances.csv missing or engine.pid_leagues is empty",
+                )
                 return None
             return engine.get_league_members(by_kind["club"], league_id)
         return None
@@ -672,7 +886,7 @@ class PuzzleVerifier:
         if not club_name:
             return
         norm = normalize_str(club_name)
-        if norm in self.nationality_set:
+        if norm in self.nationality_set or normalize_str(canonicalize_country(club_name)) in self.nationality_set:
             return
         from scripts.alias_utils import canonicalize_club_key
         ckey = canonicalize_club_key(club_name)
@@ -683,6 +897,7 @@ class PuzzleVerifier:
                 self.club_set.add(norm)
                 if ckey:
                     self.club_set.add(ckey)
+                self._rebuild_selectable_club_index()
                 self.log_fix(game_id, puzzle_num, "add_club", f"Added '{club_name}' to all_clubs.json")
 
     def ensure_player_exists(self, player_name, game_id, puzzle_num, nationality="", position="Player", market_value=10000000):
@@ -701,6 +916,251 @@ class PuzzleVerifier:
                 self.all_players.append(new_entry)
                 self.player_set.add(norm)
                 self.log_fix(game_id, puzzle_num, "add_player", f"Added '{player_name}' to all_players.json")
+
+    def audit_master_entities(self):
+        """
+        Deterministic Tier 1 audit of master entity catalogs (all_players.json and all_clubs.json):
+        - Invisible Unicode characters (ZWSP/LRM/RLM/BOM/directional marks)
+        - Missing, broken, or duplicate canonical IDs
+        - custom:player:* or custom:club:* entries colliding with numeric Transfermarkt IDs
+        - Duplicate player records with conflicting positions or broken IDs
+        """
+        issues_before = len(self.issues)
+
+        # 1. Audit all_players.json
+        seen_player_ids = {}
+        numeric_players_by_key = {}
+        records_by_key = {}
+
+        for idx, p in enumerate(self.all_players):
+            if not isinstance(p, dict):
+                self.log_issue(
+                    "master_entities",
+                    0,
+                    "ERROR",
+                    f"all_players.json[{idx}]: non-dict entry '{p}'",
+                    "player",
+                    str(p),
+                )
+                continue
+
+            name = p.get("Name", "")
+            nat = p.get("Nationality", "")
+            pos = p.get("Position", "")
+            pid = p.get("player_id")
+            aliases = p.get("Aliases") or p.get("aliases") or []
+
+            # Invisible Unicode checks
+            for field_label, val in (("Name", name), ("Nationality", nat), ("Position", pos)):
+                if isinstance(val, str) and INVISIBLE_UNICODE_RE.search(val):
+                    self.log_issue(
+                        "master_entities",
+                        0,
+                        "ERROR",
+                        f"all_players.json[{idx}] ({pid}): invisible Unicode character in {field_label} {val!r}",
+                        "player",
+                        name,
+                    )
+            if isinstance(aliases, list):
+                for alias in aliases:
+                    if isinstance(alias, str) and INVISIBLE_UNICODE_RE.search(alias):
+                        self.log_issue(
+                            "master_entities",
+                            0,
+                            "ERROR",
+                            f"all_players.json[{idx}] ({pid}): invisible Unicode character in alias {alias!r}",
+                            "player",
+                            name,
+                        )
+
+            # Canonical player_id validation & duplicate check
+            valid_id = is_numeric_entity_id(pid) or (
+                isinstance(pid, str) and pid.startswith("custom:player:") and len(pid) > len("custom:player:")
+            )
+            if not valid_id:
+                self.log_issue(
+                    "master_entities",
+                    0,
+                    "ERROR",
+                    f"all_players.json[{idx}] ('{name}'): broken or missing canonical player_id={pid!r}",
+                    "player",
+                    name,
+                )
+            else:
+                pid_key = str(pid)
+                if pid_key in seen_player_ids:
+                    self.log_issue(
+                        "master_entities",
+                        0,
+                        "ERROR",
+                        f"all_players.json[{idx}] ('{name}'): duplicate canonical player_id={pid!r} "
+                        f"(first seen at index {seen_player_ids[pid_key]})",
+                        "player",
+                        name,
+                    )
+                else:
+                    seen_player_ids[pid_key] = idx
+
+            norm_name = normalize_search_text(name)
+            norm_nat = canonicalize_country(nat).strip().lower() if nat else ""
+            if norm_name:
+                key = (norm_name, norm_nat)
+                records_by_key.setdefault(key, []).append((idx, pid, name, pos))
+                if is_numeric_entity_id(pid):
+                    numeric_players_by_key.setdefault(key, []).append((pid, name, pos))
+
+        # Check custom:player:* collisions with numeric IDs & duplicate player records with conflicting positions
+        for (norm_name, norm_nat), recs in records_by_key.items():
+            if len(recs) < 2:
+                continue
+            numeric_recs = numeric_players_by_key.get((norm_name, norm_nat), [])
+            custom_or_broken = [
+                (idx, pid, name, pos)
+                for (idx, pid, name, pos) in recs
+                if not is_numeric_entity_id(pid)
+            ]
+            if not custom_or_broken:
+                continue
+
+            if numeric_recs:
+                num_ids = [r[0] for r in numeric_recs]
+                num_positions = {r[2] for r in numeric_recs if r[2] and r[2] != "Unknown"}
+                for idx, pid, name, pos in custom_or_broken:
+                    if isinstance(pid, str) and pid.startswith("custom:player:"):
+                        pos_note = ""
+                        if pos and pos != "Unknown" and num_positions and pos not in num_positions:
+                            pos_note = f" with conflicting position '{pos}' vs {sorted(num_positions)}"
+                        self.log_issue(
+                            "master_entities",
+                            0,
+                            "ERROR",
+                            f"all_players.json[{idx}] ('{name}', {norm_nat or 'unknown'}): "
+                            f"custom player_id '{pid}' collides with numeric Transfermarkt player_id(s) {num_ids}{pos_note}",
+                            "player",
+                            name,
+                        )
+
+            # Flag duplicate non-numeric / mixed records sharing (norm_name, norm_nat) with conflicting positions
+            distinct_positions = sorted({pos for _, _, _, pos in recs if pos and pos != "Unknown"})
+            if len(distinct_positions) > 1 and not numeric_recs:
+                sample_name = recs[0][2]
+                pids = [r[1] for r in recs]
+                self.log_issue(
+                    "master_entities",
+                    0,
+                    "ERROR",
+                    f"all_players.json ('{sample_name}', {norm_nat or 'unknown'}): "
+                    f"duplicate player records {pids} have conflicting positions {distinct_positions}",
+                    "player",
+                    sample_name,
+                )
+
+        # 2. Audit all_clubs.json
+        seen_club_ids = {}
+        numeric_clubs_by_norm = {}
+        numeric_clubs_by_canon = {}
+        custom_clubs = []
+
+        for idx, c in enumerate(self.all_clubs):
+            if isinstance(c, str):
+                if INVISIBLE_UNICODE_RE.search(c):
+                    self.log_issue(
+                        "master_entities",
+                        0,
+                        "ERROR",
+                        f"all_clubs.json[{idx}]: invisible Unicode character in club name {c!r}",
+                        "club",
+                        c,
+                    )
+                continue
+            if not isinstance(c, dict):
+                self.log_issue(
+                    "master_entities",
+                    0,
+                    "ERROR",
+                    f"all_clubs.json[{idx}]: non-dict entry '{c}'",
+                    "club",
+                    str(c),
+                )
+                continue
+
+            cname = c.get("name", "")
+            cid = c.get("club_id")
+            aliases = c.get("aliases") or []
+
+            if isinstance(cname, str) and INVISIBLE_UNICODE_RE.search(cname):
+                self.log_issue(
+                    "master_entities",
+                    0,
+                    "ERROR",
+                    f"all_clubs.json[{idx}] ({cid}): invisible Unicode character in club name {cname!r}",
+                    "club",
+                    cname,
+                )
+            if isinstance(aliases, list):
+                for alias in aliases:
+                    if isinstance(alias, str) and INVISIBLE_UNICODE_RE.search(alias):
+                        self.log_issue(
+                            "master_entities",
+                            0,
+                            "ERROR",
+                            f"all_clubs.json[{idx}] ({cid}): invisible Unicode character in alias {alias!r}",
+                            "club",
+                            cname,
+                        )
+
+            valid_cid = is_numeric_entity_id(cid) or (
+                isinstance(cid, str) and cid.startswith("custom:club:") and len(cid) > len("custom:club:")
+            )
+            if not valid_cid:
+                self.log_issue(
+                    "master_entities",
+                    0,
+                    "ERROR",
+                    f"all_clubs.json[{idx}] ('{cname}'): broken or missing canonical club_id={cid!r}",
+                    "club",
+                    cname,
+                )
+            else:
+                cid_key = str(cid)
+                if cid_key in seen_club_ids:
+                    self.log_issue(
+                        "master_entities",
+                        0,
+                        "ERROR",
+                        f"all_clubs.json[{idx}] ('{cname}'): duplicate canonical club_id={cid!r} "
+                        f"(first seen at index {seen_club_ids[cid_key]})",
+                        "club",
+                        cname,
+                    )
+                else:
+                    seen_club_ids[cid_key] = idx
+
+            norm_c = normalize_search_text(cname)
+            canon_c = canonicalize_club_key(cname)
+            if is_numeric_entity_id(cid):
+                if norm_c:
+                    numeric_clubs_by_norm.setdefault(norm_c, []).append((cid, cname))
+                if canon_c:
+                    numeric_clubs_by_canon.setdefault(canon_c, []).append((cid, cname))
+            elif isinstance(cid, str) and cid.startswith("custom:club:"):
+                custom_clubs.append((idx, cid, cname, norm_c, canon_c))
+
+        for idx, cid, cname, norm_c, canon_c in custom_clubs:
+            matches = numeric_clubs_by_norm.get(norm_c) or numeric_clubs_by_canon.get(canon_c)
+            if matches:
+                num_ids = [m[0] for m in matches]
+                self.log_issue(
+                    "master_entities",
+                    0,
+                    "ERROR",
+                    f"all_clubs.json[{idx}] ('{cname}'): custom club_id '{cid}' collides with "
+                    f"numeric Transfermarkt club_id(s) {num_ids}",
+                    "club",
+                    cname,
+                )
+
+        return len(self.issues) - issues_before
 
     # ── Tier 1 Deterministic Audits ──────────────────────────
     def audit_top_transfers(self, puzzle_num):
@@ -762,11 +1222,15 @@ class PuzzleVerifier:
         if len(transfers) < 2:
             self.log_issue("transfer_destination", puzzle_num, "ERROR", f"Transfer Destination puzzle has fewer than 2 transfers ({len(transfers)})")
 
+        from scripts.alias_utils import canonicalize_club_key, is_numeric_entity_id, normalize_entity_id
+
         summary_lines = []
         for i in range(len(transfers)):
             tr = transfers[i]
             fc = tr.get("from_club_name", "")
             tc = tr.get("to_club_name", "")
+            fc_id = normalize_entity_id(tr.get("from_club_id"))
+            tc_id = normalize_entity_id(tr.get("to_club_id"))
             dt = tr.get("transfer_date", "")
             fee = float(tr.get("transfer_fee", 0) or 0)
             if fc and tc and fc.strip().lower() == tc.strip().lower():
@@ -775,10 +1239,54 @@ class PuzzleVerifier:
                 next_fc = transfers[i + 1].get("from_club_name", "")
                 if fc and next_fc and fc.strip().lower() == next_fc.strip().lower():
                     self.log_issue("transfer_destination", puzzle_num, "ERROR", f"Consecutive duplicate guessing target detected: '{fc}'")
-            if fc:
-                self.ensure_club_exists(fc, "transfer_destination", puzzle_num)
-            if tc:
-                self.ensure_club_exists(tc, "transfer_destination", puzzle_num)
+            for label, cname, cid in (("from_club_name", fc, fc_id), ("to_club_name", tc, tc_id)):
+                if not cname:
+                    continue
+                self.ensure_club_exists(cname, "transfer_destination", puzzle_num)
+                if not self.is_selectable_club_match(cname):
+                    self.log_issue(
+                        "transfer_destination",
+                        puzzle_num,
+                        "ERROR",
+                        f"Transfer {label} '{cname}' cannot match any selectable club in all_clubs.json via FootyUI.isClubMatch",
+                        "club",
+                        cname,
+                    )
+                cat_entry = self.primary_clubs_by_name.get(cname)
+                if cat_entry is None:
+                    ckey = canonicalize_club_key(cname)
+                    suggested = self.primary_clubs_by_canon.get(ckey)
+                    hint = f" (expected primary catalog name '{suggested['name']}')" if suggested else ""
+                    self.log_issue(
+                        "transfer_destination",
+                        puzzle_num,
+                        "ERROR",
+                        f"Non-canonical {label} '{cname}' does not match primary catalog name in all_clubs.json{hint}",
+                        "club",
+                        cname,
+                    )
+                    cat_entry = suggested
+                if cat_entry is not None:
+                    cat_cid = cat_entry.get("club_id")
+                    if is_numeric_entity_id(cid) and is_numeric_entity_id(cat_cid) and cid != cat_cid:
+                        self.log_issue(
+                            "transfer_destination",
+                            puzzle_num,
+                            "ERROR",
+                            f"Club ID conflict on {label} '{cname}': transfer has {cid} vs catalog {cat_cid}",
+                            "club",
+                            cname,
+                        )
+                    target_obj = {"name": cname, "club_id": cid} if cid is not None else {"name": cname}
+                    if not _python_is_club_match(cat_entry, target_obj):
+                        self.log_issue(
+                            "transfer_destination",
+                            puzzle_num,
+                            "ERROR",
+                            f"FootyUI.isClubMatch parity failure for {label} '{cname}' against catalog club '{cat_entry['name']}'",
+                            "club",
+                            cname,
+                        )
             summary_lines.append(f"- Career Transfer: From '{fc}' to '{tc}' | Year/Date: {dt} | Fee: €{fee:,.0f}")
 
         # Requirement 1: Check years and fees as well as clubs
@@ -804,6 +1312,7 @@ class PuzzleVerifier:
             self.log_issue("top_scorers", puzzle_num, "ERROR", f"Only {len(scorers)} scorers present (minimum 10 required)")
 
         is_club_era = "(2012–2026)" in name or "(2012-2026)" in name
+        seen_player_names = set()
         seen_player_ids = set()
         rows_goals_gt_apps = 0
         rows_goals_ge_apps = 0
@@ -816,20 +1325,12 @@ class PuzzleVerifier:
             p_id = sc.get("player_id")
             p_name = sc.get("player_name", "")
             club = sc.get("club_name", "")
-            goals = int(sc.get("goals", 0) or 0)
-            apps = int(sc.get("appearances", 0) or 0)
+            raw_goals = sc.get("goals", 0)
+            raw_apps = sc.get("appearances", 0)
+            goals = int(raw_goals) if raw_goals not in (None, "") else 0
+            apps = int(raw_apps) if raw_apps not in (None, "") else 0
             nat = sc.get("nationality", "")
 
-            if p_id is None or str(p_id).strip() == "":
-                self.log_issue("top_scorers", puzzle_num, "ERROR", f"Missing player_id for scorer '{p_name}'")
-            else:
-                pid_key = str(p_id).strip()
-                if pid_key in seen_player_ids:
-                    self.log_issue("top_scorers", puzzle_num, "ERROR", f"Duplicate player_id '{pid_key}' on board ('{p_name}')")
-                seen_player_ids.add(pid_key)
-
-            if goals > 0 and apps <= 0:
-                self.log_issue("top_scorers", puzzle_num, "ERROR", f"Invalid appearances ({apps}) for scorer '{p_name}' with {goals} goals")
             if goals > apps:
                 rows_goals_gt_apps += 1
             if goals >= apps:
@@ -844,6 +1345,79 @@ class PuzzleVerifier:
                 self.log_issue("top_scorers", puzzle_num, "ERROR", "Empty scorer player name")
             else:
                 self.ensure_player_exists(p_name, "top_scorers", puzzle_num, nationality=nat)
+                norm_p = normalize_search_text(p_name)
+                if norm_p in seen_player_names:
+                    self.log_issue(
+                        "top_scorers",
+                        puzzle_num,
+                        "ERROR",
+                        f"Duplicate scorer player_name '{p_name}' on Top Scorers board",
+                        "player",
+                        p_name,
+                    )
+                else:
+                    seen_player_names.add(norm_p)
+
+            if p_id is None or str(p_id).strip() == "":
+                self.log_issue(
+                    "top_scorers",
+                    puzzle_num,
+                    "ERROR",
+                    f"Missing player_id for scorer '{p_name}'",
+                    "player",
+                    p_name,
+                )
+            else:
+                pid_key = str(p_id).strip()
+                if pid_key in seen_player_ids:
+                    self.log_issue(
+                        "top_scorers",
+                        puzzle_num,
+                        "ERROR",
+                        f"Duplicate scorer player_id '{pid_key}' ({p_name}) on Top Scorers board",
+                        "player",
+                        p_name,
+                    )
+                else:
+                    seen_player_ids.add(pid_key)
+
+            if goals < 0:
+                self.log_issue(
+                    "top_scorers",
+                    puzzle_num,
+                    "ERROR",
+                    f"Negative goals ({goals}) for scorer '{p_name}'",
+                    "player",
+                    p_name,
+                )
+            if apps < 0:
+                self.log_issue(
+                    "top_scorers",
+                    puzzle_num,
+                    "ERROR",
+                    f"Negative appearances ({apps}) for scorer '{p_name}'",
+                    "player",
+                    p_name,
+                )
+            if apps == 0 and goals > 0:
+                self.log_issue(
+                    "top_scorers",
+                    puzzle_num,
+                    "ERROR",
+                    f"Scorer '{p_name}' has {goals} goals with 0 appearances",
+                    "player",
+                    p_name,
+                )
+            elif apps > 0 and goals > apps:
+                severity = "ERROR" if goals > apps * 3 else "WARNING"
+                self.log_issue(
+                    "top_scorers",
+                    puzzle_num,
+                    severity,
+                    f"Scorer '{p_name}' has goals ({goals}) > appearances ({apps})",
+                    "player",
+                    p_name,
+                )
 
             if club:
                 self.ensure_club_exists(club, "top_scorers", puzzle_num)
@@ -1247,11 +1821,18 @@ class PuzzleVerifier:
             else:
                 self.ensure_player_exists(t_name, "played_with", puzzle_num, nationality=t_nat)
                 t_norm = normalize_str(t_name)
+                t_id = st.get("teammate_id")
                 if mystery_norm and t_norm == mystery_norm:
                     self.log_issue("played_with", puzzle_num, "ERROR", f"Step {idx} lists mystery player '{mystery_player}' as own teammate")
-                if t_norm in seen_teammates:
+                if t_id is not None and str(t_id).strip():
+                    dedupe_key = ("id", str(t_id).strip())
+                elif t_nat:
+                    dedupe_key = ("name_nat", t_norm, normalize_str(t_nat))
+                else:
+                    dedupe_key = ("name", t_norm)
+                if dedupe_key in seen_teammates:
                     self.log_issue("played_with", puzzle_num, "ERROR", f"Duplicate teammate '{t_name}' at step {idx}")
-                seen_teammates.add(t_norm)
+                seen_teammates.add(dedupe_key)
 
             if not shared_clubs or not isinstance(shared_clubs, list):
                 self.log_issue("played_with", puzzle_num, "ERROR", f"Step {idx} ({t_name}) has no shared clubs")
@@ -1302,7 +1883,7 @@ class PuzzleVerifier:
             # Tier 1 deterministic pool-parity audit against .player_career_db.pkl,
             # all_players.json, and data/honours_registry.json
             if self.check_pool_parity and st_a and st_b:
-                expected_pool = self._compute_expected_this_and_that_pool(st_a, st_b)
+                expected_pool = self._compute_expected_this_and_that_pool(st_a, st_b, puzzle_num=puzzle_num)
                 if expected_pool is not None:
                     if not (4 <= len(answers) <= 9):
                         self.log_issue(
@@ -1381,11 +1962,17 @@ class PuzzleVerifier:
                     self.log_issue("linem_up", puzzle_num, "ERROR", f"{side_label} lineup entry #{idx} is not an object")
                     continue
                 pname = (entry.get("player_name") or "").strip()
+                ac_name = (entry.get("autocomplete_name") or "").strip()
                 if not pname:
                     self.log_issue("linem_up", puzzle_num, "ERROR", f"{side_label} lineup entry #{idx} has empty player_name")
                 else:
-                    self.ensure_player_exists(pname, "linem_up", puzzle_num, nationality=entry.get("nationality", ""), position=entry.get("position", "Player"))
+                    if normalize_str(pname) not in self.player_set and ac_name and normalize_str(ac_name) in self.player_set:
+                        pass
+                    else:
+                        self.ensure_player_exists(pname, "linem_up", puzzle_num, nationality=entry.get("nationality", ""), position=entry.get("position", "Player"))
                     lineup_norms.add(normalize_str(pname))
+                    if ac_name:
+                        lineup_norms.add(normalize_str(ac_name))
             if isinstance(hidden_list, list):
                 for hp in hidden_list:
                     hp_name = (hp.get("player_name") or hp.get("name") or "").strip() if isinstance(hp, dict) else str(hp or "").strip()
@@ -2173,6 +2760,9 @@ def main():
     parser = argparse.ArgumentParser(description="Proactive Daily Puzzle Verification & Auto-Sync Cron")
     parser.add_argument("--offset", type=int, default=1, help="Day offset to audit (default: 1 = tomorrow's puzzle).")
     parser.add_argument("--offsets", type=str, default="", help="Range or comma-separated day offsets to audit (e.g. '0-7' for freshness check).")
+    parser.add_argument("--all-days", action="store_true", default=False, help="Audit all 1..cycleDays from games.json across all active modes plus master entity catalogs.")
+    parser.add_argument("--audit-master-entities", action="store_true", default=False, help="Run master entity catalog integrity audit on all_players.json and all_clubs.json.")
+    parser.add_argument("--strict-league-data", action="store_true", default=False, help="Treat missing appearances.csv / empty league data as ERROR instead of WARNING.")
     parser.add_argument("--puzzle", type=int, default=0, help="Explicit puzzle number (1..cycleDays) to verify.")
     parser.add_argument("--game", type=str, default="", help="Specific game ID to verify (default: all active games).")
     parser.add_argument("--fix", action="store_true", default=True, help="Automatically fix missing entities and recompile (default: True).")
@@ -2214,15 +2804,23 @@ def main():
     target_dt = datetime.today() + timedelta(days=primary_offset)
     target_date_str = target_dt.strftime("%Y-%m-%d")
 
-    verifier = PuzzleVerifier(fix_mode=args.fix, dry_run=args.dry_run)
+    verifier = PuzzleVerifier(
+        fix_mode=args.fix,
+        dry_run=args.dry_run,
+        strict_league_data=args.strict_league_data,
+    )
 
     print(f"\n=======================================================")
     print(f"🔍 PLAYMAKER PROACTIVE PUZZLE VERIFIER & AI FACT-CHECK")
     print(f"=======================================================")
-    print(f"Target Date:       {target_date_str} (offsets: {offsets})")
+    if args.all_days:
+        print(f"Audit Scope:       FULL CYCLE (1..cycleDays per game)")
+    else:
+        print(f"Target Date:       {target_date_str} (offsets: {offsets})")
     print(f"Games to Audit:    {len(games)} ({', '.join(g['id'] for g in games)})")
     print(f"Auto-Fix Mode:     {'ENABLED' if args.fix and not args.dry_run else 'DISABLED'}")
     print(f"Dry Run:           {args.dry_run}")
+    print(f"Strict League Data:{args.strict_league_data}")
     print(f"Proactive AI Guard:{'ENABLED' if args.ai_guard else 'DISABLED'}")
     print(f"Google Sheet Log:  {args.report_sheet}")
     print(f"-------------------------------------------------------\n")
@@ -2239,10 +2837,31 @@ def main():
     if not tax_errors:
         print("  ✓ [nationality_taxonomy] Zero split nations, zero German labels, zero unmapped nationalities, zero '🌐' fallback flags.")
 
-    # Phase 1: Tier 1 Deterministic Audits (across all requested offsets)
+    # Phase 0.75: Master catalog integrity audit (runs on --all-days or --audit-master-entities)
+    if args.all_days or args.audit_master_entities:
+        master_issues = verifier.audit_master_entities()
+        if master_issues == 0:
+            print("  ✓ [master_entities] Zero invisible Unicode characters, duplicate/broken IDs, or custom:* ID collisions.")
+        else:
+            print(f"  ❌ [master_entities] Found {master_issues} master catalog integrity issue(s).")
+
+    # Phase 1: Tier 1 Deterministic Audits (across all cycleDays or requested offsets)
     for g in games:
         gid = g["id"]
         if g.get("status") == "coming_soon" and not args.game:
+            continue
+
+        if args.all_days:
+            cycle_days = int(g.get("cycleDays") or TOTAL_DAYS)
+            before_count = len(verifier.issues)
+            print(f"🔍 [Tier 1 Full-Cycle] Checking [{g['name']}] — all {cycle_days} cycle days (1..{cycle_days})...")
+            for p_num in range(1, cycle_days + 1):
+                verifier.run_deterministic_audit(gid, p_num)
+            puzzles_verified[gid] = f"1..{cycle_days}"
+            g_errors = sum(1 for i in verifier.issues[before_count:] if i["severity"] == "ERROR")
+            g_warnings = sum(1 for i in verifier.issues[before_count:] if i["severity"] == "WARNING")
+            icon = "✓" if g_errors == 0 else "❌"
+            print(f"  {icon} [{gid}] 1..{cycle_days}: {g_errors} error(s), {g_warnings} warning(s)")
             continue
 
         seen_pnums = []
@@ -2397,6 +3016,11 @@ def main():
     print(f"\n-------------------------------------------------------")
     print(f"VERIFICATION SUMMARY: {overall_status}")
     print(f"  Total Issues Found:  {len(verifier.issues)} ({error_count} errors, {warning_count} warnings)")
+    if verifier.skipped_league_checks:
+        print(
+            f"  Skipped League Checks: {len(verifier.skipped_league_checks)} "
+            f"(appearances.csv missing / empty league data; pass --strict-league-data to fail)"
+        )
     print(f"  Auto-Fixes Applied:  {fixes_count}")
     print(f"  AI Fact-Checks Run:  {len(verifier.ai_checks)}")
     print(f"  Execution Time:      {exec_time:.2f}s")
@@ -2408,23 +3032,28 @@ def main():
             print(f"  {icon} [{i['game_id']} #{i['puzzle_num']}] {i['message']}")
         print()
 
-    # Save local audit report
-    os.makedirs("reports", exist_ok=True)
-    report_path = os.path.join("reports", f"audit_{target_date_str}.json")
-    report_data = {
-        "timestamp": datetime.now().isoformat(),
-        "targetDate": target_date_str,
-        "offset": args.offset,
-        "status": overall_status,
-        "puzzles": puzzles_verified,
-        "issues": verifier.issues,
-        "fixes": verifier.fixes,
-        "ai_checks": verifier.ai_checks,
-        "execTimeSec": round(exec_time, 2)
-    }
-    with open(report_path, "w", encoding="utf-8") as f:
-        json.dump(report_data, f, indent=2, ensure_ascii=False)
-    print(f"  [Local Report] Saved to {report_path}")
+    # Save local audit report (never write files when --dry-run is active)
+    if not args.dry_run:
+        os.makedirs("reports", exist_ok=True)
+        report_path = os.path.join("reports", f"audit_{target_date_str}.json")
+        report_data = {
+            "timestamp": datetime.now().isoformat(),
+            "targetDate": target_date_str,
+            "offset": args.offset,
+            "allDays": args.all_days,
+            "status": overall_status,
+            "puzzles": puzzles_verified,
+            "skippedLeagueChecks": len(verifier.skipped_league_checks),
+            "issues": verifier.issues,
+            "fixes": verifier.fixes,
+            "ai_checks": verifier.ai_checks,
+            "execTimeSec": round(exec_time, 2)
+        }
+        with open(report_path, "w", encoding="utf-8") as f:
+            json.dump(report_data, f, indent=2, ensure_ascii=False)
+        print(f"  [Local Report] Saved to {report_path}")
+    else:
+        print("  [Local Report] Skipped (--dry-run)")
 
     # Post to Google Sheet Webhook
     if args.report_sheet:

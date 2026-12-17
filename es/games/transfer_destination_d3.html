@@ -699,7 +699,7 @@
 
 
     <script id="daily-game-data">
-        const DAILY_DESTINATION_GAME = {"player_name": "Omari Hutchinson", "nationality": "England", "position": "Midfield", "transfers": [{"transfer_date": "2025-08-16 00:00:00", "from_club_name": "Ipswich Town", "to_club_name": "Nottingham Forest", "transfer_fee": 43400000.0, "market_value_in_eur": 22000000.0, "transfer_type": "Transfer"}, {"transfer_date": "2024-07-01 00:00:00", "from_club_name": "Chelsea", "to_club_name": "Ipswich Town", "transfer_fee": 23500000.0, "market_value_in_eur": 7000000.0, "transfer_type": "Transfer"}]};
+        const DAILY_DESTINATION_GAME = {"player_name": "Omari Hutchinson", "nationality": "England", "position": "Midfield", "transfers": [{"transfer_date": "2025-08-16 00:00:00", "from_club_name": "Ipswich Town", "from_club_id": 677, "to_club_name": "Nottingham Forest", "to_club_id": 703, "transfer_fee": 43400000.0, "market_value_in_eur": 22000000.0, "transfer_type": "Transfer"}, {"transfer_date": "2024-07-01 00:00:00", "from_club_name": "Chelsea", "from_club_id": 631, "to_club_name": "Ipswich Town", "to_club_id": 677, "transfer_fee": 23500000.0, "market_value_in_eur": 7000000.0, "transfer_type": "Transfer"}]};
         const GAME_NOTE = "Datos actualizados a junio de 2026. Incluye traspasos oficiales sénior, agentes libres y cesiones.";
         const PUZZLE_NUMBER    = 141;
         const PUZZLE_ID        = 141;
@@ -722,15 +722,22 @@
         : { player_name: "Cristiano Ronaldo", nationality: "Portugal", position: "Attack", transfers: [] };
     const rawClubs      = typeof ALL_CLUBS !== 'undefined' ? ALL_CLUBS : [];
     const allClubs      = rawClubs.map(c => (typeof c === 'object' && c ? c : { name: c, aliases: [] }));
-    // Ensure all clubs from the active puzzle are guaranteed to be in allClubs
+    // Ensure all clubs from the active puzzle are guaranteed to be in allClubs (deduplicated by club_id / isClubMatch)
     if (activeGameData && Array.isArray(activeGameData.transfers)) {
+        const ensurePuzzleClub = (clubName, clubId) => {
+            if (!clubName) return;
+            const targetObj = clubId != null ? { name: clubName, club_id: clubId } : clubName;
+            const exists = allClubs.some(c =>
+                (clubId != null && c.club_id != null && String(c.club_id) === String(clubId))
+                || (typeof FootyUI !== 'undefined' && FootyUI.isClubMatch ? FootyUI.isClubMatch(c, targetObj) : c.name === clubName)
+            );
+            if (!exists) {
+                allClubs.push(clubId != null ? { name: clubName, club_id: clubId, aliases: [] } : { name: clubName, aliases: [] });
+            }
+        };
         activeGameData.transfers.forEach(tr => {
-            if (tr.from_club_name && !allClubs.some(c => c.name === tr.from_club_name)) {
-                allClubs.push({ name: tr.from_club_name, aliases: [] });
-            }
-            if (tr.to_club_name && !allClubs.some(c => c.name === tr.to_club_name)) {
-                allClubs.push({ name: tr.to_club_name, aliases: [] });
-            }
+            ensurePuzzleClub(tr.from_club_name, tr.from_club_id);
+            ensurePuzzleClub(tr.to_club_name, tr.to_club_id);
         });
     }
     const puzzleNum     = typeof PUZZLE_NUMBER !== 'undefined' ? PUZZLE_NUMBER : 0;
@@ -1164,9 +1171,13 @@
             return;
         }
 
-        const targetClub = activeGameData.transfers[activeStep].from_club_name;
+        const activeTransfer = activeGameData.transfers[activeStep];
+        const targetClub = activeTransfer.from_club_name;
+        const targetClubObj = activeTransfer.from_club_id != null
+            ? { name: targetClub, club_id: activeTransfer.from_club_id }
+            : targetClub;
         const isMatch = FootyUI.isClubMatch
-            ? FootyUI.isClubMatch(guessedName, targetClub)
+            ? FootyUI.isClubMatch(matched, targetClubObj)
             : (FootyUI.normalizeStr(guessedName) === FootyUI.normalizeStr(targetClub));
 
         if (isMatch) {

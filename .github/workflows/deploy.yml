@@ -26,9 +26,22 @@ jobs:
         with:
           python-version: '3.10'
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
       - name: Compile daily puzzles
         run: |
           python fetch_daily.py --max-back-days 7
+
+      - name: Verify analytics, consent, traffic-source, and storage contracts
+        run: |
+          python3 -m unittest tests/test_analytics_event_tracking.py
+          node tests/test_cookie_consent.js
+          node tests/test_traffic_source_tracking.js
+          node tests/test_footy_storage_dates.js
+          node tests/test_analytics_runtime_contract.js
 
       - name: Stage and verify Firebase Hosting dist
         run: |
@@ -78,7 +91,12 @@ jobs:
 
       - name: Verify daily puzzles (Blocking Deterministic Gate)
         run: |
-          python scripts/verify_daily_puzzles.py --offsets 0-7 --no-ai-guard --no-fix --no-report-sheet
+          python scripts/verify_daily_puzzles.py --offsets 0-7 --no-ai-guard --no-fix --no-report-sheet --dry-run
+
+      - name: Verify all cycle days & master catalogs (Advisory until legacy data cleanup)
+        continue-on-error: true
+        run: |
+          python scripts/verify_daily_puzzles.py --all-days --no-ai-guard --no-fix --no-report-sheet --dry-run
 
   verify_puzzle_integrity:
     name: Verify Puzzle Verifier & This & That Integrity
