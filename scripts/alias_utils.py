@@ -106,7 +106,7 @@ CLUB_CANONICAL_ALIASES = {
     'barca': 'barcelona', 'fc barcelona': 'barcelona', 'barcelona': 'barcelona',
     'real madrid': 'real madrid',
     'atletico': 'atletico madrid', 'atletico madrid': 'atletico madrid', 'atletico de madrid': 'atletico madrid',
-    'athletic bilbao': 'athletic bilbao', 'athletic club': 'athletic bilbao',
+    'athletic': 'athletic bilbao', 'athletic bilbao': 'athletic bilbao', 'athletic club': 'athletic bilbao',
     'sevilla': 'sevilla', 'sevilla fc': 'sevilla',
     'real betis': 'real betis', 'betis': 'real betis',
     'real sociedad': 'real sociedad',
@@ -407,6 +407,29 @@ def get_hidden_players(config):
     return hidden
 
 
+YOUTH_OR_RESERVE_CLUB_RE = re.compile(
+    r'(?:^|\s)(?:'
+    r'U-?\d{2}|Under-?\s*\d{2}|Sub-?\s*\d{2}|'
+    r'Youth|Yth|Academy|Junioren|Juvenil|Primavera|Next\s+Gen|Futuro|'
+    r'Reserves|Res\.?|Castilla|Atl[eé]tico\s+B|Amateure|Amateurs|'
+    r'II|III|B'
+    r')(?:\s|$|\.)'
+    r'|^(?:Jong|U\d{2})\s+',
+    re.I,
+)
+
+
+def is_youth_or_reserve_club_name(name):
+    """Returns True if a raw club name represents a youth, reserve, U19/U21/U23, or B/II squad."""
+    if not name or not isinstance(name, str):
+        return False
+    s = name.strip()
+    if not s:
+        return False
+    # Exclude known senior club names that contain 'B' or 'II' as part of a normal name
+    return bool(YOUTH_OR_RESERVE_CLUB_RE.search(s))
+
+
 def filter_and_canonicalize_clubs(club_list, config, as_objects=False):
     """
     Takes a raw list of club names (strings or dicts):
@@ -438,19 +461,29 @@ def filter_and_canonicalize_clubs(club_list, config, as_objects=False):
             return alias_map_norm[n]
         return raw_name
 
-    def _merge_club_into(idx, raw_name, canonical, incoming_cid, incoming_val, incoming_aliases):
+    def _merge_club_into(idx, raw_name, canonical, incoming_cid, incoming_val, incoming_aliases, incoming_authoritative=False):
         if not as_objects:
             return
         existing = result[idx]
         old_name = existing["name"]
         old_cid = existing.get("club_id")
         old_val = int(existing.get("market_value") or 0)
+        old_authoritative = bool(existing.get("_authoritative_senior_id"))
 
         # Prefer numeric Transfermarkt club_id over custom:club:*;
-        # if both are numeric, prefer the one with higher market_value (senior club over youth/reserve)
+        # if both are numeric, prefer an authoritative verified senior ID even when market values match,
+        # otherwise prefer the one with higher market_value (senior club over youth/reserve)
         if is_numeric_entity_id(incoming_cid):
-            if not is_numeric_entity_id(old_cid) or (incoming_val > old_val):
+            should_override = (
+                not is_numeric_entity_id(old_cid)
+                or (incoming_authoritative and not old_authoritative)
+                or (incoming_authoritative and old_authoritative and incoming_val > old_val)
+                or (not old_authoritative and incoming_val > old_val)
+            )
+            if should_override:
                 existing["club_id"] = incoming_cid
+                if incoming_authoritative:
+                    existing["_authoritative_senior_id"] = True
                 seen_by_id[str(incoming_cid)] = idx
 
         # Update market value to max
@@ -493,11 +526,13 @@ def filter_and_canonicalize_clubs(club_list, config, as_objects=False):
         val = 0
         cid = None
         item_aliases = []
+        is_authoritative = False
         if isinstance(item, dict):
             c = (item.get("name") or item.get("Name") or "").strip()
             val = int(item.get("market_value") or item.get("MarketValue") or 0)
             cid = normalize_entity_id(item.get("club_id") if item.get("club_id") is not None else item.get("id"))
             item_aliases = list(item.get("aliases") or item.get("Aliases") or [])
+            is_authoritative = bool(item.get("authoritative_senior_id"))
         elif isinstance(item, str):
             c = item.strip()
         else:
@@ -529,19 +564,22 @@ def filter_and_canonicalize_clubs(club_list, config, as_objects=False):
             final_cid = cid if cid is not None else make_custom_club_id(canonical)
             if as_objects:
                 merged_aliases = _merge_aliases([], incoming_aliases, canonical)
-                result.append({
+                entry = {
                     "club_id": final_cid,
                     "name": canonical,
                     "aliases": merged_aliases,
                     "market_value": val
-                })
+                }
+                if is_authoritative and is_numeric_entity_id(final_cid):
+                    entry["_authoritative_senior_id"] = True
+                result.append(entry)
             else:
                 result.append(canonical)
             seen_by_id[str(final_cid)] = idx
             if canon_key:
                 seen_by_canon[canon_key] = idx
         else:
-            _merge_club_into(existing_idx, c, canonical, cid, val, incoming_aliases)
+            _merge_club_into(existing_idx, c, canonical, cid, val, incoming_aliases, incoming_authoritative=is_authoritative)
 
     # 5. Guarantee any configured club group is included if not already present
     c_groups_list = config.get("clubs", {}).get("groups", [])
@@ -569,6 +607,11 @@ def filter_and_canonicalize_clubs(club_list, config, as_objects=False):
             seen_by_id[str(cid)] = idx
             if canon_key:
                 seen_by_canon[canon_key] = idx
+
+    if as_objects:
+        for obj in result:
+            if isinstance(obj, dict):
+                obj.pop("_authoritative_senior_id", None)
 
     return result
 
@@ -1083,6 +1126,8 @@ def clean_career_transfers(records, alias_map=None):
         if prev['from_club_name'].lower() == rec['from_club_name'].lower():
             if rec['transfer_fee'] > prev['transfer_fee']:
                 prev['to_club_name'] = rec['to_club_name']
+                if rec.get('to_club_id') is not None:
+                    prev['to_club_id'] = rec.get('to_club_id')
                 prev['transfer_fee'] = rec['transfer_fee']
                 prev['transfer_date'] = rec['transfer_date']
                 if rec['transfer_type']:

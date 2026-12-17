@@ -208,7 +208,7 @@
         'barca': 'barcelona', 'fc barcelona': 'barcelona', 'barcelona': 'barcelona',
         'real madrid': 'real madrid',
         'atletico': 'atletico madrid', 'atletico madrid': 'atletico madrid',
-        'athletic bilbao': 'athletic bilbao', 'athletic club': 'athletic bilbao',
+        'athletic': 'athletic bilbao', 'athletic bilbao': 'athletic bilbao', 'athletic club': 'athletic bilbao',
         'sevilla': 'sevilla', 'sevilla fc': 'sevilla',
         'real betis': 'real betis', 'betis': 'real betis',
         'real sociedad': 'real sociedad',

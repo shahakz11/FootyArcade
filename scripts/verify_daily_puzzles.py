@@ -152,6 +152,79 @@ def load_master_entities():
     return all_clubs, all_players, club_set, player_set
 
 
+def _build_primary_club_catalog_index(all_clubs):
+    """Builds primary-name lookup tables from all_clubs.json for strict canonical & club_id verification."""
+    from scripts.alias_utils import canonicalize_club_key, is_numeric_entity_id, normalize_entity_id
+
+    primary_by_name = {}
+    primary_by_canon = {}
+    for c in all_clubs:
+        if isinstance(c, dict) and c.get("name"):
+            name = c["name"].strip()
+            cid = normalize_entity_id(c.get("club_id") if c.get("club_id") is not None else c.get("id"))
+            entry = {
+                "name": name,
+                "club_id": cid,
+                "aliases": list(c.get("aliases") or []),
+            }
+            primary_by_name[name] = entry
+            ckey = canonicalize_club_key(name)
+            if ckey and ckey not in primary_by_canon:
+                primary_by_canon[ckey] = entry
+        elif isinstance(c, str) and c.strip():
+            name = c.strip()
+            entry = {"name": name, "club_id": None, "aliases": []}
+            primary_by_name[name] = entry
+            ckey = canonicalize_club_key(name)
+            if ckey and ckey not in primary_by_canon:
+                primary_by_canon[ckey] = entry
+    return primary_by_name, primary_by_canon
+
+
+def _python_is_club_match(guess_obj, target_obj):
+    """Python parity mirror of FootyUI.isClubMatch (ID-first numeric check, then normalized/canonical/alias)."""
+    from scripts.alias_utils import canonicalize_club_key, is_numeric_entity_id, normalize_entity_id, normalize_search_text
+
+    if not guess_obj or not target_obj:
+        return False
+
+    id_g = normalize_entity_id(guess_obj.get("club_id")) if isinstance(guess_obj, dict) else None
+    id_t = normalize_entity_id(target_obj.get("club_id")) if isinstance(target_obj, dict) else None
+    if id_g is not None and id_t is not None:
+        if str(id_g) == str(id_t):
+            return True
+        if is_numeric_entity_id(id_g) and is_numeric_entity_id(id_t):
+            return False
+
+    str_g = guess_obj.get("name", "") if isinstance(guess_obj, dict) else str(guess_obj)
+    str_t = target_obj.get("name", "") if isinstance(target_obj, dict) else str(target_obj)
+    if not str_g or not str_t:
+        return False
+
+    norm_g = normalize_search_text(str_g)
+    norm_t = normalize_search_text(str_t)
+    if norm_g and norm_t and norm_g == norm_t:
+        return True
+
+    canon_g = canonicalize_club_key(norm_g)
+    canon_t = canonicalize_club_key(norm_t)
+    if canon_g and canon_t and canon_g == canon_t:
+        return True
+
+    aliases_g = (guess_obj.get("aliases") or []) if isinstance(guess_obj, dict) else []
+    aliases_t = (target_obj.get("aliases") or []) if isinstance(target_obj, dict) else []
+    for a in aliases_g:
+        na = normalize_search_text(a)
+        if na and (na == norm_t or canonicalize_club_key(na) == canon_t):
+            return True
+    for a in aliases_t:
+        na = normalize_search_text(a)
+        if na and (na == norm_g or canonicalize_club_key(na) == canon_g):
+            return True
+
+    return False
+
+
 def _load_cycle_days_map():
     if not os.path.exists(GAMES_JSON):
         return {}
@@ -574,6 +647,7 @@ class PuzzleVerifier:
         self.dry_run = dry_run
         self.check_pool_parity = check_pool_parity
         self.all_clubs, self.all_players, self.club_set, self.player_set = load_master_entities()
+        self.primary_clubs_by_name, self.primary_clubs_by_canon = _build_primary_club_catalog_index(self.all_clubs)
         self.nationality_set = {normalize_str(p.get("Nationality", "")) for p in self.all_players if p.get("Nationality")}
         self.issues = []
         self.fixes = []
@@ -762,11 +836,15 @@ class PuzzleVerifier:
         if len(transfers) < 2:
             self.log_issue("transfer_destination", puzzle_num, "ERROR", f"Transfer Destination puzzle has fewer than 2 transfers ({len(transfers)})")
 
+        from scripts.alias_utils import canonicalize_club_key, is_numeric_entity_id, normalize_entity_id
+
         summary_lines = []
         for i in range(len(transfers)):
             tr = transfers[i]
             fc = tr.get("from_club_name", "")
             tc = tr.get("to_club_name", "")
+            fc_id = normalize_entity_id(tr.get("from_club_id"))
+            tc_id = normalize_entity_id(tr.get("to_club_id"))
             dt = tr.get("transfer_date", "")
             fee = float(tr.get("transfer_fee", 0) or 0)
             if fc and tc and fc.strip().lower() == tc.strip().lower():
@@ -775,10 +853,47 @@ class PuzzleVerifier:
                 next_fc = transfers[i + 1].get("from_club_name", "")
                 if fc and next_fc and fc.strip().lower() == next_fc.strip().lower():
                     self.log_issue("transfer_destination", puzzle_num, "ERROR", f"Consecutive duplicate guessing target detected: '{fc}'")
-            if fc:
-                self.ensure_club_exists(fc, "transfer_destination", puzzle_num)
-            if tc:
-                self.ensure_club_exists(tc, "transfer_destination", puzzle_num)
+
+            for label, cname, cid in (("from_club_name", fc, fc_id), ("to_club_name", tc, tc_id)):
+                if not cname:
+                    continue
+                self.ensure_club_exists(cname, "transfer_destination", puzzle_num)
+                cat_entry = self.primary_clubs_by_name.get(cname)
+                if cat_entry is None:
+                    ckey = canonicalize_club_key(cname)
+                    suggested = self.primary_clubs_by_canon.get(ckey)
+                    hint = f" (expected primary catalog name '{suggested['name']}')" if suggested else ""
+                    self.log_issue(
+                        "transfer_destination",
+                        puzzle_num,
+                        "ERROR",
+                        f"Non-canonical {label} '{cname}' does not match primary catalog name in all_clubs.json{hint}",
+                        "club",
+                        cname,
+                    )
+                    cat_entry = suggested
+                if cat_entry is not None:
+                    cat_cid = cat_entry.get("club_id")
+                    if is_numeric_entity_id(cid) and is_numeric_entity_id(cat_cid) and cid != cat_cid:
+                        self.log_issue(
+                            "transfer_destination",
+                            puzzle_num,
+                            "ERROR",
+                            f"Club ID conflict on {label} '{cname}': transfer has {cid} vs catalog {cat_cid}",
+                            "club",
+                            cname,
+                        )
+                    target_obj = {"name": cname, "club_id": cid} if cid is not None else {"name": cname}
+                    if not _python_is_club_match(cat_entry, target_obj):
+                        self.log_issue(
+                            "transfer_destination",
+                            puzzle_num,
+                            "ERROR",
+                            f"FootyUI.isClubMatch parity failure for {label} '{cname}' against catalog club '{cat_entry['name']}'",
+                            "club",
+                            cname,
+                        )
+
             summary_lines.append(f"- Career Transfer: From '{fc}' to '{tc}' | Year/Date: {dt} | Fee: €{fee:,.0f}")
 
         # Requirement 1: Check years and fees as well as clubs

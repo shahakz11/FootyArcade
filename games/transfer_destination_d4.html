@@ -704,7 +704,7 @@
 
 
     <script id="daily-game-data">
-        const DAILY_DESTINATION_GAME = {"player_name": "Hirving Lozano", "nationality": "Mexico", "position": "Attack", "transfers": [{"transfer_date": "2025-01-31 00:00:00", "from_club_name": "PSV Eindhoven", "to_club_name": "San Diego", "transfer_fee": 12000000.0, "market_value_in_eur": 12000000.0, "transfer_type": ""}, {"transfer_date": "2023-09-01 00:00:00", "from_club_name": "Napoli", "to_club_name": "PSV Eindhoven", "transfer_fee": 15000000.0, "market_value_in_eur": 25000000.0, "transfer_type": ""}, {"transfer_date": "2019-08-23 00:00:00", "from_club_name": "PSV Eindhoven", "to_club_name": "Napoli", "transfer_fee": 50000000.0, "market_value_in_eur": 40000000.0, "transfer_type": ""}, {"transfer_date": "2017-07-01 00:00:00", "from_club_name": "Pachuca", "to_club_name": "PSV Eindhoven", "transfer_fee": 12500000.0, "market_value_in_eur": 10000000.0, "transfer_type": ""}]};
+        const DAILY_DESTINATION_GAME = {"player_name": "Hirving Lozano", "nationality": "Mexico", "position": "Attack", "transfers": [{"transfer_date": "2025-01-31 00:00:00", "from_club_name": "PSV Eindhoven", "from_club_id": 383, "to_club_name": "San Diego", "to_club_id": 114977, "transfer_fee": 12000000.0, "market_value_in_eur": 12000000.0, "transfer_type": ""}, {"transfer_date": "2023-09-01 00:00:00", "from_club_name": "Napoli", "from_club_id": 6195, "to_club_name": "PSV Eindhoven", "to_club_id": 383, "transfer_fee": 15000000.0, "market_value_in_eur": 25000000.0, "transfer_type": ""}, {"transfer_date": "2019-08-23 00:00:00", "from_club_name": "PSV Eindhoven", "from_club_id": 383, "to_club_name": "Napoli", "to_club_id": 6195, "transfer_fee": 50000000.0, "market_value_in_eur": 40000000.0, "transfer_type": ""}, {"transfer_date": "2017-07-01 00:00:00", "from_club_name": "Pachuca", "from_club_id": 4035, "to_club_name": "PSV Eindhoven", "to_club_id": 383, "transfer_fee": 12500000.0, "market_value_in_eur": 10000000.0, "transfer_type": ""}]};
         const GAME_NOTE = "Transfer data updated to June 2026. Includes official senior transfers, free transfers, and loans.";
         const PUZZLE_NUMBER    = 139;
         const PUZZLE_ID        = 139;
@@ -726,15 +726,22 @@
         : { player_name: "Cristiano Ronaldo", nationality: "Portugal", position: "Attack", transfers: [] };
     const rawClubs      = typeof ALL_CLUBS !== 'undefined' ? ALL_CLUBS : [];
     const allClubs      = rawClubs.map(c => (typeof c === 'object' && c ? c : { name: c, aliases: [] }));
-    // Ensure all clubs from the active puzzle are guaranteed to be in allClubs
+    // Ensure all clubs from the active puzzle are guaranteed to be in allClubs (deduplicated by club_id / isClubMatch)
     if (activeGameData && Array.isArray(activeGameData.transfers)) {
+        const ensurePuzzleClub = (clubName, clubId) => {
+            if (!clubName) return;
+            const targetObj = clubId != null ? { name: clubName, club_id: clubId } : clubName;
+            const exists = allClubs.some(c =>
+                (clubId != null && c.club_id != null && String(c.club_id) === String(clubId))
+                || (typeof FootyUI !== 'undefined' && FootyUI.isClubMatch ? FootyUI.isClubMatch(c, targetObj) : c.name === clubName)
+            );
+            if (!exists) {
+                allClubs.push(clubId != null ? { name: clubName, club_id: clubId, aliases: [] } : { name: clubName, aliases: [] });
+            }
+        };
         activeGameData.transfers.forEach(tr => {
-            if (tr.from_club_name && !allClubs.some(c => c.name === tr.from_club_name)) {
-                allClubs.push({ name: tr.from_club_name, aliases: [] });
-            }
-            if (tr.to_club_name && !allClubs.some(c => c.name === tr.to_club_name)) {
-                allClubs.push({ name: tr.to_club_name, aliases: [] });
-            }
+            ensurePuzzleClub(tr.from_club_name, tr.from_club_id);
+            ensurePuzzleClub(tr.to_club_name, tr.to_club_id);
         });
     }
     const puzzleNum     = typeof PUZZLE_NUMBER !== 'undefined' ? PUZZLE_NUMBER : 0;
@@ -1168,9 +1175,13 @@
             return;
         }
 
-        const targetClub = activeGameData.transfers[activeStep].from_club_name;
+        const activeTransfer = activeGameData.transfers[activeStep];
+        const targetClub = activeTransfer.from_club_name;
+        const targetClubObj = activeTransfer.from_club_id != null
+            ? { name: targetClub, club_id: activeTransfer.from_club_id }
+            : targetClub;
         const isMatch = FootyUI.isClubMatch
-            ? FootyUI.isClubMatch(guessedName, targetClub)
+            ? FootyUI.isClubMatch(matched, targetClubObj)
             : (FootyUI.normalizeStr(guessedName) === FootyUI.normalizeStr(targetClub));
 
         if (isMatch) {
