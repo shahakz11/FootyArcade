@@ -5098,7 +5098,7 @@
         };
 
         /** Record a completed game result */
-        this.recordResult = (puzzleNum, won, score, maxScore, isBackInTime = false, outcome = null) => {
+        this.recordResult = (puzzleNum, won, score, maxScore, isBackInTime = false, outcome = null, extra = null) => {
             this.clearInProgress(puzzleNum, isBackInTime);
             const d = load();
             const today = todayStr();
@@ -5127,7 +5127,10 @@
                 d.lastPuzzleNum = puzzleNum;
             }
             // Always record in history (even back-in-time, separately keyed)
-            d.history[histKey] = { won, outcome: resolvedOutcome, score, maxScore, date: today };
+            const entry = (extra && typeof extra === 'object' && !Array.isArray(extra))
+                ? Object.assign({}, extra, { won, outcome: resolvedOutcome, score, maxScore, date: today })
+                : { won, outcome: resolvedOutcome, score, maxScore, date: today };
+            d.history[histKey] = entry;
             save(d);
             return Object.assign({}, d, { streak: getActiveStreak(d) });
         };
