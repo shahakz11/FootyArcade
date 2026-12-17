@@ -298,10 +298,10 @@ it('6. Homepage markup and shared lobby module support new game badge and priori
     const esHtml = fs.readFileSync(path.join(__dirname, '..', 'es', 'index.html'), 'utf8');
     const lobbyJs = fs.readFileSync(path.join(__dirname, '..', 'games', 'footy-lobby.js'), 'utf8');
 
-    // Both lobby pages must load games/footy-lobby.js and call FootyLobby.init
-    assert.ok(enHtml.includes('games/footy-lobby.js'), 'EN homepage loads games/footy-lobby.js');
+    // Both lobby pages must load games/footy-lobby.min.js and call FootyLobby.init
+    assert.ok(enHtml.includes('games/footy-lobby.min.js'), 'EN homepage loads games/footy-lobby.min.js');
     assert.ok(enHtml.includes('FootyLobby.init('), 'EN homepage calls FootyLobby.init');
-    assert.ok(esHtml.includes('../games/footy-lobby.js'), 'ES homepage loads ../games/footy-lobby.js');
+    assert.ok(esHtml.includes('../games/footy-lobby.min.js'), 'ES homepage loads ../games/footy-lobby.min.js');
     assert.ok(esHtml.includes('FootyLobby.init('), 'ES homepage calls FootyLobby.init');
 
     // Shared lobby module must query FootyUI.isNewGame

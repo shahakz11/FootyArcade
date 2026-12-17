@@ -1989,7 +1989,7 @@ def render_head(
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap" rel="stylesheet"/>
     <link href="{MATERIAL_SYMBOLS_HREF}" rel="stylesheet"/>
     <link rel="stylesheet" href="{asset_prefix}games/tailwind.min.css?v={ASSET_VERSION}"/>
-    <link rel="stylesheet" href="{asset_prefix}games/footy-ui.css?v={ASSET_VERSION}"/>
+    <link rel="stylesheet" href="{asset_prefix}games/footy-ui.min.css?v={ASSET_VERSION}"/>
     <style>
         :root {{ --fa-accent-rgb: 57,255,20; }}
         .neon-text-glow {{ text-shadow: 0 0 18px rgba(57,255,20,0.45); }}
@@ -2119,8 +2119,8 @@ def render_footer(lang, asset_prefix):
         <div class="fa-footer-links">{legal}</div>
         <div class="fa-footer-links">{hub_html}</div>
     </footer>
-    <script src="{asset_prefix}games/footy-i18n.js?v={ASSET_VERSION}"></script>
-    <script src="{asset_prefix}games/footy-ui.js?v={ASSET_VERSION}"></script>
+    <script src="{asset_prefix}games/footy-i18n.min.js?v={ASSET_VERSION}"></script>
+    <script src="{asset_prefix}games/footy-ui.min.js?v={ASSET_VERSION}"></script>
 </body>
 </html>"""
 

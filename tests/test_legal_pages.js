@@ -243,8 +243,8 @@ for (const esTarget of [
     assert(fourOhFourHtml.includes(esTarget), `404.html inline localization must include ${esTarget}`);
 }
 assert(
-    fourOhFourHtml.indexOf("'/es/privacy.html'") < fourOhFourHtml.indexOf('/games/footy-ui.js'),
-    '404.html Spanish localization must run synchronously before footy-ui.js loads'
+    fourOhFourHtml.indexOf("'/es/privacy.html'") < fourOhFourHtml.indexOf('/games/footy-ui.min.js'),
+    '404.html Spanish localization must run synchronously before footy-ui.min.js loads'
 );
 console.log("✓ Test 7 Passed: 404.html and all 12 hubs/guides link to existing localized legal files");
 

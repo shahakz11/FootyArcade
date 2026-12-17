@@ -388,7 +388,7 @@
                             const src = document.scripts[i].getAttribute
                                 ? (document.scripts[i].getAttribute('src') || document.scripts[i].src || '')
                                 : (document.scripts[i].src || '');
-                            if (src && src.includes('footy-ui.js')) {
+                            if (src && /(?:^|\/)footy-ui(?:\.min)?\.js(?:\?|$)/.test(src)) {
                                 scriptSrc = src;
                                 break;
                             }
@@ -403,7 +403,7 @@
                         if (m) version = decodeURIComponent(m[1]);
                     }
                     const cleanSrc = qIdx !== -1 ? scriptSrc.slice(0, qIdx) : scriptSrc;
-                    baseUrl = cleanSrc.replace(/\/footy-ui\.js$/, '/catalog');
+                    baseUrl = cleanSrc.replace(/\/footy-ui(?:\.min)?\.js$/, '/catalog');
                 }
             } catch (e) {}
             resolvedConfig = { baseUrl, version };
