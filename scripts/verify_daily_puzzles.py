@@ -88,6 +88,14 @@ from scripts.alias_utils import (
     normalize_search_text,
 )
 from scripts.name_normalization import normalize_player_name, dedupe_canonical_names
+from scripts.llm_verify_utils import (
+    atomic_write_csv as _atomic_write_csv,
+    call_gemini as _shared_call_gemini,
+    get_gemini_api_key,
+    parse_json_response,
+    update_anyone_but_csv_pool,
+    update_anyone_but_csv_pools,
+)
 
 INVISIBLE_UNICODE_RE = re.compile(r'[\u200b-\u200f\u202a-\u202e\ufeff]')
 _FOOTY_CLUB_PREFIX_RE = re.compile(
@@ -351,23 +359,7 @@ def calculate_puzzle_num(offset_days, launch_date_str="", cycle_days=None, game_
 
 def parse_json_from_llm(text):
     """Safely extract JSON object from LLM response text."""
-    if not text or not isinstance(text, str):
-        return None
-    clean = text.strip()
-    clean = re.sub(r'^```(?:json)?\s*', '', clean, flags=re.IGNORECASE)
-    clean = re.sub(r'\s*```$', '', clean)
-    clean = clean.strip()
-    try:
-        return json.loads(clean)
-    except Exception:
-        first_open = clean.find('{')
-        last_close = clean.rfind('}')
-        if first_open != -1 and last_close != -1 and last_close > first_open:
-            try:
-                return json.loads(clean[first_open:last_close + 1])
-            except Exception:
-                return None
-        return None
+    return parse_json_response(text, allow_list=False)
 
 
 NON_RETRYABLE_HTTP_CODES = frozenset({400, 401, 403, 404})
@@ -483,16 +475,7 @@ def call_ai_api(
     Query AI API using search-grounded Gemini models only.
     Ungrounded models and Groq providers are strictly disallowed.
     """
-    gemini_key = os.environ.get("GEMINI_API_KEY", "")
-    if not gemini_key and os.path.exists("config.json"):
-        try:
-            with open("config.json", "r", encoding="utf-8") as f:
-                cfg = json.load(f)
-                if not gemini_key:
-                    gemini_key = cfg.get("GEMINI_API_KEY", "")
-        except Exception:
-            pass
-
+    gemini_key = get_gemini_api_key()
     if not gemini_key:
         return {"status": "skipped", "reason": "GEMINI_API_KEY is not configured"}
 
@@ -500,65 +483,37 @@ def call_ai_api(
     limiter = rate_limiter if rate_limiter is not None else _DEFAULT_RATE_LIMITER
     sem_ctx = concurrency_semaphore if concurrency_semaphore is not None else nullcontext()
 
-    for step in models_to_try:
-        if not isinstance(step, dict):
-            continue
-        provider = step.get("provider", "")
-        model = step.get("model", "")
-        use_search = bool(step.get("use_search", False))
+    # Strictly enforce search-grounded Gemini models only
+    gemini_models = [
+        (step.get("model", ""), True)
+        for step in models_to_try
+        if isinstance(step, dict)
+        and step.get("provider", "") == "gemini"
+        and bool(step.get("use_search", False))
+        and step.get("model", "")
+    ]
 
-        # Strictly enforce search-grounded Gemini models only
-        if provider != "gemini" or not use_search or not model:
-            continue
-
-        if tracker.is_unhealthy(provider, model):
-            continue
-
-        for attempt in range(2):
-            try:
-                gemini_url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-                combined_text = f"SYSTEM INSTRUCTIONS: {system_prompt}\n\nUSER PROMPT: {user_prompt}"
-                gemini_body = {
-                    "contents": [{"role": "user", "parts": [{"text": combined_text}]}],
-                    "generationConfig": {"temperature": 0.0},
-                    "tools": [{"googleSearch": {}}],
-                }
-
-                req_data = json.dumps(gemini_body).encode("utf-8")
-                req = urllib.request.Request(
-                    gemini_url,
-                    data=req_data,
-                    headers={
-                        "Content-Type": "application/json",
-                        "x-goog-api-key": gemini_key,
-                    }
-                )
-                with sem_ctx:
-                    limiter.acquire(provider)
-                    with urllib.request.urlopen(req, timeout=25) as resp:
-                        if resp.status == 200:
-                            data = json.loads(resp.read().decode("utf-8"))
-                            candidate = data.get("candidates", [{}])[0]
-                            parts = candidate.get("content", {}).get("parts", [])
-                            part_text = "".join([p.get("text", "") for p in parts if "text" in p])
-                            parsed = parse_json_from_llm(part_text)
-                            if parsed and isinstance(parsed, dict):
-                                parsed["model_used"] = f"{model} (Search Grounded)"
-                                return parsed
-            except urllib.error.HTTPError as e:
-                if e.code == 429 and attempt == 0:
-                    retry_delay = _parse_retry_after(e, default_delay=2.0)
-                    limiter.backoff(provider, retry_delay)
-                    if retry_delay > 0.0:
-                        time.sleep(retry_delay)
-                    continue
-                if e.code in NON_RETRYABLE_HTTP_CODES:
-                    tracker.mark_unhealthy(provider, model, e.code, str(e))
-                break
-            except Exception:
-                break
-
-    return {"status": "error", "reason": "All search-grounded Gemini model attempts failed"}
+    return _shared_call_gemini(
+        system_prompt,
+        user_prompt,
+        use_search=True,
+        api_key=gemini_key,
+        models=gemini_models,
+        max_attempts=2,
+        retry_429_sleep=2.0,
+        timeout=25,
+        wrap_list_key=None,
+        missing_key_status="skipped",
+        missing_key_reason="GEMINI_API_KEY is not configured",
+        exhausted_reason="All search-grounded Gemini model attempts failed",
+        model_used_suffix=" (Search Grounded)",
+        health_tracker=tracker,
+        rate_limiter=limiter,
+        concurrency_semaphore=sem_ctx,
+        non_retryable_codes=NON_RETRYABLE_HTTP_CODES,
+        retry_after_fn=_parse_retry_after,
+        sleep_fn=time.sleep,
+    )
 
 
 def cross_examine_fact_with_ai(
@@ -2321,7 +2276,7 @@ def update_passport_fc_pools(updates, csv_path="daily_passport_fc_games.csv"):
 
 
 def update_anyone_but_pools(updates, csv_path="daily_anyone_but_games.csv"):
-    return _batch_update_pool_csv(csv_path, "table_number", "answers", updates, count_col="answer_count")
+    return update_anyone_but_csv_pools(updates, csv_path=csv_path, write_fn=_atomic_write_csv)
 
 
 def update_player_chain_pool(puzzle_num, step_num, new_players):
@@ -2333,7 +2288,7 @@ def update_passport_fc_pool(puzzle_num, step_num, new_players):
 
 
 def update_anyone_but_pool(puzzle_num, table_num, new_players):
-    return update_anyone_but_pools([(puzzle_num, table_num, new_players)])
+    return update_anyone_but_csv_pool(puzzle_num, table_num, new_players, write_fn=_atomic_write_csv)
 
 
 def build_tier2_tasks(game_meta):
@@ -2632,28 +2587,6 @@ GAME_CSV_SCHEMAS = {
         "pool_fields": {"home_hidden_players": None, "away_hidden_players": None},
     },
 }
-
-
-def _atomic_write_csv(csv_path, fieldnames, rows):
-    """Atomically writes CSV rows via a same-directory temporary file and os.replace."""
-    abs_path = os.path.abspath(csv_path)
-    parent_dir = os.path.dirname(abs_path) or "."
-    fd, tmp_path = tempfile.mkstemp(prefix=".tmp_puzzle_", suffix=".csv", dir=parent_dir)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="") as tmp_f:
-            writer = csv.DictWriter(tmp_f, fieldnames=fieldnames)
-            writer.writeheader()
-            writer.writerows(rows)
-            tmp_f.flush()
-            os.fsync(tmp_f.fileno())
-        os.replace(tmp_path, abs_path)
-    except Exception:
-        if os.path.exists(tmp_path):
-            try:
-                os.unlink(tmp_path)
-            except OSError:
-                pass
-        raise
 
 
 def _atomic_write_bytes(file_path, content_bytes):
@@ -3291,16 +3224,10 @@ def main():
             )
 
     # Phase 2: Tier 2 Proactive AI Fact-Check & Pool Expansion (Search-Grounded Gemini ONLY)
-    has_ai_key = bool(os.environ.get("GEMINI_API_KEY"))
-    if not has_ai_key and os.path.exists("config.json"):
-        try:
-            with open("config.json", "r", encoding="utf-8") as f:
-                cfg = json.load(f)
-                if cfg.get("GEMINI_API_KEY"):
-                    os.environ["GEMINI_API_KEY"] = cfg["GEMINI_API_KEY"]
-                    has_ai_key = True
-        except Exception:
-            pass
+    gemini_key = get_gemini_api_key()
+    has_ai_key = bool(gemini_key)
+    if gemini_key and not os.environ.get("GEMINI_API_KEY"):
+        os.environ["GEMINI_API_KEY"] = gemini_key
 
     if args.ai_guard:
         if not has_ai_key:
