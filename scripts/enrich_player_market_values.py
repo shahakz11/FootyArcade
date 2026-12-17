@@ -23,12 +23,14 @@ from scripts.alias_utils import (
     normalize_entity_id,
     normalize_search_text,
 )
+from scripts.name_normalization import strip_invisible_chars
 from scripts.nationality_utils import normalize_nationality
 
 def normalize_name(name):
     if not name:
         return ""
-    name = re.sub(r'\s*\(\d+\)$', '', str(name)).strip()
+    name = strip_invisible_chars(str(name))
+    name = re.sub(r'\s*\(\d+\)$', '', name).strip()
     return normalize_search_text(name)
 
 
@@ -38,13 +40,80 @@ def to_macro_pos(pos):
         return 'Player'
     if 'goal' in p or p == 'gk':
         return 'Goalkeeper'
-    if 'def' in p or 'back' in p:
-        return 'Defender'
     if 'mid' in p:
         return 'Midfield'
+    if 'def' in p or 'back' in p:
+        return 'Defender'
     if 'att' in p or 'forward' in p or 'wing' in p or 'striker' in p:
         return 'Attack'
     return pos.capitalize() if pos else 'Player'
+
+
+def role_bucket(pos):
+    """Separates goalkeepers from outfield players so same-nationality GK/outfield homonyms stay distinct."""
+    return 'gk' if to_macro_pos(pos).lower() == 'goalkeeper' else 'outfield'
+
+
+def resolve_role_bucket_pid(
+    norm,
+    norm_nat,
+    macro_pos,
+    players_by_id,
+    role_to_pid,
+    tuple_to_pid=None,
+    local_by_nnp=None,
+    local_by_nn=None,
+    local_by_name=None,
+    local_by_id=None,
+    claimed_local_ids=None,
+):
+    """
+    Step 4c player_id resolution for non-numeric/custom records:
+    1. Match existing records in players_by_id by (norm, norm_nat, role_bucket)
+       (or exact tuple_to_pid) so custom duplicates merge into numeric Transfermarkt IDs.
+    2. Fall back to unclaimed local Transfermarkt IDs matching the same role_bucket.
+    3. Return None to let the caller mint/retain a deterministic custom:player:<slug>.
+    """
+    rb = role_bucket(macro_pos)
+    norm_pos = normalize_name(macro_pos)
+    claimed = claimed_local_ids if claimed_local_ids is not None else set()
+
+    rkey = (norm, norm_nat, rb)
+    if rkey in role_to_pid and role_to_pid[rkey] in players_by_id:
+        return players_by_id[role_to_pid[rkey]]["player_id"]
+
+    if tuple_to_pid:
+        tkey = (norm, norm_nat, norm_pos)
+        if tkey in tuple_to_pid and tuple_to_pid[tkey] in players_by_id:
+            return players_by_id[tuple_to_pid[tkey]]["player_id"]
+
+    def _matches_role(cid):
+        if not local_by_id or cid not in local_by_id:
+            return True
+        cpos = local_by_id[cid].get("Position", "")
+        if not cpos or cpos == "Player":
+            return True
+        return role_bucket(cpos) == rb
+
+    if local_by_nnp:
+        candidates = local_by_nnp.get((norm, norm_nat, norm_pos)) or []
+        unclaimed = [c for c in candidates if c not in claimed and _matches_role(c)]
+        if unclaimed:
+            return unclaimed[0]
+
+    if local_by_nn:
+        candidates = local_by_nn.get((norm, norm_nat)) or []
+        unclaimed = [c for c in candidates if c not in claimed and _matches_role(c)]
+        if unclaimed:
+            return unclaimed[0]
+
+    if local_by_name:
+        candidates = local_by_name.get(norm) or []
+        unclaimed = [c for c in candidates if c not in claimed and _matches_role(c)]
+        if unclaimed:
+            return unclaimed[0]
+
+    return None
 
 
 # Known alternate display names / puzzle aliases that map to canonical player records
@@ -72,10 +141,11 @@ KNOWN_PLAYER_ALIASES = {
 def _merge_alias_lists(existing, incoming, primary_name):
     out = []
     seen = set()
+    clean_primary = strip_invisible_chars(str(primary_name or ""))
     for src in (existing or [], incoming or []):
         for a in src:
-            a_str = str(a).strip()
-            if not a_str or a_str == primary_name:
+            a_str = strip_invisible_chars(str(a or ""))
+            if not a_str or a_str == clean_primary:
                 continue
             k = a_str.lower()
             if k not in seen:
@@ -100,7 +170,8 @@ def _load_local_transfermarkt_player_ids(base_dir):
         pid = normalize_entity_id(pid)
         if not is_numeric_entity_id(pid):
             return
-        name = re.sub(r'\s*\(\d+\)$', '', str(name or '')).strip()
+        name = strip_invisible_chars(str(name or ''))
+        name = re.sub(r'\s*\(\d+\)$', '', name).strip()
         if not name:
             return
         nat = canonicalize_country(str(nat or '').strip())
@@ -469,13 +540,15 @@ def main():
             return sorted(name_nats)[0]
         return ""
 
-    # 4. Deduplicate strictly by player_id (never merging distinct players who share a name)
+    # 4. Deduplicate strictly by player_id (never merging distinct numeric Transfermarkt homonyms)
     players_by_id = {}         # str(player_id) -> player_dict
     tuple_to_pid = {}          # (norm_name, norm_nat, norm_pos) -> str(player_id)
+    role_to_pid = {}           # (norm_name, norm_nat, role_bucket) -> str(player_id)
     claimed_local_ids = set()  # int player_ids already assigned to a player row
 
-    def _upsert_player(pid, name, nat, pos, mv, aliases=None):
-        name = re.sub(r'\s*\(\d+\)$', '', str(name or '')).strip()
+    def _upsert_player(pid, name, nat, pos, mv, aliases=None, incoming_is_numeric=None):
+        name = strip_invisible_chars(str(name or ''))
+        name = re.sub(r'\s*\(\d+\)$', '', name).strip()
         if not name:
             return
         nat = canonicalize_country(str(nat or '').strip())
@@ -483,6 +556,9 @@ def main():
         norm = normalize_name(name)
         norm_nat = normalize_name(nat)
         norm_pos = normalize_name(macro_pos)
+        rb = role_bucket(macro_pos)
+        if incoming_is_numeric is None:
+            incoming_is_numeric = is_numeric_entity_id(pid)
 
         # Apply icon/legend tuple valuation floors
         floor_val = market_val_by_tuple.get((norm, norm_nat, norm_pos), 0)
@@ -491,7 +567,7 @@ def main():
         val_int = max(int(mv or 0), int(floor_val or 0))
 
         pid_key = str(pid)
-        extra_aliases = list(aliases or [])
+        extra_aliases = [strip_invisible_chars(str(a or '')) for a in (aliases or [])]
         known_al = KNOWN_PLAYER_ALIASES.get((norm, norm_nat))
         if known_al:
             extra_aliases.extend(known_al)
@@ -504,19 +580,32 @@ def main():
                 "Position": macro_pos,
                 "MarketValue": val_int,
             }
-            merged_al = _merge_alias_lists([], extra_aliases, name)
+            merged_al = _merge_alias_lists([], extra_aliases, rec["Name"])
             if merged_al:
                 rec["Aliases"] = merged_al
             players_by_id[pid_key] = rec
             if is_numeric_entity_id(pid):
                 claimed_local_ids.add(pid)
             tkey = (norm, norm_nat, norm_pos)
-            if tkey not in tuple_to_pid:
+            if tkey not in tuple_to_pid or (
+                is_numeric_entity_id(pid)
+                and not is_numeric_entity_id(players_by_id[tuple_to_pid[tkey]]["player_id"])
+            ):
                 tuple_to_pid[tkey] = pid_key
+            rkey = (norm, norm_nat, rb)
+            if rkey not in role_to_pid or (
+                is_numeric_entity_id(pid)
+                and not is_numeric_entity_id(players_by_id[role_to_pid[rkey]]["player_id"])
+            ):
+                role_to_pid[rkey] = pid_key
         else:
             existing = players_by_id[pid_key]
+            existing_is_num = is_numeric_entity_id(existing["player_id"])
             if val_int > existing["MarketValue"]:
                 existing["MarketValue"] = val_int
+                # Preserve numeric Transfermarkt positions when merging a custom duplicate with higher MarketValue
+                if (incoming_is_numeric or not existing_is_num) and macro_pos and macro_pos != "Player":
+                    existing["Position"] = macro_pos
             if not existing["Nationality"] and nat:
                 existing["Nationality"] = nat
             if (not existing["Position"] or existing["Position"] == "Player") and macro_pos != "Player":
@@ -536,7 +625,10 @@ def main():
             raw_name = str(row['name']) if pd.notna(row['name']) else ""
             if not raw_name or raw_name == 'nan':
                 continue
+            raw_name = strip_invisible_chars(raw_name)
             raw_name = re.sub(r'\s*\(\d+\)$', '', raw_name).strip()
+            if not raw_name:
+                continue
             pid = normalize_entity_id(row.get('player_id'))
             raw_nat = str(row['country_of_citizenship']) if pd.notna(row['country_of_citizenship']) else ""
             nat = normalize_nationality(raw_nat)
@@ -564,9 +656,18 @@ def main():
                 lrec.get("Aliases"),
             )
 
-    # 4c. Ingest existing_players, assigning/preserving Transfermarkt player_id or deterministic custom:player:<slug>
+    # 4c. Ingest existing_players: process numeric Transfermarkt IDs first so they claim
+    # their (norm, norm_nat, role_bucket) slots before non-numeric/custom records are resolved.
+    numeric_existing = []
+    custom_existing = []
     for p in existing_players:
-        raw_name = str(p.get('Name', '')).strip()
+        if is_numeric_entity_id(normalize_entity_id(p.get('player_id'))):
+            numeric_existing.append(p)
+        else:
+            custom_existing.append(p)
+
+    for p in numeric_existing + custom_existing:
+        raw_name = strip_invisible_chars(str(p.get('Name', '')))
         if not raw_name:
             continue
         nationality = normalize_nationality(str(p.get('Nationality', '')).strip())
@@ -590,52 +691,56 @@ def main():
         existing_aliases = list(p.get('Aliases') or p.get('aliases') or [])
 
         # Special case: Gabriel (Brazil, Defender, 75M) is Transfermarkt 435338 (Gabriel Magalhães)
-        pid = normalize_entity_id(p.get('player_id'))
-        if pid is None and norm == 'gabriel' and norm_nat == 'brazil' and norm_pos == 'defender' and mv >= 50000000:
+        orig_pid = normalize_entity_id(p.get('player_id'))
+        pid = orig_pid
+        orig_is_numeric = is_numeric_entity_id(orig_pid)
+        if not orig_is_numeric and norm == 'gabriel' and norm_nat == 'brazil' and norm_pos == 'defender' and mv >= 50000000:
             pid = 435338
             raw_name = 'Gabriel Magalhães'
             existing_aliases.append('Gabriel')
+            orig_is_numeric = True
 
-        if pid is None:
-            # If already seeded from authoritative local sources with same (name, nat, pos), reuse its player_id
-            if (norm, norm_nat, norm_pos) in tuple_to_pid:
-                pid = players_by_id[tuple_to_pid[(norm, norm_nat, norm_pos)]]["player_id"]
+        if not orig_is_numeric:
+            matched_pid = resolve_role_bucket_pid(
+                norm=norm,
+                norm_nat=norm_nat,
+                macro_pos=macro_pos,
+                players_by_id=players_by_id,
+                role_to_pid=role_to_pid,
+                tuple_to_pid=tuple_to_pid,
+                local_by_nnp=local_by_nnp,
+                local_by_nn=local_by_nn,
+                local_by_name=local_by_name,
+                local_by_id=local_by_id,
+                claimed_local_ids=claimed_local_ids,
+            )
+            if matched_pid is not None:
+                pid = matched_pid
             else:
-                # Try exact (name, nat, pos) match in local Transfermarkt IDs
-                candidates = local_by_nnp.get((norm, norm_nat, norm_pos)) or []
-                unclaimed = [c for c in candidates if c not in claimed_local_ids]
-                if unclaimed:
-                    pid = unclaimed[0]
+                base_custom = make_custom_player_id(raw_name, nationality, macro_pos)
+                pid = base_custom
+                # Ensure distinct rows with same custom slug (rare) never silently collide
+                if str(pid) in players_by_id:
+                    existing_rec = players_by_id[str(pid)]
+                    if (
+                        normalize_name(existing_rec["Name"]) != norm
+                        or normalize_name(existing_rec["Nationality"]) != norm_nat
+                        or role_bucket(existing_rec["Position"]) != role_bucket(macro_pos)
+                    ):
+                        suffix = 2
+                        while f"{base_custom}-{suffix}" in players_by_id:
+                            suffix += 1
+                        pid = f"{base_custom}-{suffix}"
 
-        if pid is None:
-            candidates = local_by_nn.get((norm, norm_nat)) or []
-            unclaimed = [c for c in candidates if c not in claimed_local_ids]
-            if unclaimed:
-                pid = unclaimed[0]
-
-        if pid is None:
-            candidates = local_by_name.get(norm) or []
-            unclaimed = [c for c in candidates if c not in claimed_local_ids]
-            if unclaimed:
-                pid = unclaimed[0]
-
-        if pid is None:
-            base_custom = make_custom_player_id(raw_name, nationality, macro_pos)
-            pid = base_custom
-            # Ensure distinct rows with same custom slug (rare) never silently collide
-            if str(pid) in players_by_id:
-                existing_rec = players_by_id[str(pid)]
-                if (
-                    normalize_name(existing_rec["Name"]) != norm
-                    or normalize_name(existing_rec["Nationality"]) != norm_nat
-                    or normalize_name(existing_rec["Position"]) != norm_pos
-                ):
-                    suffix = 2
-                    while f"{base_custom}-{suffix}" in players_by_id:
-                        suffix += 1
-                    pid = f"{base_custom}-{suffix}"
-
-        _upsert_player(pid, raw_name, nationality, macro_pos, mv, existing_aliases)
+        _upsert_player(
+            pid,
+            raw_name,
+            nationality,
+            macro_pos,
+            mv,
+            existing_aliases,
+            incoming_is_numeric=orig_is_numeric,
+        )
 
     # 4d. Ensure missing iconic all-time legends & historical careers are included
     guaranteed_legends = [
@@ -657,22 +762,28 @@ def main():
     for g in guaranteed_legends:
         g_nat = normalize_nationality(g['Nationality'])
         g_pos = to_macro_pos(g['Position'])
+        rkey = (normalize_name(g['Name']), normalize_name(g_nat), role_bucket(g_pos))
         tkey = (normalize_name(g['Name']), normalize_name(g_nat), normalize_name(g_pos))
-        if tkey in tuple_to_pid:
+        if rkey in role_to_pid:
+            pid = players_by_id[role_to_pid[rkey]]["player_id"]
+        elif tkey in tuple_to_pid:
             pid = players_by_id[tuple_to_pid[tkey]]["player_id"]
         else:
             pid = make_custom_player_id(g['Name'], g_nat, g_pos)
-        _upsert_player(pid, g['Name'], g_nat, g_pos, g['MarketValue'])
+        _upsert_player(pid, g['Name'], g_nat, g_pos, g['MarketValue'], incoming_is_numeric=False)
 
     for legend_name, info in hist_careers.items():
         nat = normalize_nationality(info.get("nationality", ""))
         pos = to_macro_pos(info.get("position", "Player"))
+        rkey = (normalize_name(legend_name), normalize_name(nat), role_bucket(pos))
         tkey = (normalize_name(legend_name), normalize_name(nat), normalize_name(pos))
-        if tkey in tuple_to_pid:
+        if rkey in role_to_pid:
+            pid = players_by_id[role_to_pid[rkey]]["player_id"]
+        elif tkey in tuple_to_pid:
             pid = players_by_id[tuple_to_pid[tkey]]["player_id"]
         else:
             pid = make_custom_player_id(legend_name, nat, pos)
-        _upsert_player(pid, legend_name, nat, pos, 80000000)
+        _upsert_player(pid, legend_name, nat, pos, 80000000, incoming_is_numeric=False)
 
     clean_players = list(players_by_id.values())
     clean_players.sort(key=lambda x: (-x['MarketValue'], x['Name'].lower(), str(x['player_id'])))

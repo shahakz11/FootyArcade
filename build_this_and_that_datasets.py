@@ -33,6 +33,7 @@ from collections import defaultdict
 from itertools import combinations
 
 from scripts.alias_utils import (
+    filter_and_canonicalize_players,
     load_aliases_config,
     get_player_alias_map,
     normalize_search_text,
@@ -316,7 +317,8 @@ def load_player_whitelist():
     """Load all_players.json → {name: {MarketValue, Nationality, Position}}."""
     path = os.path.join(ROOT_DIR, "all_players.json")
     with open(path, "r", encoding="utf-8") as f:
-        data = json.load(f)
+        raw_data = json.load(f)
+    data = filter_and_canonicalize_players(raw_data, load_aliases_config())
     info = {}
     for p in data:
         n = p["Name"]
@@ -910,13 +912,66 @@ def _read_existing_tat_prefix(csv_path, preserve_max_day=180):
     return raw_prefix, header, max_day, used_keys
 
 
+def refresh_existing_metadata(csv_path=OUTPUT_CSV):
+    """Refresh answer_details metadata (position, nationality, market_value) in place from canonicalized all_players.json."""
+    if not os.path.exists(csv_path):
+        raise FileNotFoundError(f"{csv_path} not found")
+    player_info = load_player_whitelist()
+    by_norm = {}
+    for name, pi in player_info.items():
+        nk = normalize_search_text(name)
+        if nk not in by_norm or pi.get("MarketValue", 0) > by_norm[nk].get("MarketValue", 0):
+            by_norm[nk] = pi
+
+    with open(csv_path, "r", encoding="utf-8", newline="") as f:
+        reader = csv.DictReader(f)
+        fieldnames = reader.fieldnames
+        rows = list(reader)
+
+    updated = 0
+    for row in rows:
+        details = json.loads(row.get("answer_details") or "[]")
+        changed = False
+        for d in details:
+            pname = d.get("name") or ""
+            pi = player_info.get(pname) or by_norm.get(normalize_search_text(pname))
+            if not pi:
+                continue
+            new_pos = pi.get("Position", "")
+            new_nat = pi.get("Nationality", "")
+            new_mv = pi.get("MarketValue", 0)
+            if new_pos and d.get("position") != new_pos:
+                d["position"] = new_pos
+                changed = True
+                updated += 1
+            if new_nat and not d.get("nationality"):
+                d["nationality"] = new_nat
+                changed = True
+            if new_mv and new_mv > (d.get("market_value") or 0):
+                d["market_value"] = new_mv
+                changed = True
+        if changed:
+            row["answer_details"] = json.dumps(details, ensure_ascii=False)
+
+    with open(csv_path, "w", encoding="utf-8", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(rows)
+    print(f"✅ Refreshed {updated} answer_details position entries in {csv_path}")
+
+
 def main():
     import argparse
     parser = argparse.ArgumentParser(description="Playmaker — This & That Dataset Generator")
+    parser.add_argument("--refresh-metadata", action="store_true", help="Refresh answer_details metadata in daily_this_and_that_games.csv from canonicalized all_players.json")
     parser.add_argument("--append-expand", action="store_true", help="Append Days preserve_days+1..target_days while preserving Days 1..preserve_days verbatim")
     parser.add_argument("--target-days", type=int, default=CYCLE_LENGTH, help="Target total days (default: 360)")
     parser.add_argument("--preserve-days", type=int, default=180, help="Preserve existing Days 1..N verbatim (default: 180)")
     args = parser.parse_args()
+
+    if args.refresh_metadata:
+        refresh_existing_metadata(OUTPUT_CSV)
+        return
 
     print("=" * 65)
     print("  Playmaker — This & That Dataset Generator")

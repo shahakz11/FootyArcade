@@ -21,9 +21,19 @@ import math
 import re
 import unicodedata
 from collections import defaultdict, Counter
-import pandas as pd
-import kagglehub
+try:
+    import pandas as pd
+except ImportError:
+    pd = None
+try:
+    import kagglehub
+except ImportError:
+    kagglehub = None
 from build_player_chain_datasets import clean_club_name
+from scripts.alias_utils import (
+    filter_and_canonicalize_players,
+    load_aliases_config,
+)
 from scripts.name_normalization import (
     normalize_player_name,
     dedupe_canonical_names,
@@ -106,7 +116,8 @@ def load_data():
     # 1. Load all_players.json and build (norm_name, nationality) -> best canonical spelling
     all_players_file = os.path.join(base_dir, 'all_players.json')
     with open(all_players_file, 'r', encoding='utf-8') as f:
-        all_players_data = json.load(f)
+        raw_players_data = json.load(f)
+    all_players_data = filter_and_canonicalize_players(raw_players_data, load_aliases_config())
 
     name_nat_canonical = {}
     player_prominence = defaultdict(float)
@@ -638,14 +649,103 @@ def enrich_existing_puzzles(club_nat_players, player_prominence):
     return df_out
 
 
+def canonicalize_existing_puzzles():
+    """Canonicalize alias-only player names in daily_passport_fc_games.csv offline using canonicalized all_players.json."""
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    all_players_file = os.path.join(base_dir, 'all_players.json')
+    out_csv = os.path.join(base_dir, 'daily_passport_fc_games.csv')
+    if not os.path.exists(out_csv):
+        return None
+
+    with open(all_players_file, 'r', encoding='utf-8') as f:
+        raw_players_data = json.load(f)
+    canon_players = filter_and_canonicalize_players(raw_players_data, load_aliases_config())
+
+    primary_names = {p['Name'] for p in canon_players if p.get('Name')}
+    by_norm_nat = {}
+    alias_to_primary_nat = {}
+    alias_to_primary = {}
+    player_prominence = defaultdict(float)
+
+    for p in canon_players:
+        pname = p.get('Name', '')
+        if not pname or re.search(r'\(\s*all\s*\)$', pname, re.I):
+            continue
+        nat = clean_nation_name(p.get('Nationality', ''))
+        mv = float(p.get('MarketValue') or 0.0)
+        norm = normalize_name(pname).lower()
+        player_prominence[norm] = max(player_prominence[norm], mv)
+        if nat:
+            k = (norm, nat)
+            if k not in by_norm_nat or mv > by_norm_nat[k][1]:
+                by_norm_nat[k] = (pname, mv)
+        for a in (p.get('Aliases') or []):
+            if not a or a == pname or a in primary_names:
+                continue
+            if nat:
+                ak = (a, nat)
+                if ak not in alias_to_primary_nat or mv > alias_to_primary_nat[ak][1]:
+                    alias_to_primary_nat[ak] = (pname, mv)
+            if a not in alias_to_primary or mv > alias_to_primary[a][1]:
+                alias_to_primary[a] = (pname, mv)
+
+    def _resolve_name(name, nat):
+        if name in primary_names:
+            return name
+        if (name, nat) in alias_to_primary_nat:
+            return alias_to_primary_nat[(name, nat)][0]
+        nk = (normalize_name(name).lower(), nat)
+        if nk in by_norm_nat:
+            return by_norm_nat[nk][0]
+        if name in alias_to_primary:
+            return alias_to_primary[name][0]
+        return name
+
+    with open(out_csv, 'r', encoding='utf-8', newline='') as f:
+        reader = csv.DictReader(f)
+        fieldnames = reader.fieldnames
+        rows = list(reader)
+
+    replaced = 0
+    for row in rows:
+        nat = clean_nation_name(row.get('nationality', ''))
+        vp = json.loads(row['valid_players'])
+        sp = json.loads(row['sample_players'])
+        new_vp_raw = []
+        for x in vp:
+            rx = _resolve_name(x, nat)
+            if rx != x:
+                replaced += 1
+            new_vp_raw.append(rx)
+        new_vp = deduplicate_canonical_names(new_vp_raw)
+        new_vp = sorted(new_vp, key=lambda x: player_prominence.get(normalize_name(x).lower(), 0), reverse=True)
+        new_sp_raw = [_resolve_name(x, nat) for x in sp]
+        new_sp = deduplicate_canonical_names(new_sp_raw)[:3]
+        row['valid_players'] = json.dumps(new_vp, ensure_ascii=False)
+        row['sample_players'] = json.dumps(new_sp, ensure_ascii=False)
+        row['pool_size'] = str(len(new_vp))
+
+    with open(out_csv, 'w', encoding='utf-8', newline='') as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(rows)
+    print(f"Canonicalized {replaced} alias-only player entries in {out_csv}")
+    return rows
+
+
 def main():
     import argparse
     parser = argparse.ArgumentParser(description="Passport FC Dataset Builder & Enricher")
+    parser.add_argument('--canonicalize-existing', action='store_true', help="Canonicalize alias-only player names in daily_passport_fc_games.csv offline")
     parser.add_argument('--regenerate-all', action='store_true', help="Re-generate all puzzle combinations from scratch")
     parser.add_argument('--target-days', type=int, default=360, help="Target total days (default: 360)")
     parser.add_argument('--preserve-days', type=int, default=180, help="Preserve existing Days 1..N verbatim (default: 180)")
     parser.add_argument('--append-expand', action='store_true', help="Append new puzzles for Days preserve_days+1..target_days while preserving Days 1..preserve_days verbatim")
     args = parser.parse_args()
+
+    if args.canonicalize_existing:
+        canonicalize_existing_puzzles()
+        return
 
     club_nat_players, club_nat_prominence, player_prominence = load_data()
     out_csv = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'daily_passport_fc_games.csv')
