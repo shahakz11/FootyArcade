@@ -8,6 +8,8 @@
 - **Acerca de y Metodología (ES):** https://playmaker.best/es/about.html
 - **Contact & Support (EN):** https://playmaker.best/contact.html
 - **Contacto y Soporte (ES):** https://playmaker.best/es/contact.html
+- **Report a Bug / Data Error (EN):** https://playmaker.best/report-bug.html
+- **Reportar Error / Datos (ES):** https://playmaker.best/es/report-bug.html
 - **Premier League Trivia Hub (EN / ES):** https://playmaker.best/leagues/premier-league/ | https://playmaker.best/es/ligas/premier-league/
 - **La Liga Trivia Hub (EN / ES):** https://playmaker.best/leagues/la-liga/ | https://playmaker.best/es/ligas/la-liga/
 - **Champions League Trivia Hub (EN / ES):** https://playmaker.best/leagues/champions-league/ | https://playmaker.best/es/ligas/champions-league/

@@ -199,7 +199,7 @@
         {
           "@type": "VideoGame",
           "name": "Club Connect — Daily Football Trivia Game",
-          "description": "Identify the single mystery club that signed all 5 revealed footballers.",
+          "description": "Daily guess the soccer club quiz: identify the single mystery club that signed all 5 revealed footballers.",
           "inLanguage": "en",
           "url": "https://playmaker.best/games/club_connect.html",
           "image": "https://playmaker.best/assets/logo.png",
@@ -272,7 +272,7 @@
               "name": "What is Club Connect?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Club Connect is a daily football puzzle by Playmaker where five footballers share one mystery buying club that signed them all."
+                "text": "Club Connect is a daily guess the soccer club quiz by Playmaker where five footballers share one mystery buying club that signed them all."
               }
             },
             {
@@ -314,6 +314,9 @@
         <div class="flex items-center gap-2 text-on-surface-variant">
             <button id="how-to-play-btn" class="text-on-surface-variant hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5 cursor-pointer" aria-label="How to play instructions" title="How to play">
                 <span class="material-symbols-outlined text-xl" aria-hidden="true">help_outline</span>
+            </button>
+            <button type="button" data-action="open-feedback" class="fa-header-report-btn text-on-surface-variant hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5 cursor-pointer" aria-label="Report puzzle issue" title="Report puzzle issue">
+                <span class="material-symbols-outlined text-xl" aria-hidden="true">flag</span>
             </button>
             <a href="https://www.instagram.com/playmaker.best1" target="_blank" rel="noopener noreferrer" class="fa-social-link hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5" aria-label="Playmaker on Instagram" title="Instagram">
                 <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/></svg>
@@ -422,17 +425,77 @@
                     What is Club Connect?
                 </h2>
                 <p class="font-body text-on-surface-variant text-sm leading-relaxed">
-                    Club Connect is a daily football connection puzzle by Playmaker that challenges fans to deduce the single mystery club that signed five revealed footballers. Each daily puzzle displays five signing cards ordered from the cheapest transfer fee up to the marquee record signing. One player is revealed immediately as your starting clue. Players submit club guesses before exhausting their 3 lives, with every wrong guess deducting a life and flipping the next player card to reveal fee, year, and position details. Built on verified Transfermarkt transfer histories, Club Connect resets daily at 00:00 UTC with local streak tracking and a 7-day archive.
+                    Club Connect is a daily football and guess the soccer club quiz by Playmaker that challenges fans to deduce the single mystery club that signed five revealed footballers. Designed like a daily Wordle deduction puzzle, each board displays five signing cards ordered from the cheapest transfer fee up to the marquee signing. One player is revealed immediately as your starting clue. Players submit club guesses before exhausting 3 lives, with every wrong guess deducting a life and flipping the next player card to reveal fee, year, and position details. Built on verified Transfermarkt transfer histories, Club Connect resets daily at 00:00 UTC.
                 </p>
                 <div class="fa-geo-meta border-t border-white/5 pt-3 px-3 py-2.5 rounded-xl space-y-2 text-xs font-mono text-on-surface-variant">
                     <p><strong>Database Coverage:</strong> Verified senior domestic and international club signings sourced from Transfermarkt, updated to June 2026.</p>
-                    <p><strong>VAR Verification:</strong> Players can submit any disputed answer to the automated VAR engine to appeal real-world transfer and appearance records.</p>
+                    <p><strong>Issue Reporting:</strong> Fixed-answer puzzles do not use automated VAR appeals; use the in-game Report Issue button or /report-bug to flag data errors.</p>
                 </div>
             </article>
 <!-- GEO:ARTICLE_END -->
 
             <!-- GEO:HOWTO_FAQ_START -->
-            <!-- GEO:HOWTO_FAQ_END -->
+            <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="howto-heading">
+                <h2 id="howto-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
+                    How to Play Club Connect
+                </h2>
+                <ol class="space-y-4">
+                    <li class="flex items-start gap-3">
+                        <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">01</span>
+                        <div class="min-w-0">
+                            <h3 class="font-title text-sm font-bold text-on-background">Study the First Revealed Signing</h3>
+                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Begin with the first revealed footballer card, starting from the lowest transfer fee among the five signings.</p>
+                        </div>
+                    </li>
+                    <li class="flex items-start gap-3">
+                        <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">02</span>
+                        <div class="min-w-0">
+                            <h3 class="font-title text-sm font-bold text-on-background">Guess the Mystery Club</h3>
+                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Select the club you believe signed all five players. Each wrong guess costs 1 of your 3 lives and reveals the next player.</p>
+                        </div>
+                    </li>
+                    <li class="flex items-start gap-3">
+                        <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">03</span>
+                        <div class="min-w-0">
+                            <h3 class="font-title text-sm font-bold text-on-background">Solve in Minimal Clues</h3>
+                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Crack the shared club connection as early as possible to maximize your efficiency score and daily streak.</p>
+                        </div>
+                    </li>
+                </ol>
+            </section>
+            <section class="space-y-4" aria-labelledby="faq-heading">
+                <h2 id="faq-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">FREQUENTLY ASKED QUESTIONS</h2>
+                <div class="space-y-3">
+                    <details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors" open>
+                        <summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
+                            <span>What is Club Connect?</span>
+                            <svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+                        </summary>
+                        <div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
+                            <p>Club Connect is a daily guess the soccer club quiz by Playmaker where five footballers share one mystery buying club that signed them all.</p>
+                        </div>
+                    </details>
+                    <details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors">
+                        <summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
+                            <span>How many lives do I get in Club Connect?</span>
+                            <svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+                        </summary>
+                        <div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
+                            <p>You get 3 lives in Club Connect. Every incorrect club guess deducts 1 life and unlocks the next footballer clue card.</p>
+                        </div>
+                    </details>
+                    <details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors">
+                        <summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
+                            <span>How are players ordered in Club Connect?</span>
+                            <svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+                        </summary>
+                        <div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
+                            <p>The five signings are ordered from least expensive to most expensive transfer fee using Transfermarkt records updated to June 2026.</p>
+                        </div>
+                    </details>
+                </div>
+            </section>
+<!-- GEO:HOWTO_FAQ_END -->
 
             <!-- More Daily Challenges (Directory linking all Playmaker games) -->
             <div id="fa-game-suggestions" data-current-game="club_connect">
@@ -461,6 +524,8 @@
             <a href="../about.html" class="hover:underline hover:text-accent transition-colors">About</a>
             <span aria-hidden="true">·</span>
             <a href="../contact.html" class="hover:underline hover:text-accent transition-colors">Contact</a>
+            <span aria-hidden="true">·</span>
+            <a href="../report-bug.html" class="hover:underline hover:text-accent transition-colors">Report Bug</a>
             <span aria-hidden="true">·</span>
             <a href="../privacy.html" class="hover:underline hover:text-accent transition-colors">Privacy Policy</a>
             <span aria-hidden="true">·</span>
@@ -1009,6 +1074,8 @@
                     isCorrect: false,
                     title:     'WRONG CLUB!',
                     message:   `Not ${guessedName}. Here's another player hint.`,
+                    guess:     guessedName,
+                    canVar:    false,
                 });
             }
         }

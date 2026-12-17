@@ -141,6 +141,24 @@
         ]
       }
     ],
+    "rewrites": [
+      {
+        "source": "/report-bug",
+        "destination": "/report-bug.html"
+      },
+      {
+        "source": "/contact",
+        "destination": "/contact.html"
+      },
+      {
+        "source": "/es/report-bug",
+        "destination": "/es/report-bug.html"
+      },
+      {
+        "source": "/es/contact",
+        "destination": "/es/contact.html"
+      }
+    ],
     "redirects": [
       {
         "source": "/index.html",

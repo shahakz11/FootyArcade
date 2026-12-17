@@ -224,7 +224,7 @@
               "name": "Which matches count in Played With?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Played With counts competitive senior club and European appearances sourced from Transfermarkt, updated to June 2026."
+                "text": "Played With counts post-2012 competitive senior club co-appearances in top domestic and European competitions sourced from Transfermarkt, updated to June 2026."
               }
             }
           ]
@@ -261,6 +261,9 @@
                 class="text-on-surface-variant hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5 cursor-pointer"
                 aria-label="How to play instructions" title="How to play">
                 <span class="material-symbols-outlined text-xl" aria-hidden="true">help_outline</span>
+            </button>
+            <button type="button" data-action="open-feedback" class="fa-header-report-btn text-on-surface-variant hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5 cursor-pointer" aria-label="Report puzzle issue" title="Report puzzle issue">
+                <span class="material-symbols-outlined text-xl" aria-hidden="true">flag</span>
             </button>
             <a href="https://www.instagram.com/playmaker.best1" target="_blank" rel="noopener noreferrer"
                 class="fa-social-link hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5"
@@ -477,17 +480,77 @@
                     What is Played With?
                 </h2>
                 <p class="font-body text-on-surface-variant text-sm leading-relaxed">
-                    Played With is a daily football teammate deduction challenge by Playmaker where fans identify a mystery star player through five teammates revealed in ascending order of competitive appearances together: their 20th, 10th, 5th, 2nd, and #1 most frequent career partners. Players submit guesses via an autocomplete catalog with 5 lives to solve the puzzle. Every incorrect guess deducts a life and unlocks the next closer teammate, or players can skip forward to inspect additional clues. Powered by verified Transfermarkt match appearance records across top domestic and European competitions, Played With resets daily at 00:00 UTC with a 7-day archive.
+                    Played With is a daily football and soccer teammate guessing game by Playmaker where fans identify a mystery star player through five teammates revealed in ascending order of post-2012 club co-appearances: their 20th, 10th, 5th, 2nd, and #1 most frequent club partners. Players submit guesses via an autocomplete catalog with 5 lives to solve the puzzle. Every incorrect guess deducts a life and unlocks the next closer teammate, or players can skip forward to inspect additional clues. Powered by verified Transfermarkt post-2012 match appearance records across top domestic and European club competitions, Played With resets daily at 00:00 UTC with a 7-day archive.
                 </p>
                 <div class="fa-geo-meta border-t border-white/5 pt-3 px-3 py-2.5 rounded-xl space-y-2 text-xs font-mono text-on-surface-variant">
-                    <p><strong>Database Coverage:</strong> Competitive senior match appearances in top domestic and European competitions sourced from Transfermarkt, updated to June 2026.</p>
-                    <p><strong>VAR Verification:</strong> Players can submit any disputed answer to the automated VAR engine to appeal real-world transfer and appearance records.</p>
+                    <p><strong>Database Coverage:</strong> Post-2012 competitive senior club co-appearances in top domestic and European competitions sourced from Transfermarkt, updated to June 2026.</p>
+                    <p><strong>Issue Reporting:</strong> Fixed-answer puzzles do not use automated VAR appeals; use the in-game Report Issue button or /report-bug to flag data errors.</p>
                 </div>
             </article>
 <!-- GEO:ARTICLE_END -->
 
             <!-- GEO:HOWTO_FAQ_START -->
-            <!-- GEO:HOWTO_FAQ_END -->
+            <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="howto-heading">
+                <h2 id="howto-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
+                    How to Play Played With
+                </h2>
+                <ol class="space-y-4">
+                    <li class="flex items-start gap-3">
+                        <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">01</span>
+                        <div class="min-w-0">
+                            <h3 class="font-title text-sm font-bold text-on-background">Inspect the First Teammate Clue</h3>
+                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Start with the mystery player's 20th most frequent career teammate and their shared competitive match count.</p>
+                        </div>
+                    </li>
+                    <li class="flex items-start gap-3">
+                        <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">02</span>
+                        <div class="min-w-0">
+                            <h3 class="font-title text-sm font-bold text-on-background">Deduce the Mystery Player</h3>
+                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Submit your guess using autocomplete before losing your 5 lives, or skip to reveal the next closer teammate.</p>
+                        </div>
+                    </li>
+                    <li class="flex items-start gap-3">
+                        <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">03</span>
+                        <div class="min-w-0">
+                            <h3 class="font-title text-sm font-bold text-on-background">Win in Minimal Clues</h3>
+                            <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">Progress through the 10th, 5th, 2nd, and #1 teammates to identify the star in as few clues as possible.</p>
+                        </div>
+                    </li>
+                </ol>
+            </section>
+            <section class="space-y-4" aria-labelledby="faq-heading">
+                <h2 id="faq-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">FREQUENTLY ASKED QUESTIONS</h2>
+                <div class="space-y-3">
+                    <details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors" open>
+                        <summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
+                            <span>What is Played With?</span>
+                            <svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+                        </summary>
+                        <div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
+                            <p>Played With is a daily football teammate deduction game by Playmaker where five teammates are revealed from 20th to #1 most competitive matches played together.</p>
+                        </div>
+                    </details>
+                    <details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors">
+                        <summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
+                            <span>How many lives do I get in Played With?</span>
+                            <svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+                        </summary>
+                        <div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
+                            <p>Players receive 5 lives in Played With. Incorrect guesses deduct 1 life and reveal the next teammate card.</p>
+                        </div>
+                    </details>
+                    <details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors">
+                        <summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">
+                            <span>Which matches count in Played With?</span>
+                            <svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>
+                        </summary>
+                        <div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">
+                            <p>Played With counts post-2012 competitive senior club co-appearances in top domestic and European competitions sourced from Transfermarkt, updated to June 2026.</p>
+                        </div>
+                    </details>
+                </div>
+            </section>
+<!-- GEO:HOWTO_FAQ_END -->
 
             <!-- More Daily Challenges (Directory linking all Playmaker games) -->
             <div id="fa-game-suggestions" data-current-game="played_with">
@@ -643,6 +706,8 @@
             <a href="../about.html" class="hover:underline hover:text-accent transition-colors">About</a>
             <span aria-hidden="true">·</span>
             <a href="../contact.html" class="hover:underline hover:text-accent transition-colors">Contact</a>
+            <span aria-hidden="true">·</span>
+            <a href="../report-bug.html" class="hover:underline hover:text-accent transition-colors">Report Bug</a>
             <span aria-hidden="true">·</span>
             <a href="../privacy.html" class="hover:underline hover:text-accent transition-colors">Privacy Policy</a>
             <span aria-hidden="true">·</span>
@@ -1180,7 +1245,9 @@
                 FootyUI.showFeedback({
                     isCorrect: false,
                     title: 'INCORRECT GUESS',
-                    message: `${playerName} is not the mystery player of the day!`
+                    message: `${playerName} is not the mystery player of the day!`,
+                    guess: playerName,
+                    canVar: false
                 });
 
                 if (livesCtrl.isDead()) {

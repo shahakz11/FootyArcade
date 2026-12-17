@@ -61,6 +61,9 @@ function sanitizeRow(row) {
 function buildFeedbackRow(headers, payload, timestamp) {
   return headers.map(function(header) {
     var h = (header || '').toString().trim().toLowerCase();
+    if (h.indexOf('back') !== -1) {
+      return payload.isBackInTime !== undefined && payload.isBackInTime !== null ? payload.isBackInTime : '';
+    }
     if (h.indexOf('time') !== -1 || h.indexOf('date') !== -1) {
       return timestamp;
     }
@@ -81,6 +84,18 @@ function buildFeedbackRow(headers, payload, timestamp) {
     }
     if (h.indexOf('url') !== -1 || h.indexOf('page') !== -1) {
       return payload.url || '';
+    }
+    if (h.indexOf('game') !== -1) {
+      return payload.gameId || '';
+    }
+    if (h.indexOf('puzzle id') !== -1 || h === 'puzzle_id') {
+      return payload.puzzleId !== undefined && payload.puzzleId !== null ? payload.puzzleId : '';
+    }
+    if (h.indexOf('puzzle') !== -1) {
+      return payload.puzzleNum !== undefined && payload.puzzleNum !== null ? payload.puzzleNum : '';
+    }
+    if (h.indexOf('guess') !== -1) {
+      return payload.guess || '';
     }
     return '';
   });
@@ -194,7 +209,7 @@ function ensureEventsHeaders(sheet) {
 }
 
 /**
- * Ensures Feedback sheet headers include Visitor ID and Session ID without shifting data.
+ * Ensures Feedback sheet headers include Visitor ID, Session ID, and puzzle metadata columns without shifting data.
  */
 function ensureFeedbackHeaders(sheet) {
   var lastCol = sheet.getLastColumn();
@@ -206,7 +221,12 @@ function ensureFeedbackHeaders(sheet) {
       'Email',
       'Visitor ID',
       'Session ID',
-      'URL'
+      'URL',
+      'Game ID',
+      'Puzzle Number',
+      'Puzzle ID',
+      'Back in Time',
+      'Disputed Guess'
     ];
     sheet.appendRow(defaultHeaders);
     sheet.getRange(1, 1, 1, defaultHeaders.length)
@@ -218,24 +238,27 @@ function ensureFeedbackHeaders(sheet) {
 
   var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
   var norm = headers.map(function(h) { return (h || '').toString().trim().toLowerCase(); });
-  var hasVisitorId = norm.some(function(h) { return h.indexOf('visitor') !== -1; });
-  var hasSessionId = norm.some(function(h) { return h.indexOf('session') !== -1; });
 
-  if (!hasVisitorId) {
-    var nextCol = sheet.getLastColumn() + 1;
-    sheet.getRange(1, nextCol).setValue('Visitor ID')
-      .setFontWeight('bold')
-      .setBackground('#1c1b1b')
-      .setFontColor('#ffffff');
-    headers.push('Visitor ID');
-  }
-  if (!hasSessionId) {
-    var nextCol = sheet.getLastColumn() + 1;
-    sheet.getRange(1, nextCol).setValue('Session ID')
-      .setFontWeight('bold')
-      .setBackground('#1c1b1b')
-      .setFontColor('#ffffff');
-    headers.push('Session ID');
+  var expectedCols = [
+    { name: 'Visitor ID', check: function(n) { return n.some(function(h) { return h.indexOf('visitor') !== -1; }); } },
+    { name: 'Session ID', check: function(n) { return n.some(function(h) { return h.indexOf('session') !== -1; }); } },
+    { name: 'Game ID', check: function(n) { return n.some(function(h) { return h.indexOf('game') !== -1; }); } },
+    { name: 'Puzzle Number', check: function(n) { return n.some(function(h) { return h.indexOf('puzzle') !== -1 && h.indexOf('puzzle id') === -1 && h !== 'puzzle_id'; }); } },
+    { name: 'Puzzle ID', check: function(n) { return n.some(function(h) { return h.indexOf('puzzle id') !== -1 || h === 'puzzle_id'; }); } },
+    { name: 'Back in Time', check: function(n) { return n.some(function(h) { return h.indexOf('back') !== -1; }); } },
+    { name: 'Disputed Guess', check: function(n) { return n.some(function(h) { return h.indexOf('guess') !== -1; }); } }
+  ];
+
+  for (var i = 0; i < expectedCols.length; i++) {
+    if (!expectedCols[i].check(norm)) {
+      var nextCol = sheet.getLastColumn() + 1;
+      sheet.getRange(1, nextCol).setValue(expectedCols[i].name)
+        .setFontWeight('bold')
+        .setBackground('#1c1b1b')
+        .setFontColor('#ffffff');
+      headers.push(expectedCols[i].name);
+      norm.push(expectedCols[i].name.toLowerCase());
+    }
   }
 
   return headers;

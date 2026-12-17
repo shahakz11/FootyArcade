@@ -193,39 +193,66 @@
             </p>
         </section>
 
-        <!-- Section 1: Bug Reports & Direct Feedback -->
+        <!-- Section 1: Direct Contact Form & Bug Reports -->
         <section class="space-y-4 border-t border-white/5 pt-8">
-            <h2 class="font-title text-lg font-bold text-white uppercase tracking-wider">1. Reporte de Errores y Comentarios</h2>
+            <h2 class="font-title text-lg font-bold text-white uppercase tracking-wider">1. Enviar Mensaje o Reportar un Error</h2>
             <div class="glass-card border border-white/10 rounded-xl p-6 space-y-5">
                 <p class="text-on-surface-variant text-sm leading-relaxed">
-                    ¿Encontraste un fallo de diseño, un fichaje faltante, una errata de traducción o tienes una idea para un nuevo reto diario? Envía tu mensaje directamente desde nuestro formulario integrado sin necesidad de cuenta, con correo electrónico opcional si deseas respuesta.
+                    ¿Tienes una consulta general, propuesta de colaboración, sugerencia o comentario sobre <strong>Playmaker</strong>? Usa el formulario a continuación sin necesidad de cuenta, con correo electrónico opcional si deseas respuesta. Para errores en un reto, respuestas faltantes o datos de fichajes, visita directamente nuestra página de <a href="report-bug.html" class="text-accent hover:underline font-medium">Reportar un Error</a>.
                 </p>
-                <div class="flex flex-wrap items-center gap-3">
-                    <button type="button" data-action="open-feedback" class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-accent text-black font-title text-xs sm:text-sm font-bold uppercase tracking-wider hover:brightness-110 active:scale-95 transition-all cursor-pointer">
-                        <span class="material-symbols-outlined text-base" aria-hidden="true">chat</span>
-                        <span>Reportar un Error / Enviar Comentarios</span>
-                    </button>
-                    <a href="about.html" class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-white/5 border border-white/10 text-on-background hover:border-accent hover:text-accent font-mono text-xs sm:text-sm uppercase tracking-wider transition-colors">
-                        <span class="material-symbols-outlined text-base" aria-hidden="true">info</span>
-                        <span>Ver Metodología</span>
-                    </a>
-                </div>
+                <form id="contact-form" class="space-y-4" novalidate>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label for="contact-category" class="block font-mono text-[11px] uppercase tracking-wider text-on-surface-variant mb-1.5">Categoría</label>
+                            <select id="contact-category" name="category" class="w-full bg-background/80 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-accent">
+                                <option value="General Contact">Contacto General</option>
+                                <option value="Suggestion">Sugerencia</option>
+                                <option value="Bug Report">Reporte de Error</option>
+                                <option value="Wrong / Missing Answer">Respuesta Incorrecta / Faltante</option>
+                                <option value="Player / Transfer Data Error">Error de Jugador / Fichaje</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="contact-email" class="block font-mono text-[11px] uppercase tracking-wider text-on-surface-variant mb-1.5">Correo Electrónico (Opcional)</label>
+                            <input id="contact-email" name="email" type="email" placeholder="tu@ejemplo.com" class="w-full bg-background/80 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder:text-on-surface-variant/60 focus:outline-none focus:border-accent" />
+                        </div>
+                    </div>
+                    <div>
+                        <label for="contact-message" class="block font-mono text-[11px] uppercase tracking-wider text-on-surface-variant mb-1.5">Mensaje <span class="text-accent">*</span></label>
+                        <textarea id="contact-message" name="message" rows="4" required placeholder="Cuéntanos cómo podemos ayudarte..." class="w-full bg-background/80 border border-white/15 rounded-xl px-3.5 py-2.5 text-sm text-white placeholder:text-on-surface-variant/60 focus:outline-none focus:border-accent resize-y"></textarea>
+                    </div>
+                    <div id="contact-status" class="hidden text-xs font-mono rounded-lg px-3.5 py-2.5 border" role="status" aria-live="polite"></div>
+                    <div class="flex flex-wrap items-center gap-3 pt-1">
+                        <button type="submit" id="contact-submit" class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-accent text-black font-title text-xs sm:text-sm font-bold uppercase tracking-wider hover:brightness-110 active:scale-95 transition-all cursor-pointer">
+                            <span class="material-symbols-outlined text-base" aria-hidden="true">chat</span>
+                            <span>Enviar Mensaje</span>
+                        </button>
+                        <a href="report-bug.html" class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-white/5 border border-white/10 text-on-background hover:border-accent hover:text-accent font-mono text-xs sm:text-sm uppercase tracking-wider transition-colors">
+                            <span class="material-symbols-outlined text-base" aria-hidden="true">flag</span>
+                            <span>Reportar Error de Reto</span>
+                        </a>
+                        <a href="about.html" class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-white/5 border border-white/10 text-on-background hover:border-accent hover:text-accent font-mono text-xs sm:text-sm uppercase tracking-wider transition-colors">
+                            <span class="material-symbols-outlined text-base" aria-hidden="true">info</span>
+                            <span>Ver Metodología</span>
+                        </a>
+                    </div>
+                </form>
             </div>
         </section>
 
-        <!-- Section 2: In-Game VAR Appeals -->
+        <!-- Section 2: In-Game VAR Appeals & Puzzle Issue Reporting -->
         <section class="space-y-4 border-t border-white/5 pt-8">
             <h2 class="font-title text-lg font-bold text-white uppercase tracking-wider">2. Apelaciones al VAR y Respuestas Disputadas</h2>
             <div class="glass-card border border-white/10 rounded-xl p-6 space-y-4">
                 <div class="flex items-center gap-2 text-accent font-mono text-xs uppercase tracking-widest">
                     <span class="material-symbols-outlined text-base" aria-hidden="true">rule</span>
-                    <span>Verificación Automatizada en Tiempo Real</span>
+                    <span>VAR Automatizado (6 Modos) y Reporte Directo (5 Modos)</span>
                 </div>
                 <p class="text-on-background text-sm leading-relaxed">
-                    Si consideras que un futbolista o club válido fue rechazado en un reto diario —por ejemplo, una cesión, una aparición histórica en copa o un caso de doble nacionalidad—, no necesitas esperar revisión manual. Activa una <strong>Apelación al VAR</strong> directamente desde el tablero del juego.
+                    En los modos multirrespuesta (<strong>Máximos Goleadores</strong>, <strong>Top Fichajes</strong>, <strong>Cadena de Jugadores</strong>, <strong>Pasaporte FC</strong>, <strong>Cualquiera Menos</strong> y <strong>Esto y Aquello</strong>), puedes activar una <strong>Apelación al VAR</strong> desde el tablero si un futbolista o club válido fue rechazado. Nuestro sistema envía el caso mediante <strong>Google Apps Script</strong> a <strong>Groq AI (Llama)</strong> para verificarlo en tiempo real frente a Transfermarkt y actas oficiales.
                 </p>
                 <p class="text-on-surface-variant text-sm leading-relaxed">
-                    Nuestro sistema automatizado de VAR envía el caso mediante <strong>Google Apps Script</strong> a <strong>Groq AI (Llama)</strong> para verificarlo en tiempo real frente a registros verificados de Transfermarkt y actas oficiales. Las apelaciones aprobadas se guardan como correcciones compartidas para que todos los jugadores se beneficien de inmediato.
+                    En los modos de respuesta fija (<strong>Conexión de Clubes</strong>, <strong>Jugó Con</strong>, <strong>Destino de Fichaje</strong>, <strong>Once Inicial</strong> y <strong>Compañeros</strong>), usa el botón <strong>Reportar Error</strong> en el juego, el icono de bandera en el encabezado o <a href="report-bug.html" class="text-accent hover:underline">/es/report-bug</a> para que nuestro equipo revise y corrija los datos directamente.
                 </p>
             </div>
         </section>
@@ -303,6 +330,8 @@
         <div class="fa-footer-links">
             <a href="about.html" class="hover:underline hover:text-accent transition-colors">Acerca de</a>
             <span aria-hidden="true">·</span>
+            <a href="report-bug.html" class="hover:underline hover:text-accent transition-colors">Reportar Error</a>
+            <span aria-hidden="true">·</span>
             <a href="contact.html" class="text-accent underline font-bold">Contacto</a>
             <span aria-hidden="true">·</span>
             <a href="privacy.html" class="hover:underline hover:text-accent transition-colors">Política de Privacidad</a>
@@ -362,7 +391,72 @@
         </div>
 <!-- GEO:LEGAL_FOOTER_LINKS_END -->
     </footer>
-    <script src="../games/footy-i18n.js?v=12"></script>
-    <script src="../games/footy-ui.js?v=12"></script>
+    <script src="../games/footy-i18n.js?v=14"></script>
+    <script src="../games/footy-ui.js?v=14"></script>
+    <script>
+      (function () {
+        var form = document.getElementById('contact-form');
+        if (!form) return;
+        var categoryEl = document.getElementById('contact-category');
+        var emailEl = document.getElementById('contact-email');
+        var messageEl = document.getElementById('contact-message');
+        var statusEl = document.getElementById('contact-status');
+        var submitBtn = document.getElementById('contact-submit');
+
+        var params = new URLSearchParams(window.location.search);
+        var qGame = params.get('game') || '';
+        var qPuzzle = params.get('puzzle') || '';
+        var qCategory = params.get('category') || '';
+        if (qCategory && categoryEl) {
+          for (var i = 0; i < categoryEl.options.length; i++) {
+            if (categoryEl.options[i].value === qCategory) {
+              categoryEl.value = qCategory;
+              break;
+            }
+          }
+        }
+
+        function showStatus(msg, isError) {
+          if (!statusEl) return;
+          statusEl.textContent = msg;
+          statusEl.classList.remove('hidden', 'text-accent', 'border-accent/40', 'bg-accent/10', 'text-red-400', 'border-red-400/40', 'bg-red-500/10');
+          if (isError) {
+            statusEl.classList.add('text-red-400', 'border-red-400/40', 'bg-red-500/10');
+          } else {
+            statusEl.classList.add('text-accent', 'border-accent/40', 'bg-accent/10');
+          }
+        }
+
+        form.addEventListener('submit', function (e) {
+          e.preventDefault();
+          var message = messageEl ? messageEl.value.trim() : '';
+          if (!message) {
+            showStatus('Por favor escribe tu mensaje antes de enviar.', true);
+            if (messageEl) messageEl.focus();
+            return;
+          }
+          if (submitBtn) submitBtn.disabled = true;
+          var payload = {
+            category: categoryEl ? categoryEl.value : 'General Contact',
+            message: message,
+            email: emailEl ? emailEl.value.trim() : '',
+            gameId: qGame,
+            puzzleNum: qPuzzle ? (parseInt(qPuzzle, 10) || qPuzzle) : ''
+          };
+          var sendPromise = (typeof FootyUI !== 'undefined' && typeof FootyUI.submitFeedbackPayload === 'function')
+            ? FootyUI.submitFeedbackPayload(payload)
+            : Promise.resolve({ ok: true, simulated: true });
+
+          sendPromise.then(function () {
+            showStatus('¡Mensaje recibido! Gracias por contactar con Playmaker.', false);
+            if (messageEl) messageEl.value = '';
+          }).catch(function () {
+            showStatus('No pudimos enviar tu mensaje ahora. Inténtalo de nuevo en unos instantes.', true);
+          }).finally(function () {
+            if (submitBtn) submitBtn.disabled = false;
+          });
+        });
+      })();
+    </script>
 </body>
 </html>

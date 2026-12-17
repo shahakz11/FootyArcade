@@ -898,6 +898,98 @@ textarea.fa-feedback-input:focus,
     border-color: rgb(var(--fa-accent-rgb, 57, 255, 20));
     box-shadow: 0 0 10px var(--fa-accent-glow, rgba(57, 255, 20, 0.15));
 }
+.fa-feedback-context-pill {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 9999px;
+    background: #18181b;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    line-height: 1.3;
+    color: #d4d4d8;
+    margin-bottom: 14px;
+    max-width: 100%;
+}
+.fa-feedback-context-pill.hidden {
+    display: none;
+}
+.fa-feedback-secondary-links {
+    margin-top: 14px;
+    text-align: center;
+    font-size: 11px;
+    line-height: 1.4;
+    color: #a1a1aa;
+}
+.fa-feedback-secondary-links a {
+    color: #d4d4d8;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    transition: color 0.15s ease;
+}
+.fa-feedback-secondary-links a:hover,
+.fa-feedback-secondary-links a:focus-visible {
+    color: rgb(var(--fa-accent-rgb, 57, 255, 20));
+}
+.fa-report-issue-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin-top: 8px;
+    padding: 4px 10px;
+    min-height: 30px;
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #e4e4e7;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: border-color 0.18s ease, color 0.18s ease, background-color 0.18s ease;
+}
+.fa-report-issue-link:hover,
+.fa-report-issue-link:focus-visible {
+    border-color: rgb(var(--fa-accent-rgb, 57, 255, 20));
+    color: rgb(var(--fa-accent-rgb, 57, 255, 20));
+    background: rgba(255, 255, 255, 0.1);
+}
+.fa-header-report-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    min-width: 36px;
+    padding: 6px;
+    border-radius: 0.5rem;
+    box-sizing: border-box;
+    flex-shrink: 0;
+}
+@media (max-width: 640px), (pointer: coarse) {
+    .fa-header-report-btn {
+        min-width: 44px;
+        min-height: 44px;
+        padding: 10px;
+    }
+}
+@media (max-width: 480px) {
+    header:not(.fa-game-header) .fa-social-link,
+    header:not(.fa-game-header) .fa-header-report-btn,
+    header:not(.fa-game-header) #how-to-play-btn {
+        min-width: 34px;
+        min-height: 44px;
+        padding: 6px 4px;
+    }
+}
+.fa-header-report-btn:focus-visible {
+    outline: 2px solid rgb(var(--fa-accent-rgb, 57, 255, 20));
+    outline-offset: 2px;
+}
 
 /* ── Shared high-contrast guess input borders (WCAG 2.2 SC 1.4.11 / G209) ── */
 input#guess-input {

@@ -46,6 +46,14 @@ ES_VAR_TEXT = (
     "Los jugadores pueden enviar cualquier respuesta disputada al motor "
     "automatizado del VAR para apelar registros reales de fichajes y partidos."
 )
+EN_REPORT_ISSUE_TEXT = (
+    "Fixed-answer puzzles do not use automated VAR appeals; use the in-game "
+    "Report Issue button or /report-bug to flag data errors."
+)
+ES_REPORT_ISSUE_TEXT = (
+    "Los retos de respuesta fija no usan VAR automático; usa el botón "
+    "Reportar Problema en el juego o /es/report-bug para avisar errores."
+)
 
 HOMEPAGE_FAQS = {
     "en": [
@@ -218,6 +226,8 @@ def render_llms_txt(games):
         f"- **Acerca de y Metodología (ES):** {SITE_URL}/es/about.html",
         f"- **Contact & Support (EN):** {SITE_URL}/contact.html",
         f"- **Contacto y Soporte (ES):** {SITE_URL}/es/contact.html",
+        f"- **Report a Bug / Data Error (EN):** {SITE_URL}/report-bug.html",
+        f"- **Reportar Error / Datos (ES):** {SITE_URL}/es/report-bug.html",
         f"- **Premier League Trivia Hub (EN / ES):** {SITE_URL}/leagues/premier-league/ | {SITE_URL}/es/ligas/premier-league/",
         f"- **La Liga Trivia Hub (EN / ES):** {SITE_URL}/leagues/la-liga/ | {SITE_URL}/es/ligas/la-liga/",
         f"- **Champions League Trivia Hub (EN / ES):** {SITE_URL}/leagues/champions-league/ | {SITE_URL}/es/ligas/champions-league/",
@@ -414,20 +424,29 @@ def render_game_jsonld_script(game_cfg, lang="en", indent="    "):
 
 def render_game_article(game_cfg, lang="en", indent="            "):
     is_es = lang == "es"
+    supports_var = bool(game_cfg.get("supportsVar", True))
     if is_es:
         heading = f"¿Qué es {game_cfg['name_es']}?"
         body = game_cfg["articleBody_es"]
         cov_label = "Cobertura de la Base de Datos:"
         cov_text = game_cfg["databaseCoverage_es"]
-        var_label = "Verificación VAR:"
-        var_text = ES_VAR_TEXT
+        if supports_var:
+            var_label = "Verificación VAR:"
+            var_text = ES_VAR_TEXT
+        else:
+            var_label = "Reporte de Errores:"
+            var_text = ES_REPORT_ISSUE_TEXT
     else:
         heading = f"What is {game_cfg['name']}?"
         body = game_cfg["articleBody"]
         cov_label = "Database Coverage:"
         cov_text = game_cfg["databaseCoverage"]
-        var_label = "VAR Verification:"
-        var_text = EN_VAR_TEXT
+        if supports_var:
+            var_label = "VAR Verification:"
+            var_text = EN_VAR_TEXT
+        else:
+            var_label = "Issue Reporting:"
+            var_text = EN_REPORT_ISSUE_TEXT
 
     raw = "\n".join([
         '<article class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4">',
@@ -819,6 +838,8 @@ TRUST_FOOTER_PAGES = (
     ("es/about.html", "es"),
     ("contact.html", "en"),
     ("es/contact.html", "es"),
+    ("report-bug.html", "en"),
+    ("es/report-bug.html", "es"),
     ("privacy.html", "en"),
     ("es/privacy.html", "es"),
     ("terms.html", "en"),

@@ -501,6 +501,8 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "https://playmaker.best/es/about.html",
             "https://playmaker.best/contact.html",
             "https://playmaker.best/es/contact.html",
+            "https://playmaker.best/report-bug.html",
+            "https://playmaker.best/es/report-bug.html",
             "https://playmaker.best/privacy.html",
             "https://playmaker.best/es/privacy.html",
             "https://playmaker.best/terms.html",
@@ -807,7 +809,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "xhtml": "http://www.w3.org/1999/xhtml",
         }
         url_nodes = root.findall("sm:url", ns)
-        self.assertEqual(len(url_nodes), 55, f"Expected 55 canonical URLs in sitemap.xml, found {len(url_nodes)}")
+        self.assertEqual(len(url_nodes), 57, f"Expected 57 canonical URLs in sitemap.xml, found {len(url_nodes)}")
 
         for node in url_nodes:
             loc = node.findtext("sm:loc", default="", namespaces=ns).strip()
