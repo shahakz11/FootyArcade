@@ -40,38 +40,9 @@ jobs:
           npm ci --no-audit --no-fund
           npm run build:runtime
 
-      - name: Compile daily puzzles
+      - name: Compile, stage, and verify site guardrails
         run: |
-          python fetch_daily.py --max-back-days 7
-
-      - name: Verify analytics, consent, traffic-source, and storage contracts
-        run: |
-          python3 -m unittest tests/test_analytics_event_tracking.py
-          node tests/test_cookie_consent.js
-          node tests/test_traffic_source_tracking.js
-          node tests/test_footy_storage_dates.js
-          node tests/test_analytics_runtime_contract.js
-
-      - name: Stage and verify Firebase Hosting dist
-        run: |
-          python scripts/stage_hosting_dist.py
-          python -m unittest tests/test_stage_hosting_dist.py
-
-      - name: Verify VAR guardrails on compiled pages
-        run: |
-          python -m unittest tests/test_var_mechanism.py
-
-      - name: Verify GEO parity, dataset claims parity, content hubs, SEO robots/sitemap, game suggestions, and Spanish localization
-        run: |
-          python -m unittest tests/test_dataset_claims_parity.py tests/test_geo_parity.py tests/test_content_hubs_and_guides.py tests/test_seo_robots_sitemap.py tests/test_game_suggestions.py tests/test_spanish_localization.py
-
-      - name: Verify Material Symbols icon subset
-        run: |
-          python -m unittest tests/test_material_symbols_subset.py
-
-      - name: Verify icon accessibility and aria-labels
-        run: |
-          python -m unittest tests/test_icon_accessibility.py
+          python scripts/verify_ci.py --stage compile_and_stage
 
       - name: Package compiled site outputs for deploy
         if: github.event_name != 'pull_request'
@@ -100,7 +71,7 @@ jobs:
 
       - name: Verify daily puzzles (Blocking Deterministic Gate)
         run: |
-          python scripts/verify_daily_puzzles.py --offsets 0-7 --no-ai-guard --no-fix --no-report-sheet --dry-run
+          python scripts/verify_ci.py --stage verify_daily_puzzles
 
       - name: Verify all cycle days & master catalogs (Advisory until legacy data cleanup)
         continue-on-error: true
@@ -121,7 +92,7 @@ jobs:
 
       - name: Verify puzzle verifier and This & That integrity
         run: |
-          python -m unittest tests/test_puzzle_verifier.py tests/test_this_and_that_integrity.py
+          python scripts/verify_ci.py --stage verify_puzzle_integrity
 
   deploy:
     name: Deploy to Firebase Hosting
