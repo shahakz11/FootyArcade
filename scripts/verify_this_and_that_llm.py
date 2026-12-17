@@ -20,7 +20,6 @@ import json
 import time
 import re
 import argparse
-import unicodedata
 import urllib.request
 import urllib.error
 
@@ -28,6 +27,11 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
+
+try:
+    from scripts.alias_utils import normalize_text
+except ImportError:
+    from alias_utils import normalize_text
 
 
 def get_gemini_api_key():
@@ -164,9 +168,16 @@ def _normalize_name(s):
     """Normalizes string for robust accent-insensitive and case-insensitive comparison."""
     if not s or not isinstance(s, str):
         return ""
-    s = unicodedata.normalize("NFKD", s)
-    s = "".join(c for c in s if not unicodedata.combining(c)).lower().strip()
-    return s
+    return normalize_text(
+        s,
+        strip_invisible=False,
+        latin_map=None,
+        unicode_form="NFKD",
+        ascii_only=False,
+        lowercase=True,
+        punctuation_mode="preserve",
+        collapse_whitespace=False,
+    )
 
 
 def load_all_players_catalog(catalog_path=None):

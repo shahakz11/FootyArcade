@@ -19,11 +19,11 @@ import os
 import json
 import csv
 import re
-import unicodedata
 import random
 from collections import defaultdict, Counter
 import pandas as pd
 import kagglehub
+from scripts.alias_utils import normalize_text
 from scripts.nationality_utils import normalize_nationality
 
 # Club name cleaning patterns
@@ -92,10 +92,16 @@ def clean_club_name(raw_name: str) -> str:
 
 
 def normalize_string(s: str) -> str:
-    if not s:
-        return ""
-    nfkd = unicodedata.normalize('NFKD', s)
-    return ''.join(c for c in nfkd if not unicodedata.combining(c)).strip()
+    return normalize_text(
+        s,
+        strip_invisible=False,
+        latin_map=None,
+        unicode_form='NFKD',
+        ascii_only=False,
+        lowercase=False,
+        punctuation_mode='preserve',
+        collapse_whitespace=False,
+    )
 
 
 def load_dataset():

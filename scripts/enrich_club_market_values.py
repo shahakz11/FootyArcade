@@ -14,16 +14,28 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
-from scripts.alias_utils import (
-    canonicalize_club_key,
-    filter_and_canonicalize_clubs,
-    is_numeric_entity_id,
-    is_youth_or_reserve_club_name,
-    load_aliases_config,
-    make_custom_club_id,
-    normalize_entity_id,
-    normalize_search_text,
-)
+try:
+    from scripts.alias_utils import (
+        canonicalize_club_key,
+        filter_and_canonicalize_clubs,
+        is_numeric_entity_id,
+        is_youth_or_reserve_club_name,
+        load_aliases_config,
+        make_custom_club_id,
+        normalize_entity_id,
+        normalize_search_text,
+    )
+except ImportError:
+    from alias_utils import (
+        canonicalize_club_key,
+        filter_and_canonicalize_clubs,
+        is_numeric_entity_id,
+        is_youth_or_reserve_club_name,
+        load_aliases_config,
+        make_custom_club_id,
+        normalize_entity_id,
+        normalize_search_text,
+    )
 
 
 def normalize_name(name):
