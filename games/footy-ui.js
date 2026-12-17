@@ -5890,16 +5890,30 @@
         const now = Date.now();
 
         // 1. Check local cache (valid for 15 minutes)
+        let hasFreshCache = false;
+        let cachedOverrides = [];
         try {
             const cached = localStorage.getItem(cacheKey);
             const cachedTime = parseInt(localStorage.getItem(cacheTimeKey) || '0', 10);
-            if (cached && (now - cachedTime < 15 * 60 * 1000)) {
-                const parsed = sanitizeOverrideList(JSON.parse(cached));
-                if (parsed.length > 0 && typeof onApply === 'function') {
-                    onApply(parsed);
+            if (cached && cachedTime > 0 && (now - cachedTime < 15 * 60 * 1000)) {
+                const rawParsed = JSON.parse(cached);
+                if (Array.isArray(rawParsed)) {
+                    cachedOverrides = sanitizeOverrideList(rawParsed);
+                    hasFreshCache = true;
                 }
             }
         } catch (e) {}
+
+        if (hasFreshCache) {
+            if (cachedOverrides.length > 0 && typeof onApply === 'function') {
+                try {
+                    onApply(cachedOverrides);
+                } catch (applyErr) {
+                    console.debug('[FootyUI] Cached overrides apply error:', applyErr);
+                }
+            }
+            return;
+        }
 
         // 2. Fetch fresh overrides from Apps Script backend
         try {
@@ -5909,8 +5923,10 @@
                 const data = await res.json();
                 if (data.status === 'success' && Array.isArray(data.overrides)) {
                     const sanitizedOverrides = sanitizeOverrideList(data.overrides);
-                    localStorage.setItem(cacheKey, JSON.stringify(sanitizedOverrides));
-                    localStorage.setItem(cacheTimeKey, now.toString());
+                    try {
+                        localStorage.setItem(cacheKey, JSON.stringify(sanitizedOverrides));
+                        localStorage.setItem(cacheTimeKey, now.toString());
+                    } catch (storageErr) {}
                     if (sanitizedOverrides.length > 0 && typeof onApply === 'function') {
                         onApply(sanitizedOverrides);
                     }
@@ -7228,7 +7244,7 @@
             const lang = resolveLocale(opts);
             const context = inferContext(opts);
             if (context === 'game') {
-                return lang === 'es' ? '../../es/' : '../index.html';
+                return lang === 'es' ? '../../es/' : '/';
             }
             return lang === 'es' ? '/es/' : '/';
         }
@@ -7338,7 +7354,7 @@
             window.location.pathname.includes('/es/') || currentLang === 'es'
         );
 
-        const homeUrl = isSpanishPath ? '../../es/' : '../index.html';
+        const homeUrl = isSpanishPath ? '../../es/' : '/';
         const sectionTitle = t('more_daily_challenges', 'MORE DAILY CHALLENGES');
         const backText = t('back_to_playmaker', '← Back to Playmaker');
 

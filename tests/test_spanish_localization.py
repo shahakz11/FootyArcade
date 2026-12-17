@@ -1010,6 +1010,11 @@ class TestSpanishLocalization(unittest.TestCase):
             (r">\s*CONNECTED!\s*<", "CONNECTED!"),
             (r">\s*LIVES\s*<", ">LIVES<"),
             (r'Solved:\s*<span id="found-count">', 'Solved: <span id="found-count">'),
+            (r">\s*Solved\s*</span>", ">Solved</span>"),
+            (r">\s*[0-3]/3\s+FOUND\s*<", "0/3..3/3 FOUND"),
+            (r">\s*[0-3]\s+MISSING\s*<", "0..3 MISSING"),
+            (r"Eligible Players", "Passport FC Eligible Players"),
+            (r"View all \$\{canonicalPool\.length\} qualifying players", "Passport FC View all qualifying players"),
             (r"Explore all eligible footballers who played for the anchor club for each nation\.", "Passport FC explore paragraph"),
             (r"Explore the complete club chain and all eligible footballers for each step\.", "Player Chain explore paragraph"),
             (r"Please select a valid footballer from the list\.", "Anyone But dropdown alert"),
@@ -1099,6 +1104,202 @@ class TestSpanishLocalization(unittest.TestCase):
             tpl = f.read()
         self.assertIn("FootyI18n.t('outcome_lineups_completed')", tpl)
         self.assertIn("FootyI18n.t('outcome_match_completed')", tpl)
+
+    def test_cookie_consent_banner_root_absolute_legal_links_across_nested_spanish_hubs_and_guides(self):
+        """Execute FootyConsent.showBanner across /es/, /es/games/, all six nested Spanish league/guide hubs, and English routes."""
+        node_script = r"""
+        const fs = require('fs');
+        const vm = require('vm');
+        const i18nCode = fs.readFileSync('games/footy-i18n.js', 'utf8');
+        const uiCode = fs.readFileSync('games/footy-ui.js', 'utf8');
+
+        function createEl(tag, id = '') {
+            return {
+                tagName: tag.toUpperCase(),
+                id,
+                className: '',
+                innerHTML: '',
+                style: {},
+                dataset: {},
+                attributes: {},
+                children: [],
+                classList: { add() {}, remove() {}, contains() { return false; } },
+                appendChild(c) { this.children.push(c); return c; },
+                getAttribute(n) { return this.attributes[n] || null; },
+                setAttribute(n, v) { this.attributes[n] = v; },
+                querySelector() { return createEl('div'); },
+                querySelectorAll() { return []; },
+                addEventListener() {},
+                removeEventListener() {},
+                remove() {},
+                focus() {},
+                scrollIntoView() {},
+                getBoundingClientRect() { return { height: 64 }; },
+            };
+        }
+
+        function renderBanner(pathname) {
+            const bodyChildren = [];
+            const mockDoc = {
+                readyState: 'complete',
+                documentElement: {
+                    lang: (pathname === '/es' || pathname.startsWith('/es/')) ? 'es' : 'en',
+                    style: { setProperty() {} },
+                },
+                head: { appendChild() {} },
+                body: {
+                    children: bodyChildren,
+                    classList: { add() {}, remove() {} },
+                    appendChild(el) { bodyChildren.push(el); return el; },
+                },
+                createElement: (tag) => createEl(tag),
+                getElementById: (id) => bodyChildren.find(el => el.id === id) || null,
+                querySelector: () => null,
+                querySelectorAll: () => [],
+                addEventListener: () => {},
+            };
+            const mockWin = {
+                location: { pathname, hostname: 'playmaker.best', href: `https://playmaker.best${pathname}`, search: '', hash: '' },
+                document: mockDoc,
+                addEventListener: () => {},
+                removeEventListener: () => {},
+                gtag: () => {},
+                fetch: () => Promise.resolve({ ok: true, text: () => Promise.resolve('{}'), json: () => Promise.resolve({}) }),
+            };
+            const sandbox = {
+                window: mockWin,
+                document: mockDoc,
+                localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+                sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
+                navigator: { language: 'es-ES', userAgent: 'node-test' },
+                dataLayer: [],
+                gtag: () => {},
+                fetch: mockWin.fetch,
+                console,
+                setTimeout,
+                clearTimeout,
+            };
+            sandbox.globalThis = sandbox;
+            sandbox.self = mockWin;
+            vm.runInNewContext(i18nCode, sandbox);
+            sandbox.FootyI18n = mockWin.FootyI18n;
+            vm.runInNewContext(uiCode, sandbox);
+            mockWin.FootyUI.FootyConsent.showBanner();
+            const banner = mockDoc.getElementById('fa-cookie-consent-banner');
+            return banner ? banner.innerHTML : '';
+        }
+
+        const routes = [
+            '/es/',
+            '/es/games/linem_up.html',
+            '/es/ligas/champions-league/',
+            '/es/ligas/la-liga/',
+            '/es/ligas/premier-league/',
+            '/es/ligas/serie-a/',
+            '/es/guias/como-jugar/',
+            '/es/guias/juegos-wordle-futbol/',
+            '/',
+            '/games/linem_up.html',
+            '/leagues/la-liga/',
+            '/guides/how-to-play/',
+        ];
+        const out = {};
+        for (const r of routes) {
+            out[r] = renderBanner(r);
+        }
+        console.log(JSON.stringify(out));
+        """
+        res = subprocess.run(["node", "-e", node_script], cwd=self.root_dir, capture_output=True, text=True)
+        self.assertEqual(res.returncode, 0, f"Node FootyConsent.showBanner test failed: {res.stderr}")
+        rendered = json.loads(res.stdout.strip())
+
+        es_routes = [
+            "/es/",
+            "/es/games/linem_up.html",
+            "/es/ligas/champions-league/",
+            "/es/ligas/la-liga/",
+            "/es/ligas/premier-league/",
+            "/es/ligas/serie-a/",
+            "/es/guias/como-jugar/",
+            "/es/guias/juegos-wordle-futbol/",
+        ]
+        en_routes = [
+            "/",
+            "/games/linem_up.html",
+            "/leagues/la-liga/",
+            "/guides/how-to-play/",
+        ]
+        for route in es_routes:
+            html_out = rendered[route]
+            self.assertIn('href="/es/privacy.html"', html_out, f"{route} banner must link to /es/privacy.html")
+            self.assertIn('href="/es/terms.html"', html_out, f"{route} banner must link to /es/terms.html")
+            self.assertNotIn('href="../', html_out, f"{route} banner must not emit relative parent legal paths")
+
+        for route in en_routes:
+            html_out = rendered[route]
+            self.assertIn('href="/privacy.html"', html_out, f"{route} banner must link to /privacy.html")
+            self.assertIn('href="/terms.html"', html_out, f"{route} banner must link to /terms.html")
+            self.assertNotIn('href="../', html_out, f"{route} banner must not emit relative parent legal paths")
+
+    def test_passport_fc_summary_breakdown_i18n_keys(self):
+        """Verify FootyI18n defines EN/ES keys for Passport FC summary breakdown cards and difficulty tiers."""
+        node_script = """
+        const fs = require('fs');
+        const code = fs.readFileSync('games/footy-i18n.js', 'utf8');
+        eval(code);
+        const keys = [
+            ['passport_eligible_players', { count: 12 }],
+            ['passport_solved_player', { player: 'Pedri' }],
+            ['passport_skipped', {}],
+            ['passport_unfinished', {}],
+            ['passport_view_all_qualifying', { count: 12 }],
+            ['passport_difficulty_easy', {}],
+            ['passport_difficulty_medium', {}],
+            ['passport_difficulty_hard', {}],
+            ['passport_difficulty_unicorn', {}],
+        ];
+        const out = { en: {}, es: {} };
+        for (const [k, params] of keys) {
+            out.en[k] = FootyI18n.t(k, params, 'en');
+            out.es[k] = FootyI18n.t(k, params, 'es');
+        }
+        console.log(JSON.stringify(out));
+        """
+        res = subprocess.run(["node", "-e", node_script], cwd=self.root_dir, capture_output=True, text=True)
+        self.assertEqual(res.returncode, 0, f"Node Passport FC i18n test failed: {res.stderr}")
+        data = json.loads(res.stdout.strip())
+        self.assertEqual(data["en"]["passport_eligible_players"], "12 Eligible Players")
+        self.assertEqual(data["es"]["passport_eligible_players"], "12 Jugadores Válidos")
+        self.assertEqual(data["en"]["passport_solved_player"], "Solved: Pedri")
+        self.assertEqual(data["es"]["passport_solved_player"], "Acertado: Pedri")
+        self.assertEqual(data["en"]["passport_skipped"], "Skipped")
+        self.assertEqual(data["es"]["passport_skipped"], "Saltado")
+        self.assertEqual(data["en"]["passport_unfinished"], "Unfinished")
+        self.assertEqual(data["es"]["passport_unfinished"], "Sin completar")
+        self.assertEqual(data["en"]["passport_view_all_qualifying"], "View all 12 qualifying players")
+        self.assertEqual(data["es"]["passport_view_all_qualifying"], "Ver los 12 jugadores válidos")
+        self.assertEqual(data["en"]["passport_difficulty_easy"], "Easy")
+        self.assertEqual(data["es"]["passport_difficulty_easy"], "Fácil")
+        self.assertEqual(data["en"]["passport_difficulty_medium"], "Medium")
+        self.assertEqual(data["es"]["passport_difficulty_medium"], "Medio")
+        self.assertEqual(data["en"]["passport_difficulty_hard"], "Hard")
+        self.assertEqual(data["es"]["passport_difficulty_hard"], "Difícil")
+        self.assertEqual(data["en"]["passport_difficulty_unicorn"], "The Unicorn")
+        self.assertEqual(data["es"]["passport_difficulty_unicorn"], "El Unicornio")
+
+        tpl_path = os.path.join(self.root_dir, "templates", "passport_fc_template.html")
+        with open(tpl_path, "r", encoding="utf-8") as f:
+            tpl = f.read()
+        for key in [
+            "passport_eligible_players",
+            "passport_solved_player",
+            "passport_skipped",
+            "passport_unfinished",
+            "passport_view_all_qualifying",
+            "passport_difficulty_easy",
+            "passport_difficulty_unicorn",
+        ]:
+            self.assertIn(key, tpl, f"templates/passport_fc_template.html must reference {key}")
 
 
 if __name__ == "__main__":

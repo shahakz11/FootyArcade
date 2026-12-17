@@ -2,7 +2,7 @@
   "name": "Playmaker | Daily Football Trivia Arcade",
   "short_name": "Playmaker",
   "description": "Daily football transfer challenges, player career chains, and trivia.",
-  "start_url": "./index.html",
+  "start_url": "/",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
