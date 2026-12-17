@@ -255,9 +255,23 @@ function runTests() {
         assert.strictEqual(res.appliedDate, ts);
         assert.strictEqual(reviewSheet._rows[1][9], ts, 'Column J (Applied Date) must be updated');
 
-        // get_approved_reviews should now exclude row 2 because Applied Date is set
-        const remOut = sandbox.doGet({ parameter: { action: 'get_approved_reviews', adminToken: 'test-admin-token' } });
+        // Query-string adminToken on doGet must be rejected
+        const remGetOut = sandbox.doGet({ parameter: { action: 'get_approved_reviews', adminToken: 'test-admin-token' } });
+        const remGetRes = JSON.parse(remGetOut.getContent());
+        assert.notStrictEqual(remGetRes.status, 'success', 'doGet must reject query-string get_approved_reviews');
+        assert.strictEqual(remGetRes.approved, undefined);
+
+        // get_approved_reviews via POST should now exclude row 2 because Applied Date is set
+        const remOut = sandbox.doPost({
+            postData: {
+                contents: JSON.stringify({
+                    type: 'get_approved_reviews',
+                    adminToken: 'test-admin-token',
+                }),
+            },
+        });
         const remRes = JSON.parse(remOut.getContent());
+        assert.strictEqual(remRes.status, 'success');
         assert.strictEqual(remRes.approved.length, 0, 'Applied review row must no longer be returned by get_approved_reviews');
         console.log('  ✓ mark_review_applied writes Applied Date to column J and prevents replay');
     }

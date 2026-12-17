@@ -79,7 +79,7 @@ def call_gemini(system_prompt, user_prompt, use_search=True, api_key=None):
     ]
 
     for model, search_enabled in models:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
         combined = f"SYSTEM INSTRUCTIONS: {system_prompt}\n\nUSER PROMPT: {user_prompt}"
         body = {
             "contents": [{"role": "user", "parts": [{"text": combined}]}],
@@ -95,7 +95,10 @@ def call_gemini(system_prompt, user_prompt, use_search=True, api_key=None):
             req = urllib.request.Request(
                 url,
                 data=req_data,
-                headers={"Content-Type": "application/json"}
+                headers={
+                    "Content-Type": "application/json",
+                    "x-goog-api-key": api_key,
+                }
             )
             with urllib.request.urlopen(req, timeout=25) as resp:
                 if resp.status == 200:
