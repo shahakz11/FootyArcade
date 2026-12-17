@@ -82,8 +82,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,diversity_3,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
 
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../../games/tailwind.min.css?v=14"/>
-    <link rel="stylesheet" href="../../games/footy-ui.css?v=14" />
+    <link rel="stylesheet" href="../../games/tailwind.min.css?v=15"/>
+    <link rel="stylesheet" href="../../games/footy-ui.css?v=15" />
 
     <style>
         :root {
@@ -863,15 +863,15 @@
     </footer>
 
     <!-- Shared component libraries -->
-    <script src="../../games/footy-i18n.js?v=14"></script>
-    <script src="../../games/footy-ui.js?v=14"></script>
+    <script src="../../games/footy-i18n.js?v=15"></script>
+    <script src="../../games/footy-ui.js?v=15"></script>
 
     
     <script id="daily-game-data">
-        const DAILY_PLAYEDWITH_GAME = {"mystery_player": "Richarlison", "mystery_nationality": "Brazil", "mystery_position": "Attack", "mystery_peak_value": 65000000, "total_steps": 5, "steps": [{"step_number": 1, "clue_tier": "20th Most Frequent", "teammate_name": "Micky van de Ven", "teammate_nationality": "Netherlands", "shared_clubs": ["Tottenham"], "appearances_together": 71}, {"step_number": 2, "clue_tier": "10th Most Frequent", "teammate_name": "Cristian Romero", "teammate_nationality": "Argentina", "shared_clubs": ["Tottenham"], "appearances_together": 88}, {"step_number": 3, "clue_tier": "5th Most Frequent", "teammate_name": "Gylfi Sigurdsson", "teammate_nationality": "Iceland", "shared_clubs": ["Everton"], "appearances_together": 108}, {"step_number": 4, "clue_tier": "2nd Most Frequent", "teammate_name": "Michael Keane", "teammate_nationality": "England", "shared_clubs": ["Everton"], "appearances_together": 123}, {"step_number": 5, "clue_tier": "Most Frequent", "teammate_name": "Jordan Pickford", "teammate_nationality": "England", "shared_clubs": ["Everton"], "appearances_together": 133}]};
+        const DAILY_PLAYEDWITH_GAME = {"mystery_player": "Martin Ødegaard", "mystery_nationality": "Norway", "mystery_position": "Midfield", "mystery_peak_value": 110000000, "total_steps": 5, "steps": [{"step_number": 1, "clue_tier": "20th Most Frequent", "teammate_name": "Jorginho", "teammate_nationality": "Italy", "shared_clubs": ["Arsenal"], "appearances_together": 65}, {"step_number": 2, "clue_tier": "10th Most Frequent", "teammate_name": "Gabriel Jesus", "teammate_nationality": "Brazil", "shared_clubs": ["Arsenal"], "appearances_together": 96}, {"step_number": 3, "clue_tier": "5th Most Frequent", "teammate_name": "William Saliba", "teammate_nationality": "France", "shared_clubs": ["Arsenal"], "appearances_together": 140}, {"step_number": 4, "clue_tier": "2nd Most Frequent", "teammate_name": "Gabriel", "teammate_nationality": "Brazil", "shared_clubs": ["Arsenal"], "appearances_together": 191}, {"step_number": 5, "clue_tier": "Most Frequent", "teammate_name": "Bukayo Saka", "teammate_nationality": "England", "shared_clubs": ["Arsenal"], "appearances_together": 193}]};
         const GAME_NOTE = "Partidos oficiales juntos en clubes desde 2012 en grandes ligas y competiciones europeas (actualizado a junio de 2026).";
-        const PUZZLE_NUMBER    = 81;
-        const PUZZLE_ID        = 81;
+        const PUZZLE_NUMBER    = 82;
+        const PUZZLE_ID        = 82;
         const IS_BACK_IN_TIME  = false;
         if (typeof FootyI18n !== 'undefined') FootyI18n.setLang('es');
         const MAX_BACK_DAYS    = 7;
@@ -1142,10 +1142,6 @@
                 addLifeBtn.addEventListener('click', () => {
                     if (gameOver || livesCtrl.get() >= INITIAL_LIVES) return;
                     livesCtrl.add(1);
-                    FootyUI.trackExtraLife({
-                        lives: livesCtrl.get(),
-                        step: revealedClues.length
-                    });
                     FootyUI.toast('+1 Vida restored!', 'success');
                 });
             }
