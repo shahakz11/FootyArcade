@@ -236,6 +236,131 @@
         return (daysDiff % 180) + 1;
     }
 
+    let stopDailyStripCountdown = null;
+
+    function renderDailyProgressStrip(opts) {
+        const cfg = opts || {};
+        const lang = cfg.lang === 'es' ? 'es' : 'en';
+        const strip = typeof document !== 'undefined' ? document.getElementById('fa-daily-progress-strip') : null;
+        if (!strip) return null;
+
+        if (typeof stopDailyStripCountdown === 'function') {
+            try {
+                stopDailyStripCountdown();
+            } catch (_) {}
+            stopDailyStripCountdown = null;
+        }
+
+        const progressApi = (typeof FootyUI !== 'undefined' && FootyUI.FootyDailyProgress)
+            ? FootyUI.FootyDailyProgress
+            : null;
+        if (!progressApi || typeof progressApi.getSnapshot !== 'function') {
+            return null;
+        }
+
+        const t = (k, paramsOrFallback, fb) => {
+            if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function') {
+                const hasParams = paramsOrFallback && typeof paramsOrFallback === 'object';
+                const res = hasParams
+                    ? FootyI18n.t(k, paramsOrFallback, lang)
+                    : FootyI18n.t(k, {}, lang);
+                if (res && res !== k) return res;
+            }
+            return typeof paramsOrFallback === 'string' ? paramsOrFallback : (fb || k);
+        };
+
+        const snapshot = progressApi.getSnapshot({
+            games: Array.isArray(cfg.games) && cfg.games.length ? cfg.games : undefined,
+            context: 'hub',
+            lang
+        });
+
+        const playedLabel = snapshot.allCompleted
+            ? t('daily_progress_completed', { completed: snapshot.completed, total: snapshot.total }, `${snapshot.completed} / ${snapshot.total} COMPLETED`)
+            : t('daily_progress_played', { completed: snapshot.completed, total: snapshot.total }, `${snapshot.completed} / ${snapshot.total} PLAYED TODAY`);
+        const resetLabel = t('daily_reset_in', lang === 'es' ? 'REINICIO EN' : 'NEXT RESET IN');
+        const initialCountdown = progressApi.formatUtcCountdown();
+
+        const segmentsHtml = snapshot.games.map((g) => {
+            const segStatus = g.status || 'unplayed';
+            return `<span class="fa-daily-strip-seg fa-daily-strip-seg--${segStatus}" title="${g.title}"></span>`;
+        }).join('');
+
+        let actionHtml = '';
+        if (!snapshot.allCompleted && snapshot.nextGame) {
+            const nextGame = snapshot.nextGame;
+            const playNextText = t('play_next_game', { game: nextGame.title }, `${lang === 'es' ? 'SIGUIENTE' : 'PLAY NEXT'}: ${nextGame.title}`);
+            const leftText = snapshot.remaining === 1
+                ? t('daily_left_one', lang === 'es' ? '1 RESTANTE' : '1 LEFT')
+                : t('daily_left_count', { count: snapshot.remaining }, lang === 'es' ? `${snapshot.remaining} RESTANTES` : `${snapshot.remaining} LEFT`);
+            actionHtml = `
+                <a id="fa-hub-next-game-cta" href="${nextGame.url}" class="fa-daily-strip-cta" data-game-id="${nextGame.id}">
+                    <span class="fa-daily-strip-cta-title">${playNextText}</span>
+                    <span class="fa-daily-strip-cta-pill">
+                        <span>${leftText}</span>
+                        <span class="material-symbols-outlined fa-daily-strip-cta-arrow" aria-hidden="true">arrow_forward</span>
+                    </span>
+                </a>
+            `;
+        } else {
+            const allDoneBadge = t('daily_all_done_badge', { total: snapshot.total }, lang === 'es' ? `TODOS LOS ${snapshot.total} COMPLETADOS` : `ALL ${snapshot.total} COMPLETED`);
+            actionHtml = `
+                <div id="fa-hub-all-done-badge" class="fa-daily-strip-done-badge">
+                    <span class="material-symbols-outlined" style="font-size:16px" aria-hidden="true">check_circle</span>
+                    <span>${allDoneBadge}</span>
+                </div>
+            `;
+        }
+
+        strip.innerHTML = `
+            <div class="fa-daily-strip-main">
+                <div class="fa-daily-strip-meta">
+                    <span class="fa-daily-strip-count">${playedLabel}</span>
+                    <span class="fa-daily-strip-reset">
+                        <span class="material-symbols-outlined fa-daily-strip-clock" aria-hidden="true">schedule</span>
+                        <span>${resetLabel}</span>
+                        <span id="fa-hub-reset-timer" class="fa-daily-strip-timer">${initialCountdown}</span>
+                    </span>
+                </div>
+                <div class="fa-daily-strip-segments" role="progressbar" aria-label="${playedLabel}" aria-valuemin="0" aria-valuemax="${snapshot.total}" aria-valuenow="${snapshot.completed}">
+                    ${segmentsHtml}
+                </div>
+            </div>
+            <div class="fa-daily-strip-action">
+                ${actionHtml}
+            </div>
+        `;
+
+        if (strip.classList && typeof strip.classList.remove === 'function') {
+            strip.classList.remove('hidden');
+        }
+
+        const timerEl = (typeof strip.querySelector === 'function' ? strip.querySelector('#fa-hub-reset-timer') : null) ||
+            document.getElementById('fa-hub-reset-timer');
+        if (timerEl && typeof progressApi.startUtcCountdown === 'function') {
+            stopDailyStripCountdown = progressApi.startUtcCountdown((formatted) => {
+                timerEl.textContent = formatted;
+            });
+        }
+
+        const nextCtaEl = (typeof strip.querySelector === 'function' ? strip.querySelector('#fa-hub-next-game-cta') : null) ||
+            document.getElementById('fa-hub-next-game-cta');
+        if (nextCtaEl && typeof nextCtaEl.addEventListener === 'function' && snapshot.nextGame) {
+            nextCtaEl.addEventListener('click', () => {
+                if (typeof FootyUI !== 'undefined' && typeof FootyUI.trackEvent === 'function') {
+                    FootyUI.trackEvent('next_game_cta_click', {
+                        from_game: 'lobby',
+                        to_game: snapshot.nextGame.id,
+                        daily_completed: snapshot.completed,
+                        locale: lang
+                    });
+                }
+            });
+        }
+
+        return snapshot;
+    }
+
     async function loadGames(config) {
         const opts = config || {};
         const lang = opts.lang === 'es' ? 'es' : 'en';
@@ -262,6 +387,10 @@
             // Separate live vs coming-soon for ordering (live first, sorted by status)
             const rawLiveGames = games.filter(g => g.status !== 'coming_soon');
             const futureGames  = games.filter(g => g.status === 'coming_soon');
+
+            try {
+                renderDailyProgressStrip({ lang, games: rawLiveGames });
+            } catch (_) {}
 
             const liveGames = rawLiveGames.map((game, originalIndex) => {
                 let todayStatus = { status: 'unplayed' };
@@ -513,6 +642,7 @@
         init,
         loadGames,
         calculateGlobalStats,
+        renderDailyProgressStrip,
         FALLBACK_GAMES,
         LOCALE_STRINGS
     };
