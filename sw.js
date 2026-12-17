@@ -9,7 +9,6 @@
 const CACHE_NAME = 'playmaker-v15';
 const PRECACHE_ASSETS = [
   './',
-  './index.html',
   './es/',
   './offline.html',
   './es/offline.html',

@@ -123,6 +123,42 @@
         ]
       },
       {
+        "source": "/answers/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=0, must-revalidate"
+          }
+        ]
+      },
+      {
+        "source": "/es/respuestas/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=0, must-revalidate"
+          }
+        ]
+      },
+      {
+        "source": "/trivia/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=0, must-revalidate"
+          }
+        ]
+      },
+      {
+        "source": "/es/trivia/**",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=0, must-revalidate"
+          }
+        ]
+      },
+      {
         "source": "/games/*_d[1-7].html",
         "headers": [
           {
@@ -218,6 +254,11 @@
       {
         "source": "/templates/linem_up_template.html",
         "destination": "/games/linem_up.html",
+        "type": 301
+      },
+      {
+        "source": "/templates/teammates_template.html",
+        "destination": "/games/teammates.html",
         "type": 301
       },
       {

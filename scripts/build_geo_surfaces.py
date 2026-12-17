@@ -930,7 +930,7 @@ def render_game_suggestions_fallback(games, current_game_id, lang="en", indent="
     is_es = lang == "es"
     section_title = "MÁS RETOS DIARIOS" if is_es else "MORE DAILY CHALLENGES"
     back_text = "← Volver a Playmaker" if is_es else "← Back to Playmaker"
-    home_url = "../index.html"
+    home_url = "../"
 
     card_lines = []
     for g in live_games:

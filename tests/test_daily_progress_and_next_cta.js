@@ -378,7 +378,7 @@ console.log('▶ Running Daily Progress & Next-Game CTA Tests...\n');
     assert.strictEqual(dp.resolveGameUrl('top_scorers.html', { context: 'game', lang: 'es' }), 'top_scorers.html');
     assert.strictEqual(dp.resolveGameUrl('top_scorers.html', { context: 'hub', lang: 'en' }), 'games/top_scorers.html');
     assert.strictEqual(dp.resolveGameUrl('top_scorers.html', { context: 'hub', lang: 'es' }), 'games/top_scorers.html');
-    assert.strictEqual(dp.resolveHubUrl({ context: 'game', lang: 'en' }), '../index.html');
+    assert.strictEqual(dp.resolveHubUrl({ context: 'game', lang: 'en' }), '/');
     assert.strictEqual(dp.resolveHubUrl({ context: 'game', lang: 'es' }), '../../es/');
     console.log('✓ 3. EN and ES URL resolution across game and hub contexts');
 }
