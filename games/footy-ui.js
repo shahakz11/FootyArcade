@@ -7052,6 +7052,7 @@
     // More Daily Challenges Suggestions Component
     // ────────────────────────────────────────────────────────
     const DEFAULT_LAUNCH_DATE = '2026-07-27';
+    const DEFAULT_CYCLE_DAYS = 180;
 
     const GAMES_REGISTRY = [
         {
@@ -7063,6 +7064,7 @@
             defaultName: 'Top Transfers',
             defaultTagline: 'Guess the record signings',
             launchDate: '2026-07-27',
+            cycleDays: 360,
             file: 'top_transfers.html'
         },
         {
@@ -7074,6 +7076,7 @@
             defaultName: 'Transfer Destination',
             defaultTagline: "Guess a player's career path",
             launchDate: '2026-07-27',
+            cycleDays: 360,
             file: 'transfer_destination.html'
         },
         {
@@ -7085,6 +7088,7 @@
             defaultName: 'Top Scorers',
             defaultTagline: 'Name the top goalscorers',
             launchDate: '2026-07-27',
+            cycleDays: 360,
             file: 'top_scorers.html'
         },
         {
@@ -7096,6 +7100,7 @@
             defaultName: 'Club Connect',
             defaultTagline: '5 players, 1 club signed them all',
             launchDate: '2026-07-31',
+            cycleDays: 360,
             file: 'club_connect.html'
         },
         {
@@ -7107,6 +7112,7 @@
             defaultName: 'Player Chain',
             defaultTagline: 'Connect consecutive clubs through shared teammates',
             launchDate: '2026-09-11',
+            cycleDays: 360,
             file: 'player_chain.html'
         },
         {
@@ -7118,6 +7124,7 @@
             defaultName: 'Played With',
             defaultTagline: '5 teammates revealed by appearances together',
             launchDate: '2026-09-27',
+            cycleDays: 365,
             file: 'played_with.html'
         },
         {
@@ -7129,6 +7136,7 @@
             defaultName: 'Passport FC',
             defaultTagline: 'Collect nationality stamps for a mystery club',
             launchDate: '2026-09-14',
+            cycleDays: 360,
             file: 'passport_fc.html'
         },
         {
@@ -7140,6 +7148,7 @@
             defaultName: 'This & That',
             defaultTagline: 'Name footballers who match BOTH statements',
             launchDate: '2026-11-02',
+            cycleDays: 360,
             file: 'this_and_that.html'
         },
         {
@@ -7151,6 +7160,7 @@
             defaultName: 'Anyone But',
             defaultTagline: 'Inverse trivia: guess anyone except the star',
             launchDate: '2026-10-31',
+            cycleDays: 360,
             file: 'anyone_but.html'
         },
         {
@@ -7162,6 +7172,7 @@
             defaultName: "Lin'em Up",
             defaultTagline: 'Guess the missing 6 starters from historic matches',
             launchDate: '2026-11-23',
+            cycleDays: 360,
             file: 'linem_up.html'
         },
         {
@@ -7172,14 +7183,50 @@
             taglineKey: 'tagline_teammates',
             defaultName: 'Teammates',
             defaultTagline: 'Identify 10 teammates from photos and shared clubs',
-            launchDate: '2026-12-09',
+            launchDate: '2026-12-16',
+            cycleDays: 365,
             file: 'teammates.html'
         }
     ];
 
+    function getLaunchDaysDiff(launchStr, targetDate) {
+        if (!launchStr) return null;
+        const parts = String(launchStr).split('-').map(Number);
+        if (parts.length !== 3 || parts.some(isNaN)) return null;
+        const launchUtc = Date.UTC(parts[0], parts[1] - 1, parts[2]);
+
+        let targetUtc;
+        if (targetDate instanceof Date) {
+            targetUtc = Date.UTC(targetDate.getUTCFullYear(), targetDate.getUTCMonth(), targetDate.getUTCDate());
+        } else if (typeof targetDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(targetDate)) {
+            const tParts = targetDate.split('-').map(Number);
+            targetUtc = Date.UTC(tParts[0], tParts[1] - 1, tParts[2]);
+        } else {
+            const d = new Date();
+            targetUtc = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+        }
+
+        return Math.floor((targetUtc - launchUtc) / (86400 * 1000));
+    }
+
+    function resolveGameCycleDays(game) {
+        const rawCycle = game && game.cycleDays !== undefined ? parseInt(game.cycleDays, 10) : NaN;
+        if (Number.isFinite(rawCycle) && rawCycle > 0) {
+            return rawCycle;
+        }
+        if (game && game.id) {
+            const regEntry = GAMES_REGISTRY.find(g => g.id === game.id);
+            const regCycle = regEntry && regEntry.cycleDays !== undefined ? parseInt(regEntry.cycleDays, 10) : NaN;
+            if (Number.isFinite(regCycle) && regCycle > 0) {
+                return regCycle;
+            }
+        }
+        return DEFAULT_CYCLE_DAYS;
+    }
+
     /**
      * Calculates the chronological puzzle number (1-based) for a given game.
-     * Matches the Python fetch_daily.py arithmetic: (target_date - launch_date).days % 180 + 1
+     * Matches the Python fetch_daily.py arithmetic: (target_date - launch_date).days % effective_cycle + 1
      */
     function getGamePuzzleNum(game, targetDate) {
         if (!game) return 0;
@@ -7191,32 +7238,14 @@
             return game.puzzleNum;
         }
         const launchStr = game.launchDate || DEFAULT_LAUNCH_DATE;
-        if (!launchStr) return 0;
-
-        const parts = launchStr.split('-').map(Number);
-        if (parts.length !== 3 || isNaN(parts[0])) return 0;
-        const launchUtc = Date.UTC(parts[0], parts[1] - 1, parts[2]);
-
-        let targetUtc;
-        if (targetDate instanceof Date) {
-            targetUtc = Date.UTC(targetDate.getUTCFullYear(), targetDate.getUTCMonth(), targetDate.getUTCDate());
-        } else if (typeof targetDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(targetDate)) {
-            const tParts = targetDate.split('-').map(Number);
-            targetUtc = Date.UTC(tParts[0], tParts[1] - 1, tParts[2]);
-        } else {
-            const d = new Date();
-            const iso = d.toISOString().slice(0, 10);
-            const tParts = iso.split('-').map(Number);
-            targetUtc = Date.UTC(tParts[0], tParts[1] - 1, tParts[2]);
-        }
-
-        const daysDiff = Math.floor((targetUtc - launchUtc) / (86400 * 1000));
-        if (daysDiff < 0) return 0;
-        return (daysDiff % 180) + 1;
+        const daysDiff = getLaunchDaysDiff(launchStr, targetDate);
+        if (daysDiff === null || daysDiff < 0) return 0;
+        const effectiveCycle = resolveGameCycleDays(game);
+        return (daysDiff % effectiveCycle) + 1;
     }
 
     /**
-     * Checks if a game is newly released (puzzles #1 to #30).
+     * Checks if a game is newly released (first 30 calendar days from launchDate, without modulo wrapping).
      */
     function isNewGame(game, targetDate) {
         if (!game) return false;
@@ -7226,8 +7255,12 @@
         }
         if (game.status === 'coming_soon') return false;
         if (typeof game.isNew === 'boolean') return game.isNew;
-        const pNum = getGamePuzzleNum(game, targetDate);
-        return pNum >= 1 && pNum <= 30;
+        if (!game.launchDate && typeof game.puzzleNum === 'number' && game.puzzleNum > 0) {
+            return game.puzzleNum >= 1 && game.puzzleNum <= 30;
+        }
+        const launchStr = game.launchDate || DEFAULT_LAUNCH_DATE;
+        const daysDiff = getLaunchDaysDiff(launchStr, targetDate);
+        return daysDiff !== null && daysDiff >= 0 && daysDiff < 30;
     }
 
     // ────────────────────────────────────────────────────────
