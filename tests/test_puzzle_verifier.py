@@ -2,9 +2,12 @@ import unittest
 import os
 import csv
 import json
+import time
 import tempfile
 import shutil
 import sys
+import urllib.error
+from email.message import Message
 from unittest.mock import patch, MagicMock
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -16,6 +19,8 @@ from scripts.verify_daily_puzzles import (
     PRIMARY_AI_MODELS,
     CONSENSUS_AI_MODELS,
     GAME_CSV_SCHEMAS,
+    ModelHealthTracker,
+    ProviderRateLimiter,
     load_master_entities,
     normalize_str,
     footy_normalize_club_str,
@@ -24,6 +29,9 @@ from scripts.verify_daily_puzzles import (
     calculate_puzzle_num,
     parse_offsets_arg,
     call_ai_api,
+    execute_tier2_tasks,
+    update_player_chain_pools,
+    reset_ai_runtime_state,
     apply_approved_review_to_csv,
     sync_approved_reviews,
     main as verifier_main,
@@ -806,6 +814,376 @@ class TestPuzzleVerifier(unittest.TestCase):
         self.assertFalse(
             os.path.exists(os.path.join(tmpdir, "reports")),
             "--dry-run must never create reports/ or write audit_<date>.json",
+        )
+
+    def test_model_health_tracker_skips_404_model_after_first_failure(self):
+        """A model returning HTTP 404 is probed only once across multiple call_ai_api invocations."""
+        tracker = ModelHealthTracker()
+        limiter = ProviderRateLimiter(min_interval_sec=0.0)
+        call_counts = {}
+
+        class FakeResp:
+            status = 200
+
+            def read(self):
+                return json.dumps({
+                    "candidates": [{"content": {"parts": [{"text": '{"all_factual": true, "notes": "ok"}'}]}}]
+                }).encode("utf-8")
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        def fake_urlopen(req, timeout=25):
+            model_name = req.full_url.split("/models/")[1].split(":")[0]
+            call_counts[model_name] = call_counts.get(model_name, 0) + 1
+            if model_name == "gemini-2.5-flash":
+                raise urllib.error.HTTPError(req.full_url, 404, "Not Found", Message(), None)
+            return FakeResp()
+
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "INERT_TEST_GEMINI_KEY"}, clear=False), \
+             patch("urllib.request.urlopen", side_effect=fake_urlopen):
+            for _ in range(4):
+                res = call_ai_api(
+                    PRIMARY_AI_MODELS,
+                    "sys",
+                    "usr",
+                    health_tracker=tracker,
+                    rate_limiter=limiter,
+                )
+                self.assertTrue(res.get("all_factual"))
+                self.assertIn("gemini-2.5-flash-lite", res.get("model_used", ""))
+
+        self.assertEqual(call_counts.get("gemini-2.5-flash"), 1)
+        self.assertEqual(call_counts.get("gemini-2.5-flash-lite"), 4)
+        self.assertTrue(tracker.is_unhealthy("gemini", "gemini-2.5-flash"))
+
+    def test_call_ai_api_honors_retry_after_header_on_429(self):
+        """HTTP 429 honors Retry-After header instead of sleeping a fixed 2.0s."""
+        tracker = ModelHealthTracker()
+        limiter = ProviderRateLimiter(min_interval_sec=0.0)
+        attempts = {"count": 0}
+        sleeps = []
+
+        class FakeResp:
+            status = 200
+
+            def read(self):
+                return json.dumps({
+                    "candidates": [{"content": {"parts": [{"text": '{"verified": true}'}]}}]
+                }).encode("utf-8")
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        def fake_urlopen(req, timeout=25):
+            attempts["count"] += 1
+            if attempts["count"] == 1:
+                hdrs = Message()
+                hdrs["Retry-After"] = "0.25"
+                raise urllib.error.HTTPError(req.full_url, 429, "Too Many Requests", hdrs, None)
+            return FakeResp()
+
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "INERT_TEST_GEMINI_KEY"}, clear=False), \
+             patch("urllib.request.urlopen", side_effect=fake_urlopen), \
+             patch("scripts.verify_daily_puzzles.time.sleep", side_effect=lambda s: sleeps.append(s)):
+            res = call_ai_api(
+                PRIMARY_AI_MODELS,
+                "sys",
+                "usr",
+                health_tracker=tracker,
+                rate_limiter=limiter,
+            )
+
+        self.assertTrue(res.get("verified"))
+        self.assertEqual(attempts["count"], 2)
+        self.assertIn(0.25, sleeps)
+        self.assertNotIn(2.0, sleeps)
+
+    def test_batched_player_chain_csv_rewrites_once_for_three_steps(self):
+        """Updating 3 steps of daily_player_chain_games.csv triggers exactly 1 file write instead of 3."""
+        tmpdir = tempfile.mkdtemp(prefix="test_batch_csv_")
+        self.addCleanup(lambda: shutil.rmtree(tmpdir, ignore_errors=True))
+        csv_path = os.path.join(tmpdir, "daily_player_chain_games.csv")
+
+        fieldnames = ["game_day", "step_number", "club", "active_clubs", "valid_players"]
+        initial_rows = [
+            {"game_day": "7", "step_number": "1", "club": "Arsenal", "active_clubs": '["Arsenal"]', "valid_players": '["Thierry Henry"]'},
+            {"game_day": "7", "step_number": "2", "club": "Barcelona", "active_clubs": '["Arsenal", "Barcelona"]', "valid_players": '["Thierry Henry"]'},
+            {"game_day": "7", "step_number": "3", "club": "Chelsea", "active_clubs": '["Arsenal", "Barcelona", "Chelsea"]', "valid_players": '["Cesc Fabregas"]'},
+            {"game_day": "7", "step_number": "4", "club": "AC Milan", "active_clubs": '["Arsenal", "Barcelona", "Chelsea", "AC Milan"]', "valid_players": '["Olivier Giroud"]'},
+        ]
+        with open(csv_path, "w", encoding="utf-8", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=fieldnames)
+            writer.writeheader()
+            writer.writerows(initial_rows)
+
+        game_meta = {
+            "player_chain": (
+                7,
+                "Q",
+                "S",
+                {
+                    "type": "player_chain",
+                    "target": "Cesc Fabregas",
+                    "steps": [
+                        {"step_number": 1, "active_clubs": ["Arsenal"], "valid_players": ["Thierry Henry"]},
+                        {"step_number": 2, "active_clubs": ["Arsenal", "Barcelona"], "valid_players": ["Thierry Henry"]},
+                        {"step_number": 3, "active_clubs": ["Arsenal", "Barcelona", "Chelsea"], "valid_players": ["Cesc Fabregas"]},
+                        {"step_number": 4, "active_clubs": ["Arsenal", "Barcelona", "Chelsea", "AC Milan"], "valid_players": ["Olivier Giroud"]},
+                    ],
+                },
+            )
+        }
+
+        def fake_pool_ai(gid, p_num, s_num, c_desc, existing, **kwargs):
+            return {
+                "status": "success",
+                "missing_added": [f"Verified Player Step {s_num}"],
+                "primary_model": "gemini-2.5-flash (Search Grounded)",
+                "notes": "ok",
+            }
+
+        orig_cwd = os.getcwd()
+        os.chdir(tmpdir)
+        self.addCleanup(lambda: os.chdir(orig_cwd))
+
+        from scripts.verify_daily_puzzles import _atomic_write_csv as real_atomic_write
+        v = PuzzleVerifier(fix_mode=True, dry_run=False)
+        with patch("scripts.verify_daily_puzzles.cross_examine_pool_with_ai", side_effect=fake_pool_ai), \
+             patch("scripts.verify_daily_puzzles._atomic_write_csv", wraps=real_atomic_write) as mock_write:
+            execute_tier2_tasks(v, game_meta, max_workers=3, dry_run=False, fix_mode=True)
+
+        self.assertEqual(mock_write.call_count, 1, f"Expected exactly 1 batched CSV write, got {mock_write.call_count}")
+        with open(csv_path, "r", encoding="utf-8") as f:
+            rows_by_step = {int(r["step_number"]): json.loads(r["valid_players"]) for r in csv.DictReader(f)}
+        self.assertEqual(rows_by_step[1], ["Thierry Henry"])
+        self.assertIn("Verified Player Step 2", rows_by_step[2])
+        self.assertIn("Verified Player Step 3", rows_by_step[3])
+        self.assertIn("Verified Player Step 4", rows_by_step[4])
+
+    def test_tier2_deterministic_ordering_regardless_of_worker_completion_order(self):
+        """verifier.ai_checks, verifier.issues, and verifier.fixes remain deterministically ordered."""
+        game_meta = {
+            "top_transfers": (10, "Q1", "S1", {"type": "standard"}),
+            "transfer_destination": (10, "Q2", "S2", {"type": "transfer_destination"}),
+            "player_chain": (
+                10,
+                "Q3",
+                "S3",
+                {
+                    "type": "player_chain",
+                    "target": "Test Target",
+                    "steps": [
+                        {"step_number": 2, "active_clubs": ["A", "B"], "valid_players": ["P1"]},
+                        {"step_number": 3, "active_clubs": ["A", "B", "C"], "valid_players": ["P1"]},
+                    ],
+                },
+            ),
+            "anyone_but": (
+                10,
+                "Q4",
+                "S4",
+                {
+                    "type": "anyone_but",
+                    "excluded_player": "Star",
+                    "tables": [
+                        {"table_number": 1, "label": "T1", "answers": ["A1"]},
+                        {"table_number": 2, "label": "T2", "answers": ["A2"]},
+                    ],
+                },
+            ),
+        }
+
+        # Invert completion timing so the last tasks finish first
+        delays = {
+            ("top_transfers", None): 0.25,
+            ("transfer_destination", None): 0.20,
+            ("player_chain", 2): 0.15,
+            ("player_chain", 3): 0.10,
+            ("anyone_but", 1): 0.05,
+            ("anyone_but", 2): 0.01,
+        }
+
+        def fake_fact(gid, p_num, q, s, **kwargs):
+            time.sleep(delays[(gid, None)])
+            return {
+                "consensus": True,
+                "all_factual": False,
+                "confirmed_discrepancy": True,
+                "primary_model": "m1",
+                "secondary_model": "m2",
+                "notes": f"issue-{gid}",
+            }
+
+        def fake_pool(gid, p_num, sub_num, c_desc, existing, **kwargs):
+            time.sleep(delays[(gid, sub_num)])
+            return {
+                "status": "success",
+                "missing_added": [f"New-{gid}-{sub_num}"],
+                "primary_model": "m1",
+                "notes": "ok",
+            }
+
+        v = PuzzleVerifier(fix_mode=True, dry_run=True)
+        with patch("scripts.verify_daily_puzzles.cross_examine_fact_with_ai", side_effect=fake_fact), \
+             patch("scripts.verify_daily_puzzles.cross_examine_pool_with_ai", side_effect=fake_pool):
+            execute_tier2_tasks(v, game_meta, max_workers=4, dry_run=True, fix_mode=True)
+
+        check_keys = [
+            (c.get("game_id") or c.get("game"), c.get("step") or c.get("table"))
+            for c in v.ai_checks
+        ]
+        self.assertEqual(
+            check_keys,
+            [
+                ("top_transfers", None),
+                ("transfer_destination", None),
+                ("player_chain", 2),
+                ("player_chain", 3),
+                ("anyone_but", 1),
+                ("anyone_but", 2),
+            ],
+        )
+
+        ai_issue_games = [
+            i["game_id"] for i in v.issues if "AI Consensus Discrepancy" in i["message"]
+        ]
+        self.assertEqual(ai_issue_games, ["top_transfers", "transfer_destination"])
+
+        fix_details = [f["detail"] for f in v.fixes if f["action"] == "expand_pool"]
+        self.assertEqual(
+            fix_details,
+            [
+                "Added verified teammate 'New-player_chain-2' to Step 2",
+                "Added verified teammate 'New-player_chain-3' to Step 3",
+                "Added verified player 'New-anyone_but-1' to Table 1",
+                "Added verified player 'New-anyone_but-2' to Table 2",
+            ],
+        )
+
+    def test_tier2_parallel_benchmark_beats_sequential_baseline(self):
+        """
+        Mocked 7-game Tier 2 benchmark (13 primary calls + 6 consensus calls at 1.0s latency each)
+        drops from ~25s sequential baseline to under 6s with max_workers=4.
+        """
+        game_meta = {
+            "top_transfers": (1, "Q", "S", {"type": "standard"}),
+            "transfer_destination": (1, "Q", "S", {"type": "transfer_destination"}),
+            "top_scorers": (1, "Q", "S", {"type": "standard"}),
+            "club_connect": (1, "Q", "S", {"type": "standard"}),
+            "player_chain": (
+                1,
+                "Q",
+                "S",
+                {
+                    "type": "player_chain",
+                    "target": "Target",
+                    "steps": [
+                        {"step_number": 2, "active_clubs": ["C1", "C2"], "valid_players": ["Existing"]},
+                        {"step_number": 3, "active_clubs": ["C1", "C2", "C3"], "valid_players": ["Existing"]},
+                        {"step_number": 4, "active_clubs": ["C1", "C2", "C3", "C4"], "valid_players": ["Existing"]},
+                    ],
+                },
+            ),
+            "passport_fc": (
+                1,
+                "Q",
+                "S",
+                {
+                    "type": "passport_fc",
+                    "club": "Arsenal",
+                    "steps": [
+                        {"step_number": 2, "nationality": "France", "valid_players": ["Existing"]},
+                        {"step_number": 3, "nationality": "Spain", "valid_players": ["Existing"]},
+                        {"step_number": 4, "nationality": "Brazil", "valid_players": ["Existing"]},
+                    ],
+                },
+            ),
+            "anyone_but": (
+                1,
+                "Q",
+                "S",
+                {
+                    "type": "anyone_but",
+                    "excluded_player": "Star",
+                    "tables": [
+                        {"table_number": 1, "label": "T1", "answers": ["Existing"]},
+                        {"table_number": 2, "label": "T2", "answers": ["Existing"]},
+                        {"table_number": 3, "label": "T3", "answers": ["Existing"]},
+                    ],
+                },
+            ),
+        }
+
+        call_counter = {"primary": 0, "consensus": 0}
+        counter_lock = __import__("threading").Lock()
+
+        class FakeResp:
+            status = 200
+
+            def __init__(self, payload_dict):
+                self._raw = json.dumps({
+                    "candidates": [{"content": {"parts": [{"text": json.dumps(payload_dict)}]}}]
+                }).encode("utf-8")
+
+            def read(self):
+                return self._raw
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        def fake_urlopen(req, timeout=25):
+            body = json.loads(req.data.decode("utf-8"))
+            prompt_text = body["contents"][0]["parts"][0]["text"]
+            time.sleep(1.0)
+            if "strict football historian referee" in prompt_text:
+                with counter_lock:
+                    call_counter["consensus"] += 1
+                return FakeResp({"verified": True, "reason": "Confirmed"})
+            with counter_lock:
+                call_counter["primary"] += 1
+            if "Criteria: Played for all of these clubs during their career: C1 & C2\n" in prompt_text:
+                return FakeResp({"qualifying_players": ["Cand1", "Cand2", "Cand3"]})
+            if "Criteria: Played for Arsenal and is of France nationality\n" in prompt_text:
+                return FakeResp({"qualifying_players": ["Cand4", "Cand5", "Cand6"]})
+            if "qualifying_players" in prompt_text:
+                return FakeResp({"qualifying_players": ["Existing"]})
+            return FakeResp({"all_factual": True, "notes": "ok"})
+
+        v = PuzzleVerifier(fix_mode=False, dry_run=True)
+        tracker = ModelHealthTracker()
+        limiter = ProviderRateLimiter(min_interval_sec=0.02)
+
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "INERT_TEST_GEMINI_KEY"}, clear=False), \
+             patch("urllib.request.urlopen", side_effect=fake_urlopen):
+            t0 = time.monotonic()
+            execute_tier2_tasks(
+                v,
+                game_meta,
+                max_workers=4,
+                dry_run=True,
+                fix_mode=False,
+                health_tracker=tracker,
+                rate_limiter=limiter,
+            )
+            elapsed = time.monotonic() - t0
+
+        self.assertEqual(call_counter["primary"], 13)
+        self.assertEqual(call_counter["consensus"], 6)
+        self.assertEqual(len(v.ai_checks), 13)
+        self.assertLess(
+            elapsed,
+            6.0,
+            f"Expected parallel 19-call benchmark with max_workers=4 to finish in < 6.0s, took {elapsed:.2f}s",
         )
 
 

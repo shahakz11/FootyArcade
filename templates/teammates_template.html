@@ -843,6 +843,7 @@
         let currentRoundHintRevealed = false;
         let currentRoundWrongGuesses = [];
         let gameOver = false;
+        let savedResult = null;
 
         // FootyUI Controller Instances
         let dropdown, modal, storage;
@@ -1037,7 +1038,9 @@
                 bar.appendChild(seg);
             }
 
-            const score = roundResults.filter(r => r.status === 'guessed').length;
+            const score = roundResults.length > 0
+                ? roundResults.filter(r => r.status === 'guessed').length
+                : (savedResult && typeof savedResult.score === 'number' ? savedResult.score : 0);
             const displayRound = gameOver ? total : Math.min(currentRoundIdx + 1, total);
             document.getElementById('current-round-num').textContent = displayRound;
             document.getElementById('current-score-num').textContent = score;
@@ -1366,7 +1369,9 @@
 
         function renderInlineSummary() {
             const total = activeGameData ? activeGameData.teammates.length : TOTAL_ROUNDS;
-            const score = roundResults.filter(r => r.status === 'guessed').length;
+            const score = roundResults.length > 0
+                ? roundResults.filter(r => r.status === 'guessed').length
+                : (savedResult && typeof savedResult.score === 'number' ? savedResult.score : 0);
             document.getElementById('inline-score-display').textContent = `${score}/${total}`;
             renderBreakdownInto('inline-breakdown-list');
         }
@@ -1379,14 +1384,21 @@
 
         function buildShareOpts() {
             const total = activeGameData ? activeGameData.teammates.length : TOTAL_ROUNDS;
-            const score = roundResults.filter(r => r.status === 'guessed').length;
-            const won = score >= Math.ceil(total / 2);
-            const isPartial = score > 0 && score < total;
-            const outcome = score === total ? 'win' : (isPartial ? 'partial' : 'loss');
+            const hasRoundResults = roundResults.length > 0;
+            const score = hasRoundResults
+                ? roundResults.filter(r => r.status === 'guessed').length
+                : (savedResult && typeof savedResult.score === 'number' ? savedResult.score : 0);
+            const won = hasRoundResults
+                ? score >= Math.ceil(total / 2)
+                : (savedResult && typeof savedResult.won === 'boolean' ? savedResult.won : score >= Math.ceil(total / 2));
+            const outcome = hasRoundResults
+                ? (score === total ? 'win' : (score > 0 ? 'partial' : 'loss'))
+                : ((savedResult && savedResult.outcome) || (score === total ? 'win' : (score > 0 ? 'partial' : 'loss')));
+            const isPartial = outcome === 'partial';
             const mpName = (activeGameData && activeGameData.main_player && activeGameData.main_player.name)
                 ? activeGameData.main_player.name
                 : '';
-            return {
+            const opts = {
                 gameId: GAME_ID,
                 puzzleNum: puzzleNum,
                 won: won,
@@ -1394,9 +1406,12 @@
                 outcome: outcome,
                 score: score,
                 maxScore: total,
-                targetName: mpName,
-                customEmojiGrid: generateEmojiGrid()
+                targetName: mpName
             };
+            if (hasRoundResults) {
+                opts.customEmojiGrid = generateEmojiGrid();
+            }
+            return opts;
         }
 
         function triggerShare() {
@@ -1483,6 +1498,7 @@
         function checkAlreadyPlayed() {
             const res = storage.getPuzzleResult(puzzleNum, isBackInTime);
             if (!res) return;
+            savedResult = res;
             gameOver = true;
             if (Array.isArray(res.roundResults)) {
                 roundResults = res.roundResults;
