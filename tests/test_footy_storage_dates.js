@@ -275,4 +275,70 @@ assert.strictEqual(storage.getTodayStatus().status, 'in_progress', 'Archive play
 assert.deepStrictEqual(storage.getTodayStatus().state, { step: 2, lives: 3 }, 'Saved in-progress state must remain intact');
 console.log("  ✓ Archive play cleanly isolated from daily status, in-progress state, and daily stats");
 
+// 8. Optional extra metadata persisted for daily and Back-in-Time puzzles, cleaned up on reset
+console.log("\n[Test 8] recordResult persists extra metadata for daily and Back-in-Time puzzles");
+const sampleRounds = [
+    { round: 1, name: 'Pedri', status: 'guessed', hintUsed: false },
+    { round: 2, name: 'Gavi', status: 'skipped', hintUsed: true }
+];
+const dailyExtraStorage = new FootyUI.FootyStorage('teammates_extra_test');
+dailyExtraStorage.recordResult(42, true, 7, 10, false, 'partial', { roundResults: sampleRounds });
+const savedDaily = dailyExtraStorage.getPuzzleResult(42, false);
+assert.ok(savedDaily, 'Daily puzzle result should be stored');
+assert.deepStrictEqual(savedDaily.roundResults, sampleRounds, 'Daily extra roundResults must persist');
+assert.strictEqual(savedDaily.score, 7, 'Daily score must be 7');
+assert.strictEqual(savedDaily.maxScore, 10, 'Daily maxScore must be 10');
+assert.strictEqual(savedDaily.won, true, 'Daily won must be true');
+assert.strictEqual(savedDaily.outcome, 'partial', 'Daily outcome must be partial');
+assert.strictEqual(savedDaily.date, todayStr, 'Daily date must be today');
+assert.deepStrictEqual(dailyExtraStorage.getTodayResult().roundResults, sampleRounds, 'getTodayResult must include persisted extra metadata');
+
+dailyExtraStorage.recordResult(41, true, 10, 10, true, 'win', { roundResults: sampleRounds });
+const savedBit = dailyExtraStorage.getPuzzleResult(41, true);
+assert.ok(savedBit, 'Back-in-Time puzzle result should be stored');
+assert.deepStrictEqual(savedBit.roundResults, sampleRounds, 'Back-in-Time extra roundResults must persist');
+assert.strictEqual(savedBit.score, 10, 'Back-in-Time score must be 10');
+
+dailyExtraStorage.resetPuzzle(42, false);
+assert.strictEqual(dailyExtraStorage.getPuzzleResult(42, false), null, 'resetPuzzle must remove daily entry including extra metadata');
+dailyExtraStorage.resetPuzzle(41, true);
+assert.strictEqual(dailyExtraStorage.getPuzzleResult(41, true), null, 'resetPuzzle must remove Back-in-Time entry including extra metadata');
+console.log("  ✓ Extra metadata persisted for daily & Back-in-Time puzzles and removed on reset");
+
+// 9. Non-object extra values (null, primitives, arrays) are ignored safely
+console.log("\n[Test 9] recordResult ignores non-object and array extra values");
+const guardStorage = new FootyUI.FootyStorage('teammates_guard_test');
+const invalidExtras = [null, undefined, 'invalid', 123, true, ['a', 'b']];
+invalidExtras.forEach((badExtra, idx) => {
+    const pNum = 100 + idx;
+    guardStorage.recordResult(pNum, true, 5, 10, true, 'partial', badExtra);
+    const stored = guardStorage.getPuzzleResult(pNum, true);
+    assert.deepStrictEqual(
+        Object.keys(stored).sort(),
+        ['date', 'maxScore', 'outcome', 'score', 'won'],
+        `History entry for invalid extra ${JSON.stringify(badExtra)} must contain only core fields`
+    );
+});
+console.log("  ✓ Non-object and array extra values ignored without corrupting history entries");
+
+// 10. Extra metadata cannot overwrite authoritative core fields
+console.log("\n[Test 10] recordResult protects core fields from overwrite by extra");
+const protectStorage = new FootyUI.FootyStorage('teammates_protect_test');
+protectStorage.recordResult(55, true, 8, 10, false, 'partial', {
+    won: false,
+    outcome: 'loss',
+    score: 0,
+    maxScore: 1,
+    date: '1999-01-01',
+    roundResults: sampleRounds
+});
+const protectedRes = protectStorage.getPuzzleResult(55, false);
+assert.strictEqual(protectedRes.won, true, 'extra must not overwrite won');
+assert.strictEqual(protectedRes.outcome, 'partial', 'extra must not overwrite outcome');
+assert.strictEqual(protectedRes.score, 8, 'extra must not overwrite score');
+assert.strictEqual(protectedRes.maxScore, 10, 'extra must not overwrite maxScore');
+assert.strictEqual(protectedRes.date, todayStr, 'extra must not overwrite date');
+assert.deepStrictEqual(protectedRes.roundResults, sampleRounds, 'non-core extra fields must still be preserved');
+console.log("  ✓ Authoritative core fields preserved while retaining non-core extra fields");
+
 console.log("\n✅ ALL FOOTYSTORAGE TESTS PASSED SUCCESSFULLY!");
