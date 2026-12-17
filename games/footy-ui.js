@@ -5387,7 +5387,9 @@
         };
 
         // Bridge to Google Analytics 4 (gtag)
-        if (typeof window !== 'undefined' && typeof window.gtag === 'function') {
+        // Skip manual page_view forwarding because gtag("config", "G-8BC1041NX3")
+        // already emits an automatic GA4 page_view on every public page load.
+        if (eventName !== 'page_view' && typeof window !== 'undefined' && typeof window.gtag === 'function') {
             try {
                 window.gtag('event', eventName, {
                     game_id: payload.gameId,
