@@ -2841,6 +2841,10 @@
 
             // Track game completion only when the game actively ends (not on page restore or modal re-open)
             const isRestore = Boolean(opts.isRestore || opts.restore || opts.track === false);
+            if (isRestore) {
+                hasRestoredCompletedPuzzle = true;
+                detachGameStartListeners();
+            }
             if (!isRestore && !hasTrackedGameEnd) {
                 hasTrackedGameEnd = true;
                 trackEvent('game_end', {
@@ -5341,6 +5345,25 @@
         return 'en';
     }
 
+    const GAME_START_TRIGGER_EVENTS = new Set(['guess', 'hint', 'skip', 'give_up', 'extra_life']);
+    let hasTrackedGameStart = false;
+    let hasRestoredCompletedPuzzle = false;
+
+    function isInteractiveControlDisabled(el) {
+        if (!el) return true;
+        if (el.disabled === true) return true;
+        if (typeof el.hasAttribute === 'function' && el.hasAttribute('disabled')) return true;
+        if (typeof el.getAttribute === 'function' && el.getAttribute('aria-disabled') === 'true') return true;
+        return false;
+    }
+
+    function detachGameStartListeners() {
+        if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+            document.removeEventListener('click', detectGameStart, true);
+            document.removeEventListener('keydown', detectGameStart, true);
+        }
+    }
+
     function trackEvent(eventName, params = {}) {
         if (FootyConsent.getConsent() !== 'granted') {
             return;
@@ -5365,6 +5388,25 @@
             if (path.includes('/templates/') || path.endsWith('_template.html')) {
                 return;
             }
+        }
+
+        if (eventName === 'game_start') {
+            if (hasTrackedGameStart) {
+                return;
+            }
+            hasTrackedGameStart = true;
+            detachGameStartListeners();
+        } else if (GAME_START_TRIGGER_EVENTS.has(eventName) && !hasTrackedGameStart) {
+            const startParams = {};
+            if (params.gameId !== undefined) startParams.gameId = params.gameId;
+            if (params.puzzleNum !== undefined) startParams.puzzleNum = params.puzzleNum;
+            if (params.puzzleId !== undefined) startParams.puzzleId = params.puzzleId;
+            if (params.contentPuzzleId !== undefined) startParams.contentPuzzleId = params.contentPuzzleId;
+            if (params.locale !== undefined) startParams.locale = params.locale;
+            if (params.isBackInTime !== undefined) startParams.isBackInTime = params.isBackInTime;
+            if (params.urlSource !== undefined) startParams.urlSource = params.urlSource;
+            if (params.source !== undefined) startParams.source = params.source;
+            trackEvent('game_start', startParams);
         }
 
         const meta = getActiveGameMetadata();
@@ -5765,18 +5807,27 @@
     }
 
     // Auto game start detection
-    let gameStarted = false;
     function detectGameStart(e) {
-        if (gameStarted) return;
+        if (hasTrackedGameStart) {
+            detachGameStartListeners();
+            return;
+        }
+        if (hasRestoredCompletedPuzzle) return;
         if (!e || !e.target || typeof e.target.closest !== 'function') return;
-        if (e.target.closest('#fa-guess-panel') || 
-            e.target.closest('button[onclick*="reveal"]') || 
-            (e.type === 'keydown' && e.target.closest('#guess-input'))) {
-            if (FootyConsent.getConsent() !== 'granted') return;
-            gameStarted = true;
-            trackEvent('game_start');
-            document.removeEventListener('click', detectGameStart, true);
-            document.removeEventListener('keydown', detectGameStart, true);
+
+        const isGuessInputKeydown =
+            e.type === 'keydown' &&
+            !isInteractiveControlDisabled(e.target.closest('#guess-input'));
+        const isEnabledRevealClick =
+            e.type === 'click' &&
+            !isInteractiveControlDisabled(e.target.closest('button[onclick*="reveal"]'));
+
+        if (!isGuessInputKeydown && !isEnabledRevealClick) return;
+        if (FootyConsent.getConsent() !== 'granted') return;
+
+        trackEvent('game_start');
+        if (hasTrackedGameStart) {
+            detachGameStartListeners();
         }
     }
     document.addEventListener('click', detectGameStart, true);
