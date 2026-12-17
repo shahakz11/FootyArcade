@@ -11,7 +11,7 @@ const rootDir = path.join(__dirname, '..');
 const playersDir = path.join(rootDir, 'games', 'catalog', 'players');
 const playerMap = new Map();
 for (const fname of fs.readdirSync(playersDir)) {
-    if (!fname.endsWith('.json') || fname === '_seed.json') continue;
+    if (!fname.endsWith('.json') || fname.startsWith('_')) continue;
     const rows = JSON.parse(fs.readFileSync(path.join(playersDir, fname), 'utf8'));
     for (const row of rows) {
         const name = row[0] || '';
@@ -250,6 +250,139 @@ async function runTests() {
     await new Promise(r => setTimeout(r, 110));
     assert.strictEqual(dynamicListbox.children.length, 2, 'Distinct homonyms with different nationalities must remain separate rows');
     console.log('✓ Runtime canonical nationality deduplication and distinct homonym preservation verified');
+
+    // 6. Sharded catalogType: 'players' regression suite (per-source PoolIndex + zero-copy dual-pool search)
+    const catalogRoot = path.join(rootDir, 'games', 'catalog');
+    const maCombinedMap = new Map();
+    for (const fname of fs.readdirSync(playersDir)) {
+        if (!fname.endsWith('.json') || fname.startsWith('_') || !fname.startsWith('ma')) continue;
+        const rows = JSON.parse(fs.readFileSync(path.join(playersDir, fname), 'utf8'));
+        for (const row of rows) {
+            const key = `${row[0]}\0${row[1]}`;
+            if (!maCombinedMap.has(key)) maCombinedMap.set(key, row);
+        }
+    }
+    const largeMaShardRows = Array.from(maCombinedMap.values()).sort((a, b) => (b[3] || 0) - (a[3] || 0));
+    assert(largeMaShardRows.length > 5000, `Expected >5000 combined 'ma' player rows, got ${largeMaShardRows.length}`);
+
+    let serveLargeMaShard = false;
+    global.fetch = async (url) => {
+        const cleanUrl = url.split('?')[0];
+        const rel = cleanUrl.replace(/^.*\/catalog\//, '');
+        if (serveLargeMaShard && rel === 'players/_manifest.json') {
+            return { ok: true, status: 200, json: async () => ({ split2: [], split3: [] }) };
+        }
+        if (serveLargeMaShard && rel === 'players/ma.json') {
+            return { ok: true, status: 200, json: async () => largeMaShardRows };
+        }
+        const fullPath = path.join(catalogRoot, rel);
+        if (!fs.existsSync(fullPath)) return { ok: false, status: 404, json: async () => [] };
+        return { ok: true, status: 200, json: async () => JSON.parse(fs.readFileSync(fullPath, 'utf8')) };
+    };
+
+    const shardInput = createEl('shard-input', 'input');
+    const shardList = createEl('shard-list', 'div');
+    shardList.classList.add('hidden');
+    byId.set('shard-input', shardInput);
+    byId.set('shard-list', shardList);
+
+    const localPuzzleAnswers = [
+        { player_id: 3924, Name: 'Didier Drogba', Nationality: "Cote d'Ivoire", Position: 'Attack', MarketValue: 100000000 },
+        { Name: 'Custom Local Striker', Nationality: 'Brazil', Position: 'Attack', MarketValue: 90000000 }
+    ];
+
+    // 6a. Cold & warm latency on large unsplit 'ma' shard (>5,000 items) — fails if PoolIndex is bypassed
+    serveLargeMaShard = true;
+    FootyUI.FootyCatalog.clearCache();
+    await FootyUI.FootyCatalog.loadQueryResult('players', 'ma');
+
+    const shardedDropdown = new FootyUI.FootyDropdown({
+        catalogType: 'players',
+        inputId: 'shard-input',
+        listId: 'shard-list',
+        data: localPuzzleAnswers,
+        labelFn: p => p.Name,
+        badgeFn: p => (p.Nationality && p.Position) ? `${p.Nationality} · ${p.Position}` : (p.Nationality || p.Position || ''),
+        onSelect: () => {}
+    });
+
+    const tShardCold0 = performance.now();
+    const shardColdMatch = shardedDropdown.getTopMatch('ma');
+    const shardColdMs = performance.now() - tShardCold0;
+    assert(shardColdMatch, 'Cold sharded query "ma" must return a top match');
+    assert(shardColdMs < 16, `Cold sharded query on large ma shard must stay under 16 ms (got ${shardColdMs.toFixed(2)} ms)`);
+
+    // Wait for background idle indexing of the large shard to finish
+    await new Promise(r => setTimeout(r, 350));
+
+    // Verify warm sharded query is < 16 ms and performs zero local.concat(remote) allocations
+    const origConcat = Array.prototype.concat;
+    let concatCalls = 0;
+    Array.prototype.concat = function (...args) {
+        concatCalls++;
+        return origConcat.apply(this, args);
+    };
+    let shardWarmMs = 0;
+    let shardWarmMatch = null;
+    try {
+        const tShardWarm0 = performance.now();
+        shardWarmMatch = shardedDropdown.getTopMatch('mar');
+        shardWarmMs = performance.now() - tShardWarm0;
+    } finally {
+        Array.prototype.concat = origConcat;
+    }
+    assert(shardWarmMatch, 'Warm sharded query "mar" must return a top match');
+    assert(shardWarmMs < 16, `Warm sharded query "mar" must stay under 16 ms (got ${shardWarmMs.toFixed(2)} ms)`);
+    assert.strictEqual(concatCalls, 0, `Warm sharded query must perform 0 Array.prototype.concat calls (got ${concatCalls})`);
+    console.log(`✓ Sharded large 'ma' (${largeMaShardRows.length} items): cold=${shardColdMs.toFixed(2)}ms, warm=${shardWarmMs.toFixed(2)}ms, 0 concat allocations`);
+
+    // 6b. Exact ranking equivalence between dual-pool sharded search and direct single-array search
+    const cachedMaShard = FootyUI.FootyCatalog.getCachedForQuery('players', 'ma');
+    const directEqInput = createEl('direct-eq-input', 'input');
+    const directEqList = createEl('direct-eq-list', 'div');
+    directEqList.classList.add('hidden');
+    byId.set('direct-eq-input', directEqInput);
+    byId.set('direct-eq-list', directEqList);
+
+    const directEqDropdown = new FootyUI.FootyDropdown({
+        inputId: 'direct-eq-input',
+        listId: 'direct-eq-list',
+        data: localPuzzleAnswers.concat(cachedMaShard),
+        labelFn: p => p.Name,
+        onSelect: () => {}
+    });
+    await new Promise(r => setTimeout(r, 350));
+
+    for (const eqQuery of ['mar', 'marc', 'maradona', 'martinez', 'mane']) {
+        const shardedTop = shardedDropdown.getTopMatch(eqQuery);
+        const directTop = directEqDropdown.getTopMatch(eqQuery);
+        assert.strictEqual(
+            shardedTop && shardedTop.Name,
+            directTop && directTop.Name,
+            `Ranking mismatch for "${eqQuery}": sharded=${shardedTop && shardedTop.Name}, direct=${directTop && directTop.Name}`
+        );
+    }
+    console.log('✓ Sharded dual-pool search matches direct single-array ranking exactly');
+
+    // 6c. Real adaptive shards: alias matching, resolveMatch, and cross-pool deduplication
+    serveLargeMaShard = false;
+    FootyUI.FootyCatalog.clearCache();
+
+    const mbappeResolved = await shardedDropdown.resolveMatch('mbappe');
+    assert(mbappeResolved && mbappeResolved.Name === 'Kylian Mbappé', `Expected Kylian Mbappé from sharded resolveMatch, got ${mbappeResolved && mbappeResolved.Name}`);
+
+    const peleResolved = await shardedDropdown.resolveMatch('Pele');
+    assert(peleResolved && /Pelé/.test(peleResolved.Name), `Expected Pelé from sharded resolveMatch, got ${peleResolved && peleResolved.Name}`);
+
+    // Cross-pool deduplication: Didier Drogba in localPuzzleAnswers (Cote d'Ivoire) + remote dr.json shard (Ivory Coast)
+    await FootyUI.FootyCatalog.loadQueryResult('players', 'drogba');
+    shardInput.value = 'drogba';
+    shardInput._dispatch('input');
+    await new Promise(r => setTimeout(r, 80));
+    const shardListbox = shardList.children.find(c => c.getAttribute('role') === 'listbox');
+    const drogbaRows = shardListbox.children.filter(row => FootyUI.normalizeStr(row.children[0].textContent) === 'didier drogba');
+    assert.strictEqual(drogbaRows.length, 1, `Expected 1 deduplicated row for Didier Drogba across local+remote pools, got ${drogbaRows.length}`);
+    console.log('✓ Sharded alias matching, resolveMatch, and cross-pool canonical nationality deduplication verified');
 
     console.log('\n✅ All autocomplete perf, idle index, dedupe, and badge tests PASSED!');
 }
