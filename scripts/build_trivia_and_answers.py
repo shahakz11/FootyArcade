@@ -2,7 +2,7 @@
 """
 scripts/build_trivia_and_answers.py — Curated Bilingual Trivia Bank & Spoiler-Safe Yesterday Answer Hub
 ========================================================================================================
-Generates 4 static bilingual hub pages grounded strictly in Playmaker's 10 verified CSV datasets
+Generates 4 static bilingual hub pages grounded strictly in Playmaker's verified Transfermarkt datasets
 and games.json, with zero overlap against today's live puzzles (day_offset=0):
 
   - /trivia/            (trivia/index.html)
@@ -98,7 +98,7 @@ def _default_puzzle_for_offset(root_dir, base_date=None):
 def collect_today_exclusion_context(games, puzzle_for_offset_fn):
     """
     Collects all day_offset=0 (today's live puzzle) game_days and target/answer entities
-    across all 10 live modes so neither /trivia/ nor /answers/ ever leaks or overlaps today.
+    across all live modes so neither /trivia/ nor /answers/ ever leaks or overlaps today.
     """
     import fetch_daily
 
@@ -155,6 +155,11 @@ def collect_today_exclusion_context(games, puzzle_for_offset_fn):
             mode_targets.add(str(gd.get("game_id", "")))
             for n in gd.get("home_hidden_players", []) + gd.get("away_hidden_players", []):
                 mode_targets.add(_norm(n))
+        elif gid == "teammates":
+            main_p = gd.get("main_player") or {}
+            mode_targets.add(_norm(main_p.get("name")))
+            for tm in gd.get("teammates") or []:
+                mode_targets.add(_norm(tm.get("name")))
 
         mode_targets.discard("")
         today_targets_by_mode[gid] = mode_targets
@@ -181,13 +186,24 @@ def _has_overlap(entities, excluded_entities):
     return False
 
 
-def build_curated_trivia_questions(root_dir, exclusion_ctx):
+def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
     """
     Deterministically curates 66 verified football trivia questions (22 Easy, 22 Medium, 22 Hard)
-    spanning all 10 daily_*_games.csv files with strict zero overlap against day_offset=0.
+    spanning Playmaker's verified daily CSV datasets with strict zero overlap against day_offset=0.
     """
     excl_days = exclusion_ctx["excluded_days_by_mode"]
     excl_ents = exclusion_ctx["excluded_entities"]
+
+    if games is None:
+        games_path = os.path.join(root_dir, "games.json")
+        if os.path.exists(games_path):
+            with open(games_path, "r", encoding="utf-8") as gf:
+                games = json.load(gf)
+        else:
+            games = []
+    game_by_id = {g.get("id"): g for g in (games or [])}
+    linem_name_en = game_by_id.get("linem_up", {}).get("name", "Lin'em Up")
+    linem_name_es = game_by_id.get("linem_up", {}).get("name_es", "Once Inicial")
 
     # Load all 10 CSV files deterministically
     def _read_csv(fname):
@@ -382,8 +398,8 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx):
             "topic_en": "Iconic Lineups",
             "topic_es": "Alineaciones Históricas",
             "mode_id": "linem_up",
-            "mode_en": "Lin'em Up",
-            "mode_es": "Lin'em Up",
+            "mode_en": linem_name_en,
+            "mode_es": linem_name_es,
             "source_csv": "daily_linem_up_games.csv",
             "q_en": f"What was the final score of the classic {clash} clash ({mround}, {mdate}) at {stadium}, and which 6 stars are featured as hidden starters?",
             "a_en": f"{hclub} {hscore}–{ascore} {aclub}. Hidden starters in Playmaker's verified lineup: {', '.join(home_hidden)} ({hclub}) and {', '.join(away_hidden)} ({aclub}).",
@@ -762,8 +778,8 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx):
             "topic_en": "Tactical Starting XIs",
             "topic_es": "Onces Iniciales Históricos",
             "mode_id": "linem_up",
-            "mode_en": "Lin'em Up",
-            "mode_es": "Lin'em Up",
+            "mode_en": linem_name_en,
+            "mode_es": linem_name_es,
             "source_csv": "daily_linem_up_games.csv",
             "q_en": f"Tactical Lineup Check: In {clash} on {mdate} (referee: {ref}), which 6 starters are hidden across {hclub}'s {hform} and {aclub}'s {aform}?",
             "a_en": f"{hclub} ({hform}): {', '.join(home_hidden)}. {aclub} ({aform}): {', '.join(away_hidden)}.",
@@ -1032,12 +1048,31 @@ def _summarize_yesterday_mode(gid, gd, is_es):
         ]
         return prompt, bullets
 
+    if gid == "teammates":
+        main = gd.get("main_player") or {}
+        main_name = main.get("name", "")
+        nat = main.get("nationality", "")
+        pos = main.get("position", "")
+        mates = gd.get("teammates") or []
+        prompt = (
+            f"10 compañeros en formato retrato junto a {main_name} ({nat}, {pos})" if is_es
+            else f"10 portrait-round teammates who played alongside {main_name} ({nat}, {pos})"
+        )
+        bullets = []
+        for idx, m in enumerate(mates, start=1):
+            clubs = ", ".join(m.get("shared_clubs") or [])
+            matches = m.get("matches_together", 0)
+            lbl = "partidos juntos" if is_es else "shared matches"
+            club_part = f" — {clubs}" if clubs else ""
+            bullets.append(f"#{idx} {m.get('name', '')}{club_part} ({matches} {lbl})")
+        return prompt, bullets
+
     return "", []
 
 
 def build_yesterday_answers_data(games, puzzle_for_offset_fn, build_date):
     """
-    Loads day_offset=1 answers and day_offset=1..7 archive schedule for all 10 live modes.
+    Loads day_offset=1 answers and day_offset=1..7 archive schedule for all live modes.
     """
     import fetch_daily
 
@@ -1123,6 +1158,20 @@ def render_trivia_hub(hubs_mod, questions_by_diff, games, lang="en"):
     all_qs = questions_by_diff["easy"] + questions_by_diff["medium"] + questions_by_diff["hard"]
     total_q = len(all_qs)
 
+    live_games = [g for g in games if g.get("status") != "coming_soon"]
+    mode_count = len(live_games)
+    game_by_id = {g.get("id"): g for g in live_games}
+    linem_name = (
+        game_by_id.get("linem_up", {}).get("name_es", "Once Inicial")
+        if is_es
+        else game_by_id.get("linem_up", {}).get("name", "Lin'em Up")
+    )
+    teammates_name = (
+        game_by_id.get("teammates", {}).get("name_es", "Compañeros")
+        if is_es
+        else game_by_id.get("teammates", {}).get("name", "Teammates")
+    )
+
     if is_es:
         title = "Trivia de Fútbol con Respuestas Verificadas | Playmaker"
         description = (
@@ -1132,33 +1181,33 @@ def render_trivia_hub(hubs_mod, questions_by_diff, games, lang="en"):
         h1 = "BANCO DE TRIVIA DE FÚTBOL"
         hero_sub = (
             f"{total_q} preguntas verificadas de fútbol y soccer con respuestas ocultas en acordeones nativos, "
-            "respaldadas por las 10 bases de datos de Transfermarkt de Playmaker y 100% libres de spoilers de hoy."
+            f"respaldadas por las bases de Transfermarkt de los {mode_count} modos de Playmaker y sin spoilers de hoy."
         )
-        # 148 words (strictly within 134-167 words)
+        # Strictly within 134-167 words
         geo_direct_answer = (
-            "El Banco de Trivia de Fútbol de Playmaker reúne preguntas y respuestas verificadas de fútbol europeo "
-            "e internacional extraídas directamente de las diez tablas oficiales de Transfermarkt que impulsan "
-            "nuestro arcade diario. Cada pregunta se clasifica en nivel Fácil, Medio o Difícil y cubre diez "
-            "temáticas reales: fichajes récord de clubes, traspasos históricos por nacionalidad, tablas de "
-            "máximos goleadores por temporada entre 2012/13 y 2024/25, trayectorias inversas de jugadores, "
-            "conexiones de clubes, cadenas de carreras, compañeros con más partidos juntos, sellos de pasaporte "
-            "por país, intersecciones de doble criterio y alineaciones titulares de partidos legendarios. Todas "
-            "las respuestas permanecen cerradas hasta hacer clic en cada desplegable para que puedas ponerte a "
-            "prueba solo o con amigos. Además, nuestro compilador diario excluye automáticamente cualquier dato "
-            "de los retos activos de hoy a las 00:00 UTC, garantizando una experiencia sin spoilers y enlaces "
-            "directos para jugar gratis en el navegador."
+            f"El Banco de Trivia de Fútbol de Playmaker reúne preguntas y respuestas verificadas de fútbol europeo "
+            f"e internacional extraídas directamente de las tablas oficiales de Transfermarkt que impulsan los "
+            f"{mode_count} modos de nuestro arcade diario. Cada pregunta se clasifica en nivel Fácil, Medio o Difícil "
+            f"y cubre temáticas reales: fichajes récord de clubes, traspasos históricos por nacionalidad, tablas de "
+            f"máximos goleadores por temporada entre 2012/13 y 2024/25, trayectorias inversas de jugadores, "
+            f"conexiones de clubes, cadenas de carreras, compañeros con más partidos juntos, sellos de pasaporte "
+            f"por país, intersecciones de doble criterio y alineaciones titulares de {linem_name}. Todas las "
+            f"respuestas permanecen cerradas hasta hacer clic en cada desplegable para que puedas ponerte a prueba "
+            f"solo o con amigos. Nuestro compilador diario excluye automáticamente cualquier dato de los {mode_count} "
+            f"retos activos de hoy a las 00:00 UTC, incluyendo {teammates_name}, garantizando una experiencia sin "
+            f"spoilers y acceso gratis en navegador."
         )
         faqs = [
             (
                 "¿De dónde provienen las respuestas del Banco de Trivia de Fútbol de Playmaker?",
-                "Todas las cifras de traspasos, goles por temporada, trayectorias, partidos compartidos y "
-                "alineaciones titulares provienen de los diez archivos verificados de Transfermarkt de Playmaker "
-                "(actualizados a junio de 2026) y registros oficiales de UEFA y FIFA para Lin'em Up."
+                f"Todas las cifras de traspasos, goles por temporada, trayectorias, partidos compartidos y "
+                f"alineaciones titulares provienen de las bases verificadas de Transfermarkt de Playmaker "
+                f"(actualizadas a junio de 2026) y registros oficiales de UEFA y FIFA para {linem_name}."
             ),
             (
                 "¿Las preguntas de trivia incluyen spoilers de los retos diarios de hoy?",
-                "No. Durante cada compilación diaria a las 00:00 UTC, el generador de Playmaker detecta todos "
-                "los objetivos y respuestas de los 10 puzzles activos de hoy y los excluye por completo de esta página."
+                f"No. Durante cada compilación diaria a las 00:00 UTC, el generador de Playmaker detecta todos "
+                f"los objetivos y respuestas de los {mode_count} puzzles activos de hoy y los excluye por completo de esta página."
             ),
             (
                 "¿Cómo están organizadas las preguntas por dificultad?",
@@ -1168,7 +1217,7 @@ def render_trivia_hub(hubs_mod, questions_by_diff, games, lang="en"):
             ),
             (
                 "¿Necesito registrarme o descargar una aplicación para jugar los modos diarios?",
-                "No. Los 10 juegos diarios de fútbol de Playmaker son 100% gratuitos en navegador móvil y de "
+                f"No. Los {mode_count} juegos diarios de fútbol de Playmaker son 100% gratuitos en navegador móvil y de "
                 "escritorio, sin cuentas ni descargas, con rachas guardadas localmente y archivo jugable de 7 días."
             ),
             (
@@ -1185,33 +1234,33 @@ def render_trivia_hub(hubs_mod, questions_by_diff, games, lang="en"):
         )
         h1 = "FOOTBALL TRIVIA QUESTIONS & ANSWERS"
         hero_sub = (
-            f"{total_q} curated football and soccer trivia questions backed by Playmaker's 10 verified Transfermarkt "
-            "datasets—grouped by difficulty with click-to-reveal answers and zero overlap with today's live puzzles."
+            f"{total_q} curated football and soccer trivia questions backed by Playmaker's verified Transfermarkt "
+            f"datasets across {mode_count} daily modes—click-to-reveal answers and zero overlap with today's puzzles."
         )
-        # 149 words (strictly within 134-167 words)
+        # Strictly within 134-167 words
         geo_direct_answer = (
-            "Playmaker's Football Trivia Bank curates verified football and soccer questions with click-to-reveal "
-            "answers drawn directly from the ten Transfermarkt datasets powering our daily browser arcade. "
-            "Questions are organized into Easy, Medium, and Hard difficulty tiers across club record transfer fees, "
-            "nationality transfer benchmarks, single-season Golden Boot leaderboards from 2012/13 through 2024/25, "
-            "career path moves, shared club signings, multi-club player chains, career teammate appearances, "
-            "rare club nationality unicorns, dual-criteria intersections, and classic starting XI lineups. "
-            "Every answer sits inside a native HTML toggle so players can quiz themselves or friends without "
-            "accidental spoilers while search engines can verify every citation. Our daily 00:00 UTC build "
-            "automatically excludes every target from today's live puzzles across all ten modes, ensuring zero "
-            "spoilers alongside direct links to play Top Transfers, Top Scorers, Lin'em Up, Passport FC, "
-            "and every free daily Playmaker challenge."
+            f"Playmaker's Football Trivia Bank curates verified football and soccer questions with click-to-reveal "
+            f"answers drawn directly from the verified Transfermarkt datasets powering our {mode_count} daily browser "
+            f"modes. Questions are organized into Easy, Medium, and Hard difficulty tiers across club record transfer "
+            f"fees, nationality transfer benchmarks, single-season Golden Boot leaderboards from 2012/13 through "
+            f"2024/25, career path moves, shared club signings, multi-club player chains, career teammate appearances, "
+            f"rare club nationality unicorns, dual-criteria intersections, and classic starting XI lineups. Every "
+            f"answer sits inside a native HTML toggle so players can quiz themselves or friends without accidental "
+            f"spoilers while search engines can verify every citation. Our daily 00:00 UTC build automatically "
+            f"excludes every target from today's live puzzles across all {mode_count} modes, ensuring zero spoilers "
+            f"alongside direct links to play Top Transfers, Top Scorers, {linem_name}, {teammates_name}, Passport FC, "
+            f"and every free daily Playmaker challenge."
         )
         faqs = [
             (
                 "Where do Playmaker's football trivia answers come from?",
-                "Every transfer fee, single-season goal tally, career move, shared teammate appearance count, "
-                "and historic starting XI is pulled directly from Playmaker's 10 verified Transfermarkt CSV "
-                "datasets (updated to June 2026) plus official UEFA and FIFA records for Lin'em Up."
+                f"Every transfer fee, single-season goal tally, career move, shared teammate appearance count, "
+                f"and historic starting XI is pulled directly from Playmaker's verified Transfermarkt datasets "
+                f"(updated to June 2026) plus official UEFA and FIFA records for {linem_name}."
             ),
             (
                 "Do any questions on this page spoil today's live Playmaker puzzles?",
-                "No. Every 00:00 UTC build scans all 10 live day-0 puzzles and strictly filters out matching "
+                f"No. Every 00:00 UTC build scans all {mode_count} live day-0 puzzles and strictly filters out matching "
                 "game days, players, clubs, and fixtures so today's daily challenges remain 100% spoiler-free."
             ),
             (
@@ -1227,12 +1276,11 @@ def render_trivia_hub(hubs_mod, questions_by_diff, games, lang="en"):
             ),
             (
                 "Where can I check yesterday's Playmaker puzzle solutions safely?",
-                "Head to Yesterday's Answers at /answers/ to view spoiler-protected solutions for yesterday's "
-                "10 daily puzzles alongside a 7-day archive table linking to missed boards."
+                f"Head to Yesterday's Answers at /answers/ to view spoiler-protected solutions for yesterday's "
+                f"{mode_count} daily puzzles alongside a 7-day archive table linking to missed boards."
             ),
         ]
 
-    live_games = [g for g in games if g.get("status") != "coming_soon"]
     jsonld_obj = {
         "@context": "https://schema.org",
         "@graph": [
@@ -1435,34 +1483,48 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
     cards = answers_data["cards"]
     archive_dates = answers_data["archive_dates"]
     archive_rows = answers_data["archive_rows"]
+    mode_count = len(cards)
+    linem_name = next(
+        (c["name_es"] if is_es else c["name_en"] for c in cards if c["id"] == "linem_up"),
+        "Once Inicial" if is_es else "Lin'em Up",
+    )
+    teammates_name = next(
+        (c["name_es"] if is_es else c["name_en"] for c in cards if c["id"] == "teammates"),
+        "Compañeros" if is_es else "Teammates",
+    )
+    card_names = [c["name_es"] if is_es else c["name_en"] for c in cards]
+    if len(card_names) > 1:
+        conj = " y " if is_es else ", and "
+        mode_list_str = ", ".join(card_names[:-1]) + conj + card_names[-1]
+    else:
+        mode_list_str = card_names[0] if card_names else ""
 
     if is_es:
         title = f"Respuestas de Ayer ({yest_str}) y Archivo 7 Días | Playmaker"
         description = (
-            f"Respuestas verificadas de ayer ({yest_str} UTC) para los 10 juegos diarios de fútbol "
+            f"Respuestas verificadas de ayer ({yest_str} UTC) para los {mode_count} juegos diarios de fútbol "
             "de Playmaker sin spoilers de hoy, más el archivo jugable de 7 días."
         )
         h1 = "RESPUESTAS DE AYER DE PLAYMAKER"
         hero_sub = (
-            f"Soluciones verificadas en Transfermarkt para los 10 retos diarios del {yest_str} (UTC). "
+            f"Soluciones verificadas en Transfermarkt para los {mode_count} retos diarios del {yest_str} (UTC). "
             f"Los puzzles activos de hoy ({today_str} UTC) están estrictamente excluidos."
         )
         spoiler_banner = (
             f"ZONA SIN SPOILERS: Esta página solo muestra las soluciones del día anterior ({yest_str} UTC, "
             f"desfase d1). Ninguna respuesta ni pista de los retos en vivo de hoy ({today_str} UTC) aparece aquí."
         )
-        # 148 words (strictly within 134-167 words)
+        # Strictly within 134-167 words
         geo_direct_answer = (
             f"El Hub de Respuestas de Ayer de Playmaker publica las soluciones oficiales y verificadas de los "
-            f"diez juegos diarios de fútbol correspondientes al {yest_str} (UTC), manteniendo los retos activos "
+            f"{mode_count} juegos diarios de fútbol correspondientes al {yest_str} (UTC), manteniendo los retos activos "
             f"de hoy ({today_str} UTC) completamente protegidos frente a spoilers. Cada tarjeta corresponde a un "
-            f"modo oficial de Playmaker —Top Fichajes, Destino de Fichaje, Máximos Goleadores, Conexión de "
-            f"Clubes, Cadena de Jugadores, Jugó Con, Pasaporte FC, Esto y Aquello, Cualquiera Menos y Lin'em Up— "
-            f"e indica el número de puzzle exacto junto con la categoría o pista inicial. Todas las respuestas "
-            f"se muestran ocultas dentro de un desplegable nativo cerrado por defecto para evitar revelaciones "
-            f"accidentales. Si prefieres intentar primero un reto que te perdiste, nuestra tabla de archivo de "
-            f"siete días enlaza directamente a los tableros jugables desde ayer hasta hace una semana, con "
-            f"datos de Transfermarkt actualizados a junio de 2026 y reinicio diario a las 00:00 UTC."
+            f"modo oficial de Playmaker —{mode_list_str}— e indica el número de puzzle exacto junto con la "
+            f"categoría o pista inicial. Todas las respuestas se muestran ocultas dentro de un desplegable nativo "
+            f"cerrado por defecto para evitar revelaciones accidentales. Si prefieres intentar primero un reto que "
+            f"te perdiste, nuestra tabla de archivo de siete días enlaza directamente a los tableros jugables "
+            f"desde ayer hasta hace una semana, con datos de Transfermarkt actualizados a junio de 2026 y reinicio "
+            f"diario a las 00:00 UTC."
         )
         editorial_heading = "CÓMO FUNCIONA EL ARCHIVO DE 7 DÍAS Y LA POLÍTICA ANTIESPOILERS"
         editorial_paragraphs = [
@@ -1474,19 +1536,19 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
                 "arriesgarte a ver soluciones de los tableros activos de hoy."
             ),
             (
-                "Cada cifra de traspaso, lista de máximos goleadores, trayectoria inversa, compañero compartido "
-                "y alineación titular procede de las bases de datos verificadas de Transfermarkt (actualizadas "
-                "a junio de 2026) y registros oficiales de UEFA y FIFA para Lin'em Up. Si durante una partida "
-                "encuentras un traspaso o aparición discutida, utiliza el botón de apelación VAR integrado en "
-                "cada modo para revisar el registro en tiempo real sin necesidad de crear cuenta."
+                f"Cada cifra de traspaso, lista de máximos goleadores, trayectoria inversa, compañero compartido "
+                f"y alineación titular procede de las bases de datos verificadas de Transfermarkt (actualizadas "
+                f"a junio de 2026) y registros oficiales de UEFA y FIFA para {linem_name}. Si durante una partida "
+                f"encuentras un traspaso o aparición discutida, utiliza el botón de apelación VAR integrado en "
+                f"cada modo para revisar el registro en tiempo real sin necesidad de crear cuenta."
             ),
             (
-                "Revisar las soluciones del día anterior también te ayuda a dominar los patrones de cada modo: "
-                "en Top Fichajes y Conexión de Clubes los traspasos se ordenan por importe en euros sin cesiones; "
-                "en Jugó Con las cinco pistas progresan desde el 20.º hasta el #1 compañero con más partidos "
-                "oficiales; en Pasaporte FC el cuarto sello siempre exige un unicornio poco común; y en Lin'em Up "
-                "los dorsales y formaciones tácticas revelan a los seis titulares ocultos. Vuelve cada día tras "
-                "las 00:00 UTC para proteger tu racha local."
+                f"Revisar las soluciones del día anterior también te ayuda a dominar los patrones de los {mode_count} modos: "
+                f"en Top Fichajes y Conexión de Clubes los traspasos se ordenan por importe en euros sin cesiones; "
+                f"en Jugó Con las cinco pistas progresan desde el 20.º hasta el #1 compañero con más partidos "
+                f"oficiales; en {teammates_name} debes identificar 10 compañeros por retrato sin límite de vidas; "
+                f"en Pasaporte FC el cuarto sello exige un unicornio poco común; y en {linem_name} los dorsales y "
+                f"formaciones revelan a los seis titulares ocultos. Vuelve cada día tras las 00:00 UTC."
             ),
         ]
         faqs = [
@@ -1503,8 +1565,8 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
             ),
             (
                 "¿Están todas las respuestas respaldadas por fuentes oficiales?",
-                "Sí. Todos los datos provienen de Transfermarkt (actualizado a junio de 2026, sin cesiones en "
-                "Top Fichajes) y registros oficiales de UEFA y FIFA para las alineaciones históricas de Lin'em Up."
+                f"Sí. Todos los datos provienen de Transfermarkt (actualizado a junio de 2026, sin cesiones en "
+                f"Top Fichajes) y registros oficiales de UEFA y FIFA para las alineaciones históricas de {linem_name}."
             ),
             (
                 "¿A qué hora se actualizan las respuestas de ayer?",
@@ -1520,31 +1582,30 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
     else:
         title = f"Yesterday's Answers ({yest_str}) & 7-Day Archive | Playmaker"
         description = (
-            f"Spoiler-safe verified answers for yesterday's ({yest_str} UTC) 10 daily Playmaker "
+            f"Spoiler-safe verified answers for yesterday's ({yest_str} UTC) {mode_count} daily Playmaker "
             "football puzzles in closed toggles, plus a 7-day playable archive."
         )
         h1 = "YESTERDAY'S PLAYMAKER ANSWERS"
         hero_sub = (
-            f"Verified Transfermarkt solutions for all 10 daily Playmaker puzzles from {yest_str} (UTC). "
+            f"Verified Transfermarkt solutions for all {mode_count} daily Playmaker puzzles from {yest_str} (UTC). "
             f"Today's live boards ({today_str} UTC) are strictly excluded."
         )
         spoiler_banner = (
             f"SPOILER-SAFE GUARANTEE: This hub covers yesterday's UTC puzzles ({yest_str}, day_offset=1) only. "
             f"Zero answers or hints from today's live puzzles ({today_str} UTC) appear anywhere on this page."
         )
-        # ~150 words (strictly within 134-167 words)
+        # Strictly within 134-167 words
         geo_direct_answer = (
-            f"Playmaker's Yesterday's Answers Hub publishes verified solutions for all ten daily football "
+            f"Playmaker's Yesterday's Answers Hub publishes verified solutions for all {mode_count} daily football "
             f"and soccer puzzles from {yest_str} (UTC) while strictly excluding today's live challenges "
             f"({today_str} UTC) so daily streaks stay 100% spoiler-free. Every card covers one live Playmaker "
-            f"mode—Top Transfers, Transfer Destination, Top Scorers, Club Connect, Player Chain, Played With, "
-            f"Passport FC, This & That, Anyone But, and Lin'em Up—displaying its puzzle number, UTC date, and "
-            f"prompt header before hiding the full Transfermarkt-backed solution inside a closed HTML spoiler "
-            f"toggle. Players who missed yesterday's board can launch the playable archive first or scan the "
-            f"compact seven-day archive table linking directly to every d1 through d7 board across all ten "
-            f"modes. Every puzzle resets simultaneously at 00:00 UTC with verified Transfermarkt records updated "
-            f"to June 2026, official UEFA and FIFA match sheets for Lin'em Up, and built-in VAR appeal checks "
-            f"with zero sign-up required."
+            f"mode—{mode_list_str}—displaying its puzzle number, UTC date, and prompt header before hiding the "
+            f"full Transfermarkt-backed solution inside a closed HTML spoiler toggle. Players who missed "
+            f"yesterday's board can launch the playable archive first or scan the compact seven-day archive "
+            f"table linking directly to every d1 through d7 board across all {mode_count} modes. Every puzzle "
+            f"resets simultaneously at 00:00 UTC with verified Transfermarkt records updated to June 2026, "
+            f"official UEFA and FIFA match sheets for {linem_name}, and built-in VAR appeal checks with zero "
+            f"sign-up required."
         )
         editorial_heading = "HOW PLAYMAKER'S 7-DAY ARCHIVE & SPOILER-SAFE RECAP WORK"
         editorial_paragraphs = [
@@ -1555,19 +1616,19 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
                 "answer stays collapsed by default so you can inspect only the specific mode you missed."
             ),
             (
-                "All transfer fees, Golden Boot leaderboards, reverse career timelines, teammate appearance "
-                "counts, club nationality pools, and classic starting XIs are grounded in verified Transfermarkt "
-                "records (updated to June 2026) alongside official UEFA and FIFA match sheets for Lin'em Up. "
-                "Use the 7-day archive table below to replay any missed puzzle from the past week in your "
-                "browser with zero sign-up or paywall."
+                f"All transfer fees, Golden Boot leaderboards, reverse career timelines, teammate appearance "
+                f"counts, club nationality pools, and classic starting XIs are grounded in verified Transfermarkt "
+                f"records (updated to June 2026) alongside official UEFA and FIFA match sheets for {linem_name}. "
+                f"Use the 7-day archive table below to replay any missed puzzle from the past week in your "
+                f"browser with zero sign-up or paywall."
             ),
             (
-                "Studying yesterday's recaps is also one of the fastest ways to sharpen your instincts across "
-                "all ten modes: Top Transfers and Club Connect rank permanent non-loan fees in Euros; Played "
-                "With climbs from the 20th most frequent teammate up to #1; Passport FC escalates from major "
-                "footballing nations to rare 1- or 2-player Unicorns; and Lin'em Up pairs shirt numbers with "
-                "tactical formations so you can deduce all six hidden starters. Return after 00:00 UTC daily "
-                "to protect your local arcade streak or test yourself in our 60+ question Football Trivia Bank."
+                f"Studying yesterday's recaps is also one of the fastest ways to sharpen your instincts across "
+                f"all {mode_count} modes: Top Transfers and Club Connect rank permanent non-loan fees in Euros; Played "
+                f"With climbs from the 20th most frequent teammate up to #1; {teammates_name} tests 10 portrait "
+                f"rounds alongside a featured star; Passport FC escalates to rare 1- or 2-player Unicorns; and "
+                f"{linem_name} pairs shirt numbers with tactical formations to deduce six hidden starters. Return "
+                f"after 00:00 UTC daily to protect your local arcade streak or practice in our Football Trivia Bank."
             ),
         ]
         faqs = [
@@ -1774,7 +1835,7 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
                 <p class="font-mono text-xs text-on-background leading-relaxed">{esc(spoiler_banner)}</p>
             </div>
             <div class="flex flex-wrap gap-3 pt-1">
-                <a href="#yesterday-answers" class="px-4 py-2 rounded-xl bg-accent/15 border border-accent/40 text-accent font-mono text-xs uppercase tracking-wider hover:bg-accent/25 transition-colors">{"Ver 10 Modos de Ayer" if is_es else "Jump to All 10 Modes"}</a>
+                <a href="#yesterday-answers" class="px-4 py-2 rounded-xl bg-accent/15 border border-accent/40 text-accent font-mono text-xs uppercase tracking-wider hover:bg-accent/25 transition-colors">{f"Ver {mode_count} Modos de Ayer" if is_es else f"Jump to All {mode_count} Modes"}</a>
                 <a href="#seven-day-archive" class="px-4 py-2 rounded-xl bg-[#00f0ff]/15 border border-[#00f0ff]/40 text-[#00f0ff] font-mono text-xs uppercase tracking-wider hover:bg-[#00f0ff]/25 transition-colors">{"Archivo Jugable de 7 Días" if is_es else "7-Day Playable Archive"}</a>
                 <a href="{trivia_href}" class="px-4 py-2 rounded-xl bg-white/5 border border-white/15 text-on-background font-mono text-xs uppercase tracking-wider hover:border-accent/40 transition-colors inline-flex items-center gap-1.5">
                     <span class="material-symbols-outlined text-[16px] text-accent" aria-hidden="true">lightbulb</span>
@@ -1836,7 +1897,7 @@ def generate_trivia_and_answer_hubs(hubs_mod, root_dir, games, puzzle_for_offset
     resolved_fn = puzzle_for_offset_fn or _default_puzzle_for_offset(root_dir, base_date=resolved_date)
 
     exclusion_ctx = collect_today_exclusion_context(games, resolved_fn)
-    questions_by_diff = build_curated_trivia_questions(root_dir, exclusion_ctx)
+    questions_by_diff = build_curated_trivia_questions(root_dir, exclusion_ctx, games=games)
     answers_data = build_yesterday_answers_data(games, resolved_fn, resolved_date)
 
     written = []

@@ -747,6 +747,92 @@ class TestGeoParity(unittest.TestCase):
         self.assertEqual(rewrite_map.get("/es/report-bug"), "/es/report-bug.html")
         self.assertEqual(rewrite_map.get("/es/contact"), "/es/contact.html")
 
+    def test_dynamic_mode_count_and_spanish_entity_parity(self):
+        """Verify zero stale 10-mode claims, localized Spanish Organization.description, zero Lin'em Up on ES pages, and answers schema parity."""
+        import xml.etree.ElementTree as ET
+
+        live_count = len(self.live_games)
+        tree = ET.parse(os.path.join(ROOT_DIR, "sitemap.xml"))
+        ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+        locs = [el.text.strip() for el in tree.findall(".//sm:loc", ns)]
+        self.assertGreaterEqual(len(locs), 55)
+
+        stale_mode_re = re.compile(
+            r"(?:\b(?:all\s+)?(?:10|ten)\s+(?:daily|free|live|playmaker|game|browser|verified\s+transfermarkt|puzzles?|modes?|games?)|"
+            r"\b(?:los\s+)?(?:10|diez)\s+(?:modos|juegos|retos|puzzles|bases|archivos|tablas)|"
+            r"\b10-mode\b|\b10\s+daily\b|\b10\s+modes\b|\b10\s+modos\b|\b10\s+juegos\b)",
+            re.IGNORECASE,
+        )
+
+        for loc in locs:
+            rel = loc.replace(SITE_URL, "", 1).lstrip("/")
+            if not rel or rel.endswith("/"):
+                rel = f"{rel}index.html"
+            fpath = os.path.join(ROOT_DIR, rel)
+            with open(fpath, "r", encoding="utf-8") as f:
+                html = f.read()
+
+            if live_count != 10:
+                m = stale_mode_re.search(html)
+                self.assertIsNone(
+                    m,
+                    f"{rel} contains stale 10-mode claim: '{m.group(0) if m else ''}' (live_count={live_count})",
+                )
+            if rel.startswith("es/"):
+                self.assertNotIn(
+                    "lin'em up",
+                    html.lower(),
+                    f"Spanish page {rel} must use 'Once Inicial' instead of 'Lin'em Up'",
+                )
+
+        with open(os.path.join(ROOT_DIR, "llms.txt"), "r", encoding="utf-8") as f:
+            llms_txt = f.read()
+        if live_count != 10:
+            m = stale_mode_re.search(llms_txt)
+            self.assertIsNone(
+                m,
+                f"llms.txt contains stale 10-mode claim: '{m.group(0) if m else ''}'",
+            )
+
+        # Spanish Organization.description localization across all 5 Spanish trust/home pages
+        for rel in ("es/index.html", "es/about.html", "es/contact.html", "es/privacy.html", "es/terms.html"):
+            with open(os.path.join(ROOT_DIR, rel), "r", encoding="utf-8") as f:
+                html = f.read()
+            org_descs = []
+            for raw in _extract_jsonld(html):
+                block = json.loads(raw)
+                nodes = block.get("@graph", [block]) if isinstance(block, dict) else block
+                for node in nodes:
+                    if isinstance(node, dict) and node.get("@type") == "Organization":
+                        org_descs.append(node.get("description", ""))
+            self.assertTrue(org_descs, f"{rel} missing Organization JSON-LD node")
+            for desc in org_descs:
+                self.assertIn(str(live_count), desc, f"{rel} Organization.description missing live count {live_count}: {desc}")
+                self.assertNotIn(
+                    "Independent free daily football trivia arcade",
+                    desc,
+                    f"{rel} Organization.description has English bleed: {desc}",
+                )
+                self.assertIn("modos de juego", desc.lower(), f"{rel} Organization.description must be in Spanish: {desc}")
+
+        # answers/index.html and es/respuestas/index.html CollectionPage.description vs ItemList.numberOfItems alignment
+        for rel in ("answers/index.html", "es/respuestas/index.html"):
+            with open(os.path.join(ROOT_DIR, rel), "r", encoding="utf-8") as f:
+                html = f.read()
+            blocks = [json.loads(raw) for raw in _extract_jsonld(html)]
+            nodes = []
+            for b in blocks:
+                nodes.extend(b.get("@graph", [b]) if isinstance(b, dict) else b)
+            cp = next(n for n in nodes if isinstance(n, dict) and n.get("@type") == "CollectionPage")
+            il = next(n for n in nodes if isinstance(n, dict) and n.get("@type") == "ItemList")
+            num_items = il.get("numberOfItems")
+            self.assertEqual(num_items, live_count, f"{rel} ItemList.numberOfItems={num_items} != {live_count}")
+            self.assertIn(
+                str(num_items),
+                cp.get("description", ""),
+                f"{rel} CollectionPage.description must match ItemList.numberOfItems={num_items}: {cp.get('description')}",
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
