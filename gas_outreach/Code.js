@@ -112,16 +112,38 @@ function validateAndNormalizeDomain(rawDomain) {
 }
 
 /**
+ * Neutralizes spreadsheet formula injection (CWE-1236) by prefixing string values
+ * that start with =, +, -, @ (optionally after whitespace) or leading tab/CR with
+ * a single apostrophe so Google Sheets stores them as plain text literals.
+ * Leaves numbers, booleans, empty strings, already-prefixed values, and safe text unchanged.
+ */
+function sanitizeCellValue(value) {
+  if (typeof value !== "string") {
+    return value;
+  }
+  if (/^[\t\r\n ]*[=+\-@]|^[\t\r]/.test(value)) {
+    return "'" + value;
+  }
+  return value;
+}
+
+/**
+ * Applies sanitizeCellValue to every cell in a row array.
+ */
+function sanitizeRow(row) {
+  if (!Array.isArray(row)) {
+    return row;
+  }
+  return row.map(sanitizeCellValue);
+}
+
+/**
  * Prevents spreadsheet formula injection by prefixing values that begin with
- * =, +, -, or @ (even after leading whitespace) with a single quote.
+ * =, +, -, @ (even after leading whitespace) or leading tab/CR with a single quote.
  */
 function sanitizeSheetCell(value) {
   if (value === null || value === undefined) return "";
-  const str = String(value);
-  if (/^[\t\r\n ]*[=+\-@]/.test(str)) {
-    return "'" + str;
-  }
-  return str;
+  return sanitizeCellValue(String(value));
 }
 
 /**
@@ -398,7 +420,7 @@ function setupSheetTab(tabName, leads) {
     sheet.appendRow(HEADERS);
 
     leads.forEach(lead => {
-      sheet.appendRow([
+      sheet.appendRow(sanitizeRow([
         "READY",
         lead.company,
         lead.category,
@@ -409,7 +431,7 @@ function setupSheetTab(tabName, leads) {
         lead.body,
         "",
         ""
-      ]);
+      ]));
     });
   }
 
@@ -664,18 +686,18 @@ function prospectAndAddDomain(rawDomain, isSpanish) {
   const initialStatus = primaryEmail ? "PENDING_REVIEW" : "FALLBACK_SENT";
   const notesLog = primaryEmail ? "Auto-prospectado desde " + domain + " (Pendiente de revisión)" : "Sin email público detectado. Usar Fallback Channel";
 
-  sheet.appendRow([
+  sheet.appendRow(sanitizeRow([
     initialStatus,
-    sanitizeSheetCell(company),
+    company,
     isSpanish ? "Medio Deportivo / Web" : "Sports Media / Web",
-    sanitizeSheetCell(primaryEmail),
+    primaryEmail,
     fallbackChannel,
-    sanitizeSheetCell(fallbackUrl),
-    sanitizeSheetCell(subject),
-    sanitizeSheetCell(body),
+    fallbackUrl,
+    subject,
+    body,
     "",
-    sanitizeSheetCell(notesLog)
-  ]);
+    notesLog
+  ]));
 
   // Apply status dropdown validation to newly appended row
   const lastRow = sheet.getLastRow();
@@ -733,7 +755,7 @@ function batchSendActiveTabOutreach() {
       } catch (err) {
         errorCount++;
         sheet.getRange(rowIndex, 1).setValue("ERROR");
-        sheet.getRange(rowIndex, 10).setValue(err.message || String(err));
+        sheet.getRange(rowIndex, 10).setValue(sanitizeCellValue(err.message || String(err)));
         Logger.log("Error sending to " + recipient + ": " + err);
       }
     }
@@ -798,7 +820,7 @@ function detectAndMarkBounces() {
                 failureReason = match[1].trim().substring(0, 140);
               }
 
-              sheet.getRange(rowIndex, 10).setValue("BOUNCED: " + failureReason + " (Use Fallback Channel)");
+              sheet.getRange(rowIndex, 10).setValue(sanitizeCellValue("BOUNCED: " + failureReason + " (Use Fallback Channel)"));
               totalBouncedFound++;
               Logger.log("Marked BOUNCED in " + tabName + " for: " + targetEmail);
             }

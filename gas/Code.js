@@ -30,6 +30,32 @@ function authorizeScript() {
 }
 
 /**
+ * Neutralizes spreadsheet formula injection (CWE-1236) by prefixing string values
+ * that start with =, +, -, @ (optionally after whitespace) or leading tab/CR with
+ * a single apostrophe so Google Sheets stores them as plain text literals.
+ * Leaves numbers, booleans, empty strings, already-prefixed values, and safe text unchanged.
+ */
+function sanitizeCellValue(value) {
+  if (typeof value !== 'string') {
+    return value;
+  }
+  if (/^[\t\r\n ]*[=+\-@]|^[\t\r]/.test(value)) {
+    return "'" + value;
+  }
+  return value;
+}
+
+/**
+ * Applies sanitizeCellValue to every cell in a row array.
+ */
+function sanitizeRow(row) {
+  if (!Array.isArray(row)) {
+    return row;
+  }
+  return row.map(sanitizeCellValue);
+}
+
+/**
  * Resolves feedback payload into an array matching the sheet's actual header names dynamically.
  */
 function buildFeedbackRow(headers, payload, timestamp) {
@@ -543,14 +569,14 @@ function doPost(e) {
       }
       var feedbackHeaders = ensureFeedbackHeaders(sheet);
       var feedbackRow = buildFeedbackRow(feedbackHeaders, payload, timestamp);
-      sheet.appendRow(feedbackRow);
+      sheet.appendRow(sanitizeRow(feedbackRow));
     } else {
       if (!sheet) {
         sheet = doc.insertSheet(sheetName);
       }
       var eventHeaders = ensureEventsHeaders(sheet);
       var eventRow = buildEventsRow(eventHeaders, payload, timestamp);
-      sheet.appendRow(eventRow);
+      sheet.appendRow(sanitizeRow(eventRow));
     }
 
     return ContentService.createTextOutput(JSON.stringify({ status: 'success' }))
@@ -903,7 +929,7 @@ function handleVarCheck(payload) {
       url: url
     });
 
-    sheet.appendRow(varRow);
+    sheet.appendRow(sanitizeRow(varRow));
 
     // If accepted, stage in "Puzzle Overrides" with Status = 'Pending' until human approval
     if (varResult.accepted && !varResult.isError) {
@@ -946,7 +972,7 @@ function handleVarCheck(payload) {
 
         if (!alreadySaved) {
           var newOverrideRow = overridesSheet.getLastRow() + 1;
-          overridesSheet.appendRow([
+          overridesSheet.appendRow(sanitizeRow([
             timestamp,
             sanitizeVarText(gameId, 64),
             puzzleNum,
@@ -959,7 +985,7 @@ function handleVarCheck(payload) {
             parseInt(varResult.goals, 10) || 0,
             sanitizeVarText(varResult.reason || '', 400),
             'Pending'
-          ]);
+          ]));
           if (typeof SpreadsheetApp !== 'undefined' && SpreadsheetApp.newDataValidation) {
             var ovRule = SpreadsheetApp.newDataValidation()
               .requireValueInList(['Pending', 'Approved', 'Rejected'], true)
@@ -1068,7 +1094,7 @@ function handleMarkReviewApplied(payload) {
   }
 
   var appliedDate = payload.appliedDate || new Date().toISOString();
-  reviewSheet.getRange(rowIndex, 10).setValue(appliedDate);
+  reviewSheet.getRange(rowIndex, 10).setValue(sanitizeCellValue(appliedDate));
 
   return ContentService.createTextOutput(JSON.stringify({
     status: 'success',
@@ -1114,7 +1140,7 @@ function handlePuzzleAudit(payload) {
   var execTime = payload.execTimeSec !== undefined ? payload.execTimeSec : '';
   var summary = typeof payload.summary === 'object' ? JSON.stringify(payload.summary) : (payload.summary || '');
 
-  sheet.appendRow([
+  sheet.appendRow(sanitizeRow([
     timestamp,
     targetDate,
     puzzleNum,
@@ -1124,7 +1150,7 @@ function handlePuzzleAudit(payload) {
     fixesCount,
     execTime,
     summary
-  ]);
+  ]));
 
   // Also log flagged discrepancies / suggestions into 'Puzzle Review' tab for easy human approval
   var flaggedReviews = payload.flaggedReviews || [];
@@ -1157,7 +1183,7 @@ function handlePuzzleAudit(payload) {
       for (var f = 0; f < flaggedReviews.length; f++) {
         var item = flaggedReviews[f];
         var newRow = reviewSheet.getLastRow() + 1;
-        reviewSheet.appendRow([
+        reviewSheet.appendRow(sanitizeRow([
           timestamp,
           targetDate,
           item.game_id || '',
@@ -1168,7 +1194,7 @@ function handlePuzzleAudit(payload) {
           item.reason || '',
           'Pending',
           ''
-        ]);
+        ]));
 
         // Build interactive dropdown in Column I: Pending, Approved, Rejected
         var rule = SpreadsheetApp.newDataValidation()
@@ -1583,7 +1609,7 @@ function repairFeedbackSheet() {
         if (colMap['url'] !== undefined) correctedRow[colMap['url']] = trueUrl;
 
         // Update row in sheet (row index is r + 2 because 1-indexed and header is row 1)
-        sheet.getRange(r + 2, 1, 1, numCols).setValues([correctedRow]);
+        sheet.getRange(r + 2, 1, 1, numCols).setValues([sanitizeRow(correctedRow)]);
         repairedCount++;
       }
     }
