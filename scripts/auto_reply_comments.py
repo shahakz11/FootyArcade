@@ -876,9 +876,16 @@ def run_instagram_auto_replies(dry_run=False, limit=15, my_username="playmaker.b
 
     print(f"\n📸 Scanning recent {limit} Instagram Reels for comments...")
 
-    media_url = f"https://graph.facebook.com/v21.0/{ig_user_id}/media?fields=id,caption,media_product_type,comments_count,permalink,timestamp&limit={limit}&access_token={access_token}"
+    media_query = urllib.parse.urlencode({
+        "fields": "id,caption,media_product_type,comments_count,permalink,timestamp",
+        "limit": limit,
+    })
+    media_url = f"https://graph.facebook.com/v21.0/{urllib.parse.quote(str(ig_user_id), safe='')}/media?{media_query}"
     try:
-        req = urllib.request.Request(media_url)
+        req = urllib.request.Request(
+            media_url,
+            headers={"Authorization": f"Bearer {access_token}"},
+        )
         with urllib.request.urlopen(req, timeout=10) as resp:
             media_items = json.loads(resp.read().decode("utf-8")).get("data", [])
     except Exception as e:
@@ -895,9 +902,16 @@ def run_instagram_auto_replies(dry_run=False, limit=15, my_username="playmaker.b
 
         m_id = m["id"]
         caption = m.get("caption", "")
-        comm_url = f"https://graph.facebook.com/v21.0/{m_id}/comments?fields=id,text,username,timestamp,from,replies{{id,username,text,from}}&limit=50&access_token={access_token}"
+        comm_query = urllib.parse.urlencode({
+            "fields": "id,text,username,timestamp,from,replies{id,username,text,from}",
+            "limit": 50,
+        })
+        comm_url = f"https://graph.facebook.com/v21.0/{urllib.parse.quote(str(m_id), safe='')}/comments?{comm_query}"
         try:
-            comm_req = urllib.request.Request(comm_url)
+            comm_req = urllib.request.Request(
+                comm_url,
+                headers={"Authorization": f"Bearer {access_token}"},
+            )
             with urllib.request.urlopen(comm_req, timeout=10) as comm_resp:
                 comments = json.loads(comm_resp.read().decode("utf-8")).get("data", [])
         except Exception:
@@ -959,12 +973,19 @@ def run_instagram_auto_replies(dry_run=False, limit=15, my_username="playmaker.b
                     print("  [DRY-RUN] Reply skipped.")
                 else:
                     try:
-                        url = f"https://graph.facebook.com/v21.0/{c_id}/replies"
+                        url = f"https://graph.facebook.com/v21.0/{urllib.parse.quote(str(c_id), safe='')}/replies"
                         data = urllib.parse.urlencode({
                             "message": reply_msg,
-                            "access_token": access_token
                         }).encode("utf-8")
-                        post_req = urllib.request.Request(url, data=data, method="POST")
+                        post_req = urllib.request.Request(
+                            url,
+                            data=data,
+                            headers={
+                                "Authorization": f"Bearer {access_token}",
+                                "Content-Type": "application/x-www-form-urlencoded",
+                            },
+                            method="POST",
+                        )
                         with urllib.request.urlopen(post_req, timeout=10) as post_resp:
                             res = json.loads(post_resp.read().decode("utf-8"))
                         

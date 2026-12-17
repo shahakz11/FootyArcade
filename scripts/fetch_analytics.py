@@ -14,6 +14,7 @@ import glob
 import pickle
 import argparse
 import urllib.request
+import urllib.parse
 import urllib.error
 from datetime import datetime, timedelta
 from collections import defaultdict
@@ -206,10 +207,12 @@ def fetch_media_insights(media_id, media_product_type, access_token):
     else:
         metrics = "reach,saved,shares,total_interactions"
     
-    url = f"https://graph.facebook.com/v21.0/{media_id}/insights?metric={metrics}&access_token={access_token}"
+    query = urllib.parse.urlencode({"metric": metrics})
+    url = f"https://graph.facebook.com/v21.0/{urllib.parse.quote(str(media_id), safe='')}/insights?{query}"
     try:
-        req = urllib.request.urlopen(url, timeout=5)
-        res = json.loads(req.read().decode("utf-8"))
+        req = urllib.request.Request(url, headers={"Authorization": f"Bearer {access_token}"})
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            res = json.loads(resp.read().decode("utf-8"))
         insights_data = {}
         for item in res.get("data", []):
             name = item.get("name")
@@ -239,10 +242,14 @@ def analyze_instagram():
     print("="*70)
 
     # 1. Profile Info
-    url = f"https://graph.facebook.com/v21.0/{ig_user_id}?fields=username,name,biography,followers_count,follows_count,media_count&access_token={access_token}"
+    profile_query = urllib.parse.urlencode({
+        "fields": "username,name,biography,followers_count,follows_count,media_count",
+    })
+    url = f"https://graph.facebook.com/v21.0/{urllib.parse.quote(str(ig_user_id), safe='')}?{profile_query}"
     try:
-        req = urllib.request.urlopen(url)
-        profile = json.loads(req.read().decode("utf-8"))
+        req = urllib.request.Request(url, headers={"Authorization": f"Bearer {access_token}"})
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            profile = json.loads(resp.read().decode("utf-8"))
         print(f"Username:    @{profile.get('username')}")
         print(f"Name:        {profile.get('name')}")
         print(f"Followers:   {profile.get('followers_count')}")
@@ -253,10 +260,15 @@ def analyze_instagram():
         return
 
     # 2. Fetch Media List
-    media_url = f"https://graph.facebook.com/v21.0/{ig_user_id}/media?fields=id,caption,media_type,media_product_type,like_count,comments_count,timestamp,permalink&limit=60&access_token={access_token}"
+    media_query = urllib.parse.urlencode({
+        "fields": "id,caption,media_type,media_product_type,like_count,comments_count,timestamp,permalink",
+        "limit": 60,
+    })
+    media_url = f"https://graph.facebook.com/v21.0/{urllib.parse.quote(str(ig_user_id), safe='')}/media?{media_query}"
     try:
-        req = urllib.request.urlopen(media_url)
-        media_items = json.loads(req.read().decode("utf-8")).get("data", [])
+        req = urllib.request.Request(media_url, headers={"Authorization": f"Bearer {access_token}"})
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            media_items = json.loads(resp.read().decode("utf-8")).get("data", [])
     except Exception as e:
         print("Error fetching Instagram media:", e)
         return

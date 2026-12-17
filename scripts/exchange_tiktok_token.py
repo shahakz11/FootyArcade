@@ -14,6 +14,9 @@ import os
 import sys
 import json
 import time
+import hmac
+import secrets
+import getpass
 import urllib.request
 import urllib.parse
 import urllib.error
@@ -37,15 +40,19 @@ def load_or_init_config():
     return {}
 
 def save_config(config):
-    os.makedirs(PRIVATE_DIR, exist_ok=True)
-    with open(CONFIG_FILE, "w", encoding="utf-8") as f:
+    os.makedirs(os.path.dirname(os.path.abspath(CONFIG_FILE)), exist_ok=True)
+    fd = os.open(CONFIG_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
         json.dump(config, f, indent=2)
+    os.chmod(CONFIG_FILE, 0o600)
 
-def generate_auth_url(client_key, redirect_uri, scopes=DEFAULT_SCOPES, state="playmaker_oauth_state"):
+def generate_auth_url(client_key, redirect_uri, scopes=DEFAULT_SCOPES, state=None):
     """
     Constructs the TikTok OAuth v2 authorization URL.
     https://www.tiktok.com/v2/auth/authorize/
     """
+    if not state:
+        state = secrets.token_urlsafe(32)
     params = {
         "client_key": client_key,
         "scope": scopes,
@@ -54,6 +61,12 @@ def generate_auth_url(client_key, redirect_uri, scopes=DEFAULT_SCOPES, state="pl
         "state": state
     }
     return f"https://www.tiktok.com/v2/auth/authorize/?{urllib.parse.urlencode(params)}"
+
+def verify_oauth_state(expected_state, returned_state):
+    """Constant-time verification of the TikTok OAuth callback state parameter."""
+    if not expected_state or not returned_state:
+        return False
+    return hmac.compare_digest(str(expected_state), str(returned_state))
 
 def exchange_code_for_tokens(client_key, client_secret, code, redirect_uri):
     """
@@ -112,45 +125,65 @@ def exchange_code_for_tokens(client_key, client_secret, code, redirect_uri):
 def main():
     parser = argparse.ArgumentParser(description="Exchange TikTok OAuth Authorization Code for Access & Refresh Tokens")
     parser.add_argument("--code", type=str, help="TikTok authorization code from redirect URL")
+    parser.add_argument("--state", type=str, help="TikTok OAuth state returned in redirect URL")
+    parser.add_argument("--expected-state", type=str, help="Expected TikTok OAuth state generated for this session (or set TIKTOK_OAUTH_STATE)")
     parser.add_argument("--client-key", type=str, help="TikTok App Client Key")
-    parser.add_argument("--client-secret", type=str, help="TikTok App Client Secret")
     parser.add_argument("--redirect-uri", type=str, help="Redirect URI configured in TikTok Developer Portal")
 
     args = parser.parse_args()
     config = load_or_init_config()
 
-    client_key = args.client_key or config.get("client_key")
-    client_secret = args.client_secret or config.get("client_secret")
+    client_key = args.client_key or os.getenv("TIKTOK_CLIENT_KEY") or config.get("client_key")
+    client_secret = os.getenv("TIKTOK_CLIENT_SECRET") or config.get("client_secret")
     redirect_uri = args.redirect_uri or config.get("redirect_uri", "https://playmaker.best/")
 
     if not client_key:
         client_key = input("Enter TikTok Client Key: ").strip()
     if not client_secret:
-        client_secret = input("Enter TikTok Client Secret: ").strip()
+        try:
+            client_secret = getpass.getpass("Enter TikTok Client Secret: ").strip()
+        except EOFError:
+            client_secret = ""
 
     if not client_key or not client_secret:
         print("❌ client_key and client_secret are required!")
         sys.exit(1)
 
     code = args.code
+    returned_state = args.state
+    expected_state = args.expected_state or os.getenv("TIKTOK_OAUTH_STATE")
+
     if not code:
-        auth_url = generate_auth_url(client_key, redirect_uri)
+        expected_state = secrets.token_urlsafe(32)
+        auth_url = generate_auth_url(client_key, redirect_uri, state=expected_state)
         print("\n" + "=" * 70)
         print("              🔗 TIKTOK OAUTH AUTHORIZATION STEP")
         print("=" * 70)
         print("1. Open the following URL in your web browser to authorize Playmaker:")
         print(f"\n{auth_url}\n")
-        print(f"2. After approving, you will be redirected to: {redirect_uri}?code=XXXX&scopes=...")
-        print("3. Copy the 'code' query parameter from the browser URL bar.")
+        print(f"2. After approving, you will be redirected to: {redirect_uri}?code=XXXX&state=YYYY&scopes=...")
+        print("3. Paste the full redirect URL (or copy the 'code' and 'state' parameters).")
         print("-" * 70)
         try:
-            code = input("Paste the 'code' parameter here: ").strip()
+            raw_input = input("Paste the full redirect URL or the 'code' parameter here: ").strip()
+            if "://" in raw_input and "?" in raw_input:
+                parsed_qs = urllib.parse.parse_qs(urllib.parse.urlparse(raw_input).query)
+                code = (parsed_qs.get("code") or [""])[0].strip()
+                returned_state = (parsed_qs.get("state") or [""])[0].strip()
+            else:
+                code = raw_input
+                if not returned_state:
+                    returned_state = input("Paste the 'state' parameter here: ").strip()
         except EOFError:
-            print("\n❌ No code provided in non-interactive environment.")
+            print("\n❌ No code/state provided in non-interactive environment.")
             sys.exit(1)
 
     if not code:
         print("❌ No authorization code provided.")
+        sys.exit(1)
+
+    if not verify_oauth_state(expected_state, returned_state):
+        print("❌ OAuth state validation failed! Aborting to prevent CSRF.")
         sys.exit(1)
 
     print("\n🔄 Exchanging authorization code for access and refresh tokens...")
