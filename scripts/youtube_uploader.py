@@ -11,6 +11,11 @@ import googleapiclient.errors
 from googleapiclient.http import MediaFileUpload
 from google.auth.transport.requests import Request
 
+try:
+    from scripts.alias_utils import normalize_text
+except ImportError:
+    from alias_utils import normalize_text
+
 # Scopes required for uploading YouTube videos, managing metadata, and reading analytics
 SCOPES = [
     "https://www.googleapis.com/auth/youtube.upload",
@@ -147,15 +152,16 @@ CLUB_ALIASES = {
 
 def _normalize_name(name):
     """Normalizes club or team names for fuzzy alias comparison."""
-    if not name:
-        return ""
-    import unicodedata, re
-    # Remove accents/diacritics
-    n = unicodedata.normalize('NFKD', str(name)).encode('ASCII', 'ignore').decode('utf-8')
-    n = n.lower().strip()
-    # Remove punctuation
-    n = re.sub(r'[^a-z0-9\s]', ' ', n)
-    return ' '.join(n.split())
+    return normalize_text(
+        name,
+        strip_invisible=False,
+        latin_map=None,
+        unicode_form="NFKD",
+        ascii_only=True,
+        lowercase=True,
+        punctuation_mode="non_alnum",
+        collapse_whitespace=True,
+    )
 
 def _club_names_match(name1, name2):
     """Returns True if two club names match directly or through known aliases."""

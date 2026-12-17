@@ -17,8 +17,12 @@ import os
 import sys
 import json
 import argparse
-import unicodedata
 from typing import Dict, Any, List, Optional, Tuple
+
+try:
+    from scripts.alias_utils import normalize_text
+except ImportError:
+    from alias_utils import normalize_text
 
 import numpy as np
 try:
@@ -308,8 +312,16 @@ def normalize_str(s: Any) -> str:
     """Normalizes string removing accents and diacritics for robust matching."""
     if not isinstance(s, str):
         return ''
-    n = unicodedata.normalize('NFD', s)
-    return ''.join(c for c in n if unicodedata.category(c) != 'Mn').strip().lower()
+    return normalize_text(
+        s,
+        strip_invisible=False,
+        latin_map=None,
+        unicode_form='NFD',
+        ascii_only=False,
+        lowercase=True,
+        punctuation_mode='preserve',
+        collapse_whitespace=False,
+    )
 
 
 def format_currency_eur(value: float) -> str:
