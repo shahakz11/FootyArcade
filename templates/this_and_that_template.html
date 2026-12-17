@@ -744,7 +744,8 @@
                 scoreId: 'modal-score',
                 streakId: 'modal-streak',
                 extraInfoId: 'modal-extra',
-                backInTimeContainerId: 'back-in-time-container'
+                backInTimeContainerId: 'back-in-time-container',
+                closeOnBackdrop: true
             });
 
             initUI();
@@ -1000,35 +1001,6 @@
             // +1 Life Button
             document.getElementById('add-life-btn')?.addEventListener('click', () => {
                 if (!gameOver) livesCtrl.add();
-            });
-
-            // Modal Close Buttons (Both close button and X dismiss modal cleanly)
-            document.getElementById('modal-close-btn')?.addEventListener('click', () => modal.hide());
-            document.getElementById('modal-close-btn2')?.addEventListener('click', () => modal.hide());
-            document.getElementById('result-modal')?.addEventListener('click', (e) => {
-                if (e.target.id === 'result-modal') modal.hide();
-            });
-
-            // How to Play modal triggers
-            document.getElementById('how-to-play-trigger-btn')?.addEventListener('click', () => {
-                document.getElementById('how-to-play-modal')?.classList.remove('hidden');
-            });
-            document.getElementById('close-how-to-play-btn')?.addEventListener('click', () => {
-                document.getElementById('how-to-play-modal')?.classList.add('hidden');
-            });
-            document.getElementById('close-how-to-play-btn2')?.addEventListener('click', () => {
-                document.getElementById('how-to-play-modal')?.classList.add('hidden');
-            });
-            document.getElementById('how-to-play-modal')?.addEventListener('click', (e) => {
-                if (e.target.id === 'how-to-play-modal') document.getElementById('how-to-play-modal')?.classList.add('hidden');
-            });
-
-            // Escape key dismisses modals
-            document.addEventListener('keydown', (e) => {
-                if (e.key === 'Escape') {
-                    modal?.hide();
-                    document.getElementById('how-to-play-modal')?.classList.add('hidden');
-                }
             });
 
             // Give up button with FootyUI.confirm

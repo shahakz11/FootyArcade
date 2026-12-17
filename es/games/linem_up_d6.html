@@ -922,7 +922,6 @@
             setupDayNavigation();
             renderMatchHeader();
             renderPitchBoards();
-            setupHowToPlayModal();
             const played = checkAlreadyPlayed();
             if (!played) {
                 restoreInProgressState();
@@ -966,7 +965,8 @@
                 scoreId:               'modal-score',
                 streakId:              'modal-streak',
                 extraInfoId:           'modal-extra',
-                backInTimeContainerId: 'back-in-time-container'
+                backInTimeContainerId: 'back-in-time-container',
+                closeOnBackdrop:       true
             });
 
             // Autocomplete Dropdown (seed hidden starters with real player_id & metadata for offline resilience)
@@ -1029,22 +1029,6 @@
                         return;
                     }
                     handleGuessSubmit();
-                }
-            });
-
-            // Modal close buttons (Both X and bottom Close button)
-            document.getElementById('modal-close-btn')?.addEventListener('click', () => modal.hide());
-            document.getElementById('modal-close-btn2')?.addEventListener('click', () => modal.hide());
-            const modalEl = document.getElementById('result-modal');
-            if (modalEl) {
-                modalEl.addEventListener('click', (e) => {
-                    if (e.target === modalEl) modal.hide();
-                });
-            }
-            document.addEventListener('keydown', (e) => {
-                if (e.key === 'Escape') {
-                    if (modal) modal.hide();
-                    document.getElementById('how-to-play-modal')?.classList.add('hidden');
                 }
             });
 
@@ -1718,17 +1702,6 @@
 
             const awayMissingCount = document.getElementById('away-board-missing-count');
             if (awayMissingCount) awayMissingCount.textContent = `${3 - awayFound} ${isEs ? 'FALTAN' : 'MISSING'}`;
-        }
-
-        function setupHowToPlayModal() {
-            const modalEl = document.getElementById('how-to-play-modal');
-            const openBtn = document.getElementById('how-to-play-btn');
-            const closeBtn1 = document.getElementById('close-how-to-play-btn');
-            const closeBtn2 = document.getElementById('close-how-to-play-btn2');
-
-            if (openBtn && modalEl) openBtn.addEventListener('click', () => modalEl.classList.remove('hidden'));
-            if (closeBtn1 && modalEl) closeBtn1.addEventListener('click', () => modalEl.classList.add('hidden'));
-            if (closeBtn2 && modalEl) closeBtn2.addEventListener('click', () => modalEl.classList.add('hidden'));
         }
 
         function revealAllUnsolved() {
