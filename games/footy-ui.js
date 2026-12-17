@@ -5287,10 +5287,11 @@
 
     // ── Feedback System ──────────────────────────────────────
     function getActiveGameMetadata() {
-        const path = window.location.pathname;
+        const path = (typeof window !== 'undefined' && window.location && typeof window.location.pathname === 'string') ? window.location.pathname : '';
         const gameIdMatch = path.match(/\/games\/([a-zA-Z0-9_-]+?)(?:_d\d+)?\.html/);
         const gameId = gameIdMatch ? gameIdMatch[1] : 'lobby';
         const isBackInTime = /_d\d+\.html$/.test(path);
+        const locale = (path === '/es' || path.startsWith('/es/')) ? 'es' : 'en';
         
         let puzzleNum = 0;
         let puzzleId = 0;
@@ -5317,7 +5318,7 @@
         if (!puzzleId) {
             puzzleId = puzzleNum;
         }
-        return { gameId, isBackInTime, puzzleNum, puzzleId };
+        return { gameId, isBackInTime, locale, puzzleNum, puzzleId };
     }
 
     function getActiveLocale(params = {}) {
@@ -5412,12 +5413,18 @@
             timestamp: new Date().toISOString()
         };
 
+        if (params.consent_status !== undefined) payload.consent_status = params.consent_status;
+        if (params.from_game !== undefined) payload.from_game = params.from_game;
+        if (params.to_game !== undefined) payload.to_game = params.to_game;
+        if (params.target_status !== undefined) payload.target_status = params.target_status;
+        if (params.sort_rank !== undefined) payload.sort_rank = params.sort_rank;
+
         // Bridge to Google Analytics 4 (gtag)
         // Skip manual page_view forwarding because gtag("config", "G-8BC1041NX3")
         // already emits an automatic GA4 page_view on every public page load.
         if (eventName !== 'page_view' && typeof window !== 'undefined' && typeof window.gtag === 'function') {
             try {
-                window.gtag('event', eventName, {
+                const gtagParams = {
                     game_id: payload.gameId,
                     puzzle_id: payload.puzzleId,
                     puzzle_num: payload.puzzleNum,
@@ -5432,7 +5439,13 @@
                     traffic_source: payload.trafficSource,
                     method: payload.method,
                     extra_details: payload.extraDetails
-                });
+                };
+                if (payload.consent_status !== undefined) gtagParams.consent_status = payload.consent_status;
+                if (payload.from_game !== undefined) gtagParams.from_game = payload.from_game;
+                if (payload.to_game !== undefined) gtagParams.to_game = payload.to_game;
+                if (payload.target_status !== undefined) gtagParams.target_status = payload.target_status;
+                if (payload.sort_rank !== undefined) gtagParams.sort_rank = payload.sort_rank;
+                window.gtag('event', eventName, gtagParams);
             } catch (gtagErr) {
                 // Ignore analytics dispatch errors
             }

@@ -86,7 +86,6 @@ function buildEventsRow(headers, payload, timestamp) {
     if (h.indexOf('guess') !== -1) return payload.guess !== undefined ? payload.guess : '';
     if (h.indexOf('step') !== -1 || h.indexOf('slot') !== -1) return payload.step !== undefined ? payload.step : (payload.slot !== undefined ? payload.slot : '');
     if (h.indexOf('target') !== -1) return payload.target !== undefined ? payload.target : '';
-    if (h.indexOf('back') !== -1) return payload.isBackInTime !== undefined ? payload.isBackInTime : '';
     if (h.indexOf('detail') !== -1 || h.indexOf('extra') !== -1) return payload.extraDetails || '';
     if (h.indexOf('source') !== -1 || h.indexOf('traffic') !== -1 || h.indexOf('referrer') !== -1) {
       return payload.urlSource || payload.source || payload.trafficSource || payload.referrer || '';
