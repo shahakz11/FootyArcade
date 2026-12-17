@@ -984,17 +984,6 @@
                 });
             });
 
-            // How to play modal
-            document.getElementById('how-to-play-btn').addEventListener('click', () => {
-                document.getElementById('how-to-play-modal').classList.remove('hidden');
-            });
-            document.getElementById('close-how-to-play-btn').addEventListener('click', () => {
-                document.getElementById('how-to-play-modal').classList.add('hidden');
-            });
-            document.getElementById('close-how-to-play-btn2').addEventListener('click', () => {
-                document.getElementById('how-to-play-modal').classList.add('hidden');
-            });
-
             // Add life button
             const addLifeBtn = document.getElementById('add-life-btn');
             if (addLifeBtn) {
@@ -1004,15 +993,6 @@
                     saveCurrentProgress();
                 });
             }
-
-            document.getElementById('modal-close-btn')?.addEventListener('click', () => {
-                if (modal && typeof modal.hide === 'function') modal.hide();
-                else document.getElementById('result-modal')?.classList.add('hidden');
-            });
-            document.getElementById('modal-close-btn2')?.addEventListener('click', () => {
-                if (modal && typeof modal.hide === 'function') modal.hide();
-                else document.getElementById('result-modal')?.classList.add('hidden');
-            });
         }
 
         function stripAllSuffix(name) {

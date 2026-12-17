@@ -33,9 +33,9 @@ from build_player_chain_datasets import clean_club_name
 from scripts.alias_utils import (
     filter_and_canonicalize_players,
     load_aliases_config,
+    normalize_search_text,
 )
 from scripts.name_normalization import (
-    normalize_player_name,
     dedupe_canonical_names,
 )
 from scripts.nationality_utils import normalize_nationality
@@ -46,7 +46,7 @@ def clean_nation_name(val):
 
 
 def normalize_name(s):
-    return normalize_player_name(s)
+    return normalize_search_text(s)
 
 
 MAJOR_CLUBS = [

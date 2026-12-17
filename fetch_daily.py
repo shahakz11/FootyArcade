@@ -44,9 +44,9 @@ from scripts.alias_utils import (
     make_custom_club_id,
     make_custom_player_id,
     normalize_entity_id,
+    normalize_search_text,
 )
 from scripts.name_normalization import (
-    normalize_player_name,
     dedupe_canonical_names,
     dedupe_canonical_records,
 )
@@ -2265,7 +2265,7 @@ def normalize_catalog_str(value):
     """Mirrors FootyUI.normalizeStr in games/footy-ui.js for exact shard/query parity."""
     if not value:
         return ""
-    s = normalize_player_name(value)
+    s = normalize_search_text(value)
     s = re.sub(r"\s*\(\s*all\s*\)$", "", s, flags=re.IGNORECASE)
     s = re.sub(r"\s+all$", "", s, flags=re.IGNORECASE)
     return s.strip()

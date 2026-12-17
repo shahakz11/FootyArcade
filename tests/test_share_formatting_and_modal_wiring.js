@@ -94,6 +94,10 @@ function createMockElement(id = 'elem', tagName = 'div') {
       if (!listeners[ev]) listeners[ev] = [];
       listeners[ev].push(fn);
     },
+    dispatchEvent: (ev, eventObj = {}) => {
+      const payload = Object.assign({ target: el, preventDefault: () => {} }, eventObj);
+      (listeners[ev] || []).forEach((fn) => fn(payload));
+    },
     removeEventListener: () => {},
     focus: () => {},
     select: () => {},
@@ -669,20 +673,140 @@ async function runAsyncModalTests() {
   console.log(
     '  ✓ Verified FootyModal.show() wiring, 600ms throttle, WhatsApp share, and clipboard fallback'
   );
+
+  // Test 3b: FootyModal onSecondaryClose hook and closeOnBackdrop option
+  {
+    const env2 = createMockWindow({
+      lang: 'en',
+      url: 'https://playmaker.best/games/passport_fc.html',
+    });
+    const { FootyUI: FootyUI2 } = loadFootyEnv(env2.mockWin);
+
+    const modal2 = env2.registerEl(createMockElement('result-modal', 'div'));
+    const card2 = createMockElement('modal-card', 'div');
+    card2.classList.add('fa-modal-card');
+    const closeBtn1 = env2.registerEl(createMockElement('modal-close-btn', 'button'));
+    const closeBtn2 = env2.registerEl(createMockElement('modal-close-btn2', 'button'));
+    card2.appendChild(closeBtn1);
+    card2.appendChild(closeBtn2);
+    modal2.appendChild(card2);
+
+    let secondaryCloseCalls = 0;
+    let hiddenBeforeSecondaryClose = false;
+    const modalCtrl2 = new FootyUI2.FootyModal({
+      modalId: 'result-modal',
+      onSecondaryClose: () => {
+        secondaryCloseCalls += 1;
+        hiddenBeforeSecondaryClose = modal2.classList.contains('hidden');
+      },
+    });
+
+    // Clicking backdrop when closeOnBackdrop is not enabled must NOT hide modal
+    modalCtrl2.show({ gameId: 'passport_fc', puzzleNum: 1, won: true, score: 4, maxScore: 4 });
+    assert.strictEqual(
+      modal2.classList.contains('hidden'),
+      false,
+      'Modal should be visible after show()'
+    );
+    modal2.dispatchEvent('click', { target: modal2 });
+    assert.strictEqual(
+      modal2.classList.contains('hidden'),
+      false,
+      'Backdrop click must not hide modal when closeOnBackdrop is false/omitted'
+    );
+
+    // Clicking #modal-close-btn hides modal without invoking onSecondaryClose
+    closeBtn1.dispatchEvent('click');
+    assert.strictEqual(
+      modal2.classList.contains('hidden'),
+      true,
+      '#modal-close-btn click must hide modal'
+    );
+    assert.strictEqual(
+      secondaryCloseCalls,
+      0,
+      '#modal-close-btn click must not invoke onSecondaryClose'
+    );
+
+    // Clicking #modal-close-btn2 hides modal FIRST, then invokes onSecondaryClose
+    modalCtrl2.show({ gameId: 'passport_fc', puzzleNum: 1, won: true, score: 4, maxScore: 4 });
+    assert.strictEqual(modal2.classList.contains('hidden'), false, 'Modal should reopen on show()');
+    closeBtn2.dispatchEvent('click');
+    assert.strictEqual(
+      modal2.classList.contains('hidden'),
+      true,
+      '#modal-close-btn2 click must hide modal'
+    );
+    assert.strictEqual(
+      secondaryCloseCalls,
+      1,
+      '#modal-close-btn2 click must invoke onSecondaryClose'
+    );
+    assert.strictEqual(
+      hiddenBeforeSecondaryClose,
+      true,
+      'Modal must already be hidden before onSecondaryClose runs'
+    );
+  }
+
+  {
+    const env3 = createMockWindow({
+      lang: 'en',
+      url: 'https://playmaker.best/games/linem_up.html',
+    });
+    const { FootyUI: FootyUI3 } = loadFootyEnv(env3.mockWin);
+
+    const modal3 = env3.registerEl(createMockElement('result-modal', 'div'));
+    const card3 = createMockElement('modal-card', 'div');
+    card3.classList.add('fa-modal-card');
+    modal3.appendChild(card3);
+
+    const modalCtrl3 = new FootyUI3.FootyModal({
+      modalId: 'result-modal',
+      closeOnBackdrop: true,
+    });
+
+    modalCtrl3.show({ gameId: 'linem_up', puzzleNum: 2, won: true, score: 6, maxScore: 6 });
+    assert.strictEqual(
+      modal3.classList.contains('hidden'),
+      false,
+      'Modal should be visible after show()'
+    );
+
+    // Clicking inner card must NOT dismiss modal
+    modal3.dispatchEvent('click', { target: card3 });
+    assert.strictEqual(
+      modal3.classList.contains('hidden'),
+      false,
+      'Clicking inside modal card must not trigger backdrop dismissal'
+    );
+
+    // Clicking backdrop itself MUST dismiss modal
+    modal3.dispatchEvent('click', { target: modal3 });
+    assert.strictEqual(
+      modal3.classList.contains('hidden'),
+      true,
+      'Backdrop click must hide modal when closeOnBackdrop is true'
+    );
+  }
+
+  console.log('  ✓ Verified FootyModal onSecondaryClose hook and closeOnBackdrop option');
 }
 
-// Test 4: Static regression guard on the five updated templates
+// Test 4: Static regression guard on ALL game templates
 {
-  const updatedTemplates = [
-    'anyone_but_template.html',
-    'passport_fc_template.html',
-    'played_with_template.html',
-    'this_and_that_template.html',
-    'linem_up_template.html',
-    'teammates_template.html',
-  ];
-  for (const file of updatedTemplates) {
-    const content = fs.readFileSync(path.join(__dirname, '../templates', file), 'utf8');
+  const templatesDir = path.join(__dirname, '../templates');
+  const allTemplates = fs
+    .readdirSync(templatesDir)
+    .filter((f) => f.endsWith('_template.html'))
+    .sort();
+  assert.ok(
+    allTemplates.length >= 10,
+    `Expected at least 10 game templates, found ${allTemplates.length}`
+  );
+
+  for (const file of allTemplates) {
+    const content = fs.readFileSync(path.join(templatesDir, file), 'utf8');
     assert.ok(
       !/getElementById\(['"]modal-share-btn['"]\)\??\.addEventListener\(\s*['"]click['"]/.test(
         content
@@ -690,20 +814,45 @@ async function runAsyncModalTests() {
       `${file} must not bind duplicate addEventListener('click') on #modal-share-btn`
     );
     assert.ok(
+      !/getElementById\(['"]modal-close-btn['"]\)\??\.addEventListener\(\s*['"]click['"]/.test(
+        content
+      ),
+      `${file} must not bind duplicate addEventListener('click') on #modal-close-btn`
+    );
+    assert.ok(
+      !/getElementById\(['"]modal-close-btn2['"]\)\??\.addEventListener\(\s*['"]click['"]/.test(
+        content
+      ),
+      `${file} must not bind duplicate addEventListener('click') on #modal-close-btn2`
+    );
+    assert.ok(
+      !/getElementById\(['"]result-modal['"]\)\??\.addEventListener\(\s*['"]click['"]/.test(
+        content
+      ),
+      `${file} must not bind inline backdrop click listener on #result-modal`
+    );
+    assert.ok(
+      !/getElementById\(['"](?:how-to-play-btn|how-to-play-trigger-btn|close-how-to-play-btn|close-how-to-play-btn2|how-to-play-modal)['"]\)\??\.addEventListener\(\s*['"]click['"]/.test(
+        content
+      ),
+      `${file} must not bind duplicate inline #how-to-play-modal listeners`
+    );
+    assert.ok(
       !/function\s+doShare\s*\(/.test(content),
       `${file} must not contain unused doShare() helper`
     );
+    assert.ok(
+      !/function\s+setupHowToPlayModal\s*\(/.test(content),
+      `${file} must not contain unused setupHowToPlayModal() helper`
+    );
   }
-  const linemUp = fs.readFileSync(
-    path.join(__dirname, '../templates/linem_up_template.html'),
-    'utf8'
-  );
+  const linemUp = fs.readFileSync(path.join(templatesDir, 'linem_up_template.html'), 'utf8');
   assert.ok(
     !linemUp.includes('navigator.clipboard.writeText'),
     'linem_up_template.html must not bypass FootyUI.share() with raw navigator.clipboard.writeText'
   );
   console.log(
-    '  ✓ Verified no duplicate #modal-share-btn listeners, doShare(), or clipboard overrides in updated templates'
+    `  ✓ Verified zero duplicate share/close/how-to-play listeners, doShare(), or setupHowToPlayModal() across all ${allTemplates.length} templates`
   );
 }
 

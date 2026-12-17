@@ -29,6 +29,11 @@ os.chdir(PROJECT_ROOT)
 
 from fetch_daily import load_anyone_but, _dedupe_canonical_names
 
+try:
+    from scripts.alias_utils import normalize_text
+except ImportError:
+    from alias_utils import normalize_text
+
 
 def get_gemini_api_key():
     key = os.environ.get("GEMINI_API_KEY", "")
@@ -125,17 +130,17 @@ def load_all_players_catalog():
         try:
             with open("all_players.json", "r", encoding="utf-8") as f:
                 data = json.load(f)
-                import unicodedata
 
                 def _n(s):
-                    return (
-                        "".join(
-                            c
-                            for c in unicodedata.normalize("NFKD", s)
-                            if not unicodedata.combining(c)
-                        )
-                        .lower()
-                        .strip()
+                    return normalize_text(
+                        s,
+                        strip_invisible=False,
+                        latin_map=None,
+                        unicode_form="NFKD",
+                        ascii_only=False,
+                        lowercase=True,
+                        punctuation_mode="preserve",
+                        collapse_whitespace=False,
                     )
 
                 return {_n(p["Name"]): p for p in data if "Name" in p}
@@ -182,13 +187,19 @@ def verify_puzzle_table(excluded_star, table_label, existing_answers, api_key=No
         return "error", [], "Invalid response format"
 
     # Compare with existing
-    import unicodedata
     import re
 
     def _norm(s):
-        s = unicodedata.normalize("NFKD", s)
-        s = "".join(c for c in s if not unicodedata.combining(c)).lower().strip()
-        return s
+        return normalize_text(
+            s,
+            strip_invisible=False,
+            latin_map=None,
+            unicode_form="NFKD",
+            ascii_only=False,
+            lowercase=True,
+            punctuation_mode="preserve",
+            collapse_whitespace=False,
+        )
 
     existing_norm = {_norm(a) for a in existing_answers}
     excluded_norm = _norm(excluded_star)

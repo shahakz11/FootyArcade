@@ -22,11 +22,10 @@ import os
 import csv
 import json
 import argparse
-import unicodedata
 from datetime import datetime
 from collections import defaultdict
 import pandas as pd
-from scripts.alias_utils import filter_and_canonicalize_players, load_aliases_config
+from scripts.alias_utils import filter_and_canonicalize_players, load_aliases_config, normalize_text
 from scripts.nationality_utils import normalize_nationality, get_flag_emoji
 
 try:
@@ -74,8 +73,16 @@ FWD_POSITIONS = {"Centre-Forward", "Second Striker", "Left Winger", "Right Winge
 def normalize_str(s):
     if not isinstance(s, str):
         return ""
-    n = unicodedata.normalize("NFD", s)
-    return "".join(c for c in n if unicodedata.category(c) != "Mn").strip().lower()
+    return normalize_text(
+        s,
+        strip_invisible=False,
+        latin_map=None,
+        unicode_form="NFD",
+        ascii_only=False,
+        lowercase=True,
+        punctuation_mode="preserve",
+        collapse_whitespace=False,
+    )
 
 
 def get_flag(country):
@@ -395,11 +402,16 @@ def build_match_record(day_idx, g, home_enriched, away_enriched, comp_map, exist
 
 
 def _norm_ascii(s):
-    if not s:
-        return ""
-    s = unicodedata.normalize("NFKD", str(s))
-    s = "".join(c for c in s if not unicodedata.combining(c))
-    return " ".join(s.lower().strip().split())
+    return normalize_text(
+        s,
+        strip_invisible=False,
+        latin_map=None,
+        unicode_form="NFKD",
+        ascii_only=False,
+        lowercase=True,
+        punctuation_mode="preserve",
+        collapse_whitespace=True,
+    )
 
 
 def validate_enriched_match(home_enriched, away_enriched, all_players_norm=None):

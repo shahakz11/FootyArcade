@@ -143,14 +143,14 @@ class TestLinemUpFrontend(unittest.TestCase):
         self.assertIn("min-w-0 max-w-[130px]", html)
         self.assertIn("fa-wrap-text", html)
 
-        # 11. Modal close button listeners
-        self.assertIn(
-            "document.getElementById('modal-close-btn')?.addEventListener('click', () => modal.hide())",
-            html,
+        # 11. Modal close wiring delegated to FootyModal (with closeOnBackdrop)
+        self.assertIn("new FootyUI.FootyModal(", html)
+        self.assertIn("closeOnBackdrop", html)
+        self.assertNotIn(
+            "document.getElementById('modal-close-btn')?.addEventListener('click'", html
         )
-        self.assertIn(
-            "document.getElementById('modal-close-btn2')?.addEventListener('click', () => modal.hide())",
-            html,
+        self.assertNotIn(
+            "document.getElementById('modal-close-btn2')?.addEventListener('click'", html
         )
 
         # 12. Partial win support (>= 50%)

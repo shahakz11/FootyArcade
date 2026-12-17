@@ -459,11 +459,9 @@ TOP_NATIONS = [
 # Helpers
 # ─────────────────────────────────────────────────────────────
 
-from scripts.name_normalization import normalize_player_name
-
 
 def normalize_name(s):
-    return normalize_player_name(s)
+    return normalize_search_text(s)
 
 
 def _best_dc_path():

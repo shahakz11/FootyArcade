@@ -22,7 +22,6 @@ import re
 import time
 import json
 import random
-import unicodedata
 import argparse
 import urllib.request
 import urllib.parse
@@ -33,6 +32,11 @@ import threading
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, BASE_DIR)
+
+try:
+    from scripts.alias_utils import normalize_text as _shared_normalize_text
+except ImportError:
+    from alias_utils import normalize_text as _shared_normalize_text
 
 PRIVATE_DIR = os.path.join(BASE_DIR, "private")
 IG_CONFIG_FILE = os.path.join(PRIVATE_DIR, "instagram_config.json")
@@ -186,30 +190,19 @@ PLAYED_WITH_REPLY_TEMPLATES = [
     "🎯 Verified! {player} is the mystery footballer! ⚽ Can you solve today's live puzzle at playmaker.best (link in bio)!",
 ]
 
-LATIN_TRANSLITERATION = {
-    "Ø": "O",
-    "ø": "o",
-    "ß": "ss",
-    "Æ": "AE",
-    "æ": "ae",
-    "Ł": "L",
-    "ł": "l",
-    "Đ": "D",
-    "đ": "d",
-}
-
 
 def normalize_text(text):
     """Strips diacritics, lowercases, and removes punctuation."""
-    if not text:
-        return ""
-    text = str(text)
-    for k, v in LATIN_TRANSLITERATION.items():
-        text = text.replace(k, v)
-    text = unicodedata.normalize("NFKD", text).encode("ASCII", "ignore").decode("utf-8")
-    text = text.lower()
-    text = re.sub(r"[^\w\s]", " ", text)
-    return " ".join(text.split())
+    return _shared_normalize_text(
+        text,
+        strip_invisible=False,
+        latin_map="auto_reply",
+        unicode_form="NFKD",
+        ascii_only=True,
+        lowercase=True,
+        punctuation_mode="non_word",
+        collapse_whitespace=True,
+    )
 
 
 def load_ledger(ledger_path):

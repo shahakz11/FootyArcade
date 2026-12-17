@@ -15,13 +15,22 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
-from scripts.alias_utils import (
-    canonicalize_country,
-    is_numeric_entity_id,
-    make_custom_player_id,
-    normalize_entity_id,
-    normalize_search_text,
-)
+try:
+    from scripts.alias_utils import (
+        canonicalize_country,
+        is_numeric_entity_id,
+        make_custom_player_id,
+        normalize_entity_id,
+        normalize_search_text,
+    )
+except ImportError:
+    from alias_utils import (
+        canonicalize_country,
+        is_numeric_entity_id,
+        make_custom_player_id,
+        normalize_entity_id,
+        normalize_search_text,
+    )
 from scripts.name_normalization import strip_invisible_chars
 from scripts.nationality_utils import normalize_nationality
 

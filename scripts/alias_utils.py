@@ -12,14 +12,163 @@ Used by:
 import os
 import json
 import re
-
-try:
-    from scripts.name_normalization import normalize_player_name
-except ImportError:
-    from name_normalization import normalize_player_name
+import unicodedata
 
 CONFIG_RELATIVE_PATH = os.path.join("data", "aliases_config.json")
 LEGACY_CONFIG_RELATIVE_PATH = os.path.join("private", "aliases_config.json")
+
+INVISIBLE_CHARS_RE = re.compile(r"[\u200b-\u200f\u202a-\u202e\ufeff]")
+_PUNCT_SEARCH_RE = re.compile(r"[-._']")
+_PUNCT_NON_WORD_RE = re.compile(r"[^\w\s]")
+_PUNCT_NON_ALNUM_RE = re.compile(r"[^a-z0-9\s]")
+_MULTI_SPACE_RE = re.compile(r"\s+")
+
+LATIN_MAPS = {
+    "canonical": {
+        "ı": "i",
+        "İ": "i",
+        "ł": "l",
+        "Ł": "l",
+        "æ": "ae",
+        "Æ": "ae",
+        "ð": "d",
+        "Ð": "d",
+        "þ": "th",
+        "Þ": "th",
+        "ø": "o",
+        "Ø": "o",
+        "đ": "d",
+        "Đ": "d",
+        "œ": "oe",
+        "Œ": "oe",
+        "ß": "ss",
+        "ẞ": "ss",
+    },
+    "auto_reply": {
+        "Ø": "O",
+        "ø": "o",
+        "ß": "ss",
+        "Æ": "AE",
+        "æ": "ae",
+        "Ł": "L",
+        "ł": "l",
+        "Đ": "D",
+        "đ": "d",
+    },
+    "icelandic_full": {
+        "ð": "d",
+        "Ð": "D",
+        "þ": "th",
+        "Þ": "Th",
+        "ø": "o",
+        "Ø": "O",
+        "ł": "l",
+        "Ł": "L",
+        "đ": "d",
+        "Đ": "D",
+        "æ": "ae",
+        "Æ": "Ae",
+        "œ": "oe",
+        "Œ": "Oe",
+        "ß": "ss",
+        "ı": "i",
+        "İ": "I",
+    },
+    "icelandic_lower_thorn": {
+        "ð": "d",
+        "Ð": "d",
+        "þ": "th",
+        "ø": "o",
+        "Ø": "o",
+        "ł": "l",
+        "Ł": "l",
+        "đ": "d",
+        "Đ": "d",
+        "æ": "ae",
+        "Æ": "ae",
+        "œ": "oe",
+        "Œ": "oe",
+        "ß": "ss",
+        "ı": "i",
+        "İ": "i",
+    },
+}
+_LATIN_TRANS_TABLES = {name: str.maketrans(mapping) for name, mapping in LATIN_MAPS.items()}
+
+
+def normalize_text(
+    text,
+    *,
+    strip_invisible=True,
+    latin_map="canonical",
+    unicode_form="NFD",
+    ascii_only=False,
+    lowercase=True,
+    punctuation_mode="search",
+    collapse_whitespace=True,
+    replace_ampersand=False,
+):
+    """
+    Parameterized shared Unicode text normalizer.
+
+    Pipeline:
+      1. Optional invisible-mark removal (`strip_invisible`).
+      2. Optional ampersand expansion (`replace_ampersand`: `&` -> ` and `).
+      3. Optional special Latin transliteration (`latin_map`: preset name, dict, or None).
+      4. Unicode normalization (`unicode_form`: 'NFD' or 'NFKD').
+      5. ASCII-ignore filtering (`ascii_only=True`) or combining-mark filtering (`ascii_only=False`).
+      6. Optional lowercasing (`lowercase`).
+      7. Punctuation handling (`punctuation_mode`: 'search', 'non_word', 'non_alnum', or 'preserve').
+      8. Whitespace collapsing (`collapse_whitespace=True`) or `.strip()` (`False`).
+    """
+    if unicode_form not in ("NFD", "NFKD"):
+        raise ValueError(f"Unsupported unicode_form: {unicode_form!r}")
+    if punctuation_mode not in ("search", "non_word", "non_alnum", "preserve"):
+        raise ValueError(f"Unsupported punctuation_mode: {punctuation_mode!r}")
+
+    trans_table = None
+    if latin_map is not None:
+        if isinstance(latin_map, str):
+            if latin_map not in _LATIN_TRANS_TABLES:
+                raise ValueError(f"Unknown latin_map preset: {latin_map!r}")
+            trans_table = _LATIN_TRANS_TABLES[latin_map]
+        elif isinstance(latin_map, dict):
+            trans_table = str.maketrans(latin_map)
+        else:
+            raise ValueError(f"Unsupported latin_map type: {type(latin_map).__name__}")
+
+    if not text:
+        return ""
+    s = str(text)
+
+    if strip_invisible:
+        s = INVISIBLE_CHARS_RE.sub("", s)
+    if replace_ampersand:
+        s = s.replace("&", " and ")
+    if trans_table is not None:
+        s = s.translate(trans_table)
+
+    s = unicodedata.normalize(unicode_form, s)
+    if ascii_only:
+        s = s.encode("ascii", "ignore").decode("utf-8")
+    elif unicode_form == "NFD":
+        s = "".join(ch for ch in s if unicodedata.category(ch) != "Mn")
+    else:
+        s = "".join(ch for ch in s if not unicodedata.combining(ch))
+
+    if lowercase:
+        s = s.lower()
+
+    if punctuation_mode == "search":
+        s = _PUNCT_SEARCH_RE.sub(" ", s)
+    elif punctuation_mode == "non_word":
+        s = _PUNCT_NON_WORD_RE.sub(" ", s)
+    elif punctuation_mode == "non_alnum":
+        s = _PUNCT_NON_ALNUM_RE.sub(" ", s)
+
+    if collapse_whitespace:
+        return _MULTI_SPACE_RE.sub(" ", s).strip()
+    return s.strip()
 
 
 def normalize_search_text(text):
@@ -32,7 +181,7 @@ def normalize_search_text(text):
       - Lowercases and collapses multiple spaces
     e.g. 'Nürnberg' -> 'nurnberg', 'Mönchengladbach' -> 'monchengladbach'
     """
-    return normalize_player_name(text)
+    return normalize_text(text, replace_ampersand=True)
 
 
 def make_entity_slug(text):
