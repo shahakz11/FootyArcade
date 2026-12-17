@@ -19,6 +19,15 @@ from scripts.alias_utils import (
     filter_and_canonicalize_players,
     normalize_search_text,
 )
+from scripts.enrich_player_market_values import (
+    resolve_role_bucket_pid,
+    role_bucket,
+    to_macro_pos,
+)
+from scripts.name_normalization import (
+    INVISIBLE_CHARS_RE,
+    strip_invisible_chars,
+)
 
 
 class TestPlayerCatalogDedupe(unittest.TestCase):
@@ -163,6 +172,77 @@ class TestPlayerCatalogDedupe(unittest.TestCase):
                     unique_players.add(key)
 
         self.assertGreater(len(unique_players), 50000)
+
+    def test_to_macro_pos_defensive_midfield_and_sub_positions(self):
+        self.assertEqual(to_macro_pos("Defensive Midfield"), "Midfield")
+        self.assertEqual(to_macro_pos("Attacking Midfield"), "Midfield")
+        self.assertEqual(to_macro_pos("Central Midfield"), "Midfield")
+        self.assertEqual(to_macro_pos("Centre-Back"), "Defender")
+        self.assertEqual(to_macro_pos("Left-Back"), "Defender")
+        self.assertEqual(to_macro_pos("Attack - Centre-Forward"), "Attack")
+        self.assertEqual(to_macro_pos("Attack - Second Striker"), "Attack")
+        self.assertEqual(to_macro_pos("Goalkeeper"), "Goalkeeper")
+        self.assertEqual(to_macro_pos("GK"), "Goalkeeper")
+
+    def test_strip_invisible_chars_nemanja_vidic(self):
+        self.assertEqual(strip_invisible_chars("Nemanja Vidic\u200e"), "Nemanja Vidic")
+        self.assertEqual(strip_invisible_chars("\ufeffNemanja\u200b Vidić\u200e"), "Nemanja Vidić")
+
+    def test_step_4c_role_bucket_deduplication(self):
+        players_by_id = {
+            "687626": {
+                "player_id": 687626,
+                "Name": "Moisés Caicedo",
+                "Nationality": "Ecuador",
+                "Position": "Midfield",
+                "MarketValue": 110000000,
+            },
+            "125165": {
+                "player_id": 125165,
+                "Name": "Jesús Corona",
+                "Nationality": "Mexico",
+                "Position": "Attack",
+                "MarketValue": 30000000,
+            },
+        }
+        role_to_pid = {
+            ("moises caicedo", "ecuador", "outfield"): "687626",
+            ("jesus corona", "mexico", "outfield"): "125165",
+        }
+        # Outfield custom duplicate (wrongly tagged Defender) merges into numeric Midfield record
+        matched_caicedo = resolve_role_bucket_pid(
+            norm="moises caicedo",
+            norm_nat="ecuador",
+            macro_pos="Defender",
+            players_by_id=players_by_id,
+            role_to_pid=role_to_pid,
+        )
+        self.assertEqual(matched_caicedo, 687626)
+
+        # Same-nationality Goalkeeper homonym stays in separate 'gk' role bucket (no collision with outfield)
+        self.assertEqual(role_bucket("Goalkeeper"), "gk")
+        self.assertEqual(role_bucket("Attack"), "outfield")
+        matched_corona_gk = resolve_role_bucket_pid(
+            norm="jesus corona",
+            norm_nat="mexico",
+            macro_pos="Goalkeeper",
+            players_by_id=players_by_id,
+            role_to_pid=role_to_pid,
+        )
+        self.assertIsNone(matched_corona_gk)
+
+    def test_no_invisible_unicode_chars_in_exported_player_shards(self):
+        players_dir = os.path.join(ROOT_DIR, "games", "catalog", "players")
+        for fname in sorted(os.listdir(players_dir)):
+            if not fname.endswith(".json"):
+                continue
+            shard_path = os.path.join(players_dir, fname)
+            with open(shard_path, "r", encoding="utf-8") as f:
+                content = f.read()
+            self.assertIsNone(
+                INVISIBLE_CHARS_RE.search(content),
+                f"Invisible Unicode control character found in {fname}",
+            )
 
 
 if __name__ == "__main__":

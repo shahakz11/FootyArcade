@@ -7,6 +7,7 @@ preservation across build scripts, sharded catalogs, fetch_daily.py,
 FootyUI matching/autocomplete, and game templates.
 """
 
+from collections import defaultdict
 import glob
 import json
 import os
@@ -21,11 +22,13 @@ if ROOT_DIR not in sys.path:
 import fetch_daily
 from scripts.alias_utils import (
     canonicalize_club_key,
+    canonicalize_country,
     filter_and_canonicalize_clubs,
     filter_and_canonicalize_players,
     is_numeric_entity_id,
     normalize_search_text,
 )
+from scripts.name_normalization import INVISIBLE_CHARS_RE
 
 
 class TestCanonicalEntityIds(unittest.TestCase):
@@ -272,6 +275,44 @@ console.log('NODE_CANONICAL_ENTITY_IDS_PASS');
             f"Node canonical entity ID tests failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}",
         )
         self.assertIn("NODE_CANONICAL_ENTITY_IDS_PASS", proc.stdout)
+
+    def test_all_players_zero_mixed_numeric_custom_duplicates_and_no_invisible_chars(self):
+        groups = defaultdict(list)
+        for p in self.all_players:
+            name = p.get("Name") or ""
+            self.assertIsNone(
+                INVISIBLE_CHARS_RE.search(name),
+                f"Invisible Unicode control character found in all_players.json Name: {p!r}",
+            )
+            for al in p.get("Aliases") or []:
+                self.assertIsNone(
+                    INVISIBLE_CHARS_RE.search(str(al)),
+                    f"Invisible Unicode control character found in all_players.json Alias: {p!r}",
+                )
+            nat = canonicalize_country(p.get("Nationality") or "")
+            pos = (p.get("Position") or "").strip()
+            rb = "gk" if pos.lower() == "goalkeeper" else "outfield"
+            groups[(normalize_search_text(name), nat.lower(), rb)].append(p)
+
+        mixed_groups = [
+            (k, v)
+            for k, v in groups.items()
+            if any(is_numeric_entity_id(x.get("player_id")) for x in v)
+            and any(not is_numeric_entity_id(x.get("player_id")) for x in v)
+        ]
+        self.assertEqual(
+            len(mixed_groups),
+            0,
+            f"Found {len(mixed_groups)} mixed numeric+custom duplicate groups in all_players.json; sample: {mixed_groups[:5]}",
+        )
+
+        # Verify Moisés Caicedo (687626) is Midfield and Ibrahim Sangaré homonyms (160871, 375885) stay distinct
+        by_id = {p["player_id"]: p for p in self.all_players}
+        self.assertEqual(by_id[687626]["Position"], "Midfield")
+        self.assertIn(160871, by_id)
+        self.assertIn(375885, by_id)
+        self.assertEqual(by_id[19726]["Name"], "Nemanja Vidic")
+        self.assertNotIn("\u200e", by_id[19726]["Name"])
 
 
 if __name__ == "__main__":

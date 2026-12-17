@@ -26,6 +26,7 @@ import unicodedata
 from datetime import datetime
 from collections import defaultdict
 import pandas as pd
+from scripts.alias_utils import filter_and_canonicalize_players, load_aliases_config
 from scripts.nationality_utils import normalize_nationality, get_flag_emoji
 
 try:
@@ -131,23 +132,24 @@ def build_player_catalog():
     ap_lookup = {}
     if os.path.exists(all_players_path):
         with open(all_players_path, 'r', encoding='utf-8') as f:
-            all_players = json.load(f)
-            for p in all_players:
-                keys = [normalize_str(p.get('Name', ''))] + [normalize_str(a) for a in p.get('Aliases', [])]
-                for key in keys:
-                    if not key:
-                        continue
-                    prev = ap_lookup.get(key)
-                    if prev is None:
+            raw_players = json.load(f)
+        all_players = filter_and_canonicalize_players(raw_players, load_aliases_config())
+        for p in all_players:
+            keys = [normalize_str(p.get('Name', ''))] + [normalize_str(a) for a in p.get('Aliases', [])]
+            for key in keys:
+                if not key:
+                    continue
+                prev = ap_lookup.get(key)
+                if prev is None:
+                    ap_lookup[key] = p
+                else:
+                    # Prefer entry with non-empty Nationality and higher MarketValue
+                    prev_has_nat = bool(prev.get('Nationality'))
+                    cur_has_nat = bool(p.get('Nationality'))
+                    if cur_has_nat and not prev_has_nat:
                         ap_lookup[key] = p
-                    else:
-                        # Prefer entry with non-empty Nationality and higher MarketValue
-                        prev_has_nat = bool(prev.get('Nationality'))
-                        cur_has_nat = bool(p.get('Nationality'))
-                        if cur_has_nat and not prev_has_nat:
-                            ap_lookup[key] = p
-                        elif cur_has_nat == prev_has_nat and (p.get('MarketValue', 0) or 0) > (prev.get('MarketValue', 0) or 0):
-                            ap_lookup[key] = p
+                    elif cur_has_nat == prev_has_nat and (p.get('MarketValue', 0) or 0) > (prev.get('MarketValue', 0) or 0):
+                        ap_lookup[key] = p
                     
     return player_meta, ap_lookup
 

@@ -32,7 +32,12 @@ from scripts.name_normalization import (
     prefer_canonical_display_name,
     dedupe_canonical_names,
 )
-from scripts.alias_utils import canonicalize_country
+from scripts.alias_utils import (
+    canonicalize_country,
+    filter_and_canonicalize_players,
+    load_aliases_config,
+)
+from scripts.enrich_player_market_values import to_macro_pos
 from scripts.nationality_utils import normalize_nationality
 
 # Patterns to strip youth, reserves, corporate prefixes/suffixes from club names
@@ -307,7 +312,7 @@ def clean_club_name(val):
 MANUAL_LEGENDS = {
     'Roberto Baggio': {
         'nationality': 'Italy',
-        'position': 'Attack - Second Striker',
+        'position': 'Attack',
         'clubs': {'Vicenza', 'Fiorentina', 'Juventus', 'AC Milan', 'Bologna', 'Inter', 'Brescia'}
     },
     'Andrea Pirlo': {
@@ -387,7 +392,7 @@ MANUAL_LEGENDS = {
     },
     'Ronaldo': {
         'nationality': 'Brazil',
-        'position': 'Attack - Centre-Forward',
+        'position': 'Attack',
         'clubs': {'Cruzeiro', 'PSV Eindhoven', 'Barcelona', 'Inter', 'Real Madrid', 'AC Milan', 'Corinthians'}
     },
     'David Beckham': {
@@ -422,7 +427,7 @@ MANUAL_LEGENDS = {
     },
     'James Rodríguez': {
         'nationality': 'Colombia',
-        'position': 'Attack',
+        'position': 'Midfield',
         'clubs': {'Envigado', 'Banfield', 'Porto', 'Monaco', 'Real Madrid', 'Bayern Munich', 'Everton', 'Al-Rayyan', 'Olympiacos', 'São Paulo', 'Rayo Vallecano'}
     },
     'Memphis Depay': {
@@ -547,6 +552,8 @@ def reconcile_legend_records(
         raw_nat = (data.get('nationality') or '').strip()
         canon_nat = normalize_nationality(raw_nat)
         raw_pos = (data.get('position') or '').strip()
+        if raw_pos:
+            raw_pos = to_macro_pos(raw_pos)
 
         cleaned_clubs = set()
         for raw_c in data.get('clubs', []):
@@ -633,7 +640,8 @@ def build_player_career_database():
 
     print("Loading all_players.json...")
     with open('all_players.json', 'r', encoding='utf-8') as f:
-        all_players = json.load(f)
+        raw_players = json.load(f)
+    all_players = filter_and_canonicalize_players(raw_players, load_aliases_config())
 
     player_metadata = {}
     for p in all_players:
@@ -641,7 +649,7 @@ def build_player_career_database():
             player_metadata[p['Name']] = {
                 'name': p['Name'],
                 'nationality': normalize_nationality(p.get('Nationality', '')),
-                'position': p.get('Position', '')
+                'position': to_macro_pos(p.get('Position', '')) if p.get('Position') else ''
             }
 
     # Entity-level tracking to prevent collisions between different players with same name (e.g. Rafinha b. 1985 vs b. 1993)
@@ -872,7 +880,34 @@ def reconcile_cached_career_db(cache_path=None):
     entity_clubs = defaultdict(set)
     club_to_entities = defaultdict(set)
     entity_nationality = {}
-    player_metadata = dict(old_player_metadata)
+    player_metadata = {}
+
+    # Rebuild player_metadata from canonicalized all_players.json so positions/nationalities stay fresh
+    all_players_path = os.path.join(base_dir, 'all_players.json')
+    if os.path.exists(all_players_path):
+        with open(all_players_path, 'r', encoding='utf-8') as f_ap:
+            raw_players = json.load(f_ap)
+        canon_players = filter_and_canonicalize_players(raw_players, load_aliases_config())
+        for p in canon_players:
+            pname = strip_invisible_chars(p.get('Name', ''))
+            if not pname:
+                continue
+            if pname not in player_metadata:
+                player_metadata[pname] = {
+                    'name': pname,
+                    'nationality': normalize_nationality(p.get('Nationality', '')),
+                    'position': to_macro_pos(p.get('Position', '')) if p.get('Position') else '',
+                }
+    # Fall back to old_player_metadata only for names absent from all_players.json
+    for k, v in old_player_metadata.items():
+        ck = strip_invisible_chars(k)
+        if ck and ck not in player_metadata:
+            pos_val = v.get('position', '')
+            player_metadata[ck] = {
+                'name': ck,
+                'nationality': normalize_nationality(v.get('nationality', '')),
+                'position': to_macro_pos(pos_val) if pos_val else '',
+            }
 
     for eid, disp in old_entity_name.items():
         if isinstance(eid, int):
@@ -1361,11 +1396,50 @@ def generate_append_puzzles(p_clubs, player_metadata, club_to_entities, entity_n
     return puzzle_rows
 
 
+def refresh_existing_player_chain_metadata(out_file='daily_player_chain_games.csv'):
+    """Rebuilds .player_career_db.pkl in place and refreshes target_position/target_nationality in daily_player_chain_games.csv."""
+    _, player_metadata, _, _, _ = reconcile_cached_career_db()
+    by_norm = {}
+    for name, meta in player_metadata.items():
+        nk = normalize_player_name(name)
+        if nk and nk not in by_norm:
+            by_norm[nk] = meta
+
+    with open(out_file, 'r', encoding='utf-8', newline='') as f:
+        reader = csv.DictReader(f)
+        fieldnames = reader.fieldnames
+        rows = list(reader)
+
+    updated = 0
+    for row in rows:
+        tp = row.get('target_player', '')
+        meta = player_metadata.get(tp) or by_norm.get(normalize_player_name(tp))
+        new_pos = (meta.get('position') if meta else '') or row.get('target_position', '')
+        if new_pos:
+            new_pos = to_macro_pos(new_pos)
+        if new_pos and row.get('target_position') != new_pos:
+            row['target_position'] = new_pos
+            updated += 1
+        if meta and meta.get('nationality') and not row.get('target_nationality'):
+            row['target_nationality'] = meta['nationality']
+
+    with open(out_file, 'w', encoding='utf-8', newline='') as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(rows)
+    print(f"Refreshed {updated} step rows in {out_file} from canonicalized career database.")
+
+
 def main():
     parser = argparse.ArgumentParser(description="Build or append-expand Player Chain dataset")
+    parser.add_argument('--refresh-metadata', action='store_true', help="Rebuild .player_career_db.pkl metadata from canonicalized all_players.json and refresh daily_player_chain_games.csv")
     parser.add_argument('--target-days', type=int, default=360, help="Target total days (default: 360)")
     parser.add_argument('--preserve-days', type=int, default=180, help="Preserve existing Days 1..N verbatim (default: 180)")
     args = parser.parse_args()
+
+    if args.refresh_metadata:
+        refresh_existing_player_chain_metadata('daily_player_chain_games.csv')
+        return
 
     p_clubs, player_metadata, club_to_entities, entity_name, entity_clubs = build_player_career_database()
     out_file = 'daily_player_chain_games.csv'
