@@ -241,11 +241,18 @@ function runTests() {
         assert.strictEqual(markRes.status, 'error');
         assert.strictEqual(markRes.message, 'Unauthorized');
 
-        // Unauthenticated get_approved_reviews (both GET and POST)
+        // get_approved_reviews via GET is removed (fails closed even with valid query-string adminToken)
         const reviewsGetRes = JSON.parse(sandbox.doGet({ parameter: { action: 'get_approved_reviews' } }).getContent());
         assert.strictEqual(reviewsGetRes.status, 'error');
-        assert.strictEqual(reviewsGetRes.message, 'Unauthorized');
+        assert.strictEqual(reviewsGetRes.message, 'Unsupported action');
         assert.strictEqual(reviewsGetRes.approved, undefined);
+
+        const reviewsGetWithTokenRes = JSON.parse(sandbox.doGet({
+            parameter: { action: 'get_approved_reviews', adminToken: 'valid-cron-token-123' },
+        }).getContent());
+        assert.strictEqual(reviewsGetWithTokenRes.status, 'error');
+        assert.strictEqual(reviewsGetWithTokenRes.message, 'Unsupported action');
+        assert.strictEqual(reviewsGetWithTokenRes.approved, undefined);
 
         const reviewsPostRes = JSON.parse(sandbox.doPost({
             postData: { contents: JSON.stringify({ type: 'get_approved_reviews' }) },

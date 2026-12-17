@@ -397,7 +397,7 @@ def call_ai_api(models_to_try, system_prompt, user_prompt):
 
         for attempt in range(2):
             try:
-                gemini_url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={gemini_key}"
+                gemini_url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
                 combined_text = f"SYSTEM INSTRUCTIONS: {system_prompt}\n\nUSER PROMPT: {user_prompt}"
                 gemini_body = {
                     "contents": [{"role": "user", "parts": [{"text": combined_text}]}],
@@ -409,7 +409,10 @@ def call_ai_api(models_to_try, system_prompt, user_prompt):
                 req = urllib.request.Request(
                     gemini_url,
                     data=req_data,
-                    headers={"Content-Type": "application/json"}
+                    headers={
+                        "Content-Type": "application/json",
+                        "x-goog-api-key": gemini_key,
+                    }
                 )
                 with urllib.request.urlopen(req, timeout=25) as resp:
                     if resp.status == 200:

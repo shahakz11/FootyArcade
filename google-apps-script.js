@@ -1477,15 +1477,7 @@ function doGet(e) {
       return handleGiphySearch(params);
     }
 
-    // ── 1. Get Approved Reviews for Auto-Applying Fixes (Admin Auth Required) ──
-    if (params && params.action === 'get_approved_reviews') {
-      if (!isValidAdminToken(params.adminToken)) {
-        return buildUnauthorizedResponse();
-      }
-      return handleGetApprovedReviews();
-    }
-
-    // ── 2. Get Global Overrides for Runtime App (Human-Approved ONLY) ──
+    // ── 1. Get Global Overrides for Runtime App (Human-Approved ONLY) ──
     if (params && params.action === 'get_overrides') {
       var targetGameId = params.gameId || '';
       var targetPuzzleNum = parseInt(params.puzzleNum || '0', 10);

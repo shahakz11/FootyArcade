@@ -530,22 +530,26 @@ async function runTests() {
             sheets: { 'Puzzle Review': reviewSheet },
         });
 
-        // Warmup call
-        const rev1 = JSON.parse(sandbox.doGet({
+        // Query-string adminToken on doGet must fail closed with 0 sheet reads
+        const revGetRejected = JSON.parse(sandbox.doGet({
             parameter: { action: 'get_approved_reviews', adminToken: 'secret-admin' },
+        }).getContent());
+        assert.notStrictEqual(revGetRejected.status, 'success', 'doGet must reject query-string get_approved_reviews');
+        assert.strictEqual(revGetRejected.approved, undefined);
+        assert.strictEqual(reviewSheet.stats.getDataRangeCalls, 0);
+
+        // Warmup call via POST body
+        const rev1 = JSON.parse(sandbox.doPost({
+            postData: { contents: JSON.stringify({ type: 'get_approved_reviews', adminToken: 'secret-admin' }) },
         }).getContent());
         assert.strictEqual(rev1.status, 'success');
         assert.strictEqual(rev1.approved.length, 1);
         assert.strictEqual(reviewSheet.stats.getDataRangeCalls, 1);
         assert.strictEqual(mockCache.ttls.get('approved_reviews_v1'), 300);
 
-        // Warm calls (GET and POST) -> 0 getDataRange calls
+        // Warm calls via POST -> 0 getDataRange calls
         const readsBeforeWarm = reviewSheet.stats.getDataRangeCalls;
-        for (let i = 0; i < 3; i++) {
-            const rGet = JSON.parse(sandbox.doGet({
-                parameter: { action: 'get_approved_reviews', adminToken: 'secret-admin' },
-            }).getContent());
-            assert.strictEqual(rGet.approved.length, 1);
+        for (let i = 0; i < 6; i++) {
             const rPost = JSON.parse(sandbox.doPost({
                 postData: { contents: JSON.stringify({ type: 'get_approved_reviews', adminToken: 'secret-admin' }) },
             }).getContent());
@@ -574,7 +578,9 @@ async function runTests() {
         assert(!mockCache.store.has('approved_reviews_v1'), 'handlePuzzleAudit must invalidate approved_reviews_v1 when writing to Puzzle Review');
 
         // Re-warm cache, then verify handleMarkReviewApplied invalidates it too
-        sandbox.doGet({ parameter: { action: 'get_approved_reviews', adminToken: 'secret-admin' } });
+        sandbox.doPost({
+            postData: { contents: JSON.stringify({ type: 'get_approved_reviews', adminToken: 'secret-admin' }) },
+        });
         assert(mockCache.store.has('approved_reviews_v1'));
         const markRes = JSON.parse(sandbox.doPost({
             postData: {
@@ -591,8 +597,8 @@ async function runTests() {
         assert.strictEqual(markRes.status, 'success');
         assert(!mockCache.store.has('approved_reviews_v1'), 'handleMarkReviewApplied must invalidate approved_reviews_v1');
 
-        const afterMark = JSON.parse(sandbox.doGet({
-            parameter: { action: 'get_approved_reviews', adminToken: 'secret-admin' },
+        const afterMark = JSON.parse(sandbox.doPost({
+            postData: { contents: JSON.stringify({ type: 'get_approved_reviews', adminToken: 'secret-admin' }) },
         }).getContent());
         assert.strictEqual(afterMark.approved.length, 0, 'Applied review must not be served from stale cache');
         console.log('  ✓ GAS get_approved_reviews caches warm reads (0 getDataRange calls) and invalidates on writes');
@@ -731,8 +737,8 @@ async function runTests() {
         assert.strictEqual(ovRes.status, 'success');
         assert.strictEqual(ovRes.overrides.length, 1);
 
-        const revRes = JSON.parse(sandbox.doGet({
-            parameter: { action: 'get_approved_reviews', adminToken: 'secret-admin' },
+        const revRes = JSON.parse(sandbox.doPost({
+            postData: { contents: JSON.stringify({ type: 'get_approved_reviews', adminToken: 'secret-admin' }) },
         }).getContent());
         assert.strictEqual(revRes.status, 'success');
         assert.strictEqual(revRes.approved.length, 1);

@@ -57,8 +57,6 @@ function isAuthorizedRequest(e, payload) {
   let suppliedToken = "";
   if (payload && typeof payload.token === "string") {
     suppliedToken = payload.token;
-  } else if (e && e.parameter && typeof e.parameter.token === "string") {
-    suppliedToken = e.parameter.token;
   }
   if (!suppliedToken) {
     return false;
@@ -886,12 +884,7 @@ function dispatchGetAction(action) {
  * HTTP Web App Endpoints
  */
 function doGet(e) {
-  if (!isAuthorizedRequest(e, null)) {
-    return unauthorizedResponse();
-  }
-
-  const action = (e && e.parameter && e.parameter.action) || "bounces";
-  return dispatchGetAction(action);
+  return unauthorizedResponse();
 }
 
 function doPost(e) {

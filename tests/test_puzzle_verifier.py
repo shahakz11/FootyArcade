@@ -232,6 +232,40 @@ class TestPuzzleVerifier(unittest.TestCase):
             self.assertEqual(res.get("status"), "skipped")
             self.assertIn("GEMINI_API_KEY", res.get("reason", ""))
 
+    def test_call_ai_api_sends_key_in_header_not_query_string(self):
+        captured = []
+
+        class FakeResp:
+            status = 200
+
+            def read(self):
+                return json.dumps({
+                    "candidates": [{"content": {"parts": [{"text": '{"verified": true}'}]}}]
+                }).encode("utf-8")
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        def fake_urlopen(req, timeout=25):
+            captured.append(req)
+            return FakeResp()
+
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "INERT_TEST_GEMINI_KEY"}, clear=False), \
+             patch("urllib.request.urlopen", side_effect=fake_urlopen):
+            res = call_ai_api(PRIMARY_AI_MODELS, "sys", "usr")
+
+        self.assertEqual(len(captured), 1)
+        req = captured[0]
+        self.assertTrue(req.full_url.startswith("https://generativelanguage.googleapis.com/v1beta/models/"))
+        self.assertTrue(req.full_url.endswith(":generateContent"))
+        self.assertNotIn("key=", req.full_url)
+        headers = {k.lower(): v for k, v in req.header_items()}
+        self.assertEqual(headers.get("x-goog-api-key"), "INERT_TEST_GEMINI_KEY")
+        self.assertTrue(res.get("verified"))
+
     def test_sync_approved_reviews_rejects_invalid_schema(self):
         ok_bad_game, _ = apply_approved_review_to_csv(
             {"gameId": "nonexistent_mode", "puzzleNum": 1, "field": "club", "current": "A", "correct": "B"},

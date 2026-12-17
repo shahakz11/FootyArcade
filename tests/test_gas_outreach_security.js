@@ -340,21 +340,35 @@ function runTests() {
         console.log('  ✓ Valid domain uses followRedirects: false, inserts PENDING_REVIEW, and sanitizes formula cells');
     }
 
-    // 5. Authenticated doGet works and direct Sheets UI functions remain callable without HTTP auth
+    // 5. Query-string tokens and doGet fail closed; authenticated doPost and direct Sheets UI functions work
     {
         const { sandbox, gmailQueries } = loadOutreachSandbox({ apiToken: VALID_TOKEN });
         const getOut = JSON.parse(sandbox.doGet({
             parameter: { action: 'bounces', token: VALID_TOKEN },
         }).getContent());
-        assert.strictEqual(getOut.status, 'ok');
-        assert.strictEqual(getOut.action, 'bounces');
+        assert.strictEqual(getOut.status, 'unauthorized', 'doGet must reject query-string token and fail closed');
+        assert.strictEqual(gmailQueries.length, 0, 'Rejected doGet must trigger zero GmailApp.search calls');
+
+        const postQueryOnlyOut = JSON.parse(sandbox.doPost({
+            parameter: { action: 'bounces', token: VALID_TOKEN },
+            postData: { contents: JSON.stringify({ action: 'bounces' }) },
+        }).getContent());
+        assert.strictEqual(postQueryOnlyOut.status, 'unauthorized', 'doPost must reject token supplied only in query string');
+        assert.strictEqual(gmailQueries.length, 0, 'Rejected doPost must trigger zero GmailApp.search calls');
+
+        const postBodyOut = JSON.parse(sandbox.doPost({
+            parameter: {},
+            postData: { contents: JSON.stringify({ action: 'bounces', token: VALID_TOKEN }) },
+        }).getContent());
+        assert.strictEqual(postBodyOut.status, 'ok');
+        assert.strictEqual(postBodyOut.action, 'bounces');
         assert.strictEqual(gmailQueries.length, 1);
 
         // Direct UI call when no HTTP event exists still works
         const directBounceRes = sandbox.detectAndMarkBounces();
         assert.strictEqual(directBounceRes.bounced, 0);
         assert.strictEqual(gmailQueries.length, 2);
-        console.log('  ✓ Authenticated doGet and direct Sheets UI functions work as expected');
+        console.log('  ✓ Query-string tokens and doGet fail closed; authenticated doPost and direct Sheets UI functions work');
     }
 
     console.log('\n✅ All GAS outreach security tests passed!');
