@@ -580,6 +580,77 @@ class TestContentHubsAndGuides(unittest.TestCase):
             httpd.shutdown()
             httpd.server_close()
 
+    def test_spanish_mundial_grammar_and_laliga_keyword_blending(self):
+        mundial_html = (REPO_ROOT / "es/ligas/mundial/index.html").read_text(encoding="utf-8")
+        h1_match = re.search(r"<h1[^>]*>(.*?)</h1>", mundial_html, flags=re.S)
+        self.assertIsNotNone(h1_match, "es/ligas/mundial/index.html missing <h1>")
+        h1_text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", h1_match.group(1))).strip()
+        self.assertEqual(h1_text, "TRIVIA DEL MUNDIAL")
+        self.assertNotIn("TRIVIA DE MUNDIAL", mundial_html)
+        self.assertIn("JUEGA LOS RETOS DEL MUNDIAL HOY", mundial_html)
+        self.assertIn("GUÍA DE TRIVIA DEL MUNDIAL", mundial_html)
+
+        blocks = extract_json_ld_blocks(mundial_html)
+        itemlist = next(b for b in blocks if b.get("@type") == "ItemList")
+        self.assertEqual(itemlist.get("name"), "Retos de Trivia del Mundial")
+
+        for rel_path in (
+            "es/ligas/la-liga/index.html",
+            "es/index.html",
+            "es/guias/juegos-wordle-futbol/index.html",
+            "llms.txt",
+        ):
+            content = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+            self.assertIn("LaLiga", content, f"{rel_path} must include official 'LaLiga' spelling")
+            self.assertIn("La Liga", content, f"{rel_path} must include 'La Liga' spelling")
+
+    def test_wordle_guides_have_six_format_comparison_table_and_eleven_mode_faq_parity(self):
+        specs = (
+            (
+                "guides/football-wordle-games/index.html",
+                (
+                    "Career Path",
+                    "Missing XI",
+                    "Teammates",
+                    "Transfer Fees",
+                    "Dual-Criteria Grid",
+                    "Inverse Trivia",
+                ),
+                "Teammates",
+            ),
+            (
+                "es/guias/juegos-wordle-futbol/index.html",
+                (
+                    "Trayectoria de Carrera",
+                    "Once Incompleto (Missing XI)",
+                    "Compañeros de Equipo",
+                    "Costes de Fichajes",
+                    "Cuadrícula de Doble Criterio",
+                    "Trivia Inversa",
+                ),
+                "Compañeros",
+            ),
+        )
+        for rel_path, expected_formats, teammates_label in specs:
+            html = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+            self.assertIn('id="wordle-format-comparison-heading"', html, f"{rel_path} missing comparison heading id")
+            self.assertIn(
+                'class="overflow-x-auto fa-scroll-region" tabindex="0" role="region" aria-labelledby="wordle-format-comparison-heading"',
+                html,
+                f"{rel_path} comparison table missing accessible .fa-scroll-region wrapper",
+            )
+            for fmt in expected_formats:
+                self.assertIn(fmt, html, f"{rel_path} missing format row '{fmt}' in comparison table")
+            self.assertIn(teammates_label, html, f"{rel_path} missing 11th mode '{teammates_label}'")
+            self.assertIn("11", html, f"{rel_path} must reference 11 active modes")
+
+            blocks = extract_json_ld_blocks(html)
+            faq_block = next(b for b in blocks if b.get("@type") == "FAQPage")
+            schema_questions = [q["name"] for q in faq_block["mainEntity"]]
+            visible_questions = extract_visible_faq_questions(html)
+            self.assertEqual(visible_questions, schema_questions, f"1:1 FAQ parity mismatch in {rel_path}")
+            self.assertGreaterEqual(len(schema_questions), 6)
+
 
 if __name__ == "__main__":
     unittest.main()

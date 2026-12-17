@@ -894,7 +894,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         ]
         es_hub_and_guide_links = [
             ("/es/ligas/premier-league/", "Premier League"),
-            ("/es/ligas/la-liga/", "La Liga"),
+            ("/es/ligas/la-liga/", "LaLiga / La Liga"),
             ("/es/ligas/champions-league/", "Champions League"),
             ("/es/ligas/serie-a/", "Serie A"),
             ("/es/ligas/bundesliga/", "Bundesliga"),
@@ -960,7 +960,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         ]
         es_hub_and_guide_links = [
             ("/es/ligas/premier-league/", "Premier League"),
-            ("/es/ligas/la-liga/", "La Liga"),
+            ("/es/ligas/la-liga/", "LaLiga / La Liga"),
             ("/es/ligas/champions-league/", "Champions League"),
             ("/es/ligas/serie-a/", "Serie A"),
             ("/es/ligas/bundesliga/", "Bundesliga"),
@@ -1115,6 +1115,31 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 os.path.exists(impossible_path),
                 "Helper must not write an invalid/oversized file when PNG compression cannot meet max_bytes",
             )
+
+    def test_all_live_game_pages_have_localized_h1_format_modifiers(self):
+        """Verify all 22 live EN/ES game pages include a non-branded sport or format modifier inside <h1>."""
+        self.assertEqual(len(self.live_slugs), 11, "Expected 11 live game modes (22 EN/ES pages)")
+        checked = 0
+        for slug in self.live_slugs:
+            for lang, rel_path, keywords in (
+                ("en", f"games/{slug}.html", ("football", "quiz", "trivia")),
+                ("es", f"es/games/{slug}.html", ("fútbol", "quiz", "trivia")),
+            ):
+                fpath = os.path.join(self.root_dir, rel_path)
+                self.assertTrue(os.path.exists(fpath), f"Missing live game page: {rel_path}")
+                with open(fpath, "r", encoding="utf-8") as f:
+                    content = f.read()
+                h1_match = re.search(r"<h1\b[^>]*>(.*?)</h1>", content, flags=re.S | re.I)
+                self.assertIsNotNone(h1_match, f"{rel_path} missing <h1>")
+                h1_html = h1_match.group(1)
+                self.assertIn('class="fa-h1-mod"', h1_html, f"{rel_path} <h1> missing .fa-h1-mod span")
+                h1_text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", h1_html)).strip().lower()
+                self.assertTrue(
+                    any(kw in h1_text for kw in keywords),
+                    f"{rel_path} <h1> missing localized format/sport modifier keyword in '{h1_text}'",
+                )
+                checked += 1
+        self.assertEqual(checked, 22)
 
 
 if __name__ == "__main__":

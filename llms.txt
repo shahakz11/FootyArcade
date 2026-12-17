@@ -11,7 +11,7 @@
 - **Report a Bug / Data Error (EN):** https://playmaker.best/report-bug.html
 - **Reportar Error / Datos (ES):** https://playmaker.best/es/report-bug.html
 - **Premier League Trivia Hub (EN / ES):** https://playmaker.best/leagues/premier-league/ | https://playmaker.best/es/ligas/premier-league/
-- **La Liga Trivia Hub (EN / ES):** https://playmaker.best/leagues/la-liga/ | https://playmaker.best/es/ligas/la-liga/
+- **La Liga / LaLiga Trivia Hub (EN / ES):** https://playmaker.best/leagues/la-liga/ | https://playmaker.best/es/ligas/la-liga/
 - **Champions League Trivia Hub (EN / ES):** https://playmaker.best/leagues/champions-league/ | https://playmaker.best/es/ligas/champions-league/
 - **Serie A Trivia Hub (EN / ES):** https://playmaker.best/leagues/serie-a/ | https://playmaker.best/es/ligas/serie-a/
 - **Bundesliga Trivia Hub (EN / ES):** https://playmaker.best/leagues/bundesliga/ | https://playmaker.best/es/ligas/bundesliga/
