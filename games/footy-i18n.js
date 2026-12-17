@@ -196,6 +196,17 @@
             teammates_skipped_toast: 'Skipped — it was {name}',
             teammates_correct_toast: 'Correct! It is {name} ⚽',
 
+            // Passport FC Summary Breakdown & Difficulty Tiers
+            passport_eligible_players: '{count} Eligible Players',
+            passport_solved_player: 'Solved: {player}',
+            passport_skipped: 'Skipped',
+            passport_unfinished: 'Unfinished',
+            passport_view_all_qualifying: 'View all {count} qualifying players',
+            passport_difficulty_easy: 'Easy',
+            passport_difficulty_medium: 'Medium',
+            passport_difficulty_hard: 'Hard',
+            passport_difficulty_unicorn: 'The Unicorn',
+
             // Cookie Consent & Privacy
             cookie_consent_title: 'COOKIE PREFERENCES',
             cookie_consent_msg: 'We use cookies for gameplay analytics.',
@@ -504,6 +515,17 @@
             teammates_wrong_guess: 'No es {name} — ¡intenta de nuevo o usa una pista!',
             teammates_skipped_toast: 'Saltado — era {name}',
             teammates_correct_toast: '¡Correcto! Es {name} ⚽',
+
+            // Passport FC Summary Breakdown & Difficulty Tiers
+            passport_eligible_players: '{count} Jugadores Válidos',
+            passport_solved_player: 'Acertado: {player}',
+            passport_skipped: 'Saltado',
+            passport_unfinished: 'Sin completar',
+            passport_view_all_qualifying: 'Ver los {count} jugadores válidos',
+            passport_difficulty_easy: 'Fácil',
+            passport_difficulty_medium: 'Medio',
+            passport_difficulty_hard: 'Difícil',
+            passport_difficulty_unicorn: 'El Unicornio',
 
             // Cookie Consent & Privacy
             cookie_consent_title: 'PREFERENCIAS DE COOKIES',

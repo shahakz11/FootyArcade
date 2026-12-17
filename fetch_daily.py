@@ -1148,6 +1148,11 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
         (r'>\s*DUAL CRITERIA CHALLENGE\s*<', '>RETO DE DOBLE CRITERIO<'),
         (r'>\s*GIVE UP\?\s*<', '>¿RENDIRSE?<'),
         (r'>\s*Give Up\s*<', '>Rendirse<'),
+        (r'Solved:\s*<span id="found-count">', 'Aciertos: <span id="found-count">'),
+        (r'>\s*Solved\s*</span>', '>Aciertos</span>'),
+        (r'>\s*([0-3])/3\s+FOUND\s*<', r'>\1/3 ENCONTRADOS<'),
+        (r'>\s*([0-3])\s+MISSING\s*<', r'>\1 FALTAN<'),
+        (r'>\s*Please select a footballer from the dropdown list\.\s*<', '>Por favor selecciona un futbolista de la lista desplegable.<'),
     ]
     for pattern, rep in regex_headings:
         es_html = re.sub(pattern, rep, es_html)
