@@ -1061,24 +1061,7 @@
                 }
             });
 
-            // How To Play Modal
-            const htpModal = document.getElementById('how-to-play-modal');
-            document.getElementById('how-to-play-btn').addEventListener('click', () => {
-                htpModal.classList.remove('hidden');
-            });
-            document.getElementById('close-how-to-play-btn').addEventListener('click', () => {
-                htpModal.classList.add('hidden');
-            });
-            document.getElementById('close-how-to-play-btn2').addEventListener('click', () => {
-                htpModal.classList.add('hidden');
-            });
-            htpModal.addEventListener('click', (e) => {
-                if (e.target === htpModal) htpModal.classList.add('hidden');
-            });
-
-            // Result Modal Buttons & Share
-            document.getElementById('modal-close-btn').addEventListener('click', () => modal.hide());
-            document.getElementById('modal-close-btn2').addEventListener('click', () => modal.hide());
+            // Inline Post-Game Buttons
             document.getElementById('inline-share-btn').addEventListener('click', triggerShare);
             document.getElementById('inline-modal-btn').addEventListener('click', () => showEndModal(true));
         }

@@ -915,9 +915,6 @@
         document.getElementById('add-life-btn').addEventListener('click', () => {
             if (!gameOver) livesCtrl.add();
         });
-        document.getElementById('modal-close-btn').addEventListener('click', () => modal.hide());
-        document.getElementById('modal-close-btn2').addEventListener('click', () => modal.hide());
-        document.getElementById('modal-share-btn').addEventListener('click', doShare);
     });
 
     // ─────────────────────────────────────────────────────────
@@ -1351,36 +1348,6 @@
             extraText:       activeGameData.club,
             customEmojiGrid: customEmojiGrid,
             backInTimeLinks: bitLinks,
-        });
-    }
-
-    function doShare() {
-        const result = storage.getPuzzleResult(puzzleNum, isBackInTime);
-        const won = result ? result.won : (!livesCtrl.isDead() && gameOver);
-        const score = result ? result.score : (won ? revealedCount : totalPlayers);
-
-        const emojiCells = [];
-        for (let i = 0; i < totalPlayers; i++) {
-            if (won) {
-                if (i < score - 1) emojiCells.push('🟥');
-                else if (i === score - 1) emojiCells.push('🟩');
-                else emojiCells.push('⬛');
-            } else {
-                emojiCells.push('🟥');
-            }
-        }
-
-        FootyUI.share({
-            gameId:          GAME_ID,
-            gameName:        'Club Connect',
-            puzzleNum,
-            score,
-            maxScore:        totalPlayers,
-            lives:           livesCtrl.get(),
-            initialLives:    INITIAL_LIVES,
-            won,
-            customEmojiGrid: emojiCells.join(''),
-            url:             window.location.href,
         });
     }
 </script>
