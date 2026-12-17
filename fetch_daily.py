@@ -538,7 +538,6 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
     es_html = es_html.replace('src="../games/', 'src="../../games/')
     es_html = es_html.replace('href="../manifest.json"', 'href="../../manifest.json"')
     es_html = es_html.replace('href="../favicon.ico"', 'href="../../favicon.ico"')
-    es_html = es_html.replace('href="../index.html"', 'href="../index.html"')
     es_html = re.sub(
         r'<a\s+href="\.\./about\.html"([^>]*)>About</a>',
         r'<a href="../about.html"\1>Acerca de</a>',

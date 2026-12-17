@@ -7228,7 +7228,7 @@
             const lang = resolveLocale(opts);
             const context = inferContext(opts);
             if (context === 'game') {
-                return lang === 'es' ? '../../es/' : '../index.html';
+                return lang === 'es' ? '../../es/' : '/';
             }
             return lang === 'es' ? '/es/' : '/';
         }
@@ -7338,7 +7338,7 @@
             window.location.pathname.includes('/es/') || currentLang === 'es'
         );
 
-        const homeUrl = isSpanishPath ? '../../es/' : '../index.html';
+        const homeUrl = isSpanishPath ? '../../es/' : '/';
         const sectionTitle = t('more_daily_challenges', 'MORE DAILY CHALLENGES');
         const backText = t('back_to_playmaker', '← Back to Playmaker');
 
