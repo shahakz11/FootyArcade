@@ -270,16 +270,24 @@ class TestDatasetClaimsParity(unittest.TestCase):
             self.assertIn("Inter Milan vs AC Milan", es_hub)
 
     def test_geo_analysis_reflects_current_architecture(self):
-        """Verify GEO-ANALYSIS.md reflects the current 10-mode bilingual architecture and removes stale September 22, 2026 summary."""
+        """Verify GEO-ANALYSIS.md reflects the current live-mode bilingual architecture from games.json."""
         content = _read_text("GEO-ANALYSIS.md")
         lower = content.lower()
+        games = json.loads(_read_text("games.json"))
+        live_count = len([g for g in games if g.get("status") != "coming_soon"])
 
         self.assertNotIn("september 22, 2026", lower, "GEO-ANALYSIS.md still has stale September 22, 2026 date")
         self.assertNotIn("79/100", content, "GEO-ANALYSIS.md still has stale 79/100 score")
         self.assertNotIn("all 6 games", lower, "GEO-ANALYSIS.md still references outdated 6-game inventory")
         self.assertNotIn("all 6 core puzzle games", lower, "GEO-ANALYSIS.md still references outdated 6-game inventory")
+        if live_count != 10:
+            self.assertNotIn("10-mode", lower, "GEO-ANALYSIS.md still has stale 10-mode claim")
+            self.assertNotIn("10 live daily game modes", lower, "GEO-ANALYSIS.md still has stale 10 live modes claim")
 
-        self.assertIn("10", content)
+        self.assertIn(f"{live_count}-mode", lower)
+        self.assertIn(f"{live_count} live daily game modes", lower)
+        self.assertIn("Once Inicial", content)
+        self.assertIn("Compañeros", content)
         self.assertIn("/es/", content)
         self.assertIn("/leagues/serie-a/", content)
         self.assertIn("/es/ligas/serie-a/", content)

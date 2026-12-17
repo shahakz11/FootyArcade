@@ -27,16 +27,28 @@ SOCIAL_SAME_AS = [
     "https://github.com/shahakz11/FootyArcade",
 ]
 ORG_ID = f"{SITE_URL}/#organization"
-ORG_DESCRIPTION = (
-    "Independent free daily football trivia arcade with 10 browser game modes "
-    "in English and Spanish, grounded in verified Transfermarkt records updated to June 2026."
-)
 ORG_CONTACT_POINT = {
     "@type": "ContactPoint",
     "contactType": "customer support",
     "url": f"{SITE_URL}/contact.html",
     "availableLanguage": ["English", "Spanish"],
 }
+
+
+def build_org_description(games, lang="en"):
+    live_games = get_live_games(games)
+    mode_count = len(live_games)
+    if lang == "es":
+        freshness_es = live_games[0].get("freshnessDate_es", "junio de 2026") if live_games else "junio de 2026"
+        return (
+            f"Arcade diario gratuito e independiente de trivia de fútbol con {mode_count} modos de juego "
+            f"en navegador en español e inglés, basado en registros verificados de Transfermarkt actualizados a {freshness_es}."
+        )
+    freshness_en = live_games[0].get("freshnessDate", "June 2026") if live_games else "June 2026"
+    return (
+        f"Independent free daily football trivia arcade with {mode_count} browser game modes "
+        f"in English and Spanish, grounded in verified Transfermarkt records updated to {freshness_en}."
+    )
 
 EN_VAR_TEXT = (
     "Players can submit any disputed answer to the automated VAR engine "
@@ -55,12 +67,77 @@ ES_REPORT_ISSUE_TEXT = (
     "Reportar Problema en el juego o /es/report-bug para avisar errores."
 )
 
-HOMEPAGE_FAQS = {
-    "en": [
+def build_homepage_faqs(games, lang="en"):
+    live_games = get_live_games(games)
+    mode_count = len(live_games)
+    by_id = {g["id"]: g for g in live_games}
+    linem_en = by_id.get("linem_up", {}).get("name", "Lin'em Up")
+    linem_es = by_id.get("linem_up", {}).get("name_es", "Once Inicial")
+    freshness_en = live_games[0].get("freshnessDate", "June 2026") if live_games else "June 2026"
+    freshness_es = live_games[0].get("freshnessDate_es", "junio de 2026") if live_games else "junio de 2026"
+
+    if lang == "es":
+        return [
+            {
+                "question": "¿Qué es Playmaker?",
+                "answer": (
+                    f"Playmaker es un arcade diario y gratuito de trivia de fútbol con {mode_count} modos de "
+                    "juego diarios. Cada día, nuevos retos ponen a prueba tu conocimiento sobre "
+                    "fichajes récord, trayectorias, compañeros, alineaciones y máximos goleadores."
+                ),
+            },
+            {
+                "question": "¿Cómo se juega a Playmaker?",
+                "answer": (
+                    f"Elige cualquiera de los {mode_count} retos diarios, escribe nombres de futbolistas o "
+                    "clubes en el buscador con autocompletado y resuelve el desafío antes de "
+                    "quedarte sin vidas. Guarda tu racha y comparte tus resultados con amigos."
+                ),
+            },
+            {
+                "question": "¿Qué es Cadena de Jugadores?",
+                "answer": (
+                    "Cadena de Jugadores es un puzzle diario de trayectoria donde deduces al "
+                    "Jugador Misterioso del Día nombrando futbolistas que conecten paso a paso una "
+                    "cadena creciente de clubes, o puedes ganar de forma directa si lo identificas."
+                ),
+            },
+            {
+                "question": "¿Es Playmaker gratis?",
+                "answer": (
+                    "Sí, Playmaker es 100% gratuito y no requiere registro ni descargas. "
+                    "Todo tu progreso, puntuaciones y rachas se guardan localmente en tu navegador."
+                ),
+            },
+            {
+                "question": "¿Cuándo salen nuevos retos?",
+                "answer": (
+                    f"Cada día a las 00:00 UTC los {mode_count} modos de juego se actualizan con un "
+                    "nuevo puzzle diario. También puedes jugar los últimos 7 días en el archivo."
+                ),
+            },
+            {
+                "question": "¿De dónde provienen los datos de Playmaker?",
+                "answer": (
+                    "Playmaker utiliza datos verificados de fichajes, apariciones y goles de "
+                    "Transfermarkt (además de registros oficiales de la UEFA, la FIFA y ligas "
+                    f"domésticas para {linem_es}), actualizados a {freshness_es}."
+                ),
+            },
+            {
+                "question": "¿Cuál es el Wordle del fútbol?",
+                "answer": (
+                    "Playmaker ofrece desafíos diarios de fútbol al estilo Wordle con cuadrículas "
+                    f"de emojis compartibles, seguimiento de rachas, revisión VAR y {mode_count} modos diarios."
+                ),
+            },
+        ]
+
+    return [
         {
             "question": "What is Playmaker?",
             "answer": (
-                "Playmaker is a free daily football and soccer trivia arcade featuring 10 daily game modes. "
+                f"Playmaker is a free daily football and soccer trivia arcade featuring {mode_count} daily game modes. "
                 "Every day, fresh puzzles test your knowledge of record transfers, career paths, "
                 "teammate chains, starting lineups, and single-season top scorers from Europe's top leagues and UEFA competitions."
             ),
@@ -68,7 +145,7 @@ HOMEPAGE_FAQS = {
         {
             "question": "How do you play Playmaker?",
             "answer": (
-                "Choose any of the 10 daily challenges, type player or club names into the "
+                f"Choose any of the {mode_count} daily challenges, type player or club names into the "
                 "autocomplete search box, and solve the board before your lives run out. "
                 "Track your streak locally and share Wordle-style results with friends."
             ),
@@ -91,7 +168,7 @@ HOMEPAGE_FAQS = {
         {
             "question": "How often are new puzzles added?",
             "answer": (
-                "Every day at 00:00 UTC, all 10 game modes receive a fresh daily puzzle. "
+                f"Every day at 00:00 UTC, all {mode_count} game modes receive a fresh daily puzzle. "
                 "You can also replay the last 7 days of past puzzles via the back-in-time archive."
             ),
         },
@@ -100,74 +177,18 @@ HOMEPAGE_FAQS = {
             "answer": (
                 "Playmaker uses verified senior transfer, appearance, and goalscoring data "
                 "sourced from Transfermarkt (plus official UEFA, FIFA, and domestic league "
-                "records for Lin'em Up), updated to June 2026."
+                f"records for {linem_en}), updated to {freshness_en}."
             ),
         },
         {
             "question": "What is the football version of Wordle?",
             "answer": (
                 "Playmaker is a free daily football Wordle and soccer trivia arcade with shareable emoji "
-                "grids, streak tracking, VAR appeals, and 10 daily modes spanning transfers, "
+                f"grids, streak tracking, VAR appeals, and {mode_count} daily modes spanning transfers, "
                 "career paths, teammate links, lineups, and goalscorer trivia."
             ),
         },
-    ],
-    "es": [
-        {
-            "question": "¿Qué es Playmaker?",
-            "answer": (
-                "Playmaker es un arcade diario y gratuito de trivia de fútbol con 10 modos de "
-                "juego diarios. Cada día, nuevos retos ponen a prueba tu conocimiento sobre "
-                "fichajes récord, trayectorias, compañeros, alineaciones y máximos goleadores."
-            ),
-        },
-        {
-            "question": "¿Cómo se juega a Playmaker?",
-            "answer": (
-                "Elige cualquiera de los 10 retos diarios, escribe nombres de futbolistas o "
-                "clubes en el buscador con autocompletado y resuelve el desafío antes de "
-                "quedarte sin vidas. Guarda tu racha y comparte tus resultados con amigos."
-            ),
-        },
-        {
-            "question": "¿Qué es Cadena de Jugadores?",
-            "answer": (
-                "Cadena de Jugadores es un puzzle diario de trayectoria donde deduces al "
-                "Jugador Misterioso del Día nombrando futbolistas que conecten paso a paso una "
-                "cadena creciente de clubes, o puedes ganar de forma directa si lo identificas."
-            ),
-        },
-        {
-            "question": "¿Es Playmaker gratis?",
-            "answer": (
-                "Sí, Playmaker es 100% gratuito y no requiere registro ni descargas. "
-                "Todo tu progreso, puntuaciones y rachas se guardan localmente en tu navegador."
-            ),
-        },
-        {
-            "question": "¿Cuándo salen nuevos retos?",
-            "answer": (
-                "Cada día a las 00:00 UTC todos los 10 modos de juego se actualizan con un "
-                "nuevo puzzle diario. También puedes jugar los últimos 7 días en el archivo."
-            ),
-        },
-        {
-            "question": "¿De dónde provienen los datos de Playmaker?",
-            "answer": (
-                "Playmaker utiliza datos verificados de fichajes, apariciones y goles de "
-                "Transfermarkt (además de registros oficiales de la UEFA, la FIFA y ligas "
-                "domésticas para Once Inicial), actualizados a junio de 2026."
-            ),
-        },
-        {
-            "question": "¿Cuál es el Wordle del fútbol?",
-            "answer": (
-                "Playmaker ofrece desafíos diarios de fútbol al estilo Wordle con cuadrículas "
-                "de emojis compartibles, seguimiento de rachas, revisión VAR y 10 modos diarios."
-            ),
-        },
-    ],
-}
+    ]
 
 
 def load_games_registry(games_json_path):
@@ -236,7 +257,7 @@ def render_llms_txt(games):
         f"- **Ligue 1 Trivia Hub (EN / ES):** {SITE_URL}/leagues/ligue-1/ | {SITE_URL}/es/ligas/ligue-1/",
         f"- **World Cup Trivia Hub (EN / ES):** {SITE_URL}/leagues/world-cup/ | {SITE_URL}/es/ligas/mundial/",
         f"- **Football Wordle & Soccer Trivia Guide (EN / ES):** {SITE_URL}/guides/football-wordle-games/ | {SITE_URL}/es/guias/juegos-wordle-futbol/",
-        f"- **How to Play All 10 Modes Guide (EN / ES):** {SITE_URL}/guides/how-to-play/ | {SITE_URL}/es/guias/como-jugar/",
+        f"- **How to Play All {len(live_games)} Modes Guide (EN / ES):** {SITE_URL}/guides/how-to-play/ | {SITE_URL}/es/guias/como-jugar/",
         f"- **Football Trivia Questions & Answers Bank (EN / ES):** {SITE_URL}/trivia/ | {SITE_URL}/es/trivia/",
         f"- **Yesterday's Playmaker Answers & 7-Day Archive Hub (EN / ES):** {SITE_URL}/answers/ | {SITE_URL}/es/respuestas/",
         "",
@@ -619,7 +640,7 @@ def build_homepage_jsonld(games, lang="en"):
             "url": f"{SITE_URL}/es/games/{gid}.html" if is_es else f"{SITE_URL}/games/{gid}.html",
         })
 
-    faqs_src = HOMEPAGE_FAQS["es" if is_es else "en"]
+    faqs_src = build_homepage_faqs(games, lang="es" if is_es else "en")
 
     return {
         "@context": "https://schema.org",
@@ -629,7 +650,7 @@ def build_homepage_jsonld(games, lang="en"):
                 "@id": ORG_ID,
                 "name": "Playmaker",
                 "url": f"{SITE_URL}/",
-                "description": ORG_DESCRIPTION,
+                "description": build_org_description(games, lang="es" if is_es else "en"),
                 "logo": {
                     "@type": "ImageObject",
                     "url": LOGO_URL,
@@ -777,10 +798,10 @@ def render_homepage_overview_table(games, lang="en", indent="        "):
     return _indent_block(raw, indent)
 
 
-def render_homepage_faqs(lang="en", indent="        "):
+def render_homepage_faqs(games, lang="en", indent="        "):
     is_es = lang == "es"
     heading = "PREGUNTAS FRECUENTES" if is_es else "FREQUENTLY ASKED QUESTIONS"
-    faqs_src = HOMEPAGE_FAQS["es" if is_es else "en"]
+    faqs_src = build_homepage_faqs(games, lang="es" if is_es else "en")
 
     items = []
     for faq in faqs_src:
@@ -905,7 +926,7 @@ def sync_homepage(games, file_path, lang="en"):
         (
             "<!-- GEO:HOME_FAQ_START -->",
             "<!-- GEO:HOME_FAQ_END -->",
-            render_homepage_faqs(lang=lang, indent="        "),
+            render_homepage_faqs(games, lang=lang, indent="        "),
         ),
         (
             "<!-- GEO:HOME_FOOTER_LINKS_START -->",
@@ -1048,10 +1069,52 @@ def inject_game_static_links(html_content, games, current_game_id, lang="en"):
     return updated
 
 
+def _sync_org_description_in_jsonld(content, games, lang="en"):
+    """Updates Organization.description inside JSON-LD script blocks to match games.json."""
+    target_desc = build_org_description(games, lang=lang)
+
+    def _replace_ld(match):
+        prefix, raw_json, suffix = match.group(1), match.group(2), match.group(3)
+        try:
+            data = json.loads(raw_json)
+        except json.JSONDecodeError:
+            return match.group(0)
+
+        changed = False
+        nodes = data.get("@graph", [data]) if isinstance(data, dict) else []
+        for node in nodes:
+            if isinstance(node, dict) and node.get("@type") == "Organization":
+                if node.get("description") != target_desc:
+                    node["description"] = target_desc
+                    changed = True
+
+        if not changed:
+            return match.group(0)
+
+        # Preserve leading indentation of the JSON block
+        lines = raw_json.splitlines()
+        indent = "    "
+        for line in lines:
+            if line.strip():
+                indent = line[: len(line) - len(line.lstrip())]
+                break
+        serialized = _indent_block(json.dumps(data, indent=2, ensure_ascii=False), indent)
+        return f"{prefix}\n{serialized}\n{indent}{suffix}"
+
+    return re.sub(
+        r'(<script\s+type="application/ld\+json">)([\s\S]*?)(</script>)',
+        _replace_ld,
+        content,
+        flags=re.IGNORECASE,
+    )
+
+
 def sync_legal_footer(games, file_path, lang="en"):
-    """Updates the marked footer mode, hub, and guide links block in an EN or ES trust page."""
+    """Updates the marked footer mode/hub/guide links and Organization.description JSON-LD in an EN or ES trust page."""
     with open(file_path, "r", encoding="utf-8") as f:
         content = f.read()
+
+    content = _sync_org_description_in_jsonld(content, games, lang=lang)
 
     footer_html = render_homepage_footer_links(games, lang=lang, indent="        ")
     content, matched = _replace_between_markers(

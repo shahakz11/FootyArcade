@@ -53,7 +53,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com"/>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap" rel="stylesheet"/>
-    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,diversity_3,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
     <link rel="stylesheet" href="../../games/tailwind.min.css?v=15"/>
     <link rel="stylesheet" href="../../games/footy-ui.css?v=15"/>
     <style>
@@ -86,7 +86,7 @@
         {
           "@type": "ItemList",
           "name": "Serie A Trivia Challenges",
-          "numberOfItems": 4,
+          "numberOfItems": 5,
           "itemListElement": [
             {
               "@type": "ListItem",
@@ -111,6 +111,12 @@
               "position": 4,
               "name": "TRANSFER DESTINATION",
               "url": "https://playmaker.best/games/transfer_destination.html"
+            },
+            {
+              "@type": "ListItem",
+              "position": 5,
+              "name": "TEAMMATES",
+              "url": "https://playmaker.best/games/teammates.html"
             }
           ]
         },
@@ -163,7 +169,7 @@
               "name": "Is Playmaker's Serie A trivia free to play without an account?",
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": "Yes. All 10 daily Playmaker modes are 100% free with zero sign-up required and local streak tracking in your browser."
+                "text": "Yes. All 11 daily Playmaker modes are 100% free with zero sign-up required and local streak tracking in your browser."
               }
             },
             {
@@ -225,7 +231,7 @@
         <section class="space-y-6">
             <div class="flex items-center justify-between border-b border-white/10 pb-3">
                 <h2 class="font-title text-xs sm:text-sm font-bold uppercase tracking-widest text-on-surface-variant">PLAY TODAY'S SERIE A CHALLENGES</h2>
-                <span class="font-mono text-[11px] uppercase tracking-wider text-accent/90 hidden sm:inline-block">4 INSTANT-PLAY MODES</span>
+                <span class="font-mono text-[11px] uppercase tracking-wider text-accent/90 hidden sm:inline-block">5 INSTANT-PLAY MODES</span>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <a href="/games/top_scorers.html" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-2xl p-6 transition-all duration-200">
@@ -288,6 +294,22 @@
                         <p class="font-body text-sm text-on-surface-variant mb-6 leading-relaxed">Trace Serie A star career paths club-by-club in reverse chronological order.</p>
                     </div>
                     <div class="pt-4 border-t border-white/10 flex items-center justify-between font-mono text-xs tracking-wider uppercase" style="color:#39ff14">
+                        <span>PLAY CHALLENGE</span>
+                        <span class="material-symbols-outlined text-[18px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
+                    </div>
+                </a>
+                <a href="/games/teammates.html" class="group flex flex-col justify-between bg-surface-container-low/80 backdrop-blur-md border border-white/10 hover:border-white/25 rounded-2xl p-6 transition-all duration-200">
+                    <div>
+                        <div class="flex items-start justify-between mb-5">
+                            <div class="w-10 h-10 rounded-lg flex items-center justify-center border" style="background:#06b6d418;border-color:#06b6d440;color:#06b6d4">
+                                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">diversity_3</span>
+                            </div>
+                            <span class="px-2.5 py-0.5 rounded-full border font-mono text-[11px] uppercase tracking-wider" style="background:#06b6d418;border-color:#06b6d455;color:#06b6d4">10 ROUNDS</span>
+                        </div>
+                        <h3 class="font-headline text-2xl italic uppercase tracking-wide mb-2" style="color:#06b6d4">TEAMMATES</h3>
+                        <p class="font-body text-sm text-on-surface-variant mb-6 leading-relaxed">Identify 10 career teammates of Serie A stars from their portraits and shared clubs, easiest to hardest.</p>
+                    </div>
+                    <div class="pt-4 border-t border-white/10 flex items-center justify-between font-mono text-xs tracking-wider uppercase" style="color:#06b6d4">
                         <span>PLAY CHALLENGE</span>
                         <span class="material-symbols-outlined text-[18px] group-hover:translate-x-1 transition-transform duration-200" aria-hidden="true">arrow_forward</span>
                     </div>
@@ -580,7 +602,7 @@
                 <details class="glass-card rounded-xl p-4 group">
                     <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">Is Playmaker's Serie A trivia free to play without an account?</summary>
                     <div class="mt-3 text-on-surface-variant text-sm leading-relaxed">
-                        <p>Yes. All 10 daily Playmaker modes are 100% free with zero sign-up required and local streak tracking in your browser.</p>
+                        <p>Yes. All 11 daily Playmaker modes are 100% free with zero sign-up required and local streak tracking in your browser.</p>
                     </div>
                 </details>
                 <details class="glass-card rounded-xl p-4 group">
@@ -595,7 +617,7 @@
         <section class="space-y-4">
             <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">EXPLORE MORE LEAGUES &amp; GUIDES</h2>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                <a href="/leagues/premier-league/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Premier League</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/leagues/la-liga/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">La Liga</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/leagues/champions-league/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Champions League</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/leagues/bundesliga/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Bundesliga</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/leagues/ligue-1/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Ligue 1</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/leagues/world-cup/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">World Cup</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/guides/football-wordle-games/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-[#00f0ff]/40 transition-colors"><span class="font-headline text-lg italic uppercase text-[#00f0ff]">Football Wordle Guide</span><span class="material-symbols-outlined text-[#00f0ff] text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/guides/how-to-play/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-[#f59e0b]/40 transition-colors"><span class="font-headline text-lg italic uppercase text-[#f59e0b]">How to Play All 10 Modes</span><span class="material-symbols-outlined text-[#f59e0b] text-[18px]" aria-hidden="true">arrow_forward</span></a>
+                <a href="/leagues/premier-league/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Premier League</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/leagues/la-liga/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">La Liga</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/leagues/champions-league/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Champions League</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/leagues/bundesliga/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Bundesliga</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/leagues/ligue-1/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">Ligue 1</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/leagues/world-cup/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-accent/40 transition-colors"><span class="font-headline text-lg italic uppercase text-on-background">World Cup</span><span class="material-symbols-outlined text-accent text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/guides/football-wordle-games/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-[#00f0ff]/40 transition-colors"><span class="font-headline text-lg italic uppercase text-[#00f0ff]">Football Wordle Guide</span><span class="material-symbols-outlined text-[#00f0ff] text-[18px]" aria-hidden="true">arrow_forward</span></a><a href="/guides/how-to-play/" class="glass-card rounded-xl px-4 py-3 flex items-center justify-between border border-white/10 hover:border-[#f59e0b]/40 transition-colors"><span class="font-headline text-lg italic uppercase text-[#f59e0b]">How to Play All 11 Modes</span><span class="material-symbols-outlined text-[#f59e0b] text-[18px]" aria-hidden="true">arrow_forward</span></a>
             </div>
         </section>
     </main>

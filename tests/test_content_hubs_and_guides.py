@@ -108,9 +108,9 @@ class TestContentHubsAndGuides(unittest.TestCase):
                     for marker in (_nat_rows_fmt, "50", _pfc_rows_str, "Neymar", "Kylian Mbappé", "Jude Bellingham", "Florian Wirtz", "Enzo Fernández", "Darwin Núñez", "Kepa Arrizabalaga", "Mateo Retegui"):
                         self.assertIn(marker, html, f"{rel_path} missing verified World Cup dataset marker {marker}")
                     game_prefix = "/es/games/" if lang == "es" else "/games/"
-                    for mode in ("top_transfers.html", "passport_fc.html", "transfer_destination.html", "this_and_that.html"):
+                    for mode in ("top_transfers.html", "passport_fc.html", "transfer_destination.html", "this_and_that.html", "teammates.html"):
                         self.assertIn(f"{game_prefix}{mode}", html, f"{rel_path} missing link to {game_prefix}{mode}")
-                    self.assertNotIn("PARTIDOS HISTÓRICOS EN LIN'EM UP", html)
+                    self.assertNotIn("PARTIDOS HISTÓRICOS EN ONCE INICIAL", html)
                     self.assertNotIn("MATCHES IN LIN'EM UP", html)
                 else:
                     # Verified Transfermarkt 2012/13 and 2024/25 seasons present
@@ -122,8 +122,15 @@ class TestContentHubsAndGuides(unittest.TestCase):
                     if expected_count > 0:
                         self.assertIn(str(expected_count), html, f"{rel_path} missing verified Lin'em Up count {expected_count}")
                     else:
-                        self.assertNotIn("PARTIDOS HISTÓRICOS EN LIN'EM UP", html, f"{rel_path} should omit empty Lin'em Up section")
+                        self.assertNotIn("PARTIDOS HISTÓRICOS EN ONCE INICIAL", html, f"{rel_path} should omit empty Once Inicial section")
                         self.assertNotIn("MATCHES IN LIN'EM UP", html, f"{rel_path} should omit empty Lin'em Up section")
+
+                # Teammates / Compañeros card, diversity_3 Material Symbol, and Spanish entity purity
+                game_prefix = "/es/games/" if lang == "es" else "/games/"
+                self.assertIn(f"{game_prefix}teammates.html", html, f"{rel_path} missing Teammates/Compañeros card link")
+                self.assertIn("diversity_3", html, f"{rel_path} missing diversity_3 Material Symbol")
+                if lang == "es":
+                    self.assertNotIn("Lin'em Up", html, f"{rel_path} must use Once Inicial instead of Lin'em Up")
 
                 # JSON-LD schemas
                 blocks = extract_json_ld_blocks(html)
@@ -132,6 +139,21 @@ class TestContentHubsAndGuides(unittest.TestCase):
                     {"CollectionPage", "ItemList", "BreadcrumbList", "FAQPage"}.issubset(types),
                     f"{rel_path} missing required schema types; found {types}",
                 )
+
+                # ItemList includes teammates.html and matches the instant-play mode pill count
+                item_list = next(b for b in blocks if b.get("@type") == "ItemList")
+                item_urls = [el.get("url", "") for el in item_list.get("itemListElement", [])]
+                self.assertIn(
+                    f"{SITE_ORIGIN}{game_prefix}teammates.html",
+                    item_urls,
+                    f"{rel_path} ItemList JSON-LD missing teammates.html",
+                )
+                expected_pill = (
+                    f"{len(item_urls)} MODOS INSTANTÁNEOS"
+                    if lang == "es"
+                    else f"{len(item_urls)} INSTANT-PLAY MODES"
+                )
+                self.assertIn(expected_pill, html, f"{rel_path} missing dynamic pill '{expected_pill}'")
 
                 # FAQ parity
                 faq_block = next(b for b in blocks if b.get("@type") == "FAQPage")
