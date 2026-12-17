@@ -233,6 +233,7 @@ def build_game_jsonld_from_registry(game_id, lang, seo_metadata=None):
     game_url = entry["og_url"]
     home_url = ld["breadcrumb_home_url"]
     logo_url = "https://playmaker.best/assets/logo.png"
+    social_share_url = "https://playmaker.best/assets/social_share.png"
 
     return {
         "@context": "https://schema.org",
@@ -243,10 +244,12 @@ def build_game_jsonld_from_registry(game_id, lang, seo_metadata=None):
                 "description": ld["video_game_description"],
                 "inLanguage": lang,
                 "url": game_url,
-                "image": logo_url,
+                "image": social_share_url,
                 "genre": ld["genre"],
                 "gamePlatform": "Web",
-                "applicationCategory": "Game",
+                "operatingSystem": "Web",
+                "playMode": "SinglePlayer",
+                "applicationCategory": "GameApplication",
                 "isAccessibleForFree": True,
                 "author": {
                     "@type": "Organization",
@@ -2198,7 +2201,23 @@ def sync_service_worker_and_homepages(root_dir=ROOT_DIR, version=ASSET_VERSION):
             with open(sw_path, "w", encoding="utf-8") as f:
                 f.write(sw_updated)
 
-    for rel_page in ("index.html", os.path.join("es", "index.html")):
+    static_public_pages = (
+        "index.html",
+        os.path.join("es", "index.html"),
+        "about.html",
+        os.path.join("es", "about.html"),
+        "contact.html",
+        os.path.join("es", "contact.html"),
+        "report-bug.html",
+        os.path.join("es", "report-bug.html"),
+        "privacy.html",
+        os.path.join("es", "privacy.html"),
+        "terms.html",
+        os.path.join("es", "terms.html"),
+        "marketing.html",
+        "404.html",
+    )
+    for rel_page in static_public_pages:
         page_path = os.path.join(root_dir, rel_page)
         if os.path.exists(page_path):
             with open(page_path, "r", encoding="utf-8") as f:
@@ -2906,7 +2925,7 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
     - Includes xmlns:xhtml="http://www.w3.org/1999/xhtml" with bidirectional en, es, and x-default alternates
       on both hubs and all live English and Spanish game URLs.
     - Uses current UTC date (YYYY-MM-DD) for daily hub and game URLs, and stable file modification dates
-      for utility pages (marketing.html, privacy.html, terms.html).
+      for utility pages (about.html, contact.html, report-bug.html, privacy.html, terms.html).
     - Excludes back-in-time archive variants (*_d1.html ... *_d7.html).
     """
     site_url = "https://playmaker.best"
@@ -2990,7 +3009,7 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
         sections.append(_url_block(es_url, daily_lastmod, changefreq, priority, alts))
 
     sections.append("")
-    sections.append("  <!-- Legal / Trust / Marketing -->")
+    sections.append("  <!-- Legal / Trust -->")
     trust_pairs = [
         ("about.html", "es/about.html", "0.8"),
         ("contact.html", "es/contact.html", "0.8"),
@@ -3002,10 +3021,6 @@ def generate_sitemap_xml(games, root_dir=ROOT_DIR, build_date=None):
         alts = [("en", en_url), ("es", es_url), ("x-default", en_url)]
         sections.append(_url_block(en_url, _get_stable_file_lastmod(en_file, root_dir=root_dir), "monthly", priority, alts))
         sections.append(_url_block(es_url, _get_stable_file_lastmod(es_file, root_dir=root_dir), "monthly", priority, alts))
-
-    sections.append(
-        _url_block(f"{site_url}/marketing.html", _get_stable_file_lastmod("marketing.html", root_dir=root_dir), "monthly", "0.6")
-    )
 
     legal_pairs = [
         ("privacy.html", "es/privacy.html", "0.6"),

@@ -261,6 +261,31 @@ class TestGeoParity(unittest.TestCase):
                 )
                 self.assertEqual(vg.get("inLanguage"), lang, f"{rel} VideoGame.inLanguage mismatch")
                 self.assertEqual(vg.get("url"), expected_url, f"{rel} VideoGame.url mismatch")
+                self.assertEqual(
+                    vg.get("applicationCategory"),
+                    "GameApplication",
+                    f"{rel} VideoGame.applicationCategory must be GameApplication",
+                )
+                self.assertEqual(
+                    vg.get("operatingSystem"),
+                    "Web",
+                    f"{rel} VideoGame.operatingSystem must be Web",
+                )
+                self.assertEqual(
+                    vg.get("playMode"),
+                    "SinglePlayer",
+                    f"{rel} VideoGame.playMode must be SinglePlayer",
+                )
+                self.assertEqual(
+                    vg.get("image"),
+                    f"{SITE_URL}/assets/social_share.png",
+                    f"{rel} VideoGame.image must use social_share.png",
+                )
+                self.assertEqual(
+                    vg.get("author", {}).get("logo"),
+                    f"{SITE_URL}/assets/logo.png",
+                    f"{rel} VideoGame.author.logo must remain assets/logo.png",
+                )
 
                 howto = next(n for n in graph if n.get("@type") == "HowTo")
                 self.assertGreaterEqual(len(howto.get("step", [])), 3, f"{rel} HowTo needs >= 3 steps")
