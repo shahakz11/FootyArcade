@@ -256,4 +256,387 @@ console.log("▶ Running Traffic Source Tracking & Analytics Tests...");
     console.log("  ✓ GAS buildEventsRow correctly maps traffic source to URL Source / Traffic Source column");
 }
 
-console.log("\n🎉 ALL TRAFFIC SOURCE & EVENTS SHEET TESTS PASSED!\n");
+// Helper for richer DOM + consent + analytics capture
+function createAnalyticsTestEnv(opts = {}) {
+    const url = opts.url || 'https://playmaker.best/games/linem_up.html';
+    const parsedUrl = new URL(url);
+    const localStorageStore = Object.assign({}, opts.localStorage || {});
+    if (opts.consent) {
+        localStorageStore.playmaker_cookie_consent = opts.consent;
+    }
+    const sessionStorageStore = {};
+    const fetchCalls = [];
+    const gtagCalls = [];
+    const elementsById = new Map();
+
+    function makeEl(id = '', tagName = 'div') {
+        const attrs = {};
+        const classes = new Set();
+        const listeners = {};
+        const children = [];
+        const el = {
+            id,
+            tagName: String(tagName || 'div').toUpperCase(),
+            nodeType: 1,
+            style: { setProperty: () => {} },
+            className: '',
+            innerHTML: '',
+            textContent: '',
+            href: '',
+            children,
+            firstElementChild: null,
+            parentElement: null,
+            parentNode: null,
+            classList: {
+                add: (...cls) => cls.forEach(c => classes.add(c)),
+                remove: (...cls) => cls.forEach(c => classes.delete(c)),
+                contains: (c) => classes.has(c)
+            },
+            setAttribute: (k, v) => { attrs[k] = String(v); },
+            getAttribute: (k) => (k in attrs ? attrs[k] : null),
+            hasAttribute: (k) => k in attrs,
+            removeAttribute: (k) => { delete attrs[k]; },
+            appendChild: (child) => {
+                child.parentElement = el;
+                child.parentNode = el;
+                children.push(child);
+                if (!el.firstElementChild) el.firstElementChild = child;
+                return child;
+            },
+            insertBefore: (newNode, refNode) => {
+                newNode.parentElement = el;
+                newNode.parentNode = el;
+                children.push(newNode);
+                return newNode;
+            },
+            addEventListener: (ev, fn) => {
+                if (!listeners[ev]) listeners[ev] = [];
+                listeners[ev].push(fn);
+            },
+            removeEventListener: () => {},
+            dispatchEvent: (ev, eventObj = {}) => {
+                const payload = Object.assign({ type: ev, target: el, preventDefault: () => {} }, eventObj);
+                (listeners[ev] || []).forEach(fn => fn(payload));
+            },
+            closest: (selector) => {
+                let cur = el;
+                while (cur) {
+                    if (selector === 'a[data-game-id]' && cur.tagName === 'A' && cur.getAttribute('data-game-id')) {
+                        return cur;
+                    }
+                    cur = cur.parentElement;
+                }
+                return null;
+            },
+            querySelector: () => null,
+            querySelectorAll: () => [],
+            focus: () => {},
+            remove: () => {}
+        };
+        if (id) elementsById.set(id, el);
+        return el;
+    }
+
+    const body = makeEl('body', 'body');
+    const mockDoc = {
+        nodeType: 9,
+        referrer: '',
+        documentElement: { lang: opts.lang || 'en', style: { setProperty: () => {} } },
+        body,
+        readyState: 'loading',
+        getElementById: (id) => elementsById.get(id) || null,
+        querySelector: (sel) => (sel && sel.startsWith('#') ? (elementsById.get(sel.slice(1)) || null) : null),
+        querySelectorAll: () => [],
+        createElement: (tag) => makeEl('', tag),
+        addEventListener: () => {},
+        removeEventListener: () => {}
+    };
+
+    const mockWin = {
+        location: {
+            href: url,
+            origin: parsedUrl.origin,
+            hostname: parsedUrl.hostname,
+            pathname: parsedUrl.pathname,
+            search: parsedUrl.search,
+            hash: ''
+        },
+        document: mockDoc,
+        localStorage: {
+            get length() { return Object.keys(localStorageStore).length; },
+            key: (i) => Object.keys(localStorageStore)[i] || null,
+            getItem: (k) => (k in localStorageStore ? localStorageStore[k] : null),
+            setItem: (k, v) => { localStorageStore[k] = String(v); },
+            removeItem: (k) => { delete localStorageStore[k]; }
+        },
+        sessionStorage: {
+            getItem: (k) => (k in sessionStorageStore ? sessionStorageStore[k] : null),
+            setItem: (k, v) => { sessionStorageStore[k] = String(v); },
+            removeItem: (k) => { delete sessionStorageStore[k]; }
+        },
+        gtag: (...args) => { gtagCalls.push(args); },
+        fetch: (u, init) => {
+            let bodyObj = null;
+            if (init && typeof init.body === 'string') {
+                try { bodyObj = JSON.parse(init.body); } catch (_) {}
+            }
+            fetchCalls.push({ url: u, init, body: bodyObj });
+            if (typeof u === 'string' && u.includes('games.json')) {
+                return Promise.resolve({ ok: false, status: 404, json: () => Promise.resolve([]) });
+            }
+            return Promise.resolve({ ok: true, json: () => Promise.resolve({}) });
+        },
+        navigator: {
+            clipboard: { writeText: () => Promise.resolve() },
+            userAgent: 'Mozilla/5.0'
+        },
+        addEventListener: () => {},
+        removeEventListener: () => {},
+        setTimeout: () => 1,
+        clearTimeout: () => {},
+        URL,
+        URLSearchParams,
+        console,
+        Date,
+        Math,
+        JSON,
+        Promise,
+        crypto: { randomUUID: () => '11111111-2222-3333-4444-555555555555' }
+    };
+
+    mockDoc.defaultView = mockWin;
+    mockWin.window = mockWin;
+    mockWin.global = mockWin;
+
+    const uiCode = fs.readFileSync(path.join(__dirname, '../games/footy-ui.js'), 'utf8');
+    const context = vm.createContext(mockWin);
+    vm.runInContext(uiCode, context);
+
+    if (opts.loadLobby) {
+        const lobbyCode = fs.readFileSync(path.join(__dirname, '../games/footy-lobby.js'), 'utf8');
+        vm.runInContext(lobbyCode, context);
+    }
+
+    return {
+        mockWin,
+        mockDoc,
+        makeEl,
+        fetchCalls,
+        gtagCalls,
+        FootyUI: mockWin.FootyUI,
+        FootyLobby: mockWin.FootyLobby
+    };
+}
+
+// Test 12: buildShareUrl emits utm_source, utm_medium=social_share, utm_campaign=<gameId> and strips prior UTMs without PII
+{
+    const env = createAnalyticsTestEnv({ url: 'https://playmaker.best/games/linem_up.html' });
+    const shared = env.FootyUI.buildShareUrl(
+        'https://playmaker.best/games/linem_up.html?utm_source=tiktok&utm_medium=video&utm_campaign=old_campaign&ref=xyz',
+        'whatsapp',
+        'linem_up'
+    );
+    const parsed = new URL(shared);
+    assert.strictEqual(parsed.searchParams.get('utm_source'), 'whatsapp');
+    assert.strictEqual(parsed.searchParams.get('utm_medium'), 'social_share');
+    assert.strictEqual(parsed.searchParams.get('utm_campaign'), 'linem_up');
+    assert.strictEqual(parsed.searchParams.get('ref'), null, 'Prior ref param must be stripped');
+    assert.deepStrictEqual(
+        Array.from(parsed.searchParams.keys()).sort(),
+        ['utm_campaign', 'utm_medium', 'utm_source'],
+        'Share URL must not include personal identifiers or score params'
+    );
+
+    // Also infers gameId from archive URL when gameId arg is omitted
+    const archiveShared = env.FootyUI.buildShareUrl('https://playmaker.best/es/games/top_transfers_d3.html', 'share');
+    const parsedArchive = new URL(archiveShared);
+    assert.strictEqual(parsedArchive.searchParams.get('utm_source'), 'share');
+    assert.strictEqual(parsedArchive.searchParams.get('utm_medium'), 'social_share');
+    assert.strictEqual(parsedArchive.searchParams.get('utm_campaign'), 'top_transfers');
+    console.log("  ✓ buildShareUrl sets utm_source, utm_medium=social_share, utm_campaign=<gameId> and strips prior UTMs");
+}
+
+// Test 13: FootyModal.show includes streak and is_returning_player on game_end, and emits archive_replay_click on Back-in-Time links
+{
+    const today = new Date().toISOString().slice(0, 10);
+    // 13a. First-time player (played === 1) -> is_returning_player: false
+    const firstEnv = createAnalyticsTestEnv({
+        url: 'https://playmaker.best/games/linem_up.html',
+        consent: 'granted',
+        localStorage: {
+            footy_v2_linem_up: JSON.stringify({
+                played: 1,
+                won: 1,
+                streak: 1,
+                bestStreak: 1,
+                lastPlayedDate: today,
+                lastPuzzleNum: 19,
+                history: {}
+            })
+        }
+    });
+    const modalEl1 = firstEnv.makeEl('result-modal', 'div');
+    const modalCard1 = firstEnv.makeEl('modal-card-1', 'div');
+    modalEl1.appendChild(modalCard1);
+    const bitContainer1 = firstEnv.makeEl('back-in-time-container', 'div');
+    modalCard1.appendChild(bitContainer1);
+    const modal1 = new firstEnv.FootyUI.FootyModal({
+        modalId: 'result-modal',
+        backInTimeContainerId: 'back-in-time-container'
+    });
+    const bitLinks1 = firstEnv.FootyUI.buildBackInTimeLinks('linem_up', 3, null, 19);
+    assert.strictEqual(bitLinks1[0].gameId, 'linem_up');
+    assert.strictEqual(bitLinks1[0].daysAgo, 1);
+
+    modal1.show({
+        gameId: 'linem_up',
+        won: true,
+        outcome: 'win',
+        score: 6,
+        maxScore: 6,
+        streak: 1,
+        backInTimeLinks: bitLinks1
+    });
+
+    const gameEndWebhook1 = firstEnv.fetchCalls.find(c => c.body && c.body.eventName === 'game_end');
+    assert.ok(gameEndWebhook1, 'game_end webhook should fire when consent is granted');
+    assert.strictEqual(gameEndWebhook1.body.streak, 1, 'game_end webhook should include streak=1');
+    assert.strictEqual(gameEndWebhook1.body.is_returning_player, false, 'played=1 should set is_returning_player=false');
+
+    const gameEndGtag1 = firstEnv.gtagCalls.find(c => c[0] === 'event' && c[1] === 'game_end');
+    assert.ok(gameEndGtag1, 'game_end gtag should fire when consent is granted');
+    assert.strictEqual(gameEndGtag1[2].streak, 1);
+    assert.strictEqual(gameEndGtag1[2].is_returning_player, false);
+
+    // Click the second Back-in-Time link (2 days ago) -> archive_replay_click
+    assert.strictEqual(bitContainer1.children.length, 3, 'Should render 3 archive links');
+    bitContainer1.children[1].dispatchEvent('click');
+
+    const archiveWebhook = firstEnv.fetchCalls.find(c => c.body && c.body.eventName === 'archive_replay_click');
+    assert.ok(archiveWebhook, 'Clicking Back-in-Time link must emit archive_replay_click');
+    assert.strictEqual(archiveWebhook.body.gameId, 'linem_up');
+    assert.strictEqual(archiveWebhook.body.days_ago, 2);
+
+    const archiveGtag = firstEnv.gtagCalls.find(c => c[0] === 'event' && c[1] === 'archive_replay_click');
+    assert.ok(archiveGtag, 'archive_replay_click must bridge to gtag');
+    assert.strictEqual(archiveGtag[2].game_id, 'linem_up');
+    assert.strictEqual(archiveGtag[2].days_ago, 2);
+
+    // 13b. Returning player (played === 4) -> is_returning_player: true
+    const returningEnv = createAnalyticsTestEnv({
+        url: 'https://playmaker.best/games/linem_up.html',
+        consent: 'granted',
+        localStorage: {
+            footy_v2_linem_up: JSON.stringify({
+                played: 4,
+                won: 3,
+                streak: 3,
+                bestStreak: 3,
+                lastPlayedDate: today,
+                lastPuzzleNum: 19,
+                history: {}
+            })
+        }
+    });
+    const modalEl2 = returningEnv.makeEl('result-modal', 'div');
+    modalEl2.appendChild(returningEnv.makeEl('modal-card-2', 'div'));
+    const modal2 = new returningEnv.FootyUI.FootyModal({ modalId: 'result-modal' });
+    modal2.show({
+        gameId: 'linem_up',
+        won: true,
+        outcome: 'win',
+        score: 6,
+        maxScore: 6,
+        streak: 3
+    });
+    const gameEndWebhook2 = returningEnv.fetchCalls.find(c => c.body && c.body.eventName === 'game_end');
+    assert.strictEqual(gameEndWebhook2.body.streak, 3, 'game_end should include opts.streak=3');
+    assert.strictEqual(gameEndWebhook2.body.is_returning_player, true, 'played > 1 should set is_returning_player=true');
+
+    // 13c. Denied consent blocks both game_end and archive_replay_click
+    const deniedEnv = createAnalyticsTestEnv({
+        url: 'https://playmaker.best/games/linem_up.html',
+        consent: 'denied'
+    });
+    const deniedModalEl = deniedEnv.makeEl('result-modal', 'div');
+    const deniedCard = deniedEnv.makeEl('modal-card-denied', 'div');
+    deniedModalEl.appendChild(deniedCard);
+    const deniedBit = deniedEnv.makeEl('back-in-time-container', 'div');
+    deniedCard.appendChild(deniedBit);
+    const deniedModal = new deniedEnv.FootyUI.FootyModal({
+        modalId: 'result-modal',
+        backInTimeContainerId: 'back-in-time-container'
+    });
+    deniedModal.show({
+        gameId: 'linem_up',
+        won: true,
+        score: 6,
+        maxScore: 6,
+        streak: 2,
+        backInTimeLinks: deniedEnv.FootyUI.buildBackInTimeLinks('linem_up', 2, null, 19)
+    });
+    deniedBit.children[0].dispatchEvent('click');
+    const deniedEventWebhooks = deniedEnv.fetchCalls.filter(c => c.body && c.body.type === 'event');
+    assert.strictEqual(deniedEventWebhooks.length, 0, 'Denied consent must block game_end and archive_replay_click webhooks');
+    assert.strictEqual(deniedEnv.gtagCalls.length, 0, 'Denied consent must block game_end and archive_replay_click gtag calls');
+    console.log("  ✓ FootyModal.show tracks streak + is_returning_player on game_end and archive_replay_click on Back-in-Time links");
+}
+
+// Test 14: FootyLobby delegated click listener emits lobby_game_click with to_game, card_status, and locale (consent-gated)
+async function runLobbyTrackingTests() {
+    // 14a. Consented Spanish lobby click
+    const esLobby = createAnalyticsTestEnv({
+        url: 'https://playmaker.best/es/',
+        lang: 'es',
+        consent: 'granted',
+        loadLobby: true
+    });
+    const grid = esLobby.makeEl('games-grid', 'div');
+    await esLobby.FootyLobby.loadGames({ lang: 'es', gamesJsonUrl: '../games.json' });
+    assert.ok(grid.children.length > 0, 'Lobby should render game cards');
+
+    const linemUpCard = grid.children.find(c => c.getAttribute('data-game-id') === 'linem_up');
+    assert.ok(linemUpCard, 'Lobby must render linem_up card with data-game-id');
+    assert.strictEqual(linemUpCard.getAttribute('data-card-status'), 'unplayed');
+
+    // Simulate click bubbling from child element inside card
+    const childSpan = esLobby.makeEl('', 'span');
+    linemUpCard.appendChild(childSpan);
+    grid.dispatchEvent('click', { target: childSpan });
+
+    const lobbyWebhook = esLobby.fetchCalls.find(c => c.body && c.body.eventName === 'lobby_game_click');
+    assert.ok(lobbyWebhook, 'Clicking lobby card must emit lobby_game_click');
+    assert.strictEqual(lobbyWebhook.body.to_game, 'linem_up');
+    assert.strictEqual(lobbyWebhook.body.card_status, 'unplayed');
+    assert.strictEqual(lobbyWebhook.body.locale, 'es');
+
+    const lobbyGtag = esLobby.gtagCalls.find(c => c[0] === 'event' && c[1] === 'lobby_game_click');
+    assert.ok(lobbyGtag, 'lobby_game_click must bridge to gtag');
+    assert.strictEqual(lobbyGtag[2].to_game, 'linem_up');
+    assert.strictEqual(lobbyGtag[2].card_status, 'unplayed');
+    assert.strictEqual(lobbyGtag[2].locale, 'es');
+
+    // 14b. Denied consent blocks lobby_game_click
+    const deniedLobby = createAnalyticsTestEnv({
+        url: 'https://playmaker.best/',
+        lang: 'en',
+        consent: 'denied',
+        loadLobby: true
+    });
+    const deniedGrid = deniedLobby.makeEl('games-grid', 'div');
+    await deniedLobby.FootyLobby.loadGames({ lang: 'en', gamesJsonUrl: 'games.json' });
+    deniedLobby.fetchCalls.length = 0; // clear games.json fetch
+    const firstCard = deniedGrid.children.find(c => c.getAttribute('data-game-id'));
+    deniedGrid.dispatchEvent('click', { target: firstCard });
+    assert.strictEqual(deniedLobby.fetchCalls.length, 0, 'Denied consent must block lobby_game_click webhook');
+    assert.strictEqual(deniedLobby.gtagCalls.length, 0, 'Denied consent must block lobby_game_click gtag');
+
+    console.log("  ✓ FootyLobby delegated click listener emits consent-gated lobby_game_click (to_game, card_status, locale)");
+}
+
+runLobbyTrackingTests().then(() => {
+    console.log("\n🎉 ALL TRAFFIC SOURCE & EVENTS SHEET TESTS PASSED!\n");
+}).catch((err) => {
+    console.error(err);
+    process.exit(1);
+});

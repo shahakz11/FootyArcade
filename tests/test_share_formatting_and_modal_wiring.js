@@ -256,7 +256,8 @@ const EXPECTED_TITLES = {
         passport_fc: 'Passport FC',
         this_and_that: 'This & That',
         anyone_but: 'Anyone But',
-        linem_up: "Lin'em Up"
+        linem_up: "Lin'em Up",
+        teammates: 'Teammates'
     },
     es: {
         top_transfers: 'Top Fichajes',
@@ -268,16 +269,17 @@ const EXPECTED_TITLES = {
         passport_fc: 'Pasaporte FC',
         this_and_that: 'Esto y Aquello',
         anyone_but: 'Cualquiera Menos',
-        linem_up: "Lin'em Up"
+        linem_up: "Lin'em Up",
+        teammates: 'Compañeros'
     }
 };
 
-// Test 1: Validate buildShareText() for all 10 GAMES_REGISTRY IDs across win/partial/loss in EN and ES
+// Test 1: Validate buildShareText() for all 11 GAMES_REGISTRY IDs across win/partial/loss in EN and ES
 for (const lang of ['en', 'es']) {
     const { mockWin } = createMockWindow({ lang });
     const { FootyUI } = loadFootyEnv(mockWin);
     const registryIds = FootyUI.GAMES_REGISTRY.map(g => g.id);
-    assert.strictEqual(registryIds.length, 10, 'GAMES_REGISTRY should contain all 10 games');
+    assert.strictEqual(registryIds.length, 11, 'GAMES_REGISTRY should contain all 11 games');
 
     for (const gameId of registryIds) {
         const expectedTitle = EXPECTED_TITLES[lang][gameId];
@@ -315,6 +317,14 @@ for (const lang of ['en', 'es']) {
             assert.ok(
                 shareText.includes('utm_source=share'),
                 `[${lang}/${gameId}/${sc.outcome}] Must include utm_source=share`
+            );
+            assert.ok(
+                shareText.includes('utm_medium=social_share'),
+                `[${lang}/${gameId}/${sc.outcome}] Must include utm_medium=social_share`
+            );
+            assert.ok(
+                shareText.includes(`utm_campaign=${gameId}`),
+                `[${lang}/${gameId}/${sc.outcome}] Must include utm_campaign=${gameId}`
             );
 
             // Check remaining lives (club_connect is binary win/loss and uses "Out of lives" / "Sin vidas" when !won)
@@ -358,9 +368,17 @@ for (const lang of ['en', 'es']) {
                 waText.includes('utm_source=whatsapp'),
                 `[${lang}/${gameId}/${sc.outcome}] WhatsApp share text must include utm_source=whatsapp`
             );
+            assert.ok(
+                waText.includes('utm_medium=social_share'),
+                `[${lang}/${gameId}/${sc.outcome}] WhatsApp share text must include utm_medium=social_share`
+            );
+            assert.ok(
+                waText.includes(`utm_campaign=${gameId}`),
+                `[${lang}/${gameId}/${sc.outcome}] WhatsApp share text must include utm_campaign=${gameId}`
+            );
         }
     }
-    console.log(`  ✓ Verified buildShareText() for all 10 games (win/partial/loss) in ${lang.toUpperCase()}`);
+    console.log(`  ✓ Verified buildShareText() for all 11 games (win/partial/loss) in ${lang.toUpperCase()}`);
 }
 
 // Test 2: Future game added to GAMES_REGISTRY resolves its name instead of 'Daily Quiz'
@@ -462,6 +480,17 @@ async function runAsyncModalTests() {
     assert.ok(decodedWa.includes('🛡️ Real Madrid: 🟩🟩🟩'), 'WhatsApp text must include custom emoji grid');
     assert.ok(decodedWa.includes('❤️ 4 left'), 'WhatsApp text must include real remaining lives');
     assert.ok(decodedWa.includes('utm_source=whatsapp'), 'WhatsApp text must include utm_source=whatsapp');
+    assert.ok(decodedWa.includes('utm_medium=social_share'), 'WhatsApp text must include utm_medium=social_share');
+    assert.ok(decodedWa.includes('utm_campaign=linem_up'), 'WhatsApp text must include utm_campaign=linem_up');
+
+    const waUrlMatch = decodedWa.match(/https:\/\/\S+/);
+    assert.ok(waUrlMatch, 'WhatsApp text must include canonical share URL');
+    const parsedShareUrl = new URL(waUrlMatch[0]);
+    assert.deepStrictEqual(
+        Array.from(parsedShareUrl.searchParams.keys()).sort(),
+        ['utm_campaign', 'utm_medium', 'utm_source'],
+        'Share URL must only contain UTM parameters (no visitorId, sessionId, or score)'
+    );
 
     console.log('  ✓ Verified FootyModal.show() wiring, 600ms throttle, WhatsApp share, and clipboard fallback');
 }
