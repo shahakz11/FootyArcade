@@ -962,14 +962,6 @@
             input.setAttribute('aria-expanded', 'false');
         }
 
-        function mergePool(localItems, remoteItems) {
-            const local = Array.isArray(localItems) ? localItems : [];
-            const remote = Array.isArray(remoteItems) ? remoteItems : [];
-            if (!remote.length) return local;
-            if (!local.length) return remote;
-            return local.concat(remote);
-        }
-
         function indexItem(item, rank) {
             if (item && typeof item === 'object' && item._faIndexed) {
                 if (typeof rank === 'number' && item._rank === undefined) item._rank = rank;
@@ -1022,148 +1014,185 @@
             return item;
         }
 
-        // ── Idle 2-character prefix bucket index ────────────────
+        // ── Per-source reusable 2-character prefix bucket index ──
         const INDEX_CHUNK_SIZE = 2000;
         const SYNC_INDEX_THRESHOLD = 500;
-        let prefixBuckets = new Map();
-        let indexedCount = 0;
-        let indexComplete = false;
-        let indexVersion = 0;
-        let idleHandle = null;
-        let idleUsesRic = false;
+        const poolIndexCache = new WeakMap();
+        let localPoolIndex = null;
 
-        function addItemToBuckets(item) {
-            if (!item || typeof item !== 'object') return;
-            const prefixes = [];
-            const addPrefix = (p) => {
-                if (p && p.length === 2 && prefixes.indexOf(p) === -1) {
-                    prefixes.push(p);
+        function createPoolIndex(items) {
+            const poolItems = Array.isArray(items) ? items : [];
+            const pool = {
+                items: poolItems,
+                prefixBuckets: new Map(),
+                indexedCount: 0,
+                indexComplete: false,
+                idleHandle: null,
+                idleUsesRic: false,
+                cancelled: false,
+
+                addItemToBuckets(item) {
+                    if (!item || typeof item !== 'object') return;
+                    const prefixes = [];
+                    const addPrefix = (p) => {
+                        if (p && p.length === 2 && prefixes.indexOf(p) === -1) {
+                            prefixes.push(p);
+                        }
+                    };
+
+                    const normClean = item._normCleanLabel;
+                    if (normClean && normClean.length >= 2) {
+                        addPrefix(normClean.slice(0, 2));
+                    }
+                    const words = item._words;
+                    if (words) {
+                        for (let w = 0; w < words.length; w++) {
+                            if (words[w].length >= 2) addPrefix(words[w].slice(0, 2));
+                        }
+                    }
+                    const aliases = item._aliases;
+                    if (aliases) {
+                        for (let a = 0; a < aliases.length; a++) {
+                            const al = aliases[a];
+                            if (al.norm.length >= 2) addPrefix(al.norm.slice(0, 2));
+                            for (let w = 0; w < al.words.length; w++) {
+                                if (al.words[w].length >= 2) addPrefix(al.words[w].slice(0, 2));
+                            }
+                        }
+                    }
+
+                    for (let p = 0; p < prefixes.length; p++) {
+                        const key = prefixes[p];
+                        let bucket = pool.prefixBuckets.get(key);
+                        if (!bucket) {
+                            bucket = [];
+                            pool.prefixBuckets.set(key, bucket);
+                        }
+                        bucket.push(item);
+                    }
+                },
+
+                cancelIdle() {
+                    if (pool.idleHandle !== null) {
+                        if (pool.idleUsesRic && typeof global.cancelIdleCallback === 'function') {
+                            global.cancelIdleCallback(pool.idleHandle);
+                        } else {
+                            clearTimeout(pool.idleHandle);
+                        }
+                        pool.idleHandle = null;
+                    }
+                },
+
+                cancel() {
+                    pool.cancelled = true;
+                    pool.cancelIdle();
+                },
+
+                indexChunk(deadline) {
+                    pool.idleHandle = null;
+                    if (pool.cancelled || pool.indexComplete) return;
+                    const dataLen = pool.items.length;
+                    if (pool.indexedCount >= dataLen) {
+                        pool.indexComplete = true;
+                        return;
+                    }
+
+                    let processed = 0;
+                    const maxPerTick = INDEX_CHUNK_SIZE * 2;
+                    while (pool.indexedCount < dataLen && processed < maxPerTick) {
+                        const end = Math.min(pool.indexedCount + INDEX_CHUNK_SIZE, dataLen);
+                        for (; pool.indexedCount < end; pool.indexedCount++) {
+                            const item = indexItem(pool.items[pool.indexedCount], pool.indexedCount);
+                            pool.addItemToBuckets(item);
+                            processed++;
+                        }
+                        if (deadline && typeof deadline.timeRemaining === 'function' && deadline.timeRemaining() <= 4) {
+                            break;
+                        }
+                        if (!deadline) break;
+                    }
+
+                    if (pool.indexedCount >= dataLen) {
+                        pool.indexComplete = true;
+                        pool.cancelIdle();
+                    } else {
+                        pool.scheduleIdle();
+                    }
+                },
+
+                scheduleIdle() {
+                    if (pool.cancelled || pool.indexComplete || pool.idleHandle !== null) return;
+                    if (typeof global.requestIdleCallback === 'function') {
+                        pool.idleUsesRic = true;
+                        pool.idleHandle = global.requestIdleCallback((deadline) => pool.indexChunk(deadline), { timeout: 200 });
+                    } else {
+                        pool.idleUsesRic = false;
+                        const t = setTimeout(() => pool.indexChunk(null), 16);
+                        if (t && typeof t.unref === 'function') t.unref();
+                        pool.idleHandle = t;
+                    }
                 }
             };
 
-            const normClean = item._normCleanLabel;
-            if (normClean && normClean.length >= 2) {
-                addPrefix(normClean.slice(0, 2));
-            }
-            const words = item._words;
-            if (words) {
-                for (let w = 0; w < words.length; w++) {
-                    if (words[w].length >= 2) addPrefix(words[w].slice(0, 2));
+            if (poolItems.length === 0) {
+                pool.indexComplete = true;
+            } else if (poolItems.length <= SYNC_INDEX_THRESHOLD) {
+                for (let i = 0; i < poolItems.length; i++) {
+                    const item = indexItem(poolItems[i], i);
+                    pool.addItemToBuckets(item);
                 }
-            }
-            const aliases = item._aliases;
-            if (aliases) {
-                for (let a = 0; a < aliases.length; a++) {
-                    const al = aliases[a];
-                    if (al.norm.length >= 2) addPrefix(al.norm.slice(0, 2));
-                    for (let w = 0; w < al.words.length; w++) {
-                        if (al.words[w].length >= 2) addPrefix(al.words[w].slice(0, 2));
-                    }
-                }
-            }
-
-            for (let p = 0; p < prefixes.length; p++) {
-                const key = prefixes[p];
-                let bucket = prefixBuckets.get(key);
-                if (!bucket) {
-                    bucket = [];
-                    prefixBuckets.set(key, bucket);
-                }
-                bucket.push(item);
-            }
-        }
-
-        function cancelIdleIndex() {
-            if (idleHandle !== null) {
-                if (idleUsesRic && typeof global.cancelIdleCallback === 'function') {
-                    global.cancelIdleCallback(idleHandle);
-                } else {
-                    clearTimeout(idleHandle);
-                }
-                idleHandle = null;
-            }
-        }
-
-        function indexChunk(version, deadline) {
-            idleHandle = null;
-            if (version !== indexVersion || indexComplete) return;
-            const data = cfg.data;
-            if (!Array.isArray(data) || indexedCount >= data.length) {
-                indexComplete = true;
-                return;
-            }
-
-            const dataLen = data.length;
-            let processed = 0;
-            const maxPerTick = INDEX_CHUNK_SIZE * 2;
-            while (indexedCount < dataLen && processed < maxPerTick) {
-                const end = Math.min(indexedCount + INDEX_CHUNK_SIZE, dataLen);
-                for (; indexedCount < end; indexedCount++) {
-                    const item = indexItem(data[indexedCount], indexedCount);
-                    addItemToBuckets(item);
-                    processed++;
-                }
-                if (deadline && typeof deadline.timeRemaining === 'function' && deadline.timeRemaining() <= 4) {
-                    break;
-                }
-                if (!deadline) break;
-            }
-
-            if (indexedCount >= dataLen) {
-                indexComplete = true;
+                pool.indexedCount = poolItems.length;
+                pool.indexComplete = true;
             } else {
-                scheduleIdleIndex(version);
+                pool.scheduleIdle();
             }
+
+            return pool;
         }
 
-        function scheduleIdleIndex(version) {
-            if (version !== indexVersion || indexComplete || idleHandle !== null) return;
-            if (typeof global.requestIdleCallback === 'function') {
-                idleUsesRic = true;
-                idleHandle = global.requestIdleCallback((deadline) => indexChunk(version, deadline), { timeout: 200 });
-            } else {
-                idleUsesRic = false;
-                const t = setTimeout(() => indexChunk(version, null), 16);
-                if (t && typeof t.unref === 'function') t.unref();
-                idleHandle = t;
+        function getPoolIndex(items) {
+            if (!Array.isArray(items)) return null;
+            if (items === cfg.data) {
+                if (!localPoolIndex || localPoolIndex.items !== items) {
+                    if (localPoolIndex) localPoolIndex.cancel();
+                    localPoolIndex = createPoolIndex(items);
+                }
+                return localPoolIndex;
             }
+            let idx = poolIndexCache.get(items);
+            if (!idx) {
+                idx = createPoolIndex(items);
+                poolIndexCache.set(items, idx);
+            }
+            return idx;
         }
 
         function rebuildIndex() {
-            indexVersion++;
-            cancelIdleIndex();
-            prefixBuckets = new Map();
-            indexedCount = 0;
-            indexComplete = false;
-
-            const data = cfg.data;
-            if (!Array.isArray(data) || data.length === 0) {
-                indexComplete = true;
-                return;
+            if (localPoolIndex) {
+                localPoolIndex.cancel();
             }
-
-            if (data.length <= SYNC_INDEX_THRESHOLD) {
-                for (let i = 0; i < data.length; i++) {
-                    const item = indexItem(data[i], i);
-                    addItemToBuckets(item);
-                }
-                indexedCount = data.length;
-                indexComplete = true;
-            } else {
-                scheduleIdleIndex(indexVersion);
-            }
+            localPoolIndex = createPoolIndex(cfg.data);
         }
 
         rebuildIndex();
 
-        function searchAndRank(data, query) {
+        function searchAndRankPools(pools, query) {
             const normQ = normalizeStr(query);
             if (!normQ) return [];
+            const activePools = [];
+            if (Array.isArray(pools)) {
+                for (let p = 0; p < pools.length; p++) {
+                    const arr = pools[p];
+                    if (Array.isArray(arr) && arr.length > 0 && activePools.indexOf(arr) === -1) {
+                        activePools.push(arr);
+                    }
+                }
+            }
+            if (!activePools.length) return [];
+
             const tier1 = [];
             const tier2 = [];
             const tier3 = [];
-            const dataLen = Array.isArray(data) ? data.length : 0;
-            if (!dataLen) return [];
 
             function evaluateItem(item, rank) {
                 if (item && typeof item === 'object' && !item._faIndexed) {
@@ -1240,61 +1269,104 @@
                 else tier3.push(entry);
             }
 
-            const useBucketIndex = (data === cfg.data && normQ.length >= 2 && !cfg.filterFn);
+            const useBucketIndex = (normQ.length >= 2 && !cfg.filterFn);
 
-            if (useBucketIndex && indexComplete) {
-                const bucket = prefixBuckets.get(normQ.slice(0, 2));
-                if (bucket) {
-                    for (let i = 0; i < bucket.length; i++) {
-                        evaluateItem(bucket[i], bucket[i]._rank);
-                    }
-                }
-                // Fallback for mid-word substring matches only when prefix bucket yields no exact match and very few prefix matches
-                if (tier1.length === 0 && tier2.length < 5) {
-                    const seenInBucket = bucket ? new Set(bucket) : null;
-                    const tSubStart = nowMs();
-                    for (let i = 0; i < dataLen; i++) {
-                        if ((i & 1023) === 0 && i > 0 && (nowMs() - tSubStart) > 4) break;
-                        const item = data[i];
-                        if (seenInBucket && seenInBucket.has(item)) continue;
-                        if (item && typeof item === 'object' && item._faIndexed) {
-                            if (item._normCleanLabel.includes(normQ) || (item._aliases && item._aliases.some(al => al.norm.includes(normQ)))) {
-                                evaluateItem(item, i);
+            if (useBucketIndex) {
+                const prefixKey = normQ.slice(0, 2);
+                const substringFallbackPools = [];
+                let tColdStart = 0;
+                let coldScanned = 0;
+                let coldBudgetExhausted = false;
+
+                for (let p = 0; p < activePools.length; p++) {
+                    const data = activePools[p];
+                    const dataLen = data.length;
+                    const poolIdx = getPoolIndex(data);
+
+                    if (poolIdx.indexComplete) {
+                        const bucket = poolIdx.prefixBuckets.get(prefixKey);
+                        if (bucket) {
+                            for (let i = 0; i < bucket.length; i++) {
+                                evaluateItem(bucket[i], bucket[i]._rank);
+                            }
+                        }
+                        substringFallbackPools.push({ data, bucket, limit: dataLen });
+                    } else {
+                        // Cold first-keystroke before idle indexing completes:
+                        // 1) Evaluate items already indexed in the matching prefix bucket
+                        if (tColdStart === 0) tColdStart = nowMs();
+                        const prevIndexedCount = poolIdx.indexedCount;
+                        const bucket = poolIdx.prefixBuckets.get(prefixKey);
+                        if (bucket) {
+                            for (let i = 0; i < bucket.length; i++) {
+                                evaluateItem(bucket[i], bucket[i]._rank);
+                            }
+                        }
+                        if ((nowMs() - tColdStart) >= 6) {
+                            coldBudgetExhausted = true;
+                        }
+                        // 2) Scan & index forward in pre-sorted pool within shared 6ms frame budget
+                        if (!coldBudgetExhausted && tier1.length < maxResults * 2) {
+                            while (poolIdx.indexedCount < dataLen) {
+                                const item = indexItem(data[poolIdx.indexedCount], poolIdx.indexedCount);
+                                poolIdx.addItemToBuckets(item);
+                                evaluateItem(item, poolIdx.indexedCount);
+                                poolIdx.indexedCount++;
+                                coldScanned++;
+                                if ((coldScanned & 127) === 0) {
+                                    if (tier1.length >= maxResults * 2) break;
+                                    if ((nowMs() - tColdStart) >= 6) {
+                                        coldBudgetExhausted = true;
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                        if (poolIdx.indexedCount >= dataLen) {
+                            poolIdx.indexComplete = true;
+                            poolIdx.cancelIdle();
+                            if (prevIndexedCount > 0) {
+                                substringFallbackPools.push({ data, bucket, limit: prevIndexedCount });
                             }
                         } else {
-                            evaluateItem(item, i);
+                            poolIdx.scheduleIdle();
                         }
                     }
                 }
-            } else if (useBucketIndex && !indexComplete && dataLen > INDEX_CHUNK_SIZE) {
-                // Cold first-keystroke before idle indexing completes:
-                // 1) Evaluate items already indexed in the matching prefix bucket
-                const bucket = prefixBuckets.get(normQ.slice(0, 2));
-                if (bucket) {
-                    for (let i = 0; i < bucket.length; i++) {
-                        evaluateItem(bucket[i], bucket[i]._rank);
+
+                // Fallback for mid-word substring matches only when prefix buckets yield no exact match and very few prefix matches
+                if (tier1.length === 0 && tier2.length < 5 && substringFallbackPools.length > 0) {
+                    const tSubStart = nowMs();
+                    let subChecked = 0;
+                    let subTimedOut = false;
+                    for (let p = 0; p < substringFallbackPools.length && !subTimedOut; p++) {
+                        const { data, bucket, limit } = substringFallbackPools[p];
+                        const seenInBucket = bucket ? new Set(bucket) : null;
+                        for (let i = 0; i < limit; i++) {
+                            if ((subChecked & 1023) === 0 && subChecked > 0 && (nowMs() - tSubStart) > 4) {
+                                subTimedOut = true;
+                                break;
+                            }
+                            subChecked++;
+                            const item = data[i];
+                            if (seenInBucket && seenInBucket.has(item)) continue;
+                            if (item && typeof item === 'object' && item._faIndexed) {
+                                if (item._normCleanLabel.includes(normQ) || (item._aliases && item._aliases.some(al => al.norm.includes(normQ)))) {
+                                    evaluateItem(item, i);
+                                }
+                            } else {
+                                evaluateItem(item, i);
+                            }
+                        }
                     }
-                }
-                // 2) Scan & index forward in pre-sorted catalog within a 6ms frame budget
-                const tColdStart = nowMs();
-                while (indexedCount < dataLen) {
-                    const item = indexItem(data[indexedCount], indexedCount);
-                    addItemToBuckets(item);
-                    evaluateItem(item, indexedCount);
-                    indexedCount++;
-                    if ((indexedCount & 127) === 0) {
-                        if (tier1.length >= maxResults * 2) break;
-                        if ((nowMs() - tColdStart) >= 6) break;
-                    }
-                }
-                if (indexedCount >= dataLen) {
-                    indexComplete = true;
-                } else {
-                    scheduleIdleIndex(indexVersion);
                 }
             } else {
-                for (let i = 0; i < dataLen; i++) {
-                    evaluateItem(data[i], i);
+                for (let p = 0; p < activePools.length; p++) {
+                    const data = activePools[p];
+                    const dataLen = data.length;
+                    for (let i = 0; i < dataLen; i++) {
+                        evaluateItem(data[i], i);
+                    }
                 }
             }
 
@@ -1372,6 +1444,10 @@
                 }
                 return r.item;
             });
+        }
+
+        function searchAndRank(data, query) {
+            return searchAndRankPools([data], query);
         }
 
         function appendHighlightedLabel(labelEl, text, query) {
@@ -1650,7 +1726,7 @@
             }
             if (!catalogType) {
                 lastFetchError = false;
-                const matches = searchAndRank(cfg.data, q).slice(0, maxResults);
+                const matches = searchAndRankPools([cfg.data], q).slice(0, maxResults);
                 renderList(matches, q, { fetchError: false });
                 return Promise.resolve(matches);
             }
@@ -1658,7 +1734,7 @@
             const cached = FootyCatalog.getCachedForQuery(catalogType, q);
             if (cached !== null) {
                 lastFetchError = false;
-                const matches = searchAndRank(mergePool(cfg.data, cached), q).slice(0, maxResults);
+                const matches = searchAndRankPools([cfg.data, cached], q).slice(0, maxResults);
                 renderList(matches, q, { fetchError: false });
                 return Promise.resolve(matches);
             }
@@ -1687,7 +1763,7 @@
                 const poolSource = failed
                     ? FootyCatalog.getLoadedItems(catalogType)
                     : res.items;
-                const matches = searchAndRank(mergePool(cfg.data, poolSource), q).slice(0, maxResults);
+                const matches = searchAndRankPools([cfg.data, poolSource], q).slice(0, maxResults);
                 renderList(matches, q, { fetchError: failed });
                 if (opts && opts.focusInput) input.focus();
                 return matches;
@@ -1696,8 +1772,7 @@
                 if (mySeq !== requestSeq) return null;
                 if (input.value.trim() !== q) return null;
                 lastFetchError = true;
-                const fallbackPool = mergePool(cfg.data, FootyCatalog.getLoadedItems(catalogType));
-                const matches = searchAndRank(fallbackPool, q).slice(0, maxResults);
+                const matches = searchAndRankPools([cfg.data, FootyCatalog.getLoadedItems(catalogType)], q).slice(0, maxResults);
                 renderList(matches, q, { fetchError: true });
                 if (opts && opts.focusInput) input.focus();
                 return matches;
@@ -1779,10 +1854,10 @@
         this.getTopMatch = (query) => {
             const q = (query || input.value || '').trim();
             if (!q) return null;
-            const pool = catalogType
-                ? mergePool(cfg.data, FootyCatalog.getCachedForQuery(catalogType, q) || FootyCatalog.getLoadedItems(catalogType))
-                : cfg.data;
-            const matches = searchAndRank(pool, q);
+            const pools = catalogType
+                ? [cfg.data, FootyCatalog.getCachedForQuery(catalogType, q) || FootyCatalog.getLoadedItems(catalogType)]
+                : [cfg.data];
+            const matches = searchAndRankPools(pools, q);
             return matches.length > 0 ? matches[0] : null;
         };
 
@@ -1821,28 +1896,28 @@
                 return localExact;
             }
 
-            let pool = local;
+            let remoteSource = null;
             if (catalogType) {
                 const cached = FootyCatalog.getCachedForQuery(catalogType, q);
-                let source;
                 if (cached !== null) {
                     lastFetchError = false;
-                    source = cached;
+                    remoteSource = cached;
                 } else {
                     const res = await FootyCatalog.loadQueryResult(catalogType, q);
                     const failed = !(res && res.ok);
                     lastFetchError = failed;
-                    source = failed ? FootyCatalog.getLoadedItems(catalogType) : res.items;
+                    remoteSource = failed ? FootyCatalog.getLoadedItems(catalogType) : res.items;
                 }
-                pool = mergePool(local, source);
-                const remoteExact = findExact(pool);
-                if (remoteExact) return remoteExact;
+                if (Array.isArray(remoteSource) && remoteSource.length > 0) {
+                    const remoteExact = findExact(remoteSource);
+                    if (remoteExact) return remoteExact;
+                }
             } else {
                 lastFetchError = false;
             }
 
             if (exactOnly) return null;
-            const ranked = searchAndRank(pool, q);
+            const ranked = searchAndRankPools(remoteSource ? [local, remoteSource] : [local], q);
             return ranked.length > 0 ? ranked[0] : null;
         };
 
@@ -5023,7 +5098,7 @@
         };
 
         /** Record a completed game result */
-        this.recordResult = (puzzleNum, won, score, maxScore, isBackInTime = false, outcome = null) => {
+        this.recordResult = (puzzleNum, won, score, maxScore, isBackInTime = false, outcome = null, extra = null) => {
             this.clearInProgress(puzzleNum, isBackInTime);
             const d = load();
             const today = todayStr();
@@ -5052,7 +5127,10 @@
                 d.lastPuzzleNum = puzzleNum;
             }
             // Always record in history (even back-in-time, separately keyed)
-            d.history[histKey] = { won, outcome: resolvedOutcome, score, maxScore, date: today };
+            const entry = (extra && typeof extra === 'object' && !Array.isArray(extra))
+                ? Object.assign({}, extra, { won, outcome: resolvedOutcome, score, maxScore, date: today })
+                : { won, outcome: resolvedOutcome, score, maxScore, date: today };
+            d.history[histKey] = entry;
             save(d);
             return Object.assign({}, d, { streak: getActiveStreak(d) });
         };

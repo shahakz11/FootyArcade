@@ -12,6 +12,7 @@ Uses only the Python 3.10+ standard library.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import shutil
@@ -57,6 +58,32 @@ ALLOWED_PUBLIC_DIRS: tuple[str, ...] = (
     "answers",
 )
 
+# Explicit allowlist of public subdirectories inside assets/ served from Firebase Hosting.
+# Excludes non-web media directories such as assets/broll/, assets/avatar_clips/,
+# assets/audio/, assets/players/, assets/fonts/, assets/map/, and assets/portraits/.
+ALLOWED_ASSET_SUBDIRS: tuple[str, ...] = (
+    "badges",
+    "marketing",
+)
+
+# Explicit allowlist of root image file extensions inside assets/.
+# Excludes non-web media files such as assets/preview_short.mp4.
+ALLOWED_ASSET_ROOT_EXTENSIONS: frozenset[str] = frozenset(
+    {
+        ".png",
+        ".jpg",
+        ".jpeg",
+        ".webp",
+        ".svg",
+        ".ico",
+        ".gif",
+        ".avif",
+    }
+)
+
+# Default byte-size ceiling for the staged dist/ directory (60 MiB).
+MAX_DIST_BYTES: int = 60 * 1024 * 1024
+
 # Extensions that must never appear in the staged hosting bundle.
 FORBIDDEN_EXTENSIONS: frozenset[str] = frozenset(
     {
@@ -69,6 +96,16 @@ FORBIDDEN_EXTENSIONS: frozenset[str] = frozenset(
         ".command",
         ".yml",
         ".bak",
+        ".mp4",
+        ".mov",
+        ".webm",
+        ".mp3",
+        ".wav",
+        ".m4a",
+        ".aac",
+        ".ogg",
+        ".ttf",
+        ".otf",
     }
 )
 
@@ -109,6 +146,33 @@ def _make_copy_ignore(games_root: Path):
     return _copy_ignore
 
 
+def _stage_assets_dir(
+    src_assets: Path,
+    dst_assets: Path,
+    copy_ignore,
+    allowed_asset_subdirs: Iterable[str] = ALLOWED_ASSET_SUBDIRS,
+    allowed_asset_root_extensions: frozenset[str] = ALLOWED_ASSET_ROOT_EXTENSIONS,
+) -> list[str]:
+    """Copy only allowlisted root image files and subdirectories from assets/."""
+    dst_assets.mkdir(parents=True, exist_ok=True)
+    missing: list[str] = []
+
+    for entry in sorted(src_assets.iterdir(), key=lambda p: p.name):
+        if _is_hidden_or_metadata(entry.name):
+            continue
+        if entry.is_file() and entry.suffix.lower() in allowed_asset_root_extensions:
+            shutil.copy2(entry, dst_assets / entry.name)
+
+    for subdir in allowed_asset_subdirs:
+        src_sub = src_assets / subdir
+        if not src_sub.is_dir():
+            missing.append(f"assets/{subdir}/")
+            continue
+        shutil.copytree(src_sub, dst_assets / subdir, ignore=copy_ignore)
+
+    return missing
+
+
 def stage_hosting_dist(
     repo_root: Path = REPO_ROOT,
     dist_dir: Path | None = None,
@@ -139,7 +203,12 @@ def stage_hosting_dist(
         if not src_dir.is_dir():
             missing_sources.append(f"{dirname}/")
             continue
-        shutil.copytree(src_dir, target_dir / dirname, ignore=copy_ignore)
+        if dirname == "assets":
+            missing_sources.extend(
+                _stage_assets_dir(src_dir, target_dir / dirname, copy_ignore)
+            )
+        else:
+            shutil.copytree(src_dir, target_dir / dirname, ignore=copy_ignore)
 
     if missing_sources:
         raise FileNotFoundError(
@@ -183,23 +252,46 @@ def _extract_sw_precache_paths(sw_path: Path) -> list[str]:
     return paths
 
 
+def _extract_active_game_paths(games_json_path: Path) -> list[str]:
+    data = json.loads(games_json_path.read_text(encoding="utf-8"))
+    if not isinstance(data, list):
+        raise ValueError("games.json must contain a JSON array")
+    paths: list[str] = []
+    for entry in data:
+        if not isinstance(entry, dict) or entry.get("active") is False:
+            continue
+        for key in ("link", "link_es"):
+            raw = entry.get(key)
+            if isinstance(raw, str) and raw.strip():
+                rel = raw.strip().lstrip("./").lstrip("/")
+                if rel:
+                    paths.append(rel)
+    return paths
+
+
 def verify_staged_dist(
     dist_dir: Path,
     allowed_root_files: Iterable[str] = ALLOWED_ROOT_FILES,
     allowed_public_dirs: Iterable[str] = ALLOWED_PUBLIC_DIRS,
     forbidden_extensions: frozenset[str] = FORBIDDEN_EXTENSIONS,
+    allowed_asset_subdirs: Iterable[str] = ALLOWED_ASSET_SUBDIRS,
+    allowed_asset_root_extensions: frozenset[str] = ALLOWED_ASSET_ROOT_EXTENSIONS,
+    max_dist_bytes: int | None = MAX_DIST_BYTES,
 ) -> tuple[list[str], dict[str, int]]:
     """Verify staged dist/ contents and return (errors, stats)."""
     dist_dir = Path(dist_dir).resolve()
     errors: list[str] = []
     allowed_files_set = set(allowed_root_files)
     allowed_dirs_set = set(allowed_public_dirs)
+    allowed_asset_subdirs_set = set(allowed_asset_subdirs)
 
     if not dist_dir.is_dir():
         return [f"Staged dist directory does not exist: {dist_dir}"], {
             "files": 0,
+            "bytes": 0,
             "sitemap_routes": 0,
             "sw_assets": 0,
+            "active_games": 0,
         }
 
     # 1. Verify all allowlisted root files exist.
@@ -224,8 +316,27 @@ def verify_staged_dist(
             if entry.name not in allowed_files_set:
                 errors.append(f"Unexpected top-level file in dist/: {entry.name}")
 
+    # 3b. Verify assets/ only contains allowlisted subdirectories and root image files.
+    assets_dir = dist_dir / "assets"
+    if assets_dir.is_dir():
+        for subdir in sorted(allowed_asset_subdirs_set):
+            sub_path = assets_dir / subdir
+            if not sub_path.is_dir():
+                errors.append(f"Missing required asset directory in dist/: assets/{subdir}/")
+            elif not any(sub_path.rglob("*")):
+                errors.append(f"Asset directory in dist/ is empty: assets/{subdir}/")
+
+        for entry in sorted(assets_dir.iterdir(), key=lambda p: p.name):
+            if entry.is_dir():
+                if entry.name not in allowed_asset_subdirs_set:
+                    errors.append(f"Unexpected asset directory in dist/: assets/{entry.name}/")
+            else:
+                if entry.suffix.lower() not in allowed_asset_root_extensions:
+                    errors.append(f"Unexpected non-image root file in dist/assets/: assets/{entry.name}")
+
     # 4. Walk every file in dist/ and reject dotfiles, OS metadata, and forbidden extensions.
     total_files = 0
+    total_bytes = 0
     for root, dirs, files in os.walk(dist_dir):
         rel_root = Path(root).relative_to(dist_dir)
         for dname in dirs:
@@ -234,6 +345,8 @@ def verify_staged_dist(
                 errors.append(f"Forbidden hidden/metadata directory in dist/: {rel}/")
         for fname in files:
             total_files += 1
+            file_path = Path(root) / fname
+            total_bytes += file_path.stat().st_size
             rel_path = (rel_root / fname).as_posix()
             if _is_hidden_or_metadata(fname):
                 errors.append(f"Forbidden hidden/metadata file in dist/: {rel_path}")
@@ -242,6 +355,15 @@ def verify_staged_dist(
                 errors.append(f"Forbidden file extension ({ext}) in dist/: {rel_path}")
             if rel_root == Path("games") and fname in EXCLUDED_GAMES_SOURCE_FILES:
                 errors.append(f"Unminified runtime source file must not be staged in dist/: {rel_path}")
+
+    # 4b. Enforce byte-size guard.
+    if max_dist_bytes is not None and total_bytes > max_dist_bytes:
+        actual_mib = total_bytes / (1024 * 1024)
+        limit_mib = max_dist_bytes / (1024 * 1024)
+        errors.append(
+            f"Staged dist/ size ({actual_mib:.2f} MiB / {total_bytes} bytes) "
+            f"exceeds ceiling ({limit_mib:.2f} MiB / {max_dist_bytes} bytes)"
+        )
 
     # 5. Verify sitemap.xml routes exist in dist/.
     sitemap_routes = 0
@@ -261,10 +383,24 @@ def verify_staged_dist(
             if not (dist_dir / rel).is_file():
                 errors.append(f"Service worker precache asset missing from dist/: {rel}")
 
+    # 7. Verify all active game pages from games.json exist in dist/.
+    active_games = 0
+    games_json_path = dist_dir / "games.json"
+    if games_json_path.is_file():
+        try:
+            for rel in _extract_active_game_paths(games_json_path):
+                active_games += 1
+                if not (dist_dir / rel).is_file():
+                    errors.append(f"Active game page missing from dist/: {rel}")
+        except (ValueError, json.JSONDecodeError) as exc:
+            errors.append(f"Invalid games.json in dist/: {exc}")
+
     return errors, {
         "files": total_files,
+        "bytes": total_bytes,
         "sitemap_routes": sitemap_routes,
         "sw_assets": sw_assets,
+        "active_games": active_games,
     }
 
 
@@ -289,6 +425,12 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Skip staging and only verify the existing dist directory.",
     )
+    parser.add_argument(
+        "--max-bytes",
+        type=int,
+        default=MAX_DIST_BYTES,
+        help=f"Maximum allowed staged dist size in bytes (default: {MAX_DIST_BYTES}).",
+    )
     args = parser.parse_args(argv)
 
     repo_root = args.root.resolve()
@@ -301,7 +443,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"[stage_hosting_dist] ERROR: {exc}", file=sys.stderr)
             return 1
 
-    errors, stats = verify_staged_dist(dist_dir)
+    errors, stats = verify_staged_dist(dist_dir, max_dist_bytes=args.max_bytes)
     if errors:
         print(
             f"[stage_hosting_dist] FAILED with {len(errors)} error(s):",
@@ -311,11 +453,13 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  - {err}", file=sys.stderr)
         return 1
 
+    total_mib = stats["bytes"] / (1024 * 1024)
     print(
         "[stage_hosting_dist] OK: "
-        f"staged {stats['files']} public files into {dist_dir} "
+        f"staged {stats['files']} public files ({total_mib:.2f} MiB / {stats['bytes']} bytes) into {dist_dir} "
         f"({len(ALLOWED_ROOT_FILES)} root files, {len(ALLOWED_PUBLIC_DIRS)} public dirs, "
-        f"{stats['sitemap_routes']} sitemap routes, {stats['sw_assets']} SW precache assets verified)."
+        f"{stats['active_games']} active game pages, {stats['sitemap_routes']} sitemap routes, "
+        f"{stats['sw_assets']} SW precache assets verified)."
     )
     return 0
 

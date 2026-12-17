@@ -1378,7 +1378,7 @@
             });
         }
 
-        function updateActiveStepPanel() {
+        function updateActiveStepPanel({ focusInput = false } = {}) {
             if (gameOver || !activeGameData) {
                 document.getElementById('fa-guess-panel').classList.add('hidden');
                 return;
@@ -1425,7 +1425,13 @@
             }
             const list = document.getElementById('autocomplete-list');
             if (list) list.classList.add('hidden');
-            input.focus();
+            if (focusInput && input && typeof input.focus === 'function') {
+                try {
+                    input.focus({ preventScroll: true });
+                } catch (_) {
+                    input.focus();
+                }
+            }
         }
 
         function revealActiveHint() {
@@ -1587,7 +1593,7 @@
                     endGame(true);
                 } else {
                     renderLadderUI();
-                    updateActiveStepPanel();
+                    updateActiveStepPanel({ focusInput: true });
                     saveCurrentProgress();
                 }
             } else {
@@ -1701,7 +1707,7 @@
                         endGame(true);
                     } else {
                         renderLadderUI();
-                        updateActiveStepPanel();
+                        updateActiveStepPanel({ focusInput: true });
                         saveCurrentProgress();
                     }
                 }
@@ -1745,6 +1751,21 @@
             const outcome = isFullWin ? 'win' : (isPartial ? 'partial' : 'loss');
             const stats = storage.getStats();
             const customEmojiGrid = generateEmojiGrid(isFullWin, score, total);
+            const bitLinks = isBackInTime ? [] : FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
+            const hasI18n = typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function';
+            const club = activeGameData.club;
+
+            const title = isFullWin
+                ? (hasI18n ? FootyI18n.t('passport_modal_win_title') : 'LADDER CONQUERED!')
+                : (isPartial
+                    ? (hasI18n ? FootyI18n.t('passport_modal_partial_title') : 'LADDER SURVIVED!')
+                    : (hasI18n ? FootyI18n.t('passport_modal_loss_title') : 'OUT OF LIVES!'));
+
+            const message = isFullWin
+                ? (hasI18n ? FootyI18n.t('passport_modal_win_msg', { club }) : `Outstanding! You mastered the nationality ladder for ${club}.`)
+                : (isPartial
+                    ? (hasI18n ? FootyI18n.t('passport_modal_partial_msg', { score, total, club }) : `Ladder survived! You completed ${score} of ${total} passport steps for ${club}.`)
+                    : (hasI18n ? FootyI18n.t('passport_modal_loss_msg', { score, total, club }) : `Tough break! You completed ${score} of ${total} steps for ${club}.`));
 
             modal.show({
                 gameId: GAME_ID,
@@ -1758,16 +1779,13 @@
                 lives: livesCtrl ? livesCtrl.get() : 0,
                 initialLives: INITIAL_LIVES,
                 streak: stats.streak || 0,
-                title: isFullWin ? 'LADDER CONQUERED!' : (isPartial ? 'LADDER SURVIVED!' : 'OUT OF LIVES!'),
-                message: isFullWin
-                    ? `Outstanding! You mastered the nationality ladder for ${activeGameData.club}.`
-                    : (isPartial
-                        ? `Ladder survived! You completed ${score} of ${total} passport steps for ${activeGameData.club}.`
-                        : `Tough break! You completed ${score} of ${total} steps for ${activeGameData.club}.`),
-                extraText: activeGameData.club,
-                targetName: activeGameData.club,
+                title,
+                message,
+                extraText: club,
+                targetName: club,
                 targetType: 'club',
-                customEmojiGrid: customEmojiGrid
+                customEmojiGrid: customEmojiGrid,
+                backInTimeLinks: bitLinks
             });
         }
 

@@ -93,17 +93,61 @@ def main():
 
             page.wait_for_selector("#result-modal:not(.hidden)")
             modal_score = page.locator("#modal-score").inner_text().strip()
-            print(f"✓ Result modal opened with score: {modal_score}")
+            modal_title = page.locator("#modal-title").inner_text().strip()
+            modal_breakdown_count = page.locator("#modal-breakdown-list > div").count()
+            print(f"✓ Result modal opened with score: {modal_score}, title: {modal_title}")
             assert modal_score == "1/10", f"Expected 1/10 in modal, got {modal_score}"
+            assert modal_breakdown_count == 10, f"Expected 10 modal breakdown rows, got {modal_breakdown_count}"
 
             # Close modal and verify inline summary card with 10-round breakdown
             page.locator("#modal-close-btn").click()
             page.wait_for_selector("#inline-summary-card:not(.hidden)")
             inline_score = page.locator("#inline-score-display").inner_text().strip()
             breakdown_count = page.locator("#inline-breakdown-list > div").count()
+            progress_score = page.locator("#current-score-num").inner_text().strip()
             print(f"✓ Inline summary visible: {inline_score}, {breakdown_count} round rows")
             assert inline_score == "1/10"
+            assert progress_score == "1", f"Expected progress bar score 1, got {progress_score}"
             assert breakdown_count == 10, f"Expected 10 breakdown rows, got {breakdown_count}"
+
+            # 7. Reload page and verify persisted roundResults restore modal, progress bar, and inline breakdown
+            page.reload(wait_until="domcontentloaded")
+            page.wait_for_selector("#result-modal:not(.hidden)")
+            reloaded_modal_score = page.locator("#modal-score").inner_text().strip()
+            reloaded_modal_title = page.locator("#modal-title").inner_text().strip()
+            reloaded_modal_rows = page.locator("#modal-breakdown-list > div").count()
+            assert reloaded_modal_score == modal_score, f"Reloaded modal score mismatch: {reloaded_modal_score} != {modal_score}"
+            assert reloaded_modal_title == modal_title, f"Reloaded modal title mismatch: {reloaded_modal_title} != {modal_title}"
+            assert reloaded_modal_rows == 10, f"Expected 10 reloaded modal breakdown rows, got {reloaded_modal_rows}"
+
+            page.locator("#modal-close-btn").click()
+            page.wait_for_selector("#inline-summary-card:not(.hidden)")
+            reloaded_progress_score = page.locator("#current-score-num").inner_text().strip()
+            reloaded_inline_score = page.locator("#inline-score-display").inner_text().strip()
+            reloaded_inline_rows = page.locator("#inline-breakdown-list > div").count()
+            assert reloaded_progress_score == "1", f"Expected reloaded progress score 1, got {reloaded_progress_score}"
+            assert reloaded_inline_score == "1/10", f"Expected reloaded inline score 1/10, got {reloaded_inline_score}"
+            assert reloaded_inline_rows == 10, f"Expected 10 reloaded inline breakdown rows, got {reloaded_inline_rows}"
+            print(f"✓ Reloaded completed puzzle restored modal ({reloaded_modal_score}, {reloaded_modal_title}), progress ({reloaded_progress_score}), and {reloaded_inline_rows} breakdown rows")
+
+            # 8. Legacy localStorage entry (missing roundResults) falls back to saved score/outcome on reload
+            page.evaluate("""() => {
+                const raw = localStorage.getItem('footy_v2_teammates');
+                const data = JSON.parse(raw);
+                for (const k of Object.keys(data.history || {})) {
+                    delete data.history[k].roundResults;
+                }
+                localStorage.setItem('footy_v2_teammates', JSON.stringify(data));
+            }""")
+            page.reload(wait_until="domcontentloaded")
+            page.wait_for_selector("#result-modal:not(.hidden)")
+            legacy_modal_score = page.locator("#modal-score").inner_text().strip()
+            assert legacy_modal_score == "1/10", f"Expected legacy fallback modal score 1/10, got {legacy_modal_score}"
+            page.locator("#modal-close-btn").click()
+            page.wait_for_selector("#inline-summary-card:not(.hidden)")
+            assert page.locator("#current-score-num").inner_text().strip() == "1", "Expected legacy fallback progress score 1"
+            assert page.locator("#inline-score-display").inner_text().strip() == "1/10", "Expected legacy fallback inline score 1/10"
+            print("✓ Legacy reload fallback without roundResults preserved score 1/10")
 
             # ─────────────────────────────────────────────────────────────
             # 2. Mobile Responsive Test (375x667 iPhone SE)
