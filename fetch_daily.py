@@ -538,7 +538,6 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
     es_html = es_html.replace('src="../games/', 'src="../../games/')
     es_html = es_html.replace('href="../manifest.json"', 'href="../../manifest.json"')
     es_html = es_html.replace('href="../favicon.ico"', 'href="../../favicon.ico"')
-    es_html = es_html.replace('href="../index.html"', 'href="../index.html"')
     es_html = re.sub(
         r'<a\s+href="\.\./about\.html"([^>]*)>About</a>',
         r'<a href="../about.html"\1>Acerca de</a>',
@@ -1459,6 +1458,23 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
         en_sub, es_sub = game_intent_subtitles[game_id]
         es_html = es_html.replace(en_sub, es_sub)
 
+    game_h1_modifiers = {
+        "top_transfers": ("· Daily Football Transfer Quiz", "· Quiz de Fichajes de Fútbol"),
+        "transfer_destination": ("· Football Career Path Quiz", "· Trayectorias de Fútbol"),
+        "top_scorers": ("· Daily Football Top Scorers Quiz", "· Quiz de Goleadores de Fútbol"),
+        "club_connect": ("· Daily Football Club Quiz", "· Clubes de Fútbol"),
+        "player_chain": ("· Daily Football Career Trivia", "· Trivia de Fútbol"),
+        "played_with": ("· Daily Football Teammates Quiz", "· Quiz de Compañeros de Fútbol"),
+        "passport_fc": ("· Daily Football Nationality Quiz", "· Nacionalidades de Fútbol"),
+        "this_and_that": ("· Daily Football Trivia Grid", "· Trivia Cruzada de Fútbol"),
+        "anyone_but": ("· Daily Inverse Football Trivia", "· Trivia Inversa de Fútbol"),
+        "linem_up": ("· Missing XI Football Quiz", "· Quiz de Alineaciones de Fútbol"),
+        "teammates": ("· Daily Football Teammates Quiz", "· Quiz de Compañeros de Fútbol"),
+    }
+    if game_id in game_h1_modifiers:
+        en_mod, es_mod = game_h1_modifiers[game_id]
+        es_html = es_html.replace(en_mod, es_mod)
+
     game_descriptions = {
         "this_and_that": (
             "Name all footballers who match BOTH statements simultaneously! Every correct guess reveals verified career records. Solve the full board before running out of lives.",
@@ -1975,7 +1991,7 @@ def export_static_libraries():
 def inject_asset_version(html_text, version=ASSET_VERSION):
     """Normalizes the ?v=<version> query string on shared UI, lobby, and CSS assets."""
     pattern = re.compile(
-        r'((?:href|src)=["\'](?:\.\./|/)*games/(?:tailwind\.min\.css|footy-ui\.css|footy-ui\.js|footy-i18n\.js|footy-lobby\.js))(?:\?v=[^"\']*)?(["\'])'
+        r'((?:href|src)=["\'](?:\.\./|/)*games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-ui\.min\.js|footy-i18n\.min\.js|footy-lobby\.min\.js))(?:\?v=[^"\']*)?(["\'])'
     )
     return pattern.sub(rf'\1?v={version}\2', html_text)
 
@@ -1993,7 +2009,7 @@ def sync_service_worker_and_homepages(root_dir=ROOT_DIR, version=ASSET_VERSION):
             count=1,
         )
         sw_updated = re.sub(
-            r"(['\"](?:\./|/)games/(?:tailwind\.min\.css|footy-ui\.css|footy-ui\.js|footy-i18n\.js|footy-lobby\.js))(?:\?v=[^'\"]*)?(['\"])",
+            r"(['\"](?:\./|/)games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-ui\.min\.js|footy-i18n\.min\.js|footy-lobby\.min\.js))(?:\?v=[^'\"]*)?(['\"])",
             rf"\1?v={version}\2",
             sw_updated,
         )

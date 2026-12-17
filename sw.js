@@ -9,7 +9,6 @@
 const CACHE_NAME = 'playmaker-v15';
 const PRECACHE_ASSETS = [
   './',
-  './index.html',
   './es/',
   './offline.html',
   './es/offline.html',
@@ -18,10 +17,10 @@ const PRECACHE_ASSETS = [
   './assets/favicon.png',
   './assets/favicon-192.png',
   './games/tailwind.min.css?v=15',
-  './games/footy-ui.css?v=15',
-  './games/footy-i18n.js?v=15',
-  './games/footy-ui.js?v=15',
-  './games/footy-lobby.js?v=15'
+  './games/footy-ui.min.css?v=15',
+  './games/footy-i18n.min.js?v=15',
+  './games/footy-ui.min.js?v=15',
+  './games/footy-lobby.min.js?v=15'
 ];
 
 self.addEventListener('install', (event) => {

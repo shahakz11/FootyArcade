@@ -78,7 +78,7 @@
     
     <!-- Shared Playmaker styles -->
     <link rel="stylesheet" href="../../games/tailwind.min.css?v=15"/>
-    <link rel="stylesheet" href="../../games/footy-ui.css?v=15"/>
+    <link rel="stylesheet" href="../../games/footy-ui.min.css?v=15"/>
 
     <style>
         :root {
@@ -234,7 +234,7 @@
 
     <!-- Header (Matching standard Playmaker pattern) -->
     <header class="fixed top-0 w-full z-50 bg-background/80 backdrop-blur-xl border-b border-white/5 h-16 flex items-center justify-between px-4 sm:px-6 shadow-xl">
-        <a href="../index.html" class="text-on-surface-variant hover:text-accent transition-colors flex items-center gap-3" aria-label="Volver al lobby de juegos">
+        <a href="../" class="text-on-surface-variant hover:text-accent transition-colors flex items-center gap-3" aria-label="Volver al lobby de juegos">
             <span class="material-symbols-outlined text-xl sm:text-2xl" aria-hidden="true">arrow_back</span>
             <img src="../../assets/playmaker_header_logo.png" alt="PLAYMAKER" class="h-7 md:h-8 w-auto object-contain" />
         </a>
@@ -268,7 +268,9 @@
         <!-- Game Intro Header (Single-Row Compact Title + Puzzle Switcher) -->
         <section class="flex items-center justify-between gap-2">
             <div>
-                <h1 class="font-headline text-2xl sm:text-3xl tracking-wider text-accent uppercase italic neon-text-glow leading-none">CADENA DE JUGADORES</h1>
+                <h1 class="font-headline text-2xl sm:text-3xl tracking-wider text-accent uppercase italic neon-text-glow leading-none">
+                    <span>CADENA DE JUGADORES</span> <span class="fa-h1-mod">· Trivia de Fútbol</span>
+                </h1>
                 <p class="text-[10px] sm:text-xs font-mono uppercase tracking-wider text-on-surface-variant/80 mt-0.5">Wordle Diario de Fútbol por Clubes</p>
             </div>
             <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
@@ -747,7 +749,7 @@
                         </a>
                     </div>
                     <div class="fa-suggestions-back">
-                        <a href="../index.html">← Volver a Playmaker</a>
+                        <a href="../">← Volver a Playmaker</a>
                     </div>
                 </section>
 <!-- GEO:SUGGESTIONS_END -->
@@ -781,7 +783,7 @@
             <span aria-hidden="true">·</span>
             <a href="javascript:void(0)" data-action="open-cookie-settings" class="hover:underline hover:text-accent transition-colors">Preferencias de Cookies</a>
             <span aria-hidden="true">·</span>
-            <a href="../index.html" class="hover:underline hover:text-accent transition-colors">Todos los Juegos</a>
+            <a href="../" class="hover:underline hover:text-accent transition-colors">Todos los Juegos</a>
         </div>
         <!-- GEO:GAME_FOOTER_LINKS_START -->
         <div class="fa-footer-links mt-2">
@@ -808,7 +810,7 @@
         <div class="fa-footer-links mt-2">
             <a href="/es/ligas/premier-league/" class="hover:underline hover:text-accent transition-colors">Premier League</a>
             <span aria-hidden="true">·</span>
-            <a href="/es/ligas/la-liga/" class="hover:underline hover:text-accent transition-colors">La Liga</a>
+            <a href="/es/ligas/la-liga/" class="hover:underline hover:text-accent transition-colors">LaLiga / La Liga</a>
             <span aria-hidden="true">·</span>
             <a href="/es/ligas/champions-league/" class="hover:underline hover:text-accent transition-colors">Champions League</a>
             <span aria-hidden="true">·</span>
@@ -832,8 +834,8 @@
     </footer>
 
     <!-- Shared component library -->
-    <script src="../../games/footy-i18n.js?v=15"></script>
-    <script src="../../games/footy-ui.js?v=15"></script>
+    <script src="../../games/footy-i18n.min.js?v=15"></script>
+    <script src="../../games/footy-ui.min.js?v=15"></script>
 
     
     <script id="daily-game-data">

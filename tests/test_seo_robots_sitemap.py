@@ -357,6 +357,10 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "/es/ligas/**",
             "/guides/**",
             "/es/guias/**",
+            "/answers/**",
+            "/es/respuestas/**",
+            "/trivia/**",
+            "/es/trivia/**",
         ):
             self.assertEqual(
                 header_map.get(html_source, {}).get("Cache-Control"),
@@ -383,6 +387,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "/templates/played_with_template.html": "/games/played_with.html",
             "/templates/this_and_that_template.html": "/games/this_and_that.html",
             "/templates/linem_up_template.html": "/games/linem_up.html",
+            "/templates/teammates_template.html": "/games/teammates.html",
         }
         catch_all = redirect_by_source.get("/templates/**")
         self.assertIsNotNone(catch_all, "firebase.json must keep /templates/** catch-all redirect")
@@ -894,7 +899,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         ]
         es_hub_and_guide_links = [
             ("/es/ligas/premier-league/", "Premier League"),
-            ("/es/ligas/la-liga/", "La Liga"),
+            ("/es/ligas/la-liga/", "LaLiga / La Liga"),
             ("/es/ligas/champions-league/", "Champions League"),
             ("/es/ligas/serie-a/", "Serie A"),
             ("/es/ligas/bundesliga/", "Bundesliga"),
@@ -960,7 +965,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         ]
         es_hub_and_guide_links = [
             ("/es/ligas/premier-league/", "Premier League"),
-            ("/es/ligas/la-liga/", "La Liga"),
+            ("/es/ligas/la-liga/", "LaLiga / La Liga"),
             ("/es/ligas/champions-league/", "Champions League"),
             ("/es/ligas/serie-a/", "Serie A"),
             ("/es/ligas/bundesliga/", "Bundesliga"),
@@ -1115,6 +1120,121 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                 os.path.exists(impossible_path),
                 "Helper must not write an invalid/oversized file when PNG compression cannot meet max_bytes",
             )
+
+    def test_all_live_game_pages_have_localized_h1_format_modifiers(self):
+        """Verify all 22 live EN/ES game pages include a non-branded sport or format modifier inside <h1>."""
+        self.assertEqual(len(self.live_slugs), 11, "Expected 11 live game modes (22 EN/ES pages)")
+        checked = 0
+        for slug in self.live_slugs:
+            for lang, rel_path, keywords in (
+                ("en", f"games/{slug}.html", ("football", "quiz", "trivia")),
+                ("es", f"es/games/{slug}.html", ("fútbol", "quiz", "trivia")),
+            ):
+                fpath = os.path.join(self.root_dir, rel_path)
+                self.assertTrue(os.path.exists(fpath), f"Missing live game page: {rel_path}")
+                with open(fpath, "r", encoding="utf-8") as f:
+                    content = f.read()
+                h1_match = re.search(r"<h1\b[^>]*>(.*?)</h1>", content, flags=re.S | re.I)
+                self.assertIsNotNone(h1_match, f"{rel_path} missing <h1>")
+                h1_html = h1_match.group(1)
+                self.assertIn('class="fa-h1-mod"', h1_html, f"{rel_path} <h1> missing .fa-h1-mod span")
+                h1_text = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", h1_html)).strip().lower()
+                self.assertTrue(
+                    any(kw in h1_text for kw in keywords),
+                    f"{rel_path} <h1> missing localized format/sport modifier keyword in '{h1_text}'",
+                )
+                checked += 1
+        self.assertEqual(checked, 22)
+
+    def test_no_internal_links_or_manifest_hit_firebase_redirects(self):
+        """Scan all allowlisted public HTML files and manifest.json to ensure zero internal links or start_url hit a firebase.json redirect."""
+        import fnmatch
+        from pathlib import Path
+        from urllib.parse import urljoin, urlparse
+        from scripts.stage_hosting_dist import ALLOWED_PUBLIC_DIRS, ALLOWED_ROOT_FILES
+
+        root = Path(self.root_dir)
+        with open(root / "firebase.json", "r", encoding="utf-8") as f:
+            fb_config = json.load(f)
+        redirect_sources = [
+            r["source"] for r in fb_config.get("hosting", {}).get("redirects", []) if r.get("source")
+        ]
+        self.assertIn("/index.html", redirect_sources)
+        self.assertIn("/es/index.html", redirect_sources)
+
+        def matches_redirect(path: str):
+            for source in redirect_sources:
+                if source.endswith("/**"):
+                    prefix = source[:-2]  # e.g. "/templates/"
+                    if path.startswith(prefix):
+                        return source
+                elif "*" in source or "?" in source:
+                    if fnmatch.fnmatch(path, source):
+                        return source
+                elif path == source:
+                    return source
+            return None
+
+        violations = []
+
+        # 1. Check manifest.json start_url
+        manifest_path = root / "manifest.json"
+        self.assertTrue(manifest_path.is_file(), "manifest.json must exist")
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        start_url = manifest.get("start_url", "")
+        self.assertTrue(start_url, "manifest.json must define start_url")
+        resolved_start = urlparse(urljoin("https://playmaker.best/manifest.json", start_url))
+        if resolved_start.netloc == "playmaker.best":
+            matched = matches_redirect(resolved_start.path)
+            if matched:
+                violations.append(
+                    f"manifest.json start_url={start_url!r} resolves to {resolved_start.path!r} (hits redirect {matched!r})"
+                )
+
+        # 2. Scan all public HTML files allowlisted by scripts/stage_hosting_dist.py
+        html_files = []
+        for fname in ALLOWED_ROOT_FILES:
+            if fname.endswith(".html"):
+                p = root / fname
+                if p.is_file():
+                    html_files.append(p)
+        for dname in ALLOWED_PUBLIC_DIRS:
+            dpath = root / dname
+            if dpath.is_dir():
+                for p in sorted(dpath.rglob("*.html")):
+                    if not any(part.startswith(".") for part in p.relative_to(root).parts):
+                        html_files.append(p)
+
+        self.assertGreaterEqual(
+            len(html_files),
+            150,
+            f"Expected at least 150 allowlisted public HTML files, found {len(html_files)}",
+        )
+
+        href_pattern = re.compile(r"""<a\b[^>]*\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')""", re.IGNORECASE)
+        for html_path in html_files:
+            rel = html_path.relative_to(root).as_posix()
+            base_url = f"https://playmaker.best/{rel}"
+            content = html_path.read_text(encoding="utf-8", errors="ignore")
+            for match in href_pattern.finditer(content):
+                href = (match.group(1) if match.group(1) is not None else match.group(2)).strip()
+                if not href or href.startswith(("#", "mailto:", "tel:", "javascript:", "data:")):
+                    continue
+                parsed = urlparse(urljoin(base_url, href))
+                if parsed.scheme not in ("http", "https") or parsed.netloc != "playmaker.best":
+                    continue
+                matched = matches_redirect(parsed.path)
+                if matched:
+                    violations.append(
+                        f"{rel}: href={href!r} resolves to {parsed.path!r} (hits redirect {matched!r})"
+                    )
+
+        self.assertEqual(
+            violations,
+            [],
+            f"Found {len(violations)} internal link(s) or manifest start_url hitting firebase.json redirects:\n"
+            + "\n".join(violations[:30]),
+        )
 
 
 if __name__ == "__main__":

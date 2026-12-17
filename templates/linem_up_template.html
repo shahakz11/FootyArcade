@@ -76,7 +76,7 @@
     
     <!-- Shared Playmaker styles -->
     <link rel="stylesheet" href="../games/tailwind.min.css?v=12"/>
-    <link rel="stylesheet" href="../games/footy-ui.css?v=14"/>
+    <link rel="stylesheet" href="../games/footy-ui.min.css?v=15"/>
 
     <style>
         :root {
@@ -229,7 +229,7 @@
 <body class="bg-background text-on-background font-body turf-pattern min-h-screen pb-24 antialiased selection:bg-accent selection:text-black">
     <!-- Header -->
     <header class="fa-game-header fixed top-0 w-full z-50 bg-background/80 backdrop-blur-xl border-b border-white/5 h-16 flex items-center justify-between px-3 sm:px-6 shadow-xl">
-        <a href="../index.html" class="fa-game-header-brand text-on-surface-variant hover:text-accent transition-colors flex items-center gap-2 sm:gap-3" aria-label="Back to game lobby">
+        <a href="../" class="fa-game-header-brand text-on-surface-variant hover:text-accent transition-colors flex items-center gap-2 sm:gap-3" aria-label="Back to game lobby">
             <span class="material-symbols-outlined text-xl sm:text-2xl" aria-hidden="true">arrow_back</span>
             <img src="../assets/playmaker_header_logo.png" alt="PLAYMAKER" class="h-6 sm:h-8 w-auto object-contain" />
         </a>
@@ -237,7 +237,7 @@
         <!-- Puzzle Title & Day Navigation -->
         <div class="fa-game-header-title flex items-center gap-1.5 sm:gap-3">
             <h1 class="font-headline text-lg sm:text-2xl text-accent uppercase tracking-wider italic">
-                LIN'EM UP
+                <span>LIN'EM UP</span> <span class="fa-h1-mod">· Missing XI Football Quiz</span>
             </h1>
             <div class="flex items-center gap-1">
                 <a id="nav-back-btn" class="text-on-surface-variant hover:text-accent transition-colors flex items-center cursor-pointer gap-0.5 px-2 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10 hidden" title="Play previous puzzle">
@@ -587,7 +587,7 @@
             <span aria-hidden="true">·</span>
             <a href="javascript:void(0)" data-action="open-cookie-settings" class="hover:underline hover:text-accent transition-colors">Cookie Preferences</a>
             <span aria-hidden="true">·</span>
-            <a href="../index.html" class="hover:underline hover:text-accent transition-colors">Arcade Lobby</a>
+            <a href="../" class="hover:underline hover:text-accent transition-colors">Arcade Lobby</a>
         </div>
         <!-- GEO:GAME_FOOTER_LINKS_START -->
         <!-- GEO:GAME_FOOTER_LINKS_END -->
@@ -677,8 +677,8 @@
     </div>
 
     <!-- Shared Static Libraries -->
-    <script src="../games/footy-i18n.js?v=12"></script>
-    <script src="../games/footy-ui.js?v=12"></script>
+    <script src="../games/footy-i18n.min.js?v=15"></script>
+    <script src="../games/footy-ui.min.js?v=15"></script>
 
     <!-- Micro-interaction Script -->
     <script>

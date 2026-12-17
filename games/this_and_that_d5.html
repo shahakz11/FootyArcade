@@ -78,7 +78,7 @@
     
     <!-- Shared Playmaker styles -->
     <link rel="stylesheet" href="../games/tailwind.min.css?v=15"/>
-    <link rel="stylesheet" href="../games/footy-ui.css?v=15"/>
+    <link rel="stylesheet" href="../games/footy-ui.min.css?v=15"/>
 
     <style>
         :root {
@@ -225,7 +225,7 @@
 <body class="bg-background text-on-background font-body turf-pattern min-h-screen pb-24 antialiased selection:bg-accent selection:text-black">
     <!-- Header (Matching standard Playmaker pattern) -->
     <header class="fixed top-0 w-full z-50 bg-background/80 backdrop-blur-xl border-b border-white/5 h-16 flex items-center justify-between px-4 sm:px-6 shadow-xl">
-        <a href="../index.html" class="text-on-surface-variant hover:text-accent transition-colors flex items-center gap-3" aria-label="Back to game lobby">
+        <a href="../" class="text-on-surface-variant hover:text-accent transition-colors flex items-center gap-3" aria-label="Back to game lobby">
             <span class="material-symbols-outlined text-xl sm:text-2xl" aria-hidden="true">arrow_back</span>
             <img src="../assets/playmaker_header_logo.png" alt="PLAYMAKER" class="h-7 md:h-8 w-auto object-contain" />
         </a>
@@ -259,7 +259,7 @@
         <section class="text-center space-y-2">
             <div class="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4">
                 <div class="flex items-center gap-2 justify-center">
-                    <h1 class="font-headline text-3xl sm:text-4xl tracking-wider text-accent uppercase italic neon-text-glow">THIS &amp; THAT</h1>
+                    <h1 class="font-headline text-3xl sm:text-4xl tracking-wider text-accent uppercase italic neon-text-glow"><span>THIS &amp; THAT</span> <span class="fa-h1-mod">· Daily Football Trivia Grid</span></h1>
                     <span class="material-symbols-outlined text-2xl text-accent not-italic neon-text-glow" aria-hidden="true">join_inner</span>
                 </div>
                 <div class="flex items-center gap-1.5 sm:gap-2">
@@ -612,7 +612,7 @@
                         </a>
                     </div>
                     <div class="fa-suggestions-back">
-                        <a href="../index.html">← Back to Playmaker</a>
+                        <a href="../">← Back to Playmaker</a>
                     </div>
                 </section>
 <!-- GEO:SUGGESTIONS_END -->
@@ -648,7 +648,7 @@
             <span aria-hidden="true">·</span>
             <a href="javascript:void(0)" data-action="open-cookie-settings" class="hover:underline hover:text-accent transition-colors">Cookie Preferences</a>
             <span aria-hidden="true">·</span>
-            <a href="../index.html" class="hover:underline hover:text-accent transition-colors">Arcade Lobby</a>
+            <a href="../" class="hover:underline hover:text-accent transition-colors">Arcade Lobby</a>
         </div>
         <!-- GEO:GAME_FOOTER_LINKS_START -->
         <div class="fa-footer-links mt-2">
@@ -791,8 +791,8 @@
     </div>
 
     <!-- Shared Static Libraries -->
-    <script src="../games/footy-i18n.js?v=15"></script>
-    <script src="../games/footy-ui.js?v=15"></script>
+    <script src="../games/footy-i18n.min.js?v=15"></script>
+    <script src="../games/footy-ui.min.js?v=15"></script>
 
     
     <script id="daily-game-data">

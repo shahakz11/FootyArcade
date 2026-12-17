@@ -250,7 +250,7 @@ def render_llms_txt(games):
         f"- **Report a Bug / Data Error (EN):** {SITE_URL}/report-bug.html",
         f"- **Reportar Error / Datos (ES):** {SITE_URL}/es/report-bug.html",
         f"- **Premier League Trivia Hub (EN / ES):** {SITE_URL}/leagues/premier-league/ | {SITE_URL}/es/ligas/premier-league/",
-        f"- **La Liga Trivia Hub (EN / ES):** {SITE_URL}/leagues/la-liga/ | {SITE_URL}/es/ligas/la-liga/",
+        f"- **La Liga / LaLiga Trivia Hub (EN / ES):** {SITE_URL}/leagues/la-liga/ | {SITE_URL}/es/ligas/la-liga/",
         f"- **Champions League Trivia Hub (EN / ES):** {SITE_URL}/leagues/champions-league/ | {SITE_URL}/es/ligas/champions-league/",
         f"- **Serie A Trivia Hub (EN / ES):** {SITE_URL}/leagues/serie-a/ | {SITE_URL}/es/ligas/serie-a/",
         f"- **Bundesliga Trivia Hub (EN / ES):** {SITE_URL}/leagues/bundesliga/ | {SITE_URL}/es/ligas/bundesliga/",
@@ -841,7 +841,7 @@ FOOTER_HUB_LINKS = {
     ],
     "es": [
         ("/es/ligas/premier-league/", "Premier League"),
-        ("/es/ligas/la-liga/", "La Liga"),
+        ("/es/ligas/la-liga/", "LaLiga / La Liga"),
         ("/es/ligas/champions-league/", "Champions League"),
         ("/es/ligas/serie-a/", "Serie A"),
         ("/es/ligas/bundesliga/", "Bundesliga"),
@@ -951,7 +951,7 @@ def render_game_suggestions_fallback(games, current_game_id, lang="en", indent="
     is_es = lang == "es"
     section_title = "MÁS RETOS DIARIOS" if is_es else "MORE DAILY CHALLENGES"
     back_text = "← Volver a Playmaker" if is_es else "← Back to Playmaker"
-    home_url = "../index.html"
+    home_url = "../"
 
     card_lines = []
     for g in live_games:

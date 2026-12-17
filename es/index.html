@@ -72,7 +72,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap" rel="stylesheet"/>
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,diversity_3,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
     <link rel="stylesheet" href="../games/tailwind.min.css?v=15"/>
-    <link rel="stylesheet" href="../games/footy-ui.css?v=15"/>
+    <link rel="stylesheet" href="../games/footy-ui.min.css?v=15"/>
     <style>
         :root { --fa-accent-rgb: 57,255,20; }
         .neon-text-glow { text-shadow: 0 0 10px rgba(57,255,20,0.4); }
@@ -279,7 +279,7 @@
 
     <!-- Header Navigation -->
     <header class="fixed top-0 w-full z-50 bg-background/80 backdrop-blur-xl border-b border-white/5 h-16 flex items-center justify-between px-6 shadow-[0_4px_30px_rgba(0,0,0,0.8)]">
-        <a href="index.html" class="flex items-center group">
+        <a href="/es/" class="flex items-center group">
             <img src="../assets/playmaker_header_logo.png" alt="PLAYMAKER" class="h-8 md:h-9 w-auto object-contain transition-transform group-hover:scale-105" />
             <h1 class="sr-only">PLAYMAKER — Juegos Diarios de Trivia de Fútbol</h1>
         </a>
@@ -381,7 +381,7 @@
         <!-- SEO Body Text (crawlable by search engines) -->
         <section class="max-w-2xl mx-auto text-center">
             <p class="font-body text-on-surface-variant text-sm leading-relaxed">
-                Playmaker es tu destino diario de trivia de fútbol en español. Cada día presentamos nuevos retos para poner a prueba tu conocimiento sobre fichajes millonarios, trayectorias de estrellas de fútbol y máximos goleadores por temporada en La Liga, Premier League, Serie A, Bundesliga, Ligue 1 y competiciones UEFA. Elige tu juego favorito, mantén tu racha diaria y comparte tus resultados al estilo Wordle con tus amigos.
+                Playmaker es tu destino diario de trivia de fútbol en español. Cada día presentamos nuevos retos para poner a prueba tu conocimiento sobre fichajes millonarios, trayectorias de estrellas de fútbol y máximos goleadores por temporada en LaLiga (La Liga), Premier League, Serie A, Bundesliga, Ligue 1 y competiciones UEFA. Elige tu juego favorito, mantén tu racha diaria y comparte tus resultados al estilo Wordle con tus amigos.
             </p>
         </section>
 
@@ -423,7 +423,7 @@
                 </a>
                 <a href="/es/ligas/la-liga/" class="glass-card rounded-xl px-4 py-3.5 flex items-center justify-between gap-3 border border-white/10 hover:border-accent/40 transition-colors group">
                     <div>
-                        <span class="block font-headline text-lg uppercase italic text-on-background group-hover:text-accent transition-colors">La Liga</span>
+                        <span class="block font-headline text-lg uppercase italic text-on-background group-hover:text-accent transition-colors">LaLiga · La Liga</span>
                         <span class="block font-mono text-[11px] text-on-surface-variant">13 temporadas Pichichi · 5 partidos históricos</span>
                     </div>
                     <span class="material-symbols-outlined text-accent text-[18px] group-hover:translate-x-0.5 transition-transform" aria-hidden="true">arrow_forward</span>
@@ -687,7 +687,7 @@
         <div class="fa-footer-links mt-2">
             <a href="/es/ligas/premier-league/" class="hover:underline hover:text-accent transition-colors">Premier League</a>
             <span aria-hidden="true">·</span>
-            <a href="/es/ligas/la-liga/" class="hover:underline hover:text-accent transition-colors">La Liga</a>
+            <a href="/es/ligas/la-liga/" class="hover:underline hover:text-accent transition-colors">LaLiga / La Liga</a>
             <span aria-hidden="true">·</span>
             <a href="/es/ligas/champions-league/" class="hover:underline hover:text-accent transition-colors">Champions League</a>
             <span aria-hidden="true">·</span>
@@ -710,9 +710,9 @@
 <!-- GEO:HOME_FOOTER_LINKS_END -->
     </footer>
 
-    <script src="../games/footy-i18n.js?v=15"></script>
-    <script src="../games/footy-ui.js?v=15"></script>
-    <script src="../games/footy-lobby.js?v=15"></script>
+    <script src="../games/footy-i18n.min.js?v=15"></script>
+    <script src="../games/footy-ui.min.js?v=15"></script>
+    <script src="../games/footy-lobby.min.js?v=15"></script>
     <script>
         if (typeof FootyLobby !== 'undefined' && typeof FootyLobby.init === 'function') {
             FootyLobby.init({

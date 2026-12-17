@@ -83,12 +83,30 @@ IGNORED_METADATA_NAMES: frozenset[str] = frozenset(
 )
 
 
+# Unminified shared runtime source files kept in games/ for tests & Tailwind scanning
+# but excluded from Firebase Hosting dist/ in favor of their .min.{js,css} siblings.
+EXCLUDED_GAMES_SOURCE_FILES: frozenset[str] = frozenset(
+    {
+        "footy-ui.js",
+        "footy-i18n.js",
+        "footy-ui.css",
+        "footy-lobby.js",
+    }
+)
+
+
 def _is_hidden_or_metadata(name: str) -> bool:
     return name.startswith(".") or name in IGNORED_METADATA_NAMES
 
 
-def _copy_ignore(_directory: str, names: list[str]) -> set[str]:
-    return {name for name in names if _is_hidden_or_metadata(name)}
+def _make_copy_ignore(games_root: Path):
+    def _copy_ignore(directory: str, names: list[str]) -> set[str]:
+        ignored = {name for name in names if _is_hidden_or_metadata(name)}
+        if Path(directory).resolve() == games_root:
+            ignored.update(name for name in names if name in EXCLUDED_GAMES_SOURCE_FILES)
+        return ignored
+
+    return _copy_ignore
 
 
 def stage_hosting_dist(
@@ -115,12 +133,13 @@ def stage_hosting_dist(
             continue
         shutil.copy2(src, target_dir / filename)
 
+    copy_ignore = _make_copy_ignore((repo_root / "games").resolve())
     for dirname in ALLOWED_PUBLIC_DIRS:
         src_dir = repo_root / dirname
         if not src_dir.is_dir():
             missing_sources.append(f"{dirname}/")
             continue
-        shutil.copytree(src_dir, target_dir / dirname, ignore=_copy_ignore)
+        shutil.copytree(src_dir, target_dir / dirname, ignore=copy_ignore)
 
     if missing_sources:
         raise FileNotFoundError(
@@ -221,6 +240,8 @@ def verify_staged_dist(
             ext = Path(fname).suffix.lower()
             if ext in forbidden_extensions:
                 errors.append(f"Forbidden file extension ({ext}) in dist/: {rel_path}")
+            if rel_root == Path("games") and fname in EXCLUDED_GAMES_SOURCE_FILES:
+                errors.append(f"Unminified runtime source file must not be staged in dist/: {rel_path}")
 
     # 5. Verify sitemap.xml routes exist in dist/.
     sitemap_routes = 0
