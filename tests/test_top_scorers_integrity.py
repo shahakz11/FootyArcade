@@ -191,7 +191,7 @@ class TestTopScorersCsvAndVerifier(unittest.TestCase):
             verifier.audit_top_scorers(999)
             msgs = [i["message"] for i in verifier.issues if i["severity"] == "ERROR"]
             self.assertTrue(any("Missing player_id" in m for m in msgs), f"Expected missing player_id error, got: {msgs}")
-            self.assertTrue(any("Duplicate player_id" in m for m in msgs), f"Expected duplicate player_id error, got: {msgs}")
+            self.assertTrue(any("Duplicate scorer player_id" in m for m in msgs), f"Expected duplicate player_id error, got: {msgs}")
 
         # 2. Corrupted appearance counts (goals > appearances across club-era board)
         corrupted_apps = {

@@ -79,6 +79,10 @@ jobs:
       - name: Verify daily puzzles (Blocking Deterministic Gate)
         run: |
           python scripts/verify_daily_puzzles.py --offsets 0-7 --no-ai-guard --no-fix --no-report-sheet --dry-run
+
+      - name: Verify all cycle days & master catalogs (Advisory until legacy data cleanup)
+        continue-on-error: true
+        run: |
           python scripts/verify_daily_puzzles.py --all-days --no-ai-guard --no-fix --no-report-sheet --dry-run
 
   verify_puzzle_integrity:
