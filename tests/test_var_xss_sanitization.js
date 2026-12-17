@@ -250,6 +250,7 @@ async function runTests() {
         }]));
         store.set(cacheTimeKey, String(Date.now()));
 
+        let fetchCalls = 0;
         const sandbox = {
             console,
             window: {},
@@ -277,21 +278,24 @@ async function runTests() {
             },
             navigator: { userAgent: '' },
             location: { pathname: '/games/top_transfers.html', search: '', href: 'https://playmaker.best/games/top_transfers.html' },
-            fetch: async () => ({
-                ok: true,
-                json: async () => ({
-                    status: 'success',
-                    overrides: [{
-                        gameId: 'top_transfers',
-                        puzzleNum: 99,
-                        player_name: '<span data-xss-marker="1">Fresh Mbappé</span>',
-                        from_club: '<span data-xss-club="1">Monaco</span>',
-                        to_club: 'PSG<script>alert(1)</script>',
-                        year: '2018',
-                        fee_amount: 180000000,
-                    }],
-                }),
-            }),
+            fetch: async () => {
+                fetchCalls++;
+                return {
+                    ok: true,
+                    json: async () => ({
+                        status: 'success',
+                        overrides: [{
+                            gameId: 'top_transfers',
+                            puzzleNum: 99,
+                            player_name: '<span data-xss-marker="1">Fresh Mbappé</span>',
+                            from_club: '<span data-xss-club="1">Monaco</span>',
+                            to_club: 'PSG<script>alert(1)</script>',
+                            year: '2018',
+                            fee_amount: 180000000,
+                        }],
+                    }),
+                };
+            },
             addEventListener: () => {},
             setTimeout,
             clearTimeout,
@@ -300,14 +304,23 @@ async function runTests() {
         vm.createContext(sandbox);
         vm.runInContext(footyUiCode, sandbox);
 
-        const received = [];
-        await sandbox.FootyUI.syncPuzzleOverrides('top_transfers', 99, (ovs) => received.push(ovs));
-        assert.strictEqual(received.length, 2, 'Expected both cached and fetched callback invocations');
-        assert.strictEqual(received[0][0].player_name, "Cached O'Shea");
-        assert.strictEqual(received[0][0].from_club, 'Cached Club');
-        assert.strictEqual(received[1][0].player_name, 'Fresh Mbappé');
-        assert.strictEqual(received[1][0].from_club, 'Monaco');
-        assert.strictEqual(received[1][0].to_club, 'PSG');
+        // 4a. Fresh localStorage cache hit sanitizes cached overrides and returns early without fetch
+        const cachedReceived = [];
+        await sandbox.FootyUI.syncPuzzleOverrides('top_transfers', 99, (ovs) => cachedReceived.push(ovs));
+        assert.strictEqual(fetchCalls, 0, 'Fresh localStorage hit must not trigger fetch');
+        assert.strictEqual(cachedReceived.length, 1, 'Expected single callback invocation on fresh cache hit');
+        assert.strictEqual(cachedReceived[0][0].player_name, "Cached O'Shea");
+        assert.strictEqual(cachedReceived[0][0].from_club, 'Cached Club');
+
+        // 4b. Expired cache triggers fetch, sanitizes fetched overrides, and persists sanitized JSON
+        store.set(cacheTimeKey, String(Date.now() - 20 * 60 * 1000));
+        const fetchedReceived = [];
+        await sandbox.FootyUI.syncPuzzleOverrides('top_transfers', 99, (ovs) => fetchedReceived.push(ovs));
+        assert.strictEqual(fetchCalls, 1, 'Expired cache must trigger exactly one fetch');
+        assert.strictEqual(fetchedReceived.length, 1, 'Expected single callback invocation on fetched overrides');
+        assert.strictEqual(fetchedReceived[0][0].player_name, 'Fresh Mbappé');
+        assert.strictEqual(fetchedReceived[0][0].from_club, 'Monaco');
+        assert.strictEqual(fetchedReceived[0][0].to_club, 'PSG');
 
         const persisted = JSON.parse(store.get(cacheKey));
         assert.strictEqual(persisted[0].player_name, 'Fresh Mbappé');
