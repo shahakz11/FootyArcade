@@ -633,6 +633,11 @@ var VAR_MAX_WATERFALL_ATTEMPTS = 2;
 var VAR_RATE_LIMIT_WINDOW_SEC = 60;
 var VAR_VISITOR_MAX_PER_WINDOW = 5;
 var VAR_GLOBAL_MAX_PER_WINDOW = 30;
+var VAR_GLOBAL_MAX_PER_DAY = 300;
+var VAR_RATE_LIMIT_LOCK_TIMEOUT_MS = 3000;
+var VAR_DAILY_RL_TTL_SECONDS = 21600; // 6 hours (Apps Script CacheService maximum)
+var VAR_DAILY_RL_PROP_KEY = 'VAR_DAILY_RL_STATE';
+var VAR_RULING_CACHE_TTL_SECONDS = 21600; // 6 hours (Apps Script CacheService maximum)
 
 /**
  * Validates VAR appeal payload fields against strict allowlists and length bounds.
@@ -668,19 +673,94 @@ function validateVarPayload(payload) {
 }
 
 /**
- * Enforces per-visitor and global rate limits for VAR checks using CacheService.getScriptCache().
+ * Strictly parses a non-negative integer string from cache/properties.
+ * Returns 0 for null/undefined/empty string, or NaN for invalid/negative values.
+ */
+function parseNonNegativeIntStrict_(raw) {
+  if (raw === null || raw === undefined || raw === '') {
+    return 0;
+  }
+  var str = String(raw);
+  if (!/^\d+$/.test(str)) {
+    return NaN;
+  }
+  var parsed = parseInt(str, 10);
+  if (isNaN(parsed) || parsed < 0) {
+    return NaN;
+  }
+  return parsed;
+}
+
+/**
+ * Normalizes a VAR guess string for deterministic CacheService deduplication keys.
+ */
+function normalizeVarGuessForCache_(guess) {
+  var str = String(guess || '');
+  if (typeof str.normalize === 'function') {
+    str = str.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  }
+  return str.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, '_');
+}
+
+/**
+ * Builds a CacheService key for deduplicating repeated VAR appeals on the same
+ * (gameId, puzzleId, normalizedGuess). Returns null if puzzleId is absent/zero
+ * or guess is empty so unrelated puzzles never collide.
+ */
+function buildVarRulingCacheKey_(gameId, puzzleId, guess) {
+  var cleanGameId = typeof gameId === 'string' ? gameId.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '') : '';
+  if (!cleanGameId) {
+    return null;
+  }
+  if (puzzleId === undefined || puzzleId === null) {
+    return null;
+  }
+  var puzzleKey = String(puzzleId).trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 48);
+  if (!puzzleKey || puzzleKey === '0') {
+    return null;
+  }
+  var normGuess = normalizeVarGuessForCache_(guess).slice(0, 120);
+  if (!normGuess) {
+    return null;
+  }
+  return 'var_ruling_v1_' + cleanGameId + '_' + puzzleKey + '_' + normGuess;
+}
+
+/**
+ * Atomically enforces per-visitor, global per-minute, and global UTC-daily rate
+ * limits for VAR checks under LockService.getScriptLock().
+ * Persists the daily counter in Script Properties alongside ScriptCache so
+ * 6-hour CacheService TTL/eviction cannot reset the daily budget.
+ * Fails closed ({ allowed: false, scope: 'error' }) if LockService or
+ * CacheService is unavailable, lock acquisition times out, counters are
+ * corrupted, or any exception occurs.
  * Returns { allowed: boolean, scope?: string }.
  */
 function checkAndIncrementVarRateLimit(visitorId, sessionId) {
-  if (typeof CacheService === 'undefined' || !CacheService || typeof CacheService.getScriptCache !== 'function') {
-    return { allowed: true };
-  }
+  var lock = null;
+  var lockAcquired = false;
   try {
-    var cache = CacheService.getScriptCache();
-    if (!cache) {
-      return { allowed: true };
+    if (typeof CacheService === 'undefined' || !CacheService || typeof CacheService.getScriptCache !== 'function') {
+      return { allowed: false, scope: 'error' };
     }
-    var bucket = Math.floor(Date.now() / (VAR_RATE_LIMIT_WINDOW_SEC * 1000));
+    if (typeof LockService === 'undefined' || !LockService || typeof LockService.getScriptLock !== 'function') {
+      return { allowed: false, scope: 'error' };
+    }
+
+    var cache = CacheService.getScriptCache();
+    if (!cache || typeof cache.get !== 'function' || typeof cache.put !== 'function') {
+      return { allowed: false, scope: 'error' };
+    }
+
+    lock = LockService.getScriptLock();
+    if (!lock || typeof lock.tryLock !== 'function' || !lock.tryLock(VAR_RATE_LIMIT_LOCK_TIMEOUT_MS)) {
+      return { allowed: false, scope: 'error' };
+    }
+    lockAcquired = true;
+
+    var nowMs = Date.now();
+    var bucket = Math.floor(nowMs / (VAR_RATE_LIMIT_WINDOW_SEC * 1000));
+    var utcDay = new Date(nowMs).toISOString().slice(0, 10);
     var rawActor = (typeof visitorId === 'string' && visitorId.trim())
       ? visitorId.trim()
       : ((typeof sessionId === 'string' && sessionId.trim()) ? sessionId.trim() : 'anon');
@@ -688,9 +768,47 @@ function checkAndIncrementVarRateLimit(visitorId, sessionId) {
 
     var visitorCacheKey = 'var_rl_v_' + bucket + '_' + actorKey;
     var globalCacheKey = 'var_rl_g_' + bucket;
+    var dailyCacheKey = 'var_rl_d_' + utcDay;
 
-    var visitorCount = parseInt(cache.get(visitorCacheKey) || '0', 10) || 0;
-    var globalCount = parseInt(cache.get(globalCacheKey) || '0', 10) || 0;
+    var visitorCount = parseNonNegativeIntStrict_(cache.get(visitorCacheKey));
+    var globalCount = parseNonNegativeIntStrict_(cache.get(globalCacheKey));
+    var cacheDailyCount = parseNonNegativeIntStrict_(cache.get(dailyCacheKey));
+
+    if (isNaN(visitorCount) || isNaN(globalCount) || isNaN(cacheDailyCount)) {
+      return { allowed: false, scope: 'error' };
+    }
+
+    var dailyCap = VAR_GLOBAL_MAX_PER_DAY;
+    var propDailyCount = 0;
+    var scriptProps = null;
+    if (typeof PropertiesService !== 'undefined' && PropertiesService && typeof PropertiesService.getScriptProperties === 'function') {
+      scriptProps = PropertiesService.getScriptProperties();
+      if (scriptProps && typeof scriptProps.getProperty === 'function') {
+        var configuredDailyCap = scriptProps.getProperty('VAR_GLOBAL_MAX_PER_DAY');
+        if (configuredDailyCap !== null && configuredDailyCap !== undefined && String(configuredDailyCap).trim() !== '') {
+          var parsedCap = parseNonNegativeIntStrict_(String(configuredDailyCap).trim());
+          if (!isNaN(parsedCap) && parsedCap > 0) {
+            dailyCap = parsedCap;
+          }
+        }
+        var rawDailyProp = scriptProps.getProperty(VAR_DAILY_RL_PROP_KEY);
+        if (rawDailyProp !== null && rawDailyProp !== undefined && rawDailyProp !== '') {
+          var parsedDailyProp = JSON.parse(rawDailyProp);
+          if (!parsedDailyProp || typeof parsedDailyProp !== 'object') {
+            return { allowed: false, scope: 'error' };
+          }
+          if (parsedDailyProp.day === utcDay) {
+            var parsedPropCount = parseNonNegativeIntStrict_(parsedDailyProp.count);
+            if (isNaN(parsedPropCount)) {
+              return { allowed: false, scope: 'error' };
+            }
+            propDailyCount = parsedPropCount;
+          }
+        }
+      }
+    }
+
+    var dailyCount = Math.max(cacheDailyCount, propDailyCount);
 
     if (visitorCount >= VAR_VISITOR_MAX_PER_WINDOW) {
       return { allowed: false, scope: 'visitor' };
@@ -698,14 +816,35 @@ function checkAndIncrementVarRateLimit(visitorId, sessionId) {
     if (globalCount >= VAR_GLOBAL_MAX_PER_WINDOW) {
       return { allowed: false, scope: 'global' };
     }
+    if (dailyCount >= dailyCap) {
+      return { allowed: false, scope: 'daily' };
+    }
 
     var ttl = VAR_RATE_LIMIT_WINDOW_SEC + 5;
+    var nextDailyCount = dailyCount + 1;
     cache.put(visitorCacheKey, String(visitorCount + 1), ttl);
     cache.put(globalCacheKey, String(globalCount + 1), ttl);
+    cache.put(dailyCacheKey, String(nextDailyCount), VAR_DAILY_RL_TTL_SECONDS);
+
+    if (scriptProps && typeof scriptProps.setProperty === 'function') {
+      scriptProps.setProperty(VAR_DAILY_RL_PROP_KEY, JSON.stringify({
+        day: utcDay,
+        count: nextDailyCount
+      }));
+    }
+
     return { allowed: true };
   } catch (rlErr) {
-    console.warn('VAR rate limit cache error:', rlErr);
-    return { allowed: true };
+    console.warn('VAR rate limit failed closed:', rlErr);
+    return { allowed: false, scope: 'error' };
+  } finally {
+    if (lock && lockAcquired) {
+      try {
+        lock.releaseLock();
+      } catch (releaseErr) {
+        console.warn('VAR rate limit lock release failed:', releaseErr);
+      }
+    }
   }
 }
 
@@ -851,22 +990,6 @@ function handleVarCheck(payload) {
 
   var visitorId = sanitizeVarText(payload.visitorId || '', 128);
   var sessionId = sanitizeVarText(payload.sessionId || '', 128);
-  var rateLimitResult = checkAndIncrementVarRateLimit(visitorId, sessionId);
-  if (!rateLimitResult.allowed) {
-    return ContentService.createTextOutput(JSON.stringify({
-      status: 'error',
-      accepted: false,
-      isError: true,
-      rateLimited: true,
-      message: 'Rate limit exceeded. Please wait before submitting another VAR appeal.',
-      reason: 'Too many VAR appeals in a short period. Please wait a minute and try again.'
-    })).setMimeType(ContentService.MimeType.JSON);
-  }
-
-  var timestamp = new Date().toISOString();
-  var scriptProps = PropertiesService.getScriptProperties();
-  var geminiApiKey = (scriptProps.getProperty('GEMINI_API_KEY') || '').trim();
-
   var gameId = sanitizeVarText(payload.gameId || '', 64);
   var puzzleNum = payload.puzzleNum || 0;
   var puzzleId = payload.puzzleId !== undefined ? payload.puzzleId : (payload.contentPuzzleId !== undefined ? payload.contentPuzzleId : puzzleNum);
@@ -874,6 +997,54 @@ function handleVarCheck(payload) {
   var guess = sanitizeVarText(payload.guess || '', 150);
   var context = sanitizeVarText(payload.context || '', 600);
   var url = sanitizeVarText(payload.url || '', 500);
+
+  // Deduplicate repeated identical (gameId, puzzleId, normalizedGuess) appeals from CacheService
+  // before charging rate-limit budget or upstream Gemini API calls.
+  var rulingCacheKey = buildVarRulingCacheKey_(gameId, puzzleId, guess);
+  if (rulingCacheKey) {
+    var cachedRuling = safeCacheGetJson_(rulingCacheKey);
+    if (cachedRuling && typeof cachedRuling === 'object' && typeof cachedRuling.accepted === 'boolean' && cachedRuling.isError !== true) {
+      return ContentService.createTextOutput(JSON.stringify({
+        status: 'success',
+        accepted: cachedRuling.accepted === true,
+        reason: sanitizeVarText(cachedRuling.reason || '', 400),
+        stat: sanitizeVarText(cachedRuling.stat || '', 120),
+        fee_amount: Number(cachedRuling.fee_amount) || 0,
+        year: sanitizeVarText(cachedRuling.year || '', 32),
+        from_club: sanitizeVarText(cachedRuling.from_club || '', 120),
+        to_club: sanitizeVarText(cachedRuling.to_club || '', 120),
+        goals: parseInt(cachedRuling.goals, 10) || 0,
+        club: sanitizeVarText(cachedRuling.club || '', 120),
+        appearances: sanitizeVarText(cachedRuling.appearances || '', 32),
+        nationality: sanitizeVarText(cachedRuling.nationality || '', 80),
+        table_number: parseInt(cachedRuling.table_number, 10) || 0,
+        table_numbers: Array.isArray(cachedRuling.table_numbers) ? cachedRuling.table_numbers : [],
+        isError: false
+      })).setMimeType(ContentService.MimeType.JSON);
+    }
+  }
+
+  var rateLimitResult = checkAndIncrementVarRateLimit(visitorId, sessionId);
+  if (!rateLimitResult.allowed) {
+    var rateLimitReason = 'Too many VAR appeals in a short period. Please wait a minute and try again.';
+    if (rateLimitResult.scope === 'daily') {
+      rateLimitReason = 'Daily VAR review limit reached. Please try again tomorrow.';
+    } else if (rateLimitResult.scope === 'error') {
+      rateLimitReason = 'VAR review service is temporarily unavailable. Please try again shortly.';
+    }
+    return ContentService.createTextOutput(JSON.stringify({
+      status: 'error',
+      accepted: false,
+      isError: true,
+      rateLimited: true,
+      message: 'Rate limit exceeded. Please wait before submitting another VAR appeal.',
+      reason: rateLimitReason
+    })).setMimeType(ContentService.MimeType.JSON);
+  }
+
+  var timestamp = new Date().toISOString();
+  var scriptProps = PropertiesService.getScriptProperties();
+  var geminiApiKey = (scriptProps.getProperty('GEMINI_API_KEY') || '').trim();
 
   var varResult = {
     accepted: false,
@@ -1207,7 +1378,7 @@ function handleVarCheck(payload) {
     console.error('Sheet logging error:', sheetErr);
   }
 
-  return ContentService.createTextOutput(JSON.stringify({
+  var responsePayload = {
     status: 'success',
     accepted: varResult.accepted,
     reason: sanitizeVarText(varResult.reason, 400),
@@ -1223,7 +1394,14 @@ function handleVarCheck(payload) {
     table_number: varResult.table_number || 0,
     table_numbers: varResult.table_numbers || [],
     isError: varResult.isError === true
-  })).setMimeType(ContentService.MimeType.JSON);
+  };
+
+  if (rulingCacheKey && !responsePayload.isError) {
+    safeCachePutJson_(rulingCacheKey, responsePayload, VAR_RULING_CACHE_TTL_SECONDS);
+  }
+
+  return ContentService.createTextOutput(JSON.stringify(responsePayload))
+    .setMimeType(ContentService.MimeType.JSON);
 }
 
 /**

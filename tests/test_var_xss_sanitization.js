@@ -62,9 +62,23 @@ function loadGasSandbox({ geminiKey = 'test-gemini-key', sheets = {}, urlFetchHa
         },
     };
 
+    const cacheStore = new Map();
     const sandbox = {
         console: { log: () => {}, warn: () => {}, error: () => {} },
         Logger: { log: () => {} },
+        CacheService: {
+            getScriptCache: () => ({
+                get: (k) => (cacheStore.has(k) ? cacheStore.get(k) : null),
+                put: (k, v) => { cacheStore.set(k, String(v)); },
+                remove: (k) => { cacheStore.delete(k); },
+            }),
+        },
+        LockService: {
+            getScriptLock: () => ({
+                tryLock: () => true,
+                releaseLock: () => {},
+            }),
+        },
         PropertiesService: {
             getScriptProperties: () => ({
                 getProperty: (key) => (key === 'GEMINI_API_KEY' ? geminiKey : ''),
@@ -188,6 +202,7 @@ async function runTests() {
 
         // Flip Status to Approved and verify sanitized output
         ovSheet._rows[1][11] = 'Approved';
+        sandbox.invalidateOverridesCache_('top_transfers');
         const approvedRes = JSON.parse(sandbox.doGet({
             parameter: { action: 'get_overrides', gameId: 'top_transfers', puzzleNum: '1' },
         }).getContent());
