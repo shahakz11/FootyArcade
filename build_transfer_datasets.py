@@ -20,6 +20,205 @@ from scripts.alias_utils import (
 from scripts.nationality_utils import normalize_nationality
 
 
+BIG5_LEAGUE_COMPS = {'GB1', 'ES1', 'IT1', 'L1', 'FR1'}
+EXTRA_DOMESTIC_EURO_COMPS = {'NL1', 'PO1', 'TR1', 'SC1', 'BE1', 'GR1', 'DK1', 'RU1', 'UKR1'}
+EXTRA_EURO_ALL_COMPS = EXTRA_DOMESTIC_EURO_COMPS | BIG5_LEAGUE_COMPS | {'CL', 'EL'}
+
+
+def build_big5_club_era_candidates(df_apps_target):
+    """Section 6b: Post-2012 club-era top scorer targets restricted to Big-5 league clubs."""
+    df_club_apps = df_apps_target[df_apps_target['competition_id'] != 'FIWC'].copy()
+    if 'player_club_id' in df_club_apps.columns:
+        big5_club_ids = set(
+            df_club_apps[df_club_apps['competition_id'].isin(BIG5_LEAGUE_COMPS)]['player_club_id']
+            .dropna()
+            .astype(int)
+        )
+        df_club_apps = df_club_apps[
+            df_club_apps['player_club_id'].notna() &
+            df_club_apps['player_club_id'].astype(int).isin(big5_club_ids)
+        ].copy()
+    else:
+        big5_club_names = set(
+            df_club_apps[df_club_apps['competition_id'].isin(BIG5_LEAGUE_COMPS)]['club_name']
+            .dropna()
+            .astype(str)
+        )
+        df_club_apps = df_club_apps[df_club_apps['club_name'].isin(big5_club_names)].copy()
+
+    if df_club_apps.empty:
+        return [], pd.DataFrame(columns=['club_name', 'player_id', 'player_name', 'country_of_citizenship', 'goals', 'appearances'])
+
+    club_era_stats = df_club_apps.groupby(['club_name', 'player_id', 'player_name', 'country_of_citizenship']).agg(
+        goals=('goals', 'sum'),
+        appearances=('appearance_id', 'count'),
+    ).reset_index()
+    club_era_stats = club_era_stats[club_era_stats['goals'] > 0].copy()
+
+    club_era_candidates = []
+    for club_name, grp in club_era_stats.groupby('club_name'):
+        if not club_name or len(grp) < 10:
+            continue
+        top10 = grp.sort_values(by=['goals', 'appearances'], ascending=[False, True]).head(10).copy()
+        total_top10_goals = int(top10['goals'].sum())
+        club_era_candidates.append((total_top10_goals, club_name, top10))
+
+    club_era_candidates.sort(key=lambda x: (-x[0], x[1]))
+    return club_era_candidates, club_era_stats
+
+
+def build_extra_euro_club_era_candidates(
+    df_apps_merged,
+    df_players,
+    club_id_to_name,
+    existing_cand_clubs,
+    clean_club_name_fn,
+    qualifying_rounds=None,
+):
+    """Section 6c: Full domestic + UEFA club-era totals for covered non-Big-5 European leagues.
+
+    Counts ALL club appearances before filtering to goals > 0, and restricts to clubs
+    whose domestic league is covered by EXTRA_DOMESTIC_EURO_COMPS so clubs from uncovered
+    leagues (e.g. Austria, Norway, Croatia, Czechia, Romania, Serbia, Switzerland) do not
+    ship with UEFA-only totals under a full (2012-2026) label.
+    """
+    df_post2012 = df_apps_merged[df_apps_merged['season'] >= 2012].copy()
+    if qualifying_rounds:
+        df_post2012 = df_post2012[
+            ~((df_post2012['competition_id'].isin(['CL', 'EL'])) & (df_post2012['round'].isin(qualifying_rounds)))
+        ].copy()
+
+    extra_domestic_club_ids = set(
+        df_post2012[df_post2012['competition_id'].isin(EXTRA_DOMESTIC_EURO_COMPS)]['player_club_id']
+        .dropna()
+        .astype(int)
+    )
+    df_euro_apps = df_post2012[
+        (df_post2012['competition_id'].isin(EXTRA_EURO_ALL_COMPS)) &
+        (df_post2012['player_club_id'].notna()) &
+        (df_post2012['player_club_id'].astype(int).isin(extra_domestic_club_ids))
+    ].copy()
+
+    if df_euro_apps.empty:
+        return [], pd.DataFrame(columns=['club_name', 'player_id', 'player_name', 'country_of_citizenship', 'goals', 'appearances'])
+
+    df_euro_apps['goals'] = pd.to_numeric(df_euro_apps['goals'], errors='coerce').fillna(0).astype(int)
+    df_euro_apps['club_name'] = (
+        df_euro_apps['player_club_id']
+        .map(lambda cid: club_id_to_name.get(int(cid), '') if pd.notna(cid) else '')
+        .apply(clean_club_name_fn)
+    )
+    df_euro_apps = df_euro_apps[
+        (df_euro_apps['club_name'].fillna('').str.strip() != '') &
+        (~df_euro_apps['club_name'].isin(existing_cand_clubs))
+    ].copy()
+    if 'country_of_citizenship' in df_euro_apps.columns:
+        df_euro_apps = df_euro_apps.drop(columns=['country_of_citizenship'])
+    df_euro_apps = pd.merge(
+        df_euro_apps,
+        df_players[['player_id', 'country_of_citizenship']],
+        on='player_id',
+        how='left',
+    )
+    df_euro_apps['country_of_citizenship'] = (
+        df_euro_apps['country_of_citizenship'].fillna('').astype(str).apply(normalize_nationality)
+    )
+
+    # Aggregate ALL appearances first, then filter to players with goals > 0
+    euro_club_stats = df_euro_apps.groupby(['club_name', 'player_id', 'player_name', 'country_of_citizenship']).agg(
+        goals=('goals', 'sum'),
+        appearances=('appearance_id', 'count'),
+    ).reset_index()
+    euro_club_stats = euro_club_stats[euro_club_stats['goals'] > 0].copy()
+
+    euro_club_candidates = []
+    for club_name, grp in euro_club_stats.groupby('club_name'):
+        if not club_name or len(grp) < 10:
+            continue
+        top10 = grp.sort_values(by=['goals', 'appearances'], ascending=[False, True]).head(10).copy()
+        euro_club_candidates.append((int(top10['goals'].sum()), club_name, top10))
+    euro_club_candidates.sort(key=lambda x: (-x[0], x[1]))
+    return euro_club_candidates, euro_club_stats
+
+
+def backfill_scorer_player_ids(existing_df, seasonal_targets, all_club_era_candidates, df_players):
+    """Backfill integer player_id for preserved Days 1..N without changing targets or rankings."""
+    out_df = existing_df.copy()
+    if 'player_id' not in out_df.columns:
+        out_df['player_id'] = pd.NA
+
+    exact_lookup = {}
+    target_name_lookup = {}
+    for target_label, top10 in seasonal_targets:
+        for _, r in top10.iterrows():
+            pid = int(r['player_id'])
+            norm_nm = normalize_search_text(str(r['player_name']))
+            g = int(r['goals'])
+            a = int(r['appearances'])
+            exact_lookup.setdefault((target_label, norm_nm, g, a), []).append(pid)
+            target_name_lookup.setdefault((target_label, norm_nm), []).append(pid)
+    for _, club_name, top10 in all_club_era_candidates:
+        target_label = f"{club_name} (2012–2026)"
+        for _, r in top10.iterrows():
+            pid = int(r['player_id'])
+            norm_nm = normalize_search_text(str(r['player_name']))
+            g = int(r['goals'])
+            a = int(r['appearances'])
+            exact_lookup.setdefault((target_label, norm_nm, g, a), []).append(pid)
+            target_name_lookup.setdefault((target_label, norm_nm), []).append(pid)
+
+    players_by_name_nat = {}
+    players_by_name = {}
+    if df_players is not None and not df_players.empty:
+        for _, r in df_players[['player_id', 'name', 'country_of_citizenship']].dropna(subset=['player_id', 'name']).iterrows():
+            pid = int(r['player_id'])
+            nm = normalize_search_text(str(r['name']))
+            nat = normalize_search_text(normalize_nationality(str(r.get('country_of_citizenship') or '')))
+            if nm:
+                players_by_name_nat.setdefault((nm, nat), []).append(pid)
+                players_by_name.setdefault(nm, []).append(pid)
+
+    used_per_day = {}
+    resolved_ids = []
+    for _, row in out_df.iterrows():
+        day = int(float(row['game_day']))
+        used = used_per_day.setdefault(day, set())
+        existing_pid = row.get('player_id')
+        if pd.notna(existing_pid) and str(existing_pid).strip() != '':
+            pid = int(float(existing_pid))
+            used.add(pid)
+            resolved_ids.append(pid)
+            continue
+
+        target_label = str(row.get('selected_target') or '')
+        norm_nm = normalize_search_text(str(row.get('player_name') or ''))
+        norm_nat = normalize_search_text(normalize_nationality(str(row.get('nationality') or '')))
+        g = int(float(row.get('goals', 0) or 0))
+        a = int(float(row.get('appearances', 0) or 0))
+
+        cands = (
+            exact_lookup.get((target_label, norm_nm, g, a))
+            or target_name_lookup.get((target_label, norm_nm))
+            or players_by_name_nat.get((norm_nm, norm_nat))
+            or players_by_name.get(norm_nm)
+            or []
+        )
+        chosen = None
+        for cid in cands:
+            if cid not in used:
+                chosen = cid
+                break
+        if chosen is None and cands:
+            chosen = cands[0]
+        if chosen is None:
+            chosen = make_custom_player_id(str(row.get('player_name') or ''), str(row.get('nationality') or ''))
+        used.add(chosen)
+        resolved_ids.append(chosen)
+
+    out_df['player_id'] = resolved_ids
+    return out_df
+
+
 def _read_existing_csv_prefix(csv_path, preserve_max_day=180):
     """Read exact raw header + rows for game_day <= preserve_max_day to preserve bytes verbatim."""
     if not os.path.exists(csv_path):
@@ -67,6 +266,7 @@ def main():
     parser.add_argument("--target-days", type=int, default=360, help="Target total days per dataset (default: 360)")
     parser.add_argument("--preserve-days", type=int, default=180, help="Preserve existing Days 1..N verbatim (default: 180)")
     parser.add_argument("--skip-catalogs", action="store_true", help="Skip regenerating all_players.json and all_clubs.json")
+    parser.add_argument("--only-top-scorers", action="store_true", help="Only regenerate daily_scorers_games.csv without rewriting transfer/destination CSVs")
     args = parser.parse_args()
     num_days = args.target_days
     preserve_days = args.preserve_days
@@ -954,70 +1154,33 @@ def main():
             top_scorers = edition_scorers.sort_values(by=['goals', 'appearances'], ascending=[False, True]).head(10)
             seasonal_targets.append((f"{league_name} {edition}", top_scorers))
 
-        # 6b. Post-2012 club-era top scorer targets from appearances.csv
-        df_club_apps = df_apps_target[df_apps_target['competition_id'] != 'FIWC'].copy()
-        club_era_stats = df_club_apps.groupby(['club_name', 'player_id', 'player_name', 'country_of_citizenship']).agg(
-            goals=('goals', 'sum'),
-            appearances=('appearance_id', 'count'),
-        ).reset_index()
-        club_era_stats = club_era_stats[club_era_stats['goals'] > 0].copy()
-
-        club_era_candidates = []
-        for club_name, grp in club_era_stats.groupby('club_name'):
-            if not club_name or len(grp) < 10:
-                continue
-            top10 = grp.sort_values(by=['goals', 'appearances'], ascending=[False, True]).head(10).copy()
-            total_top10_goals = int(top10['goals'].sum())
-            club_era_candidates.append((total_top10_goals, club_name, top10))
-
-        # Rank clubs by combined top-10 post-2012 goals so the biggest European clubs are selected
-        club_era_candidates.sort(key=lambda x: (-x[0], x[1]))
+        # 6b. Post-2012 club-era top scorer targets restricted to Big-5 league clubs
+        club_era_candidates, club_era_stats = build_big5_club_era_candidates(df_apps_target)
 
         # 6c. Additional European top-flight club-era targets (NL1, PO1, TR1, SC1, BE1, GR1, DK1, RU1, UKR1)
-        # so 360-day pools have zero target repeats while preserving Days 1..180 verbatim.
-        extra_euro_comps = {'NL1', 'PO1', 'TR1', 'SC1', 'BE1', 'GR1', 'DK1', 'RU1', 'UKR1', 'GB1', 'ES1', 'IT1', 'L1', 'FR1', 'CL', 'EL'}
+        # with full domestic + UEFA totals and accurate total appearances.
         existing_cand_clubs = {cn for _, cn, _ in club_era_candidates}
-        df_euro_apps = df_apps_merged[
-            (df_apps_merged['competition_id'].isin(extra_euro_comps)) &
-            (df_apps_merged['season'] >= 2012)
-        ].copy()
-        df_euro_apps['goals'] = pd.to_numeric(df_euro_apps['goals'], errors='coerce').fillna(0).astype(int)
-        df_euro_apps = df_euro_apps[df_euro_apps['goals'] > 0].copy()
-        df_euro_apps['club_name'] = (
-            df_euro_apps['player_club_id']
-            .map(lambda cid: club_id_to_name.get(int(cid), '') if pd.notna(cid) else '')
-            .apply(clean_club_name)
+        euro_club_candidates, euro_club_stats = build_extra_euro_club_era_candidates(
+            df_apps_merged=df_apps_merged,
+            df_players=df,
+            club_id_to_name=club_id_to_name,
+            existing_cand_clubs=existing_cand_clubs,
+            clean_club_name_fn=clean_club_name,
+            qualifying_rounds=qualifying_rounds,
         )
-        df_euro_apps = df_euro_apps[
-            (df_euro_apps['club_name'].fillna('').str.strip() != '') &
-            (~df_euro_apps['club_name'].isin(existing_cand_clubs))
-        ].copy()
-        df_euro_apps = pd.merge(
-            df_euro_apps,
-            df[['player_id', 'country_of_citizenship']],
-            on='player_id',
-            how='left',
-        )
-        df_euro_apps['country_of_citizenship'] = (
-            df_euro_apps['country_of_citizenship'].fillna('').astype(str).apply(normalize_nationality)
-        )
-        euro_club_stats = df_euro_apps.groupby(['club_name', 'player_id', 'player_name', 'country_of_citizenship']).agg(
-            goals=('goals', 'sum'),
-            appearances=('appearance_id', 'count'),
-        ).reset_index()
-        euro_club_candidates = []
-        for club_name, grp in euro_club_stats.groupby('club_name'):
-            if not club_name or len(grp) < 10:
-                continue
-            top10 = grp.sort_values(by=['goals', 'appearances'], ascending=[False, True]).head(10).copy()
-            euro_club_candidates.append((int(top10['goals'].sum()), club_name, top10))
-        euro_club_candidates.sort(key=lambda x: (-x[0], x[1]))
         all_club_era_candidates = club_era_candidates + euro_club_candidates
 
         scorers_prefix, scorers_cols, scorers_existing_max, existing_scorers_df = _read_existing_csv_prefix(
             'daily_scorers_games.csv', preserve_max_day=preserve_days
         )
+        canonical_scorers_cols = ['game_day', 'selected_target', 'player_name', 'club_name', 'goals', 'appearances', 'nationality', 'player_id']
         if scorers_existing_max > 0:
+            existing_scorers_df = backfill_scorer_player_ids(
+                existing_scorers_df,
+                seasonal_targets=seasonal_targets,
+                all_club_era_candidates=all_club_era_candidates,
+                df_players=df,
+            )
             existing_targets = set(existing_scorers_df['selected_target'].dropna().astype(str).tolist())
             needed_new = max(0, num_days - scorers_existing_max)
             extra_pool = [
@@ -1040,24 +1203,26 @@ def main():
                 top_scorers['game_day'] = scorers_existing_max + idx_extra + 1
                 top_scorers['selected_target'] = target_label
                 top_scorers['country_of_citizenship'] = top_scorers['country_of_citizenship'].fillna('').astype(str).apply(normalize_nationality)
-                new_scorer_data.append(top_scorers[['game_day', 'selected_target', 'player_name', 'club_name', 'goals', 'appearances', 'country_of_citizenship']])
+                top_scorers['player_id'] = top_scorers['player_id'].astype(int)
+                new_scorer_data.append(top_scorers[['game_day', 'selected_target', 'player_name', 'club_name', 'goals', 'appearances', 'country_of_citizenship', 'player_id']])
 
-            with open('daily_scorers_games.csv', 'w', encoding='utf-8', newline='') as f_out:
-                f_out.write(scorers_prefix)
-                if new_scorer_data:
-                    new_scorers_df = pd.concat(new_scorer_data, ignore_index=True)
-                    new_scorers_df.rename(columns={'country_of_citizenship': 'nationality'}, inplace=True)
-                    f_out.write(new_scorers_df[scorers_cols].to_csv(index=False, header=False))
+            out_frames = [existing_scorers_df[canonical_scorers_cols]]
+            if new_scorer_data:
+                new_scorers_df = pd.concat(new_scorer_data, ignore_index=True)
+                new_scorers_df.rename(columns={'country_of_citizenship': 'nationality'}, inplace=True)
+                out_frames.append(new_scorers_df[canonical_scorers_cols])
+            combined_scorers_df = pd.concat(out_frames, ignore_index=True)
+            combined_scorers_df.to_csv('daily_scorers_games.csv', index=False)
             print(
                 f"Successfully appended {len(new_scorer_data)} top scorers targets "
-                f"(total {scorers_existing_max + len(new_scorer_data)} days, preserved 1..{scorers_existing_max}) "
+                f"(total {scorers_existing_max + len(new_scorer_data)} days, preserved 1..{scorers_existing_max} with player_id backfilled) "
                 f"to 'daily_scorers_games.csv'"
             )
         else:
             needed_club_targets = max(0, num_days - len(seasonal_targets))
             club_era_targets = [
                 (f"{club_name} (2012–2026)", top10)
-                for _, club_name, top10 in club_era_candidates[:needed_club_targets]
+                for _, club_name, top10 in all_club_era_candidates[:needed_club_targets]
             ]
 
             all_unique_targets = seasonal_targets + club_era_targets
@@ -1072,12 +1237,13 @@ def main():
                 top_scorers = top_scorers.copy()
                 top_scorers['game_day'] = day + 1
                 top_scorers['selected_target'] = target_label
+                top_scorers['player_id'] = top_scorers['player_id'].astype(int)
 
-                all_scorer_game_data.append(top_scorers[['game_day', 'selected_target', 'player_name', 'club_name', 'goals', 'appearances', 'country_of_citizenship']])
+                all_scorer_game_data.append(top_scorers[['game_day', 'selected_target', 'player_name', 'club_name', 'goals', 'appearances', 'country_of_citizenship', 'player_id']])
 
             scorers_df = pd.concat(all_scorer_game_data, ignore_index=True)
             scorers_df.rename(columns={'country_of_citizenship': 'nationality'}, inplace=True)
-            scorers_df.to_csv('daily_scorers_games.csv', index=False)
+            scorers_df[canonical_scorers_cols].to_csv('daily_scorers_games.csv', index=False)
             print(
                 f"Successfully generated top scorers game data "
                 f"({len(seasonal_targets)} seasonal editions + {len(club_era_targets)} post-2012 club-era targets = {len(all_unique_targets)} unique targets) "

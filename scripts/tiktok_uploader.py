@@ -319,8 +319,12 @@ def init_video_publish(
                 },
                 method="POST"
             )
-            with urllib.request.urlopen(inbox_req, timeout=30) as inbox_resp:
-                data = json.loads(inbox_resp.read().decode("utf-8"))
+            try:
+                with urllib.request.urlopen(inbox_req, timeout=30) as inbox_resp:
+                    data = json.loads(inbox_resp.read().decode("utf-8"))
+            except urllib.error.HTTPError as inbox_err:
+                inbox_err_msg = inbox_err.read().decode("utf-8")
+                raise RuntimeError(f"TikTok inbox init HTTP {inbox_err.code}: {inbox_err_msg}")
         else:
             raise RuntimeError(f"TikTok init_video_publish HTTP {e.code}: {err_msg}")
     except Exception as e:

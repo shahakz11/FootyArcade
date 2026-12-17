@@ -1225,8 +1225,15 @@
         window.revealSlotHint = function(playerId) {
             if (gameOver) return;
             revealedHints.add(playerId);
+            const allStarters = (puzzleData.home_lineup || []).concat(puzzleData.away_lineup || []);
+            const p = allStarters.find(x => x.player_id === playerId);
             if (typeof FootyUI.trackHint === 'function') {
-                FootyUI.trackHint({ gameId: GAME_ID, step: playerId });
+                FootyUI.trackHint({
+                    score: foundPlayerIds.size,
+                    maxScore: puzzleData.total_missing || 6,
+                    lives: livesCtrl ? livesCtrl.get() : 0,
+                    target: (p && p.player_name) || puzzleData.clash_name || ''
+                });
             }
             const triggerEl = (document.activeElement && document.activeElement.classList && document.activeElement.classList.contains('slot-hint-btn'))
                 ? document.activeElement
@@ -1243,8 +1250,6 @@
                 renderPitchBoards();
             }
             const isEs = isSpanish();
-            const allStarters = (puzzleData.home_lineup || []).concat(puzzleData.away_lineup || []);
-            const p = allStarters.find(x => x.player_id === playerId);
             if (p) {
                 const hintLabel = isEs ? 'Pista' : 'Hint';
                 const hintNat = (typeof FootyI18n !== 'undefined' && FootyI18n.translateNationality) ? FootyI18n.translateNationality(p.nationality || '') : (p.nationality || '');
@@ -1361,13 +1366,12 @@
 
                 if (typeof FootyUI.trackGuess === 'function') {
                     FootyUI.trackGuess({
-                        gameId: GAME_ID,
                         guess: guessName,
                         isCorrect: true,
                         score: foundPlayerIds.size,
                         maxScore: puzzleData.total_missing || 6,
-                        lives: livesCtrl.get(),
-                        target: matchedMissing.player_name
+                        lives: livesCtrl ? livesCtrl.get() : 0,
+                        target: matchedMissing.player_name || puzzleData.clash_name || ''
                     });
                 }
 
@@ -1436,12 +1440,12 @@
             wrongGuessesCtrl.add(guessName);
             if (typeof FootyUI.trackGuess === 'function') {
                 FootyUI.trackGuess({
-                    gameId: GAME_ID,
                     guess: guessName,
                     isCorrect: false,
                     score: foundPlayerIds.size,
                     maxScore: puzzleData.total_missing || 6,
-                    lives: livesCtrl.get()
+                    lives: livesCtrl ? livesCtrl.get() : 0,
+                    target: puzzleData.clash_name || ''
                 });
             }
             dropdown.clearSelection();
