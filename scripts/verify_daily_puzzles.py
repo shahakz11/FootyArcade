@@ -803,13 +803,42 @@ class PuzzleVerifier:
         if len(scorers) < 10:
             self.log_issue("top_scorers", puzzle_num, "ERROR", f"Only {len(scorers)} scorers present (minimum 10 required)")
 
+        is_club_era = "(2012–2026)" in name or "(2012-2026)" in name
+        seen_player_ids = set()
+        rows_goals_gt_apps = 0
+        rows_goals_ge_apps = 0
+        total_goals = 0
+        total_apps = 0
+        max_goals = 0
+
         summary_lines = []
         for sc in scorers:
+            p_id = sc.get("player_id")
             p_name = sc.get("player_name", "")
             club = sc.get("club_name", "")
             goals = int(sc.get("goals", 0) or 0)
             apps = int(sc.get("appearances", 0) or 0)
             nat = sc.get("nationality", "")
+
+            if p_id is None or str(p_id).strip() == "":
+                self.log_issue("top_scorers", puzzle_num, "ERROR", f"Missing player_id for scorer '{p_name}'")
+            else:
+                pid_key = str(p_id).strip()
+                if pid_key in seen_player_ids:
+                    self.log_issue("top_scorers", puzzle_num, "ERROR", f"Duplicate player_id '{pid_key}' on board ('{p_name}')")
+                seen_player_ids.add(pid_key)
+
+            if goals > 0 and apps <= 0:
+                self.log_issue("top_scorers", puzzle_num, "ERROR", f"Invalid appearances ({apps}) for scorer '{p_name}' with {goals} goals")
+            if goals > apps:
+                rows_goals_gt_apps += 1
+            if goals >= apps:
+                rows_goals_ge_apps += 1
+
+            total_goals += goals
+            total_apps += apps
+            if goals > max_goals:
+                max_goals = goals
 
             if not p_name:
                 self.log_issue("top_scorers", puzzle_num, "ERROR", "Empty scorer player name")
@@ -820,6 +849,55 @@ class PuzzleVerifier:
                 self.ensure_club_exists(club, "top_scorers", puzzle_num)
 
             summary_lines.append(f"- {p_name} ({club}, {nat}) — Goals: {goals}, Apps: {apps}")
+
+        # Guard against corrupted appearance aggregation (e.g. pre-filtering goals > 0 before counting apps)
+        if is_club_era:
+            if rows_goals_gt_apps >= 2 or rows_goals_ge_apps >= 3:
+                self.log_issue(
+                    "top_scorers",
+                    puzzle_num,
+                    "ERROR",
+                    f"Corrupted appearance counts on club-era board '{name}': "
+                    f"{rows_goals_gt_apps}/{len(scorers)} rows have goals > appearances "
+                    f"({rows_goals_ge_apps}/{len(scorers)} have goals >= appearances)",
+                )
+        elif rows_goals_ge_apps >= 6:
+            self.log_issue(
+                "top_scorers",
+                puzzle_num,
+                "ERROR",
+                f"Corrupted appearance counts on seasonal board '{name}': "
+                f"{rows_goals_ge_apps}/{len(scorers)} rows have goals >= appearances",
+            )
+
+        # Guard against UEFA-only totals under a full (2012–2026) club-era label
+        if is_club_era and len(scorers) >= 10:
+            club_base = name.replace("(2012–2026)", "").replace("(2012-2026)", "").strip().lower()
+            major_non_big5_clubs = {
+                "ajax", "benfica", "porto", "psv eindhoven", "sporting cp",
+                "galatasaray", "fenerbahce", "besiktas", "celtic", "rangers",
+                "feyenoord", "krasnodar", "zenit", "shakhtar donetsk",
+                "club brugge", "anderlecht", "olympiacos", "copenhagen",
+            }
+            uncovered_league_markers = (
+                "red bull salzburg", "young boys", "dinamo zagreb",
+                "red star belgrade", "fcsb", "viktoria plzen", "bodø/glimt",
+            )
+            if any(marker in club_base for marker in uncovered_league_markers):
+                self.log_issue(
+                    "top_scorers",
+                    puzzle_num,
+                    "ERROR",
+                    f"Club-era board '{name}' belongs to a domestic league without full post-2012 coverage (UEFA-only totals)",
+                )
+            elif total_apps < 180 or (club_base in major_non_big5_clubs and (max_goals < 25 or total_goals < 150)):
+                self.log_issue(
+                    "top_scorers",
+                    puzzle_num,
+                    "ERROR",
+                    f"UEFA-only totals suspected for club-era board '{name}' "
+                    f"(top scorer {max_goals} goals, total {total_goals} goals across {total_apps} appearances)",
+                )
 
         question = f"Are these the top scorers for {name}?"
         summary_str = f"Competition / Target: {name}\n" + "\n".join(summary_lines)
