@@ -29,6 +29,165 @@ function authorizeScript() {
   Logger.log("UrlFetchApp authorized successfully! Response code: " + res.getResponseCode());
 }
 
+var CACHE_MAX_BYTES = 95 * 1024; // Safety margin below Apps Script CacheService 100 KB per-key limit
+var OVERRIDES_CACHE_TTL_SECONDS = 600; // 10 minutes
+var APPROVED_REVIEWS_CACHE_TTL_SECONDS = 300; // 5 minutes
+var SHEET_HEADERS_CACHE_TTL_SECONDS = 21600; // 6 hours (Apps Script CacheService maximum)
+var OVERRIDES_CACHE_KEY_ALL = 'overrides_v1_all';
+var APPROVED_REVIEWS_CACHE_KEY = 'approved_reviews_v1';
+var SHEET_HEADERS_CACHE_KEY_EVENTS = 'sheet_headers_v1_events';
+var SHEET_HEADERS_CACHE_KEY_FEEDBACK = 'sheet_headers_v1_feedback';
+var SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS = 'sheet_headers_v1_var_reviews';
+
+/**
+ * Computes UTF-8 byte length of a string without relying on Node-only APIs.
+ */
+function getUtf8ByteLength_(str) {
+  if (typeof str !== 'string') {
+    return 0;
+  }
+  if (typeof Utilities !== 'undefined' && Utilities && typeof Utilities.newBlob === 'function') {
+    try {
+      return Utilities.newBlob(str).getBytes().length;
+    } catch (e) {}
+  }
+  var bytes = 0;
+  for (var i = 0; i < str.length; i++) {
+    var code = str.charCodeAt(i);
+    if (code < 0x80) {
+      bytes += 1;
+    } else if (code < 0x800) {
+      bytes += 2;
+    } else if (code >= 0xd800 && code <= 0xdbff && i + 1 < str.length) {
+      bytes += 4;
+      i++;
+    } else {
+      bytes += 3;
+    }
+  }
+  return bytes;
+}
+
+/**
+ * Safely returns CacheService.getScriptCache() or null if unavailable.
+ */
+function getScriptCacheSafe_() {
+  if (typeof CacheService === 'undefined' || !CacheService || typeof CacheService.getScriptCache !== 'function') {
+    return null;
+  }
+  try {
+    return CacheService.getScriptCache();
+  } catch (err) {
+    console.warn('ScriptCache unavailable:', err);
+    return null;
+  }
+}
+
+/**
+ * Safely reads and JSON-parses a key from ScriptCache. Returns null on miss or error.
+ */
+function safeCacheGetJson_(key) {
+  try {
+    var cache = getScriptCacheSafe_();
+    if (!cache || typeof cache.get !== 'function') {
+      return null;
+    }
+    var raw = cache.get(key);
+    if (!raw) {
+      return null;
+    }
+    return JSON.parse(raw);
+  } catch (err) {
+    console.warn('ScriptCache read failed for ' + key + ':', err);
+    return null;
+  }
+}
+
+/**
+ * Safely serializes and writes a JSON value to ScriptCache if within the 95 KB limit.
+ * Returns true if written, false if skipped or failed.
+ */
+function safeCachePutJson_(key, value, ttlSeconds) {
+  try {
+    var cache = getScriptCacheSafe_();
+    if (!cache || typeof cache.put !== 'function') {
+      return false;
+    }
+    var serialized = JSON.stringify(value);
+    if (getUtf8ByteLength_(serialized) > CACHE_MAX_BYTES) {
+      return false;
+    }
+    cache.put(key, serialized, ttlSeconds);
+    return true;
+  } catch (err) {
+    console.warn('ScriptCache write failed for ' + key + ':', err);
+    return false;
+  }
+}
+
+/**
+ * Safely removes one or more keys from ScriptCache.
+ */
+function safeCacheRemoveKeys_(keys) {
+  try {
+    var cache = getScriptCacheSafe_();
+    if (!cache || !Array.isArray(keys) || keys.length === 0) {
+      return;
+    }
+    if (typeof cache.removeAll === 'function') {
+      cache.removeAll(keys);
+    } else if (typeof cache.remove === 'function') {
+      for (var i = 0; i < keys.length; i++) {
+        cache.remove(keys[i]);
+      }
+    }
+  } catch (err) {
+    console.warn('ScriptCache remove failed:', err);
+  }
+}
+
+/**
+ * Builds a normalized per-game cache key for get_overrides.
+ */
+function getOverridesPerGameCacheKey_(gameId) {
+  var safeGame = String(gameId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
+  return safeGame ? ('overrides_v1_' + safeGame) : '';
+}
+
+/**
+ * Invalidates get_overrides cache entries (global and per-game).
+ */
+function invalidateOverridesCache_(gameId) {
+  var keys = [OVERRIDES_CACHE_KEY_ALL];
+  var seen = {};
+  seen[OVERRIDES_CACHE_KEY_ALL] = true;
+
+  var specificKey = getOverridesPerGameCacheKey_(gameId);
+  if (specificKey && !seen[specificKey]) {
+    keys.push(specificKey);
+    seen[specificKey] = true;
+  }
+  if (typeof VAR_ALLOWED_GAME_IDS === 'object' && VAR_ALLOWED_GAME_IDS) {
+    for (var gid in VAR_ALLOWED_GAME_IDS) {
+      if (Object.prototype.hasOwnProperty.call(VAR_ALLOWED_GAME_IDS, gid)) {
+        var gKey = getOverridesPerGameCacheKey_(gid);
+        if (gKey && !seen[gKey]) {
+          keys.push(gKey);
+          seen[gKey] = true;
+        }
+      }
+    }
+  }
+  safeCacheRemoveKeys_(keys);
+}
+
+/**
+ * Invalidates the get_approved_reviews cache entry.
+ */
+function invalidateApprovedReviewsCache_() {
+  safeCacheRemoveKeys_([APPROVED_REVIEWS_CACHE_KEY]);
+}
+
 /**
  * Neutralizes spreadsheet formula injection (CWE-1236) by prefixing string values
  * that start with =, +, -, @ (optionally after whitespace) or leading tab/CR with
@@ -173,7 +332,13 @@ function ensureEventsHeaders(sheet) {
       .setFontWeight('bold')
       .setBackground('#1c1b1b')
       .setFontColor('#ffffff');
+    safeCachePutJson_(SHEET_HEADERS_CACHE_KEY_EVENTS, defaultEventsHeaders, SHEET_HEADERS_CACHE_TTL_SECONDS);
     return defaultEventsHeaders;
+  }
+
+  var cachedHeaders = safeCacheGetJson_(SHEET_HEADERS_CACHE_KEY_EVENTS);
+  if (Array.isArray(cachedHeaders) && cachedHeaders.length === lastCol) {
+    return cachedHeaders.slice();
   }
 
   var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
@@ -205,6 +370,7 @@ function ensureEventsHeaders(sheet) {
     }
   }
 
+  safeCachePutJson_(SHEET_HEADERS_CACHE_KEY_EVENTS, headers, SHEET_HEADERS_CACHE_TTL_SECONDS);
   return headers;
 }
 
@@ -233,7 +399,13 @@ function ensureFeedbackHeaders(sheet) {
       .setFontWeight('bold')
       .setBackground('#1c1b1b')
       .setFontColor('#ffffff');
+    safeCachePutJson_(SHEET_HEADERS_CACHE_KEY_FEEDBACK, defaultHeaders, SHEET_HEADERS_CACHE_TTL_SECONDS);
     return defaultHeaders;
+  }
+
+  var cachedHeaders = safeCacheGetJson_(SHEET_HEADERS_CACHE_KEY_FEEDBACK);
+  if (Array.isArray(cachedHeaders) && cachedHeaders.length === lastCol) {
+    return cachedHeaders.slice();
   }
 
   var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
@@ -261,6 +433,7 @@ function ensureFeedbackHeaders(sheet) {
     }
   }
 
+  safeCachePutJson_(SHEET_HEADERS_CACHE_KEY_FEEDBACK, headers, SHEET_HEADERS_CACHE_TTL_SECONDS);
   return headers;
 }
 
@@ -302,7 +475,13 @@ function ensureVarReviewsHeaders(sheet) {
       .setFontWeight('bold')
       .setBackground('#1c1b1b')
       .setFontColor('#39ff14');
+    safeCachePutJson_(SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS, defaultVarHeaders, SHEET_HEADERS_CACHE_TTL_SECONDS);
     return defaultVarHeaders;
+  }
+
+  var cachedHeaders = safeCacheGetJson_(SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS);
+  if (Array.isArray(cachedHeaders) && cachedHeaders.length === lastCol) {
+    return cachedHeaders.slice();
   }
 
   var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
@@ -347,6 +526,7 @@ function ensureVarReviewsHeaders(sheet) {
     }
   }
 
+  safeCachePutJson_(SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS, headers, SHEET_HEADERS_CACHE_TTL_SECONDS);
   return headers;
 }
 
@@ -1016,6 +1196,7 @@ function handleVarCheck(payload) {
               .build();
             overridesSheet.getRange(newOverrideRow, 12).setDataValidation(ovRule);
           }
+          invalidateOverridesCache_(gameId);
         }
       } catch (ovErr) {
         console.error('Failed to log puzzle override:', ovErr);
@@ -1118,6 +1299,7 @@ function handleMarkReviewApplied(payload) {
 
   var appliedDate = payload.appliedDate || new Date().toISOString();
   reviewSheet.getRange(rowIndex, 10).setValue(sanitizeCellValue(appliedDate));
+  invalidateApprovedReviewsCache_();
 
   return ContentService.createTextOutput(JSON.stringify({
     status: 'success',
@@ -1226,6 +1408,7 @@ function handlePuzzleAudit(payload) {
           .build();
         reviewSheet.getRange(newRow, 9).setDataValidation(rule).setFontWeight('bold').setFontColor('#ffaa00');
       }
+      invalidateApprovedReviewsCache_();
     } catch (revErr) {
       console.error('Failed to log to Puzzle Review sheet:', revErr);
     }
@@ -1242,6 +1425,14 @@ function handlePuzzleAudit(payload) {
  * Must only be invoked after isValidAdminToken succeeds.
  */
 function handleGetApprovedReviews() {
+  var cachedApproved = safeCacheGetJson_(APPROVED_REVIEWS_CACHE_KEY);
+  if (Array.isArray(cachedApproved)) {
+    return ContentService.createTextOutput(JSON.stringify({
+      status: 'success',
+      approved: cachedApproved
+    })).setMimeType(ContentService.MimeType.JSON);
+  }
+
   var doc = SpreadsheetApp.getActiveSpreadsheet();
   var reviewSheet = doc.getSheetByName('Puzzle Review');
   var approved = [];
@@ -1268,6 +1459,8 @@ function handleGetApprovedReviews() {
       }
     }
   }
+
+  safeCachePutJson_(APPROVED_REVIEWS_CACHE_KEY, approved, APPROVED_REVIEWS_CACHE_TTL_SECONDS);
 
   return ContentService.createTextOutput(JSON.stringify({
     status: 'success',
@@ -1296,10 +1489,40 @@ function doGet(e) {
     if (params && params.action === 'get_overrides') {
       var targetGameId = params.gameId || '';
       var targetPuzzleNum = parseInt(params.puzzleNum || '0', 10);
+      var perGameCacheKey = getOverridesPerGameCacheKey_(targetGameId);
+
+      var filterOverrides = function(list) {
+        var matched = [];
+        for (var j = 0; j < list.length; j++) {
+          var item = list[j];
+          if ((!targetGameId || item.gameId === targetGameId) && (!targetPuzzleNum || item.puzzleNum === targetPuzzleNum)) {
+            matched.push(item);
+          }
+        }
+        return matched;
+      };
+
+      var cachedAllOverrides = safeCacheGetJson_(OVERRIDES_CACHE_KEY_ALL);
+      if (Array.isArray(cachedAllOverrides)) {
+        return ContentService.createTextOutput(JSON.stringify({
+          status: 'success',
+          overrides: filterOverrides(cachedAllOverrides)
+        })).setMimeType(ContentService.MimeType.JSON);
+      }
+
+      if (perGameCacheKey) {
+        var cachedGameOverrides = safeCacheGetJson_(perGameCacheKey);
+        if (Array.isArray(cachedGameOverrides)) {
+          return ContentService.createTextOutput(JSON.stringify({
+            status: 'success',
+            overrides: filterOverrides(cachedGameOverrides)
+          })).setMimeType(ContentService.MimeType.JSON);
+        }
+      }
 
       var doc = SpreadsheetApp.getActiveSpreadsheet();
       var sheet = doc.getSheetByName('Puzzle Overrides');
-      var overrides = [];
+      var allApprovedOverrides = [];
 
       if (sheet) {
         var data = sheet.getDataRange().getValues();
@@ -1322,22 +1545,33 @@ function doGet(e) {
           var rowGameId = sanitizeVarText(row[1], 64);
           var rowPuzzleNum = parseInt(row[2], 10);
 
-          if ((!targetGameId || rowGameId === targetGameId) && (!targetPuzzleNum || rowPuzzleNum === targetPuzzleNum)) {
-            overrides.push({
-              gameId: rowGameId,
-              puzzleNum: rowPuzzleNum,
-              player_name: sanitizeVarText(row[3], 150),
-              stat: sanitizeVarText(row[4], 120),
-              fee_amount: Number(row[5]) || 0,
-              year: sanitizeVarText(row[6], 32),
-              from_club: sanitizeVarText(row[7], 120),
-              to_club: sanitizeVarText(row[8], 120),
-              goals: parseInt(row[9], 10) || 0,
-              reason: sanitizeVarText(row[10], 400)
-            });
-          }
+          allApprovedOverrides.push({
+            gameId: rowGameId,
+            puzzleNum: rowPuzzleNum,
+            player_name: sanitizeVarText(row[3], 150),
+            stat: sanitizeVarText(row[4], 120),
+            fee_amount: Number(row[5]) || 0,
+            year: sanitizeVarText(row[6], 32),
+            from_club: sanitizeVarText(row[7], 120),
+            to_club: sanitizeVarText(row[8], 120),
+            goals: parseInt(row[9], 10) || 0,
+            reason: sanitizeVarText(row[10], 400)
+          });
         }
       }
+
+      var cachedAll = safeCachePutJson_(OVERRIDES_CACHE_KEY_ALL, allApprovedOverrides, OVERRIDES_CACHE_TTL_SECONDS);
+      if (!cachedAll && perGameCacheKey) {
+        var perGameList = [];
+        for (var k = 0; k < allApprovedOverrides.length; k++) {
+          if (allApprovedOverrides[k].gameId === targetGameId) {
+            perGameList.push(allApprovedOverrides[k]);
+          }
+        }
+        safeCachePutJson_(perGameCacheKey, perGameList, OVERRIDES_CACHE_TTL_SECONDS);
+      }
+
+      var overrides = filterOverrides(allApprovedOverrides);
 
       return ContentService.createTextOutput(JSON.stringify({
         status: 'success',
