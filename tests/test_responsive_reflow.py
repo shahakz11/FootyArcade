@@ -6,9 +6,18 @@ Validates WCAG 2.2 SC 1.4.10 Reflow shared CSS rules in games/footy-ui.css,
 template/lobby class wiring, and compiled English/Spanish HTML output.
 """
 
+import http.server
 import os
 import re
+import socketserver
+import threading
 import unittest
+
+try:
+    from playwright.sync_api import sync_playwright
+    HAS_PLAYWRIGHT = True
+except ImportError:
+    HAS_PLAYWRIGHT = False
 
 BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 
@@ -16,6 +25,19 @@ BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 def read_file(rel_path: str) -> str:
     with open(os.path.join(BASE_DIR, rel_path), 'r', encoding='utf-8') as f:
         return f.read()
+
+
+class _QuietHandler(http.server.SimpleHTTPRequestHandler):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=BASE_DIR, **kwargs)
+
+    def log_message(self, format, *args):
+        pass
+
+
+class _ThreadedHTTPServer(socketserver.ThreadingMixIn, socketserver.TCPServer):
+    allow_reuse_address = True
+    daemon_threads = True
 
 
 class TestResponsiveReflow(unittest.TestCase):
@@ -82,6 +104,110 @@ class TestResponsiveReflow(unittest.TestCase):
             self.assertIn('fa-game-header-brand', html, f'{rel} missing .fa-game-header-brand')
             self.assertIn('fa-game-header-title', html, f'{rel} missing .fa-game-header-title')
             self.assertIn('fa-game-header-controls', html, f'{rel} missing .fa-game-header-controls')
+
+            # Mobile stacked scoreboard columns and badges
+            self.assertIn(
+                'flex-1 flex flex-col-reverse items-center text-center gap-1.5 sm:flex-row sm:justify-end sm:text-right sm:gap-3 min-w-0',
+                html,
+                f'{rel} missing stacked mobile home scoreboard column',
+            )
+            self.assertIn(
+                'flex-1 flex flex-col items-center text-center gap-1.5 sm:flex-row sm:justify-start sm:text-left sm:gap-3 min-w-0',
+                html,
+                f'{rel} missing stacked mobile away scoreboard column',
+            )
+            for badge_id in (
+                'home-formation-badge',
+                'home-found-badge',
+                'away-formation-badge',
+                'away-found-badge',
+            ):
+                m = re.search(rf'id="{badge_id}"[^>]*class="([^"]+)"', html)
+                self.assertIsNotNone(m, f'{rel} missing #{badge_id}')
+                classes = m.group(1)
+                self.assertNotIn('py-0.2', classes, f'{rel} #{badge_id} still has invalid py-0.2 padding')
+                self.assertIn('whitespace-nowrap', classes, f'{rel} #{badge_id} missing whitespace-nowrap')
+                self.assertIn('max-w-full', classes, f'{rel} #{badge_id} missing max-w-full')
+                self.assertIn('py-0.5', classes, f'{rel} #{badge_id} missing py-0.5')
+
+            # Shortened placeholder text
+            if rel.startswith('es/'):
+                self.assertIn('placeholder="Escribe un futbolista..."', html, f'{rel} missing shortened ES placeholder')
+            else:
+                self.assertIn('placeholder="Type footballer name..."', html, f'{rel} missing shortened EN placeholder')
+
+    @unittest.skipUnless(HAS_PLAYWRIGHT, 'playwright is not installed')
+    def test_linem_up_mobile_scoreboard_and_placeholder_layout(self):
+        server = _ThreadedHTTPServer(('127.0.0.1', 0), _QuietHandler)
+        port = server.server_address[1]
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with sync_playwright() as p:
+                browser = p.chromium.launch(headless=True, args=['--no-sandbox', '--disable-gpu'])
+                try:
+                    routes = [
+                        ('/games/linem_up.html', 'Type footballer name...'),
+                        ('/es/games/linem_up.html', 'Escribe un futbolista...'),
+                        ('/es/games/linem_up_d1.html', 'Escribe un futbolista...'),
+                    ]
+                    for route, expected_placeholder in routes:
+                        ctx = browser.new_context(
+                            viewport={'width': 390, 'height': 844},
+                            service_workers='block',
+                        )
+                        ctx.add_init_script("localStorage.setItem('playmaker_cookie_consent', 'accepted');")
+                        page = ctx.new_page()
+                        page.goto(f'http://127.0.0.1:{port}{route}', wait_until='networkidle')
+                        page.wait_for_selector('#match-header-card')
+
+                        metrics = page.evaluate('''() => {
+                            const rect = (id) => {
+                                const el = document.getElementById(id);
+                                const r = el.getBoundingClientRect();
+                                return {left: r.left, right: r.right, width: r.width, height: r.height};
+                            };
+                            const inp = document.getElementById('guess-input');
+                            return {
+                                card: rect('match-header-card'),
+                                badges: {
+                                    homeForm: rect('home-formation-badge'),
+                                    homeFound: rect('home-found-badge'),
+                                    awayForm: rect('away-formation-badge'),
+                                    awayFound: rect('away-found-badge'),
+                                },
+                                placeholder: inp ? inp.placeholder : '',
+                            };
+                        }''')
+                        ctx.close()
+
+                        card = metrics['card']
+                        for name, badge in metrics['badges'].items():
+                            self.assertGreaterEqual(
+                                badge['left'],
+                                card['left'],
+                                f'{route} {name} overflows #match-header-card left edge',
+                            )
+                            self.assertLessEqual(
+                                badge['right'],
+                                card['right'],
+                                f'{route} {name} overflows #match-header-card right edge',
+                            )
+                            self.assertLessEqual(
+                                badge['height'],
+                                24.0,
+                                f'{route} {name} wrapped onto multiple lines (height={badge["height"]})',
+                            )
+                        self.assertEqual(
+                            metrics['placeholder'],
+                            expected_placeholder,
+                            f'{route} #guess-input placeholder mismatch',
+                        )
+                finally:
+                    browser.close()
+        finally:
+            server.shutdown()
+            server.server_close()
 
     def test_lobby_standings_stats_classes(self):
         for rel in ('index.html', 'es/index.html'):

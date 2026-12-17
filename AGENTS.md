@@ -19,12 +19,12 @@ npm run stage:hosting
 ```
 
 What this command checks:
-- Cleans and rebuilds `dist/` using only the allowlisted public root files (`index.html`, `404.html`, `about.html`, `contact.html`, `offline.html`, `privacy.html`, `terms.html`, `marketing.html`, `games.json`, `manifest.json`, `sw.js`, `favicon.ico`, `robots.txt`, `sitemap.xml`, `llms.txt`) and public directories (`games/`, `es/`, `assets/`, `leagues/`, `guides/`, `trivia/`, `answers/`).
-- Verifies every required public file, every route in `sitemap.xml`, and every local asset in `sw.js` `PRECACHE_ASSETS` exists in `dist/`.
-- Fails non-zero if any forbidden extension (`.py`, `.pyc`, `.ipynb`, `.csv`, `.md`, `.pkl`, `.command`, `.yml`, `.bak`), dotfile, or OS metadata file appears in `dist/`.
+- Cleans and rebuilds `dist/` using only the allowlisted public root files (`index.html`, `404.html`, `about.html`, `contact.html`, `report-bug.html`, `offline.html`, `privacy.html`, `terms.html`, `marketing.html`, `games.json`, `manifest.json`, `sw.js`, `favicon.ico`, `robots.txt`, `sitemap.xml`, `llms.txt`), public directories (`games/`, `es/`, `leagues/`, `guides/`, `trivia/`, `answers/`), and allowlisted web assets (`assets/badges/`, `assets/marketing/`, and root image files in `assets/` — excluding `assets/preview_short.mp4` and non-web subdirectories such as `assets/broll/`, `assets/avatar_clips/`, `assets/audio/`, `assets/players/`, `assets/fonts/`, `assets/map/`, and `assets/portraits/`).
+- Verifies every required public file, every active game page in `games.json`, every route in `sitemap.xml`, and every local asset in `sw.js` `PRECACHE_ASSETS` exists in `dist/`.
+- Fails non-zero if any forbidden extension (`.py`, `.pyc`, `.ipynb`, `.csv`, `.md`, `.pkl`, `.command`, `.yml`, `.bak`, `.mp4`, `.mov`, `.webm`, `.mp3`, `.wav`, `.m4a`, `.aac`, `.ogg`, `.ttf`, `.otf`), dotfile, OS metadata file, or non-allowlisted `assets/` entry appears in `dist/`, or if total staged size exceeds the byte-size ceiling (`MAX_DIST_BYTES`).
 - `dist/` is gitignored and must not be committed.
 
-If you intentionally add a new public root file or public top-level directory, add it to `ALLOWED_ROOT_FILES` or `ALLOWED_PUBLIC_DIRS` in `scripts/stage_hosting_dist.py`.
+If you intentionally add a new public root file, public top-level directory, or web asset subdirectory, add it to `ALLOWED_ROOT_FILES`, `ALLOWED_PUBLIC_DIRS`, or `ALLOWED_ASSET_SUBDIRS` in `scripts/stage_hosting_dist.py`.
 
 ## Local Development
 

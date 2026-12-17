@@ -40,10 +40,14 @@ import re
 import time
 import argparse
 import tempfile
+import threading
+import concurrent.futures
 import urllib.request
 import urllib.error
 import unicodedata
+from contextlib import nullcontext
 from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 
 # Increase CSV field size limit
 csv.field_size_limit(sys.maxsize)
@@ -366,7 +370,115 @@ def parse_json_from_llm(text):
         return None
 
 
-def call_ai_api(models_to_try, system_prompt, user_prompt):
+NON_RETRYABLE_HTTP_CODES = frozenset({400, 401, 403, 404})
+DEFAULT_PROVIDER_MIN_INTERVAL_SEC = 0.05
+
+
+class ProviderRateLimiter:
+    """Thread-safe per-provider minimum-spacing rate limiter with 429 backoff support."""
+
+    def __init__(self, min_interval_sec=DEFAULT_PROVIDER_MIN_INTERVAL_SEC):
+        self.min_interval_sec = max(0.0, float(min_interval_sec))
+        self._lock = threading.Lock()
+        self._next_allowed = {}
+
+    def acquire(self, provider):
+        if not provider:
+            return
+        with self._lock:
+            now = time.monotonic()
+            scheduled = max(now, self._next_allowed.get(provider, 0.0))
+            if self.min_interval_sec > 0.0:
+                self._next_allowed[provider] = scheduled + self.min_interval_sec
+            wait_sec = scheduled - now
+        if wait_sec > 0.0:
+            time.sleep(wait_sec)
+
+    def backoff(self, provider, delay_sec):
+        if not provider or delay_sec <= 0.0:
+            return
+        with self._lock:
+            now = time.monotonic()
+            target = now + float(delay_sec)
+            if target > self._next_allowed.get(provider, 0.0):
+                self._next_allowed[provider] = target
+
+    def reset(self):
+        with self._lock:
+            self._next_allowed.clear()
+
+
+class ModelHealthTracker:
+    """Thread-safe per-run tracker that skips models returning non-retryable HTTP errors."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._unhealthy = {}
+
+    def is_unhealthy(self, provider, model):
+        with self._lock:
+            return (provider, model) in self._unhealthy
+
+    def mark_unhealthy(self, provider, model, status_code, reason=""):
+        with self._lock:
+            self._unhealthy[(provider, model)] = {
+                "code": status_code,
+                "reason": reason,
+            }
+
+    def get_unhealthy(self):
+        with self._lock:
+            return dict(self._unhealthy)
+
+    def reset(self):
+        with self._lock:
+            self._unhealthy.clear()
+
+
+_DEFAULT_RATE_LIMITER = ProviderRateLimiter()
+_DEFAULT_MODEL_HEALTH = ModelHealthTracker()
+
+
+def reset_ai_runtime_state():
+    """Reset per-run model health and provider rate-limiter state."""
+    _DEFAULT_MODEL_HEALTH.reset()
+    _DEFAULT_RATE_LIMITER.reset()
+
+
+def _parse_retry_after(http_error, default_delay=2.0, max_delay=60.0):
+    """Parse HTTP 429 Retry-After header (seconds or HTTP-date), falling back to default_delay."""
+    headers = getattr(http_error, "headers", None)
+    if headers is None:
+        return default_delay
+    raw_val = headers.get("Retry-After")
+    if raw_val is None:
+        return default_delay
+    val = str(raw_val).strip()
+    if not val:
+        return default_delay
+    try:
+        parsed_sec = float(val)
+        return max(0.0, min(parsed_sec, max_delay))
+    except ValueError:
+        pass
+    try:
+        dt = parsedate_to_datetime(val)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        delta = (dt - datetime.now(timezone.utc)).total_seconds()
+        return max(0.0, min(delta, max_delay))
+    except Exception:
+        return default_delay
+
+
+def call_ai_api(
+    models_to_try,
+    system_prompt,
+    user_prompt,
+    health_tracker=None,
+    rate_limiter=None,
+    concurrency_semaphore=None,
+):
     """
     Query AI API using search-grounded Gemini models only.
     Ungrounded models and Groq providers are strictly disallowed.
@@ -384,6 +496,10 @@ def call_ai_api(models_to_try, system_prompt, user_prompt):
     if not gemini_key:
         return {"status": "skipped", "reason": "GEMINI_API_KEY is not configured"}
 
+    tracker = health_tracker if health_tracker is not None else _DEFAULT_MODEL_HEALTH
+    limiter = rate_limiter if rate_limiter is not None else _DEFAULT_RATE_LIMITER
+    sem_ctx = concurrency_semaphore if concurrency_semaphore is not None else nullcontext()
+
     for step in models_to_try:
         if not isinstance(step, dict):
             continue
@@ -393,6 +509,9 @@ def call_ai_api(models_to_try, system_prompt, user_prompt):
 
         # Strictly enforce search-grounded Gemini models only
         if provider != "gemini" or not use_search or not model:
+            continue
+
+        if tracker.is_unhealthy(provider, model):
             continue
 
         for attempt in range(2):
@@ -414,20 +533,27 @@ def call_ai_api(models_to_try, system_prompt, user_prompt):
                         "x-goog-api-key": gemini_key,
                     }
                 )
-                with urllib.request.urlopen(req, timeout=25) as resp:
-                    if resp.status == 200:
-                        data = json.loads(resp.read().decode("utf-8"))
-                        candidate = data.get("candidates", [{}])[0]
-                        parts = candidate.get("content", {}).get("parts", [])
-                        part_text = "".join([p.get("text", "") for p in parts if "text" in p])
-                        parsed = parse_json_from_llm(part_text)
-                        if parsed and isinstance(parsed, dict):
-                            parsed["model_used"] = f"{model} (Search Grounded)"
-                            return parsed
+                with sem_ctx:
+                    limiter.acquire(provider)
+                    with urllib.request.urlopen(req, timeout=25) as resp:
+                        if resp.status == 200:
+                            data = json.loads(resp.read().decode("utf-8"))
+                            candidate = data.get("candidates", [{}])[0]
+                            parts = candidate.get("content", {}).get("parts", [])
+                            part_text = "".join([p.get("text", "") for p in parts if "text" in p])
+                            parsed = parse_json_from_llm(part_text)
+                            if parsed and isinstance(parsed, dict):
+                                parsed["model_used"] = f"{model} (Search Grounded)"
+                                return parsed
             except urllib.error.HTTPError as e:
                 if e.code == 429 and attempt == 0:
-                    time.sleep(2.0)
+                    retry_delay = _parse_retry_after(e, default_delay=2.0)
+                    limiter.backoff(provider, retry_delay)
+                    if retry_delay > 0.0:
+                        time.sleep(retry_delay)
                     continue
+                if e.code in NON_RETRYABLE_HTTP_CODES:
+                    tracker.mark_unhealthy(provider, model, e.code, str(e))
                 break
             except Exception:
                 break
@@ -435,7 +561,15 @@ def call_ai_api(models_to_try, system_prompt, user_prompt):
     return {"status": "error", "reason": "All search-grounded Gemini model attempts failed"}
 
 
-def cross_examine_fact_with_ai(game_id, puzzle_num, question, current_data_summary):
+def cross_examine_fact_with_ai(
+    game_id,
+    puzzle_num,
+    question,
+    current_data_summary,
+    health_tracker=None,
+    rate_limiter=None,
+    concurrency_semaphore=None,
+):
     """
     General Proactive AI Verification with 2-Model Consensus.
     """
@@ -467,7 +601,14 @@ def cross_examine_fact_with_ai(game_id, puzzle_num, question, current_data_summa
         f"If there is a definite mistake, flag it."
     )
 
-    res1 = call_ai_api(PRIMARY_AI_MODELS, system_prompt, user_prompt)
+    res1 = call_ai_api(
+        PRIMARY_AI_MODELS,
+        system_prompt,
+        user_prompt,
+        health_tracker=health_tracker,
+        rate_limiter=rate_limiter,
+        concurrency_semaphore=concurrency_semaphore,
+    )
     if res1.get("status") in ("skipped", "error"):
         return res1
 
@@ -480,9 +621,15 @@ def cross_examine_fact_with_ai(game_id, puzzle_num, question, current_data_summa
         }
 
     # Step 2: Discrepancy detected by Model 1! Trigger Model 2 for verification consensus
-    time.sleep(1.0)
     print(f"  🤖 Model 1 ({res1.get('model_used')}) flagged an issue. Cross-checking with Model 2...")
-    res2 = call_ai_api(CONSENSUS_AI_MODELS, system_prompt, user_prompt)
+    res2 = call_ai_api(
+        CONSENSUS_AI_MODELS,
+        system_prompt,
+        user_prompt,
+        health_tracker=health_tracker,
+        rate_limiter=rate_limiter,
+        concurrency_semaphore=concurrency_semaphore,
+    )
     if res2.get("status") in ("skipped", "error"):
         return {
             "consensus": False,
@@ -515,7 +662,17 @@ def cross_examine_fact_with_ai(game_id, puzzle_num, question, current_data_summa
         }
 
 
-def cross_examine_pool_with_ai(game_id, puzzle_num, step_num, criteria_desc, existing_players):
+def cross_examine_pool_with_ai(
+    game_id,
+    puzzle_num,
+    step_num,
+    criteria_desc,
+    existing_players,
+    health_tracker=None,
+    rate_limiter=None,
+    concurrency_semaphore=None,
+    consensus_max_workers=3,
+):
     """
     Proactive Pool Verification for Player Chain & Passport FC (from Step 2 onward):
     1. Query Model 1: 'Which professional footballers played for [teams / club + nationality]?'
@@ -546,7 +703,14 @@ def cross_examine_pool_with_ai(game_id, puzzle_num, step_num, criteria_desc, exi
         f"Do not guess or hallucinate. Return official common full names in JSON format."
     )
 
-    res1 = call_ai_api(PRIMARY_AI_MODELS, system_prompt, user_prompt)
+    res1 = call_ai_api(
+        PRIMARY_AI_MODELS,
+        system_prompt,
+        user_prompt,
+        health_tracker=health_tracker,
+        rate_limiter=rate_limiter,
+        concurrency_semaphore=concurrency_semaphore,
+    )
     if res1.get("status") in ("skipped", "error"):
         return {"status": "skipped", "reason": res1.get("reason", "Model query failed")}
 
@@ -567,24 +731,43 @@ def cross_examine_pool_with_ai(game_id, puzzle_num, step_num, criteria_desc, exi
             "notes": f"All qualifying players identified by {res1.get('model_used')} already exist in pool."
         }
 
-    # Step 2: Double-check missing players against Model 2 with strict senior appearance criteria
+    # Step 2: Double-check up to 3 missing players concurrently against Model 2
+    candidates = potential_missing[:3]
     print(f"  🤖 Step {step_num}: Model 1 found potential missing players: {potential_missing}. Cross-verifying with Model 2...")
-    confirmed_additions = []
-    for candidate in potential_missing[:3]:  # limit to top 3 to avoid rate limits
-        time.sleep(1.0)
+
+    verify_sys = (
+        "You are a strict football historian referee. "
+        "Verify official senior first-team appearances. "
+        "Answer ONLY in valid JSON matching this format:\n"
+        '{"verified": true/false, "reason": "1-sentence explanation"}'
+    )
+
+    def _verify_candidate(candidate):
         verify_prompt = (
             f"Player: {candidate}\n"
             f"Criteria: {criteria_desc}\n\n"
             f"Did {candidate} factually make official competitive senior first-team appearances for ALL required clubs / meet the nationality criteria? "
             f"If they never played a senior match for any of the clubs, answer false."
         )
-        verify_sys = (
-            "You are a strict football historian referee. "
-            "Verify official senior first-team appearances. "
-            "Answer ONLY in valid JSON matching this format:\n"
-            '{"verified": true/false, "reason": "1-sentence explanation"}'
+        return call_ai_api(
+            CONSENSUS_AI_MODELS,
+            verify_sys,
+            verify_prompt,
+            health_tracker=health_tracker,
+            rate_limiter=rate_limiter,
+            concurrency_semaphore=concurrency_semaphore,
         )
-        res2 = call_ai_api(CONSENSUS_AI_MODELS, verify_sys, verify_prompt)
+
+    worker_count = max(1, min(int(consensus_max_workers or 1), len(candidates)))
+    if worker_count == 1 or len(candidates) == 1:
+        candidate_results = [(c, _verify_candidate(c)) for c in candidates]
+    else:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=worker_count) as sub_executor:
+            futures = [(c, sub_executor.submit(_verify_candidate, c)) for c in candidates]
+            candidate_results = [(c, fut.result()) for c, fut in futures]
+
+    confirmed_additions = []
+    for candidate, res2 in candidate_results:
         if res2.get("verified") is True:
             confirmed_additions.append(candidate)
             print(f"    ✓ Confirmed by Model 2 ({res2.get('model_used')}): {candidate}")
@@ -2086,85 +2269,294 @@ class PuzzleVerifier:
         return applied_count
 
 
-def update_player_chain_pool(puzzle_num, step_num, new_players):
-    csv_path = "daily_player_chain_games.csv"
-    if not os.path.exists(csv_path):
+def _batch_update_pool_csv(csv_path, key_col, pool_col, updates, count_col=None):
+    """
+    Apply multiple (puzzle_num, step_or_table_num, new_players) updates to a CSV file
+    in a single read and single atomic write pass.
+    """
+    if not updates or not os.path.exists(csv_path):
         return False
+
+    updates_by_key = {}
+    for puzzle_num, sub_num, new_players in updates:
+        if not new_players:
+            continue
+        key = (int(puzzle_num), int(sub_num))
+        updates_by_key.setdefault(key, []).extend(new_players)
+
+    if not updates_by_key:
+        return False
+
     rows = []
     updated = False
     with open(csv_path, "r", encoding="utf-8") as f:
         reader = csv.DictReader(f)
         fieldnames = reader.fieldnames
         for r in reader:
-            if int(r.get("game_day", 0)) == puzzle_num and int(r.get("step_number", 0)) == step_num:
-                current_valid = json.loads(r.get("valid_players", "[]"))
-                combined = _dedupe_canonical_names(current_valid + new_players)
-                r["valid_players"] = json.dumps(combined, ensure_ascii=False)
+            try:
+                key = (int(r.get("game_day", 0)), int(r.get(key_col, 0)))
+            except (TypeError, ValueError):
+                key = None
+            if key in updates_by_key:
+                current_pool = json.loads(r.get(pool_col, "[]"))
+                combined = _dedupe_canonical_names(current_pool + updates_by_key[key])
+                r[pool_col] = json.dumps(combined, ensure_ascii=False)
+                if count_col:
+                    r[count_col] = str(len(combined))
                 updated = True
             rows.append(r)
 
     if updated:
-        with open(csv_path, "w", encoding="utf-8", newline="") as f:
-            writer = csv.DictWriter(f, fieldnames=fieldnames)
-            writer.writeheader()
-            writer.writerows(rows)
+        _atomic_write_csv(csv_path, fieldnames, rows)
         return True
     return False
 
+
+def update_player_chain_pools(updates, csv_path="daily_player_chain_games.csv"):
+    return _batch_update_pool_csv(csv_path, "step_number", "valid_players", updates, count_col=None)
+
+
+def update_passport_fc_pools(updates, csv_path="daily_passport_fc_games.csv"):
+    return _batch_update_pool_csv(csv_path, "step_number", "valid_players", updates, count_col="pool_size")
+
+
+def update_anyone_but_pools(updates, csv_path="daily_anyone_but_games.csv"):
+    return _batch_update_pool_csv(csv_path, "table_number", "answers", updates, count_col="answer_count")
+
+
+def update_player_chain_pool(puzzle_num, step_num, new_players):
+    return update_player_chain_pools([(puzzle_num, step_num, new_players)])
 
 
 def update_passport_fc_pool(puzzle_num, step_num, new_players):
-    csv_path = "daily_passport_fc_games.csv"
-    if not os.path.exists(csv_path):
-        return False
-    rows = []
-    updated = False
-    with open(csv_path, "r", encoding="utf-8") as f:
-        reader = csv.DictReader(f)
-        fieldnames = reader.fieldnames
-        for r in reader:
-            if int(r.get("game_day", 0)) == puzzle_num and int(r.get("step_number", 0)) == step_num:
-                current_valid = json.loads(r.get("valid_players", "[]"))
-                combined = _dedupe_canonical_names(current_valid + new_players)
-                r["valid_players"] = json.dumps(combined, ensure_ascii=False)
-                r["pool_size"] = str(len(combined))
-                updated = True
-            rows.append(r)
-
-    if updated:
-        with open(csv_path, "w", encoding="utf-8", newline="") as f:
-            writer = csv.DictWriter(f, fieldnames=fieldnames)
-            writer.writeheader()
-            writer.writerows(rows)
-        return True
-    return False
+    return update_passport_fc_pools([(puzzle_num, step_num, new_players)])
 
 
 def update_anyone_but_pool(puzzle_num, table_num, new_players):
-    csv_path = "daily_anyone_but_games.csv"
-    if not os.path.exists(csv_path):
-        return False
-    rows = []
-    updated = False
-    with open(csv_path, "r", encoding="utf-8") as f:
-        reader = csv.DictReader(f)
-        fieldnames = reader.fieldnames
-        for r in reader:
-            if int(r.get("game_day", 0)) == puzzle_num and int(r.get("table_number", 0)) == table_num:
-                current_answers = json.loads(r.get("answers", "[]"))
-                combined = _dedupe_canonical_names(current_answers + new_players)
-                r["answers"] = json.dumps(combined, ensure_ascii=False)
-                r["answer_count"] = str(len(combined))
-                updated = True
-            rows.append(r)
+    return update_anyone_but_pools([(puzzle_num, table_num, new_players)])
 
-    if updated:
-        with open(csv_path, "w", encoding="utf-8", newline="") as f:
-            writer = csv.DictWriter(f, fieldnames=fieldnames)
-            writer.writeheader()
-            writer.writerows(rows)
-        return True
-    return False
+
+def build_tier2_tasks(game_meta):
+    """
+    Build a flat, deterministically ordered list of independent Tier 2 AI verification tasks
+    from Phase 1 game metadata. Each task represents one standard game fact-check or one
+    pool-check step/table.
+    """
+    tasks = []
+    for gid, (p_num, question, summary_str, meta) in game_meta.items():
+        m_type = meta.get("type", "standard")
+        if m_type == "player_chain":
+            for st in meta.get("steps", []):
+                s_num = st["step_number"]
+                if s_num >= 2:
+                    c_clubs = " & ".join(st["active_clubs"])
+                    c_desc = f"Played for all of these clubs during their career: {c_clubs}"
+                    tasks.append({
+                        "order": len(tasks),
+                        "kind": "player_chain_step",
+                        "game_id": gid,
+                        "puzzle_num": p_num,
+                        "step_num": s_num,
+                        "criteria_desc": c_desc,
+                        "existing_players": list(st["valid_players"]),
+                    })
+        elif m_type == "passport_fc":
+            pfc_club = meta.get("club", "")
+            for st in meta.get("steps", []):
+                s_num = st["step_number"]
+                if s_num >= 2:
+                    pfc_nat = st["nationality"]
+                    c_desc = f"Played for {pfc_club} and is of {pfc_nat} nationality"
+                    tasks.append({
+                        "order": len(tasks),
+                        "kind": "passport_fc_step",
+                        "game_id": gid,
+                        "puzzle_num": p_num,
+                        "step_num": s_num,
+                        "nationality": pfc_nat,
+                        "criteria_desc": c_desc,
+                        "existing_players": list(st["valid_players"]),
+                    })
+        elif m_type == "anyone_but":
+            excluded_star = meta.get("excluded_player", "")
+            for tbl in meta.get("tables", []):
+                t_num = tbl["table_number"]
+                t_label = tbl["label"]
+                t_answers = tbl["answers"]
+                c_desc = f"{t_label} (excluding {excluded_star})"
+                tasks.append({
+                    "order": len(tasks),
+                    "kind": "anyone_but_table",
+                    "game_id": gid,
+                    "puzzle_num": p_num,
+                    "table_num": t_num,
+                    "criteria_desc": c_desc,
+                    "existing_players": list(t_answers),
+                })
+        else:
+            tasks.append({
+                "order": len(tasks),
+                "kind": "standard",
+                "game_id": gid,
+                "puzzle_num": p_num,
+                "question": question,
+                "summary_str": summary_str,
+            })
+    return tasks
+
+
+def execute_tier2_tasks(
+    verifier,
+    game_meta,
+    max_workers=4,
+    dry_run=False,
+    fix_mode=True,
+    health_tracker=None,
+    rate_limiter=None,
+):
+    """
+    Execute independent Tier 2 AI verification tasks concurrently using a bounded
+    ThreadPoolExecutor, collect results in deterministic task order on the main thread,
+    mutate verifier state sequentially, and flush batched CSV pool updates once per file.
+    """
+    tasks = build_tier2_tasks(game_meta)
+    if not tasks:
+        return []
+
+    worker_count = max(1, int(max_workers or 1))
+    concurrency_sem = threading.Semaphore(worker_count)
+
+    def _run_task(task):
+        kind = task["kind"]
+        try:
+            if kind in ("player_chain_step", "passport_fc_step"):
+                return cross_examine_pool_with_ai(
+                    task["game_id"],
+                    task["puzzle_num"],
+                    task["step_num"],
+                    task["criteria_desc"],
+                    task["existing_players"],
+                    health_tracker=health_tracker,
+                    rate_limiter=rate_limiter,
+                    concurrency_semaphore=concurrency_sem,
+                    consensus_max_workers=min(3, worker_count),
+                )
+            elif kind == "anyone_but_table":
+                return cross_examine_pool_with_ai(
+                    task["game_id"],
+                    task["puzzle_num"],
+                    task["table_num"],
+                    task["criteria_desc"],
+                    task["existing_players"],
+                    health_tracker=health_tracker,
+                    rate_limiter=rate_limiter,
+                    concurrency_semaphore=concurrency_sem,
+                    consensus_max_workers=min(3, worker_count),
+                )
+            else:
+                return cross_examine_fact_with_ai(
+                    task["game_id"],
+                    task["puzzle_num"],
+                    task["question"],
+                    task["summary_str"],
+                    health_tracker=health_tracker,
+                    rate_limiter=rate_limiter,
+                    concurrency_semaphore=concurrency_sem,
+                )
+        except Exception as exc:
+            return {"status": "error", "reason": str(exc)}
+
+    results_by_order = [None] * len(tasks)
+    if worker_count == 1 or len(tasks) == 1:
+        for task in tasks:
+            results_by_order[task["order"]] = _run_task(task)
+    else:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=worker_count) as executor:
+            future_to_order = {executor.submit(_run_task, task): task["order"] for task in tasks}
+            for fut in concurrent.futures.as_completed(future_to_order):
+                order_idx = future_to_order[fut]
+                try:
+                    results_by_order[order_idx] = fut.result()
+                except Exception as exc:
+                    results_by_order[order_idx] = {"status": "error", "reason": str(exc)}
+
+    # Apply all mutations in deterministic task order on the main thread
+    pending_player_chain_updates = []
+    pending_passport_fc_updates = []
+    pending_anyone_but_updates = []
+    announced_games = set()
+
+    for task, res in zip(tasks, results_by_order):
+        kind = task["kind"]
+        gid = task["game_id"]
+        p_num = task["puzzle_num"]
+
+        if kind == "player_chain_step":
+            if (gid, p_num) not in announced_games:
+                print(f"  Checking [{gid} #{p_num}] Player Chain combination teams from Step 2 onward...")
+                announced_games.add((gid, p_num))
+            s_num = task["step_num"]
+            verifier.ai_checks.append({"game": gid, "step": s_num, "result": res})
+            if res.get("missing_added"):
+                for add_p in res["missing_added"]:
+                    verifier.ensure_player_exists(add_p, gid, p_num)
+                    verifier.log_fix(gid, p_num, "expand_pool", f"Added verified teammate '{add_p}' to Step {s_num}")
+                if not dry_run and fix_mode:
+                    pending_player_chain_updates.append((p_num, s_num, res["missing_added"]))
+
+        elif kind == "passport_fc_step":
+            if (gid, p_num) not in announced_games:
+                print(f"  Checking [{gid} #{p_num}] Passport FC club + nationality from Step 2 onward...")
+                announced_games.add((gid, p_num))
+            s_num = task["step_num"]
+            pfc_nat = task["nationality"]
+            verifier.ai_checks.append({"game": gid, "step": s_num, "result": res})
+            if res.get("missing_added"):
+                for add_p in res["missing_added"]:
+                    verifier.ensure_player_exists(add_p, gid, p_num, nationality=pfc_nat)
+                    verifier.log_fix(gid, p_num, "expand_pool", f"Added verified player '{add_p}' to Step {s_num}")
+                if not dry_run and fix_mode:
+                    pending_passport_fc_updates.append((p_num, s_num, res["missing_added"]))
+
+        elif kind == "anyone_but_table":
+            if (gid, p_num) not in announced_games:
+                print(f"  Checking [{gid} #{p_num}] Anyone But tables for missing answers...")
+                announced_games.add((gid, p_num))
+            t_num = task["table_num"]
+            verifier.ai_checks.append({"game": gid, "table": t_num, "result": res})
+            if res.get("missing_added"):
+                for add_p in res["missing_added"]:
+                    verifier.ensure_player_exists(add_p, gid, p_num)
+                    verifier.log_fix(gid, p_num, "expand_pool", f"Added verified player '{add_p}' to Table {t_num}")
+                if not dry_run and fix_mode:
+                    pending_anyone_but_updates.append((p_num, t_num, res["missing_added"]))
+
+        else:
+            print(f"  Checking [{gid} #{p_num}] with Primary Model...")
+            verifier.ai_checks.append({
+                "game_id": gid,
+                "puzzle_num": p_num,
+                "result": res
+            })
+            if res.get("confirmed_discrepancy"):
+                verifier.log_issue(
+                    gid, p_num, "ERROR",
+                    f"AI Consensus Discrepancy confirmed by {res.get('primary_model')} & {res.get('secondary_model')}: {res.get('notes')}"
+                )
+            else:
+                status_note = res.get("notes", "Confirmed factual")
+                print(f"  ✓ [{gid} #{p_num}] Verified by AI: {status_note}")
+
+    # Flush batched CSV pool updates once per modified file
+    if not dry_run and fix_mode:
+        if pending_player_chain_updates:
+            update_player_chain_pools(pending_player_chain_updates)
+        if pending_passport_fc_updates:
+            update_passport_fc_pools(pending_passport_fc_updates)
+        if pending_anyone_but_updates:
+            update_anyone_but_pools(pending_anyone_but_updates)
+
+    return results_by_order
 
 
 
@@ -2773,6 +3165,7 @@ def main():
     parser.add_argument("--dry-run", action="store_true", help="Audit only without writing any files or changes to disk.")
     parser.add_argument("--ai-guard", action="store_true", default=True, help="Enable proactive search-grounded Gemini fact-checking (default: True).")
     parser.add_argument("--no-ai-guard", dest="ai_guard", action="store_false", help="Disable LLM fact-checking.")
+    parser.add_argument("--max-workers", type=int, default=4, help="Maximum concurrent worker threads for Tier 2 AI verification (default: 4).")
     parser.add_argument("--report-sheet", action="store_true", default=True, help="Post audit summary to Google Sheet (default: True).")
     parser.add_argument("--no-report-sheet", dest="report_sheet", action="store_false", help="Skip Google Sheet webhook reporting.")
     parser.add_argument("--taxonomy-only", action="store_true", default=False, help="Run only the nationality taxonomy & flag integrity check across all datasets.")
@@ -2915,81 +3308,16 @@ def main():
             print("    Proactive search-grounded Gemini fact-checking was skipped cleanly (Tier 1 deterministic check ran).")
             print("    Set GEMINI_API_KEY in your environment, config.json, or GitHub Secrets to enable advisory AI checks.")
         else:
-            print("\n🤖 [Tier 2 AI Guard] Running proactive 2-Model Consensus Verification...")
-            for gid, (p_num, question, summary_str, meta) in game_meta.items():
-                m_type = meta.get("type", "standard")
-
-                # Requirement 2: Player Chain from step 2 onward
-                if m_type == "player_chain":
-                    print(f"  Checking [{gid} #{p_num}] Player Chain combination teams from Step 2 onward...")
-                    for st in meta.get("steps", []):
-                        s_num = st["step_number"]
-                        if s_num >= 2:
-                            c_clubs = " & ".join(st["active_clubs"])
-                            c_desc = f"Played for all of these clubs during their career: {c_clubs}"
-                            pool_res = cross_examine_pool_with_ai(gid, p_num, s_num, c_desc, st["valid_players"])
-                            verifier.ai_checks.append({"game": gid, "step": s_num, "result": pool_res})
-                            if pool_res.get("missing_added"):
-                                for add_p in pool_res["missing_added"]:
-                                    verifier.ensure_player_exists(add_p, gid, p_num)
-                                    verifier.log_fix(gid, p_num, "expand_pool", f"Added verified teammate '{add_p}' to Step {s_num}")
-                                if not args.dry_run and args.fix:
-                                    update_player_chain_pool(p_num, s_num, pool_res["missing_added"])
-
-                # Requirement 3: Passport FC from step 2 onward
-                elif m_type == "passport_fc":
-                    print(f"  Checking [{gid} #{p_num}] Passport FC club + nationality from Step 2 onward...")
-                    pfc_club = meta.get("club", "")
-                    for st in meta.get("steps", []):
-                        s_num = st["step_number"]
-                        if s_num >= 2:
-                            pfc_nat = st["nationality"]
-                            c_desc = f"Played for {pfc_club} and is of {pfc_nat} nationality"
-                            pool_res = cross_examine_pool_with_ai(gid, p_num, s_num, c_desc, st["valid_players"])
-                            verifier.ai_checks.append({"game": gid, "step": s_num, "result": pool_res})
-                            if pool_res.get("missing_added"):
-                                for add_p in pool_res["missing_added"]:
-                                    verifier.ensure_player_exists(add_p, gid, p_num, nationality=pfc_nat)
-                                    verifier.log_fix(gid, p_num, "expand_pool", f"Added verified player '{add_p}' to Step {s_num}")
-                                if not args.dry_run and args.fix:
-                                    update_passport_fc_pool(p_num, s_num, pool_res["missing_added"])
-
-                # Requirement 4: Anyone But all 3 tables
-                elif m_type == "anyone_but":
-                    print(f"  Checking [{gid} #{p_num}] Anyone But tables for missing answers...")
-                    excluded_star = meta.get("excluded_player", "")
-                    for tbl in meta.get("tables", []):
-                        t_num = tbl["table_number"]
-                        t_label = tbl["label"]
-                        t_answers = tbl["answers"]
-                        c_desc = f"{t_label} (excluding {excluded_star})"
-                        pool_res = cross_examine_pool_with_ai(gid, p_num, t_num, c_desc, t_answers)
-                        verifier.ai_checks.append({"game": gid, "table": t_num, "result": pool_res})
-                        if pool_res.get("missing_added"):
-                            for add_p in pool_res["missing_added"]:
-                                verifier.ensure_player_exists(add_p, gid, p_num)
-                                verifier.log_fix(gid, p_num, "expand_pool", f"Added verified player '{add_p}' to Table {t_num}")
-                            if not args.dry_run and args.fix:
-                                update_anyone_but_pool(p_num, t_num, pool_res["missing_added"])
-
-                # General fact check (Transfer destination years/fees, top transfers, top scorers, club connect)
-                else:
-                    print(f"  Checking [{gid} #{p_num}] with Primary Model...")
-                    ai_res = cross_examine_fact_with_ai(gid, p_num, question, summary_str)
-                    verifier.ai_checks.append({
-                        "game_id": gid,
-                        "puzzle_num": p_num,
-                        "result": ai_res
-                    })
-
-                    if ai_res.get("confirmed_discrepancy"):
-                        verifier.log_issue(
-                            gid, p_num, "ERROR",
-                            f"AI Consensus Discrepancy confirmed by {ai_res.get('primary_model')} & {ai_res.get('secondary_model')}: {ai_res.get('notes')}"
-                        )
-                    else:
-                        status_note = ai_res.get("notes", "Confirmed factual")
-                        print(f"  ✓ [{gid} #{p_num}] Verified by AI: {status_note}")
+            max_workers = max(1, int(args.max_workers))
+            reset_ai_runtime_state()
+            print(f"\n🤖 [Tier 2 AI Guard] Running proactive 2-Model Consensus Verification (max_workers={max_workers})...")
+            execute_tier2_tasks(
+                verifier,
+                game_meta,
+                max_workers=max_workers,
+                dry_run=args.dry_run,
+                fix_mode=args.fix,
+            )
 
     # Phase 3: Save database fixes
     fixes_count = verifier.save_fixes()
