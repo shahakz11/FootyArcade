@@ -71,8 +71,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap" rel="stylesheet"/>
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,diversity_3,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../../games/tailwind.min.css?v=14"/>
-    <link rel="stylesheet" href="../../games/footy-ui.css?v=14"/>
+    <link rel="stylesheet" href="../../games/tailwind.min.css?v=15"/>
+    <link rel="stylesheet" href="../../games/footy-ui.css?v=15"/>
     <style>
         /* Wire accent color for footy-ui.css shared components */
         :root { --fa-accent-rgb: 245,158,11; --fa-correct-rgb: 57,255,20; --fa-accent-glow: rgba(245,158,11,0.25); }
@@ -684,12 +684,12 @@
     </div>
 
     <!-- Shared Playmaker JS library -->
-    <script src="../../games/footy-i18n.js?v=14"></script>
-    <script src="../../games/footy-ui.js?v=14"></script>
+    <script src="../../games/footy-i18n.js?v=15"></script>
+    <script src="../../games/footy-ui.js?v=15"></script>
 
 
     <script id="daily-game-data">
-        const DAILY_SCORERS_GAME = {"name": "Hoffenheim (2012–2026)", "scorers": [{"player_name": "Andrej Kramaric", "club_name": "Hoffenheim", "goals": 147, "appearances": 340, "nationality": "Croatia"}, {"player_name": "Ihlas Bebou", "club_name": "Hoffenheim", "goals": 36, "appearances": 166, "nationality": "Togo"}, {"player_name": "Kevin Volland", "club_name": "Hoffenheim", "goals": 33, "appearances": 132, "nationality": "Germany"}, {"player_name": "Mark Uth", "club_name": "Hoffenheim", "goals": 30, "appearances": 81, "nationality": "Germany"}, {"player_name": "Christoph Baumgartner", "club_name": "Hoffenheim", "goals": 30, "appearances": 129, "nationality": "Austria"}, {"player_name": "Roberto Firmino", "club_name": "Hoffenheim", "goals": 28, "appearances": 99, "nationality": "Brazil"}, {"player_name": "Munas Dabbur", "club_name": "Hoffenheim", "goals": 23, "appearances": 91, "nationality": "Israel"}, {"player_name": "Ádám Szalai", "club_name": "Hoffenheim", "goals": 23, "appearances": 106, "nationality": "Hungary"}, {"player_name": "Sejad Salihovic", "club_name": "Hoffenheim", "goals": 20, "appearances": 61, "nationality": "Bosnia and Herzegovina"}, {"player_name": "Anthony Modeste", "club_name": "Hoffenheim", "goals": 19, "appearances": 55, "nationality": "France"}]};
+        const DAILY_SCORERS_GAME = {"name": "Hoffenheim (2012–2026)", "scorers": [{"player_id": 46580, "player_name": "Andrej Kramaric", "club_name": "Hoffenheim", "goals": 147, "appearances": 340, "nationality": "Croatia"}, {"player_id": 237164, "player_name": "Ihlas Bebou", "club_name": "Hoffenheim", "goals": 36, "appearances": 166, "nationality": "Togo"}, {"player_id": 82009, "player_name": "Kevin Volland", "club_name": "Hoffenheim", "goals": 33, "appearances": 132, "nationality": "Germany"}, {"player_id": 112935, "player_name": "Mark Uth", "club_name": "Hoffenheim", "goals": 30, "appearances": 81, "nationality": "Germany"}, {"player_id": 324278, "player_name": "Christoph Baumgartner", "club_name": "Hoffenheim", "goals": 30, "appearances": 129, "nationality": "Austria"}, {"player_id": 131789, "player_name": "Roberto Firmino", "club_name": "Hoffenheim", "goals": 28, "appearances": 99, "nationality": "Brazil"}, {"player_id": 145866, "player_name": "Munas Dabbur", "club_name": "Hoffenheim", "goals": 23, "appearances": 91, "nationality": "Israel"}, {"player_id": 39106, "player_name": "Ádám Szalai", "club_name": "Hoffenheim", "goals": 23, "appearances": 106, "nationality": "Hungary"}, {"player_id": 9354, "player_name": "Sejad Salihovic", "club_name": "Hoffenheim", "goals": 20, "appearances": 61, "nationality": "Bosnia and Herzegovina"}, {"player_id": 50512, "player_name": "Anthony Modeste", "club_name": "Hoffenheim", "goals": 19, "appearances": 55, "nationality": "France"}]};
         const GAME_NOTE = "Datos de goles actualizados a junio de 2026 (ligas europeas, torneos UEFA y rankings de clubes 2012/13–2025/26).";
         const PUZZLE_NUMBER    = 141;
         const PUZZLE_ID        = 141;
@@ -725,6 +725,16 @@
     let revealedHints = new Set();
     let allPlayersPool = [];
 
+    function getScorerKey(scorer, index) {
+        if (scorer && scorer.player_id !== undefined && scorer.player_id !== null && String(scorer.player_id).trim() !== '') {
+            return String(scorer.player_id).trim();
+        }
+        if (scorer && scorer.is_var && scorer.player_name) {
+            return `var:${FootyUI.normalizeStr(scorer.player_name)}`;
+        }
+        return `row:${index}`;
+    }
+
     // ── FootyUI components ────────────────────────────────────
     FootyUI.initAccentColor(ACCENT_HEX);
     const storage      = new FootyUI.FootyStorage(GAME_ID);
@@ -746,10 +756,24 @@
 
         // Build guaranteed player pool
         allPlayersPool = [...activeAllPlayers];
+        const addedIds = new Set(
+            allPlayersPool
+                .filter(p => p && p.player_id !== undefined && p.player_id !== null && String(p.player_id).trim() !== '')
+                .map(p => String(p.player_id).trim())
+        );
         const addedNames = new Set(allPlayersPool.map(p => p.Name.toLowerCase()));
         activeGameData.scorers.forEach(tr => {
+            const pid = (tr && tr.player_id !== undefined && tr.player_id !== null && String(tr.player_id).trim() !== '')
+                ? String(tr.player_id).trim()
+                : null;
             const nl = tr.player_name.toLowerCase();
-            if (!addedNames.has(nl)) {
+            if (pid !== null) {
+                if (!addedIds.has(pid)) {
+                    addedIds.add(pid);
+                    addedNames.add(nl);
+                    allPlayersPool.push({ player_id: tr.player_id, Name: tr.player_name, Nationality: tr.nationality || '', Position: tr.position || 'Player', Age: 0, MarketValue: 50000000 });
+                }
+            } else if (!addedNames.has(nl)) {
                 addedNames.add(nl);
                 allPlayersPool.push({ Name: tr.player_name, Nationality: tr.nationality || '', Position: 'Player', Age: 0, MarketValue: 50000000 });
             }
@@ -821,6 +845,7 @@
                     const clubDisplay = ov.to_club || ov.from_club || activeGameData.name || '—';
 
                     const newScorer = {
+                        player_id: poolPlayer?.player_id ?? null,
                         player_name: playerName,
                         club_name: clubDisplay,
                         goals: goalsNum,
@@ -842,9 +867,10 @@
                     if (activeGameData.scorers.length > 10) {
                         const dropped = activeGameData.scorers.pop();
                         if (dropped) {
-                            guessedPlayers.delete(dropped.player_name);
-                            manuallyRevealed.delete(dropped.player_name);
-                            revealedHints.delete(dropped.player_name);
+                            const droppedKey = getScorerKey(dropped, activeGameData.scorers.length);
+                            guessedPlayers.delete(droppedKey);
+                            manuallyRevealed.delete(droppedKey);
+                            revealedHints.delete(droppedKey);
                         }
                     }
 
@@ -976,24 +1002,40 @@
         if (typeof saved.lives === 'number' && livesCtrl) {
             livesCtrl.set(saved.lives);
         }
-        if (Array.isArray(saved.guessedPlayers)) {
-            saved.guessedPlayers.forEach(p => guessedPlayers.add(p));
-        }
-        if (Array.isArray(saved.manuallyRevealed)) {
-            saved.manuallyRevealed.forEach(p => manuallyRevealed.add(p));
-        }
-        if (Array.isArray(saved.revealedHints)) {
-            saved.revealedHints.forEach(p => revealedHints.add(p));
-        }
+        const validKeys = new Set(activeGameData.scorers.map((s, i) => getScorerKey(s, i)));
+        const resolveSavedKeys = (entries, targetSet) => {
+            if (!Array.isArray(entries)) return;
+            entries.forEach(entry => {
+                const rawKey = String(entry ?? '').trim();
+                if (!rawKey) return;
+                if (validKeys.has(rawKey)) {
+                    targetSet.add(rawKey);
+                } else {
+                    // Backward compatibility: legacy saves stored player_name strings
+                    const matchIdx = activeGameData.scorers.findIndex((s, i) => {
+                        const k = getScorerKey(s, i);
+                        return !targetSet.has(k) && FootyUI.isPlayerMatch(rawKey, s.player_name);
+                    });
+                    if (matchIdx !== -1) {
+                        targetSet.add(getScorerKey(activeGameData.scorers[matchIdx], matchIdx));
+                    }
+                }
+            });
+        };
+
+        resolveSavedKeys(saved.guessedPlayers, guessedPlayers);
+        resolveSavedKeys(saved.manuallyRevealed, manuallyRevealed);
+        resolveSavedKeys(saved.revealedHints, revealedHints);
         if (Array.isArray(saved.wrongGuesses) && wrongGuesses) {
             wrongGuesses.restore(saved.wrongGuesses);
         }
 
         // Apply visual updates to rows
         activeGameData.scorers.forEach((scorer, i) => {
-            const isGuessed = guessedPlayers.has(scorer.player_name);
-            const isManual = manuallyRevealed.has(scorer.player_name);
-            const hasHints = isGuessed || isManual || revealedHints.has(scorer.player_name);
+            const scorerKey = getScorerKey(scorer, i);
+            const isGuessed = guessedPlayers.has(scorerKey);
+            const isManual = manuallyRevealed.has(scorerKey);
+            const hasHints = isGuessed || isManual || revealedHints.has(scorerKey);
 
             if (hasHints) {
                 revealHint(i, true);
@@ -1058,9 +1100,10 @@
             const revealAria = typeof FootyI18n !== 'undefined'
                 ? FootyI18n.t('row_reveal_aria', { num: i + 1 })
                 : `Reveal player for row #${i + 1}`;
-            const isGuessed = guessedPlayers.has(scorer.player_name);
-            const isManual = manuallyRevealed.has(scorer.player_name);
-            const hasHints = isGuessed || isManual || revealedHints.has(scorer.player_name);
+            const scorerKey = getScorerKey(scorer, i);
+            const isGuessed = guessedPlayers.has(scorerKey);
+            const isManual = manuallyRevealed.has(scorerKey);
+            const hasHints = isGuessed || isManual || revealedHints.has(scorerKey);
 
             const row = document.createElement('tr');
             row.id = `row-${i}`;
@@ -1218,7 +1261,7 @@
 
     function revealHint(index, silent = false) {
         const scorer = activeGameData.scorers[index];
-        if (scorer) revealedHints.add(scorer.player_name);
+        if (scorer) revealedHints.add(getScorerKey(scorer, index));
         if (!silent) {
             FootyUI.trackHint({
                 step: index + 1,
@@ -1271,7 +1314,8 @@
     function revealPlayerRow(index) {
         if (gameOver) return;
         const scorer = activeGameData.scorers[index];
-        if (guessedPlayers.has(scorer.player_name) || manuallyRevealed.has(scorer.player_name)) return;
+        const scorerKey = getScorerKey(scorer, index);
+        if (guessedPlayers.has(scorerKey) || manuallyRevealed.has(scorerKey)) return;
         
         FootyUI.confirm({
             title: '¿REVELAR JUGADOR?',
@@ -1285,8 +1329,8 @@
                     hintText: scorer ? scorer.player_name : '',
                     lives: livesCtrl.get()
                 });
-                manuallyRevealed.add(scorer.player_name);
-                guessedPlayers.add(scorer.player_name);
+                manuallyRevealed.add(scorerKey);
+                guessedPlayers.add(scorerKey);
                 revealRow(index, scorer.player_name, true);
                 FootyUI.announceReveal(scorer.player_name, { type: 'player' });
                 checkWinLoss();
@@ -1304,10 +1348,24 @@
 
         const normRaw = FootyUI.normalizeStr(raw);
         const selected = dropdown.getSelected();
-        const matched = selected
-            || allPlayersPool.find(p => FootyUI.isPlayerMatch(p, raw) || FootyUI.normalizeStr(p.Name) === normRaw)
-            || (dropdown && typeof dropdown.resolveMatch === 'function' ? await dropdown.resolveMatch(raw) : null)
-            || (dropdown && typeof dropdown.getTopMatch === 'function' ? dropdown.getTopMatch(raw) : null);
+        let matched = selected;
+        if (!matched) {
+            // If user submitted raw text without clicking a dropdown option, prefer an unsolved homonym on the board
+            const unsolvedBoardMatch = activeGameData.scorers.find((s, idx) => {
+                const k = getScorerKey(s, idx);
+                return !guessedPlayers.has(k) && (FootyUI.isPlayerMatch(s.player_name, raw) || FootyUI.normalizeStr(s.player_name) === normRaw);
+            });
+            if (unsolvedBoardMatch && unsolvedBoardMatch.player_id !== undefined && unsolvedBoardMatch.player_id !== null && String(unsolvedBoardMatch.player_id).trim() !== '') {
+                const targetPid = String(unsolvedBoardMatch.player_id).trim();
+                matched = allPlayersPool.find(p => p && p.player_id != null && String(p.player_id).trim() === targetPid)
+                    || { player_id: unsolvedBoardMatch.player_id, Name: unsolvedBoardMatch.player_name, Nationality: unsolvedBoardMatch.nationality || '' };
+            }
+        }
+        if (!matched) {
+            matched = allPlayersPool.find(p => FootyUI.isPlayerMatch(p, raw) || FootyUI.normalizeStr(p.Name) === normRaw)
+                || (dropdown && typeof dropdown.resolveMatch === 'function' ? await dropdown.resolveMatch(raw) : null)
+                || (dropdown && typeof dropdown.getTopMatch === 'function' ? dropdown.getTopMatch(raw) : null);
+        }
         if (!matched) {
             const isFetchErr = Boolean(dropdown && typeof dropdown.hasFetchError === 'function' && dropdown.hasFetchError());
             if (!errEl.dataset.defaultMsg) errEl.dataset.defaultMsg = errEl.textContent.trim();
@@ -1329,9 +1387,41 @@
         document.getElementById('autocomplete-list').classList.add('hidden');
         dropdown.clearSelection();
 
-        const normMatchedName = FootyUI.normalizeStr(matched.Name);
-        const alreadyCorrect = Array.from(guessedPlayers).some(p => FootyUI.isPlayerMatch(p, matched.Name));
-        const alreadyWrong = wrongGuesses.has(matched.Name);
+        const matchedId = (matched.player_id !== undefined && matched.player_id !== null && String(matched.player_id).trim() !== '')
+            ? String(matched.player_id).trim()
+            : null;
+
+        // 1. Find matching unsolved row (prefer exact player_id match first)
+        let matchedIdx = -1;
+        if (matchedId !== null) {
+            matchedIdx = activeGameData.scorers.findIndex((scorer, idx) => {
+                const scorerKey = getScorerKey(scorer, idx);
+                if (guessedPlayers.has(scorerKey)) return false;
+                return scorer.player_id !== undefined && scorer.player_id !== null && String(scorer.player_id).trim() === matchedId;
+            });
+        }
+        if (matchedIdx === -1) {
+            matchedIdx = activeGameData.scorers.findIndex((scorer, idx) => {
+                const scorerKey = getScorerKey(scorer, idx);
+                if (guessedPlayers.has(scorerKey)) return false;
+                // If both carry distinct player_ids, FootyUI.isPlayerMatch returns false
+                return FootyUI.isPlayerMatch(matched, scorer);
+            });
+        }
+
+        // 2. Duplicate check: only block if this exact player_id (or legacy name-only entry) was already guessed
+        let alreadyCorrect = false;
+        if (matchedIdx === -1) {
+            if (matchedId !== null && guessedPlayers.has(matchedId)) {
+                alreadyCorrect = true;
+            } else {
+                alreadyCorrect = activeGameData.scorers.some((scorer, idx) => {
+                    const scorerKey = getScorerKey(scorer, idx);
+                    return guessedPlayers.has(scorerKey) && FootyUI.isPlayerMatch(matched, scorer);
+                });
+            }
+        }
+        const alreadyWrong = matchedIdx === -1 && !alreadyCorrect && wrongGuesses.has(matched.Name);
 
         if (alreadyCorrect || alreadyWrong) {
             FootyUI.trackGuess({
@@ -1348,14 +1438,14 @@
         }
 
         let found = false;
-        activeGameData.scorers.forEach((scorer, idx) => {
-            if (FootyUI.isPlayerMatch(matched.Name, scorer.player_name) && !guessedPlayers.has(scorer.player_name)) {
-                guessedPlayers.add(scorer.player_name);
-                revealRow(idx, scorer.player_name, false);
-                score++;
-                found = true;
-            }
-        });
+        if (matchedIdx !== -1) {
+            const scorer = activeGameData.scorers[matchedIdx];
+            const scorerKey = getScorerKey(scorer, matchedIdx);
+            guessedPlayers.add(scorerKey);
+            revealRow(matchedIdx, scorer.player_name, false);
+            score++;
+            found = true;
+        }
 
         if (found) {
             FootyUI.trackGuess({
@@ -1460,6 +1550,7 @@
 
         // 3. Create new scorer record
         const newScorer = {
+            player_id: poolPlayer?.player_id ?? null,
             player_name: playerName,
             club_name: clubDisplay,
             goals: goalsNum,
@@ -1487,14 +1578,15 @@
         if (activeGameData.scorers.length > 10) {
             droppedScorer = activeGameData.scorers.pop();
             if (droppedScorer) {
-                guessedPlayers.delete(droppedScorer.player_name);
-                manuallyRevealed.delete(droppedScorer.player_name);
-                revealedHints.delete(droppedScorer.player_name);
+                const droppedKey = getScorerKey(droppedScorer, activeGameData.scorers.length);
+                guessedPlayers.delete(droppedKey);
+                manuallyRevealed.delete(droppedKey);
+                revealedHints.delete(droppedKey);
             }
         }
 
         // 7. Add newly inserted player to guessed set
-        guessedPlayers.add(playerName);
+        guessedPlayers.add(getScorerKey(newScorer, insertedIndex));
         score = guessedPlayers.size;
         document.getElementById('score-counter').textContent = score;
 
@@ -1578,8 +1670,9 @@
         // Reveal all remaining
         activeGameData.scorers.forEach((scorer, i) => {
             revealHint(i, true);
+            const scorerKey = getScorerKey(scorer, i);
             const outcomeEl = document.getElementById(`row-outcome-${i}`);
-            if (!guessedPlayers.has(scorer.player_name)) {
+            if (!guessedPlayers.has(scorerKey)) {
                 const row    = document.getElementById(`row-${i}`);
                 const textEl = row?.querySelector('.player-name');
                 const rEl    = row?.querySelector('.redacted-box');
@@ -1599,7 +1692,7 @@
                     outcomeEl.classList.remove('hidden');
                 }
             } else if (outcomeEl && FootyUI.renderOutcomeBadge && !outcomeEl.innerHTML.trim()) {
-                outcomeEl.innerHTML = FootyUI.renderOutcomeBadge(manuallyRevealed.has(scorer.player_name) ? 'revealed' : 'solved');
+                outcomeEl.innerHTML = FootyUI.renderOutcomeBadge(manuallyRevealed.has(scorerKey) ? 'revealed' : 'solved');
                 outcomeEl.classList.remove('hidden');
             }
             document.getElementById(`row-actions-${i}`)?.style.setProperty('display', 'none');
