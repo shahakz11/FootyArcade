@@ -299,13 +299,13 @@ LEAGUE_CONFIGS = [
         "award_en": "Pichichi Trophy",
         "award_es": "Trofeo Pichichi",
         "title_en": "La Liga Trivia Games & Daily Spanish Football Quizzes | Playmaker",
-        "title_es": "Trivia de La Liga y Quizzes de Fútbol Español | Playmaker",
+        "title_es": "Trivia de LaLiga · Quizzes de La Liga y Fútbol | Playmaker",
         "desc_en": (
             "Play free daily La Liga football and soccer trivia powered by "
             "Transfermarkt: 13 Pichichi seasons, Real Madrid and Barça signings, and 5 classic XIs."
         ),
         "desc_es": (
-            "Juega gratis a quizzes diarios de La Liga con datos de Transfermarkt: "
+            "Juega gratis a quizzes diarios de LaLiga (La Liga) con datos de Transfermarkt: "
             "13 temporadas del Pichichi, fichajes récord y 5 alineaciones legendarias."
         ),
         "hero_sub_en": (
@@ -313,7 +313,7 @@ LEAGUE_CONFIGS = [
             "records across Spain's top flight. No sign-up required."
         ),
         "hero_sub_es": (
-            "Juega gratis a los retos diarios de trivia de La Liga respaldados por registros "
+            "Juega gratis a los retos diarios de trivia de LaLiga (La Liga) respaldados por registros "
             "verificados de Transfermarkt. Sin registro."
         ),
         "editorial_en": [
@@ -385,24 +385,24 @@ LEAGUE_CONFIGS = [
         ],
         "editorial_es": [
             (
-                "La era dorada de los goleadores de La Liga en la trivia diaria",
+                "La era dorada de los goleadores de LaLiga en la trivia diaria",
                 "Pocas competiciones en la historia del fútbol han registrado cifras goleadoras tan "
                 "impresionantes como la Primera División española. En las 13 temporadas verificadas de "
                 "Transfermarkt presentes en Playmaker (de 2012/13 a 2024/25), la lucha por el Trofeo "
-                "Pichichi abarca desde el dominio histórico de Lionel Messi y Cristiano Ronaldo hasta "
+                "Pichichi de LaLiga abarca desde el dominio histórico de Lionel Messi y Cristiano Ronaldo hasta "
                 "la nueva generación de artilleros. En nuestros datos verificados, {peak_scorer} firma "
                 "el techo goleador de una campaña con {peak_goals} tantos para {peak_club} en "
                 "{peak_season}, mientras que {latest_scorer} lideró {latest_season} con {latest_goals} "
-                "goles en {latest_club}. Completar un tablero de Máximos Goleadores exige recordar "
+                "goles en {latest_club}. Completar un tablero de Máximos Goleadores de La Liga exige recordar "
                 "también a los delanteros decisivos de Atlético de Madrid, Sevilla, Valencia, Athletic "
                 "Club, Villarreal, Real Sociedad y Girona."
             ),
             (
-                "Fichajes millonarios y récords históricos de los clubes españoles",
+                "Fichajes millonarios y récords históricos de los clubes de LaLiga",
                 "Los grandes clubes españoles han marcado el ritmo del mercado europeo con varios de "
                 "los traspasos más altos registrados en Transfermarkt. En el archivo verificado de "
                 "Playmaker (actualizado a junio de 2026 y sin cesiones), {top_transfer_player} encabeza "
-                "los fichajes rastreados en La Liga con {top_transfer_fee} para {top_transfer_club} "
+                "los fichajes rastreados en LaLiga con {top_transfer_fee} para {top_transfer_club} "
                 "({top_transfer_year}), junto a contrataciones icónicas de Real Madrid, Atlético de "
                 "Madrid, Valencia y Sevilla. Tanto en Top Fichajes como en Destino de Fichaje, recordar "
                 "qué operaciones fueron traspasos permanentes y el año exacto de llegada marca la "
@@ -411,38 +411,38 @@ LEAGUE_CONFIGS = [
             (
                 "Alineaciones de El Clásico y memoria táctica en Lin'em Up",
                 "La base de datos de Lin'em Up en Playmaker reúne {linem_count} partidos históricos "
-                "verificados de La Liga, protagonizados por ediciones memorables de El Clásico como "
+                "verificados de LaLiga, protagonizados por ediciones memorables de El Clásico como "
                 "{sample_match}. En cada partido debes descubrir a seis titulares ocultos usando la "
                 "demarcación táctica, el dorsal y la bandera del país. Como La Liga asigna los dorsales "
                 "del 1 al 25 a la primera plantilla, combinar el número de camiseta con la posición "
                 "permite deducir con precisión centrales, laterales y mediocentros clave."
             ),
             (
-                "Juega gratis a la trivia diaria de La Liga sin registro",
-                "Todos los retos de La Liga en Playmaker funcionan al instante en tu navegador sin "
+                "Juega gratis a la trivia diaria de LaLiga y La Liga sin registro",
+                "Todos los retos de LaLiga en Playmaker funcionan al instante en tu navegador sin "
                 "cuentas ni descargas. Alterna entre Máximos Goleadores para repasar el Pichichi, "
                 "Top Fichajes para los récords de cada club, Destino de Fichaje para reconstruir "
                 "trayectorias en orden cronológico inverso y Lin'em Up para descifrar onces míticos. "
-                "Los 10 modos se renuevan a las 00:00 UTC con archivo de 7 días y revisión VAR."
+                "Los 11 modos se renuevan a las 00:00 UTC con archivo de 7 días y revisión VAR."
             ),
             (
                 "Cómo tu memoria de La Liga te ayuda en los modos de deducción y cruce",
                 "Conocer a fondo el fútbol español impulsa tu rendimiento en todo el arcade diario. "
                 "En Pasaporte FC, Real Madrid, Barcelona, Atlético de Madrid y Sevilla ponen a prueba "
                 "tu memoria sobre nacionalidades poco comunes desde 1990 hasta alcanzar El Unicornio. "
-                "En Jugó Con, reconocer parejas históricas del vestuario te permite acertar al jugador "
-                "misterioso con apenas una o dos pistas. Mientras tanto, Esto y Aquello, Cualquiera "
+                "En Jugó Con y Compañeros, reconocer parejas históricas del vestuario de LaLiga te permite acertar "
+                "con apenas una o dos pistas. Mientras tanto, Esto y Aquello, Cualquiera "
                 "Menos y Cadena de Jugadores cruzan constantemente futbolistas españoles e "
                 "internacionales que pasaron por La Liga y otras grandes ligas europeas."
             ),
             (
-                "Datos verificados de Transfermarkt en 13 temporadas de La Liga",
+                "Datos verificados de Transfermarkt en 13 temporadas de LaLiga",
                 "Cada cifra del Trofeo Pichichi, cada traspaso récord y cada once inicial mostrado en "
                 "este hub procede directamente de las bases de datos de Transfermarkt usadas por "
                 "Playmaker, actualizadas a junio de 2026. Al excluir cesiones en Top Fichajes e "
                 "incluir traspasos oficiales sénior, agentes libres y cesiones en Destino de Fichaje, las reglas son siempre "
                 "transparentes y coherentes en cada reto diario. Además, puedes repasar las tablas de "
-                "goleadores, fichajes históricos y alineaciones verificadas antes de iniciar tu racha "
+                "goleadores, fichajes históricos y alineaciones verificadas de LaLiga antes de iniciar tu racha "
                 "para refrescar temporadas concretas, dorsales clásicos y cruces entre clubes españoles "
                 "sin depender de memorias aproximadas ni estadísticas sin contrastar."
             ),
@@ -471,15 +471,15 @@ LEAGUE_CONFIGS = [
         ],
         "faqs_es": [
             (
-                "¿Cuántas temporadas de La Liga están en Máximos Goleadores?",
-                "Playmaker incluye 13 temporadas verificadas de La Liga desde 2012/13 hasta 2024/25, obtenidas de Transfermarkt y actualizadas a junio de 2026."
+                "¿Cuántas temporadas de LaLiga están en Máximos Goleadores?",
+                "Playmaker incluye 13 temporadas verificadas de LaLiga (La Liga) desde 2012/13 hasta 2024/25, obtenidas de Transfermarkt y actualizadas a junio de 2026."
             ),
             (
                 "¿Qué partidos históricos de La Liga aparecen en Lin'em Up?",
-                "La base de datos de Lin'em Up contiene {linem_count} partidos clásicos verificados de La Liga, incluyendo duelos inolvidables de El Clásico con onces completos."
+                "La base de datos de Lin'em Up contiene {linem_count} partidos clásicos verificados de LaLiga, incluyendo duelos inolvidables de El Clásico con onces completos."
             ),
             (
-                "¿Quién tiene el récord de goles en una temporada en el archivo de La Liga?",
+                "¿Quién tiene el récord de goles en una temporada en el archivo de LaLiga?",
                 "{peak_scorer} registra la cifra más alta de nuestra base de datos de La Liga con {peak_goals} goles para {peak_club} en {peak_season}."
             ),
             (
@@ -487,8 +487,8 @@ LEAGUE_CONFIGS = [
                 "Sí. El registro verificado de Transfermarkt en Playmaker incluye los fichajes permanentes récord de Barcelona, Real Madrid, Atlético de Madrid, Valencia, Sevilla y otros clubes españoles."
             ),
             (
-                "¿Se puede jugar a la trivia de La Liga en español e inglés?",
-                "Sí. Todos los hubs de ligas, guías y los 10 modos diarios están completamente localizados en español e inglés con cambio instantáneo en la cabecera EN | ES."
+                "¿Se puede jugar a la trivia de LaLiga en español e inglés?",
+                "Sí. Todos los hubs de ligas, guías y los 11 modos diarios están completamente localizados en español e inglés con cambio instantáneo en la cabecera EN | ES."
             ),
         ],
     },
@@ -1342,6 +1342,7 @@ LEAGUE_CONFIGS = [
         ],
         "name_en": "World Cup",
         "name_es": "Mundial",
+        "preposition_es": "del",
         "award_en": "World Cup Champion Nations",
         "award_es": "Selecciones Campeonas del Mundo",
         "title_en": "World Cup Trivia Games & International Quizzes | Playmaker",
@@ -2071,7 +2072,7 @@ def render_footer(lang, asset_prefix):
         )
         hub_links = [
             ("/es/ligas/premier-league/", "Premier League"),
-            ("/es/ligas/la-liga/", "La Liga"),
+            ("/es/ligas/la-liga/", "LaLiga / La Liga"),
             ("/es/ligas/champions-league/", "Champions League"),
             ("/es/ligas/serie-a/", "Serie A"),
             ("/es/ligas/bundesliga/", "Bundesliga"),
@@ -2301,6 +2302,9 @@ def render_league_hub(cfg, records, lang):
     faqs_raw = cfg["faqs_es"] if is_es else cfg["faqs_en"]
     faqs = [(q.format(**fmt_ctx), a.format(**fmt_ctx)) for q, a in faqs_raw]
 
+    prep_es = cfg.get("preposition_es", "de")
+    prep_es_upper = prep_es.upper()
+
     jsonld_obj = {
         "@context": "https://schema.org",
         "@graph": [
@@ -2319,7 +2323,7 @@ def render_league_hub(cfg, records, lang):
             },
             {
                 "@type": "ItemList",
-                "name": f"{league_name} Trivia Challenges" if not is_es else f"Retos de Trivia de {league_name}",
+                "name": f"{league_name} Trivia Challenges" if not is_es else f"Retos de Trivia {prep_es} {league_name}",
                 "numberOfItems": len(challenges),
                 "itemListElement": [
                     {
@@ -2667,17 +2671,17 @@ def render_league_hub(cfg, records, lang):
         )
 
     hero_h1 = (
-        f'TRIVIA DE <span class="text-primary-container neon-text-glow">{esc(league_name.upper())}</span>'
+        f'TRIVIA {prep_es_upper} <span class="text-primary-container neon-text-glow">{esc(league_name.upper())}</span>'
         if is_es
         else f'{esc(league_name.upper())} <span class="text-primary-container neon-text-glow">TRIVIA</span> GAMES'
     )
     challenges_h2 = (
-        f"JUEGA LOS RETOS DE {league_name.upper()} HOY"
+        f"JUEGA LOS RETOS {prep_es_upper} {league_name.upper()} HOY"
         if is_es
         else f"PLAY TODAY'S {league_name.upper()} CHALLENGES"
     )
     modes_pill = "4 MODOS INSTANTÁNEOS" if is_es else "4 INSTANT-PLAY MODES"
-    editorial_h2 = f"GUÍA DE TRIVIA DE {league_name.upper()}" if is_es else f"{league_name.upper()} TRIVIA & RECORD GUIDE"
+    editorial_h2 = f"GUÍA DE TRIVIA {prep_es_upper} {league_name.upper()}" if is_es else f"{league_name.upper()} TRIVIA & RECORD GUIDE"
     faq_h2 = "PREGUNTAS FRECUENTES" if is_es else "FREQUENTLY ASKED QUESTIONS"
     explore_h2 = "EXPLORA MÁS LIGAS Y GUÍAS" if is_es else "EXPLORE MORE LEAGUES & GUIDES"
 
@@ -2764,25 +2768,83 @@ def render_wordle_guide(games, lang):
     guides_anchor = "/es/#explora-guias" if is_es else "/#explore-guides"
     game_prefix = "/es/games/" if is_es else "/games/"
 
+    mode_count = len(games)
+
     if is_es:
         title = "Mejores Juegos Wordle de Fútbol Gratis (2026) | Playmaker"
         description = (
-            "Descubre los mejores juegos Wordle de fútbol diarios gratis y sin registro: "
-            "compara los 10 modos de Playmaker con datos verificados de Transfermarkt."
+            f"Compara los 6 formatos diarios de juegos Wordle de fútbol y juega gratis sin registro "
+            f"los {mode_count} modos de Playmaker con datos verificados de Transfermarkt."
         )
         h1_html = 'JUEGOS <span class="text-primary-container neon-text-glow">WORDLE DE FÚTBOL</span> DIARIOS'
         subtitle = (
-            "Guía completa de los mejores puzzles diarios de trivia de fútbol gratuitos, "
-            "sin registro y respaldados por datos verificados de Transfermarkt."
+            f"Comparativa objetiva de los seis formatos diarios de trivia futbolística y guía completa "
+            f"de los {mode_count} modos gratuitos de Playmaker respaldados por Transfermarkt."
         )
         direct_answer_title = "RESPUESTA DIRECTA"
         direct_answer = (
-            "Si buscas el mejor juego tipo Wordle de fútbol en 2026, Playmaker reúne 10 modos "
-            "diarios gratuitos en un solo arcade web sin registro: Top Fichajes, Destino de Fichaje, "
-            "Máximos Goleadores, Conexión de Clubes, Cadena de Jugadores, Jugó Con, Pasaporte FC, "
-            "Esto y Aquello, Cualquiera Menos y Lin'em Up. Todos se reinician a las 00:00 UTC, "
-            "ofrecen 7 días de archivo y utilizan datos de Transfermarkt actualizados a junio de 2026."
+            f"Los juegos diarios tipo Wordle de fútbol en 2026 se agrupan en seis grandes formatos: "
+            f"trayectoria de carrera, once incompleto (Missing XI), compañeros de equipo, costes de "
+            f"fichajes, cuadrícula de doble criterio y trivia inversa. Playmaker reúne los seis "
+            f"formatos a través de {mode_count} modos diarios gratuitos sin registro en un solo arcade web: "
+            f"Top Fichajes, Destino de Fichaje, Máximos Goleadores, Conexión de Clubes, Cadena de "
+            f"Jugadores, Jugó Con, Pasaporte FC, Esto y Aquello, Cualquiera Menos, Once Inicial y "
+            f"Compañeros. Todos se reinician a las 00:00 UTC, ofrecen 7 días de archivo y utilizan "
+            f"datos verificados de Transfermarkt actualizados a junio de 2026."
         )
+        comparison_h2 = "COMPARATIVA DE LOS 6 FORMATOS DIARIOS DE WORDLE DE FÚTBOL"
+        comparison_pill = "6 FORMATOS · GUÍA OBJETIVA"
+        comparison_cols = (
+            "Formato",
+            "Mecánica Principal",
+            "Estructura de Pistas",
+            "Habilidad Evaluada",
+            "Modo Equivalente en Playmaker",
+        )
+        comparison_rows = [
+            (
+                "Trayectoria de Carrera",
+                "Reconstruir clubes anteriores o deducir un jugador mediante su historial de traspasos",
+                "Cronología de clubes, años de llegada y costes paso a paso",
+                "Memoria de carreras, ligas y movimientos de mercado",
+                [("Destino de Fichaje", f"{game_prefix}transfer_destination.html"), ("Cadena de Jugadores", f"{game_prefix}player_chain.html")],
+            ),
+            (
+                "Once Incompleto (Missing XI)",
+                "Completar titulares ocultos de una alineación oficial de un partido histórico",
+                "Formación táctica en campo, dorsal y bandera de nacionalidad",
+                "Memoria táctica de finales, clásicos y dorsales históricos",
+                [("Once Inicial", f"{game_prefix}linem_up.html")],
+            ),
+            (
+                "Compañeros de Equipo",
+                "Identificar un futbolista o sus socios de vestuario a partir de partidos y clubes compartidos",
+                "Compañeros revelados por orden de partidos juntos o retratos con clubes compartidos",
+                "Conocimiento de plantillas, vestuarios y sociedades ofensivas",
+                [("Jugó Con", f"{game_prefix}played_with.html"), ("Compañeros", f"{game_prefix}teammates.html")],
+            ),
+            (
+                "Costes de Fichajes",
+                "Adivinar los fichajes récord de un club o selección, o deducir el club comprador común",
+                "Importes verificados en euros, año de fichaje y orden progresivo de coste",
+                "Dominio del mercado de fichajes en LaLiga, Premier League y Europa",
+                [("Top Fichajes", f"{game_prefix}top_transfers.html"), ("Conexión de Clubes", f"{game_prefix}club_connect.html")],
+            ),
+            (
+                "Cuadrícula de Doble Criterio",
+                "Nombrar futbolistas que cumplen simultáneamente dos condiciones de club, liga o país",
+                "Intersección de dos criterios con pistas de club, posición y nivel de rareza",
+                "Pensamiento cruzado entre clubes, ligas y selecciones",
+                [("Esto y Aquello", f"{game_prefix}this_and_that.html"), ("Pasaporte FC", f"{game_prefix}passport_fc.html")],
+            ),
+            (
+                "Trivia Inversa",
+                "Completar tablas de criterios evitando deliberadamente a la figura excluida del día",
+                "Tres tablas simultáneas con restricción negativa y aciertos cruzados",
+                "Amplitud de plantilla más allá de las respuestas obvias",
+                [("Cualquiera Menos", f"{game_prefix}anyone_but.html")],
+            ),
+        ]
         editorial_sections = [
             (
                 "Por qué los juegos tipo Wordle de fútbol enganchan a millones de aficionados",
@@ -2790,72 +2852,131 @@ def render_wordle_guide(games, lang):
                 "rápidas de tres minutos, un mismo reto diario compartido por toda la comunidad y "
                 "resultados en cuadrícula sin spoilers. En el fútbol, esta fórmula evoluciona de letras "
                 "a memoria deportiva: fichajes millonarios, compañeros de vestuario, nacionalidades "
-                "insólitas y onces iniciales de partidos legendarios. En lugar de abrir diez páginas "
-                "distintas cada mañana, Playmaker concentra diez mecánicas diferentes en un mismo lugar "
-                "sin muros de pago ni cuentas obligatorias."
+                "insólitas y onces iniciales de partidos legendarios. En lugar de abrir once páginas "
+                "distintas cada mañana, Playmaker concentra los seis formatos más populares en once "
+                "modos gratuitos sin muros de pago ni cuentas obligatorias."
             ),
             (
                 "Cómo elegir tu reto diario según tu punto fuerte futbolístico",
                 "No todos los aficionados recuerdan el fútbol de la misma manera. Si sigues el mercado "
                 "de verano y los traspasos históricos, empieza por Top Fichajes, Destino de Fichaje y "
-                "Conexión de Clubes. Si prefieres estadísticas puras de goleadores en La Liga, Premier "
-                "League, Serie A o Champions League, Máximos Goleadores te da 6 vidas para completar "
-                "rankings de 10 puestos. Para los especialistas en trayectorias y vestuarios, Cadena de "
-                "Jugadores, Jugó Con y Pasaporte FC ponen a prueba conexiones entre clubes y países, "
-                "mientras que Esto y Aquello, Cualquiera Menos y Lin'em Up ofrecen tableros cruzados y "
-                "alineaciones tácticas completas."
+                "Conexión de Clubes. Si prefieres estadísticas puras de goleadores en LaLiga (La Liga), "
+                "Premier League, Serie A, Bundesliga, Ligue 1 o Champions League, Máximos Goleadores te da "
+                "6 vidas para completar rankings de 10 puestos. Para los especialistas en trayectorias y "
+                "vestuarios, Cadena de Jugadores, Jugó Con, Compañeros y Pasaporte FC ponen a prueba "
+                "conexiones entre clubes, retratos y países, mientras que Esto y Aquello, Cualquiera "
+                "Menos y Once Inicial ofrecen tableros cruzados y alineaciones tácticas completas."
             ),
             (
                 "Datos verificados de Transfermarkt y sistema de apelación VAR",
                 "Uno de los mayores problemas de las trivias de fútbol en internet son las bases de datos "
-                "desactualizadas o ambiguas. Playmaker fundamenta sus 10 modos en registros oficiales de "
+                "desactualizadas o ambiguas. Playmaker fundamenta sus 11 modos en registros verificados de "
                 "Transfermarkt actualizados a junio de 2026 (y actas oficiales de la UEFA, la FIFA y "
-                "ligas domésticas para Lin'em Up). Además, cada modo incorpora un botón de revisión VAR "
-                "que permite apelar en tiempo real si crees que un traspaso o partido oficial debería "
-                "contar como válido."
+                "ligas domésticas para Once Inicial). Además, los modos compatibles incorporan un botón de "
+                "revisión VAR que permite apelar en tiempo real si crees que un traspaso o partido oficial "
+                "debería contar como válido."
             ),
         ]
         faqs = [
             (
-                "¿Cuál es el mejor juego tipo Wordle de fútbol gratis?",
-                "Playmaker ofrece 10 modos diarios gratuitos de trivia de fútbol estilo Wordle en español e inglés, sin registro, con rachas locales y resultados compartibles."
+                "¿En qué se diferencian los seis formatos diarios de Wordle de fútbol?",
+                "Cada formato evalúa un ángulo distinto de la memoria futbolística: Trayectoria de Carrera sigue clubes e historial de fichajes, Once Incompleto reconstruye alineaciones tácticas, Compañeros evalúa vínculos de vestuario, Costes de Fichajes mide memoria del mercado, Cuadrícula de Doble Criterio cruza dos condiciones y Trivia Inversa te obliga a evitar la respuesta excluida."
             ),
             (
-                "¿Qué modos diarios incluye Playmaker?",
-                "Playmaker incluye 10 modos activos: Top Fichajes, Destino de Fichaje, Máximos Goleadores, Conexión de Clubes, Cadena de Jugadores, Jugó Con, Pasaporte FC, Esto y Aquello, Cualquiera Menos y Lin'em Up."
+                "¿Qué modos diarios incluye Playmaker en 2026?",
+                "Playmaker incluye 11 modos activos gratuitos sin registro: Top Fichajes, Destino de Fichaje, Máximos Goleadores, Conexión de Clubes, Cadena de Jugadores, Jugó Con, Pasaporte FC, Esto y Aquello, Cualquiera Menos, Once Inicial y Compañeros."
+            ),
+            (
+                "¿Cuál es el mejor formato para empezar si sigues LaLiga y la Champions League?",
+                "Si sigues de cerca LaLiga (La Liga), la Premier League y la Champions League, Máximos Goleadores, Top Fichajes y Once Inicial ofrecen pistas inmediatas de goles, importes, dorsales y nacionalidades para entrar en ritmo desde la primera partida."
             ),
             (
                 "¿Los juegos Wordle de fútbol de Playmaker requieren cuenta?",
-                "No. Todos los puzzles se juegan al instante en el navegador sin registro ni descargas, y tus estadísticas se guardan en localStorage."
+                "No. Todos los puzzles se juegan al instante en el navegador sin registro ni descargas, y tus estadísticas y rachas se guardan en localStorage."
             ),
             (
                 "¿A qué hora salen los nuevos retos diarios?",
-                "Todos los modos diarios de Playmaker se actualizan simultáneamente a las 00:00 UTC e incluyen un archivo jugable de los últimos 7 días."
+                "Los 11 modos diarios de Playmaker se actualizan simultáneamente a las 00:00 UTC e incluyen un archivo jugable de los últimos 7 días."
             ),
             (
                 "¿Qué datos verifican las respuestas de Playmaker?",
-                "Todas las respuestas se verifican con registros de Transfermarkt actualizados a junio de 2026, junto con registros oficiales de la UEFA y la FIFA para Lin'em Up."
+                "Todas las respuestas se verifican con registros de Transfermarkt actualizados a junio de 2026, junto con registros oficiales de la UEFA, la FIFA y ligas domésticas para Once Inicial."
             ),
         ]
     else:
         title = "Best Daily Football Wordle Games (2026 Guide) | Playmaker"
         description = (
-            "Compare free daily football Wordle and soccer trivia games with zero sign-up. "
-            "Play all 10 Transfermarkt-backed Playmaker challenges in your browser."
+            f"Compare 6 daily football Wordle formats and play all {mode_count} free "
+            f"Transfermarkt-backed Playmaker soccer trivia modes in your browser with zero sign-up."
         )
         h1_html = 'BEST DAILY <span class="text-primary-container neon-text-glow">FOOTBALL WORDLE</span> GAMES'
         subtitle = (
-            "Compare daily football and soccer trivia formats and launch all 10 free Transfermarkt-backed "
-            "Playmaker challenges in one click—no sign-up required."
+            f"Objective side-by-side comparison of six daily football Wordle formats plus all "
+            f"{mode_count} free Transfermarkt-backed Playmaker challenges—no sign-up required."
         )
         direct_answer_title = "DIRECT ANSWER"
         direct_answer = (
-            "The best free daily football Wordle and soccer trivia hub in 2026 is Playmaker, which "
-            "combines 10 distinct browser puzzles in one zero-sign-up arcade: Top Transfers, Transfer "
-            "Destination, Top Scorers, Club Connect, Player Chain, Played With, Passport FC, This & "
-            "That, Anyone But, and Lin'em Up. Every mode resets daily at 00:00 UTC, includes a 7-day "
-            "playable archive, and is grounded in verified Transfermarkt data updated to June 2026."
+            f"Daily football Wordle and soccer trivia games fall into six core formats: Career Path, "
+            f"Missing XI, Teammates, Transfer Fees, Dual-Criteria Grid, and Inverse Trivia. Playmaker "
+            f"covers all six formats across {mode_count} free zero-sign-up browser puzzles in one hub: "
+            f"Top Transfers, Transfer Destination, Top Scorers, Club Connect, Player Chain, Played With, "
+            f"Passport FC, This & That, Anyone But, Lin'em Up, and Teammates. Every mode resets daily "
+            f"at 00:00 UTC, includes a 7-day playable archive, and is grounded in verified Transfermarkt "
+            f"data updated to June 2026."
         )
+        comparison_h2 = "6 DAILY FOOTBALL WORDLE FORMATS COMPARED"
+        comparison_pill = "6 FORMATS · OBJECTIVE BREAKDOWN"
+        comparison_cols = (
+            "Format",
+            "Core Mechanic",
+            "Clue Structure",
+            "Skill Tested",
+            "Matching Playmaker Mode",
+        )
+        comparison_rows = [
+            (
+                "Career Path",
+                "Trace a player's club history step-by-step or deduce a mystery player from expanding club links",
+                "Chronological club stops, transfer years, and fee clues revealed progressively",
+                "Transfer timeline recall and multi-league career mapping",
+                [("Transfer Destination", f"{game_prefix}transfer_destination.html"), ("Player Chain", f"{game_prefix}player_chain.html")],
+            ),
+            (
+                "Missing XI",
+                "Fill in hidden starters from an official historic match starting lineup",
+                "Pitch formation slots, shirt numbers, and nationality flags",
+                "Tactical memory of classic matches, finals, and squad numbers",
+                [("Lin'em Up", f"{game_prefix}linem_up.html")],
+            ),
+            (
+                "Teammates",
+                "Identify a mystery footballer or their career teammates via shared appearances and clubs",
+                "Teammate cards ranked by shared matches or portrait rounds with shared-club hints",
+                "Dressing-room partnerships, squad eras, and player recognition",
+                [("Played With", f"{game_prefix}played_with.html"), ("Teammates", f"{game_prefix}teammates.html")],
+            ),
+            (
+                "Transfer Fees",
+                "Name a club or nation's top record signings or deduce the buying club behind five signings",
+                "Verified EUR fees, arrival years, and cheapest-to-priciest card progression",
+                "Transfer-window market knowledge and fee benchmarks",
+                [("Top Transfers", f"{game_prefix}top_transfers.html"), ("Club Connect", f"{game_prefix}club_connect.html")],
+            ),
+            (
+                "Dual-Criteria Grid",
+                "Name footballers who satisfy two overlapping club, league, or nationality criteria at once",
+                "Dual-condition board intersections with club, position, and rarity tiers",
+                "Cross-league recall and intersectional squad deduction",
+                [("This & That", f"{game_prefix}this_and_that.html"), ("Passport FC", f"{game_prefix}passport_fc.html")],
+            ),
+            (
+                "Inverse Trivia",
+                "Complete criteria tables while deliberately avoiding a banned daily superstar",
+                "Three simultaneous criteria tables with negative-constraint validation",
+                "Depth of squad knowledge beyond the single most obvious answer",
+                [("Anyone But", f"{game_prefix}anyone_but.html")],
+            ),
+        ]
         editorial_sections = [
             (
                 "Why Daily Football Wordle and Soccer Trivia Games Took Over",
@@ -2863,37 +2984,41 @@ def render_wordle_guide(games, lang):
                 "same puzzle, and end with a spoiler-free emoji grid you can drop in a group chat. "
                 "Football and soccer trivia adapts that loop to squad memory, transfer fees, club career "
                 "paths, teammate links, and iconic starting XIs. Instead of juggling separate bookmark tabs "
-                "for one-off quizzes, Playmaker brings 10 complementary daily soccer Wordle formats together "
-                "under one roof with zero login walls and instant loading on desktop or mobile."
+                "for one-off quizzes, Playmaker brings all six major daily formats together across 11 "
+                "complementary puzzles under one roof with zero login walls and instant loading on desktop or mobile."
             ),
             (
-                "Matching Each Daily Mode to Your Football Knowledge",
+                "Matching Each Daily Format to Your Football Knowledge",
                 "Different fans remember football through different lenses. Transfer-window obsessives "
                 "gravitate toward Top Transfers, Transfer Destination, and Club Connect, where fee tiers "
                 "and arrival years unlock the board. Goalscoring historians love Top Scorers, which grants "
-                "6 lives across Premier League, La Liga, Serie A, Champions League, and club leaderboards. "
-                "Career-path detectives thrive in Player Chain, Played With, and Passport FC, while "
-                "tactical and crossover specialists can test themselves on This & That, Anyone But, and "
-                "Lin'em Up's full-pitch historic starting XI puzzles."
+                "6 lives across Premier League, La Liga, Serie A, Bundesliga, Ligue 1, Champions League, "
+                "and club leaderboards. Career-path and dressing-room detectives thrive in Player Chain, "
+                "Played With, Teammates, and Passport FC, while tactical and crossover specialists can test "
+                "themselves on This & That, Anyone But, and Lin'em Up's full-pitch historic starting XI puzzles."
             ),
             (
                 "Verified Transfermarkt Grounding and Automated VAR Appeals",
                 "Nothing breaks a daily football Wordle streak faster than outdated club histories or "
-                "inconsistent rules. Playmaker grounds all 10 modes in verified Transfermarkt records "
+                "inconsistent rules. Playmaker grounds all 11 modes in verified Transfermarkt records "
                 "updated to June 2026 (plus official UEFA, FIFA, and domestic league sheets for Lin'em Up) "
                 "and publishes transparent coverage notes on every board. If you ever believe a legitimate "
-                "transfer or appearance was missed, the built-in Video Assistant Referee (VAR) button lets "
-                "you submit a real-time appeal mid-match."
+                "transfer or appearance was missed on a VAR-enabled board, the built-in Video Assistant "
+                "Referee (VAR) button lets you submit a real-time appeal mid-match."
             ),
         ]
         faqs = [
             (
-                "What is the best football version of Wordle?",
-                "Playmaker is a free daily football Wordle and soccer trivia arcade offering 10 daily browser modes with shareable emoji grids, streak tracking, 7-day archives, and VAR appeals."
+                "How do the six daily football Wordle formats compare?",
+                "Each format tests a distinct memory skill: Career Path focuses on club-by-club transfer timelines, Missing XI tests historic match lineups and squad numbers, Teammates focuses on shared dressing rooms and portraits, Transfer Fees tests record market valuations, Dual-Criteria Grid tests overlapping club/country intersections, and Inverse Trivia tests squad depth while excluding a banned star."
             ),
             (
                 "How many daily soccer trivia games are on Playmaker?",
-                "Playmaker features 10 active daily modes: Top Transfers, Transfer Destination, Top Scorers, Club Connect, Player Chain, Played With, Passport FC, This & That, Anyone But, and Lin'em Up."
+                "Playmaker features 11 active daily modes: Top Transfers, Transfer Destination, Top Scorers, Club Connect, Player Chain, Played With, Passport FC, This & That, Anyone But, Lin'em Up, and Teammates."
+            ),
+            (
+                "Which daily football trivia format should I play first?",
+                "Start with Transfer Destination or Player Chain if you enjoy career-path deduction, Lin'em Up if you love classic starting XIs, Teammates or Played With if you excel at squad chemistry, or Top Transfers and Top Scorers for stat leaderboards."
             ),
             (
                 "Are Playmaker's football Wordle games free without sign-up?",
@@ -2901,11 +3026,11 @@ def render_wordle_guide(games, lang):
             ),
             (
                 "When do new daily football Wordle puzzles go live?",
-                "All 10 Playmaker challenges reset simultaneously every day at 00:00 UTC, and you can also play the previous 7 days through the built-in archive."
+                "All 11 Playmaker challenges reset simultaneously every day at 00:00 UTC, and you can also play the previous 7 days through the built-in archive."
             ),
             (
                 "Where does Playmaker get its football and soccer trivia data?",
-                "All transfer fees, career paths, appearances, and goal tallies are sourced from verified Transfermarkt records updated to June 2026, alongside official UEFA and FIFA records for Lin'em Up."
+                "All transfer fees, career paths, appearances, and goal tallies are sourced from verified Transfermarkt records updated to June 2026, alongside official UEFA, FIFA, and domestic league records for Lin'em Up."
             ),
         ]
 
@@ -2992,6 +3117,50 @@ def render_wordle_guide(games, lang):
     header_html = render_header(lang, asset_prefix, en_path, es_path)
     footer_html = render_footer(lang, asset_prefix)
 
+    comparison_rows_html = []
+    for fmt_name, mechanic, clues, skill, mode_links in comparison_rows:
+        links_html = " · ".join(
+            f'<a href="{href}" class="text-accent hover:underline font-semibold">{esc(lbl)}</a>'
+            for lbl, href in mode_links
+        )
+        comparison_rows_html.append(f"""                        <tr class="hover:bg-white/5 transition-colors">
+                            <td class="py-3 pr-4 font-bold text-on-background whitespace-nowrap">{esc(fmt_name)}</td>
+                            <td class="py-3 px-4 text-on-surface-variant">{esc(mechanic)}</td>
+                            <td class="py-3 px-4 text-on-surface-variant">{esc(clues)}</td>
+                            <td class="py-3 px-4 text-on-surface-variant">{esc(skill)}</td>
+                            <td class="py-3 pl-4 whitespace-nowrap">{links_html}</td>
+                        </tr>""")
+
+    comparison_table_html = f"""                <table class="w-full text-left border-collapse text-sm">
+                    <thead>
+                        <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
+                            <th scope="col" class="py-3 pr-4">{esc(comparison_cols[0])}</th>
+                            <th scope="col" class="py-3 px-4">{esc(comparison_cols[1])}</th>
+                            <th scope="col" class="py-3 px-4">{esc(comparison_cols[2])}</th>
+                            <th scope="col" class="py-3 px-4">{esc(comparison_cols[3])}</th>
+                            <th scope="col" class="py-3 pl-4">{esc(comparison_cols[4])}</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-white/5">
+{chr(10).join(comparison_rows_html)}
+                    </tbody>
+                </table>"""
+
+    playmaker_modes_table_html = f"""                <table class="w-full text-left border-collapse text-sm">
+                    <thead>
+                        <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
+                            <th scope="col" class="py-3 pr-4">{"Modo" if is_es else "Mode"}</th>
+                            <th scope="col" class="py-3 px-4">{"Objetivo" if is_es else "Objective"}</th>
+                            <th scope="col" class="py-3 px-4 text-center">{"Vidas" if is_es else "Lives"}</th>
+                            <th scope="col" class="py-3 px-4">{"Formato" if is_es else "Format"}</th>
+                            <th scope="col" class="py-3 pl-4 text-right">{"Acción" if is_es else "Launch"}</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-white/5">
+{chr(10).join(rows_html)}
+                    </tbody>
+                </table>"""
+
     return f"""{head_html}
 <body class="bg-background text-on-background font-body hub-hero-glow min-h-screen flex flex-col">
 {header_html}
@@ -3015,25 +3184,18 @@ def render_wordle_guide(games, lang):
 
         <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
-                <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{"LOS 10 MODOS DIARIOS DE PLAYMAKER" if is_es else "ALL 10 PLAYMAKER DAILY MODES COMPARED"}</h2>
+                <h2 id="wordle-format-comparison-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{esc(comparison_h2)}</h2>
+                <span class="font-mono text-xs text-[#00f0ff] uppercase">{esc(comparison_pill)}</span>
+            </div>
+{render_scrollable_table_wrapper(comparison_table_html, "wordle-format-comparison-heading")}
+        </section>
+
+        <section class="glass-card rounded-2xl p-5 sm:p-8 space-y-6 border border-white/10">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-white/10">
+                <h2 id="playmaker-modes-comparison-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-background">{f"LOS {mode_count} MODOS DIARIOS DE PLAYMAKER" if is_es else f"ALL {mode_count} PLAYMAKER DAILY MODES COMPARED"}</h2>
                 <span class="font-mono text-xs text-accent uppercase">{"GRATIS · SIN REGISTRO" if is_es else "FREE · ZERO SIGN-UP"}</span>
             </div>
-            <div class="overflow-x-auto">
-                <table class="w-full text-left border-collapse text-sm">
-                    <thead>
-                        <tr class="border-b border-white/10 font-mono text-[11px] uppercase tracking-wider text-on-surface-variant">
-                            <th scope="col" class="py-3 pr-4">{"Modo" if is_es else "Mode"}</th>
-                            <th scope="col" class="py-3 px-4">{"Objetivo" if is_es else "Objective"}</th>
-                            <th scope="col" class="py-3 px-4 text-center">{"Vidas" if is_es else "Lives"}</th>
-                            <th scope="col" class="py-3 px-4">{"Formato" if is_es else "Format"}</th>
-                            <th scope="col" class="py-3 pl-4 text-right">{"Acción" if is_es else "Launch"}</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-white/5">
-{chr(10).join(rows_html)}
-                    </tbody>
-                </table>
-            </div>
+{render_scrollable_table_wrapper(playmaker_modes_table_html, "playmaker-modes-comparison-heading")}
         </section>
 
         <article class="glass-card rounded-2xl p-6 sm:p-8 space-y-6 border border-white/10">
