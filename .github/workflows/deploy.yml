@@ -26,6 +26,7 @@ jobs:
   detect_changes:
     name: Detect Apps Script Changes & Validate GAS Config
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     outputs:
       deploy_gas: ${{ steps.changes.outputs.deploy_gas }}
     steps:
@@ -79,6 +80,7 @@ jobs:
       - detect_changes
     if: ${{ github.event_name != 'pull_request' && needs.detect_changes.outputs.deploy_gas == 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -124,6 +126,7 @@ jobs:
   compile_and_stage:
     name: Compile, Stage & Verify Site Guardrails
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -164,6 +167,7 @@ jobs:
   verify_daily_puzzles:
     name: Verify Daily Puzzles (Deterministic Gate)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -185,6 +189,7 @@ jobs:
   verify_puzzle_integrity:
     name: Verify Puzzle Verifier & This & That Integrity
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -215,6 +220,7 @@ jobs:
       needs.detect_changes.result == 'success' &&
       (needs.deploy_gas.result == 'success' || needs.deploy_gas.result == 'skipped')
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -250,6 +256,7 @@ jobs:
     if: github.event_name != 'pull_request'
     continue-on-error: true
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
