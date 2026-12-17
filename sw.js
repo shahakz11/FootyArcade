@@ -2,6 +2,7 @@
  * Playmaker Service Worker (sw.js)
  * Caching strategy:
  *  - Network-First with localized offline fallback for HTML navigation
+ *  - Stale-While-Revalidate keyed by canonical pathname for games.json
  *  - Network-First with pathname cache fallback and structured HTTP 503 for dynamic JSON/CSV data
  *  - Exact query-keyed Cache-First with network fallback for static assets and /games/catalog/ shards
  */
@@ -10,6 +11,7 @@ const CACHE_NAME = 'playmaker-v16';
 const PRECACHE_ASSETS = [
   './',
   './es/',
+  './games.json',
   './offline.html',
   './es/offline.html',
   './manifest.json',
@@ -103,7 +105,50 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 2. Network-First for dynamic JSON/CSV data (excluding immutable catalog shards)
+  // 2. Stale-While-Revalidate keyed by canonical pathname for games.json
+  const isGamesCatalog = url.pathname === '/games.json' || url.pathname.endsWith('/games.json');
+
+  if (isGamesCatalog) {
+    const canonicalCatalogKey = url.origin + url.pathname;
+    event.respondWith(
+      caches.open(CACHE_NAME).then((cache) => {
+        return cache.match(canonicalCatalogKey).then((cachedResponse) => {
+          const networkFetch = fetch(request)
+            .then((networkResponse) => {
+              if (networkResponse && networkResponse.status === 200) {
+                cache.put(canonicalCatalogKey, networkResponse.clone());
+              }
+              return networkResponse;
+            })
+            .catch(() => null);
+
+          if (cachedResponse) {
+            if (typeof event.waitUntil === 'function') {
+              event.waitUntil(networkFetch);
+            }
+            return cachedResponse;
+          }
+
+          return networkFetch.then((networkResponse) => {
+            if (networkResponse) {
+              return networkResponse;
+            }
+            return new Response(
+              JSON.stringify({ error: 'offline', message: 'Network unavailable and no cached data found.' }),
+              {
+                status: 503,
+                statusText: 'Service Unavailable',
+                headers: { 'Content-Type': 'application/json; charset=utf-8' }
+              }
+            );
+          });
+        });
+      })
+    );
+    return;
+  }
+
+  // 3. Network-First for dynamic JSON/CSV data (excluding immutable catalog shards and games.json)
   const isData = !isCatalogShard && (
                  url.pathname.endsWith('.json') ||
                  url.pathname.endsWith('.csv'));
