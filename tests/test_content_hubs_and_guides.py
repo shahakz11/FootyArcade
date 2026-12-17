@@ -241,6 +241,8 @@ class TestContentHubsAndGuides(unittest.TestCase):
           ['/leagues/ligue-1/', '/es/ligas/ligue-1/'],
           ['/leagues/world-cup/', '/es/ligas/mundial/'],
           ['/leagues/world-cup/index.html', '/es/ligas/mundial/'],
+          ['/guides/', '/es/guias/'],
+          ['/guides/index.html', '/es/guias/'],
           ['/guides/football-wordle-games/', '/es/guias/juegos-wordle-futbol/'],
           ['/guides/football-wordle-games/index.html', '/es/guias/juegos-wordle-futbol/'],
           ['/guides/how-to-play/', '/es/guias/como-jugar/'],
@@ -280,7 +282,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
         locs = [el.text.strip() for el in root.findall("sm:url/sm:loc", ns)]
 
         self.assertEqual(len(locs), len(set(locs)), "Duplicate URLs in sitemap.xml")
-        self.assertEqual(len(locs), 56, f"Expected 56 URLs in sitemap.xml, found {len(locs)}")
+        self.assertEqual(len(locs), 58, f"Expected 58 URLs in sitemap.xml, found {len(locs)}")
 
         expected_new = [
             f"{SITE_ORIGIN}/games/this_and_that.html",
@@ -299,6 +301,8 @@ class TestContentHubsAndGuides(unittest.TestCase):
             f"{SITE_ORIGIN}/es/ligas/ligue-1/",
             f"{SITE_ORIGIN}/leagues/world-cup/",
             f"{SITE_ORIGIN}/es/ligas/mundial/",
+            f"{SITE_ORIGIN}/guides/",
+            f"{SITE_ORIGIN}/es/guias/",
             f"{SITE_ORIGIN}/guides/football-wordle-games/",
             f"{SITE_ORIGIN}/es/guias/juegos-wordle-futbol/",
             f"{SITE_ORIGIN}/guides/how-to-play/",
@@ -672,6 +676,118 @@ class TestContentHubsAndGuides(unittest.TestCase):
             visible_questions = extract_visible_faq_questions(html)
             self.assertEqual(visible_questions, schema_questions, f"1:1 FAQ parity mismatch in {rel_path}")
             self.assertGreaterEqual(len(schema_questions), 6)
+
+    def test_no_zero_lives_or_stale_mode_counts_and_guides_index_valid(self):
+        games_manifest = json.loads((REPO_ROOT / "games.json").read_text(encoding="utf-8"))
+        live_games = [g for g in games_manifest if g.get("status") != "coming_soon"]
+        live_count = len(live_games)
+        stale_count = live_count - 1
+
+        # 1. Localized guide index pages exist, have valid hreflang/JSON-LD, and link to both guides
+        index_specs = (
+            (
+                "en",
+                "guides/index.html",
+                f"{SITE_ORIGIN}/guides/",
+                ("/guides/football-wordle-games/", "/guides/how-to-play/"),
+                ("/about.html", "/privacy.html", "/terms.html"),
+            ),
+            (
+                "es",
+                "es/guias/index.html",
+                f"{SITE_ORIGIN}/es/guias/",
+                ("/es/guias/juegos-wordle-futbol/", "/es/guias/como-jugar/"),
+                ("/es/about.html", "/es/privacy.html", "/es/terms.html"),
+            ),
+        )
+        for lang, rel_path, expected_canonical, guide_links, legal_links in index_specs:
+            page_path = REPO_ROOT / rel_path
+            self.assertTrue(page_path.exists(), f"Missing guides index page: {rel_path}")
+            html = page_path.read_text(encoding="utf-8")
+            self.assertIn(f'<link rel="canonical" href="{expected_canonical}"', html)
+            self.assertIn(f'<link rel="alternate" hreflang="en" href="{SITE_ORIGIN}/guides/"', html)
+            self.assertIn(f'<link rel="alternate" hreflang="es" href="{SITE_ORIGIN}/es/guias/"', html)
+            self.assertIn(f'<link rel="alternate" hreflang="x-default" href="{SITE_ORIGIN}/guides/"', html)
+            for link in guide_links:
+                self.assertIn(f'href="{link}"', html, f"{rel_path} missing link to {link}")
+            for legal_href in legal_links:
+                self.assertIn(f'href="{legal_href}"', html, f"{rel_path} footer missing {legal_href}")
+            blocks = extract_json_ld_blocks(html)
+            types = {b.get("@type") for b in blocks}
+            self.assertTrue(
+                {"CollectionPage", "ItemList", "BreadcrumbList"}.issubset(types),
+                f"{rel_path} missing required schema types; found {types}",
+            )
+
+        # 2. Teammates / Compañeros uses dynamic livesLabel across EN/ES lobbies, guides, and llms.txt
+        en_lives_surfaces = (
+            "index.html",
+            "guides/football-wordle-games/index.html",
+            "guides/how-to-play/index.html",
+            "guides/index.html",
+            "llms.txt",
+        )
+        es_lives_surfaces = (
+            "es/index.html",
+            "es/guias/juegos-wordle-futbol/index.html",
+            "es/guias/como-jugar/index.html",
+            "es/guias/index.html",
+            "llms.txt",
+        )
+        for rel_path in en_lives_surfaces:
+            text = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+            self.assertIn(
+                "unlimited (10 rounds)",
+                text.lower(),
+                f"{rel_path} must display 'Unlimited (10 rounds)' for Teammates",
+            )
+        for rel_path in es_lives_surfaces:
+            text = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+            self.assertIn(
+                "sin límite (10 rondas)",
+                text.lower(),
+                f"{rel_path} must display 'Sin límite (10 rondas)' for Compañeros",
+            )
+
+        # 3. Zero occurrences of '0 Lives' / '0 Vidas' or stale mode-count copy across all generated pages + llms.txt
+        pages_to_scan = [
+            "index.html",
+            "es/index.html",
+            "about.html",
+            "es/about.html",
+            "llms.txt",
+            "guides/index.html",
+            "es/guias/index.html",
+            "trivia/index.html",
+            "es/trivia/index.html",
+            "answers/index.html",
+            "es/respuestas/index.html",
+        ]
+        for en_rel, es_rel, *_ in LEAGUE_HUB_PAIRS:
+            pages_to_scan.extend([en_rel, es_rel])
+        for en_rel, es_rel, *_ in GUIDE_PAIRS:
+            pages_to_scan.extend([en_rel, es_rel])
+
+        zero_lives_re = re.compile(r"\b0\s+(?:lives|vidas)\b", re.IGNORECASE)
+        stale_count_re = re.compile(
+            rf"\b(?:all\s+{stale_count}\s+modes|los\s+{stale_count}\s+modos|"
+            rf"{stale_count}\s+(?:daily\s+(?:game\s+|football\s+|soccer\s+)?(?:modes|challenges|puzzles|games)|"
+            rf"browser\s+(?:game\s+)?modes|active\s+modes|modos\s+(?:diarios|de\s+juego|activos)|"
+            rf"juegos\s+diarios|retos\s+diarios|datasets))\b",
+            re.IGNORECASE,
+        )
+
+        for rel_path in pages_to_scan:
+            text = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+            self.assertIsNone(
+                zero_lives_re.search(text),
+                f"{rel_path} contains misleading zero-lives label ('0 Lives' / '0 Vidas')",
+            )
+            stale_match = stale_count_re.search(text)
+            self.assertIsNone(
+                stale_match,
+                f"{rel_path} contains stale mode-count copy: {stale_match.group(0) if stale_match else ''!r}",
+            )
 
 
 if __name__ == "__main__":
