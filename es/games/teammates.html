@@ -1060,7 +1060,6 @@
             // Result Modal Buttons & Share
             document.getElementById('modal-close-btn').addEventListener('click', () => modal.hide());
             document.getElementById('modal-close-btn2').addEventListener('click', () => modal.hide());
-            document.getElementById('modal-share-btn').addEventListener('click', triggerShare);
             document.getElementById('inline-share-btn').addEventListener('click', triggerShare);
             document.getElementById('inline-modal-btn').addEventListener('click', () => showEndModal(true));
         }
@@ -1524,27 +1523,7 @@
             return `${cells.slice(0, 5).join('')}\n${cells.slice(5, 10).join('')}`;
         }
 
-        function generateShareText() {
-            const total = activeGameData ? activeGameData.teammates.length : TOTAL_ROUNDS;
-            const score = roundResults.length > 0
-                ? roundResults.filter(r => r.status === 'guessed').length
-                : (savedResult && typeof savedResult.score === 'number' ? savedResult.score : 0);
-            const mpName = activeGameData ? activeGameData.main_player.name : 'Today\'s Star';
-            const grid = generateEmojiGrid();
-            const es = isSpanish();
-            const title = es ? `COMPAÑEROS #${puzzleNum}` : `TEAMMATES #${puzzleNum}`;
-            const url = es ? 'https://playmaker.best/es/games/teammates.html' : 'https://playmaker.best/games/teammates.html';
-            return `${title} 📸\n${mpName}: ${score}/${total}\n${grid}\n${url}`;
-        }
-
-        function triggerShare() {
-            FootyUI.share({
-                title: `Playmaker Teammates #${puzzleNum}`,
-                text: generateShareText()
-            });
-        }
-
-        function showEndModal(isRestore) {
+        function buildShareOpts() {
             const total = activeGameData ? activeGameData.teammates.length : TOTAL_ROUNDS;
             const hasRoundResults = roundResults.length > 0;
             const score = hasRoundResults
@@ -1556,7 +1535,36 @@
             const outcome = hasRoundResults
                 ? (score === total ? 'win' : (score > 0 ? 'partial' : 'loss'))
                 : ((savedResult && savedResult.outcome) || (score === total ? 'win' : (score > 0 ? 'partial' : 'loss')));
-            const mpName = activeGameData ? activeGameData.main_player.name : '';
+            const isPartial = outcome === 'partial';
+            const mpName = (activeGameData && activeGameData.main_player && activeGameData.main_player.name)
+                ? activeGameData.main_player.name
+                : '';
+            const opts = {
+                gameId: GAME_ID,
+                puzzleNum: puzzleNum,
+                won: won,
+                isPartial: isPartial,
+                outcome: outcome,
+                score: score,
+                maxScore: total,
+                targetName: mpName
+            };
+            if (hasRoundResults) {
+                opts.customEmojiGrid = generateEmojiGrid();
+            }
+            return opts;
+        }
+
+        function triggerShare() {
+            FootyUI.share(buildShareOpts());
+        }
+
+        function showEndModal(isRestore) {
+            const shareOpts = buildShareOpts();
+            const total = shareOpts.maxScore;
+            const score = shareOpts.score;
+            const won = shareOpts.won;
+            const mpName = shareOpts.targetName;
 
             const stats = storage.getStats();
             document.getElementById('modal-best').textContent = stats.bestStreak || 0;
@@ -1567,10 +1575,7 @@
             const bitLinks = isBackInTime ? [] : FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
 
             modal.show({
-                won: won,
-                outcome: outcome,
-                score: score,
-                maxScore: total,
+                ...shareOpts,
                 streak: stats.streak || 0,
                 isRestore: Boolean(isRestore),
                 title: score === total ? tr('outcome_perfect_title', null, 'MASTERMIND!') : (won ? tr('outcome_win_title', null, 'COMPLETED!') : tr('outcome_partial_title', null, 'FINAL WHISTLE')),

@@ -482,6 +482,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "https://playmaker.best/leagues/bundesliga/",
             "https://playmaker.best/leagues/ligue-1/",
             "https://playmaker.best/leagues/world-cup/",
+            "https://playmaker.best/guides/",
             "https://playmaker.best/guides/football-wordle-games/",
             "https://playmaker.best/guides/how-to-play/",
             "https://playmaker.best/trivia/",
@@ -495,6 +496,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "https://playmaker.best/es/ligas/bundesliga/",
             "https://playmaker.best/es/ligas/ligue-1/",
             "https://playmaker.best/es/ligas/mundial/",
+            "https://playmaker.best/es/guias/",
             "https://playmaker.best/es/guias/juegos-wordle-futbol/",
             "https://playmaker.best/es/guias/como-jugar/",
             "https://playmaker.best/es/trivia/",
@@ -805,7 +807,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             self.assertTrue(bool(q.get("acceptedAnswer", {}).get("text")), "Question acceptedAnswer must have text")
 
     def test_canonical_metadata_lengths_and_hreflang(self):
-        """Verify all 56 canonical sitemap URLs satisfy title/description length bounds and hreflang rules."""
+        """Verify all 58 canonical sitemap URLs satisfy title/description length bounds and hreflang rules."""
         tree = ET.parse(self.sitemap_xml_path)
         root = tree.getroot()
         ns = {
@@ -813,7 +815,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "xhtml": "http://www.w3.org/1999/xhtml",
         }
         url_nodes = root.findall("sm:url", ns)
-        self.assertEqual(len(url_nodes), 56, f"Expected 56 canonical URLs in sitemap.xml, found {len(url_nodes)}")
+        self.assertEqual(len(url_nodes), 58, f"Expected 58 canonical URLs in sitemap.xml, found {len(url_nodes)}")
 
         for node in url_nodes:
             loc = node.findtext("sm:loc", default="", namespaces=ns).strip()
@@ -1253,7 +1255,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "xhtml": "http://www.w3.org/1999/xhtml",
         }
         url_nodes = root.findall("sm:url", ns)
-        self.assertEqual(len(url_nodes), 56)
+        self.assertEqual(len(url_nodes), 58)
 
         locs = []
         for node in url_nodes:

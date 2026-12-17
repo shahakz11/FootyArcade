@@ -3870,6 +3870,29 @@
                 }
                 break;
             }
+            case 'teammates': {
+                titleLine = isEs ? `⚽ Playmaker: Compañeros #${puzzleNum}` : `⚽ Playmaker: Teammates #${puzzleNum}`;
+                const starName = (opts.targetName || '').trim() ||
+                    (typeof TEAMMATES_DATA !== 'undefined' && TEAMMATES_DATA && TEAMMATES_DATA.main_player && TEAMMATES_DATA.main_player.name
+                        ? String(TEAMMATES_DATA.main_player.name).trim()
+                        : (isEs ? 'Estrella del Día' : "Today's Star"));
+                subLine = `📸 ${starName}`;
+                const isFullWin = outcome === 'win' || (won && !isPartial);
+                if (isEs) {
+                    statusLine = isFullWin
+                        ? `🏆 ¡TODOS LOS ${maxScore} COMPAÑEROS ADIVINADOS!`
+                        : (isPartial
+                            ? `🎖️ ${score}/${maxScore} compañeros adivinados`
+                            : `🎯 ${score}/${maxScore} compañeros adivinados`);
+                } else {
+                    statusLine = isFullWin
+                        ? `🏆 ALL ${maxScore} TEAMMATES NAMED!`
+                        : (isPartial
+                            ? `🎖️ ${score}/${maxScore} teammates named`
+                            : `🎯 ${score}/${maxScore} teammates named`);
+                }
+                break;
+            }
             default: {
                 titleLine = `⚽ Playmaker: ${fallbackGameName} #${puzzleNum}`;
                 if (isEs) {

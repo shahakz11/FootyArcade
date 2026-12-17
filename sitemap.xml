@@ -176,6 +176,15 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/world-cup/"/>
   </url>
   <url>
+    <loc>https://playmaker.best/guides/</loc>
+    <lastmod>2026-12-17</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/guias/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/guides/"/>
+  </url>
+  <url>
     <loc>https://playmaker.best/guides/football-wordle-games/</loc>
     <lastmod>2026-12-17</lastmod>
     <changefreq>monthly</changefreq>
@@ -385,6 +394,15 @@
     <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/leagues/world-cup/"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/ligas/mundial/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/leagues/world-cup/"/>
+  </url>
+  <url>
+    <loc>https://playmaker.best/es/guias/</loc>
+    <lastmod>2026-12-17</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://playmaker.best/guides/"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://playmaker.best/es/guias/"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://playmaker.best/guides/"/>
   </url>
   <url>
     <loc>https://playmaker.best/es/guias/juegos-wordle-futbol/</loc>
