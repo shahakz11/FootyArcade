@@ -22,7 +22,23 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         p_files = sorted(glob.glob(os.path.join(players_dir, "*.json")))
         c_files = sorted(glob.glob(os.path.join(clubs_dir, "*.json")))
         total_files = len(p_files) + len(c_files)
-        self.assertLess(total_files, 1200, f"Too many catalog JSON files: {total_files}")
+        self.assertLess(total_files, 2500, f"Too many catalog JSON files: {total_files}")
+
+        # Adaptive manifest must exist for players with sorted split2 and split3 arrays
+        manifest_path = os.path.join(players_dir, "_manifest.json")
+        self.assertTrue(os.path.isfile(manifest_path), "Missing games/catalog/players/_manifest.json")
+        with open(manifest_path, "r", encoding="utf-8") as f:
+            manifest = json.load(f)
+        self.assertIsInstance(manifest.get("split2"), list)
+        self.assertIsInstance(manifest.get("split3"), list)
+        self.assertEqual(manifest["split2"], sorted(manifest["split2"]))
+        self.assertEqual(manifest["split3"], sorted(manifest["split3"]))
+        self.assertIn("ma", manifest["split2"])
+        self.assertIn("mar", manifest["split3"])
+        self.assertFalse(
+            os.path.exists(os.path.join(clubs_dir, "_manifest.json")),
+            "Club catalog should not generate an adaptive manifest",
+        )
 
         # Seed files must exist and have <= 500 entries
         for seed_path in (
@@ -35,19 +51,86 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             self.assertGreater(len(seed_data), 100)
             self.assertLessEqual(len(seed_data), 500)
 
-        # Average player shard gzipped size must stay under 10 KB
-        p_shards = [f for f in p_files if not f.endswith("_seed.json")]
+        # Average player shard gzipped size must stay under 10 KB, and no single shard may exceed size caps
+        p_shards = [
+            f for f in p_files
+            if not f.endswith("_seed.json") and not f.endswith("_manifest.json")
+        ]
         self.assertGreater(len(p_shards), 400)
         gz_sizes = []
+        max_raw = (0, "")
+        max_gz = (0, "")
         for f in p_shards:
             with open(f, "rb") as fh:
-                gz_sizes.append(len(gzip.compress(fh.read())))
+                raw = fh.read()
+            gz_len = len(gzip.compress(raw, compresslevel=6))
+            gz_sizes.append(gz_len)
+            if len(raw) > max_raw[0]:
+                max_raw = (len(raw), os.path.basename(f))
+            if gz_len > max_gz[0]:
+                max_gz = (gz_len, os.path.basename(f))
         avg_kb = (sum(gz_sizes) / len(gz_sizes)) / 1024.0
         self.assertLess(avg_kb, 10.0, f"Average player shard gzipped size too large: {avg_kb:.2f} KB")
+        self.assertLessEqual(
+            max_raw[0],
+            100 * 1024,
+            f"Largest player shard {max_raw[1]} exceeds 100 KB raw: {max_raw[0] / 1024.0:.1f} KB",
+        )
+        self.assertLessEqual(
+            max_gz[0],
+            30 * 1024,
+            f"Largest player shard {max_gz[1]} exceeds 30 KB gzipped: {max_gz[0] / 1024.0:.1f} KB",
+        )
+
+        # Hot preview shard ma.json must remain compact (~500 items)
+        ma_path = os.path.join(players_dir, "ma.json")
+        with open(ma_path, "rb") as fh:
+            ma_raw = fh.read()
+        ma_items = json.loads(ma_raw)
+        self.assertLessEqual(len(ma_items), 520, f"ma.json preview shard too large: {len(ma_items)} items")
+        self.assertLessEqual(len(ma_raw), 30 * 1024, f"ma.json preview exceeds 30 KB raw: {len(ma_raw) / 1024.0:.1f} KB")
+        self.assertLessEqual(
+            len(gzip.compress(ma_raw, compresslevel=6)),
+            10 * 1024,
+            "ma.json preview exceeds 10 KB gzipped",
+        )
 
         # Legacy monolithic JS catalogs must not exist
         self.assertFalse(os.path.exists(os.path.join(ROOT_DIR, "games", "footy-players.js")))
         self.assertFalse(os.path.exists(os.path.join(ROOT_DIR, "games", "footy-clubs.js")))
+
+    def test_all_players_and_aliases_resolve_through_adaptive_manifest(self):
+        players_dir = os.path.join(ROOT_DIR, "games", "catalog", "players")
+        with open(os.path.join(players_dir, "_manifest.json"), "r", encoding="utf-8") as f:
+            manifest = json.load(f)
+
+        shard_names = {}
+        for path in glob.glob(os.path.join(players_dir, "*.json")):
+            base = os.path.basename(path)
+            if base in ("_seed.json", "_manifest.json"):
+                continue
+            prefix = base[:-5]
+            with open(path, "r", encoding="utf-8") as f:
+                shard_names[prefix] = {row[0] for row in json.load(f)}
+
+        players = json.loads(fetch_daily.get_processed_all_players())
+        self.assertGreater(len(players), 100000)
+
+        missing = []
+        for p in players:
+            canonical_name = p.get("Name", "")
+            texts = [canonical_name] + list(p.get("Aliases") or [])
+            for text in texts:
+                prefix = fetch_daily.resolve_catalog_shard_prefix(text, manifest)
+                if not prefix:
+                    continue
+                if prefix not in shard_names or canonical_name not in shard_names[prefix]:
+                    missing.append((canonical_name, text, prefix))
+                    if len(missing) >= 10:
+                        break
+            if len(missing) >= 10:
+                break
+        self.assertEqual(missing, [], f"Players/aliases missing from adaptive shards: {missing}")
 
     def test_compiled_tailwind_exists(self):
         tw_path = os.path.join(ROOT_DIR, "games", "tailwind.min.css")

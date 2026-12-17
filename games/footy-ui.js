@@ -372,6 +372,9 @@
         const inflight   = { players: new Map(), clubs: new Map() };
         const seedCache  = { players: null, clubs: null };
         const seedInflight = { players: null, clubs: null };
+        const manifestCache = { players: null, clubs: null };
+        const manifestInflight = { players: null, clubs: null };
+        const EMPTY_MANIFEST = { split2: new Set(), split3: new Set() };
         let resolvedConfig = null;
 
         function getConfig() {
@@ -416,23 +419,55 @@
             return `${cfg.baseUrl}/${entityType}/${fileName}.json${q}`;
         }
 
-        function getShardPrefix(query) {
+        function toPrefixSet(val) {
+            if (!val) return null;
+            if (val instanceof Set) return val;
+            if (Array.isArray(val)) return new Set(val);
+            return null;
+        }
+
+        function getShardPrefix(query, manifest) {
             const norm = normalizeStr(query);
             if (!norm) return null;
-            const words = norm.split(/\s+/);
-            for (let i = 0; i < words.length; i++) {
-                const clean = words[i].replace(/[^a-z0-9]/g, '');
+            const rawWords = norm.split(/\s+/);
+            let tok = null;
+            let tokIdx = -1;
+            for (let i = 0; i < rawWords.length; i++) {
+                const clean = rawWords[i].replace(/[^a-z0-9]/g, '');
                 if (clean.length >= 2) {
-                    const p = clean.slice(0, 2);
-                    return /^[a-z]{2}$/.test(p) ? p : '_other';
+                    tok = clean;
+                    tokIdx = i;
+                    break;
                 }
             }
-            const collapsed = norm.replace(/[^a-z0-9]/g, '');
-            if (collapsed.length >= 2) {
-                const p = collapsed.slice(0, 2);
-                return /^[a-z]{2}$/.test(p) ? p : '_other';
+            if (tok === null) {
+                const collapsed = norm.replace(/[^a-z0-9]/g, '');
+                if (collapsed.length >= 2) {
+                    tok = collapsed;
+                    tokIdx = rawWords.length - 1;
+                }
             }
-            return null;
+            if (!tok) return null;
+            const p2 = tok.slice(0, 2);
+            if (!/^[a-z]{2}$/.test(p2)) return '_other';
+
+            const split2 = manifest ? toPrefixSet(manifest.split2) : null;
+            if (!split2 || !split2.has(p2)) return p2;
+
+            if (tok.length === 2) {
+                return tokIdx < rawWords.length - 1 ? `${p2}_` : p2;
+            }
+            const c3 = tok.charAt(2);
+            const p3 = p2 + (/^[a-z]$/.test(c3) ? c3 : '_');
+
+            const split3 = manifest ? toPrefixSet(manifest.split3) : null;
+            if (!split3 || !split3.has(p3)) return p3;
+
+            if (tok.length === 3) {
+                return tokIdx < rawWords.length - 1 ? `${p3}_` : p3;
+            }
+            const c4 = tok.charAt(3);
+            return p3 + (/^[a-z]$/.test(c4) ? c4 : '_');
         }
 
         function makeEntitySlug(text) {
@@ -560,6 +595,61 @@
             return p;
         }
 
+        async function loadManifest(entityType) {
+            const type = entityType === 'clubs' ? 'clubs' : 'players';
+            if (type !== 'players') {
+                return { ok: true, manifest: EMPTY_MANIFEST, cached: true };
+            }
+            if (manifestCache[type] !== null) {
+                return { ok: true, manifest: manifestCache[type], cached: true };
+            }
+            if (manifestInflight[type]) return manifestInflight[type];
+
+            const p = fetchJson(buildUrl(type, '_manifest')).then((res) => {
+                manifestInflight[type] = null;
+                if (res.ok) {
+                    const data = (res.data && typeof res.data === 'object' && !Array.isArray(res.data)) ? res.data : {};
+                    const manifest = {
+                        split2: new Set(Array.isArray(data.split2) ? data.split2 : []),
+                        split3: new Set(Array.isArray(data.split3) ? data.split3 : [])
+                    };
+                    manifestCache[type] = manifest;
+                    return { ok: true, manifest, cached: false };
+                }
+                return { ok: false, manifest: EMPTY_MANIFEST, cached: false };
+            });
+            manifestInflight[type] = p;
+            return p;
+        }
+
+        async function resolveShardPrefix(entityType, query) {
+            const type = entityType === 'clubs' ? 'clubs' : 'players';
+            const basePrefix = getShardPrefix(query, null);
+            if (!basePrefix) {
+                return { ok: true, prefix: null };
+            }
+            if (type !== 'players') {
+                return { ok: true, prefix: basePrefix };
+            }
+            const mRes = await loadManifest(type);
+            if (!mRes.ok) {
+                return { ok: false, prefix: basePrefix };
+            }
+            return { ok: true, prefix: getShardPrefix(query, mRes.manifest) };
+        }
+
+        async function loadQueryResult(entityType, query) {
+            const type = entityType === 'clubs' ? 'clubs' : 'players';
+            const resolved = await resolveShardPrefix(type, query);
+            if (!resolved.ok) {
+                return { ok: false, notFound: false, items: [], cached: false };
+            }
+            if (!resolved.prefix) {
+                return loadSeedResult(type);
+            }
+            return loadShardResult(type, resolved.prefix);
+        }
+
         async function loadShard(entityType, prefix) {
             const res = await loadShardResult(entityType, prefix);
             return res.ok ? res.items : null;
@@ -567,7 +657,8 @@
 
         function getCachedForQuery(entityType, query) {
             const type = entityType === 'clubs' ? 'clubs' : 'players';
-            const prefix = getShardPrefix(query);
+            const manifest = manifestCache[type];
+            const prefix = getShardPrefix(query, manifest);
             if (prefix) {
                 return shardCache[type].has(prefix) ? shardCache[type].get(prefix) : null;
             }
@@ -606,7 +697,7 @@
 
         function findCached(entityType, rawName) {
             const type = entityType === 'clubs' ? 'clubs' : 'players';
-            const prefix = getShardPrefix(rawName);
+            const prefix = getShardPrefix(rawName, manifestCache[type]);
             if (prefix && shardCache[type].has(prefix)) {
                 const hit = matchInList(type, shardCache[type].get(prefix), rawName);
                 if (hit) return hit;
@@ -626,8 +717,8 @@
             if (localHit) return localHit;
             const cachedHit = findCached(type, q);
             if (cachedHit) return cachedHit;
-            const prefix = getShardPrefix(q);
-            const items = prefix ? await loadShard(type, prefix) : await loadSeed(type);
+            const res = await loadQueryResult(type, q);
+            const items = (res && res.ok) ? res.items : null;
             if (Array.isArray(items) && items.length) {
                 const hit = matchInList(type, items, q);
                 if (hit) return hit;
@@ -652,10 +743,17 @@
             seedCache.clubs = null;
             seedInflight.players = null;
             seedInflight.clubs = null;
+            manifestCache.players = null;
+            manifestCache.clubs = null;
+            manifestInflight.players = null;
+            manifestInflight.clubs = null;
         }
 
         return {
             getShardPrefix,
+            loadManifest,
+            resolveShardPrefix,
+            loadQueryResult,
             unpackTuple,
             loadSeed,
             loadSeedResult,
@@ -1572,13 +1670,11 @@
                 }
             }, 120);
 
-            const prefix = FootyCatalog.getShardPrefix(q);
-            const fetchPromise = prefix
-                ? FootyCatalog.loadShardResult(catalogType, prefix)
-                : FootyCatalog.loadSeedResult(catalogType);
+            const hasShardPrefix = Boolean(FootyCatalog.getShardPrefix(q));
+            const fetchPromise = FootyCatalog.loadQueryResult(catalogType, q);
 
             // Opportunistically warm seed in background on first interaction for offline resilience
-            if (prefix) {
+            if (hasShardPrefix) {
                 FootyCatalog.loadSeed(catalogType).catch(() => {});
             }
 
@@ -1727,16 +1823,13 @@
 
             let pool = local;
             if (catalogType) {
-                const prefix = FootyCatalog.getShardPrefix(q);
                 const cached = FootyCatalog.getCachedForQuery(catalogType, q);
                 let source;
                 if (cached !== null) {
                     lastFetchError = false;
                     source = cached;
                 } else {
-                    const res = prefix
-                        ? await FootyCatalog.loadShardResult(catalogType, prefix)
-                        : await FootyCatalog.loadSeedResult(catalogType);
+                    const res = await FootyCatalog.loadQueryResult(catalogType, q);
                     const failed = !(res && res.ok);
                     lastFetchError = failed;
                     source = failed ? FootyCatalog.getLoadedItems(catalogType) : res.items;
