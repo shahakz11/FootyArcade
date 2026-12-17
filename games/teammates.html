@@ -401,13 +401,20 @@
                 </p>
             </div>
 
-            <!-- Hint Button & Shared Clubs Panel -->
+            <!-- Hint & Give Up Controls + Shared Clubs Panel -->
             <div class="flex flex-col items-center space-y-3">
-                <button id="hint-btn" type="button"
-                    class="px-4 py-2 rounded-xl border border-white/15 bg-white/5 hover:bg-accent/15 hover:border-accent/40 text-on-surface-variant hover:text-accent font-mono text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer active:scale-95">
-                    <span class="material-symbols-outlined text-sm text-accent" aria-hidden="true">lightbulb</span>
-                    <span id="hint-btn-label">Hint: Shared Clubs</span>
-                </button>
+                <div class="flex flex-wrap items-center justify-center gap-2">
+                    <button id="hint-btn" type="button"
+                        class="px-4 py-2 rounded-xl border border-white/15 bg-white/5 hover:bg-accent/15 hover:border-accent/40 text-on-surface-variant hover:text-accent font-mono text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer active:scale-95">
+                        <span class="material-symbols-outlined text-sm text-accent" aria-hidden="true">lightbulb</span>
+                        <span id="hint-btn-label">Hint: Shared Clubs</span>
+                    </button>
+                    <button id="give-up-btn" type="button"
+                        class="px-3.5 py-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 text-on-surface-variant hover:text-white font-mono text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer active:scale-95">
+                        <span class="material-symbols-outlined text-sm" aria-hidden="true">flag</span>
+                        <span id="give-up-btn-label">Give Up</span>
+                    </button>
+                </div>
 
                 <div id="hint-panel" tabindex="-1"
                     class="hidden w-full bg-background/70 border border-accent/25 rounded-xl p-3.5 text-center space-y-2 animate-fadeIn">
@@ -422,6 +429,7 @@
             </div>
 
             <!-- Name (Autocomplete) or Skip Controls -->
+            <div id="fa-guess-panel">
             <div id="guess-controls" class="space-y-3 pt-1">
                 <div class="flex flex-col sm:flex-row gap-2">
                     <div class="flex-grow relative">
@@ -448,6 +456,7 @@
                 </div>
                 <div id="error-message" role="alert" aria-atomic="true" class="text-error font-bold text-xs text-center hidden"></div>
                 <div id="round-wrong-guesses" class="flex flex-wrap gap-1.5 justify-center hidden"></div>
+            </div>
             </div>
         </section>
 
@@ -1031,6 +1040,7 @@
             document.getElementById('submit-btn').addEventListener('click', submitGuess);
             document.getElementById('skip-btn').addEventListener('click', skipRound);
             document.getElementById('hint-btn').addEventListener('click', revealHint);
+            document.getElementById('give-up-btn')?.addEventListener('click', giveUpGame);
 
             document.getElementById('guess-input').addEventListener('keydown', (e) => {
                 if (e.key === 'Enter') {
@@ -1077,6 +1087,8 @@
             if (promptEl) promptEl.textContent = tr('teammates_who_is', null, 'Who is this teammate?');
             const hintLabel = document.getElementById('hint-btn-label');
             if (hintLabel) hintLabel.textContent = tr('teammates_hint_btn', null, 'Hint: Shared Clubs');
+            const giveUpLabel = document.getElementById('give-up-btn-label');
+            if (giveUpLabel) giveUpLabel.textContent = tr('give_up', null, 'Give Up');
             const clubsTitle = document.getElementById('hint-shared-clubs-title');
             if (clubsTitle) clubsTitle.textContent = tr('teammates_shared_clubs', null, 'Shared Club(s)');
             const submitBtn = document.getElementById('submit-btn');
@@ -1362,6 +1374,18 @@
                 advanceRound();
             } else {
                 if (currentRoundWrongGuesses.some(g => FootyUI.isPlayerMatch(g, candidateName))) {
+                    if (typeof FootyUI.trackGuess === 'function') {
+                        FootyUI.trackGuess({
+                            guess: candidateName,
+                            isCorrect: false,
+                            isDuplicate: true,
+                            step: currentRoundIdx + 1,
+                            target: teammate.name,
+                            score: roundResults.filter(r => r.status === 'guessed').length,
+                            maxScore: activeGameData.teammates.length,
+                            extraDetails: 'duplicate guess'
+                        });
+                    }
                     FootyUI.toast(tr('toast_already_guessed', { name: candidateName }, `"${candidateName}" was already guessed!`), 'warning');
                     return;
                 }
@@ -1403,6 +1427,45 @@
 
             FootyUI.toast(tr('teammates_skipped_toast', { name: teammate.name }, `Skipped — it was ${teammate.name}`), 'info');
             advanceRound();
+        }
+
+        function giveUpGame() {
+            if (gameOver || !activeGameData) return;
+            const isEs = isSpanish();
+            FootyUI.confirm({
+                title: isEs ? '¿RENDIRSE?' : 'GIVE UP?',
+                message: isEs
+                    ? '¿Seguro que quieres rendirte? Se revelarán todos los compañeros restantes.'
+                    : 'Are you sure you want to give up? All remaining teammates will be revealed.',
+                confirmText: isEs ? 'RENDIRSE' : 'GIVE UP',
+                cancelText: isEs ? 'SEGUIR JUGANDO' : 'KEEP PLAYING',
+                onConfirm: () => {
+                    const total = activeGameData.teammates.length;
+                    const score = roundResults.filter(r => r.status === 'guessed').length;
+                    const currentTeammate = activeGameData.teammates[currentRoundIdx];
+                    if (typeof FootyUI.trackGiveUp === 'function') {
+                        FootyUI.trackGiveUp({
+                            step: currentRoundIdx + 1,
+                            score: score,
+                            maxScore: total,
+                            target: currentTeammate ? currentTeammate.name : (activeGameData.main_player ? activeGameData.main_player.name : '')
+                        });
+                    }
+                    for (let i = currentRoundIdx; i < total; i++) {
+                        const tm = activeGameData.teammates[i];
+                        roundResults.push({
+                            round: i + 1,
+                            name: tm.name,
+                            peak_value_eur: tm.peak_value_eur,
+                            shared_clubs: tm.shared_clubs,
+                            status: 'skipped',
+                            hintUsed: i === currentRoundIdx ? currentRoundHintRevealed : false
+                        });
+                    }
+                    currentRoundIdx = total;
+                    endGame();
+                }
+            });
         }
 
         function advanceRound() {

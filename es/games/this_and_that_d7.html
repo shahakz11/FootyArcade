@@ -264,7 +264,7 @@
                         <span class="material-symbols-outlined text-base" aria-hidden="true">chevron_left</span>
                         <span class="text-[10px] font-mono uppercase tracking-wider font-bold hidden sm:inline">Ant.</span>
                     </button>
-                    <span id="puzzle-date-display" class="font-mono text-xs font-bold text-accent px-3 py-1 bg-accent/10 border border-accent/20 rounded-lg">
+                    <span id="puzzle-badge" class="font-mono text-xs font-bold text-accent px-3 py-1 bg-accent/10 border border-accent/20 rounded-lg">
                         PUZZLE #1
                     </span>
                     <button id="next-puzzle-btn" class="text-on-surface-variant hover:text-accent disabled:opacity-30 disabled:pointer-events-none transition-colors flex items-center cursor-pointer gap-1 px-2.5 py-1 bg-white/5 border border-white/10 rounded-lg hover:bg-white/10" title="Jugar puzzle más reciente / de hoy">
@@ -812,6 +812,8 @@
         };
         const puzzleNum = typeof PUZZLE_NUMBER !== 'undefined' ? PUZZLE_NUMBER : 1;
         const puzzleId = typeof PUZZLE_ID !== 'undefined' ? PUZZLE_ID : 1;
+        window.PUZZLE_NUMBER = puzzleNum;
+        window.PUZZLE_ID = puzzleId;
         const isBackInTime = typeof IS_BACK_IN_TIME !== 'undefined' ? IS_BACK_IN_TIME : false;
         const maxBackDays = typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7;
 
@@ -991,7 +993,7 @@
         function initUI() {
             // Puzzle number & dates
             const isEs = isSpanish();
-            document.getElementById('puzzle-date-display').textContent = `PUZZLE #${puzzleNum}${isBackInTime ? (isEs ? ' — ANTERIOR' : ' — PAST') : ''}`;
+            document.getElementById('puzzle-badge').textContent = `PUZZLE #${puzzleNum}${isBackInTime ? (isEs ? ' — ANTERIOR' : ' — PAST') : ''}`;
             
             // Dual Statements
             const stmtA = isEs ? (puzzleData.statement_a_es || puzzleData.statement_a) : puzzleData.statement_a;
@@ -1332,7 +1334,22 @@
                 || (match && manuallyRevealed.has(match.index))
                 || (wrongGuessesCtrl && wrongGuessesCtrl.has(playerName));
 
+            const targetLabel = `${puzzleData.statement_a} & ${puzzleData.statement_b}`;
+
             if (alreadyGuessed) {
+                if (typeof FootyUI.trackGuess === 'function') {
+                    FootyUI.trackGuess({
+                        guess: playerName,
+                        isCorrect: false,
+                        isDuplicate: true,
+                        step: 1,
+                        target: targetLabel,
+                        lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
+                        score,
+                        maxScore: totalAnswers,
+                        extraDetails: 'duplicate guess'
+                    });
+                }
                 FootyUI.toast(isEs ? '¡Ya has propuesto a este jugador!' : '¡Ya habías intentado con este jugador!', 'info');
                 return;
             }
@@ -1343,6 +1360,18 @@
                 guessedPlayers.add(canonicalNorm);
                 score++;
                 document.getElementById('found-count').textContent = score;
+                if (typeof FootyUI.trackGuess === 'function') {
+                    FootyUI.trackGuess({
+                        guess: match.name,
+                        isCorrect: true,
+                        isDuplicate: false,
+                        step: match.index + 1,
+                        target: targetLabel,
+                        lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
+                        score,
+                        maxScore: totalAnswers
+                    });
+                }
                 FootyUI.toast(isEs ? `¡Correcto! ${match.name} cumple ambas condiciones.` : `Correct! ${match.name} matches both statements!`, 'success');
 
                 saveCurrentProgress();
@@ -1354,6 +1383,18 @@
                 // Wrong guess
                 livesCtrl.lose();
                 wrongGuessesCtrl.add(playerName);
+                if (typeof FootyUI.trackGuess === 'function') {
+                    FootyUI.trackGuess({
+                        guess: playerName,
+                        isCorrect: false,
+                        isDuplicate: false,
+                        step: 1,
+                        target: targetLabel,
+                        lives: livesCtrl ? livesCtrl.get() : 0,
+                        score,
+                        maxScore: totalAnswers
+                    });
+                }
 
                 FootyUI.showFeedback({
                     isCorrect: false,

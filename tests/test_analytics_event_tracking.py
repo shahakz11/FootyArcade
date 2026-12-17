@@ -148,6 +148,76 @@ class TestAnalyticsEventTracking(unittest.TestCase):
         # Verify incorrect guess feedback and VAR remain intact
         self.assertIn("INCORRECT GUESS", content)
 
+    def test_anyone_but_template_event_instrumentation(self):
+        """Verify anyone_but_template.html tracks correct, wrong, and duplicate guesses, hints, and give up."""
+        path = os.path.join(REPO_ROOT, "templates", "anyone_but_template.html")
+        with open(path, "r", encoding="utf-8") as f:
+            content = f.read()
+
+        self.assertGreaterEqual(content.count("FootyUI.trackGuess("), 3)
+        self.assertIn("isDuplicate: true", content)
+        self.assertIn("FootyUI.trackHint", content)
+        self.assertIn("FootyUI.trackGiveUp", content)
+        self.assertIn('id="fa-guess-panel"', content)
+        self.assertIn('id="puzzle-badge"', content)
+
+    def test_this_and_that_template_event_instrumentation(self):
+        """Verify this_and_that_template.html tracks guesses (including duplicates), hints, give up, and puzzle metadata."""
+        path = os.path.join(REPO_ROOT, "templates", "this_and_that_template.html")
+        with open(path, "r", encoding="utf-8") as f:
+            content = f.read()
+
+        self.assertGreaterEqual(content.count("FootyUI.trackGuess("), 3)
+        self.assertIn("isDuplicate: true", content)
+        self.assertIn("FootyUI.trackHint", content)
+        self.assertIn("FootyUI.trackGiveUp", content)
+        self.assertIn('id="fa-guess-panel"', content)
+        self.assertIn('id="puzzle-badge"', content)
+        self.assertIn("window.PUZZLE_NUMBER", content)
+
+    def test_teammates_template_event_instrumentation(self):
+        """Verify teammates_template.html aligns shared instrumentation, #fa-guess-panel, trackGiveUp, and asset version."""
+        path = os.path.join(REPO_ROOT, "templates", "teammates_template.html")
+        with open(path, "r", encoding="utf-8") as f:
+            content = f.read()
+
+        self.assertGreaterEqual(content.count("FootyUI.trackGuess("), 3)
+        self.assertIn("isDuplicate: true", content)
+        self.assertIn("FootyUI.trackHint", content)
+        self.assertIn("FootyUI.trackSkip", content)
+        self.assertIn("FootyUI.trackGiveUp", content)
+        self.assertIn('id="fa-guess-panel"', content)
+        self.assertIn('id="puzzle-badge"', content)
+        self.assertNotIn("footy-ui.js?v=9", content)
+        self.assertIn("footy-ui.js?v=12", content)
+
+    def test_all_22_compiled_daily_mode_pages_have_full_funnel_coverage(self):
+        """Verify 100% core gameplay funnel coverage across all 22 EN and ES daily mode pages."""
+        with open(os.path.join(REPO_ROOT, "games.json"), "r", encoding="utf-8") as f:
+            games = json.load(f)
+
+        self.assertEqual(len(games), 11, f"Expected 11 games in games.json, found {len(games)}")
+
+        checked = 0
+        for g in games:
+            game_id = g["id"]
+            for rel_path in (f"games/{game_id}.html", f"es/games/{game_id}.html"):
+                full_path = os.path.join(REPO_ROOT, rel_path)
+                self.assertTrue(os.path.exists(full_path), f"Missing compiled page {rel_path}")
+                with open(full_path, "r", encoding="utf-8") as f:
+                    content = f.read()
+
+                self.assertIn("FootyUI.trackGuess", content, f"{rel_path} missing FootyUI.trackGuess")
+                self.assertIn("FootyUI.trackGiveUp", content, f"{rel_path} missing FootyUI.trackGiveUp")
+                self.assertIn('id="fa-guess-panel"', content, f"{rel_path} missing #fa-guess-panel")
+                self.assertTrue(
+                    'id="puzzle-badge"' in content or "window.PUZZLE_NUMBER" in content,
+                    f"{rel_path} missing #puzzle-badge / window.PUZZLE_NUMBER metadata",
+                )
+                checked += 1
+
+        self.assertEqual(checked, 22)
+
     def test_compiled_games_contain_event_tracking(self):
         """Verify compiled games in games/ and es/games/ include the updated tracking calls."""
         games_to_check = [
