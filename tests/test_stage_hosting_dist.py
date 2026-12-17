@@ -83,6 +83,12 @@ class TestStageHostingDist(unittest.TestCase):
                     f"Leaked preview image in dist/: {entry.name}",
                 )
 
+            # Confirm minified runtime bundles are staged and unminified sources are excluded
+            for min_name in ("footy-ui.min.js", "footy-i18n.min.js", "footy-lobby.min.js", "footy-ui.min.css"):
+                self.assertTrue((dist_dir / "games" / min_name).is_file(), f"Missing games/{min_name} in dist/")
+            for src_name in ("footy-ui.js", "footy-i18n.js", "footy-lobby.js", "footy-ui.css"):
+                self.assertFalse((dist_dir / "games" / src_name).exists(), f"Leaked unminified games/{src_name} in dist/")
+
     def test_verify_fails_when_required_file_missing(self):
         """Verification exits non-zero when a required public root file is missing."""
         with tempfile.TemporaryDirectory() as tmp:

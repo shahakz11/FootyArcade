@@ -1975,7 +1975,7 @@ def export_static_libraries():
 def inject_asset_version(html_text, version=ASSET_VERSION):
     """Normalizes the ?v=<version> query string on shared UI, lobby, and CSS assets."""
     pattern = re.compile(
-        r'((?:href|src)=["\'](?:\.\./|/)*games/(?:tailwind\.min\.css|footy-ui\.css|footy-ui\.js|footy-i18n\.js|footy-lobby\.js))(?:\?v=[^"\']*)?(["\'])'
+        r'((?:href|src)=["\'](?:\.\./|/)*games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-ui\.min\.js|footy-i18n\.min\.js|footy-lobby\.min\.js))(?:\?v=[^"\']*)?(["\'])'
     )
     return pattern.sub(rf'\1?v={version}\2', html_text)
 
@@ -1993,7 +1993,7 @@ def sync_service_worker_and_homepages(root_dir=ROOT_DIR, version=ASSET_VERSION):
             count=1,
         )
         sw_updated = re.sub(
-            r"(['\"](?:\./|/)games/(?:tailwind\.min\.css|footy-ui\.css|footy-ui\.js|footy-i18n\.js|footy-lobby\.js))(?:\?v=[^'\"]*)?(['\"])",
+            r"(['\"](?:\./|/)games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-ui\.min\.js|footy-i18n\.min\.js|footy-lobby\.min\.js))(?:\?v=[^'\"]*)?(['\"])",
             rf"\1?v={version}\2",
             sw_updated,
         )

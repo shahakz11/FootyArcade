@@ -394,7 +394,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                     self.assertIn("window.PUZZLE_NUMBER", content)
                 if mode == "teammates":
                     self.assertNotIn("footy-ui.js?v=9", content)
-                    self.assertIn("footy-ui.js?v=12", content)
+                    self.assertIn("footy-ui.min.js?v=", content)
 
     def test_all_22_compiled_daily_mode_pages_have_full_funnel_coverage(self):
         """Verify 100% core gameplay funnel coverage and call-signature contracts across all 22 EN and ES daily mode pages."""

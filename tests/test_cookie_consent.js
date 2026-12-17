@@ -261,7 +261,7 @@ for (const page of ['marketing.html', '404.html']) {
     const html = fs.readFileSync(path.join(__dirname, `../${page}`), 'utf8');
     assert.ok(html.includes("gtag('consent', 'default'"), `${page} must include Consent Mode v2 default`);
     assert.ok(html.includes("'analytics_storage': 'denied'"), `${page} must default analytics_storage to denied`);
-    assert.ok(html.includes('games/footy-ui.js'), `${page} must load games/footy-ui.js`);
+    assert.ok(html.includes('games/footy-ui.min.js'), `${page} must load games/footy-ui.min.js`);
     assert.ok(html.includes('data-action="open-cookie-settings"'), `${page} must expose Cookie Preferences trigger`);
 }
 console.log('✓ Test 8 Passed: marketing.html and 404.html include Consent Mode v2, footy-ui.js, and Cookie Preferences link');

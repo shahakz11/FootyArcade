@@ -83,8 +83,8 @@ class TestSpanishLocalization(unittest.TestCase):
         self.assertIn("TRIVIA DE FÚTBOL", content)
         self.assertIn("SELECCIONA UN RETO", content)
         self.assertIn("TABLA DE POSICIONES", content)
-        self.assertIn("footy-i18n.js", content)
-        self.assertIn("footy-ui.js", content)
+        self.assertIn("footy-i18n.min.js", content)
+        self.assertIn("footy-ui.min.js", content)
 
     def test_english_hub_hreflang_tags(self):
         """Verify index.html contains bidirectional hreflang links."""
@@ -125,9 +125,9 @@ class TestSpanishLocalization(unittest.TestCase):
             # Verify relative asset depth in Spanish file (../../)
             self.assertIn('href="../../assets/', es_content)
             self.assertIn('src="../../assets/', es_content)
-            self.assertIn('href="../../games/footy-ui.css', es_content)
-            self.assertIn('src="../../games/footy-i18n.js', es_content)
-            self.assertIn('src="../../games/footy-ui.js', es_content)
+            self.assertIn('href="../../games/footy-ui.min.css', es_content)
+            self.assertIn('src="../../games/footy-i18n.min.js', es_content)
+            self.assertIn('src="../../games/footy-ui.min.js', es_content)
 
             # Verify language switcher element
             self.assertIn('id="lang-switcher"', en_content)
