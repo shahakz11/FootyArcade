@@ -194,6 +194,7 @@ def normalize_str(s):
     s = s.replace('ø', 'o').replace('Ø', 'O').replace('ł', 'l').replace('Ł', 'L')
     s = s.replace('đ', 'd').replace('Đ', 'D').replace('æ', 'ae').replace('Æ', 'Ae')
     s = s.replace('œ', 'oe').replace('Œ', 'Oe').replace('ß', 'ss')
+    s = s.replace('ı', 'i').replace('İ', 'I')
     norm = ''.join(c for c in unicodedata.normalize('NFD', s) if unicodedata.category(c) != 'Mn')
     return norm.strip().lower()
 
@@ -885,7 +886,7 @@ class PuzzleVerifier:
         if not club_name:
             return
         norm = normalize_str(club_name)
-        if norm in self.nationality_set:
+        if norm in self.nationality_set or normalize_str(canonicalize_country(club_name)) in self.nationality_set:
             return
         from scripts.alias_utils import canonicalize_club_key
         ckey = canonicalize_club_key(club_name)
@@ -1816,11 +1817,18 @@ class PuzzleVerifier:
             else:
                 self.ensure_player_exists(t_name, "played_with", puzzle_num, nationality=t_nat)
                 t_norm = normalize_str(t_name)
+                t_id = st.get("teammate_id")
                 if mystery_norm and t_norm == mystery_norm:
                     self.log_issue("played_with", puzzle_num, "ERROR", f"Step {idx} lists mystery player '{mystery_player}' as own teammate")
-                if t_norm in seen_teammates:
+                if t_id is not None and str(t_id).strip():
+                    dedupe_key = ("id", str(t_id).strip())
+                elif t_nat:
+                    dedupe_key = ("name_nat", t_norm, normalize_str(t_nat))
+                else:
+                    dedupe_key = ("name", t_norm)
+                if dedupe_key in seen_teammates:
                     self.log_issue("played_with", puzzle_num, "ERROR", f"Duplicate teammate '{t_name}' at step {idx}")
-                seen_teammates.add(t_norm)
+                seen_teammates.add(dedupe_key)
 
             if not shared_clubs or not isinstance(shared_clubs, list):
                 self.log_issue("played_with", puzzle_num, "ERROR", f"Step {idx} ({t_name}) has no shared clubs")
@@ -1950,11 +1958,17 @@ class PuzzleVerifier:
                     self.log_issue("linem_up", puzzle_num, "ERROR", f"{side_label} lineup entry #{idx} is not an object")
                     continue
                 pname = (entry.get("player_name") or "").strip()
+                ac_name = (entry.get("autocomplete_name") or "").strip()
                 if not pname:
                     self.log_issue("linem_up", puzzle_num, "ERROR", f"{side_label} lineup entry #{idx} has empty player_name")
                 else:
-                    self.ensure_player_exists(pname, "linem_up", puzzle_num, nationality=entry.get("nationality", ""), position=entry.get("position", "Player"))
+                    if normalize_str(pname) not in self.player_set and ac_name and normalize_str(ac_name) in self.player_set:
+                        pass
+                    else:
+                        self.ensure_player_exists(pname, "linem_up", puzzle_num, nationality=entry.get("nationality", ""), position=entry.get("position", "Player"))
                     lineup_norms.add(normalize_str(pname))
+                    if ac_name:
+                        lineup_norms.add(normalize_str(ac_name))
             if isinstance(hidden_list, list):
                 for hp in hidden_list:
                     hp_name = (hp.get("player_name") or hp.get("name") or "").strip() if isinstance(hp, dict) else str(hp or "").strip()

@@ -225,7 +225,7 @@
         'leipzig': 'rb leipzig', 'rb leipzig': 'rb leipzig', 'rasenballsport leipzig': 'rb leipzig',
         'm gladbach': 'borussia monchengladbach', 'borussia m gladbach': 'borussia monchengladbach', 'borussia monchengladbach': 'borussia monchengladbach',
         'schalke': 'schalke 04', 'schalke 04': 'schalke 04', 'fc schalke 04': 'schalke 04',
-        'hoffenheim': 'tsg hoffenheim', 'tsg hoffenheim': 'tsg hoffenheim', 'tsg 1899 hoffenheim': 'tsg hoffenheim',
+        'hoffenheim': 'tsg hoffenheim', 'tsg hoffenheim': 'tsg hoffenheim', 'tsg 1899 hoffenheim': 'tsg hoffenheim', '1899 hoffenheim': 'tsg hoffenheim',
         'mainz': 'mainz 05', 'mainz 05': 'mainz 05', '1 fsv mainz 05': 'mainz 05', 'fsv mainz 05': 'mainz 05',
         'frankfurt': 'eintracht frankfurt', 'eintracht frankfurt': 'eintracht frankfurt',
         'stuttgart': 'vfb stuttgart', 'vfb stuttgart': 'vfb stuttgart',
