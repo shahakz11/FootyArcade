@@ -5796,7 +5796,7 @@
 
     function isIOSDevice() {
         if (typeof navigator === 'undefined') return false;
-        const ua = navigator.userAgent.toLowerCase();
+        const ua = (navigator.userAgent || '').toLowerCase();
         return /iphone|ipad|ipod/.test(ua) && !ua.includes('crios') && !ua.includes('fxios');
     }
 
@@ -5961,7 +5961,7 @@
         if (typeof window === 'undefined') return;
 
         // Register Service Worker
-        if ('serviceWorker' in navigator) {
+        if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
             window.addEventListener('load', () => {
                 const swUrl = '/sw.js';
                 navigator.serviceWorker.register(swUrl).catch((err) => {
