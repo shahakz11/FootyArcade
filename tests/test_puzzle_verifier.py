@@ -635,31 +635,33 @@ class TestPuzzleVerifier(unittest.TestCase):
         self.assertEqual(footy_canonical_club("Athletic Club"), "athletic bilbao")
         self.assertTrue(footy_is_club_match("Manchester City", "Man City"))
         self.assertTrue(footy_is_club_match("Athletic Club", "Athletic Bilbao"))
-        self.assertFalse(footy_is_club_match("Athletic Club", "Athletic"))
+        self.assertTrue(footy_is_club_match("Athletic Club", "Athletic"))
+        self.assertFalse(footy_is_club_match("Athletic Club", "Unknown Ghost FC"))
 
-        # Legitimate aliases pass without false errors; unmatched 'Athletic' logs ERROR
+        # Canonical primary catalog names pass; drifted aliases flag Non-canonical; unselectable names flag FootyUI.isClubMatch
         mixed_td = {
             "player_name": "Aymeric Laporte",
             "nationality": "Spain",
             "position": "Defender",
             "transfers": [
-                {"from_club_name": "Man City", "to_club_name": "PSG", "transfer_date": "2024-07-01", "transfer_fee": 20000000},
-                {"from_club_name": "Athletic", "to_club_name": "Man City", "transfer_date": "2018-01-30", "transfer_fee": 65000000},
+                {"from_club_name": "Manchester City", "to_club_name": "Paris Saint-Germain", "transfer_date": "2024-07-01", "transfer_fee": 20000000},
+                {"from_club_name": "Unknown Ghost FC", "to_club_name": "Man City", "transfer_date": "2018-01-30", "transfer_fee": 65000000},
             ],
         }
         with patch("scripts.verify_daily_puzzles.load_transfer_destination", return_value=(mixed_td, {})):
             v = PuzzleVerifier(fix_mode=False, dry_run=True)
             v.audit_transfer_destination(999)
             err_msgs = [i["message"] for i in v.issues if i["severity"] == "ERROR"]
-            self.assertTrue(any("from_club_name 'Athletic'" in m and "FootyUI.isClubMatch" in m for m in err_msgs), err_msgs)
-            self.assertFalse(any("Man City" in m for m in err_msgs), err_msgs)
-            self.assertFalse(any("PSG" in m for m in err_msgs), err_msgs)
+            self.assertTrue(any("from_club_name 'Unknown Ghost FC'" in m and "FootyUI.isClubMatch" in m for m in err_msgs), err_msgs)
+            self.assertTrue(any("Non-canonical to_club_name 'Man City'" in m for m in err_msgs), err_msgs)
+            self.assertFalse(any("from_club_name 'Manchester City'" in m for m in err_msgs), err_msgs)
+            self.assertFalse(any("to_club_name 'Paris Saint-Germain'" in m for m in err_msgs), err_msgs)
 
-        # Real dataset regression check: Transfer Destination Puzzle #87 ('Athletic')
+        # Real dataset regression check: Transfer Destination Puzzle #87 (canonicalized to 'Athletic Club') passes cleanly
         v_real = PuzzleVerifier(fix_mode=False, dry_run=True)
         v_real.audit_transfer_destination(87)
         real_errs = [i["message"] for i in v_real.issues if i["severity"] == "ERROR"]
-        self.assertTrue(any("Athletic" in m and "FootyUI.isClubMatch" in m for m in real_errs), real_errs)
+        self.assertEqual(real_errs, [], real_errs)
 
     def test_audit_master_entities_detects_catalog_corruption(self):
         corrupt_clubs = [

@@ -166,7 +166,8 @@
     "name": "Bayer Leverkusen",
     "aliases": [
       "Bayer 04 Leverkusen Fußball",
-      "Leverkusen"
+      "Leverkusen",
+      "Bayer 04 Leverkusen"
     ],
     "market_value": 650000000
   },
@@ -179,7 +180,7 @@
     "market_value": 600000000
   },
   {
-    "club_id": 39336,
+    "club_id": 1237,
     "name": "Brighton",
     "aliases": [
       "Brighton & Hove Albion"
@@ -213,7 +214,7 @@
     "market_value": 550000000
   },
   {
-    "club_id": 10283,
+    "club_id": 336,
     "name": "Sporting CP",
     "aliases": [
       "Sporting Lisbon",
@@ -288,7 +289,8 @@
     "name": "Lazio",
     "aliases": [
       "SS Lazio",
-      "Società Sportiva Lazio S.p.A"
+      "Società Sportiva Lazio S.p.A",
+      "Società Sportiva Lazio S.p.A."
     ],
     "market_value": 450000000
   },
@@ -317,8 +319,11 @@
     "market_value": 423435000
   },
   {
-    "club_id": "custom:club:como-1907",
+    "club_id": 1047,
     "name": "Como 1907",
+    "aliases": [
+      "Como"
+    ],
     "market_value": 423250000
   },
   {
@@ -550,12 +555,12 @@
     "market_value": 250000000
   },
   {
-    "club_id": 14837,
+    "club_id": 209,
     "name": "River Plate",
     "market_value": 250000000
   },
   {
-    "club_id": 11368,
+    "club_id": 1090,
     "name": "AZ Alkmaar",
     "market_value": 247799000
   },
@@ -580,7 +585,7 @@
     "market_value": 220905000
   },
   {
-    "club_id": "custom:club:1-fc-koln",
+    "club_id": 3,
     "name": "1.FC Köln",
     "aliases": [
       "Köln"
@@ -634,7 +639,7 @@
     "market_value": 200000000
   },
   {
-    "club_id": 14708,
+    "club_id": 585,
     "name": "São Paulo",
     "market_value": 200000000
   },
@@ -654,8 +659,11 @@
     "market_value": 179850000
   },
   {
-    "club_id": "custom:club:borussia-monchengladbach",
+    "club_id": 18,
     "name": "Borussia Mönchengladbach",
+    "aliases": [
+      "Mönchengladbach"
+    ],
     "market_value": 175675000
   },
   {
@@ -719,7 +727,8 @@
     "club_id": 273,
     "name": "Stade Rennais",
     "aliases": [
-      "Rennes"
+      "Rennes",
+      "Stade Rennais FC"
     ],
     "market_value": 152678000
   },
@@ -729,7 +738,7 @@
     "market_value": 145244400
   },
   {
-    "club_id": 8179,
+    "club_id": 347,
     "name": "FC Metz",
     "aliases": [
       "Metz"
@@ -772,7 +781,7 @@
     "market_value": 133214000
   },
   {
-    "club_id": "custom:club:paris-fc",
+    "club_id": 10004,
     "name": "Paris FC",
     "market_value": 131566000
   },
@@ -822,6 +831,9 @@
   {
     "club_id": 1082,
     "name": "Lille",
+    "aliases": [
+      "LOSC Lille"
+    ],
     "market_value": 117734000
   },
   {
@@ -830,7 +842,7 @@
     "market_value": 117700000
   },
   {
-    "club_id": "custom:club:stade-brestois-29",
+    "club_id": 3911,
     "name": "Stade Brestois 29",
     "market_value": 113700000
   },
@@ -863,7 +875,7 @@
     "market_value": 103737800
   },
   {
-    "club_id": 11204,
+    "club_id": 1421,
     "name": "Stade Reims",
     "market_value": 103438000
   },
@@ -903,7 +915,7 @@
     "market_value": 94251500
   },
   {
-    "club_id": 15439,
+    "club_id": 738,
     "name": "Le Havre AC",
     "aliases": [
       "Le Havre"
@@ -943,6 +955,9 @@
   {
     "club_id": 82,
     "name": "Wolfsburg",
+    "aliases": [
+      "VfL Wolfsburg"
+    ],
     "market_value": 87358000
   },
   {
@@ -957,7 +972,7 @@
     "market_value": 86350000
   },
   {
-    "club_id": "custom:club:fc-copenhagen",
+    "club_id": 190,
     "name": "FC Copenhagen",
     "aliases": [
       "Copenhagen"
@@ -1009,7 +1024,7 @@
     "market_value": 80833900
   },
   {
-    "club_id": "custom:club:fc-empoli",
+    "club_id": 749,
     "name": "FC Empoli",
     "aliases": [
       "Empoli"
@@ -1072,7 +1087,7 @@
     "market_value": 73995000
   },
   {
-    "club_id": "custom:club:lech-poznan",
+    "club_id": 238,
     "name": "Lech Poznan",
     "market_value": 72792000
   },
@@ -1095,7 +1110,8 @@
     "club_id": 533,
     "name": "Hoffenheim",
     "aliases": [
-      "TSG Hoffenheim"
+      "TSG Hoffenheim",
+      "TSG 1899 Hoffenheim"
     ],
     "market_value": 66968800
   },
@@ -1120,6 +1136,9 @@
   {
     "club_id": 417,
     "name": "Nice",
+    "aliases": [
+      "OGC Nice"
+    ],
     "market_value": 64338000
   },
   {
@@ -1151,7 +1170,7 @@
     "market_value": 62918000
   },
   {
-    "club_id": "custom:club:alanyaspor",
+    "club_id": 11282,
     "name": "Alanyaspor",
     "market_value": 62620500
   },
@@ -1197,11 +1216,6 @@
     "market_value": 58356800
   },
   {
-    "club_id": 18,
-    "name": "Mönchengladbach",
-    "market_value": 57573000
-  },
-  {
     "club_id": "custom:club:lask",
     "name": "LASK",
     "market_value": 56681000
@@ -1217,7 +1231,7 @@
     "market_value": 55850000
   },
   {
-    "club_id": "custom:club:unam-pumas",
+    "club_id": 7633,
     "name": "UNAM Pumas",
     "market_value": 55433400
   },
@@ -1325,11 +1339,18 @@
   {
     "club_id": 667,
     "name": "R. Strasbourg",
+    "aliases": [
+      "Strasbourg Alsace",
+      "RC Strasbourg Alsace"
+    ],
     "market_value": 49165000
   },
   {
-    "club_id": "custom:club:montpellier-hsc",
+    "club_id": 969,
     "name": "Montpellier HSC",
+    "aliases": [
+      "Montpellier"
+    ],
     "market_value": 48775000
   },
   {
@@ -1401,7 +1422,7 @@
     "market_value": 45450000
   },
   {
-    "club_id": "custom:club:freiburg",
+    "club_id": 60,
     "name": "Freiburg",
     "market_value": 45308000
   },
@@ -1429,7 +1450,7 @@
     "market_value": 44010000
   },
   {
-    "club_id": "custom:club:fc-dallas",
+    "club_id": 8816,
     "name": "FC Dallas",
     "aliases": [
       "Dallas"
@@ -1457,7 +1478,7 @@
     "market_value": 41700000
   },
   {
-    "club_id": 21121,
+    "club_id": 1244,
     "name": "CD Leganés",
     "aliases": [
       "Leganés"
@@ -1500,7 +1521,7 @@
     "market_value": 37875000
   },
   {
-    "club_id": "custom:club:botafogo",
+    "club_id": 537,
     "name": "Botafogo",
     "market_value": 37847400
   },
@@ -1545,7 +1566,7 @@
     "market_value": 36865700
   },
   {
-    "club_id": "custom:club:spartak-moscow",
+    "club_id": 232,
     "name": "Spartak Moscow",
     "market_value": 36819500
   },
@@ -1682,12 +1703,12 @@
     "market_value": 31050000
   },
   {
-    "club_id": 15037,
+    "club_id": 330,
     "name": "Atlético-MG",
     "market_value": 31017500
   },
   {
-    "club_id": "custom:club:augsburg",
+    "club_id": 167,
     "name": "Augsburg",
     "market_value": 30916000
   },
@@ -1717,12 +1738,12 @@
     "market_value": 30535000
   },
   {
-    "club_id": 8515,
+    "club_id": 618,
     "name": "Saint-Étienne",
     "market_value": 30530000
   },
   {
-    "club_id": 14702,
+    "club_id": 2462,
     "name": "Fluminense",
     "market_value": 30406000
   },
@@ -1737,7 +1758,7 @@
     "market_value": 30166200
   },
   {
-    "club_id": "custom:club:gornik-zabrze",
+    "club_id": 428,
     "name": "Górnik Zabrze",
     "market_value": 30154000
   },
@@ -1745,11 +1766,6 @@
     "club_id": "custom:club:fortuna-dusseldorf",
     "name": "Fortuna Düsseldorf",
     "market_value": 30050000
-  },
-  {
-    "club_id": 969,
-    "name": "Montpellier",
-    "market_value": 29855000
   },
   {
     "club_id": 86,
@@ -1767,17 +1783,17 @@
     "market_value": 28982300
   },
   {
-    "club_id": 10872,
+    "club_id": 40,
     "name": "G. Bordeaux",
     "market_value": 28957000
   },
   {
-    "club_id": "custom:club:middlesbrough",
+    "club_id": 641,
     "name": "Middlesbrough",
     "market_value": 28783500
   },
   {
-    "club_id": "custom:club:vfl-bochum",
+    "club_id": 80,
     "name": "VfL Bochum",
     "aliases": [
       "Bochum"
@@ -1830,7 +1846,7 @@
     "market_value": 27260500
   },
   {
-    "club_id": "custom:club:krasnodar",
+    "club_id": 16704,
     "name": "Krasnodar",
     "market_value": 27190500
   },
@@ -1865,7 +1881,7 @@
     "market_value": 26342300
   },
   {
-    "club_id": "custom:club:kas-eupen",
+    "club_id": 1245,
     "name": "KAS Eupen",
     "market_value": 26334500
   },
@@ -1895,7 +1911,7 @@
     "market_value": 25716300
   },
   {
-    "club_id": 39950,
+    "club_id": 19309,
     "name": "Independiente",
     "market_value": 25293500
   },
@@ -1905,12 +1921,7 @@
     "market_value": 25223800
   },
   {
-    "club_id": 1047,
-    "name": "Como",
-    "market_value": 25191500
-  },
-  {
-    "club_id": "custom:club:kv-oostende",
+    "club_id": 2861,
     "name": "KV Oostende",
     "market_value": 25095000
   },
@@ -1923,12 +1934,12 @@
     "market_value": 24983000
   },
   {
-    "club_id": "custom:club:holstein-kiel",
+    "club_id": 269,
     "name": "Holstein Kiel",
     "market_value": 24944500
   },
   {
-    "club_id": 64754,
+    "club_id": 3631,
     "name": "Amèrica",
     "aliases": [
       "América"
@@ -2039,7 +2050,7 @@
     "market_value": 22400000
   },
   {
-    "club_id": 16671,
+    "club_id": 1416,
     "name": "Amiens SC",
     "aliases": [
       "Amiens"
@@ -2170,7 +2181,7 @@
     "market_value": 19550000
   },
   {
-    "club_id": "custom:club:chievo-verona",
+    "club_id": 862,
     "name": "Chievo Verona",
     "market_value": 19460200
   },
@@ -2265,7 +2276,7 @@
     "market_value": 17850000
   },
   {
-    "club_id": "custom:club:deportivo-cali",
+    "club_id": 9961,
     "name": "Deportivo Cali",
     "market_value": 17775400
   },
@@ -2317,7 +2328,7 @@
     "market_value": 17100000
   },
   {
-    "club_id": "custom:club:estudiantes-lp",
+    "club_id": 288,
     "name": "Estudiantes LP",
     "market_value": 17078500
   },
@@ -2349,6 +2360,9 @@
   {
     "club_id": 932,
     "name": "Loko Moscow",
+    "aliases": [
+      "Loko Moskau"
+    ],
     "market_value": 16289300
   },
   {
@@ -2390,7 +2404,7 @@
     "market_value": 15954000
   },
   {
-    "club_id": "custom:club:troyes",
+    "club_id": 1095,
     "name": "Troyes",
     "market_value": 15928500
   },
@@ -2478,12 +2492,15 @@
     "market_value": 15573300
   },
   {
-    "club_id": "custom:club:dynamo-moscow",
+    "club_id": 121,
     "name": "Dynamo Moscow",
+    "aliases": [
+      "Dinamo Moscow"
+    ],
     "market_value": 15504500
   },
   {
-    "club_id": "custom:club:levante",
+    "club_id": 3368,
     "name": "Levante",
     "market_value": 15425000
   },
@@ -2498,7 +2515,7 @@
     "market_value": 15177500
   },
   {
-    "club_id": "custom:club:panathinaikos",
+    "club_id": 265,
     "name": "Panathinaikos",
     "market_value": 15118000
   },
@@ -2591,7 +2608,7 @@
     "market_value": 14000900
   },
   {
-    "club_id": 12373,
+    "club_id": 669,
     "name": "Partizan",
     "market_value": 13960400
   },
@@ -2642,7 +2659,7 @@
     "market_value": 13500000
   },
   {
-    "club_id": "custom:club:toluca",
+    "club_id": 1804,
     "name": "Toluca",
     "market_value": 13316800
   },
@@ -2677,7 +2694,7 @@
     "market_value": 12800000
   },
   {
-    "club_id": "custom:club:sturm-graz",
+    "club_id": 122,
     "name": "Sturm Graz",
     "market_value": 12799000
   },
@@ -2692,7 +2709,7 @@
     "market_value": 12581000
   },
   {
-    "club_id": "custom:club:alaves",
+    "club_id": 1108,
     "name": "Alavés",
     "market_value": 12569000
   },
@@ -2735,7 +2752,7 @@
     "market_value": 12300000
   },
   {
-    "club_id": "custom:club:anzhi",
+    "club_id": 2700,
     "name": "Anzhi",
     "market_value": 12214600
   },
@@ -2770,7 +2787,7 @@
     "market_value": 12125000
   },
   {
-    "club_id": "custom:club:al-shabab",
+    "club_id": 9840,
     "name": "Al-Shabab",
     "market_value": 11972400
   },
@@ -2788,11 +2805,6 @@
     "club_id": "custom:club:bodo-glimt",
     "name": "Bodø/Glimt",
     "market_value": 11778000
-  },
-  {
-    "club_id": 121,
-    "name": "Dinamo Moscow",
-    "market_value": 11763500
   },
   {
     "club_id": "custom:club:benevento-calcio",
@@ -2843,7 +2855,7 @@
     "market_value": 11367500
   },
   {
-    "club_id": "custom:club:blackburn",
+    "club_id": 164,
     "name": "Blackburn",
     "market_value": 11167600
   },
@@ -2898,7 +2910,7 @@
     "market_value": 10700000
   },
   {
-    "club_id": "custom:club:new-york-city",
+    "club_id": 40058,
     "name": "New York City",
     "market_value": 10664200
   },
@@ -3006,7 +3018,7 @@
     "market_value": 9650000
   },
   {
-    "club_id": "custom:club:rosario-central",
+    "club_id": 1418,
     "name": "Rosario Central",
     "market_value": 9523600
   },
@@ -3056,7 +3068,7 @@
     "market_value": 9118000
   },
   {
-    "club_id": "custom:club:hajduk-split",
+    "club_id": 447,
     "name": "Hajduk Split",
     "market_value": 8916700
   },
@@ -3244,7 +3256,7 @@
     "market_value": 7450100
   },
   {
-    "club_id": "custom:club:sporting-gijon",
+    "club_id": 2448,
     "name": "Sporting Gijón",
     "market_value": 7433000
   },
@@ -3450,7 +3462,7 @@
     "market_value": 6100000
   },
   {
-    "club_id": 14836,
+    "club_id": 1286,
     "name": "Newell's",
     "market_value": 6015500
   },
@@ -3500,7 +3512,7 @@
     "market_value": 5688300
   },
   {
-    "club_id": "custom:club:gz-evergrande",
+    "club_id": 10948,
     "name": "GZ Evergrande",
     "market_value": 5681000
   },
@@ -3580,7 +3592,7 @@
     "market_value": 5402100
   },
   {
-    "club_id": "custom:club:guingamp",
+    "club_id": 855,
     "name": "Guingamp",
     "market_value": 5332500
   },
@@ -3620,7 +3632,7 @@
     "market_value": 5141000
   },
   {
-    "club_id": "custom:club:al-sadd",
+    "club_id": 656,
     "name": "Al-Sadd",
     "market_value": 5130000
   },
@@ -3655,7 +3667,7 @@
     "market_value": 4976000
   },
   {
-    "club_id": "custom:club:al-jazira",
+    "club_id": 2524,
     "name": "Al-Jazira",
     "market_value": 4900000
   },
@@ -3680,7 +3692,7 @@
     "market_value": 4800000
   },
   {
-    "club_id": "custom:club:boavista",
+    "club_id": 2503,
     "name": "Boavista",
     "market_value": 4745500
   },
@@ -3906,7 +3918,7 @@
     "market_value": 3602200
   },
   {
-    "club_id": "custom:club:al-ahli-uae",
+    "club_id": 15541,
     "name": "Al-Ahli (UAE)",
     "market_value": 3571000
   },
@@ -3969,7 +3981,7 @@
     "market_value": 3225000
   },
   {
-    "club_id": "custom:club:ec-vitoria",
+    "club_id": 2125,
     "name": "EC Vitória",
     "market_value": 3221600
   },
@@ -3997,7 +4009,7 @@
     "market_value": 3135000
   },
   {
-    "club_id": "custom:club:sh-shenhua",
+    "club_id": 3183,
     "name": "SH Shenhua",
     "market_value": 3125000
   },
@@ -4108,7 +4120,7 @@
     "market_value": 2593800
   },
   {
-    "club_id": "custom:club:c-rizespor",
+    "club_id": 126,
     "name": "C. Rizespor",
     "market_value": 2593100
   },
@@ -4168,7 +4180,7 @@
     "market_value": 2450000
   },
   {
-    "club_id": "custom:club:greuther-furth",
+    "club_id": 65,
     "name": "Greuther Fürth",
     "market_value": 2445500
   },
@@ -4193,12 +4205,12 @@
     "market_value": 2415500
   },
   {
-    "club_id": "custom:club:grasshoppers",
+    "club_id": 504,
     "name": "Grasshoppers",
     "market_value": 2410000
   },
   {
-    "club_id": "custom:club:olimpia",
+    "club_id": 2720,
     "name": "Olimpia",
     "market_value": 2383200
   },
@@ -4238,7 +4250,7 @@
     "market_value": 2235000
   },
   {
-    "club_id": "custom:club:u-catolica",
+    "club_id": 3277,
     "name": "U. Católica",
     "market_value": 2220200
   },
@@ -4397,7 +4409,7 @@
     "market_value": 1905000
   },
   {
-    "club_id": "custom:club:dundee-united",
+    "club_id": 1519,
     "name": "Dundee United",
     "market_value": 1882600
   },
@@ -4412,7 +4424,7 @@
     "market_value": 1839000
   },
   {
-    "club_id": "custom:club:shabab-al-ahli",
+    "club_id": 60529,
     "name": "Shabab Al-Ahli",
     "market_value": 1836000
   },
@@ -4553,7 +4565,7 @@
     "market_value": 1547000
   },
   {
-    "club_id": "custom:club:gz-r-and-f",
+    "club_id": 18916,
     "name": "GZ R&F",
     "market_value": 1530000
   },
@@ -4653,7 +4665,7 @@
     "market_value": 1382000
   },
   {
-    "club_id": "custom:club:rnk-split",
+    "club_id": 420,
     "name": "RNK Split",
     "market_value": 1374500
   },
@@ -4668,7 +4680,7 @@
     "market_value": 1361500
   },
   {
-    "club_id": "custom:club:maritimo",
+    "club_id": 1301,
     "name": "Marítimo",
     "market_value": 1360600
   },
@@ -4743,7 +4755,7 @@
     "market_value": 1205600
   },
   {
-    "club_id": "custom:club:dnipro",
+    "club_id": 339,
     "name": "Dnipro",
     "market_value": 1204000
   },
@@ -4768,7 +4780,7 @@
     "market_value": 1188000
   },
   {
-    "club_id": "custom:club:admira-wacker",
+    "club_id": 503,
     "name": "Admira Wacker",
     "market_value": 1185000
   },
@@ -4796,7 +4808,7 @@
     "market_value": 1137100
   },
   {
-    "club_id": "custom:club:cittadella",
+    "club_id": 4084,
     "name": "Cittadella",
     "market_value": 1123000
   },
@@ -4861,7 +4873,7 @@
     "market_value": 1000000
   },
   {
-    "club_id": "custom:club:valmiera",
+    "club_id": 5084,
     "name": "Valmiera",
     "market_value": 997200
   },
@@ -5007,11 +5019,6 @@
     "market_value": 830000
   },
   {
-    "club_id": "custom:club:loko-moskau",
-    "name": "Loko Moskau",
-    "market_value": 825000
-  },
-  {
     "club_id": "custom:club:avs-fs",
     "name": "Avs FS",
     "market_value": 820000
@@ -5037,7 +5044,7 @@
     "market_value": 800000
   },
   {
-    "club_id": "custom:club:tres-passos",
+    "club_id": 48640,
     "name": "Três Passos",
     "market_value": 800000
   },
@@ -5400,7 +5407,7 @@
     "market_value": 550000
   },
   {
-    "club_id": "custom:club:stade-lavallois",
+    "club_id": 1080,
     "name": "Stade Lavallois",
     "market_value": 545000
   },
@@ -5683,7 +5690,7 @@
     "market_value": 402500
   },
   {
-    "club_id": "custom:club:cobreloa",
+    "club_id": 9103,
     "name": "Cobreloa",
     "market_value": 400000
   },
@@ -5806,7 +5813,7 @@
     "market_value": 360000
   },
   {
-    "club_id": "custom:club:guarani",
+    "club_id": 1755,
     "name": "Guarani",
     "market_value": 353000
   },
@@ -5906,12 +5913,12 @@
     "market_value": 325000
   },
   {
-    "club_id": "custom:club:vfr-aalen",
+    "club_id": 83,
     "name": "VfR Aalen",
     "market_value": 325000
   },
   {
-    "club_id": "custom:club:vicenza",
+    "club_id": 2655,
     "name": "Vicenza",
     "market_value": 325000
   },
@@ -6227,7 +6234,7 @@
     "market_value": 250000
   },
   {
-    "club_id": "custom:club:recr-huelva",
+    "club_id": 2867,
     "name": "Recr. Huelva",
     "market_value": 250000
   },
@@ -6650,7 +6657,7 @@
     "market_value": 170500
   },
   {
-    "club_id": "custom:club:akhisar-belediye",
+    "club_id": 19771,
     "name": "Akhisar Belediye",
     "market_value": 170200
   },
@@ -7665,7 +7672,7 @@
     "market_value": 69400
   },
   {
-    "club_id": "custom:club:osmanlispor",
+    "club_id": 2944,
     "name": "Osmanlispor",
     "market_value": 69400
   },
@@ -21321,7 +21328,7 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:apo-levadiakos",
+    "club_id": 2672,
     "name": "APO Levadiakos",
     "market_value": 0
   },
@@ -42369,7 +42376,7 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:cannes",
+    "club_id": 895,
     "name": "Cannes",
     "market_value": 0
   },
@@ -50192,7 +50199,7 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:coritiba",
+    "club_id": 776,
     "name": "Coritiba",
     "market_value": 0
   },
@@ -54124,7 +54131,7 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:defensor",
+    "club_id": 2619,
     "name": "Defensor",
     "market_value": 0
   },
@@ -54464,7 +54471,7 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:den-bosch",
+    "club_id": 404,
     "name": "Den Bosch",
     "market_value": 0
   },
@@ -92757,7 +92764,7 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:kaiserslautern",
+    "club_id": 2,
     "name": "Kaiserslautern",
     "market_value": 0
   },
@@ -101424,7 +101431,7 @@
   },
   {
     "club_id": "custom:club:la-granja",
-    "name": "La Granja‎",
+    "name": "La Granja",
     "market_value": 0
   },
   {
@@ -119630,7 +119637,7 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:malaga",
+    "club_id": 1084,
     "name": "Málaga",
     "market_value": 0
   },
@@ -170095,11 +170102,6 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:strasbourg-alsace",
-    "name": "Strasbourg Alsace",
-    "market_value": 0
-  },
-  {
     "club_id": "custom:club:strassgang",
     "name": "Strassgang",
     "market_value": 0
@@ -174503,7 +174505,7 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:taye",
+    "club_id": 42049,
     "name": "Taye",
     "market_value": 0
   },
@@ -179349,7 +179351,7 @@
     "market_value": 0
   },
   {
-    "club_id": 16181,
+    "club_id": 7918,
     "name": "Trencin",
     "market_value": 0
   },
@@ -201857,7 +201859,7 @@
     "market_value": 0
   },
   {
-    "club_id": "custom:club:zurich",
+    "club_id": 260,
     "name": "Zürich",
     "market_value": 0
   },
