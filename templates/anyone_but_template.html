@@ -589,7 +589,7 @@
             initGame();
             setupEvents();
             checkAlreadyPlayed();
-            if (!gameOver && !isBackInTime) {
+            if (!gameOver) {
                 restoreInProgressState();
             }
 
@@ -1454,7 +1454,7 @@
         }
 
         function saveCurrentProgress() {
-            if (gameOver || isBackInTime) return;
+            if (gameOver) return;
             const serializableSolved = {};
             for (const key in solvedAnswers) {
                 serializableSolved[key] = Array.from(solvedAnswers[key]);

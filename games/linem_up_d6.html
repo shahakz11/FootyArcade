@@ -1886,7 +1886,7 @@
         }
 
         function saveGameProgress() {
-            if (gameOver || isBackInTime) return;
+            if (gameOver) return;
             const state = {
                 found: Array.from(foundPlayerIds),
                 wrong: Array.from(wrongGuessesSet),
