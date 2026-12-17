@@ -578,11 +578,29 @@ class TestPuzzleVerifier(unittest.TestCase):
             self.assertTrue(any("Duplicate scorer player_name" in m for m in err_msgs), err_msgs)
             self.assertTrue(any("Duplicate scorer player_id '28003'" in m for m in err_msgs), err_msgs)
 
-        # Real dataset regression check: Top Scorers Puzzle #236 (fixed in PR #100) has 0 duplicate errors
+        # Duplicate-name regression check (two distinct player_ids sharing 'Wanderson')
+        wanderson_board = {
+            "name": "Krasnodar (2012–2026)",
+            "scorers": [
+                {"player_name": "Wanderson", "player_id": 111001, "club_name": "Krasnodar", "goals": 50, "appearances": 120, "nationality": "Brazil"},
+                {"player_name": "Wanderson", "player_id": 111002, "club_name": "Krasnodar", "goals": 35, "appearances": 110, "nationality": "Brazil"},
+            ] + [
+                {"player_name": f"Krasnodar Player {i}", "player_id": 112000 + i, "club_name": "Krasnodar", "goals": 25 - i, "appearances": 80, "nationality": "Russia"}
+                for i in range(8)
+            ],
+        }
+        with patch("scripts.verify_daily_puzzles.load_top_scorers", return_value=(wanderson_board, {})):
+            v_wanderson = PuzzleVerifier(fix_mode=False, dry_run=True)
+            v_wanderson.audit_top_scorers(236)
+            wanderson_errs = [i["message"] for i in v_wanderson.issues if i["severity"] == "ERROR"]
+            self.assertTrue(any("Duplicate scorer player_name" in m and "Wanderson" in m for m in wanderson_errs), wanderson_errs)
+            self.assertFalse(any("Duplicate scorer player_id" in m for m in wanderson_errs), wanderson_errs)
+
+        # Real dataset check: Puzzle #236 (rebuilt in PR #100) has 10 unique player_ids and 0 errors
         v_real = PuzzleVerifier(fix_mode=False, dry_run=True)
         v_real.audit_top_scorers(236)
         real_errs = [i["message"] for i in v_real.issues if i["severity"] == "ERROR"]
-        self.assertEqual(real_errs, [], real_errs)
+        self.assertEqual(real_errs, [], f"Expected 0 errors on rebuilt Top Scorers #236, got: {real_errs}")
 
     def test_top_scorers_auditor_validates_goals_and_appearances(self):
         bad_stats_board = {
