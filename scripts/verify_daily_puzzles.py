@@ -1207,6 +1207,7 @@ class PuzzleVerifier:
             self.log_issue("top_scorers", puzzle_num, "ERROR", f"Only {len(scorers)} scorers present (minimum 10 required)")
 
         is_club_era = "(2012–2026)" in name or "(2012-2026)" in name
+        seen_player_names = set()
         seen_player_ids = set()
         rows_goals_gt_apps = 0
         rows_goals_ge_apps = 0
@@ -1215,12 +1216,9 @@ class PuzzleVerifier:
         max_goals = 0
 
         summary_lines = []
-        seen_player_names = set()
-        seen_player_ids = set()
         for sc in scorers:
             p_id = sc.get("player_id")
             p_name = sc.get("player_name", "")
-            p_id = sc.get("player_id")
             club = sc.get("club_name", "")
             raw_goals = sc.get("goals", 0)
             raw_apps = sc.get("appearances", 0)
@@ -1228,16 +1226,6 @@ class PuzzleVerifier:
             apps = int(raw_apps) if raw_apps not in (None, "") else 0
             nat = sc.get("nationality", "")
 
-            if p_id is None or str(p_id).strip() == "":
-                self.log_issue("top_scorers", puzzle_num, "ERROR", f"Missing player_id for scorer '{p_name}'")
-            else:
-                pid_key = str(p_id).strip()
-                if pid_key in seen_player_ids:
-                    self.log_issue("top_scorers", puzzle_num, "ERROR", f"Duplicate player_id '{pid_key}' on board ('{p_name}')")
-                seen_player_ids.add(pid_key)
-
-            if goals > 0 and apps <= 0:
-                self.log_issue("top_scorers", puzzle_num, "ERROR", f"Invalid appearances ({apps}) for scorer '{p_name}' with {goals} goals")
             if goals > apps:
                 rows_goals_gt_apps += 1
             if goals >= apps:
@@ -1265,7 +1253,16 @@ class PuzzleVerifier:
                 else:
                     seen_player_names.add(norm_p)
 
-            if p_id is not None and str(p_id).strip() != "":
+            if p_id is None or str(p_id).strip() == "":
+                self.log_issue(
+                    "top_scorers",
+                    puzzle_num,
+                    "ERROR",
+                    f"Missing player_id for scorer '{p_name}'",
+                    "player",
+                    p_name,
+                )
+            else:
                 pid_key = str(p_id).strip()
                 if pid_key in seen_player_ids:
                     self.log_issue(
