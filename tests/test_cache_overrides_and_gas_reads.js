@@ -477,7 +477,7 @@ async function runTests() {
     }
 
     // ------------------------------------------------------------------
-    // 5. GAS: get_overrides >95 KB payload falls back to per-game key overrides_v1_<gameId>
+    // 5. GAS: get_overrides >95 KB payload falls back to per-game key overrides_v1_game_<gameId>
     // ------------------------------------------------------------------
     {
         const rows = [
@@ -497,7 +497,7 @@ async function runTests() {
         }).getContent());
         assert.strictEqual(r1.overrides.length, 1);
         assert(!mockCache.store.has('overrides_v1_all'), 'Payload >95 KB must not be stored under overrides_v1_all');
-        assert(mockCache.store.has('overrides_v1_top_transfers'), 'Oversized global payload must fall back to per-game key overrides_v1_<gameId>');
+        assert(mockCache.store.has('overrides_v1_game_top_transfers'), 'Oversized global payload must fall back to per-game key overrides_v1_game_<gameId>');
         assert.strictEqual(bigSheet.stats.getDataRangeCalls, 1);
 
         // Second call for top_transfers hits per-game cache with 0 sheet reads
@@ -512,8 +512,59 @@ async function runTests() {
             parameter: { action: 'get_overrides', gameId: 'top_scorers', puzzleNum: '1' },
         }).getContent());
         assert.strictEqual(r3.overrides.length, 1);
-        assert(!mockCache.store.has('overrides_v1_top_scorers'), 'Per-game payload >95 KB must skip cache.put safely');
-        console.log('  ✓ GAS get_overrides respects 95 KB limit, falling back to overrides_v1_<gameId> or uncached reads');
+        assert(!mockCache.store.has('overrides_v1_game_top_scorers'), 'Per-game payload >95 KB must skip cache.put safely');
+
+        // Invalidation clears the namespaced per-game cache key as well
+        sandbox.invalidateOverridesCache_('top_transfers');
+        assert(!mockCache.store.has('overrides_v1_game_top_transfers'), 'invalidateOverridesCache_ must clear overrides_v1_game_top_transfers');
+        console.log('  ✓ GAS get_overrides respects 95 KB limit, falling back to overrides_v1_game_<gameId> or uncached reads');
+    }
+
+    // ------------------------------------------------------------------
+    // 5b. GAS: gameId=all or unknown gameId cannot poison overrides_v1_all when >95 KB
+    // ------------------------------------------------------------------
+    {
+        const rows = [
+            ['Timestamp', 'Game ID', 'Puzzle Number', 'Player Name', 'Stat', 'Fee Amount', 'Year', 'From Club', 'To Club', 'Goals', 'Reason', 'Status'],
+            ['2026-12-15T00:00:00Z', 'top_transfers', 1, 'Small Game Player', '€50M', 50000000, '2022', 'A', 'B', 0, 'Verified', 'Approved'],
+        ];
+        const bigReason = 'R'.repeat(380);
+        for (let i = 0; i < 300; i++) {
+            rows.push(['2026-12-15T00:00:00Z', 'top_scorers', i + 1, `Scorer ${i}`, '25 Goals', 0, '2020', '', 'Club', 25, bigReason, 'Approved']);
+        }
+        const bigSheet = createTrackedSheet(rows);
+        const { sandbox, mockCache } = loadGasSandbox({ sheets: { 'Puzzle Overrides': bigSheet } });
+
+        // Attacker / unauthenticated calls with reserved or unknown gameId values must never write to cache
+        for (const badGameId of ['all', '', 'unknown_game', '__proto__', 'toString']) {
+            const res = JSON.parse(sandbox.doGet({
+                parameter: { action: 'get_overrides', gameId: badGameId },
+            }).getContent());
+            assert.strictEqual(res.status, 'success');
+            assert.strictEqual(sandbox.getOverridesPerGameCacheKey_(badGameId), '', `Disallowed gameId "${badGameId}" must return empty cache key`);
+        }
+        assert(!mockCache.store.has('overrides_v1_all'), 'gameId=all must never poison overrides_v1_all');
+        assert.strictEqual(mockCache.store.size, 0, 'Disallowed or empty gameIds must not populate any cache keys when global payload >95 KB');
+
+        // Whitespace-padded allowlisted gameId must normalize consistently and not poison per-game cache with []
+        const paddedTransfers = JSON.parse(sandbox.doGet({
+            parameter: { action: 'get_overrides', gameId: ' top_transfers ', puzzleNum: '1' },
+        }).getContent());
+        assert.strictEqual(paddedTransfers.overrides.length, 1, 'Trimmed allowlisted gameId must still return its approved override');
+
+        // Subsequent lookups for valid games must return their approved overrides intact
+        const victimTransfers = JSON.parse(sandbox.doGet({
+            parameter: { action: 'get_overrides', gameId: 'top_transfers', puzzleNum: '1' },
+        }).getContent());
+        const victimScorers = JSON.parse(sandbox.doGet({
+            parameter: { action: 'get_overrides', gameId: 'top_scorers', puzzleNum: '1' },
+        }).getContent());
+        assert.strictEqual(victimTransfers.overrides.length, 1, 'top_transfers must return its approved override after gameId=all');
+        assert.strictEqual(victimTransfers.overrides[0].player_name, 'Small Game Player');
+        assert.strictEqual(victimScorers.overrides.length, 1, 'top_scorers must return its approved override after gameId=all');
+        assert.strictEqual(victimScorers.overrides[0].player_name, 'Scorer 0');
+        assert(!mockCache.store.has('overrides_v1_all'), 'overrides_v1_all must remain unwritten for >95 KB payloads');
+        console.log('  ✓ GAS get_overrides blocks cache poisoning via gameId=all and non-allowlisted game IDs');
     }
 
     // ------------------------------------------------------------------

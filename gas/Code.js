@@ -34,6 +34,7 @@ var OVERRIDES_CACHE_TTL_SECONDS = 600; // 10 minutes
 var APPROVED_REVIEWS_CACHE_TTL_SECONDS = 300; // 5 minutes
 var SHEET_HEADERS_CACHE_TTL_SECONDS = 21600; // 6 hours (Apps Script CacheService maximum)
 var OVERRIDES_CACHE_KEY_ALL = 'overrides_v1_all';
+var OVERRIDES_CACHE_KEY_GAME_PREFIX = 'overrides_v1_game_';
 var APPROVED_REVIEWS_CACHE_KEY = 'approved_reviews_v1';
 var SHEET_HEADERS_CACHE_KEY_EVENTS = 'sheet_headers_v1_events';
 var SHEET_HEADERS_CACHE_KEY_FEEDBACK = 'sheet_headers_v1_feedback';
@@ -148,10 +149,17 @@ function safeCacheRemoveKeys_(keys) {
 
 /**
  * Builds a normalized per-game cache key for get_overrides.
+ * Uses a disjoint namespace from OVERRIDES_CACHE_KEY_ALL and restricts keys to allowlisted game IDs.
  */
 function getOverridesPerGameCacheKey_(gameId) {
-  var safeGame = String(gameId || '').trim().replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
-  return safeGame ? ('overrides_v1_' + safeGame) : '';
+  var safeGame = String(gameId || '').trim();
+  if (!safeGame || typeof VAR_ALLOWED_GAME_IDS !== 'object' || !VAR_ALLOWED_GAME_IDS) {
+    return '';
+  }
+  if (!Object.prototype.hasOwnProperty.call(VAR_ALLOWED_GAME_IDS, safeGame)) {
+    return '';
+  }
+  return OVERRIDES_CACHE_KEY_GAME_PREFIX + safeGame;
 }
 
 /**
@@ -1487,7 +1495,7 @@ function doGet(e) {
 
     // ── 2. Get Global Overrides for Runtime App (Human-Approved ONLY) ──
     if (params && params.action === 'get_overrides') {
-      var targetGameId = params.gameId || '';
+      var targetGameId = String(params.gameId || '').trim();
       var targetPuzzleNum = parseInt(params.puzzleNum || '0', 10);
       var perGameCacheKey = getOverridesPerGameCacheKey_(targetGameId);
 
@@ -1510,7 +1518,7 @@ function doGet(e) {
         })).setMimeType(ContentService.MimeType.JSON);
       }
 
-      if (perGameCacheKey) {
+      if (perGameCacheKey && perGameCacheKey !== OVERRIDES_CACHE_KEY_ALL) {
         var cachedGameOverrides = safeCacheGetJson_(perGameCacheKey);
         if (Array.isArray(cachedGameOverrides)) {
           return ContentService.createTextOutput(JSON.stringify({
@@ -1561,7 +1569,7 @@ function doGet(e) {
       }
 
       var cachedAll = safeCachePutJson_(OVERRIDES_CACHE_KEY_ALL, allApprovedOverrides, OVERRIDES_CACHE_TTL_SECONDS);
-      if (!cachedAll && perGameCacheKey) {
+      if (!cachedAll && perGameCacheKey && perGameCacheKey !== OVERRIDES_CACHE_KEY_ALL) {
         var perGameList = [];
         for (var k = 0; k < allApprovedOverrides.length; k++) {
           if (allApprovedOverrides[k].gameId === targetGameId) {
