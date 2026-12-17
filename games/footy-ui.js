@@ -4586,19 +4586,97 @@
             return d;
         };
 
+        const ARCHIVE_INPROGRESS_MAX_AGE_DAYS = 14;
+        const ARCHIVE_INPROGRESS_MAX_ENTRIES = 10;
+        let lastArchiveWriteTs = 0;
+
+        function getArchiveInProgressKey() {
+            return `footy_v2_${gameId}_inprogress_bit`;
+        }
+
+        function loadArchiveInProgressMap() {
+            try {
+                const raw = localStorage.getItem(getArchiveInProgressKey());
+                if (!raw) return {};
+                const parsed = JSON.parse(raw);
+                if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+                return parsed;
+            } catch (_) {
+                return {};
+            }
+        }
+
+        function saveArchiveInProgressMap(map) {
+            try {
+                const key = getArchiveInProgressKey();
+                const keys = map && typeof map === 'object' ? Object.keys(map) : [];
+                if (keys.length === 0) {
+                    localStorage.removeItem(key);
+                } else {
+                    localStorage.setItem(key, JSON.stringify(map));
+                }
+            } catch (_) {}
+        }
+
+        function pruneArchiveInProgressMap(map) {
+            const today = todayStr();
+            const validEntries = [];
+            for (const k of Object.keys(map || {})) {
+                const entry = map[k];
+                if (!entry || typeof entry !== 'object' || !entry.state) continue;
+                const daysOld = utcDayDiff(entry.date, today);
+                if (daysOld === null || daysOld > ARCHIVE_INPROGRESS_MAX_AGE_DAYS) continue;
+                const sortTs = (typeof entry.updatedAt === 'number' && !Number.isNaN(entry.updatedAt))
+                    ? entry.updatedAt
+                    : (Date.parse(entry.date) || 0);
+                validEntries.push({ key: k, entry, sortTs });
+            }
+            validEntries.sort((a, b) => b.sortTs - a.sortTs);
+            const pruned = {};
+            const limit = Math.min(validEntries.length, ARCHIVE_INPROGRESS_MAX_ENTRIES);
+            for (let i = 0; i < limit; i++) {
+                pruned[validEntries[i].key] = validEntries[i].entry;
+            }
+            return pruned;
+        }
+
         /** Clear any mid-game in-progress state */
         this.clearInProgress = (puzzleNum, isBackInTime = false) => {
-            if (isBackInTime) return;
+            if (isBackInTime) {
+                if (puzzleNum === undefined || puzzleNum === null) return;
+                const map = loadArchiveInProgressMap();
+                const key = String(puzzleNum);
+                if (Object.prototype.hasOwnProperty.call(map, key)) {
+                    delete map[key];
+                    saveArchiveInProgressMap(map);
+                }
+                return;
+            }
             try {
                 const inprogressKey = `footy_v2_${gameId}_inprogress`;
                 localStorage.removeItem(inprogressKey);
             } catch (_) {}
         };
 
-        /** Save mid-game in-progress state (today's puzzle only, not back-in-time) */
+        /** Save mid-game in-progress state for today's puzzle or a Back-in-Time archive puzzle */
         this.saveInProgress = (puzzleNum, state, isBackInTime = false) => {
-            if (isBackInTime) return;
-            if (this.hasPlayedPuzzle(puzzleNum, false)) return;
+            if (this.hasPlayedPuzzle(puzzleNum, isBackInTime)) return;
+            if (isBackInTime) {
+                if (puzzleNum === undefined || puzzleNum === null) return;
+                try {
+                    const map = loadArchiveInProgressMap();
+                    const nowTs = Math.max(Date.now(), lastArchiveWriteTs + 1);
+                    lastArchiveWriteTs = nowTs;
+                    map[String(puzzleNum)] = {
+                        puzzleNum: Number(puzzleNum),
+                        date: todayStr(),
+                        updatedAt: nowTs,
+                        state: state
+                    };
+                    saveArchiveInProgressMap(pruneArchiveInProgressMap(map));
+                } catch (_) {}
+                return;
+            }
             try {
                 const inprogressKey = `footy_v2_${gameId}_inprogress`;
                 const payload = {
@@ -4610,10 +4688,27 @@
             } catch (_) {}
         };
 
-        /** Retrieve in-progress state for current puzzle, discarding if stale/mismatched */
+        /** Retrieve in-progress state for current or archive puzzle, discarding if stale/mismatched */
         this.getInProgress = (puzzleNum, isBackInTime = false) => {
-            if (isBackInTime) return null;
-            if (this.hasPlayedPuzzle(puzzleNum, false)) return null;
+            if (this.hasPlayedPuzzle(puzzleNum, isBackInTime)) return null;
+            if (isBackInTime) {
+                if (puzzleNum === undefined || puzzleNum === null) return null;
+                try {
+                    const map = loadArchiveInProgressMap();
+                    const key = String(puzzleNum);
+                    const entry = map[key];
+                    if (!entry || typeof entry !== 'object') return null;
+                    const daysOld = utcDayDiff(entry.date, todayStr());
+                    if (daysOld === null || daysOld > ARCHIVE_INPROGRESS_MAX_AGE_DAYS) {
+                        delete map[key];
+                        saveArchiveInProgressMap(map);
+                        return null;
+                    }
+                    return entry.state || null;
+                } catch (_) {
+                    return null;
+                }
+            }
             try {
                 const inprogressKey = `footy_v2_${gameId}_inprogress`;
                 const raw = localStorage.getItem(inprogressKey);
@@ -4673,9 +4768,7 @@
 
         /** Record a completed game result */
         this.recordResult = (puzzleNum, won, score, maxScore, isBackInTime = false, outcome = null) => {
-            if (!isBackInTime) {
-                this.clearInProgress();
-            }
+            this.clearInProgress(puzzleNum, isBackInTime);
             const d = load();
             const today = todayStr();
             const histKey = isBackInTime ? `bit_${puzzleNum}` : String(puzzleNum);

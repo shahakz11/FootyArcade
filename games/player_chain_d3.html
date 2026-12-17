@@ -965,7 +965,7 @@
             setupEvents();
             initUI();
             checkAlreadyPlayed();
-            if (!gameOver && !isBackInTime) {
+            if (!gameOver) {
                 restoreInProgressState();
             }
 
@@ -1148,7 +1148,7 @@
         }
 
         function saveCurrentProgress() {
-            if (gameOver || isBackInTime) return;
+            if (gameOver) return;
             const hints = [];
             const natBadge = document.getElementById('player-nat-badge');
             if (natBadge && !natBadge.classList.contains('hidden')) {

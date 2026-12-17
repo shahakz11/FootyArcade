@@ -1009,7 +1009,7 @@
             setupEvents();
             initUI();
             checkAlreadyPlayed();
-            if (!gameOver && !isBackInTime) {
+            if (!gameOver) {
                 restoreInProgressState();
             }
             renderState();
@@ -1584,13 +1584,13 @@
         }
 
         function saveCurrentProgress() {
-            if (gameOver || isBackInTime) return;
+            if (gameOver) return;
             storage.saveInProgress(puzzleNum, {
                 currentRoundIdx,
                 roundResults,
                 currentRoundHintRevealed,
                 currentRoundWrongGuesses
-            });
+            }, isBackInTime);
         }
 
         function restoreInProgressState() {

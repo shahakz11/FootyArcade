@@ -212,6 +212,132 @@ console.log('PASS');
         )
         self.assertIn("PASS", proc.stdout)
 
+    def test_fetch_daily_and_compiled_pages_inject_day_offset(self):
+        """Verify fetch_daily.py injects DAY_OFFSET and compiled EN/ES Anyone But pages expose matching DAY_OFFSET values."""
+        fetch_daily_path = os.path.join(PROJECT_ROOT, "fetch_daily.py")
+        with open(fetch_daily_path, "r", encoding="utf-8") as f:
+            fetch_src = f.read()
+        self.assertIn("const DAY_OFFSET", fetch_src)
+        self.assertIn("{day_offset}", fetch_src)
+
+        expected_offsets = {
+            "anyone_but.html": 0,
+            "anyone_but_d1.html": 1,
+            "anyone_but_d2.html": 2,
+            "anyone_but_d7.html": 7,
+        }
+        for folder in (os.path.join(PROJECT_ROOT, "games"), os.path.join(PROJECT_ROOT, "es", "games")):
+            for filename, expected_offset in expected_offsets.items():
+                page_path = os.path.join(folder, filename)
+                self.assertTrue(os.path.exists(page_path), f"Missing compiled page {page_path}")
+                with open(page_path, "r", encoding="utf-8") as f:
+                    html = f.read()
+                self.assertRegex(
+                    html,
+                    rf"const\s+DAY_OFFSET\s*=\s*{expected_offset}\s*;",
+                    f"{page_path} missing const DAY_OFFSET = {expected_offset};",
+                )
+
+    def test_setup_nav_buttons_prev_and_next_links_across_offsets(self):
+        """Verify setupNavButtons sets Prev/Next hrefs and disabled states across offsets 0, 1, 2, 7 and pathname fallback."""
+        script = r"""
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const assert = require('assert');
+
+const html = fs.readFileSync(path.join(process.cwd(), 'templates', 'anyone_but_template.html'), 'utf8');
+const fnMatch = html.match(/function setupNavButtons\(\)\s*\{[\s\S]*?\n        \}/);
+assert.ok(fnMatch, 'Could not locate setupNavButtons() in templates/anyone_but_template.html');
+const fnSource = fnMatch[0];
+
+function makeBtn() {
+    const attrs = {};
+    const classes = new Set();
+    return {
+        get href() { return attrs.href; },
+        set href(v) { attrs.href = String(v); },
+        removeAttribute(k) { delete attrs[k]; },
+        getAttribute(k) { return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null; },
+        classList: {
+            add: (...cls) => cls.forEach(c => classes.add(c)),
+            remove: (...cls) => cls.forEach(c => classes.delete(c)),
+            contains: (c) => classes.has(c),
+        },
+    };
+}
+
+function runSetup({ dayOffset, pathname, maxBackDays = 7, puzzleNum = 20 }) {
+    const backBtn = makeBtn();
+    const frontBtn = makeBtn();
+    const ctx = {
+        GAME_ID: 'anyone_but',
+        maxBackDays,
+        puzzleNum,
+        window: { location: { pathname } },
+        document: {
+            getElementById: (id) => {
+                if (id === 'nav-back-btn') return backBtn;
+                if (id === 'nav-front-btn') return frontBtn;
+                return null;
+            },
+        },
+    };
+    if (dayOffset !== undefined) {
+        ctx.DAY_OFFSET = dayOffset;
+    }
+    vm.createContext(ctx);
+    vm.runInContext(`${fnSource}\nsetupNavButtons();`, ctx);
+    return { backBtn, frontBtn };
+}
+
+// Offset 0 (anyone_but.html): Prev -> _d1, Next disabled
+let r = runSetup({ dayOffset: 0, pathname: '/games/anyone_but.html' });
+assert.strictEqual(r.backBtn.getAttribute('href'), 'anyone_but_d1.html');
+assert.strictEqual(r.backBtn.classList.contains('opacity-30'), false);
+assert.strictEqual(r.frontBtn.getAttribute('href'), null);
+assert.strictEqual(r.frontBtn.classList.contains('opacity-30'), true);
+assert.strictEqual(r.frontBtn.classList.contains('pointer-events-none'), true);
+
+// Offset 1 (anyone_but_d1.html): Prev -> _d2, Next -> anyone_but.html
+r = runSetup({ dayOffset: 1, pathname: '/games/anyone_but_d1.html' });
+assert.strictEqual(r.backBtn.getAttribute('href'), 'anyone_but_d2.html');
+assert.strictEqual(r.frontBtn.getAttribute('href'), 'anyone_but.html');
+assert.strictEqual(r.frontBtn.classList.contains('opacity-30'), false);
+
+// Offset 2 (anyone_but_d2.html): Prev -> _d3, Next -> _d1
+r = runSetup({ dayOffset: 2, pathname: '/games/anyone_but_d2.html' });
+assert.strictEqual(r.backBtn.getAttribute('href'), 'anyone_but_d3.html');
+assert.strictEqual(r.frontBtn.getAttribute('href'), 'anyone_but_d1.html');
+
+// Offset 7 (anyone_but_d7.html): Prev disabled, Next -> _d6
+r = runSetup({ dayOffset: 7, pathname: '/games/anyone_but_d7.html' });
+assert.strictEqual(r.backBtn.getAttribute('href'), null);
+assert.strictEqual(r.backBtn.classList.contains('opacity-30'), true);
+assert.strictEqual(r.backBtn.classList.contains('pointer-events-none'), true);
+assert.strictEqual(r.frontBtn.getAttribute('href'), 'anyone_but_d6.html');
+
+// puzzleNum === 1 boundary: Prev disabled even when offset < maxBackDays
+r = runSetup({ dayOffset: 2, pathname: '/games/anyone_but_d2.html', puzzleNum: 1 });
+assert.strictEqual(r.backBtn.getAttribute('href'), null);
+assert.strictEqual(r.backBtn.classList.contains('opacity-30'), true);
+
+// Pathname fallback when DAY_OFFSET is undefined
+r = runSetup({ dayOffset: undefined, pathname: '/es/games/anyone_but_d2.html' });
+assert.strictEqual(r.backBtn.getAttribute('href'), 'anyone_but_d3.html');
+assert.strictEqual(r.frontBtn.getAttribute('href'), 'anyone_but_d1.html');
+
+console.log('NAV_PASS');
+"""
+        proc = subprocess.run(
+            ["node", "-e", script],
+            cwd=PROJECT_ROOT,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        self.assertIn("NAV_PASS", proc.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

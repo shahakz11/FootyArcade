@@ -875,7 +875,7 @@
         // Reveal first card immediately (free clue)
         revealCard(0);
         checkAlreadyPlayed();
-        if (!gameOver && !isBackInTime) {
+        if (!gameOver) {
             restoreInProgressState();
         }
 
@@ -933,7 +933,7 @@
     }
 
     function saveCurrentProgress() {
-        if (gameOver || isBackInTime) return;
+        if (gameOver) return;
         const hints = [];
         for (let i = 0; i < totalPlayers; i++) {
             const details = document.getElementById(`hint-details-${i}`);

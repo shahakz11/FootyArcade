@@ -800,7 +800,7 @@
         renderTimeline();
         updateStepState();
         checkAlreadyPlayed();
-        if (!gameOver && !isBackInTime) {
+        if (!gameOver) {
             restoreInProgressState();
         }
 
@@ -928,7 +928,7 @@
     }
 
     function saveCurrentProgress() {
-        if (gameOver || isBackInTime) return;
+        if (gameOver) return;
         storage.saveInProgress(puzzleNum, {
             activePaso: activeStep,
             score: score,

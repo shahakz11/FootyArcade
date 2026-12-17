@@ -818,7 +818,7 @@
         initUI();
         renderTable();
         checkAlreadyPlayed();
-        if (!gameOver && !isBackInTime) {
+        if (!gameOver) {
             restoreInProgressState();
         }
 
@@ -970,7 +970,7 @@
     }
 
     function saveCurrentProgress() {
-        if (gameOver || isBackInTime) return;
+        if (gameOver) return;
         storage.saveInProgress(puzzleNum, {
             score: score,
             lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,

@@ -996,7 +996,7 @@
             setupEvents();
             initUI();
             checkAlreadyPlayed();
-            if (!gameOver && !isBackInTime) {
+            if (!gameOver) {
                 restoreInProgressState();
             }
         });
@@ -1532,14 +1532,14 @@
         }
 
         function saveCurrentProgress() {
-            if (gameOver || isBackInTime) return;
+            if (gameOver) return;
             storage.saveInProgress(puzzleNum, {
                 revealedClues: revealedClues,
                 revealedMatchHints: Array.from(revealedMatchHints),
                 revealedMysteryHints: revealedMysteryHints,
                 wrongGuessesList: wrongGuessesList,
                 lives: livesCtrl.get()
-            });
+            }, isBackInTime);
         }
 
         function restoreInProgressState() {
