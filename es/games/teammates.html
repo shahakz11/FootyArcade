@@ -366,6 +366,16 @@
                         <span class="material-symbols-outlined text-sm text-accent" aria-hidden="true">lightbulb</span>
                         <span id="hint-btn-label">Pista: Clubes en Común</span>
                     </button>
+                    <button id="hint-nat-btn" type="button"
+                        class="px-4 py-2 rounded-xl border border-white/15 bg-white/5 hover:bg-accent/15 hover:border-accent/40 text-on-surface-variant hover:text-accent font-mono text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer active:scale-95">
+                        <span class="material-symbols-outlined text-sm text-accent" aria-hidden="true">public</span>
+                        <span id="hint-nat-btn-label">Pista: Nacionalidad</span>
+                    </button>
+                    <span id="teammate-nat-badge" tabindex="-1"
+                        class="hidden px-3.5 py-2 rounded-xl bg-accent/15 border border-accent/35 text-accent font-mono text-xs font-bold flex items-center gap-1.5 animate-fadeIn">
+                        <span id="teammate-nat-flag" aria-hidden="true"></span>
+                        <span id="teammate-nat-text"></span>
+                    </span>
                     <button id="give-up-btn" type="button"
                         class="px-3.5 py-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 text-on-surface-variant hover:text-white font-mono text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-1.5 cursor-pointer active:scale-95">
                         <span class="material-symbols-outlined text-sm" aria-hidden="true">flag</span>
@@ -661,7 +671,7 @@
                 <p><strong class="text-white font-title">1. La Estrella de Hoy:</strong> Cada reto diario presenta a una estrella del fútbol y a 10 de sus compañeros de carrera.</p>
                 <p><strong class="text-white font-title">2. 10 Rondas Progresivas:</strong> Los compañeros se ordenan de mayor valor de mercado máximo (Ronda 1, más fácil) a menor (Ronda 10, más difícil).</p>
                 <p><strong class="text-white font-title">3. Nombra o Salta:</strong> Escribe el nombre del compañero usando el autocompletado (o nombre exacto) para sumar puntos, o salta a la siguiente ronda.</p>
-                <p><strong class="text-white font-title">4. Shared Club Hints:</strong> Tap <em>Pista: Clubes en Común</em> to see which club(s) they played together at, plus matches played together.</p>
+                <p><strong class="text-white font-title">4. Per-Round Hints:</strong> Tap <em>Pista: Clubes en Común</em> to see shared club(s) and co-appearances, or <em>Pista: Nacionalidad</em> to reveal the teammate's country and flag.</p>
             </div>
             <button id="close-how-to-play-btn2"
                 class="w-full py-3 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all cursor-pointer">ENTENDIDO</button>
@@ -821,7 +831,7 @@
 
     
     <script id="daily-game-data">
-        const TEAMMATES_DATA = {"game_day": 3, "main_player": {"player_id": 364135, "name": "Moise Kean", "nationality": "Italy", "position": "Attack", "peak_value_eur": 50000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/364135-1725532147.jpg?lm=1"}, "teammates": [{"player_id": 342229, "name": "Kylian Mbappé", "nationality": "France", "position": "Attack", "peak_value_eur": 200000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/342229-1682683695.jpg?lm=1", "shared_clubs": ["Paris Saint-Germain"], "matches_together": 31}, {"player_id": 362842, "name": "Arthur Melo", "nationality": "Brazil", "position": "Midfield", "peak_value_eur": 70000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/362842-1692880101.jpg?lm=1", "shared_clubs": ["Juventus"], "matches_together": 24}, {"player_id": 661053, "name": "Jarrad Branthwaite", "nationality": "England", "position": "Defender", "peak_value_eur": 50000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/661053-1687975679.jpg?lm=1", "shared_clubs": ["Everton"], "matches_together": 3}, {"player_id": 119296, "name": "Emre Can", "nationality": "Germany", "position": "Defender", "peak_value_eur": 40000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/119296-1709561046.jpg?lm=1", "shared_clubs": ["Juventus"], "matches_together": 14}, {"player_id": 44716, "name": "Claudio Marchisio", "nationality": "Italy", "position": "Midfield", "peak_value_eur": 31000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/44716-1557249476.png?lm=1", "shared_clubs": ["Juventus"], "matches_together": 2}, {"player_id": 29260, "name": "Giorgio Chiellini", "nationality": "Italy", "position": "Defender", "peak_value_eur": 28500000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/29260-1678025858.jpg?lm=1", "shared_clubs": ["Juventus"], "matches_together": 32}, {"player_id": 45671, "name": "Cenk Tosun", "nationality": "Turkey", "position": "Attack", "peak_value_eur": 23000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/45671-1765459685.png?lm=1", "shared_clubs": ["Everton"], "matches_together": 2}, {"player_id": 68390, "name": "Séamus Coleman", "nationality": "Ireland", "position": "Defender", "peak_value_eur": 19000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/68390-1774469102.jpg?lm=1", "shared_clubs": ["Everton"], "matches_together": 26}, {"player_id": 50362, "name": "Fabian Delph", "nationality": "England", "position": "Midfield", "peak_value_eur": 15000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/50362-1583252426.jpg?lm=1", "shared_clubs": ["Everton"], "matches_together": 15}, {"player_id": 167859, "name": "Stefano Sturaro", "nationality": "Italy", "position": "Midfield", "peak_value_eur": 12000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/167859-1701772192.png?lm=1", "shared_clubs": ["Juventus"], "matches_together": 3}]};
+        const TEAMMATES_DATA = {"game_day": 3, "main_player": {"player_id": 364135, "name": "Moise Kean", "nationality": "Italy", "position": "Attack", "peak_value_eur": 50000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/364135-1725532147.jpg?lm=1"}, "teammates": [{"player_id": 342229, "name": "Kylian Mbappé", "nationality": "France", "position": "Attack", "peak_value_eur": 200000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/342229-1682683695.jpg?lm=1", "shared_clubs": ["Paris Saint-Germain"], "matches_together": 31, "flag": "🇫🇷"}, {"player_id": 362842, "name": "Arthur Melo", "nationality": "Brazil", "position": "Midfield", "peak_value_eur": 70000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/362842-1692880101.jpg?lm=1", "shared_clubs": ["Juventus"], "matches_together": 24, "flag": "🇧🇷"}, {"player_id": 661053, "name": "Jarrad Branthwaite", "nationality": "England", "position": "Defender", "peak_value_eur": 50000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/661053-1687975679.jpg?lm=1", "shared_clubs": ["Everton"], "matches_together": 3, "flag": "🏴󠁧󠁢󠁥󠁮󠁧󠁿"}, {"player_id": 119296, "name": "Emre Can", "nationality": "Germany", "position": "Defender", "peak_value_eur": 40000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/119296-1709561046.jpg?lm=1", "shared_clubs": ["Juventus"], "matches_together": 14, "flag": "🇩🇪"}, {"player_id": 44716, "name": "Claudio Marchisio", "nationality": "Italy", "position": "Midfield", "peak_value_eur": 31000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/44716-1557249476.png?lm=1", "shared_clubs": ["Juventus"], "matches_together": 2, "flag": "🇮🇹"}, {"player_id": 29260, "name": "Giorgio Chiellini", "nationality": "Italy", "position": "Defender", "peak_value_eur": 28500000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/29260-1678025858.jpg?lm=1", "shared_clubs": ["Juventus"], "matches_together": 32, "flag": "🇮🇹"}, {"player_id": 45671, "name": "Cenk Tosun", "nationality": "Turkey", "position": "Attack", "peak_value_eur": 23000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/45671-1765459685.png?lm=1", "shared_clubs": ["Everton"], "matches_together": 2, "flag": "🇹🇷"}, {"player_id": 68390, "name": "Séamus Coleman", "nationality": "Ireland", "position": "Defender", "peak_value_eur": 19000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/68390-1774469102.jpg?lm=1", "shared_clubs": ["Everton"], "matches_together": 26, "flag": "🇮🇪"}, {"player_id": 50362, "name": "Fabian Delph", "nationality": "England", "position": "Midfield", "peak_value_eur": 15000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/50362-1583252426.jpg?lm=1", "shared_clubs": ["Everton"], "matches_together": 15, "flag": "🏴󠁧󠁢󠁥󠁮󠁧󠁿"}, {"player_id": 167859, "name": "Stefano Sturaro", "nationality": "Italy", "position": "Midfield", "peak_value_eur": 12000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/167859-1701772192.png?lm=1", "shared_clubs": ["Juventus"], "matches_together": 3, "flag": "🇮🇹"}]};
         const GAME_NOTE = "Retratos de jugadores y partidos juntos basados en registros de Transfermarkt.";
         const PUZZLE_NUMBER    = 3;
         const PUZZLE_ID        = 3;
@@ -907,6 +917,7 @@
                 player_id: t.player_id || null,
                 name: t.name || t.teammate_name || '',
                 nationality: t.nationality || t.teammate_nationality || '',
+                flag: t.flag || '',
                 position: t.position || t.teammate_position || '',
                 peak_value_eur: Number(t.peak_value_eur || t.peak_value || 0),
                 image_url: t.image_url || '',
@@ -942,6 +953,7 @@
         let currentRoundIdx = 0; // 0 .. 9
         let roundResults = [];   // [{ round, name, peak_value_eur, shared_clubs, status: 'guessed'|'skipped', hintUsed }]
         let currentRoundHintRevealed = false;
+        let currentRoundNatHintRevealed = false;
         let currentRoundWrongGuesses = [];
         let gameOver = false;
         let savedResult = null;
@@ -963,7 +975,11 @@
                 badgeFn: p => {
                     if (!p || (p.Name && /\(all\)$/i.test(p.Name))) return '';
                     return `${p.Nationality || ''}${p.Position ? ' · ' + p.Position : ''}`;
-                }
+                },
+                isUsedFn: p => Boolean(p && (
+                    currentRoundWrongGuesses.some(g => FootyUI.isPlayerMatch(g, p.Name))
+                    || roundResults.some(r => r && r.status === 'guessed' && FootyUI.isPlayerMatch(r.name, p.Name))
+                ))
             });
 
             modal = new FootyUI.FootyModal({
@@ -989,6 +1005,7 @@
             document.getElementById('submit-btn').addEventListener('click', submitGuess);
             document.getElementById('skip-btn').addEventListener('click', skipRound);
             document.getElementById('hint-btn').addEventListener('click', revealHint);
+            document.getElementById('hint-nat-btn')?.addEventListener('click', revealNationalityHint);
             document.getElementById('give-up-btn')?.addEventListener('click', giveUpGame);
 
             document.getElementById('guess-input').addEventListener('keydown', (e) => {
@@ -1018,6 +1035,8 @@
             if (promptEl) promptEl.textContent = tr('teammates_who_is', null, 'Who is this teammate?');
             const hintLabel = document.getElementById('hint-btn-label');
             if (hintLabel) hintLabel.textContent = tr('teammates_hint_btn', null, 'Hint: Shared Clubs');
+            const hintNatLabel = document.getElementById('hint-nat-btn-label');
+            if (hintNatLabel) hintNatLabel.textContent = tr('teammates_hint_nat_btn', null, 'Hint: Nationality');
             const giveUpLabel = document.getElementById('give-up-btn-label');
             if (giveUpLabel) giveUpLabel.textContent = tr('give_up', null, 'Rendirse');
             const clubsTitle = document.getElementById('hint-shared-clubs-title');
@@ -1168,6 +1187,27 @@
                 hintPanel.classList.add('hidden');
             }
 
+            // Nationality hint state
+            const hintNatBtn = document.getElementById('hint-nat-btn');
+            const natBadge = document.getElementById('teammate-nat-badge');
+            const hasNationality = Boolean(teammate.nationality && String(teammate.nationality).trim());
+            if (!hasNationality) {
+                hintNatBtn?.classList.add('hidden');
+                natBadge?.classList.add('hidden');
+            } else if (currentRoundNatHintRevealed) {
+                hintNatBtn?.classList.add('hidden');
+                const natVal = (typeof FootyI18n !== 'undefined' && typeof FootyI18n.translateNationality === 'function')
+                    ? FootyI18n.translateNationality(teammate.nationality) : teammate.nationality;
+                const flagEl = document.getElementById('teammate-nat-flag');
+                const textEl = document.getElementById('teammate-nat-text');
+                if (flagEl) flagEl.textContent = teammate.flag || '';
+                if (textEl) textEl.textContent = natVal;
+                natBadge?.classList.remove('hidden');
+            } else {
+                hintNatBtn?.classList.remove('hidden');
+                natBadge?.classList.add('hidden');
+            }
+
             // Wrong guesses for current round
             renderRoundWrongGuesses();
             document.getElementById('error-message').classList.add('hidden');
@@ -1219,6 +1259,34 @@
                 target: teammate.name
             });
             FootyUI.toast(tr('toast_hint_revealed', null, 'Hint revealed! 💡'), 'info');
+        }
+
+        function revealNationalityHint() {
+            if (gameOver || !activeGameData) return;
+            const teammate = activeGameData.teammates[currentRoundIdx];
+            if (!teammate || !teammate.nationality || !String(teammate.nationality).trim()) return;
+            currentRoundNatHintRevealed = true;
+            const natBtn = document.getElementById('hint-nat-btn');
+            if (typeof FootyUI !== 'undefined' && typeof FootyUI.preserveFocusOnRemoval === 'function') {
+                FootyUI.preserveFocusOnRemoval(natBtn, () => {
+                    renderState();
+                }, {
+                    preferredTarget: '#teammate-nat-badge',
+                    fallbackSelectors: ['#hint-btn', '#guess-input']
+                });
+            } else {
+                renderState();
+            }
+            saveCurrentProgress();
+            FootyUI.trackHint({
+                hintType: 'nationality',
+                step: currentRoundIdx + 1,
+                target: teammate.name
+            });
+            const natVal = (typeof FootyI18n !== 'undefined' && typeof FootyI18n.translateNationality === 'function')
+                ? FootyI18n.translateNationality(teammate.nationality) : teammate.nationality;
+            const displayNat = teammate.flag ? `${teammate.flag} ${natVal}` : natVal;
+            FootyUI.toast(tr('teammates_nat_hint_toast', { nat: displayNat }, `Nationality: ${displayNat} 💡`), 'info');
         }
 
         function renderRoundWrongGuesses() {
@@ -1291,7 +1359,7 @@
                     peak_value_eur: teammate.peak_value_eur,
                     shared_clubs: teammate.shared_clubs,
                     status: 'guessed',
-                    hintUsed: currentRoundHintRevealed
+                    hintUsed: currentRoundHintRevealed || currentRoundNatHintRevealed
                 });
 
                 FootyUI.trackGuess({
@@ -1349,7 +1417,7 @@
                 peak_value_eur: teammate.peak_value_eur,
                 shared_clubs: teammate.shared_clubs,
                 status: 'skipped',
-                hintUsed: currentRoundHintRevealed
+                hintUsed: currentRoundHintRevealed || currentRoundNatHintRevealed
             });
 
             FootyUI.trackSkip({
@@ -1392,7 +1460,7 @@
                             peak_value_eur: tm.peak_value_eur,
                             shared_clubs: tm.shared_clubs,
                             status: 'skipped',
-                            hintUsed: i === currentRoundIdx ? currentRoundHintRevealed : false
+                            hintUsed: i === currentRoundIdx ? (currentRoundHintRevealed || currentRoundNatHintRevealed) : false
                         });
                     }
                     currentRoundIdx = total;
@@ -1404,6 +1472,7 @@
         function advanceRound() {
             currentRoundIdx += 1;
             currentRoundHintRevealed = false;
+            currentRoundNatHintRevealed = false;
             currentRoundWrongGuesses = [];
 
             const total = activeGameData ? activeGameData.teammates.length : TOTAL_ROUNDS;
@@ -1562,6 +1631,7 @@
                 currentRoundIdx,
                 roundResults,
                 currentRoundHintRevealed,
+                currentRoundNatHintRevealed,
                 currentRoundWrongGuesses
             }, isBackInTime);
         }
@@ -1576,6 +1646,7 @@
                 roundResults = inProgress.roundResults;
             }
             currentRoundHintRevealed = Boolean(inProgress.currentRoundHintRevealed);
+            currentRoundNatHintRevealed = Boolean(inProgress.currentRoundNatHintRevealed);
             if (Array.isArray(inProgress.currentRoundWrongGuesses)) {
                 currentRoundWrongGuesses = inProgress.currentRoundWrongGuesses;
             }
