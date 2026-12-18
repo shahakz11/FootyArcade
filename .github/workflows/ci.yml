@@ -117,6 +117,9 @@ jobs:
           npm run build:css
           git diff --exit-code games/tailwind.min.css
 
+      - name: Verify modular FootyUI and runtime bundles are up to date
+        run: npm run build:runtime:check
+
   video-engine-build:
     name: Video Engine TypeScript & Remotion Build
     runs-on: ubuntu-latest

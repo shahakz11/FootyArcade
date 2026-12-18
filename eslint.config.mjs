@@ -10,6 +10,7 @@ export default [
       'video_engine/out/**',
       'video_engine/build/**',
       'games/*.min.js',
+      'games/footy-ui.js',
       'assets/**',
       'private/**',
       'reports/**',
@@ -18,6 +19,30 @@ export default [
     ],
   },
   js.configs.recommended,
+  {
+    name: 'footy-ui-modules',
+    files: ['src/footy-ui/js/**/*.js'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'module',
+      globals: {
+        ...globals.browser,
+        FootyI18n: 'writable',
+        TEAMMATES_DATA: 'readonly',
+        DAILY_SCORERS_GAME: 'readonly',
+        DAILY_LINEM_UP_GAME: 'readonly',
+        DAILY_TRANSFER_GAME: 'readonly',
+        DAILY_PASSPORT_GAME: 'readonly',
+        DAILY_ANYONE_BUT_GAME: 'readonly',
+        PUZZLE_NUMBER: 'readonly',
+        PUZZLE_ID: 'readonly',
+      },
+    },
+    rules: {
+      'no-empty': ['error', { allowEmptyCatch: true }],
+      'no-unused-vars': ['error', { argsIgnorePattern: '^_', caughtErrors: 'none' }],
+    },
+  },
   {
     name: 'browser-runtime',
     files: ['games/*.js'],

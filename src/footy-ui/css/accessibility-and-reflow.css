@@ -1,0 +1,472 @@
+/* ── Shared AA Text Contrast Rules (WCAG 2.2 SC 1.4.3 / G18 / G145 / F24 / F83) ── */
+footer {
+    color: var(--fa-text-muted, #a3a3a3);
+}
+
+.fa-geo-meta {
+    background-color: #131313;
+    color: var(--fa-text-geo-meta, #a3a3a3);
+}
+
+.fa-locked-surface {
+    background-color: #131313;
+    border-color: rgba(255, 255, 255, 0.08);
+    color: var(--fa-text-locked, #a3a3a3);
+}
+
+.fa-locked-text {
+    color: var(--fa-text-locked, #a3a3a3);
+}
+
+/* ── Shared Footer Link Layout (WCAG 2.2 SC 2.5.8 / W3C Technique C42) ── */
+.fa-footer-links {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 4px 12px;
+    padding-inline: 12px;
+}
+
+.fa-footer-links a,
+.fa-footer-links button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    min-width: 24px;
+    min-height: 32px;
+    padding: 0 6px;
+    border-radius: 4px;
+}
+
+.fa-footer-links a:focus-visible,
+.fa-footer-links button:focus-visible {
+    outline: 2px solid rgb(var(--fa-accent-rgb, 57, 255, 20));
+    outline-offset: 2px;
+}
+
+.fa-footer-links > span {
+    display: inline-flex;
+    align-items: center;
+    user-select: none;
+}
+
+@media (max-width: 640px), (pointer: coarse) {
+    .fa-footer-links {
+        gap: 4px 16px;
+    }
+
+    .fa-footer-links a,
+    .fa-footer-links button {
+        min-height: 44px;
+        padding: 0 8px;
+    }
+
+    .fa-footer-links > span {
+        display: none;
+    }
+}
+
+/* ── Shared Social Icon Link Touch Targets (WCAG 2.2 SC 2.5.8) ── */
+.fa-social-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    min-height: 28px;
+    padding: 6px;
+    border-radius: 0.5rem;
+    box-sizing: border-box;
+    flex-shrink: 0;
+}
+
+.fa-social-link:focus-visible {
+    outline: 2px solid rgb(var(--fa-accent-rgb, 57, 255, 20));
+    outline-offset: 2px;
+}
+
+@media (max-width: 640px), (pointer: coarse) {
+    .fa-social-link {
+        min-width: 44px;
+        min-height: 44px;
+        padding: 10px;
+    }
+}
+
+@media (max-width: 480px) {
+    header:not(.fa-game-header) {
+        padding-left: 8px;
+        padding-right: 8px;
+    }
+
+    header:not(.fa-game-header) > div:last-child {
+        gap: 0;
+    }
+}
+
+/* ── Lin'em Up Slot Hint Pill Button (WCAG 2.2 SC 2.5.8) ── */
+.slot-hint-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 28px;
+    padding: 4px 8px;
+    border-radius: 9999px;
+    box-sizing: border-box;
+}
+
+.slot-hint-btn:focus-visible {
+    outline: 2px solid rgb(var(--fa-accent-rgb, 163, 230, 53));
+    outline-offset: 2px;
+}
+
+@media (max-width: 640px), (pointer: coarse) {
+    .slot-hint-btn {
+        min-height: 44px;
+        padding: 8px 6px;
+    }
+}
+
+/* ── Outcome Status Badges (WCAG 2.2 SC 1.4.1 / G14 / G182 / G205) ── */
+.fa-outcome-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 3px 10px;
+    border-radius: 9999px;
+    border: 1px solid transparent;
+    font-family: 'Space Grotesk', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.65rem;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: normal;
+    text-align: center;
+    vertical-align: middle;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.fa-outcome-badge__icon {
+    font-size: 13px !important;
+    line-height: 1 !important;
+    flex-shrink: 0;
+}
+
+.fa-outcome-badge__label {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    white-space: normal;
+    min-width: 0;
+}
+
+.fa-outcome-badge--solved {
+    background: rgba(34, 197, 94, 0.16);
+    border-color: rgba(52, 211, 153, 0.45);
+    color: #6ee7b7;
+}
+
+.fa-outcome-badge--revealed {
+    background: rgba(244, 63, 94, 0.15);
+    border-color: rgba(251, 113, 133, 0.45);
+    color: #fda4af;
+}
+
+.fa-outcome-badge--missed {
+    background: rgba(239, 68, 68, 0.16);
+    border-color: rgba(248, 113, 113, 0.48);
+    color: #fca5a5;
+}
+
+.fa-outcome-badge--compact {
+    padding: 1.5px 5px;
+    gap: 2.5px;
+    font-size: 0.525rem;
+    letter-spacing: 0.03em;
+}
+
+.fa-outcome-badge--compact .fa-outcome-badge__icon {
+    font-size: 10.5px !important;
+}
+
+@media (min-width: 640px) {
+    .fa-outcome-badge--compact {
+        padding: 2px 7px;
+        gap: 3px;
+        font-size: 0.575rem;
+        letter-spacing: 0.04em;
+    }
+
+    .fa-outcome-badge--compact .fa-outcome-badge__icon {
+        font-size: 11.5px !important;
+    }
+}
+
+@media (forced-colors: active) {
+    :where(a, button, summary, input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible {
+        outline: 2px solid CanvasText;
+        outline: 2px solid Highlight;
+        outline-offset: 2px;
+        box-shadow: none;
+    }
+
+    input#guess-input {
+        border-color: CanvasText;
+    }
+
+    .fa-feedback-input {
+        border-color: CanvasText;
+    }
+
+    .fa-icon-action-btn {
+        color: ButtonText;
+    }
+
+    .fa-outcome-badge {
+        border: 1px solid CanvasText;
+        background: Canvas;
+        color: CanvasText;
+        forced-color-adjust: auto;
+    }
+}
+
+/* ── Shared Leaderboard Table Reflow (WCAG 2.2 SC 1.4.10 / C32) ── */
+.fa-leaderboard-table button:focus-visible {
+    outline: 2px solid rgb(var(--fa-accent-rgb, 0, 240, 255));
+    outline-offset: 2px;
+    border-radius: 4px;
+}
+
+@media (max-width: 400px) {
+    table.fa-leaderboard-table {
+        table-layout: fixed;
+        width: 100%;
+    }
+
+    .fa-leaderboard-table thead th {
+        font-size: 0.625rem;
+        letter-spacing: 0.03em;
+        padding-left: 4px;
+        padding-right: 4px;
+    }
+
+    .fa-leaderboard-table th:first-child,
+    .fa-leaderboard-table td:first-child {
+        width: 28px;
+        padding-left: 4px;
+        padding-right: 4px;
+    }
+
+    .fa-leaderboard-table th:nth-child(2),
+    .fa-leaderboard-table td:nth-child(2) {
+        padding-left: 6px;
+        padding-right: 6px;
+        overflow-wrap: anywhere;
+        word-break: break-word;
+    }
+
+    .fa-leaderboard-table th.text-right,
+    .fa-leaderboard-table td.text-right {
+        width: 64px;
+        padding-left: 4px;
+        padding-right: 4px;
+        font-size: 0.75rem;
+        overflow-wrap: anywhere;
+    }
+
+    .fa-leaderboard-table th:last-child,
+    .fa-leaderboard-table td:last-child {
+        width: 88px;
+        padding-left: 4px;
+        padding-right: 6px;
+    }
+
+    .fa-leaderboard-table .fa-outcome-badge {
+        padding: 2px 5px;
+        gap: 2.5px;
+        font-size: 0.55rem;
+        letter-spacing: 0.03em;
+    }
+
+    .fa-leaderboard-table .fa-outcome-badge__icon {
+        font-size: 11px !important;
+    }
+
+    .fa-leaderboard-table .redacted-box {
+        width: 100%;
+        max-width: 7rem;
+    }
+
+    .fa-leaderboard-table td:last-child > div {
+        gap: 6px;
+    }
+
+    .fa-leaderboard-table td:last-child button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 24px;
+        min-height: 24px;
+    }
+}
+
+/* ── Shared Game Header Mobile Reflow (WCAG 2.2 SC 1.4.10 / C31) ── */
+@media (max-width: 639px) {
+    header.fa-game-header {
+        position: sticky;
+        top: 0;
+        height: auto;
+        min-height: 4rem;
+        flex-wrap: wrap;
+        row-gap: 6px;
+        column-gap: 8px;
+        padding-top: 8px;
+        padding-bottom: 8px;
+    }
+
+    header.fa-game-header > .fa-game-header-brand {
+        order: 1;
+        flex-shrink: 0;
+    }
+
+    header.fa-game-header > .fa-game-header-controls {
+        order: 2;
+        flex-shrink: 0;
+    }
+
+    header.fa-game-header > .fa-game-header-title {
+        order: 3;
+        width: 100%;
+        justify-content: center;
+        flex-wrap: wrap;
+    }
+
+    header.fa-game-header + main {
+        padding-top: 1rem;
+    }
+}
+
+/* ── Shared Lobby Standings Fluid Grid (WCAG 2.2 SC 1.4.10 / C32) ── */
+@media (max-width: 400px) {
+    div.fa-standings-stats {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+        width: 100%;
+    }
+
+    div.fa-standings-stats > div {
+        min-width: 0;
+        padding-left: 6px;
+        padding-right: 6px;
+    }
+
+    div.fa-standings-stats > div > span:last-child {
+        display: block;
+        font-size: 9px;
+        letter-spacing: 0.03em;
+        overflow-wrap: anywhere;
+    }
+}
+
+/* ── Reduced Motion Preferences (WCAG 2.2 SC 2.2.2 & SC 2.3.3 / C39) ── */
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto !important;
+    }
+
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+
+    /* Explicitly disable infinite and decorative animations (WCAG Failure F112) */
+    .shimmer,
+    .fa-modal-card.is-partial #modal-icon,
+    .fa-var-rec-dot,
+    .fa-var-pulse-bar-fill,
+    .animate-pulse,
+    .animate-spin,
+    .animate-bounce,
+    .animate-ping,
+    .pulse-anim,
+    .star-anim,
+    .card-locked .lock-icon,
+    .card-current .card-locked,
+    .animate-shake {
+        animation: none !important;
+    }
+
+    /* Neutralize hover translation transforms */
+    .glass-card:hover,
+    .fa-suggestion-card:hover,
+    .fa-feedback-trigger:hover,
+    .fa-var-btn:hover,
+    .fa-pwa-btn-install:hover,
+    .fa-stats-share-btn:hover,
+    .fa-stats-share-btn:active {
+        transform: none !important;
+    }
+
+    #stats-modal,
+    .fa-stats-card,
+    .fa-stats-bar-fill {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+
+/* ── Shared Fluid Text Wrapping (WCAG 2.2 SC 1.4.12 / C36 / C35) ── */
+.fa-wrap-text,
+.fa-wrap-card-copy,
+.fa-wrap-club-name {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    white-space: normal;
+    min-width: 0;
+    overflow: visible;
+    text-overflow: clip;
+    -webkit-line-clamp: unset;
+    line-clamp: unset;
+}
+
+.fa-wrap-card-copy {
+    display: block;
+}
+
+.fa-wrap-club-name {
+    line-height: 1.15;
+}
+
+/* ── Visible Game Page FAQ Accordion ── */
+.fa-faq-item[open] {
+    border-color: rgba(var(--fa-accent-rgb, 57, 255, 20), 0.45);
+}
+
+.fa-faq-item summary::-webkit-details-marker {
+    display: none;
+}
+
+/* ── Shared Scrollable Table Region Focus Indicator (WCAG 2.2 SC 2.1.1 / SC 2.4.7 / G195 / C40) ── */
+.fa-scroll-region:focus-visible {
+    outline: 2px solid rgb(var(--fa-accent-rgb, 0, 240, 255));
+    outline-offset: 2px;
+    border-radius: 6px;
+    box-shadow: 0 0 0 2px #0b0d0e;
+}
+
+@media (forced-colors: active) {
+    .fa-scroll-region:focus-visible {
+        outline: 2px solid Highlight;
+        outline-offset: 2px;
+        box-shadow: none;
+    }
+}

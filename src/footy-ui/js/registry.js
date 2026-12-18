@@ -1,0 +1,205 @@
+// Live daily games registry and puzzle cycle date math
+
+// ────────────────────────────────────────────────────────
+// More Daily Challenges Suggestions Component
+// ────────────────────────────────────────────────────────
+export const DEFAULT_LAUNCH_DATE = '2026-07-27';
+export const DEFAULT_CYCLE_DAYS = 180;
+
+export const GAMES_REGISTRY = [
+  {
+    id: 'top_transfers',
+    icon: 'payments',
+    color: '#00f0ff',
+    defaultName: 'Top Transfers',
+    defaultTagline: 'Guess the record signings',
+    launchDate: '2026-07-27',
+    cycleDays: 360,
+  },
+  {
+    id: 'transfer_destination',
+    icon: 'alt_route',
+    color: '#39ff14',
+    defaultName: 'Transfer Destination',
+    defaultTagline: "Guess a player's career path",
+    launchDate: '2026-07-27',
+    cycleDays: 360,
+  },
+  {
+    id: 'top_scorers',
+    icon: 'sports_soccer',
+    color: '#f59e0b',
+    defaultName: 'Top Scorers',
+    defaultTagline: 'Name the top goalscorers',
+    launchDate: '2026-07-27',
+    cycleDays: 360,
+  },
+  {
+    id: 'club_connect',
+    icon: 'hub',
+    color: '#e879f9',
+    defaultName: 'Club Connect',
+    defaultTagline: '5 players, 1 club signed them all',
+    launchDate: '2026-07-31',
+    cycleDays: 360,
+  },
+  {
+    id: 'player_chain',
+    icon: 'link',
+    color: '#38bdf8',
+    defaultName: 'Player Chain',
+    defaultTagline: 'Connect consecutive clubs through shared teammates',
+    launchDate: '2026-09-11',
+    cycleDays: 360,
+  },
+  {
+    id: 'played_with',
+    icon: 'group',
+    color: '#f97316',
+    defaultName: 'Played With',
+    defaultTagline: '5 teammates revealed by appearances together',
+    launchDate: '2026-09-27',
+    cycleDays: 365,
+  },
+  {
+    id: 'passport_fc',
+    icon: 'public',
+    color: '#10b981',
+    defaultName: 'Passport FC',
+    defaultTagline: 'Collect nationality stamps for a mystery club',
+    launchDate: '2026-09-14',
+    cycleDays: 360,
+  },
+  {
+    id: 'this_and_that',
+    icon: 'join_inner',
+    color: '#c084fc',
+    defaultName: 'This & That',
+    defaultTagline: 'Name footballers who match BOTH statements',
+    launchDate: '2026-11-02',
+    cycleDays: 360,
+  },
+  {
+    id: 'anyone_but',
+    icon: 'person_off',
+    color: '#ff0055',
+    defaultName: 'Anyone But',
+    defaultTagline: 'Inverse trivia: guess anyone except the star',
+    launchDate: '2026-10-31',
+    cycleDays: 360,
+  },
+  {
+    id: 'linem_up',
+    icon: 'scoreboard',
+    color: '#a3e635',
+    defaultName: "Lin'em Up",
+    defaultTagline: 'Guess the missing 6 starters from historic matches',
+    launchDate: '2026-11-23',
+    cycleDays: 360,
+  },
+  {
+    id: 'teammates',
+    icon: 'diversity_3',
+    color: '#06b6d4',
+    defaultName: 'Teammates',
+    defaultTagline: 'Identify 10 teammates from photos and shared clubs',
+    launchDate: '2026-12-16',
+    cycleDays: 365,
+  },
+];
+GAMES_REGISTRY.forEach((g) => {
+  g.nameKey = `game_${g.id}`;
+  g.taglineKey = `tagline_${g.id}`;
+  g.file = `${g.id}.html`;
+});
+
+export function getLaunchDaysDiff(launchStr, targetDate) {
+  if (!launchStr) return null;
+  const parts = String(launchStr).split('-').map(Number);
+  if (parts.length !== 3 || parts.some(isNaN)) return null;
+  const launchUtc = Date.UTC(parts[0], parts[1] - 1, parts[2]);
+
+  let targetUtc;
+  if (targetDate instanceof Date) {
+    targetUtc = Date.UTC(
+      targetDate.getUTCFullYear(),
+      targetDate.getUTCMonth(),
+      targetDate.getUTCDate()
+    );
+  } else if (typeof targetDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(targetDate)) {
+    const tParts = targetDate.split('-').map(Number);
+    targetUtc = Date.UTC(tParts[0], tParts[1] - 1, tParts[2]);
+  } else {
+    const d = new Date();
+    targetUtc = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+  }
+
+  return Math.floor((targetUtc - launchUtc) / (86400 * 1000));
+}
+
+export function resolveGameCycleDays(game) {
+  const rawCycle = game && game.cycleDays !== undefined ? parseInt(game.cycleDays, 10) : NaN;
+  if (Number.isFinite(rawCycle) && rawCycle > 0) {
+    return rawCycle;
+  }
+  if (game && game.id) {
+    const regEntry = GAMES_REGISTRY.find((g) => g.id === game.id);
+    const regCycle =
+      regEntry && regEntry.cycleDays !== undefined ? parseInt(regEntry.cycleDays, 10) : NaN;
+    if (Number.isFinite(regCycle) && regCycle > 0) {
+      return regCycle;
+    }
+  }
+  return DEFAULT_CYCLE_DAYS;
+}
+
+/**
+ * Calculates the chronological puzzle number (1-based) for a given game.
+ * Matches the Python fetch_daily.py arithmetic: (target_date - launch_date).days % effective_cycle + 1
+ */
+export function getGamePuzzleNum(game, targetDate) {
+  if (!game) return 0;
+  if (typeof game === 'string') {
+    const found = GAMES_REGISTRY.find((g) => g.id === game);
+    return found ? getGamePuzzleNum(found, targetDate) : 0;
+  }
+  if (typeof game.puzzleNum === 'number' && game.puzzleNum > 0) {
+    return game.puzzleNum;
+  }
+  const launchStr = game.launchDate || DEFAULT_LAUNCH_DATE;
+  const daysDiff = getLaunchDaysDiff(launchStr, targetDate);
+  if (daysDiff === null || daysDiff < 0) return 0;
+  const effectiveCycle = resolveGameCycleDays(game);
+  return (daysDiff % effectiveCycle) + 1;
+}
+
+/**
+ * Checks if a game is newly released (first 30 calendar days from launchDate, without modulo wrapping).
+ */
+export function isNewGame(game, targetDate) {
+  if (!game) return false;
+  if (typeof game === 'string') {
+    const found = GAMES_REGISTRY.find((g) => g.id === game);
+    return found ? isNewGame(found, targetDate) : false;
+  }
+  if (game.status === 'coming_soon') return false;
+  if (typeof game.isNew === 'boolean') return game.isNew;
+  if (!game.launchDate && typeof game.puzzleNum === 'number' && game.puzzleNum > 0) {
+    return game.puzzleNum >= 1 && game.puzzleNum <= 30;
+  }
+  const launchStr = game.launchDate || DEFAULT_LAUNCH_DATE;
+  const daysDiff = getLaunchDaysDiff(launchStr, targetDate);
+  return daysDiff !== null && daysDiff >= 0 && daysDiff < 30;
+}
+
+export function getGameDisplayName(gameId) {
+  if (!gameId || gameId === 'lobby') return '';
+  const entry = Array.isArray(GAMES_REGISTRY) ? GAMES_REGISTRY.find((g) => g.id === gameId) : null;
+  if (entry) {
+    if (typeof FootyI18n !== 'undefined' && FootyI18n.t) {
+      return FootyI18n.t(entry.nameKey, entry.defaultName);
+    }
+    return entry.defaultName;
+  }
+  return gameId.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+}
