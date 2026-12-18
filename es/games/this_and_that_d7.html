@@ -1146,7 +1146,7 @@
                 showResultModal(isFullWin, outcome, isPartial, gameRendirseed, null, true);
             });
 
-            // +1 Vida Button
+            // +1 Life Button
             document.getElementById('add-life-btn')?.addEventListener('click', () => {
                 if (!gameOver) livesCtrl.add();
             });
@@ -1240,7 +1240,7 @@
                     const errMsg = isFetchErr
                         ? (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
                             ? FootyI18n.t('catalog_submit_error_players')
-                            : 'Could not verify player — connection issue. Check your connection and try again.')
+                            : 'No se pudo verificar el jugador — problema de conexión. Comprueba tu conexión e inténtalo de nuevo.')
                         : errEl.dataset.defaultMsg;
                     errEl.textContent = errMsg;
                     errEl.classList.remove('hidden');
@@ -1489,7 +1489,7 @@
             const bitLinks = isBackInTime ? [] : FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage);
             const isEs = isSpanish();
 
-            let modalTitle = won ? 'MASTERMIND' : (isPartial ? '¡BUEN INTENTO!' : 'GAME OVER');
+            let modalTitle = won ? '¡GENIO TOTAL!' : (isPartial ? '¡BUEN INTENTO!' : 'FIN DE LA PARTIDA');
             let modalMsg = won
                 ? 'Flawless intersection! You identified every qualifying footballer.'
                 : (isPartial
@@ -1716,7 +1716,7 @@
                 : `You already completed this challenge today. Final score: ${score} / ${totalAnswers}.`;
 
             if (isFullWin) {
-                modalTitle = isEs ? '¡MAESTRO TOTAL!' : 'MASTERMIND';
+                modalTitle = isEs ? '¡MAESTRO TOTAL!' : '¡GENIO TOTAL!';
                 modalMsg = isEs
                     ? '¡Intersección impecable! Identificaste a todos los futbolistas que cumplen ambas premisas.'
                     : 'Flawless intersection! You identified every qualifying footballer.';

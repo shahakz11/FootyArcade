@@ -1109,7 +1109,7 @@
                 addLifeBtn.addEventListener('click', () => {
                     if (gameOver || livesCtrl.get() >= INITIAL_LIVES) return;
                     livesCtrl.add(1);
-                    FootyUI.toast('+1 Vida restored!', 'success');
+                    FootyUI.toast('¡+1 Vida restaurada!', 'success');
                 });
             }
         }
@@ -1220,7 +1220,7 @@
                                         ${tierLabels[idx] || ('PISTA ' + (idx + 1))}
                                     </div>
                                     <div class="text-[11px] font-body fa-locked-text">
-                                        Se revela tras un fallo o al saltar
+                                        Se desbloquea tras un fallo o al saltar
                                     </div>
                                 </div>
                             </div>
@@ -1257,7 +1257,7 @@
                 if (isFetchErr) {
                     const errMsg = (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function')
                         ? FootyI18n.t('catalog_submit_error_players')
-                        : 'Could not verify player — connection issue. Check your connection and try again.';
+                        : 'No se pudo verificar el jugador — problema de conexión. Comprueba tu conexión e inténtalo de nuevo.';
                     showError(errMsg);
                 } else {
                     showError('Jugador no reconocido. Por favor elige de la lista desplegable.');
@@ -1298,7 +1298,7 @@
                 FootyUI.showFeedback({
                     isCorrect: true,
                     title: '¡MAGNÍFICO!',
-                    message: `${playerName} es el jugador misterioso de hoy.`
+                    message: `¡${playerName} es el jugador misterioso de hoy!`
                 });
                 endGame(true);
             } else {
@@ -1329,7 +1329,7 @@
                 FootyUI.showFeedback({
                     isCorrect: false,
                     title: '¡INTENTO INCORRECTO!',
-                    message: `${playerName} no es el jugador misterioso de hoy.`,
+                    message: `¡${playerName} no es el jugador misterioso de hoy!`,
                     guess: playerName,
                     canVar: false
                 });
@@ -1467,7 +1467,7 @@
                 lives: livesCtrl ? livesCtrl.get() : 0,
                 initialLives: INITIAL_LIVES,
                 streak: stats.streak || 0,
-                title: won ? '¡MAGNÍFICO!' : 'FIN DE LA PARTIDA',
+                title: won ? 'MAGNIFICENT!' : 'FIN DE LA PARTIDA',
                 message: won ? `¡Dedujiste a ${pName} en ${cluesNeeded} pista(s)!` : `El jugador misterioso era ${pName}. ¡Mejor suerte mañana!`,
                 extraText: pName,
                 playerName: pName,
@@ -1591,7 +1591,7 @@
                 initialLives: INITIAL_LIVES,
                 streak: stats.streak || 0,
                 isRestore: true,
-                title: isWon ? '¡MAGNÍFICO!' : 'FIN DE LA PARTIDA',
+                title: isWon ? 'MAGNIFICENT!' : 'FIN DE LA PARTIDA',
                 message: isWon ? `¡Dedujiste a ${pName}!` : `El jugador misterioso era ${pName}.`,
                 extraText: pName,
                 playerName: pName,

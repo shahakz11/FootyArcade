@@ -1156,7 +1156,7 @@
             const errMsg = isFetchErr
                 ? (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
                     ? FootyI18n.t('catalog_submit_error_clubs')
-                    : 'Could not verify club — connection issue. Check your connection and try again.')
+                    : 'No se pudo verificar el club — problema de conexión. Comprueba tu conexión e inténtalo de nuevo.')
                 : errEl.dataset.defaultMsg;
             errEl.textContent = errMsg;
             errEl.classList.remove('hidden');
@@ -1311,7 +1311,7 @@
             isRestore,
             gameId:          GAME_ID,
             won,
-            title: won ? '¡CONECTADO!' : 'FIN DE LA PARTIDA',
+            title:           won ? 'CONNECTED!' : 'FIN DE LA PARTIDA',
             message:         modalMessage,
             score,
             maxScore:        totalPlayers,

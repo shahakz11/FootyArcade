@@ -906,7 +906,7 @@
         });
 
         function initFootyUI() {
-            // Lives Controller with +1 Vida button synchronization
+            // Lives Controller with +1 Life button synchronization
             livesCtrl = new FootyUI.FootyLives({
                 counterId: 'lives-counter',
                 heartId:   'fa-heart-icon',
@@ -1021,7 +1021,7 @@
                 }
             });
 
-            // +1 Vida Button
+            // +1 Life Button
             document.getElementById('add-life-btn')?.addEventListener('click', () => {
                 if (!gameOver && livesCtrl) {
                     livesCtrl.add();
@@ -1535,7 +1535,7 @@
                         ? FootyI18n.t('catalog_submit_error_players')
                         : (isEs
                             ? 'No se pudo verificar el jugador — problema de conexión. Comprueba tu conexión e inténtalo de nuevo.'
-                            : 'Could not verify player — connection issue. Check your connection and try again.'))
+                            : 'No se pudo verificar el jugador — problema de conexión. Comprueba tu conexión e inténtalo de nuevo.'))
                     : (isEs
                         ? 'Por favor selecciona un futbolista de la lista desplegable.'
                         : 'Por favor selecciona un futbolista de la lista desplegable.');
@@ -1776,7 +1776,7 @@
                 ? lineupsCompletedLabel 
                 : (isPartial 
                     ? solidEffortLabel 
-                    : (outcome === 'giveup' ? (isEs ? 'RENDIDO' : 'SURRENDERED') : (isEs ? 'FIN DEL JUEGO' : 'GAME OVER')));
+                    : (outcome === 'giveup' ? (isEs ? 'RENDIDO' : 'SURRENDERED') : (isEs ? 'FIN DEL JUEGO' : 'FIN DE LA PARTIDA')));
 
             let msg = isFullWin 
                 ? (isEs 

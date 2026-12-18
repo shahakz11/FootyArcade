@@ -948,8 +948,16 @@
         },
 
         getEndModalCopy({ isFullWin, isPartial, score, total }) {
+            const t = (key, params, fallback) =>
+                typeof FootyI18n !== 'undefined' && FootyI18n.t
+                    ? FootyI18n.t(key, params)
+                    : fallback;
             return {
-                title: isFullWin ? 'MASTERMIND' : (isPartial ? 'SOLID EFFORT!' : 'GAME OVER'),
+                title: isFullWin
+                    ? 'MASTERMIND'
+                    : (isPartial
+                        ? t('top10_solid_effort_title', null, 'SOLID EFFORT!')
+                        : t('top10_game_over_title', null, 'GAME OVER')),
                 message: isFullWin
                     ? 'Incredible! You solved the transfer grid flawlessly.'
                     : (isPartial
