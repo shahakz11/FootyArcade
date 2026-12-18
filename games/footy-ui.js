@@ -1251,7 +1251,11 @@
       input.setAttribute('aria-expanded', 'false');
       removeAttr(input, 'aria-activedescendant');
       activeIndex = -1;
-      if (clearItems) currentItems = [];
+      if (clearItems) {
+        currentItems = [];
+        activeRenderPools = null;
+        activeRenderQuery = '';
+      }
       clearTimeout(statusTimer);
     }
 
@@ -1347,6 +1351,8 @@
     const SYNC_INDEX_THRESHOLD = 500;
     const poolIndexCache = new WeakMap();
     let localPoolIndex = null;
+    let activeRenderPools = null;
+    let activeRenderQuery = '';
 
     function createPoolIndex(items) {
       const poolItems = Array.isArray(items) ? items : [];
@@ -1447,6 +1453,19 @@
           if (pool.indexedCount >= dataLen) {
             pool.indexComplete = true;
             pool.cancelIdle();
+            if (
+              activeRenderPools &&
+              activeRenderQuery &&
+              activeRenderPools.includes(pool.items) &&
+              !list.classList.contains('hidden') &&
+              (input.value || '').trim() === activeRenderQuery
+            ) {
+              const refreshed = searchAndRankPools(activeRenderPools, activeRenderQuery).slice(
+                0,
+                maxResults
+              );
+              renderList(refreshed, activeRenderQuery, { fetchError: lastFetchError });
+            }
           } else {
             pool.scheduleIdle();
           }
@@ -2114,7 +2133,9 @@
       }
       if (!catalogType) {
         lastFetchError = false;
-        const matches = searchAndRankPools([cfg.data], q).slice(0, maxResults);
+        activeRenderPools = [cfg.data];
+        activeRenderQuery = q;
+        const matches = searchAndRankPools(activeRenderPools, q).slice(0, maxResults);
         renderList(matches, q, { fetchError: false });
         return Promise.resolve(matches);
       }
@@ -2122,7 +2143,9 @@
       const cached = FootyCatalog.getCachedForQuery(catalogType, q);
       if (cached !== null) {
         lastFetchError = false;
-        const matches = searchAndRankPools([cfg.data, cached], q).slice(0, maxResults);
+        activeRenderPools = [cfg.data, cached];
+        activeRenderQuery = q;
+        const matches = searchAndRankPools(activeRenderPools, q).slice(0, maxResults);
         renderList(matches, q, { fetchError: false });
         return Promise.resolve(matches);
       }
@@ -2150,7 +2173,9 @@
           const failed = !(res && res.ok);
           lastFetchError = failed;
           const poolSource = failed ? FootyCatalog.getLoadedItems(catalogType) : res.items;
-          const matches = searchAndRankPools([cfg.data, poolSource], q).slice(0, maxResults);
+          activeRenderPools = [cfg.data, poolSource];
+          activeRenderQuery = q;
+          const matches = searchAndRankPools(activeRenderPools, q).slice(0, maxResults);
           renderList(matches, q, { fetchError: failed });
           if (opts && opts.focusInput) input.focus();
           return matches;
