@@ -112,6 +112,9 @@ function createHarness(lang = 'en') {
         if (target === el) return true;
         return children.some((c) => c.contains && c.contains(target));
       },
+      get options() {
+        return children.filter((c) => c.tagName === 'OPTION');
+      },
       closest: () => null,
       getAttribute: (name) => (attrs.has(name) ? attrs.get(name) : null),
       setAttribute: (name, value) => {
@@ -519,13 +522,13 @@ function createHarness(lang = 'en') {
     assert.strictEqual(h.doc.activeElement, trigger, 'Focus restored after VAR modal closes');
     console.log('✓ Test 5 passed: startVarReview pending lock and post-decision Escape dismissal');
 
-    // ── Test 6: All 10 templates have static dialog ARIA attributes and #modal-close-btn aria-label ──
+    // ── Test 6: All 11 templates have static dialog ARIA attributes and #modal-close-btn aria-label ──
     const templatesDir = path.join(__dirname, '..', 'templates');
     const templateFiles = fs
       .readdirSync(templatesDir)
       .filter((f) => f.endsWith('_template.html'))
       .sort();
-    assert.strictEqual(templateFiles.length, 10, 'Expected 10 game templates');
+    assert.strictEqual(templateFiles.length, 11, 'Expected 11 game templates');
 
     for (const file of templateFiles) {
       const content = fs.readFileSync(path.join(templatesDir, file), 'utf8');

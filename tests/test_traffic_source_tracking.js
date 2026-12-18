@@ -884,7 +884,8 @@ async function runLobbyTrackingTests() {
     }),
   };
   const headers = gasContext.ensureEventsHeaders(mockEmptySheet);
-  assert.strictEqual(headers[headers.length - 3], 'URL Source');
+  assert.strictEqual(headers[20], 'URL Source');
+  assert.strictEqual(headers[headers.length - 3], 'Is Returning Player');
   assert.strictEqual(headers[headers.length - 2], 'UTM Medium');
   assert.strictEqual(headers[headers.length - 1], 'UTM Campaign');
 

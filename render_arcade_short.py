@@ -15,12 +15,13 @@ import tempfile
 import datetime
 import numpy as np
 import cv2
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BASE_DIR)
 
 from scripts.badge_manager import get_club_badge, normalize_club_name
+from scripts.render_helpers import get_font
 from narration_tts import (
     get_game_voice_script,
     pre_synthesize_voice_script,
@@ -40,38 +41,6 @@ GOLD_STAR = (255, 215, 0)  # #FFD700
 WHITE = (255, 255, 255)
 DARK_SURFACE = (18, 24, 38, 230)
 CARD_BORDER = (255, 255, 255, 40)
-
-
-def get_font(size, bold=False):
-    font_paths = [
-        os.path.join(BASE_DIR, "assets", "fonts", "Arial-Bold.ttf" if bold else "Arial.ttf"),
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-        if bold
-        else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"
-        if bold
-        else "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
-        "/usr/share/fonts/truetype/freefont/FreeSansBold.ttf"
-        if bold
-        else "/usr/share/fonts/truetype/freefont/FreeSans.ttf",
-        "/System/Library/Fonts/Supplemental/Arial Bold.ttf"
-        if bold
-        else "/System/Library/Fonts/Supplemental/Arial.ttf",
-        "/System/Library/Fonts/Helvetica.ttc",
-        "/System/Library/Fonts/SFNS.ttf",
-        "/System/Library/Fonts/Avenir.ttc",
-    ]
-    for p in font_paths:
-        if os.path.exists(p):
-            try:
-                return ImageFont.truetype(p, size)
-            except Exception:
-                continue
-    try:
-        return ImageFont.truetype("DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf", size)
-    except Exception:
-        pass
-    return ImageFont.load_default()
 
 
 def format_fee(fee):

@@ -716,14 +716,75 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
 
 // ── Test 4: google-apps-script.js buildEventsRow & ensureEventsHeaders mapping ──
 {
-  const gasContext = vm.createContext({ console, Date });
+  const cacheStore = new Map();
+  const mockCacheService = {
+    getScriptCache: () => ({
+      get: (key) => (cacheStore.has(key) ? cacheStore.get(key) : null),
+      put: (key, value) => {
+        cacheStore.set(key, value);
+      },
+      remove: (key) => {
+        cacheStore.delete(key);
+      },
+      removeAll: (keys) => {
+        keys.forEach((k) => cacheStore.delete(k));
+      },
+    }),
+  };
+
+  const gasContext = vm.createContext({ console, Date, CacheService: mockCacheService });
   vm.runInContext(
     GAS_CODE +
-      '\nthis.buildEventsRow = buildEventsRow;\nthis.ensureEventsHeaders = ensureEventsHeaders;',
+      '\nthis.buildEventsRow = buildEventsRow;\nthis.ensureEventsHeaders = ensureEventsHeaders;\nthis.sanitizeRow = sanitizeRow;\nthis.SHEET_HEADERS_CACHE_KEY_EVENTS = SHEET_HEADERS_CACHE_KEY_EVENTS;',
     gasContext
   );
 
-  // Mock empty Google Sheet to verify default headers
+  const expectedLegacy21Headers = [
+    'Timestamp',
+    'Event Name',
+    'Game ID',
+    'Puzzle Number',
+    'Puzzle ID',
+    'Score',
+    'Max Score',
+    'Lives Left',
+    'Won',
+    'Outcome',
+    'Locale',
+    'Is Back In Time',
+    'Is Correct',
+    'Guess',
+    'Step',
+    'Target',
+    'Extra Details',
+    'URL',
+    'Visitor ID',
+    'Session ID',
+    'URL Source',
+  ];
+  const expectedNew12Headers = [
+    'Consent Status',
+    'From Game',
+    'To Game',
+    'Daily Completed',
+    'Target Status',
+    'Sort Rank',
+    'Card Status',
+    'Days Ago',
+    'Streak',
+    'Is Returning Player',
+    'UTM Medium',
+    'UTM Campaign',
+  ];
+  const expectedAll33Headers = [...expectedLegacy21Headers, ...expectedNew12Headers];
+
+  assert.strictEqual(
+    gasContext.SHEET_HEADERS_CACHE_KEY_EVENTS,
+    'sheet_headers_v2_events',
+    'SHEET_HEADERS_CACHE_KEY_EVENTS must be bumped to sheet_headers_v2_events'
+  );
+
+  // 4a. Empty sheet -> creates all 33 headers in order and caches under sheet_headers_v2_events
   const appendedRows = [];
   const mockEmptySheet = {
     getLastColumn: () => 0,
@@ -747,10 +808,20 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     1,
     'ensureEventsHeaders should initialize headers on empty sheet'
   );
-  for (const requiredCol of ['Outcome', 'Locale', 'Is Back In Time', 'URL Source', 'Puzzle ID']) {
-    assert.ok(headers.includes(requiredCol), `ensureEventsHeaders must include "${requiredCol}"`);
-  }
+  assert.deepStrictEqual(
+    Array.from(headers),
+    expectedAll33Headers,
+    'ensureEventsHeaders on empty sheet must create all 33 headers in exact order'
+  );
+  assert.deepStrictEqual(
+    JSON.parse(cacheStore.get('sheet_headers_v2_events')),
+    expectedAll33Headers,
+    'ensureEventsHeaders must cache all 33 headers under sheet_headers_v2_events'
+  );
 
+  const ts = '2026-12-17T12:00:00.000Z';
+
+  // 4b. Legacy game_end payload + retention fields (including falsy 0 and false)
   const payload = {
     eventName: 'game_end',
     gameId: 'linem_up',
@@ -772,9 +843,10 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     visitorId: 'v_abc',
     sessionId: 's_xyz',
     urlSource: 'instagram',
+    streak: 0,
+    is_returning_player: false,
   };
 
-  const ts = '2026-12-17T12:00:00.000Z';
   const row = gasContext.buildEventsRow(headers, payload, ts);
 
   assert.strictEqual(row[headers.indexOf('Timestamp')], ts);
@@ -794,10 +866,31 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     ts,
     'Is Back In Time must never be clobbered by timestamp'
   );
+  assert.strictEqual(row[headers.indexOf('Streak')], 0, 'Streak 0 must not be coerced to ""');
+  assert.strictEqual(
+    row[headers.indexOf('Is Returning Player')],
+    false,
+    'is_returning_player false must not be coerced to ""'
+  );
+  // Header collision guards: game_end has gameId & target, but From Game / To Game / Target Status must remain empty
+  assert.strictEqual(row[headers.indexOf('From Game')], '', 'From Game must not capture gameId');
+  assert.strictEqual(row[headers.indexOf('To Game')], '', 'To Game must not capture gameId');
+  assert.strictEqual(
+    row[headers.indexOf('Target Status')],
+    '',
+    'Target Status must not capture target'
+  );
 
   const dailyRow = gasContext.buildEventsRow(
     headers,
-    { ...payload, isBackInTime: false, locale: 'en', outcome: 'win' },
+    {
+      ...payload,
+      isBackInTime: false,
+      locale: 'en',
+      outcome: 'win',
+      streak: 5,
+      is_returning_player: true,
+    },
     ts
   );
   assert.strictEqual(
@@ -807,6 +900,8 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
   );
   assert.strictEqual(dailyRow[headers.indexOf('Outcome')], 'win');
   assert.strictEqual(dailyRow[headers.indexOf('Locale')], 'en');
+  assert.strictEqual(dailyRow[headers.indexOf('Streak')], 5);
+  assert.strictEqual(dailyRow[headers.indexOf('Is Returning Player')], true);
 
   assert.strictEqual(row[headers.indexOf('Step')], 6);
   assert.strictEqual(row[headers.indexOf('Target')], 'El Clasico');
@@ -818,51 +913,270 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
   assert.strictEqual(row[headers.indexOf('Session ID')], 's_xyz');
   assert.strictEqual(row[headers.indexOf('URL Source')], 'instagram');
 
-  // Mock legacy sheet missing Outcome, Locale, Is Back In Time -> ensureEventsHeaders appends them
-  const legacyCols = [
-    'Timestamp',
-    'Event Name',
-    'Game ID',
-    'Puzzle Number',
-    'Score',
-    'Max Score',
-    'Lives Left',
-    'Won',
-  ];
-  const addedCols = [];
-  const mockLegacySheet = {
-    getLastColumn: () => legacyCols.length + addedCols.length,
-    getRange: (_r, _c, _nr, nc) => {
-      if (nc) {
-        return { getValues: () => [legacyCols.slice()] };
-      }
-      return {
-        setValue: function (val) {
-          addedCols.push(val);
-          return this;
-        },
-        setFontWeight: function () {
-          return this;
-        },
-        setBackground: function () {
-          return this;
-        },
-        setFontColor: function () {
-          return this;
-        },
-      };
+  // 4c. Remaining 5 tracked events with all 10 structured fields (including 0 and false values)
+  const eventCases = [
+    {
+      name: 'next_game_cta_click',
+      payload: {
+        eventName: 'next_game_cta_click',
+        gameId: 'linem_up',
+        target: 'top_transfers',
+        from_game: 'linem_up',
+        to_game: 'top_transfers',
+        daily_completed: 0,
+      },
+      expected: {
+        'Game ID': 'linem_up',
+        Target: 'top_transfers',
+        'From Game': 'linem_up',
+        'To Game': 'top_transfers',
+        'Daily Completed': 0,
+        'Target Status': '',
+      },
     },
-  };
-  const migratedHeaders = gasContext.ensureEventsHeaders(mockLegacySheet);
-  assert.ok(migratedHeaders.includes('Outcome'), 'Legacy sheet migration must add Outcome');
-  assert.ok(migratedHeaders.includes('Locale'), 'Legacy sheet migration must add Locale');
-  assert.ok(
-    migratedHeaders.includes('Is Back In Time'),
-    'Legacy sheet migration must add Is Back In Time'
+    {
+      name: 'archive_replay_click',
+      payload: {
+        eventName: 'archive_replay_click',
+        gameId: 'club_connect',
+        days_ago: 0,
+      },
+      expected: {
+        'Game ID': 'club_connect',
+        'Days Ago': 0,
+        'From Game': '',
+        'To Game': '',
+      },
+    },
+    {
+      name: 'cookie_consent_decision',
+      payload: {
+        eventName: 'cookie_consent_decision',
+        gameId: 'lobby',
+        consent_status: 'denied',
+      },
+      expected: {
+        'Game ID': 'lobby',
+        'Consent Status': 'denied',
+      },
+    },
+    {
+      name: 'game_suggestion_click',
+      payload: {
+        eventName: 'game_suggestion_click',
+        gameId: 'passport_fc',
+        target: 'who_am_i',
+        from_game: 'passport_fc',
+        to_game: 'who_am_i',
+        target_status: 'unplayed',
+        sort_rank: 0,
+      },
+      expected: {
+        'Game ID': 'passport_fc',
+        Target: 'who_am_i',
+        'From Game': 'passport_fc',
+        'To Game': 'who_am_i',
+        'Target Status': 'unplayed',
+        'Sort Rank': 0,
+      },
+    },
+    {
+      name: 'lobby_game_click',
+      payload: {
+        eventName: 'lobby_game_click',
+        gameId: 'lobby',
+        target: 'played_with',
+        from_game: 'lobby',
+        to_game: 'played_with',
+        daily_completed: 3,
+        card_status: 'in_progress',
+      },
+      expected: {
+        'Game ID': 'lobby',
+        Target: 'played_with',
+        'From Game': 'lobby',
+        'To Game': 'played_with',
+        'Daily Completed': 3,
+        'Card Status': 'in_progress',
+      },
+    },
+  ];
+
+  for (const tc of eventCases) {
+    const built = gasContext.sanitizeRow(gasContext.buildEventsRow(headers, tc.payload, ts));
+    for (const [colName, expectedVal] of Object.entries(tc.expected)) {
+      assert.strictEqual(
+        built[headers.indexOf(colName)],
+        expectedVal,
+        `${tc.name} must write ${JSON.stringify(expectedVal)} to "${colName}"`
+      );
+    }
+  }
+
+  // Formula injection protection on new string columns preserves numbers/booleans
+  const formulaRow = gasContext.sanitizeRow(
+    gasContext.buildEventsRow(
+      headers,
+      {
+        eventName: 'cookie_consent_decision',
+        consent_status: '=HYPERLINK("http://evil")',
+        streak: 0,
+        is_returning_player: false,
+      },
+      ts
+    )
   );
+  assert.strictEqual(
+    formulaRow[headers.indexOf('Consent Status')],
+    '\'=HYPERLINK("http://evil")',
+    'sanitizeRow must neutralize formula strings in new columns'
+  );
+  assert.strictEqual(formulaRow[headers.indexOf('Streak')], 0);
+  assert.strictEqual(formulaRow[headers.indexOf('Is Returning Player')], false);
+
+  // 4d. Legacy 21-column sheet with warm sheet_headers_v1_events cache -> bypasses v1 cache and appends 10 columns in place
+  cacheStore.clear();
+  cacheStore.set('sheet_headers_v1_events', JSON.stringify(expectedLegacy21Headers));
+  {
+    const sheetHeaders = expectedLegacy21Headers.slice();
+    const addedCols = [];
+    const mock21ColSheet = {
+      getLastColumn: () => sheetHeaders.length + addedCols.length,
+      getRange: (_r, _c, _nr, nc) => {
+        if (nc) {
+          return { getValues: () => [sheetHeaders.slice()] };
+        }
+        return {
+          setValue: function (val) {
+            addedCols.push(val);
+            return this;
+          },
+          setFontWeight: function () {
+            return this;
+          },
+          setBackground: function () {
+            return this;
+          },
+          setFontColor: function () {
+            return this;
+          },
+        };
+      },
+    };
+    const migrated = gasContext.ensureEventsHeaders(mock21ColSheet);
+    assert.deepStrictEqual(
+      Array.from(migrated.slice(0, 21)),
+      expectedLegacy21Headers,
+      'Legacy columns 1..21 must remain completely untouched'
+    );
+    assert.deepStrictEqual(
+      addedCols,
+      expectedNew12Headers,
+      'Legacy 21-column sheet must append exactly the 12 new columns in positions 22..33'
+    );
+    assert.deepStrictEqual(Array.from(migrated), expectedAll33Headers);
+    assert.deepStrictEqual(
+      JSON.parse(cacheStore.get('sheet_headers_v2_events')),
+      expectedAll33Headers,
+      'Migrated 33 headers must be cached under sheet_headers_v2_events'
+    );
+  }
+
+  // 4e. Stale 21-column entry under sheet_headers_v2_events -> rejected by expectedCols check and migrated
+  cacheStore.clear();
+  cacheStore.set('sheet_headers_v2_events', JSON.stringify(expectedLegacy21Headers));
+  {
+    const sheetHeaders = expectedLegacy21Headers.slice();
+    const addedCols = [];
+    const mockStaleV2Sheet = {
+      getLastColumn: () => sheetHeaders.length + addedCols.length,
+      getRange: (_r, _c, _nr, nc) => {
+        if (nc) {
+          return { getValues: () => [sheetHeaders.slice()] };
+        }
+        return {
+          setValue: function (val) {
+            addedCols.push(val);
+            return this;
+          },
+          setFontWeight: function () {
+            return this;
+          },
+          setBackground: function () {
+            return this;
+          },
+          setFontColor: function () {
+            return this;
+          },
+        };
+      },
+    };
+    const migrated = gasContext.ensureEventsHeaders(mockStaleV2Sheet);
+    assert.deepStrictEqual(
+      addedCols,
+      expectedNew12Headers,
+      'Stale v2 cache missing expected columns must not short-circuit migration'
+    );
+    assert.deepStrictEqual(Array.from(migrated), expectedAll33Headers);
+  }
+
+  // 4f. Disjoint header predicate guard: sheet with Target Status but without Target still appends Target
+  cacheStore.clear();
+  {
+    const partialCols = [
+      'Timestamp',
+      'Event Name',
+      'Game ID',
+      'Puzzle Number',
+      'Score',
+      'Max Score',
+      'Lives Left',
+      'Won',
+      'Target Status',
+    ];
+    const addedCols = [];
+    const mockPartialSheet = {
+      getLastColumn: () => partialCols.length + addedCols.length,
+      getRange: (_r, _c, _nr, nc) => {
+        if (nc) {
+          return { getValues: () => [partialCols.slice()] };
+        }
+        return {
+          setValue: function (val) {
+            addedCols.push(val);
+            return this;
+          },
+          setFontWeight: function () {
+            return this;
+          },
+          setBackground: function () {
+            return this;
+          },
+          setFontColor: function () {
+            return this;
+          },
+        };
+      },
+    };
+    const migratedHeaders = gasContext.ensureEventsHeaders(mockPartialSheet);
+    assert.ok(migratedHeaders.includes('Outcome'), 'Legacy sheet migration must add Outcome');
+    assert.ok(migratedHeaders.includes('Locale'), 'Legacy sheet migration must add Locale');
+    assert.ok(
+      migratedHeaders.includes('Is Back In Time'),
+      'Legacy sheet migration must add Is Back In Time'
+    );
+    assert.ok(
+      addedCols.includes('Target'),
+      'Target Status must not prevent Target from being appended'
+    );
+    assert.ok(
+      !addedCols.includes('Target Status'),
+      'Existing Target Status must not be duplicated'
+    );
+  }
 
   console.log(
-    '  ✓ Test 4 Passed: google-apps-script.js buildEventsRow and ensureEventsHeaders map all schema fields accurately'
+    '  ✓ Test 4 Passed: google-apps-script.js buildEventsRow and ensureEventsHeaders map all 33 schema fields, migrate legacy sheets, and guard against collisions'
   );
 }
 

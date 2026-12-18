@@ -1502,5 +1502,821 @@
     "flag": "🇪🇸",
     "lat": 40.4168,
     "lon": -3.7038
+  },
+  "1.FC Köln": {
+    "city": "Cologne",
+    "country": "Germany",
+    "code": "GER",
+    "flag": "🇩🇪",
+    "lat": 50.9335,
+    "lon": 6.875
+  },
+  "AIK": {
+    "city": "Solna",
+    "country": "Sweden",
+    "code": "SWE",
+    "flag": "🇸🇪",
+    "lat": 59.3727,
+    "lon": 18.0002
+  },
+  "APO Levadiakos": {
+    "city": "Livadeia",
+    "country": "Greece",
+    "code": "GRE",
+    "flag": "🇬🇷",
+    "lat": 38.4369,
+    "lon": 22.8756
+  },
+  "Admira Wacker": {
+    "city": "Maria Enzersdorf",
+    "country": "Austria",
+    "code": "AUT",
+    "flag": "🇦🇹",
+    "lat": 48.0969,
+    "lon": 16.3106
+  },
+  "Akhisar Belediye": {
+    "city": "Akhisar",
+    "country": "Turkey",
+    "code": "TUR",
+    "flag": "🇹🇷",
+    "lat": 38.9185,
+    "lon": 27.84
+  },
+  "Al-Jazira": {
+    "city": "Abu Dhabi",
+    "country": "United Arab Emirates",
+    "code": "UAE",
+    "flag": "🇦🇪",
+    "lat": 24.4539,
+    "lon": 54.3917
+  },
+  "Al-Sadd": {
+    "city": "Doha",
+    "country": "Qatar",
+    "code": "QAT",
+    "flag": "🇶🇦",
+    "lat": 25.2683,
+    "lon": 51.4847
+  },
+  "Al-Shabab": {
+    "city": "Riyadh",
+    "country": "Saudi Arabia",
+    "code": "KSA",
+    "flag": "🇸🇦",
+    "lat": 24.7564,
+    "lon": 46.6383
+  },
+  "Alavés": {
+    "city": "Vitoria-Gasteiz",
+    "country": "Spain",
+    "code": "ESP",
+    "flag": "🇪🇸",
+    "lat": 42.8371,
+    "lon": -2.688
+  },
+  "Amèrica": {
+    "city": "Mexico City",
+    "country": "Mexico",
+    "code": "MEX",
+    "flag": "🇲🇽",
+    "lat": 19.3029,
+    "lon": -99.1505
+  },
+  "Anzhi": {
+    "city": "Makhachkala",
+    "country": "Russia",
+    "code": "RUS",
+    "flag": "🇷🇺",
+    "lat": 42.9056,
+    "lon": 47.6194
+  },
+  "Anápolis": {
+    "city": "Anápolis",
+    "country": "Brazil",
+    "code": "BRA",
+    "flag": "🇧🇷",
+    "lat": -16.3281,
+    "lon": -48.953
+  },
+  "Argentinos Jrs.": {
+    "city": "Buenos Aires",
+    "country": "Argentina",
+    "code": "ARG",
+    "flag": "🇦🇷",
+    "lat": -34.6061,
+    "lon": -58.4725
+  },
+  "Augsburg": {
+    "city": "Augsburg",
+    "country": "Germany",
+    "code": "GER",
+    "flag": "🇩🇪",
+    "lat": 48.3231,
+    "lon": 10.8858
+  },
+  "Beveren": {
+    "city": "Beveren",
+    "country": "Belgium",
+    "code": "BEL",
+    "flag": "🇧🇪",
+    "lat": 51.2097,
+    "lon": 4.2533
+  },
+  "Beşiktaş": {
+    "city": "Istanbul",
+    "country": "Turkey",
+    "code": "TUR",
+    "flag": "🇹🇷",
+    "lat": 41.0394,
+    "lon": 28.9942
+  },
+  "Blackburn": {
+    "city": "Blackburn",
+    "country": "England",
+    "code": "ENG",
+    "flag": "🏴󠁧󠁢󠁥󠁮󠁧󠁿",
+    "lat": 53.7286,
+    "lon": -2.4892
+  },
+  "Boavista": {
+    "city": "Porto",
+    "country": "Portugal",
+    "code": "POR",
+    "flag": "🇵🇹",
+    "lat": 41.1619,
+    "lon": -8.6425
+  },
+  "Botafogo": {
+    "city": "Rio de Janeiro",
+    "country": "Brazil",
+    "code": "BRA",
+    "flag": "🇧🇷",
+    "lat": -22.8932,
+    "lon": -43.2923
+  },
+  "Brescia": {
+    "city": "Brescia",
+    "country": "Italy",
+    "code": "ITA",
+    "flag": "🇮🇹",
+    "lat": 45.5706,
+    "lon": 10.2375
+  },
+  "Brighton": {
+    "city": "Brighton",
+    "country": "England",
+    "code": "ENG",
+    "flag": "🏴󠁧󠁢󠁥󠁮󠁧󠁿",
+    "lat": 50.8616,
+    "lon": -0.0837
+  },
+  "C. Rizespor": {
+    "city": "Rize",
+    "country": "Turkey",
+    "code": "TUR",
+    "flag": "🇹🇷",
+    "lat": 41.035,
+    "lon": 40.5733
+  },
+  "CD Cruz Azul": {
+    "city": "Mexico City",
+    "country": "Mexico",
+    "code": "MEX",
+    "flag": "🇲🇽",
+    "lat": 19.3029,
+    "lon": -99.1505
+  },
+  "Cannes": {
+    "city": "Cannes",
+    "country": "France",
+    "code": "FRA",
+    "flag": "🇫🇷",
+    "lat": 43.5553,
+    "lon": 6.9708
+  },
+  "Cittadella": {
+    "city": "Cittadella",
+    "country": "Italy",
+    "code": "ITA",
+    "flag": "🇮🇹",
+    "lat": 45.6472,
+    "lon": 11.7872
+  },
+  "Cobreloa": {
+    "city": "Calama",
+    "country": "Chile",
+    "code": "CHI",
+    "flag": "🇨🇱",
+    "lat": -22.4608,
+    "lon": -68.9219
+  },
+  "Coritiba": {
+    "city": "Curitiba",
+    "country": "Brazil",
+    "code": "BRA",
+    "flag": "🇧🇷",
+    "lat": -25.4211,
+    "lon": -49.2594
+  },
+  "Cruzeiro": {
+    "city": "Belo Horizonte",
+    "country": "Brazil",
+    "code": "BRA",
+    "flag": "🇧🇷",
+    "lat": -19.8659,
+    "lon": -43.9711
+  },
+  "Danubio": {
+    "city": "Montevideo",
+    "country": "Uruguay",
+    "code": "URU",
+    "flag": "🇺🇾",
+    "lat": -34.8414,
+    "lon": -56.1333
+  },
+  "Defensor": {
+    "city": "Montevideo",
+    "country": "Uruguay",
+    "code": "URU",
+    "flag": "🇺🇾",
+    "lat": -34.9144,
+    "lon": -56.1667
+  },
+  "Den Bosch": {
+    "city": "'s-Hertogenbosch",
+    "country": "Netherlands",
+    "code": "NED",
+    "flag": "🇳🇱",
+    "lat": 51.6939,
+    "lon": 5.3183
+  },
+  "Dinamo Batumi": {
+    "city": "Batumi",
+    "country": "Georgia",
+    "code": "GEO",
+    "flag": "🇬🇪",
+    "lat": 41.6353,
+    "lon": 41.6194
+  },
+  "Dnipro": {
+    "city": "Dnipro",
+    "country": "Ukraine",
+    "code": "UKR",
+    "flag": "🇺🇦",
+    "lat": 48.4603,
+    "lon": 35.0322
+  },
+  "Dynamo Moscow": {
+    "city": "Moscow",
+    "country": "Russia",
+    "code": "RUS",
+    "flag": "🇷🇺",
+    "lat": 55.7915,
+    "lon": 37.5597
+  },
+  "EC Vitória": {
+    "city": "Salvador",
+    "country": "Brazil",
+    "code": "BRA",
+    "flag": "🇧🇷",
+    "lat": -12.9194,
+    "lon": -38.4272
+  },
+  "Estudiantes LP": {
+    "city": "La Plata",
+    "country": "Argentina",
+    "code": "ARG",
+    "flag": "🇦🇷",
+    "lat": -34.9119,
+    "lon": -57.9389
+  },
+  "FC Copenhagen": {
+    "city": "Copenhagen",
+    "country": "Denmark",
+    "code": "DEN",
+    "flag": "🇩🇰",
+    "lat": 55.7028,
+    "lon": 12.5722
+  },
+  "FC Empoli": {
+    "city": "Empoli",
+    "country": "Italy",
+    "code": "ITA",
+    "flag": "🇮🇹",
+    "lat": 43.7264,
+    "lon": 10.955
+  },
+  "FC Metz": {
+    "city": "Metz",
+    "country": "France",
+    "code": "FRA",
+    "flag": "🇫🇷",
+    "lat": 49.1097,
+    "lon": 6.1594
+  },
+  "Fenerbahçe": {
+    "city": "Istanbul",
+    "country": "Turkey",
+    "code": "TUR",
+    "flag": "🇹🇷",
+    "lat": 40.9876,
+    "lon": 29.0369
+  },
+  "Freiburg": {
+    "city": "Freiburg",
+    "country": "Germany",
+    "code": "GER",
+    "flag": "🇩🇪",
+    "lat": 48.0211,
+    "lon": 7.8297
+  },
+  "GZ Evergrande": {
+    "city": "Guangzhou",
+    "country": "China",
+    "code": "CHN",
+    "flag": "🇨🇳",
+    "lat": 23.1408,
+    "lon": 113.3247
+  },
+  "GZ R&F": {
+    "city": "Guangzhou",
+    "country": "China",
+    "code": "CHN",
+    "flag": "🇨🇳",
+    "lat": 23.1375,
+    "lon": 113.2606
+  },
+  "Greuther Fürth": {
+    "city": "Fürth",
+    "country": "Germany",
+    "code": "GER",
+    "flag": "🇩🇪",
+    "lat": 49.4869,
+    "lon": 10.9992
+  },
+  "Guarani": {
+    "city": "Campinas",
+    "country": "Brazil",
+    "code": "BRA",
+    "flag": "🇧🇷",
+    "lat": -22.9094,
+    "lon": -47.0439
+  },
+  "Guingamp": {
+    "city": "Guingamp",
+    "country": "France",
+    "code": "FRA",
+    "flag": "🇫🇷",
+    "lat": 48.5664,
+    "lon": -3.1644
+  },
+  "Górnik Zabrze": {
+    "city": "Zabrze",
+    "country": "Poland",
+    "code": "POL",
+    "flag": "🇵🇱",
+    "lat": 50.2964,
+    "lon": 18.7686
+  },
+  "Hajduk Split": {
+    "city": "Split",
+    "country": "Croatia",
+    "code": "CRO",
+    "flag": "🇭🇷",
+    "lat": 43.5194,
+    "lon": 16.4317
+  },
+  "Hamburger": {
+    "city": "Hamburg",
+    "country": "Germany",
+    "code": "GER",
+    "flag": "🇩🇪",
+    "lat": 53.5872,
+    "lon": 9.8986
+  },
+  "Indep. Santa Fe": {
+    "city": "Bogotá",
+    "country": "Colombia",
+    "code": "COL",
+    "flag": "🇨🇴",
+    "lat": 4.6459,
+    "lon": -74.0775
+  },
+  "Instituto ACC": {
+    "city": "Córdoba",
+    "country": "Argentina",
+    "code": "ARG",
+    "flag": "🇦🇷",
+    "lat": -31.3842,
+    "lon": -64.1803
+  },
+  "KV Oostende": {
+    "city": "Ostend",
+    "country": "Belgium",
+    "code": "BEL",
+    "flag": "🇧🇪",
+    "lat": 51.2175,
+    "lon": 2.8856
+  },
+  "Kaiserslautern": {
+    "city": "Kaiserslautern",
+    "country": "Germany",
+    "code": "GER",
+    "flag": "🇩🇪",
+    "lat": 49.4347,
+    "lon": 7.7767
+  },
+  "Lech Poznan": {
+    "city": "Poznań",
+    "country": "Poland",
+    "code": "POL",
+    "flag": "🇵🇱",
+    "lat": 52.3978,
+    "lon": 16.8581
+  },
+  "Leipzig": {
+    "city": "Leipzig",
+    "country": "Germany",
+    "code": "GER",
+    "flag": "🇩🇪",
+    "lat": 51.3458,
+    "lon": 12.3483
+  },
+  "Levante": {
+    "city": "Valencia",
+    "country": "Spain",
+    "code": "ESP",
+    "flag": "🇪🇸",
+    "lat": 39.4947,
+    "lon": -0.3642
+  },
+  "Ludogorets": {
+    "city": "Razgrad",
+    "country": "Bulgaria",
+    "code": "BUL",
+    "flag": "🇧🇬",
+    "lat": 43.5336,
+    "lon": 26.5269
+  },
+  "Marítimo": {
+    "city": "Funchal",
+    "country": "Portugal",
+    "code": "POR",
+    "flag": "🇵🇹",
+    "lat": 32.6464,
+    "lon": -16.9286
+  },
+  "Metalurg D": {
+    "city": "Donetsk",
+    "country": "Ukraine",
+    "code": "UKR",
+    "flag": "🇺🇦",
+    "lat": 47.9917,
+    "lon": 37.8139
+  },
+  "Middlesbrough": {
+    "city": "Middlesbrough",
+    "country": "England",
+    "code": "ENG",
+    "flag": "🏴󠁧󠁢󠁥󠁮󠁧󠁿",
+    "lat": 54.5783,
+    "lon": -1.2169
+  },
+  "Montpellier HSC": {
+    "city": "Montpellier",
+    "country": "France",
+    "code": "FRA",
+    "flag": "🇫🇷",
+    "lat": 43.6222,
+    "lon": 3.8119
+  },
+  "Málaga": {
+    "city": "Málaga",
+    "country": "Spain",
+    "code": "ESP",
+    "flag": "🇪🇸",
+    "lat": 36.7336,
+    "lon": -4.4264
+  },
+  "Novara": {
+    "city": "Novara",
+    "country": "Italy",
+    "code": "ITA",
+    "flag": "🇮🇹",
+    "lat": 45.4369,
+    "lon": 8.6406
+  },
+  "Odense": {
+    "city": "Odense",
+    "country": "Denmark",
+    "code": "DEN",
+    "flag": "🇩🇰",
+    "lat": 55.3981,
+    "lon": 10.35
+  },
+  "Olimpia": {
+    "city": "Asunción",
+    "country": "Paraguay",
+    "code": "PAR",
+    "flag": "🇵🇾",
+    "lat": -25.2914,
+    "lon": -57.6086
+  },
+  "Osmanlispor": {
+    "city": "Ankara",
+    "country": "Turkey",
+    "code": "TUR",
+    "flag": "🇹🇷",
+    "lat": 39.9617,
+    "lon": 32.5844
+  },
+  "Pachuca": {
+    "city": "Pachuca",
+    "country": "Mexico",
+    "code": "MEX",
+    "flag": "🇲🇽",
+    "lat": 20.1053,
+    "lon": -98.7561
+  },
+  "Panathinaikos": {
+    "city": "Athens",
+    "country": "Greece",
+    "code": "GRE",
+    "flag": "🇬🇷",
+    "lat": 37.9872,
+    "lon": 23.7542
+  },
+  "Paços Ferreira": {
+    "city": "Paços de Ferreira",
+    "country": "Portugal",
+    "code": "POR",
+    "flag": "🇵🇹",
+    "lat": 41.2711,
+    "lon": -8.3853
+  },
+  "Philadelphia": {
+    "city": "Chester",
+    "country": "United States",
+    "code": "USA",
+    "flag": "🇺🇸",
+    "lat": 39.8328,
+    "lon": -75.3789
+  },
+  "RNK Split": {
+    "city": "Split",
+    "country": "Croatia",
+    "code": "CRO",
+    "flag": "🇭🇷",
+    "lat": 43.5208,
+    "lon": 16.445
+  },
+  "Recr. Huelva": {
+    "city": "Huelva",
+    "country": "Spain",
+    "code": "ESP",
+    "flag": "🇪🇸",
+    "lat": 37.2464,
+    "lon": -6.9547
+  },
+  "Red Star": {
+    "city": "Belgrade",
+    "country": "Serbia",
+    "code": "SRB",
+    "flag": "🇷🇸",
+    "lat": 44.7833,
+    "lon": 20.4647
+  },
+  "Rosario Central": {
+    "city": "Rosario",
+    "country": "Argentina",
+    "code": "ARG",
+    "flag": "🇦🇷",
+    "lat": -32.9142,
+    "lon": -60.6744
+  },
+  "Royal Antwerp": {
+    "city": "Antwerp",
+    "country": "Belgium",
+    "code": "BEL",
+    "flag": "🇧🇪",
+    "lat": 51.2325,
+    "lon": 4.4722
+  },
+  "Rubin Kazan": {
+    "city": "Kazan",
+    "country": "Russia",
+    "code": "RUS",
+    "flag": "🇷🇺",
+    "lat": 55.8211,
+    "lon": 49.1608
+  },
+  "SH SIPG": {
+    "city": "Shanghai",
+    "country": "China",
+    "code": "CHN",
+    "flag": "🇨🇳",
+    "lat": 31.2392,
+    "lon": 121.6131
+  },
+  "SH Shenhua": {
+    "city": "Shanghai",
+    "country": "China",
+    "code": "CHN",
+    "flag": "🇨🇳",
+    "lat": 31.1833,
+    "lon": 121.4422
+  },
+  "Salzburg": {
+    "city": "Salzburg",
+    "country": "Austria",
+    "code": "AUT",
+    "flag": "🇦🇹",
+    "lat": 47.8164,
+    "lon": 12.9983
+  },
+  "San Diego": {
+    "city": "San Diego",
+    "country": "United States",
+    "code": "USA",
+    "flag": "🇺🇸",
+    "lat": 32.7844,
+    "lon": -117.1228
+  },
+  "Sion": {
+    "city": "Sion",
+    "country": "Switzerland",
+    "code": "SUI",
+    "flag": "🇨🇭",
+    "lat": 46.2333,
+    "lon": 7.3764
+  },
+  "Sport Recife": {
+    "city": "Recife",
+    "country": "Brazil",
+    "code": "BRA",
+    "flag": "🇧🇷",
+    "lat": -8.0631,
+    "lon": -34.9031
+  },
+  "Sporting Gijón": {
+    "city": "Gijón",
+    "country": "Spain",
+    "code": "ESP",
+    "flag": "🇪🇸",
+    "lat": 43.5361,
+    "lon": -5.6372
+  },
+  "Sturm Graz": {
+    "city": "Graz",
+    "country": "Austria",
+    "code": "AUT",
+    "flag": "🇦🇹",
+    "lat": 47.0461,
+    "lon": 15.4544
+  },
+  "Taye": {
+    "city": "Abidjan",
+    "country": "Ivory Coast",
+    "code": "CIV",
+    "flag": "🇨🇮",
+    "lat": 5.36,
+    "lon": -4.0083
+  },
+  "Tenerife": {
+    "city": "Santa Cruz de Tenerife",
+    "country": "Spain",
+    "code": "ESP",
+    "flag": "🇪🇸",
+    "lat": 28.4631,
+    "lon": -16.2606
+  },
+  "Tianjin Tianhai": {
+    "city": "Tianjin",
+    "country": "China",
+    "code": "CHN",
+    "flag": "🇨🇳",
+    "lat": 39.0761,
+    "lon": 117.1753
+  },
+  "Tigre": {
+    "city": "Victoria",
+    "country": "Argentina",
+    "code": "ARG",
+    "flag": "🇦🇷",
+    "lat": -34.4494,
+    "lon": -58.5422
+  },
+  "Toluca": {
+    "city": "Toluca",
+    "country": "Mexico",
+    "code": "MEX",
+    "flag": "🇲🇽",
+    "lat": 19.2875,
+    "lon": -99.6669
+  },
+  "Trencin": {
+    "city": "Trenčín",
+    "country": "Slovakia",
+    "code": "SVK",
+    "flag": "🇸🇰",
+    "lat": 48.8994,
+    "lon": 18.0444
+  },
+  "Troyes": {
+    "city": "Troyes",
+    "country": "France",
+    "code": "FRA",
+    "flag": "🇫🇷",
+    "lat": 48.3075,
+    "lon": 4.0983
+  },
+  "U. Católica": {
+    "city": "Santiago",
+    "country": "Chile",
+    "code": "CHI",
+    "flag": "🇨🇱",
+    "lat": -33.3958,
+    "lon": -70.5008
+  },
+  "US Palermo": {
+    "city": "Palermo",
+    "country": "Italy",
+    "code": "ITA",
+    "flag": "🇮🇹",
+    "lat": 38.1528,
+    "lon": 13.3422
+  },
+  "Valmiera": {
+    "city": "Valmiera",
+    "country": "Latvia",
+    "code": "LVA",
+    "flag": "🇱🇻",
+    "lat": 57.5386,
+    "lon": 25.4242
+  },
+  "VfR Aalen": {
+    "city": "Aalen",
+    "country": "Germany",
+    "code": "GER",
+    "flag": "🇩🇪",
+    "lat": 48.8317,
+    "lon": 10.0725
+  },
+  "Vicenza": {
+    "city": "Vicenza",
+    "country": "Italy",
+    "code": "ITA",
+    "flag": "🇮🇹",
+    "lat": 45.5453,
+    "lon": 11.5567
+  },
+  "Volendam": {
+    "city": "Volendam",
+    "country": "Netherlands",
+    "code": "NED",
+    "flag": "🇳🇱",
+    "lat": 52.4978,
+    "lon": 5.0694
+  },
+  "Västerås": {
+    "city": "Västerås",
+    "country": "Sweden",
+    "code": "SWE",
+    "flag": "🇸🇪",
+    "lat": 59.6228,
+    "lon": 16.5444
+  },
+  "Willem": {
+    "city": "Tilburg",
+    "country": "Netherlands",
+    "code": "NED",
+    "flag": "🇳🇱",
+    "lat": 51.5425,
+    "lon": 5.0669
+  },
+  "Wolves": {
+    "city": "Wolverhampton",
+    "country": "England",
+    "code": "ENG",
+    "flag": "🏴󠁧󠁢󠁥󠁮󠁧󠁿",
+    "lat": 52.5902,
+    "lon": -2.1304
+  },
+  "Zenit S-Pb": {
+    "city": "Saint Petersburg",
+    "country": "Russia",
+    "code": "RUS",
+    "flag": "🇷🇺",
+    "lat": 59.9727,
+    "lon": 30.2214
+  },
+  "Zürich": {
+    "city": "Zurich",
+    "country": "Switzerland",
+    "code": "SUI",
+    "flag": "🇨🇭",
+    "lat": 47.3828,
+    "lon": 8.5039
   }
 }

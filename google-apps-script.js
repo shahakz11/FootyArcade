@@ -36,7 +36,7 @@ var SHEET_HEADERS_CACHE_TTL_SECONDS = 21600; // 6 hours (Apps Script CacheServic
 var OVERRIDES_CACHE_KEY_ALL = 'overrides_v1_all';
 var OVERRIDES_CACHE_KEY_GAME_PREFIX = 'overrides_v1_game_';
 var APPROVED_REVIEWS_CACHE_KEY = 'approved_reviews_v1';
-var SHEET_HEADERS_CACHE_KEY_EVENTS = 'sheet_headers_v1_events';
+var SHEET_HEADERS_CACHE_KEY_EVENTS = 'sheet_headers_v2_events';
 var SHEET_HEADERS_CACHE_KEY_FEEDBACK = 'sheet_headers_v1_feedback';
 var SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS = 'sheet_headers_v1_var_reviews';
 var SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES = 'sheet_headers_v1_puzzle_overrides';
@@ -303,6 +303,12 @@ function buildEventsRow(headers, payload, timestamp) {
       return payload.isBackInTime !== undefined ? payload.isBackInTime : '';
     if (h.indexOf('time') !== -1 || h.indexOf('date') !== -1) return timestamp;
     if (h.indexOf('event') !== -1) return payload.eventName || '';
+    if (h === 'from game' || h === 'from_game') {
+      return payload.from_game !== undefined && payload.from_game !== null ? payload.from_game : '';
+    }
+    if (h === 'to game' || h === 'to_game') {
+      return payload.to_game !== undefined && payload.to_game !== null ? payload.to_game : '';
+    }
     if (h.indexOf('game') !== -1) return payload.gameId || '';
     if (h.indexOf('puzzle id') !== -1 || h === 'puzzle_id' || h === 'puzzle id') {
       return payload.puzzleId !== undefined
@@ -354,7 +360,41 @@ function buildEventsRow(headers, payload, timestamp) {
         : payload.slot !== undefined
           ? payload.slot
           : '';
+    if (h === 'target status' || h === 'target_status') {
+      return payload.target_status !== undefined && payload.target_status !== null
+        ? payload.target_status
+        : '';
+    }
     if (h.indexOf('target') !== -1) return payload.target !== undefined ? payload.target : '';
+    if (h === 'consent status' || h === 'consent_status') {
+      return payload.consent_status !== undefined && payload.consent_status !== null
+        ? payload.consent_status
+        : '';
+    }
+    if (h === 'daily completed' || h === 'daily_completed') {
+      return payload.daily_completed !== undefined && payload.daily_completed !== null
+        ? payload.daily_completed
+        : '';
+    }
+    if (h === 'sort rank' || h === 'sort_rank') {
+      return payload.sort_rank !== undefined && payload.sort_rank !== null ? payload.sort_rank : '';
+    }
+    if (h === 'card status' || h === 'card_status') {
+      return payload.card_status !== undefined && payload.card_status !== null
+        ? payload.card_status
+        : '';
+    }
+    if (h === 'days ago' || h === 'days_ago') {
+      return payload.days_ago !== undefined && payload.days_ago !== null ? payload.days_ago : '';
+    }
+    if (h === 'streak') {
+      return payload.streak !== undefined && payload.streak !== null ? payload.streak : '';
+    }
+    if (h === 'is returning player' || h === 'is_returning_player') {
+      return payload.is_returning_player !== undefined && payload.is_returning_player !== null
+        ? payload.is_returning_player
+        : '';
+    }
     if (h.indexOf('detail') !== -1 || h.indexOf('extra') !== -1) return payload.extraDetails || '';
     if (h.indexOf('utm medium') !== -1 || h === 'utm_medium' || h === 'medium') {
       return payload.utmMedium || payload.utm_medium || '';
@@ -404,6 +444,16 @@ function ensureEventsHeaders(sheet) {
     'Visitor ID',
     'Session ID',
     'URL Source',
+    'Consent Status',
+    'From Game',
+    'To Game',
+    'Daily Completed',
+    'Target Status',
+    'Sort Rank',
+    'Card Status',
+    'Days Ago',
+    'Streak',
+    'Is Returning Player',
     'UTM Medium',
     'UTM Campaign',
   ];
@@ -422,16 +472,6 @@ function ensureEventsHeaders(sheet) {
     );
     return defaultEventsHeaders;
   }
-
-  var cachedHeaders = safeCacheGetJson_(SHEET_HEADERS_CACHE_KEY_EVENTS);
-  if (Array.isArray(cachedHeaders) && cachedHeaders.length === lastCol) {
-    return cachedHeaders.slice();
-  }
-
-  var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
-  var norm = headers.map(function (h) {
-    return (h || '').toString().trim().toLowerCase();
-  });
 
   var expectedCols = [
     {
@@ -499,7 +539,7 @@ function ensureEventsHeaders(sheet) {
       name: 'Target',
       check: function (n) {
         return n.some(function (h) {
-          return h.indexOf('target') !== -1;
+          return h.indexOf('target') !== -1 && h !== 'target status' && h !== 'target_status';
         });
       },
     },
@@ -532,6 +572,86 @@ function ensureEventsHeaders(sheet) {
       },
     },
     {
+      name: 'Consent Status',
+      check: function (n) {
+        return n.some(function (h) {
+          return h === 'consent status' || h === 'consent_status';
+        });
+      },
+    },
+    {
+      name: 'From Game',
+      check: function (n) {
+        return n.some(function (h) {
+          return h === 'from game' || h === 'from_game';
+        });
+      },
+    },
+    {
+      name: 'To Game',
+      check: function (n) {
+        return n.some(function (h) {
+          return h === 'to game' || h === 'to_game';
+        });
+      },
+    },
+    {
+      name: 'Daily Completed',
+      check: function (n) {
+        return n.some(function (h) {
+          return h === 'daily completed' || h === 'daily_completed';
+        });
+      },
+    },
+    {
+      name: 'Target Status',
+      check: function (n) {
+        return n.some(function (h) {
+          return h === 'target status' || h === 'target_status';
+        });
+      },
+    },
+    {
+      name: 'Sort Rank',
+      check: function (n) {
+        return n.some(function (h) {
+          return h === 'sort rank' || h === 'sort_rank';
+        });
+      },
+    },
+    {
+      name: 'Card Status',
+      check: function (n) {
+        return n.some(function (h) {
+          return h === 'card status' || h === 'card_status';
+        });
+      },
+    },
+    {
+      name: 'Days Ago',
+      check: function (n) {
+        return n.some(function (h) {
+          return h === 'days ago' || h === 'days_ago';
+        });
+      },
+    },
+    {
+      name: 'Streak',
+      check: function (n) {
+        return n.some(function (h) {
+          return h === 'streak';
+        });
+      },
+    },
+    {
+      name: 'Is Returning Player',
+      check: function (n) {
+        return n.some(function (h) {
+          return h === 'is returning player' || h === 'is_returning_player';
+        });
+      },
+    },
+    {
       name: 'UTM Medium',
       check: function (n) {
         return n.some(function (h) {
@@ -548,6 +668,24 @@ function ensureEventsHeaders(sheet) {
       },
     },
   ];
+
+  var cachedHeaders = safeCacheGetJson_(SHEET_HEADERS_CACHE_KEY_EVENTS);
+  if (Array.isArray(cachedHeaders) && cachedHeaders.length === lastCol) {
+    var cachedNorm = cachedHeaders.map(function (h) {
+      return (h || '').toString().trim().toLowerCase();
+    });
+    var cacheSatisfiesExpected = expectedCols.every(function (col) {
+      return col.check(cachedNorm);
+    });
+    if (cacheSatisfiesExpected) {
+      return cachedHeaders.slice();
+    }
+  }
+
+  var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+  var norm = headers.map(function (h) {
+    return (h || '').toString().trim().toLowerCase();
+  });
 
   for (var i = 0; i < expectedCols.length; i++) {
     if (!expectedCols[i].check(norm)) {

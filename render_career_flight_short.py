@@ -25,7 +25,7 @@ import subprocess
 import numpy as np
 import cv2
 import pandas as pd
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BASE_DIR)
@@ -41,6 +41,12 @@ from scripts.geo_manager import (
 )
 from scripts.badge_manager import get_club_badge
 from scripts.player_image_manager import resolve_player_image_path
+from scripts.render_helpers import (
+    FFMPEG_EXE,
+    build_rawvideo_pipe_cmd,
+    get_font,
+    get_n_minus_2_date,
+)
 from audio_sfx import (
     SAMPLE_RATE,
     generate_whoosh_sound,
@@ -49,13 +55,6 @@ from audio_sfx import (
     generate_sub_drop_sound,
     generate_background_rhythm_bed,
 )
-
-try:
-    import imageio_ffmpeg
-
-    FFMPEG_EXE = imageio_ffmpeg.get_ffmpeg_exe()
-except Exception:
-    FFMPEG_EXE = "ffmpeg"
 
 WIDTH = 1080
 HEIGHT = 1920
@@ -75,28 +74,6 @@ DESTINATION_CSV = os.path.join(BASE_DIR, "daily_destination_games.csv")
 # ─────────────────────────────────────────────────────────────
 # Procedural Flag & Graphic Helpers
 # ─────────────────────────────────────────────────────────────
-def get_font(size, bold=True):
-    """Loads system fonts with graceful fallback."""
-    font_paths = [
-        os.path.join(BASE_DIR, "assets", "fonts", "Arial-Bold.ttf" if bold else "Arial.ttf"),
-        "/System/Library/Fonts/Supplemental/Arial Bold.ttf"
-        if bold
-        else "/System/Library/Fonts/Supplemental/Arial.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-        if bold
-        else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-        "/System/Library/Fonts/Helvetica.ttc",
-        "/System/Library/Fonts/SFNS.ttf",
-    ]
-    for p in font_paths:
-        if os.path.exists(p):
-            try:
-                return ImageFont.truetype(p, size)
-            except Exception:
-                continue
-    return ImageFont.load_default()
-
-
 def draw_flag_badge(country_name, size=(44, 30)):
     """Draws a clean, vector-procedural flag badge with rounded border."""
     w, h = size
@@ -276,12 +253,6 @@ class GlobeRenderer:
 # ─────────────────────────────────────────────────────────────
 # Dataset Loader & Chronological Reversal
 # ─────────────────────────────────────────────────────────────
-def get_n_minus_2_date(reference_date=None):
-    """Returns the date for n-2 (two days ago)."""
-    ref = reference_date if reference_date else datetime.date.today()
-    return ref - datetime.timedelta(days=2)
-
-
 def load_destination_puzzle(target_date=None, puzzle_num_override=None):
     """
     Loads player and transfers for transfer_destination game.
@@ -1231,38 +1202,15 @@ def render_career_flight_video(
 
         # 2. Pipe Video Frames Directly to FFmpeg
         print(f"🎬 Encoding video frames with FFmpeg to {output_path}...")
-        ffmpeg_cmd = [
-            FFMPEG_EXE,
-            "-y",
-            "-f",
-            "rawvideo",
-            "-vcodec",
-            "rawvideo",
-            "-s",
-            f"{WIDTH}x{HEIGHT}",
-            "-pix_fmt",
-            "rgb24",
-            "-r",
-            str(FPS),
-            "-i",
-            "-",
-            "-i",
-            audio_wav,
-            "-c:v",
-            "libx264",
-            "-preset",
-            "fast",
-            "-crf",
-            "18",
-            "-pix_fmt",
-            "yuv420p",
-            "-c:a",
-            "aac",
-            "-b:a",
-            "192k",
-            "-shortest",
+        ffmpeg_cmd = build_rawvideo_pipe_cmd(
             output_path,
-        ]
+            width=WIDTH,
+            height=HEIGHT,
+            fps=FPS,
+            audio_input=audio_wav,
+            faststart=False,
+            ffmpeg_exe=FFMPEG_EXE,
+        )
 
         proc = subprocess.Popen(
             ffmpeg_cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE

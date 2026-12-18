@@ -276,6 +276,16 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             "Visitor ID",
             "Session ID",
             "URL Source",
+            "Consent Status",
+            "From Game",
+            "To Game",
+            "Daily Completed",
+            "Target Status",
+            "Sort Rank",
+            "Card Status",
+            "Days Ago",
+            "Streak",
+            "Is Returning Player",
             "UTM Medium",
             "UTM Campaign",
         ]
@@ -291,6 +301,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                 f"Missing header '{header}' in {gas_rel}",
             )
 
+        self.assertIn("sheet_headers_v2_events", gas_content)
         self.assertIn("ensureEventsHeaders", gas_content)
         self.assertIn("buildEventsRow", gas_content)
         self.assertTrue("payload.puzzleId" in gas_content or "payload.puzzleNum" in gas_content)
@@ -301,6 +312,19 @@ class TestAnalyticsEventTracking(unittest.TestCase):
         self.assertIn("payload.guess", gas_content)
         self.assertTrue("payload.step" in gas_content or "payload.slot" in gas_content)
         self.assertIn("payload.target", gas_content)
+        for payload_key in (
+            "payload.consent_status",
+            "payload.from_game",
+            "payload.to_game",
+            "payload.daily_completed",
+            "payload.target_status",
+            "payload.sort_rank",
+            "payload.card_status",
+            "payload.days_ago",
+            "payload.streak",
+            "payload.is_returning_player",
+        ):
+            self.assertIn(payload_key, gas_content, f"Missing {payload_key} in {gas_rel}")
 
     def test_footy_ui_tracking_exports_and_helpers(self):
         """Verify games/footy-ui.js exports semantic event helper functions and handles event payloads."""
