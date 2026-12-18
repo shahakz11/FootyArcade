@@ -120,9 +120,35 @@ class TestThisAndThatFrontend(unittest.TestCase):
         )
 
     def test_reopen_modal_preserves_outcome(self):
-        """Verify reopen modal button calculates isPartial and outcome properly."""
+        """Verify reopen modal button preserves gameSurrendered, excludes surrendered boards from partial, and passes isRestore=true."""
+        self.assertIn("let gameSurrendered = false;", self.template_html)
+        self.assertIn("gameSurrendered = Boolean(isSurrender);", self.template_html)
         self.assertIn("const isFullWin = score >= totalAnswers;", self.template_html)
-        self.assertIn("showResultModal(isFullWin, outcome, isPartial, false);", self.template_html)
+        self.assertIn(
+            "const isPartial = !isFullWin && !gameSurrendered && (score >= Math.ceil(totalAnswers / 2));",
+            self.template_html,
+        )
+        self.assertIn(
+            "showResultModal(isFullWin, outcome, isPartial, gameSurrendered, null, true);",
+            self.template_html,
+        )
+        self.assertIn(
+            "function showResultModal(won, outcome, isPartial, isSurrender, stats, isRestore = false)",
+            self.template_html,
+        )
+        self.assertIn("isRestore: Boolean(isRestore),", self.template_html)
+
+    def test_check_already_played_preserves_surrendered_loss(self):
+        """Verify checkAlreadyPlayed restores surrender state and does not promote surrendered 50%+ boards to partial."""
+        self.assertIn(
+            "saved ? saved.isSurrender : (!isFullWin && result.outcome === 'loss' && score >= Math.ceil(totalAnswers / 2))",
+            self.template_html,
+        )
+        self.assertIn(
+            "const isPartial = !isFullWin && !gameSurrendered && (result.outcome === 'partial' || (!result.outcome && score >= Math.ceil(totalAnswers / 2)));",
+            self.template_html,
+        )
+        self.assertIn("} else if (gameSurrendered) {", self.template_html)
 
     def test_submit_guess_catalog_validation_dedupe_and_aliases(self):
         """Verify submitGuess validates catalog membership, deduplicates wrong guesses, matches aliases, and clears dropdown selection."""

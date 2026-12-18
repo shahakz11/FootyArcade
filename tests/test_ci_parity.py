@@ -66,9 +66,19 @@ class TestCiParity(unittest.TestCase):
                 f".github/workflows/deploy.yml must invoke {expected_invocation!r}",
             )
 
-        # Confirm the non-blocking advisory --all-days step remains preserved.
-        self.assertIn("continue-on-error: true", workflow_text)
-        self.assertIn("scripts/verify_daily_puzzles.py --all-days", workflow_text)
+        # Confirm full-cycle verification and strict league-data checks are blocking in verify_ci.py
+        verify_daily_args = STAGES["verify_daily_puzzles"][0].args
+        self.assertIn("--all-days", verify_daily_args)
+        self.assertIn("--strict-league-data", verify_daily_args)
+        self.assertNotIn("--offsets", verify_daily_args)
+
+        # Confirm the verify_daily_puzzles job in deploy.yml has no continue-on-error: true
+        # and no redundant advisory --all-days step.
+        job_start = workflow_text.index("  verify_daily_puzzles:")
+        job_end = workflow_text.index("  verify_puzzle_integrity:", job_start)
+        verify_daily_job_block = workflow_text[job_start:job_end]
+        self.assertNotIn("continue-on-error: true", verify_daily_job_block)
+        self.assertNotIn("scripts/verify_daily_puzzles.py --all-days", verify_daily_job_block)
 
     def test_agents_md_documents_verify_ci_and_every_stage(self):
         agents_text = AGENTS_MD_PATH.read_text(encoding="utf-8")

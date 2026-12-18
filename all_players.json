@@ -60254,13 +60254,6 @@
     "MarketValue": 3500000
   },
   {
-    "player_id": "custom:player:matteo-ricci-italy-goalkeeper",
-    "Name": "Matteo Ricci",
-    "Nationality": "Italy",
-    "Position": "Goalkeeper",
-    "MarketValue": 3500000
-  },
-  {
     "player_id": 488052,
     "Name": "Matthias Braunöder",
     "Nationality": "Austria",
@@ -71119,13 +71112,6 @@
     "Name": "Mamadou Mbacke",
     "Nationality": "Senegal",
     "Position": "Defender",
-    "MarketValue": 2800000
-  },
-  {
-    "player_id": "custom:player:mamadou-samassa-mali-attack",
-    "Name": "Mamadou Samassa",
-    "Nationality": "Mali",
-    "Position": "Attack",
     "MarketValue": 2800000
   },
   {
@@ -100403,13 +100389,6 @@
     "MarketValue": 1500000
   },
   {
-    "player_id": "custom:player:fernando-henrique-brazil-goalkeeper",
-    "Name": "Fernando Henrique",
-    "Nationality": "Brazil",
-    "Position": "Goalkeeper",
-    "MarketValue": 1500000
-  },
-  {
     "player_id": 29073,
     "Name": "Fernando Usero",
     "Nationality": "Spain",
@@ -115670,13 +115649,6 @@
     "Name": "Manuel García",
     "Nationality": "Argentina",
     "Position": "Midfield",
-    "MarketValue": 1200000
-  },
-  {
-    "player_id": "custom:player:manuel-garcia-argentina-goalkeeper",
-    "Name": "Manuel García",
-    "Nationality": "Argentina",
-    "Position": "Goalkeeper",
     "MarketValue": 1200000
   },
   {
@@ -171781,13 +171753,6 @@
     "MarketValue": 500000
   },
   {
-    "player_id": "custom:player:aleksandr-dovbnya-russia-defender",
-    "Name": "Aleksandr Dovbnya",
-    "Nationality": "Russia",
-    "Position": "Defender",
-    "MarketValue": 500000
-  },
-  {
     "player_id": 1108459,
     "Name": "Aleksandr Guboglo",
     "Nationality": "Canada",
@@ -171804,13 +171769,6 @@
   {
     "player_id": 476274,
     "Name": "Aleksandr Melikhov",
-    "Nationality": "Russia",
-    "Position": "Goalkeeper",
-    "MarketValue": 500000
-  },
-  {
-    "player_id": "custom:player:aleksandr-rudenko-russia-goalkeeper",
-    "Name": "Aleksandr Rudenko",
     "Nationality": "Russia",
     "Position": "Goalkeeper",
     "MarketValue": 500000
@@ -208602,13 +208560,6 @@
     "Name": "Thomas Mikkelsen",
     "Nationality": "Denmark",
     "Position": "Attack",
-    "MarketValue": 350000
-  },
-  {
-    "player_id": "custom:player:thomas-sorensen-denmark-defender",
-    "Name": "Thomas Sörensen",
-    "Nationality": "Denmark",
-    "Position": "Defender",
     "MarketValue": 350000
   },
   {
@@ -250033,13 +249984,6 @@
     "MarketValue": 150000
   },
   {
-    "player_id": "custom:player:aleksandr-maksimenko-russia-attack",
-    "Name": "Aleksandr Maksimenko",
-    "Nationality": "Russia",
-    "Position": "Attack",
-    "MarketValue": 150000
-  },
-  {
     "player_id": 271505,
     "Name": "Aleksandr Semyachkin",
     "Nationality": "Russia",
@@ -251759,13 +251703,6 @@
     "Name": "Daniele Grandi",
     "Nationality": "Italy",
     "Position": "Attack",
-    "MarketValue": 150000
-  },
-  {
-    "player_id": "custom:player:daniil-kuznetsov-russia-goalkeeper",
-    "Name": "Daniil Kuznetsov",
-    "Nationality": "Russia",
-    "Position": "Goalkeeper",
     "MarketValue": 150000
   },
   {
@@ -257916,13 +257853,6 @@
     "Name": "Sergio Segura",
     "Nationality": "Spain",
     "Position": "Defender",
-    "MarketValue": 150000
-  },
-  {
-    "player_id": "custom:player:sergio-segura-spain-goalkeeper",
-    "Name": "Sergio Segura",
-    "Nationality": "Spain",
-    "Position": "Goalkeeper",
     "MarketValue": 150000
   },
   {
@@ -266543,13 +266473,6 @@
     "MarketValue": 100000
   },
   {
-    "player_id": "custom:player:georgios-lazaridis-greece-attack",
-    "Name": "Georgios Lazaridis",
-    "Nationality": "Greece",
-    "Position": "Attack",
-    "MarketValue": 100000
-  },
-  {
     "player_id": "custom:player:georgios-peppas-greece",
     "Name": "Georgios Peppas",
     "Nationality": "Greece",
@@ -274679,13 +274602,6 @@
     "MarketValue": 75000
   },
   {
-    "player_id": "custom:player:ali-ates-turkey-goalkeeper",
-    "Name": "Ali Ateş",
-    "Nationality": "Turkey",
-    "Position": "Goalkeeper",
-    "MarketValue": 75000
-  },
-  {
     "player_id": 942939,
     "Name": "Ali Yeşilyurt",
     "Nationality": "Turkey",
@@ -275306,13 +275222,6 @@
     "Name": "Christopher van Huizen",
     "Nationality": "Singapore",
     "Position": "Defender",
-    "MarketValue": 75000
-  },
-  {
-    "player_id": "custom:player:christos-kalantzis-greece-goalkeeper",
-    "Name": "Christos Kalantzis",
-    "Nationality": "Greece",
-    "Position": "Goalkeeper",
     "MarketValue": 75000
   },
   {
@@ -277448,13 +277357,6 @@
     "Name": "Martin Pedersen",
     "Nationality": "Denmark",
     "Position": "Goalkeeper",
-    "MarketValue": 75000
-  },
-  {
-    "player_id": "custom:player:martin-pedersen-denmark-defender",
-    "Name": "Martin Pedersen",
-    "Nationality": "Denmark",
-    "Position": "Defender",
     "MarketValue": 75000
   },
   {
@@ -287660,13 +287562,6 @@
     "Name": "Nick",
     "Nationality": "Brazil",
     "Position": "Defender",
-    "MarketValue": 50000
-  },
-  {
-    "player_id": "custom:player:nicolai-jorgensen-denmark-goalkeeper",
-    "Name": "Nicolai Jörgensen",
-    "Nationality": "Denmark",
-    "Position": "Goalkeeper",
     "MarketValue": 50000
   },
   {
@@ -302010,13 +301905,6 @@
     "Name": "Adrián Fernández",
     "Nationality": "Spain",
     "Position": "Defender",
-    "MarketValue": 0
-  },
-  {
-    "player_id": "custom:player:adrian-fernandez-spain-goalkeeper",
-    "Name": "Adrián Fernández",
-    "Nationality": "Spain",
-    "Position": "Goalkeeper",
     "MarketValue": 0
   },
   {
@@ -329436,13 +329324,6 @@
     "MarketValue": 0
   },
   {
-    "player_id": "custom:player:andrija-milicevic-serbia-goalkeeper",
-    "Name": "Andrija Milicevic",
-    "Nationality": "Serbia",
-    "Position": "Goalkeeper",
-    "MarketValue": 0
-  },
-  {
     "player_id": "custom:player:andrija-radulovic-montenegro-attack",
     "Name": "Andrija Radulovic",
     "Nationality": "Montenegro",
@@ -340460,13 +340341,6 @@
     "Name": "Artem Shubin",
     "Nationality": "Ukraine",
     "Position": "Midfield",
-    "MarketValue": 0
-  },
-  {
-    "player_id": "custom:player:artem-syomka-ukraine-goalkeeper",
-    "Name": "Artem Syomka",
-    "Nationality": "Ukraine",
-    "Position": "Goalkeeper",
     "MarketValue": 0
   },
   {
@@ -390077,13 +389951,6 @@
     "MarketValue": 0
   },
   {
-    "player_id": "custom:player:david-barbu-romania-goalkeeper",
-    "Name": "David Barbu",
-    "Nationality": "Romania",
-    "Position": "Goalkeeper",
-    "MarketValue": 0
-  },
-  {
     "player_id": 491539,
     "Name": "David Barrero",
     "Nationality": "Colombia",
@@ -393273,13 +393140,6 @@
     "Name": "David Williams",
     "Nationality": "Australia",
     "Position": "Attack",
-    "MarketValue": 0
-  },
-  {
-    "player_id": "custom:player:david-wilson-scotland-goalkeeper",
-    "Name": "David Wilson",
-    "Nationality": "Scotland",
-    "Position": "Goalkeeper",
     "MarketValue": 0
   },
   {
@@ -485459,13 +485319,6 @@
     "MarketValue": 0
   },
   {
-    "player_id": "custom:player:ivan-jovanovic-serbia-midfield",
-    "Name": "Ivan Jovanovic",
-    "Nationality": "Serbia",
-    "Position": "Midfield",
-    "MarketValue": 0
-  },
-  {
     "player_id": 22150,
     "Name": "Ivan Juric",
     "Nationality": "Croatia",
@@ -517236,13 +517089,6 @@
     "MarketValue": 0
   },
   {
-    "player_id": "custom:player:jose-salinas-spain-goalkeeper",
-    "Name": "José Salinas",
-    "Nationality": "Spain",
-    "Position": "Goalkeeper",
-    "MarketValue": 0
-  },
-  {
     "player_id": 1073604,
     "Name": "José Sampaio",
     "Nationality": "Portugal",
@@ -527393,13 +527239,6 @@
     "Name": "Kaique Clemente",
     "Nationality": "Brazil",
     "Position": "Midfield",
-    "MarketValue": 0
-  },
-  {
-    "player_id": "custom:player:kaique-pereira-brazil-defender",
-    "Name": "Kaique Pereira",
-    "Nationality": "Brazil",
-    "Position": "Defender",
     "MarketValue": 0
   },
   {
@@ -560356,13 +560195,6 @@
     "Name": "Luis Eduardo",
     "Nationality": "Brazil",
     "Position": "Goalkeeper",
-    "MarketValue": 0
-  },
-  {
-    "player_id": "custom:player:luis-eduardo-brazil-defender",
-    "Name": "Luis Eduardo",
-    "Nationality": "Brazil",
-    "Position": "Defender",
     "MarketValue": 0
   },
   {
@@ -609164,13 +608996,6 @@
     "MarketValue": 0
   },
   {
-    "player_id": "custom:player:miguel-angel-moya-spain-goalkeeper",
-    "Name": "Miguel Ángel Moyá",
-    "Nationality": "Spain",
-    "Position": "Goalkeeper",
-    "MarketValue": 0
-  },
-  {
     "player_id": "custom:player:miguel-angel-mullor-spain-midfield",
     "Name": "Miguel Ángel Mullor",
     "Nationality": "Spain",
@@ -614614,13 +614439,6 @@
     "Name": "Mohamed Kharrazi",
     "Nationality": "France",
     "Position": "Defender",
-    "MarketValue": 0
-  },
-  {
-    "player_id": "custom:player:mohamed-kone-ivory-coast-midfield",
-    "Name": "Mohamed Koné",
-    "Nationality": "Ivory Coast",
-    "Position": "Midfield",
     "MarketValue": 0
   },
   {
@@ -677936,13 +677754,6 @@
     "MarketValue": 0
   },
   {
-    "player_id": "custom:player:ruben-perez-spain-goalkeeper",
-    "Name": "Rubén Pérez",
-    "Nationality": "Spain",
-    "Position": "Goalkeeper",
-    "MarketValue": 0
-  },
-  {
     "player_id": 7839,
     "Name": "Rubén Reyes",
     "Nationality": "Spain",
@@ -704229,13 +704040,6 @@
     "MarketValue": 0
   },
   {
-    "player_id": "custom:player:stefan-stojanovic-serbia-attack",
-    "Name": "Stefan Stojanovic",
-    "Nationality": "Serbia",
-    "Position": "Attack",
-    "MarketValue": 0
-  },
-  {
     "player_id": 49314,
     "Name": "Stefan Süß",
     "Nationality": "Germany",
@@ -710246,13 +710050,6 @@
     "Name": "Sören Brandy",
     "Nationality": "Germany",
     "Position": "Attack",
-    "MarketValue": 0
-  },
-  {
-    "player_id": "custom:player:soren-christensen-denmark-goalkeeper",
-    "Name": "Sören Christensen",
-    "Nationality": "Denmark",
-    "Position": "Goalkeeper",
     "MarketValue": 0
   },
   {
@@ -738813,13 +738610,6 @@
     "Name": "Vukasin Bulatovic",
     "Nationality": "United States",
     "Position": "Defender",
-    "MarketValue": 0
-  },
-  {
-    "player_id": "custom:player:vukasin-jovanovic-serbia-goalkeeper",
-    "Name": "Vukasin Jovanovic",
-    "Nationality": "Serbia",
-    "Position": "Goalkeeper",
     "MarketValue": 0
   },
   {
