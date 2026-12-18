@@ -1206,6 +1206,11 @@ textarea.fa-feedback-input:focus-visible,
 .fa-feedback-error.hidden {
   display: none !important;
 }
+.fa-feedback-error--info {
+  background: rgba(56, 189, 248, 0.12);
+  border-color: rgba(56, 189, 248, 0.4);
+  color: #e0f2fe;
+}
 .fa-feedback-retry-btn {
   flex-shrink: 0;
   padding: 6px 12px;
@@ -1229,6 +1234,9 @@ textarea.fa-feedback-input:focus-visible,
 }
 .fa-feedback-retry-btn:active {
   transform: scale(0.97);
+}
+.fa-feedback-retry-btn.hidden {
+  display: none !important;
 }
 
 /* src/footy-ui/css/var.css */

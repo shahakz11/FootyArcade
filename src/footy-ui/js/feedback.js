@@ -113,6 +113,11 @@ export function initFeedbackSystem() {
 
   const reportBugPath = isEs ? '/es/report-bug' : '/report-bug';
   const contactPath = isEs ? '/es/contact' : '/contact';
+  const reportBugLinkText = t(
+    'feedback_report_bug_link',
+    isEs ? 'Reportar un error' : 'Report a Bug'
+  );
+  const contactLinkText = t('feedback_contact_link', isEs ? 'Contacto' : 'Contact Us');
   const submitLabel = t('feedback_submit_btn', isEs ? 'ENVIAR REPORTE' : 'SUBMIT REPORT');
   const submittingLabel = t('feedback_submitting_btn', isEs ? 'ENVIANDO...' : 'SUBMITTING...');
 
@@ -147,7 +152,7 @@ export function initFeedbackSystem() {
     `<input type="email" id="fa-feedback-email" class="fa-feedback-input" placeholder="${t('feedback_email_placeholder', '')}"></div>` +
     `<div id="fa-feedback-error" class="fa-feedback-error hidden" role="alert"><span id="fa-feedback-error-msg"></span><button type="button" id="fa-feedback-retry" class="fa-feedback-retry-btn">${isEs ? 'REINTENTAR' : 'RETRY'}</button></div>` +
     `<div class="pt-1"><button type="submit" id="fa-feedback-submit" class="w-full py-3 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-2">${submitLabel}</button></div></form>` +
-    `<p class="fa-feedback-secondary-links">${t('feedback_full_form_label', '')} <a id="fa-feedback-report-bug-link" href="${reportBugPath}">${reportBugPath}</a><span aria-hidden="true"> · </span>${t('feedback_contact_label', '')} <a id="fa-feedback-contact-link" href="${contactPath}">${contactPath}</a></p></div>`;
+    `<p class="fa-feedback-secondary-links"><a id="fa-feedback-report-bug-link" href="${reportBugPath}">${reportBugLinkText}</a><span aria-hidden="true"> · </span><a id="fa-feedback-contact-link" href="${contactPath}">${contactLinkText}</a></p></div>`;
   document.body.appendChild(modal);
 
   const fq = (s) => modal.querySelector(`#fa-feedback-${s}`);
@@ -183,15 +188,19 @@ export function initFeedbackSystem() {
     guess: '',
   };
 
-  const clearFeedbackError = () => {
-    if (errorBox) errorBox.classList.add('hidden');
-    if (errorMsgEl) errorMsgEl.textContent = '';
+  const setFeedbackStatus = (msg, isInfo) => {
+    if (errorMsgEl) errorMsgEl.textContent = msg;
+    if (errorBox) {
+      errorBox.classList[isInfo ? 'add' : 'remove']('fa-feedback-error--info');
+      errorBox.setAttribute('role', isInfo ? 'status' : 'alert');
+      errorBox.classList[msg ? 'remove' : 'add']('hidden');
+    }
+    if (retryBtn) retryBtn.classList[isInfo ? 'add' : 'remove']('hidden');
   };
 
-  const showFeedbackError = (msg) => {
-    if (errorMsgEl) errorMsgEl.textContent = msg;
-    if (errorBox) errorBox.classList.remove('hidden');
-  };
+  const clearFeedbackError = () => setFeedbackStatus('', false);
+  const showFeedbackError = (msg) => setFeedbackStatus(msg, false);
+  const showFeedbackNotice = (msg) => setFeedbackStatus(msg, true);
 
   const syncContextUI = (prefillOpts) => {
     const meta = getActiveGameMetadata();
@@ -342,6 +351,13 @@ export function initFeedbackSystem() {
         guess,
       });
       if (result && result.skipped) {
+        const previewNotice = t(
+          'feedback_preview_notice',
+          isEs
+            ? 'Modo vista previa: los reportes solo se envían desde playmaker.best.'
+            : 'Preview mode: reports are only sent to the live sheet from playmaker.best.'
+        );
+        showFeedbackNotice(previewNotice);
         return;
       }
 

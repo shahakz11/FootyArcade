@@ -1,0 +1,462 @@
+const fs = require('fs');
+const path = require('path');
+const assert = require('assert');
+
+console.log('=== Testing Feedback Modal Localization & Skipped Submission Notice ===');
+
+function createHarness(options = {}) {
+  const {
+    lang = 'en',
+    hostname = 'localhost',
+    pathname = lang === 'es' ? '/es/games/top_transfers.html' : '/games/top_transfers.html',
+    withI18n = true,
+    fetchImpl = null,
+  } = options;
+
+  const mockById = new Map();
+  let activeElement = null;
+
+  function createMockElement(id, tagName = 'div') {
+    const classes = new Set();
+    const attrs = new Map();
+    const children = [];
+    const listeners = {};
+    let text = '';
+    let html = '';
+
+    const el = {
+      id: id || '',
+      tagName: tagName.toUpperCase(),
+      children,
+      get firstElementChild() {
+        return children[0] || null;
+      },
+      parentNode: null,
+      style: {},
+      value: '',
+      disabled: false,
+      inert: false,
+      isConnected: true,
+      classList: {
+        add: (...cls) => cls.forEach((c) => classes.add(c)),
+        remove: (...cls) => cls.forEach((c) => classes.delete(c)),
+        toggle: (c, force) => {
+          const shouldAdd = force === undefined ? !classes.has(c) : Boolean(force);
+          if (shouldAdd) classes.add(c);
+          else classes.delete(c);
+          return shouldAdd;
+        },
+        contains: (c) => classes.has(c),
+      },
+      get className() {
+        return Array.from(classes).join(' ');
+      },
+      set className(str) {
+        classes.clear();
+        (str || '')
+          .split(/\s+/)
+          .filter(Boolean)
+          .forEach((c) => classes.add(c));
+      },
+      get textContent() {
+        return text;
+      },
+      set textContent(val) {
+        text = String(val);
+      },
+      get innerHTML() {
+        return html;
+      },
+      set innerHTML(val) {
+        html = String(val);
+        children.length = 0;
+        const tagRe =
+          /<(h[1-6]|button|select|textarea|input|label|div|form|span|p|a|option)\b([^>]*)>/gi;
+        let m;
+        while ((m = tagRe.exec(html)) !== null) {
+          const tName = m[1];
+          const attrStr = m[2];
+          const idMatch = attrStr.match(/\bid="([^"]+)"/);
+          const child = createMockElement(idMatch ? idMatch[1] : '', tName);
+          const attrRe = /([a-zA-Z0-9_-]+)="([^"]*)"/g;
+          let am;
+          while ((am = attrRe.exec(attrStr)) !== null) {
+            if (am[1] === 'class') child.className = am[2];
+            else if (am[1] === 'id') child.id = am[2];
+            else if (am[1] === 'value') child.value = am[2];
+            else child.setAttribute(am[1], am[2]);
+          }
+          // Extract inner text for leaf elements like <a>, <span>, <option>, <p>
+          const closeTag = `</${tName}>`;
+          const afterOpen = html.indexOf('>', m.index) + 1;
+          const closeIdx = html.toLowerCase().indexOf(closeTag.toLowerCase(), afterOpen);
+          if (closeIdx !== -1) {
+            child.textContent = html.slice(afterOpen, closeIdx).replace(/<[^>]+>/g, '');
+          }
+          child.parentNode = el;
+          children.push(child);
+          if (child.id) mockById.set(child.id, child);
+        }
+      },
+      focus: () => {
+        activeElement = el;
+      },
+      remove: () => {
+        el.isConnected = false;
+        if (el.parentNode) {
+          const idx = el.parentNode.children.indexOf(el);
+          if (idx !== -1) el.parentNode.children.splice(idx, 1);
+          el.parentNode = null;
+        }
+        if (el.id && mockById.get(el.id) === el) mockById.delete(el.id);
+      },
+      appendChild: (child) => {
+        child.parentNode = el;
+        child.isConnected = true;
+        children.push(child);
+        if (child.id) mockById.set(child.id, child);
+        return child;
+      },
+      insertBefore: (child, ref) => {
+        child.parentNode = el;
+        child.isConnected = true;
+        const idx = ref ? children.indexOf(ref) : -1;
+        if (idx >= 0) children.splice(idx, 0, child);
+        else children.push(child);
+        if (child.id) mockById.set(child.id, child);
+        return child;
+      },
+      contains: (target) => {
+        if (target === el) return true;
+        return children.some((c) => c.contains && c.contains(target));
+      },
+      get options() {
+        return children.filter((c) => c.tagName === 'OPTION');
+      },
+      closest: () => null,
+      getAttribute: (name) => (attrs.has(name) ? attrs.get(name) : null),
+      setAttribute: (name, value) => {
+        attrs.set(name, String(value));
+        if (name === 'id') {
+          el.id = String(value);
+          mockById.set(el.id, el);
+        }
+      },
+      removeAttribute: (name) => attrs.delete(name),
+      hasAttribute: (name) => attrs.has(name),
+      querySelector: (sel) => {
+        const all = el.querySelectorAll(sel);
+        return all.length > 0 ? all[0] : null;
+      },
+      querySelectorAll: (sel) => {
+        const results = [];
+        const parts = sel.split(',').map((s) => s.trim());
+        function matches(node) {
+          return parts.some((p) => {
+            if (p.startsWith('#')) return node.id === p.slice(1);
+            if (p.startsWith('.')) return node.classList.contains(p.slice(1));
+            return node.tagName === p.toUpperCase();
+          });
+        }
+        function walk(node) {
+          for (const child of node.children) {
+            if (matches(child)) results.push(child);
+            walk(child);
+          }
+        }
+        walk(el);
+        return results;
+      },
+      addEventListener: (evt, handler) => {
+        if (!listeners[evt]) listeners[evt] = [];
+        listeners[evt].push(handler);
+      },
+      removeEventListener: (evt, handler) => {
+        if (!listeners[evt]) return;
+        listeners[evt] = listeners[evt].filter((h) => h !== handler);
+      },
+      _dispatch: (evt, eventObj = {}) => {
+        eventObj.target = eventObj.target || el;
+        eventObj.preventDefault = eventObj.preventDefault || (() => {});
+        (listeners[evt] || []).forEach((h) => h(eventObj));
+      },
+    };
+    if (el.id) mockById.set(el.id, el);
+    return el;
+  }
+
+  const body = createMockElement('body', 'body');
+  const win = {
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    matchMedia: () => ({ matches: false }),
+    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    sessionStorage: { getItem: () => null, setItem: () => {} },
+    location: {
+      hostname,
+      search: '',
+      hash: '',
+      pathname,
+      href: `https://${hostname}${pathname}`,
+      replace: () => {},
+    },
+  };
+
+  const doc = {
+    readyState: 'complete',
+    documentElement: { lang },
+    body,
+    get activeElement() {
+      return activeElement;
+    },
+    set activeElement(v) {
+      activeElement = v;
+    },
+    getElementById: (id) => mockById.get(id) || null,
+    createElement: (tag) => createMockElement('', tag),
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  };
+
+  global.window = win;
+  global.document = doc;
+  global.navigator = { userAgent: 'Mozilla/5.0' };
+  global.location = win.location;
+  global.localStorage = win.localStorage;
+  global.sessionStorage = win.sessionStorage;
+  global.fetch =
+    fetchImpl ||
+    (() =>
+      Promise.resolve({
+        ok: true,
+        text: () => Promise.resolve('{"status":"success"}'),
+        json: () => Promise.resolve({ status: 'success' }),
+      }));
+
+  const toastContainer = createMockElement('fa-toast-container', 'div');
+  body.appendChild(toastContainer);
+
+  delete global.FootyI18n;
+  if (withI18n) {
+    const i18nCode = fs.readFileSync(path.join(__dirname, '../games/footy-i18n.js'), 'utf8');
+    eval(i18nCode);
+    global.FootyI18n = win.FootyI18n;
+  }
+
+  const uiCode = fs.readFileSync(path.join(__dirname, '../games/footy-ui.js'), 'utf8');
+  eval(uiCode);
+
+  return { win, doc, FootyUI: win.FootyUI };
+}
+
+async function runTests() {
+  // 1. English feedback modal links with FootyI18n
+  {
+    const { doc, FootyUI } = createHarness({ lang: 'en', withI18n: true });
+    FootyUI.openFeedback({ gameId: 'top_transfers', puzzleNum: 42, guess: 'Messi' });
+
+    const reportLink = doc.getElementById('fa-feedback-report-bug-link');
+    const contactLink = doc.getElementById('fa-feedback-contact-link');
+    const modal = doc.getElementById('fa-feedback-modal');
+    const secondary = modal.querySelector('.fa-feedback-secondary-links');
+
+    assert.strictEqual(reportLink.textContent, 'Report a Bug');
+    assert.strictEqual(contactLink.textContent, 'Contact Us');
+    assert.strictEqual(
+      reportLink.getAttribute('href'),
+      '/report-bug?game=top_transfers&puzzle=42&guess=Messi'
+    );
+    assert.strictEqual(contactLink.getAttribute('href'), '/contact');
+    assert.ok(
+      !secondary.textContent.includes('Full form:'),
+      'Should omit redundant Full form prefix'
+    );
+    assert.ok(!secondary.textContent.includes('Contact:'), 'Should omit redundant Contact prefix');
+    assert.ok(
+      !secondary.textContent.includes('/report-bug'),
+      'Should not render raw report-bug route'
+    );
+    assert.ok(!secondary.textContent.includes('/contact'), 'Should not render raw contact route');
+    console.log('✓ 1. English feedback modal renders plain-language links and preserves hrefs');
+  }
+
+  // 2. Spanish feedback modal links with FootyI18n
+  {
+    const { doc, FootyUI } = createHarness({ lang: 'es', withI18n: true });
+    FootyUI.openFeedback({ gameId: 'top_transfers', puzzleNum: 7 });
+
+    const reportLink = doc.getElementById('fa-feedback-report-bug-link');
+    const contactLink = doc.getElementById('fa-feedback-contact-link');
+    const modal = doc.getElementById('fa-feedback-modal');
+    const secondary = modal.querySelector('.fa-feedback-secondary-links');
+
+    assert.strictEqual(reportLink.textContent, 'Reportar un error');
+    assert.strictEqual(contactLink.textContent, 'Contacto');
+    assert.strictEqual(
+      reportLink.getAttribute('href'),
+      '/es/report-bug?game=top_transfers&puzzle=7'
+    );
+    assert.strictEqual(contactLink.getAttribute('href'), '/es/contact');
+    assert.ok(
+      !secondary.textContent.includes('Formulario:'),
+      'Should omit redundant Formulario prefix'
+    );
+    assert.ok(
+      !secondary.textContent.includes('Contacto:'),
+      'Should omit redundant Contacto prefix'
+    );
+    assert.ok(
+      !secondary.textContent.includes('/es/report-bug'),
+      'Should not render raw ES report-bug route'
+    );
+    assert.ok(
+      !secondary.textContent.includes('/es/contact'),
+      'Should not render raw ES contact route'
+    );
+    console.log('✓ 2. Spanish feedback modal renders plain-language links and preserves hrefs');
+  }
+
+  // 3. Preview-mode inline notice on non-production host (EN & ES)
+  for (const lang of ['en', 'es']) {
+    const { doc, FootyUI } = createHarness({
+      lang,
+      hostname: 'localhost',
+      withI18n: true,
+    });
+    FootyUI.openFeedback();
+
+    const form = doc.getElementById('fa-feedback-form');
+    const messageEl = doc.getElementById('fa-feedback-message');
+    const errorBox = doc.getElementById('fa-feedback-error');
+    const errorMsgEl = doc.getElementById('fa-feedback-error-msg');
+    const retryBtn = doc.getElementById('fa-feedback-retry');
+    const modal = doc.getElementById('fa-feedback-modal');
+
+    messageEl.value = 'Test message';
+    form._dispatch('submit');
+    await new Promise((r) => setTimeout(r, 10));
+
+    const expectedNotice =
+      lang === 'es'
+        ? 'Modo vista previa: los reportes solo se envían desde playmaker.best.'
+        : 'Preview mode: reports are only sent to the live sheet from playmaker.best.';
+
+    assert.ok(!errorBox.classList.contains('hidden'), `${lang}: inline notice should be visible`);
+    assert.ok(
+      errorBox.classList.contains('fa-feedback-error--info'),
+      `${lang}: inline notice should use info variant`
+    );
+    assert.strictEqual(errorBox.getAttribute('role'), 'status');
+    assert.strictEqual(errorMsgEl.textContent, expectedNotice);
+    assert.ok(retryBtn.classList.contains('hidden'), `${lang}: retry button should be hidden`);
+    assert.ok(!modal.classList.contains('hidden'), `${lang}: modal should remain open`);
+    assert.strictEqual(messageEl.value, 'Test message', `${lang}: message should be preserved`);
+
+    // Reopening modal clears notice and restores default state
+    FootyUI.openFeedback();
+    assert.ok(errorBox.classList.contains('hidden'), `${lang}: notice should clear on reopen`);
+    assert.ok(
+      !errorBox.classList.contains('fa-feedback-error--info'),
+      `${lang}: info class should be cleared on reopen`
+    );
+    assert.strictEqual(errorBox.getAttribute('role'), 'alert');
+    assert.ok(!retryBtn.classList.contains('hidden'), `${lang}: retry button should be restored`);
+  }
+  console.log(
+    '✓ 3. Preview-mode inline notice displays on non-production hosts and clears on reopen'
+  );
+
+  // 4. Template path on production host still shows inline notice without toast
+  {
+    const { win, doc, FootyUI } = createHarness({
+      lang: 'en',
+      hostname: 'playmaker.best',
+      pathname: '/games/top_transfers.html',
+      withI18n: true,
+    });
+    FootyUI.openFeedback();
+    win.location.pathname = '/templates/top_transfers_template.html';
+
+    const form = doc.getElementById('fa-feedback-form');
+    const errorBox = doc.getElementById('fa-feedback-error');
+    const errorMsgEl = doc.getElementById('fa-feedback-error-msg');
+    const retryBtn = doc.getElementById('fa-feedback-retry');
+
+    form._dispatch('submit');
+    await new Promise((r) => setTimeout(r, 10));
+
+    assert.ok(!errorBox.classList.contains('hidden'), 'Template path should show inline notice');
+    assert.ok(errorBox.classList.contains('fa-feedback-error--info'));
+    assert.strictEqual(
+      errorMsgEl.textContent,
+      'Preview mode: reports are only sent to the live sheet from playmaker.best.'
+    );
+    assert.ok(retryBtn.classList.contains('hidden'));
+    console.log('✓ 4. Template path skipped submission shows inline notice');
+  }
+
+  // 5. Fallback strings when FootyI18n is unavailable (EN & ES)
+  for (const lang of ['en', 'es']) {
+    const { doc, FootyUI } = createHarness({
+      lang,
+      hostname: 'localhost',
+      withI18n: false,
+    });
+    FootyUI.openFeedback();
+
+    const reportLink = doc.getElementById('fa-feedback-report-bug-link');
+    const contactLink = doc.getElementById('fa-feedback-contact-link');
+    assert.strictEqual(
+      reportLink.textContent,
+      lang === 'es' ? 'Reportar un error' : 'Report a Bug'
+    );
+    assert.strictEqual(contactLink.textContent, lang === 'es' ? 'Contacto' : 'Contact Us');
+
+    const form = doc.getElementById('fa-feedback-form');
+    const errorMsgEl = doc.getElementById('fa-feedback-error-msg');
+    form._dispatch('submit');
+    await new Promise((r) => setTimeout(r, 10));
+
+    assert.strictEqual(
+      errorMsgEl.textContent,
+      lang === 'es'
+        ? 'Modo vista previa: los reportes solo se envían desde playmaker.best.'
+        : 'Preview mode: reports are only sent to the live sheet from playmaker.best.'
+    );
+  }
+  console.log('✓ 5. Fallback strings work cleanly when FootyI18n is unavailable');
+
+  // 6. Real submission failure shows error styling and retry button
+  {
+    const { doc, FootyUI } = createHarness({
+      lang: 'en',
+      hostname: 'playmaker.best',
+      pathname: '/games/top_transfers.html',
+      withI18n: true,
+      fetchImpl: () => Promise.reject(new Error('Network down')),
+    });
+    FootyUI.openFeedback();
+
+    const form = doc.getElementById('fa-feedback-form');
+    const errorBox = doc.getElementById('fa-feedback-error');
+    const retryBtn = doc.getElementById('fa-feedback-retry');
+
+    form._dispatch('submit');
+    await new Promise((r) => setTimeout(r, 10));
+
+    assert.ok(!errorBox.classList.contains('hidden'));
+    assert.ok(!errorBox.classList.contains('fa-feedback-error--info'));
+    assert.strictEqual(errorBox.getAttribute('role'), 'alert');
+    assert.ok(!retryBtn.classList.contains('hidden'));
+    console.log('✓ 6. Real network failure still renders error state with retry button');
+  }
+
+  console.log('ALL FEEDBACK MODAL LOCALIZATION TESTS PASSED!');
+}
+
+runTests().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
