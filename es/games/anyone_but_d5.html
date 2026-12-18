@@ -1196,7 +1196,7 @@
                 const errMsg = isFetchErr
                     ? (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
                         ? FootyI18n.t('catalog_submit_error_players')
-                        : 'Could not verify player — connection issue. Check your connection and try again.')
+                        : 'No se pudo verificar el jugador — problema de conexión. Comprueba tu conexión e inténtalo de nuevo.')
                     : err.dataset.defaultMsg;
                 err.textContent = errMsg;
                 err.classList.remove('hidden');

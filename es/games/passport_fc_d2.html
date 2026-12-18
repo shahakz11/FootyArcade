@@ -1272,7 +1272,7 @@
                     if (isSkipped) {
                         statusBadge = `<span class="inline-flex items-center gap-1 text-xs font-mono text-error font-bold"><span class="material-symbols-outlined text-sm" aria-hidden="true">cancel</span> Saltado</span>`;
                     } else {
-                        statusBadge = `<span class="inline-flex items-center gap-1 text-xs font-mono text-correct font-bold"><span class="material-symbols-outlined text-sm" aria-hidden="true">check_circle</span>Aciertos</span>`;
+                        statusBadge = `<span class="inline-flex items-center gap-1 text-xs font-mono text-correct font-bold"><span class="material-symbols-outlined text-sm" aria-hidden="true">check_circle</span> Completado</span>`;
                     }
                 } else if (isCurrent) {
                     statusBadge = `<span class="inline-flex items-center gap-1 text-xs font-mono text-accent font-bold"><span class="material-symbols-outlined text-sm" aria-hidden="true">sync</span> En Curso</span>`;
@@ -1455,7 +1455,7 @@
                 if (isFetchErr) {
                     const errMsg = (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function')
                         ? FootyI18n.t('catalog_submit_error_players')
-                        : 'Could not verify player — connection issue. Check your connection and try again.';
+                        : 'No se pudo verificar el jugador — problema de conexión. Comprueba tu conexión e inténtalo de nuevo.';
                     showError(errMsg);
                 } else {
                     showError('Jugador no reconocido. Por favor elige de la lista desplegable.');
@@ -1606,7 +1606,7 @@
                 isVar: true
             };
 
-            FootyUI.toast(`VAR Overruled: ${currentStep.nationality} stamp unlocked with "${matched}"!`, 'success');
+            FootyUI.toast(`VAR Corrige: ¡Sello de ${currentStep.nationality} desbloqueado con "${matched}"!`, 'success');
 
             activeStepIndex++;
             if (activeStepIndex >= activeGameData.total_steps) {
