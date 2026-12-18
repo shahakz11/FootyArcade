@@ -2955,7 +2955,7 @@ footer {
 .htp-ov { padding: 14px 14px calc(var(--fa-consent-height, 0px) + 14px); overflow-y: auto; }
 .htp-cd { max-width: 450px; width: 100%; max-height: calc(100dvh - var(--fa-consent-height, 0px) - 28px); overflow: hidden auto; }
 .htp-bd, .htp-b, .htp-q, .htp-ul, .htp-c { display: flex; flex-direction: column; min-width: 0; gap: 8px; }
-.htp-s, .htp-l, .htp-v, .htp-rn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.htp-s, .htp-l, .htp-v, .htp-rn { overflow-wrap: anywhere; min-width: 0; }
 .htp-bd { gap: 12px; text-align: left; }
 .htp-w, .htp-r, .htp-li, .htp-p { display: flex; gap: 8px; }
 .htp-w, .htp-r, .htp-p { align-items: center; }
@@ -2976,7 +2976,7 @@ footer {
 .htp-h, .htp-l, .htp-v { font-size: 10px; font-weight: 700; text-align: center; }
 .htp-r { justify-content: space-between; min-width: 0; font-size: 11px; }
 .htp-x { padding-bottom: 8px; border-bottom: 1px solid #ffffff1f; }
-.htp-e { background: #f43f5e24; border: 1px solid #f43f5e73; color: #fb7185; overflow: hidden; min-width: 0; }
+.htp-e { background: #f43f5e24; border: 1px solid #f43f5e73; color: #fb7185; min-width: 0; }
 .htp-t { display: grid; gap: 8px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .htp-t4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .htp-cd, .htp-c, .htp-rk, .htp-n { background: #14161b; }
