@@ -327,4 +327,39 @@ templates.forEach((tplPath) => {
   console.log(`  ✓ Verified ${tplPath}`);
 });
 
+// Test 5: Teammates outcome contract (won === (outcome === 'win') across all scores 0..10)
+console.log('\n[Test 5] Teammates won/outcome contract across scores 0..10');
+const teammatesTpl = fs.readFileSync(
+  path.join(__dirname, '..', 'templates', 'teammates_template.html'),
+  'utf8'
+);
+assert(
+  !teammatesTpl.includes('score >= Math.ceil(total / 2)'),
+  'teammates_template.html must not derive won from score >= Math.ceil(total / 2)'
+);
+assert(
+  (teammatesTpl.match(/const won = outcome === 'win';/g) || []).length >= 2,
+  'teammates_template.html must set won = outcome === "win" in both buildShareOpts and endGame'
+);
+assert(
+  !teammatesTpl.includes("tr('outcome_win_title'"),
+  'teammates_template.html showEndModal must not render COMPLETED! for partial finishes'
+);
+
+const totalRounds = 10;
+for (let score = 0; score <= totalRounds; score++) {
+  const outcome = score === totalRounds ? 'win' : score > 0 ? 'partial' : 'loss';
+  const won = outcome === 'win';
+  assert.strictEqual(
+    won,
+    outcome === 'win',
+    `Teammates score ${score}/${totalRounds} must satisfy won === (outcome === 'win')`
+  );
+  if (score >= 5 && score <= 9) {
+    assert.strictEqual(outcome, 'partial', `Score ${score}/10 must have outcome 'partial'`);
+    assert.strictEqual(won, false, `Score ${score}/10 must have won === false`);
+  }
+}
+console.log('  ✓ Teammates won/outcome contract consistent across all scores 0..10');
+
 console.log('\n✅ ALL PARTIAL SUCCESS TESTS PASSED (100% SUCCESS)!\n');

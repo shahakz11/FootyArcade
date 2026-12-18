@@ -646,6 +646,33 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
       0,
       `Restored completed puzzle (initialConsent=${initialConsent}) must emit 0 gtag game_start events`
     );
+
+    // Reopening a restored modal without isRestore must still emit 0 game_end events
+    modal.show({ won: false, outcome: 'loss', score: 4, maxScore: 7 });
+    assert.strictEqual(
+      env.fetchCalls.filter((c) => c.body && c.body.eventName === 'game_end').length,
+      0,
+      `Reopening restored modal (initialConsent=${initialConsent}) must emit 0 webhook game_end events`
+    );
+    assert.strictEqual(
+      env.gtagCalls.filter((c) => c[0] === 'event' && c[1] === 'game_end').length,
+      0,
+      `Reopening restored modal (initialConsent=${initialConsent}) must emit 0 gtag game_end events`
+    );
+
+    // Explicit resetTracking() must still allow a new round to emit game_end
+    modal.resetTracking();
+    modal.show({ won: true, outcome: 'win', score: 5, maxScore: 5 });
+    assert.strictEqual(
+      env.fetchCalls.filter((c) => c.body && c.body.eventName === 'game_end').length,
+      1,
+      `After resetTracking() (initialConsent=${initialConsent}), a new round must emit 1 webhook game_end event`
+    );
+    assert.strictEqual(
+      env.gtagCalls.filter((c) => c[0] === 'event' && c[1] === 'game_end').length,
+      1,
+      `After resetTracking() (initialConsent=${initialConsent}), a new round must emit 1 gtag game_end event`
+    );
   }
 
   // 3d. Automatic game_start emission inside trackEvent for guess, hint, skip, give_up, extra_life
