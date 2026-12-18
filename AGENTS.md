@@ -163,7 +163,7 @@ Notes:
    ```
    (Ensure `video_engine/public/assets` and `video_engine/public/data` symlinks exist pointing to `../../assets` and `../../data`.)
 
-4. **Python Stdlib Tests (`python-stdlib-tests`)** — Python 3.10, standard library only:
+4. **Python Stdlib Tests (`python-stdlib-tests`)** — Python 3.13 (`.python-version`), standard library only:
    Runs all non-deploy stdlib Python unit test suites in `tests/` (dataset, frontend, accessibility, verifier, security headers, Apps Script feedback, outreach, TikTok uploader, trivia/answer hubs, etc.). See the `python-stdlib-tests` job in `.github/workflows/ci.yml` for the full explicit list.
 
 5. **Python Pipeline Tests (`python-pipeline-tests`)** — Python 3.12 + `pip install -r requirements.txt flask kagglehub` + `ffmpeg`:
