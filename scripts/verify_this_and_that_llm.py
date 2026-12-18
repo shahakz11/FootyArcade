@@ -17,91 +17,21 @@ import os
 import sys
 import csv
 import json
-import time
 import re
 import argparse
-import urllib.request
-import urllib.error
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
-try:
-    from scripts.alias_utils import normalize_text
-except ImportError:
-    from alias_utils import normalize_text
-
-
-def get_gemini_api_key():
-    """Checks os.environ.get('GEMINI_API_KEY') and config.json."""
-    key = os.environ.get("GEMINI_API_KEY", "")
-    if not key:
-        config_paths = [
-            "config.json",
-            os.path.join(PROJECT_ROOT, "config.json"),
-            os.path.join(SCRIPT_DIR, "..", "config.json"),
-        ]
-        for cp in config_paths:
-            if os.path.exists(cp):
-                try:
-                    with open(cp, "r", encoding="utf-8") as f:
-                        cfg = json.load(f)
-                        key = cfg.get("GEMINI_API_KEY") or cfg.get("gemini_api_key", "")
-                        if key:
-                            break
-                except Exception:
-                    pass
-    return key
-
-
-def parse_json_response(text):
-    """
-    Robustly parses JSON from Gemini responses:
-    - Clean JSON text
-    - Fenced ```json ... ``` or ``` ... ``` blocks
-    - Embedded JSON objects { ... } or lists [ ... ]
-    """
-    if not text:
-        return None
-    text = text.strip()
-
-    # 1. Direct JSON parse
-    try:
-        return json.loads(text)
-    except Exception:
-        pass
-
-    # 2. Markdown fenced code block
-    if "```" in text:
-        m = re.search(r"```(?:json)?\s*([\s\S]*?)\s*```", text)
-        if m:
-            clean = m.group(1).strip()
-            try:
-                return json.loads(clean)
-            except Exception:
-                text = clean
-
-    # 3. Fallback: extract substring between first '{' and last '}'
-    s = text.find("{")
-    e = text.rfind("}")
-    if s != -1 and e != -1 and e > s:
-        try:
-            return json.loads(text[s : e + 1])
-        except Exception:
-            pass
-
-    # 4. Fallback: extract substring between first '[' and last ']'
-    s = text.find("[")
-    e = text.rfind("]")
-    if s != -1 and e != -1 and e > s:
-        try:
-            return json.loads(text[s : e + 1])
-        except Exception:
-            pass
-
-    return None
+from scripts.llm_verify_utils import (
+    call_gemini as _call_gemini,
+    get_gemini_api_key,
+    load_all_players_catalog,
+    normalize_name as _normalize_name,
+    parse_json_response as parse_json_response,
+)
 
 
 def call_gemini(system_prompt, user_prompt, use_search=True, api_key=None):
@@ -109,125 +39,13 @@ def call_gemini(system_prompt, user_prompt, use_search=True, api_key=None):
     Queries Google Gemini API (gemini-2.5-flash / gemini-2.5-flash-lite with search when enabled).
     Falls back across available model endpoints.
     """
-    if not api_key:
-        api_key = get_gemini_api_key()
-    if not api_key:
-        return {"status": "error", "reason": "GEMINI_API_KEY not configured"}
-
-    models = [
-        ("gemini-2.5-flash", use_search),
-        ("gemini-2.5-flash-lite", use_search),
-    ]
-
-    for model, search_enabled in models:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-        combined = f"SYSTEM INSTRUCTIONS: {system_prompt}\n\nUSER PROMPT: {user_prompt}"
-        body = {
-            "contents": [{"role": "user", "parts": [{"text": combined}]}],
-            "generationConfig": {"temperature": 0.0},
-        }
-        if search_enabled:
-            body["tools"] = [{"googleSearch": {}}]
-        else:
-            body["generationConfig"]["responseMimeType"] = "application/json"
-
-        try:
-            req_data = json.dumps(body).encode("utf-8")
-            req = urllib.request.Request(
-                url,
-                data=req_data,
-                headers={
-                    "Content-Type": "application/json",
-                    "x-goog-api-key": api_key,
-                },
-            )
-            with urllib.request.urlopen(req, timeout=25) as resp:
-                if resp.status == 200:
-                    data = json.loads(resp.read().decode("utf-8"))
-                    cand = data.get("candidates", [{}])[0]
-                    parts = cand.get("content", {}).get("parts", [])
-                    txt = "".join([p.get("text", "") for p in parts if "text" in p])
-                    parsed = parse_json_response(txt)
-                    if parsed is not None:
-                        if isinstance(parsed, dict):
-                            parsed["model_used"] = model
-                            return parsed
-                        elif isinstance(parsed, list):
-                            return {"qualifying_players": parsed, "model_used": model}
-        except urllib.error.HTTPError as e:
-            if e.code == 429:
-                time.sleep(1.5)
-                continue
-        except Exception:
-            continue
-
-    return {"status": "error", "reason": "All Gemini models exhausted"}
-
-
-def _normalize_name(s):
-    """Normalizes string for robust accent-insensitive and case-insensitive comparison."""
-    if not s or not isinstance(s, str):
-        return ""
-    return normalize_text(
-        s,
-        strip_invisible=False,
-        latin_map=None,
-        unicode_form="NFKD",
-        ascii_only=False,
-        lowercase=True,
-        punctuation_mode="preserve",
-        collapse_whitespace=False,
+    return _call_gemini(
+        system_prompt,
+        user_prompt,
+        use_search=use_search,
+        api_key=api_key,
+        wrap_list_key="qualifying_players",
     )
-
-
-def load_all_players_catalog(catalog_path=None):
-    """
-    Reads all_players.json or games/footy-players.js and returns a dictionary
-    indexed by normalized player name and aliases.
-    """
-    search_paths = (
-        [catalog_path]
-        if catalog_path
-        else [
-            "all_players.json",
-            os.path.join(PROJECT_ROOT, "all_players.json"),
-            "games/footy-players.js",
-            os.path.join(PROJECT_ROOT, "games/footy-players.js"),
-        ]
-    )
-
-    for p in search_paths:
-        if not p or not os.path.exists(p):
-            continue
-        try:
-            if p.endswith(".json"):
-                with open(p, "r", encoding="utf-8") as f:
-                    data = json.load(f)
-                    catalog = {}
-                    for item in data:
-                        if "Name" in item:
-                            norm = _normalize_name(item["Name"])
-                            catalog[norm] = item
-                            for alias in item.get("Aliases", []):
-                                catalog[_normalize_name(alias)] = item
-                    return catalog
-            elif p.endswith(".js"):
-                with open(p, "r", encoding="utf-8") as f:
-                    content = f.read().strip()
-                    if content.startswith("var ALL_PLAYERS ="):
-                        content = content[len("var ALL_PLAYERS =") :].rstrip("; ")
-                    data = json.loads(content)
-                    catalog = {}
-                    for item in data:
-                        if "Name" in item:
-                            norm = _normalize_name(item["Name"])
-                            catalog[norm] = item
-                            for alias in item.get("Aliases", []):
-                                catalog[_normalize_name(alias)] = item
-                    return catalog
-        except Exception:
-            pass
-    return {}
 
 
 def _build_catalog_lookup(catalog):

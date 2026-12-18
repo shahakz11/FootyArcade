@@ -13,13 +13,9 @@ Usage:
 """
 
 import os
+import re
 import sys
-import csv
-import json
-import time
 import argparse
-import urllib.request
-import urllib.error
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
@@ -27,126 +23,31 @@ if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 os.chdir(PROJECT_ROOT)
 
-from fetch_daily import load_anyone_but, _dedupe_canonical_names
-
-try:
-    from scripts.alias_utils import normalize_text
-except ImportError:
-    from alias_utils import normalize_text
-
-
-def get_gemini_api_key():
-    key = os.environ.get("GEMINI_API_KEY", "")
-    if not key and os.path.exists("config.json"):
-        try:
-            with open("config.json", "r", encoding="utf-8") as f:
-                cfg = json.load(f)
-                key = cfg.get("GEMINI_API_KEY", "")
-        except Exception:
-            pass
-    return key
+from fetch_daily import load_anyone_but
+from scripts.llm_verify_utils import (
+    call_gemini as _call_gemini,
+    get_gemini_api_key,
+    load_all_players_catalog as _load_all_players_catalog,
+    normalize_name,
+    parse_json_response as _parse_json_response,
+    update_anyone_but_csv_pool,
+)
 
 
 def parse_json_response(text):
-    if not text:
-        return None
-    text = text.strip()
-    if text.startswith("```"):
-        lines = text.split("\n")
-        if lines[0].startswith("```"):
-            lines = lines[1:]
-        if lines and lines[-1].startswith("```"):
-            lines = lines[:-1]
-        text = "\n".join(lines).strip()
-    try:
-        return json.loads(text)
-    except Exception:
-        # Fallback: find first { and last }
-        s = text.find("{")
-        e = text.rfind("}")
-        if s != -1 and e != -1 and e > s:
-            try:
-                return json.loads(text[s : e + 1])
-            except Exception:
-                pass
-    return None
+    return _parse_json_response(text, allow_list=False)
 
 
 def call_gemini(system_prompt, user_prompt, use_search=True, api_key=None):
-    if not api_key:
-        api_key = get_gemini_api_key()
-    if not api_key:
-        return {"status": "error", "reason": "GEMINI_API_KEY not configured"}
-
-    models = [
-        ("gemini-2.5-flash", use_search),
-        ("gemini-2.5-flash-lite", use_search),
-    ]
-
-    for model, search_enabled in models:
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-        combined = f"SYSTEM INSTRUCTIONS: {system_prompt}\n\nUSER PROMPT: {user_prompt}"
-        body = {
-            "contents": [{"role": "user", "parts": [{"text": combined}]}],
-            "generationConfig": {"temperature": 0.0},
-        }
-        if search_enabled:
-            body["tools"] = [{"googleSearch": {}}]
-        else:
-            body["generationConfig"]["responseMimeType"] = "application/json"
-
-        try:
-            req_data = json.dumps(body).encode("utf-8")
-            req = urllib.request.Request(
-                url,
-                data=req_data,
-                headers={
-                    "Content-Type": "application/json",
-                    "x-goog-api-key": api_key,
-                },
-            )
-            with urllib.request.urlopen(req, timeout=25) as resp:
-                if resp.status == 200:
-                    data = json.loads(resp.read().decode("utf-8"))
-                    cand = data.get("candidates", [{}])[0]
-                    parts = cand.get("content", {}).get("parts", [])
-                    txt = "".join([p.get("text", "") for p in parts if "text" in p])
-                    parsed = parse_json_response(txt)
-                    if parsed and isinstance(parsed, dict):
-                        parsed["model_used"] = model
-                        return parsed
-        except urllib.error.HTTPError as e:
-            if e.code == 429:
-                time.sleep(1.5)
-                continue
-        except Exception:
-            continue
-
-    return {"status": "error", "reason": "All Gemini models exhausted"}
+    return _call_gemini(system_prompt, user_prompt, use_search=use_search, api_key=api_key)
 
 
-def load_all_players_catalog():
-    if os.path.exists("all_players.json"):
-        try:
-            with open("all_players.json", "r", encoding="utf-8") as f:
-                data = json.load(f)
-
-                def _n(s):
-                    return normalize_text(
-                        s,
-                        strip_invisible=False,
-                        latin_map=None,
-                        unicode_form="NFKD",
-                        ascii_only=False,
-                        lowercase=True,
-                        punctuation_mode="preserve",
-                        collapse_whitespace=False,
-                    )
-
-                return {_n(p["Name"]): p for p in data if "Name" in p}
-        except Exception:
-            pass
-    return {}
+def load_all_players_catalog(catalog_path=None):
+    return _load_all_players_catalog(
+        catalog_path=catalog_path,
+        include_aliases=False,
+        fallback_js=False,
+    )
 
 
 def verify_puzzle_table(excluded_star, table_label, existing_answers, api_key=None, catalog=None):
@@ -187,22 +88,8 @@ def verify_puzzle_table(excluded_star, table_label, existing_answers, api_key=No
         return "error", [], "Invalid response format"
 
     # Compare with existing
-    import re
-
-    def _norm(s):
-        return normalize_text(
-            s,
-            strip_invisible=False,
-            latin_map=None,
-            unicode_form="NFKD",
-            ascii_only=False,
-            lowercase=True,
-            punctuation_mode="preserve",
-            collapse_whitespace=False,
-        )
-
-    existing_norm = {_norm(a) for a in existing_answers}
-    excluded_norm = _norm(excluded_star)
+    existing_norm = {normalize_name(a) for a in existing_answers}
+    excluded_norm = normalize_name(excluded_star)
 
     # Programmatic cutoff check for peak market value
     val_m = re.search(r"peak(?:\s+market\s+value)?\s*[≥>=]+\s*€?(\d+)M", table_label, re.IGNORECASE)
@@ -215,7 +102,7 @@ def verify_puzzle_table(excluded_star, table_label, existing_answers, api_key=No
     for cand in qualifying:
         if not cand or not isinstance(cand, str):
             continue
-        cnorm = _norm(cand)
+        cnorm = normalize_name(cand)
         if cnorm == excluded_norm:
             continue
         if cnorm not in existing_norm:
@@ -229,35 +116,8 @@ def verify_puzzle_table(excluded_star, table_label, existing_answers, api_key=No
     return "ok", missing, res.get("model_used", "gemini")
 
 
-def update_puzzle_in_csv(puzzle_num, table_num, additions):
-    csv_path = "daily_anyone_but_games.csv"
-    if not os.path.exists(csv_path) or not additions:
-        return False
-
-    rows = []
-    updated = False
-    with open(csv_path, "r", encoding="utf-8") as f:
-        reader = csv.DictReader(f)
-        fieldnames = reader.fieldnames
-        for r in reader:
-            if (
-                int(r.get("game_day", 0)) == puzzle_num
-                and int(r.get("table_number", 0)) == table_num
-            ):
-                cur = json.loads(r.get("answers", "[]"))
-                combined = _dedupe_canonical_names(cur + additions)
-                r["answers"] = json.dumps(combined, ensure_ascii=False)
-                r["answer_count"] = str(len(combined))
-                updated = True
-            rows.append(r)
-
-    if updated:
-        with open(csv_path, "w", encoding="utf-8", newline="") as f:
-            writer = csv.DictWriter(f, fieldnames=fieldnames)
-            writer.writeheader()
-            writer.writerows(rows)
-        return True
-    return False
+def update_puzzle_in_csv(puzzle_num, table_num, additions, csv_path="daily_anyone_but_games.csv"):
+    return update_anyone_but_csv_pool(puzzle_num, table_num, additions, csv_path=csv_path)
 
 
 def verify_puzzle(puzzle_num, fix=False, api_key=None):
