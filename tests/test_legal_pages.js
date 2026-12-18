@@ -251,9 +251,10 @@ assert(
   'es/terms.html must display refreshed Spanish last-updated date'
 );
 assert(
-  esTermsHtml.includes("Lin'em Up") &&
+  esTermsHtml.includes('Once Inicial') &&
     esTermsHtml.includes('Top Fichajes') &&
-    esTermsHtml.includes('Cualquiera Menos'),
+    esTermsHtml.includes('Cualquiera Menos') &&
+    esTermsHtml.includes('Compañeros'),
   'es/terms.html must list localized game modes'
 );
 console.log(
@@ -305,8 +306,8 @@ for (const [label, html] of [
     `${label} must include BreadcrumbList JSON-LD`
   );
   assert(
-    html.includes('data-action="open-feedback"'),
-    `${label} must include direct feedback modal trigger`
+    html.includes('id="contact-form"') && html.includes('submitFeedbackPayload'),
+    `${label} must include inline contact form wired to submitFeedbackPayload`
   );
   assert(html.includes('Groq AI'), `${label} must document Groq AI VAR pipeline`);
   assert(html.includes('Google Apps Script'), `${label} must document Google Apps Script backend`);

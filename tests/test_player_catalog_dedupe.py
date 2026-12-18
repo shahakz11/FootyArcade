@@ -211,7 +211,9 @@ class TestPlayerCatalogDedupe(unittest.TestCase):
         players_dir = os.path.join(ROOT_DIR, "games", "catalog", "players")
         self.assertTrue(os.path.isdir(players_dir), "Missing games/catalog/players")
 
-        shard_files = sorted(f for f in os.listdir(players_dir) if f.endswith(".json"))
+        shard_files = sorted(
+            f for f in os.listdir(players_dir) if f.endswith(".json") and not f.startswith("_")
+        )
         self.assertGreater(len(shard_files), 400)
 
         unique_players = set()

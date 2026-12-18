@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-    <title>Archivo #46 | Trivia Inversa de Fútbol - Cualquiera Menos | Playmaker</title>
+    <title>Archivo #47 | Trivia Inversa de Fútbol - Cualquiera Menos | Playmaker</title>
     <meta name="description" content="Nombra futbolistas válidos en 3 tablas de criterios excepto a la estrella excluida de hoy. Puzzle diario gratis de trivia inversa en Playmaker."/>
     <meta name="keywords" content="anyone but, football trivia, soccer quiz, daily football puzzle, transfer quiz, inverse trivia, playmaker"/>
     <meta name="robots" content="noindex, follow"/>
@@ -23,7 +23,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="../../assets/apple-touch-icon.png"/>
 
     <!-- Social Share Preview (OpenGraph / Twitter) -->
-    <meta property="og:title" content="Archivo #46 | Trivia Inversa de Fútbol - Cualquiera Menos | Playmaker"/>
+    <meta property="og:title" content="Archivo #47 | Trivia Inversa de Fútbol - Cualquiera Menos | Playmaker"/>
     <meta property="og:description" content="Nombra futbolistas válidos en 3 tablas de criterios excepto a la estrella excluida de hoy. Puzzle diario gratis de trivia inversa en Playmaker."/>
     <meta property="og:image" content="https://playmaker.best/assets/social_share.png"/>
     <meta property="og:image:secure_url" content="https://playmaker.best/assets/social_share.png"/>
@@ -37,35 +37,12 @@
     <meta property="og:locale:alternate" content="en_US"/>
     <meta name="twitter:card" content="summary_large_image"/>
     <meta name="twitter:site" content="@best.playmaker"/>
-    <meta name="twitter:title" content="Archivo #46 | Trivia Inversa de Fútbol - Cualquiera Menos | Playmaker"/>
+    <meta name="twitter:title" content="Archivo #47 | Trivia Inversa de Fútbol - Cualquiera Menos | Playmaker"/>
     <meta name="twitter:description" content="Nombra futbolistas válidos en 3 tablas de criterios excepto a la estrella excluida de hoy. Puzzle diario gratis de trivia inversa en Playmaker."/>
     <meta name="twitter:image" content="https://playmaker.best/assets/social_share.png"/>
 
     <!-- Google tag (gtag.js) with Google Consent Mode v2 -->
-    <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      var _storedConsent = null;
-      try { _storedConsent = localStorage.getItem('playmaker_cookie_consent') || (localStorage.getItem('footy_consent') === 'accepted' ? 'granted' : (localStorage.getItem('footy_consent') === 'declined' ? 'denied' : null)); } catch(e) {}
-      if (_storedConsent === 'granted') {
-        gtag('consent', 'default', {
-          'ad_storage': 'granted',
-          'ad_user_data': 'granted',
-          'ad_personalization': 'granted',
-          'analytics_storage': 'granted'
-        });
-      } else {
-        gtag('consent', 'default', {
-          'ad_storage': 'denied',
-          'ad_user_data': 'denied',
-          'ad_personalization': 'denied',
-          'analytics_storage': 'denied',
-          'wait_for_update': 500
-        });
-      }
-      gtag("js", new Date());
-      gtag("config", "G-8BC1041NX3");
-    </script>
+    <script src="../../games/footy-consent-init.js?v=17"></script>
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
 
     <!-- Tailwind & Google Fonts -->
@@ -75,38 +52,20 @@
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,diversity_3,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
     
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../../games/tailwind.min.css?v=16"/>
-    <link rel="stylesheet" href="../../games/footy-ui.min.css?v=16"/>
+    <link rel="stylesheet" href="../../games/tailwind.min.css?v=17"/>
+    <link rel="stylesheet" href="../../games/footy-ui.min.css?v=17"/>
 
     <style>
         :root {
             --fa-accent-rgb: 255, 0, 85;
             --fa-accent-glow: rgba(255, 0, 85, 0.25);
-        }
-
-        .neon-text-glow {
-            text-shadow: 0 0 20px rgba(255, 0, 85, 0.45);
+            --fa-text-glow-blur: 20px;
+            --fa-text-glow-color: rgba(255, 0, 85, 0.45);
         }
 
         .excluded-card-glow {
             box-shadow: 0 0 30px rgba(255, 0, 85, 0.2), inset 0 0 15px rgba(255, 0, 85, 0.08);
             border-color: rgba(255, 0, 85, 0.5) !important;
-        }
-
-        @keyframes subtle-pulse {
-            0%, 100% { transform: scale(1); opacity: 0.95; }
-            50% { transform: scale(1.03); opacity: 1; }
-        }
-        .pulse-anim {
-            animation: subtle-pulse 2s ease-in-out 2;
-        }
-
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(4px); }
-            to   { opacity: 1; transform: translateY(0); }
-        }
-        .animate-fadeIn {
-            animation: fadeIn 0.25s ease-out forwards;
         }
 
         .slot-solved {
@@ -722,15 +681,15 @@
     </footer>
 
     <!-- Shared component libraries -->
-    <script src="../../games/footy-i18n.min.js?v=16"></script>
-    <script src="../../games/footy-ui.min.js?v=16"></script>
+    <script src="../../games/footy-i18n.min.js?v=17"></script>
+    <script src="../../games/footy-ui.min.js?v=17"></script>
 
     
     <script id="daily-game-data">
-        const DAILY_ANYONEBUT_GAME = {"excluded_player": "Mohammed Kudus", "excluded_player_id": 543499, "total_tables": 3, "tables": [{"table_number": 1, "label": "Played for BOTH Ajax \u0026 Tottenham Hotspur", "answer_count": 12, "answers": ["Christian Eriksen", "Davinson Sánchez", "Edgar Davids", "Jan Vertonghen", "Mido", "Mounir El Hamdaoui", "Rafael van der Vaart", "Steven Bergwijn", "Steven Pienaar", "Teemu Tainio", "Thimothée Atouba", "Toby Alderweireld"]}, {"table_number": 2, "label": "Jugó en West Ham United (valor de mercado máx. ≥ €50M)", "answer_count": 7, "answers": ["Carlos Soler", "Declan Rice", "Evan Ferguson", "Jarrod Bowen", "Kalvin Phillips", "Lucas Paquetá", "Mateus Fernandes"]}, {"table_number": 3, "label": "Ghanés con 50+ goles en su carrera", "answer_count": 8, "answers": ["André Ayew", "Antoine Semenyo", "Iñaki Williams", "Jordan Ayew", "Kevin-Prince Boateng", "Michael Essien", "Sulley Muntari", "Thomas Partey"]}]};
+        const DAILY_ANYONEBUT_GAME = {"excluded_player": "Paul Pogba", "excluded_player_id": 122153, "total_tables": 3, "tables": [{"table_number": 1, "label": "Francés que jugó en Manchester United", "answer_count": 13, "answers": ["Anthony Martial", "David Bellion", "Eric Cantona", "Fabien Barthez", "Gabriel Obertan", "Laurent Blanc", "Leny Yoro", "Louis Saha", "Mikaël Silvestre", "Morgan Schneiderlin", "Patrice Evra", "Raphaël Varane", "Willy Kambwala"]}, {"table_number": 2, "label": "Played for BOTH Juventus \u0026 Manchester United", "answer_count": 7, "answers": ["Carlos Tevez", "Cristiano Ronaldo", "Edwin van der Sar", "Matthijs de Ligt", "Patrice Evra", "Zlatan Ibrahimović", "Ángel Di María"]}, {"table_number": 3, "label": "Jugó en Manchester United (valor de mercado máx. ≥ €80M)", "answer_count": 9, "answers": ["Bruno Fernandes", "Bryan Mbeumo", "Casemiro", "Christian Eriksen", "Cristiano Ronaldo", "Jadon Sancho", "Marcus Rashford", "Raphaël Varane", "Romelu Lukaku"]}]};
         const GAME_NOTE = "Apariciones y traspasos oficiales desde 1990 hasta junio de 2026.";
-        const PUZZLE_NUMBER    = 46;
-        const PUZZLE_ID        = 46;
+        const PUZZLE_NUMBER    = 47;
+        const PUZZLE_ID        = 47;
         const IS_BACK_IN_TIME  = true;
         if (typeof FootyI18n !== 'undefined') FootyI18n.setLang('es');
         const MAX_BACK_DAYS    = 7;

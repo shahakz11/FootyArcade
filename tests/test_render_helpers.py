@@ -1,0 +1,489 @@
+#!/usr/bin/env python3
+"""
+tests/test_render_helpers.py
+
+Comprehensive unit test suite for scripts/render_helpers.py:
+- get_ffmpeg_exe() and FFMPEG_EXE fallback behavior
+- get_font() search order, bold/regular selection, base_dir override, and fallbacks
+- draw_text_with_outline_and_shadow() default & custom stroke/shadow parameters
+- center_crop_and_fill() aspect-ratio cropping, exact output dimensions, and lazy cv2 import
+- get_n_minus_2_date() boundary cases and default reference date
+- build_h264_mux_cmd() and build_rawvideo_pipe_cmd() flag combinations
+- Guardrails verifying zero duplicate local helper definitions in root render scripts
+"""
+
+import ast
+import builtins
+import datetime
+import importlib
+import os
+import sys
+import tempfile
+import unittest
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
+
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, BASE_DIR)
+
+from scripts import render_helpers as rh
+
+
+class TestFfmpegDiscovery(unittest.TestCase):
+    def test_get_ffmpeg_exe_uses_imageio_ffmpeg_when_available(self):
+        fake_mod = SimpleNamespace(get_ffmpeg_exe=lambda: "/custom/path/ffmpeg-bin")
+        with patch.dict(sys.modules, {"imageio_ffmpeg": fake_mod}):
+            self.assertEqual(rh.get_ffmpeg_exe(), "/custom/path/ffmpeg-bin")
+
+    def test_get_ffmpeg_exe_falls_back_when_imageio_raises(self):
+        def _boom():
+            raise RuntimeError("missing binary")
+
+        fake_mod = SimpleNamespace(get_ffmpeg_exe=_boom)
+        with patch.dict(sys.modules, {"imageio_ffmpeg": fake_mod}):
+            self.assertEqual(rh.get_ffmpeg_exe(), "ffmpeg")
+
+    def test_get_ffmpeg_exe_falls_back_when_imageio_returns_empty(self):
+        fake_mod = SimpleNamespace(get_ffmpeg_exe=lambda: "")
+        with patch.dict(sys.modules, {"imageio_ffmpeg": fake_mod}):
+            self.assertEqual(rh.get_ffmpeg_exe(), "ffmpeg")
+
+    def test_get_ffmpeg_exe_falls_back_when_import_fails(self):
+        real_import = builtins.__import__
+
+        def _fake_import(name, *args, **kwargs):
+            if name == "imageio_ffmpeg":
+                raise ImportError("No module named 'imageio_ffmpeg'")
+            return real_import(name, *args, **kwargs)
+
+        with patch.dict(sys.modules, {"imageio_ffmpeg": None}):
+            with patch("builtins.__import__", side_effect=_fake_import):
+                self.assertEqual(rh.get_ffmpeg_exe(), "ffmpeg")
+
+    def test_module_level_ffmpeg_exe_is_non_empty_string(self):
+        self.assertIsInstance(rh.FFMPEG_EXE, str)
+        self.assertTrue(len(rh.FFMPEG_EXE) > 0)
+
+
+class TestGetFont(unittest.TestCase):
+    def test_get_font_prefers_base_dir_assets_fonts(self):
+        try:
+            from PIL import ImageFont  # noqa: F401
+        except ImportError:
+            self.skipTest("Pillow not installed in this Python environment")
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            fonts_dir = os.path.join(tmpdir, "assets", "fonts")
+            os.makedirs(fonts_dir)
+            regular_path = os.path.join(fonts_dir, "Arial.ttf")
+            bold_path = os.path.join(fonts_dir, "Arial-Bold.ttf")
+            open(regular_path, "wb").close()
+            open(bold_path, "wb").close()
+
+            sentinel_regular = object()
+            sentinel_bold = object()
+
+            def _fake_truetype(path, size):
+                if path == regular_path:
+                    return sentinel_regular
+                if path == bold_path:
+                    return sentinel_bold
+                raise OSError("unexpected path")
+
+            with patch("PIL.ImageFont.truetype", side_effect=_fake_truetype) as mock_tt:
+                self.assertIs(rh.get_font(24, bold=False, base_dir=tmpdir), sentinel_regular)
+                mock_tt.assert_called_with(regular_path, 24)
+
+                self.assertIs(rh.get_font(36, bold=True, base_dir=tmpdir), sentinel_bold)
+                mock_tt.assert_called_with(bold_path, 36)
+
+    def test_get_font_skips_unreadable_font_and_falls_back_to_dejavu_name(self):
+        try:
+            from PIL import ImageFont  # noqa: F401
+        except ImportError:
+            self.skipTest("Pillow not installed in this Python environment")
+
+        sentinel = object()
+
+        def _fake_truetype(path, size):
+            if path == "DejaVuSans-Bold.ttf":
+                return sentinel
+            raise OSError("corrupt font")
+
+        with (
+            patch("os.path.exists", return_value=True),
+            patch("PIL.ImageFont.truetype", side_effect=_fake_truetype),
+        ):
+            self.assertIs(rh.get_font(32, bold=True), sentinel)
+
+    def test_get_font_falls_back_to_load_default_when_all_fail(self):
+        try:
+            from PIL import ImageFont  # noqa: F401
+        except ImportError:
+            self.skipTest("Pillow not installed in this Python environment")
+
+        sentinel_default = object()
+        with (
+            patch("os.path.exists", return_value=False),
+            patch("PIL.ImageFont.truetype", side_effect=OSError("missing")),
+            patch("PIL.ImageFont.load_default", return_value=sentinel_default) as mock_default,
+        ):
+            result = rh.get_font(28, bold=False)
+            self.assertIs(result, sentinel_default)
+            mock_default.assert_called_once()
+
+    def test_get_font_loads_real_font_from_repo(self):
+        try:
+            from PIL import ImageFont  # noqa: F401
+        except ImportError:
+            self.skipTest("Pillow not installed in this Python environment")
+
+        font_reg = rh.get_font(28, bold=False)
+        font_bold = rh.get_font(28, bold=True)
+        self.assertIsNotNone(font_reg)
+        self.assertIsNotNone(font_bold)
+
+
+class TestDrawTextWithOutlineAndShadow(unittest.TestCase):
+    def test_default_shadow_offset_and_call_order(self):
+        mock_draw = MagicMock()
+        fake_font = object()
+
+        rh.draw_text_with_outline_and_shadow(
+            mock_draw,
+            (540, 960),
+            "WHO AM I?",
+            fake_font,
+        )
+
+        self.assertEqual(mock_draw.text.call_count, 2)
+        shadow_call, fg_call = mock_draw.text.call_args_list
+
+        # Default stroke_width=5 -> shadow_offset = 5 + 4 = 9
+        self.assertEqual(shadow_call.args, ((549, 969), "WHO AM I?"))
+        self.assertEqual(
+            shadow_call.kwargs,
+            {"font": fake_font, "fill": (0, 0, 0, 160), "anchor": "mm"},
+        )
+
+        self.assertEqual(fg_call.args, ((540, 960), "WHO AM I?"))
+        self.assertEqual(
+            fg_call.kwargs,
+            {
+                "font": fake_font,
+                "fill": (255, 255, 255, 255),
+                "stroke_width": 5,
+                "stroke_fill": (0, 0, 0, 240),
+                "anchor": "mm",
+            },
+        )
+
+    def test_explicit_shadow_offset_and_shadow_color(self):
+        mock_draw = MagicMock()
+        fake_font = object()
+
+        rh.draw_text_with_outline_and_shadow(
+            mock_draw,
+            (100, 200),
+            "TEST",
+            fake_font,
+            fill_color=(0, 240, 120),
+            stroke_color=(0, 0, 0, 255),
+            stroke_width=7,
+            anchor="la",
+            shadow_offset=10,
+            shadow_color=(0, 0, 0, 150),
+        )
+
+        shadow_call, fg_call = mock_draw.text.call_args_list
+        self.assertEqual(shadow_call.args, ((110, 210), "TEST"))
+        self.assertEqual(
+            shadow_call.kwargs,
+            {"font": fake_font, "fill": (0, 0, 0, 150), "anchor": "la"},
+        )
+        self.assertEqual(fg_call.args, ((100, 200), "TEST"))
+        self.assertEqual(
+            fg_call.kwargs,
+            {
+                "font": fake_font,
+                "fill": (0, 240, 120),
+                "stroke_width": 7,
+                "stroke_fill": (0, 0, 0, 255),
+                "anchor": "la",
+            },
+        )
+
+
+class TestCenterCropAndFill(unittest.TestCase):
+    def test_module_import_does_not_require_cv2(self):
+        real_import = builtins.__import__
+
+        def _block_cv2(name, *args, **kwargs):
+            if name == "cv2":
+                raise ImportError("cv2 intentionally blocked")
+            return real_import(name, *args, **kwargs)
+
+        with patch.dict(sys.modules, {"cv2": None}):
+            with patch("builtins.__import__", side_effect=_block_cv2):
+                reloaded = importlib.reload(rh)
+                self.assertEqual(
+                    reloaded.get_n_minus_2_date(datetime.date(2026, 10, 10)),
+                    datetime.date(2026, 10, 8),
+                )
+
+    def test_landscape_portrait_square_and_exact_frames(self):
+        try:
+            import cv2  # noqa: F401
+            import numpy as np
+        except ImportError:
+            self.skipTest("OpenCV / NumPy not installed in this Python environment")
+
+        # Landscape 1920x1080 -> 1080x1920
+        landscape = np.zeros((1080, 1920, 3), dtype=np.uint8)
+        landscape[:, 900:1020] = (0, 255, 0)  # centered vertical stripe
+        out_land = rh.center_crop_and_fill(landscape, 1080, 1920)
+        self.assertEqual(out_land.shape, (1920, 1080, 3))
+        # Center pixel should preserve the centered green stripe
+        self.assertGreater(int(out_land[960, 540, 1]), 200)
+
+        # Portrait 720x1280 -> 1080x1920
+        portrait = np.full((1280, 720, 3), 42, dtype=np.uint8)
+        out_port = rh.center_crop_and_fill(portrait, 1080, 1920)
+        self.assertEqual(out_port.shape, (1920, 1080, 3))
+
+        # Square 500x500 -> 200x400
+        square = np.full((500, 500, 3), 128, dtype=np.uint8)
+        out_sq = rh.center_crop_and_fill(square, 200, 400)
+        self.assertEqual(out_sq.shape, (400, 200, 3))
+
+        # Exact size 320x240 -> 320x240
+        exact = np.full((240, 320, 3), 77, dtype=np.uint8)
+        out_exact = rh.center_crop_and_fill(exact, 320, 240)
+        self.assertEqual(out_exact.shape, (240, 320, 3))
+
+
+class TestGetNMinus2Date(unittest.TestCase):
+    def test_standard_date(self):
+        self.assertEqual(
+            rh.get_n_minus_2_date(datetime.date(2026, 10, 18)),
+            datetime.date(2026, 10, 16),
+        )
+
+    def test_month_and_year_boundaries(self):
+        self.assertEqual(
+            rh.get_n_minus_2_date(datetime.date(2026, 10, 1)),
+            datetime.date(2026, 9, 29),
+        )
+        self.assertEqual(
+            rh.get_n_minus_2_date(datetime.date(2026, 1, 1)),
+            datetime.date(2025, 12, 30),
+        )
+
+    def test_leap_year_boundary(self):
+        self.assertEqual(
+            rh.get_n_minus_2_date(datetime.date(2024, 3, 1)),
+            datetime.date(2024, 2, 28),
+        )
+
+    def test_default_uses_today_minus_two(self):
+        expected = datetime.date.today() - datetime.timedelta(days=2)
+        self.assertEqual(rh.get_n_minus_2_date(), expected)
+
+
+class TestFfmpegCommandBuilders(unittest.TestCase):
+    def test_build_h264_mux_cmd_without_audio(self):
+        cmd = rh.build_h264_mux_cmd(
+            "raw.mp4",
+            "out.mp4",
+            ffmpeg_exe="/usr/bin/ffmpeg",
+        )
+        self.assertEqual(
+            cmd,
+            [
+                "/usr/bin/ffmpeg",
+                "-y",
+                "-i",
+                "raw.mp4",
+                "-c:v",
+                "libx264",
+                "-preset",
+                "fast",
+                "-crf",
+                "18",
+                "-pix_fmt",
+                "yuv420p",
+                "-movflags",
+                "+faststart",
+                "out.mp4",
+            ],
+        )
+
+    def test_build_h264_mux_cmd_with_looped_audio(self):
+        cmd = rh.build_h264_mux_cmd(
+            "raw.mp4",
+            "out.mp4",
+            audio_input="music.mp3",
+            loop_audio=True,
+            faststart=True,
+            ffmpeg_exe="/usr/bin/ffmpeg",
+        )
+        self.assertEqual(
+            cmd,
+            [
+                "/usr/bin/ffmpeg",
+                "-y",
+                "-i",
+                "raw.mp4",
+                "-stream_loop",
+                "-1",
+                "-i",
+                "music.mp3",
+                "-c:v",
+                "libx264",
+                "-preset",
+                "fast",
+                "-crf",
+                "18",
+                "-pix_fmt",
+                "yuv420p",
+                "-c:a",
+                "aac",
+                "-b:a",
+                "192k",
+                "-movflags",
+                "+faststart",
+                "-shortest",
+                "out.mp4",
+            ],
+        )
+
+    def test_build_h264_mux_cmd_with_audio_no_loop_no_faststart(self):
+        cmd = rh.build_h264_mux_cmd(
+            "raw.mp4",
+            "out.mp4",
+            audio_input="music.wav",
+            loop_audio=False,
+            faststart=False,
+            preset="medium",
+            crf=20,
+            audio_bitrate="128k",
+            ffmpeg_exe="ffmpeg",
+        )
+        self.assertNotIn("-stream_loop", cmd)
+        self.assertNotIn("-movflags", cmd)
+        self.assertIn("-shortest", cmd)
+        self.assertEqual(cmd[cmd.index("-preset") + 1], "medium")
+        self.assertEqual(cmd[cmd.index("-crf") + 1], "20")
+        self.assertEqual(cmd[cmd.index("-b:a") + 1], "128k")
+
+    def test_build_rawvideo_pipe_cmd_with_audio(self):
+        cmd = rh.build_rawvideo_pipe_cmd(
+            "flight.mp4",
+            width=1080,
+            height=1920,
+            fps=30,
+            audio_input="career_audio.wav",
+            faststart=False,
+            ffmpeg_exe="/usr/bin/ffmpeg",
+        )
+        self.assertEqual(
+            cmd,
+            [
+                "/usr/bin/ffmpeg",
+                "-y",
+                "-f",
+                "rawvideo",
+                "-vcodec",
+                "rawvideo",
+                "-s",
+                "1080x1920",
+                "-pix_fmt",
+                "rgb24",
+                "-r",
+                "30",
+                "-i",
+                "-",
+                "-i",
+                "career_audio.wav",
+                "-c:v",
+                "libx264",
+                "-preset",
+                "fast",
+                "-crf",
+                "18",
+                "-pix_fmt",
+                "yuv420p",
+                "-c:a",
+                "aac",
+                "-b:a",
+                "192k",
+                "-shortest",
+                "flight.mp4",
+            ],
+        )
+
+    def test_build_rawvideo_pipe_cmd_without_audio_with_faststart(self):
+        cmd = rh.build_rawvideo_pipe_cmd(
+            "silent.mp4",
+            width=720,
+            height=1280,
+            fps=24,
+            audio_input=None,
+            faststart=True,
+            ffmpeg_exe="ffmpeg",
+        )
+        self.assertIn("-movflags", cmd)
+        self.assertNotIn("-c:a", cmd)
+        self.assertNotIn("-shortest", cmd)
+        self.assertEqual(cmd[cmd.index("-s") + 1], "720x1280")
+        self.assertEqual(cmd[cmd.index("-r") + 1], "24")
+
+
+class TestNoDuplicateDefinitionsInRenderScripts(unittest.TestCase):
+    FORBIDDEN_LOCAL_DEFS = {
+        "get_font",
+        "draw_text_with_outline_and_shadow",
+        "center_crop_and_fill",
+        "get_n_minus_2_date",
+        "get_ffmpeg_exe",
+    }
+
+    ROOT_RENDER_SCRIPTS = [
+        "render_arcade_short.py",
+        "render_career_flight_short.py",
+        "render_played_with_short.py",
+        "render_teammates_short.py",
+        "render_ugc_short.py",
+    ]
+
+    def test_zero_local_helper_definitions_remain(self):
+        for rel_path in self.ROOT_RENDER_SCRIPTS:
+            full_path = os.path.join(BASE_DIR, rel_path)
+            with open(full_path, "r", encoding="utf-8") as f:
+                tree = ast.parse(f.read(), filename=rel_path)
+
+            defined_funcs = {
+                node.name
+                for node in tree.body
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+            }
+            overlap = defined_funcs & self.FORBIDDEN_LOCAL_DEFS
+            self.assertEqual(
+                overlap,
+                set(),
+                f"{rel_path} still defines duplicated helper(s): {sorted(overlap)}",
+            )
+
+            # Verify no local imageio_ffmpeg discovery assignment remains
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Import):
+                    imported = {alias.name for alias in node.names}
+                    self.assertNotIn(
+                        "imageio_ffmpeg",
+                        imported,
+                        f"{rel_path} should import FFMPEG_EXE from scripts.render_helpers",
+                    )
+
+
+if __name__ == "__main__":
+    unittest.main()

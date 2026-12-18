@@ -181,7 +181,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
     def test_unified_asset_version_across_index_and_compiled_games(self):
         expected_v = fetch_daily.ASSET_VERSION
         asset_re = re.compile(
-            r'(?:href|src)=["\'](?:\.\./)*games/(tailwind\.min\.css|footy-ui\.min\.css|footy-ui\.min\.js|footy-i18n\.min\.js|footy-lobby\.min\.js)(\?v=[^"\']*)?["\']'
+            r'(?:href|src)=["\'](?:\.\./)*games/(tailwind\.min\.css|footy-ui\.min\.css|footy-consent-init\.js|footy-ui\.min\.js|footy-i18n\.min\.js|footy-lobby\.min\.js)(\?v=[^"\']*)?["\']'
         )
         homepages = {
             os.path.join(ROOT_DIR, "index.html"),
@@ -201,6 +201,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             expected_assets = {
                 "tailwind.min.css",
                 "footy-ui.min.css",
+                "footy-consent-init.js",
                 "footy-ui.min.js",
                 "footy-i18n.min.js",
             }
@@ -240,6 +241,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             "'./es/offline.html'",
             f"'./games/tailwind.min.css?v={expected_v}'",
             f"'./games/footy-ui.min.css?v={expected_v}'",
+            f"'./games/footy-consent-init.js?v={expected_v}'",
             f"'./games/footy-i18n.min.js?v={expected_v}'",
             f"'./games/footy-ui.min.js?v={expected_v}'",
             f"'./games/footy-lobby.min.js?v={expected_v}'",
@@ -300,7 +302,12 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
 
         match = re.search(r"const\s+FAST_DIACRITIC_MAP\s*=\s*\{(.*?)\};", js, re.S)
         self.assertIsNotNone(match, "FAST_DIACRITIC_MAP not found in games/footy-ui.js")
-        pairs = re.findall(r"'([^']+)'\s*:\s*'([^']+)'", match.group(1))
+        pairs = [
+            (q_key or bare_key, val)
+            for q_key, bare_key, val in re.findall(
+                r"(?:'([^']+)'|([^\s:,{}'\"]+))\s*:\s*'([^']+)'", match.group(1)
+            )
+        ]
         self.assertGreaterEqual(
             len(pairs), 173, f"Expected at least 173 FAST_DIACRITIC_MAP keys, found {len(pairs)}"
         )
