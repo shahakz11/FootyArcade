@@ -936,7 +936,6 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
         ),
         # Lives & Progress
         ("Lives:&nbsp;", "Vidas:&nbsp;"),
-        ("Lives:", "Vidas:"),
         ("Guessed:&nbsp;", "Adivinados:&nbsp;"),
         ("Guessed:", "Adivinados:"),
         ("Progress:", "Progreso:"),
@@ -1523,6 +1522,9 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
 
     for orig, rep in global_replacements:
         es_html = es_html.replace(orig, rep)
+
+    # Translate standalone "Lives:" labels without corrupting JS keys like "initialLives:"
+    es_html = re.sub(r"(?<![A-Za-z0-9_$])Lives:", "Vidas:", es_html)
 
     # Multiline / Flexible whitespace heading replacements
     regex_headings = [

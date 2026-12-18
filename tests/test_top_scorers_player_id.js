@@ -20,12 +20,17 @@ const templateHtml = fs.readFileSync(
   path.join(__dirname, '..', 'templates', 'top_scorers_template.html'),
   'utf8'
 );
+const footyI18nCode = fs.readFileSync(path.join(__dirname, '..', 'games', 'footy-i18n.js'), 'utf8');
 const footyUiCode = fs.readFileSync(path.join(__dirname, '..', 'games', 'footy-ui.js'), 'utf8');
+const footyTop10EngineCode = fs.readFileSync(
+  path.join(__dirname, '..', 'games', 'footy-top10-engine.js'),
+  'utf8'
+);
 
-// Extract the main inline <script> block containing GAME_ID = 'top_scorers'
+// Extract the main inline <script> block containing FootyTop10.init with gameId: 'top_scorers'
 const scriptMatches = [...templateHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)];
-const mainScriptObj = scriptMatches.find((m) =>
-  m[1].includes("const GAME_ID      = 'top_scorers'")
+const mainScriptObj = scriptMatches.find(
+  (m) => m[1].includes('FootyTop10.init(') && m[1].includes("gameId: 'top_scorers'")
 );
 assert(mainScriptObj, 'Could not locate main Top Scorers script block in template');
 const mainScript = mainScriptObj[1];
@@ -233,8 +238,12 @@ function createHarness(gameData, allPlayers, preseedLocalStorage = {}) {
   sandbox.globalThis = sandbox;
 
   vm.createContext(sandbox);
+  vm.runInContext(footyI18nCode, sandbox);
+  sandbox.FootyI18n = sandbox.window.FootyI18n;
   vm.runInContext(footyUiCode, sandbox);
   sandbox.FootyUI = sandbox.window.FootyUI;
+  vm.runInContext(footyTop10EngineCode, sandbox);
+  sandbox.FootyTop10 = sandbox.window.FootyTop10;
 
   // Spy on toast and modal.show
   const origToast = sandbox.FootyUI.toast;
@@ -247,30 +256,25 @@ function createHarness(gameData, allPlayers, preseedLocalStorage = {}) {
   sandbox.FootyUI.trackHint = () => {};
   sandbox.FootyUI.syncPuzzleOverrides = null;
 
-  // Expose internal state helpers by appending getters to script
+  // Expose internal state helpers via the shared FootyTop10 engine instance
   const instrumentedScript =
     mainScript +
     `
         this.__testHooks = {
-            getState: () => ({
-                score,
-                gameOver,
-                guessedPlayers: Array.from(guessedPlayers),
-                manuallyRevealed: Array.from(manuallyRevealed),
-                revealedHints: Array.from(revealedHints),
-                lives: livesCtrl.get(),
-            }),
+            getState: () => window.__footyTop10Instance.getState(),
             selectAndSubmit: async (playerObj) => {
                 const input = document.getElementById('guess-input');
                 input.value = playerObj.Name;
+                const { dropdown } = window.__footyTop10Instance.getControls();
                 dropdown.getSelected = () => playerObj;
-                await submitGuess();
+                await window.__footyTop10Instance.submitGuess();
             },
             typeAndSubmit: async (text) => {
                 const input = document.getElementById('guess-input');
                 input.value = text;
+                const { dropdown } = window.__footyTop10Instance.getControls();
                 dropdown.getSelected = () => null;
-                await submitGuess();
+                await window.__footyTop10Instance.submitGuess();
             },
             getModalCalls: () => modalShows,
         };
@@ -284,8 +288,9 @@ function createHarness(gameData, allPlayers, preseedLocalStorage = {}) {
   // Spy on modal.show after DOMContentLoaded instantiated modal
   vm.runInContext(
     `
-        const _origModalShow = modal.show.bind(modal);
-        modal.show = (opts) => { modalShows.push(opts); _origModalShow(opts); };
+        const _modal = window.__footyTop10Instance.getControls().modal;
+        const _origModalShow = _modal.show.bind(_modal);
+        _modal.show = (opts) => { modalShows.push(opts); _origModalShow(opts); };
     `,
     sandbox
   );
