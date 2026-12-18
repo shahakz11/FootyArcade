@@ -1062,7 +1062,7 @@
     "MarketValue": 80000000
   },
   {
-    "player_id": "custom:player:adrian-mutu-romania-attack",
+    "player_id": 5879,
     "Name": "Adrian Mutu",
     "Nationality": "Romania",
     "Position": "Attack",
@@ -1097,7 +1097,7 @@
     "MarketValue": 80000000
   },
   {
-    "player_id": "custom:player:alberto-gilardino-italy-attack",
+    "player_id": 5878,
     "Name": "Alberto Gilardino",
     "Nationality": "Italy",
     "Position": "Attack",
@@ -1792,7 +1792,7 @@
     "MarketValue": 80000000
   },
   {
-    "player_id": "custom:player:diego-milito-argentina-attack",
+    "player_id": 22202,
     "Name": "Diego Milito",
     "Nationality": "Argentina",
     "Position": "Attack",
@@ -2381,7 +2381,7 @@
     ]
   },
   {
-    "player_id": "custom:player:ivica-olic-croatia-attack",
+    "player_id": 7427,
     "Name": "Ivica Olic",
     "Nationality": "Croatia",
     "Position": "Attack",
@@ -2856,7 +2856,7 @@
     "MarketValue": 80000000
   },
   {
-    "player_id": "custom:player:luca-toni-italy-attack",
+    "player_id": 5980,
     "Name": "Luca Toni",
     "Nationality": "Italy",
     "Position": "Attack",
@@ -4055,7 +4055,7 @@
     "MarketValue": 80000000
   },
   {
-    "player_id": "custom:player:sven-bender-germany-midfield",
+    "player_id": 29993,
     "Name": "Sven Bender",
     "Nationality": "Germany",
     "Position": "Midfield",
@@ -9083,7 +9083,7 @@
     "MarketValue": 30000000
   },
   {
-    "player_id": "custom:player:moussa-marega-mali-attack",
+    "player_id": 283130,
     "Name": "Moussa Marega",
     "Nationality": "Mali",
     "Position": "Attack",
@@ -10293,7 +10293,7 @@
     "MarketValue": 25000000
   },
   {
-    "player_id": "custom:player:antonio-cassano-italy-attack",
+    "player_id": 5962,
     "Name": "Antonio Cassano",
     "Nationality": "Italy",
     "Position": "Attack",
@@ -11497,7 +11497,7 @@
     "MarketValue": 25000000
   },
   {
-    "player_id": "custom:player:wilfried-bony-ivory-coast-attack",
+    "player_id": 81808,
     "Name": "Wilfried Bony",
     "Nationality": "Ivory Coast",
     "Position": "Attack",
@@ -13652,7 +13652,7 @@
     "MarketValue": 20000000
   },
   {
-    "player_id": "custom:player:marco-benassi-italy-midfield",
+    "player_id": 201040,
     "Name": "Marco Benassi",
     "Nationality": "Italy",
     "Position": "Midfield",
@@ -15046,7 +15046,7 @@
     "MarketValue": 18000000
   },
   {
-    "player_id": "custom:player:jefferson-farfan-peru-attack",
+    "player_id": 16649,
     "Name": "Jefferson Farfán",
     "Nationality": "Peru",
     "Position": "Attack",
@@ -18474,7 +18474,7 @@
     "MarketValue": 15000000
   },
   {
-    "player_id": "custom:player:nery-castillo-mexico-attack",
+    "player_id": 9711,
     "Name": "Nery Castillo",
     "Nationality": "Mexico",
     "Position": "Attack",
@@ -19233,7 +19233,7 @@
     "MarketValue": 14000000
   },
   {
-    "player_id": "custom:player:gaetano-d-agostino-italy-midfield",
+    "player_id": 6157,
     "Name": "Gaetano D'Agostino",
     "Nationality": "Italy",
     "Position": "Midfield",
@@ -19992,7 +19992,7 @@
     "MarketValue": 13000000
   },
   {
-    "player_id": "custom:player:camilo-zuniga-colombia-defender",
+    "player_id": 37941,
     "Name": "Camilo Zúñiga",
     "Nationality": "Colombia",
     "Position": "Defender",
@@ -21199,7 +21199,7 @@
     "MarketValue": 12000000
   },
   {
-    "player_id": "custom:player:diafra-sakho-senegal-attack",
+    "player_id": 120610,
     "Name": "Diafra Sakho",
     "Nationality": "Senegal",
     "Position": "Attack",
@@ -22487,7 +22487,7 @@
     "MarketValue": 12000000
   },
   {
-    "player_id": "custom:player:serdar-tasci-germany-defender",
+    "player_id": 34593,
     "Name": "Serdar Tasci",
     "Nationality": "Germany",
     "Position": "Defender",
@@ -22823,7 +22823,7 @@
     "MarketValue": 12000000
   },
   {
-    "player_id": "custom:player:pavel-pogrebnyak-russia-attack",
+    "player_id": 15074,
     "Name": "Pavel Pogrebnyak",
     "Nationality": "Russia",
     "Position": "Attack",
@@ -23526,7 +23526,7 @@
     "MarketValue": 10500000
   },
   {
-    "player_id": "custom:player:mevlut-erdinc-turkey-attack",
+    "player_id": 38360,
     "Name": "Mevlüt Erdinc",
     "Nationality": "Turkey",
     "Position": "Attack",
@@ -24208,7 +24208,7 @@
     "MarketValue": 10000000
   },
   {
-    "player_id": "custom:player:dame-n-doye-senegal-attack",
+    "player_id": 44855,
     "Name": "Dame N'Doye",
     "Nationality": "Senegal",
     "Position": "Attack",
@@ -25877,7 +25877,7 @@
     "MarketValue": 10000000
   },
   {
-    "player_id": "custom:player:olcan-adin-turkey-attack",
+    "player_id": 8491,
     "Name": "Olcan Adin",
     "Nationality": "Turkey",
     "Position": "Attack",
@@ -26979,7 +26979,7 @@
     "MarketValue": 9500000
   },
   {
-    "player_id": "custom:player:olcay-sahan-turkey-attack",
+    "player_id": 36200,
     "Name": "Olcay Sahan",
     "Nationality": "Turkey",
     "Position": "Attack",
@@ -30822,7 +30822,7 @@
     "MarketValue": 8000000
   },
   {
-    "player_id": "custom:player:marco-sau-italy-attack",
+    "player_id": 55801,
     "Name": "Marco Sau",
     "Nationality": "Italy",
     "Position": "Attack",
@@ -32358,7 +32358,7 @@
     "MarketValue": 7500000
   },
   {
-    "player_id": "custom:player:halil-altintop-turkey-midfield",
+    "player_id": 1791,
     "Name": "Halil Altintop",
     "Nationality": "Turkey",
     "Position": "Midfield",
@@ -33051,7 +33051,7 @@
     "MarketValue": 7500000
   },
   {
-    "player_id": "custom:player:sebastian-leto-argentina-attack",
+    "player_id": 39256,
     "Name": "Sebastián Leto",
     "Nationality": "Argentina",
     "Position": "Attack",
@@ -35410,7 +35410,7 @@
     "MarketValue": 7000000
   },
   {
-    "player_id": "custom:player:nicolai-muller-germany-midfield",
+    "player_id": 39426,
     "Name": "Nicolai Müller",
     "Nationality": "Germany",
     "Position": "Midfield",
@@ -36537,7 +36537,7 @@
     "MarketValue": 6500000
   },
   {
-    "player_id": "custom:player:dimitrios-salpingidis-greece-attack",
+    "player_id": 15153,
     "Name": "Dimitrios Salpingidis",
     "Nationality": "Greece",
     "Position": "Attack",
@@ -37398,7 +37398,7 @@
     "MarketValue": 6000000
   },
   {
-    "player_id": "custom:player:aleksandar-prijovic-serbia-attack",
+    "player_id": 61505,
     "Name": "Aleksandar Prijovic",
     "Nationality": "Serbia",
     "Position": "Attack",
@@ -38168,7 +38168,7 @@
     "MarketValue": 6000000
   },
   {
-    "player_id": "custom:player:djordje-despotovic-serbia-attack",
+    "player_id": 167316,
     "Name": "Djordje Despotovic",
     "Nationality": "Serbia",
     "Position": "Attack",
@@ -39330,7 +39330,7 @@
     "MarketValue": 6000000
   },
   {
-    "player_id": "custom:player:libor-kozak-czech-republic-attack",
+    "player_id": 63824,
     "Name": "Libor Kozak",
     "Nationality": "Czech Republic",
     "Position": "Attack",
@@ -49322,7 +49322,7 @@
     "MarketValue": 4500000
   },
   {
-    "player_id": "custom:player:igor-de-camargo-belgium-attack",
+    "player_id": 13023,
     "Name": "Igor de Camargo",
     "Nationality": "Belgium",
     "Position": "Attack",
@@ -50442,7 +50442,7 @@
     "MarketValue": 4500000
   },
   {
-    "player_id": "custom:player:seba-brazil-attack",
+    "player_id": 152176,
     "Name": "Sebá",
     "Nationality": "Brazil",
     "Position": "Attack",
@@ -51086,7 +51086,7 @@
     "MarketValue": 4200000
   },
   {
-    "player_id": "custom:player:vladimir-weiss-slovakia-attack",
+    "player_id": 92701,
     "Name": "Vladimir Weiss",
     "Nationality": "Slovakia",
     "Position": "Attack",
@@ -52017,7 +52017,7 @@
     "MarketValue": 4000000
   },
   {
-    "player_id": "custom:player:cheikh-n-doye-senegal-midfield",
+    "player_id": 282058,
     "Name": "Cheikh N'Doye",
     "Nationality": "Senegal",
     "Position": "Midfield",
@@ -52430,7 +52430,7 @@
     "MarketValue": 4000000
   },
   {
-    "player_id": "custom:player:dennis-oliech-kenya-attack",
+    "player_id": 35748,
     "Name": "Dennis Oliech",
     "Nationality": "Kenya",
     "Position": "Attack",
@@ -55307,7 +55307,7 @@
     "MarketValue": 4000000
   },
   {
-    "player_id": "custom:player:modou-sougou-senegal-attack",
+    "player_id": 33831,
     "Name": "Modou Sougou",
     "Nationality": "Senegal",
     "Position": "Attack",
@@ -55356,7 +55356,7 @@
     "MarketValue": 4000000
   },
   {
-    "player_id": "custom:player:moussa-maazou-niger-attack",
+    "player_id": 68203,
     "Name": "Moussa Maazou",
     "Nationality": "Niger",
     "Position": "Attack",
@@ -55741,7 +55741,7 @@
     "MarketValue": 4000000
   },
   {
-    "player_id": "custom:player:paolo-hurtado-peru-midfield",
+    "player_id": 84318,
     "Name": "Paolo Hurtado",
     "Nationality": "Peru",
     "Position": "Midfield",
@@ -58422,7 +58422,7 @@
     "MarketValue": 3500000
   },
   {
-    "player_id": "custom:player:bjorn-johnsen-norway-attack",
+    "player_id": 250686,
     "Name": "Björn Johnsen",
     "Nationality": "Norway",
     "Position": "Attack",
@@ -62867,7 +62867,7 @@
     "MarketValue": 3400000
   },
   {
-    "player_id": "custom:player:burhan-eser-turkey-attack",
+    "player_id": 33958,
     "Name": "Burhan Eser",
     "Nationality": "Turkey",
     "Position": "Attack",
@@ -63994,7 +63994,7 @@
     "MarketValue": 3000000
   },
   {
-    "player_id": "custom:player:almog-cohen-israel-midfield",
+    "player_id": 56711,
     "Name": "Almog Cohen",
     "Nationality": "Israel",
     "Position": "Midfield",
@@ -64736,7 +64736,7 @@
     "MarketValue": 3000000
   },
   {
-    "player_id": "custom:player:carlos-carbonero-colombia-midfield",
+    "player_id": 136605,
     "Name": "Carlos Carbonero",
     "Nationality": "Colombia",
     "Position": "Midfield",
@@ -64981,7 +64981,7 @@
     "MarketValue": 3000000
   },
   {
-    "player_id": "custom:player:cyriac-ivory-coast-attack",
+    "player_id": 77449,
     "Name": "Cyriac",
     "Nationality": "Ivory Coast",
     "Position": "Attack",
@@ -68824,7 +68824,7 @@
     "MarketValue": 3000000
   },
   {
-    "player_id": "custom:player:morten-duncan-rasmussen-denmark-attack",
+    "player_id": 45219,
     "Name": "Morten ‘Duncan’ Rasmussen",
     "Nationality": "Denmark",
     "Position": "Attack",
@@ -71333,7 +71333,7 @@
     "MarketValue": 3000000
   },
   {
-    "player_id": "custom:player:omer-sismanoglu-turkey-attack",
+    "player_id": 50774,
     "Name": "Ömer Sismanoglu",
     "Nationality": "Turkey",
     "Position": "Attack",
@@ -71984,7 +71984,7 @@
     "MarketValue": 2800000
   },
   {
-    "player_id": "custom:player:paul-alo-o-efoulou-cameroon-attack",
+    "player_id": 57342,
     "Name": "Paul Alo'o Efoulou",
     "Nationality": "Cameroon",
     "Position": "Attack",
@@ -72824,7 +72824,7 @@
     "MarketValue": 2600000
   },
   {
-    "player_id": "custom:player:manucho-angola-attack",
+    "player_id": 64484,
     "Name": "Manucho",
     "Nationality": "Angola",
     "Position": "Attack",
@@ -75484,7 +75484,7 @@
     "MarketValue": 2500000
   },
   {
-    "player_id": "custom:player:gelson-dala-angola-attack",
+    "player_id": 407907,
     "Name": "Gelson Dala",
     "Nationality": "Angola",
     "Position": "Attack",
@@ -77419,7 +77419,7 @@
     "MarketValue": 2500000
   },
   {
-    "player_id": "custom:player:magomed-mitrishev-russia-attack",
+    "player_id": 158865,
     "Name": "Magomed Mitrishev",
     "Nationality": "Russia",
     "Position": "Attack",
@@ -81013,7 +81013,7 @@
     "MarketValue": 2300000
   },
   {
-    "player_id": "custom:player:maor-melikson-israel-attack",
+    "player_id": 44625,
     "Name": "Maor Melikson",
     "Nationality": "Israel",
     "Position": "Attack",
@@ -86707,7 +86707,7 @@
     "MarketValue": 2000000
   },
   {
-    "player_id": "custom:player:jacques-zoua-cameroon-attack",
+    "player_id": 106181,
     "Name": "Jacques Zoua",
     "Nationality": "Cameroon",
     "Position": "Attack",
@@ -98145,7 +98145,7 @@
     "MarketValue": 1500000
   },
   {
-    "player_id": "custom:player:ablaye-mbengue-senegal-attack",
+    "player_id": 354040,
     "Name": "Ablaye Mbengue",
     "Nationality": "Senegal",
     "Position": "Attack",
@@ -99720,7 +99720,7 @@
     "MarketValue": 1500000
   },
   {
-    "player_id": "custom:player:clarck-n-sikulu-dr-congo-attack",
+    "player_id": 164937,
     "Name": "Clarck N'Sikulu",
     "Nationality": "DR Congo",
     "Position": "Attack",
@@ -99993,7 +99993,7 @@
     "MarketValue": 1500000
   },
   {
-    "player_id": "custom:player:daniel-ciofani-italy-attack",
+    "player_id": 29605,
     "Name": "Daniel Ciofani",
     "Nationality": "Italy",
     "Position": "Attack",
@@ -102324,7 +102324,7 @@
     "MarketValue": 1500000
   },
   {
-    "player_id": "custom:player:jan-hochscheidt-germany-midfield",
+    "player_id": 34232,
     "Name": "Jan Hochscheidt",
     "Nationality": "Germany",
     "Position": "Midfield",
@@ -102513,7 +102513,7 @@
     "MarketValue": 1500000
   },
   {
-    "player_id": "custom:player:jesper-drost-netherlands-midfield",
+    "player_id": 143155,
     "Name": "Jesper Drost",
     "Nationality": "Netherlands",
     "Position": "Midfield",
@@ -105334,7 +105334,7 @@
     "MarketValue": 1500000
   },
   {
-    "player_id": "custom:player:mustapha-diallo-senegal-defender",
+    "player_id": 41063,
     "Name": "Mustapha Diallo",
     "Nationality": "Senegal",
     "Position": "Defender",
@@ -112607,7 +112607,7 @@
     "MarketValue": 1250000
   },
   {
-    "player_id": "custom:player:mohamed-larbi-tunisia-midfield",
+    "player_id": 138949,
     "Name": "Mohamed Larbi",
     "Nationality": "Tunisia",
     "Position": "Midfield",
@@ -115743,7 +115743,7 @@
     "MarketValue": 1200000
   },
   {
-    "player_id": "custom:player:jovan-stojanovic-serbia-midfield",
+    "player_id": 175440,
     "Name": "Jovan Stojanovic",
     "Nationality": "Serbia",
     "Position": "Midfield",
@@ -119054,7 +119054,7 @@
     "MarketValue": 1100000
   },
   {
-    "player_id": "custom:player:thibault-giresse-france-midfield",
+    "player_id": 6986,
     "Name": "Thibault Giresse",
     "Nationality": "France",
     "Position": "Midfield",
@@ -124790,7 +124790,7 @@
     "MarketValue": 1000000
   },
   {
-    "player_id": "custom:player:jem-karacan-turkey-midfield",
+    "player_id": 61447,
     "Name": "Jem Karacan",
     "Nationality": "Turkey",
     "Position": "Midfield",
@@ -125602,7 +125602,7 @@
     "MarketValue": 1000000
   },
   {
-    "player_id": "custom:player:kaspars-gorkss-latvia-defender",
+    "player_id": 30379,
     "Name": "Kaspars Gorkss",
     "Nationality": "Latvia",
     "Position": "Defender",
@@ -125784,7 +125784,7 @@
     "MarketValue": 1000000
   },
   {
-    "player_id": "custom:player:kevin-mayi-gabon-attack",
+    "player_id": 198473,
     "Name": "Kevin Mayi",
     "Nationality": "Gabon",
     "Position": "Attack",
@@ -128878,7 +128878,7 @@
     "MarketValue": 1000000
   },
   {
-    "player_id": "custom:player:orhan-ademi-switzerland-attack",
+    "player_id": 92111,
     "Name": "Orhan Ademi",
     "Nationality": "Switzerland",
     "Position": "Attack",
@@ -137187,7 +137187,7 @@
     "MarketValue": 900000
   },
   {
-    "player_id": "custom:player:tom-beugelsdijk-netherlands-defender",
+    "player_id": 151494,
     "Name": "Tom Beugelsdijk",
     "Nationality": "Netherlands",
     "Position": "Defender",
@@ -142101,7 +142101,7 @@
     "MarketValue": 800000
   },
   {
-    "player_id": "custom:player:frederik-borsting-denmark-attack",
+    "player_id": 309414,
     "Name": "Frederik Börsting",
     "Nationality": "Denmark",
     "Position": "Attack",
@@ -180447,7 +180447,7 @@
     "MarketValue": 500000
   },
   {
-    "player_id": "custom:player:michael-o-halloran-scotland-attack",
+    "player_id": 125158,
     "Name": "Michael O'Halloran",
     "Nationality": "Scotland",
     "Position": "Attack",
@@ -210141,7 +210141,7 @@
     "MarketValue": 325000
   },
   {
-    "player_id": "custom:player:graham-cummins-ireland-attack",
+    "player_id": 68162,
     "Name": "Graham Cummins",
     "Nationality": "Ireland",
     "Position": "Attack",
@@ -759298,5 +759298,208 @@
     "Nationality": "Romania",
     "Position": "Defender",
     "MarketValue": 0
+  },
+  {
+    "Name": "Brandão",
+    "Nationality": "Brazil",
+    "Position": "Attack",
+    "MarketValue": 0,
+    "player_id": 14948
+  },
+  {
+    "Name": "Alan",
+    "Nationality": "Brazil",
+    "Position": "Attack",
+    "MarketValue": 0,
+    "player_id": 14127
+  },
+  {
+    "Name": "Jonas",
+    "Nationality": "Brazil",
+    "Position": "Attack",
+    "MarketValue": 0,
+    "player_id": 50143
+  },
+  {
+    "Name": "Naldo",
+    "Nationality": "Brazil",
+    "Position": "Defender",
+    "MarketValue": 0,
+    "player_id": 32213
+  },
+  {
+    "Name": "Giuliano",
+    "Nationality": "Brazil",
+    "Position": "Midfield",
+    "MarketValue": 0,
+    "player_id": 54375
+  },
+  {
+    "Name": "Paulinho",
+    "Nationality": "Brazil",
+    "Position": "Attack",
+    "MarketValue": 0,
+    "player_id": 29424
+  },
+  {
+    "Name": "Gonzalo Rodríguez",
+    "Nationality": "Argentina",
+    "Position": "Defender",
+    "MarketValue": 0,
+    "player_id": 19998
+  },
+  {
+    "Name": "Cheick Diabaté",
+    "Nationality": "Mali",
+    "Position": "Attack",
+    "MarketValue": 0,
+    "player_id": 78082
+  },
+  {
+    "Name": "Sergio García",
+    "Nationality": "Spain",
+    "Position": "Attack",
+    "MarketValue": 0,
+    "player_id": 7922
+  },
+  {
+    "Name": "Arouna Koné",
+    "Nationality": "Ivory Coast",
+    "Position": "Attack",
+    "MarketValue": 0,
+    "player_id": 8552
+  },
+  {
+    "Name": "Danilo",
+    "Nationality": "Brazil",
+    "Position": "Attack",
+    "MarketValue": 0,
+    "player_id": 41037
+  },
+  {
+    "Name": "Evandro",
+    "Nationality": "Brazil",
+    "Position": "Midfield",
+    "MarketValue": 0,
+    "player_id": 53359
+  },
+  {
+    "Name": "William Owusu",
+    "Nationality": "Ghana",
+    "Position": "Attack",
+    "MarketValue": 0,
+    "player_id": 45347
+  },
+  {
+    "Name": "José Izquierdo",
+    "Nationality": "Colombia",
+    "Position": "Attack",
+    "MarketValue": 0,
+    "player_id": 147094
+  },
+  {
+    "Name": "Eduardo",
+    "Nationality": "Brazil",
+    "Position": "Attack",
+    "MarketValue": 0,
+    "player_id": 3890
+  },
+  {
+    "Name": "Pedro Henrique",
+    "Nationality": "Brazil",
+    "Position": "Attack",
+    "MarketValue": 0,
+    "player_id": 213368
+  },
+  {
+    "Name": "Ari",
+    "Nationality": "Russia",
+    "Position": "Attack",
+    "MarketValue": 0,
+    "player_id": 38539
+  },
+  {
+    "Name": "Wanderson",
+    "Nationality": "Brazil",
+    "Position": "Attack",
+    "MarketValue": 0,
+    "player_id": 56643
+  },
+  {
+    "Name": "Felipe",
+    "Nationality": "Brazil",
+    "Position": "Defender",
+    "MarketValue": 0,
+    "player_id": 17127
+  },
+  {
+    "Name": "Fernandão",
+    "Nationality": "Brazil",
+    "Position": "Attack",
+    "MarketValue": 0,
+    "player_id": 83886
+  },
+  {
+    "Name": "Éder",
+    "Nationality": "Portugal",
+    "Position": "Attack",
+    "MarketValue": 0,
+    "player_id": 84481
+  },
+  {
+    "Name": "Eduardo",
+    "Nationality": "Croatia",
+    "Position": "Attack",
+    "MarketValue": 0,
+    "player_id": 24633
+  },
+  {
+    "Name": "Douglas",
+    "Nationality": "Brazil",
+    "Position": "Defender",
+    "MarketValue": 0,
+    "player_id": 58426
+  },
+  {
+    "Name": "Aílton",
+    "Nationality": "Brazil",
+    "Position": "Attack",
+    "MarketValue": 0,
+    "player_id": 32860
+  },
+  {
+    "Name": "Guilherme",
+    "Nationality": "Brazil",
+    "Position": "Attack",
+    "MarketValue": 0,
+    "player_id": 139607
+  },
+  {
+    "Name": "Óscar González",
+    "Nationality": "Spain",
+    "Position": "Midfield",
+    "MarketValue": 0,
+    "player_id": 7818
+  },
+  {
+    "Name": "Álvaro Domínguez",
+    "Nationality": "Spain",
+    "Position": "Defender",
+    "MarketValue": 11000000,
+    "player_id": 62915
+  },
+  {
+    "Name": "Maicon",
+    "Nationality": "Brazil",
+    "Position": "Defender",
+    "MarketValue": 0,
+    "player_id": 84695
+  },
+  {
+    "Name": "Javi Moreno",
+    "Nationality": "Spain",
+    "Position": "Attack",
+    "MarketValue": 0,
+    "player_id": 7768
   }
 ]

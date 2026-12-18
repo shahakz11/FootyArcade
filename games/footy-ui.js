@@ -625,8 +625,12 @@
     // 1. Canonical player_id match first when both objects carry player_id
     const idG = _extractPlayerId(guess);
     const idT = _extractPlayerId(target);
+    let customIdFallback = false;
     if (idG !== null && idT !== null) {
-      return idG === idT;
+      if (idG === idT) return true;
+      // If both carry authoritative numeric Transfermarkt IDs and they differ, they are distinct players
+      if (/^\d+$/.test(idG) && /^\d+$/.test(idT)) return false;
+      customIdFallback = true;
     }
 
     // 2. Fallback to normalized strings and Aliases
@@ -639,6 +643,20 @@
         ? target.Name || target.name || target.player_name || ''
         : String(target);
     if (!strG || !strT) return false;
+
+    // When falling back across a custom:player:* ID, disambiguate homonyms by nationality if both provide one
+    if (customIdFallback) {
+      const natG =
+        typeof guess === 'object' && guess ? guess.Nationality || guess.nationality || '' : '';
+      const natT =
+        typeof target === 'object' && target ? target.Nationality || target.nationality || '' : '';
+      if (natG && natT) {
+        const canonNatG = normalizeStr(canonicalizeCountry(natG));
+        const canonNatT = normalizeStr(canonicalizeCountry(natT));
+        if (canonNatG && canonNatT && canonNatG !== canonNatT) return false;
+      }
+    }
+
     const normG = normalizeStr(strG);
     const normT = normalizeStr(strT);
     if (normG && normT && normG === normT) return true;
@@ -8224,14 +8242,14 @@
 
   // ── Centralized Onboarding Controller & Visual Rules Registry ──
   const biPick = (v, es) => {
-    const s = v == null ? '' : String(v);
-    const i = s.indexOf('|');
-    return i < 0 ? s : es ? s.slice(i + 1) : s.slice(0, i);
+    const p = String(v ?? '').split('|');
+    return p[es ? 1 : 0] ?? p[0];
   };
+  const mkB = (en, es) => `**${en}.**|**${es}.**`;
   const mkVar = (n) => `**${n} lives.** **VAR** on.|**${n} vidas.** **VAR** activo.`;
   const mkMiss = (n) => `**${n} lives.** Misses open hints.|**${n} vidas.** Fallos abren pistas.`;
   const v5 = mkVar(5);
-  const l5 = '**5 lives.**|**5 vidas.**';
+  const l5 = mkB('5 lives', '5 vidas');
   const tapH = (en, es) => `**Tap ${en}** for hints.|**Toca ${es}** para pistas.`;
   const kb = 'K. Benzema';
   const lf = 'L. Figo';
@@ -8253,6 +8271,8 @@
       [c, 'Locked|Oculto'],
     ],
   });
+  const mkPlus = (h, n) => ({ h, n, ar: '+', res: `${lf} ✓` });
+  const r10 = '10 ROUNDS|10 RONDAS';
   const ONBOARDING_REGISTRY = {};
   [
     [
@@ -8265,13 +8285,13 @@
         t: [
           [rm, kb, 'h'],
           ["Ballon d'Or|Balón de Oro", kb, 'h'],
-          ['100+ UCL', '—'],
+          ['100+ UCL', '-'],
         ],
         c: 'Multi-Hit: 1 = 2|Acierto múltiple: 1 = 2',
       },
       [
-        '**Fill 3 tables** — skip excluded star.|**Llena 3 tablas** sin el excluido.',
-        '**Multi-Hit:** 1 guess fills tables.|**Acierto múltiple:** llena tablas.',
+        '**Fill 3 tables**, skip excluded.|**Llena 3 tablas** sin excluido.',
+        '**Multi-Hit:** 1 fills tables.|**Acierto múltiple:** llena tablas.',
         v5,
       ],
     ],
@@ -8281,11 +8301,7 @@
       0,
       'tiles',
       mkClue('5 SIGNINGS|5 FICHAJES', '#1 €12M', '#2 €35M', '#5 €60M'),
-      [
-        '**Guess club** (5).|**Adivina club** (5).',
-        '**Cheapest first.**|**Menor coste.**',
-        mkMiss(3),
-      ],
+      [mkB('Guess club (5)', 'Adivina club (5)'), mkB('Cheapest first', 'Menor coste'), mkMiss(3)],
     ],
     [
       'passport_fc',
@@ -8302,7 +8318,7 @@
           ['T4', '?'],
         ],
       },
-      ['**Club & nation.**|**Club y país.**', '**4 tiers.**|**4 niveles.**', v5],
+      [mkB('Club & nation', 'Club y país'), mkB('4 tiers', '4 niveles'), v5],
     ],
     [
       'top_transfers',
@@ -8310,7 +8326,7 @@
       1,
       'rows',
       mkTop(rm, '€35M', '€60M'),
-      ['**Top 10 signings.**|**Top 10 fichajes.**', tapH('rows', 'filas'), v5],
+      [mkB('Top 10 signings', 'Top 10 fichajes'), tapH('rows', 'filas'), v5],
     ],
     [
       'top_scorers',
@@ -8318,7 +8334,7 @@
       1,
       'rows',
       mkTop('LALIGA', '30', '18'),
-      ['**Top 10 scorers.**|**Top 10 goles.**', tapH('rows', 'filas'), mkVar(6)],
+      [mkB('Top 10 scorers', 'Top 10 goles'), tapH('rows', 'filas'), mkVar(6)],
     ],
     [
       'transfer_destination',
@@ -8326,24 +8342,19 @@
       0,
       'chain',
       { h: 'CAREER|CARRERA', n: [[rm], [fcb, 'h'], ['?']], ar: '←' },
-      ['**Trace clubs back.**|**Retrocede clubes.**', '**Year hints.**|**Pistas de año.**', l5],
+      [mkB('Trace clubs back', 'Retrocede clubes'), mkB('Year hints', 'Pistas de año'), l5],
     ],
     [
       'player_chain',
       5,
       1,
       'chain',
-      {
-        h: 'CHAIN|CADENA',
-        n: [
-          [fcb, 'h'],
-          [rm, 'h'],
-          ['Inter', 'a'],
-        ],
-        ar: '+',
-        res: `${lf} ✓`,
-      },
-      ['**Match clubs.**|**Cumple clubes.**', '**Guess star.**|**Adivina estrella.**', v5],
+      mkPlus('CHAIN|CADENA', [
+        [fcb, 'h'],
+        [rm, 'h'],
+        ['Inter', 'a'],
+      ]),
+      [mkB('Match clubs', 'Cumple clubes'), mkB('Guess star', 'Adivina estrella'), v5],
     ],
     [
       'played_with',
@@ -8352,8 +8363,8 @@
       'tiles',
       mkClue('TEAMMATES|COMPAÑEROS', '#20', '#10', '#1'),
       [
-        '**Guess star** (5).|**Adivina estrella** (5).',
-        '**Skip / hints.**|**Salta / pistas.**',
+        mkB('Guess star (5)', 'Adivina estrella (5)'),
+        mkB('Skip / hints', 'Salta / pistas'),
         mkMiss(5),
       ],
     ],
@@ -8362,16 +8373,11 @@
       5,
       1,
       'chain',
-      {
-        h: 'BOTH|AMBAS',
-        n: [
-          [rm, 'h'],
-          [fcb, 'h'],
-        ],
-        ar: '+',
-        res: `${lf} ✓`,
-      },
-      ['**Match BOTH.**|**Cumple AMBAS.**', tapH('slots', 'casillas'), v5],
+      mkPlus('BOTH|AMBAS', [
+        [rm, 'h'],
+        [fcb, 'h'],
+      ]),
+      [mkB('Match BOTH', 'Cumple AMBAS'), tapH('slots', 'casillas'), v5],
     ],
     [
       'linem_up',
@@ -8386,53 +8392,49 @@
           ['?', '#9', 'a'],
         ],
       },
-      ['**6 starters.**|**6 titulares.**', tapH('slots', 'casillas'), l5],
+      [mkB('6 starters', '6 titulares'), tapH('slots', 'casillas'), l5],
     ],
     [
       'teammates',
       0,
       0,
       'chain',
-      { h: '10 ROUNDS|10 RONDAS', n: [['#1 ✓', 'h'], ['#2 ?', 'a'], ['#10']], ar: '→' },
-      [
-        '**10 teammates.**|**10 compañeros.**',
-        tapH('Hint', 'Pista'),
-        '**10 rounds.**|**10 rondas.**',
-      ],
-      { livesLabel: '10 ROUNDS', livesLabelEs: '10 RONDAS' },
+      { h: r10, n: [['#1 ✓', 'h'], ['#2 ?', 'a'], ['#10']], ar: '→' },
+      [mkB('10 teammates', '10 compañeros'), tapH('Hint', 'Pista'), mkB('10 rounds', '10 rondas')],
+      r10,
     ],
-  ].forEach(([id, initialLives, hv, kind, ex, rulesBi, extra]) => {
+  ].forEach(([id, initialLives, hv, kind, ex, rulesBi, lbl]) => {
     ONBOARDING_REGISTRY[id] = {
       initialLives,
       hasVar: !!hv,
       example: { kind, ...ex },
       rules: { en: rulesBi.map((r) => biPick(r, 0)), es: rulesBi.map((r) => biPick(r, 1)) },
-      ...extra,
+      ...(lbl ? { livesLabel: biPick(lbl, 0), livesLabelEs: biPick(lbl, 1) } : {}),
     };
   });
-
-  const getHowToPlaySeenKey = (id) => `footy_v2_${id}_htp_seen`;
 
   function resolveOnboardingGameId() {
     for (const v of [
       typeof document !== 'undefined' &&
         document.getElementById('fa-game-suggestions')?.getAttribute?.('data-current-game'),
-      typeof global.GAME_ID === 'string' && global.GAME_ID,
+      global.GAME_ID,
       ((global.location?.pathname || '').match(/\/games\/([\w-]+?)(?:_d\d+)?\.html/i) || [])[1],
     ]) {
-      const id = v && v.trim();
+      const id = typeof v === 'string' && v.trim();
       if (id && ONBOARDING_REGISTRY[id]) return id;
     }
     return null;
   }
 
-  function hasExistingGameHistory(id) {
-    if (!id) return false;
-    const rec = (o) => o && (o.played > 0 || Object.keys(o.history || {}).length > 0);
-    const getJ = (k) => JSON.parse(localStorage.getItem(k) || 'null');
+  function shouldAutoOpenHowToPlay(id) {
     try {
+      if (!id || !ONBOARDING_REGISTRY[id] || localStorage.getItem(`footy_v2_${id}_htp_seen`)) {
+        return false;
+      }
+      const rec = (o) => o?.played > 0 || Object.keys(o?.history || {}).length > 0;
+      const getJ = (k) => JSON.parse(localStorage.getItem(k) || 'null');
       const st = new FootyStorage(id);
-      return !!(
+      return !(
         rec(st.getStats()) ||
         st.hasInProgressToday?.() ||
         Object.keys(getJ(`footy_v2_${id}_inprogress_bit`) || {}).length ||
@@ -8443,46 +8445,12 @@
     }
   }
 
-  function shouldAutoOpenHowToPlay(id) {
-    try {
-      return !!(
-        id &&
-        ONBOARDING_REGISTRY[id] &&
-        !localStorage.getItem(getHowToPlaySeenKey(id)) &&
-        !hasExistingGameHistory(id)
-      );
-    } catch (_) {
-      return false;
-    }
-  }
-
-  const htpIco = (name, cls) =>
-    `<span class="material-symbols-outlined htp-i${cls ? ` ${cls}` : ''}" aria-hidden="true">${name}</span>`;
-
-  function renderOnboardingExample(ex, es) {
-    if (!ex) return '';
-    const p = (v) => escapeStatsHtml(biPick(v, es));
-    const m = (s) => (s ? ` htp-c-${s}` : '');
-    const hd = ex.h ? `<div class="htp-h">${p(ex.h)}</div>` : '';
-    const tiles = (l, c) =>
-      `<div class="htp-t${c === 4 ? ' htp-t4' : ''}">${l.map(([a, b, s]) => `<div class="htp-c${m(s)}"><span class="htp-l">${p(a)}</span><span class="htp-v${m(s)}">${p(b)}</span></div>`).join('')}</div>`;
-    let b;
-    if (ex.kind === 'anyone_but') {
-      b = `<div class="htp-r htp-x"><span class="htp-e">${htpIco('cancel')}<s class="htp-s">${p(ex.ex)}</s></span><span class="htp-m">No</span></div>${tiles(ex.t, 3)}<div class="htp-p htp-g">${htpIco('auto_awesome')}<span>${p(ex.c)}</span></div>`;
-    } else if (ex.kind === 'tiles') {
-      b = `${hd}${tiles(ex.t, ex.cols)}`;
-    } else if (ex.kind === 'rows') {
-      b = `${hd}<div class="htp-q">${ex.r.map(([k, n, t, s]) => `<div class="htp-r htp-rk${m(s)}"><b class="htp-m">${escapeStatsHtml(k)}</b><span class="htp-rn">${p(n)}</span><span class="htp-m">${p(t)}</span></div>`).join('')}</div>`;
-    } else if (ex.kind === 'chain') {
-      const ar = escapeStatsHtml(ex.ar || '→');
-      b = `${hd}<div class="htp-w htp-w-c">${ex.n.map(([t, s], i) => `${i ? `<b class="htp-m" aria-hidden="true">${ar}</b>` : ''}<span class="htp-n${m(s)}">${p(t)}</span>`).join('')}</div>${ex.res ? `<div class="htp-p htp-c-h">${p(ex.res)}</div>` : ''}`;
-    } else return '';
-    return `<div class="htp-b">${b}</div>`;
-  }
+  const htpIco = (n, c = '') =>
+    `<span class="material-symbols-outlined htp-i ${c}" aria-hidden="true">${n}</span>`;
 
   function hydrateHowToPlayModal(htpModal, gameId) {
     const cfg = ONBOARDING_REGISTRY[gameId];
-    const card = htpModal?.querySelector?.(':scope > div') || htpModal?.firstElementChild;
+    const card = htpModal?.firstElementChild;
     const ctaBtn = card?.querySelector?.('#close-how-to-play-btn2');
     const titleEl = card?.querySelector?.('#how-to-play-title');
     if (!cfg || !ctaBtn || !titleEl || typeof document === 'undefined') return false;
@@ -8490,33 +8458,53 @@
     const es =
       (typeof FootyI18n !== 'undefined' && FootyI18n.getLang?.() === 'es') ||
       /^\/es(\/|$)/.test(global.location?.pathname || '');
+    const p = (v) => escapeStatsHtml(biPick(v, es));
+    const m = (s) => (s ? ` htp-c-${s}` : '');
 
     htpModal.classList?.add('htp-ov');
     card.classList?.add('htp-cd');
 
+    const badge = (ic, cl, txt) =>
+      `<span class="htp-k">${htpIco(ic, cl)}<span>${escapeStatsHtml(txt)}</span></span>`;
     const livesText = cfg.livesLabel
-      ? es
-        ? cfg.livesLabelEs || cfg.livesLabel
-        : cfg.livesLabel
+      ? (es && cfg.livesLabelEs) || cfg.livesLabel
       : `${cfg.initialLives} ${es ? 'VIDAS' : 'LIVES'}`;
-    const varBadge = cfg.hasVar
-      ? `<span class="htp-k">${htpIco('live_tv', 'htp-g')}<span>${es ? 'APELACIÓN VAR ACTIVA' : 'VAR APPEALS ON'}</span></span>`
-      : '';
-    const badges = `<div class="htp-w"><span class="htp-k">${htpIco('favorite', 'htp-a')}<span>${escapeStatsHtml(livesText)}</span></span>${varBadge}</div>`;
-    const cols = ['htp-a', 'htp-g', 'htp-m'];
+    const badges = `<div class="htp-w">${badge('favorite', 'htp-a', livesText)}${cfg.hasVar ? badge('live_tv', 'htp-g', es ? 'APELACIÓN VAR ACTIVA' : 'VAR APPEALS ON') : ''}</div>`;
+
+    const ex = cfg.example;
+    let exHtml = '';
+    if (ex) {
+      const hd = ex.h ? `<div class="htp-h">${p(ex.h)}</div>` : '';
+      const tiles = (l, c) =>
+        `<div class="htp-t${c === 4 ? ' htp-t4' : ''}">${l.map(([a, b, s]) => `<div class="htp-c${m(s)}"><span class="htp-l">${p(a)}</span><span class="htp-v${m(s)}">${p(b)}</span></div>`).join('')}</div>`;
+      const k = ex.kind;
+      let b = '';
+      if (k === 'anyone_but') {
+        b = `<div class="htp-r htp-x"><span class="htp-e">${htpIco('cancel')}<s class="htp-s">${p(ex.ex)}</s></span><span class="htp-m">No</span></div>${tiles(ex.t, 3)}<div class="htp-p htp-g">${htpIco('auto_awesome')}<span>${p(ex.c)}</span></div>`;
+      } else if (k === 'tiles') {
+        b = `${hd}${tiles(ex.t, ex.cols)}`;
+      } else if (k === 'rows') {
+        b = `${hd}<div class="htp-q">${ex.r.map(([rk, n, t, s]) => `<div class="htp-r htp-rk${m(s)}"><b class="htp-m">${p(rk)}</b><span class="htp-rn">${p(n)}</span><span class="htp-m">${p(t)}</span></div>`).join('')}</div>`;
+      } else if (k === 'chain') {
+        const ar = p(ex.ar || '→');
+        b = `${hd}<div class="htp-w htp-w-c">${ex.n.map(([t, s], i) => `${i ? `<b class="htp-m" aria-hidden="true">${ar}</b>` : ''}<span class="htp-n${m(s)}">${p(t)}</span>`).join('')}</div>${ex.res ? `<div class="htp-p htp-c-h">${p(ex.res)}</div>` : ''}`;
+      }
+      if (b) exHtml = `<div class="htp-b">${b}</div>`;
+    }
+
     const rules = (es ? cfg.rules.es : cfg.rules.en)
       .map(
         (r, i) =>
-          `<li class="htp-li"><b class="${cols[i] || 'htp-m'}" aria-hidden="true">•</b><span>${escapeStatsHtml(r).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')}</span></li>`
+          `<li class="htp-li"><b class="htp-${'agm'[i] || 'm'}" aria-hidden="true">•</b><span>${escapeStatsHtml(r).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')}</span></li>`
       )
       .join('');
 
-    let bodyHost = card.querySelector('[data-htp-body="true"]');
+    let bodyHost = card.querySelector('[data-htp-body]');
     if (!bodyHost) {
       const ch = Array.from(card.children || []);
-      const tr = titleEl.parentNode && titleEl.parentNode !== card ? titleEl.parentNode : titleEl;
+      const tr = titleEl.parentNode !== card ? titleEl.parentNode : titleEl;
       for (let i = ch.indexOf(tr) + 1; i < ch.indexOf(ctaBtn); i++) {
-        if (ch[i] && ch[i].id !== 'close-how-to-play-btn') {
+        if (ch[i]?.id !== 'close-how-to-play-btn') {
           ch[i].classList.add('hidden');
           ch[i].setAttribute('aria-hidden', 'true');
         }
@@ -8526,7 +8514,7 @@
       bodyHost.setAttribute('data-htp-body', 'true');
       card.insertBefore(bodyHost, ctaBtn);
     }
-    bodyHost.innerHTML = `${badges}${renderOnboardingExample(cfg.example, es)}<ul class="htp-ul">${rules}</ul>`;
+    bodyHost.innerHTML = `${badges}${exHtml}<ul class="htp-ul">${rules}</ul>`;
     return true;
   }
 
@@ -8535,8 +8523,8 @@
     const byId = (s) => document.getElementById(s);
     const htpBtn = byId('how-to-play-btn');
     const htpModal = byId('how-to-play-modal');
-    if (!htpModal || htpModal.dataset?.faHtpInit === '1') return;
-    if (htpModal.dataset) htpModal.dataset.faHtpInit = '1';
+    if (!htpModal || htpModal.dataset?.htp) return;
+    if (htpModal.dataset) htpModal.dataset.htp = '1';
 
     const gameId = resolveOnboardingGameId();
     if (gameId) hydrateHowToPlayModal(htpModal, gameId);
@@ -8546,7 +8534,7 @@
       FootyDialog.close(htpModal);
       if (gameId) {
         try {
-          localStorage.setItem(getHowToPlaySeenKey(gameId), '1');
+          localStorage.setItem(`footy_v2_${gameId}_htp_seen`, '1');
         } catch (_) {}
       }
     };
@@ -8557,7 +8545,7 @@
         onRequestClose: closeModal,
       });
       trackEvent(
-        isAuto ? 'how_to_play_auto_open' : 'how_to_play_open',
+        `how_to_play_${isAuto ? 'auto_' : ''}open`,
         isAuto && gameId ? { gameId } : undefined
       );
     };
@@ -8569,7 +8557,7 @@
       if (e.target === htpModal) closeModal();
     });
 
-    if (gameId && shouldAutoOpenHowToPlay(gameId) && global.requestAnimationFrame) {
+    if (shouldAutoOpenHowToPlay(gameId) && global.requestAnimationFrame) {
       global.requestAnimationFrame(() => {
         if (htpModal.classList.contains('hidden') && shouldAutoOpenHowToPlay(gameId)) {
           openModal(true);
