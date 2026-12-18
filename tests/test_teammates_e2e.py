@@ -63,6 +63,31 @@ def main():
             print(f"✓ Shared club hint revealed: {clubs_text}")
             assert len(clubs_text) > 1, "Shared clubs list should be populated"
 
+            # 3b. Verify Nationality Hint button, flag + country badge, and reload persistence
+            hint_nat_btn = page.locator("#hint-nat-btn")
+            assert hint_nat_btn.is_visible(), "Nationality hint button should be visible"
+            hint_nat_btn.click()
+            page.wait_for_selector("#teammate-nat-badge:not(.hidden)")
+            assert not hint_nat_btn.is_visible(), "Nationality hint button should hide after reveal"
+            nat_flag = page.locator("#teammate-nat-flag").inner_text().strip()
+            nat_text = page.locator("#teammate-nat-text").inner_text().strip()
+            expected_r1_nat = page.evaluate("TEAMMATES_DATA.teammates[0].nationality")
+            expected_r1_flag = page.evaluate("TEAMMATES_DATA.teammates[0].flag")
+            assert nat_flag == expected_r1_flag and len(nat_flag) > 0, (
+                f"Expected flag {expected_r1_flag!r}, got {nat_flag!r}"
+            )
+            assert nat_text == expected_r1_nat and len(nat_text) > 1, (
+                f"Expected nationality {expected_r1_nat!r}, got {nat_text!r}"
+            )
+            print(f"✓ Nationality hint revealed: {nat_flag} {nat_text}")
+
+            # Reload mid-round and verify both hints persist
+            page.reload(wait_until="domcontentloaded")
+            page.wait_for_selector("#teammate-nat-badge:not(.hidden)")
+            page.wait_for_selector("#hint-panel:not(.hidden)")
+            assert page.locator("#teammate-nat-text").inner_text().strip() == expected_r1_nat
+            print("✓ Nationality hint persisted across page reload")
+
             # 4. Autocomplete + Wrong Guess test
             guess_input = page.locator("#guess-input")
             submit_btn = page.locator("#submit-btn")
@@ -94,6 +119,12 @@ def main():
             )
             assert page.locator("#current-round-num").inner_text().strip() == "2", (
                 "Round should advance to 2"
+            )
+            assert page.locator("#hint-nat-btn").is_visible(), (
+                "Nationality hint button should reset and be visible on Round 2"
+            )
+            assert page.locator("#teammate-nat-badge").is_hidden(), (
+                "Nationality hint badge should hide on Round 2"
             )
             print(
                 f"✓ Correct guess '{round1_answer}' incremented score to 1/10 and advanced to Round 2"
@@ -265,6 +296,25 @@ def main():
             article_text = es_page.locator("article").inner_text().lower()
             assert "compañeros" in article_text
             print("✓ Spanish article text verified")
+
+            # Close HTP modal if shown and verify Spanish nationality hint
+            if es_page.locator("#how-to-play-modal").is_visible():
+                es_page.locator("#close-how-to-play-btn2").click()
+                es_page.wait_for_selector("#how-to-play-modal", state="hidden", timeout=3000)
+            es_nat_btn = es_page.locator("#hint-nat-btn")
+            assert es_nat_btn.is_visible(), "Spanish nationality hint button should be visible"
+            es_nat_label = es_nat_btn.inner_text().strip()
+            assert "nacionalidad" in es_nat_label.lower(), (
+                f"Expected Spanish nationality hint label, got {es_nat_label!r}"
+            )
+            es_nat_btn.click()
+            es_page.wait_for_selector("#teammate-nat-badge:not(.hidden)")
+            es_nat_flag = es_page.locator("#teammate-nat-flag").inner_text().strip()
+            es_nat_text = es_page.locator("#teammate-nat-text").inner_text().strip()
+            assert len(es_nat_flag) > 0 and len(es_nat_text) > 1, (
+                f"Expected Spanish nationality flag & text, got {es_nat_flag!r} {es_nat_text!r}"
+            )
+            print(f"✓ Spanish nationality hint revealed: {es_nat_flag} {es_nat_text}")
 
             # ─────────────────────────────────────────────────────────────
             # 4. Back-in-Time (teammates_d1.html) Autocomplete Dropdown & Submit Test

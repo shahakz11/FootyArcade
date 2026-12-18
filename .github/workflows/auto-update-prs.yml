@@ -1,0 +1,134 @@
+name: Auto-Update Open PRs
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+# Least-privilege: GITHUB_TOKEN is not used for branch updates because updates
+# made with GITHUB_TOKEN do not trigger pull_request CI workflows.
+permissions: {}
+
+concurrency:
+  group: auto-update-prs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  update_open_prs:
+    name: Update Eligible Open PRs Targeting main
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify PR_AUTO_UPDATE_TOKEN secret
+        env:
+          PR_AUTO_UPDATE_TOKEN: ${{ secrets.PR_AUTO_UPDATE_TOKEN }}
+        run: |
+          if [ -z "$PR_AUTO_UPDATE_TOKEN" ]; then
+            echo "::error::Missing required secret PR_AUTO_UPDATE_TOKEN. Branch updates made with the default GITHUB_TOKEN do not trigger pull_request CI workflows (e.g. deploy.yml). Create a fine-grained PAT for this repository with Contents (Read and write) and Pull requests (Read and write) permissions, then add it under Settings -> Secrets and variables -> Actions as PR_AUTO_UPDATE_TOKEN."
+            exit 1
+          fi
+
+      - name: Update conflict-free behind PRs
+        uses: actions/github-script@60a0d83039c74a4aee543508d2ffcb1c3799cdea # v7.0.1
+        with:
+          github-token: ${{ secrets.PR_AUTO_UPDATE_TOKEN }}
+          script: |
+            const { owner, repo } = context.repo;
+            const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+            const openPrs = await github.paginate(github.rest.pulls.list, {
+              owner,
+              repo,
+              state: 'open',
+              base: 'main',
+              per_page: 100,
+            });
+
+            const candidates = openPrs.filter((pr) => {
+              if (pr.draft) {
+                core.info(`Skipping PR #${pr.number} (${pr.title}): draft PR.`);
+                return false;
+              }
+              const hasAutoMerge = Boolean(pr.auto_merge);
+              const hasAutoUpdateLabel = (pr.labels || []).some(
+                (label) => (label.name || '').toLowerCase() === 'auto-update'
+              );
+              if (!hasAutoMerge && !hasAutoUpdateLabel) {
+                core.info(
+                  `Skipping PR #${pr.number} (${pr.title}): auto-merge disabled and no 'auto-update' label.`
+                );
+                return false;
+              }
+              return true;
+            });
+
+            core.info(
+              `Found ${openPrs.length} open PR(s) targeting main; ${candidates.length} eligible candidate(s).`
+            );
+
+            let updatedCount = 0;
+            let skippedCount = 0;
+
+            for (const candidate of candidates) {
+              let fullPr = null;
+              const maxAttempts = 5;
+
+              for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+                const { data } = await github.rest.pulls.get({
+                  owner,
+                  repo,
+                  pull_number: candidate.number,
+                });
+                fullPr = data;
+
+                if (fullPr.mergeable_state && fullPr.mergeable_state !== 'unknown') {
+                  break;
+                }
+                if (attempt < maxAttempts) {
+                  core.info(
+                    `PR #${candidate.number}: mergeable_state is '${fullPr.mergeable_state}', retrying (${attempt}/${maxAttempts})...`
+                  );
+                  await sleep(3000);
+                }
+              }
+
+              if (fullPr.draft !== false) {
+                core.info(`Skipping PR #${fullPr.number}: marked as draft.`);
+                skippedCount++;
+                continue;
+              }
+
+              if (fullPr.mergeable_state !== 'behind') {
+                core.info(
+                  `Skipping PR #${fullPr.number} (${fullPr.title}): mergeable_state is '${fullPr.mergeable_state}' (expected 'behind').`
+                );
+                skippedCount++;
+                continue;
+              }
+
+              try {
+                await github.rest.pulls.updateBranch({
+                  owner,
+                  repo,
+                  pull_number: fullPr.number,
+                  expected_head_sha: fullPr.head.sha,
+                });
+                core.info(`Updated branch for PR #${fullPr.number} (${fullPr.title}).`);
+                updatedCount++;
+              } catch (error) {
+                const status = error.status || 'unknown';
+                if (status === 401 || status === 403) {
+                  core.setFailed(
+                    `Authentication/permission error (${status}) updating PR #${fullPr.number}. Ensure PR_AUTO_UPDATE_TOKEN has Contents (Read and write) and Pull requests (Read and write) permissions.`
+                  );
+                  return;
+                }
+                core.warning(
+                  `Could not update PR #${fullPr.number} (${fullPr.title}) [HTTP ${status}]: ${error.message}`
+                );
+                skippedCount++;
+              }
+            }
+
+            core.info(`Summary: updated=${updatedCount}, skipped=${skippedCount}.`);
