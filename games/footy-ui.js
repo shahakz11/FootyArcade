@@ -16,6 +16,10 @@
 (function (global) {
   'use strict';
 
+  const _byId = (id) => document.getElementById(id);
+  const _el = (tag) => document.createElement(tag);
+  const _isFn = (v) => typeof v === 'function';
+
   // ── Global Configuration ──────────────────────────────────
   const FEEDBACK_WEBHOOK_URL =
     'https://script.google.com/macros/s/AKfycbxEG3jA0QduSlh3ZmMR-98lTK1i4AbO-FgmFpymlJTof_8DZpZdmODSto0Q4NTyX7_7OA/exec';
@@ -1132,8 +1136,8 @@
    * @param {number}   [cfg.maxResults]  — Max dropdown rows (default 200)
    */
   function FootyDropdown(cfg) {
-    const input = document.getElementById(cfg.inputId);
-    const list = document.getElementById(cfg.listId);
+    const input = _byId(cfg.inputId);
+    const list = _byId(cfg.listId);
     if (!input || !list) {
       console.warn('[FootyUI] FootyDropdown: element not found', cfg);
       return;
@@ -1170,21 +1174,21 @@
     }
 
     function nowMs() {
-      return typeof performance !== 'undefined' && typeof performance.now === 'function'
+      return typeof performance !== 'undefined' && _isFn(performance.now)
         ? performance.now()
         : Date.now();
     }
 
     function removeAttr(el, name) {
-      if (el && typeof el.removeAttribute === 'function') {
+      if (el && _isFn(el.removeAttribute)) {
         el.removeAttribute(name);
-      } else if (el && typeof el.setAttribute === 'function') {
+      } else if (el && _isFn(el.setAttribute)) {
         el.setAttribute(name, '');
       }
     }
 
     function i18nText(key, params, fallback) {
-      if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function') {
+      if (typeof FootyI18n !== 'undefined' && _isFn(FootyI18n.t)) {
         const translated = FootyI18n.t(key, params);
         if (translated && translated !== key) return translated;
       }
@@ -1198,7 +1202,7 @@
     }
 
     const placeholderText =
-      (typeof input.getAttribute === 'function' ? input.getAttribute('placeholder') : null) ||
+      (_isFn(input.getAttribute) ? input.getAttribute('placeholder') : null) ||
       input.placeholder ||
       '';
     const isClubDropdown = cfg.entityType === 'club' || /\bclub\b/i.test(placeholderText);
@@ -1213,12 +1217,12 @@
     input.setAttribute('aria-controls', listboxId);
 
     // ARIA14 fallback: only set aria-label from placeholder when no programmatic label exists
-    const existingAriaLabel =
-      typeof input.getAttribute === 'function' ? input.getAttribute('aria-label') : null;
-    const existingAriaLabelledBy =
-      typeof input.getAttribute === 'function' ? input.getAttribute('aria-labelledby') : null;
+    const existingAriaLabel = _isFn(input.getAttribute) ? input.getAttribute('aria-label') : null;
+    const existingAriaLabelledBy = _isFn(input.getAttribute)
+      ? input.getAttribute('aria-labelledby')
+      : null;
     let hasProgrammaticLabel = !!(existingAriaLabel || existingAriaLabelledBy);
-    if (!hasProgrammaticLabel && typeof document.querySelector === 'function') {
+    if (!hasProgrammaticLabel && _isFn(document.querySelector)) {
       try {
         const assocLabel = document.querySelector(`label[for="${cfg.inputId}"]`);
         if (assocLabel && String(assocLabel.tagName || '').toLowerCase() === 'label') {
@@ -1236,8 +1240,7 @@
     }
 
     // Keep #autocomplete-list as a neutral popup shell; host listbox and sibling feedback inside
-    const existingListAriaLabel =
-      typeof list.getAttribute === 'function' ? list.getAttribute('aria-label') : null;
+    const existingListAriaLabel = _isFn(list.getAttribute) ? list.getAttribute('aria-label') : null;
     removeAttr(list, 'role');
     removeAttr(list, 'aria-label');
     list.classList.add('fa-dropdown-shell');
@@ -1245,7 +1248,7 @@
     const existingChildren = list.children ? Array.from(list.children) : [];
     let listboxEl = existingChildren.find((c) => c && c.id === listboxId) || null;
     if (!listboxEl) {
-      listboxEl = document.createElement('div');
+      listboxEl = _el('div');
       listboxEl.id = listboxId;
       list.appendChild(listboxEl);
     }
@@ -1261,7 +1264,7 @@
 
     let feedbackEl = existingChildren.find((c) => c && c.id === feedbackId) || null;
     if (!feedbackEl) {
-      feedbackEl = document.createElement('div');
+      feedbackEl = _el('div');
       feedbackEl.id = feedbackId;
       list.appendChild(feedbackEl);
     }
@@ -1269,17 +1272,17 @@
 
     // Visually hidden polite status live region for debounced match-count announcements
     const statusId = `${cfg.listId}-status`;
-    let statusEl = document.getElementById(statusId);
+    let statusEl = _byId(statusId);
     if (!statusEl || String(statusEl.getAttribute?.('role') || '') !== 'status') {
-      statusEl = document.createElement('div');
+      statusEl = _el('div');
       statusEl.id = statusId;
       statusEl.className = 'fa-sr-only';
       statusEl.setAttribute('role', 'status');
       statusEl.setAttribute('aria-live', 'polite');
       statusEl.setAttribute('aria-atomic', 'true');
-      if (list.parentNode && typeof list.parentNode.appendChild === 'function') {
+      if (list.parentNode && _isFn(list.parentNode.appendChild)) {
         list.parentNode.appendChild(statusEl);
-      } else if (document.body && typeof document.body.appendChild === 'function') {
+      } else if (document.body && _isFn(document.body.appendChild)) {
         document.body.appendChild(statusEl);
       }
     }
@@ -1302,7 +1305,7 @@
     }
 
     function isItemUsed(item) {
-      if (typeof cfg.isUsedFn !== 'function') return false;
+      if (!_isFn(cfg.isUsedFn)) return false;
       try {
         return Boolean(cfg.isUsedFn(item));
       } catch (e) {
@@ -1328,7 +1331,7 @@
     }
 
     function isCoarsePointerDevice() {
-      if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      if (typeof window !== 'undefined' && _isFn(window.matchMedia)) {
         try {
           if (window.matchMedia('(pointer: coarse)').matches) return true;
         } catch (e) {}
@@ -1338,7 +1341,7 @@
 
     function positionList() {
       if (!list || list.classList.contains('hidden')) return;
-      if (typeof input.getBoundingClientRect !== 'function') return;
+      if (!_isFn(input.getBoundingClientRect)) return;
 
       const vv =
         typeof window !== 'undefined' && window.visualViewport ? window.visualViewport : null;
@@ -1366,8 +1369,8 @@
       if (
         offsetParent &&
         rowContainer &&
-        typeof offsetParent.getBoundingClientRect === 'function' &&
-        typeof rowContainer.getBoundingClientRect === 'function'
+        _isFn(offsetParent.getBoundingClientRect) &&
+        _isFn(rowContainer.getBoundingClientRect)
       ) {
         const parentRect = offsetParent.getBoundingClientRect();
         const rowRect = rowContainer.getBoundingClientRect();
@@ -1491,7 +1494,7 @@
       activeIndex = -1;
       currentItems = [];
       removeAttr(input, 'aria-activedescendant');
-      const row = document.createElement('div');
+      const row = _el('div');
       row.className = 'fa-dropdown-loading';
       row.setAttribute('role', 'status');
       row.setAttribute('aria-live', 'polite');
@@ -1535,7 +1538,7 @@
       }
 
       let value = 0;
-      if (typeof cfg.valueFn === 'function') {
+      if (_isFn(cfg.valueFn)) {
         value = Number(cfg.valueFn(item)) || 0;
       } else if (item && typeof item === 'object') {
         value =
@@ -1627,7 +1630,7 @@
 
         cancelIdle() {
           if (pool.idleHandle !== null) {
-            if (pool.idleUsesRic && typeof global.cancelIdleCallback === 'function') {
+            if (pool.idleUsesRic && _isFn(global.cancelIdleCallback)) {
               global.cancelIdleCallback(pool.idleHandle);
             } else {
               clearTimeout(pool.idleHandle);
@@ -1659,11 +1662,7 @@
               pool.addItemToBuckets(item);
               processed++;
             }
-            if (
-              deadline &&
-              typeof deadline.timeRemaining === 'function' &&
-              deadline.timeRemaining() <= 4
-            ) {
+            if (deadline && _isFn(deadline.timeRemaining) && deadline.timeRemaining() <= 4) {
               break;
             }
             if (!deadline) break;
@@ -1692,7 +1691,7 @@
 
         scheduleIdle() {
           if (pool.cancelled || pool.indexComplete || pool.idleHandle !== null) return;
-          if (typeof global.requestIdleCallback === 'function') {
+          if (_isFn(global.requestIdleCallback)) {
             pool.idleUsesRic = true;
             pool.idleHandle = global.requestIdleCallback((deadline) => pool.indexChunk(deadline), {
               timeout: 200,
@@ -1700,7 +1699,7 @@
           } else {
             pool.idleUsesRic = false;
             const t = setTimeout(() => pool.indexChunk(null), 16);
-            if (t && typeof t.unref === 'function') t.unref();
+            if (t && _isFn(t.unref)) t.unref();
             pool.idleHandle = t;
           }
         },
@@ -2197,7 +2196,7 @@
 
     function appendHighlightedLabel(labelEl, text, query) {
       const normQ = normalizeStr(query);
-      if (!normQ || typeof document.createTextNode !== 'function') {
+      if (!normQ || !_isFn(document.createTextNode)) {
         labelEl.textContent = text;
         return;
       }
@@ -2256,7 +2255,7 @@
       if (startPos > 0) {
         labelEl.appendChild(document.createTextNode(text.slice(0, startPos)));
       }
-      const mark = document.createElement('mark');
+      const mark = _el('mark');
       mark.className = 'fa-match-highlight';
       mark.textContent = text.slice(startPos, endPos);
       labelEl.appendChild(mark);
@@ -2266,39 +2265,39 @@
     }
 
     function buildErrorRow(message, isFooter) {
-      const row = document.createElement('div');
+      const row = _el('div');
       row.className = isFooter ? 'fa-dropdown-error-footer' : 'fa-dropdown-error';
       row.setAttribute('data-fa-dropdown-error', isFooter ? 'partial' : 'empty');
 
-      const content = document.createElement('div');
+      const content = _el('div');
       content.className = 'fa-dropdown-error-content';
 
-      const icon = document.createElement('span');
+      const icon = _el('span');
       icon.className = 'fa-dropdown-error-icon';
       icon.setAttribute('aria-hidden', 'true');
       icon.innerHTML =
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/></svg>';
       content.appendChild(icon);
 
-      const text = document.createElement('span');
+      const text = _el('span');
       text.className = 'fa-dropdown-error-text';
       text.textContent = message;
       content.appendChild(text);
 
-      const retryBtn = document.createElement('button');
+      const retryBtn = _el('button');
       retryBtn.type = 'button';
       retryBtn.setAttribute('type', 'button');
       retryBtn.className = 'fa-dropdown-retry-btn';
       retryBtn.textContent = i18nText('catalog_retry', null, 'Retry');
       retryBtn.addEventListener('click', (e) => {
-        if (e && typeof e.preventDefault === 'function') e.preventDefault();
-        if (e && typeof e.stopPropagation === 'function') e.stopPropagation();
+        if (e && _isFn(e.preventDefault)) e.preventDefault();
+        if (e && _isFn(e.stopPropagation)) e.stopPropagation();
         runQuery((input.value || '').trim() || lastQuery, { focusInput: true });
       });
       retryBtn.addEventListener('keydown', (e) => {
         if (!e) return;
         if (e.key === 'Escape') {
-          if (typeof e.preventDefault === 'function') e.preventDefault();
+          if (_isFn(e.preventDefault)) e.preventDefault();
           closeList(false);
           input.focus();
         } else if (e.key === 'Tab' && !e.shiftKey) {
@@ -2353,10 +2352,9 @@
         return;
       }
 
-      const frag =
-        typeof document.createDocumentFragment === 'function'
-          ? document.createDocumentFragment()
-          : null;
+      const frag = _isFn(document.createDocumentFragment)
+        ? document.createDocumentFragment()
+        : null;
       const target = frag || listboxEl;
       const activeQuery = typeof query === 'string' ? query : (input.value || '').trim();
 
@@ -2368,7 +2366,7 @@
 
       items.forEach((item, idx) => {
         const used = isItemUsed(item);
-        const row = document.createElement('div');
+        const row = _el('div');
         row.className = used ? 'fa-dropdown-row fa-dropdown-row-used' : 'fa-dropdown-row';
         row.id = `${cfg.listId}-row-${idx}`;
         row.setAttribute('role', 'option');
@@ -2378,14 +2376,14 @@
         }
 
         const itemLabel = getItemLabel(item);
-        const label = document.createElement('span');
+        const label = _el('span');
         appendHighlightedLabel(label, itemLabel, activeQuery);
         row.appendChild(label);
 
         // Note: Secondary bracketed alias hints are suppressed for clean UI
 
         if (used) {
-          const usedBadge = document.createElement('span');
+          const usedBadge = _el('span');
           usedBadge.className = 'fa-row-badge fa-row-badge-used';
           usedBadge.textContent = alreadyUsedLabel;
           row.appendChild(usedBadge);
@@ -2411,7 +2409,7 @@
               disambig && !badgeText.toLowerCase().includes(disambig.toLowerCase())
                 ? `${badgeText} · ${disambig}`
                 : badgeText;
-            const badge = document.createElement('span');
+            const badge = _el('span');
             badge.className = 'fa-row-badge';
             badge.textContent = fullBadgeText;
             row.appendChild(badge);
@@ -2466,7 +2464,7 @@
 
     function highlight(idx) {
       currentItems.forEach((_, i) => {
-        const row = document.getElementById(`${cfg.listId}-row-${i}`);
+        const row = _byId(`${cfg.listId}-row-${i}`);
         if (!row) return;
         const isActive = i === idx;
         row.classList.toggle('fa-active', isActive);
@@ -2486,10 +2484,10 @@
       input.value = getItemLabel(item);
       closeList(false);
       if (statusEl) statusEl.textContent = '';
-      document.getElementById('error-message')?.classList.add('hidden');
+      _byId('error-message')?.classList.add('hidden');
       if (!cfg.keepFocusOnSelect && isCoarsePointerDevice()) {
-        if (typeof input.blur === 'function') input.blur();
-      } else if (typeof input.focus === 'function') {
+        if (_isFn(input.blur)) input.blur();
+      } else if (_isFn(input.focus)) {
         input.focus();
       }
       if (cfg.onSelect) cfg.onSelect(item);
@@ -2771,17 +2769,17 @@
     if (
       typeof window !== 'undefined' &&
       window.visualViewport &&
-      typeof window.visualViewport.addEventListener === 'function'
+      _isFn(window.visualViewport.addEventListener)
     ) {
       window.visualViewport.addEventListener('resize', handleViewportChange);
       window.visualViewport.addEventListener('scroll', handleViewportChange);
-    } else if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    } else if (typeof window !== 'undefined' && _isFn(window.addEventListener)) {
       window.addEventListener('resize', handleViewportChange);
     }
 
     document.addEventListener('click', (e) => {
-      const insideInput = typeof input.contains === 'function' && input.contains(e.target);
-      const insideList = typeof list.contains === 'function' && list.contains(e.target);
+      const insideInput = _isFn(input.contains) && input.contains(e.target);
+      const insideList = _isFn(list.contains) && list.contains(e.target);
       if (!insideInput && !insideList) {
         closeList(false);
       }
@@ -2802,31 +2800,31 @@
       return (
         typeof document !== 'undefined' &&
         document &&
-        typeof document.getElementById === 'function' &&
-        typeof document.createElement === 'function' &&
+        _isFn(document.getElementById) &&
+        _isFn(document.createElement) &&
         document.body &&
-        typeof document.body.appendChild === 'function'
+        _isFn(document.body.appendChild)
       );
     }
 
     function ensureRegion(id, role, politeness) {
       if (!canAccessDom()) return null;
-      let el = document.getElementById(id);
+      let el = _byId(id);
       if (!el) {
-        el = document.createElement('div');
+        el = _el('div');
         el.id = id;
         el.className = 'fa-sr-only';
-        if (typeof el.setAttribute === 'function') {
+        if (_isFn(el.setAttribute)) {
           el.setAttribute('role', role);
           el.setAttribute('aria-live', politeness);
           el.setAttribute('aria-atomic', 'true');
         }
         document.body.appendChild(el);
-      } else if (typeof el.setAttribute === 'function') {
+      } else if (_isFn(el.setAttribute)) {
         el.setAttribute('role', role);
         el.setAttribute('aria-live', politeness);
         el.setAttribute('aria-atomic', 'true');
-        if (el.classList && typeof el.classList.add === 'function') {
+        if (el.classList && _isFn(el.classList.add)) {
           el.classList.add('fa-sr-only');
         }
       }
@@ -2911,7 +2909,7 @@
 
       const isEs = isSpanishLocale();
       const message =
-        typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
+        typeof FootyI18n !== 'undefined' && _isFn(FootyI18n.t)
           ? FootyI18n.t('a11y_hint_revealed', { details: cleanDetails })
           : isEs
             ? `Pista revelada: ${cleanDetails}`
@@ -2935,7 +2933,7 @@
           ? `Jugador revelado: ${cleanDetails}`
           : `Player revealed: ${cleanDetails}`;
       const message =
-        typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
+        typeof FootyI18n !== 'undefined' && _isFn(FootyI18n.t)
           ? FootyI18n.t(key, { name: cleanDetails, details: cleanDetails })
           : fallback;
       const politeness = (opts && opts.politeness) || 'polite';
@@ -2951,8 +2949,8 @@
         pendingQueue[level] = [];
       });
       if (!canAccessDom()) return;
-      const politeEl = document.getElementById(POLITE_ID);
-      const assertiveEl = document.getElementById(ASSERTIVE_ID);
+      const politeEl = _byId(POLITE_ID);
+      const assertiveEl = _byId(ASSERTIVE_ID);
       if (politeEl) politeEl.textContent = '';
       if (assertiveEl) assertiveEl.textContent = '';
     }
@@ -2986,10 +2984,8 @@
         ? { initial: cfg, counterId: 'lives-counter', heartId: 'fa-heart-icon', onDead: onDeadCb }
         : cfg || {};
     let lives = options.initial !== undefined ? options.initial : 5;
-    const counterEl = options.counterId
-      ? document.getElementById(options.counterId)
-      : document.getElementById('lives-counter');
-    const heartEl = options.heartId ? document.getElementById(options.heartId) : null;
+    const counterEl = options.counterId ? _byId(options.counterId) : _byId('lives-counter');
+    const heartEl = options.heartId ? _byId(options.heartId) : null;
 
     function announceLivesCount(count) {
       const isEs = isSpanishLocale();
@@ -3098,7 +3094,7 @@
   // 2.5. FootyDialog — Shared Accessible Modal Dialog Controller
   // ────────────────────────────────────────────────────────
   function isSpanishLocale() {
-    if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.getLang === 'function') {
+    if (typeof FootyI18n !== 'undefined' && _isFn(FootyI18n.getLang)) {
       if (FootyI18n.getLang() === 'es') return true;
     }
     if (
@@ -3143,22 +3139,18 @@
 
     function isElementVisible(el, boundary) {
       if (!el) return false;
-      if (typeof el.hasAttribute === 'function' && el.hasAttribute('hidden')) return false;
+      if (_isFn(el.hasAttribute) && el.hasAttribute('hidden')) return false;
       if (el.disabled) return false;
 
       let cur = el;
       while (cur && cur !== boundary) {
-        if (
-          cur.classList &&
-          typeof cur.classList.contains === 'function' &&
-          cur.classList.contains('hidden')
-        ) {
+        if (cur.classList && _isFn(cur.classList.contains) && cur.classList.contains('hidden')) {
           return false;
         }
-        if (typeof cur.hasAttribute === 'function' && cur.hasAttribute('hidden')) {
+        if (_isFn(cur.hasAttribute) && cur.hasAttribute('hidden')) {
           return false;
         }
-        if (typeof cur.getAttribute === 'function' && cur.getAttribute('aria-hidden') === 'true') {
+        if (_isFn(cur.getAttribute) && cur.getAttribute('aria-hidden') === 'true') {
           return false;
         }
         if (cur.style && (cur.style.display === 'none' || cur.style.visibility === 'hidden')) {
@@ -3166,7 +3158,7 @@
         }
         if (
           typeof window !== 'undefined' &&
-          typeof window.getComputedStyle === 'function' &&
+          _isFn(window.getComputedStyle) &&
           typeof HTMLElement !== 'undefined' &&
           cur instanceof HTMLElement
         ) {
@@ -3181,18 +3173,17 @@
     }
 
     function getFocusableElements(container) {
-      if (!container || typeof container.querySelectorAll !== 'function') return [];
+      if (!container || !_isFn(container.querySelectorAll)) return [];
       const candidates = Array.from(container.querySelectorAll(FOCUSABLE_SELECTOR));
       return candidates.filter((el) => {
         if (!el || el.disabled) return false;
-        if (typeof el.getAttribute === 'function' && el.getAttribute('tabindex') === '-1')
-          return false;
+        if (_isFn(el.getAttribute) && el.getAttribute('tabindex') === '-1') return false;
         return isElementVisible(el, container);
       });
     }
 
     function focusSafely(el) {
-      if (!el || typeof el.focus !== 'function') return false;
+      if (!el || !_isFn(el.focus)) return false;
       try {
         el.focus({ preventScroll: true });
       } catch (_) {
@@ -3218,7 +3209,7 @@
       if (!sibling) return;
       if (supportsInert()) {
         sibling.inert = true;
-      } else if (typeof sibling.setAttribute === 'function') {
+      } else if (_isFn(sibling.setAttribute)) {
         sibling.setAttribute('aria-hidden', 'true');
       }
     }
@@ -3227,12 +3218,12 @@
       if (!sibling || !state) return;
       if (supportsInert()) {
         sibling.inert = state.prevInert;
-        if (!state.hadInertAttr && typeof sibling.removeAttribute === 'function') {
+        if (!state.hadInertAttr && _isFn(sibling.removeAttribute)) {
           sibling.removeAttribute('inert');
         }
-      } else if (typeof sibling.setAttribute === 'function') {
+      } else if (_isFn(sibling.setAttribute)) {
         if (state.prevAriaHidden === null || state.prevAriaHidden === undefined) {
-          if (typeof sibling.removeAttribute === 'function') {
+          if (_isFn(sibling.removeAttribute)) {
             sibling.removeAttribute('aria-hidden');
           }
         } else {
@@ -3275,11 +3266,9 @@
 
         if (!savedSiblingStates.has(child)) {
           savedSiblingStates.set(child, {
-            hadInertAttr:
-              typeof child.hasAttribute === 'function' ? child.hasAttribute('inert') : false,
+            hadInertAttr: _isFn(child.hasAttribute) ? child.hasAttribute('inert') : false,
             prevInert: Boolean(child.inert),
-            prevAriaHidden:
-              typeof child.getAttribute === 'function' ? child.getAttribute('aria-hidden') : null,
+            prevAriaHidden: _isFn(child.getAttribute) ? child.getAttribute('aria-hidden') : null,
           });
         }
         applyInertToSibling(child);
@@ -3287,19 +3276,19 @@
     }
 
     function ensureDialogAria(el, opts) {
-      if (!el || typeof el.setAttribute !== 'function') return;
+      if (!el || !_isFn(el.setAttribute)) return;
       el.setAttribute('role', 'dialog');
       el.setAttribute('aria-modal', 'true');
 
       let labelledBy = opts && opts.labelledBy ? opts.labelledBy : null;
-      if (!labelledBy && typeof el.getAttribute === 'function') {
+      if (!labelledBy && _isFn(el.getAttribute)) {
         const existing = el.getAttribute('aria-labelledby');
         if (existing && existing.trim()) {
           labelledBy = existing.trim();
         }
       }
 
-      if (!labelledBy && typeof el.querySelector === 'function') {
+      if (!labelledBy && _isFn(el.querySelector)) {
         const heading = el.querySelector('h1, h2, h3, h4, h5, h6');
         if (heading) {
           if (!heading.id) {
@@ -3324,8 +3313,8 @@
         if (top.dismissible === false) {
           return;
         }
-        if (typeof e.preventDefault === 'function') e.preventDefault();
-        if (typeof top.onRequestClose === 'function') {
+        if (_isFn(e.preventDefault)) e.preventDefault();
+        if (_isFn(top.onRequestClose)) {
           top.onRequestClose();
         } else {
           close(top.el);
@@ -3336,11 +3325,8 @@
       if (e.key === 'Tab') {
         const focusables = getFocusableElements(top.el);
         if (focusables.length === 0) {
-          if (typeof e.preventDefault === 'function') e.preventDefault();
-          if (
-            typeof top.el.getAttribute === 'function' &&
-            top.el.getAttribute('tabindex') === null
-          ) {
+          if (_isFn(e.preventDefault)) e.preventDefault();
+          if (_isFn(top.el.getAttribute) && top.el.getAttribute('tabindex') === null) {
             top.el.setAttribute('tabindex', '-1');
             top.addedTabIndex = true;
           }
@@ -3351,17 +3337,16 @@
         const first = focusables[0];
         const last = focusables[focusables.length - 1];
         const active = typeof document !== 'undefined' ? document.activeElement : null;
-        const inside =
-          active && typeof top.el.contains === 'function' ? top.el.contains(active) : false;
+        const inside = active && _isFn(top.el.contains) ? top.el.contains(active) : false;
 
         if (e.shiftKey) {
           if (active === first || !inside) {
-            if (typeof e.preventDefault === 'function') e.preventDefault();
+            if (_isFn(e.preventDefault)) e.preventDefault();
             focusSafely(last);
           }
         } else {
           if (active === last || !inside) {
-            if (typeof e.preventDefault === 'function') e.preventDefault();
+            if (_isFn(e.preventDefault)) e.preventDefault();
             focusSafely(first);
           }
         }
@@ -3369,11 +3354,7 @@
     }
 
     function ensureKeydownBound() {
-      if (
-        keydownBound ||
-        typeof document === 'undefined' ||
-        typeof document.addEventListener !== 'function'
-      )
+      if (keydownBound || typeof document === 'undefined' || !_isFn(document.addEventListener))
         return;
       document.addEventListener('keydown', handleKeydown);
       keydownBound = true;
@@ -3384,10 +3365,10 @@
       if (typeof initialFocus === 'function') {
         return initialFocus(el);
       }
-      if (typeof initialFocus === 'string' && typeof el.querySelector === 'function') {
+      if (typeof initialFocus === 'string' && _isFn(el.querySelector)) {
         return el.querySelector(initialFocus);
       }
-      if (typeof initialFocus === 'object' && typeof initialFocus.focus === 'function') {
+      if (typeof initialFocus === 'object' && _isFn(initialFocus.focus)) {
         return initialFocus;
       }
       return null;
@@ -3411,8 +3392,8 @@
           el,
           triggerEl: opts.triggerEl || activeEl || null,
           dismissible: opts.dismissible !== false,
-          onRequestClose: typeof opts.onRequestClose === 'function' ? opts.onRequestClose : null,
-          onClose: typeof opts.onClose === 'function' ? opts.onClose : null,
+          onRequestClose: _isFn(opts.onRequestClose) ? opts.onRequestClose : null,
+          onClose: _isFn(opts.onClose) ? opts.onClose : null,
           addedTabIndex: false,
         };
       }
@@ -3433,7 +3414,7 @@
       if (target) {
         focusSafely(target);
       } else {
-        if (typeof el.getAttribute === 'function' && el.getAttribute('tabindex') === null) {
+        if (_isFn(el.getAttribute) && el.getAttribute('tabindex') === null) {
           el.setAttribute('tabindex', '-1');
           entry.addedTabIndex = true;
         }
@@ -3450,7 +3431,7 @@
 
       const [entry] = stack.splice(idx, 1);
 
-      if (entry.addedTabIndex && entry.el && typeof entry.el.removeAttribute === 'function') {
+      if (entry.addedTabIndex && entry.el && _isFn(entry.el.removeAttribute)) {
         entry.el.removeAttribute('tabindex');
       }
 
@@ -3460,12 +3441,12 @@
       const trigger = entry.triggerEl;
       if (trigger && trigger !== (typeof document !== 'undefined' ? document.body : null)) {
         const connected = trigger.isConnected !== false;
-        if (connected && !trigger.disabled && typeof trigger.focus === 'function') {
+        if (connected && !trigger.disabled && _isFn(trigger.focus)) {
           focusSafely(trigger);
         }
       }
 
-      if (typeof entry.onClose === 'function') {
+      if (_isFn(entry.onClose)) {
         entry.onClose();
       }
 
@@ -3504,7 +3485,7 @@
   // 2b. Shared Focus Handoff Helpers (WCAG 2.2 SC 2.4.3)
   // ────────────────────────────────────────────────────────
   function isElementFocusableTarget(el) {
-    if (!el || typeof el.focus !== 'function') return false;
+    if (!el || !_isFn(el.focus)) return false;
     if (el.isConnected === false) return false;
     if (el.disabled) return false;
     const boundary = typeof document !== 'undefined' && document.body ? document.body : null;
@@ -3514,8 +3495,7 @@
   function resolveFocusElement(candidate) {
     if (!candidate) return null;
     if (typeof candidate === 'string') {
-      if (typeof document === 'undefined' || typeof document.querySelector !== 'function')
-        return null;
+      if (typeof document === 'undefined' || !_isFn(document.querySelector)) return null;
       try {
         return document.querySelector(candidate);
       } catch (_) {
@@ -3527,7 +3507,7 @@
 
   function queryContainerFocusables(container, itemSelector) {
     if (!container) return [];
-    if (itemSelector && typeof container.querySelectorAll === 'function') {
+    if (itemSelector && _isFn(container.querySelectorAll)) {
       let matches;
       try {
         matches = Array.from(container.querySelectorAll(itemSelector));
@@ -3536,8 +3516,7 @@
       }
       return matches.filter((el) => {
         if (!el || el.disabled || el.isConnected === false) return false;
-        if (typeof el.getAttribute === 'function' && el.getAttribute('tabindex') === '-1')
-          return false;
+        if (_isFn(el.getAttribute) && el.getAttribute('tabindex') === '-1') return false;
         return FootyDialog.isElementVisible(el, container);
       });
     }
@@ -3607,14 +3586,14 @@
       resolvedTrigger &&
       activeBefore &&
       (activeBefore === resolvedTrigger ||
-        (typeof resolvedTrigger.contains === 'function' && resolvedTrigger.contains(activeBefore)))
+        (_isFn(resolvedTrigger.contains) && resolvedTrigger.contains(activeBefore)))
     );
     const containerHeldFocus = Boolean(
       resolvedContainer &&
       activeBefore &&
       activeBefore !== doc.body &&
       activeBefore !== doc.documentElement &&
-      typeof resolvedContainer.contains === 'function' &&
+      _isFn(resolvedContainer.contains) &&
       resolvedContainer.contains(activeBefore)
     );
     const hadFocus = Boolean(opts.force) || triggerHeldFocus || containerHeldFocus;
@@ -3635,9 +3614,7 @@
         prevIndex = preList.indexOf(activeBefore);
       }
       if (prevIndex === -1 && needle) {
-        prevIndex = preList.findIndex(
-          (item) => typeof item.contains === 'function' && item.contains(needle)
-        );
+        prevIndex = preList.findIndex((item) => _isFn(item.contains) && item.contains(needle));
       }
       if (prevIndex >= 0) {
         nextSiblingEl = preList[prevIndex + 1] || null;
@@ -3667,8 +3644,7 @@
 
     // Priority 1: Explicit preferredTarget
     if (opts.preferredTarget) {
-      const preferred =
-        typeof opts.preferredTarget === 'function' ? opts.preferredTarget() : opts.preferredTarget;
+      const preferred = _isFn(opts.preferredTarget) ? opts.preferredTarget() : opts.preferredTarget;
       if (preferred && moveFocusSafely(preferred, [])) {
         return result;
       }
@@ -3731,7 +3707,7 @@
    * @param {boolean}  [cfg.closeOnBackdrop]  — optional flag to hide modal when clicking the backdrop element
    */
   function FootyModal(cfg) {
-    const modal = document.getElementById(cfg.modalId || 'result-modal');
+    const modal = _byId(cfg.modalId || 'result-modal');
     let hasTrackedGameEnd = false;
     let stopDailyCountdown = null;
 
@@ -3750,12 +3726,8 @@
       while (cur && cur.nodeType !== 9) {
         if (cur.classList && cur.classList.contains('hidden')) return false;
         if (cur.style && cur.style.display === 'none') return false;
-        if (typeof cur.hasAttribute === 'function' && cur.hasAttribute('hidden')) return false;
-        if (
-          typeof window !== 'undefined' &&
-          typeof window.getComputedStyle === 'function' &&
-          cur.nodeType === 1
-        ) {
+        if (_isFn(cur.hasAttribute) && cur.hasAttribute('hidden')) return false;
+        if (typeof window !== 'undefined' && _isFn(window.getComputedStyle) && cur.nodeType === 1) {
           try {
             const cs = window.getComputedStyle(cur);
             if (cs && (cs.display === 'none' || cs.visibility === 'hidden')) return false;
@@ -3768,9 +3740,9 @@
 
     function hidePostGameControls() {
       ['give-up-btn', 'add-life-btn'].forEach((id) => {
-        const btn = document.getElementById(id);
+        const btn = _byId(id);
         if (!btn) return;
-        if (btn.classList && typeof btn.classList.add === 'function') {
+        if (btn.classList && _isFn(btn.classList.add)) {
           btn.classList.add('hidden');
         }
         if (btn.style) {
@@ -3780,7 +3752,7 @@
     }
 
     function hasVisibleTemplateReopenButton() {
-      const templateBtn = document.getElementById('reopen-modal-btn');
+      const templateBtn = _byId('reopen-modal-btn');
       if (!templateBtn) return false;
       return isElementVisible(templateBtn);
     }
@@ -3788,32 +3760,28 @@
     const self = this;
 
     function ensurePostGameBar() {
-      const existingBar = document.getElementById('fa-post-game-bar');
+      const existingBar = _byId('fa-post-game-bar');
       if (hasVisibleTemplateReopenButton()) {
-        if (existingBar && typeof existingBar.remove === 'function') {
+        if (existingBar && _isFn(existingBar.remove)) {
           existingBar.remove();
         }
         return;
       }
 
-      const livesBar = document.getElementById('fa-lives-bar');
-      if (
-        !livesBar ||
-        !livesBar.parentNode ||
-        typeof livesBar.parentNode.insertBefore !== 'function'
-      ) {
+      const livesBar = _byId('fa-lives-bar');
+      if (!livesBar || !livesBar.parentNode || !_isFn(livesBar.parentNode.insertBefore)) {
         return;
       }
 
       const isEs = isSpanishLocale();
       const statusText =
-        typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
+        typeof FootyI18n !== 'undefined' && _isFn(FootyI18n.t)
           ? FootyI18n.t('post_game_completed')
           : isEs
             ? 'Juego Completado'
             : 'Game Completed';
       const reopenText =
-        typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
+        typeof FootyI18n !== 'undefined' && _isFn(FootyI18n.t)
           ? FootyI18n.t('view_results_share')
           : isEs
             ? 'Ver Resultados y Compartir'
@@ -3821,7 +3789,7 @@
 
       let bar = existingBar;
       if (!bar) {
-        bar = document.createElement('div');
+        bar = _el('div');
         bar.id = 'fa-post-game-bar';
         bar.setAttribute('role', 'region');
         bar.setAttribute('aria-label', statusText);
@@ -3846,10 +3814,8 @@
             `;
 
       const reopenBtn =
-        document.getElementById('fa-reopen-modal-btn') ||
-        (typeof bar.querySelector === 'function'
-          ? bar.querySelector('#fa-reopen-modal-btn')
-          : null);
+        _byId('fa-reopen-modal-btn') ||
+        (_isFn(bar.querySelector) ? bar.querySelector('#fa-reopen-modal-btn') : null);
       if (reopenBtn) {
         reopenBtn.onclick = () => {
           const reopenOpts = Object.assign({}, lastEndGameOpts || {}, { isRestore: true });
@@ -3859,13 +3825,14 @@
     }
 
     function ensureModalCloseLabel() {
-      if (!modal || typeof modal.querySelector !== 'function') return;
+      if (!modal || !_isFn(modal.querySelector)) return;
       const closeBtn = modal.querySelector('#modal-close-btn');
-      if (!closeBtn || typeof closeBtn.setAttribute !== 'function') return;
+      if (!closeBtn || !_isFn(closeBtn.setAttribute)) return;
       const isEs = isSpanishLocale();
       const localizedLabel = isEs ? 'Cerrar ventana' : 'Close modal';
-      const currentLabel =
-        typeof closeBtn.getAttribute === 'function' ? closeBtn.getAttribute('aria-label') : null;
+      const currentLabel = _isFn(closeBtn.getAttribute)
+        ? closeBtn.getAttribute('aria-label')
+        : null;
       if (!currentLabel || (isEs && currentLabel === 'Close modal')) {
         closeBtn.setAttribute('aria-label', localizedLabel);
       }
@@ -3885,22 +3852,22 @@
 
     ensureModalCloseLabel();
 
-    if (modal && !modal._faDialogCloseBound && typeof modal.querySelector === 'function') {
+    if (modal && !modal._faDialogCloseBound && _isFn(modal.querySelector)) {
       modal._faDialogCloseBound = true;
       ['#modal-close-btn', '#modal-close-btn2'].forEach((sel) => {
         const btn = modal.querySelector(sel);
-        if (btn && typeof btn.addEventListener === 'function') {
+        if (btn && _isFn(btn.addEventListener)) {
           btn.addEventListener('click', () => {
             if (FootyDialog.isOpen(modal)) {
               this.hide();
-              if (sel === '#modal-close-btn2' && typeof cfg.onSecondaryClose === 'function') {
+              if (sel === '#modal-close-btn2' && _isFn(cfg.onSecondaryClose)) {
                 cfg.onSecondaryClose();
               }
             }
           });
         }
       });
-      if (cfg.closeOnBackdrop && typeof modal.addEventListener === 'function') {
+      if (cfg.closeOnBackdrop && _isFn(modal.addEventListener)) {
         modal.addEventListener('click', (e) => {
           if (e.target === modal && FootyDialog.isOpen(modal)) {
             this.hide();
@@ -4033,16 +4000,16 @@
       }
 
       // opts: { won, outcome, isPartial, score, maxScore, streak, extraText, shareText, backInTimeLinks, playerName, targetName, targetType }
-      const iconEl = document.getElementById(cfg.iconId || 'modal-icon');
-      const titleEl = document.getElementById(cfg.titleId || 'modal-title');
-      const msgEl = document.getElementById(cfg.messageId || 'modal-message');
+      const iconEl = _byId(cfg.iconId || 'modal-icon');
+      const titleEl = _byId(cfg.titleId || 'modal-title');
+      const msgEl = _byId(cfg.messageId || 'modal-message');
       const scoreEl =
         cfg.scoreId !== undefined && cfg.scoreId !== null
           ? cfg.scoreId
-            ? document.getElementById(cfg.scoreId)
+            ? _byId(cfg.scoreId)
             : null
-          : document.getElementById('modal-score');
-      const streakEl = document.getElementById(cfg.streakId || 'modal-streak');
+          : _byId('modal-score');
+      const streakEl = _byId(cfg.streakId || 'modal-streak');
       const modalCard = modal
         ? modal.querySelector('.fa-modal-card') || modal.firstElementChild
         : null;
@@ -4105,21 +4072,21 @@
       if (streakEl) streakEl.textContent = opts.streak;
 
       if (cfg.extraInfoId && opts.extraText) {
-        const el = document.getElementById(cfg.extraInfoId);
+        const el = _byId(cfg.extraInfoId);
         if (el) el.textContent = opts.extraText;
       }
 
       // Giphy GIF integration
-      let gifContainer = document.getElementById(cfg.gifContainerId || 'modal-gif-container');
-      let gifEl = document.getElementById(cfg.gifId || 'modal-gif');
+      let gifContainer = _byId(cfg.gifContainerId || 'modal-gif-container');
+      let gifEl = _byId(cfg.gifId || 'modal-gif');
 
       if (!gifContainer && modal) {
         if (modalCard) {
-          gifContainer = document.createElement('div');
+          gifContainer = _el('div');
           gifContainer.id = cfg.gifContainerId || 'modal-gif-container';
           gifContainer.className =
             'w-full max-h-48 sm:max-h-56 rounded-2xl overflow-hidden bg-black/60 border border-white/10 flex items-center justify-center relative my-2 sm:my-3 hidden';
-          gifEl = document.createElement('img');
+          gifEl = _el('img');
           gifEl.id = cfg.gifId || 'modal-gif';
           gifEl.className =
             'max-w-full max-h-48 sm:max-h-56 w-auto h-auto object-contain rounded-xl';
@@ -4176,19 +4143,19 @@
       }
 
       // Results Emoji Preview Container
-      let emojiPreviewEl = document.getElementById('modal-emoji-preview');
+      let emojiPreviewEl = _byId('modal-emoji-preview');
       const emojiGrid =
         opts.customEmojiGrid || buildEmojiGrid(opts.score, opts.maxScore, opts.won, isPartial);
-      const bitWrapper = document.getElementById('bit-wrapper');
+      const bitWrapper = _byId('bit-wrapper');
 
       // Reset any prior manual copy box when opening modal fresh
-      const existingManualCopyBox = document.getElementById('fa-manual-copy-box');
+      const existingManualCopyBox = _byId('fa-manual-copy-box');
       if (existingManualCopyBox && existingManualCopyBox.classList) {
         existingManualCopyBox.classList.add('hidden');
       }
 
       if (!emojiPreviewEl && modal) {
-        emojiPreviewEl = document.createElement('div');
+        emojiPreviewEl = _el('div');
         emojiPreviewEl.id = 'modal-emoji-preview';
         emojiPreviewEl.className =
           'w-full py-2.5 px-3 bg-black/40 border border-white/10 rounded-xl my-2 text-center font-mono text-sm sm:text-base tracking-widest leading-normal text-white select-all cursor-pointer hover:border-accent/40 transition-all';
@@ -4209,99 +4176,93 @@
 
       if (emojiPreviewEl) {
         const isEs = isSpanishLocale();
-        const resolvedPuzzleNum =
+        const pNum =
           typeof opts.puzzleNum === 'number' && opts.puzzleNum > 0
             ? opts.puzzleNum
             : getActiveGameMetadata().puzzleNum;
         const cardLabel =
-          resolvedPuzzleNum > 0
+          pNum > 0
             ? _tKey(
                 'share_card_permalink',
-                isEs
-                  ? `TU TARJETA · #${resolvedPuzzleNum} ENLACE`
-                  : `YOUR SHARE CARD · #${resolvedPuzzleNum} PERMALINK`,
-                { num: resolvedPuzzleNum }
+                isEs ? `TU TARJETA · #${pNum} ENLACE` : `YOUR SHARE CARD · #${pNum} PERMALINK`,
+                { num: pNum }
               )
             : isEs
               ? 'Tu Tarjeta para Compartir'
               : 'Your Share Card';
-        const cardTitle = isEs ? 'Clic para compartir resultado' : 'Click to share result';
         const linkGlyph =
-          resolvedPuzzleNum > 0
+          pNum > 0
             ? ' <span class="material-symbols-outlined align-middle opacity-75" style="font-size:13px" aria-hidden="true">link</span>'
             : '';
         emojiPreviewEl.innerHTML = `<div class="text-[10px] uppercase font-mono tracking-widest text-on-surface-variant mb-1 flex items-center justify-center gap-1"><span>${cardLabel}</span>${linkGlyph}</div><div class="whitespace-pre-line font-medium">${emojiGrid}</div>`;
-        emojiPreviewEl.title = cardTitle;
+        emojiPreviewEl.title = isEs ? 'Clic para compartir resultado' : 'Click to share result';
         emojiPreviewEl.onclick = () => share(opts);
       }
 
       // Share Action Row: SHARE | COPY | WHATSAPP positioned directly below #modal-emoji-preview and above #bit-wrapper
-      const shareBtn = document.getElementById('modal-share-btn');
-      let copyBtn = document.getElementById('modal-copy-btn');
-      let waBtn = document.getElementById('modal-whatsapp-btn');
+      const shareBtn = _byId('modal-share-btn');
+      let copyBtn = _byId('modal-copy-btn');
+      let waBtn = _byId('modal-whatsapp-btn');
       const shareActionRow = shareBtn && shareBtn.parentElement;
 
       if (shareActionRow) {
         const isEs = isSpanishLocale();
-        const langCode = isEs ? 'es' : 'en';
-        const shareLabel = _tKey('share', isEs ? 'COMPARTIR' : 'SHARE', {}, langCode).toUpperCase();
-        const copyLabel = _tKey('copy_btn', isEs ? 'COPIAR' : 'COPY', {}, langCode);
-        const copyHtml = `<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> <span>${copyLabel}</span>`;
+        const lang = isEs ? 'es' : 'en';
+        const shareLabel = _tKey('share', isEs ? 'COMPARTIR' : 'SHARE', {}, lang).toUpperCase();
+        const copyLabel = _tKey('copy_btn', isEs ? 'COPIAR' : 'COPY', {}, lang);
+        shareBtn.innerHTML = `<span class="material-symbols-outlined text-base" aria-hidden="true">share</span> <span>${shareLabel}</span>`;
 
-        if (shareBtn) {
-          shareBtn.innerHTML = `<span class="material-symbols-outlined text-base" aria-hidden="true">share</span> <span>${shareLabel}</span>`;
-        }
+        const ensureBtn = (el, id, cls, html, afterEl) => {
+          if (!el) {
+            el = _el('button');
+            el.id = id;
+            el.type = 'button';
+            el.className = cls;
+            shareActionRow.insertBefore(el, afterEl.nextSibling || null);
+          }
+          if (html) el.innerHTML = html;
+          return el;
+        };
+        copyBtn = ensureBtn(
+          copyBtn,
+          'modal-copy-btn',
+          'font-headline uppercase active:scale-95',
+          `<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> <span>${copyLabel}</span>`,
+          shareBtn
+        );
+        waBtn = ensureBtn(
+          waBtn,
+          'modal-whatsapp-btn',
+          'font-headline uppercase italic active:scale-95',
+          '<span class="material-symbols-outlined text-base" aria-hidden="true">chat</span> <span>WHATSAPP</span>',
+          copyBtn
+        );
 
-        if (!copyBtn) {
-          copyBtn = document.createElement('button');
-          copyBtn.id = 'modal-copy-btn';
-          copyBtn.type = 'button';
-          copyBtn.className =
-            'py-2.5 px-3 bg-[#1c2026] border border-white/10 text-white font-headline text-xs uppercase rounded-xl hover:bg-[#252a32] active:scale-95 transition-all flex items-center justify-center gap-1.5';
-          shareActionRow.insertBefore(copyBtn, shareBtn.nextSibling || null);
-        }
-        copyBtn.innerHTML = copyHtml;
-
-        if (!waBtn) {
-          waBtn = document.createElement('button');
-          waBtn.id = 'modal-whatsapp-btn';
-          waBtn.type = 'button';
-          waBtn.className =
-            'py-2.5 px-3 bg-[#1ce876] text-black font-headline text-xs sm:text-sm uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-1.5';
-          waBtn.innerHTML =
-            '<span class="material-symbols-outlined text-base" aria-hidden="true">chat</span> <span>WHATSAPP</span>';
-          shareActionRow.insertBefore(waBtn, copyBtn.nextSibling || null);
-        }
-
-        // Keep #modal-close-btn2 cleanly separated below #bit-wrapper so share actions stay a 3-button row
-        const closeBtn2 = document.getElementById('modal-close-btn2');
+        const closeBtn2 = _byId('modal-close-btn2');
         if (
           closeBtn2 &&
           closeBtn2.parentElement === shareActionRow &&
           modalCard &&
-          typeof modalCard.appendChild === 'function'
+          _isFn(modalCard.appendChild)
         ) {
-          let closeRow = document.getElementById('fa-modal-close-row');
+          let closeRow = _byId('fa-modal-close-row');
           if (!closeRow) {
-            closeRow = document.createElement('div');
+            closeRow = _el('div');
             closeRow.id = 'fa-modal-close-row';
             closeRow.className = 'fa-modal-close-row';
             modalCard.appendChild(closeRow);
           }
-          if (typeof closeRow.appendChild === 'function') {
-            closeRow.appendChild(closeBtn2);
-          }
+          if (_isFn(closeRow.appendChild)) closeRow.appendChild(closeBtn2);
         }
 
-        if (shareActionRow.classList && typeof shareActionRow.classList.add === 'function') {
+        if (shareActionRow.classList && _isFn(shareActionRow.classList.add)) {
           shareActionRow.classList.remove('fa-modal-secondary-actions');
           shareActionRow.classList.add('fa-modal-share-actions');
         }
 
-        // Position share action row directly below #modal-emoji-preview and above #bit-wrapper
         if (
           modalCard &&
-          typeof modalCard.insertBefore === 'function' &&
+          _isFn(modalCard.insertBefore) &&
           shareActionRow.parentElement === modalCard
         ) {
           if (bitWrapper && bitWrapper.parentElement === modalCard) {
@@ -4334,12 +4295,12 @@
       // Daily Progress Bar + Primary Next-Game CTA (injected cleanly without template edits)
       try {
         clearDailyCountdown();
-        if (modal && modalCard && typeof document.createElement === 'function') {
+        if (modal && modalCard && _isFn(document.createElement)) {
           const activeGameId = opts.gameId || getActiveGameMetadata().gameId || '';
           const isEs = isSpanishLocale();
           const lang = isEs ? 'es' : 'en';
           const t = (k, paramsOrFallback, fb) => {
-            if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function') {
+            if (typeof FootyI18n !== 'undefined' && _isFn(FootyI18n.t)) {
               const hasParams = paramsOrFallback && typeof paramsOrFallback === 'object';
               const res = hasParams
                 ? FootyI18n.t(k, paramsOrFallback, lang)
@@ -4355,20 +4316,20 @@
             lang,
           });
 
-          const closeRowEl = document.getElementById('fa-modal-close-row');
+          const closeRowEl = _byId('fa-modal-close-row');
 
           // 1) Compact Daily Progress Bar
-          let progressEl = document.getElementById('fa-modal-daily-progress');
+          let progressEl = _byId('fa-modal-daily-progress');
           if (!progressEl) {
-            progressEl = document.createElement('div');
+            progressEl = _el('div');
             progressEl.id = 'fa-modal-daily-progress';
             progressEl.className = 'fa-modal-daily-progress';
-            if (typeof modalCard.insertBefore === 'function') {
+            if (_isFn(modalCard.insertBefore)) {
               if (emojiPreviewEl && emojiPreviewEl.parentElement === modalCard) {
                 modalCard.insertBefore(progressEl, emojiPreviewEl);
               } else if (shareActionRow && shareActionRow.parentElement === modalCard) {
                 modalCard.insertBefore(progressEl, shareActionRow);
-              } else if (typeof modalCard.appendChild === 'function') {
+              } else if (_isFn(modalCard.appendChild)) {
                 modalCard.appendChild(progressEl);
               }
             }
@@ -4399,9 +4360,9 @@
                     `;
 
           const timerEl =
-            (typeof progressEl.querySelector === 'function'
+            (_isFn(progressEl.querySelector)
               ? progressEl.querySelector('#fa-modal-reset-timer')
-              : null) || document.getElementById('fa-modal-reset-timer');
+              : null) || _byId('fa-modal-reset-timer');
           if (timerEl) {
             stopDailyCountdown = FootyDailyProgress.startUtcCountdown((formatted) => {
               timerEl.textContent = formatted;
@@ -4409,18 +4370,18 @@
           }
 
           // 2) Primary Next-Game CTA (or All-Completed hub link) placed after #bit-wrapper and before close row
-          let ctaWrap = document.getElementById('fa-modal-next-game-wrap');
+          let ctaWrap = _byId('fa-modal-next-game-wrap');
           if (!ctaWrap) {
-            ctaWrap = document.createElement('div');
+            ctaWrap = _el('div');
             ctaWrap.id = 'fa-modal-next-game-wrap';
             ctaWrap.className = 'fa-modal-next-cta-wrap';
             if (
-              typeof modalCard.insertBefore === 'function' &&
+              _isFn(modalCard.insertBefore) &&
               closeRowEl &&
               closeRowEl.parentElement === modalCard
             ) {
               modalCard.insertBefore(ctaWrap, closeRowEl);
-            } else if (typeof modalCard.appendChild === 'function') {
+            } else if (_isFn(modalCard.appendChild)) {
               modalCard.appendChild(ctaWrap);
             }
           }
@@ -4452,10 +4413,10 @@
                         `;
 
             const nextCtaEl =
-              (typeof ctaWrap.querySelector === 'function'
+              (_isFn(ctaWrap.querySelector)
                 ? ctaWrap.querySelector('#fa-modal-next-game-cta')
-                : null) || document.getElementById('fa-modal-next-game-cta');
-            if (nextCtaEl && typeof nextCtaEl.addEventListener === 'function') {
+                : null) || _byId('fa-modal-next-game-cta');
+            if (nextCtaEl && _isFn(nextCtaEl.addEventListener)) {
               nextCtaEl.addEventListener('click', () => {
                 trackEvent('next_game_cta_click', {
                   from_game: activeGameId || 'unknown',
@@ -4479,10 +4440,10 @@
                         `;
 
             const allDoneCtaEl =
-              (typeof ctaWrap.querySelector === 'function'
+              (_isFn(ctaWrap.querySelector)
                 ? ctaWrap.querySelector('#fa-modal-all-done-cta')
-                : null) || document.getElementById('fa-modal-all-done-cta');
-            if (allDoneCtaEl && typeof allDoneCtaEl.addEventListener === 'function') {
+                : null) || _byId('fa-modal-all-done-cta');
+            if (allDoneCtaEl && _isFn(allDoneCtaEl.addEventListener)) {
               allDoneCtaEl.addEventListener('click', () => {
                 trackEvent('all_done_hub_cta_click', {
                   from_game: activeGameId || 'unknown',
@@ -4498,11 +4459,11 @@
 
       // Back-in-time links
       if (cfg.backInTimeContainerId && opts.backInTimeLinks?.length) {
-        const container = document.getElementById(cfg.backInTimeContainerId);
+        const container = _byId(cfg.backInTimeContainerId);
         if (container) {
           container.innerHTML = '';
           opts.backInTimeLinks.forEach((link, idx) => {
-            const a = document.createElement('a');
+            const a = _el('a');
             a.href = link.href;
             a.className = 'fa-bit-link';
             a.innerHTML = `<span class="material-symbols-outlined" style="font-size:14px" aria-hidden="true">history</span>${link.label}`;
@@ -4514,11 +4475,11 @@
                     const m = String(link.href || '').match(/_d(\d+)\.html/i);
                     return m ? parseInt(m[1], 10) : idx + 1;
                   })();
-            if (typeof a.setAttribute === 'function') {
+            if (_isFn(a.setAttribute)) {
               if (archiveGameId) a.setAttribute('data-game-id', archiveGameId);
               a.setAttribute('data-days-ago', String(daysAgo));
             }
-            if (typeof a.addEventListener === 'function') {
+            if (_isFn(a.addEventListener)) {
               a.addEventListener('click', () => {
                 trackEvent('archive_replay_click', {
                   game_id: archiveGameId,
@@ -4574,88 +4535,83 @@
    * (or /es/games/...) when puzzleNum is known, and strips existing tracking parameters to prevent compounding.
    */
   function buildShareUrl(rawUrl, source, gameId, puzzleNum) {
+    const ORIGIN = 'https://playmaker.best';
     let base = rawUrl;
     if (!base) {
-      if (typeof window !== 'undefined' && window.location) {
-        const { hostname: host, pathname: path, href } = window.location;
+      const loc = typeof window !== 'undefined' && window.location;
+      if (loc) {
+        const { hostname: host, pathname: path, href } = loc;
         base =
           host === 'playmaker.best' || host === 'www.playmaker.best' || !path || path === '/'
             ? href
-            : 'https://playmaker.best' + (path.startsWith('/') ? path : '/' + path);
+            : ORIGIN + (path.startsWith('/') ? path : '/' + path);
       } else {
-        base = 'https://playmaker.best/';
+        base = ORIGIN + '/';
       }
     }
-    const resolveCampaignGameId = (pathname) => {
-      if (gameId && typeof gameId === 'string' && gameId.trim()) return gameId.trim();
-      const match =
-        typeof pathname === 'string' &&
-        pathname.match(/\/games\/([a-zA-Z0-9_-]+?)(?:_(?:d|p)\d+)?\.html/);
-      if (match && match[1]) return match[1];
+    const getMeta = () => {
       try {
-        const meta = getActiveGameMetadata();
-        if (meta && meta.gameId && meta.gameId !== 'lobby') return meta.gameId;
-      } catch (_) {}
-      return '';
+        return getActiveGameMetadata();
+      } catch (_) {
+        return {};
+      }
     };
-    const resolvePuzzleNum = (pathname) => {
+    const resolveInfo = (pathname) => {
+      const p = typeof pathname === 'string' ? pathname : '';
+      const gMatch = p.match(/\/games\/([a-zA-Z0-9_-]+?)(?:_(?:d|p)\d+)?\.html/);
+      const pMatch = p.match(/_p(\d+)\.html$/);
       const explicitNum = Number(puzzleNum);
-      if (Number.isInteger(explicitNum) && explicitNum > 0) return explicitNum;
-      const permMatch = typeof pathname === 'string' && pathname.match(/_p(\d+)\.html$/);
-      if (permMatch && parseInt(permMatch[1], 10) > 0) return parseInt(permMatch[1], 10);
-      try {
-        const meta = getActiveGameMetadata();
-        if (meta && Number.isInteger(meta.puzzleNum) && meta.puzzleNum > 0) return meta.puzzleNum;
-      } catch (_) {}
-      return 0;
+      let gId =
+        gameId && typeof gameId === 'string' && gameId.trim()
+          ? gameId.trim()
+          : gMatch
+            ? gMatch[1]
+            : '';
+      let pNum =
+        Number.isInteger(explicitNum) && explicitNum > 0
+          ? explicitNum
+          : pMatch && parseInt(pMatch[1], 10) > 0
+            ? parseInt(pMatch[1], 10)
+            : 0;
+      if (!gId || !pNum) {
+        const meta = getMeta();
+        if (!gId && meta.gameId && meta.gameId !== 'lobby') gId = meta.gameId;
+        if (!pNum && Number.isInteger(meta.puzzleNum) && meta.puzzleNum > 0) pNum = meta.puzzleNum;
+      }
+      const prefix =
+        p === '/es' || p.startsWith('/es/') || (!rawUrl && isSpanishLocale()) ? '/es/' : '/';
+      return {
+        gId,
+        pNum,
+        permBase: gId && pNum > 0 ? `${ORIGIN}${prefix}games/${gId}_p${pNum}.html` : '',
+      };
     };
-    const resolveLangPrefix = (pathname) =>
-      (typeof pathname === 'string' && (pathname === '/es' || pathname.startsWith('/es/'))) ||
-      (!rawUrl && isSpanishLocale())
-        ? '/es/'
-        : '/';
-    const buildPermBase = (pathname, gId, pNum) =>
-      `https://playmaker.best${resolveLangPrefix(pathname)}games/${gId}_p${pNum}.html`;
     try {
-      const parsed = new URL(base, 'https://playmaker.best');
-      const resolvedGameId = resolveCampaignGameId(parsed.pathname);
-      const resolvedPuzzleNum = resolvePuzzleNum(parsed.pathname);
-      const isSameOriginOrLocal =
-        parsed.hostname === 'playmaker.best' ||
-        parsed.hostname === 'www.playmaker.best' ||
-        parsed.hostname === 'localhost' ||
-        parsed.hostname === '127.0.0.1' ||
-        (typeof window !== 'undefined' &&
-          window.location &&
-          parsed.hostname === window.location.hostname);
-
-      const targetUrl =
-        isSameOriginOrLocal && resolvedGameId && resolvedPuzzleNum > 0
-          ? new URL(buildPermBase(parsed.pathname, resolvedGameId, resolvedPuzzleNum))
-          : parsed;
-
+      const parsed = new URL(base, ORIGIN);
+      const { gId, permBase } = resolveInfo(parsed.pathname);
+      const h = parsed.hostname;
+      const isLocal =
+        h === 'playmaker.best' ||
+        h === 'www.playmaker.best' ||
+        h === 'localhost' ||
+        h === '127.0.0.1' ||
+        (typeof window !== 'undefined' && window.location && h === window.location.hostname);
+      const target = isLocal && permBase ? new URL(permBase) : parsed;
       ['utm_source', 'utm_medium', 'utm_campaign', 'ref', 'source'].forEach((k) =>
-        targetUrl.searchParams.delete(k)
+        target.searchParams.delete(k)
       );
       if (source) {
-        targetUrl.searchParams.set('utm_source', source);
-        targetUrl.searchParams.set('utm_medium', 'social_share');
-        if (resolvedGameId) targetUrl.searchParams.set('utm_campaign', resolvedGameId);
+        target.searchParams.set('utm_source', source);
+        target.searchParams.set('utm_medium', 'social_share');
+        if (gId) target.searchParams.set('utm_campaign', gId);
       }
-      return targetUrl.toString();
-    } catch (e) {
-      const clean = (base || 'https://playmaker.best/').split('?')[0];
-      const resolvedGameId = resolveCampaignGameId(clean);
-      const resolvedPuzzleNum = resolvePuzzleNum(clean);
-      const finalBase =
-        resolvedGameId && resolvedPuzzleNum > 0
-          ? buildPermBase(clean, resolvedGameId, resolvedPuzzleNum)
-          : clean;
+      return target.toString();
+    } catch (_) {
+      const clean = (base || ORIGIN + '/').split('?')[0];
+      const { gId, permBase } = resolveInfo(clean);
+      const finalBase = permBase || clean;
       if (!source) return finalBase;
-      const query =
-        `utm_source=${encodeURIComponent(source)}&utm_medium=social_share` +
-        (resolvedGameId ? `&utm_campaign=${encodeURIComponent(resolvedGameId)}` : '');
-      return `${finalBase}?${query}`;
+      return `${finalBase}?utm_source=${encodeURIComponent(source)}&utm_medium=social_share${gId ? `&utm_campaign=${encodeURIComponent(gId)}` : ''}`;
     }
   }
 
@@ -4916,7 +4872,7 @@
    * Builds game-specific spoiler-free share text for any game.
    */
   function _tKey(key, fallback, vars, lang) {
-    if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function') {
+    if (typeof FootyI18n !== 'undefined' && _isFn(FootyI18n.t)) {
       const val = lang ? FootyI18n.t(key, vars || {}, lang) : FootyI18n.t(key, vars || fallback);
       if (val && val !== key) return val;
     }
@@ -5225,23 +5181,28 @@
 
   function isMobileOrTouchDevice() {
     if (typeof navigator === 'undefined') return false;
-    if (typeof navigator.maxTouchPoints === 'number' && navigator.maxTouchPoints > 0) return true;
-    const ua = typeof navigator.userAgent === 'string' ? navigator.userAgent : '';
-    if (/Android|iPhone|iPad|iPod|Mobile|webOS|BlackBerry|IEMobile|Opera Mini/i.test(ua)) {
+    if (navigator.maxTouchPoints > 0) return true;
+    if (
+      /Android|iPhone|iPad|iPod|Mobile|webOS|BlackBerry|IEMobile|Opera Mini/i.test(
+        navigator.userAgent || ''
+      )
+    ) {
       return true;
     }
-    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
-      try {
-        if (window.matchMedia('(pointer: coarse)').matches) return true;
-      } catch (_) {}
+    try {
+      return (
+        typeof window !== 'undefined' &&
+        _isFn(window.matchMedia) &&
+        window.matchMedia('(pointer: coarse)').matches
+      );
+    } catch (_) {
+      return false;
     }
-    return false;
   }
 
-  function _performClipboardShare(opts, shareSource, resolvedGameId, resolvedPuzzleNum) {
-    const text = buildShareText(opts, shareSource);
-    const shareUrl = buildShareUrl(opts.url, shareSource, resolvedGameId, resolvedPuzzleNum);
-    _trackShareEvent('clipboard', shareSource, shareUrl, resolvedGameId, opts);
+  function _performClipboardShare(opts, src, gId, pNum) {
+    const text = buildShareText(opts, src);
+    _trackShareEvent('clipboard', src, buildShareUrl(opts.url, src, gId, pNum), gId, opts);
     const copiedMsg = _tKey('copied_toast', 'Copied result to clipboard!');
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard
@@ -5253,10 +5214,6 @@
     }
   }
 
-  /**
-   * Shares the canonical game card via native Web Share API on mobile/touch devices,
-   * falling back to clipboard copy on desktop, non-abort errors, or when forceClipboard is set.
-   */
   let _lastShareTime = 0;
   function share(opts) {
     const now = Date.now();
@@ -5265,34 +5222,31 @@
 
     opts = opts || lastEndGameOpts || {};
     const meta = getActiveGameMetadata();
-    const resolvedGameId = opts.gameId || meta.gameId;
-    const resolvedPuzzleNum = opts.puzzleNum !== undefined ? opts.puzzleNum : meta.puzzleNum;
-    const fallbackSource = opts.source || opts.shareSource || 'share';
+    const gId = opts.gameId || meta.gameId;
+    const pNum = opts.puzzleNum !== undefined ? opts.puzzleNum : meta.puzzleNum;
+    const fallbackSrc = opts.source || opts.shareSource || 'share';
 
     if (
       !opts.forceClipboard &&
       typeof navigator !== 'undefined' &&
-      typeof navigator.share === 'function' &&
+      _isFn(navigator.share) &&
       isMobileOrTouchDevice()
     ) {
-      const webShareSource = opts.source || opts.shareSource || 'web_share';
-      const fullText = buildShareText(opts, webShareSource);
-      const shareUrl = buildShareUrl(opts.url, webShareSource, resolvedGameId, resolvedPuzzleNum);
+      const wsSrc = opts.source || opts.shareSource || 'web_share';
+      const fullText = buildShareText(opts, wsSrc);
+      const url = buildShareUrl(opts.url, wsSrc, gId, pNum);
       const lines = fullText.split('\n');
-      const title = lines[0] || 'Playmaker';
-      const shareBody =
-        lines.length > 1 && lines[lines.length - 1].trim() === shareUrl
+      const body =
+        lines.length > 1 && lines[lines.length - 1].trim() === url
           ? lines.slice(0, -1).join('\n').trim()
           : fullText;
 
       try {
-        Promise.resolve(navigator.share({ title, text: shareBody, url: shareUrl }))
-          .then(() => {
-            _trackShareEvent('web_share', webShareSource, shareUrl, resolvedGameId, opts);
-          })
+        Promise.resolve(navigator.share({ title: lines[0] || 'Playmaker', text: body, url }))
+          .then(() => _trackShareEvent('web_share', wsSrc, url, gId, opts))
           .catch((err) => {
             if (err && err.name === 'AbortError') return;
-            _performClipboardShare(opts, fallbackSource, resolvedGameId, resolvedPuzzleNum);
+            _performClipboardShare(opts, fallbackSrc, gId, pNum);
           });
         return;
       } catch (err) {
@@ -5300,12 +5254,9 @@
       }
     }
 
-    _performClipboardShare(opts, fallbackSource, resolvedGameId, resolvedPuzzleNum);
+    _performClipboardShare(opts, fallbackSrc, gId, pNum);
   }
 
-  /**
-   * Opens WhatsApp with pre-filled share card text.
-   */
   let _lastWaTime = 0;
   function shareWhatsApp(opts) {
     const now = Date.now();
@@ -5314,12 +5265,16 @@
 
     opts = opts || lastEndGameOpts || {};
     const meta = getActiveGameMetadata();
-    const shareSource = 'whatsapp';
-    const resolvedGameId = opts.gameId || meta.gameId;
-    const resolvedPuzzleNum = opts.puzzleNum !== undefined ? opts.puzzleNum : meta.puzzleNum;
-    const text = buildShareText(opts, shareSource);
-    const shareUrl = buildShareUrl(opts.url, shareSource, resolvedGameId, resolvedPuzzleNum);
-    _trackShareEvent('whatsapp', shareSource, shareUrl, resolvedGameId, opts);
+    const gId = opts.gameId || meta.gameId;
+    const pNum = opts.puzzleNum !== undefined ? opts.puzzleNum : meta.puzzleNum;
+    const text = buildShareText(opts, 'whatsapp');
+    _trackShareEvent(
+      'whatsapp',
+      'whatsapp',
+      buildShareUrl(opts.url, 'whatsapp', gId, pNum),
+      gId,
+      opts
+    );
     window.open(
       'https://api.whatsapp.com/send?text=' + encodeURIComponent(text),
       '_blank',
@@ -5340,7 +5295,7 @@
   }
 
   function _showManualCopyBox(text) {
-    if (typeof document === 'undefined' || typeof document.createElement !== 'function') return;
+    if (typeof document === 'undefined' || !_isFn(document.createElement)) return;
     const isEs = isSpanishLocale();
     const promptText = _tKey(
       'manual_copy_prompt',
@@ -5349,35 +5304,31 @@
       isEs ? 'es' : 'en'
     );
 
-    const modal = document.getElementById('result-modal');
+    const modal = _byId('result-modal');
     const modalCard =
-      (modal && typeof modal.querySelector === 'function'
-        ? modal.querySelector('.fa-modal-card')
-        : null) ||
+      (modal && _isFn(modal.querySelector) && modal.querySelector('.fa-modal-card')) ||
       modal ||
       document.body;
 
-    let box = document.getElementById('fa-manual-copy-box');
-    let textarea = document.getElementById('fa-manual-copy-textarea');
-    let labelEl = document.getElementById('fa-manual-copy-label');
+    let box = _byId('fa-manual-copy-box');
+    let textarea = _byId('fa-manual-copy-textarea');
+    let labelEl = _byId('fa-manual-copy-label');
 
     if (!box) {
-      box = document.createElement('div');
+      box = _el('div');
       box.id = 'fa-manual-copy-box';
       box.className = 'fa-manual-copy-box';
 
-      labelEl = document.createElement('label');
+      labelEl = _el('label');
       labelEl.id = 'fa-manual-copy-label';
       labelEl.className = 'fa-manual-copy-label';
-      if (typeof labelEl.setAttribute === 'function') {
-        labelEl.setAttribute('for', 'fa-manual-copy-textarea');
-      }
+      if (_isFn(labelEl.setAttribute)) labelEl.setAttribute('for', 'fa-manual-copy-textarea');
 
-      textarea = document.createElement('textarea');
+      textarea = _el('textarea');
       textarea.id = 'fa-manual-copy-textarea';
       textarea.className = 'fa-manual-copy-textarea';
       textarea.readOnly = true;
-      if (typeof textarea.setAttribute === 'function') {
+      if (_isFn(textarea.setAttribute)) {
         textarea.setAttribute('readonly', 'readonly');
         textarea.setAttribute('rows', '4');
         textarea.setAttribute('aria-label', promptText);
@@ -5386,28 +5337,26 @@
       box.appendChild(labelEl);
       box.appendChild(textarea);
 
-      const bitWrapper = document.getElementById('bit-wrapper');
+      const bitWrapper = _byId('bit-wrapper');
       if (
         modalCard &&
-        typeof modalCard.insertBefore === 'function' &&
+        _isFn(modalCard.insertBefore) &&
         bitWrapper &&
         bitWrapper.parentElement === modalCard
       ) {
         modalCard.insertBefore(box, bitWrapper);
-      } else if (modalCard && typeof modalCard.appendChild === 'function') {
+      } else if (modalCard && _isFn(modalCard.appendChild)) {
         modalCard.appendChild(box);
       }
     }
 
     if (labelEl) labelEl.textContent = promptText;
-    if (box.classList && typeof box.classList.remove === 'function') {
-      box.classList.remove('hidden');
-    }
+    if (box.classList && _isFn(box.classList.remove)) box.classList.remove('hidden');
     if (textarea) {
       textarea.value = text;
-      if (typeof textarea.focus === 'function') textarea.focus();
-      if (typeof textarea.select === 'function') textarea.select();
-      if (typeof textarea.setSelectionRange === 'function') {
+      if (_isFn(textarea.focus)) textarea.focus();
+      if (_isFn(textarea.select)) textarea.select();
+      if (_isFn(textarea.setSelectionRange)) {
         try {
           textarea.setSelectionRange(0, text.length);
         } catch (_) {}
@@ -5416,23 +5365,20 @@
   }
 
   function _fallbackShare(text) {
-    let copied;
-    const ta = document.createElement('textarea');
+    let copied = false;
+    const ta = _el('textarea');
     ta.value = text;
-    ta.style.position = 'fixed';
-    ta.style.opacity = '0';
+    ta.style.cssText = 'position:fixed;opacity:0';
     document.body.appendChild(ta);
     try {
       ta.select();
       copied = Boolean(document.execCommand('copy'));
     } catch (_) {
-      copied = false;
     } finally {
-      if (ta.parentNode && typeof ta.parentNode.removeChild === 'function') {
-        ta.parentNode.removeChild(ta);
-      } else if (document.body && typeof document.body.removeChild === 'function') {
+      const parent = ta.parentNode || document.body;
+      if (parent && _isFn(parent.removeChild)) {
         try {
-          document.body.removeChild(ta);
+          parent.removeChild(ta);
         } catch (_) {}
       }
     }
@@ -5464,14 +5410,14 @@
    * @param {object} [opts]
    */
   function toast(msg, type = 'info', opts = {}) {
-    let container = document.getElementById('fa-toast-container');
+    let container = _byId('fa-toast-container');
     if (!container) {
-      container = document.createElement('div');
+      container = _el('div');
       container.id = 'fa-toast-container';
       document.body.appendChild(container);
     }
 
-    const item = document.createElement('div');
+    const item = _el('div');
     item.className = `fa-toast-item fa-toast-${type}`;
     item.textContent = msg;
 
@@ -5503,10 +5449,10 @@
     const defaultCancel = isEs ? 'CANCELAR' : 'CANCEL';
     const defaultConfirm = isEs ? 'CONFIRMAR' : 'CONFIRM';
 
-    const backdrop = document.createElement('div');
+    const backdrop = _el('div');
     backdrop.className = 'fa-confirm-backdrop';
 
-    const card = document.createElement('div');
+    const card = _el('div');
     card.className = 'fa-confirm-card';
 
     card.innerHTML = `
@@ -5534,9 +5480,8 @@
       if (cb) cb();
     };
 
-    const okBtn = card.querySelector('#fa-confirm-ok') || document.getElementById('fa-confirm-ok');
-    const cancelBtn =
-      card.querySelector('#fa-confirm-cancel') || document.getElementById('fa-confirm-cancel');
+    const okBtn = card.querySelector('#fa-confirm-ok') || _byId('fa-confirm-ok');
+    const cancelBtn = card.querySelector('#fa-confirm-cancel') || _byId('fa-confirm-cancel');
     if (okBtn) okBtn.onclick = () => close(opts.onConfirm);
     if (cancelBtn) cancelBtn.onclick = () => close(opts.onCancel);
 
@@ -5567,7 +5512,7 @@
 
   function refreshAllWrongGuessVarButtons() {
     activeWrongGuessesInstances.forEach((inst) => {
-      if (inst && typeof inst.refreshVarButtons === 'function') {
+      if (inst && _isFn(inst.refreshVarButtons)) {
         inst.refreshVarButtons();
       }
     });
@@ -5576,7 +5521,7 @@
   function registerWrongGuessVarAppeal(opts) {
     if (!opts || !opts.guess) return;
     activeWrongGuessesInstances.forEach((inst) => {
-      if (inst && typeof inst.setVarAppeal === 'function') {
+      if (inst && _isFn(inst.setVarAppeal)) {
         inst.setVarAppeal(opts.guess, opts);
       }
     });
@@ -5641,10 +5586,10 @@
       registerWrongGuessVarAppeal(Object.assign({}, opts, { gameId }));
     }
 
-    const backdrop = document.createElement('div');
+    const backdrop = _el('div');
     backdrop.className = 'fa-feedback-backdrop';
 
-    const card = document.createElement('div');
+    const card = _el('div');
     card.className = 'fa-feedback-card';
 
     const color = opts.isCorrect ? '#39ff14' : '#ff4d4d';
@@ -5785,7 +5730,7 @@
     refreshAllWrongGuessVarButtons();
 
     const varT = (key, paramsOrFallback, fallbackStr) => {
-      if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function') {
+      if (typeof FootyI18n !== 'undefined' && _isFn(FootyI18n.t)) {
         return FootyI18n.t(key, paramsOrFallback);
       }
       if (typeof fallbackStr === 'string') return fallbackStr;
@@ -5793,10 +5738,10 @@
     };
 
     // Build Loading Modal DOM
-    const modalBackdrop = document.createElement('div');
+    const modalBackdrop = _el('div');
     modalBackdrop.className = 'fa-var-modal-backdrop';
 
-    const modalCard = document.createElement('div');
+    const modalCard = _el('div');
     modalCard.className = 'fa-var-modal-card';
 
     modalCard.innerHTML = `
@@ -6060,23 +6005,23 @@
 
         if (statusTextEl) {
           statusTextEl.textContent = '';
-          const box = document.createElement('div');
+          const box = _el('div');
           box.setAttribute(
             'style',
             'background: rgba(57, 255, 20, 0.12); border: 1px solid rgba(57, 255, 20, 0.35); border-radius: 10px; padding: 12px; margin-top: 8px; text-align: left;'
           );
 
-          const headerRow = document.createElement('div');
+          const headerRow = _el('div');
           headerRow.setAttribute(
             'style',
             'display: flex; align-items: center; gap: 6px; margin-bottom: 6px;'
           );
-          const iconEl = document.createElement('span');
+          const iconEl = _el('span');
           iconEl.className = 'material-symbols-outlined text-sm';
           iconEl.setAttribute('style', 'color: #39ff14;');
           iconEl.setAttribute('aria-hidden', 'true');
           iconEl.textContent = 'check_circle';
-          const headerLabel = document.createElement('span');
+          const headerLabel = _el('span');
           headerLabel.setAttribute(
             'style',
             'color: #39ff14; font-weight: 700; font-size: 0.75rem; text-transform: uppercase;'
@@ -6085,7 +6030,7 @@
           headerRow.appendChild(iconEl);
           headerRow.appendChild(headerLabel);
 
-          const reasonEl = document.createElement('p');
+          const reasonEl = _el('p');
           reasonEl.setAttribute(
             'style',
             'margin: 0 0 6px 0; color: #e5e2e1; font-size: 0.82rem; line-height: 1.4; font-family: system-ui, sans-serif;'
@@ -6094,7 +6039,7 @@
             result.reason ||
             varT('var_criteria_met', 'Criteria met according to official records.');
 
-          const noteEl = document.createElement('div');
+          const noteEl = _el('div');
           noteEl.setAttribute(
             'style',
             "font-family: 'Space Grotesk', monospace; font-size: 0.68rem; font-weight: 700; color: #39ff14; letter-spacing: 0.05em; text-transform: uppercase;"
@@ -6162,20 +6107,20 @@
 
         if (statusTextEl) {
           statusTextEl.textContent = '';
-          const box = document.createElement('div');
+          const box = _el('div');
           box.setAttribute(
             'style',
             'background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.4); border-radius: 12px; padding: 14px; margin-top: 8px; text-align: left;'
           );
 
-          const headingEl = document.createElement('div');
+          const headingEl = _el('div');
           headingEl.setAttribute(
             'style',
             "font-family: 'Space Grotesk', monospace; color: #f59e0b; font-weight: 700; font-size: 0.75rem; letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 6px;"
           );
           headingEl.textContent = varT('var_technical_error', 'TECHNICAL ERROR — TOKEN RESTORED');
 
-          const reasonEl = document.createElement('p');
+          const reasonEl = _el('p');
           reasonEl.setAttribute(
             'style',
             'margin: 0 0 8px 0; color: #d4d4d4; font-size: 0.82rem; line-height: 1.45; font-family: system-ui, sans-serif;'
@@ -6187,7 +6132,7 @@
               'VAR review server timed out. Your token has been restored.'
             );
 
-          const noteEl = document.createElement('div');
+          const noteEl = _el('div');
           noteEl.setAttribute(
             'style',
             "font-family: 'Space Grotesk', monospace; font-size: 0.68rem; font-weight: 700; color: #39ff14; letter-spacing: 0.05em; text-transform: uppercase;"
@@ -6244,23 +6189,23 @@
 
         if (statusTextEl) {
           statusTextEl.textContent = '';
-          const box = document.createElement('div');
+          const box = _el('div');
           box.setAttribute(
             'style',
             'background: rgba(255, 77, 77, 0.1); border: 1px solid rgba(255, 77, 77, 0.3); border-radius: 10px; padding: 14px; margin-top: 8px; text-align: left;'
           );
 
-          const headerRow = document.createElement('div');
+          const headerRow = _el('div');
           headerRow.setAttribute(
             'style',
             'display: flex; align-items: center; gap: 6px; margin-bottom: 6px;'
           );
-          const iconEl = document.createElement('span');
+          const iconEl = _el('span');
           iconEl.className = 'material-symbols-outlined text-sm';
           iconEl.setAttribute('style', 'color: #ff4d4d;');
           iconEl.setAttribute('aria-hidden', 'true');
           iconEl.textContent = 'cancel';
-          const headerLabel = document.createElement('span');
+          const headerLabel = _el('span');
           headerLabel.setAttribute(
             'style',
             'color: #ff4d4d; font-weight: 700; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em;'
@@ -6269,7 +6214,7 @@
           headerRow.appendChild(iconEl);
           headerRow.appendChild(headerLabel);
 
-          const reasonEl = document.createElement('p');
+          const reasonEl = _el('p');
           reasonEl.setAttribute(
             'style',
             'margin: 0; color: #e5e2e1; font-size: 0.88rem; line-height: 1.4; font-family: system-ui, sans-serif;'
@@ -6313,7 +6258,7 @@
       FootyDialog.setDismissible(modalBackdrop, true);
       if (dismissBtn) {
         dismissBtn.onclick = dismissVarModal;
-        if (typeof dismissBtn.focus === 'function') {
+        if (_isFn(dismissBtn.focus)) {
           try {
             dismissBtn.focus({ preventScroll: true });
           } catch (_) {
@@ -6804,8 +6749,8 @@
    * @param {string} containerId — ID of the flex container for badges
    */
   function FootyWrongGuesses(sectionId, containerId) {
-    let section = document.getElementById(sectionId);
-    let container = document.getElementById(containerId);
+    let section = _byId(sectionId);
+    let container = _byId(containerId);
 
     // Auto-correct if arguments were passed in reverse
     if (
@@ -6826,13 +6771,14 @@
 
     function renderBadgeVarButton(badge, norm) {
       if (!badge) return;
-      const existingBtn =
-        typeof badge.querySelector === 'function' ? badge.querySelector('.fa-wrong-var-btn') : null;
+      const existingBtn = _isFn(badge.querySelector)
+        ? badge.querySelector('.fa-wrong-var-btn')
+        : null;
       const appealOpts = varAppeals.get(norm);
       const eligible = Boolean(appealOpts) && canAppealGuessWithVar(norm);
 
       if (!eligible) {
-        if (existingBtn && typeof existingBtn.remove === 'function') existingBtn.remove();
+        if (existingBtn && _isFn(existingBtn.remove)) existingBtn.remove();
         if (badge.classList) badge.classList.remove('has-var-action');
         return;
       }
@@ -6841,7 +6787,7 @@
       if (existingBtn) return;
 
       const isEs = typeof FootyI18n !== 'undefined' && FootyI18n.getLang() === 'es';
-      const btn = document.createElement('button');
+      const btn = _el('button');
       btn.type = 'button';
       btn.className = 'fa-wrong-var-btn';
       btn.textContent =
@@ -6850,7 +6796,7 @@
           : isEs
             ? 'Revisar VAR'
             : 'Check VAR';
-      if (typeof btn.setAttribute === 'function') {
+      if (_isFn(btn.setAttribute)) {
         btn.setAttribute(
           'aria-label',
           typeof FootyI18n !== 'undefined' && FootyI18n.t
@@ -6860,7 +6806,7 @@
               : `Check VAR for ${appealOpts.guess}`
         );
       }
-      if (typeof btn.addEventListener === 'function') {
+      if (_isFn(btn.addEventListener)) {
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
           document.querySelectorAll('.fa-feedback-backdrop').forEach((el) => el.remove());
@@ -6870,7 +6816,7 @@
           }
         });
       }
-      if (typeof badge.appendChild === 'function') {
+      if (_isFn(badge.appendChild)) {
         badge.appendChild(btn);
       }
     }
@@ -6919,7 +6865,7 @@
       }
 
       section?.classList.remove('hidden');
-      const badge = document.createElement('span');
+      const badge = _el('span');
       badge.className = 'fa-wrong-badge';
       if (badge.dataset) {
         badge.dataset.guessNorm = norm;
@@ -6927,8 +6873,8 @@
         badge._guessNorm = norm;
       }
 
-      if (typeof badge.appendChild === 'function') {
-        const nameSpan = document.createElement('span');
+      if (_isFn(badge.appendChild)) {
+        const nameSpan = _el('span');
         nameSpan.className = 'fa-wrong-badge-name';
         nameSpan.textContent = text;
         badge.appendChild(nameSpan);
@@ -7130,7 +7076,7 @@
         clearAttributionStorage();
       }
 
-      if (typeof window !== 'undefined' && typeof window.gtag === 'function') {
+      if (typeof window !== 'undefined' && _isFn(window.gtag)) {
         window.gtag('consent', 'update', {
           ad_storage: normalized,
           ad_user_data: normalized,
@@ -7160,7 +7106,7 @@
     _syncBannerMetrics(banner) {
       if (!banner || typeof document === 'undefined') return;
       let heightPx = 0;
-      if (typeof banner.getBoundingClientRect === 'function') {
+      if (_isFn(banner.getBoundingClientRect)) {
         const rect = banner.getBoundingClientRect();
         if (rect && rect.height > 0) {
           if (
@@ -7181,15 +7127,11 @@
       if (
         document.documentElement &&
         document.documentElement.style &&
-        typeof document.documentElement.style.setProperty === 'function'
+        _isFn(document.documentElement.style.setProperty)
       ) {
         document.documentElement.style.setProperty('--fa-consent-height', `${heightPx}px`);
       }
-      if (
-        document.body &&
-        document.body.classList &&
-        typeof document.body.classList.add === 'function'
-      ) {
+      if (document.body && document.body.classList && _isFn(document.body.classList.add)) {
         document.body.classList.add('fa-consent-open');
       }
     },
@@ -7199,22 +7141,18 @@
         if (
           document.documentElement &&
           document.documentElement.style &&
-          typeof document.documentElement.style.setProperty === 'function'
+          _isFn(document.documentElement.style.setProperty)
         ) {
           document.documentElement.style.setProperty('--fa-consent-height', '0px');
         }
-        if (
-          document.body &&
-          document.body.classList &&
-          typeof document.body.classList.remove === 'function'
-        ) {
+        if (document.body && document.body.classList && _isFn(document.body.classList.remove)) {
           document.body.classList.remove('fa-consent-open');
         }
       }
       if (
         this._resizeHandler &&
         typeof window !== 'undefined' &&
-        typeof window.removeEventListener === 'function'
+        _isFn(window.removeEventListener)
       ) {
         window.removeEventListener('resize', this._resizeHandler);
         this._resizeHandler = null;
@@ -7223,7 +7161,7 @@
 
     showBanner(options = {}) {
       const opts = options || {};
-      const existing = document.getElementById('fa-cookie-consent-banner');
+      const existing = _byId('fa-cookie-consent-banner');
       if (existing) {
         if (this._hideTimer) {
           clearTimeout(this._hideTimer);
@@ -7236,7 +7174,7 @@
         return;
       }
 
-      const banner = document.createElement('div');
+      const banner = _el('div');
       banner.id = 'fa-cookie-consent-banner';
       banner.className = 'fa-consent-banner';
       banner.setAttribute('role', 'region');
@@ -7288,38 +7226,38 @@
                 </div>
             `;
 
-      if (document.body && typeof document.body.appendChild === 'function') {
+      if (document.body && _isFn(document.body.appendChild)) {
         document.body.appendChild(banner);
       }
 
       this._syncBannerMetrics(banner);
       if (typeof window !== 'undefined') {
-        if (typeof window.requestAnimationFrame === 'function') {
+        if (_isFn(window.requestAnimationFrame)) {
           window.requestAnimationFrame(() => {
-            const liveBanner = document.getElementById('fa-cookie-consent-banner');
+            const liveBanner = _byId('fa-cookie-consent-banner');
             if (liveBanner) this._syncBannerMetrics(liveBanner);
           });
         }
-        if (typeof window.addEventListener === 'function') {
-          if (this._resizeHandler && typeof window.removeEventListener === 'function') {
+        if (_isFn(window.addEventListener)) {
+          if (this._resizeHandler && _isFn(window.removeEventListener)) {
             window.removeEventListener('resize', this._resizeHandler);
           }
           this._resizeHandler = () => {
-            const liveBanner = document.getElementById('fa-cookie-consent-banner');
+            const liveBanner = _byId('fa-cookie-consent-banner');
             if (liveBanner) this._syncBannerMetrics(liveBanner);
           };
           window.addEventListener('resize', this._resizeHandler);
         }
       }
 
-      const acceptBtn = document.getElementById('fa-consent-accept');
+      const acceptBtn = _byId('fa-consent-accept');
       if (acceptBtn) {
         acceptBtn.addEventListener('click', () => {
           this.setConsent('granted');
         });
       }
 
-      const declineBtn = document.getElementById('fa-consent-decline');
+      const declineBtn = _byId('fa-consent-decline');
       if (declineBtn) {
         declineBtn.addEventListener('click', () => {
           this.setConsent('denied');
@@ -7333,15 +7271,15 @@
       if (!banner || !opts) return;
       if (opts.focus) {
         const focusTarget =
-          (typeof banner.querySelector === 'function'
+          (_isFn(banner.querySelector)
             ? banner.querySelector('#fa-consent-decline') ||
               banner.querySelector('#fa-consent-accept') ||
               banner.querySelector('#fa-consent-title')
             : null) ||
-          document.getElementById('fa-consent-decline') ||
-          document.getElementById('fa-consent-accept') ||
-          document.getElementById('fa-consent-title');
-        if (focusTarget && typeof focusTarget.focus === 'function') {
+          _byId('fa-consent-decline') ||
+          _byId('fa-consent-accept') ||
+          _byId('fa-consent-title');
+        if (focusTarget && _isFn(focusTarget.focus)) {
           try {
             focusTarget.focus({ preventScroll: true });
           } catch (e) {
@@ -7352,7 +7290,7 @@
     },
 
     hideBanner() {
-      const el = document.getElementById('fa-cookie-consent-banner');
+      const el = _byId('fa-cookie-consent-banner');
       const triggerEl = this._lastTriggerEl;
       this._lastTriggerEl = null;
       this._clearBannerMetrics();
@@ -7360,18 +7298,17 @@
       if (el) {
         const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
         const focusWasInside = Boolean(
-          activeEl &&
-          (activeEl === el || (typeof el.contains === 'function' && el.contains(activeEl)))
+          activeEl && (activeEl === el || (_isFn(el.contains) && el.contains(activeEl)))
         );
 
-        if (triggerEl && triggerEl.isConnected !== false && typeof triggerEl.focus === 'function') {
+        if (triggerEl && triggerEl.isConnected !== false && _isFn(triggerEl.focus)) {
           try {
             triggerEl.focus();
           } catch (e) {}
-        } else if (focusWasInside && typeof document.querySelector === 'function') {
+        } else if (focusWasInside && _isFn(document.querySelector)) {
           const mainEl = document.querySelector('main');
-          if (mainEl && typeof mainEl.focus === 'function') {
-            if (typeof mainEl.hasAttribute === 'function' && !mainEl.hasAttribute('tabindex')) {
+          if (mainEl && _isFn(mainEl.focus)) {
+            if (_isFn(mainEl.hasAttribute) && !mainEl.hasAttribute('tabindex')) {
               mainEl.setAttribute('tabindex', '-1');
             }
             try {
@@ -7389,7 +7326,7 @@
         }
         this._hideTimer = setTimeout(() => {
           this._hideTimer = null;
-          if (typeof el.remove === 'function') {
+          if (_isFn(el.remove)) {
             el.remove();
           }
         }, 200);
@@ -7424,7 +7361,7 @@
     if (!consent) {
       FootyConsent.showBanner();
     } else {
-      if (typeof window !== 'undefined' && typeof window.gtag === 'function') {
+      if (typeof window !== 'undefined' && _isFn(window.gtag)) {
         window.gtag('consent', 'update', {
           ad_storage: consent,
           ad_user_data: consent,
@@ -7584,7 +7521,7 @@
     if (permMatch) {
       puzzleNum = parseInt(permMatch[1], 10);
     }
-    const badgeEl = document.getElementById('puzzle-badge');
+    const badgeEl = _byId('puzzle-badge');
     if (badgeEl) {
       const badgeText = badgeEl.textContent || '';
       const numMatch = badgeText.match(/#(\d+)/);
@@ -7615,7 +7552,7 @@
       return params.locale.trim().toLowerCase();
     }
     try {
-      if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.getLang === 'function') {
+      if (typeof FootyI18n !== 'undefined' && _isFn(FootyI18n.getLang)) {
         const lang = FootyI18n.getLang();
         if (lang) return String(lang).trim().toLowerCase();
       }
@@ -7647,14 +7584,13 @@
   function isInteractiveControlDisabled(el) {
     if (!el) return true;
     if (el.disabled === true) return true;
-    if (typeof el.hasAttribute === 'function' && el.hasAttribute('disabled')) return true;
-    if (typeof el.getAttribute === 'function' && el.getAttribute('aria-disabled') === 'true')
-      return true;
+    if (_isFn(el.hasAttribute) && el.hasAttribute('disabled')) return true;
+    if (_isFn(el.getAttribute) && el.getAttribute('aria-disabled') === 'true') return true;
     return false;
   }
 
   function detachGameStartListeners() {
-    if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+    if (typeof document !== 'undefined' && _isFn(document.removeEventListener)) {
       document.removeEventListener('click', detectGameStart, true);
       document.removeEventListener('keydown', detectGameStart, true);
     }
@@ -7798,11 +7734,7 @@
     // Bridge to Google Analytics 4 (gtag)
     // Skip manual page_view forwarding because gtag("config", "G-8BC1041NX3")
     // already emits an automatic GA4 page_view on every public page load.
-    if (
-      eventName !== 'page_view' &&
-      typeof window !== 'undefined' &&
-      typeof window.gtag === 'function'
-    ) {
+    if (eventName !== 'page_view' && typeof window !== 'undefined' && _isFn(window.gtag)) {
       try {
         const gtagParams = {
           game_id: payload.gameId,
@@ -8058,7 +7990,7 @@
   }
 
   function initFeedbackSystem() {
-    if (document.getElementById('fa-feedback-modal')) {
+    if (_byId('fa-feedback-modal')) {
       return;
     }
     const isEs = isSpanishLocale();
@@ -8066,7 +7998,7 @@
       typeof FootyI18n !== 'undefined' && FootyI18n.t ? FootyI18n.t(key, fallback) : fallback;
 
     // Create feedback trigger (docked in footer on <1024px, fixed bottom-left on >=1024px)
-    const trigger = document.createElement('button');
+    const trigger = _el('button');
     trigger.type = 'button';
     trigger.className = 'fa-feedback-trigger';
     trigger.id = 'fa-feedback-btn';
@@ -8074,15 +8006,15 @@
             <span class="material-symbols-outlined" style="font-size: 18px" aria-hidden="true">rate_review</span>
             <span>${t('feedback', isEs ? 'Comentarios' : 'Feedback')}</span>
         `;
-    const dock = document.createElement('div');
+    const dock = _el('div');
     dock.className = 'fa-feedback-dock';
     dock.appendChild(trigger);
 
     const feedbackHost =
-      (typeof document.querySelector === 'function'
+      (_isFn(document.querySelector)
         ? document.querySelector('footer') || document.querySelector('main')
         : null) || document.body;
-    if (feedbackHost && typeof feedbackHost.appendChild === 'function') {
+    if (feedbackHost && _isFn(feedbackHost.appendChild)) {
       feedbackHost.appendChild(dock);
     }
 
@@ -8092,7 +8024,7 @@
     const submittingLabel = t('feedback_submitting_btn', isEs ? 'ENVIANDO...' : 'SUBMITTING...');
 
     // Create modal
-    const modal = document.createElement('div');
+    const modal = _el('div');
     modal.className = 'fa-feedback-modal-backdrop hidden';
     modal.id = 'fa-feedback-modal';
     modal.setAttribute('role', 'dialog');
@@ -8387,7 +8319,7 @@
       return;
     }
     if (hasRestoredCompletedPuzzle) return;
-    if (!e || !e.target || typeof e.target.closest !== 'function') return;
+    if (!e || !e.target || !_isFn(e.target.closest)) return;
 
     const isGuessInputKeydown =
       e.type === 'keydown' && !isInteractiveControlDisabled(e.target.closest('#guess-input'));
@@ -8442,16 +8374,16 @@
     try {
       localStorage.setItem('playmaker_pwa_dismissed', Date.now().toString());
     } catch (e) {}
-    const el = document.getElementById('fa-pwa-banner-wrap');
+    const el = _byId('fa-pwa-banner-wrap');
     if (el) el.remove();
     trackEvent('pwa_prompt_dismissed');
   }
 
   function showIOSInstallSheet() {
-    if (document.getElementById('fa-pwa-ios-modal')) return;
+    if (_byId('fa-pwa-ios-modal')) return;
 
     const pwaT = (key, paramsOrFallback, fallbackStr) => {
-      if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function') {
+      if (typeof FootyI18n !== 'undefined' && _isFn(FootyI18n.t)) {
         return FootyI18n.t(key, paramsOrFallback);
       }
       if (typeof fallbackStr === 'string') return fallbackStr;
@@ -8460,7 +8392,7 @@
     const shareIconHtml =
       '<span class="material-symbols-outlined" style="font-size:16px; vertical-align:middle; color:#39ff14;" aria-hidden="true">ios_share</span>';
 
-    const overlay = document.createElement('div');
+    const overlay = _el('div');
     overlay.id = 'fa-pwa-ios-modal';
     overlay.className = 'fa-pwa-ios-modal-overlay';
     overlay.innerHTML = `
@@ -8493,10 +8425,8 @@
 
     document.body.appendChild(overlay);
 
-    const closeBtn =
-      overlay.querySelector('#fa-pwa-ios-close') || document.getElementById('fa-pwa-ios-close');
-    const doneBtn =
-      overlay.querySelector('#fa-pwa-ios-done') || document.getElementById('fa-pwa-ios-done');
+    const closeBtn = overlay.querySelector('#fa-pwa-ios-close') || _byId('fa-pwa-ios-close');
+    const doneBtn = overlay.querySelector('#fa-pwa-ios-done') || _byId('fa-pwa-ios-done');
     let sheetClosed = false;
     const closeSheet = () => {
       if (sheetClosed) return;
@@ -8519,22 +8449,18 @@
   }
 
   function renderPWABanner() {
-    if (
-      isAppInstalled() ||
-      isPWADismissedRecently() ||
-      document.getElementById('fa-pwa-banner-wrap')
-    ) {
+    if (isAppInstalled() || isPWADismissedRecently() || _byId('fa-pwa-banner-wrap')) {
       return;
     }
 
     const pwaT = (key, fallback) =>
-      typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
+      typeof FootyI18n !== 'undefined' && _isFn(FootyI18n.t)
         ? FootyI18n.t(key, fallback)
         : fallback;
 
     const iconPath = '/assets/favicon.png';
 
-    const wrap = document.createElement('div');
+    const wrap = _el('div');
     wrap.id = 'fa-pwa-banner-wrap';
     wrap.className = 'fa-pwa-banner-wrap';
     wrap.innerHTML = `
@@ -8562,8 +8488,8 @@
     document.body.appendChild(wrap);
     trackEvent('pwa_banner_shown');
 
-    const installBtn = document.getElementById('fa-pwa-btn-install');
-    const closeBtn = document.getElementById('fa-pwa-btn-close');
+    const installBtn = _byId('fa-pwa-btn-install');
+    const closeBtn = _byId('fa-pwa-btn-close');
 
     if (installBtn) {
       installBtn.addEventListener('click', async () => {
@@ -8624,7 +8550,7 @@
 
     window.addEventListener('appinstalled', () => {
       trackEvent('pwa_installed_success');
-      const wrap = document.getElementById('fa-pwa-banner-wrap');
+      const wrap = _byId('fa-pwa-banner-wrap');
       if (wrap) wrap.remove();
     });
   }
@@ -8634,8 +8560,7 @@
 
   function resolveLanguageSwitchTargetLocale(linkEl) {
     if (!linkEl) return '';
-    const getAttr = (name) =>
-      typeof linkEl.getAttribute === 'function' ? linkEl.getAttribute(name) : null;
+    const getAttr = (name) => (_isFn(linkEl.getAttribute) ? linkEl.getAttribute(name) : null);
     const explicit =
       getAttr('data-target-lang') ||
       (linkEl.dataset && linkEl.dataset.targetLang) ||
@@ -8677,7 +8602,7 @@
 
   function findClosestAnchor(target, selector) {
     if (!target) return null;
-    if (typeof target.closest === 'function') {
+    if (_isFn(target.closest)) {
       return target.closest(selector);
     }
     let node = target;
@@ -8686,8 +8611,7 @@
       const tag = String(node.tagName || '').toUpperCase();
       if (tag === 'A') {
         if (selector === 'a[href]') {
-          const href =
-            typeof node.getAttribute === 'function' ? node.getAttribute('href') : node.href;
+          const href = _isFn(node.getAttribute) ? node.getAttribute('href') : node.href;
           return href ? node : null;
         }
         if (selector === '#lang-switcher a') {
@@ -8711,11 +8635,9 @@
   function initDelegatedAnalyticsTracking() {
     if (hasBoundDelegatedAnalyticsTracking) return;
     const delegateRoot =
-      typeof document !== 'undefined' &&
-      document.body &&
-      typeof document.body.addEventListener === 'function'
+      typeof document !== 'undefined' && document.body && _isFn(document.body.addEventListener)
         ? document.body
-        : typeof document !== 'undefined' && typeof document.addEventListener === 'function'
+        : typeof document !== 'undefined' && _isFn(document.addEventListener)
           ? document
           : null;
     if (!delegateRoot) return;
@@ -8737,9 +8659,7 @@
       const anchor = findClosestAnchor(target, 'a[href]');
       if (!anchor) return;
       const href =
-        (typeof anchor.getAttribute === 'function' ? anchor.getAttribute('href') : null) ||
-        anchor.href ||
-        '';
+        (_isFn(anchor.getAttribute) ? anchor.getAttribute('href') : null) || anchor.href || '';
       const archiveMatch = String(href).match(
         /(?:^|\/)(?:es\/)?games\/([a-zA-Z0-9_-]+)_d(\d+)\.html(?:[?#].*)?$/i
       );
@@ -8756,7 +8676,7 @@
   function initLanguageSwitcher(containerId = 'lang-switcher') {
     initDelegatedAnalyticsTracking();
     if (typeof FootyI18n === 'undefined') return;
-    const container = document.getElementById(containerId);
+    const container = _byId(containerId);
     if (container) {
       const isEs = FootyI18n.getLang() === 'es';
       const enTitle = FootyI18n.t('switch_to_en_title', 'Switch to English');
@@ -8768,11 +8688,11 @@
                 <span class="text-white/20 text-[10px] select-none">|</span>
                 <a href="${FootyI18n.getCounterpartUrl('es')}" onclick="FootyI18n.setLang('es')" data-target-lang="es" class="px-2 py-0.5 rounded transition-all ${isEs ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="${esTitle}" hreflang="es">${esLabel}</a>
             `;
-      if (typeof container.querySelectorAll === 'function') {
+      if (_isFn(container.querySelectorAll)) {
         const links = container.querySelectorAll('a');
-        if (links && typeof links.forEach === 'function') {
+        if (links && _isFn(links.forEach)) {
           links.forEach((link) => {
-            if (link && typeof link.addEventListener === 'function') {
+            if (link && _isFn(link.addEventListener)) {
               link.addEventListener('click', (event) => handleLanguageSwitcherClick(link, event));
             }
           });
@@ -8783,8 +8703,8 @@
 
   // Auto-init on DOM ready
   function initHowToPlay() {
-    const htpBtn = document.getElementById('how-to-play-btn');
-    const htpModal = document.getElementById('how-to-play-modal');
+    const htpBtn = _byId('how-to-play-btn');
+    const htpModal = _byId('how-to-play-modal');
     if (!htpModal) return;
 
     const closeModal = () => {
@@ -8804,8 +8724,8 @@
       htpBtn.addEventListener('click', openModal);
     }
 
-    const closeBtn = document.getElementById('close-how-to-play-btn');
-    const closeBtn2 = document.getElementById('close-how-to-play-btn2');
+    const closeBtn = _byId('close-how-to-play-btn');
+    const closeBtn2 = _byId('close-how-to-play-btn2');
     if (closeBtn) closeBtn.addEventListener('click', closeModal);
     if (closeBtn2) closeBtn2.addEventListener('click', closeModal);
 
@@ -8822,7 +8742,7 @@
   let activeStatsGameId = null;
 
   function statsT(key, fallback) {
-    if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function') {
+    if (typeof FootyI18n !== 'undefined' && _isFn(FootyI18n.t)) {
       const val = FootyI18n.t(key, fallback);
       if (val && val !== key) return val;
     }
@@ -8968,7 +8888,7 @@
 
   function closeStatsModal() {
     stopStatsCountdown();
-    const modal = document.getElementById('stats-modal');
+    const modal = _byId('stats-modal');
     if (!modal) return;
     modal.classList.add('hidden');
     FootyDialog.close(modal);
@@ -9054,9 +8974,9 @@
     const footerHiddenCls = data.hasPlayedToday ? '' : ' hidden';
     const countdownInitial = data.hasPlayedToday ? formatTimeUntilNextUtcDay() : '00:00:00';
 
-    let modal = document.getElementById('stats-modal');
+    let modal = _byId('stats-modal');
     if (!modal) {
-      modal = document.createElement('div');
+      modal = _el('div');
       modal.id = 'stats-modal';
       modal.className = 'hidden';
       modal.addEventListener('click', (e) => {
@@ -9146,21 +9066,21 @@
     stopStatsCountdown();
     if (data.hasPlayedToday) {
       statsCountdownInterval = setInterval(() => {
-        const timerEl = document.getElementById('stats-countdown-timer');
+        const timerEl = _byId('stats-countdown-timer');
         if (timerEl) {
           timerEl.textContent = formatTimeUntilNextUtcDay();
         } else {
           stopStatsCountdown();
         }
       }, 1000);
-      if (statsCountdownInterval && typeof statsCountdownInterval.unref === 'function') {
+      if (statsCountdownInterval && _isFn(statsCountdownInterval.unref)) {
         statsCountdownInterval.unref();
       }
     }
 
     modal.classList.remove('hidden');
     FootyDialog.open(modal, {
-      triggerEl: triggerEl || document.getElementById('stats-btn'),
+      triggerEl: triggerEl || _byId('stats-btn'),
       labelledBy: 'stats-modal-title',
       onRequestClose: closeStatsModal,
     });
@@ -9172,15 +9092,15 @@
     const gameId = resolveStatsGameId();
     if (!gameId) return;
 
-    const htpBtn = document.getElementById('how-to-play-btn');
+    const htpBtn = _byId('how-to-play-btn');
     if (!htpBtn || !htpBtn.parentNode) return;
-    if (document.getElementById('stats-btn')) return;
+    if (_byId('stats-btn')) return;
 
     const isEs = isSpanishLocale();
     const btnAria = statsT('stats_btn_aria', isEs ? 'Ver estadísticas' : 'View statistics');
     const btnTitle = statsT('stats_title', isEs ? 'Estadísticas' : 'Statistics');
 
-    const statsBtn = document.createElement('button');
+    const statsBtn = _el('button');
     statsBtn.id = 'stats-btn';
     statsBtn.type = 'button';
     statsBtn.className =
@@ -9466,7 +9386,7 @@
           onTick(formatUtcCountdown());
         }
       }, intervalMs);
-      if (timerId && typeof timerId.unref === 'function') {
+      if (timerId && _isFn(timerId.unref)) {
         timerId.unref();
       }
       let stopped = false;
@@ -9484,7 +9404,7 @@
       if (opts.lang === 'en' || opts.locale === 'en') return 'en';
       const isI18nEs =
         typeof FootyI18n !== 'undefined' &&
-        typeof FootyI18n.getLang === 'function' &&
+        _isFn(FootyI18n.getLang) &&
         FootyI18n.getLang() === 'es';
       const isPathEs =
         typeof window !== 'undefined' &&
@@ -9554,7 +9474,7 @@
     function getLocalizedGameTitle(game, lang) {
       if (!game) return '';
       if (lang === 'es' && game.name_es) return game.name_es;
-      if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function' && game.nameKey) {
+      if (typeof FootyI18n !== 'undefined' && _isFn(FootyI18n.t) && game.nameKey) {
         const translated = FootyI18n.t(game.nameKey, {}, lang);
         if (translated && translated !== game.nameKey) return translated;
       }
@@ -9572,11 +9492,7 @@
 
       const enriched = liveGames.map((game, originalIndex) => {
         let todayStatus = { status: 'unplayed' };
-        if (
-          statusByGameId &&
-          typeof statusByGameId.get === 'function' &&
-          statusByGameId.has(game.id)
-        ) {
+        if (statusByGameId && _isFn(statusByGameId.get) && statusByGameId.has(game.id)) {
           todayStatus = statusByGameId.get(game.id);
         } else if (
           statusByGameId &&
@@ -9657,14 +9573,12 @@
   })();
 
   function initGameSuggestions(opts = {}) {
-    const container = document.getElementById(opts.containerId || 'fa-game-suggestions');
+    const container = _byId(opts.containerId || 'fa-game-suggestions');
     if (!container) return;
 
     const currentGame =
       opts.currentGame ||
-      (typeof container.getAttribute === 'function'
-        ? container.getAttribute('data-current-game')
-        : '') ||
+      (_isFn(container.getAttribute) ? container.getAttribute('data-current-game') : '') ||
       (typeof window !== 'undefined' ? window.GAME_ID : '') ||
       '';
     const rawOtherGames = GAMES_REGISTRY.filter((g) => g.id !== currentGame);
@@ -9803,7 +9717,7 @@
   }
 
   function autoInitSuggestions() {
-    const el = document.getElementById('fa-game-suggestions');
+    const el = _byId('fa-game-suggestions');
     if (el) {
       initGameSuggestions({ containerId: 'fa-game-suggestions' });
     }
@@ -9815,7 +9729,7 @@
   function prefersReducedMotion() {
     return (
       typeof window !== 'undefined' &&
-      typeof window.matchMedia === 'function' &&
+      _isFn(window.matchMedia) &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
     );
   }
@@ -9824,7 +9738,7 @@
    * Scrolls an element into view respecting prefers-reduced-motion.
    */
   function scrollToElement(el, opts) {
-    if (!el || typeof el.scrollIntoView !== 'function') return;
+    if (!el || !_isFn(el.scrollIntoView)) return;
     const options = Object.assign({}, opts || {});
     options.behavior = prefersReducedMotion() ? 'auto' : options.behavior || 'smooth';
     el.scrollIntoView(options);
@@ -9858,7 +9772,7 @@
 
     const fallbackLabel = isSpanishLocale() ? cfg.es : cfg.en;
     const label =
-      typeof global.FootyI18n !== 'undefined' && typeof global.FootyI18n.t === 'function'
+      typeof global.FootyI18n !== 'undefined' && _isFn(global.FootyI18n.t)
         ? global.FootyI18n.t(cfg.key, fallbackLabel)
         : fallbackLabel;
 
