@@ -28,20 +28,19 @@ from render_career_flight_short import (
     render_flight_frame,
     GlobeRenderer,
     AIRPLANE_PATH,
-    CAR_PATH
+    CAR_PATH,
 )
 from scripts.geo_manager import (
     get_club_location,
     haversine_distance_km,
     latlon_to_vec3,
-    vec3_to_latlon,
     slerp,
     project_point_to_screen,
-    is_same_country
+    is_same_country,
 )
 
-class TestCareerFlightShort(unittest.TestCase):
 
+class TestCareerFlightShort(unittest.TestCase):
     def test_n_minus_2_date_resolution(self):
         """Verifies that the target date is strictly n-2 (two days ago)."""
         ref_date = datetime.date(2026, 10, 11)
@@ -92,7 +91,7 @@ class TestCareerFlightShort(unittest.TestCase):
 
     def test_3d_projection_and_slerp(self):
         """Verifies 3D spherical geometry and orthographic projection."""
-        v1 = latlon_to_vec3(53.46, -2.29) # Manchester
+        v1 = latlon_to_vec3(53.46, -2.29)  # Manchester
         v2 = latlon_to_vec3(45.10, 7.64)  # Turin
 
         # Norm of unit vectors must be 1.0
@@ -120,9 +119,33 @@ class TestCareerFlightShort(unittest.TestCase):
         """Verifies that generated timelines maintain 18-28s duration for shorts."""
         dummy_puzzle = {
             "legs": [
-                {"from_club": "A", "to_club": "B", "distance_km": 100, "season": "10/11", "fee": 0, "from_loc": {}, "to_loc": {}},
-                {"from_club": "B", "to_club": "C", "distance_km": 200, "season": "12/13", "fee": 10, "from_loc": {}, "to_loc": {}},
-                {"from_club": "C", "to_club": "D", "distance_km": 300, "season": "15/16", "fee": 50, "from_loc": {}, "to_loc": {}}
+                {
+                    "from_club": "A",
+                    "to_club": "B",
+                    "distance_km": 100,
+                    "season": "10/11",
+                    "fee": 0,
+                    "from_loc": {},
+                    "to_loc": {},
+                },
+                {
+                    "from_club": "B",
+                    "to_club": "C",
+                    "distance_km": 200,
+                    "season": "12/13",
+                    "fee": 10,
+                    "from_loc": {},
+                    "to_loc": {},
+                },
+                {
+                    "from_club": "C",
+                    "to_club": "D",
+                    "distance_km": 300,
+                    "season": "15/16",
+                    "fee": 50,
+                    "from_loc": {},
+                    "to_loc": {},
+                },
             ]
         }
         tl = build_video_timeline(dummy_puzzle)
@@ -133,6 +156,7 @@ class TestCareerFlightShort(unittest.TestCase):
     def test_metadata_generation(self):
         """Verifies rich SEO-optimized metadata generation for YouTube and Instagram."""
         from render_career_flight_short import generate_career_flight_metadata
+
         data = load_destination_puzzle(puzzle_num_override=75)
         meta = generate_career_flight_metadata(data)
 
@@ -172,7 +196,7 @@ class TestCareerFlightShort(unittest.TestCase):
         from scripts.upload_daily_shorts import (
             select_games_for_mode,
             get_target_name_from_game,
-            ALL_AVAILABLE_GAMES
+            ALL_AVAILABLE_GAMES,
         )
 
         # 1. Game listed in available games
@@ -209,22 +233,30 @@ class TestCareerFlightShort(unittest.TestCase):
         has verified, real coordinates and NEVER falls back to default Paris/Central Europe.
         """
         import pandas as pd
+
         csv_path = os.path.join(BASE_DIR, "daily_destination_games.csv")
         self.assertTrue(os.path.exists(csv_path), "daily_destination_games.csv must exist")
 
         df = pd.read_csv(csv_path)
-        all_clubs = set(df["from_club_name"].dropna().unique()).union(set(df["to_club_name"].dropna().unique()))
+        all_clubs = set(df["from_club_name"].dropna().unique()).union(
+            set(df["to_club_name"].dropna().unique())
+        )
 
         unmapped_clubs = []
         for club in sorted(all_clubs):
             loc = get_club_location(club)
             # Default fallback in geo_manager is lat: 48.8566, lon: 2.3522 and country: 'Europe'
-            if loc.get("country") == "Europe" and abs(loc.get("lat", 0.0) - 48.8566) < 0.001 and abs(loc.get("lon", 0.0) - 2.3522) < 0.001:
+            if (
+                loc.get("country") == "Europe"
+                and abs(loc.get("lat", 0.0) - 48.8566) < 0.001
+                and abs(loc.get("lon", 0.0) - 2.3522) < 0.001
+            ):
                 unmapped_clubs.append(club)
 
         self.assertEqual(
-            len(unmapped_clubs), 0,
-            f"The following {len(unmapped_clubs)} clubs in daily_destination_games.csv lack verified locations: {unmapped_clubs}"
+            len(unmapped_clubs),
+            0,
+            f"The following {len(unmapped_clubs)} clubs in daily_destination_games.csv lack verified locations: {unmapped_clubs}",
         )
 
     def test_same_country_detection(self):
@@ -255,13 +287,21 @@ class TestCareerFlightShort(unittest.TestCase):
         ake_data = load_destination_puzzle(puzzle_num_override=20)
         self.assertEqual(ake_data["player_name"], "Nathan Aké")
         for leg in ake_data["legs"]:
-            self.assertEqual(leg["travel_method"], "car", f"Domestic leg {leg['from_club']} -> {leg['to_club']} must be car")
+            self.assertEqual(
+                leg["travel_method"],
+                "car",
+                f"Domestic leg {leg['from_club']} -> {leg['to_club']} must be car",
+            )
             self.assertTrue(leg["is_domestic"])
 
         # Puzzle #75: Paul Pogba (all international between England & Italy)
         pogba_data = load_destination_puzzle(puzzle_num_override=75)
         for leg in pogba_data["legs"]:
-            self.assertEqual(leg["travel_method"], "flight", f"International leg {leg['from_club']} -> {leg['to_club']} must be flight")
+            self.assertEqual(
+                leg["travel_method"],
+                "flight",
+                f"International leg {leg['from_club']} -> {leg['to_club']} must be flight",
+            )
             self.assertFalse(leg["is_domestic"])
 
         # Puzzle #1: Karim Benzema (Lyon -> Real Madrid: flight, Real Madrid -> Al-Ittihad: flight, Al-Ittihad -> Al-Hilal: car)
@@ -269,7 +309,7 @@ class TestCareerFlightShort(unittest.TestCase):
         legs = benzema_data["legs"]
         self.assertEqual(legs[0]["travel_method"], "flight")
         self.assertEqual(legs[1]["travel_method"], "flight")
-        self.assertEqual(legs[2]["travel_method"], "car") # Al-Ittihad -> Al-Hilal (Saudi Arabia)
+        self.assertEqual(legs[2]["travel_method"], "car")  # Al-Ittihad -> Al-Hilal (Saudi Arabia)
 
     def test_metadata_for_domestic_and_mixed_transfers(self):
         """Verifies metadata adapts title, description, and hashtags for car travel and mixed routes."""
@@ -298,6 +338,7 @@ class TestCareerFlightShort(unittest.TestCase):
     def test_render_frame_with_car_travel(self):
         """Verifies frame compositor renders correctly with car travel without crashing."""
         from PIL import Image
+
         globe_renderer = GlobeRenderer()
         airplane_sprite = Image.open(AIRPLANE_PATH).convert("RGBA")
         car_sprite = Image.open(CAR_PATH).convert("RGBA")
@@ -307,7 +348,9 @@ class TestCareerFlightShort(unittest.TestCase):
 
         # Active car leg frame
         frame_idx = tl["intro_frames"] + 15
-        frame_img = render_flight_frame(frame_idx, tl, ake_data, globe_renderer, airplane_sprite, None, car_sprite=car_sprite)
+        frame_img = render_flight_frame(
+            frame_idx, tl, ake_data, globe_renderer, airplane_sprite, None, car_sprite=car_sprite
+        )
         self.assertEqual(frame_img.size, (1080, 1920))
         self.assertEqual(frame_img.mode, "RGB")
 

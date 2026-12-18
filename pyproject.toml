@@ -1,0 +1,26 @@
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+exclude = [
+    ".git",
+    ".ruff_cache",
+    ".venv",
+    "__pycache__",
+    "dist",
+    "node_modules",
+    "video_engine/node_modules",
+]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
+ignore = [
+    # Scripts and tests adjust sys.path before importing repository modules.
+    "E402",
+    # Pandas boolean Series filters use `== False` / `== True`.
+    "E712",
+]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "auto"

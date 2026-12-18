@@ -12,7 +12,7 @@ from scripts.generate_h2h_carousel import (
     get_daily_h2h_matchup,
     build_slide_payload,
     generate_h2h_caption,
-    CURATED_MATCHUPS
+    CURATED_MATCHUPS,
 )
 from scripts.player_stats_aggregator import PlayerStatsAggregator
 from scripts.player_image_manager import resolve_player_image_path, sanitize_filename
@@ -75,5 +75,5 @@ class TestH2HCarouselPipeline(unittest.TestCase):
         self.assertEqual(slug, "luka_modric")
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()

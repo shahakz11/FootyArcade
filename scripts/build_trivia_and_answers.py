@@ -77,13 +77,17 @@ def _default_puzzle_for_offset(root_dir, base_date=None):
     def puzzle_for_offset(off, launch_date_str="", game_id="", cycle_days=None):
         target_date = today_date - timedelta(days=off)
         date_str = target_date.strftime("%Y-%m-%d")
-        launch_dt = datetime.strptime(launch_date_str, "%Y-%m-%d") if launch_date_str else default_launch
+        launch_dt = (
+            datetime.strptime(launch_date_str, "%Y-%m-%d") if launch_date_str else default_launch
+        )
         days_diff = (target_date - launch_dt.date()).days
         if days_diff < 0:
             return None, None
         if cycle_days is None and game_id:
             cycle_days = cycle_days_by_game.get(game_id)
-        effective_cycle = int(cycle_days) if cycle_days and int(cycle_days) > 0 else fetch_daily.TOTAL_DAYS
+        effective_cycle = (
+            int(cycle_days) if cycle_days and int(cycle_days) > 0 else fetch_daily.TOTAL_DAYS
+        )
         chrono_pnum = (days_diff % effective_cycle) + 1
         content_id = chrono_pnum
         if date_str > today_str and ledger and date_str in ledger:
@@ -257,19 +261,21 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
         used_subjects.add(_norm(player))
         fee_en = _format_fee(fee)
         fee_es = _format_fee_es(fee)
-        easy.append({
-            "difficulty": "easy",
-            "topic_en": "Record Transfers",
-            "topic_es": "Fichajes Récord",
-            "mode_id": "top_transfers",
-            "mode_en": "Top Transfers",
-            "mode_es": "Top Fichajes",
-            "source_csv": "daily_transfer_games.csv",
-            "q_en": f"Who is the most expensive permanent signing in {club}'s tracked Transfermarkt leaderboard?",
-            "a_en": f"{player} holds {club}'s top tracked permanent transfer fee at {fee_en}, arriving from {from_club} in {year} (Transfermarkt non-loan records updated to June 2026).",
-            "q_es": f"¿Quién es el fichaje permanente más caro de {club} en el ranking verificado de Transfermarkt?",
-            "a_es": f"{player} lidera los fichajes permanentes registrados de {club} con {fee_es}, procedente de {from_club} en {year} (registros de Transfermarkt sin cesiones actualizados a junio de 2026).",
-        })
+        easy.append(
+            {
+                "difficulty": "easy",
+                "topic_en": "Record Transfers",
+                "topic_es": "Fichajes Récord",
+                "mode_id": "top_transfers",
+                "mode_en": "Top Transfers",
+                "mode_es": "Top Fichajes",
+                "source_csv": "daily_transfer_games.csv",
+                "q_en": f"Who is the most expensive permanent signing in {club}'s tracked Transfermarkt leaderboard?",
+                "a_en": f"{player} holds {club}'s top tracked permanent transfer fee at {fee_en}, arriving from {from_club} in {year} (Transfermarkt non-loan records updated to June 2026).",
+                "q_es": f"¿Quién es el fichaje permanente más caro de {club} en el ranking verificado de Transfermarkt?",
+                "a_es": f"{player} lidera los fichajes permanentes registrados de {club} con {fee_es}, procedente de {from_club} en {year} (registros de Transfermarkt sin cesiones actualizados a junio de 2026).",
+            }
+        )
 
     # ── 2. EASY: 5 Single-Season Golden Boot Leaders (daily_scorers_games.csv) ──
     scorers_by_day = defaultdict(list)
@@ -283,7 +289,10 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
     for gday in sorted(scorers_by_day.keys()):
         if len([q for q in easy if q["mode_id"] == "top_scorers"]) >= 5:
             break
-        rows = sorted(scorers_by_day[gday], key=lambda x: (-int(x.get("goals", 0) or 0), x.get("player_name", "")))
+        rows = sorted(
+            scorers_by_day[gday],
+            key=lambda x: (-int(x.get("goals", 0) or 0), x.get("player_name", "")),
+        )
         target = rows[0].get("selected_target", "").strip()
         top = rows[0]
         player = top.get("player_name", "").strip()
@@ -311,19 +320,21 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
             clubs = " / ".join(r.get("club_name", "").strip() for r in tied)
             a_en = f"{names} shared top spot in {target} with {goals} goals each ({clubs}) in Transfermarkt's verified season table."
             a_es = f"{names} compartieron el liderato en {target} con {goals} goles cada uno ({clubs}) según Transfermarkt."
-        easy.append({
-            "difficulty": "easy",
-            "topic_en": "Golden Boot & Goals",
-            "topic_es": "Goleadores y Bota de Oro",
-            "mode_id": "top_scorers",
-            "mode_en": "Top Scorers",
-            "mode_es": "Máximos Goleadores",
-            "source_csv": "daily_scorers_games.csv",
-            "q_en": f"Who finished top of the scoring chart in {target}?",
-            "a_en": a_en,
-            "q_es": f"¿Quién terminó como máximo goleador de {target}?",
-            "a_es": a_es,
-        })
+        easy.append(
+            {
+                "difficulty": "easy",
+                "topic_en": "Golden Boot & Goals",
+                "topic_es": "Goleadores y Bota de Oro",
+                "mode_id": "top_scorers",
+                "mode_en": "Top Scorers",
+                "mode_es": "Máximos Goleadores",
+                "source_csv": "daily_scorers_games.csv",
+                "q_en": f"Who finished top of the scoring chart in {target}?",
+                "a_en": a_en,
+                "q_es": f"¿Quién terminó como máximo goleador de {target}?",
+                "a_es": a_es,
+            }
+        )
 
     # ── 3. EASY: 4 Nationality Record Transfers (daily_nationality_transfer_games.csv) ──
     nat_by_day = defaultdict(list)
@@ -349,24 +360,29 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
         year = _year_from_date(best.get("transfer_date", ""))
         if fee < 20_000_000 or not player or not year:
             continue
-        if _has_overlap([nation, player, from_club, to_club], excl_ents) or _norm(player) in used_subjects:
+        if (
+            _has_overlap([nation, player, from_club, to_club], excl_ents)
+            or _norm(player) in used_subjects
+        ):
             continue
         used_subjects.add(_norm(nation))
         used_subjects.add(_norm(player))
         nat_added += 1
-        easy.append({
-            "difficulty": "easy",
-            "topic_en": "Nationality Transfers",
-            "topic_es": "Fichajes por Nacionalidad",
-            "mode_id": "top_transfers",
-            "mode_en": "Top Transfers",
-            "mode_es": "Top Fichajes",
-            "source_csv": "daily_nationality_transfer_games.csv",
-            "q_en": f"Which footballer holds the record transfer fee for {nation} in Playmaker's Transfermarkt nationality ledger?",
-            "a_en": f"{player} leads {nation}'s verified transfer table at {_format_fee(fee)}, moving from {from_club} to {to_club} in {year}.",
-            "q_es": f"¿Qué futbolista ostenta el fichaje récord de {nation} en la tabla verificada de Transfermarkt?",
-            "a_es": f"{player} encabeza la tabla verificada de traspasos de {nation} con {_format_fee_es(fee)}, pasando de {from_club} a {to_club} en {year}.",
-        })
+        easy.append(
+            {
+                "difficulty": "easy",
+                "topic_en": "Nationality Transfers",
+                "topic_es": "Fichajes por Nacionalidad",
+                "mode_id": "top_transfers",
+                "mode_en": "Top Transfers",
+                "mode_es": "Top Fichajes",
+                "source_csv": "daily_nationality_transfer_games.csv",
+                "q_en": f"Which footballer holds the record transfer fee for {nation} in Playmaker's Transfermarkt nationality ledger?",
+                "a_en": f"{player} leads {nation}'s verified transfer table at {_format_fee(fee)}, moving from {from_club} to {to_club} in {year}.",
+                "q_es": f"¿Qué futbolista ostenta el fichaje récord de {nation} en la tabla verificada de Transfermarkt?",
+                "a_es": f"{player} encabeza la tabla verificada de traspasos de {nation} con {_format_fee_es(fee)}, pasando de {from_club} a {to_club} en {year}.",
+            }
+        )
 
     # ── 4. EASY: 4 Iconic Starting XI Matches (daily_linem_up_games.csv) ──
     linem_used_days = set()
@@ -393,19 +409,21 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
         mdate = r.get("date", "")
         stadium = r.get("stadium", "")
         mround = r.get("round", "")
-        easy.append({
-            "difficulty": "easy",
-            "topic_en": "Iconic Lineups",
-            "topic_es": "Alineaciones Históricas",
-            "mode_id": "linem_up",
-            "mode_en": linem_name_en,
-            "mode_es": linem_name_es,
-            "source_csv": "daily_linem_up_games.csv",
-            "q_en": f"What was the final score of the classic {clash} clash ({mround}, {mdate}) at {stadium}, and which 6 stars are featured as hidden starters?",
-            "a_en": f"{hclub} {hscore}–{ascore} {aclub}. Hidden starters in Playmaker's verified lineup: {', '.join(home_hidden)} ({hclub}) and {', '.join(away_hidden)} ({aclub}).",
-            "q_es": f"¿Cuál fue el marcador final del clásico {clash} ({mround}, {mdate}) en {stadium} y qué 6 titulares ocultos protagonizan el reto?",
-            "a_es": f"{hclub} {hscore}–{ascore} {aclub}. Titulares ocultos verificados: {', '.join(home_hidden)} ({hclub}) y {', '.join(away_hidden)} ({aclub}).",
-        })
+        easy.append(
+            {
+                "difficulty": "easy",
+                "topic_en": "Iconic Lineups",
+                "topic_es": "Alineaciones Históricas",
+                "mode_id": "linem_up",
+                "mode_en": linem_name_en,
+                "mode_es": linem_name_es,
+                "source_csv": "daily_linem_up_games.csv",
+                "q_en": f"What was the final score of the classic {clash} clash ({mround}, {mdate}) at {stadium}, and which 6 stars are featured as hidden starters?",
+                "a_en": f"{hclub} {hscore}–{ascore} {aclub}. Hidden starters in Playmaker's verified lineup: {', '.join(home_hidden)} ({hclub}) and {', '.join(away_hidden)} ({aclub}).",
+                "q_es": f"¿Cuál fue el marcador final del clásico {clash} ({mround}, {mdate}) en {stadium} y qué 6 titulares ocultos protagonizan el reto?",
+                "a_es": f"{hclub} {hscore}–{ascore} {aclub}. Titulares ocultos verificados: {', '.join(home_hidden)} ({hclub}) y {', '.join(away_hidden)} ({aclub}).",
+            }
+        )
 
     # ── 5. EASY: 3 #1 Most Frequent Career Teammates (daily_played_with_games.csv) ──
     pw_easy_added = 0
@@ -430,19 +448,21 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
         pw_used_days.add(gday)
         pw_easy_added += 1
         clubs_str = ", ".join(clubs) if clubs else "club & European competitions"
-        easy.append({
-            "difficulty": "easy",
-            "topic_en": "Famous Teammates",
-            "topic_es": "Compañeros Célebres",
-            "mode_id": "played_with",
-            "mode_en": "Played With",
-            "mode_es": "Jugó Con",
-            "source_csv": "daily_played_with_games.csv",
-            "q_en": f"Who is {mystery}'s #1 most frequent competitive career teammate in Playmaker's Transfermarkt database?",
-            "a_en": f"{mate}, sharing {apps} competitive appearances alongside {mystery} at {clubs_str}.",
-            "q_es": f"¿Quién es el compañero #1 con más partidos oficiales junto a {mystery} en Transfermarkt?",
-            "a_es": f"{mate}, con {apps} partidos oficiales compartidos junto a {mystery} en {clubs_str}.",
-        })
+        easy.append(
+            {
+                "difficulty": "easy",
+                "topic_en": "Famous Teammates",
+                "topic_es": "Compañeros Célebres",
+                "mode_id": "played_with",
+                "mode_en": "Played With",
+                "mode_es": "Jugó Con",
+                "source_csv": "daily_played_with_games.csv",
+                "q_en": f"Who is {mystery}'s #1 most frequent competitive career teammate in Playmaker's Transfermarkt database?",
+                "a_en": f"{mate}, sharing {apps} competitive appearances alongside {mystery} at {clubs_str}.",
+                "q_es": f"¿Quién es el compañero #1 con más partidos oficiales junto a {mystery} en Transfermarkt?",
+                "a_es": f"{mate}, con {apps} partidos oficiales compartidos junto a {mystery} en {clubs_str}.",
+            }
+        )
 
     # ── 6. MEDIUM: 5 Career Path Transfers (daily_destination_games.csv) ──
     dest_by_day = defaultdict(list)
@@ -470,19 +490,21 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
             continue
         used_subjects.add(_norm(player))
         dest_added += 1
-        medium.append({
-            "difficulty": "medium",
-            "topic_en": "Career Paths",
-            "topic_es": "Trayectorias",
-            "mode_id": "transfer_destination",
-            "mode_en": "Transfer Destination",
-            "mode_es": "Destino de Fichaje",
-            "source_csv": "daily_destination_games.csv",
-            "q_en": f"During the {season} season, which club signed {player} from {from_club}?",
-            "a_en": f"{to_club} signed {player} from {from_club} in {season} for {_format_fee(fee)} (verified Transfermarkt career history).",
-            "q_es": f"Durante la temporada {season}, ¿qué club fichó a {player} procedente de {from_club}?",
-            "a_es": f"{to_club} fichó a {player} procedente de {from_club} en la {season} por {_format_fee_es(fee)} (historial verificado de Transfermarkt).",
-        })
+        medium.append(
+            {
+                "difficulty": "medium",
+                "topic_en": "Career Paths",
+                "topic_es": "Trayectorias",
+                "mode_id": "transfer_destination",
+                "mode_en": "Transfer Destination",
+                "mode_es": "Destino de Fichaje",
+                "source_csv": "daily_destination_games.csv",
+                "q_en": f"During the {season} season, which club signed {player} from {from_club}?",
+                "a_en": f"{to_club} signed {player} from {from_club} in {season} for {_format_fee(fee)} (verified Transfermarkt career history).",
+                "q_es": f"Durante la temporada {season}, ¿qué club fichó a {player} procedente de {from_club}?",
+                "a_es": f"{to_club} fichó a {player} procedente de {from_club} en la {season} por {_format_fee_es(fee)} (historial verificado de Transfermarkt).",
+            }
+        )
 
     # ── 7. MEDIUM: 5 Dual-Criteria Intersections (daily_this_and_that_games.csv) ──
     tt_added = 0
@@ -503,19 +525,21 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
         sample = ", ".join(ans[:5])
         more_en = f" (and {len(ans) - 5} more)" if len(ans) > 5 else ""
         more_es = f" (y {len(ans) - 5} más)" if len(ans) > 5 else ""
-        medium.append({
-            "difficulty": "medium",
-            "topic_en": "Dual-Criteria Intersections",
-            "topic_es": "Intersecciones de Carrera",
-            "mode_id": "this_and_that",
-            "mode_en": "This & That",
-            "mode_es": "Esto y Aquello",
-            "source_csv": "daily_this_and_that_games.csv",
-            "q_en": f"Which footballers satisfy BOTH criteria: {sa} AND {sb}?",
-            "a_en": f"{len(ans)} verified players match both statements, including {sample}{more_en}.",
-            "q_es": f"¿Qué futbolistas cumplen AMBAS condiciones: {sa_es} Y {sb_es}?",
-            "a_es": f"{len(ans)} futbolistas verificados cumplen ambos criterios, entre ellos {sample}{more_es}.",
-        })
+        medium.append(
+            {
+                "difficulty": "medium",
+                "topic_en": "Dual-Criteria Intersections",
+                "topic_es": "Intersecciones de Carrera",
+                "mode_id": "this_and_that",
+                "mode_en": "This & That",
+                "mode_es": "Esto y Aquello",
+                "source_csv": "daily_this_and_that_games.csv",
+                "q_en": f"Which footballers satisfy BOTH criteria: {sa} AND {sb}?",
+                "a_en": f"{len(ans)} verified players match both statements, including {sample}{more_en}.",
+                "q_es": f"¿Qué futbolistas cumplen AMBAS condiciones: {sa_es} Y {sb_es}?",
+                "a_es": f"{len(ans)} futbolistas verificados cumplen ambos criterios, entre ellos {sample}{more_es}.",
+            }
+        )
 
     # ── 8. MEDIUM: 4 Club Nationality Pools (daily_passport_fc_games.csv) ──
     pp_med_added = 0
@@ -536,19 +560,21 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
             continue
         pp_used_days.add(gday)
         pp_med_added += 1
-        medium.append({
-            "difficulty": "medium",
-            "topic_en": "Club Nationality Passports",
-            "topic_es": "Pasaportes de Clubes",
-            "mode_id": "passport_fc",
-            "mode_en": "Passport FC",
-            "mode_es": "Pasaporte FC",
-            "source_csv": "daily_passport_fc_games.csv",
-            "q_en": f"Name verified {nation} footballers who represented {club} in Playmaker's Passport FC database ({pool_size} eligible players).",
-            "a_en": f"Verified {nation} players for {club} include {', '.join(samples[:4])} (out of {pool_size} qualifying senior records since 1990 plus historic legends).",
-            "q_es": f"Nombra futbolistas verificados de {nation} que jugaron en {club} en la base de Pasaporte FC ({pool_size} elegibles).",
-            "a_es": f"Entre los futbolistas verificados de {nation} en {club} figuran {', '.join(samples[:4])} (de un total de {pool_size} registros válidos).",
-        })
+        medium.append(
+            {
+                "difficulty": "medium",
+                "topic_en": "Club Nationality Passports",
+                "topic_es": "Pasaportes de Clubes",
+                "mode_id": "passport_fc",
+                "mode_en": "Passport FC",
+                "mode_es": "Pasaporte FC",
+                "source_csv": "daily_passport_fc_games.csv",
+                "q_en": f"Name verified {nation} footballers who represented {club} in Playmaker's Passport FC database ({pool_size} eligible players).",
+                "a_en": f"Verified {nation} players for {club} include {', '.join(samples[:4])} (out of {pool_size} qualifying senior records since 1990 plus historic legends).",
+                "q_es": f"Nombra futbolistas verificados de {nation} que jugaron en {club} en la base de Pasaporte FC ({pool_size} elegibles).",
+                "a_es": f"Entre los futbolistas verificados de {nation} en {club} figuran {', '.join(samples[:4])} (de un total de {pool_size} registros válidos).",
+            }
+        )
 
     # ── 9. MEDIUM: 4 Multi-Club Career Chains (daily_player_chain_games.csv) ──
     chain_by_day = defaultdict(list)
@@ -568,24 +594,31 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
         nation = last.get("target_nationality", "").strip()
         pos = last.get("target_position", "").strip()
         clubs = json.loads(last.get("active_clubs", "[]"))
-        if len(clubs) < 3 or not target or _norm(target) in used_subjects or _has_overlap([target], excl_ents):
+        if (
+            len(clubs) < 3
+            or not target
+            or _norm(target) in used_subjects
+            or _has_overlap([target], excl_ents)
+        ):
             continue
         used_subjects.add(_norm(target))
         chain_added += 1
         chain_str = " → ".join(clubs)
-        medium.append({
-            "difficulty": "medium",
-            "topic_en": "Career Chains",
-            "topic_es": "Cadenas de Clubes",
-            "mode_id": "player_chain",
-            "mode_en": "Player Chain",
-            "mode_es": "Cadena de Jugadores",
-            "source_csv": "daily_player_chain_games.csv",
-            "q_en": f"Which {nation} footballer links this entire career club chain: {chain_str}?",
-            "a_en": f"{target} ({nation}, {pos}) connects all clubs in the chain ({chain_str}) in Transfermarkt's verified career ledger.",
-            "q_es": f"¿Qué futbolista de {nation} conecta toda esta cadena de clubes: {chain_str}?",
-            "a_es": f"{target} ({nation}, {pos}) conecta todos los clubes de la cadena ({chain_str}) según Transfermarkt.",
-        })
+        medium.append(
+            {
+                "difficulty": "medium",
+                "topic_en": "Career Chains",
+                "topic_es": "Cadenas de Clubes",
+                "mode_id": "player_chain",
+                "mode_en": "Player Chain",
+                "mode_es": "Cadena de Jugadores",
+                "source_csv": "daily_player_chain_games.csv",
+                "q_en": f"Which {nation} footballer links this entire career club chain: {chain_str}?",
+                "a_en": f"{target} ({nation}, {pos}) connects all clubs in the chain ({chain_str}) in Transfermarkt's verified career ledger.",
+                "q_es": f"¿Qué futbolista de {nation} conecta toda esta cadena de clubes: {chain_str}?",
+                "a_es": f"{target} ({nation}, {pos}) conecta todos los clubes de la cadena ({chain_str}) según Transfermarkt.",
+            }
+        )
 
     # ── 10. MEDIUM: 4 Club Connect Trios (daily_transfer_games.csv) ──
     cc_added = 0
@@ -600,21 +633,29 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
             continue
         used_subjects.add(_norm(club))
         cc_added += 1
-        details_en = ", ".join(f"{r['player_name']} ({_format_fee(r['transfer_fee'])}, {_year_from_date(r['transfer_date'])})" for r in top3)
-        details_es = ", ".join(f"{r['player_name']} ({_format_fee_es(r['transfer_fee'])}, {_year_from_date(r['transfer_date'])})" for r in top3)
-        medium.append({
-            "difficulty": "medium",
-            "topic_en": "Club Connections",
-            "topic_es": "Conexión de Clubes",
-            "mode_id": "club_connect",
-            "mode_en": "Club Connect",
-            "mode_es": "Conexión de Clubes",
-            "source_csv": "daily_transfer_games.csv",
-            "q_en": f"Which single football club completed permanent signings for all three of {names[0]}, {names[1]}, and {names[2]}?",
-            "a_en": f"{club} signed all three players: {details_en}.",
-            "q_es": f"¿Qué único club de fútbol fichó de forma permanente a {names[0]}, {names[1]} y {names[2]}?",
-            "a_es": f"{club} fichó a los tres jugadores: {details_es}.",
-        })
+        details_en = ", ".join(
+            f"{r['player_name']} ({_format_fee(r['transfer_fee'])}, {_year_from_date(r['transfer_date'])})"
+            for r in top3
+        )
+        details_es = ", ".join(
+            f"{r['player_name']} ({_format_fee_es(r['transfer_fee'])}, {_year_from_date(r['transfer_date'])})"
+            for r in top3
+        )
+        medium.append(
+            {
+                "difficulty": "medium",
+                "topic_en": "Club Connections",
+                "topic_es": "Conexión de Clubes",
+                "mode_id": "club_connect",
+                "mode_en": "Club Connect",
+                "mode_es": "Conexión de Clubes",
+                "source_csv": "daily_transfer_games.csv",
+                "q_en": f"Which single football club completed permanent signings for all three of {names[0]}, {names[1]}, and {names[2]}?",
+                "a_en": f"{club} signed all three players: {details_en}.",
+                "q_es": f"¿Qué único club de fútbol fichó de forma permanente a {names[0]}, {names[1]} y {names[2]}?",
+                "a_es": f"{club} fichó a los tres jugadores: {details_es}.",
+            }
+        )
 
     # ── 11. HARD: 5 Passport FC Unicorns (daily_passport_fc_games.csv, step 4) ──
     unicorn_added = 0
@@ -636,19 +677,21 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
             continue
         pp_used_days.add(gday)
         unicorn_added += 1
-        hard.append({
-            "difficulty": "hard",
-            "topic_en": "Rare Club Unicorns",
-            "topic_es": "Unicornios de Club",
-            "mode_id": "passport_fc",
-            "mode_en": "Passport FC",
-            "mode_es": "Pasaporte FC",
-            "source_csv": "daily_passport_fc_games.csv",
-            "q_en": f"Passport FC Unicorn: Only {pool_size} verified {nation} {'player appears' if pool_size == 1 else 'players appear'} in {club}'s club passport. Who?",
-            "a_en": f"{', '.join(valids)} ({nation} — {club}).",
-            "q_es": f"Unicornio de Pasaporte FC: Solo {pool_size} {'futbolista verificado' if pool_size == 1 else 'futbolistas verificados'} de {nation} figura en el historial de {club}. ¿Quién es?",
-            "a_es": f"{', '.join(valids)} ({nation} — {club}).",
-        })
+        hard.append(
+            {
+                "difficulty": "hard",
+                "topic_en": "Rare Club Unicorns",
+                "topic_es": "Unicornios de Club",
+                "mode_id": "passport_fc",
+                "mode_en": "Passport FC",
+                "mode_es": "Pasaporte FC",
+                "source_csv": "daily_passport_fc_games.csv",
+                "q_en": f"Passport FC Unicorn: Only {pool_size} verified {nation} {'player appears' if pool_size == 1 else 'players appear'} in {club}'s club passport. Who?",
+                "a_en": f"{', '.join(valids)} ({nation} — {club}).",
+                "q_es": f"Unicornio de Pasaporte FC: Solo {pool_size} {'futbolista verificado' if pool_size == 1 else 'futbolistas verificados'} de {nation} figura en el historial de {club}. ¿Quién es?",
+                "a_es": f"{', '.join(valids)} ({nation} — {club}).",
+            }
+        )
 
     # ── 12. HARD: 5 Inverse Trivia / Anyone But (daily_anyone_but_games.csv) ──
     ab_added = 0
@@ -669,19 +712,21 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
         ab_used_days.add(gday)
         ab_added += 1
         sample = ", ".join(ans[:5])
-        hard.append({
-            "difficulty": "hard",
-            "topic_en": "Inverse Trivia",
-            "topic_es": "Trivia Inversa",
-            "mode_id": "anyone_but",
-            "mode_en": "Anyone But",
-            "mode_es": "Cualquiera Menos",
-            "source_csv": "daily_anyone_but_games.csv",
-            "q_en": f"Anyone But {excl_player}: Without naming {excl_player}, who else matches '{label}'?",
-            "a_en": f"Verified alternatives ({len(ans)} total) include {sample}.",
-            "q_es": f"Cualquiera Menos {excl_player}: Sin nombrar a {excl_player}, ¿qué otros futbolistas cumplen '{label}'?",
-            "a_es": f"Entre las {len(ans)} alternativas verificadas destacan {sample}.",
-        })
+        hard.append(
+            {
+                "difficulty": "hard",
+                "topic_en": "Inverse Trivia",
+                "topic_es": "Trivia Inversa",
+                "mode_id": "anyone_but",
+                "mode_en": "Anyone But",
+                "mode_es": "Cualquiera Menos",
+                "source_csv": "daily_anyone_but_games.csv",
+                "q_en": f"Anyone But {excl_player}: Without naming {excl_player}, who else matches '{label}'?",
+                "a_en": f"Verified alternatives ({len(ans)} total) include {sample}.",
+                "q_es": f"Cualquiera Menos {excl_player}: Sin nombrar a {excl_player}, ¿qué otros futbolistas cumplen '{label}'?",
+                "a_es": f"Entre las {len(ans)} alternativas verificadas destacan {sample}.",
+            }
+        )
 
     # ── 13. HARD: 4 Deep Teammates (daily_played_with_games.csv, step 1 = 20th Most Frequent) ──
     pw_hard_added = 0
@@ -702,19 +747,21 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
         pw_used_days.add(gday)
         pw_hard_added += 1
         clubs_str = ", ".join(clubs) if clubs else "top European competitions"
-        hard.append({
-            "difficulty": "hard",
-            "topic_en": "Deep Teammate Links",
-            "topic_es": "Compañeros Ocultos",
-            "mode_id": "played_with",
-            "mode_en": "Played With",
-            "mode_es": "Jugó Con",
-            "source_csv": "daily_played_with_games.csv",
-            "q_en": f"Which footballer is {mystery}'s 20th most frequent career teammate with {apps} competitive matches shared at {clubs_str}?",
-            "a_en": f"{mate} ({r.get('teammate_nationality', '')}, {r.get('teammate_position', '')}) shared {apps} official matches with {mystery} at {clubs_str}.",
-            "q_es": f"¿Qué futbolista es el 20.º compañero más frecuente de {mystery} con {apps} partidos oficiales juntos en {clubs_str}?",
-            "a_es": f"{mate} ({r.get('teammate_nationality', '')}, {r.get('teammate_position', '')}) compartió {apps} partidos oficiales con {mystery} en {clubs_str}.",
-        })
+        hard.append(
+            {
+                "difficulty": "hard",
+                "topic_en": "Deep Teammate Links",
+                "topic_es": "Compañeros Ocultos",
+                "mode_id": "played_with",
+                "mode_en": "Played With",
+                "mode_es": "Jugó Con",
+                "source_csv": "daily_played_with_games.csv",
+                "q_en": f"Which footballer is {mystery}'s 20th most frequent career teammate with {apps} competitive matches shared at {clubs_str}?",
+                "a_en": f"{mate} ({r.get('teammate_nationality', '')}, {r.get('teammate_position', '')}) shared {apps} official matches with {mystery} at {clubs_str}.",
+                "q_es": f"¿Qué futbolista es el 20.º compañero más frecuente de {mystery} con {apps} partidos oficiales juntos en {clubs_str}?",
+                "a_es": f"{mate} ({r.get('teammate_nationality', '')}, {r.get('teammate_position', '')}) compartió {apps} partidos oficiales con {mystery} en {clubs_str}.",
+            }
+        )
 
     # ── 14. HARD: 4 Top-10 Scoring Runners-Up (daily_scorers_games.csv) ──
     sc_hard_added = 0
@@ -723,7 +770,10 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
             break
         if gday in scorer_days_used:
             continue
-        rows = sorted(scorers_by_day[gday], key=lambda x: (-int(x.get("goals", 0) or 0), x.get("player_name", "")))
+        rows = sorted(
+            scorers_by_day[gday],
+            key=lambda x: (-int(x.get("goals", 0) or 0), x.get("player_name", "")),
+        )
         if len(rows) < 5:
             continue
         pick = rows[3]  # 4th place scorer
@@ -737,19 +787,21 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
             continue
         scorer_days_used.add(gday)
         sc_hard_added += 1
-        hard.append({
-            "difficulty": "hard",
-            "topic_en": "Deep Golden Boot Tables",
-            "topic_es": "Tablas de Goleadores",
-            "mode_id": "top_scorers",
-            "mode_en": "Top Scorers",
-            "mode_es": "Máximos Goleadores",
-            "source_csv": "daily_scorers_games.csv",
-            "q_en": f"In {target}, which {nation} player scored {goals} goals in {apps} appearances for {club} to finish inside the top 10?",
-            "a_en": f"{player} netted {goals} goals in {apps} appearances for {club} in {target} (Transfermarkt verified).",
-            "q_es": f"En {target}, ¿qué futbolista de {nation} anotó {goals} goles en {apps} partidos con {club} dentro del top 10?",
-            "a_es": f"{player} marcó {goals} goles en {apps} partidos para {club} en {target} (verificado en Transfermarkt).",
-        })
+        hard.append(
+            {
+                "difficulty": "hard",
+                "topic_en": "Deep Golden Boot Tables",
+                "topic_es": "Tablas de Goleadores",
+                "mode_id": "top_scorers",
+                "mode_en": "Top Scorers",
+                "mode_es": "Máximos Goleadores",
+                "source_csv": "daily_scorers_games.csv",
+                "q_en": f"In {target}, which {nation} player scored {goals} goals in {apps} appearances for {club} to finish inside the top 10?",
+                "a_en": f"{player} netted {goals} goals in {apps} appearances for {club} in {target} (Transfermarkt verified).",
+                "q_es": f"En {target}, ¿qué futbolista de {nation} anotó {goals} goles en {apps} partidos con {club} dentro del top 10?",
+                "a_es": f"{player} marcó {goals} goles en {apps} partidos para {club} en {target} (verificado en Transfermarkt).",
+            }
+        )
 
     # ── 15. HARD: 4 Historic Lineup Deep Dives (daily_linem_up_games.csv) ──
     linem_hard_added = 0
@@ -773,19 +825,21 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
         aform = r.get("away_club_formation", "")
         mdate = r.get("date", "")
         ref = r.get("referee", "")
-        hard.append({
-            "difficulty": "hard",
-            "topic_en": "Tactical Starting XIs",
-            "topic_es": "Onces Iniciales Históricos",
-            "mode_id": "linem_up",
-            "mode_en": linem_name_en,
-            "mode_es": linem_name_es,
-            "source_csv": "daily_linem_up_games.csv",
-            "q_en": f"Tactical Lineup Check: In {clash} on {mdate} (referee: {ref}), which 6 starters are hidden across {hclub}'s {hform} and {aclub}'s {aform}?",
-            "a_en": f"{hclub} ({hform}): {', '.join(home_hidden)}. {aclub} ({aform}): {', '.join(away_hidden)}.",
-            "q_es": f"Reto Táctico de Onces: En {clash} del {mdate} (árbitro: {ref}), ¿qué 6 titulares aparecen ocultos en el {hform} de {hclub} y el {aform} de {aclub}?",
-            "a_es": f"{hclub} ({hform}): {', '.join(home_hidden)}. {aclub} ({aform}): {', '.join(away_hidden)}.",
-        })
+        hard.append(
+            {
+                "difficulty": "hard",
+                "topic_en": "Tactical Starting XIs",
+                "topic_es": "Onces Iniciales Históricos",
+                "mode_id": "linem_up",
+                "mode_en": linem_name_en,
+                "mode_es": linem_name_es,
+                "source_csv": "daily_linem_up_games.csv",
+                "q_en": f"Tactical Lineup Check: In {clash} on {mdate} (referee: {ref}), which 6 starters are hidden across {hclub}'s {hform} and {aclub}'s {aform}?",
+                "a_en": f"{hclub} ({hform}): {', '.join(home_hidden)}. {aclub} ({aform}): {', '.join(away_hidden)}.",
+                "q_es": f"Reto Táctico de Onces: En {clash} del {mdate} (árbitro: {ref}), ¿qué 6 titulares aparecen ocultos en el {hform} de {hclub} y el {aform} de {aclub}?",
+                "a_es": f"{hclub} ({hform}): {', '.join(home_hidden)}. {aclub} ({aform}): {', '.join(away_hidden)}.",
+            }
+        )
 
     # Strict full-text guard: ensure ZERO day_offset=0 target entities appear in any Q or A text
     def _is_card_clean(item):
@@ -856,7 +910,10 @@ def build_curated_trivia_questions(root_dir, exclusion_ctx, games=None):
             break
         if gday in scorer_days_used:
             continue
-        rows = sorted(scorers_by_day[gday], key=lambda x: (-int(x.get("goals", 0) or 0), x.get("player_name", "")))
+        rows = sorted(
+            scorers_by_day[gday],
+            key=lambda x: (-int(x.get("goals", 0) or 0), x.get("player_name", "")),
+        )
         if len(rows) < 6:
             continue
         pick = rows[4]
@@ -893,12 +950,17 @@ def _summarize_yesterday_mode(gid, gd, is_es):
     if gid == "top_transfers":
         target = gd.get("name", "")
         prompt = (
-            f"Top 10 fichajes récord de {target}" if is_es
+            f"Top 10 fichajes récord de {target}"
+            if is_es
             else f"Top 10 record signings for {target}"
         )
         bullets = []
         for idx, t in enumerate(gd.get("transfers", []), start=1):
-            fee = _format_fee_es(t.get("transfer_fee")) if is_es else _format_fee(t.get("transfer_fee"))
+            fee = (
+                _format_fee_es(t.get("transfer_fee"))
+                if is_es
+                else _format_fee(t.get("transfer_fee"))
+            )
             yr = _year_from_date(t.get("transfer_date"))
             bullets.append(
                 f"#{idx} {t.get('player_name', '')} — {t.get('from_club_name', '')} → {t.get('to_club_name', '')} ({fee}, {yr})"
@@ -910,13 +972,18 @@ def _summarize_yesterday_mode(gid, gd, is_es):
         nat = gd.get("nationality", "")
         pos = gd.get("position", "")
         prompt = (
-            f"Trayectoria inversa de {player} ({nat}, {pos})" if is_es
+            f"Trayectoria inversa de {player} ({nat}, {pos})"
+            if is_es
             else f"Reverse career path of {player} ({nat}, {pos})"
         )
         bullets = []
         for idx, t in enumerate(gd.get("transfers", []), start=1):
             yr = _year_from_date(t.get("transfer_date"))
-            fee = _format_fee_es(t.get("transfer_fee")) if is_es else _format_fee(t.get("transfer_fee"))
+            fee = (
+                _format_fee_es(t.get("transfer_fee"))
+                if is_es
+                else _format_fee(t.get("transfer_fee"))
+            )
             bullets.append(
                 f"{idx}. {t.get('from_club_name', '')} → {t.get('to_club_name', '')} ({yr}, {fee})"
             )
@@ -925,7 +992,8 @@ def _summarize_yesterday_mode(gid, gd, is_es):
     if gid == "top_scorers":
         target = gd.get("name", "")
         prompt = (
-            f"Top 10 goleadores de {target}" if is_es
+            f"Top 10 goleadores de {target}"
+            if is_es
             else f"Top 10 single-season scorers in {target}"
         )
         bullets = []
@@ -941,15 +1009,22 @@ def _summarize_yesterday_mode(gid, gd, is_es):
         club = gd.get("club", "")
         players = gd.get("players", [])
         prompt = (
-            "5 futbolistas fichados por un mismo club misterioso" if is_es
+            "5 futbolistas fichados por un mismo club misterioso"
+            if is_es
             else "5 signings united by one mystery buying club"
         )
         header = f"Club misterioso: {club}" if is_es else f"Mystery Club: {club}"
         bullets = [header]
         for idx, p in enumerate(players, start=1):
-            fee = _format_fee_es(p.get("transfer_fee")) if is_es else _format_fee(p.get("transfer_fee"))
+            fee = (
+                _format_fee_es(p.get("transfer_fee"))
+                if is_es
+                else _format_fee(p.get("transfer_fee"))
+            )
             yr = _year_from_date(p.get("transfer_date"))
-            bullets.append(f"#{idx} {p.get('player_name', '')} ({p.get('from_club_name', '')}, {fee}, {yr})")
+            bullets.append(
+                f"#{idx} {p.get('player_name', '')} ({p.get('from_club_name', '')}, {fee}, {yr})"
+            )
         return prompt, bullets
 
     if gid == "player_chain":
@@ -959,12 +1034,21 @@ def _summarize_yesterday_mode(gid, gd, is_es):
         steps = gd.get("steps", [])
         clubs = [s.get("club", "") for s in steps if s.get("club")]
         prompt = (
-            f"Cadena de {len(steps)} clubes hacia el Jugador Misterioso" if is_es
+            f"Cadena de {len(steps)} clubes hacia el Jugador Misterioso"
+            if is_es
             else f"{len(steps)}-step expanding club chain to the Mystery Player"
         )
         bullets = [
-            (f"Jugador Misterioso: {target} ({nat}, {pos})" if is_es else f"Mystery Player: {target} ({nat}, {pos})"),
-            (f"Cadena de clubes: {' → '.join(clubs)}" if is_es else f"Club Chain: {' → '.join(clubs)}"),
+            (
+                f"Jugador Misterioso: {target} ({nat}, {pos})"
+                if is_es
+                else f"Mystery Player: {target} ({nat}, {pos})"
+            ),
+            (
+                f"Cadena de clubes: {' → '.join(clubs)}"
+                if is_es
+                else f"Club Chain: {' → '.join(clubs)}"
+            ),
         ]
         return prompt, bullets
 
@@ -973,11 +1057,16 @@ def _summarize_yesterday_mode(gid, gd, is_es):
         nat = gd.get("mystery_nationality", "")
         pos = gd.get("mystery_position", "")
         prompt = (
-            "5 compañeros revelados del 20.º al #1 en partidos juntos" if is_es
+            "5 compañeros revelados del 20.º al #1 en partidos juntos"
+            if is_es
             else "5 teammates revealed from 20th to #1 most shared matches"
         )
         bullets = [
-            (f"Jugador Misterioso: {mystery} ({nat}, {pos})" if is_es else f"Mystery Player: {mystery} ({nat}, {pos})")
+            (
+                f"Jugador Misterioso: {mystery} ({nat}, {pos})"
+                if is_es
+                else f"Mystery Player: {mystery} ({nat}, {pos})"
+            )
         ]
         for s in gd.get("steps", []):
             tier = s.get("clue_tier", "")
@@ -990,7 +1079,8 @@ def _summarize_yesterday_mode(gid, gd, is_es):
     if gid == "passport_fc":
         club = gd.get("club", "")
         prompt = (
-            f"4 sellos progresivos de nacionalidad para {club}" if is_es
+            f"4 sellos progresivos de nacionalidad para {club}"
+            if is_es
             else f"4 progressive nationality stamps for {club}"
         )
         bullets = []
@@ -1005,27 +1095,41 @@ def _summarize_yesterday_mode(gid, gd, is_es):
         return prompt, bullets
 
     if gid == "this_and_that":
-        sa = (gd.get("statement_a_es") or gd.get("statement_a", "")) if is_es else gd.get("statement_a", "")
-        sb = (gd.get("statement_b_es") or gd.get("statement_b", "")) if is_es else gd.get("statement_b", "")
+        sa = (
+            (gd.get("statement_a_es") or gd.get("statement_a", ""))
+            if is_es
+            else gd.get("statement_a", "")
+        )
+        sb = (
+            (gd.get("statement_b_es") or gd.get("statement_b", ""))
+            if is_es
+            else gd.get("statement_b", "")
+        )
         ans = gd.get("answer_names", [])
         prompt = f"{sa} + {sb}"
         bullets = [
-            (f"Total de respuestas verificadas ({len(ans)}): {', '.join(ans)}" if is_es
-             else f"All verified matches ({len(ans)}): {', '.join(ans)}")
+            (
+                f"Total de respuestas verificadas ({len(ans)}): {', '.join(ans)}"
+                if is_es
+                else f"All verified matches ({len(ans)}): {', '.join(ans)}"
+            )
         ]
         return prompt, bullets
 
     if gid == "anyone_but":
         excl = gd.get("excluded_player", "")
         prompt = (
-            f"Trivia inversa: cualquiera menos {excl}" if is_es
+            f"Trivia inversa: cualquiera menos {excl}"
+            if is_es
             else f"Inverse trivia: anyone except {excl}"
         )
         bullets = []
         for t in gd.get("tables", []):
             lbl = t.get("label", "")
             ans = t.get("answers", [])
-            bullets.append(f"{lbl} ({len(ans)}): {', '.join(ans[:6])}" + ("…" if len(ans) > 6 else ""))
+            bullets.append(
+                f"{lbl} ({len(ans)}): {', '.join(ans[:6])}" + ("…" if len(ans) > 6 else "")
+            )
         return prompt, bullets
 
     if gid == "linem_up":
@@ -1036,13 +1140,13 @@ def _summarize_yesterday_mode(gid, gd, is_es):
         aclub = gd.get("away_club_name", "")
         hscore = gd.get("home_club_score", 0)
         ascore = gd.get("away_club_score", 0)
-        prompt = (
-            f"{clash} ({mdate}, {stadium})" if is_es
-            else f"{clash} ({mdate}, {stadium})"
-        )
+        prompt = f"{clash} ({mdate}, {stadium})" if is_es else f"{clash} ({mdate}, {stadium})"
         bullets = [
-            (f"Marcador final: {hclub} {hscore}–{ascore} {aclub}" if is_es
-             else f"Final Score: {hclub} {hscore}–{ascore} {aclub}"),
+            (
+                f"Marcador final: {hclub} {hscore}–{ascore} {aclub}"
+                if is_es
+                else f"Final Score: {hclub} {hscore}–{ascore} {aclub}"
+            ),
             f"{hclub} ({gd.get('home_club_formation', '')}): {', '.join(gd.get('home_hidden_players', []))}",
             f"{aclub} ({gd.get('away_club_formation', '')}): {', '.join(gd.get('away_hidden_players', []))}",
         ]
@@ -1055,7 +1159,8 @@ def _summarize_yesterday_mode(gid, gd, is_es):
         pos = main.get("position", "")
         mates = gd.get("teammates") or []
         prompt = (
-            f"10 compañeros en formato retrato junto a {main_name} ({nat}, {pos})" if is_es
+            f"10 compañeros en formato retrato junto a {main_name} ({nat}, {pos})"
+            if is_es
             else f"10 portrait-round teammates who played alongside {main_name} ({nat}, {pos})"
         )
         bullets = []
@@ -1097,38 +1202,44 @@ def build_yesterday_answers_data(games, puzzle_for_offset_fn, build_date):
         if gd1:
             prompt_en, bullets_en = _summarize_yesterday_mode(gid, gd1, is_es=False)
             prompt_es, bullets_es = _summarize_yesterday_mode(gid, gd1, is_es=True)
-            cards.append({
-                "id": gid,
-                "name_en": g["name"],
-                "name_es": g["name_es"],
-                "icon": g.get("icon", "sports_soccer"),
-                "color": g.get("accentHex", "#39ff14"),
-                "puzzle_num": p1,
-                "content_id": cid1,
-                "date_str": yesterday_str,
-                "prompt_en": prompt_en,
-                "prompt_es": prompt_es,
-                "bullets_en": bullets_en,
-                "bullets_es": bullets_es,
-            })
+            cards.append(
+                {
+                    "id": gid,
+                    "name_en": g["name"],
+                    "name_es": g["name_es"],
+                    "icon": g.get("icon", "sports_soccer"),
+                    "color": g.get("accentHex", "#39ff14"),
+                    "puzzle_num": p1,
+                    "content_id": cid1,
+                    "date_str": yesterday_str,
+                    "prompt_en": prompt_en,
+                    "prompt_es": prompt_es,
+                    "bullets_en": bullets_en,
+                    "bullets_es": bullets_es,
+                }
+            )
 
         # 7-day archive row (day_offset=1..7)
         days_cells = []
         for d in range(1, 8):
             pd_num, _ = puzzle_for_offset_fn(d, launch, game_id=gid)
-            days_cells.append({
-                "offset": d,
-                "puzzle_num": pd_num,
-                "href_en": f"/games/{gid}_d{d}.html",
-                "href_es": f"/es/games/{gid}_d{d}.html",
-            })
-        archive_rows.append({
-            "id": gid,
-            "name_en": g["name"],
-            "name_es": g["name_es"],
-            "color": g.get("accentHex", "#39ff14"),
-            "cells": days_cells,
-        })
+            days_cells.append(
+                {
+                    "offset": d,
+                    "puzzle_num": pd_num,
+                    "href_en": f"/games/{gid}_d{d}.html",
+                    "href_es": f"/es/games/{gid}_d{d}.html",
+                }
+            )
+        archive_rows.append(
+            {
+                "id": gid,
+                "name_en": g["name"],
+                "name_es": g["name_es"],
+                "color": g.get("accentHex", "#39ff14"),
+                "cells": days_cells,
+            }
+        )
 
     return {
         "today_str": today_str,
@@ -1202,28 +1313,28 @@ def render_trivia_hub(hubs_mod, questions_by_diff, games, lang="en"):
                 "¿De dónde provienen las respuestas del Banco de Trivia de Fútbol de Playmaker?",
                 f"Todas las cifras de traspasos, goles por temporada, trayectorias, partidos compartidos y "
                 f"alineaciones titulares provienen de las bases verificadas de Transfermarkt de Playmaker "
-                f"(actualizadas a junio de 2026) y registros oficiales de UEFA y FIFA para {linem_name}."
+                f"(actualizadas a junio de 2026) y registros oficiales de UEFA y FIFA para {linem_name}.",
             ),
             (
                 "¿Las preguntas de trivia incluyen spoilers de los retos diarios de hoy?",
                 f"No. Durante cada compilación diaria a las 00:00 UTC, el generador de Playmaker detecta todos "
-                f"los objetivos y respuestas de los {mode_count} puzzles activos de hoy y los excluye por completo de esta página."
+                f"los objetivos y respuestas de los {mode_count} puzzles activos de hoy y los excluye por completo de esta página.",
             ),
             (
                 "¿Cómo están organizadas las preguntas por dificultad?",
                 "El banco se divide en tres bloques equilibrados: Fácil (fichajes récord, Botas de Oro y duelos "
                 "icónicos), Medio (trayectorias, conexiones de clubes, cadenas y pasaportes) y Difícil "
-                "(unicornios de 1 o 2 jugadores, trivia inversa, compañeros profundos y onces tácticos)."
+                "(unicornios de 1 o 2 jugadores, trivia inversa, compañeros profundos y onces tácticos).",
             ),
             (
                 "¿Necesito registrarme o descargar una aplicación para jugar los modos diarios?",
                 f"No. Los {mode_count} juegos diarios de fútbol de Playmaker son 100% gratuitos en navegador móvil y de "
-                "escritorio, sin cuentas ni descargas, con rachas guardadas localmente y archivo jugable de 7 días."
+                "escritorio, sin cuentas ni descargas, con rachas guardadas localmente y archivo jugable de 7 días.",
             ),
             (
                 "¿Dónde puedo consultar las respuestas de los puzzles de ayer sin ver los de hoy?",
                 "Visita nuestro hub de Respuestas de Ayer en /es/respuestas/, donde cada solución del día anterior "
-                "aparece protegida dentro de un desplegable antiespoilers junto al archivo jugable de 7 días."
+                "aparece protegida dentro de un desplegable antiespoilers junto al archivo jugable de 7 días.",
             ),
         ]
     else:
@@ -1256,28 +1367,28 @@ def render_trivia_hub(hubs_mod, questions_by_diff, games, lang="en"):
                 "Where do Playmaker's football trivia answers come from?",
                 f"Every transfer fee, single-season goal tally, career move, shared teammate appearance count, "
                 f"and historic starting XI is pulled directly from Playmaker's verified Transfermarkt datasets "
-                f"(updated to June 2026) plus official UEFA and FIFA records for {linem_name}."
+                f"(updated to June 2026) plus official UEFA and FIFA records for {linem_name}.",
             ),
             (
                 "Do any questions on this page spoil today's live Playmaker puzzles?",
                 f"No. Every 00:00 UTC build scans all {mode_count} live day-0 puzzles and strictly filters out matching "
-                "game days, players, clubs, and fixtures so today's daily challenges remain 100% spoiler-free."
+                "game days, players, clubs, and fixtures so today's daily challenges remain 100% spoiler-free.",
             ),
             (
                 "How are the Easy, Medium, and Hard football trivia tiers structured?",
                 "Easy focuses on headline club and nationality record signings, Golden Boot winners, and iconic "
                 "matches. Medium tests career paths, Club Connect trios, Player Chains, and dual-criteria intersections. "
-                "Hard dives into 1- or 2-player Passport FC unicorns, Anyone But inverse pools, and 20th-tier teammates."
+                "Hard dives into 1- or 2-player Passport FC unicorns, Anyone But inverse pools, and 20th-tier teammates.",
             ),
             (
                 "Can I play interactive football trivia games directly from this bank?",
                 "Yes. Every trivia card links straight into its matching free daily Playmaker mode—no sign-up, "
-                "download, or paywall—complete with local streak tracking, VAR appeals, and a 7-day playable archive."
+                "download, or paywall—complete with local streak tracking, VAR appeals, and a 7-day playable archive.",
             ),
             (
                 "Where can I check yesterday's Playmaker puzzle solutions safely?",
                 f"Head to Yesterday's Answers at /answers/ to view spoiler-protected solutions for yesterday's "
-                f"{mode_count} daily puzzles alongside a 7-day archive table linking to missed boards."
+                f"{mode_count} daily puzzles alongside a 7-day archive table linking to missed boards.",
             ),
         ]
 
@@ -1296,7 +1407,9 @@ def render_trivia_hub(hubs_mod, questions_by_diff, games, lang="en"):
             },
             {
                 "@type": "ItemList",
-                "name": "Modos de Juego Relacionados" if is_es else "Matching Daily Football Trivia Modes",
+                "name": "Modos de Juego Relacionados"
+                if is_es
+                else "Matching Daily Football Trivia Modes",
                 "numberOfItems": len(live_games),
                 "itemListElement": [
                     {
@@ -1311,8 +1424,18 @@ def render_trivia_hub(hubs_mod, questions_by_diff, games, lang="en"):
             {
                 "@type": "BreadcrumbList",
                 "itemListElement": [
-                    {"@type": "ListItem", "position": 1, "name": "Inicio" if is_es else "Home", "item": home_url},
-                    {"@type": "ListItem", "position": 2, "name": "Trivia de Fútbol" if is_es else "Football Trivia", "item": canonical_url},
+                    {
+                        "@type": "ListItem",
+                        "position": 1,
+                        "name": "Inicio" if is_es else "Home",
+                        "item": home_url,
+                    },
+                    {
+                        "@type": "ListItem",
+                        "position": 2,
+                        "name": "Trivia de Fútbol" if is_es else "Football Trivia",
+                        "item": canonical_url,
+                    },
                 ],
             },
             {
@@ -1330,15 +1453,30 @@ def render_trivia_hub(hubs_mod, questions_by_diff, games, lang="en"):
     }
 
     diff_meta = [
-        ("easy", "NIVEL FÁCIL" if is_es else "EASY TIER", "#39ff14",
-         "Fichajes récord, Botas de Oro, compañeros #1 y clásicos inolvidables." if is_es
-         else "Club & nationality record fees, Golden Boot winners, #1 teammates, and iconic clashes."),
-        ("medium", "NIVEL MEDIO" if is_es else "MEDIUM TIER", "#00f0ff",
-         "Trayectorias inversas, conexiones de clubes, cadenas de carrera e intersecciones." if is_es
-         else "Career path moves, Club Connect trios, multi-club Player Chains, and dual-criteria intersections."),
-        ("hard", "NIVEL DIFÍCIL" if is_es else "HARD TIER", "#f59e0b",
-         "Unicornios de 1 o 2 jugadores, trivia inversa, compañeros profundos y onces tácticos." if is_es
-         else "Rare 1- or 2-player Passport FC unicorns, Anyone But inverse pools, 20th-tier teammates, and tactical lineups."),
+        (
+            "easy",
+            "NIVEL FÁCIL" if is_es else "EASY TIER",
+            "#39ff14",
+            "Fichajes récord, Botas de Oro, compañeros #1 y clásicos inolvidables."
+            if is_es
+            else "Club & nationality record fees, Golden Boot winners, #1 teammates, and iconic clashes.",
+        ),
+        (
+            "medium",
+            "NIVEL MEDIO" if is_es else "MEDIUM TIER",
+            "#00f0ff",
+            "Trayectorias inversas, conexiones de clubes, cadenas de carrera e intersecciones."
+            if is_es
+            else "Career path moves, Club Connect trios, multi-club Player Chains, and dual-criteria intersections.",
+        ),
+        (
+            "hard",
+            "NIVEL DIFÍCIL" if is_es else "HARD TIER",
+            "#f59e0b",
+            "Unicornios de 1 o 2 jugadores, trivia inversa, compañeros profundos y onces tácticos."
+            if is_es
+            else "Rare 1- or 2-player Passport FC unicorns, Anyone But inverse pools, 20th-tier teammates, and tactical lineups.",
+        ),
     ]
 
     sections_html = []
@@ -1401,7 +1539,11 @@ def render_trivia_hub(hubs_mod, questions_by_diff, games, lang="en"):
     )
 
     answers_href = ANSWERS_ROUTE["es_path"] if is_es else ANSWERS_ROUTE["en_path"]
-    answers_lbl = "Ver Respuestas de Ayer (Sin Spoilers)" if is_es else "Check Yesterday's Spoiler-Safe Answers"
+    answers_lbl = (
+        "Ver Respuestas de Ayer (Sin Spoilers)"
+        if is_es
+        else "Check Yesterday's Spoiler-Safe Answers"
+    )
 
     head_html = hubs_mod.render_head(
         lang=lang,
@@ -1435,9 +1577,9 @@ def render_trivia_hub(hubs_mod, questions_by_diff, games, lang="en"):
             <h1 class="font-headline text-4xl sm:text-5xl md:text-6xl italic uppercase tracking-tight text-on-background neon-text-glow">{esc(h1)}</h1>
             <p class="font-body text-base sm:text-lg text-on-surface-variant max-w-3xl leading-relaxed">{esc(hero_sub)}</p>
             <div class="flex flex-wrap gap-3 pt-1">
-                <a href="#tier-easy" class="px-4 py-2 rounded-xl bg-accent/15 border border-accent/40 text-accent font-mono text-xs uppercase tracking-wider hover:bg-accent/25 transition-colors">{"Fácil" if is_es else "Easy"} ({len(questions_by_diff['easy'])})</a>
-                <a href="#tier-medium" class="px-4 py-2 rounded-xl bg-[#00f0ff]/15 border border-[#00f0ff]/40 text-[#00f0ff] font-mono text-xs uppercase tracking-wider hover:bg-[#00f0ff]/25 transition-colors">{"Medio" if is_es else "Medium"} ({len(questions_by_diff['medium'])})</a>
-                <a href="#tier-hard" class="px-4 py-2 rounded-xl bg-[#f59e0b]/15 border border-[#f59e0b]/40 text-[#f59e0b] font-mono text-xs uppercase tracking-wider hover:bg-[#f59e0b]/25 transition-colors">{"Difícil" if is_es else "Hard"} ({len(questions_by_diff['hard'])})</a>
+                <a href="#tier-easy" class="px-4 py-2 rounded-xl bg-accent/15 border border-accent/40 text-accent font-mono text-xs uppercase tracking-wider hover:bg-accent/25 transition-colors">{"Fácil" if is_es else "Easy"} ({len(questions_by_diff["easy"])})</a>
+                <a href="#tier-medium" class="px-4 py-2 rounded-xl bg-[#00f0ff]/15 border border-[#00f0ff]/40 text-[#00f0ff] font-mono text-xs uppercase tracking-wider hover:bg-[#00f0ff]/25 transition-colors">{"Medio" if is_es else "Medium"} ({len(questions_by_diff["medium"])})</a>
+                <a href="#tier-hard" class="px-4 py-2 rounded-xl bg-[#f59e0b]/15 border border-[#f59e0b]/40 text-[#f59e0b] font-mono text-xs uppercase tracking-wider hover:bg-[#f59e0b]/25 transition-colors">{"Difícil" if is_es else "Hard"} ({len(questions_by_diff["hard"])})</a>
                 <a href="{answers_href}" class="px-4 py-2 rounded-xl bg-white/5 border border-white/15 text-on-background font-mono text-xs uppercase tracking-wider hover:border-accent/40 transition-colors inline-flex items-center gap-1.5">
                     <span class="material-symbols-outlined text-[16px] text-accent" aria-hidden="true">history</span>
                     <span>{esc(answers_lbl)}</span>
@@ -1556,27 +1698,27 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
                 "¿Por qué no aparecen las respuestas de los puzzles de hoy en esta página?",
                 "Playmaker protege la experiencia diaria excluyendo estrictamente los retos activos de hoy "
                 "(day_offset=0). Las soluciones se publican automáticamente al día siguiente tras el reinicio "
-                "de las 00:00 UTC."
+                "de las 00:00 UTC.",
             ),
             (
                 "¿Puedo jugar los puzzles de ayer antes de abrir las respuestas?",
                 "Sí. Cada tarjeta incluye un botón directo al tablero jugable de ayer (_d1.html), y la tabla "
-                "de archivo de 7 días te permite jugar cualquier día perdido de la última semana gratis."
+                "de archivo de 7 días te permite jugar cualquier día perdido de la última semana gratis.",
             ),
             (
                 "¿Están todas las respuestas respaldadas por fuentes oficiales?",
                 f"Sí. Todos los datos provienen de Transfermarkt (actualizado a junio de 2026, sin cesiones en "
-                f"Top Fichajes) y registros oficiales de UEFA y FIFA para las alineaciones históricas de {linem_name}."
+                f"Top Fichajes) y registros oficiales de UEFA y FIFA para las alineaciones históricas de {linem_name}.",
             ),
             (
                 "¿A qué hora se actualizan las respuestas de ayer?",
                 "Esta página se regenera de forma determinista cada día a las 00:00 UTC durante el despliegue "
-                "diario de Playmaker, moviendo el reto anterior a la posición de ayer."
+                "diario de Playmaker, moviendo el reto anterior a la posición de ayer.",
             ),
             (
                 "¿Dónde encuentro preguntas adicionales de trivia de fútbol para practicar?",
                 "Visita nuestro Banco de Trivia de Fútbol en /es/trivia/ con más de 60 preguntas verificadas "
-                "clasificadas en Fácil, Medio y Difícil y 100% libres de spoilers de hoy."
+                "clasificadas en Fácil, Medio y Difícil y 100% libres de spoilers de hoy.",
             ),
         ]
     else:
@@ -1635,27 +1777,27 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
             (
                 "Why are today's live Playmaker puzzle answers excluded from this page?",
                 "Playmaker enforces a strict spoiler-safe policy: today's day-0 challenges never appear on "
-                "/answers/. Solutions publish automatically at 00:00 UTC the next day once the puzzle rotates."
+                "/answers/. Solutions publish automatically at 00:00 UTC the next day once the puzzle rotates.",
             ),
             (
                 "Can I play yesterday's puzzle before revealing the answer?",
                 "Yes. Every mode card includes a direct link to play yesterday's board (_d1.html), and the "
-                "7-day archive table links straight to every missed challenge from the past seven days."
+                "7-day archive table links straight to every missed challenge from the past seven days.",
             ),
             (
                 "How are Playmaker's puzzle answers verified?",
                 "Every solution is pulled deterministically from the exact Transfermarkt CSV datasets (updated "
-                "to June 2026) and official UEFA/FIFA records that compile the live daily game boards."
+                "to June 2026) and official UEFA/FIFA records that compile the live daily game boards.",
             ),
             (
                 "When does Yesterday's Answers update?",
                 "This hub rebuilds automatically every day at 00:00 UTC as part of Playmaker's daily puzzle "
-                "compilation pipeline."
+                "compilation pipeline.",
             ),
             (
                 "Where can I practice more football trivia without spoilers?",
                 "Explore Playmaker's Football Trivia Bank at /trivia/ for 60+ verified Easy, Medium, and Hard "
-                "questions with click-to-reveal answers and zero overlap with today's live puzzles."
+                "questions with click-to-reveal answers and zero overlap with today's live puzzles.",
             ),
         ]
 
@@ -1674,7 +1816,9 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
             },
             {
                 "@type": "ItemList",
-                "name": f"Respuestas de Playmaker ({yest_str})" if is_es else f"Playmaker Yesterday's Answers ({yest_str})",
+                "name": f"Respuestas de Playmaker ({yest_str})"
+                if is_es
+                else f"Playmaker Yesterday's Answers ({yest_str})",
                 "numberOfItems": len(cards),
                 "itemListElement": [
                     {
@@ -1689,8 +1833,18 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
             {
                 "@type": "BreadcrumbList",
                 "itemListElement": [
-                    {"@type": "ListItem", "position": 1, "name": "Inicio" if is_es else "Home", "item": home_url},
-                    {"@type": "ListItem", "position": 2, "name": "Respuestas de Ayer" if is_es else "Yesterday's Answers", "item": canonical_url},
+                    {
+                        "@type": "ListItem",
+                        "position": 1,
+                        "name": "Inicio" if is_es else "Home",
+                        "item": home_url,
+                    },
+                    {
+                        "@type": "ListItem",
+                        "position": 2,
+                        "name": "Respuestas de Ayer" if is_es else "Yesterday's Answers",
+                        "item": canonical_url,
+                    },
                 ],
             },
             {
@@ -1715,7 +1869,11 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
         bullets = c["bullets_es"] if is_es else c["bullets_en"]
         live_href = f"{game_prefix}{c['id']}.html"
         d1_href = f"{game_prefix}{c['id']}_d1.html"
-        toggle_lbl = f"Revelar respuesta de ayer (#{c['puzzle_num']})" if is_es else f"Reveal yesterday's answer (#{c['puzzle_num']})"
+        toggle_lbl = (
+            f"Revelar respuesta de ayer (#{c['puzzle_num']})"
+            if is_es
+            else f"Reveal yesterday's answer (#{c['puzzle_num']})"
+        )
         play_today_lbl = f"Jugar {mname} de Hoy" if is_es else f"Play Today's {mname}"
         play_yest_lbl = "Jugar tablero de ayer" if is_es else "Play yesterday's board"
 
@@ -1728,11 +1886,11 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
                         <div class="flex items-start justify-between gap-3">
                             <div class="flex items-center gap-3">
                                 <div class="w-10 h-10 rounded-lg flex items-center justify-center border shrink-0" style="background:{col}18;border-color:{col}40;color:{col}">
-                                    <span class="material-symbols-outlined text-[22px]" aria-hidden="true">{c['icon']}</span>
+                                    <span class="material-symbols-outlined text-[22px]" aria-hidden="true">{c["icon"]}</span>
                                 </div>
                                 <div>
                                     <h3 class="font-headline text-2xl italic uppercase tracking-wide" style="color:{col}">{esc(mname)}</h3>
-                                    <div class="font-mono text-[11px] text-on-surface-variant uppercase tracking-wider">{"PUZZLE" if not is_es else "RETO"} #{c['puzzle_num']} · {esc(c['date_str'])} UTC</div>
+                                    <div class="font-mono text-[11px] text-on-surface-variant uppercase tracking-wider">{"PUZZLE" if not is_es else "RETO"} #{c["puzzle_num"]} · {esc(c["date_str"])} UTC</div>
                                 </div>
                             </div>
                         </div>
@@ -1779,10 +1937,12 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
                     f'<td class="py-2.5 px-2 text-center"><a href="{href}" class="inline-block px-2 py-1 rounded-lg bg-white/5 hover:bg-accent/20 hover:text-accent border border-white/10 transition-colors">#{pnum}</a></td>'
                 )
             else:
-                cells_html.append('<td class="py-2.5 px-2 text-center text-on-surface-variant">—</td>')
+                cells_html.append(
+                    '<td class="py-2.5 px-2 text-center text-on-surface-variant">—</td>'
+                )
         archive_rows_html.append(f"""                        <tr class="hover:bg-white/5 transition-colors">
                             <td class="py-2.5 pr-4 font-bold whitespace-nowrap" style="color:{col}">{esc(mname)}</td>
-                            {''.join(cells_html)}
+                            {"".join(cells_html)}
                         </tr>""")
 
     faq_html = "\n".join(
@@ -1797,7 +1957,11 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
     )
 
     trivia_href = TRIVIA_ROUTE["es_path"] if is_es else TRIVIA_ROUTE["en_path"]
-    trivia_lbl = "Explorar Banco de Trivia (60+ Preguntas)" if is_es else "Explore Football Trivia Bank (60+ Q&As)"
+    trivia_lbl = (
+        "Explorar Banco de Trivia (60+ Preguntas)"
+        if is_es
+        else "Explore Football Trivia Bank (60+ Q&As)"
+    )
 
     head_html = hubs_mod.render_head(
         lang=lang,
@@ -1878,7 +2042,7 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
 
         <section class="glass-card rounded-2xl p-6 sm:p-8 border border-white/10 space-y-4">
             <h2 class="font-headline text-2xl italic uppercase text-accent">{esc(editorial_heading)}</h2>
-            {''.join(f'<p class="font-body text-base text-on-surface-variant leading-relaxed">{esc(p)}</p>' for p in editorial_paragraphs)}
+            {"".join(f'<p class="font-body text-base text-on-surface-variant leading-relaxed">{esc(p)}</p>' for p in editorial_paragraphs)}
         </section>
 
         <section id="faq" class="space-y-4">
@@ -1892,9 +2056,13 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
 """
 
 
-def generate_trivia_and_answer_hubs(hubs_mod, root_dir, games, puzzle_for_offset_fn=None, build_date=None):
+def generate_trivia_and_answer_hubs(
+    hubs_mod, root_dir, games, puzzle_for_offset_fn=None, build_date=None
+):
     resolved_date = build_date or datetime.now(timezone.utc).date()
-    resolved_fn = puzzle_for_offset_fn or _default_puzzle_for_offset(root_dir, base_date=resolved_date)
+    resolved_fn = puzzle_for_offset_fn or _default_puzzle_for_offset(
+        root_dir, base_date=resolved_date
+    )
 
     exclusion_ctx = collect_today_exclusion_context(games, resolved_fn)
     questions_by_diff = build_curated_trivia_questions(root_dir, exclusion_ctx, games=games)

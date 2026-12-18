@@ -18,6 +18,7 @@ from typing import Dict, Optional, Set
 
 try:
     import dns.resolver
+
     DNS_AVAILABLE = True
 except ImportError:
     DNS_AVAILABLE = False
@@ -28,14 +29,22 @@ WEBAPP_URL_ENV = "OUTREACH_WEBAPP_URL"
 API_TOKEN_ENV = "OUTREACH_API_TOKEN"
 
 # Common email extraction regex
-EMAIL_REGEX = re.compile(r'[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+')
+EMAIL_REGEX = re.compile(r"[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+")
 
 # Social media pattern matchers
 SOCIAL_PATTERNS = {
-    "twitter": re.compile(r'(?:https?://)?(?:www\.)?(?:twitter\.com|x\.com)/([a-zA-Z0-9_]{1,30})', re.IGNORECASE),
-    "linkedin": re.compile(r'(?:https?://)?(?:www\.)?linkedin\.com/(?:company|in)/([a-zA-Z0-9_-]+)', re.IGNORECASE),
-    "instagram": re.compile(r'(?:https?://)?(?:www\.)?instagram\.com/([a-zA-Z0-9_.-]{1,30})', re.IGNORECASE),
-    "youtube": re.compile(r'(?:https?://)?(?:www\.)?youtube\.com/(?:@|channel/|c/)?([a-zA-Z0-9_-]+)', re.IGNORECASE)
+    "twitter": re.compile(
+        r"(?:https?://)?(?:www\.)?(?:twitter\.com|x\.com)/([a-zA-Z0-9_]{1,30})", re.IGNORECASE
+    ),
+    "linkedin": re.compile(
+        r"(?:https?://)?(?:www\.)?linkedin\.com/(?:company|in)/([a-zA-Z0-9_-]+)", re.IGNORECASE
+    ),
+    "instagram": re.compile(
+        r"(?:https?://)?(?:www\.)?instagram\.com/([a-zA-Z0-9_.-]{1,30})", re.IGNORECASE
+    ),
+    "youtube": re.compile(
+        r"(?:https?://)?(?:www\.)?youtube\.com/(?:@|channel/|c/)?([a-zA-Z0-9_-]+)", re.IGNORECASE
+    ),
 }
 
 
@@ -77,17 +86,16 @@ def verify_email_domain(email: str) -> bool:
 
 def extract_contacts_from_html(html: str, base_url: str) -> Dict[str, any]:
     """Scrapes emails, contact forms, and social media handles from page HTML."""
-    contacts = {
-        "emails": set(),
-        "contact_forms": set(),
-        "socials": {}
-    }
+    contacts = {"emails": set(), "contact_forms": set(), "socials": {}}
 
     # Extract emails
     found_emails = EMAIL_REGEX.findall(html)
     for em in found_emails:
         clean = em.lower().strip()
-        if not clean.endswith((".png", ".jpg", ".jpeg", ".webp", ".svg", ".gif", ".css", ".js")) and "example.com" not in clean:
+        if (
+            not clean.endswith((".png", ".jpg", ".jpeg", ".webp", ".svg", ".gif", ".css", ".js"))
+            and "example.com" not in clean
+        ):
             contacts["emails"].add(clean)
 
     # Extract links
@@ -101,7 +109,18 @@ def extract_contacts_from_html(html: str, base_url: str) -> Dict[str, any]:
         full_url = urllib.parse.urljoin(base_url, link)
         lower_link = full_url.lower()
 
-        if any(kw in lower_link for kw in ["contact", "contacto", "support", "help", "soporte", "advertise", "publicidad"]):
+        if any(
+            kw in lower_link
+            for kw in [
+                "contact",
+                "contacto",
+                "support",
+                "help",
+                "soporte",
+                "advertise",
+                "publicidad",
+            ]
+        ):
             if "mailto:" not in lower_link:
                 contacts["contact_forms"].add(full_url)
 
@@ -117,7 +136,9 @@ def extract_contacts_from_html(html: str, base_url: str) -> Dict[str, any]:
 
 def scan_prospect_domain(domain: str) -> Dict[str, any]:
     """Scrapes root and potential contact pages of a candidate domain."""
-    clean_domain = domain.strip().lower().replace("http://", "").replace("https://", "").split("/")[0]
+    clean_domain = (
+        domain.strip().lower().replace("http://", "").replace("https://", "").split("/")[0]
+    )
     base_url = f"https://{clean_domain}"
 
     root_html = fetch_url(base_url)
@@ -127,9 +148,9 @@ def scan_prospect_domain(domain: str) -> Dict[str, any]:
     title = clean_domain
 
     if root_html:
-        title_match = re.search(r'<title[^>]*>([^<]+)</title>', root_html, re.I)
+        title_match = re.search(r"<title[^>]*>([^<]+)</title>", root_html, re.I)
         if title_match:
-            title = re.split(r'[-–|:•]', title_match.group(1))[0].strip()
+            title = re.split(r"[-–|:•]", title_match.group(1))[0].strip()
 
         extracted = extract_contacts_from_html(root_html, base_url)
         all_emails.update(extracted["emails"])
@@ -138,7 +159,15 @@ def scan_prospect_domain(domain: str) -> Dict[str, any]:
 
     # Try common contact subpaths if no emails found
     if not all_emails:
-        for sub in ["contact", "contacto", "contact-us", "about", "acerca", "advertise", "publicidad"]:
+        for sub in [
+            "contact",
+            "contacto",
+            "contact-us",
+            "about",
+            "acerca",
+            "advertise",
+            "publicidad",
+        ]:
             sub_url = urllib.parse.urljoin(base_url, f"/{sub}")
             sub_html = fetch_url(sub_url)
             if sub_html:
@@ -162,7 +191,7 @@ def scan_prospect_domain(domain: str) -> Dict[str, any]:
         "company": title or clean_domain,
         "verified_emails": verified_emails,
         "contact_forms": list(all_forms),
-        "socials": all_socials
+        "socials": all_socials,
     }
 
 
@@ -173,7 +202,9 @@ def push_to_google_sheet(
     api_token: Optional[str] = None,
 ) -> bool:
     """Sends a prospect domain directly into the bound Google Sheet via deployed Web App."""
-    target_url = (webapp_url if webapp_url is not None else os.environ.get(WEBAPP_URL_ENV, "")).strip()
+    target_url = (
+        webapp_url if webapp_url is not None else os.environ.get(WEBAPP_URL_ENV, "")
+    ).strip()
     token = (api_token if api_token is not None else os.environ.get(API_TOKEN_ENV, "")).strip()
 
     if not target_url:
@@ -191,7 +222,9 @@ def push_to_google_sheet(
     }
     try:
         data = json.dumps(payload).encode("utf-8")
-        req = urllib.request.Request(target_url, data=data, headers={"Content-Type": "application/json"})
+        req = urllib.request.Request(
+            target_url, data=data, headers={"Content-Type": "application/json"}
+        )
         with urllib.request.urlopen(req, timeout=15) as resp:
             res_json = json.loads(resp.read().decode("utf-8"))
             return res_json.get("status") == "ok"
@@ -220,7 +253,7 @@ if __name__ == "__main__":
     print(f"🚀 Scanning {len(test_domains)} domains (Language: {'ES' if is_spanish else 'EN'})...")
     for d in test_domains:
         result = scan_prospect_domain(d)
-        print("\n" + "="*50)
+        print("\n" + "=" * 50)
         print(f"Domain: {result['domain']} ({result['company']})")
         print(f"Emails: {result['verified_emails']}")
         print(f"Contact Forms: {result['contact_forms']}")

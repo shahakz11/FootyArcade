@@ -53,10 +53,8 @@ def _strip_non_jsonld_scripts_and_suggestions(html_text):
         flags=re.IGNORECASE,
     )
     cleaned = re.sub(
-        r'<script(?![^>]*application/ld\+json)[^>]*>[\s\S]*?</script>',
-        lambda m: "\n".join(
-            line for line in m.group(0).splitlines() if "GAME_NOTE" in line
-        ),
+        r"<script(?![^>]*application/ld\+json)[^>]*>[\s\S]*?</script>",
+        lambda m: "\n".join(line for line in m.group(0).splitlines() if "GAME_NOTE" in line),
         cleaned,
         flags=re.IGNORECASE,
     )
@@ -64,7 +62,6 @@ def _strip_non_jsonld_scripts_and_suggestions(html_text):
 
 
 class TestDatasetClaimsParity(unittest.TestCase):
-
     def test_top_scorers_claims_match_csv_scope(self):
         """Reject national-team or all-time Top Scorers claims when daily_scorers_games.csv has zero all-time or national team targets."""
         csv_path = os.path.join(ROOT_DIR, "daily_scorers_games.csv")
@@ -88,16 +85,34 @@ class TestDatasetClaimsParity(unittest.TestCase):
         if not has_all_time_or_national:
             with open(os.path.join(ROOT_DIR, "games.json"), "r", encoding="utf-8") as f:
                 games = json.load(f)
-            with open(os.path.join(ROOT_DIR, "data", "seo_metadata.json"), "r", encoding="utf-8") as f:
+            with open(
+                os.path.join(ROOT_DIR, "data", "seo_metadata.json"), "r", encoding="utf-8"
+            ) as f:
                 seo_meta = json.load(f)
 
             ts_game = next(g for g in games if g["id"] == "top_scorers")
             ts_dedicated_surfaces = [
                 ("games.json[top_scorers]", json.dumps(ts_game, ensure_ascii=False)),
-                ("data/seo_metadata.json[top_scorers]", json.dumps(seo_meta["top_scorers"], ensure_ascii=False)),
-                ("templates/top_scorers_template.html", _strip_non_jsonld_scripts_and_suggestions(_read_text("templates/top_scorers_template.html"))),
-                ("games/top_scorers.html", _strip_non_jsonld_scripts_and_suggestions(_read_text("games/top_scorers.html"))),
-                ("es/games/top_scorers.html", _strip_non_jsonld_scripts_and_suggestions(_read_text("es/games/top_scorers.html"))),
+                (
+                    "data/seo_metadata.json[top_scorers]",
+                    json.dumps(seo_meta["top_scorers"], ensure_ascii=False),
+                ),
+                (
+                    "templates/top_scorers_template.html",
+                    _strip_non_jsonld_scripts_and_suggestions(
+                        _read_text("templates/top_scorers_template.html")
+                    ),
+                ),
+                (
+                    "games/top_scorers.html",
+                    _strip_non_jsonld_scripts_and_suggestions(_read_text("games/top_scorers.html")),
+                ),
+                (
+                    "es/games/top_scorers.html",
+                    _strip_non_jsonld_scripts_and_suggestions(
+                        _read_text("es/games/top_scorers.html")
+                    ),
+                ),
             ]
 
             shared_surfaces = [
@@ -170,10 +185,19 @@ class TestDatasetClaimsParity(unittest.TestCase):
         td_game = next(g for g in games if g["id"] == "transfer_destination")
         surfaces = [
             ("games.json[transfer_destination]", json.dumps(td_game, ensure_ascii=False)),
-            ("data/seo_metadata.json[transfer_destination]", json.dumps(seo_meta["transfer_destination"], ensure_ascii=False)),
-            ("templates/transfer_destination_template.html", _read_text("templates/transfer_destination_template.html")),
+            (
+                "data/seo_metadata.json[transfer_destination]",
+                json.dumps(seo_meta["transfer_destination"], ensure_ascii=False),
+            ),
+            (
+                "templates/transfer_destination_template.html",
+                _read_text("templates/transfer_destination_template.html"),
+            ),
             ("games/transfer_destination.html", _read_text("games/transfer_destination.html")),
-            ("es/games/transfer_destination.html", _read_text("es/games/transfer_destination.html")),
+            (
+                "es/games/transfer_destination.html",
+                _read_text("es/games/transfer_destination.html"),
+            ),
             ("llms.txt", _read_text("llms.txt")),
             ("index.html", _read_text("index.html")),
             ("es/index.html", _read_text("es/index.html")),
@@ -211,7 +235,9 @@ class TestDatasetClaimsParity(unittest.TestCase):
                 if comp == "IT1" or comp_name == "serie-a":
                     it1_matches.append(row)
 
-        self.assertGreaterEqual(len(it1_matches), 1, "Expected at least 1 IT1 match in daily_linem_up_games.csv")
+        self.assertGreaterEqual(
+            len(it1_matches), 1, "Expected at least 1 IT1 match in daily_linem_up_games.csv"
+        )
 
         if len(it1_matches) < 2:
             en_hub = _read_text("leagues/serie-a/index.html")
@@ -276,13 +302,25 @@ class TestDatasetClaimsParity(unittest.TestCase):
         games = json.loads(_read_text("games.json"))
         live_count = len([g for g in games if g.get("status") != "coming_soon"])
 
-        self.assertNotIn("september 22, 2026", lower, "GEO-ANALYSIS.md still has stale September 22, 2026 date")
+        self.assertNotIn(
+            "september 22, 2026", lower, "GEO-ANALYSIS.md still has stale September 22, 2026 date"
+        )
         self.assertNotIn("79/100", content, "GEO-ANALYSIS.md still has stale 79/100 score")
-        self.assertNotIn("all 6 games", lower, "GEO-ANALYSIS.md still references outdated 6-game inventory")
-        self.assertNotIn("all 6 core puzzle games", lower, "GEO-ANALYSIS.md still references outdated 6-game inventory")
+        self.assertNotIn(
+            "all 6 games", lower, "GEO-ANALYSIS.md still references outdated 6-game inventory"
+        )
+        self.assertNotIn(
+            "all 6 core puzzle games",
+            lower,
+            "GEO-ANALYSIS.md still references outdated 6-game inventory",
+        )
         if live_count != 10:
             self.assertNotIn("10-mode", lower, "GEO-ANALYSIS.md still has stale 10-mode claim")
-            self.assertNotIn("10 live daily game modes", lower, "GEO-ANALYSIS.md still has stale 10 live modes claim")
+            self.assertNotIn(
+                "10 live daily game modes",
+                lower,
+                "GEO-ANALYSIS.md still has stale 10 live modes claim",
+            )
 
         self.assertIn(f"{live_count}-mode", lower)
         self.assertIn(f"{live_count} live daily game modes", lower)

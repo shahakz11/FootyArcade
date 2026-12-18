@@ -18,7 +18,6 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 class TestThisAndThatDataset(unittest.TestCase):
-
     @classmethod
     def setUpClass(cls):
         cls.csv_path = os.path.join(PROJECT_ROOT, "daily_this_and_that_games.csv")
@@ -35,30 +34,34 @@ class TestThisAndThatDataset(unittest.TestCase):
 
     def test_file_exists_and_populated(self):
         """Verify the CSV file exists and has records."""
-        self.assertTrue(os.path.exists(self.csv_path), "daily_this_and_that_games.csv does not exist")
+        self.assertTrue(
+            os.path.exists(self.csv_path), "daily_this_and_that_games.csv does not exist"
+        )
         self.assertGreater(len(self.rows), 0, "daily_this_and_that_games.csv is empty")
 
     def test_continuous_cycle_days(self):
         """Verify continuous daily puzzles matching this_and_that cycleDays in games.json."""
         with open(os.path.join(PROJECT_ROOT, "games.json"), "r", encoding="utf-8") as f:
-            cycle_days = next(int(g["cycleDays"]) for g in json.load(f) if g["id"] == "this_and_that")
-        self.assertEqual(len(self.rows), cycle_days, f"Expected {cycle_days} puzzles, found {len(self.rows)}")
+            cycle_days = next(
+                int(g["cycleDays"]) for g in json.load(f) if g["id"] == "this_and_that"
+            )
+        self.assertEqual(
+            len(self.rows), cycle_days, f"Expected {cycle_days} puzzles, found {len(self.rows)}"
+        )
         days = [int(r["game_day"]) for r in self.rows]
-        self.assertEqual(days, list(range(1, cycle_days + 1)), f"game_day sequence is not continuous 1..{cycle_days}")
+        self.assertEqual(
+            days,
+            list(range(1, cycle_days + 1)),
+            f"game_day sequence is not continuous 1..{cycle_days}",
+        )
 
     def test_goldilocks_pool_sizing(self):
         """Verify every challenge has between 4 and 9 answers."""
         for r in self.rows:
             day = r["game_day"]
             total = int(r["total_answers"])
-            self.assertGreaterEqual(
-                total, 4,
-                f"Day {day} has fewer than 4 answers ({total})"
-            )
-            self.assertLessEqual(
-                total, 9,
-                f"Day {day} has more than 9 answers ({total})"
-            )
+            self.assertGreaterEqual(total, 4, f"Day {day} has fewer than 4 answers ({total})")
+            self.assertLessEqual(total, 9, f"Day {day} has more than 9 answers ({total})")
 
     def test_statements_and_translations(self):
         """Verify statements are non-empty and have both English and Spanish."""
@@ -75,18 +78,19 @@ class TestThisAndThatDataset(unittest.TestCase):
             day = r["game_day"]
             names = json.loads(r["answer_names"])
             self.assertEqual(
-                len(names), int(r["total_answers"]),
-                f"Day {day}: answer_names count does not match total_answers"
+                len(names),
+                int(r["total_answers"]),
+                f"Day {day}: answer_names count does not match total_answers",
             )
             # Ensure no duplicates within puzzle
             self.assertEqual(
-                len(names), len(set(names)),
-                f"Day {day}: contains duplicate answers: {names}"
+                len(names), len(set(names)), f"Day {day}: contains duplicate answers: {names}"
             )
             for name in names:
                 self.assertIn(
-                    name, self.whitelist,
-                    f"Day {day}: player '{name}' is missing from all_players.json whitelist"
+                    name,
+                    self.whitelist,
+                    f"Day {day}: player '{name}' is missing from all_players.json whitelist",
                 )
 
     def test_answer_details_schema(self):
@@ -95,8 +99,9 @@ class TestThisAndThatDataset(unittest.TestCase):
             day = r["game_day"]
             details = json.loads(r["answer_details"])
             self.assertEqual(
-                len(details), int(r["total_answers"]),
-                f"Day {day}: answer_details count does not match total_answers"
+                len(details),
+                int(r["total_answers"]),
+                f"Day {day}: answer_details count does not match total_answers",
             )
             for d in details:
                 self.assertIn("name", d)

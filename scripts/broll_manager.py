@@ -16,6 +16,7 @@ BROLL_DIR = os.path.join(BASE_DIR, "assets", "broll")
 PRIVATE_DIR = os.path.join(BASE_DIR, "private")
 HISTORY_FILE = os.path.join(PRIVATE_DIR, "broll_history.json")
 
+
 def load_broll_history():
     """Loads B-roll usage history."""
     if os.path.exists(HISTORY_FILE):
@@ -26,6 +27,7 @@ def load_broll_history():
             return {}
     return {}
 
+
 def save_broll_history(history):
     """Saves B-roll usage history to private/broll_history.json."""
     os.makedirs(PRIVATE_DIR, exist_ok=True)
@@ -35,13 +37,17 @@ def save_broll_history(history):
     except Exception as e:
         print(f"⚠️ Could not save broll history: {e}")
 
+
 def get_all_available_broll():
     """Discovers all valid .mp4 / .mov clips in assets/broll/."""
     os.makedirs(BROLL_DIR, exist_ok=True)
-    clips = glob.glob(os.path.join(BROLL_DIR, "*.mp4")) + glob.glob(os.path.join(BROLL_DIR, "*.mov"))
+    clips = glob.glob(os.path.join(BROLL_DIR, "*.mp4")) + glob.glob(
+        os.path.join(BROLL_DIR, "*.mov")
+    )
     # Filter out empty or broken files
     valid_clips = [c for c in clips if os.path.getsize(c) > 100_000]
     return valid_clips
+
 
 def select_broll_clip(exclude_paths=None, game_id=""):
     """
@@ -52,10 +58,10 @@ def select_broll_clip(exclude_paths=None, game_id=""):
     """
     if exclude_paths is None:
         exclude_paths = []
-        
+
     exclude_paths = [os.path.abspath(p) for p in exclude_paths]
     all_clips = get_all_available_broll()
-    
+
     if not all_clips:
         print("⚠️ No clips found in assets/broll/. Using fallback.")
         return None
@@ -80,7 +86,7 @@ def select_broll_clip(exclude_paths=None, game_id=""):
 
     # Sort primarily by use_count ascending, then last_used ascending
     scored_clips.sort(key=lambda x: (x[0], x[1]))
-    
+
     # Pick from the least used (randomize top candidates if tied)
     best_score = scored_clips[0][0]
     tied_candidates = [item[2] for item in scored_clips if item[0] == best_score]
@@ -90,15 +96,18 @@ def select_broll_clip(exclude_paths=None, game_id=""):
     sel_name = os.path.basename(selected_clip)
     if sel_name not in history:
         history[sel_name] = {"use_count": 0, "history": []}
-        
+
     history[sel_name]["use_count"] += 1
     history[sel_name]["last_used"] = now_iso
     history[sel_name]["last_game"] = game_id
     history[sel_name]["history"].append({"date": now_iso, "game": game_id})
     save_broll_history(history)
 
-    print(f"🎬 [B-Roll Selector] Selected clip: {sel_name} (Used {history[sel_name]['use_count']} times, Game: {game_id})")
+    print(
+        f"🎬 [B-Roll Selector] Selected clip: {sel_name} (Used {history[sel_name]['use_count']} times, Game: {game_id})"
+    )
     return selected_clip
+
 
 if __name__ == "__main__":
     clip1 = select_broll_clip(game_id="player_chain")

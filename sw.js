@@ -22,30 +22,36 @@ const PRECACHE_ASSETS = [
   './games/footy-ui.min.css?v=16',
   './games/footy-i18n.min.js?v=16',
   './games/footy-ui.min.js?v=16',
-  './games/footy-lobby.min.js?v=16'
+  './games/footy-lobby.min.js?v=16',
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(PRECACHE_ASSETS).catch((err) => {
-        console.warn('[SW] Pre-caching partial failure:', err);
-      });
-    }).then(() => self.skipWaiting())
+    caches
+      .open(CACHE_NAME)
+      .then((cache) => {
+        return cache.addAll(PRECACHE_ASSETS).catch((err) => {
+          console.warn('[SW] Pre-caching partial failure:', err);
+        });
+      })
+      .then(() => self.skipWaiting())
   );
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((cacheNames) => {
-      return Promise.all(
-        cacheNames.map((name) => {
-          if (name !== CACHE_NAME) {
-            return caches.delete(name);
-          }
-        })
-      );
-    }).then(() => self.clients.claim())
+    caches
+      .keys()
+      .then((cacheNames) => {
+        return Promise.all(
+          cacheNames.map((name) => {
+            if (name !== CACHE_NAME) {
+              return caches.delete(name);
+            }
+          })
+        );
+      })
+      .then(() => self.clients.claim())
   );
 });
 
@@ -68,9 +74,10 @@ self.addEventListener('fetch', (event) => {
   const isCatalogShard = url.pathname.includes('/games/catalog/') && url.pathname.endsWith('.json');
 
   // 1. Network-First for HTML navigations and document requests
-  const isNavigation = request.mode === 'navigate' ||
-                       request.destination === 'document' ||
-                       url.pathname.endsWith('.html');
+  const isNavigation =
+    request.mode === 'navigate' ||
+    request.destination === 'document' ||
+    url.pathname.endsWith('.html');
 
   if (isNavigation) {
     event.respondWith(
@@ -96,7 +103,7 @@ self.addEventListener('fetch', (event) => {
               return new Response('Offline', {
                 status: 503,
                 statusText: 'Service Unavailable',
-                headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+                headers: { 'Content-Type': 'text/plain; charset=utf-8' },
               });
             });
           });
@@ -134,11 +141,14 @@ self.addEventListener('fetch', (event) => {
               return networkResponse;
             }
             return new Response(
-              JSON.stringify({ error: 'offline', message: 'Network unavailable and no cached data found.' }),
+              JSON.stringify({
+                error: 'offline',
+                message: 'Network unavailable and no cached data found.',
+              }),
               {
                 status: 503,
                 statusText: 'Service Unavailable',
-                headers: { 'Content-Type': 'application/json; charset=utf-8' }
+                headers: { 'Content-Type': 'application/json; charset=utf-8' },
               }
             );
           });
@@ -149,9 +159,8 @@ self.addEventListener('fetch', (event) => {
   }
 
   // 3. Network-First for dynamic JSON/CSV data (excluding immutable catalog shards and games.json)
-  const isData = !isCatalogShard && (
-                 url.pathname.endsWith('.json') ||
-                 url.pathname.endsWith('.csv'));
+  const isData =
+    !isCatalogShard && (url.pathname.endsWith('.json') || url.pathname.endsWith('.csv'));
 
   if (isData) {
     const canonicalDataKey = url.origin + url.pathname;
@@ -165,31 +174,37 @@ self.addEventListener('fetch', (event) => {
           return response;
         })
         .catch(() => {
-          return caches.match(request).then((exactCached) => {
-            if (exactCached) {
-              return exactCached;
-            }
-            return caches.match(canonicalDataKey);
-          }).then((cached) => {
-            if (cached) {
-              return cached;
-            }
-            if (url.pathname.endsWith('.json')) {
-              return new Response(
-                JSON.stringify({ error: 'offline', message: 'Network unavailable and no cached data found.' }),
-                {
-                  status: 503,
-                  statusText: 'Service Unavailable',
-                  headers: { 'Content-Type': 'application/json; charset=utf-8' }
-                }
-              );
-            }
-            return new Response('Service Unavailable: offline and no cached CSV data found.', {
-              status: 503,
-              statusText: 'Service Unavailable',
-              headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+          return caches
+            .match(request)
+            .then((exactCached) => {
+              if (exactCached) {
+                return exactCached;
+              }
+              return caches.match(canonicalDataKey);
+            })
+            .then((cached) => {
+              if (cached) {
+                return cached;
+              }
+              if (url.pathname.endsWith('.json')) {
+                return new Response(
+                  JSON.stringify({
+                    error: 'offline',
+                    message: 'Network unavailable and no cached data found.',
+                  }),
+                  {
+                    status: 503,
+                    statusText: 'Service Unavailable',
+                    headers: { 'Content-Type': 'application/json; charset=utf-8' },
+                  }
+                );
+              }
+              return new Response('Service Unavailable: offline and no cached CSV data found.', {
+                status: 503,
+                statusText: 'Service Unavailable',
+                headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+              });
             });
-          });
         })
     );
     return;
@@ -201,38 +216,42 @@ self.addEventListener('fetch', (event) => {
       if (cachedResponse) {
         if (!isCatalogShard) {
           // Fetch in background to revalidate non-immutable static assets
-          fetch(request).then((networkResponse) => {
-            if (networkResponse && networkResponse.status === 200) {
-              caches.open(CACHE_NAME).then((cache) => cache.put(request, networkResponse));
-            }
-          }).catch(() => {});
+          fetch(request)
+            .then((networkResponse) => {
+              if (networkResponse && networkResponse.status === 200) {
+                caches.open(CACHE_NAME).then((cache) => cache.put(request, networkResponse));
+              }
+            })
+            .catch(() => {});
         }
         return cachedResponse;
       }
 
-      return fetch(request).then((networkResponse) => {
-        if (networkResponse && networkResponse.status === 200) {
-          const responseClone = networkResponse.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, responseClone));
-        }
-        return networkResponse;
-      }).catch(() => {
-        if (isCatalogShard) {
-          return new Response(
-            JSON.stringify({ error: 'offline', message: 'Catalog shard unavailable offline.' }),
-            {
-              status: 503,
-              statusText: 'Service Unavailable',
-              headers: { 'Content-Type': 'application/json; charset=utf-8' }
-            }
-          );
-        }
-        return new Response('Offline', {
-          status: 503,
-          statusText: 'Service Unavailable',
-          headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+      return fetch(request)
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const responseClone = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, responseClone));
+          }
+          return networkResponse;
+        })
+        .catch(() => {
+          if (isCatalogShard) {
+            return new Response(
+              JSON.stringify({ error: 'offline', message: 'Catalog shard unavailable offline.' }),
+              {
+                status: 503,
+                statusText: 'Service Unavailable',
+                headers: { 'Content-Type': 'application/json; charset=utf-8' },
+              }
+            );
+          }
+          return new Response('Offline', {
+            status: 503,
+            statusText: 'Service Unavailable',
+            headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+          });
         });
-      });
     })
   );
 });

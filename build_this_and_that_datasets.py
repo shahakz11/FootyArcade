@@ -58,7 +58,7 @@ HONOURS_REGISTRY_PATH = os.path.join(ROOT_DIR, "data", "honours_registry.json")
 CYCLE_LENGTH = 360
 MIN_ANSWERS = 4
 MAX_ANSWERS = 9
-STAR_MV = 30_000_000      # At least 1 player must exceed this in every puzzle
+STAR_MV = 30_000_000  # At least 1 player must exceed this in every puzzle
 RANDOM_SEED = 42
 
 # Davidcariboo dataset path
@@ -69,18 +69,61 @@ DC_DIR = os.path.expanduser("~/.cache/kagglehub/datasets/davidcariboo/player-sco
 # ─────────────────────────────────────────────────────────────
 # Elite clubs we reference across all archetypes
 ELITE_CLUBS = [
-    "Real Madrid", "Barcelona", "Atlético Madrid", "Sevilla", "Valencia", "Villarreal", "Athletic Bilbao",
-    "Manchester United", "Manchester City", "Liverpool", "Chelsea", "Arsenal", "Tottenham Hotspur",
-    "Newcastle United", "Everton", "Aston Villa", "Leeds United", "Leicester City", "West Ham United",
-    "Bayern Munich", "Borussia Dortmund", "Bayer Leverkusen", "RB Leipzig", "Schalke 04",
-    "Eintracht Frankfurt", "VfB Stuttgart", "Werder Bremen", "Hamburger SV",
-    "Juventus", "Inter", "AC Milan", "AS Roma", "Napoli", "SS Lazio", "Atalanta", "Fiorentina", "Sampdoria",
-    "Paris Saint-Germain", "Olympique de Marseille", "Olympique Lyonnais", "Monaco", "Lille",
-    "Benfica", "Porto", "Sporting CP",
-    "Ajax", "PSV Eindhoven", "Feyenoord",
-    "Galatasaray", "Fenerbahçe", "Beşiktaş",
-    "Celtic", "Rangers",
-    "Zenit St. Petersburg", "CSKA Moscow",
+    "Real Madrid",
+    "Barcelona",
+    "Atlético Madrid",
+    "Sevilla",
+    "Valencia",
+    "Villarreal",
+    "Athletic Bilbao",
+    "Manchester United",
+    "Manchester City",
+    "Liverpool",
+    "Chelsea",
+    "Arsenal",
+    "Tottenham Hotspur",
+    "Newcastle United",
+    "Everton",
+    "Aston Villa",
+    "Leeds United",
+    "Leicester City",
+    "West Ham United",
+    "Bayern Munich",
+    "Borussia Dortmund",
+    "Bayer Leverkusen",
+    "RB Leipzig",
+    "Schalke 04",
+    "Eintracht Frankfurt",
+    "VfB Stuttgart",
+    "Werder Bremen",
+    "Hamburger SV",
+    "Juventus",
+    "Inter",
+    "AC Milan",
+    "AS Roma",
+    "Napoli",
+    "SS Lazio",
+    "Atalanta",
+    "Fiorentina",
+    "Sampdoria",
+    "Paris Saint-Germain",
+    "Olympique de Marseille",
+    "Olympique Lyonnais",
+    "Monaco",
+    "Lille",
+    "Benfica",
+    "Porto",
+    "Sporting CP",
+    "Ajax",
+    "PSV Eindhoven",
+    "Feyenoord",
+    "Galatasaray",
+    "Fenerbahçe",
+    "Beşiktaş",
+    "Celtic",
+    "Rangers",
+    "Zenit St. Petersburg",
+    "CSKA Moscow",
 ]
 
 # Statement A template -> Statement B template mapping and display labels
@@ -104,66 +147,64 @@ NATION_STATEMENTS_ES = {
 
 # Nationality display-name overrides for Spanish
 NAT_ES = {
-    "Argentina":    "Argentina",
-    "Brazil":       "Brasil",
-    "France":       "Francia",
-    "Germany":      "Alemania",
-    "Spain":        "España",
-    "Italy":        "Italia",
-    "England":      "Inglaterra",
-    "Netherlands":  "Países Bajos",
-    "Portugal":     "Portugal",
-    "Uruguay":      "Uruguay",
-    "Belgium":      "Bélgica",
-    "Croatia":      "Croacia",
-    "Colombia":     "Colombia",
-    "Chile":        "Chile",
-    "Mexico":       "México",
+    "Argentina": "Argentina",
+    "Brazil": "Brasil",
+    "France": "Francia",
+    "Germany": "Alemania",
+    "Spain": "España",
+    "Italy": "Italia",
+    "England": "Inglaterra",
+    "Netherlands": "Países Bajos",
+    "Portugal": "Portugal",
+    "Uruguay": "Uruguay",
+    "Belgium": "Bélgica",
+    "Croatia": "Croacia",
+    "Colombia": "Colombia",
+    "Chile": "Chile",
+    "Mexico": "México",
     "United States": "Estados Unidos",
-    "Denmark":      "Dinamarca",
-    "Sweden":       "Suecia",
-    "Norway":       "Noruega",
-    "Senegal":      "Senegal",
-    "Ghana":        "Ghana",
-    "Ivory Coast":  "Costa de Marfil",
-    "Morocco":      "Marruecos",
-    "Nigeria":      "Nigeria",
-    "Cameroon":     "Camerún",
-    "Japan":        "Japón",
-    "South Korea":  "Corea del Sur",
-    "Switzerland":  "Suiza",
-    "Greece":       "Grecia",
+    "Denmark": "Dinamarca",
+    "Sweden": "Suecia",
+    "Norway": "Noruega",
+    "Senegal": "Senegal",
+    "Ghana": "Ghana",
+    "Ivory Coast": "Costa de Marfil",
+    "Morocco": "Marruecos",
+    "Nigeria": "Nigeria",
+    "Cameroon": "Camerún",
+    "Japan": "Japón",
+    "South Korea": "Corea del Sur",
+    "Switzerland": "Suiza",
+    "Greece": "Grecia",
     "Czech Republic": "República Checa",
-    "Serbia":       "Serbia",
-    "Poland":       "Polonia",
-    "Romania":      "Rumanía",
-    "Turkey":       "Turquía",
-    "Russia":       "Rusia",
-    "Ukraine":      "Ucrania",
-    "Austria":      "Austria",
-    "Slovakia":     "Eslovaquia",
-    "Hungary":      "Hungría",
-    "Paraguay":     "Paraguay",
-    "Ecuador":      "Ecuador",
-    "Bolivia":      "Bolivia",
-    "Venezuela":    "Venezuela",
-    "Peru":         "Perú",
-    "Costa Rica":   "Costa Rica",
-    "Honduras":     "Honduras",
-    "Jamaica":      "Jamaica",
-    "Scotland":     "Escocia",
-    "Wales":        "Gales",
+    "Serbia": "Serbia",
+    "Poland": "Polonia",
+    "Romania": "Rumanía",
+    "Turkey": "Turquía",
+    "Russia": "Rusia",
+    "Ukraine": "Ucrania",
+    "Austria": "Austria",
+    "Slovakia": "Eslovaquia",
+    "Hungary": "Hungría",
+    "Paraguay": "Paraguay",
+    "Ecuador": "Ecuador",
+    "Bolivia": "Bolivia",
+    "Venezuela": "Venezuela",
+    "Peru": "Perú",
+    "Costa Rica": "Costa Rica",
+    "Honduras": "Honduras",
+    "Jamaica": "Jamaica",
+    "Scotland": "Escocia",
+    "Wales": "Gales",
     "Republic of Ireland": "República de Irlanda",
-    "Finland":      "Finlandia",
-    "Iceland":      "Islandia",
-    "Algeria":      "Argelia",
-    "Tunisia":      "Túnez",
-    "Egypt":        "Egipto",
-    "Cameroon":     "Camerún",
-    "Zimbabwe":     "Zimbabue",
-    "Togo":         "Togo",
+    "Finland": "Finlandia",
+    "Iceland": "Islandia",
+    "Algeria": "Argelia",
+    "Tunisia": "Túnez",
+    "Egypt": "Egipto",
+    "Zimbabwe": "Zimbabue",
+    "Togo": "Togo",
     "Bosnia & Herzegovina": "Bosnia y Herzegovina",
-    "Slovakia":     "Eslovaquia",
 }
 
 # League archetypes: comp_id -> display name + canonical club names in that league
@@ -174,9 +215,18 @@ LEAGUES = {
         "es": "Jugó en la Premier League",
         # Key clubs used in club ∩ league puzzles:
         "clubs": [
-            "Manchester United", "Manchester City", "Liverpool", "Chelsea", "Arsenal",
-            "Tottenham Hotspur", "Newcastle United", "Everton", "Aston Villa",
-            "Leicester City", "Leeds United", "West Ham United",
+            "Manchester United",
+            "Manchester City",
+            "Liverpool",
+            "Chelsea",
+            "Arsenal",
+            "Tottenham Hotspur",
+            "Newcastle United",
+            "Everton",
+            "Aston Villa",
+            "Leicester City",
+            "Leeds United",
+            "West Ham United",
         ],
     },
     "La Liga": {
@@ -184,8 +234,15 @@ LEAGUES = {
         "en": "Played in La Liga",
         "es": "Jugó en La Liga",
         "clubs": [
-            "Real Madrid", "Barcelona", "Atlético Madrid", "Sevilla", "Valencia",
-            "Villarreal", "Athletic Bilbao", "Real Betis", "Real Sociedad",
+            "Real Madrid",
+            "Barcelona",
+            "Atlético Madrid",
+            "Sevilla",
+            "Valencia",
+            "Villarreal",
+            "Athletic Bilbao",
+            "Real Betis",
+            "Real Sociedad",
         ],
     },
     "Bundesliga": {
@@ -193,8 +250,15 @@ LEAGUES = {
         "en": "Played in the Bundesliga",
         "es": "Jugó en la Bundesliga",
         "clubs": [
-            "Bayern Munich", "Borussia Dortmund", "Bayer Leverkusen", "RB Leipzig",
-            "Schalke 04", "Eintracht Frankfurt", "VfB Stuttgart", "Werder Bremen", "Hamburger SV",
+            "Bayern Munich",
+            "Borussia Dortmund",
+            "Bayer Leverkusen",
+            "RB Leipzig",
+            "Schalke 04",
+            "Eintracht Frankfurt",
+            "VfB Stuttgart",
+            "Werder Bremen",
+            "Hamburger SV",
         ],
     },
     "Serie A": {
@@ -202,8 +266,15 @@ LEAGUES = {
         "en": "Played in Serie A",
         "es": "Jugó en la Serie A",
         "clubs": [
-            "Juventus", "Inter", "AC Milan", "AS Roma", "Napoli",
-            "SS Lazio", "Atalanta", "Fiorentina", "Sampdoria",
+            "Juventus",
+            "Inter",
+            "AC Milan",
+            "AS Roma",
+            "Napoli",
+            "SS Lazio",
+            "Atalanta",
+            "Fiorentina",
+            "Sampdoria",
         ],
     },
     "Ligue 1": {
@@ -211,7 +282,11 @@ LEAGUES = {
         "en": "Played in Ligue 1",
         "es": "Jugó en la Ligue 1",
         "clubs": [
-            "Paris Saint-Germain", "Olympique de Marseille", "Olympique Lyonnais", "Monaco", "Lille",
+            "Paris Saint-Germain",
+            "Olympique de Marseille",
+            "Olympique Lyonnais",
+            "Monaco",
+            "Lille",
         ],
     },
     "MLS": {
@@ -220,15 +295,55 @@ LEAGUES = {
         "es": "Jugó en la Major League Soccer (MLS)",
         "roster_complete": True,
         "clubs": [
-            "Atlanta", "Atlanta United", "Austin", "Charlotte", "Chicago", "Chicago Fire",
-            "Chivas USA", "Cincinnati", "Colorado", "Colorado Rapids", "Columbus", "Columbus Crew",
-            "D.C. United", "DC United", "Dallas", "Dallas Burn", "Houston", "Inter Miami",
-            "Kansas City", "LA Galaxy", "LAFC", "Los Angeles", "MetroStars", "Miami",
-            "Miami Fusion", "Minnesota", "Montreal", "Montréal", "Montreal Impact",
-            "NY/NJ MetroStars", "Nashville", "New England", "New York", "New York City",
-            "New York Red Bulls", "Orlando", "Orlando City", "Philadelphia", "Portland",
-            "SJ Earthquakes", "Salt Lake", "San Diego", "San Jose Clash", "Seattle",
-            "Seattle Sounders", "St. Louis CITY", "Tampa Bay Mutiny", "Toronto", "Vancouver",
+            "Atlanta",
+            "Atlanta United",
+            "Austin",
+            "Charlotte",
+            "Chicago",
+            "Chicago Fire",
+            "Chivas USA",
+            "Cincinnati",
+            "Colorado",
+            "Colorado Rapids",
+            "Columbus",
+            "Columbus Crew",
+            "D.C. United",
+            "DC United",
+            "Dallas",
+            "Dallas Burn",
+            "Houston",
+            "Inter Miami",
+            "Kansas City",
+            "LA Galaxy",
+            "LAFC",
+            "Los Angeles",
+            "MetroStars",
+            "Miami",
+            "Miami Fusion",
+            "Minnesota",
+            "Montreal",
+            "Montréal",
+            "Montreal Impact",
+            "NY/NJ MetroStars",
+            "Nashville",
+            "New England",
+            "New York",
+            "New York City",
+            "New York Red Bulls",
+            "Orlando",
+            "Orlando City",
+            "Philadelphia",
+            "Portland",
+            "SJ Earthquakes",
+            "Salt Lake",
+            "San Diego",
+            "San Jose Clash",
+            "Seattle",
+            "Seattle Sounders",
+            "St. Louis CITY",
+            "Tampa Bay Mutiny",
+            "Toronto",
+            "Vancouver",
         ],
     },
     "Saudi Pro League": {
@@ -237,10 +352,31 @@ LEAGUES = {
         "es": "Jugó en la Liga Pro Saudí",
         "roster_complete": True,
         "clubs": [
-            "Abha", "Al-Adalah", "Al-Ahli", "Al-Batin", "Al-Ettifaq", "Al-Faisaly",
-            "Al-Fateh", "Al-Fayha", "Al-Hazem", "Al-Hilal", "Al-Ittihad", "Al-Khaleej",
-            "Al-Kholood", "Al-Najma", "Al-Nassr", "Al-Okhdood", "Al-Orobah", "Al-Qadsiah",
-            "Al-Raed", "Al-Riyadh", "Al-Shoulla", "Al-Taawoun", "Al-Tai", "Al-Wehda", "Damac",
+            "Abha",
+            "Al-Adalah",
+            "Al-Ahli",
+            "Al-Batin",
+            "Al-Ettifaq",
+            "Al-Faisaly",
+            "Al-Fateh",
+            "Al-Fayha",
+            "Al-Hazem",
+            "Al-Hilal",
+            "Al-Ittihad",
+            "Al-Khaleej",
+            "Al-Kholood",
+            "Al-Najma",
+            "Al-Nassr",
+            "Al-Okhdood",
+            "Al-Orobah",
+            "Al-Qadsiah",
+            "Al-Raed",
+            "Al-Riyadh",
+            "Al-Shoulla",
+            "Al-Taawoun",
+            "Al-Tai",
+            "Al-Wehda",
+            "Damac",
         ],
     },
 }
@@ -263,6 +399,7 @@ DISALLOWED_PLAYER_CLUBS = {
     ("Juan Cruz", "Inter"),
 }
 
+
 def load_honours_registry(registry_path=HONOURS_REGISTRY_PATH):
     """Load versioned CC0 Wikidata honours registry from data/honours_registry.json."""
     if not os.path.exists(registry_path):
@@ -273,21 +410,55 @@ def load_honours_registry(registry_path=HONOURS_REGISTRY_PATH):
         data = json.load(f)
     return data.get("honours", [])
 
+
 # Target top nations for Club ∩ Nation puzzles
 TOP_NATIONS = [
-    "Argentina", "Brazil", "France", "Germany", "Spain", "Italy", "England",
-    "Netherlands", "Portugal", "Uruguay", "Belgium", "Croatia", "Colombia",
-    "Chile", "Mexico", "United States", "Denmark", "Sweden", "Norway",
-    "Senegal", "Ghana", "Ivory Coast", "Morocco", "Nigeria", "Cameroon",
-    "Japan", "South Korea", "Switzerland", "Greece", "Czech Republic",
-    "Serbia", "Poland", "Turkey", "Russia", "Scotland", "Wales",
-    "Republic of Ireland", "Algeria", "Iceland",
+    "Argentina",
+    "Brazil",
+    "France",
+    "Germany",
+    "Spain",
+    "Italy",
+    "England",
+    "Netherlands",
+    "Portugal",
+    "Uruguay",
+    "Belgium",
+    "Croatia",
+    "Colombia",
+    "Chile",
+    "Mexico",
+    "United States",
+    "Denmark",
+    "Sweden",
+    "Norway",
+    "Senegal",
+    "Ghana",
+    "Ivory Coast",
+    "Morocco",
+    "Nigeria",
+    "Cameroon",
+    "Japan",
+    "South Korea",
+    "Switzerland",
+    "Greece",
+    "Czech Republic",
+    "Serbia",
+    "Poland",
+    "Turkey",
+    "Russia",
+    "Scotland",
+    "Wales",
+    "Republic of Ireland",
+    "Algeria",
+    "Iceland",
 ]
 
 
 # ─────────────────────────────────────────────────────────────
 # Helpers
 # ─────────────────────────────────────────────────────────────
+
 
 def normalize_name(s):
     return normalize_search_text(s)
@@ -304,9 +475,12 @@ def load_career_db():
     cache = os.path.join(ROOT_DIR, ".player_career_db.pkl")
     if os.path.exists(cache):
         import pickle
+
         with open(cache, "rb") as f:
             return pickle.load(f)
-    raise FileNotFoundError(".player_career_db.pkl not found. Run build_player_chain_datasets.py first.")
+    raise FileNotFoundError(
+        ".player_career_db.pkl not found. Run build_player_chain_datasets.py first."
+    )
 
 
 def load_player_whitelist():
@@ -338,7 +512,9 @@ def load_player_appearances_by_league():
     dc_path = _best_dc_path()
     app_file = os.path.join(dc_path, "appearances.csv")
     if not os.path.exists(app_file):
-        print("  INFO: appearances.csv not found — using .player_career_db.pkl club rosters for roster-complete leagues.")
+        print(
+            "  INFO: appearances.csv not found — using .player_career_db.pkl club rosters for roster-complete leagues."
+        )
         return {}
     print("  Loading appearances.csv for league membership...")
     result = defaultdict(set)
@@ -365,7 +541,7 @@ def load_dc_player_name_map():
             pid = (row.get("player_id") or "").strip()
             name = (row.get("name") or "").strip()
             if pid.isdigit() and name:
-                result[int(pid)] = re.sub(r'\s*\(\d+\)$', '', name).strip()
+                result[int(pid)] = re.sub(r"\s*\(\d+\)$", "", name).strip()
     return result
 
 
@@ -373,11 +549,17 @@ def load_dc_player_name_map():
 # Core intersection engine
 # ─────────────────────────────────────────────────────────────
 
-class ThisAndThatEngine:
 
+class ThisAndThatEngine:
     def __init__(self):
         print("Loading player career database...")
-        self.p_clubs, self.player_metadata, self.club_to_entities, self.entity_name, self.entity_clubs = load_career_db()
+        (
+            self.p_clubs,
+            self.player_metadata,
+            self.club_to_entities,
+            self.entity_name,
+            self.entity_clubs,
+        ) = load_career_db()
         print(f"  ✓ {len(self.club_to_entities)} clubs | {len(self.entity_name)} entities")
 
         print("Loading player whitelist (all_players.json)...")
@@ -395,9 +577,7 @@ class ThisAndThatEngine:
         print("Loading player aliases config...")
         alias_cfg = load_aliases_config()
         self.alias_map = get_player_alias_map(alias_cfg)
-        self.alias_map_norm = {
-            normalize_search_text(k): v for k, v in self.alias_map.items() if k
-        }
+        self.alias_map_norm = {normalize_search_text(k): v for k, v in self.alias_map.items() if k}
         print(f"  ✓ {len(self.alias_map)} player alias mappings loaded")
 
         print("Loading honours registry (data/honours_registry.json)...")
@@ -483,8 +663,11 @@ class ThisAndThatEngine:
         """Return {name: MV} for players who played for club AND have given nationality."""
         target_nat = normalize_nationality(nationality)
         members = self.get_club_members(club_name)
-        return {n: mv for n, mv in members.items()
-                if normalize_nationality(self.player_info[n].get("Nationality", "")) == target_nat}
+        return {
+            n: mv
+            for n, mv in members.items()
+            if normalize_nationality(self.player_info[n].get("Nationality", "")) == target_nat
+        }
 
     def get_league_roster_players(self, league_id):
         """Return set of canonical player names who played for any club in league_id via .player_career_db.pkl."""
@@ -552,12 +735,14 @@ class ThisAndThatEngine:
         details = []
         for name in player_names:
             p = self.player_info.get(name, {})
-            details.append({
-                "name": name,
-                "nationality": p.get("Nationality", ""),
-                "position": p.get("Position", ""),
-                "market_value": p.get("MarketValue", 0),
-            })
+            details.append(
+                {
+                    "name": name,
+                    "nationality": p.get("Nationality", ""),
+                    "position": p.get("Position", ""),
+                    "market_value": p.get("MarketValue", 0),
+                }
+            )
         return details
 
     # ─────────────────────────────────────────────────────────
@@ -574,17 +759,19 @@ class ThisAndThatEngine:
             inter = {n: pool1[n] for n in pool1 if n in pool2}
             valid, sorted_names = self._validate_pool(inter)
             if valid:
-                candidates.append({
-                    "category": "club_club",
-                    "statement_a": f"Played for {c1}",
-                    "statement_b": f"Played for {c2}",
-                    "statement_a_es": f"Jugó en el {c1}",
-                    "statement_b_es": f"Jugó en el {c2}",
-                    "total_answers": len(sorted_names),
-                    "answer_names": sorted_names,
-                    "pool": inter,
-                    "score": max(inter.values()),  # used for quality sorting
-                })
+                candidates.append(
+                    {
+                        "category": "club_club",
+                        "statement_a": f"Played for {c1}",
+                        "statement_b": f"Played for {c2}",
+                        "statement_a_es": f"Jugó en el {c1}",
+                        "statement_b_es": f"Jugó en el {c2}",
+                        "total_answers": len(sorted_names),
+                        "answer_names": sorted_names,
+                        "pool": inter,
+                        "score": max(inter.values()),  # used for quality sorting
+                    }
+                )
         print(f"    → {len(candidates)} valid Club ∩ Club candidates")
         return candidates
 
@@ -598,17 +785,19 @@ class ThisAndThatEngine:
                 valid, sorted_names = self._validate_pool(pool)
                 if valid:
                     nat_es = NAT_ES.get(nation, nation)
-                    candidates.append({
-                        "category": "club_nation",
-                        "statement_a": f"Played for {club}",
-                        "statement_b": f"Represented {nation} internationally",
-                        "statement_a_es": f"Jugó en el {club}",
-                        "statement_b_es": f"Representó a {nat_es} a nivel internacional",
-                        "total_answers": len(sorted_names),
-                        "answer_names": sorted_names,
-                        "pool": pool,
-                        "score": max(pool.values()),
-                    })
+                    candidates.append(
+                        {
+                            "category": "club_nation",
+                            "statement_a": f"Played for {club}",
+                            "statement_b": f"Represented {nation} internationally",
+                            "statement_a_es": f"Jugó en el {club}",
+                            "statement_b_es": f"Representó a {nat_es} a nivel internacional",
+                            "total_answers": len(sorted_names),
+                            "answer_names": sorted_names,
+                            "pool": pool,
+                            "score": max(pool.values()),
+                        }
+                    )
         print(f"    → {len(candidates)} valid Club ∩ Nation candidates")
         return candidates
 
@@ -625,17 +814,19 @@ class ThisAndThatEngine:
                 pool = self.get_league_members(club, league_id)
                 valid, sorted_names = self._validate_pool(pool)
                 if valid:
-                    candidates.append({
-                        "category": "club_league",
-                        "statement_a": f"Played for {club}",
-                        "statement_b": league_info["en"],
-                        "statement_a_es": f"Jugó en el {club}",
-                        "statement_b_es": league_info["es"],
-                        "total_answers": len(sorted_names),
-                        "answer_names": sorted_names,
-                        "pool": pool,
-                        "score": max(pool.values()),
-                    })
+                    candidates.append(
+                        {
+                            "category": "club_league",
+                            "statement_a": f"Played for {club}",
+                            "statement_b": league_info["en"],
+                            "statement_a_es": f"Jugó en el {club}",
+                            "statement_b_es": league_info["es"],
+                            "total_answers": len(sorted_names),
+                            "answer_names": sorted_names,
+                            "pool": pool,
+                            "score": max(pool.values()),
+                        }
+                    )
         print(f"    → {len(candidates)} valid Club ∩ League candidates")
         return candidates
 
@@ -648,17 +839,19 @@ class ThisAndThatEngine:
                 pool = self.get_trophy_club_members(trophy["id"], club)
                 valid, sorted_names = self._validate_pool(pool)
                 if valid:
-                    candidates.append({
-                        "category": "trophy_club",
-                        "statement_a": trophy["en"],
-                        "statement_b": f"Played for {club}",
-                        "statement_a_es": trophy["es"],
-                        "statement_b_es": f"Jugó en el {club}",
-                        "total_answers": len(sorted_names),
-                        "answer_names": sorted_names,
-                        "pool": pool,
-                        "score": max(pool.values()),
-                    })
+                    candidates.append(
+                        {
+                            "category": "trophy_club",
+                            "statement_a": trophy["en"],
+                            "statement_b": f"Played for {club}",
+                            "statement_a_es": trophy["es"],
+                            "statement_b_es": f"Jugó en el {club}",
+                            "total_answers": len(sorted_names),
+                            "answer_names": sorted_names,
+                            "pool": pool,
+                            "score": max(pool.values()),
+                        }
+                    )
         print(f"    → {len(candidates)} valid Trophy ∩ Club candidates")
         return candidates
 
@@ -710,7 +903,7 @@ class ThisAndThatEngine:
             by_type[k].sort(key=lambda x: x["score"], reverse=True)
 
         QUOTA = {
-            "club_club":   85,
+            "club_club": 85,
             "club_nation": 65,
             "trophy_club": 23,
             "club_league": 7,
@@ -789,6 +982,7 @@ class ThisAndThatEngine:
 # CSV output
 # ─────────────────────────────────────────────────────────────
 
+
 def write_csv(puzzles, output_path):
     """Write puzzles to daily_this_and_that_games.csv."""
     fieldnames = [
@@ -812,23 +1006,26 @@ def write_csv(puzzles, output_path):
                 if "player_info" in dir(p):
                     pass
                 details.append({"name": name})
-            writer.writerow({
-                "game_day":       p["game_day"],
-                "category":       p["category"],
-                "statement_a":    p["statement_a"],
-                "statement_b":    p["statement_b"],
-                "statement_a_es": p["statement_a_es"],
-                "statement_b_es": p["statement_b_es"],
-                "total_answers":  p["total_answers"],
-                "answer_names":   json.dumps(p["answer_names"], ensure_ascii=False),
-                "answer_details": json.dumps(details, ensure_ascii=False),
-            })
+            writer.writerow(
+                {
+                    "game_day": p["game_day"],
+                    "category": p["category"],
+                    "statement_a": p["statement_a"],
+                    "statement_b": p["statement_b"],
+                    "statement_a_es": p["statement_a_es"],
+                    "statement_b_es": p["statement_b_es"],
+                    "total_answers": p["total_answers"],
+                    "answer_names": json.dumps(p["answer_names"], ensure_ascii=False),
+                    "answer_details": json.dumps(details, ensure_ascii=False),
+                }
+            )
     print(f"\n✅ Written {len(puzzles)} puzzles → {output_path}")
 
 
 # ─────────────────────────────────────────────────────────────
 # Quick Verification
 # ─────────────────────────────────────────────────────────────
+
 
 def verify_output(output_path):
     """Run post-generation sanity checks."""
@@ -858,11 +1055,14 @@ def verify_output(output_path):
 
     # Category distribution
     from collections import Counter
+
     cat_counts = Counter(r["category"] for r in rows)
     print(f"  Category distribution: {dict(cat_counts)}")
-    print(f"  Answer pool sizes: min={min(int(r['total_answers']) for r in rows)}, "
-          f"max={max(int(r['total_answers']) for r in rows)}, "
-          f"avg={sum(int(r['total_answers']) for r in rows)/len(rows):.1f}")
+    print(
+        f"  Answer pool sizes: min={min(int(r['total_answers']) for r in rows)}, "
+        f"max={max(int(r['total_answers']) for r in rows)}, "
+        f"avg={sum(int(r['total_answers']) for r in rows) / len(rows):.1f}"
+    )
 
     if errors:
         print(f"\n  ❌ {len(errors)} errors found:")
@@ -877,6 +1077,7 @@ def verify_output(output_path):
 # ─────────────────────────────────────────────────────────────
 # Entry point
 # ─────────────────────────────────────────────────────────────
+
 
 def _read_existing_tat_prefix(csv_path, preserve_max_day=180):
     if not os.path.exists(csv_path) or preserve_max_day <= 0:
@@ -958,11 +1159,27 @@ def refresh_existing_metadata(csv_path=OUTPUT_CSV):
 
 def main():
     import argparse
+
     parser = argparse.ArgumentParser(description="Playmaker — This & That Dataset Generator")
-    parser.add_argument("--refresh-metadata", action="store_true", help="Refresh answer_details metadata in daily_this_and_that_games.csv from canonicalized all_players.json")
-    parser.add_argument("--append-expand", action="store_true", help="Append Days preserve_days+1..target_days while preserving Days 1..preserve_days verbatim")
-    parser.add_argument("--target-days", type=int, default=CYCLE_LENGTH, help="Target total days (default: 360)")
-    parser.add_argument("--preserve-days", type=int, default=180, help="Preserve existing Days 1..N verbatim (default: 180)")
+    parser.add_argument(
+        "--refresh-metadata",
+        action="store_true",
+        help="Refresh answer_details metadata in daily_this_and_that_games.csv from canonicalized all_players.json",
+    )
+    parser.add_argument(
+        "--append-expand",
+        action="store_true",
+        help="Append Days preserve_days+1..target_days while preserving Days 1..preserve_days verbatim",
+    )
+    parser.add_argument(
+        "--target-days", type=int, default=CYCLE_LENGTH, help="Target total days (default: 360)"
+    )
+    parser.add_argument(
+        "--preserve-days",
+        type=int,
+        default=180,
+        help="Preserve existing Days 1..N verbatim (default: 180)",
+    )
     args = parser.parse_args()
 
     if args.refresh_metadata:
@@ -1006,7 +1223,9 @@ def main():
         for cand in fresh:
             if len(selected_new) >= needed:
                 break
-            clubs_in = [ec for ec in ELITE_CLUBS if ec in cand["statement_a"] or ec in cand["statement_b"]]
+            clubs_in = [
+                ec for ec in ELITE_CLUBS if ec in cand["statement_a"] or ec in cand["statement_b"]
+            ]
             if any(club_usage[c] >= max_club_uses for c in clubs_in):
                 continue
             selected_new.append(cand)
@@ -1014,7 +1233,10 @@ def main():
                 club_usage[c] += 1
 
         if len(selected_new) < needed:
-            chosen_keys = {tuple(sorted([p["statement_a"].strip(), p["statement_b"].strip()])) for p in selected_new}
+            chosen_keys = {
+                tuple(sorted([p["statement_a"].strip(), p["statement_b"].strip()]))
+                for p in selected_new
+            }
             for cand in fresh:
                 if len(selected_new) >= needed:
                     break
@@ -1026,10 +1248,15 @@ def main():
 
         rng.shuffle(selected_new)
         fieldnames = existing_cols or [
-            "game_day", "category",
-            "statement_a", "statement_b",
-            "statement_a_es", "statement_b_es",
-            "total_answers", "answer_names", "answer_details",
+            "game_day",
+            "category",
+            "statement_a",
+            "statement_b",
+            "statement_a_es",
+            "statement_b_es",
+            "total_answers",
+            "answer_names",
+            "answer_details",
         ]
         new_rows = []
         for idx_p, p in enumerate(selected_new):
@@ -1037,33 +1264,39 @@ def main():
             details = []
             for name in p["answer_names"]:
                 pi = engine.player_info.get(name, {})
-                details.append({
-                    "name": name,
-                    "nationality": pi.get("Nationality", ""),
-                    "position": pi.get("Position", ""),
-                    "market_value": pi.get("MarketValue", 0),
-                    "detail_a": p["statement_a"],
-                    "detail_b": p["statement_b"],
-                    "detail_a_es": p["statement_a_es"],
-                    "detail_b_es": p["statement_b_es"],
-                })
-            new_rows.append({
-                "game_day":       gday,
-                "category":       p["category"],
-                "statement_a":    p["statement_a"],
-                "statement_b":    p["statement_b"],
-                "statement_a_es": p["statement_a_es"],
-                "statement_b_es": p["statement_b_es"],
-                "total_answers":  p["total_answers"],
-                "answer_names":   json.dumps(p["answer_names"], ensure_ascii=False),
-                "answer_details": json.dumps(details, ensure_ascii=False),
-            })
+                details.append(
+                    {
+                        "name": name,
+                        "nationality": pi.get("Nationality", ""),
+                        "position": pi.get("Position", ""),
+                        "market_value": pi.get("MarketValue", 0),
+                        "detail_a": p["statement_a"],
+                        "detail_b": p["statement_b"],
+                        "detail_a_es": p["statement_a_es"],
+                        "detail_b_es": p["statement_b_es"],
+                    }
+                )
+            new_rows.append(
+                {
+                    "game_day": gday,
+                    "category": p["category"],
+                    "statement_a": p["statement_a"],
+                    "statement_b": p["statement_b"],
+                    "statement_a_es": p["statement_a_es"],
+                    "statement_b_es": p["statement_b_es"],
+                    "total_answers": p["total_answers"],
+                    "answer_names": json.dumps(p["answer_names"], ensure_ascii=False),
+                    "answer_details": json.dumps(details, ensure_ascii=False),
+                }
+            )
 
         with open(OUTPUT_CSV, "w", newline="", encoding="utf-8") as f:
             f.write(raw_prefix)
             writer = csv.DictWriter(f, fieldnames=fieldnames)
             writer.writerows(new_rows)
-        print(f"\n✅ Appended {len(new_rows)} puzzles (total {existing_max_day + len(new_rows)} days, preserved 1..{existing_max_day}) → {OUTPUT_CSV}")
+        print(
+            f"\n✅ Appended {len(new_rows)} puzzles (total {existing_max_day + len(new_rows)} days, preserved 1..{existing_max_day}) → {OUTPUT_CSV}"
+        )
         return
 
     puzzles = engine.select_180_puzzles(all_candidates)
@@ -1073,40 +1306,51 @@ def main():
         details = []
         for name in p["answer_names"]:
             pi = engine.player_info.get(name, {})
-            details.append({
-                "name": name,
-                "nationality": pi.get("Nationality", ""),
-                "position": pi.get("Position", ""),
-                "market_value": pi.get("MarketValue", 0),
-                "detail_a": p["statement_a"],
-                "detail_b": p["statement_b"],
-                "detail_a_es": p["statement_a_es"],
-                "detail_b_es": p["statement_b_es"],
-            })
+            details.append(
+                {
+                    "name": name,
+                    "nationality": pi.get("Nationality", ""),
+                    "position": pi.get("Position", ""),
+                    "market_value": pi.get("MarketValue", 0),
+                    "detail_a": p["statement_a"],
+                    "detail_b": p["statement_b"],
+                    "detail_a_es": p["statement_a_es"],
+                    "detail_b_es": p["statement_b_es"],
+                }
+            )
         p["answer_details_data"] = details
 
     # Write CSV (override write_csv to use enriched details)
     fieldnames = [
-        "game_day", "category",
-        "statement_a", "statement_b",
-        "statement_a_es", "statement_b_es",
-        "total_answers", "answer_names", "answer_details",
+        "game_day",
+        "category",
+        "statement_a",
+        "statement_b",
+        "statement_a_es",
+        "statement_b_es",
+        "total_answers",
+        "answer_names",
+        "answer_details",
     ]
     with open(OUTPUT_CSV, "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()
         for p in puzzles:
-            writer.writerow({
-                "game_day":       p["game_day"],
-                "category":       p["category"],
-                "statement_a":    p["statement_a"],
-                "statement_b":    p["statement_b"],
-                "statement_a_es": p["statement_a_es"],
-                "statement_b_es": p["statement_b_es"],
-                "total_answers":  p["total_answers"],
-                "answer_names":   json.dumps(p["answer_names"], ensure_ascii=False),
-                "answer_details": json.dumps(p.get("answer_details_data", []), ensure_ascii=False),
-            })
+            writer.writerow(
+                {
+                    "game_day": p["game_day"],
+                    "category": p["category"],
+                    "statement_a": p["statement_a"],
+                    "statement_b": p["statement_b"],
+                    "statement_a_es": p["statement_a_es"],
+                    "statement_b_es": p["statement_b_es"],
+                    "total_answers": p["total_answers"],
+                    "answer_names": json.dumps(p["answer_names"], ensure_ascii=False),
+                    "answer_details": json.dumps(
+                        p.get("answer_details_data", []), ensure_ascii=False
+                    ),
+                }
+            )
     print(f"\n✅ Written {len(puzzles)} puzzles → {OUTPUT_CSV}")
 
     verify_output(OUTPUT_CSV)

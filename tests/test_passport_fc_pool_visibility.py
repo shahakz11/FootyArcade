@@ -1,12 +1,10 @@
 import os
-import re
 import unittest
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 class TestPassportFcPoolVisibility(unittest.TestCase):
-
     def test_passport_fc_template_pool_visibility_gating(self):
         """Verify templates/passport_fc_template.html conceals pool counts during active gameplay."""
         template_path = os.path.join(REPO_ROOT, "templates", "passport_fc_template.html")
@@ -15,11 +13,17 @@ class TestPassportFcPoolVisibility(unittest.TestCase):
 
         # Verify poolText is gated behind gameOver
         self.assertIn("if (gameOver) {", content)
-        self.assertIn("poolText = poolCount === 1 ? 'Only 1 Qualifying Unicorn!' : `${poolCount} Qualifying Players`;", content)
+        self.assertIn(
+            "poolText = poolCount === 1 ? 'Only 1 Qualifying Unicorn!' : `${poolCount} Qualifying Players`;",
+            content,
+        )
         self.assertIn("poolText = isUnicorn ? 'The Unicorn Stamp' : `Stamp #${idx + 1}`;", content)
 
         # Verify answerDetail poolBadge is gated behind gameOver
-        self.assertIn("const poolBadge = gameOver ? `<span class=\"text-[11px] font-mono text-accent/80\">${poolCount} total qualifying</span>` : '';", content)
+        self.assertIn(
+            "const poolBadge = gameOver ? `<span class=\"text-[11px] font-mono text-accent/80\">${poolCount} total qualifying</span>` : '';",
+            content,
+        )
 
         # Verify end-game summary breakdown retains player count and accordion
         self.assertIn("populateSummaryBreakdown", content)

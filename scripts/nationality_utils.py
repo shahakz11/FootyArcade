@@ -32,10 +32,23 @@ def _normalize_key(text):
         return ""
     s = re.sub(r"[\u200b-\u200f\u202a-\u202e\ufeff]", "", text)
     replacements = {
-        "ð": "d", "Ð": "D", "þ": "th", "Þ": "Th",
-        "ø": "o", "Ø": "O", "ł": "l", "Ł": "L",
-        "đ": "d", "Đ": "D", "æ": "ae", "Æ": "Ae",
-        "œ": "oe", "Œ": "Oe", "ß": "ss", "ı": "i", "İ": "I",
+        "ð": "d",
+        "Ð": "D",
+        "þ": "th",
+        "Þ": "Th",
+        "ø": "o",
+        "Ø": "O",
+        "ł": "l",
+        "Ł": "L",
+        "đ": "d",
+        "Đ": "D",
+        "æ": "ae",
+        "Æ": "Ae",
+        "œ": "oe",
+        "Œ": "Oe",
+        "ß": "ss",
+        "ı": "i",
+        "İ": "I",
     }
     for k, v in replacements.items():
         s = s.replace(k, v)

@@ -19,7 +19,6 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 class TestThisAndThatFrontend(unittest.TestCase):
-
     def setUp(self):
         self.template_path = os.path.join(PROJECT_ROOT, "templates", "this_and_that_template.html")
         self.footy_ui_path = os.path.join(PROJECT_ROOT, "games", "footy-ui.js")
@@ -32,10 +31,14 @@ class TestThisAndThatFrontend(unittest.TestCase):
 
     def test_footy_lives_and_wrong_guesses_aliases(self):
         """Verify footy-ui.js defines loseLife alias on FootyLives and getGuesses on FootyWrongGuesses."""
-        self.assertIn("this.loseLife = this.lose;", self.footy_ui_js,
-                      "FootyLives must alias loseLife to lose")
-        self.assertIn("this.getGuesses = this.getAll;", self.footy_ui_js,
-                      "FootyWrongGuesses must alias getGuesses to getAll")
+        self.assertIn(
+            "this.loseLife = this.lose;", self.footy_ui_js, "FootyLives must alias loseLife to lose"
+        )
+        self.assertIn(
+            "this.getGuesses = this.getAll;",
+            self.footy_ui_js,
+            "FootyWrongGuesses must alias getGuesses to getAll",
+        )
 
     def test_var_and_registry_registered(self):
         """Verify this_and_that is in isVarSupportedGame and GAMES_REGISTRY."""
@@ -54,27 +57,32 @@ class TestThisAndThatFrontend(unittest.TestCase):
     def test_reveal_player_buttons_and_manual_reveal(self):
         """Verify reveal button with visibility icon and revealPlayerCardManual exist in template."""
         self.assertIn('id="reveal-btn-${i}"', self.template_html)
-        self.assertIn('window.revealPlayerCardManual', self.template_html)
-        self.assertIn('manuallyRevealed', self.template_html)
-        self.assertIn('FootyUI.confirm', self.template_html)
+        self.assertIn("window.revealPlayerCardManual", self.template_html)
+        self.assertIn("manuallyRevealed", self.template_html)
+        self.assertIn("FootyUI.confirm", self.template_html)
 
     def test_local_storage_persistence(self):
         """Verify in-progress state uses FootyStorage saveInProgress and getInProgress instead of sessionStorage."""
-        self.assertIn('storage.saveInProgress', self.template_html)
-        self.assertIn('storage.getInProgress', self.template_html)
-        self.assertNotIn('sessionStorage.setItem', self.template_html)
+        self.assertIn("storage.saveInProgress", self.template_html)
+        self.assertIn("storage.getInProgress", self.template_html)
+        self.assertNotIn("sessionStorage.setItem", self.template_html)
 
     def test_previous_day_navigation_disabled_on_day_1(self):
         """Verify navigation logic disables prev button when puzzleNum <= 1."""
-        self.assertIn('puzzleNum <= 1', self.template_html)
-        self.assertIn('prevBtn.disabled = true;', self.template_html)
-        self.assertIn("prevBtn.classList.add('opacity-30', 'pointer-events-none')", self.template_html)
+        self.assertIn("puzzleNum <= 1", self.template_html)
+        self.assertIn("prevBtn.disabled = true;", self.template_html)
+        self.assertIn(
+            "prevBtn.classList.add('opacity-30', 'pointer-events-none')", self.template_html
+        )
 
     def test_partial_win_and_streak_recording(self):
         """Verify partial win (50%+ without surrender) and streak recording via storage.recordResult."""
         self.assertIn("score >= Math.ceil(totalAnswers / 2)", self.template_html)
         self.assertIn("!isFullWin && !isSurrender", self.template_html)
-        self.assertIn("storage.recordResult(puzzleNum, isFullWin, score, totalAnswers, isBackInTime, outcome)", self.template_html)
+        self.assertIn(
+            "storage.recordResult(puzzleNum, isFullWin, score, totalAnswers, isBackInTime, outcome)",
+            self.template_html,
+        )
 
     def test_var_answer_addition_and_in_progress_restore(self):
         """Verify VAR acceptance appends rather than replaces, and in-progress restore is non-destructive."""
@@ -82,11 +90,11 @@ class TestThisAndThatFrontend(unittest.TestCase):
         self.assertIn("targetIndex = validAnswerNames.length;", self.template_html)
         self.assertIn("validAnswerNames.push(playerName);", self.template_html)
         self.assertIn("createAnswerCard(targetIndex)", self.template_html)
-        
+
         # 2. revealCardHint has silent flag to prevent mid-restore localStorage wipe
         self.assertIn("window.revealCardHint = function(index, silent = false)", self.template_html)
         self.assertIn("window.revealCardHint(idx, true);", self.template_html)
-        
+
         # 3. Dynamic VAR expansion is restored on refresh
         self.assertIn("state.validAnswerNames.length > validAnswerNames.length", self.template_html)
 
@@ -97,29 +105,37 @@ class TestThisAndThatFrontend(unittest.TestCase):
 
     def test_modal_card_class_and_partial_styling(self):
         """Verify inner card of #result-modal has .fa-modal-card and supports .is-partial."""
-        self.assertIn('fa-modal-card', self.template_html)
-        self.assertIn('class="fa-modal-card bg-surface border border-accent/20 rounded-3xl', self.template_html)
+        self.assertIn("fa-modal-card", self.template_html)
+        self.assertIn(
+            'class="fa-modal-card bg-surface border border-accent/20 rounded-3xl',
+            self.template_html,
+        )
 
     def test_restore_in_progress_state_score_and_wrong_guesses(self):
         """Verify restoreInProgressState restores score cleanly without duplicate increments and restores wrong guesses."""
-        self.assertIn('wrongGuessesCtrl.restore(state.wrongGuesses)', self.template_html)
-        self.assertIn('(typeof state.score === \'number\') ? state.score : guessedPlayers.size', self.template_html)
+        self.assertIn("wrongGuessesCtrl.restore(state.wrongGuesses)", self.template_html)
+        self.assertIn(
+            "(typeof state.score === 'number') ? state.score : guessedPlayers.size",
+            self.template_html,
+        )
 
     def test_reopen_modal_preserves_outcome(self):
         """Verify reopen modal button calculates isPartial and outcome properly."""
-        self.assertIn('const isFullWin = score >= totalAnswers;', self.template_html)
-        self.assertIn('showResultModal(isFullWin, outcome, isPartial, false);', self.template_html)
+        self.assertIn("const isFullWin = score >= totalAnswers;", self.template_html)
+        self.assertIn("showResultModal(isFullWin, outcome, isPartial, false);", self.template_html)
 
     def test_submit_guess_catalog_validation_dedupe_and_aliases(self):
         """Verify submitGuess validates catalog membership, deduplicates wrong guesses, matches aliases, and clears dropdown selection."""
-        self.assertIn('dropdown.getSelected()', self.template_html)
-        self.assertIn('dropdown.getTopMatch(val)', self.template_html)
-        self.assertIn('dropdown.clearSelection()', self.template_html)
+        self.assertIn("dropdown.getSelected()", self.template_html)
+        self.assertIn("dropdown.getTopMatch(val)", self.template_html)
+        self.assertIn("dropdown.clearSelection()", self.template_html)
         self.assertIn("errEl.classList.remove('hidden')", self.template_html)
-        self.assertIn('wrongGuessesCtrl.has(playerName)', self.template_html)
-        self.assertIn('FootyUI.isPlayerMatch(matchedPlayer, ansPlayer || ansName)', self.template_html)
-        self.assertIn('wrongGuessesCtrl.add(playerName)', self.template_html)
-        self.assertIn('handleVarApproved(playerName, res)', self.template_html)
+        self.assertIn("wrongGuessesCtrl.has(playerName)", self.template_html)
+        self.assertIn(
+            "FootyUI.isPlayerMatch(matchedPlayer, ansPlayer || ansName)", self.template_html
+        )
+        self.assertIn("wrongGuessesCtrl.add(playerName)", self.template_html)
+        self.assertIn("handleVarApproved(playerName, res)", self.template_html)
 
     def test_compiled_en_and_es_pages_have_guess_validation_and_localized_error(self):
         """Verify compiled EN and ES This & That pages include guess validation and localized error message."""
@@ -131,13 +147,29 @@ class TestThisAndThatFrontend(unittest.TestCase):
             es_html = f.read()
 
         for label, html in [("EN", en_html), ("ES", es_html)]:
-            self.assertIn('dropdown.getSelected()', html, f"{label} compiled page missing dropdown.getSelected()")
-            self.assertIn('wrongGuessesCtrl.has(playerName)', html, f"{label} compiled page missing wrongGuessesCtrl.has")
-            self.assertIn('FootyUI.isPlayerMatch(matchedPlayer, ansPlayer || ansName)', html, f"{label} compiled page missing alias matching")
-            self.assertIn('dropdown.clearSelection()', html, f"{label} compiled page missing dropdown.clearSelection()")
+            self.assertIn(
+                "dropdown.getSelected()",
+                html,
+                f"{label} compiled page missing dropdown.getSelected()",
+            )
+            self.assertIn(
+                "wrongGuessesCtrl.has(playerName)",
+                html,
+                f"{label} compiled page missing wrongGuessesCtrl.has",
+            )
+            self.assertIn(
+                "FootyUI.isPlayerMatch(matchedPlayer, ansPlayer || ansName)",
+                html,
+                f"{label} compiled page missing alias matching",
+            )
+            self.assertIn(
+                "dropdown.clearSelection()",
+                html,
+                f"{label} compiled page missing dropdown.clearSelection()",
+            )
 
-        self.assertIn('Please pick a footballer from the dropdown list.', en_html)
-        self.assertIn('Por favor selecciona un futbolista de la lista desplegable.', es_html)
+        self.assertIn("Please pick a footballer from the dropdown list.", en_html)
+        self.assertIn("Por favor selecciona un futbolista de la lista desplegable.", es_html)
 
 
 if __name__ == "__main__":

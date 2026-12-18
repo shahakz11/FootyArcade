@@ -42,260 +42,419 @@ from scripts.nationality_utils import normalize_nationality
 
 # Patterns to strip youth, reserves, corporate prefixes/suffixes from club names
 PREFIX_PATTERN = re.compile(
-    r'^(1\.\s*FC|1\.\s*FSV|1\.\s*|FC|CF|AC|AS|SS|SV|SC|SD|CD|UD|RC|RCD|FK|SK|BK|IF|IFK|OGC|US|USM|GC|AFC|SAD|CA|CE|CS|CP|VfB|VfL|TSG|BSC|FSV|SSV|SpVgg|Club)\s+',
-    re.I
+    r"^(1\.\s*FC|1\.\s*FSV|1\.\s*|FC|CF|AC|AS|SS|SV|SC|SD|CD|UD|RC|RCD|FK|SK|BK|IF|IFK|OGC|US|USM|GC|AFC|SAD|CA|CE|CS|CP|VfB|VfL|TSG|BSC|FSV|SSV|SpVgg|Club)\s+",
+    re.I,
 )
 SUFFIX_PATTERN = re.compile(
-    r'\s+(Football Club|Association Football Club|Club de Fútbol|Club de Futbol|Fútbol Club|Futbol Club|Soccer Club|Sports Club|Sport Club|Athletic Club|Club|FC|CF|SC|CSC|S\.A\.D\.|R\.C\.D\.|C\.D\.|F\.C\.|C\.F\.|AF|FK|SK|BK|SV|EV|e\.V\.|eV|AC|SD|UD|RC|SAD|Res|Reserves|Youth|Yth|Academy|Junioren|Castilla|II|B|U-?\d+|Sub-?\d+|Sub\s*\d+|Under-?\d+|Under\s*\d+)\b',
-    re.I
+    r"\s+(Football Club|Association Football Club|Club de Fútbol|Club de Futbol|Fútbol Club|Futbol Club|Soccer Club|Sports Club|Sport Club|Athletic Club|Club|FC|CF|SC|CSC|S\.A\.D\.|R\.C\.D\.|C\.D\.|F\.C\.|C\.F\.|AF|FK|SK|BK|SV|EV|e\.V\.|eV|AC|SD|UD|RC|SAD|Res|Reserves|Youth|Yth|Academy|Junioren|Castilla|II|B|U-?\d+|Sub-?\d+|Sub\s*\d+|Under-?\d+|Under\s*\d+)\b",
+    re.I,
 )
 YOUTH_PATTERNS = re.compile(
-    r'(?i)U\d+|Sub-\d+|Sub\s+\d+|Youth|Yth|Academy|Junioren|Jugend|Under-|Sub\s+1|Sub\s+2|Castilla|II\b|B\b|\bCJ\b'
+    r"(?i)U\d+|Sub-\d+|Sub\s+\d+|Youth|Yth|Academy|Junioren|Jugend|Under-|Sub\s+1|Sub\s+2|Castilla|II\b|B\b|\bCJ\b"
 )
 
 ALIASES = {
     # Germany
-    'Leipzig': 'RB Leipzig', 'RB Leipzig': 'RB Leipzig', 'RB Leipzig.': 'RB Leipzig', 'S. Leipzig': 'RB Leipzig', 'RasenBallsport Leipzig': 'RB Leipzig', 'Rasenballsport Leipzig': 'RB Leipzig',
-    'Bor. Dortmund': 'Borussia Dortmund', 'B. Dortmund': 'Borussia Dortmund', 'Dortmund': 'Borussia Dortmund',
-    'FC Bayern': 'Bayern Munich', 'Bayern München': 'Bayern Munich', 'FC Bayern München': 'Bayern Munich', 'Bayern Munich': 'Bayern Munich',
-    'Bayer 04 Leverkusen': 'Bayer Leverkusen', 'B. Leverkusen': 'Bayer Leverkusen', 'Leverkusen': 'Bayer Leverkusen', 'Bayer Leverkusen': 'Bayer Leverkusen',
-    'M\'gladbach': 'Borussia Mönchengladbach', 'B. M\'gladbach': 'Borussia Mönchengladbach', 'Bor. M\'gladbach': 'Borussia Mönchengladbach', 'Borussia M\'gladbach': 'Borussia Mönchengladbach', 'Borussia Mönchengladbach': 'Borussia Mönchengladbach',
-    '1.FC Kaiserslautern': 'Kaiserslautern', '1. FC Kaiserslautern': 'Kaiserslautern', 'K\'lautern': 'Kaiserslautern',
-    '1.FC Nürnberg': 'Nuremberg', '1. FC Nürnberg': 'Nuremberg', '1.FC Nuremberg': 'Nuremberg', 'Nürnberg': 'Nuremberg', 'Nuremberg': 'Nuremberg',
-    '1.FC Köln': 'Köln', '1. FC Köln': 'Köln', 'FC Köln': 'Köln', 'Koln': 'Köln',
-    '1.FC Magdeburg': 'Magdeburg', '1. FC Magdeburg': 'Magdeburg',
-    '1.FC Union Berlin': 'Union Berlin', '1. FC Union Berlin': 'Union Berlin', 'Union Berlin': 'Union Berlin',
-    '1.FSV Mainz 05': 'Mainz 05', '1. FSV Mainz 05': 'Mainz 05', 'FSV Mainz 05': 'Mainz 05', 'Mainz 05': 'Mainz 05', 'Mainz': 'Mainz 05',
-    'VfB Stuttgart': 'Stuttgart', 'Stuttgart': 'Stuttgart',
-    'VfL Wolfsburg': 'Wolfsburg', 'Wolfsburg': 'Wolfsburg',
-    'VfL Bochum': 'Bochum', 'Bochum': 'Bochum',
-    'TSG 1899 Hoffenheim': 'Hoffenheim', 'TSG Hoffenheim': 'Hoffenheim', 'Hoffenheim': 'Hoffenheim',
-    'Hertha BSC': 'Hertha Berlin', 'Hertha Berlin': 'Hertha Berlin',
-    'Schalke 04': 'Schalke', 'FC Schalke 04': 'Schalke', 'Schalke': 'Schalke',
-
+    "Leipzig": "RB Leipzig",
+    "RB Leipzig": "RB Leipzig",
+    "RB Leipzig.": "RB Leipzig",
+    "S. Leipzig": "RB Leipzig",
+    "RasenBallsport Leipzig": "RB Leipzig",
+    "Rasenballsport Leipzig": "RB Leipzig",
+    "Bor. Dortmund": "Borussia Dortmund",
+    "B. Dortmund": "Borussia Dortmund",
+    "Dortmund": "Borussia Dortmund",
+    "FC Bayern": "Bayern Munich",
+    "Bayern München": "Bayern Munich",
+    "FC Bayern München": "Bayern Munich",
+    "Bayern Munich": "Bayern Munich",
+    "Bayer 04 Leverkusen": "Bayer Leverkusen",
+    "B. Leverkusen": "Bayer Leverkusen",
+    "Leverkusen": "Bayer Leverkusen",
+    "Bayer Leverkusen": "Bayer Leverkusen",
+    "M'gladbach": "Borussia Mönchengladbach",
+    "B. M'gladbach": "Borussia Mönchengladbach",
+    "Bor. M'gladbach": "Borussia Mönchengladbach",
+    "Borussia M'gladbach": "Borussia Mönchengladbach",
+    "Borussia Mönchengladbach": "Borussia Mönchengladbach",
+    "1.FC Kaiserslautern": "Kaiserslautern",
+    "1. FC Kaiserslautern": "Kaiserslautern",
+    "K'lautern": "Kaiserslautern",
+    "1.FC Nürnberg": "Nuremberg",
+    "1. FC Nürnberg": "Nuremberg",
+    "1.FC Nuremberg": "Nuremberg",
+    "Nürnberg": "Nuremberg",
+    "Nuremberg": "Nuremberg",
+    "1.FC Köln": "Köln",
+    "1. FC Köln": "Köln",
+    "FC Köln": "Köln",
+    "Koln": "Köln",
+    "1.FC Magdeburg": "Magdeburg",
+    "1. FC Magdeburg": "Magdeburg",
+    "1.FC Union Berlin": "Union Berlin",
+    "1. FC Union Berlin": "Union Berlin",
+    "Union Berlin": "Union Berlin",
+    "1.FSV Mainz 05": "Mainz 05",
+    "1. FSV Mainz 05": "Mainz 05",
+    "FSV Mainz 05": "Mainz 05",
+    "Mainz 05": "Mainz 05",
+    "Mainz": "Mainz 05",
+    "VfB Stuttgart": "Stuttgart",
+    "Stuttgart": "Stuttgart",
+    "VfL Wolfsburg": "Wolfsburg",
+    "Wolfsburg": "Wolfsburg",
+    "VfL Bochum": "Bochum",
+    "Bochum": "Bochum",
+    "TSG 1899 Hoffenheim": "Hoffenheim",
+    "TSG Hoffenheim": "Hoffenheim",
+    "Hoffenheim": "Hoffenheim",
+    "Hertha BSC": "Hertha Berlin",
+    "Hertha Berlin": "Hertha Berlin",
+    "Schalke 04": "Schalke",
+    "FC Schalke 04": "Schalke",
+    "Schalke": "Schalke",
     # England
-    'Man City': 'Manchester City', 'Manchester City': 'Manchester City',
-    'Man United': 'Manchester United', 'Man Utd': 'Manchester United', 'Manchester United': 'Manchester United',
-    'Spurs': 'Tottenham Hotspur', 'Tottenham': 'Tottenham Hotspur', 'Tottenham Hotspur': 'Tottenham Hotspur',
-    'Arsenal': 'Arsenal', 'Chelsea': 'Chelsea', 'Liverpool': 'Liverpool', 'Everton': 'Everton',
-    'Newcastle': 'Newcastle United', 'Newcastle United': 'Newcastle United',
-    'West Ham': 'West Ham United', 'West Ham United': 'West Ham United',
-    'Wolves': 'Wolverhampton Wanderers', 'Wolverhampton Wanderers': 'Wolverhampton Wanderers', 'Wolverhampton': 'Wolverhampton Wanderers',
-    'Leicester': 'Leicester City', 'Leicester City': 'Leicester City',
-    'Leeds': 'Leeds United', 'Leeds United': 'Leeds United',
-    'Brighton': 'Brighton & Hove Albion', 'Brighton & Hove Albion': 'Brighton & Hove Albion', 'Brighton and Hove Albion': 'Brighton & Hove Albion',
-
+    "Man City": "Manchester City",
+    "Manchester City": "Manchester City",
+    "Man United": "Manchester United",
+    "Man Utd": "Manchester United",
+    "Manchester United": "Manchester United",
+    "Spurs": "Tottenham Hotspur",
+    "Tottenham": "Tottenham Hotspur",
+    "Tottenham Hotspur": "Tottenham Hotspur",
+    "Arsenal": "Arsenal",
+    "Chelsea": "Chelsea",
+    "Liverpool": "Liverpool",
+    "Everton": "Everton",
+    "Newcastle": "Newcastle United",
+    "Newcastle United": "Newcastle United",
+    "West Ham": "West Ham United",
+    "West Ham United": "West Ham United",
+    "Wolves": "Wolverhampton Wanderers",
+    "Wolverhampton Wanderers": "Wolverhampton Wanderers",
+    "Wolverhampton": "Wolverhampton Wanderers",
+    "Leicester": "Leicester City",
+    "Leicester City": "Leicester City",
+    "Leeds": "Leeds United",
+    "Leeds United": "Leeds United",
+    "Brighton": "Brighton & Hove Albion",
+    "Brighton & Hove Albion": "Brighton & Hove Albion",
+    "Brighton and Hove Albion": "Brighton & Hove Albion",
     # Spain
-    'Real Madrid': 'Real Madrid', 'FC Barcelona': 'Barcelona', 'Barca': 'Barcelona', 'Barcelona': 'Barcelona',
-    'Atlético Madrid': 'Atletico Madrid', 'Atlético': 'Atletico Madrid', 'Atletico': 'Atletico Madrid', 'Atletico Madrid': 'Atletico Madrid',
-    'Athletic Bilbao': 'Athletic Bilbao', 'Athletic Club': 'Athletic Bilbao',
-    'Sevilla FC': 'Sevilla', 'Sevilla': 'Sevilla',
-    'Real Betis': 'Real Betis', 'Betis': 'Real Betis',
-    'Real Sociedad': 'Real Sociedad',
-    'Villarreal CF': 'Villarreal', 'Villarreal': 'Villarreal',
-    'Valencia CF': 'Valencia', 'Valencia': 'Valencia',
-    'UD Almería': 'Almería', 'Almería': 'Almería', 'Almeria': 'Almería',
-    'CD Alcoyano': 'Alcoyano', 'Alcoyano': 'Alcoyano',
-    'RCD Espanyol': 'Espanyol', 'Espanyol': 'Espanyol',
-    'RCD Mallorca': 'Mallorca', 'Mallorca': 'Mallorca',
-    'Celta de Vigo': 'Celta Vigo', 'Celta Vigo': 'Celta Vigo',
-    'Osasuna': 'Osasuna', 'CA Osasuna': 'Osasuna',
-
+    "Real Madrid": "Real Madrid",
+    "FC Barcelona": "Barcelona",
+    "Barca": "Barcelona",
+    "Barcelona": "Barcelona",
+    "Atlético Madrid": "Atletico Madrid",
+    "Atlético": "Atletico Madrid",
+    "Atletico": "Atletico Madrid",
+    "Atletico Madrid": "Atletico Madrid",
+    "Athletic Bilbao": "Athletic Bilbao",
+    "Athletic Club": "Athletic Bilbao",
+    "Sevilla FC": "Sevilla",
+    "Sevilla": "Sevilla",
+    "Real Betis": "Real Betis",
+    "Betis": "Real Betis",
+    "Real Sociedad": "Real Sociedad",
+    "Villarreal CF": "Villarreal",
+    "Villarreal": "Villarreal",
+    "Valencia CF": "Valencia",
+    "Valencia": "Valencia",
+    "UD Almería": "Almería",
+    "Almería": "Almería",
+    "Almeria": "Almería",
+    "CD Alcoyano": "Alcoyano",
+    "Alcoyano": "Alcoyano",
+    "RCD Espanyol": "Espanyol",
+    "Espanyol": "Espanyol",
+    "RCD Mallorca": "Mallorca",
+    "Mallorca": "Mallorca",
+    "Celta de Vigo": "Celta Vigo",
+    "Celta Vigo": "Celta Vigo",
+    "Osasuna": "Osasuna",
+    "CA Osasuna": "Osasuna",
     # Italy
-    'Inter Milan': 'Inter', 'FC Internazionale Milano': 'Inter', 'Internazionale': 'Inter', 'Inter': 'Inter',
-    'AC Milan': 'AC Milan', 'Milan': 'AC Milan',
-    'Juventus': 'Juventus', 'SSC Napoli': 'Napoli', 'Napoli': 'Napoli',
-    'AS Roma': 'Roma', 'Roma': 'Roma',
-    'SS Lazio': 'Lazio', 'Lazio': 'Lazio',
-    'ACF Fiorentina': 'Fiorentina', 'Fiorentina': 'Fiorentina',
-    'Atalanta BC': 'Atalanta', 'Atalanta': 'Atalanta',
-    'Torino FC': 'Torino', 'Torino': 'Torino',
-    'Brescia Calcio': 'Brescia', 'Brescia': 'Brescia',
-    'Bologna FC 1909': 'Bologna', 'Bologna': 'Bologna',
-    'Udinese Calcio': 'Udinese', 'Udinese': 'Udinese',
-    'Parma Calcio 1913': 'Parma', 'Parma FC': 'Parma', 'Parma': 'Parma',
-    'LR Vicenza': 'Vicenza', 'Vicenza': 'Vicenza',
-    'UC Sampdoria': 'Sampdoria', 'Sampdoria': 'Sampdoria',
-    'Genoa CFC': 'Genoa', 'Genoa': 'Genoa',
-    'Hellas Verona': 'Verona', 'Verona': 'Verona',
-
+    "Inter Milan": "Inter",
+    "FC Internazionale Milano": "Inter",
+    "Internazionale": "Inter",
+    "Inter": "Inter",
+    "AC Milan": "AC Milan",
+    "Milan": "AC Milan",
+    "Juventus": "Juventus",
+    "SSC Napoli": "Napoli",
+    "Napoli": "Napoli",
+    "AS Roma": "Roma",
+    "Roma": "Roma",
+    "SS Lazio": "Lazio",
+    "Lazio": "Lazio",
+    "ACF Fiorentina": "Fiorentina",
+    "Fiorentina": "Fiorentina",
+    "Atalanta BC": "Atalanta",
+    "Atalanta": "Atalanta",
+    "Torino FC": "Torino",
+    "Torino": "Torino",
+    "Brescia Calcio": "Brescia",
+    "Brescia": "Brescia",
+    "Bologna FC 1909": "Bologna",
+    "Bologna": "Bologna",
+    "Udinese Calcio": "Udinese",
+    "Udinese": "Udinese",
+    "Parma Calcio 1913": "Parma",
+    "Parma FC": "Parma",
+    "Parma": "Parma",
+    "LR Vicenza": "Vicenza",
+    "Vicenza": "Vicenza",
+    "UC Sampdoria": "Sampdoria",
+    "Sampdoria": "Sampdoria",
+    "Genoa CFC": "Genoa",
+    "Genoa": "Genoa",
+    "Hellas Verona": "Verona",
+    "Verona": "Verona",
     # France
-    'Paris SG': 'Paris Saint-Germain', 'PSG': 'Paris Saint-Germain', 'Paris Saint-Germain': 'Paris Saint-Germain',
-    'Olympique Marseille': 'Marseille', 'Olympique de Marseille': 'Marseille', 'OM': 'Marseille', 'Marseille': 'Marseille',
-    'Olympique Lyon': 'Lyon', 'Olympique Lyonnais': 'Lyon', 'OL': 'Lyon', 'Lyon': 'Lyon',
-    'AS Monaco': 'Monaco', 'Monaco': 'Monaco',
-    'AS Saint-Étienne': 'Saint-Étienne', 'Saint-Étienne': 'Saint-Étienne', 'Saint-Etienne': 'Saint-Étienne',
-    'LOSC Lille': 'Lille', 'Lille OSC': 'Lille', 'Lille': 'Lille',
-    'OGC Nice': 'Nice', 'Nice': 'Nice',
-    'FC Nantes': 'Nantes', 'Nantes': 'Nantes',
-    'Stade Rennais': 'Rennes', 'Rennes': 'Rennes',
-
+    "Paris SG": "Paris Saint-Germain",
+    "PSG": "Paris Saint-Germain",
+    "Paris Saint-Germain": "Paris Saint-Germain",
+    "Olympique Marseille": "Marseille",
+    "Olympique de Marseille": "Marseille",
+    "OM": "Marseille",
+    "Marseille": "Marseille",
+    "Olympique Lyon": "Lyon",
+    "Olympique Lyonnais": "Lyon",
+    "OL": "Lyon",
+    "Lyon": "Lyon",
+    "AS Monaco": "Monaco",
+    "Monaco": "Monaco",
+    "AS Saint-Étienne": "Saint-Étienne",
+    "Saint-Étienne": "Saint-Étienne",
+    "Saint-Etienne": "Saint-Étienne",
+    "LOSC Lille": "Lille",
+    "Lille OSC": "Lille",
+    "Lille": "Lille",
+    "OGC Nice": "Nice",
+    "Nice": "Nice",
+    "FC Nantes": "Nantes",
+    "Nantes": "Nantes",
+    "Stade Rennais": "Rennes",
+    "Rennes": "Rennes",
     # Portugal / Netherlands / Turkey / Others
-    'Sporting CP': 'Sporting CP', 'Sporting Lisbon': 'Sporting CP', 'Sporting': 'Sporting CP',
-    'SL Benfica': 'Benfica', 'Benfica': 'Benfica',
-    'FC Porto': 'Porto', 'Porto': 'Porto',
-    'AFC Ajax': 'Ajax', 'Ajax': 'Ajax', 'Ajax Amsterdam': 'Ajax', 'AFC Ajax Amsterdam': 'Ajax',
-    'PSV Eindhoven': 'PSV Eindhoven', 'PSV': 'PSV Eindhoven',
-    'Feyenoord Rotterdam': 'Feyenoord', 'Feyenoord': 'Feyenoord',
-    'Galatasaray SK': 'Galatasaray', 'Galatasaray': 'Galatasaray',
-    'Fenerbahçe SK': 'Fenerbahce', 'Fenerbahce SK': 'Fenerbahce', 'Fenerbahce': 'Fenerbahce',
-    'Beşiktaş JK': 'Besiktas', 'Besiktas JK': 'Besiktas', 'Besiktas': 'Besiktas',
-    'Celtic FC': 'Celtic', 'Celtic': 'Celtic',
-    'Rangers FC': 'Rangers', 'Rangers': 'Rangers',
-    'Shakhtar Donetsk': 'Shakhtar Donetsk', 'Shakhtar D.': 'Shakhtar Donetsk', 'Shakhtar D': 'Shakhtar Donetsk',
-    'Dynamo Kyiv': 'Dynamo Kyiv', 'Dynamo Kiev': 'Dynamo Kyiv',
-    'RSC Anderlecht': 'Anderlecht', 'Anderlecht': 'Anderlecht',
-    'Club Brugge KV': 'Club Brugge', 'Club Brugge': 'Club Brugge',
-    'KRC Genk': 'Genk', 'Genk': 'Genk',
-    'Red Bull Salzburg': 'Red Bull Salzburg', 'RB Salzburg': 'Red Bull Salzburg', 'Salzburg': 'Red Bull Salzburg',
-
+    "Sporting CP": "Sporting CP",
+    "Sporting Lisbon": "Sporting CP",
+    "Sporting": "Sporting CP",
+    "SL Benfica": "Benfica",
+    "Benfica": "Benfica",
+    "FC Porto": "Porto",
+    "Porto": "Porto",
+    "AFC Ajax": "Ajax",
+    "Ajax": "Ajax",
+    "Ajax Amsterdam": "Ajax",
+    "AFC Ajax Amsterdam": "Ajax",
+    "PSV Eindhoven": "PSV Eindhoven",
+    "PSV": "PSV Eindhoven",
+    "Feyenoord Rotterdam": "Feyenoord",
+    "Feyenoord": "Feyenoord",
+    "Galatasaray SK": "Galatasaray",
+    "Galatasaray": "Galatasaray",
+    "Fenerbahçe SK": "Fenerbahce",
+    "Fenerbahce SK": "Fenerbahce",
+    "Fenerbahce": "Fenerbahce",
+    "Beşiktaş JK": "Besiktas",
+    "Besiktas JK": "Besiktas",
+    "Besiktas": "Besiktas",
+    "Celtic FC": "Celtic",
+    "Celtic": "Celtic",
+    "Rangers FC": "Rangers",
+    "Rangers": "Rangers",
+    "Shakhtar Donetsk": "Shakhtar Donetsk",
+    "Shakhtar D.": "Shakhtar Donetsk",
+    "Shakhtar D": "Shakhtar Donetsk",
+    "Dynamo Kyiv": "Dynamo Kyiv",
+    "Dynamo Kiev": "Dynamo Kyiv",
+    "RSC Anderlecht": "Anderlecht",
+    "Anderlecht": "Anderlecht",
+    "Club Brugge KV": "Club Brugge",
+    "Club Brugge": "Club Brugge",
+    "KRC Genk": "Genk",
+    "Genk": "Genk",
+    "Red Bull Salzburg": "Red Bull Salzburg",
+    "RB Salzburg": "Red Bull Salzburg",
+    "Salzburg": "Red Bull Salzburg",
     # Saudi / Rest of World
-    'Al-Nassr': 'Al-Nassr', 'Al Nassr': 'Al-Nassr', 'Al-Nassr FC': 'Al-Nassr',
-    'Al-Hilal': 'Al-Hilal', 'Al Hilal': 'Al-Hilal',
-    'Al-Ittihad': 'Al-Ittihad', 'Al Ittihad': 'Al-Ittihad',
-    'Al-Ahli': 'Al-Ahli', 'Al Ahli': 'Al-Ahli',
-    'Inter Miami CF': 'Inter Miami', 'Inter Miami': 'Inter Miami',
-    'Los Angeles Galaxy': 'LA Galaxy', 'LA Galaxy': 'LA Galaxy',
-    'New York City FC': 'New York City', 'New York City': 'New York City',
+    "Al-Nassr": "Al-Nassr",
+    "Al Nassr": "Al-Nassr",
+    "Al-Nassr FC": "Al-Nassr",
+    "Al-Hilal": "Al-Hilal",
+    "Al Hilal": "Al-Hilal",
+    "Al-Ittihad": "Al-Ittihad",
+    "Al Ittihad": "Al-Ittihad",
+    "Al-Ahli": "Al-Ahli",
+    "Al Ahli": "Al-Ahli",
+    "Inter Miami CF": "Inter Miami",
+    "Inter Miami": "Inter Miami",
+    "Los Angeles Galaxy": "LA Galaxy",
+    "LA Galaxy": "LA Galaxy",
+    "New York City FC": "New York City",
+    "New York City": "New York City",
 }
 
 NON_CLUBS = {
-    'retired', 'without club', 'career break', 'unknown', 'unknown club',
-    'ban', 'death', 'suspended', 'disqualified', 'draft', 'end of career',
-    'special olympics', 'none'
+    "retired",
+    "without club",
+    "career break",
+    "unknown",
+    "unknown club",
+    "ban",
+    "death",
+    "suspended",
+    "disqualified",
+    "draft",
+    "end of career",
+    "special olympics",
+    "none",
 }
 
 DISAMBIGUATED_CLUBS = {
     # Liverpool (Uruguay)
-    'Liverpool FC Montevideo': 'Liverpool Montevideo',
-    'Liverpool Montevideo': 'Liverpool Montevideo',
-    'Liverpool (Montevideo)': 'Liverpool Montevideo',
-    'Liverpool M.': 'Liverpool Montevideo',
-    'Liverpool FC (URU)': 'Liverpool Montevideo',
-    'Liverpool FC (Montevideo)': 'Liverpool Montevideo',
-    'Liverpool Fútbol Club': 'Liverpool Montevideo',
-    'Liverpool Futbol Club': 'Liverpool Montevideo',
-
+    "Liverpool FC Montevideo": "Liverpool Montevideo",
+    "Liverpool Montevideo": "Liverpool Montevideo",
+    "Liverpool (Montevideo)": "Liverpool Montevideo",
+    "Liverpool M.": "Liverpool Montevideo",
+    "Liverpool FC (URU)": "Liverpool Montevideo",
+    "Liverpool FC (Montevideo)": "Liverpool Montevideo",
+    "Liverpool Fútbol Club": "Liverpool Montevideo",
+    "Liverpool Futbol Club": "Liverpool Montevideo",
     # Barcelona (Ecuador)
-    'Barcelona SC': 'Barcelona Guayaquil',
-    'Barcelona SC Guayaquil': 'Barcelona Guayaquil',
-    'Barcelona Sporting Club': 'Barcelona Guayaquil',
-    'Barcelona Guayaquil': 'Barcelona Guayaquil',
-    'Barcelona de Guayaquil': 'Barcelona Guayaquil',
-
+    "Barcelona SC": "Barcelona Guayaquil",
+    "Barcelona SC Guayaquil": "Barcelona Guayaquil",
+    "Barcelona Sporting Club": "Barcelona Guayaquil",
+    "Barcelona Guayaquil": "Barcelona Guayaquil",
+    "Barcelona de Guayaquil": "Barcelona Guayaquil",
     # Everton (Chile / Other)
-    'Everton de Viña del Mar': 'Everton de Viña',
-    'Everton (Chile)': 'Everton de Viña',
-    'Everton Viña del Mar': 'Everton de Viña',
-    'Everton Moldes': 'Everton Moldes',
-    'CD Everton': 'Everton de Viña',
-
+    "Everton de Viña del Mar": "Everton de Viña",
+    "Everton (Chile)": "Everton de Viña",
+    "Everton Viña del Mar": "Everton de Viña",
+    "Everton Moldes": "Everton Moldes",
+    "CD Everton": "Everton de Viña",
     # Arsenal (Argentina)
-    'Arsenal de Sarandí': 'Arsenal de Sarandí',
-    'Arsenal Sarandí': 'Arsenal de Sarandí',
-    'Arsenal Sarandi': 'Arsenal de Sarandí',
-    'Arsenal FC (Sarandí)': 'Arsenal de Sarandí',
-    'Arsenal Fútbol Club': 'Arsenal de Sarandí',
-    'Arsenal Futbol Club': 'Arsenal de Sarandí',
-
+    "Arsenal de Sarandí": "Arsenal de Sarandí",
+    "Arsenal Sarandí": "Arsenal de Sarandí",
+    "Arsenal Sarandi": "Arsenal de Sarandí",
+    "Arsenal FC (Sarandí)": "Arsenal de Sarandí",
+    "Arsenal Fútbol Club": "Arsenal de Sarandí",
+    "Arsenal Futbol Club": "Arsenal de Sarandí",
     # Newcastle Jets (Australia)
-    'Newcastle United Jets': 'Newcastle Jets',
-    'Newcastle Jets': 'Newcastle Jets',
-    'Newcastle Jets FC': 'Newcastle Jets',
-
+    "Newcastle United Jets": "Newcastle Jets",
+    "Newcastle Jets": "Newcastle Jets",
+    "Newcastle Jets FC": "Newcastle Jets",
     # Athletic Club (Brazil - MG)
-    'Athletic Club (MG)': 'Athletic-MG',
-    'Athletic Club MG': 'Athletic-MG',
-    'Athletic-MG': 'Athletic-MG',
-
+    "Athletic Club (MG)": "Athletic-MG",
+    "Athletic Club MG": "Athletic-MG",
+    "Athletic-MG": "Athletic-MG",
     # Sporting clubs
-    'Sporting Cristal': 'Sporting Cristal',
-    'Sporting Gijón': 'Sporting Gijón',
-    'Real Sporting de Gijón': 'Sporting Gijón',
-    'Sporting de Gijón': 'Sporting Gijón',
-    'Sporting Kansas City': 'Sporting Kansas City',
-
+    "Sporting Cristal": "Sporting Cristal",
+    "Sporting Gijón": "Sporting Gijón",
+    "Real Sporting de Gijón": "Sporting Gijón",
+    "Sporting de Gijón": "Sporting Gijón",
+    "Sporting Kansas City": "Sporting Kansas City",
     # Juventus homonyms
-    'Juventus-SP': 'Juventus-SP',
-    'Juventus de São Paulo': 'Juventus-SP',
-    'Juve Pergamino': 'Juve Pergamino',
-    'Juve Stabia': 'Juve Stabia',
-    'Juve Stabia Y': 'Juve Stabia',
-
+    "Juventus-SP": "Juventus-SP",
+    "Juventus de São Paulo": "Juventus-SP",
+    "Juve Pergamino": "Juve Pergamino",
+    "Juve Stabia": "Juve Stabia",
+    "Juve Stabia Y": "Juve Stabia",
     # Valencia homonyms
-    'Gran Valencia': 'Gran Valencia',
-    'FCM Valencia': 'FCM Valencia',
-    'IDA Valencia': 'IDA Valencia',
-
+    "Gran Valencia": "Gran Valencia",
+    "FCM Valencia": "FCM Valencia",
+    "IDA Valencia": "IDA Valencia",
     # Real Madriz (Nicaragua)
-    'Real Madriz': 'Real Madriz',
-    'Real Madriz FC': 'Real Madriz',
-
+    "Real Madriz": "Real Madriz",
+    "Real Madriz FC": "Real Madriz",
     # Inter homonyms
-    'Inter de Limeira': 'Inter de Limeira',
-    'Inter de Santa Maria': 'Inter de Santa Maria',
-    'Internacional': 'Internacional',
-    'SC Internacional': 'Internacional',
-    'Internacional de Porto Alegre': 'Internacional',
-    'Inter Miami': 'Inter Miami',
-    'Inter Miami CF': 'Inter Miami',
-
+    "Inter de Limeira": "Inter de Limeira",
+    "Inter de Santa Maria": "Inter de Santa Maria",
+    "Internacional": "Internacional",
+    "SC Internacional": "Internacional",
+    "Internacional de Porto Alegre": "Internacional",
+    "Inter Miami": "Inter Miami",
+    "Inter Miami CF": "Inter Miami",
     # Nacional homonyms
-    'Atlético Nacional': 'Atlético Nacional',
-    'Nacional da Madeira': 'CD Nacional',
-    'CD Nacional': 'CD Nacional',
-    'Club Nacional de Football': 'Nacional',
-
+    "Atlético Nacional": "Atlético Nacional",
+    "Nacional da Madeira": "CD Nacional",
+    "CD Nacional": "CD Nacional",
+    "Club Nacional de Football": "Nacional",
     # Torque (Uruguay)
-    'Montevideo City Torque': 'Montevideo City Torque',
-    'Club Atlético Torque': 'Montevideo City Torque',
+    "Montevideo City Torque": "Montevideo City Torque",
+    "Club Atlético Torque": "Montevideo City Torque",
 }
+
 
 def clean_club_name(val):
     if not isinstance(val, str):
-        return ''
-    val = val.strip().strip('.').strip('"').strip("'")
+        return ""
+    val = val.strip().strip(".").strip('"').strip("'")
     if not val or val.lower() in NON_CLUBS or YOUTH_PATTERNS.search(val):
-        return ''
+        return ""
 
     # Check explicit disambiguation map FIRST before any prefix/suffix stripping
     if val in DISAMBIGUATED_CLUBS:
         return DISAMBIGUATED_CLUBS[val]
-    
+
     val_lower = val.lower()
-    if 'montevideo' in val_lower or 'liverpool futbol club' in val_lower or 'liverpool fútbol club' in val_lower or 'liverpool fc (uru)' in val_lower:
-        return 'Liverpool Montevideo'
-    if 'guayaquil' in val_lower or 'barcelona sc' in val_lower or 'barcelona sporting club' in val_lower:
-        return 'Barcelona Guayaquil'
-    if 'sarandi' in val_lower or 'sarandí' in val_lower or 'arsenal futbol club' in val_lower or 'arsenal fútbol club' in val_lower:
-        return 'Arsenal de Sarandí'
-    if 'viña del mar' in val_lower or 'vina del mar' in val_lower or 'cd everton' in val_lower:
-        return 'Everton de Viña'
-    if 'newcastle jets' in val_lower or 'newcastle united jets' in val_lower:
-        return 'Newcastle Jets'
-    if 'athletic club (mg)' in val_lower or 'athletic club mg' in val_lower:
-        return 'Athletic-MG'
-    if 'sporting cristal' in val_lower:
-        return 'Sporting Cristal'
-    if 'sporting gijon' in val_lower or 'sporting gijón' in val_lower or 'sporting de gijon' in val_lower or 'sporting de gijón' in val_lower:
-        return 'Sporting Gijón'
-    if 'sporting kansas' in val_lower:
-        return 'Sporting Kansas City'
-    if 'juventus-sp' in val_lower or 'juve pergamino' in val_lower or 'juve stabia' in val_lower:
-        return 'Juventus-SP' if 'juventus-sp' in val_lower else ('Juve Pergamino' if 'pergamino' in val_lower else 'Juve Stabia')
+    if (
+        "montevideo" in val_lower
+        or "liverpool futbol club" in val_lower
+        or "liverpool fútbol club" in val_lower
+        or "liverpool fc (uru)" in val_lower
+    ):
+        return "Liverpool Montevideo"
+    if (
+        "guayaquil" in val_lower
+        or "barcelona sc" in val_lower
+        or "barcelona sporting club" in val_lower
+    ):
+        return "Barcelona Guayaquil"
+    if (
+        "sarandi" in val_lower
+        or "sarandí" in val_lower
+        or "arsenal futbol club" in val_lower
+        or "arsenal fútbol club" in val_lower
+    ):
+        return "Arsenal de Sarandí"
+    if "viña del mar" in val_lower or "vina del mar" in val_lower or "cd everton" in val_lower:
+        return "Everton de Viña"
+    if "newcastle jets" in val_lower or "newcastle united jets" in val_lower:
+        return "Newcastle Jets"
+    if "athletic club (mg)" in val_lower or "athletic club mg" in val_lower:
+        return "Athletic-MG"
+    if "sporting cristal" in val_lower:
+        return "Sporting Cristal"
+    if (
+        "sporting gijon" in val_lower
+        or "sporting gijón" in val_lower
+        or "sporting de gijon" in val_lower
+        or "sporting de gijón" in val_lower
+    ):
+        return "Sporting Gijón"
+    if "sporting kansas" in val_lower:
+        return "Sporting Kansas City"
+    if "juventus-sp" in val_lower or "juve pergamino" in val_lower or "juve stabia" in val_lower:
+        return (
+            "Juventus-SP"
+            if "juventus-sp" in val_lower
+            else ("Juve Pergamino" if "pergamino" in val_lower else "Juve Stabia")
+        )
 
     if val in ALIASES:
         return ALIASES[val]
 
     cleaned = val
-    cleaned = PREFIX_PATTERN.sub('', cleaned)
-    cleaned = SUFFIX_PATTERN.sub('', cleaned)
-    cleaned = PREFIX_PATTERN.sub('', cleaned)
-    cleaned = SUFFIX_PATTERN.sub('', cleaned)
-    cleaned = cleaned.strip().strip('.')
+    cleaned = PREFIX_PATTERN.sub("", cleaned)
+    cleaned = SUFFIX_PATTERN.sub("", cleaned)
+    cleaned = PREFIX_PATTERN.sub("", cleaned)
+    cleaned = SUFFIX_PATTERN.sub("", cleaned)
+    cleaned = cleaned.strip().strip(".")
 
     if not cleaned or cleaned.lower() in NON_CLUBS:
-        return ''
+        return ""
 
     if cleaned in DISAMBIGUATED_CLUBS:
         return DISAMBIGUATED_CLUBS[cleaned]
@@ -303,207 +462,341 @@ def clean_club_name(val):
     if cleaned in ALIASES:
         return ALIASES[cleaned]
 
-    if cleaned.startswith('Al ') and not cleaned.startswith('Al-'):
-        cleaned = 'Al-' + cleaned[3:]
+    if cleaned.startswith("Al ") and not cleaned.startswith("Al-"):
+        cleaned = "Al-" + cleaned[3:]
 
     return cleaned if cleaned else val
 
 
 MANUAL_LEGENDS = {
-    'Roberto Baggio': {
-        'nationality': 'Italy',
-        'position': 'Attack',
-        'clubs': {'Vicenza', 'Fiorentina', 'Juventus', 'AC Milan', 'Bologna', 'Inter', 'Brescia'}
+    "Roberto Baggio": {
+        "nationality": "Italy",
+        "position": "Attack",
+        "clubs": {"Vicenza", "Fiorentina", "Juventus", "AC Milan", "Bologna", "Inter", "Brescia"},
     },
-    'Andrea Pirlo': {
-        'nationality': 'Italy',
-        'position': 'Midfield',
-        'clubs': {'Brescia', 'Inter', 'Reggina', 'AC Milan', 'Juventus', 'New York City'}
+    "Andrea Pirlo": {
+        "nationality": "Italy",
+        "position": "Midfield",
+        "clubs": {"Brescia", "Inter", "Reggina", "AC Milan", "Juventus", "New York City"},
     },
-    'Zlatan Ibrahimović': {
-        'nationality': 'Sweden',
-        'position': 'Attack',
-        'clubs': {'Malmö FF', 'Ajax', 'Juventus', 'Inter', 'Barcelona', 'AC Milan', 'Paris Saint-Germain', 'Manchester United', 'LA Galaxy'}
+    "Zlatan Ibrahimović": {
+        "nationality": "Sweden",
+        "position": "Attack",
+        "clubs": {
+            "Malmö FF",
+            "Ajax",
+            "Juventus",
+            "Inter",
+            "Barcelona",
+            "AC Milan",
+            "Paris Saint-Germain",
+            "Manchester United",
+            "LA Galaxy",
+        },
     },
-    'Cristiano Ronaldo': {
-        'nationality': 'Portugal',
-        'position': 'Attack',
-        'clubs': {'Sporting CP', 'Manchester United', 'Real Madrid', 'Juventus', 'Al-Nassr'}
+    "Cristiano Ronaldo": {
+        "nationality": "Portugal",
+        "position": "Attack",
+        "clubs": {"Sporting CP", "Manchester United", "Real Madrid", "Juventus", "Al-Nassr"},
     },
-    'Lionel Messi': {
-        'nationality': 'Argentina',
-        'position': 'Attack',
-        'clubs': {'Barcelona', 'Paris Saint-Germain', 'Inter Miami'}
+    "Lionel Messi": {
+        "nationality": "Argentina",
+        "position": "Attack",
+        "clubs": {"Barcelona", "Paris Saint-Germain", "Inter Miami"},
     },
-    'Álvaro Morata': {
-        'nationality': 'Spain',
-        'position': 'Attack',
-        'clubs': {'Real Madrid', 'Juventus', 'Chelsea', 'Atletico Madrid', 'AC Milan'}
+    "Álvaro Morata": {
+        "nationality": "Spain",
+        "position": "Attack",
+        "clubs": {"Real Madrid", "Juventus", "Chelsea", "Atletico Madrid", "AC Milan"},
     },
-    'Alexis Sánchez': {
-        'nationality': 'Chile',
-        'position': 'Attack',
-        'clubs': {'Cobreloa', 'Udinese', 'Colo-Colo', 'River Plate', 'Barcelona', 'Arsenal', 'Manchester United', 'Inter', 'Marseille'}
+    "Alexis Sánchez": {
+        "nationality": "Chile",
+        "position": "Attack",
+        "clubs": {
+            "Cobreloa",
+            "Udinese",
+            "Colo-Colo",
+            "River Plate",
+            "Barcelona",
+            "Arsenal",
+            "Manchester United",
+            "Inter",
+            "Marseille",
+        },
     },
-    'Cesc Fàbregas': {
-        'nationality': 'Spain',
-        'position': 'Midfield',
-        'clubs': {'Arsenal', 'Barcelona', 'Chelsea', 'Monaco', 'Como'}
+    "Cesc Fàbregas": {
+        "nationality": "Spain",
+        "position": "Midfield",
+        "clubs": {"Arsenal", "Barcelona", "Chelsea", "Monaco", "Como"},
     },
-    'Angel Di Maria': {
-        'nationality': 'Argentina',
-        'position': 'Attack',
-        'clubs': {'Rosario Central', 'Benfica', 'Real Madrid', 'Manchester United', 'Paris Saint-Germain', 'Juventus'}
+    "Angel Di Maria": {
+        "nationality": "Argentina",
+        "position": "Attack",
+        "clubs": {
+            "Rosario Central",
+            "Benfica",
+            "Real Madrid",
+            "Manchester United",
+            "Paris Saint-Germain",
+            "Juventus",
+        },
     },
-    'Romelu Lukaku': {
-        'nationality': 'Belgium',
-        'position': 'Attack',
-        'clubs': {'Anderlecht', 'Chelsea', 'West Bromwich Albion', 'Everton', 'Manchester United', 'Inter', 'Roma', 'Napoli'}
+    "Romelu Lukaku": {
+        "nationality": "Belgium",
+        "position": "Attack",
+        "clubs": {
+            "Anderlecht",
+            "Chelsea",
+            "West Bromwich Albion",
+            "Everton",
+            "Manchester United",
+            "Inter",
+            "Roma",
+            "Napoli",
+        },
     },
-    'Pierre-Emerick Aubameyang': {
-        'nationality': 'Gabon',
-        'position': 'Attack',
-        'clubs': {'AC Milan', 'Dijon', 'Lille', 'Monaco', 'Saint-Étienne', 'Borussia Dortmund', 'Arsenal', 'Barcelona', 'Chelsea', 'Marseille', 'Al-Qadsiah'}
+    "Pierre-Emerick Aubameyang": {
+        "nationality": "Gabon",
+        "position": "Attack",
+        "clubs": {
+            "AC Milan",
+            "Dijon",
+            "Lille",
+            "Monaco",
+            "Saint-Étienne",
+            "Borussia Dortmund",
+            "Arsenal",
+            "Barcelona",
+            "Chelsea",
+            "Marseille",
+            "Al-Qadsiah",
+        },
     },
-    'Thiago Silva': {
-        'nationality': 'Brazil',
-        'position': 'Defender',
-        'clubs': {'Fluminense', 'AC Milan', 'Paris Saint-Germain', 'Chelsea'}
+    "Thiago Silva": {
+        "nationality": "Brazil",
+        "position": "Defender",
+        "clubs": {"Fluminense", "AC Milan", "Paris Saint-Germain", "Chelsea"},
     },
-    'Luis Figo': {
-        'nationality': 'Portugal',
-        'position': 'Attack',
-        'clubs': {'Sporting CP', 'Barcelona', 'Real Madrid', 'Inter'}
+    "Luis Figo": {
+        "nationality": "Portugal",
+        "position": "Attack",
+        "clubs": {"Sporting CP", "Barcelona", "Real Madrid", "Inter"},
     },
-    'Nicolas Anelka': {
-        'nationality': 'France',
-        'position': 'Attack',
-        'clubs': {'Paris Saint-Germain', 'Arsenal', 'Real Madrid', 'Liverpool', 'Manchester City', 'Fenerbahce', 'Bolton Wanderers', 'Chelsea', 'Juventus'}
+    "Nicolas Anelka": {
+        "nationality": "France",
+        "position": "Attack",
+        "clubs": {
+            "Paris Saint-Germain",
+            "Arsenal",
+            "Real Madrid",
+            "Liverpool",
+            "Manchester City",
+            "Fenerbahce",
+            "Bolton Wanderers",
+            "Chelsea",
+            "Juventus",
+        },
     },
-    'Michael Owen': {
-        'nationality': 'England',
-        'position': 'Attack',
-        'clubs': {'Liverpool', 'Real Madrid', 'Newcastle United', 'Manchester United', 'Stoke City'}
+    "Michael Owen": {
+        "nationality": "England",
+        "position": "Attack",
+        "clubs": {
+            "Liverpool",
+            "Real Madrid",
+            "Newcastle United",
+            "Manchester United",
+            "Stoke City",
+        },
     },
-    'Clarence Seedorf': {
-        'nationality': 'Netherlands',
-        'position': 'Midfield',
-        'clubs': {'Ajax', 'Sampdoria', 'Real Madrid', 'Inter', 'AC Milan', 'Botafogo'}
+    "Clarence Seedorf": {
+        "nationality": "Netherlands",
+        "position": "Midfield",
+        "clubs": {"Ajax", "Sampdoria", "Real Madrid", "Inter", "AC Milan", "Botafogo"},
     },
-    'Ronaldo': {
-        'nationality': 'Brazil',
-        'position': 'Attack',
-        'clubs': {'Cruzeiro', 'PSV Eindhoven', 'Barcelona', 'Inter', 'Real Madrid', 'AC Milan', 'Corinthians'}
+    "Ronaldo": {
+        "nationality": "Brazil",
+        "position": "Attack",
+        "clubs": {
+            "Cruzeiro",
+            "PSV Eindhoven",
+            "Barcelona",
+            "Inter",
+            "Real Madrid",
+            "AC Milan",
+            "Corinthians",
+        },
     },
-    'David Beckham': {
-        'nationality': 'England',
-        'position': 'Midfield',
-        'clubs': {'Manchester United', 'Preston', 'Real Madrid', 'LA Galaxy', 'AC Milan', 'Paris Saint-Germain'}
+    "David Beckham": {
+        "nationality": "England",
+        "position": "Midfield",
+        "clubs": {
+            "Manchester United",
+            "Preston",
+            "Real Madrid",
+            "LA Galaxy",
+            "AC Milan",
+            "Paris Saint-Germain",
+        },
     },
-    'Thierry Henry': {
-        'nationality': 'France',
-        'position': 'Attack',
-        'clubs': {'Monaco', 'Juventus', 'Arsenal', 'Barcelona', 'New York Red Bulls'}
+    "Thierry Henry": {
+        "nationality": "France",
+        "position": "Attack",
+        "clubs": {"Monaco", "Juventus", "Arsenal", "Barcelona", "New York Red Bulls"},
     },
-    'Gianluigi Buffon': {
-        'nationality': 'Italy',
-        'position': 'Goalkeeper',
-        'clubs': {'Parma', 'Juventus', 'Paris Saint-Germain'}
+    "Gianluigi Buffon": {
+        "nationality": "Italy",
+        "position": "Goalkeeper",
+        "clubs": {"Parma", "Juventus", "Paris Saint-Germain"},
     },
-    'Xabi Alonso': {
-        'nationality': 'Spain',
-        'position': 'Midfield',
-        'clubs': {'Real Sociedad', 'Eibar', 'Liverpool', 'Real Madrid', 'Bayern Munich'}
+    "Xabi Alonso": {
+        "nationality": "Spain",
+        "position": "Midfield",
+        "clubs": {"Real Sociedad", "Eibar", "Liverpool", "Real Madrid", "Bayern Munich"},
     },
-    'Mesut Özil': {
-        'nationality': 'Germany',
-        'position': 'Midfield',
-        'clubs': {'Schalke', 'Werder Bremen', 'Real Madrid', 'Arsenal', 'Fenerbahce', 'Basaksehir'}
+    "Mesut Özil": {
+        "nationality": "Germany",
+        "position": "Midfield",
+        "clubs": {"Schalke", "Werder Bremen", "Real Madrid", "Arsenal", "Fenerbahce", "Basaksehir"},
     },
-    'Dani Alves': {
-        'nationality': 'Brazil',
-        'position': 'Defender',
-        'clubs': {'Bahia', 'Sevilla', 'Barcelona', 'Juventus', 'Paris Saint-Germain', 'São Paulo'}
+    "Dani Alves": {
+        "nationality": "Brazil",
+        "position": "Defender",
+        "clubs": {"Bahia", "Sevilla", "Barcelona", "Juventus", "Paris Saint-Germain", "São Paulo"},
     },
-    'James Rodríguez': {
-        'nationality': 'Colombia',
-        'position': 'Midfield',
-        'clubs': {'Envigado', 'Banfield', 'Porto', 'Monaco', 'Real Madrid', 'Bayern Munich', 'Everton', 'Al-Rayyan', 'Olympiacos', 'São Paulo', 'Rayo Vallecano'}
+    "James Rodríguez": {
+        "nationality": "Colombia",
+        "position": "Midfield",
+        "clubs": {
+            "Envigado",
+            "Banfield",
+            "Porto",
+            "Monaco",
+            "Real Madrid",
+            "Bayern Munich",
+            "Everton",
+            "Al-Rayyan",
+            "Olympiacos",
+            "São Paulo",
+            "Rayo Vallecano",
+        },
     },
-    'Memphis Depay': {
-        'nationality': 'Netherlands',
-        'position': 'Attack',
-        'clubs': {'PSV Eindhoven', 'Manchester United', 'Lyon', 'Barcelona', 'Atletico Madrid', 'Corinthians'}
+    "Memphis Depay": {
+        "nationality": "Netherlands",
+        "position": "Attack",
+        "clubs": {
+            "PSV Eindhoven",
+            "Manchester United",
+            "Lyon",
+            "Barcelona",
+            "Atletico Madrid",
+            "Corinthians",
+        },
     },
-    'Henrikh Mkhitaryan': {
-        'nationality': 'Armenia',
-        'position': 'Midfield',
-        'clubs': {'Pyunik', 'Metalurh Donetsk', 'Shakhtar Donetsk', 'Borussia Dortmund', 'Manchester United', 'Arsenal', 'Roma', 'Inter'}
+    "Henrikh Mkhitaryan": {
+        "nationality": "Armenia",
+        "position": "Midfield",
+        "clubs": {
+            "Pyunik",
+            "Metalurh Donetsk",
+            "Shakhtar Donetsk",
+            "Borussia Dortmund",
+            "Manchester United",
+            "Arsenal",
+            "Roma",
+            "Inter",
+        },
     },
-    'Christian Pulisic': {
-        'nationality': 'United States',
-        'position': 'Attack',
-        'clubs': {'Borussia Dortmund', 'Chelsea', 'AC Milan'}
+    "Christian Pulisic": {
+        "nationality": "United States",
+        "position": "Attack",
+        "clubs": {"Borussia Dortmund", "Chelsea", "AC Milan"},
     },
-    'Karim Benzema': {
-        'nationality': 'France',
-        'position': 'Attack',
-        'clubs': {'Lyon', 'Real Madrid', 'Al-Ittihad'}
+    "Karim Benzema": {
+        "nationality": "France",
+        "position": "Attack",
+        "clubs": {"Lyon", "Real Madrid", "Al-Ittihad"},
     },
-    'Robert Lewandowski': {
-        'nationality': 'Poland',
-        'position': 'Attack',
-        'clubs': {'Znicz Pruszkow', 'Lech Poznan', 'Borussia Dortmund', 'Bayern Munich', 'Barcelona'}
+    "Robert Lewandowski": {
+        "nationality": "Poland",
+        "position": "Attack",
+        "clubs": {
+            "Znicz Pruszkow",
+            "Lech Poznan",
+            "Borussia Dortmund",
+            "Bayern Munich",
+            "Barcelona",
+        },
     },
-    'Erling Haaland': {
-        'nationality': 'Norway',
-        'position': 'Attack',
-        'clubs': {'Bryne', 'Molde', 'Red Bull Salzburg', 'Borussia Dortmund', 'Manchester City'}
+    "Erling Haaland": {
+        "nationality": "Norway",
+        "position": "Attack",
+        "clubs": {"Bryne", "Molde", "Red Bull Salzburg", "Borussia Dortmund", "Manchester City"},
     },
-    'Jude Bellingham': {
-        'nationality': 'England',
-        'position': 'Midfield',
-        'clubs': {'Birmingham City', 'Borussia Dortmund', 'Real Madrid'}
+    "Jude Bellingham": {
+        "nationality": "England",
+        "position": "Midfield",
+        "clubs": {"Birmingham City", "Borussia Dortmund", "Real Madrid"},
     },
-    'Eden Hazard': {
-        'nationality': 'Belgium',
-        'position': 'Attack',
-        'clubs': {'Lille', 'Chelsea', 'Real Madrid'}
+    "Eden Hazard": {
+        "nationality": "Belgium",
+        "position": "Attack",
+        "clubs": {"Lille", "Chelsea", "Real Madrid"},
     },
-    'Kevin De Bruyne': {
-        'nationality': 'Belgium',
-        'position': 'Midfield',
-        'clubs': {'Genk', 'Chelsea', 'Werder Bremen', 'Wolfsburg', 'Manchester City'}
+    "Kevin De Bruyne": {
+        "nationality": "Belgium",
+        "position": "Midfield",
+        "clubs": {"Genk", "Chelsea", "Werder Bremen", "Wolfsburg", "Manchester City"},
     },
-    'Mohamed Salah': {
-        'nationality': 'Egypt',
-        'position': 'Attack',
-        'clubs': {'El Mokawloon', 'Basel', 'Chelsea', 'Fiorentina', 'Roma', 'Liverpool'}
+    "Mohamed Salah": {
+        "nationality": "Egypt",
+        "position": "Attack",
+        "clubs": {"El Mokawloon", "Basel", "Chelsea", "Fiorentina", "Roma", "Liverpool"},
     },
-    'Sadio Mané': {
-        'nationality': 'Senegal',
-        'position': 'Attack',
-        'clubs': {'Metz', 'Red Bull Salzburg', 'Southampton', 'Liverpool', 'Bayern Munich', 'Al-Nassr'}
+    "Sadio Mané": {
+        "nationality": "Senegal",
+        "position": "Attack",
+        "clubs": {
+            "Metz",
+            "Red Bull Salzburg",
+            "Southampton",
+            "Liverpool",
+            "Bayern Munich",
+            "Al-Nassr",
+        },
     },
-    'Gareth Bale': {
-        'nationality': 'Wales',
-        'position': 'Attack',
-        'clubs': {'Southampton', 'Tottenham Hotspur', 'Real Madrid', 'Los Angeles FC'}
+    "Gareth Bale": {
+        "nationality": "Wales",
+        "position": "Attack",
+        "clubs": {"Southampton", "Tottenham Hotspur", "Real Madrid", "Los Angeles FC"},
     },
-    'Luka Modrić': {
-        'nationality': 'Croatia',
-        'position': 'Midfield',
-        'clubs': {'Dinamo Zagreb', 'Zrinjski Mostar', 'Inter Zapresic', 'Tottenham Hotspur', 'Real Madrid'}
+    "Luka Modrić": {
+        "nationality": "Croatia",
+        "position": "Midfield",
+        "clubs": {
+            "Dinamo Zagreb",
+            "Zrinjski Mostar",
+            "Inter Zapresic",
+            "Tottenham Hotspur",
+            "Real Madrid",
+        },
     },
-    'Toni Kroos': {
-        'nationality': 'Germany',
-        'position': 'Midfield',
-        'clubs': {'Bayern Munich', 'Bayer Leverkusen', 'Real Madrid'}
+    "Toni Kroos": {
+        "nationality": "Germany",
+        "position": "Midfield",
+        "clubs": {"Bayern Munich", "Bayer Leverkusen", "Real Madrid"},
     },
-    'Gonzalo Higuaín': {
-        'nationality': 'Argentina',
-        'position': 'Attack',
-        'clubs': {'River Plate', 'Real Madrid', 'Napoli', 'Juventus', 'AC Milan', 'Chelsea', 'Inter Miami'}
+    "Gonzalo Higuaín": {
+        "nationality": "Argentina",
+        "position": "Attack",
+        "clubs": {
+            "River Plate",
+            "Real Madrid",
+            "Napoli",
+            "Juventus",
+            "AC Milan",
+            "Chelsea",
+            "Inter Miami",
+        },
     },
 }
 
@@ -549,14 +842,14 @@ def reconcile_legend_records(
         if not norm_name:
             continue
 
-        raw_nat = (data.get('nationality') or '').strip()
+        raw_nat = (data.get("nationality") or "").strip()
         canon_nat = normalize_nationality(raw_nat)
-        raw_pos = (data.get('position') or '').strip()
+        raw_pos = (data.get("position") or "").strip()
         if raw_pos:
             raw_pos = to_macro_pos(raw_pos)
 
         cleaned_clubs = set()
-        for raw_c in data.get('clubs', []):
+        for raw_c in data.get("clubs", []):
             c = club_cleaner(raw_c) if club_cleaner else raw_c
             if c:
                 cleaned_clubs.add(c)
@@ -565,13 +858,12 @@ def reconcile_legend_records(
         best_score = None
         for cid in numeric_by_norm.get(norm_name, []):
             c_clubs = entity_clubs.get(cid, set())
-            c_nat_raw = entity_nationality.get(cid) or ''
+            c_nat_raw = entity_nationality.get(cid) or ""
             c_nat = canonicalize_country(c_nat_raw)
 
             club_overlap = len(cleaned_clubs & c_clubs)
             nat_match = bool(canon_nat) and (
-                canon_nat == c_nat
-                or any(canonicalize_country(tok) == canon_nat for tok in c_clubs)
+                canon_nat == c_nat or any(canonicalize_country(tok) == canon_nat for tok in c_clubs)
             )
 
             if not (club_overlap > 0 or nat_match):
@@ -596,21 +888,25 @@ def reconcile_legend_records(
             target_eid = f"legend_{norm_name.replace(' ', '_')}"
             created_synthetic += 1
 
-        prev_name = entity_name.get(target_eid, '')
+        prev_name = entity_name.get(target_eid, "")
         best_display = prefer_canonical_display_name(prev_name, clean_name)
         entity_name[target_eid] = best_display
 
         if best_display not in player_metadata:
             player_metadata[best_display] = {
-                'name': best_display,
-                'nationality': canon_nat,
-                'position': raw_pos,
+                "name": best_display,
+                "nationality": canon_nat,
+                "position": raw_pos,
             }
         else:
-            if canon_nat and (overwrite_metadata or not player_metadata[best_display].get('nationality')):
-                player_metadata[best_display]['nationality'] = canon_nat
-            if raw_pos and (overwrite_metadata or not player_metadata[best_display].get('position')):
-                player_metadata[best_display]['position'] = raw_pos
+            if canon_nat and (
+                overwrite_metadata or not player_metadata[best_display].get("nationality")
+            ):
+                player_metadata[best_display]["nationality"] = canon_nat
+            if raw_pos and (
+                overwrite_metadata or not player_metadata[best_display].get("position")
+            ):
+                player_metadata[best_display]["position"] = raw_pos
 
         if canon_nat and target_eid not in entity_nationality:
             entity_nationality[target_eid] = canon_nat
@@ -627,29 +923,32 @@ def build_player_career_database():
     Combines Davidcariboo and Salimt datasets with all_players.json
     Returns (p_clubs, player_metadata, club_to_entities, entity_name, entity_clubs)
     """
-    cache_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '.player_career_db.pkl')
+    cache_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".player_career_db.pkl")
     if os.path.exists(cache_path):
         try:
             import pickle
-            with open(cache_path, 'rb') as f:
+
+            with open(cache_path, "rb") as f:
                 data = pickle.load(f)
-                print(f"[build_player_career_database] ⚡ Loaded career database from disk cache ({cache_path})")
+                print(
+                    f"[build_player_career_database] ⚡ Loaded career database from disk cache ({cache_path})"
+                )
                 return data
         except Exception as e:
             print(f"[build_player_career_database] Note: Cache load error, rebuilding: {e}")
 
     print("Loading all_players.json...")
-    with open('all_players.json', 'r', encoding='utf-8') as f:
+    with open("all_players.json", "r", encoding="utf-8") as f:
         raw_players = json.load(f)
     all_players = filter_and_canonicalize_players(raw_players, load_aliases_config())
 
     player_metadata = {}
     for p in all_players:
-        if p['Name'] not in player_metadata:
-            player_metadata[p['Name']] = {
-                'name': p['Name'],
-                'nationality': normalize_nationality(p.get('Nationality', '')),
-                'position': to_macro_pos(p.get('Position', '')) if p.get('Position') else ''
+        if p["Name"] not in player_metadata:
+            player_metadata[p["Name"]] = {
+                "name": p["Name"],
+                "nationality": normalize_nationality(p.get("Nationality", "")),
+                "position": to_macro_pos(p.get("Position", "")) if p.get("Position") else "",
             }
 
     # Entity-level tracking to prevent collisions between different players with same name (e.g. Rafinha b. 1985 vs b. 1993)
@@ -665,84 +964,153 @@ def build_player_career_database():
     }
 
     # 1. Davidcariboo transfers
-    today_str = datetime.now().strftime('%Y-%m-%d')
-    dc_dir = os.path.expanduser('~/.cache/kagglehub/datasets/davidcariboo/player-scores/versions')
+    today_str = datetime.now().strftime("%Y-%m-%d")
+    dc_dir = os.path.expanduser("~/.cache/kagglehub/datasets/davidcariboo/player-scores/versions")
     if os.path.exists(dc_dir):
         versions = sorted([v for v in os.listdir(dc_dir) if v.isdigit()], key=int)
-        dc_path = os.path.join(dc_dir, versions[-1]) if versions else os.path.join(dc_dir, '679')
+        dc_path = os.path.join(dc_dir, versions[-1]) if versions else os.path.join(dc_dir, "679")
     else:
-        dc_path = os.path.join(dc_dir, '679')
+        dc_path = os.path.join(dc_dir, "679")
 
     dc_id_map = {}
     if os.path.exists(dc_path):
         print(f"Reading Davidcariboo players & transfers from {dc_path}...")
-        df_dc_p = pd.read_csv(os.path.join(dc_path, 'players.csv'), usecols=['player_id', 'name', 'country_of_citizenship', 'position', 'sub_position'], low_memory=False)
+        df_dc_p = pd.read_csv(
+            os.path.join(dc_path, "players.csv"),
+            usecols=["player_id", "name", "country_of_citizenship", "position", "sub_position"],
+            low_memory=False,
+        )
         for r in df_dc_p.itertuples(index=False):
             pid = int(r.player_id)
-            clean_pname = re.sub(r'\s*\(\d+\)$', '', str(r.name) if pd.notna(r.name) else '').strip()
+            clean_pname = re.sub(
+                r"\s*\(\d+\)$", "", str(r.name) if pd.notna(r.name) else ""
+            ).strip()
             dc_id_map[pid] = clean_pname
             if pd.notna(r.country_of_citizenship) and str(r.country_of_citizenship).strip():
                 canon_nat = normalize_nationality(str(r.country_of_citizenship).strip())
                 if canon_nat:
                     entity_nationality[pid] = canon_nat
             if pd.notna(r.position) and str(r.position).strip():
-                entity_position[pid] = str(r.sub_position if (pd.notna(r.sub_position) and str(r.sub_position).strip()) else r.position).strip()
+                entity_position[pid] = str(
+                    r.sub_position
+                    if (pd.notna(r.sub_position) and str(r.sub_position).strip())
+                    else r.position
+                ).strip()
 
         dc_club_map = {}
-        clubs_csv = os.path.join(dc_path, 'clubs.csv')
+        clubs_csv = os.path.join(dc_path, "clubs.csv")
         if os.path.exists(clubs_csv):
             df_dc_clubs = pd.read_csv(clubs_csv, low_memory=False)
             for r in df_dc_clubs.itertuples(index=False):
                 cid = int(r.club_id) if pd.notna(r.club_id) else None
                 if cid is None:
                     continue
-                cname = str(r.name) if pd.notna(r.name) else ''
-                country = str(getattr(r, 'country_name', '')).strip() if pd.notna(getattr(r, 'country_name', '')) else ''
-                comp = str(getattr(r, 'domestic_competition_id', '')).strip() if pd.notna(getattr(r, 'domestic_competition_id', '')) else ''
-                
+                cname = str(r.name) if pd.notna(r.name) else ""
+                country = (
+                    str(getattr(r, "country_name", "")).strip()
+                    if pd.notna(getattr(r, "country_name", ""))
+                    else ""
+                )
+                comp = (
+                    str(getattr(r, "domestic_competition_id", "")).strip()
+                    if pd.notna(getattr(r, "domestic_competition_id", ""))
+                    else ""
+                )
+
                 # Check known homonym club IDs
-                if cid == 2199 or (cname == 'Liverpool FC' and (country == 'Uruguay' or comp.startswith('URU'))):
-                    dc_club_map[cid] = 'Liverpool Montevideo'
-                elif cid == 31 or (cname == 'Liverpool FC' and (country == 'England' or comp.startswith('GB'))):
-                    dc_club_map[cid] = 'Liverpool'
-                elif cid == 2210 or ('Barcelona' in cname and (country == 'Ecuador' or comp.startswith('ECU'))):
-                    dc_club_map[cid] = 'Barcelona Guayaquil'
-                elif cid == 131 or (cname == 'FC Barcelona' and (country == 'Spain' or comp.startswith('ES'))):
-                    dc_club_map[cid] = 'Barcelona'
-                elif cid == 4673 or ('Arsenal' in cname and (country == 'Argentina' or comp.startswith('ARG'))):
-                    dc_club_map[cid] = 'Arsenal de Sarandí'
-                elif cid == 11 or (cname == 'Arsenal FC' and (country == 'England' or comp.startswith('GB'))):
-                    dc_club_map[cid] = 'Arsenal'
-                elif cid == 9789 or ('Everton' in cname and (country == 'Chile' or comp.startswith('CL'))):
-                    dc_club_map[cid] = 'Everton de Viña'
-                elif cid == 29 or (cname == 'Everton FC' and (country == 'England' or comp.startswith('GB'))):
-                    dc_club_map[cid] = 'Everton'
-                elif cid == 4662 or ('Newcastle' in cname and (country == 'Australia' or comp.startswith('AU') or 'Jets' in cname)):
-                    dc_club_map[cid] = 'Newcastle Jets'
-                elif cid == 762 or (cname == 'Newcastle United' and (country == 'England' or comp.startswith('GB'))):
-                    dc_club_map[cid] = 'Newcastle United'
-                elif cid == 76228 or (cname == 'Athletic Club' and (country == 'Brazil' or comp.startswith('BRA'))):
-                    dc_club_map[cid] = 'Athletic-MG'
-                elif cid == 621 or (cname == 'Athletic Bilbao' and (country == 'Spain' or comp.startswith('ES'))):
-                    dc_club_map[cid] = 'Athletic Bilbao'
+                if cid == 2199 or (
+                    cname == "Liverpool FC" and (country == "Uruguay" or comp.startswith("URU"))
+                ):
+                    dc_club_map[cid] = "Liverpool Montevideo"
+                elif cid == 31 or (
+                    cname == "Liverpool FC" and (country == "England" or comp.startswith("GB"))
+                ):
+                    dc_club_map[cid] = "Liverpool"
+                elif cid == 2210 or (
+                    "Barcelona" in cname and (country == "Ecuador" or comp.startswith("ECU"))
+                ):
+                    dc_club_map[cid] = "Barcelona Guayaquil"
+                elif cid == 131 or (
+                    cname == "FC Barcelona" and (country == "Spain" or comp.startswith("ES"))
+                ):
+                    dc_club_map[cid] = "Barcelona"
+                elif cid == 4673 or (
+                    "Arsenal" in cname and (country == "Argentina" or comp.startswith("ARG"))
+                ):
+                    dc_club_map[cid] = "Arsenal de Sarandí"
+                elif cid == 11 or (
+                    cname == "Arsenal FC" and (country == "England" or comp.startswith("GB"))
+                ):
+                    dc_club_map[cid] = "Arsenal"
+                elif cid == 9789 or (
+                    "Everton" in cname and (country == "Chile" or comp.startswith("CL"))
+                ):
+                    dc_club_map[cid] = "Everton de Viña"
+                elif cid == 29 or (
+                    cname == "Everton FC" and (country == "England" or comp.startswith("GB"))
+                ):
+                    dc_club_map[cid] = "Everton"
+                elif cid == 4662 or (
+                    "Newcastle" in cname
+                    and (country == "Australia" or comp.startswith("AU") or "Jets" in cname)
+                ):
+                    dc_club_map[cid] = "Newcastle Jets"
+                elif cid == 762 or (
+                    cname == "Newcastle United" and (country == "England" or comp.startswith("GB"))
+                ):
+                    dc_club_map[cid] = "Newcastle United"
+                elif cid == 76228 or (
+                    cname == "Athletic Club" and (country == "Brazil" or comp.startswith("BRA"))
+                ):
+                    dc_club_map[cid] = "Athletic-MG"
+                elif cid == 621 or (
+                    cname == "Athletic Bilbao" and (country == "Spain" or comp.startswith("ES"))
+                ):
+                    dc_club_map[cid] = "Athletic Bilbao"
 
         df_dc_t = pd.read_csv(
-            os.path.join(dc_path, 'transfers.csv'),
-            usecols=['player_id', 'player_name', 'from_club_id', 'to_club_id', 'from_club_name', 'to_club_name', 'transfer_date'],
-            low_memory=False
+            os.path.join(dc_path, "transfers.csv"),
+            usecols=[
+                "player_id",
+                "player_name",
+                "from_club_id",
+                "to_club_id",
+                "from_club_name",
+                "to_club_name",
+                "transfer_date",
+            ],
+            low_memory=False,
         )
-        df_dc_t['parsed_date'] = pd.to_datetime(df_dc_t['transfer_date'], errors='coerce')
-        df_dc_t = df_dc_t[(df_dc_t['parsed_date'].isna()) | (df_dc_t['parsed_date'] <= today_str)]
+        df_dc_t["parsed_date"] = pd.to_datetime(df_dc_t["transfer_date"], errors="coerce")
+        df_dc_t = df_dc_t[(df_dc_t["parsed_date"].isna()) | (df_dc_t["parsed_date"] <= today_str)]
 
         for row in df_dc_t.itertuples(index=False):
             pid = int(row.player_id) if pd.notna(row.player_id) else None
-            name = (KNOWN_HOMONYM_ENTITIES.get(pid) or dc_id_map.get(pid) or str(row.player_name)).strip()
-            if pid is not None and name and name != 'nan' and name in player_metadata:
+            name = (
+                KNOWN_HOMONYM_ENTITIES.get(pid) or dc_id_map.get(pid) or str(row.player_name)
+            ).strip()
+            if pid is not None and name and name != "nan" and name in player_metadata:
                 entity_name[pid] = name
-                fcid = int(row.from_club_id) if (hasattr(row, 'from_club_id') and pd.notna(row.from_club_id)) else None
-                tcid = int(row.to_club_id) if (hasattr(row, 'to_club_id') and pd.notna(row.to_club_id)) else None
-                c1 = dc_club_map.get(fcid) if fcid in dc_club_map else clean_club_name(str(row.from_club_name))
-                c2 = dc_club_map.get(tcid) if tcid in dc_club_map else clean_club_name(str(row.to_club_name))
+                fcid = (
+                    int(row.from_club_id)
+                    if (hasattr(row, "from_club_id") and pd.notna(row.from_club_id))
+                    else None
+                )
+                tcid = (
+                    int(row.to_club_id)
+                    if (hasattr(row, "to_club_id") and pd.notna(row.to_club_id))
+                    else None
+                )
+                c1 = (
+                    dc_club_map.get(fcid)
+                    if fcid in dc_club_map
+                    else clean_club_name(str(row.from_club_name))
+                )
+                c2 = (
+                    dc_club_map.get(tcid)
+                    if tcid in dc_club_map
+                    else clean_club_name(str(row.to_club_name))
+                )
                 if c1:
                     entity_clubs[pid].add(c1)
                     club_to_entities[c1].add(pid)
@@ -751,51 +1119,74 @@ def build_player_career_database():
                     club_to_entities[c2].add(pid)
 
     # 2. Salimt transfers (using unified ID map so players like Chivu are mapped)
-    salimt_dir = os.path.expanduser('~/.cache/kagglehub/datasets/xfkzujqjvx97n/football-datasets/versions')
+    salimt_dir = os.path.expanduser(
+        "~/.cache/kagglehub/datasets/xfkzujqjvx97n/football-datasets/versions"
+    )
     if os.path.exists(salimt_dir):
         versions = sorted([v for v in os.listdir(salimt_dir) if v.isdigit()], key=int)
-        salimt_path = os.path.join(salimt_dir, versions[-1]) if versions else os.path.join(salimt_dir, '2')
+        salimt_path = (
+            os.path.join(salimt_dir, versions[-1]) if versions else os.path.join(salimt_dir, "2")
+        )
     else:
-        salimt_path = os.path.join(salimt_dir, '2')
+        salimt_path = os.path.join(salimt_dir, "2")
 
     if os.path.exists(salimt_path):
         print(f"Reading Salimt profiles & transfers from {salimt_path}...")
         p_prof = pd.read_csv(
-            os.path.join(salimt_path, 'player_profiles', 'player_profiles.csv'),
-            usecols=['player_id', 'player_name'],
-            low_memory=False
+            os.path.join(salimt_path, "player_profiles", "player_profiles.csv"),
+            usecols=["player_id", "player_name"],
+            low_memory=False,
         )
-        p_prof['name'] = p_prof['player_name'].fillna('').astype(str).str.replace(r'\s*\(\d+\)$', '', regex=True)
-        salimt_id_map = dict(zip(p_prof['player_id'], p_prof['name']))
+        p_prof["name"] = (
+            p_prof["player_name"].fillna("").astype(str).str.replace(r"\s*\(\d+\)$", "", regex=True)
+        )
+        salimt_id_map = dict(zip(p_prof["player_id"], p_prof["name"]))
 
         # Unified ID map combines both sources
         unified_id_map = {**dc_id_map, **salimt_id_map}
 
         salimt_tr = pd.read_csv(
-            os.path.join(salimt_path, 'transfer_history', 'transfer_history.csv'),
-            usecols=['player_id', 'from_team_id', 'from_team_name', 'to_team_id', 'to_team_name', 'transfer_date'],
-            low_memory=False
+            os.path.join(salimt_path, "transfer_history", "transfer_history.csv"),
+            usecols=[
+                "player_id",
+                "from_team_id",
+                "from_team_name",
+                "to_team_id",
+                "to_team_name",
+                "transfer_date",
+            ],
+            low_memory=False,
         )
-        salimt_tr['parsed_date'] = pd.to_datetime(salimt_tr['transfer_date'], errors='coerce')
-        salimt_tr = salimt_tr[(salimt_tr['parsed_date'].isna()) | (salimt_tr['parsed_date'] <= today_str)]
+        salimt_tr["parsed_date"] = pd.to_datetime(salimt_tr["transfer_date"], errors="coerce")
+        salimt_tr = salimt_tr[
+            (salimt_tr["parsed_date"].isna()) | (salimt_tr["parsed_date"] <= today_str)
+        ]
 
         # Specific lower-league homonyms sharing identical names in Salimt transfers
         # e.g., 34546 is "Inter" (Inter Playa del Carmen, Mexico Liga Premier) - NOT Inter Milan (id 46)
         # e.g., 30923 is "Juventus" (UD Almería affiliate) - NOT Juventus (id 506)
         # e.g., 67760 is "AC Milan" (SV Neresheim affiliate) - NOT AC Milan (id 5)
         SALIMT_TEAM_OVERRIDES = {
-            34546: 'Inter Playa del Carmen',
-            30923: 'Juventus Almería',
-            67760: 'AC Milan Neresheim',
+            34546: "Inter Playa del Carmen",
+            30923: "Juventus Almería",
+            67760: "AC Milan Neresheim",
         }
 
         for row in salimt_tr.itertuples(index=False):
             pid = int(row.player_id) if pd.notna(row.player_id) else None
-            name = (KNOWN_HOMONYM_ENTITIES.get(pid) or unified_id_map.get(pid, '')).strip()
-            if pid is not None and name and name != 'nan' and name in player_metadata:
+            name = (KNOWN_HOMONYM_ENTITIES.get(pid) or unified_id_map.get(pid, "")).strip()
+            if pid is not None and name and name != "nan" and name in player_metadata:
                 entity_name[pid] = name
-                fid = int(row.from_team_id) if (hasattr(row, 'from_team_id') and pd.notna(row.from_team_id)) else None
-                tid = int(row.to_team_id) if (hasattr(row, 'to_team_id') and pd.notna(row.to_team_id)) else None
+                fid = (
+                    int(row.from_team_id)
+                    if (hasattr(row, "from_team_id") and pd.notna(row.from_team_id))
+                    else None
+                )
+                tid = (
+                    int(row.to_team_id)
+                    if (hasattr(row, "to_team_id") and pd.notna(row.to_team_id))
+                    else None
+                )
                 c1 = SALIMT_TEAM_OVERRIDES.get(fid) or clean_club_name(str(row.from_team_name))
                 c2 = SALIMT_TEAM_OVERRIDES.get(tid) or clean_club_name(str(row.to_team_name))
                 if c1:
@@ -818,10 +1209,10 @@ def build_player_career_database():
     )
 
     # 4. Offline historical careers enrichment (reconciled against numeric Transfermarkt IDs)
-    hist_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'historical_careers.json')
+    hist_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "historical_careers.json")
     if os.path.exists(hist_file):
         print(f"Loading historical careers from {hist_file}...")
-        with open(hist_file, 'r', encoding='utf-8') as f_h:
+        with open(hist_file, "r", encoding="utf-8") as f_h:
             hist_data = json.load(f_h)
         reconcile_legend_records(
             hist_data,
@@ -837,7 +1228,9 @@ def build_player_career_database():
     # 4. Build p_clubs mapping player display name -> union of clubs (for candidate star selection & ML indexing)
     # Also index nationality as constraint entity
     for eid, name in entity_name.items():
-        nat = normalize_nationality(entity_nationality.get(eid) or player_metadata.get(name, {}).get('nationality', ''))
+        nat = normalize_nationality(
+            entity_nationality.get(eid) or player_metadata.get(name, {}).get("nationality", "")
+        )
         if nat:
             club_to_entities[nat].add(eid)
             entity_clubs[eid].add(nat)
@@ -852,7 +1245,8 @@ def build_player_career_database():
     result = (p_clubs, player_metadata, club_to_entities, entity_name, entity_clubs)
     try:
         import pickle
-        with open(cache_path, 'wb') as f:
+
+        with open(cache_path, "wb") as f:
             pickle.dump(result, f)
         print(f"[build_player_career_database] ✅ Cached career database to {cache_path}")
     except Exception as e:
@@ -870,10 +1264,12 @@ def reconcile_cached_career_db(cache_path=None):
 
     base_dir = os.path.dirname(os.path.abspath(__file__))
     if cache_path is None:
-        cache_path = os.path.join(base_dir, '.player_career_db.pkl')
+        cache_path = os.path.join(base_dir, ".player_career_db.pkl")
 
-    with open(cache_path, 'rb') as f:
-        _old_p_clubs, old_player_metadata, _old_c2e, old_entity_name, old_entity_clubs = pickle.load(f)
+    with open(cache_path, "rb") as f:
+        _old_p_clubs, old_player_metadata, _old_c2e, old_entity_name, old_entity_clubs = (
+            pickle.load(f)
+        )
 
     # Retain only numeric Transfermarkt entities as the clean base
     entity_name = {}
@@ -883,30 +1279,30 @@ def reconcile_cached_career_db(cache_path=None):
     player_metadata = {}
 
     # Rebuild player_metadata from canonicalized all_players.json so positions/nationalities stay fresh
-    all_players_path = os.path.join(base_dir, 'all_players.json')
+    all_players_path = os.path.join(base_dir, "all_players.json")
     if os.path.exists(all_players_path):
-        with open(all_players_path, 'r', encoding='utf-8') as f_ap:
+        with open(all_players_path, "r", encoding="utf-8") as f_ap:
             raw_players = json.load(f_ap)
         canon_players = filter_and_canonicalize_players(raw_players, load_aliases_config())
         for p in canon_players:
-            pname = strip_invisible_chars(p.get('Name', ''))
+            pname = strip_invisible_chars(p.get("Name", ""))
             if not pname:
                 continue
             if pname not in player_metadata:
                 player_metadata[pname] = {
-                    'name': pname,
-                    'nationality': normalize_nationality(p.get('Nationality', '')),
-                    'position': to_macro_pos(p.get('Position', '')) if p.get('Position') else '',
+                    "name": pname,
+                    "nationality": normalize_nationality(p.get("Nationality", "")),
+                    "position": to_macro_pos(p.get("Position", "")) if p.get("Position") else "",
                 }
     # Fall back to old_player_metadata only for names absent from all_players.json
     for k, v in old_player_metadata.items():
         ck = strip_invisible_chars(k)
         if ck and ck not in player_metadata:
-            pos_val = v.get('position', '')
+            pos_val = v.get("position", "")
             player_metadata[ck] = {
-                'name': ck,
-                'nationality': normalize_nationality(v.get('nationality', '')),
-                'position': to_macro_pos(pos_val) if pos_val else '',
+                "name": ck,
+                "nationality": normalize_nationality(v.get("nationality", "")),
+                "position": to_macro_pos(pos_val) if pos_val else "",
             }
 
     for eid, disp in old_entity_name.items():
@@ -931,9 +1327,9 @@ def reconcile_cached_career_db(cache_path=None):
         overwrite_metadata=True,
     )
 
-    hist_file = os.path.join(base_dir, 'historical_careers.json')
+    hist_file = os.path.join(base_dir, "historical_careers.json")
     if os.path.exists(hist_file):
-        with open(hist_file, 'r', encoding='utf-8') as f_h:
+        with open(hist_file, "r", encoding="utf-8") as f_h:
             hist_data = json.load(f_h)
         reconcile_legend_records(
             hist_data,
@@ -948,7 +1344,9 @@ def reconcile_cached_career_db(cache_path=None):
 
     # Ensure nationality tokens are indexed on every entity
     for eid, name in entity_name.items():
-        nat = normalize_nationality(entity_nationality.get(eid) or player_metadata.get(name, {}).get('nationality', ''))
+        nat = normalize_nationality(
+            entity_nationality.get(eid) or player_metadata.get(name, {}).get("nationality", "")
+        )
         if nat:
             club_to_entities[nat].add(eid)
             entity_clubs[eid].add(nat)
@@ -960,7 +1358,7 @@ def reconcile_cached_career_db(cache_path=None):
             p_clubs[pname].update(clubs)
 
     result = (p_clubs, player_metadata, club_to_entities, entity_name, entity_clubs)
-    with open(cache_path, 'wb') as f:
+    with open(cache_path, "wb") as f:
         pickle.dump(result, f)
     return result
 
@@ -976,49 +1374,49 @@ def generate_puzzles(p_clubs, player_metadata, club_to_entities, entity_name, to
     print("Selecting target players and designing chains...")
 
     # Load destination players to use as primary star candidates
-    df_dest = pd.read_csv('daily_destination_games.csv')
-    dest_stars = list(dict.fromkeys(df_dest['player_name'].tolist()))
+    df_dest = pd.read_csv("daily_destination_games.csv")
+    dest_stars = list(dict.fromkeys(df_dest["player_name"].tolist()))
 
     # Curate primary target players starting with Day 1: Roberto Baggio!
     priority_stars = [
-        'Roberto Baggio',
-        'Zlatan Ibrahimović',
-        'Cristiano Ronaldo',
-        'Andrea Pirlo',
-        'Álvaro Morata',
-        'Alexis Sánchez',
-        'Cesc Fàbregas',
-        'Angel Di Maria',
-        'Romelu Lukaku',
-        'Pierre-Emerick Aubameyang',
-        'Thiago Silva',
-        'Luis Figo',
-        'Nicolas Anelka',
-        'Michael Owen',
-        'Clarence Seedorf',
-        'Ronaldo',
-        'David Beckham',
-        'Thierry Henry',
-        'Gianluigi Buffon',
-        'Xabi Alonso',
-        'Mesut Özil',
-        'Dani Alves',
-        'James Rodríguez',
-        'Memphis Depay',
-        'Henrikh Mkhitaryan',
-        'Christian Pulisic',
-        'Karim Benzema',
-        'Robert Lewandowski',
-        'Erling Haaland',
-        'Jude Bellingham',
-        'Eden Hazard',
-        'Kevin De Bruyne',
-        'Mohamed Salah',
-        'Sadio Mané',
-        'Gareth Bale',
-        'Luka Modrić',
-        'Toni Kroos',
-        'Gonzalo Higuaín',
+        "Roberto Baggio",
+        "Zlatan Ibrahimović",
+        "Cristiano Ronaldo",
+        "Andrea Pirlo",
+        "Álvaro Morata",
+        "Alexis Sánchez",
+        "Cesc Fàbregas",
+        "Angel Di Maria",
+        "Romelu Lukaku",
+        "Pierre-Emerick Aubameyang",
+        "Thiago Silva",
+        "Luis Figo",
+        "Nicolas Anelka",
+        "Michael Owen",
+        "Clarence Seedorf",
+        "Ronaldo",
+        "David Beckham",
+        "Thierry Henry",
+        "Gianluigi Buffon",
+        "Xabi Alonso",
+        "Mesut Özil",
+        "Dani Alves",
+        "James Rodríguez",
+        "Memphis Depay",
+        "Henrikh Mkhitaryan",
+        "Christian Pulisic",
+        "Karim Benzema",
+        "Robert Lewandowski",
+        "Erling Haaland",
+        "Jude Bellingham",
+        "Eden Hazard",
+        "Kevin De Bruyne",
+        "Mohamed Salah",
+        "Sadio Mané",
+        "Gareth Bale",
+        "Luka Modrić",
+        "Toni Kroos",
+        "Gonzalo Higuaín",
     ]
 
     # Compute ML player recognizability scores
@@ -1038,17 +1436,17 @@ def generate_puzzles(p_clubs, player_metadata, club_to_entities, entity_name, to
         return sorted(dedupe_canonical_names(raw_names))
 
     # Check if existing daily_player_chain_games.csv exists to preserve canonical day mapping
-    canonical_csv = 'daily_player_chain_games.csv'
+    canonical_csv = "daily_player_chain_games.csv"
     canonical_schedule = []
     canonical_rows_by_day = defaultdict(list)
     if os.path.exists(canonical_csv):
         try:
             df_existing = pd.read_csv(canonical_csv)
-            for day, g in df_existing.groupby('game_day'):
-                target = g['target_player'].iloc[0]
-                clubs = g['club'].tolist()
+            for day, g in df_existing.groupby("game_day"):
+                target = g["target_player"].iloc[0]
+                clubs = g["club"].tolist()
                 canonical_schedule.append((int(day), target, clubs))
-                canonical_rows_by_day[int(day)] = g.to_dict('records')
+                canonical_rows_by_day[int(day)] = g.to_dict("records")
         except Exception as e:
             print(f"Notice: Could not load canonical schedule from {canonical_csv}: {e}")
 
@@ -1059,7 +1457,9 @@ def generate_puzzles(p_clubs, player_metadata, club_to_entities, entity_name, to
     puzzle_rows = []
 
     if canonical_schedule:
-        print(f"Compiling puzzles: strictly preserving Days 1–11 (played since launch), upgrading Days 12–180 (tomorrow onward)...")
+        print(
+            "Compiling puzzles: strictly preserving Days 1–11 (played since launch), upgrading Days 12–180 (tomorrow onward)..."
+        )
         for day, raw_target, original_clubs in canonical_schedule:
             # ── STRICT HISTORICAL PRESERVATION (Days 1–11) ──
             if day <= 11:
@@ -1070,13 +1470,18 @@ def generate_puzzles(p_clubs, player_metadata, club_to_entities, entity_name, to
             # ── TOMORROW ONWARD (Day 12+) ──
             target = NAME_ALIASES.get(raw_target, raw_target)
             meta = player_metadata.get(target, {})
-            nat = meta.get('nationality', '')
-            pos = meta.get('position', 'Forward')
+            nat = meta.get("nationality", "")
+            pos = meta.get("position", "Forward")
             cand_clubs = list(p_clubs.get(target, []))
 
             # Run 4-phase funnel optimizer with national teams
             res = find_best_chain_for_player(
-                target, cand_clubs, club_to_entities, rec_map, entity_name=entity_name, nationality=nat
+                target,
+                cand_clubs,
+                club_to_entities,
+                rec_map,
+                entity_name=entity_name,
+                nationality=nat,
             )
             chain = res[0]
             if chain and len(chain) >= 3:
@@ -1097,21 +1502,25 @@ def generate_puzzles(p_clubs, player_metadata, club_to_entities, entity_name, to
                 if not any(normalize_player_name(v) == target_norm for v in valid):
                     valid = sorted(dedupe_canonical_names(valid + [target]))
 
-                puzzle_rows.append({
-                    'game_day': day,
-                    'target_player': target,
-                    'target_nationality': nat,
-                    'target_position': pos,
-                    'total_steps': total_steps,
-                    'step_number': step_idx + 1,
-                    'new_constraint': c_text,
-                    'club': club,
-                    'active_constraints': json.dumps(cum_constraints, ensure_ascii=False),
-                    'active_clubs': json.dumps(cum_clubs, ensure_ascii=False),
-                    'valid_players': json.dumps(valid, ensure_ascii=False),
-                })
+                puzzle_rows.append(
+                    {
+                        "game_day": day,
+                        "target_player": target,
+                        "target_nationality": nat,
+                        "target_position": pos,
+                        "total_steps": total_steps,
+                        "step_number": step_idx + 1,
+                        "new_constraint": c_text,
+                        "club": club,
+                        "active_constraints": json.dumps(cum_constraints, ensure_ascii=False),
+                        "active_clubs": json.dumps(cum_clubs, ensure_ascii=False),
+                        "valid_players": json.dumps(valid, ensure_ascii=False),
+                    }
+                )
 
-        print(f"Successfully compiled {len(canonical_schedule)} canonical puzzles with {len(puzzle_rows)} total step records.")
+        print(
+            f"Successfully compiled {len(canonical_schedule)} canonical puzzles with {len(puzzle_rows)} total step records."
+        )
         return puzzle_rows
 
     # Fallback to generating new puzzles if no canonical file exists
@@ -1155,7 +1564,7 @@ def generate_puzzles(p_clubs, player_metadata, club_to_entities, entity_name, to
         selected_chain = res[0]
         score = res[1]
 
-        if not selected_chain or score == -float('inf') or len(selected_chain) < 2:
+        if not selected_chain or score == -float("inf") or len(selected_chain) < 2:
             continue
 
         steps_data = []
@@ -1173,46 +1582,54 @@ def generate_puzzles(p_clubs, player_metadata, club_to_entities, entity_name, to
                 valid_puzzle = False
                 break
 
-            steps_data.append({
-                'step_number': step_idx + 1,
-                'new_constraint': constraint_text,
-                'club': club,
-                'active_constraints': list(cumulative_constraints),
-                'active_clubs': list(cumulative_clubs),
-                'valid_players': valid_for_step
-            })
+            steps_data.append(
+                {
+                    "step_number": step_idx + 1,
+                    "new_constraint": constraint_text,
+                    "club": club,
+                    "active_constraints": list(cumulative_constraints),
+                    "active_clubs": list(cumulative_clubs),
+                    "valid_players": valid_for_step,
+                }
+            )
 
         if not valid_puzzle or len(steps_data) < 2:
             continue
 
         meta = player_metadata.get(candidate, {})
-        nat = meta.get('nationality', 'Unknown')
-        pos = meta.get('position', 'Forward')
+        nat = meta.get("nationality", "Unknown")
+        pos = meta.get("position", "Forward")
         total_steps = len(steps_data)
 
         puzzle_steps = []
         for step in steps_data:
-            puzzle_steps.append({
-                'target_player': candidate,
-                'target_nationality': nat,
-                'target_position': pos,
-                'total_steps': total_steps,
-                'step_number': step['step_number'],
-                'new_constraint': step['new_constraint'],
-                'club': step['club'],
-                'active_constraints': json.dumps(step['active_constraints'], ensure_ascii=False),
-                'active_clubs': json.dumps(step['active_clubs'], ensure_ascii=False),
-                'valid_players': json.dumps(step['valid_players'], ensure_ascii=False),
-            })
+            puzzle_steps.append(
+                {
+                    "target_player": candidate,
+                    "target_nationality": nat,
+                    "target_position": pos,
+                    "total_steps": total_steps,
+                    "step_number": step["step_number"],
+                    "new_constraint": step["new_constraint"],
+                    "club": step["club"],
+                    "active_constraints": json.dumps(
+                        step["active_constraints"], ensure_ascii=False
+                    ),
+                    "active_clubs": json.dumps(step["active_clubs"], ensure_ascii=False),
+                    "valid_players": json.dumps(step["valid_players"], ensure_ascii=False),
+                }
+            )
         all_puzzles.append(puzzle_steps)
 
     puzzle_rows = []
     for day_idx, p_steps in enumerate(all_puzzles[:total_puzzles], 1):
         for step in p_steps:
-            step['game_day'] = day_idx
+            step["game_day"] = day_idx
             puzzle_rows.append(step)
 
-    print(f"Successfully generated {len(all_puzzles)} puzzles with {len(puzzle_rows)} total step records.")
+    print(
+        f"Successfully generated {len(all_puzzles)} puzzles with {len(puzzle_rows)} total step records."
+    )
     return puzzle_rows
 
 
@@ -1245,36 +1662,50 @@ def _read_existing_chain_prefix(csv_path, preserve_max_day=180):
     return raw_prefix, header, max_day, used_targets
 
 
-def generate_append_puzzles(p_clubs, player_metadata, club_to_entities, entity_name, start_day, target_total_puzzles, used_targets_norm):
+def generate_append_puzzles(
+    p_clubs,
+    player_metadata,
+    club_to_entities,
+    entity_name,
+    start_day,
+    target_total_puzzles,
+    used_targets_norm,
+):
     """Generate append-only 4-phase puzzles for start_day..target_total_puzzles."""
     needed = max(0, target_total_puzzles - start_day + 1)
     if needed <= 0:
         return []
 
-    print(f"Generating {needed} new append-only Player Chain puzzles (Days {start_day}..{target_total_puzzles})...")
-    df_dest = pd.read_csv('daily_destination_games.csv') if os.path.exists('daily_destination_games.csv') else pd.DataFrame()
-    dest_stars = list(dict.fromkeys(df_dest['player_name'].tolist())) if not df_dest.empty else []
+    print(
+        f"Generating {needed} new append-only Player Chain puzzles (Days {start_day}..{target_total_puzzles})..."
+    )
+    df_dest = (
+        pd.read_csv("daily_destination_games.csv")
+        if os.path.exists("daily_destination_games.csv")
+        else pd.DataFrame()
+    )
+    dest_stars = list(dict.fromkeys(df_dest["player_name"].tolist())) if not df_dest.empty else []
 
     rec_map = build_recognizability_index(p_clubs, player_metadata)
 
     # Load all_players.json & all_clubs.json whitelists so every appended puzzle passes PuzzleVerifier
     all_players_norm = set()
-    if os.path.exists('all_players.json'):
-        with open('all_players.json', 'r', encoding='utf-8') as f_ap:
+    if os.path.exists("all_players.json"):
+        with open("all_players.json", "r", encoding="utf-8") as f_ap:
             for item in json.load(f_ap):
-                if isinstance(item, dict) and item.get('Name'):
-                    all_players_norm.add(normalize_player_name(item['Name']).lower())
-                    for al in item.get('Aliases') or item.get('aliases') or []:
+                if isinstance(item, dict) and item.get("Name"):
+                    all_players_norm.add(normalize_player_name(item["Name"]).lower())
+                    for al in item.get("Aliases") or item.get("aliases") or []:
                         if al:
                             all_players_norm.add(normalize_player_name(al).lower())
 
     all_clubs_norm = set()
-    if os.path.exists('all_clubs.json'):
-        with open('all_clubs.json', 'r', encoding='utf-8') as f_ac:
+    if os.path.exists("all_clubs.json"):
+        with open("all_clubs.json", "r", encoding="utf-8") as f_ac:
             for item in json.load(f_ac):
-                if isinstance(item, dict) and item.get('name'):
-                    all_clubs_norm.add(normalize_player_name(item['name']).lower())
-                    for al in item.get('aliases') or []:
+                if isinstance(item, dict) and item.get("name"):
+                    all_clubs_norm.add(normalize_player_name(item["name"]).lower())
+                    for al in item.get("aliases") or []:
                         if al:
                             all_clubs_norm.add(normalize_player_name(al).lower())
 
@@ -1325,11 +1756,13 @@ def generate_append_puzzles(p_clubs, player_metadata, club_to_entities, entity_n
         if len(new_puzzles) >= needed:
             break
         meta = player_metadata.get(candidate, {})
-        nat = normalize_nationality(meta.get('nationality', '') or '')
-        pos = meta.get('position', 'Forward') or 'Forward'
+        nat = normalize_nationality(meta.get("nationality", "") or "")
+        pos = meta.get("position", "Forward") or "Forward"
         cand_clubs = [
-            c for c in p_clubs.get(candidate, [])
-            if c != nat and (not all_clubs_norm or normalize_player_name(c).lower() in all_clubs_norm)
+            c
+            for c in p_clubs.get(candidate, [])
+            if c != nat
+            and (not all_clubs_norm or normalize_player_name(c).lower() in all_clubs_norm)
         ]
         if len(cand_clubs) + (1 if nat and nat in club_to_entities else 0) < 4:
             continue
@@ -1337,20 +1770,27 @@ def generate_append_puzzles(p_clubs, player_metadata, club_to_entities, entity_n
         # Sort and cap cand_clubs to top 7 to keep permutation search fast
         cand_clubs.sort(key=lambda c: len(club_to_entities.get(c, set())), reverse=True)
         res = find_best_chain_for_player(
-            candidate, cand_clubs[:7], club_to_entities, rec_map, entity_name=entity_name, nationality=nat
+            candidate,
+            cand_clubs[:7],
+            club_to_entities,
+            rec_map,
+            entity_name=entity_name,
+            nationality=nat,
         )
         chain = res[0]
         if not chain or len(chain) != 4:
             continue
 
         # Verify all non-nationality clubs exist in all_clubs_norm
-        if all_clubs_norm and any(c != nat and normalize_player_name(c).lower() not in all_clubs_norm for c in chain):
+        if all_clubs_norm and any(
+            c != nat and normalize_player_name(c).lower() not in all_clubs_norm for c in chain
+        ):
             continue
 
         cum_clubs = []
         cum_constraints = []
         steps_rows = []
-        prev_pool = float('inf')
+        prev_pool = float("inf")
         ok = True
         for step_idx, club in enumerate(chain):
             cum_clubs.append(club)
@@ -1368,18 +1808,20 @@ def generate_append_puzzles(p_clubs, player_metadata, club_to_entities, entity_n
                 ok = False
                 break
             prev_pool = pool_sz
-            steps_rows.append({
-                'target_player': candidate,
-                'target_nationality': nat,
-                'target_position': pos,
-                'total_steps': len(chain),
-                'step_number': step_idx + 1,
-                'new_constraint': c_text,
-                'club': club,
-                'active_constraints': json.dumps(cum_constraints, ensure_ascii=False),
-                'active_clubs': json.dumps(cum_clubs, ensure_ascii=False),
-                'valid_players': json.dumps(valid, ensure_ascii=False),
-            })
+            steps_rows.append(
+                {
+                    "target_player": candidate,
+                    "target_nationality": nat,
+                    "target_position": pos,
+                    "total_steps": len(chain),
+                    "step_number": step_idx + 1,
+                    "new_constraint": c_text,
+                    "club": club,
+                    "active_constraints": json.dumps(cum_constraints, ensure_ascii=False),
+                    "active_clubs": json.dumps(cum_clubs, ensure_ascii=False),
+                    "valid_players": json.dumps(valid, ensure_ascii=False),
+                }
+            )
 
         if not ok or prev_pool > 3:
             continue
@@ -1389,14 +1831,16 @@ def generate_append_puzzles(p_clubs, player_metadata, club_to_entities, entity_n
     for idx_p, p_steps in enumerate(new_puzzles):
         day_num = start_day + idx_p
         for st in p_steps:
-            st['game_day'] = day_num
+            st["game_day"] = day_num
             puzzle_rows.append(st)
 
-    print(f"Generated {len(new_puzzles)}/{needed} new 4-phase Player Chain puzzles ({len(puzzle_rows)} step rows).")
+    print(
+        f"Generated {len(new_puzzles)}/{needed} new 4-phase Player Chain puzzles ({len(puzzle_rows)} step rows)."
+    )
     return puzzle_rows
 
 
-def refresh_existing_player_chain_metadata(out_file='daily_player_chain_games.csv'):
+def refresh_existing_player_chain_metadata(out_file="daily_player_chain_games.csv"):
     """Rebuilds .player_career_db.pkl in place and refreshes target_position/target_nationality in daily_player_chain_games.csv."""
     _, player_metadata, _, _, _ = reconcile_cached_career_db()
     by_norm = {}
@@ -1405,25 +1849,25 @@ def refresh_existing_player_chain_metadata(out_file='daily_player_chain_games.cs
         if nk and nk not in by_norm:
             by_norm[nk] = meta
 
-    with open(out_file, 'r', encoding='utf-8', newline='') as f:
+    with open(out_file, "r", encoding="utf-8", newline="") as f:
         reader = csv.DictReader(f)
         fieldnames = reader.fieldnames
         rows = list(reader)
 
     updated = 0
     for row in rows:
-        tp = row.get('target_player', '')
+        tp = row.get("target_player", "")
         meta = player_metadata.get(tp) or by_norm.get(normalize_player_name(tp))
-        new_pos = (meta.get('position') if meta else '') or row.get('target_position', '')
+        new_pos = (meta.get("position") if meta else "") or row.get("target_position", "")
         if new_pos:
             new_pos = to_macro_pos(new_pos)
-        if new_pos and row.get('target_position') != new_pos:
-            row['target_position'] = new_pos
+        if new_pos and row.get("target_position") != new_pos:
+            row["target_position"] = new_pos
             updated += 1
-        if meta and meta.get('nationality') and not row.get('target_nationality'):
-            row['target_nationality'] = meta['nationality']
+        if meta and meta.get("nationality") and not row.get("target_nationality"):
+            row["target_nationality"] = meta["nationality"]
 
-    with open(out_file, 'w', encoding='utf-8', newline='') as f:
+    with open(out_file, "w", encoding="utf-8", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()
         writer.writerows(rows)
@@ -1432,29 +1876,42 @@ def refresh_existing_player_chain_metadata(out_file='daily_player_chain_games.cs
 
 def main():
     parser = argparse.ArgumentParser(description="Build or append-expand Player Chain dataset")
-    parser.add_argument('--refresh-metadata', action='store_true', help="Rebuild .player_career_db.pkl metadata from canonicalized all_players.json and refresh daily_player_chain_games.csv")
-    parser.add_argument('--target-days', type=int, default=360, help="Target total days (default: 360)")
-    parser.add_argument('--preserve-days', type=int, default=180, help="Preserve existing Days 1..N verbatim (default: 180)")
+    parser.add_argument(
+        "--refresh-metadata",
+        action="store_true",
+        help="Rebuild .player_career_db.pkl metadata from canonicalized all_players.json and refresh daily_player_chain_games.csv",
+    )
+    parser.add_argument(
+        "--target-days", type=int, default=360, help="Target total days (default: 360)"
+    )
+    parser.add_argument(
+        "--preserve-days",
+        type=int,
+        default=180,
+        help="Preserve existing Days 1..N verbatim (default: 180)",
+    )
     args = parser.parse_args()
 
     if args.refresh_metadata:
-        refresh_existing_player_chain_metadata('daily_player_chain_games.csv')
+        refresh_existing_player_chain_metadata("daily_player_chain_games.csv")
         return
 
-    p_clubs, player_metadata, club_to_entities, entity_name, entity_clubs = build_player_career_database()
-    out_file = 'daily_player_chain_games.csv'
+    p_clubs, player_metadata, club_to_entities, entity_name, entity_clubs = (
+        build_player_career_database()
+    )
+    out_file = "daily_player_chain_games.csv"
     fieldnames = [
-        'game_day',
-        'target_player',
-        'target_nationality',
-        'target_position',
-        'total_steps',
-        'step_number',
-        'new_constraint',
-        'club',
-        'active_constraints',
-        'active_clubs',
-        'valid_players',
+        "game_day",
+        "target_player",
+        "target_nationality",
+        "target_position",
+        "total_steps",
+        "step_number",
+        "new_constraint",
+        "club",
+        "active_constraints",
+        "active_clubs",
+        "valid_players",
     ]
 
     raw_prefix, existing_cols, existing_max_day, used_targets_norm = _read_existing_chain_prefix(
@@ -1470,15 +1927,19 @@ def main():
             target_total_puzzles=args.target_days,
             used_targets_norm=used_targets_norm,
         )
-        with open(out_file, 'w', encoding='utf-8', newline='') as f:
+        with open(out_file, "w", encoding="utf-8", newline="") as f:
             f.write(raw_prefix)
             writer = csv.DictWriter(f, fieldnames=existing_cols or fieldnames)
             writer.writerows(new_rows)
-        print(f"Saved append-expanded dataset ({args.target_days} days, preserved 1..{existing_max_day}) to {out_file}.")
+        print(
+            f"Saved append-expanded dataset ({args.target_days} days, preserved 1..{existing_max_day}) to {out_file}."
+        )
         return
 
-    puzzle_rows = generate_puzzles(p_clubs, player_metadata, club_to_entities, entity_name, total_puzzles=args.target_days)
-    with open(out_file, 'w', encoding='utf-8', newline='') as f:
+    puzzle_rows = generate_puzzles(
+        p_clubs, player_metadata, club_to_entities, entity_name, total_puzzles=args.target_days
+    )
+    with open(out_file, "w", encoding="utf-8", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()
         writer.writerows(puzzle_rows)
@@ -1486,5 +1947,5 @@ def main():
     print(f"Saved dataset to {out_file}.")
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

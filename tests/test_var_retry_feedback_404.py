@@ -12,7 +12,6 @@ REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 class TestVarRetryFeedback404(unittest.TestCase):
-
     def _read(self, rel_path):
         with open(os.path.join(REPO_ROOT, rel_path), "r", encoding="utf-8") as f:
             return f.read()
@@ -26,7 +25,9 @@ class TestVarRetryFeedback404(unittest.TestCase):
         self.assertIn("1 VAR TOKEN PRESERVED FOR RETRY", content)
         self.assertIn('id="var-retry-btn"', content)
         self.assertIn("RETRY VAR", content)
-        self.assertIn("modalBackdrop.remove();\n                            startVarReview(opts);", content)
+        self.assertIn(
+            "modalBackdrop.remove();\n                            startVarReview(opts);", content
+        )
 
     def test_wrong_guesses_persists_var_appeal_and_renders_inline_button(self):
         content = self._read("games/footy-ui.js")
@@ -52,7 +53,9 @@ class TestVarRetryFeedback404(unittest.TestCase):
         self.assertIn("showFeedbackError(", feedback_block)
         # Ensure inputs are only cleared after checking status === 'success'
         status_check_idx = feedback_block.index("data.status !== 'success'")
-        clear_msg_idx = feedback_block.index("modal.querySelector('#fa-feedback-message').value = ''")
+        clear_msg_idx = feedback_block.index(
+            "modal.querySelector('#fa-feedback-message').value = ''"
+        )
         self.assertGreater(clear_msg_idx, status_check_idx)
 
     def test_404_uses_root_relative_paths_and_es_locale_routing(self):
@@ -73,10 +76,17 @@ class TestVarRetryFeedback404(unittest.TestCase):
             'src="/games/footy-i18n.js"',
             'src="/games/footy-ui.js"',
         ]:
-            self.assertIn(expected, content, f"Missing root-relative reference {expected} in 404.html")
+            self.assertIn(
+                expected, content, f"Missing root-relative reference {expected} in 404.html"
+            )
 
         # No leftover relative asset/script/game links
-        self.assertIsNone(re.search(r'(?:href|src)="(?:assets|games|favicon\.ico|privacy\.html|terms\.html|index\.html)', content))
+        self.assertIsNone(
+            re.search(
+                r'(?:href|src)="(?:assets|games|favicon\.ico|privacy\.html|terms\.html|index\.html)',
+                content,
+            )
+        )
 
         # Spanish /es/ routing logic
         self.assertIn("pathname.indexOf('/es/') === 0", content)

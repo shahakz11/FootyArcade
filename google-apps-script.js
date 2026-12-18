@@ -1,6 +1,6 @@
 /**
  * Google Apps Script Web App for FootyArcade / Playmaker
- * 
+ *
  * Instructions:
  * 1. Open your Google Sheet (https://docs.google.com/spreadsheets/d/1ZNJ57i7kVUYrdW4q4S3lRe4NqYUM7-lL4RQtSzX0_8Q).
  * 2. Click "Extensions" -> "Apps Script".
@@ -24,9 +24,9 @@
  * Run this function once from the Apps Script editor toolbar to grant UrlFetchApp permissions!
  */
 function authorizeScript() {
-  var testUrl = "https://httpbin.org/get";
+  var testUrl = 'https://httpbin.org/get';
   var res = UrlFetchApp.fetch(testUrl);
-  Logger.log("UrlFetchApp authorized successfully! Response code: " + res.getResponseCode());
+  Logger.log('UrlFetchApp authorized successfully! Response code: ' + res.getResponseCode());
 }
 
 var CACHE_MAX_BYTES = 95 * 1024; // Safety margin below Apps Script CacheService 100 KB per-key limit
@@ -76,7 +76,11 @@ function getUtf8ByteLength_(str) {
  * Safely returns CacheService.getScriptCache() or null if unavailable.
  */
 function getScriptCacheSafe_() {
-  if (typeof CacheService === 'undefined' || !CacheService || typeof CacheService.getScriptCache !== 'function') {
+  if (
+    typeof CacheService === 'undefined' ||
+    !CacheService ||
+    typeof CacheService.getScriptCache !== 'function'
+  ) {
     return null;
   }
   try {
@@ -229,10 +233,12 @@ function sanitizeRow(row) {
  * Resolves feedback payload into an array matching the sheet's actual header names dynamically.
  */
 function buildFeedbackRow(headers, payload, timestamp) {
-  return headers.map(function(header) {
+  return headers.map(function (header) {
     var h = (header || '').toString().trim().toLowerCase();
     if (h.indexOf('back') !== -1) {
-      return payload.isBackInTime !== undefined && payload.isBackInTime !== null ? payload.isBackInTime : '';
+      return payload.isBackInTime !== undefined && payload.isBackInTime !== null
+        ? payload.isBackInTime
+        : '';
     }
     if (h.indexOf('time') !== -1 || h.indexOf('date') !== -1) {
       return timestamp;
@@ -246,7 +252,11 @@ function buildFeedbackRow(headers, payload, timestamp) {
     if (h.indexOf('category') !== -1 || h.indexOf('type') !== -1) {
       return payload.category || '';
     }
-    if (h.indexOf('message') !== -1 || h.indexOf('feedback') !== -1 || h.indexOf('comment') !== -1) {
+    if (
+      h.indexOf('message') !== -1 ||
+      h.indexOf('feedback') !== -1 ||
+      h.indexOf('comment') !== -1
+    ) {
       return payload.message || '';
     }
     if (h.indexOf('email') !== -1) {
@@ -275,27 +285,63 @@ function buildFeedbackRow(headers, payload, timestamp) {
  * Resolves event payload into an array matching the sheet's actual header names dynamically.
  */
 function buildEventsRow(headers, payload, timestamp) {
-  return headers.map(function(header) {
+  return headers.map(function (header) {
     var h = (header || '').toString().trim().toLowerCase();
-    if (h.indexOf('back') !== -1) return payload.isBackInTime !== undefined ? payload.isBackInTime : '';
+    if (h.indexOf('back') !== -1)
+      return payload.isBackInTime !== undefined ? payload.isBackInTime : '';
     if (h.indexOf('time') !== -1 || h.indexOf('date') !== -1) return timestamp;
     if (h.indexOf('event') !== -1) return payload.eventName || '';
     if (h.indexOf('game') !== -1) return payload.gameId || '';
     if (h.indexOf('puzzle id') !== -1 || h === 'puzzle_id' || h === 'puzzle id') {
-      return payload.puzzleId !== undefined ? payload.puzzleId : (payload.puzzleNum !== undefined ? payload.puzzleNum : 0);
+      return payload.puzzleId !== undefined
+        ? payload.puzzleId
+        : payload.puzzleNum !== undefined
+          ? payload.puzzleNum
+          : 0;
     }
-    if (h.indexOf('puzzle') !== -1 || h.indexOf('puzzle num') !== -1 || h === 'puzzle number' || h === 'puzzle #') {
-      return payload.puzzleNum !== undefined ? payload.puzzleNum : (payload.puzzleId !== undefined ? payload.puzzleId : 0);
+    if (
+      h.indexOf('puzzle') !== -1 ||
+      h.indexOf('puzzle num') !== -1 ||
+      h === 'puzzle number' ||
+      h === 'puzzle #'
+    ) {
+      return payload.puzzleNum !== undefined
+        ? payload.puzzleNum
+        : payload.puzzleId !== undefined
+          ? payload.puzzleId
+          : 0;
     }
     if (h.indexOf('max') !== -1) return payload.maxScore !== undefined ? payload.maxScore : '';
     if (h === 'score') return payload.score !== undefined ? payload.score : '';
-    if (h.indexOf('live') !== -1) return payload.lives !== undefined ? payload.lives : (payload.livesLeft !== undefined ? payload.livesLeft : '');
+    if (h.indexOf('live') !== -1)
+      return payload.lives !== undefined
+        ? payload.lives
+        : payload.livesLeft !== undefined
+          ? payload.livesLeft
+          : '';
     if (h === 'won') return payload.won !== undefined ? payload.won : '';
-    if (h === 'outcome' || h.indexOf('outcome') !== -1) return payload.outcome !== undefined ? payload.outcome : '';
-    if (h === 'locale' || h === 'lang' || h.indexOf('locale') !== -1 || h.indexOf('language') !== -1) return payload.locale || '';
-    if (h.indexOf('correct') !== -1) return payload.isCorrect !== undefined ? payload.isCorrect : (payload.correct !== undefined ? payload.correct : '');
+    if (h === 'outcome' || h.indexOf('outcome') !== -1)
+      return payload.outcome !== undefined ? payload.outcome : '';
+    if (
+      h === 'locale' ||
+      h === 'lang' ||
+      h.indexOf('locale') !== -1 ||
+      h.indexOf('language') !== -1
+    )
+      return payload.locale || '';
+    if (h.indexOf('correct') !== -1)
+      return payload.isCorrect !== undefined
+        ? payload.isCorrect
+        : payload.correct !== undefined
+          ? payload.correct
+          : '';
     if (h.indexOf('guess') !== -1) return payload.guess !== undefined ? payload.guess : '';
-    if (h.indexOf('step') !== -1 || h.indexOf('slot') !== -1) return payload.step !== undefined ? payload.step : (payload.slot !== undefined ? payload.slot : '');
+    if (h.indexOf('step') !== -1 || h.indexOf('slot') !== -1)
+      return payload.step !== undefined
+        ? payload.step
+        : payload.slot !== undefined
+          ? payload.slot
+          : '';
     if (h.indexOf('target') !== -1) return payload.target !== undefined ? payload.target : '';
     if (h.indexOf('detail') !== -1 || h.indexOf('extra') !== -1) return payload.extraDetails || '';
     if (h.indexOf('source') !== -1 || h.indexOf('traffic') !== -1 || h.indexOf('referrer') !== -1) {
@@ -334,16 +380,21 @@ function ensureEventsHeaders(sheet) {
     'URL',
     'Visitor ID',
     'Session ID',
-    'URL Source'
+    'URL Source',
   ];
 
   if (lastCol === 0) {
     sheet.appendRow(defaultEventsHeaders);
-    sheet.getRange(1, 1, 1, defaultEventsHeaders.length)
+    sheet
+      .getRange(1, 1, 1, defaultEventsHeaders.length)
       .setFontWeight('bold')
       .setBackground('#1c1b1b')
       .setFontColor('#ffffff');
-    safeCachePutJson_(SHEET_HEADERS_CACHE_KEY_EVENTS, defaultEventsHeaders, SHEET_HEADERS_CACHE_TTL_SECONDS);
+    safeCachePutJson_(
+      SHEET_HEADERS_CACHE_KEY_EVENTS,
+      defaultEventsHeaders,
+      SHEET_HEADERS_CACHE_TTL_SECONDS
+    );
     return defaultEventsHeaders;
   }
 
@@ -353,26 +404,116 @@ function ensureEventsHeaders(sheet) {
   }
 
   var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
-  var norm = headers.map(function(h) { return (h || '').toString().trim().toLowerCase(); });
+  var norm = headers.map(function (h) {
+    return (h || '').toString().trim().toLowerCase();
+  });
 
   var expectedCols = [
-    { name: 'Puzzle ID', check: function(n) { return n.some(function(h) { return h.indexOf('puzzle id') !== -1 || h === 'puzzle_id'; }); } },
-    { name: 'Outcome', check: function(n) { return n.some(function(h) { return h === 'outcome' || h.indexOf('outcome') !== -1; }); } },
-    { name: 'Locale', check: function(n) { return n.some(function(h) { return h === 'locale' || h === 'lang' || h.indexOf('locale') !== -1 || h.indexOf('language') !== -1; }); } },
-    { name: 'Is Back In Time', check: function(n) { return n.some(function(h) { return h.indexOf('back') !== -1; }); } },
-    { name: 'Is Correct', check: function(n) { return n.some(function(h) { return h.indexOf('correct') !== -1; }); } },
-    { name: 'Guess', check: function(n) { return n.some(function(h) { return h.indexOf('guess') !== -1; }); } },
-    { name: 'Step', check: function(n) { return n.some(function(h) { return h.indexOf('step') !== -1 || h.indexOf('slot') !== -1; }); } },
-    { name: 'Target', check: function(n) { return n.some(function(h) { return h.indexOf('target') !== -1; }); } },
-    { name: 'Visitor ID', check: function(n) { return n.some(function(h) { return h.indexOf('visitor') !== -1; }); } },
-    { name: 'Session ID', check: function(n) { return n.some(function(h) { return h.indexOf('session') !== -1; }); } },
-    { name: 'URL Source', check: function(n) { return n.some(function(h) { return h.indexOf('source') !== -1 || h.indexOf('traffic') !== -1 || h.indexOf('referrer') !== -1; }); } }
+    {
+      name: 'Puzzle ID',
+      check: function (n) {
+        return n.some(function (h) {
+          return h.indexOf('puzzle id') !== -1 || h === 'puzzle_id';
+        });
+      },
+    },
+    {
+      name: 'Outcome',
+      check: function (n) {
+        return n.some(function (h) {
+          return h === 'outcome' || h.indexOf('outcome') !== -1;
+        });
+      },
+    },
+    {
+      name: 'Locale',
+      check: function (n) {
+        return n.some(function (h) {
+          return (
+            h === 'locale' ||
+            h === 'lang' ||
+            h.indexOf('locale') !== -1 ||
+            h.indexOf('language') !== -1
+          );
+        });
+      },
+    },
+    {
+      name: 'Is Back In Time',
+      check: function (n) {
+        return n.some(function (h) {
+          return h.indexOf('back') !== -1;
+        });
+      },
+    },
+    {
+      name: 'Is Correct',
+      check: function (n) {
+        return n.some(function (h) {
+          return h.indexOf('correct') !== -1;
+        });
+      },
+    },
+    {
+      name: 'Guess',
+      check: function (n) {
+        return n.some(function (h) {
+          return h.indexOf('guess') !== -1;
+        });
+      },
+    },
+    {
+      name: 'Step',
+      check: function (n) {
+        return n.some(function (h) {
+          return h.indexOf('step') !== -1 || h.indexOf('slot') !== -1;
+        });
+      },
+    },
+    {
+      name: 'Target',
+      check: function (n) {
+        return n.some(function (h) {
+          return h.indexOf('target') !== -1;
+        });
+      },
+    },
+    {
+      name: 'Visitor ID',
+      check: function (n) {
+        return n.some(function (h) {
+          return h.indexOf('visitor') !== -1;
+        });
+      },
+    },
+    {
+      name: 'Session ID',
+      check: function (n) {
+        return n.some(function (h) {
+          return h.indexOf('session') !== -1;
+        });
+      },
+    },
+    {
+      name: 'URL Source',
+      check: function (n) {
+        return n.some(function (h) {
+          return (
+            h.indexOf('source') !== -1 ||
+            h.indexOf('traffic') !== -1 ||
+            h.indexOf('referrer') !== -1
+          );
+        });
+      },
+    },
   ];
 
   for (var i = 0; i < expectedCols.length; i++) {
     if (!expectedCols[i].check(norm)) {
       var nextCol = sheet.getLastColumn() + 1;
-      sheet.getRange(1, nextCol).setValue(expectedCols[i].name)
+      sheet
+        .getRange(1, nextCol)
+        .setValue(expectedCols[i].name)
         .setFontWeight('bold')
         .setBackground('#1c1b1b')
         .setFontColor('#ffffff');
@@ -403,14 +544,19 @@ function ensureFeedbackHeaders(sheet) {
       'Puzzle Number',
       'Puzzle ID',
       'Back in Time',
-      'Disputed Guess'
+      'Disputed Guess',
     ];
     sheet.appendRow(defaultHeaders);
-    sheet.getRange(1, 1, 1, defaultHeaders.length)
+    sheet
+      .getRange(1, 1, 1, defaultHeaders.length)
       .setFontWeight('bold')
       .setBackground('#1c1b1b')
       .setFontColor('#ffffff');
-    safeCachePutJson_(SHEET_HEADERS_CACHE_KEY_FEEDBACK, defaultHeaders, SHEET_HEADERS_CACHE_TTL_SECONDS);
+    safeCachePutJson_(
+      SHEET_HEADERS_CACHE_KEY_FEEDBACK,
+      defaultHeaders,
+      SHEET_HEADERS_CACHE_TTL_SECONDS
+    );
     return defaultHeaders;
   }
 
@@ -420,22 +566,75 @@ function ensureFeedbackHeaders(sheet) {
   }
 
   var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
-  var norm = headers.map(function(h) { return (h || '').toString().trim().toLowerCase(); });
+  var norm = headers.map(function (h) {
+    return (h || '').toString().trim().toLowerCase();
+  });
 
   var expectedCols = [
-    { name: 'Visitor ID', check: function(n) { return n.some(function(h) { return h.indexOf('visitor') !== -1; }); } },
-    { name: 'Session ID', check: function(n) { return n.some(function(h) { return h.indexOf('session') !== -1; }); } },
-    { name: 'Game ID', check: function(n) { return n.some(function(h) { return h.indexOf('game') !== -1; }); } },
-    { name: 'Puzzle Number', check: function(n) { return n.some(function(h) { return h.indexOf('puzzle') !== -1 && h.indexOf('puzzle id') === -1 && h !== 'puzzle_id'; }); } },
-    { name: 'Puzzle ID', check: function(n) { return n.some(function(h) { return h.indexOf('puzzle id') !== -1 || h === 'puzzle_id'; }); } },
-    { name: 'Back in Time', check: function(n) { return n.some(function(h) { return h.indexOf('back') !== -1; }); } },
-    { name: 'Disputed Guess', check: function(n) { return n.some(function(h) { return h.indexOf('guess') !== -1; }); } }
+    {
+      name: 'Visitor ID',
+      check: function (n) {
+        return n.some(function (h) {
+          return h.indexOf('visitor') !== -1;
+        });
+      },
+    },
+    {
+      name: 'Session ID',
+      check: function (n) {
+        return n.some(function (h) {
+          return h.indexOf('session') !== -1;
+        });
+      },
+    },
+    {
+      name: 'Game ID',
+      check: function (n) {
+        return n.some(function (h) {
+          return h.indexOf('game') !== -1;
+        });
+      },
+    },
+    {
+      name: 'Puzzle Number',
+      check: function (n) {
+        return n.some(function (h) {
+          return h.indexOf('puzzle') !== -1 && h.indexOf('puzzle id') === -1 && h !== 'puzzle_id';
+        });
+      },
+    },
+    {
+      name: 'Puzzle ID',
+      check: function (n) {
+        return n.some(function (h) {
+          return h.indexOf('puzzle id') !== -1 || h === 'puzzle_id';
+        });
+      },
+    },
+    {
+      name: 'Back in Time',
+      check: function (n) {
+        return n.some(function (h) {
+          return h.indexOf('back') !== -1;
+        });
+      },
+    },
+    {
+      name: 'Disputed Guess',
+      check: function (n) {
+        return n.some(function (h) {
+          return h.indexOf('guess') !== -1;
+        });
+      },
+    },
   ];
 
   for (var i = 0; i < expectedCols.length; i++) {
     if (!expectedCols[i].check(norm)) {
       var nextCol = sheet.getLastColumn() + 1;
-      sheet.getRange(1, nextCol).setValue(expectedCols[i].name)
+      sheet
+        .getRange(1, nextCol)
+        .setValue(expectedCols[i].name)
         .setFontWeight('bold')
         .setBackground('#1c1b1b')
         .setFontColor('#ffffff');
@@ -482,53 +681,232 @@ function ensureVarReviewsHeaders(sheet) {
     'Full AI Response (Raw JSON)',
     'Full Request Payload',
     'Error / Exception Details',
-    'URL'
+    'URL',
   ];
 
   if (lastCol === 0) {
     sheet.appendRow(defaultVarHeaders);
-    sheet.getRange(1, 1, 1, defaultVarHeaders.length)
+    sheet
+      .getRange(1, 1, 1, defaultVarHeaders.length)
       .setFontWeight('bold')
       .setBackground('#1c1b1b')
       .setFontColor('#39ff14');
-    safeCachePutJson_(SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS, defaultVarHeaders, SHEET_HEADERS_CACHE_TTL_SECONDS);
+    safeCachePutJson_(
+      SHEET_HEADERS_CACHE_KEY_VAR_REVIEWS,
+      defaultVarHeaders,
+      SHEET_HEADERS_CACHE_TTL_SECONDS
+    );
     return defaultVarHeaders;
   }
 
   var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
-  var norm = headers.map(function(h) { return (h || '').toString().trim().toLowerCase(); });
+  var norm = headers.map(function (h) {
+    return (h || '').toString().trim().toLowerCase();
+  });
 
   var expectedCols = [
-    { name: 'Timestamp', check: function(n) { return n.some(function(h) { return h.indexOf('time') !== -1 || h.indexOf('date') !== -1; }); } },
-    { name: 'Visitor ID', check: function(n) { return n.some(function(h) { return h.indexOf('visitor') !== -1; }); } },
-    { name: 'Session ID', check: function(n) { return n.some(function(h) { return h.indexOf('session') !== -1; }); } },
-    { name: 'Game ID', check: function(n) { return n.some(function(h) { return h.indexOf('game') !== -1; }); } },
-    { name: 'Puzzle Number', check: function(n) { return n.some(function(h) { return (h.indexOf('puzzle') !== -1 && h.indexOf('id') === -1) || h.indexOf('puzzle num') !== -1; }); } },
-    { name: 'Puzzle ID', check: function(n) { return n.some(function(h) { return h.indexOf('puzzle id') !== -1 || h === 'puzzle_id'; }); } },
-    { name: 'Theme', check: function(n) { return n.some(function(h) { return h.indexOf('theme') !== -1; }); } },
-    { name: 'Guessed Player', check: function(n) { return n.some(function(h) { return h.indexOf('guess') !== -1 || h.indexOf('player') !== -1; }); } },
-    { name: 'Decision', check: function(n) { return n.some(function(h) { return h.indexOf('decision') !== -1 || h.indexOf('status') !== -1; }); } },
-    { name: 'Reason', check: function(n) { return n.some(function(h) { return h.indexOf('reason') !== -1 || h.indexOf('explanation') !== -1; }); } },
-    { name: 'Stat', check: function(n) { return n.some(function(h) { return h === 'stat' || (h.indexOf('stat') !== -1 && h.indexOf('status') === -1); }); } },
-    { name: 'Fee Amount', check: function(n) { return n.some(function(h) { return h.indexOf('fee') !== -1; }); } },
-    { name: 'Year', check: function(n) { return n.some(function(h) { return h === 'year'; }); } },
-    { name: 'From Club', check: function(n) { return n.some(function(h) { return h.indexOf('from') !== -1; }); } },
-    { name: 'To Club', check: function(n) { return n.some(function(h) { return h.indexOf('to') !== -1 && h.indexOf('visitor') === -1; }); } },
-    { name: 'Goals', check: function(n) { return n.some(function(h) { return h.indexOf('goal') !== -1; }); } },
-    { name: 'Appearances', check: function(n) { return n.some(function(h) { return h.indexOf('app') !== -1; }); } },
-    { name: 'Nationality', check: function(n) { return n.some(function(h) { return h.indexOf('nation') !== -1; }); } },
-    { name: 'Model Used', check: function(n) { return n.some(function(h) { return h.indexOf('model') !== -1; }); } },
-    { name: 'Prompt Sent to AI', check: function(n) { return n.some(function(h) { return h.indexOf('prompt') !== -1; }); } },
-    { name: 'Full AI Response (Raw JSON)', check: function(n) { return n.some(function(h) { return h.indexOf('response') !== -1 || h.indexOf('raw') !== -1; }); } },
-    { name: 'Full Request Payload', check: function(n) { return n.some(function(h) { return h.indexOf('payload') !== -1 || h.indexOf('request') !== -1; }); } },
-    { name: 'Error / Exception Details', check: function(n) { return n.some(function(h) { return h.indexOf('error') !== -1 || h.indexOf('exception') !== -1; }); } },
-    { name: 'URL', check: function(n) { return n.some(function(h) { return h === 'url' || h.indexOf('page') !== -1; }); } }
+    {
+      name: 'Timestamp',
+      check: function (n) {
+        return n.some(function (h) {
+          return h.indexOf('time') !== -1 || h.indexOf('date') !== -1;
+        });
+      },
+    },
+    {
+      name: 'Visitor ID',
+      check: function (n) {
+        return n.some(function (h) {
+          return h.indexOf('visitor') !== -1;
+        });
+      },
+    },
+    {
+      name: 'Session ID',
+      check: function (n) {
+        return n.some(function (h) {
+          return h.indexOf('session') !== -1;
+        });
+      },
+    },
+    {
+      name: 'Game ID',
+      check: function (n) {
+        return n.some(function (h) {
+          return h.indexOf('game') !== -1;
+        });
+      },
+    },
+    {
+      name: 'Puzzle Number',
+      check: function (n) {
+        return n.some(function (h) {
+          return (
+            (h.indexOf('puzzle') !== -1 && h.indexOf('id') === -1) || h.indexOf('puzzle num') !== -1
+          );
+        });
+      },
+    },
+    {
+      name: 'Puzzle ID',
+      check: function (n) {
+        return n.some(function (h) {
+          return h.indexOf('puzzle id') !== -1 || h === 'puzzle_id';
+        });
+      },
+    },
+    {
+      name: 'Theme',
+      check: function (n) {
+        return n.some(function (h) {
+          return h.indexOf('theme') !== -1;
+        });
+      },
+    },
+    {
+      name: 'Guessed Player',
+      check: function (n) {
+        return n.some(function (h) {
+          return h.indexOf('guess') !== -1 || h.indexOf('player') !== -1;
+        });
+      },
+    },
+    {
+      name: 'Decision',
+      check: function (n) {
+        return n.some(function (h) {
+          return h.indexOf('decision') !== -1 || h.indexOf('status') !== -1;
+        });
+      },
+    },
+    {
+      name: 'Reason',
+      check: function (n) {
+        return n.some(function (h) {
+          return h.indexOf('reason') !== -1 || h.indexOf('explanation') !== -1;
+        });
+      },
+    },
+    {
+      name: 'Stat',
+      check: function (n) {
+        return n.some(function (h) {
+          return h === 'stat' || (h.indexOf('stat') !== -1 && h.indexOf('status') === -1);
+        });
+      },
+    },
+    {
+      name: 'Fee Amount',
+      check: function (n) {
+        return n.some(function (h) {
+          return h.indexOf('fee') !== -1;
+        });
+      },
+    },
+    {
+      name: 'Year',
+      check: function (n) {
+        return n.some(function (h) {
+          return h === 'year';
+        });
+      },
+    },
+    {
+      name: 'From Club',
+      check: function (n) {
+        return n.some(function (h) {
+          return h.indexOf('from') !== -1;
+        });
+      },
+    },
+    {
+      name: 'To Club',
+      check: function (n) {
+        return n.some(function (h) {
+          return h.indexOf('to') !== -1 && h.indexOf('visitor') === -1;
+        });
+      },
+    },
+    {
+      name: 'Goals',
+      check: function (n) {
+        return n.some(function (h) {
+          return h.indexOf('goal') !== -1;
+        });
+      },
+    },
+    {
+      name: 'Appearances',
+      check: function (n) {
+        return n.some(function (h) {
+          return h.indexOf('app') !== -1;
+        });
+      },
+    },
+    {
+      name: 'Nationality',
+      check: function (n) {
+        return n.some(function (h) {
+          return h.indexOf('nation') !== -1;
+        });
+      },
+    },
+    {
+      name: 'Model Used',
+      check: function (n) {
+        return n.some(function (h) {
+          return h.indexOf('model') !== -1;
+        });
+      },
+    },
+    {
+      name: 'Prompt Sent to AI',
+      check: function (n) {
+        return n.some(function (h) {
+          return h.indexOf('prompt') !== -1;
+        });
+      },
+    },
+    {
+      name: 'Full AI Response (Raw JSON)',
+      check: function (n) {
+        return n.some(function (h) {
+          return h.indexOf('response') !== -1 || h.indexOf('raw') !== -1;
+        });
+      },
+    },
+    {
+      name: 'Full Request Payload',
+      check: function (n) {
+        return n.some(function (h) {
+          return h.indexOf('payload') !== -1 || h.indexOf('request') !== -1;
+        });
+      },
+    },
+    {
+      name: 'Error / Exception Details',
+      check: function (n) {
+        return n.some(function (h) {
+          return h.indexOf('error') !== -1 || h.indexOf('exception') !== -1;
+        });
+      },
+    },
+    {
+      name: 'URL',
+      check: function (n) {
+        return n.some(function (h) {
+          return h === 'url' || h.indexOf('page') !== -1;
+        });
+      },
+    },
   ];
 
   for (var i = 0; i < expectedCols.length; i++) {
     if (!expectedCols[i].check(norm)) {
       var nextCol = sheet.getLastColumn() + 1;
-      sheet.getRange(1, nextCol).setValue(expectedCols[i].name)
+      sheet
+        .getRange(1, nextCol)
+        .setValue(expectedCols[i].name)
         .setFontWeight('bold')
         .setBackground('#1c1b1b')
         .setFontColor('#39ff14');
@@ -545,19 +923,35 @@ function ensureVarReviewsHeaders(sheet) {
  * Maps VAR review details dynamically to sheet headers.
  */
 function buildVarReviewsRow(headers, data) {
-  return headers.map(function(header) {
+  return headers.map(function (header) {
     var h = (header || '').toString().trim().toLowerCase();
     if (h.indexOf('time') !== -1 || h.indexOf('date') !== -1) return data.timestamp || '';
     if (h.indexOf('visitor') !== -1) return data.visitorId || '';
     if (h.indexOf('session') !== -1) return data.sessionId || '';
     if (h.indexOf('game') !== -1) return data.gameId || '';
-    if (h.indexOf('puzzle id') !== -1 || h === 'puzzle_id' || h === 'puzzle id') return data.puzzleId !== undefined ? data.puzzleId : (data.puzzleNum !== undefined ? data.puzzleNum : 0);
-    if (h.indexOf('puzzle') !== -1 || h.indexOf('puzzle num') !== -1 || h === 'puzzle number' || h === 'puzzle #') return data.puzzleNum !== undefined ? data.puzzleNum : (data.puzzleId !== undefined ? data.puzzleId : 0);
+    if (h.indexOf('puzzle id') !== -1 || h === 'puzzle_id' || h === 'puzzle id')
+      return data.puzzleId !== undefined
+        ? data.puzzleId
+        : data.puzzleNum !== undefined
+          ? data.puzzleNum
+          : 0;
+    if (
+      h.indexOf('puzzle') !== -1 ||
+      h.indexOf('puzzle num') !== -1 ||
+      h === 'puzzle number' ||
+      h === 'puzzle #'
+    )
+      return data.puzzleNum !== undefined
+        ? data.puzzleNum
+        : data.puzzleId !== undefined
+          ? data.puzzleId
+          : 0;
     if (h.indexOf('theme') !== -1) return data.theme || '';
     if (h.indexOf('guess') !== -1 || h.indexOf('player') !== -1) return data.guess || '';
     if (h.indexOf('decision') !== -1 || h.indexOf('status') !== -1) return data.decision || '';
     if (h.indexOf('reason') !== -1 || h.indexOf('explanation') !== -1) return data.reason || '';
-    if (h === 'stat' || (h.indexOf('stat') !== -1 && h.indexOf('status') === -1)) return data.stat || '';
+    if (h === 'stat' || (h.indexOf('stat') !== -1 && h.indexOf('status') === -1))
+      return data.stat || '';
     if (h.indexOf('fee') !== -1) return data.fee_amount || 0;
     if (h === 'year') return data.year || '';
     if (h.indexOf('from') !== -1) return data.from_club || '';
@@ -568,7 +962,8 @@ function buildVarReviewsRow(headers, data) {
     if (h.indexOf('model') !== -1) return data.modelUsed || '';
     if (h.indexOf('prompt') !== -1) return data.prompt || '';
     if (h.indexOf('response') !== -1 || h.indexOf('raw') !== -1) return data.rawResponse || '';
-    if (h.indexOf('payload') !== -1 || h.indexOf('request') !== -1) return data.requestPayload || '';
+    if (h.indexOf('payload') !== -1 || h.indexOf('request') !== -1)
+      return data.requestPayload || '';
     if (h.indexOf('error') !== -1 || h.indexOf('exception') !== -1) return data.errorDetails || '';
     if (h === 'url' || h.indexOf('page') !== -1) return data.url || '';
     return '';
@@ -589,7 +984,7 @@ function constantTimeEquals(a, b) {
   for (var i = 0; i < maxLen; i++) {
     var codeA = i < lenA ? a.charCodeAt(i) : 0;
     var codeB = i < lenB ? b.charCodeAt(i) : 0;
-    diff |= (codeA ^ codeB);
+    diff |= codeA ^ codeB;
   }
   return diff === 0;
 }
@@ -606,7 +1001,9 @@ function isValidAdminToken(providedToken) {
   if (!trimmedProvided) {
     return false;
   }
-  var expectedToken = (PropertiesService.getScriptProperties().getProperty('ADMIN_API_TOKEN') || '').trim();
+  var expectedToken = (
+    PropertiesService.getScriptProperties().getProperty('ADMIN_API_TOKEN') || ''
+  ).trim();
   if (!expectedToken) {
     return false;
   }
@@ -617,10 +1014,12 @@ function isValidAdminToken(providedToken) {
  * Returns a standard JSON unauthorized response without touching any sheet.
  */
 function buildUnauthorizedResponse() {
-  return ContentService.createTextOutput(JSON.stringify({
-    status: 'error',
-    message: 'Unauthorized'
-  })).setMimeType(ContentService.MimeType.JSON);
+  return ContentService.createTextOutput(
+    JSON.stringify({
+      status: 'error',
+      message: 'Unauthorized',
+    })
+  ).setMimeType(ContentService.MimeType.JSON);
 }
 
 var VAR_ALLOWED_GAME_IDS = {
@@ -634,7 +1033,7 @@ var VAR_ALLOWED_GAME_IDS = {
   this_and_that: true,
   anyone_but: true,
   linem_up: true,
-  teammates: true
+  teammates: true,
 };
 
 var VAR_MAX_GUESS_LENGTH = 100;
@@ -713,7 +1112,11 @@ function normalizeVarGuessForCache_(guess) {
   if (typeof str.normalize === 'function') {
     str = str.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   }
-  return str.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, '_');
+  return str
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .replace(/\s+/g, '_');
 }
 
 /**
@@ -722,14 +1125,24 @@ function normalizeVarGuessForCache_(guess) {
  * or guess is empty so unrelated puzzles never collide.
  */
 function buildVarRulingCacheKey_(gameId, puzzleId, guess) {
-  var cleanGameId = typeof gameId === 'string' ? gameId.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '') : '';
+  var cleanGameId =
+    typeof gameId === 'string'
+      ? gameId
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9_-]/g, '')
+      : '';
   if (!cleanGameId) {
     return null;
   }
   if (puzzleId === undefined || puzzleId === null) {
     return null;
   }
-  var puzzleKey = String(puzzleId).trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 48);
+  var puzzleKey = String(puzzleId)
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, '')
+    .slice(0, 48);
   if (!puzzleKey || puzzleKey === '0') {
     return null;
   }
@@ -754,10 +1167,18 @@ function checkAndIncrementVarRateLimit(visitorId, sessionId) {
   var lock = null;
   var lockAcquired = false;
   try {
-    if (typeof CacheService === 'undefined' || !CacheService || typeof CacheService.getScriptCache !== 'function') {
+    if (
+      typeof CacheService === 'undefined' ||
+      !CacheService ||
+      typeof CacheService.getScriptCache !== 'function'
+    ) {
       return { allowed: false, scope: 'error' };
     }
-    if (typeof LockService === 'undefined' || !LockService || typeof LockService.getScriptLock !== 'function') {
+    if (
+      typeof LockService === 'undefined' ||
+      !LockService ||
+      typeof LockService.getScriptLock !== 'function'
+    ) {
       return { allowed: false, scope: 'error' };
     }
 
@@ -767,7 +1188,11 @@ function checkAndIncrementVarRateLimit(visitorId, sessionId) {
     }
 
     lock = LockService.getScriptLock();
-    if (!lock || typeof lock.tryLock !== 'function' || !lock.tryLock(VAR_RATE_LIMIT_LOCK_TIMEOUT_MS)) {
+    if (
+      !lock ||
+      typeof lock.tryLock !== 'function' ||
+      !lock.tryLock(VAR_RATE_LIMIT_LOCK_TIMEOUT_MS)
+    ) {
       return { allowed: false, scope: 'error' };
     }
     lockAcquired = true;
@@ -775,9 +1200,12 @@ function checkAndIncrementVarRateLimit(visitorId, sessionId) {
     var nowMs = Date.now();
     var bucket = Math.floor(nowMs / (VAR_RATE_LIMIT_WINDOW_SEC * 1000));
     var utcDay = new Date(nowMs).toISOString().slice(0, 10);
-    var rawActor = (typeof visitorId === 'string' && visitorId.trim())
-      ? visitorId.trim()
-      : ((typeof sessionId === 'string' && sessionId.trim()) ? sessionId.trim() : 'anon');
+    var rawActor =
+      typeof visitorId === 'string' && visitorId.trim()
+        ? visitorId.trim()
+        : typeof sessionId === 'string' && sessionId.trim()
+          ? sessionId.trim()
+          : 'anon';
     var actorKey = rawActor.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64) || 'anon';
 
     var visitorCacheKey = 'var_rl_v_' + bucket + '_' + actorKey;
@@ -795,11 +1223,19 @@ function checkAndIncrementVarRateLimit(visitorId, sessionId) {
     var dailyCap = VAR_GLOBAL_MAX_PER_DAY;
     var propDailyCount = 0;
     var scriptProps = null;
-    if (typeof PropertiesService !== 'undefined' && PropertiesService && typeof PropertiesService.getScriptProperties === 'function') {
+    if (
+      typeof PropertiesService !== 'undefined' &&
+      PropertiesService &&
+      typeof PropertiesService.getScriptProperties === 'function'
+    ) {
       scriptProps = PropertiesService.getScriptProperties();
       if (scriptProps && typeof scriptProps.getProperty === 'function') {
         var configuredDailyCap = scriptProps.getProperty('VAR_GLOBAL_MAX_PER_DAY');
-        if (configuredDailyCap !== null && configuredDailyCap !== undefined && String(configuredDailyCap).trim() !== '') {
+        if (
+          configuredDailyCap !== null &&
+          configuredDailyCap !== undefined &&
+          String(configuredDailyCap).trim() !== ''
+        ) {
           var parsedCap = parseNonNegativeIntStrict_(String(configuredDailyCap).trim());
           if (!isNaN(parsedCap) && parsedCap > 0) {
             dailyCap = parsedCap;
@@ -841,10 +1277,13 @@ function checkAndIncrementVarRateLimit(visitorId, sessionId) {
     cache.put(dailyCacheKey, String(nextDailyCount), VAR_DAILY_RL_TTL_SECONDS);
 
     if (scriptProps && typeof scriptProps.setProperty === 'function') {
-      scriptProps.setProperty(VAR_DAILY_RL_PROP_KEY, JSON.stringify({
-        day: utcDay,
-        count: nextDailyCount
-      }));
+      scriptProps.setProperty(
+        VAR_DAILY_RL_PROP_KEY,
+        JSON.stringify({
+          day: utcDay,
+          count: nextDailyCount,
+        })
+      );
     }
 
     return { allowed: true };
@@ -865,15 +1304,17 @@ function checkAndIncrementVarRateLimit(visitorId, sessionId) {
 function doPost(e) {
   try {
     if (!e || !e.postData || !e.postData.contents) {
-      return ContentService.createTextOutput(JSON.stringify({ status: 'error', message: 'No payload provided' }))
-        .setMimeType(ContentService.MimeType.JSON);
+      return ContentService.createTextOutput(
+        JSON.stringify({ status: 'error', message: 'No payload provided' })
+      ).setMimeType(ContentService.MimeType.JSON);
     }
 
     // Parse incoming payload
     var payload = JSON.parse(e.postData.contents);
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
-      return ContentService.createTextOutput(JSON.stringify({ status: 'error', message: 'Invalid payload' }))
-        .setMimeType(ContentService.MimeType.JSON);
+      return ContentService.createTextOutput(
+        JSON.stringify({ status: 'error', message: 'Invalid payload' })
+      ).setMimeType(ContentService.MimeType.JSON);
     }
     var type = payload.type || 'feedback';
     var url = (payload.url || '').toLowerCase();
@@ -909,9 +1350,15 @@ function doPost(e) {
 
     // ── 2. Guard for general feedback/events ─────────────────────
     // Only record events from the production domain, and never from template URLs
-    if (url && (url.indexOf('playmaker.best') === -1 || url.indexOf('/templates/') !== -1 || url.indexOf('_template.html') !== -1)) {
-      return ContentService.createTextOutput(JSON.stringify({ status: 'ignored', reason: 'Non-production or template URL' }))
-        .setMimeType(ContentService.MimeType.JSON);
+    if (
+      url &&
+      (url.indexOf('playmaker.best') === -1 ||
+        url.indexOf('/templates/') !== -1 ||
+        url.indexOf('_template.html') !== -1)
+    ) {
+      return ContentService.createTextOutput(
+        JSON.stringify({ status: 'ignored', reason: 'Non-production or template URL' })
+      ).setMimeType(ContentService.MimeType.JSON);
     }
 
     var doc = SpreadsheetApp.getActiveSpreadsheet();
@@ -935,12 +1382,13 @@ function doPost(e) {
       sheet.appendRow(sanitizeRow(eventRow));
     }
 
-    return ContentService.createTextOutput(JSON.stringify({ status: 'success' }))
-      .setMimeType(ContentService.MimeType.JSON);
-
+    return ContentService.createTextOutput(JSON.stringify({ status: 'success' })).setMimeType(
+      ContentService.MimeType.JSON
+    );
   } catch (err) {
-    return ContentService.createTextOutput(JSON.stringify({ status: 'error', message: err.toString() }))
-      .setMimeType(ContentService.MimeType.JSON);
+    return ContentService.createTextOutput(
+      JSON.stringify({ status: 'error', message: err.toString() })
+    ).setMimeType(ContentService.MimeType.JSON);
   }
 }
 
@@ -979,6 +1427,7 @@ function sanitizeVarText(value, maxLen) {
   // Strip any remaining angle brackets
   str = str.replace(/[<>]/g, '');
   // Replace whitespace control chars with spaces and drop remaining ASCII control chars
+  // eslint-disable-next-line no-control-regex
   str = str.replace(/[\r\n\t]+/g, ' ').replace(/[\u0000-\u001F\u007F]/g, '');
   str = str.replace(/\s{2,}/g, ' ').trim();
   if (typeof maxLen === 'number' && maxLen > 0 && str.length > maxLen) {
@@ -1007,7 +1456,13 @@ function truncateLogText_(text, maxChars) {
  * Builds a normalized deduplication key for Puzzle Overrides rows: gameId|puzzleNum|guessLower.
  */
 function buildOverrideDedupKey_(gameId, puzzleNum, guess) {
-  return String(gameId || '') + '|' + (parseInt(puzzleNum, 10) || 0) + '|' + String(guess || '').toLowerCase();
+  return (
+    String(gameId || '') +
+    '|' +
+    (parseInt(puzzleNum, 10) || 0) +
+    '|' +
+    String(guess || '').toLowerCase()
+  );
 }
 
 /**
@@ -1018,39 +1473,67 @@ function getVarGameCriteria_(gameId, theme, guess) {
     top_transfers:
       "- For 'top_transfers':\n" +
       "   * Mode Check: Determine if the theme is a Club (e.g. 'Real Madrid', 'Arsenal', 'Wolverhampton Wanderers') or a Nationality (e.g. 'Ivory Coast', 'Brazil', 'France').\n" +
-      "   * If Club Mode: The puzzle is strictly for RECORD SIGNINGS / INCOMING ARRIVALS to that club. The guessed player (" + guess + ") MUST have completed a senior professional transfer TO that club (the target club MUST be the buying club / 'to_club') with an official fee meeting or exceeding the cutoff fee. If the incoming fee is below the cutoff (e.g. €17.5M < €23.0M cutoff), or if it is an outgoing sale/departure FROM the club, set accepted=false. Outgoing sales/departures FROM the club (where the target club was the selling club / 'from_club') are STRICTLY INVALID and MUST be rejected with accepted=false. Return exact 'from_club', 'to_club', 'year', and 'fee_amount'.\n" +
-      "   * If Nationality Mode: The guessed player (" + guess + ") MUST be an official international representative of that country in senior football AND must have had a senior club-to-club transfer with an official fee meeting or exceeding the cutoff fee. If the fee is below the cutoff, set accepted=false. Return the exact selling club ('from_club'), buying club ('to_club'), 'year', 'fee_amount', and 'nationality'. If the player is NOT of that nationality or their record transfer fee is below the cutoff, set accepted=false.",
+      '   * If Club Mode: The puzzle is strictly for RECORD SIGNINGS / INCOMING ARRIVALS to that club. The guessed player (' +
+      guess +
+      ") MUST have completed a senior professional transfer TO that club (the target club MUST be the buying club / 'to_club') with an official fee meeting or exceeding the cutoff fee. If the incoming fee is below the cutoff (e.g. €17.5M < €23.0M cutoff), or if it is an outgoing sale/departure FROM the club, set accepted=false. Outgoing sales/departures FROM the club (where the target club was the selling club / 'from_club') are STRICTLY INVALID and MUST be rejected with accepted=false. Return exact 'from_club', 'to_club', 'year', and 'fee_amount'.\n" +
+      '   * If Nationality Mode: The guessed player (' +
+      guess +
+      ") MUST be an official international representative of that country in senior football AND must have had a senior club-to-club transfer with an official fee meeting or exceeding the cutoff fee. If the fee is below the cutoff, set accepted=false. Return the exact selling club ('from_club'), buying club ('to_club'), 'year', 'fee_amount', and 'nationality'. If the player is NOT of that nationality or their record transfer fee is below the cutoff, set accepted=false.",
     top_scorers:
       "- For 'top_scorers':\n" +
-      "   * The guessed player (" + guess + ") MUST have scored goals in the EXACT competition and season specified in '" + theme + "'.\n" +
+      '   * The guessed player (' +
+      guess +
+      ") MUST have scored goals in the EXACT competition and season specified in '" +
+      theme +
+      "'.\n" +
       "   * The 'goals' field MUST be strictly the goals scored ONLY in that competition and season (NEVER domestic league or all-competition totals). If their goals equal or exceed the 10th-place cutoff, set accepted=true, otherwise accepted=false.",
     player_chain:
       "- For 'player_chain':\n" +
-      "   * The context specifies required clubs (e.g. 'Must have played for Club A & Club B & Club C'). The guessed player (" + guess + ") MUST have played senior professional matches for ALL listed clubs. If they missed even one club, set accepted=false.",
+      "   * The context specifies required clubs (e.g. 'Must have played for Club A & Club B & Club C'). The guessed player (" +
+      guess +
+      ') MUST have played senior professional matches for ALL listed clubs. If they missed even one club, set accepted=false.',
     passport_fc:
       "- For 'passport_fc':\n" +
-      "   * The theme is the Anchor Club and the context specifies the nationality. The guessed player (" + guess + ") MUST have represented that nationality internationally AND played for the anchor club in their senior career. If both true, set accepted=true, else false.",
+      '   * The theme is the Anchor Club and the context specifies the nationality. The guessed player (' +
+      guess +
+      ') MUST have represented that nationality internationally AND played for the anchor club in their senior career. If both true, set accepted=true, else false.',
     transfer_destination:
       "- For 'transfer_destination':\n" +
-      "   * The guessed club (" + guess + ") must be a club the target player actually played for / signed for in their senior career.",
+      '   * The guessed club (' +
+      guess +
+      ') must be a club the target player actually played for / signed for in their senior career.',
     club_connect:
       "- For 'club_connect':\n" +
-      "   * The guessed club (" + guess + ") must be a club that ALL listed hint players played for during their senior careers.",
+      '   * The guessed club (' +
+      guess +
+      ') must be a club that ALL listed hint players played for during their senior careers.',
     anyone_but:
       "- For 'anyone_but':\n" +
-      "   * The context specifies the 3 criteria tables and the excluded player. Guessed player (" + guess + ") must satisfy one or more table criteria AND must NOT be the excluded player.\n" +
+      '   * The context specifies the 3 criteria tables and the excluded player. Guessed player (' +
+      guess +
+      ') must satisfy one or more table criteria AND must NOT be the excluded player.\n' +
       "   * If accepted, specify 'table_number' (integer 1, 2, or 3) and 'table_numbers' (array of integers, e.g. [1] or [1, 2]) indicating which table(s) the player qualifies for, and mention the matching table number in the reason.",
     this_and_that:
       "- For 'this_and_that':\n" +
-      "   * The theme and context specify two intersection criteria statements (Statement A and Statement B). The guessed player (" + guess + ") MUST genuinely satisfy BOTH Statement A AND Statement B based on official senior professional career records (clubs, nationalities, leagues, trophies, managers, or teammates).\n" +
-      "   * If the player satisfies only one of the two statements, or neither statement, or if their career record cannot be verified with 100% certainty, you MUST set accepted=false."
+      '   * The theme and context specify two intersection criteria statements (Statement A and Statement B). The guessed player (' +
+      guess +
+      ') MUST genuinely satisfy BOTH Statement A AND Statement B based on official senior professional career records (clubs, nationalities, leagues, trophies, managers, or teammates).\n' +
+      '   * If the player satisfies only one of the two statements, or neither statement, or if their career record cannot be verified with 100% certainty, you MUST set accepted=false.',
   };
 
   if (Object.prototype.hasOwnProperty.call(criteriaByGame, gameId)) {
     return criteriaByGame[gameId];
   }
-  return "- For '" + gameId + "':\n" +
-    "   * Verify strictly against official senior professional football records that '" + guess + "' satisfies the theme ('" + theme + "') and extra context. If it cannot be verified with 100% certainty, set accepted=false.";
+  return (
+    "- For '" +
+    gameId +
+    "':\n" +
+    "   * Verify strictly against official senior professional football records that '" +
+    guess +
+    "' satisfies the theme ('" +
+    theme +
+    "') and extra context. If it cannot be verified with 100% certainty, set accepted=false."
+  );
 }
 
 /**
@@ -1058,24 +1541,38 @@ function getVarGameCriteria_(gameId, theme, guess) {
  * shared anti-hallucination rules and the exact JSON output schema.
  */
 function buildVarPrompt(gameId, theme, guess, context) {
-  return "You are the official Video Assistant Referee (VAR) for FootyArcade / Playmaker football trivia.\n" +
-    "A player guessed '" + guess + "' and it was flagged incorrect. The player appealed for an official VAR Review.\n\n" +
-    "APPEAL DETAILS:\n" +
-    "- Game Type: " + gameId + "\n" +
-    "- Puzzle Theme / Target: " + theme + "\n" +
-    "- Guessed Player / Answer: " + guess + "\n" +
-    "- Extra Context / Cutoff: " + context + "\n\n" +
-    "STRICT FACT-CHECKING RULES (You must be strict, impartial, and skeptical):\n" +
-    "1. DEFAULT TO REJECT (accepted=false): Most appeals are invalid guesses. Overturn the pitch ruling (accepted=true) ONLY if you can verify with 100% historical accuracy against official football databases (Transfermarkt, FIFA, UEFA) that the guess meets all requirements.\n" +
-    "2. ZERO HALLUCINATION POLICY & PLAYER DISAMBIGUATION: NEVER invent fake transfers, imaginary clubs, unverified transfer fees, or fictitious player records. Verify recent and historical transfers up through 2026. Search specifically for the exact first name and last name of '" + guess + "' to avoid confusing with different players sharing the same surname (e.g. Yan Diomande to Real Madrid in 2026 is distinct from Mohamed Diomande or Ousmane Diomande). If the player never played for the club, is not of that nationality, or the transfer fee is below the cutoff, you MUST set accepted=false.\n" +
-    "3. STRICT NUMERIC THRESHOLD ENFORCEMENT (Compare fees/goals mathematically):\n" +
+  return (
+    'You are the official Video Assistant Referee (VAR) for FootyArcade / Playmaker football trivia.\n' +
+    "A player guessed '" +
+    guess +
+    "' and it was flagged incorrect. The player appealed for an official VAR Review.\n\n" +
+    'APPEAL DETAILS:\n' +
+    '- Game Type: ' +
+    gameId +
+    '\n' +
+    '- Puzzle Theme / Target: ' +
+    theme +
+    '\n' +
+    '- Guessed Player / Answer: ' +
+    guess +
+    '\n' +
+    '- Extra Context / Cutoff: ' +
+    context +
+    '\n\n' +
+    'STRICT FACT-CHECKING RULES (You must be strict, impartial, and skeptical):\n' +
+    '1. DEFAULT TO REJECT (accepted=false): Most appeals are invalid guesses. Overturn the pitch ruling (accepted=true) ONLY if you can verify with 100% historical accuracy against official football databases (Transfermarkt, FIFA, UEFA) that the guess meets all requirements.\n' +
+    "2. ZERO HALLUCINATION POLICY & PLAYER DISAMBIGUATION: NEVER invent fake transfers, imaginary clubs, unverified transfer fees, or fictitious player records. Verify recent and historical transfers up through 2026. Search specifically for the exact first name and last name of '" +
+    guess +
+    "' to avoid confusing with different players sharing the same surname (e.g. Yan Diomande to Real Madrid in 2026 is distinct from Mohamed Diomande or Ousmane Diomande). If the player never played for the club, is not of that nationality, or the transfer fee is below the cutoff, you MUST set accepted=false.\n" +
+    '3. STRICT NUMERIC THRESHOLD ENFORCEMENT (Compare fees/goals mathematically):\n' +
     "   * For 'top_transfers': You MUST compare the official transfer fee mathematically against the cutoff fee provided in Extra Context. If the transfer fee is even €1 below the cutoff fee (for example, a fee of €17.5M when the cutoff is €23.0M), the transfer is NOT a top record signing and you MUST set accepted=false with a reason stating the fee is below the cutoff.\n" +
     "   * For 'top_scorers': You MUST compare the goals scored in that competition mathematically against the cutoff goals. If goals < cutoff, you MUST set accepted=false.\n\n" +
-    "GAME SPECIFIC VERIFICATION CRITERIA:\n" +
-    getVarGameCriteria_(gameId, theme, guess) + "\n\n" +
-    "OUTPUT SCHEMA:\n" +
-    "Return ONLY a valid JSON object matching this schema:\n" +
-    "{\n" +
+    'GAME SPECIFIC VERIFICATION CRITERIA:\n' +
+    getVarGameCriteria_(gameId, theme, guess) +
+    '\n\n' +
+    'OUTPUT SCHEMA:\n' +
+    'Return ONLY a valid JSON object matching this schema:\n' +
+    '{\n' +
     '  "accepted": true,\n' +
     '  "reason": "1 concise factual sentence explaining the referee ruling and exact historical record",\n' +
     '  "stat": "Short stat label (e.g. \'€35.0M Transfer\' or \'8 Goals\')",\n' +
@@ -1089,7 +1586,8 @@ function buildVarPrompt(gameId, theme, guess, context) {
     '  "nationality": "Country Name",\n' +
     '  "table_number": 1,\n' +
     '  "table_numbers": [1]\n' +
-    "}";
+    '}'
+  );
 }
 
 /**
@@ -1116,19 +1614,20 @@ function evaluateGeminiVarResponse_(step, res) {
         parsed: parsed,
         modelUsed: step.model + ' (Search Grounded)',
         rawResponse: text,
-        error: ''
+        error: '',
       };
     }
     return {
       ok: false,
       rawResponse: text,
-      error: "Gemini " + step.model + " (search=true) 200 invalid JSON: " + partText.substring(0, 150)
+      error:
+        'Gemini ' + step.model + ' (search=true) 200 invalid JSON: ' + partText.substring(0, 150),
     };
   }
   return {
     ok: false,
     rawResponse: text,
-    error: "Gemini " + step.model + " (search=true) HTTP " + code + ": " + text.substring(0, 150)
+    error: 'Gemini ' + step.model + ' (search=true) HTTP ' + code + ': ' + text.substring(0, 150),
   };
 }
 
@@ -1140,37 +1639,46 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey) {
   var batchRequests = [];
   for (var i = 0; i < tierSteps.length; i++) {
     var step = tierSteps[i];
-    var geminiUrl = "https://generativelanguage.googleapis.com/v1beta/models/" + step.model + ":generateContent";
+    var geminiUrl =
+      'https://generativelanguage.googleapis.com/v1beta/models/' + step.model + ':generateContent';
     var geminiBody = {
       contents: [
         {
-          role: "user",
+          role: 'user',
           parts: [
-            { text: "SYSTEM: You are a strict, skeptical official football referee VAR fact-checker. Return ONLY valid JSON matching the requested schema.\n\n" + prompt }
-          ]
-        }
+            {
+              text:
+                'SYSTEM: You are a strict, skeptical official football referee VAR fact-checker. Return ONLY valid JSON matching the requested schema.\n\n' +
+                prompt,
+            },
+          ],
+        },
       ],
       generationConfig: {
-        temperature: 0.0
+        temperature: 0.0,
       },
-      tools: [{ googleSearch: {} }]
+      tools: [{ googleSearch: {} }],
     };
     batchRequests.push({
       url: geminiUrl,
-      method: "post",
-      contentType: "application/json",
+      method: 'post',
+      contentType: 'application/json',
       headers: {
-        "x-goog-api-key": geminiApiKey
+        'x-goog-api-key': geminiApiKey,
       },
       payload: JSON.stringify(geminiBody),
-      muteHttpExceptions: true
+      muteHttpExceptions: true,
     });
   }
 
   var batchErrors = [];
   var lastRawResponse = '';
 
-  if (typeof UrlFetchApp !== 'undefined' && UrlFetchApp && typeof UrlFetchApp.fetchAll === 'function') {
+  if (
+    typeof UrlFetchApp !== 'undefined' &&
+    UrlFetchApp &&
+    typeof UrlFetchApp.fetchAll === 'function'
+  ) {
     var responses;
     try {
       responses = UrlFetchApp.fetchAll(batchRequests);
@@ -1178,7 +1686,7 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey) {
       return {
         success: false,
         rawResponse: '',
-        errorDetails: 'Gemini batch Exception: ' + batchErr.toString()
+        errorDetails: 'Gemini batch Exception: ' + batchErr.toString(),
       };
     }
 
@@ -1195,21 +1703,23 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey) {
             parsed: evaluated.parsed,
             modelUsed: evaluated.modelUsed,
             rawResponse: evaluated.rawResponse,
-            errorDetails: batchErrors.join(' | ')
+            errorDetails: batchErrors.join(' | '),
           };
         }
         if (evaluated.error) {
           batchErrors.push(evaluated.error);
         }
       } catch (evalErr) {
-        batchErrors.push((stepMeta.provider + "/" + stepMeta.model) + " Exception: " + evalErr.toString());
+        batchErrors.push(
+          stepMeta.provider + '/' + stepMeta.model + ' Exception: ' + evalErr.toString()
+        );
       }
     }
 
     return {
       success: false,
       rawResponse: lastRawResponse,
-      errorDetails: batchErrors.join(' | ')
+      errorDetails: batchErrors.join(' | '),
     };
   }
 
@@ -1223,7 +1733,7 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey) {
         contentType: req.contentType,
         headers: req.headers,
         payload: req.payload,
-        muteHttpExceptions: req.muteHttpExceptions
+        muteHttpExceptions: req.muteHttpExceptions,
       });
       var fEval = evaluateGeminiVarResponse_(fStep, res);
       if (fEval.rawResponse) {
@@ -1235,21 +1745,21 @@ function runVarModelTierBatch_(tierSteps, prompt, geminiApiKey) {
           parsed: fEval.parsed,
           modelUsed: fEval.modelUsed,
           rawResponse: fEval.rawResponse,
-          errorDetails: batchErrors.join(' | ')
+          errorDetails: batchErrors.join(' | '),
         };
       }
       if (fEval.error) {
         batchErrors.push(fEval.error);
       }
     } catch (fetchErr) {
-      batchErrors.push((fStep.provider + "/" + fStep.model) + " Exception: " + fetchErr.toString());
+      batchErrors.push(fStep.provider + '/' + fStep.model + ' Exception: ' + fetchErr.toString());
     }
   }
 
   return {
     success: false,
     rawResponse: lastRawResponse,
-    errorDetails: batchErrors.join(' | ')
+    errorDetails: batchErrors.join(' | '),
   };
 }
 
@@ -1260,20 +1770,27 @@ function handleVarCheck(payload) {
   var requestStartMs = Date.now();
   var validationError = validateVarPayload(payload);
   if (validationError) {
-    return ContentService.createTextOutput(JSON.stringify({
-      status: 'error',
-      accepted: false,
-      isError: true,
-      message: validationError,
-      reason: validationError
-    })).setMimeType(ContentService.MimeType.JSON);
+    return ContentService.createTextOutput(
+      JSON.stringify({
+        status: 'error',
+        accepted: false,
+        isError: true,
+        message: validationError,
+        reason: validationError,
+      })
+    ).setMimeType(ContentService.MimeType.JSON);
   }
 
   var visitorId = sanitizeVarText(payload.visitorId || '', 128);
   var sessionId = sanitizeVarText(payload.sessionId || '', 128);
   var gameId = sanitizeVarText(payload.gameId || '', 64);
   var puzzleNum = payload.puzzleNum || 0;
-  var puzzleId = payload.puzzleId !== undefined ? payload.puzzleId : (payload.contentPuzzleId !== undefined ? payload.contentPuzzleId : puzzleNum);
+  var puzzleId =
+    payload.puzzleId !== undefined
+      ? payload.puzzleId
+      : payload.contentPuzzleId !== undefined
+        ? payload.contentPuzzleId
+        : puzzleNum;
   var theme = sanitizeVarText(payload.theme || '', 200);
   var guess = sanitizeVarText(payload.guess || '', 150);
   var context = sanitizeVarText(payload.context || '', 600);
@@ -1284,43 +1801,55 @@ function handleVarCheck(payload) {
   var rulingCacheKey = buildVarRulingCacheKey_(gameId, puzzleId, guess);
   if (rulingCacheKey) {
     var cachedRuling = safeCacheGetJson_(rulingCacheKey);
-    if (cachedRuling && typeof cachedRuling === 'object' && typeof cachedRuling.accepted === 'boolean' && cachedRuling.isError !== true) {
-      return ContentService.createTextOutput(JSON.stringify({
-        status: 'success',
-        accepted: cachedRuling.accepted === true,
-        reason: sanitizeVarText(cachedRuling.reason || '', 400),
-        stat: sanitizeVarText(cachedRuling.stat || '', 120),
-        fee_amount: Number(cachedRuling.fee_amount) || 0,
-        year: sanitizeVarText(cachedRuling.year || '', 32),
-        from_club: sanitizeVarText(cachedRuling.from_club || '', 120),
-        to_club: sanitizeVarText(cachedRuling.to_club || '', 120),
-        goals: parseInt(cachedRuling.goals, 10) || 0,
-        club: sanitizeVarText(cachedRuling.club || '', 120),
-        appearances: sanitizeVarText(cachedRuling.appearances || '', 32),
-        nationality: sanitizeVarText(cachedRuling.nationality || '', 80),
-        table_number: parseInt(cachedRuling.table_number, 10) || 0,
-        table_numbers: Array.isArray(cachedRuling.table_numbers) ? cachedRuling.table_numbers : [],
-        isError: false
-      })).setMimeType(ContentService.MimeType.JSON);
+    if (
+      cachedRuling &&
+      typeof cachedRuling === 'object' &&
+      typeof cachedRuling.accepted === 'boolean' &&
+      cachedRuling.isError !== true
+    ) {
+      return ContentService.createTextOutput(
+        JSON.stringify({
+          status: 'success',
+          accepted: cachedRuling.accepted === true,
+          reason: sanitizeVarText(cachedRuling.reason || '', 400),
+          stat: sanitizeVarText(cachedRuling.stat || '', 120),
+          fee_amount: Number(cachedRuling.fee_amount) || 0,
+          year: sanitizeVarText(cachedRuling.year || '', 32),
+          from_club: sanitizeVarText(cachedRuling.from_club || '', 120),
+          to_club: sanitizeVarText(cachedRuling.to_club || '', 120),
+          goals: parseInt(cachedRuling.goals, 10) || 0,
+          club: sanitizeVarText(cachedRuling.club || '', 120),
+          appearances: sanitizeVarText(cachedRuling.appearances || '', 32),
+          nationality: sanitizeVarText(cachedRuling.nationality || '', 80),
+          table_number: parseInt(cachedRuling.table_number, 10) || 0,
+          table_numbers: Array.isArray(cachedRuling.table_numbers)
+            ? cachedRuling.table_numbers
+            : [],
+          isError: false,
+        })
+      ).setMimeType(ContentService.MimeType.JSON);
     }
   }
 
   var rateLimitResult = checkAndIncrementVarRateLimit(visitorId, sessionId);
   if (!rateLimitResult.allowed) {
-    var rateLimitReason = 'Too many VAR appeals in a short period. Please wait a minute and try again.';
+    var rateLimitReason =
+      'Too many VAR appeals in a short period. Please wait a minute and try again.';
     if (rateLimitResult.scope === 'daily') {
       rateLimitReason = 'Daily VAR review limit reached. Please try again tomorrow.';
     } else if (rateLimitResult.scope === 'error') {
       rateLimitReason = 'VAR review service is temporarily unavailable. Please try again shortly.';
     }
-    return ContentService.createTextOutput(JSON.stringify({
-      status: 'error',
-      accepted: false,
-      isError: true,
-      rateLimited: true,
-      message: 'Rate limit exceeded. Please wait before submitting another VAR appeal.',
-      reason: rateLimitReason
-    })).setMimeType(ContentService.MimeType.JSON);
+    return ContentService.createTextOutput(
+      JSON.stringify({
+        status: 'error',
+        accepted: false,
+        isError: true,
+        rateLimited: true,
+        message: 'Rate limit exceeded. Please wait before submitting another VAR appeal.',
+        reason: rateLimitReason,
+      })
+    ).setMimeType(ContentService.MimeType.JSON);
   }
 
   var timestamp = new Date().toISOString();
@@ -1341,7 +1870,7 @@ function handleVarCheck(payload) {
     nationality: '',
     table_number: 0,
     table_numbers: [],
-    isError: false
+    isError: false,
   };
 
   var modelUsed = '';
@@ -1350,10 +1879,11 @@ function handleVarCheck(payload) {
   var prompt = '';
   var tierUsed = 0;
   var llmStartMs = Date.now();
-  var llmElapsedMs = 0;
+  var llmElapsedMs;
 
   if (!geminiApiKey) {
-    varResult.reason = 'VAR review service error: GEMINI_API_KEY is not configured in Script Properties.';
+    varResult.reason =
+      'VAR review service error: GEMINI_API_KEY is not configured in Script Properties.';
     varResult.isError = true;
     errorDetails = 'Missing GEMINI_API_KEY in Script Properties';
   } else {
@@ -1364,20 +1894,25 @@ function handleVarCheck(payload) {
       var modelTiers = [
         [
           { provider: 'gemini', model: 'gemini-2.5-flash', useSearch: true },
-          { provider: 'gemini', model: 'gemini-2.5-flash-lite', useSearch: true }
+          { provider: 'gemini', model: 'gemini-2.5-flash-lite', useSearch: true },
         ],
         [
           { provider: 'gemini', model: 'gemini-2.5-flash-lite', useSearch: true },
-          { provider: 'gemini', model: 'gemini-2.5-flash', useSearch: true }
-        ]
+          { provider: 'gemini', model: 'gemini-2.5-flash', useSearch: true },
+        ],
       ];
 
       var success = false;
       var maxTiers = Math.min(modelTiers.length, VAR_MAX_WATERFALL_ATTEMPTS);
 
       for (var t = 0; t < maxTiers; t++) {
-        if (t > 0 && (Date.now() - llmStartMs) >= VAR_DEADLINE_MS) {
-          var deadlineErr = "VAR evaluation reached " + Math.round(VAR_DEADLINE_MS / 1000) + "s deadline limit before Tier " + (t + 1) + ".";
+        if (t > 0 && Date.now() - llmStartMs >= VAR_DEADLINE_MS) {
+          var deadlineErr =
+            'VAR evaluation reached ' +
+            Math.round(VAR_DEADLINE_MS / 1000) +
+            's deadline limit before Tier ' +
+            (t + 1) +
+            '.';
           errorDetails = (errorDetails ? errorDetails + ' | ' : '') + deadlineErr;
           break;
         }
@@ -1395,7 +1930,13 @@ function handleVarCheck(payload) {
           tierUsed = t + 1;
           modelUsed = tierOutcome.modelUsed;
           varResult.accepted = parsed.accepted === true;
-          varResult.reason = sanitizeVarText(parsed.reason || (varResult.accepted ? 'Appeal accepted after VAR review!' : 'The VAR challenge was rejected and the on-pitch ruling stands.'), 400);
+          varResult.reason = sanitizeVarText(
+            parsed.reason ||
+              (varResult.accepted
+                ? 'Appeal accepted after VAR review!'
+                : 'The VAR challenge was rejected and the on-pitch ruling stands.'),
+            400
+          );
           varResult.stat = sanitizeVarText(parsed.stat || '', 120);
           varResult.fee_amount = Number(parsed.fee_amount) || 0;
           varResult.year = sanitizeVarText(parsed.year ? parsed.year.toString() : '', 32);
@@ -1403,45 +1944,78 @@ function handleVarCheck(payload) {
           varResult.to_club = sanitizeVarText(parsed.to_club || '', 120);
           varResult.goals = parseInt(parsed.goals, 10) || 0;
           varResult.club = sanitizeVarText(parsed.club || '', 120);
-          varResult.appearances = sanitizeVarText(parsed.appearances ? parsed.appearances.toString() : '', 32);
+          varResult.appearances = sanitizeVarText(
+            parsed.appearances ? parsed.appearances.toString() : '',
+            32
+          );
           varResult.nationality = sanitizeVarText(parsed.nationality || '', 80);
-          varResult.table_number = parseInt(parsed.table_number || (parsed.table_numbers && parsed.table_numbers[0]) || 0, 10) || 0;
+          varResult.table_number =
+            parseInt(
+              parsed.table_number || (parsed.table_numbers && parsed.table_numbers[0]) || 0,
+              10
+            ) || 0;
           varResult.table_numbers = Array.isArray(parsed.table_numbers)
-            ? parsed.table_numbers.map(function (n) { return parseInt(n, 10) || 0; }).filter(function (n) { return n > 0; })
-            : (varResult.table_number ? [varResult.table_number] : []);
+            ? parsed.table_numbers
+                .map(function (n) {
+                  return parseInt(n, 10) || 0;
+                })
+                .filter(function (n) {
+                  return n > 0;
+                })
+            : varResult.table_number
+              ? [varResult.table_number]
+              : [];
           success = true;
           break;
         }
       }
 
       if (!success) {
-        varResult.reason = 'VAR review service is temporarily unavailable. Please try again shortly.';
+        varResult.reason =
+          'VAR review service is temporarily unavailable. Please try again shortly.';
         varResult.isError = true;
       } else if (varResult.accepted && !varResult.isError) {
         // Deterministic Programmatic Threshold & Anti-Hallucination Guards
         if (gameId === 'top_transfers') {
           var cutoffFee = parseCutoffFeeFromContext(context);
-          var actualFee = parseNumericFee(varResult.fee_amount, (varResult.stat || '') + ' ' + (varResult.reason || ''));
+          var actualFee = parseNumericFee(
+            varResult.fee_amount,
+            (varResult.stat || '') + ' ' + (varResult.reason || '')
+          );
           if (cutoffFee > 0 && actualFee > 0 && actualFee < cutoffFee) {
             varResult.accepted = false;
             var feeM = (actualFee / 1000000).toFixed(1);
             var cutoffM = (cutoffFee / 1000000).toFixed(1);
-            varResult.reason = "Transfer fee of €" + feeM + "M for " + guess + " is below the 10th-place cutoff fee of €" + cutoffM + "M.";
+            varResult.reason =
+              'Transfer fee of €' +
+              feeM +
+              'M for ' +
+              guess +
+              ' is below the 10th-place cutoff fee of €' +
+              cutoffM +
+              'M.';
           }
         } else if (gameId === 'top_scorers') {
           var cutoffGoals = parseCutoffGoalsFromContext(context);
           var actualGoals = parseInt(varResult.goals, 10) || 0;
           if (!actualGoals && (varResult.stat || varResult.reason)) {
-            var gMatch = ((varResult.stat || '') + ' ' + (varResult.reason || '')).match(/(\d+)\s*goals?/i);
+            var gMatch = ((varResult.stat || '') + ' ' + (varResult.reason || '')).match(
+              /(\d+)\s*goals?/i
+            );
             if (gMatch) actualGoals = parseInt(gMatch[1], 10);
           }
           if (cutoffGoals > 0 && actualGoals > 0 && actualGoals < cutoffGoals) {
             varResult.accepted = false;
-            varResult.reason = guess + " scored " + actualGoals + " goals, which is below the 10th-place cutoff of " + cutoffGoals + " goals.";
+            varResult.reason =
+              guess +
+              ' scored ' +
+              actualGoals +
+              ' goals, which is below the 10th-place cutoff of ' +
+              cutoffGoals +
+              ' goals.';
           }
         }
       }
-
     } catch (apiErr) {
       varResult.reason = 'VAR review service is temporarily unavailable. Please try again shortly.';
       varResult.isError = true;
@@ -1488,7 +2062,11 @@ function handleVarCheck(payload) {
       puzzleId: puzzleId,
       theme: theme,
       guess: guess,
-      decision: varResult.isError ? 'ERROR' : (varResult.accepted ? 'ACCEPTED (OVERRULED)' : 'REJECTED (STANDS)'),
+      decision: varResult.isError
+        ? 'ERROR'
+        : varResult.accepted
+          ? 'ACCEPTED (OVERRULED)'
+          : 'REJECTED (STANDS)',
       reason: varResult.reason,
       stat: varResult.stat,
       fee_amount: varResult.fee_amount,
@@ -1503,7 +2081,7 @@ function handleVarCheck(payload) {
       rawResponse: safeRawResponse,
       requestPayload: safeRequestPayload,
       errorDetails: safeErrorDetails,
-      url: url
+      url: url,
     });
 
     sheet.appendRow(sanitizeRow(varRow));
@@ -1527,52 +2105,73 @@ function handleVarCheck(payload) {
             'To Club',
             'Goals',
             'Reason',
-            'Status'
+            'Status',
           ]);
-          overridesSheet.getRange(1, 1, 1, 12)
+          overridesSheet
+            .getRange(1, 1, 1, 12)
             .setFontWeight('bold')
             .setBackground('#1c1b1b')
             .setFontColor('#39ff14');
-          safeCachePutJson_(SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES, 11, SHEET_HEADERS_CACHE_TTL_SECONDS);
+          safeCachePutJson_(
+            SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES,
+            11,
+            SHEET_HEADERS_CACHE_TTL_SECONDS
+          );
           createdOverridesSheet = true;
         } else {
           ensurePuzzleOverridesHeaders(overridesSheet);
         }
 
         var dedupKey = buildOverrideDedupKey_(gameId, puzzleNum, guess);
-        var overrideKeyIndex = createdOverridesSheet ? {} : safeCacheGetJson_(OVERRIDE_KEYS_CACHE_KEY);
+        var overrideKeyIndex = createdOverridesSheet
+          ? {}
+          : safeCacheGetJson_(OVERRIDE_KEYS_CACHE_KEY);
         var alreadySaved = false;
 
-        if (overrideKeyIndex && typeof overrideKeyIndex === 'object' && !Array.isArray(overrideKeyIndex)) {
+        if (
+          overrideKeyIndex &&
+          typeof overrideKeyIndex === 'object' &&
+          !Array.isArray(overrideKeyIndex)
+        ) {
           alreadySaved = Object.prototype.hasOwnProperty.call(overrideKeyIndex, dedupKey);
         } else {
           overrideKeyIndex = {};
           var existingRows = overridesSheet.getDataRange().getValues();
           for (var r = 1; r < existingRows.length; r++) {
-            var rowKey = buildOverrideDedupKey_(existingRows[r][1], existingRows[r][2], existingRows[r][3]);
+            var rowKey = buildOverrideDedupKey_(
+              existingRows[r][1],
+              existingRows[r][2],
+              existingRows[r][3]
+            );
             overrideKeyIndex[rowKey] = 1;
             if (rowKey === dedupKey) {
               alreadySaved = true;
             }
           }
-          safeCachePutJson_(OVERRIDE_KEYS_CACHE_KEY, overrideKeyIndex, OVERRIDE_KEYS_CACHE_TTL_SECONDS);
+          safeCachePutJson_(
+            OVERRIDE_KEYS_CACHE_KEY,
+            overrideKeyIndex,
+            OVERRIDE_KEYS_CACHE_TTL_SECONDS
+          );
         }
 
         if (!alreadySaved) {
-          overridesSheet.appendRow(sanitizeRow([
-            timestamp,
-            sanitizeVarText(gameId, 64),
-            puzzleNum,
-            sanitizeVarText(guess, 150),
-            sanitizeVarText(varResult.stat || '', 120),
-            Number(varResult.fee_amount) || 0,
-            sanitizeVarText(varResult.year || '', 32),
-            sanitizeVarText(varResult.from_club || '', 120),
-            sanitizeVarText(varResult.to_club || varResult.club || theme || '', 120),
-            parseInt(varResult.goals, 10) || 0,
-            sanitizeVarText(varResult.reason || '', 400),
-            'Pending'
-          ]));
+          overridesSheet.appendRow(
+            sanitizeRow([
+              timestamp,
+              sanitizeVarText(gameId, 64),
+              puzzleNum,
+              sanitizeVarText(guess, 150),
+              sanitizeVarText(varResult.stat || '', 120),
+              Number(varResult.fee_amount) || 0,
+              sanitizeVarText(varResult.year || '', 32),
+              sanitizeVarText(varResult.from_club || '', 120),
+              sanitizeVarText(varResult.to_club || varResult.club || theme || '', 120),
+              parseInt(varResult.goals, 10) || 0,
+              sanitizeVarText(varResult.reason || '', 400),
+              'Pending',
+            ])
+          );
           if (typeof SpreadsheetApp !== 'undefined' && SpreadsheetApp.newDataValidation) {
             var newOverrideRow = overridesSheet.getLastRow();
             var ovRule = SpreadsheetApp.newDataValidation()
@@ -1582,7 +2181,11 @@ function handleVarCheck(payload) {
             overridesSheet.getRange(newOverrideRow, 12).setDataValidation(ovRule);
           }
           overrideKeyIndex[dedupKey] = 1;
-          safeCachePutJson_(OVERRIDE_KEYS_CACHE_KEY, overrideKeyIndex, OVERRIDE_KEYS_CACHE_TTL_SECONDS);
+          safeCachePutJson_(
+            OVERRIDE_KEYS_CACHE_KEY,
+            overrideKeyIndex,
+            OVERRIDE_KEYS_CACHE_TTL_SECONDS
+          );
           invalidateOverridesCache_(gameId);
         }
       } catch (ovErr) {
@@ -1597,17 +2200,19 @@ function handleVarCheck(payload) {
   var totalElapsedMs = Date.now() - requestStartMs;
 
   if (typeof Logger !== 'undefined' && Logger && typeof Logger.log === 'function') {
-    Logger.log(JSON.stringify({
-      event: 'var_check_timing',
-      gameId: gameId,
-      tierUsed: tierUsed,
-      modelUsed: modelUsed,
-      llmElapsedMs: llmElapsedMs,
-      sheetsElapsedMs: sheetsElapsedMs,
-      totalElapsedMs: totalElapsedMs,
-      accepted: varResult.accepted === true,
-      isError: varResult.isError === true
-    }));
+    Logger.log(
+      JSON.stringify({
+        event: 'var_check_timing',
+        gameId: gameId,
+        tierUsed: tierUsed,
+        modelUsed: modelUsed,
+        llmElapsedMs: llmElapsedMs,
+        sheetsElapsedMs: sheetsElapsedMs,
+        totalElapsedMs: totalElapsedMs,
+        accepted: varResult.accepted === true,
+        isError: varResult.isError === true,
+      })
+    );
   }
 
   var responsePayload = {
@@ -1625,15 +2230,16 @@ function handleVarCheck(payload) {
     nationality: sanitizeVarText(varResult.nationality, 80),
     table_number: varResult.table_number || 0,
     table_numbers: varResult.table_numbers || [],
-    isError: varResult.isError === true
+    isError: varResult.isError === true,
   };
 
   if (rulingCacheKey && !responsePayload.isError) {
     safeCachePutJson_(rulingCacheKey, responsePayload, VAR_RULING_CACHE_TTL_SECONDS);
   }
 
-  return ContentService.createTextOutput(JSON.stringify(responsePayload))
-    .setMimeType(ContentService.MimeType.JSON);
+  return ContentService.createTextOutput(JSON.stringify(responsePayload)).setMimeType(
+    ContentService.MimeType.JSON
+  );
 }
 
 /**
@@ -1660,23 +2266,37 @@ function ensurePuzzleOverridesHeaders(sheet) {
       'To Club',
       'Goals',
       'Reason',
-      'Status'
+      'Status',
     ]);
-    safeCachePutJson_(SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES, 11, SHEET_HEADERS_CACHE_TTL_SECONDS);
+    safeCachePutJson_(
+      SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES,
+      11,
+      SHEET_HEADERS_CACHE_TTL_SECONDS
+    );
     return 11;
   }
   var headers = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
   for (var i = 0; i < headers.length; i++) {
     if ((headers[i] || '').toString().trim().toLowerCase() === 'status') {
-      safeCachePutJson_(SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES, i, SHEET_HEADERS_CACHE_TTL_SECONDS);
+      safeCachePutJson_(
+        SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES,
+        i,
+        SHEET_HEADERS_CACHE_TTL_SECONDS
+      );
       return i;
     }
   }
-  sheet.getRange(1, lastCol + 1).setValue('Status')
+  sheet
+    .getRange(1, lastCol + 1)
+    .setValue('Status')
     .setFontWeight('bold')
     .setBackground('#1c1b1b')
     .setFontColor('#39ff14');
-  safeCachePutJson_(SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES, lastCol, SHEET_HEADERS_CACHE_TTL_SECONDS);
+  safeCachePutJson_(
+    SHEET_HEADERS_CACHE_KEY_PUZZLE_OVERRIDES,
+    lastCol,
+    SHEET_HEADERS_CACHE_TTL_SECONDS
+  );
   return lastCol;
 }
 
@@ -1687,44 +2307,54 @@ function handleMarkReviewApplied(payload) {
   var doc = SpreadsheetApp.getActiveSpreadsheet();
   var reviewSheet = doc.getSheetByName('Puzzle Review');
   if (!reviewSheet) {
-    return ContentService.createTextOutput(JSON.stringify({
-      status: 'error',
-      message: 'Puzzle Review sheet not found'
-    })).setMimeType(ContentService.MimeType.JSON);
+    return ContentService.createTextOutput(
+      JSON.stringify({
+        status: 'error',
+        message: 'Puzzle Review sheet not found',
+      })
+    ).setMimeType(ContentService.MimeType.JSON);
   }
 
   var rowIndex = parseInt(payload.rowIndex, 10);
   var lastRow = reviewSheet.getLastRow();
   if (!rowIndex || rowIndex < 2 || rowIndex > lastRow) {
-    return ContentService.createTextOutput(JSON.stringify({
-      status: 'error',
-      message: 'Invalid rowIndex: ' + payload.rowIndex
-    })).setMimeType(ContentService.MimeType.JSON);
+    return ContentService.createTextOutput(
+      JSON.stringify({
+        status: 'error',
+        message: 'Invalid rowIndex: ' + payload.rowIndex,
+      })
+    ).setMimeType(ContentService.MimeType.JSON);
   }
 
   var rowValues = reviewSheet.getRange(rowIndex, 1, 1, 10).getValues()[0];
   if (payload.gameId && String(rowValues[2] || '').trim() !== String(payload.gameId).trim()) {
-    return ContentService.createTextOutput(JSON.stringify({
-      status: 'error',
-      message: 'Row gameId mismatch at row ' + rowIndex
-    })).setMimeType(ContentService.MimeType.JSON);
+    return ContentService.createTextOutput(
+      JSON.stringify({
+        status: 'error',
+        message: 'Row gameId mismatch at row ' + rowIndex,
+      })
+    ).setMimeType(ContentService.MimeType.JSON);
   }
   if (payload.puzzleNum && parseInt(rowValues[3], 10) !== parseInt(payload.puzzleNum, 10)) {
-    return ContentService.createTextOutput(JSON.stringify({
-      status: 'error',
-      message: 'Row puzzleNum mismatch at row ' + rowIndex
-    })).setMimeType(ContentService.MimeType.JSON);
+    return ContentService.createTextOutput(
+      JSON.stringify({
+        status: 'error',
+        message: 'Row puzzleNum mismatch at row ' + rowIndex,
+      })
+    ).setMimeType(ContentService.MimeType.JSON);
   }
 
   var appliedDate = payload.appliedDate || new Date().toISOString();
   reviewSheet.getRange(rowIndex, 10).setValue(sanitizeCellValue(appliedDate));
   invalidateApprovedReviewsCache_();
 
-  return ContentService.createTextOutput(JSON.stringify({
-    status: 'success',
-    rowIndex: rowIndex,
-    appliedDate: appliedDate
-  })).setMimeType(ContentService.MimeType.JSON);
+  return ContentService.createTextOutput(
+    JSON.stringify({
+      status: 'success',
+      rowIndex: rowIndex,
+      appliedDate: appliedDate,
+    })
+  ).setMimeType(ContentService.MimeType.JSON);
 }
 
 /**
@@ -1746,9 +2376,10 @@ function handlePuzzleAudit(payload) {
       'Issues Detected',
       'Auto-Fixes Applied',
       'Execution Time (s)',
-      'Details / Summary'
+      'Details / Summary',
     ]);
-    sheet.getRange(1, 1, 1, 9)
+    sheet
+      .getRange(1, 1, 1, 9)
       .setFontWeight('bold')
       .setBackground('#1c1b1b')
       .setFontColor('#00f0ff');
@@ -1762,19 +2393,22 @@ function handlePuzzleAudit(payload) {
   var issuesCount = payload.issuesCount !== undefined ? payload.issuesCount : 0;
   var fixesCount = payload.fixesCount !== undefined ? payload.fixesCount : 0;
   var execTime = payload.execTimeSec !== undefined ? payload.execTimeSec : '';
-  var summary = typeof payload.summary === 'object' ? JSON.stringify(payload.summary) : (payload.summary || '');
+  var summary =
+    typeof payload.summary === 'object' ? JSON.stringify(payload.summary) : payload.summary || '';
 
-  sheet.appendRow(sanitizeRow([
-    timestamp,
-    targetDate,
-    puzzleNum,
-    status,
-    gamesAudited,
-    issuesCount,
-    fixesCount,
-    execTime,
-    summary
-  ]));
+  sheet.appendRow(
+    sanitizeRow([
+      timestamp,
+      targetDate,
+      puzzleNum,
+      status,
+      gamesAudited,
+      issuesCount,
+      fixesCount,
+      execTime,
+      summary,
+    ])
+  );
 
   // Also log flagged discrepancies / suggestions into 'Puzzle Review' tab for easy human approval
   var flaggedReviews = payload.flaggedReviews || [];
@@ -1794,9 +2428,10 @@ function handlePuzzleAudit(payload) {
           'Suggested / Correct',
           'Reason / Note',
           'Status (Action)',
-          'Applied Date'
+          'Applied Date',
         ]);
-        reviewSheet.getRange(1, 1, 1, 10)
+        reviewSheet
+          .getRange(1, 1, 1, 10)
           .setFontWeight('bold')
           .setBackground('#1c1b1b')
           .setFontColor('#ffd700');
@@ -1807,25 +2442,31 @@ function handlePuzzleAudit(payload) {
       for (var f = 0; f < flaggedReviews.length; f++) {
         var item = flaggedReviews[f];
         var newRow = reviewSheet.getLastRow() + 1;
-        reviewSheet.appendRow(sanitizeRow([
-          timestamp,
-          targetDate,
-          item.game_id || '',
-          item.puzzle_num || '',
-          item.field || '',
-          item.current || '',
-          item.correct || '',
-          item.reason || '',
-          'Pending',
-          ''
-        ]));
+        reviewSheet.appendRow(
+          sanitizeRow([
+            timestamp,
+            targetDate,
+            item.game_id || '',
+            item.puzzle_num || '',
+            item.field || '',
+            item.current || '',
+            item.correct || '',
+            item.reason || '',
+            'Pending',
+            '',
+          ])
+        );
 
         // Build interactive dropdown in Column I: Pending, Approved, Rejected
         var rule = SpreadsheetApp.newDataValidation()
           .requireValueInList(['Pending', 'Approved', 'Rejected'], true)
           .setAllowInvalid(false)
           .build();
-        reviewSheet.getRange(newRow, 9).setDataValidation(rule).setFontWeight('bold').setFontColor('#ffaa00');
+        reviewSheet
+          .getRange(newRow, 9)
+          .setDataValidation(rule)
+          .setFontWeight('bold')
+          .setFontColor('#ffaa00');
       }
       invalidateApprovedReviewsCache_();
     } catch (revErr) {
@@ -1833,10 +2474,12 @@ function handlePuzzleAudit(payload) {
     }
   }
 
-  return ContentService.createTextOutput(JSON.stringify({
-    status: 'success',
-    message: 'Puzzle audit logged successfully'
-  })).setMimeType(ContentService.MimeType.JSON);
+  return ContentService.createTextOutput(
+    JSON.stringify({
+      status: 'success',
+      message: 'Puzzle audit logged successfully',
+    })
+  ).setMimeType(ContentService.MimeType.JSON);
 }
 
 /**
@@ -1846,10 +2489,12 @@ function handlePuzzleAudit(payload) {
 function handleGetApprovedReviews() {
   var cachedApproved = safeCacheGetJson_(APPROVED_REVIEWS_CACHE_KEY);
   if (Array.isArray(cachedApproved)) {
-    return ContentService.createTextOutput(JSON.stringify({
-      status: 'success',
-      approved: cachedApproved
-    })).setMimeType(ContentService.MimeType.JSON);
+    return ContentService.createTextOutput(
+      JSON.stringify({
+        status: 'success',
+        approved: cachedApproved,
+      })
+    ).setMimeType(ContentService.MimeType.JSON);
   }
 
   var doc = SpreadsheetApp.getActiveSpreadsheet();
@@ -1873,7 +2518,7 @@ function handleGetApprovedReviews() {
           field: row[4],
           current: row[5],
           correct: row[6],
-          reason: row[7]
+          reason: row[7],
         });
       }
     }
@@ -1881,10 +2526,12 @@ function handleGetApprovedReviews() {
 
   safeCachePutJson_(APPROVED_REVIEWS_CACHE_KEY, approved, APPROVED_REVIEWS_CACHE_TTL_SECONDS);
 
-  return ContentService.createTextOutput(JSON.stringify({
-    status: 'success',
-    approved: approved
-  })).setMimeType(ContentService.MimeType.JSON);
+  return ContentService.createTextOutput(
+    JSON.stringify({
+      status: 'success',
+      approved: approved,
+    })
+  ).setMimeType(ContentService.MimeType.JSON);
 }
 
 function doGet(e) {
@@ -1902,11 +2549,14 @@ function doGet(e) {
       var targetPuzzleNum = parseInt(params.puzzleNum || '0', 10);
       var perGameCacheKey = getOverridesPerGameCacheKey_(targetGameId);
 
-      var filterOverrides = function(list) {
+      var filterOverrides = function (list) {
         var matched = [];
         for (var j = 0; j < list.length; j++) {
           var item = list[j];
-          if ((!targetGameId || item.gameId === targetGameId) && (!targetPuzzleNum || item.puzzleNum === targetPuzzleNum)) {
+          if (
+            (!targetGameId || item.gameId === targetGameId) &&
+            (!targetPuzzleNum || item.puzzleNum === targetPuzzleNum)
+          ) {
             matched.push(item);
           }
         }
@@ -1915,19 +2565,23 @@ function doGet(e) {
 
       var cachedAllOverrides = safeCacheGetJson_(OVERRIDES_CACHE_KEY_ALL);
       if (Array.isArray(cachedAllOverrides)) {
-        return ContentService.createTextOutput(JSON.stringify({
-          status: 'success',
-          overrides: filterOverrides(cachedAllOverrides)
-        })).setMimeType(ContentService.MimeType.JSON);
+        return ContentService.createTextOutput(
+          JSON.stringify({
+            status: 'success',
+            overrides: filterOverrides(cachedAllOverrides),
+          })
+        ).setMimeType(ContentService.MimeType.JSON);
       }
 
       if (perGameCacheKey && perGameCacheKey !== OVERRIDES_CACHE_KEY_ALL) {
         var cachedGameOverrides = safeCacheGetJson_(perGameCacheKey);
         if (Array.isArray(cachedGameOverrides)) {
-          return ContentService.createTextOutput(JSON.stringify({
-            status: 'success',
-            overrides: filterOverrides(cachedGameOverrides)
-          })).setMimeType(ContentService.MimeType.JSON);
+          return ContentService.createTextOutput(
+            JSON.stringify({
+              status: 'success',
+              overrides: filterOverrides(cachedGameOverrides),
+            })
+          ).setMimeType(ContentService.MimeType.JSON);
         }
       }
 
@@ -1966,12 +2620,16 @@ function doGet(e) {
             from_club: sanitizeVarText(row[7], 120),
             to_club: sanitizeVarText(row[8], 120),
             goals: parseInt(row[9], 10) || 0,
-            reason: sanitizeVarText(row[10], 400)
+            reason: sanitizeVarText(row[10], 400),
           });
         }
       }
 
-      var cachedAll = safeCachePutJson_(OVERRIDES_CACHE_KEY_ALL, allApprovedOverrides, OVERRIDES_CACHE_TTL_SECONDS);
+      var cachedAll = safeCachePutJson_(
+        OVERRIDES_CACHE_KEY_ALL,
+        allApprovedOverrides,
+        OVERRIDES_CACHE_TTL_SECONDS
+      );
       if (!cachedAll && perGameCacheKey && perGameCacheKey !== OVERRIDES_CACHE_KEY_ALL) {
         var perGameList = [];
         for (var k = 0; k < allApprovedOverrides.length; k++) {
@@ -1984,25 +2642,32 @@ function doGet(e) {
 
       var overrides = filterOverrides(allApprovedOverrides);
 
-      return ContentService.createTextOutput(JSON.stringify({
-        status: 'success',
-        overrides: overrides
-      })).setMimeType(ContentService.MimeType.JSON);
+      return ContentService.createTextOutput(
+        JSON.stringify({
+          status: 'success',
+          overrides: overrides,
+        })
+      ).setMimeType(ContentService.MimeType.JSON);
     }
 
     // Reject unknown or removed actions (such as repair_feedback) with JSON error
     if (params && params.action) {
-      return ContentService.createTextOutput(JSON.stringify({
-        status: 'error',
-        message: 'Unsupported action'
-      })).setMimeType(ContentService.MimeType.JSON);
+      return ContentService.createTextOutput(
+        JSON.stringify({
+          status: 'error',
+          message: 'Unsupported action',
+        })
+      ).setMimeType(ContentService.MimeType.JSON);
     }
   } catch (err) {
-    return ContentService.createTextOutput(JSON.stringify({ status: 'error', message: err.toString() }))
-      .setMimeType(ContentService.MimeType.JSON);
+    return ContentService.createTextOutput(
+      JSON.stringify({ status: 'error', message: err.toString() })
+    ).setMimeType(ContentService.MimeType.JSON);
   }
 
-  return HtmlService.createHtmlOutput("<h3>FootyArcade Analytics & VAR Webhook is active!</h3><p>Send a POST request with event, feedback, or VAR review data.</p>");
+  return HtmlService.createHtmlOutput(
+    '<h3>FootyArcade Analytics & VAR Webhook is active!</h3><p>Send a POST request with event, feedback, or VAR review data.</p>'
+  );
 }
 
 /**
@@ -2040,8 +2705,10 @@ function consumeGiphyFetchBudget_(cache) {
 
     var rawMin = activeCache.get(minuteKey);
     var rawDay = activeCache.get(dayKey);
-    var minCount = rawMin !== null && rawMin !== undefined && rawMin !== '' ? parseInt(rawMin, 10) : 0;
-    var dayCount = rawDay !== null && rawDay !== undefined && rawDay !== '' ? parseInt(rawDay, 10) : 0;
+    var minCount =
+      rawMin !== null && rawMin !== undefined && rawMin !== '' ? parseInt(rawMin, 10) : 0;
+    var dayCount =
+      rawDay !== null && rawDay !== undefined && rawDay !== '' ? parseInt(rawDay, 10) : 0;
 
     if (isNaN(minCount) || minCount < 0 || isNaN(dayCount) || dayCount < 0) {
       return false;
@@ -2094,21 +2761,25 @@ function handleGiphySearch(params) {
       .trim();
 
     if (!query) {
-      return ContentService.createTextOutput(JSON.stringify({
-        status: 'error',
-        gifUrl: null,
-        message: 'Missing query parameter'
-      })).setMimeType(ContentService.MimeType.JSON);
+      return ContentService.createTextOutput(
+        JSON.stringify({
+          status: 'error',
+          gifUrl: null,
+          message: 'Missing query parameter',
+        })
+      ).setMimeType(ContentService.MimeType.JSON);
     }
 
     var scriptProps = PropertiesService.getScriptProperties();
     var giphyApiKey = (scriptProps.getProperty('GIPHY_API_KEY') || '').trim();
     if (!giphyApiKey) {
-      return ContentService.createTextOutput(JSON.stringify({
-        status: 'error',
-        gifUrl: null,
-        message: 'GIPHY_API_KEY is not configured'
-      })).setMimeType(ContentService.MimeType.JSON);
+      return ContentService.createTextOutput(
+        JSON.stringify({
+          status: 'error',
+          gifUrl: null,
+          message: 'GIPHY_API_KEY is not configured',
+        })
+      ).setMimeType(ContentService.MimeType.JSON);
     }
 
     var cacheKey = 'giphy_v1_' + query;
@@ -2119,13 +2790,16 @@ function handleGiphySearch(params) {
       if (cachedRaw) {
         var cachedUrls = JSON.parse(cachedRaw);
         if (Array.isArray(cachedUrls)) {
-          var cachedSelected = cachedUrls.length > 0
-            ? cachedUrls[Math.floor(Math.random() * cachedUrls.length)]
-            : null;
-          return ContentService.createTextOutput(JSON.stringify({
-            status: 'success',
-            gifUrl: cachedSelected
-          })).setMimeType(ContentService.MimeType.JSON);
+          var cachedSelected =
+            cachedUrls.length > 0
+              ? cachedUrls[Math.floor(Math.random() * cachedUrls.length)]
+              : null;
+          return ContentService.createTextOutput(
+            JSON.stringify({
+              status: 'success',
+              gifUrl: cachedSelected,
+            })
+          ).setMimeType(ContentService.MimeType.JSON);
         }
       }
     } catch (cacheReadErr) {
@@ -2133,31 +2807,39 @@ function handleGiphySearch(params) {
     }
 
     if (!consumeGiphyFetchBudget_(cache)) {
-      return ContentService.createTextOutput(JSON.stringify({
-        status: 'error',
-        gifUrl: null,
-        message: 'Giphy rate limit exceeded'
-      })).setMimeType(ContentService.MimeType.JSON);
+      return ContentService.createTextOutput(
+        JSON.stringify({
+          status: 'error',
+          gifUrl: null,
+          message: 'Giphy rate limit exceeded',
+        })
+      ).setMimeType(ContentService.MimeType.JSON);
     }
 
-    var giphyUrl = 'https://api.giphy.com/v1/gifs/search?api_key=' + encodeURIComponent(giphyApiKey) +
-      '&q=' + encodeURIComponent(query) + '&limit=10&rating=g';
+    var giphyUrl =
+      'https://api.giphy.com/v1/gifs/search?api_key=' +
+      encodeURIComponent(giphyApiKey) +
+      '&q=' +
+      encodeURIComponent(query) +
+      '&limit=10&rating=g';
 
     var res = UrlFetchApp.fetch(giphyUrl, {
       method: 'get',
-      muteHttpExceptions: true
+      muteHttpExceptions: true,
     });
 
     if (res.getResponseCode() !== 200) {
-      return ContentService.createTextOutput(JSON.stringify({
-        status: 'error',
-        gifUrl: null,
-        message: 'Giphy upstream error'
-      })).setMimeType(ContentService.MimeType.JSON);
+      return ContentService.createTextOutput(
+        JSON.stringify({
+          status: 'error',
+          gifUrl: null,
+          message: 'Giphy upstream error',
+        })
+      ).setMimeType(ContentService.MimeType.JSON);
     }
 
     var data = JSON.parse(res.getContentText() || '{}');
-    var items = (data && Array.isArray(data.data)) ? data.data : [];
+    var items = data && Array.isArray(data.data) ? data.data : [];
     var candidates = [];
     var maxCandidates = Math.min(items.length, 5);
 
@@ -2165,9 +2847,10 @@ function handleGiphySearch(params) {
       var gifObj = items[i];
       var images = gifObj && gifObj.images ? gifObj.images : null;
       var candidateUrl = images
-        ? ((images.downsized_medium && images.downsized_medium.url) ||
-           (images.fixed_height && images.fixed_height.url) ||
-           (images.original && images.original.url) || '')
+        ? (images.downsized_medium && images.downsized_medium.url) ||
+          (images.fixed_height && images.fixed_height.url) ||
+          (images.original && images.original.url) ||
+          ''
         : '';
       if (candidateUrl && /^https?:\/\//i.test(candidateUrl)) {
         candidates.push(candidateUrl);
@@ -2186,21 +2869,24 @@ function handleGiphySearch(params) {
       }
     }
 
-    var selectedUrl = candidates.length > 0
-      ? candidates[Math.floor(Math.random() * candidates.length)]
-      : null;
+    var selectedUrl =
+      candidates.length > 0 ? candidates[Math.floor(Math.random() * candidates.length)] : null;
 
-    return ContentService.createTextOutput(JSON.stringify({
-      status: 'success',
-      gifUrl: selectedUrl
-    })).setMimeType(ContentService.MimeType.JSON);
+    return ContentService.createTextOutput(
+      JSON.stringify({
+        status: 'success',
+        gifUrl: selectedUrl,
+      })
+    ).setMimeType(ContentService.MimeType.JSON);
   } catch (err) {
     // Do not return raw err.toString() in case it includes the request URL with api_key
-    return ContentService.createTextOutput(JSON.stringify({
-      status: 'error',
-      gifUrl: null,
-      message: 'Giphy lookup failed'
-    })).setMimeType(ContentService.MimeType.JSON);
+    return ContentService.createTextOutput(
+      JSON.stringify({
+        status: 'error',
+        gifUrl: null,
+        message: 'Giphy lookup failed',
+      })
+    ).setMimeType(ContentService.MimeType.JSON);
   }
 }
 
@@ -2221,7 +2907,12 @@ function repairFeedbackSheet() {
     var numCols = headers.length;
     var lastRow = sheet.getLastRow();
     if (lastRow <= 1) {
-      return { status: 'success', message: 'No data rows to repair', repairedRows: 0, totalRows: 0 };
+      return {
+        status: 'success',
+        message: 'No data rows to repair',
+        repairedRows: 0,
+        totalRows: 0,
+      };
     }
 
     var colMap = {};
@@ -2235,7 +2926,11 @@ function repairFeedbackSheet() {
         colMap['sessionId'] = i;
       } else if (hl.indexOf('category') !== -1 || hl.indexOf('type') !== -1) {
         colMap['category'] = i;
-      } else if (hl.indexOf('message') !== -1 || hl.indexOf('feedback') !== -1 || hl.indexOf('comment') !== -1) {
+      } else if (
+        hl.indexOf('message') !== -1 ||
+        hl.indexOf('feedback') !== -1 ||
+        hl.indexOf('comment') !== -1
+      ) {
         colMap['message'] = i;
       } else if (hl.indexOf('email') !== -1) {
         colMap['email'] = i;
@@ -2246,7 +2941,7 @@ function repairFeedbackSheet() {
 
     var catIdx = colMap['category'] !== undefined ? colMap['category'] : 1;
     var uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    
+
     // Read all data rows
     var dataRange = sheet.getRange(2, 1, lastRow - 1, sheet.getLastColumn());
     var rows = dataRange.getValues();
@@ -2286,7 +2981,7 @@ function repairFeedbackSheet() {
       status: 'success',
       message: 'Feedback sheet processed successfully',
       repairedRows: repairedCount,
-      totalRows: rows.length
+      totalRows: rows.length,
     };
     Logger.log(JSON.stringify(result));
     return result;
@@ -2304,7 +2999,10 @@ function parseVarJsonResponse(text) {
   if (!text || typeof text !== 'string') return null;
   var clean = text.trim();
   // Strip markdown code fences if present: ```json ... ``` or ``` ... ```
-  clean = clean.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+  clean = clean
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/\s*```$/i, '')
+    .trim();
   try {
     return JSON.parse(clean);
   } catch (e1) {
@@ -2363,7 +3061,9 @@ function parseNumericFee(feeVal, textFallback) {
  */
 function parseCutoffFeeFromContext(contextStr) {
   if (!contextStr || typeof contextStr !== 'string') return 0;
-  var m = contextStr.match(/cutoff\s*(?:fee)?\s*(?:is)?\s*€?\s*([\d.]+)\s*(m(?:illion)?|k|b(?:illion)?)?/i);
+  var m = contextStr.match(
+    /cutoff\s*(?:fee)?\s*(?:is)?\s*€?\s*([\d.]+)\s*(m(?:illion)?|k|b(?:illion)?)?/i
+  );
   if (m) {
     var v = parseFloat(m[1]);
     var u = (m[2] || 'm').toLowerCase();
@@ -2386,4 +3086,3 @@ function parseCutoffGoalsFromContext(contextStr) {
   }
   return 0;
 }
-

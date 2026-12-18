@@ -25,6 +25,7 @@ LEDGER_FILE = os.path.join(PRIVATE_DIR, "instagram_ledger.json")
 LOG_FILE = os.path.join(PRIVATE_DIR, "instagram_uploader.log")
 PID_FILE = os.path.join(PRIVATE_DIR, "instagram_daemon.pid")
 
+
 def log_message(msg):
     timestamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     formatted = f"[{timestamp}] {msg}"
@@ -36,6 +37,7 @@ def log_message(msg):
     except Exception:
         pass
 
+
 def load_config():
     if not os.path.exists(CONFIG_FILE):
         raise FileNotFoundError(
@@ -45,15 +47,18 @@ def load_config():
     with open(CONFIG_FILE, "r", encoding="utf-8") as f:
         return json.load(f)
 
+
 def check_connection(silent=False):
     """Verifies token validity and prints connected Instagram business profile."""
     config = load_config()
     token = config["access_token"]
     page_id = config["page_id"]
-    
-    query = urllib.parse.urlencode({
-        "fields": "id,name,instagram_business_account{id,username}",
-    })
+
+    query = urllib.parse.urlencode(
+        {
+            "fields": "id,name,instagram_business_account{id,username}",
+        }
+    )
     url = f"https://graph.facebook.com/v21.0/{urllib.parse.quote(str(page_id), safe='')}?{query}"
     try:
         req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"})
@@ -61,7 +66,9 @@ def check_connection(silent=False):
             data = json.loads(resp.read().decode("utf-8"))
             ig_account = data.get("instagram_business_account")
             if not ig_account:
-                raise RuntimeError("Facebook page is not connected to an Instagram Business account.")
+                raise RuntimeError(
+                    "Facebook page is not connected to an Instagram Business account."
+                )
             username = ig_account.get("username", "unknown")
             ig_id = ig_account.get("id", config.get("ig_user_id"))
             if not silent:
@@ -72,6 +79,7 @@ def check_connection(silent=False):
         raise RuntimeError(f"Meta Graph API authentication failed (HTTP {e.code}): {err_msg}")
     except Exception as e:
         raise RuntimeError(f"Could not connect to Instagram: {e}")
+
 
 def load_matchday_context_for_date(date_str=None):
     """Loads matchday context for the given date (default today) from the schedule ledger."""
@@ -87,13 +95,17 @@ def load_matchday_context_for_date(date_str=None):
             pass
     return None
 
-def build_instagram_caption(game_id="top_transfers", target_name="", matchday_context=None, date_str=None):
+
+def build_instagram_caption(
+    game_id="top_transfers", target_name="", matchday_context=None, date_str=None
+):
     """Generates an engaging, high-converting caption with hashtags for Instagram Reels, gating matchday context on relevance."""
     if matchday_context is None:
         matchday_context = load_matchday_context_for_date(date_str)
 
     try:
         from scripts.youtube_uploader import is_puzzle_context_matched
+
         is_matched = is_puzzle_context_matched(game_id, target_name, matchday_context)
     except Exception:
         is_matched = bool(matchday_context)
@@ -106,7 +118,7 @@ def build_instagram_caption(game_id="top_transfers", target_name="", matchday_co
         "club_connect": "Can you guess which team all of these players transferred to? ⚽",
         "top_scorers": f"Who scored the most goals in {target_name or 'this season'}? ⚽",
         "passport_fc": f"Can you complete {target_name or 'today'}'s club passport? ✈️",
-        "linem_up": f"⚔️ {target_name or 'Iconic Match'} — Who was BETTER in their prime? 8 Starter Battles!"
+        "linem_up": f"⚔️ {target_name or 'Iconic Match'} — Who was BETTER in their prime? 8 Starter Battles!",
     }
     base_hook = game_hooks.get(game_id, "Daily Football Quiz Challenge! ⚽")
 
@@ -135,7 +147,9 @@ def build_instagram_caption(game_id="top_transfers", target_name="", matchday_co
     )
     return caption
 
+
 # ── Ledger (Deduplication) ───────────────────────────────────────────────────
+
 
 def _load_ledger():
     if os.path.exists(LEDGER_FILE):
@@ -146,10 +160,12 @@ def _load_ledger():
             return {}
     return {}
 
+
 def _save_ledger(ledger):
     os.makedirs(PRIVATE_DIR, exist_ok=True)
     with open(LEDGER_FILE, "w", encoding="utf-8") as f:
         json.dump(ledger, f, indent=2)
+
 
 def is_already_posted(game_id, date_str, target_name=""):
     """
@@ -170,10 +186,12 @@ def is_already_posted(game_id, date_str, target_name=""):
         ig_user_id = config.get("ig_user_id")
         if not token or not ig_user_id:
             return False, ""
-        query = urllib.parse.urlencode({
-            "fields": "id,caption,timestamp,permalink",
-            "limit": 15,
-        })
+        query = urllib.parse.urlencode(
+            {
+                "fields": "id,caption,timestamp,permalink",
+                "limit": 15,
+            }
+        )
         url = f"https://graph.facebook.com/v21.0/{urllib.parse.quote(str(ig_user_id), safe='')}/media?{query}"
         req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"})
         with urllib.request.urlopen(req, timeout=12) as resp:
@@ -187,14 +205,21 @@ def is_already_posted(game_id, date_str, target_name=""):
                 "club_connect": ["club connect", "which team all of these players transferred to"],
                 "top_scorers": ["scored the most goals", "top scorers"],
                 "passport_fc": ["passport fc", "club passport"],
-                "h2h_carousel": ["prime vs prime", "who had the better career", "career numbers", "head to head"]
+                "h2h_carousel": [
+                    "prime vs prime",
+                    "who had the better career",
+                    "career numbers",
+                    "head to head",
+                ],
             }
             patterns = game_patterns.get(game_id, [])
 
             for item in data.get("data", []):
                 pub_date = item.get("timestamp", "")[:10]
                 caption = (item.get("caption") or "").lower()
-                permalink = item.get("permalink", f"https://www.instagram.com/reel/{item.get('id')}/")
+                permalink = item.get(
+                    "permalink", f"https://www.instagram.com/reel/{item.get('id')}/"
+                )
 
                 # Check if published on the given date
                 if pub_date == date_str:
@@ -205,7 +230,9 @@ def is_already_posted(game_id, date_str, target_name=""):
                             parts = [p.strip().lower() for p in target_name.split(" & ")]
                             if parts and all(p in caption for p in parts if len(p) > 2):
                                 target_matches = True
-                        elif len(target_name.strip()) > 2 and target_name.strip().lower() in caption:
+                        elif (
+                            len(target_name.strip()) > 2 and target_name.strip().lower() in caption
+                        ):
                             target_matches = True
 
                         if target_matches:
@@ -221,6 +248,7 @@ def is_already_posted(game_id, date_str, target_name=""):
 
     return False, ""
 
+
 def mark_as_posted(game_id, date_str, permalink, ig_media_id):
     ledger = _load_ledger()
     key = f"{date_str}_{game_id}"
@@ -229,9 +257,10 @@ def mark_as_posted(game_id, date_str, permalink, ig_media_id):
         "date": date_str,
         "permalink": permalink,
         "ig_media_id": ig_media_id,
-        "posted_at": datetime.datetime.now(datetime.timezone.utc).isoformat()
+        "posted_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
     }
     _save_ledger(ledger)
+
 
 def fetch_trending_audio(audio_type="music", search_query=None):
     """
@@ -261,9 +290,18 @@ def fetch_trending_audio(audio_type="music", search_query=None):
         log_message(f"⚠️ Could not fetch Instagram trending audio: {e}")
         return []
 
+
 # ── Resumable Reel Upload ────────────────────────────────────────────────────
 
-def upload_reel_now(video_path, caption=None, share_to_feed=True, audio_name=None, use_trending_audio=False, max_retries=3):
+
+def upload_reel_now(
+    video_path,
+    caption=None,
+    share_to_feed=True,
+    audio_name=None,
+    use_trending_audio=False,
+    max_retries=3,
+):
     """
     Directly uploads and publishes an MP4 video as an Instagram Reel using
     Meta's official Resumable Upload protocol.
@@ -272,7 +310,7 @@ def upload_reel_now(video_path, caption=None, share_to_feed=True, audio_name=Non
     """
     if not os.path.exists(video_path):
         raise FileNotFoundError(f"Video file not found: {video_path}")
-    
+
     file_size = os.path.getsize(video_path)
     if file_size == 0:
         raise ValueError(f"Video file is empty: {video_path}")
@@ -287,14 +325,22 @@ def upload_reel_now(video_path, caption=None, share_to_feed=True, audio_name=Non
         trending = fetch_trending_audio(audio_type="music")
         if trending:
             first_track = trending[0]
-            selected_audio_name = first_track.get("title") or first_track.get("audio_id") or first_track.get("id")
+            selected_audio_name = (
+                first_track.get("title") or first_track.get("audio_id") or first_track.get("id")
+            )
             artist = first_track.get("display_artist", first_track.get("artist_name", "Unknown"))
-            log_message(f"🎵 [Instagram] Selected trending audio: '{first_track.get('title')}' by {artist}")
+            log_message(
+                f"🎵 [Instagram] Selected trending audio: '{first_track.get('title')}' by {artist}"
+            )
 
-    log_message(f"🚀 [Instagram] Initializing Reels container for {os.path.basename(video_path)} ({file_size / (1024*1024):.2f} MB)...")
+    log_message(
+        f"🚀 [Instagram] Initializing Reels container for {os.path.basename(video_path)} ({file_size / (1024 * 1024):.2f} MB)..."
+    )
 
     # Step 1: Create media container
-    container_url = f"https://graph.facebook.com/v21.0/{urllib.parse.quote(str(ig_user_id), safe='')}/media"
+    container_url = (
+        f"https://graph.facebook.com/v21.0/{urllib.parse.quote(str(ig_user_id), safe='')}/media"
+    )
     container_data = {
         "upload_type": "resumable",
         "media_type": "REELS",
@@ -323,7 +369,9 @@ def upload_reel_now(video_path, caption=None, share_to_feed=True, audio_name=Non
             upload_uri = res["uri"]
     except urllib.error.HTTPError as e:
         err_body = e.read().decode("utf-8")
-        raise RuntimeError(f"Failed to create Instagram media container (HTTP {e.code}): {err_body}")
+        raise RuntimeError(
+            f"Failed to create Instagram media container (HTTP {e.code}): {err_body}"
+        )
 
     log_message(f"📦 [Instagram] Container created (ID: {container_id}). Uploading binary data...")
 
@@ -335,10 +383,12 @@ def upload_reel_now(video_path, caption=None, share_to_feed=True, audio_name=Non
         "Authorization": f"OAuth {token}",
         "file_size": str(file_size),
         "offset": "0",
-        "Content-Type": "application/octet-stream"
+        "Content-Type": "application/octet-stream",
     }
 
-    upload_req = urllib.request.Request(upload_uri, data=video_bytes, headers=upload_headers, method="POST")
+    upload_req = urllib.request.Request(
+        upload_uri, data=video_bytes, headers=upload_headers, method="POST"
+    )
 
     upload_success = False
     for attempt in range(1, max_retries + 1):
@@ -353,17 +403,19 @@ def upload_reel_now(video_path, caption=None, share_to_feed=True, audio_name=Non
             if attempt < max_retries:
                 time.sleep(3 * attempt)
             else:
-                raise RuntimeError(f"Failed to upload video binary after {max_retries} attempts: {e}")
+                raise RuntimeError(
+                    f"Failed to upload video binary after {max_retries} attempts: {e}"
+                )
 
     if not upload_success:
         raise RuntimeError("Video binary upload did not receive success confirmation.")
 
-    log_message(f"⏳ [Instagram] Binary uploaded. Polling Meta video processing...")
+    log_message("⏳ [Instagram] Binary uploaded. Polling Meta video processing...")
 
     # Step 3: Poll container status until FINISHED
     status_query = urllib.parse.urlencode({"fields": "status_code,status"})
     status_url = f"https://graph.facebook.com/v21.0/{urllib.parse.quote(str(container_id), safe='')}?{status_query}"
-    max_polls = 60 # 5 minutes total (60 * 5s)
+    max_polls = 60  # 5 minutes total (60 * 5s)
     processed = False
 
     for poll in range(max_polls):
@@ -381,20 +433,24 @@ def upload_reel_now(video_path, caption=None, share_to_feed=True, audio_name=Non
                     raise RuntimeError(f"Meta video processing failed: {err_detail}")
                 elif status_code == "IN_PROGRESS":
                     if poll % 4 == 0:
-                        log_message(f"⏳ [Instagram] Video processing in progress... ({poll*5}s elapsed)")
+                        log_message(
+                            f"⏳ [Instagram] Video processing in progress... ({poll * 5}s elapsed)"
+                        )
         except urllib.error.HTTPError as e:
             log_message(f"⚠️ Polling warning (HTTP {e.code}): {e.read().decode('utf-8')}")
 
     if not processed:
-        raise TimeoutError(f"Meta video processing timed out after {max_polls*5} seconds.")
+        raise TimeoutError(f"Meta video processing timed out after {max_polls * 5} seconds.")
 
-    log_message(f"✨ [Instagram] Video processed! Publishing Reel...")
+    log_message("✨ [Instagram] Video processed! Publishing Reel...")
 
     # Step 4: Publish media
     publish_url = f"https://graph.facebook.com/v21.0/{urllib.parse.quote(str(ig_user_id), safe='')}/media_publish"
-    publish_data = urllib.parse.urlencode({
-        "creation_id": container_id,
-    }).encode("utf-8")
+    publish_data = urllib.parse.urlencode(
+        {
+            "creation_id": container_id,
+        }
+    ).encode("utf-8")
 
     pub_req = urllib.request.Request(
         publish_url,
@@ -429,7 +485,9 @@ def upload_reel_now(video_path, caption=None, share_to_feed=True, audio_name=Non
     log_message(f"🎉 [Instagram] Reel published successfully! Link: {permalink}")
     return ig_media_id, permalink
 
+
 # ── Queue & Scheduler ────────────────────────────────────────────────────────
+
 
 def _load_queue():
     if os.path.exists(QUEUE_FILE):
@@ -440,38 +498,48 @@ def _load_queue():
             return []
     return []
 
+
 def _save_queue(queue):
     os.makedirs(PRIVATE_DIR, exist_ok=True)
     with open(QUEUE_FILE, "w", encoding="utf-8") as f:
         json.dump(queue, f, indent=2)
+
 
 def queue_reel(video_path, caption, scheduled_utc_iso, game_id, date_str, target_name=""):
     """Adds a reel to the local queue for delayed publishing."""
     queue = _load_queue()
     # Check if this exact item is already queued
     for item in queue:
-        if item.get("game_id") == game_id and item.get("date_str") == date_str and item.get("status") == "pending":
+        if (
+            item.get("game_id") == game_id
+            and item.get("date_str") == date_str
+            and item.get("status") == "pending"
+        ):
             log_message(f"ℹ️ [Instagram Queue] {game_id} for {date_str} already in queue.")
             return
 
-    queue.append({
-        "video_path": os.path.abspath(video_path),
-        "caption": caption,
-        "scheduled_utc": scheduled_utc_iso,
-        "game_id": game_id,
-        "date_str": date_str,
-        "target_name": target_name,
-        "status": "pending",
-        "retries": 0,
-        "added_at": datetime.datetime.now(datetime.timezone.utc).isoformat()
-    })
+    queue.append(
+        {
+            "video_path": os.path.abspath(video_path),
+            "caption": caption,
+            "scheduled_utc": scheduled_utc_iso,
+            "game_id": game_id,
+            "date_str": date_str,
+            "target_name": target_name,
+            "status": "pending",
+            "retries": 0,
+            "added_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        }
+    )
     _save_queue(queue)
     log_message(f"📅 [Instagram Queue] Scheduled {game_id} for {scheduled_utc_iso}")
+
 
 def get_queue_status():
     queue = _load_queue()
     pending = [q for q in queue if q.get("status") == "pending"]
     return {"total": len(queue), "pending": len(pending), "items": pending}
+
 
 def process_queue(force_all=False):
     """
@@ -506,22 +574,25 @@ def process_queue(force_all=False):
             continue
 
         # Deduplication check
-        already_done, existing_link = is_already_posted(game_id, date_str, target_name=item.get("target_name", ""))
+        already_done, existing_link = is_already_posted(
+            game_id, date_str, target_name=item.get("target_name", "")
+        )
         if already_done:
-            log_message(f"ℹ️ [Instagram Queue] {game_id} ({date_str}) is already recorded in ledger or posted online ({existing_link}). Skipping.")
+            log_message(
+                f"ℹ️ [Instagram Queue] {game_id} ({date_str}) is already recorded in ledger or posted online ({existing_link}). Skipping."
+            )
             item["status"] = "already_posted"
             processed_results.append({"game_id": game_id, "status": "Already Posted"})
             continue
 
         try:
-            ig_id, permalink = upload_reel_now(
-                video_path=video_path,
-                caption=item.get("caption")
-            )
+            ig_id, permalink = upload_reel_now(video_path=video_path, caption=item.get("caption"))
             mark_as_posted(game_id, date_str, permalink, ig_id)
             item["status"] = "published"
             item["permalink"] = permalink
-            processed_results.append({"game_id": game_id, "status": "Published", "permalink": permalink})
+            processed_results.append(
+                {"game_id": game_id, "status": "Published", "permalink": permalink}
+            )
         except Exception as e:
             log_message(f"❌ [Instagram Queue] Failed to publish {game_id}: {e}")
             retries = item.get("retries", 0) + 1
@@ -535,6 +606,7 @@ def process_queue(force_all=False):
 
     _save_queue(remaining_queue)
     return processed_results
+
 
 def wait_for_container(container_id, token, max_attempts=20, delay=2):
     """Polls a Meta Graph API container until status is FINISHED or raises on ERROR."""
@@ -558,6 +630,7 @@ def wait_for_container(container_id, token, max_attempts=20, delay=2):
             log_message(f"⚠️ Container poll error: {e}")
     return True
 
+
 def fetch_permalink(media_id, token):
     """Retrieves permalink URL for published Instagram media."""
     permalink = f"https://www.instagram.com/p/{media_id}/"
@@ -573,6 +646,7 @@ def fetch_permalink(media_id, token):
         pass
     return permalink
 
+
 def upload_image_to_cdn(filepath):
     """
     Uploads a local slide image to a fast temporary CDN to obtain a public HTTPS URL for Meta Graph API.
@@ -586,25 +660,25 @@ def upload_image_to_cdn(filepath):
     if not os.path.exists(filepath):
         raise FileNotFoundError(f"Slide file not found: {filepath}")
 
-    with open(filepath, 'rb') as f:
+    with open(filepath, "rb") as f:
         file_bytes = f.read()
 
     chrome_ua = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
-    boundary = '----WebKitFormBoundaryPlaymakerCarouselUpload'
+    boundary = "----WebKitFormBoundaryPlaymakerCarouselUpload"
 
     # Strategy 1: freeimage.host (Fast, highly reliable CDN with direct image URLs)
     try:
         b64 = base64.b64encode(file_bytes).decode("utf-8")
-        post_data = urllib.parse.urlencode({
-            "key": "6d207e02198a847aa98d0a2a901485a5",
-            "action": "upload",
-            "source": b64,
-            "format": "json"
-        }).encode("utf-8")
+        post_data = urllib.parse.urlencode(
+            {
+                "key": "6d207e02198a847aa98d0a2a901485a5",
+                "action": "upload",
+                "source": b64,
+                "format": "json",
+            }
+        ).encode("utf-8")
         req = urllib.request.Request(
-            "https://freeimage.host/api/1/upload",
-            data=post_data,
-            headers={"User-Agent": chrome_ua}
+            "https://freeimage.host/api/1/upload", data=post_data, headers={"User-Agent": chrome_ua}
         )
         with urllib.request.urlopen(req, timeout=15) as resp:
             data = json.loads(resp.read().decode("utf-8"))
@@ -617,22 +691,22 @@ def upload_image_to_cdn(filepath):
     # Strategy 2: tmpfiles.org
     try:
         body = bytearray()
-        body.extend(f'--{boundary}\r\n'.encode('utf-8'))
+        body.extend(f"--{boundary}\r\n".encode("utf-8"))
         body.extend(b'Content-Disposition: form-data; name="file"; filename="slide.png"\r\n')
-        body.extend(b'Content-Type: image/png\r\n\r\n')
+        body.extend(b"Content-Type: image/png\r\n\r\n")
         body.extend(file_bytes)
-        body.extend(f'\r\n--{boundary}--\r\n'.encode('utf-8'))
+        body.extend(f"\r\n--{boundary}--\r\n".encode("utf-8"))
 
         req = urllib.request.Request(
-            'https://tmpfiles.org/api/v1/upload',
+            "https://tmpfiles.org/api/v1/upload",
             data=body,
             headers={
-                'Content-Type': f'multipart/form-data; boundary={boundary}',
-                'User-Agent': chrome_ua
-            }
+                "Content-Type": f"multipart/form-data; boundary={boundary}",
+                "User-Agent": chrome_ua,
+            },
         )
         with urllib.request.urlopen(req, timeout=15) as resp:
-            res = json.loads(resp.read().decode('utf-8'))
+            res = json.loads(resp.read().decode("utf-8"))
             orig_url = res.get("data", {}).get("url", "")
             if orig_url:
                 direct_url = orig_url.replace("https://tmpfiles.org/", "https://tmpfiles.org/dl/")
@@ -643,22 +717,22 @@ def upload_image_to_cdn(filepath):
     # Strategy 3: uguu.se
     try:
         body = bytearray()
-        body.extend(f'--{boundary}\r\n'.encode('utf-8'))
+        body.extend(f"--{boundary}\r\n".encode("utf-8"))
         body.extend(b'Content-Disposition: form-data; name="files[]"; filename="slide.png"\r\n')
-        body.extend(b'Content-Type: image/png\r\n\r\n')
+        body.extend(b"Content-Type: image/png\r\n\r\n")
         body.extend(file_bytes)
-        body.extend(f'\r\n--{boundary}--\r\n'.encode('utf-8'))
+        body.extend(f"\r\n--{boundary}--\r\n".encode("utf-8"))
 
         req = urllib.request.Request(
-            'https://uguu.se/upload',
+            "https://uguu.se/upload",
             data=body,
             headers={
-                'Content-Type': f'multipart/form-data; boundary={boundary}',
-                'User-Agent': chrome_ua
-            }
+                "Content-Type": f"multipart/form-data; boundary={boundary}",
+                "User-Agent": chrome_ua,
+            },
         )
         with urllib.request.urlopen(req, timeout=15) as resp:
-            res = json.loads(resp.read().decode('utf-8'))
+            res = json.loads(resp.read().decode("utf-8"))
             url = res.get("files", [{}])[0].get("url")
             if url and url.startswith("http"):
                 return url
@@ -668,24 +742,26 @@ def upload_image_to_cdn(filepath):
     # Strategy 4: Catbox
     try:
         body = bytearray()
-        body.extend(f'--{boundary}\r\n'.encode('utf-8'))
+        body.extend(f"--{boundary}\r\n".encode("utf-8"))
         body.extend(b'Content-Disposition: form-data; name="reqtype"\r\n\r\nfileupload\r\n')
-        body.extend(f'--{boundary}\r\n'.encode('utf-8'))
-        body.extend(b'Content-Disposition: form-data; name="fileToUpload"; filename="slide.png"\r\n')
-        body.extend(b'Content-Type: image/png\r\n\r\n')
+        body.extend(f"--{boundary}\r\n".encode("utf-8"))
+        body.extend(
+            b'Content-Disposition: form-data; name="fileToUpload"; filename="slide.png"\r\n'
+        )
+        body.extend(b"Content-Type: image/png\r\n\r\n")
         body.extend(file_bytes)
-        body.extend(f'\r\n--{boundary}--\r\n'.encode('utf-8'))
+        body.extend(f"\r\n--{boundary}--\r\n".encode("utf-8"))
 
         req = urllib.request.Request(
-            'https://catbox.moe/user/api.php',
+            "https://catbox.moe/user/api.php",
             data=body,
             headers={
-                'Content-Type': f'multipart/form-data; boundary={boundary}',
-                'User-Agent': chrome_ua
-            }
+                "Content-Type": f"multipart/form-data; boundary={boundary}",
+                "User-Agent": chrome_ua,
+            },
         )
         with urllib.request.urlopen(req, timeout=20) as resp:
-            res_url = resp.read().decode('utf-8').strip()
+            res_url = resp.read().decode("utf-8").strip()
             if res_url.startswith("http"):
                 return res_url
     except Exception as e:
@@ -694,43 +770,49 @@ def upload_image_to_cdn(filepath):
     # Strategy 5: Litterbox
     try:
         body = bytearray()
-        body.extend(f'--{boundary}\r\n'.encode('utf-8'))
+        body.extend(f"--{boundary}\r\n".encode("utf-8"))
         body.extend(b'Content-Disposition: form-data; name="reqtype"\r\n\r\nfileupload\r\n')
-        body.extend(f'--{boundary}\r\n'.encode('utf-8'))
+        body.extend(f"--{boundary}\r\n".encode("utf-8"))
         body.extend(b'Content-Disposition: form-data; name="time"\r\n\r\n24h\r\n')
-        body.extend(f'--{boundary}\r\n'.encode('utf-8'))
-        body.extend(b'Content-Disposition: form-data; name="fileToUpload"; filename="slide.png"\r\n')
-        body.extend(b'Content-Type: image/png\r\n\r\n')
+        body.extend(f"--{boundary}\r\n".encode("utf-8"))
+        body.extend(
+            b'Content-Disposition: form-data; name="fileToUpload"; filename="slide.png"\r\n'
+        )
+        body.extend(b"Content-Type: image/png\r\n\r\n")
         body.extend(file_bytes)
-        body.extend(f'\r\n--{boundary}--\r\n'.encode('utf-8'))
+        body.extend(f"\r\n--{boundary}--\r\n".encode("utf-8"))
 
         req = urllib.request.Request(
-            'https://litterbox.catbox.moe/resources/internals/api.php',
+            "https://litterbox.catbox.moe/resources/internals/api.php",
             data=body,
             headers={
-                'Content-Type': f'multipart/form-data; boundary={boundary}',
-                'User-Agent': chrome_ua
-            }
+                "Content-Type": f"multipart/form-data; boundary={boundary}",
+                "User-Agent": chrome_ua,
+            },
         )
         with urllib.request.urlopen(req, timeout=20) as resp:
-            res_url = resp.read().decode('utf-8').strip()
+            res_url = resp.read().decode("utf-8").strip()
             if res_url.startswith("http"):
                 return res_url
     except Exception as e:
         raise RuntimeError(f"Failed to upload slide across all CDN fallbacks: {e}")
 
+
 def upload_local_slides_to_temp_cdn(slide_paths):
     """Uploads a list of local slide file paths to CDN and returns list of public HTTPS URLs."""
     urls = []
-    log_message(f"☁️ [Instagram Carousel] Hosting {len(slide_paths)} slide images on CDN for Meta ingestion...")
+    log_message(
+        f"☁️ [Instagram Carousel] Hosting {len(slide_paths)} slide images on CDN for Meta ingestion..."
+    )
     for idx, sp in enumerate(slide_paths):
         if sp.startswith("http://") or sp.startswith("https://"):
             urls.append(sp)
         else:
             url = upload_image_to_cdn(sp)
             urls.append(url)
-            log_message(f"  ✓ Slide {idx+1}/{len(slide_paths)} hosted: {url}")
+            log_message(f"  ✓ Slide {idx + 1}/{len(slide_paths)} hosted: {url}")
     return urls
+
 
 def run_daemon(max_iterations=120):
     """Background daemon loop: wakes every 60s, processes due reels, exits when queue is clear."""
@@ -751,7 +833,9 @@ def run_daemon(max_iterations=120):
             queue = _load_queue()
             pending = [q for q in queue if q.get("status") == "pending"]
             if not pending:
-                log_message("🎉 [Instagram Daemon] All queued reels have been processed! Exiting cleanly.")
+                log_message(
+                    "🎉 [Instagram Daemon] All queued reels have been processed! Exiting cleanly."
+                )
                 break
 
             process_queue(force_all=False)
@@ -764,7 +848,9 @@ def run_daemon(max_iterations=120):
             except Exception:
                 pass
 
+
 # ── Instagram Carousel Upload ────────────────────────────────────────────────
+
 
 def upload_carousel_item_container(image_url, token, ig_user_id):
     """Creates a single carousel item container on Instagram Graph API."""
@@ -787,6 +873,7 @@ def upload_carousel_item_container(image_url, token, ig_user_id):
         res = json.loads(resp.read().decode("utf-8"))
         return res["id"]
 
+
 def upload_carousel_now(slides_or_urls, caption=None, max_retries=3):
     """
     Publishes a multi-slide Carousel post to Instagram feed using Meta Graph API.
@@ -794,7 +881,9 @@ def upload_carousel_now(slides_or_urls, caption=None, max_retries=3):
     Returns (ig_media_id, permalink).
     """
     if not slides_or_urls or len(slides_or_urls) < 2 or len(slides_or_urls) > 10:
-        raise ValueError(f"Instagram Carousels require between 2 and 10 images. Provided: {len(slides_or_urls) if slides_or_urls else 0}")
+        raise ValueError(
+            f"Instagram Carousels require between 2 and 10 images. Provided: {len(slides_or_urls) if slides_or_urls else 0}"
+        )
 
     # If local files are passed, upload them to CDN first
     if not all(str(s).startswith("http") for s in slides_or_urls):
@@ -811,14 +900,18 @@ def upload_carousel_now(slides_or_urls, caption=None, max_retries=3):
     # Step 1: Create child item containers
     child_ids = []
     for idx, img_url in enumerate(image_urls):
-        log_message(f"  • Creating container for slide {idx+1}/{len(image_urls)}...")
+        log_message(f"  • Creating container for slide {idx + 1}/{len(image_urls)}...")
         item_id = upload_carousel_item_container(img_url, token, ig_user_id)
         child_ids.append(item_id)
         time.sleep(0.5)
 
     # Step 2: Create parent CAROUSEL container
-    log_message(f"📦 [Instagram] Creating parent CAROUSEL container with {len(child_ids)} slides...")
-    parent_url = f"https://graph.facebook.com/v21.0/{urllib.parse.quote(str(ig_user_id), safe='')}/media"
+    log_message(
+        f"📦 [Instagram] Creating parent CAROUSEL container with {len(child_ids)} slides..."
+    )
+    parent_url = (
+        f"https://graph.facebook.com/v21.0/{urllib.parse.quote(str(ig_user_id), safe='')}/media"
+    )
     parent_data = {
         "media_type": "CAROUSEL",
         "children": ",".join(child_ids),
@@ -841,15 +934,19 @@ def upload_carousel_now(slides_or_urls, caption=None, max_retries=3):
         carousel_container_id = parent_res["id"]
 
     # Step 3: Wait for processing readiness
-    log_message(f"⏳ [Instagram] Container created (ID: {carousel_container_id}). Waiting for media readiness...")
+    log_message(
+        f"⏳ [Instagram] Container created (ID: {carousel_container_id}). Waiting for media readiness..."
+    )
     wait_for_container(carousel_container_id, token, max_attempts=20, delay=2)
 
     # Step 4: Publish carousel
     log_message(f"🚀 [Instagram] Publishing Carousel (Container ID: {carousel_container_id})...")
     publish_url = f"https://graph.facebook.com/v21.0/{urllib.parse.quote(str(ig_user_id), safe='')}/media_publish"
-    publish_data = urllib.parse.urlencode({
-        "creation_id": carousel_container_id,
-    }).encode("utf-8")
+    publish_data = urllib.parse.urlencode(
+        {
+            "creation_id": carousel_container_id,
+        }
+    ).encode("utf-8")
 
     req = urllib.request.Request(
         publish_url,
@@ -868,6 +965,7 @@ def upload_carousel_now(slides_or_urls, caption=None, max_retries=3):
     log_message(f"🎉 [Instagram] Carousel successfully published! Live URL: {permalink}")
     return ig_media_id, permalink
 
+
 def start_background_daemon():
     """Spawns the background daemon detached from the current process."""
     if os.path.exists(PID_FILE):
@@ -876,7 +974,9 @@ def start_background_daemon():
                 old_pid = int(f.read().strip())
             # Check if running
             os.kill(old_pid, 0)
-            log_message(f"ℹ️ [Instagram Daemon] Background scheduler already active (PID {old_pid}).")
+            log_message(
+                f"ℹ️ [Instagram Daemon] Background scheduler already active (PID {old_pid})."
+            )
             return
         except (OSError, ValueError):
             # Stale PID file
@@ -889,24 +989,38 @@ def start_background_daemon():
             [sys.executable, os.path.abspath(__file__), "--daemon"],
             stdout=out,
             stderr=subprocess.STDOUT,
-            start_new_session=True
+            start_new_session=True,
         )
+
 
 # ── CLI Interface ────────────────────────────────────────────────────────────
 
+
 def main():
     parser = argparse.ArgumentParser(description="Playmaker Instagram Reels Uploader & Scheduler")
-    parser.add_argument("--check", action="store_true", help="Verify Instagram connection and credentials")
+    parser.add_argument(
+        "--check", action="store_true", help="Verify Instagram connection and credentials"
+    )
     parser.add_argument("--file", help="Path to video file to upload immediately")
     parser.add_argument("--caption", help="Caption for the reel")
     parser.add_argument("--game", default="top_transfers", help="Game ID for caption generation")
     parser.add_argument("--target", default="", help="Target name for caption generation")
-    parser.add_argument("--trending-audio", action="store_true", help="Fetch and attach trending Instagram audio")
+    parser.add_argument(
+        "--trending-audio", action="store_true", help="Fetch and attach trending Instagram audio"
+    )
     parser.add_argument("--audio-name", default=None, help="Specific audio name to attach to Reel")
-    parser.add_argument("--list-audio", action="store_true", help="Query and list top trending audios from Instagram API")
+    parser.add_argument(
+        "--list-audio",
+        action="store_true",
+        help="Query and list top trending audios from Instagram API",
+    )
     parser.add_argument("--daemon", action="store_true", help="Run background queue processor loop")
-    parser.add_argument("--process-now", action="store_true", help="Process all due queued reels now")
-    parser.add_argument("--force-queue", action="store_true", help="Force publish all queued reels immediately")
+    parser.add_argument(
+        "--process-now", action="store_true", help="Process all due queued reels now"
+    )
+    parser.add_argument(
+        "--force-queue", action="store_true", help="Force publish all queued reels immediately"
+    )
     parser.add_argument("--queue-status", action="store_true", help="Print current queue status")
 
     args = parser.parse_args()
@@ -918,8 +1032,8 @@ def main():
         else:
             print(f"🎵 Top Trending Audio Tracks ({len(tracks)}):")
             for t in tracks:
-                artist = t.get('display_artist', t.get('artist_name', 'Unknown'))
-                audio_id = t.get('audio_id', t.get('id', ''))
+                artist = t.get("display_artist", t.get("artist_name", "Unknown"))
+                audio_id = t.get("audio_id", t.get("id", ""))
                 print(f"  • {t.get('title', 'Unknown')} - {artist} (Audio ID: {audio_id})")
         return
 
@@ -935,7 +1049,9 @@ def main():
         st = get_queue_status()
         print(f"Queue Status: {st['pending']} pending items out of {st['total']} total.")
         for item in st["items"]:
-            print(f"  • {item['game_id']} | Scheduled: {item['scheduled_utc']} | Retries: {item['retries']}")
+            print(
+                f"  • {item['game_id']} | Scheduled: {item['scheduled_utc']} | Retries: {item['retries']}"
+            )
         return
 
     if args.process_now or args.force_queue:
@@ -954,7 +1070,7 @@ def main():
                 args.file,
                 caption,
                 audio_name=args.audio_name,
-                use_trending_audio=args.trending_audio
+                use_trending_audio=args.trending_audio,
             )
             print(f"✅ Success! Reel URL: {permalink}")
         except Exception as e:
@@ -963,6 +1079,7 @@ def main():
         return
 
     parser.print_help()
+
 
 if __name__ == "__main__":
     main()

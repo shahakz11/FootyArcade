@@ -7,13 +7,11 @@ CLI Video Render Pipeline (scripts/render_linemup_short.py).
 """
 
 import json
-import os
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import MagicMock, patch
 
 WORKSPACE_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(WORKSPACE_ROOT))
@@ -23,7 +21,6 @@ from scripts.render_linemup_short import (
     REQUIRED_AVATAR_ASSETS,
     build_remotion_command,
     create_argument_parser,
-    execute_remotion_render,
     get_or_extract_payload,
     render_linemup_short,
     resolve_day_from_match_id,
@@ -52,15 +49,21 @@ class TestArgumentParsing(unittest.TestCase):
 
     def test_custom_arguments(self):
         cli_args = [
-            "--day", "3",
-            "--match-id", "2456475",
-            "--output", "custom_out/match.mp4",
+            "--day",
+            "3",
+            "--match-id",
+            "2456475",
+            "--output",
+            "custom_out/match.mp4",
             "--dry-run",
             "--no-hardware-accel",
             "--overwrite",
-            "--props-file", "data/video_payloads/linemup_day_1.json",
-            "--timeout", "120",
-            "--frames", "0-30",
+            "--props-file",
+            "data/video_payloads/linemup_day_1.json",
+            "--timeout",
+            "120",
+            "--frames",
+            "0-30",
         ]
         args = self.parser.parse_args(cli_args)
         self.assertEqual(args.day, 3)
@@ -286,7 +289,8 @@ class TestDryRunExecution(unittest.TestCase):
         cmd = [
             sys.executable,
             str(WORKSPACE_ROOT / "scripts" / "render_linemup_short.py"),
-            "--day", "1",
+            "--day",
+            "1",
             "--dry-run",
         ]
         res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
@@ -369,7 +373,9 @@ class TestRenderExecutionAndErrorHandling(unittest.TestCase):
                 render_runner=mock_runner,
             )
             self.assertEqual(code, 1)
-            self.assertFalse(runner_called, "Runner should not be called if output exists without --overwrite")
+            self.assertFalse(
+                runner_called, "Runner should not be called if output exists without --overwrite"
+            )
 
     def test_output_exists_allows_overwrite(self):
         with tempfile.TemporaryDirectory() as tmpdir:

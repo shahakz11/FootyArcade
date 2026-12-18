@@ -91,9 +91,7 @@ def verify_payload_schema(payload: Dict[str, Any]) -> None:
         raise ValueError("Payload must contain a 'rounds' list")
 
     if len(rounds) < 1:
-        raise ValueError(
-            f"Payload must contain at least 1 round (found {len(rounds)})"
-        )
+        raise ValueError(f"Payload must contain at least 1 round (found {len(rounds)})")
 
     for i, r in enumerate(rounds):
         if not isinstance(r, dict):
@@ -103,9 +101,7 @@ def verify_payload_schema(payload: Dict[str, Any]) -> None:
         right = r.get("player_right") or r.get("playerRight")
         decision = r.get("decision")
         if not left or not right or not decision:
-            raise ValueError(
-                f"Round {i} missing required card or decision structure"
-            )
+            raise ValueError(f"Round {i} missing required card or decision structure")
 
 
 def get_or_extract_payload(
@@ -152,9 +148,7 @@ def get_or_extract_payload(
     try:
         from scripts.extract_linem_up_video_payload import extract_lineup_video_payload
 
-        payload = extract_lineup_video_payload(
-            game_day=day, out_path=str(payload_path)
-        )
+        payload = extract_lineup_video_payload(game_day=day, out_path=str(payload_path))
     except Exception:
         # Fallback to executing extractor as a script
         extractor_script = workspace_root / "scripts" / "extract_linem_up_video_payload.py"
@@ -172,9 +166,7 @@ def get_or_extract_payload(
             text=True,
         )
         if res.returncode != 0:
-            raise RuntimeError(
-                f"Failed to extract payload for day {day}: {res.stderr}"
-            )
+            raise RuntimeError(f"Failed to extract payload for day {day}: {res.stderr}")
         with open(payload_path, "r", encoding="utf-8") as f:
             payload = json.load(f)
 
@@ -211,7 +203,11 @@ def validate_assets(
     def check_crest(crest_path: Optional[str]) -> None:
         if not crest_path:
             return
-        if crest_path.startswith("http://") or crest_path.startswith("https://") or crest_path.startswith("data:"):
+        if (
+            crest_path.startswith("http://")
+            or crest_path.startswith("https://")
+            or crest_path.startswith("data:")
+        ):
             return  # Remote CDN URL or data URI
         local_path = (workspace_root / crest_path).resolve()
         if not local_path.exists():
@@ -396,7 +392,9 @@ def render_linemup_short(
         print("    [✓] 4/4 Master avatar clips & still anchor present")
         print("    [✓] 4/4 Procedural Phonk and SFX audio tracks present")
         print("    [✓] Club crest badges verified")
-        print(f"  Hardware Accel:    {'Enabled (--gl=angle, --codec=h264)' if hardware_accel else 'Disabled'}")
+        print(
+            f"  Hardware Accel:    {'Enabled (--gl=angle, --codec=h264)' if hardware_accel else 'Disabled'}"
+        )
         print(f"  Overwrite Mode:    {'Enabled' if overwrite else 'Disabled'}")
         print("------------------------------------------------------------------")
         print("  ✓ Dry-run validation SUCCESSFUL. Ready for video render.")
@@ -437,9 +435,7 @@ def render_linemup_short(
             runner=render_runner,
         )
     except subprocess.TimeoutExpired:
-        sys.stderr.write(
-            f"Error: Remotion render process timed out after {timeout} seconds.\n"
-        )
+        sys.stderr.write(f"Error: Remotion render process timed out after {timeout} seconds.\n")
         return 1
     except Exception as e:
         sys.stderr.write(f"Error executing Remotion render: {e}\n")
@@ -462,9 +458,7 @@ def render_linemup_short(
 
     file_size = out_path.stat().st_size
     if file_size == 0:
-        sys.stderr.write(
-            f"Error: Rendered output file is 0 bytes: {out_path}\n"
-        )
+        sys.stderr.write(f"Error: Rendered output file is 0 bytes: {out_path}\n")
         return 1
 
     size_mb = file_size / (1024 * 1024)

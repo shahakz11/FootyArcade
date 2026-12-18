@@ -3,7 +3,6 @@
 
 import argparse
 import csv
-import glob
 import json
 import os
 import subprocess
@@ -39,9 +38,7 @@ def collect_puzzle_schedule_health() -> dict:
     for p in sorted(ROOT.glob("daily_*.csv")):
         daily_csvs[p.name] = {
             "rows": count_csv_rows(p),
-            "modified_utc": datetime.fromtimestamp(
-                p.stat().st_mtime, tz=timezone.utc
-            ).isoformat(),
+            "modified_utc": datetime.fromtimestamp(p.stat().st_mtime, tz=timezone.utc).isoformat(),
         }
 
     return {
@@ -162,7 +159,11 @@ def collect_social_media_performance() -> dict:
     if yt_cache_path.exists():
         try:
             yt_data = json.loads(yt_cache_path.read_text(encoding="utf-8"))
-            videos = yt_data if isinstance(yt_data, list) else yt_data.get("items", yt_data.get("videos", []))
+            videos = (
+                yt_data
+                if isinstance(yt_data, list)
+                else yt_data.get("items", yt_data.get("videos", []))
+            )
             if isinstance(videos, list):
                 yt_summary["cached_video_count"] = len(videos)
                 yt_summary["recent_titles"] = [
@@ -177,13 +178,15 @@ def collect_social_media_performance() -> dict:
     if ig_cache_path.exists():
         try:
             ig_data = json.loads(ig_cache_path.read_text(encoding="utf-8"))
-            media = ig_data if isinstance(ig_data, list) else ig_data.get("data", ig_data.get("media", []))
+            media = (
+                ig_data
+                if isinstance(ig_data, list)
+                else ig_data.get("data", ig_data.get("media", []))
+            )
             if isinstance(media, list):
                 ig_summary["cached_media_count"] = len(media)
                 ig_summary["recent_captions"] = [
-                    (m.get("caption") or "")[:80]
-                    for m in media[:5]
-                    if isinstance(m, dict)
+                    (m.get("caption") or "")[:80] for m in media[:5] if isinstance(m, dict)
                 ]
         except Exception as e:
             ig_summary["error"] = str(e)
@@ -191,7 +194,9 @@ def collect_social_media_performance() -> dict:
     if ig_ledger_path.exists():
         try:
             ig_ledger = json.loads(ig_ledger_path.read_text(encoding="utf-8"))
-            ig_summary["ledger_entries"] = len(ig_ledger) if isinstance(ig_ledger, (list, dict)) else 0
+            ig_summary["ledger_entries"] = (
+                len(ig_ledger) if isinstance(ig_ledger, (list, dict)) else 0
+            )
         except Exception:
             pass
 
@@ -199,7 +204,9 @@ def collect_social_media_performance() -> dict:
     if tt_ledger_path.exists():
         try:
             tt_ledger = json.loads(tt_ledger_path.read_text(encoding="utf-8"))
-            tt_summary["ledger_entries"] = len(tt_ledger) if isinstance(tt_ledger, (list, dict)) else 0
+            tt_summary["ledger_entries"] = (
+                len(tt_ledger) if isinstance(tt_ledger, (list, dict)) else 0
+            )
         except Exception:
             pass
 

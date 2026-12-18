@@ -94,7 +94,7 @@ class TestFocusIndicatorAccessibility(unittest.TestCase):
         )
         self.assertIsNotNone(
             rule_match,
-            "Shared :where(a, button, summary, input, select, textarea, [tabindex]:not([tabindex=\"-1\"])):focus-visible rule must exist",
+            'Shared :where(a, button, summary, input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible rule must exist',
         )
         body = rule_match.group(1)
         self.assertIn(
@@ -310,7 +310,9 @@ class TestFocusIndicatorAccessibility(unittest.TestCase):
                                 };
                             }"""
                         )
-                        self.assertIsNotNone(tm_input, "games/teammates.html must have #guess-input")
+                        self.assertIsNotNone(
+                            tm_input, "games/teammates.html must have #guess-input"
+                        )
                         self.assertTrue(tm_input["matchesFocusVisible"])
                         self.assertEqual(tm_input["outlineWidth"], "2px")
                         self.assertEqual(tm_input["outlineStyle"], "solid")
@@ -351,7 +353,9 @@ class TestFocusIndicatorAccessibility(unittest.TestCase):
         finally:
             httpd.shutdown()
 
-        self.assertGreater(total_audited, 100, f"Expected >100 audited controls, got {total_audited}")
+        self.assertGreater(
+            total_audited, 100, f"Expected >100 audited controls, got {total_audited}"
+        )
         self.assertEqual(
             failures,
             [],

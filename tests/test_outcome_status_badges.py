@@ -27,7 +27,6 @@ FOUR_GAMES = [
 
 
 class TestOutcomeStatusBadges(unittest.TestCase):
-
     def test_i18n_defines_bilingual_outcome_keys(self):
         """Verify EN and ES translations define outcome_solved, outcome_missed, outcome_revealed."""
         node_script = """
@@ -46,11 +45,17 @@ class TestOutcomeStatusBadges(unittest.TestCase):
             },
         }));
         """
-        res = subprocess.run(["node", "-e", node_script], cwd=ROOT_DIR, capture_output=True, text=True)
+        res = subprocess.run(
+            ["node", "-e", node_script], cwd=ROOT_DIR, capture_output=True, text=True
+        )
         self.assertEqual(res.returncode, 0, res.stderr)
         data = json.loads(res.stdout.strip())
-        self.assertEqual(data["en"], {"solved": "Solved", "missed": "Missed", "revealed": "Revealed"})
-        self.assertEqual(data["es"], {"solved": "Resuelto", "missed": "Fallado", "revealed": "Revelado"})
+        self.assertEqual(
+            data["en"], {"solved": "Solved", "missed": "Missed", "revealed": "Revealed"}
+        )
+        self.assertEqual(
+            data["es"], {"solved": "Resuelto", "missed": "Fallado", "revealed": "Revelado"}
+        )
 
     def test_render_outcome_badge_markup_en_and_es(self):
         """Verify FootyUI.renderOutcomeBadge returns expected icon, aria-hidden, and localized text."""
@@ -94,29 +99,31 @@ class TestOutcomeStatusBadges(unittest.TestCase):
             esMissed,
         }));
         """
-        res = subprocess.run(["node", "-e", node_script], cwd=ROOT_DIR, capture_output=True, text=True)
+        res = subprocess.run(
+            ["node", "-e", node_script], cwd=ROOT_DIR, capture_output=True, text=True
+        )
         self.assertEqual(res.returncode, 0, res.stderr)
         out = json.loads(res.stdout.strip())
 
-        self.assertIn('fa-outcome-badge--solved', out["enSolved"])
+        self.assertIn("fa-outcome-badge--solved", out["enSolved"])
         self.assertIn('aria-hidden="true">check_circle</span>', out["enSolved"])
-        self.assertIn('>Solved</span>', out["enSolved"])
+        self.assertIn(">Solved</span>", out["enSolved"])
 
-        self.assertIn('fa-outcome-badge--revealed', out["enRevealed"])
+        self.assertIn("fa-outcome-badge--revealed", out["enRevealed"])
         self.assertIn('aria-hidden="true">visibility</span>', out["enRevealed"])
-        self.assertIn('>Revealed</span>', out["enRevealed"])
+        self.assertIn(">Revealed</span>", out["enRevealed"])
 
-        self.assertIn('fa-outcome-badge--missed', out["enMissedCompact"])
-        self.assertIn('fa-outcome-badge--compact', out["enMissedCompact"])
+        self.assertIn("fa-outcome-badge--missed", out["enMissedCompact"])
+        self.assertIn("fa-outcome-badge--compact", out["enMissedCompact"])
         self.assertIn('aria-hidden="true">cancel</span>', out["enMissedCompact"])
-        self.assertIn('>Missed</span>', out["enMissedCompact"])
+        self.assertIn(">Missed</span>", out["enMissedCompact"])
 
         self.assertEqual(out["invalid"], "")
 
-        self.assertIn('fa-outcome-badge--compact', out["esSolved"])
-        self.assertIn('>Resuelto</span>', out["esSolved"])
-        self.assertIn('>Revelado</span>', out["esRevealed"])
-        self.assertIn('>Fallado</span>', out["esMissed"])
+        self.assertIn("fa-outcome-badge--compact", out["esSolved"])
+        self.assertIn(">Resuelto</span>", out["esSolved"])
+        self.assertIn(">Revelado</span>", out["esRevealed"])
+        self.assertIn(">Fallado</span>", out["esMissed"])
 
     def test_css_defines_badge_and_forced_colors_rules(self):
         """Verify games/footy-ui.css defines pill, compact, semantic, and forced-colors styles."""
@@ -146,13 +153,26 @@ class TestOutcomeStatusBadges(unittest.TestCase):
                 with open(fpath, "r", encoding="utf-8") as fh:
                     html = fh.read()
                 import re
-                self.assertIn("FootyUI.renderOutcomeBadge", html, f"{fpath} missing FootyUI.renderOutcomeBadge")
+
+                self.assertIn(
+                    "FootyUI.renderOutcomeBadge",
+                    html,
+                    f"{fpath} missing FootyUI.renderOutcomeBadge",
+                )
                 css_m = re.search(r"footy-ui\.min\.css\?v=(\d+)", html)
                 js_m = re.search(r"footy-ui\.min\.js\?v=(\d+)", html)
                 i18n_m = re.search(r"footy-i18n\.min\.js\?v=(\d+)", html)
-                self.assertTrue(css_m and int(css_m.group(1)) >= 10, f"{fpath} missing bumped footy-ui.min.css?v>=10")
-                self.assertTrue(js_m and int(js_m.group(1)) >= 9, f"{fpath} missing bumped footy-ui.min.js?v>=9")
-                self.assertTrue(i18n_m and int(i18n_m.group(1)) >= 8, f"{fpath} missing bumped footy-i18n.min.js?v>=8")
+                self.assertTrue(
+                    css_m and int(css_m.group(1)) >= 10,
+                    f"{fpath} missing bumped footy-ui.min.css?v>=10",
+                )
+                self.assertTrue(
+                    js_m and int(js_m.group(1)) >= 9, f"{fpath} missing bumped footy-ui.min.js?v>=9"
+                )
+                self.assertTrue(
+                    i18n_m and int(i18n_m.group(1)) >= 8,
+                    f"{fpath} missing bumped footy-i18n.min.js?v>=8",
+                )
 
         for gid in ["top_transfers", "top_scorers"]:
             tpl_path = os.path.join(ROOT_DIR, "templates", f"{gid}_template.html")

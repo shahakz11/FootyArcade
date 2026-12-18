@@ -48,8 +48,12 @@ class TestPlayerCatalogDedupe(unittest.TestCase):
         self.assertEqual(normalize_search_text("Barış Alper Yılmaz"), "baris alper yilmaz")
         self.assertEqual(normalize_search_text("İrfan Can Kahveci"), "irfan can kahveci")
         self.assertEqual(fetch_daily.normalize_catalog_str("Kenan Yıldız"), "kenan yildiz")
-        self.assertEqual(fetch_daily.normalize_catalog_str("Barış Alper Yılmaz"), "baris alper yilmaz")
-        self.assertEqual(fetch_daily.normalize_catalog_str("İrfan Can Kahveci"), "irfan can kahveci")
+        self.assertEqual(
+            fetch_daily.normalize_catalog_str("Barış Alper Yılmaz"), "baris alper yilmaz"
+        )
+        self.assertEqual(
+            fetch_daily.normalize_catalog_str("İrfan Can Kahveci"), "irfan can kahveci"
+        )
 
         yi_path = os.path.join(ROOT_DIR, "games", "catalog", "players", "yi.json")
         yl_path = os.path.join(ROOT_DIR, "games", "catalog", "players", "yl.json")
@@ -74,24 +78,94 @@ class TestPlayerCatalogDedupe(unittest.TestCase):
 
     def test_merge_duplicates_preserve_homonyms_and_accents(self):
         raw = [
-            {"Name": "Moises Caicedo", "Nationality": "Ecuador", "Position": "Midfield", "MarketValue": 110000000},
-            {"Name": "Moisés Caicedo", "Nationality": "Ecuador", "Position": "Defender", "MarketValue": 116000000},
-            {"Name": "Moises Caicedo", "Nationality": "Ecuador", "Position": "Player", "MarketValue": 1000000},
-            {"Name": "Didier Drogba", "Nationality": "Cote d'Ivoire", "Position": "Attack", "MarketValue": 100000000},
-            {"Name": "Didier Drogba", "Nationality": "Ivory Coast", "Position": "", "MarketValue": 80000000},
-            {"Name": "Edin Dzeko", "Nationality": "Bosnia-Herzegovina", "Position": "Attack", "MarketValue": 32000000, "Aliases": ["E. Dzeko"]},
-            {"Name": "Edin Dzeko", "Nationality": "Bosnia and Herzegovina", "Position": "Attack", "MarketValue": 80000000, "Aliases": ["Edin Džeko"]},
+            {
+                "Name": "Moises Caicedo",
+                "Nationality": "Ecuador",
+                "Position": "Midfield",
+                "MarketValue": 110000000,
+            },
+            {
+                "Name": "Moisés Caicedo",
+                "Nationality": "Ecuador",
+                "Position": "Defender",
+                "MarketValue": 116000000,
+            },
+            {
+                "Name": "Moises Caicedo",
+                "Nationality": "Ecuador",
+                "Position": "Player",
+                "MarketValue": 1000000,
+            },
+            {
+                "Name": "Didier Drogba",
+                "Nationality": "Cote d'Ivoire",
+                "Position": "Attack",
+                "MarketValue": 100000000,
+            },
+            {
+                "Name": "Didier Drogba",
+                "Nationality": "Ivory Coast",
+                "Position": "",
+                "MarketValue": 80000000,
+            },
+            {
+                "Name": "Edin Dzeko",
+                "Nationality": "Bosnia-Herzegovina",
+                "Position": "Attack",
+                "MarketValue": 32000000,
+                "Aliases": ["E. Dzeko"],
+            },
+            {
+                "Name": "Edin Dzeko",
+                "Nationality": "Bosnia and Herzegovina",
+                "Position": "Attack",
+                "MarketValue": 80000000,
+                "Aliases": ["Edin Džeko"],
+            },
             # Distinct homonyms (different nationalities) must remain separate
-            {"Name": "Danilo", "Nationality": "Brazil", "Position": "Defender", "MarketValue": 25000000},
-            {"Name": "Danilo", "Nationality": "Portugal", "Position": "Midfield", "MarketValue": 20000000},
+            {
+                "Name": "Danilo",
+                "Nationality": "Brazil",
+                "Position": "Defender",
+                "MarketValue": 25000000,
+            },
+            {
+                "Name": "Danilo",
+                "Nationality": "Portugal",
+                "Position": "Midfield",
+                "MarketValue": 20000000,
+            },
             # Distinct same-nationality goalkeeper vs outfield homonyms must remain separate
-            {"Name": "Jesús Corona", "Nationality": "Mexico", "Position": "Attack", "MarketValue": 30000000},
-            {"Name": "Jesús Corona", "Nationality": "Mexico", "Position": "Goalkeeper", "MarketValue": 5000000},
+            {
+                "Name": "Jesús Corona",
+                "Nationality": "Mexico",
+                "Position": "Attack",
+                "MarketValue": 30000000,
+            },
+            {
+                "Name": "Jesús Corona",
+                "Nationality": "Mexico",
+                "Position": "Goalkeeper",
+                "MarketValue": 5000000,
+            },
             # (All) wildcards still collapse regardless of position metadata
-            {"Name": "Pelé (All)", "Nationality": "Brazil", "Position": "Attack", "MarketValue": 100000000},
-            {"Name": "Pelé (All)", "Nationality": "Brazil", "Position": "Goalkeeper", "MarketValue": 1000000},
+            {
+                "Name": "Pelé (All)",
+                "Nationality": "Brazil",
+                "Position": "Attack",
+                "MarketValue": 100000000,
+            },
+            {
+                "Name": "Pelé (All)",
+                "Nationality": "Brazil",
+                "Position": "Goalkeeper",
+                "MarketValue": 1000000,
+            },
         ]
-        empty_cfg = {"clubs": {"groups": [], "hidden_standalone": []}, "players": {"groups": [], "hidden": []}}
+        empty_cfg = {
+            "clubs": {"groups": [], "hidden_standalone": []},
+            "players": {"groups": [], "hidden": []},
+        }
         result = filter_and_canonicalize_players(raw, empty_cfg)
 
         def _role_bucket(p):
@@ -100,7 +174,9 @@ class TestPlayerCatalogDedupe(unittest.TestCase):
                 return ""
             return "gk" if (p.get("Position") or "").strip().lower() == "goalkeeper" else "outfield"
 
-        by_key = {(normalize_search_text(p["Name"]), p["Nationality"], _role_bucket(p)): p for p in result}
+        by_key = {
+            (normalize_search_text(p["Name"]), p["Nationality"], _role_bucket(p)): p for p in result
+        }
         self.assertEqual(len(result), 8)
 
         # Caicedo merged with accented name & highest value across Midfield/Defender/Player
@@ -135,10 +211,7 @@ class TestPlayerCatalogDedupe(unittest.TestCase):
         players_dir = os.path.join(ROOT_DIR, "games", "catalog", "players")
         self.assertTrue(os.path.isdir(players_dir), "Missing games/catalog/players")
 
-        shard_files = sorted(
-            f for f in os.listdir(players_dir)
-            if f.endswith(".json")
-        )
+        shard_files = sorted(f for f in os.listdir(players_dir) if f.endswith(".json"))
         self.assertGreater(len(shard_files), 400)
 
         unique_players = set()
@@ -155,19 +228,35 @@ class TestPlayerCatalogDedupe(unittest.TestCase):
                 pos = (row[2] if len(row) > 2 and row[2] else "").strip()
                 val = float(row[3] if len(row) > 3 and row[3] is not None else 0)
                 pid = row[4] if len(row) > 4 else None
-                self.assertLessEqual(val, prev_val, f"Shard {fname} not sorted by descending MarketValue at {row}")
+                self.assertLessEqual(
+                    val, prev_val, f"Shard {fname} not sorted by descending MarketValue at {row}"
+                )
                 prev_val = val
-                self.assertEqual(nat, canonicalize_country(nat), f"Non-canonical country exported in {fname}: {nat}")
+                self.assertEqual(
+                    nat,
+                    canonicalize_country(nat),
+                    f"Non-canonical country exported in {fname}: {nat}",
+                )
                 if isinstance(pid, int):
                     key = ("id", pid)
-                    self.assertNotIn(key, seen_in_shard, f"Duplicate player_id in shard {fname}: {row}")
+                    self.assertNotIn(
+                        key, seen_in_shard, f"Duplicate player_id in shard {fname}: {row}"
+                    )
                     seen_in_shard.add(key)
                     unique_players.add(key)
                 else:
                     is_all_wildcard = name.strip().lower().endswith("(all)")
-                    role_bucket = "" if is_all_wildcard else ("gk" if pos.lower() == "goalkeeper" else "outfield")
+                    role_bucket = (
+                        ""
+                        if is_all_wildcard
+                        else ("gk" if pos.lower() == "goalkeeper" else "outfield")
+                    )
                     key = ("name_nat_role", normalize_search_text(name), nat.lower(), role_bucket)
-                    self.assertNotIn(key, seen_custom_name_nat, f"Duplicate same-nationality/role custom player in shard {fname}: {row}")
+                    self.assertNotIn(
+                        key,
+                        seen_custom_name_nat,
+                        f"Duplicate same-nationality/role custom player in shard {fname}: {row}",
+                    )
                     seen_custom_name_nat.add(key)
                     unique_players.add(key)
 

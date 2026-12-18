@@ -11,9 +11,7 @@ Validates:
 
 import os
 import json
-import csv
 import unittest
-from collections import defaultdict
 import pandas as pd
 
 
@@ -50,8 +48,9 @@ class TestPlayerChainPhases(unittest.TestCase):
         four_step_pct = (four_step_count / total_future) * 100.0
 
         self.assertGreaterEqual(
-            four_step_pct, 95.0,
-            f"Days 12-180 must have >= 95% 4-phase puzzles, got {four_step_pct:.1f}% ({four_step_count}/{total_future})"
+            four_step_pct,
+            95.0,
+            f"Days 12-180 must have >= 95% 4-phase puzzles, got {four_step_pct:.1f}% ({four_step_count}/{total_future})",
         )
 
         # All remaining puzzles must have at least 3 steps
@@ -70,22 +69,25 @@ class TestPlayerChainPhases(unittest.TestCase):
                 valid_players = json.loads(r["valid_players"])
 
                 self.assertGreater(
-                    len(valid_players), 0,
-                    f"Day {day} Step {step_num} ({target}) has 0 valid players"
+                    len(valid_players),
+                    0,
+                    f"Day {day} Step {step_num} ({target}) has 0 valid players",
                 )
 
                 # Target player must be in valid_players
                 self.assertIn(
-                    target, valid_players,
-                    f"Day {day} Step {step_num}: Target {target} missing from valid_players"
+                    target,
+                    valid_players,
+                    f"Day {day} Step {step_num}: Target {target} missing from valid_players",
                 )
 
                 # Monotonic descent: each step must narrow down the candidate pool until uniquely identified
                 pool_size = len(valid_players)
                 if prev_pool_size > 1:
                     self.assertLess(
-                        pool_size, prev_pool_size,
-                        f"Day {day} Step {step_num} ({target}) does not strictly descend: {pool_size} vs previous {prev_pool_size}"
+                        pool_size,
+                        prev_pool_size,
+                        f"Day {day} Step {step_num} ({target}) does not strictly descend: {pool_size} vs previous {prev_pool_size}",
                     )
                 else:
                     self.assertEqual(pool_size, 1)
@@ -94,8 +96,9 @@ class TestPlayerChainPhases(unittest.TestCase):
             # Final step should isolate target player to 1 or at most 2 players
             final_pool_size = len(json.loads(rows[-1]["valid_players"]))
             self.assertLessEqual(
-                final_pool_size, 3,
-                f"Day {day} ({target}) final step pool too large: {final_pool_size}"
+                final_pool_size,
+                3,
+                f"Day {day} ({target}) final step pool too large: {final_pool_size}",
             )
 
     def test_dataset_json_serialization_integrity(self):

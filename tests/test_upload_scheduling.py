@@ -28,11 +28,10 @@ from scripts.upload_daily_shorts import (
     prepare_youtube_video,
     DAILY_GAMES,
     ALL_AVAILABLE_GAMES,
-    DEFAULT_PEAK_SLOTS
 )
 
-class TestUploadScheduling(unittest.TestCase):
 
+class TestUploadScheduling(unittest.TestCase):
     def test_default_games_selection(self):
         """Validates that daily games default strictly to Player Chain and Passport FC."""
         self.assertEqual(len(DAILY_GAMES), 2)
@@ -91,7 +90,9 @@ class TestUploadScheduling(unittest.TestCase):
     def test_future_scheduled_slots(self):
         """When immediate_first=False, slots target future peak hours."""
         start = datetime.datetime(2026, 9, 16, 8, 0, 0, tzinfo=datetime.timezone.utc)
-        slots = compute_scheduled_slots(2, start_dt=start, slot_hours=[12, 20], immediate_first=False)
+        slots = compute_scheduled_slots(
+            2, start_dt=start, slot_hours=[12, 20], immediate_first=False
+        )
         self.assertEqual(len(slots), 2)
         self.assertEqual(slots[0]["iso"], "2026-09-16T12:00:00Z")
         self.assertEqual(slots[1]["iso"], "2026-09-16T20:00:00Z")
@@ -111,9 +112,11 @@ class TestUploadScheduling(unittest.TestCase):
     def test_publish_daily_h2h_carousel_dry_run(self):
         """Validates that publish_daily_h2h_carousel executes dry-run without network calls."""
         from scripts.upload_daily_shorts import publish_daily_h2h_carousel_sync
+
         res = publish_daily_h2h_carousel_sync(dry_run=True, force=True)
         self.assertEqual(res["ig_status"], "Dry Run")
         self.assertIn("H2H:", res["game"])
+
 
 if __name__ == "__main__":
     unittest.main()

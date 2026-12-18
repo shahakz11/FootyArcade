@@ -1,0 +1,50 @@
+# Dependencies & build outputs
+node_modules/
+video_engine/node_modules/
+video_engine/out/
+video_engine/build/
+dist/
+.firebase/
+.ruff_cache/
+
+# Minified & generated assets
+*.min.js
+*.min.css
+games/catalog/
+assets/
+private/
+reports/
+mockups/
+supabase/
+
+# Lockfiles & large/generated data files
+package-lock.json
+video_engine/package-lock.json
+all_players.json
+all_clubs.json
+historical_careers.json
+.player_catalog_cache.json
+data/
+games.json
+manifest.json
+firebase.json
+.clasp.json
+.stitch.json
+appsscript.json
+gas/appsscript.json
+gas/.clasp.json
+gas_outreach/appsscript.json
+
+# Non-JS site templates, HTML, CSS, Markdown, YAML, and notebooks
+*.html
+*.css
+*.md
+*.yml
+*.yaml
+*.ipynb
+*.csv
+*.txt
+*.xml
+video_engine/src/
+video_engine/remotion.config.ts
+video_engine/tsconfig.json
