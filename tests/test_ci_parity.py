@@ -70,7 +70,7 @@ class TestCiParity(unittest.TestCase):
                 f"AGENTS.md must document {expected_cmd!r}",
             )
         self.assertIn("Python 3.13", agents_text)
-        self.assertIn("Node.js 20", agents_text)
+        self.assertIn("Node.js 22", agents_text)
 
     def test_package_json_wires_verify_ci_and_keeps_existing_scripts(self):
         pkg = json.loads(PACKAGE_JSON_PATH.read_text(encoding="utf-8"))
