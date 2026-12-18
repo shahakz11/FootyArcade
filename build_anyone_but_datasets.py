@@ -1206,7 +1206,7 @@ def append_expand_dataset(
         new_puzzles.append(
             {
                 "excluded_player": pname,
-                "excluded_player_id": players.get(pname, {}).get("id", 0) or 0,
+                "excluded_player_id": players.get(pname, {}).get("player_id", 0) or 0,
                 "val": index.get_player_peak_value(pname),
                 "tables": [
                     {
@@ -1310,7 +1310,7 @@ def main():
         puzzles.append(
             {
                 "excluded_player": pname,
-                "excluded_player_id": 0,
+                "excluded_player_id": players.get(pname, {}).get("player_id", 0) or 0,
                 "val": index.get_player_peak_value(pname),
                 "tables": [
                     {
