@@ -208,7 +208,27 @@ class TestVarMechanism(unittest.TestCase):
         self.assertIn("goalsNum > 0 && goalsNum < minGoals", s_content)
 
     def test_top_transfers_dynamic_var_length_and_cutoff_label(self):
-        """Verify top_transfers template and compiled EN/ES pages use dynamic puzzle length for VAR state, trimming, and cutoff label."""
+        """Verify top_transfers template, compiled EN/ES pages, and shared engine use dynamic puzzle length for VAR state, trimming, and cutoff label."""
+        engine_path = os.path.join(REPO_ROOT, "games", "footy-top10-engine.js")
+        with open(engine_path, "r", encoding="utf-8") as f:
+            engine_content = f.read()
+        self.assertNotIn(
+            "parsed.length === 10", engine_content, "Hardcoded parsed.length === 10 found in engine"
+        )
+        self.assertNotIn(
+            "items.length > 10", engine_content, "Hardcoded > 10 trim check found in engine"
+        )
+        self.assertIn(
+            "initialListLength > 0 && parsed.length === initialListLength",
+            engine_content,
+            "Missing dynamic VAR restore length check in footy-top10-engine.js",
+        )
+        self.assertIn(
+            "items.length > maxListLength",
+            engine_content,
+            "Missing dynamic VAR trim check in footy-top10-engine.js",
+        )
+
         paths = [os.path.join(REPO_ROOT, "templates", "top_transfers_template.html")]
         paths.extend(glob.glob(os.path.join(REPO_ROOT, "games", "top_transfers*.html")))
         paths.extend(glob.glob(os.path.join(REPO_ROOT, "es", "games", "top_transfers*.html")))
@@ -231,19 +251,19 @@ class TestVarMechanism(unittest.TestCase):
                 f"Hardcoded > 10 trim check found in {fpath}",
             )
             self.assertIn(
-                "initialTransfersLength > 0 && parsed.length === initialTransfersLength",
+                "footy-top10-engine.js",
                 content,
-                f"Missing dynamic VAR restore length check in {fpath}",
+                f"Missing footy-top10-engine.js include in {fpath}",
+            )
+            self.assertIn(
+                "FootyTop10.init(",
+                content,
+                f"Missing FootyTop10.init call in {fpath}",
             )
             self.assertIn(
                 "${cutoffRankLabel}-place cutoff fee is ${formattedCutoff}",
                 content,
                 f"Missing dynamic cutoff rank label in {fpath}",
-            )
-            self.assertIn(
-                "activeGameData.transfers.length > maxListLength",
-                content,
-                f"Missing dynamic VAR trim check in {fpath}",
             )
 
 

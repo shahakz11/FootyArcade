@@ -26,6 +26,11 @@ SKIP_TRACKED_MODES = (
     "teammates",
 )
 
+TOP10_ENGINE_MODES = (
+    "top_scorers",
+    "top_transfers",
+)
+
 TRACK_CALL_RE = re.compile(r"FootyUI\.(track[A-Za-z]+)\s*\(")
 
 
@@ -352,14 +357,40 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                 with open(full_path, "r", encoding="utf-8") as f:
                     content = f.read()
 
+                if mode in TOP10_ENGINE_MODES:
+                    self.assertIn(
+                        "footy-top10-engine.js",
+                        content,
+                        f"{rel_path} missing footy-top10-engine.js include",
+                    )
+                    self.assertIn(
+                        "FootyTop10.init(",
+                        content,
+                        f"{rel_path} missing FootyTop10.init call",
+                    )
+                    engine_rel = "games/footy-top10-engine.js"
+                    with open(os.path.join(REPO_ROOT, engine_rel), "r", encoding="utf-8") as ef:
+                        engine_content = ef.read()
+                    track_target_path = engine_rel
+                    track_target_content = engine_content
+                else:
+                    track_target_path = rel_path
+                    track_target_content = content
+
                 self.assertIn(
-                    "FootyUI.trackGuess(", content, f"{rel_path} missing FootyUI.trackGuess"
+                    "FootyUI.trackGuess(",
+                    track_target_content,
+                    f"{track_target_path} missing FootyUI.trackGuess",
                 )
                 self.assertIn(
-                    "FootyUI.trackHint(", content, f"{rel_path} missing FootyUI.trackHint"
+                    "FootyUI.trackHint(",
+                    track_target_content,
+                    f"{track_target_path} missing FootyUI.trackHint",
                 )
                 self.assertIn(
-                    "FootyUI.trackGiveUp(", content, f"{rel_path} missing FootyUI.trackGiveUp"
+                    "FootyUI.trackGiveUp(",
+                    track_target_content,
+                    f"{track_target_path} missing FootyUI.trackGiveUp",
                 )
                 if mode in SKIP_TRACKED_MODES:
                     self.assertIn(
@@ -372,11 +403,17 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                     f"{rel_path} missing #puzzle-badge / window.PUZZLE_NUMBER metadata",
                 )
                 self.assertIn(
-                    "function checkAlreadyPlayed", content, f"{rel_path} missing checkAlreadyPlayed"
+                    "function checkAlreadyPlayed",
+                    track_target_content,
+                    f"{track_target_path} missing checkAlreadyPlayed",
                 )
-                self.assertIn("isRestore", content, f"{rel_path} missing isRestore restore guard")
+                self.assertIn(
+                    "isRestore",
+                    track_target_content,
+                    f"{track_target_path} missing isRestore restore guard",
+                )
 
-                self._assert_track_calls_contract(rel_path, content)
+                self._assert_track_calls_contract(track_target_path, track_target_content)
 
     def test_passport_fc_template_feedback_toasts(self):
         """Verify passport_fc_template.html retains success and failure feedback toasts."""
@@ -421,14 +458,39 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                     with open(full_path, "r", encoding="utf-8") as f:
                         content = f.read()
 
+                    if game_id in TOP10_ENGINE_MODES:
+                        self.assertIn(
+                            "footy-top10-engine.js",
+                            content,
+                            f"{rel_path} missing footy-top10-engine.js include",
+                        )
+                        self.assertIn(
+                            "FootyTop10.init(",
+                            content,
+                            f"{rel_path} missing FootyTop10.init call",
+                        )
+                        engine_rel = "games/footy-top10-engine.js"
+                        with open(os.path.join(REPO_ROOT, engine_rel), "r", encoding="utf-8") as ef:
+                            track_target_content = ef.read()
+                        track_target_path = engine_rel
+                    else:
+                        track_target_path = rel_path
+                        track_target_content = content
+
                     self.assertIn(
-                        "FootyUI.trackGuess(", content, f"{rel_path} missing FootyUI.trackGuess"
+                        "FootyUI.trackGuess(",
+                        track_target_content,
+                        f"{track_target_path} missing FootyUI.trackGuess",
                     )
                     self.assertIn(
-                        "FootyUI.trackHint(", content, f"{rel_path} missing FootyUI.trackHint"
+                        "FootyUI.trackHint(",
+                        track_target_content,
+                        f"{track_target_path} missing FootyUI.trackHint",
                     )
                     self.assertIn(
-                        "FootyUI.trackGiveUp(", content, f"{rel_path} missing FootyUI.trackGiveUp"
+                        "FootyUI.trackGiveUp(",
+                        track_target_content,
+                        f"{track_target_path} missing FootyUI.trackGiveUp",
                     )
                     self.assertIn(
                         'id="fa-guess-panel"', content, f"{rel_path} missing #fa-guess-panel"
@@ -437,7 +499,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                         'id="puzzle-badge"' in content or "window.PUZZLE_NUMBER" in content,
                         f"{rel_path} missing #puzzle-badge / window.PUZZLE_NUMBER metadata",
                     )
-                    self._assert_track_calls_contract(rel_path, content)
+                    self._assert_track_calls_contract(track_target_path, track_target_content)
                     checked += 1
 
         self.assertEqual(checked, 22)

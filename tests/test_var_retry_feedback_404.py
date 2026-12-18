@@ -99,6 +99,16 @@ class TestVarRetryFeedback404(unittest.TestCase):
         self.assertIn("Statement A AND Statement B", content)
 
     def test_all_six_var_templates_call_sync_puzzle_overrides(self):
+        engine_content = self._read("games/footy-top10-engine.js")
+        self.assertIn(
+            "FootyUI.syncPuzzleOverrides(",
+            engine_content,
+            "Expected FootyUI.syncPuzzleOverrides call in games/footy-top10-engine.js",
+        )
+        top10_templates = {
+            "templates/top_transfers_template.html",
+            "templates/top_scorers_template.html",
+        }
         var_templates = [
             "templates/top_transfers_template.html",
             "templates/top_scorers_template.html",
@@ -109,11 +119,23 @@ class TestVarRetryFeedback404(unittest.TestCase):
         ]
         for tmpl in var_templates:
             content = self._read(tmpl)
-            self.assertIn(
-                "FootyUI.syncPuzzleOverrides(",
-                content,
-                f"Expected FootyUI.syncPuzzleOverrides call in {tmpl}",
-            )
+            if tmpl in top10_templates:
+                self.assertIn(
+                    "footy-top10-engine.js",
+                    content,
+                    f"Expected footy-top10-engine.js include in {tmpl}",
+                )
+                self.assertIn(
+                    "FootyTop10.init(",
+                    content,
+                    f"Expected FootyTop10.init call in {tmpl}",
+                )
+            else:
+                self.assertIn(
+                    "FootyUI.syncPuzzleOverrides(",
+                    content,
+                    f"Expected FootyUI.syncPuzzleOverrides call in {tmpl}",
+                )
 
 
 if __name__ == "__main__":
