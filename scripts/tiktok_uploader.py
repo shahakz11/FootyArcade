@@ -587,7 +587,7 @@ def mark_as_posted(game_id, date_str, publish_id, target_name="", post_data=None
         "date": date_str,
         "publish_id": publish_id,
         "target_name": target_name,
-        "posted_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        "posted_at": datetime.datetime.now(datetime.UTC).isoformat(),
         "post_data": post_data or {},
     }
     _save_ledger(ledger)

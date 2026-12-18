@@ -13,7 +13,7 @@ import json
 import asyncio
 import datetime
 import argparse
-from typing import Dict, List, Optional, Tuple
+from typing import Optional
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, BASE_DIR)
@@ -42,7 +42,7 @@ CURATED_MATCHUPS = [
 ]
 
 
-def get_daily_h2h_matchup(date_str: Optional[str] = None) -> Tuple[str, str]:
+def get_daily_h2h_matchup(date_str: Optional[str] = None) -> tuple[str, str]:
     """Deterministically returns the H2H matchup for the given date."""
     if not date_str:
         dt = datetime.date.today()
@@ -53,7 +53,7 @@ def get_daily_h2h_matchup(date_str: Optional[str] = None) -> Tuple[str, str]:
     return CURATED_MATCHUPS[idx]
 
 
-def build_slide_payload(stats_a: Dict, stats_b: Dict, img_path_a: str, img_path_b: str) -> Dict:
+def build_slide_payload(stats_a: dict, stats_b: dict, img_path_a: str, img_path_b: str) -> dict:
     """Formats the JSON payload injected into the HTML slide deck."""
     p_a = {
         "name": stats_a["name"],
@@ -106,7 +106,7 @@ def build_slide_payload(stats_a: Dict, stats_b: Dict, img_path_a: str, img_path_
     return {"playerA": p_a, "playerB": p_b}
 
 
-def generate_h2h_caption(stats_a: Dict, stats_b: Dict) -> str:
+def generate_h2h_caption(stats_a: dict, stats_b: dict) -> str:
     """
     Generates high-converting Instagram copy optimized for saves, shares, and comments
     following the /social-content and /instagram skill frameworks.
@@ -141,7 +141,7 @@ def generate_h2h_caption(stats_a: Dict, stats_b: Dict) -> str:
 
 async def render_carousel_slides_async(
     player_a_name: str, player_b_name: str, date_str: Optional[str] = None
-) -> Tuple[List[str], str]:
+) -> tuple[list[str], str]:
     """
     Renders 6 PNG slides (1080x1350) using Playwright.
     Returns list of slide file paths and the caption.
@@ -210,7 +210,7 @@ async def render_carousel_slides_async(
 
 def render_carousel_slides(
     player_a_name: str, player_b_name: str, date_str: Optional[str] = None
-) -> Tuple[List[str], str]:
+) -> tuple[list[str], str]:
     """Synchronous entrypoint for carousel rendering."""
     return asyncio.run(render_carousel_slides_async(player_a_name, player_b_name, date_str))
 

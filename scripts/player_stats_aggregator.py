@@ -10,7 +10,7 @@ Powers Head-to-Head (H2H) comparison carousels, video shorts, and daily game mod
 import os
 import json
 import pandas as pd
-from typing import Dict, List, Optional, Union, Tuple
+from typing import Optional, Union
 from collections import defaultdict
 
 # Import alias utilities for text normalization & alias resolution
@@ -25,17 +25,17 @@ class PlayerStatsAggregator:
         self.data_cache_dir = data_cache_dir
         self._is_loaded = False
         self._players_df: Optional[pd.DataFrame] = None
-        self._club_stats_map: Dict[int, Dict] = {}
-        self._senior_nat_map: Dict[int, Dict] = {}
+        self._club_stats_map: dict[int, dict] = {}
+        self._senior_nat_map: dict[int, dict] = {}
         self._intl_goals_df: Optional[pd.DataFrame] = None
-        self._name_country_to_id: Dict[Tuple[str, str], int] = {}
-        self._name_to_ids: Dict[str, List[int]] = defaultdict(list)
-        self._cached_profiles: Dict[int, Dict] = {}
+        self._name_country_to_id: dict[tuple[str, str], int] = {}
+        self._name_to_ids: dict[str, list[int]] = defaultdict(list)
+        self._cached_profiles: dict[int, dict] = {}
 
         if not lazy_load:
             self.load_data()
 
-    def _resolve_paths(self) -> Dict[str, str]:
+    def _resolve_paths(self) -> dict[str, str]:
         """Resolves file paths for all datasets across local project & kagglehub cache."""
         home = os.path.expanduser("~")
 
@@ -266,7 +266,7 @@ class PlayerStatsAggregator:
 
     def get_player_career_stats(
         self, identifier: Union[int, str], country: Optional[str] = None
-    ) -> Optional[Dict]:
+    ) -> Optional[dict]:
         """
         Returns the unified, deduplicated career statistics dictionary for a player.
         """
@@ -396,7 +396,7 @@ class PlayerStatsAggregator:
 
     def compare_players(
         self, player_a: Union[int, str], player_b: Union[int, str]
-    ) -> Optional[Dict]:
+    ) -> Optional[dict]:
         """
         Generates a structured side-by-side Head-to-Head comparison payload.
         """
@@ -511,7 +511,7 @@ class PlayerStatsAggregator:
         tolerance: float = 0.15,
         min_peak_value: float = 25_000_000,
         limit: int = 20,
-    ) -> List[Dict]:
+    ) -> list[dict]:
         """
         Discovers natural, balanced head-to-head player pairings with close anchor stats.
         """

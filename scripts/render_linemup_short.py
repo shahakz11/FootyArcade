@@ -28,7 +28,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Optional, Union
 
 # Root workspace paths
 WORKSPACE_ROOT = Path(__file__).resolve().parent.parent
@@ -78,7 +78,7 @@ def resolve_day_from_match_id(
     raise ValueError(f"Match ID '{match_id}' not found in {games_file}")
 
 
-def verify_payload_schema(payload: Dict[str, Any]) -> None:
+def verify_payload_schema(payload: dict[str, Any]) -> None:
     """
     Validates that a payload dictionary satisfies the LineUpVideoPayload contract,
     specifically ensuring exactly 11 rounds are present.
@@ -109,7 +109,7 @@ def get_or_extract_payload(
     props_file: Optional[Union[str, Path]] = None,
     overwrite: bool = False,
     workspace_root: Path = WORKSPACE_ROOT,
-) -> Tuple[Dict[str, Any], Path]:
+) -> tuple[dict[str, Any], Path]:
     """
     Retrieves an existing payload or extracts it via extract_linem_up_video_payload.
     Returns (payload_dict, absolute_payload_path).
@@ -175,9 +175,9 @@ def get_or_extract_payload(
 
 
 def validate_assets(
-    payload: Dict[str, Any],
+    payload: dict[str, Any],
     workspace_root: Path = WORKSPACE_ROOT,
-) -> Tuple[bool, List[str]]:
+) -> tuple[bool, list[str]]:
     """
     Performs pre-render validation of all required media assets:
       1. Permanent Flow master avatar clips & still anchor
@@ -185,7 +185,7 @@ def validate_assets(
       3. Club badges referenced in home/away clubs and 11-round player cards
     Returns (is_valid, missing_assets_list).
     """
-    missing: List[str] = []
+    missing: list[str] = []
 
     # 1. Avatar clips & still anchor
     for asset_rel in REQUIRED_AVATAR_ASSETS:
@@ -243,8 +243,8 @@ def build_remotion_command(
     payload_path: Union[str, Path],
     hardware_accel: bool = True,
     overwrite: bool = False,
-    extra_args: Optional[List[str]] = None,
-) -> List[str]:
+    extra_args: Optional[list[str]] = None,
+) -> list[str]:
     """
     Constructs the Remotion CLI render command.
     """
@@ -273,11 +273,11 @@ def build_remotion_command(
 
 
 def execute_remotion_render(
-    cmd: List[str],
+    cmd: list[str],
     cwd: Path = VIDEO_ENGINE_DIR,
     timeout: int = 600,
     runner: Optional[Any] = None,
-) -> Tuple[int, str, str, float]:
+) -> tuple[int, str, str, float]:
     """
     Executes the Remotion CLI render process with CI=true and non-interactive input.
     Returns (returncode, stdout, stderr, duration_seconds).
@@ -313,7 +313,7 @@ def render_linemup_short(
     props_file: Optional[str] = None,
     timeout: int = 600,
     frames: Optional[str] = None,
-    extra_args: Optional[List[str]] = None,
+    extra_args: Optional[list[str]] = None,
     workspace_root: Path = WORKSPACE_ROOT,
     render_runner: Optional[Any] = None,
 ) -> int:

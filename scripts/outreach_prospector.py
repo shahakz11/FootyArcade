@@ -14,7 +14,7 @@ import json
 import urllib.request
 import urllib.parse
 from html.parser import HTMLParser
-from typing import Dict, Optional, Set
+from typing import Optional
 
 try:
     import dns.resolver
@@ -51,7 +51,7 @@ SOCIAL_PATTERNS = {
 class LinkExtractor(HTMLParser):
     def __init__(self):
         super().__init__()
-        self.links: Set[str] = set()
+        self.links: set[str] = set()
 
     def handle_starttag(self, tag, attrs):
         if tag == "a":
@@ -84,7 +84,7 @@ def verify_email_domain(email: str) -> bool:
         return False
 
 
-def extract_contacts_from_html(html: str, base_url: str) -> Dict[str, any]:
+def extract_contacts_from_html(html: str, base_url: str) -> dict[str, any]:
     """Scrapes emails, contact forms, and social media handles from page HTML."""
     contacts = {"emails": set(), "contact_forms": set(), "socials": {}}
 
@@ -134,7 +134,7 @@ def extract_contacts_from_html(html: str, base_url: str) -> Dict[str, any]:
     return contacts
 
 
-def scan_prospect_domain(domain: str) -> Dict[str, any]:
+def scan_prospect_domain(domain: str) -> dict[str, any]:
     """Scrapes root and potential contact pages of a candidate domain."""
     clean_domain = (
         domain.strip().lower().replace("http://", "").replace("https://", "").split("/")[0]

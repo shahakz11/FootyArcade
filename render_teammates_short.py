@@ -22,7 +22,7 @@ import datetime
 import tempfile
 import urllib.request
 from io import BytesIO
-from typing import Optional, Dict, Any, List, Tuple
+from typing import Optional, Any
 
 import numpy as np
 import cv2
@@ -74,7 +74,7 @@ DIFFICULTY_TIERS = {
 }
 
 
-def get_difficulty_tier(round_num: int) -> Tuple[str, Tuple[int, int, int]]:
+def get_difficulty_tier(round_num: int) -> tuple[str, tuple[int, int, int]]:
     """Returns (label, RGB tuple) for a 1-indexed round (1..10)."""
     for (lo, hi), val in DIFFICULTY_TIERS.items():
         if lo <= round_num <= hi:
@@ -309,7 +309,7 @@ def get_puzzle_day_for_date(date_obj: datetime.date, total_puzzles: int = 365) -
     return (diff % max(1, total_puzzles)) + 1
 
 
-def _parse_shared_clubs(raw_val: Any) -> List[str]:
+def _parse_shared_clubs(raw_val: Any) -> list[str]:
     """Parses shared_clubs from JSON list, python list, or comma-separated string."""
     if isinstance(raw_val, list):
         return [str(x).strip() for x in raw_val if str(x).strip()]
@@ -331,7 +331,7 @@ def load_teammates_puzzle(
     puzzle_num: Optional[int] = None,
     date_str: Optional[str] = None,
     csv_path: str = CSV_PATH,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """
     Loads a Teammates puzzle from daily_teammates_games.csv.
     Supports both JSON-embedded teammate lists and flat/long CSV schemas.
@@ -402,7 +402,7 @@ def load_teammates_puzzle(
     }
 
     # Extract teammates list (either JSON column, multi-row, or numbered columns)
-    teammates: List[Dict[str, Any]] = []
+    teammates: list[dict[str, Any]] = []
     for json_col in ("teammates_json", "teammates"):
         if json_col in rows.columns and pd.notna(first.get(json_col)):
             try:
@@ -484,7 +484,7 @@ def load_teammates_puzzle(
     }
 
 
-def generate_social_copy(puzzle_data: Dict[str, Any], round_num: int = 5) -> Dict[str, Any]:
+def generate_social_copy(puzzle_data: dict[str, Any], round_num: int = 5) -> dict[str, Any]:
     """Generates YouTube Shorts title (<95 chars), caption, and hashtags."""
     p_num = puzzle_data.get("puzzle_num", 1)
     main_name = puzzle_data.get("main_player", {}).get("name", "this star")
@@ -527,7 +527,7 @@ def generate_social_copy(puzzle_data: Dict[str, Any], round_num: int = 5) -> Dic
 
 
 def _apply_circular_mask(
-    img: Image.Image, border_color: Tuple[int, int, int], border_width: int = 10
+    img: Image.Image, border_color: tuple[int, int, int], border_width: int = 10
 ) -> Image.Image:
     """Crops portrait into a crisp circle with a glowing colored border."""
     w, h = img.size
@@ -549,7 +549,7 @@ def _apply_circular_mask(
 
 def render_teammates_frame(
     bg_image: Any,
-    puzzle_data: Dict[str, Any],
+    puzzle_data: dict[str, Any],
     portrait_img: Image.Image,
     round_num: int = 5,
     frame_idx: int = 0,
@@ -802,7 +802,7 @@ def render_teammates_frame(
 
 
 async def _synthesize_teammates_voice(
-    puzzle_data: Dict[str, Any],
+    puzzle_data: dict[str, Any],
     round_num: int,
     duration: float,
     temp_dir: str,
@@ -835,7 +835,7 @@ async def _synthesize_teammates_voice(
 
 
 def render_teammates_video(
-    puzzle_data: Dict[str, Any],
+    puzzle_data: dict[str, Any],
     output_path: str,
     round_num: int = 5,
     bg_clip: Optional[str] = None,
