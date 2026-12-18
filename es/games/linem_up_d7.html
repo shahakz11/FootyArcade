@@ -616,12 +616,12 @@
                             </div>
                         </a>
                         <a href="anyone_but.html" class="fa-suggestion-card" data-game-id="anyone_but">
-                            <div class="fa-suggestion-icon-wrap" style="color: #ff0055">
+                            <div class="fa-suggestion-icon-wrap" style="color: #ff6699">
                                 <span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">person_off</span>
                             </div>
                             <div class="fa-suggestion-content">
                                 <div class="fa-suggestion-title-row">
-                                    <span class="fa-suggestion-title" style="color: #ff0055">Cualquiera Menos</span>
+                                    <span class="fa-suggestion-title" style="color: #ff6699">Cualquiera Menos</span>
                                 </div>
                                 <p class="fa-suggestion-tagline">Trivia inversa de fútbol: completa 3 tablas de criterios evitando a la estrella excluida del día.</p>
                             </div>
@@ -989,7 +989,19 @@
                     const pos = (typeof FootyI18n !== 'undefined' && FootyI18n.translatePosition) ? FootyI18n.translatePosition(p.Position || '') : (p.Position || '');
                     return `${nat}${pos ? ' · ' + pos : ''}`;
                 },
-                maxResults: 8
+                maxResults: 8,
+                isUsedFn:   p => {
+                    if (!p) return false;
+                    const pName = p.Name || p.name || '';
+                    const normName = normStr(pName);
+                    if (Array.from(wrongGuessesSet).some(w => normStr(w) === normName)) return true;
+                    const starters = puzzleData ? (puzzleData.home_lineup || []).concat(puzzleData.away_lineup || []) : [];
+                    return starters.some(s => {
+                        if (!s || (s.is_hidden && !foundPlayerIds.has(s.player_id))) return false;
+                        if (p.player_id != null && s.player_id != null && String(p.player_id) === String(s.player_id)) return true;
+                        return FootyUI.isPlayerMatch(p, s.autocomplete_name || s.player_name);
+                    });
+                }
             });
 
             // Submit Guess
@@ -1054,20 +1066,49 @@
         }
 
         function setupDayNavigation() {
-            // Determine current back-in-time offset from URL (e.g. linem_up_d1.html -> offset 1)
-            let currentOffset = 0;
-            const match = window.location.pathname.match(/_d(\d+)(?:\.html)?(?:$|[?#])/);
-            if (match) {
-                currentOffset = parseInt(match[1], 10);
-            }
+            const path = window.location.pathname || '';
+            const permMatch = path.match(/_p(\d+)(?:\.html)?(?:$|[?#])/);
+            const dayMatch = path.match(/_d(\d+)(?:\.html)?(?:$|[?#])/);
 
             const backBtn = document.getElementById('nav-back-btn');
             const frontBtn = document.getElementById('nav-front-btn');
 
+            if (permMatch) {
+                const currentPuzzle = parseInt(permMatch[1], 10) || puzzleNum;
+                const currentDayOffset = typeof DAY_OFFSET !== 'undefined' ? DAY_OFFSET : 0;
+
+                if (backBtn) {
+                    if (currentPuzzle > 1 && (currentDayOffset === 0 || currentDayOffset + 1 <= maxBackDays)) {
+                        backBtn.href = `${GAME_ID}_p${currentPuzzle - 1}.html`;
+                        backBtn.classList.remove('hidden');
+                    } else {
+                        backBtn.classList.add('hidden');
+                        backBtn.removeAttribute('href');
+                    }
+                }
+
+                if (frontBtn) {
+                    if (currentDayOffset > 1) {
+                        frontBtn.href = `${GAME_ID}_p${currentPuzzle + 1}.html`;
+                        frontBtn.classList.remove('hidden');
+                    } else {
+                        frontBtn.href = `${GAME_ID}.html`;
+                        frontBtn.classList.remove('hidden');
+                    }
+                }
+                return;
+            }
+
+            // Determine current back-in-time offset from URL (e.g. linem_up_d1.html -> offset 1)
+            let currentOffset = 0;
+            if (dayMatch) {
+                currentOffset = parseInt(dayMatch[1], 10);
+            }
+
             // Previous day link: available starting from day 2 onwards (or when offset < maxBackDays and puzzleNum > 1)
             if (backBtn) {
                 if (currentOffset + 1 <= maxBackDays && puzzleNum > 1) {
-                    backBtn.href = `${GAME_ID}_d${currentOffset + 1}.html`;
+                    backBtn.href = `${GAME_ID}_p${puzzleNum - 1}.html`;
                     backBtn.classList.remove('hidden');
                 } else {
                     backBtn.classList.add('hidden');
@@ -1078,7 +1119,7 @@
             // Next / Newer day link
             if (frontBtn) {
                 if (currentOffset > 0) {
-                    frontBtn.href = currentOffset === 1 ? `${GAME_ID}.html` : `${GAME_ID}_d${currentOffset - 1}.html`;
+                    frontBtn.href = currentOffset === 1 ? `${GAME_ID}.html` : `${GAME_ID}_p${puzzleNum + 1}.html`;
                     frontBtn.classList.remove('hidden');
                 } else {
                     frontBtn.classList.add('hidden');

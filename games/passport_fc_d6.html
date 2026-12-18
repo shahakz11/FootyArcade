@@ -650,12 +650,12 @@
                             </div>
                         </a>
                         <a href="anyone_but.html" class="fa-suggestion-card" data-game-id="anyone_but">
-                            <div class="fa-suggestion-icon-wrap" style="color: #ff0055">
+                            <div class="fa-suggestion-icon-wrap" style="color: #ff6699">
                                 <span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">person_off</span>
                             </div>
                             <div class="fa-suggestion-content">
                                 <div class="fa-suggestion-title-row">
-                                    <span class="fa-suggestion-title" style="color: #ff0055">Anyone But</span>
+                                    <span class="fa-suggestion-title" style="color: #ff6699">Anyone But</span>
                                 </div>
                                 <p class="fa-suggestion-tagline">Inverse football trivia: fill 3 criteria tables while avoiding today's excluded superstar.</p>
                             </div>
@@ -774,7 +774,7 @@
 
     
     <script id="daily-game-data">
-        const DAILY_PASSPORT_GAME = {"club": "Manchester United", "total_steps": 4, "steps": [{"step_number": 1, "difficulty": "Easy", "nationality": "France", "pool_size": 14, "sample_players": ["Paul Pogba", "Raphaël Varane", "Patrice Evra"], "valid_players": ["Paul Pogba", "Raphaël Varane", "Patrice Evra", "Eric Cantona", "Fabien Barthez", "Anthony Martial", "Leny Yoro", "Morgan Schneiderlin", "Louis Saha", "David Bellion", "Willy Kambwala", "Gabriel Obertan", "Mikaël Silvestre", "Laurent Blanc"], "valid_player_ids": [122153, 164770, 5285, "custom:player:eric-cantona-france-attack", 3289, 182877, 923831, 56818, 4015, 3115, 780630, 43261, 3393, 3113]}, {"step_number": 2, "difficulty": "Medium", "nationality": "Belgium", "pool_size": 7, "sample_players": ["Romelu Lukaku", "Senne Lammens", "Adnan Januzaj"], "valid_players": ["Romelu Lukaku", "Senne Lammens", "Marouane Fellaini", "Adnan Januzaj", "Largie Ramazani", "Ritchie De Laet", "Marnick Vermijl"], "valid_player_ids": [96341, 503883, 39679, 177847, 518644, 55687, 110798]}, {"step_number": 3, "difficulty": "Hard", "nationality": "Chile", "pool_size": 2, "sample_players": ["Alexis Sánchez", "Ángelo Henríquez"], "valid_players": ["Alexis Sánchez", "Ángelo Henríquez"], "valid_player_ids": [40433, 189740]}, {"step_number": 4, "difficulty": "The Unicorn", "nationality": "Austria", "pool_size": 1, "sample_players": ["Marcel Sabitzer"], "valid_players": ["Marcel Sabitzer"], "valid_player_ids": [106987]}]};
+        const DAILY_PASSPORT_GAME = {"club": "Manchester United", "total_steps": 4, "steps": [{"step_number": 1, "difficulty": "Easy", "nationality": "France", "pool_size": 14, "sample_players": ["Paul Pogba", "Raphaël Varane", "Patrice Evra"], "valid_players": ["Paul Pogba", "Raphaël Varane", "Patrice Evra", "Eric Cantona", "Fabien Barthez", "Anthony Martial", "Leny Yoro", "Morgan Schneiderlin", "Louis Saha", "David Bellion", "Willy Kambwala", "Gabriel Obertan", "Mikaël Silvestre", "Laurent Blanc"], "valid_player_ids": [122153, 164770, 5285, "custom:player:eric-cantona-france-attack", 3289, 182877, 923831, 56818, 4015, 3115, 780630, 43261, 3393, 3113]}, {"step_number": 2, "difficulty": "Medium", "nationality": "Belgium", "pool_size": 7, "sample_players": ["Romelu Lukaku", "Senne Lammens", "Marouane Fellaini"], "valid_players": ["Romelu Lukaku", "Senne Lammens", "Marouane Fellaini", "Adnan Januzaj", "Largie Ramazani", "Ritchie De Laet", "Marnick Vermijl"], "valid_player_ids": [96341, 503883, 39679, 177847, 518644, 55687, 110798]}, {"step_number": 3, "difficulty": "Hard", "nationality": "Chile", "pool_size": 2, "sample_players": ["Alexis Sánchez", "Ángelo Henríquez"], "valid_players": ["Alexis Sánchez", "Ángelo Henríquez"], "valid_player_ids": [40433, 189740]}, {"step_number": 4, "difficulty": "The Unicorn", "nationality": "Austria", "pool_size": 1, "sample_players": ["Marcel Sabitzer"], "valid_players": ["Marcel Sabitzer"], "valid_player_ids": [106987]}]};
         const GAME_NOTE = "Includes official transfers and appearances since 1990 + verified historical legends throughout club history (updated to June 2026).";
         const PUZZLE_NUMBER    = 90;
         const PUZZLE_ID        = 90;
@@ -1031,6 +1031,17 @@
                 badgeFn:  p => {
                     if (!p || (p.Name && /\(all\)$/i.test(p.Name))) return '';
                     return `${p.Nationality || ''}${p.Position ? ' · ' + p.Position : ''}`;
+                },
+                isUsedFn: p => {
+                    if (!p) return false;
+                    const alreadyGuessed = guessedPlayers.some(g => {
+                        if (typeof g === 'object' && g && g.player_id != null && p.player_id != null) {
+                            return String(g.player_id) === String(p.player_id);
+                        }
+                        return FootyUI.isPlayerMatch(g, p);
+                    });
+                    const alreadyWrong = wrongGuesses && typeof wrongGuesses.has === 'function' && wrongGuesses.has(p.Name);
+                    return Boolean(alreadyGuessed || alreadyWrong);
                 }
             });
 
