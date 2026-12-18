@@ -264,6 +264,15 @@ class TestHintFocusPreservation(unittest.TestCase):
         for lang_prefix in ("games", "es/games"):
             ctx, page = self._open_page(f"{lang_prefix}/teammates.html")
             try:
+                # Activate #hint-nat-btn -> focuses #teammate-nat-badge (tabindex="-1")
+                self._activate_key(page, page.locator("#hint-nat-btn"), "Space")
+                nat_info = self._active_info(page)
+                self._assert_not_body(nat_info, f"{lang_prefix}/teammates #hint-nat-btn")
+                self.assertEqual(nat_info["id"], "teammate-nat-badge")
+                self._assert_forward_tab_does_not_restart(
+                    page, f"{lang_prefix}/teammates #teammate-nat-badge"
+                )
+
                 # Activate #hint-btn -> focuses #hint-panel (tabindex="-1")
                 self._activate_key(page, page.locator("#hint-btn"), "Enter")
                 info = self._active_info(page)

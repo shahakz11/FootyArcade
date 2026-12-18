@@ -50,6 +50,7 @@ from scripts.name_normalization import (
     dedupe_canonical_names,
     dedupe_canonical_records,
 )
+from scripts.nationality_utils import get_flag_emoji
 from scripts import build_geo_surfaces
 
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -1494,6 +1495,7 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
             'Puntuación: <span id="current-score-num">0</span>/10',
         ),
         (">Hint: Shared Clubs<", ">Pista: Clubes en Común<"),
+        (">Hint: Nationality<", ">Pista: Nacionalidad<"),
         (">Shared Club(s)<", ">Club(es) en Común<"),
         (
             'placeholder="Type teammate\'s name..."',
@@ -1515,8 +1517,8 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
             '<p><strong class="text-white font-title">3. Nombra o Salta:</strong> Escribe el nombre del compañero usando el autocompletado (o nombre exacto) para sumar puntos, o salta a la siguiente ronda.</p>',
         ),
         (
-            '<p><strong class="text-white font-title">4. Shared Club Hints:</strong> Tap <em>Hint: Shared Clubs</em> to see which club(s) they played together at, plus matches played together.</p>',
-            '<p><strong class="text-white font-title">4. Pistas de Clubes en Común:</strong> Pulsa <em>Pista: Clubes en Común</em> para ver en qué club(es) jugaron juntos y cuántos partidos compartieron.</p>',
+            '<p><strong class="text-white font-title">4. Per-Round Hints:</strong> Tap <em>Hint: Shared Clubs</em> to see shared club(s) and co-appearances, or <em>Hint: Nationality</em> to reveal the teammate\'s country and flag.</p>',
+            '<p><strong class="text-white font-title">4. Pistas por Ronda:</strong> Pulsa <em>Pista: Clubes en Común</em> para ver los clubes y partidos compartidos, o <em>Pista: Nacionalidad</em> para revelar el país y la bandera del compañero.</p>',
         ),
     ]
 
@@ -3436,6 +3438,9 @@ def load_teammates(puzzle_num):
         return None, None
 
     teammates = json.loads(row.get("teammates", "[]"))
+    for tm in teammates:
+        nat = str(tm.get("nationality", "") or "").strip()
+        tm["flag"] = get_flag_emoji(nat) if nat else ""
     game_data = {
         "game_day": int(row.get("game_day", puzzle_num)),
         "main_player": {
