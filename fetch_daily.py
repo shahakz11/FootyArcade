@@ -3814,13 +3814,22 @@ def _escape_inline_script_json(raw_json: str) -> str:
 
 
 def compile_game(
-    game_cfg, puzzle_num, day_offset=0, max_back_days=7, content_puzzle_id=None, all_games=None
+    game_cfg,
+    puzzle_num,
+    day_offset=0,
+    max_back_days=7,
+    content_puzzle_id=None,
+    all_games=None,
+    force=False,
 ):
     """
     Compile a single game HTML for a given puzzle_num.
     day_offset=0 → today's file (game_id.html)
     day_offset=1 → yesterday's file (game_id_d1.html)
     etc.
+    Also emits immutable puzzle-numbered permalink files (game_id_p{puzzle_num}.html)
+    in both EN and ES with noindex, follow, skipping already-compiled _p{N}.html
+    files unless force=True.
     puzzle_num: The chronological user-facing puzzle number (e.g. PUZZLE #47).
     content_puzzle_id: The specific dataset row ID to load. If None, defaults to puzzle_num.
     """
@@ -3853,7 +3862,7 @@ def compile_game(
     is_back_in_time = day_offset > 0
     data_var_name = GAME_DATA_VAR.get(game_id, "DAILY_GAME")
 
-    # Build injection block
+    # Build shared data pieces once
     extra_lines = []
     for var_name, json_str in (extra or {}).items():
         safe_extra_json = _escape_inline_script_json(json_str)
@@ -3864,56 +3873,75 @@ def compile_game(
     extra_lines.append(f'        const GAME_NOTE = "{safe_note}";')
 
     safe_game_data_json = _escape_inline_script_json(json.dumps(game_data, ensure_ascii=False))
-    injection = f"""
+    resolved_games = all_games if all_games is not None else load_all_games()
+    seo_meta = load_seo_metadata()
+
+    def _render_en_and_es(is_archive_page):
+        injection = f"""
     <script id="daily-game-data">
         const {data_var_name} = {safe_game_data_json};
 {chr(10).join(extra_lines)}
         const PUZZLE_NUMBER    = {puzzle_num};
         const PUZZLE_ID        = {content_id};
-        const IS_BACK_IN_TIME  = {"true" if is_back_in_time else "false"};
+        const IS_BACK_IN_TIME  = {"true" if is_archive_page else "false"};
         const MAX_BACK_DAYS    = {max_back_days};
         const DAY_OFFSET       = {day_offset};
     </script>
     """
 
-    # Inject before the game-specific script (marker comment)
-    marker = "<!-- Micro-interaction Script -->"
-    if marker in html:
-        compiled = html.replace(marker, injection + "\n" + marker)
-    else:
-        compiled = html.replace("</body>", injection + "\n</body>")
+        # Inject before the game-specific script (marker comment)
+        marker = "<!-- Micro-interaction Script -->"
+        if marker in html:
+            en_html = html.replace(marker, injection + "\n" + marker)
+        else:
+            en_html = html.replace("</body>", injection + "\n</body>")
 
-    # Inject canonical English <article>, visible How-To/FAQ, and static sibling links
-    resolved_games = all_games if all_games is not None else load_all_games()
-    compiled = build_geo_surfaces.inject_game_geo_blocks(
-        compiled, game_cfg, lang="en", seo_metadata=load_seo_metadata()
-    )
-    compiled = build_geo_surfaces.inject_game_static_links(
-        compiled, resolved_games, game_id, lang="en"
-    )
-
-    # Render English <head> metadata and JSON-LD from data/seo_metadata.json
-    compiled = render_head_metadata_and_jsonld(
-        compiled,
-        game_id,
-        lang="en",
-        puzzle_num=puzzle_num,
-        day_offset=day_offset,
-        is_back_in_time=is_back_in_time,
-    )
-
-    # Normalize shared asset query string versions across EN and ES compiled pages
-    compiled = inject_asset_version(compiled, ASSET_VERSION)
-
-    # Mark back-in-time archive pages as noindex, follow so crawlers consolidate canonicals
-    if is_back_in_time:
-        compiled = re.sub(
-            r'<meta\s+name="robots"\s+content="[^"]*"\s*/?>',
-            '<meta name="robots" content="noindex, follow"/>',
-            compiled,
-            count=1,
-            flags=re.IGNORECASE,
+        # Inject canonical English <article>, visible How-To/FAQ, and static sibling links
+        en_html = build_geo_surfaces.inject_game_geo_blocks(
+            en_html, game_cfg, lang="en", seo_metadata=seo_meta
         )
+        en_html = build_geo_surfaces.inject_game_static_links(
+            en_html, resolved_games, game_id, lang="en"
+        )
+
+        # Render English <head> metadata and JSON-LD from data/seo_metadata.json
+        en_html = render_head_metadata_and_jsonld(
+            en_html,
+            game_id,
+            lang="en",
+            puzzle_num=puzzle_num,
+            day_offset=day_offset,
+            is_back_in_time=is_archive_page,
+        )
+
+        # Normalize shared asset query string versions across EN and ES compiled pages
+        en_html = inject_asset_version(en_html, ASSET_VERSION)
+
+        # Mark back-in-time and permalink archive pages as noindex, follow so crawlers consolidate canonicals
+        if is_archive_page:
+            en_html = re.sub(
+                r'<meta\s+name="robots"\s+content="[^"]*"\s*/?>',
+                '<meta name="robots" content="noindex, follow"/>',
+                en_html,
+                count=1,
+                flags=re.IGNORECASE,
+            )
+
+        es_html = localize_for_spanish(
+            en_html, game_cfg, puzzle_num, is_archive_page, all_games=resolved_games
+        )
+        es_html = inject_asset_version(es_html, ASSET_VERSION)
+        if is_archive_page:
+            es_html = re.sub(
+                r'<meta\s+name="robots"\s+content="[^"]*"\s*/?>',
+                '<meta name="robots" content="noindex, follow"/>',
+                es_html,
+                count=1,
+                flags=re.IGNORECASE,
+            )
+        return en_html, es_html
+
+    compiled, es_compiled = _render_en_and_es(is_back_in_time)
 
     # Determine output filename
     if day_offset == 0:
@@ -3928,17 +3956,32 @@ def compile_game(
         f.write(compiled)
 
     # Write Spanish version
-    es_compiled = localize_for_spanish(
-        compiled, game_cfg, puzzle_num, is_back_in_time, all_games=resolved_games
-    )
-    es_compiled = inject_asset_version(es_compiled, ASSET_VERSION)
     es_out_path = os.path.join(ES_OUTPUT_DIR, out_name)
     os.makedirs(ES_OUTPUT_DIR, exist_ok=True)
     with open(es_out_path, "w", encoding="utf-8") as f:
         f.write(es_compiled)
 
+    # Write immutable puzzle-numbered permalink files ({game_id}_p{puzzle_num}.html)
+    # Skip existing historical permalink files unless --force is set.
+    permalink_name = f"{game_id}_p{puzzle_num}.html"
+    permalink_en_path = os.path.join(OUTPUT_DIR, permalink_name)
+    permalink_es_path = os.path.join(ES_OUTPUT_DIR, permalink_name)
+    permalink_exists = os.path.exists(permalink_en_path) and os.path.exists(permalink_es_path)
+    if force or not permalink_exists:
+        if is_back_in_time:
+            perm_en, perm_es = compiled, es_compiled
+        else:
+            perm_en, perm_es = _render_en_and_es(True)
+        with open(permalink_en_path, "w", encoding="utf-8") as f:
+            f.write(perm_en)
+        with open(permalink_es_path, "w", encoding="utf-8") as f:
+            f.write(perm_es)
+        perm_label = f" + permalink p{puzzle_num}"
+    else:
+        perm_label = f" (permalink p{puzzle_num} cached)"
+
     back_label = f" (back-in-time d{day_offset})" if is_back_in_time else ""
-    print(f"  ✓ {out_path} & {es_out_path}  [puzzle #{puzzle_num}{back_label}]")
+    print(f"  ✓ {out_path} & {es_out_path}  [puzzle #{puzzle_num}{back_label}{perm_label}]")
     return True
 
 
@@ -3957,6 +4000,11 @@ def main():
     )
     parser.add_argument(
         "--game", type=str, default="", help="Compile only this game id (default: all)."
+    )
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Force recompiling existing puzzle-numbered _p{N}.html archive files.",
     )
     args = parser.parse_args()
 
@@ -4062,6 +4110,7 @@ def main():
                 max_back_days=max_back,
                 content_puzzle_id=content_today,
                 all_games=all_games,
+                force=args.force,
             )
 
         # Back-in-time files
@@ -4085,6 +4134,7 @@ def main():
                 max_back_days=max_back,
                 content_puzzle_id=content_past,
                 all_games=all_games,
+                force=args.force,
             )
 
         print()

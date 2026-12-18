@@ -375,6 +375,16 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "noindex, follow",
             "ES archive pages must send X-Robots-Tag: noindex, follow",
         )
+        self.assertEqual(
+            header_map.get("/games/*_p*.html", {}).get("X-Robots-Tag"),
+            "noindex, follow",
+            "EN puzzle-numbered permalink pages must send X-Robots-Tag: noindex, follow",
+        )
+        self.assertEqual(
+            header_map.get("/es/games/*_p*.html", {}).get("X-Robots-Tag"),
+            "noindex, follow",
+            "ES puzzle-numbered permalink pages must send X-Robots-Tag: noindex, follow",
+        )
 
         # Verify Cache-Control revalidation headers on HTML and clean directory routes
         for html_source in (
@@ -563,12 +573,12 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             f"Sitemap must contain exactly {len(expected_pages)} canonical URLs (got {len(urls_by_loc)})",
         )
 
-        # Ensure zero back-in-time archive URLs leak into sitemap.xml
+        # Ensure zero back-in-time or permalink archive URLs leak into sitemap.xml
         for loc in urls_by_loc:
             self.assertNotRegex(
                 loc,
-                r"_d\d+\.html$",
-                f"Back-in-time archive URL must not appear in sitemap.xml: {loc}",
+                r"_(?:d|p)\d+\.html$",
+                f"Archive or permalink URL must not appear in sitemap.xml: {loc}",
             )
 
         # Verify every expected URL exists, is crawlable, has a valid file on disk, and valid lastmod
@@ -1475,6 +1485,111 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             f"Found {len(violations)} stale stylesheet reference(s):\n"
             + "\n".join(violations[:20]),
         )
+
+    def test_permalink_compilation_immutability_and_noindex(self):
+        """Verify compile_game emits immutable _p{N}.html pages with noindex, follow and skips existing unless force=True."""
+        top_transfers_cfg = next(g for g in self.games if g["id"] == "top_transfers")
+        orig_out_dir = fetch_daily.OUTPUT_DIR
+        orig_es_dir = fetch_daily.ES_OUTPUT_DIR
+        try:
+            with tempfile.TemporaryDirectory() as tmpdir:
+                fetch_daily.OUTPUT_DIR = os.path.join(tmpdir, "games")
+                fetch_daily.ES_OUTPUT_DIR = os.path.join(tmpdir, "es", "games")
+
+                # Day 0: compile puzzle #10 as today
+                ok0 = fetch_daily.compile_game(
+                    top_transfers_cfg,
+                    10,
+                    day_offset=0,
+                    max_back_days=7,
+                    content_puzzle_id=10,
+                    all_games=self.games,
+                )
+                self.assertTrue(ok0)
+
+                daily_en = os.path.join(fetch_daily.OUTPUT_DIR, "top_transfers.html")
+                perm10_en = os.path.join(fetch_daily.OUTPUT_DIR, "top_transfers_p10.html")
+                perm10_es = os.path.join(fetch_daily.ES_OUTPUT_DIR, "top_transfers_p10.html")
+                self.assertTrue(os.path.exists(daily_en))
+                self.assertTrue(os.path.exists(perm10_en))
+                self.assertTrue(os.path.exists(perm10_es))
+
+                with open(perm10_en, "r", encoding="utf-8") as f:
+                    perm10_en_day0 = f.read()
+                with open(perm10_es, "r", encoding="utf-8") as f:
+                    perm10_es_day0 = f.read()
+
+                self.assertIn(
+                    '<meta name="robots" content="noindex, follow"/>',
+                    perm10_en_day0,
+                    "EN _p10.html permalink must emit noindex, follow",
+                )
+                self.assertIn(
+                    '<meta name="robots" content="noindex, follow"/>',
+                    perm10_es_day0,
+                    "ES _p10.html permalink must emit noindex, follow",
+                )
+                self.assertIn("const IS_BACK_IN_TIME  = true;", perm10_en_day0)
+                self.assertIn("const PUZZLE_NUMBER    = 10;", perm10_en_day0)
+
+                # Add a sentinel comment to _p10.html to verify non-force runs skip overwriting it
+                sentinel = "<!-- IMMUTABLE_PERMALINK_SENTINEL -->"
+                with open(perm10_en, "w", encoding="utf-8") as f:
+                    f.write(perm10_en_day0 + sentinel)
+
+                # Day 1: compile puzzle #11 as today, puzzle #10 as d1 (yesterday)
+                ok1_today = fetch_daily.compile_game(
+                    top_transfers_cfg,
+                    11,
+                    day_offset=0,
+                    max_back_days=7,
+                    content_puzzle_id=11,
+                    all_games=self.games,
+                )
+                ok1_yest = fetch_daily.compile_game(
+                    top_transfers_cfg,
+                    10,
+                    day_offset=1,
+                    max_back_days=7,
+                    content_puzzle_id=10,
+                    all_games=self.games,
+                )
+                self.assertTrue(ok1_today and ok1_yest)
+
+                with open(daily_en, "r", encoding="utf-8") as f:
+                    daily_en_day1 = f.read()
+                self.assertIn(
+                    "const PUZZLE_NUMBER    = 11;",
+                    daily_en_day1,
+                    "Daily top_transfers.html must advance to puzzle #11 on Day 1",
+                )
+                with open(perm10_en, "r", encoding="utf-8") as f:
+                    perm10_en_after_day1 = f.read()
+                self.assertTrue(
+                    perm10_en_after_day1.endswith(sentinel),
+                    "Existing _p10.html must remain unchanged across consecutive days without --force",
+                )
+
+                # With force=True, existing _p10.html is recompiled
+                ok1_force = fetch_daily.compile_game(
+                    top_transfers_cfg,
+                    10,
+                    day_offset=1,
+                    max_back_days=7,
+                    content_puzzle_id=10,
+                    all_games=self.games,
+                    force=True,
+                )
+                self.assertTrue(ok1_force)
+                with open(perm10_en, "r", encoding="utf-8") as f:
+                    perm10_en_forced = f.read()
+                self.assertFalse(
+                    perm10_en_forced.endswith(sentinel),
+                    "--force must recompile existing _p10.html",
+                )
+        finally:
+            fetch_daily.OUTPUT_DIR = orig_out_dir
+            fetch_daily.ES_OUTPUT_DIR = orig_es_dir
 
 
 if __name__ == "__main__":
