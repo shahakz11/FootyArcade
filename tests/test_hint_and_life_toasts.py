@@ -47,31 +47,41 @@ class TestHintAndLifeToasts(unittest.TestCase):
         self.assertIn("toast_life_added", js)
         self.assertIn("toast(toastMsg, 'success')", js)
 
+    def _assert_top10_engine_hint_toast(self):
+        engine_path = os.path.join(self.base_dir, "games", "footy-top10-engine.js")
+        with open(engine_path, "r", encoding="utf-8") as f:
+            engine = f.read()
+
+        self.assertIn("function revealHint(index, silent = false)", engine)
+        self.assertIn("FootyUI.toast(hintToastMsg, 'info', { silentAnnounce: true })", engine)
+        self.assertIn("toast_hint_revealed", engine)
+        self.assertIn("if (!silent && !gameOver)", engine)
+        self.assertIn("revealHint(i, true);", engine)
+        self.assertIn("revealHint(index, true);", engine)
+
     def test_top_transfers_hint_toast(self):
-        """Verify revealHint in top_transfers_template.html supports silent mode and dispatches FootyUI.toast with hint_revealed"""
+        """Verify top_transfers uses footy-top10-engine.js whose revealHint supports silent mode and dispatches FootyUI.toast"""
+        self._assert_top10_engine_hint_toast()
         template_path = os.path.join(self.templates_dir, "top_transfers_template.html")
         with open(template_path, "r", encoding="utf-8") as f:
             content = f.read()
 
-        self.assertIn("function revealHint(index, silent = false)", content)
-        self.assertIn("FootyUI.toast(hintToastMsg, 'info', { silentAnnounce: true })", content)
-        self.assertIn("toast_hint_revealed", content)
-        self.assertIn("if (!silent && !gameOver)", content)
-        self.assertIn("revealHint(i, true);", content)
-        self.assertIn("revealHint(index, true);", content)
+        self.assertIn("footy-top10-engine.js", content)
+        self.assertIn("FootyTop10.init(", content)
+        self.assertIn("hintElementIds", content)
+        self.assertIn("getHintAnnouncementParts", content)
 
     def test_top_scorers_hint_toast(self):
-        """Verify revealHint in top_scorers_template.html supports silent mode and dispatches FootyUI.toast with hint_revealed"""
+        """Verify top_scorers uses footy-top10-engine.js whose revealHint supports silent mode and dispatches FootyUI.toast"""
+        self._assert_top10_engine_hint_toast()
         template_path = os.path.join(self.templates_dir, "top_scorers_template.html")
         with open(template_path, "r", encoding="utf-8") as f:
             content = f.read()
 
-        self.assertIn("function revealHint(index, silent = false)", content)
-        self.assertIn("FootyUI.toast(hintToastMsg, 'info', { silentAnnounce: true })", content)
-        self.assertIn("toast_hint_revealed", content)
-        self.assertIn("if (!silent && !gameOver)", content)
-        self.assertIn("revealHint(i, true);", content)
-        self.assertIn("revealHint(index, true);", content)
+        self.assertIn("footy-top10-engine.js", content)
+        self.assertIn("FootyTop10.init(", content)
+        self.assertIn("hintElementIds", content)
+        self.assertIn("getHintAnnouncementParts", content)
 
     def test_club_connect_hint_toast(self):
         """Verify revealCardHint in club_connect_template.html dispatches FootyUI.toast with hint_revealed and guards trackHint"""

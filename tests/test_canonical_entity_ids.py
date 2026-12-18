@@ -20,6 +20,7 @@ if ROOT_DIR not in sys.path:
 
 import fetch_daily
 from scripts.alias_utils import (
+    CLUB_CANONICAL_ALIASES,
     canonicalize_club_key,
     canonicalize_country,
     filter_and_canonicalize_clubs,
@@ -521,6 +522,253 @@ console.log(`DESTINATION_IS_CLUB_MATCH_PARITY_PASS (${checked} endpoints)`);
         )
         self.assertEqual(proc.returncode, 0, f"STDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}")
         self.assertIn("DESTINATION_IS_CLUB_MATCH_PARITY_PASS", proc.stdout)
+
+    def test_js_and_python_club_aliases_and_canonicalization_parity(self):
+        corpus = [
+            *sorted(CLUB_CANONICAL_ALIASES.keys()),
+            "Norwich",
+            "Norwich City",
+            "Swansea",
+            "Swansea City",
+            "Cardiff",
+            "Cardiff City",
+            "New York",
+            "New York City",
+            "1. FC Nürnberg",
+            "Atlético de Madrid",
+            "FC Bayern Munich",
+            "FC Internazionale Milano",
+            "Juventus FC",
+            "Stade Rennais FC",
+            "SL Benfica",
+            "SSC Napoli",
+            "ACF Fiorentina",
+            "AFC Ajax",
+            "Atalanta BC",
+            "Sporting CP",
+            "Lille OSC",
+            "Chapecoense-SC",
+            "Criciúma-SC",
+            "Atlético-MG",
+            "Barcelona B",
+            "Real Madrid II",
+            "Bristol City",
+            "Sheffield United",
+            "Bolton Wanderers",
+            "West Bromwich Albion",
+            "San Martín de San Juan",
+            "San Martín (San Juan)",
+            "Universidad Católica",
+            "U. Católica",
+            "Liverpool Montevideo",
+        ]
+
+        node_script = r"""
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const root = process.argv[1];
+const corpus = JSON.parse(process.argv[2]);
+const footyUiCode = fs.readFileSync(path.join(root, 'games', 'footy-ui.js'), 'utf8');
+
+const sandbox = {
+    console,
+    window: {},
+    document: {
+        readyState: 'loading',
+        head: { appendChild() {} },
+        body: { appendChild() {} },
+        getElementById: () => null,
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        createElement: () => ({ classList: { add() {}, remove() {} }, setAttribute() {}, appendChild() {}, querySelector: () => null, style: {} }),
+        documentElement: { lang: 'en' },
+        addEventListener: () => {}
+    },
+    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    navigator: { userAgent: '' },
+    location: { pathname: '/games/club_connect.html', search: '', href: 'https://playmaker.best/games/club_connect.html' },
+    addEventListener: () => {},
+    setTimeout,
+    clearTimeout,
+};
+sandbox.window = sandbox;
+vm.createContext(sandbox);
+vm.runInContext(footyUiCode, sandbox);
+
+const FootyUI = sandbox.FootyUI;
+const results = {};
+for (const name of corpus) {
+    results[name] = FootyUI.canonicalClub(name);
+}
+console.log(JSON.stringify({ aliases: FootyUI.CLUB_ALIASES, results }));
+"""
+        proc = subprocess.run(
+            ["node", "-e", node_script, ROOT_DIR, json.dumps(corpus)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, f"STDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}")
+        payload = json.loads(proc.stdout)
+
+        self.assertEqual(
+            payload["aliases"],
+            CLUB_CANONICAL_ALIASES,
+            "FootyUI.CLUB_ALIASES in games/footy-ui.js must match CLUB_CANONICAL_ALIASES in scripts/alias_utils.py",
+        )
+
+        mismatches = []
+        for name in corpus:
+            py_val = canonicalize_club_key(name)
+            js_val = payload["results"][name]
+            if py_val != js_val:
+                mismatches.append((name, py_val, js_val))
+        self.assertEqual(
+            mismatches,
+            [],
+            f"canonicalize_club_key vs FootyUI.canonicalClub mismatches: {mismatches}",
+        )
+
+        # Ensure reserve squads and Brazilian state-suffixed clubs remain distinct
+        self.assertNotEqual(payload["results"]["Barcelona B"], payload["results"]["barcelona"])
+        self.assertNotEqual(payload["results"]["Real Madrid II"], payload["results"]["real madrid"])
+        self.assertEqual(payload["results"]["Chapecoense-SC"], "chapecoense sc")
+        self.assertEqual(payload["results"]["Norwich"], "norwich city")
+        self.assertEqual(payload["results"]["Swansea"], "swansea city")
+        self.assertEqual(payload["results"]["Cardiff"], "cardiff city")
+        self.assertEqual(payload["results"]["New York"], "new york city")
+
+    def test_historical_careers_clubs_100_percent_resolved_in_all_clubs(self):
+        with open(os.path.join(ROOT_DIR, "historical_careers.json"), "r", encoding="utf-8") as f:
+            historical = json.load(f)
+
+        by_norm = {}
+        by_canon = {}
+        for c in self.all_clubs:
+            n = normalize_search_text(c.get("name", ""))
+            if n:
+                by_norm[n] = c
+            ck = canonicalize_club_key(c.get("name", ""))
+            if ck:
+                by_canon[ck] = c
+            for a in c.get("aliases") or []:
+                an = normalize_search_text(a)
+                if an:
+                    by_norm[an] = c
+                ack = canonicalize_club_key(a)
+                if ack:
+                    by_canon[ack] = c
+
+        unresolved = []
+        for player_name, pdata in historical.items():
+            for club in pdata.get("clubs") or []:
+                cname = club if isinstance(club, str) else club.get("name", "")
+                if not cname:
+                    continue
+                if (
+                    normalize_search_text(cname) not in by_norm
+                    and canonicalize_club_key(cname) not in by_canon
+                ):
+                    unresolved.append((player_name, cname))
+
+        self.assertEqual(
+            unresolved,
+            [],
+            f"Unresolved historical_careers.json clubs in all_clubs.json: {unresolved}",
+        )
+        self.assertEqual(
+            by_norm[normalize_search_text("Liverpool Montevideo")]["club_id"],
+            "custom:club:liverpool-montevideo",
+        )
+        self.assertEqual(
+            by_norm[normalize_search_text("San Martín de San Juan")]["club_id"],
+            "custom:club:san-martin-san-juan",
+        )
+        self.assertEqual(
+            by_norm[normalize_search_text("Universidad Católica")]["club_id"],
+            3277,
+        )
+
+    def test_club_catalog_shards_100_percent_club_id_parity(self):
+        node_script = r"""
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const root = process.argv[1];
+const footyUiCode = fs.readFileSync(path.join(root, 'games', 'footy-ui.js'), 'utf8');
+
+const sandbox = {
+    console,
+    window: {},
+    document: {
+        readyState: 'loading',
+        head: { appendChild() {} },
+        body: { appendChild() {} },
+        getElementById: () => null,
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        createElement: () => ({ classList: { add() {}, remove() {} }, setAttribute() {}, appendChild() {}, querySelector: () => null, style: {} }),
+        documentElement: { lang: 'en' },
+        addEventListener: () => {}
+    },
+    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    navigator: { userAgent: '' },
+    location: { pathname: '/games/club_connect.html', search: '', href: 'https://playmaker.best/games/club_connect.html' },
+    addEventListener: () => {},
+    setTimeout,
+    clearTimeout,
+};
+sandbox.window = sandbox;
+vm.createContext(sandbox);
+vm.runInContext(footyUiCode, sandbox);
+const FootyCatalog = sandbox.FootyUI.FootyCatalog;
+
+const clubsDir = path.join(root, 'games', 'catalog', 'clubs');
+const unpackedIds = new Set();
+const byShard = {};
+for (const fname of fs.readdirSync(clubsDir)) {
+    if (!fname.endsWith('.json') || fname === '_seed.json' || fname === '_manifest.json') continue;
+    const rows = JSON.parse(fs.readFileSync(path.join(clubsDir, fname), 'utf8'));
+    const shardIds = new Set();
+    for (const row of rows) {
+        const obj = FootyCatalog.unpackTuple('clubs', row);
+        assert(obj.club_id != null && obj.club_id !== '', `Missing club_id after unpackTuple in ${fname}`);
+        unpackedIds.add(String(obj.club_id));
+        shardIds.add(String(obj.club_id));
+    }
+    byShard[fname] = shardIds;
+}
+
+const allClubs = JSON.parse(fs.readFileSync(path.join(root, 'all_clubs.json'), 'utf8'));
+const allIds = new Set(allClubs.map(c => String(c.club_id)));
+const missing = [...allIds].filter(id => !unpackedIds.has(id));
+const extra = [...unpackedIds].filter(id => !allIds.has(id));
+assert.deepStrictEqual(missing, [], `Club IDs in all_clubs.json missing from shards: ${missing.slice(0, 10)}`);
+assert.deepStrictEqual(extra, [], `Extra club IDs in shards missing from all_clubs.json: ${extra.slice(0, 10)}`);
+
+// Spot-check merged senior clubs and historical clubs in their expected shards
+assert(byShard['no.json'].has('1123'), 'Norwich City (1123) missing from no.json');
+assert(byShard['sw.json'].has('2288'), 'Swansea City (2288) missing from sw.json');
+assert(byShard['ca.json'].has('custom:club:cardiff-city'), 'Cardiff City missing from ca.json');
+assert(byShard['ne.json'].has('40058'), 'New York City (40058) missing from ne.json');
+assert(byShard['li.json'].has('custom:club:liverpool-montevideo'), 'Liverpool Montevideo missing from li.json');
+assert(byShard['sa.json'].has('custom:club:san-martin-san-juan'), 'San Martín (San Juan) missing from sa.json');
+assert(byShard['uc.json'].has('3277'), 'U. Católica (3277) missing from uc.json');
+
+console.log(`CLUB_SHARD_PARITY_PASS (${allIds.size} clubs)`);
+"""
+        proc = subprocess.run(
+            ["node", "-e", node_script, ROOT_DIR],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, f"STDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}")
+        self.assertIn("CLUB_SHARD_PARITY_PASS", proc.stdout)
 
     def test_js_is_player_match_custom_fallback_and_homonym_safety_both_bundles(self):
         node_script = r"""

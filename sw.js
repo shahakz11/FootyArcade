@@ -23,6 +23,7 @@ const PRECACHE_ASSETS = [
   './games/footy-consent-init.js?v=17',
   './games/footy-i18n.min.js?v=17',
   './games/footy-ui.min.js?v=17',
+  './games/footy-top10-engine.js',
   './games/footy-lobby.min.js?v=17',
 ];
 
