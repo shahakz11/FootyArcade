@@ -6,6 +6,7 @@ video_engine/build/
 dist/
 .firebase/
 .ruff_cache/
+gas/Code.js
 
 # Minified & generated assets
 *.min.js

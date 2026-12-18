@@ -253,7 +253,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             )
 
     def test_google_apps_script_event_headers(self):
-        """Verify gas/Code.js and google-apps-script.js include all required Events headers and dynamic mapper logic."""
+        """Verify google-apps-script.js includes all required Events headers and dynamic mapper logic."""
         expected_headers = [
             "Timestamp",
             "Event Name",
@@ -278,32 +278,27 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             "URL Source",
         ]
 
-        for gas_rel in ("gas/Code.js", "google-apps-script.js"):
-            with self.subTest(file=gas_rel):
-                gas_path = os.path.join(REPO_ROOT, gas_rel)
-                with open(gas_path, "r", encoding="utf-8") as f:
-                    gas_content = f.read()
+        gas_rel = "google-apps-script.js"
+        gas_path = os.path.join(REPO_ROOT, gas_rel)
+        with open(gas_path, "r", encoding="utf-8") as f:
+            gas_content = f.read()
 
-                for header in expected_headers:
-                    self.assertTrue(
-                        f"'{header}'" in gas_content or f'"{header}"' in gas_content,
-                        f"Missing header '{header}' in {gas_rel}",
-                    )
+        for header in expected_headers:
+            self.assertTrue(
+                f"'{header}'" in gas_content or f'"{header}"' in gas_content,
+                f"Missing header '{header}' in {gas_rel}",
+            )
 
-                self.assertIn("ensureEventsHeaders", gas_content)
-                self.assertIn("buildEventsRow", gas_content)
-                self.assertTrue(
-                    "payload.puzzleId" in gas_content or "payload.puzzleNum" in gas_content
-                )
-                self.assertIn("payload.outcome", gas_content)
-                self.assertIn("payload.locale", gas_content)
-                self.assertIn("payload.isBackInTime", gas_content)
-                self.assertTrue(
-                    "payload.isCorrect" in gas_content or "payload.correct" in gas_content
-                )
-                self.assertIn("payload.guess", gas_content)
-                self.assertTrue("payload.step" in gas_content or "payload.slot" in gas_content)
-                self.assertIn("payload.target", gas_content)
+        self.assertIn("ensureEventsHeaders", gas_content)
+        self.assertIn("buildEventsRow", gas_content)
+        self.assertTrue("payload.puzzleId" in gas_content or "payload.puzzleNum" in gas_content)
+        self.assertIn("payload.outcome", gas_content)
+        self.assertIn("payload.locale", gas_content)
+        self.assertIn("payload.isBackInTime", gas_content)
+        self.assertTrue("payload.isCorrect" in gas_content or "payload.correct" in gas_content)
+        self.assertIn("payload.guess", gas_content)
+        self.assertTrue("payload.step" in gas_content or "payload.slot" in gas_content)
+        self.assertIn("payload.target", gas_content)
 
     def test_footy_ui_tracking_exports_and_helpers(self):
         """Verify games/footy-ui.js exports semantic event helper functions and handles event payloads."""
@@ -486,13 +481,12 @@ class TestAnalyticsEventTracking(unittest.TestCase):
         self.assertIn("twitter", ui_content)
 
         # Check GAS mapping
-        for gas_rel in ("gas/Code.js", "google-apps-script.js"):
-            gas_path = os.path.join(REPO_ROOT, gas_rel)
-            with open(gas_path, "r", encoding="utf-8") as f:
-                gas_content = f.read()
+        gas_path = os.path.join(REPO_ROOT, "google-apps-script.js")
+        with open(gas_path, "r", encoding="utf-8") as f:
+            gas_content = f.read()
 
-            self.assertIn("URL Source", gas_content)
-            self.assertIn("payload.urlSource", gas_content)
+        self.assertIn("URL Source", gas_content)
+        self.assertIn("payload.urlSource", gas_content)
 
     def test_all_templates_use_object_payloads_for_footy_ui_tracking(self):
         """Reject non-object positional arguments in FootyUI.track* calls across all game templates."""

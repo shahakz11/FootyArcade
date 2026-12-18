@@ -670,16 +670,6 @@ function testOutreachFile() {
 }
 
 function run() {
-  // Verify byte-for-byte parity between gas/Code.js and google-apps-script.js
-  const gasCode = fs.readFileSync(path.join(REPO_ROOT, 'gas', 'Code.js'), 'utf8');
-  const rootGas = fs.readFileSync(path.join(REPO_ROOT, 'google-apps-script.js'), 'utf8');
-  assert.strictEqual(
-    gasCode,
-    rootGas,
-    'gas/Code.js and google-apps-script.js must be byte-identical'
-  );
-
-  testAnalyticsFile(path.join('gas', 'Code.js'));
   testAnalyticsFile('google-apps-script.js');
   testOutreachFile();
 

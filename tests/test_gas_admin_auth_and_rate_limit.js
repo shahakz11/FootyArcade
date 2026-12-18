@@ -92,7 +92,7 @@ function createMockCache() {
 }
 
 function loadGasSandbox({
-  sourceFile = path.join('gas', 'Code.js'),
+  sourceFile = 'google-apps-script.js',
   geminiKey = '',
   adminToken = '',
   sheets = {},
@@ -236,19 +236,7 @@ function loadGasSandbox({
 function runTests() {
   console.log('=== Testing GAS Admin Auth, repair_feedback Removal & VAR Rate Limiting ===');
 
-  // 1. Parity between gas/Code.js and google-apps-script.js
-  {
-    const gasCode = fs.readFileSync(path.join(REPO_ROOT, 'gas', 'Code.js'), 'utf8');
-    const rootGas = fs.readFileSync(path.join(REPO_ROOT, 'google-apps-script.js'), 'utf8');
-    assert.strictEqual(
-      gasCode,
-      rootGas,
-      'gas/Code.js and google-apps-script.js must remain synchronized'
-    );
-    console.log('  ✓ gas/Code.js and google-apps-script.js are identical');
-  }
-
-  // 2. Constant-time comparison & fail-closed behavior when ADMIN_API_TOKEN is unset
+  // 1. Constant-time comparison & fail-closed behavior when ADMIN_API_TOKEN is unset
   {
     const { sandbox } = loadGasSandbox({ adminToken: '' });
     assert.strictEqual(sandbox.constantTimeEquals('secret', 'secret'), true);

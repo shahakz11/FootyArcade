@@ -45,3 +45,7 @@ firebase-debug.log
 dist/
 .firebase/
 
+# Google Apps Script staged deploy copy (generated from google-apps-script.js)
+gas/Code.js
+
+

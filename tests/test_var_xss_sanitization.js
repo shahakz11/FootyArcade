@@ -59,7 +59,7 @@ function createMockSheet(initialRows = []) {
 }
 
 function loadGasSandbox({ geminiKey = 'test-gemini-key', sheets = {}, urlFetchHandler = null }) {
-  const gasCode = fs.readFileSync(path.join(REPO_ROOT, 'gas', 'Code.js'), 'utf8');
+  const gasCode = fs.readFileSync(path.join(REPO_ROOT, 'google-apps-script.js'), 'utf8');
   const urlFetchCalls = [];
 
   const mockSpreadsheet = {
@@ -138,26 +138,14 @@ function loadGasSandbox({ geminiKey = 'test-gemini-key', sheets = {}, urlFetchHa
   };
 
   vm.createContext(sandbox);
-  vm.runInContext(gasCode, sandbox, { filename: 'gas/Code.js' });
+  vm.runInContext(gasCode, sandbox, { filename: 'google-apps-script.js' });
   return { sandbox, sheets, urlFetchCalls };
 }
 
 async function runTests() {
   console.log('=== Testing VAR XSS Sanitization & Defense-in-Depth ===');
 
-  // 1. Verify gas/Code.js and google-apps-script.js are byte-identical
-  {
-    const codeJs = fs.readFileSync(path.join(REPO_ROOT, 'gas', 'Code.js'), 'utf8');
-    const mirrorJs = fs.readFileSync(path.join(REPO_ROOT, 'google-apps-script.js'), 'utf8');
-    assert.strictEqual(
-      codeJs,
-      mirrorJs,
-      'gas/Code.js and google-apps-script.js must be byte-identical'
-    );
-    console.log('  ✓ gas/Code.js and google-apps-script.js are byte-identical');
-  }
-
-  // 2. Stage inert HTML markers via doPost, verify prompt/sheet/response sanitization & Pending->Approved gating
+  // 1. Stage inert HTML markers via doPost, verify prompt/sheet/response sanitization & Pending->Approved gating
   {
     const sheets = {};
     let capturedPrompt = '';
