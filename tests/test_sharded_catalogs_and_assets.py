@@ -181,7 +181,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
     def test_unified_asset_version_across_index_and_compiled_games(self):
         expected_v = fetch_daily.ASSET_VERSION
         asset_re = re.compile(
-            r'(?:href|src)=["\'](?:\.\./)*games/(tailwind\.min\.css|footy-ui\.min\.css|footy-ui\.min\.js|footy-i18n\.min\.js|footy-lobby\.min\.js)(\?v=[^"\']*)?["\']'
+            r'(?:href|src)=["\'](?:\.\./)*games/(tailwind\.min\.css|footy-ui\.min\.css|footy-consent-init\.js|footy-ui\.min\.js|footy-i18n\.min\.js|footy-lobby\.min\.js)(\?v=[^"\']*)?["\']'
         )
         homepages = {
             os.path.join(ROOT_DIR, "index.html"),
@@ -201,6 +201,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             expected_assets = {
                 "tailwind.min.css",
                 "footy-ui.min.css",
+                "footy-consent-init.js",
                 "footy-ui.min.js",
                 "footy-i18n.min.js",
             }
@@ -240,6 +241,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             "'./es/offline.html'",
             f"'./games/tailwind.min.css?v={expected_v}'",
             f"'./games/footy-ui.min.css?v={expected_v}'",
+            f"'./games/footy-consent-init.js?v={expected_v}'",
             f"'./games/footy-i18n.min.js?v={expected_v}'",
             f"'./games/footy-ui.min.js?v={expected_v}'",
             f"'./games/footy-lobby.min.js?v={expected_v}'",
