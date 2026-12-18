@@ -1,0 +1,476 @@
+#!/usr/bin/env python3
+"""
+tests/test_ci_state_sync.py
+===========================
+Hermetic stdlib unit and integration tests for scripts/ci_state_sync.py and workflow wiring:
+1. Orphan `automation-state` branch creation, restore, and save via a local bare Git remote.
+2. Strict allowlist enforcement ensuring credential files NEVER enter `automation-state` or Git history.
+3. Concurrent push retry loop and JSON merge across two simulated parallel workflow runs.
+4. Consecutive broll_manager and audio_manager runs persisting and rotating assets across CI runs.
+5. TikTok secret rotation detection and `gh secret set` invocation via stdin with zero secret leakage.
+6. Workflow YAML verification for daily_shorts_reels.yml and auto_reply_comments.yml.
+"""
+
+import contextlib
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import MagicMock, patch
+
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+
+import scripts.audio_manager as audio_manager
+import scripts.broll_manager as broll_manager
+import scripts.ci_state_sync as state_sync
+
+
+def _git(args, cwd):
+    return subprocess.run(
+        ["git", *args],
+        cwd=cwd,
+        text=True,
+        capture_output=True,
+        check=True,
+    )
+
+
+def _init_bare_and_clone(root_dir, clone_name="clone1"):
+    bare_dir = os.path.join(root_dir, "remote.git")
+    os.makedirs(bare_dir, exist_ok=True)
+    _git(["init", "--bare", "--initial-branch=main"], cwd=bare_dir)
+
+    clone_dir = os.path.join(root_dir, clone_name)
+    _git(["clone", bare_dir, clone_dir], cwd=root_dir)
+    _git(["config", "user.name", "Test User"], cwd=clone_dir)
+    _git(["config", "user.email", "test@example.com"], cwd=clone_dir)
+    with open(os.path.join(clone_dir, "README.md"), "w", encoding="utf-8") as f:
+        f.write("main repo\n")
+    _git(["add", "README.md"], cwd=clone_dir)
+    _git(["commit", "-m", "initial commit"], cwd=clone_dir)
+    _git(["push", "-u", "origin", "main"], cwd=clone_dir)
+    return bare_dir, clone_dir
+
+
+class TestCIStateBranchSync(unittest.TestCase):
+    def test_orphan_branch_creation_restore_and_credential_exclusion(self):
+        """
+        Verifies:
+        - First save creates an orphan `automation-state` branch (0 parents, separate from `main`).
+        - Only allowlisted JSON files are committed; credential files are strictly excluded.
+        - A fresh CI run restores all allowlisted JSON files into a clean `private/` directory.
+        """
+        with tempfile.TemporaryDirectory() as tmpdir:
+            bare_dir, clone1 = _init_bare_and_clone(tmpdir, "run1")
+            private1 = os.path.join(clone1, "private")
+            os.makedirs(private1, exist_ok=True)
+
+            # First restore when branch doesn't exist yet must succeed cleanly
+            restored = state_sync.restore_state(repo_dir=clone1, private_dir=private1)
+            self.assertEqual(restored, [])
+
+            # Populate allowlisted state files AND forbidden credential files
+            with open(os.path.join(private1, "tiktok_ledger.json"), "w", encoding="utf-8") as f:
+                json.dump({"2026-10-01_played_with": {"publish_id": "tt_123"}}, f)
+            with open(os.path.join(private1, "instagram_ledger.json"), "w", encoding="utf-8") as f:
+                json.dump({"2026-10-01_played_with": {"permalink": "https://ig.test/1"}}, f)
+            with open(
+                os.path.join(private1, "youtube_replies_ledger.json"), "w", encoding="utf-8"
+            ) as f:
+                json.dump({"comment_1": {"status": "replied"}}, f)
+
+            # Write all forbidden credential files + an arbitrary unallowlisted file
+            for cred_name in state_sync.FORBIDDEN_CREDENTIAL_FILES:
+                with open(os.path.join(private1, cred_name), "w", encoding="utf-8") as f:
+                    f.write('{"secret": "SUPER_SECRET_VALUE"}')
+            with open(os.path.join(private1, "random_debug.log"), "w", encoding="utf-8") as f:
+                f.write("not allowlisted")
+
+            pushed = state_sync.save_state(
+                repo_dir=clone1, private_dir=private1, workflow="daily_shorts_reels", base_backoff=0
+            )
+            self.assertTrue(pushed)
+
+            # Verify branch exists on bare remote and is an orphan commit (no parents)
+            parents = (
+                _git(
+                    ["rev-list", "--parents", "-n", "1", "refs/heads/automation-state"],
+                    cwd=bare_dir,
+                )
+                .stdout.strip()
+                .split()
+            )
+            self.assertEqual(len(parents), 1, "automation-state initial commit must be an orphan")
+
+            # Verify ONLY allowlisted files exist on automation-state and ZERO credential files
+            tree_files = set(
+                _git(
+                    ["ls-tree", "-r", "--name-only", "refs/heads/automation-state"], cwd=bare_dir
+                ).stdout.splitlines()
+            )
+            self.assertEqual(
+                tree_files,
+                {"tiktok_ledger.json", "instagram_ledger.json", "youtube_replies_ledger.json"},
+            )
+            self.assertTrue(tree_files.isdisjoint(state_sync.FORBIDDEN_CREDENTIAL_FILES))
+            self.assertNotIn("random_debug.log", tree_files)
+            self.assertNotIn("README.md", tree_files)
+
+            # Verify entire history of automation-state never contained any credential file
+            history_files = set(
+                line.strip()
+                for line in _git(
+                    ["log", "--format=", "--name-only", "refs/heads/automation-state"],
+                    cwd=bare_dir,
+                ).stdout.splitlines()
+                if line.strip()
+            )
+            self.assertTrue(history_files.isdisjoint(state_sync.FORBIDDEN_CREDENTIAL_FILES))
+
+            # Simulate a brand-new CI runner with an empty private/ directory
+            clone2 = os.path.join(tmpdir, "run2")
+            _git(["clone", bare_dir, clone2], cwd=tmpdir)
+            private2 = os.path.join(clone2, "private")
+
+            restored2 = state_sync.restore_state(repo_dir=clone2, private_dir=private2)
+            self.assertEqual(
+                set(restored2),
+                {"tiktok_ledger.json", "instagram_ledger.json", "youtube_replies_ledger.json"},
+            )
+            with open(os.path.join(private2, "tiktok_ledger.json"), "r", encoding="utf-8") as f:
+                self.assertEqual(json.load(f), {"2026-10-01_played_with": {"publish_id": "tt_123"}})
+            for cred_name in state_sync.FORBIDDEN_CREDENTIAL_FILES:
+                self.assertFalse(os.path.exists(os.path.join(private2, cred_name)))
+
+    def test_concurrent_workflows_push_retry_and_merge_without_overwriting(self):
+        """
+        Simulates daily_shorts_reels and auto_reply_comments restoring from the same baseline,
+        updating both distinct and overlapping ledgers, and saving sequentially/concurrently.
+        Both workflows' updates must survive in `automation-state`.
+        """
+        with tempfile.TemporaryDirectory() as tmpdir:
+            bare_dir, seed_clone = _init_bare_and_clone(tmpdir, "seed")
+            seed_private = os.path.join(seed_clone, "private")
+            os.makedirs(seed_private, exist_ok=True)
+            with open(os.path.join(seed_private, "tiktok_ledger.json"), "w", encoding="utf-8") as f:
+                json.dump({"2026-10-01_career_flight": {"publish_id": "tt_0"}}, f)
+            with open(
+                os.path.join(seed_private, "youtube_replies_ledger.json"), "w", encoding="utf-8"
+            ) as f:
+                json.dump({"c_0": {"status": "replied"}}, f)
+            state_sync.save_state(repo_dir=seed_clone, private_dir=seed_private, base_backoff=0)
+
+            # Two parallel workflow runners clone and restore at T=0
+            wf_daily = os.path.join(tmpdir, "wf_daily")
+            wf_reply = os.path.join(tmpdir, "wf_reply")
+            _git(["clone", bare_dir, wf_daily], cwd=tmpdir)
+            _git(["clone", bare_dir, wf_reply], cwd=tmpdir)
+
+            priv_daily = os.path.join(wf_daily, "private")
+            priv_reply = os.path.join(wf_reply, "private")
+            state_sync.restore_state(repo_dir=wf_daily, private_dir=priv_daily)
+            state_sync.restore_state(repo_dir=wf_reply, private_dir=priv_reply)
+
+            # wf_reply updates youtube_replies_ledger.json and pushes first
+            with open(
+                os.path.join(priv_reply, "youtube_replies_ledger.json"), "w", encoding="utf-8"
+            ) as f:
+                json.dump(
+                    {"c_0": {"status": "replied"}, "c_from_reply_wf": {"status": "replied"}}, f
+                )
+            self.assertTrue(
+                state_sync.save_state(
+                    repo_dir=wf_reply,
+                    private_dir=priv_reply,
+                    workflow="auto_reply_comments",
+                    base_backoff=0,
+                )
+            )
+
+            # wf_daily updates tiktok_ledger.json AND adds a different entry to youtube_replies_ledger.json
+            with open(os.path.join(priv_daily, "tiktok_ledger.json"), "w", encoding="utf-8") as f:
+                json.dump(
+                    {
+                        "2026-10-01_career_flight": {"publish_id": "tt_0"},
+                        "2026-10-02_played_with": {"publish_id": "tt_1"},
+                    },
+                    f,
+                )
+            with open(
+                os.path.join(priv_daily, "youtube_replies_ledger.json"), "w", encoding="utf-8"
+            ) as f:
+                json.dump(
+                    {"c_0": {"status": "replied"}, "c_from_daily_wf": {"status": "replied"}}, f
+                )
+
+            # Simulate a transient push rejection on attempt 1 to exercise the retry loop
+            real_run_git = state_sync._run_git
+            push_attempts = {"count": 0}
+
+            def flaky_git(args, cwd, check=True):
+                if args and args[0] == "push":
+                    push_attempts["count"] += 1
+                    if push_attempts["count"] == 1:
+                        return subprocess.CompletedProcess(
+                            ["git", *args], 1, "", "! [rejected] non-fast-forward"
+                        )
+                return real_run_git(args, cwd=cwd, check=check)
+
+            with patch.object(state_sync, "_run_git", side_effect=flaky_git):
+                self.assertTrue(
+                    state_sync.save_state(
+                        repo_dir=wf_daily,
+                        private_dir=priv_daily,
+                        workflow="daily_shorts_reels",
+                        max_retries=3,
+                        base_backoff=0,
+                    )
+                )
+
+            self.assertEqual(push_attempts["count"], 2)
+
+            # Verify final merged state on remote contains BOTH workflows' updates
+            yt_final = json.loads(
+                _git(
+                    ["show", "refs/heads/automation-state:youtube_replies_ledger.json"],
+                    cwd=bare_dir,
+                ).stdout
+            )
+            self.assertIn("c_0", yt_final)
+            self.assertIn("c_from_reply_wf", yt_final)
+            self.assertIn("c_from_daily_wf", yt_final)
+
+            tt_final = json.loads(
+                _git(
+                    ["show", "refs/heads/automation-state:tiktok_ledger.json"],
+                    cwd=bare_dir,
+                ).stdout
+            )
+            self.assertIn("2026-10-02_played_with", tt_final)
+
+    def test_broll_and_audio_rotation_persists_across_ci_runs(self):
+        """
+        Verifies consecutive simulated CI runs of broll_manager and audio_manager
+        increment usage counts in `automation-state` and rotate through distinct assets.
+        """
+        with tempfile.TemporaryDirectory() as tmpdir:
+            bare_dir, clone_dir = _init_bare_and_clone(tmpdir, "ci_runner")
+            broll_dir = os.path.join(tmpdir, "broll")
+            audio_dir = os.path.join(tmpdir, "audio")
+            os.makedirs(broll_dir, exist_ok=True)
+            os.makedirs(audio_dir, exist_ok=True)
+
+            # Create 2 synthetic valid b-roll clips (>100KB) and 2 valid audio tracks (>10KB)
+            for name in ("clip_a.mp4", "clip_b.mp4"):
+                with open(os.path.join(broll_dir, name), "wb") as f:
+                    f.write(b"\x00" * 120_000)
+            for name in ("track_a.mp3", "track_b.mp3"):
+                with open(os.path.join(audio_dir, name), "wb") as f:
+                    f.write(b"\x00" * 20_000)
+
+            selected_clips = []
+            selected_tracks = []
+
+            for run_idx in range(2):
+                priv_dir = os.path.join(clone_dir, "private")
+                if os.path.exists(priv_dir):
+                    shutil.rmtree(priv_dir)
+                state_sync.restore_state(repo_dir=clone_dir, private_dir=priv_dir)
+
+                with (
+                    patch.object(broll_manager, "BROLL_DIR", broll_dir),
+                    patch.object(broll_manager, "PRIVATE_DIR", priv_dir),
+                    patch.object(
+                        broll_manager,
+                        "HISTORY_FILE",
+                        os.path.join(priv_dir, "broll_history.json"),
+                    ),
+                    patch.object(audio_manager, "AUDIO_DIR", audio_dir),
+                    patch.object(audio_manager, "PRIVATE_DIR", priv_dir),
+                    patch.object(
+                        audio_manager,
+                        "HISTORY_FILE",
+                        os.path.join(priv_dir, "audio_history.json"),
+                    ),
+                ):
+                    clip = broll_manager.select_broll_clip(game_id=f"game_{run_idx}")
+                    track = audio_manager.select_audio_track(game_id=f"game_{run_idx}")
+                    selected_clips.append(os.path.basename(clip))
+                    selected_tracks.append(os.path.basename(track))
+
+                self.assertTrue(
+                    state_sync.save_state(
+                        repo_dir=clone_dir,
+                        private_dir=priv_dir,
+                        workflow="daily_shorts_reels",
+                        base_backoff=0,
+                    )
+                )
+
+            # Both distinct clips and both distinct tracks must have been selected without repeating
+            self.assertEqual(set(selected_clips), {"clip_a.mp4", "clip_b.mp4"})
+            self.assertEqual(set(selected_tracks), {"track_a.mp3", "track_b.mp3"})
+
+            broll_hist = json.loads(
+                _git(
+                    ["show", "refs/heads/automation-state:broll_history.json"], cwd=bare_dir
+                ).stdout
+            )
+            self.assertEqual(broll_hist["clip_a.mp4"]["use_count"], 1)
+            self.assertEqual(broll_hist["clip_b.mp4"]["use_count"], 1)
+
+            audio_hist = json.loads(
+                _git(
+                    ["show", "refs/heads/automation-state:audio_history.json"], cwd=bare_dir
+                ).stdout
+            )
+            self.assertEqual(audio_hist["track_a.mp3"]["count"], 1)
+            self.assertEqual(audio_hist["track_b.mp3"]["count"], 1)
+
+
+class TestTikTokSecretSync(unittest.TestCase):
+    def test_unchanged_tiktok_config_skips_secret_update(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            cfg = os.path.join(tmpdir, "tiktok_config.json")
+            hash_file = os.path.join(tmpdir, "tiktok.sha256")
+            with open(cfg, "w", encoding="utf-8") as f:
+                json.dump(
+                    {"access_token": "tok_old", "refresh_token": "ref_old"},
+                    f,
+                )
+
+            state_sync.record_tiktok_hash(hash_file=hash_file, config_path=cfg)
+            with patch("subprocess.run") as mock_run:
+                updated = state_sync.sync_tiktok_secret(
+                    hash_file=hash_file,
+                    config_path=cfg,
+                    repo="shahakz11/FootyArcade",
+                    token="ghp_write_secret_token",
+                )
+            self.assertFalse(updated)
+            mock_run.assert_not_called()
+
+    def test_rotated_tiktok_config_updates_secret_via_stdin_without_leaking_secrets(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            cfg = os.path.join(tmpdir, "tiktok_config.json")
+            hash_file = os.path.join(tmpdir, "tiktok.sha256")
+            initial = {
+                "client_key": "ck_123",
+                "client_secret": "SUPER_CLIENT_SECRET_XYZ",
+                "access_token": "OLD_ACCESS_TOKEN_111",
+                "refresh_token": "OLD_REFRESH_TOKEN_111",
+            }
+            with open(cfg, "w", encoding="utf-8") as f:
+                json.dump(initial, f)
+
+            state_sync.record_tiktok_hash(hash_file=hash_file, config_path=cfg)
+
+            # Simulate refresh_access_token rotating tokens
+            rotated = dict(initial)
+            rotated["access_token"] = "NEW_ACCESS_TOKEN_999"
+            rotated["refresh_token"] = "NEW_REFRESH_TOKEN_999"
+            with open(cfg, "w", encoding="utf-8") as f:
+                json.dump(rotated, f, indent=2)
+
+            captured_out = io.StringIO()
+            captured_err = io.StringIO()
+            mock_res = MagicMock(returncode=0, stdout="", stderr="")
+
+            with (
+                patch("subprocess.run", return_value=mock_res) as mock_run,
+                contextlib.redirect_stdout(captured_out),
+                contextlib.redirect_stderr(captured_err),
+            ):
+                updated = state_sync.sync_tiktok_secret(
+                    hash_file=hash_file,
+                    config_path=cfg,
+                    repo="shahakz11/FootyArcade",
+                    token="SECRETS_WRITE_PAT_VALUE",
+                )
+
+            self.assertTrue(updated)
+            mock_run.assert_called_once()
+            cmd = mock_run.call_args[0][0]
+            kwargs = mock_run.call_args[1]
+
+            self.assertEqual(
+                cmd, ["gh", "secret", "set", "TIKTOK_CONFIG", "--repo", "shahakz11/FootyArcade"]
+            )
+            # Secret payload passed via stdin, never CLI args
+            self.assertEqual(json.loads(kwargs["input"]), rotated)
+            self.assertEqual(kwargs["env"]["GH_TOKEN"], "SECRETS_WRITE_PAT_VALUE")
+            for arg in cmd:
+                self.assertNotIn("NEW_ACCESS_TOKEN_999", arg)
+                self.assertNotIn("SUPER_CLIENT_SECRET_XYZ", arg)
+
+            # Verify zero secret values were logged
+            combined_logs = captured_out.getvalue() + captured_err.getvalue()
+            for secret_val in (
+                "SUPER_CLIENT_SECRET_XYZ",
+                "OLD_ACCESS_TOKEN_111",
+                "NEW_ACCESS_TOKEN_999",
+                "NEW_REFRESH_TOKEN_999",
+                "SECRETS_WRITE_PAT_VALUE",
+            ):
+                self.assertNotIn(secret_val, combined_logs)
+
+    def test_missing_secrets_write_token_warns_without_raising(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            cfg = os.path.join(tmpdir, "tiktok_config.json")
+            hash_file = os.path.join(tmpdir, "tiktok.sha256")
+            with open(cfg, "w", encoding="utf-8") as f:
+                json.dump({"access_token": "a1", "refresh_token": "r1"}, f)
+            state_sync.record_tiktok_hash(hash_file=hash_file, config_path=cfg)
+
+            with open(cfg, "w", encoding="utf-8") as f:
+                json.dump({"access_token": "a2", "refresh_token": "r2"}, f)
+
+            captured = io.StringIO()
+            with (
+                patch("subprocess.run") as mock_run,
+                contextlib.redirect_stdout(captured),
+            ):
+                updated = state_sync.sync_tiktok_secret(
+                    hash_file=hash_file, config_path=cfg, token=""
+                )
+            self.assertFalse(updated)
+            mock_run.assert_not_called()
+            self.assertIn("SECRETS_WRITE_TOKEN", captured.getvalue())
+            self.assertNotIn("a2", captured.getvalue())
+
+
+class TestWorkflowWiring(unittest.TestCase):
+    def test_daily_shorts_workflow_has_state_sync_and_secret_sync(self):
+        wf_path = os.path.join(BASE_DIR, ".github", "workflows", "daily_shorts_reels.yml")
+        with open(wf_path, "r", encoding="utf-8") as f:
+            content = f.read()
+
+        self.assertIn("contents: write", content)
+        self.assertIn("group: daily-shorts-reels", content)
+        self.assertIn("scripts/ci_state_sync.py restore", content)
+        self.assertIn("scripts/ci_state_sync.py record-tiktok-hash", content)
+        self.assertIn("scripts/ci_state_sync.py sync-tiktok-secret", content)
+        self.assertIn("SECRETS_WRITE_TOKEN: ${{ secrets.SECRETS_WRITE_TOKEN }}", content)
+        self.assertIn("scripts/ci_state_sync.py save --workflow daily_shorts_reels", content)
+        self.assertGreaterEqual(content.count("if: always()"), 2)
+
+    def test_auto_reply_workflow_has_state_sync(self):
+        wf_path = os.path.join(BASE_DIR, ".github", "workflows", "auto_reply_comments.yml")
+        with open(wf_path, "r", encoding="utf-8") as f:
+            content = f.read()
+
+        self.assertIn("contents: write", content)
+        self.assertIn("group: social-auto-replies", content)
+        self.assertIn("scripts/ci_state_sync.py restore", content)
+        self.assertIn("scripts/ci_state_sync.py save --workflow auto_reply_comments", content)
+        self.assertIn("if: always()", content)
+
+
+if __name__ == "__main__":
+    unittest.main()

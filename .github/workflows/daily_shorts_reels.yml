@@ -39,7 +39,7 @@ on:
         type: boolean
 
 permissions:
-  contents: read
+  contents: write
 
 # Prevent concurrent runs
 concurrency:
@@ -118,6 +118,10 @@ jobs:
           ln -sf ../../assets public/assets
           ln -sf ../../data public/data
 
+      - name: Restore Automation State
+        run: |
+          python3 scripts/ci_state_sync.py restore
+
       - name: Restore API Secrets & Credentials
         env:
           YOUTUBE_TOKEN_JSON: ${{ secrets.YOUTUBE_TOKEN_JSON }}
@@ -128,9 +132,11 @@ jobs:
           mkdir -p private
           if [ -n "$YOUTUBE_TOKEN_JSON" ]; then
             echo "$YOUTUBE_TOKEN_JSON" > private/youtube_token.json
+            chmod 600 private/youtube_token.json
             echo "✅ Restored YouTube credentials from JSON."
           elif [ -n "$YOUTUBE_TOKEN_BASE64" ]; then
             echo "$YOUTUBE_TOKEN_BASE64" | base64 --decode > private/youtube_token.pickle
+            chmod 600 private/youtube_token.pickle
             echo "✅ Restored YouTube credentials from Base64 pickle."
           else
             echo "❌ Error: Neither YOUTUBE_TOKEN_JSON nor YOUTUBE_TOKEN_BASE64 secret is configured!"
@@ -142,12 +148,16 @@ jobs:
             exit 1
           fi
           echo "$INSTAGRAM_CONFIG" > private/instagram_config.json
+          chmod 600 private/instagram_config.json
           echo "✅ Restored Instagram credentials."
 
           if [ -n "$TIKTOK_CONFIG" ]; then
             echo "$TIKTOK_CONFIG" > private/tiktok_config.json
+            chmod 600 private/tiktok_config.json
             echo "✅ Restored TikTok credentials."
           fi
+
+          python3 scripts/ci_state_sync.py record-tiktok-hash --hash-file "$RUNNER_TEMP/tiktok_config.sha256"
 
       - name: Verify Credentials Health
         run: |
@@ -202,4 +212,17 @@ jobs:
       - name: Auto-Reply to Correct Answers on Recent Reels
         run: |
           python3 -u scripts/auto_reply_comments.py --limit 20
+
+      - name: Sync Rotated TikTok Secret
+        if: always()
+        env:
+          SECRETS_WRITE_TOKEN: ${{ secrets.SECRETS_WRITE_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          python3 scripts/ci_state_sync.py sync-tiktok-secret --hash-file "$RUNNER_TEMP/tiktok_config.sha256"
+
+      - name: Save Automation State
+        if: always()
+        run: |
+          python3 scripts/ci_state_sync.py save --workflow daily_shorts_reels
 

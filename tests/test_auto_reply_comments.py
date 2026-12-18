@@ -446,6 +446,95 @@ class TestPlayedWithAutoReply(unittest.TestCase):
             self.assertIsInstance(final_ledger, dict)
             self.assertGreater(len(final_ledger), 0)
 
+    def test_youtube_reply_pagination_prevents_duplicate_on_thread_with_more_than_5_replies(self):
+        """
+        Verifies run_youtube_auto_replies paginates youtube.comments().list(parentId=top_comment_id)
+        when totalReplyCount exceeds inline replies count, preventing duplicate replies when our
+        channel's earlier reply is beyond the 5 inline replies.
+        """
+        from unittest.mock import MagicMock, patch
+        import scripts.auto_reply_comments as ar
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            ledger_path = os.path.join(tmpdir, "yt_ledger.json")
+
+            mock_yt = MagicMock()
+            mock_yt.channels.return_value.list.return_value.execute.return_value = {
+                "items": [{"id": "UC_PLAYMAKER", "snippet": {"title": "Playmaker"}}]
+            }
+
+            # Thread has 8 total replies, but inline replies only contain 5 from other users
+            inline_replies = [
+                {"snippet": {"authorChannelId": {"value": f"UC_OTHER_{i}"}}} for i in range(5)
+            ]
+            mock_yt.commentThreads.return_value.list.return_value.execute.return_value = {
+                "items": [
+                    {
+                        "id": "thread_1",
+                        "snippet": {
+                            "videoId": "vid_1",
+                            "totalReplyCount": 8,
+                            "topLevelComment": {
+                                "id": "comment_top_1",
+                                "snippet": {
+                                    "authorDisplayName": "FanUser",
+                                    "authorChannelId": {"value": "UC_FAN"},
+                                    "textOriginal": "Joao Felix",
+                                },
+                            },
+                        },
+                        "replies": {"comments": inline_replies},
+                    }
+                ]
+            }
+            mock_yt.videos.return_value.list.return_value.execute.return_value = {
+                "items": [
+                    {
+                        "id": "vid_1",
+                        "snippet": {
+                            "title": "WHO AM I? #1 | I played with Koke & Oblak... #Shorts"
+                        },
+                    }
+                ]
+            }
+
+            # comments().list returns page 1 (no channel reply) then page 2 (contains UC_PLAYMAKER)
+            page1 = MagicMock()
+            page1.execute.return_value = {
+                "items": [
+                    {"snippet": {"authorChannelId": {"value": f"UC_OTHER_{i}"}}} for i in range(5)
+                ],
+                "nextPageToken": "PAGE_2_TOKEN",
+            }
+            page2 = MagicMock()
+            page2.execute.return_value = {
+                "items": [
+                    {"snippet": {"authorChannelId": {"value": "UC_OTHER_6"}}},
+                    {"snippet": {"authorChannelId": {"value": "UC_PLAYMAKER"}}},
+                ],
+            }
+            mock_yt.comments.return_value.list.side_effect = [page1, page2]
+
+            with (
+                patch.object(ar, "YT_LEDGER_FILE", ledger_path),
+                patch.object(ar, "get_youtube_service", return_value=mock_yt),
+                patch.object(ar, "get_all_active_daily_answer_pools", return_value=self.mock_pools),
+            ):
+                ar.run_youtube_auto_replies(dry_run=False, limit=5)
+
+            # Must have paginated both pages and NOT inserted a duplicate reply
+            self.assertEqual(mock_yt.comments.return_value.list.call_count, 2)
+            first_call_kwargs = mock_yt.comments.return_value.list.call_args_list[0][1]
+            second_call_kwargs = mock_yt.comments.return_value.list.call_args_list[1][1]
+            self.assertEqual(first_call_kwargs["parentId"], "comment_top_1")
+            self.assertEqual(second_call_kwargs["parentId"], "comment_top_1")
+            self.assertEqual(second_call_kwargs["pageToken"], "PAGE_2_TOKEN")
+            mock_yt.comments.return_value.insert.assert_not_called()
+
+            # Ledger must now record comment_top_1 so subsequent runs skip immediately
+            saved = load_ledger(ledger_path)
+            self.assertIn("comment_top_1", saved)
+
 
 if __name__ == "__main__":
     unittest.main()

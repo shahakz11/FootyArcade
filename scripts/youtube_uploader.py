@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 import os
+import re
 import sys
 import glob
 import json
 import pickle
 import argparse
+import datetime
+from zoneinfo import ZoneInfo
 import google_auth_oauthlib.flow
 import googleapiclient.discovery
 import googleapiclient.errors
@@ -337,15 +340,32 @@ def get_channel_info(youtube=None):
         return None, None
 
 
+PLAYMAKER_TZ = ZoneInfo("Asia/Jerusalem")
+
+
+def _to_playmaker_date_str(iso_timestamp):
+    """Converts a UTC ISO 8601 timestamp string into an Asia/Jerusalem YYYY-MM-DD date string."""
+    if not iso_timestamp:
+        return ""
+    raw = str(iso_timestamp).strip()
+    try:
+        normalized = raw[:-1] + "+00:00" if raw.endswith("Z") else raw
+        normalized = re.sub(r"([+-]\d{2})(\d{2})$", r"\1:\2", normalized)
+        dt = datetime.datetime.fromisoformat(normalized)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=datetime.timezone.utc)
+        return dt.astimezone(PLAYMAKER_TZ).strftime("%Y-%m-%d")
+    except Exception:
+        return raw[:10]
+
+
 def is_youtube_already_uploaded(game_id, target_name="", date_str=None, youtube=None):
     """
     Checks YouTube channel recent uploads via API.
     Returns (already_uploaded: bool, url_or_msg: str).
     """
-    import datetime
-
     if not date_str:
-        date_str = datetime.date.today().strftime("%Y-%m-%d")
+        date_str = datetime.datetime.now(PLAYMAKER_TZ).strftime("%Y-%m-%d")
 
     expected_title, _, _ = build_default_metadata(game_id, target_name)
     clean_expected = expected_title.replace("#Shorts", "").replace("#shorts", "").strip().lower()
@@ -378,12 +398,27 @@ def is_youtube_already_uploaded(game_id, target_name="", date_str=None, youtube=
             "club_connect": ["which team all of these players transferred to", "club connect"],
             "top_scorers": ["scored the most goals", "top scorers"],
             "passport_fc": ["passport fc", "club passport"],
+            "played_with": [
+                "who am i?",
+                "i played with",
+                "guess this footballer from 5 teammates",
+                "#playedwith",
+            ],
+            "this_and_that": ["this & that", "this and that", "who match both", "#thisandthat"],
+            "linem_up": [
+                "line'm up",
+                "lin'em up",
+                "linem up",
+                "who was better in their prime",
+                "#linemup",
+            ],
         }
         patterns = game_patterns.get(game_id, [])
 
         for v in vids:
-            pub_date = v["snippet"].get("publishedAt", "")[:10]
+            pub_date = _to_playmaker_date_str(v["snippet"].get("publishedAt", ""))
             vtitle = v["snippet"].get("title", "")
+            vdesc = (v["snippet"].get("description") or "").lower()
             clean_vtitle = vtitle.replace("#Shorts", "").replace("#shorts", "").strip().lower()
             vid_id = v["snippet"]["resourceId"]["videoId"]
             shorts_url = f"https://youtube.com/shorts/{vid_id}"
@@ -408,10 +443,10 @@ def is_youtube_already_uploaded(game_id, target_name="", date_str=None, youtube=
 
                     if target_matches:
                         return True, shorts_url
-                else:
-                    # 3. Game pattern match only if target_name was not provided
-                    if any(p in clean_vtitle for p in patterns):
-                        return True, shorts_url
+
+                # 3. Fallback to game pattern match when target_name is absent or did not match
+                if any(p in clean_vtitle or p in vdesc for p in patterns):
+                    return True, shorts_url
     except Exception as e:
         print(f"⚠️ YouTube deduplication check warning: {e}")
 
