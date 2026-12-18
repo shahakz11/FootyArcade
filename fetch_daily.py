@@ -2652,7 +2652,7 @@ def _write_catalog_shards(entity_dir, items, tuple_fn, text_fn, sort_key_fn, spl
         # Standard 2-char prefix buckets (e.g. clubs)
         shards = {}
         for item, tup in zip(sorted_items, sorted_tuples):
-            for prefix in _extract_prefixes(text_fn(item)):
+            for prefix in _extract_prefixes(text_fn(item)) or {"_other"}:
                 shards.setdefault(prefix, []).append(tup)
 
         total_bytes = 0

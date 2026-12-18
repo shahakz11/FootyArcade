@@ -108,6 +108,11 @@ STAGES: dict[str, tuple[Check, ...]] = {
             args=("-m", "unittest", "tests/test_icon_accessibility.py"),
         ),
         Check(
+            name="Verify canonical entity IDs, club aliases, and shard parity",
+            runtime="python",
+            args=("-m", "unittest", "tests/test_canonical_entity_ids.py"),
+        ),
+        Check(
             name="Verify repository hygiene and dead-file guardrails",
             runtime="python",
             args=("-m", "unittest", "tests/test_repo_hygiene.py"),
