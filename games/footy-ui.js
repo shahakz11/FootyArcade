@@ -7938,764 +7938,282 @@
   }
 
   // ── Centralized Onboarding Controller & Visual Rules Registry ──
+  const biPick = (val, isEs) => {
+    const s = String(val == null ? '' : val);
+    const i = s.indexOf('|');
+    return i === -1 ? s : isEs ? s.slice(i + 1) : s.slice(0, i);
+  };
+  const mkVar = (n) => [
+    `Start with **${n} lives**. Rejected? **Appeal with VAR.**`,
+    `Empiezas con **${n} vidas**. ¿Válido? **Apela con el VAR.**`,
+  ];
+  const v5 = mkVar(5);
+  const v6 = mkVar(6);
+  const mkOb = (initialLives, hasVar, example, en, es, extra) =>
+    Object.assign({ initialLives, hasVar, example, rules: { en, es } }, extra || {});
+
   const ONBOARDING_REGISTRY = {
-    anyone_but: {
-      initialLives: 5,
-      hasVar: true,
-      example: {
+    anyone_but: mkOb(
+      5,
+      true,
+      {
         kind: 'anyone_but',
-        excludedEn: 'EXCLUDED: Cristiano Ronaldo',
-        excludedEs: 'EXCLUIDO: Cristiano Ronaldo',
-        cannotGuessEn: 'Cannot guess',
-        cannotGuessEs: 'No puedes elegirlo',
-        tiles: [
-          {
-            labelEn: 'Real Madrid',
-            labelEs: 'Real Madrid',
-            valueEn: 'K. Benzema',
-            valueEs: 'K. Benzema',
-            state: 'hit',
-          },
-          {
-            labelEn: "Ballon d'Or",
-            labelEs: 'Balón de Oro',
-            valueEn: 'K. Benzema',
-            valueEs: 'K. Benzema',
-            state: 'hit',
-          },
-          {
-            labelEn: '100+ UCL Goals',
-            labelEs: '100+ Goles UCL',
-            valueEn: 'Empty',
-            valueEs: 'Vacío',
-            state: 'empty',
-          },
+        ex: 'EXCLUDED: Cristiano Ronaldo|EXCLUIDO: Cristiano Ronaldo',
+        no: 'Cannot guess|No elegible',
+        t: [
+          ['Real Madrid', 'K. Benzema', 'h'],
+          ["Ballon d'Or|Balón de Oro", 'K. Benzema', 'h'],
+          ['100+ UCL', 'Empty|Vacío'],
         ],
-        captionEn: 'Multi-Hit: 1 guess fills 2 tables',
-        captionEs: 'Acierto múltiple: 1 intento llena 2 tablas',
+        c: 'Multi-Hit: 1 guess fills 2 tables|Acierto múltiple: 1 intento llena 2 tablas',
       },
-      rules: {
-        en: [
-          {
-            dot: 'accent',
-            strong: 'Guess anyone who fits the 3 tables',
-            rest: ' — except the excluded star.',
-          },
-          {
-            dot: 'emerald',
-            strong: 'One player who fits multiple tables',
-            rest: ' fills every matching slot.',
-          },
-          {
-            dot: 'muted',
-            prefix: 'Start with ',
-            strong: '5 lives',
-            rest: '. Think a rejected guess qualifies? ',
-            strong2: 'Appeal with VAR.',
-          },
-        ],
-        es: [
-          {
-            dot: 'accent',
-            strong: 'Adivina jugadores que cumplan las 3 tablas',
-            rest: ' — salvo la estrella excluida.',
-          },
-          {
-            dot: 'emerald',
-            strong: 'Un jugador que encaja en varias tablas',
-            rest: ' completa todas a la vez.',
-          },
-          {
-            dot: 'muted',
-            prefix: 'Empiezas con ',
-            strong: '5 vidas',
-            rest: '. ¿Crees que tu intento es válido? ',
-            strong2: 'Apela con el VAR.',
-          },
-        ],
-      },
-    },
-    club_connect: {
-      initialLives: 3,
-      hasVar: false,
-      example: {
+      [
+        '**Fill all 3 tables** — skip the excluded star.',
+        '**Multi-Hit:** 1 player fills every matching table.',
+        v5[0],
+      ],
+      [
+        '**Llena las 3 tablas** — sin la estrella excluida.',
+        '**Acierto múltiple:** 1 jugador llena varias tablas.',
+        v5[1],
+      ]
+    ),
+    club_connect: mkOb(
+      3,
+      false,
+      {
         kind: 'tiles',
-        headerEn: '5 SIGNINGS → 1 MYSTERY CLUB',
-        headerEs: '5 FICHAJES → 1 CLUB MISTERIOSO',
-        tiles: [
-          {
-            labelEn: '#1 · €12M',
-            labelEs: '#1 · 12 M€',
-            valueEn: 'Revealed',
-            valueEs: 'Revelado',
-            state: 'hit',
-          },
-          {
-            labelEn: '#2 · €35M',
-            labelEs: '#2 · 35 M€',
-            valueEn: 'Locked',
-            valueEs: 'Bloqueado',
-            state: 'empty',
-          },
-          {
-            labelEn: '#5 · €85M',
-            labelEs: '#5 · 85 M€',
-            valueEn: 'Locked',
-            valueEs: 'Bloqueado',
-            state: 'empty',
-          },
+        h: '5 SIGNINGS → 1 CLUB|5 FICHAJES → 1 CLUB',
+        t: [
+          ['#1 €12M', 'Open|Visible', 'h'],
+          ['#2 €35M', 'Locked|Oculto'],
+          ['#5 €85M', 'Locked|Oculto'],
         ],
-        captionEn: 'Wrong guess costs 1 life & unlocks the next signing',
-        captionEs: 'Cada fallo cuesta 1 vida y revela el siguiente fichaje',
+        c: 'Misses cost 1 life & open next signing|Fallos restan 1 vida y abren pista',
       },
-      rules: {
-        en: [
-          {
-            dot: 'accent',
-            strong: 'Deduce the single mystery club',
-            rest: ' that signed all 5 footballers.',
-          },
-          {
-            dot: 'emerald',
-            strong: 'Clues unlock from cheapest to record fee',
-            rest: ' — solve early for a better score.',
-          },
-          {
-            dot: 'muted',
-            prefix: 'You have ',
-            strong: '3 lives',
-            rest: '. Every wrong club guess deducts 1 life and reveals the next player.',
-          },
-        ],
-        es: [
-          {
-            dot: 'accent',
-            strong: 'Descubre el único club misterioso',
-            rest: ' que fichó a los 5 futbolistas.',
-          },
-          {
-            dot: 'emerald',
-            strong: 'Las pistas van del fichaje más barato al más caro',
-            rest: ' — acierta antes para mejor nota.',
-          },
-          {
-            dot: 'muted',
-            prefix: 'Dispones de ',
-            strong: '3 vidas',
-            rest: '. Cada fallo resta 1 vida y desbloquea al siguiente jugador.',
-          },
-        ],
-      },
-    },
-    passport_fc: {
-      initialLives: 5,
-      hasVar: true,
-      example: {
+      [
+        '**Name the club** that signed all 5 players.',
+        '**Cheapest to record fee** — solve early.',
+        '**3 lives.** Each miss reveals the next player.',
+      ],
+      [
+        '**Adivina el club** que fichó a los 5.',
+        '**Del fichaje barato al récord** — acierta pronto.',
+        '**3 vidas.** Cada fallo revela otro jugador.',
+      ]
+    ),
+    passport_fc: mkOb(
+      5,
+      true,
+      {
         kind: 'tiles',
-        headerEn: 'ANCHOR CLUB: FC BARCELONA',
-        headerEs: 'CLUB ANCLA: FC BARCELONA',
-        columns: 4,
-        tiles: [
-          {
-            labelEn: 'Tier 1',
-            labelEs: 'Nivel 1',
-            valueEn: 'Brazil ✓',
-            valueEs: 'Brasil ✓',
-            state: 'hit',
-          },
-          {
-            labelEn: 'Tier 2',
-            labelEs: 'Nivel 2',
-            valueEn: 'Croatia ✓',
-            valueEs: 'Croacia ✓',
-            state: 'hit',
-          },
-          {
-            labelEn: 'Tier 3',
-            labelEs: 'Nivel 3',
-            valueEn: 'Japan ?',
-            valueEs: 'Japón ?',
-            state: 'active',
-          },
-          {
-            labelEn: 'Unicorn',
-            labelEs: 'Unicornio',
-            valueEn: '1 Player',
-            valueEs: '1 Jugador',
-            state: 'empty',
-          },
+        h: 'FC BARCELONA',
+        cols: 4,
+        t: [
+          ['T1', 'Brazil ✓|Brasil ✓', 'h'],
+          ['T2', 'Croatia ✓|Croacia ✓', 'h'],
+          ['T3', 'Japan ?|Japón ?', 'a'],
+          ['Unicorn|Unicornio', '1 Player|1 Jug.'],
         ],
-        captionEn: 'Stamp all 4 nations from common pools to rare Unicorns',
-        captionEs: 'Consigue los 4 sellos desde potencias hasta Unicornios',
+        c: 'Clear 4 tiers to the Unicorn|Supera 4 niveles al Unicornio',
       },
-      rules: {
-        en: [
-          {
-            dot: 'accent',
-            strong: 'Name any eligible player',
-            rest: ' who represented both the anchor club and active nation.',
-          },
-          {
-            dot: 'emerald',
-            strong: 'Unlock 4 escalating tiers',
-            rest: ' — ending with a rare 1- or 2-player Unicorn.',
-          },
-          {
-            dot: 'muted',
-            prefix: 'Start with ',
-            strong: '5 lives',
-            rest: '. Think a valid player was missed? ',
-            strong2: 'Appeal with VAR.',
-          },
-        ],
-        es: [
-          {
-            dot: 'accent',
-            strong: 'Nombra a cualquier jugador válido',
-            rest: ' del club ancla y la nación activa.',
-          },
-          {
-            dot: 'emerald',
-            strong: 'Supera 4 niveles crecientes',
-            rest: ' hasta un Unicornio de 1 o 2 jugadores.',
-          },
-          {
-            dot: 'muted',
-            prefix: 'Empiezas con ',
-            strong: '5 vidas',
-            rest: '. ¿Falta un jugador válido? ',
-            strong2: 'Apela con el VAR.',
-          },
-        ],
-      },
-    },
-    top_transfers: {
-      initialLives: 5,
-      hasVar: true,
-      example: {
+      [
+        '**Name a player** for both club & nation.',
+        '**4 escalating tiers** ending in a Unicorn.',
+        v5[0],
+      ],
+      ['**Nombra un jugador** del club y país.', '**4 niveles** hasta el Unicornio final.', v5[1]]
+    ),
+    top_transfers: mkOb(
+      5,
+      true,
+      {
         kind: 'rows',
-        headerEn: 'TOP 10 SIGNINGS · REAL MADRID',
-        headerEs: 'TOP 10 FICHAJES · REAL MADRID',
-        rows: [
-          {
-            rank: '#1',
-            nameEn: 'E. Hazard',
-            nameEs: 'E. Hazard',
-            metaEn: '€120M',
-            metaEs: '120 M€',
-            state: 'hit',
-          },
-          {
-            rank: '#2',
-            nameEn: 'J. Bellingham',
-            nameEs: 'J. Bellingham',
-            metaEn: '€113M',
-            metaEs: '113 M€',
-            state: 'hit',
-          },
-          {
-            rank: '#3',
-            nameEn: '???',
-            nameEs: '???',
-            metaEn: 'Fee & Year hint',
-            metaEs: 'Pista coste/año',
-            state: 'empty',
-          },
+        h: 'TOP 10 · REAL MADRID',
+        r: [
+          ['#1', 'E. Hazard', '€120M', 'h'],
+          ['#2', 'J. Bellingham', '€113M', 'h'],
+          ['#3', '???', 'Fee/Year|Coste/Año'],
         ],
-        captionEn: 'Fill all 10 record signings (loans excluded)',
-        captionEs: 'Completa los 10 fichajes récord (sin cesiones)',
+        c: 'Top 10 signings (no loans)|Top 10 fichajes (sin cesiones)',
       },
-      rules: {
-        en: [
-          {
-            dot: 'accent',
-            strong: 'Guess the top 10 record signings',
-            rest: ' for today’s featured club or nationality.',
-          },
-          {
-            dot: 'emerald',
-            strong: 'Use fee & year hints',
-            rest: ' on any locked row without losing a life.',
-          },
-          {
-            dot: 'muted',
-            prefix: 'Start with ',
-            strong: '5 lives',
-            rest: '. Think a transfer fee qualifies? ',
-            strong2: 'Appeal with VAR.',
-          },
-        ],
-        es: [
-          {
-            dot: 'accent',
-            strong: 'Adivina los 10 fichajes récord',
-            rest: ' del club o nacionalidad destacada de hoy.',
-          },
-          {
-            dot: 'emerald',
-            strong: 'Usa pistas de importe y año',
-            rest: ' en cualquier fila sin perder vidas.',
-          },
-          {
-            dot: 'muted',
-            prefix: 'Empiezas con ',
-            strong: '5 vidas',
-            rest: '. ¿Crees que un fichaje califica? ',
-            strong2: 'Apela con el VAR.',
-          },
-        ],
-      },
-    },
-    top_scorers: {
-      initialLives: 6,
-      hasVar: true,
-      example: {
+      [
+        '**Name the top 10 signings** for today’s club/nation.',
+        '**Tap locked rows** for free fee & year hints.',
+        v5[0],
+      ],
+      [
+        '**Adivina los 10 fichajes récord** de hoy.',
+        '**Pistas de importe y año** sin perder vidas.',
+        v5[1],
+      ]
+    ),
+    top_scorers: mkOb(
+      6,
+      true,
+      {
         kind: 'rows',
-        headerEn: 'TOP 10 SCORERS · PREMIER LEAGUE',
-        headerEs: 'TOP 10 GOLEADORES · PREMIER LEAGUE',
-        rows: [
-          {
-            rank: '#1',
-            nameEn: 'E. Haaland',
-            nameEs: 'E. Haaland',
-            metaEn: '36 Goals',
-            metaEs: '36 Goles',
-            state: 'hit',
-          },
-          {
-            rank: '#2',
-            nameEn: 'H. Kane',
-            nameEs: 'H. Kane',
-            metaEn: '30 Goals',
-            metaEs: '30 Goles',
-            state: 'hit',
-          },
-          {
-            rank: '#3',
-            nameEn: '???',
-            nameEs: '???',
-            metaEn: 'Club & Nation hint',
-            metaEs: 'Pista club/país',
-            state: 'empty',
-          },
+        h: 'TOP 10 · PREMIER LEAGUE',
+        r: [
+          ['#1', 'E. Haaland', '36 G', 'h'],
+          ['#2', 'H. Kane', '30 G', 'h'],
+          ['#3', '???', 'Club/Nation|Club/País'],
         ],
-        captionEn: 'Name all 10 ranked goalscorers on the board',
-        captionEs: 'Nombra a los 10 máximos goleadores de la tabla',
+        c: 'Name all 10 ranked scorers|Nombra a los 10 goleadores',
       },
-      rules: {
-        en: [
-          {
-            dot: 'accent',
-            strong: 'Name the top 10 goalscorers',
-            rest: ' for today’s featured league, UEFA, or club leaderboard.',
-          },
-          {
-            dot: 'emerald',
-            strong: 'Unlock club & nationality clues',
-            rest: ' on tough slots anytime.',
-          },
-          {
-            dot: 'muted',
-            prefix: 'Start with ',
-            strong: '6 lives',
-            rest: '. Missing a qualifying scorer? ',
-            strong2: 'Appeal with VAR.',
-          },
-        ],
-        es: [
-          {
-            dot: 'accent',
-            strong: 'Nombra al top 10 de goleadores',
-            rest: ' de la liga, competición UEFA o club destacado.',
-          },
-          {
-            dot: 'emerald',
-            strong: 'Desbloquea pistas de club y país',
-            rest: ' en las posiciones difíciles.',
-          },
-          {
-            dot: 'muted',
-            prefix: 'Empiezas con ',
-            strong: '6 vidas',
-            rest: '. ¿Falta un goleador válido? ',
-            strong2: 'Apela con el VAR.',
-          },
-        ],
-      },
-    },
-    transfer_destination: {
-      initialLives: 5,
-      hasVar: false,
-      example: {
+      [
+        '**Name the top 10 scorers** on today’s board.',
+        '**Unlock club & nation hints** anytime.',
+        v6[0],
+      ],
+      [
+        '**Nombra al top 10 goleadores** de hoy.',
+        '**Pistas de club y país** cuando quieras.',
+        v6[1],
+      ]
+    ),
+    transfer_destination: mkOb(
+      5,
+      false,
+      {
         kind: 'chain',
-        headerEn: 'REVERSE CAREER TIMELINE',
-        headerEs: 'TRAYECTORIA EN ORDEN INVERSO',
-        nodes: [
-          { textEn: 'Al-Nassr', textEs: 'Al-Nassr', state: 'neutral' },
-          { textEn: 'Man Utd ✓', textEs: 'Man Utd ✓', state: 'hit' },
-          { textEn: '? Prev Club', textEs: '? Club ant.', state: 'active' },
-        ],
-        arrow: '←',
-        captionEn: 'Trace each previous club backward from latest to first',
-        captionEs: 'Retrocede club a club desde el más reciente al origen',
+        h: 'REVERSE CAREER|CARRERA INVERSA',
+        n: [['Al-Nassr'], ['Man Utd ✓', 'h'], ['? Prev|? Ant.', 'a']],
+        ar: '←',
+        c: 'Trace clubs backward to origin|Retrocede del último al origen',
       },
-      rules: {
-        en: [
-          {
-            dot: 'accent',
-            strong: 'Work backward in reverse order',
-            rest: ' from the star’s most recent senior club.',
-          },
-          {
-            dot: 'emerald',
-            strong: 'Use transfer year & fee clues',
-            rest: ' — includes official transfers, free moves, and loans.',
-          },
-          {
-            dot: 'muted',
-            prefix: 'Start with ',
-            strong: '5 lives',
-            rest: '. Complete the entire career path before running out.',
-          },
-        ],
-        es: [
-          {
-            dot: 'accent',
-            strong: 'Retrocede en orden cronológico inverso',
-            rest: ' desde el club más reciente de la estrella.',
-          },
-          {
-            dot: 'emerald',
-            strong: 'Apóyate en pistas de año e importe',
-            rest: ' — incluye traspasos, libres y cesiones.',
-          },
-          {
-            dot: 'muted',
-            prefix: 'Empiezas con ',
-            strong: '5 vidas',
-            rest: '. Completa toda la trayectoria antes de agotarlos.',
-          },
-        ],
-      },
-    },
-    player_chain: {
-      initialLives: 5,
-      hasVar: true,
-      example: {
+      [
+        '**Work backward** from the star’s latest club.',
+        '**Use year & fee clues** (transfers & loans).',
+        '**5 lives.** Complete the full career path.',
+      ],
+      [
+        '**Retrocede club a club** desde el último.',
+        '**Pistas de año e importe** (traspasos y cesiones).',
+        '**5 vidas.** Completa toda la carrera.',
+      ]
+    ),
+    player_chain: mkOb(
+      5,
+      true,
+      {
         kind: 'chain',
-        headerEn: 'EXPANDING CLUB CHAIN',
-        headerEs: 'CADENA CRECIENTE DE CLUBES',
-        nodes: [
-          { textEn: 'Ajax', textEs: 'Ajax', state: 'hit' },
-          { textEn: 'Juventus', textEs: 'Juventus', state: 'hit' },
-          { textEn: 'Inter', textEs: 'Inter', state: 'active' },
+        h: 'CLUB CHAIN|CADENA',
+        n: [
+          ['Ajax', 'h'],
+          ['Juventus', 'h'],
+          ['Inter', 'a'],
         ],
-        arrow: '+',
-        resultEn: 'Match: Z. Ibrahimović',
-        resultEs: 'Acierto: Z. Ibrahimović',
-        captionEn: 'Name any player for all active clubs — or the Mystery Star',
-        captionEs: 'Nombra un jugador para todos los clubes — o la Estrella',
+        ar: '+',
+        res: 'Z. Ibrahimović ✓',
+        c: 'Match all clubs — or Mystery Star|Cumple los clubes — o la Estrella',
       },
-      rules: {
-        en: [
-          {
-            dot: 'accent',
-            strong: 'Match every club in the chain',
-            rest: ' — each step adds one more club from the Mystery Player’s career.',
-          },
-          {
-            dot: 'emerald',
-            strong: 'Instant Win:',
-            rest: ' Guess the Mystery Player of the Day at any step to win immediately.',
-          },
-          {
-            dot: 'muted',
-            prefix: 'Start with ',
-            strong: '5 lives',
-            rest: '. Think a career spell was missed? ',
-            strong2: 'Appeal with VAR.',
-          },
-        ],
-        es: [
-          {
-            dot: 'accent',
-            strong: 'Cumple todos los clubes visibles',
-            rest: ' — cada paso añade otro club del Jugador Misterioso.',
-          },
-          {
-            dot: 'emerald',
-            strong: 'Victoria directa:',
-            rest: ' Adivina al Jugador Misterioso en cualquier paso para ganar al instante.',
-          },
-          {
-            dot: 'muted',
-            prefix: 'Empiezas con ',
-            strong: '5 vidas',
-            rest: '. ¿Falta un paso por un club? ',
-            strong2: 'Apela con el VAR.',
-          },
-        ],
-      },
-    },
-    played_with: {
-      initialLives: 5,
-      hasVar: false,
-      example: {
+      [
+        '**Match every club** — each step adds another.',
+        '**Instant Win:** Guess the Mystery Star anytime.',
+        v5[0],
+      ],
+      [
+        '**Cumple todos los clubes** — suma uno por paso.',
+        '**Victoria directa:** Adivina la Estrella Misteriosa.',
+        v5[1],
+      ]
+    ),
+    played_with: mkOb(
+      5,
+      false,
+      {
         kind: 'tiles',
-        headerEn: 'TEAMMATES BY SHARED MATCHES',
-        headerEs: 'COMPAÑEROS POR PARTIDOS JUNTOS',
-        tiles: [
-          {
-            labelEn: '20th Most',
-            labelEs: '20.º más',
-            valueEn: 'Revealed ✓',
-            valueEs: 'Visible ✓',
-            state: 'hit',
-          },
-          {
-            labelEn: '10th Most',
-            labelEs: '10.º más',
-            valueEn: 'Locked',
-            valueEs: 'Bloqueado',
-            state: 'empty',
-          },
-          {
-            labelEn: '#1 Partner',
-            labelEs: '#1 Socio',
-            valueEn: 'Locked',
-            valueEs: 'Bloqueado',
-            state: 'empty',
-          },
+        h: 'SHARED MATCHES|PARTIDOS JUNTOS',
+        t: [
+          ['20th|20.º', 'Open ✓|Visible ✓', 'h'],
+          ['10th|10.º', 'Locked|Oculto'],
+          ['#1', 'Locked|Oculto'],
         ],
-        captionEn: 'Identify the mystery star in as few teammate clues as possible',
-        captionEs: 'Identifica a la estrella con el menor número de pistas',
+        c: 'Guess the star in fewest clues|Adivina con pocas pistas',
       },
-      rules: {
-        en: [
-          {
-            dot: 'accent',
-            strong: 'Deduce the mystery footballer',
-            rest: ' from 5 club teammates ranked 20th to #1 in shared matches.',
-          },
-          {
-            dot: 'emerald',
-            strong: 'Skip or use hints',
-            rest: ' to reveal closer partners, nationality, or position.',
-          },
-          {
-            dot: 'muted',
-            prefix: 'Start with ',
-            strong: '5 lives',
-            rest: '. Each wrong guess deducts 1 life and unlocks the next teammate.',
-          },
-        ],
-        es: [
-          {
-            dot: 'accent',
-            strong: 'Deduce al futbolista misterioso',
-            rest: ' con 5 compañeros ordenados del 20.º al #1 en partidos juntos.',
-          },
-          {
-            dot: 'emerald',
-            strong: 'Salta o usa pistas',
-            rest: ' para ver socios más frecuentes, nacionalidad o posición.',
-          },
-          {
-            dot: 'muted',
-            prefix: 'Empiezas con ',
-            strong: '5 vidas',
-            rest: '. Cada fallo resta 1 vida y destapa al siguiente compañero.',
-          },
-        ],
-      },
-    },
-    this_and_that: {
-      initialLives: 5,
-      hasVar: true,
-      example: {
+      [
+        '**Deduce the star** from 5 teammates (20th→#1).',
+        '**Skip or use hints** for closer partners.',
+        '**5 lives.** Misses unlock the next teammate.',
+      ],
+      [
+        '**Deduce la estrella** con 5 compañeros (20.º→#1).',
+        '**Salta o usa pistas** de socios y rol.',
+        '**5 vidas.** Cada fallo abre otro socio.',
+      ]
+    ),
+    this_and_that: mkOb(
+      5,
+      true,
+      {
         kind: 'chain',
-        headerEn: 'MATCH BOTH STATEMENTS',
-        headerEs: 'CUMPLE AMBAS CONDICIONES',
-        nodes: [
-          { textEn: 'Real Madrid', textEs: 'Real Madrid', state: 'hit' },
-          { textEn: 'Bayern Munich', textEs: 'Bayern Múnich', state: 'hit' },
+        h: 'MATCH BOTH|AMBAS',
+        n: [
+          ['Real Madrid', 'h'],
+          ['Bayern', 'h'],
         ],
-        arrow: '+',
-        resultEn: 'T. Kroos ✓  ·  J. Rodríguez ✓',
-        resultEs: 'T. Kroos ✓  ·  J. Rodríguez ✓',
-        captionEn: 'Name every player who satisfies BOTH criteria at once',
-        captionEs: 'Nombra a todos los jugadores que cumplen AMBOS criterios',
+        ar: '+',
+        res: 'T. Kroos ✓ · J. Rodríguez ✓',
+        c: 'Name players fitting BOTH|Cumplen AMBOS criterios',
       },
-      rules: {
-        en: [
-          {
-            dot: 'accent',
-            strong: 'Name every footballer who fits BOTH',
-            rest: ' career statements shown at the top.',
-          },
-          {
-            dot: 'emerald',
-            strong: 'Tap hints on locked slots',
-            rest: ' to uncover nationality, position, or initials.',
-          },
-          {
-            dot: 'muted',
-            prefix: 'Start with ',
-            strong: '5 lives',
-            rest: '. Think a valid crossover was missed? ',
-            strong2: 'Appeal with VAR.',
-          },
-        ],
-        es: [
-          {
-            dot: 'accent',
-            strong: 'Nombra a cada futbolista que cumple AMBAS',
-            rest: ' condiciones mostradas arriba.',
-          },
-          {
-            dot: 'emerald',
-            strong: 'Usa pistas en casillas ocultas',
-            rest: ' para revelar nacionalidad, posición o iniciales.',
-          },
-          {
-            dot: 'muted',
-            prefix: 'Empiezas con ',
-            strong: '5 vidas',
-            rest: '. ¿Falta un jugador válido? ',
-            strong2: 'Apela con el VAR.',
-          },
-        ],
-      },
-    },
-    linem_up: {
-      initialLives: 5,
-      hasVar: false,
-      example: {
+      [
+        '**Name every player fitting BOTH** statements.',
+        '**Tap locked slots** for nation or role hints.',
+        v5[0],
+      ],
+      [
+        '**Nombra jugadores con AMBAS** condiciones.',
+        '**Pistas** de país, posición o iniciales.',
+        v5[1],
+      ]
+    ),
+    linem_up: mkOb(
+      5,
+      false,
+      {
         kind: 'tiles',
-        headerEn: 'HISTORIC MATCH · 6 MISSING STARTERS',
-        headerEs: 'PARTIDO HISTÓRICO · 6 TITULARES FALTANTES',
-        tiles: [
-          {
-            labelEn: 'Home XI',
-            labelEs: 'Local XI',
-            valueEn: '#10 Modrić ✓',
-            valueEs: '#10 Modrić ✓',
-            state: 'hit',
-          },
-          {
-            labelEn: 'Away XI',
-            labelEs: 'Visitante XI',
-            valueEn: '#11 Salah ✓',
-            valueEs: '#11 Salah ✓',
-            state: 'hit',
-          },
-          {
-            labelEn: 'Missing Slot',
-            labelEs: 'Casilla vacía',
-            valueEn: '#9 ?',
-            valueEs: '#9 ?',
-            state: 'active',
-          },
+        h: '6 MISSING STARTERS|6 TITULARES',
+        t: [
+          ['Home|Local', 'Modrić ✓', 'h'],
+          ['Away|Visit.', 'Salah ✓', 'h'],
+          ['Missing|Vacía', '#9 ?', 'a'],
         ],
-        captionEn: 'Every guess checks both starting lineups simultaneously',
-        captionEs: 'Cada intento comprueba ambos onces iniciales a la vez',
+        c: 'Guesses check both lineups|Evalúa ambos onces',
       },
-      rules: {
-        en: [
-          {
-            dot: 'accent',
-            strong: 'Find the 6 missing starters',
-            rest: ' (3 per team) from today’s iconic historic match.',
-          },
-          {
-            dot: 'emerald',
-            strong: 'Tap any blank jersey',
-            rest: ' for nationality and tactical role hints.',
-          },
-          {
-            dot: 'muted',
-            prefix: 'Start with ',
-            strong: '5 lives',
-            rest: '. Wrong guesses cost 1 life; guesses check both XIs at once.',
-          },
-        ],
-        es: [
-          {
-            dot: 'accent',
-            strong: 'Encuentra los 6 titulares faltantes',
-            rest: ' (3 por equipo) del partido histórico de hoy.',
-          },
-          {
-            dot: 'emerald',
-            strong: 'Toca cualquier dorsal vacío',
-            rest: ' para pistas de nacionalidad y rol táctico.',
-          },
-          {
-            dot: 'muted',
-            prefix: 'Empiezas con ',
-            strong: '5 vidas',
-            rest: '. Cada fallo resta 1 vida; cada intento evalúa ambos equipos.',
-          },
-        ],
-      },
-    },
-    teammates: {
-      initialLives: 0,
-      livesLabel: '10 ROUNDS',
-      livesLabelEs: '10 RONDAS',
-      hasVar: false,
-      example: {
+      [
+        '**Find 6 missing starters** (3 per XI).',
+        '**Tap blank jerseys** for nation & role hints.',
+        '**5 lives.** Every guess checks both XIs.',
+      ],
+      [
+        '**Encuentra 6 titulares** (3 por equipo).',
+        '**Toca un dorsal** para país y rol.',
+        '**5 vidas.** Evalúa ambos equipos.',
+      ]
+    ),
+    teammates: mkOb(
+      0,
+      false,
+      {
         kind: 'chain',
-        headerEn: 'PORTRAIT CHALLENGE · EASIEST → HARDEST',
-        headerEs: 'RETO DE RETRATOS · FÁCIL → DIFÍCIL',
-        nodes: [
-          { textEn: 'R1 Easy ✓', textEs: 'R1 Fácil ✓', state: 'hit' },
-          { textEn: 'R2 Active ?', textEs: 'R2 Activa ?', state: 'active' },
-          { textEn: 'R10 Hard', textEs: 'R10 Difícil', state: 'neutral' },
-        ],
-        arrow: '→',
-        captionEn: 'Identify 10 teammates using portraits & shared club hints',
-        captionEs: 'Identifica 10 compañeros con fotos y pistas de clubes',
+        h: '10 PORTRAITS|10 FOTOS',
+        n: [['R1 ✓', 'h'], ['R2 ?', 'a'], ['R10']],
+        ar: '→',
+        c: 'Identify 10 teammates by photo|Identifica 10 por foto',
       },
-      rules: {
-        en: [
-          {
-            dot: 'accent',
-            strong: 'Identify 10 career teammates',
-            rest: ' of today’s featured star from their portraits.',
-          },
-          {
-            dot: 'emerald',
-            strong: 'Need a clue?',
-            rest: ' Tap Hint to reveal shared clubs, matches together, and position.',
-          },
-          {
-            dot: 'muted',
-            prefix: 'Play all ',
-            strong: '10 rounds',
-            rest: ' from easiest to hardest — skip anytime if stumped.',
-          },
-        ],
-        es: [
-          {
-            dot: 'accent',
-            strong: 'Identifica a 10 compañeros de carrera',
-            rest: ' de la estrella de hoy a partir de sus fotos.',
-          },
-          {
-            dot: 'emerald',
-            strong: '¿Necesitas pista?',
-            rest: ' Revela clubes compartidos, partidos juntos y posición.',
-          },
-          {
-            dot: 'muted',
-            prefix: 'Completa las ',
-            strong: '10 rondas',
-            rest: ' de más fácil a más difícil — salta si te atascas.',
-          },
-        ],
-      },
-    },
+      [
+        '**Identify 10 teammates** by their portraits.',
+        '**Tap Hint** for shared clubs & position.',
+        '**10 rounds** easy to hard — skip anytime.',
+      ],
+      [
+        '**Identifica 10 compañeros** por sus fotos.',
+        '**Usa Pista** para clubes y posición.',
+        '**10 rondas** fácil a difícil — salta si quieres.',
+      ],
+      { livesLabel: '10 ROUNDS', livesLabelEs: '10 RONDAS' }
+    ),
   };
 
   function getHowToPlaySeenKey(gameId) {
@@ -8704,94 +8222,60 @@
 
   function resolveOnboardingGameId() {
     if (typeof document !== 'undefined') {
-      const suggEl = document.getElementById('fa-game-suggestions');
-      if (suggEl && typeof suggEl.getAttribute === 'function') {
-        const attr = (suggEl.getAttribute('data-current-game') || '').trim();
-        if (attr && ONBOARDING_REGISTRY[attr]) return attr;
-      }
+      const el = document.getElementById('fa-game-suggestions');
+      const attr = el && el.getAttribute ? (el.getAttribute('data-current-game') || '').trim() : '';
+      if (attr && ONBOARDING_REGISTRY[attr]) return attr;
     }
-
     if (typeof global.GAME_ID === 'string') {
       const gid = global.GAME_ID.trim();
       if (gid && ONBOARDING_REGISTRY[gid]) return gid;
     }
-
     const pathname =
       typeof global.location !== 'undefined' && typeof global.location.pathname === 'string'
         ? global.location.pathname
         : '';
-
     if (pathname) {
-      const match = pathname.match(/\/games\/([a-zA-Z0-9_-]+?)(?:_d\d+)?\.html(?:$|\?)/i);
-      if (match && match[1] && ONBOARDING_REGISTRY[match[1]]) {
-        return match[1];
-      }
+      const m = pathname.match(/\/games\/([a-zA-Z0-9_-]+?)(?:_d\d+)?\.html(?:$|\?)/i);
+      if (m && ONBOARDING_REGISTRY[m[1]]) return m[1];
       if (Array.isArray(GAMES_REGISTRY)) {
-        for (const entry of GAMES_REGISTRY) {
-          if (!entry || !entry.id || !ONBOARDING_REGISTRY[entry.id]) continue;
-          const fileBase = (entry.file || `${entry.id}.html`).replace(/\.html$/i, '');
+        for (const e of GAMES_REGISTRY) {
+          if (!e || !ONBOARDING_REGISTRY[e.id]) continue;
+          const b = (e.file || `${e.id}.html`).replace(/\.html$/i, '');
           if (
-            pathname.endsWith(`/${fileBase}.html`) ||
-            new RegExp(`/${fileBase}_d\\d+\\.html$`, 'i').test(pathname)
-          ) {
-            return entry.id;
-          }
+            pathname.endsWith(`/${b}.html`) ||
+            new RegExp(`/${b}_d\\d+\\.html$`, 'i').test(pathname)
+          )
+            return e.id;
         }
       }
     }
-
     return null;
   }
 
   function hasExistingGameHistory(gameId) {
     if (!gameId) return false;
+    const hasRec = (o) =>
+      o &&
+      typeof o === 'object' &&
+      (Number(o.played) > 0 || (o.history && Object.keys(o.history).length > 0));
     try {
-      const storage = new FootyStorage(gameId);
-      const stats = storage.getStats();
-      if (
-        stats &&
-        (Number(stats.played) > 0 || (stats.history && Object.keys(stats.history).length > 0))
-      ) {
-        return true;
-      }
-      if (typeof storage.hasInProgressToday === 'function' && storage.hasInProgressToday()) {
-        return true;
-      }
+      const st = new FootyStorage(gameId);
+      if (hasRec(st.getStats())) return true;
+      if (typeof st.hasInProgressToday === 'function' && st.hasInProgressToday()) return true;
     } catch (_) {}
-
     try {
-      const bitRaw = localStorage.getItem(`footy_v2_${gameId}_inprogress_bit`);
-      if (bitRaw) {
-        const parsed = JSON.parse(bitRaw);
-        if (parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0) {
-          return true;
-        }
-      }
-      if (gameId === 'teammates') {
-        const legacyRaw = localStorage.getItem('teammates');
-        if (legacyRaw) {
-          const parsed = JSON.parse(legacyRaw);
-          if (
-            parsed &&
-            typeof parsed === 'object' &&
-            (Number(parsed.played) > 0 ||
-              (parsed.history && Object.keys(parsed.history).length > 0))
-          ) {
-            return true;
-          }
-        }
-      }
+      const bit = JSON.parse(localStorage.getItem(`footy_v2_${gameId}_inprogress_bit`) || 'null');
+      if (bit && typeof bit === 'object' && Object.keys(bit).length > 0) return true;
+      if (gameId === 'teammates' && hasRec(JSON.parse(localStorage.getItem('teammates') || 'null')))
+        return true;
     } catch (_) {}
-
     return false;
   }
 
   function shouldAutoOpenHowToPlay(gameId) {
     if (!gameId || !ONBOARDING_REGISTRY[gameId]) return false;
     try {
-      if (localStorage.getItem(getHowToPlaySeenKey(gameId))) {
-        return false;
-      }
+      if (localStorage.getItem(getHowToPlaySeenKey(gameId))) return false;
     } catch (_) {
       return false;
     }
@@ -8806,122 +8290,53 @@
       .replace(/"/g, '&quot;');
   }
 
-  function renderOnboardingExample(example, isEs) {
-    if (!example || typeof example !== 'object') return '';
-    const pick = (enVal, esVal) => escapeHtpHtml(isEs ? esVal || enVal : enVal);
+  const htpSvg = (body, cls, fill) =>
+    `<svg class="fa-htp-svg${cls ? ` ${cls}` : ''}" viewBox="0 0 24 24" ${fill ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2"'} aria-hidden="true">${body}</svg>`;
 
-    if (example.kind === 'anyone_but') {
-      const tilesHtml = (example.tiles || [])
-        .map((tile) => {
-          const cls = tile.state === 'hit' ? 'fa-htp-tile fa-htp-tile--hit' : 'fa-htp-tile';
-          const valCls =
-            tile.state === 'hit' ? 'fa-htp-tile-val fa-htp-tile-val--hit' : 'fa-htp-tile-val';
-          return `<div class="${cls}"><span class="fa-htp-tile-label">${pick(tile.labelEn, tile.labelEs)}</span><span class="${valCls}">${pick(tile.valueEn, tile.valueEs)}</span></div>`;
-        })
-        .join('');
-      return `
-        <div class="fa-htp-board" data-htp-example="anyone_but">
-          <div class="fa-htp-excluded-row">
-            <span class="fa-htp-excluded-pill">
-              <svg class="fa-htp-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"/></svg>
-              <span class="fa-htp-strike">${pick(example.excludedEn, example.excludedEs)}</span>
-            </span>
-            <span class="fa-htp-cannot">${pick(example.cannotGuessEn, example.cannotGuessEs)}</span>
-          </div>
-          <div class="fa-htp-tiles fa-htp-tiles--3">${tilesHtml}</div>
-          <div class="fa-htp-caption fa-htp-caption--hit">
-            <svg class="fa-htp-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-            <span>${pick(example.captionEn, example.captionEs)}</span>
-          </div>
-        </div>
-      `;
+  function renderOnboardingExample(ex, isEs) {
+    if (!ex || typeof ex !== 'object') return '';
+    const p = (v) => escapeHtpHtml(biPick(v, isEs));
+    const mod = (s, b) => (s === 'h' ? ` ${b}--h` : s === 'a' ? ` ${b}--a` : '');
+    const hdr = ex.h ? `<div class="fa-htp-hd">${p(ex.h)}</div>` : '';
+    const mkTiles = (list, cols) =>
+      `<div class="fa-htp-t fa-htp-t--${cols}">${(list || []).map(([l, v, s]) => `<div class="fa-htp-c${mod(s, 'fa-htp-c')}"><span class="fa-htp-tl">${p(l)}</span><span class="fa-htp-tv${mod(s, 'fa-htp-tv')}">${p(v)}</span></div>`).join('')}</div>`;
+
+    if (ex.kind === 'anyone_but') {
+      return `<div class="fa-htp-b" data-htp-example="anyone_but"><div class="fa-htp-ex"><span class="fa-htp-ep">${htpSvg('<circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/>')}<span class="fa-htp-s">${p(ex.ex)}</span></span><span class="fa-htp-no">${p(ex.no)}</span></div>${mkTiles(ex.t, 3)}<div class="fa-htp-cap fa-htp-cap--h">${htpSvg('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>')}<span>${p(ex.c)}</span></div></div>`;
     }
-
-    if (example.kind === 'tiles') {
-      const cols = example.columns === 4 ? 'fa-htp-tiles--4' : 'fa-htp-tiles--3';
-      const tilesHtml = (example.tiles || [])
-        .map((tile) => {
-          const stateMod =
-            tile.state === 'hit'
-              ? ' fa-htp-tile--hit'
-              : tile.state === 'active'
-                ? ' fa-htp-tile--active'
-                : '';
-          const valMod =
-            tile.state === 'hit'
-              ? ' fa-htp-tile-val--hit'
-              : tile.state === 'active'
-                ? ' fa-htp-tile-val--active'
-                : '';
-          return `<div class="fa-htp-tile${stateMod}"><span class="fa-htp-tile-label">${pick(tile.labelEn, tile.labelEs)}</span><span class="fa-htp-tile-val${valMod}">${pick(tile.valueEn, tile.valueEs)}</span></div>`;
-        })
-        .join('');
-      return `
-        <div class="fa-htp-board" data-htp-example="tiles">
-          ${example.headerEn ? `<div class="fa-htp-board-header">${pick(example.headerEn, example.headerEs)}</div>` : ''}
-          <div class="fa-htp-tiles ${cols}">${tilesHtml}</div>
-          <div class="fa-htp-caption">${pick(example.captionEn, example.captionEs)}</div>
-        </div>
-      `;
+    if (ex.kind === 'tiles') {
+      return `<div class="fa-htp-b" data-htp-example="tiles">${hdr}${mkTiles(ex.t, ex.cols === 4 ? 4 : 3)}<div class="fa-htp-cap">${p(ex.c)}</div></div>`;
     }
-
-    if (example.kind === 'rows') {
-      const rowsHtml = (example.rows || [])
-        .map((row) => {
-          const mod = row.state === 'hit' ? ' fa-htp-row--hit' : '';
-          return `<div class="fa-htp-row${mod}"><span class="fa-htp-row-rank">${escapeHtpHtml(row.rank)}</span><span class="fa-htp-row-name">${pick(row.nameEn, row.nameEs)}</span><span class="fa-htp-row-meta">${pick(row.metaEn, row.metaEs)}</span></div>`;
-        })
+    if (ex.kind === 'rows') {
+      const rows = (ex.r || [])
+        .map(
+          ([rk, nm, mt, s]) =>
+            `<div class="fa-htp-r${mod(s, 'fa-htp-r')}"><span class="fa-htp-rk">${escapeHtpHtml(rk)}</span><span class="fa-htp-rn">${p(nm)}</span><span class="fa-htp-rm">${p(mt)}</span></div>`
+        )
         .join('');
-      return `
-        <div class="fa-htp-board" data-htp-example="rows">
-          ${example.headerEn ? `<div class="fa-htp-board-header">${pick(example.headerEn, example.headerEs)}</div>` : ''}
-          <div class="fa-htp-rows">${rowsHtml}</div>
-          <div class="fa-htp-caption">${pick(example.captionEn, example.captionEs)}</div>
-        </div>
-      `;
+      return `<div class="fa-htp-b" data-htp-example="rows">${hdr}<div class="fa-htp-rs">${rows}</div><div class="fa-htp-cap">${p(ex.c)}</div></div>`;
     }
-
-    if (example.kind === 'chain') {
-      const arrow = escapeHtpHtml(example.arrow || '→');
-      const nodesHtml = (example.nodes || [])
-        .map((node, idx) => {
-          const mod =
-            node.state === 'hit'
-              ? ' fa-htp-node--hit'
-              : node.state === 'active'
-                ? ' fa-htp-node--active'
-                : '';
-          const sep =
-            idx > 0 ? `<span class="fa-htp-arrow" aria-hidden="true">${arrow}</span>` : '';
-          return `${sep}<span class="fa-htp-node${mod}">${pick(node.textEn, node.textEs)}</span>`;
-        })
+    if (ex.kind === 'chain') {
+      const ar = escapeHtpHtml(ex.ar || '→');
+      const nodes = (ex.n || [])
+        .map(
+          ([txt, s], i) =>
+            `${i > 0 ? `<span class="fa-htp-ar" aria-hidden="true">${ar}</span>` : ''}<span class="fa-htp-n${mod(s, 'fa-htp-n')}">${p(txt)}</span>`
+        )
         .join('');
-      const resultHtml = example.resultEn
-        ? `<div class="fa-htp-chain-result">${pick(example.resultEn, example.resultEs)}</div>`
-        : '';
-      return `
-        <div class="fa-htp-board" data-htp-example="chain">
-          ${example.headerEn ? `<div class="fa-htp-board-header">${pick(example.headerEn, example.headerEs)}</div>` : ''}
-          <div class="fa-htp-chain">${nodesHtml}</div>
-          ${resultHtml}
-          <div class="fa-htp-caption">${pick(example.captionEn, example.captionEs)}</div>
-        </div>
-      `;
+      return `<div class="fa-htp-b" data-htp-example="chain">${hdr}<div class="fa-htp-ch">${nodes}</div>${ex.res ? `<div class="fa-htp-res">${p(ex.res)}</div>` : ''}<div class="fa-htp-cap">${p(ex.c)}</div></div>`;
     }
-
     return '';
   }
 
   function hydrateHowToPlayModal(htpModal, gameId) {
     const cfg = ONBOARDING_REGISTRY[gameId];
     if (!htpModal || !cfg || typeof document === 'undefined') return false;
-
     const card =
       typeof htpModal.querySelector === 'function'
         ? htpModal.querySelector(':scope > div') || htpModal.firstElementChild
         : null;
     if (!card || typeof card.querySelector !== 'function') return false;
-
     const ctaBtn = card.querySelector('#close-how-to-play-btn2');
     const titleEl = card.querySelector('#how-to-play-title');
     if (!ctaBtn || !titleEl) return false;
@@ -8935,11 +8350,9 @@
         ? FootyI18n.getLang() === 'es'
         : pathname === '/es' || pathname.startsWith('/es/');
 
-    if (htpModal.classList) htpModal.classList.add('fa-htp-overlay');
-    if (card.classList) card.classList.add('fa-htp-card');
-    if (typeof htpModal.setAttribute === 'function') {
-      htpModal.setAttribute('data-htp-game', gameId);
-    }
+    if (htpModal.classList) htpModal.classList.add('fa-htp-ov');
+    if (card.classList) card.classList.add('fa-htp-cd');
+    if (typeof htpModal.setAttribute === 'function') htpModal.setAttribute('data-htp-game', gameId);
 
     const livesText = cfg.livesLabel
       ? isEs
@@ -8948,53 +8361,25 @@
       : isEs
         ? `${cfg.initialLives} VIDAS`
         : `${cfg.initialLives} LIVES`;
-    const varText = isEs ? 'APELACIÓN VAR ACTIVA' : 'VAR APPEALS ON';
+    const varBadge = cfg.hasVar
+      ? `<span class="fa-htp-bg">${htpSvg('<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/>', 'fa-htp-em')}<span>${isEs ? 'APELACIÓN VAR ACTIVA' : 'VAR APPEALS ON'}</span></span>`
+      : '';
+    const badgesHtml = `<div class="fa-htp-bgs" data-htp-badges="true"><span class="fa-htp-bg">${htpSvg('<path d="M12 21s-7-4.5-9-9a5 5 0 019-3 5 5 0 019 3c-2 4.5-9 9-9 9z"/>', 'fa-htp-ac', true)}<span>${escapeHtpHtml(livesText)}</span></span>${varBadge}</div>`;
 
-    const badgesHtml = `
-      <div class="fa-htp-badges" data-htp-badges="true">
-        <span class="fa-htp-badge">
-          <svg class="fa-htp-svg fa-htp-svg--accent" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
-          <span>${escapeHtpHtml(livesText)}</span>
-        </span>
-        ${
-          cfg.hasVar
-            ? `<span class="fa-htp-badge">
-                <svg class="fa-htp-svg fa-htp-svg--emerald" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
-                <span>${escapeHtpHtml(varText)}</span>
-              </span>`
-            : ''
-        }
-      </div>
-    `;
-
-    const exampleHtml = renderOnboardingExample(cfg.example, isEs);
-    const rulesList = isEs ? cfg.rules.es : cfg.rules.en;
-    const rulesHtml = (rulesList || [])
-      .map((rule) => {
-        const dotCls =
-          rule.dot === 'emerald'
-            ? 'fa-htp-dot fa-htp-dot--emerald'
-            : rule.dot === 'muted'
-              ? 'fa-htp-dot fa-htp-dot--muted'
-              : 'fa-htp-dot fa-htp-dot--accent';
-        const prefix = rule.prefix ? escapeHtpHtml(rule.prefix) : '';
-        const strong = rule.strong ? `<strong>${escapeHtpHtml(rule.strong)}</strong>` : '';
-        const rest = rule.rest ? escapeHtpHtml(rule.rest) : '';
-        const strong2 = rule.strong2 ? `<strong>${escapeHtpHtml(rule.strong2)}</strong>` : '';
-        return `<li class="fa-htp-rule-item"><span class="${dotCls}" aria-hidden="true">•</span><span>${prefix}${strong}${rest}${strong2}</span></li>`;
-      })
+    const dotCols = ['ac', 'em', 'mu'];
+    const rulesHtml = ((isEs ? cfg.rules.es : cfg.rules.en) || [])
+      .map(
+        (r, i) =>
+          `<li class="fa-htp-li"><span class="fa-htp-d fa-htp-${dotCols[i] || 'mu'}" aria-hidden="true">•</span><span>${escapeHtpHtml(r).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')}</span></li>`
+      )
       .join('');
-
-    const contentHtml = `${badgesHtml}${exampleHtml}<ul class="fa-htp-rules">${rulesHtml}</ul>`;
 
     let bodyHost = card.querySelector('[data-htp-body="true"]');
     if (!bodyHost) {
       const children = Array.from(card.children || []);
       const titleRoot =
         titleEl.parentNode && titleEl.parentNode !== card ? titleEl.parentNode : titleEl;
-      const titleIdx = children.indexOf(titleRoot);
-      const ctaIdx = children.indexOf(ctaBtn);
-      for (let i = titleIdx + 1; i < ctaIdx; i++) {
+      for (let i = children.indexOf(titleRoot) + 1; i < children.indexOf(ctaBtn); i++) {
         const el = children[i];
         if (el && el.id !== 'close-how-to-play-btn') {
           el.classList.add('hidden');
@@ -9002,11 +8387,11 @@
         }
       }
       bodyHost = document.createElement('div');
-      bodyHost.className = 'fa-htp-body';
+      bodyHost.className = 'fa-htp-bd';
       bodyHost.setAttribute('data-htp-body', 'true');
       card.insertBefore(bodyHost, ctaBtn);
     }
-    bodyHost.innerHTML = contentHtml;
+    bodyHost.innerHTML = `${badgesHtml}${renderOnboardingExample(cfg.example, isEs)}<ul class="fa-htp-ul">${rulesHtml}</ul>`;
     return true;
   }
 
