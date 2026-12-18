@@ -12,7 +12,7 @@ Radu Drăgușin,Juventus,Genoa,9700000.0,2023-07-01,1,Genoa
 Victor Osimhen,Napoli,Galatasaray,75000000.0,2025-07-31,2,Galatasaray
 Wilfried Singo,AS Monaco,Galatasaray,30770000.0,2025-08-28,2,Galatasaray
 Uğurcan Çakır,Trabzonspor,Galatasaray,27500000.0,2025-09-01,2,Galatasaray
-Gabriel Sara,Norwich,Galatasaray,18000000.0,2024-08-04,2,Galatasaray
+Gabriel Sara,Norwich City,Galatasaray,18000000.0,2024-08-04,2,Galatasaray
 Nicolò Zaniolo,Roma,Galatasaray,15000000.0,2023-02-08,2,Galatasaray
 Bruma,Sporting CP,Galatasaray,13000000.0,2013-09-03,2,Galatasaray
 Mbaye Diagne,Kasimpasa,Galatasaray,13000000.0,2019-01-31,2,Galatasaray
@@ -263,7 +263,7 @@ Rhian Brewster,Liverpool,Sheff Utd,26000000.0,2020-10-02,27,Sheff Utd
 Sander Berge,KRC Genk,Sheff Utd,25000000.0,2020-01-30,27,Sheff Utd
 Cameron Archer,Aston Villa,Sheff Utd,21550000.0,2023-08-27,27,Sheff Utd
 Aaron Ramsdale,Bournemouth,Sheff Utd,20500000.0,2020-08-19,27,Sheff Utd
-Oli McBurnie,Swansea,Sheff Utd,19100000.0,2019-08-02,27,Sheff Utd
+Oli McBurnie,Swansea City,Sheff Utd,19100000.0,2019-08-02,27,Sheff Utd
 Gustavo Hamer,Coventry,Sheff Utd,17300000.0,2023-08-12,27,Sheff Utd
 Vini Souza,Lommel,Sheff Utd,12500000.0,2023-08-09,27,Sheff Utd
 Tom Cannon,Leicester City,Sheff Utd,11850000.0,2025-01-23,27,Sheff Utd
@@ -289,7 +289,7 @@ Nico González,Argentinos Jrs.,VfB Stuttgart,11260000.0,2018-07-10,29,VfB Stuttg
 Ozan Kabak,Galatasaray,VfB Stuttgart,11000000.0,2019-01-17,29,VfB Stuttgart
 Finn Jeltsch,1.FC Nuremberg,VfB Stuttgart,9500000.0,2025-02-03,29,VfB Stuttgart
 Ameen Al-Dakhil,Burnley,VfB Stuttgart,9000000.0,2024-08-27,29,VfB Stuttgart
-Gylfi Sigurdsson,Swansea,Everton,49400000.0,2017-08-16,30,Everton
+Gylfi Sigurdsson,Swansea City,Everton,49400000.0,2017-08-16,30,Everton
 Tyler Dibling,Southampton,Everton,40500000.0,2025-08-25,30,Everton
 Amadou Onana,Lille,Everton,39870000.0,2022-08-09,30,Everton
 Richarlison,Watford,Everton,39200000.0,2018-07-24,30,Everton
@@ -535,7 +535,7 @@ Ayoze Pérez,Newcastle United,Leicester City,33400000.0,2019-07-04,54,Leicester 
 Islam Slimani,Sporting CP,Leicester City,31000000.0,2016-08-31,54,Leicester City
 Patson Daka,Salzburg,Leicester City,30000000.0,2021-07-01,54,Leicester City
 Kelechi Iheanacho,Manchester City,Leicester City,27700000.0,2017-08-03,54,Leicester City
-James Maddison,Norwich,Leicester City,25000000.0,2018-07-01,54,Leicester City
+James Maddison,Norwich City,Leicester City,25000000.0,2018-07-01,54,Leicester City
 Oliver Skipp,Tottenham,Leicester City,23500000.0,2024-08-19,54,Leicester City
 Bilal El Khannouss,KRC Genk,Leicester City,22500000.0,2024-08-29,54,Leicester City
 Ricardo Pereira,Porto,Leicester City,22000000.0,2018-07-01,54,Leicester City
@@ -882,7 +882,7 @@ Loïc Badé,Lens,Stade Rennais,17000000.0,2021-07-05,88,Stade Rennais
 Amadou Onana,Everton,Aston Villa,59350000.0,2024-07-22,89,Aston Villa
 Moussa Diaby,Bayer Leverkusen,Aston Villa,55000000.0,2023-07-22,89,Aston Villa
 Ian Maatsen,Chelsea,Aston Villa,44500000.0,2024-07-01,89,Aston Villa
-Emiliano Buendía,Norwich,Aston Villa,38400000.0,2021-07-01,89,Aston Villa
+Emiliano Buendía,Norwich City,Aston Villa,38400000.0,2021-07-01,89,Aston Villa
 Ollie Watkins,Brentford,Aston Villa,34000000.0,2020-09-09,89,Aston Villa
 Pau Torres,Villarreal,Aston Villa,33000000.0,2023-07-12,89,Aston Villa
 Leon Bailey,Bayer Leverkusen,Aston Villa,32000000.0,2021-08-04,89,Aston Villa
@@ -1002,7 +1002,7 @@ Tanguy Nianzou,Bayern Munich,Sevilla,16000000.0,2022-08-17,100,Sevilla
 Jota,Benfica,Celtic,16200000.0,2022-07-01,101,Celtic
 Arne Engels,Augsburg,Celtic,13000000.0,2024-08-30,101,Celtic
 Odsonne Édouard,Paris Saint-Germain,Celtic,10300000.0,2018-07-01,101,Celtic
-Adam Idah,Norwich,Celtic,9900000.0,2024-08-14,101,Celtic
+Adam Idah,Norwich City,Celtic,9900000.0,2024-08-14,101,Celtic
 Chris Sutton,Chelsea,Celtic,9500000.0,2000-07-11,101,Celtic
 John Hartson,Coventry,Celtic,9000000.0,2001-08-02,101,Celtic
 Eyal Berkovic,West Ham United,Celtic,8800000.0,1999-07-01,101,Celtic
@@ -1185,20 +1185,20 @@ Jordan Rhodes,Huddersfield,Blackburn,10100000.0,2012-08-31,119,Blackburn
 Barry Ferguson,Rangers,Blackburn,9750000.0,2003-08-29,119,Blackburn
 Ben Brereton Díaz,Forest,Blackburn,8300000.0,2019-01-04,119,Blackburn
 Christian Dailly,Derby,Blackburn,7950000.0,1998-08-21,119,Blackburn
-Chris Sutton,Norwich,Blackburn,7500000.0,1994-07-13,119,Blackburn
+Chris Sutton,Norwich City,Blackburn,7500000.0,1994-07-13,119,Blackburn
 Craig Bellamy,Newcastle United,Blackburn,7500000.0,2005-07-08,119,Blackburn
 Nikola Kalinic,Hajduk Split,Blackburn,7000000.0,2009-08-03,119,Blackburn
 Scott Dann,Birmingham,Blackburn,6800000.0,2011-08-31,119,Blackburn
-Ante Crnac,Rakow,Norwich,11000000.0,2024-08-22,120,Norwich
-Timm Klose,Wolfsburg,Norwich,11000000.0,2016-01-18,120,Norwich
-Christos Tzolis,PAOK,Norwich,11000000.0,2021-08-12,120,Norwich
-Steven Naismith,Everton,Norwich,11000000.0,2016-01-19,120,Norwich
-Milot Rashica,Werder Bremen,Norwich,11000000.0,2021-07-01,120,Norwich
-Gabriel Sara,São Paulo,Norwich,10500000.0,2022-07-15,120,Norwich
-Ricky van Wolfswinkel,Sporting CP,Norwich,10000000.0,2013-07-01,120,Norwich
-Robbie Brady,Hull City,Norwich,9900000.0,2015-07-29,120,Norwich
-Josh Sargent,Werder Bremen,Norwich,9500000.0,2021-08-09,120,Norwich
-Alex Pritchard,Tottenham,Norwich,9400000.0,2016-08-04,120,Norwich
+Ante Crnac,Rakow,Norwich City,11000000.0,2024-08-22,120,Norwich City
+Timm Klose,Wolfsburg,Norwich City,11000000.0,2016-01-18,120,Norwich City
+Christos Tzolis,PAOK,Norwich City,11000000.0,2021-08-12,120,Norwich City
+Steven Naismith,Everton,Norwich City,11000000.0,2016-01-19,120,Norwich City
+Milot Rashica,Werder Bremen,Norwich City,11000000.0,2021-07-01,120,Norwich City
+Gabriel Sara,São Paulo,Norwich City,10500000.0,2022-07-15,120,Norwich City
+Ricky van Wolfswinkel,Sporting CP,Norwich City,10000000.0,2013-07-01,120,Norwich City
+Robbie Brady,Hull City,Norwich City,9900000.0,2015-07-29,120,Norwich City
+Josh Sargent,Werder Bremen,Norwich City,9500000.0,2021-08-09,120,Norwich City
+Alex Pritchard,Tottenham,Norwich City,9400000.0,2016-08-04,120,Norwich City
 Shoya Nakajima,Portimonense,Al-Duhail SC,35000000.0,2019-02-03,121,Al-Duhail SC
 Tuta,E. Frankfurt,Al-Duhail SC,15000000.0,2025-08-04,121,Al-Duhail SC
 Toby Alderweireld,Tottenham,Al-Duhail SC,13000000.0,2021-07-27,121,Al-Duhail SC
@@ -1249,16 +1249,16 @@ Leandro,Gamba Osaka,Al-Sadd,7500000.0,2009-08-27,125,Al-Sadd
 Mamadou Niang,Fenerbahçe,Al-Sadd,7500000.0,2011-07-06,125,Al-Sadd
 Roberto Firmino,Al-Ahli,Al-Sadd,7000000.0,2025-07-23,125,Al-Sadd
 Emerson,Stade Rennais,Al-Sadd,7000000.0,2008-01-01,125,Al-Sadd
-André Ayew,West Ham United,Swansea,22800000.0,2018-01-31,126,Swansea
-Borja Bastón,Atletico Madrid,Swansea,18000000.0,2016-08-11,126,Swansea
-Sam Clucas,Hull City,Swansea,16300000.0,2017-08-23,126,Swansea
-Roque Mesa,UD Las Palmas,Swansea,12500000.0,2017-07-06,126,Swansea
-Gylfi Sigurdsson,Tottenham,Swansea,10100000.0,2014-07-23,126,Swansea
-Federico Fernández,Napoli,Swansea,10000000.0,2014-08-20,126,Swansea
-Alberto Paloschi,Chievo Verona,Swansea,8800000.0,2016-01-29,126,Swansea
-Sung-yueng Ki,Celtic,Swansea,7000000.0,2012-08-24,126,Swansea
-Pablo Hernández,Valencia,Swansea,7000000.0,2012-08-31,126,Swansea
-Adam Idah,Celtic,Swansea,6900000.0,2025-09-01,126,Swansea
+André Ayew,West Ham United,Swansea City,22800000.0,2018-01-31,126,Swansea City
+Borja Bastón,Atletico Madrid,Swansea City,18000000.0,2016-08-11,126,Swansea City
+Sam Clucas,Hull City,Swansea City,16300000.0,2017-08-23,126,Swansea City
+Roque Mesa,UD Las Palmas,Swansea City,12500000.0,2017-07-06,126,Swansea City
+Gylfi Sigurdsson,Tottenham,Swansea City,10100000.0,2014-07-23,126,Swansea City
+Federico Fernández,Napoli,Swansea City,10000000.0,2014-08-20,126,Swansea City
+Alberto Paloschi,Chievo Verona,Swansea City,8800000.0,2016-01-29,126,Swansea City
+Sung-yueng Ki,Celtic,Swansea City,7000000.0,2012-08-24,126,Swansea City
+Pablo Hernández,Valencia,Swansea City,7000000.0,2012-08-31,126,Swansea City
+Adam Idah,Celtic,Swansea City,6900000.0,2025-09-01,126,Swansea City
 Kevin Castaño,Krasnodar,River Plate,12600000.0,2025-03-12,127,River Plate
 Nicolás de la Cruz,Liverpool,River Plate,12500000.0,2017-08-15,127,River Plate
 Lucas Pratto,São Paulo,River Plate,11500000.0,2018-01-08,127,River Plate
@@ -1372,7 +1372,7 @@ Radu Drăgușin,Juventus,Genoa,9700000.0,2023-07-01,137,Genoa
 Victor Osimhen,Napoli,Galatasaray,75000000.0,2025-07-31,138,Galatasaray
 Wilfried Singo,AS Monaco,Galatasaray,30770000.0,2025-08-28,138,Galatasaray
 Uğurcan Çakır,Trabzonspor,Galatasaray,27500000.0,2025-09-01,138,Galatasaray
-Gabriel Sara,Norwich,Galatasaray,18000000.0,2024-08-04,138,Galatasaray
+Gabriel Sara,Norwich City,Galatasaray,18000000.0,2024-08-04,138,Galatasaray
 Nicolò Zaniolo,Roma,Galatasaray,15000000.0,2023-02-08,138,Galatasaray
 Bruma,Sporting CP,Galatasaray,13000000.0,2013-09-03,138,Galatasaray
 Mbaye Diagne,Kasimpasa,Galatasaray,13000000.0,2019-01-31,138,Galatasaray
@@ -1623,7 +1623,7 @@ Rhian Brewster,Liverpool,Sheff Utd,26000000.0,2020-10-02,163,Sheff Utd
 Sander Berge,KRC Genk,Sheff Utd,25000000.0,2020-01-30,163,Sheff Utd
 Cameron Archer,Aston Villa,Sheff Utd,21550000.0,2023-08-27,163,Sheff Utd
 Aaron Ramsdale,Bournemouth,Sheff Utd,20500000.0,2020-08-19,163,Sheff Utd
-Oli McBurnie,Swansea,Sheff Utd,19100000.0,2019-08-02,163,Sheff Utd
+Oli McBurnie,Swansea City,Sheff Utd,19100000.0,2019-08-02,163,Sheff Utd
 Gustavo Hamer,Coventry,Sheff Utd,17300000.0,2023-08-12,163,Sheff Utd
 Vini Souza,Lommel,Sheff Utd,12500000.0,2023-08-09,163,Sheff Utd
 Tom Cannon,Leicester City,Sheff Utd,11850000.0,2025-01-23,163,Sheff Utd
@@ -1649,7 +1649,7 @@ Nico González,Argentinos Jrs.,VfB Stuttgart,11260000.0,2018-07-10,165,VfB Stutt
 Ozan Kabak,Galatasaray,VfB Stuttgart,11000000.0,2019-01-17,165,VfB Stuttgart
 Finn Jeltsch,1.FC Nuremberg,VfB Stuttgart,9500000.0,2025-02-03,165,VfB Stuttgart
 Ameen Al-Dakhil,Burnley,VfB Stuttgart,9000000.0,2024-08-27,165,VfB Stuttgart
-Gylfi Sigurdsson,Swansea,Everton,49400000.0,2017-08-16,166,Everton
+Gylfi Sigurdsson,Swansea City,Everton,49400000.0,2017-08-16,166,Everton
 Tyler Dibling,Southampton,Everton,40500000.0,2025-08-25,166,Everton
 Amadou Onana,Lille,Everton,39870000.0,2022-08-09,166,Everton
 Richarlison,Watford,Everton,39200000.0,2018-07-24,166,Everton
@@ -1885,7 +1885,7 @@ Ayoze Pérez,Newcastle United,Leicester City,33400000.0,2019-07-04,189,Leicester
 Islam Slimani,Sporting CP,Leicester City,31000000.0,2016-08-31,189,Leicester City
 Patson Daka,Salzburg,Leicester City,30000000.0,2021-07-01,189,Leicester City
 Kelechi Iheanacho,Manchester City,Leicester City,27700000.0,2017-08-03,189,Leicester City
-James Maddison,Norwich,Leicester City,25000000.0,2018-07-01,189,Leicester City
+James Maddison,Norwich City,Leicester City,25000000.0,2018-07-01,189,Leicester City
 Oliver Skipp,Tottenham,Leicester City,23500000.0,2024-08-19,189,Leicester City
 Bilal El Khannouss,KRC Genk,Leicester City,22500000.0,2024-08-29,189,Leicester City
 Ricardo Pereira,Porto,Leicester City,22000000.0,2018-07-01,189,Leicester City
@@ -2232,7 +2232,7 @@ Loïc Badé,Lens,Stade Rennais,17000000.0,2021-07-05,223,Stade Rennais
 Amadou Onana,Everton,Aston Villa,59350000.0,2024-07-22,224,Aston Villa
 Moussa Diaby,Bayer Leverkusen,Aston Villa,55000000.0,2023-07-22,224,Aston Villa
 Ian Maatsen,Chelsea,Aston Villa,44500000.0,2024-07-01,224,Aston Villa
-Emiliano Buendía,Norwich,Aston Villa,38400000.0,2021-07-01,224,Aston Villa
+Emiliano Buendía,Norwich City,Aston Villa,38400000.0,2021-07-01,224,Aston Villa
 Ollie Watkins,Brentford,Aston Villa,34000000.0,2020-09-09,224,Aston Villa
 Pau Torres,Villarreal,Aston Villa,33000000.0,2023-07-12,224,Aston Villa
 Leon Bailey,Bayer Leverkusen,Aston Villa,32000000.0,2021-08-04,224,Aston Villa
@@ -2352,7 +2352,7 @@ Tanguy Nianzou,Bayern Munich,Sevilla,16000000.0,2022-08-17,235,Sevilla
 Jota,Benfica,Celtic,16200000.0,2022-07-01,236,Celtic
 Arne Engels,Augsburg,Celtic,13000000.0,2024-08-30,236,Celtic
 Odsonne Édouard,Paris Saint-Germain,Celtic,10300000.0,2018-07-01,236,Celtic
-Adam Idah,Norwich,Celtic,9900000.0,2024-08-14,236,Celtic
+Adam Idah,Norwich City,Celtic,9900000.0,2024-08-14,236,Celtic
 Chris Sutton,Chelsea,Celtic,9500000.0,2000-07-11,236,Celtic
 John Hartson,Coventry,Celtic,9000000.0,2001-08-02,236,Celtic
 Eyal Berkovic,West Ham United,Celtic,8800000.0,1999-07-01,236,Celtic
@@ -2535,20 +2535,20 @@ Jordan Rhodes,Huddersfield,Blackburn,10100000.0,2012-08-31,254,Blackburn
 Barry Ferguson,Rangers,Blackburn,9750000.0,2003-08-29,254,Blackburn
 Ben Brereton Díaz,Nottingham Forest,Blackburn,8300000.0,2019-01-04,254,Blackburn
 Christian Dailly,Derby,Blackburn,7950000.0,1998-08-21,254,Blackburn
-Chris Sutton,Norwich,Blackburn,7500000.0,1994-07-13,254,Blackburn
+Chris Sutton,Norwich City,Blackburn,7500000.0,1994-07-13,254,Blackburn
 Craig Bellamy,Newcastle United,Blackburn,7500000.0,2005-07-08,254,Blackburn
 Nikola Kalinic,Hajduk Split,Blackburn,7000000.0,2009-08-03,254,Blackburn
 Scott Dann,Birmingham,Blackburn,6800000.0,2011-08-31,254,Blackburn
-Ante Crnac,Rakow,Norwich,11000000.0,2024-08-22,255,Norwich
-Timm Klose,Wolfsburg,Norwich,11000000.0,2016-01-18,255,Norwich
-Christos Tzolis,PAOK,Norwich,11000000.0,2021-08-12,255,Norwich
-Steven Naismith,Everton,Norwich,11000000.0,2016-01-19,255,Norwich
-Milot Rashica,Werder Bremen,Norwich,11000000.0,2021-07-01,255,Norwich
-Gabriel Sara,São Paulo,Norwich,10500000.0,2022-07-15,255,Norwich
-Ricky van Wolfswinkel,Sporting CP,Norwich,10000000.0,2013-07-01,255,Norwich
-Robbie Brady,Hull City,Norwich,9900000.0,2015-07-29,255,Norwich
-Josh Sargent,Werder Bremen,Norwich,9500000.0,2021-08-09,255,Norwich
-Alex Pritchard,Tottenham,Norwich,9400000.0,2016-08-04,255,Norwich
+Ante Crnac,Rakow,Norwich City,11000000.0,2024-08-22,255,Norwich City
+Timm Klose,Wolfsburg,Norwich City,11000000.0,2016-01-18,255,Norwich City
+Christos Tzolis,PAOK,Norwich City,11000000.0,2021-08-12,255,Norwich City
+Steven Naismith,Everton,Norwich City,11000000.0,2016-01-19,255,Norwich City
+Milot Rashica,Werder Bremen,Norwich City,11000000.0,2021-07-01,255,Norwich City
+Gabriel Sara,São Paulo,Norwich City,10500000.0,2022-07-15,255,Norwich City
+Ricky van Wolfswinkel,Sporting CP,Norwich City,10000000.0,2013-07-01,255,Norwich City
+Robbie Brady,Hull City,Norwich City,9900000.0,2015-07-29,255,Norwich City
+Josh Sargent,Werder Bremen,Norwich City,9500000.0,2021-08-09,255,Norwich City
+Alex Pritchard,Tottenham,Norwich City,9400000.0,2016-08-04,255,Norwich City
 Shoya Nakajima,Portimonense,Al-Duhail SC,35000000.0,2019-02-03,256,Al-Duhail SC
 Tuta,Eintracht Frankfurt,Al-Duhail SC,15000000.0,2025-08-04,256,Al-Duhail SC
 Toby Alderweireld,Tottenham,Al-Duhail SC,13000000.0,2021-07-27,256,Al-Duhail SC
@@ -2599,16 +2599,16 @@ Leandro,Gamba Osaka,Al-Sadd,7500000.0,2009-08-27,260,Al-Sadd
 Mamadou Niang,Fenerbahçe,Al-Sadd,7500000.0,2011-07-06,260,Al-Sadd
 Roberto Firmino,Al-Ahli,Al-Sadd,7000000.0,2025-07-23,260,Al-Sadd
 Emerson,Stade Rennais,Al-Sadd,7000000.0,2008-01-01,260,Al-Sadd
-André Ayew,West Ham United,Swansea,22800000.0,2018-01-31,261,Swansea
-Borja Bastón,Atletico Madrid,Swansea,18000000.0,2016-08-11,261,Swansea
-Sam Clucas,Hull City,Swansea,16300000.0,2017-08-23,261,Swansea
-Roque Mesa,UD Las Palmas,Swansea,12500000.0,2017-07-06,261,Swansea
-Gylfi Sigurdsson,Tottenham,Swansea,10100000.0,2014-07-23,261,Swansea
-Federico Fernández,Napoli,Swansea,10000000.0,2014-08-20,261,Swansea
-Alberto Paloschi,Chievo Verona,Swansea,8800000.0,2016-01-29,261,Swansea
-Sung-yueng Ki,Celtic,Swansea,7000000.0,2012-08-24,261,Swansea
-Pablo Hernández,Valencia,Swansea,7000000.0,2012-08-31,261,Swansea
-Adam Idah,Celtic,Swansea,6900000.0,2025-09-01,261,Swansea
+André Ayew,West Ham United,Swansea City,22800000.0,2018-01-31,261,Swansea City
+Borja Bastón,Atletico Madrid,Swansea City,18000000.0,2016-08-11,261,Swansea City
+Sam Clucas,Hull City,Swansea City,16300000.0,2017-08-23,261,Swansea City
+Roque Mesa,UD Las Palmas,Swansea City,12500000.0,2017-07-06,261,Swansea City
+Gylfi Sigurdsson,Tottenham,Swansea City,10100000.0,2014-07-23,261,Swansea City
+Federico Fernández,Napoli,Swansea City,10000000.0,2014-08-20,261,Swansea City
+Alberto Paloschi,Chievo Verona,Swansea City,8800000.0,2016-01-29,261,Swansea City
+Sung-yueng Ki,Celtic,Swansea City,7000000.0,2012-08-24,261,Swansea City
+Pablo Hernández,Valencia,Swansea City,7000000.0,2012-08-31,261,Swansea City
+Adam Idah,Celtic,Swansea City,6900000.0,2025-09-01,261,Swansea City
 Kevin Castaño,Krasnodar,River Plate,12600000.0,2025-03-12,262,River Plate
 Nicolás de la Cruz,Liverpool,River Plate,12500000.0,2017-08-15,262,River Plate
 Lucas Pratto,São Paulo,River Plate,11500000.0,2018-01-08,262,River Plate
@@ -2722,7 +2722,7 @@ Radu Drăgușin,Juventus,Genoa,9700000.0,2023-07-01,272,Genoa
 Victor Osimhen,Napoli,Galatasaray,75000000.0,2025-07-31,273,Galatasaray
 Wilfried Singo,AS Monaco,Galatasaray,30770000.0,2025-08-28,273,Galatasaray
 Uğurcan Çakır,Trabzonspor,Galatasaray,27500000.0,2025-09-01,273,Galatasaray
-Gabriel Sara,Norwich,Galatasaray,18000000.0,2024-08-04,273,Galatasaray
+Gabriel Sara,Norwich City,Galatasaray,18000000.0,2024-08-04,273,Galatasaray
 Nicolò Zaniolo,Roma,Galatasaray,15000000.0,2023-02-08,273,Galatasaray
 Bruma,Sporting CP,Galatasaray,13000000.0,2013-09-03,273,Galatasaray
 Mbaye Diagne,Kasimpasa,Galatasaray,13000000.0,2019-01-31,273,Galatasaray
@@ -2973,7 +2973,7 @@ Rhian Brewster,Liverpool,Sheff Utd,26000000.0,2020-10-02,298,Sheff Utd
 Sander Berge,Genk,Sheff Utd,25000000.0,2020-01-30,298,Sheff Utd
 Cameron Archer,Aston Villa,Sheff Utd,21550000.0,2023-08-27,298,Sheff Utd
 Aaron Ramsdale,Bournemouth,Sheff Utd,20500000.0,2020-08-19,298,Sheff Utd
-Oli McBurnie,Swansea,Sheff Utd,19100000.0,2019-08-02,298,Sheff Utd
+Oli McBurnie,Swansea City,Sheff Utd,19100000.0,2019-08-02,298,Sheff Utd
 Gustavo Hamer,Coventry,Sheff Utd,17300000.0,2023-08-12,298,Sheff Utd
 Vini Souza,Lommel,Sheff Utd,12500000.0,2023-08-09,298,Sheff Utd
 Tom Cannon,Leicester City,Sheff Utd,11850000.0,2025-01-23,298,Sheff Utd
@@ -2999,7 +2999,7 @@ Nico González,Argentinos Jrs.,VfB Stuttgart,11260000.0,2018-07-10,300,VfB Stutt
 Ozan Kabak,Galatasaray,VfB Stuttgart,11000000.0,2019-01-17,300,VfB Stuttgart
 Finn Jeltsch,1.FC Nuremberg,VfB Stuttgart,9500000.0,2025-02-03,300,VfB Stuttgart
 Ameen Al-Dakhil,Burnley,VfB Stuttgart,9000000.0,2024-08-27,300,VfB Stuttgart
-Gylfi Sigurdsson,Swansea,Everton,49400000.0,2017-08-16,301,Everton
+Gylfi Sigurdsson,Swansea City,Everton,49400000.0,2017-08-16,301,Everton
 Tyler Dibling,Southampton,Everton,40500000.0,2025-08-25,301,Everton
 Amadou Onana,Lille,Everton,39870000.0,2022-08-09,301,Everton
 Richarlison,Watford,Everton,39200000.0,2018-07-24,301,Everton
@@ -3235,7 +3235,7 @@ Ayoze Pérez,Newcastle United,Leicester City,33400000.0,2019-07-04,324,Leicester
 Islam Slimani,Sporting CP,Leicester City,31000000.0,2016-08-31,324,Leicester City
 Patson Daka,Salzburg,Leicester City,30000000.0,2021-07-01,324,Leicester City
 Kelechi Iheanacho,Manchester City,Leicester City,27700000.0,2017-08-03,324,Leicester City
-James Maddison,Norwich,Leicester City,25000000.0,2018-07-01,324,Leicester City
+James Maddison,Norwich City,Leicester City,25000000.0,2018-07-01,324,Leicester City
 Oliver Skipp,Tottenham,Leicester City,23500000.0,2024-08-19,324,Leicester City
 Bilal El Khannouss,KRC Genk,Leicester City,22500000.0,2024-08-29,324,Leicester City
 Ricardo Pereira,Porto,Leicester City,22000000.0,2018-07-01,324,Leicester City
@@ -3582,7 +3582,7 @@ Loïc Badé,Lens,Stade Rennais,17000000.0,2021-07-05,358,Stade Rennais
 Amadou Onana,Everton,Aston Villa,59350000.0,2024-07-22,359,Aston Villa
 Moussa Diaby,Bayer Leverkusen,Aston Villa,55000000.0,2023-07-22,359,Aston Villa
 Ian Maatsen,Chelsea,Aston Villa,44500000.0,2024-07-01,359,Aston Villa
-Emiliano Buendía,Norwich,Aston Villa,38400000.0,2021-07-01,359,Aston Villa
+Emiliano Buendía,Norwich City,Aston Villa,38400000.0,2021-07-01,359,Aston Villa
 Ollie Watkins,Brentford,Aston Villa,34000000.0,2020-09-09,359,Aston Villa
 Pau Torres,Villarreal,Aston Villa,33000000.0,2023-07-12,359,Aston Villa
 Leon Bailey,Bayer Leverkusen,Aston Villa,32000000.0,2021-08-04,359,Aston Villa
