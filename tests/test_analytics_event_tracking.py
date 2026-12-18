@@ -291,6 +291,8 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             "Days Ago",
             "Streak",
             "Is Returning Player",
+            "UTM Medium",
+            "UTM Campaign",
         ]
 
         gas_rel = "google-apps-script.js"

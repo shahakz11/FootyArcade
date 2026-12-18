@@ -282,6 +282,18 @@ function buildFeedbackRow(headers, payload, timestamp) {
 }
 
 /**
+ * Returns true when a referrer URL points to Playmaker's own domains.
+ */
+function isInternalReferrer_(referrer) {
+  if (!referrer) return false;
+  var raw = String(referrer).trim().toLowerCase();
+  if (!raw) return false;
+  var match = raw.match(/^(?:https?:)?\/\/([^/?#:]+)/);
+  var host = match ? match[1] : raw.split('/')[0].split('?')[0].split('#')[0];
+  return host === 'playmaker.best' || host === 'www.playmaker.best';
+}
+
+/**
  * Resolves event payload into an array matching the sheet's actual header names dynamically.
  */
 function buildEventsRow(headers, payload, timestamp) {
@@ -384,8 +396,19 @@ function buildEventsRow(headers, payload, timestamp) {
         : '';
     }
     if (h.indexOf('detail') !== -1 || h.indexOf('extra') !== -1) return payload.extraDetails || '';
+    if (h.indexOf('utm medium') !== -1 || h === 'utm_medium' || h === 'medium') {
+      return payload.utmMedium || payload.utm_medium || '';
+    }
+    if (h.indexOf('utm campaign') !== -1 || h === 'utm_campaign' || h === 'campaign') {
+      return payload.utmCampaign || payload.utm_campaign || '';
+    }
     if (h.indexOf('source') !== -1 || h.indexOf('traffic') !== -1 || h.indexOf('referrer') !== -1) {
-      return payload.urlSource || payload.source || payload.trafficSource || payload.referrer || '';
+      var explicitSource = payload.urlSource || payload.source || payload.trafficSource || '';
+      if (explicitSource) return explicitSource;
+      if (payload.referrer && !isInternalReferrer_(payload.referrer)) {
+        return payload.referrer;
+      }
+      return '';
     }
     if (h.indexOf('visitor') !== -1) return payload.visitorId || '';
     if (h.indexOf('session') !== -1) return payload.sessionId || '';
@@ -431,6 +454,8 @@ function ensureEventsHeaders(sheet) {
     'Days Ago',
     'Streak',
     'Is Returning Player',
+    'UTM Medium',
+    'UTM Campaign',
   ];
 
   if (lastCol === 0) {
@@ -623,6 +648,22 @@ function ensureEventsHeaders(sheet) {
       check: function (n) {
         return n.some(function (h) {
           return h === 'is returning player' || h === 'is_returning_player';
+        });
+      },
+    },
+    {
+      name: 'UTM Medium',
+      check: function (n) {
+        return n.some(function (h) {
+          return h.indexOf('utm medium') !== -1 || h === 'utm_medium' || h === 'medium';
+        });
+      },
+    },
+    {
+      name: 'UTM Campaign',
+      check: function (n) {
+        return n.some(function (h) {
+          return h.indexOf('utm campaign') !== -1 || h === 'utm_campaign' || h === 'campaign';
         });
       },
     },
