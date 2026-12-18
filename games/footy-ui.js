@@ -4164,249 +4164,257 @@
     }
   }
 
+  const ATTRIBUTION_STORAGE_KEYS = ['fa_url_source', 'fa_utm_medium', 'fa_utm_campaign'];
+
+  function readAttributionStorage(key) {
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        return sessionStorage.getItem(key) || '';
+      }
+    } catch (e) {}
+    return '';
+  }
+
+  function writeAttributionStorage(key, value) {
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        if (value) {
+          sessionStorage.setItem(key, value);
+        } else {
+          sessionStorage.removeItem(key);
+        }
+      }
+    } catch (e) {}
+  }
+
+  function clearAttributionStorage() {
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        ATTRIBUTION_STORAGE_KEYS.forEach((key) => sessionStorage.removeItem(key));
+      }
+    } catch (e) {}
+  }
+
+  function resolveReferrerSource() {
+    if (typeof document === 'undefined' || !document.referrer) return '';
+    const ref = document.referrer.toLowerCase();
+    const currentHost = ((window.location && window.location.hostname) || '').toLowerCase();
+
+    let isInternal = false;
+    let refHost = '';
+    try {
+      const refUrl = new URL(document.referrer);
+      refHost = refUrl.hostname.toLowerCase();
+      if (
+        refHost === currentHost ||
+        refHost === 'playmaker.best' ||
+        refHost === 'www.playmaker.best'
+      ) {
+        isInternal = true;
+      }
+    } catch (e) {
+      if (currentHost && window.location && ref.startsWith(window.location.origin)) {
+        isInternal = true;
+      }
+    }
+
+    if (isInternal) return '';
+
+    if (
+      refHost.includes('google.') ||
+      ref.includes('google.co') ||
+      ref.includes('google.com') ||
+      ref.includes('google.')
+    ) {
+      return 'google';
+    }
+    if (
+      refHost.includes('instagram.com') ||
+      ref.includes('instagram.com') ||
+      ref.includes('instagr.am')
+    ) {
+      return 'instagram';
+    }
+    if (refHost.includes('tiktok.com') || ref.includes('tiktok.com')) {
+      return 'tiktok';
+    }
+    if (
+      refHost.includes('youtube.com') ||
+      refHost.includes('youtu.be') ||
+      ref.includes('youtube.com') ||
+      ref.includes('youtu.be')
+    ) {
+      return 'youtube';
+    }
+    if (
+      refHost.includes('twitter.com') ||
+      refHost.includes('t.co') ||
+      refHost.includes('x.com') ||
+      ref.includes('twitter.com') ||
+      ref.includes('t.co') ||
+      ref.includes('x.com')
+    ) {
+      return 'twitter';
+    }
+    if (
+      refHost.includes('facebook.com') ||
+      refHost.includes('fb.com') ||
+      refHost.includes('fb.me') ||
+      ref.includes('facebook.com') ||
+      ref.includes('fb.me')
+    ) {
+      return 'facebook';
+    }
+    if (refHost.includes('threads.net') || ref.includes('threads.net')) {
+      return 'threads';
+    }
+    if (ref.includes('whatsapp') || ref.includes('wa.me')) {
+      return 'whatsapp';
+    }
+    if (
+      refHost.includes('reddit.com') ||
+      refHost.includes('redd.it') ||
+      ref.includes('reddit.com')
+    ) {
+      return 'reddit';
+    }
+    if (
+      refHost.includes('linkedin.com') ||
+      refHost.includes('lnkd.in') ||
+      ref.includes('linkedin.com')
+    ) {
+      return 'linkedin';
+    }
+    if (
+      refHost.includes('telegram.org') ||
+      refHost.includes('t.me') ||
+      ref.includes('telegram.org') ||
+      ref.includes('t.me')
+    ) {
+      return 'telegram';
+    }
+    if (
+      refHost.includes('discord.com') ||
+      refHost.includes('discord.gg') ||
+      ref.includes('discord.com')
+    ) {
+      return 'discord';
+    }
+    if (refHost.includes('bing.com') || ref.includes('bing.com')) {
+      return 'bing';
+    }
+    if (
+      refHost.includes('yahoo.com') ||
+      refHost.includes('yahoo.co') ||
+      ref.includes('yahoo.com')
+    ) {
+      return 'yahoo';
+    }
+    if (refHost.includes('duckduckgo.com') || ref.includes('duckduckgo.com')) {
+      return 'duckduckgo';
+    }
+    if (
+      refHost.includes('pinterest.com') ||
+      refHost.includes('pin.it') ||
+      ref.includes('pinterest.com')
+    ) {
+      return 'pinterest';
+    }
+
+    if (refHost) {
+      const cleanDomain = refHost.replace(/^www\./, '');
+      if (cleanDomain) return cleanDomain;
+    }
+
+    return '';
+  }
+
+  /**
+   * Captures and returns non-identifying landing campaign attribution
+   * (urlSource, utmMedium, utmCampaign) in tab-scoped sessionStorage.
+   * Never writes storage when consent is explicitly denied.
+   */
+  function getAttributionContext() {
+    if (typeof window === 'undefined' || !window.location) {
+      return { urlSource: '', utmMedium: '', utmCampaign: '' };
+    }
+    if (typeof FootyConsent !== 'undefined' && FootyConsent.getConsent() === 'denied') {
+      return { urlSource: '', utmMedium: '', utmCampaign: '' };
+    }
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const rawSource =
+        params.get('utm_source') ||
+        params.get('ref') ||
+        params.get('source') ||
+        params.get('referrer');
+      const rawMedium = params.get('utm_medium');
+      const rawCampaign = params.get('utm_campaign');
+
+      let explicitUrlSource = '';
+      if (rawSource && rawSource.trim()) {
+        explicitUrlSource = rawSource.trim().toLowerCase();
+      } else if (params.get('gclid')) {
+        explicitUrlSource = 'google_ads';
+      } else if (params.get('fbclid')) {
+        explicitUrlSource = 'facebook';
+      } else if (params.get('ttclid')) {
+        explicitUrlSource = 'tiktok';
+      } else if (params.get('twclid')) {
+        explicitUrlSource = 'twitter';
+      } else if (params.get('msclkid')) {
+        explicitUrlSource = 'bing';
+      }
+
+      const prevStoredSource = readAttributionStorage('fa_url_source');
+      let urlSource = explicitUrlSource || prevStoredSource;
+      if (!urlSource) {
+        urlSource = resolveReferrerSource();
+      }
+      if (urlSource) {
+        writeAttributionStorage('fa_url_source', urlSource);
+      }
+
+      const sourceChanged = Boolean(
+        explicitUrlSource && prevStoredSource && explicitUrlSource !== prevStoredSource
+      );
+
+      let utmMedium = '';
+      if (rawMedium && rawMedium.trim()) {
+        utmMedium = rawMedium.trim().toLowerCase();
+        writeAttributionStorage('fa_utm_medium', utmMedium);
+      } else if (sourceChanged) {
+        writeAttributionStorage('fa_utm_medium', '');
+      } else {
+        utmMedium = readAttributionStorage('fa_utm_medium');
+      }
+
+      let utmCampaign = '';
+      if (rawCampaign && rawCampaign.trim()) {
+        utmCampaign = rawCampaign.trim().toLowerCase();
+        writeAttributionStorage('fa_utm_campaign', utmCampaign);
+      } else if (sourceChanged) {
+        writeAttributionStorage('fa_utm_campaign', '');
+      } else {
+        utmCampaign = readAttributionStorage('fa_utm_campaign');
+      }
+
+      return { urlSource, utmMedium, utmCampaign };
+    } catch (e) {
+      return { urlSource: '', utmMedium: '', utmCampaign: '' };
+    }
+  }
+
+  function captureLandingAttribution() {
+    return getAttributionContext();
+  }
+
   /**
    * Detects incoming traffic source from URL query parameters (utm_source, ref, source, referrer, click IDs)
    * or session storage, or document.referrer (google, instagram, tiktok, youtube, twitter, facebook, etc.).
    */
   function getUrlSource() {
-    if (typeof window === 'undefined' || !window.location) return '';
-    try {
-      const params = new URLSearchParams(window.location.search);
-      const source =
-        params.get('utm_source') ||
-        params.get('ref') ||
-        params.get('source') ||
-        params.get('referrer');
-      if (source) {
-        const cleanSource = source.trim().toLowerCase();
-        try {
-          sessionStorage.setItem('fa_url_source', cleanSource);
-        } catch (e) {}
-        return cleanSource;
-      }
-
-      // Check ad platform click IDs
-      if (params.get('gclid')) {
-        try {
-          sessionStorage.setItem('fa_url_source', 'google_ads');
-        } catch (e) {}
-        return 'google_ads';
-      }
-      if (params.get('fbclid')) {
-        try {
-          sessionStorage.setItem('fa_url_source', 'facebook');
-        } catch (e) {}
-        return 'facebook';
-      }
-      if (params.get('ttclid')) {
-        try {
-          sessionStorage.setItem('fa_url_source', 'tiktok');
-        } catch (e) {}
-        return 'tiktok';
-      }
-      if (params.get('twclid')) {
-        try {
-          sessionStorage.setItem('fa_url_source', 'twitter');
-        } catch (e) {}
-        return 'twitter';
-      }
-      if (params.get('msclkid')) {
-        try {
-          sessionStorage.setItem('fa_url_source', 'bing');
-        } catch (e) {}
-        return 'bing';
-      }
-
-      const stored = sessionStorage.getItem('fa_url_source');
-      if (stored) return stored;
-
-      // Fallback to document.referrer if available
-      if (typeof document !== 'undefined' && document.referrer) {
-        const ref = document.referrer.toLowerCase();
-        const currentHost = (window.location.hostname || '').toLowerCase();
-
-        let isInternal = false;
-        let refHost = '';
-        try {
-          const refUrl = new URL(document.referrer);
-          refHost = refUrl.hostname.toLowerCase();
-          if (
-            refHost === currentHost ||
-            refHost === 'playmaker.best' ||
-            refHost === 'www.playmaker.best'
-          ) {
-            isInternal = true;
-          }
-        } catch (e) {
-          if (currentHost && ref.startsWith(window.location.origin)) {
-            isInternal = true;
-          }
-        }
-
-        if (!isInternal) {
-          if (
-            refHost.includes('google.') ||
-            ref.includes('google.co') ||
-            ref.includes('google.com') ||
-            ref.includes('google.')
-          ) {
-            try {
-              sessionStorage.setItem('fa_url_source', 'google');
-            } catch (e) {}
-            return 'google';
-          }
-          if (
-            refHost.includes('instagram.com') ||
-            ref.includes('instagram.com') ||
-            ref.includes('instagr.am')
-          ) {
-            try {
-              sessionStorage.setItem('fa_url_source', 'instagram');
-            } catch (e) {}
-            return 'instagram';
-          }
-          if (refHost.includes('tiktok.com') || ref.includes('tiktok.com')) {
-            try {
-              sessionStorage.setItem('fa_url_source', 'tiktok');
-            } catch (e) {}
-            return 'tiktok';
-          }
-          if (
-            refHost.includes('youtube.com') ||
-            refHost.includes('youtu.be') ||
-            ref.includes('youtube.com') ||
-            ref.includes('youtu.be')
-          ) {
-            try {
-              sessionStorage.setItem('fa_url_source', 'youtube');
-            } catch (e) {}
-            return 'youtube';
-          }
-          if (
-            refHost.includes('twitter.com') ||
-            refHost.includes('t.co') ||
-            refHost.includes('x.com') ||
-            ref.includes('twitter.com') ||
-            ref.includes('t.co') ||
-            ref.includes('x.com')
-          ) {
-            try {
-              sessionStorage.setItem('fa_url_source', 'twitter');
-            } catch (e) {}
-            return 'twitter';
-          }
-          if (
-            refHost.includes('facebook.com') ||
-            refHost.includes('fb.com') ||
-            refHost.includes('fb.me') ||
-            ref.includes('facebook.com') ||
-            ref.includes('fb.me')
-          ) {
-            try {
-              sessionStorage.setItem('fa_url_source', 'facebook');
-            } catch (e) {}
-            return 'facebook';
-          }
-          if (refHost.includes('threads.net') || ref.includes('threads.net')) {
-            try {
-              sessionStorage.setItem('fa_url_source', 'threads');
-            } catch (e) {}
-            return 'threads';
-          }
-          if (ref.includes('whatsapp') || ref.includes('wa.me')) {
-            try {
-              sessionStorage.setItem('fa_url_source', 'whatsapp');
-            } catch (e) {}
-            return 'whatsapp';
-          }
-          if (
-            refHost.includes('reddit.com') ||
-            refHost.includes('redd.it') ||
-            ref.includes('reddit.com')
-          ) {
-            try {
-              sessionStorage.setItem('fa_url_source', 'reddit');
-            } catch (e) {}
-            return 'reddit';
-          }
-          if (
-            refHost.includes('linkedin.com') ||
-            refHost.includes('lnkd.in') ||
-            ref.includes('linkedin.com')
-          ) {
-            try {
-              sessionStorage.setItem('fa_url_source', 'linkedin');
-            } catch (e) {}
-            return 'linkedin';
-          }
-          if (
-            refHost.includes('telegram.org') ||
-            refHost.includes('t.me') ||
-            ref.includes('telegram.org') ||
-            ref.includes('t.me')
-          ) {
-            try {
-              sessionStorage.setItem('fa_url_source', 'telegram');
-            } catch (e) {}
-            return 'telegram';
-          }
-          if (
-            refHost.includes('discord.com') ||
-            refHost.includes('discord.gg') ||
-            ref.includes('discord.com')
-          ) {
-            try {
-              sessionStorage.setItem('fa_url_source', 'discord');
-            } catch (e) {}
-            return 'discord';
-          }
-          if (refHost.includes('bing.com') || ref.includes('bing.com')) {
-            try {
-              sessionStorage.setItem('fa_url_source', 'bing');
-            } catch (e) {}
-            return 'bing';
-          }
-          if (
-            refHost.includes('yahoo.com') ||
-            refHost.includes('yahoo.co') ||
-            ref.includes('yahoo.com')
-          ) {
-            try {
-              sessionStorage.setItem('fa_url_source', 'yahoo');
-            } catch (e) {}
-            return 'yahoo';
-          }
-          if (refHost.includes('duckduckgo.com') || ref.includes('duckduckgo.com')) {
-            try {
-              sessionStorage.setItem('fa_url_source', 'duckduckgo');
-            } catch (e) {}
-            return 'duckduckgo';
-          }
-          if (
-            refHost.includes('pinterest.com') ||
-            refHost.includes('pin.it') ||
-            ref.includes('pinterest.com')
-          ) {
-            try {
-              sessionStorage.setItem('fa_url_source', 'pinterest');
-            } catch (e) {}
-            return 'pinterest';
-          }
-
-          // Generic external domain fallback
-          if (refHost) {
-            const cleanDomain = refHost.replace(/^www\./, '');
-            if (cleanDomain) {
-              try {
-                sessionStorage.setItem('fa_url_source', cleanDomain);
-              } catch (e) {}
-              return cleanDomain;
-            }
-          }
-        }
-      }
-    } catch (e) {}
-    return '';
+    return getAttributionContext().urlSource;
   }
 
   /**
@@ -4784,9 +4792,9 @@
 
     trackEvent('share', {
       method: 'clipboard',
-      urlSource: shareSource,
+      shareChannel: shareSource,
       shareUrl: shareUrl,
-      extraDetails: `source: ${shareSource}`,
+      extraDetails: `share_channel: ${shareSource}`,
       gameId: resolvedGameId,
       won: opts.won,
       outcome: opts.outcome || (opts.won ? 'win' : opts.isPartial ? 'partial' : 'loss'),
@@ -4827,9 +4835,9 @@
 
     trackEvent('share', {
       method: 'whatsapp',
-      urlSource: shareSource,
+      shareChannel: shareSource,
       shareUrl: shareUrl,
-      extraDetails: `source: ${shareSource}`,
+      extraDetails: `share_channel: ${shareSource}`,
       gameId: resolvedGameId,
       won: opts.won,
       outcome: opts.outcome || (opts.won ? 'win' : opts.isPartial ? 'partial' : 'loss'),
@@ -6565,6 +6573,7 @@
             sessionStorage.removeItem('footy_session_id');
           }
         } catch (e) {}
+        clearAttributionStorage();
       }
 
       if (typeof window !== 'undefined' && typeof window.gtag === 'function') {
@@ -6577,6 +6586,9 @@
       }
 
       if (normalized === 'granted' && typeof trackEvent === 'function') {
+        if (!hasTrackedPageView) {
+          trackEvent('page_view');
+        }
         trackEvent('cookie_consent_decision', { consent_status: normalized });
       }
 
@@ -6852,6 +6864,9 @@
 
   function initAnalyticsAndConsent() {
     const consent = FootyConsent.getConsent();
+    if (consent !== 'denied') {
+      captureLandingAttribution();
+    }
     if (!consent) {
       FootyConsent.showBanner();
     } else {
@@ -7067,6 +7082,7 @@
   }
 
   const GAME_START_TRIGGER_EVENTS = new Set(['guess', 'hint', 'skip', 'give_up', 'extra_life']);
+  let hasTrackedPageView = false;
   let hasTrackedGameStart = false;
   let hasRestoredCompletedPuzzle = false;
 
@@ -7112,6 +7128,10 @@
       }
     }
 
+    if (eventName === 'page_view') {
+      hasTrackedPageView = true;
+    }
+
     if (eventName === 'game_start') {
       if (hasTrackedGameStart) {
         return;
@@ -7127,13 +7147,15 @@
         startParams.contentPuzzleId = params.contentPuzzleId;
       if (params.locale !== undefined) startParams.locale = params.locale;
       if (params.isBackInTime !== undefined) startParams.isBackInTime = params.isBackInTime;
-      if (params.urlSource !== undefined) startParams.urlSource = params.urlSource;
-      if (params.source !== undefined) startParams.source = params.source;
       trackEvent('game_start', startParams);
     }
 
     const meta = getActiveGameMetadata();
-    const urlSource = params.urlSource || params.source || getUrlSource();
+    const attribution = getAttributionContext();
+    const urlSource = attribution.urlSource;
+    const utmMedium = attribution.utmMedium;
+    const utmCampaign = attribution.utmCampaign;
+    const shareChannel = params.shareChannel || params.share_channel || '';
     const locale = getActiveLocale(params);
 
     let extraDetails = params.extraDetails || '';
@@ -7192,12 +7214,15 @@
       urlSource: urlSource,
       source: urlSource,
       trafficSource: urlSource,
+      utmMedium: utmMedium,
+      utmCampaign: utmCampaign,
       referrer: typeof document !== 'undefined' ? document.referrer || '' : '',
       method: params.method || '',
       shareUrl: params.shareUrl || '',
       timestamp: new Date().toISOString(),
     };
 
+    if (shareChannel) payload.shareChannel = shareChannel;
     if (params.consent_status !== undefined) payload.consent_status = params.consent_status;
     if (params.from_game !== undefined) payload.from_game = params.from_game;
     if (params.to_game !== undefined) payload.to_game = params.to_game;
@@ -7237,6 +7262,9 @@
           method: payload.method,
           extra_details: payload.extraDetails,
         };
+        if (payload.utmMedium) gtagParams.utm_medium = payload.utmMedium;
+        if (payload.utmCampaign) gtagParams.utm_campaign = payload.utmCampaign;
+        if (payload.shareChannel) gtagParams.share_channel = payload.shareChannel;
         if (payload.consent_status !== undefined)
           gtagParams.consent_status = payload.consent_status;
         if (payload.from_game !== undefined) gtagParams.from_game = payload.from_game;
@@ -8201,16 +8229,30 @@
     return i < 0 ? s : es ? s.slice(i + 1) : s.slice(0, i);
   };
   const mkVar = (n) => `**${n} lives.** **VAR** on.|**${n} vidas.** **VAR** activo.`;
-  const mkMiss = (n) => `**${n} lives.** Misses open clues.|**${n} vidas.** Fallos abren pistas.`;
+  const mkMiss = (n) => `**${n} lives.** Misses open hints.|**${n} vidas.** Fallos abren pistas.`;
   const v5 = mkVar(5);
+  const l5 = '**5 lives.**|**5 vidas.**';
   const tapH = (en, es) => `**Tap ${en}** for hints.|**Toca ${es}** para pistas.`;
   const kb = 'K. Benzema';
   const lf = 'L. Figo';
   const rm = 'Real Madrid';
   const fcb = 'FC Barcelona';
-  const op = 'Open|Visible';
-  const lk = 'Locked|Oculto';
-  const hi = 'Hint|Pista';
+  const mkTop = (h, a, b) => ({
+    h: `TOP 10 · ${h}`,
+    r: [
+      ['#1', kb, a, 'h'],
+      ['#2', lf, b, 'h'],
+      ['#3', '???', 'Hint|Pista'],
+    ],
+  });
+  const mkClue = (h, a, b, c) => ({
+    h,
+    t: [
+      [a, 'Open|Visible', 'h'],
+      [b, 'Locked|Oculto'],
+      [c, 'Locked|Oculto'],
+    ],
+  });
   const ONBOARDING_REGISTRY = {};
   [
     [
@@ -8225,7 +8267,7 @@
           ["Ballon d'Or|Balón de Oro", kb, 'h'],
           ['100+ UCL', '—'],
         ],
-        c: 'Multi-Hit: 1 fills 2|Acierto múltiple: llena 2',
+        c: 'Multi-Hit: 1 = 2|Acierto múltiple: 1 = 2',
       },
       [
         '**Fill 3 tables** — skip excluded star.|**Llena 3 tablas** sin el excluido.',
@@ -8238,17 +8280,10 @@
       3,
       0,
       'tiles',
-      {
-        h: '5 SIGNINGS|5 FICHAJES',
-        t: [
-          ['#1 €12M', op, 'h'],
-          ['#2 €35M', lk],
-          ['#5 €85M', lk],
-        ],
-      },
+      mkClue('5 SIGNINGS|5 FICHAJES', '#1 €12M', '#2 €35M', '#5 €60M'),
       [
-        '**Name the club** (5).|**Adivina el club** (5).',
-        '**Cheapest first.**|**Menor coste primero.**',
+        '**Guess club** (5).|**Adivina club** (5).',
+        '**Cheapest first.**|**Menor coste.**',
         mkMiss(3),
       ],
     ],
@@ -8261,27 +8296,20 @@
         h: fcb,
         cols: 4,
         t: [
-          ['T1', 'BRA ✓', 'h'],
-          ['T2', 'FRA ✓', 'h'],
-          ['T3', 'JPN ?', 'a'],
-          ['T4', '1'],
+          ['T1', 'BRA', 'h'],
+          ['T2', 'FRA', 'h'],
+          ['T3', 'ESP', 'a'],
+          ['T4', '?'],
         ],
       },
-      ['**Match club & nation.**|**Club y país.**', '**4 tiers** to Unicorn.|**4 niveles.**', v5],
+      ['**Club & nation.**|**Club y país.**', '**4 tiers.**|**4 niveles.**', v5],
     ],
     [
       'top_transfers',
       5,
       1,
       'rows',
-      {
-        h: `TOP 10 · ${rm}`,
-        r: [
-          ['#1', kb, '€35M', 'h'],
-          ['#2', lf, '€60M', 'h'],
-          ['#3', '???', hi],
-        ],
-      },
+      mkTop(rm, '€35M', '€60M'),
       ['**Top 10 signings.**|**Top 10 fichajes.**', tapH('rows', 'filas'), v5],
     ],
     [
@@ -8289,27 +8317,16 @@
       6,
       1,
       'rows',
-      {
-        h: 'TOP 10 · LALIGA',
-        r: [
-          ['#1', kb, '30 G', 'h'],
-          ['#2', lf, '18 G', 'h'],
-          ['#3', '???', hi],
-        ],
-      },
-      ['**Top 10 scorers.**|**Top 10 goleadores.**', tapH('rows', 'filas'), mkVar(6)],
+      mkTop('LALIGA', '30', '18'),
+      ['**Top 10 scorers.**|**Top 10 goles.**', tapH('rows', 'filas'), mkVar(6)],
     ],
     [
       'transfer_destination',
       5,
       0,
       'chain',
-      { h: 'CAREER|CARRERA', n: [[rm], ['Man Utd ✓', 'h'], ['?']], ar: '←' },
-      [
-        '**Trace clubs backward.**|**Retrocede clubes.**',
-        '**Use year clues.**|**Usa pistas de año.**',
-        '**5 lives.**|**5 vidas.**',
-      ],
+      { h: 'CAREER|CARRERA', n: [[rm], [fcb, 'h'], ['?']], ar: '←' },
+      ['**Trace clubs back.**|**Retrocede clubes.**', '**Year hints.**|**Pistas de año.**', l5],
     ],
     [
       'player_chain',
@@ -8319,35 +8336,24 @@
       {
         h: 'CHAIN|CADENA',
         n: [
-          ['Ajax', 'h'],
-          ['Inter', 'h'],
-          [fcb, 'a'],
+          [fcb, 'h'],
+          [rm, 'h'],
+          ['Inter', 'a'],
         ],
         ar: '+',
-        res: 'Zlatan ✓',
+        res: `${lf} ✓`,
       },
-      [
-        '**Match every club.**|**Cumple cada club.**',
-        '**Guess the star.**|**Adivina la estrella.**',
-        v5,
-      ],
+      ['**Match clubs.**|**Cumple clubes.**', '**Guess star.**|**Adivina estrella.**', v5],
     ],
     [
       'played_with',
       5,
       0,
       'tiles',
-      {
-        h: 'TEAMMATES|COMPAÑEROS',
-        t: [
-          ['20th|20.º', op, 'h'],
-          ['10th|10.º', lk],
-          ['#1', lk],
-        ],
-      },
+      mkClue('TEAMMATES|COMPAÑEROS', '#20', '#10', '#1'),
       [
-        '**Name the star** (5).|**Adivina la estrella** (5).',
-        '**Skip or hints.**|**Salta o pistas.**',
+        '**Guess star** (5).|**Adivina estrella** (5).',
+        '**Skip / hints.**|**Salta / pistas.**',
         mkMiss(5),
       ],
     ],
@@ -8375,23 +8381,19 @@
       {
         h: '6 STARTERS|6 TITULARES',
         t: [
-          ['Home|Local', `${kb} ✓`, 'h'],
-          ['Away|Visit.', `${lf} ✓`, 'h'],
+          ['XI 1', kb, 'h'],
+          ['XI 2', lf, 'h'],
           ['?', '#9', 'a'],
         ],
       },
-      [
-        '**6 starters** (3/XI).|**6 titulares** (3/XI).',
-        tapH('slots', 'casillas'),
-        '**5 lives.**|**5 vidas.**',
-      ],
+      ['**6 starters.**|**6 titulares.**', tapH('slots', 'casillas'), l5],
     ],
     [
       'teammates',
       0,
       0,
       'chain',
-      { h: '10 ROUNDS|10 RONDAS', n: [['R1 ✓', 'h'], ['R2 ?', 'a'], ['R10']], ar: '→' },
+      { h: '10 ROUNDS|10 RONDAS', n: [['#1 ✓', 'h'], ['#2 ?', 'a'], ['#10']], ar: '→' },
       [
         '**10 teammates.**|**10 compañeros.**',
         tapH('Hint', 'Pista'),
@@ -8400,28 +8402,28 @@
       { livesLabel: '10 ROUNDS', livesLabelEs: '10 RONDAS' },
     ],
   ].forEach(([id, initialLives, hv, kind, ex, rulesBi, extra]) => {
-    ONBOARDING_REGISTRY[id] = Object.assign(
-      {
-        initialLives,
-        hasVar: !!hv,
-        example: Object.assign({ kind }, ex),
-        rules: { en: rulesBi.map((r) => biPick(r, 0)), es: rulesBi.map((r) => biPick(r, 1)) },
-      },
-      extra || {}
-    );
+    ONBOARDING_REGISTRY[id] = {
+      initialLives,
+      hasVar: !!hv,
+      example: { kind, ...ex },
+      rules: { en: rulesBi.map((r) => biPick(r, 0)), es: rulesBi.map((r) => biPick(r, 1)) },
+      ...extra,
+    };
   });
 
   const getHowToPlaySeenKey = (id) => `footy_v2_${id}_htp_seen`;
 
   function resolveOnboardingGameId() {
-    const a =
+    for (const v of [
       typeof document !== 'undefined' &&
-      document.getElementById('fa-game-suggestions')?.getAttribute?.('data-current-game')?.trim();
-    if (a && ONBOARDING_REGISTRY[a]) return a;
-    const g = typeof global.GAME_ID === 'string' && global.GAME_ID.trim();
-    if (g && ONBOARDING_REGISTRY[g]) return g;
-    const m = (global.location?.pathname || '').match(/\/games\/([\w-]+?)(?:_d\d+)?\.html/i);
-    return m && ONBOARDING_REGISTRY[m[1]] ? m[1] : null;
+        document.getElementById('fa-game-suggestions')?.getAttribute?.('data-current-game'),
+      typeof global.GAME_ID === 'string' && global.GAME_ID,
+      ((global.location?.pathname || '').match(/\/games\/([\w-]+?)(?:_d\d+)?\.html/i) || [])[1],
+    ]) {
+      const id = v && v.trim();
+      if (id && ONBOARDING_REGISTRY[id]) return id;
+    }
+    return null;
   }
 
   function hasExistingGameHistory(id) {
@@ -8430,43 +8432,49 @@
     const getJ = (k) => JSON.parse(localStorage.getItem(k) || 'null');
     try {
       const st = new FootyStorage(id);
-      if (rec(st.getStats()) || st.hasInProgressToday?.()) return true;
-      if (Object.keys(getJ(`footy_v2_${id}_inprogress_bit`) || {}).length > 0) return true;
-      if (id === 'teammates' && rec(getJ('teammates'))) return true;
-    } catch (_) {}
-    return false;
-  }
-
-  function shouldAutoOpenHowToPlay(id) {
-    if (!id || !ONBOARDING_REGISTRY[id]) return false;
-    try {
-      if (localStorage.getItem(getHowToPlaySeenKey(id))) return false;
+      return !!(
+        rec(st.getStats()) ||
+        st.hasInProgressToday?.() ||
+        Object.keys(getJ(`footy_v2_${id}_inprogress_bit`) || {}).length ||
+        (id === 'teammates' && rec(getJ(id)))
+      );
     } catch (_) {
       return false;
     }
-    return !hasExistingGameHistory(id);
   }
 
-  const htpSvg = (d, cls, fill) =>
-    `<svg class="htp-i${cls ? ` ${cls}` : ''}" viewBox="0 0 24 24" ${fill ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2"'} aria-hidden="true">${d}</svg>`;
+  function shouldAutoOpenHowToPlay(id) {
+    try {
+      return !!(
+        id &&
+        ONBOARDING_REGISTRY[id] &&
+        !localStorage.getItem(getHowToPlaySeenKey(id)) &&
+        !hasExistingGameHistory(id)
+      );
+    } catch (_) {
+      return false;
+    }
+  }
+
+  const htpIco = (name, cls) =>
+    `<span class="material-symbols-outlined htp-i${cls ? ` ${cls}` : ''}" aria-hidden="true">${name}</span>`;
 
   function renderOnboardingExample(ex, es) {
     if (!ex) return '';
-    const esc = escapeStatsHtml;
-    const p = (v) => esc(biPick(v, es));
+    const p = (v) => escapeStatsHtml(biPick(v, es));
     const m = (s) => (s ? ` htp-c-${s}` : '');
     const hd = ex.h ? `<div class="htp-h">${p(ex.h)}</div>` : '';
     const tiles = (l, c) =>
       `<div class="htp-t${c === 4 ? ' htp-t4' : ''}">${l.map(([a, b, s]) => `<div class="htp-c${m(s)}"><span class="htp-l">${p(a)}</span><span class="htp-v${m(s)}">${p(b)}</span></div>`).join('')}</div>`;
     let b;
     if (ex.kind === 'anyone_but') {
-      b = `<div class="htp-r htp-x"><span class="htp-e">${htpSvg('<circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/>')}<span class="htp-s">${p(ex.ex)}</span></span><span class="htp-m">No</span></div>${tiles(ex.t, 3)}<div class="htp-p htp-g">${htpSvg('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>')}<span>${p(ex.c)}</span></div>`;
+      b = `<div class="htp-r htp-x"><span class="htp-e">${htpIco('cancel')}<s class="htp-s">${p(ex.ex)}</s></span><span class="htp-m">No</span></div>${tiles(ex.t, 3)}<div class="htp-p htp-g">${htpIco('auto_awesome')}<span>${p(ex.c)}</span></div>`;
     } else if (ex.kind === 'tiles') {
       b = `${hd}${tiles(ex.t, ex.cols)}`;
     } else if (ex.kind === 'rows') {
-      b = `${hd}<div class="htp-q">${ex.r.map(([k, n, t, s]) => `<div class="htp-r htp-rk${m(s)}"><b class="htp-m">${esc(k)}</b><span class="htp-rn">${p(n)}</span><span class="htp-m">${p(t)}</span></div>`).join('')}</div>`;
+      b = `${hd}<div class="htp-q">${ex.r.map(([k, n, t, s]) => `<div class="htp-r htp-rk${m(s)}"><b class="htp-m">${escapeStatsHtml(k)}</b><span class="htp-rn">${p(n)}</span><span class="htp-m">${p(t)}</span></div>`).join('')}</div>`;
     } else if (ex.kind === 'chain') {
-      const ar = esc(ex.ar || '→');
+      const ar = escapeStatsHtml(ex.ar || '→');
       b = `${hd}<div class="htp-w htp-w-c">${ex.n.map(([t, s], i) => `${i ? `<b class="htp-m" aria-hidden="true">${ar}</b>` : ''}<span class="htp-n${m(s)}">${p(t)}</span>`).join('')}</div>${ex.res ? `<div class="htp-p htp-c-h">${p(ex.res)}</div>` : ''}`;
     } else return '';
     return `<div class="htp-b">${b}</div>`;
@@ -8480,9 +8488,8 @@
     if (!cfg || !ctaBtn || !titleEl || typeof document === 'undefined') return false;
 
     const es =
-      typeof FootyI18n !== 'undefined' && FootyI18n.getLang
-        ? FootyI18n.getLang() === 'es'
-        : /^\/es(\/|$)/.test(global.location?.pathname || '');
+      (typeof FootyI18n !== 'undefined' && FootyI18n.getLang?.() === 'es') ||
+      /^\/es(\/|$)/.test(global.location?.pathname || '');
 
     htpModal.classList?.add('htp-ov');
     card.classList?.add('htp-cd');
@@ -8493,9 +8500,9 @@
         : cfg.livesLabel
       : `${cfg.initialLives} ${es ? 'VIDAS' : 'LIVES'}`;
     const varBadge = cfg.hasVar
-      ? `<span class="htp-k">${htpSvg('<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/>', 'htp-g')}<span>${es ? 'APELACIÓN VAR ACTIVA' : 'VAR APPEALS ON'}</span></span>`
+      ? `<span class="htp-k">${htpIco('live_tv', 'htp-g')}<span>${es ? 'APELACIÓN VAR ACTIVA' : 'VAR APPEALS ON'}</span></span>`
       : '';
-    const badges = `<div class="htp-w"><span class="htp-k">${htpSvg('<path d="M12 21s-7-4.5-9-9a5 5 0 019-3 5 5 0 019 3c-2 4.5-9 9-9 9z"/>', 'htp-a', 1)}<span>${escapeStatsHtml(livesText)}</span></span>${varBadge}</div>`;
+    const badges = `<div class="htp-w"><span class="htp-k">${htpIco('favorite', 'htp-a')}<span>${escapeStatsHtml(livesText)}</span></span>${varBadge}</div>`;
     const cols = ['htp-a', 'htp-g', 'htp-m'];
     const rules = (es ? cfg.rules.es : cfg.rules.en)
       .map(
@@ -8525,8 +8532,9 @@
 
   // Auto-init on DOM ready
   function initHowToPlay() {
-    const htpBtn = document.getElementById('how-to-play-btn');
-    const htpModal = document.getElementById('how-to-play-modal');
+    const byId = (s) => document.getElementById(s);
+    const htpBtn = byId('how-to-play-btn');
+    const htpModal = byId('how-to-play-modal');
     if (!htpModal || htpModal.dataset?.faHtpInit === '1') return;
     if (htpModal.dataset) htpModal.dataset.faHtpInit = '1';
 
@@ -8555,8 +8563,8 @@
     };
 
     htpBtn?.addEventListener('click', () => openModal(false));
-    document.getElementById('close-how-to-play-btn')?.addEventListener('click', closeModal);
-    document.getElementById('close-how-to-play-btn2')?.addEventListener('click', closeModal);
+    byId('close-how-to-play-btn')?.addEventListener('click', closeModal);
+    byId('close-how-to-play-btn2')?.addEventListener('click', closeModal);
     htpModal.addEventListener('click', (e) => {
       if (e.target === htpModal) closeModal();
     });

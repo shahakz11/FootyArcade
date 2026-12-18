@@ -773,7 +773,7 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     'Session ID',
     'URL Source',
   ];
-  const expectedNew10Headers = [
+  const expectedNew12Headers = [
     'Consent Status',
     'From Game',
     'To Game',
@@ -784,8 +784,10 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     'Days Ago',
     'Streak',
     'Is Returning Player',
+    'UTM Medium',
+    'UTM Campaign',
   ];
-  const expectedAll31Headers = [...expectedLegacy21Headers, ...expectedNew10Headers];
+  const expectedAll33Headers = [...expectedLegacy21Headers, ...expectedNew12Headers];
 
   assert.strictEqual(
     gasContext.SHEET_HEADERS_CACHE_KEY_EVENTS,
@@ -793,7 +795,7 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     'SHEET_HEADERS_CACHE_KEY_EVENTS must be bumped to sheet_headers_v2_events'
   );
 
-  // 4a. Empty sheet -> creates all 31 headers in order and caches under sheet_headers_v2_events
+  // 4a. Empty sheet -> creates all 33 headers in order and caches under sheet_headers_v2_events
   const appendedRows = [];
   const mockEmptySheet = {
     getLastColumn: () => 0,
@@ -819,13 +821,13 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
   );
   assert.deepStrictEqual(
     Array.from(headers),
-    expectedAll31Headers,
-    'ensureEventsHeaders on empty sheet must create all 31 headers in exact order'
+    expectedAll33Headers,
+    'ensureEventsHeaders on empty sheet must create all 33 headers in exact order'
   );
   assert.deepStrictEqual(
     JSON.parse(cacheStore.get('sheet_headers_v2_events')),
-    expectedAll31Headers,
-    'ensureEventsHeaders must cache all 31 headers under sheet_headers_v2_events'
+    expectedAll33Headers,
+    'ensureEventsHeaders must cache all 33 headers under sheet_headers_v2_events'
   );
 
   const ts = '2026-12-17T12:00:00.000Z';
@@ -1080,14 +1082,14 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
     assert.deepStrictEqual(
       addedCols,
-      expectedNew10Headers,
-      'Legacy 21-column sheet must append exactly the 10 new columns in positions 22..31'
+      expectedNew12Headers,
+      'Legacy 21-column sheet must append exactly the 12 new columns in positions 22..33'
     );
-    assert.deepStrictEqual(Array.from(migrated), expectedAll31Headers);
+    assert.deepStrictEqual(Array.from(migrated), expectedAll33Headers);
     assert.deepStrictEqual(
       JSON.parse(cacheStore.get('sheet_headers_v2_events')),
-      expectedAll31Headers,
-      'Migrated 31 headers must be cached under sheet_headers_v2_events'
+      expectedAll33Headers,
+      'Migrated 33 headers must be cached under sheet_headers_v2_events'
     );
   }
 
@@ -1123,10 +1125,10 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     const migrated = gasContext.ensureEventsHeaders(mockStaleV2Sheet);
     assert.deepStrictEqual(
       addedCols,
-      expectedNew10Headers,
+      expectedNew12Headers,
       'Stale v2 cache missing expected columns must not short-circuit migration'
     );
-    assert.deepStrictEqual(Array.from(migrated), expectedAll31Headers);
+    assert.deepStrictEqual(Array.from(migrated), expectedAll33Headers);
   }
 
   // 4f. Disjoint header predicate guard: sheet with Target Status but without Target still appends Target
@@ -1185,7 +1187,7 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
   }
 
   console.log(
-    '  ✓ Test 4 Passed: google-apps-script.js buildEventsRow and ensureEventsHeaders map all 31 schema fields, migrate legacy sheets, and guard against collisions'
+    '  ✓ Test 4 Passed: google-apps-script.js buildEventsRow and ensureEventsHeaders map all 33 schema fields, migrate legacy sheets, and guard against collisions'
   );
 }
 
