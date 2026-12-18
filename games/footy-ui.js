@@ -3749,13 +3749,19 @@
       let emojiPreviewEl = document.getElementById('modal-emoji-preview');
       const emojiGrid =
         opts.customEmojiGrid || buildEmojiGrid(opts.score, opts.maxScore, opts.won, isPartial);
+      const bitWrapper = document.getElementById('bit-wrapper');
+
+      // Reset any prior manual copy box when opening modal fresh
+      const existingManualCopyBox = document.getElementById('fa-manual-copy-box');
+      if (existingManualCopyBox && existingManualCopyBox.classList) {
+        existingManualCopyBox.classList.add('hidden');
+      }
 
       if (!emojiPreviewEl && modal) {
-        const bitWrapper = document.getElementById('bit-wrapper');
         emojiPreviewEl = document.createElement('div');
         emojiPreviewEl.id = 'modal-emoji-preview';
         emojiPreviewEl.className =
-          'w-full py-2 px-3 bg-black/40 border border-white/10 rounded-xl my-2 text-center font-mono text-sm sm:text-base tracking-widest leading-normal text-white select-all cursor-pointer hover:border-accent/40 transition-all';
+          'w-full py-2.5 px-3 bg-black/40 border border-white/10 rounded-xl my-2 text-center font-mono text-sm sm:text-base tracking-widest leading-normal text-white select-all cursor-pointer hover:border-accent/40 transition-all';
 
         if (bitWrapper && bitWrapper.parentElement === modalCard) {
           modalCard.insertBefore(emojiPreviewEl, bitWrapper);
@@ -3773,33 +3779,138 @@
 
       if (emojiPreviewEl) {
         const isEs = typeof FootyI18n !== 'undefined' && FootyI18n.getLang() === 'es';
-        const cardLabel = isEs ? 'Tu Tarjeta para Compartir' : 'Your Share Card';
-        const cardTitle = isEs ? 'Clic para copiar resultado' : 'Click to copy result';
+        const resolvedPuzzleNum =
+          typeof opts.puzzleNum === 'number' && opts.puzzleNum > 0
+            ? opts.puzzleNum
+            : getActiveGameMetadata().puzzleNum;
+        let cardLabel = isEs ? 'Tu Tarjeta para Compartir' : 'Your Share Card';
+        if (resolvedPuzzleNum > 0) {
+          if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function') {
+            const localizedPermalink = FootyI18n.t('share_card_permalink', {
+              num: resolvedPuzzleNum,
+            });
+            cardLabel =
+              localizedPermalink && localizedPermalink !== 'share_card_permalink'
+                ? localizedPermalink
+                : isEs
+                  ? `TU TARJETA · #${resolvedPuzzleNum} ENLACE`
+                  : `YOUR SHARE CARD · #${resolvedPuzzleNum} PERMALINK`;
+          } else {
+            cardLabel = isEs
+              ? `TU TARJETA · #${resolvedPuzzleNum} ENLACE`
+              : `YOUR SHARE CARD · #${resolvedPuzzleNum} PERMALINK`;
+          }
+        }
+        const cardTitle = isEs ? 'Clic para compartir resultado' : 'Click to share result';
+        const linkGlyph =
+          resolvedPuzzleNum > 0
+            ? ' <span class="material-symbols-outlined align-middle opacity-75" style="font-size:13px" aria-hidden="true">link</span>'
+            : '';
         emojiPreviewEl.innerHTML = `
-                    <div class="text-[10px] uppercase font-mono tracking-widest text-on-surface-variant mb-0.5">${cardLabel}</div>
+                    <div class="text-[10px] uppercase font-mono tracking-widest text-on-surface-variant mb-1 flex items-center justify-center gap-1"><span>${cardLabel}</span>${linkGlyph}</div>
                     <div class="whitespace-pre-line font-medium">${emojiGrid}</div>
                 `;
         emojiPreviewEl.title = cardTitle;
         emojiPreviewEl.onclick = () => share(opts);
       }
 
-      // WhatsApp Share Button Integration
-      let waBtn = document.getElementById('modal-whatsapp-btn');
+      // Share Action Row: SHARE | COPY | WHATSAPP positioned directly below #modal-emoji-preview and above #bit-wrapper
       const shareBtn = document.getElementById('modal-share-btn');
-      if (!waBtn && shareBtn && shareBtn.parentElement) {
-        waBtn = document.createElement('button');
-        waBtn.id = 'modal-whatsapp-btn';
-        waBtn.className =
-          'flex-1 py-3 bg-[#25D366] text-black font-headline text-sm sm:text-base uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-1.5 shadow-lg shadow-[#25D366]/20';
-        waBtn.innerHTML =
-          '<span class="material-symbols-outlined text-base" aria-hidden="true">chat</span> WHATSAPP';
-        shareBtn.parentElement.insertBefore(waBtn, shareBtn);
+      let copyBtn = document.getElementById('modal-copy-btn');
+      let waBtn = document.getElementById('modal-whatsapp-btn');
+      const shareActionRow = shareBtn && shareBtn.parentElement;
+
+      if (shareActionRow) {
+        const isEs = isSpanishLocale();
+        const shareLabel =
+          typeof FootyI18n !== 'undefined' && FootyI18n.t
+            ? FootyI18n.t('share', {}, isEs ? 'es' : 'en').toUpperCase()
+            : isEs
+              ? 'COMPARTIR'
+              : 'SHARE';
+        const copyLabel =
+          typeof FootyI18n !== 'undefined' && FootyI18n.t
+            ? FootyI18n.t('copy_btn', {}, isEs ? 'es' : 'en')
+            : isEs
+              ? 'COPIAR'
+              : 'COPY';
+
+        if (shareBtn) {
+          shareBtn.innerHTML = `<span class="material-symbols-outlined text-base" aria-hidden="true">share</span> <span>${shareLabel}</span>`;
+        }
+
+        if (!copyBtn) {
+          copyBtn = document.createElement('button');
+          copyBtn.id = 'modal-copy-btn';
+          copyBtn.type = 'button';
+          copyBtn.className =
+            'py-2.5 px-3 bg-[#1c2026] border border-white/10 text-white font-headline text-xs uppercase rounded-xl hover:bg-[#252a32] active:scale-95 transition-all flex items-center justify-center gap-1.5';
+          copyBtn.innerHTML = `<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg> <span>${copyLabel}</span>`;
+          shareActionRow.insertBefore(copyBtn, shareBtn.nextSibling || null);
+        } else {
+          copyBtn.innerHTML = `<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg> <span>${copyLabel}</span>`;
+        }
+
+        if (!waBtn) {
+          waBtn = document.createElement('button');
+          waBtn.id = 'modal-whatsapp-btn';
+          waBtn.type = 'button';
+          waBtn.className =
+            'py-2.5 px-3 bg-[#1ce876] text-black font-headline text-xs sm:text-sm uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-1.5';
+          waBtn.innerHTML =
+            '<span class="material-symbols-outlined text-base" aria-hidden="true">chat</span> <span>WHATSAPP</span>';
+          shareActionRow.insertBefore(waBtn, copyBtn.nextSibling || null);
+        }
+
+        // Keep #modal-close-btn2 cleanly separated below #bit-wrapper so share actions stay a 3-button row
+        const closeBtn2 = document.getElementById('modal-close-btn2');
+        if (
+          closeBtn2 &&
+          closeBtn2.parentElement === shareActionRow &&
+          modalCard &&
+          typeof modalCard.appendChild === 'function'
+        ) {
+          let closeRow = document.getElementById('fa-modal-close-row');
+          if (!closeRow) {
+            closeRow = document.createElement('div');
+            closeRow.id = 'fa-modal-close-row';
+            closeRow.className = 'fa-modal-close-row';
+            modalCard.appendChild(closeRow);
+          }
+          if (typeof closeRow.appendChild === 'function') {
+            closeRow.appendChild(closeBtn2);
+          }
+        }
+
+        if (shareActionRow.classList && typeof shareActionRow.classList.add === 'function') {
+          shareActionRow.classList.remove('fa-modal-secondary-actions');
+          shareActionRow.classList.add('fa-modal-share-actions');
+        }
+
+        // Position share action row directly below #modal-emoji-preview and above #bit-wrapper
+        if (
+          modalCard &&
+          typeof modalCard.insertBefore === 'function' &&
+          shareActionRow.parentElement === modalCard
+        ) {
+          if (bitWrapper && bitWrapper.parentElement === modalCard) {
+            modalCard.insertBefore(shareActionRow, bitWrapper);
+          } else if (emojiPreviewEl && emojiPreviewEl.parentElement === modalCard) {
+            modalCard.insertBefore(shareActionRow, emojiPreviewEl.nextSibling || null);
+          }
+        }
       }
 
       if (waBtn) {
         waBtn.onclick = (e) => {
           e.preventDefault();
           shareWhatsApp(opts);
+        };
+      }
+      if (copyBtn) {
+        copyBtn.onclick = (e) => {
+          e.preventDefault();
+          share(Object.assign({}, opts, { forceClipboard: true }));
         };
       }
       if (shareBtn) {
@@ -3833,18 +3944,7 @@
             lang,
           });
 
-          const actionGroup =
-            (shareBtn && shareBtn.parentElement) ||
-            (typeof modal.querySelector === 'function'
-              ? modal.querySelector('.flex.gap-3.pt-1')
-              : null);
-          if (
-            actionGroup &&
-            actionGroup.classList &&
-            typeof actionGroup.classList.add === 'function'
-          ) {
-            actionGroup.classList.add('fa-modal-secondary-actions');
-          }
+          const closeRowEl = document.getElementById('fa-modal-close-row');
 
           // 1) Compact Daily Progress Bar
           let progressEl = document.getElementById('fa-modal-daily-progress');
@@ -3855,8 +3955,8 @@
             if (typeof modalCard.insertBefore === 'function') {
               if (emojiPreviewEl && emojiPreviewEl.parentElement === modalCard) {
                 modalCard.insertBefore(progressEl, emojiPreviewEl);
-              } else if (actionGroup && actionGroup.parentElement === modalCard) {
-                modalCard.insertBefore(progressEl, actionGroup);
+              } else if (shareActionRow && shareActionRow.parentElement === modalCard) {
+                modalCard.insertBefore(progressEl, shareActionRow);
               } else if (typeof modalCard.appendChild === 'function') {
                 modalCard.appendChild(progressEl);
               }
@@ -3897,7 +3997,7 @@
             });
           }
 
-          // 2) Primary Next-Game CTA (or All-Completed hub link)
+          // 2) Primary Next-Game CTA (or All-Completed hub link) placed after #bit-wrapper and before close row
           let ctaWrap = document.getElementById('fa-modal-next-game-wrap');
           if (!ctaWrap) {
             ctaWrap = document.createElement('div');
@@ -3905,10 +4005,10 @@
             ctaWrap.className = 'fa-modal-next-cta-wrap';
             if (
               typeof modalCard.insertBefore === 'function' &&
-              actionGroup &&
-              actionGroup.parentElement === modalCard
+              closeRowEl &&
+              closeRowEl.parentElement === modalCard
             ) {
-              modalCard.insertBefore(ctaWrap, actionGroup);
+              modalCard.insertBefore(ctaWrap, closeRowEl);
             } else if (typeof modalCard.appendChild === 'function') {
               modalCard.appendChild(ctaWrap);
             }
@@ -4043,10 +4143,11 @@
   // 4. FootyShare — Standardised Game-Specific Share Cards
   // ────────────────────────────────────────────────────────
   /**
-   * Constructs a clean canonical share URL with utm_source, utm_medium=social_share, and utm_campaign=<gameId>.
-   * Automatically strips existing tracking parameters to prevent compounding.
+   * Constructs a clean permanent puzzle-numbered share URL with utm_source, utm_medium=social_share,
+   * and utm_campaign=<gameId>. Canonicalizes same-origin rolling URLs to /games/{gameId}_p{puzzleNum}.html
+   * (or /es/games/...) when puzzleNum is known, and strips existing tracking parameters to prevent compounding.
    */
-  function buildShareUrl(rawUrl, source, gameId) {
+  function buildShareUrl(rawUrl, source, gameId, puzzleNum) {
     let base = rawUrl;
     if (!base) {
       if (typeof window !== 'undefined' && window.location) {
@@ -4068,39 +4169,101 @@
         return gameId.trim();
       }
       if (typeof pathname === 'string') {
-        const match = pathname.match(/\/games\/([a-zA-Z0-9_-]+?)(?:_d\d+)?\.html/);
+        const match = pathname.match(/\/games\/([a-zA-Z0-9_-]+?)(?:_(?:d|p)\d+)?\.html/);
         if (match && match[1]) return match[1];
       }
       try {
         const meta = getActiveGameMetadata();
-        if (meta && meta.gameId) return meta.gameId;
+        if (meta && meta.gameId && meta.gameId !== 'lobby') return meta.gameId;
       } catch (_) {}
       return '';
     };
-    try {
-      const parsed = new URL(base, 'https://playmaker.best');
-      parsed.searchParams.delete('utm_source');
-      parsed.searchParams.delete('utm_medium');
-      parsed.searchParams.delete('utm_campaign');
-      parsed.searchParams.delete('ref');
-      parsed.searchParams.delete('source');
-      if (source) {
-        parsed.searchParams.set('utm_source', source);
-        parsed.searchParams.set('utm_medium', 'social_share');
-        const campaign = resolveCampaignGameId(parsed.pathname);
-        if (campaign) {
-          parsed.searchParams.set('utm_campaign', campaign);
+    const resolvePuzzleNum = (pathname) => {
+      const explicitNum = Number(puzzleNum);
+      if (Number.isInteger(explicitNum) && explicitNum > 0) {
+        return explicitNum;
+      }
+      if (typeof pathname === 'string') {
+        const permMatch = pathname.match(/_p(\d+)\.html$/);
+        if (permMatch && permMatch[1]) {
+          const parsedNum = parseInt(permMatch[1], 10);
+          if (parsedNum > 0) return parsedNum;
         }
       }
-      return parsed.toString();
+      try {
+        const meta = getActiveGameMetadata();
+        if (meta && Number.isInteger(meta.puzzleNum) && meta.puzzleNum > 0) {
+          return meta.puzzleNum;
+        }
+      } catch (_) {}
+      return 0;
+    };
+    const resolveLangPrefix = (pathname) => {
+      if (typeof pathname === 'string' && (pathname === '/es' || pathname.startsWith('/es/'))) {
+        return '/es/';
+      }
+      if (!rawUrl) {
+        if (
+          typeof window !== 'undefined' &&
+          window.location &&
+          typeof window.location.pathname === 'string' &&
+          (window.location.pathname === '/es' || window.location.pathname.startsWith('/es/'))
+        ) {
+          return '/es/';
+        }
+        if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.getLang === 'function') {
+          if (FootyI18n.getLang() === 'es') return '/es/';
+        }
+      }
+      return '/';
+    };
+    try {
+      const parsed = new URL(base, 'https://playmaker.best');
+      const resolvedGameId = resolveCampaignGameId(parsed.pathname);
+      const resolvedPuzzleNum = resolvePuzzleNum(parsed.pathname);
+      const isSameOriginOrLocal =
+        parsed.hostname === 'playmaker.best' ||
+        parsed.hostname === 'www.playmaker.best' ||
+        parsed.hostname === 'localhost' ||
+        parsed.hostname === '127.0.0.1' ||
+        (typeof window !== 'undefined' &&
+          window.location &&
+          parsed.hostname === window.location.hostname);
+
+      let targetUrl = parsed;
+      if (isSameOriginOrLocal && resolvedGameId && resolvedPuzzleNum > 0) {
+        const langPrefix = resolveLangPrefix(parsed.pathname);
+        targetUrl = new URL(
+          `https://playmaker.best${langPrefix}games/${resolvedGameId}_p${resolvedPuzzleNum}.html`
+        );
+      }
+
+      targetUrl.searchParams.delete('utm_source');
+      targetUrl.searchParams.delete('utm_medium');
+      targetUrl.searchParams.delete('utm_campaign');
+      targetUrl.searchParams.delete('ref');
+      targetUrl.searchParams.delete('source');
+      if (source) {
+        targetUrl.searchParams.set('utm_source', source);
+        targetUrl.searchParams.set('utm_medium', 'social_share');
+        if (resolvedGameId) {
+          targetUrl.searchParams.set('utm_campaign', resolvedGameId);
+        }
+      }
+      return targetUrl.toString();
     } catch (e) {
       const clean = (base || 'https://playmaker.best/').split('?')[0];
-      if (!source) return clean;
-      const campaign = resolveCampaignGameId(clean);
+      const resolvedGameId = resolveCampaignGameId(clean);
+      const resolvedPuzzleNum = resolvePuzzleNum(clean);
+      const finalBase =
+        resolvedGameId && resolvedPuzzleNum > 0
+          ? `https://playmaker.best${resolveLangPrefix(clean)}games/${resolvedGameId}_p${resolvedPuzzleNum}.html`
+          : clean;
+      if (!source) return finalBase;
       const query =
         `utm_source=${encodeURIComponent(source)}&utm_medium=social_share` +
-        (campaign ? `&utm_campaign=${encodeURIComponent(campaign)}` : '');
-      return `${clean}?${query}`;
+        (resolvedGameId ? `&utm_campaign=${encodeURIComponent(resolvedGameId)}` : '');
+      return `${finalBase}?${query}`;
     }
   }
 
@@ -4364,7 +4527,7 @@
     const isPartial = outcome === 'partial';
     const lives = opts.lives !== undefined ? opts.lives : 0;
     const shareSource = source || opts.shareSource || opts.source || 'share';
-    const url = buildShareUrl(opts.url, shareSource, gameId);
+    const url = buildShareUrl(opts.url, shareSource, gameId, puzzleNum);
 
     const isEs =
       (typeof FootyI18n !== 'undefined' && FootyI18n.getLang() === 'es') ||
@@ -4707,20 +4870,26 @@
     return lines.join('\n');
   }
 
-  /**
-   * Builds and copies the canonical share text for any game.
-   */
-  let _lastShareTime = 0;
-  function share(opts) {
-    const now = Date.now();
-    if (now - _lastShareTime < 600) return;
-    _lastShareTime = now;
+  function isMobileOrTouchDevice() {
+    if (typeof navigator === 'undefined') return false;
+    if (typeof navigator.maxTouchPoints === 'number' && navigator.maxTouchPoints > 0) {
+      return true;
+    }
+    const ua = typeof navigator.userAgent === 'string' ? navigator.userAgent : '';
+    if (/Android|iPhone|iPad|iPod|Mobile|webOS|BlackBerry|IEMobile|Opera Mini/i.test(ua)) {
+      return true;
+    }
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      try {
+        if (window.matchMedia('(pointer: coarse)').matches) return true;
+      } catch (_) {}
+    }
+    return false;
+  }
 
-    opts = opts || lastEndGameOpts || {};
-    const shareSource = opts.source || opts.shareSource || 'share';
-    const resolvedGameId = opts.gameId || getActiveGameMetadata().gameId;
+  function _performClipboardShare(opts, shareSource, resolvedGameId, resolvedPuzzleNum) {
     const text = buildShareText(opts, shareSource);
-    const shareUrl = buildShareUrl(opts.url, shareSource, resolvedGameId);
+    const shareUrl = buildShareUrl(opts.url, shareSource, resolvedGameId, resolvedPuzzleNum);
 
     trackEvent('share', {
       method: 'clipboard',
@@ -4751,6 +4920,82 @@
   }
 
   /**
+   * Shares the canonical game card via native Web Share API on mobile/touch devices,
+   * falling back to clipboard copy on desktop, non-abort errors, or when forceClipboard is set.
+   */
+  let _lastShareTime = 0;
+  function share(opts) {
+    const now = Date.now();
+    if (now - _lastShareTime < 600) return;
+    _lastShareTime = now;
+
+    opts = opts || lastEndGameOpts || {};
+    const meta = getActiveGameMetadata();
+    const resolvedGameId = opts.gameId || meta.gameId;
+    const resolvedPuzzleNum = opts.puzzleNum !== undefined ? opts.puzzleNum : meta.puzzleNum;
+    const forceClipboard = !!opts.forceClipboard;
+
+    if (
+      !forceClipboard &&
+      typeof navigator !== 'undefined' &&
+      typeof navigator.share === 'function' &&
+      isMobileOrTouchDevice()
+    ) {
+      const webShareSource = opts.source || opts.shareSource || 'web_share';
+      const fullText = buildShareText(opts, webShareSource);
+      const shareUrl = buildShareUrl(opts.url, webShareSource, resolvedGameId, resolvedPuzzleNum);
+      const lines = fullText.split('\n');
+      const title = lines[0] || 'Playmaker';
+      const shareBody =
+        lines.length > 1 && lines[lines.length - 1].trim() === shareUrl
+          ? lines.slice(0, -1).join('\n').trim()
+          : fullText;
+
+      try {
+        const sharePromise = navigator.share({
+          title,
+          text: shareBody,
+          url: shareUrl,
+        });
+        Promise.resolve(sharePromise)
+          .then(() => {
+            trackEvent('share', {
+              method: 'web_share',
+              urlSource: webShareSource,
+              shareUrl: shareUrl,
+              extraDetails: `source: ${webShareSource}`,
+              gameId: resolvedGameId,
+              won: opts.won,
+              outcome: opts.outcome || (opts.won ? 'win' : opts.isPartial ? 'partial' : 'loss'),
+              score: opts.score,
+              maxScore: opts.maxScore,
+              lives: opts.lives,
+            });
+          })
+          .catch((err) => {
+            if (err && err.name === 'AbortError') {
+              return;
+            }
+            _performClipboardShare(
+              opts,
+              opts.source || opts.shareSource || 'share',
+              resolvedGameId,
+              resolvedPuzzleNum
+            );
+          });
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') {
+          return;
+        }
+      }
+    }
+
+    const shareSource = opts.source || opts.shareSource || 'share';
+    _performClipboardShare(opts, shareSource, resolvedGameId, resolvedPuzzleNum);
+  }
+
+  /**
    * Opens WhatsApp with pre-filled share card text.
    */
   let _lastWaTime = 0;
@@ -4760,10 +5005,12 @@
     _lastWaTime = now;
 
     opts = opts || lastEndGameOpts || {};
+    const meta = getActiveGameMetadata();
     const shareSource = 'whatsapp';
-    const resolvedGameId = opts.gameId || getActiveGameMetadata().gameId;
+    const resolvedGameId = opts.gameId || meta.gameId;
+    const resolvedPuzzleNum = opts.puzzleNum !== undefined ? opts.puzzleNum : meta.puzzleNum;
     const text = buildShareText(opts, shareSource);
-    const shareUrl = buildShareUrl(opts.url, shareSource, resolvedGameId);
+    const shareUrl = buildShareUrl(opts.url, shareSource, resolvedGameId, resolvedPuzzleNum);
 
     trackEvent('share', {
       method: 'whatsapp',
@@ -4801,20 +5048,136 @@
     return rows.join('\n');
   }
 
+  function _showManualCopyBox(text) {
+    if (typeof document === 'undefined' || typeof document.createElement !== 'function') return;
+    const isEs = isSpanishLocale();
+    const promptText =
+      typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
+        ? (() => {
+            const val = FootyI18n.t('manual_copy_prompt', {}, isEs ? 'es' : 'en');
+            return val && val !== 'manual_copy_prompt'
+              ? val
+              : isEs
+                ? 'Copia tu resultado manualmente:'
+                : 'Copy your result manually:';
+          })()
+        : isEs
+          ? 'Copia tu resultado manualmente:'
+          : 'Copy your result manually:';
+
+    const modal = document.getElementById('result-modal');
+    const modalCard =
+      (modal && typeof modal.querySelector === 'function'
+        ? modal.querySelector('.fa-modal-card')
+        : null) ||
+      modal ||
+      document.body;
+
+    let box = document.getElementById('fa-manual-copy-box');
+    let textarea = document.getElementById('fa-manual-copy-textarea');
+    let labelEl = document.getElementById('fa-manual-copy-label');
+
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'fa-manual-copy-box';
+      box.className = 'fa-manual-copy-box';
+
+      labelEl = document.createElement('label');
+      labelEl.id = 'fa-manual-copy-label';
+      labelEl.className = 'fa-manual-copy-label';
+      if (typeof labelEl.setAttribute === 'function') {
+        labelEl.setAttribute('for', 'fa-manual-copy-textarea');
+      }
+
+      textarea = document.createElement('textarea');
+      textarea.id = 'fa-manual-copy-textarea';
+      textarea.className = 'fa-manual-copy-textarea';
+      textarea.readOnly = true;
+      if (typeof textarea.setAttribute === 'function') {
+        textarea.setAttribute('readonly', 'readonly');
+        textarea.setAttribute('rows', '4');
+        textarea.setAttribute('aria-label', promptText);
+      }
+
+      box.appendChild(labelEl);
+      box.appendChild(textarea);
+
+      const bitWrapper = document.getElementById('bit-wrapper');
+      if (
+        modalCard &&
+        typeof modalCard.insertBefore === 'function' &&
+        bitWrapper &&
+        bitWrapper.parentElement === modalCard
+      ) {
+        modalCard.insertBefore(box, bitWrapper);
+      } else if (modalCard && typeof modalCard.appendChild === 'function') {
+        modalCard.appendChild(box);
+      }
+    }
+
+    if (labelEl) labelEl.textContent = promptText;
+    if (box.classList && typeof box.classList.remove === 'function') {
+      box.classList.remove('hidden');
+    }
+    if (textarea) {
+      textarea.value = text;
+      if (typeof textarea.focus === 'function') textarea.focus();
+      if (typeof textarea.select === 'function') textarea.select();
+      if (typeof textarea.setSelectionRange === 'function') {
+        try {
+          textarea.setSelectionRange(0, text.length);
+        } catch (_) {}
+      }
+    }
+  }
+
   function _fallbackShare(text) {
+    let copied;
     const ta = document.createElement('textarea');
     ta.value = text;
     ta.style.position = 'fixed';
     ta.style.opacity = '0';
     document.body.appendChild(ta);
-    ta.select();
-    document.execCommand('copy');
-    document.body.removeChild(ta);
-    const copiedMsg =
-      typeof FootyI18n !== 'undefined' && FootyI18n.t
-        ? FootyI18n.t('copied_toast', 'Copied to clipboard!')
-        : 'Copied to clipboard!';
-    toast(copiedMsg, 'success');
+    try {
+      ta.select();
+      copied = Boolean(document.execCommand('copy'));
+    } catch (_) {
+      copied = false;
+    } finally {
+      if (ta.parentNode && typeof ta.parentNode.removeChild === 'function') {
+        ta.parentNode.removeChild(ta);
+      } else if (document.body && typeof document.body.removeChild === 'function') {
+        try {
+          document.body.removeChild(ta);
+        } catch (_) {}
+      }
+    }
+
+    if (copied) {
+      const copiedMsg =
+        typeof FootyI18n !== 'undefined' && FootyI18n.t
+          ? FootyI18n.t('copied_toast', 'Copied to clipboard!')
+          : 'Copied to clipboard!';
+      toast(copiedMsg, 'success');
+      return;
+    }
+
+    const isEs = isSpanishLocale();
+    const failedMsg =
+      typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
+        ? (() => {
+            const val = FootyI18n.t('copy_failed_toast', {}, isEs ? 'es' : 'en');
+            return val && val !== 'copy_failed_toast'
+              ? val
+              : isEs
+                ? 'No se pudo copiar automáticamente. Copia tu resultado abajo.'
+                : 'Could not copy automatically. Copy your result below.';
+          })()
+        : isEs
+          ? 'No se pudo copiar automáticamente. Copia tu resultado abajo.'
+          : 'Could not copy automatically. Copy your result below.';
+    toast(failedMsg, 'error');
+    _showManualCopyBox(text);
   }
 
   /**
@@ -6388,18 +6751,44 @@
     ];
     const labels = isEs ? esLabels : enLabels;
 
+    const resolvedPuzzleNum =
+      typeof currentPuzzleNum === 'number' && currentPuzzleNum > 0
+        ? currentPuzzleNum
+        : getActiveGameMetadata().puzzleNum;
+
     const links = [];
     for (let d = 1; d <= maxDays; d++) {
-      if (typeof currentPuzzleNum === 'number' && currentPuzzleNum - d < 1) {
-        break;
+      if (resolvedPuzzleNum > 0) {
+        const targetPuzzleNum = resolvedPuzzleNum - d;
+        if (targetPuzzleNum < 1) {
+          break;
+        }
+        const label =
+          typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
+            ? (() => {
+                const val = FootyI18n.t(
+                  'puzzle_pill',
+                  { num: targetPuzzleNum },
+                  isEs ? 'es' : 'en'
+                );
+                return val && val !== 'puzzle_pill' ? val : `Puzzle #${targetPuzzleNum}`;
+              })()
+            : `Puzzle #${targetPuzzleNum}`;
+        links.push({
+          label,
+          href: `${gameId}_p${targetPuzzleNum}.html`,
+          gameId,
+          daysAgo: d,
+        });
+      } else {
+        const label = labels[d - 1] || (isEs ? `Hace ${d} días` : `${d} days ago`);
+        links.push({
+          label,
+          href: `${gameId}_d${d}.html`,
+          gameId,
+          daysAgo: d,
+        });
       }
-      const label = labels[d - 1] || (isEs ? `Hace ${d} días` : `${d} days ago`);
-      links.push({
-        label,
-        href: `${gameId}_d${d}.html`,
-        gameId,
-        daysAgo: d,
-      });
     }
     return links;
   }
@@ -6883,13 +7272,17 @@
       typeof window.location.pathname === 'string'
         ? window.location.pathname
         : '';
-    const gameIdMatch = path.match(/\/games\/([a-zA-Z0-9_-]+?)(?:_d\d+)?\.html/);
+    const gameIdMatch = path.match(/\/games\/([a-zA-Z0-9_-]+?)(?:_(?:d|p)\d+)?\.html/);
     const gameId = gameIdMatch ? gameIdMatch[1] : 'lobby';
-    const isBackInTime = /_d\d+\.html$/.test(path);
+    const isBackInTime = /_(?:d|p)\d+\.html$/.test(path);
     const locale = path === '/es' || path.startsWith('/es/') ? 'es' : 'en';
 
     let puzzleNum = 0;
     let puzzleId = 0;
+    const permMatch = path.match(/_p(\d+)\.html$/);
+    if (permMatch) {
+      puzzleNum = parseInt(permMatch[1], 10);
+    }
     const badgeEl = document.getElementById('puzzle-badge');
     if (badgeEl) {
       const badgeText = badgeEl.textContent || '';

@@ -2709,6 +2709,144 @@ footer {
     background: rgba(0, 255, 135, 0.18);
 }
 
+.fa-modal-share-actions {
+    display: flex !important;
+    align-items: center;
+    gap: 0.5rem !important;
+    padding-top: 0 !important;
+    margin-top: 0.25rem !important;
+    width: 100%;
+}
+
+.fa-modal-share-actions > button {
+    min-height: 44px;
+    height: 44px;
+    padding: 0 0.75rem !important;
+    font-size: 0.75rem !important;
+    line-height: 1.1;
+    border-radius: 0.75rem !important;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem !important;
+    white-space: nowrap;
+    min-width: 0;
+    transition: filter 0.15s ease, background-color 0.15s ease, transform 0.12s ease;
+}
+
+.fa-modal-share-actions > #modal-share-btn {
+    flex: 1 1 0% !important;
+    background: rgb(var(--fa-accent-rgb, 0, 229, 255)) !important;
+    border: 1px solid transparent !important;
+    color: #000000 !important;
+    font-size: 0.875rem !important;
+    font-weight: 900;
+    box-shadow: 0 4px 16px rgba(var(--fa-accent-rgb, 0, 229, 255), 0.22) !important;
+}
+
+.fa-modal-share-actions > #modal-share-btn:hover {
+    filter: brightness(1.08);
+}
+
+.fa-modal-share-actions > #modal-copy-btn {
+    flex: 0 0 auto !important;
+    padding: 0 0.85rem !important;
+    background: #1c2026 !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+    color: #ffffff !important;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    box-shadow: none !important;
+}
+
+.fa-modal-share-actions > #modal-copy-btn:hover {
+    background: #252a32 !important;
+}
+
+.fa-modal-share-actions > #modal-whatsapp-btn {
+    flex: 0 0 auto !important;
+    padding: 0 0.85rem !important;
+    background: #1ce876 !important;
+    border: 1px solid transparent !important;
+    color: #000000 !important;
+    font-weight: 900;
+    box-shadow: 0 4px 14px rgba(28, 232, 118, 0.2) !important;
+}
+
+.fa-modal-share-actions > #modal-whatsapp-btn:hover {
+    filter: brightness(1.08);
+}
+
+.fa-modal-share-actions .material-symbols-outlined {
+    font-size: 16px !important;
+}
+
+.fa-modal-close-row {
+    width: 100%;
+    margin-top: 0.5rem;
+}
+
+.fa-modal-close-row > #modal-close-btn2 {
+    width: 100%;
+    min-height: 40px;
+    padding: 0.55rem 0.75rem !important;
+    font-size: 0.75rem !important;
+    line-height: 1.1;
+    border-radius: 0.625rem !important;
+    background: rgba(255, 255, 255, 0.06) !important;
+    border: 1px solid rgba(255, 255, 255, 0.15) !important;
+    color: #d1d5db !important;
+}
+
+.fa-modal-close-row > #modal-close-btn2:hover {
+    background: rgba(255, 255, 255, 0.12) !important;
+    color: #ffffff !important;
+}
+
+.fa-manual-copy-box {
+    width: 100%;
+    margin-top: 0.5rem;
+    padding: 0.75rem;
+    border-radius: 0.75rem;
+    background: rgba(15, 19, 24, 0.96);
+    border: 1px solid rgba(255, 77, 77, 0.45);
+    text-align: left;
+}
+
+.fa-manual-copy-box.hidden {
+    display: none;
+}
+
+.fa-manual-copy-label {
+    display: block;
+    font-size: 0.6875rem;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #fca5a5;
+    margin-bottom: 0.4rem;
+}
+
+.fa-manual-copy-textarea {
+    width: 100%;
+    min-height: 92px;
+    padding: 0.6rem 0.7rem;
+    border-radius: 0.5rem;
+    background: rgba(0, 0, 0, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #f3f4f6;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.75rem;
+    line-height: 1.4;
+    resize: none;
+    outline: none;
+}
+
+.fa-manual-copy-textarea:focus {
+    border-color: rgb(var(--fa-accent-rgb, 0, 229, 255));
+    box-shadow: 0 0 0 2px rgba(var(--fa-accent-rgb, 0, 229, 255), 0.25);
+}
+
 .fa-modal-secondary-actions {
     display: grid !important;
     grid-template-columns: repeat(3, minmax(0, 1fr));

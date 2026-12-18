@@ -131,12 +131,17 @@ function createMockWindow(opts = {}) {
 
   const DYNAMIC_MODAL_IDS = new Set([
     'modal-whatsapp-btn',
+    'modal-copy-btn',
     'modal-emoji-preview',
     'modal-gif-container',
     'modal-gif',
     'fa-post-game-bar',
     'fa-reopen-modal-btn',
     'fa-toast-container',
+    'fa-manual-copy-box',
+    'fa-manual-copy-textarea',
+    'fa-manual-copy-label',
+    'fa-modal-close-row',
     'reopen-modal-btn',
   ]);
 
@@ -225,6 +230,7 @@ function createMockWindow(opts = {}) {
     },
     addEventListener: () => {},
     removeEventListener: () => {},
+    matchMedia: () => ({ matches: false }),
     setTimeout: (fn) => {
       return 1;
     },
@@ -791,6 +797,269 @@ async function runAsyncModalTests() {
   }
 
   console.log('  ✓ Verified FootyModal onSecondaryClose hook and closeOnBackdrop option');
+
+  // Test 3c: Permanent _p{N}.html share URLs, getActiveGameMetadata(), and buildBackInTimeLinks()
+  {
+    const envPerm = createMockWindow({
+      lang: 'en',
+      url: 'https://playmaker.best/games/top_transfers_p97.html',
+    });
+    const { FootyUI: FootyUIPerm } = loadFootyEnv(envPerm.mockWin);
+    const meta = FootyUIPerm.getActiveGameMetadata();
+    assert.strictEqual(meta.gameId, 'top_transfers', 'Must strip _p97 suffix from gameId');
+    assert.strictEqual(meta.isBackInTime, true, '_p97.html must set isBackInTime=true');
+    assert.strictEqual(meta.puzzleNum, 97, '_p97.html must infer puzzleNum=97');
+
+    // Canonicalize rolling EN URL to permanent _p97.html
+    const enShareUrl = FootyUIPerm.buildShareUrl(
+      'https://playmaker.best/games/top_transfers_d2.html?ref=old',
+      'share',
+      'top_transfers',
+      97
+    );
+    assert.strictEqual(
+      enShareUrl,
+      'https://playmaker.best/games/top_transfers_p97.html?utm_source=share&utm_medium=social_share&utm_campaign=top_transfers',
+      'Rolling EN URL must canonicalize to permanent _p97.html'
+    );
+
+    // Canonicalize rolling ES URL to permanent /es/games/..._p97.html
+    const esShareUrl = FootyUIPerm.buildShareUrl(
+      'https://playmaker.best/es/games/club_connect.html',
+      'web_share',
+      'club_connect',
+      97
+    );
+    assert.strictEqual(
+      esShareUrl,
+      'https://playmaker.best/es/games/club_connect_p97.html?utm_source=web_share&utm_medium=social_share&utm_campaign=club_connect',
+      'Rolling ES URL must canonicalize to permanent /es/games/club_connect_p97.html'
+    );
+
+    // buildBackInTimeLinks emits _p{puzzleNum - d}.html
+    const bitLinks = FootyUIPerm.buildBackInTimeLinks('top_transfers', 3, null, 97);
+    assert.strictEqual(bitLinks.length, 3);
+    assert.strictEqual(bitLinks[0].href, 'top_transfers_p96.html');
+    assert.strictEqual(bitLinks[1].href, 'top_transfers_p95.html');
+    assert.strictEqual(bitLinks[2].href, 'top_transfers_p94.html');
+    console.log('  ✓ Verified _p{N}.html permalinks, metadata parsing, and back-in-time links');
+  }
+
+  // Test 3d: Native Web Share on mobile/touch, AbortError silence, and non-abort clipboard fallback
+  {
+    const webShareCalls = [];
+    const envMob = createMockWindow({
+      lang: 'en',
+      url: 'https://playmaker.best/games/top_transfers.html',
+    });
+    envMob.mockWin.localStorage.setItem('playmaker_cookie_consent', 'granted');
+    envMob.mockWin.navigator.userAgent =
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148';
+    envMob.mockWin.navigator.maxTouchPoints = 5;
+    let nextShareImpl = (payload) => {
+      webShareCalls.push(payload);
+      return Promise.resolve();
+    };
+    envMob.mockWin.navigator.share = (payload) => nextShareImpl(payload);
+    const { FootyUI: FootyUIMob } = loadFootyEnv(envMob.mockWin);
+
+    const shareOpts = {
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+      won: true,
+      outcome: 'win',
+      score: 10,
+      maxScore: 10,
+      lives: 4,
+      url: 'https://playmaker.best/games/top_transfers.html',
+    };
+
+    // 1) Successful Web Share
+    FootyUIMob.share(shareOpts);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.strictEqual(webShareCalls.length, 1, 'Mobile share must invoke navigator.share()');
+    assert.strictEqual(
+      webShareCalls[0].url,
+      'https://playmaker.best/games/top_transfers_p97.html?utm_source=web_share&utm_medium=social_share&utm_campaign=top_transfers',
+      'Web Share payload url must be permanent _p97.html with utm_source=web_share'
+    );
+    assert.ok(
+      webShareCalls[0].title.includes('Top Transfers #97'),
+      'Web Share payload title must include game title and puzzle number'
+    );
+    assert.strictEqual(
+      envMob.clipboardWrites.length,
+      0,
+      'Successful Web Share must not write to clipboard'
+    );
+    const webShareTelemetry = envMob.fetchCalls.find(
+      (c) =>
+        c.init &&
+        c.init.body &&
+        c.init.body.includes('"eventName":"share"') &&
+        c.init.body.includes('"method":"web_share"')
+    );
+    assert.ok(webShareTelemetry, 'Successful Web Share must track method: "web_share"');
+
+    // 2) AbortError dismissal produces no toast and no clipboard fallback
+    envMob.advanceTime(700);
+    nextShareImpl = () => {
+      const err = new Error('Share canceled');
+      err.name = 'AbortError';
+      return Promise.reject(err);
+    };
+    FootyUIMob.share(shareOpts);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.strictEqual(
+      envMob.clipboardWrites.length,
+      0,
+      'AbortError must not trigger fallback clipboard write'
+    );
+    const toastContainerAbort = envMob.mockWin.document.body.children.find(
+      (c) => c.id === 'fa-toast-container'
+    );
+    assert.strictEqual(
+      toastContainerAbort ? toastContainerAbort.children.length : 0,
+      0,
+      'AbortError must not display any toast'
+    );
+
+    // 3) Non-abort error falls back to clipboard copy
+    envMob.advanceTime(700);
+    nextShareImpl = () => Promise.reject(new Error('Share target failed'));
+    FootyUIMob.share(shareOpts);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.strictEqual(
+      envMob.clipboardWrites.length,
+      1,
+      'Non-abort Web Share error must fall back to clipboard copy'
+    );
+    assert.ok(
+      envMob.clipboardWrites[0].includes('top_transfers_p97.html?utm_source=share'),
+      'Fallback clipboard text must contain permanent _p97.html URL'
+    );
+
+    // 4) forceClipboard (COPY button) bypasses navigator.share even on mobile
+    envMob.advanceTime(700);
+    const prevWebShareCount = webShareCalls.length;
+    nextShareImpl = (payload) => {
+      webShareCalls.push(payload);
+      return Promise.resolve();
+    };
+    FootyUIMob.share(Object.assign({}, shareOpts, { forceClipboard: true }));
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.strictEqual(
+      webShareCalls.length,
+      prevWebShareCount,
+      'forceClipboard must bypass navigator.share'
+    );
+    assert.strictEqual(
+      envMob.clipboardWrites.length,
+      2,
+      'forceClipboard must copy directly to clipboard'
+    );
+    console.log('  ✓ Verified native Web Share, AbortError silence, and clipboard fallback');
+  }
+
+  // Test 3e: Honest copy-failure recovery when both clipboard APIs fail + modal share row placement
+  {
+    const envFail = createMockWindow({
+      lang: 'en',
+      url: 'https://playmaker.best/games/top_transfers.html',
+      rejectClipboard: true,
+    });
+    envFail.mockWin.document.execCommand = () => false;
+    const { FootyUI: FootyUIFail } = loadFootyEnv(envFail.mockWin);
+
+    const modalF = envFail.registerEl(createMockElement('result-modal', 'div'));
+    const cardF = createMockElement('modal-card-fail', 'div');
+    cardF.classList.add('fa-modal-card');
+    const bitWrapF = envFail.registerEl(createMockElement('bit-wrapper', 'div'));
+    const actionRowF = createMockElement('modal-actions-fail', 'div');
+    const shareBtnF = envFail.registerEl(createMockElement('modal-share-btn', 'button'));
+    const closeBtn2F = envFail.registerEl(createMockElement('modal-close-btn2', 'button'));
+    actionRowF.appendChild(shareBtnF);
+    actionRowF.appendChild(closeBtn2F);
+    cardF.appendChild(bitWrapF);
+    cardF.appendChild(actionRowF);
+    modalF.appendChild(cardF);
+
+    const origCardInsertF = cardF.insertBefore.bind(cardF);
+    cardF.insertBefore = (node, ref) => {
+      envFail.registerEl(node);
+      if (node.parentElement === cardF) {
+        const curIdx = cardF.children.indexOf(node);
+        if (curIdx >= 0) cardF.children.splice(curIdx, 1);
+      }
+      return origCardInsertF(node, ref);
+    };
+    const origActionInsertF = actionRowF.insertBefore.bind(actionRowF);
+    actionRowF.insertBefore = (node, ref) => {
+      envFail.registerEl(node);
+      return origActionInsertF(node, ref);
+    };
+
+    const modalCtrlF = new FootyUIFail.FootyModal({ modalId: 'result-modal' });
+    modalCtrlF.show({
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+      won: false,
+      outcome: 'loss',
+      score: 0,
+      maxScore: 10,
+      lives: 0,
+      initialLives: 5,
+    });
+
+    // Verify DOM ordering: #modal-emoji-preview -> shareActionRow -> #bit-wrapper
+    const previewIdx = cardF.children.findIndex((c) => c.id === 'modal-emoji-preview');
+    const actionsIdx = cardF.children.indexOf(actionRowF);
+    const bitIdx = cardF.children.indexOf(bitWrapF);
+    assert.ok(previewIdx >= 0, '#modal-emoji-preview must be in modalCard');
+    assert.ok(
+      previewIdx < actionsIdx && actionsIdx < bitIdx,
+      `Share action row must sit directly below #modal-emoji-preview and above #bit-wrapper (indices: preview=${previewIdx}, actions=${actionsIdx}, bit=${bitIdx})`
+    );
+    assert.ok(
+      envFail.mockWin.document.getElementById('modal-copy-btn'),
+      'FootyModal.show() must create compact #modal-copy-btn'
+    );
+
+    // Click SHARE when both writeText() and execCommand('copy') fail
+    shareBtnF.onclick({ preventDefault: () => {} });
+    await new Promise((resolve) => setImmediate(resolve));
+
+    const toastContainerF = envFail.mockWin.document.body.children.find(
+      (c) => c.id === 'fa-toast-container'
+    );
+    assert.ok(toastContainerF && toastContainerF.children.length === 1, 'Must show 1 error toast');
+    assert.ok(
+      toastContainerF.children[0].className.includes('fa-toast-error'),
+      'Toast must be an error toast, never a success toast'
+    );
+    assert.ok(
+      !toastContainerF.children[0].className.includes('fa-toast-success'),
+      'Must never show a false copy-success toast'
+    );
+
+    const manualBox = cardF.children.find((c) => c.id === 'fa-manual-copy-box');
+    assert.ok(manualBox, 'Must reveal #fa-manual-copy-box inside modal card');
+    assert.strictEqual(
+      manualBox.classList.contains('hidden'),
+      false,
+      '#fa-manual-copy-box must be visible'
+    );
+    const manualTa = manualBox.children.find((c) => c.id === 'fa-manual-copy-textarea');
+    assert.ok(manualTa, '#fa-manual-copy-textarea must exist');
+    assert.ok(
+      manualTa.value.includes('⚽ Playmaker: Top Transfers #97') &&
+        manualTa.value.includes('top_transfers_p97.html?utm_source=share'),
+      'Manual copy textarea must contain the exact share card text with permanent URL'
+    );
+    console.log(
+      '  ✓ Verified error toast + pre-selected manual copy box on total clipboard failure and modal share row layout'
+    );
+  }
 }
 
 // Test 4: Static regression guard on ALL game templates

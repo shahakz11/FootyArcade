@@ -41,8 +41,13 @@
       sound_off: 'Sound Off',
       share: 'Share',
       share_whatsapp: 'Share via WhatsApp',
+      copy_btn: 'COPY',
       copy_result: 'Copy Result',
       copied_toast: 'Result copied to clipboard! 📋',
+      copy_failed_toast: 'Could not copy automatically. Copy your result below.',
+      manual_copy_prompt: 'Copy your result manually:',
+      share_card_permalink: 'YOUR SHARE CARD · #{num} PERMALINK',
+      puzzle_pill: 'Puzzle #{num}',
       link_copied: 'Link copied to clipboard! 📋',
 
       // Game Names
@@ -380,8 +385,13 @@
       sound_off: 'Sonido Desactivado',
       share: 'Compartir',
       share_whatsapp: 'Compartir por WhatsApp',
+      copy_btn: 'COPIAR',
       copy_result: 'Copiar Resultado',
       copied_toast: '¡Resultado copiado al portapapeles! 📋',
+      copy_failed_toast: 'No se pudo copiar automáticamente. Copia tu resultado abajo.',
+      manual_copy_prompt: 'Copia tu resultado manualmente:',
+      share_card_permalink: 'TU TARJETA · #{num} ENLACE',
+      puzzle_pill: 'Puzzle #{num}',
       link_copied: '¡Enlace copiado al portapapeles! 📋',
 
       // Game Names
