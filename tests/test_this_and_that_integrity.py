@@ -281,6 +281,29 @@ class TestThisAndThatIntegrity(unittest.TestCase):
             len(parity_errors), 1, "audit_this_and_that failed to catch missing player"
         )
 
+    def test_club_club_intersection_uses_entity_id_to_prevent_homonym_collisions(self):
+        """Distinct homonyms across clubs (Rafinha, Danilo) must not falsely intersect, while genuine dual-club players (Emerson) qualify."""
+        barca_bayern = self.engine.get_club_club_members("Barcelona", "Bayern Munich")
+        self.assertNotIn(
+            "Rafinha",
+            barca_bayern,
+            "Distinct Rafinha homonyms (Barcelona vs Bayern Munich) must not collide",
+        )
+
+        madrid_ajax = self.engine.get_club_club_members("Real Madrid", "Ajax")
+        self.assertNotIn(
+            "Danilo",
+            madrid_ajax,
+            "Distinct Danilo homonyms (Real Madrid vs Ajax) must not collide",
+        )
+
+        madrid_leverkusen = self.engine.get_club_club_members("Real Madrid", "Bayer Leverkusen")
+        self.assertIn(
+            "Emerson",
+            madrid_leverkusen,
+            "Emerson (player_id 1969) played for both Real Madrid and Bayer Leverkusen",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

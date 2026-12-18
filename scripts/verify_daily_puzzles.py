@@ -1038,9 +1038,7 @@ class PuzzleVerifier:
             return None
 
         if kind_a == "club" and kind_b == "club":
-            p1 = engine.get_club_members(val_a)
-            p2 = engine.get_club_members(val_b)
-            return {n: p1[n] for n in p1 if n in p2}
+            return engine.get_club_club_members(val_a, val_b)
 
         by_kind = {kind_a: val_a, kind_b: val_b}
         if "club" in by_kind and "nation" in by_kind:
