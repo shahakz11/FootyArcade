@@ -76,6 +76,10 @@ class TestTeammatesDataset(unittest.TestCase):
             seen_main_pids.add(main_pid)
 
             self.assertTrue(row["name"].strip(), f"Puzzle #{gday} missing main player name")
+            self.assertTrue(
+                row["nationality"].strip(),
+                f"Puzzle #{gday} main player {row['name']} missing nationality",
+            )
             main_peak = int(row["peak_value_eur"])
             self.assertGreater(
                 main_peak,
@@ -99,6 +103,10 @@ class TestTeammatesDataset(unittest.TestCase):
                     f"Puzzle #{gday} R{r_idx} missing keys: {TEAMMATE_REQUIRED_KEYS - set(tm.keys())}",
                 )
                 self.assertTrue(str(tm["name"]).strip(), f"Puzzle #{gday} R{r_idx} empty name")
+                self.assertTrue(
+                    str(tm["nationality"]).strip(),
+                    f"Puzzle #{gday} R{r_idx} {tm['name']} empty nationality",
+                )
 
                 tm_pid = int(tm["player_id"])
                 tm_pids.append(tm_pid)
@@ -236,6 +244,25 @@ class TestTeammatesDataset(unittest.TestCase):
         self.assertEqual(rows[0]["player_id"], 2)
         tms = json.loads(rows[0]["teammates"])
         self.assertLessEqual(tms[-1]["peak_value_eur"], 25_000_000)
+
+    def test_load_teammates_attaches_flag_emojis(self):
+        import fetch_daily
+
+        game_data, _ = fetch_daily.load_teammates(1)
+        self.assertIsNotNone(game_data)
+        self.assertEqual(len(game_data["teammates"]), 10)
+        for tm in game_data["teammates"]:
+            self.assertTrue(
+                str(tm.get("nationality", "")).strip(),
+                f"Teammate {tm.get('name')} missing nationality",
+            )
+            flag = str(tm.get("flag", "")).strip()
+            self.assertTrue(flag, f"Teammate {tm.get('name')} missing flag emoji")
+            self.assertNotEqual(
+                flag,
+                "🌐",
+                f"Teammate {tm.get('name')} ({tm.get('nationality')}) fell back to globe emoji",
+            )
 
 
 if __name__ == "__main__":
