@@ -339,7 +339,7 @@ class TestCareerFlightShort(unittest.TestCase):
         airplane_sprite = Image.open(AIRPLANE_PATH).convert("RGBA")
         car_sprite = Image.open(CAR_PATH).convert("RGBA")
 
-        ake_data = load_destination_puzzle(puzzle_num_override=20)
+        ake_data = load_destination_puzzle(puzzle_num_override=14)
         tl = build_video_timeline(ake_data)
 
         # Active car leg frame

@@ -48,6 +48,7 @@ jobs:
             tests/test_hint_and_life_toasts.py \
             tests/test_linem_up_dataset.py \
             tests/test_linem_up_frontend.py \
+            tests/test_llm_verify_utils.py \
             tests/test_nationality_taxonomy.py \
             tests/test_oauth_and_credentials_hardening.py \
             tests/test_outcome_status_badges.py \
@@ -62,6 +63,7 @@ jobs:
             tests/test_player_catalog_dedupe.py \
             tests/test_player_disambiguation.py \
             tests/test_reduced_motion.py \
+            tests/test_repo_hygiene.py \
             tests/test_responsive_reflow.py \
             tests/test_rules_modal_navigation.py \
             tests/test_semantic_structure.py \
@@ -147,8 +149,8 @@ jobs:
           cd video_engine
           npm ci --no-audit --no-fund
           mkdir -p public
-          ln -sf ../../assets public/assets
-          ln -sf ../../data public/data
+          ln -sfn ../../assets public/assets
+          ln -sfn ../../data public/data
           npx tsc --noEmit
           npm run build
 
@@ -226,16 +228,18 @@ jobs:
           cache-dependency-path: 'requirements.txt'
 
       - name: Install Playwright
+        id: install-playwright
         run: |
           pip install --upgrade pip
           pip install playwright
+          echo "version=$(python3 -c "import importlib.metadata; print(importlib.metadata.version('playwright'))")" >> "$GITHUB_OUTPUT"
 
       - name: Cache Playwright Chromium browser
         id: playwright-cache
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-chromium-${{ hashFiles('requirements.txt') }}
+          key: ${{ runner.os }}-playwright-chromium-${{ steps.install-playwright.outputs.version }}
 
       - name: Install Playwright Chromium dependencies
         run: |

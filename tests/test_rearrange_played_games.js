@@ -203,9 +203,27 @@ function it(testName, fn) {
   }
 }
 
-const today = FootyUI.todayStr();
+const RealDate = global.Date;
+function withMockUtcDate(isoDateStr, fn) {
+  const fixed = new RealDate(isoDateStr);
+  global.Date = class extends RealDate {
+    constructor(...args) {
+      if (args.length === 0) return new RealDate(fixed.getTime());
+      return new RealDate(...args);
+    }
+    static now() {
+      return fixed.getTime();
+    }
+  };
+  try {
+    return fn();
+  } finally {
+    global.Date = RealDate;
+  }
+}
 
 function setupMockGameState(gameId, stateType, score = 5, maxScore = 5) {
+  const today = FootyUI.todayStr();
   if (stateType === 'won') {
     global.localStorage.setItem(
       `footy_v2_${gameId}`,
@@ -307,75 +325,75 @@ it('2. Stable sort preserves relative order for tied statuses', () => {
 
 // Test 3: In-game suggestions ordering and badges
 it('3. initGameSuggestions sorts remaining games by priority status and renders badges (with new game boosted first)', () => {
-  global.localStorage.clear();
-  for (let k in mockElements) delete mockElements[k];
+  withMockUtcDate('2026-12-17T12:00:00Z', () => {
+    global.localStorage.clear();
+    for (let k in mockElements) delete mockElements[k];
 
-  setupMockGameState('transfer_destination', 'loss');
-  setupMockGameState('top_scorers', 'won');
-  setupMockGameState('club_connect', 'in_progress');
-  setupMockGameState('passport_fc', 'partial');
-  // player_chain, played_with, this_and_that, anyone_but, linem_up, teammates are unplayed;
-  // linem_up and teammates are NEW (puzzle <= 30) on 2026-12-17.
+    setupMockGameState('transfer_destination', 'loss');
+    setupMockGameState('top_scorers', 'won');
+    setupMockGameState('club_connect', 'in_progress');
+    setupMockGameState('passport_fc', 'partial');
+    // player_chain, played_with, this_and_that, anyone_but, linem_up, teammates are unplayed;
+    // linem_up and teammates are NEW (puzzle <= 30) on 2026-12-17.
 
-  const container = getMockElement('fa-game-suggestions');
-  FootyUI.initGameSuggestions({ containerId: 'fa-game-suggestions', currentGame: 'top_transfers' });
+    const container = getMockElement('fa-game-suggestions');
+    FootyUI.initGameSuggestions({
+      containerId: 'fa-game-suggestions',
+      currentGame: 'top_transfers',
+    });
 
-  const cards = container.querySelectorAll('.fa-suggestion-card');
-  assert.strictEqual(cards.length, 10);
+    const cards = container.querySelectorAll('.fa-suggestion-card');
+    assert.strictEqual(cards.length, 10);
 
-  const cardGameIds = cards.map((c) => c.getAttribute('data-game-id'));
-  const newUnplayed = cardGameIds.filter(
-    (id, idx) => cards[idx].getAttribute('data-is-new') === 'true'
-  );
-  const expectedUnplayedOrder = [
-    ...newUnplayed,
-    ...[
-      'player_chain',
-      'played_with',
-      'this_and_that',
-      'anyone_but',
-      'linem_up',
-      'teammates',
-    ].filter((id) => !newUnplayed.includes(id)),
-  ];
-  assert.deepStrictEqual(cardGameIds, [
-    ...expectedUnplayedOrder,
-    'club_connect', // in_progress
-    'top_scorers', // won
-    'passport_fc', // partial
-    'transfer_destination', // loss
-  ]);
+    const cardGameIds = cards.map((c) => c.getAttribute('data-game-id'));
+    assert.deepStrictEqual(cardGameIds, [
+      'teammates', // unplayed + NEW (newest)
+      'linem_up', // unplayed + NEW
+      'player_chain', // unplayed
+      'played_with', // unplayed
+      'this_and_that', // unplayed
+      'anyone_but', // unplayed
+      'club_connect', // in_progress
+      'top_scorers', // won
+      'passport_fc', // partial
+      'transfer_destination', // loss
+    ]);
 
-  if (newUnplayed.length > 0) {
     assert.strictEqual(cards[0].getAttribute('data-status'), 'unplayed');
     assert.strictEqual(cards[0].getAttribute('data-is-new'), 'true');
     assert(
       cards[0].innerHTML.includes('fa-suggestion-badge-new'),
       'New game badge should be present on card 0'
     );
-  }
+    assert.strictEqual(cards[1].getAttribute('data-status'), 'unplayed');
+    assert.strictEqual(cards[1].getAttribute('data-is-new'), 'true');
+    assert(
+      cards[1].innerHTML.includes('fa-suggestion-badge-new'),
+      'New game badge should be present on card 1'
+    );
 
-  assert.strictEqual(cards[6].getAttribute('data-status'), 'in_progress');
-  assert.strictEqual(cards[7].getAttribute('data-status'), 'won');
-  assert.strictEqual(cards[8].getAttribute('data-status'), 'partial');
-  assert.strictEqual(cards[9].getAttribute('data-status'), 'loss');
+    assert.strictEqual(cards[6].getAttribute('data-status'), 'in_progress');
+    assert.strictEqual(cards[7].getAttribute('data-status'), 'won');
+    assert.strictEqual(cards[8].getAttribute('data-status'), 'partial');
+    assert.strictEqual(cards[9].getAttribute('data-status'), 'loss');
 
-  assert(
-    cards[6].innerHTML.includes('fa-suggestion-badge-inprogress'),
-    'In-progress badge should be present'
-  );
-  assert(
-    cards[7].innerHTML.includes('fa-suggestion-badge-solved'),
-    'Solved badge should be present'
-  );
-  assert(
-    cards[8].innerHTML.includes('fa-suggestion-badge-partial'),
-    'Partial badge should be present'
-  );
-  assert(
-    cards[9].innerHTML.includes('fa-suggestion-badge-failed'),
-    'Failed badge should be present'
-  );
+    assert(
+      cards[6].innerHTML.includes('fa-suggestion-badge-inprogress'),
+      'In-progress badge should be present'
+    );
+    assert(
+      cards[7].innerHTML.includes('fa-suggestion-badge-solved'),
+      'Solved badge should be present'
+    );
+    assert(
+      cards[8].innerHTML.includes('fa-suggestion-badge-partial'),
+      'Partial badge should be present'
+    );
+    assert(
+      cards[9].innerHTML.includes('fa-suggestion-badge-failed'),
+      'Failed badge should be present'
+    );
+  });
 });
 
 // Test 4: i18n Dictionary tokens
@@ -398,77 +416,97 @@ it('4. FootyI18n contains all badge tokens in English and Spanish', () => {
 
 // Test 5: New game tag exists along all use cases
 it('5. New game tag supports and exists along all use cases (unplayed, started, successful, failed)', () => {
-  const newGameId = 'teammates';
-  // 5a. Unplayed new game
-  global.localStorage.clear();
-  for (let k in mockElements) delete mockElements[k];
-  const container = getMockElement('fa-game-suggestions');
-  FootyUI.initGameSuggestions({ containerId: 'fa-game-suggestions', currentGame: 'top_transfers' });
-  let newCard = container
-    .querySelectorAll('.fa-suggestion-card')
-    .find((c) => c.getAttribute('data-game-id') === newGameId);
-  assert(newCard, `${newGameId} card must exist`);
-  assert(newCard.innerHTML.includes('fa-suggestion-badge-new'), 'Unplayed new game has NEW badge');
-  assert(
-    !newCard.innerHTML.includes('fa-suggestion-badge-solved'),
-    'Unplayed does not have solved badge'
-  );
+  withMockUtcDate('2026-12-17T12:00:00Z', () => {
+    const newGameId = 'teammates';
+    // 5a. Unplayed new game
+    global.localStorage.clear();
+    for (let k in mockElements) delete mockElements[k];
+    const container = getMockElement('fa-game-suggestions');
+    FootyUI.initGameSuggestions({
+      containerId: 'fa-game-suggestions',
+      currentGame: 'top_transfers',
+    });
+    let newCard = container
+      .querySelectorAll('.fa-suggestion-card')
+      .find((c) => c.getAttribute('data-game-id') === newGameId);
+    assert(newCard, `${newGameId} card must exist`);
+    assert(
+      newCard.innerHTML.includes('fa-suggestion-badge-new'),
+      'Unplayed new game has NEW badge'
+    );
+    assert(
+      !newCard.innerHTML.includes('fa-suggestion-badge-solved'),
+      'Unplayed does not have solved badge'
+    );
 
-  // 5b. Started (in_progress) new game
-  setupMockGameState(newGameId, 'in_progress');
-  for (let k in mockElements) delete mockElements[k];
-  FootyUI.initGameSuggestions({ containerId: 'fa-game-suggestions', currentGame: 'top_transfers' });
-  let contB = getMockElement('fa-game-suggestions');
-  newCard = contB
-    .querySelectorAll('.fa-suggestion-card')
-    .find((c) => c.getAttribute('data-game-id') === newGameId);
-  assert(newCard.innerHTML.includes('fa-suggestion-badge-new'), 'Started new game has NEW badge');
-  assert(
-    newCard.innerHTML.includes('fa-suggestion-badge-inprogress'),
-    'Started new game ALSO has in_progress badge'
-  );
+    // 5b. Started (in_progress) new game
+    setupMockGameState(newGameId, 'in_progress');
+    for (let k in mockElements) delete mockElements[k];
+    FootyUI.initGameSuggestions({
+      containerId: 'fa-game-suggestions',
+      currentGame: 'top_transfers',
+    });
+    let contB = getMockElement('fa-game-suggestions');
+    newCard = contB
+      .querySelectorAll('.fa-suggestion-card')
+      .find((c) => c.getAttribute('data-game-id') === newGameId);
+    assert(newCard.innerHTML.includes('fa-suggestion-badge-new'), 'Started new game has NEW badge');
+    assert(
+      newCard.innerHTML.includes('fa-suggestion-badge-inprogress'),
+      'Started new game ALSO has in_progress badge'
+    );
 
-  // 5c. Successful (won) new game
-  setupMockGameState(newGameId, 'won');
-  for (let k in mockElements) delete mockElements[k];
-  FootyUI.initGameSuggestions({ containerId: 'fa-game-suggestions', currentGame: 'top_transfers' });
-  let contC = getMockElement('fa-game-suggestions');
-  newCard = contC
-    .querySelectorAll('.fa-suggestion-card')
-    .find((c) => c.getAttribute('data-game-id') === newGameId);
-  assert(newCard.innerHTML.includes('fa-suggestion-badge-new'), 'Won new game has NEW badge');
-  assert(
-    newCard.innerHTML.includes('fa-suggestion-badge-solved'),
-    'Won new game ALSO has solved badge'
-  );
+    // 5c. Successful (won) new game
+    setupMockGameState(newGameId, 'won');
+    for (let k in mockElements) delete mockElements[k];
+    FootyUI.initGameSuggestions({
+      containerId: 'fa-game-suggestions',
+      currentGame: 'top_transfers',
+    });
+    let contC = getMockElement('fa-game-suggestions');
+    newCard = contC
+      .querySelectorAll('.fa-suggestion-card')
+      .find((c) => c.getAttribute('data-game-id') === newGameId);
+    assert(newCard.innerHTML.includes('fa-suggestion-badge-new'), 'Won new game has NEW badge');
+    assert(
+      newCard.innerHTML.includes('fa-suggestion-badge-solved'),
+      'Won new game ALSO has solved badge'
+    );
 
-  // 5d. Partial success new game
-  setupMockGameState(newGameId, 'partial');
-  for (let k in mockElements) delete mockElements[k];
-  FootyUI.initGameSuggestions({ containerId: 'fa-game-suggestions', currentGame: 'top_transfers' });
-  let contD = getMockElement('fa-game-suggestions');
-  newCard = contD
-    .querySelectorAll('.fa-suggestion-card')
-    .find((c) => c.getAttribute('data-game-id') === newGameId);
-  assert(newCard.innerHTML.includes('fa-suggestion-badge-new'), 'Partial new game has NEW badge');
-  assert(
-    newCard.innerHTML.includes('fa-suggestion-badge-partial'),
-    'Partial new game ALSO has partial badge'
-  );
+    // 5d. Partial success new game
+    setupMockGameState(newGameId, 'partial');
+    for (let k in mockElements) delete mockElements[k];
+    FootyUI.initGameSuggestions({
+      containerId: 'fa-game-suggestions',
+      currentGame: 'top_transfers',
+    });
+    let contD = getMockElement('fa-game-suggestions');
+    newCard = contD
+      .querySelectorAll('.fa-suggestion-card')
+      .find((c) => c.getAttribute('data-game-id') === newGameId);
+    assert(newCard.innerHTML.includes('fa-suggestion-badge-new'), 'Partial new game has NEW badge');
+    assert(
+      newCard.innerHTML.includes('fa-suggestion-badge-partial'),
+      'Partial new game ALSO has partial badge'
+    );
 
-  // 5e. Failed (loss) new game
-  setupMockGameState(newGameId, 'loss');
-  for (let k in mockElements) delete mockElements[k];
-  FootyUI.initGameSuggestions({ containerId: 'fa-game-suggestions', currentGame: 'top_transfers' });
-  let contE = getMockElement('fa-game-suggestions');
-  newCard = contE
-    .querySelectorAll('.fa-suggestion-card')
-    .find((c) => c.getAttribute('data-game-id') === newGameId);
-  assert(newCard.innerHTML.includes('fa-suggestion-badge-new'), 'Failed new game has NEW badge');
-  assert(
-    newCard.innerHTML.includes('fa-suggestion-badge-failed'),
-    'Failed new game ALSO has failed badge'
-  );
+    // 5e. Failed (loss) new game
+    setupMockGameState(newGameId, 'loss');
+    for (let k in mockElements) delete mockElements[k];
+    FootyUI.initGameSuggestions({
+      containerId: 'fa-game-suggestions',
+      currentGame: 'top_transfers',
+    });
+    let contE = getMockElement('fa-game-suggestions');
+    newCard = contE
+      .querySelectorAll('.fa-suggestion-card')
+      .find((c) => c.getAttribute('data-game-id') === newGameId);
+    assert(newCard.innerHTML.includes('fa-suggestion-badge-new'), 'Failed new game has NEW badge');
+    assert(
+      newCard.innerHTML.includes('fa-suggestion-badge-failed'),
+      'Failed new game ALSO has failed badge'
+    );
+  });
 });
 
 // Test 6: New games tag appears until puzzle #30 per game
