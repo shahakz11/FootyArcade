@@ -158,20 +158,26 @@ def main():
                 f"✓ Reloaded completed puzzle restored modal ({reloaded_modal_score}, {reloaded_modal_title}), progress ({reloaded_progress_score}), and {reloaded_inline_rows} breakdown rows"
             )
 
-            # 8. Legacy localStorage entry (missing roundResults) falls back to saved score/outcome on reload
+            # 8. Legacy localStorage entry (missing roundResults, with won:true + outcome:'partial') falls back cleanly
             page.evaluate("""() => {
                 const raw = localStorage.getItem('footy_v2_teammates');
                 const data = JSON.parse(raw);
                 for (const k of Object.keys(data.history || {})) {
                     delete data.history[k].roundResults;
+                    data.history[k].won = true;
+                    data.history[k].outcome = 'partial';
                 }
                 localStorage.setItem('footy_v2_teammates', JSON.stringify(data));
             }""")
             page.reload(wait_until="domcontentloaded")
             page.wait_for_selector("#result-modal:not(.hidden)")
             legacy_modal_score = page.locator("#modal-score").inner_text().strip()
+            legacy_modal_title = page.locator("#modal-title").inner_text().strip()
             assert legacy_modal_score == "1/10", (
                 f"Expected legacy fallback modal score 1/10, got {legacy_modal_score}"
+            )
+            assert legacy_modal_title != "COMPLETED!", (
+                f"Partial finish must not display COMPLETED!, got {legacy_modal_title}"
             )
             page.locator("#modal-close-btn").click()
             page.wait_for_selector("#inline-summary-card:not(.hidden)")
@@ -181,7 +187,42 @@ def main():
             assert page.locator("#inline-score-display").inner_text().strip() == "1/10", (
                 "Expected legacy fallback inline score 1/10"
             )
-            print("✓ Legacy reload fallback without roundResults preserved score 1/10")
+            print(
+                "✓ Legacy reload fallback without roundResults preserved score 1/10 and partial title"
+            )
+
+            # 9. Verify 7/10 partial finish records won=False, outcome='partial' and non-COMPLETED! title
+            partial_page = browser.new_page(viewport={"width": 1280, "height": 800})
+            partial_page.goto(f"http://localhost:{port}/games/teammates.html")
+            partial_page.wait_for_load_state("domcontentloaded")
+            partial_page.wait_for_selector("#main-player-name")
+            partial_page.evaluate("localStorage.clear()")
+            partial_page.reload(wait_until="domcontentloaded")
+            partial_page.wait_for_selector("#main-player-name")
+            tm_answers = partial_page.evaluate("TEAMMATES_DATA.teammates.map(t => t.name)")
+            for idx in range(7):
+                partial_page.locator("#guess-input").fill(tm_answers[idx])
+                partial_page.wait_for_timeout(60)
+                partial_page.locator("#submit-btn").click()
+                partial_page.wait_for_timeout(120)
+            for idx in range(7, 10):
+                partial_page.locator("#skip-btn").click()
+                partial_page.wait_for_timeout(120)
+            partial_page.wait_for_selector("#result-modal:not(.hidden)")
+            p_title = partial_page.locator("#modal-title").inner_text().strip()
+            p_record = partial_page.evaluate("""() => {
+                const raw = JSON.parse(localStorage.getItem('footy_v2_teammates') || '{}');
+                const entries = Object.values(raw.history || {});
+                const entry = entries[0] || null;
+                return { won: entry ? entry.won : null, outcome: entry ? entry.outcome : null, streak: raw.streak };
+            }""")
+            assert p_title != "COMPLETED!", (
+                f"7/10 partial finish must not show COMPLETED!, got {p_title}"
+            )
+            assert p_record["outcome"] == "partial", f"Expected outcome 'partial', got {p_record}"
+            assert p_record["won"] is False, f"Expected won=False for 7/10 partial, got {p_record}"
+            print(f"✓ 7/10 partial finish verified: title={p_title}, record={p_record}")
+            partial_page.close()
 
             # ─────────────────────────────────────────────────────────────
             # 2. Mobile Responsive Test (375x667 iPhone SE)
