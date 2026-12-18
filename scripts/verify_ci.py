@@ -107,6 +107,11 @@ STAGES: dict[str, tuple[Check, ...]] = {
             args=("-m", "unittest", "tests/test_icon_accessibility.py"),
         ),
         Check(
+            name="Verify repository hygiene and dead-file guardrails",
+            runtime="python",
+            args=("-m", "unittest", "tests/test_repo_hygiene.py"),
+        ),
+        Check(
             name="Verify CI runner parity across deploy.yml, package.json, and AGENTS.md",
             runtime="python",
             args=("-m", "unittest", "tests/test_ci_parity.py"),

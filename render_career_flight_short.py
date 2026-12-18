@@ -1172,8 +1172,8 @@ def render_career_flight_video(
             f"   Leg {i + 1} [{m_ico} {leg.get('travel_method', 'flight').upper()}]: {leg['from_club']} -> {leg['to_club']} ({leg['season']}) [{int(leg['distance_km']):,} km]"
         )
 
+    sanitized = player_name.replace(" ", "_").replace("'", "")
     if not output_path:
-        sanitized = player_name.replace(" ", "_").replace("'", "")
         output_path = os.path.join(BASE_DIR, f"output_career_flight_{sanitized}_{date_str}.mp4")
 
     if (
@@ -1216,7 +1216,9 @@ def render_career_flight_video(
             player_portrait_img,
             car_sprite=car_sprite,
         )
-        preview_out = os.path.join(BASE_DIR, f"preview_career_flight_{sanitized}.jpg")
+        preview_dir = os.path.join(BASE_DIR, "output_shorts")
+        os.makedirs(preview_dir, exist_ok=True)
+        preview_out = os.path.join(preview_dir, f"preview_career_flight_{sanitized}.jpg")
         img.save(preview_out, quality=95)
         print(f"✓ Saved preview frame to {preview_out}")
         return preview_out

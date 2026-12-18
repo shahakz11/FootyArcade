@@ -33,6 +33,7 @@ real_guesses_frame_*
 unblurred_frame_*
 wrong_guess_frame_*
 correct_guesses_frame_*
+preview_career_flight_*.jpg
 # Local tooling & backlog
 private/
 private/tiktok_*.json
