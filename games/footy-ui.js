@@ -3626,6 +3626,7 @@
       // Track game completion only when the game actively ends (not on page restore or modal re-open)
       const isRestore = Boolean(opts.isRestore || opts.restore || opts.track === false);
       if (isRestore) {
+        hasTrackedGameEnd = true;
         hasRestoredCompletedPuzzle = true;
         detachGameStartListeners();
       }

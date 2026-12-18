@@ -31,6 +31,7 @@ from scripts.verify_daily_puzzles import (
     execute_tier2_tasks,
     apply_approved_review_to_csv,
     sync_approved_reviews,
+    verify_nationality_taxonomy,
     main as verifier_main,
 )
 
@@ -1607,6 +1608,313 @@ class TestPuzzleVerifier(unittest.TestCase):
             6.0,
             f"Expected parallel 19-call benchmark with max_workers=4 to finish in < 6.0s, took {elapsed:.2f}s",
         )
+
+    def test_audit_master_entities_flags_colliding_custom_player_id(self):
+        v = PuzzleVerifier(fix_mode=False, dry_run=True)
+        # Baseline master catalog must have 0 errors
+        self.assertEqual(v.audit_master_entities(), 0, f"Unexpected baseline issues: {v.issues}")
+
+        # Inject a colliding custom:player:* record matching an existing numeric Transfermarkt player
+        v.all_players.append(
+            {
+                "player_id": "custom:player:lionel-messi-argentina-goalkeeper",
+                "Name": "Lionel Messi",
+                "Nationality": "Argentina",
+                "Position": "Goalkeeper",
+                "MarketValue": 0,
+            }
+        )
+        v.issues.clear()
+        found = v.audit_master_entities()
+        self.assertGreaterEqual(found, 1)
+        messages = [i["message"] for i in v.issues if i["severity"] == "ERROR"]
+        self.assertTrue(
+            any("collides with numeric Transfermarkt player_id" in m for m in messages),
+            messages,
+        )
+
+    def test_player_chain_flags_non_monotonic_pool_and_missing_target(self):
+        bad_pc = {
+            "target_player": "Lionel Messi",
+            "target_nationality": "Argentina",
+            "steps": [
+                {
+                    "step_number": 1,
+                    "club": "Barcelona",
+                    "active_clubs": ["Barcelona"],
+                    "valid_players": ["Lionel Messi", "Neymar"],
+                },
+                {
+                    "step_number": 2,
+                    "club": "Paris Saint-Germain",
+                    "active_clubs": ["Barcelona", "Paris Saint-Germain"],
+                    # Grows from 2 -> 3 (non-monotonic) AND omits target_player Lionel Messi
+                    "valid_players": ["Neymar", "Xavi", "Andrés Iniesta"],
+                },
+            ],
+        }
+        with patch("scripts.verify_daily_puzzles.load_player_chain", return_value=(bad_pc, {})):
+            v = PuzzleVerifier(fix_mode=False, dry_run=True)
+            v.audit_player_chain(999)
+            messages = [i["message"] for i in v.issues if i["severity"] == "ERROR"]
+            self.assertTrue(
+                any("pool increased from 2 to 3" in m for m in messages),
+                messages,
+            )
+            self.assertTrue(
+                any("does not include target_player 'Lionel Messi'" in m for m in messages),
+                messages,
+            )
+
+    def test_passport_fc_flags_wrong_player_nationality_against_catalog(self):
+        bad_pfc = {
+            "club": "Barcelona",
+            "steps": [
+                {
+                    "step_number": 1,
+                    "nationality": "Brazil",
+                    # Lionel Messi is Argentina in all_players.json, not Brazil
+                    "valid_players": ["Neymar", "Lionel Messi"],
+                }
+            ],
+        }
+        with patch("scripts.verify_daily_puzzles.load_passport_fc", return_value=(bad_pfc, {})):
+            v = PuzzleVerifier(fix_mode=False, dry_run=True)
+            v.audit_passport_fc(999)
+            messages = [i["message"] for i in v.issues if i["severity"] == "ERROR"]
+            self.assertTrue(
+                any(
+                    "Lionel Messi" in m and "nationality mismatch vs all_players.json" in m
+                    for m in messages
+                ),
+                messages,
+            )
+
+    def test_teammates_flags_self_duplicate_nonpositive_matches_and_cross_mode_mismatch(self):
+        def _tm(pid, name, val, matches=10, clubs=None):
+            return {
+                "player_id": pid,
+                "name": name,
+                "nationality": "Spain",
+                "peak_value_eur": val,
+                "image_url": f"https://img.a.transfermarkt.technology/portrait/header/{pid}.jpg",
+                "shared_clubs": clubs if clubs is not None else ["Barcelona"],
+                "matches_together": matches,
+            }
+
+        bad_tm = {
+            "main_player": {
+                "player_id": 28003,
+                "name": "Lionel Messi",
+                "nationality": "Argentina",
+                "peak_value_eur": 180_000_000,
+            },
+            "teammates": [
+                # Round 1: self-teammate
+                _tm(28003, "Lionel Messi", 180_000_000, matches=50),
+                # Round 2: valid Neymar, but cross-mode club mismatch with fake played_with
+                _tm(68290, "Neymar", 150_000_000, matches=100, clubs=["Real Madrid"]),
+                # Round 3: duplicate Neymar
+                _tm(68290, "Neymar", 140_000_000, matches=100, clubs=["Barcelona"]),
+                # Round 4: matches_together <= 0
+                _tm(44352, "Luis Suárez", 120_000_000, matches=0),
+                _tm(7607, "Xavi", 90_000_000, matches=200),
+                _tm(7600, "Andrés Iniesta", 85_000_000, matches=200),
+                _tm(65230, "Sergio Busquets", 80_000_000, matches=200),
+                _tm(18944, "Gerard Piqué", 75_000_000, matches=200),
+                _tm(69751, "Jordi Alba", 70_000_000, matches=200),
+                _tm(74857, "Marc-André ter Stegen", 65_000_000, matches=200),
+            ],
+        }
+        v = PuzzleVerifier(fix_mode=False, dry_run=True)
+        # Seed played_with cross-mode map for (lionel messi, neymar) -> Barcelona only
+        v._played_with_pair_clubs = {
+            tuple(sorted((normalize_str("Lionel Messi"), normalize_str("Neymar")))): {
+                v._normalize_club_key("Barcelona")
+            }
+        }
+        with patch("fetch_daily.load_teammates", return_value=(bad_tm, {})):
+            v.audit_teammates(999)
+        messages = [i["message"] for i in v.issues if i["severity"] == "ERROR"]
+        self.assertTrue(any("as own teammate" in m for m in messages), messages)
+        self.assertTrue(any("Duplicate teammate 'Neymar'" in m for m in messages), messages)
+        self.assertTrue(any("non-positive matches_together" in m for m in messages), messages)
+        self.assertTrue(any("Cross-mode shared_clubs mismatch" in m for m in messages), messages)
+
+    def test_supporting_datasets_audit_flags_invalid_summary_and_historical_careers(self):
+        v = PuzzleVerifier(fix_mode=False, dry_run=True)
+        # Baseline repo supporting datasets must pass with 0 errors
+        self.assertEqual(
+            v.audit_supporting_datasets(root_dir=PROJECT_ROOT),
+            0,
+            f"Unexpected baseline dataset issues: {v.issues}",
+        )
+
+        # Inject regressions in a temporary workspace
+        tmp_dir = tempfile.mkdtemp(prefix="fa_dataset_audit_")
+        try:
+            os.makedirs(os.path.join(tmp_dir, "data"), exist_ok=True)
+            shutil.copy(
+                os.path.join(PROJECT_ROOT, "data", "nationality_taxonomy.json"),
+                os.path.join(tmp_dir, "data", "nationality_taxonomy.json"),
+            )
+            bad_pcs = {
+                "version": 1,
+                "count": 999,  # count mismatch
+                "profiles": {
+                    "999999999": {
+                        "player_id": 999999999,  # missing from all_players.json
+                        "name": "Ghost Player",
+                        "nationality": "Narnia",  # unmapped nationality
+                        "peak_market_value": -5,  # negative stat
+                        "club": {"appearances": -1, "clubs": ["", 123]},
+                        "international": {"caps": 0, "goals": -2},
+                        "overall": {"total_goals": 0},
+                    }
+                },
+            }
+            with open(
+                os.path.join(tmp_dir, "data", "player_career_stats_summary.json"),
+                "w",
+                encoding="utf-8",
+            ) as f:
+                json.dump(bad_pcs, f)
+
+            bad_hc = {
+                "Nonexistent Legend XYZ": {
+                    "nationality": "Atlantis",
+                    "position": "Attack",
+                    "clubs": [],
+                }
+            }
+            with open(os.path.join(tmp_dir, "historical_careers.json"), "w", encoding="utf-8") as f:
+                json.dump(bad_hc, f)
+
+            v.issues.clear()
+            found = v.audit_supporting_datasets(root_dir=tmp_dir)
+            self.assertGreaterEqual(found, 6)
+            messages = [i["message"] for i in v.issues if i["severity"] == "ERROR"]
+            self.assertTrue(any("does not match len(profiles)" in m for m in messages), messages)
+            self.assertTrue(any("missing from all_players.json" in m for m in messages), messages)
+            self.assertTrue(any("unmapped nationality 'Narnia'" in m for m in messages), messages)
+            self.assertTrue(any("negative peak_market_value" in m for m in messages), messages)
+            self.assertTrue(any("negative stat club.appearances" in m for m in messages), messages)
+            self.assertTrue(any("club.clubs must be a list" in m for m in messages), messages)
+            self.assertTrue(any("Nonexistent Legend XYZ" in m for m in messages), messages)
+            self.assertTrue(any("unmapped nationality 'Atlantis'" in m for m in messages), messages)
+            self.assertTrue(
+                any("'clubs' must be a non-empty list" in m for m in messages), messages
+            )
+        finally:
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+
+    def test_teammates_registered_in_schemas_and_taxonomy_flags_unmapped_nationalities(self):
+        self.assertIn("teammates", GAME_CSV_SCHEMAS)
+        self.assertEqual(
+            GAME_CSV_SCHEMAS["teammates"]["csv_resolver"](1),
+            "daily_teammates_games.csv",
+        )
+        self.assertIn("nationality", GAME_CSV_SCHEMAS["teammates"]["fields"])
+        self.assertIn("teammates", GAME_CSV_SCHEMAS["teammates"]["fields"])
+
+        tmp_dir = tempfile.mkdtemp(prefix="fa_tm_tax_")
+        try:
+            os.makedirs(os.path.join(tmp_dir, "data"), exist_ok=True)
+            shutil.copy(
+                os.path.join(PROJECT_ROOT, "data", "nationality_taxonomy.json"),
+                os.path.join(tmp_dir, "data", "nationality_taxonomy.json"),
+            )
+            tm_csv = os.path.join(tmp_dir, "daily_teammates_games.csv")
+            with open(tm_csv, "w", encoding="utf-8", newline="") as f:
+                writer = csv.DictWriter(
+                    f,
+                    fieldnames=[
+                        "game_day",
+                        "player_id",
+                        "name",
+                        "nationality",
+                        "position",
+                        "peak_value_eur",
+                        "image_url",
+                        "teammates",
+                    ],
+                )
+                writer.writeheader()
+                writer.writerow(
+                    {
+                        "game_day": 1,
+                        "player_id": 1,
+                        "name": "Main Star",
+                        "nationality": "Wakanda",
+                        "position": "Attack",
+                        "peak_value_eur": 80000000,
+                        "image_url": "https://example.com/1.jpg",
+                        "teammates": json.dumps(
+                            [
+                                {
+                                    "player_id": 2,
+                                    "name": "Nested Star",
+                                    "nationality": "Elbonia",
+                                }
+                            ]
+                        ),
+                    }
+                )
+            errors = verify_nationality_taxonomy(root_dir=tmp_dir)
+            self.assertTrue(
+                any(
+                    "daily_teammates_games.csv[nationality]" in e and "Wakanda" in e for e in errors
+                ),
+                errors,
+            )
+            self.assertTrue(
+                any(
+                    "daily_teammates_games.csv[teammates[].nationality]" in e and "Elbonia" in e
+                    for e in errors
+                ),
+                errors,
+            )
+        finally:
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+
+    def test_this_and_that_strict_league_data_fails_on_non_roster_complete_and_allows_roster_complete(
+        self,
+    ):
+        fake_engine = MagicMock()
+        fake_engine.club_to_entities = {"Arsenal": {1}}
+        fake_engine.pid_leagues = {}
+        fake_engine.get_league_members.return_value = {"Thierry Henry": 50000000}
+
+        # Non-roster-complete league (Premier League) with strict_league_data=True -> ERROR
+        v_strict = PuzzleVerifier(fix_mode=False, dry_run=True, strict_league_data=True)
+        v_strict._tat_engine = fake_engine
+        res = v_strict._compute_expected_this_and_that_pool(
+            "Played for Arsenal", "Played in the Premier League", puzzle_num=42
+        )
+        self.assertIsNone(res)
+        self.assertEqual(len(v_strict.skipped_league_checks), 1)
+        errors = [i for i in v_strict.issues if i["severity"] == "ERROR"]
+        self.assertEqual(len(errors), 1, v_strict.issues)
+        self.assertIn("Skipped league pool-parity check", errors[0]["message"])
+
+        # Non-roster-complete league with strict_league_data=False -> WARNING only
+        v_warn = PuzzleVerifier(fix_mode=False, dry_run=True, strict_league_data=False)
+        v_warn._tat_engine = fake_engine
+        res_warn = v_warn._compute_expected_this_and_that_pool(
+            "Played for Arsenal", "Played in the Premier League", puzzle_num=42
+        )
+        self.assertIsNone(res_warn)
+        self.assertEqual([i for i in v_warn.issues if i["severity"] == "ERROR"], [])
+        self.assertEqual(len([i for i in v_warn.issues if i["severity"] == "WARNING"]), 1)
+
+        # Roster-complete league (MLS) passes even when pid_leagues is empty and strict_league_data=True
+        v_mls = PuzzleVerifier(fix_mode=False, dry_run=True, strict_league_data=True)
+        v_mls._tat_engine = fake_engine
+        res_mls = v_mls._compute_expected_this_and_that_pool(
+            "Played for Arsenal", "Played in Major League Soccer (MLS)", puzzle_num=43
+        )
+        self.assertEqual(res_mls, {"Thierry Henry": 50000000})
+        self.assertEqual(v_mls.issues, [])
 
 
 if __name__ == "__main__":
