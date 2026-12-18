@@ -1203,7 +1203,8 @@ textarea.fa-feedback-input:focus-visible,
   font-size: 0.78rem;
   line-height: 1.35;
 }
-.fa-feedback-error.hidden {
+.fa-feedback-error.hidden,
+.fa-feedback-retry-btn.hidden {
   display: none !important;
 }
 .fa-feedback-error--info {
@@ -1234,9 +1235,6 @@ textarea.fa-feedback-input:focus-visible,
 }
 .fa-feedback-retry-btn:active {
   transform: scale(0.97);
-}
-.fa-feedback-retry-btn.hidden {
-  display: none !important;
 }
 
 /* src/footy-ui/css/var.css */

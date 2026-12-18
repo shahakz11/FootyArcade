@@ -146,6 +146,25 @@ def load_dataset(dc_path: str | None = None):
         df_players["highest_market_value_in_eur"], errors="coerce"
     ).fillna(0)
 
+    all_players_nat_by_id = {}
+    all_players_nat_by_name = {}
+    all_players_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "all_players.json")
+    if os.path.exists(all_players_path):
+        try:
+            with open(all_players_path, "r", encoding="utf-8") as ap_file:
+                for ap_row in json.load(ap_file):
+                    ap_nat = str(ap_row.get("Nationality", "") or "").strip()
+                    if not ap_nat:
+                        continue
+                    ap_pid = ap_row.get("player_id")
+                    if ap_pid is not None:
+                        all_players_nat_by_id[str(ap_pid)] = ap_nat
+                    ap_name = str(ap_row.get("Name", "") or "").strip()
+                    if ap_name and ap_name not in all_players_nat_by_name:
+                        all_players_nat_by_name[ap_name] = ap_nat
+        except (OSError, json.JSONDecodeError):
+            pass
+
     p_info = {}
     main_value_pids = set()
     teammate_eligible_pids = set()
@@ -171,6 +190,10 @@ def load_dataset(dc_path: str | None = None):
             if pd.notna(r.get("country_of_citizenship"))
             else ""
         )
+        if not raw_nat:
+            raw_nat = all_players_nat_by_id.get(str(pid), "") or all_players_nat_by_name.get(
+                name, ""
+            )
         p_info[pid] = {
             "player_id": pid,
             "name": name,

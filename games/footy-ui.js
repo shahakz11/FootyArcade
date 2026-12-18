@@ -5704,8 +5704,9 @@
       feedbackHost.appendChild(dock);
     }
 
-    const reportBugPath = isEs ? '/es/report-bug' : '/report-bug';
-    const contactPath = isEs ? '/es/contact' : '/contact';
+    const localePrefix = isEs ? '/es' : '';
+    const reportBugPath = `${localePrefix}/report-bug`;
+    const contactPath = `${localePrefix}/contact`;
     const reportBugLinkText = t(
       'feedback_report_bug_link',
       isEs ? 'Reportar un error' : 'Report a Bug'
@@ -5760,6 +5761,9 @@
       errorBox,
       errorMsgEl,
       retryBtn,
+      closeBtn,
+      form,
+      submitBtn,
     ] = [
       'title',
       'subtitle',
@@ -5771,6 +5775,9 @@
       'error',
       'error-msg',
       'retry',
+      'close',
+      'form',
+      'submit',
     ].map(fq);
 
     let activeFeedbackContext = {
@@ -5799,12 +5806,9 @@
       const meta = getActiveGameMetadata();
       const prefill = prefillOpts && typeof prefillOpts === 'object' ? prefillOpts : {};
       const gameId = prefill.gameId || meta.gameId || 'lobby';
-      const puzzleNum = prefill.puzzleNum !== undefined ? prefill.puzzleNum : meta.puzzleNum;
-      const puzzleId = prefill.puzzleId !== undefined ? prefill.puzzleId : meta.puzzleId;
-      const isBackInTime =
-        prefill.isBackInTime !== undefined
-          ? Boolean(prefill.isBackInTime)
-          : Boolean(meta.isBackInTime);
+      const puzzleNum = prefill.puzzleNum ?? meta.puzzleNum;
+      const puzzleId = prefill.puzzleId ?? meta.puzzleId;
+      const isBackInTime = Boolean(prefill.isBackInTime ?? meta.isBackInTime);
       const guess = typeof prefill.guess === 'string' ? prefill.guess.trim() : '';
 
       activeFeedbackContext = { gameId, puzzleNum, puzzleId, isBackInTime, guess };
@@ -5820,20 +5824,18 @@
       }
 
       if (contextPillEl) {
-        if (isGamePage) {
-          const parts = [getGameDisplayName(gameId)];
-          if (puzzleNum) parts.push(`Puzzle #${puzzleNum}`);
-          if (isBackInTime) parts.push(t('feedback_archive_badge', isEs ? 'Archivo' : 'Archive'));
-          if (guess)
-            parts.push(`${t('feedback_guess_label', isEs ? 'Respuesta' : 'Guess')}: ${guess}`);
-          contextPillEl.textContent = parts.join(' · ');
-          contextPillEl.classList.remove('hidden');
-          if (subtitleEl) subtitleEl.classList.add('hidden');
-        } else {
-          contextPillEl.textContent = '';
-          contextPillEl.classList.add('hidden');
-          if (subtitleEl) subtitleEl.classList.remove('hidden');
-        }
+        contextPillEl.textContent = isGamePage
+          ? [
+              getGameDisplayName(gameId),
+              puzzleNum && `Puzzle #${puzzleNum}`,
+              isBackInTime && t('feedback_archive_badge', isEs ? 'Archivo' : 'Archive'),
+              guess && `${t('feedback_guess_label', isEs ? 'Respuesta' : 'Guess')}: ${guess}`,
+            ]
+              .filter(Boolean)
+              .join(' · ')
+          : '';
+        contextPillEl.classList[isGamePage ? 'remove' : 'add']('hidden');
+        if (subtitleEl) subtitleEl.classList[isGamePage ? 'add' : 'remove']('hidden');
       }
 
       if (reportBugLinkEl) {
@@ -5863,7 +5865,6 @@
     };
 
     // Close modal
-    const closeBtn = modal.querySelector('#fa-feedback-close');
     const closeModal = () => {
       modal.classList.add('hidden');
       FootyDialog.close(modal);
@@ -5872,11 +5873,10 @@
 
     // Open modal helper
     const openFeedbackModal = (prefillOrTrigger) => {
-      const isElement =
-        prefillOrTrigger &&
-        typeof prefillOrTrigger === 'object' &&
-        typeof prefillOrTrigger.nodeType === 'number';
-      const prefill = isElement ? { triggerEl: prefillOrTrigger } : prefillOrTrigger || {};
+      const prefill =
+        prefillOrTrigger && typeof prefillOrTrigger.nodeType === 'number'
+          ? { triggerEl: prefillOrTrigger }
+          : prefillOrTrigger || {};
       clearFeedbackError();
       syncContextUI(prefill);
       modal.classList.remove('hidden');
@@ -5912,9 +5912,6 @@
     });
 
     // Submit form
-    const form = modal.querySelector('#fa-feedback-form');
-    const submitBtn = modal.querySelector('#fa-feedback-submit');
-
     const submitFeedback = async () => {
       const category = categoryEl ? categoryEl.value : 'Bug Report';
       const message = messageEl ? messageEl.value : '';
@@ -5989,11 +5986,7 @@
       submitFeedback();
     });
 
-    if (retryBtn) {
-      retryBtn.addEventListener('click', () => {
-        submitFeedback();
-      });
-    }
+    if (retryBtn) retryBtn.addEventListener('click', submitFeedback);
   }
 
   // ── Module: src/footy-ui/js/pwa.js ──
