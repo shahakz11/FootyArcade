@@ -231,7 +231,15 @@ def get_target_name_from_game(game_id, day=None, date_str=None):
             from render_played_with_short import load_played_with_puzzle
 
             p_data = load_played_with_puzzle(day=day, date_str=date_str)
-            return p_data.get("mystery_player", "")
+            game_day = p_data.get("game_day") or p_data.get("day")
+            if game_day:
+                return f"WHO AM I? #{game_day}"
+            steps = p_data.get("steps", [])
+            if len(steps) >= 5:
+                s4 = steps[3]["teammate_name"].split()[-1]
+                s5 = steps[4]["teammate_name"].split()[-1]
+                return f"{s4} & {s5}"
+            return "WHO AM I?"
         except Exception:
             return ""
 

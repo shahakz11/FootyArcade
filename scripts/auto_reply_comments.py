@@ -1148,12 +1148,43 @@ def run_youtube_auto_replies(dry_run=False, limit=20):
 
         # Check if we already replied directly in the thread
         already_replied = False
-        if "replies" in thread:
-            for rep in thread["replies"].get("comments", []):
-                rep_author_id = rep.get("snippet", {}).get("authorChannelId", {}).get("value")
-                if rep_author_id == channel_id:
-                    already_replied = True
-                    break
+        inline_replies = (
+            thread.get("replies", {}).get("comments", []) if "replies" in thread else []
+        )
+        for rep in inline_replies:
+            rep_author_id = rep.get("snippet", {}).get("authorChannelId", {}).get("value")
+            if rep_author_id == channel_id:
+                already_replied = True
+                break
+
+        total_reply_count = t_snippet.get("totalReplyCount", 0)
+        if not already_replied and total_reply_count > len(inline_replies):
+            page_token = None
+            try:
+                while True:
+                    req_kwargs = {
+                        "parentId": c_id,
+                        "part": "snippet",
+                        "maxResults": 100,
+                    }
+                    if page_token:
+                        req_kwargs["pageToken"] = page_token
+                    rep_resp = youtube.comments().list(**req_kwargs).execute()
+                    for rep in rep_resp.get("items", []):
+                        rep_author_id = (
+                            rep.get("snippet", {}).get("authorChannelId", {}).get("value")
+                        )
+                        if rep_author_id == channel_id:
+                            already_replied = True
+                            break
+                    if already_replied:
+                        break
+                    page_token = rep_resp.get("nextPageToken")
+                    if not page_token:
+                        break
+            except Exception as e:
+                print(f"⚠️ [AUTO-REPLY] Failed to paginate replies for comment {c_id}: {e}")
+
         if already_replied:
             ledger[c_id] = {"status": "already_replied_manually"}
             save_ledger(YT_LEDGER_FILE, ledger)

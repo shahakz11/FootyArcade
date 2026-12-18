@@ -1,0 +1,604 @@
+#!/usr/bin/env python3
+"""
+scripts/ci_state_sync.py
+
+Persists non-secret automation state JSON files to a dedicated orphan Git branch
+(`automation-state`) and syncs rotated TikTok OAuth tokens to the `TIKTOK_CONFIG`
+GitHub Actions repository secret without leaking credential values.
+
+Allowlisted state files (ONLY these files may ever enter `automation-state`):
+  - tiktok_ledger.json
+  - instagram_ledger.json
+  - youtube_replies_ledger.json
+  - instagram_replies_ledger.json
+  - broll_history.json
+  - audio_history.json
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime
+import hashlib
+import json
+import os
+import random
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DEFAULT_BRANCH = "automation-state"
+DEFAULT_REMOTE = "origin"
+BASELINE_FILENAME = ".ci_state_baseline.json"
+
+ALLOWED_STATE_FILES: tuple[str, ...] = (
+    "tiktok_ledger.json",
+    "instagram_ledger.json",
+    "youtube_replies_ledger.json",
+    "instagram_replies_ledger.json",
+    "broll_history.json",
+    "audio_history.json",
+)
+
+FORBIDDEN_CREDENTIAL_FILES: frozenset[str] = frozenset(
+    {
+        "youtube_token.json",
+        "youtube_token.pickle",
+        "instagram_config.json",
+        "tiktok_config.json",
+    }
+)
+
+HISTORY_STATE_FILES: frozenset[str] = frozenset({"broll_history.json", "audio_history.json"})
+
+
+def _sha256_bytes(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _sha256_file(path: str) -> str | None:
+    if not os.path.isfile(path) or os.path.islink(path):
+        return None
+    with open(path, "rb") as f:
+        return _sha256_bytes(f.read())
+
+
+def _run_git(args: list[str], cwd: str, check: bool = True) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["git", *args],
+        cwd=cwd,
+        text=True,
+        capture_output=True,
+        check=check,
+    )
+
+
+def _remote_branch_exists(repo_dir: str, remote: str, branch: str) -> bool:
+    res = _run_git(
+        ["ls-remote", "--heads", remote, f"refs/heads/{branch}"],
+        cwd=repo_dir,
+        check=False,
+    )
+    return res.returncode == 0 and bool(res.stdout.strip())
+
+
+def _fetch_state_branch(repo_dir: str, remote: str, branch: str) -> bool:
+    """Fetches remote state branch into refs/remotes/<remote>/<branch>. Returns True if it exists."""
+    if not _remote_branch_exists(repo_dir, remote, branch):
+        return False
+    res = _run_git(
+        [
+            "fetch",
+            "--no-tags",
+            remote,
+            f"+refs/heads/{branch}:refs/remotes/{remote}/{branch}",
+        ],
+        cwd=repo_dir,
+        check=False,
+    )
+    return res.returncode == 0
+
+
+def _merge_history_dicts(remote_obj: dict, local_obj: dict) -> dict:
+    """Merges broll_history.json or audio_history.json entries from two concurrent runs."""
+    merged = dict(remote_obj)
+    for asset_name, local_entry in local_obj.items():
+        if asset_name not in merged or not isinstance(merged[asset_name], dict):
+            merged[asset_name] = local_entry
+            continue
+        if not isinstance(local_entry, dict):
+            merged[asset_name] = local_entry
+            continue
+
+        remote_entry = dict(merged[asset_name])
+        combined = dict(remote_entry)
+
+        # Merge usage counters (broll uses "use_count", audio uses "count")
+        for count_key in ("use_count", "count"):
+            if count_key in remote_entry or count_key in local_entry:
+                combined[count_key] = max(
+                    int(remote_entry.get(count_key, 0) or 0),
+                    int(local_entry.get(count_key, 0) or 0),
+                )
+
+        # Keep the latest timestamp and corresponding last_game
+        r_last = str(remote_entry.get("last_used", ""))
+        l_last = str(local_entry.get("last_used", ""))
+        if l_last >= r_last:
+            if "last_used" in local_entry:
+                combined["last_used"] = local_entry["last_used"]
+            if "last_game" in local_entry:
+                combined["last_game"] = local_entry["last_game"]
+
+        # Merge history lists (broll_history.json) without losing entries
+        if isinstance(remote_entry.get("history"), list) or isinstance(
+            local_entry.get("history"), list
+        ):
+            r_hist = remote_entry.get("history") or []
+            l_hist = local_entry.get("history") or []
+            seen = {json.dumps(item, sort_keys=True) for item in r_hist}
+            merged_hist = list(r_hist)
+            for item in l_hist:
+                key = json.dumps(item, sort_keys=True)
+                if key not in seen:
+                    seen.add(key)
+                    merged_hist.append(item)
+            combined["history"] = merged_hist
+
+        merged[asset_name] = combined
+    return merged
+
+
+def _merge_json_state(filename: str, remote_bytes: bytes, local_bytes: bytes) -> bytes:
+    """Merges concurrent updates to an allowlisted JSON state file."""
+    try:
+        remote_data = json.loads(remote_bytes.decode("utf-8"))
+        local_data = json.loads(local_bytes.decode("utf-8"))
+    except Exception:
+        return local_bytes
+
+    if isinstance(remote_data, dict) and isinstance(local_data, dict):
+        if filename in HISTORY_STATE_FILES:
+            merged = _merge_history_dicts(remote_data, local_data)
+        else:
+            merged = {**remote_data, **local_data}
+        return (json.dumps(merged, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+
+    return local_bytes
+
+
+def restore_state(
+    repo_dir: str = BASE_DIR,
+    private_dir: str | None = None,
+    remote: str = DEFAULT_REMOTE,
+    branch: str = DEFAULT_BRANCH,
+) -> list[str]:
+    """
+    Restores allowlisted JSON state files from `<remote>/<branch>` into `private/`.
+    Records a baseline SHA-256 manifest so `save_state` can detect local modifications.
+    """
+    if private_dir is None:
+        private_dir = os.path.join(repo_dir, "private")
+    os.makedirs(private_dir, exist_ok=True)
+
+    baseline: dict[str, str] = {}
+    restored: list[str] = []
+
+    if not _fetch_state_branch(repo_dir, remote, branch):
+        print(f"ℹ️ Remote state branch '{branch}' not found yet; starting with fresh state.")
+        _write_baseline(private_dir, baseline)
+        return restored
+
+    ref = f"refs/remotes/{remote}/{branch}"
+    for filename in ALLOWED_STATE_FILES:
+        res = _run_git(["show", f"{ref}:{filename}"], cwd=repo_dir, check=False)
+        if res.returncode != 0:
+            continue
+        raw_bytes = res.stdout.encode("utf-8")
+        try:
+            json.loads(res.stdout)
+        except json.JSONDecodeError:
+            print(f"⚠️ Skipping invalid JSON in remote state branch: {filename}")
+            continue
+
+        dest = os.path.join(private_dir, filename)
+        with open(dest, "wb") as f:
+            f.write(raw_bytes)
+        baseline[filename] = _sha256_bytes(raw_bytes)
+        restored.append(filename)
+
+    _write_baseline(private_dir, baseline)
+    print(
+        f"✅ Restored {len(restored)} state file(s) from '{branch}': {', '.join(restored) or 'none'}"
+    )
+    return restored
+
+
+def _write_baseline(private_dir: str, baseline: dict[str, str]) -> None:
+    baseline_path = os.path.join(private_dir, BASELINE_FILENAME)
+    with open(baseline_path, "w", encoding="utf-8") as f:
+        json.dump(baseline, f, indent=2, sort_keys=True)
+
+
+def _load_baseline(private_dir: str) -> dict[str, str]:
+    baseline_path = os.path.join(private_dir, BASELINE_FILENAME)
+    if not os.path.isfile(baseline_path):
+        return {}
+    try:
+        with open(baseline_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+            return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def _audit_worktree_allowlist(worktree_dir: str) -> None:
+    """Raises RuntimeError if any non-allowlisted or credential file exists in the worktree."""
+    allowed_set = set(ALLOWED_STATE_FILES)
+    for root, dirs, files in os.walk(worktree_dir):
+        if ".git" in dirs:
+            dirs.remove(".git")
+        for name in files:
+            if name == ".git":
+                continue
+            rel = os.path.relpath(os.path.join(root, name), worktree_dir)
+            if rel in FORBIDDEN_CREDENTIAL_FILES or name in FORBIDDEN_CREDENTIAL_FILES:
+                raise RuntimeError(
+                    f"SECURITY GUARD: Credential file '{rel}' must never enter state branch!"
+                )
+            if rel not in allowed_set:
+                raise RuntimeError(
+                    f"SECURITY GUARD: Non-allowlisted file '{rel}' found in state worktree!"
+                )
+
+
+def save_state(
+    repo_dir: str = BASE_DIR,
+    private_dir: str | None = None,
+    remote: str = DEFAULT_REMOTE,
+    branch: str = DEFAULT_BRANCH,
+    workflow: str = "ci",
+    max_retries: int = 5,
+    base_backoff: float = 1.0,
+) -> bool:
+    """
+    Saves modified allowlisted JSON state files from `private/` to the orphan `automation-state`
+    branch using a temporary git worktree and a push retry loop to prevent parallel workflow
+    overwrites. Returns True if a new commit was pushed, False if there were no changes.
+    """
+    if private_dir is None:
+        private_dir = os.path.join(repo_dir, "private")
+
+    if not os.path.isdir(private_dir):
+        print("ℹ️ No private/ directory found; skipping state save.")
+        return False
+
+    baseline = _load_baseline(private_dir)
+
+    # Collect valid local allowlisted JSON files
+    local_files: dict[str, bytes] = {}
+    for filename in ALLOWED_STATE_FILES:
+        src = os.path.join(private_dir, filename)
+        if not os.path.isfile(src) or os.path.islink(src):
+            continue
+        with open(src, "rb") as f:
+            raw = f.read()
+        try:
+            json.loads(raw.decode("utf-8"))
+        except Exception:
+            print(f"⚠️ Skipping invalid JSON in local private/{filename}")
+            continue
+        local_files[filename] = raw
+
+    if not local_files:
+        print("ℹ️ No allowlisted state files present in private/; nothing to save.")
+        return False
+
+    last_error = ""
+    for attempt in range(1, max_retries + 1):
+        worktree_dir = tempfile.mkdtemp(prefix="ci_state_worktree_")
+        temp_orphan_branch: str | None = None
+        try:
+            branch_exists = _fetch_state_branch(repo_dir, remote, branch)
+            if branch_exists:
+                ref = f"refs/remotes/{remote}/{branch}"
+                _run_git(["worktree", "add", "--detach", worktree_dir, ref], cwd=repo_dir)
+            else:
+                _run_git(["worktree", "add", "--detach", worktree_dir, "HEAD"], cwd=repo_dir)
+                temp_orphan_branch = f"_tmp_orphan_{os.getpid()}_{attempt}"
+                _run_git(["checkout", "--orphan", temp_orphan_branch], cwd=worktree_dir)
+                _run_git(["rm", "-rf", "--ignore-unmatch", "."], cwd=worktree_dir)
+                # Remove any untracked directories/files left over in the worktree except .git
+                for entry in os.listdir(worktree_dir):
+                    if entry == ".git":
+                        continue
+                    full_path = os.path.join(worktree_dir, entry)
+                    if os.path.isdir(full_path) and not os.path.islink(full_path):
+                        shutil.rmtree(full_path)
+                    else:
+                        os.unlink(full_path)
+
+            # Remove any unexpected files from existing branch (defensive cleanup)
+            for entry in os.listdir(worktree_dir):
+                if entry == ".git":
+                    continue
+                if entry not in ALLOWED_STATE_FILES:
+                    full_path = os.path.join(worktree_dir, entry)
+                    if os.path.isdir(full_path) and not os.path.islink(full_path):
+                        shutil.rmtree(full_path)
+                    else:
+                        os.unlink(full_path)
+
+            # Apply allowlisted files, preserving concurrent remote updates
+            for filename, local_bytes in local_files.items():
+                local_hash = _sha256_bytes(local_bytes)
+                baseline_hash = baseline.get(filename)
+                dest = os.path.join(worktree_dir, filename)
+                remote_exists = os.path.isfile(dest)
+
+                if remote_exists:
+                    with open(dest, "rb") as f:
+                        remote_bytes = f.read()
+                    remote_hash = _sha256_bytes(remote_bytes)
+
+                    # If this run did not modify the file, keep remote's version
+                    if baseline_hash is not None and local_hash == baseline_hash:
+                        continue
+
+                    # If remote also changed since our restore, merge JSON dicts
+                    if remote_hash != baseline_hash:
+                        final_bytes = _merge_json_state(filename, remote_bytes, local_bytes)
+                    else:
+                        final_bytes = local_bytes
+                else:
+                    final_bytes = local_bytes
+
+                with open(dest, "wb") as f:
+                    f.write(final_bytes)
+
+            _audit_worktree_allowlist(worktree_dir)
+
+            # Stage ONLY allowlisted files (and any removals)
+            _run_git(["add", "-A"], cwd=worktree_dir)
+
+            staged = _run_git(["ls-files"], cwd=worktree_dir).stdout.splitlines()
+            for staged_path in staged:
+                if (
+                    staged_path not in ALLOWED_STATE_FILES
+                    or staged_path in FORBIDDEN_CREDENTIAL_FILES
+                ):
+                    raise RuntimeError(
+                        f"SECURITY GUARD: Staged file '{staged_path}' is not in allowlist!"
+                    )
+
+            status = _run_git(["status", "--porcelain"], cwd=worktree_dir).stdout.strip()
+            if not status:
+                print(f"ℹ️ No state changes to persist to '{branch}'.")
+                return False
+
+            ts = datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+            commit_msg = f"chore(ci-state): update automation state from {workflow} ({ts})"
+            _run_git(
+                [
+                    "-c",
+                    "user.name=github-actions[bot]",
+                    "-c",
+                    "user.email=41898282+github-actions[bot]@users.noreply.github.com",
+                    "commit",
+                    "-m",
+                    commit_msg,
+                ],
+                cwd=worktree_dir,
+            )
+
+            push_res = _run_git(
+                ["push", remote, f"HEAD:refs/heads/{branch}"],
+                cwd=worktree_dir,
+                check=False,
+            )
+            if push_res.returncode == 0:
+                print(
+                    f"✅ Persisted automation state to '{branch}' (attempt {attempt}/{max_retries})."
+                )
+                return True
+
+            last_error = (push_res.stderr or push_res.stdout).strip()
+            print(f"⚠️ Push to '{branch}' rejected on attempt {attempt}/{max_retries}; retrying...")
+            if attempt < max_retries and base_backoff > 0:
+                delay = base_backoff * (2 ** (attempt - 1)) + random.uniform(0.0, 0.5)
+                time.sleep(delay)
+        finally:
+            _run_git(["worktree", "remove", "--force", worktree_dir], cwd=repo_dir, check=False)
+            if os.path.exists(worktree_dir):
+                shutil.rmtree(worktree_dir, ignore_errors=True)
+            if temp_orphan_branch:
+                _run_git(["branch", "-D", temp_orphan_branch], cwd=repo_dir, check=False)
+
+    raise RuntimeError(
+        f"Failed to push automation state to '{branch}' after {max_retries} attempts: {last_error}"
+    )
+
+
+def record_tiktok_hash(
+    hash_file: str,
+    config_path: str | None = None,
+    repo_dir: str = BASE_DIR,
+) -> str | None:
+    """Records the SHA-256 hash of private/tiktok_config.json without logging secret values."""
+    if config_path is None:
+        config_path = os.path.join(repo_dir, "private", "tiktok_config.json")
+
+    digest = _sha256_file(config_path)
+    parent = os.path.dirname(os.path.abspath(hash_file))
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    with open(hash_file, "w", encoding="utf-8") as f:
+        f.write(digest or "")
+
+    if digest:
+        print("🔐 Recorded baseline fingerprint for private/tiktok_config.json.")
+    else:
+        print("ℹ️ No private/tiktok_config.json present; baseline fingerprint empty.")
+    return digest
+
+
+def sync_tiktok_secret(
+    hash_file: str,
+    config_path: str | None = None,
+    repo_dir: str = BASE_DIR,
+    secret_name: str = "TIKTOK_CONFIG",
+    repo: str | None = None,
+    token: str | None = None,
+) -> bool:
+    """
+    Detects changes to private/tiktok_config.json and updates the TIKTOK_CONFIG repository
+    secret via `gh secret set` using SECRETS_WRITE_TOKEN. Never logs any secret values.
+    Returns True if the secret was updated, False otherwise.
+    """
+    if config_path is None:
+        config_path = os.path.join(repo_dir, "private", "tiktok_config.json")
+
+    if not os.path.isfile(config_path) or os.path.islink(config_path):
+        print("ℹ️ private/tiktok_config.json not found; skipping TikTok secret sync.")
+        return False
+
+    previous_hash = ""
+    if os.path.isfile(hash_file):
+        with open(hash_file, "r", encoding="utf-8") as f:
+            previous_hash = f.read().strip()
+
+    with open(config_path, "rb") as f:
+        raw_bytes = f.read()
+
+    current_hash = _sha256_bytes(raw_bytes)
+    if previous_hash and current_hash == previous_hash:
+        print("ℹ️ TikTok OAuth config unchanged; no secret update needed.")
+        return False
+
+    # Validate JSON structure before overwriting the repository secret
+    try:
+        parsed = json.loads(raw_bytes.decode("utf-8"))
+    except Exception:
+        print("⚠️ private/tiktok_config.json is not valid JSON; refusing to overwrite secret.")
+        return False
+
+    if (
+        not isinstance(parsed, dict)
+        or not parsed.get("access_token")
+        or not parsed.get("refresh_token")
+    ):
+        print(
+            "⚠️ private/tiktok_config.json is missing access_token or refresh_token; refusing to overwrite secret."
+        )
+        return False
+
+    write_token = token if token is not None else os.environ.get("SECRETS_WRITE_TOKEN", "")
+    if not write_token.strip():
+        print(
+            "::warning::TikTok OAuth tokens rotated, but SECRETS_WRITE_TOKEN is not configured; "
+            "cannot update TIKTOK_CONFIG repository secret."
+        )
+        return False
+
+    target_repo = repo or os.environ.get("GITHUB_REPOSITORY", "shahakz11/FootyArcade")
+
+    env = os.environ.copy()
+    env["GH_TOKEN"] = write_token
+
+    res = subprocess.run(
+        ["gh", "secret", "set", secret_name, "--repo", target_repo],
+        input=raw_bytes.decode("utf-8"),
+        text=True,
+        capture_output=True,
+        env=env,
+        check=False,
+    )
+    if res.returncode != 0:
+        raise RuntimeError(
+            f"Failed to update repository secret '{secret_name}' (gh exit code {res.returncode})."
+        )
+
+    print(f"✅ Updated repository secret '{secret_name}' after TikTok OAuth token rotation.")
+    return True
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="CI automation state & TikTok secret sync tool.")
+    subparsers = parser.add_subparsers(dest="command", required=True)
+
+    restore_p = subparsers.add_parser(
+        "restore", help="Restore allowlisted state files from branch."
+    )
+    restore_p.add_argument("--repo-dir", default=BASE_DIR)
+    restore_p.add_argument("--private-dir", default=None)
+    restore_p.add_argument("--remote", default=DEFAULT_REMOTE)
+    restore_p.add_argument("--branch", default=DEFAULT_BRANCH)
+
+    save_p = subparsers.add_parser("save", help="Save allowlisted state files to orphan branch.")
+    save_p.add_argument("--repo-dir", default=BASE_DIR)
+    save_p.add_argument("--private-dir", default=None)
+    save_p.add_argument("--remote", default=DEFAULT_REMOTE)
+    save_p.add_argument("--branch", default=DEFAULT_BRANCH)
+    save_p.add_argument("--workflow", default="ci")
+    save_p.add_argument("--max-retries", type=int, default=5)
+
+    hash_p = subparsers.add_parser(
+        "record-tiktok-hash", help="Record baseline SHA-256 fingerprint of tiktok_config.json."
+    )
+    hash_p.add_argument("--hash-file", required=True)
+    hash_p.add_argument("--config-path", default=None)
+    hash_p.add_argument("--repo-dir", default=BASE_DIR)
+
+    sync_p = subparsers.add_parser(
+        "sync-tiktok-secret", help="Update TIKTOK_CONFIG secret if tiktok_config.json changed."
+    )
+    sync_p.add_argument("--hash-file", required=True)
+    sync_p.add_argument("--config-path", default=None)
+    sync_p.add_argument("--repo-dir", default=BASE_DIR)
+    sync_p.add_argument("--secret-name", default="TIKTOK_CONFIG")
+    sync_p.add_argument("--repo", default=None)
+
+    args = parser.parse_args(argv)
+
+    if args.command == "restore":
+        restore_state(
+            repo_dir=args.repo_dir,
+            private_dir=args.private_dir,
+            remote=args.remote,
+            branch=args.branch,
+        )
+        return 0
+    if args.command == "save":
+        save_state(
+            repo_dir=args.repo_dir,
+            private_dir=args.private_dir,
+            remote=args.remote,
+            branch=args.branch,
+            workflow=args.workflow,
+            max_retries=args.max_retries,
+        )
+        return 0
+    if args.command == "record-tiktok-hash":
+        record_tiktok_hash(
+            hash_file=args.hash_file,
+            config_path=args.config_path,
+            repo_dir=args.repo_dir,
+        )
+        return 0
+    if args.command == "sync-tiktok-secret":
+        sync_tiktok_secret(
+            hash_file=args.hash_file,
+            config_path=args.config_path,
+            repo_dir=args.repo_dir,
+            secret_name=args.secret_name,
+            repo=args.repo,
+        )
+        return 0
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
