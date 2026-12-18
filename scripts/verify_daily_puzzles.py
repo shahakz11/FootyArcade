@@ -936,6 +936,29 @@ class PuzzleVerifier:
             for p in self.all_players
             if p.get("Nationality")
         }
+        self._player_ids = {
+            str(p.get("player_id")).strip()
+            for p in self.all_players
+            if isinstance(p, dict)
+            and p.get("player_id") is not None
+            and str(p.get("player_id")).strip()
+        }
+        self._player_nationalities_by_norm = {}
+        for p in self.all_players:
+            if not isinstance(p, dict):
+                continue
+            p_nat = (p.get("Nationality") or "").strip()
+            if not p_nat:
+                continue
+            canon_nat = normalize_nationality(p_nat)
+            p_name = normalize_str(p.get("Name", ""))
+            if p_name:
+                self._player_nationalities_by_norm.setdefault(p_name, set()).add(canon_nat)
+            for alias in p.get("Aliases") or p.get("aliases") or []:
+                alias_norm = normalize_str(alias)
+                if alias_norm:
+                    self._player_nationalities_by_norm.setdefault(alias_norm, set()).add(canon_nat)
+        self._played_with_pair_clubs = None
         self.issues = []
         self.fixes = []
         self.ai_checks = []
@@ -1846,6 +1869,8 @@ class PuzzleVerifier:
 
         summary_lines = []
         step_combos = []
+        target_norm = normalize_str(target) if target else ""
+        prev_valid_len = None
         for st in steps:
             s_num = st.get("step_number", 1)
             club = st.get("club", "")
@@ -1860,8 +1885,25 @@ class PuzzleVerifier:
                     "player_chain", puzzle_num, "ERROR", f"Step {s_num} has 0 valid players"
                 )
             else:
+                if prev_valid_len is not None and len(valid) > prev_valid_len:
+                    self.log_issue(
+                        "player_chain",
+                        puzzle_num,
+                        "ERROR",
+                        f"Step {s_num} valid_players pool increased from {prev_valid_len} to {len(valid)} (must be non-increasing)",
+                    )
+                valid_norms = set()
                 for vp in valid:
                     self.ensure_player_exists(vp, "player_chain", puzzle_num)
+                    valid_norms.add(normalize_str(vp))
+                if target_norm and target_norm not in valid_norms:
+                    self.log_issue(
+                        "player_chain",
+                        puzzle_num,
+                        "ERROR",
+                        f"Step {s_num} valid_players pool does not include target_player '{target}'",
+                    )
+            prev_valid_len = len(valid) if isinstance(valid, list) else 0
 
             summary_lines.append(
                 f"- Step {s_num}: Clubs combination {active_clubs} ({len(valid)} qualifying players: e.g. {valid[:3]})"
@@ -1901,7 +1943,8 @@ class PuzzleVerifier:
         step_combos = []
         for st in steps:
             s_num = st.get("step_number", 1)
-            nat = st.get("nationality", "")
+            nat = (st.get("nationality") or "").strip()
+            req_nat = normalize_nationality(nat) if nat else ""
             valid = st.get("valid_players", [])
 
             if not valid or len(valid) == 0:
@@ -1909,16 +1952,20 @@ class PuzzleVerifier:
                     "passport_fc", puzzle_num, "ERROR", f"Step {s_num} ({nat}) has 0 valid players"
                 )
             else:
-                if s_num >= 2 and len(valid) < 1:
-                    self.log_issue(
-                        "passport_fc",
-                        puzzle_num,
-                        "ERROR",
-                        f"Step {s_num} ({nat}) has insufficient responses",
-                    )
-
                 for vp in valid:
                     self.ensure_player_exists(vp, "passport_fc", puzzle_num, nationality=nat)
+                    if req_nat:
+                        known_nats = self._player_nationalities_by_norm.get(normalize_str(vp))
+                        if known_nats and req_nat not in known_nats:
+                            self.log_issue(
+                                "passport_fc",
+                                puzzle_num,
+                                "ERROR",
+                                f"Step {s_num} ({nat}): player '{vp}' nationality mismatch vs all_players.json "
+                                f"(expected '{req_nat}', found {sorted(known_nats)})",
+                                "player",
+                                vp,
+                            )
 
             summary_lines.append(
                 f"- Step {s_num} ({nat}): {len(valid)} qualifying players (e.g. {valid[:3]})"
@@ -2477,6 +2524,270 @@ class PuzzleVerifier:
             },
         )
 
+    def _normalize_club_key(self, club_name):
+        norm = footy_normalize_club_str(club_name)
+        canon = footy_canonical_club(norm) if norm else ""
+        return canon or normalize_str(club_name)
+
+    def _get_played_with_pair_clubs(self, root_dir=PROJECT_ROOT):
+        """Lazily index (player_a_norm, player_b_norm) -> set[canonical_club] from daily_played_with_games.csv."""
+        if self._played_with_pair_clubs is not None:
+            return self._played_with_pair_clubs
+        pair_clubs = {}
+        pw_path = os.path.join(root_dir, "daily_played_with_games.csv")
+        if os.path.exists(pw_path):
+            with open(pw_path, "r", encoding="utf-8", newline="") as f:
+                for row in csv.DictReader(f):
+                    m_norm = normalize_str(row.get("mystery_player", ""))
+                    t_norm = normalize_str(row.get("teammate_name", ""))
+                    raw_clubs = row.get("shared_clubs", "")
+                    if not (m_norm and t_norm and raw_clubs):
+                        continue
+                    try:
+                        clubs = json.loads(raw_clubs)
+                    except Exception:
+                        continue
+                    if not isinstance(clubs, list):
+                        continue
+                    club_keys = {self._normalize_club_key(c) for c in clubs if c}
+                    if club_keys:
+                        pair_key = tuple(sorted((m_norm, t_norm)))
+                        pair_clubs.setdefault(pair_key, set()).update(club_keys)
+        self._played_with_pair_clubs = pair_clubs
+        return pair_clubs
+
+    def audit_supporting_datasets(self, root_dir=PROJECT_ROOT):
+        """
+        Deterministic Tier 1 audit of supporting JSON datasets:
+        - data/player_career_stats_summary.json
+        - historical_careers.json
+        """
+        issues_before = len(self.issues)
+        canonical_set = get_canonical_nationalities(root_dir=root_dir)
+
+        def _check_nat(dataset_label, entry_label, raw_val, allow_empty=False):
+            val = "" if raw_val is None else str(raw_val).strip()
+            if not val:
+                if not allow_empty:
+                    self.log_issue(
+                        dataset_label,
+                        0,
+                        "ERROR",
+                        f"{entry_label}: missing or empty nationality",
+                    )
+                return
+            if val.lower() in ("unknown", "nan", "none"):
+                if not allow_empty:
+                    self.log_issue(
+                        dataset_label,
+                        0,
+                        "ERROR",
+                        f"{entry_label}: invalid placeholder nationality '{val}'",
+                    )
+                return
+            if val in GERMAN_TRANSFERMARKT_LABELS:
+                self.log_issue(
+                    dataset_label,
+                    0,
+                    "ERROR",
+                    f"{entry_label}: German Transfermarkt nationality label '{val}'",
+                )
+                return
+            canon = normalize_nationality(val, root_dir=root_dir)
+            if canon != val:
+                self.log_issue(
+                    dataset_label,
+                    0,
+                    "ERROR",
+                    f"{entry_label}: non-canonical nationality '{val}' (expected '{canon}')",
+                )
+                return
+            if val not in canonical_set or not is_known_nationality(val, root_dir=root_dir):
+                self.log_issue(
+                    dataset_label,
+                    0,
+                    "ERROR",
+                    f"{entry_label}: unmapped nationality '{val}' not in data/nationality_taxonomy.json",
+                )
+
+        # 1. Audit data/player_career_stats_summary.json
+        pcs_path = os.path.join(root_dir, "data", "player_career_stats_summary.json")
+        if os.path.exists(pcs_path):
+            try:
+                with open(pcs_path, "r", encoding="utf-8") as f:
+                    pcs = json.load(f)
+            except Exception as exc:
+                self.log_issue(
+                    "player_career_stats_summary",
+                    0,
+                    "ERROR",
+                    f"data/player_career_stats_summary.json: failed to parse JSON ({exc})",
+                )
+                pcs = None
+
+            if pcs is not None:
+                if not isinstance(pcs, dict):
+                    self.log_issue(
+                        "player_career_stats_summary",
+                        0,
+                        "ERROR",
+                        "data/player_career_stats_summary.json: top-level JSON must be an object",
+                    )
+                else:
+                    profiles = pcs.get("profiles")
+                    count = pcs.get("count")
+                    if not isinstance(profiles, dict):
+                        self.log_issue(
+                            "player_career_stats_summary",
+                            0,
+                            "ERROR",
+                            "data/player_career_stats_summary.json: 'profiles' must be an object",
+                        )
+                    else:
+                        if not isinstance(count, int) or count != len(profiles):
+                            self.log_issue(
+                                "player_career_stats_summary",
+                                0,
+                                "ERROR",
+                                f"data/player_career_stats_summary.json: count={count!r} does not match len(profiles)={len(profiles)}",
+                            )
+                        for key, prof in profiles.items():
+                            label = f"data/player_career_stats_summary.json[{key}]"
+                            if not isinstance(prof, dict):
+                                self.log_issue(
+                                    "player_career_stats_summary",
+                                    0,
+                                    "ERROR",
+                                    f"{label}: profile entry must be an object",
+                                )
+                                continue
+                            pid = prof.get("player_id")
+                            pid_str = "" if pid is None else str(pid).strip()
+                            if not pid_str or pid_str != str(key):
+                                self.log_issue(
+                                    "player_career_stats_summary",
+                                    0,
+                                    "ERROR",
+                                    f"{label}: player_id={pid!r} does not match profile key '{key}'",
+                                )
+                            elif pid_str not in self._player_ids:
+                                self.log_issue(
+                                    "player_career_stats_summary",
+                                    0,
+                                    "ERROR",
+                                    f"{label} ({prof.get('name', '')}): player_id '{pid_str}' missing from all_players.json",
+                                )
+                            _check_nat(
+                                "player_career_stats_summary",
+                                f"{label} ({prof.get('name', '')})",
+                                prof.get("nationality", ""),
+                                allow_empty=True,
+                            )
+                            peak_mv = prof.get("peak_market_value")
+                            if isinstance(peak_mv, (int, float)) and peak_mv < 0:
+                                self.log_issue(
+                                    "player_career_stats_summary",
+                                    0,
+                                    "ERROR",
+                                    f"{label}: negative peak_market_value={peak_mv}",
+                                )
+                            club_sec = prof.get("club")
+                            if not isinstance(club_sec, dict):
+                                self.log_issue(
+                                    "player_career_stats_summary",
+                                    0,
+                                    "ERROR",
+                                    f"{label}: missing or invalid 'club' stats object",
+                                )
+                            else:
+                                clubs = club_sec.get("clubs")
+                                if not isinstance(clubs, list) or any(
+                                    not isinstance(c, str) or not c.strip() for c in clubs
+                                ):
+                                    self.log_issue(
+                                        "player_career_stats_summary",
+                                        0,
+                                        "ERROR",
+                                        f"{label}: club.clubs must be a list of non-empty strings",
+                                    )
+                            for sec_name in ("club", "international", "overall"):
+                                sec_data = prof.get(sec_name)
+                                if isinstance(sec_data, dict):
+                                    for stat_k, stat_v in sec_data.items():
+                                        if (
+                                            isinstance(stat_v, (int, float))
+                                            and not isinstance(stat_v, bool)
+                                            and stat_v < 0
+                                        ):
+                                            self.log_issue(
+                                                "player_career_stats_summary",
+                                                0,
+                                                "ERROR",
+                                                f"{label}: negative stat {sec_name}.{stat_k}={stat_v}",
+                                            )
+
+        # 2. Audit historical_careers.json
+        hc_path = os.path.join(root_dir, "historical_careers.json")
+        if os.path.exists(hc_path):
+            try:
+                with open(hc_path, "r", encoding="utf-8") as f:
+                    hc = json.load(f)
+            except Exception as exc:
+                self.log_issue(
+                    "historical_careers",
+                    0,
+                    "ERROR",
+                    f"historical_careers.json: failed to parse JSON ({exc})",
+                )
+                hc = None
+
+            if hc is not None:
+                if not isinstance(hc, dict) or not hc:
+                    self.log_issue(
+                        "historical_careers",
+                        0,
+                        "ERROR",
+                        "historical_careers.json: top-level JSON must be a non-empty object",
+                    )
+                else:
+                    for pname, rec in hc.items():
+                        label = f"historical_careers.json['{pname}']"
+                        if not isinstance(rec, dict):
+                            self.log_issue(
+                                "historical_careers",
+                                0,
+                                "ERROR",
+                                f"{label}: entry must be an object",
+                            )
+                            continue
+                        if normalize_str(pname) not in self.player_set:
+                            self.log_issue(
+                                "historical_careers",
+                                0,
+                                "ERROR",
+                                f"{label}: player '{pname}' missing from all_players.json",
+                            )
+                        _check_nat(
+                            "historical_careers",
+                            label,
+                            rec.get("nationality", ""),
+                            allow_empty=False,
+                        )
+                        clubs = rec.get("clubs")
+                        if (
+                            not isinstance(clubs, list)
+                            or not clubs
+                            or any(not isinstance(c, str) or not c.strip() for c in clubs)
+                        ):
+                            self.log_issue(
+                                "historical_careers",
+                                0,
+                                "ERROR",
+                                f"{label}: 'clubs' must be a non-empty list of non-empty strings",
+                            )
+
+        return len(self.issues) - issues_before
+
     def audit_teammates(self, puzzle_num):
         from fetch_daily import load_teammates
 
@@ -2488,6 +2799,9 @@ class PuzzleVerifier:
 
         main_player = game_data.get("main_player") or {}
         main_name = (main_player.get("name") or "").strip()
+        main_norm = normalize_str(main_name) if main_name else ""
+        main_id = main_player.get("player_id")
+        main_id_str = "" if main_id is None else str(main_id).strip()
         if not main_name:
             self.log_issue("teammates", puzzle_num, "ERROR", "Missing main_player name")
         else:
@@ -2508,15 +2822,51 @@ class PuzzleVerifier:
                 "teammates", puzzle_num, "ERROR", f"Expected 10 teammates, found {len(teammates)}"
             )
 
+        pw_pair_clubs = self._get_played_with_pair_clubs()
+        seen_teammates = set()
         prev_val = None
         for idx, t in enumerate(teammates, 1):
             t_name = (t.get("name") or "").strip()
+            t_norm = normalize_str(t_name) if t_name else ""
+            t_id = t.get("player_id")
+            t_id_str = "" if t_id is None else str(t_id).strip()
             if not t_name:
                 self.log_issue(
                     "teammates", puzzle_num, "ERROR", f"Empty teammate name at round {idx}"
                 )
             else:
                 self.ensure_player_exists(t_name, "teammates", puzzle_num)
+                if (main_id_str and t_id_str and t_id_str == main_id_str) or (
+                    main_norm and t_norm == main_norm
+                ):
+                    self.log_issue(
+                        "teammates",
+                        puzzle_num,
+                        "ERROR",
+                        f"Round {idx} lists main player '{main_name}' as own teammate",
+                    )
+                dedupe_key = ("id", t_id_str) if t_id_str else ("name", t_norm)
+                if dedupe_key in seen_teammates:
+                    self.log_issue(
+                        "teammates",
+                        puzzle_num,
+                        "ERROR",
+                        f"Duplicate teammate '{t_name}' at round {idx}",
+                    )
+                seen_teammates.add(dedupe_key)
+
+            raw_matches = t.get("matches_together")
+            try:
+                matches_together = int(raw_matches) if raw_matches is not None else 0
+            except (TypeError, ValueError):
+                matches_together = 0
+            if matches_together <= 0:
+                self.log_issue(
+                    "teammates",
+                    puzzle_num,
+                    "ERROR",
+                    f"Teammate '{t_name}' at round {idx} has non-positive matches_together ({raw_matches!r})",
+                )
 
             t_val = float(t.get("peak_value_eur") or 0)
             if t_val <= 10_000_000:
@@ -2543,10 +2893,24 @@ class PuzzleVerifier:
                     "ERROR",
                     f"Teammate '{t_name}' missing valid Transfermarkt image_url",
                 )
-            if not (t.get("shared_clubs") or []):
+            shared_clubs = t.get("shared_clubs") or []
+            if not shared_clubs:
                 self.log_issue(
                     "teammates", puzzle_num, "ERROR", f"Teammate '{t_name}' missing shared_clubs"
                 )
+            elif main_norm and t_norm:
+                pair_key = tuple(sorted((main_norm, t_norm)))
+                pw_clubs = pw_pair_clubs.get(pair_key)
+                if pw_clubs:
+                    t_club_keys = {self._normalize_club_key(c) for c in shared_clubs if c}
+                    if not (t_club_keys & pw_clubs):
+                        self.log_issue(
+                            "teammates",
+                            puzzle_num,
+                            "ERROR",
+                            f"Cross-mode shared_clubs mismatch for '{main_name}' & '{t_name}': "
+                            f"teammates={shared_clubs} vs played_with={sorted(pw_clubs)}",
+                        )
 
         question = f"Did all 10 teammates ({main_name}) play together at the listed shared clubs?"
         summary_str = (
@@ -3048,6 +3412,19 @@ GAME_CSV_SCHEMAS = {
         },
         "pool_fields": {"home_hidden_players": None, "away_hidden_players": None},
     },
+    "teammates": {
+        "csv_resolver": lambda _pnum: "daily_teammates_games.csv",
+        "fields": {
+            "player_id",
+            "name",
+            "nationality",
+            "position",
+            "peak_value_eur",
+            "image_url",
+            "teammates",
+        },
+        "pool_fields": {},
+    },
 }
 
 
@@ -3502,6 +3879,7 @@ def verify_nationality_taxonomy(root_dir=PROJECT_ROOT, verifier=None):
         ("daily_played_with_games.csv", ["mystery_nationality", "teammate_nationality"]),
         ("daily_destination_games.csv", ["country_of_citizenship"]),
         ("daily_player_chain_games.csv", ["target_nationality"]),
+        ("daily_teammates_games.csv", ["nationality"]),
     ]
     for fname, cols in csv_checks:
         fpath = os.path.join(root_dir, fname)
@@ -3570,6 +3948,22 @@ def verify_nationality_taxonomy(root_dir=PROJECT_ROOT, verifier=None):
                                 errors.append(
                                     f"daily_linem_up_games.csv (Day {gday}): Fallback globe '🌐' for {p.get('player_name')} ({nat})"
                                 )
+
+    # 7. daily_teammates_games.csv (nested teammates[].nationality)
+    tm_csv_path = os.path.join(root_dir, "daily_teammates_games.csv")
+    if os.path.exists(tm_csv_path):
+        seen_tm_nested = set()
+        with open(tm_csv_path, "r", encoding="utf-8", newline="") as f:
+            for row in csv.DictReader(f):
+                raw_tms = row.get("teammates")
+                if not raw_tms:
+                    continue
+                for tm in json.loads(raw_tms):
+                    if isinstance(tm, dict):
+                        nat = tm.get("nationality", "")
+                        if nat and nat not in seen_tm_nested:
+                            seen_tm_nested.add(nat)
+                            _check_value("daily_teammates_games.csv[teammates[].nationality]", nat)
 
     if verifier is not None:
         for err in errors:
@@ -3742,7 +4136,7 @@ def main():
             "  ✓ [nationality_taxonomy] Zero split nations, zero German labels, zero unmapped nationalities, zero '🌐' fallback flags."
         )
 
-    # Phase 0.75: Master catalog integrity audit (runs on --all-days or --audit-master-entities)
+    # Phase 0.75: Master catalog & supporting JSON dataset integrity audits
     if args.all_days or args.audit_master_entities:
         master_issues = verifier.audit_master_entities()
         if master_issues == 0:
@@ -3753,6 +4147,16 @@ def main():
             print(
                 f"  ❌ [master_entities] Found {master_issues} master catalog integrity issue(s)."
             )
+
+    dataset_issues = verifier.audit_supporting_datasets(root_dir=PROJECT_ROOT)
+    if dataset_issues == 0:
+        print(
+            "  ✓ [supporting_datasets] data/player_career_stats_summary.json and historical_careers.json passed schema, parity, taxonomy, and ID alignment checks."
+        )
+    else:
+        print(
+            f"  ❌ [supporting_datasets] Found {dataset_issues} supporting JSON dataset issue(s)."
+        )
 
     # Phase 1: Tier 1 Deterministic Audits (across all cycleDays or requested offsets)
     for g in games:

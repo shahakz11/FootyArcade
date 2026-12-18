@@ -63,6 +63,7 @@ jobs:
             tests/test_player_catalog_dedupe.py \
             tests/test_player_disambiguation.py \
             tests/test_reduced_motion.py \
+            tests/test_render_helpers.py \
             tests/test_repo_hygiene.py \
             tests/test_responsive_reflow.py \
             tests/test_rules_modal_navigation.py \
