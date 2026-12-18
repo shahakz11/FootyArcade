@@ -1189,6 +1189,10 @@ def filter_and_canonicalize_players(player_list, config):
                     elif "player_name" in existing:
                         existing["player_name"] = best_name
 
+                # Preserve optional Disambiguator if incoming has one and existing does not
+                if item.get("Disambiguator") and not existing.get("Disambiguator"):
+                    existing["Disambiguator"] = item["Disambiguator"]
+
                 # Merge Aliases
                 merged_aliases = _merge_aliases(
                     existing.get("Aliases") or existing.get("aliases") or [],
