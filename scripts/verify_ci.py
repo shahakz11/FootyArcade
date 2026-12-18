@@ -150,8 +150,8 @@ STAGES: dict[str, tuple[Check, ...]] = {
             runtime="python",
             args=(
                 "scripts/verify_daily_puzzles.py",
-                "--offsets",
-                "0-7",
+                "--all-days",
+                "--strict-league-data",
                 "--no-ai-guard",
                 "--no-fix",
                 "--no-report-sheet",

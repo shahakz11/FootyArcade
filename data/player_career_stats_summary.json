@@ -830,7 +830,7 @@
     "3202": {
       "player_id": 3202,
       "name": "Kolo Touré",
-      "nationality": "Cote d'Ivoire",
+      "nationality": "Ivory Coast",
       "position": "Defender",
       "sub_position": "Centre-Back",
       "peak_market_value": 22000000.0,
@@ -1944,7 +1944,7 @@
     "3924": {
       "player_id": 3924,
       "name": "Didier Drogba",
-      "nationality": "Cote d'Ivoire",
+      "nationality": "Ivory Coast",
       "position": "Attack",
       "sub_position": "Centre-Forward",
       "peak_market_value": 40000000.0,
@@ -4866,7 +4866,7 @@
     "7971": {
       "player_id": 7971,
       "name": "Salomon Kalou",
-      "nationality": "Cote d'Ivoire",
+      "nationality": "Ivory Coast",
       "position": "Attack",
       "sub_position": "Left Winger",
       "peak_market_value": 15000000.0,
@@ -5711,7 +5711,7 @@
     "13091": {
       "player_id": 13091,
       "name": "Yaya Touré",
-      "nationality": "Cote d'Ivoire",
+      "nationality": "Ivory Coast",
       "position": "Midfield",
       "sub_position": "Central Midfield",
       "peak_market_value": 36500000.0,
@@ -5887,7 +5887,7 @@
     "13389": {
       "player_id": 13389,
       "name": "Didier Zokora",
-      "nationality": "Cote d'Ivoire",
+      "nationality": "Ivory Coast",
       "position": "Midfield",
       "sub_position": "Defensive Midfield",
       "peak_market_value": 16000000.0,
@@ -6485,7 +6485,7 @@
     "15808": {
       "player_id": 15808,
       "name": "Romaric",
-      "nationality": "Cote d'Ivoire",
+      "nationality": "Ivory Coast",
       "position": "Midfield",
       "sub_position": "Defensive Midfield",
       "peak_market_value": 15000000.0,
@@ -9608,7 +9608,7 @@
     "28396": {
       "player_id": 28396,
       "name": "Edin Dzeko",
-      "nationality": "Bosnia-Herzegovina",
+      "nationality": "Bosnia and Herzegovina",
       "position": "Attack",
       "sub_position": "Centre-Forward",
       "peak_market_value": 32000000.0,
@@ -10422,7 +10422,7 @@
     "33481": {
       "player_id": 33481,
       "name": "Gervinho",
-      "nationality": "Cote d'Ivoire",
+      "nationality": "Ivory Coast",
       "position": "Attack",
       "sub_position": "Left Winger",
       "peak_market_value": 18500000.0,
@@ -13807,7 +13807,7 @@
     "43512": {
       "player_id": 43512,
       "name": "Ömer Toprak",
-      "nationality": "Türkiye",
+      "nationality": "Turkey",
       "position": "Defender",
       "sub_position": "Centre-Back",
       "peak_market_value": 20000000.0,
@@ -14144,7 +14144,7 @@
     "44162": {
       "player_id": 44162,
       "name": "Miralem Pjanić",
-      "nationality": "Bosnia-Herzegovina",
+      "nationality": "Bosnia and Herzegovina",
       "position": "Midfield",
       "sub_position": "Central Midfield",
       "peak_market_value": 70000000.0,
@@ -15005,7 +15005,7 @@
     "45671": {
       "player_id": 45671,
       "name": "Cenk Tosun",
-      "nationality": "Türkiye",
+      "nationality": "Turkey",
       "position": "Attack",
       "sub_position": "Centre-Forward",
       "peak_market_value": 23000000.0,
@@ -20490,7 +20490,7 @@
     "67556": {
       "player_id": 67556,
       "name": "Milan Djuric",
-      "nationality": "Bosnia-Herzegovina",
+      "nationality": "Bosnia and Herzegovina",
       "position": "Attack",
       "sub_position": "Centre-Forward",
       "peak_market_value": 1500000.0,
@@ -20953,7 +20953,7 @@
     "69006": {
       "player_id": 69006,
       "name": "Lacina Traore",
-      "nationality": "Cote d'Ivoire",
+      "nationality": "Ivory Coast",
       "position": "Attack",
       "sub_position": "Centre-Forward",
       "peak_market_value": 16000000.0,
@@ -23243,7 +23243,7 @@
     "80059": {
       "player_id": 80059,
       "name": "Serdar Dursun",
-      "nationality": "Türkiye",
+      "nationality": "Turkey",
       "position": "Attack",
       "sub_position": "Centre-Forward",
       "peak_market_value": 3500000.0,
@@ -23699,7 +23699,7 @@
     "81796": {
       "player_id": 81796,
       "name": "Sung-yueng Ki",
-      "nationality": "Korea, South",
+      "nationality": "South Korea",
       "position": "Midfield",
       "sub_position": "Defensive Midfield",
       "peak_market_value": 10000000.0,
@@ -23744,7 +23744,7 @@
     "81801": {
       "player_id": 81801,
       "name": "Chung-yong Lee",
-      "nationality": "Korea, South",
+      "nationality": "South Korea",
       "position": "Attack",
       "sub_position": "Right Winger",
       "peak_market_value": 7500000.0,
@@ -23967,7 +23967,7 @@
     "82130": {
       "player_id": 82130,
       "name": "Gökhan Töre",
-      "nationality": "Türkiye",
+      "nationality": "Turkey",
       "position": "Attack",
       "sub_position": "Right Winger",
       "peak_market_value": 15000000.0,
@@ -25629,7 +25629,7 @@
     "91845": {
       "player_id": 91845,
       "name": "Heung-min Son",
-      "nationality": "Korea, South",
+      "nationality": "South Korea",
       "position": "Attack",
       "sub_position": "Left Winger",
       "peak_market_value": 90000000.0,
@@ -25973,7 +25973,7 @@
     "94005": {
       "player_id": 94005,
       "name": "Sead Kolasinac",
-      "nationality": "Bosnia-Herzegovina",
+      "nationality": "Bosnia and Herzegovina",
       "position": "Defender",
       "sub_position": "Centre-Back",
       "peak_market_value": 20000000.0,
@@ -28207,7 +28207,7 @@
     "109217": {
       "player_id": 109217,
       "name": "Edin Visca",
-      "nationality": "Bosnia-Herzegovina",
+      "nationality": "Bosnia and Herzegovina",
       "position": "Attack",
       "sub_position": "Right Winger",
       "peak_market_value": 13000000.0,
@@ -29498,7 +29498,7 @@
     "118451": {
       "player_id": 118451,
       "name": "Tae-hee Nam",
-      "nationality": "Korea, South",
+      "nationality": "South Korea",
       "position": "Midfield",
       "sub_position": "Attacking Midfield",
       "peak_market_value": 4000000.0,
@@ -29628,7 +29628,7 @@
     "119031": {
       "player_id": 119031,
       "name": "Kaan Ayhan",
-      "nationality": "Türkiye",
+      "nationality": "Turkey",
       "position": "Midfield",
       "sub_position": "Defensive Midfield",
       "peak_market_value": 9000000.0,
@@ -31294,7 +31294,7 @@
     "126414": {
       "player_id": 126414,
       "name": "Hakan Çalhanoğlu",
-      "nationality": "Türkiye",
+      "nationality": "Turkey",
       "position": "Midfield",
       "sub_position": "Defensive Midfield",
       "peak_market_value": 45000000.0,
@@ -31467,7 +31467,7 @@
     "126640": {
       "player_id": 126640,
       "name": "Young-gwon Kim",
-      "nationality": "Korea, South",
+      "nationality": "South Korea",
       "position": "Defender",
       "sub_position": "Centre-Back",
       "peak_market_value": 1500000.0,
@@ -31861,7 +31861,7 @@
     "127032": {
       "player_id": 127032,
       "name": "Serge Aurier",
-      "nationality": "Cote d'Ivoire",
+      "nationality": "Ivory Coast",
       "position": "Defender",
       "sub_position": "Right-Back",
       "peak_market_value": 20000000.0,
@@ -34669,7 +34669,7 @@
     "142310": {
       "player_id": 142310,
       "name": "Willy Boly",
-      "nationality": "Cote d'Ivoire",
+      "nationality": "Ivory Coast",
       "position": "Defender",
       "sub_position": "Centre-Back",
       "peak_market_value": 18000000.0,
@@ -35246,7 +35246,7 @@
     "145988": {
       "player_id": 145988,
       "name": "Wilfried Zaha",
-      "nationality": "Cote d'Ivoire",
+      "nationality": "Ivory Coast",
       "position": "Attack",
       "sub_position": "Left Winger",
       "peak_market_value": 55000000.0,
@@ -37342,7 +37342,7 @@
     "164265": {
       "player_id": 164265,
       "name": "Dong-won Ji",
-      "nationality": "Korea, South",
+      "nationality": "South Korea",
       "position": "Attack",
       "sub_position": "Centre-Forward",
       "peak_market_value": 2500000.0,
@@ -39774,7 +39774,7 @@
     "178614": {
       "player_id": 178614,
       "name": "Jean Michaël Seri",
-      "nationality": "Cote d'Ivoire",
+      "nationality": "Ivory Coast",
       "position": "Midfield",
       "sub_position": "Defensive Midfield",
       "peak_market_value": 35000000.0,
@@ -40084,7 +40084,7 @@
     "181375": {
       "player_id": 181375,
       "name": "Sébastien Haller",
-      "nationality": "Cote d'Ivoire",
+      "nationality": "Ivory Coast",
       "position": "Attack",
       "sub_position": "Centre-Forward",
       "peak_market_value": 45000000.0,
@@ -40794,7 +40794,7 @@
     "182893": {
       "player_id": 182893,
       "name": "Seko Fofana",
-      "nationality": "Cote d'Ivoire",
+      "nationality": "Ivory Coast",
       "position": "Midfield",
       "sub_position": "Central Midfield",
       "peak_market_value": 32000000.0,
@@ -40840,7 +40840,7 @@
     "182894": {
       "player_id": 182894,
       "name": "Jean-Philippe Gbamin",
-      "nationality": "Cote d'Ivoire",
+      "nationality": "Ivory Coast",
       "position": "Defender",
       "sub_position": "Centre-Back",
       "peak_market_value": 30000000.0,
@@ -44910,7 +44910,7 @@
     "201876": {
       "player_id": 201876,
       "name": "Wai Wong",
-      "nationality": "Hongkong",
+      "nationality": "Hong Kong",
       "position": "Midfield",
       "sub_position": "Attacking Midfield",
       "peak_market_value": 250000.0,
@@ -47539,7 +47539,7 @@
     "216569": {
       "player_id": 216569,
       "name": "Jérémie Boga",
-      "nationality": "Cote d'Ivoire",
+      "nationality": "Ivory Coast",
       "position": "Attack",
       "sub_position": "Left Winger",
       "peak_market_value": 25000000.0,
@@ -47587,7 +47587,7 @@
     "216603": {
       "player_id": 216603,
       "name": "İrfan Can Kahveci",
-      "nationality": "Türkiye",
+      "nationality": "Turkey",
       "position": "Attack",
       "sub_position": "Right Winger",
       "peak_market_value": 11500000.0,
@@ -49970,7 +49970,7 @@
     "234781": {
       "player_id": 234781,
       "name": "Maxwel Cornet",
-      "nationality": "Cote d'Ivoire",
+      "nationality": "Ivory Coast",
       "position": "Attack",
       "sub_position": "Left Winger",
       "peak_market_value": 18000000.0,
@@ -50287,7 +50287,7 @@
     "236471": {
       "player_id": 236471,
       "name": "Ozan Tufan",
-      "nationality": "Türkiye",
+      "nationality": "Turkey",
       "position": "Midfield",
       "sub_position": "Central Midfield",
       "peak_market_value": 11000000.0,
@@ -51764,7 +51764,7 @@
     "244940": {
       "player_id": 244940,
       "name": "Salih Özcan",
-      "nationality": "Türkiye",
+      "nationality": "Turkey",
       "position": "Midfield",
       "sub_position": "Defensive Midfield",
       "peak_market_value": 17000000.0,
@@ -52804,7 +52804,7 @@
     "251075": {
       "player_id": 251075,
       "name": "Zeki Çelik",
-      "nationality": "Türkiye",
+      "nationality": "Turkey",
       "position": "Defender",
       "sub_position": "Right-Back",
       "peak_market_value": 20000000.0,
@@ -52845,7 +52845,7 @@
     "251106": {
       "player_id": 251106,
       "name": "Enes Ünal",
-      "nationality": "Türkiye",
+      "nationality": "Turkey",
       "position": "Attack",
       "sub_position": "Centre-Forward",
       "peak_market_value": 25000000.0,
@@ -54732,7 +54732,7 @@
     "259350": {
       "player_id": 259350,
       "name": "Chang-hoon Kwon",
-      "nationality": "Korea, South",
+      "nationality": "South Korea",
       "position": "Attack",
       "sub_position": "Right Winger",
       "peak_market_value": 7500000.0,
@@ -54775,7 +54775,7 @@
     "260166": {
       "player_id": 260166,
       "name": "Ui-jo Hwang",
-      "nationality": "Korea, South",
+      "nationality": "South Korea",
       "position": "Midfield",
       "sub_position": "Attacking Midfield",
       "peak_market_value": 7000000.0,
@@ -56350,7 +56350,7 @@
     "271495": {
       "player_id": 271495,
       "name": "Abdülkadir Ömür",
-      "nationality": "Türkiye",
+      "nationality": "Turkey",
       "position": "Midfield",
       "sub_position": "Right Midfield",
       "peak_market_value": 15000000.0,
@@ -58800,7 +58800,7 @@
     "286384": {
       "player_id": 286384,
       "name": "Eric Bailly",
-      "nationality": "Cote d'Ivoire",
+      "nationality": "Ivory Coast",
       "position": "Defender",
       "sub_position": "Centre-Back",
       "peak_market_value": 35000000.0,
@@ -59634,7 +59634,7 @@
     "292199": {
       "player_id": 292199,
       "name": "Uğurcan Çakır",
-      "nationality": "Türkiye",
+      "nationality": "Turkey",
       "position": "Goalkeeper",
       "sub_position": "Goalkeeper",
       "peak_market_value": 19000000.0,
@@ -59673,7 +59673,7 @@
     "292246": {
       "player_id": 292246,
       "name": "Hee-chan Hwang",
-      "nationality": "Korea, South",
+      "nationality": "South Korea",
       "position": "Attack",
       "sub_position": "Centre-Forward",
       "peak_market_value": 25000000.0,
@@ -59805,7 +59805,7 @@
     "292818": {
       "player_id": 292818,
       "name": "Jonathan Bamba",
-      "nationality": "Cote d'Ivoire",
+      "nationality": "Ivory Coast",
       "position": "Attack",
       "sub_position": "Left Winger",
       "peak_market_value": 25000000.0,
@@ -60294,7 +60294,7 @@
     "294808": {
       "player_id": 294808,
       "name": "Franck Kessié",
-      "nationality": "Cote d'Ivoire",
+      "nationality": "Ivory Coast",
       "position": "Midfield",
       "sub_position": "Central Midfield",
       "peak_market_value": 55000000.0,
@@ -62042,7 +62042,7 @@
     "314398": {
       "player_id": 314398,
       "name": "Jae-sung Lee",
-      "nationality": "Korea, South",
+      "nationality": "South Korea",
       "position": "Midfield",
       "sub_position": "Attacking Midfield",
       "peak_market_value": 4000000.0,
@@ -63606,7 +63606,7 @@
     "320141": {
       "player_id": 320141,
       "name": "Çağlar Söyüncü",
-      "nationality": "Türkiye",
+      "nationality": "Turkey",
       "position": "Defender",
       "sub_position": "Centre-Back",
       "peak_market_value": 45000000.0,
@@ -64739,7 +64739,7 @@
     "328264": {
       "player_id": 328264,
       "name": "Smail Prevljak",
-      "nationality": "Bosnia-Herzegovina",
+      "nationality": "Bosnia and Herzegovina",
       "position": "Attack",
       "sub_position": "Centre-Forward",
       "peak_market_value": 3000000.0,
@@ -66098,7 +66098,7 @@
     "335457": {
       "player_id": 335457,
       "name": "Ermedin Demirovic",
-      "nationality": "Bosnia-Herzegovina",
+      "nationality": "Bosnia and Herzegovina",
       "position": "Attack",
       "sub_position": "Centre-Forward",
       "peak_market_value": 28000000.0,
@@ -66330,7 +66330,7 @@
     "336077": {
       "player_id": 336077,
       "name": "Altay Bayındır",
-      "nationality": "Türkiye",
+      "nationality": "Turkey",
       "position": "Goalkeeper",
       "sub_position": "Goalkeeper",
       "peak_market_value": 16000000.0,
@@ -66506,7 +66506,7 @@
     "337725": {
       "player_id": 337725,
       "name": "Christian Kouamé",
-      "nationality": "Cote d'Ivoire",
+      "nationality": "Ivory Coast",
       "position": "Attack",
       "sub_position": "Centre-Forward",
       "peak_market_value": 22000000.0,
@@ -67501,7 +67501,7 @@
     "340879": {
       "player_id": 340879,
       "name": "Merih Demiral",
-      "nationality": "Türkiye",
+      "nationality": "Turkey",
       "position": "Defender",
       "sub_position": "Centre-Back",
       "peak_market_value": 30000000.0,
@@ -67922,7 +67922,7 @@
     "341647": {
       "player_id": 341647,
       "name": "Cengiz Ünder",
-      "nationality": "Türkiye",
+      "nationality": "Turkey",
       "position": "Attack",
       "sub_position": "Right Winger",
       "peak_market_value": 35000000.0,
@@ -68279,7 +68279,7 @@
     "343052": {
       "player_id": 343052,
       "name": "Nicolas Pépé",
-      "nationality": "Cote d'Ivoire",
+      "nationality": "Ivory Coast",
       "position": "Attack",
       "sub_position": "Right Winger",
       "peak_market_value": 75000000.0,
@@ -71661,7 +71661,7 @@
     "357117": {
       "player_id": 357117,
       "name": "Alban Lafont",
-      "nationality": "Cote d'Ivoire",
+      "nationality": "Ivory Coast",
       "position": "Goalkeeper",
       "sub_position": "Goalkeeper",
       "peak_market_value": 20000000.0,
@@ -72424,7 +72424,7 @@
     "358515": {
       "player_id": 358515,
       "name": "Jean-Philippe Krasso",
-      "nationality": "Cote d'Ivoire",
+      "nationality": "Ivory Coast",
       "position": "Attack",
       "sub_position": "Centre-Forward",
       "peak_market_value": 6000000.0,
@@ -72739,7 +72739,7 @@
     "361260": {
       "player_id": 361260,
       "name": "Ozan Kabak",
-      "nationality": "Türkiye",
+      "nationality": "Turkey",
       "position": "Defender",
       "sub_position": "Centre-Back",
       "peak_market_value": 32000000.0,
@@ -73174,7 +73174,7 @@
     "365394": {
       "player_id": 365394,
       "name": "In-beom Hwang",
-      "nationality": "Korea, South",
+      "nationality": "South Korea",
       "position": "Midfield",
       "sub_position": "Defensive Midfield",
       "peak_market_value": 12000000.0,
@@ -73476,7 +73476,7 @@
     "369316": {
       "player_id": 369316,
       "name": "Ferdi Kadıoğlu",
-      "nationality": "Türkiye",
+      "nationality": "Turkey",
       "position": "Defender",
       "sub_position": "Left-Back",
       "peak_market_value": 35000000.0,
@@ -73867,7 +73867,7 @@
     "371149": {
       "player_id": 371149,
       "name": "Evan Ndicka",
-      "nationality": "Cote d'Ivoire",
+      "nationality": "Ivory Coast",
       "position": "Defender",
       "sub_position": "Centre-Back",
       "peak_market_value": 35000000.0,
@@ -74586,7 +74586,7 @@
     "375885": {
       "player_id": 375885,
       "name": "Ibrahim Sangaré",
-      "nationality": "Cote d'Ivoire",
+      "nationality": "Ivory Coast",
       "position": "Midfield",
       "sub_position": "Defensive Midfield",
       "peak_market_value": 35000000.0,
@@ -74703,7 +74703,7 @@
     "377468": {
       "player_id": 377468,
       "name": "Anel Ahmedhodzic",
-      "nationality": "Bosnia-Herzegovina",
+      "nationality": "Bosnia and Herzegovina",
       "position": "Defender",
       "sub_position": "Centre-Back",
       "peak_market_value": 20000000.0,
@@ -75212,7 +75212,7 @@
     "382528": {
       "player_id": 382528,
       "name": "Kerem Aktürkoğlu",
-      "nationality": "Türkiye",
+      "nationality": "Turkey",
       "position": "Attack",
       "sub_position": "Left Winger",
       "peak_market_value": 25000000.0,
@@ -75384,7 +75384,7 @@
     "386726": {
       "player_id": 386726,
       "name": "Yusuf Yazıcı",
-      "nationality": "Türkiye",
+      "nationality": "Turkey",
       "position": "Midfield",
       "sub_position": "Attacking Midfield",
       "peak_market_value": 20000000.0,
@@ -75905,7 +75905,7 @@
     "391065": {
       "player_id": 391065,
       "name": "Hamed Traoré",
-      "nationality": "Cote d'Ivoire",
+      "nationality": "Ivory Coast",
       "position": "Attack",
       "sub_position": "Left Winger",
       "peak_market_value": 22000000.0,
@@ -76433,7 +76433,7 @@
     "392964": {
       "player_id": 392964,
       "name": "Emmanuel Latte Lath",
-      "nationality": "Cote d'Ivoire",
+      "nationality": "Ivory Coast",
       "position": "Attack",
       "sub_position": "Centre-Forward",
       "peak_market_value": 18000000.0,
@@ -76988,7 +76988,7 @@
     "396908": {
       "player_id": 396908,
       "name": "Yunus Akgün",
-      "nationality": "Türkiye",
+      "nationality": "Turkey",
       "position": "Attack",
       "sub_position": "Right Winger",
       "peak_market_value": 18000000.0,
@@ -83835,7 +83835,7 @@
     "454567": {
       "player_id": 454567,
       "name": "Orkun Kökçü",
-      "nationality": "Türkiye",
+      "nationality": "Turkey",
       "position": "Midfield",
       "sub_position": "Central Midfield",
       "peak_market_value": 35000000.0,
@@ -85226,7 +85226,7 @@
     "465606": {
       "player_id": 465606,
       "name": "Halil Dervişoğlu",
-      "nationality": "Türkiye",
+      "nationality": "Turkey",
       "position": "Attack",
       "sub_position": "Centre-Forward",
       "peak_market_value": 4300000.0,
@@ -89387,7 +89387,7 @@
     "500689": {
       "player_id": 500689,
       "name": "Evann Guessand",
-      "nationality": "Cote d'Ivoire",
+      "nationality": "Ivory Coast",
       "position": "Attack",
       "sub_position": "Right Winger",
       "peak_market_value": 30000000.0,
@@ -89727,7 +89727,7 @@
     "503482": {
       "player_id": 503482,
       "name": "Min-jae Kim",
-      "nationality": "Korea, South",
+      "nationality": "South Korea",
       "position": "Defender",
       "sub_position": "Centre-Back",
       "peak_market_value": 60000000.0,
@@ -91489,7 +91489,7 @@
     "519184": {
       "player_id": 519184,
       "name": "Amar Dedić",
-      "nationality": "Bosnia-Herzegovina",
+      "nationality": "Bosnia and Herzegovina",
       "position": "Defender",
       "sub_position": "Right-Back",
       "peak_market_value": 20000000.0,
@@ -92951,7 +92951,7 @@
     "536835": {
       "player_id": 536835,
       "name": "Amad Diallo",
-      "nationality": "Cote d'Ivoire",
+      "nationality": "Ivory Coast",
       "position": "Attack",
       "sub_position": "Right Winger",
       "peak_market_value": 50000000.0,
@@ -93693,7 +93693,7 @@
     "541537": {
       "player_id": 541537,
       "name": "Barış Alper Yılmaz",
-      "nationality": "Türkiye",
+      "nationality": "Turkey",
       "position": "Attack",
       "sub_position": "Left Winger",
       "peak_market_value": 30000000.0,
@@ -95295,7 +95295,7 @@
     "557149": {
       "player_id": 557149,
       "name": "Kang-in Lee",
-      "nationality": "Korea, South",
+      "nationality": "South Korea",
       "position": "Midfield",
       "sub_position": "Attacking Midfield",
       "peak_market_value": 30000000.0,
@@ -100545,7 +100545,7 @@
     "613725": {
       "player_id": 613725,
       "name": "İsmail Yüksek",
-      "nationality": "Türkiye",
+      "nationality": "Turkey",
       "position": "Midfield",
       "sub_position": "Defensive Midfield",
       "peak_market_value": 15000000.0,
@@ -101096,7 +101096,7 @@
     "618898": {
       "player_id": 618898,
       "name": "Erencan Yardımcı",
-      "nationality": "Türkiye",
+      "nationality": "Turkey",
       "position": "Attack",
       "sub_position": "Centre-Forward",
       "peak_market_value": 3000000.0,
@@ -102730,7 +102730,7 @@
     "639246": {
       "player_id": 639246,
       "name": "Hyeon-gyu Oh",
-      "nationality": "Korea, South",
+      "nationality": "South Korea",
       "position": "Attack",
       "sub_position": "Centre-Forward",
       "peak_market_value": 15000000.0,
@@ -103021,7 +103021,7 @@
     "644771": {
       "player_id": 644771,
       "name": "Odilon Kossounou",
-      "nationality": "Cote d'Ivoire",
+      "nationality": "Ivory Coast",
       "position": "Defender",
       "sub_position": "Centre-Back",
       "peak_market_value": 35000000.0,
@@ -103656,7 +103656,7 @@
     "648779": {
       "player_id": 648779,
       "name": "Wilfried Singo",
-      "nationality": "Cote d'Ivoire",
+      "nationality": "Ivory Coast",
       "position": "Defender",
       "sub_position": "Right-Back",
       "peak_market_value": 28000000.0,
@@ -103995,7 +103995,7 @@
     "652537": {
       "player_id": 652537,
       "name": "Gue-sung Cho",
-      "nationality": "Korea, South",
+      "nationality": "South Korea",
       "position": "Attack",
       "sub_position": "Centre-Forward",
       "peak_market_value": 4500000.0,
@@ -104454,7 +104454,7 @@
     "658536": {
       "player_id": 658536,
       "name": "Simon Adingra",
-      "nationality": "Cote d'Ivoire",
+      "nationality": "Ivory Coast",
       "position": "Attack",
       "sub_position": "Left Winger",
       "peak_market_value": 30000000.0,
@@ -104627,7 +104627,7 @@
     "659542": {
       "player_id": 659542,
       "name": "Elye Wahi",
-      "nationality": "Cote d'Ivoire",
+      "nationality": "Ivory Coast",
       "position": "Attack",
       "sub_position": "Centre-Forward",
       "peak_market_value": 40000000.0,
@@ -106612,7 +106612,7 @@
     "678606": {
       "player_id": 678606,
       "name": "Admir Bristric",
-      "nationality": "Bosnia-Herzegovina",
+      "nationality": "Bosnia and Herzegovina",
       "position": "Attack",
       "sub_position": "Centre-Forward",
       "peak_market_value": 500000.0,
@@ -106659,7 +106659,7 @@
     "679423": {
       "player_id": 679423,
       "name": "Tarik Muharemović",
-      "nationality": "Bosnia-Herzegovina",
+      "nationality": "Bosnia and Herzegovina",
       "position": "Defender",
       "sub_position": "Centre-Back",
       "peak_market_value": 25000000.0,
@@ -106828,7 +106828,7 @@
     "683895": {
       "player_id": 683895,
       "name": "Emmanuel Agbadou",
-      "nationality": "Cote d'Ivoire",
+      "nationality": "Ivory Coast",
       "position": "Defender",
       "sub_position": "Centre-Back",
       "peak_market_value": 20000000.0,
@@ -108507,7 +108507,7 @@
     "711980": {
       "player_id": 711980,
       "name": "Guéla Doué",
-      "nationality": "Cote d'Ivoire",
+      "nationality": "Ivory Coast",
       "position": "Defender",
       "sub_position": "Right-Back",
       "peak_market_value": 20000000.0,
@@ -112507,7 +112507,7 @@
     "816585": {
       "player_id": 816585,
       "name": "Can Uzun",
-      "nationality": "Türkiye",
+      "nationality": "Turkey",
       "position": "Midfield",
       "sub_position": "Attacking Midfield",
       "peak_market_value": 45000000.0,
@@ -113001,7 +113001,7 @@
     "827734": {
       "player_id": 827734,
       "name": "Ange-Yoan Bonny",
-      "nationality": "Cote d'Ivoire",
+      "nationality": "Ivory Coast",
       "position": "Attack",
       "sub_position": "Centre-Forward",
       "peak_market_value": 35000000.0,
@@ -113414,7 +113414,7 @@
     "845654": {
       "player_id": 845654,
       "name": "Kenan Yıldız",
-      "nationality": "Türkiye",
+      "nationality": "Turkey",
       "position": "Attack",
       "sub_position": "Left Winger",
       "peak_market_value": 75000000.0,
@@ -113500,7 +113500,7 @@
     "847279": {
       "player_id": 847279,
       "name": "Oumar Diakité",
-      "nationality": "Cote d'Ivoire",
+      "nationality": "Ivory Coast",
       "position": "Attack",
       "sub_position": "Centre-Forward",
       "peak_market_value": 9000000.0,
@@ -113953,7 +113953,7 @@
     "861410": {
       "player_id": 861410,
       "name": "Arda Güler",
-      "nationality": "Türkiye",
+      "nationality": "Turkey",
       "position": "Midfield",
       "sub_position": "Attacking Midfield",
       "peak_market_value": 90000000.0,
@@ -114282,7 +114282,7 @@
     "873452": {
       "player_id": 873452,
       "name": "Young-jun Lee",
-      "nationality": "Korea, South",
+      "nationality": "South Korea",
       "position": "Attack",
       "sub_position": "Centre-Forward",
       "peak_market_value": 1200000.0,
@@ -118127,7 +118127,7 @@
     "962555": {
       "player_id": 962555,
       "name": "Abakar Sylla",
-      "nationality": "Cote d'Ivoire",
+      "nationality": "Ivory Coast",
       "position": "Defender",
       "sub_position": "Centre-Back",
       "peak_market_value": 15000000.0,
@@ -118449,7 +118449,7 @@
     "974982": {
       "player_id": 974982,
       "name": "Ousmane Diomande",
-      "nationality": "Cote d'Ivoire",
+      "nationality": "Ivory Coast",
       "position": "Defender",
       "sub_position": "Centre-Back",
       "peak_market_value": 45000000.0,
@@ -118978,7 +118978,7 @@
     "991487": {
       "player_id": 991487,
       "name": "Abdoul Ouattara",
-      "nationality": "Cote d'Ivoire",
+      "nationality": "Ivory Coast",
       "position": "Defender",
       "sub_position": "Right-Back",
       "peak_market_value": 15000000.0,
@@ -119058,7 +119058,7 @@
     "992686": {
       "player_id": 992686,
       "name": "Martial Godo",
-      "nationality": "Cote d'Ivoire",
+      "nationality": "Ivory Coast",
       "position": "Attack",
       "sub_position": "Left Winger",
       "peak_market_value": 22000000.0,
@@ -120577,7 +120577,7 @@
     "1067904": {
       "player_id": 1067904,
       "name": "Bazoumana Touré",
-      "nationality": "Cote d'Ivoire",
+      "nationality": "Ivory Coast",
       "position": "Attack",
       "sub_position": "Left Winger",
       "peak_market_value": 40000000.0,
@@ -121433,7 +121433,7 @@
     "1141560": {
       "player_id": 1141560,
       "name": "Kader Meïté",
-      "nationality": "Cote d'Ivoire",
+      "nationality": "Ivory Coast",
       "position": "Attack",
       "sub_position": "Centre-Forward",
       "peak_market_value": 18000000.0,
@@ -121593,7 +121593,7 @@
     "1178758": {
       "player_id": 1178758,
       "name": "Malick Yalcouyé",
-      "nationality": "Cote d'Ivoire",
+      "nationality": "Ivory Coast",
       "position": "Midfield",
       "sub_position": "Central Midfield",
       "peak_market_value": 17000000.0,
