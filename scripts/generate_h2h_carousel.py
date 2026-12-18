@@ -38,8 +38,9 @@ CURATED_MATCHUPS = [
     ("Zlatan Ibrahimović", "Samuel Eto'o"),
     ("Angel Di Maria", "David Silva"),
     ("Kevin De Bruyne", "Mesut Özil"),
-    ("Manuel Neuer", "Gianluigi Buffon")
+    ("Manuel Neuer", "Gianluigi Buffon"),
 ]
+
 
 def get_daily_h2h_matchup(date_str: Optional[str] = None) -> Tuple[str, str]:
     """Deterministically returns the H2H matchup for the given date."""
@@ -47,9 +48,10 @@ def get_daily_h2h_matchup(date_str: Optional[str] = None) -> Tuple[str, str]:
         dt = datetime.date.today()
     else:
         dt = datetime.datetime.strptime(date_str, "%Y-%m-%d").date()
-    
+
     idx = dt.toordinal() % len(CURATED_MATCHUPS)
     return CURATED_MATCHUPS[idx]
+
 
 def build_slide_payload(stats_a: Dict, stats_b: Dict, img_path_a: str, img_path_b: str) -> Dict:
     """Formats the JSON payload injected into the HTML slide deck."""
@@ -63,7 +65,9 @@ def build_slide_payload(stats_a: Dict, stats_b: Dict, img_path_a: str, img_path_
         "totalAssists": stats_a["overall"]["total_assists"],
         "totalGA": stats_a["overall"]["total_ga"],
         "goalsPerGame": f"{stats_a['overall']['goals_per_game']:.2f}",
-        "minsPerGA": f"{stats_a['overall']['mins_per_ga']:.1f}" if stats_a['overall']['mins_per_ga'] else None,
+        "minsPerGA": f"{stats_a['overall']['mins_per_ga']:.1f}"
+        if stats_a["overall"]["mins_per_ga"]
+        else None,
         "clubGoals": stats_a["club"]["goals"],
         "clubApps": stats_a["club"]["appearances"],
         "intlCaps": stats_a["international"]["caps"],
@@ -72,7 +76,7 @@ def build_slide_payload(stats_a: Dict, stats_b: Dict, img_path_a: str, img_path_
         "euroGoals": stats_a["international"]["euro_goals"],
         "copaGoals": stats_a["international"]["copa_america_goals"],
         "qualGoals": stats_a["international"]["qualifier_goals"],
-        "peakMarketValue": stats_a.get("peak_market_value", 0)
+        "peakMarketValue": stats_a.get("peak_market_value", 0),
     }
 
     p_b = {
@@ -85,7 +89,9 @@ def build_slide_payload(stats_a: Dict, stats_b: Dict, img_path_a: str, img_path_
         "totalAssists": stats_b["overall"]["total_assists"],
         "totalGA": stats_b["overall"]["total_ga"],
         "goalsPerGame": f"{stats_b['overall']['goals_per_game']:.2f}",
-        "minsPerGA": f"{stats_b['overall']['mins_per_ga']:.1f}" if stats_b['overall']['mins_per_ga'] else None,
+        "minsPerGA": f"{stats_b['overall']['mins_per_ga']:.1f}"
+        if stats_b["overall"]["mins_per_ga"]
+        else None,
         "clubGoals": stats_b["club"]["goals"],
         "clubApps": stats_b["club"]["appearances"],
         "intlCaps": stats_b["international"]["caps"],
@@ -94,13 +100,11 @@ def build_slide_payload(stats_a: Dict, stats_b: Dict, img_path_a: str, img_path_
         "euroGoals": stats_b["international"]["euro_goals"],
         "copaGoals": stats_b["international"]["copa_america_goals"],
         "qualGoals": stats_b["international"]["qualifier_goals"],
-        "peakMarketValue": stats_b.get("peak_market_value", 0)
+        "peakMarketValue": stats_b.get("peak_market_value", 0),
     }
 
-    return {
-        "playerA": p_a,
-        "playerB": p_b
-    }
+    return {"playerA": p_a, "playerB": p_b}
+
 
 def generate_h2h_caption(stats_a: Dict, stats_b: Dict) -> str:
     """
@@ -134,7 +138,10 @@ def generate_h2h_caption(stats_a: Dict, stats_b: Dict) -> str:
     )
     return caption
 
-async def render_carousel_slides_async(player_a_name: str, player_b_name: str, date_str: Optional[str] = None) -> Tuple[List[str], str]:
+
+async def render_carousel_slides_async(
+    player_a_name: str, player_b_name: str, date_str: Optional[str] = None
+) -> Tuple[List[str], str]:
     """
     Renders 6 PNG slides (1080x1350) using Playwright.
     Returns list of slide file paths and the caption.
@@ -149,7 +156,9 @@ async def render_carousel_slides_async(player_a_name: str, player_b_name: str, d
     stats_b = agg.get_player_career_stats(player_b_name)
 
     if not stats_a or not stats_b:
-        raise ValueError(f"Could not resolve career stats for '{player_a_name}' or '{player_b_name}'.")
+        raise ValueError(
+            f"Could not resolve career stats for '{player_a_name}' or '{player_b_name}'."
+        )
 
     # Resolve player images
     img_path_a = resolve_player_image_path(stats_a["name"], stats_a.get("image_url"))
@@ -173,7 +182,9 @@ async def render_carousel_slides_async(player_a_name: str, player_b_name: str, d
 
     async with async_playwright() as p:
         browser = await p.chromium.launch(headless=True)
-        page = await browser.new_page(viewport={"width": 1080, "height": 1350}, device_scale_factor=1)
+        page = await browser.new_page(
+            viewport={"width": 1080, "height": 1350}, device_scale_factor=1
+        )
 
         file_url = f"file://{os.path.abspath(TEMPLATE_PATH)}"
         await page.goto(file_url, wait_until="networkidle")
@@ -185,7 +196,9 @@ async def render_carousel_slides_async(player_a_name: str, player_b_name: str, d
             await page.evaluate(f"renderSlide({slide_idx});")
             await page.wait_for_timeout(150)  # Render stabilization
             out_file = os.path.join(out_dir, f"slide_{slide_idx}.png")
-            await page.screenshot(path=out_file, clip={"x": 0, "y": 0, "width": 1080, "height": 1350})
+            await page.screenshot(
+                path=out_file, clip={"x": 0, "y": 0, "width": 1080, "height": 1350}
+            )
             rendered_images.append(out_file)
             print(f"  ✓ Snapshot slide {slide_idx}/6: {out_file}")
 
@@ -194,16 +207,22 @@ async def render_carousel_slides_async(player_a_name: str, player_b_name: str, d
     print(f"\n🎉 Successfully rendered {len(rendered_images)} slides to {out_dir}")
     return rendered_images, caption
 
-def render_carousel_slides(player_a_name: str, player_b_name: str, date_str: Optional[str] = None) -> Tuple[List[str], str]:
+
+def render_carousel_slides(
+    player_a_name: str, player_b_name: str, date_str: Optional[str] = None
+) -> Tuple[List[str], str]:
     """Synchronous entrypoint for carousel rendering."""
     return asyncio.run(render_carousel_slides_async(player_a_name, player_b_name, date_str))
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Generate Playmaker H2H Instagram Carousel")
     parser.add_argument("--player-a", type=str, default="", help="Player A name")
     parser.add_argument("--player-b", type=str, default="", help="Player B name")
     parser.add_argument("--date", type=str, default="", help="Date (YYYY-MM-DD)")
-    parser.add_argument("--dry-run", action="store_true", help="Render slides only without uploading")
+    parser.add_argument(
+        "--dry-run", action="store_true", help="Render slides only without uploading"
+    )
 
     args = parser.parse_args()
 

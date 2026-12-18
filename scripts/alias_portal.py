@@ -26,12 +26,12 @@ from scripts.alias_utils import (
     save_aliases_config,
     get_config_path,
     normalize_search_text,
-    separate_alias
+    separate_alias,
 )
 
 app = Flask(__name__)
 # Suppress noisy Flask dev server logs
-log = logging.getLogger('werkzeug')
+log = logging.getLogger("werkzeug")
 log.setLevel(logging.ERROR)
 
 CSRF_TOKEN = secrets.token_urlsafe(32)
@@ -78,13 +78,16 @@ def trigger_game_sync():
     def _run():
         try:
             print("[alias_portal] ⚡ Syncing daily games with updated aliases...")
-            res = subprocess.run([sys.executable, "fetch_daily.py"], cwd=ROOT_DIR, capture_output=True, text=True)
+            res = subprocess.run(
+                [sys.executable, "fetch_daily.py"], cwd=ROOT_DIR, capture_output=True, text=True
+            )
             if res.returncode == 0:
                 print("[alias_portal] ✅ Daily games synchronized successfully!")
             else:
                 print(f"[alias_portal] ⚠️ Sync error: {res.stderr}")
         except Exception as e:
             print(f"[alias_portal] ⚠️ Error syncing daily games: {e}")
+
     t = threading.Thread(target=_run, daemon=True)
     t.start()
 
@@ -102,7 +105,7 @@ CURATED_ENTITIES = [
         "Nationality": "Brazil",
         "Position": "Defensive Midfield",
         "Clubs": "Manchester City, Shakhtar Donetsk, Athletico Paranaense",
-        "MarketValue": 80000000
+        "MarketValue": 80000000,
     },
     {
         "Name": "Fernandinho",
@@ -111,7 +114,7 @@ CURATED_ENTITIES = [
         "Nationality": "Brazil",
         "Position": "Left Winger",
         "Clubs": "Hellas Verona, Grêmio, Chongqing Liangjiang, Chapecoense",
-        "MarketValue": 2700000
+        "MarketValue": 2700000,
     },
     {
         "Name": "Fernandinho",
@@ -120,7 +123,7 @@ CURATED_ENTITIES = [
         "Nationality": "Brazil",
         "Position": "Right Winger",
         "Clubs": "GD Estoril Praia, Chongqing Liangjiang",
-        "MarketValue": 2700000
+        "MarketValue": 2700000,
     },
     {
         "Name": "Fernandinho",
@@ -129,7 +132,7 @@ CURATED_ENTITIES = [
         "Nationality": "Brazil",
         "Position": "Right Winger",
         "Clubs": "Portimonense SC, Vila Nova",
-        "MarketValue": 2700000
+        "MarketValue": 2700000,
     },
     {
         "Name": "Rafinha",
@@ -138,7 +141,7 @@ CURATED_ENTITIES = [
         "Nationality": "Brazil",
         "Position": "Right-Back",
         "Clubs": "Bayern Munich, Schalke 04, Flamengo, São Paulo, Genoa",
-        "MarketValue": 18000000
+        "MarketValue": 18000000,
     },
     {
         "Name": "Rafinha",
@@ -147,7 +150,7 @@ CURATED_ENTITIES = [
         "Nationality": "Brazil",
         "Position": "Attacking Midfield",
         "Clubs": "Barcelona, Inter Milan, Paris Saint-Germain, Real Sociedad, Celta Vigo",
-        "MarketValue": 28000000
+        "MarketValue": 28000000,
     },
     {
         "Name": "Danilo",
@@ -156,7 +159,7 @@ CURATED_ENTITIES = [
         "Nationality": "Brazil",
         "Position": "Right-Back / Centre-Back",
         "Clubs": "Porto, Real Madrid, Manchester City, Juventus",
-        "MarketValue": 35000000
+        "MarketValue": 35000000,
     },
     {
         "Name": "Danilo",
@@ -165,7 +168,7 @@ CURATED_ENTITIES = [
         "Nationality": "Portugal",
         "Position": "Defensive Midfield / Centre-Back",
         "Clubs": "Porto, Paris Saint-Germain, Al-Ittihad, Parma, Roda JC",
-        "MarketValue": 25000000
+        "MarketValue": 25000000,
     },
     {
         "Name": "Danilo",
@@ -174,7 +177,7 @@ CURATED_ENTITIES = [
         "Nationality": "Brazil",
         "Position": "Central Midfield",
         "Clubs": "Palmeiras, Nottingham Forest",
-        "MarketValue": 28000000
+        "MarketValue": 28000000,
     },
     {
         "Name": "Paulinho",
@@ -183,7 +186,7 @@ CURATED_ENTITIES = [
         "Nationality": "Brazil",
         "Position": "Central Midfield",
         "Clubs": "Tottenham, Barcelona, Corinthians, Guangzhou Evergrande",
-        "MarketValue": 40000000
+        "MarketValue": 40000000,
     },
     {
         "Name": "Paulinho",
@@ -192,7 +195,7 @@ CURATED_ENTITIES = [
         "Nationality": "Brazil",
         "Position": "Left Winger / Forward",
         "Clubs": "Vasco da Gama, Bayer Leverkusen, Atlético Mineiro",
-        "MarketValue": 25000000
+        "MarketValue": 25000000,
     },
     {
         "Name": "Adriano",
@@ -201,7 +204,7 @@ CURATED_ENTITIES = [
         "Nationality": "Brazil",
         "Position": "Centre-Forward",
         "Clubs": "Flamengo, Inter Milan, Parma, Fiorentina, Roma, São Paulo",
-        "MarketValue": 40000000
+        "MarketValue": 40000000,
     },
     {
         "Name": "Adriano",
@@ -210,7 +213,7 @@ CURATED_ENTITIES = [
         "Nationality": "Brazil",
         "Position": "Left-Back",
         "Clubs": "Coritiba, Sevilla, Barcelona, Beşiktaş, Athletico Paranaense",
-        "MarketValue": 15000000
+        "MarketValue": 15000000,
     },
     {
         "Name": "Fernando",
@@ -219,7 +222,7 @@ CURATED_ENTITIES = [
         "Nationality": "Brazil",
         "Position": "Defensive Midfield",
         "Clubs": "Porto, Manchester City, Galatasaray, Sevilla, Vila Nova",
-        "MarketValue": 20000000
+        "MarketValue": 20000000,
     },
     {
         "Name": "Fernando",
@@ -228,7 +231,7 @@ CURATED_ENTITIES = [
         "Nationality": "Brazil",
         "Position": "Defensive Midfield",
         "Clubs": "Grêmio, Shakhtar Donetsk, Sampdoria, Spartak Moscow, Beijing Guoan, Antalyaspor",
-        "MarketValue": 16000000
+        "MarketValue": 16000000,
     },
     {
         "Name": "Emerson",
@@ -237,7 +240,7 @@ CURATED_ENTITIES = [
         "Nationality": "Brazil",
         "Position": "Defensive Midfield",
         "Clubs": "Grêmio, Bayer Leverkusen, Roma, Juventus, Real Madrid, AC Milan, Santos",
-        "MarketValue": 25000000
+        "MarketValue": 25000000,
     },
     {
         "Name": "Emerson Royal",
@@ -246,7 +249,7 @@ CURATED_ENTITIES = [
         "Nationality": "Brazil",
         "Position": "Right-Back",
         "Clubs": "Ponte Preta, Atlético Mineiro, Real Betis, Barcelona, Tottenham Hotspur, AC Milan",
-        "MarketValue": 25000000
+        "MarketValue": 25000000,
     },
     {
         "Name": "Fred",
@@ -255,7 +258,7 @@ CURATED_ENTITIES = [
         "Nationality": "Brazil",
         "Position": "Central Midfield",
         "Clubs": "Internacional, Shakhtar Donetsk, Manchester United, Fenerbahçe",
-        "MarketValue": 50000000
+        "MarketValue": 50000000,
     },
     {
         "Name": "Fred",
@@ -264,7 +267,7 @@ CURATED_ENTITIES = [
         "Nationality": "Brazil",
         "Position": "Centre-Forward",
         "Clubs": "América Mineiro, Cruzeiro, Lyon, Fluminense, Atlético Mineiro",
-        "MarketValue": 15000000
+        "MarketValue": 15000000,
     },
     {
         "Name": "Antony",
@@ -273,7 +276,7 @@ CURATED_ENTITIES = [
         "Nationality": "Brazil",
         "Position": "Right Winger",
         "Clubs": "São Paulo, Ajax, Manchester United, Real Betis",
-        "MarketValue": 75000000
+        "MarketValue": 75000000,
     },
     {
         "Name": "Antony",
@@ -282,7 +285,7 @@ CURATED_ENTITIES = [
         "Nationality": "Brazil",
         "Position": "Right Winger",
         "Clubs": "Corinthians, Arouca, Portland Timbers",
-        "MarketValue": 2500000
+        "MarketValue": 2500000,
     },
     {
         "Name": "Luis Suárez",
@@ -291,7 +294,7 @@ CURATED_ENTITIES = [
         "Nationality": "Uruguay",
         "Position": "Centre-Forward",
         "Clubs": "Nacional, Groningen, Ajax, Liverpool, Barcelona, Atletico Madrid, Grêmio, Inter Miami",
-        "MarketValue": 90000000
+        "MarketValue": 90000000,
     },
     {
         "Name": "Luis Suárez",
@@ -300,7 +303,7 @@ CURATED_ENTITIES = [
         "Nationality": "Colombia",
         "Position": "Centre-Forward",
         "Clubs": "UD Almería, Marseille, Granada CF, Watford, Real Zaragoza, Gimnàstic, Sporting CP",
-        "MarketValue": 30000000
+        "MarketValue": 30000000,
     },
     {
         "Name": "Raúl Jiménez",
@@ -309,7 +312,7 @@ CURATED_ENTITIES = [
         "Nationality": "Mexico",
         "Position": "Centre-Forward",
         "Clubs": "América, Atlético Madrid, Benfica, Wolverhampton Wanderers, Fulham",
-        "MarketValue": 50000000
+        "MarketValue": 50000000,
     },
     {
         "Name": "Raúl Jiménez",
@@ -318,9 +321,10 @@ CURATED_ENTITIES = [
         "Nationality": "Spain",
         "Position": "Goalkeeper",
         "Clubs": "Valencia, Elche, CD Roda, Villarreal",
-        "MarketValue": 200000
-    }
+        "MarketValue": 200000,
+    },
 ]
+
 
 def get_all_clubs():
     global CACHED_CLUBS
@@ -336,6 +340,7 @@ def get_all_clubs():
         else:
             CACHED_CLUBS = []
     return CACHED_CLUBS
+
 
 def get_player_catalog():
     """
@@ -357,18 +362,30 @@ def get_player_catalog():
                 for ent in CURATED_ENTITIES:
                     norm_n = normalize_search_text(ent["Name"])
                     norm_f = normalize_search_text(ent["FullName"])
-                    key = (norm_n, norm_f, ent.get("DOB", ""), normalize_search_text(ent.get("Position", "")))
+                    key = (
+                        norm_n,
+                        norm_f,
+                        ent.get("DOB", ""),
+                        normalize_search_text(ent.get("Position", "")),
+                    )
                     seen_curated.add(key)
                     item = dict(ent)
                     item["norm_name"] = norm_n
                     item["norm_full"] = norm_f
                     enriched_catalog.append(item)
                 for p in cached_list:
-                    key = (p.get("norm_name", ""), p.get("norm_full", ""), p.get("DOB", ""), normalize_search_text(p.get("Position", "")))
+                    key = (
+                        p.get("norm_name", ""),
+                        p.get("norm_full", ""),
+                        p.get("DOB", ""),
+                        normalize_search_text(p.get("Position", "")),
+                    )
                     if key not in seen_curated:
                         enriched_catalog.append(p)
                 CACHED_PLAYER_CATALOG = enriched_catalog
-                print(f"[alias_portal] ⚡ Loaded {len(CACHED_PLAYER_CATALOG)} players from disk cache + curated.")
+                print(
+                    f"[alias_portal] ⚡ Loaded {len(CACHED_PLAYER_CATALOG)} players from disk cache + curated."
+                )
                 return CACHED_PLAYER_CATALOG
         except Exception as e:
             print(f"[alias_portal] Note: Disk cache error: {e}")
@@ -401,19 +418,41 @@ def get_player_catalog():
     try:
         import glob
         import pandas as pd
-        dc_dir = os.path.expanduser("~/.cache/kagglehub/datasets/davidcariboo/player-scores/versions")
+
+        dc_dir = os.path.expanduser(
+            "~/.cache/kagglehub/datasets/davidcariboo/player-scores/versions"
+        )
         p_files = sorted(glob.glob(dc_dir + "/**/players.csv", recursive=True))
         t_files = sorted(glob.glob(dc_dir + "/**/transfers.csv", recursive=True))
         if p_files and t_files:
-            df_p = pd.read_csv(p_files[-1], usecols=[
-                "player_id", "first_name", "last_name", "name", "date_of_birth",
-                "country_of_citizenship", "position", "sub_position",
-                "current_club_name", "market_value_in_eur", "highest_market_value_in_eur"
-            ])
+            df_p = pd.read_csv(
+                p_files[-1],
+                usecols=[
+                    "player_id",
+                    "first_name",
+                    "last_name",
+                    "name",
+                    "date_of_birth",
+                    "country_of_citizenship",
+                    "position",
+                    "sub_position",
+                    "current_club_name",
+                    "market_value_in_eur",
+                    "highest_market_value_in_eur",
+                ],
+            )
             df_t = pd.read_csv(t_files[-1], usecols=["player_id", "from_club_name", "to_club_name"])
 
-            t_from = df_t[["player_id", "from_club_name"]].dropna().rename(columns={"from_club_name": "club"})
-            t_to = df_t[["player_id", "to_club_name"]].dropna().rename(columns={"to_club_name": "club"})
+            t_from = (
+                df_t[["player_id", "from_club_name"]]
+                .dropna()
+                .rename(columns={"from_club_name": "club"})
+            )
+            t_to = (
+                df_t[["player_id", "to_club_name"]]
+                .dropna()
+                .rename(columns={"to_club_name": "club"})
+            )
             all_t = pd.concat([t_from, t_to]).drop_duplicates()
             all_t = all_t[all_t["club"] != "Unknown"]
             clubs_by_pid = all_t.groupby("player_id")["club"].apply(lambda s: list(s)[:6]).to_dict()
@@ -428,16 +467,32 @@ def get_player_catalog():
                 full = f"{fn} {ln}".strip()
                 if not full or full.lower() == name.lower():
                     full = name
-                
+
                 dob = str(r["date_of_birth"])[:10] if pd.notna(r["date_of_birth"]) else ""
                 curr = str(r["current_club_name"]) if pd.notna(r["current_club_name"]) else ""
                 clubs = list(clubs_by_pid.get(pid, []))
                 if curr and curr not in clubs:
                     clubs.append(curr)
 
-                pos = str(r["sub_position"]) if pd.notna(r["sub_position"]) else (str(r["position"]) if pd.notna(r["position"]) else "")
-                nat = str(r["country_of_citizenship"]) if pd.notna(r["country_of_citizenship"]) else ""
-                val = int(r["market_value_in_eur"]) if pd.notna(r["market_value_in_eur"]) else (int(r["highest_market_value_in_eur"]) if pd.notna(r["highest_market_value_in_eur"]) else 0)
+                pos = (
+                    str(r["sub_position"])
+                    if pd.notna(r["sub_position"])
+                    else (str(r["position"]) if pd.notna(r["position"]) else "")
+                )
+                nat = (
+                    str(r["country_of_citizenship"])
+                    if pd.notna(r["country_of_citizenship"])
+                    else ""
+                )
+                val = (
+                    int(r["market_value_in_eur"])
+                    if pd.notna(r["market_value_in_eur"])
+                    else (
+                        int(r["highest_market_value_in_eur"])
+                        if pd.notna(r["highest_market_value_in_eur"])
+                        else 0
+                    )
+                )
 
                 norm_n = normalize_search_text(name)
                 norm_f = normalize_search_text(full)
@@ -445,17 +500,19 @@ def get_player_catalog():
 
                 if key not in seen_identities:
                     seen_identities.add(key)
-                    catalog.append({
-                        "Name": name,
-                        "FullName": full,
-                        "DOB": dob,
-                        "Nationality": nat,
-                        "Position": pos,
-                        "Clubs": ", ".join(clubs) if clubs else "",
-                        "MarketValue": val,
-                        "norm_name": norm_n,
-                        "norm_full": norm_f
-                    })
+                    catalog.append(
+                        {
+                            "Name": name,
+                            "FullName": full,
+                            "DOB": dob,
+                            "Nationality": nat,
+                            "Position": pos,
+                            "Clubs": ", ".join(clubs) if clubs else "",
+                            "MarketValue": val,
+                            "norm_name": norm_n,
+                            "norm_full": norm_f,
+                        }
+                    )
     except Exception as e:
         print(f"[alias_portal] Note: Transfermarkt cache index skipped: {e}")
 
@@ -487,17 +544,19 @@ def get_player_catalog():
                     clubs = ""
                     if name in hc_data:
                         clubs = ", ".join(hc_data[name].get("clubs", []))
-                    catalog.append({
-                        "Name": name,
-                        "FullName": name,
-                        "DOB": "",
-                        "Nationality": nat,
-                        "Position": pos,
-                        "Clubs": clubs,
-                        "MarketValue": val,
-                        "norm_name": norm_n,
-                        "norm_full": norm_n
-                    })
+                    catalog.append(
+                        {
+                            "Name": name,
+                            "FullName": name,
+                            "DOB": "",
+                            "Nationality": nat,
+                            "Position": pos,
+                            "Clubs": clubs,
+                            "MarketValue": val,
+                            "norm_name": norm_n,
+                            "norm_full": norm_n,
+                        }
+                    )
         except Exception as e:
             print(f"Error loading all_players.json: {e}")
 
@@ -513,18 +572,17 @@ def get_player_catalog():
     print(f"[alias_portal] ✅ Player catalog indexed: {len(catalog)} players ready.")
     return CACHED_PLAYER_CATALOG
 
+
 # ─────────────────────────────────────────────────────────────
 # API Endpoints
 # ─────────────────────────────────────────────────────────────
 
+
 @app.route("/api/config", methods=["GET"])
 def api_get_config():
     cfg = load_aliases_config(ROOT_DIR)
-    return jsonify({
-        "status": "success",
-        "config": cfg,
-        "path": get_config_path(ROOT_DIR)
-    })
+    return jsonify({"status": "success", "config": cfg, "path": get_config_path(ROOT_DIR)})
+
 
 def _sanitize_groups(raw_groups):
     clean_groups = []
@@ -534,19 +592,22 @@ def _sanitize_groups(raw_groups):
         d_name = (g.get("display_name") or "").strip()
         if not d_name:
             continue
-        aliases = [a.strip() for a in g.get("aliases", []) if isinstance(a, str) and a.strip() and a.strip() != d_name]
+        aliases = [
+            a.strip()
+            for a in g.get("aliases", [])
+            if isinstance(a, str) and a.strip() and a.strip() != d_name
+        ]
         seen_a = set()
         clean_a = []
         for a in aliases:
             if a not in seen_a:
                 seen_a.add(a)
                 clean_a.append(a)
-        clean_groups.append({
-            "display_name": d_name,
-            "aliases": clean_a,
-            "hidden": bool(g.get("hidden", False))
-        })
+        clean_groups.append(
+            {"display_name": d_name, "aliases": clean_a, "hidden": bool(g.get("hidden", False))}
+        )
     return clean_groups
+
 
 def _sanitize_hidden_players(raw_hidden):
     clean = []
@@ -566,14 +627,16 @@ def _sanitize_hidden_players(raw_hidden):
             key = f"{name.lower()}|{full.lower()}|{dob}|{pos.lower()}|{nat.lower()}"
             if key not in seen:
                 seen.add(key)
-                clean.append({
-                    "Name": name,
-                    "FullName": full,
-                    "DOB": dob,
-                    "Nationality": nat,
-                    "Position": pos,
-                    "Clubs": clubs
-                })
+                clean.append(
+                    {
+                        "Name": name,
+                        "FullName": full,
+                        "DOB": dob,
+                        "Nationality": nat,
+                        "Position": pos,
+                        "Clubs": clubs,
+                    }
+                )
         elif isinstance(p, str) and p.strip():
             s = p.strip()
             if s.lower() not in seen:
@@ -581,12 +644,13 @@ def _sanitize_hidden_players(raw_hidden):
                 clean.append(s)
     return clean
 
+
 @app.route("/api/config", methods=["POST"])
 def api_save_config():
     data = request.get_json(silent=True)
     if not data or not isinstance(data, dict):
         return jsonify({"status": "error", "message": "Invalid JSON body"}), 400
-    
+
     clubs_data = data.get("clubs", {})
     players_data = data.get("players", {})
 
@@ -594,52 +658,77 @@ def api_save_config():
         "version": data.get("version", 1),
         "clubs": {
             "groups": _sanitize_groups(clubs_data.get("groups", [])),
-            "hidden_standalone": [c.strip() for c in clubs_data.get("hidden_standalone", []) if isinstance(c, str) and c.strip()]
+            "hidden_standalone": [
+                c.strip()
+                for c in clubs_data.get("hidden_standalone", [])
+                if isinstance(c, str) and c.strip()
+            ],
         },
         "players": {
             "groups": _sanitize_groups(players_data.get("groups", [])),
-            "hidden": _sanitize_hidden_players(players_data.get("hidden", []))
-        }
+            "hidden": _sanitize_hidden_players(players_data.get("hidden", [])),
+        },
     }
 
     save_aliases_config(sanitized, ROOT_DIR)
     trigger_game_sync()
-    return jsonify({"status": "success", "message": "Saved successfully & syncing games...", "config": sanitized})
+    return jsonify(
+        {
+            "status": "success",
+            "message": "Saved successfully & syncing games...",
+            "config": sanitized,
+        }
+    )
+
 
 @app.route("/api/alias/separate", methods=["POST"])
 def api_separate_alias():
     data = request.get_json(silent=True)
     if not data or not isinstance(data, dict):
         return jsonify({"status": "error", "message": "Invalid JSON body"}), 400
-    
+
     entity_type = data.get("entity_type", "clubs")
     group_display_name = (data.get("group_display_name") or "").strip()
     alias_to_separate = (data.get("alias_to_separate") or "").strip()
     new_display_name = (data.get("new_display_name") or alias_to_separate).strip()
 
     if not group_display_name or not alias_to_separate:
-        return jsonify({"status": "error", "message": "Missing group_display_name or alias_to_separate"}), 400
+        return jsonify(
+            {"status": "error", "message": "Missing group_display_name or alias_to_separate"}
+        ), 400
 
     ok, msg, updated_cfg = separate_alias(
         entity_type=entity_type,
         group_display_name=group_display_name,
         alias_to_separate=alias_to_separate,
         new_display_name=new_display_name,
-        root_dir=ROOT_DIR
+        root_dir=ROOT_DIR,
     )
 
     if not ok:
         return jsonify({"status": "error", "message": msg}), 400
-    
+
     trigger_game_sync()
     return jsonify({"status": "success", "message": msg, "config": updated_cfg})
+
 
 @app.route("/api/sync-games", methods=["POST"])
 def api_sync_games():
     try:
-        res = subprocess.run([sys.executable, "fetch_daily.py"], cwd=ROOT_DIR, capture_output=True, text=True, timeout=30)
+        res = subprocess.run(
+            [sys.executable, "fetch_daily.py"],
+            cwd=ROOT_DIR,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
         if res.returncode == 0:
-            return jsonify({"status": "success", "message": "All games recompiled and synchronized successfully!"})
+            return jsonify(
+                {
+                    "status": "success",
+                    "message": "All games recompiled and synchronized successfully!",
+                }
+            )
         else:
             return jsonify({"status": "error", "message": f"Compilation error: {res.stderr}"}), 500
     except Exception as e:
@@ -653,13 +742,17 @@ def api_search_clubs():
     limit = int(request.args.get("limit", 25))
     if not norm_q:
         return jsonify([])
-    
+
     clubs = get_all_clubs()
     prefix_matches = []
     sub_matches = []
-    
+
     for c in clubs:
-        c_clean = (c.get("name") or c.get("Name") or "").strip() if isinstance(c, dict) else (c.strip() if isinstance(c, str) else "")
+        c_clean = (
+            (c.get("name") or c.get("Name") or "").strip()
+            if isinstance(c, dict)
+            else (c.strip() if isinstance(c, str) else "")
+        )
         if not c_clean:
             continue
         c_norm = normalize_search_text(c_clean)
@@ -669,9 +762,10 @@ def api_search_clubs():
             sub_matches.append(c_clean)
         if len(prefix_matches) >= limit:
             break
-            
+
     results = (prefix_matches + sub_matches)[:limit]
     return jsonify(results)
+
 
 @app.route("/api/search/players", methods=["GET"])
 def api_search_players():
@@ -680,22 +774,27 @@ def api_search_players():
     limit = int(request.args.get("limit", 25))
     if not norm_q:
         return jsonify([])
-    
+
     catalog = get_player_catalog()
     prefix_matches = []
     sub_matches = []
     seen_keys = set()
-    
+
     # 1. Search in rich player catalog
     for p in catalog:
         norm_name = p.get("norm_name", "")
         norm_full = p.get("norm_full", "")
-        
+
         # Deduplication key across unique entity
-        ent_key = (norm_name, norm_full, p.get("DOB", ""), normalize_search_text(p.get("Position", "")))
+        ent_key = (
+            norm_name,
+            norm_full,
+            p.get("DOB", ""),
+            normalize_search_text(p.get("Position", "")),
+        )
         if ent_key in seen_keys:
             continue
-        
+
         item = {
             "Name": p["Name"],
             "FullName": p.get("FullName") or p["Name"],
@@ -703,7 +802,7 @@ def api_search_players():
             "Nationality": p.get("Nationality", ""),
             "Position": p.get("Position", ""),
             "Clubs": p.get("Clubs", ""),
-            "MarketValue": p.get("MarketValue", 0)
+            "MarketValue": p.get("MarketValue", 0),
         }
 
         if norm_name.startswith(norm_q) or norm_full.startswith(norm_q):
@@ -734,7 +833,7 @@ def api_search_players():
                     "Nationality": "" if is_all else "Config Group",
                     "Position": "" if is_all else "Alias Group",
                     "Clubs": "" if is_all else ", ".join(aliases[:4]),
-                    "MarketValue": 0
+                    "MarketValue": 0,
                 }
                 if d_norm.startswith(norm_q):
                     seen_keys.add(g_key)
@@ -754,7 +853,7 @@ def api_search_players():
                         "Nationality": f"Maps to {d_name}",
                         "Position": "Alias",
                         "Clubs": "",
-                        "MarketValue": 0
+                        "MarketValue": 0,
                     }
                     if a_norm.startswith(norm_q):
                         seen_keys.add(a_key)
@@ -778,46 +877,59 @@ def api_disambiguation_candidates():
         if not name:
             continue
         homonym_map.setdefault(name, []).append(p)
-    
+
     candidates = []
-    priority_names = ["Luis Suárez", "Raúl Jiménez", "Fernandinho", "Rafinha", "Antony", "Adriano", "Danilo", "Fernando", "Willian", "Paulinho", "Emerson", "Fred", "Gabriel", "Marcelo", "Eduardo"]
-    
+    priority_names = [
+        "Luis Suárez",
+        "Raúl Jiménez",
+        "Fernandinho",
+        "Rafinha",
+        "Antony",
+        "Adriano",
+        "Danilo",
+        "Fernando",
+        "Willian",
+        "Paulinho",
+        "Emerson",
+        "Fred",
+        "Gabriel",
+        "Marcelo",
+        "Eduardo",
+    ]
+
     handled = set()
     for name in priority_names:
         if name in homonym_map and len(homonym_map[name]) > 1:
             handled.add(name)
             entities = []
             for p in homonym_map[name]:
-                entities.append({
-                    "full_name": p.get("FullName") or p.get("Name"),
-                    "dob": p.get("DOB", ""),
-                    "pos": p.get("Position", ""),
-                    "notable_clubs": p.get("Clubs", "")
-                })
-            candidates.append({
-                "name": name,
-                "count": len(entities),
-                "entities": entities
-            })
-            
+                entities.append(
+                    {
+                        "full_name": p.get("FullName") or p.get("Name"),
+                        "dob": p.get("DOB", ""),
+                        "pos": p.get("Position", ""),
+                        "notable_clubs": p.get("Clubs", ""),
+                    }
+                )
+            candidates.append({"name": name, "count": len(entities), "entities": entities})
+
     for name, p_list in sorted(homonym_map.items()):
         if name not in handled and len(p_list) > 1:
             handled.add(name)
             entities = []
             for p in p_list:
-                entities.append({
-                    "full_name": p.get("FullName") or p.get("Name"),
-                    "dob": p.get("DOB", ""),
-                    "pos": p.get("Position", ""),
-                    "notable_clubs": p.get("Clubs", "")
-                })
-            candidates.append({
-                "name": name,
-                "count": len(entities),
-                "entities": entities
-            })
-            
+                entities.append(
+                    {
+                        "full_name": p.get("FullName") or p.get("Name"),
+                        "dob": p.get("DOB", ""),
+                        "pos": p.get("Position", ""),
+                        "notable_clubs": p.get("Clubs", ""),
+                    }
+                )
+            candidates.append({"name": name, "count": len(entities), "entities": entities})
+
     return jsonify(candidates[:50])
+
 
 # ─────────────────────────────────────────────────────────────
 # UI Template
@@ -1297,7 +1409,7 @@ PORTAL_HTML = r"""<!DOCTYPE html>
 
             const newName = prompt(`Separate "${alias}" into its own independent ${entityType === 'players' ? 'player' : 'team'} group?\nEnter new Display Name:`, alias);
             if (newName === null) return;
-            
+
             try {
                 const res = await fetch('/api/alias/separate', {
                     method: 'POST',
@@ -1435,7 +1547,7 @@ PORTAL_HTML = r"""<!DOCTYPE html>
                 const res = await fetch(endpoint);
                 const matches = await res.json();
                 currentModalDisplayMatches = matches || [];
-                
+
                 if (currentModalDisplayMatches.length === 0) {
                     resultsBox.classList.add('hidden');
                     return;
@@ -1449,7 +1561,7 @@ PORTAL_HTML = r"""<!DOCTYPE html>
                         const dobStr = p.DOB ? `<span class="bg-slate-800 text-slate-400 px-1.5 py-0.5 rounded text-[10px]">b. ${escapeHtml(p.DOB.substring(0, 4))}</span>` : '';
                         const meta = `${p.Position || ''} ${p.Nationality ? '· ' + p.Nationality : ''}`.trim();
                         const clubsStr = p.Clubs ? `<div class="text-[11px] text-slate-400 truncate mt-0.5" title="${escapeAttr(p.Clubs)}">🏟️ ${escapeHtml(p.Clubs)}</div>` : '';
-                        
+
                         return `
                             <div onclick="selectModalDisplayNameIndex(${idx})" class="px-3 py-2 text-xs text-slate-200 hover:bg-slate-800 cursor-pointer border-b border-slate-800/60 last:border-0 transition">
                                 <div class="flex items-center justify-between gap-2">
@@ -1496,7 +1608,7 @@ PORTAL_HTML = r"""<!DOCTYPE html>
         function selectModalDisplayNameItem(p) {
             const disp = document.getElementById('modal-display-name');
             disp.value = p.FullName || p.Name;
-            
+
             // Auto attach short name or aliases if distinct
             if (p.Name && p.FullName && p.Name !== p.FullName && !modalAliases.includes(p.Name)) {
                 modalAliases.push(p.Name);
@@ -1524,7 +1636,7 @@ PORTAL_HTML = r"""<!DOCTYPE html>
                 const res = await fetch(endpoint);
                 const matches = await res.json();
                 currentModalAliasMatches = matches || [];
-                
+
                 let html = `
                     <div onclick="addModalCustomAliasFromSearch()" class="px-3 py-2 text-xs text-amber-300 hover:bg-slate-800 cursor-pointer flex justify-between items-center bg-amber-950/30 border-b border-slate-800">
                         <div class="flex items-center gap-1.5 font-semibold">
@@ -1562,7 +1674,7 @@ PORTAL_HTML = r"""<!DOCTYPE html>
                         `).join('');
                     }
                 }
-                
+
                 resultsBox.innerHTML = html;
                 resultsBox.classList.remove('hidden');
             } catch (err) {
@@ -1714,7 +1826,7 @@ PORTAL_HTML = r"""<!DOCTYPE html>
             list.forEach((p, idx) => {
                 const card = document.createElement('div');
                 card.className = "bg-slate-900 border border-slate-800 hover:border-red-500/30 p-3.5 rounded-xl flex flex-col justify-between gap-3 shadow-sm transition group";
-                
+
                 let name = typeof p === 'object' ? p.Name : p;
                 let fullName = typeof p === 'object' && p.FullName && p.FullName !== name ? p.FullName : '';
                 let dob = typeof p === 'object' && p.DOB ? p.DOB : '';
@@ -1734,7 +1846,7 @@ PORTAL_HTML = r"""<!DOCTYPE html>
                             </div>
                             <span class="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-red-500/20 text-red-400 border border-red-500/30">Hidden</span>
                         </div>
-                        
+
                         <div class="flex flex-wrap gap-1.5 pt-1">
                             ${dob ? `<span class="text-[10px] bg-slate-800 text-slate-400 px-2 py-0.5 rounded border border-slate-700">b. ${escapeHtml(dob.substring(0, 4))}</span>` : ''}
                             ${pos ? `<span class="text-[10px] bg-slate-800/80 text-amber-300/80 px-2 py-0.5 rounded border border-slate-700">${escapeHtml(pos)}</span>` : ''}
@@ -1806,7 +1918,7 @@ PORTAL_HTML = r"""<!DOCTYPE html>
 
         function addHiddenPlayerObject(p) {
             if (!config.players.hidden) config.players.hidden = [];
-            
+
             // Check uniqueness by matching Name, FullName, DOB, and Position
             const pKey = `${(p.Name || '').toLowerCase()}|${(p.FullName || p.Name || '').toLowerCase()}|${p.DOB || ''}|${(p.Position || '').toLowerCase()}`;
             const exists = config.players.hidden.some(item => {
@@ -1944,15 +2056,17 @@ PORTAL_HTML = r"""<!DOCTYPE html>
 </html>
 """
 
+
 @app.route("/")
 def index():
     return render_template_string(PORTAL_HTML, csrf_token=CSRF_TOKEN)
 
+
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5050))
     app.config["PORTAL_PORT"] = port
-    print(f"==================================================")
-    print(f"⚽ Playmaker Aliases & Dropdown Portal")
+    print("==================================================")
+    print("⚽ Playmaker Aliases & Dropdown Portal")
     print(f"🌐 Running on: http://localhost:{port}")
-    print(f"==================================================")
+    print("==================================================")
     app.run(host="127.0.0.1", port=port, debug=False)

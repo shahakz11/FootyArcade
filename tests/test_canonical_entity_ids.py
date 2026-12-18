@@ -8,7 +8,6 @@ FootyUI matching/autocomplete, and game templates.
 """
 
 from collections import defaultdict
-import glob
 import json
 import os
 import subprocess
@@ -107,7 +106,9 @@ class TestCanonicalEntityIds(unittest.TestCase):
 
     def test_linem_up_day_42_gabriel_magalhaes_in_catalog(self):
         gabriels = [p for p in self.all_players if p.get("player_id") == 435338]
-        self.assertEqual(len(gabriels), 1, "Gabriel Magalhães (435338) missing from all_players.json")
+        self.assertEqual(
+            len(gabriels), 1, "Gabriel Magalhães (435338) missing from all_players.json"
+        )
         g = gabriels[0]
         self.assertEqual(g["Name"], "Gabriel Magalhães")
         self.assertEqual(g["Nationality"], "Brazil")
@@ -115,26 +116,69 @@ class TestCanonicalEntityIds(unittest.TestCase):
         self.assertGreater(g.get("MarketValue", 0), 0)
         self.assertIn("Gabriel", g.get("Aliases", []))
 
-        with open(os.path.join(ROOT_DIR, "games", "catalog", "players", "ga.json"), "r", encoding="utf-8") as f:
+        with open(
+            os.path.join(ROOT_DIR, "games", "catalog", "players", "ga.json"), "r", encoding="utf-8"
+        ) as f:
             ga_rows = json.load(f)
         ga_435338 = [r for r in ga_rows if len(r) > 4 and r[4] == 435338]
-        self.assertEqual(len(ga_435338), 1, "Gabriel Magalhães (435338) missing from games/catalog/players/ga.json")
+        self.assertEqual(
+            len(ga_435338),
+            1,
+            "Gabriel Magalhães (435338) missing from games/catalog/players/ga.json",
+        )
 
     def test_passport_fc_template_no_runtime_placeholders(self):
-        for rel in ["templates/passport_fc_template.html", "games/passport_fc.html", "es/games/passport_fc.html"]:
+        for rel in [
+            "templates/passport_fc_template.html",
+            "games/passport_fc.html",
+            "es/games/passport_fc.html",
+        ]:
             with open(os.path.join(ROOT_DIR, rel), "r", encoding="utf-8") as f:
                 html = f.read()
-            self.assertNotIn("Position: 'Player'", html, f"{rel} still injects placeholder Position: 'Player'")
-            self.assertNotIn("MarketValue: 50000000", html, f"{rel} still injects placeholder MarketValue: 50000000")
+            self.assertNotIn(
+                "Position: 'Player'", html, f"{rel} still injects placeholder Position: 'Player'"
+            )
+            self.assertNotIn(
+                "MarketValue: 50000000",
+                html,
+                f"{rel} still injects placeholder MarketValue: 50000000",
+            )
 
     def test_alias_utils_preserves_homonyms_and_merges_club_variants(self):
-        empty_cfg = {"clubs": {"groups": [], "hidden_standalone": []}, "players": {"groups": [], "hidden": []}}
+        empty_cfg = {
+            "clubs": {"groups": [], "hidden_standalone": []},
+            "players": {"groups": [], "hidden": []},
+        }
         # Distinct numeric Transfermarkt homonyms must NOT collapse
         homonyms = [
-            {"player_id": 357565, "Name": "Rodri", "Nationality": "Spain", "Position": "Midfield", "MarketValue": 130000000},
-            {"player_id": 1004017, "Name": "Rodri", "Nationality": "Spain", "Position": "Defender", "MarketValue": 2000000},
-            {"player_id": 3373, "Name": "Ronaldo", "Nationality": "Brazil", "Position": "Attack", "MarketValue": 100000000},
-            {"player_id": 8198, "Name": "Cristiano Ronaldo", "Nationality": "Portugal", "Position": "Attack", "MarketValue": 120000000},
+            {
+                "player_id": 357565,
+                "Name": "Rodri",
+                "Nationality": "Spain",
+                "Position": "Midfield",
+                "MarketValue": 130000000,
+            },
+            {
+                "player_id": 1004017,
+                "Name": "Rodri",
+                "Nationality": "Spain",
+                "Position": "Defender",
+                "MarketValue": 2000000,
+            },
+            {
+                "player_id": 3373,
+                "Name": "Ronaldo",
+                "Nationality": "Brazil",
+                "Position": "Attack",
+                "MarketValue": 100000000,
+            },
+            {
+                "player_id": 8198,
+                "Name": "Cristiano Ronaldo",
+                "Nationality": "Portugal",
+                "Position": "Attack",
+                "MarketValue": 120000000,
+            },
         ]
         cleaned_players = filter_and_canonicalize_players(homonyms, empty_cfg)
         self.assertEqual(len(cleaned_players), 4)
@@ -340,7 +384,9 @@ console.log('NODE_CANONICAL_ENTITY_IDS_PASS');
         self.assertEqual(by_canon[canonicalize_club_key("Sporting CP")]["club_id"], 336)
 
         # Verify 0 numeric club_id conflicts & 0 drifted names in daily_destination_games.csv
-        with open(os.path.join(ROOT_DIR, "daily_destination_games.csv"), "r", encoding="utf-8") as f:
+        with open(
+            os.path.join(ROOT_DIR, "daily_destination_games.csv"), "r", encoding="utf-8"
+        ) as f:
             dest_rows = list(csv.DictReader(f))
         self.assertGreaterEqual(len(dest_rows), 1000)
         for r in dest_rows:
@@ -348,7 +394,9 @@ console.log('NODE_CANONICAL_ENTITY_IDS_PASS');
                 nm = (r.get(nc) or "").strip()
                 if not nm:
                     continue
-                self.assertIn(nm, primary_names, f"Drifted club name in daily_destination_games.csv: {nm}")
+                self.assertIn(
+                    nm, primary_names, f"Drifted club name in daily_destination_games.csv: {nm}"
+                )
                 cid = normalize_entity_id(r.get(ic))
                 cat = by_canon.get(canonicalize_club_key(nm))
                 if cat and is_numeric_entity_id(cid) and is_numeric_entity_id(cat.get("club_id")):
@@ -368,7 +416,9 @@ console.log('NODE_CANONICAL_ENTITY_IDS_PASS');
                     for col in cols:
                         nm = (r.get(col) or "").strip()
                         if nm:
-                            self.assertIn(nm, primary_names, f"Drifted club name in {fname} ({col}): {nm}")
+                            self.assertIn(
+                                nm, primary_names, f"Drifted club name in {fname} ({col}): {nm}"
+                            )
 
     def test_transfer_destination_footy_ui_is_club_match_zero_false_rejections(self):
         node_script = r"""

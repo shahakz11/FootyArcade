@@ -16,7 +16,6 @@ import unittest
 
 
 class TestReducedMotion(unittest.TestCase):
-
     def setUp(self):
         self.root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -120,6 +119,7 @@ class TestReducedMotion(unittest.TestCase):
 
     def test_no_non_essential_infinite_animations_in_footy_ui_css(self):
         import re
+
         css_path = os.path.join(self.root_dir, "games", "footy-ui.css")
         with open(css_path, "r", encoding="utf-8") as f:
             css = f.read()
@@ -142,7 +142,10 @@ class TestReducedMotion(unittest.TestCase):
 
     def test_no_infinite_animations_in_templates_or_compiled_games(self):
         import re
-        forbidden_utility_re = re.compile(r"\b(?:animate-pulse|animate-spin|animate-bounce|animate-ping)\b")
+
+        forbidden_utility_re = re.compile(
+            r"\b(?:animate-pulse|animate-spin|animate-bounce|animate-ping)\b"
+        )
         infinite_anim_re = re.compile(r"animation\s*:[^;]*\binfinite\b")
 
         templates = sorted(glob.glob(os.path.join(self.root_dir, "templates", "*_template.html")))

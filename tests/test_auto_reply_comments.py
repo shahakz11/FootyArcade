@@ -2,8 +2,6 @@ import unittest
 import sys
 import os
 import tempfile
-import json
-import csv
 import concurrent.futures
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -15,8 +13,9 @@ from scripts.auto_reply_comments import (
     extract_pool_from_caption,
     get_all_active_daily_answer_pools,
     load_ledger,
-    save_ledger
+    save_ledger,
 )
+
 try:
     from scripts.auto_reply_comments import load_played_with_pools
 except ImportError:
@@ -24,7 +23,6 @@ except ImportError:
 
 
 class TestAutoReplyComments(unittest.TestCase):
-
     def test_normalize_text(self):
         self.assertEqual(normalize_text("Antoine Griezmann"), "antoine griezmann")
         self.assertEqual(normalize_text("Éric Abidal 🇫🇷"), "eric abidal")
@@ -32,10 +30,10 @@ class TestAutoReplyComments(unittest.TestCase):
 
     def test_exact_and_last_name_matching(self):
         pool = ["Antoine Griezmann", "Samuel Umtiti", "Jules Koundé", "Thierry Henry"]
-        
+
         # Exact full name
         self.assertEqual(match_comment_to_pool("Samuel Umtiti", pool), "Samuel Umtiti")
-        
+
         # Last name
         self.assertEqual(match_comment_to_pool("Griezmann", pool), "Antoine Griezmann")
         self.assertEqual(match_comment_to_pool("kounde", pool), "Jules Koundé")
@@ -43,7 +41,7 @@ class TestAutoReplyComments(unittest.TestCase):
 
     def test_nickname_matching(self):
         pool = ["Thierry Henry", "Antoine Griezmann", "Cristiano Ronaldo", "Ángel Di María"]
-        
+
         self.assertEqual(match_comment_to_pool("Titi", pool), "Thierry Henry")
         self.assertEqual(match_comment_to_pool("grizou", pool), "Antoine Griezmann")
         self.assertEqual(match_comment_to_pool("CR7", pool), "Cristiano Ronaldo")
@@ -51,14 +49,14 @@ class TestAutoReplyComments(unittest.TestCase):
 
     def test_compound_names(self):
         pool = ["Ángel Di María", "Frenkie de Jong", "Virgil van Dijk"]
-        
+
         self.assertEqual(match_comment_to_pool("di maria", pool), "Ángel Di María")
         self.assertEqual(match_comment_to_pool("de jong", pool), "Frenkie de Jong")
         self.assertEqual(match_comment_to_pool("van dijk is a wall", pool), "Virgil van Dijk")
 
     def test_invalid_comments_do_not_match(self):
         pool = ["Thierry Henry", "Jules Koundé"]
-        
+
         self.assertIsNone(match_comment_to_pool("Lionel Messi", pool))
         self.assertIsNone(match_comment_to_pool("Hello football fans", pool))
         self.assertIsNone(match_comment_to_pool("No one", pool))
@@ -69,17 +67,19 @@ class TestAutoReplyComments(unittest.TestCase):
                 "type": "passport_fc",
                 "entity_1": "Chelsea",
                 "entity_2": "France",
-                "players": ["Malo Gusto", "N'Golo Kanté", "Nicolas Anelka"]
+                "players": ["Malo Gusto", "N'Golo Kanté", "Nicolas Anelka"],
             },
             {
                 "type": "player_chain",
                 "entity_1": "Barcelona",
                 "entity_2": "Benfica",
-                "players": ["Deco", "João Félix", "Nélson Semedo"]
-            }
+                "players": ["Deco", "João Félix", "Nélson Semedo"],
+            },
         ]
 
-        cap1 = "Name ONE France player to play for Chelsea that NO ONE ELSE in the comments will say."
+        cap1 = (
+            "Name ONE France player to play for Chelsea that NO ONE ELSE in the comments will say."
+        )
         extracted1 = extract_pool_from_caption(cap1, all_pools)
         self.assertEqual(extracted1, ["Malo Gusto", "N'Golo Kanté", "Nicolas Anelka"])
 
@@ -114,9 +114,21 @@ class TestPlayedWithAutoReply(unittest.TestCase):
         cls.day1_mystery = "João Félix"
         cls.day1_teammates = ["Thomas Lemar", "Nélson Semedo", "Ángel Correa", "Koke", "Jan Oblak"]
         cls.day20_mystery = "Stevan Jovetić"
-        cls.day20_teammates = ["Valon Behrami", "Matija Nastasić", "Adem Ljajić", "Stefan Savić", "Manuel Pasqual"]
+        cls.day20_teammates = [
+            "Valon Behrami",
+            "Matija Nastasić",
+            "Adem Ljajić",
+            "Stefan Savić",
+            "Manuel Pasqual",
+        ]
         cls.day31_mystery = "Pierre-Emerick Aubameyang"
-        cls.day31_teammates = ["Dan-Axel Zagadou", "Manuel Akanji", "Axel Witsel", "Marco Reus", "Henrikh Mkhitaryan"]
+        cls.day31_teammates = [
+            "Dan-Axel Zagadou",
+            "Manuel Akanji",
+            "Axel Witsel",
+            "Marco Reus",
+            "Henrikh Mkhitaryan",
+        ]
 
         cls.mock_pools = [
             {
@@ -124,22 +136,22 @@ class TestPlayedWithAutoReply(unittest.TestCase):
                 "game_day": 1,
                 "mystery_player": cls.day1_mystery,
                 "players": [cls.day1_mystery],
-                "teammates": cls.day1_teammates
+                "teammates": cls.day1_teammates,
             },
             {
                 "type": "played_with",
                 "game_day": 20,
                 "mystery_player": cls.day20_mystery,
                 "players": [cls.day20_mystery],
-                "teammates": cls.day20_teammates
+                "teammates": cls.day20_teammates,
             },
             {
                 "type": "played_with",
                 "game_day": 31,
                 "mystery_player": cls.day31_mystery,
                 "players": [cls.day31_mystery],
-                "teammates": cls.day31_teammates
-            }
+                "teammates": cls.day31_teammates,
+            },
         ]
 
     def test_load_played_with_pools_from_csv(self):
@@ -154,7 +166,7 @@ class TestPlayedWithAutoReply(unittest.TestCase):
             self.skipTest("Played With pools not yet ingested in scripts/auto_reply_comments.py")
 
         self.assertEqual(len(pools), 365, f"Expected 365 Played With pools, got {len(pools)}")
-        
+
         # Verify first pool structure (Day 1)
         p1 = pools[0]
         self.assertEqual(p1.get("type"), "played_with")
@@ -170,7 +182,9 @@ class TestPlayedWithAutoReply(unittest.TestCase):
         cap_hash20 = "Played With #20 | Who Am I? Drop your guess in the comments! ⚽ #Shorts"
         extracted = extract_pool_from_caption(cap_hash20, self.mock_pools)
         if extracted is None:
-            self.skipTest("Played With caption extraction not yet implemented in scripts/auto_reply_comments.py")
+            self.skipTest(
+                "Played With caption extraction not yet implemented in scripts/auto_reply_comments.py"
+            )
         self.assertEqual(extracted, ["Stevan Jovetić"])
 
         # Test Day 1
@@ -191,7 +205,9 @@ class TestPlayedWithAutoReply(unittest.TestCase):
         )
         extracted = extract_pool_from_caption(cap_teammates, self.mock_pools)
         if extracted is None:
-            self.skipTest("Teammate list caption extraction not yet implemented in scripts/auto_reply_comments.py")
+            self.skipTest(
+                "Teammate list caption extraction not yet implemented in scripts/auto_reply_comments.py"
+            )
         self.assertEqual(extracted, ["Stevan Jovetić"])
 
     def test_fallback_safety_guard_no_merging(self):
@@ -223,12 +239,19 @@ class TestPlayedWithAutoReply(unittest.TestCase):
         # Surname only
         self.assertEqual(match_comment_to_pool("felix", pool_felix), "João Félix")
         self.assertEqual(match_comment_to_pool("jovetic", pool_jovetic), "Stevan Jovetić")
-        self.assertEqual(match_comment_to_pool("Aubameyang", pool_auba), "Pierre-Emerick Aubameyang")
+        self.assertEqual(
+            match_comment_to_pool("Aubameyang", pool_auba), "Pierre-Emerick Aubameyang"
+        )
 
         # Conversational sentences
         self.assertEqual(match_comment_to_pool("100% Joao Felix mate", pool_felix), "João Félix")
-        self.assertEqual(match_comment_to_pool("That is obviously Jovetic!", pool_jovetic), "Stevan Jovetić")
-        self.assertEqual(match_comment_to_pool("aubameyang without a doubt", pool_auba), "Pierre-Emerick Aubameyang")
+        self.assertEqual(
+            match_comment_to_pool("That is obviously Jovetic!", pool_jovetic), "Stevan Jovetić"
+        )
+        self.assertEqual(
+            match_comment_to_pool("aubameyang without a doubt", pool_auba),
+            "Pierre-Emerick Aubameyang",
+        )
 
     def test_rejection_of_teammate_names(self):
         """
@@ -281,7 +304,7 @@ class TestPlayedWithAutoReply(unittest.TestCase):
                 "author": "FootyFan99",
                 "matched_player": "João Félix",
                 "replied_at": "2026-10-18T03:00:00Z",
-                "status": "replied"
+                "status": "replied",
             }
             save_ledger(test_ledger_path, ledger)
 
@@ -311,7 +334,9 @@ class TestPlayedWithAutoReply(unittest.TestCase):
 
         self.assertEqual(match_comment_to_pool("Martin Odegaard", pool_odegaard), "Martin Ødegaard")
         self.assertEqual(match_comment_to_pool("odegaard", pool_odegaard), "Martin Ødegaard")
-        self.assertEqual(match_comment_to_pool("Pierre-Emile Hojbjerg", pool_hojbjerg), "Pierre-Emile Højbjerg")
+        self.assertEqual(
+            match_comment_to_pool("Pierre-Emile Hojbjerg", pool_hojbjerg), "Pierre-Emile Højbjerg"
+        )
         self.assertEqual(match_comment_to_pool("hojbjerg", pool_hojbjerg), "Pierre-Emile Højbjerg")
         self.assertEqual(match_comment_to_pool("Pascal Gross", pool_gross), "Pascal Groß")
         self.assertEqual(match_comment_to_pool("gross", pool_gross), "Pascal Groß")
@@ -327,22 +352,22 @@ class TestPlayedWithAutoReply(unittest.TestCase):
                 "game_day": 3,
                 "mystery_player": "Pierre-Emile Højbjerg",
                 "players": ["Pierre-Emile Højbjerg"],
-                "teammates": ["Christian Eriksen", "Heung-min Son", "Harry Kane"]
+                "teammates": ["Christian Eriksen", "Heung-min Son", "Harry Kane"],
             },
             {
                 "type": "played_with",
                 "game_day": 12,
                 "mystery_player": "Florian Wirtz",
                 "players": ["Florian Wirtz"],
-                "teammates": ["Jonathan Tah", "Granit Xhaka", "Jeremie Frimpong"]
+                "teammates": ["Jonathan Tah", "Granit Xhaka", "Jeremie Frimpong"],
             },
             {
                 "type": "played_with",
                 "game_day": 149,
                 "mystery_player": "Eberechi Eze",
                 "players": ["Eberechi Eze"],
-                "teammates": ["Philipp Max", "Michael Olise", "Marc Guéhi"]
-            }
+                "teammates": ["Philipp Max", "Michael Olise", "Marc Guéhi"],
+            },
         ]
 
         # Test Son + Eriksen
@@ -387,7 +412,9 @@ class TestPlayedWithAutoReply(unittest.TestCase):
         self.assertEqual(match_comment_to_pool("Felix for sure", pool_felix), "João Félix")
         self.assertEqual(match_comment_to_pool("Gabriel", pool_gabriel), "Gabriel")
         self.assertEqual(match_comment_to_pool("It is Gabriel", pool_gabriel), "Gabriel")
-        self.assertEqual(match_comment_to_pool("Antonio Silva for sure", pool_silva), "António Silva")
+        self.assertEqual(
+            match_comment_to_pool("Antonio Silva for sure", pool_silva), "António Silva"
+        )
         self.assertEqual(match_comment_to_pool("obviously Silva!", pool_silva), "António Silva")
 
     def test_concurrent_save_ledger_thread_safety(self):
@@ -400,6 +427,7 @@ class TestPlayedWithAutoReply(unittest.TestCase):
             save_ledger(ledger_path, {})
 
             errors = []
+
             def worker(thread_idx):
                 try:
                     for j in range(15):

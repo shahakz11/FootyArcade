@@ -14,7 +14,6 @@ import unittest
 
 
 class TestRulesModalNavigation(unittest.TestCase):
-
     def setUp(self):
         self.root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         self.games_json_path = os.path.join(self.root_dir, "games.json")
@@ -46,12 +45,20 @@ class TestRulesModalNavigation(unittest.TestCase):
                 content = f.read()
 
             self.assertIn('id="how-to-play-btn"', content, f"{tmpl_file} missing #how-to-play-btn")
-            self.assertIn('help_outline', content, f"{tmpl_file} missing help_outline icon")
-            self.assertIn('id="how-to-play-modal"', content, f"{tmpl_file} missing #how-to-play-modal")
-            self.assertIn('id="close-how-to-play-btn"', content, f"{tmpl_file} missing #close-how-to-play-btn")
-            self.assertIn('id="close-how-to-play-btn2"', content, f"{tmpl_file} missing #close-how-to-play-btn2")
-            self.assertIn('HOW TO PLAY', content, f"{tmpl_file} missing HOW TO PLAY heading")
-            self.assertIn('GOT IT', content, f"{tmpl_file} missing GOT IT button")
+            self.assertIn("help_outline", content, f"{tmpl_file} missing help_outline icon")
+            self.assertIn(
+                'id="how-to-play-modal"', content, f"{tmpl_file} missing #how-to-play-modal"
+            )
+            self.assertIn(
+                'id="close-how-to-play-btn"', content, f"{tmpl_file} missing #close-how-to-play-btn"
+            )
+            self.assertIn(
+                'id="close-how-to-play-btn2"',
+                content,
+                f"{tmpl_file} missing #close-how-to-play-btn2",
+            )
+            self.assertIn("HOW TO PLAY", content, f"{tmpl_file} missing HOW TO PLAY heading")
+            self.assertIn("GOT IT", content, f"{tmpl_file} missing GOT IT button")
 
     def test_compiled_english_games_have_how_to_play_modal(self):
         """Verify compiled games in games/ have the question mark button and modal."""
@@ -64,9 +71,11 @@ class TestRulesModalNavigation(unittest.TestCase):
                 content = f.read()
 
             self.assertIn('id="how-to-play-btn"', content, f"{gid}.html missing #how-to-play-btn")
-            self.assertIn('help_outline', content, f"{gid}.html missing help_outline icon")
-            self.assertIn('id="how-to-play-modal"', content, f"{gid}.html missing #how-to-play-modal")
-            self.assertIn('HOW TO PLAY', content, f"{gid}.html missing HOW TO PLAY heading")
+            self.assertIn("help_outline", content, f"{gid}.html missing help_outline icon")
+            self.assertIn(
+                'id="how-to-play-modal"', content, f"{gid}.html missing #how-to-play-modal"
+            )
+            self.assertIn("HOW TO PLAY", content, f"{gid}.html missing HOW TO PLAY heading")
 
     def test_compiled_spanish_games_have_localized_modal(self):
         """Verify compiled games in es/games/ have localized Spanish modal content."""
@@ -78,11 +87,15 @@ class TestRulesModalNavigation(unittest.TestCase):
             with open(game_file, "r", encoding="utf-8") as f:
                 content = f.read()
 
-            self.assertIn('id="how-to-play-btn"', content, f"es/games/{gid}.html missing #how-to-play-btn")
-            self.assertIn('help_outline', content, f"es/games/{gid}.html missing help_outline icon")
-            self.assertIn('id="how-to-play-modal"', content, f"es/games/{gid}.html missing #how-to-play-modal")
-            self.assertIn('CÓMO JUGAR', content, f"es/games/{gid}.html missing CÓMO JUGAR heading")
-            self.assertIn('ENTENDIDO', content, f"es/games/{gid}.html missing ENTENDIDO button")
+            self.assertIn(
+                'id="how-to-play-btn"', content, f"es/games/{gid}.html missing #how-to-play-btn"
+            )
+            self.assertIn("help_outline", content, f"es/games/{gid}.html missing help_outline icon")
+            self.assertIn(
+                'id="how-to-play-modal"', content, f"es/games/{gid}.html missing #how-to-play-modal"
+            )
+            self.assertIn("CÓMO JUGAR", content, f"es/games/{gid}.html missing CÓMO JUGAR heading")
+            self.assertIn("ENTENDIDO", content, f"es/games/{gid}.html missing ENTENDIDO button")
             self.assertTrue(
                 ("Objetivo:" in content) or ("1. La Estrella de Hoy:" in content),
                 f"es/games/{gid}.html missing localized Spanish rules content",

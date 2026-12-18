@@ -26,7 +26,6 @@ import fetch_daily  # noqa: E402
 
 
 class TestAnyoneButArchiveNav(unittest.TestCase):
-
     def test_strip_patterns_include_day_offset_for_all_games(self):
         """Every game entry in STRIP_PATTERNS must strip prior const DAY_OFFSET declarations."""
         self.assertGreater(len(fetch_daily.STRIP_PATTERNS), 0)
@@ -76,12 +75,20 @@ class TestAnyoneButArchiveNav(unittest.TestCase):
                 # First compile: offset 0 and offset 3
                 self.assertTrue(
                     fetch_daily.compile_game(
-                        anyone_but_cfg, puzzle_num=46, day_offset=0, max_back_days=7, all_games=all_games
+                        anyone_but_cfg,
+                        puzzle_num=46,
+                        day_offset=0,
+                        max_back_days=7,
+                        all_games=all_games,
                     )
                 )
                 self.assertTrue(
                     fetch_daily.compile_game(
-                        anyone_but_cfg, puzzle_num=43, day_offset=3, max_back_days=7, all_games=all_games
+                        anyone_but_cfg,
+                        puzzle_num=43,
+                        day_offset=3,
+                        max_back_days=7,
+                        all_games=all_games,
                     )
                 )
 
@@ -109,7 +116,11 @@ class TestAnyoneButArchiveNav(unittest.TestCase):
 
                 self.assertTrue(
                     fetch_daily.compile_game(
-                        anyone_but_cfg, puzzle_num=44, day_offset=2, max_back_days=7, all_games=all_games
+                        anyone_but_cfg,
+                        puzzle_num=44,
+                        day_offset=2,
+                        max_back_days=7,
+                        all_games=all_games,
                     )
                 )
                 for rel_path in [
@@ -128,7 +139,11 @@ class TestAnyoneButArchiveNav(unittest.TestCase):
                 # Verify another game also compiles and strips DAY_OFFSET cleanly
                 self.assertTrue(
                     fetch_daily.compile_game(
-                        linem_up_cfg, puzzle_num=10, day_offset=4, max_back_days=7, all_games=all_games
+                        linem_up_cfg,
+                        puzzle_num=10,
+                        day_offset=4,
+                        max_back_days=7,
+                        all_games=all_games,
                     )
                 )
                 with open(os.path.join(tmp_en, "linem_up_d4.html"), "r", encoding="utf-8") as f:

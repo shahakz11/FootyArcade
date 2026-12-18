@@ -172,9 +172,7 @@ def run_stages(
     """Run all blocking checks for the selected stage(s), failing fast."""
     stage_names = resolve_stages(stage)
     needs_node = any(
-        check.runtime == "node"
-        for stage_name in stage_names
-        for check in STAGES[stage_name]
+        check.runtime == "node" for stage_name in stage_names for check in STAGES[stage_name]
     )
 
     node_executable = "node"
@@ -213,8 +211,7 @@ def run_stages(
             completed += 1
 
     print(
-        f"\nAll {completed}/{total_commands} CI verification commands passed "
-        f"(stage={stage}).",
+        f"\nAll {completed}/{total_commands} CI verification commands passed (stage={stage}).",
         flush=True,
     )
     return 0

@@ -40,7 +40,11 @@ def build_org_description(games, lang="en"):
     live_games = get_live_games(games)
     mode_count = len(live_games)
     if lang == "es":
-        freshness_es = live_games[0].get("freshnessDate_es", "junio de 2026") if live_games else "junio de 2026"
+        freshness_es = (
+            live_games[0].get("freshnessDate_es", "junio de 2026")
+            if live_games
+            else "junio de 2026"
+        )
         return (
             f"Arcade diario gratuito e independiente de trivia de fútbol con {mode_count} modos de juego "
             f"en navegador en español e inglés, basado en registros verificados de Transfermarkt actualizados a {freshness_es}."
@@ -50,6 +54,7 @@ def build_org_description(games, lang="en"):
         f"Independent free daily football trivia arcade with {mode_count} browser game modes "
         f"in English and Spanish, grounded in verified Transfermarkt records updated to {freshness_en}."
     )
+
 
 EN_VAR_TEXT = (
     "Players can submit any disputed answer to the automated VAR engine "
@@ -68,6 +73,7 @@ ES_REPORT_ISSUE_TEXT = (
     "Reportar Problema en el juego o /es/report-bug para avisar errores."
 )
 
+
 def build_homepage_faqs(games, lang="en"):
     live_games = get_live_games(games)
     mode_count = len(live_games)
@@ -75,7 +81,9 @@ def build_homepage_faqs(games, lang="en"):
     linem_en = by_id.get("linem_up", {}).get("name", "Lin'em Up")
     linem_es = by_id.get("linem_up", {}).get("name_es", "Once Inicial")
     freshness_en = live_games[0].get("freshnessDate", "June 2026") if live_games else "June 2026"
-    freshness_es = live_games[0].get("freshnessDate_es", "junio de 2026") if live_games else "junio de 2026"
+    freshness_es = (
+        live_games[0].get("freshnessDate_es", "junio de 2026") if live_games else "junio de 2026"
+    )
 
     if lang == "es":
         return [
@@ -248,7 +256,9 @@ def _replace_between_markers(content, start_marker, end_marker, replacement):
 def render_llms_txt(games):
     live_games = get_live_games(games)
     freshness_en = live_games[0].get("freshnessDate", "June 2026") if live_games else "June 2026"
-    freshness_es = live_games[0].get("freshnessDate_es", "junio de 2026") if live_games else "junio de 2026"
+    freshness_es = (
+        live_games[0].get("freshnessDate_es", "junio de 2026") if live_games else "junio de 2026"
+    )
 
     lines = [
         "# Playmaker — Daily Football & Soccer Trivia Arcade",
@@ -294,13 +304,15 @@ def render_llms_txt(games):
             f"{g['difficultyFormat']} | {SITE_URL}/games/{gid}.html |"
         )
 
-    lines.extend([
-        "",
-        "## Modos de Juego Diarios (Español)",
-        "",
-        "| Modo de Juego | Objetivo Principal | Vidas | Formato y Dificultad | URL Directa |",
-        "|---|---|:---:|---|---|",
-    ])
+    lines.extend(
+        [
+            "",
+            "## Modos de Juego Diarios (Español)",
+            "",
+            "| Modo de Juego | Objetivo Principal | Vidas | Formato y Dificultad | URL Directa |",
+            "|---|---|:---:|---|---|",
+        ]
+    )
 
     for g in live_games:
         gid = g["id"]
@@ -310,36 +322,38 @@ def render_llms_txt(games):
             f"{g['difficultyFormat_es']} | {SITE_URL}/es/games/{gid}.html |"
         )
 
-    lines.extend([
-        "",
-        "## Key Facts & Database Verification",
-        (
-            "- **Data Scope:** Official senior club appearances, transfers, and goalscoring "
-            "records since 1990 alongside verified historic legends across the Premier League, "
-            "La Liga, Serie A, Bundesliga, Ligue 1, UEFA competitions, and international tournaments."
-        ),
-        (
-            f"- **Data Freshness & Sources:** Sourced from Transfermarkt (plus official UEFA, FIFA, "
-            f"and domestic league records for Lin'em Up), updated to {freshness_en} ({freshness_es})."
-        ),
-        (
-            "- **VAR Appeal Mechanism:** Built-in Video Assistant Referee (VAR) validation system "
-            "allows players to submit real-time appeals for disputed football transfers and appearances."
-        ),
-        (
-            "- **Access & Privacy:** 100% free with no sign-up, download, or payments. "
-            "All stats, streaks, and daily progress are stored locally in the browser (localStorage)."
-        ),
-        (
-            "- **Reset Time & Archive:** All daily puzzles reset simultaneously at 00:00 UTC "
-            "every day with a playable 7-day back-in-time archive."
-        ),
-        (
-            f"- **Language Support:** Full English ({SITE_URL}/) and Spanish ({SITE_URL}/es/) "
-            f"localization across all {len(live_games)} daily game modes."
-        ),
-        "",
-    ])
+    lines.extend(
+        [
+            "",
+            "## Key Facts & Database Verification",
+            (
+                "- **Data Scope:** Official senior club appearances, transfers, and goalscoring "
+                "records since 1990 alongside verified historic legends across the Premier League, "
+                "La Liga, Serie A, Bundesliga, Ligue 1, UEFA competitions, and international tournaments."
+            ),
+            (
+                f"- **Data Freshness & Sources:** Sourced from Transfermarkt (plus official UEFA, FIFA, "
+                f"and domestic league records for Lin'em Up), updated to {freshness_en} ({freshness_es})."
+            ),
+            (
+                "- **VAR Appeal Mechanism:** Built-in Video Assistant Referee (VAR) validation system "
+                "allows players to submit real-time appeals for disputed football transfers and appearances."
+            ),
+            (
+                "- **Access & Privacy:** 100% free with no sign-up, download, or payments. "
+                "All stats, streaks, and daily progress are stored locally in the browser (localStorage)."
+            ),
+            (
+                "- **Reset Time & Archive:** All daily puzzles reset simultaneously at 00:00 UTC "
+                "every day with a playable 7-day back-in-time archive."
+            ),
+            (
+                f"- **Language Support:** Full English ({SITE_URL}/) and Spanish ({SITE_URL}/es/) "
+                f"localization across all {len(live_games)} daily game modes."
+            ),
+            "",
+        ]
+    )
 
     return "\n".join(lines)
 
@@ -490,20 +504,22 @@ def render_game_article(game_cfg, lang="en", indent="            "):
             var_label = "Issue Reporting:"
             var_text = EN_REPORT_ISSUE_TEXT
 
-    raw = "\n".join([
-        '<article class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4">',
-        '    <h2 class="font-headline text-xl uppercase italic text-accent tracking-wide">',
-        f'        {_escape_text(heading)}',
-        '    </h2>',
-        '    <p class="font-body text-on-surface-variant text-sm leading-relaxed">',
-        f'        {_escape_text(body)}',
-        '    </p>',
-        '    <div class="fa-geo-meta border-t border-white/5 pt-3 px-3 py-2.5 rounded-xl space-y-2 text-xs font-mono text-on-surface-variant">',
-        f'        <p><strong>{_escape_text(cov_label)}</strong> {_escape_text(cov_text)}</p>',
-        f'        <p><strong>{_escape_text(var_label)}</strong> {_escape_text(var_text)}</p>',
-        '    </div>',
-        '</article>',
-    ])
+    raw = "\n".join(
+        [
+            '<article class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4">',
+            '    <h2 class="font-headline text-xl uppercase italic text-accent tracking-wide">',
+            f"        {_escape_text(heading)}",
+            "    </h2>",
+            '    <p class="font-body text-on-surface-variant text-sm leading-relaxed">',
+            f"        {_escape_text(body)}",
+            "    </p>",
+            '    <div class="fa-geo-meta border-t border-white/5 pt-3 px-3 py-2.5 rounded-xl space-y-2 text-xs font-mono text-on-surface-variant">',
+            f"        <p><strong>{_escape_text(cov_label)}</strong> {_escape_text(cov_text)}</p>",
+            f"        <p><strong>{_escape_text(var_label)}</strong> {_escape_text(var_text)}</p>",
+            "    </div>",
+            "</article>",
+        ]
+    )
     return _indent_block(raw, indent)
 
 
@@ -554,47 +570,53 @@ def render_game_howto_faq(game_cfg, lang="en", indent="            ", seo_metada
 
     step_items = []
     for idx, step in enumerate(steps_src, start=1):
-        step_items.extend([
-            '        <li class="flex items-start gap-3">',
-            f'            <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">{idx:02d}</span>',
-            '            <div class="min-w-0">',
-            f'                <h3 class="font-title text-sm font-bold text-on-background">{_escape_text(step["name"])}</h3>',
-            f'                <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">{_escape_text(step["text"])}</p>',
-            '            </div>',
-            '        </li>',
-        ])
+        step_items.extend(
+            [
+                '        <li class="flex items-start gap-3">',
+                f'            <span class="shrink-0 inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 font-mono text-xs font-bold text-accent" aria-hidden="true">{idx:02d}</span>',
+                '            <div class="min-w-0">',
+                f'                <h3 class="font-title text-sm font-bold text-on-background">{_escape_text(step["name"])}</h3>',
+                f'                <p class="font-body text-sm text-on-surface-variant leading-relaxed mt-1">{_escape_text(step["text"])}</p>',
+                "            </div>",
+                "        </li>",
+            ]
+        )
 
     faq_items = []
     for idx, faq in enumerate(faqs_src):
         open_attr = " open" if idx == 0 else ""
-        faq_items.extend([
-            f'        <details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors"{open_attr}>',
-            '            <summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">',
-            f'                <span>{_escape_text(faq["question"])}</span>',
-            '                <svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>',
-            '            </summary>',
-            '            <div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">',
-            f'                <p>{_escape_text(faq["answer"])}</p>',
-            '            </div>',
-            '        </details>',
-        ])
+        faq_items.extend(
+            [
+                f'        <details class="fa-faq-item bg-surface/60 border border-white/10 rounded-2xl p-4 sm:p-5 group transition-colors"{open_attr}>',
+                '            <summary class="flex items-center justify-between gap-3 font-title text-sm font-bold text-on-background cursor-pointer list-none group-open:text-accent transition-colors">',
+                f"                <span>{_escape_text(faq['question'])}</span>",
+                '                <svg class="w-4 h-4 shrink-0 text-on-surface-variant group-open:text-accent group-open:rotate-180 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6"/></svg>',
+                "            </summary>",
+                '            <div class="mt-3 text-on-surface-variant font-body text-sm leading-relaxed">',
+                f"                <p>{_escape_text(faq['answer'])}</p>",
+                "            </div>",
+                "        </details>",
+            ]
+        )
 
-    raw = "\n".join([
-        '<section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="howto-heading">',
-        '    <h2 id="howto-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">',
-        f'        {_escape_text(howto_heading)}',
-        '    </h2>',
-        '    <ol class="space-y-4">',
-        *step_items,
-        '    </ol>',
-        '</section>',
-        '<section class="space-y-4" aria-labelledby="faq-heading">',
-        f'    <h2 id="faq-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{_escape_text(faq_heading)}</h2>',
-        '    <div class="space-y-3">',
-        *faq_items,
-        '    </div>',
-        '</section>',
-    ])
+    raw = "\n".join(
+        [
+            '<section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="howto-heading">',
+            '    <h2 id="howto-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">',
+            f"        {_escape_text(howto_heading)}",
+            "    </h2>",
+            '    <ol class="space-y-4">',
+            *step_items,
+            "    </ol>",
+            "</section>",
+            '<section class="space-y-4" aria-labelledby="faq-heading">',
+            f'    <h2 id="faq-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{_escape_text(faq_heading)}</h2>',
+            '    <div class="space-y-3">',
+            *faq_items,
+            "    </div>",
+            "</section>",
+        ]
+    )
     return _indent_block(raw, indent)
 
 
@@ -654,12 +676,16 @@ def build_homepage_jsonld(games, lang="en"):
     item_list_elements = []
     for idx, g in enumerate(live_games, start=1):
         gid = g["id"]
-        item_list_elements.append({
-            "@type": "ListItem",
-            "position": idx,
-            "name": g["name_es"] if is_es else g["name"],
-            "url": f"{SITE_URL}/es/games/{gid}.html" if is_es else f"{SITE_URL}/games/{gid}.html",
-        })
+        item_list_elements.append(
+            {
+                "@type": "ListItem",
+                "position": idx,
+                "name": g["name_es"] if is_es else g["name"],
+                "url": f"{SITE_URL}/es/games/{gid}.html"
+                if is_es
+                else f"{SITE_URL}/games/{gid}.html",
+            }
+        )
 
     faqs_src = build_homepage_faqs(games, lang="es" if is_es else "en")
 
@@ -746,12 +772,14 @@ def render_homepage_noscript_cards(games, lang="en", indent="                "):
         accent = g.get("accentHex", "#39ff14")
         name = (g["name_es"] if is_es else g["name"]).upper()
         desc = g["description_es"] if is_es else g["description"]
-        lines.extend([
-            f'        <a href="games/{gid}.html" class="glass-card rounded-2xl p-6 block hover:border-[{accent}]/30 transition-colors">',
-            f'            <h4 class="font-headline text-2xl uppercase italic" style="color:{accent}">{_escape_text(name)}</h4>',
-            f'            <p class="text-on-surface-variant text-sm mt-2">{_escape_text(desc)}</p>',
-            '        </a>',
-        ])
+        lines.extend(
+            [
+                f'        <a href="games/{gid}.html" class="glass-card rounded-2xl p-6 block hover:border-[{accent}]/30 transition-colors">',
+                f'            <h4 class="font-headline text-2xl uppercase italic" style="color:{accent}">{_escape_text(name)}</h4>',
+                f'            <p class="text-on-surface-variant text-sm mt-2">{_escape_text(desc)}</p>',
+                "        </a>",
+            ]
+        )
     lines.extend(["    </div>", "</noscript>"])
     return _indent_block("\n".join(lines), indent)
 
@@ -785,35 +813,39 @@ def render_homepage_overview_table(games, lang="en", indent="        "):
             obj = g.get("rulesSummary") or g.get("geoSummary") or g.get("description", "")
             fmt = g.get("rulesFormat") or g.get("difficultyFormat") or ""
         lives_str = format_lives_label(g, lang=lang)
-        rows.extend([
-            "                <tr>",
-            f'                    <td class="py-3 pr-4 font-bold text-[{accent}]"><a href="games/{gid}.html" class="hover:underline">{_escape_text(name)}</a></td>',
-            f'                    <td class="py-3 px-4">{_escape_text(obj)}</td>',
-            f'                    <td class="py-3 px-4 text-center font-bold text-on-background">{_escape_text(lives_str)}</td>',
-            f'                    <td class="py-3 pl-4">{_escape_text(fmt)}</td>',
-            "                </tr>",
-        ])
+        rows.extend(
+            [
+                "                <tr>",
+                f'                    <td class="py-3 pr-4 font-bold text-[{accent}]"><a href="games/{gid}.html" class="hover:underline">{_escape_text(name)}</a></td>',
+                f'                    <td class="py-3 px-4">{_escape_text(obj)}</td>',
+                f'                    <td class="py-3 px-4 text-center font-bold text-on-background">{_escape_text(lives_str)}</td>',
+                f'                    <td class="py-3 pl-4">{_escape_text(fmt)}</td>',
+                "                </tr>",
+            ]
+        )
 
-    raw = "\n".join([
-        '<section class="space-y-4">',
-        f'    <h2 id="game-modes-overview-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{_escape_text(heading)}</h2>',
-        '    <div class="glass-card rounded-2xl p-4 sm:p-6 overflow-x-auto">',
-        '        <table aria-labelledby="game-modes-overview-heading" class="w-full text-left text-xs sm:text-sm font-mono text-on-surface-variant">',
-        '            <thead>',
-        '                <tr class="border-b border-white/10 text-on-background uppercase text-[11px] tracking-wider">',
-        f'                    <th scope="col" class="py-2.5 pr-4">{_escape_text(col_mode)}</th>',
-        f'                    <th scope="col" class="py-2.5 px-4">{_escape_text(col_obj)}</th>',
-        f'                    <th scope="col" class="py-2.5 px-4 text-center">{_escape_text(col_lives)}</th>',
-        f'                    <th scope="col" class="py-2.5 pl-4">{_escape_text(col_fmt)}</th>',
-        '                </tr>',
-        '            </thead>',
-        '            <tbody class="divide-y divide-white/5">',
-        *rows,
-        '            </tbody>',
-        '        </table>',
-        '    </div>',
-        '</section>',
-    ])
+    raw = "\n".join(
+        [
+            '<section class="space-y-4">',
+            f'    <h2 id="game-modes-overview-heading" class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{_escape_text(heading)}</h2>',
+            '    <div class="glass-card rounded-2xl p-4 sm:p-6 overflow-x-auto">',
+            '        <table aria-labelledby="game-modes-overview-heading" class="w-full text-left text-xs sm:text-sm font-mono text-on-surface-variant">',
+            "            <thead>",
+            '                <tr class="border-b border-white/10 text-on-background uppercase text-[11px] tracking-wider">',
+            f'                    <th scope="col" class="py-2.5 pr-4">{_escape_text(col_mode)}</th>',
+            f'                    <th scope="col" class="py-2.5 px-4">{_escape_text(col_obj)}</th>',
+            f'                    <th scope="col" class="py-2.5 px-4 text-center">{_escape_text(col_lives)}</th>',
+            f'                    <th scope="col" class="py-2.5 pl-4">{_escape_text(col_fmt)}</th>',
+            "                </tr>",
+            "            </thead>",
+            '            <tbody class="divide-y divide-white/5">',
+            *rows,
+            "            </tbody>",
+            "        </table>",
+            "    </div>",
+            "</section>",
+        ]
+    )
     return _indent_block(raw, indent)
 
 
@@ -824,23 +856,27 @@ def render_homepage_faqs(games, lang="en", indent="        "):
 
     items = []
     for faq in faqs_src:
-        items.extend([
-            '        <details class="glass-card rounded-xl p-4 group">',
-            f'            <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">{_escape_text(faq["question"])}</summary>',
-            '            <div class="mt-3 text-on-surface-variant text-sm leading-relaxed">',
-            f'                <p>{_escape_text(faq["answer"])}</p>',
-            '            </div>',
-            '        </details>',
-        ])
+        items.extend(
+            [
+                '        <details class="glass-card rounded-xl p-4 group">',
+                f'            <summary class="font-title text-sm font-bold text-on-background cursor-pointer group-open:text-accent transition-colors">{_escape_text(faq["question"])}</summary>',
+                '            <div class="mt-3 text-on-surface-variant text-sm leading-relaxed">',
+                f"                <p>{_escape_text(faq['answer'])}</p>",
+                "            </div>",
+                "        </details>",
+            ]
+        )
 
-    raw = "\n".join([
-        '<section class="space-y-6">',
-        f'    <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{_escape_text(heading)}</h2>',
-        '    <div class="space-y-4">',
-        *items,
-        '    </div>',
-        '</section>',
-    ])
+    raw = "\n".join(
+        [
+            '<section class="space-y-6">',
+            f'    <h2 class="font-title text-sm font-bold uppercase tracking-widest text-on-surface-variant border-b border-white/10 pb-2">{_escape_text(heading)}</h2>',
+            '    <div class="space-y-4">',
+            *items,
+            "    </div>",
+            "</section>",
+        ]
+    )
     return _indent_block(raw, indent)
 
 
@@ -1014,34 +1050,38 @@ def render_game_suggestions_fallback(games, current_game_id, lang="en", indent="
             if is_es
             else (g.get("rulesSummary") or g.get("geoSummary") or g.get("description", ""))
         )
-        card_lines.extend([
-            f'        <a href="{gid}.html" class="fa-suggestion-card" data-game-id="{gid}">',
-            f'            <div class="fa-suggestion-icon-wrap" style="color: {accent}">',
-            f'                <span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">{_escape_text(icon)}</span>',
-            '            </div>',
-            '            <div class="fa-suggestion-content">',
-            '                <div class="fa-suggestion-title-row">',
-            f'                    <span class="fa-suggestion-title" style="color: {accent}">{_escape_text(title)}</span>',
-            '                </div>',
-            f'                <p class="fa-suggestion-tagline">{_escape_text(tagline)}</p>',
-            '            </div>',
-            '        </a>',
-        ])
+        card_lines.extend(
+            [
+                f'        <a href="{gid}.html" class="fa-suggestion-card" data-game-id="{gid}">',
+                f'            <div class="fa-suggestion-icon-wrap" style="color: {accent}">',
+                f'                <span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">{_escape_text(icon)}</span>',
+                "            </div>",
+                '            <div class="fa-suggestion-content">',
+                '                <div class="fa-suggestion-title-row">',
+                f'                    <span class="fa-suggestion-title" style="color: {accent}">{_escape_text(title)}</span>',
+                "                </div>",
+                f'                <p class="fa-suggestion-tagline">{_escape_text(tagline)}</p>',
+                "            </div>",
+                "        </a>",
+            ]
+        )
 
-    raw = "\n".join([
-        '<section class="fa-suggestions-wrapper">',
-        '    <div class="fa-suggestions-header">',
-        '        <span class="material-symbols-outlined text-sm text-accent" aria-hidden="true">grid_view</span>',
-        f'        <h3>{_escape_text(section_title)}</h3>',
-        '    </div>',
-        '    <div class="fa-suggestions-grid">',
-        *card_lines,
-        '    </div>',
-        '    <div class="fa-suggestions-back">',
-        f'        <a href="{home_url}">{_escape_text(back_text)}</a>',
-        '    </div>',
-        '</section>',
-    ])
+    raw = "\n".join(
+        [
+            '<section class="fa-suggestions-wrapper">',
+            '    <div class="fa-suggestions-header">',
+            '        <span class="material-symbols-outlined text-sm text-accent" aria-hidden="true">grid_view</span>',
+            f"        <h3>{_escape_text(section_title)}</h3>",
+            "    </div>",
+            '    <div class="fa-suggestions-grid">',
+            *card_lines,
+            "    </div>",
+            '    <div class="fa-suggestions-back">',
+            f'        <a href="{home_url}">{_escape_text(back_text)}</a>',
+            "    </div>",
+            "</section>",
+        ]
+    )
     return _indent_block(raw, indent)
 
 
@@ -1203,7 +1243,9 @@ def main():
     root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     games = load_games_registry(os.path.join(root_dir, "games.json"))
     outputs = generate_all_geo_surfaces(games, root_dir)
-    print(f"✓ Generated GEO surfaces: {outputs['llms']}, {outputs['en_home']}, {outputs['es_home']}")
+    print(
+        f"✓ Generated GEO surfaces: {outputs['llms']}, {outputs['en_home']}, {outputs['es_home']}"
+    )
 
 
 if __name__ == "__main__":

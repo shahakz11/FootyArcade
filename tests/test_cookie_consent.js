@@ -9,146 +9,168 @@ const assert = require('assert');
 // Mock localStorage
 const mockStorage = {};
 global.localStorage = {
-    getItem: (k) => mockStorage[k] || null,
-    setItem: (k, v) => { mockStorage[k] = String(v); },
-    removeItem: (k) => { delete mockStorage[k]; },
-    clear: () => { Object.keys(mockStorage).forEach(k => delete mockStorage[k]); }
+  getItem: (k) => mockStorage[k] || null,
+  setItem: (k, v) => {
+    mockStorage[k] = String(v);
+  },
+  removeItem: (k) => {
+    delete mockStorage[k];
+  },
+  clear: () => {
+    Object.keys(mockStorage).forEach((k) => delete mockStorage[k]);
+  },
 };
 
 // Mock sessionStorage
 const mockSessionStorage = {};
 global.sessionStorage = {
-    getItem: (k) => mockSessionStorage[k] || null,
-    setItem: (k, v) => { mockSessionStorage[k] = String(v); },
-    removeItem: (k) => { delete mockSessionStorage[k]; },
-    clear: () => { Object.keys(mockSessionStorage).forEach(k => delete mockSessionStorage[k]); }
+  getItem: (k) => mockSessionStorage[k] || null,
+  setItem: (k, v) => {
+    mockSessionStorage[k] = String(v);
+  },
+  removeItem: (k) => {
+    delete mockSessionStorage[k];
+  },
+  clear: () => {
+    Object.keys(mockSessionStorage).forEach((k) => delete mockSessionStorage[k]);
+  },
 };
 
 // Mock fetch
 const fetchCalls = [];
-global.fetch = function(url, opts) {
-    fetchCalls.push({ url, opts });
-    const bodyStr = JSON.stringify({ status: 'success', valid: false, explanation: 'Not found' });
-    return Promise.resolve({
-        ok: true,
-        text: () => Promise.resolve(bodyStr),
-        json: () => Promise.resolve(JSON.parse(bodyStr))
-    });
+global.fetch = function (url, opts) {
+  fetchCalls.push({ url, opts });
+  const bodyStr = JSON.stringify({ status: 'success', valid: false, explanation: 'Not found' });
+  return Promise.resolve({
+    ok: true,
+    text: () => Promise.resolve(bodyStr),
+    json: () => Promise.resolve(JSON.parse(bodyStr)),
+  });
 };
 
 // Mock DOM
 function createMockElement(tag, id = '', className = '') {
-    const el = {
-        tagName: tag.toUpperCase(),
-        id,
-        className,
-        innerHTML: '',
-        style: {},
-        dataset: {},
-        classList: { add: () => {}, remove: () => {}, contains: () => false },
-        attributes: {},
-        listeners: {},
-        children: [],
-        appendChild: function(child) {
-            this.children.push(child);
-            return child;
-        },
-        getAttribute: function(name) { return this.attributes[name] || null; },
-        setAttribute: function(name, val) { this.attributes[name] = val; },
-        querySelector: function(sel) { return createMockElement('div'); },
-        querySelectorAll: function(sel) { return []; },
-        addEventListener: function(event, handler) {
-            if (!this.listeners[event]) this.listeners[event] = [];
-            this.listeners[event].push(handler);
-        },
-        removeEventListener: function(event, handler) {
-            if (!this.listeners[event]) return;
-            this.listeners[event] = this.listeners[event].filter(h => h !== handler);
-        },
-        click: function() {
-            if (this.listeners['click']) {
-                this.listeners['click'].forEach(h => h({ preventDefault: () => {} }));
-            }
-        },
-        remove: function() {
-            if (global.document.body.children.includes(this)) {
-                global.document.body.children = global.document.body.children.filter(c => c !== this);
-            }
-        }
-    };
-    return el;
+  const el = {
+    tagName: tag.toUpperCase(),
+    id,
+    className,
+    innerHTML: '',
+    style: {},
+    dataset: {},
+    classList: { add: () => {}, remove: () => {}, contains: () => false },
+    attributes: {},
+    listeners: {},
+    children: [],
+    appendChild: function (child) {
+      this.children.push(child);
+      return child;
+    },
+    getAttribute: function (name) {
+      return this.attributes[name] || null;
+    },
+    setAttribute: function (name, val) {
+      this.attributes[name] = val;
+    },
+    querySelector: function (sel) {
+      return createMockElement('div');
+    },
+    querySelectorAll: function (sel) {
+      return [];
+    },
+    addEventListener: function (event, handler) {
+      if (!this.listeners[event]) this.listeners[event] = [];
+      this.listeners[event].push(handler);
+    },
+    removeEventListener: function (event, handler) {
+      if (!this.listeners[event]) return;
+      this.listeners[event] = this.listeners[event].filter((h) => h !== handler);
+    },
+    click: function () {
+      if (this.listeners['click']) {
+        this.listeners['click'].forEach((h) => h({ preventDefault: () => {} }));
+      }
+    },
+    remove: function () {
+      if (global.document.body.children.includes(this)) {
+        global.document.body.children = global.document.body.children.filter((c) => c !== this);
+      }
+    },
+  };
+  return el;
 }
 
 global.document = {
-    readyState: 'complete',
-    head: { appendChild: () => {} },
-    body: {
-        children: [],
-        appendChild: function(el) {
-            this.children.push(el);
-            return el;
+  readyState: 'complete',
+  head: { appendChild: () => {} },
+  body: {
+    children: [],
+    appendChild: function (el) {
+      this.children.push(el);
+      return el;
+    },
+  },
+  createElement: function (tag) {
+    return createMockElement(tag);
+  },
+  getElementById: function (id) {
+    const search = (children) => {
+      for (const child of children) {
+        if (child.id === id) return child;
+        if (child.innerHTML && child.innerHTML.includes(`id="${id}"`)) {
+          // Quick simulated innerHTML element lookup
+          return createMockElement('div', id);
         }
-    },
-    createElement: function(tag) {
-        return createMockElement(tag);
-    },
-    getElementById: function(id) {
-        const search = (children) => {
-            for (const child of children) {
-                if (child.id === id) return child;
-                if (child.innerHTML && child.innerHTML.includes(`id="${id}"`)) {
-                    // Quick simulated innerHTML element lookup
-                    return createMockElement('div', id);
-                }
-            }
-            return null;
-        };
-        return search(this.body.children);
-    },
-    querySelector: function(sel) { return null; },
-    querySelectorAll: function(sel) {
-        if (sel === '[data-action="open-cookie-settings"]') {
-            const btn = createMockElement('a');
-            btn.setAttribute('data-action', 'open-cookie-settings');
-            return [btn];
-        }
-        return [];
-    },
-    addEventListener: () => {}
+      }
+      return null;
+    };
+    return search(this.body.children);
+  },
+  querySelector: function (sel) {
+    return null;
+  },
+  querySelectorAll: function (sel) {
+    if (sel === '[data-action="open-cookie-settings"]') {
+      const btn = createMockElement('a');
+      btn.setAttribute('data-action', 'open-cookie-settings');
+      return [btn];
+    }
+    return [];
+  },
+  addEventListener: () => {},
 };
 
 const windowListeners = {};
 global.window = {
-    location: {
-        pathname: '/index.html',
-        hostname: 'playmaker.best',
-        href: 'https://playmaker.best/index.html',
-        search: ''
-    },
-    addEventListener: (event, handler) => {
-        if (!windowListeners[event]) windowListeners[event] = [];
-        windowListeners[event].push(handler);
-    },
-    dispatchEvent: (event, payload) => {
-        (windowListeners[event] || []).forEach(h => h(payload));
-    },
-    fetch: global.fetch
+  location: {
+    pathname: '/index.html',
+    hostname: 'playmaker.best',
+    href: 'https://playmaker.best/index.html',
+    search: '',
+  },
+  addEventListener: (event, handler) => {
+    if (!windowListeners[event]) windowListeners[event] = [];
+    windowListeners[event].push(handler);
+  },
+  dispatchEvent: (event, payload) => {
+    (windowListeners[event] || []).forEach((h) => h(payload));
+  },
+  fetch: global.fetch,
 };
 
 // Mock navigator (Node <21 does not define global.navigator)
 if (typeof global.navigator === 'undefined') {
-    global.navigator = {
-        userAgent: 'node-test',
-        language: 'en-US',
-        clipboard: { writeText: () => Promise.resolve() }
-    };
+  global.navigator = {
+    userAgent: 'node-test',
+    language: 'en-US',
+    clipboard: { writeText: () => Promise.resolve() },
+  };
 }
 
 // Mock dataLayer & gtag
 const gtagCalls = [];
 global.dataLayer = [];
-global.gtag = function(...args) {
-    gtagCalls.push(args);
+global.gtag = function (...args) {
+  gtagCalls.push(args);
 };
 global.window.gtag = global.gtag;
 
@@ -177,11 +199,13 @@ assert.strictEqual(localStorage.getItem('playmaker_cookie_consent'), 'granted');
 assert.strictEqual(localStorage.getItem('footy_consent'), 'accepted');
 assert.strictEqual(FootyUI.FootyConsent.getConsent(), 'granted');
 
-const consentUpdateGranted = gtagCalls.find(c => c[0] === 'consent' && c[1] === 'update');
+const consentUpdateGranted = gtagCalls.find((c) => c[0] === 'consent' && c[1] === 'update');
 assert.ok(consentUpdateGranted, 'gtag consent update must be called');
 assert.strictEqual(consentUpdateGranted[2].analytics_storage, 'granted');
 assert.strictEqual(consentUpdateGranted[2].ad_storage, 'granted');
-console.log('✓ Test 2 Passed: setConsent("granted") updates storage and dispatches gtag granted signals');
+console.log(
+  '✓ Test 2 Passed: setConsent("granted") updates storage and dispatches gtag granted signals'
+);
 
 // Test 3: Saving "denied" sets localStorage & updates gtag
 gtagCalls.length = 0;
@@ -190,11 +214,13 @@ assert.strictEqual(localStorage.getItem('playmaker_cookie_consent'), 'denied');
 assert.strictEqual(localStorage.getItem('footy_consent'), 'declined');
 assert.strictEqual(FootyUI.FootyConsent.getConsent(), 'denied');
 
-const consentUpdateDenied = gtagCalls.find(c => c[0] === 'consent' && c[1] === 'update');
+const consentUpdateDenied = gtagCalls.find((c) => c[0] === 'consent' && c[1] === 'update');
 assert.ok(consentUpdateDenied, 'gtag consent update must be called');
 assert.strictEqual(consentUpdateDenied[2].analytics_storage, 'denied');
 assert.strictEqual(consentUpdateDenied[2].ad_storage, 'denied');
-console.log('✓ Test 3 Passed: setConsent("denied") updates storage and dispatches gtag denied signals');
+console.log(
+  '✓ Test 3 Passed: setConsent("denied") updates storage and dispatches gtag denied signals'
+);
 
 // Test 4: Migration of legacy footy_consent keys
 localStorage.clear();
@@ -229,42 +255,104 @@ const esIndexHtml = fs.readFileSync(path.join(__dirname, '../es/index.html'), 'u
 const privacyHtml = fs.readFileSync(path.join(__dirname, '../privacy.html'), 'utf8');
 const termsHtml = fs.readFileSync(path.join(__dirname, '../terms.html'), 'utf8');
 
-assert.ok(indexHtml.includes("gtag('consent', 'default'"), 'index.html must include consent default');
-assert.ok(indexHtml.includes('data-action="open-cookie-settings"'), 'index.html footer must have cookie settings link');
+assert.ok(
+  indexHtml.includes("gtag('consent', 'default'"),
+  'index.html must include consent default'
+);
+assert.ok(
+  indexHtml.includes('data-action="open-cookie-settings"'),
+  'index.html footer must have cookie settings link'
+);
 
-assert.ok(esIndexHtml.includes("gtag('consent', 'default'"), 'es/index.html must include consent default');
-assert.ok(esIndexHtml.includes('data-action="open-cookie-settings"'), 'es/index.html footer must have cookie settings link');
+assert.ok(
+  esIndexHtml.includes("gtag('consent', 'default'"),
+  'es/index.html must include consent default'
+);
+assert.ok(
+  esIndexHtml.includes('data-action="open-cookie-settings"'),
+  'es/index.html footer must have cookie settings link'
+);
 
-assert.ok(privacyHtml.includes("gtag('consent', 'default'"), 'privacy.html must include consent default');
-assert.ok(privacyHtml.includes('data-action="open-cookie-settings"'), 'privacy.html footer must have cookie settings link');
+assert.ok(
+  privacyHtml.includes("gtag('consent', 'default'"),
+  'privacy.html must include consent default'
+);
+assert.ok(
+  privacyHtml.includes('data-action="open-cookie-settings"'),
+  'privacy.html footer must have cookie settings link'
+);
 
-assert.ok(termsHtml.includes("gtag('consent', 'default'"), 'terms.html must include consent default');
-assert.ok(termsHtml.includes('data-action="open-cookie-settings"'), 'terms.html footer must have cookie settings link');
-console.log('✓ Test 6 Passed: Main static pages contain Consent Mode v2 default setup & footer triggers');
+assert.ok(
+  termsHtml.includes("gtag('consent', 'default'"),
+  'terms.html must include consent default'
+);
+assert.ok(
+  termsHtml.includes('data-action="open-cookie-settings"'),
+  'terms.html footer must have cookie settings link'
+);
+console.log(
+  '✓ Test 6 Passed: Main static pages contain Consent Mode v2 default setup & footer triggers'
+);
 
 // Test 7: Verify all compiled daily games in English and Spanish contain Consent Mode v2
-const games = ['top_transfers', 'top_scorers', 'club_connect', 'transfer_destination', 'player_chain', 'played_with', 'passport_fc', 'linem_up', 'this_and_that', 'anyone_but'];
+const games = [
+  'top_transfers',
+  'top_scorers',
+  'club_connect',
+  'transfer_destination',
+  'player_chain',
+  'played_with',
+  'passport_fc',
+  'linem_up',
+  'this_and_that',
+  'anyone_but',
+];
 for (const g of games) {
-    const enGameHtml = fs.readFileSync(path.join(__dirname, `../games/${g}.html`), 'utf8');
-    const esGameHtml = fs.readFileSync(path.join(__dirname, `../es/games/${g}.html`), 'utf8');
-    
-    assert.ok(enGameHtml.includes("gtag('consent', 'default'"), `games/${g}.html must include consent default`);
-    assert.ok(enGameHtml.includes('data-action="open-cookie-settings"'), `games/${g}.html must include cookie settings link`);
-    
-    assert.ok(esGameHtml.includes("gtag('consent', 'default'"), `es/games/${g}.html must include consent default`);
-    assert.ok(esGameHtml.includes('data-action="open-cookie-settings"'), `es/games/${g}.html must include cookie settings link`);
+  const enGameHtml = fs.readFileSync(path.join(__dirname, `../games/${g}.html`), 'utf8');
+  const esGameHtml = fs.readFileSync(path.join(__dirname, `../es/games/${g}.html`), 'utf8');
+
+  assert.ok(
+    enGameHtml.includes("gtag('consent', 'default'"),
+    `games/${g}.html must include consent default`
+  );
+  assert.ok(
+    enGameHtml.includes('data-action="open-cookie-settings"'),
+    `games/${g}.html must include cookie settings link`
+  );
+
+  assert.ok(
+    esGameHtml.includes("gtag('consent', 'default'"),
+    `es/games/${g}.html must include consent default`
+  );
+  assert.ok(
+    esGameHtml.includes('data-action="open-cookie-settings"'),
+    `es/games/${g}.html must include cookie settings link`
+  );
 }
-console.log('✓ Test 7 Passed: All daily games across EN and ES contain Consent Mode v2 & footer trigger');
+console.log(
+  '✓ Test 7 Passed: All daily games across EN and ES contain Consent Mode v2 & footer trigger'
+);
 
 // Test 8: Secondary pages (marketing.html, 404.html) contain Consent Mode v2, footy-ui.js, and Cookie Preferences link
 for (const page of ['marketing.html', '404.html']) {
-    const html = fs.readFileSync(path.join(__dirname, `../${page}`), 'utf8');
-    assert.ok(html.includes("gtag('consent', 'default'"), `${page} must include Consent Mode v2 default`);
-    assert.ok(html.includes("'analytics_storage': 'denied'"), `${page} must default analytics_storage to denied`);
-    assert.ok(html.includes('games/footy-ui.min.js'), `${page} must load games/footy-ui.min.js`);
-    assert.ok(html.includes('data-action="open-cookie-settings"'), `${page} must expose Cookie Preferences trigger`);
+  const html = fs.readFileSync(path.join(__dirname, `../${page}`), 'utf8');
+  assert.ok(
+    html.includes("gtag('consent', 'default'"),
+    `${page} must include Consent Mode v2 default`
+  );
+  assert.ok(
+    html.includes("'analytics_storage': 'denied'"),
+    `${page} must default analytics_storage to denied`
+  );
+  assert.ok(html.includes('games/footy-ui.min.js'), `${page} must load games/footy-ui.min.js`);
+  assert.ok(
+    html.includes('data-action="open-cookie-settings"'),
+    `${page} must expose Cookie Preferences trigger`
+  );
 }
-console.log('✓ Test 8 Passed: marketing.html and 404.html include Consent Mode v2, footy-ui.js, and Cookie Preferences link');
+console.log(
+  '✓ Test 8 Passed: marketing.html and 404.html include Consent Mode v2, footy-ui.js, and Cookie Preferences link'
+);
 
 // Test 9: Strict consent gate blocks trackEvent, visitor/session IDs, and exception logging before consent and when denied
 localStorage.clear();
@@ -275,38 +363,84 @@ gtagCalls.length = 0;
 FootyUI.trackEvent('page_view');
 assert.strictEqual(fetchCalls.length, 0, 'trackEvent must not POST when consent is unset');
 assert.strictEqual(gtagCalls.length, 0, 'trackEvent must not call gtag when consent is unset');
-assert.strictEqual(FootyUI.getVisitorId(), null, 'getVisitorId must return null when consent is unset');
-assert.strictEqual(FootyUI.getSessionId(), null, 'getSessionId must return null when consent is unset');
-assert.strictEqual(localStorage.getItem('footy_visitor_id'), null, 'footy_visitor_id must not be written before consent');
-assert.strictEqual(sessionStorage.getItem('footy_session_id'), null, 'footy_session_id must not be written before consent');
+assert.strictEqual(
+  FootyUI.getVisitorId(),
+  null,
+  'getVisitorId must return null when consent is unset'
+);
+assert.strictEqual(
+  FootyUI.getSessionId(),
+  null,
+  'getSessionId must return null when consent is unset'
+);
+assert.strictEqual(
+  localStorage.getItem('footy_visitor_id'),
+  null,
+  'footy_visitor_id must not be written before consent'
+);
+assert.strictEqual(
+  sessionStorage.getItem('footy_session_id'),
+  null,
+  'footy_session_id must not be written before consent'
+);
 
 // Error / unhandledrejection listeners must not fire gtag when consent is unset
 window.dispatchEvent('error', { message: 'boom', filename: 'app.js', lineno: 10 });
 window.dispatchEvent('unhandledrejection', { reason: new Error('reject') });
-assert.strictEqual(gtagCalls.length, 0, 'error/unhandledrejection must not call gtag when consent is unset');
+assert.strictEqual(
+  gtagCalls.length,
+  0,
+  'error/unhandledrejection must not call gtag when consent is unset'
+);
 
 // Grant consent -> IDs created, trackEvent and error listeners enabled
 FootyUI.FootyConsent.setConsent('granted');
 const vid = FootyUI.getVisitorId();
 const sid = FootyUI.getSessionId();
-assert.ok(vid && localStorage.getItem('footy_visitor_id') === vid, 'getVisitorId should persist ID when granted');
-assert.ok(sid && sessionStorage.getItem('footy_session_id') === sid, 'getSessionId should persist ID when granted');
+assert.ok(
+  vid && localStorage.getItem('footy_visitor_id') === vid,
+  'getVisitorId should persist ID when granted'
+);
+assert.ok(
+  sid && sessionStorage.getItem('footy_session_id') === sid,
+  'getSessionId should persist ID when granted'
+);
 assert.ok(fetchCalls.length > 0, 'setConsent("granted") should allow event dispatch');
 
 gtagCalls.length = 0;
 window.dispatchEvent('error', { message: 'boom', filename: 'app.js', lineno: 10 });
 window.dispatchEvent('unhandledrejection', { reason: new Error('reject') });
-assert.strictEqual(gtagCalls.filter(c => c[0] === 'event' && c[1] === 'exception').length, 2, 'error listeners should log exceptions when granted');
+assert.strictEqual(
+  gtagCalls.filter((c) => c[0] === 'event' && c[1] === 'exception').length,
+  2,
+  'error listeners should log exceptions when granted'
+);
 
 // Revoke / decline consent -> clears IDs and sends zero webhook events
 fetchCalls.length = 0;
 gtagCalls.length = 0;
 FootyUI.FootyConsent.setConsent('denied');
 assert.strictEqual(fetchCalls.length, 0, 'setConsent("denied") must send zero webhook requests');
-assert.strictEqual(gtagCalls.filter(c => c[0] === 'event').length, 0, 'setConsent("denied") must send zero gtag events');
-assert.strictEqual(localStorage.getItem('footy_visitor_id'), null, 'setConsent("denied") must delete footy_visitor_id');
-assert.strictEqual(sessionStorage.getItem('footy_session_id'), null, 'setConsent("denied") must delete footy_session_id');
-assert.strictEqual(localStorage.getItem('playmaker_cookie_consent'), 'denied', 'playmaker_cookie_consent must be kept as strictly necessary');
+assert.strictEqual(
+  gtagCalls.filter((c) => c[0] === 'event').length,
+  0,
+  'setConsent("denied") must send zero gtag events'
+);
+assert.strictEqual(
+  localStorage.getItem('footy_visitor_id'),
+  null,
+  'setConsent("denied") must delete footy_visitor_id'
+);
+assert.strictEqual(
+  sessionStorage.getItem('footy_session_id'),
+  null,
+  'setConsent("denied") must delete footy_session_id'
+);
+assert.strictEqual(
+  localStorage.getItem('playmaker_cookie_consent'),
+  'denied',
+  'playmaker_cookie_consent must be kept as strictly necessary'
+);
 
 FootyUI.trackEvent('guess', { guess: 'Messi' });
 assert.strictEqual(fetchCalls.length, 0, 'trackEvent must remain blocked when denied');
@@ -316,113 +450,163 @@ assert.strictEqual(FootyUI.getSessionId(), null, 'getSessionId must return null 
 gtagCalls.length = 0;
 window.dispatchEvent('error', { message: 'boom', filename: 'app.js', lineno: 10 });
 assert.strictEqual(gtagCalls.length, 0, 'error listener must not call gtag when denied');
-console.log('✓ Test 9 Passed: Strict consent gate blocks telemetry, ID storage, and error logging when unset or denied');
+console.log(
+  '✓ Test 9 Passed: Strict consent gate blocks telemetry, ID storage, and error logging when unset or denied'
+);
 
 // Test 10: VAR appeal payload omits visitorId and sessionId when consent is denied
 fetchCalls.length = 0;
 FootyUI.startVarReview({
-    gameId: 'top_transfers',
-    puzzleNum: 1,
-    guess: 'Lionel Messi',
-    theme: 'Barcelona',
-    context: 'Top signings'
+  gameId: 'top_transfers',
+  puzzleNum: 1,
+  guess: 'Lionel Messi',
+  theme: 'Barcelona',
+  context: 'Top signings',
 });
-const varPost = fetchCalls.find(c => c.opts && c.opts.method === 'POST');
+const varPost = fetchCalls.find((c) => c.opts && c.opts.method === 'POST');
 assert.ok(varPost, 'VAR review should still POST when consent is denied');
 const varBody = JSON.parse(varPost.opts.body);
 assert.strictEqual(varBody.type, 'var_check');
-assert.strictEqual('visitorId' in varBody, false, 'var_check payload must omit visitorId when denied');
-assert.strictEqual('sessionId' in varBody, false, 'var_check payload must omit sessionId when denied');
-console.log('✓ Test 10 Passed: VAR appeal succeeds without visitorId/sessionId when consent is denied');
+assert.strictEqual(
+  'visitorId' in varBody,
+  false,
+  'var_check payload must omit visitorId when denied'
+);
+assert.strictEqual(
+  'sessionId' in varBody,
+  false,
+  'var_check payload must omit sessionId when denied'
+);
+console.log(
+  '✓ Test 10 Passed: VAR appeal succeeds without visitorId/sessionId when consent is denied'
+);
 
 // Test 11: FootyConsent.showBanner outputs root-relative legal links at all route depths (with and without FootyI18n)
 const vm = require('vm');
 function renderBannerHtmlForRoute(pathname, includeI18n = true) {
-    const bodyChildren = [];
-    const mockDoc = {
-        readyState: 'complete',
-        documentElement: { lang: (pathname === '/es' || pathname.startsWith('/es/')) ? 'es' : 'en', style: { setProperty: () => {} } },
-        head: { appendChild: () => {} },
-        body: {
-            children: bodyChildren,
-            classList: { add: () => {}, remove: () => {} },
-            appendChild(el) {
-                bodyChildren.push(el);
-                return el;
-            }
-        },
-        createElement: (tag) => createMockElement(tag),
-        getElementById(id) {
-            return bodyChildren.find(el => el.id === id) || null;
-        },
-        querySelector: () => null,
-        querySelectorAll: () => [],
-        addEventListener: () => {}
-    };
-    const mockWin = {
-        location: { pathname, hostname: 'playmaker.best', href: `https://playmaker.best${pathname}`, search: '', hash: '' },
-        document: mockDoc,
-        addEventListener: () => {},
-        removeEventListener: () => {},
-        fetch: global.fetch,
-        gtag: () => {}
-    };
-    const sandbox = {
-        window: mockWin,
-        document: mockDoc,
-        localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
-        sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
-        navigator: { language: 'en-US', userAgent: 'node-test' },
-        dataLayer: [],
-        gtag: () => {},
-        fetch: global.fetch,
-        console,
-        setTimeout,
-        clearTimeout
-    };
-    sandbox.globalThis = sandbox;
-    sandbox.self = mockWin;
-    if (includeI18n) {
-        vm.runInNewContext(i18nCode, sandbox);
-        sandbox.FootyI18n = mockWin.FootyI18n;
-    }
-    vm.runInNewContext(footyUiCode, sandbox);
-    mockWin.FootyUI.FootyConsent.showBanner();
-    const banner = mockDoc.getElementById('fa-cookie-consent-banner');
-    assert.ok(banner, `Consent banner must render for ${pathname}`);
-    return banner.innerHTML;
+  const bodyChildren = [];
+  const mockDoc = {
+    readyState: 'complete',
+    documentElement: {
+      lang: pathname === '/es' || pathname.startsWith('/es/') ? 'es' : 'en',
+      style: { setProperty: () => {} },
+    },
+    head: { appendChild: () => {} },
+    body: {
+      children: bodyChildren,
+      classList: { add: () => {}, remove: () => {} },
+      appendChild(el) {
+        bodyChildren.push(el);
+        return el;
+      },
+    },
+    createElement: (tag) => createMockElement(tag),
+    getElementById(id) {
+      return bodyChildren.find((el) => el.id === id) || null;
+    },
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    addEventListener: () => {},
+  };
+  const mockWin = {
+    location: {
+      pathname,
+      hostname: 'playmaker.best',
+      href: `https://playmaker.best${pathname}`,
+      search: '',
+      hash: '',
+    },
+    document: mockDoc,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    fetch: global.fetch,
+    gtag: () => {},
+  };
+  const sandbox = {
+    window: mockWin,
+    document: mockDoc,
+    localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    navigator: { language: 'en-US', userAgent: 'node-test' },
+    dataLayer: [],
+    gtag: () => {},
+    fetch: global.fetch,
+    console,
+    setTimeout,
+    clearTimeout,
+  };
+  sandbox.globalThis = sandbox;
+  sandbox.self = mockWin;
+  if (includeI18n) {
+    vm.runInNewContext(i18nCode, sandbox);
+    sandbox.FootyI18n = mockWin.FootyI18n;
+  }
+  vm.runInNewContext(footyUiCode, sandbox);
+  mockWin.FootyUI.FootyConsent.showBanner();
+  const banner = mockDoc.getElementById('fa-cookie-consent-banner');
+  assert.ok(banner, `Consent banner must render for ${pathname}`);
+  return banner.innerHTML;
 }
 
 const routeCases = [
-    ['/', '/privacy.html', '/terms.html'],
-    ['/es/', '/es/privacy.html', '/es/terms.html'],
-    ['/games/', '/privacy.html', '/terms.html'],
-    ['/es/games/', '/es/privacy.html', '/es/terms.html'],
-    ['/leagues/premier-league/', '/privacy.html', '/terms.html'],
-    ['/es/ligas/premier-league/', '/es/privacy.html', '/es/terms.html'],
-    ['/guides/how-to-play/', '/privacy.html', '/terms.html'],
-    ['/es/guias/como-jugar/', '/es/privacy.html', '/es/terms.html'],
-    ['/missing/deep', '/privacy.html', '/terms.html'],
-    ['/es/missing/deep', '/es/privacy.html', '/es/terms.html'],
+  ['/', '/privacy.html', '/terms.html'],
+  ['/es/', '/es/privacy.html', '/es/terms.html'],
+  ['/games/', '/privacy.html', '/terms.html'],
+  ['/es/games/', '/es/privacy.html', '/es/terms.html'],
+  ['/leagues/premier-league/', '/privacy.html', '/terms.html'],
+  ['/es/ligas/premier-league/', '/es/privacy.html', '/es/terms.html'],
+  ['/guides/how-to-play/', '/privacy.html', '/terms.html'],
+  ['/es/guias/como-jugar/', '/es/privacy.html', '/es/terms.html'],
+  ['/missing/deep', '/privacy.html', '/terms.html'],
+  ['/es/missing/deep', '/es/privacy.html', '/es/terms.html'],
 ];
 
 for (const [route, expectedPrivacy, expectedTerms] of routeCases) {
-    const htmlWithI18n = renderBannerHtmlForRoute(route, true);
-    assert.ok(htmlWithI18n.includes(`href="${expectedPrivacy}"`), `Banner on ${route} (with FootyI18n) must link to ${expectedPrivacy}`);
-    assert.ok(htmlWithI18n.includes(`href="${expectedTerms}"`), `Banner on ${route} (with FootyI18n) must link to ${expectedTerms}`);
-    assert.ok(!htmlWithI18n.includes('href="../'), `Banner on ${route} must not use relative parent paths`);
-    assert.ok(!htmlWithI18n.includes('href="privacy.html"'), `Banner on ${route} must not use bare relative privacy.html`);
-    assert.ok(!htmlWithI18n.includes('href="terms.html"'), `Banner on ${route} must not use bare relative terms.html`);
+  const htmlWithI18n = renderBannerHtmlForRoute(route, true);
+  assert.ok(
+    htmlWithI18n.includes(`href="${expectedPrivacy}"`),
+    `Banner on ${route} (with FootyI18n) must link to ${expectedPrivacy}`
+  );
+  assert.ok(
+    htmlWithI18n.includes(`href="${expectedTerms}"`),
+    `Banner on ${route} (with FootyI18n) must link to ${expectedTerms}`
+  );
+  assert.ok(
+    !htmlWithI18n.includes('href="../'),
+    `Banner on ${route} must not use relative parent paths`
+  );
+  assert.ok(
+    !htmlWithI18n.includes('href="privacy.html"'),
+    `Banner on ${route} must not use bare relative privacy.html`
+  );
+  assert.ok(
+    !htmlWithI18n.includes('href="terms.html"'),
+    `Banner on ${route} must not use bare relative terms.html`
+  );
 
-    const htmlNoI18n = renderBannerHtmlForRoute(route, false);
-    assert.ok(htmlNoI18n.includes(`href="${expectedPrivacy}"`), `Banner on ${route} (without FootyI18n) must fall back to ${expectedPrivacy}`);
-    assert.ok(htmlNoI18n.includes(`href="${expectedTerms}"`), `Banner on ${route} (without FootyI18n) must fall back to ${expectedTerms}`);
+  const htmlNoI18n = renderBannerHtmlForRoute(route, false);
+  assert.ok(
+    htmlNoI18n.includes(`href="${expectedPrivacy}"`),
+    `Banner on ${route} (without FootyI18n) must fall back to ${expectedPrivacy}`
+  );
+  assert.ok(
+    htmlNoI18n.includes(`href="${expectedTerms}"`),
+    `Banner on ${route} (without FootyI18n) must fall back to ${expectedTerms}`
+  );
 }
 
 const esRootNoI18n = renderBannerHtmlForRoute('/es', false);
-assert.ok(esRootNoI18n.includes('href="/es/privacy.html"'), 'Banner on /es without FootyI18n must link to /es/privacy.html');
-assert.ok(esRootNoI18n.includes('href="/es/terms.html"'), 'Banner on /es without FootyI18n must link to /es/terms.html');
-console.log('✓ Test 11 Passed: FootyConsent.showBanner uses root-relative legal links across all 10 routes with and without FootyI18n');
+assert.ok(
+  esRootNoI18n.includes('href="/es/privacy.html"'),
+  'Banner on /es without FootyI18n must link to /es/privacy.html'
+);
+assert.ok(
+  esRootNoI18n.includes('href="/es/terms.html"'),
+  'Banner on /es without FootyI18n must link to /es/terms.html'
+);
+console.log(
+  '✓ Test 11 Passed: FootyConsent.showBanner uses root-relative legal links across all 10 routes with and without FootyI18n'
+);
 
 console.log('\n🎉 ALL 11 GDPR COOKIE CONSENT & GOOGLE CONSENT MODE V2 TESTS PASSED!\n');
 setImmediate(() => process.exit(0));

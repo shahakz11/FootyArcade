@@ -34,7 +34,9 @@ class TestRemotionComposition(unittest.TestCase):
         deps = pkg_data.get("dependencies", {})
         self.assertIn("remotion", deps, "remotion must be in dependencies")
         self.assertIn("@remotion/cli", deps, "@remotion/cli must be in dependencies")
-        self.assertIn("@remotion/media-utils", deps, "@remotion/media-utils must be in dependencies")
+        self.assertIn(
+            "@remotion/media-utils", deps, "@remotion/media-utils must be in dependencies"
+        )
         self.assertIn("react", deps, "react must be in dependencies")
         self.assertIn("react-dom", deps, "react-dom must be in dependencies")
 
@@ -60,11 +62,13 @@ class TestRemotionComposition(unittest.TestCase):
             "AvatarLayer.tsx",
             "ComparisonCard.tsx",
             "HUDOverlay.tsx",
-            "AudioMixer.tsx"
+            "AudioMixer.tsx",
         ]
         for comp in required_components:
             comp_path = components_dir / comp
-            self.assertTrue(comp_path.exists(), f"Component {comp} must exist in video_engine/src/components/")
+            self.assertTrue(
+                comp_path.exists(), f"Component {comp} must exist in video_engine/src/components/"
+            )
 
         # Root and Composition
         self.assertTrue((VIDEO_ENGINE_DIR / "src" / "LineMUpComposition.tsx").exists())
@@ -85,13 +89,27 @@ class TestRemotionComposition(unittest.TestCase):
 
         # Check required audio files
         audio_dir = WORKSPACE_ROOT / "assets" / "audio"
-        for sfx in ["brazilian_phonk_drift.wav", "whoosh_sound.wav", "tick_sound.wav", "correct_chime.wav"]:
-            self.assertTrue((audio_dir / sfx).exists(), f"Audio asset {sfx} must exist in assets/audio/")
+        for sfx in [
+            "brazilian_phonk_drift.wav",
+            "whoosh_sound.wav",
+            "tick_sound.wav",
+            "correct_chime.wav",
+        ]:
+            self.assertTrue(
+                (audio_dir / sfx).exists(), f"Audio asset {sfx} must exist in assets/audio/"
+            )
 
         # Check avatar clips
         avatar_dir = WORKSPACE_ROOT / "assets" / "avatar_clips"
-        for clip in ["avatar_point_up_idle.mp4", "avatar_walk_off_left.mp4", "avatar_walk_off_right.mp4"]:
-            self.assertTrue((avatar_dir / clip).exists(), f"Avatar clip {clip} must exist in assets/avatar_clips/")
+        for clip in [
+            "avatar_point_up_idle.mp4",
+            "avatar_walk_off_left.mp4",
+            "avatar_walk_off_right.mp4",
+        ]:
+            self.assertTrue(
+                (avatar_dir / clip).exists(),
+                f"Avatar clip {clip} must exist in assets/avatar_clips/",
+            )
 
     def test_03_remotion_bundle_compilation(self):
         """Verify Remotion bundle compiles cleanly without Webpack or TypeScript errors."""
@@ -105,12 +123,12 @@ class TestRemotionComposition(unittest.TestCase):
             stderr=subprocess.PIPE,
             text=True,
             env=env,
-            timeout=90
+            timeout=90,
         )
         self.assertEqual(
             res.returncode,
             0,
-            f"Remotion bundle failed with exit code {res.returncode}.\nSTDOUT: {res.stdout}\nSTDERR: {res.stderr}"
+            f"Remotion bundle failed with exit code {res.returncode}.\nSTDOUT: {res.stdout}\nSTDERR: {res.stderr}",
         )
 
     def test_04_render_still_frame(self):
@@ -120,12 +138,14 @@ class TestRemotionComposition(unittest.TestCase):
             test_frame_path.unlink()
 
         cmd = [
-            "npx", "remotion", "still",
+            "npx",
+            "remotion",
+            "still",
             "src/index.ts",
             "LineMUpMatch",
             str(test_frame_path),
             "--frame=90",
-            "--props=../data/video_payloads/linemup_day_1.json"
+            "--props=../data/video_payloads/linemup_day_1.json",
         ]
         env = {**os.environ, "CI": "true"}
 
@@ -137,27 +157,36 @@ class TestRemotionComposition(unittest.TestCase):
             stderr=subprocess.PIPE,
             text=True,
             env=env,
-            timeout=120
+            timeout=120,
         )
         self.assertEqual(
             res.returncode,
             0,
-            f"Remotion still rendering failed with exit code {res.returncode}.\nSTDOUT: {res.stdout}\nSTDERR: {res.stderr}"
+            f"Remotion still rendering failed with exit code {res.returncode}.\nSTDOUT: {res.stdout}\nSTDERR: {res.stderr}",
         )
         self.assertTrue(test_frame_path.exists(), "test_frame.png must be created")
         file_size = test_frame_path.stat().st_size
-        self.assertGreater(file_size, 50000, f"Rendered frame should be > 50KB, got {file_size} bytes")
+        self.assertGreater(
+            file_size, 50000, f"Rendered frame should be > 50KB, got {file_size} bytes"
+        )
 
         # Verify resolution with ffprobe
         probe_cmd = [
-            "ffprobe", "-v", "error",
-            "-select_streams", "v:0",
-            "-show_entries", "stream=width,height",
-            "-of", "csv=s=x:p=0",
-            str(test_frame_path)
+            "ffprobe",
+            "-v",
+            "error",
+            "-select_streams",
+            "v:0",
+            "-show_entries",
+            "stream=width,height",
+            "-of",
+            "csv=s=x:p=0",
+            str(test_frame_path),
         ]
         probe_res = subprocess.run(probe_cmd, stdout=subprocess.PIPE, text=True)
-        self.assertEqual(probe_res.stdout.strip(), "1080x1920", "Rendered frame must be exactly 1080x1920")
+        self.assertEqual(
+            probe_res.stdout.strip(), "1080x1920", "Rendered frame must be exactly 1080x1920"
+        )
 
     def test_05_render_intro_and_outro_frames(self):
         """Verify intro hook (frame 15) and outro CTA (frame 910) render successfully."""
@@ -169,12 +198,14 @@ class TestRemotionComposition(unittest.TestCase):
                 target_path.unlink()
 
             cmd = [
-                "npx", "remotion", "still",
+                "npx",
+                "remotion",
+                "still",
                 "src/index.ts",
                 "LineMUpMatch",
                 str(target_path),
                 f"--frame={frame_idx}",
-                "--props=../data/video_payloads/linemup_day_1.json"
+                "--props=../data/video_payloads/linemup_day_1.json",
             ]
 
             res = subprocess.run(
@@ -185,13 +216,9 @@ class TestRemotionComposition(unittest.TestCase):
                 stderr=subprocess.PIPE,
                 text=True,
                 env=env,
-                timeout=120
+                timeout=120,
             )
-            self.assertEqual(
-                res.returncode,
-                0,
-                f"Rendering frame {frame_idx} failed: {res.stderr}"
-            )
+            self.assertEqual(res.returncode, 0, f"Rendering frame {frame_idx} failed: {res.stderr}")
             self.assertTrue(target_path.exists(), f"{filename} must be created")
             self.assertGreater(target_path.stat().st_size, 50000)
 
@@ -204,7 +231,7 @@ class TestRemotionComposition(unittest.TestCase):
         # 1. Verify tuned SVG filter coefficients and transfer parameters
         self.assertTrue(
             bool(re.search(r"0\.7\s+-1\.6\s+0\.7\s+0\.0\s+0\.8", code)),
-            "AvatarLayer.tsx must use tuned feColorMatrix coefficients [0.7 -1.6 0.7 0.0 0.8]"
+            "AvatarLayer.tsx must use tuned feColorMatrix coefficients [0.7 -1.6 0.7 0.0 0.8]",
         )
         self.assertIn('slope="5.0"', code, "feFuncA must use slope=5.0")
         self.assertIn('intercept="-2.0"', code, "feFuncA must use intercept=-2.0")
@@ -212,7 +239,9 @@ class TestRemotionComposition(unittest.TestCase):
         # 2. Verify sequence and loop synchronization without 2x speed artifact
         self.assertIn("<Sequence", code, "AvatarLayer must use Sequence for timeline segments")
         self.assertIn("<Loop", code, "AvatarLayer must use Loop for clip duration looping")
-        self.assertNotIn("startFrom={startFrom}", code, "AvatarLayer must not pass dynamic startFrom to Video")
+        self.assertNotIn(
+            "startFrom={startFrom}", code, "AvatarLayer must not pass dynamic startFrom to Video"
+        )
 
         # 3. Quantitative simulation on anchor frame
         anchor_path = WORKSPACE_ROOT / "assets" / "avatar_clips" / "marco_casual_still_anchor.png"
@@ -232,19 +261,17 @@ class TestRemotionComposition(unittest.TestCase):
         bg_clean_ratio = float(np.sum(alpha[is_bg] == 0.0) / np.sum(is_bg))
 
         self.assertGreater(
-            mean_alpha,
-            0.8,
-            f"Marco presenter mean alpha must be > 0.8, got {mean_alpha:.3f}"
+            mean_alpha, 0.8, f"Marco presenter mean alpha must be > 0.8, got {mean_alpha:.3f}"
         )
         self.assertGreater(
             solid_ratio,
             0.95,
-            f"Over 95% of Marco pixels must be solid (alpha > 0.8), got {solid_ratio * 100:.1f}%"
+            f"Over 95% of Marco pixels must be solid (alpha > 0.8), got {solid_ratio * 100:.1f}%",
         )
         self.assertGreater(
             bg_clean_ratio,
             0.99,
-            f"Over 99% of green screen background must be completely keyed out, got {bg_clean_ratio * 100:.1f}%"
+            f"Over 99% of green screen background must be completely keyed out, got {bg_clean_ratio * 100:.1f}%",
         )
 
         # 4. Check rendered test_frame.png
@@ -259,7 +286,7 @@ class TestRemotionComposition(unittest.TestCase):
         self.assertGreater(
             torso_std,
             10.0,
-            f"Rendered test frame Marco torso should have detailed clothing structure (std > 10.0), got {torso_std:.2f}"
+            f"Rendered test frame Marco torso should have detailed clothing structure (std > 10.0), got {torso_std:.2f}",
         )
 
 

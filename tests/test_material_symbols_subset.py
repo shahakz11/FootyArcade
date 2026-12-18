@@ -148,7 +148,9 @@ def collect_referenced_icons(root_dir: str = ROOT_DIR) -> set[str]:
     return icons
 
 
-def validate_html_material_symbols_links(html: str, required_icons: set[str], label: str = "<html-fixture>") -> list[str]:
+def validate_html_material_symbols_links(
+    html: str, required_icons: set[str], label: str = "<html-fixture>"
+) -> list[str]:
     """
     Validate Google Fonts <link> tags in an HTML document against `required_icons`.
     Returns a list of error strings (empty list means valid).
@@ -193,9 +195,7 @@ def validate_html_material_symbols_links(html: str, required_icons: set[str], la
 
         raw_icon_names = icon_names_params[0]
         if " " in raw_icon_names or raw_icon_names != raw_icon_names.lower():
-            errors.append(
-                f"{label}: icon_names must be lowercase with no spaces."
-            )
+            errors.append(f"{label}: icon_names must be lowercase with no spaces.")
 
         listed_icons = [name for name in raw_icon_names.split(",") if name]
         sorted_unique = sorted(set(listed_icons))
@@ -220,24 +220,38 @@ def validate_html_material_symbols_links(html: str, required_icons: set[str], la
 
 
 class TestMaterialSymbolsSubset(unittest.TestCase):
-
     def test_scanner_extracts_dynamic_and_static_icons(self):
         """Verify scanner covers static icons plus known dynamic icons across the codebase."""
         icons = collect_referenced_icons(ROOT_DIR)
         expected_dynamic_samples = {
             # From games.json
-            "payments", "alt_route", "sports_soccer", "hub", "link",
-            "group", "public", "join_inner", "person_off", "scoreboard",
+            "payments",
+            "alt_route",
+            "sports_soccer",
+            "hub",
+            "link",
+            "group",
+            "public",
+            "join_inner",
+            "person_off",
+            "scoreboard",
             # From index.html / es/index.html ternary
-            "lock", "arrow_forward",
+            "lock",
+            "arrow_forward",
             # From games/footy-ui.js ternary & iconEl.textContent
-            "check_circle", "cancel", "emoji_events", "military_tech", "dangerous",
+            "check_circle",
+            "cancel",
+            "emoji_events",
+            "military_tech",
+            "dangerous",
             # From templates/player_chain_template.html iconName variable
-            "flag", "shield",
+            "flag",
+            "shield",
             # From templates/top_scorers_template.html & top_transfers_template.html ternary
             "lightbulb",
             # From FILL 1 icons
-            "person", "favorite",
+            "person",
+            "favorite",
         }
         missing = expected_dynamic_samples - icons
         self.assertEqual(missing, set(), f"Scanner missed expected icons: {missing}")
@@ -261,7 +275,9 @@ class TestMaterialSymbolsSubset(unittest.TestCase):
             rel_path = os.path.relpath(fpath, ROOT_DIR)
             with open(fpath, "r", encoding="utf-8") as fh:
                 html = fh.read()
-            all_errors.extend(validate_html_material_symbols_links(html, required_icons, label=rel_path))
+            all_errors.extend(
+                validate_html_material_symbols_links(html, required_icons, label=rel_path)
+            )
 
         self.assertEqual(
             all_errors,
@@ -280,7 +296,9 @@ class TestMaterialSymbolsSubset(unittest.TestCase):
         )
         extracted = extract_icons_from_text(fixture_html)
         self.assertIn("trophy", extracted)
-        errors = validate_html_material_symbols_links(fixture_html, extracted, label="fixture_missing_icon")
+        errors = validate_html_material_symbols_links(
+            fixture_html, extracted, label="fixture_missing_icon"
+        )
         self.assertEqual(len(errors), 1)
         self.assertIn("trophy", errors[0])
         self.assertIn("icon_names=arrow_back,home,trophy", errors[0])
@@ -293,7 +311,9 @@ class TestMaterialSymbolsSubset(unittest.TestCase):
             '<span class="material-symbols-outlined">home</span>\n'
         )
         extracted = extract_icons_from_text(fixture_html)
-        errors = validate_html_material_symbols_links(fixture_html, extracted, label="fixture_unsubsetted")
+        errors = validate_html_material_symbols_links(
+            fixture_html, extracted, label="fixture_unsubsetted"
+        )
         self.assertTrue(any("missing icon_names" in err for err in errors), errors)
 
     def test_fixture_fails_when_combined_with_text_fonts_or_unsorted(self):
@@ -305,7 +325,9 @@ class TestMaterialSymbolsSubset(unittest.TestCase):
             '<span class="material-symbols-outlined">arrow_back</span>\n'
         )
         extracted = extract_icons_from_text(fixture_html)
-        errors = validate_html_material_symbols_links(fixture_html, extracted, label="fixture_combined_unsorted")
+        errors = validate_html_material_symbols_links(
+            fixture_html, extracted, label="fixture_combined_unsorted"
+        )
         self.assertTrue(any("not combined with text fonts" in err for err in errors), errors)
         self.assertTrue(any("alphabetically sorted" in err for err in errors), errors)
 

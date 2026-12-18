@@ -22,10 +22,11 @@ except ImportError:
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ASSETS_PLAYERS_DIR = os.path.join(BASE_DIR, "assets", "players")
 
+
 def sanitize_filename(name: str) -> str:
     """Sanitizes player name into safe ascii filesystem filename."""
     norm = normalize_search_text(str(name).strip())
-    return re.sub(r'[-\s]+', '_', norm)
+    return re.sub(r"[-\s]+", "_", norm)
 
 
 def fetch_wiki_player_image(player_name: str) -> Optional[str]:
@@ -33,32 +34,40 @@ def fetch_wiki_player_image(player_name: str) -> Optional[str]:
     try:
         query = urllib.parse.quote(player_name)
         url = f"https://en.wikipedia.org/w/api.php?action=query&titles={query}&prop=pageimages&format=json&pithumbsize=1000"
-        req = urllib.request.Request(url, headers={'User-Agent': 'PlaymakerArcade/1.0 (contact@playmaker.best)'})
+        req = urllib.request.Request(
+            url, headers={"User-Agent": "PlaymakerArcade/1.0 (contact@playmaker.best)"}
+        )
         with urllib.request.urlopen(req, timeout=8) as resp:
-            data = json.loads(resp.read().decode('utf-8'))
-            pages = data.get('query', {}).get('pages', {})
+            data = json.loads(resp.read().decode("utf-8"))
+            pages = data.get("query", {}).get("pages", {})
             for _, page in pages.items():
-                if 'thumbnail' in page and 'source' in page['thumbnail']:
-                    return page['thumbnail']['source']
+                if "thumbnail" in page and "source" in page["thumbnail"]:
+                    return page["thumbnail"]["source"]
     except Exception:
         pass
     return None
+
 
 def download_and_cache_image(image_url: str, dest_path: str) -> bool:
     """Downloads image from remote URL to local destination."""
     try:
         os.makedirs(os.path.dirname(dest_path), exist_ok=True)
-        req = urllib.request.Request(image_url, headers={'User-Agent': 'Mozilla/5.0 (Playmaker/1.0)'})
+        req = urllib.request.Request(
+            image_url, headers={"User-Agent": "Mozilla/5.0 (Playmaker/1.0)"}
+        )
         with urllib.request.urlopen(req, timeout=12) as resp:
             if resp.status == 200:
-                with open(dest_path, 'wb') as f:
+                with open(dest_path, "wb") as f:
                     f.write(resp.read())
                 return True
     except Exception:
         pass
     return False
 
-def resolve_player_image_path(player_name: str, dataset_image_url: Optional[str] = None, force_download: bool = False) -> str:
+
+def resolve_player_image_path(
+    player_name: str, dataset_image_url: Optional[str] = None, force_download: bool = False
+) -> str:
     """
     Returns absolute local path to player portrait JPEG.
     Downloads and caches if not already present.
@@ -71,7 +80,11 @@ def resolve_player_image_path(player_name: str, dataset_image_url: Optional[str]
         return local_path
 
     # 1. Try dataset CDN URL if valid and not a default avatar
-    if dataset_image_url and "default.jpg" not in dataset_image_url and dataset_image_url.startswith("http"):
+    if (
+        dataset_image_url
+        and "default.jpg" not in dataset_image_url
+        and dataset_image_url.startswith("http")
+    ):
         if download_and_cache_image(dataset_image_url, local_path):
             return local_path
 

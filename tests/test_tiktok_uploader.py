@@ -28,7 +28,6 @@ sys.path.insert(0, BASE_DIR)
 
 from scripts.tiktok_uploader import (
     load_config,
-    save_config,
     refresh_access_token,
     get_valid_access_token,
     check_connection,
@@ -39,12 +38,10 @@ from scripts.tiktok_uploader import (
     is_already_posted,
     mark_as_posted,
     build_tiktok_caption,
-    _load_ledger,
-    _save_ledger
 )
 
-class TestTikTokUploader(unittest.TestCase):
 
+class TestTikTokUploader(unittest.TestCase):
     def setUp(self):
         self.mock_config = {
             "client_key": "test_client_key",
@@ -53,7 +50,7 @@ class TestTikTokUploader(unittest.TestCase):
             "refresh_token": "rft.initial_refresh_token",
             "open_id": "test_open_id_12345",
             "expires_at": int(time.time()) + 3600,
-            "refresh_expires_at": int(time.time()) + 86400 * 30
+            "refresh_expires_at": int(time.time()) + 86400 * 30,
         }
 
     # ── Config Management & Token Refresh ────────────────────────────────────
@@ -80,7 +77,7 @@ class TestTikTokUploader(unittest.TestCase):
                 "refresh_token": "rft.new_refresh_token_999",
                 "open_id": "test_open_id_12345",
                 "expires_in": 7200,
-                "refresh_expires_in": 2592000
+                "refresh_expires_in": 2592000,
             }
         }
         mock_resp = MagicMock()
@@ -121,10 +118,10 @@ class TestTikTokUploader(unittest.TestCase):
                     "username": "playmaker_fc",
                     "display_name": "Playmaker FC",
                     "avatar_url": "https://p16.tiktokcdn.com/avatar.jpg",
-                    "open_id": "user_id_456"
+                    "open_id": "user_id_456",
                 }
             },
-            "error": {"code": "ok", "message": ""}
+            "error": {"code": "ok", "message": ""},
         }
         mock_resp = MagicMock()
         mock_resp.read.return_value = json.dumps(mock_api_data).encode("utf-8")
@@ -148,18 +145,16 @@ class TestTikTokUploader(unittest.TestCase):
             mock_init_resp = {
                 "data": {
                     "publish_id": "v_pub_file_789456",
-                    "upload_url": "https://open-upload.tiktokapis.com/video/?upload_id=123"
+                    "upload_url": "https://open-upload.tiktokapis.com/video/?upload_id=123",
                 },
-                "error": {"code": "ok", "message": ""}
+                "error": {"code": "ok", "message": ""},
             }
             mock_resp = MagicMock()
             mock_resp.read.return_value = json.dumps(mock_init_resp).encode("utf-8")
             mock_urlopen.return_value.__enter__.return_value = mock_resp
 
             pub_id, up_url, total_chunks, chunk_sz, tot_size = init_video_publish(
-                video_path=temp_path,
-                caption="Test caption #football",
-                chunk_size=10 * 1024 * 1024
+                video_path=temp_path, caption="Test caption #football", chunk_size=10 * 1024 * 1024
             )
 
             self.assertEqual(pub_id, "v_pub_file_789456")
@@ -186,7 +181,9 @@ class TestTikTokUploader(unittest.TestCase):
             mock_resp.status = 200
             mock_urlopen.return_value.__enter__.return_value = mock_resp
 
-            upload_video_chunks(temp_path, "https://upload.tiktok.com/stream", chunk_size, total_size)
+            upload_video_chunks(
+                temp_path, "https://upload.tiktok.com/stream", chunk_size, total_size
+            )
             # 25KB in 10KB chunks = 3 chunks (10KB, 10KB, 5KB)
             self.assertEqual(mock_urlopen.call_count, 3)
 
@@ -208,12 +205,7 @@ class TestTikTokUploader(unittest.TestCase):
     @patch("scripts.tiktok_uploader.get_valid_access_token", return_value="act.valid_token")
     @patch("urllib.request.urlopen")
     def test_poll_publish_status_success(self, mock_urlopen, mock_token):
-        mock_data = {
-            "data": {
-                "status": "SUCCESS",
-                "post_id": "7123456789012345678"
-            }
-        }
+        mock_data = {"data": {"status": "SUCCESS", "post_id": "7123456789012345678"}}
         mock_resp = MagicMock()
         mock_resp.read.return_value = json.dumps(mock_data).encode("utf-8")
         mock_urlopen.return_value.__enter__.return_value = mock_resp
@@ -228,7 +220,7 @@ class TestTikTokUploader(unittest.TestCase):
         mock_data = {
             "data": {
                 "status": "FAILED",
-                "fail_reason": "picture resolution does not meet requirement"
+                "fail_reason": "picture resolution does not meet requirement",
             }
         }
         mock_resp = MagicMock()
@@ -252,7 +244,7 @@ class TestTikTokUploader(unittest.TestCase):
             video_path="/mock/path/video.mp4",
             caption="Test Caption #playmaker",
             privacy_level="PUBLIC_TO_EVERYONE",
-            poll_status=True
+            poll_status=True,
         )
 
         self.assertEqual(pub_id, "pub_id_111")
@@ -270,7 +262,7 @@ class TestTikTokUploader(unittest.TestCase):
                 "game_id": "player_chain",
                 "date": "2026-10-13",
                 "publish_id": "pub_chain_123",
-                "target_name": "Chelsea & France"
+                "target_name": "Chelsea & France",
             }
         }
 
@@ -312,6 +304,7 @@ class TestTikTokUploader(unittest.TestCase):
 
     def test_clean_tiktok_caption_strips_forbidden_elements(self):
         from scripts.tiktok_uploader import clean_tiktok_caption
+
         raw = "Play today at playmaker.best (link in bio!) #reels #football #soccer #linkinbio"
         cleaned = clean_tiktok_caption(raw)
         self.assertNotIn("#reels", cleaned.lower())
@@ -319,6 +312,7 @@ class TestTikTokUploader(unittest.TestCase):
         self.assertNotIn("link in bio", cleaned.lower())
         self.assertIn("#fyp", cleaned)
         self.assertIn("playmaker.best", cleaned)
+
 
 if __name__ == "__main__":
     unittest.main()

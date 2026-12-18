@@ -14,12 +14,13 @@ from audio_sfx import build_audio_track, mux_audio_to_video
 from narration_tts import (
     get_game_voice_script,
     pre_synthesize_voice_script,
-    generate_narration_audio_track_from_cues
+    generate_narration_audio_track_from_cues,
 )
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 PRIVATE_DIR = os.path.join(BASE_DIR, "private")
 RECORDING_LOCK_FILE = os.path.join(PRIVATE_DIR, "record_short_video.lock")
+
 
 def acquire_recording_lock():
     """Ensures only one video recording runs at a time to prevent port/file collision."""
@@ -39,6 +40,7 @@ def acquire_recording_lock():
         lock_fd.flush()
         return lock_fd
 
+
 def release_recording_lock(lock_fd):
     if lock_fd:
         try:
@@ -47,6 +49,7 @@ def release_recording_lock(lock_fd):
         except Exception:
             pass
 
+
 def load_games_metadata():
     games_file = "games.json"
     if os.path.exists(games_file):
@@ -54,33 +57,48 @@ def load_games_metadata():
             return {g["id"]: g for g in json.load(f)}
     return {}
 
+
 GAMES_META = load_games_metadata()
+
 
 def sanitize_filename(name):
     s = str(name).strip().replace(" ", "_")
-    return re.sub(r'[^\w\-]', '', s)
+    return re.sub(r"[^\w\-]", "", s)
 
-async def record_short_video(game_id="top_transfers", day_offset=0, fast_mode=False, port=8080, force=False):
+
+async def record_short_video(
+    game_id="top_transfers", day_offset=0, fast_mode=False, port=8080, force=False
+):
     lock_fd = acquire_recording_lock()
     try:
-        if game_id == this_and_that:
+        if game_id == "this_and_that":
             from render_this_and_that_final_video import render_video
             import pandas as pd
             import datetime
+
             df = pd.read_csv("daily_this_and_that_games.csv")
             launch_date = datetime.date(2026, 11, 2)
             today = datetime.date.today() + datetime.timedelta(days=day_offset)
             game_day = max(1, (today - launch_date).days + 1)
-            row = df[df["game_day"] == game_day].iloc[0] if len(df[df["game_day"] == game_day]) > 0 else df.iloc[0]
+            row = (
+                df[df["game_day"] == game_day].iloc[0]
+                if len(df[df["game_day"] == game_day]) > 0
+                else df.iloc[0]
+            )
             target_name = f"{row['statement_a']} & {row['statement_b']}"
-            out_file = f"output_shorts/this_and_that_day_{game_day}_{today.strftime('%Y-%m-%d')}.mp4"
+            out_file = (
+                f"output_shorts/this_and_that_day_{game_day}_{today.strftime('%Y-%m-%d')}.mp4"
+            )
             os.makedirs("output_shorts", exist_ok=True)
-            print(f"🚀 Using 3D Animated Arena Renderer for 'this_and_that' (Day {game_day}: {target_name})...")
+            print(
+                f"🚀 Using 3D Animated Arena Renderer for 'this_and_that' (Day {game_day}: {target_name})..."
+            )
             final_mp4 = await render_video(game_day=game_day, output_mp4=out_file)
             return final_mp4, target_name
 
         if game_id in ["top_transfers", "transfer_destination"]:
             from render_arcade_short import render_arcade_video, load_game_payload
+
             payload = load_game_payload(game_id)
             target_name = payload["target_name"]
             print(f"🚀 Using Next-Gen Arcade Video Renderer for '{game_id}' ({target_name})...")
@@ -90,32 +108,36 @@ async def record_short_video(game_id="top_transfers", day_offset=0, fast_mode=Fa
         url = f"http://127.0.0.1:{port}/games/{game_id}.html"
         WIDTH, HEIGHT = 1080, 1920
         FPS = 30
-        
-        print(f"🎬 Initializing Universal Video Generator (Game: {game_id}, Day Offset: {day_offset})...")
-        
+
+        print(
+            f"🎬 Initializing Universal Video Generator (Game: {game_id}, Day Offset: {day_offset})..."
+        )
+
         async with async_playwright() as p:
             browser = await p.chromium.launch(headless=True)
             context = await browser.new_context(
                 viewport={"width": 430, "height": 932},
                 device_scale_factor=2.0,
                 is_mobile=True,
-                has_touch=True
+                has_touch=True,
             )
             page = await context.new_page()
-            
+
             # Use wait_until="domcontentloaded" to avoid waiting indefinitely for external CDN fonts or analytics scripts
             response = await page.goto(url, wait_until="domcontentloaded", timeout=15000)
             if not response or response.status >= 400:
-                print(f"❌ Error: Page {url} failed to load (status {response.status if response else 'None'}).")
+                print(
+                    f"❌ Error: Page {url} failed to load (status {response.status if response else 'None'})."
+                )
                 await browser.close()
                 return None, None
-            
+
             await page.wait_for_selector("#guess-input", timeout=10000)
             try:
                 await page.evaluate("document.fonts.ready")
             except Exception:
                 pass
-        
+
             if day_offset < 0:
                 for _ in range(abs(day_offset)):
                     await page.click("#nav-back-btn")
@@ -125,16 +147,17 @@ async def record_short_video(game_id="top_transfers", day_offset=0, fast_mode=Fa
                     await page.click("#nav-front-btn")
                     await page.wait_for_timeout(150)
 
-            await page.add_style_tag(content="""
-                header, footer, #how-to-play, #game-note-bar, section.text-center > p, main > section:last-child, #nav-back-btn, #nav-front-btn, #puzzle-badge, div:has(> #puzzle-badge), #toast-container, .toast { 
-                    display: none !important; 
+            await page.add_style_tag(
+                content="""
+                header, footer, #how-to-play, #game-note-bar, section.text-center > p, main > section:last-child, #nav-back-btn, #nav-front-btn, #puzzle-badge, div:has(> #puzzle-badge), #toast-container, .toast {
+                    display: none !important;
                 }
-                body { 
-                    padding-top: 10px !important; 
+                body {
+                    padding-top: 10px !important;
                     padding-bottom: 120px !important;
                 }
-                main { 
-                    padding-top: 5px !important; 
+                main {
+                    padding-top: 5px !important;
                     max-width: 100% !important;
                 }
                 #target-name, #player-name-display {
@@ -222,8 +245,9 @@ async def record_short_video(game_id="top_transfers", day_offset=0, fast_mode=Fa
                     gap: 8px;
                     min-width: 280px;
                 }
-            """)
-        
+            """
+            )
+
             if game_id in ["top_transfers", "top_scorers"]:
                 cta_title = "CAN YOU GUESS #1 AND #3? 🤔"
             elif game_id in ["transfer_destination", "club_connect"]:
@@ -234,7 +258,7 @@ async def record_short_video(game_id="top_transfers", day_offset=0, fast_mode=Fa
                 cta_title = "CAN YOU COMPLETE THE PASSPORT? ✈️"
             else:
                 cta_title = "CAN YOU SOLVE THE MYSTERY PUZZLE? 🤔"
-            
+
             await page.evaluate(f"""
                 const cta = document.createElement("div");
                 cta.id = "short-cta-banner";
@@ -267,7 +291,7 @@ async def record_short_video(game_id="top_transfers", day_offset=0, fast_mode=Fa
 
             frames = []
             audio_events = []
-        
+
             def add_frame(png_bytes):
                 nparr = np.frombuffer(png_bytes, np.uint8)
                 frame = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
@@ -290,7 +314,9 @@ async def record_short_video(game_id="top_transfers", day_offset=0, fast_mode=Fa
                     }}
                 """)
 
-            async def set_timer_state(label_text, value_text, color="#39ff14", border_color="#00f0ff", icon="⏱️"):
+            async def set_timer_state(
+                label_text, value_text, color="#39ff14", border_color="#00f0ff", icon="⏱️"
+            ):
                 await page.evaluate(f"""
                     const label = document.getElementById("timer-label");
                     const val = document.getElementById("timer-value");
@@ -309,12 +335,14 @@ async def record_short_video(game_id="top_transfers", day_offset=0, fast_mode=Fa
 
             async def show_middle_feedback(is_correct=True, message=""):
                 title_text = "CORRECT!" if is_correct else "WRONG!"
-                sub_text = message if message else ("GREAT GUESS!" if is_correct else "NOT ON THE LIST!")
+                sub_text = (
+                    message if message else ("GREAT GUESS!" if is_correct else "NOT ON THE LIST!")
+                )
                 color = "#39ff14" if is_correct else "#ff0055"
                 border_color = "#39ff14" if is_correct else "#ff0055"
                 icon_symbol = "✔" if is_correct else "✖"
                 shadow_style = f"0 15px 45px {color}66, 0 0 30px rgba(0, 0, 0, 0.9)"
-            
+
                 await page.evaluate(f"""
                     const m = document.getElementById("middle-feedback-modal");
                     if (m) {{
@@ -344,26 +372,34 @@ async def record_short_video(game_id="top_transfers", day_offset=0, fast_mode=Fa
                 await set_timer_visible(True)
                 colors = {3: "#39ff14", 2: "#fbbf24", 1: "#ef4444"}
                 borders = {3: "#00f0ff", 2: "#fbbf24", 1: "#ef4444"}
-            
+
                 for sec in range(seconds, 0, -1):
                     color = colors.get(sec, "#39ff14")
                     border = borders.get(sec, "#00f0ff")
-                    await set_timer_state("GUESS IN", f"{sec}s", color=color, border_color=border, icon="⏱️")
-                
+                    await set_timer_state(
+                        "GUESS IN", f"{sec}s", color=color, border_color=border, icon="⏱️"
+                    )
+
                     current_t = len(frames) / FPS
                     audio_events.append((f"tick_{sec}", current_t))
-                    await capture_hold(20) # 0.67s hold per tick @ 30 FPS (2.0s total)
-                
-                await set_timer_state("TIME'S UP!", "GO!", color="#ef4444", border_color="#ef4444", icon="🚨")
+                    await capture_hold(20)  # 0.67s hold per tick @ 30 FPS (2.0s total)
+
+                await set_timer_state(
+                    "TIME'S UP!", "GO!", color="#ef4444", border_color="#ef4444", icon="🚨"
+                )
                 current_t = len(frames) / FPS
                 audio_events.append(("tick_go", current_t))
-                await capture_hold(8) # 0.26s alert hold
+                await capture_hold(8)  # 0.26s alert hold
 
             target_name = ""
             if game_id == "player_chain":
-                target_name = await page.evaluate("typeof DAILY_CHAIN_GAME !== 'undefined' ? DAILY_CHAIN_GAME.target_player : 'player_chain'")
+                target_name = await page.evaluate(
+                    "typeof DAILY_CHAIN_GAME !== 'undefined' ? DAILY_CHAIN_GAME.target_player : 'player_chain'"
+                )
             elif game_id == "passport_fc":
-                target_name = await page.evaluate("typeof DAILY_PASSPORT_GAME !== 'undefined' ? DAILY_PASSPORT_GAME.club : 'passport_fc'")
+                target_name = await page.evaluate(
+                    "typeof DAILY_PASSPORT_GAME !== 'undefined' ? DAILY_PASSPORT_GAME.club : 'passport_fc'"
+                )
             elif await page.locator("#target-name").count() > 0:
                 target_name = await page.inner_text("#target-name")
             elif await page.locator("#player-name-display").count() > 0:
@@ -373,65 +409,89 @@ async def record_short_video(game_id="top_transfers", day_offset=0, fast_mode=Fa
                 target_name = game_id.upper()
 
             target_clean = sanitize_filename(target_name)
-            target_date = (datetime.date.today() + datetime.timedelta(days=day_offset)).strftime("%Y-%m-%d")
-        
+            target_date = (datetime.date.today() + datetime.timedelta(days=day_offset)).strftime(
+                "%Y-%m-%d"
+            )
+
             repo_dir = os.path.dirname(os.path.abspath(__file__))
-            output_mp4 = os.path.join(repo_dir, f"output_{game_id}_{target_clean}_{target_date}.mp4")
+            output_mp4 = os.path.join(
+                repo_dir, f"output_{game_id}_{target_clean}_{target_date}.mp4"
+            )
 
             print(f"🎯 Target Theme: {target_name} ({target_date})")
             print(f"📁 Output File: {output_mp4}")
 
             if not force and os.path.exists(output_mp4) and os.path.getsize(output_mp4) > 1000000:
-                print(f"⚡ Video file already exists and is complete: {output_mp4}. Skipping re-render!")
+                print(
+                    f"⚡ Video file already exists and is complete: {output_mp4}. Skipping re-render!"
+                )
                 await browser.close()
                 return output_mp4, target_name
-        
+
             # Extract game-specific extra data from DOM for personalized commentary
             extra_data = {}
             if game_id == "top_transfers":
                 try:
-                    raw_transfers = await page.evaluate("typeof DAILY_TRANSFER_GAME !== 'undefined' ? DAILY_TRANSFER_GAME.transfers : []")
-                    sorted_transfers = sorted(raw_transfers, key=lambda x: float(x.get('transfer_fee', 0)), reverse=True)
+                    raw_transfers = await page.evaluate(
+                        "typeof DAILY_TRANSFER_GAME !== 'undefined' ? DAILY_TRANSFER_GAME.transfers : []"
+                    )
+                    sorted_transfers = sorted(
+                        raw_transfers, key=lambda x: float(x.get("transfer_fee", 0)), reverse=True
+                    )
                     extra_data["transfers"] = sorted_transfers
                 except Exception as e:
                     print(f"⚠️ Error extracting transfer extra_data: {e}")
             elif game_id == "top_scorers":
                 try:
-                    raw_scorers = await page.evaluate("typeof DAILY_SCORERS_GAME !== 'undefined' ? DAILY_SCORERS_GAME.scorers : []")
-                    sorted_scorers = sorted(raw_scorers, key=lambda x: int(x.get('goals', 0)), reverse=True)
+                    raw_scorers = await page.evaluate(
+                        "typeof DAILY_SCORERS_GAME !== 'undefined' ? DAILY_SCORERS_GAME.scorers : []"
+                    )
+                    sorted_scorers = sorted(
+                        raw_scorers, key=lambda x: int(x.get("goals", 0)), reverse=True
+                    )
                     extra_data["scorers"] = sorted_scorers
                 except Exception as e:
                     print(f"⚠️ Error extracting scorers extra_data: {e}")
             elif game_id == "transfer_destination":
                 try:
-                    extra_data["transfers"] = await page.evaluate("typeof DAILY_DESTINATION_GAME !== 'undefined' ? DAILY_DESTINATION_GAME.transfers : []")
+                    extra_data["transfers"] = await page.evaluate(
+                        "typeof DAILY_DESTINATION_GAME !== 'undefined' ? DAILY_DESTINATION_GAME.transfers : []"
+                    )
                 except Exception as e:
                     print(f"⚠️ Error extracting destination extra_data: {e}")
             elif game_id == "club_connect":
                 try:
-                    extra_data["players"] = await page.evaluate("typeof DAILY_CLUBCONNECT_GAME !== 'undefined' ? DAILY_CLUBCONNECT_GAME.players : []")
+                    extra_data["players"] = await page.evaluate(
+                        "typeof DAILY_CLUBCONNECT_GAME !== 'undefined' ? DAILY_CLUBCONNECT_GAME.players : []"
+                    )
                 except Exception as e:
                     print(f"⚠️ Error extracting club connect extra_data: {e}")
             elif game_id == "player_chain":
                 try:
-                    extra_data["steps"] = await page.evaluate("typeof DAILY_CHAIN_GAME !== 'undefined' ? DAILY_CHAIN_GAME.steps : []")
+                    extra_data["steps"] = await page.evaluate(
+                        "typeof DAILY_CHAIN_GAME !== 'undefined' ? DAILY_CHAIN_GAME.steps : []"
+                    )
                 except Exception as e:
                     print(f"⚠️ Error extracting chain extra_data: {e}")
             elif game_id == "passport_fc":
                 try:
-                    extra_data["steps"] = await page.evaluate("typeof DAILY_PASSPORT_GAME !== 'undefined' ? DAILY_PASSPORT_GAME.steps : []")
+                    extra_data["steps"] = await page.evaluate(
+                        "typeof DAILY_PASSPORT_GAME !== 'undefined' ? DAILY_PASSPORT_GAME.steps : []"
+                    )
                 except Exception as e:
                     print(f"⚠️ Error extracting passport extra_data: {e}")
 
             # Pre-synthesize all voice clips to know exact durations for screen holding
             voice_script = get_game_voice_script(game_id, target_name, extra_data=extra_data)
             cue_placements = []
-        
-            with tempfile.TemporaryDirectory(prefix=f"voice_{game_id}_{os.getpid()}_") as voice_temp_dir:
+
+            with tempfile.TemporaryDirectory(
+                prefix=f"voice_{game_id}_{os.getpid()}_"
+            ) as voice_temp_dir:
                 print("🎙️ Pre-synthesizing dynamic commentary cues...")
                 synthesized_cues = await pre_synthesize_voice_script(voice_script, voice_temp_dir)
                 for k, info in synthesized_cues.items():
-                    print(f"   [{k}]: \"{info['text']}\" ({info['duration']:.2f}s)")
+                    print(f'   [{k}]: "{info["text"]}" ({info["duration"]:.2f}s)')
 
                 def trigger_voice_cue(cue_key):
                     """Triggers synthesized voice cue at current timestamp concurrently with visual timeline."""
@@ -453,14 +513,14 @@ async def record_short_video(game_id="top_transfers", day_offset=0, fast_mode=Fa
                     # 2. Visual countdown widget (1.5s snappy countdown)
                     if do_countdown:
                         await run_countdown(3)
-                    
+
                     # Hide top-right timer widget once countdown ends and typing starts
                     await set_timer_visible(False)
-                
+
                     input_el = page.locator("#guess-input")
                     await input_el.focus()
                     await input_el.fill("")
-                
+
                     # Fast responsive typing (~15ms per char)
                     for i in range(len(name)):
                         char = name[i]
@@ -469,11 +529,13 @@ async def record_short_video(game_id="top_transfers", day_offset=0, fast_mode=Fa
                             png = await page.screenshot(type="png", timeout=10000)
                             add_frame(png)
                         await page.wait_for_timeout(15)
-                    
+
                     await page.wait_for_timeout(40)
-                
+
                     try:
-                        await page.wait_for_selector("#autocomplete-list div", state="visible", timeout=1500)
+                        await page.wait_for_selector(
+                            "#autocomplete-list div", state="visible", timeout=1500
+                        )
                         await capture_hold(2)
                         dropdown_items = page.locator("#autocomplete-list div")
                         count = await dropdown_items.count()
@@ -488,20 +550,20 @@ async def record_short_video(game_id="top_transfers", day_offset=0, fast_mode=Fa
                             await dropdown_items.first.click()
                     except Exception:
                         await input_el.fill(name)
-                    
+
                     await capture_hold(2)
                     await page.click("#submit-btn")
-                
+
                     # Emit audio SFX event for correct / wrong answer
                     current_t = len(frames) / FPS
-                    audio_events.append(('correct' if is_correct else 'wrong', current_t))
-                
+                    audio_events.append(("correct" if is_correct else "wrong", current_t))
+
                     # Display prominent centered modal feedback overlay (0.7s hold)
                     sub_title = "GREAT GUESS!" if is_correct else "NOT ON THE LIST!"
                     await show_middle_feedback(is_correct=is_correct, message=sub_title)
-                    await capture_hold(22) # Snappy 0.7s hold
+                    await capture_hold(22)  # Snappy 0.7s hold
                     await hide_middle_feedback()
-                    await capture_hold(6) # 0.2s transition hold
+                    await capture_hold(6)  # 0.2s transition hold
 
                 # ----------------------------------------------------
                 # Game-Specific Automation Logic (2-Clue Lightning Format)
@@ -509,30 +571,45 @@ async def record_short_video(game_id="top_transfers", day_offset=0, fast_mode=Fa
                 if game_id == "club_connect":
                     mystery_club = await page.evaluate("DAILY_CLUBCONNECT_GAME.club")
                     print(f"💡 Target Mystery Club (Hidden from viewer): {mystery_club}")
-                
-                    wrong_clubs_pool = ["Real Madrid", "Chelsea", "Arsenal", "Barcelona", "Bayern Munich", "Juventus"]
-                    wrong_guesses = [c for c in wrong_clubs_pool if c.lower() != mystery_club.lower()][:2]
-                
+
+                    wrong_clubs_pool = [
+                        "Real Madrid",
+                        "Chelsea",
+                        "Arsenal",
+                        "Barcelona",
+                        "Bayern Munich",
+                        "Juventus",
+                    ]
+                    wrong_guesses = [
+                        c for c in wrong_clubs_pool if c.lower() != mystery_club.lower()
+                    ][:2]
+
                     for idx, wrong_club in enumerate(wrong_guesses, 1):
                         print(f"  ➜ Clue {idx}/2 Unlock Guess: {wrong_club}")
-                        await make_guess(wrong_club, is_correct=False, do_countdown=True, cue_key=f"clue_{idx}")
-                
+                        await make_guess(
+                            wrong_club, is_correct=False, do_countdown=True, cue_key=f"clue_{idx}"
+                        )
+
                     trigger_voice_cue("cliffhanger")
-                    await capture_hold(120) # 4.0s loop cliffhanger hold
-                    
+                    await capture_hold(120)  # 4.0s loop cliffhanger hold
+
                 elif game_id == "top_transfers":
                     top5 = extra_data.get("transfers", [])[:5]
                     # 2-Clue reveal: Guess #5 and Guess #2
                     if len(top5) > 4:
-                        p5_name = top5[4]['player_name']
+                        p5_name = top5[4]["player_name"]
                         print(f"  ➜ Guessing #5: {p5_name}")
-                        await make_guess(p5_name, is_correct=True, do_countdown=True, cue_key="guess_5")
-                    
+                        await make_guess(
+                            p5_name, is_correct=True, do_countdown=True, cue_key="guess_5"
+                        )
+
                     if len(top5) > 1:
-                        p2_name = top5[1]['player_name']
+                        p2_name = top5[1]["player_name"]
                         print(f"  ➜ Guessing #2: {p2_name}")
-                        await make_guess(p2_name, is_correct=True, do_countdown=True, cue_key="guess_2")
-                        
+                        await make_guess(
+                            p2_name, is_correct=True, do_countdown=True, cue_key="guess_2"
+                        )
+
                     await page.evaluate("""
                         const tbody = document.getElementById("table-body");
                         if (tbody && tbody.children.length >= 3) {
@@ -543,35 +620,43 @@ async def record_short_video(game_id="top_transfers", day_offset=0, fast_mode=Fa
                         }
                     """)
                     trigger_voice_cue("cliffhanger")
-                    await capture_hold(120) # 4.0s loop cliffhanger hold
-                
+                    await capture_hold(120)  # 4.0s loop cliffhanger hold
+
                 elif game_id == "transfer_destination":
                     transfers = extra_data.get("transfers", [])
                     if len(transfers) > 0:
-                        prev_club_1 = transfers[0]['from_club_name']
+                        prev_club_1 = transfers[0]["from_club_name"]
                         print(f"  ➜ Destination Step 1 Previous Club: {prev_club_1}")
-                        await make_guess(prev_club_1, is_correct=True, do_countdown=True, cue_key="step_1")
-                    
+                        await make_guess(
+                            prev_club_1, is_correct=True, do_countdown=True, cue_key="step_1"
+                        )
+
                     if len(transfers) > 1:
-                        prev_club_2 = transfers[1]['from_club_name']
+                        prev_club_2 = transfers[1]["from_club_name"]
                         print(f"  ➜ Destination Step 2 Previous Club: {prev_club_2}")
-                        await make_guess(prev_club_2, is_correct=True, do_countdown=True, cue_key="step_2")
-                
+                        await make_guess(
+                            prev_club_2, is_correct=True, do_countdown=True, cue_key="step_2"
+                        )
+
                     trigger_voice_cue("cliffhanger")
-                    await capture_hold(120) # 4.0s loop cliffhanger hold
-                    
+                    await capture_hold(120)  # 4.0s loop cliffhanger hold
+
                 elif game_id == "top_scorers":
                     top5 = extra_data.get("scorers", [])[:5]
                     if len(top5) > 4:
-                        p5_name = top5[4]['player_name']
+                        p5_name = top5[4]["player_name"]
                         print(f"  ➜ Guessing #5: {p5_name}")
-                        await make_guess(p5_name, is_correct=True, do_countdown=True, cue_key="guess_5")
-                    
+                        await make_guess(
+                            p5_name, is_correct=True, do_countdown=True, cue_key="guess_5"
+                        )
+
                     if len(top5) > 1:
-                        p2_name = top5[1]['player_name']
+                        p2_name = top5[1]["player_name"]
                         print(f"  ➜ Guessing #2: {p2_name}")
-                        await make_guess(p2_name, is_correct=True, do_countdown=True, cue_key="guess_2")
-                
+                        await make_guess(
+                            p2_name, is_correct=True, do_countdown=True, cue_key="guess_2"
+                        )
+
                     await page.evaluate("""
                         const tbody = document.getElementById("table-body");
                         if (tbody && tbody.children.length >= 3) {
@@ -582,91 +667,117 @@ async def record_short_video(game_id="top_transfers", day_offset=0, fast_mode=Fa
                         }
                     """)
                     trigger_voice_cue("cliffhanger")
-                    await capture_hold(120) # 4.0s loop cliffhanger hold
+                    await capture_hold(120)  # 4.0s loop cliffhanger hold
 
                 elif game_id == "player_chain":
                     chain_data = await page.evaluate("DAILY_CHAIN_GAME")
                     target_player = chain_data.get("target_player", "")
                     steps = chain_data.get("steps", [])
                     print(f"💡 Target Mystery Player (Hidden): {target_player}")
-                
+
                     if len(steps) > 0:
                         step1 = steps[0]
-                        step1_players = [p for p in step1.get("valid_players", []) if p.lower() != target_player.lower()]
+                        step1_players = [
+                            p
+                            for p in step1.get("valid_players", [])
+                            if p.lower() != target_player.lower()
+                        ]
                         step1_guess = step1_players[0] if step1_players else "Andrea Pirlo"
                         print(f"  ➜ Step 1 Guess ({step1.get('club')}): {step1_guess}")
-                        await make_guess(step1_guess, is_correct=True, do_countdown=True, cue_key="step_1")
-                    
+                        await make_guess(
+                            step1_guess, is_correct=True, do_countdown=True, cue_key="step_1"
+                        )
+
                     if len(steps) > 1:
                         step2 = steps[1]
-                        step2_players = [p for p in step2.get("valid_players", []) if p.lower() != target_player.lower()]
+                        step2_players = [
+                            p
+                            for p in step2.get("valid_players", [])
+                            if p.lower() != target_player.lower()
+                        ]
                         step2_guess = step2_players[0] if step2_players else "Clarence Seedorf"
                         print(f"  ➜ Step 2 Guess: {step2_guess}")
-                        await make_guess(step2_guess, is_correct=True, do_countdown=True, cue_key="step_2")
-                
+                        await make_guess(
+                            step2_guess, is_correct=True, do_countdown=True, cue_key="step_2"
+                        )
+
                     trigger_voice_cue("cliffhanger")
-                    await capture_hold(120) # 4.0s loop cliffhanger hold
+                    await capture_hold(120)  # 4.0s loop cliffhanger hold
 
                 elif game_id == "passport_fc":
                     passport_data = await page.evaluate("DAILY_PASSPORT_GAME")
                     club = passport_data.get("club", "Mystery Club")
                     steps = passport_data.get("steps", [])
                     print(f"✈️ Anchor Club: {club}")
-                
+
                     if len(steps) > 0:
                         step1 = steps[0]
-                        step1_players = step1.get("sample_players", []) or step1.get("valid_players", [])
+                        step1_players = step1.get("sample_players", []) or step1.get(
+                            "valid_players", []
+                        )
                         step1_guess = step1_players[0] if step1_players else "Thierry Henry"
                         print(f"  ➜ Step 1 Guess ({step1.get('nationality')}): {step1_guess}")
-                        await make_guess(step1_guess, is_correct=True, do_countdown=True, cue_key="step_1")
-                    
+                        await make_guess(
+                            step1_guess, is_correct=True, do_countdown=True, cue_key="step_1"
+                        )
+
                     if len(steps) > 1:
                         step2 = steps[1]
-                        step2_players = step2.get("sample_players", []) or step2.get("valid_players", [])
+                        step2_players = step2.get("sample_players", []) or step2.get(
+                            "valid_players", []
+                        )
                         step2_guess = step2_players[0] if step2_players else "Lionel Messi"
                         print(f"  ➜ Step 2 Guess ({step2.get('nationality')}): {step2_guess}")
-                        await make_guess(step2_guess, is_correct=True, do_countdown=True, cue_key="step_2")
-                
+                        await make_guess(
+                            step2_guess, is_correct=True, do_countdown=True, cue_key="step_2"
+                        )
+
                     trigger_voice_cue("cliffhanger")
-                    await capture_hold(120) # 4.0s loop cliffhanger hold
+                    await capture_hold(120)  # 4.0s loop cliffhanger hold
 
                 print(f"📹 Writing {len(frames)} raw video frames...")
                 pid = os.getpid()
                 temp_raw_mp4 = f"{output_mp4}.{pid}.raw.mp4"
-                fourcc = cv2.VideoWriter_fourcc(*'mp4v')
+                fourcc = cv2.VideoWriter_fourcc(*"mp4v")
                 out = cv2.VideoWriter(temp_raw_mp4, fourcc, FPS, (WIDTH, HEIGHT))
                 for f in frames:
                     out.write(f)
                 out.release()
-            
+
                 await browser.close()
-            
+
                 # Audio track synthesis & FFmpeg muxing
                 total_dur = len(frames) / FPS
                 wav_track_path = f"{output_mp4}.{pid}.wav"
                 voice_wav_path = f"{output_mp4}.{pid}.voice.wav"
 
-                print(f"🎙️ Building master narration track from {len(cue_placements)} cue placements...")
+                print(
+                    f"🎙️ Building master narration track from {len(cue_placements)} cue placements..."
+                )
                 synthesized_voice = None
                 try:
-                    synthesized_voice = generate_narration_audio_track_from_cues(cue_placements, total_dur, voice_wav_path)
+                    synthesized_voice = generate_narration_audio_track_from_cues(
+                        cue_placements, total_dur, voice_wav_path
+                    )
                     if synthesized_voice:
                         print(f"✅ Voiceover track ready: {synthesized_voice}")
                 except Exception as e:
                     print(f"⚠️ Voiceover synthesis error: {e}. Falling back to pure SFX.")
 
                 print(f"🔊 Synthesizing audio track ({len(audio_events)} SFX events)...")
-                build_audio_track(audio_events, total_dur, wav_track_path, voice_wav_path=synthesized_voice)
+                build_audio_track(
+                    audio_events, total_dur, wav_track_path, voice_wav_path=synthesized_voice
+                )
 
                 if synthesized_voice and os.path.exists(synthesized_voice):
                     try:
                         os.remove(synthesized_voice)
                     except Exception:
                         pass
-            
+
                 print("🎬 Muxing audio track with video via FFmpeg...")
                 final_mp4 = mux_audio_to_video(temp_raw_mp4, wav_track_path, output_mp4)
-            
+
                 if os.path.exists(wav_track_path):
                     try:
                         os.remove(wav_track_path)
@@ -677,11 +788,12 @@ async def record_short_video(game_id="top_transfers", day_offset=0, fast_mode=Fa
                         os.remove(temp_raw_mp4)
                     except Exception:
                         pass
-                
+
                 print(f"✨ Video successfully created with audio: {final_mp4}")
                 return final_mp4, target_name
     finally:
         release_recording_lock(lock_fd)
+
 
 def ensure_server_running(port=8080):
     """Checks if server is running on port; if not, starts a lightweight background HTTP server."""
@@ -690,39 +802,79 @@ def ensure_server_running(port=8080):
     import time
 
     try:
-        with urllib.request.urlopen(f"http://127.0.0.1:{port}/games/top_transfers.html", timeout=1.2) as resp:
+        with urllib.request.urlopen(
+            f"http://127.0.0.1:{port}/games/top_transfers.html", timeout=1.2
+        ) as resp:
             if resp.status < 400:
                 return None  # Server is already running externally
     except Exception:
         pass
 
-    print(f"📡 No local server detected on 127.0.0.1:{port}. Auto-starting background HTTP server...")
+    print(
+        f"📡 No local server detected on 127.0.0.1:{port}. Auto-starting background HTTP server..."
+    )
     base_dir = os.path.dirname(os.path.abspath(__file__))
-    proc = subprocess.Popen([sys.executable, "-m", "http.server", str(port), "--bind", "127.0.0.1"], cwd=base_dir, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    proc = subprocess.Popen(
+        [sys.executable, "-m", "http.server", str(port), "--bind", "127.0.0.1"],
+        cwd=base_dir,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
     time.sleep(1.5)
     return proc
 
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Generate Playmaker Social Media Video Shorts")
-    parser.add_argument("--game", default="top_transfers", help="Game ID (top_transfers, transfer_destination, top_scorers, club_connect, etc.)")
-    parser.add_argument("--day", type=int, default=0, help="Day offset: -1 for yesterday, 0 for today, 1 for tomorrow")
+    parser.add_argument(
+        "--game",
+        default="top_transfers",
+        help="Game ID (top_transfers, transfer_destination, top_scorers, club_connect, etc.)",
+    )
+    parser.add_argument(
+        "--day",
+        type=int,
+        default=0,
+        help="Day offset: -1 for yesterday, 0 for today, 1 for tomorrow",
+    )
     parser.add_argument("--port", type=int, default=8080, help="Local server port (default: 8080)")
     parser.add_argument("--fast", action="store_true", help="Fast mode for quick rendering tests")
-    parser.add_argument("--force", action="store_true", help="Force re-rendering even if output video already exists")
-    parser.add_argument("--upload", action="store_true", help="Upload generated video directly to YouTube Shorts")
-    parser.add_argument("--privacy", default="public", choices=["public", "private", "unlisted"], help="YouTube Shorts privacy status")
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Force re-rendering even if output video already exists",
+    )
+    parser.add_argument(
+        "--upload", action="store_true", help="Upload generated video directly to YouTube Shorts"
+    )
+    parser.add_argument(
+        "--privacy",
+        default="public",
+        choices=["public", "private", "unlisted"],
+        help="YouTube Shorts privacy status",
+    )
     args = parser.parse_args()
-    
+
     server_proc = ensure_server_running(args.port)
     try:
-        video_path, target_name = asyncio.run(record_short_video(game_id=args.game, day_offset=args.day, fast_mode=args.fast, port=args.port, force=args.force))
+        video_path, target_name = asyncio.run(
+            record_short_video(
+                game_id=args.game,
+                day_offset=args.day,
+                fast_mode=args.fast,
+                port=args.port,
+                force=args.force,
+            )
+        )
     finally:
         if server_proc:
             server_proc.terminate()
             print("📡 Background HTTP server stopped.")
-    
+
     if args.upload and video_path and os.path.exists(video_path):
         from scripts.youtube_uploader import upload_short, build_default_metadata
-        title, desc, tags = build_default_metadata(game_id=args.game, target_name=target_name)
-        upload_short(video_path, title=title, description=desc, tags=tags, privacy_status=args.privacy)
 
+        title, desc, tags = build_default_metadata(game_id=args.game, target_name=target_name)
+        upload_short(
+            video_path, title=title, description=desc, tags=tags, privacy_status=args.privacy
+        )

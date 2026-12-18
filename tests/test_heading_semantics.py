@@ -153,15 +153,20 @@ class TestHeadingSemantics(unittest.TestCase):
                 )
 
         # Ensure player_chain dynamic summary uses <p> with intact Spanish translation
-        with open(os.path.join(ROOT_DIR, "es/games/player_chain.html"), "r", encoding="utf-8") as fh:
+        with open(
+            os.path.join(ROOT_DIR, "es/games/player_chain.html"), "r", encoding="utf-8"
+        ) as fh:
             es_chain = fh.read()
         self.assertIn("const playedForP = document.createElement('p');", es_chain)
-        self.assertIn("playedForP.appendChild(document.createTextNode(isEs ? 'Jugó en: ' : 'Played for: '));", es_chain)
+        self.assertIn(
+            "playedForP.appendChild(document.createTextNode(isEs ? 'Jugó en: ' : 'Played for: '));",
+            es_chain,
+        )
 
     def test_fixture_fails_when_heading_contains_material_icon(self):
         """Negative test: a heading containing a Material Symbols span must fail validation."""
         fixture = (
-            '<h1><span>THIS &amp; THAT</span>'
+            "<h1><span>THIS &amp; THAT</span>"
             '<span class="material-symbols-outlined" aria-hidden="true">join_inner</span></h1>'
         )
         errors = validate_no_icons_in_headings(fixture, label="fixture_icon_in_heading")

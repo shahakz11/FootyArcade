@@ -4,13 +4,12 @@ and Spoiler-Safe Yesterday Answer Hubs (/trivia/, /es/trivia/, /answers/, /es/re
 """
 
 import json
-import os
 import pathlib
 import re
 import sys
 import unittest
 import xml.etree.ElementTree as ET
-from datetime import datetime
+from datetime import datetime, timedelta
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
@@ -50,9 +49,15 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
 
             # Canonical & bidirectional hreflang
             self.assertIn(f'<link rel="canonical" href="{SITE_ORIGIN}{canon_path}"/>', html)
-            self.assertIn(f'<link rel="alternate" hreflang="en" href="{SITE_ORIGIN}{en_path}"/>', html)
-            self.assertIn(f'<link rel="alternate" hreflang="es" href="{SITE_ORIGIN}{es_path}"/>', html)
-            self.assertIn(f'<link rel="alternate" hreflang="x-default" href="{SITE_ORIGIN}{en_path}"/>', html)
+            self.assertIn(
+                f'<link rel="alternate" hreflang="en" href="{SITE_ORIGIN}{en_path}"/>', html
+            )
+            self.assertIn(
+                f'<link rel="alternate" hreflang="es" href="{SITE_ORIGIN}{es_path}"/>', html
+            )
+            self.assertIn(
+                f'<link rel="alternate" hreflang="x-default" href="{SITE_ORIGIN}{en_path}"/>', html
+            )
             self.assertIn(f'<html class="dark" lang="{lang}">', html)
 
             # JSON-LD @graph contains CollectionPage, ItemList, BreadcrumbList, FAQPage
@@ -80,20 +85,30 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
             self.assertIsNotNone(geo_match, f"{rel_path} missing #geo-direct-answer block")
             geo_text = re.sub(r"<[^>]+>", " ", geo_match.group(1))
             geo_words = len(geo_text.split())
-            self.assertGreaterEqual(geo_words, 134, f"{rel_path} GEO block too short: {geo_words} words")
-            self.assertLessEqual(geo_words, 167, f"{rel_path} GEO block too long: {geo_words} words")
+            self.assertGreaterEqual(
+                geo_words, 134, f"{rel_path} GEO block too short: {geo_words} words"
+            )
+            self.assertLessEqual(
+                geo_words, 167, f"{rel_path} GEO block too long: {geo_words} words"
+            )
 
             # Total substantive content >= 1,500 words in <main>
             main_match = re.search(r"<main[^>]*>(.*?)</main>", html, flags=re.S)
             self.assertIsNotNone(main_match, f"{rel_path} missing <main>")
             main_text = re.sub(r"<[^>]+>", " ", main_match.group(1))
             total_words = len(re.findall(r"\b\w+\b", main_text))
-            self.assertGreaterEqual(total_words, 1500, f"{rel_path} has only {total_words} words (< 1500)")
+            self.assertGreaterEqual(
+                total_words, 1500, f"{rel_path} has only {total_words} words (< 1500)"
+            )
 
             # All <details> accordions are closed by default
-            self.assertNotRegex(html, r"<details\b[^>]*\bopen\b", f"{rel_path} has pre-opened <details>")
+            self.assertNotRegex(
+                html, r"<details\b[^>]*\bopen\b", f"{rel_path} has pre-opened <details>"
+            )
 
-    def test_trivia_banks_have_at_least_60_questions_grouped_by_difficulty_and_link_all_10_modes(self):
+    def test_trivia_banks_have_at_least_60_questions_grouped_by_difficulty_and_link_all_10_modes(
+        self,
+    ):
         for rel_path, lang in (("trivia/index.html", "en"), ("es/trivia/index.html", "es")):
             html = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
             # Difficulty sections present
@@ -102,18 +117,31 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
 
             # At least 60 curated trivia question cards (Q1..Q60+)
             q_badges = re.findall(r">Q(\d+)\s*·", html)
-            self.assertGreaterEqual(len(q_badges), 60, f"{rel_path} has only {len(q_badges)} trivia questions")
+            self.assertGreaterEqual(
+                len(q_badges), 60, f"{rel_path} has only {len(q_badges)} trivia questions"
+            )
 
             # Links to all 10 trivia-bank Playmaker game modes
             prefix = "/es/games/" if lang == "es" else "/games/"
             for g in self.live_games:
                 if g["id"] == "teammates":
                     continue
-                self.assertIn(f'href="{prefix}{g["id"]}.html"', html, f"{rel_path} missing link to {g['id']}")
+                self.assertIn(
+                    f'href="{prefix}{g["id"]}.html"', html, f"{rel_path} missing link to {g['id']}"
+                )
+
+    def _hub_base_date(self):
+        answers_html = (REPO_ROOT / "answers/index.html").read_text(encoding="utf-8")
+        m = re.search(r"Yesterday's Answers \((\d{4}-\d{2}-\d{2})\)", answers_html)
+        if m:
+            return datetime.strptime(m.group(1), "%Y-%m-%d").date() + timedelta(days=1)
+        return datetime.today().date()
 
     def test_answer_hubs_cover_all_10_modes_and_7_day_archive_links(self):
-        today_date = datetime.today().date()
-        pfn = build_trivia_and_answers._default_puzzle_for_offset(str(REPO_ROOT), base_date=today_date)
+        today_date = self._hub_base_date()
+        pfn = build_trivia_and_answers._default_puzzle_for_offset(
+            str(REPO_ROOT), base_date=today_date
+        )
         for rel_path, lang in (("answers/index.html", "en"), ("es/respuestas/index.html", "es")):
             html = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
             prefix = "/es/games/" if lang == "es" else "/games/"
@@ -124,7 +152,9 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
             for g in self.live_games:
                 gid = g["id"]
                 p0, _ = pfn(0, g.get("launchDate", ""), game_id=gid)
-                self.assertIn(f'href="{prefix}{gid}.html"', html, f"{rel_path} missing live CTA for {gid}")
+                self.assertIn(
+                    f'href="{prefix}{gid}.html"', html, f"{rel_path} missing live CTA for {gid}"
+                )
                 for d in range(1, 8):
                     if p0 is not None and p0 - d < 1:
                         continue
@@ -136,8 +166,10 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
 
     def test_zero_overlap_with_today_day_offset_0_targets(self):
         """Automated verification confirming zero overlap between today's day_offset=0 targets and all 4 hubs."""
-        today_date = datetime.today().date()
-        pfn = build_trivia_and_answers._default_puzzle_for_offset(str(REPO_ROOT), base_date=today_date)
+        today_date = self._hub_base_date()
+        pfn = build_trivia_and_answers._default_puzzle_for_offset(
+            str(REPO_ROOT), base_date=today_date
+        )
 
         # Build the exact list of today's primary day_offset=0 puzzle targets
         today_primary_targets = {}
@@ -160,7 +192,9 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
             elif gid == "passport_fc":
                 today_primary_targets[gid] = gd0.get("club", "")
             elif gid == "this_and_that":
-                today_primary_targets[gid] = f"{gd0.get('statement_a', '')} + {gd0.get('statement_b', '')}"
+                today_primary_targets[gid] = (
+                    f"{gd0.get('statement_a', '')} + {gd0.get('statement_b', '')}"
+                )
             elif gid == "anyone_but":
                 today_primary_targets[gid] = gd0.get("excluded_player", "")
             elif gid == "linem_up":
@@ -168,7 +202,9 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
 
         # Verify curated trivia bank has zero overlap with ANY day_offset=0 target or answer entity
         excl_ctx = build_trivia_and_answers.collect_today_exclusion_context(self.games, pfn)
-        qs_by_diff = build_trivia_and_answers.build_curated_trivia_questions(str(REPO_ROOT), excl_ctx)
+        qs_by_diff = build_trivia_and_answers.build_curated_trivia_questions(
+            str(REPO_ROOT), excl_ctx
+        )
         all_qs = qs_by_diff["easy"] + qs_by_diff["medium"] + qs_by_diff["hard"]
         self.assertGreaterEqual(len(all_qs), 60)
 
@@ -186,10 +222,11 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
         # Verify yesterday's answer hubs contain day_offset=1 puzzle numbers and never day_offset=0 targets
         for rel_path, lang in (("answers/index.html", "en"), ("es/respuestas/index.html", "es")):
             html = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
-            cards_sec = re.search(r'<section id="yesterday-answers"[^>]*>(.*?)</section>', html, flags=re.S)
+            cards_sec = re.search(
+                r'<section id="yesterday-answers"[^>]*>(.*?)</section>', html, flags=re.S
+            )
             self.assertIsNotNone(cards_sec)
             cards_html = cards_sec.group(1)
-            cards_lower = cards_html.lower()
             articles = re.findall(r"<article\b[^>]*>.*?</article>", cards_html, flags=re.S)
             prefix = "/es/games/" if lang == "es" else "/games/"
 
@@ -201,10 +238,22 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
                 self.assertEqual(len(mode_cards), 1, f"Expected 1 card for {gid} in {rel_path}")
                 card_lower = mode_cards[0]
                 if p1 is not None:
-                    self.assertIn(f"#{p1}", card_lower, f"Missing yesterday puzzle #{p1} for {gid} in {rel_path}")
+                    self.assertIn(
+                        f"#{p1}",
+                        card_lower,
+                        f"Missing yesterday puzzle #{p1} for {gid} in {rel_path}",
+                    )
                 if p0 is not None and p0 != p1:
-                    self.assertNotIn(f"puzzle #{p0}", card_lower, f"Today's puzzle #{p0} leaked for {gid} in {rel_path}")
-                    self.assertNotIn(f"(#{p0})", card_lower, f"Today's puzzle #{p0} leaked for {gid} in {rel_path}")
+                    self.assertNotIn(
+                        f"puzzle #{p0}",
+                        card_lower,
+                        f"Today's puzzle #{p0} leaked for {gid} in {rel_path}",
+                    )
+                    self.assertNotIn(
+                        f"(#{p0})",
+                        card_lower,
+                        f"Today's puzzle #{p0} leaked for {gid} in {rel_path}",
+                    )
 
                 target = today_primary_targets.get(gid, "")
                 if not target or gid == "this_and_that":

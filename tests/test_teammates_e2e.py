@@ -64,15 +64,21 @@ def main():
             guess_input = page.locator("#guess-input")
             submit_btn = page.locator("#submit-btn")
             submit_label = submit_btn.inner_text().strip()
-            assert submit_label.lower() == "submit", f"Expected Submit CTA label, got {submit_label!r}"
+            assert submit_label.lower() == "submit", (
+                f"Expected Submit CTA label, got {submit_label!r}"
+            )
             round1_answer = page.evaluate("TEAMMATES_DATA.teammates[0].name")
-            wrong_name = "Cristiano Ronaldo" if "ronaldo" not in round1_answer.lower() else "Lionel Messi"
+            wrong_name = (
+                "Cristiano Ronaldo" if "ronaldo" not in round1_answer.lower() else "Lionel Messi"
+            )
 
             guess_input.fill(wrong_name)
             page.wait_for_timeout(150)
             submit_btn.click()
             page.wait_for_timeout(150)
-            assert page.locator("#current-round-num").inner_text().strip() == "1", "Wrong guess should keep round at 1"
+            assert page.locator("#current-round-num").inner_text().strip() == "1", (
+                "Wrong guess should keep round at 1"
+            )
             print(f"✓ Wrong guess '{wrong_name}' handled without advancing round")
 
             # 5. Correct Guess on Round 1
@@ -80,9 +86,15 @@ def main():
             page.wait_for_timeout(100)
             submit_btn.click()
             page.wait_for_timeout(200)
-            assert page.locator("#current-score-num").inner_text().strip() == "1", "Score should increment to 1"
-            assert page.locator("#current-round-num").inner_text().strip() == "2", "Round should advance to 2"
-            print(f"✓ Correct guess '{round1_answer}' incremented score to 1/10 and advanced to Round 2")
+            assert page.locator("#current-score-num").inner_text().strip() == "1", (
+                "Score should increment to 1"
+            )
+            assert page.locator("#current-round-num").inner_text().strip() == "2", (
+                "Round should advance to 2"
+            )
+            print(
+                f"✓ Correct guess '{round1_answer}' incremented score to 1/10 and advanced to Round 2"
+            )
 
             # 6. Skip through rounds 2..10 to reach 10-round summary
             skip_btn = page.locator("#skip-btn")
@@ -97,7 +109,9 @@ def main():
             modal_breakdown_count = page.locator("#modal-breakdown-list > div").count()
             print(f"✓ Result modal opened with score: {modal_score}, title: {modal_title}")
             assert modal_score == "1/10", f"Expected 1/10 in modal, got {modal_score}"
-            assert modal_breakdown_count == 10, f"Expected 10 modal breakdown rows, got {modal_breakdown_count}"
+            assert modal_breakdown_count == 10, (
+                f"Expected 10 modal breakdown rows, got {modal_breakdown_count}"
+            )
 
             # Close modal and verify inline summary card with 10-round breakdown
             page.locator("#modal-close-btn").click()
@@ -116,19 +130,33 @@ def main():
             reloaded_modal_score = page.locator("#modal-score").inner_text().strip()
             reloaded_modal_title = page.locator("#modal-title").inner_text().strip()
             reloaded_modal_rows = page.locator("#modal-breakdown-list > div").count()
-            assert reloaded_modal_score == modal_score, f"Reloaded modal score mismatch: {reloaded_modal_score} != {modal_score}"
-            assert reloaded_modal_title == modal_title, f"Reloaded modal title mismatch: {reloaded_modal_title} != {modal_title}"
-            assert reloaded_modal_rows == 10, f"Expected 10 reloaded modal breakdown rows, got {reloaded_modal_rows}"
+            assert reloaded_modal_score == modal_score, (
+                f"Reloaded modal score mismatch: {reloaded_modal_score} != {modal_score}"
+            )
+            assert reloaded_modal_title == modal_title, (
+                f"Reloaded modal title mismatch: {reloaded_modal_title} != {modal_title}"
+            )
+            assert reloaded_modal_rows == 10, (
+                f"Expected 10 reloaded modal breakdown rows, got {reloaded_modal_rows}"
+            )
 
             page.locator("#modal-close-btn").click()
             page.wait_for_selector("#inline-summary-card:not(.hidden)")
             reloaded_progress_score = page.locator("#current-score-num").inner_text().strip()
             reloaded_inline_score = page.locator("#inline-score-display").inner_text().strip()
             reloaded_inline_rows = page.locator("#inline-breakdown-list > div").count()
-            assert reloaded_progress_score == "1", f"Expected reloaded progress score 1, got {reloaded_progress_score}"
-            assert reloaded_inline_score == "1/10", f"Expected reloaded inline score 1/10, got {reloaded_inline_score}"
-            assert reloaded_inline_rows == 10, f"Expected 10 reloaded inline breakdown rows, got {reloaded_inline_rows}"
-            print(f"✓ Reloaded completed puzzle restored modal ({reloaded_modal_score}, {reloaded_modal_title}), progress ({reloaded_progress_score}), and {reloaded_inline_rows} breakdown rows")
+            assert reloaded_progress_score == "1", (
+                f"Expected reloaded progress score 1, got {reloaded_progress_score}"
+            )
+            assert reloaded_inline_score == "1/10", (
+                f"Expected reloaded inline score 1/10, got {reloaded_inline_score}"
+            )
+            assert reloaded_inline_rows == 10, (
+                f"Expected 10 reloaded inline breakdown rows, got {reloaded_inline_rows}"
+            )
+            print(
+                f"✓ Reloaded completed puzzle restored modal ({reloaded_modal_score}, {reloaded_modal_title}), progress ({reloaded_progress_score}), and {reloaded_inline_rows} breakdown rows"
+            )
 
             # 8. Legacy localStorage entry (missing roundResults) falls back to saved score/outcome on reload
             page.evaluate("""() => {
@@ -142,11 +170,17 @@ def main():
             page.reload(wait_until="domcontentloaded")
             page.wait_for_selector("#result-modal:not(.hidden)")
             legacy_modal_score = page.locator("#modal-score").inner_text().strip()
-            assert legacy_modal_score == "1/10", f"Expected legacy fallback modal score 1/10, got {legacy_modal_score}"
+            assert legacy_modal_score == "1/10", (
+                f"Expected legacy fallback modal score 1/10, got {legacy_modal_score}"
+            )
             page.locator("#modal-close-btn").click()
             page.wait_for_selector("#inline-summary-card:not(.hidden)")
-            assert page.locator("#current-score-num").inner_text().strip() == "1", "Expected legacy fallback progress score 1"
-            assert page.locator("#inline-score-display").inner_text().strip() == "1/10", "Expected legacy fallback inline score 1/10"
+            assert page.locator("#current-score-num").inner_text().strip() == "1", (
+                "Expected legacy fallback progress score 1"
+            )
+            assert page.locator("#inline-score-display").inner_text().strip() == "1/10", (
+                "Expected legacy fallback inline score 1/10"
+            )
             print("✓ Legacy reload fallback without roundResults preserved score 1/10")
 
             # ─────────────────────────────────────────────────────────────
@@ -160,7 +194,9 @@ def main():
             scroll_width = mobile_page.evaluate("document.documentElement.scrollWidth")
             inner_width = mobile_page.evaluate("window.innerWidth")
             print(f"✓ Mobile Viewport: innerWidth={inner_width}, scrollWidth={scroll_width}")
-            assert scroll_width <= inner_width + 1, f"Horizontal overflow on mobile: {scroll_width} > {inner_width}"
+            assert scroll_width <= inner_width + 1, (
+                f"Horizontal overflow on mobile: {scroll_width} > {inner_width}"
+            )
 
             submit_box = mobile_page.locator("#submit-btn").bounding_box()
             assert submit_box is not None and submit_box["height"] >= 44, (
@@ -193,10 +229,16 @@ def main():
 
             d1_submit_btn = d1_page.locator("#submit-btn")
             d1_submit_label = d1_submit_btn.inner_text().strip()
-            assert d1_submit_label.lower() == "submit", f"Expected Submit CTA label on d1, got {d1_submit_label!r}"
+            assert d1_submit_label.lower() == "submit", (
+                f"Expected Submit CTA label on d1, got {d1_submit_label!r}"
+            )
 
             d1_r1_answer = d1_page.evaluate("TEAMMATES_DATA.teammates[0].name")
-            query = d1_r1_answer.split()[-1][:4] if len(d1_r1_answer.split()[-1]) >= 4 else d1_r1_answer[:4]
+            query = (
+                d1_r1_answer.split()[-1][:4]
+                if len(d1_r1_answer.split()[-1]) >= 4
+                else d1_r1_answer[:4]
+            )
             d1_input = d1_page.locator("#guess-input")
             d1_input.click()
             d1_input.type(query, delay=30)
@@ -207,16 +249,26 @@ def main():
                 timeout=5000,
             )
             dropdown_text = d1_list.inner_text().strip()
-            assert len(dropdown_text) > 0, "Expected non-empty autocomplete dropdown on teammates_d1.html"
-            print(f"✓ teammates_d1.html autocomplete dropdown populated for '{query}' ({d1_list.locator('> *').count()} items)")
+            assert len(dropdown_text) > 0, (
+                "Expected non-empty autocomplete dropdown on teammates_d1.html"
+            )
+            print(
+                f"✓ teammates_d1.html autocomplete dropdown populated for '{query}' ({d1_list.locator('> *').count()} items)"
+            )
 
             d1_input.fill(d1_r1_answer)
             d1_page.wait_for_timeout(150)
             d1_submit_btn.click()
             d1_page.wait_for_timeout(200)
-            assert d1_page.locator("#current-score-num").inner_text().strip() == "1", "d1 score should increment to 1"
-            assert d1_page.locator("#current-round-num").inner_text().strip() == "2", "d1 round should advance to 2"
-            print(f"✓ teammates_d1.html submitted '{d1_r1_answer}' with Submit CTA and advanced to Round 2")
+            assert d1_page.locator("#current-score-num").inner_text().strip() == "1", (
+                "d1 score should increment to 1"
+            )
+            assert d1_page.locator("#current-round-num").inner_text().strip() == "2", (
+                "d1 round should advance to 2"
+            )
+            print(
+                f"✓ teammates_d1.html submitted '{d1_r1_answer}' with Submit CTA and advanced to Round 2"
+            )
 
             browser.close()
             print("\n🏆 ALL TEAMMATES E2E TESTS PASSING!")

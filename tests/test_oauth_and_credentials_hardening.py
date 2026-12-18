@@ -7,7 +7,6 @@ authentication, 0o600 credential file permissions, secret CLI flag removal, and
 cron-job.org saveResponses hardening across Python scripts.
 """
 
-import io
 import json
 import os
 import stat
@@ -39,7 +38,6 @@ def _make_json_response(payload):
 
 
 class TestTikTokOAuthAndPermissions(unittest.TestCase):
-
     def test_generate_auth_url_creates_unique_random_state(self):
         url1 = tt.generate_auth_url("TEST_MARKER_KEY", "https://playmaker.best/")
         url2 = tt.generate_auth_url("TEST_MARKER_KEY", "https://playmaker.best/")
@@ -66,10 +64,12 @@ class TestTikTokOAuthAndPermissions(unittest.TestCase):
             with open(cfg_path, "w", encoding="utf-8") as f:
                 json.dump({"client_key": "k", "client_secret": "s"}, f)
 
-            with patch.object(tt, "CONFIG_FILE", cfg_path), \
-                 patch.object(sys, "argv", ["exchange_tiktok_token.py"]), \
-                 patch("builtins.input", side_effect=["auth_code_123", "wrong_state_value"]), \
-                 patch.object(tt, "exchange_code_for_tokens") as mock_exchange:
+            with (
+                patch.object(tt, "CONFIG_FILE", cfg_path),
+                patch.object(sys, "argv", ["exchange_tiktok_token.py"]),
+                patch("builtins.input", side_effect=["auth_code_123", "wrong_state_value"]),
+                patch.object(tt, "exchange_code_for_tokens") as mock_exchange,
+            ):
                 with self.assertRaises(SystemExit) as ctx:
                     tt.main()
                 self.assertEqual(ctx.exception.code, 1)
@@ -81,18 +81,23 @@ class TestTikTokOAuthAndPermissions(unittest.TestCase):
             with open(cfg_path, "w", encoding="utf-8") as f:
                 json.dump({"client_key": "k", "client_secret": "s"}, f)
 
-            with patch.object(tt, "CONFIG_FILE", cfg_path), \
-                 patch.object(
-                     sys,
-                     "argv",
-                     [
-                         "exchange_tiktok_token.py",
-                         "--code", "auth_code_123",
-                         "--state", "returned_wrong",
-                         "--expected-state", "expected_right",
-                     ],
-                 ), \
-                 patch.object(tt, "exchange_code_for_tokens") as mock_exchange:
+            with (
+                patch.object(tt, "CONFIG_FILE", cfg_path),
+                patch.object(
+                    sys,
+                    "argv",
+                    [
+                        "exchange_tiktok_token.py",
+                        "--code",
+                        "auth_code_123",
+                        "--state",
+                        "returned_wrong",
+                        "--expected-state",
+                        "expected_right",
+                    ],
+                ),
+                patch.object(tt, "exchange_code_for_tokens") as mock_exchange,
+            ):
                 with self.assertRaises(SystemExit) as ctx:
                     tt.main()
                 self.assertEqual(ctx.exception.code, 1)
@@ -100,7 +105,12 @@ class TestTikTokOAuthAndPermissions(unittest.TestCase):
 
     def test_cli_rejects_client_secret_flag(self):
         proc = subprocess.run(
-            [sys.executable, os.path.join(BASE_DIR, "scripts", "exchange_tiktok_token.py"), "--client-secret", "SECRET"],
+            [
+                sys.executable,
+                os.path.join(BASE_DIR, "scripts", "exchange_tiktok_token.py"),
+                "--client-secret",
+                "SECRET",
+            ],
             capture_output=True,
             text=True,
         )
@@ -112,7 +122,10 @@ class TestTikTokOAuthAndPermissions(unittest.TestCase):
         try:
             with tempfile.TemporaryDirectory() as tmpdir:
                 tt_cfg = os.path.join(tmpdir, "tiktok_config.json")
-                with patch.object(tt, "CONFIG_FILE", tt_cfg), patch.object(tt, "PRIVATE_DIR", tmpdir):
+                with (
+                    patch.object(tt, "CONFIG_FILE", tt_cfg),
+                    patch.object(tt, "PRIVATE_DIR", tmpdir),
+                ):
                     tt.save_config({"access_token": "secret"})
                 mode = stat.S_IMODE(os.stat(tt_cfg).st_mode)
                 self.assertEqual(mode & 0o077, 0)
@@ -122,19 +135,21 @@ class TestTikTokOAuthAndPermissions(unittest.TestCase):
 
 
 class TestInstagramTokenExchangeHardening(unittest.TestCase):
-
     def test_exchange_and_save_token_uses_post_and_bearer_header_and_0600(self):
         old_umask = os.umask(0o022)
         try:
             with tempfile.TemporaryDirectory() as tmpdir:
                 ig_cfg = os.path.join(tmpdir, "instagram_config.json")
                 with open(ig_cfg, "w", encoding="utf-8") as f:
-                    json.dump({
-                        "app_id": "TEST_APP_ID",
-                        "app_secret": "TEST_APP_SECRET",
-                        "page_id": "123456789",
-                        "ig_user_id": "987654321",
-                    }, f)
+                    json.dump(
+                        {
+                            "app_id": "TEST_APP_ID",
+                            "app_secret": "TEST_APP_SECRET",
+                            "page_id": "123456789",
+                            "ig_user_id": "987654321",
+                        },
+                        f,
+                    )
                 os.chmod(ig_cfg, 0o644)
 
                 captured_requests = []
@@ -142,17 +157,26 @@ class TestInstagramTokenExchangeHardening(unittest.TestCase):
                 def fake_urlopen(req, timeout=15):
                     captured_requests.append(req)
                     if "/oauth/access_token" in req.full_url:
-                        return _make_json_response({"access_token": "LONG_LIVED_USER_TOKEN", "expires_in": 5184000})
-                    return _make_json_response({
-                        "access_token": "PERMANENT_PAGE_TOKEN",
-                        "name": "Playmaker",
-                        "instagram_business_account": {"id": "987654321", "username": "playmaker.best1"},
-                    })
+                        return _make_json_response(
+                            {"access_token": "LONG_LIVED_USER_TOKEN", "expires_in": 5184000}
+                        )
+                    return _make_json_response(
+                        {
+                            "access_token": "PERMANENT_PAGE_TOKEN",
+                            "name": "Playmaker",
+                            "instagram_business_account": {
+                                "id": "987654321",
+                                "username": "playmaker.best1",
+                            },
+                        }
+                    )
 
-                with patch.object(ig, "CONFIG_FILE", ig_cfg), \
-                     patch.object(ig, "PRIVATE_DIR", tmpdir), \
-                     patch("urllib.request.urlopen", side_effect=fake_urlopen), \
-                     patch("scripts.sync_secrets_to_github.sync_secrets", return_value=None):
+                with (
+                    patch.object(ig, "CONFIG_FILE", ig_cfg),
+                    patch.object(ig, "PRIVATE_DIR", tmpdir),
+                    patch("urllib.request.urlopen", side_effect=fake_urlopen),
+                    patch("scripts.sync_secrets_to_github.sync_secrets", return_value=None),
+                ):
                     ok = ig.exchange_and_save_token("TEST_MARKER_TOKEN&injected=1")
 
                 self.assertTrue(ok)
@@ -184,7 +208,11 @@ class TestInstagramTokenExchangeHardening(unittest.TestCase):
 
     def test_cli_rejects_positional_token(self):
         proc = subprocess.run(
-            [sys.executable, os.path.join(BASE_DIR, "scripts", "exchange_instagram_token.py"), "SECRET_TOKEN_ARG"],
+            [
+                sys.executable,
+                os.path.join(BASE_DIR, "scripts", "exchange_instagram_token.py"),
+                "SECRET_TOKEN_ARG",
+            ],
             capture_output=True,
             text=True,
         )
@@ -192,7 +220,6 @@ class TestInstagramTokenExchangeHardening(unittest.TestCase):
 
 
 class TestMetaGraphApiBearerHeaders(unittest.TestCase):
-
     def test_auto_reply_instagram_uses_bearer_header_only(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             ig_cfg = os.path.join(tmpdir, "instagram_config.json")
@@ -205,26 +232,36 @@ class TestMetaGraphApiBearerHeaders(unittest.TestCase):
             def fake_urlopen(req, timeout=10):
                 captured_requests.append(req)
                 if "/media?" in req.full_url:
-                    return _make_json_response({
-                        "data": [{
-                            "id": "media_1",
-                            "caption": "Name ONE France player to play for Chelsea",
-                            "comments_count": 1,
-                        }]
-                    })
-                return _make_json_response({
-                    "data": [{
-                        "id": "comment_1",
-                        "text": "Malo Gusto",
-                        "username": "fan1",
-                        "replies": {"data": []},
-                    }]
-                })
+                    return _make_json_response(
+                        {
+                            "data": [
+                                {
+                                    "id": "media_1",
+                                    "caption": "Name ONE France player to play for Chelsea",
+                                    "comments_count": 1,
+                                }
+                            ]
+                        }
+                    )
+                return _make_json_response(
+                    {
+                        "data": [
+                            {
+                                "id": "comment_1",
+                                "text": "Malo Gusto",
+                                "username": "fan1",
+                                "replies": {"data": []},
+                            }
+                        ]
+                    }
+                )
 
-            with patch.object(ar, "IG_CONFIG_FILE", ig_cfg), \
-                 patch.object(ar, "IG_LEDGER_FILE", ig_ledger), \
-                 patch.object(ar, "get_all_active_daily_answer_pools", return_value=[]), \
-                 patch("urllib.request.urlopen", side_effect=fake_urlopen):
+            with (
+                patch.object(ar, "IG_CONFIG_FILE", ig_cfg),
+                patch.object(ar, "IG_LEDGER_FILE", ig_ledger),
+                patch.object(ar, "get_all_active_daily_answer_pools", return_value=[]),
+                patch("urllib.request.urlopen", side_effect=fake_urlopen),
+            ):
                 ar.run_instagram_auto_replies(dry_run=True, limit=1)
 
             self.assertGreaterEqual(len(captured_requests), 2)
@@ -245,23 +282,33 @@ class TestMetaGraphApiBearerHeaders(unittest.TestCase):
                 return _make_json_response({"status_code": "FINISHED"})
             if "permalink" in req.full_url:
                 return _make_json_response({"permalink": "https://www.instagram.com/p/abc/"})
-            return _make_json_response({
-                "id": "page_1",
-                "name": "Playmaker",
-                "instagram_business_account": {"id": "ig_1", "username": "playmaker.best1"},
-            })
+            return _make_json_response(
+                {
+                    "id": "page_1",
+                    "name": "Playmaker",
+                    "instagram_business_account": {"id": "ig_1", "username": "playmaker.best1"},
+                }
+            )
 
-        mock_cfg = {"access_token": "TEST_UPLOADER_TOKEN", "page_id": "page_1", "ig_user_id": "ig_1"}
-        with patch.object(iu, "load_config", return_value=mock_cfg), \
-             patch.object(iu, "_load_ledger", return_value={}), \
-             patch("time.sleep", return_value=None), \
-             patch("urllib.request.urlopen", side_effect=fake_urlopen):
+        mock_cfg = {
+            "access_token": "TEST_UPLOADER_TOKEN",
+            "page_id": "page_1",
+            "ig_user_id": "ig_1",
+        }
+        with (
+            patch.object(iu, "load_config", return_value=mock_cfg),
+            patch.object(iu, "_load_ledger", return_value={}),
+            patch("time.sleep", return_value=None),
+            patch("urllib.request.urlopen", side_effect=fake_urlopen),
+        ):
             iu.check_connection(silent=True)
             iu.is_already_posted("top_transfers", "2026-10-01")
             iu.fetch_trending_audio()
             iu.wait_for_container("cont_1", "TEST_UPLOADER_TOKEN", max_attempts=1, delay=0)
             iu.fetch_permalink("media_1", "TEST_UPLOADER_TOKEN")
-            iu.upload_carousel_item_container("https://example.com/img.png", "TEST_UPLOADER_TOKEN", "ig_1")
+            iu.upload_carousel_item_container(
+                "https://example.com/img.png", "TEST_UPLOADER_TOKEN", "ig_1"
+            )
 
         self.assertEqual(len(captured_requests), 6)
         for req in captured_requests:
@@ -281,28 +328,38 @@ class TestMetaGraphApiBearerHeaders(unittest.TestCase):
             def fake_urlopen(req, timeout=15):
                 captured_requests.append(req)
                 if "/insights?" in req.full_url:
-                    return _make_json_response({"data": [{"name": "reach", "values": [{"value": 42}]}]})
+                    return _make_json_response(
+                        {"data": [{"name": "reach", "values": [{"value": 42}]}]}
+                    )
                 if "/media?" in req.full_url:
-                    return _make_json_response({
-                        "data": [{
-                            "id": "m_1",
-                            "caption": "Test",
-                            "media_product_type": "REELS",
-                            "like_count": 5,
-                            "comments_count": 1,
-                            "timestamp": "2026-10-01T10:00:00+0000",
-                        }]
-                    })
-                return _make_json_response({
-                    "username": "playmaker.best1",
-                    "name": "Playmaker",
-                    "followers_count": 100,
-                    "follows_count": 10,
-                    "media_count": 5,
-                })
+                    return _make_json_response(
+                        {
+                            "data": [
+                                {
+                                    "id": "m_1",
+                                    "caption": "Test",
+                                    "media_product_type": "REELS",
+                                    "like_count": 5,
+                                    "comments_count": 1,
+                                    "timestamp": "2026-10-01T10:00:00+0000",
+                                }
+                            ]
+                        }
+                    )
+                return _make_json_response(
+                    {
+                        "username": "playmaker.best1",
+                        "name": "Playmaker",
+                        "followers_count": 100,
+                        "follows_count": 10,
+                        "media_count": 5,
+                    }
+                )
 
-            with patch.object(fa, "IG_CONFIG_FILE", ig_cfg), \
-                 patch("urllib.request.urlopen", side_effect=fake_urlopen):
+            with (
+                patch.object(fa, "IG_CONFIG_FILE", ig_cfg),
+                patch("urllib.request.urlopen", side_effect=fake_urlopen),
+            ):
                 fa.analyze_instagram()
 
             self.assertGreaterEqual(len(captured_requests), 3)
@@ -312,7 +369,6 @@ class TestMetaGraphApiBearerHeaders(unittest.TestCase):
 
 
 class TestCronjobOrgHardening(unittest.TestCase):
-
     def test_deploy_via_cronjob_api_sets_save_responses_false(self):
         put_payloads = []
 
@@ -324,8 +380,10 @@ class TestCronjobOrgHardening(unittest.TestCase):
                 return _make_json_response({"jobId": 123})
             return _make_json_response({})
 
-        with patch("urllib.request.urlopen", side_effect=fake_urlopen), \
-             patch("time.sleep", return_value=None):
+        with (
+            patch("urllib.request.urlopen", side_effect=fake_urlopen),
+            patch("time.sleep", return_value=None),
+        ):
             cron.deploy_via_cronjob_api("TEST_MARKER_CRON_KEY", "TEST_MARKER_GH_TOKEN")
 
         self.assertEqual(len(put_payloads), len(cron.JOB_SPECS))

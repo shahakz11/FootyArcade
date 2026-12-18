@@ -14,7 +14,6 @@ import csv
 import json
 import os
 import pickle
-import re
 import subprocess
 import sys
 import unittest
@@ -176,12 +175,15 @@ class TestCareerDbReconciliation(unittest.TestCase):
             45320: "Ángel Di María",
             999001: "John Smith",
         }
-        entity_clubs = defaultdict(set, {
-            29241: {"AC Milan", "Paris Saint-Germain", "Chelsea", "Brazil"},
-            68293: {"Some Other Club", "Brazil"},
-            45320: {"Benfica", "Real Madrid", "Argentina"},
-            999001: {"Leeds United", "England"},
-        })
+        entity_clubs = defaultdict(
+            set,
+            {
+                29241: {"AC Milan", "Paris Saint-Germain", "Chelsea", "Brazil"},
+                68293: {"Some Other Club", "Brazil"},
+                45320: {"Benfica", "Real Madrid", "Argentina"},
+                999001: {"Leeds United", "England"},
+            },
+        )
         entity_nationality = {
             29241: "Brazil",
             68293: "Brazil",
@@ -259,7 +261,8 @@ class TestCareerDbReconciliation(unittest.TestCase):
             by_norm[normalize_player_name(name)].append((eid, name))
 
         mixed = [
-            k for k, v in by_norm.items()
+            k
+            for k, v in by_norm.items()
             if any(isinstance(e, int) for e, _ in v) and any(isinstance(e, str) for e, _ in v)
         ]
         self.assertEqual(len(mixed), 0, f"Unexpected mixed numeric+synthetic groups: {mixed[:10]}")

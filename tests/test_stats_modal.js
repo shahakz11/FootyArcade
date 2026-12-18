@@ -14,355 +14,410 @@ const i18nCode = fs.readFileSync(path.join(ROOT_DIR, 'games/footy-i18n.js'), 'ut
 const uiCode = fs.readFileSync(path.join(ROOT_DIR, 'games/footy-ui.js'), 'utf8');
 
 function createHarness(pathname) {
-    const elementsById = new Map();
-    const docListeners = new Map();
-    const localStore = new Map();
+  const elementsById = new Map();
+  const docListeners = new Map();
+  const localStore = new Map();
 
-    function createEl(tagName, id = '') {
-        const classes = new Set();
-        const attrs = new Map();
-        const listeners = new Map();
-        const children = [];
-        const el = {
-            tagName: String(tagName || 'DIV').toUpperCase(),
-            nodeType: 1,
-            style: {},
-            dataset: {},
-            children,
-            parentNode: null,
-            parentElement: null,
-            _innerHTML: '',
-            _textContent: '',
-            get id() { return attrs.get('id') || ''; },
-            set id(v) {
-                if (v) {
-                    attrs.set('id', String(v));
-                    elementsById.set(String(v), el);
-                }
-            },
-            get className() { return Array.from(classes).join(' '); },
-            set className(v) {
-                classes.clear();
-                String(v || '').split(/\s+/).filter(Boolean).forEach((c) => classes.add(c));
-            },
-            classList: {
-                add: (...cls) => cls.forEach((c) => classes.add(c)),
-                remove: (...cls) => cls.forEach((c) => classes.delete(c)),
-                contains: (c) => classes.has(c)
-            },
-            get innerHTML() { return el._innerHTML; },
-            set innerHTML(v) { el._innerHTML = String(v || ''); },
-            get textContent() { return el._textContent; },
-            set textContent(v) { el._textContent = String(v || ''); },
-            setAttribute(k, v) {
-                attrs.set(k, String(v));
-                if (k === 'id') elementsById.set(String(v), el);
-            },
-            getAttribute(k) { return attrs.has(k) ? attrs.get(k) : null; },
-            hasAttribute(k) { return attrs.has(k); },
-            removeAttribute(k) { attrs.delete(k); },
-            appendChild(child) {
-                child.parentNode = el;
-                child.parentElement = el;
-                children.push(child);
-                if (child.id) elementsById.set(child.id, child);
-                return child;
-            },
-            insertBefore(newNode, refNode) {
-                newNode.parentNode = el;
-                newNode.parentElement = el;
-                const idx = children.indexOf(refNode);
-                if (idx >= 0) children.splice(idx, 0, newNode);
-                else children.push(newNode);
-                if (newNode.id) elementsById.set(newNode.id, newNode);
-                return newNode;
-            },
-            addEventListener(type, fn) {
-                if (!listeners.has(type)) listeners.set(type, []);
-                listeners.get(type).push(fn);
-            },
-            removeEventListener(type, fn) {
-                const list = listeners.get(type);
-                if (!list) return;
-                const idx = list.indexOf(fn);
-                if (idx >= 0) list.splice(idx, 1);
-            },
-            dispatchEvent(evt) {
-                const list = listeners.get(evt.type) || [];
-                list.forEach((fn) => fn(evt));
-            },
-            click() {
-                el.dispatchEvent({ type: 'click', target: el, preventDefault() {}, stopPropagation() {} });
-            },
-            focus() {
-                document.activeElement = el;
-            },
-            querySelector(sel) {
-                if (sel && sel.startsWith('#')) {
-                    const targetId = sel.slice(1);
-                    if (elementsById.has(targetId)) return elementsById.get(targetId);
-                    if (el._innerHTML.includes(`id="${targetId}"`)) {
-                        const stub = createEl('button', targetId);
-                        stub.parentNode = el;
-                        return stub;
-                    }
-                }
-                return null;
-            },
-            querySelectorAll() {
-                return [];
-            }
-        };
-        if (id) el.id = id;
-        return el;
-    }
-
-    const body = createEl('body', 'body');
-    const headerControls = createEl('div', 'header-controls');
-    const htpBtn = createEl('button', 'how-to-play-btn');
-    headerControls.appendChild(htpBtn);
-    body.appendChild(headerControls);
-
-    const document = {
-        readyState: 'loading',
-        documentElement: { lang: pathname.startsWith('/es/') ? 'es' : 'en' },
-        body,
-        activeElement: null,
-        getElementById(id) { return elementsById.get(id) || null; },
-        createElement(tag) { return createEl(tag); },
-        querySelector() { return null; },
-        querySelectorAll() { return []; },
-        addEventListener(type, fn) {
-            if (!docListeners.has(type)) docListeners.set(type, []);
-            docListeners.get(type).push(fn);
-        },
-        removeEventListener(type, fn) {
-            const list = docListeners.get(type);
-            if (!list) return;
-            const idx = list.indexOf(fn);
-            if (idx >= 0) list.splice(idx, 1);
+  function createEl(tagName, id = '') {
+    const classes = new Set();
+    const attrs = new Map();
+    const listeners = new Map();
+    const children = [];
+    const el = {
+      tagName: String(tagName || 'DIV').toUpperCase(),
+      nodeType: 1,
+      style: {},
+      dataset: {},
+      children,
+      parentNode: null,
+      parentElement: null,
+      _innerHTML: '',
+      _textContent: '',
+      get id() {
+        return attrs.get('id') || '';
+      },
+      set id(v) {
+        if (v) {
+          attrs.set('id', String(v));
+          elementsById.set(String(v), el);
         }
+      },
+      get className() {
+        return Array.from(classes).join(' ');
+      },
+      set className(v) {
+        classes.clear();
+        String(v || '')
+          .split(/\s+/)
+          .filter(Boolean)
+          .forEach((c) => classes.add(c));
+      },
+      classList: {
+        add: (...cls) => cls.forEach((c) => classes.add(c)),
+        remove: (...cls) => cls.forEach((c) => classes.delete(c)),
+        contains: (c) => classes.has(c),
+      },
+      get innerHTML() {
+        return el._innerHTML;
+      },
+      set innerHTML(v) {
+        el._innerHTML = String(v || '');
+      },
+      get textContent() {
+        return el._textContent;
+      },
+      set textContent(v) {
+        el._textContent = String(v || '');
+      },
+      setAttribute(k, v) {
+        attrs.set(k, String(v));
+        if (k === 'id') elementsById.set(String(v), el);
+      },
+      getAttribute(k) {
+        return attrs.has(k) ? attrs.get(k) : null;
+      },
+      hasAttribute(k) {
+        return attrs.has(k);
+      },
+      removeAttribute(k) {
+        attrs.delete(k);
+      },
+      appendChild(child) {
+        child.parentNode = el;
+        child.parentElement = el;
+        children.push(child);
+        if (child.id) elementsById.set(child.id, child);
+        return child;
+      },
+      insertBefore(newNode, refNode) {
+        newNode.parentNode = el;
+        newNode.parentElement = el;
+        const idx = children.indexOf(refNode);
+        if (idx >= 0) children.splice(idx, 0, newNode);
+        else children.push(newNode);
+        if (newNode.id) elementsById.set(newNode.id, newNode);
+        return newNode;
+      },
+      addEventListener(type, fn) {
+        if (!listeners.has(type)) listeners.set(type, []);
+        listeners.get(type).push(fn);
+      },
+      removeEventListener(type, fn) {
+        const list = listeners.get(type);
+        if (!list) return;
+        const idx = list.indexOf(fn);
+        if (idx >= 0) list.splice(idx, 1);
+      },
+      dispatchEvent(evt) {
+        const list = listeners.get(evt.type) || [];
+        list.forEach((fn) => fn(evt));
+      },
+      click() {
+        el.dispatchEvent({ type: 'click', target: el, preventDefault() {}, stopPropagation() {} });
+      },
+      focus() {
+        document.activeElement = el;
+      },
+      querySelector(sel) {
+        if (sel && sel.startsWith('#')) {
+          const targetId = sel.slice(1);
+          if (elementsById.has(targetId)) return elementsById.get(targetId);
+          if (el._innerHTML.includes(`id="${targetId}"`)) {
+            const stub = createEl('button', targetId);
+            stub.parentNode = el;
+            return stub;
+          }
+        }
+        return null;
+      },
+      querySelectorAll() {
+        return [];
+      },
     };
+    if (id) el.id = id;
+    return el;
+  }
 
-    const localStorage = {
-        getItem: (k) => (localStore.has(k) ? localStore.get(k) : null),
-        setItem: (k, v) => localStore.set(k, String(v)),
-        removeItem: (k) => localStore.delete(k)
-    };
+  const body = createEl('body', 'body');
+  const headerControls = createEl('div', 'header-controls');
+  const htpBtn = createEl('button', 'how-to-play-btn');
+  headerControls.appendChild(htpBtn);
+  body.appendChild(headerControls);
 
-    const windowObj = {
-        document,
-        location: {
-            pathname,
-            hostname: 'playmaker.best',
-            href: `https://playmaker.best${pathname}`,
-            search: ''
-        },
-        localStorage,
-        sessionStorage: localStorage,
-        addEventListener: () => {},
-        removeEventListener: () => {},
-        matchMedia: () => ({ matches: false }),
-        navigator: { clipboard: { writeText: () => Promise.resolve() } }
-    };
+  const document = {
+    readyState: 'loading',
+    documentElement: { lang: pathname.startsWith('/es/') ? 'es' : 'en' },
+    body,
+    activeElement: null,
+    getElementById(id) {
+      return elementsById.get(id) || null;
+    },
+    createElement(tag) {
+      return createEl(tag);
+    },
+    querySelector() {
+      return null;
+    },
+    querySelectorAll() {
+      return [];
+    },
+    addEventListener(type, fn) {
+      if (!docListeners.has(type)) docListeners.set(type, []);
+      docListeners.get(type).push(fn);
+    },
+    removeEventListener(type, fn) {
+      const list = docListeners.get(type);
+      if (!list) return;
+      const idx = list.indexOf(fn);
+      if (idx >= 0) list.splice(idx, 1);
+    },
+  };
 
-    const sandbox = {
-        window: windowObj,
-        document,
-        localStorage,
-        sessionStorage: localStorage,
-        location: windowObj.location,
-        navigator: windowObj.navigator,
-        console,
-        setTimeout,
-        clearTimeout,
-        setInterval,
-        clearInterval,
-        Date,
-        Math,
-        JSON,
-        Set,
-        Map,
-        Array,
-        Object,
-        Number,
-        String,
-        Boolean,
-        RegExp,
-        Error,
-        Promise
-    };
-    windowObj.window = windowObj;
+  const localStorage = {
+    getItem: (k) => (localStore.has(k) ? localStore.get(k) : null),
+    setItem: (k, v) => localStore.set(k, String(v)),
+    removeItem: (k) => localStore.delete(k),
+  };
 
-    vm.createContext(sandbox);
-    vm.runInContext(i18nCode, sandbox);
-    sandbox.FootyI18n = windowObj.FootyI18n;
-    vm.runInContext(uiCode, sandbox);
+  const windowObj = {
+    document,
+    location: {
+      pathname,
+      hostname: 'playmaker.best',
+      href: `https://playmaker.best${pathname}`,
+      search: '',
+    },
+    localStorage,
+    sessionStorage: localStorage,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    matchMedia: () => ({ matches: false }),
+    navigator: { clipboard: { writeText: () => Promise.resolve() } },
+  };
 
-    function fireDOMContentLoaded() {
-        document.readyState = 'complete';
-        (docListeners.get('DOMContentLoaded') || []).forEach((fn) => fn());
-    }
+  const sandbox = {
+    window: windowObj,
+    document,
+    localStorage,
+    sessionStorage: localStorage,
+    location: windowObj.location,
+    navigator: windowObj.navigator,
+    console,
+    setTimeout,
+    clearTimeout,
+    setInterval,
+    clearInterval,
+    Date,
+    Math,
+    JSON,
+    Set,
+    Map,
+    Array,
+    Object,
+    Number,
+    String,
+    Boolean,
+    RegExp,
+    Error,
+    Promise,
+  };
+  windowObj.window = windowObj;
 
-    return {
-        window: windowObj,
-        document,
-        localStorage,
-        headerControls,
-        htpBtn,
-        fireDOMContentLoaded,
-        FootyUI: windowObj.FootyUI,
-        FootyI18n: windowObj.FootyI18n
-    };
+  vm.createContext(sandbox);
+  vm.runInContext(i18nCode, sandbox);
+  sandbox.FootyI18n = windowObj.FootyI18n;
+  vm.runInContext(uiCode, sandbox);
+
+  function fireDOMContentLoaded() {
+    document.readyState = 'complete';
+    (docListeners.get('DOMContentLoaded') || []).forEach((fn) => fn());
+  }
+
+  return {
+    window: windowObj,
+    document,
+    localStorage,
+    headerControls,
+    htpBtn,
+    fireDOMContentLoaded,
+    FootyUI: windowObj.FootyUI,
+    FootyI18n: windowObj.FootyI18n,
+  };
 }
 
 let passed = 0;
 function test(name, fn) {
-    fn();
-    passed++;
-    console.log(`  PASS: ${name}`);
+  fn();
+  passed++;
+  console.log(`  PASS: ${name}`);
 }
 
 console.log('Running shared runtime stats modal unit tests...');
 
 test('injects #stats-btn before #how-to-play-btn on game pages and is idempotent', () => {
-    const h = createHarness('/games/top_transfers.html');
-    h.fireDOMContentLoaded();
-    const statsBtn = h.document.getElementById('stats-btn');
-    assert.ok(statsBtn, '#stats-btn should be injected');
-    assert.strictEqual(h.headerControls.children[0], statsBtn, '#stats-btn should be placed before #how-to-play-btn');
-    assert.strictEqual(h.headerControls.children[1], h.htpBtn, '#how-to-play-btn should follow #stats-btn');
-    assert.strictEqual(statsBtn.getAttribute('aria-label'), 'View statistics');
+  const h = createHarness('/games/top_transfers.html');
+  h.fireDOMContentLoaded();
+  const statsBtn = h.document.getElementById('stats-btn');
+  assert.ok(statsBtn, '#stats-btn should be injected');
+  assert.strictEqual(
+    h.headerControls.children[0],
+    statsBtn,
+    '#stats-btn should be placed before #how-to-play-btn'
+  );
+  assert.strictEqual(
+    h.headerControls.children[1],
+    h.htpBtn,
+    '#how-to-play-btn should follow #stats-btn'
+  );
+  assert.strictEqual(statsBtn.getAttribute('aria-label'), 'View statistics');
 
-    h.FootyUI.initStatsModal();
-    assert.strictEqual(h.headerControls.children.length, 2, 'initStatsModal must be idempotent');
+  h.FootyUI.initStatsModal();
+  assert.strictEqual(h.headerControls.children.length, 2, 'initStatsModal must be idempotent');
 });
 
 test('does not inject #stats-btn on lobby pages', () => {
-    const h = createHarness('/index.html');
-    h.fireDOMContentLoaded();
-    assert.strictEqual(h.document.getElementById('stats-btn'), null);
+  const h = createHarness('/index.html');
+  h.fireDOMContentLoaded();
+  assert.strictEqual(h.document.getElementById('stats-btn'), null);
 });
 
 test('computes board-game metrics, Win %, score tiers, excludes bit_* archives, and highlights today', () => {
-    const h = createHarness('/games/top_transfers.html');
-    const today = new Date().toISOString().slice(0, 10);
-    h.localStorage.setItem('footy_v2_top_transfers', JSON.stringify({
-        played: 6,
-        won: 4,
-        streak: 2,
-        bestStreak: 5,
-        lastPlayedDate: today,
-        lastPuzzleNum: 140,
-        history: {
-            '140': { won: true, outcome: 'win', score: 10, maxScore: 10, date: today },
-            '139': { won: true, outcome: 'partial', score: 8, maxScore: 10, date: '2026-12-16' },
-            '138': { won: true, outcome: 'partial', score: 6, maxScore: 10, date: '2026-12-15' },
-            '137': { won: false, outcome: 'loss', score: 2, maxScore: 10, date: '2026-12-14' },
-            '136': { won: false, outcome: 'loss', score: 0, maxScore: 10, date: '2026-12-13' },
-            '135': { won: true, outcome: 'win', score: 10, maxScore: 10, date: '2026-12-12' },
-            'bit_101': { won: true, outcome: 'win', score: 10, maxScore: 10, date: '2026-12-11' }
-        }
-    }));
+  const h = createHarness('/games/top_transfers.html');
+  const today = new Date().toISOString().slice(0, 10);
+  h.localStorage.setItem(
+    'footy_v2_top_transfers',
+    JSON.stringify({
+      played: 6,
+      won: 4,
+      streak: 2,
+      bestStreak: 5,
+      lastPlayedDate: today,
+      lastPuzzleNum: 140,
+      history: {
+        140: { won: true, outcome: 'win', score: 10, maxScore: 10, date: today },
+        139: { won: true, outcome: 'partial', score: 8, maxScore: 10, date: '2026-12-16' },
+        138: { won: true, outcome: 'partial', score: 6, maxScore: 10, date: '2026-12-15' },
+        137: { won: false, outcome: 'loss', score: 2, maxScore: 10, date: '2026-12-14' },
+        136: { won: false, outcome: 'loss', score: 0, maxScore: 10, date: '2026-12-13' },
+        135: { won: true, outcome: 'win', score: 10, maxScore: 10, date: '2026-12-12' },
+        bit_101: { won: true, outcome: 'win', score: 10, maxScore: 10, date: '2026-12-11' },
+      },
+    })
+  );
 
-    const data = h.FootyUI.computeGameStatsData('top_transfers');
-    assert.strictEqual(data.played, 6);
-    assert.strictEqual(data.winPct, 67);
-    assert.strictEqual(data.streak, 2);
-    assert.strictEqual(data.bestStreak, 5);
-    assert.strictEqual(data.hasPlayedToday, true);
-    assert.strictEqual(data.totalDistributed, 6, 'bit_* archive keys must be excluded');
-    assert.strictEqual(data.todayBucket, '100%');
+  const data = h.FootyUI.computeGameStatsData('top_transfers');
+  assert.strictEqual(data.played, 6);
+  assert.strictEqual(data.winPct, 67);
+  assert.strictEqual(data.streak, 2);
+  assert.strictEqual(data.bestStreak, 5);
+  assert.strictEqual(data.hasPlayedToday, true);
+  assert.strictEqual(data.totalDistributed, 6, 'bit_* archive keys must be excluded');
+  assert.strictEqual(data.todayBucket, '100%');
 
-    const byKey = Object.fromEntries(data.distribution.map((r) => [r.key, r]));
-    assert.strictEqual(byKey['100%'].count, 2);
-    assert.strictEqual(byKey['100%'].isToday, true);
-    assert.strictEqual(byKey['75-99%'].count, 1);
-    assert.strictEqual(byKey['50-74%'].count, 1);
-    assert.strictEqual(byKey['1-49%'].count, 1);
-    assert.strictEqual(byKey['missed'].count, 1);
+  const byKey = Object.fromEntries(data.distribution.map((r) => [r.key, r]));
+  assert.strictEqual(byKey['100%'].count, 2);
+  assert.strictEqual(byKey['100%'].isToday, true);
+  assert.strictEqual(byKey['75-99%'].count, 1);
+  assert.strictEqual(byKey['50-74%'].count, 1);
+  assert.strictEqual(byKey['1-49%'].count, 1);
+  assert.strictEqual(byKey['missed'].count, 1);
 });
 
 test('computes clue-game buckets accurately for both club_connect and played_with', () => {
-    const h = createHarness('/games/club_connect.html');
-    const today = new Date().toISOString().slice(0, 10);
+  const h = createHarness('/games/club_connect.html');
+  const today = new Date().toISOString().slice(0, 10);
 
-    // club_connect: score = clues needed (1..5)
-    h.localStorage.setItem('footy_v2_club_connect', JSON.stringify({
-        played: 3,
-        won: 2,
-        streak: 1,
-        bestStreak: 2,
-        lastPlayedDate: today,
-        lastPuzzleNum: 50,
-        history: {
-            '50': { won: true, outcome: 'win', score: 1, maxScore: 5, date: today },
-            '49': { won: true, outcome: 'win', score: 4, maxScore: 5, date: '2026-12-16' },
-            '48': { won: false, outcome: 'loss', score: 5, maxScore: 5, date: '2026-12-15' }
-        }
-    }));
-    const cc = h.FootyUI.computeGameStatsData('club_connect');
-    const ccMap = Object.fromEntries(cc.distribution.map((r) => [r.key, r]));
-    assert.strictEqual(cc.isClueGame, true);
-    assert.strictEqual(ccMap['1'].count, 1);
-    assert.strictEqual(ccMap['1'].isToday, true);
-    assert.strictEqual(ccMap['4'].count, 1);
-    assert.strictEqual(ccMap['missed'].count, 1);
+  // club_connect: score = clues needed (1..5)
+  h.localStorage.setItem(
+    'footy_v2_club_connect',
+    JSON.stringify({
+      played: 3,
+      won: 2,
+      streak: 1,
+      bestStreak: 2,
+      lastPlayedDate: today,
+      lastPuzzleNum: 50,
+      history: {
+        50: { won: true, outcome: 'win', score: 1, maxScore: 5, date: today },
+        49: { won: true, outcome: 'win', score: 4, maxScore: 5, date: '2026-12-16' },
+        48: { won: false, outcome: 'loss', score: 5, maxScore: 5, date: '2026-12-15' },
+      },
+    })
+  );
+  const cc = h.FootyUI.computeGameStatsData('club_connect');
+  const ccMap = Object.fromEntries(cc.distribution.map((r) => [r.key, r]));
+  assert.strictEqual(cc.isClueGame, true);
+  assert.strictEqual(ccMap['1'].count, 1);
+  assert.strictEqual(ccMap['1'].isToday, true);
+  assert.strictEqual(ccMap['4'].count, 1);
+  assert.strictEqual(ccMap['missed'].count, 1);
 
-    // played_with: score = 6 - cluesNeeded (5 -> 1 clue, 2 -> 4 clues, 0 -> missed)
-    h.localStorage.setItem('footy_v2_played_with', JSON.stringify({
-        played: 3,
-        won: 2,
-        streak: 1,
-        bestStreak: 1,
-        lastPlayedDate: today,
-        lastPuzzleNum: 60,
-        history: {
-            '60': { won: true, outcome: 'win', score: 5, maxScore: 5, date: today },
-            '59': { won: true, outcome: 'win', score: 2, maxScore: 5, date: '2026-12-16' },
-            '58': { won: false, outcome: 'loss', score: 0, maxScore: 5, date: '2026-12-15' }
-        }
-    }));
-    const pw = h.FootyUI.computeGameStatsData('played_with');
-    const pwMap = Object.fromEntries(pw.distribution.map((r) => [r.key, r]));
-    assert.strictEqual(pw.isClueGame, true);
-    assert.strictEqual(pwMap['1'].count, 1);
-    assert.strictEqual(pwMap['1'].isToday, true);
-    assert.strictEqual(pwMap['4'].count, 1);
-    assert.strictEqual(pwMap['missed'].count, 1);
+  // played_with: score = 6 - cluesNeeded (5 -> 1 clue, 2 -> 4 clues, 0 -> missed)
+  h.localStorage.setItem(
+    'footy_v2_played_with',
+    JSON.stringify({
+      played: 3,
+      won: 2,
+      streak: 1,
+      bestStreak: 1,
+      lastPlayedDate: today,
+      lastPuzzleNum: 60,
+      history: {
+        60: { won: true, outcome: 'win', score: 5, maxScore: 5, date: today },
+        59: { won: true, outcome: 'win', score: 2, maxScore: 5, date: '2026-12-16' },
+        58: { won: false, outcome: 'loss', score: 0, maxScore: 5, date: '2026-12-15' },
+      },
+    })
+  );
+  const pw = h.FootyUI.computeGameStatsData('played_with');
+  const pwMap = Object.fromEntries(pw.distribution.map((r) => [r.key, r]));
+  assert.strictEqual(pw.isClueGame, true);
+  assert.strictEqual(pwMap['1'].count, 1);
+  assert.strictEqual(pwMap['1'].isToday, true);
+  assert.strictEqual(pwMap['4'].count, 1);
+  assert.strictEqual(pwMap['missed'].count, 1);
 });
 
 test('renders zero-history empty state and hides countdown footer when today is unplayed', () => {
-    const h = createHarness('/games/top_transfers.html');
-    h.fireDOMContentLoaded();
-    const statsBtn = h.document.getElementById('stats-btn');
-    statsBtn.click();
+  const h = createHarness('/games/top_transfers.html');
+  h.fireDOMContentLoaded();
+  const statsBtn = h.document.getElementById('stats-btn');
+  statsBtn.click();
 
-    const modal = h.document.getElementById('stats-modal');
-    assert.ok(modal && !modal.classList.contains('hidden'), '#stats-modal should open');
-    assert.ok(modal.innerHTML.includes('id="stats-empty-state"'), 'empty state should render for 0 played');
-    assert.ok(modal.innerHTML.includes('fa-stats-footer hidden'), 'footer should be hidden before today is completed');
-    assert.ok(h.FootyUI.FootyDialog.isOpen(modal), 'FootyDialog should track #stats-modal as open');
+  const modal = h.document.getElementById('stats-modal');
+  assert.ok(modal && !modal.classList.contains('hidden'), '#stats-modal should open');
+  assert.ok(
+    modal.innerHTML.includes('id="stats-empty-state"'),
+    'empty state should render for 0 played'
+  );
+  assert.ok(
+    modal.innerHTML.includes('fa-stats-footer hidden'),
+    'footer should be hidden before today is completed'
+  );
+  assert.ok(h.FootyUI.FootyDialog.isOpen(modal), 'FootyDialog should track #stats-modal as open');
 
-    h.FootyUI.closeStatsModal();
-    assert.ok(modal.classList.contains('hidden'), '#stats-modal should hide on close');
-    assert.strictEqual(h.document.activeElement, statsBtn, 'focus should restore to #stats-btn');
+  h.FootyUI.closeStatsModal();
+  assert.ok(modal.classList.contains('hidden'), '#stats-modal should hide on close');
+  assert.strictEqual(h.document.activeElement, statsBtn, 'focus should restore to #stats-btn');
 });
 
 test('renders Spanish copy on /es/games/* including % Victoria and Estadísticas', () => {
-    const h = createHarness('/es/games/top_transfers.html');
-    h.fireDOMContentLoaded();
-    const statsBtn = h.document.getElementById('stats-btn');
-    assert.strictEqual(statsBtn.getAttribute('aria-label'), 'Ver estadísticas');
+  const h = createHarness('/es/games/top_transfers.html');
+  h.fireDOMContentLoaded();
+  const statsBtn = h.document.getElementById('stats-btn');
+  assert.strictEqual(statsBtn.getAttribute('aria-label'), 'Ver estadísticas');
 
-    statsBtn.click();
-    const modal = h.document.getElementById('stats-modal');
-    assert.ok(modal.innerHTML.includes('Top Fichajes'), 'should localize game title to Spanish');
-    assert.ok(modal.innerHTML.includes('Estadísticas'), 'should localize subtitle to Spanish');
-    assert.ok(modal.innerHTML.includes('% Victoria'), 'should render % Victoria');
-    assert.ok(modal.innerHTML.includes('Distribución de Puntuación'), 'should localize distribution heading');
-    assert.ok(modal.innerHTML.includes('Completa el puzzle de hoy'), 'should localize empty state');
-    h.FootyUI.closeStatsModal();
+  statsBtn.click();
+  const modal = h.document.getElementById('stats-modal');
+  assert.ok(modal.innerHTML.includes('Top Fichajes'), 'should localize game title to Spanish');
+  assert.ok(modal.innerHTML.includes('Estadísticas'), 'should localize subtitle to Spanish');
+  assert.ok(modal.innerHTML.includes('% Victoria'), 'should render % Victoria');
+  assert.ok(
+    modal.innerHTML.includes('Distribución de Puntuación'),
+    'should localize distribution heading'
+  );
+  assert.ok(modal.innerHTML.includes('Completa el puzzle de hoy'), 'should localize empty state');
+  h.FootyUI.closeStatsModal();
 });
 
 console.log(`\nAll ${passed} tests passed!`);

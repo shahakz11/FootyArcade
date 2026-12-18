@@ -34,6 +34,7 @@ from scripts.audio_manager import select_audio_track
 
 try:
     import imageio_ffmpeg
+
     FFMPEG_EXE = imageio_ffmpeg.get_ffmpeg_exe()
 except Exception:
     FFMPEG_EXE = "ffmpeg"
@@ -54,11 +55,11 @@ CSV_PATH = os.path.join(BASE_DIR, "daily_played_with_games.csv")
 # Step 4 (2nd most frequent): Light Green #7CB342
 # Step 5 (Easiest, Most frequent): Vibrant Green #43A047
 DIFFICULTY_COLORS = {
-    1: (229, 57, 53),    # Crimson #E53935
-    2: (251, 140, 0),    # Orange #FB8C00
-    3: (253, 216, 53),   # Amber #FDD835
-    4: (124, 179, 66),   # Light Green #7CB342
-    5: (67, 160, 71),    # Vibrant Green #43A047
+    1: (229, 57, 53),  # Crimson #E53935
+    2: (251, 140, 0),  # Orange #FB8C00
+    3: (253, 216, 53),  # Amber #FDD835
+    4: (124, 179, 66),  # Light Green #7CB342
+    5: (67, 160, 71),  # Vibrant Green #43A047
 }
 
 
@@ -67,11 +68,17 @@ def get_font(size: int, bold: bool = True) -> ImageFont.FreeTypeFont:
     font_paths = [
         os.path.join(BASE_DIR, "assets", "fonts", "Arial-Bold.ttf" if bold else "Arial.ttf"),
         "/Library/Fonts/Arial Bold.ttf" if bold else "/Library/Fonts/Arial.ttf",
-        "/System/Library/Fonts/Supplemental/Arial Bold.ttf" if bold else "/System/Library/Fonts/Supplemental/Arial.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+        "/System/Library/Fonts/Supplemental/Arial Bold.ttf"
+        if bold
+        else "/System/Library/Fonts/Supplemental/Arial.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+        if bold
+        else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"
+        if bold
+        else "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
         "/System/Library/Fonts/Helvetica.ttc",
-        "/System/Library/Fonts/SFNS.ttf"
+        "/System/Library/Fonts/SFNS.ttf",
     ]
     for p in font_paths:
         if os.path.exists(p):
@@ -96,17 +103,29 @@ def draw_text_with_outline_and_shadow(
     stroke_width: int = 5,
     anchor: str = "mm",
     shadow_offset: Optional[int] = None,
-    shadow_color: tuple = (0, 0, 0, 160)
+    shadow_color: tuple = (0, 0, 0, 160),
 ) -> None:
     """Draws text with stroke outline and drop shadow for maximum legibility over video."""
     x, y = position
     if shadow_offset is None:
         shadow_offset = stroke_width + 4
-    draw.text((x + shadow_offset, y + shadow_offset), text, font=font, fill=shadow_color, anchor=anchor)
-    draw.text((x, y), text, font=font, fill=fill_color, stroke_width=stroke_width, stroke_fill=stroke_color, anchor=anchor)
+    draw.text(
+        (x + shadow_offset, y + shadow_offset), text, font=font, fill=shadow_color, anchor=anchor
+    )
+    draw.text(
+        (x, y),
+        text,
+        font=font,
+        fill=fill_color,
+        stroke_width=stroke_width,
+        stroke_fill=stroke_color,
+        anchor=anchor,
+    )
 
 
-def center_crop_and_fill(frame: np.ndarray, target_w: int = WIDTH, target_h: int = HEIGHT) -> np.ndarray:
+def center_crop_and_fill(
+    frame: np.ndarray, target_w: int = WIDTH, target_h: int = HEIGHT
+) -> np.ndarray:
     """Scales and center-crops a video frame to fill target_w x target_h without stretching."""
     fh, fw = frame.shape[:2]
     scale = max(target_w / fw, target_h / fh)
@@ -114,7 +133,7 @@ def center_crop_and_fill(frame: np.ndarray, target_w: int = WIDTH, target_h: int
     resized = cv2.resize(frame, (nw, nh), interpolation=cv2.INTER_LANCZOS4)
     x1 = (nw - target_w) // 2
     y1 = (nh - target_h) // 2
-    return resized[y1:y1 + target_h, x1:x1 + target_w]
+    return resized[y1 : y1 + target_h, x1 : x1 + target_w]
 
 
 def get_n_minus_2_date(reference_date: Optional[datetime.date] = None) -> datetime.date:
@@ -134,7 +153,9 @@ def get_puzzle_day_for_date(date_obj: datetime.date) -> int:
     return (diff % 365) + 1
 
 
-def load_played_with_puzzle(day: Optional[int] = None, date_str: Optional[str] = None) -> Dict[str, Any]:
+def load_played_with_puzzle(
+    day: Optional[int] = None, date_str: Optional[str] = None
+) -> Dict[str, Any]:
     """
     Loads 5-tier Played With puzzle from daily_played_with_games.csv.
     Raises ValueError on invalid day (< 1 or > 365) or malformed date_str.
@@ -173,25 +194,35 @@ def load_played_with_puzzle(day: Optional[int] = None, date_str: Optional[str] =
 
     steps = []
     for _, r in day_rows.iterrows():
-        steps.append({
-            "step_number": int(r["step_number"]),
-            "teammate_name": str(r["teammate_name"]),
-            "teammate_id": int(r["teammate_id"]) if pd.notna(r.get("teammate_id")) else 0,
-            "teammate_nationality": str(r["teammate_nationality"]) if pd.notna(r.get("teammate_nationality")) else "",
-            "teammate_position": str(r["teammate_position"]) if pd.notna(r.get("teammate_position")) else "",
-            "appearances_together": int(r["appearances_together"]),
-            "clue_tier": str(r["clue_tier"]),
-            "shared_clubs": str(r.get("shared_clubs", "[]"))
-        })
+        steps.append(
+            {
+                "step_number": int(r["step_number"]),
+                "teammate_name": str(r["teammate_name"]),
+                "teammate_id": int(r["teammate_id"]) if pd.notna(r.get("teammate_id")) else 0,
+                "teammate_nationality": str(r["teammate_nationality"])
+                if pd.notna(r.get("teammate_nationality"))
+                else "",
+                "teammate_position": str(r["teammate_position"])
+                if pd.notna(r.get("teammate_position"))
+                else "",
+                "appearances_together": int(r["appearances_together"]),
+                "clue_tier": str(r["clue_tier"]),
+                "shared_clubs": str(r.get("shared_clubs", "[]")),
+            }
+        )
 
     return {
         "game_day": int(puzzle_day),
         "mystery_player": str(first_row["mystery_player"]),
         "mystery_position": str(first_row["mystery_position"]),
         "mystery_nationality": str(first_row["mystery_nationality"]),
-        "mystery_id": int(first_row.get("mystery_id", 0)) if pd.notna(first_row.get("mystery_id")) else 0,
-        "mystery_peak_value": int(first_row.get("mystery_peak_value", 0)) if pd.notna(first_row.get("mystery_peak_value")) else 0,
-        "steps": steps
+        "mystery_id": int(first_row.get("mystery_id", 0))
+        if pd.notna(first_row.get("mystery_id"))
+        else 0,
+        "mystery_peak_value": int(first_row.get("mystery_peak_value", 0))
+        if pd.notna(first_row.get("mystery_peak_value"))
+        else 0,
+        "steps": steps,
     }
 
 
@@ -204,7 +235,7 @@ def calculate_adaptive_font_size(
     max_width: int = MAX_SAFE_WIDTH,
     base_size: int = 44,
     min_size: int = 32,
-    stroke_width: int = 5
+    stroke_width: int = 5,
 ) -> int:
     """
     Finds the optimal uniform font size across all clues so all text lines
@@ -244,6 +275,7 @@ class SocialCopy(dict):
     str(copy) and "WHO AM I?" in copy work as if copy were a caption string,
     while copy["caption"], copy["youtube_title"], copy["hashtags"] work as a dict.
     """
+
     def __contains__(self, item):
         if super().__contains__(item):
             return True
@@ -263,10 +295,18 @@ def generate_youtube_title(puzzle_data: dict) -> str:
         s5 = steps[4]["teammate_name"].split()[-1]
         title = f"{day_prefix}I played with {s4} & {s5}... Can you guess me? ⚽️ #Shorts"
     else:
-        title = f"WHO AM I? #{day} ⚽️ Guess this footballer from 5 teammates! #Shorts" if day else "WHO AM I? ⚽️ Guess this footballer from 5 teammates! #Shorts"
+        title = (
+            f"WHO AM I? #{day} ⚽️ Guess this footballer from 5 teammates! #Shorts"
+            if day
+            else "WHO AM I? ⚽️ Guess this footballer from 5 teammates! #Shorts"
+        )
 
     if len(title) >= 95:
-        title = f"WHO AM I? #{day} ⚽️ Guess this footballer from 5 teammates! #Shorts" if day else "WHO AM I? ⚽️ Guess this footballer from 5 teammates! #Shorts"
+        title = (
+            f"WHO AM I? #{day} ⚽️ Guess this footballer from 5 teammates! #Shorts"
+            if day
+            else "WHO AM I? ⚽️ Guess this footballer from 5 teammates! #Shorts"
+        )
 
     if len(title) >= 95:
         title = f"WHO AM I? #{day} ⚽️ #Shorts" if day else "WHO AM I? ⚽️ #Shorts"
@@ -280,15 +320,26 @@ def generate_social_copy(puzzle_data: dict) -> SocialCopy:
     """
     day = puzzle_data.get("game_day") or puzzle_data.get("day")
     steps = puzzle_data.get("steps", [])
-    clue_bullets = "\n".join([f"• I played {s['appearances_together']} games with {s['teammate_name']}" for s in steps])
+    clue_bullets = "\n".join(
+        [f"• I played {s['appearances_together']} games with {s['teammate_name']}" for s in steps]
+    )
 
     header = f"WHO AM I? #{day} ⚽️🤔" if day else "WHO AM I? ⚽️🤔"
     day_tag = f"#playedwith_{day}" if day else "#playedwith"
 
     hashtags = [
         day_tag,
-        "#football", "#soccer", "#ballknowledge", "#trivia", "#footballquiz",
-        "#premierleague", "#laliga", "#championsleague", "#seriea", "#reels", "#shorts"
+        "#football",
+        "#soccer",
+        "#ballknowledge",
+        "#trivia",
+        "#footballquiz",
+        "#premierleague",
+        "#laliga",
+        "#championsleague",
+        "#seriea",
+        "#reels",
+        "#shorts",
     ]
     tags_str = " ".join(hashtags)
 
@@ -303,11 +354,7 @@ def generate_social_copy(puzzle_data: dict) -> SocialCopy:
 
     youtube_title = generate_youtube_title(puzzle_data)
 
-    return SocialCopy({
-        "caption": caption,
-        "youtube_title": youtube_title,
-        "hashtags": hashtags
-    })
+    return SocialCopy({"caption": caption, "youtube_title": youtube_title, "hashtags": hashtags})
 
 
 def render_played_with_frame(
@@ -315,7 +362,7 @@ def render_played_with_frame(
     puzzle_data: dict,
     frame_idx: int = 0,
     total_frames: int = 225,
-    font_size: Optional[int] = None
+    font_size: Optional[int] = None,
 ) -> Image.Image:
     """
     Renders a single 1080x1920 frame for the Played With Short:
@@ -371,7 +418,7 @@ def render_played_with_frame(
     card_w = 900
     card_h = 104
     x1 = (WIDTH - card_w) // 2  # 90
-    x2 = x1 + card_w            # 990
+    x2 = x1 + card_w  # 990
 
     for i in range(5):
         step_num = i + 1
@@ -401,11 +448,7 @@ def render_played_with_frame(
 
         # Draw rounded card
         draw_ol.rounded_rectangle(
-            (x1, y1, x2, y2),
-            radius=22,
-            fill=pill_fill,
-            outline=pill_outline,
-            width=border_w
+            (x1, y1, x2, y2), radius=22, fill=pill_fill, outline=pill_outline, width=border_w
         )
 
         # Left difficulty-coded accent bar
@@ -413,11 +456,7 @@ def render_played_with_frame(
         bar_x2 = x1 + 20
         bar_y1 = y1 + 14
         bar_y2 = y2 - 14
-        draw_ol.rounded_rectangle(
-            (bar_x1, bar_y1, bar_x2, bar_y2),
-            radius=4,
-            fill=accent_fill
-        )
+        draw_ol.rounded_rectangle((bar_x1, bar_y1, bar_x2, bar_y2), radius=4, fill=accent_fill)
 
     # Terminal Hook Card at Y=1460
     hook_cx = WIDTH // 2
@@ -441,11 +480,7 @@ def render_played_with_frame(
         hook_border_w = 2
 
     draw_ol.rounded_rectangle(
-        (hx1, hy1, hx2, hy2),
-        radius=26,
-        fill=hook_fill,
-        outline=hook_outline,
-        width=hook_border_w
+        (hx1, hy1, hx2, hy2), radius=26, fill=hook_fill, outline=hook_outline, width=hook_border_w
     )
 
     # Composite translucent overlay onto base image
@@ -461,22 +496,24 @@ def render_played_with_frame(
 
     # Top Header
     draw_text_with_outline_and_shadow(
-        draw, (WIDTH // 2, 350),
+        draw,
+        (WIDTH // 2, 350),
         "BALL KNOWLEDGE TEST",
         font=font_header,
         fill_color=(255, 255, 255),
         stroke_color=(0, 0, 0, 240),
         stroke_width=6,
-        anchor="mm"
+        anchor="mm",
     )
     draw_text_with_outline_and_shadow(
-        draw, (WIDTH // 2, 420),
+        draw,
+        (WIDTH // 2, 420),
         "Can you name this mystery footballer?",
         font=font_sub,
         fill_color=(255, 213, 79),
         stroke_color=(0, 0, 0, 240),
         stroke_width=4,
-        anchor="mm"
+        anchor="mm",
     )
 
     # 5 Clue texts
@@ -498,14 +535,15 @@ def render_played_with_frame(
                 stroke_w = 4
 
             draw_text_with_outline_and_shadow(
-                draw, (WIDTH // 2, cy),
+                draw,
+                (WIDTH // 2, cy),
                 clue_text,
                 font=font_clue,
                 fill_color=text_col,
                 stroke_color=(0, 0, 0, 240),
                 stroke_width=stroke_w,
                 anchor="mm",
-                shadow_offset=6
+                shadow_offset=6,
             )
 
     # Hook Card Text ("WHO AM I?")
@@ -521,34 +559,37 @@ def render_played_with_frame(
         hook_shadow = 8
 
     draw_text_with_outline_and_shadow(
-        draw, (hook_cx, hook_cy),
+        draw,
+        (hook_cx, hook_cy),
         "WHO AM I?",
         font=hook_font,
         fill_color=hook_col,
         stroke_color=(0, 0, 0, 255),
         stroke_width=hook_stroke_w,
         anchor="mm",
-        shadow_offset=hook_shadow
+        shadow_offset=hook_shadow,
     )
 
     # Secondary Call To Action
     draw_text_with_outline_and_shadow(
-        draw, (WIDTH // 2, 1655),
+        draw,
+        (WIDTH // 2, 1655),
         "Drop your guess in the comments",
         font=font_cta1,
         fill_color=(255, 255, 255),
         stroke_color=(0, 0, 0, 240),
         stroke_width=4,
-        anchor="mm"
+        anchor="mm",
     )
     draw_text_with_outline_and_shadow(
-        draw, (WIDTH // 2, 1720),
+        draw,
+        (WIDTH // 2, 1720),
         "PLAYMAKER.BEST • DAILY FOOTBALL PUZZLES",
         font=font_cta2,
         fill_color=(64, 196, 255),
         stroke_color=(0, 0, 0, 240),
         stroke_width=4,
-        anchor="mm"
+        anchor="mm",
     )
 
     return base
@@ -560,7 +601,7 @@ def render_played_with_video(
     bg_clip: Optional[str] = None,
     audio_track: Optional[str] = None,
     duration: float = DURATION_SEC,
-    fps: int = FPS
+    fps: int = FPS,
 ) -> str:
     """
     Renders 1080x1920 30fps vertical MP4 video with looped audio:
@@ -570,7 +611,9 @@ def render_played_with_video(
     - Returns output_path string
     """
     if duration < 7.0 or duration > 9.0:
-        raise ValueError(f"Target duration must be strictly between 7.0 and 9.0 seconds, got {duration}")
+        raise ValueError(
+            f"Target duration must be strictly between 7.0 and 9.0 seconds, got {duration}"
+        )
 
     total_frames = int(round(duration * fps))
 
@@ -597,8 +640,12 @@ def render_played_with_video(
         fourcc = cv2.VideoWriter_fourcc(*"mp4v")
         video_writer = cv2.VideoWriter(temp_raw, fourcc, fps, (WIDTH, HEIGHT))
 
-        adaptive_size = calculate_adaptive_font_size(puzzle_data.get("steps", []), max_width=MAX_SAFE_WIDTH)
-        print(f"🎬 Rendering Played With Short ({total_frames} frames @ {fps}fps, font {adaptive_size}px) -> {output_path}")
+        adaptive_size = calculate_adaptive_font_size(
+            puzzle_data.get("steps", []), max_width=MAX_SAFE_WIDTH
+        )
+        print(
+            f"🎬 Rendering Played With Short ({total_frames} frames @ {fps}fps, font {adaptive_size}px) -> {output_path}"
+        )
 
         try:
             for f_idx in range(total_frames):
@@ -614,7 +661,7 @@ def render_played_with_video(
                     puzzle_data,
                     frame_idx=f_idx,
                     total_frames=total_frames,
-                    font_size=adaptive_size
+                    font_size=adaptive_size,
                 )
 
                 rgb_frame = pil_frame.convert("RGB")
@@ -631,30 +678,48 @@ def render_played_with_video(
         # Mux audio with looped audio and clean truncation
         if audio_track and os.path.exists(audio_track):
             cmd = [
-                FFMPEG_EXE, "-y",
-                "-i", temp_raw,
-                "-stream_loop", "-1",
-                "-i", audio_track,
-                "-c:v", "libx264",
-                "-preset", "fast",
-                "-crf", "18",
-                "-pix_fmt", "yuv420p",
-                "-c:a", "aac",
-                "-b:a", "192k",
-                "-movflags", "+faststart",
+                FFMPEG_EXE,
+                "-y",
+                "-i",
+                temp_raw,
+                "-stream_loop",
+                "-1",
+                "-i",
+                audio_track,
+                "-c:v",
+                "libx264",
+                "-preset",
+                "fast",
+                "-crf",
+                "18",
+                "-pix_fmt",
+                "yuv420p",
+                "-c:a",
+                "aac",
+                "-b:a",
+                "192k",
+                "-movflags",
+                "+faststart",
                 "-shortest",
-                output_path
+                output_path,
             ]
         else:
             cmd = [
-                FFMPEG_EXE, "-y",
-                "-i", temp_raw,
-                "-c:v", "libx264",
-                "-preset", "fast",
-                "-crf", "18",
-                "-pix_fmt", "yuv420p",
-                "-movflags", "+faststart",
-                output_path
+                FFMPEG_EXE,
+                "-y",
+                "-i",
+                temp_raw,
+                "-c:v",
+                "libx264",
+                "-preset",
+                "fast",
+                "-crf",
+                "18",
+                "-pix_fmt",
+                "yuv420p",
+                "-movflags",
+                "+faststart",
+                output_path,
             ]
 
         proc = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -668,7 +733,9 @@ def render_played_with_video(
             except Exception:
                 pass
 
-    print(f"✅ Successfully rendered Played With short: {output_path} ({os.path.getsize(output_path):,} bytes)")
+    print(
+        f"✅ Successfully rendered Played With short: {output_path} ({os.path.getsize(output_path):,} bytes)"
+    )
     return output_path
 
 
@@ -680,23 +747,41 @@ def main():
     parser.add_argument("--exclude-bg", nargs="*", default=None, help="B-roll paths to exclude")
     parser.add_argument("--audio", type=str, default=None, help="Path to custom audio track")
     parser.add_argument("--output", type=str, default=None, help="Output MP4 or image file path")
-    parser.add_argument("--duration", type=float, default=DURATION_SEC, help="Video duration in seconds (7.0-9.0)")
+    parser.add_argument(
+        "--duration", type=float, default=DURATION_SEC, help="Video duration in seconds (7.0-9.0)"
+    )
     parser.add_argument("--fps", type=int, default=FPS, help="Frames per second (default 30)")
-    parser.add_argument("--preview", action="store_true", help="Generate single preview JPEG frame instead of full video")
-    parser.add_argument("--upload", action="store_true", help="Auto-upload to YouTube Shorts and Instagram Reels")
+    parser.add_argument(
+        "--preview",
+        action="store_true",
+        help="Generate single preview JPEG frame instead of full video",
+    )
+    parser.add_argument(
+        "--upload", action="store_true", help="Auto-upload to YouTube Shorts and Instagram Reels"
+    )
 
     args = parser.parse_args()
 
     puzzle = load_played_with_puzzle(day=args.day, date_str=args.date)
-    print(f"🎯 Loaded Played With Puzzle #{puzzle['game_day']}: {puzzle['mystery_player']} ({puzzle['mystery_nationality']}, {puzzle['mystery_position']})")
+    print(
+        f"🎯 Loaded Played With Puzzle #{puzzle['game_day']}: {puzzle['mystery_player']} ({puzzle['mystery_nationality']}, {puzzle['mystery_position']})"
+    )
 
     social_copy = generate_social_copy(puzzle)
     print(f"\n📺 YouTube Shorts Title: {social_copy['youtube_title']}")
     print(f"\n📝 Caption:\n{social_copy['caption']}\n")
 
     if args.preview:
-        out_img = args.output if (args.output and (args.output.endswith(".jpg") or args.output.endswith(".png"))) else "preview_played_with.jpg"
-        bg_clip = args.bg if (args.bg and os.path.exists(args.bg)) else select_broll_clip(game_id="played_with")
+        out_img = (
+            args.output
+            if (args.output and (args.output.endswith(".jpg") or args.output.endswith(".png")))
+            else "preview_played_with.jpg"
+        )
+        bg_clip = (
+            args.bg
+            if (args.bg and os.path.exists(args.bg))
+            else select_broll_clip(game_id="played_with")
+        )
         cap = cv2.VideoCapture(bg_clip)
         frame = None
         if cap.isOpened():
@@ -723,16 +808,20 @@ def main():
         bg_clip=args.bg,
         audio_track=args.audio,
         duration=args.duration,
-        fps=args.fps
+        fps=args.fps,
     )
 
     if args.upload:
         print("🚀 Auto-upload enabled: Publishing to YouTube Shorts & Instagram Reels...")
         cmd_yt = [
-            sys.executable, os.path.join(BASE_DIR, "scripts", "youtube_uploader.py"),
-            "--file", output_path,
-            "--title", social_copy["youtube_title"],
-            "--privacy", "public"
+            sys.executable,
+            os.path.join(BASE_DIR, "scripts", "youtube_uploader.py"),
+            "--file",
+            output_path,
+            "--title",
+            social_copy["youtube_title"],
+            "--privacy",
+            "public",
         ]
         try:
             subprocess.run(cmd_yt, check=True)
@@ -740,9 +829,12 @@ def main():
             print(f"⚠️ YouTube upload error: {e}")
 
         cmd_ig = [
-            sys.executable, os.path.join(BASE_DIR, "scripts", "instagram_uploader.py"),
-            "--file", output_path,
-            "--caption", social_copy["caption"]
+            sys.executable,
+            os.path.join(BASE_DIR, "scripts", "instagram_uploader.py"),
+            "--file",
+            output_path,
+            "--caption",
+            social_copy["caption"],
         ]
         try:
             subprocess.run(cmd_ig, check=True)

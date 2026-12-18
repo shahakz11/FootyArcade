@@ -29,18 +29,19 @@ YT_SCOPES = [
     "https://www.googleapis.com/auth/youtube.upload",
     "https://www.googleapis.com/auth/youtube.force-ssl",
     "https://www.googleapis.com/auth/yt-analytics.readonly",
-    "https://www.googleapis.com/auth/youtube.readonly"
+    "https://www.googleapis.com/auth/youtube.readonly",
 ]
+
 
 def find_client_secrets():
     env_secret = os.getenv("YOUTUBE_CLIENT_SECRETS")
     if env_secret and os.path.exists(env_secret):
         return env_secret
-    candidates = (
-        glob.glob(os.path.join(PRIVATE_DIR, "client_secret*.json")) +
-        glob.glob(os.path.join(BASE_DIR, "client_secret*.json"))
+    candidates = glob.glob(os.path.join(PRIVATE_DIR, "client_secret*.json")) + glob.glob(
+        os.path.join(BASE_DIR, "client_secret*.json")
     )
     return candidates[0] if candidates else None
+
 
 def get_youtube_credentials(force_reauth=False):
     import google_auth_oauthlib.flow
@@ -87,17 +88,19 @@ def get_youtube_credentials(force_reauth=False):
 
     return credentials
 
+
 def analyze_youtube(force_reauth=False):
     import googleapiclient.discovery
+
     creds = get_youtube_credentials(force_reauth)
     if not creds:
         return
 
     youtube = googleapiclient.discovery.build("youtube", "v3", credentials=creds)
 
-    print("\n" + "="*70)
+    print("\n" + "=" * 70)
     print("📺 YOUTUBE CHANNEL & CONTENT PERFORMANCE")
-    print("="*70)
+    print("=" * 70)
 
     # 1. Channel Info
     ch_res = youtube.channels().list(mine=True, part="snippet,statistics,contentDetails").execute()
@@ -120,27 +123,34 @@ def analyze_youtube(force_reauth=False):
     videos = []
     page_token = None
     while True:
-        pl_res = youtube.playlistItems().list(
-            playlistId=uploads_playlist,
-            part="snippet,contentDetails",
-            maxResults=50,
-            pageToken=page_token
-        ).execute()
+        pl_res = (
+            youtube.playlistItems()
+            .list(
+                playlistId=uploads_playlist,
+                part="snippet,contentDetails",
+                maxResults=50,
+                pageToken=page_token,
+            )
+            .execute()
+        )
         v_ids = [it["contentDetails"]["videoId"] for it in pl_res.get("items", [])]
         if v_ids:
-            v_res = youtube.videos().list(
-                id=",".join(v_ids),
-                part="snippet,statistics,contentDetails,status"
-            ).execute()
+            v_res = (
+                youtube.videos()
+                .list(id=",".join(v_ids), part="snippet,statistics,contentDetails,status")
+                .execute()
+            )
             for item in v_res.get("items", []):
-                videos.append({
-                    "id": item["id"],
-                    "title": item["snippet"]["title"],
-                    "publishedAt": item["snippet"]["publishedAt"],
-                    "views": int(item["statistics"].get("viewCount", 0)),
-                    "likes": int(item["statistics"].get("likeCount", 0)),
-                    "comments": int(item["statistics"].get("commentCount", 0)),
-                })
+                videos.append(
+                    {
+                        "id": item["id"],
+                        "title": item["snippet"]["title"],
+                        "publishedAt": item["snippet"]["publishedAt"],
+                        "views": int(item["statistics"].get("viewCount", 0)),
+                        "likes": int(item["statistics"].get("likeCount", 0)),
+                        "comments": int(item["statistics"].get("commentCount", 0)),
+                    }
+                )
         page_token = pl_res.get("nextPageToken")
         if not page_token:
             break
@@ -148,13 +158,20 @@ def analyze_youtube(force_reauth=False):
     # 3. Categorize & summarize
     def classify(title):
         t = title.lower()
-        if "passport" in t: return "Club Passport"
-        if "teammate chain" in t or "chain" in t: return "Teammate Chain"
-        if "career path backwards" in t or "career" in t or "mystery player" in t: return "Career Path / Mystery Player"
-        if "record transfers" in t or "transfer" in t: return "Record Transfers"
-        if "scored the most goals" in t or "top scorers" in t or "scorers" in t: return "Top Scorers"
-        if "transferred to" in t or "destination" in t: return "Transfer Destination"
-        if "manchester city" in t or "bayern" in t or "super-sub" in t or "barella" in t: return "Star Player / Big Club Hook"
+        if "passport" in t:
+            return "Club Passport"
+        if "teammate chain" in t or "chain" in t:
+            return "Teammate Chain"
+        if "career path backwards" in t or "career" in t or "mystery player" in t:
+            return "Career Path / Mystery Player"
+        if "record transfers" in t or "transfer" in t:
+            return "Record Transfers"
+        if "scored the most goals" in t or "top scorers" in t or "scorers" in t:
+            return "Top Scorers"
+        if "transferred to" in t or "destination" in t:
+            return "Transfer Destination"
+        if "manchester city" in t or "bayern" in t or "super-sub" in t or "barella" in t:
+            return "Star Player / Big Club Hook"
         return "Other / Trivia"
 
     cats = defaultdict(lambda: {"count": 0, "views": 0, "likes": 0})
@@ -169,12 +186,16 @@ def analyze_youtube(force_reauth=False):
     print("-" * 70)
     for c, data in sorted(cats.items(), key=lambda x: x[1]["views"], reverse=True):
         avg_v = data["views"] / data["count"] if data["count"] else 0
-        print(f"{c:32s} | {data['count']:5d} | {data['views']:11,d} | {avg_v:9.1f} | {data['likes']:5d}")
+        print(
+            f"{c:32s} | {data['count']:5d} | {data['views']:11,d} | {avg_v:9.1f} | {data['likes']:5d}"
+        )
 
     # Top 5 videos
     print("\n--- Top 5 Videos ---")
     for v in sorted(videos, key=lambda x: x["views"], reverse=True)[:5]:
-        print(f"🔥 {v['views']:5,d} views | {v['likes']:2d} likes | {v['publishedAt'][:10]} | {v['title']}")
+        print(
+            f"🔥 {v['views']:5,d} views | {v['likes']:2d} likes | {v['publishedAt'][:10]} | {v['title']}"
+        )
 
     # 4. Try YouTube Analytics API v2
     print("\n--- YouTube Analytics API (v2) Reports ---")
@@ -182,31 +203,39 @@ def analyze_youtube(force_reauth=False):
         yt_analytics = googleapiclient.discovery.build("youtubeAnalytics", "v2", credentials=creds)
         start_date = (datetime.now() - timedelta(days=60)).strftime("%Y-%m-%d")
         end_date = datetime.now().strftime("%Y-%m-%d")
-        report = yt_analytics.reports().query(
-            ids="channel==MINE",
-            startDate=start_date,
-            endDate=end_date,
-            metrics="views,estimatedMinutesWatched,averageViewDuration,subscribersGained,subscribersLost",
-            dimensions="day",
-            sort="day"
-        ).execute()
+        report = (
+            yt_analytics.reports()
+            .query(
+                ids="channel==MINE",
+                startDate=start_date,
+                endDate=end_date,
+                metrics="views,estimatedMinutesWatched,averageViewDuration,subscribersGained,subscribersLost",
+                dimensions="day",
+                sort="day",
+            )
+            .execute()
+        )
         rows = report.get("rows", [])
         total_mins = sum(r[2] for r in rows) if rows else 0
-        print(f"✅ YouTube Analytics API connected successfully!")
+        print("✅ YouTube Analytics API connected successfully!")
         print(f"Report period: {start_date} to {end_date}")
         print(f"Total Watch Time: {total_mins:.1f} minutes")
     except Exception as e:
         print(f"ℹ️ YouTube Analytics API v2 requires scope approval: {e}")
-        print("💡 Run with `--reauth-youtube` to grant YouTube Analytics permissions in your browser.")
+        print(
+            "💡 Run with `--reauth-youtube` to grant YouTube Analytics permissions in your browser."
+        )
 
 
 def fetch_media_insights(media_id, media_product_type, access_token):
     """Fetches insights for an individual IG Reel or Post."""
     if media_product_type == "REELS":
-        metrics = "views,reach,saved,shares,total_interactions,ig_reels_avg_watch_time,reels_skip_rate"
+        metrics = (
+            "views,reach,saved,shares,total_interactions,ig_reels_avg_watch_time,reels_skip_rate"
+        )
     else:
         metrics = "reach,saved,shares,total_interactions"
-    
+
     query = urllib.parse.urlencode({"metric": metrics})
     url = f"https://graph.facebook.com/v21.0/{urllib.parse.quote(str(media_id), safe='')}/insights?{query}"
     try:
@@ -237,14 +266,16 @@ def analyze_instagram():
     access_token = ig_cfg.get("access_token")
     ig_user_id = ig_cfg.get("ig_user_id")
 
-    print("\n" + "="*70)
+    print("\n" + "=" * 70)
     print("📸 INSTAGRAM ACCOUNT & CONTENT PERFORMANCE")
-    print("="*70)
+    print("=" * 70)
 
     # 1. Profile Info
-    profile_query = urllib.parse.urlencode({
-        "fields": "username,name,biography,followers_count,follows_count,media_count",
-    })
+    profile_query = urllib.parse.urlencode(
+        {
+            "fields": "username,name,biography,followers_count,follows_count,media_count",
+        }
+    )
     url = f"https://graph.facebook.com/v21.0/{urllib.parse.quote(str(ig_user_id), safe='')}?{profile_query}"
     try:
         req = urllib.request.Request(url, headers={"Authorization": f"Bearer {access_token}"})
@@ -260,10 +291,12 @@ def analyze_instagram():
         return
 
     # 2. Fetch Media List
-    media_query = urllib.parse.urlencode({
-        "fields": "id,caption,media_type,media_product_type,like_count,comments_count,timestamp,permalink",
-        "limit": 60,
-    })
+    media_query = urllib.parse.urlencode(
+        {
+            "fields": "id,caption,media_type,media_product_type,like_count,comments_count,timestamp,permalink",
+            "limit": 60,
+        }
+    )
     media_url = f"https://graph.facebook.com/v21.0/{urllib.parse.quote(str(ig_user_id), safe='')}/media?{media_query}"
     try:
         req = urllib.request.Request(media_url, headers={"Authorization": f"Bearer {access_token}"})
@@ -286,10 +319,14 @@ def analyze_instagram():
     has_insights = False
     enriched_items = []
     if media_items:
-        first_insights = fetch_media_insights(media_items[0]["id"], media_items[0].get("media_product_type"), access_token)
+        first_insights = fetch_media_insights(
+            media_items[0]["id"], media_items[0].get("media_product_type"), access_token
+        )
         if first_insights is not None:
             has_insights = True
-            print("✅ Instagram Insights API connected successfully (`instagram_manage_insights` active)!")
+            print(
+                "✅ Instagram Insights API connected successfully (`instagram_manage_insights` active)!"
+            )
             print("Fetching metrics (reach, views, saves, shares, retention) concurrently...")
             import concurrent.futures
 
@@ -308,7 +345,7 @@ def analyze_instagram():
         total_saves = sum(m.get("saved", 0) for m in enriched_items)
         total_shares = sum(m.get("shares", 0) for m in enriched_items)
 
-        print(f"\n--- Aggregated Video Reach & Engagement ---")
+        print("\n--- Aggregated Video Reach & Engagement ---")
         print(f"Total Views:             {total_views:,}")
         print(f"Total Accounts Reached:  {total_reach:,}")
         print(f"Total Saves:             {total_saves:,}")
@@ -326,11 +363,15 @@ def analyze_instagram():
             likes = m.get("like_count", 0)
             avg_wt = m.get("ig_reels_avg_watch_time", 0)
             wt_str = f"avg {avg_wt:.1f}s" if avg_wt else ""
-            print(f"🔥 {reach:4d} reach | {views:4d} views | {likes:2d} likes | {saves:2d} saves | {shares:2d} shares | {wt_str:9s} | {cap}")
+            print(
+                f"🔥 {reach:4d} reach | {views:4d} views | {likes:2d} likes | {saves:2d} saves | {shares:2d} shares | {wt_str:9s} | {cap}"
+            )
 
         # Top Reels by Saves & Shares (Algorithmic Super-Signals)
         print("\n--- Top Reels by Retention & Saves ---")
-        top_by_shares = sorted(enriched_items, key=lambda x: x.get("ig_reels_avg_watch_time", 0), reverse=True)[:7]
+        top_by_shares = sorted(
+            enriched_items, key=lambda x: x.get("ig_reels_avg_watch_time", 0), reverse=True
+        )[:7]
         for m in top_by_shares:
             cap = (m.get("caption") or "").split("\n")[0][:38]
             saves = m.get("saved", 0)
@@ -339,21 +380,27 @@ def analyze_instagram():
             skip = m.get("reels_skip_rate")
             skip_str = f"skip {skip}%" if skip is not None else ""
             wt_str = f"avg {avg_wt:.1f}s" if avg_wt else ""
-            print(f"💎 {wt_str:9s} | {skip_str:10s} | {saves:2d} saves | {shares:2d} shares | {m.get('timestamp')[:10]} | {cap}")
+            print(
+                f"💎 {wt_str:9s} | {skip_str:10s} | {saves:2d} saves | {shares:2d} shares | {m.get('timestamp')[:10]} | {cap}"
+            )
 
     else:
         # Fallback to standard post engagement
         print("\n--- Top Engaged Posts ---")
         for m in sorted(media_items, key=lambda x: x.get("like_count", 0), reverse=True)[:5]:
             cap = (m.get("caption") or "").split("\n")[0][:45]
-            print(f"❤️ {m.get('like_count', 0):2d} likes | {m.get('comments_count', 0):2d} comments | {m.get('timestamp')[:10]} | {cap}")
+            print(
+                f"❤️ {m.get('like_count', 0):2d} likes | {m.get('comments_count', 0):2d} comments | {m.get('timestamp')[:10]} | {cap}"
+            )
 
 
 def main():
     parser = argparse.ArgumentParser(description="FootyArcade Social Media Analytics Tool")
     parser.add_argument("--youtube", action="store_true", help="Analyze YouTube performance")
     parser.add_argument("--instagram", action="store_true", help="Analyze Instagram performance")
-    parser.add_argument("--reauth-youtube", action="store_true", help="Re-authenticate YouTube with upgraded scopes")
+    parser.add_argument(
+        "--reauth-youtube", action="store_true", help="Re-authenticate YouTube with upgraded scopes"
+    )
     args = parser.parse_args()
 
     run_all = not args.youtube and not args.instagram and not args.reauth_youtube
@@ -363,6 +410,7 @@ def main():
 
     if args.instagram or run_all:
         analyze_instagram()
+
 
 if __name__ == "__main__":
     main()

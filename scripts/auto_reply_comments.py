@@ -22,7 +22,6 @@ import re
 import time
 import json
 import random
-import unicodedata
 import argparse
 import urllib.request
 import urllib.parse
@@ -33,6 +32,11 @@ import threading
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, BASE_DIR)
+
+try:
+    from scripts.alias_utils import normalize_text as _shared_normalize_text
+except ImportError:
+    from alias_utils import normalize_text as _shared_normalize_text
 
 PRIVATE_DIR = os.path.join(BASE_DIR, "private")
 IG_CONFIG_FILE = os.path.join(PRIVATE_DIR, "instagram_config.json")
@@ -76,7 +80,6 @@ NICKNAMES = {
     "kb9": "Karim Benzema",
     "zidane": "Zinedine Zidane",
     "zizou": "Zinedine Zidane",
-
     # Superstars & Multi-Club Legends
     "cr7": "Cristiano Ronaldo",
     "cristiano": "Cristiano Ronaldo",
@@ -107,7 +110,6 @@ NICKNAMES = {
     "cristanval": "Philippe Christanval",
     "philipe cristanval": "Philippe Christanval",
     "philippe cristanval": "Philippe Christanval",
-
     # Portugal / Benfica / Croatia / Other
     "felix": "João Félix",
     "joao felix": "João Félix",
@@ -123,7 +125,6 @@ NICKNAMES = {
     "pasalic": "Mario Pašalić",
     "bellingham": "Jude Bellingham",
     "haaland": "Erling Haaland",
-
     # Modern Stars, Nicknames & Common Aliases
     "vini": "Vinicius Junior",
     "vini jr": "Vinicius Junior",
@@ -169,7 +170,7 @@ NICKNAMES = {
     "auba": "Pierre-Emerick Aubameyang",
     "aubameyang": "Pierre-Emerick Aubameyang",
     "choupo": "Eric Maxim Choupo-Moting",
-    "choupo moting": "Eric Maxim Choupo-Moting"
+    "choupo moting": "Eric Maxim Choupo-Moting",
 }
 
 # ── Dynamic Rotating Reply Templates ──────────────────────────────────────────
@@ -178,7 +179,7 @@ REPLY_TEMPLATES = [
     "🔥 {player}! That's 100% verified! 🧠 Can you beat today's full challenge on playmaker.best? (link in bio) 🏆",
     "🧠 Big brain ball knowledge! {player} is correct ⚽ Play today's daily football arcade at playmaker.best (link in bio)!",
     "👏 Quality shout with {player}! Spot on. Test your knowledge with 6 free daily games on playmaker.best 🎮",
-    "🎯 Verified! {player} is in the official answer pool ⚽ Beat today's puzzle at playmaker.best (link in bio)!"
+    "🎯 Verified! {player} is in the official answer pool ⚽ Beat today's puzzle at playmaker.best (link in bio)!",
 ]
 
 PLAYED_WITH_REPLY_TEMPLATES = [
@@ -186,32 +187,23 @@ PLAYED_WITH_REPLY_TEMPLATES = [
     "🔥 Boom! {player} is 100% correct! 🧠 Can you beat today's full challenge on playmaker.best? (link in bio) 🏆",
     "🧠 Big brain shout! It is indeed {player} ⚽ Test your ball knowledge across 6 daily games at playmaker.best (link in bio)!",
     "👏 Quality guess with {player}! Nailed it. Play today's full daily arcade at playmaker.best (link in bio) 🎮",
-    "🎯 Verified! {player} is the mystery footballer! ⚽ Can you solve today's live puzzle at playmaker.best (link in bio)!"
+    "🎯 Verified! {player} is the mystery footballer! ⚽ Can you solve today's live puzzle at playmaker.best (link in bio)!",
 ]
 
-LATIN_TRANSLITERATION = {
-    "Ø": "O",
-    "ø": "o",
-    "ß": "ss",
-    "Æ": "AE",
-    "æ": "ae",
-    "Ł": "L",
-    "ł": "l",
-    "Đ": "D",
-    "đ": "d",
-}
 
 def normalize_text(text):
     """Strips diacritics, lowercases, and removes punctuation."""
-    if not text:
-        return ""
-    text = str(text)
-    for k, v in LATIN_TRANSLITERATION.items():
-        text = text.replace(k, v)
-    text = unicodedata.normalize("NFKD", text).encode("ASCII", "ignore").decode("utf-8")
-    text = text.lower()
-    text = re.sub(r"[^\w\s]", " ", text)
-    return " ".join(text.split())
+    return _shared_normalize_text(
+        text,
+        strip_invisible=False,
+        latin_map="auto_reply",
+        unicode_form="NFKD",
+        ascii_only=True,
+        lowercase=True,
+        punctuation_mode="non_word",
+        collapse_whitespace=True,
+    )
+
 
 def load_ledger(ledger_path):
     if os.path.exists(ledger_path):
@@ -222,7 +214,9 @@ def load_ledger(ledger_path):
             return {}
     return {}
 
+
 _LEDGER_LOCK = threading.Lock()
+
 
 def save_ledger(ledger_path, ledger):
     """Atomically saves the reply ledger using a unique temp file and thread lock."""
@@ -247,7 +241,9 @@ def save_ledger(ledger_path, ledger):
                     pass
             raise
 
+
 # ── Answer Pool Resolvers ─────────────────────────────────────────────────────
+
 
 def load_played_with_pools(csv_path=None):
     """
@@ -284,45 +280,48 @@ def load_played_with_pools(csv_path=None):
                 mystery = row.get("mystery_player", "").strip()
                 teammate = row.get("teammate_name", "").strip()
                 if day not in puzzles:
-                    puzzles[day] = {
-                        "mystery": mystery,
-                        "teammates": []
-                    }
+                    puzzles[day] = {"mystery": mystery, "teammates": []}
                 if teammate and teammate not in puzzles[day]["teammates"]:
                     puzzles[day]["teammates"].append(teammate)
 
         pools = []
         for day, data in puzzles.items():
-            pools.append({
-                "type": "played_with",
-                "game_day": day,
-                "mystery_player": data["mystery"],
-                "players": [data["mystery"]],
-                "teammates": data["teammates"]
-            })
+            pools.append(
+                {
+                    "type": "played_with",
+                    "game_day": day,
+                    "mystery_player": data["mystery"],
+                    "players": [data["mystery"]],
+                    "teammates": data["teammates"],
+                }
+            )
         return pools
     except Exception as e:
         print(f"⚠️ Error loading played_with games from {csv_path}: {e}")
         return []
 
+
 def get_all_active_daily_answer_pools():
     """Extracts answer pools from all daily CSVs for broad matching."""
     pools = []
-    
+
     # 1. Passport FC
     p_csv = os.path.join(BASE_DIR, "daily_passport_fc_games.csv")
     if os.path.exists(p_csv):
         try:
             import pandas as pd
+
             df = pd.read_csv(p_csv)
             for _, row in df.iterrows():
                 valid = json.loads(row.get("valid_players", "[]"))
-                pools.append({
-                    "type": "passport_fc",
-                    "entity_1": row.get("club"),
-                    "entity_2": row.get("nationality"),
-                    "players": valid
-                })
+                pools.append(
+                    {
+                        "type": "passport_fc",
+                        "entity_1": row.get("club"),
+                        "entity_2": row.get("nationality"),
+                        "players": valid,
+                    }
+                )
         except Exception:
             pass
 
@@ -331,16 +330,19 @@ def get_all_active_daily_answer_pools():
     if os.path.exists(c_csv):
         try:
             import pandas as pd
+
             df = pd.read_csv(c_csv)
             for _, row in df.iterrows():
                 valid = json.loads(row.get("valid_players", "[]"))
                 clubs = json.loads(row.get("active_clubs", "[]"))
-                pools.append({
-                    "type": "player_chain",
-                    "entity_1": clubs[0] if len(clubs) > 0 else "",
-                    "entity_2": clubs[1] if len(clubs) > 1 else "",
-                    "players": valid
-                })
+                pools.append(
+                    {
+                        "type": "player_chain",
+                        "entity_1": clubs[0] if len(clubs) > 0 else "",
+                        "entity_2": clubs[1] if len(clubs) > 1 else "",
+                        "players": valid,
+                    }
+                )
         except Exception:
             pass
 
@@ -356,20 +358,24 @@ def get_all_active_daily_answer_pools():
     if os.path.exists(tt_csv):
         try:
             import pandas as pd
+
             df = pd.read_csv(tt_csv)
             for _, row in df.iterrows():
                 valid = json.loads(row.get("answer_names", "[]"))
-                pools.append({
-                    "type": "this_and_that",
-                    "game_day": int(row.get("game_day", 1)),
-                    "statement_a": row.get("statement_a", ""),
-                    "statement_b": row.get("statement_b", ""),
-                    "players": valid
-                })
+                pools.append(
+                    {
+                        "type": "this_and_that",
+                        "game_day": int(row.get("game_day", 1)),
+                        "statement_a": row.get("statement_a", ""),
+                        "statement_b": row.get("statement_b", ""),
+                        "players": valid,
+                    }
+                )
         except Exception as e:
             print(f"⚠️ Error loading this_and_that games: {e}")
 
     return pools
+
 
 def extract_pool_from_caption(caption_or_title, all_pools=None):
     """
@@ -410,8 +416,12 @@ def extract_pool_from_caption(caption_or_title, all_pools=None):
 
     # ── Pattern 1: Played With / Who Am I Day Number ──
     # Matches "Played With #19", "Played With Day 19", "Played With Puzzle #19", "Who Am I? #19", etc.
-    pattern_pw = r"\bplayed\s+with\b[^\w\d\n\r]*(?:(?:day|puzzle)\b[^\w\d\n\r]*#?\s*(\d+)|#\s*(\d+))"
-    pattern_wai = r"\bwho\s+am\s+i\b[^\w\d\n\r]*(?:(?:day|puzzle)\b[^\w\d\n\r]*#?\s*(\d+)|#\s*(\d+))"
+    pattern_pw = (
+        r"\bplayed\s+with\b[^\w\d\n\r]*(?:(?:day|puzzle)\b[^\w\d\n\r]*#?\s*(\d+)|#\s*(\d+))"
+    )
+    pattern_wai = (
+        r"\bwho\s+am\s+i\b[^\w\d\n\r]*(?:(?:day|puzzle)\b[^\w\d\n\r]*#?\s*(\d+)|#\s*(\d+))"
+    )
     pattern_tag = r"#playedwith_?(\d+)\b"
 
     m_pw = re.search(pattern_pw, caption_or_title, re.IGNORECASE)
@@ -434,7 +444,11 @@ def extract_pool_from_caption(caption_or_title, all_pools=None):
 
     # ── Pattern 2: Passport FC: Country + Club ──
     # ("Name ONE France player to play for Chelsea" / "France player for Chelsea")
-    m_country = re.search(r"name one (\w+(?:\s+\w+)?) player (?:to play for|for) (.+?)(?: that| \n|\.|\(|$)", caption_or_title, re.IGNORECASE)
+    m_country = re.search(
+        r"name one (\w+(?:\s+\w+)?) player (?:to play for|for) (.+?)(?: that| \n|\.|\(|$)",
+        caption_or_title,
+        re.IGNORECASE,
+    )
     if m_country:
         nat = m_country.group(1).strip()
         club = m_country.group(2).strip()
@@ -444,12 +458,18 @@ def extract_pool_from_caption(caption_or_title, all_pools=None):
             if pool.get("type") == "passport_fc":
                 p_club = normalize_text(pool.get("entity_1", ""))
                 p_nat = normalize_text(pool.get("entity_2", ""))
-                if (norm_nat in p_nat or p_nat in norm_nat) and (norm_club in p_club or p_club in norm_club):
+                if (norm_nat in p_nat or p_nat in norm_nat) and (
+                    norm_club in p_club or p_club in norm_club
+                ):
                     return pool["players"]
 
     # ── Pattern 3: Player Chain: Club A + Club B ──
     # ("played for BOTH Barcelona and Benfica" / "played for Real Madrid & Juventus")
-    m_clubs = re.search(r"(?:played for both|for|played for) (.+?) (?:and|&|\+) (.+?)(?: that| \n|\.|\(|$)", caption_or_title, re.IGNORECASE)
+    m_clubs = re.search(
+        r"(?:played for both|for|played for) (.+?) (?:and|&|\+) (.+?)(?: that| \n|\.|\(|$)",
+        caption_or_title,
+        re.IGNORECASE,
+    )
     if m_clubs:
         c1 = normalize_text(m_clubs.group(1).strip())
         c2 = normalize_text(m_clubs.group(2).strip())
@@ -480,7 +500,9 @@ def extract_pool_from_caption(caption_or_title, all_pools=None):
                 parts = norm_tm.split()
                 if len(parts) >= 2:
                     compound_last = " ".join(parts[-2:])
-                    if len(compound_last) >= 5 and re.search(r"\b" + re.escape(compound_last) + r"\b", norm_text):
+                    if len(compound_last) >= 5 and re.search(
+                        r"\b" + re.escape(compound_last) + r"\b", norm_text
+                    ):
                         hits += 1
                         continue
                     last = parts[-1]
@@ -499,89 +521,414 @@ def extract_pool_from_caption(caption_or_title, all_pools=None):
 
     return None
 
+
 CHATTER_WORDS = {
     # Pronouns & determiners
-    "i", "me", "my", "myself", "mine",
-    "you", "your", "yours", "yourself", "yourselves",
-    "he", "him", "his", "himself",
-    "she", "her", "hers", "herself",
-    "it", "its", "itself",
-    "we", "us", "our", "ours", "ourselves",
-    "they", "them", "their", "theirs", "themselves",
-    "this", "that", "these", "those", "there", "here",
-    "what", "which", "who", "whom", "whose", "where", "when", "why", "how",
-    "a", "an", "the",
-
+    "i",
+    "me",
+    "my",
+    "myself",
+    "mine",
+    "you",
+    "your",
+    "yours",
+    "yourself",
+    "yourselves",
+    "he",
+    "him",
+    "his",
+    "himself",
+    "she",
+    "her",
+    "hers",
+    "herself",
+    "it",
+    "its",
+    "itself",
+    "we",
+    "us",
+    "our",
+    "ours",
+    "ourselves",
+    "they",
+    "them",
+    "their",
+    "theirs",
+    "themselves",
+    "this",
+    "that",
+    "these",
+    "those",
+    "there",
+    "here",
+    "what",
+    "which",
+    "who",
+    "whom",
+    "whose",
+    "where",
+    "when",
+    "why",
+    "how",
+    "a",
+    "an",
+    "the",
     # Prepositions & conjunctions
-    "in", "on", "at", "to", "for", "of", "with", "by", "from", "about",
-    "into", "through", "during", "before", "after", "above", "below",
-    "up", "down", "out", "off", "over", "under", "again", "further",
-    "then", "once", "as", "until", "while", "against", "between",
-    "and", "but", "or", "nor", "so", "yet", "if", "because", "although",
-    "though", "since", "unless", "than", "whether", "either", "neither",
-    "without", "like",
-
+    "in",
+    "on",
+    "at",
+    "to",
+    "for",
+    "of",
+    "with",
+    "by",
+    "from",
+    "about",
+    "into",
+    "through",
+    "during",
+    "before",
+    "after",
+    "above",
+    "below",
+    "up",
+    "down",
+    "out",
+    "off",
+    "over",
+    "under",
+    "again",
+    "further",
+    "then",
+    "once",
+    "as",
+    "until",
+    "while",
+    "against",
+    "between",
+    "and",
+    "but",
+    "or",
+    "nor",
+    "so",
+    "yet",
+    "if",
+    "because",
+    "although",
+    "though",
+    "since",
+    "unless",
+    "than",
+    "whether",
+    "either",
+    "neither",
+    "without",
+    "like",
     # Verbs, auxiliaries & contractions
-    "is", "am", "are", "was", "were", "be", "been", "being",
-    "have", "has", "had", "having",
-    "do", "does", "did", "doing", "done",
-    "can", "could", "will", "would", "shall", "should", "may", "might", "must",
-    "s", "t", "re", "ve", "m", "d", "ll",
-    "dont", "doesnt", "didnt", "cant", "wont", "isnt", "arent", "wasnt", "werent",
-    "hasnt", "havent", "hadnt", "couldnt", "wouldnt", "shouldnt",
-
+    "is",
+    "am",
+    "are",
+    "was",
+    "were",
+    "be",
+    "been",
+    "being",
+    "have",
+    "has",
+    "had",
+    "having",
+    "do",
+    "does",
+    "did",
+    "doing",
+    "done",
+    "can",
+    "could",
+    "will",
+    "would",
+    "shall",
+    "should",
+    "may",
+    "might",
+    "must",
+    "s",
+    "t",
+    "re",
+    "ve",
+    "m",
+    "d",
+    "ll",
+    "dont",
+    "doesnt",
+    "didnt",
+    "cant",
+    "wont",
+    "isnt",
+    "arent",
+    "wasnt",
+    "werent",
+    "hasnt",
+    "havent",
+    "hadnt",
+    "couldnt",
+    "wouldnt",
+    "shouldnt",
     # Speech / thinking / guessing verbs
-    "think", "thinks", "thought", "thinking",
-    "guess", "guesses", "guessed", "guessing",
-    "know", "knows", "knew", "known", "knowing",
-    "say", "says", "said", "saying",
-    "mean", "means", "meant", "meaning",
-    "believe", "believes", "believed", "believing",
-    "bet", "bets", "betting",
-    "feel", "feels", "felt",
-    "reckon", "reckons", "reckoned",
-    "suppose", "supposes", "supposed",
-    "hope", "hopes", "hoped",
-    "swear", "swears", "swore",
-    "see", "sees", "saw", "seen", "seeing",
-    "look", "looks", "looked", "looking",
-    "sound", "sounds", "sounded", "sounding",
-    "tell", "tells", "told",
-    "remember", "remembers", "remembered",
-    "played", "plays", "play", "playing",
-    "got", "get", "gets", "getting",
-
+    "think",
+    "thinks",
+    "thought",
+    "thinking",
+    "guess",
+    "guesses",
+    "guessed",
+    "guessing",
+    "know",
+    "knows",
+    "knew",
+    "known",
+    "knowing",
+    "say",
+    "says",
+    "said",
+    "saying",
+    "mean",
+    "means",
+    "meant",
+    "meaning",
+    "believe",
+    "believes",
+    "believed",
+    "believing",
+    "bet",
+    "bets",
+    "betting",
+    "feel",
+    "feels",
+    "felt",
+    "reckon",
+    "reckons",
+    "reckoned",
+    "suppose",
+    "supposes",
+    "supposed",
+    "hope",
+    "hopes",
+    "hoped",
+    "swear",
+    "swears",
+    "swore",
+    "see",
+    "sees",
+    "saw",
+    "seen",
+    "seeing",
+    "look",
+    "looks",
+    "looked",
+    "looking",
+    "sound",
+    "sounds",
+    "sounded",
+    "sounding",
+    "tell",
+    "tells",
+    "told",
+    "remember",
+    "remembers",
+    "remembered",
+    "played",
+    "plays",
+    "play",
+    "playing",
+    "got",
+    "get",
+    "gets",
+    "getting",
     # Adverbs, certainty & reaction words
-    "yes", "no", "not", "yeah", "yep", "nope", "nah", "aye",
-    "sure", "surely", "definitely", "obviously", "clearly", "probably", "maybe",
-    "perhaps", "certainly", "actually", "honestly", "truly", "literally", "really",
-    "always", "never", "ever", "already", "still", "just", "only", "also", "too",
-    "even", "very", "quite", "well", "now", "easily", "simply", "totally",
-    "absolutely", "correctly", "pretty", "right", "wrong", "easy", "hard",
-
+    "yes",
+    "no",
+    "not",
+    "yeah",
+    "yep",
+    "nope",
+    "nah",
+    "aye",
+    "sure",
+    "surely",
+    "definitely",
+    "obviously",
+    "clearly",
+    "probably",
+    "maybe",
+    "perhaps",
+    "certainly",
+    "actually",
+    "honestly",
+    "truly",
+    "literally",
+    "really",
+    "always",
+    "never",
+    "ever",
+    "already",
+    "still",
+    "just",
+    "only",
+    "also",
+    "too",
+    "even",
+    "very",
+    "quite",
+    "well",
+    "now",
+    "easily",
+    "simply",
+    "totally",
+    "absolutely",
+    "correctly",
+    "pretty",
+    "right",
+    "wrong",
+    "easy",
+    "hard",
     # Community, slang & footy terms
-    "bro", "brother", "bruh", "brah", "mate", "man", "dude", "guy", "guys",
-    "lad", "lads", "boy", "boys", "blud", "fam", "boss", "chief", "king",
-    "goat", "legend", "baller", "beast", "wall", "monster", "machine", "star",
-    "great", "good", "best", "fav", "favorite", "favourite", "worst",
-    "underrated", "overrated", "elite", "class", "prime", "top",
-    "first", "second", "third", "one", "two", "three",
-    "shout", "pick", "answer", "choice", "name", "player", "players",
-    "footballer", "striker", "midfielder", "defender", "winger", "keeper",
-    "goalkeeper", "captain", "club", "team", "country", "league", "match",
-    "game", "video", "short", "shorts", "reel", "reels", "tiktok", "clip",
-    "love", "hate", "fire", "boom", "doubt", "chance", "way", "case", "point",
-    "fact", "facts", "lol", "lmao", "haha", "hahaha", "gg", "wow", "omg",
-    "pls", "please", "thanks", "thank", "thx", "ty", "cheers",
-    "drop", "comment", "comments", "bio", "link", "arcade", "puzzle", "puzzles",
-    "challenge", "today", "todays", "day", "daily",
-    "percent", "pct",
-
+    "bro",
+    "brother",
+    "bruh",
+    "brah",
+    "mate",
+    "man",
+    "dude",
+    "guy",
+    "guys",
+    "lad",
+    "lads",
+    "boy",
+    "boys",
+    "blud",
+    "fam",
+    "boss",
+    "chief",
+    "king",
+    "goat",
+    "legend",
+    "baller",
+    "beast",
+    "wall",
+    "monster",
+    "machine",
+    "star",
+    "great",
+    "good",
+    "best",
+    "fav",
+    "favorite",
+    "favourite",
+    "worst",
+    "underrated",
+    "overrated",
+    "elite",
+    "class",
+    "prime",
+    "top",
+    "first",
+    "second",
+    "third",
+    "one",
+    "two",
+    "three",
+    "shout",
+    "pick",
+    "answer",
+    "choice",
+    "name",
+    "player",
+    "players",
+    "footballer",
+    "striker",
+    "midfielder",
+    "defender",
+    "winger",
+    "keeper",
+    "goalkeeper",
+    "captain",
+    "club",
+    "team",
+    "country",
+    "league",
+    "match",
+    "game",
+    "video",
+    "short",
+    "shorts",
+    "reel",
+    "reels",
+    "tiktok",
+    "clip",
+    "love",
+    "hate",
+    "fire",
+    "boom",
+    "doubt",
+    "chance",
+    "way",
+    "case",
+    "point",
+    "fact",
+    "facts",
+    "lol",
+    "lmao",
+    "haha",
+    "hahaha",
+    "gg",
+    "wow",
+    "omg",
+    "pls",
+    "please",
+    "thanks",
+    "thank",
+    "thx",
+    "ty",
+    "cheers",
+    "drop",
+    "comment",
+    "comments",
+    "bio",
+    "link",
+    "arcade",
+    "puzzle",
+    "puzzles",
+    "challenge",
+    "today",
+    "todays",
+    "day",
+    "daily",
+    "percent",
+    "pct",
     # Common clubs & teams
-    "arsenal", "chelsea", "liverpool", "city", "united", "barca", "barcelona",
-    "madrid", "juve", "juventus", "milan", "inter", "bayern", "psg",
-    "benfica", "sporting", "porto", "dortmund", "atletico", "spurs", "tottenham"
+    "arsenal",
+    "chelsea",
+    "liverpool",
+    "city",
+    "united",
+    "barca",
+    "barcelona",
+    "madrid",
+    "juve",
+    "juventus",
+    "milan",
+    "inter",
+    "bayern",
+    "psg",
+    "benfica",
+    "sporting",
+    "porto",
+    "dortmund",
+    "atletico",
+    "spurs",
+    "tottenham",
 }
+
 
 def _is_valid_adjacent_word(word, player_words):
     if not word:
@@ -593,6 +940,7 @@ def _is_valid_adjacent_word(word, player_words):
     if word.isdigit():
         return True
     return False
+
 
 def _find_valid_match_span(comment_words, target_words, player_words):
     """
@@ -610,16 +958,21 @@ def _find_valid_match_span(comment_words, target_words, player_words):
             prev_w = comment_words[i - 1] if i > 0 else None
             next_w = comment_words[i + L] if (i + L) < len(comment_words) else None
 
-            if _is_valid_adjacent_word(prev_w, player_words) and _is_valid_adjacent_word(next_w, player_words):
+            if _is_valid_adjacent_word(prev_w, player_words) and _is_valid_adjacent_word(
+                next_w, player_words
+            ):
                 # Additional check: If comment has 2 words and neither is a chatter word,
                 # both words MUST belong to the player's name.
                 if len(comment_words) == 2:
                     w0, w1 = comment_words[0], comment_words[1]
-                    if (w0 not in CHATTER_WORDS and not w0.isdigit()) and (w1 not in CHATTER_WORDS and not w1.isdigit()):
+                    if (w0 not in CHATTER_WORDS and not w0.isdigit()) and (
+                        w1 not in CHATTER_WORDS and not w1.isdigit()
+                    ):
                         if w0 not in player_words or w1 not in player_words:
                             return False
                 return True
     return False
+
 
 def match_comment_to_pool(comment_text, valid_players):
     """
@@ -647,7 +1000,9 @@ def match_comment_to_pool(comment_text, valid_players):
             for p in valid_players:
                 norm_p = normalize_text(p)
                 p_words = set(norm_p.split()) | canonical_words
-                if norm_canonical == norm_p or re.search(r"\b" + re.escape(norm_canonical) + r"\b", norm_p):
+                if norm_canonical == norm_p or re.search(
+                    r"\b" + re.escape(norm_canonical) + r"\b", norm_p
+                ):
                     if _find_valid_match_span(comment_words, nick_words, p_words):
                         return p
 
@@ -686,7 +1041,9 @@ def match_comment_to_pool(comment_text, valid_players):
 
     return None
 
+
 # ── YouTube Engine ────────────────────────────────────────────────────────────
+
 
 def get_youtube_service():
     """Builds authenticated YouTube Data API client."""
@@ -704,6 +1061,7 @@ def get_youtube_service():
     if not creds and os.path.exists(YT_TOKEN_PICKLE_FILE):
         try:
             import pickle
+
             with open(YT_TOKEN_PICKLE_FILE, "rb") as f:
                 creds = pickle.load(f)
         except Exception:
@@ -713,6 +1071,7 @@ def get_youtube_service():
         return None
 
     return googleapiclient.discovery.build("youtube", "v3", credentials=creds)
+
 
 def run_youtube_auto_replies(dry_run=False, limit=20):
     """Scans recent YouTube video comment threads and posts auto-replies."""
@@ -735,19 +1094,25 @@ def run_youtube_auto_replies(dry_run=False, limit=20):
     print(f"\n📺 Scanning YouTube comments on channel '{channel_title}'...")
 
     try:
-        ct_resp = youtube.commentThreads().list(
-            allThreadsRelatedToChannelId=channel_id,
-            part="snippet,replies",
-            maxResults=min(limit * 3, 100),
-            order="time"
-        ).execute()
+        ct_resp = (
+            youtube.commentThreads()
+            .list(
+                allThreadsRelatedToChannelId=channel_id,
+                part="snippet,replies",
+                maxResults=min(limit * 3, 100),
+                order="time",
+            )
+            .execute()
+        )
         threads = ct_resp.get("items", [])
     except Exception as e:
         print(f"❌ Failed to fetch YouTube comment threads: {e}")
         return
 
     # Cache video titles
-    vid_ids = list(set(t["snippet"]["videoId"] for t in threads if "videoId" in t.get("snippet", {})))
+    vid_ids = list(
+        set(t["snippet"]["videoId"] for t in threads if "videoId" in t.get("snippet", {}))
+    )
     vid_titles = {}
     if vid_ids:
         try:
@@ -798,7 +1163,9 @@ def run_youtube_auto_replies(dry_run=False, limit=20):
         pool = extract_pool_from_caption(v_title, all_pools)
         if not pool:
             # Guard against fallback to merging all historical players, preventing false-positive replies
-            print(f"⚠️ [AUTO-REPLY] Could not resolve answer pool for '{v_title[:45]}'. Skipping reply matching.")
+            print(
+                f"⚠️ [AUTO-REPLY] Could not resolve answer pool for '{v_title[:45]}'. Skipping reply matching."
+            )
             continue
 
         # Check if matched pool is a played_with mystery player puzzle
@@ -815,23 +1182,18 @@ def run_youtube_auto_replies(dry_run=False, limit=20):
             template = random.choice(templates)
             reply_msg = template.format(player=matched_player)
 
-            print(f"\n✨ [YOUTUBE MATCH FOUND!]")
+            print("\n✨ [YOUTUBE MATCH FOUND!]")
             print(f"  • Video:    {v_title[:45]}...")
             print(f"  • User:     @{author}")
-            print(f"  • Comment:  \"{text}\"")
+            print(f'  • Comment:  "{text}"')
             print(f"  • Answer:   ✅ {matched_player}")
-            print(f"  • Reply:    \"{reply_msg}\"")
+            print(f'  • Reply:    "{reply_msg}"')
 
             if dry_run:
                 print("  [DRY-RUN] Reply skipped.")
             else:
                 try:
-                    body = {
-                        "snippet": {
-                            "parentId": c_id,
-                            "textOriginal": reply_msg
-                        }
-                    }
+                    body = {"snippet": {"parentId": c_id, "textOriginal": reply_msg}}
                     rep_res = youtube.comments().insert(part="snippet", body=body).execute()
                     reply_id = rep_res.get("id")
                     print(f"  🚀 YouTube reply posted! (ID: {reply_id})")
@@ -844,20 +1206,22 @@ def run_youtube_auto_replies(dry_run=False, limit=20):
                         "matched_player": matched_player,
                         "reply_text": reply_msg,
                         "reply_id": reply_id,
-                        "timestamp": datetime.datetime.now().isoformat()
+                        "timestamp": datetime.datetime.now().isoformat(),
                     }
                     save_ledger(YT_LEDGER_FILE, ledger)
                     total_replied += 1
                 except Exception as e:
                     print(f"  ❌ Failed to post YouTube reply: {e}")
 
-    print(f"\n📊 --- [YOUTUBE AUTO-REPLY SUMMARY] ---")
+    print("\n📊 --- [YOUTUBE AUTO-REPLY SUMMARY] ---")
     print(f"Comments Inspected: {total_checked}")
     print(f"Correct Answers:    {total_matched}")
     print(f"Replies Sent:       {total_replied} {'(Dry-run mode)' if dry_run else ''}")
-    print(f"---------------------------------------\n")
+    print("---------------------------------------\n")
+
 
 # ── Instagram Engine ──────────────────────────────────────────────────────────
+
 
 def run_instagram_auto_replies(dry_run=False, limit=15, my_username="playmaker.best1"):
     """Scans recent Instagram Reels and posts auto-replies."""
@@ -876,10 +1240,12 @@ def run_instagram_auto_replies(dry_run=False, limit=15, my_username="playmaker.b
 
     print(f"\n📸 Scanning recent {limit} Instagram Reels for comments...")
 
-    media_query = urllib.parse.urlencode({
-        "fields": "id,caption,media_product_type,comments_count,permalink,timestamp",
-        "limit": limit,
-    })
+    media_query = urllib.parse.urlencode(
+        {
+            "fields": "id,caption,media_product_type,comments_count,permalink,timestamp",
+            "limit": limit,
+        }
+    )
     media_url = f"https://graph.facebook.com/v21.0/{urllib.parse.quote(str(ig_user_id), safe='')}/media?{media_query}"
     try:
         req = urllib.request.Request(
@@ -902,10 +1268,12 @@ def run_instagram_auto_replies(dry_run=False, limit=15, my_username="playmaker.b
 
         m_id = m["id"]
         caption = m.get("caption", "")
-        comm_query = urllib.parse.urlencode({
-            "fields": "id,text,username,timestamp,from,replies{id,username,text,from}",
-            "limit": 50,
-        })
+        comm_query = urllib.parse.urlencode(
+            {
+                "fields": "id,text,username,timestamp,from,replies{id,username,text,from}",
+                "limit": 50,
+            }
+        )
         comm_url = f"https://graph.facebook.com/v21.0/{urllib.parse.quote(str(m_id), safe='')}/comments?{comm_query}"
         try:
             comm_req = urllib.request.Request(
@@ -920,7 +1288,9 @@ def run_instagram_auto_replies(dry_run=False, limit=15, my_username="playmaker.b
         pool = extract_pool_from_caption(caption, all_pools)
         if not pool:
             # Guard against fallback to merging all historical players, preventing false-positive replies
-            print(f"⚠️ [AUTO-REPLY] Could not resolve answer pool for post '{(caption or '').splitlines()[0][:45]}'. Skipping reply matching.")
+            print(
+                f"⚠️ [AUTO-REPLY] Could not resolve answer pool for post '{(caption or '').splitlines()[0][:45]}'. Skipping reply matching."
+            )
             continue
 
         # Check if matched pool is a played_with mystery player puzzle
@@ -962,21 +1332,23 @@ def run_instagram_auto_replies(dry_run=False, limit=15, my_username="playmaker.b
                 template = random.choice(templates)
                 reply_msg = template.format(player=matched_player)
 
-                print(f"\n✨ [INSTAGRAM MATCH FOUND!]")
+                print("\n✨ [INSTAGRAM MATCH FOUND!]")
                 print(f"  • Post:     {(caption or '').splitlines()[0][:45]}...")
                 print(f"  • User:     @{c_user}")
-                print(f"  • Comment:  \"{c_text}\"")
+                print(f'  • Comment:  "{c_text}"')
                 print(f"  • Answer:   ✅ {matched_player}")
-                print(f"  • Reply:    \"{reply_msg}\"")
+                print(f'  • Reply:    "{reply_msg}"')
 
                 if dry_run:
                     print("  [DRY-RUN] Reply skipped.")
                 else:
                     try:
                         url = f"https://graph.facebook.com/v21.0/{urllib.parse.quote(str(c_id), safe='')}/replies"
-                        data = urllib.parse.urlencode({
-                            "message": reply_msg,
-                        }).encode("utf-8")
+                        data = urllib.parse.urlencode(
+                            {
+                                "message": reply_msg,
+                            }
+                        ).encode("utf-8")
                         post_req = urllib.request.Request(
                             url,
                             data=data,
@@ -988,7 +1360,7 @@ def run_instagram_auto_replies(dry_run=False, limit=15, my_username="playmaker.b
                         )
                         with urllib.request.urlopen(post_req, timeout=10) as post_resp:
                             res = json.loads(post_resp.read().decode("utf-8"))
-                        
+
                         reply_id = res.get("id")
                         print(f"  🚀 Instagram reply posted! (ID: {reply_id})")
 
@@ -999,22 +1371,26 @@ def run_instagram_auto_replies(dry_run=False, limit=15, my_username="playmaker.b
                             "matched_player": matched_player,
                             "reply_text": reply_msg,
                             "reply_id": reply_id,
-                            "timestamp": datetime.datetime.now().isoformat()
+                            "timestamp": datetime.datetime.now().isoformat(),
                         }
                         save_ledger(IG_LEDGER_FILE, ledger)
                         total_replied += 1
                     except urllib.error.HTTPError as e:
-                        print(f"  ❌ Failed to post Instagram reply (HTTP {e.code}): {e.read().decode('utf-8')}")
+                        print(
+                            f"  ❌ Failed to post Instagram reply (HTTP {e.code}): {e.read().decode('utf-8')}"
+                        )
                     except Exception as e:
                         print(f"  ❌ Error posting Instagram reply: {e}")
 
-    print(f"\n📊 --- [INSTAGRAM AUTO-REPLY SUMMARY] ---")
+    print("\n📊 --- [INSTAGRAM AUTO-REPLY SUMMARY] ---")
     print(f"Comments Inspected: {total_checked}")
     print(f"Correct Answers:    {total_matched}")
     print(f"Replies Sent:       {total_replied} {'(Dry-run mode)' if dry_run else ''}")
-    print(f"-----------------------------------------\n")
+    print("-----------------------------------------\n")
+
 
 # ── Main Entrypoint ───────────────────────────────────────────────────────────
+
 
 def run_all_replies(dry_run=False, limit=20, platform="all"):
     if platform in ("all", "youtube"):
@@ -1022,14 +1398,28 @@ def run_all_replies(dry_run=False, limit=20, platform="all"):
     if platform in ("all", "instagram"):
         run_instagram_auto_replies(dry_run=dry_run, limit=limit)
 
+
 def main():
-    parser = argparse.ArgumentParser(description="Playmaker Multi-Platform Comment Auto-Reply Engine (YouTube & Instagram)")
-    parser.add_argument("--dry-run", action="store_true", help="Preview matches and replies without posting")
+    parser = argparse.ArgumentParser(
+        description="Playmaker Multi-Platform Comment Auto-Reply Engine (YouTube & Instagram)"
+    )
+    parser.add_argument(
+        "--dry-run", action="store_true", help="Preview matches and replies without posting"
+    )
     parser.add_argument("--youtube", action="store_true", help="Run on YouTube only")
     parser.add_argument("--instagram", action="store_true", help="Run on Instagram only")
-    parser.add_argument("--limit", type=int, default=20, help="Number of recent posts/videos to scan (default 20)")
-    parser.add_argument("--daemon", action="store_true", help="Run continuously in background daemon loop")
-    parser.add_argument("--interval", type=int, default=300, help="Interval in seconds between scans in daemon mode (default 300s / 5m)")
+    parser.add_argument(
+        "--limit", type=int, default=20, help="Number of recent posts/videos to scan (default 20)"
+    )
+    parser.add_argument(
+        "--daemon", action="store_true", help="Run continuously in background daemon loop"
+    )
+    parser.add_argument(
+        "--interval",
+        type=int,
+        default=300,
+        help="Interval in seconds between scans in daemon mode (default 300s / 5m)",
+    )
     args = parser.parse_args()
 
     platform = "all"
@@ -1039,7 +1429,9 @@ def main():
         platform = "instagram"
 
     if args.daemon:
-        print(f"🤖 Starting Multi-Platform Auto-Reply Daemon ({platform.upper()}, Polling every {args.interval}s)...")
+        print(
+            f"🤖 Starting Multi-Platform Auto-Reply Daemon ({platform.upper()}, Polling every {args.interval}s)..."
+        )
         while True:
             try:
                 run_all_replies(dry_run=args.dry_run, limit=args.limit, platform=platform)
@@ -1048,6 +1440,7 @@ def main():
             time.sleep(args.interval)
     else:
         run_all_replies(dry_run=args.dry_run, limit=args.limit, platform=platform)
+
 
 if __name__ == "__main__":
     main()

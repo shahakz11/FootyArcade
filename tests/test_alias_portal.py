@@ -22,7 +22,6 @@ if ROOT_DIR not in sys.path:
 
 from scripts.alias_utils import (
     load_aliases_config,
-    save_aliases_config,
     get_club_alias_map,
     get_player_alias_map,
     get_hidden_clubs,
@@ -30,7 +29,7 @@ from scripts.alias_utils import (
     filter_and_canonicalize_clubs,
     filter_and_canonicalize_players,
     filter_hidden_players,
-    normalize_search_text
+    normalize_search_text,
 )
 from scripts.alias_portal import app, CSRF_TOKEN
 
@@ -40,6 +39,7 @@ class TestAliasPortal(unittest.TestCase):
     def setUpClass(cls):
         from scripts.alias_utils import get_config_path
         import scripts.alias_portal as ap
+
         cls.cfg_path = get_config_path()
         cls.original_content = None
         if os.path.exists(cls.cfg_path):
@@ -54,28 +54,32 @@ class TestAliasPortal(unittest.TestCase):
             item["norm_full"] = ap.normalize_search_text(item.get("FullName", item["Name"]))
             test_catalog.append(item)
 
-        test_catalog.append({
-            "Name": "Lionel Messi",
-            "FullName": "Lionel Andrés Messi",
-            "DOB": "1987-06-24",
-            "Nationality": "Argentina",
-            "Position": "Right Winger",
-            "Clubs": "Barcelona, Paris Saint-Germain, Inter Miami",
-            "MarketValue": 35000000,
-            "norm_name": ap.normalize_search_text("Lionel Messi"),
-            "norm_full": ap.normalize_search_text("Lionel Andrés Messi")
-        })
-        test_catalog.append({
-            "Name": "Ángel Di María",
-            "FullName": "Ángel Fabián Di María",
-            "DOB": "1988-02-14",
-            "Nationality": "Argentina",
-            "Position": "Right Winger",
-            "Clubs": "Benfica, Real Madrid, Manchester United, Paris Saint-Germain, Juventus",
-            "MarketValue": 4000000,
-            "norm_name": ap.normalize_search_text("Ángel Di María"),
-            "norm_full": ap.normalize_search_text("Ángel Fabián Di María")
-        })
+        test_catalog.append(
+            {
+                "Name": "Lionel Messi",
+                "FullName": "Lionel Andrés Messi",
+                "DOB": "1987-06-24",
+                "Nationality": "Argentina",
+                "Position": "Right Winger",
+                "Clubs": "Barcelona, Paris Saint-Germain, Inter Miami",
+                "MarketValue": 35000000,
+                "norm_name": ap.normalize_search_text("Lionel Messi"),
+                "norm_full": ap.normalize_search_text("Lionel Andrés Messi"),
+            }
+        )
+        test_catalog.append(
+            {
+                "Name": "Ángel Di María",
+                "FullName": "Ángel Fabián Di María",
+                "DOB": "1988-02-14",
+                "Nationality": "Argentina",
+                "Position": "Right Winger",
+                "Clubs": "Benfica, Real Madrid, Manchester United, Paris Saint-Germain, Juventus",
+                "MarketValue": 4000000,
+                "norm_name": ap.normalize_search_text("Ángel Di María"),
+                "norm_full": ap.normalize_search_text("Ángel Fabián Di María"),
+            }
+        )
         ap.CACHED_PLAYER_CATALOG = test_catalog
 
     @classmethod
@@ -85,7 +89,7 @@ class TestAliasPortal(unittest.TestCase):
                 f.write(cls.original_content)
 
     def setUp(self):
-        app.config['TESTING'] = True
+        app.config["TESTING"] = True
         self.client = app.test_client()
         if self.original_content is not None and os.path.exists(self.cfg_path):
             with open(self.cfg_path, "w", encoding="utf-8") as f:
@@ -107,19 +111,17 @@ class TestAliasPortal(unittest.TestCase):
                     {
                         "display_name": "Manchester City",
                         "aliases": ["Man City", "Man. City"],
-                        "hidden": False
+                        "hidden": False,
                     },
                     {
                         "display_name": "Bayern Munich",
                         "aliases": ["FC Bayern", "Bayern München"],
-                        "hidden": True
-                    }
+                        "hidden": True,
+                    },
                 ],
-                "hidden_standalone": ["Obscure FC"]
+                "hidden_standalone": ["Obscure FC"],
             },
-            "players": {
-                "hidden": ["Noisy Player 1"]
-            }
+            "players": {"hidden": ["Noisy Player 1"]},
         }
 
         alias_map = get_club_alias_map(mock_config)
@@ -143,20 +145,12 @@ class TestAliasPortal(unittest.TestCase):
             "version": 1,
             "clubs": {
                 "groups": [
-                    {
-                        "display_name": "Manchester City",
-                        "aliases": ["Man City"],
-                        "hidden": False
-                    },
-                    {
-                        "display_name": "Fake Club",
-                        "aliases": ["FC Fake"],
-                        "hidden": True
-                    }
+                    {"display_name": "Manchester City", "aliases": ["Man City"], "hidden": False},
+                    {"display_name": "Fake Club", "aliases": ["FC Fake"], "hidden": True},
                 ],
-                "hidden_standalone": ["Hidden FC"]
+                "hidden_standalone": ["Hidden FC"],
             },
-            "players": {"hidden": []}
+            "players": {"hidden": []},
         }
 
         raw_clubs = ["Man City", "Arsenal", "FC Fake", "Hidden FC", "Manchester City", "Chelsea"]
@@ -169,16 +163,14 @@ class TestAliasPortal(unittest.TestCase):
         mock_config = {
             "version": 1,
             "clubs": {"groups": [], "hidden_standalone": []},
-            "players": {
-                "hidden": ["Bad Player", "Spam Name"]
-            }
+            "players": {"hidden": ["Bad Player", "Spam Name"]},
         }
 
         players = [
             {"Name": "Good Player", "MarketValue": 100},
             {"Name": "Bad Player", "MarketValue": 50},
             {"Name": "Another Player", "MarketValue": 75},
-            {"Name": "spam name", "MarketValue": 10}
+            {"Name": "spam name", "MarketValue": 10},
         ]
 
         filtered = filter_hidden_players(players, mock_config)
@@ -188,7 +180,7 @@ class TestAliasPortal(unittest.TestCase):
         self.assertIn("Another Player", names)
 
     def test_api_config(self):
-        res = self.client.get('/api/config')
+        res = self.client.get("/api/config")
         self.assertEqual(res.status_code, 200)
         data = json.loads(res.data)
         self.assertEqual(data["status"], "success")
@@ -197,7 +189,9 @@ class TestAliasPortal(unittest.TestCase):
 
     def test_normalize_search_text(self):
         self.assertEqual(normalize_search_text("Nürnberg"), "nurnberg")
-        self.assertEqual(normalize_search_text("Borussia Mönchengladbach"), "borussia monchengladbach")
+        self.assertEqual(
+            normalize_search_text("Borussia Mönchengladbach"), "borussia monchengladbach"
+        )
         self.assertEqual(normalize_search_text("Al-Nassr"), "al nassr")
         self.assertEqual(normalize_search_text("Ángel Di María"), "angel di maria")
         self.assertEqual(normalize_search_text("Kenan Yıldız"), "kenan yildiz")
@@ -206,44 +200,53 @@ class TestAliasPortal(unittest.TestCase):
         self.assertEqual(normalize_search_text("İstanbul"), "istanbul")
 
     def test_api_search_clubs(self):
-        res = self.client.get('/api/search/clubs?q=madrid&limit=5')
+        res = self.client.get("/api/search/clubs?q=madrid&limit=5")
         self.assertEqual(res.status_code, 200)
         data = json.loads(res.data)
         self.assertIsInstance(data, list)
         self.assertTrue(any("Madrid" in item for item in data))
 
         # Test accent-insensitive search: "nurnberg" matches "1. FC Nürnberg"
-        res_nurn = self.client.get('/api/search/clubs?q=nurnberg&limit=5')
+        res_nurn = self.client.get("/api/search/clubs?q=nurnberg&limit=5")
         self.assertEqual(res_nurn.status_code, 200)
         data_nurn = json.loads(res_nurn.data)
         self.assertTrue(any("Nürnberg" in item or "Nuremberg" in item for item in data_nurn))
 
         # Test accent-insensitive search: "monchengladbach" matches "Borussia Mönchengladbach"
-        res_gladbach = self.client.get('/api/search/clubs?q=monchengladbach&limit=5')
+        res_gladbach = self.client.get("/api/search/clubs?q=monchengladbach&limit=5")
         self.assertEqual(res_gladbach.status_code, 200)
         data_gladbach = json.loads(res_gladbach.data)
         self.assertTrue(any("Mönchengladbach" in item for item in data_gladbach))
 
     def test_api_search_players(self):
-        res = self.client.get('/api/search/players?q=messi&limit=5')
+        res = self.client.get("/api/search/players?q=messi&limit=5")
         self.assertEqual(res.status_code, 200)
         data = json.loads(res.data)
         self.assertIsInstance(data, list)
-        self.assertTrue(any("Messi" in (p.get("Name", "") if isinstance(p, dict) else p) for p in data))
+        self.assertTrue(
+            any("Messi" in (p.get("Name", "") if isinstance(p, dict) else p) for p in data)
+        )
 
         # Test accent-insensitive search: "di maria" matches "Ángel Di María"
-        res_maria = self.client.get('/api/search/players?q=di maria&limit=5')
+        res_maria = self.client.get("/api/search/players?q=di maria&limit=5")
         self.assertEqual(res_maria.status_code, 200)
         data_maria = json.loads(res_maria.data)
-        self.assertTrue(any("Di María" in (p.get("Name", "") if isinstance(p, dict) else p) or "Di Maria" in (p.get("Name", "") if isinstance(p, dict) else p) for p in data_maria))
+        self.assertTrue(
+            any(
+                "Di María" in (p.get("Name", "") if isinstance(p, dict) else p)
+                or "Di Maria" in (p.get("Name", "") if isinstance(p, dict) else p)
+                for p in data_maria
+            )
+        )
 
         # Test alias search: "rafael alcantara" matches Rafinha / Rafael Alcântara
-        res_raf = self.client.get('/api/search/players?q=rafael alcantara&limit=5')
+        res_raf = self.client.get("/api/search/players?q=rafael alcantara&limit=5")
         self.assertEqual(res_raf.status_code, 200)
         data_raf = json.loads(res_raf.data)
         self.assertTrue(len(data_raf) > 0)
-        self.assertTrue(any("Rafael Alc" in (p.get("Name", "") if isinstance(p, dict) else p) for p in data_raf))
-
+        self.assertTrue(
+            any("Rafael Alc" in (p.get("Name", "") if isinstance(p, dict) else p) for p in data_raf)
+        )
 
     def test_player_alias_mapping_and_canonicalization(self):
         mock_config = {
@@ -254,16 +257,12 @@ class TestAliasPortal(unittest.TestCase):
                     {
                         "display_name": "Raphinha",
                         "aliases": ["Raphael Dias Belloli", "R. Belloli"],
-                        "hidden": False
+                        "hidden": False,
                     },
-                    {
-                        "display_name": "Secret Player",
-                        "aliases": ["Alias Secret"],
-                        "hidden": True
-                    }
+                    {"display_name": "Secret Player", "aliases": ["Alias Secret"], "hidden": True},
                 ],
-                "hidden": ["Banned Player"]
-            }
+                "hidden": ["Banned Player"],
+            },
         }
         alias_map = get_player_alias_map(mock_config)
         self.assertEqual(alias_map.get("Raphael Dias Belloli"), "Raphinha")
@@ -275,7 +274,7 @@ class TestAliasPortal(unittest.TestCase):
             "Banned Player",
             "Secret Player",
             "Alias Secret",
-            "Lionel Messi"
+            "Lionel Messi",
         ]
         filtered = filter_and_canonicalize_players(raw_players, mock_config)
         self.assertEqual(filtered, ["Raphinha", "Lionel Messi"])
@@ -284,7 +283,7 @@ class TestAliasPortal(unittest.TestCase):
         dict_players = [
             {"Name": "Raphael Dias Belloli", "Goals": 10},
             {"Name": "Banned Player", "Goals": 5},
-            {"Name": "Lionel Messi", "Goals": 30}
+            {"Name": "Lionel Messi", "Goals": 30},
         ]
         filtered_dicts = filter_and_canonicalize_players(dict_players, mock_config)
         self.assertEqual(len(filtered_dicts), 2)
@@ -293,6 +292,7 @@ class TestAliasPortal(unittest.TestCase):
 
     def test_separate_alias_function(self):
         from scripts.alias_utils import separate_alias
+
         mock_config = {
             "version": 1,
             "clubs": {
@@ -300,77 +300,103 @@ class TestAliasPortal(unittest.TestCase):
                     {
                         "display_name": "Sporting CP",
                         "aliases": ["Sporting Lisbon", "Sporting Portugal"],
-                        "hidden": False
+                        "hidden": False,
                     }
                 ],
-                "hidden_standalone": []
+                "hidden_standalone": [],
             },
             "players": {
                 "groups": [
                     {
                         "display_name": "Rafinha",
                         "aliases": ["Rafinha Alcantara", "Rafael Alcantara"],
-                        "hidden": False
+                        "hidden": False,
                     }
                 ],
-                "hidden": []
-            }
+                "hidden": [],
+            },
         }
 
         # Separate club alias
-        success, msg, cfg = separate_alias("clubs", "Sporting CP", "Sporting Portugal", new_display_name="Sporting Portugal", config=mock_config)
+        success, msg, cfg = separate_alias(
+            "clubs",
+            "Sporting CP",
+            "Sporting Portugal",
+            new_display_name="Sporting Portugal",
+            config=mock_config,
+        )
         self.assertTrue(success)
-        sporting_group = next(g for g in cfg["clubs"]["groups"] if g["display_name"] == "Sporting CP")
+        sporting_group = next(
+            g for g in cfg["clubs"]["groups"] if g["display_name"] == "Sporting CP"
+        )
         self.assertNotIn("Sporting Portugal", sporting_group["aliases"])
         self.assertIn("Sporting Lisbon", sporting_group["aliases"])
-        new_group = next((g for g in cfg["clubs"]["groups"] if g["display_name"] == "Sporting Portugal"), None)
+        new_group = next(
+            (g for g in cfg["clubs"]["groups"] if g["display_name"] == "Sporting Portugal"), None
+        )
         self.assertIsNotNone(new_group)
 
         # Separate player alias
-        success_p, msg_p, cfg_p = separate_alias("players", "Rafinha", "Rafinha Alcantara", new_display_name="Rafinha Alcantara", config=mock_config)
+        success_p, msg_p, cfg_p = separate_alias(
+            "players",
+            "Rafinha",
+            "Rafinha Alcantara",
+            new_display_name="Rafinha Alcantara",
+            config=mock_config,
+        )
         self.assertTrue(success_p)
-        rafinha_group = next(g for g in cfg_p["players"]["groups"] if g["display_name"] == "Rafinha")
+        rafinha_group = next(
+            g for g in cfg_p["players"]["groups"] if g["display_name"] == "Rafinha"
+        )
         self.assertNotIn("Rafinha Alcantara", rafinha_group["aliases"])
         self.assertIn("Rafael Alcantara", rafinha_group["aliases"])
-        new_p_group = next((g for g in cfg_p["players"]["groups"] if g["display_name"] == "Rafinha Alcantara"), None)
+        new_p_group = next(
+            (g for g in cfg_p["players"]["groups"] if g["display_name"] == "Rafinha Alcantara"),
+            None,
+        )
         self.assertIsNotNone(new_p_group)
 
     def test_api_separate_alias_endpoint(self):
         # Create a temporary group in config
-        curr_res = self.client.get('/api/config')
+        curr_res = self.client.get("/api/config")
         curr_data = json.loads(curr_res.data)["config"]
 
         test_group = {
             "display_name": "Temp Test Club",
             "aliases": ["Temp Sub Alias"],
-            "hidden": False
+            "hidden": False,
         }
         curr_data["clubs"]["groups"].append(test_group)
-        save_res = self.client.post('/api/config', json=curr_data, headers=self._post_headers())
+        save_res = self.client.post("/api/config", json=curr_data, headers=self._post_headers())
         self.assertEqual(save_res.status_code, 200)
 
         # Test separation
-        sep_res = self.client.post('/api/alias/separate', json={
-            "entity_type": "clubs",
-            "group_display_name": "Temp Test Club",
-            "alias_to_separate": "Temp Sub Alias",
-            "new_display_name": "Temp Sub Alias"
-        }, headers=self._post_headers())
+        sep_res = self.client.post(
+            "/api/alias/separate",
+            json={
+                "entity_type": "clubs",
+                "group_display_name": "Temp Test Club",
+                "alias_to_separate": "Temp Sub Alias",
+                "new_display_name": "Temp Sub Alias",
+            },
+            headers=self._post_headers(),
+        )
         self.assertEqual(sep_res.status_code, 200)
         sep_json = json.loads(sep_res.data)
         self.assertEqual(sep_json["status"], "success")
 
         # Cleanup
-        clean_res = self.client.get('/api/config')
+        clean_res = self.client.get("/api/config")
         clean_data = json.loads(clean_res.data)["config"]
         clean_data["clubs"]["groups"] = [
-            g for g in clean_data["clubs"]["groups"] 
+            g
+            for g in clean_data["clubs"]["groups"]
             if g["display_name"] not in ("Temp Test Club", "Temp Sub Alias")
         ]
-        self.client.post('/api/config', json=clean_data, headers=self._post_headers())
+        self.client.post("/api/config", json=clean_data, headers=self._post_headers())
 
     def test_api_disambiguation_candidates(self):
-        res = self.client.get('/api/players/disambiguation-candidates')
+        res = self.client.get("/api/players/disambiguation-candidates")
         self.assertEqual(res.status_code, 200)
         data = json.loads(res.data)
         self.assertIsInstance(data, list)
@@ -381,7 +407,7 @@ class TestAliasPortal(unittest.TestCase):
 
     def test_api_search_players_rich_details_and_homonyms(self):
         # Search for "fernandinho"
-        res = self.client.get('/api/search/players?q=fernandinho&limit=10')
+        res = self.client.get("/api/search/players?q=fernandinho&limit=10")
         self.assertEqual(res.status_code, 200)
         data = json.loads(res.data)
         self.assertIsInstance(data, list)
@@ -396,7 +422,14 @@ class TestAliasPortal(unittest.TestCase):
             self.assertIn("Clubs", p)
 
         # Verify Man City Fernandinho (Fernando Luiz Roza) is present with clubs
-        man_city_f = next((p for p in data if "Manchester City" in p["Clubs"] or "Fernando Luiz Roza" in p["FullName"]), None)
+        man_city_f = next(
+            (
+                p
+                for p in data
+                if "Manchester City" in p["Clubs"] or "Fernando Luiz Roza" in p["FullName"]
+            ),
+            None,
+        )
         self.assertIsNotNone(man_city_f)
         self.assertEqual(man_city_f["FullName"], "Fernando Luiz Roza")
         self.assertIn("Shakhtar", man_city_f["Clubs"])
@@ -410,7 +443,7 @@ class TestAliasPortal(unittest.TestCase):
                 "DOB": "1985-05-04",
                 "Nationality": "Brazil",
                 "Position": "Defensive Midfield",
-                "Clubs": "Manchester City, Shakhtar Donetsk"
+                "Clubs": "Manchester City, Shakhtar Donetsk",
             },
             {
                 "Name": "Fernandinho",
@@ -418,17 +451,17 @@ class TestAliasPortal(unittest.TestCase):
                 "DOB": "1985-11-25",
                 "Nationality": "Brazil",
                 "Position": "Left Winger",
-                "Clubs": "Hellas Verona, Grêmio"
-            }
+                "Clubs": "Hellas Verona, Grêmio",
+            },
         ]
 
         # Save config with rich hidden players
-        curr_res = self.client.get('/api/config')
+        curr_res = self.client.get("/api/config")
         curr_cfg = json.loads(curr_res.data)["config"]
         orig_hidden = list(curr_cfg["players"].get("hidden", []))
 
         curr_cfg["players"]["hidden"] = mock_rich_hidden
-        save_res = self.client.post('/api/config', json=curr_cfg, headers=self._post_headers())
+        save_res = self.client.post("/api/config", json=curr_cfg, headers=self._post_headers())
         self.assertEqual(save_res.status_code, 200)
         saved_cfg = json.loads(save_res.data)["config"]
 
@@ -444,23 +477,53 @@ class TestAliasPortal(unittest.TestCase):
 
         # Cleanup
         curr_cfg["players"]["hidden"] = orig_hidden
-        self.client.post('/api/config', json=curr_cfg, headers=self._post_headers())
+        self.client.post("/api/config", json=curr_cfg, headers=self._post_headers())
 
     def test_all_homonym_player_aliases_configured(self):
         """Verify that all duplicate/homonym players (Fernandinho, Rafinha, Fernando, Willian, etc.) have (All) aliases."""
         cfg = load_aliases_config()
         alias_map = get_player_alias_map(cfg)
 
-        sample_homonyms = ["Fernandinho", "Rafinha", "Fernando", "Willian", "Danilo", "Paulinho", "Adriano", "Gabriel", "Marcelo", "Eduardo"]
+        sample_homonyms = [
+            "Fernandinho",
+            "Rafinha",
+            "Fernando",
+            "Willian",
+            "Danilo",
+            "Paulinho",
+            "Adriano",
+            "Gabriel",
+            "Marcelo",
+            "Eduardo",
+        ]
         for name in sample_homonyms:
             canonical = alias_map.get(name)
-            self.assertEqual(canonical, f"{name} (All)", f"Expected {name} to map to '{name} (All)', got '{canonical}'")
+            self.assertEqual(
+                canonical,
+                f"{name} (All)",
+                f"Expected {name} to map to '{name} (All)', got '{canonical}'",
+            )
 
         # Test canonicalization of a player list
         raw_list = [
-            {"Name": "Fernandinho", "Nationality": "Brazil", "Position": "Midfield", "MarketValue": 80000000},
-            {"Name": "Willian", "Nationality": "Brazil", "Position": "Attack", "MarketValue": 50000000},
-            {"Name": "Robert Lewandowski", "Nationality": "Poland", "Position": "Attack", "MarketValue": 30000000}
+            {
+                "Name": "Fernandinho",
+                "Nationality": "Brazil",
+                "Position": "Midfield",
+                "MarketValue": 80000000,
+            },
+            {
+                "Name": "Willian",
+                "Nationality": "Brazil",
+                "Position": "Attack",
+                "MarketValue": 50000000,
+            },
+            {
+                "Name": "Robert Lewandowski",
+                "Nationality": "Poland",
+                "Position": "Attack",
+                "MarketValue": 30000000,
+            },
         ]
         canon_list = filter_and_canonicalize_players(raw_list, cfg)
         names = [p["Name"] for p in canon_list if isinstance(p, dict)]
@@ -469,7 +532,9 @@ class TestAliasPortal(unittest.TestCase):
         self.assertIn("Robert Lewandowski", names)
 
         # Check that Fernandinho (All) has 'Fernandinho' in its Aliases
-        f_item = next(p for p in canon_list if isinstance(p, dict) and p["Name"] == "Fernandinho (All)")
+        f_item = next(
+            p for p in canon_list if isinstance(p, dict) and p["Name"] == "Fernandinho (All)"
+        )
         self.assertIn("Fernandinho", f_item.get("Aliases", []))
 
     def test_portal_binds_loopback_only(self):
@@ -492,7 +557,13 @@ class TestAliasPortal(unittest.TestCase):
             with open(self.cfg_path, "r", encoding="utf-8") as f:
                 before_content = f.read()
 
-        payload = json.dumps({"version": 1, "clubs": {"groups": [], "hidden_standalone": []}, "players": {"groups": [], "hidden": []}})
+        payload = json.dumps(
+            {
+                "version": 1,
+                "clubs": {"groups": [], "hidden_standalone": []},
+                "players": {"groups": [], "hidden": []},
+            }
+        )
 
         with patch("scripts.alias_portal.subprocess.run") as mock_run:
             for endpoint in ("/api/config", "/api/alias/separate", "/api/sync-games"):
@@ -503,7 +574,11 @@ class TestAliasPortal(unittest.TestCase):
                     content_type="text/plain",
                     headers={"Origin": "https://untrusted.example"},
                 )
-                self.assertIn(res.status_code, (403, 415), f"{endpoint} should reject cross-origin text/plain POST")
+                self.assertIn(
+                    res.status_code,
+                    (403, 415),
+                    f"{endpoint} should reject cross-origin text/plain POST",
+                )
             mock_run.assert_not_called()
 
         if before_content is not None:
@@ -521,7 +596,9 @@ class TestAliasPortal(unittest.TestCase):
                     content_type="text/plain",
                     headers=headers,
                 )
-                self.assertEqual(res.status_code, 415, f"{endpoint} should return 415 for text/plain")
+                self.assertEqual(
+                    res.status_code, 415, f"{endpoint} should return 415 for text/plain"
+                )
             mock_run.assert_not_called()
 
     def test_post_endpoints_enforce_host_origin_and_csrf_token(self):
@@ -579,7 +656,9 @@ class TestAliasPortal(unittest.TestCase):
                 json=curr_cfg,
                 headers={"Origin": local_origin, "X-CSRF-Token": CSRF_TOKEN},
             )
-            self.assertEqual(res_ok.status_code, 200, f"Expected 200 for legitimate POST from {local_origin}")
+            self.assertEqual(
+                res_ok.status_code, 200, f"Expected 200 for legitimate POST from {local_origin}"
+            )
 
         with patch("scripts.alias_portal.subprocess.run") as mock_run:
             mock_run.return_value = MagicMock(returncode=0, stdout="", stderr="")
@@ -605,7 +684,9 @@ class TestAliasPortal(unittest.TestCase):
 
             tpl_path = os.path.join(tpl_dir, "xss_test_template.html")
             with open(tpl_path, "w", encoding="utf-8") as f:
-                f.write("<!doctype html><html><head><title>T</title></head><body><!-- Micro-interaction Script --></body></html>")
+                f.write(
+                    "<!doctype html><html><head><title>T</title></head><body><!-- Micro-interaction Script --></body></html>"
+                )
 
             malicious_game_data = {
                 "player": "Evil </script><script>alert(1)</script> & Co",
@@ -624,16 +705,34 @@ class TestAliasPortal(unittest.TestCase):
                 "note": "Note </script> & <tag>",
             }
 
-            with patch.object(fetch_daily, "TEMPLATES_DIR", tpl_dir), \
-                 patch.object(fetch_daily, "OUTPUT_DIR", out_dir), \
-                 patch.object(fetch_daily, "ES_OUTPUT_DIR", es_out_dir), \
-                 patch.dict(fetch_daily.GAME_LOADERS, {"xss_test": fake_loader}), \
-                 patch.dict(fetch_daily.GAME_DATA_VAR, {"xss_test": "DAILY_GAME"}), \
-                 patch.object(fetch_daily.build_geo_surfaces, "inject_game_geo_blocks", side_effect=lambda html, *a, **kw: html), \
-                 patch.object(fetch_daily.build_geo_surfaces, "inject_game_static_links", side_effect=lambda html, *a, **kw: html), \
-                 patch.object(fetch_daily, "render_head_metadata_and_jsonld", side_effect=lambda html, *a, **kw: html), \
-                 patch.object(fetch_daily, "inject_asset_version", side_effect=lambda html, *a, **kw: html), \
-                 patch.object(fetch_daily, "localize_for_spanish", side_effect=lambda html, *a, **kw: html):
+            with (
+                patch.object(fetch_daily, "TEMPLATES_DIR", tpl_dir),
+                patch.object(fetch_daily, "OUTPUT_DIR", out_dir),
+                patch.object(fetch_daily, "ES_OUTPUT_DIR", es_out_dir),
+                patch.dict(fetch_daily.GAME_LOADERS, {"xss_test": fake_loader}),
+                patch.dict(fetch_daily.GAME_DATA_VAR, {"xss_test": "DAILY_GAME"}),
+                patch.object(
+                    fetch_daily.build_geo_surfaces,
+                    "inject_game_geo_blocks",
+                    side_effect=lambda html, *a, **kw: html,
+                ),
+                patch.object(
+                    fetch_daily.build_geo_surfaces,
+                    "inject_game_static_links",
+                    side_effect=lambda html, *a, **kw: html,
+                ),
+                patch.object(
+                    fetch_daily,
+                    "render_head_metadata_and_jsonld",
+                    side_effect=lambda html, *a, **kw: html,
+                ),
+                patch.object(
+                    fetch_daily, "inject_asset_version", side_effect=lambda html, *a, **kw: html
+                ),
+                patch.object(
+                    fetch_daily, "localize_for_spanish", side_effect=lambda html, *a, **kw: html
+                ),
+            ):
                 ok = fetch_daily.compile_game(game_cfg, puzzle_num=1, day_offset=0, all_games=[])
                 self.assertTrue(ok)
 
@@ -661,11 +760,10 @@ class TestAliasPortal(unittest.TestCase):
 
             clubs_match = re.search(r"const ALL_CLUBS = (\[.*?\]);", script_body)
             self.assertIsNotNone(clubs_match)
-            self.assertEqual(json.loads(clubs_match.group(1)), ["Real </script><img src=x>", "A & B"])
+            self.assertEqual(
+                json.loads(clubs_match.group(1)), ["Real </script><img src=x>", "A & B"]
+            )
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     unittest.main()
-
-
-

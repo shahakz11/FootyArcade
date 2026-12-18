@@ -49,6 +49,9 @@ python3 -m http.server 8000
 ```
 Open [http://localhost:8000](http://localhost:8000) in your web browser.
 
+### 5. Local Lint, Format, Typecheck & Pre-Commit Hooks
+See [`AGENTS.md`](AGENTS.md) for installing `pre-commit` hooks and running the local Ruff, ESLint, Prettier, and TypeScript (`tsc --noEmit`) checks (`npm run check:all`).
+
 ---
 
 ## 🚢 Deployment & Release Commands

@@ -14,7 +14,6 @@ Verifies all 8 requirements for expanding single-source pipelines and aligning m
 """
 
 import csv
-import io
 import json
 import os
 import sys
@@ -29,7 +28,6 @@ from scripts import sync_fixtures_calendar
 
 
 class TestPipelineExpansionAndCopy(unittest.TestCase):
-
     def test_sync_fixtures_fl1_and_le_classique_and_no_fabricated_2027_finals(self):
         # 1. Verify Le Classique branding
         clash, hook, tags = sync_fixtures_calendar.get_derby_metadata(
@@ -43,12 +41,18 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
         # 2. Verify no fabricated May/June 2027 finals in CURATED_TOURNAMENT_FIXTURES or fixtures_calendar.json
         forbidden_dates = {"2027-05-19", "2027-05-26", "2027-06-04", "2027-06-06"}
         for ev in sync_fixtures_calendar.CURATED_TOURNAMENT_FIXTURES:
-            self.assertNotIn(ev["date"], forbidden_dates, f"Fabricated 2027 final still present: {ev}")
+            self.assertNotIn(
+                ev["date"], forbidden_dates, f"Fabricated 2027 final still present: {ev}"
+            )
 
-        with open(os.path.join(ROOT_DIR, "data", "fixtures_calendar.json"), "r", encoding="utf-8") as f:
+        with open(
+            os.path.join(ROOT_DIR, "data", "fixtures_calendar.json"), "r", encoding="utf-8"
+        ) as f:
             cal = json.load(f)
         for ev in cal:
-            self.assertNotIn(ev["date"], forbidden_dates, f"Fabricated 2027 final in calendar: {ev}")
+            self.assertNotIn(
+                ev["date"], forbidden_dates, f"Fabricated 2027 final in calendar: {ev}"
+            )
 
         # 3. Verify FL1 API sync populates raw cache & outputs Ligue 1 / Le Classique
         mock_fl1_payload = {
@@ -69,10 +73,13 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
         class FakeResp:
             def __init__(self, payload):
                 self._data = json.dumps(payload).encode("utf-8")
+
             def read(self):
                 return self._data
+
             def __enter__(self):
                 return self
+
             def __exit__(self, *args):
                 return False
 
@@ -81,12 +88,27 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
             out_cal = os.path.join(tmpdir, "fixtures_calendar.json")
             # Seed cache with existing 5 comps so only FL1 is missing
             with open(raw_cache, "w", encoding="utf-8") as f:
-                json.dump({"CL": {"matches": []}, "PD": {"matches": []}, "SA": {"matches": []}, "BL1": {"matches": []}, "PL": {"matches": []}}, f)
+                json.dump(
+                    {
+                        "CL": {"matches": []},
+                        "PD": {"matches": []},
+                        "SA": {"matches": []},
+                        "BL1": {"matches": []},
+                        "PL": {"matches": []},
+                    },
+                    f,
+                )
 
-            with mock.patch.object(sync_fixtures_calendar, "FIXTURES_FILE", out_cal), \
-                 mock.patch("urllib.request.urlopen", return_value=FakeResp(mock_fl1_payload)) as mock_open, \
-                 mock.patch("time.sleep") as mock_sleep:
-                sync_fixtures_calendar.sync_football_data_api(api_key="test-key", raw_cache_path=raw_cache)
+            with (
+                mock.patch.object(sync_fixtures_calendar, "FIXTURES_FILE", out_cal),
+                mock.patch(
+                    "urllib.request.urlopen", return_value=FakeResp(mock_fl1_payload)
+                ) as mock_open,
+                mock.patch("time.sleep") as mock_sleep,
+            ):
+                sync_fixtures_calendar.sync_football_data_api(
+                    api_key="test-key", raw_cache_path=raw_cache
+                )
 
             self.assertEqual(mock_open.call_count, 1)
             self.assertIn("/competitions/FL1/matches", mock_open.call_args[0][0].full_url)
@@ -121,9 +143,16 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
             seasons.add(str(r["season"]))
             for side in ("home_lineup", "away_lineup"):
                 for p in json.loads(r[side]):
-                    self.assertNotEqual(p.get("flag"), "🌐", f"Globe flag for {p['player_name']} on Day {r['game_day']}")
+                    self.assertNotEqual(
+                        p.get("flag"),
+                        "🌐",
+                        f"Globe flag for {p['player_name']} on Day {r['game_day']}",
+                    )
                     if p.get("is_hidden"):
-                        self.assertTrue(p.get("in_autocomplete"), f"Hidden starter {p['player_name']} not in autocomplete")
+                        self.assertTrue(
+                            p.get("in_autocomplete"),
+                            f"Hidden starter {p['player_name']} not in autocomplete",
+                        )
 
         self.assertGreaterEqual(comps.get("FR1", 0), 10)
         self.assertGreaterEqual(comps.get("IT1", 0), 15)
@@ -139,14 +168,20 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
         targets_by_day = {}
         for r in rows:
             club = (r.get("club_name") or "").strip()
-            self.assertNotEqual(club, "", f"Blank club_name on Day {r['game_day']} for {r['player_name']}")
+            self.assertNotEqual(
+                club, "", f"Blank club_name on Day {r['game_day']} for {r['player_name']}"
+            )
             self.assertNotIn("Associazione Sportiva Roma", club)
             self.assertNotIn("Società Sportiva Lazio", club)
             targets_by_day[int(r["game_day"])] = r["selected_target"]
 
         self.assertGreaterEqual(len(targets_by_day), 180)
         unique_targets = set(targets_by_day.values())
-        self.assertEqual(len(unique_targets), len(targets_by_day), "Top Scorers targets must not repeat across 180 days")
+        self.assertEqual(
+            len(unique_targets),
+            len(targets_by_day),
+            "Top Scorers targets must not repeat across 180 days",
+        )
 
         expected_2025_26 = {
             "Premier League 2025/26",
@@ -157,7 +192,10 @@ class TestPipelineExpansionAndCopy(unittest.TestCase):
             "UEFA Champions League 2025/26",
             "UEFA Europa League 2025/26",
         }
-        self.assertTrue(expected_2025_26.issubset(unique_targets), f"Missing 2025/26 comps: {expected_2025_26 - unique_targets}")
+        self.assertTrue(
+            expected_2025_26.issubset(unique_targets),
+            f"Missing 2025/26 comps: {expected_2025_26 - unique_targets}",
+        )
 
     def test_games_json_copy_and_cycle_days(self):
         with open(os.path.join(ROOT_DIR, "games.json"), "r", encoding="utf-8") as f:

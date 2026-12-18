@@ -17,198 +17,240 @@ const vm = require('vm');
 const assert = require('assert');
 
 const templateHtml = fs.readFileSync(
-    path.join(__dirname, '..', 'templates', 'top_scorers_template.html'),
-    'utf8'
+  path.join(__dirname, '..', 'templates', 'top_scorers_template.html'),
+  'utf8'
 );
-const footyUiCode = fs.readFileSync(
-    path.join(__dirname, '..', 'games', 'footy-ui.js'),
-    'utf8'
-);
+const footyUiCode = fs.readFileSync(path.join(__dirname, '..', 'games', 'footy-ui.js'), 'utf8');
 
 // Extract the main inline <script> block containing GAME_ID = 'top_scorers'
 const scriptMatches = [...templateHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)];
-const mainScriptObj = scriptMatches.find(m => m[1].includes("const GAME_ID      = 'top_scorers'"));
+const mainScriptObj = scriptMatches.find((m) =>
+  m[1].includes("const GAME_ID      = 'top_scorers'")
+);
 assert(mainScriptObj, 'Could not locate main Top Scorers script block in template');
 const mainScript = mainScriptObj[1];
 
 function createMockElement(id, tagName = 'div') {
-    const classes = new Set();
-    const children = [];
-    const attrs = {};
-    const listeners = {};
-    let text = '';
-    const el = {
-        id,
-        tagName: tagName.toUpperCase(),
-        value: '',
-        disabled: false,
-        dataset: {},
-        style: {
-            display: '',
-            setProperty: function (k, v) { this[k] = v; },
-        },
-        classList: {
-            add: (...cls) => cls.forEach(c => c && classes.add(c)),
-            remove: (...cls) => cls.forEach(c => classes.delete(c)),
-            contains: (c) => classes.has(c),
-            toggle: (c, force) => {
-                if (force === undefined) classes.has(c) ? classes.delete(c) : classes.add(c);
-                else if (force) classes.add(c);
-                else classes.delete(c);
-            },
-        },
-        get className() { return Array.from(classes).join(' '); },
-        set className(str) {
-            classes.clear();
-            (str || '').split(/\s+/).filter(Boolean).forEach(c => classes.add(c));
-        },
-        get textContent() { return text; },
-        set textContent(val) {
-            text = String(val);
-            if (val === '') children.length = 0;
-        },
-        innerHTML: '',
-        children,
-        appendChild: (child) => {
-            children.push(child);
-            if (child && child.id) elementRegistry[child.id] = child;
-            return child;
-        },
-        insertBefore: (child) => {
-            children.unshift(child);
-            if (child && child.id) elementRegistry[child.id] = child;
-            return child;
-        },
-        querySelector: (sel) => {
-            if (sel === '.player-name') return findByClass(el, 'player-name') || createMockElement('player-name');
-            if (sel === '.redacted-box') return findByClass(el, 'redacted-box') || createMockElement('redacted-box');
-            return createMockElement(`sub_${sel}`);
-        },
-        querySelectorAll: () => [],
-        getAttribute: (a) => attrs[a] ?? null,
-        setAttribute: (a, v) => { attrs[a] = String(v); },
-        removeAttribute: (a) => { delete attrs[a]; },
-        addEventListener: (ev, fn) => { (listeners[ev] = listeners[ev] || []).push(fn); },
-        removeEventListener: () => {},
-        remove: () => {},
-        focus: () => {},
-        click: () => { (listeners.click || []).forEach(fn => fn({ preventDefault: () => {}, stopPropagation: () => {} })); },
-    };
-    return el;
+  const classes = new Set();
+  const children = [];
+  const attrs = {};
+  const listeners = {};
+  let text = '';
+  const el = {
+    id,
+    tagName: tagName.toUpperCase(),
+    value: '',
+    disabled: false,
+    dataset: {},
+    style: {
+      display: '',
+      setProperty: function (k, v) {
+        this[k] = v;
+      },
+    },
+    classList: {
+      add: (...cls) => cls.forEach((c) => c && classes.add(c)),
+      remove: (...cls) => cls.forEach((c) => classes.delete(c)),
+      contains: (c) => classes.has(c),
+      toggle: (c, force) => {
+        if (force === undefined) classes.has(c) ? classes.delete(c) : classes.add(c);
+        else if (force) classes.add(c);
+        else classes.delete(c);
+      },
+    },
+    get className() {
+      return Array.from(classes).join(' ');
+    },
+    set className(str) {
+      classes.clear();
+      (str || '')
+        .split(/\s+/)
+        .filter(Boolean)
+        .forEach((c) => classes.add(c));
+    },
+    get textContent() {
+      return text;
+    },
+    set textContent(val) {
+      text = String(val);
+      if (val === '') children.length = 0;
+    },
+    innerHTML: '',
+    children,
+    appendChild: (child) => {
+      children.push(child);
+      if (child && child.id) elementRegistry[child.id] = child;
+      return child;
+    },
+    insertBefore: (child) => {
+      children.unshift(child);
+      if (child && child.id) elementRegistry[child.id] = child;
+      return child;
+    },
+    querySelector: (sel) => {
+      if (sel === '.player-name')
+        return findByClass(el, 'player-name') || createMockElement('player-name');
+      if (sel === '.redacted-box')
+        return findByClass(el, 'redacted-box') || createMockElement('redacted-box');
+      return createMockElement(`sub_${sel}`);
+    },
+    querySelectorAll: () => [],
+    getAttribute: (a) => attrs[a] ?? null,
+    setAttribute: (a, v) => {
+      attrs[a] = String(v);
+    },
+    removeAttribute: (a) => {
+      delete attrs[a];
+    },
+    addEventListener: (ev, fn) => {
+      (listeners[ev] = listeners[ev] || []).push(fn);
+    },
+    removeEventListener: () => {},
+    remove: () => {},
+    focus: () => {},
+    click: () => {
+      (listeners.click || []).forEach((fn) =>
+        fn({ preventDefault: () => {}, stopPropagation: () => {} })
+      );
+    },
+  };
+  return el;
 }
 
 function findByClass(node, cls) {
-    if (!node || !node.children) return null;
-    for (const c of node.children) {
-        if (c.classList && c.classList.contains(cls)) return c;
-        const deeper = findByClass(c, cls);
-        if (deeper) return deeper;
-    }
-    return null;
+  if (!node || !node.children) return null;
+  for (const c of node.children) {
+    if (c.classList && c.classList.contains(cls)) return c;
+    const deeper = findByClass(c, cls);
+    if (deeper) return deeper;
+  }
+  return null;
 }
 
 let elementRegistry = {};
 
 function createHarness(gameData, allPlayers, preseedLocalStorage = {}) {
-    elementRegistry = {};
-    const getEl = (id) => {
-        if (!elementRegistry[id]) elementRegistry[id] = createMockElement(id);
-        return elementRegistry[id];
-    };
+  elementRegistry = {};
+  const getEl = (id) => {
+    if (!elementRegistry[id]) elementRegistry[id] = createMockElement(id);
+    return elementRegistry[id];
+  };
 
-    const domListeners = {};
-    const toasts = [];
-    const modalShows = [];
+  const domListeners = {};
+  const toasts = [];
+  const modalShows = [];
 
-    const localStore = { ...preseedLocalStorage };
-    const sessionStore = {};
+  const localStore = { ...preseedLocalStorage };
+  const sessionStore = {};
 
-    const sandbox = {
-        console,
-        setTimeout: (fn) => fn(),
-        clearTimeout: () => {},
-        requestAnimationFrame: (fn) => fn(),
-        Date,
-        Math,
-        JSON,
-        Array,
-        Object,
-        String,
-        Number,
-        Boolean,
-        Set,
-        Map,
-        RegExp,
-        Error,
-        Promise,
-        parseInt,
-        parseFloat,
-        isNaN,
-        encodeURIComponent,
-        decodeURIComponent,
-        DAILY_SCORERS_GAME: JSON.parse(JSON.stringify(gameData)),
-        ALL_PLAYERS: JSON.parse(JSON.stringify(allPlayers)),
-        PUZZLE_NUMBER: 236,
-        PUZZLE_ID: 236,
-        IS_BACK_IN_TIME: false,
-        MAX_BACK_DAYS: 7,
-        GAME_NOTE: '',
-        document: {
-            documentElement: { lang: 'en', style: { setProperty: () => {} } },
-            body: createMockElement('body'),
-            scripts: [],
-            getElementById: getEl,
-            createElement: (tag) => createMockElement(`dyn_${Math.random().toString(36).slice(2)}`, tag),
-            createTextNode: (t) => ({ nodeType: 3, textContent: String(t) }),
-            createDocumentFragment: () => createMockElement('frag'),
-            querySelector: () => null,
-            querySelectorAll: () => [],
-            addEventListener: (ev, fn) => { (domListeners[ev] = domListeners[ev] || []).push(fn); },
-            removeEventListener: () => {},
-        },
-        window: {
-            location: { href: 'https://playmaker.best/games/top_scorers.html', pathname: '/games/top_scorers.html', hostname: 'playmaker.best', search: '' },
-            open: () => {},
-            addEventListener: () => {},
-            removeEventListener: () => {},
-            matchMedia: () => ({ matches: false, addEventListener: () => {} }),
-        },
-        location: { href: 'https://playmaker.best/games/top_scorers.html', pathname: '/games/top_scorers.html', hostname: 'playmaker.best', search: '' },
-        localStorage: {
-            getItem: (k) => (k in localStore ? localStore[k] : null),
-            setItem: (k, v) => { localStore[k] = String(v); },
-            removeItem: (k) => { delete localStore[k]; },
-        },
-        sessionStorage: {
-            getItem: (k) => (k in sessionStore ? sessionStore[k] : null),
-            setItem: (k, v) => { sessionStore[k] = String(v); },
-            removeItem: (k) => { delete sessionStore[k]; },
-        },
-        navigator: { userAgent: 'node-test' },
-        fetch: async () => ({ ok: false, json: async () => ({}) }),
-    };
-    sandbox.window.localStorage = sandbox.localStorage;
-    sandbox.window.sessionStorage = sandbox.sessionStorage;
-    sandbox.window.document = sandbox.document;
-    sandbox.globalThis = sandbox;
+  const sandbox = {
+    console,
+    setTimeout: (fn) => fn(),
+    clearTimeout: () => {},
+    requestAnimationFrame: (fn) => fn(),
+    Date,
+    Math,
+    JSON,
+    Array,
+    Object,
+    String,
+    Number,
+    Boolean,
+    Set,
+    Map,
+    RegExp,
+    Error,
+    Promise,
+    parseInt,
+    parseFloat,
+    isNaN,
+    encodeURIComponent,
+    decodeURIComponent,
+    DAILY_SCORERS_GAME: JSON.parse(JSON.stringify(gameData)),
+    ALL_PLAYERS: JSON.parse(JSON.stringify(allPlayers)),
+    PUZZLE_NUMBER: 236,
+    PUZZLE_ID: 236,
+    IS_BACK_IN_TIME: false,
+    MAX_BACK_DAYS: 7,
+    GAME_NOTE: '',
+    document: {
+      documentElement: { lang: 'en', style: { setProperty: () => {} } },
+      body: createMockElement('body'),
+      scripts: [],
+      getElementById: getEl,
+      createElement: (tag) => createMockElement(`dyn_${Math.random().toString(36).slice(2)}`, tag),
+      createTextNode: (t) => ({ nodeType: 3, textContent: String(t) }),
+      createDocumentFragment: () => createMockElement('frag'),
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      addEventListener: (ev, fn) => {
+        (domListeners[ev] = domListeners[ev] || []).push(fn);
+      },
+      removeEventListener: () => {},
+    },
+    window: {
+      location: {
+        href: 'https://playmaker.best/games/top_scorers.html',
+        pathname: '/games/top_scorers.html',
+        hostname: 'playmaker.best',
+        search: '',
+      },
+      open: () => {},
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      matchMedia: () => ({ matches: false, addEventListener: () => {} }),
+    },
+    location: {
+      href: 'https://playmaker.best/games/top_scorers.html',
+      pathname: '/games/top_scorers.html',
+      hostname: 'playmaker.best',
+      search: '',
+    },
+    localStorage: {
+      getItem: (k) => (k in localStore ? localStore[k] : null),
+      setItem: (k, v) => {
+        localStore[k] = String(v);
+      },
+      removeItem: (k) => {
+        delete localStore[k];
+      },
+    },
+    sessionStorage: {
+      getItem: (k) => (k in sessionStore ? sessionStore[k] : null),
+      setItem: (k, v) => {
+        sessionStore[k] = String(v);
+      },
+      removeItem: (k) => {
+        delete sessionStore[k];
+      },
+    },
+    navigator: { userAgent: 'node-test' },
+    fetch: async () => ({ ok: false, json: async () => ({}) }),
+  };
+  sandbox.window.localStorage = sandbox.localStorage;
+  sandbox.window.sessionStorage = sandbox.sessionStorage;
+  sandbox.window.document = sandbox.document;
+  sandbox.globalThis = sandbox;
 
-    vm.createContext(sandbox);
-    vm.runInContext(footyUiCode, sandbox);
-    sandbox.FootyUI = sandbox.window.FootyUI;
+  vm.createContext(sandbox);
+  vm.runInContext(footyUiCode, sandbox);
+  sandbox.FootyUI = sandbox.window.FootyUI;
 
-    // Spy on toast and modal.show
-    const origToast = sandbox.FootyUI.toast;
-    sandbox.FootyUI.toast = (msg, type, opts) => {
-        toasts.push({ msg, type });
-        if (origToast) origToast(msg, type, opts);
-    };
-    sandbox.FootyUI.showFeedback = () => {};
-    sandbox.FootyUI.trackGuess = () => {};
-    sandbox.FootyUI.trackHint = () => {};
-    sandbox.FootyUI.syncPuzzleOverrides = null;
+  // Spy on toast and modal.show
+  const origToast = sandbox.FootyUI.toast;
+  sandbox.FootyUI.toast = (msg, type, opts) => {
+    toasts.push({ msg, type });
+    if (origToast) origToast(msg, type, opts);
+  };
+  sandbox.FootyUI.showFeedback = () => {};
+  sandbox.FootyUI.trackGuess = () => {};
+  sandbox.FootyUI.trackHint = () => {};
+  sandbox.FootyUI.syncPuzzleOverrides = null;
 
-    // Expose internal state helpers by appending getters to script
-    const instrumentedScript = mainScript + `
+  // Expose internal state helpers by appending getters to script
+  const instrumentedScript =
+    mainScript +
+    `
         this.__testHooks = {
             getState: () => ({
                 score,
@@ -233,151 +275,275 @@ function createHarness(gameData, allPlayers, preseedLocalStorage = {}) {
             getModalCalls: () => modalShows,
         };
     `;
-    sandbox.modalShows = modalShows;
-    vm.runInContext(instrumentedScript, sandbox);
+  sandbox.modalShows = modalShows;
+  vm.runInContext(instrumentedScript, sandbox);
 
-    // Trigger DOMContentLoaded
-    (domListeners.DOMContentLoaded || []).forEach(fn => fn());
+  // Trigger DOMContentLoaded
+  (domListeners.DOMContentLoaded || []).forEach((fn) => fn());
 
-    // Spy on modal.show after DOMContentLoaded instantiated modal
-    vm.runInContext(`
+  // Spy on modal.show after DOMContentLoaded instantiated modal
+  vm.runInContext(
+    `
         const _origModalShow = modal.show.bind(modal);
         modal.show = (opts) => { modalShows.push(opts); _origModalShow(opts); };
-    `, sandbox);
+    `,
+    sandbox
+  );
 
-    return {
-        hooks: sandbox.__testHooks,
-        toasts,
-        modalShows,
-        localStore,
-        getEl,
-    };
+  return {
+    hooks: sandbox.__testHooks,
+    toasts,
+    modalShows,
+    localStore,
+    getEl,
+  };
 }
 
 const homonymBoard = {
-    name: 'Krasnodar (2012–2026)',
-    scorers: [
-        { player_id: 1001, player_name: 'Ari', club_name: 'Krasnodar', goals: 9, appearances: 27, nationality: 'Russia' },
-        { player_id: 1002, player_name: 'Fedor Smolov', club_name: 'Krasnodar', goals: 5, appearances: 14, nationality: 'Russia' },
-        { player_id: 1003, player_name: 'Viktor Claesson', club_name: 'Krasnodar', goals: 5, appearances: 19, nationality: 'Sweden' },
-        { player_id: 1004, player_name: 'Marcus Berg', club_name: 'Krasnodar', goals: 4, appearances: 11, nationality: 'Sweden' },
-        { player_id: 236202, player_name: 'Wanderson', club_name: 'Krasnodar', goals: 4, appearances: 14, nationality: 'Brazil' },
-        { player_id: 1006, player_name: 'Joãozinho', club_name: 'Krasnodar', goals: 4, appearances: 15, nationality: 'Russia' },
-        { player_id: 1007, player_name: 'Shapi Suleymanov', club_name: 'Krasnodar', goals: 4, appearances: 22, nationality: 'Russia' },
-        { player_id: 1008, player_name: 'Pavel Mamaev', club_name: 'Krasnodar', goals: 2, appearances: 17, nationality: 'Russia' },
-        { player_id: 130535, player_name: 'Wanderson', club_name: 'Krasnodar', goals: 2, appearances: 19, nationality: 'Brazil' },
-        { player_id: 1010, player_name: 'Ricardo Laborde', club_name: 'Krasnodar', goals: 2, appearances: 21, nationality: 'Colombia' },
-    ],
+  name: 'Krasnodar (2012–2026)',
+  scorers: [
+    {
+      player_id: 1001,
+      player_name: 'Ari',
+      club_name: 'Krasnodar',
+      goals: 9,
+      appearances: 27,
+      nationality: 'Russia',
+    },
+    {
+      player_id: 1002,
+      player_name: 'Fedor Smolov',
+      club_name: 'Krasnodar',
+      goals: 5,
+      appearances: 14,
+      nationality: 'Russia',
+    },
+    {
+      player_id: 1003,
+      player_name: 'Viktor Claesson',
+      club_name: 'Krasnodar',
+      goals: 5,
+      appearances: 19,
+      nationality: 'Sweden',
+    },
+    {
+      player_id: 1004,
+      player_name: 'Marcus Berg',
+      club_name: 'Krasnodar',
+      goals: 4,
+      appearances: 11,
+      nationality: 'Sweden',
+    },
+    {
+      player_id: 236202,
+      player_name: 'Wanderson',
+      club_name: 'Krasnodar',
+      goals: 4,
+      appearances: 14,
+      nationality: 'Brazil',
+    },
+    {
+      player_id: 1006,
+      player_name: 'Joãozinho',
+      club_name: 'Krasnodar',
+      goals: 4,
+      appearances: 15,
+      nationality: 'Russia',
+    },
+    {
+      player_id: 1007,
+      player_name: 'Shapi Suleymanov',
+      club_name: 'Krasnodar',
+      goals: 4,
+      appearances: 22,
+      nationality: 'Russia',
+    },
+    {
+      player_id: 1008,
+      player_name: 'Pavel Mamaev',
+      club_name: 'Krasnodar',
+      goals: 2,
+      appearances: 17,
+      nationality: 'Russia',
+    },
+    {
+      player_id: 130535,
+      player_name: 'Wanderson',
+      club_name: 'Krasnodar',
+      goals: 2,
+      appearances: 19,
+      nationality: 'Brazil',
+    },
+    {
+      player_id: 1010,
+      player_name: 'Ricardo Laborde',
+      club_name: 'Krasnodar',
+      goals: 2,
+      appearances: 21,
+      nationality: 'Colombia',
+    },
+  ],
 };
 
 const catalogPlayers = [
-    ...homonymBoard.scorers.map(s => ({
-        player_id: s.player_id,
-        Name: s.player_name,
-        Nationality: s.nationality,
-        Position: s.player_id === 236202 ? 'Attack' : (s.player_id === 130535 ? 'Midfield' : 'Attack'),
-        MarketValue: 5000000,
-    })),
-    { player_id: 214144, Name: 'Wanderson', Nationality: 'Brazil', Position: 'Defender', MarketValue: 0 },
+  ...homonymBoard.scorers.map((s) => ({
+    player_id: s.player_id,
+    Name: s.player_name,
+    Nationality: s.nationality,
+    Position: s.player_id === 236202 ? 'Attack' : s.player_id === 130535 ? 'Midfield' : 'Attack',
+    MarketValue: 5000000,
+  })),
+  {
+    player_id: 214144,
+    Name: 'Wanderson',
+    Nationality: 'Brazil',
+    Position: 'Defender',
+    MarketValue: 0,
+  },
 ];
 
 (async () => {
-    console.log('=== Testing Top Scorers player_id slot tracking & legacy restore ===');
+  console.log('=== Testing Top Scorers player_id slot tracking & legacy restore ===');
 
-    // Test 1: Solve both Wanderson homonyms and reach 10/10 win state
-    {
-        const env = createHarness(homonymBoard, catalogPlayers);
+  // Test 1: Solve both Wanderson homonyms and reach 10/10 win state
+  {
+    const env = createHarness(homonymBoard, catalogPlayers);
 
-        // Wrong homonym Wanderson (Defender, player_id 214144) loses a life but must NOT block valid Wandersons
-        await env.hooks.selectAndSubmit({ player_id: 214144, Name: 'Wanderson', Nationality: 'Brazil', Position: 'Defender' });
-        assert.strictEqual(env.hooks.getState().lives, 5, 'Wrong Wanderson should lose 1 life');
-        assert.strictEqual(env.hooks.getState().score, 0, 'Wrong Wanderson should not increment score');
+    // Wrong homonym Wanderson (Defender, player_id 214144) loses a life but must NOT block valid Wandersons
+    await env.hooks.selectAndSubmit({
+      player_id: 214144,
+      Name: 'Wanderson',
+      Nationality: 'Brazil',
+      Position: 'Defender',
+    });
+    assert.strictEqual(env.hooks.getState().lives, 5, 'Wrong Wanderson should lose 1 life');
+    assert.strictEqual(env.hooks.getState().score, 0, 'Wrong Wanderson should not increment score');
 
-        // Guess first valid Wanderson (Attack, player_id 236202)
-        await env.hooks.selectAndSubmit({ player_id: 236202, Name: 'Wanderson', Nationality: 'Brazil', Position: 'Attack' });
-        assert.strictEqual(env.hooks.getState().score, 1, 'First valid Wanderson should solve row 4');
-        assert.deepStrictEqual(env.hooks.getState().guessedPlayers, ['236202']);
+    // Guess first valid Wanderson (Attack, player_id 236202)
+    await env.hooks.selectAndSubmit({
+      player_id: 236202,
+      Name: 'Wanderson',
+      Nationality: 'Brazil',
+      Position: 'Attack',
+    });
+    assert.strictEqual(env.hooks.getState().score, 1, 'First valid Wanderson should solve row 4');
+    assert.deepStrictEqual(env.hooks.getState().guessedPlayers, ['236202']);
 
-        // Guessing the SAME Wanderson (236202) again must trigger duplicate toast and not solve row 8
-        const toastCountBefore = env.toasts.length;
-        await env.hooks.selectAndSubmit({ player_id: 236202, Name: 'Wanderson', Nationality: 'Brazil', Position: 'Attack' });
-        assert.strictEqual(env.hooks.getState().score, 1, 'Duplicate Wanderson 236202 must not increment score');
-        assert.strictEqual(env.toasts.length, toastCountBefore + 1, 'Duplicate Wanderson 236202 must show toast');
-        assert(env.toasts[env.toasts.length - 1].msg.includes('already guessed'));
+    // Guessing the SAME Wanderson (236202) again must trigger duplicate toast and not solve row 8
+    const toastCountBefore = env.toasts.length;
+    await env.hooks.selectAndSubmit({
+      player_id: 236202,
+      Name: 'Wanderson',
+      Nationality: 'Brazil',
+      Position: 'Attack',
+    });
+    assert.strictEqual(
+      env.hooks.getState().score,
+      1,
+      'Duplicate Wanderson 236202 must not increment score'
+    );
+    assert.strictEqual(
+      env.toasts.length,
+      toastCountBefore + 1,
+      'Duplicate Wanderson 236202 must show toast'
+    );
+    assert(env.toasts[env.toasts.length - 1].msg.includes('already guessed'));
 
-        // Guess second valid Wanderson (Midfield, player_id 130535) — must succeed!
-        await env.hooks.selectAndSubmit({ player_id: 130535, Name: 'Wanderson', Nationality: 'Brazil', Position: 'Midfield' });
-        assert.strictEqual(env.hooks.getState().score, 2, 'Second valid Wanderson should solve row 8');
-        assert.deepStrictEqual(env.hooks.getState().guessedPlayers.sort(), ['130535', '236202']);
+    // Guess second valid Wanderson (Midfield, player_id 130535) — must succeed!
+    await env.hooks.selectAndSubmit({
+      player_id: 130535,
+      Name: 'Wanderson',
+      Nationality: 'Brazil',
+      Position: 'Midfield',
+    });
+    assert.strictEqual(env.hooks.getState().score, 2, 'Second valid Wanderson should solve row 8');
+    assert.deepStrictEqual(env.hooks.getState().guessedPlayers.sort(), ['130535', '236202']);
 
-        // Solve the remaining 8 players to reach 10/10 GOLDEN BOOT win state
-        for (const s of homonymBoard.scorers) {
-            if (s.player_id === 236202 || s.player_id === 130535) continue;
-            await env.hooks.selectAndSubmit({ player_id: s.player_id, Name: s.player_name, Nationality: s.nationality });
-        }
-        const finalState = env.hooks.getState();
-        assert.strictEqual(finalState.score, 10, 'Final score must reach 10/10');
-        assert.strictEqual(finalState.gameOver, true, 'Game must end on 10/10');
-        assert.strictEqual(env.modalShows.length, 1, 'Win modal must be shown');
-        assert.strictEqual(env.modalShows[0].won, true, 'Modal must indicate a win');
-        assert.strictEqual(env.modalShows[0].title, 'GOLDEN BOOT');
-        console.log('  ✓ Test 1 passed: Both Wanderson homonyms solved cleanly to 10/10 win state');
+    // Solve the remaining 8 players to reach 10/10 GOLDEN BOOT win state
+    for (const s of homonymBoard.scorers) {
+      if (s.player_id === 236202 || s.player_id === 130535) continue;
+      await env.hooks.selectAndSubmit({
+        player_id: s.player_id,
+        Name: s.player_name,
+        Nationality: s.nationality,
+      });
     }
+    const finalState = env.hooks.getState();
+    assert.strictEqual(finalState.score, 10, 'Final score must reach 10/10');
+    assert.strictEqual(finalState.gameOver, true, 'Game must end on 10/10');
+    assert.strictEqual(env.modalShows.length, 1, 'Win modal must be shown');
+    assert.strictEqual(env.modalShows[0].won, true, 'Modal must indicate a win');
+    assert.strictEqual(env.modalShows[0].title, 'GOLDEN BOOT');
+    console.log('  ✓ Test 1 passed: Both Wanderson homonyms solved cleanly to 10/10 win state');
+  }
 
-    // Test 2: Legacy localStorage save storing player_name strings restores cleanly
-    {
-        const todayStr = new Date().toISOString().slice(0, 10);
-        const legacySave = {
-            puzzleNum: 236,
-            date: todayStr,
-            state: {
-                score: 2,
-                lives: 5,
-                guessedPlayers: ['Ari', 'Fedor Smolov'],
-                manuallyRevealed: [],
-                revealedHints: ['Marcus Berg'],
-                wrongGuesses: ['Lionel Messi'],
-            },
-        };
-        const env = createHarness(homonymBoard, catalogPlayers, {
-            footy_v2_top_scorers_inprogress: JSON.stringify(legacySave),
-        });
-        const state = env.hooks.getState();
-        assert.strictEqual(state.score, 2);
-        assert.strictEqual(state.lives, 5);
-        assert.deepStrictEqual(state.guessedPlayers.sort(), ['1001', '1002'], 'Legacy player_name entries must map to canonical player_ids');
-        assert.deepStrictEqual(state.revealedHints.sort(), ['1001', '1002', '1004']);
-        console.log('  ✓ Test 2 passed: Legacy localStorage player_name save restored cleanly to player_id keys');
-    }
+  // Test 2: Legacy localStorage save storing player_name strings restores cleanly
+  {
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const legacySave = {
+      puzzleNum: 236,
+      date: todayStr,
+      state: {
+        score: 2,
+        lives: 5,
+        guessedPlayers: ['Ari', 'Fedor Smolov'],
+        manuallyRevealed: [],
+        revealedHints: ['Marcus Berg'],
+        wrongGuesses: ['Lionel Messi'],
+      },
+    };
+    const env = createHarness(homonymBoard, catalogPlayers, {
+      footy_v2_top_scorers_inprogress: JSON.stringify(legacySave),
+    });
+    const state = env.hooks.getState();
+    assert.strictEqual(state.score, 2);
+    assert.strictEqual(state.lives, 5);
+    assert.deepStrictEqual(
+      state.guessedPlayers.sort(),
+      ['1001', '1002'],
+      'Legacy player_name entries must map to canonical player_ids'
+    );
+    assert.deepStrictEqual(state.revealedHints.sort(), ['1001', '1002', '1004']);
+    console.log(
+      '  ✓ Test 2 passed: Legacy localStorage player_name save restored cleanly to player_id keys'
+    );
+  }
 
-    // Test 3: Modern localStorage save with one Wanderson player_id restores only that row
-    {
-        const todayStr = new Date().toISOString().slice(0, 10);
-        const modernSave = {
-            puzzleNum: 236,
-            date: todayStr,
-            state: {
-                score: 1,
-                lives: 6,
-                guessedPlayers: ['236202'],
-                manuallyRevealed: [],
-                revealedHints: ['236202'],
-                wrongGuesses: [],
-            },
-        };
-        const env = createHarness(homonymBoard, catalogPlayers, {
-            footy_v2_top_scorers_inprogress: JSON.stringify(modernSave),
-        });
-        assert.deepStrictEqual(env.hooks.getState().guessedPlayers, ['236202']);
-        // Guessing the second Wanderson after restore still works
-        await env.hooks.selectAndSubmit({ player_id: 130535, Name: 'Wanderson', Nationality: 'Brazil', Position: 'Midfield' });
-        assert.strictEqual(env.hooks.getState().score, 2);
-        assert.deepStrictEqual(env.hooks.getState().guessedPlayers.sort(), ['130535', '236202']);
-        console.log('  ✓ Test 3 passed: Modern player_id save restores specific homonym row and allows guessing the other');
-    }
+  // Test 3: Modern localStorage save with one Wanderson player_id restores only that row
+  {
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const modernSave = {
+      puzzleNum: 236,
+      date: todayStr,
+      state: {
+        score: 1,
+        lives: 6,
+        guessedPlayers: ['236202'],
+        manuallyRevealed: [],
+        revealedHints: ['236202'],
+        wrongGuesses: [],
+      },
+    };
+    const env = createHarness(homonymBoard, catalogPlayers, {
+      footy_v2_top_scorers_inprogress: JSON.stringify(modernSave),
+    });
+    assert.deepStrictEqual(env.hooks.getState().guessedPlayers, ['236202']);
+    // Guessing the second Wanderson after restore still works
+    await env.hooks.selectAndSubmit({
+      player_id: 130535,
+      Name: 'Wanderson',
+      Nationality: 'Brazil',
+      Position: 'Midfield',
+    });
+    assert.strictEqual(env.hooks.getState().score, 2);
+    assert.deepStrictEqual(env.hooks.getState().guessedPlayers.sort(), ['130535', '236202']);
+    console.log(
+      '  ✓ Test 3 passed: Modern player_id save restores specific homonym row and allows guessing the other'
+    );
+  }
 
-    console.log('\n✅ ALL TOP SCORERS PLAYER_ID TESTS PASSED!');
-})().catch(err => {
-    console.error('❌ TEST FAILED:', err);
-    process.exit(1);
+  console.log('\n✅ ALL TOP SCORERS PLAYER_ID TESTS PASSED!');
+})().catch((err) => {
+  console.error('❌ TEST FAILED:', err);
+  process.exit(1);
 });

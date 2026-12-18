@@ -11,7 +11,6 @@ Comprehensive 4-Tier Test Suite for the "Played With" Vertical Short Video Gener
 import os
 import sys
 import csv
-import json
 import unittest
 from unittest.mock import patch, MagicMock
 import datetime
@@ -165,12 +164,37 @@ class TestPlayedWithSocialCopy(unittest.TestCase):
             "mystery_position": "Attack",
             "mystery_nationality": "Montenegro",
             "steps": [
-                {"step_number": 1, "teammate_name": "Valon Behrami", "appearances_together": 68, "clue_tier": "20th Most Frequent"},
-                {"step_number": 2, "teammate_name": "Matija Nastasić", "appearances_together": 77, "clue_tier": "10th Most Frequent"},
-                {"step_number": 3, "teammate_name": "Adem Ljajić", "appearances_together": 91, "clue_tier": "5th Most Frequent"},
-                {"step_number": 4, "teammate_name": "Stefan Savić", "appearances_together": 105, "clue_tier": "2nd Most Frequent"},
-                {"step_number": 5, "teammate_name": "Manuel Pasqual", "appearances_together": 126, "clue_tier": "Most Frequent"}
-            ]
+                {
+                    "step_number": 1,
+                    "teammate_name": "Valon Behrami",
+                    "appearances_together": 68,
+                    "clue_tier": "20th Most Frequent",
+                },
+                {
+                    "step_number": 2,
+                    "teammate_name": "Matija Nastasić",
+                    "appearances_together": 77,
+                    "clue_tier": "10th Most Frequent",
+                },
+                {
+                    "step_number": 3,
+                    "teammate_name": "Adem Ljajić",
+                    "appearances_together": 91,
+                    "clue_tier": "5th Most Frequent",
+                },
+                {
+                    "step_number": 4,
+                    "teammate_name": "Stefan Savić",
+                    "appearances_together": 105,
+                    "clue_tier": "2nd Most Frequent",
+                },
+                {
+                    "step_number": 5,
+                    "teammate_name": "Manuel Pasqual",
+                    "appearances_together": 126,
+                    "clue_tier": "Most Frequent",
+                },
+            ],
         }
 
     def test_social_copy_structure(self):
@@ -198,7 +222,10 @@ class TestPlayedWithSocialCopy(unittest.TestCase):
             self.skipTest("render_played_with_short.generate_social_copy not available")
         copy = rps.generate_social_copy(self.sample_puzzle)
         caption_lower = copy["caption"].lower()
-        has_cta = any(phrase in caption_lower for phrase in ["comment", "guess", "drop your guess", "who am i"])
+        has_cta = any(
+            phrase in caption_lower
+            for phrase in ["comment", "guess", "drop your guess", "who am i"]
+        )
         self.assertTrue(has_cta, "Caption must instruct viewers to comment their guess")
 
     def test_social_copy_promotes_playmaker_url(self):
@@ -214,7 +241,9 @@ class TestPlayedWithSocialCopy(unittest.TestCase):
             self.skipTest("render_played_with_short.generate_social_copy not available")
         copy = rps.generate_social_copy(self.sample_puzzle)
         title = copy["youtube_title"]
-        self.assertLess(len(title), 95, f"YouTube title '{title}' length {len(title)} is >= 95 chars")
+        self.assertLess(
+            len(title), 95, f"YouTube title '{title}' length {len(title)} is >= 95 chars"
+        )
         self.assertGreater(len(title), 10, "YouTube title too short")
 
     def test_hashtags_presence_and_format(self):
@@ -278,7 +307,11 @@ class TestPlayedWithAdaptiveTypography(unittest.TestCase):
             if width > 840:
                 overflow_rows.append((r["game_day"], clue_str, width))
 
-        self.assertEqual(len(overflow_rows), 0, f"Found {len(overflow_rows)} clues exceeding 840px at 34pt: {overflow_rows[:3]}")
+        self.assertEqual(
+            len(overflow_rows),
+            0,
+            f"Found {len(overflow_rows)} clues exceeding 840px at 34pt: {overflow_rows[:3]}",
+        )
 
     def test_all_1825_clues_fit_within_840px_with_stroke_padding(self):
         """
@@ -305,7 +338,11 @@ class TestPlayedWithAdaptiveTypography(unittest.TestCase):
                 if width > 840:
                     overflows.append((day, clue_text, width))
 
-        self.assertEqual(len(overflows), 0, f"Found {len(overflows)} clues exceeding 840px with stroke outline: {overflows[:3]}")
+        self.assertEqual(
+            len(overflows),
+            0,
+            f"Found {len(overflows)} clues exceeding 840px with stroke outline: {overflows[:3]}",
+        )
 
     def test_longest_names_adaptive_scaling(self):
         """
@@ -319,7 +356,7 @@ class TestPlayedWithAdaptiveTypography(unittest.TestCase):
                 "I played 58 games with Manuel Akanji",
                 "I played 84 games with Axel Witsel",
                 "I played 112 games with Marco Reus",
-                "I played 150 games with Pierre-Emerick Aubameyang"
+                "I played 150 games with Pierre-Emerick Aubameyang",
             ]
             size = rps.calculate_adaptive_font_size(clues, max_width=840, base_size=44, min_size=32)
             self.assertLess(size, 44, "Font size should have scaled down from base 44")
@@ -342,7 +379,7 @@ class TestPlayedWithAdaptiveTypography(unittest.TestCase):
             "Hakan Çalhanoğlu",
             "Saúl Ñíguez",
             "Wojciech Szczęsny",
-            "Martin Ødegaard"
+            "Martin Ødegaard",
         ]
         for name in special_names:
             text = f"I played 100 games with {name}"
@@ -423,12 +460,17 @@ class TestPlayedWithCLIAndContracts(unittest.TestCase):
             temp_files_created.append(tmp.name)
             return tmp
 
-        with patch("tempfile.NamedTemporaryFile", side_effect=tracking_temp_file), \
-             patch("cv2.VideoCapture") as mock_cap, \
-             patch("cv2.VideoWriter"), \
-             patch("render_played_with_short.render_played_with_frame", return_value=Image.new("RGB", (100, 100))), \
-             patch("os.path.exists", return_value=True), \
-             patch("subprocess.run") as mock_subproc:
+        with (
+            patch("tempfile.NamedTemporaryFile", side_effect=tracking_temp_file),
+            patch("cv2.VideoCapture") as mock_cap,
+            patch("cv2.VideoWriter"),
+            patch(
+                "render_played_with_short.render_played_with_frame",
+                return_value=Image.new("RGB", (100, 100)),
+            ),
+            patch("os.path.exists", return_value=True),
+            patch("subprocess.run") as mock_subproc,
+        ):
             mock_cap.return_value.isOpened.return_value = True
             mock_cap.return_value.read.return_value = (True, None)
             mock_subproc.return_value = MagicMock(returncode=1, stderr=b"FFmpeg simulated failure")
@@ -438,12 +480,14 @@ class TestPlayedWithCLIAndContracts(unittest.TestCase):
                     output_path="/tmp/test_should_fail.mp4",
                     bg_clip="dummy_bg.mp4",
                     audio_track="dummy_audio.wav",
-                    duration=7.5
+                    duration=7.5,
                 )
 
         self.assertGreater(len(temp_files_created), 0)
         for tf in temp_files_created:
-            self.assertFalse(os.path.exists(tf), f"Orphaned temporary file was not cleaned up: {tf}")
+            self.assertFalse(
+                os.path.exists(tf), f"Orphaned temporary file was not cleaned up: {tf}"
+            )
 
 
 if __name__ == "__main__":

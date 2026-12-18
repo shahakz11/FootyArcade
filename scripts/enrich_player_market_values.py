@@ -5,7 +5,6 @@ import glob
 import json
 import pickle
 import re
-import unicodedata
 
 try:
     import pandas as pd
@@ -16,42 +15,52 @@ BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
-from scripts.alias_utils import (
-    canonicalize_country,
-    is_numeric_entity_id,
-    make_custom_player_id,
-    normalize_entity_id,
-    normalize_search_text,
-)
+try:
+    from scripts.alias_utils import (
+        canonicalize_country,
+        is_numeric_entity_id,
+        make_custom_player_id,
+        normalize_entity_id,
+        normalize_search_text,
+    )
+except ImportError:
+    from alias_utils import (
+        canonicalize_country,
+        is_numeric_entity_id,
+        make_custom_player_id,
+        normalize_entity_id,
+        normalize_search_text,
+    )
 from scripts.name_normalization import strip_invisible_chars
 from scripts.nationality_utils import normalize_nationality
+
 
 def normalize_name(name):
     if not name:
         return ""
     name = strip_invisible_chars(str(name))
-    name = re.sub(r'\s*\(\d+\)$', '', name).strip()
+    name = re.sub(r"\s*\(\d+\)$", "", name).strip()
     return normalize_search_text(name)
 
 
 def to_macro_pos(pos):
-    p = (pos or '').lower().strip()
-    if not p or p == 'player' or p == 'missing':
-        return 'Player'
-    if 'goal' in p or p == 'gk':
-        return 'Goalkeeper'
-    if 'mid' in p:
-        return 'Midfield'
-    if 'def' in p or 'back' in p:
-        return 'Defender'
-    if 'att' in p or 'forward' in p or 'wing' in p or 'striker' in p:
-        return 'Attack'
-    return pos.capitalize() if pos else 'Player'
+    p = (pos or "").lower().strip()
+    if not p or p == "player" or p == "missing":
+        return "Player"
+    if "goal" in p or p == "gk":
+        return "Goalkeeper"
+    if "mid" in p:
+        return "Midfield"
+    if "def" in p or "back" in p:
+        return "Defender"
+    if "att" in p or "forward" in p or "wing" in p or "striker" in p:
+        return "Attack"
+    return pos.capitalize() if pos else "Player"
 
 
 def role_bucket(pos):
     """Separates goalkeepers from outfield players so same-nationality GK/outfield homonyms stay distinct."""
-    return 'gk' if to_macro_pos(pos).lower() == 'goalkeeper' else 'outfield'
+    return "gk" if to_macro_pos(pos).lower() == "goalkeeper" else "outfield"
 
 
 def resolve_role_bucket_pid(
@@ -166,16 +175,16 @@ def _load_local_transfermarkt_player_ids(base_dir):
     """
     by_id = {}
 
-    def _upsert(pid, name, nat='', pos='', mv=0, alias=None):
+    def _upsert(pid, name, nat="", pos="", mv=0, alias=None):
         pid = normalize_entity_id(pid)
         if not is_numeric_entity_id(pid):
             return
-        name = strip_invisible_chars(str(name or ''))
-        name = re.sub(r'\s*\(\d+\)$', '', name).strip()
+        name = strip_invisible_chars(str(name or ""))
+        name = re.sub(r"\s*\(\d+\)$", "", name).strip()
         if not name:
             return
-        nat = canonicalize_country(str(nat or '').strip())
-        pos = to_macro_pos(str(pos or '').strip())
+        nat = canonicalize_country(str(nat or "").strip())
+        pos = to_macro_pos(str(pos or "").strip())
         mv = int(float(mv or 0))
         rec = by_id.get(pid)
         if rec is None:
@@ -337,25 +346,35 @@ def _load_local_transfermarkt_player_ids(base_dir):
 
 def main():
     base_dir = BASE_DIR
-    all_players_path = os.path.join(base_dir, 'all_players.json')
-    historical_path = os.path.join(base_dir, 'historical_careers.json')
+    all_players_path = os.path.join(base_dir, "all_players.json")
+    historical_path = os.path.join(base_dir, "historical_careers.json")
 
     print(f"Loading existing all_players.json from {all_players_path}...")
-    with open(all_players_path, 'r', encoding='utf-8') as f:
+    with open(all_players_path, "r", encoding="utf-8") as f:
         existing_players = json.load(f)
     print(f"Total existing players: {len(existing_players)}")
 
     # 1. Ingest davidcariboo players, transfers & salimt profiles (if Kaggle cache + pandas available)
-    dc_dir = os.path.expanduser('~/.cache/kagglehub/datasets/davidcariboo/player-scores/versions')
-    player_files = sorted(glob.glob(dc_dir + '/**/players.csv', recursive=True)) if pd is not None else []
-    transfer_files = sorted(glob.glob(dc_dir + '/**/transfers.csv', recursive=True)) if pd is not None else []
-    salimt_dir = os.path.expanduser('~/.cache/kagglehub/datasets/xfkzujqjvx97n/football-datasets/versions')
-    salimt_profile_files = sorted(glob.glob(salimt_dir + '/**/player_profiles.csv', recursive=True)) if pd is not None else []
+    dc_dir = os.path.expanduser("~/.cache/kagglehub/datasets/davidcariboo/player-scores/versions")
+    player_files = (
+        sorted(glob.glob(dc_dir + "/**/players.csv", recursive=True)) if pd is not None else []
+    )
+    transfer_files = (
+        sorted(glob.glob(dc_dir + "/**/transfers.csv", recursive=True)) if pd is not None else []
+    )
+    salimt_dir = os.path.expanduser(
+        "~/.cache/kagglehub/datasets/xfkzujqjvx97n/football-datasets/versions"
+    )
+    salimt_profile_files = (
+        sorted(glob.glob(salimt_dir + "/**/player_profiles.csv", recursive=True))
+        if pd is not None
+        else []
+    )
 
-    market_val_by_id = {}    # player_id -> max_val
-    market_val_by_tuple = {} # (norm_name, norm_nat, norm_pos) -> max_val
+    market_val_by_id = {}  # player_id -> max_val
+    market_val_by_tuple = {}  # (norm_name, norm_nat, norm_pos) -> max_val
     nat_lookup_by_name_pos = {}  # (norm_name, norm_pos) -> set of canonical nationalities
-    nat_lookup_by_name = {}      # norm_name -> set of canonical nationalities
+    nat_lookup_by_name = {}  # norm_name -> set of canonical nationalities
 
     def _record_known_nat(raw_name, raw_nat, raw_pos=""):
         canon_nat = normalize_nationality(raw_nat)
@@ -376,21 +395,31 @@ def main():
         print(f"Loading players from {latest_player_file}...")
         df_players = pd.read_csv(latest_player_file, low_memory=False)
         for _, row in df_players.iterrows():
-            raw_name = str(row['name']) if pd.notna(row['name']) else ""
+            raw_name = str(row["name"]) if pd.notna(row["name"]) else ""
             if not raw_name:
                 continue
-            pid = normalize_entity_id(row.get('player_id'))
-            val1 = float(row['highest_market_value_in_eur']) if pd.notna(row['highest_market_value_in_eur']) else 0.0
-            val2 = float(row['market_value_in_eur']) if pd.notna(row['market_value_in_eur']) else 0.0
+            pid = normalize_entity_id(row.get("player_id"))
+            val1 = (
+                float(row["highest_market_value_in_eur"])
+                if pd.notna(row["highest_market_value_in_eur"])
+                else 0.0
+            )
+            val2 = (
+                float(row["market_value_in_eur"]) if pd.notna(row["market_value_in_eur"]) else 0.0
+            )
             val = max(val1, val2)
 
             if pid is not None and val > market_val_by_id.get(pid, 0):
                 market_val_by_id[pid] = val
 
             norm = normalize_name(raw_name)
-            canon_nat = normalize_nationality(str(row['country_of_citizenship'])) if pd.notna(row['country_of_citizenship']) else ""
+            canon_nat = (
+                normalize_nationality(str(row["country_of_citizenship"]))
+                if pd.notna(row["country_of_citizenship"])
+                else ""
+            )
             nat = normalize_name(canon_nat)
-            raw_pos = str(row['position']) if pd.notna(row['position']) else ""
+            raw_pos = str(row["position"]) if pd.notna(row["position"]) else ""
             macro_pos = to_macro_pos(raw_pos)
             pos = normalize_name(macro_pos)
             _record_known_nat(raw_name, canon_nat, macro_pos)
@@ -401,13 +430,15 @@ def main():
     if salimt_profile_files:
         latest_salimt_file = salimt_profile_files[-1]
         print(f"Loading salimt profiles from {latest_salimt_file}...")
-        df_salimt = pd.read_csv(latest_salimt_file, usecols=['player_name', 'citizenship', 'position'], low_memory=False)
+        df_salimt = pd.read_csv(
+            latest_salimt_file, usecols=["player_name", "citizenship", "position"], low_memory=False
+        )
         for _, row in df_salimt.iterrows():
-            raw_name = str(row['player_name']) if pd.notna(row['player_name']) else ""
-            if not raw_name or raw_name == 'nan':
+            raw_name = str(row["player_name"]) if pd.notna(row["player_name"]) else ""
+            if not raw_name or raw_name == "nan":
                 continue
-            raw_nat = str(row['citizenship']) if pd.notna(row['citizenship']) else ""
-            raw_pos = str(row['position']) if pd.notna(row['position']) else ""
+            raw_nat = str(row["citizenship"]) if pd.notna(row["citizenship"]) else ""
+            raw_pos = str(row["position"]) if pd.notna(row["position"]) else ""
             _record_known_nat(raw_name, raw_nat, raw_pos)
 
     # 2. Ingest davidcariboo transfers (transfer_fee as valuation floor, keyed by player_id)
@@ -415,12 +446,14 @@ def main():
         latest_transfer_file = transfer_files[-1]
         print(f"Loading transfer fees from {latest_transfer_file}...")
         df_transfers = pd.read_csv(latest_transfer_file, low_memory=False)
-        df_transfers['transfer_fee'] = pd.to_numeric(df_transfers['transfer_fee'], errors='coerce').fillna(0.0)
+        df_transfers["transfer_fee"] = pd.to_numeric(
+            df_transfers["transfer_fee"], errors="coerce"
+        ).fillna(0.0)
         for _, row in df_transfers.iterrows():
-            fee = float(row['transfer_fee'])
+            fee = float(row["transfer_fee"])
             if fee <= 0:
                 continue
-            pid = normalize_entity_id(row.get('player_id'))
+            pid = normalize_entity_id(row.get("player_id"))
             if pid is not None and fee > market_val_by_id.get(pid, 0):
                 market_val_by_id[pid] = fee
 
@@ -498,7 +531,7 @@ def main():
 
     hist_careers = {}
     if os.path.exists(historical_path):
-        with open(historical_path, 'r', encoding='utf-8') as f:
+        with open(historical_path, "r", encoding="utf-8") as f:
             hist_careers = json.load(f)
         for legend_name, info in hist_careers.items():
             norm = normalize_name(legend_name)
@@ -511,7 +544,9 @@ def main():
             market_val_by_tuple[tuple_key] = max(market_val_by_tuple.get(tuple_key, 0), 80000000)
 
     # Load local Transfermarkt IDs from repo datasets
-    local_by_id, local_by_nnp, local_by_nn, local_by_name = _load_local_transfermarkt_player_ids(base_dir)
+    local_by_id, local_by_nnp, local_by_nn, local_by_name = _load_local_transfermarkt_player_ids(
+        base_dir
+    )
     print(f"Loaded {len(local_by_id):,} authoritative local Transfermarkt player IDs.")
 
     # Record non-blank nationalities from local datasets and existing_players for blank-nationality backfilling
@@ -519,9 +554,9 @@ def main():
         if lrec["Name"] and lrec["Nationality"]:
             _record_known_nat(lrec["Name"], lrec["Nationality"], lrec["Position"])
     for p in existing_players:
-        raw_name = str(p.get('Name', '')).strip()
-        raw_nat = str(p.get('Nationality', '')).strip()
-        raw_pos = str(p.get('Position', '')).strip()
+        raw_name = str(p.get("Name", "")).strip()
+        raw_nat = str(p.get("Nationality", "")).strip()
+        raw_pos = str(p.get("Position", "")).strip()
         if raw_name and raw_nat:
             _record_known_nat(raw_name, raw_nat, raw_pos)
 
@@ -541,17 +576,17 @@ def main():
         return ""
 
     # 4. Deduplicate strictly by player_id (never merging distinct numeric Transfermarkt homonyms)
-    players_by_id = {}         # str(player_id) -> player_dict
-    tuple_to_pid = {}          # (norm_name, norm_nat, norm_pos) -> str(player_id)
-    role_to_pid = {}           # (norm_name, norm_nat, role_bucket) -> str(player_id)
+    players_by_id = {}  # str(player_id) -> player_dict
+    tuple_to_pid = {}  # (norm_name, norm_nat, norm_pos) -> str(player_id)
+    role_to_pid = {}  # (norm_name, norm_nat, role_bucket) -> str(player_id)
     claimed_local_ids = set()  # int player_ids already assigned to a player row
 
     def _upsert_player(pid, name, nat, pos, mv, aliases=None, incoming_is_numeric=None):
-        name = strip_invisible_chars(str(name or ''))
-        name = re.sub(r'\s*\(\d+\)$', '', name).strip()
+        name = strip_invisible_chars(str(name or ""))
+        name = re.sub(r"\s*\(\d+\)$", "", name).strip()
         if not name:
             return
-        nat = canonicalize_country(str(nat or '').strip())
+        nat = canonicalize_country(str(nat or "").strip())
         macro_pos = to_macro_pos(pos)
         norm = normalize_name(name)
         norm_nat = normalize_name(nat)
@@ -567,7 +602,7 @@ def main():
         val_int = max(int(mv or 0), int(floor_val or 0))
 
         pid_key = str(pid)
-        extra_aliases = [strip_invisible_chars(str(a or '')) for a in (aliases or [])]
+        extra_aliases = [strip_invisible_chars(str(a or "")) for a in (aliases or [])]
         known_al = KNOWN_PLAYER_ALIASES.get((norm, norm_nat))
         if known_al:
             extra_aliases.extend(known_al)
@@ -604,11 +639,17 @@ def main():
             if val_int > existing["MarketValue"]:
                 existing["MarketValue"] = val_int
                 # Preserve numeric Transfermarkt positions when merging a custom duplicate with higher MarketValue
-                if (incoming_is_numeric or not existing_is_num) and macro_pos and macro_pos != "Player":
+                if (
+                    (incoming_is_numeric or not existing_is_num)
+                    and macro_pos
+                    and macro_pos != "Player"
+                ):
                     existing["Position"] = macro_pos
             if not existing["Nationality"] and nat:
                 existing["Nationality"] = nat
-            if (not existing["Position"] or existing["Position"] == "Player") and macro_pos != "Player":
+            if (
+                not existing["Position"] or existing["Position"] == "Player"
+            ) and macro_pos != "Player":
                 existing["Position"] = macro_pos
             if len(name) > len(existing["Name"]) and normalize_name(existing["Name"]) in norm:
                 extra_aliases.append(existing["Name"])
@@ -622,24 +663,36 @@ def main():
     # 4a. Ingest Kaggle df_players by numeric player_id first if available
     if df_players is not None:
         for _, row in df_players.iterrows():
-            raw_name = str(row['name']) if pd.notna(row['name']) else ""
-            if not raw_name or raw_name == 'nan':
+            raw_name = str(row["name"]) if pd.notna(row["name"]) else ""
+            if not raw_name or raw_name == "nan":
                 continue
             raw_name = strip_invisible_chars(raw_name)
-            raw_name = re.sub(r'\s*\(\d+\)$', '', raw_name).strip()
+            raw_name = re.sub(r"\s*\(\d+\)$", "", raw_name).strip()
             if not raw_name:
                 continue
-            pid = normalize_entity_id(row.get('player_id'))
-            raw_nat = str(row['country_of_citizenship']) if pd.notna(row['country_of_citizenship']) else ""
+            pid = normalize_entity_id(row.get("player_id"))
+            raw_nat = (
+                str(row["country_of_citizenship"])
+                if pd.notna(row["country_of_citizenship"])
+                else ""
+            )
             nat = normalize_nationality(raw_nat)
-            pos = str(row['position']) if pd.notna(row['position']) else "Player"
-            sub_pos = str(row['sub_position']) if pd.notna(row['sub_position']) else ""
+            pos = str(row["position"]) if pd.notna(row["position"]) else "Player"
+            sub_pos = str(row["sub_position"]) if pd.notna(row["sub_position"]) else ""
             display_pos = to_macro_pos(pos if pos != "Player" else sub_pos)
-            val1 = float(row['highest_market_value_in_eur']) if pd.notna(row['highest_market_value_in_eur']) else 0.0
-            val2 = float(row['market_value_in_eur']) if pd.notna(row['market_value_in_eur']) else 0.0
+            val1 = (
+                float(row["highest_market_value_in_eur"])
+                if pd.notna(row["highest_market_value_in_eur"])
+                else 0.0
+            )
+            val2 = (
+                float(row["market_value_in_eur"]) if pd.notna(row["market_value_in_eur"]) else 0.0
+            )
             val = int(max(val1, val2))
             if not nat:
-                nat = _resolve_blank_nationality(normalize_name(raw_name), normalize_name(display_pos))
+                nat = _resolve_blank_nationality(
+                    normalize_name(raw_name), normalize_name(display_pos)
+                )
             if pid is None:
                 pid = make_custom_player_id(raw_name, nat, display_pos)
             _upsert_player(pid, raw_name, nat, display_pos, val)
@@ -661,43 +714,49 @@ def main():
     numeric_existing = []
     custom_existing = []
     for p in existing_players:
-        if is_numeric_entity_id(normalize_entity_id(p.get('player_id'))):
+        if is_numeric_entity_id(normalize_entity_id(p.get("player_id"))):
             numeric_existing.append(p)
         else:
             custom_existing.append(p)
 
     for p in numeric_existing + custom_existing:
-        raw_name = strip_invisible_chars(str(p.get('Name', '')))
+        raw_name = strip_invisible_chars(str(p.get("Name", "")))
         if not raw_name:
             continue
-        nationality = normalize_nationality(str(p.get('Nationality', '')).strip())
-        position = str(p.get('Position', '')).strip()
+        nationality = normalize_nationality(str(p.get("Nationality", "")).strip())
+        position = str(p.get("Position", "")).strip()
 
         # Fix specific historical mismatches
-        if raw_name == 'Pelé' and nationality == 'Portugal':
-            nationality = 'Brazil'
-            position = 'Attack'
-        elif raw_name == 'Roberto Baggio' and nationality == 'Brazil':
-            nationality = 'Italy'
-            position = 'Attack'
+        if raw_name == "Pelé" and nationality == "Portugal":
+            nationality = "Brazil"
+            position = "Attack"
+        elif raw_name == "Roberto Baggio" and nationality == "Brazil":
+            nationality = "Italy"
+            position = "Attack"
 
         macro_pos = to_macro_pos(position)
-        mv = int(float(p.get('MarketValue') or p.get('market_value') or 0))
+        mv = int(float(p.get("MarketValue") or p.get("market_value") or 0))
         norm = normalize_name(raw_name)
         norm_pos = normalize_name(macro_pos)
         if not nationality:
             nationality = _resolve_blank_nationality(norm, norm_pos)
         norm_nat = normalize_name(nationality)
-        existing_aliases = list(p.get('Aliases') or p.get('aliases') or [])
+        existing_aliases = list(p.get("Aliases") or p.get("aliases") or [])
 
         # Special case: Gabriel (Brazil, Defender, 75M) is Transfermarkt 435338 (Gabriel Magalhães)
-        orig_pid = normalize_entity_id(p.get('player_id'))
+        orig_pid = normalize_entity_id(p.get("player_id"))
         pid = orig_pid
         orig_is_numeric = is_numeric_entity_id(orig_pid)
-        if not orig_is_numeric and norm == 'gabriel' and norm_nat == 'brazil' and norm_pos == 'defender' and mv >= 50000000:
+        if (
+            not orig_is_numeric
+            and norm == "gabriel"
+            and norm_nat == "brazil"
+            and norm_pos == "defender"
+            and mv >= 50000000
+        ):
             pid = 435338
-            raw_name = 'Gabriel Magalhães'
-            existing_aliases.append('Gabriel')
+            raw_name = "Gabriel Magalhães"
+            existing_aliases.append("Gabriel")
             orig_is_numeric = True
 
         if not orig_is_numeric:
@@ -745,32 +804,87 @@ def main():
     # 4d. Ensure missing iconic all-time legends & historical careers are included
     guaranteed_legends = [
         {"Name": "Pelé", "Nationality": "Brazil", "Position": "Attack", "MarketValue": 180000000},
-        {"Name": "Diego Maradona", "Nationality": "Argentina", "Position": "Attack", "MarketValue": 180000000},
-        {"Name": "Johan Cruyff", "Nationality": "Netherlands", "Position": "Attack", "MarketValue": 160000000},
-        {"Name": "Ronaldo Nazário", "Nationality": "Brazil", "Position": "Attack", "MarketValue": 170000000},
-        {"Name": "Garrincha", "Nationality": "Brazil", "Position": "Attack", "MarketValue": 130000000},
-        {"Name": "Lev Yashin", "Nationality": "Russia", "Position": "Goalkeeper", "MarketValue": 120000000},
-        {"Name": "Alfredo Di Stéfano", "Nationality": "Argentina", "Position": "Attack", "MarketValue": 150000000},
-        {"Name": "Ferenc Puskás", "Nationality": "Hungary", "Position": "Attack", "MarketValue": 150000000},
-        {"Name": "Bobby Charlton", "Nationality": "England", "Position": "Midfield", "MarketValue": 120000000},
-        {"Name": "George Best", "Nationality": "Northern Ireland", "Position": "Attack", "MarketValue": 130000000},
-        {"Name": "Dino Zoff", "Nationality": "Italy", "Position": "Goalkeeper", "MarketValue": 100000000},
+        {
+            "Name": "Diego Maradona",
+            "Nationality": "Argentina",
+            "Position": "Attack",
+            "MarketValue": 180000000,
+        },
+        {
+            "Name": "Johan Cruyff",
+            "Nationality": "Netherlands",
+            "Position": "Attack",
+            "MarketValue": 160000000,
+        },
+        {
+            "Name": "Ronaldo Nazário",
+            "Nationality": "Brazil",
+            "Position": "Attack",
+            "MarketValue": 170000000,
+        },
+        {
+            "Name": "Garrincha",
+            "Nationality": "Brazil",
+            "Position": "Attack",
+            "MarketValue": 130000000,
+        },
+        {
+            "Name": "Lev Yashin",
+            "Nationality": "Russia",
+            "Position": "Goalkeeper",
+            "MarketValue": 120000000,
+        },
+        {
+            "Name": "Alfredo Di Stéfano",
+            "Nationality": "Argentina",
+            "Position": "Attack",
+            "MarketValue": 150000000,
+        },
+        {
+            "Name": "Ferenc Puskás",
+            "Nationality": "Hungary",
+            "Position": "Attack",
+            "MarketValue": 150000000,
+        },
+        {
+            "Name": "Bobby Charlton",
+            "Nationality": "England",
+            "Position": "Midfield",
+            "MarketValue": 120000000,
+        },
+        {
+            "Name": "George Best",
+            "Nationality": "Northern Ireland",
+            "Position": "Attack",
+            "MarketValue": 130000000,
+        },
+        {
+            "Name": "Dino Zoff",
+            "Nationality": "Italy",
+            "Position": "Goalkeeper",
+            "MarketValue": 100000000,
+        },
         # Ensure Émerson Conceição (Lille / Benfica, Brazil, Defender) is present in catalog
-        {"Name": "Émerson Conceição", "Nationality": "Brazil", "Position": "Defender", "MarketValue": 3000000},
+        {
+            "Name": "Émerson Conceição",
+            "Nationality": "Brazil",
+            "Position": "Defender",
+            "MarketValue": 3000000,
+        },
     ]
 
     for g in guaranteed_legends:
-        g_nat = normalize_nationality(g['Nationality'])
-        g_pos = to_macro_pos(g['Position'])
-        rkey = (normalize_name(g['Name']), normalize_name(g_nat), role_bucket(g_pos))
-        tkey = (normalize_name(g['Name']), normalize_name(g_nat), normalize_name(g_pos))
+        g_nat = normalize_nationality(g["Nationality"])
+        g_pos = to_macro_pos(g["Position"])
+        rkey = (normalize_name(g["Name"]), normalize_name(g_nat), role_bucket(g_pos))
+        tkey = (normalize_name(g["Name"]), normalize_name(g_nat), normalize_name(g_pos))
         if rkey in role_to_pid:
             pid = players_by_id[role_to_pid[rkey]]["player_id"]
         elif tkey in tuple_to_pid:
             pid = players_by_id[tuple_to_pid[tkey]]["player_id"]
         else:
-            pid = make_custom_player_id(g['Name'], g_nat, g_pos)
-        _upsert_player(pid, g['Name'], g_nat, g_pos, g['MarketValue'], incoming_is_numeric=False)
+            pid = make_custom_player_id(g["Name"], g_nat, g_pos)
+        _upsert_player(pid, g["Name"], g_nat, g_pos, g["MarketValue"], incoming_is_numeric=False)
 
     for legend_name, info in hist_careers.items():
         nat = normalize_nationality(info.get("nationality", ""))
@@ -786,20 +900,24 @@ def main():
         _upsert_player(pid, legend_name, nat, pos, 80000000, incoming_is_numeric=False)
 
     clean_players = list(players_by_id.values())
-    clean_players.sort(key=lambda x: (-x['MarketValue'], x['Name'].lower(), str(x['player_id'])))
+    clean_players.sort(key=lambda x: (-x["MarketValue"], x["Name"].lower(), str(x["player_id"])))
 
-    enriched_count = sum(1 for p in clean_players if p['MarketValue'] > 0)
-    tm_count = sum(1 for p in clean_players if is_numeric_entity_id(p['player_id']))
-    print(f"Enriched {enriched_count} / {len(clean_players)} players ({tm_count:,} numeric Transfermarkt IDs, {len(clean_players) - tm_count:,} custom IDs).")
+    enriched_count = sum(1 for p in clean_players if p["MarketValue"] > 0)
+    tm_count = sum(1 for p in clean_players if is_numeric_entity_id(p["player_id"]))
+    print(
+        f"Enriched {enriched_count} / {len(clean_players)} players ({tm_count:,} numeric Transfermarkt IDs, {len(clean_players) - tm_count:,} custom IDs)."
+    )
     print("Top 10 players by MarketValue:")
     for p in clean_players[:10]:
-        print(f"  [{p['player_id']}] {p['Name']} ({p['Nationality']} · {p['Position']}) — €{p['MarketValue']:,}")
+        print(
+            f"  [{p['player_id']}] {p['Name']} ({p['Nationality']} · {p['Position']}) — €{p['MarketValue']:,}"
+        )
 
-    with open(all_players_path, 'w', encoding='utf-8') as f:
+    with open(all_players_path, "w", encoding="utf-8") as f:
         json.dump(clean_players, f, ensure_ascii=False, indent=2)
 
     print(f"Successfully wrote {len(clean_players)} enriched players to {all_players_path}")
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

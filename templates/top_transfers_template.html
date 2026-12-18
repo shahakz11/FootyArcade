@@ -736,9 +736,6 @@
         document.getElementById('add-life-btn').addEventListener('click', () => {
             if (!gameOver) livesCtrl.add();
         });
-        document.getElementById('modal-close-btn').addEventListener('click', () => modal.hide());
-        document.getElementById('modal-close-btn2').addEventListener('click', () => modal.hide());
-        document.getElementById('modal-share-btn').addEventListener('click', doShare);
     });
 
     function checkAlreadyPlayed() {
@@ -777,6 +774,7 @@
 
         modal.show({
             isRestore: true,
+            gameId: GAME_ID,
             won: result.won,
             outcome,
             isPartial,
@@ -788,6 +786,8 @@
                     : `You already played this puzzle. Final score: ${result.score} / ${total}.`),
             score: result.score,
             maxScore: total,
+            lives: livesCtrl.get(),
+            initialLives: INITIAL_LIVES,
             streak: stats.streak,
             targetName: activeGameData.name,
             targetType: activeGameData.mode,
@@ -1515,22 +1515,6 @@
         });
 
         if (bitLinks.length) document.getElementById('bit-wrapper').classList.remove('hidden');
-    }
-
-    function doShare() {
-        FootyUI.share({
-            gameId:       GAME_ID,
-            gameName:     'Top Transfers',
-            puzzleNum,
-            score,
-            maxScore:     activeGameData.transfers.length,
-            lives:        livesCtrl.get(),
-            initialLives: INITIAL_LIVES,
-            targetName:   activeGameData.name,
-            targetType:   activeGameData.mode,
-            won:          score >= activeGameData.transfers.length,
-            url:          window.location.href
-        });
     }
 </script>
 </body>

@@ -22,47 +22,62 @@ from scripts.alias_utils import (
 from scripts.nationality_utils import normalize_nationality
 
 
-BIG5_LEAGUE_COMPS = {'GB1', 'ES1', 'IT1', 'L1', 'FR1'}
-EXTRA_DOMESTIC_EURO_COMPS = {'NL1', 'PO1', 'TR1', 'SC1', 'BE1', 'GR1', 'DK1', 'RU1', 'UKR1'}
-EXTRA_EURO_ALL_COMPS = EXTRA_DOMESTIC_EURO_COMPS | BIG5_LEAGUE_COMPS | {'CL', 'EL'}
+BIG5_LEAGUE_COMPS = {"GB1", "ES1", "IT1", "L1", "FR1"}
+EXTRA_DOMESTIC_EURO_COMPS = {"NL1", "PO1", "TR1", "SC1", "BE1", "GR1", "DK1", "RU1", "UKR1"}
+EXTRA_EURO_ALL_COMPS = EXTRA_DOMESTIC_EURO_COMPS | BIG5_LEAGUE_COMPS | {"CL", "EL"}
 
 
 def build_big5_club_era_candidates(df_apps_target):
     """Section 6b: Post-2012 club-era top scorer targets restricted to Big-5 league clubs."""
-    df_club_apps = df_apps_target[df_apps_target['competition_id'] != 'FIWC'].copy()
-    if 'player_club_id' in df_club_apps.columns:
+    df_club_apps = df_apps_target[df_apps_target["competition_id"] != "FIWC"].copy()
+    if "player_club_id" in df_club_apps.columns:
         big5_club_ids = set(
-            df_club_apps[df_club_apps['competition_id'].isin(BIG5_LEAGUE_COMPS)]['player_club_id']
+            df_club_apps[df_club_apps["competition_id"].isin(BIG5_LEAGUE_COMPS)]["player_club_id"]
             .dropna()
             .astype(int)
         )
         df_club_apps = df_club_apps[
-            df_club_apps['player_club_id'].notna() &
-            df_club_apps['player_club_id'].astype(int).isin(big5_club_ids)
+            df_club_apps["player_club_id"].notna()
+            & df_club_apps["player_club_id"].astype(int).isin(big5_club_ids)
         ].copy()
     else:
         big5_club_names = set(
-            df_club_apps[df_club_apps['competition_id'].isin(BIG5_LEAGUE_COMPS)]['club_name']
+            df_club_apps[df_club_apps["competition_id"].isin(BIG5_LEAGUE_COMPS)]["club_name"]
             .dropna()
             .astype(str)
         )
-        df_club_apps = df_club_apps[df_club_apps['club_name'].isin(big5_club_names)].copy()
+        df_club_apps = df_club_apps[df_club_apps["club_name"].isin(big5_club_names)].copy()
 
     if df_club_apps.empty:
-        return [], pd.DataFrame(columns=['club_name', 'player_id', 'player_name', 'country_of_citizenship', 'goals', 'appearances'])
+        return [], pd.DataFrame(
+            columns=[
+                "club_name",
+                "player_id",
+                "player_name",
+                "country_of_citizenship",
+                "goals",
+                "appearances",
+            ]
+        )
 
-    club_era_stats = df_club_apps.groupby(['club_name', 'player_id', 'player_name', 'country_of_citizenship']).agg(
-        goals=('goals', 'sum'),
-        appearances=('appearance_id', 'count'),
-    ).reset_index()
-    club_era_stats = club_era_stats[club_era_stats['goals'] > 0].copy()
+    club_era_stats = (
+        df_club_apps.groupby(["club_name", "player_id", "player_name", "country_of_citizenship"])
+        .agg(
+            goals=("goals", "sum"),
+            appearances=("appearance_id", "count"),
+        )
+        .reset_index()
+    )
+    club_era_stats = club_era_stats[club_era_stats["goals"] > 0].copy()
 
     club_era_candidates = []
-    for club_name, grp in club_era_stats.groupby('club_name'):
+    for club_name, grp in club_era_stats.groupby("club_name"):
         if not club_name or len(grp) < 10:
             continue
-        top10 = grp.sort_values(by=['goals', 'appearances'], ascending=[False, True]).head(10).copy()
-        total_top10_goals = int(top10['goals'].sum())
+        top10 = (
+            grp.sort_values(by=["goals", "appearances"], ascending=[False, True]).head(10).copy()
+        )
+        total_top10_goals = int(top10["goals"].sum())
         club_era_candidates.append((total_top10_goals, club_name, top10))
 
     club_era_candidates.sort(key=lambda x: (-x[0], x[1]))
@@ -84,61 +99,81 @@ def build_extra_euro_club_era_candidates(
     leagues (e.g. Austria, Norway, Croatia, Czechia, Romania, Serbia, Switzerland) do not
     ship with UEFA-only totals under a full (2012-2026) label.
     """
-    df_post2012 = df_apps_merged[df_apps_merged['season'] >= 2012].copy()
+    df_post2012 = df_apps_merged[df_apps_merged["season"] >= 2012].copy()
     if qualifying_rounds:
         df_post2012 = df_post2012[
-            ~((df_post2012['competition_id'].isin(['CL', 'EL'])) & (df_post2012['round'].isin(qualifying_rounds)))
+            ~(
+                (df_post2012["competition_id"].isin(["CL", "EL"]))
+                & (df_post2012["round"].isin(qualifying_rounds))
+            )
         ].copy()
 
     extra_domestic_club_ids = set(
-        df_post2012[df_post2012['competition_id'].isin(EXTRA_DOMESTIC_EURO_COMPS)]['player_club_id']
+        df_post2012[df_post2012["competition_id"].isin(EXTRA_DOMESTIC_EURO_COMPS)]["player_club_id"]
         .dropna()
         .astype(int)
     )
     df_euro_apps = df_post2012[
-        (df_post2012['competition_id'].isin(EXTRA_EURO_ALL_COMPS)) &
-        (df_post2012['player_club_id'].notna()) &
-        (df_post2012['player_club_id'].astype(int).isin(extra_domestic_club_ids))
+        (df_post2012["competition_id"].isin(EXTRA_EURO_ALL_COMPS))
+        & (df_post2012["player_club_id"].notna())
+        & (df_post2012["player_club_id"].astype(int).isin(extra_domestic_club_ids))
     ].copy()
 
     if df_euro_apps.empty:
-        return [], pd.DataFrame(columns=['club_name', 'player_id', 'player_name', 'country_of_citizenship', 'goals', 'appearances'])
+        return [], pd.DataFrame(
+            columns=[
+                "club_name",
+                "player_id",
+                "player_name",
+                "country_of_citizenship",
+                "goals",
+                "appearances",
+            ]
+        )
 
-    df_euro_apps['goals'] = pd.to_numeric(df_euro_apps['goals'], errors='coerce').fillna(0).astype(int)
-    df_euro_apps['club_name'] = (
-        df_euro_apps['player_club_id']
-        .map(lambda cid: club_id_to_name.get(int(cid), '') if pd.notna(cid) else '')
+    df_euro_apps["goals"] = (
+        pd.to_numeric(df_euro_apps["goals"], errors="coerce").fillna(0).astype(int)
+    )
+    df_euro_apps["club_name"] = (
+        df_euro_apps["player_club_id"]
+        .map(lambda cid: club_id_to_name.get(int(cid), "") if pd.notna(cid) else "")
         .apply(clean_club_name_fn)
     )
     df_euro_apps = df_euro_apps[
-        (df_euro_apps['club_name'].fillna('').str.strip() != '') &
-        (~df_euro_apps['club_name'].isin(existing_cand_clubs))
+        (df_euro_apps["club_name"].fillna("").str.strip() != "")
+        & (~df_euro_apps["club_name"].isin(existing_cand_clubs))
     ].copy()
-    if 'country_of_citizenship' in df_euro_apps.columns:
-        df_euro_apps = df_euro_apps.drop(columns=['country_of_citizenship'])
+    if "country_of_citizenship" in df_euro_apps.columns:
+        df_euro_apps = df_euro_apps.drop(columns=["country_of_citizenship"])
     df_euro_apps = pd.merge(
         df_euro_apps,
-        df_players[['player_id', 'country_of_citizenship']],
-        on='player_id',
-        how='left',
+        df_players[["player_id", "country_of_citizenship"]],
+        on="player_id",
+        how="left",
     )
-    df_euro_apps['country_of_citizenship'] = (
-        df_euro_apps['country_of_citizenship'].fillna('').astype(str).apply(normalize_nationality)
+    df_euro_apps["country_of_citizenship"] = (
+        df_euro_apps["country_of_citizenship"].fillna("").astype(str).apply(normalize_nationality)
     )
 
     # Aggregate ALL appearances first, then filter to players with goals > 0
-    euro_club_stats = df_euro_apps.groupby(['club_name', 'player_id', 'player_name', 'country_of_citizenship']).agg(
-        goals=('goals', 'sum'),
-        appearances=('appearance_id', 'count'),
-    ).reset_index()
-    euro_club_stats = euro_club_stats[euro_club_stats['goals'] > 0].copy()
+    euro_club_stats = (
+        df_euro_apps.groupby(["club_name", "player_id", "player_name", "country_of_citizenship"])
+        .agg(
+            goals=("goals", "sum"),
+            appearances=("appearance_id", "count"),
+        )
+        .reset_index()
+    )
+    euro_club_stats = euro_club_stats[euro_club_stats["goals"] > 0].copy()
 
     euro_club_candidates = []
-    for club_name, grp in euro_club_stats.groupby('club_name'):
+    for club_name, grp in euro_club_stats.groupby("club_name"):
         if not club_name or len(grp) < 10:
             continue
-        top10 = grp.sort_values(by=['goals', 'appearances'], ascending=[False, True]).head(10).copy()
-        euro_club_candidates.append((int(top10['goals'].sum()), club_name, top10))
+        top10 = (
+            grp.sort_values(by=["goals", "appearances"], ascending=[False, True]).head(10).copy()
+        )
+        euro_club_candidates.append((int(top10["goals"].sum()), club_name, top10))
     euro_club_candidates.sort(key=lambda x: (-x[0], x[1]))
     return euro_club_candidates, euro_club_stats
 
@@ -146,36 +181,42 @@ def build_extra_euro_club_era_candidates(
 def backfill_scorer_player_ids(existing_df, seasonal_targets, all_club_era_candidates, df_players):
     """Backfill integer player_id for preserved Days 1..N without changing targets or rankings."""
     out_df = existing_df.copy()
-    if 'player_id' not in out_df.columns:
-        out_df['player_id'] = pd.NA
+    if "player_id" not in out_df.columns:
+        out_df["player_id"] = pd.NA
 
     exact_lookup = {}
     target_name_lookup = {}
     for target_label, top10 in seasonal_targets:
         for _, r in top10.iterrows():
-            pid = int(r['player_id'])
-            norm_nm = normalize_search_text(str(r['player_name']))
-            g = int(r['goals'])
-            a = int(r['appearances'])
+            pid = int(r["player_id"])
+            norm_nm = normalize_search_text(str(r["player_name"]))
+            g = int(r["goals"])
+            a = int(r["appearances"])
             exact_lookup.setdefault((target_label, norm_nm, g, a), []).append(pid)
             target_name_lookup.setdefault((target_label, norm_nm), []).append(pid)
     for _, club_name, top10 in all_club_era_candidates:
         target_label = f"{club_name} (2012–2026)"
         for _, r in top10.iterrows():
-            pid = int(r['player_id'])
-            norm_nm = normalize_search_text(str(r['player_name']))
-            g = int(r['goals'])
-            a = int(r['appearances'])
+            pid = int(r["player_id"])
+            norm_nm = normalize_search_text(str(r["player_name"]))
+            g = int(r["goals"])
+            a = int(r["appearances"])
             exact_lookup.setdefault((target_label, norm_nm, g, a), []).append(pid)
             target_name_lookup.setdefault((target_label, norm_nm), []).append(pid)
 
     players_by_name_nat = {}
     players_by_name = {}
     if df_players is not None and not df_players.empty:
-        for _, r in df_players[['player_id', 'name', 'country_of_citizenship']].dropna(subset=['player_id', 'name']).iterrows():
-            pid = int(r['player_id'])
-            nm = normalize_search_text(str(r['name']))
-            nat = normalize_search_text(normalize_nationality(str(r.get('country_of_citizenship') or '')))
+        for _, r in (
+            df_players[["player_id", "name", "country_of_citizenship"]]
+            .dropna(subset=["player_id", "name"])
+            .iterrows()
+        ):
+            pid = int(r["player_id"])
+            nm = normalize_search_text(str(r["name"]))
+            nat = normalize_search_text(
+                normalize_nationality(str(r.get("country_of_citizenship") or ""))
+            )
             if nm:
                 players_by_name_nat.setdefault((nm, nat), []).append(pid)
                 players_by_name.setdefault(nm, []).append(pid)
@@ -183,20 +224,20 @@ def backfill_scorer_player_ids(existing_df, seasonal_targets, all_club_era_candi
     used_per_day = {}
     resolved_ids = []
     for _, row in out_df.iterrows():
-        day = int(float(row['game_day']))
+        day = int(float(row["game_day"]))
         used = used_per_day.setdefault(day, set())
-        existing_pid = row.get('player_id')
-        if pd.notna(existing_pid) and str(existing_pid).strip() != '':
+        existing_pid = row.get("player_id")
+        if pd.notna(existing_pid) and str(existing_pid).strip() != "":
             pid = int(float(existing_pid))
             used.add(pid)
             resolved_ids.append(pid)
             continue
 
-        target_label = str(row.get('selected_target') or '')
-        norm_nm = normalize_search_text(str(row.get('player_name') or ''))
-        norm_nat = normalize_search_text(normalize_nationality(str(row.get('nationality') or '')))
-        g = int(float(row.get('goals', 0) or 0))
-        a = int(float(row.get('appearances', 0) or 0))
+        target_label = str(row.get("selected_target") or "")
+        norm_nm = normalize_search_text(str(row.get("player_name") or ""))
+        norm_nat = normalize_search_text(normalize_nationality(str(row.get("nationality") or "")))
+        g = int(float(row.get("goals", 0) or 0))
+        a = int(float(row.get("appearances", 0) or 0))
 
         cands = (
             exact_lookup.get((target_label, norm_nm, g, a))
@@ -213,11 +254,13 @@ def backfill_scorer_player_ids(existing_df, seasonal_targets, all_club_era_candi
         if chosen is None and cands:
             chosen = cands[0]
         if chosen is None:
-            chosen = make_custom_player_id(str(row.get('player_name') or ''), str(row.get('nationality') or ''))
+            chosen = make_custom_player_id(
+                str(row.get("player_name") or ""), str(row.get("nationality") or "")
+            )
         used.add(chosen)
         resolved_ids.append(chosen)
 
-    out_df['player_id'] = resolved_ids
+    out_df["player_id"] = resolved_ids
     return out_df
 
 
@@ -264,11 +307,28 @@ def _has_verified_club_location(club_name, get_club_location_fn):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Build or append-expand Wave 1 transfer & scorer datasets")
-    parser.add_argument("--target-days", type=int, default=360, help="Target total days per dataset (default: 360)")
-    parser.add_argument("--preserve-days", type=int, default=180, help="Preserve existing Days 1..N verbatim (default: 180)")
-    parser.add_argument("--skip-catalogs", action="store_true", help="Skip regenerating all_players.json and all_clubs.json")
-    parser.add_argument("--only-top-scorers", action="store_true", help="Only regenerate daily_scorers_games.csv without rewriting transfer/destination CSVs")
+    parser = argparse.ArgumentParser(
+        description="Build or append-expand Wave 1 transfer & scorer datasets"
+    )
+    parser.add_argument(
+        "--target-days", type=int, default=360, help="Target total days per dataset (default: 360)"
+    )
+    parser.add_argument(
+        "--preserve-days",
+        type=int,
+        default=180,
+        help="Preserve existing Days 1..N verbatim (default: 180)",
+    )
+    parser.add_argument(
+        "--skip-catalogs",
+        action="store_true",
+        help="Skip regenerating all_players.json and all_clubs.json",
+    )
+    parser.add_argument(
+        "--only-top-scorers",
+        action="store_true",
+        help="Only regenerate daily_scorers_games.csv without rewriting transfer/destination CSVs",
+    )
     args = parser.parse_args()
     num_days = args.target_days
     preserve_days = args.preserve_days
@@ -276,17 +336,19 @@ def main():
     try:
         path = kagglehub.dataset_download("davidcariboo/player-scores")
     except Exception:
-        dc_dir = os.path.expanduser('~/.cache/kagglehub/datasets/davidcariboo/player-scores/versions')
+        dc_dir = os.path.expanduser(
+            "~/.cache/kagglehub/datasets/davidcariboo/player-scores/versions"
+        )
         if os.path.exists(dc_dir):
             versions = sorted([v for v in os.listdir(dc_dir) if v.isdigit()], key=int)
-            path = os.path.join(dc_dir, versions[-1]) if versions else os.path.join(dc_dir, '679')
+            path = os.path.join(dc_dir, versions[-1]) if versions else os.path.join(dc_dir, "679")
         else:
-            path = os.path.join(dc_dir, '679')
+            path = os.path.join(dc_dir, "679")
     print(f"davidcariboo Dataset path: {path}")
 
     # Load davidcariboo players and transfers
-    players_file = os.path.join(path, 'players.csv')
-    transfers_file = os.path.join(path, 'transfers.csv')
+    players_file = os.path.join(path, "players.csv")
+    transfers_file = os.path.join(path, "transfers.csv")
 
     df_dc_players = pd.read_csv(players_file, low_memory=False)
     df_dc_transfers = pd.read_csv(transfers_file, low_memory=False)
@@ -296,90 +358,134 @@ def main():
     try:
         salimt_path = kagglehub.dataset_download("xfkzujqjvx97n/football-datasets")
     except Exception:
-        salimt_dir = os.path.expanduser('~/.cache/kagglehub/datasets/xfkzujqjvx97n/football-datasets/versions')
+        salimt_dir = os.path.expanduser(
+            "~/.cache/kagglehub/datasets/xfkzujqjvx97n/football-datasets/versions"
+        )
         if os.path.exists(salimt_dir):
             versions = sorted([v for v in os.listdir(salimt_dir) if v.isdigit()], key=int)
-            salimt_path = os.path.join(salimt_dir, versions[-1]) if versions else os.path.join(salimt_dir, '2')
+            salimt_path = (
+                os.path.join(salimt_dir, versions[-1])
+                if versions
+                else os.path.join(salimt_dir, "2")
+            )
         else:
-            salimt_path = os.path.join(salimt_dir, '2')
+            salimt_path = os.path.join(salimt_dir, "2")
     print(f"salimt Dataset path: {salimt_path}")
 
-    salimt_profiles_file = os.path.join(salimt_path, 'player_profiles', 'player_profiles.csv')
-    salimt_transfers_file = os.path.join(salimt_path, 'transfer_history', 'transfer_history.csv')
+    salimt_profiles_file = os.path.join(salimt_path, "player_profiles", "player_profiles.csv")
+    salimt_transfers_file = os.path.join(salimt_path, "transfer_history", "transfer_history.csv")
 
     df_salimt_profiles = pd.read_csv(salimt_profiles_file, low_memory=False)
     df_salimt_transfers = pd.read_csv(salimt_transfers_file, low_memory=False)
 
     # Clean player name ID suffixes like ' (12345)' from salimt profiles & transfers
-    df_salimt_profiles['player_name'] = df_salimt_profiles['player_name'].fillna('').astype(str).str.replace(r'\s*\(\d+\)$', '', regex=True)
-    df_salimt_transfers['from_team_name'] = df_salimt_transfers['from_team_name'].fillna('').astype(str).str.replace(r'\s*\(\d+\)$', '', regex=True)
-    df_salimt_transfers['to_team_name'] = df_salimt_transfers['to_team_name'].fillna('').astype(str).str.replace(r'\s*\(\d+\)$', '', regex=True)
+    df_salimt_profiles["player_name"] = (
+        df_salimt_profiles["player_name"]
+        .fillna("")
+        .astype(str)
+        .str.replace(r"\s*\(\d+\)$", "", regex=True)
+    )
+    df_salimt_transfers["from_team_name"] = (
+        df_salimt_transfers["from_team_name"]
+        .fillna("")
+        .astype(str)
+        .str.replace(r"\s*\(\d+\)$", "", regex=True)
+    )
+    df_salimt_transfers["to_team_name"] = (
+        df_salimt_transfers["to_team_name"]
+        .fillna("")
+        .astype(str)
+        .str.replace(r"\s*\(\d+\)$", "", regex=True)
+    )
 
     # Standardize & combine player profiles
     print("Uniting player profiles...")
-    salimt_p_mapped = df_salimt_profiles[['player_id', 'player_name', 'citizenship', 'position', 'date_of_birth']].copy()
-    salimt_p_mapped.rename(columns={
-        'player_name': 'name',
-        'citizenship': 'country_of_citizenship'
-    }, inplace=True)
+    salimt_p_mapped = df_salimt_profiles[
+        ["player_id", "player_name", "citizenship", "position", "date_of_birth"]
+    ].copy()
+    salimt_p_mapped.rename(
+        columns={"player_name": "name", "citizenship": "country_of_citizenship"}, inplace=True
+    )
 
     combined_players = pd.concat([df_dc_players, salimt_p_mapped], ignore_index=True)
-    df = combined_players.groupby('player_id', as_index=False).first()
+    df = combined_players.groupby("player_id", as_index=False).first()
 
     # Clean player names and normalize primary country from dual citizenships
-    df['name'] = df['name'].fillna('').astype(str).str.replace(r'\s*\(\d+\)$', '', regex=True)
-    df['country_of_citizenship'] = df['country_of_citizenship'].fillna('').astype(str).apply(normalize_nationality)
+    df["name"] = df["name"].fillna("").astype(str).str.replace(r"\s*\(\d+\)$", "", regex=True)
+    df["country_of_citizenship"] = (
+        df["country_of_citizenship"].fillna("").astype(str).apply(normalize_nationality)
+    )
 
     print(f"Total united players: {len(df)}")
 
     # Standardize & combine transfers
     print("Uniting and deduplicating transfer histories...")
     salimt_t_mapped = df_salimt_transfers.copy()
-    salimt_t_mapped.rename(columns={
-        'season_name': 'transfer_season',
-        'from_team_id': 'from_club_id',
-        'from_team_name': 'from_club_name',
-        'to_team_id': 'to_club_id',
-        'to_team_name': 'to_club_name',
-        'value_at_transfer': 'market_value_in_eur'
-    }, inplace=True)
+    salimt_t_mapped.rename(
+        columns={
+            "season_name": "transfer_season",
+            "from_team_id": "from_club_id",
+            "from_team_name": "from_club_name",
+            "to_team_id": "to_club_id",
+            "to_team_name": "to_club_name",
+            "value_at_transfer": "market_value_in_eur",
+        },
+        inplace=True,
+    )
 
     # Map player_name if missing
-    p_name_map = df.set_index('player_id')['name'].to_dict()
-    salimt_t_mapped['player_name'] = salimt_t_mapped['player_id'].map(p_name_map)
+    p_name_map = df.set_index("player_id")["name"].to_dict()
+    salimt_t_mapped["player_name"] = salimt_t_mapped["player_id"].map(p_name_map)
 
     # Convert transfer fee to numeric, drop NaNs
-    df_dc_transfers['transfer_fee'] = pd.to_numeric(df_dc_transfers['transfer_fee'], errors='coerce')
-    salimt_t_mapped['transfer_fee'] = pd.to_numeric(salimt_t_mapped['transfer_fee'], errors='coerce')
+    df_dc_transfers["transfer_fee"] = pd.to_numeric(
+        df_dc_transfers["transfer_fee"], errors="coerce"
+    )
+    salimt_t_mapped["transfer_fee"] = pd.to_numeric(
+        salimt_t_mapped["transfer_fee"], errors="coerce"
+    )
 
     df_transfers = pd.concat([df_dc_transfers, salimt_t_mapped], ignore_index=True)
-    df_transfers.dropna(subset=['transfer_fee'], inplace=True)
-    df_transfers['player_name'] = df_transfers['player_name'].fillna('').astype(str).str.replace(r'\s*\(\d+\)$', '', regex=True).str.strip()
-    df_transfers = df_transfers[df_transfers['player_name'] != ''].copy()
+    df_transfers.dropna(subset=["transfer_fee"], inplace=True)
+    df_transfers["player_name"] = (
+        df_transfers["player_name"]
+        .fillna("")
+        .astype(str)
+        .str.replace(r"\s*\(\d+\)$", "", regex=True)
+        .str.strip()
+    )
+    df_transfers = df_transfers[df_transfers["player_name"] != ""].copy()
 
     # Manual additions for famous missing historical transfers
-    manual_transfers = pd.DataFrame([
-        {
-            'player_id': 39153,
-            'player_name': 'Gonzalo Higuaín',
-            'from_club_name': 'Napoli',
-            'to_club_name': 'Juventus',
-            'transfer_fee': 90000000.0,
-            'transfer_date': '2016-07-26',
-            'market_value_in_eur': 65000000.0
-        }
-    ])
+    manual_transfers = pd.DataFrame(
+        [
+            {
+                "player_id": 39153,
+                "player_name": "Gonzalo Higuaín",
+                "from_club_name": "Napoli",
+                "to_club_name": "Juventus",
+                "transfer_fee": 90000000.0,
+                "transfer_date": "2016-07-26",
+                "market_value_in_eur": 65000000.0,
+            }
+        ]
+    )
     df_transfers = pd.concat([df_transfers, manual_transfers], ignore_index=True)
 
     # Filter out future arranged transfers/placeholder loan expirations beyond today
-    today_str = datetime.now().strftime('%Y-%m-%d')
-    parsed_dates = pd.to_datetime(df_transfers['transfer_date'], errors='coerce')
+    today_str = datetime.now().strftime("%Y-%m-%d")
+    parsed_dates = pd.to_datetime(df_transfers["transfer_date"], errors="coerce")
     df_transfers = df_transfers[(parsed_dates.isna()) | (parsed_dates <= today_str)].copy()
 
-
     # Normalize/clean club names (Youth, B teams, different variations, corporate suffixes, trailing dots)
-    prefix_pattern = re.compile(r'^(1\.\s*FC|1\.\s*FSV|1\.\s*|FC|CF|AC|AS|SS|SV|SC|SD|CD|UD|RC|RCD|FK|SK|BK|IF|IFK|OGC|US|USM|GC|AFC|SAD|CA|CE|CS|CP|VfB|VfL|TSG|BSC|FSV|SSV|SpVgg|Club)\s+', re.I)
-    suffix_pattern = re.compile(r'\s+(Football Club|Association Football Club|Club de Fútbol|Club de Futbol|Fútbol Club|Futbol Club|Soccer Club|Sports Club|Sport Club|Athletic Club|Club|FC|CF|SC|CSC|S\.A\.D\.|R\.C\.D\.|C\.D\.|F\.C\.|C\.F\.|AF|FK|SK|BK|SV|EV|e\.V\.|eV|AC|SD|UD|RC|SAD|Res|Reserves|Youth|Yth|Academy|Junioren|Castilla|II|B|U-?\d+|Sub-?\d+|Sub\s*\d+|Under-?\d+|Under\s*\d+)\b', re.I)
+    prefix_pattern = re.compile(
+        r"^(1\.\s*FC|1\.\s*FSV|1\.\s*|FC|CF|AC|AS|SS|SV|SC|SD|CD|UD|RC|RCD|FK|SK|BK|IF|IFK|OGC|US|USM|GC|AFC|SAD|CA|CE|CS|CP|VfB|VfL|TSG|BSC|FSV|SSV|SpVgg|Club)\s+",
+        re.I,
+    )
+    suffix_pattern = re.compile(
+        r"\s+(Football Club|Association Football Club|Club de Fútbol|Club de Futbol|Fútbol Club|Futbol Club|Soccer Club|Sports Club|Sport Club|Athletic Club|Club|FC|CF|SC|CSC|S\.A\.D\.|R\.C\.D\.|C\.D\.|F\.C\.|C\.F\.|AF|FK|SK|BK|SV|EV|e\.V\.|eV|AC|SD|UD|RC|SAD|Res|Reserves|Youth|Yth|Academy|Junioren|Castilla|II|B|U-?\d+|Sub-?\d+|Sub\s*\d+|Under-?\d+|Under\s*\d+)\b",
+        re.I,
+    )
 
     # Load aliases from private/aliases_config.json if available
     alias_cfg = load_aliases_config()
@@ -387,106 +493,247 @@ def main():
 
     default_aliases = {
         # Germany
-        'Leipzig': 'RB Leipzig', 'RB Leipzig': 'RB Leipzig', 'RB Leipzig.': 'RB Leipzig', 'S. Leipzig': 'RB Leipzig', 'RasenBallsport Leipzig': 'RB Leipzig', 'Rasenballsport Leipzig': 'RB Leipzig',
-        'Bor. Dortmund': 'Borussia Dortmund', 'B. Dortmund': 'Borussia Dortmund', 'Dortmund': 'Borussia Dortmund',
-        'FC Bayern': 'Bayern Munich', 'Bayern München': 'Bayern Munich', 'FC Bayern München': 'Bayern Munich', 'Bayern Munich': 'Bayern Munich',
-        'Bayer 04 Leverkusen': 'Bayer Leverkusen', 'B. Leverkusen': 'Bayer Leverkusen', 'Leverkusen': 'Bayer Leverkusen', 'Bayer Leverkusen': 'Bayer Leverkusen',
-        'M\'gladbach': 'Borussia Mönchengladbach', 'B. M\'gladbach': 'Borussia Mönchengladbach', 'Bor. M\'gladbach': 'Borussia Mönchengladbach', 'Borussia M\'gladbach': 'Borussia Mönchengladbach', 'Borussia Mönchengladbach': 'Borussia Mönchengladbach',
-        '1.FC Kaiserslautern': 'Kaiserslautern', '1. FC Kaiserslautern': 'Kaiserslautern', 'K\'lautern': 'Kaiserslautern',
-        '1.FC Nürnberg': 'Nuremberg', '1. FC Nürnberg': 'Nuremberg', '1.FC Nuremberg': 'Nuremberg', 'Nürnberg': 'Nuremberg', 'Nuremberg': 'Nuremberg',
-        '1.FC Köln': 'Köln', '1. FC Köln': 'Köln', 'FC Köln': 'Köln', 'Koln': 'Köln',
-        '1.FC Magdeburg': 'Magdeburg', '1. FC Magdeburg': 'Magdeburg',
-        '1.FC Union Berlin': 'Union Berlin', '1. FC Union Berlin': 'Union Berlin', 'Union Berlin': 'Union Berlin',
-        '1.FSV Mainz 05': 'Mainz 05', '1. FSV Mainz 05': 'Mainz 05', 'FSV Mainz 05': 'Mainz 05', 'Mainz 05': 'Mainz 05', 'Mainz': 'Mainz 05',
-        'VfB Stuttgart': 'Stuttgart', 'Stuttgart': 'Stuttgart',
-        'VfL Wolfsburg': 'Wolfsburg', 'Wolfsburg': 'Wolfsburg',
-        'VfL Bochum': 'Bochum', 'Bochum': 'Bochum',
-        'TSG 1899 Hoffenheim': 'Hoffenheim', 'TSG Hoffenheim': 'Hoffenheim', 'Hoffenheim': 'Hoffenheim',
-        'Hertha BSC': 'Hertha Berlin', 'Hertha Berlin': 'Hertha Berlin',
-        'Schalke 04': 'Schalke', 'FC Schalke 04': 'Schalke', 'Schalke': 'Schalke',
-
+        "Leipzig": "RB Leipzig",
+        "RB Leipzig": "RB Leipzig",
+        "RB Leipzig.": "RB Leipzig",
+        "S. Leipzig": "RB Leipzig",
+        "RasenBallsport Leipzig": "RB Leipzig",
+        "Rasenballsport Leipzig": "RB Leipzig",
+        "Bor. Dortmund": "Borussia Dortmund",
+        "B. Dortmund": "Borussia Dortmund",
+        "Dortmund": "Borussia Dortmund",
+        "FC Bayern": "Bayern Munich",
+        "Bayern München": "Bayern Munich",
+        "FC Bayern München": "Bayern Munich",
+        "Bayern Munich": "Bayern Munich",
+        "Bayer 04 Leverkusen": "Bayer Leverkusen",
+        "B. Leverkusen": "Bayer Leverkusen",
+        "Leverkusen": "Bayer Leverkusen",
+        "Bayer Leverkusen": "Bayer Leverkusen",
+        "M'gladbach": "Borussia Mönchengladbach",
+        "B. M'gladbach": "Borussia Mönchengladbach",
+        "Bor. M'gladbach": "Borussia Mönchengladbach",
+        "Borussia M'gladbach": "Borussia Mönchengladbach",
+        "Borussia Mönchengladbach": "Borussia Mönchengladbach",
+        "1.FC Kaiserslautern": "Kaiserslautern",
+        "1. FC Kaiserslautern": "Kaiserslautern",
+        "K'lautern": "Kaiserslautern",
+        "1.FC Nürnberg": "Nuremberg",
+        "1. FC Nürnberg": "Nuremberg",
+        "1.FC Nuremberg": "Nuremberg",
+        "Nürnberg": "Nuremberg",
+        "Nuremberg": "Nuremberg",
+        "1.FC Köln": "Köln",
+        "1. FC Köln": "Köln",
+        "FC Köln": "Köln",
+        "Koln": "Köln",
+        "1.FC Magdeburg": "Magdeburg",
+        "1. FC Magdeburg": "Magdeburg",
+        "1.FC Union Berlin": "Union Berlin",
+        "1. FC Union Berlin": "Union Berlin",
+        "Union Berlin": "Union Berlin",
+        "1.FSV Mainz 05": "Mainz 05",
+        "1. FSV Mainz 05": "Mainz 05",
+        "FSV Mainz 05": "Mainz 05",
+        "Mainz 05": "Mainz 05",
+        "Mainz": "Mainz 05",
+        "VfB Stuttgart": "Stuttgart",
+        "Stuttgart": "Stuttgart",
+        "VfL Wolfsburg": "Wolfsburg",
+        "Wolfsburg": "Wolfsburg",
+        "VfL Bochum": "Bochum",
+        "Bochum": "Bochum",
+        "TSG 1899 Hoffenheim": "Hoffenheim",
+        "TSG Hoffenheim": "Hoffenheim",
+        "Hoffenheim": "Hoffenheim",
+        "Hertha BSC": "Hertha Berlin",
+        "Hertha Berlin": "Hertha Berlin",
+        "Schalke 04": "Schalke",
+        "FC Schalke 04": "Schalke",
+        "Schalke": "Schalke",
         # England
-        'Man City': 'Manchester City', 'Manchester City': 'Manchester City',
-        'Man United': 'Manchester United', 'Man Utd': 'Manchester United', 'Manchester United': 'Manchester United',
-        'Spurs': 'Tottenham Hotspur', 'Tottenham': 'Tottenham Hotspur', 'Tottenham Hotspur': 'Tottenham Hotspur',
-        'Arsenal': 'Arsenal', 'Chelsea': 'Chelsea', 'Liverpool': 'Liverpool', 'Everton': 'Everton',
-        'Newcastle': 'Newcastle United', 'Newcastle United': 'Newcastle United',
-        'West Ham': 'West Ham United', 'West Ham United': 'West Ham United',
-        'Wolves': 'Wolverhampton Wanderers', 'Wolverhampton Wanderers': 'Wolverhampton Wanderers', 'Wolverhampton': 'Wolverhampton Wanderers',
-        'Leicester': 'Leicester City', 'Leicester City': 'Leicester City',
-        'Leeds': 'Leeds United', 'Leeds United': 'Leeds United',
-        'Brighton': 'Brighton & Hove Albion', 'Brighton & Hove Albion': 'Brighton & Hove Albion', 'Brighton and Hove Albion': 'Brighton & Hove Albion',
-
+        "Man City": "Manchester City",
+        "Manchester City": "Manchester City",
+        "Man United": "Manchester United",
+        "Man Utd": "Manchester United",
+        "Manchester United": "Manchester United",
+        "Spurs": "Tottenham Hotspur",
+        "Tottenham": "Tottenham Hotspur",
+        "Tottenham Hotspur": "Tottenham Hotspur",
+        "Arsenal": "Arsenal",
+        "Chelsea": "Chelsea",
+        "Liverpool": "Liverpool",
+        "Everton": "Everton",
+        "Newcastle": "Newcastle United",
+        "Newcastle United": "Newcastle United",
+        "West Ham": "West Ham United",
+        "West Ham United": "West Ham United",
+        "Wolves": "Wolverhampton Wanderers",
+        "Wolverhampton Wanderers": "Wolverhampton Wanderers",
+        "Wolverhampton": "Wolverhampton Wanderers",
+        "Leicester": "Leicester City",
+        "Leicester City": "Leicester City",
+        "Leeds": "Leeds United",
+        "Leeds United": "Leeds United",
+        "Brighton": "Brighton & Hove Albion",
+        "Brighton & Hove Albion": "Brighton & Hove Albion",
+        "Brighton and Hove Albion": "Brighton & Hove Albion",
         # Spain
-        'Real Madrid': 'Real Madrid', 'FC Barcelona': 'Barcelona', 'Barca': 'Barcelona', 'Barcelona': 'Barcelona',
-        'Atlético Madrid': 'Atletico Madrid', 'Atlético': 'Atletico Madrid', 'Atletico': 'Atletico Madrid', 'Atletico Madrid': 'Atletico Madrid',
-        'Athletic Bilbao': 'Athletic Bilbao', 'Athletic Club': 'Athletic Bilbao',
-        'Sevilla FC': 'Sevilla', 'Sevilla': 'Sevilla',
-        'Real Betis': 'Real Betis', 'Betis': 'Real Betis',
-        'Real Sociedad': 'Real Sociedad', 'R. Sociedad': 'Real Sociedad', 'Real Sociedad B': 'Real Sociedad',
-        'Villarreal CF': 'Villarreal', 'Villarreal': 'Villarreal',
-        'Valencia CF': 'Valencia', 'Valencia': 'Valencia',
-        'UD Almería': 'Almería', 'Almería': 'Almería', 'Almeria': 'Almería',
-        'CD Alcoyano': 'Alcoyano', 'Alcoyano': 'Alcoyano',
-        'RCD Espanyol': 'Espanyol', 'Espanyol': 'Espanyol',
-        'RCD Mallorca': 'Mallorca', 'Mallorca': 'Mallorca',
-        'Celta de Vigo': 'Celta Vigo', 'Celta Vigo': 'Celta Vigo',
-        'Osasuna': 'Osasuna', 'CA Osasuna': 'Osasuna',
-
+        "Real Madrid": "Real Madrid",
+        "FC Barcelona": "Barcelona",
+        "Barca": "Barcelona",
+        "Barcelona": "Barcelona",
+        "Atlético Madrid": "Atletico Madrid",
+        "Atlético": "Atletico Madrid",
+        "Atletico": "Atletico Madrid",
+        "Atletico Madrid": "Atletico Madrid",
+        "Athletic Bilbao": "Athletic Bilbao",
+        "Athletic Club": "Athletic Bilbao",
+        "Sevilla FC": "Sevilla",
+        "Sevilla": "Sevilla",
+        "Real Betis": "Real Betis",
+        "Betis": "Real Betis",
+        "Real Sociedad": "Real Sociedad",
+        "R. Sociedad": "Real Sociedad",
+        "Real Sociedad B": "Real Sociedad",
+        "Villarreal CF": "Villarreal",
+        "Villarreal": "Villarreal",
+        "Valencia CF": "Valencia",
+        "Valencia": "Valencia",
+        "UD Almería": "Almería",
+        "Almería": "Almería",
+        "Almeria": "Almería",
+        "CD Alcoyano": "Alcoyano",
+        "Alcoyano": "Alcoyano",
+        "RCD Espanyol": "Espanyol",
+        "Espanyol": "Espanyol",
+        "RCD Mallorca": "Mallorca",
+        "Mallorca": "Mallorca",
+        "Celta de Vigo": "Celta Vigo",
+        "Celta Vigo": "Celta Vigo",
+        "Osasuna": "Osasuna",
+        "CA Osasuna": "Osasuna",
         # Italy
-        'Inter Milan': 'Inter', 'FC Internazionale Milano': 'Inter', 'Internazionale': 'Inter', 'Inter': 'Inter',
-        'AC Milan': 'AC Milan', 'Milan': 'AC Milan',
-        'Juventus': 'Juventus', 'SSC Napoli': 'Napoli', 'Napoli': 'Napoli',
-        'AS Roma': 'Roma', 'Roma': 'Roma', 'Associazione Sportiva Roma': 'Roma',
-        'SS Lazio': 'Lazio', 'Lazio': 'Lazio', 'Società Sportiva Lazio S.p.A.': 'Lazio', 'Società Sportiva Lazio S.p.A': 'Lazio',
-        'ACF Fiorentina': 'Fiorentina', 'Fiorentina': 'Fiorentina',
-        'Atalanta BC': 'Atalanta', 'Atalanta': 'Atalanta',
-        'Bologna Football Club 1909': 'Bologna', 'Bologna': 'Bologna',
-        'Parma Calcio 1913': 'Parma', 'Cagliari Calcio': 'Cagliari', 'Udinese Calcio': 'Udinese',
-        'Brescia Calcio': 'Brescia', 'Benevento Calcio': 'Benevento', 'Frosinone Calcio': 'Frosinone', 'Spezia Calcio': 'Spezia',
-        'Real Betis Balompié': 'Real Betis', '1. Fußballclub Heidenheim 1846': 'Heidenheim',
-        'Torino FC': 'Torino', 'Torino': 'Torino',
-        'AC Monaco': 'Monaco', 'AS Monaco': 'Monaco', 'Monaco': 'Monaco',
-        'AC Ajaccio': 'Ajaccio', 'AS Ajaccio': 'Ajaccio', 'Ajaccio': 'Ajaccio',
-
+        "Inter Milan": "Inter",
+        "FC Internazionale Milano": "Inter",
+        "Internazionale": "Inter",
+        "Inter": "Inter",
+        "AC Milan": "AC Milan",
+        "Milan": "AC Milan",
+        "Juventus": "Juventus",
+        "SSC Napoli": "Napoli",
+        "Napoli": "Napoli",
+        "AS Roma": "Roma",
+        "Roma": "Roma",
+        "Associazione Sportiva Roma": "Roma",
+        "SS Lazio": "Lazio",
+        "Lazio": "Lazio",
+        "Società Sportiva Lazio S.p.A.": "Lazio",
+        "Società Sportiva Lazio S.p.A": "Lazio",
+        "ACF Fiorentina": "Fiorentina",
+        "Fiorentina": "Fiorentina",
+        "Atalanta BC": "Atalanta",
+        "Atalanta": "Atalanta",
+        "Bologna Football Club 1909": "Bologna",
+        "Bologna": "Bologna",
+        "Parma Calcio 1913": "Parma",
+        "Cagliari Calcio": "Cagliari",
+        "Udinese Calcio": "Udinese",
+        "Brescia Calcio": "Brescia",
+        "Benevento Calcio": "Benevento",
+        "Frosinone Calcio": "Frosinone",
+        "Spezia Calcio": "Spezia",
+        "Real Betis Balompié": "Real Betis",
+        "1. Fußballclub Heidenheim 1846": "Heidenheim",
+        "Torino FC": "Torino",
+        "Torino": "Torino",
+        "AC Monaco": "Monaco",
+        "AS Monaco": "Monaco",
+        "Monaco": "Monaco",
+        "AC Ajaccio": "Ajaccio",
+        "AS Ajaccio": "Ajaccio",
+        "Ajaccio": "Ajaccio",
         # France
-        'Paris SG': 'Paris Saint-Germain', 'PSG': 'Paris Saint-Germain', 'Paris Saint-Germain': 'Paris Saint-Germain',
-        'Paris FC': 'Paris FC', 'Paris FC.': 'Paris FC', 'Paris FC B': 'Paris FC', 'Paris FC U19': 'Paris FC', 'Paris FC U17': 'Paris FC', 'Paris FC Yth.': 'Paris FC',
-        'Olympique Marseille': 'Marseille', 'Olympique de Marseille': 'Marseille', 'OM': 'Marseille', 'Marseille': 'Marseille',
-        'Olympique Lyon': 'Lyon', 'Olympique Lyonnais': 'Lyon', 'OL': 'Lyon', 'Lyon': 'Lyon',
-        'AS Saint-Étienne': 'Saint-Étienne', 'Saint-Étienne': 'Saint-Étienne', 'Saint-Etienne': 'Saint-Étienne',
-        'LOSC Lille': 'Lille', 'Lille OSC': 'Lille', 'Lille': 'Lille',
-        'OGC Nice': 'Nice', 'Nice': 'Nice',
-        'FC Nantes': 'Nantes', 'Nantes': 'Nantes',
-        'Stade Rennais': 'Rennes', 'Rennes': 'Rennes',
-
+        "Paris SG": "Paris Saint-Germain",
+        "PSG": "Paris Saint-Germain",
+        "Paris Saint-Germain": "Paris Saint-Germain",
+        "Paris FC": "Paris FC",
+        "Paris FC.": "Paris FC",
+        "Paris FC B": "Paris FC",
+        "Paris FC U19": "Paris FC",
+        "Paris FC U17": "Paris FC",
+        "Paris FC Yth.": "Paris FC",
+        "Olympique Marseille": "Marseille",
+        "Olympique de Marseille": "Marseille",
+        "OM": "Marseille",
+        "Marseille": "Marseille",
+        "Olympique Lyon": "Lyon",
+        "Olympique Lyonnais": "Lyon",
+        "OL": "Lyon",
+        "Lyon": "Lyon",
+        "AS Saint-Étienne": "Saint-Étienne",
+        "Saint-Étienne": "Saint-Étienne",
+        "Saint-Etienne": "Saint-Étienne",
+        "LOSC Lille": "Lille",
+        "Lille OSC": "Lille",
+        "Lille": "Lille",
+        "OGC Nice": "Nice",
+        "Nice": "Nice",
+        "FC Nantes": "Nantes",
+        "Nantes": "Nantes",
+        "Stade Rennais": "Rennes",
+        "Rennes": "Rennes",
         # Portugal / Netherlands / Turkey / Others
-        'Sporting CP': 'Sporting CP', 'Sporting Lisbon': 'Sporting CP', 'Sporting': 'Sporting CP',
-        'SL Benfica': 'Benfica', 'Benfica': 'Benfica',
-        'FC Porto': 'Porto', 'Porto': 'Porto',
-        'AFC Ajax': 'Ajax', 'Ajax': 'Ajax',
-        'PSV Eindhoven': 'PSV Eindhoven', 'PSV': 'PSV Eindhoven',
-        'Feyenoord Rotterdam': 'Feyenoord', 'Feyenoord': 'Feyenoord',
-        'Galatasaray SK': 'Galatasaray', 'Galatasaray': 'Galatasaray',
-        'Fenerbahçe SK': 'Fenerbahce', 'Fenerbahce SK': 'Fenerbahce', 'Fenerbahce': 'Fenerbahce',
-        'Beşiktaş JK': 'Besiktas', 'Besiktas JK': 'Besiktas', 'Besiktas': 'Besiktas',
-
+        "Sporting CP": "Sporting CP",
+        "Sporting Lisbon": "Sporting CP",
+        "Sporting": "Sporting CP",
+        "SL Benfica": "Benfica",
+        "Benfica": "Benfica",
+        "FC Porto": "Porto",
+        "Porto": "Porto",
+        "AFC Ajax": "Ajax",
+        "Ajax": "Ajax",
+        "PSV Eindhoven": "PSV Eindhoven",
+        "PSV": "PSV Eindhoven",
+        "Feyenoord Rotterdam": "Feyenoord",
+        "Feyenoord": "Feyenoord",
+        "Galatasaray SK": "Galatasaray",
+        "Galatasaray": "Galatasaray",
+        "Fenerbahçe SK": "Fenerbahce",
+        "Fenerbahce SK": "Fenerbahce",
+        "Fenerbahce": "Fenerbahce",
+        "Beşiktaş JK": "Besiktas",
+        "Besiktas JK": "Besiktas",
+        "Besiktas": "Besiktas",
         # Saudi / Gulf
-        'Al-Nassr': 'Al-Nassr', 'Al Nassr': 'Al-Nassr', 'Al-Nassr FC': 'Al-Nassr',
-        'Al-Hilal': 'Al-Hilal', 'Al Hilal': 'Al-Hilal',
-        'Al-Ittihad': 'Al-Ittihad', 'Al Ittihad': 'Al-Ittihad',
-        'Al-Ahli': 'Al-Ahli', 'Al Ahli': 'Al-Ahli', 'Al-Ahly': 'Al-Ahli',
-        'Al-Ettifaq': 'Al-Ettifaq', 'Al Ettifaq': 'Al-Ettifaq',
-        'Al-Fateh': 'Al-Fateh', 'Al Fateh': 'Al-Fateh',
-        'Al-Fayha': 'Al-Fayha', 'Al Fayha': 'Al-Fayha',
-        'Al-Gharafa': 'Al-Gharafa',
-        'Al-Hazem': 'Al-Hazem',
-        'Al-Shabab': 'Al-Shabab', 'Al Shabab': 'Al-Shabab',
-        'Al-Taawoun': 'Al-Taawoun',
-        'Al-Kholood': 'Al-Kholood', 'Al Kholood': 'Al-Kholood',
-        'Al-Najma': 'Al-Najma',
-        'Al-Okhdood': 'Al-Okhdood', 'Al Okhdood': 'Al-Okhdood',
-        'Al-Qadsiah': 'Al-Qadsiah', 'Al Qadsiah': 'Al-Qadsiah',
+        "Al-Nassr": "Al-Nassr",
+        "Al Nassr": "Al-Nassr",
+        "Al-Nassr FC": "Al-Nassr",
+        "Al-Hilal": "Al-Hilal",
+        "Al Hilal": "Al-Hilal",
+        "Al-Ittihad": "Al-Ittihad",
+        "Al Ittihad": "Al-Ittihad",
+        "Al-Ahli": "Al-Ahli",
+        "Al Ahli": "Al-Ahli",
+        "Al-Ahly": "Al-Ahli",
+        "Al-Ettifaq": "Al-Ettifaq",
+        "Al Ettifaq": "Al-Ettifaq",
+        "Al-Fateh": "Al-Fateh",
+        "Al Fateh": "Al-Fateh",
+        "Al-Fayha": "Al-Fayha",
+        "Al Fayha": "Al-Fayha",
+        "Al-Gharafa": "Al-Gharafa",
+        "Al-Hazem": "Al-Hazem",
+        "Al-Shabab": "Al-Shabab",
+        "Al Shabab": "Al-Shabab",
+        "Al-Taawoun": "Al-Taawoun",
+        "Al-Kholood": "Al-Kholood",
+        "Al Kholood": "Al-Kholood",
+        "Al-Najma": "Al-Najma",
+        "Al-Okhdood": "Al-Okhdood",
+        "Al Okhdood": "Al-Okhdood",
+        "Al-Qadsiah": "Al-Qadsiah",
+        "Al Qadsiah": "Al-Qadsiah",
     }
 
     # Merge: loaded aliases from config override default_aliases
@@ -495,10 +742,10 @@ def main():
 
     def clean_club_name(val):
         if not isinstance(val, str):
-            return ''
-        val = val.strip().strip('.').strip('"').strip("'")
+            return ""
+        val = val.strip().strip(".").strip('"').strip("'")
         if not val:
-            return ''
+            return ""
 
         if val in aliases:
             return aliases[val]
@@ -507,11 +754,11 @@ def main():
             return normalized_aliases[norm_val]
 
         cleaned = val
-        cleaned = prefix_pattern.sub('', cleaned)
-        cleaned = suffix_pattern.sub('', cleaned)
-        cleaned = prefix_pattern.sub('', cleaned)
-        cleaned = suffix_pattern.sub('', cleaned)
-        cleaned = cleaned.strip().strip('.')
+        cleaned = prefix_pattern.sub("", cleaned)
+        cleaned = suffix_pattern.sub("", cleaned)
+        cleaned = prefix_pattern.sub("", cleaned)
+        cleaned = suffix_pattern.sub("", cleaned)
+        cleaned = cleaned.strip().strip(".")
 
         if cleaned in aliases:
             return aliases[cleaned]
@@ -519,31 +766,35 @@ def main():
         if norm_cleaned in normalized_aliases:
             return normalized_aliases[norm_cleaned]
 
-        if cleaned.startswith('Al ') and not cleaned.startswith('Al-'):
-            cleaned = 'Al-' + cleaned[3:]
+        if cleaned.startswith("Al ") and not cleaned.startswith("Al-"):
+            cleaned = "Al-" + cleaned[3:]
 
         return cleaned if cleaned else val
 
     print("Normalizing club names in dataset...")
     # Track youth/reserve rows BEFORE stripping suffixes so youth club_ids (e.g. Arsenal 9249,
     # Porto 10331, Ajax 8817, Man City 6930/9265) never leak onto senior canonical club keys.
-    clubs_file_early = os.path.join(path, 'clubs.csv')
+    clubs_file_early = os.path.join(path, "clubs.csv")
     senior_cid_by_canon = {}
     if os.path.exists(clubs_file_early):
         try:
             df_clubs_early = pd.read_csv(clubs_file_early)
             for _, crow in df_clubs_early.iterrows():
-                raw_cn = str(crow.get('name') or '').strip()
-                raw_cid = normalize_entity_id(crow.get('club_id'))
-                if raw_cn and is_numeric_entity_id(raw_cid) and not is_youth_or_reserve_club_name(raw_cn):
+                raw_cn = str(crow.get("name") or "").strip()
+                raw_cid = normalize_entity_id(crow.get("club_id"))
+                if (
+                    raw_cn
+                    and is_numeric_entity_id(raw_cid)
+                    and not is_youth_or_reserve_club_name(raw_cn)
+                ):
                     ck = canonicalize_club_key(clean_club_name(raw_cn))
                     if ck and (ck not in senior_cid_by_canon or raw_cid < senior_cid_by_canon[ck]):
                         senior_cid_by_canon[ck] = raw_cid
         except Exception:
             pass
 
-    for id_col, name_col in (('from_club_id', 'from_club_name'), ('to_club_id', 'to_club_name')):
-        raw_series = df_transfers[name_col].fillna('').astype(str)
+    for id_col, name_col in (("from_club_id", "from_club_name"), ("to_club_id", "to_club_name")):
+        raw_series = df_transfers[name_col].fillna("").astype(str)
         youth_mask = raw_series.apply(is_youth_or_reserve_club_name)
         df_transfers[name_col] = raw_series.apply(clean_club_name)
         if id_col in df_transfers.columns:
@@ -562,11 +813,11 @@ def main():
             ]
 
     print("Deduplicating transfer records...")
-    df_transfers.sort_values(by='transfer_fee', ascending=False, inplace=True)
+    df_transfers.sort_values(by="transfer_fee", ascending=False, inplace=True)
     df_transfers.drop_duplicates(
-        subset=['player_id', 'transfer_date', 'from_club_name', 'to_club_name'],
-        keep='first',
-        inplace=True
+        subset=["player_id", "transfer_date", "from_club_name", "to_club_name"],
+        keep="first",
+        inplace=True,
     )
     print(f"Total deduplicated transfers: {len(df_transfers)}")
 
@@ -574,19 +825,33 @@ def main():
 
     # --- 1. Generating Club Transfers ---
     print("Processing Club Transfers...")
-    high_value_transfers = df_transfers[df_transfers['transfer_fee'] >= TRANSFER_FEE_THRESHOLD]
-    club_high_value_transfers_count = high_value_transfers.groupby('to_club_name')['player_name'].nunique()
-    eligible_clubs = club_high_value_transfers_count[club_high_value_transfers_count >= 10].index.tolist()
+    high_value_transfers = df_transfers[df_transfers["transfer_fee"] >= TRANSFER_FEE_THRESHOLD]
+    club_high_value_transfers_count = high_value_transfers.groupby("to_club_name")[
+        "player_name"
+    ].nunique()
+    eligible_clubs = club_high_value_transfers_count[
+        club_high_value_transfers_count >= 10
+    ].index.tolist()
 
     print(f"Number of eligible clubs: {len(eligible_clubs)}")
 
     # Compute original eligible clubs to preserve exact daily puzzle sequence
-    df_dc_transfers_clean = df_dc_transfers.dropna(subset=['transfer_fee']).copy()
-    df_dc_transfers_clean['player_name'] = df_dc_transfers_clean['player_name'].fillna('').astype(str).str.replace(r'\s*\(\d+\)$', '', regex=True).str.strip()
-    df_dc_transfers_clean = df_dc_transfers_clean[df_dc_transfers_clean['player_name'] != ''].copy()
-    df_dc_transfers_clean['to_club_name'] = df_dc_transfers_clean['to_club_name'].apply(clean_club_name)
-    dc_high_val = df_dc_transfers_clean[df_dc_transfers_clean['transfer_fee'] >= TRANSFER_FEE_THRESHOLD]
-    dc_counts = dc_high_val.groupby('to_club_name')['player_name'].nunique()
+    df_dc_transfers_clean = df_dc_transfers.dropna(subset=["transfer_fee"]).copy()
+    df_dc_transfers_clean["player_name"] = (
+        df_dc_transfers_clean["player_name"]
+        .fillna("")
+        .astype(str)
+        .str.replace(r"\s*\(\d+\)$", "", regex=True)
+        .str.strip()
+    )
+    df_dc_transfers_clean = df_dc_transfers_clean[df_dc_transfers_clean["player_name"] != ""].copy()
+    df_dc_transfers_clean["to_club_name"] = df_dc_transfers_clean["to_club_name"].apply(
+        clean_club_name
+    )
+    dc_high_val = df_dc_transfers_clean[
+        df_dc_transfers_clean["transfer_fee"] >= TRANSFER_FEE_THRESHOLD
+    ]
+    dc_counts = dc_high_val.groupby("to_club_name")["player_name"].nunique()
     orig_eligible_clubs = dc_counts[dc_counts >= 10].index.tolist()
 
     random.seed(42)
@@ -601,14 +866,14 @@ def main():
     shuffled_clubs = orig_shuffled_clubs + new_shuffled_clubs
 
     existing_prefix, existing_cols, existing_max_day, existing_club_df = _read_existing_csv_prefix(
-        'daily_transfer_games.csv', preserve_max_day=preserve_days
+        "daily_transfer_games.csv", preserve_max_day=preserve_days
     )
     all_game_data = []
     last_club_day = {}
     if not existing_club_df.empty:
-        for _, r in existing_club_df[['game_day', 'selected_club']].drop_duplicates().iterrows():
-            c_name = str(r['selected_club'])
-            d_val = int(r['game_day'])
+        for _, r in existing_club_df[["game_day", "selected_club"]].drop_duplicates().iterrows():
+            c_name = str(r["selected_club"])
+            d_val = int(r["game_day"])
             if d_val > last_club_day.get(c_name, -999):
                 last_club_day[c_name] = d_val
 
@@ -624,74 +889,101 @@ def main():
         else:
             selected_club = shuffled_clubs[day_idx % len(shuffled_clubs)]
         club_transfers = df_transfers[
-            (df_transfers['to_club_name'] == selected_club) &
-            (df_transfers['transfer_fee'] >= TRANSFER_FEE_THRESHOLD)
+            (df_transfers["to_club_name"] == selected_club)
+            & (df_transfers["transfer_fee"] >= TRANSFER_FEE_THRESHOLD)
         ].copy()
 
         # For each player, select only their highest transfer fee (unique player)
-        idx = club_transfers.groupby(['player_name'])['transfer_fee'].idxmax()
+        idx = club_transfers.groupby(["player_name"])["transfer_fee"].idxmax()
         unique_player_transfers = club_transfers.loc[idx]
 
-        top_transfers = unique_player_transfers.sort_values(by='transfer_fee', ascending=False).head(10)
-        
+        top_transfers = unique_player_transfers.sort_values(
+            by="transfer_fee", ascending=False
+        ).head(10)
+
         # Add metadata columns
-        top_transfers['game_day'] = day_num
-        top_transfers['selected_club'] = selected_club
-        
-        all_game_data.append(top_transfers[['player_name', 'from_club_name', 'to_club_name', 'transfer_fee', 'transfer_date', 'game_day', 'selected_club']])
+        top_transfers["game_day"] = day_num
+        top_transfers["selected_club"] = selected_club
+
+        all_game_data.append(
+            top_transfers[
+                [
+                    "player_name",
+                    "from_club_name",
+                    "to_club_name",
+                    "transfer_fee",
+                    "transfer_date",
+                    "game_day",
+                    "selected_club",
+                ]
+            ]
+        )
 
     if existing_max_day > 0:
-        with open('daily_transfer_games.csv', 'w', encoding='utf-8', newline='') as f_out:
+        with open("daily_transfer_games.csv", "w", encoding="utf-8", newline="") as f_out:
             f_out.write(existing_prefix)
             if all_game_data:
                 new_club_df = pd.concat(all_game_data, ignore_index=True)
                 f_out.write(new_club_df[existing_cols].to_csv(index=False, header=False))
     else:
         club_df = pd.concat(all_game_data, ignore_index=True)
-        club_df.to_csv('daily_transfer_games.csv', index=False)
-    print(f"Successfully generated club game data ({num_days} days, preserved 1..{existing_max_day}) in 'daily_transfer_games.csv'")
-
+        club_df.to_csv("daily_transfer_games.csv", index=False)
+    print(
+        f"Successfully generated club game data ({num_days} days, preserved 1..{existing_max_day}) in 'daily_transfer_games.csv'"
+    )
 
     # --- 2. Generating Nationality Transfers ---
     print("Processing Nationality Transfers...")
     # Merge df_transfers with players to get nationality
     df_merged_for_nationality = pd.merge(
-        df_transfers,
-        df[['player_id', 'country_of_citizenship']],
-        on='player_id',
-        how='left'
+        df_transfers, df[["player_id", "country_of_citizenship"]], on="player_id", how="left"
     )
-    df_merged_for_nationality.rename(columns={'country_of_citizenship': 'nationality_name'}, inplace=True)
-    df_merged_for_nationality['nationality_name'] = df_merged_for_nationality['nationality_name'].fillna('').astype(str).apply(normalize_nationality)
-    df_merged_for_nationality = df_merged_for_nationality[df_merged_for_nationality['nationality_name'] != ''].copy()
+    df_merged_for_nationality.rename(
+        columns={"country_of_citizenship": "nationality_name"}, inplace=True
+    )
+    df_merged_for_nationality["nationality_name"] = (
+        df_merged_for_nationality["nationality_name"]
+        .fillna("")
+        .astype(str)
+        .apply(normalize_nationality)
+    )
+    df_merged_for_nationality = df_merged_for_nationality[
+        df_merged_for_nationality["nationality_name"] != ""
+    ].copy()
 
     high_value_nationality_transfers = df_merged_for_nationality[
-        df_merged_for_nationality['transfer_fee'] > TRANSFER_FEE_THRESHOLD
+        df_merged_for_nationality["transfer_fee"] > TRANSFER_FEE_THRESHOLD
     ]
     # For nationalities, count unique players with transfer fee > threshold
-    nat_unique_players = high_value_nationality_transfers.groupby('nationality_name')['player_name'].nunique()
+    nat_unique_players = high_value_nationality_transfers.groupby("nationality_name")[
+        "player_name"
+    ].nunique()
     eligible_nationalities = nat_unique_players[nat_unique_players >= 10].index.tolist()
     print(f"Number of eligible nationalities: {len(eligible_nationalities)}")
 
     # Compute original eligible nationalities to preserve exact daily puzzle sequence
-    df_dc_players_nat = df_dc_players[['player_id', 'country_of_citizenship']].copy()
-    df_dc_players_nat['country_of_citizenship'] = df_dc_players_nat['country_of_citizenship'].fillna('').astype(str).apply(normalize_nationality)
+    df_dc_players_nat = df_dc_players[["player_id", "country_of_citizenship"]].copy()
+    df_dc_players_nat["country_of_citizenship"] = (
+        df_dc_players_nat["country_of_citizenship"]
+        .fillna("")
+        .astype(str)
+        .apply(normalize_nationality)
+    )
     df_dc_merged_nat = pd.merge(
-        df_dc_transfers_clean,
-        df_dc_players_nat,
-        on='player_id',
-        how='left'
-    ).rename(columns={'country_of_citizenship': 'nationality_name'})
-    df_dc_merged_nat = df_dc_merged_nat[df_dc_merged_nat['nationality_name'].fillna('') != '']
-    dc_nat_high_val = df_dc_merged_nat[df_dc_merged_nat['transfer_fee'] > TRANSFER_FEE_THRESHOLD]
-    dc_nat_unique = dc_nat_high_val.groupby('nationality_name')['player_name'].nunique()
+        df_dc_transfers_clean, df_dc_players_nat, on="player_id", how="left"
+    ).rename(columns={"country_of_citizenship": "nationality_name"})
+    df_dc_merged_nat = df_dc_merged_nat[df_dc_merged_nat["nationality_name"].fillna("") != ""]
+    dc_nat_high_val = df_dc_merged_nat[df_dc_merged_nat["transfer_fee"] > TRANSFER_FEE_THRESHOLD]
+    dc_nat_unique = dc_nat_high_val.groupby("nationality_name")["player_name"].nunique()
     orig_eligible_nationalities = dc_nat_unique[dc_nat_unique >= 10].index.tolist()
 
     random.seed(42)
     orig_shuffled_nats = orig_eligible_nationalities.copy()
     random.shuffle(orig_shuffled_nats)
 
-    new_eligible_nats = [n for n in eligible_nationalities if n not in set(orig_eligible_nationalities)]
+    new_eligible_nats = [
+        n for n in eligible_nationalities if n not in set(orig_eligible_nationalities)
+    ]
     random.seed(42)
     new_shuffled_nats = new_eligible_nats.copy()
     random.shuffle(new_shuffled_nats)
@@ -699,13 +991,15 @@ def main():
     shuffled_nationalities = orig_shuffled_nats + new_shuffled_nats
 
     nat_prefix, nat_cols, nat_existing_max, existing_nat_df = _read_existing_csv_prefix(
-        'daily_nationality_transfer_games.csv', preserve_max_day=preserve_days
+        "daily_nationality_transfer_games.csv", preserve_max_day=preserve_days
     )
     last_nat_day = {}
     if not existing_nat_df.empty:
-        for _, r in existing_nat_df[['game_day', 'selected_nationality']].drop_duplicates().iterrows():
-            n_name = str(r['selected_nationality'])
-            d_val = int(r['game_day'])
+        for _, r in (
+            existing_nat_df[["game_day", "selected_nationality"]].drop_duplicates().iterrows()
+        ):
+            n_name = str(r["selected_nationality"])
+            d_val = int(r["game_day"])
             if d_val > last_nat_day.get(n_name, -999):
                 last_nat_day[n_name] = d_val
 
@@ -722,42 +1016,66 @@ def main():
         else:
             selected_nationality = shuffled_nationalities[day_idx % len(shuffled_nationalities)]
         nationality_transfers = df_merged_for_nationality[
-            (df_merged_for_nationality['nationality_name'] == selected_nationality) &
-            (df_merged_for_nationality['transfer_fee'] > TRANSFER_FEE_THRESHOLD)
+            (df_merged_for_nationality["nationality_name"] == selected_nationality)
+            & (df_merged_for_nationality["transfer_fee"] > TRANSFER_FEE_THRESHOLD)
         ].copy()
 
         # For each player, select only their highest transfer fee (unique player)
-        idx = nationality_transfers.groupby(['player_name'])['transfer_fee'].idxmax()
+        idx = nationality_transfers.groupby(["player_name"])["transfer_fee"].idxmax()
         unique_player_transfers = nationality_transfers.loc[idx]
 
-        top_transfers = unique_player_transfers.sort_values(by='transfer_fee', ascending=False).head(10)
-        
-        top_transfers['game_day'] = day_num
-        top_transfers['selected_nationality'] = selected_nationality
+        top_transfers = unique_player_transfers.sort_values(
+            by="transfer_fee", ascending=False
+        ).head(10)
 
-        all_game_data_nationality.append(top_transfers[['player_name', 'nationality_name', 'from_club_name', 'to_club_name', 'transfer_fee', 'transfer_date', 'game_day', 'selected_nationality']])
+        top_transfers["game_day"] = day_num
+        top_transfers["selected_nationality"] = selected_nationality
+
+        all_game_data_nationality.append(
+            top_transfers[
+                [
+                    "player_name",
+                    "nationality_name",
+                    "from_club_name",
+                    "to_club_name",
+                    "transfer_fee",
+                    "transfer_date",
+                    "game_day",
+                    "selected_nationality",
+                ]
+            ]
+        )
 
     if nat_existing_max > 0:
-        with open('daily_nationality_transfer_games.csv', 'w', encoding='utf-8', newline='') as f_out:
+        with open(
+            "daily_nationality_transfer_games.csv", "w", encoding="utf-8", newline=""
+        ) as f_out:
             f_out.write(nat_prefix)
             if all_game_data_nationality:
                 new_nat_df = pd.concat(all_game_data_nationality, ignore_index=True)
                 f_out.write(new_nat_df[nat_cols].to_csv(index=False, header=False))
     else:
         nat_df = pd.concat(all_game_data_nationality, ignore_index=True)
-        nat_df.to_csv('daily_nationality_transfer_games.csv', index=False)
-    print(f"Successfully generated nationality game data ({num_days} days, preserved 1..{nat_existing_max}) in 'daily_nationality_transfer_games.csv'")
+        nat_df.to_csv("daily_nationality_transfer_games.csv", index=False)
+    print(
+        f"Successfully generated nationality game data ({num_days} days, preserved 1..{nat_existing_max}) in 'daily_nationality_transfer_games.csv'"
+    )
 
     # --- 3. Generating Autocomplete Player List ---
     print("Generating autocomplete player list...")
-    df_players_clean = df.dropna(subset=['name']).copy()
-    df_players_clean['country_of_citizenship'] = df_players_clean['country_of_citizenship'].fillna('').astype(str).apply(normalize_nationality)
-    df_players_clean['position'] = df_players_clean['position'].fillna('')
+    df_players_clean = df.dropna(subset=["name"]).copy()
+    df_players_clean["country_of_citizenship"] = (
+        df_players_clean["country_of_citizenship"]
+        .fillna("")
+        .astype(str)
+        .apply(normalize_nationality)
+    )
+    df_players_clean["position"] = df_players_clean["position"].fillna("")
     # Prefer rows with non-blank nationality when deduplicating by player_id
-    df_players_clean['_has_nat'] = df_players_clean['country_of_citizenship'].ne('')
-    df_players_clean.sort_values(by=['_has_nat'], ascending=False, inplace=True)
-    if 'player_id' in df_players_clean.columns:
-        df_players_clean.drop_duplicates(subset=['player_id'], inplace=True)
+    df_players_clean["_has_nat"] = df_players_clean["country_of_citizenship"].ne("")
+    df_players_clean.sort_values(by=["_has_nat"], ascending=False, inplace=True)
+    if "player_id" in df_players_clean.columns:
+        df_players_clean.drop_duplicates(subset=["player_id"], inplace=True)
 
     pid_profile_map = {}
     autocomplete_list = []
@@ -765,12 +1083,12 @@ def main():
     seen_player_names = set()
     seen_norm_players = set()
     for _, row in df_players_clean.iterrows():
-        p_name = str(row['name']).strip()
+        p_name = str(row["name"]).strip()
         if not p_name:
             continue
-        p_nat = str(row['country_of_citizenship']).strip()
-        p_pos = str(row['position']).strip()
-        pid = normalize_entity_id(row.get('player_id')) if 'player_id' in row else None
+        p_nat = str(row["country_of_citizenship"]).strip()
+        p_pos = str(row["position"]).strip()
+        pid = normalize_entity_id(row.get("player_id")) if "player_id" in row else None
         if pid is not None:
             pid_profile_map[pid] = (p_nat, p_pos)
         if pid is None:
@@ -780,23 +1098,24 @@ def main():
         seen_player_ids.add(str(pid))
         seen_player_names.add(p_name.lower())
         seen_norm_players.add(normalize_search_text(p_name))
-        autocomplete_list.append({
-            "player_id": pid,
-            "Name": p_name,
-            "Nationality": p_nat,
-            "Position": p_pos
-        })
+        autocomplete_list.append(
+            {"player_id": pid, "Name": p_name, "Nationality": p_nat, "Position": p_pos}
+        )
 
     # Avoid appending transfer-only blank-nationality stubs when profile data exists
-    if 'player_id' in df_transfers.columns:
-        t_players = df_transfers[['player_id', 'player_name']].dropna(subset=['player_name']).drop_duplicates(subset=['player_id', 'player_name'])
+    if "player_id" in df_transfers.columns:
+        t_players = (
+            df_transfers[["player_id", "player_name"]]
+            .dropna(subset=["player_name"])
+            .drop_duplicates(subset=["player_id", "player_name"])
+        )
         for _, trow in t_players.iterrows():
-            t_name = str(trow['player_name']).strip()
+            t_name = str(trow["player_name"]).strip()
             if not t_name:
                 continue
             t_low = t_name.lower()
             t_norm = normalize_search_text(t_name)
-            tid = normalize_entity_id(trow.get('player_id'))
+            tid = normalize_entity_id(trow.get("player_id"))
             if tid is not None:
                 if str(tid) in seen_player_ids:
                     continue
@@ -804,26 +1123,25 @@ def main():
                 seen_player_ids.add(str(tid))
                 seen_player_names.add(t_low)
                 seen_norm_players.add(t_norm)
-                autocomplete_list.append({
-                    "player_id": tid,
-                    "Name": t_name,
-                    "Nationality": normalize_nationality(prof_nat),
-                    "Position": prof_pos or "Player"
-                })
+                autocomplete_list.append(
+                    {
+                        "player_id": tid,
+                        "Name": t_name,
+                        "Nationality": normalize_nationality(prof_nat),
+                        "Position": prof_pos or "Player",
+                    }
+                )
             elif t_low not in seen_player_names and t_norm not in seen_norm_players:
                 cid = make_custom_player_id(t_name)
                 if str(cid) not in seen_player_ids:
                     seen_player_ids.add(str(cid))
                     seen_player_names.add(t_low)
                     seen_norm_players.add(t_norm)
-                    autocomplete_list.append({
-                        "player_id": cid,
-                        "Name": t_name,
-                        "Nationality": "",
-                        "Position": "Player"
-                    })
+                    autocomplete_list.append(
+                        {"player_id": cid, "Name": t_name, "Nationality": "", "Position": "Player"}
+                    )
     else:
-        for t_name in df_transfers['player_name'].dropna().unique():
+        for t_name in df_transfers["player_name"].dropna().unique():
             t_name = str(t_name).strip()
             t_low = t_name.lower()
             t_norm = normalize_search_text(t_name)
@@ -833,18 +1151,18 @@ def main():
                     seen_player_ids.add(str(cid))
                     seen_player_names.add(t_low)
                     seen_norm_players.add(t_norm)
-                    autocomplete_list.append({
-                        "player_id": cid,
-                        "Name": t_name,
-                        "Nationality": "",
-                        "Position": "Player"
-                    })
+                    autocomplete_list.append(
+                        {"player_id": cid, "Name": t_name, "Nationality": "", "Position": "Player"}
+                    )
     if not args.skip_catalogs:
-        with open('all_players.json', 'w', encoding='utf-8') as f_out:
+        with open("all_players.json", "w", encoding="utf-8") as f_out:
             json.dump(autocomplete_list, f_out, ensure_ascii=False, indent=2)
-        print(f"Successfully generated autocomplete list with {len(autocomplete_list)} players in 'all_players.json'")
+        print(
+            f"Successfully generated autocomplete list with {len(autocomplete_list)} players in 'all_players.json'"
+        )
         try:
             from scripts.enrich_player_market_values import main as enrich_market_values
+
             enrich_market_values()
         except Exception as e:
             print(f"Warning: Could not enrich player market values: {e}")
@@ -856,83 +1174,117 @@ def main():
     # Merge transfers with player DOB, nationality, and position
     df_dest_merged = pd.merge(
         df_transfers,
-        df[['player_id', 'date_of_birth', 'country_of_citizenship', 'position']],
-        on='player_id',
-        how='left'
+        df[["player_id", "date_of_birth", "country_of_citizenship", "position"]],
+        on="player_id",
+        how="left",
     )
-    df_dest_merged['transfer_date'] = pd.to_datetime(df_dest_merged['transfer_date'], format='mixed', errors='coerce')
-    df_dest_merged['date_of_birth'] = pd.to_datetime(df_dest_merged['date_of_birth'], format='mixed', errors='coerce')
-    df_dest_merged['age_at_transfer'] = (df_dest_merged['transfer_date'] - df_dest_merged['date_of_birth']).dt.days / 365.25
+    df_dest_merged["transfer_date"] = pd.to_datetime(
+        df_dest_merged["transfer_date"], format="mixed", errors="coerce"
+    )
+    df_dest_merged["date_of_birth"] = pd.to_datetime(
+        df_dest_merged["date_of_birth"], format="mixed", errors="coerce"
+    )
+    df_dest_merged["age_at_transfer"] = (
+        df_dest_merged["transfer_date"] - df_dest_merged["date_of_birth"]
+    ).dt.days / 365.25
 
     # Filter youth teams
     youth_patterns = r"(?i)U\d+|Sub-\d+|Sub\s+\d+|Youth|Yth|Academy|Junioren|Under-|Sub\s+1|Sub\s+2"
     df_dest_clean = df_dest_merged[
-        (~df_dest_merged['from_club_name'].str.contains(youth_patterns, na=False)) &
-        (~df_dest_merged['to_club_name'].str.contains(youth_patterns, na=False))
+        (~df_dest_merged["from_club_name"].str.contains(youth_patterns, na=False))
+        & (~df_dest_merged["to_club_name"].str.contains(youth_patterns, na=False))
     ].copy()
-    
+
     # Filter age >= 17, transfer_fee >= 1M EUR, non-loan moves, and exclude transfers between the same club/aliases
     DEST_MIN_TRANSFER_FEE = 1_000_000
     dest_is_loan = (
-        df_dest_clean['transfer_type'].fillna('').astype(str).str.contains('loan', case=False, na=False)
-        if 'transfer_type' in df_dest_clean.columns
+        df_dest_clean["transfer_type"]
+        .fillna("")
+        .astype(str)
+        .str.contains("loan", case=False, na=False)
+        if "transfer_type" in df_dest_clean.columns
         else pd.Series(False, index=df_dest_clean.index)
     )
     df_dest_clean = df_dest_clean[
-        (df_dest_clean['age_at_transfer'] >= 17) &
-        (df_dest_clean['transfer_fee'] >= DEST_MIN_TRANSFER_FEE) &
-        (~dest_is_loan) &
-        (df_dest_clean['from_club_name'].str.strip().str.lower() != df_dest_clean['to_club_name'].str.strip().str.lower())
+        (df_dest_clean["age_at_transfer"] >= 17)
+        & (df_dest_clean["transfer_fee"] >= DEST_MIN_TRANSFER_FEE)
+        & (~dest_is_loan)
+        & (
+            df_dest_clean["from_club_name"].str.strip().str.lower()
+            != df_dest_clean["to_club_name"].str.strip().str.lower()
+        )
     ].copy()
 
     # Find players with at least one transfer >= 15m
-    players_with_big_tr = df_dest_clean[df_dest_clean['transfer_fee'] >= 15_000_000]['player_id'].unique()
-    df_dest_clean_big = df_dest_clean[df_dest_clean['player_id'].isin(players_with_big_tr)]
-    
+    players_with_big_tr = df_dest_clean[df_dest_clean["transfer_fee"] >= 15_000_000][
+        "player_id"
+    ].unique()
+    df_dest_clean_big = df_dest_clean[df_dest_clean["player_id"].isin(players_with_big_tr)]
+
     # Count transfers per player and ensure at least 2 transfers
-    dest_transfer_counts = df_dest_clean_big.groupby('player_id').size()
+    dest_transfer_counts = df_dest_clean_big.groupby("player_id").size()
     eligible_dest_pids = dest_transfer_counts[dest_transfer_counts >= 2].index.tolist()
-    
-    df_dest_eligible = df_dest_clean_big[df_dest_clean_big['player_id'].isin(eligible_dest_pids)]
-    
+
+    df_dest_eligible = df_dest_clean_big[df_dest_clean_big["player_id"].isin(eligible_dest_pids)]
+
     # Sort eligible players by their maximum transfer fee to pick the most high-profile stars
-    player_max_fees = df_dest_eligible.groupby('player_id')['transfer_fee'].max()
+    player_max_fees = df_dest_eligible.groupby("player_id")["transfer_fee"].max()
     top_dest_pids = player_max_fees.sort_values(ascending=False).index.tolist()
 
     # Compute original Transfer Destination sequence to preserve exact daily puzzle order
     df_dc_dest_merged = pd.merge(
         df_dc_transfers_clean,
-        df_dc_players[['player_id', 'date_of_birth', 'country_of_citizenship', 'position']],
-        on='player_id',
-        how='left'
+        df_dc_players[["player_id", "date_of_birth", "country_of_citizenship", "position"]],
+        on="player_id",
+        how="left",
     )
-    df_dc_dest_merged['transfer_date'] = pd.to_datetime(df_dc_dest_merged['transfer_date'], format='mixed', errors='coerce')
-    df_dc_dest_merged['date_of_birth'] = pd.to_datetime(df_dc_dest_merged['date_of_birth'], format='mixed', errors='coerce')
-    df_dc_dest_merged['age_at_transfer'] = (df_dc_dest_merged['transfer_date'] - df_dc_dest_merged['date_of_birth']).dt.days / 365.25
-    df_dc_dest_merged['transfer_fee'] = pd.to_numeric(df_dc_dest_merged['transfer_fee'], errors='coerce')
+    df_dc_dest_merged["transfer_date"] = pd.to_datetime(
+        df_dc_dest_merged["transfer_date"], format="mixed", errors="coerce"
+    )
+    df_dc_dest_merged["date_of_birth"] = pd.to_datetime(
+        df_dc_dest_merged["date_of_birth"], format="mixed", errors="coerce"
+    )
+    df_dc_dest_merged["age_at_transfer"] = (
+        df_dc_dest_merged["transfer_date"] - df_dc_dest_merged["date_of_birth"]
+    ).dt.days / 365.25
+    df_dc_dest_merged["transfer_fee"] = pd.to_numeric(
+        df_dc_dest_merged["transfer_fee"], errors="coerce"
+    )
     dc_dest_is_loan = (
-        df_dc_dest_merged['transfer_type'].fillna('').astype(str).str.contains('loan', case=False, na=False)
-        if 'transfer_type' in df_dc_dest_merged.columns
+        df_dc_dest_merged["transfer_type"]
+        .fillna("")
+        .astype(str)
+        .str.contains("loan", case=False, na=False)
+        if "transfer_type" in df_dc_dest_merged.columns
         else pd.Series(False, index=df_dc_dest_merged.index)
     )
 
     df_dc_dest_clean = df_dc_dest_merged[
-        (~df_dc_dest_merged['from_club_name'].str.contains(youth_patterns, na=False)) &
-        (~df_dc_dest_merged['to_club_name'].str.contains(youth_patterns, na=False)) &
-        (df_dc_dest_merged['age_at_transfer'] >= 17) &
-        (df_dc_dest_merged['transfer_fee'] >= DEST_MIN_TRANSFER_FEE) &
-        (~dc_dest_is_loan) &
-        (df_dc_dest_merged['from_club_name'].str.strip().str.lower() != df_dc_dest_merged['to_club_name'].str.strip().str.lower())
+        (~df_dc_dest_merged["from_club_name"].str.contains(youth_patterns, na=False))
+        & (~df_dc_dest_merged["to_club_name"].str.contains(youth_patterns, na=False))
+        & (df_dc_dest_merged["age_at_transfer"] >= 17)
+        & (df_dc_dest_merged["transfer_fee"] >= DEST_MIN_TRANSFER_FEE)
+        & (~dc_dest_is_loan)
+        & (
+            df_dc_dest_merged["from_club_name"].str.strip().str.lower()
+            != df_dc_dest_merged["to_club_name"].str.strip().str.lower()
+        )
     ].copy()
 
-    dc_players_with_big_tr = df_dc_dest_clean[df_dc_dest_clean['transfer_fee'] >= 15_000_000]['player_id'].unique()
-    df_dc_dest_clean_big = df_dc_dest_clean[df_dc_dest_clean['player_id'].isin(dc_players_with_big_tr)]
+    dc_players_with_big_tr = df_dc_dest_clean[df_dc_dest_clean["transfer_fee"] >= 15_000_000][
+        "player_id"
+    ].unique()
+    df_dc_dest_clean_big = df_dc_dest_clean[
+        df_dc_dest_clean["player_id"].isin(dc_players_with_big_tr)
+    ]
 
-    dc_dest_transfer_counts = df_dc_dest_clean_big.groupby('player_id').size()
+    dc_dest_transfer_counts = df_dc_dest_clean_big.groupby("player_id").size()
     dc_eligible_dest_pids = dc_dest_transfer_counts[dc_dest_transfer_counts >= 2].index.tolist()
-    df_dc_dest_eligible = df_dc_dest_clean_big[df_dc_dest_clean_big['player_id'].isin(dc_eligible_dest_pids)]
+    df_dc_dest_eligible = df_dc_dest_clean_big[
+        df_dc_dest_clean_big["player_id"].isin(dc_eligible_dest_pids)
+    ]
 
-    dc_player_max_fees = df_dc_dest_eligible.groupby('player_id')['transfer_fee'].max()
+    dc_player_max_fees = df_dc_dest_eligible.groupby("player_id")["transfer_fee"].max()
     dc_top_dest_pids = dc_player_max_fees.sort_values(ascending=False).index.tolist()
 
     random.seed(99)
@@ -947,15 +1299,17 @@ def main():
     candidate_pids = orig_dest_pids + new_dest_pids
 
     dest_prefix, dest_cols, dest_existing_max, existing_dest_df = _read_existing_csv_prefix(
-        'daily_destination_games.csv', preserve_max_day=preserve_days
+        "daily_destination_games.csv", preserve_max_day=preserve_days
     )
     used_dest_pids = set()
     used_dest_names = set()
     if not existing_dest_df.empty:
-        if 'player_id' in existing_dest_df.columns:
-            used_dest_pids = set(existing_dest_df['player_id'].dropna().astype(int).tolist())
-        if 'player_name' in existing_dest_df.columns:
-            used_dest_names = {normalize_search_text(n) for n in existing_dest_df['player_name'].dropna().tolist()}
+        if "player_id" in existing_dest_df.columns:
+            used_dest_pids = set(existing_dest_df["player_id"].dropna().astype(int).tolist())
+        if "player_name" in existing_dest_df.columns:
+            used_dest_names = {
+                normalize_search_text(n) for n in existing_dest_df["player_name"].dropna().tolist()
+            }
 
     try:
         from video_engine.geo_manager import get_club_location as _get_club_location
@@ -963,13 +1317,13 @@ def main():
         _get_club_location = None
 
     known_clubs_norm = set()
-    if os.path.exists('all_clubs.json'):
-        with open('all_clubs.json', 'r', encoding='utf-8') as f_cl:
+    if os.path.exists("all_clubs.json"):
+        with open("all_clubs.json", "r", encoding="utf-8") as f_cl:
             for item in json.load(f_cl):
                 if isinstance(item, dict):
-                    if item.get('name'):
-                        known_clubs_norm.add(normalize_search_text(item['name']))
-                    for al in item.get('aliases') or []:
+                    if item.get("name"):
+                        known_clubs_norm.add(normalize_search_text(item["name"]))
+                    for al in item.get("aliases") or []:
                         known_clubs_norm.add(normalize_search_text(al))
 
     dest_games_list = []
@@ -981,13 +1335,13 @@ def main():
             break
         if int(pid) in used_dest_pids:
             continue
-        p_transfers = df_dest_eligible[df_dest_eligible['player_id'] == pid].copy()
+        p_transfers = df_dest_eligible[df_dest_eligible["player_id"] == pid].copy()
         if p_transfers.empty:
             continue
-        p_name_val = str(p_transfers['player_name'].iloc[0]).strip()
+        p_name_val = str(p_transfers["player_name"].iloc[0]).strip()
         if normalize_search_text(p_name_val) in used_dest_names:
             continue
-        raw_recs = p_transfers.to_dict('records')
+        raw_recs = p_transfers.to_dict("records")
         cleaned_recs = clean_career_transfers(raw_recs, aliases)
         if len(cleaned_recs) < 2:
             continue
@@ -995,66 +1349,79 @@ def main():
         if dest_existing_max > 0:
             clubs_ok = True
             for rec in cleaned_recs:
-                fc = str(rec.get('from_club_name') or '').strip()
-                tc = str(rec.get('to_club_name') or '').strip()
+                fc = str(rec.get("from_club_name") or "").strip()
+                tc = str(rec.get("to_club_name") or "").strip()
                 if not fc or not tc:
                     clubs_ok = False
                     break
-                if known_clubs_norm and (normalize_search_text(fc) not in known_clubs_norm or normalize_search_text(tc) not in known_clubs_norm):
+                if known_clubs_norm and (
+                    normalize_search_text(fc) not in known_clubs_norm
+                    or normalize_search_text(tc) not in known_clubs_norm
+                ):
                     clubs_ok = False
                     break
-                if not _has_verified_club_location(fc, _get_club_location) or not _has_verified_club_location(tc, _get_club_location):
+                if not _has_verified_club_location(
+                    fc, _get_club_location
+                ) or not _has_verified_club_location(tc, _get_club_location):
                     clubs_ok = False
                     break
             if not clubs_ok:
                 continue
         cleaned_df = pd.DataFrame(cleaned_recs)
-        cleaned_df['game_day'] = dest_existing_max + len(dest_games_list) + 1
+        cleaned_df["game_day"] = dest_existing_max + len(dest_games_list) + 1
         used_dest_pids.add(int(pid))
         used_dest_names.add(normalize_search_text(p_name_val))
 
         # Keep track of clubs for autocomplete
         for _, row in cleaned_df.iterrows():
-            if pd.notna(row['from_club_name']):
-                clubs_in_careers.add(row['from_club_name'])
-            if pd.notna(row['to_club_name']):
-                clubs_in_careers.add(row['to_club_name'])
+            if pd.notna(row["from_club_name"]):
+                clubs_in_careers.add(row["from_club_name"])
+            if pd.notna(row["to_club_name"]):
+                clubs_in_careers.add(row["to_club_name"])
 
         dest_games_list.append(cleaned_df)
 
     if dest_existing_max > 0:
-        with open('daily_destination_games.csv', 'w', encoding='utf-8', newline='') as f_out:
+        with open("daily_destination_games.csv", "w", encoding="utf-8", newline="") as f_out:
             f_out.write(dest_prefix)
             if dest_games_list:
                 new_dest_df = pd.concat(dest_games_list, ignore_index=True)
-                if 'transfer_date_str' not in new_dest_df.columns:
-                    new_dest_df['transfer_date_str'] = new_dest_df['transfer_date'].astype(str)
-                new_dest_df['from_club_name'] = new_dest_df['from_club_name'].fillna('')
-                new_dest_df['to_club_name'] = new_dest_df['to_club_name'].fillna('')
-                new_dest_df['transfer_fee'] = new_dest_df['transfer_fee'].fillna(0.0)
-                new_dest_df['market_value_in_eur'] = new_dest_df['market_value_in_eur'].fillna(0.0)
+                if "transfer_date_str" not in new_dest_df.columns:
+                    new_dest_df["transfer_date_str"] = new_dest_df["transfer_date"].astype(str)
+                new_dest_df["from_club_name"] = new_dest_df["from_club_name"].fillna("")
+                new_dest_df["to_club_name"] = new_dest_df["to_club_name"].fillna("")
+                new_dest_df["transfer_fee"] = new_dest_df["transfer_fee"].fillna(0.0)
+                new_dest_df["market_value_in_eur"] = new_dest_df["market_value_in_eur"].fillna(0.0)
                 for col in dest_cols:
                     if col not in new_dest_df.columns:
-                        new_dest_df[col] = ''
+                        new_dest_df[col] = ""
                 f_out.write(new_dest_df[dest_cols].to_csv(index=False, header=False))
     else:
         dest_games_df = pd.concat(dest_games_list, ignore_index=True)
-        if 'transfer_date_str' not in dest_games_df.columns:
-            dest_games_df['transfer_date_str'] = dest_games_df['transfer_date'].astype(str)
-        dest_games_df['from_club_name'] = dest_games_df['from_club_name'].fillna('')
-        dest_games_df['to_club_name'] = dest_games_df['to_club_name'].fillna('')
-        dest_games_df['transfer_fee'] = dest_games_df['transfer_fee'].fillna(0.0)
-        dest_games_df['market_value_in_eur'] = dest_games_df['market_value_in_eur'].fillna(0.0)
-        dest_games_df.to_csv('daily_destination_games.csv', index=False)
-    print(f"Successfully generated destination game data ({dest_existing_max + len(dest_games_list)} days, preserved 1..{dest_existing_max}) in 'daily_destination_games.csv'")
-    
-    # --- 6. Generating Top Scorers Games (Leagues & International/European Cups) ---
-    print("Processing Top Scorers Games (Top 5 Leagues + Champions League, Europa League, World Cup)...")
-    appearances_file = os.path.join(path, 'appearances.csv')
-    clubs_file_path = os.path.join(path, 'clubs.csv')
-    games_file_path = os.path.join(path, 'games.csv')
+        if "transfer_date_str" not in dest_games_df.columns:
+            dest_games_df["transfer_date_str"] = dest_games_df["transfer_date"].astype(str)
+        dest_games_df["from_club_name"] = dest_games_df["from_club_name"].fillna("")
+        dest_games_df["to_club_name"] = dest_games_df["to_club_name"].fillna("")
+        dest_games_df["transfer_fee"] = dest_games_df["transfer_fee"].fillna(0.0)
+        dest_games_df["market_value_in_eur"] = dest_games_df["market_value_in_eur"].fillna(0.0)
+        dest_games_df.to_csv("daily_destination_games.csv", index=False)
+    print(
+        f"Successfully generated destination game data ({dest_existing_max + len(dest_games_list)} days, preserved 1..{dest_existing_max}) in 'daily_destination_games.csv'"
+    )
 
-    if os.path.exists(appearances_file) and os.path.exists(clubs_file_path) and os.path.exists(games_file_path):
+    # --- 6. Generating Top Scorers Games (Leagues & International/European Cups) ---
+    print(
+        "Processing Top Scorers Games (Top 5 Leagues + Champions League, Europa League, World Cup)..."
+    )
+    appearances_file = os.path.join(path, "appearances.csv")
+    clubs_file_path = os.path.join(path, "clubs.csv")
+    games_file_path = os.path.join(path, "games.csv")
+
+    if (
+        os.path.exists(appearances_file)
+        and os.path.exists(clubs_file_path)
+        and os.path.exists(games_file_path)
+    ):
         from collections import Counter
 
         df_apps = pd.read_csv(appearances_file)
@@ -1063,53 +1430,74 @@ def main():
 
         # Map competition IDs to display names
         target_comps_map = {
-            'GB1': 'Premier League',
-            'ES1': 'La Liga',
-            'IT1': 'Serie A',
-            'L1': 'Bundesliga',
-            'FR1': 'Ligue 1',
-            'CL': 'UEFA Champions League',
-            'EL': 'UEFA Europa League',
-            'FIWC': 'FIFA World Cup'
+            "GB1": "Premier League",
+            "ES1": "La Liga",
+            "IT1": "Serie A",
+            "L1": "Bundesliga",
+            "FR1": "Ligue 1",
+            "CL": "UEFA Champions League",
+            "EL": "UEFA Europa League",
+            "FIWC": "FIFA World Cup",
         }
 
         # Merge appearances with games.csv to get true competition_id, season, and round
         df_apps_merged = pd.merge(
             df_apps,
-            df_games_raw[['game_id', 'season', 'round', 'competition_id']],
-            on='game_id',
-            how='inner',
-            suffixes=('', '_game')
+            df_games_raw[["game_id", "season", "round", "competition_id"]],
+            on="game_id",
+            how="inner",
+            suffixes=("", "_game"),
         )
 
-        df_apps_target = df_apps_merged[df_apps_merged['competition_id'].isin(target_comps_map.keys())].copy()
-        df_apps_target['goals'] = pd.to_numeric(df_apps_target['goals'], errors='coerce').fillna(0).astype(int)
+        df_apps_target = df_apps_merged[
+            df_apps_merged["competition_id"].isin(target_comps_map.keys())
+        ].copy()
+        df_apps_target["goals"] = (
+            pd.to_numeric(df_apps_target["goals"], errors="coerce").fillna(0).astype(int)
+        )
 
         # Exclude UCL/UEL qualifying rounds to match official main tournament top scorer tallies
-        qualifying_rounds = ['1st Qualifying Round', '2nd Qualifying Round', '3rd Qualifying Round', 'Play-Offs', 'Qualifying Round']
-        df_apps_target = df_apps_target[~((df_apps_target['competition_id'].isin(['CL', 'EL'])) & (df_apps_target['round'].isin(qualifying_rounds)))]
+        qualifying_rounds = [
+            "1st Qualifying Round",
+            "2nd Qualifying Round",
+            "3rd Qualifying Round",
+            "Play-Offs",
+            "Qualifying Round",
+        ]
+        df_apps_target = df_apps_target[
+            ~(
+                (df_apps_target["competition_id"].isin(["CL", "EL"]))
+                & (df_apps_target["round"].isin(qualifying_rounds))
+            )
+        ]
 
         # Derive edition (Season format YYYY/YY+1 for club competitions, Year format YYYY for World Cup)
         def get_edition(row):
-            comp = row['competition_id']
-            season = int(row['season'])
-            if comp == 'FIWC':
+            comp = row["competition_id"]
+            season = int(row["season"])
+            if comp == "FIWC":
                 return str(season + 1)
             else:
-                return f"{season}/{str(season+1)[-2:]}"
+                return f"{season}/{str(season + 1)[-2:]}"
 
-        df_apps_target['edition'] = df_apps_target.apply(get_edition, axis=1)
+        df_apps_target["edition"] = df_apps_target.apply(get_edition, axis=1)
 
         # Dynamically detect all complete club competition seasons >= 2012 (including 2025/26)
         min_games_for_complete = {
-            'GB1': 300, 'ES1': 300, 'IT1': 300, 'L1': 250, 'FR1': 250, 'CL': 80, 'EL': 80
+            "GB1": 300,
+            "ES1": 300,
+            "IT1": 300,
+            "L1": 250,
+            "FR1": 250,
+            "CL": 80,
+            "EL": 80,
         }
         games_per_comp_season = (
             df_games_raw[
-                (df_games_raw['competition_id'].isin(min_games_for_complete.keys())) &
-                (df_games_raw['season'] >= 2012)
+                (df_games_raw["competition_id"].isin(min_games_for_complete.keys()))
+                & (df_games_raw["season"] >= 2012)
             ]
-            .groupby(['competition_id', 'season'])
+            .groupby(["competition_id", "season"])
             .size()
         )
         valid_comp_seasons = set()
@@ -1117,76 +1505,94 @@ def main():
             if g_cnt >= min_games_for_complete.get(cid, 80):
                 valid_comp_seasons.add((cid, f"{int(s_yr)}/{str(int(s_yr) + 1)[-2:]}"))
 
-        valid_tournament_years = {'2010', '2014', '2018', '2022'}
+        valid_tournament_years = {"2010", "2014", "2018", "2022"}
 
-        comp_edition_pairs = list(zip(df_apps_target['competition_id'], df_apps_target['edition']))
+        comp_edition_pairs = list(zip(df_apps_target["competition_id"], df_apps_target["edition"]))
         keep_mask = [
-            ((cid != 'FIWC') and ((cid, ed) in valid_comp_seasons)) or
-            ((cid == 'FIWC') and (ed in valid_tournament_years))
+            ((cid != "FIWC") and ((cid, ed) in valid_comp_seasons))
+            or ((cid == "FIWC") and (ed in valid_tournament_years))
             for cid, ed in comp_edition_pairs
         ]
         df_apps_target = df_apps_target[keep_mask].copy()
 
         # Build comprehensive club_id -> club_name lookup (clubs.csv + games.csv fallback)
         club_id_to_name = {}
-        for _, r in df_games_raw[['home_club_id', 'home_club_name']].dropna().drop_duplicates().iterrows():
-            club_id_to_name[int(r['home_club_id'])] = str(r['home_club_name'])
-        for _, r in df_games_raw[['away_club_id', 'away_club_name']].dropna().drop_duplicates().iterrows():
-            club_id_to_name.setdefault(int(r['away_club_id']), str(r['away_club_name']))
-        for _, r in df_clubs_raw[['club_id', 'name']].dropna().drop_duplicates().iterrows():
-            club_id_to_name[int(r['club_id'])] = str(r['name'])
+        for _, r in (
+            df_games_raw[["home_club_id", "home_club_name"]].dropna().drop_duplicates().iterrows()
+        ):
+            club_id_to_name[int(r["home_club_id"])] = str(r["home_club_name"])
+        for _, r in (
+            df_games_raw[["away_club_id", "away_club_name"]].dropna().drop_duplicates().iterrows()
+        ):
+            club_id_to_name.setdefault(int(r["away_club_id"]), str(r["away_club_name"]))
+        for _, r in df_clubs_raw[["club_id", "name"]].dropna().drop_duplicates().iterrows():
+            club_id_to_name[int(r["club_id"])] = str(r["name"])
 
-        df_apps_target['club_name'] = (
-            df_apps_target['player_club_id']
-            .map(lambda cid: club_id_to_name.get(int(cid), '') if pd.notna(cid) else '')
+        df_apps_target["club_name"] = (
+            df_apps_target["player_club_id"]
+            .map(lambda cid: club_id_to_name.get(int(cid), "") if pd.notna(cid) else "")
             .apply(clean_club_name)
         )
 
         # Merge with players for nationality & fallback current_club_name
-        player_meta_cols = ['player_id', 'country_of_citizenship']
-        if 'current_club_name' in df.columns:
-            player_meta_cols.append('current_club_name')
-        df_apps_target = pd.merge(
-            df_apps_target,
-            df[player_meta_cols],
-            on='player_id',
-            how='left'
+        player_meta_cols = ["player_id", "country_of_citizenship"]
+        if "current_club_name" in df.columns:
+            player_meta_cols.append("current_club_name")
+        df_apps_target = pd.merge(df_apps_target, df[player_meta_cols], on="player_id", how="left")
+        df_apps_target["country_of_citizenship"] = (
+            df_apps_target["country_of_citizenship"]
+            .fillna("")
+            .astype(str)
+            .apply(normalize_nationality)
         )
-        df_apps_target['country_of_citizenship'] = df_apps_target['country_of_citizenship'].fillna('').astype(str).apply(normalize_nationality)
-        if 'current_club_name' in df_apps_target.columns:
-            blank_club_mask = df_apps_target['club_name'].fillna('').str.strip() == ''
-            df_apps_target.loc[blank_club_mask, 'club_name'] = (
-                df_apps_target.loc[blank_club_mask, 'current_club_name'].fillna('').apply(clean_club_name)
+        if "current_club_name" in df_apps_target.columns:
+            blank_club_mask = df_apps_target["club_name"].fillna("").str.strip() == ""
+            df_apps_target.loc[blank_club_mask, "club_name"] = (
+                df_apps_target.loc[blank_club_mask, "current_club_name"]
+                .fillna("")
+                .apply(clean_club_name)
             )
         # Drop any remaining blank club_name rows so generated leaderboards have zero blank clubs
-        df_apps_target = df_apps_target[df_apps_target['club_name'].fillna('').str.strip() != ''].copy()
+        df_apps_target = df_apps_target[
+            df_apps_target["club_name"].fillna("").str.strip() != ""
+        ].copy()
 
         def get_primary_club(x):
-            valid = [item for item in x if pd.notna(item) and str(item).strip() != '']
+            valid = [item for item in x if pd.notna(item) and str(item).strip() != ""]
             if not valid:
-                return ''
+                return ""
             return Counter(valid).most_common(1)[0][0]
 
         # 6a. Seasonal competition editions (2012/13 through 2025/26)
-        player_edition_stats = df_apps_target.groupby(['competition_id', 'edition', 'player_id', 'player_name', 'country_of_citizenship']).agg(
-            goals=('goals', 'sum'),
-            appearances=('appearance_id', 'count'),
-            club_name=('club_name', get_primary_club)
-        ).reset_index()
+        player_edition_stats = (
+            df_apps_target.groupby(
+                ["competition_id", "edition", "player_id", "player_name", "country_of_citizenship"]
+            )
+            .agg(
+                goals=("goals", "sum"),
+                appearances=("appearance_id", "count"),
+                club_name=("club_name", get_primary_club),
+            )
+            .reset_index()
+        )
 
         # Build list of all available competition x edition combinations
         seasonal_targets = []
-        comp_edition_groups = sorted(player_edition_stats.groupby(['competition_id', 'edition']).groups.keys())
+        comp_edition_groups = sorted(
+            player_edition_stats.groupby(["competition_id", "edition"]).groups.keys()
+        )
         for comp_id, edition in comp_edition_groups:
             league_name = target_comps_map[comp_id]
             edition_scorers = player_edition_stats[
-                (player_edition_stats['competition_id'] == comp_id) &
-                (player_edition_stats['edition'] == edition) &
-                (player_edition_stats['goals'] > 0)
+                (player_edition_stats["competition_id"] == comp_id)
+                & (player_edition_stats["edition"] == edition)
+                & (player_edition_stats["goals"] > 0)
             ].copy()
             if len(edition_scorers) < 10:
                 continue
-            top_scorers = edition_scorers.sort_values(by=['goals', 'appearances'], ascending=[False, True]).head(10)
+            top_scorers = edition_scorers.sort_values(
+                by=["goals", "appearances"], ascending=[False, True]
+            ).head(10)
             seasonal_targets.append((f"{league_name} {edition}", top_scorers))
 
         # 6b. Post-2012 club-era top scorer targets restricted to Big-5 league clubs
@@ -1205,10 +1611,19 @@ def main():
         )
         all_club_era_candidates = club_era_candidates + euro_club_candidates
 
-        scorers_prefix, scorers_cols, scorers_existing_max, existing_scorers_df = _read_existing_csv_prefix(
-            'daily_scorers_games.csv', preserve_max_day=preserve_days
+        scorers_prefix, scorers_cols, scorers_existing_max, existing_scorers_df = (
+            _read_existing_csv_prefix("daily_scorers_games.csv", preserve_max_day=preserve_days)
         )
-        canonical_scorers_cols = ['game_day', 'selected_target', 'player_name', 'club_name', 'goals', 'appearances', 'nationality', 'player_id']
+        canonical_scorers_cols = [
+            "game_day",
+            "selected_target",
+            "player_name",
+            "club_name",
+            "goals",
+            "appearances",
+            "nationality",
+            "player_id",
+        ]
         if scorers_existing_max > 0:
             existing_scorers_df = backfill_scorer_player_ids(
                 existing_scorers_df,
@@ -1216,12 +1631,12 @@ def main():
                 all_club_era_candidates=all_club_era_candidates,
                 df_players=df,
             )
-            existing_targets = set(existing_scorers_df['selected_target'].dropna().astype(str).tolist())
+            existing_targets = set(
+                existing_scorers_df["selected_target"].dropna().astype(str).tolist()
+            )
             needed_new = max(0, num_days - scorers_existing_max)
             extra_pool = [
-                (label, top10)
-                for label, top10 in seasonal_targets
-                if label not in existing_targets
+                (label, top10) for label, top10 in seasonal_targets if label not in existing_targets
             ] + [
                 (f"{club_name} (2012–2026)", top10)
                 for _, club_name, top10 in all_club_era_candidates
@@ -1235,19 +1650,39 @@ def main():
             new_scorer_data = []
             for idx_extra, (target_label, top_scorers) in enumerate(shuffled_extra):
                 top_scorers = top_scorers.copy()
-                top_scorers['game_day'] = scorers_existing_max + idx_extra + 1
-                top_scorers['selected_target'] = target_label
-                top_scorers['country_of_citizenship'] = top_scorers['country_of_citizenship'].fillna('').astype(str).apply(normalize_nationality)
-                top_scorers['player_id'] = top_scorers['player_id'].astype(int)
-                new_scorer_data.append(top_scorers[['game_day', 'selected_target', 'player_name', 'club_name', 'goals', 'appearances', 'country_of_citizenship', 'player_id']])
+                top_scorers["game_day"] = scorers_existing_max + idx_extra + 1
+                top_scorers["selected_target"] = target_label
+                top_scorers["country_of_citizenship"] = (
+                    top_scorers["country_of_citizenship"]
+                    .fillna("")
+                    .astype(str)
+                    .apply(normalize_nationality)
+                )
+                top_scorers["player_id"] = top_scorers["player_id"].astype(int)
+                new_scorer_data.append(
+                    top_scorers[
+                        [
+                            "game_day",
+                            "selected_target",
+                            "player_name",
+                            "club_name",
+                            "goals",
+                            "appearances",
+                            "country_of_citizenship",
+                            "player_id",
+                        ]
+                    ]
+                )
 
             out_frames = [existing_scorers_df[canonical_scorers_cols]]
             if new_scorer_data:
                 new_scorers_df = pd.concat(new_scorer_data, ignore_index=True)
-                new_scorers_df.rename(columns={'country_of_citizenship': 'nationality'}, inplace=True)
+                new_scorers_df.rename(
+                    columns={"country_of_citizenship": "nationality"}, inplace=True
+                )
                 out_frames.append(new_scorers_df[canonical_scorers_cols])
             combined_scorers_df = pd.concat(out_frames, ignore_index=True)
-            combined_scorers_df.to_csv('daily_scorers_games.csv', index=False)
+            combined_scorers_df.to_csv("daily_scorers_games.csv", index=False)
             print(
                 f"Successfully appended {len(new_scorer_data)} top scorers targets "
                 f"(total {scorers_existing_max + len(new_scorer_data)} days, preserved 1..{scorers_existing_max} with player_id backfilled) "
@@ -1270,30 +1705,45 @@ def main():
             for day in range(min(num_days, len(shuffled_targets))):
                 target_label, top_scorers = shuffled_targets[day]
                 top_scorers = top_scorers.copy()
-                top_scorers['game_day'] = day + 1
-                top_scorers['selected_target'] = target_label
-                top_scorers['player_id'] = top_scorers['player_id'].astype(int)
+                top_scorers["game_day"] = day + 1
+                top_scorers["selected_target"] = target_label
+                top_scorers["player_id"] = top_scorers["player_id"].astype(int)
 
-                all_scorer_game_data.append(top_scorers[['game_day', 'selected_target', 'player_name', 'club_name', 'goals', 'appearances', 'country_of_citizenship', 'player_id']])
+                all_scorer_game_data.append(
+                    top_scorers[
+                        [
+                            "game_day",
+                            "selected_target",
+                            "player_name",
+                            "club_name",
+                            "goals",
+                            "appearances",
+                            "country_of_citizenship",
+                            "player_id",
+                        ]
+                    ]
+                )
 
             scorers_df = pd.concat(all_scorer_game_data, ignore_index=True)
-            scorers_df.rename(columns={'country_of_citizenship': 'nationality'}, inplace=True)
-            scorers_df[canonical_scorers_cols].to_csv('daily_scorers_games.csv', index=False)
+            scorers_df.rename(columns={"country_of_citizenship": "nationality"}, inplace=True)
+            scorers_df[canonical_scorers_cols].to_csv("daily_scorers_games.csv", index=False)
             print(
                 f"Successfully generated top scorers game data "
                 f"({len(seasonal_targets)} seasonal editions + {len(club_era_targets)} post-2012 club-era targets = {len(all_unique_targets)} unique targets) "
                 f"and saved to 'daily_scorers_games.csv'"
             )
     else:
-        print("  WARNING: appearances.csv, clubs.csv, or games.csv not found. Skipping top scorers generation.")
+        print(
+            "  WARNING: appearances.csv, clubs.csv, or games.csv not found. Skipping top scorers generation."
+        )
 
     # --- 5. Generating Autocomplete Club List ---
     print("Generating autocomplete club list...")
-    clubs_file = os.path.join(path, 'clubs.csv')
+    clubs_file = os.path.join(path, "clubs.csv")
     df_clubs_csv = pd.read_csv(clubs_file) if os.path.exists(clubs_file) else pd.DataFrame()
 
-    clubs_by_id = {}      # str(club_id) -> {"club_id": ..., "name": ..., "aliases": set()}
-    canon_to_cid = {}     # canonicalize_club_key(name) -> str(club_id)
+    clubs_by_id = {}  # str(club_id) -> {"club_id": ..., "name": ..., "aliases": set()}
+    canon_to_cid = {}  # canonicalize_club_key(name) -> str(club_id)
 
     def _register_club(raw_name, raw_cid=None, authoritative=False):
         if not raw_name or not str(raw_name).strip():
@@ -1310,7 +1760,12 @@ def main():
         if cid is not None:
             # If an authoritative senior ID already exists for this canonical key and incoming is not authoritative,
             # attach aliases to the authoritative senior record instead of creating a conflicting ID.
-            if not authoritative and ckey and ckey in canon_to_cid and canon_to_cid[ckey] in clubs_by_id:
+            if (
+                not authoritative
+                and ckey
+                and ckey in canon_to_cid
+                and canon_to_cid[ckey] in clubs_by_id
+            ):
                 existing_k = canon_to_cid[ckey]
                 if clubs_by_id[existing_k].get("authoritative"):
                     if cleaned != clubs_by_id[existing_k]["name"]:
@@ -1321,7 +1776,12 @@ def main():
 
             k = str(cid)
             if k not in clubs_by_id:
-                clubs_by_id[k] = {"club_id": cid, "name": cleaned, "aliases": set(), "authoritative": authoritative}
+                clubs_by_id[k] = {
+                    "club_id": cid,
+                    "name": cleaned,
+                    "aliases": set(),
+                    "authoritative": authoritative,
+                }
             else:
                 if authoritative:
                     clubs_by_id[k]["authoritative"] = True
@@ -1342,7 +1802,12 @@ def main():
                 custom_cid = make_custom_club_id(cleaned)
                 k = str(custom_cid)
                 if k not in clubs_by_id:
-                    clubs_by_id[k] = {"club_id": custom_cid, "name": cleaned, "aliases": set(), "authoritative": False}
+                    clubs_by_id[k] = {
+                        "club_id": custom_cid,
+                        "name": cleaned,
+                        "aliases": set(),
+                        "authoritative": False,
+                    }
                 if raw_str != clubs_by_id[k]["name"]:
                     clubs_by_id[k]["aliases"].add(raw_str)
                 if ckey:
@@ -1351,10 +1816,10 @@ def main():
     # 1. Authoritative Transfermarkt clubs.csv
     if not df_clubs_csv.empty:
         for _, row in df_clubs_csv.iterrows():
-            _register_club(row.get('name'), row.get('club_id'), authoritative=True)
+            _register_club(row.get("name"), row.get("club_id"), authoritative=True)
 
     # 2. Transfermarkt club IDs from transfers (from_club_id / to_club_id)
-    for id_col, name_col in (('from_club_id', 'from_club_name'), ('to_club_id', 'to_club_name')):
+    for id_col, name_col in (("from_club_id", "from_club_name"), ("to_club_id", "to_club_name")):
         if name_col in df_transfers.columns:
             cols = [name_col] + ([id_col] if id_col in df_transfers.columns else [])
             for _, row in df_transfers[cols].dropna(subset=[name_col]).drop_duplicates().iterrows():
@@ -1365,12 +1830,12 @@ def main():
         if c:
             _register_club(c, None)
 
-    if os.path.exists('all_clubs.json'):
+    if os.path.exists("all_clubs.json"):
         try:
-            with open('all_clubs.json', 'r', encoding='utf-8') as f_old:
+            with open("all_clubs.json", "r", encoding="utf-8") as f_old:
                 for item in json.load(f_old):
                     if isinstance(item, dict):
-                        _register_club(item.get('name') or item.get('Name'), item.get('club_id'))
+                        _register_club(item.get("name") or item.get("Name"), item.get("club_id"))
                     elif isinstance(item, str):
                         _register_club(item, None)
         except Exception:
@@ -1391,16 +1856,18 @@ def main():
         print("Skipping all_clubs.json rewrite (--skip-catalogs)")
         return
 
-    with open('all_clubs.json', 'w', encoding='utf-8') as f_clubs:
+    with open("all_clubs.json", "w", encoding="utf-8") as f_clubs:
         json.dump(all_autocomplete_clubs, f_clubs, ensure_ascii=False, indent=2)
-    print(f"Successfully generated autocomplete club list with {len(all_autocomplete_clubs)} clubs in 'all_clubs.json'")
+    print(
+        f"Successfully generated autocomplete club list with {len(all_autocomplete_clubs)} clubs in 'all_clubs.json'"
+    )
     try:
         from scripts.enrich_club_market_values import main as enrich_club_market_values
+
         enrich_club_market_values()
     except Exception as e:
         print(f"Warning: Could not enrich club market values: {e}")
 
-if __name__ == '__main__':
+
+if __name__ == "__main__":
     main()
-
-

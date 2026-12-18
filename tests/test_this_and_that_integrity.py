@@ -41,7 +41,6 @@ from scripts.verify_daily_puzzles import PuzzleVerifier, load_master_entities
 
 
 class TestThisAndThatIntegrity(unittest.TestCase):
-
     @classmethod
     def setUpClass(cls):
         cls.engine = ThisAndThatEngine()
@@ -122,34 +121,62 @@ class TestThisAndThatIntegrity(unittest.TestCase):
     def test_homonym_rejection_in_catalog_resolver(self):
         """CatalogResolver rejects cross-nationality and ambiguous homonyms rather than guessing by name."""
         mock_players = [
-            {"player_id": 44352, "Name": "Luis Suárez", "Nationality": "Uruguay", "Position": "Attack", "MarketValue": 90000000},
-            {"player_id": 424784, "Name": "Luis Suárez", "Nationality": "Colombia", "Position": "Attack", "MarketValue": 30000000},
-            {"player_id": "custom:player:john-smith-england-a", "Name": "John Smith", "Nationality": "England", "Position": "Midfield", "MarketValue": 0},
-            {"player_id": "custom:player:john-smith-england-b", "Name": "John Smith", "Nationality": "England", "Position": "Midfield", "MarketValue": 0},
+            {
+                "player_id": 44352,
+                "Name": "Luis Suárez",
+                "Nationality": "Uruguay",
+                "Position": "Attack",
+                "MarketValue": 90000000,
+            },
+            {
+                "player_id": 424784,
+                "Name": "Luis Suárez",
+                "Nationality": "Colombia",
+                "Position": "Attack",
+                "MarketValue": 30000000,
+            },
+            {
+                "player_id": "custom:player:john-smith-england-a",
+                "Name": "John Smith",
+                "Nationality": "England",
+                "Position": "Midfield",
+                "MarketValue": 0,
+            },
+            {
+                "player_id": "custom:player:john-smith-england-b",
+                "Name": "John Smith",
+                "Nationality": "England",
+                "Position": "Midfield",
+                "MarketValue": 0,
+            },
         ]
         resolver = CatalogResolver(mock_players)
 
         # 1960 Spanish Ballon d'Or Luis Suárez must NOT match Uruguayan/Colombian Luis Suárez
-        status, match, _ = resolver.resolve({
-            "qid": "Q270367",
-            "label": "Luis Suárez",
-            "tm_ids": {172315},
-            "birth_year": 1935,
-            "nationalities": {"Spain"},
-            "positions": {"midfielder"},
-        })
+        status, match, _ = resolver.resolve(
+            {
+                "qid": "Q270367",
+                "label": "Luis Suárez",
+                "tm_ids": {172315},
+                "birth_year": 1935,
+                "nationalities": {"Spain"},
+                "positions": {"midfielder"},
+            }
+        )
         self.assertEqual(status, "not_in_catalog")
         self.assertIsNone(match)
 
         # Two indistinguishable same-name, same-nationality, same-position custom entries must be rejected as ambiguous
-        status2, match2, _ = resolver.resolve({
-            "qid": "Q999999",
-            "label": "John Smith",
-            "tm_ids": set(),
-            "birth_year": 1995,
-            "nationalities": {"England"},
-            "positions": {"midfielder"},
-        })
+        status2, match2, _ = resolver.resolve(
+            {
+                "qid": "Q999999",
+                "label": "John Smith",
+                "tm_ids": set(),
+                "birth_year": 1995,
+                "nationalities": {"England"},
+                "positions": {"midfielder"},
+            }
+        )
         self.assertEqual(status2, "ambiguous")
         self.assertIsNone(match2)
 
@@ -162,8 +189,12 @@ class TestThisAndThatIntegrity(unittest.TestCase):
 
         chelsea_mls = self.engine.get_league_members("Chelsea", "MLS")
         arsenal_mls = self.engine.get_league_members("Arsenal", "MLS")
-        self.assertIn("Ashley Cole", chelsea_mls, "Ashley Cole must appear in Chelsea ∩ MLS from career DB")
-        self.assertIn("Ashley Cole", arsenal_mls, "Ashley Cole must appear in Arsenal ∩ MLS from career DB")
+        self.assertIn(
+            "Ashley Cole", chelsea_mls, "Ashley Cole must appear in Chelsea ∩ MLS from career DB"
+        )
+        self.assertIn(
+            "Ashley Cole", arsenal_mls, "Ashley Cole must appear in Arsenal ∩ MLS from career DB"
+        )
 
         real_madrid_saudi = self.engine.get_league_members("Real Madrid", "Saudi Pro League")
         self.assertIn("Cristiano Ronaldo", real_madrid_saudi)
@@ -181,7 +212,9 @@ class TestThisAndThatIntegrity(unittest.TestCase):
     def test_all_cycle_puzzles_full_pool_parity(self):
         """All rows of daily_this_and_that_games.csv (1..cycleDays) match exact full intersections with zero dropped players."""
         with open(os.path.join(PROJECT_ROOT, "games.json"), "r", encoding="utf-8") as f:
-            cycle_days = next(int(g["cycleDays"]) for g in json.load(f) if g["id"] == "this_and_that")
+            cycle_days = next(
+                int(g["cycleDays"]) for g in json.load(f) if g["id"] == "this_and_that"
+            )
         self.assertEqual(len(self.rows), cycle_days)
         seen_scenarios = set()
         verifier = PuzzleVerifier(fix_mode=False, dry_run=True)
@@ -192,7 +225,9 @@ class TestThisAndThatIntegrity(unittest.TestCase):
             st_a = row["statement_a"].strip()
             st_b = row["statement_b"].strip()
             scenario_key = tuple(sorted([st_a, st_b]))
-            self.assertNotIn(scenario_key, seen_scenarios, f"Day {day}: duplicate scenario {scenario_key}")
+            self.assertNotIn(
+                scenario_key, seen_scenarios, f"Day {day}: duplicate scenario {scenario_key}"
+            )
             seen_scenarios.add(scenario_key)
 
             answers = json.loads(row["answer_names"])
@@ -200,7 +235,9 @@ class TestThisAndThatIntegrity(unittest.TestCase):
             self.assertLessEqual(len(answers), MAX_ANSWERS, f"Day {day} above MAX_ANSWERS")
 
             expected_pool = verifier._compute_expected_this_and_that_pool(st_a, st_b)
-            self.assertIsNotNone(expected_pool, f"Day {day}: unrecognized statement pair ({st_a!r}, {st_b!r})")
+            self.assertIsNotNone(
+                expected_pool, f"Day {day}: unrecognized statement pair ({st_a!r}, {st_b!r})"
+            )
 
             expected_norm = {normalize_search_text(n): n for n in expected_pool}
             actual_norm = {normalize_search_text(n): n for n in answers}
@@ -236,10 +273,13 @@ class TestThisAndThatIntegrity(unittest.TestCase):
             verifier.audit_this_and_that(1)
 
         parity_errors = [
-            i for i in verifier.issues
+            i
+            for i in verifier.issues
             if i["game_id"] == "this_and_that" and "Pool parity mismatch" in i["message"]
         ]
-        self.assertGreaterEqual(len(parity_errors), 1, "audit_this_and_that failed to catch missing player")
+        self.assertGreaterEqual(
+            len(parity_errors), 1, "audit_this_and_that failed to catch missing player"
+        )
 
 
 if __name__ == "__main__":

@@ -20,7 +20,6 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 class TestAnyoneButFrontend(unittest.TestCase):
-
     def setUp(self):
         self.template_path = os.path.join(PROJECT_ROOT, "templates", "anyone_but_template.html")
         with open(self.template_path, "r", encoding="utf-8") as f:
@@ -30,7 +29,9 @@ class TestAnyoneButFrontend(unittest.TestCase):
         """Verify Anyone But template uses resolvedPlayer.Name, FootyUI.normalizeStr, FootyUI.isPlayerMatch, and wrongGuessesCtrl.has."""
         self.assertIn("resolvedPlayer.Name", self.template_html)
         self.assertIn("FootyUI.normalizeStr(stripped)", self.template_html)
-        self.assertIn("FootyUI.isPlayerMatch(candidate, targetPlayer || cleanTarget)", self.template_html)
+        self.assertIn(
+            "FootyUI.isPlayerMatch(candidate, targetPlayer || cleanTarget)", self.template_html
+        )
         self.assertIn("dropdown.resolveMatch(rawVal, { exactOnly: true })", self.template_html)
         self.assertIn("wrongGuessesCtrl.has(canonicalName)", self.template_html)
         self.assertIn("saved.guessedPlayers.map(normalizePlayerName)", self.template_html)
@@ -53,9 +54,17 @@ class TestAnyoneButFrontend(unittest.TestCase):
             with open(path, "r", encoding="utf-8") as f:
                 html = f.read()
             self.assertIn("resolvedPlayer.Name", html, f"{path} missing resolvedPlayer.Name")
-            self.assertIn("FootyUI.normalizeStr(stripped)", html, f"{path} missing FootyUI.normalizeStr")
-            self.assertIn("FootyUI.isPlayerMatch(candidate, targetPlayer || cleanTarget)", html, f"{path} missing FootyUI.isPlayerMatch")
-            self.assertIn("wrongGuessesCtrl.has(canonicalName)", html, f"{path} missing wrongGuessesCtrl.has")
+            self.assertIn(
+                "FootyUI.normalizeStr(stripped)", html, f"{path} missing FootyUI.normalizeStr"
+            )
+            self.assertIn(
+                "FootyUI.isPlayerMatch(candidate, targetPlayer || cleanTarget)",
+                html,
+                f"{path} missing FootyUI.isPlayerMatch",
+            )
+            self.assertIn(
+                "wrongGuessesCtrl.has(canonicalName)", html, f"{path} missing wrongGuessesCtrl.has"
+            )
 
     def test_behavioral_rafinha_alias_edin_dzeko_diacritics_and_duplicate_wrong(self):
         """Verify Rafinha alias, Edin Dzeko diacritic folding, excluded player check, and duplicate wrong blocking."""
@@ -226,7 +235,10 @@ console.log('PASS');
             "anyone_but_d2.html": 2,
             "anyone_but_d7.html": 7,
         }
-        for folder in (os.path.join(PROJECT_ROOT, "games"), os.path.join(PROJECT_ROOT, "es", "games")):
+        for folder in (
+            os.path.join(PROJECT_ROOT, "games"),
+            os.path.join(PROJECT_ROOT, "es", "games"),
+        ):
             for filename, expected_offset in expected_offsets.items():
                 page_path = os.path.join(folder, filename)
                 self.assertTrue(os.path.exists(page_path), f"Missing compiled page {page_path}")

@@ -954,7 +954,11 @@
                 extraInfoId:           'modal-player-name',
                 gifContainerId:        'modal-gif-container',
                 gifId:                 'modal-gif',
-                backInTimeContainerId: 'back-in-time-container'
+                backInTimeContainerId: 'back-in-time-container',
+                onSecondaryClose:      () => {
+                    const sum = document.getElementById('endgame-summary-section');
+                    if (sum) FootyUI.scrollToElement(sum);
+                }
             });
 
             setupEvents();
@@ -1100,20 +1104,6 @@
                     }
                 });
             });
-
-            // How To Play Modal
-            const htpModal = document.getElementById('how-to-play-modal');
-            document.getElementById('how-to-play-btn').addEventListener('click', () => htpModal.classList.remove('hidden'));
-            document.getElementById('close-how-to-play-btn').addEventListener('click', () => htpModal.classList.add('hidden'));
-            document.getElementById('close-how-to-play-btn2').addEventListener('click', () => htpModal.classList.add('hidden'));
-
-            // Result Modal Close buttons & share
-            document.getElementById('modal-close-btn').addEventListener('click', () => modal.hide());
-            document.getElementById('modal-close-btn2').addEventListener('click', () => {
-                modal.hide();
-                FootyUI.scrollToElement(document.getElementById('endgame-summary-section'));
-            });
-            document.getElementById('modal-share-btn').addEventListener('click', doShare);
 
             // Add Life button
             const addLifeBtn = document.getElementById('add-life-btn');
@@ -1303,8 +1293,16 @@
             const isPartial = result.outcome === 'partial' || (!result.won && result.score > 0 && result.score < activeGameData.total_steps);
             const outcome = result.outcome || (result.won ? 'win' : (isPartial ? 'partial' : 'loss'));
 
+            const emojis = stepRecords.map(r => {
+                if (r.status === 'instant_win') return '⭐️';
+                if (r.status === 'correct')     return '🟩';
+                if (r.status === 'skipped')     return '⏭️';
+                return '⬛';
+            }).join('');
+
             modal.show({
                 isRestore: true,
+                gameId: GAME_ID,
                 won: result.won,
                 outcome,
                 isPartial,
@@ -1314,6 +1312,10 @@
                     : (isPartial ? `¡Superaste la cadena de compañeros hasta ${activeGameData.target_player}! Acertaste ${result.score} de ${activeGameData.total_steps} enlaces.` : `¡Mala suerte! El jugador misterioso de hoy era ${activeGameData.target_player}. ¡Revisa la cadena completa abajo!`),
                 score: result.score,
                 maxScore: activeGameData.total_steps,
+                lives: livesCtrl.get(),
+                initialVidas: INITIAL_LIVES,
+                customEmojiGrid: emojis,
+                didInstantWin: didInstantWin,
                 streak: stats.streak,
                 playerName: activeGameData.target_player,
                 targetName: activeGameData.target_player,
@@ -1980,31 +1982,6 @@
                 details.appendChild(detailsContent);
                 card.appendChild(details);
                 container.appendChild(card);
-            });
-        }
-
-        function doShare() {
-            const score = getCompletedScore();
-            const total = activeGameData.total_steps;
-            const emojis = stepRecords.map(r => {
-                if (r.status === 'instant_win') return '⭐️';
-                if (r.status === 'correct')     return '🟩';
-                if (r.status === 'skipped')     return '⏭️';
-                return '⬛';
-            }).join('');
-
-            FootyUI.share({
-                gameId: GAME_ID,
-                gameName: 'Player Chain',
-                puzzleNum,
-                score,
-                maxScore: total,
-                lives: livesCtrl.get(),
-                initialVidas: INITIAL_LIVES,
-                customEmojiGrid: emojis,
-                didInstantWin: didInstantWin,
-                won: didInstantWin || score === total,
-                url: 'https://playmaker.best/es/games/player_chain.html'
             });
         }
     </script>

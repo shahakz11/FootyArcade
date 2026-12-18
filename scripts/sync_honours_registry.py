@@ -122,8 +122,8 @@ def normalize_wikidata_nationality(raw_nat):
 
 def run_sparql_query(query, retries=3, timeout=60):
     """Execute a SPARQL query against the free CC0 Wikidata Query Service."""
-    url = WIKIDATA_SPARQL_ENDPOINT + "?" + urllib.parse.urlencode(
-        {"query": query, "format": "json"}
+    url = (
+        WIKIDATA_SPARQL_ENDPOINT + "?" + urllib.parse.urlencode({"query": query, "format": "json"})
     )
     req = urllib.request.Request(
         url,
@@ -245,9 +245,7 @@ class CatalogResolver:
     def __init__(self, all_players, alias_map=None, historical_legends=None):
         self.all_players = all_players
         self.alias_map = alias_map or {}
-        self.alias_map_norm = {
-            normalize_search_text(k): v for k, v in self.alias_map.items() if k
-        }
+        self.alias_map_norm = {normalize_search_text(k): v for k, v in self.alias_map.items() if k}
         self.historical_legends_norm = {
             normalize_search_text(n) for n in (historical_legends or set()) if n
         }
@@ -359,7 +357,11 @@ class CatalogResolver:
             # Wait: two distinct players can share the same Name + Nationality + Position (homonyms)!
             # Only resolve if one is in historical_careers.json AND birth_year < 1985
             birth_year = wd_record.get("birth_year")
-            if birth_year and birth_year < 1985 and normalize_search_text(next(iter(unique_names))) in self.historical_legends_norm:
+            if (
+                birth_year
+                and birth_year < 1985
+                and normalize_search_text(next(iter(unique_names))) in self.historical_legends_norm
+            ):
                 top_cand = max(candidates, key=lambda c: float(c.get("MarketValue") or 0))
                 if float(top_cand.get("MarketValue") or 0) >= 50_000_000:
                     return "resolved", top_cand, "historical_legend_disambiguated"
@@ -386,7 +388,9 @@ def sync_honours_registry(
 
     alias_cfg = load_aliases_config(PROJECT_ROOT)
     alias_map = get_player_alias_map(alias_cfg)
-    resolver = CatalogResolver(all_players, alias_map=alias_map, historical_legends=historical_legends)
+    resolver = CatalogResolver(
+        all_players, alias_map=alias_map, historical_legends=historical_legends
+    )
 
     honours_out = []
     ambiguous_failures = []
@@ -462,9 +466,13 @@ def sync_honours_registry(
         )
 
     if ambiguous_failures:
-        print(f"\n❌ {len(ambiguous_failures)} ambiguous homonym(s) require explicit review in data/aliases_config.json:")
+        print(
+            f"\n❌ {len(ambiguous_failures)} ambiguous homonym(s) require explicit review in data/aliases_config.json:"
+        )
         for item in ambiguous_failures:
-            print(f"  - [{item['honour_id']}] {item['label']} ({item['qid']}, TM={item['tm_ids']}, nat={item['nationalities']}): {item['reason']}")
+            print(
+                f"  - [{item['honour_id']}] {item['label']} ({item['qid']}, TM={item['tm_ids']}, nat={item['nationalities']}): {item['reason']}"
+            )
         if strict:
             sys.exit(1)
 
@@ -489,7 +497,9 @@ def sync_honours_registry(
 def main():
     parser = argparse.ArgumentParser(description="Sync free CC0 Wikidata honours registry")
     parser.add_argument("--output", default=OUTPUT_PATH, help="Output JSON path")
-    parser.add_argument("--allow-ambiguous", action="store_true", help="Do not exit non-zero on ambiguous matches")
+    parser.add_argument(
+        "--allow-ambiguous", action="store_true", help="Do not exit non-zero on ambiguous matches"
+    )
     args = parser.parse_args()
     sync_honours_registry(output_path=args.output, strict=not args.allow_ambiguous)
 

@@ -20,6 +20,7 @@ sys.path.insert(0, BASE_DIR)
 PRIVATE_DIR = os.path.join(BASE_DIR, "private")
 CONFIG_FILE = os.path.join(PRIVATE_DIR, "instagram_config.json")
 
+
 def exchange_and_save_token(input_token):
     if not os.path.exists(CONFIG_FILE):
         print(f"❌ Configuration file not found at {CONFIG_FILE}")
@@ -40,12 +41,14 @@ def exchange_and_save_token(input_token):
     print("🔄 Step 1: Exchanging token for a 60-Day Long-Lived User Token...")
 
     exchange_url = "https://graph.facebook.com/v21.0/oauth/access_token"
-    exchange_payload = urllib.parse.urlencode({
-        "grant_type": "fb_exchange_token",
-        "client_id": app_id,
-        "client_secret": app_secret,
-        "fb_exchange_token": input_token,
-    }).encode("utf-8")
+    exchange_payload = urllib.parse.urlencode(
+        {
+            "grant_type": "fb_exchange_token",
+            "client_id": app_id,
+            "client_secret": app_secret,
+            "fb_exchange_token": input_token,
+        }
+    ).encode("utf-8")
 
     try:
         req = urllib.request.Request(
@@ -69,11 +72,15 @@ def exchange_and_save_token(input_token):
         long_lived_user_token = input_token
 
     print(f"\n🔄 Step 2: Extracting Permanent Page Access Token for Page ID {page_id}...")
-    page_query = urllib.parse.urlencode({
-        "fields": "access_token,name,instagram_business_account{id,username}",
-    })
-    page_url = f"https://graph.facebook.com/v21.0/{urllib.parse.quote(str(page_id), safe='')}?{page_query}"
-    
+    page_query = urllib.parse.urlencode(
+        {
+            "fields": "access_token,name,instagram_business_account{id,username}",
+        }
+    )
+    page_url = (
+        f"https://graph.facebook.com/v21.0/{urllib.parse.quote(str(page_id), safe='')}?{page_query}"
+    )
+
     final_token = long_lived_user_token
     ig_user_id = config.get("ig_user_id")
 
@@ -88,10 +95,14 @@ def exchange_and_save_token(input_token):
             ig_account = p_data.get("instagram_business_account", {})
             if page_token:
                 final_token = page_token
-                print(f"  ✅ Extracted Page Access Token for Page '{p_data.get('name')}' (Never expires).")
+                print(
+                    f"  ✅ Extracted Page Access Token for Page '{p_data.get('name')}' (Never expires)."
+                )
             if ig_account:
                 ig_user_id = ig_account.get("id", ig_user_id)
-                print(f"  ✅ Connected to Instagram Business Account: @{ig_account.get('username')} (ID: {ig_user_id})")
+                print(
+                    f"  ✅ Connected to Instagram Business Account: @{ig_account.get('username')} (ID: {ig_user_id})"
+                )
     except Exception as e:
         print(f"  ⚠️ Could not fetch Page token: {e}. Using Long-Lived User token.")
 
@@ -111,6 +122,7 @@ def exchange_and_save_token(input_token):
     print("\n🔄 Step 3: Syncing updated token to GitHub Actions Secrets...")
     try:
         from scripts.sync_secrets_to_github import sync_secrets
+
         sync_secrets()
     except Exception as e:
         print(f"⚠️ Could not auto-sync to GitHub Secrets: {e}")
@@ -118,6 +130,7 @@ def exchange_and_save_token(input_token):
     print("\n✨ Setup complete! You can now run:")
     print("  python3 scripts/auto_reply_comments.py")
     return True
+
 
 if __name__ == "__main__":
     if len(sys.argv) > 1:

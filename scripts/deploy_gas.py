@@ -76,7 +76,9 @@ def verify_web_app_health(url=WEB_APP_URL, timeout=15):
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Deploy Playmaker Apps Script via clasp")
     parser.add_argument("-d", "--description", default="", help="Deployment description")
-    parser.add_argument("--dry-run", action="store_true", help="Validate without pushing or deploying")
+    parser.add_argument(
+        "--dry-run", action="store_true", help="Validate without pushing or deploying"
+    )
     parser.add_argument(
         "--strict",
         action="store_true",
@@ -109,7 +111,9 @@ def main(argv=None):
         sys.exit(1)
 
     if args.dry_run:
-        print("✅ [Dry Run] gas/Code.js synchronized, clasp configs verified. Skipping remote push/deploy.")
+        print(
+            "✅ [Dry Run] gas/Code.js synchronized, clasp configs verified. Skipping remote push/deploy."
+        )
         sys.exit(0)
 
     # 1. Clasp Push
@@ -122,7 +126,10 @@ def main(argv=None):
     print(push_res.stdout.strip())
 
     # 2. Clasp Deploy to fixed deployment ID
-    desc = args.description.strip() or f"Automated deployment: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}"
+    desc = (
+        args.description.strip()
+        or f"Automated deployment: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}"
+    )
     print(f"📦 Redeploying deployment {DEPLOYMENT_ID} with description: '{desc}'...")
     deploy_cmd = build_clasp_cmd(["deploy", "-i", DEPLOYMENT_ID, "-d", desc])
     deploy_res = subprocess.run(deploy_cmd, cwd=GAS_DIR, capture_output=True, text=True)
