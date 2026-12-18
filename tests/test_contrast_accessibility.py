@@ -1079,6 +1079,279 @@ class TestContrastAccessibility(unittest.TestCase):
         finally:
             httpd.shutdown()
 
+    def test_contact_and_feedback_placeholder_static_rules(self):
+        """Verify contact pages use .fa-feedback-input and footy-ui CSS defines high-contrast .fa-feedback-input::placeholder."""
+        # WCAG 2.2 SC 1.4.11 (>= 3.0:1) & SC 1.4.3 (>= 4.5:1) token math
+        input_bg = hex_to_rgb("#0e0e0e")
+        resting_border = hex_to_rgb("#8a8a8a")
+        placeholder_fg = hex_to_rgb("#a3a3a3")
+        self.assertGreaterEqual(contrast_ratio(resting_border, input_bg), 3.0)
+        self.assertGreaterEqual(contrast_ratio(placeholder_fg, input_bg), 4.5)
+
+        with open(os.path.join(PROJECT_ROOT, "games", "footy-ui.css"), "r", encoding="utf-8") as f:
+            dev_css = f.read()
+        with open(
+            os.path.join(PROJECT_ROOT, "games", "footy-ui.min.css"), "r", encoding="utf-8"
+        ) as f:
+            min_css = f.read()
+
+        self.assertRegex(
+            dev_css,
+            r"\.fa-feedback-input::placeholder\s*\{[^}]*color:\s*var\(--fa-text-placeholder,\s*#a3a3a3\);[^}]*opacity:\s*1;",
+            "games/footy-ui.css missing .fa-feedback-input::placeholder AA contrast rule",
+        )
+        self.assertRegex(
+            min_css,
+            r"\.fa-feedback-input::placeholder\{[^}]*color:var\(--fa-text-placeholder,\s*#a3a3a3\)[^}]*opacity:1",
+            "games/footy-ui.min.css missing compiled .fa-feedback-input::placeholder rule",
+        )
+
+        for rel_path in ("contact.html", os.path.join("es", "contact.html")):
+            with open(os.path.join(PROJECT_ROOT, rel_path), "r", encoding="utf-8") as f:
+                html = f.read()
+
+            for tag, field_id, extra_check in (
+                ("select", "contact-category", 'style="color-scheme: dark;"'),
+                ("input", "contact-email", None),
+                ("textarea", "contact-message", "resize-y"),
+            ):
+                match = re.search(rf"<{tag}\b[^>]*\bid=\"{field_id}\"[^>]*>", html)
+                self.assertIsNotNone(match, f"<{tag} id='{field_id}'> not found in {rel_path}")
+                elem_tag = match.group(0)
+                class_match = re.search(r'\bclass="([^"]+)"', elem_tag)
+                self.assertIsNotNone(class_match, f"#{field_id} missing class attr in {rel_path}")
+                classes = class_match.group(1).split()
+                self.assertIn(
+                    "fa-feedback-input",
+                    classes,
+                    f"#{field_id} must use .fa-feedback-input in {rel_path}",
+                )
+                for forbidden in (
+                    "border-white/15",
+                    "focus:outline-none",
+                    "placeholder:text-on-surface-variant/60",
+                ):
+                    self.assertNotIn(
+                        forbidden,
+                        classes,
+                        f"#{field_id} must not use {forbidden} in {rel_path}",
+                    )
+                if extra_check == "resize-y":
+                    self.assertIn(
+                        "resize-y", classes, f"#{field_id} must keep resize-y in {rel_path}"
+                    )
+                elif extra_check:
+                    self.assertIn(
+                        extra_check,
+                        elem_tag,
+                        f"#{field_id} must keep {extra_check} in {rel_path}",
+                    )
+
+    def test_contact_bug_report_and_feedback_modal_contrast_and_focus(self):
+        """WCAG 2.2 SC 1.4.11, SC 1.4.3 & G195: verify resting borders (>=3:1), placeholders (>=4.5:1), and :focus-visible outlines across contact, report-bug, and #fa-feedback-modal."""
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("playwright not installed")
+
+        def resolve_parent_bg(ancestors):
+            parent_rgb = (14, 14, 14)
+            for bg_str in reversed(ancestors):
+                rgba = _parse_css_rgba(bg_str)
+                if rgba[3] > 0:
+                    parent_rgb = _composite_rgba_over_rgb(rgba, parent_rgb)
+            return parent_rgb
+
+        class QuietHandler(http.server.SimpleHTTPRequestHandler):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, directory=PROJECT_ROOT, **kwargs)
+
+            def log_message(self, format, *args):
+                pass
+
+        httpd = _ThreadingHTTPServer(("127.0.0.1", 0), QuietHandler)
+        port = httpd.server_address[1]
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+
+        def verify_fields(page, label, field_ids):
+            page.evaluate("if (document.activeElement) document.activeElement.blur();")
+            page.wait_for_timeout(250)
+
+            for field_id in field_ids:
+                info = page.evaluate(
+                    """(id) => {
+                        const el = document.getElementById(id);
+                        if (!el) return null;
+                        const st = getComputedStyle(el);
+                        const ph = el.hasAttribute('placeholder')
+                            ? getComputedStyle(el, '::placeholder')
+                            : null;
+                        const ancestors = [];
+                        let p = el.parentElement;
+                        while (p) {
+                            ancestors.push(getComputedStyle(p).backgroundColor);
+                            p = p.parentElement;
+                        }
+                        return {
+                            borderColor: st.borderTopColor,
+                            borderWidth: st.borderTopWidth,
+                            backgroundColor: st.backgroundColor,
+                            ancestors,
+                            hasPlaceholder: Boolean(ph),
+                            placeholderColor: ph ? ph.color : null,
+                            placeholderOpacity: ph ? parseFloat(ph.opacity || '1') : 1.0,
+                        };
+                    }""",
+                    field_id,
+                )
+                self.assertIsNotNone(info, f"{label}: #{field_id} not found")
+                self.assertNotEqual(
+                    info["borderWidth"], "0px", f"{label}: #{field_id} has 0px border"
+                )
+
+                parent_rgb = resolve_parent_bg(info["ancestors"])
+                fill_rgb = _composite_rgba_over_rgb(
+                    _parse_css_rgba(info["backgroundColor"]), parent_rgb
+                )
+                border_rgb = _composite_rgba_over_rgb(
+                    _parse_css_rgba(info["borderColor"]), parent_rgb
+                )
+
+                ratio_vs_fill = contrast_ratio(border_rgb, fill_rgb)
+                ratio_vs_parent = contrast_ratio(border_rgb, parent_rgb)
+                self.assertGreaterEqual(
+                    ratio_vs_fill,
+                    3.0,
+                    f"{label} #{field_id}: resting border {border_rgb} vs fill {fill_rgb} "
+                    f"contrast {ratio_vs_fill:.2f}:1 < 3.0:1",
+                )
+                self.assertGreaterEqual(
+                    ratio_vs_parent,
+                    3.0,
+                    f"{label} #{field_id}: resting border {border_rgb} vs parent {parent_rgb} "
+                    f"contrast {ratio_vs_parent:.2f}:1 < 3.0:1",
+                )
+
+                if info["hasPlaceholder"]:
+                    pr, pg, pb, pa = _parse_css_rgba(info["placeholderColor"])
+                    ph_rgb = _composite_rgba_over_rgb(
+                        (pr, pg, pb, pa * info["placeholderOpacity"]), fill_rgb
+                    )
+                    ph_ratio = contrast_ratio(ph_rgb, fill_rgb)
+                    self.assertGreaterEqual(
+                        ph_ratio,
+                        4.5,
+                        f"{label} #{field_id}::placeholder: {ph_rgb} vs fill {fill_rgb} "
+                        f"contrast {ph_ratio:.2f}:1 < 4.5:1",
+                    )
+
+                # Verify visible :focus-visible outline (WCAG 2.2 G195 / no F78)
+                focus_info = page.evaluate(
+                    """(id) => {
+                        const el = document.getElementById(id);
+                        el.focus({ focusVisible: true });
+                        const st = getComputedStyle(el);
+                        return {
+                            outlineWidth: st.outlineWidth,
+                            outlineStyle: st.outlineStyle,
+                            outlineColor: st.outlineColor,
+                            matchesFocusVisible: el.matches(':focus-visible'),
+                        };
+                    }""",
+                    field_id,
+                )
+                self.assertTrue(
+                    focus_info["matchesFocusVisible"],
+                    f"{label} #{field_id}: expected :focus-visible to match",
+                )
+                self.assertEqual(
+                    focus_info["outlineWidth"],
+                    "2px",
+                    f"{label} #{field_id}: expected 2px :focus-visible outline",
+                )
+                self.assertEqual(
+                    focus_info["outlineStyle"],
+                    "solid",
+                    f"{label} #{field_id}: expected solid :focus-visible outline",
+                )
+                outline_rgb = _composite_rgba_over_rgb(
+                    _parse_css_rgba(focus_info["outlineColor"]), parent_rgb
+                )
+                outline_ratio = contrast_ratio(outline_rgb, parent_rgb)
+                self.assertGreaterEqual(
+                    outline_ratio,
+                    3.0,
+                    f"{label} #{field_id}: focus-visible outline {outline_rgb} vs parent "
+                    f"{parent_rgb} contrast {outline_ratio:.2f}:1 < 3.0:1",
+                )
+
+        try:
+            with sync_playwright() as p:
+                browser = p.chromium.launch(headless=True)
+                routes_and_fields = (
+                    (
+                        "/contact.html",
+                        ("contact-category", "contact-email", "contact-message"),
+                    ),
+                    (
+                        "/es/contact.html",
+                        ("contact-category", "contact-email", "contact-message"),
+                    ),
+                    (
+                        "/report-bug.html",
+                        (
+                            "rb-game",
+                            "rb-puzzle",
+                            "rb-category",
+                            "rb-guess",
+                            "rb-message",
+                            "rb-email",
+                        ),
+                    ),
+                    (
+                        "/es/report-bug.html",
+                        (
+                            "rb-game",
+                            "rb-puzzle",
+                            "rb-category",
+                            "rb-guess",
+                            "rb-message",
+                            "rb-email",
+                        ),
+                    ),
+                )
+
+                for route, field_ids in routes_and_fields:
+                    ctx = browser.new_context(
+                        viewport={"width": 1280, "height": 800},
+                        service_workers="block",
+                    )
+                    ctx.add_init_script(
+                        "localStorage.setItem('playmaker_cookie_consent', 'granted');"
+                    )
+                    page = ctx.new_page()
+                    page.goto(f"http://127.0.0.1:{port}{route}", wait_until="networkidle")
+                    verify_fields(page, route, field_ids)
+
+                    if route == "/contact.html":
+                        page.locator("#fa-feedback-trigger, .fa-feedback-trigger").first.click()
+                        page.wait_for_timeout(300)
+                        verify_fields(
+                            page,
+                            "#fa-feedback-modal",
+                            (
+                                "fa-feedback-category",
+                                "fa-feedback-message",
+                                "fa-feedback-email",
+                            ),
+                        )
+
+                    ctx.close()
+                browser.close()
+        finally:
+            httpd.shutdown()
+
 
 if __name__ == "__main__":
     unittest.main()
