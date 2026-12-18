@@ -203,6 +203,7 @@ jobs:
             tests/test_played_with_short.py \
             tests/test_player_chain_phases.py \
             tests/test_player_stats_aggregator.py \
+            tests/test_render_helpers.py \
             tests/test_render_linemup_short.py \
             tests/test_short_video_timing.py \
             tests/test_teammates_dataset.py \

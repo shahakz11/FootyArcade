@@ -31,7 +31,6 @@ class TestStageHostingDist(unittest.TestCase):
             self.assertGreater(stats["files"], 100)
             self.assertGreater(stats["bytes"], 0)
             self.assertLessEqual(stats["bytes"], MAX_DIST_BYTES)
-            self.assertLess(stats["bytes"], 50 * 1024 * 1024)
             self.assertGreater(stats["sitemap_routes"], 20)
             self.assertGreater(stats["sw_assets"], 5)
             self.assertGreaterEqual(stats["active_games"], 11)

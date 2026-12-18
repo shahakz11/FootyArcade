@@ -91,14 +91,29 @@ const esTermsHtml = htmlByRel['es/terms.html'];
 console.log(
   `\n[1] Verifying Consent Mode v2 Head Scripts & Cookie Triggers across all ${trustPages.length} trust pages...`
 );
+const consentInitSrc = fs.readFileSync(
+  path.join(rootDir, 'games', 'footy-consent-init.js'),
+  'utf8'
+);
+assert(
+  consentInitSrc.includes("analytics_storage: 'denied'"),
+  'games/footy-consent-init.js must set default denied consent'
+);
+assert(
+  consentInitSrc.includes('wait_for_update: 500'),
+  'games/footy-consent-init.js must include wait_for_update'
+);
 for (const page of trustPages) {
   const html = htmlByRel[page.rel];
   assert(html.includes('G-8BC1041NX3'), `${page.rel} must include GA4 measurement tag`);
   assert(
-    html.includes("'analytics_storage': 'denied'"),
-    `${page.rel} must set default denied consent`
+    html.includes('footy-consent-init.js'),
+    `${page.rel} must load footy-consent-init.js for default denied consent`
   );
-  assert(html.includes("'wait_for_update': 500"), `${page.rel} must include wait_for_update`);
+  assert(
+    html.indexOf('footy-consent-init.js') < html.indexOf('googletagmanager.com/gtag/js'),
+    `${page.rel} must load footy-consent-init.js before gtag.js`
+  );
   assert(
     html.includes('data-action="open-cookie-settings"'),
     `${page.rel} must include cookie preferences trigger`
