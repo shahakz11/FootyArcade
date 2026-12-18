@@ -441,7 +441,13 @@
               showStatus('Modo vista previa: los reportes solo se envían desde playmaker.best.', true);
             } else {
               showStatus('¡Reporte enviado! Muchas gracias por ayudarnos a mejorar Playmaker.', true);
-              FootyUI.trackEvent('feedback_submit', { extraDetails: categoryEl.value });
+              FootyUI.trackEvent('feedback_submit', {
+                extraDetails: categoryEl.value,
+                gameId: gameEl.value || 'report_bug',
+                puzzleNum: parsedPuzzle,
+                puzzleId: parsedPuzzleId,
+                isBackInTime: isBackInTime
+              });
               messageEl.value = '';
               guessEl.value = '';
               refreshContextPill();

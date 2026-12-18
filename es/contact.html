@@ -452,6 +452,12 @@
 
           sendPromise.then(function () {
             showStatus('¡Mensaje recibido! Gracias por contactar con Playmaker.', false);
+            if (typeof FootyUI !== 'undefined' && typeof FootyUI.trackEvent === 'function') {
+              var trackParams = { extraDetails: payload.category };
+              if (payload.gameId) trackParams.gameId = payload.gameId;
+              if (payload.puzzleNum !== '') trackParams.puzzleNum = payload.puzzleNum;
+              FootyUI.trackEvent('feedback_submit', trackParams);
+            }
             if (messageEl) messageEl.value = '';
           }).catch(function () {
             showStatus('No pudimos enviar tu mensaje ahora. Inténtalo de nuevo en unos instantes.', true);
