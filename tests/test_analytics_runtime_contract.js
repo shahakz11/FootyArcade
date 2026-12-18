@@ -19,6 +19,7 @@ const GAS_CODE = fs.readFileSync(path.join(REPO_ROOT, 'google-apps-script.js'), 
 
 function createMockElement(id = '', tagName = 'DIV') {
   const classes = new Set();
+  const listeners = {};
   return {
     id,
     tagName: tagName.toUpperCase(),
@@ -40,8 +41,18 @@ function createMockElement(id = '', tagName = 'DIV') {
     setAttribute: () => {},
     querySelector: (sel) => createMockElement(sel || '', 'DIV'),
     querySelectorAll: () => [],
-    addEventListener: () => {},
-    removeEventListener: () => {},
+    addEventListener: (ev, fn) => {
+      if (!listeners[ev]) listeners[ev] = [];
+      listeners[ev].push(fn);
+    },
+    removeEventListener: (ev, fn) => {
+      if (!listeners[ev]) return;
+      listeners[ev] = listeners[ev].filter((h) => h !== fn);
+    },
+    dispatchEvent: (ev, eventObj) => {
+      const list = (listeners[ev] || []).slice();
+      for (const fn of list) fn(eventObj);
+    },
     remove: () => {},
   };
 }
@@ -1205,4 +1216,763 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
   );
 }
 
-console.log('\n🎉 ALL ANALYTICS RUNTIME CONTRACT TESTS PASSED!\n');
+// ── Test 5: Non-game route classification across all 36 published pages ──────
+{
+  const expectedNonGamePages = {
+    '404.html': { gameId: '404', locale: 'en' },
+    'about.html': { gameId: 'about', locale: 'en' },
+    'answers/index.html': { gameId: 'answers', locale: 'en' },
+    'contact.html': { gameId: 'contact', locale: 'en' },
+    'es/about.html': { gameId: 'about', locale: 'es' },
+    'es/contact.html': { gameId: 'contact', locale: 'es' },
+    'es/guias/como-jugar/index.html': { gameId: 'guides', locale: 'es' },
+    'es/guias/index.html': { gameId: 'guides', locale: 'es' },
+    'es/guias/juegos-wordle-futbol/index.html': { gameId: 'guides', locale: 'es' },
+    'es/ligas/bundesliga/index.html': { gameId: 'leagues', locale: 'es' },
+    'es/ligas/champions-league/index.html': { gameId: 'leagues', locale: 'es' },
+    'es/ligas/la-liga/index.html': { gameId: 'leagues', locale: 'es' },
+    'es/ligas/ligue-1/index.html': { gameId: 'leagues', locale: 'es' },
+    'es/ligas/mundial/index.html': { gameId: 'leagues', locale: 'es' },
+    'es/ligas/premier-league/index.html': { gameId: 'leagues', locale: 'es' },
+    'es/ligas/serie-a/index.html': { gameId: 'leagues', locale: 'es' },
+    'es/privacy.html': { gameId: 'privacy', locale: 'es' },
+    'es/report-bug.html': { gameId: 'report_bug', locale: 'es' },
+    'es/respuestas/index.html': { gameId: 'answers', locale: 'es' },
+    'es/terms.html': { gameId: 'terms', locale: 'es' },
+    'es/trivia/index.html': { gameId: 'trivia', locale: 'es' },
+    'guides/football-wordle-games/index.html': { gameId: 'guides', locale: 'en' },
+    'guides/how-to-play/index.html': { gameId: 'guides', locale: 'en' },
+    'guides/index.html': { gameId: 'guides', locale: 'en' },
+    'leagues/bundesliga/index.html': { gameId: 'leagues', locale: 'en' },
+    'leagues/champions-league/index.html': { gameId: 'leagues', locale: 'en' },
+    'leagues/la-liga/index.html': { gameId: 'leagues', locale: 'en' },
+    'leagues/ligue-1/index.html': { gameId: 'leagues', locale: 'en' },
+    'leagues/premier-league/index.html': { gameId: 'leagues', locale: 'en' },
+    'leagues/serie-a/index.html': { gameId: 'leagues', locale: 'en' },
+    'leagues/world-cup/index.html': { gameId: 'leagues', locale: 'en' },
+    'marketing.html': { gameId: 'marketing', locale: 'en' },
+    'privacy.html': { gameId: 'privacy', locale: 'en' },
+    'report-bug.html': { gameId: 'report_bug', locale: 'en' },
+    'terms.html': { gameId: 'terms', locale: 'en' },
+    'trivia/index.html': { gameId: 'trivia', locale: 'en' },
+  };
+
+  assert.strictEqual(
+    Object.keys(expectedNonGamePages).length,
+    36,
+    'Expected exactly 36 published non-game pages'
+  );
+
+  for (const [relFile, expected] of Object.entries(expectedNonGamePages)) {
+    const fullPath = path.join(REPO_ROOT, relFile);
+    assert.ok(fs.existsSync(fullPath), `Published non-game page must exist: ${relFile}`);
+    const html = fs.readFileSync(fullPath, 'utf8');
+    assert.ok(html.includes('footy-ui'), `Expected ${relFile} to load footy-ui`);
+
+    // Test both /index.html and clean directory URL when applicable
+    const candidatePaths = [`/${relFile}`];
+    if (relFile.endsWith('/index.html')) {
+      candidatePaths.push(`/${relFile.slice(0, -'index.html'.length)}`);
+    }
+    for (const pathname of candidatePaths) {
+      const { FootyUI, fetchCalls } = createRuntimeEnv({
+        url: `https://playmaker.best${pathname}`,
+        consent: 'granted',
+      });
+      const meta = FootyUI.getActiveGameMetadata();
+      assert.strictEqual(
+        meta.gameId,
+        expected.gameId,
+        `Route ${pathname} should classify as ${expected.gameId}, got ${meta.gameId}`
+      );
+      assert.strictEqual(meta.locale, expected.locale, `Route ${pathname} locale mismatch`);
+      assert.strictEqual(
+        meta.isBackInTime,
+        false,
+        `Non-game route ${pathname} must not be archive`
+      );
+
+      const pv = fetchCalls.find((c) => c.body && c.body.eventName === 'page_view');
+      assert.ok(pv, `Route ${pathname} must emit page_view under granted consent`);
+      assert.strictEqual(
+        pv.body.gameId,
+        expected.gameId,
+        `Route ${pathname} page_view gameId must be ${expected.gameId}`
+      );
+    }
+  }
+
+  // Lobby routes must remain 'lobby'
+  for (const [pathname, expectedLocale] of [
+    ['/', 'en'],
+    ['/index.html', 'en'],
+    ['/es', 'es'],
+    ['/es/', 'es'],
+    ['/es/index.html', 'es'],
+  ]) {
+    const { FootyUI } = createRuntimeEnv({
+      url: `https://playmaker.best${pathname}`,
+      consent: 'granted',
+    });
+    const meta = FootyUI.getActiveGameMetadata();
+    assert.strictEqual(meta.gameId, 'lobby', `Lobby route ${pathname} must remain lobby`);
+    assert.strictEqual(meta.locale, expectedLocale, `Lobby route ${pathname} locale mismatch`);
+  }
+
+  // Game routes (EN, ES, daily, archive _d1.._d7) must preserve exact slugs and isBackInTime
+  for (const [pathname, expectedSlug, expectedBit, expectedLocale] of [
+    ['/games/top_transfers.html', 'top_transfers', false, 'en'],
+    ['/games/linem_up_d1.html', 'linem_up', true, 'en'],
+    ['/es/games/club_connect.html', 'club_connect', false, 'es'],
+    ['/es/games/teammates_d7.html', 'teammates', true, 'es'],
+  ]) {
+    const { FootyUI } = createRuntimeEnv({
+      url: `https://playmaker.best${pathname}`,
+      consent: 'granted',
+    });
+    const meta = FootyUI.getActiveGameMetadata();
+    assert.strictEqual(meta.gameId, expectedSlug, `Game route ${pathname} slug mismatch`);
+    assert.strictEqual(meta.isBackInTime, expectedBit, `Game route ${pathname} archive mismatch`);
+    assert.strictEqual(meta.locale, expectedLocale, `Game route ${pathname} locale mismatch`);
+  }
+
+  console.log(
+    '  ✓ Test 5 Passed: getActiveGameMetadata() classifies all 36 non-game routes, lobby routes, and EN/ES game & archive routes'
+  );
+}
+
+// ── Test 6: #fa-modal-all-done-cta click tracking + consent gating ───────────
+{
+  function runAllDoneCtaScenario({ consent, url = 'https://playmaker.best/games/linem_up.html' }) {
+    const parsed = new URL(url);
+    const isEs = parsed.pathname.startsWith('/es/');
+    const store = {};
+    if (consent) store.playmaker_cookie_consent = consent;
+    const fetchCalls = [];
+    const gtagCalls = [];
+
+    function makeNode(tag, id = '') {
+      const classes = new Set();
+      const listeners = {};
+      let html = '';
+      const node = {
+        id,
+        tagName: tag.toUpperCase(),
+        style: { setProperty: () => {} },
+        dataset: {},
+        children: [],
+        textContent: '',
+        classList: {
+          add: (...c) => c.forEach((x) => classes.add(x)),
+          remove: (...c) => c.forEach((x) => classes.delete(x)),
+          contains: (x) => classes.has(x),
+        },
+        appendChild(ch) {
+          ch.parentNode = this;
+          ch.parentElement = this;
+          this.children.push(ch);
+          return ch;
+        },
+        insertBefore(ch) {
+          return this.appendChild(ch);
+        },
+        getAttribute: () => null,
+        setAttribute: () => {},
+        addEventListener(ev, fn) {
+          if (!listeners[ev]) listeners[ev] = [];
+          listeners[ev].push(fn);
+        },
+        removeEventListener: () => {},
+        dispatchClick() {
+          (listeners.click || []).forEach((fn) => fn({ target: this, preventDefault: () => {} }));
+        },
+        querySelector(sel) {
+          if (sel.startsWith('#')) {
+            const targetId = sel.slice(1);
+            if (this.id === targetId) return this;
+            for (const ch of this.children) {
+              const found = ch.querySelector(sel);
+              if (found) return found;
+            }
+            if (html.includes(`id="${targetId}"`)) {
+              if (!this._virtual) this._virtual = {};
+              if (!this._virtual[targetId]) {
+                this._virtual[targetId] = makeNode('A', targetId);
+              }
+              return this._virtual[targetId];
+            }
+          }
+          if (sel === '.fa-modal-card') {
+            if (classes.has('fa-modal-card')) return this;
+            for (const ch of this.children) {
+              const found = ch.querySelector(sel);
+              if (found) return found;
+            }
+          }
+          return null;
+        },
+        querySelectorAll: () => [],
+        remove: () => {},
+      };
+      Object.defineProperty(node, 'innerHTML', {
+        get: () => html,
+        set: (v) => {
+          html = String(v || '');
+          node._virtual = {};
+        },
+      });
+      return node;
+    }
+
+    const byId = new Map();
+    const reg = (n) => {
+      if (n.id) byId.set(n.id, n);
+      return n;
+    };
+    const modal = reg(makeNode('DIV', 'result-modal'));
+    const card = makeNode('DIV');
+    card.classList.add('fa-modal-card');
+    modal.appendChild(card);
+    ['modal-icon', 'modal-title', 'modal-message', 'modal-score', 'modal-streak'].forEach((id) =>
+      card.appendChild(reg(makeNode('DIV', id)))
+    );
+
+    const doc = {
+      readyState: 'loading',
+      referrer: '',
+      documentElement: { lang: isEs ? 'es' : 'en', style: { setProperty: () => {} } },
+      head: makeNode('HEAD', 'head'),
+      body: makeNode('BODY', 'body'),
+      createElement: (t) => makeNode(t),
+      getElementById: (id) => byId.get(id) || card.querySelector(`#${id}`) || null,
+      querySelector: (sel) => card.querySelector(sel),
+      querySelectorAll: () => [],
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
+
+    const mockFetch = (u, opts) => {
+      fetchCalls.push({ url: u, body: opts && opts.body ? JSON.parse(opts.body) : null });
+      return Promise.resolve({
+        ok: true,
+        text: () => Promise.resolve('{}'),
+        json: () => Promise.resolve({}),
+      });
+    };
+    const mockGtag = (...args) => gtagCalls.push(args);
+    const mockWin = {
+      location: {
+        href: url,
+        hostname: parsed.hostname,
+        pathname: parsed.pathname,
+        search: '',
+        hash: '',
+      },
+      document: doc,
+      gtag: mockGtag,
+      dataLayer: [],
+      fetch: mockFetch,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      matchMedia: () => ({ matches: false }),
+    };
+    const sb = {
+      window: mockWin,
+      self: mockWin,
+      document: doc,
+      localStorage: {
+        getItem: (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
+        setItem: (k, v) => {
+          store[k] = String(v);
+        },
+        removeItem: (k) => {
+          delete store[k];
+        },
+      },
+      sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+      navigator: { language: isEs ? 'es-ES' : 'en-US', userAgent: 'node-vm-test' },
+      location: mockWin.location,
+      gtag: mockGtag,
+      dataLayer: mockWin.dataLayer,
+      fetch: mockFetch,
+      URL,
+      URLSearchParams,
+      console,
+      Date,
+      Math,
+      JSON,
+      setTimeout: () => 0,
+      clearTimeout: () => {},
+      setInterval: () => 1,
+      clearInterval: () => {},
+      crypto: { randomUUID: () => '11111111-2222-3333-4444-555555555555' },
+    };
+    sb.globalThis = sb;
+    mockWin.window = mockWin;
+    const ctx = vm.createContext(sb);
+    vm.runInContext(FOOTY_I18N_CODE, ctx);
+    sb.FootyI18n = mockWin.FootyI18n;
+    vm.runInContext(FOOTY_UI_CODE, ctx);
+    const FootyUI = mockWin.FootyUI;
+
+    // Complete all daily games so #fa-modal-all-done-cta renders
+    FootyUI.GAMES_REGISTRY.forEach((g) => {
+      new FootyUI.FootyStorage(g.id).recordResult(10, true, 5, 5, false, 'win');
+    });
+
+    const resultModal = new FootyUI.FootyModal({
+      modalId: 'result-modal',
+      iconId: 'modal-icon',
+      titleId: 'modal-title',
+      messageId: 'modal-message',
+      scoreId: 'modal-score',
+      streakId: 'modal-streak',
+    });
+    resultModal.show({
+      won: true,
+      outcome: 'win',
+      score: 5,
+      maxScore: 5,
+      streak: 3,
+      gameId: 'linem_up',
+      isRestore: true,
+    });
+
+    const allDoneBtn = card.querySelector('#fa-modal-all-done-cta');
+    assert.ok(allDoneBtn, '#fa-modal-all-done-cta must render when all daily games are done');
+    allDoneBtn.dispatchClick();
+    return { fetchCalls, gtagCalls, totalGames: FootyUI.GAMES_REGISTRY.length };
+  }
+
+  const granted = runAllDoneCtaScenario({ consent: 'granted' });
+  const whAllDone = granted.fetchCalls.filter(
+    (c) => c.body && c.body.eventName === 'all_done_hub_cta_click'
+  );
+  assert.strictEqual(whAllDone.length, 1, 'Clicking #fa-modal-all-done-cta must emit 1 event');
+  assert.strictEqual(whAllDone[0].body.from_game, 'linem_up');
+  assert.strictEqual(whAllDone[0].body.to_game, 'lobby');
+  assert.strictEqual(whAllDone[0].body.daily_completed, granted.totalGames);
+  assert.strictEqual(whAllDone[0].body.locale, 'en');
+
+  const gtagAllDone = granted.gtagCalls.filter(
+    (a) => a[0] === 'event' && a[1] === 'all_done_hub_cta_click'
+  );
+  assert.strictEqual(gtagAllDone.length, 1, 'GA4 must receive all_done_hub_cta_click');
+  assert.strictEqual(gtagAllDone[0][2].from_game, 'linem_up');
+  assert.strictEqual(gtagAllDone[0][2].to_game, 'lobby');
+
+  for (const deniedConsent of [null, 'denied']) {
+    const blocked = runAllDoneCtaScenario({ consent: deniedConsent });
+    const blockedEvents = blocked.fetchCalls.filter((c) => c.body && c.body.type === 'event');
+    assert.strictEqual(
+      blockedEvents.length,
+      0,
+      `#fa-modal-all-done-cta must emit 0 analytics events when consent=${deniedConsent}`
+    );
+    assert.strictEqual(
+      blocked.gtagCalls.filter((a) => a[0] === 'event').length,
+      0,
+      `GA4 must emit 0 events when consent=${deniedConsent}`
+    );
+  }
+
+  console.log(
+    '  ✓ Test 6 Passed: #fa-modal-all-done-cta emits all_done_hub_cta_click under granted consent and 0 events when unset/denied'
+  );
+}
+
+// ── Test 7: #lang-switcher (static + dynamic) & /answers/ archive links ──────
+{
+  function makeMockAnchor({ href, hreflang, lang, onclick, textContent, dataTargetLang, parent }) {
+    const attrs = {
+      href: href || '',
+      hreflang: hreflang || null,
+      lang: lang || null,
+      onclick: onclick || null,
+      'data-target-lang': dataTargetLang || null,
+    };
+    const listeners = {};
+    const el = {
+      tagName: 'A',
+      href: href || '',
+      textContent: textContent || '',
+      dataset: dataTargetLang ? { targetLang: dataTargetLang } : {},
+      parentNode: parent || null,
+      parentElement: parent || null,
+      getAttribute: (k) => (Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null),
+      addEventListener: (ev, fn) => {
+        if (!listeners[ev]) listeners[ev] = [];
+        listeners[ev].push(fn);
+      },
+      closest(sel) {
+        if (sel === 'a[href]' && attrs.href) return this;
+        if (sel === '#lang-switcher a' && this.parentNode && this.parentNode.id === 'lang-switcher')
+          return this;
+        return null;
+      },
+      dispatchDirectClick(eventObj) {
+        (listeners.click || []).forEach((fn) => fn(eventObj));
+      },
+    };
+    return el;
+  }
+
+  // 7a. Static #lang-switcher click on EN lobby (delegated) + ES guides hub (delegated)
+  for (const scenario of [
+    {
+      url: 'https://playmaker.best/',
+      expectedGameId: 'lobby',
+      expectedSource: 'en',
+      expectedTarget: 'es',
+      linkProps: {
+        href: '/es/',
+        lang: 'es',
+        onclick: "if(typeof FootyI18n!=='undefined')FootyI18n.setLang('es')",
+        textContent: 'ES',
+      },
+    },
+    {
+      url: 'https://playmaker.best/es/guias/como-jugar/',
+      expectedGameId: 'guides',
+      expectedSource: 'es',
+      expectedTarget: 'en',
+      linkProps: {
+        href: '/guides/how-to-play/',
+        hreflang: 'en',
+        onclick: "FootyI18n.setLang('en')",
+        textContent: 'EN',
+      },
+    },
+  ]) {
+    const { doc, fetchCalls, gtagCalls } = createRuntimeEnv({
+      url: scenario.url,
+      consent: 'granted',
+    });
+    const switcher = createMockElement('lang-switcher', 'DIV');
+    const link = makeMockAnchor({ ...scenario.linkProps, parent: switcher });
+    doc.body.dispatchEvent('click', { target: link });
+
+    const wh = fetchCalls.filter((c) => c.body && c.body.eventName === 'language_switch_click');
+    assert.strictEqual(wh.length, 1, `Static #lang-switcher on ${scenario.url} must emit 1 event`);
+    assert.strictEqual(wh[0].body.gameId, scenario.expectedGameId);
+    assert.strictEqual(wh[0].body.source_locale, scenario.expectedSource);
+    assert.strictEqual(wh[0].body.target_locale, scenario.expectedTarget);
+
+    const gt = gtagCalls.filter((a) => a[0] === 'event' && a[1] === 'language_switch_click');
+    assert.strictEqual(gt.length, 1);
+    assert.strictEqual(gt[0][2].game_id, scenario.expectedGameId);
+    assert.strictEqual(gt[0][2].source_locale, scenario.expectedSource);
+    assert.strictEqual(gt[0][2].target_locale, scenario.expectedTarget);
+  }
+
+  // 7b. Dynamic initLanguageSwitcher() + bubbling does not double-fire
+  {
+    const { FootyUI, doc, fetchCalls } = createRuntimeEnv({
+      url: 'https://playmaker.best/leagues/premier-league/',
+      consent: 'granted',
+    });
+    const switcher = createMockElement('lang-switcher', 'DIV');
+    const renderedLinks = [];
+    switcher.querySelectorAll = (sel) => {
+      if (sel === 'a') {
+        const esLink = makeMockAnchor({
+          href: '/es/ligas/premier-league/',
+          hreflang: 'es',
+          dataTargetLang: 'es',
+          textContent: 'ES',
+          parent: switcher,
+        });
+        renderedLinks.push(esLink);
+        return renderedLinks;
+      }
+      return [];
+    };
+    const origGetById = doc.getElementById;
+    doc.getElementById = (id) => (id === 'lang-switcher' ? switcher : origGetById(id));
+
+    FootyUI.initLanguageSwitcher();
+    assert.strictEqual(renderedLinks.length, 1, 'Dynamic lang switcher should bind link listeners');
+
+    // Simulate click firing directly on the link AND bubbling to document.body with the same event object
+    const clickEvent = { target: renderedLinks[0] };
+    renderedLinks[0].dispatchDirectClick(clickEvent);
+    doc.body.dispatchEvent('click', clickEvent);
+
+    const wh = fetchCalls.filter((c) => c.body && c.body.eventName === 'language_switch_click');
+    assert.strictEqual(wh.length, 1, 'Dynamic #lang-switcher must not double-fire on bubble');
+    assert.strictEqual(wh[0].body.gameId, 'leagues');
+    assert.strictEqual(wh[0].body.source_locale, 'en');
+    assert.strictEqual(wh[0].body.target_locale, 'es');
+  }
+
+  // 7c. /answers/ and /es/respuestas/ delegated archive link tracking
+  for (const scenario of [
+    {
+      url: 'https://playmaker.best/answers/',
+      href: '/games/top_transfers_d1.html',
+      expectedGame: 'top_transfers',
+      expectedDays: 1,
+      expectedLocale: 'en',
+    },
+    {
+      url: 'https://playmaker.best/es/respuestas/',
+      href: '/es/games/linem_up_d7.html',
+      expectedGame: 'linem_up',
+      expectedDays: 7,
+      expectedLocale: 'es',
+    },
+  ]) {
+    const { doc, fetchCalls, gtagCalls } = createRuntimeEnv({
+      url: scenario.url,
+      consent: 'granted',
+    });
+    const archiveAnchor = makeMockAnchor({ href: scenario.href });
+    const todayAnchor = makeMockAnchor({ href: '/games/top_transfers.html' });
+
+    doc.body.dispatchEvent('click', { target: todayAnchor });
+    doc.body.dispatchEvent('click', { target: archiveAnchor });
+
+    const wh = fetchCalls.filter((c) => c.body && c.body.eventName === 'archive_replay_click');
+    assert.strictEqual(
+      wh.length,
+      1,
+      `Answers hub ${scenario.url} must emit archive_replay_click only for _d<n>.html links`
+    );
+    assert.strictEqual(wh[0].body.gameId, scenario.expectedGame);
+    assert.strictEqual(wh[0].body.days_ago, scenario.expectedDays);
+    assert.strictEqual(wh[0].body.locale, scenario.expectedLocale);
+    assert.ok(
+      String(wh[0].body.extraDetails).includes('surface: answers_hub'),
+      'Answers hub archive click must include surface: answers_hub'
+    );
+
+    const gt = gtagCalls.filter((a) => a[0] === 'event' && a[1] === 'archive_replay_click');
+    assert.strictEqual(gt.length, 1);
+    assert.strictEqual(gt[0][2].game_id, scenario.expectedGame);
+    assert.strictEqual(gt[0][2].days_ago, scenario.expectedDays);
+  }
+
+  // 7d. Consent unset and denied block both #lang-switcher and /answers/ archive clicks
+  for (const consent of [null, 'denied']) {
+    const { doc, fetchCalls, gtagCalls } = createRuntimeEnv({
+      url: 'https://playmaker.best/answers/',
+      consent,
+    });
+    const switcher = createMockElement('lang-switcher', 'DIV');
+    const langLink = makeMockAnchor({ href: '/es/respuestas/', hreflang: 'es', parent: switcher });
+    const archiveLink = makeMockAnchor({ href: '/games/club_connect_d3.html' });
+    doc.body.dispatchEvent('click', { target: langLink });
+    doc.body.dispatchEvent('click', { target: archiveLink });
+    assert.strictEqual(
+      fetchCalls.length,
+      0,
+      `Delegated clicks must emit 0 webhook events when consent=${consent}`
+    );
+    assert.strictEqual(
+      gtagCalls.filter((a) => a[0] === 'event').length,
+      0,
+      `Delegated clicks must emit 0 GA4 events when consent=${consent}`
+    );
+  }
+
+  console.log(
+    '  ✓ Test 7 Passed: #lang-switcher (static + dynamic) and /answers/ + /es/respuestas/ archive links track accurately and respect consent'
+  );
+}
+
+// ── Test 8: contact.html, es/contact.html, report-bug.html, es/report-bug.html ─
+function extractInlineScript(relFile) {
+  const html = fs.readFileSync(path.join(REPO_ROOT, relFile), 'utf8');
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  assert.ok(scripts.length > 0, `Expected inline <script> in ${relFile}`);
+  return scripts[scripts.length - 1][1];
+}
+
+async function runSupportFormTests() {
+  // 8a. contact.html & es/contact.html
+  for (const scenario of [
+    {
+      file: 'contact.html',
+      url: 'https://playmaker.best/contact.html',
+      expectedGameId: 'contact',
+      expectedPuzzleNum: 0,
+      category: 'General Contact',
+    },
+    {
+      file: 'es/contact.html',
+      url: 'https://playmaker.best/es/contact.html?game=top_transfers&puzzle=143&category=Suggestion',
+      expectedGameId: 'top_transfers',
+      expectedPuzzleNum: 143,
+      category: 'Suggestion',
+    },
+  ]) {
+    const { FootyUI, fetchCalls, gtagCalls } = createRuntimeEnv({
+      url: scenario.url,
+      consent: 'granted',
+      puzzleNum: 0,
+      puzzleId: 0,
+    });
+    const script = extractInlineScript(scenario.file);
+    let submitHandler = null;
+    const categoryEl = {
+      value: 'General Contact',
+      options: [{ value: 'General Contact' }, { value: 'Suggestion' }],
+    };
+    const emailEl = { value: 'fan@example.com' };
+    const messageEl = { value: 'Great daily games!', focus: () => {} };
+    const statusEl = createMockElement('contact-status', 'DIV');
+    const submitBtn = { disabled: false };
+    const formEl = {
+      addEventListener: (ev, fn) => {
+        if (ev === 'submit') submitHandler = fn;
+      },
+    };
+    const elements = {
+      'contact-form': formEl,
+      'contact-category': categoryEl,
+      'contact-email': emailEl,
+      'contact-message': messageEl,
+      'contact-status': statusEl,
+      'contact-submit': submitBtn,
+    };
+    const parsed = new URL(scenario.url);
+    const wrappedFootyUI = Object.assign({}, FootyUI, {
+      submitFeedbackPayload: () => Promise.resolve({ ok: true }),
+    });
+    const formCtx = vm.createContext({
+      window: {
+        location: { search: parsed.search, pathname: parsed.pathname, href: scenario.url },
+      },
+      document: { getElementById: (id) => elements[id] || null },
+      FootyUI: wrappedFootyUI,
+      URLSearchParams,
+      Promise,
+      console,
+    });
+    vm.runInContext(script, formCtx);
+    assert.ok(submitHandler, `${scenario.file} must bind form submit handler`);
+    submitHandler({ preventDefault: () => {} });
+    await new Promise((r) => setImmediate(r));
+
+    const fbCalls = fetchCalls.filter((c) => c.body && c.body.eventName === 'feedback_submit');
+    assert.strictEqual(fbCalls.length, 1, `${scenario.file} must emit feedback_submit`);
+    assert.strictEqual(fbCalls[0].body.gameId, scenario.expectedGameId);
+    assert.strictEqual(fbCalls[0].body.puzzleNum, scenario.expectedPuzzleNum);
+    assert.ok(String(fbCalls[0].body.extraDetails).includes(scenario.category));
+
+    const gtFb = gtagCalls.filter((a) => a[0] === 'event' && a[1] === 'feedback_submit');
+    assert.strictEqual(gtFb.length, 1, `${scenario.file} must forward feedback_submit to GA4`);
+  }
+
+  // 8b. report-bug.html & es/report-bug.html
+  for (const scenario of [
+    {
+      file: 'report-bug.html',
+      url: 'https://playmaker.best/report-bug.html?game=linem_up&puzzle=24&puzzleId=524&backInTime=1',
+      selectedGame: 'linem_up',
+      expectedGameId: 'linem_up',
+      expectedPuzzleNum: 24,
+      expectedPuzzleId: 524,
+      expectedBit: true,
+    },
+    {
+      file: 'es/report-bug.html',
+      url: 'https://playmaker.best/es/report-bug.html',
+      selectedGame: '',
+      expectedGameId: 'report_bug',
+      expectedPuzzleNum: 0,
+      expectedPuzzleId: 0,
+      expectedBit: false,
+    },
+  ]) {
+    const { FootyUI, fetchCalls, gtagCalls } = createRuntimeEnv({
+      url: scenario.url,
+      consent: 'granted',
+      puzzleNum: 0,
+      puzzleId: 0,
+    });
+    const script = extractInlineScript(scenario.file);
+    let submitHandler = null;
+    const gameOptions = [
+      { value: 'lobby', textContent: 'General / Lobby' },
+      { value: 'linem_up', textContent: "Lin'em Up" },
+    ];
+    const gameEl = {
+      value: scenario.selectedGame,
+      selectedIndex: scenario.selectedGame === 'linem_up' ? 1 : 0,
+      options: gameOptions,
+      addEventListener: () => {},
+    };
+    const puzzleEl = { value: '', addEventListener: () => {} };
+    const categoryEl = {
+      value: 'Wrong / Missing Answer',
+      options: [{ value: 'Wrong / Missing Answer' }, { value: 'Bug Report' }],
+    };
+    const guessEl = { value: 'Luka Modric', addEventListener: () => {} };
+    const messageEl = { value: 'Missing player entry' };
+    const emailEl = { value: '' };
+    const statusEl = createMockElement('rb-status', 'DIV');
+    const pillEl = createMockElement('rb-context-pill', 'DIV');
+    const submitBtn = { disabled: false, textContent: 'SUBMIT REPORT' };
+    const formEl = {
+      addEventListener: (ev, fn) => {
+        if (ev === 'submit') submitHandler = fn;
+      },
+    };
+    const elements = {
+      'report-bug-form': formEl,
+      'rb-game': gameEl,
+      'rb-puzzle': puzzleEl,
+      'rb-category': categoryEl,
+      'rb-guess': guessEl,
+      'rb-message': messageEl,
+      'rb-email': emailEl,
+      'rb-status': statusEl,
+      'rb-context-pill': pillEl,
+      'rb-submit': submitBtn,
+    };
+    const parsed = new URL(scenario.url);
+    const wrappedFootyUI = Object.assign({}, FootyUI, {
+      submitFeedbackPayload: () => Promise.resolve({ ok: true }),
+    });
+    const formCtx = vm.createContext({
+      window: {
+        location: { search: parsed.search, pathname: parsed.pathname, href: scenario.url },
+      },
+      document: { getElementById: (id) => elements[id] || null },
+      FootyUI: wrappedFootyUI,
+      URLSearchParams,
+      Array,
+      Promise,
+      console,
+    });
+    vm.runInContext(script, formCtx);
+    assert.ok(submitHandler, `${scenario.file} must bind form submit handler`);
+    await submitHandler({ preventDefault: () => {} });
+
+    const fbCalls = fetchCalls.filter((c) => c.body && c.body.eventName === 'feedback_submit');
+    assert.strictEqual(fbCalls.length, 1, `${scenario.file} must emit feedback_submit`);
+    assert.strictEqual(fbCalls[0].body.gameId, scenario.expectedGameId);
+    assert.strictEqual(fbCalls[0].body.puzzleNum, scenario.expectedPuzzleNum);
+    assert.strictEqual(fbCalls[0].body.puzzleId, scenario.expectedPuzzleId);
+    assert.strictEqual(fbCalls[0].body.isBackInTime, scenario.expectedBit);
+    assert.ok(String(fbCalls[0].body.extraDetails).includes('Wrong / Missing Answer'));
+
+    const gtFb = gtagCalls.filter((a) => a[0] === 'event' && a[1] === 'feedback_submit');
+    assert.strictEqual(gtFb.length, 1, `${scenario.file} must forward feedback_submit to GA4`);
+    assert.strictEqual(gtFb[0][2].game_id, scenario.expectedGameId);
+    assert.strictEqual(gtFb[0][2].puzzle_num, scenario.expectedPuzzleNum);
+    assert.strictEqual(gtFb[0][2].puzzle_id, scenario.expectedPuzzleId);
+    assert.strictEqual(gtFb[0][2].is_back_in_time, scenario.expectedBit);
+  }
+
+  console.log(
+    '  ✓ Test 8 Passed: contact.html, es/contact.html, report-bug.html, and es/report-bug.html emit accurate feedback_submit payloads'
+  );
+  console.log('\n🎉 ALL ANALYTICS RUNTIME CONTRACT TESTS PASSED!\n');
+}
+
+runSupportFormTests().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
