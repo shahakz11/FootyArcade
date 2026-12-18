@@ -91,14 +91,39 @@ const esTermsHtml = htmlByRel['es/terms.html'];
 console.log(
   `\n[1] Verifying Consent Mode v2 Head Scripts & Cookie Triggers across all ${trustPages.length} trust pages...`
 );
+const consentInitPath = path.join(rootDir, 'games', 'footy-consent-init.js');
+assert(fs.existsSync(consentInitPath), 'games/footy-consent-init.js must exist');
+const consentInitJs = fs.readFileSync(consentInitPath, 'utf8');
+assert(
+  /analytics_storage\s*:\s*['"]denied['"]/.test(consentInitJs),
+  'games/footy-consent-init.js must set default denied consent'
+);
+assert(
+  /wait_for_update\s*:\s*500/.test(consentInitJs),
+  'games/footy-consent-init.js must include wait_for_update: 500'
+);
+
 for (const page of trustPages) {
   const html = htmlByRel[page.rel];
   assert(html.includes('G-8BC1041NX3'), `${page.rel} must include GA4 measurement tag`);
   assert(
-    html.includes("'analytics_storage': 'denied'"),
-    `${page.rel} must set default denied consent`
+    !html.includes("gtag('consent', 'default'"),
+    `${page.rel} must not contain inline gtag('consent', 'default') block`
   );
-  assert(html.includes("'wait_for_update': 500"), `${page.rel} must include wait_for_update`);
+  const initTagMatch = html.match(
+    /<script\b([^>]*\bsrc=["'][^"']*games\/footy-consent-init\.js(?:\?v=\d+)?["'][^>]*)><\/script>/i
+  );
+  assert(initTagMatch, `${page.rel} must load games/footy-consent-init.js`);
+  assert(
+    !/\b(?:async|defer)\b/i.test(initTagMatch[1]),
+    `${page.rel} must load footy-consent-init.js synchronously (no async/defer)`
+  );
+  const gtagIdx = html.indexOf('https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3');
+  assert(gtagIdx !== -1, `${page.rel} must load gtag.js`);
+  assert(
+    initTagMatch.index < gtagIdx,
+    `${page.rel} must load footy-consent-init.js before gtag.js`
+  );
   assert(
     html.includes('data-action="open-cookie-settings"'),
     `${page.rel} must include cookie preferences trigger`
@@ -251,9 +276,10 @@ assert(
   'es/terms.html must display refreshed Spanish last-updated date'
 );
 assert(
-  esTermsHtml.includes("Lin'em Up") &&
+  esTermsHtml.includes('Once Inicial') &&
     esTermsHtml.includes('Top Fichajes') &&
-    esTermsHtml.includes('Cualquiera Menos'),
+    esTermsHtml.includes('Cualquiera Menos') &&
+    esTermsHtml.includes('Compañeros'),
   'es/terms.html must list localized game modes'
 );
 console.log(
@@ -305,8 +331,8 @@ for (const [label, html] of [
     `${label} must include BreadcrumbList JSON-LD`
   );
   assert(
-    html.includes('data-action="open-feedback"'),
-    `${label} must include direct feedback modal trigger`
+    html.includes('id="contact-form"') && html.includes('submitFeedbackPayload'),
+    `${label} must include inline contact form wired to submitFeedbackPayload`
   );
   assert(html.includes('Groq AI'), `${label} must document Groq AI VAR pipeline`);
   assert(html.includes('Google Apps Script'), `${label} must document Google Apps Script backend`);

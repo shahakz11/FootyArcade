@@ -7,7 +7,7 @@
  *  - Exact query-keyed Cache-First with network fallback for static assets and /games/catalog/ shards
  */
 
-const CACHE_NAME = 'playmaker-v16';
+const CACHE_NAME = 'playmaker-v17';
 const PRECACHE_ASSETS = [
   './',
   './es/',
@@ -18,12 +18,13 @@ const PRECACHE_ASSETS = [
   './favicon.ico',
   './assets/favicon.png',
   './assets/favicon-192.png',
-  './games/tailwind.min.css?v=16',
-  './games/footy-ui.min.css?v=16',
-  './games/footy-i18n.min.js?v=16',
-  './games/footy-ui.min.js?v=16',
+  './games/tailwind.min.css?v=17',
+  './games/footy-ui.min.css?v=17',
+  './games/footy-consent-init.js?v=17',
+  './games/footy-i18n.min.js?v=17',
+  './games/footy-ui.min.js?v=17',
   './games/footy-top10-engine.js',
-  './games/footy-lobby.min.js?v=16',
+  './games/footy-lobby.min.js?v=17',
 ];
 
 self.addEventListener('install', (event) => {

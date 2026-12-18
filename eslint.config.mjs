@@ -108,6 +108,7 @@ export default [
   {
     name: 'node-configs',
     files: [
+      'scripts/*.js',
       'tailwind.config.js',
       'video_engine/postcss.config.js',
       'video_engine/tailwind.config.js',

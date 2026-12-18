@@ -1217,7 +1217,7 @@ async function runTests() {
 
     assert.strictEqual(sendEvent('game_start').status, 'success');
     assert.strictEqual(eventsSheet.stats.row1HeaderReads, 1);
-    assert.strictEqual(mockCache.ttls.get('sheet_headers_v1_events'), 21600);
+    assert.strictEqual(mockCache.ttls.get('sheet_headers_v2_events'), 21600);
 
     const evReadsBeforeWarm = eventsSheet.stats.row1HeaderReads;
     for (let i = 0; i < 4; i++) {

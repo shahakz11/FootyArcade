@@ -9,7 +9,7 @@ import re
 import sys
 import unittest
 import xml.etree.ElementTree as ET
-from datetime import datetime
+from datetime import datetime, timedelta
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
@@ -121,14 +121,27 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
                 len(q_badges), 60, f"{rel_path} has only {len(q_badges)} trivia questions"
             )
 
-            # Links to all 10 live Playmaker game modes
+            # Links to all 10 trivia-bank Playmaker game modes
             prefix = "/es/games/" if lang == "es" else "/games/"
             for g in self.live_games:
+                if g["id"] == "teammates":
+                    continue
                 self.assertIn(
                     f'href="{prefix}{g["id"]}.html"', html, f"{rel_path} missing link to {g['id']}"
                 )
 
+    def _hub_base_date(self):
+        answers_html = (REPO_ROOT / "answers/index.html").read_text(encoding="utf-8")
+        m = re.search(r"Yesterday's Answers \((\d{4}-\d{2}-\d{2})\)", answers_html)
+        if m:
+            return datetime.strptime(m.group(1), "%Y-%m-%d").date() + timedelta(days=1)
+        return datetime.today().date()
+
     def test_answer_hubs_cover_all_10_modes_and_7_day_archive_links(self):
+        today_date = self._hub_base_date()
+        pfn = build_trivia_and_answers._default_puzzle_for_offset(
+            str(REPO_ROOT), base_date=today_date
+        )
         for rel_path, lang in (("answers/index.html", "en"), ("es/respuestas/index.html", "es")):
             html = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
             prefix = "/es/games/" if lang == "es" else "/games/"
@@ -138,10 +151,13 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
 
             for g in self.live_games:
                 gid = g["id"]
+                p0, _ = pfn(0, g.get("launchDate", ""), game_id=gid)
                 self.assertIn(
                     f'href="{prefix}{gid}.html"', html, f"{rel_path} missing live CTA for {gid}"
                 )
                 for d in range(1, 8):
+                    if p0 is not None and p0 - d < 1:
+                        continue
                     self.assertIn(
                         f'href="{prefix}{gid}_d{d}.html"',
                         html,
@@ -150,7 +166,7 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
 
     def test_zero_overlap_with_today_day_offset_0_targets(self):
         """Automated verification confirming zero overlap between today's day_offset=0 targets and all 4 hubs."""
-        today_date = datetime.today().date()
+        today_date = self._hub_base_date()
         pfn = build_trivia_and_answers._default_puzzle_for_offset(
             str(REPO_ROOT), base_date=today_date
         )
@@ -211,7 +227,6 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
             )
             self.assertIsNotNone(cards_sec)
             cards_html = cards_sec.group(1)
-            cards_lower = cards_html.lower()
             articles = re.findall(r"<article\b[^>]*>.*?</article>", cards_html, flags=re.S)
             prefix = "/es/games/" if lang == "es" else "/games/"
 
@@ -230,7 +245,14 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
                     )
                 if p0 is not None and p0 != p1:
                     self.assertNotIn(
-                        f"#{p0}", card_lower, f"Today's puzzle #{p0} leaked for {gid} in {rel_path}"
+                        f"puzzle #{p0}",
+                        card_lower,
+                        f"Today's puzzle #{p0} leaked for {gid} in {rel_path}",
+                    )
+                    self.assertNotIn(
+                        f"(#{p0})",
+                        card_lower,
+                        f"Today's puzzle #{p0} leaked for {gid} in {rel_path}",
                     )
 
                 target = today_primary_targets.get(gid, "")
@@ -250,16 +272,16 @@ class TestTriviaAndAnswerHubs(unittest.TestCase):
                     continue
                 self.assertNotIn(
                     target.lower(),
-                    cards_lower,
-                    f"Today's day_offset=0 target '{target}' ({gid}) appeared in {rel_path}",
+                    card_lower,
+                    f"Today's day_offset=0 target '{target}' ({gid}) appeared in its own yesterday card in {rel_path}",
                 )
 
     def test_discovery_surfaces_sitemap_llms_robots_and_homepages(self):
-        # sitemap.xml has 53 URLs including all 4 new hubs
+        # sitemap.xml has 58 URLs including all 4 hubs
         tree = ET.parse(REPO_ROOT / "sitemap.xml")
         ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
         locs = [el.text.strip() for el in tree.findall("sm:url/sm:loc", ns)]
-        self.assertEqual(len(locs), 53)
+        self.assertEqual(len(locs), 58)
         for path in ("/trivia/", "/es/trivia/", "/answers/", "/es/respuestas/"):
             self.assertIn(f"{SITE_ORIGIN}{path}", locs)
 

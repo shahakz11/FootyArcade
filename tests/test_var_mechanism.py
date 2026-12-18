@@ -218,9 +218,9 @@ class TestVarMechanism(unittest.TestCase):
         self.assertNotIn(
             "items.length > 10", engine_content, "Hardcoded > 10 trim check found in engine"
         )
-        self.assertIn(
-            "initialListLength > 0 && parsed.length === initialListLength",
+        self.assertRegex(
             engine_content,
+            r"initialListLength\s*>\s*0\s*&&\s*parsed\.length\s*===\s*initialListLength",
             "Missing dynamic VAR restore length check in footy-top10-engine.js",
         )
         self.assertIn(

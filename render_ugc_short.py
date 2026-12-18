@@ -18,20 +18,20 @@ import subprocess
 import numpy as np
 import cv2
 import pandas as pd
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BASE_DIR)
 
 from scripts.broll_manager import select_broll_clip
 from scripts.audio_manager import select_audio_track
-
-try:
-    import imageio_ffmpeg
-
-    FFMPEG_EXE = imageio_ffmpeg.get_ffmpeg_exe()
-except Exception:
-    FFMPEG_EXE = "ffmpeg"
+from scripts.render_helpers import (
+    FFMPEG_EXE,
+    build_h264_mux_cmd,
+    center_crop_and_fill,
+    draw_text_with_outline_and_shadow,
+    get_font,
+)
 
 WIDTH = 1080
 HEIGHT = 1920
@@ -85,66 +85,6 @@ COUNTRY_FLAGS = {
     "Paraguay": "PAR",
     "Ecuador": "ECU",
 }
-
-
-def get_font(size, bold=True):
-    """Loads clean, modern sans-serif typography matching Instagram native text."""
-    font_paths = [
-        os.path.join(BASE_DIR, "assets", "fonts", "Arial-Bold.ttf" if bold else "Arial.ttf"),
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-        if bold
-        else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"
-        if bold
-        else "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
-        "/usr/share/fonts/truetype/freefont/FreeSansBold.ttf"
-        if bold
-        else "/usr/share/fonts/truetype/freefont/FreeSans.ttf",
-        "/System/Library/Fonts/Supplemental/Arial Bold.ttf"
-        if bold
-        else "/System/Library/Fonts/Supplemental/Arial.ttf",
-        "/System/Library/Fonts/Helvetica.ttc",
-        "/System/Library/Fonts/SFNS.ttf",
-        "/System/Library/Fonts/Avenir.ttc",
-    ]
-    for p in font_paths:
-        if os.path.exists(p):
-            try:
-                return ImageFont.truetype(p, size)
-            except Exception:
-                continue
-    try:
-        return ImageFont.truetype("DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf", size)
-    except Exception:
-        pass
-    return ImageFont.load_default()
-
-
-def draw_text_with_outline_and_shadow(
-    draw,
-    position,
-    text,
-    font,
-    fill_color=(255, 255, 255, 255),
-    stroke_color=(0, 0, 0, 240),
-    stroke_width=6,
-    anchor="mm",
-):
-    """Draws crisp white text with strong black outline and subtle drop shadow for perfect readability on any video background."""
-    x, y = position
-    shadow_offset = stroke_width + 4
-    draw.text(
-        (x + shadow_offset, y + shadow_offset), text, font=font, fill=(0, 0, 0, 150), anchor=anchor
-    )
-    draw.text(
-        (x, y),
-        text,
-        font=font,
-        fill=fill_color,
-        stroke_width=stroke_width,
-        stroke_fill=stroke_color,
-        anchor=anchor,
-    )
 
 
 def get_today_puzzle_day(game_id):
@@ -235,17 +175,6 @@ def extract_puzzle_data(game_type, day=None, custom_seed=None):
         }
 
 
-def center_crop_and_fill(frame, target_w=WIDTH, target_h=HEIGHT):
-    """Scales and center-crops a frame to perfectly fill target_w x target_h without stretching."""
-    fh, fw = frame.shape[:2]
-    scale = max(target_w / fw, target_h / fh)
-    nw, nh = int(round(fw * scale)), int(round(fh * scale))
-    resized = cv2.resize(frame, (nw, nh), interpolation=cv2.INTER_LANCZOS4)
-    x1 = (nw - target_w) // 2
-    y1 = (nh - target_h) // 2
-    return resized[y1 : y1 + target_h, x1 : x1 + target_w]
-
-
 def render_ugc_video(
     data, output_path, bg_video_path=None, audio_path=None, duration=DURATION_SEC, fps=FPS
 ):
@@ -299,8 +228,14 @@ def render_ugc_video(
         draw = ImageDraw.Draw(bg_img)
 
         # 1. TOP HEADER
+        ugc_shadow = (0, 0, 0, 150)
         draw_text_with_outline_and_shadow(
-            draw, (WIDTH // 2, 480), "BALL KNOWLEDGE TEST", font_header, stroke_width=6
+            draw,
+            (WIDTH // 2, 480),
+            "BALL KNOWLEDGE TEST",
+            font_header,
+            stroke_width=6,
+            shadow_color=ugc_shadow,
         )
 
         # 2. MAIN PROMPT
@@ -312,6 +247,7 @@ def render_ugc_video(
                     f"Name ONE {data['entity_2']} player",
                     font_main,
                     stroke_width=5,
+                    shadow_color=ugc_shadow,
                 )
                 draw_text_with_outline_and_shadow(
                     draw,
@@ -319,17 +255,33 @@ def render_ugc_video(
                     f"who played for {data['entity_1']}",
                     font_highlight,
                     stroke_width=6,
+                    shadow_color=ugc_shadow,
                 )
             else:
                 draw_text_with_outline_and_shadow(
-                    draw, (WIDTH // 2, 680), "Name ONE player", font_main, stroke_width=5
+                    draw,
+                    (WIDTH // 2, 680),
+                    "Name ONE player",
+                    font_main,
+                    stroke_width=5,
+                    shadow_color=ugc_shadow,
                 )
                 draw_text_with_outline_and_shadow(
-                    draw, (WIDTH // 2, 765), "who played for BOTH", font_main, stroke_width=5
+                    draw,
+                    (WIDTH // 2, 765),
+                    "who played for BOTH",
+                    font_main,
+                    stroke_width=5,
+                    shadow_color=ugc_shadow,
                 )
                 clubs_text = f"{data['entity_1']} & {data['entity_2']}"
                 draw_text_with_outline_and_shadow(
-                    draw, (WIDTH // 2, 865), clubs_text, font_highlight, stroke_width=6
+                    draw,
+                    (WIDTH // 2, 865),
+                    clubs_text,
+                    font_highlight,
+                    stroke_width=6,
+                    shadow_color=ugc_shadow,
                 )
 
             draw_text_with_outline_and_shadow(
@@ -338,11 +290,17 @@ def render_ugc_video(
                 "no one else in the comments will say",
                 font_main,
                 stroke_width=5,
+                shadow_color=ugc_shadow,
             )
 
             seed_text = f"I'll start... {data['seed_player']}"
             draw_text_with_outline_and_shadow(
-                draw, (WIDTH // 2, 1180), seed_text, font_seed, stroke_width=5
+                draw,
+                (WIDTH // 2, 1180),
+                seed_text,
+                font_seed,
+                stroke_width=5,
+                shadow_color=ugc_shadow,
             )
         else:
             draw_text_with_outline_and_shadow(
@@ -351,6 +309,7 @@ def render_ugc_video(
                 f"Name ONE {data['entity_2']} player",
                 font_main,
                 stroke_width=5,
+                shadow_color=ugc_shadow,
             )
             draw_text_with_outline_and_shadow(
                 draw,
@@ -358,6 +317,7 @@ def render_ugc_video(
                 f"who played for {data['entity_1']}",
                 font_highlight,
                 stroke_width=6,
+                shadow_color=ugc_shadow,
             )
             draw_text_with_outline_and_shadow(
                 draw,
@@ -365,16 +325,27 @@ def render_ugc_video(
                 "no one else in the comments will say",
                 font_main,
                 stroke_width=5,
+                shadow_color=ugc_shadow,
             )
 
             seed_text = f"I'll start... {data['seed_player']}"
             draw_text_with_outline_and_shadow(
-                draw, (WIDTH // 2, 1120), seed_text, font_seed, stroke_width=5
+                draw,
+                (WIDTH // 2, 1120),
+                seed_text,
+                font_seed,
+                stroke_width=5,
+                shadow_color=ugc_shadow,
             )
 
         # 3. SUBTLE CTA FOOTER
         draw_text_with_outline_and_shadow(
-            draw, (WIDTH // 2, HEIGHT - 240), "Drop yours in the comments", font_cta, stroke_width=4
+            draw,
+            (WIDTH // 2, HEIGHT - 240),
+            "Drop yours in the comments",
+            font_cta,
+            stroke_width=4,
+            shadow_color=ugc_shadow,
         )
 
         rgb_frame = bg_img.convert("RGB")
@@ -385,49 +356,15 @@ def render_ugc_video(
     video_writer.release()
 
     # Mux with background music if available
-    if audio_path and os.path.exists(audio_path):
-        cmd = [
-            FFMPEG_EXE,
-            "-y",
-            "-i",
-            temp_raw,
-            "-i",
-            audio_path,
-            "-c:v",
-            "libx264",
-            "-c:a",
-            "aac",
-            "-b:a",
-            "192k",
-            "-pix_fmt",
-            "yuv420p",
-            "-preset",
-            "fast",
-            "-crf",
-            "18",
-            "-movflags",
-            "+faststart",
-            "-shortest",
-            output_path,
-        ]
-    else:
-        cmd = [
-            FFMPEG_EXE,
-            "-y",
-            "-i",
-            temp_raw,
-            "-c:v",
-            "libx264",
-            "-pix_fmt",
-            "yuv420p",
-            "-preset",
-            "fast",
-            "-crf",
-            "18",
-            "-movflags",
-            "+faststart",
-            output_path,
-        ]
+    resolved_audio = audio_path if (audio_path and os.path.exists(audio_path)) else None
+    cmd = build_h264_mux_cmd(
+        temp_raw,
+        output_path,
+        audio_input=resolved_audio,
+        loop_audio=False,
+        faststart=True,
+        ffmpeg_exe=FFMPEG_EXE,
+    )
     subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
 
     if os.path.exists(temp_raw):

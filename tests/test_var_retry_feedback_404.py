@@ -25,8 +25,9 @@ class TestVarRetryFeedback404(unittest.TestCase):
         self.assertIn("1 VAR TOKEN PRESERVED FOR RETRY", content)
         self.assertIn('id="var-retry-btn"', content)
         self.assertIn("RETRY VAR", content)
-        self.assertIn(
-            "modalBackdrop.remove();\n                            startVarReview(opts);", content
+        self.assertRegex(
+            content,
+            r"modalBackdrop\.remove\(\);\s+startVarReview\(opts\);",
         )
 
     def test_wrong_guesses_persists_var_appeal_and_renders_inline_button(self):
@@ -40,7 +41,7 @@ class TestVarRetryFeedback404(unittest.TestCase):
 
     def test_feedback_uses_cors_text_plain_and_handles_errors_inline(self):
         content = self._read("games/footy-ui.js")
-        start = content.index("function initFeedbackSystem()")
+        start = content.index("async function submitFeedbackPayload(")
         end = content.index("// Auto game start detection", start)
         feedback_block = content[start:end]
 
@@ -51,30 +52,28 @@ class TestVarRetryFeedback404(unittest.TestCase):
         self.assertIn('id="fa-feedback-error"', feedback_block)
         self.assertIn('id="fa-feedback-retry"', feedback_block)
         self.assertIn("showFeedbackError(", feedback_block)
-        # Ensure inputs are only cleared after checking status === 'success'
-        status_check_idx = feedback_block.index("data.status !== 'success'")
-        clear_msg_idx = feedback_block.index(
-            "modal.querySelector('#fa-feedback-message').value = ''"
-        )
-        self.assertGreater(clear_msg_idx, status_check_idx)
+        # Ensure inputs are only cleared after submitFeedbackPayload succeeds
+        submit_call_idx = feedback_block.index("await submitFeedbackPayload(")
+        clear_msg_idx = feedback_block.index("if (messageEl) messageEl.value = ''")
+        self.assertGreater(clear_msg_idx, submit_call_idx)
 
     def test_404_uses_root_relative_paths_and_es_locale_routing(self):
         content = self._read("404.html")
-        # Root-relative assets and scripts
+        # Root-relative assets and scripts (supports minified versioned runtime bundles)
         for expected in [
             'href="/favicon.ico"',
             'href="/assets/favicon-32.png"',
             'href="/assets/favicon-192.png"',
             'href="/assets/favicon.png"',
             'href="/assets/apple-touch-icon.png"',
-            'href="/games/footy-ui.css"',
+            'href="/games/footy-ui.min.css',
             'src="/assets/playmaker_header_logo.png"',
             'href="/games/top_transfers.html"',
             'href="/games/passport_fc.html"',
             'href="/privacy.html"',
             'href="/terms.html"',
-            'src="/games/footy-i18n.js"',
-            'src="/games/footy-ui.js"',
+            'src="/games/footy-i18n.min.js',
+            'src="/games/footy-ui.min.js',
         ]:
             self.assertIn(
                 expected, content, f"Missing root-relative reference {expected} in 404.html"

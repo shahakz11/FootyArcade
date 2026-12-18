@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Archivo #80 | Adivina el Futbolista por Compañeros - Jugó Con | Playmaker</title>
+    <title>Archivo #81 | Adivina el Futbolista por Compañeros - Jugó Con | Playmaker</title>
     <meta name="description"
         content="Deduce al futbolista misterioso con 5 compañeros ordenados del 20.º al 1.º con más partidos juntos. Juega gratis trivia diaria de fútbol en Playmaker." />
     <meta name="keywords"
@@ -26,7 +26,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="../../assets/apple-touch-icon.png" />
 
     <!-- Social Share Preview (OpenGraph / Twitter) -->
-    <meta property="og:title" content="Archivo #80 | Adivina el Futbolista por Compañeros - Jugó Con | Playmaker" />
+    <meta property="og:title" content="Archivo #81 | Adivina el Futbolista por Compañeros - Jugó Con | Playmaker" />
     <meta property="og:description"
         content="Deduce al futbolista misterioso con 5 compañeros ordenados del 20.º al 1.º con más partidos juntos. Juega gratis trivia diaria de fútbol en Playmaker." />
     <meta property="og:image" content="https://playmaker.best/assets/social_share.png" />
@@ -41,38 +41,13 @@
     <meta property="og:locale:alternate" content="en_US"/>
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:site" content="@best.playmaker" />
-    <meta name="twitter:title" content="Archivo #80 | Adivina el Futbolista por Compañeros - Jugó Con | Playmaker" />
+    <meta name="twitter:title" content="Archivo #81 | Adivina el Futbolista por Compañeros - Jugó Con | Playmaker" />
     <meta name="twitter:description"
         content="Deduce al futbolista misterioso con 5 compañeros ordenados del 20.º al 1.º con más partidos juntos. Juega gratis trivia diaria de fútbol en Playmaker." />
     <meta name="twitter:image" content="https://playmaker.best/assets/social_share.png" />
 
     <!-- Google tag (gtag.js) with Google Consent Mode v2 -->
-    <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      
-      var _storedConsent = null;
-      try { _storedConsent = localStorage.getItem('playmaker_cookie_consent') || (localStorage.getItem('footy_consent') === 'accepted' ? 'granted' : (localStorage.getItem('footy_consent') === 'declined' ? 'denied' : null)); } catch(e) {}
-
-      if (_storedConsent === 'granted') {
-        gtag('consent', 'default', {
-          'ad_storage': 'granted',
-          'ad_user_data': 'granted',
-          'ad_personalization': 'granted',
-          'analytics_storage': 'granted'
-        });
-      } else {
-        gtag('consent', 'default', {
-          'ad_storage': 'denied',
-          'ad_user_data': 'denied',
-          'ad_personalization': 'denied',
-          'analytics_storage': 'denied',
-          'wait_for_update': 500
-        });
-      }
-      gtag("js", new Date());
-      gtag("config", "G-8BC1041NX3");
-    </script>
+    <script src="../../games/footy-consent-init.js?v=17"></script>
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
 
     <!-- Tailwind & Google Fonts -->
@@ -82,17 +57,15 @@
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,diversity_3,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
 
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../../games/tailwind.min.css?v=16"/>
-    <link rel="stylesheet" href="../../games/footy-ui.min.css?v=16" />
+    <link rel="stylesheet" href="../../games/tailwind.min.css?v=17"/>
+    <link rel="stylesheet" href="../../games/footy-ui.min.css?v=17" />
 
     <style>
         :root {
             --fa-accent-rgb: 249, 115, 22;
             --fa-accent-glow: rgba(249, 115, 22, 0.25);
-        }
-
-        .neon-text-glow {
-            text-shadow: 0 0 20px rgba(249, 115, 22, 0.4);
+            --fa-text-glow-blur: 20px;
+            --fa-text-glow-color: rgba(249, 115, 22, 0.4);
         }
 
         .teammate-card {
@@ -107,22 +80,6 @@
         .teammate-card.locked {
             border-color: rgba(255, 255, 255, 0.08);
             background: #131313;
-        }
-
-        @keyframes fadeIn {
-            from {
-                opacity: 0;
-                transform: translateY(4px);
-            }
-
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-
-        .animate-fadeIn {
-            animation: fadeIn 0.25s ease-out forwards;
         }
     </style>
 
@@ -872,15 +829,15 @@
     </footer>
 
     <!-- Shared component libraries -->
-    <script src="../../games/footy-i18n.min.js?v=16"></script>
-    <script src="../../games/footy-ui.min.js?v=16"></script>
+    <script src="../../games/footy-i18n.min.js?v=17"></script>
+    <script src="../../games/footy-ui.min.js?v=17"></script>
 
     
     <script id="daily-game-data">
-        const DAILY_PLAYEDWITH_GAME = {"mystery_player": "Axel Disasi", "mystery_nationality": "France", "mystery_position": "Defender", "mystery_peak_value": 42000000, "total_steps": 5, "steps": [{"step_number": 1, "clue_tier": "20th Most Frequent", "teammate_name": "Enzo Fernández", "teammate_nationality": "Argentina", "shared_clubs": ["Chelsea"], "appearances_together": 44}, {"step_number": 2, "clue_tier": "10th Most Frequent", "teammate_name": "Gelson Martins", "teammate_nationality": "Portugal", "shared_clubs": ["Monaco"], "appearances_together": 68}, {"step_number": 3, "clue_tier": "5th Most Frequent", "teammate_name": "Alexander Nübel", "teammate_nationality": "Germany", "shared_clubs": ["Monaco"], "appearances_together": 89}, {"step_number": 4, "clue_tier": "2nd Most Frequent", "teammate_name": "Youssouf Fofana", "teammate_nationality": "France", "shared_clubs": ["Monaco"], "appearances_together": 108}, {"step_number": 5, "clue_tier": "Most Frequent", "teammate_name": "Wissam Ben Yedder", "teammate_nationality": "France", "shared_clubs": ["Monaco"], "appearances_together": 110}]};
+        const DAILY_PLAYEDWITH_GAME = {"mystery_player": "Richarlison", "mystery_nationality": "Brazil", "mystery_position": "Attack", "mystery_peak_value": 65000000, "total_steps": 5, "steps": [{"step_number": 1, "clue_tier": "20th Most Frequent", "teammate_name": "Micky van de Ven", "teammate_nationality": "Netherlands", "shared_clubs": ["Tottenham"], "appearances_together": 71}, {"step_number": 2, "clue_tier": "10th Most Frequent", "teammate_name": "Cristian Romero", "teammate_nationality": "Argentina", "shared_clubs": ["Tottenham"], "appearances_together": 88}, {"step_number": 3, "clue_tier": "5th Most Frequent", "teammate_name": "Gylfi Sigurdsson", "teammate_nationality": "Iceland", "shared_clubs": ["Everton"], "appearances_together": 108}, {"step_number": 4, "clue_tier": "2nd Most Frequent", "teammate_name": "Michael Keane", "teammate_nationality": "England", "shared_clubs": ["Everton"], "appearances_together": 123}, {"step_number": 5, "clue_tier": "Most Frequent", "teammate_name": "Jordan Pickford", "teammate_nationality": "England", "shared_clubs": ["Everton"], "appearances_together": 133}]};
         const GAME_NOTE = "Partidos oficiales juntos en clubes desde 2012 en grandes ligas y competiciones europeas (actualizado a junio de 2026).";
-        const PUZZLE_NUMBER    = 80;
-        const PUZZLE_ID        = 80;
+        const PUZZLE_NUMBER    = 81;
+        const PUZZLE_ID        = 81;
         const IS_BACK_IN_TIME  = true;
         if (typeof FootyI18n !== 'undefined') FootyI18n.setLang('es');
         const MAX_BACK_DAYS    = 7;

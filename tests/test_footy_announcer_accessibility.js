@@ -574,15 +574,25 @@ test('startVarReview() announces start and decision once, keeping 800ms spinner 
   );
 });
 
-// 10. Static verification across all 10 templates, compiled EN/ES game pages, and CSS
-test('All 10 templates and compiled EN/ES pages expose role="alert" aria-atomic="true" on #error-message', () => {
+// 10. Static verification across all 11 templates, compiled EN/ES game pages, and CSS
+test('All 11 templates and compiled EN/ES pages expose role="alert" aria-atomic="true" on #error-message', () => {
   const css = fs.readFileSync(path.join(ROOT_DIR, 'games', 'footy-ui.css'), 'utf8');
   assert.ok(css.includes('.fa-sr-only'), 'games/footy-ui.css must define .fa-sr-only');
 
   const games = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'games.json'), 'utf8')).filter(
     (g) => g.status !== 'coming_soon'
   );
-  assert.strictEqual(games.length, 10, 'expected 10 live games');
+  assert.strictEqual(games.length, 11, 'expected 11 live games');
+
+  const top10Games = new Set(['top_transfers', 'top_scorers']);
+  const top10Engine = fs.readFileSync(
+    path.join(ROOT_DIR, 'games', 'footy-top10-engine.js'),
+    'utf8'
+  );
+  assert.ok(
+    top10Engine.includes('FootyUI.announce('),
+    'games/footy-top10-engine.js must route validation error through FootyUI.announce'
+  );
 
   const alertRe = /<div[^>]*id="error-message"[^>]*role="alert"[^>]*aria-atomic="true"/;
   for (const g of games) {
@@ -596,7 +606,12 @@ test('All 10 templates and compiled EN/ES pages expose role="alert" aria-atomic=
         alertRe.test(html),
         `${p} must have role="alert" aria-atomic="true" on #error-message`
       );
-      if (g.id !== 'this_and_that') {
+      if (top10Games.has(g.id)) {
+        assert.ok(
+          html.includes('footy-top10-engine.js') && html.includes('FootyTop10.init('),
+          `${p} must load and initialize games/footy-top10-engine.js`
+        );
+      } else if (g.id !== 'this_and_that') {
         assert.ok(
           html.includes('FootyUI.announce('),
           `${p} must route validation error through FootyUI.announce`
@@ -744,6 +759,30 @@ test('All 7 affected templates and compiled EN/ES pages use announceHint/announc
   const unsilencedInlineHintToastRe =
     /FootyUI\.toast\([^)]*(?:Hint revealed|¡Pista revelada)[^)]*,\s*['"]info['"]\s*\)/;
 
+  const top10Games = new Set(['top_transfers', 'top_scorers']);
+  const top10Engine = fs.readFileSync(
+    path.join(ROOT_DIR, 'games', 'footy-top10-engine.js'),
+    'utf8'
+  );
+  assert.ok(
+    top10Engine.includes('FootyUI.announceHint('),
+    'games/footy-top10-engine.js must call FootyUI.announceHint('
+  );
+  assert.ok(
+    top10Engine.includes('FootyUI.announceReveal('),
+    'games/footy-top10-engine.js must call FootyUI.announceReveal('
+  );
+  assert.strictEqual(
+    unsilencedHintToastRe.test(top10Engine),
+    false,
+    'games/footy-top10-engine.js must not pass bare toast_hint_revealed to an un-silenced FootyUI.toast call'
+  );
+  assert.strictEqual(
+    unsilencedInlineHintToastRe.test(top10Engine),
+    false,
+    'games/footy-top10-engine.js must not pass bare hint revealed message to an un-silenced FootyUI.toast call'
+  );
+
   for (const entry of expectedCalls) {
     const tplPath = path.join(ROOT_DIR, 'templates', `${entry.id}_template.html`);
     const enPath = path.join(ROOT_DIR, 'games', `${entry.id}.html`);
@@ -751,8 +790,15 @@ test('All 7 affected templates and compiled EN/ES pages use announceHint/announc
 
     for (const p of [tplPath, enPath, esPath]) {
       const html = fs.readFileSync(p, 'utf8');
-      for (const fnCall of entry.calls) {
-        assert.ok(html.includes(fnCall), `${p} must call ${fnCall}`);
+      if (top10Games.has(entry.id)) {
+        assert.ok(
+          html.includes('footy-top10-engine.js') && html.includes('FootyTop10.init('),
+          `${p} must load and initialize games/footy-top10-engine.js`
+        );
+      } else {
+        for (const fnCall of entry.calls) {
+          assert.ok(html.includes(fnCall), `${p} must call ${fnCall}`);
+        }
       }
       assert.strictEqual(
         unsilencedHintToastRe.test(html),
