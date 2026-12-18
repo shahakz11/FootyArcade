@@ -91,27 +91,37 @@ const esTermsHtml = htmlByRel['es/terms.html'];
 console.log(
   `\n[1] Verifying Consent Mode v2 Head Scripts & Cookie Triggers across all ${trustPages.length} trust pages...`
 );
-const consentInitSrc = fs.readFileSync(
-  path.join(rootDir, 'games', 'footy-consent-init.js'),
-  'utf8'
-);
+const consentInitPath = path.join(rootDir, 'games', 'footy-consent-init.js');
+assert(fs.existsSync(consentInitPath), 'games/footy-consent-init.js must exist');
+const consentInitJs = fs.readFileSync(consentInitPath, 'utf8');
 assert(
-  consentInitSrc.includes("analytics_storage: 'denied'"),
+  /analytics_storage['"]?\s*:\s*['"]denied['"]/.test(consentInitJs),
   'games/footy-consent-init.js must set default denied consent'
 );
 assert(
-  consentInitSrc.includes('wait_for_update: 500'),
-  'games/footy-consent-init.js must include wait_for_update'
+  /wait_for_update['"]?\s*:\s*500/.test(consentInitJs),
+  'games/footy-consent-init.js must include wait_for_update: 500'
 );
+
 for (const page of trustPages) {
   const html = htmlByRel[page.rel];
   assert(html.includes('G-8BC1041NX3'), `${page.rel} must include GA4 measurement tag`);
   assert(
-    html.includes('footy-consent-init.js'),
-    `${page.rel} must load footy-consent-init.js for default denied consent`
+    !html.includes("gtag('consent', 'default'"),
+    `${page.rel} must not contain inline gtag('consent', 'default') block`
   );
+  const initTagMatch = html.match(
+    /<script\b([^>]*\bsrc=["'][^"']*games\/footy-consent-init\.js(?:\?v=\d+)?["'][^>]*)><\/script>/i
+  );
+  assert(initTagMatch, `${page.rel} must load games/footy-consent-init.js`);
   assert(
-    html.indexOf('footy-consent-init.js') < html.indexOf('googletagmanager.com/gtag/js'),
+    !/\b(?:async|defer)\b/i.test(initTagMatch[1]),
+    `${page.rel} must load footy-consent-init.js synchronously (no async/defer)`
+  );
+  const gtagIdx = html.indexOf('https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3');
+  assert(gtagIdx !== -1, `${page.rel} must load gtag.js`);
+  assert(
+    initTagMatch.index < gtagIdx,
     `${page.rel} must load footy-consent-init.js before gtag.js`
   );
   assert(

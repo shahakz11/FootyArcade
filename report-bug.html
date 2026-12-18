@@ -416,7 +416,13 @@
               showStatus('Preview mode: reports are only sent to the live sheet from playmaker.best.', true);
             } else {
               showStatus('Report submitted! Thank you for helping keep Playmaker accurate.', true);
-              FootyUI.trackEvent('feedback_submit', { extraDetails: categoryEl.value });
+              FootyUI.trackEvent('feedback_submit', {
+                extraDetails: categoryEl.value,
+                gameId: gameEl.value || 'report_bug',
+                puzzleNum: parsedPuzzle,
+                puzzleId: parsedPuzzleId,
+                isBackInTime: isBackInTime
+              });
               messageEl.value = '';
               guessEl.value = '';
               refreshContextPill();
