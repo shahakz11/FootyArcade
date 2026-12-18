@@ -597,7 +597,11 @@
                 badgeFn: p => {
                     if (!p || (p.Name && /\(all\)$/i.test(p.Name))) return '';
                     return `${p.Nationality || ''}${p.Position ? ' · ' + p.Position : ''}`;
-                }
+                },
+                isUsedFn: p => Boolean(p && (
+                    guessedPlayers.has(FootyUI.normalizeStr(p.Name || ''))
+                    || (wrongGuessesCtrl && typeof wrongGuessesCtrl.has === 'function' && wrongGuessesCtrl.has(p.Name))
+                ))
             });
 
             modal = new FootyUI.FootyModal({

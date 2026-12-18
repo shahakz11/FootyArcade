@@ -794,7 +794,8 @@
                 badgeFn: p => {
                     if (!p || (p.Name && /\(all\)$/i.test(p.Name))) return '';
                     return `${p.Nationality || ''}${p.Position ? ' · ' + p.Position : ''}`;
-                }
+                },
+                isUsedFn: p => Boolean(p && wrongGuessesList.some(g => FootyUI.isPlayerMatch(g, p.Name)))
             });
 
             modal = new FootyUI.FootyModal({
