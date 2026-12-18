@@ -476,12 +476,12 @@
                             </div>
                         </a>
                         <a href="anyone_but.html" class="fa-suggestion-card" data-game-id="anyone_but">
-                            <div class="fa-suggestion-icon-wrap" style="color: #ff0055">
+                            <div class="fa-suggestion-icon-wrap" style="color: #ff6699">
                                 <span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">person_off</span>
                             </div>
                             <div class="fa-suggestion-content">
                                 <div class="fa-suggestion-title-row">
-                                    <span class="fa-suggestion-title" style="color: #ff0055">Anyone But</span>
+                                    <span class="fa-suggestion-title" style="color: #ff6699">Anyone But</span>
                                 </div>
                                 <p class="fa-suggestion-tagline">Inverse football trivia: fill 3 criteria tables while avoiding today's excluded superstar.</p>
                             </div>
@@ -686,7 +686,7 @@
 
 
     <script id="daily-game-data">
-        const DAILY_DESTINATION_GAME = {"player_name": "Omari Hutchinson", "nationality": "England", "position": "Midfield", "transfers": [{"transfer_date": "2025-08-16 00:00:00", "from_club_name": "Ipswich Town", "from_club_id": 677, "to_club_name": "Nottingham Forest", "to_club_id": 703, "transfer_fee": 43400000.0, "market_value_in_eur": 22000000.0, "transfer_type": "Transfer"}, {"transfer_date": "2024-07-01 00:00:00", "from_club_name": "Chelsea", "from_club_id": 631, "to_club_name": "Ipswich Town", "to_club_id": 677, "transfer_fee": 23500000.0, "market_value_in_eur": 7000000.0, "transfer_type": "Transfer"}]};
+        const DAILY_DESTINATION_GAME = {"player_id": 741238, "player_name": "Omari Hutchinson", "nationality": "England", "position": "Midfield", "transfers": [{"transfer_date": "2025-08-16 00:00:00", "from_club_name": "Ipswich Town", "from_club_id": 677, "to_club_name": "Nottingham Forest", "to_club_id": 703, "transfer_fee": 43400000.0, "market_value_in_eur": 22000000.0, "transfer_type": "Transfer"}, {"transfer_date": "2024-07-01 00:00:00", "from_club_name": "Chelsea", "from_club_id": 631, "to_club_name": "Ipswich Town", "to_club_id": 677, "transfer_fee": 23500000.0, "market_value_in_eur": 7000000.0, "transfer_type": "Transfer"}]};
         const GAME_NOTE = "Transfer data updated to June 2026. Includes official senior transfers, free transfers, and loans.";
         const PUZZLE_NUMBER    = 141;
         const PUZZLE_ID        = 141;
@@ -768,7 +768,11 @@
             inputId:  'guess-input',
             listId:   'autocomplete-list',
             data:     allClubs,
-            labelFn:  c => (typeof c === 'object' && c ? c.name : c)
+            labelFn:  c => (typeof c === 'object' && c ? c.name : c),
+            isUsedFn: c => {
+                const name = typeof c === 'object' && c ? c.name : c;
+                return Boolean(name && wrongGuesses && typeof wrongGuesses.has === 'function' && wrongGuesses.has(name));
+            }
         });
 
         modal = new FootyUI.FootyModal({

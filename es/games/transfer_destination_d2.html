@@ -476,12 +476,12 @@
                             </div>
                         </a>
                         <a href="anyone_but.html" class="fa-suggestion-card" data-game-id="anyone_but">
-                            <div class="fa-suggestion-icon-wrap" style="color: #ff0055">
+                            <div class="fa-suggestion-icon-wrap" style="color: #ff6699">
                                 <span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">person_off</span>
                             </div>
                             <div class="fa-suggestion-content">
                                 <div class="fa-suggestion-title-row">
-                                    <span class="fa-suggestion-title" style="color: #ff0055">Cualquiera Menos</span>
+                                    <span class="fa-suggestion-title" style="color: #ff6699">Cualquiera Menos</span>
                                 </div>
                                 <p class="fa-suggestion-tagline">Trivia inversa de fútbol: completa 3 tablas de criterios evitando a la estrella excluida del día.</p>
                             </div>
@@ -681,7 +681,7 @@
 
 
     <script id="daily-game-data">
-        const DAILY_DESTINATION_GAME = {"player_name": "Matthijs de Ligt", "nationality": "Netherlands", "position": "Defender", "transfers": [{"transfer_date": "2024-08-13 00:00:00", "from_club_name": "Bayern Munich", "from_club_id": 27, "to_club_name": "Manchester United", "to_club_id": 985, "transfer_fee": 45000000.0, "market_value_in_eur": 65000000.0, "transfer_type": "Transfer"}, {"transfer_date": "2022-07-19 00:00:00", "from_club_name": "Juventus", "from_club_id": 506, "to_club_name": "Bayern Munich", "to_club_id": 27, "transfer_fee": 67000000.0, "market_value_in_eur": 70000000.0, "transfer_type": "Transfer"}, {"transfer_date": "2019-07-18 00:00:00", "from_club_name": "Ajax", "from_club_id": 610, "to_club_name": "Juventus", "to_club_id": 506, "transfer_fee": 85500000.0, "market_value_in_eur": 75000000.0, "transfer_type": ""}]};
+        const DAILY_DESTINATION_GAME = {"player_id": 326031, "player_name": "Matthijs de Ligt", "nationality": "Netherlands", "position": "Defender", "transfers": [{"transfer_date": "2024-08-13 00:00:00", "from_club_name": "Bayern Munich", "from_club_id": 27, "to_club_name": "Manchester United", "to_club_id": 985, "transfer_fee": 45000000.0, "market_value_in_eur": 65000000.0, "transfer_type": "Transfer"}, {"transfer_date": "2022-07-19 00:00:00", "from_club_name": "Juventus", "from_club_id": 506, "to_club_name": "Bayern Munich", "to_club_id": 27, "transfer_fee": 67000000.0, "market_value_in_eur": 70000000.0, "transfer_type": "Transfer"}, {"transfer_date": "2019-07-18 00:00:00", "from_club_name": "Ajax", "from_club_id": 610, "to_club_name": "Juventus", "to_club_id": 506, "transfer_fee": 85500000.0, "market_value_in_eur": 75000000.0, "transfer_type": ""}]};
         const GAME_NOTE = "Datos actualizados a junio de 2026. Incluye traspasos oficiales sénior, agentes libres y cesiones.";
         const PUZZLE_NUMBER    = 143;
         const PUZZLE_ID        = 143;
@@ -764,7 +764,11 @@
             inputId:  'guess-input',
             listId:   'autocomplete-list',
             data:     allClubs,
-            labelFn:  c => (typeof c === 'object' && c ? c.name : c)
+            labelFn:  c => (typeof c === 'object' && c ? c.name : c),
+            isUsedFn: c => {
+                const name = typeof c === 'object' && c ? c.name : c;
+                return Boolean(name && wrongGuesses && typeof wrongGuesses.has === 'function' && wrongGuesses.has(name));
+            }
         });
 
         modal = new FootyUI.FootyModal({

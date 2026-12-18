@@ -591,12 +591,12 @@
                             </div>
                         </a>
                         <a href="anyone_but.html" class="fa-suggestion-card" data-game-id="anyone_but">
-                            <div class="fa-suggestion-icon-wrap" style="color: #ff0055">
+                            <div class="fa-suggestion-icon-wrap" style="color: #ff6699">
                                 <span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">person_off</span>
                             </div>
                             <div class="fa-suggestion-content">
                                 <div class="fa-suggestion-title-row">
-                                    <span class="fa-suggestion-title" style="color: #ff0055">Cualquiera Menos</span>
+                                    <span class="fa-suggestion-title" style="color: #ff6699">Cualquiera Menos</span>
                                 </div>
                                 <p class="fa-suggestion-tagline">Trivia inversa de fútbol: completa 3 tablas de criterios evitando a la estrella excluida del día.</p>
                             </div>
@@ -834,7 +834,7 @@
 
     
     <script id="daily-game-data">
-        const DAILY_PLAYEDWITH_GAME = {"mystery_player": "Martin Ødegaard", "mystery_nationality": "Norway", "mystery_position": "Midfield", "mystery_peak_value": 110000000, "total_steps": 5, "steps": [{"step_number": 1, "clue_tier": "20th Most Frequent", "teammate_name": "Jorginho", "teammate_nationality": "Italy", "shared_clubs": ["Arsenal"], "appearances_together": 65}, {"step_number": 2, "clue_tier": "10th Most Frequent", "teammate_name": "Gabriel Jesus", "teammate_nationality": "Brazil", "shared_clubs": ["Arsenal"], "appearances_together": 96}, {"step_number": 3, "clue_tier": "5th Most Frequent", "teammate_name": "William Saliba", "teammate_nationality": "France", "shared_clubs": ["Arsenal"], "appearances_together": 140}, {"step_number": 4, "clue_tier": "2nd Most Frequent", "teammate_name": "Gabriel", "teammate_nationality": "Brazil", "shared_clubs": ["Arsenal"], "appearances_together": 191}, {"step_number": 5, "clue_tier": "Most Frequent", "teammate_name": "Bukayo Saka", "teammate_nationality": "England", "shared_clubs": ["Arsenal"], "appearances_together": 193}]};
+        const DAILY_PLAYEDWITH_GAME = {"mystery_player": "Martin Ødegaard", "mystery_id": 316264, "mystery_nationality": "Norway", "mystery_position": "Midfield", "mystery_peak_value": 110000000, "total_steps": 5, "steps": [{"step_number": 1, "clue_tier": "20th Most Frequent", "teammate_name": "Jorginho", "teammate_id": 102017, "teammate_nationality": "Italy", "shared_clubs": ["Arsenal"], "appearances_together": 65}, {"step_number": 2, "clue_tier": "10th Most Frequent", "teammate_name": "Gabriel Jesus", "teammate_id": 363205, "teammate_nationality": "Brazil", "shared_clubs": ["Arsenal"], "appearances_together": 96}, {"step_number": 3, "clue_tier": "5th Most Frequent", "teammate_name": "William Saliba", "teammate_id": 495666, "teammate_nationality": "France", "shared_clubs": ["Arsenal"], "appearances_together": 140}, {"step_number": 4, "clue_tier": "2nd Most Frequent", "teammate_name": "Gabriel", "teammate_id": 435338, "teammate_nationality": "Brazil", "shared_clubs": ["Arsenal"], "appearances_together": 191}, {"step_number": 5, "clue_tier": "Most Frequent", "teammate_name": "Bukayo Saka", "teammate_id": 433177, "teammate_nationality": "England", "shared_clubs": ["Arsenal"], "appearances_together": 193}]};
         const GAME_NOTE = "Partidos oficiales juntos en clubes desde 2012 en grandes ligas y competiciones europeas (actualizado a junio de 2026).";
         const PUZZLE_NUMBER    = 82;
         const PUZZLE_ID        = 82;
@@ -943,7 +943,8 @@
                 badgeFn: p => {
                     if (!p || (p.Name && /\(all\)$/i.test(p.Name))) return '';
                     return `${p.Nationality || ''}${p.Position ? ' · ' + p.Position : ''}`;
-                }
+                },
+                isUsedFn: p => Boolean(p && wrongGuessesList.some(g => FootyUI.isPlayerMatch(g, p.Name)))
             });
 
             modal = new FootyUI.FootyModal({

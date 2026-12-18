@@ -147,6 +147,7 @@ def main():
 
             # 8. Submit Guess (Wrong Guess)
             dropdown_rows.first.click()
+            guessed_name = guess_input.input_value().strip()
             submit_btn = page.locator("#submit-btn")
             submit_btn.click()
             page.wait_for_timeout(300)
@@ -161,7 +162,14 @@ def main():
             # 9. Duplicate Guess Toast Test
             guess_input.fill("cristiano")
             page.wait_for_selector("#autocomplete-list .fa-dropdown-row")
-            page.locator("#autocomplete-list .fa-dropdown-row").first.click()
+            first_row = page.locator("#autocomplete-list .fa-dropdown-row").first
+            assert first_row.get_attribute("aria-disabled") == "true", (
+                "Already guessed player row should be marked aria-disabled='true'"
+            )
+            assert "fa-dropdown-row-used" in (first_row.get_attribute("class") or ""), (
+                "Already guessed player row should have fa-dropdown-row-used class"
+            )
+            guess_input.fill(guessed_name)
             submit_btn.click()
             page.wait_for_timeout(200)
 

@@ -82,7 +82,7 @@ export const GAMES_REGISTRY = [
   {
     id: 'anyone_but',
     icon: 'person_off',
-    color: '#ff0055',
+    color: '#ff6699',
     defaultName: 'Anyone But',
     defaultTagline: 'Inverse trivia: guess anyone except the star',
     launchDate: '2026-10-31',

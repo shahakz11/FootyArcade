@@ -97,14 +97,31 @@ class TestContrastAccessibility(unittest.TestCase):
         self.assertGreaterEqual(contrast_ratio(muted, surface_container), 4.5)
 
         # Anyone But pairs
-        accent_ab = hex_to_rgb("#ff0055")
+        accent_ab = hex_to_rgb("#ff6699")
         surface = hex_to_rgb("#131313")
+        pill_bar = hex_to_rgb("#121212")
+        white_5_over_bg = composite_rgba("#ffffff", 0.05, "#0e0e0e")
+        white_5_over_surface = composite_rgba("#ffffff", 0.05, "#131313")
+        lang_pill_layered_bg = _composite_rgba_over_rgb((*accent_ab, 0.20), white_5_over_bg)
 
         self.assertGreaterEqual(contrast_ratio(black, accent_ab), 4.5)
         self.assertGreaterEqual(contrast_ratio(accent_ab, surface), 4.5)
         self.assertGreaterEqual(contrast_ratio(accent_ab, background), 4.5)
+        self.assertGreaterEqual(contrast_ratio(accent_ab, lang_pill_layered_bg), 4.5)
+        self.assertGreaterEqual(
+            contrast_ratio(accent_ab, composite_rgba("#ff6699", 0.20, "#121212")), 4.5
+        )
+        self.assertGreaterEqual(
+            contrast_ratio(accent_ab, composite_rgba("#ff6699", 0.15, "#131313")), 4.5
+        )
+        self.assertGreaterEqual(
+            contrast_ratio(accent_ab, composite_rgba("#ff6699", 0.05, "#131313")), 4.5
+        )
+        self.assertGreaterEqual(contrast_ratio(accent_ab, white_5_over_bg), 4.5)
+        self.assertGreaterEqual(contrast_ratio(accent_ab, white_5_over_surface), 4.5)
         self.assertGreaterEqual(contrast_ratio(muted, surface), 4.5)
         self.assertGreaterEqual(contrast_ratio(muted, background), 4.5)
+        self.assertGreaterEqual(contrast_ratio(accent_ab, pill_bar), 4.5)
 
     def test_this_and_that_template_and_compiled_tokens(self):
         """Verify This & That template and compiled pages use #c084fc and text-on-surface-variant."""
@@ -136,15 +153,31 @@ class TestContrastAccessibility(unittest.TestCase):
             )
 
     def test_anyone_but_template_and_compiled_tokens(self):
-        """Verify Anyone But buttons use text-black and slots/footer use text-on-surface-variant."""
+        """Verify Anyone But uses #ff6699 (255, 102, 153), full-opacity hint labels, text-black buttons, and compliant footer."""
+        compiled_en = sorted(glob.glob(os.path.join(PROJECT_ROOT, "games", "anyone_but*.html")))
+        compiled_es = sorted(
+            glob.glob(os.path.join(PROJECT_ROOT, "es", "games", "anyone_but*.html"))
+        )
+        self.assertEqual(len(compiled_en), 8, f"Expected 8 EN Anyone But pages, got {compiled_en}")
+        self.assertEqual(len(compiled_es), 8, f"Expected 8 ES Anyone But pages, got {compiled_es}")
         paths = [
             os.path.join(PROJECT_ROOT, "templates", "anyone_but_template.html"),
-            os.path.join(PROJECT_ROOT, "games", "anyone_but.html"),
-            os.path.join(PROJECT_ROOT, "es", "games", "anyone_but.html"),
+            *compiled_en,
+            *compiled_es,
         ]
         for path in paths:
             with open(path, "r", encoding="utf-8") as f:
                 content = f.read()
+
+            self.assertNotIn("#ff0055", content, f"Legacy #ff0055 found in {path}")
+            self.assertNotIn("255, 0, 85", content, f"Legacy RGB 255, 0, 85 found in {path}")
+            self.assertIn("#ff6699", content, f"Expected #ff6699 in {path}")
+            self.assertIn("255, 102, 153", content, f"Expected RGB 255, 102, 153 in {path}")
+            self.assertNotIn(
+                "text-accent/70",
+                content,
+                f"Low-contrast text-accent/70 found in {path}",
+            )
 
             for btn_id in ("submit-btn", "close-how-to-play-btn2", "modal-share-btn"):
                 match = re.search(rf'<button id="{btn_id}"[^>]*class="([^"]+)"', content)
@@ -166,6 +199,31 @@ class TestContrastAccessibility(unittest.TestCase):
                 content,
                 f"Footer must use text-on-surface-variant in {path}",
             )
+
+    def test_anyone_but_registry_sync(self):
+        """Verify #ff6699 is synced across games.json, footy-ui.js, registry.js, and footy-lobby.js."""
+        with open(os.path.join(PROJECT_ROOT, "games.json"), "r", encoding="utf-8") as f:
+            games = json.load(f)
+        ab = next(g for g in games if g["id"] == "anyone_but")
+        self.assertEqual(ab["accentHex"].lower(), "#ff6699")
+
+        with open(os.path.join(PROJECT_ROOT, "games", "footy-ui.js"), "r", encoding="utf-8") as f:
+            ui_js = f.read()
+        self.assertRegex(ui_js, r"id:\s*'anyone_but'[\s\S]*?color:\s*'#ff6699'")
+
+        with open(
+            os.path.join(PROJECT_ROOT, "src", "footy-ui", "js", "registry.js"),
+            "r",
+            encoding="utf-8",
+        ) as f:
+            reg_js = f.read()
+        self.assertRegex(reg_js, r"id:\s*'anyone_but'[\s\S]*?color:\s*'#ff6699'")
+
+        with open(
+            os.path.join(PROJECT_ROOT, "games", "footy-lobby.js"), "r", encoding="utf-8"
+        ) as f:
+            lobby_js = f.read()
+        self.assertRegex(lobby_js, r"id:\s*'anyone_but'[\s\S]*?accentHex:\s*'#ff6699'")
 
     def test_this_and_that_registry_sync(self):
         """Verify #c084fc is synced across games.json, footy-ui.js, and footy-lobby.js."""
