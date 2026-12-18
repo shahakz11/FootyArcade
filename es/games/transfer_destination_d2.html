@@ -681,7 +681,7 @@
 
 
     <script id="daily-game-data">
-        const DAILY_DESTINATION_GAME = {"player_name": "Matthijs de Ligt", "nationality": "Netherlands", "position": "Defender", "transfers": [{"transfer_date": "2024-08-13 00:00:00", "from_club_name": "Bayern Munich", "from_club_id": 27, "to_club_name": "Manchester United", "to_club_id": 985, "transfer_fee": 45000000.0, "market_value_in_eur": 65000000.0, "transfer_type": "Transfer"}, {"transfer_date": "2022-07-19 00:00:00", "from_club_name": "Juventus", "from_club_id": 506, "to_club_name": "Bayern Munich", "to_club_id": 27, "transfer_fee": 67000000.0, "market_value_in_eur": 70000000.0, "transfer_type": "Transfer"}, {"transfer_date": "2019-07-18 00:00:00", "from_club_name": "Ajax", "from_club_id": 610, "to_club_name": "Juventus", "to_club_id": 506, "transfer_fee": 85500000.0, "market_value_in_eur": 75000000.0, "transfer_type": ""}]};
+        const DAILY_DESTINATION_GAME = {"player_id": 326031, "player_name": "Matthijs de Ligt", "nationality": "Netherlands", "position": "Defender", "transfers": [{"transfer_date": "2024-08-13 00:00:00", "from_club_name": "Bayern Munich", "from_club_id": 27, "to_club_name": "Manchester United", "to_club_id": 985, "transfer_fee": 45000000.0, "market_value_in_eur": 65000000.0, "transfer_type": "Transfer"}, {"transfer_date": "2022-07-19 00:00:00", "from_club_name": "Juventus", "from_club_id": 506, "to_club_name": "Bayern Munich", "to_club_id": 27, "transfer_fee": 67000000.0, "market_value_in_eur": 70000000.0, "transfer_type": "Transfer"}, {"transfer_date": "2019-07-18 00:00:00", "from_club_name": "Ajax", "from_club_id": 610, "to_club_name": "Juventus", "to_club_id": 506, "transfer_fee": 85500000.0, "market_value_in_eur": 75000000.0, "transfer_type": ""}]};
         const GAME_NOTE = "Datos actualizados a junio de 2026. Incluye traspasos oficiales sénior, agentes libres y cesiones.";
         const PUZZLE_NUMBER    = 143;
         const PUZZLE_ID        = 143;
@@ -764,7 +764,11 @@
             inputId:  'guess-input',
             listId:   'autocomplete-list',
             data:     allClubs,
-            labelFn:  c => (typeof c === 'object' && c ? c.name : c)
+            labelFn:  c => (typeof c === 'object' && c ? c.name : c),
+            isUsedFn: c => {
+                const name = typeof c === 'object' && c ? c.name : c;
+                return Boolean(name && wrongGuesses && typeof wrongGuesses.has === 'function' && wrongGuesses.has(name));
+            }
         });
 
         modal = new FootyUI.FootyModal({
@@ -883,18 +887,27 @@
         const isPartial = result.outcome === 'partial' || (!result.won && score > 0 && score < total);
         const outcome = result.outcome || (result.won ? 'win' : (isPartial ? 'partial' : 'loss'));
 
+        const t = (key, params, fallback) =>
+            typeof FootyI18n !== 'undefined' && FootyI18n.t
+                ? FootyI18n.t(key, params)
+                : fallback;
+
         modal.show({
             isRestore: true,
             gameId: GAME_ID,
             won: result.won,
             outcome,
             isPartial,
-            title: result.won ? 'CAREER SOLVED!' : (isPartial ? 'CAREER SURVIVED!' : 'GAME OVER'),
+            title: result.won
+                ? '¡TRAYECTORIA COMPLETADA!'
+                : (isPartial ? '¡TRAYECTORIA SUPERADA!' : t('top10_game_over_title', null, 'FIN DE LA PARTIDA')),
             message: result.won
-                ? 'You have already completed this puzzle.'
-                : (isPartial
-                    ? `You already played this puzzle. Final score: ${score} / ${total}.`
-                    : `You already played this puzzle. Final score: ${score} / ${total}.`),
+                ? t('top10_already_completed_msg', null, 'Ya has completado este puzzle.')
+                : t(
+                    'top10_already_played_msg',
+                    { score, total },
+                    `Ya jugaste este puzzle. Puntuación final: ${score} / ${total}.`
+                ),
             score: score,
             maxScore: total,
             lives: livesCtrl.get(),
@@ -912,7 +925,7 @@
     function saveCurrentProgress() {
         if (gameOver) return;
         storage.saveInProgress(puzzleNum, {
-            activePaso: activeStep,
+            activeStep: activeStep,
             score: score,
             lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
             revealedSteps: Array.from(revealedSteps),
@@ -1119,7 +1132,7 @@
             const errMsg = isFetchErr
                 ? (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
                     ? FootyI18n.t('catalog_submit_error_clubs')
-                    : 'Could not verify club — connection issue. Check your connection and try again.')
+                    : 'No se pudo verificar el club — problema de conexión. Comprueba tu conexión e inténtalo de nuevo.')
                 : errEl.dataset.defaultMsg;
             errEl.textContent = errMsg;
             errEl.classList.remove('hidden');
@@ -1278,7 +1291,13 @@
 
         const bitLinks = isBackInTime ? [] : FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage);
 
-        const modalTitle = won ? 'CAREER SOLVED!' : (isPartial ? 'CAREER SURVIVED!' : 'GAME OVER');
+        const modalTitle = won
+            ? '¡TRAYECTORIA COMPLETADA!'
+            : (isPartial
+                ? '¡TRAYECTORIA SUPERADA!'
+                : (typeof FootyI18n !== 'undefined' && FootyI18n.t
+                    ? FootyI18n.t('top10_game_over_title')
+                    : 'FIN DE LA PARTIDA'));
         const modalMsg = won
             ? '¡Excelente! Has acertado toda la trayectoria de fichajes.'
             : (isPartial

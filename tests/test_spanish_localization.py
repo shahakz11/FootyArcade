@@ -1566,6 +1566,124 @@ class TestSpanishLocalization(unittest.TestCase):
         ]:
             self.assertIn(key, tpl, f"templates/passport_fc_template.html must reference {key}")
 
+    def test_localize_for_spanish_does_not_corrupt_script_identifiers(self):
+        """Verify HTML-only replacements in localize_for_spanish never mutate JavaScript keys inside <script> blocks."""
+        sample_html = (
+            '<!DOCTYPE html><html lang="en"><head>'
+            "<title>Transfer Destination | Playmaker</title>"
+            "</head><body>"
+            "<div>Lives: 5</div>"
+            "<div>Step: 1</div>"
+            "<script>"
+            "const state = { activeStep: activeStep, initialLives: INITIAL_LIVES, Step: 1, Lives: 5 };"
+            "const label = `PUZZLE #${puzzleNum} — PAST`;"
+            "</script>"
+            "</body></html>"
+        )
+        cfg = {
+            "id": "transfer_destination",
+            "title_es": "Destino de Fichaje | Playmaker",
+            "note_es": "Nota",
+        }
+        result = fetch_daily.localize_for_spanish(
+            sample_html, cfg, puzzle_num=1, is_back_in_time=False
+        )
+        body = result.split("</head>", 1)[1]
+        script_match = re.search(r"<script\b[^>]*>([\s\S]*?)</script>", body, flags=re.IGNORECASE)
+        self.assertIsNotNone(script_match, "Expected <script> block in localized output")
+        script_text = script_match.group(1)
+        non_script_html = re.sub(r"<script\b[^>]*>[\s\S]*?</script>", "", body, flags=re.IGNORECASE)
+
+        # HTML tokens are translated outside <script>
+        self.assertIn("<div>Vidas: 5</div>", non_script_html)
+        self.assertIn("<div>Paso: 1</div>", non_script_html)
+
+        # JS object keys remain intact inside <script>
+        self.assertIn("activeStep: activeStep", script_text)
+        self.assertIn("initialLives: INITIAL_LIVES", script_text)
+        self.assertIn("Step: 1", script_text)
+        self.assertIn("Lives: 5", script_text)
+        self.assertNotIn("activePaso:", script_text)
+        self.assertNotIn("initialVidas:", script_text)
+
+        # Legitimate JS replacements still apply inside <script>
+        self.assertIn("`PUZZLE #${puzzleNum} — ANTERIOR`", script_text)
+
+    def test_compiled_spanish_scripts_zero_corrupted_keys_or_leaked_modal_toast_copy(self):
+        """Verify all compiled es/games/*.html <script> blocks have zero corrupted JS keys and zero leaked English modal/toast strings."""
+        es_games_dir = os.path.join(self.root_dir, "es", "games")
+        es_pages = sorted(
+            os.path.join(es_games_dir, fname)
+            for fname in os.listdir(es_games_dir)
+            if fname.endswith(".html")
+        )
+        self.assertGreaterEqual(
+            len(es_pages), 81, "Expected at least 81 compiled Spanish game pages"
+        )
+
+        script_re = re.compile(r"<script\b[^>]*>([\s\S]*?)</script>", re.IGNORECASE)
+        corrupted_key_re = re.compile(
+            r"\b[A-Za-z_][A-Za-z0-9_]*(?:Paso|Vidas|Adivinados|Progreso|Sello)\s*:"
+        )
+        forbidden_script_strings = [
+            "activePaso:",
+            "initialVidas:",
+            "'MASTERMIND'",
+            "'GOLDEN BOOT'",
+            "'GAME OVER'",
+            "'CAREER SOLVED!'",
+            "'CAREER SURVIVED!'",
+            "'You have already completed this puzzle.'",
+            "You already played this puzzle. Final score:",
+            "out of ${total} record transfers.",
+            "out of ${total} top scorers.",
+            "title: 'STEP SOLVED!'",
+            "title: 'WRONG GUESS'",
+            "VAR Overruled: Step",
+            "Skipped Step ${currStep.step_number}",
+            "Could not verify player — connection issue",
+            "Could not verify club — connection issue",
+        ]
+
+        td_pages_checked = 0
+        for page_path in es_pages:
+            rel_path = os.path.relpath(page_path, self.root_dir)
+            with open(page_path, "r", encoding="utf-8") as f:
+                content = f.read()
+
+            scripts = script_re.findall(content)
+            joined_scripts = "\n".join(scripts)
+
+            bad_key = corrupted_key_re.search(joined_scripts)
+            self.assertIsNone(
+                bad_key,
+                f"{rel_path} contains corrupted localized JS object key: {bad_key.group(0) if bad_key else ''}",
+            )
+
+            for needle in forbidden_script_strings:
+                self.assertNotIn(
+                    needle,
+                    joined_scripts,
+                    f"{rel_path} <script> still contains untranslated/corrupted string: {needle}",
+                )
+
+            fname = os.path.basename(page_path)
+            if fname == "transfer_destination.html" or re.fullmatch(
+                r"transfer_destination_d\d+\.html", fname
+            ):
+                self.assertIn(
+                    "activeStep: activeStep",
+                    joined_scripts,
+                    f"{rel_path} must preserve activeStep: activeStep in saveCurrentProgress()",
+                )
+                td_pages_checked += 1
+
+        self.assertGreaterEqual(
+            td_pages_checked,
+            8,
+            "Expected to verify transfer_destination.html and all 7 archive pages",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

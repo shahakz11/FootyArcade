@@ -963,7 +963,11 @@
                 badgeFn: p => {
                     if (!p || (p.Name && /\(all\)$/i.test(p.Name))) return '';
                     return `${p.Nationality || ''}${p.Position ? ' · ' + p.Position : ''}`;
-                }
+                },
+                isUsedFn: p => Boolean(p && (
+                    currentRoundWrongGuesses.some(g => FootyUI.isPlayerMatch(g, p.Name))
+                    || roundResults.some(r => r && r.status === 'guessed' && FootyUI.isPlayerMatch(r.name, p.Name))
+                ))
             });
 
             modal = new FootyUI.FootyModal({
@@ -1269,7 +1273,7 @@
                 if (isFetchErr) {
                     const errMsg = (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function')
                         ? FootyI18n.t('catalog_submit_error_players')
-                        : 'Could not verify player — connection issue. Check your connection and try again.';
+                        : 'No se pudo verificar el jugador — problema de conexión. Comprueba tu conexión e inténtalo de nuevo.';
                     showError(errMsg);
                 } else {
                     showError(tr('toast_invalid_selection', null, 'Please select a player from the dropdown or type the exact name.'));
@@ -1523,7 +1527,7 @@
                     ? tr('outcome_perfect_title', null, 'MASTERMIND!')
                     : (outcome === 'partial'
                         ? tr('outcome_partial_title', null, 'GRITTY FINISH!')
-                        : tr('outcome_loss_title', null, 'GAME OVER')),
+                        : tr('outcome_loss_title', null, 'FIN DE LA PARTIDA')),
                 message: `${mpName} — ${score}/${total}`,
                 backInTimeLinks: bitLinks
             });

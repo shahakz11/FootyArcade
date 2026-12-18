@@ -897,7 +897,11 @@
                 badgeFn:  p => {
                     if (!p || (p.Name && /\(all\)$/i.test(p.Name))) return '';
                     return `${p.Nationality || ''}${p.Position ? ' · ' + p.Position : ''}`;
-                }
+                },
+                isUsedFn: p => Boolean(p && (
+                    guessedPlayers.some(g => FootyUI.isPlayerMatch(g, p))
+                    || (wrongGuesses && typeof wrongGuesses.has === 'function' && wrongGuesses.has(p.Name))
+                ))
             });
 
             // Standard FootyModal with Giphy GIF & player reveal
@@ -1263,7 +1267,7 @@
                 won: result.won,
                 outcome,
                 isPartial,
-                title: didInstantWin ? '¡VICTORIA DIRECTA!' : (result.won ? '¡CADENA COMPLETADA!' : (isPartial ? '¡CADENA SUPERADA!' : 'FIN DE LA PARTIDA')),
+                title: didInstantWin ? 'INSTANT WIN!' : (result.won ? 'CHAIN COMPLETED!' : (isPartial ? 'CHAIN SURVIVED!' : 'FIN DE LA PARTIDA')),
                 message: result.won 
                     ? (didInstantWin ? `¡Increíble IQ futbolístico! Identificaste a ${activeGameData.target_player} directamente y completaste la cadena.` : `¡Magistral! Conectaste todos los clubes de la cadena para descubrir a ${activeGameData.target_player}.`)
                     : (isPartial ? `¡Superaste la cadena de compañeros hasta ${activeGameData.target_player}! Acertaste ${result.score} de ${activeGameData.total_steps} enlaces.` : `¡Mala suerte! El jugador misterioso de hoy era ${activeGameData.target_player}. ¡Revisa la cadena completa abajo!`),
@@ -1527,7 +1531,7 @@
                 const errMsg = isFetchErr
                     ? (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
                         ? FootyI18n.t('catalog_submit_error_players')
-                        : 'Could not verify player — connection issue. Check your connection and try again.')
+                        : 'No se pudo verificar el jugador — problema de conexión. Comprueba tu conexión e inténtalo de nuevo.')
                     : errEl.dataset.defaultMsg;
                 errEl.textContent = errMsg;
                 errEl.classList.remove('hidden');
@@ -1565,7 +1569,7 @@
 
             const currStep = activeGameData.steps[activeStepIndex];
 
-            // 2. Check Instant Win Rule (Guessing Jugador Misterioso del Día)
+            // 2. Check Instant Win Rule (Guessing Mystery Player of the Day)
             if (FootyUI.isPlayerMatch(matched, activeGameData.target_player)) {
                 // INSTANT WIN!
                 didInstantWin = true;
@@ -1590,8 +1594,8 @@
 
                 FootyUI.showFeedback({
                     isCorrect: true,
-                    title: '⭐️ INSTANT WIN! ⭐️',
-                    message: `You guessed the Player of the Day (${activeGameData.target_player}) directly!`
+                    title: '⭐️ ¡VICTORIA DIRECTA! ⭐️',
+                    message: `¡Adivinaste directamente al Jugador del Día (${activeGameData.target_player})!`
                 });
 
                 endGame(true, true);
@@ -1622,8 +1626,8 @@
 
                 FootyUI.showFeedback({
                     isCorrect: true,
-                    title: 'STEP SOLVED!',
-                    message: `${matched} meets all active constraints!`
+                    title: '¡PASO SUPERADO!',
+                    message: `¡${matched} cumple con todos los criterios activos!`
                 });
 
                 activeStepIndex++;
@@ -1657,8 +1661,8 @@
                 const activeClubsStr = currStep.active_clubs.join(' & ');
                 FootyUI.showFeedback({
                     isCorrect: false,
-                    title: 'WRONG GUESS',
-                    message: `${matched} did not play for ${activeClubsStr}. Lost 1 life.`,
+                    title: 'INTENTO INCORRECTO',
+                    message: `${matched} no jugó en ${activeClubsStr}. Pierdes 1 vida.`,
                     guess: matched,
                     gameId: 'player_chain',
                     puzzleNum: activeGameData.puzzle_num,
@@ -1691,7 +1695,7 @@
             };
             saveSessionProgress();
 
-            FootyUI.toast(`VAR Overruled: Step ${currStep.step_number} solved with "${matched}"!`, 'success');
+            FootyUI.toast(`VAR Corrige: ¡Paso ${currStep.step_number} resuelto con "${matched}"!`, 'success');
 
             activeStepIndex++;
             if (activeStepIndex >= activeGameData.steps.length) {
@@ -1720,7 +1724,7 @@
             };
             saveSessionProgress();
 
-            FootyUI.toast(`Skipped Step ${currStep.step_number}. Next constraint unlocked!`, 'info');
+            FootyUI.toast(`Paso ${currStep.step_number} saltado. ¡Siguiente criterio desbloqueado!`, 'info');
 
             activeStepIndex++;
 

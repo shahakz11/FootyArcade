@@ -1007,13 +1007,21 @@
         },
 
         getEndModalCopy({ isFullWin, isPartial, score, total }) {
+            const t = (key, params, fallback) =>
+                typeof FootyI18n !== 'undefined' && FootyI18n.t
+                    ? FootyI18n.t(key, params)
+                    : fallback;
             return {
-                title: isFullWin ? 'GOLDEN BOOT' : (isPartial ? '¡BUEN INTENTO!' : 'GAME OVER'),
-                message: isFullWin
-                    ? 'Incredible! You solved the scorers grid flawlessly.'
+                title: isFullWin
+                    ? '¡BOTA DE ORO!'
                     : (isPartial
-                        ? `Full time whistle! You cleared the board and found ${score} out of ${total} top scorers.`
-                        : `You found ${score} out of ${total} top scorers.`)
+                        ? t('top10_solid_effort_title', null, '¡BUEN INTENTO!')
+                        : t('top10_game_over_title', null, 'FIN DE LA PARTIDA')),
+                message: isFullWin
+                    ? '¡Increíble! Resolviste la tabla de goleadores sin fallos.'
+                    : (isPartial
+                        ? `¡Pitido final! Completaste el tablero y acertaste ${score} de ${total} máximos goleadores.`
+                        : `Acertaste ${score} de ${total} máximos goleadores.`)
             };
         },
 

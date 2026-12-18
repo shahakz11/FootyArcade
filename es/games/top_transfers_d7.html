@@ -944,13 +944,21 @@
         },
 
         getEndModalCopy({ isFullWin, isPartial, score, total }) {
+            const t = (key, params, fallback) =>
+                typeof FootyI18n !== 'undefined' && FootyI18n.t
+                    ? FootyI18n.t(key, params)
+                    : fallback;
             return {
-                title: isFullWin ? 'MASTERMIND' : (isPartial ? '¡BUEN INTENTO!' : 'GAME OVER'),
-                message: isFullWin
-                    ? 'Incredible! You solved the transfer grid flawlessly.'
+                title: isFullWin
+                    ? '¡GENIO TOTAL!'
                     : (isPartial
-                        ? `Hard-fought shift! You cleared the board and found ${score} out of ${total} record transfers.`
-                        : `You found ${score} out of ${total} record transfers.`)
+                        ? t('top10_solid_effort_title', null, '¡BUEN INTENTO!')
+                        : t('top10_game_over_title', null, 'FIN DE LA PARTIDA')),
+                message: isFullWin
+                    ? '¡Increíble! Resolviste la tabla de fichajes sin fallos.'
+                    : (isPartial
+                        ? `¡Gran esfuerzo! Completaste el tablero y acertaste ${score} de ${total} fichajes récord.`
+                        : `Acertaste ${score} de ${total} fichajes récord.`)
             };
         },
 

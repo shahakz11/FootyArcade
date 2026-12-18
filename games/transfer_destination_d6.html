@@ -686,7 +686,7 @@
 
 
     <script id="daily-game-data">
-        const DAILY_DESTINATION_GAME = {"player_name": "Hirving Lozano", "nationality": "Mexico", "position": "Attack", "transfers": [{"transfer_date": "2025-01-31 00:00:00", "from_club_name": "PSV Eindhoven", "from_club_id": 383, "to_club_name": "San Diego", "to_club_id": 114977, "transfer_fee": 12000000.0, "market_value_in_eur": 12000000.0, "transfer_type": ""}, {"transfer_date": "2023-09-01 00:00:00", "from_club_name": "Napoli", "from_club_id": 6195, "to_club_name": "PSV Eindhoven", "to_club_id": 383, "transfer_fee": 15000000.0, "market_value_in_eur": 25000000.0, "transfer_type": ""}, {"transfer_date": "2019-08-23 00:00:00", "from_club_name": "PSV Eindhoven", "from_club_id": 383, "to_club_name": "Napoli", "to_club_id": 6195, "transfer_fee": 50000000.0, "market_value_in_eur": 40000000.0, "transfer_type": ""}, {"transfer_date": "2017-07-01 00:00:00", "from_club_name": "Pachuca", "from_club_id": 4035, "to_club_name": "PSV Eindhoven", "to_club_id": 383, "transfer_fee": 12500000.0, "market_value_in_eur": 10000000.0, "transfer_type": ""}]};
+        const DAILY_DESTINATION_GAME = {"player_id": 316889, "player_name": "Hirving Lozano", "nationality": "Mexico", "position": "Attack", "transfers": [{"transfer_date": "2025-01-31 00:00:00", "from_club_name": "PSV Eindhoven", "from_club_id": 383, "to_club_name": "San Diego", "to_club_id": 114977, "transfer_fee": 12000000.0, "market_value_in_eur": 12000000.0, "transfer_type": ""}, {"transfer_date": "2023-09-01 00:00:00", "from_club_name": "Napoli", "from_club_id": 6195, "to_club_name": "PSV Eindhoven", "to_club_id": 383, "transfer_fee": 15000000.0, "market_value_in_eur": 25000000.0, "transfer_type": ""}, {"transfer_date": "2019-08-23 00:00:00", "from_club_name": "PSV Eindhoven", "from_club_id": 383, "to_club_name": "Napoli", "to_club_id": 6195, "transfer_fee": 50000000.0, "market_value_in_eur": 40000000.0, "transfer_type": ""}, {"transfer_date": "2017-07-01 00:00:00", "from_club_name": "Pachuca", "from_club_id": 4035, "to_club_name": "PSV Eindhoven", "to_club_id": 383, "transfer_fee": 12500000.0, "market_value_in_eur": 10000000.0, "transfer_type": ""}]};
         const GAME_NOTE = "Transfer data updated to June 2026. Includes official senior transfers, free transfers, and loans.";
         const PUZZLE_NUMBER    = 139;
         const PUZZLE_ID        = 139;
@@ -768,7 +768,11 @@
             inputId:  'guess-input',
             listId:   'autocomplete-list',
             data:     allClubs,
-            labelFn:  c => (typeof c === 'object' && c ? c.name : c)
+            labelFn:  c => (typeof c === 'object' && c ? c.name : c),
+            isUsedFn: c => {
+                const name = typeof c === 'object' && c ? c.name : c;
+                return Boolean(name && wrongGuesses && typeof wrongGuesses.has === 'function' && wrongGuesses.has(name));
+            }
         });
 
         modal = new FootyUI.FootyModal({
@@ -887,18 +891,27 @@
         const isPartial = result.outcome === 'partial' || (!result.won && score > 0 && score < total);
         const outcome = result.outcome || (result.won ? 'win' : (isPartial ? 'partial' : 'loss'));
 
+        const t = (key, params, fallback) =>
+            typeof FootyI18n !== 'undefined' && FootyI18n.t
+                ? FootyI18n.t(key, params)
+                : fallback;
+
         modal.show({
             isRestore: true,
             gameId: GAME_ID,
             won: result.won,
             outcome,
             isPartial,
-            title: result.won ? 'CAREER SOLVED!' : (isPartial ? 'CAREER SURVIVED!' : 'GAME OVER'),
+            title: result.won
+                ? 'CAREER SOLVED!'
+                : (isPartial ? 'CAREER SURVIVED!' : t('top10_game_over_title', null, 'GAME OVER')),
             message: result.won
-                ? 'You have already completed this puzzle.'
-                : (isPartial
-                    ? `You already played this puzzle. Final score: ${score} / ${total}.`
-                    : `You already played this puzzle. Final score: ${score} / ${total}.`),
+                ? t('top10_already_completed_msg', null, 'You have already completed this puzzle.')
+                : t(
+                    'top10_already_played_msg',
+                    { score, total },
+                    `You already played this puzzle. Final score: ${score} / ${total}.`
+                ),
             score: score,
             maxScore: total,
             lives: livesCtrl.get(),
@@ -1282,7 +1295,13 @@
 
         const bitLinks = isBackInTime ? [] : FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage);
 
-        const modalTitle = won ? 'CAREER SOLVED!' : (isPartial ? 'CAREER SURVIVED!' : 'GAME OVER');
+        const modalTitle = won
+            ? 'CAREER SOLVED!'
+            : (isPartial
+                ? 'CAREER SURVIVED!'
+                : (typeof FootyI18n !== 'undefined' && FootyI18n.t
+                    ? FootyI18n.t('top10_game_over_title')
+                    : 'GAME OVER'));
         const modalMsg = won
             ? 'Brilliant! You predicted the complete transfer trajectory.'
             : (isPartial

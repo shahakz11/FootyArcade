@@ -342,7 +342,7 @@
                 <p><strong class="text-white font-title">1. Cualquiera Menos:</strong> Arriba verás a la estrella excluida de hoy. Cumple con las 3 tablas, ¡pero <strong class="text-error">NO PUEDES</strong> adivinarlo!</p>
                 <p><strong class="text-white font-title">2. 3 Tablas de Criterios:</strong> Cada tabla representa un hito de carrera, combinación de clubes o goles. Nombra a otros jugadores que cumplan con cada tabla.</p>
                 <p><strong class="text-white font-title">3. Aciertos Múltiples:</strong> ¡Un jugador que coincida con varias tablas completará casillas en todas ellas con un solo intento!</p>
-                <p><strong class="text-white font-title">4. Vidas:</strong> Empiezas con 5 vidas. Un fallo resta 1 vida. (¡Adivinar a la estrella excluida te avisará sin restar vidas!)</p>
+                <p><strong class="text-white font-title">4. Lives &amp; VAR:</strong> You start with 5 lives. An incorrect guess deducts 1 life (guessing the excluded star reminds you without costing a life). Think a rejected guess qualifies? Appeal with VAR!</p>
                 <p><strong class="text-white font-title">5. Objetivo:</strong> ¡Completa tantas casillas como puedas antes de quedarte sin vidas!</p>
             </div>
             <button id="close-how-to-play-btn2" class="w-full py-3 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all cursor-pointer">ENTENDIDO</button>
@@ -770,7 +770,11 @@
                 badgeFn: p => {
                     if (!p || (p.Name && /\(all\)$/i.test(p.Name))) return '';
                     return `${p.Nationality || ''}${p.Position ? ' · ' + p.Position : ''}`;
-                }
+                },
+                isUsedFn: p => Boolean(p && (
+                    guessedPlayers.has(FootyUI.normalizeStr(p.Name || ''))
+                    || (wrongGuessesCtrl && typeof wrongGuessesCtrl.has === 'function' && wrongGuessesCtrl.has(p.Name))
+                ))
             });
 
             modal = new FootyUI.FootyModal({
@@ -1192,7 +1196,7 @@
                 const errMsg = isFetchErr
                     ? (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
                         ? FootyI18n.t('catalog_submit_error_players')
-                        : 'Could not verify player — connection issue. Check your connection and try again.')
+                        : 'No se pudo verificar el jugador — problema de conexión. Comprueba tu conexión e inténtalo de nuevo.')
                     : err.dataset.defaultMsg;
                 err.textContent = errMsg;
                 err.classList.remove('hidden');

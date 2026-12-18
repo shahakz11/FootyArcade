@@ -759,7 +759,7 @@
 
     
     <script id="daily-game-data">
-        const DAILY_PASSPORT_GAME = {"club": "Lyon", "total_steps": 4, "steps": [{"step_number": 1, "difficulty": "Easy", "nationality": "Algeria", "pool_size": 11, "sample_players": ["Islam Slimani", "Houssem Aouar", "Amine Gouiri"], "valid_players": ["Houssem Aouar", "Amine Gouiri", "Islam Slimani", "Saïd Benrahma", "Ishak Belfodil", "Rachid Ghezzal", "Yassine Benzia", "Mehdi Zeffane", "Djamel Eddine Benlamri", "Yannis Tafer", "Nadir Belhadj"], "valid_player_ids": [395693, 418659, 174915, 290532, 111039, 118287, 187847, 118303, "custom:player:djamel-eddine-benlamri-algeria-defender", 74075, 23892]}, {"step_number": 2, "difficulty": "Medium", "nationality": "Italy", "pool_size": 3, "sample_players": ["Emerson", "Mattia De Sciglio", "Fabio Grosso"], "valid_players": ["Emerson", "Mattia De Sciglio", "Fabio Grosso"], "valid_player_ids": [181778, 88682, 6091]}, {"step_number": 3, "difficulty": "Hard", "nationality": "Burkina Faso", "pool_size": 2, "sample_players": ["Bertrand Traoré", "Bakary Koné"], "valid_players": ["Bertrand Traoré", "Bakary Koné"], "valid_player_ids": [131996, 57186]}, {"step_number": 4, "difficulty": "The Unicorn", "nationality": "Ukraine", "pool_size": 1, "sample_players": ["Roman Yaremchuk"], "valid_players": ["Roman Yaremchuk"], "valid_player_ids": [221958]}]};
+        const DAILY_PASSPORT_GAME = {"club": "Lyon", "total_steps": 4, "steps": [{"step_number": 1, "difficulty": "Easy", "nationality": "Algeria", "pool_size": 11, "sample_players": ["Houssem Aouar", "Amine Gouiri", "Islam Slimani"], "valid_players": ["Houssem Aouar", "Amine Gouiri", "Islam Slimani", "Saïd Benrahma", "Ishak Belfodil", "Rachid Ghezzal", "Yassine Benzia", "Mehdi Zeffane", "Djamel Eddine Benlamri", "Yannis Tafer", "Nadir Belhadj"], "valid_player_ids": [395693, 418659, 174915, 290532, 111039, 118287, 187847, 118303, "custom:player:djamel-eddine-benlamri-algeria-defender", 74075, 23892]}, {"step_number": 2, "difficulty": "Medium", "nationality": "Italy", "pool_size": 3, "sample_players": ["Emerson Palmieri", "Mattia De Sciglio", "Fabio Grosso"], "valid_players": ["Emerson Palmieri", "Mattia De Sciglio", "Fabio Grosso"], "valid_player_ids": [181778, 88682, 6091]}, {"step_number": 3, "difficulty": "Hard", "nationality": "Burkina Faso", "pool_size": 2, "sample_players": ["Bertrand Traoré", "Bakary Koné"], "valid_players": ["Bertrand Traoré", "Bakary Koné"], "valid_player_ids": [131996, 57186]}, {"step_number": 4, "difficulty": "The Unicorn", "nationality": "Ukraine", "pool_size": 1, "sample_players": ["Roman Yaremchuk"], "valid_players": ["Roman Yaremchuk"], "valid_player_ids": [221958]}]};
         const GAME_NOTE = "Fichajes y partidos oficiales desde 1990 + leyendas históricas verificadas (junio 2026).";
         const PUZZLE_NUMBER    = 96;
         const PUZZLE_ID        = 96;
@@ -1017,6 +1017,17 @@
                 badgeFn:  p => {
                     if (!p || (p.Name && /\(all\)$/i.test(p.Name))) return '';
                     return `${p.Nationality || ''}${p.Position ? ' · ' + p.Position : ''}`;
+                },
+                isUsedFn: p => {
+                    if (!p) return false;
+                    const alreadyGuessed = guessedPlayers.some(g => {
+                        if (typeof g === 'object' && g && g.player_id != null && p.player_id != null) {
+                            return String(g.player_id) === String(p.player_id);
+                        }
+                        return FootyUI.isPlayerMatch(g, p);
+                    });
+                    const alreadyWrong = wrongGuesses && typeof wrongGuesses.has === 'function' && wrongGuesses.has(p.Name);
+                    return Boolean(alreadyGuessed || alreadyWrong);
                 }
             });
 
@@ -1261,7 +1272,7 @@
                     if (isSkipped) {
                         statusBadge = `<span class="inline-flex items-center gap-1 text-xs font-mono text-error font-bold"><span class="material-symbols-outlined text-sm" aria-hidden="true">cancel</span> Saltado</span>`;
                     } else {
-                        statusBadge = `<span class="inline-flex items-center gap-1 text-xs font-mono text-correct font-bold"><span class="material-symbols-outlined text-sm" aria-hidden="true">check_circle</span>Aciertos</span>`;
+                        statusBadge = `<span class="inline-flex items-center gap-1 text-xs font-mono text-correct font-bold"><span class="material-symbols-outlined text-sm" aria-hidden="true">check_circle</span> Completado</span>`;
                     }
                 } else if (isCurrent) {
                     statusBadge = `<span class="inline-flex items-center gap-1 text-xs font-mono text-accent font-bold"><span class="material-symbols-outlined text-sm" aria-hidden="true">sync</span> En Curso</span>`;
@@ -1444,7 +1455,7 @@
                 if (isFetchErr) {
                     const errMsg = (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function')
                         ? FootyI18n.t('catalog_submit_error_players')
-                        : 'Could not verify player — connection issue. Check your connection and try again.';
+                        : 'No se pudo verificar el jugador — problema de conexión. Comprueba tu conexión e inténtalo de nuevo.';
                     showError(errMsg);
                 } else {
                     showError('Jugador no reconocido. Por favor elige de la lista desplegable.');
@@ -1595,7 +1606,7 @@
                 isVar: true
             };
 
-            FootyUI.toast(`VAR Overruled: ${currentStep.nationality} stamp unlocked with "${matched}"!`, 'success');
+            FootyUI.toast(`VAR Corrige: ¡Sello de ${currentStep.nationality} desbloqueado con "${matched}"!`, 'success');
 
             activeStepIndex++;
             if (activeStepIndex >= activeGameData.total_steps) {

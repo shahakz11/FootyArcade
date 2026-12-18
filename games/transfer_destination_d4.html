@@ -686,7 +686,7 @@
 
 
     <script id="daily-game-data">
-        const DAILY_DESTINATION_GAME = {"player_name": "Omari Hutchinson", "nationality": "England", "position": "Midfield", "transfers": [{"transfer_date": "2025-08-16 00:00:00", "from_club_name": "Ipswich Town", "from_club_id": 677, "to_club_name": "Nottingham Forest", "to_club_id": 703, "transfer_fee": 43400000.0, "market_value_in_eur": 22000000.0, "transfer_type": "Transfer"}, {"transfer_date": "2024-07-01 00:00:00", "from_club_name": "Chelsea", "from_club_id": 631, "to_club_name": "Ipswich Town", "to_club_id": 677, "transfer_fee": 23500000.0, "market_value_in_eur": 7000000.0, "transfer_type": "Transfer"}]};
+        const DAILY_DESTINATION_GAME = {"player_id": 741238, "player_name": "Omari Hutchinson", "nationality": "England", "position": "Midfield", "transfers": [{"transfer_date": "2025-08-16 00:00:00", "from_club_name": "Ipswich Town", "from_club_id": 677, "to_club_name": "Nottingham Forest", "to_club_id": 703, "transfer_fee": 43400000.0, "market_value_in_eur": 22000000.0, "transfer_type": "Transfer"}, {"transfer_date": "2024-07-01 00:00:00", "from_club_name": "Chelsea", "from_club_id": 631, "to_club_name": "Ipswich Town", "to_club_id": 677, "transfer_fee": 23500000.0, "market_value_in_eur": 7000000.0, "transfer_type": "Transfer"}]};
         const GAME_NOTE = "Transfer data updated to June 2026. Includes official senior transfers, free transfers, and loans.";
         const PUZZLE_NUMBER    = 141;
         const PUZZLE_ID        = 141;
@@ -768,7 +768,11 @@
             inputId:  'guess-input',
             listId:   'autocomplete-list',
             data:     allClubs,
-            labelFn:  c => (typeof c === 'object' && c ? c.name : c)
+            labelFn:  c => (typeof c === 'object' && c ? c.name : c),
+            isUsedFn: c => {
+                const name = typeof c === 'object' && c ? c.name : c;
+                return Boolean(name && wrongGuesses && typeof wrongGuesses.has === 'function' && wrongGuesses.has(name));
+            }
         });
 
         modal = new FootyUI.FootyModal({
@@ -887,18 +891,27 @@
         const isPartial = result.outcome === 'partial' || (!result.won && score > 0 && score < total);
         const outcome = result.outcome || (result.won ? 'win' : (isPartial ? 'partial' : 'loss'));
 
+        const t = (key, params, fallback) =>
+            typeof FootyI18n !== 'undefined' && FootyI18n.t
+                ? FootyI18n.t(key, params)
+                : fallback;
+
         modal.show({
             isRestore: true,
             gameId: GAME_ID,
             won: result.won,
             outcome,
             isPartial,
-            title: result.won ? 'CAREER SOLVED!' : (isPartial ? 'CAREER SURVIVED!' : 'GAME OVER'),
+            title: result.won
+                ? 'CAREER SOLVED!'
+                : (isPartial ? 'CAREER SURVIVED!' : t('top10_game_over_title', null, 'GAME OVER')),
             message: result.won
-                ? 'You have already completed this puzzle.'
-                : (isPartial
-                    ? `You already played this puzzle. Final score: ${score} / ${total}.`
-                    : `You already played this puzzle. Final score: ${score} / ${total}.`),
+                ? t('top10_already_completed_msg', null, 'You have already completed this puzzle.')
+                : t(
+                    'top10_already_played_msg',
+                    { score, total },
+                    `You already played this puzzle. Final score: ${score} / ${total}.`
+                ),
             score: score,
             maxScore: total,
             lives: livesCtrl.get(),
@@ -1282,7 +1295,13 @@
 
         const bitLinks = isBackInTime ? [] : FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage);
 
-        const modalTitle = won ? 'CAREER SOLVED!' : (isPartial ? 'CAREER SURVIVED!' : 'GAME OVER');
+        const modalTitle = won
+            ? 'CAREER SOLVED!'
+            : (isPartial
+                ? 'CAREER SURVIVED!'
+                : (typeof FootyI18n !== 'undefined' && FootyI18n.t
+                    ? FootyI18n.t('top10_game_over_title')
+                    : 'GAME OVER'));
         const modalMsg = won
             ? 'Brilliant! You predicted the complete transfer trajectory.'
             : (isPartial
