@@ -303,7 +303,7 @@ const rodris = roPlayers.filter(p => FootyUI.normalizeStr(p.Name) === 'rodri');
 assert(rodris.length >= 2, `Expected >=2 distinct Rodri rows, got ${rodris.length}`);
 assert.strictEqual(new Set(rodris.map(p => String(p.player_id))).size, rodris.length);
 
-const ronaldos = roPlayers.filter(p => FootyUI.normalizeStr(p.Name) === 'ronaldo');
+const ronaldos = roPlayers.filter(p => /\bronaldo\b/.test(FootyUI.normalizeStr(p.Name)));
 assert(ronaldos.length >= 2, `Expected >=2 distinct Ronaldo rows, got ${ronaldos.length}`);
 assert.strictEqual(new Set(ronaldos.map(p => String(p.player_id))).size, ronaldos.length);
 

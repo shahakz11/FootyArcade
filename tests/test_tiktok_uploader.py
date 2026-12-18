@@ -108,9 +108,10 @@ class TestTikTokUploader(unittest.TestCase):
 
     # ── Connection Verification ──────────────────────────────────────────────
 
+    @patch("scripts.tiktok_uploader.load_config", return_value={"access_token": "act.valid_token"})
     @patch("scripts.tiktok_uploader.get_valid_access_token", return_value="act.valid_token")
     @patch("urllib.request.urlopen")
-    def test_check_connection_success(self, mock_urlopen, mock_token):
+    def test_check_connection_success(self, mock_urlopen, mock_token, mock_config):
         mock_api_data = {
             "data": {
                 "user": {

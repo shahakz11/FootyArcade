@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-    <title>Archive #89 | Football Nationality Quiz - Passport FC | Playmaker</title>
+    <title>Archive #90 | Football Nationality Quiz - Passport FC | Playmaker</title>
     <meta name="description" content="Complete today's soccer club passport across 4 progressive nationality stamps, from major nations to rare 1-player unicorns. Free football quiz."/>
     <meta name="keywords" content="passport fc, football trivia, club passport, nationality quiz, football wordle, soccer trivia, daily football puzzle, transfer quiz, playmaker"/>
     <meta name="robots" content="noindex, follow"/>
@@ -23,7 +23,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="../assets/apple-touch-icon.png"/>
 
     <!-- Social Share Preview (OpenGraph / Twitter) -->
-    <meta property="og:title" content="Archive #89 | Football Nationality Quiz - Passport FC | Playmaker"/>
+    <meta property="og:title" content="Archive #90 | Football Nationality Quiz - Passport FC | Playmaker"/>
     <meta property="og:description" content="Complete today's soccer club passport across 4 progressive nationality stamps, from major nations to rare 1-player unicorns. Free football quiz."/>
     <meta property="og:image" content="https://playmaker.best/assets/social_share.png"/>
     <meta property="og:image:secure_url" content="https://playmaker.best/assets/social_share.png"/>
@@ -37,37 +37,12 @@
     <meta property="og:locale:alternate" content="es_ES"/>
     <meta name="twitter:card" content="summary_large_image"/>
     <meta name="twitter:site" content="@best.playmaker"/>
-    <meta name="twitter:title" content="Archive #89 | Football Nationality Quiz - Passport FC | Playmaker"/>
+    <meta name="twitter:title" content="Archive #90 | Football Nationality Quiz - Passport FC | Playmaker"/>
     <meta name="twitter:description" content="Complete today's soccer club passport across 4 progressive nationality stamps, from major nations to rare 1-player unicorns. Free football quiz."/>
     <meta name="twitter:image" content="https://playmaker.best/assets/social_share.png"/>
 
     <!-- Google tag (gtag.js) with Google Consent Mode v2 -->
-    <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      
-      var _storedConsent = null;
-      try { _storedConsent = localStorage.getItem('playmaker_cookie_consent') || (localStorage.getItem('footy_consent') === 'accepted' ? 'granted' : (localStorage.getItem('footy_consent') === 'declined' ? 'denied' : null)); } catch(e) {}
-
-      if (_storedConsent === 'granted') {
-        gtag('consent', 'default', {
-          'ad_storage': 'granted',
-          'ad_user_data': 'granted',
-          'ad_personalization': 'granted',
-          'analytics_storage': 'granted'
-        });
-      } else {
-        gtag('consent', 'default', {
-          'ad_storage': 'denied',
-          'ad_user_data': 'denied',
-          'ad_personalization': 'denied',
-          'analytics_storage': 'denied',
-          'wait_for_update': 500
-        });
-      }
-      gtag("js", new Date());
-      gtag("config", "G-8BC1041NX3");
-    </script>
+    <script src="../games/footy-consent-init.js?v=17"></script>
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
 
     <!-- Tailwind & Google Fonts -->
@@ -77,17 +52,15 @@
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,diversity_3,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
     
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../games/tailwind.min.css?v=16"/>
-    <link rel="stylesheet" href="../games/footy-ui.min.css?v=16"/>
+    <link rel="stylesheet" href="../games/tailwind.min.css?v=17"/>
+    <link rel="stylesheet" href="../games/footy-ui.min.css?v=17"/>
 
     <style>
         :root {
             --fa-accent-rgb: 16, 185, 129;
             --fa-accent-glow: rgba(16, 185, 129, 0.25);
-        }
-
-        .neon-text-glow {
-            text-shadow: 0 0 20px rgba(16, 185, 129, 0.4);
+            --fa-text-glow-blur: 20px;
+            --fa-text-glow-color: rgba(16, 185, 129, 0.4);
         }
 
         .active-node-glow {
@@ -98,22 +71,6 @@
         .unicorn-glow {
             box-shadow: 0 0 24px rgba(168, 85, 247, 0.25), inset 0 0 12px rgba(168, 85, 247, 0.1);
             border-color: rgba(168, 85, 247, 0.6) !important;
-        }
-
-        @keyframes subtle-pulse {
-            0%, 100% { transform: scale(1); opacity: 0.9; }
-            50% { transform: scale(1.04); opacity: 1; }
-        }
-        .pulse-anim {
-            animation: subtle-pulse 2s ease-in-out 2;
-        }
-
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(4px); }
-            to   { opacity: 1; transform: translateY(0); }
-        }
-        .animate-fadeIn {
-            animation: fadeIn 0.25s ease-out forwards;
         }
 
         /* Ladder vertical connector line */
@@ -812,15 +769,15 @@
     </footer>
 
     <!-- Shared component library -->
-    <script src="../games/footy-i18n.min.js?v=16"></script>
-    <script src="../games/footy-ui.min.js?v=16"></script>
+    <script src="../games/footy-i18n.min.js?v=17"></script>
+    <script src="../games/footy-ui.min.js?v=17"></script>
 
     
     <script id="daily-game-data">
-        const DAILY_PASSPORT_GAME = {"club": "Real Madrid", "total_steps": 4, "steps": [{"step_number": 1, "difficulty": "Easy", "nationality": "Brazil", "pool_size": 21, "sample_players": ["Vinicius Junior", "Casemiro", "Ronaldo"], "valid_players": ["Vinicius Junior", "Ronaldo", "Kaká", "Rodrygo", "Roberto Carlos", "Casemiro", "Éder Militão", "Fabinho", "Marcelo", "Emerson", "Robinho", "Zé Roberto", "Danilo", "Endrick", "Willian José", "Reinier", "Júlio Baptista", "Cicinho", "Lucas Silva", "Vinícius Tobias", "Sávio"], "valid_player_ids": [371998, 387925, 405768, 866670, 1045894, 3366, 41234, 412363, 71174, 16306, 401530, 225693, 704558, 627230, 171065, 44501, 52920, 190185, 687347, 17415, 149582, 15511, 1093626, 14390, 305428, 145707, 808509, 519731, 971570, 122155, 627226, 15952, 26101, 608943, 1201822, 1346174, 743587, 1113969, 607093]}, {"step_number": 2, "difficulty": "Medium", "nationality": "England", "pool_size": 6, "sample_players": ["Jude Bellingham", "Trent Alexander-Arnold", "David Beckham"], "valid_players": ["Jude Bellingham", "David Beckham", "Trent Alexander-Arnold", "Steve McManaman", "Michael Owen", "Jonathan Woodgate"], "valid_player_ids": [581678, 3139, 314353, "custom:player:steve-mcmanaman-england-midfield", 1397, 3224]}, {"step_number": 3, "difficulty": "Hard", "nationality": "Uruguay", "pool_size": 4, "sample_players": ["Federico Valverde", "Pablo García", "Álvaro Rodríguez"], "valid_players": ["Federico Valverde", "Pablo García", "Álvaro Rodríguez", "Carlos Diogo"], "valid_player_ids": [369081, 1085992, 634452, 73073, 948275, 32233]}, {"step_number": 4, "difficulty": "The Unicorn", "nationality": "Norway", "pool_size": 1, "sample_players": ["Martin Ødegaard"], "valid_players": ["Martin Ødegaard"], "valid_player_ids": [316264]}]};
+        const DAILY_PASSPORT_GAME = {"club": "Manchester United", "total_steps": 4, "steps": [{"step_number": 1, "difficulty": "Easy", "nationality": "France", "pool_size": 14, "sample_players": ["Paul Pogba", "Raphaël Varane", "Patrice Evra"], "valid_players": ["Paul Pogba", "Raphaël Varane", "Patrice Evra", "Eric Cantona", "Fabien Barthez", "Anthony Martial", "Leny Yoro", "Morgan Schneiderlin", "Louis Saha", "David Bellion", "Willy Kambwala", "Gabriel Obertan", "Mikaël Silvestre", "Laurent Blanc"], "valid_player_ids": [122153, 164770, 5285, "custom:player:eric-cantona-france-attack", 3289, 182877, 923831, 56818, 4015, 3115, 780630, 43261, 3393, 3113]}, {"step_number": 2, "difficulty": "Medium", "nationality": "Belgium", "pool_size": 7, "sample_players": ["Romelu Lukaku", "Senne Lammens", "Adnan Januzaj"], "valid_players": ["Romelu Lukaku", "Senne Lammens", "Marouane Fellaini", "Adnan Januzaj", "Largie Ramazani", "Ritchie De Laet", "Marnick Vermijl"], "valid_player_ids": [96341, 503883, 39679, 177847, 518644, 55687, 110798]}, {"step_number": 3, "difficulty": "Hard", "nationality": "Chile", "pool_size": 2, "sample_players": ["Alexis Sánchez", "Ángelo Henríquez"], "valid_players": ["Alexis Sánchez", "Ángelo Henríquez"], "valid_player_ids": [40433, 189740]}, {"step_number": 4, "difficulty": "The Unicorn", "nationality": "Austria", "pool_size": 1, "sample_players": ["Marcel Sabitzer"], "valid_players": ["Marcel Sabitzer"], "valid_player_ids": [106987]}]};
         const GAME_NOTE = "Includes official transfers and appearances since 1990 + verified historical legends throughout club history (updated to June 2026).";
-        const PUZZLE_NUMBER    = 89;
-        const PUZZLE_ID        = 89;
+        const PUZZLE_NUMBER    = 90;
+        const PUZZLE_ID        = 90;
         const IS_BACK_IN_TIME  = true;
         const MAX_BACK_DAYS    = 7;
         const DAY_OFFSET       = 6;

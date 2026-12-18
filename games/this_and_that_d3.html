@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-    <title>Archive #43 | Football Trivia Grid Quiz - This &amp; That | Playmaker</title>
+    <title>Archive #44 | Football Trivia Grid Quiz - This &amp; That | Playmaker</title>
     <meta name="description" content="Name every footballer who matches both daily soccer trivia statements using verified career records. Solve the full grid free on Playmaker."/>
     <meta name="keywords" content="this and that, football trivia, football intersection, soccer quiz, daily football puzzle, dual statement quiz, playmaker"/>
     <meta name="robots" content="noindex, follow"/>
@@ -23,7 +23,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="../assets/apple-touch-icon.png"/>
 
     <!-- Social Share Preview (OpenGraph / Twitter) -->
-    <meta property="og:title" content="Archive #43 | Football Trivia Grid Quiz - This &amp; That | Playmaker"/>
+    <meta property="og:title" content="Archive #44 | Football Trivia Grid Quiz - This &amp; That | Playmaker"/>
     <meta property="og:description" content="Name every footballer who matches both daily soccer trivia statements using verified career records. Solve the full grid free on Playmaker."/>
     <meta property="og:image" content="https://playmaker.best/assets/social_share.png"/>
     <meta property="og:image:secure_url" content="https://playmaker.best/assets/social_share.png"/>
@@ -37,37 +37,12 @@
     <meta property="og:locale:alternate" content="es_ES"/>
     <meta name="twitter:card" content="summary_large_image"/>
     <meta name="twitter:site" content="@best.playmaker"/>
-    <meta name="twitter:title" content="Archive #43 | Football Trivia Grid Quiz - This &amp; That | Playmaker"/>
+    <meta name="twitter:title" content="Archive #44 | Football Trivia Grid Quiz - This &amp; That | Playmaker"/>
     <meta name="twitter:description" content="Name every footballer who matches both daily soccer trivia statements using verified career records. Solve the full grid free on Playmaker."/>
     <meta name="twitter:image" content="https://playmaker.best/assets/social_share.png"/>
 
     <!-- Google tag (gtag.js) with Google Consent Mode v2 -->
-    <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      
-      var _storedConsent = null;
-      try { _storedConsent = localStorage.getItem('playmaker_cookie_consent') || (localStorage.getItem('footy_consent') === 'accepted' ? 'granted' : (localStorage.getItem('footy_consent') === 'declined' ? 'denied' : null)); } catch(e) {}
-
-      if (_storedConsent === 'granted') {
-        gtag('consent', 'default', {
-          'ad_storage': 'granted',
-          'ad_user_data': 'granted',
-          'ad_personalization': 'granted',
-          'analytics_storage': 'granted'
-        });
-      } else {
-        gtag('consent', 'default', {
-          'ad_storage': 'denied',
-          'ad_user_data': 'denied',
-          'ad_personalization': 'denied',
-          'analytics_storage': 'denied',
-          'wait_for_update': 500
-        });
-      }
-      gtag("js", new Date());
-      gtag("config", "G-8BC1041NX3");
-    </script>
+    <script src="../games/footy-consent-init.js?v=17"></script>
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
 
     <!-- Tailwind & Google Fonts -->
@@ -77,17 +52,15 @@
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,diversity_3,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
     
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../games/tailwind.min.css?v=16"/>
-    <link rel="stylesheet" href="../games/footy-ui.min.css?v=16"/>
+    <link rel="stylesheet" href="../games/tailwind.min.css?v=17"/>
+    <link rel="stylesheet" href="../games/footy-ui.min.css?v=17"/>
 
     <style>
         :root {
             --fa-accent-rgb: 192, 132, 252;
             --fa-accent-glow: rgba(192, 132, 252, 0.25);
-        }
-
-        .neon-text-glow {
-            text-shadow: 0 0 20px rgba(192, 132, 252, 0.4);
+            --fa-text-glow-blur: 20px;
+            --fa-text-glow-color: rgba(192, 132, 252, 0.4);
         }
 
         .active-card-glow {
@@ -103,14 +76,6 @@
         .missed-card-glow {
             box-shadow: 0 0 24px rgba(239, 68, 68, 0.15), inset 0 0 12px rgba(239, 68, 68, 0.06);
             border-color: rgba(239, 68, 68, 0.4) !important;
-        }
-
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(6px); }
-            to   { opacity: 1; transform: translateY(0); }
-        }
-        .animate-fadeIn {
-            animation: fadeIn 0.25s ease-out forwards;
         }
     </style>
 
@@ -793,15 +758,15 @@
     </div>
 
     <!-- Shared Static Libraries -->
-    <script src="../games/footy-i18n.min.js?v=16"></script>
-    <script src="../games/footy-ui.min.js?v=16"></script>
+    <script src="../games/footy-i18n.min.js?v=17"></script>
+    <script src="../games/footy-ui.min.js?v=17"></script>
 
     
     <script id="daily-game-data">
-        const DAILY_THISANDTHAT_GAME = {"category": "club_nation", "statement_a": "Played for Real Madrid", "statement_b": "Represented Croatia internationally", "statement_a_es": "Jugó en el Real Madrid", "statement_b_es": "Representó a Croacia a nivel internacional", "total_answers": 4, "answer_names": ["Luka Modrić", "Mateo Kovacic", "Robert Jarni", "Davor Suker"], "answer_details": [{"name": "Luka Modrić", "nationality": "Croatia", "position": "Midfield", "market_value": 80000000, "detail_a": "Played for Real Madrid", "detail_b": "Represented Croatia internationally", "detail_a_es": "Jugó en el Real Madrid", "detail_b_es": "Representó a Croacia a nivel internacional"}, {"name": "Mateo Kovacic", "nationality": "Croatia", "position": "Midfield", "market_value": 45000000, "detail_a": "Played for Real Madrid", "detail_b": "Represented Croatia internationally", "detail_a_es": "Jugó en el Real Madrid", "detail_b_es": "Representó a Croacia a nivel internacional"}, {"name": "Robert Jarni", "nationality": "Croatia", "position": "Defender", "market_value": 0, "detail_a": "Played for Real Madrid", "detail_b": "Represented Croatia internationally", "detail_a_es": "Jugó en el Real Madrid", "detail_b_es": "Representó a Croacia a nivel internacional"}, {"name": "Davor Suker", "nationality": "Croatia", "position": "Attack", "market_value": 0, "detail_a": "Played for Real Madrid", "detail_b": "Represented Croatia internationally", "detail_a_es": "Jugó en el Real Madrid", "detail_b_es": "Representó a Croacia a nivel internacional"}]};
+        const DAILY_THISANDTHAT_GAME = {"category": "club_nation", "statement_a": "Played for Celtic", "statement_b": "Represented Netherlands internationally", "statement_a_es": "Jugó en el Celtic", "statement_b_es": "Representó a Países Bajos a nivel internacional", "total_answers": 9, "answer_names": ["Virgil van Dijk", "Pierre van Hooijdonk", "Jeremie Frimpong", "Edson Braafheid", "Glenn Loovens", "Jos Hooiveld", "Dorus de Vries", "Jan Vennegoor of Hesselink", "Bobby Petta"], "answer_details": [{"name": "Virgil van Dijk", "nationality": "Netherlands", "position": "Defender", "market_value": 100000000, "detail_a": "Played for Celtic", "detail_b": "Represented Netherlands internationally", "detail_a_es": "Jugó en el Celtic", "detail_b_es": "Representó a Países Bajos a nivel internacional"}, {"name": "Pierre van Hooijdonk", "nationality": "Netherlands", "position": "Attack", "market_value": 80000000, "detail_a": "Played for Celtic", "detail_b": "Represented Netherlands internationally", "detail_a_es": "Jugó en el Celtic", "detail_b_es": "Representó a Países Bajos a nivel internacional"}, {"name": "Jeremie Frimpong", "nationality": "Netherlands", "position": "Defender", "market_value": 50000000, "detail_a": "Played for Celtic", "detail_b": "Represented Netherlands internationally", "detail_a_es": "Jugó en el Celtic", "detail_b_es": "Representó a Países Bajos a nivel internacional"}, {"name": "Edson Braafheid", "nationality": "Netherlands", "position": "Defender", "market_value": 3500000, "detail_a": "Played for Celtic", "detail_b": "Represented Netherlands internationally", "detail_a_es": "Jugó en el Celtic", "detail_b_es": "Representó a Países Bajos a nivel internacional"}, {"name": "Glenn Loovens", "nationality": "Netherlands", "position": "Defender", "market_value": 3250000, "detail_a": "Played for Celtic", "detail_b": "Represented Netherlands internationally", "detail_a_es": "Jugó en el Celtic", "detail_b_es": "Representó a Países Bajos a nivel internacional"}, {"name": "Jos Hooiveld", "nationality": "Netherlands", "position": "Defender", "market_value": 2000000, "detail_a": "Played for Celtic", "detail_b": "Represented Netherlands internationally", "detail_a_es": "Jugó en el Celtic", "detail_b_es": "Representó a Países Bajos a nivel internacional"}, {"name": "Dorus de Vries", "nationality": "Netherlands", "position": "Goalkeeper", "market_value": 750000, "detail_a": "Played for Celtic", "detail_b": "Represented Netherlands internationally", "detail_a_es": "Jugó en el Celtic", "detail_b_es": "Representó a Países Bajos a nivel internacional"}, {"name": "Jan Vennegoor of Hesselink", "nationality": "Netherlands", "position": "Attack", "market_value": 0, "detail_a": "Played for Celtic", "detail_b": "Represented Netherlands internationally", "detail_a_es": "Jugó en el Celtic", "detail_b_es": "Representó a Países Bajos a nivel internacional"}, {"name": "Bobby Petta", "nationality": "Netherlands", "position": "Midfield", "market_value": 0, "detail_a": "Played for Celtic", "detail_b": "Represented Netherlands internationally", "detail_a_es": "Jugó en el Celtic", "detail_b_es": "Representó a Países Bajos a nivel internacional"}]};
         const GAME_NOTE = "Data updated to June 2026.";
-        const PUZZLE_NUMBER    = 43;
-        const PUZZLE_ID        = 43;
+        const PUZZLE_NUMBER    = 44;
+        const PUZZLE_ID        = 44;
         const IS_BACK_IN_TIME  = true;
         const MAX_BACK_DAYS    = 7;
         const DAY_OFFSET       = 3;

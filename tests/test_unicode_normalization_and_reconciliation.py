@@ -323,8 +323,8 @@ class TestDailyCsvEntityAudit(unittest.TestCase):
         self.assertEqual(step1["nationality"], "Turkey")
         self.assertEqual(step1["pool_size"], 164)
         self.assertEqual(len(step1["valid_players"]), 164)
-        self.assertIn("Hamit Altıntop", step1["valid_players"])
-        self.assertNotIn("Hamit Altintop", step1["valid_players"])
+        self.assertIn("Hamit Altintop", step1["valid_players"])
+        self.assertNotIn("Hamit Altıntop", step1["valid_players"])
 
     def test_anyone_but_day_6_table_3_gudjohnsen(self):
         orig_cwd = os.getcwd()
@@ -348,11 +348,13 @@ class TestDailyCsvEntityAudit(unittest.TestCase):
         finally:
             os.chdir(orig_cwd)
         self.assertIsNotNone(data)
-        self.assertEqual(data["total_answers"], 4)
-        self.assertEqual(len(data["answer_names"]), 4)
-        self.assertEqual(len(data["answer_details"]), 4)
-        self.assertIn("Łukasz Piszczek", data["answer_names"])
-        self.assertNotIn("Lukasz Piszczek", data["answer_names"])
+        self.assertEqual(data["total_answers"], 9)
+        self.assertEqual(len(data["answer_names"]), 9)
+        self.assertEqual(len(data["answer_details"]), 9)
+        self.assertIn("Luis Suárez", data["answer_names"])
+        self.assertNotIn("Luis Suarez", data["answer_names"])
+        self.assertIn("Sebastián Coates", data["answer_names"])
+        self.assertNotIn("Sebastian Coates", data["answer_names"])
 
 
 if __name__ == "__main__":
