@@ -6,6 +6,7 @@
   "scripts": {
     "build:css": "tailwindcss -i src/tailwind.css -o games/tailwind.min.css --minify",
     "build:runtime": "node scripts/build_runtime.js",
+    "build:runtime:check": "node scripts/build_runtime.js --check",
     "build:assets": "npm run build:css && npm run build:runtime",
     "deploy:gas": "python3 scripts/deploy_gas.py",
     "predeploy:gas": "python3 scripts/deploy_gas.py --dry-run",

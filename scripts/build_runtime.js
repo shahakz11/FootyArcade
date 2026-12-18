@@ -3,14 +3,42 @@
 const fs = require('fs');
 const path = require('path');
 const esbuild = require('esbuild');
+const prettier = require('prettier');
 
 const ROOT = path.resolve(__dirname, '..');
+const PRETTIER_CONFIG = JSON.parse(fs.readFileSync(path.join(ROOT, '.prettierrc.json'), 'utf8'));
 
-const TARGETS = [
-  { src: 'games/footy-ui.js', out: 'games/footy-ui.min.js', js: true },
+// Ordered ES modules under src/footy-ui/js/ assembled into the readable
+// unminified compatibility file games/footy-ui.js (preserving comments, const
+// declarations, and Unicode literals for static tests and local inspection).
+// games/footy-ui.min.js is bundled directly from src/footy-ui/js/index.js via esbuild.
+const FOOTY_UI_JS_MODULES = [
+  'state.js',
+  'core.js',
+  'normalization.js',
+  'registry.js',
+  'catalog.js',
+  'accessibility.js',
+  'notifications.js',
+  'dropdown.js',
+  'lives.js',
+  'storage.js',
+  'consent.js',
+  'analytics.js',
+  'feedback.js',
+  'pwa.js',
+  'onboarding.js',
+  'daily-progress.js',
+  'stats.js',
+  'share.js',
+  'var.js',
+  'modal.js',
+  'index.js',
+];
+
+const STANDALONE_TARGETS = [
   { src: 'games/footy-i18n.js', out: 'games/footy-i18n.min.js', js: true },
   { src: 'games/footy-lobby.js', out: 'games/footy-lobby.min.js', js: true },
-  { src: 'games/footy-ui.css', out: 'games/footy-ui.min.css', js: false },
 ];
 
 function compactHtmlTemplateWhitespace(code) {
@@ -22,7 +50,94 @@ function compactHtmlTemplateWhitespace(code) {
     .replace(/\}\s*\n\s+</g, '}<');
 }
 
-for (const target of TARGETS) {
+function stripModuleSyntax(source) {
+  // Remove single-line and multi-line static import declarations.
+  let out = source.replace(/^import\s+[\s\S]*?from\s+['"][^'"]+['"];\n?/gm, '');
+  // Remove leading `export ` keyword on top-level declarations.
+  out = out.replace(/^export\s+(?=(?:async\s+)?(?:function|const|let|var|class)\b)/gm, '');
+  return out.trim();
+}
+
+async function buildFootyUiJs() {
+  const jsDir = path.join(ROOT, 'src', 'footy-ui', 'js');
+  const devOutfile = path.join(ROOT, 'games', 'footy-ui.js');
+  const minOutfile = path.join(ROOT, 'games', 'footy-ui.min.js');
+
+  const chunks = [];
+  for (const modName of FOOTY_UI_JS_MODULES) {
+    const raw = fs.readFileSync(path.join(jsDir, modName), 'utf8');
+    const body = stripModuleSyntax(raw);
+    chunks.push(`  // ── Module: src/footy-ui/js/${modName} ──\n${body}`);
+  }
+
+  const assembled = [
+    '/*',
+    ' * Generated from src/footy-ui/js/ via `npm run build:runtime` — edit modular sources, not this file.',
+    ' */',
+    '(function () {',
+    "  'use strict';",
+    '',
+    chunks.join('\n\n'),
+    '})();',
+    '',
+  ].join('\n');
+
+  const devContent = await prettier.format(assembled, {
+    ...PRETTIER_CONFIG,
+    parser: 'babel',
+  });
+
+  const minResult = esbuild.buildSync({
+    entryPoints: [path.join(jsDir, 'index.js')],
+    bundle: true,
+    format: 'iife',
+    target: 'es2022',
+    minify: true,
+    legalComments: 'none',
+    write: false,
+    outfile: minOutfile,
+  });
+  const minContent = compactHtmlTemplateWhitespace(minResult.outputFiles[0].text);
+
+  return [
+    { relOut: 'games/footy-ui.js', absOut: devOutfile, content: devContent },
+    { relOut: 'games/footy-ui.min.js', absOut: minOutfile, content: minContent },
+  ];
+}
+
+function buildFootyUiCss() {
+  const entry = path.join(ROOT, 'src', 'footy-ui', 'css', 'index.css');
+  const devOutfile = path.join(ROOT, 'games', 'footy-ui.css');
+  const minOutfile = path.join(ROOT, 'games', 'footy-ui.min.css');
+
+  const devResult = esbuild.buildSync({
+    entryPoints: [entry],
+    bundle: true,
+    minify: false,
+    write: false,
+    outfile: devOutfile,
+  });
+  const devContent =
+    '/* Generated from src/footy-ui/css/ via `npm run build:runtime` — edit modular sources, not this file. */\n' +
+    devResult.outputFiles[0].text;
+
+  const minResult = esbuild.buildSync({
+    entryPoints: [entry],
+    bundle: true,
+    minify: true,
+    legalComments: 'none',
+    write: false,
+    outfile: minOutfile,
+  });
+  const minContent = minResult.outputFiles[0].text;
+
+  return [
+    { relOut: 'games/footy-ui.css', absOut: devOutfile, content: devContent },
+    { relOut: 'games/footy-ui.min.css', absOut: minOutfile, content: minContent },
+  ];
+}
+
+function buildStandaloneTarget(target) {
   const entry = path.join(ROOT, target.src);
   const outfile = path.join(ROOT, target.out);
   const result = esbuild.buildSync({
@@ -36,7 +151,43 @@ for (const target of TARGETS) {
   if (target.js) {
     content = compactHtmlTemplateWhitespace(content);
   }
-  fs.writeFileSync(outfile, content, 'utf8');
-  const kb = (Buffer.byteLength(content, 'utf8') / 1024).toFixed(1);
-  console.log(`  ${target.out}  ${kb}kb`);
+  return [{ relOut: target.out, absOut: outfile, content }];
 }
+
+async function main() {
+  const checkOnly = process.argv.includes('--check');
+  const outputs = [...(await buildFootyUiJs()), ...buildFootyUiCss()];
+
+  for (const target of STANDALONE_TARGETS) {
+    outputs.push(...buildStandaloneTarget(target));
+  }
+
+  const stale = [];
+  for (const item of outputs) {
+    const kb = (Buffer.byteLength(item.content, 'utf8') / 1024).toFixed(1);
+    if (checkOnly) {
+      const existing = fs.existsSync(item.absOut) ? fs.readFileSync(item.absOut, 'utf8') : null;
+      if (existing !== item.content) {
+        stale.push(item.relOut);
+      }
+      console.log(
+        `  [check] ${item.relOut}  ${kb}kb${existing === item.content ? '  OK' : '  STALE'}`
+      );
+    } else {
+      fs.writeFileSync(item.absOut, item.content, 'utf8');
+      console.log(`  ${item.relOut}  ${kb}kb`);
+    }
+  }
+
+  if (checkOnly && stale.length > 0) {
+    console.error(
+      `Runtime build outputs are out of date (${stale.join(', ')}). Run \`npm run build:runtime\`.`
+    );
+    process.exit(1);
+  }
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

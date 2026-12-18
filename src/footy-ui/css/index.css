@@ -1,0 +1,23 @@
+/*
+ * footy-ui.css — Playmaker Shared Component Stylesheet Entrypoint
+ *
+ * Imports are ordered deliberately to preserve CSS cascade specificity
+ * (including @tailwindcss/forms overrides and :focus-visible rules).
+ * Bundled into games/footy-ui.css and games/footy-ui.min.css by `npm run build:runtime`.
+ */
+
+@import './tokens-and-base.css';
+@import './dropdown.css';
+@import './gameplay.css';
+@import './modals.css';
+@import './lobby-and-bars.css';
+@import './notifications.css';
+@import './consent.css';
+@import './feedback-and-focus.css';
+@import './var.css';
+@import './pwa.css';
+@import './suggestions.css';
+@import './accessibility-and-reflow.css';
+@import './stats-modal.css';
+@import './daily-progress.css';
+@import './onboarding.css';

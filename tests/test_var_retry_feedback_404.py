@@ -42,7 +42,11 @@ class TestVarRetryFeedback404(unittest.TestCase):
     def test_feedback_uses_cors_text_plain_and_handles_errors_inline(self):
         content = self._read("games/footy-ui.js")
         start = content.index("async function submitFeedbackPayload(")
-        end = content.index("// Auto game start detection", start)
+        end = (
+            content.index("// ── Module:", start)
+            if "// ── Module:" in content[start:]
+            else content.index("// Auto game start detection", start)
+        )
         feedback_block = content[start:end]
 
         self.assertNotIn("mode: 'no-cors'", feedback_block)

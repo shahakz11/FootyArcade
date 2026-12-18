@@ -1,0 +1,59 @@
+/* ── Lives heart pulse animation ─────────────────────────── */
+@keyframes fa-heart-pulse {
+    0%   { transform: scale(1); }
+    40%  { transform: scale(1.25); }
+    100% { transform: scale(1); }
+}
+.fa-heart-pulse {
+    animation: fa-heart-pulse 0.3s ease-out;
+}
+
+/* ── Wrong guess badge ────────────────────────────────────── */
+.fa-wrong-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    background: rgba(255, 77, 77, 0.1);
+    border: 1px solid rgba(255, 77, 77, 0.25);
+    color: #ff4d4d;
+    border-radius: 9999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    animation: fa-wrong-in 0.3s ease-out;
+}
+.fa-wrong-badge.has-var-action {
+    padding-right: 6px;
+}
+.fa-wrong-var-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 9999px;
+    background: rgba(255, 77, 77, 0.18);
+    border: 1px solid rgba(255, 77, 77, 0.45);
+    color: #ffd6d6;
+    font-family: 'Space Grotesk', system-ui, sans-serif;
+    font-size: 0.65rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+.fa-wrong-var-btn:hover {
+    background: rgba(57, 255, 20, 0.2);
+    border-color: rgba(57, 255, 20, 0.65);
+    color: #efffe3;
+}
+.fa-wrong-var-btn:focus-visible {
+    outline: 2px solid #39ff14;
+    outline-offset: 2px;
+}
+@keyframes fa-wrong-in {
+    from { opacity: 0; transform: scale(0.8); }
+    to   { opacity: 1; transform: scale(1); }
+}

@@ -26,6 +26,7 @@ module.exports = {
     './scripts/build_content_hubs.py',
     './scripts/build_trivia_and_answers.py',
     './scripts/build_geo_surfaces.py',
+    './src/footy-ui/js/**/*.js',
     './games/footy-ui.js',
     './games/footy-lobby.js',
     './games/footy-i18n.js',
