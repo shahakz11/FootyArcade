@@ -27,7 +27,7 @@ from typing import Optional, Any
 import numpy as np
 import cv2
 import pandas as pd
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, BASE_DIR)
@@ -47,13 +47,12 @@ from narration_tts import (
     synthesize_text_to_wav,
     generate_narration_audio_track_from_cues,
 )
-
-try:
-    import imageio_ffmpeg
-
-    FFMPEG_EXE = imageio_ffmpeg.get_ffmpeg_exe()
-except Exception:
-    FFMPEG_EXE = "ffmpeg"
+from scripts.render_helpers import (
+    center_crop_and_fill,
+    draw_text_with_outline_and_shadow,
+    get_font,
+    get_n_minus_2_date,
+)
 
 WIDTH = 1080
 HEIGHT = 1920
@@ -80,66 +79,6 @@ def get_difficulty_tier(round_num: int) -> tuple[str, tuple[int, int, int]]:
         if lo <= round_num <= hi:
             return val
     return ("MEDIUM", (253, 216, 53))
-
-
-def get_font(size: int, bold: bool = True) -> ImageFont.FreeTypeFont:
-    """Loads clean sans-serif typography matching modern mobile interfaces."""
-    font_paths = [
-        os.path.join(BASE_DIR, "assets", "fonts", "Arial-Bold.ttf" if bold else "Arial.ttf"),
-        "/Library/Fonts/Arial Bold.ttf" if bold else "/Library/Fonts/Arial.ttf",
-        "/System/Library/Fonts/Supplemental/Arial Bold.ttf"
-        if bold
-        else "/System/Library/Fonts/Supplemental/Arial.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-        if bold
-        else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"
-        if bold
-        else "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
-        "/System/Library/Fonts/Helvetica.ttc",
-        "/System/Library/Fonts/SFNS.ttf",
-    ]
-    for p in font_paths:
-        if os.path.exists(p):
-            try:
-                return ImageFont.truetype(p, size)
-            except Exception:
-                continue
-    try:
-        return ImageFont.truetype("DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf", size)
-    except Exception:
-        pass
-    return ImageFont.load_default()
-
-
-def draw_text_with_outline_and_shadow(
-    draw: ImageDraw.ImageDraw,
-    position: tuple,
-    text: str,
-    font: ImageFont.ImageFont,
-    fill_color: tuple = (255, 255, 255, 255),
-    stroke_color: tuple = (0, 0, 0, 240),
-    stroke_width: int = 5,
-    anchor: str = "mm",
-    shadow_offset: Optional[int] = None,
-    shadow_color: tuple = (0, 0, 0, 160),
-) -> None:
-    """Draws text with stroke outline and drop shadow for maximum legibility over video."""
-    x, y = position
-    if shadow_offset is None:
-        shadow_offset = stroke_width + 4
-    draw.text(
-        (x + shadow_offset, y + shadow_offset), text, font=font, fill=shadow_color, anchor=anchor
-    )
-    draw.text(
-        (x, y),
-        text,
-        font=font,
-        fill=fill_color,
-        stroke_width=stroke_width,
-        stroke_fill=stroke_color,
-        anchor=anchor,
-    )
 
 
 def calculate_adaptive_font_size(
@@ -178,19 +117,6 @@ def format_market_value(value_eur: Any) -> str:
     if val >= 1_000:
         return f"€{int(round(val / 1_000.0))}K"
     return f"€{int(round(val))}"
-
-
-def center_crop_and_fill(
-    frame: np.ndarray, target_w: int = WIDTH, target_h: int = HEIGHT
-) -> np.ndarray:
-    """Scales and center-crops a video frame to fill target_w x target_h without stretching."""
-    fh, fw = frame.shape[:2]
-    scale = max(target_w / fw, target_h / fh)
-    nw, nh = int(round(fw * scale)), int(round(fh * scale))
-    resized = cv2.resize(frame, (nw, nh), interpolation=cv2.INTER_LANCZOS4)
-    x1 = (nw - target_w) // 2
-    y1 = (nh - target_h) // 2
-    return resized[y1 : y1 + target_h, x1 : x1 + target_w]
 
 
 def create_fallback_background(width: int = WIDTH, height: int = HEIGHT) -> Image.Image:
@@ -293,12 +219,6 @@ def download_or_cache_portrait(
             return rgb.convert("RGBA").resize((size, size), Image.Resampling.LANCZOS)
     except Exception:
         return create_placeholder_portrait(player_name, size=size)
-
-
-def get_n_minus_2_date(reference_date: Optional[datetime.date] = None) -> datetime.date:
-    """Computes the target date two days prior to reference_date."""
-    ref = reference_date if reference_date is not None else datetime.date.today()
-    return ref - datetime.timedelta(days=2)
 
 
 def get_puzzle_day_for_date(date_obj: datetime.date, total_puzzles: int = 365) -> int:
