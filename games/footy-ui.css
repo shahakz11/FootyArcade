@@ -2757,26 +2757,35 @@ footer {
     transition: filter 0.15s ease, background-color 0.15s ease, transform 0.12s ease;
 }
 
-.fa-modal-share-actions > #modal-share-btn {
-    flex: 1 1 0% !important;
-    background: rgb(var(--fa-accent-rgb, 0, 229, 255)) !important;
+.fa-modal-share-actions > #modal-share-btn,
+.fa-modal-share-actions > #modal-whatsapp-btn {
     border: 1px solid transparent !important;
-    color: #000000 !important;
-    font-size: 0.875rem !important;
+    color: #000 !important;
     font-weight: 900;
-    box-shadow: 0 4px 16px rgba(var(--fa-accent-rgb, 0, 229, 255), 0.22) !important;
 }
 
-.fa-modal-share-actions > #modal-share-btn:hover {
+.fa-modal-share-actions > #modal-share-btn:hover,
+.fa-modal-share-actions > #modal-whatsapp-btn:hover {
     filter: brightness(1.08);
 }
 
-.fa-modal-share-actions > #modal-copy-btn {
+.fa-modal-share-actions > #modal-copy-btn,
+.fa-modal-share-actions > #modal-whatsapp-btn {
     flex: 0 0 auto !important;
     padding: 0 0.85rem !important;
+}
+
+.fa-modal-share-actions > #modal-share-btn {
+    flex: 1 1 0% !important;
+    background: rgb(var(--fa-accent-rgb, 0, 229, 255)) !important;
+    font-size: 0.875rem !important;
+    box-shadow: 0 4px 16px rgba(var(--fa-accent-rgb, 0, 229, 255), 0.22) !important;
+}
+
+.fa-modal-share-actions > #modal-copy-btn {
     background: #1c2026 !important;
     border: 1px solid rgba(255, 255, 255, 0.12) !important;
-    color: #ffffff !important;
+    color: #fff !important;
     font-weight: 700;
     letter-spacing: 0.04em;
     box-shadow: none !important;
@@ -2787,17 +2796,8 @@ footer {
 }
 
 .fa-modal-share-actions > #modal-whatsapp-btn {
-    flex: 0 0 auto !important;
-    padding: 0 0.85rem !important;
     background: #1ce876 !important;
-    border: 1px solid transparent !important;
-    color: #000000 !important;
-    font-weight: 900;
     box-shadow: 0 4px 14px rgba(28, 232, 118, 0.2) !important;
-}
-
-.fa-modal-share-actions > #modal-whatsapp-btn:hover {
-    filter: brightness(1.08);
 }
 
 .fa-modal-share-actions .material-symbols-outlined {
@@ -2823,7 +2823,7 @@ footer {
 
 .fa-modal-close-row > #modal-close-btn2:hover {
     background: rgba(255, 255, 255, 0.12) !important;
-    color: #ffffff !important;
+    color: #fff !important;
 }
 
 .fa-manual-copy-box {
@@ -2840,10 +2840,14 @@ footer {
     display: none;
 }
 
+.fa-manual-copy-label,
+.fa-manual-copy-textarea {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
 .fa-manual-copy-label {
     display: block;
     font-size: 0.6875rem;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     text-transform: uppercase;
     letter-spacing: 0.08em;
     color: #fca5a5;
@@ -2858,7 +2862,6 @@ footer {
     background: rgba(0, 0, 0, 0.55);
     border: 1px solid rgba(255, 255, 255, 0.16);
     color: #f3f4f6;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     font-size: 0.75rem;
     line-height: 1.4;
     resize: none;

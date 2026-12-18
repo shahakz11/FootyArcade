@@ -2974,29 +2974,16 @@
 
     function announceLivesCount(count) {
       const isEs = isSpanishLocale();
-      let msg;
-      if (count <= 0) {
-        msg =
-          typeof FootyI18n !== 'undefined' && FootyI18n.t
-            ? FootyI18n.t('a11y_lives_none', 'No lives remaining')
-            : isEs
-              ? 'No quedan vidas'
-              : 'No lives remaining';
-      } else if (count === 1) {
-        msg =
-          typeof FootyI18n !== 'undefined' && FootyI18n.t
-            ? FootyI18n.t('a11y_lives_remaining_one', '1 life remaining')
-            : isEs
-              ? 'Queda 1 vida'
-              : '1 life remaining';
-      } else {
-        msg =
-          typeof FootyI18n !== 'undefined' && FootyI18n.t
-            ? FootyI18n.t('a11y_lives_remaining_many', { count })
-            : isEs
-              ? `Quedan ${count} vidas`
-              : `${count} lives remaining`;
-      }
+      const msg =
+        count <= 0
+          ? _tKey('a11y_lives_none', isEs ? 'No quedan vidas' : 'No lives remaining')
+          : count === 1
+            ? _tKey('a11y_lives_remaining_one', isEs ? 'Queda 1 vida' : '1 life remaining')
+            : _tKey(
+                'a11y_lives_remaining_many',
+                isEs ? `Quedan ${count} vidas` : `${count} lives remaining`,
+                { count }
+              );
       FootyAnnouncer.announce(msg, 'polite');
     }
 
@@ -3036,17 +3023,10 @@
         extraDetails: `before: ${before} | after: ${lives} | added: ${n} | reason: ${reason}`,
       });
       if (!opts?.silent && reason !== 'var' && reason !== 'var_overrule') {
-        const isEs =
-          (typeof FootyI18n !== 'undefined' && FootyI18n.getLang && FootyI18n.getLang() === 'es') ||
-          (typeof document !== 'undefined' && document.documentElement.lang === 'es') ||
-          (typeof location !== 'undefined' && location.pathname.includes('/es/'));
-        const toastMsg =
-          typeof FootyI18n !== 'undefined' && FootyI18n.t
-            ? FootyI18n.t('toast_life_added')
-            : isEs
-              ? '¡+1 Vida! ❤️'
-              : '+1 Life! ❤️';
-        toast(toastMsg, 'success');
+        toast(
+          _tKey('toast_life_added', isSpanishLocale() ? '¡+1 Vida! ❤️' : '+1 Life! ❤️'),
+          'success'
+        );
       }
     };
     this.lose = (n = 1) => {
@@ -4069,29 +4049,20 @@
         }
       }
       const defaultTitle = isWin
-        ? typeof FootyI18n !== 'undefined'
-          ? FootyI18n.t('outcome_win_title')
-          : 'COMPLETED!'
+        ? _tKey('outcome_win_title', 'COMPLETED!')
         : isPartial
-          ? typeof FootyI18n !== 'undefined'
-            ? FootyI18n.t('outcome_partial_title')
-            : 'GRITTY FINISH!'
-          : typeof FootyI18n !== 'undefined'
-            ? FootyI18n.t('outcome_loss_title')
-            : 'GAME OVER';
+          ? _tKey('outcome_partial_title', 'GRITTY FINISH!')
+          : _tKey('outcome_loss_title', 'GAME OVER');
       const resolvedTitle = opts.title || defaultTitle;
       const defaultMsg = isWin
         ? ''
         : isPartial
-          ? typeof FootyI18n !== 'undefined'
-            ? FootyI18n.t('outcome_partial_default_msg', {
-                score: opts.score,
-                maxScore: opts.maxScore,
-              })
-            : `You reached the final whistle! Score: ${opts.score}/${opts.maxScore}. Not a clean sheet, but a resilient shift.`
-          : typeof FootyI18n !== 'undefined'
-            ? FootyI18n.t('outcome_loss_default_msg')
-            : '';
+          ? _tKey(
+              'outcome_partial_default_msg',
+              `You reached the final whistle! Score: ${opts.score}/${opts.maxScore}. Not a clean sheet, but a resilient shift.`,
+              { score: opts.score, maxScore: opts.maxScore }
+            )
+          : _tKey('outcome_loss_default_msg', '');
       const resolvedMsg = opts.message || defaultMsg;
 
       if (titleEl) {
@@ -4217,38 +4188,29 @@
       }
 
       if (emojiPreviewEl) {
-        const isEs = typeof FootyI18n !== 'undefined' && FootyI18n.getLang() === 'es';
+        const isEs = isSpanishLocale();
         const resolvedPuzzleNum =
           typeof opts.puzzleNum === 'number' && opts.puzzleNum > 0
             ? opts.puzzleNum
             : getActiveGameMetadata().puzzleNum;
-        let cardLabel = isEs ? 'Tu Tarjeta para Compartir' : 'Your Share Card';
-        if (resolvedPuzzleNum > 0) {
-          if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function') {
-            const localizedPermalink = FootyI18n.t('share_card_permalink', {
-              num: resolvedPuzzleNum,
-            });
-            cardLabel =
-              localizedPermalink && localizedPermalink !== 'share_card_permalink'
-                ? localizedPermalink
-                : isEs
+        const cardLabel =
+          resolvedPuzzleNum > 0
+            ? _tKey(
+                'share_card_permalink',
+                isEs
                   ? `TU TARJETA · #${resolvedPuzzleNum} ENLACE`
-                  : `YOUR SHARE CARD · #${resolvedPuzzleNum} PERMALINK`;
-          } else {
-            cardLabel = isEs
-              ? `TU TARJETA · #${resolvedPuzzleNum} ENLACE`
-              : `YOUR SHARE CARD · #${resolvedPuzzleNum} PERMALINK`;
-          }
-        }
+                  : `YOUR SHARE CARD · #${resolvedPuzzleNum} PERMALINK`,
+                { num: resolvedPuzzleNum }
+              )
+            : isEs
+              ? 'Tu Tarjeta para Compartir'
+              : 'Your Share Card';
         const cardTitle = isEs ? 'Clic para compartir resultado' : 'Click to share result';
         const linkGlyph =
           resolvedPuzzleNum > 0
             ? ' <span class="material-symbols-outlined align-middle opacity-75" style="font-size:13px" aria-hidden="true">link</span>'
             : '';
-        emojiPreviewEl.innerHTML = `
-                    <div class="text-[10px] uppercase font-mono tracking-widest text-on-surface-variant mb-1 flex items-center justify-center gap-1"><span>${cardLabel}</span>${linkGlyph}</div>
-                    <div class="whitespace-pre-line font-medium">${emojiGrid}</div>
-                `;
+        emojiPreviewEl.innerHTML = `<div class="text-[10px] uppercase font-mono tracking-widest text-on-surface-variant mb-1 flex items-center justify-center gap-1"><span>${cardLabel}</span>${linkGlyph}</div><div class="whitespace-pre-line font-medium">${emojiGrid}</div>`;
         emojiPreviewEl.title = cardTitle;
         emojiPreviewEl.onclick = () => share(opts);
       }
@@ -4261,18 +4223,10 @@
 
       if (shareActionRow) {
         const isEs = isSpanishLocale();
-        const shareLabel =
-          typeof FootyI18n !== 'undefined' && FootyI18n.t
-            ? FootyI18n.t('share', {}, isEs ? 'es' : 'en').toUpperCase()
-            : isEs
-              ? 'COMPARTIR'
-              : 'SHARE';
-        const copyLabel =
-          typeof FootyI18n !== 'undefined' && FootyI18n.t
-            ? FootyI18n.t('copy_btn', {}, isEs ? 'es' : 'en')
-            : isEs
-              ? 'COPIAR'
-              : 'COPY';
+        const langCode = isEs ? 'es' : 'en';
+        const shareLabel = _tKey('share', isEs ? 'COMPARTIR' : 'SHARE', {}, langCode).toUpperCase();
+        const copyLabel = _tKey('copy_btn', isEs ? 'COPIAR' : 'COPY', {}, langCode);
+        const copyHtml = `<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> <span>${copyLabel}</span>`;
 
         if (shareBtn) {
           shareBtn.innerHTML = `<span class="material-symbols-outlined text-base" aria-hidden="true">share</span> <span>${shareLabel}</span>`;
@@ -4284,11 +4238,9 @@
           copyBtn.type = 'button';
           copyBtn.className =
             'py-2.5 px-3 bg-[#1c2026] border border-white/10 text-white font-headline text-xs uppercase rounded-xl hover:bg-[#252a32] active:scale-95 transition-all flex items-center justify-center gap-1.5';
-          copyBtn.innerHTML = `<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg> <span>${copyLabel}</span>`;
           shareActionRow.insertBefore(copyBtn, shareBtn.nextSibling || null);
-        } else {
-          copyBtn.innerHTML = `<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg> <span>${copyLabel}</span>`;
         }
+        copyBtn.innerHTML = copyHtml;
 
         if (!waBtn) {
           waBtn = document.createElement('button');
@@ -4605,27 +4557,21 @@
     let base = rawUrl;
     if (!base) {
       if (typeof window !== 'undefined' && window.location) {
-        const host = window.location.hostname;
-        const path = window.location.pathname;
-        if (host === 'playmaker.best' || host === 'www.playmaker.best') {
-          base = window.location.href;
-        } else if (path && path !== '/') {
-          base = 'https://playmaker.best' + (path.startsWith('/') ? path : '/' + path);
-        } else {
-          base = window.location.href;
-        }
+        const { hostname: host, pathname: path, href } = window.location;
+        base =
+          host === 'playmaker.best' || host === 'www.playmaker.best' || !path || path === '/'
+            ? href
+            : 'https://playmaker.best' + (path.startsWith('/') ? path : '/' + path);
       } else {
         base = 'https://playmaker.best/';
       }
     }
     const resolveCampaignGameId = (pathname) => {
-      if (gameId && typeof gameId === 'string' && gameId.trim()) {
-        return gameId.trim();
-      }
-      if (typeof pathname === 'string') {
-        const match = pathname.match(/\/games\/([a-zA-Z0-9_-]+?)(?:_(?:d|p)\d+)?\.html/);
-        if (match && match[1]) return match[1];
-      }
+      if (gameId && typeof gameId === 'string' && gameId.trim()) return gameId.trim();
+      const match =
+        typeof pathname === 'string' &&
+        pathname.match(/\/games\/([a-zA-Z0-9_-]+?)(?:_(?:d|p)\d+)?\.html/);
+      if (match && match[1]) return match[1];
       try {
         const meta = getActiveGameMetadata();
         if (meta && meta.gameId && meta.gameId !== 'lobby') return meta.gameId;
@@ -4634,43 +4580,22 @@
     };
     const resolvePuzzleNum = (pathname) => {
       const explicitNum = Number(puzzleNum);
-      if (Number.isInteger(explicitNum) && explicitNum > 0) {
-        return explicitNum;
-      }
-      if (typeof pathname === 'string') {
-        const permMatch = pathname.match(/_p(\d+)\.html$/);
-        if (permMatch && permMatch[1]) {
-          const parsedNum = parseInt(permMatch[1], 10);
-          if (parsedNum > 0) return parsedNum;
-        }
-      }
+      if (Number.isInteger(explicitNum) && explicitNum > 0) return explicitNum;
+      const permMatch = typeof pathname === 'string' && pathname.match(/_p(\d+)\.html$/);
+      if (permMatch && parseInt(permMatch[1], 10) > 0) return parseInt(permMatch[1], 10);
       try {
         const meta = getActiveGameMetadata();
-        if (meta && Number.isInteger(meta.puzzleNum) && meta.puzzleNum > 0) {
-          return meta.puzzleNum;
-        }
+        if (meta && Number.isInteger(meta.puzzleNum) && meta.puzzleNum > 0) return meta.puzzleNum;
       } catch (_) {}
       return 0;
     };
-    const resolveLangPrefix = (pathname) => {
-      if (typeof pathname === 'string' && (pathname === '/es' || pathname.startsWith('/es/'))) {
-        return '/es/';
-      }
-      if (!rawUrl) {
-        if (
-          typeof window !== 'undefined' &&
-          window.location &&
-          typeof window.location.pathname === 'string' &&
-          (window.location.pathname === '/es' || window.location.pathname.startsWith('/es/'))
-        ) {
-          return '/es/';
-        }
-        if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.getLang === 'function') {
-          if (FootyI18n.getLang() === 'es') return '/es/';
-        }
-      }
-      return '/';
-    };
+    const resolveLangPrefix = (pathname) =>
+      (typeof pathname === 'string' && (pathname === '/es' || pathname.startsWith('/es/'))) ||
+      (!rawUrl && isSpanishLocale())
+        ? '/es/'
+        : '/';
+    const buildPermBase = (pathname, gId, pNum) =>
+      `https://playmaker.best${resolveLangPrefix(pathname)}games/${gId}_p${pNum}.html`;
     try {
       const parsed = new URL(base, 'https://playmaker.best');
       const resolvedGameId = resolveCampaignGameId(parsed.pathname);
@@ -4684,25 +4609,18 @@
           window.location &&
           parsed.hostname === window.location.hostname);
 
-      let targetUrl = parsed;
-      if (isSameOriginOrLocal && resolvedGameId && resolvedPuzzleNum > 0) {
-        const langPrefix = resolveLangPrefix(parsed.pathname);
-        targetUrl = new URL(
-          `https://playmaker.best${langPrefix}games/${resolvedGameId}_p${resolvedPuzzleNum}.html`
-        );
-      }
+      const targetUrl =
+        isSameOriginOrLocal && resolvedGameId && resolvedPuzzleNum > 0
+          ? new URL(buildPermBase(parsed.pathname, resolvedGameId, resolvedPuzzleNum))
+          : parsed;
 
-      targetUrl.searchParams.delete('utm_source');
-      targetUrl.searchParams.delete('utm_medium');
-      targetUrl.searchParams.delete('utm_campaign');
-      targetUrl.searchParams.delete('ref');
-      targetUrl.searchParams.delete('source');
+      ['utm_source', 'utm_medium', 'utm_campaign', 'ref', 'source'].forEach((k) =>
+        targetUrl.searchParams.delete(k)
+      );
       if (source) {
         targetUrl.searchParams.set('utm_source', source);
         targetUrl.searchParams.set('utm_medium', 'social_share');
-        if (resolvedGameId) {
-          targetUrl.searchParams.set('utm_campaign', resolvedGameId);
-        }
+        if (resolvedGameId) targetUrl.searchParams.set('utm_campaign', resolvedGameId);
       }
       return targetUrl.toString();
     } catch (e) {
@@ -4711,7 +4629,7 @@
       const resolvedPuzzleNum = resolvePuzzleNum(clean);
       const finalBase =
         resolvedGameId && resolvedPuzzleNum > 0
-          ? `https://playmaker.best${resolveLangPrefix(clean)}games/${resolvedGameId}_p${resolvedPuzzleNum}.html`
+          ? buildPermBase(clean, resolvedGameId, resolvedPuzzleNum)
           : clean;
       if (!source) return finalBase;
       const query =
@@ -4977,6 +4895,29 @@
   /**
    * Builds game-specific spoiler-free share text for any game.
    */
+  function _tKey(key, fallback, vars, lang) {
+    if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function') {
+      const val = lang ? FootyI18n.t(key, vars || {}, lang) : FootyI18n.t(key, vars || fallback);
+      if (val && val !== key) return val;
+    }
+    return fallback;
+  }
+
+  function _trackShareEvent(method, shareChannel, shareUrl, gameId, opts) {
+    trackEvent('share', {
+      method,
+      shareChannel,
+      shareUrl,
+      extraDetails: `share_channel: ${shareChannel}`,
+      gameId,
+      won: opts.won,
+      outcome: opts.outcome || (opts.won ? 'win' : opts.isPartial ? 'partial' : 'loss'),
+      score: opts.score,
+      maxScore: opts.maxScore,
+      lives: opts.lives,
+    });
+  }
+
   function buildShareText(opts, source) {
     opts = opts || lastEndGameOpts || {};
     const meta = getActiveGameMetadata();
@@ -4990,47 +4931,33 @@
     const lives = opts.lives !== undefined ? opts.lives : 0;
     const shareSource = source || opts.shareSource || opts.source || 'share';
     const url = buildShareUrl(opts.url, shareSource, gameId, puzzleNum);
-
-    const isEs =
-      (typeof FootyI18n !== 'undefined' && FootyI18n.getLang() === 'es') ||
-      (typeof window !== 'undefined' &&
-        window.location &&
-        window.location.pathname.includes('/es/'));
+    const isEs = isSpanishLocale();
 
     const regEntry = GAMES_REGISTRY.find((g) => g.id === gameId);
-    let fallbackGameName = opts.gameName;
-    if (!fallbackGameName && regEntry) {
-      if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function') {
-        const translated = FootyI18n.t(regEntry.nameKey, regEntry.defaultName, isEs ? 'es' : 'en');
-        fallbackGameName =
-          translated && translated !== regEntry.nameKey ? translated : regEntry.defaultName;
-      } else {
-        fallbackGameName = regEntry.defaultName;
-      }
-    }
-    if (!fallbackGameName) {
-      fallbackGameName = isEs ? 'Trivia de Fútbol' : 'Daily Football Quiz';
-    }
+    const fallbackGameName =
+      opts.gameName ||
+      (regEntry
+        ? _tKey(regEntry.nameKey, regEntry.defaultName, regEntry.defaultName, isEs ? 'es' : 'en')
+        : isEs
+          ? 'Trivia de Fútbol'
+          : 'Daily Football Quiz');
+
+    const titleFor = (en, es) => `⚽ Playmaker: ${isEs ? es || en : en} #${puzzleNum}`;
+    const livesTag = ` · ❤️ ${lives} ${isEs ? 'vidas' : 'left'}`;
+    const statusFor = (winText, partialText, lossText) =>
+      `${won ? winText : isPartial ? partialText : lossText}${livesTag}`;
 
     let titleLine;
     let subLine = '';
-    let emojiGrid = opts.customEmojiGrid || '';
+    const emojiGrid = opts.customEmojiGrid || buildEmojiGrid(score, maxScore, won, isPartial);
     let statusLine;
     const challengeLine = isEs
-      ? typeof FootyI18n !== 'undefined'
-        ? FootyI18n.t('share_challenge')
-        : '¿Puedes superar mi puntuación?'
+      ? _tKey('share_challenge', '¿Puedes superar mi puntuación?')
       : 'Can you beat my score?';
-
-    if (!emojiGrid) {
-      emojiGrid = buildEmojiGrid(score, maxScore, won, isPartial);
-    }
 
     switch (gameId) {
       case 'top_transfers': {
-        titleLine = isEs
-          ? `⚽ Playmaker: Top Fichajes #${puzzleNum}`
-          : `⚽ Playmaker: Top Transfers #${puzzleNum}`;
+        titleLine = titleFor('Top Transfers', 'Top Fichajes');
         const target =
           opts.targetName ||
           (typeof DAILY_TRANSFER_GAME !== 'undefined'
@@ -5039,91 +4966,73 @@
               ? 'Fichajes Récord'
               : 'Record Transfers');
         subLine = isEs ? `🏛️ ${target}: Fichajes Récord` : `🏛️ ${target}: Record Transfers`;
-        if (isEs) {
-          statusLine = won
-            ? `🏆 ¡TODOS LOS ${maxScore} FICHAJES ENCONTRADOS! · ❤️ ${lives} vidas`
-            : isPartial
-              ? `🎖️ ¡TABLERO COMPLETADO! · ${score}/${maxScore} fichajes encontrados · ❤️ ${lives} vidas`
-              : `🎯 ${score}/${maxScore} fichajes encontrados · ❤️ ${lives} vidas`;
-        } else {
-          statusLine = won
-            ? `🏆 ALL ${maxScore} TRANSFERS FOUND! · ❤️ ${lives} left`
-            : isPartial
-              ? `🎖️ BOARD CLEARED! · ${score}/${maxScore} transfers found · ❤️ ${lives} left`
-              : `🎯 ${score}/${maxScore} transfers found · ❤️ ${lives} left`;
-        }
+        statusLine = isEs
+          ? statusFor(
+              `🏆 ¡TODOS LOS ${maxScore} FICHAJES ENCONTRADOS!`,
+              `🎖️ ¡TABLERO COMPLETADO! · ${score}/${maxScore} fichajes encontrados`,
+              `🎯 ${score}/${maxScore} fichajes encontrados`
+            )
+          : statusFor(
+              `🏆 ALL ${maxScore} TRANSFERS FOUND!`,
+              `🎖️ BOARD CLEARED! · ${score}/${maxScore} transfers found`,
+              `🎯 ${score}/${maxScore} transfers found`
+            );
         break;
       }
       case 'transfer_destination': {
-        titleLine = isEs
-          ? `⚽ Playmaker: Destino de Fichaje #${puzzleNum}`
-          : `⚽ Playmaker: Transfer Destination #${puzzleNum}`;
+        titleLine = titleFor('Transfer Destination', 'Destino de Fichaje');
         subLine = isEs
           ? `🧭 Trayectoria del Jugador (${maxScore} Fichajes)`
           : `🧭 Mystery Player Career Path (${maxScore} Transfers)`;
-        if (isEs) {
-          statusLine = won
-            ? `🌟 ¡TRAYECTORIA COMPLETADA! · ❤️ ${lives} vidas`
-            : isPartial
-              ? `🎖️ ¡TRAYECTORIA SUPERADA! · ${score}/${maxScore} clubes adivinados · ❤️ ${lives} vidas`
-              : `🎯 ${score}/${maxScore} clubes adivinados · ❤️ ${lives} vidas`;
-        } else {
-          statusLine = won
-            ? `🌟 CAREER PATH COMPLETED! · ❤️ ${lives} left`
-            : isPartial
-              ? `🎖️ CAREER SURVIVED! · ${score}/${maxScore} clubs guessed backwards · ❤️ ${lives} left`
-              : `🎯 ${score}/${maxScore} clubs guessed backwards · ❤️ ${lives} left`;
-        }
+        statusLine = isEs
+          ? statusFor(
+              '🌟 ¡TRAYECTORIA COMPLETADA!',
+              `🎖️ ¡TRAYECTORIA SUPERADA! · ${score}/${maxScore} clubes adivinados`,
+              `🎯 ${score}/${maxScore} clubes adivinados`
+            )
+          : statusFor(
+              '🌟 CAREER PATH COMPLETED!',
+              `🎖️ CAREER SURVIVED! · ${score}/${maxScore} clubs guessed backwards`,
+              `🎯 ${score}/${maxScore} clubs guessed backwards`
+            );
         break;
       }
       case 'club_connect': {
-        titleLine = isEs
-          ? `⚽ Playmaker: Conexión de Clubes #${puzzleNum}`
-          : `⚽ Playmaker: Club Connect #${puzzleNum}`;
-        subLine = isEs ? `🔍 Conexión de Club Misterioso` : `🔍 Mystery Club Connection`;
-        if (isEs) {
-          statusLine = won
-            ? `✨ ¡CONECTADO EN ${score} PISTA${score > 1 ? 'S' : ''}! · ❤️ ${lives} vidas`
-            : `❌ Conexión Fallida · 💔 Sin vidas`;
-        } else {
-          statusLine = won
-            ? `✨ CONNECTED IN ${score} REVEAL${score > 1 ? 'S' : ''}! · ❤️ ${lives} left`
-            : `❌ Connection Missed · 💔 Out of lives`;
-        }
+        titleLine = titleFor('Club Connect', 'Conexión de Clubes');
+        subLine = isEs ? '🔍 Conexión de Club Misterioso' : '🔍 Mystery Club Connection';
+        statusLine = won
+          ? (isEs
+              ? `✨ ¡CONECTADO EN ${score} PISTA${score > 1 ? 'S' : ''}!`
+              : `✨ CONNECTED IN ${score} REVEAL${score > 1 ? 'S' : ''}!`) + livesTag
+          : isEs
+            ? '❌ Conexión Fallida · 💔 Sin vidas'
+            : '❌ Connection Missed · 💔 Out of lives';
         break;
       }
       case 'player_chain': {
-        titleLine = isEs
-          ? `⚽ Playmaker: Cadena de Jugadores #${puzzleNum}`
-          : `⚽ Playmaker: Player Chain #${puzzleNum}`;
+        titleLine = titleFor('Player Chain', 'Cadena de Jugadores');
         subLine = isEs
           ? `🔗 Cadena de Compañeros (${maxScore} Pasos)`
           : `🔗 Teammate Chain (${maxScore} Steps)`;
-        if (opts.didInstantWin) {
-          statusLine = isEs
-            ? `⭐️ ¡VICTORIA DIRECTA! · 🎯 ¡Conexión en 1 solo paso!`
-            : `⭐️ INSTANT WIN! · 🎯 1-step direct teammate connection!`;
-        } else {
-          if (isEs) {
-            statusLine = won
-              ? `✅ ¡CADENA PERFECTA! · ❤️ ${lives} vidas`
-              : isPartial
-                ? `🎖️ ¡CADENA SUPERADA! · ${score}/${maxScore} pasos resueltos · ❤️ ${lives} vidas`
-                : `🎯 ${score}/${maxScore} pasos resueltos · ❤️ ${lives} vidas`;
-          } else {
-            statusLine = won
-              ? `✅ PERFECT CHAIN! · ❤️ ${lives} left`
-              : isPartial
-                ? `🎖️ CHAIN SURVIVED! · ${score}/${maxScore} steps solved · ❤️ ${lives} left`
-                : `🎯 ${score}/${maxScore} steps solved · ❤️ ${lives} left`;
-          }
-        }
+        statusLine = opts.didInstantWin
+          ? isEs
+            ? '⭐️ ¡VICTORIA DIRECTA! · 🎯 ¡Conexión en 1 solo paso!'
+            : '⭐️ INSTANT WIN! · 🎯 1-step direct teammate connection!'
+          : isEs
+            ? statusFor(
+                '✅ ¡CADENA PERFECTA!',
+                `🎖️ ¡CADENA SUPERADA! · ${score}/${maxScore} pasos resueltos`,
+                `🎯 ${score}/${maxScore} pasos resueltos`
+              )
+            : statusFor(
+                '✅ PERFECT CHAIN!',
+                `🎖️ CHAIN SURVIVED! · ${score}/${maxScore} steps solved`,
+                `🎯 ${score}/${maxScore} steps solved`
+              );
         break;
       }
       case 'top_scorers': {
-        titleLine = isEs
-          ? `⚽ Playmaker: Máximos Goleadores #${puzzleNum}`
-          : `⚽ Playmaker: Top Scorers #${puzzleNum}`;
+        titleLine = titleFor('Top Scorers', 'Máximos Goleadores');
         const target =
           opts.targetName ||
           (typeof DAILY_SCORERS_GAME !== 'undefined'
@@ -5132,25 +5041,21 @@
               ? 'Bota de Oro'
               : 'Golden Boot');
         subLine = isEs ? `🏆 ${target} Bota de Oro` : `🏆 ${target} Golden Boot`;
-        if (isEs) {
-          statusLine = won
-            ? `👑 ¡TODOS LOS ${maxScore} GOLEADORES ENCONTRADOS! · ❤️ ${lives} vidas`
-            : isPartial
-              ? `🎖️ ¡TABLERO COMPLETADO! · ${score}/${maxScore} goleadores adivinados · ❤️ ${lives} vidas`
-              : `🎯 ${score}/${maxScore} goleadores adivinados · ❤️ ${lives} vidas`;
-        } else {
-          statusLine = won
-            ? `👑 ALL ${maxScore} TOP SCORERS FOUND! · ❤️ ${lives} left`
-            : isPartial
-              ? `🎖️ BOARD CLEARED! · ${score}/${maxScore} top scorers guessed · ❤️ ${lives} left`
-              : `🎯 ${score}/${maxScore} top scorers guessed · ❤️ ${lives} left`;
-        }
+        statusLine = isEs
+          ? statusFor(
+              `👑 ¡TODOS LOS ${maxScore} GOLEADORES ENCONTRADOS!`,
+              `🎖️ ¡TABLERO COMPLETADO! · ${score}/${maxScore} goleadores adivinados`,
+              `🎯 ${score}/${maxScore} goleadores adivinados`
+            )
+          : statusFor(
+              `👑 ALL ${maxScore} TOP SCORERS FOUND!`,
+              `🎖️ BOARD CLEARED! · ${score}/${maxScore} top scorers guessed`,
+              `🎯 ${score}/${maxScore} top scorers guessed`
+            );
         break;
       }
       case 'passport_fc': {
-        titleLine = isEs
-          ? `⚽ Playmaker: Pasaporte FC #${puzzleNum}`
-          : `⚽ Playmaker: Passport FC #${puzzleNum}`;
+        titleLine = titleFor('Passport FC', 'Pasaporte FC');
         const club =
           opts.targetName ||
           (typeof DAILY_PASSPORT_GAME !== 'undefined'
@@ -5159,72 +5064,59 @@
               ? 'Pasaporte de Club'
               : 'Club Passport');
         subLine = isEs ? `✈️ Pasaporte de Club: ${club}` : `✈️ Club Passport: ${club}`;
-        if (isEs) {
-          statusLine = won
-            ? `🌟 ¡PASAPORTE COMPLETADO! · ❤️ ${lives} vidas`
-            : isPartial
-              ? `🎖️ ¡PASAPORTE SUPERADO! · ${score}/${maxScore} sellos obtenidos · ❤️ ${lives} vidas`
-              : `🎯 ${score}/${maxScore} sellos obtenidos · ❤️ ${lives} vidas`;
-        } else {
-          statusLine = won
-            ? `🌟 PASSPORT COMPLETED! · ❤️ ${lives} left`
-            : isPartial
-              ? `🎖️ LADDER SURVIVED! · ${score}/${maxScore} stamps collected · ❤️ ${lives} left`
-              : `🎯 ${score}/${maxScore} stamps collected · ❤️ ${lives} left`;
-        }
+        statusLine = isEs
+          ? statusFor(
+              '🌟 ¡PASAPORTE COMPLETADO!',
+              `🎖️ ¡PASAPORTE SUPERADO! · ${score}/${maxScore} sellos obtenidos`,
+              `🎯 ${score}/${maxScore} sellos obtenidos`
+            )
+          : statusFor(
+              '🌟 PASSPORT COMPLETED!',
+              `🎖️ LADDER SURVIVED! · ${score}/${maxScore} stamps collected`,
+              `🎯 ${score}/${maxScore} stamps collected`
+            );
         break;
       }
       case 'played_with': {
-        titleLine = isEs
-          ? `⚽ Playmaker: Jugó Con #${puzzleNum}`
-          : `⚽ Playmaker: Played With #${puzzleNum}`;
-        subLine = isEs ? `🤝 Compañeros del Jugador Misterioso` : `🤝 Mystery Player Teammates`;
-        if (isEs) {
-          statusLine = won
-            ? `🏆 ¡JUGADOR MISTERIOSO ADIVINADO! (${score}/${maxScore}) · ❤️ ${lives} vidas`
-            : isPartial
-              ? `🎖️ ${score}/${maxScore} · ❤️ ${lives} vidas`
-              : `❌ Jugador Misterioso Fallado · ❤️ ${lives} vidas`;
-        } else {
-          statusLine = won
-            ? `🏆 MYSTERY PLAYER SOLVED! (${score}/${maxScore}) · ❤️ ${lives} left`
-            : isPartial
-              ? `🎖️ ${score}/${maxScore} · ❤️ ${lives} left`
-              : `❌ Mystery Player Missed · ❤️ ${lives} left`;
-        }
+        titleLine = titleFor('Played With', 'Jugó Con');
+        subLine = isEs ? '🤝 Compañeros del Jugador Misterioso' : '🤝 Mystery Player Teammates';
+        statusLine = isEs
+          ? statusFor(
+              `🏆 ¡JUGADOR MISTERIOSO ADIVINADO! (${score}/${maxScore})`,
+              `🎖️ ${score}/${maxScore}`,
+              '❌ Jugador Misterioso Fallado'
+            )
+          : statusFor(
+              `🏆 MYSTERY PLAYER SOLVED! (${score}/${maxScore})`,
+              `🎖️ ${score}/${maxScore}`,
+              '❌ Mystery Player Missed'
+            );
         break;
       }
       case 'this_and_that': {
-        titleLine = isEs
-          ? `⚽ Playmaker: Esto y Aquello #${puzzleNum}`
-          : `⚽ Playmaker: This & That #${puzzleNum}`;
+        titleLine = titleFor('This & That', 'Esto y Aquello');
         const rawTarget = (opts.targetName || '').trim();
-        const isGenericTarget =
-          !rawTarget || /^(this\s*&\s*that|esto\s+y\s+aquello)$/i.test(rawTarget);
-        subLine = isGenericTarget
-          ? isEs
-            ? `🔀 Intersección de Futbolistas`
-            : `🔀 Footballer Intersection`
-          : `🔀 ${rawTarget}`;
-        if (isEs) {
-          statusLine = won
-            ? `🏆 ¡TODOS LOS ${maxScore} JUGADORES ENCONTRADOS! · ❤️ ${lives} vidas`
-            : isPartial
-              ? `🎖️ ¡INTERSECCIÓN SUPERADA! · ${score}/${maxScore} jugadores encontrados · ❤️ ${lives} vidas`
-              : `🎯 ${score}/${maxScore} jugadores encontrados · ❤️ ${lives} vidas`;
-        } else {
-          statusLine = won
-            ? `🏆 ALL ${maxScore} PLAYERS FOUND! · ❤️ ${lives} left`
-            : isPartial
-              ? `🎖️ INTERSECTION SURVIVED! · ${score}/${maxScore} players found · ❤️ ${lives} left`
-              : `🎯 ${score}/${maxScore} players found · ❤️ ${lives} left`;
-        }
+        subLine =
+          !rawTarget || /^(this\s*&\s*that|esto\s+y\s+aquello)$/i.test(rawTarget)
+            ? isEs
+              ? '🔀 Intersección de Futbolistas'
+              : '🔀 Footballer Intersection'
+            : `🔀 ${rawTarget}`;
+        statusLine = isEs
+          ? statusFor(
+              `🏆 ¡TODOS LOS ${maxScore} JUGADORES ENCONTRADOS!`,
+              `🎖️ ¡INTERSECCIÓN SUPERADA! · ${score}/${maxScore} jugadores encontrados`,
+              `🎯 ${score}/${maxScore} jugadores encontrados`
+            )
+          : statusFor(
+              `🏆 ALL ${maxScore} PLAYERS FOUND!`,
+              `🎖️ INTERSECTION SURVIVED! · ${score}/${maxScore} players found`,
+              `🎯 ${score}/${maxScore} players found`
+            );
         break;
       }
       case 'anyone_but': {
-        titleLine = isEs
-          ? `⚽ Playmaker: Cualquiera Menos #${puzzleNum}`
-          : `⚽ Playmaker: Anyone But #${puzzleNum}`;
+        titleLine = titleFor('Anyone But', 'Cualquiera Menos');
         const excluded =
           opts.targetName ||
           (typeof DAILY_ANYONE_BUT_GAME !== 'undefined'
@@ -5233,25 +5125,23 @@
         subLine = excluded
           ? `🚫 ${excluded}`
           : isEs
-            ? `🚫 Trivia Inversa`
-            : `🚫 Inverse Football Trivia`;
-        if (isEs) {
-          statusLine = won
-            ? `🏆 ¡TODAS LAS ${maxScore} CASILLAS CONQUISTADAS! · ❤️ ${lives} vidas`
-            : isPartial
-              ? `🎖️ ¡TABLAS SUPERADAS! · ${score}/${maxScore} resueltas · ❤️ ${lives} vidas`
-              : `🎯 ${score}/${maxScore} resueltas · ❤️ ${lives} vidas`;
-        } else {
-          statusLine = won
-            ? `🏆 ALL ${maxScore} SLOTS CONQUERED! · ❤️ ${lives} left`
-            : isPartial
-              ? `🎖️ TABLES SURVIVED! · ${score}/${maxScore} solved · ❤️ ${lives} left`
-              : `🎯 ${score}/${maxScore} solved · ❤️ ${lives} left`;
-        }
+            ? '🚫 Trivia Inversa'
+            : '🚫 Inverse Football Trivia';
+        statusLine = isEs
+          ? statusFor(
+              `🏆 ¡TODAS LAS ${maxScore} CASILLAS CONQUISTADAS!`,
+              `🎖️ ¡TABLAS SUPERADAS! · ${score}/${maxScore} resueltas`,
+              `🎯 ${score}/${maxScore} resueltas`
+            )
+          : statusFor(
+              `🏆 ALL ${maxScore} SLOTS CONQUERED!`,
+              `🎖️ TABLES SURVIVED! · ${score}/${maxScore} solved`,
+              `🎯 ${score}/${maxScore} solved`
+            );
         break;
       }
       case 'linem_up': {
-        titleLine = `⚽ Playmaker: Lin'em Up #${puzzleNum}`;
+        titleLine = titleFor("Lin'em Up");
         const clash =
           opts.targetName ||
           (typeof DAILY_LINEM_UP_GAME !== 'undefined'
@@ -5260,25 +5150,21 @@
               ? 'Alineación Histórica'
               : 'Historic Lineup');
         subLine = `🏆 ${clash}`;
-        if (isEs) {
-          statusLine = won
-            ? `🏆 ¡TODOS LOS ${maxScore} TITULARES ENCONTRADOS! · ❤️ ${lives} vidas`
-            : isPartial
-              ? `🎖️ ¡ALINEACIÓN SUPERADA! · ${score}/${maxScore} titulares acertados · ❤️ ${lives} vidas`
-              : `🎯 ${score}/${maxScore} titulares acertados · ❤️ ${lives} vidas`;
-        } else {
-          statusLine = won
-            ? `🏆 ALL ${maxScore} STARTERS FOUND! · ❤️ ${lives} left`
-            : isPartial
-              ? `🎖️ LINEUP SURVIVED! · ${score}/${maxScore} starters solved · ❤️ ${lives} left`
-              : `🎯 ${score}/${maxScore} starters solved · ❤️ ${lives} left`;
-        }
+        statusLine = isEs
+          ? statusFor(
+              `🏆 ¡TODOS LOS ${maxScore} TITULARES ENCONTRADOS!`,
+              `🎖️ ¡ALINEACIÓN SUPERADA! · ${score}/${maxScore} titulares acertados`,
+              `🎯 ${score}/${maxScore} titulares acertados`
+            )
+          : statusFor(
+              `🏆 ALL ${maxScore} STARTERS FOUND!`,
+              `🎖️ LINEUP SURVIVED! · ${score}/${maxScore} starters solved`,
+              `🎯 ${score}/${maxScore} starters solved`
+            );
         break;
       }
       case 'teammates': {
-        titleLine = isEs
-          ? `⚽ Playmaker: Compañeros #${puzzleNum}`
-          : `⚽ Playmaker: Teammates #${puzzleNum}`;
+        titleLine = titleFor('Teammates', 'Compañeros');
         const starName =
           (opts.targetName || '').trim() ||
           (typeof TEAMMATES_DATA !== 'undefined' &&
@@ -5291,52 +5177,35 @@
               : "Today's Star");
         subLine = `📸 ${starName}`;
         const isFullWin = outcome === 'win' || (won && !isPartial);
-        if (isEs) {
-          statusLine = isFullWin
+        statusLine = isEs
+          ? isFullWin
             ? `🏆 ¡TODOS LOS ${maxScore} COMPAÑEROS ADIVINADOS!`
-            : isPartial
-              ? `🎖️ ${score}/${maxScore} compañeros adivinados`
-              : `🎯 ${score}/${maxScore} compañeros adivinados`;
-        } else {
-          statusLine = isFullWin
+            : `${isPartial ? '🎖️' : '🎯'} ${score}/${maxScore} compañeros adivinados`
+          : isFullWin
             ? `🏆 ALL ${maxScore} TEAMMATES NAMED!`
-            : isPartial
-              ? `🎖️ ${score}/${maxScore} teammates named`
-              : `🎯 ${score}/${maxScore} teammates named`;
-        }
+            : `${isPartial ? '🎖️' : '🎯'} ${score}/${maxScore} teammates named`;
         break;
       }
       default: {
-        titleLine = `⚽ Playmaker: ${fallbackGameName} #${puzzleNum}`;
-        if (isEs) {
-          statusLine = won
-            ? `✅ ${score}/${maxScore} correctos · ❤️ ${lives} vidas`
-            : isPartial
-              ? `🎖️ ${score}/${maxScore} correctos · ❤️ ${lives} vidas`
-              : `❌ ${score}/${maxScore} correctos · ❤️ ${lives} vidas`;
-        } else {
-          statusLine = won
-            ? `✅ ${score}/${maxScore} correct · ❤️ ${lives} left`
-            : isPartial
-              ? `🎖️ ${score}/${maxScore} correct · ❤️ ${lives} left`
-              : `❌ ${score}/${maxScore} correct · ❤️ ${lives} left`;
-        }
+        titleLine = titleFor(fallbackGameName);
+        const unit = isEs ? 'correctos' : 'correct';
+        statusLine = statusFor(
+          `✅ ${score}/${maxScore} ${unit}`,
+          `🎖️ ${score}/${maxScore} ${unit}`,
+          `❌ ${score}/${maxScore} ${unit}`
+        );
         break;
       }
     }
 
-    const lines = [titleLine, subLine, emojiGrid, statusLine, challengeLine, `🔗 ${url}`].filter(
-      Boolean
-    );
-
-    return lines.join('\n');
+    return [titleLine, subLine, emojiGrid, statusLine, challengeLine, `🔗 ${url}`]
+      .filter(Boolean)
+      .join('\n');
   }
 
   function isMobileOrTouchDevice() {
     if (typeof navigator === 'undefined') return false;
-    if (typeof navigator.maxTouchPoints === 'number' && navigator.maxTouchPoints > 0) {
-      return true;
-    }
+    if (typeof navigator.maxTouchPoints === 'number' && navigator.maxTouchPoints > 0) return true;
     const ua = typeof navigator.userAgent === 'string' ? navigator.userAgent : '';
     if (/Android|iPhone|iPad|iPod|Mobile|webOS|BlackBerry|IEMobile|Opera Mini/i.test(ua)) {
       return true;
@@ -5352,25 +5221,8 @@
   function _performClipboardShare(opts, shareSource, resolvedGameId, resolvedPuzzleNum) {
     const text = buildShareText(opts, shareSource);
     const shareUrl = buildShareUrl(opts.url, shareSource, resolvedGameId, resolvedPuzzleNum);
-
-    trackEvent('share', {
-      method: 'clipboard',
-      shareChannel: shareSource,
-      shareUrl: shareUrl,
-      extraDetails: `share_channel: ${shareSource}`,
-      gameId: resolvedGameId,
-      won: opts.won,
-      outcome: opts.outcome || (opts.won ? 'win' : opts.isPartial ? 'partial' : 'loss'),
-      score: opts.score,
-      maxScore: opts.maxScore,
-      lives: opts.lives,
-    });
-
-    const copiedMsg =
-      typeof FootyI18n !== 'undefined' && FootyI18n.t
-        ? FootyI18n.t('copied_toast', 'Copied result to clipboard!')
-        : 'Copied result to clipboard!';
-
+    _trackShareEvent('clipboard', shareSource, shareUrl, resolvedGameId, opts);
+    const copiedMsg = _tKey('copied_toast', 'Copied result to clipboard!');
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard
         .writeText(text)
@@ -5395,10 +5247,10 @@
     const meta = getActiveGameMetadata();
     const resolvedGameId = opts.gameId || meta.gameId;
     const resolvedPuzzleNum = opts.puzzleNum !== undefined ? opts.puzzleNum : meta.puzzleNum;
-    const forceClipboard = !!opts.forceClipboard;
+    const fallbackSource = opts.source || opts.shareSource || 'share';
 
     if (
-      !forceClipboard &&
+      !opts.forceClipboard &&
       typeof navigator !== 'undefined' &&
       typeof navigator.share === 'function' &&
       isMobileOrTouchDevice()
@@ -5414,47 +5266,21 @@
           : fullText;
 
       try {
-        const sharePromise = navigator.share({
-          title,
-          text: shareBody,
-          url: shareUrl,
-        });
-        Promise.resolve(sharePromise)
+        Promise.resolve(navigator.share({ title, text: shareBody, url: shareUrl }))
           .then(() => {
-            trackEvent('share', {
-              method: 'web_share',
-              shareChannel: webShareSource,
-              shareUrl: shareUrl,
-              extraDetails: `share_channel: ${webShareSource}`,
-              gameId: resolvedGameId,
-              won: opts.won,
-              outcome: opts.outcome || (opts.won ? 'win' : opts.isPartial ? 'partial' : 'loss'),
-              score: opts.score,
-              maxScore: opts.maxScore,
-              lives: opts.lives,
-            });
+            _trackShareEvent('web_share', webShareSource, shareUrl, resolvedGameId, opts);
           })
           .catch((err) => {
-            if (err && err.name === 'AbortError') {
-              return;
-            }
-            _performClipboardShare(
-              opts,
-              opts.source || opts.shareSource || 'share',
-              resolvedGameId,
-              resolvedPuzzleNum
-            );
+            if (err && err.name === 'AbortError') return;
+            _performClipboardShare(opts, fallbackSource, resolvedGameId, resolvedPuzzleNum);
           });
         return;
       } catch (err) {
-        if (err && err.name === 'AbortError') {
-          return;
-        }
+        if (err && err.name === 'AbortError') return;
       }
     }
 
-    const shareSource = opts.source || opts.shareSource || 'share';
-    _performClipboardShare(opts, shareSource, resolvedGameId, resolvedPuzzleNum);
+    _performClipboardShare(opts, fallbackSource, resolvedGameId, resolvedPuzzleNum);
   }
 
   /**
@@ -5473,36 +5299,19 @@
     const resolvedPuzzleNum = opts.puzzleNum !== undefined ? opts.puzzleNum : meta.puzzleNum;
     const text = buildShareText(opts, shareSource);
     const shareUrl = buildShareUrl(opts.url, shareSource, resolvedGameId, resolvedPuzzleNum);
-
-    trackEvent('share', {
-      method: 'whatsapp',
-      shareChannel: shareSource,
-      shareUrl: shareUrl,
-      extraDetails: `share_channel: ${shareSource}`,
-      gameId: resolvedGameId,
-      won: opts.won,
-      outcome: opts.outcome || (opts.won ? 'win' : opts.isPartial ? 'partial' : 'loss'),
-      score: opts.score,
-      maxScore: opts.maxScore,
-      lives: opts.lives,
-    });
-
-    const waUrl = 'https://api.whatsapp.com/send?text=' + encodeURIComponent(text);
-    window.open(waUrl, '_blank', 'noopener,noreferrer');
+    _trackShareEvent('whatsapp', shareSource, shareUrl, resolvedGameId, opts);
+    window.open(
+      'https://api.whatsapp.com/send?text=' + encodeURIComponent(text),
+      '_blank',
+      'noopener,noreferrer'
+    );
   }
 
   function buildEmojiGrid(score, maxScore, won, isPartial = false) {
     const cells = [];
     for (let i = 0; i < maxScore; i++) {
-      if (i < score) {
-        cells.push('🟩');
-      } else if (isPartial) {
-        cells.push('🟨');
-      } else {
-        cells.push('⬛');
-      }
+      cells.push(i < score ? '🟩' : isPartial ? '🟨' : '⬛');
     }
-    // Group into rows of 5
     const rows = [];
     for (let i = 0; i < cells.length; i += 5) {
       rows.push(cells.slice(i, i + 5).join(''));
@@ -5513,19 +5322,12 @@
   function _showManualCopyBox(text) {
     if (typeof document === 'undefined' || typeof document.createElement !== 'function') return;
     const isEs = isSpanishLocale();
-    const promptText =
-      typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
-        ? (() => {
-            const val = FootyI18n.t('manual_copy_prompt', {}, isEs ? 'es' : 'en');
-            return val && val !== 'manual_copy_prompt'
-              ? val
-              : isEs
-                ? 'Copia tu resultado manualmente:'
-                : 'Copy your result manually:';
-          })()
-        : isEs
-          ? 'Copia tu resultado manualmente:'
-          : 'Copy your result manually:';
+    const promptText = _tKey(
+      'manual_copy_prompt',
+      isEs ? 'Copia tu resultado manualmente:' : 'Copy your result manually:',
+      {},
+      isEs ? 'es' : 'en'
+    );
 
     const modal = document.getElementById('result-modal');
     const modalCard =
@@ -5616,29 +5418,22 @@
     }
 
     if (copied) {
-      const copiedMsg =
-        typeof FootyI18n !== 'undefined' && FootyI18n.t
-          ? FootyI18n.t('copied_toast', 'Copied to clipboard!')
-          : 'Copied to clipboard!';
-      toast(copiedMsg, 'success');
+      toast(_tKey('copied_toast', 'Copied to clipboard!'), 'success');
       return;
     }
 
     const isEs = isSpanishLocale();
-    const failedMsg =
-      typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
-        ? (() => {
-            const val = FootyI18n.t('copy_failed_toast', {}, isEs ? 'es' : 'en');
-            return val && val !== 'copy_failed_toast'
-              ? val
-              : isEs
-                ? 'No se pudo copiar automáticamente. Copia tu resultado abajo.'
-                : 'Could not copy automatically. Copy your result below.';
-          })()
-        : isEs
+    toast(
+      _tKey(
+        'copy_failed_toast',
+        isEs
           ? 'No se pudo copiar automáticamente. Copia tu resultado abajo.'
-          : 'Could not copy automatically. Copy your result below.';
-    toast(failedMsg, 'error');
+          : 'Could not copy automatically. Copy your result below.',
+        {},
+        isEs ? 'es' : 'en'
+      ),
+      'error'
+    );
     _showManualCopyBox(text);
   }
 
@@ -5812,13 +5607,10 @@
 
     let announceMsg = toastMsg;
     if (canShowVar) {
-      const isEs = isSpanishLocale();
-      const varNote =
-        typeof FootyI18n !== 'undefined' && FootyI18n.t
-          ? FootyI18n.t('a11y_var_available', 'VAR appeal button available.')
-          : isEs
-            ? 'Botón de apelación al VAR disponible.'
-            : 'VAR appeal button available.';
+      const varNote = _tKey(
+        'a11y_var_available',
+        isSpanishLocale() ? 'Botón de apelación al VAR disponible.' : 'VAR appeal button available.'
+      );
       announceMsg = /[.!?]$/.test(toastMsg.trim())
         ? `${toastMsg.trim()} ${varNote}`
         : `${toastMsg.trim()}. ${varNote}`;
@@ -5842,9 +5634,7 @@
     card.style.setProperty('--feedback-glow', glow);
 
     const canShowReportIssue = !opts.isCorrect && !canShowVar;
-    const tFeedback = (key, fallback) =>
-      typeof FootyI18n !== 'undefined' && FootyI18n.t ? FootyI18n.t(key, fallback) : fallback;
-    const reportIssueLabel = tFeedback(
+    const reportIssueLabel = _tKey(
       'feedback_report_issue_link',
       isSpanishLocale() ? 'Reportar problema' : 'Report Issue'
     );
@@ -5862,8 +5652,8 @@
                 <div style="margin-top: 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px;">
                     <button id="fa-feedback-var-btn" class="fa-var-btn" type="button">
                         <span class="material-symbols-outlined" style="font-size: 15px;" aria-hidden="true">live_tv</span>
-                        <span>${typeof FootyI18n !== 'undefined' && FootyI18n.t ? FootyI18n.t('var_check_btn', 'Check VAR') : 'Check VAR'}</span>
-                        <span class="fa-var-badge">${typeof FootyI18n !== 'undefined' && FootyI18n.t ? FootyI18n.t('var_left_badge', { count: 1 }) : '1 left'}</span>
+                        <span>${_tKey('var_check_btn', 'Check VAR')}</span>
+                        <span class="fa-var-badge">${_tKey('var_left_badge', '1 left', { count: 1 })}</span>
                     </button>
                 </div>
                 `
@@ -7187,32 +6977,6 @@
   function buildBackInTimeLinks(gameId, maxDays, storage, currentPuzzleNum) {
     maxDays = maxDays || 7;
     const isEs = typeof FootyI18n !== 'undefined' && FootyI18n.getLang() === 'es';
-    const enLabels = [
-      'Yesterday',
-      '2 days ago',
-      '3 days ago',
-      '4 days ago',
-      '5 days ago',
-      '6 days ago',
-      '7 days ago',
-      '8 days ago',
-      '9 days ago',
-      '10 days ago',
-    ];
-    const esLabels = [
-      'Ayer',
-      'Hace 2 días',
-      'Hace 3 días',
-      'Hace 4 días',
-      'Hace 5 días',
-      'Hace 6 días',
-      'Hace 7 días',
-      'Hace 8 días',
-      'Hace 9 días',
-      'Hace 10 días',
-    ];
-    const labels = isEs ? esLabels : enLabels;
-
     const resolvedPuzzleNum =
       typeof currentPuzzleNum === 'number' && currentPuzzleNum > 0
         ? currentPuzzleNum
@@ -7222,30 +6986,22 @@
     for (let d = 1; d <= maxDays; d++) {
       if (resolvedPuzzleNum > 0) {
         const targetPuzzleNum = resolvedPuzzleNum - d;
-        if (targetPuzzleNum < 1) {
-          break;
-        }
-        const label =
-          typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
-            ? (() => {
-                const val = FootyI18n.t(
-                  'puzzle_pill',
-                  { num: targetPuzzleNum },
-                  isEs ? 'es' : 'en'
-                );
-                return val && val !== 'puzzle_pill' ? val : `Puzzle #${targetPuzzleNum}`;
-              })()
-            : `Puzzle #${targetPuzzleNum}`;
+        if (targetPuzzleNum < 1) break;
         links.push({
-          label,
+          label: _tKey(
+            'puzzle_pill',
+            `Puzzle #${targetPuzzleNum}`,
+            { num: targetPuzzleNum },
+            isEs ? 'es' : 'en'
+          ),
           href: `${gameId}_p${targetPuzzleNum}.html`,
           gameId,
           daysAgo: d,
         });
       } else {
-        const label = labels[d - 1] || (isEs ? `Hace ${d} días` : `${d} days ago`);
         links.push({
-          label,
+          label:
+            d === 1 ? (isEs ? 'Ayer' : 'Yesterday') : isEs ? `Hace ${d} días` : `${d} days ago`,
           href: `${gameId}_d${d}.html`,
           gameId,
           daysAgo: d,
