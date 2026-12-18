@@ -1777,13 +1777,13 @@
       }
 
       const useBucketIndex = normQ.length >= 2 && !cfg.filterFn;
+      let tColdStart = 0;
+      let coldBudgetExhausted = false;
 
       if (useBucketIndex) {
         const prefixKey = normQ.slice(0, 2);
         const substringFallbackPools = [];
-        let tColdStart = 0;
         let coldScanned = 0;
-        let coldBudgetExhausted = false;
 
         for (let p = 0; p < activePools.length; p++) {
           const data = activePools[p];
@@ -1809,11 +1809,12 @@
                 evaluateItem(bucket[i], bucket[i]._rank);
               }
             }
-            if (nowMs() - tColdStart >= 6) {
+            if (dataLen > 2000 && nowMs() - tColdStart >= 6) {
               coldBudgetExhausted = true;
             }
             // 2) Scan & index forward in pre-sorted pool within shared 6ms frame budget
-            if (!coldBudgetExhausted && tier1.length < maxResults * 2) {
+            //    (compact prefix shards <= 2000 items always index to completion so homonyms are never dropped under CPU jitter)
+            if ((!coldBudgetExhausted || dataLen <= 2000) && tier1.length < maxResults * 2) {
               while (poolIdx.indexedCount < dataLen) {
                 const item = indexItem(data[poolIdx.indexedCount], poolIdx.indexedCount);
                 poolIdx.addItemToBuckets(item);
@@ -1822,7 +1823,7 @@
                 coldScanned++;
                 if ((coldScanned & 127) === 0) {
                   if (tier1.length >= maxResults * 2) break;
-                  if (nowMs() - tColdStart >= 6) {
+                  if (dataLen > 2000 && nowMs() - tColdStart >= 6) {
                     coldBudgetExhausted = true;
                     break;
                   }
@@ -1881,7 +1882,11 @@
       }
 
       const strictCount = tier1.length + tier2.length + tier3.length;
-      if (normQ.length >= 4 && strictCount < maxResults) {
+      if (
+        normQ.length >= 4 &&
+        strictCount < maxResults &&
+        !(coldBudgetExhausted && strictCount > 0)
+      ) {
         const matchedItemsSet = new Set();
         for (let i = 0; i < tier1.length; i++) matchedItemsSet.add(tier1[i].item);
         for (let i = 0; i < tier2.length; i++) matchedItemsSet.add(tier2[i].item);
@@ -1889,7 +1894,12 @@
         const maxDist = normQ.length >= 7 ? 2 : 1;
         const qLen = normQ.length;
         const qHasSpace = normQ.indexOf(' ') !== -1;
-        const fuzzyBudgetMs = strictCount === 0 ? 10 : 2;
+        const fuzzyBudgetMs =
+          strictCount === 0
+            ? coldBudgetExhausted
+              ? Math.max(1, 8 - (nowMs() - tColdStart))
+              : 10
+            : 2;
         const tFuzzyStart = nowMs();
         let fuzzyChecked = 0;
         let fuzzyTimedOut = false;
