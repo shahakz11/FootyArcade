@@ -4104,249 +4104,257 @@
     }
   }
 
+  const ATTRIBUTION_STORAGE_KEYS = ['fa_url_source', 'fa_utm_medium', 'fa_utm_campaign'];
+
+  function readAttributionStorage(key) {
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        return sessionStorage.getItem(key) || '';
+      }
+    } catch (e) {}
+    return '';
+  }
+
+  function writeAttributionStorage(key, value) {
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        if (value) {
+          sessionStorage.setItem(key, value);
+        } else {
+          sessionStorage.removeItem(key);
+        }
+      }
+    } catch (e) {}
+  }
+
+  function clearAttributionStorage() {
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        ATTRIBUTION_STORAGE_KEYS.forEach((key) => sessionStorage.removeItem(key));
+      }
+    } catch (e) {}
+  }
+
+  function resolveReferrerSource() {
+    if (typeof document === 'undefined' || !document.referrer) return '';
+    const ref = document.referrer.toLowerCase();
+    const currentHost = ((window.location && window.location.hostname) || '').toLowerCase();
+
+    let isInternal = false;
+    let refHost = '';
+    try {
+      const refUrl = new URL(document.referrer);
+      refHost = refUrl.hostname.toLowerCase();
+      if (
+        refHost === currentHost ||
+        refHost === 'playmaker.best' ||
+        refHost === 'www.playmaker.best'
+      ) {
+        isInternal = true;
+      }
+    } catch (e) {
+      if (currentHost && window.location && ref.startsWith(window.location.origin)) {
+        isInternal = true;
+      }
+    }
+
+    if (isInternal) return '';
+
+    if (
+      refHost.includes('google.') ||
+      ref.includes('google.co') ||
+      ref.includes('google.com') ||
+      ref.includes('google.')
+    ) {
+      return 'google';
+    }
+    if (
+      refHost.includes('instagram.com') ||
+      ref.includes('instagram.com') ||
+      ref.includes('instagr.am')
+    ) {
+      return 'instagram';
+    }
+    if (refHost.includes('tiktok.com') || ref.includes('tiktok.com')) {
+      return 'tiktok';
+    }
+    if (
+      refHost.includes('youtube.com') ||
+      refHost.includes('youtu.be') ||
+      ref.includes('youtube.com') ||
+      ref.includes('youtu.be')
+    ) {
+      return 'youtube';
+    }
+    if (
+      refHost.includes('twitter.com') ||
+      refHost.includes('t.co') ||
+      refHost.includes('x.com') ||
+      ref.includes('twitter.com') ||
+      ref.includes('t.co') ||
+      ref.includes('x.com')
+    ) {
+      return 'twitter';
+    }
+    if (
+      refHost.includes('facebook.com') ||
+      refHost.includes('fb.com') ||
+      refHost.includes('fb.me') ||
+      ref.includes('facebook.com') ||
+      ref.includes('fb.me')
+    ) {
+      return 'facebook';
+    }
+    if (refHost.includes('threads.net') || ref.includes('threads.net')) {
+      return 'threads';
+    }
+    if (ref.includes('whatsapp') || ref.includes('wa.me')) {
+      return 'whatsapp';
+    }
+    if (
+      refHost.includes('reddit.com') ||
+      refHost.includes('redd.it') ||
+      ref.includes('reddit.com')
+    ) {
+      return 'reddit';
+    }
+    if (
+      refHost.includes('linkedin.com') ||
+      refHost.includes('lnkd.in') ||
+      ref.includes('linkedin.com')
+    ) {
+      return 'linkedin';
+    }
+    if (
+      refHost.includes('telegram.org') ||
+      refHost.includes('t.me') ||
+      ref.includes('telegram.org') ||
+      ref.includes('t.me')
+    ) {
+      return 'telegram';
+    }
+    if (
+      refHost.includes('discord.com') ||
+      refHost.includes('discord.gg') ||
+      ref.includes('discord.com')
+    ) {
+      return 'discord';
+    }
+    if (refHost.includes('bing.com') || ref.includes('bing.com')) {
+      return 'bing';
+    }
+    if (
+      refHost.includes('yahoo.com') ||
+      refHost.includes('yahoo.co') ||
+      ref.includes('yahoo.com')
+    ) {
+      return 'yahoo';
+    }
+    if (refHost.includes('duckduckgo.com') || ref.includes('duckduckgo.com')) {
+      return 'duckduckgo';
+    }
+    if (
+      refHost.includes('pinterest.com') ||
+      refHost.includes('pin.it') ||
+      ref.includes('pinterest.com')
+    ) {
+      return 'pinterest';
+    }
+
+    if (refHost) {
+      const cleanDomain = refHost.replace(/^www\./, '');
+      if (cleanDomain) return cleanDomain;
+    }
+
+    return '';
+  }
+
+  /**
+   * Captures and returns non-identifying landing campaign attribution
+   * (urlSource, utmMedium, utmCampaign) in tab-scoped sessionStorage.
+   * Never writes storage when consent is explicitly denied.
+   */
+  function getAttributionContext() {
+    if (typeof window === 'undefined' || !window.location) {
+      return { urlSource: '', utmMedium: '', utmCampaign: '' };
+    }
+    if (typeof FootyConsent !== 'undefined' && FootyConsent.getConsent() === 'denied') {
+      return { urlSource: '', utmMedium: '', utmCampaign: '' };
+    }
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const rawSource =
+        params.get('utm_source') ||
+        params.get('ref') ||
+        params.get('source') ||
+        params.get('referrer');
+      const rawMedium = params.get('utm_medium');
+      const rawCampaign = params.get('utm_campaign');
+
+      let explicitUrlSource = '';
+      if (rawSource && rawSource.trim()) {
+        explicitUrlSource = rawSource.trim().toLowerCase();
+      } else if (params.get('gclid')) {
+        explicitUrlSource = 'google_ads';
+      } else if (params.get('fbclid')) {
+        explicitUrlSource = 'facebook';
+      } else if (params.get('ttclid')) {
+        explicitUrlSource = 'tiktok';
+      } else if (params.get('twclid')) {
+        explicitUrlSource = 'twitter';
+      } else if (params.get('msclkid')) {
+        explicitUrlSource = 'bing';
+      }
+
+      const prevStoredSource = readAttributionStorage('fa_url_source');
+      let urlSource = explicitUrlSource || prevStoredSource;
+      if (!urlSource) {
+        urlSource = resolveReferrerSource();
+      }
+      if (urlSource) {
+        writeAttributionStorage('fa_url_source', urlSource);
+      }
+
+      const sourceChanged = Boolean(
+        explicitUrlSource && prevStoredSource && explicitUrlSource !== prevStoredSource
+      );
+
+      let utmMedium = '';
+      if (rawMedium && rawMedium.trim()) {
+        utmMedium = rawMedium.trim().toLowerCase();
+        writeAttributionStorage('fa_utm_medium', utmMedium);
+      } else if (sourceChanged) {
+        writeAttributionStorage('fa_utm_medium', '');
+      } else {
+        utmMedium = readAttributionStorage('fa_utm_medium');
+      }
+
+      let utmCampaign = '';
+      if (rawCampaign && rawCampaign.trim()) {
+        utmCampaign = rawCampaign.trim().toLowerCase();
+        writeAttributionStorage('fa_utm_campaign', utmCampaign);
+      } else if (sourceChanged) {
+        writeAttributionStorage('fa_utm_campaign', '');
+      } else {
+        utmCampaign = readAttributionStorage('fa_utm_campaign');
+      }
+
+      return { urlSource, utmMedium, utmCampaign };
+    } catch (e) {
+      return { urlSource: '', utmMedium: '', utmCampaign: '' };
+    }
+  }
+
+  function captureLandingAttribution() {
+    return getAttributionContext();
+  }
+
   /**
    * Detects incoming traffic source from URL query parameters (utm_source, ref, source, referrer, click IDs)
    * or session storage, or document.referrer (google, instagram, tiktok, youtube, twitter, facebook, etc.).
    */
   function getUrlSource() {
-    if (typeof window === 'undefined' || !window.location) return '';
-    try {
-      const params = new URLSearchParams(window.location.search);
-      const source =
-        params.get('utm_source') ||
-        params.get('ref') ||
-        params.get('source') ||
-        params.get('referrer');
-      if (source) {
-        const cleanSource = source.trim().toLowerCase();
-        try {
-          sessionStorage.setItem('fa_url_source', cleanSource);
-        } catch (e) {}
-        return cleanSource;
-      }
-
-      // Check ad platform click IDs
-      if (params.get('gclid')) {
-        try {
-          sessionStorage.setItem('fa_url_source', 'google_ads');
-        } catch (e) {}
-        return 'google_ads';
-      }
-      if (params.get('fbclid')) {
-        try {
-          sessionStorage.setItem('fa_url_source', 'facebook');
-        } catch (e) {}
-        return 'facebook';
-      }
-      if (params.get('ttclid')) {
-        try {
-          sessionStorage.setItem('fa_url_source', 'tiktok');
-        } catch (e) {}
-        return 'tiktok';
-      }
-      if (params.get('twclid')) {
-        try {
-          sessionStorage.setItem('fa_url_source', 'twitter');
-        } catch (e) {}
-        return 'twitter';
-      }
-      if (params.get('msclkid')) {
-        try {
-          sessionStorage.setItem('fa_url_source', 'bing');
-        } catch (e) {}
-        return 'bing';
-      }
-
-      const stored = sessionStorage.getItem('fa_url_source');
-      if (stored) return stored;
-
-      // Fallback to document.referrer if available
-      if (typeof document !== 'undefined' && document.referrer) {
-        const ref = document.referrer.toLowerCase();
-        const currentHost = (window.location.hostname || '').toLowerCase();
-
-        let isInternal = false;
-        let refHost = '';
-        try {
-          const refUrl = new URL(document.referrer);
-          refHost = refUrl.hostname.toLowerCase();
-          if (
-            refHost === currentHost ||
-            refHost === 'playmaker.best' ||
-            refHost === 'www.playmaker.best'
-          ) {
-            isInternal = true;
-          }
-        } catch (e) {
-          if (currentHost && ref.startsWith(window.location.origin)) {
-            isInternal = true;
-          }
-        }
-
-        if (!isInternal) {
-          if (
-            refHost.includes('google.') ||
-            ref.includes('google.co') ||
-            ref.includes('google.com') ||
-            ref.includes('google.')
-          ) {
-            try {
-              sessionStorage.setItem('fa_url_source', 'google');
-            } catch (e) {}
-            return 'google';
-          }
-          if (
-            refHost.includes('instagram.com') ||
-            ref.includes('instagram.com') ||
-            ref.includes('instagr.am')
-          ) {
-            try {
-              sessionStorage.setItem('fa_url_source', 'instagram');
-            } catch (e) {}
-            return 'instagram';
-          }
-          if (refHost.includes('tiktok.com') || ref.includes('tiktok.com')) {
-            try {
-              sessionStorage.setItem('fa_url_source', 'tiktok');
-            } catch (e) {}
-            return 'tiktok';
-          }
-          if (
-            refHost.includes('youtube.com') ||
-            refHost.includes('youtu.be') ||
-            ref.includes('youtube.com') ||
-            ref.includes('youtu.be')
-          ) {
-            try {
-              sessionStorage.setItem('fa_url_source', 'youtube');
-            } catch (e) {}
-            return 'youtube';
-          }
-          if (
-            refHost.includes('twitter.com') ||
-            refHost.includes('t.co') ||
-            refHost.includes('x.com') ||
-            ref.includes('twitter.com') ||
-            ref.includes('t.co') ||
-            ref.includes('x.com')
-          ) {
-            try {
-              sessionStorage.setItem('fa_url_source', 'twitter');
-            } catch (e) {}
-            return 'twitter';
-          }
-          if (
-            refHost.includes('facebook.com') ||
-            refHost.includes('fb.com') ||
-            refHost.includes('fb.me') ||
-            ref.includes('facebook.com') ||
-            ref.includes('fb.me')
-          ) {
-            try {
-              sessionStorage.setItem('fa_url_source', 'facebook');
-            } catch (e) {}
-            return 'facebook';
-          }
-          if (refHost.includes('threads.net') || ref.includes('threads.net')) {
-            try {
-              sessionStorage.setItem('fa_url_source', 'threads');
-            } catch (e) {}
-            return 'threads';
-          }
-          if (ref.includes('whatsapp') || ref.includes('wa.me')) {
-            try {
-              sessionStorage.setItem('fa_url_source', 'whatsapp');
-            } catch (e) {}
-            return 'whatsapp';
-          }
-          if (
-            refHost.includes('reddit.com') ||
-            refHost.includes('redd.it') ||
-            ref.includes('reddit.com')
-          ) {
-            try {
-              sessionStorage.setItem('fa_url_source', 'reddit');
-            } catch (e) {}
-            return 'reddit';
-          }
-          if (
-            refHost.includes('linkedin.com') ||
-            refHost.includes('lnkd.in') ||
-            ref.includes('linkedin.com')
-          ) {
-            try {
-              sessionStorage.setItem('fa_url_source', 'linkedin');
-            } catch (e) {}
-            return 'linkedin';
-          }
-          if (
-            refHost.includes('telegram.org') ||
-            refHost.includes('t.me') ||
-            ref.includes('telegram.org') ||
-            ref.includes('t.me')
-          ) {
-            try {
-              sessionStorage.setItem('fa_url_source', 'telegram');
-            } catch (e) {}
-            return 'telegram';
-          }
-          if (
-            refHost.includes('discord.com') ||
-            refHost.includes('discord.gg') ||
-            ref.includes('discord.com')
-          ) {
-            try {
-              sessionStorage.setItem('fa_url_source', 'discord');
-            } catch (e) {}
-            return 'discord';
-          }
-          if (refHost.includes('bing.com') || ref.includes('bing.com')) {
-            try {
-              sessionStorage.setItem('fa_url_source', 'bing');
-            } catch (e) {}
-            return 'bing';
-          }
-          if (
-            refHost.includes('yahoo.com') ||
-            refHost.includes('yahoo.co') ||
-            ref.includes('yahoo.com')
-          ) {
-            try {
-              sessionStorage.setItem('fa_url_source', 'yahoo');
-            } catch (e) {}
-            return 'yahoo';
-          }
-          if (refHost.includes('duckduckgo.com') || ref.includes('duckduckgo.com')) {
-            try {
-              sessionStorage.setItem('fa_url_source', 'duckduckgo');
-            } catch (e) {}
-            return 'duckduckgo';
-          }
-          if (
-            refHost.includes('pinterest.com') ||
-            refHost.includes('pin.it') ||
-            ref.includes('pinterest.com')
-          ) {
-            try {
-              sessionStorage.setItem('fa_url_source', 'pinterest');
-            } catch (e) {}
-            return 'pinterest';
-          }
-
-          // Generic external domain fallback
-          if (refHost) {
-            const cleanDomain = refHost.replace(/^www\./, '');
-            if (cleanDomain) {
-              try {
-                sessionStorage.setItem('fa_url_source', cleanDomain);
-              } catch (e) {}
-              return cleanDomain;
-            }
-          }
-        }
-      }
-    } catch (e) {}
-    return '';
+    return getAttributionContext().urlSource;
   }
 
   /**
@@ -4724,9 +4732,9 @@
 
     trackEvent('share', {
       method: 'clipboard',
-      urlSource: shareSource,
+      shareChannel: shareSource,
       shareUrl: shareUrl,
-      extraDetails: `source: ${shareSource}`,
+      extraDetails: `share_channel: ${shareSource}`,
       gameId: resolvedGameId,
       won: opts.won,
       outcome: opts.outcome || (opts.won ? 'win' : opts.isPartial ? 'partial' : 'loss'),
@@ -4767,9 +4775,9 @@
 
     trackEvent('share', {
       method: 'whatsapp',
-      urlSource: shareSource,
+      shareChannel: shareSource,
       shareUrl: shareUrl,
-      extraDetails: `source: ${shareSource}`,
+      extraDetails: `share_channel: ${shareSource}`,
       gameId: resolvedGameId,
       won: opts.won,
       outcome: opts.outcome || (opts.won ? 'win' : opts.isPartial ? 'partial' : 'loss'),
@@ -6505,6 +6513,7 @@
             sessionStorage.removeItem('footy_session_id');
           }
         } catch (e) {}
+        clearAttributionStorage();
       }
 
       if (typeof window !== 'undefined' && typeof window.gtag === 'function') {
@@ -6517,6 +6526,9 @@
       }
 
       if (normalized === 'granted' && typeof trackEvent === 'function') {
+        if (!hasTrackedPageView) {
+          trackEvent('page_view');
+        }
         trackEvent('cookie_consent_decision', { consent_status: normalized });
       }
 
@@ -6792,6 +6804,9 @@
 
   function initAnalyticsAndConsent() {
     const consent = FootyConsent.getConsent();
+    if (consent !== 'denied') {
+      captureLandingAttribution();
+    }
     if (!consent) {
       FootyConsent.showBanner();
     } else {
@@ -6946,6 +6961,7 @@
   }
 
   const GAME_START_TRIGGER_EVENTS = new Set(['guess', 'hint', 'skip', 'give_up', 'extra_life']);
+  let hasTrackedPageView = false;
   let hasTrackedGameStart = false;
   let hasRestoredCompletedPuzzle = false;
 
@@ -6991,6 +7007,10 @@
       }
     }
 
+    if (eventName === 'page_view') {
+      hasTrackedPageView = true;
+    }
+
     if (eventName === 'game_start') {
       if (hasTrackedGameStart) {
         return;
@@ -7006,13 +7026,15 @@
         startParams.contentPuzzleId = params.contentPuzzleId;
       if (params.locale !== undefined) startParams.locale = params.locale;
       if (params.isBackInTime !== undefined) startParams.isBackInTime = params.isBackInTime;
-      if (params.urlSource !== undefined) startParams.urlSource = params.urlSource;
-      if (params.source !== undefined) startParams.source = params.source;
       trackEvent('game_start', startParams);
     }
 
     const meta = getActiveGameMetadata();
-    const urlSource = params.urlSource || params.source || getUrlSource();
+    const attribution = getAttributionContext();
+    const urlSource = attribution.urlSource;
+    const utmMedium = attribution.utmMedium;
+    const utmCampaign = attribution.utmCampaign;
+    const shareChannel = params.shareChannel || params.share_channel || '';
     const locale = getActiveLocale(params);
 
     let extraDetails = params.extraDetails || '';
@@ -7071,12 +7093,15 @@
       urlSource: urlSource,
       source: urlSource,
       trafficSource: urlSource,
+      utmMedium: utmMedium,
+      utmCampaign: utmCampaign,
       referrer: typeof document !== 'undefined' ? document.referrer || '' : '',
       method: params.method || '',
       shareUrl: params.shareUrl || '',
       timestamp: new Date().toISOString(),
     };
 
+    if (shareChannel) payload.shareChannel = shareChannel;
     if (params.consent_status !== undefined) payload.consent_status = params.consent_status;
     if (params.from_game !== undefined) payload.from_game = params.from_game;
     if (params.to_game !== undefined) payload.to_game = params.to_game;
@@ -7114,6 +7139,9 @@
           method: payload.method,
           extra_details: payload.extraDetails,
         };
+        if (payload.utmMedium) gtagParams.utm_medium = payload.utmMedium;
+        if (payload.utmCampaign) gtagParams.utm_campaign = payload.utmCampaign;
+        if (payload.shareChannel) gtagParams.share_channel = payload.shareChannel;
         if (payload.consent_status !== undefined)
           gtagParams.consent_status = payload.consent_status;
         if (payload.from_game !== undefined) gtagParams.from_game = payload.from_game;

@@ -276,6 +276,8 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             "Visitor ID",
             "Session ID",
             "URL Source",
+            "UTM Medium",
+            "UTM Campaign",
         ]
 
         gas_rel = "google-apps-script.js"
