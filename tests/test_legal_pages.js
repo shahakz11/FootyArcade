@@ -91,14 +91,28 @@ const esTermsHtml = htmlByRel['es/terms.html'];
 console.log(
   `\n[1] Verifying Consent Mode v2 Head Scripts & Cookie Triggers across all ${trustPages.length} trust pages...`
 );
+const consentInitPath = path.join(rootDir, 'games', 'footy-consent-init.js');
+assert(fs.existsSync(consentInitPath), 'games/footy-consent-init.js must exist');
+const consentInitJs = fs.readFileSync(consentInitPath, 'utf8');
+assert(
+  /analytics_storage['"]?\s*:\s*['"]denied['"]/.test(consentInitJs),
+  'games/footy-consent-init.js must set default denied consent'
+);
+assert(
+  /wait_for_update['"]?\s*:\s*500/.test(consentInitJs),
+  'games/footy-consent-init.js must include wait_for_update'
+);
 for (const page of trustPages) {
   const html = htmlByRel[page.rel];
-  assert(html.includes('G-8BC1041NX3'), `${page.rel} must include GA4 measurement tag`);
+  const consentSrc =
+    page.lang === 'es' ? '../games/footy-consent-init.js' : 'games/footy-consent-init.js';
+  const consentIdx = html.indexOf(consentSrc);
+  const gtagIdx = html.indexOf('https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3');
+  assert(gtagIdx !== -1, `${page.rel} must include GA4 measurement tag`);
   assert(
-    html.includes("'analytics_storage': 'denied'"),
-    `${page.rel} must set default denied consent`
+    consentIdx !== -1 && consentIdx < gtagIdx,
+    `${page.rel} must load ${consentSrc} synchronously before gtag.js`
   );
-  assert(html.includes("'wait_for_update': 500"), `${page.rel} must include wait_for_update`);
   assert(
     html.includes('data-action="open-cookie-settings"'),
     `${page.rel} must include cookie preferences trigger`
