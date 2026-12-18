@@ -39,6 +39,7 @@ jobs:
             tests/test_anyone_but_verifier.py \
             tests/test_auto_reply_comments.py \
             tests/test_borders_touch_targets_formatting.py \
+            tests/test_canonical_builders_and_verifier.py \
             tests/test_canonical_entity_ids.py \
             tests/test_contrast_accessibility.py \
             tests/test_firebase_security_headers.py \
@@ -63,7 +64,6 @@ jobs:
             tests/test_player_catalog_dedupe.py \
             tests/test_player_disambiguation.py \
             tests/test_reduced_motion.py \
-            tests/test_render_helpers.py \
             tests/test_repo_hygiene.py \
             tests/test_responsive_reflow.py \
             tests/test_rules_modal_navigation.py \
@@ -87,10 +87,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Set up Node.js 20
+      - name: Set up Node.js 22
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Run all JavaScript test suites
         run: npm run test:js
@@ -103,10 +103,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Set up Node.js 20
+      - name: Set up Node.js 22
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
 
       - name: Install root Node dependencies
@@ -125,10 +125,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Set up Node.js 20
+      - name: Set up Node.js 22
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
           cache-dependency-path: 'video_engine/package-lock.json'
 
@@ -204,6 +204,7 @@ jobs:
             tests/test_played_with_short.py \
             tests/test_player_chain_phases.py \
             tests/test_player_stats_aggregator.py \
+            tests/test_render_helpers.py \
             tests/test_render_linemup_short.py \
             tests/test_short_video_timing.py \
             tests/test_teammates_dataset.py \

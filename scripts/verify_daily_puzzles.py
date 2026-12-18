@@ -959,6 +959,15 @@ class PuzzleVerifier:
                 if alias_norm:
                     self._player_nationalities_by_norm.setdefault(alias_norm, set()).add(canon_nat)
         self._played_with_pair_clubs = None
+        self.canonical_nationalities = get_canonical_nationalities()
+        self.player_exact_nationalities = {}
+        for p in self.all_players:
+            if not isinstance(p, dict):
+                continue
+            pname = (p.get("Name") or "").strip()
+            pnat = normalize_nationality(p.get("Nationality", ""))
+            if pname and pnat:
+                self.player_exact_nationalities.setdefault(pname, set()).add(pnat)
         self.issues = []
         self.fixes = []
         self.ai_checks = []
@@ -1871,6 +1880,7 @@ class PuzzleVerifier:
         step_combos = []
         target_norm = normalize_str(target) if target else ""
         prev_valid_len = None
+        prev_valid_set = None
         for st in steps:
             s_num = st.get("step_number", 1)
             club = st.get("club", "")
@@ -1903,6 +1913,26 @@ class PuzzleVerifier:
                         "ERROR",
                         f"Step {s_num} valid_players pool does not include target_player '{target}'",
                     )
+
+                valid_set = set(valid)
+                if target and target not in valid_set:
+                    self.log_issue(
+                        "player_chain",
+                        puzzle_num,
+                        "ERROR",
+                        f"Step {s_num} omits exact-match target_player '{target}' from valid_players",
+                        "player",
+                        target,
+                    )
+                if prev_valid_set is not None and not valid_set.issubset(prev_valid_set):
+                    added_players = sorted(valid_set - prev_valid_set)
+                    self.log_issue(
+                        "player_chain",
+                        puzzle_num,
+                        "ERROR",
+                        f"Step {s_num} breaks subset monotonicity: players not in previous step: {added_players[:5]}",
+                    )
+                prev_valid_set = valid_set
             prev_valid_len = len(valid) if isinstance(valid, list) else 0
 
             summary_lines.append(
@@ -1944,8 +1974,16 @@ class PuzzleVerifier:
         for st in steps:
             s_num = st.get("step_number", 1)
             nat = (st.get("nationality") or "").strip()
-            req_nat = normalize_nationality(nat) if nat else ""
+            norm_nat = normalize_nationality(nat) if nat else ""
             valid = st.get("valid_players", [])
+
+            if nat and nat not in self.canonical_nationalities:
+                self.log_issue(
+                    "passport_fc",
+                    puzzle_num,
+                    "ERROR",
+                    f"Step {s_num} has non-canonical nationality '{nat}' (expected '{norm_nat}')",
+                )
 
             if not valid or len(valid) == 0:
                 self.log_issue(
@@ -1954,18 +1992,26 @@ class PuzzleVerifier:
             else:
                 for vp in valid:
                     self.ensure_player_exists(vp, "passport_fc", puzzle_num, nationality=nat)
-                    if req_nat:
-                        known_nats = self._player_nationalities_by_norm.get(normalize_str(vp))
-                        if known_nats and req_nat not in known_nats:
-                            self.log_issue(
-                                "passport_fc",
-                                puzzle_num,
-                                "ERROR",
-                                f"Step {s_num} ({nat}): player '{vp}' nationality mismatch vs all_players.json "
-                                f"(expected '{req_nat}', found {sorted(known_nats)})",
-                                "player",
-                                vp,
-                            )
+                    if vp not in self.player_exact_nationalities:
+                        self.log_issue(
+                            "passport_fc",
+                            puzzle_num,
+                            "ERROR",
+                            f"Step {s_num} ({nat}): player '{vp}' has no exact-name match in all_players.json",
+                            "player",
+                            vp,
+                        )
+                    elif norm_nat and norm_nat not in self.player_exact_nationalities[vp]:
+                        actual_nats = sorted(self.player_exact_nationalities[vp])
+                        self.log_issue(
+                            "passport_fc",
+                            puzzle_num,
+                            "ERROR",
+                            f"Step {s_num} ({nat}): player '{vp}' nationality contradiction "
+                            f"(nationality mismatch vs all_players.json; expected '{norm_nat}', found {actual_nats})",
+                            "player",
+                            vp,
+                        )
 
             summary_lines.append(
                 f"- Step {s_num} ({nat}): {len(valid)} qualifying players (e.g. {valid[:3]})"
@@ -2311,6 +2357,40 @@ class PuzzleVerifier:
             self.log_issue("this_and_that", puzzle_num, "ERROR", "Empty statement_a in This & That")
         if not st_b:
             self.log_issue("this_and_that", puzzle_num, "ERROR", "Empty statement_b in This & That")
+
+        def _check_nation_statement(field_label, stmt_text):
+            prefix = "Represented "
+            suffix = " internationally"
+            if stmt_text.startswith(prefix) and stmt_text.endswith(suffix):
+                raw_nat = stmt_text[len(prefix) : -len(suffix)].strip()
+                if raw_nat and raw_nat not in self.canonical_nationalities:
+                    expected_nat = normalize_nationality(raw_nat)
+                    self.log_issue(
+                        "this_and_that",
+                        puzzle_num,
+                        "ERROR",
+                        f"Non-canonical country '{raw_nat}' in {field_label} (expected '{expected_nat}')",
+                    )
+
+        _check_nation_statement("statement_a", st_a)
+        _check_nation_statement("statement_b", st_b)
+
+        for idx, detail in enumerate(game_data.get("answer_details") or [], start=1):
+            if not isinstance(detail, dict):
+                continue
+            d_nat = (detail.get("nationality") or "").strip()
+            if d_nat and d_nat not in self.canonical_nationalities:
+                expected_nat = normalize_nationality(d_nat)
+                self.log_issue(
+                    "this_and_that",
+                    puzzle_num,
+                    "ERROR",
+                    f"Non-canonical country '{d_nat}' in answer_details[{idx}].nationality (expected '{expected_nat}')",
+                )
+            for dk in ("detail_a", "detail_b"):
+                d_stmt = (detail.get(dk) or "").strip()
+                if d_stmt:
+                    _check_nation_statement(f"answer_details[{idx}].{dk}", d_stmt)
         if not answers or len(answers) == 0:
             self.log_issue("this_and_that", puzzle_num, "ERROR", "This & That puzzle has 0 answers")
         else:
@@ -2807,6 +2887,16 @@ class PuzzleVerifier:
         else:
             self.ensure_player_exists(main_name, "teammates", puzzle_num)
 
+        main_nat = (main_player.get("nationality") or "").strip()
+        if main_nat and main_nat not in self.canonical_nationalities:
+            expected_nat = normalize_nationality(main_nat)
+            self.log_issue(
+                "teammates",
+                puzzle_num,
+                "ERROR",
+                f"Main player '{main_name}' has non-canonical nationality '{main_nat}' (expected '{expected_nat}')",
+            )
+
         main_val = float(main_player.get("peak_value_eur") or 0)
         if main_val <= 40_000_000:
             self.log_issue(
@@ -2866,6 +2956,16 @@ class PuzzleVerifier:
                     puzzle_num,
                     "ERROR",
                     f"Teammate '{t_name}' at round {idx} has non-positive matches_together ({raw_matches!r})",
+                )
+
+            t_nat = (t.get("nationality") or "").strip()
+            if t_nat and t_nat not in self.canonical_nationalities:
+                expected_nat = normalize_nationality(t_nat)
+                self.log_issue(
+                    "teammates",
+                    puzzle_num,
+                    "ERROR",
+                    f"Teammate '{t_name}' at round {idx} has non-canonical nationality '{t_nat}' (expected '{expected_nat}')",
                 )
 
             t_val = float(t.get("peak_value_eur") or 0)

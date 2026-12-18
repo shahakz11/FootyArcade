@@ -17,8 +17,17 @@ import csv
 import re
 import random
 from collections import defaultdict, Counter
-import pandas as pd
-import kagglehub
+
+try:
+    import pandas as pd
+except ImportError:
+    pd = None
+try:
+    import kagglehub
+except ImportError:
+    kagglehub = None
+
+from scripts.nationality_utils import normalize_nationality
 
 BIG5_COMPETITION_IDS = {"GB1", "ES1", "L1", "IT1", "FR1"}
 MAIN_MIN_VALUE_EUR = 40_000_000
@@ -157,12 +166,15 @@ def load_dataset(dc_path: str | None = None):
         if not name or not is_valid_image_url(img_url):
             continue
 
+        raw_nat = (
+            str(r.get("country_of_citizenship", "")).strip()
+            if pd.notna(r.get("country_of_citizenship"))
+            else ""
+        )
         p_info[pid] = {
             "player_id": pid,
             "name": name,
-            "nationality": str(r.get("country_of_citizenship", "")).strip()
-            if pd.notna(r.get("country_of_citizenship"))
-            else "",
+            "nationality": normalize_nationality(raw_nat),
             "position": str(r.get("position", "")).strip() if pd.notna(r.get("position")) else "",
             "peak_value_eur": peak_val,
             "image_url": img_url,
@@ -277,7 +289,7 @@ def generate_puzzles(
                 {
                     "player_id": tm_pid,
                     "name": tm_info["name"],
-                    "nationality": tm_info["nationality"],
+                    "nationality": normalize_nationality(tm_info["nationality"]),
                     "position": tm_info["position"],
                     "peak_value_eur": tm_info["peak_value_eur"],
                     "image_url": tm_info["image_url"],
@@ -296,7 +308,7 @@ def generate_puzzles(
             {
                 "player_id": pid,
                 "name": main_info["name"],
-                "nationality": main_info["nationality"],
+                "nationality": normalize_nationality(main_info["nationality"]),
                 "position": main_info["position"],
                 "peak_value_eur": main_info["peak_value_eur"],
                 "image_url": main_info["image_url"],
@@ -358,7 +370,69 @@ def generate_puzzles(
     return puzzle_rows
 
 
+def canonicalize_existing_puzzles(csv_path: str | None = None):
+    """Normalize top-level and nested teammate nationalities in daily_teammates_games.csv offline."""
+    if csv_path is None:
+        csv_path = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "daily_teammates_games.csv"
+        )
+    if not os.path.exists(csv_path):
+        raise FileNotFoundError(f"{csv_path} not found")
+
+    with open(csv_path, "rb") as fb:
+        lineterminator = "\r\n" if b"\r\n" in fb.read(4096) else "\n"
+
+    with open(csv_path, "r", encoding="utf-8", newline="") as f:
+        reader = csv.DictReader(f)
+        fieldnames = reader.fieldnames
+        rows = list(reader)
+
+    updated_top = 0
+    updated_nested = 0
+    for row in rows:
+        raw_top = row.get("nationality", "")
+        canon_top = normalize_nationality(raw_top)
+        if canon_top != raw_top:
+            row["nationality"] = canon_top
+            updated_top += 1
+
+        tms = json.loads(row.get("teammates") or "[]")
+        tm_changed = False
+        for tm in tms:
+            raw_tnat = tm.get("nationality", "")
+            canon_tnat = normalize_nationality(raw_tnat)
+            if canon_tnat != raw_tnat:
+                tm["nationality"] = canon_tnat
+                updated_nested += 1
+                tm_changed = True
+        if tm_changed:
+            row["teammates"] = json.dumps(tms, ensure_ascii=False)
+
+    with open(csv_path, "w", encoding="utf-8", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames, lineterminator=lineterminator)
+        writer.writeheader()
+        writer.writerows(rows)
+
+    print(
+        f"Canonicalized {updated_top} top-level and {updated_nested} nested nationalities in {csv_path}"
+    )
+    return rows
+
+
 def main():
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Teammates Dataset Builder")
+    parser.add_argument(
+        "--canonicalize-existing",
+        action="store_true",
+        help="Normalize nationalities in existing daily_teammates_games.csv offline",
+    )
+    args = parser.parse_args()
+    if args.canonicalize_existing:
+        canonicalize_existing_puzzles()
+        return
+
     p_info, main_candidate_pids, teammate_matrix, teammate_shared_clubs = load_dataset()
     puzzle_rows = generate_puzzles(
         p_info, main_candidate_pids, teammate_matrix, teammate_shared_clubs
