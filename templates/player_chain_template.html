@@ -752,7 +752,11 @@
                 badgeFn:  p => {
                     if (!p || (p.Name && /\(all\)$/i.test(p.Name))) return '';
                     return `${p.Nationality || ''}${p.Position ? ' · ' + p.Position : ''}`;
-                }
+                },
+                isUsedFn: p => Boolean(p && (
+                    guessedPlayers.some(g => FootyUI.isPlayerMatch(g, p))
+                    || (wrongGuesses && typeof wrongGuesses.has === 'function' && wrongGuesses.has(p.Name))
+                ))
             });
 
             // Standard FootyModal with Giphy GIF & player reveal

@@ -1115,6 +1115,8 @@
    * @param {Function} cfg.labelFn       — (item) => string displayed in list
    * @param {Function} [cfg.badgeFn]     — (item) => string for right badge (optional)
    * @param {Function} [cfg.filterFn]    — (item, query) => boolean (optional)
+   * @param {Function} [cfg.isUsedFn]    — (item) => boolean to mark already-used rows disabled (optional)
+   * @param {boolean}  [cfg.keepFocusOnSelect] — keep focus on input after selecting on touch devices (optional)
    * @param {Function} cfg.onSelect      — (item) => void called on selection
    * @param {number}   [cfg.maxResults]  — Max dropdown rows (default 200)
    */
@@ -1279,6 +1281,182 @@
       }, 250);
     }
 
+    function isEsLocale() {
+      return (
+        (typeof document !== 'undefined' &&
+          document.documentElement &&
+          document.documentElement.lang === 'es') ||
+        (typeof location !== 'undefined' && location.pathname && location.pathname.includes('/es/'))
+      );
+    }
+
+    function isItemUsed(item) {
+      if (typeof cfg.isUsedFn !== 'function') return false;
+      try {
+        return Boolean(cfg.isUsedFn(item));
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function findFirstSelectableIndex() {
+      for (let i = 0; i < currentItems.length; i++) {
+        if (!isItemUsed(currentItems[i])) return i;
+      }
+      return -1;
+    }
+
+    function findNextSelectableIndex(startIdx, delta) {
+      const len = currentItems.length;
+      if (!len) return -1;
+      for (let step = 0; step < len; step++) {
+        const idx = (startIdx + step * delta + len * 2) % len;
+        if (!isItemUsed(currentItems[idx])) return idx;
+      }
+      return -1;
+    }
+
+    function isCoarsePointerDevice() {
+      if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+        try {
+          if (window.matchMedia('(pointer: coarse)').matches) return true;
+        } catch (e) {}
+      }
+      return false;
+    }
+
+    function positionList() {
+      if (!list || list.classList.contains('hidden')) return;
+      if (typeof input.getBoundingClientRect !== 'function') return;
+
+      const vv =
+        typeof window !== 'undefined' && window.visualViewport ? window.visualViewport : null;
+      const vvTop = vv && typeof vv.offsetTop === 'number' ? vv.offsetTop : 0;
+      const vvHeight =
+        vv && typeof vv.height === 'number' && vv.height > 0
+          ? vv.height
+          : typeof window !== 'undefined' && typeof window.innerHeight === 'number'
+            ? window.innerHeight
+            : 0;
+      if (vvHeight <= 0) return;
+
+      const rect = input.getBoundingClientRect();
+      const gap = 8;
+      const viewportMargin = 8;
+      const spaceBelow = vvTop + vvHeight - rect.bottom - gap - viewportMargin;
+      const spaceAbove = rect.top - vvTop - gap - viewportMargin;
+      const shouldFlipUp = spaceBelow < 160 && spaceAbove > spaceBelow;
+
+      // Expand dropdown to match the enclosing input+button row width on narrow viewports so
+      // long player names and badges do not clip against sibling GUESS/Skip buttons.
+      const offsetParent = list.parentElement || null;
+      const rowContainer =
+        offsetParent && offsetParent.parentElement ? offsetParent.parentElement : null;
+      if (
+        offsetParent &&
+        rowContainer &&
+        typeof offsetParent.getBoundingClientRect === 'function' &&
+        typeof rowContainer.getBoundingClientRect === 'function'
+      ) {
+        const parentRect = offsetParent.getBoundingClientRect();
+        const rowRect = rowContainer.getBoundingClientRect();
+        const vw =
+          vv && typeof vv.width === 'number' && vv.width > 0
+            ? vv.width
+            : typeof window !== 'undefined' && typeof window.innerWidth === 'number'
+              ? window.innerWidth
+              : 0;
+        if (
+          rowRect.width > parentRect.width + 20 &&
+          Math.abs(rowRect.height - parentRect.height) <= 24 &&
+          (vw <= 0 || rowRect.width <= vw)
+        ) {
+          list.style.left = `${Math.round(rowRect.left - parentRect.left)}px`;
+          list.style.right = 'auto';
+          list.style.width = `${Math.round(rowRect.width)}px`;
+        } else {
+          list.style.left = '';
+          list.style.right = '';
+          list.style.width = '';
+        }
+      }
+
+      if (shouldFlipUp) {
+        list.classList.add('fa-dropdown-upward');
+        list.style.top = 'auto';
+        list.style.bottom = '100%';
+        list.style.marginTop = '0px';
+        list.style.marginBottom = `${gap}px`;
+        const clampedMax = Math.min(240, Math.max(0, Math.floor(spaceAbove)));
+        list.style.maxHeight = `${clampedMax}px`;
+      } else {
+        list.classList.remove('fa-dropdown-upward');
+        list.style.top = '100%';
+        list.style.bottom = 'auto';
+        list.style.marginTop = `${gap}px`;
+        list.style.marginBottom = '0px';
+        const clampedMax = Math.min(240, Math.max(0, Math.floor(spaceBelow)));
+        list.style.maxHeight = `${clampedMax}px`;
+      }
+    }
+
+    let dlBufPrevPrev = new Int32Array(64);
+    let dlBufPrev = new Int32Array(64);
+    let dlBufCurr = new Int32Array(64);
+
+    function boundedDamerauLevenshtein(a, b, maxDist) {
+      const m = a.length;
+      const n = b.length;
+      if (Math.abs(m - n) > maxDist) return maxDist + 1;
+      if (m === 0) return n <= maxDist ? n : maxDist + 1;
+      if (n === 0) return m <= maxDist ? m : maxDist + 1;
+      if (a === b) return 0;
+
+      if (n + 1 > dlBufCurr.length) {
+        const nextLen = Math.max(n + 1, dlBufCurr.length * 2);
+        dlBufPrevPrev = new Int32Array(nextLen);
+        dlBufPrev = new Int32Array(nextLen);
+        dlBufCurr = new Int32Array(nextLen);
+      }
+
+      let prevPrev = dlBufPrevPrev;
+      let prev = dlBufPrev;
+      let curr = dlBufCurr;
+
+      for (let j = 0; j <= n; j++) prev[j] = j;
+
+      for (let i = 1; i <= m; i++) {
+        curr[0] = i;
+        let rowMin = curr[0];
+        const ai = a.charCodeAt(i - 1);
+        for (let j = 1; j <= n; j++) {
+          const cost = ai === b.charCodeAt(j - 1) ? 0 : 1;
+          let val = prev[j] + 1;
+          const ins = curr[j - 1] + 1;
+          if (ins < val) val = ins;
+          const sub = prev[j - 1] + cost;
+          if (sub < val) val = sub;
+          if (
+            i > 1 &&
+            j > 1 &&
+            ai === b.charCodeAt(j - 2) &&
+            a.charCodeAt(i - 2) === b.charCodeAt(j - 1)
+          ) {
+            const trans = prevPrev[j - 2] + 1;
+            if (trans < val) val = trans;
+          }
+          curr[j] = val;
+          if (val < rowMin) rowMin = val;
+        }
+        if (rowMin > maxDist) return maxDist + 1;
+        const tmp = prevPrev;
+        prevPrev = prev;
+        prev = curr;
+        curr = tmp;
+      }
+      return prev[n];
+    }
+
     function closeList(clearItems) {
       clearTimeout(loadingTimer);
       list.classList.add('hidden');
@@ -1306,17 +1484,11 @@
       row.className = 'fa-dropdown-loading';
       row.setAttribute('role', 'status');
       row.setAttribute('aria-live', 'polite');
-      const isEs =
-        (typeof document !== 'undefined' &&
-          document.documentElement &&
-          document.documentElement.lang === 'es') ||
-        (typeof location !== 'undefined' &&
-          location.pathname &&
-          location.pathname.includes('/es/'));
-      row.textContent = i18nText('searching', null, isEs ? 'Buscando...' : 'Searching...');
+      row.textContent = i18nText('searching', null, isEsLocale() ? 'Buscando...' : 'Searching...');
       feedbackEl.appendChild(row);
       feedbackEl.classList.remove('hidden');
       list.classList.remove('hidden');
+      positionList();
       input.setAttribute('aria-expanded', 'false');
     }
 
@@ -1582,6 +1754,7 @@
       const tier1 = [];
       const tier2 = [];
       const tier3 = [];
+      const tier4 = [];
 
       function evaluateItem(item, rank) {
         if (item && typeof item === 'object' && !item._faIndexed) {
@@ -1659,13 +1832,13 @@
       }
 
       const useBucketIndex = normQ.length >= 2 && !cfg.filterFn;
+      let tColdStart = 0;
+      let coldBudgetExhausted = false;
 
       if (useBucketIndex) {
         const prefixKey = normQ.slice(0, 2);
         const substringFallbackPools = [];
-        let tColdStart = 0;
         let coldScanned = 0;
-        let coldBudgetExhausted = false;
 
         for (let p = 0; p < activePools.length; p++) {
           const data = activePools[p];
@@ -1691,11 +1864,12 @@
                 evaluateItem(bucket[i], bucket[i]._rank);
               }
             }
-            if (nowMs() - tColdStart >= 6) {
+            if (dataLen > 2000 && nowMs() - tColdStart >= 6) {
               coldBudgetExhausted = true;
             }
             // 2) Scan & index forward in pre-sorted pool within shared 6ms frame budget
-            if (!coldBudgetExhausted && tier1.length < maxResults * 2) {
+            //    (compact prefix shards <= 2000 items always index to completion so homonyms are never dropped under CPU jitter)
+            if ((!coldBudgetExhausted || dataLen <= 2000) && tier1.length < maxResults * 2) {
               while (poolIdx.indexedCount < dataLen) {
                 const item = indexItem(data[poolIdx.indexedCount], poolIdx.indexedCount);
                 poolIdx.addItemToBuckets(item);
@@ -1704,7 +1878,7 @@
                 coldScanned++;
                 if ((coldScanned & 127) === 0) {
                   if (tier1.length >= maxResults * 2) break;
-                  if (nowMs() - tColdStart >= 6) {
+                  if (dataLen > 2000 && nowMs() - tColdStart >= 6) {
                     coldBudgetExhausted = true;
                     break;
                   }
@@ -1762,6 +1936,151 @@
         }
       }
 
+      const strictCount = tier1.length + tier2.length + tier3.length;
+      if (
+        normQ.length >= 4 &&
+        strictCount < maxResults &&
+        !(coldBudgetExhausted && strictCount > 0)
+      ) {
+        const matchedItemsSet = new Set();
+        for (let i = 0; i < tier1.length; i++) matchedItemsSet.add(tier1[i].item);
+        for (let i = 0; i < tier2.length; i++) matchedItemsSet.add(tier2[i].item);
+        for (let i = 0; i < tier3.length; i++) matchedItemsSet.add(tier3[i].item);
+        const maxDist = normQ.length >= 7 ? 2 : 1;
+        const qLen = normQ.length;
+        const qHasSpace = normQ.indexOf(' ') !== -1;
+        const fuzzyBudgetMs =
+          strictCount === 0
+            ? coldBudgetExhausted
+              ? Math.max(1, 8 - (nowMs() - tColdStart))
+              : 10
+            : 2;
+        const tFuzzyStart = nowMs();
+        let fuzzyChecked = 0;
+        let fuzzyTimedOut = false;
+
+        const evalFuzzyItem = (item, rank) => {
+          if (!item || matchedItemsSet.has(item)) return;
+          if (typeof item === 'object' && !item._faIndexed) {
+            item = indexItem(item, rank);
+          }
+          const isObj = typeof item === 'object';
+          const rawLabel = isObj ? item._rawLabel : getItemLabel(item);
+          const normCleanLabel = isObj ? item._normCleanLabel : normalizeStr(rawLabel);
+          const words = isObj ? item._words : normCleanLabel ? normCleanLabel.split(' ') : [];
+          const aliases = isObj ? item._aliases : null;
+
+          let bestDist = maxDist + 1;
+          let matchedAlias = null;
+
+          if (Math.abs(normCleanLabel.length - qLen) <= maxDist) {
+            const d = boundedDamerauLevenshtein(normQ, normCleanLabel, maxDist);
+            if (d < bestDist) bestDist = d;
+          }
+
+          if (!qHasSpace && bestDist > 1 && words) {
+            for (let w = 0; w < words.length; w++) {
+              const word = words[w];
+              if (Math.abs(word.length - qLen) > maxDist) continue;
+              const d = boundedDamerauLevenshtein(normQ, word, maxDist);
+              if (d < bestDist) {
+                bestDist = d;
+                if (bestDist === 1) break;
+              }
+            }
+          }
+
+          if (bestDist > 1 && aliases) {
+            for (let j = 0; j < aliases.length; j++) {
+              const al = aliases[j];
+              if (Math.abs(al.norm.length - qLen) <= maxDist) {
+                const d = boundedDamerauLevenshtein(normQ, al.norm, maxDist);
+                if (d < bestDist) {
+                  bestDist = d;
+                  matchedAlias = al.raw;
+                }
+              }
+              if (!qHasSpace && bestDist > 1) {
+                for (let w = 0; w < al.words.length; w++) {
+                  const aw = al.words[w];
+                  if (Math.abs(aw.length - qLen) > maxDist) continue;
+                  const d = boundedDamerauLevenshtein(normQ, aw, maxDist);
+                  if (d < bestDist) {
+                    bestDist = d;
+                    matchedAlias = al.raw;
+                    if (bestDist === 1) break;
+                  }
+                }
+              }
+              if (bestDist === 1) break;
+            }
+          }
+
+          if (bestDist <= maxDist) {
+            matchedItemsSet.add(item);
+            tier4.push({
+              item,
+              tier: 4,
+              editDist: bestDist,
+              value: isObj ? item._value : 0,
+              len: normCleanLabel.length,
+              rank: isObj && typeof item._rank === 'number' ? item._rank : rank,
+              normLabel: normCleanLabel,
+              label: rawLabel,
+              matchedAlias,
+            });
+          }
+        };
+
+        for (let p = 0; p < activePools.length && !fuzzyTimedOut; p++) {
+          const data = activePools[p];
+          const poolIdx = useBucketIndex ? getPoolIndex(data) : null;
+          // On large unindexed pools during cold first-keystroke, only scan already-indexed items
+          // so we stay within the 16ms frame budget while idle indexing finishes in the background.
+          const scanLimit =
+            poolIdx && !poolIdx.indexComplete && strictCount > 0
+              ? poolIdx.indexedCount
+              : data.length;
+          const bucketSeen = new Set();
+
+          // Prioritize matching 2-char prefix bucket first so common mid/end-word typos resolve immediately
+          if (poolIdx && poolIdx.prefixBuckets.size > 0) {
+            const bucket = poolIdx.prefixBuckets.get(normQ.slice(0, 2));
+            if (bucket) {
+              for (let i = 0; i < bucket.length; i++) {
+                if (
+                  (fuzzyChecked & 255) === 0 &&
+                  fuzzyChecked > 0 &&
+                  nowMs() - tFuzzyStart > fuzzyBudgetMs
+                ) {
+                  fuzzyTimedOut = true;
+                  break;
+                }
+                fuzzyChecked++;
+                const it = bucket[i];
+                bucketSeen.add(it);
+                evalFuzzyItem(it, it._rank);
+              }
+            }
+          }
+
+          for (let i = 0; i < scanLimit && !fuzzyTimedOut; i++) {
+            if (
+              (fuzzyChecked & 255) === 0 &&
+              fuzzyChecked > 0 &&
+              nowMs() - tFuzzyStart > fuzzyBudgetMs
+            ) {
+              fuzzyTimedOut = true;
+              break;
+            }
+            fuzzyChecked++;
+            const item = data[i];
+            if (bucketSeen.has(item)) continue;
+            evalFuzzyItem(item, i);
+          }
+        }
+      }
+
       const sortFn = (a, b) => {
         if (b.value !== a.value) return b.value - a.value;
         if (a.len !== b.len) return a.len - b.len;
@@ -1774,8 +2093,14 @@
       if (tier1.length + tier2.length < maxResults * 2) {
         tier3.sort(sortFn);
       }
+      if (tier4.length > 0) {
+        tier4.sort((a, b) => {
+          if (a.editDist !== b.editDist) return a.editDist - b.editDist;
+          return sortFn(a, b);
+        });
+      }
 
-      const rawCandidates = [...tier1, ...tier2, ...tier3];
+      const rawCandidates = [...tier1, ...tier2, ...tier3, ...tier4];
       const candidateLimit = Math.min(rawCandidates.length, maxResults * 3);
 
       // Deduplicate top candidates by canonical player_id / club_id first (preserving distinct homonyms),
@@ -2000,6 +2325,7 @@
           feedbackEl.appendChild(buildErrorRow(errMsg, false));
           feedbackEl.classList.remove('hidden');
           list.classList.remove('hidden');
+          positionList();
           input.setAttribute('aria-expanded', 'false');
           announceStatus(errMsg);
           return;
@@ -2023,12 +2349,22 @@
       const target = frag || listboxEl;
       const activeQuery = typeof query === 'string' ? query : (input.value || '').trim();
 
+      const alreadyUsedLabel = i18nText(
+        'badge_already_used',
+        null,
+        isEsLocale() ? 'Ya usado' : 'Already Used'
+      );
+
       items.forEach((item, idx) => {
+        const used = isItemUsed(item);
         const row = document.createElement('div');
-        row.className = 'fa-dropdown-row';
+        row.className = used ? 'fa-dropdown-row fa-dropdown-row-used' : 'fa-dropdown-row';
         row.id = `${cfg.listId}-row-${idx}`;
         row.setAttribute('role', 'option');
         row.setAttribute('aria-selected', 'false');
+        if (used) {
+          row.setAttribute('aria-disabled', 'true');
+        }
 
         const itemLabel = getItemLabel(item);
         const label = document.createElement('span');
@@ -2037,7 +2373,12 @@
 
         // Note: Secondary bracketed alias hints are suppressed for clean UI
 
-        if (cfg.badgeFn) {
+        if (used) {
+          const usedBadge = document.createElement('span');
+          usedBadge.className = 'fa-row-badge fa-row-badge-used';
+          usedBadge.textContent = alreadyUsedLabel;
+          row.appendChild(usedBadge);
+        } else if (cfg.badgeFn) {
           const badgeText = cfg.badgeFn(item);
           const isAllAlias =
             item &&
@@ -2058,7 +2399,9 @@
           }
         }
 
-        row.addEventListener('click', () => select(item));
+        if (!used) {
+          row.addEventListener('click', () => select(item));
+        }
         target.appendChild(row);
       });
 
@@ -2080,6 +2423,7 @@
       }
 
       list.classList.remove('hidden');
+      positionList();
       input.setAttribute('aria-expanded', 'true');
       const countMsg =
         items.length === 1
@@ -2124,7 +2468,11 @@
       closeList(false);
       if (statusEl) statusEl.textContent = '';
       document.getElementById('error-message')?.classList.add('hidden');
-      input.focus();
+      if (!cfg.keepFocusOnSelect && isCoarsePointerDevice()) {
+        if (typeof input.blur === 'function') input.blur();
+      } else if (typeof input.focus === 'function') {
+        input.focus();
+      }
       if (cfg.onSelect) cfg.onSelect(item);
     }
 
@@ -2268,21 +2616,26 @@
       }
       if (e.key === 'ArrowDown') {
         e.preventDefault();
-        activeIndex = (activeIndex + 1) % currentItems.length;
+        const start = activeIndex < 0 ? 0 : (activeIndex + 1) % currentItems.length;
+        activeIndex = findNextSelectableIndex(start, 1);
         highlight(activeIndex);
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
-        activeIndex = (activeIndex - 1 + currentItems.length) % currentItems.length;
+        const start =
+          activeIndex < 0
+            ? currentItems.length - 1
+            : (activeIndex - 1 + currentItems.length) % currentItems.length;
+        activeIndex = findNextSelectableIndex(start, -1);
         highlight(activeIndex);
       } else if (e.key === 'Enter') {
-        if (activeIndex >= 0) {
-          e.preventDefault();
-          if (e.stopImmediatePropagation) e.stopImmediatePropagation();
-          select(currentItems[activeIndex]);
-        } else if (currentItems.length > 0) {
-          e.preventDefault();
-          if (e.stopImmediatePropagation) e.stopImmediatePropagation();
-          select(currentItems[0]);
+        const targetIdx =
+          activeIndex >= 0 && !isItemUsed(currentItems[activeIndex])
+            ? activeIndex
+            : findFirstSelectableIndex();
+        e.preventDefault();
+        if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+        if (targetIdx >= 0) {
+          select(currentItems[targetIdx]);
         }
       } else if (e.key === 'Tab') {
         if (!lastFetchError) {
@@ -2297,13 +2650,21 @@
     // Public method — get active highlighted index (-1 if none)
     this.getActiveIndex = () => activeIndex;
 
-    // Public method — select highlighted item, or fall back to top result
+    // Public method — select highlighted item, or fall back to top selectable result
     this.selectHighlightedOrTop = () => {
       if (!currentItems.length) return null;
-      const item = activeIndex >= 0 ? currentItems[activeIndex] : currentItems[0];
+      const targetIdx =
+        activeIndex >= 0 && !isItemUsed(currentItems[activeIndex])
+          ? activeIndex
+          : findFirstSelectableIndex();
+      if (targetIdx < 0) return null;
+      const item = currentItems[targetIdx];
       select(item);
       return item;
     };
+
+    // Public method — reposition dropdown within the current visual viewport
+    this.positionList = positionList;
 
     // Public method — resolve top matching item for a query string (sync, uses local + cached shards)
     this.getTopMatch = (query) => {
@@ -2382,6 +2743,22 @@
 
     // Public method — get current matching items
     this.getCurrentItems = () => currentItems;
+
+    const handleViewportChange = () => {
+      if (!list.classList.contains('hidden')) {
+        positionList();
+      }
+    };
+    if (
+      typeof window !== 'undefined' &&
+      window.visualViewport &&
+      typeof window.visualViewport.addEventListener === 'function'
+    ) {
+      window.visualViewport.addEventListener('resize', handleViewportChange);
+      window.visualViewport.addEventListener('scroll', handleViewportChange);
+    } else if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('resize', handleViewportChange);
+    }
 
     document.addEventListener('click', (e) => {
       const insideInput = typeof input.contains === 'function' && input.contains(e.target);

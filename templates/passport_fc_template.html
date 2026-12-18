@@ -901,6 +901,17 @@
                 badgeFn:  p => {
                     if (!p || (p.Name && /\(all\)$/i.test(p.Name))) return '';
                     return `${p.Nationality || ''}${p.Position ? ' · ' + p.Position : ''}`;
+                },
+                isUsedFn: p => {
+                    if (!p) return false;
+                    const alreadyGuessed = guessedPlayers.some(g => {
+                        if (typeof g === 'object' && g && g.player_id != null && p.player_id != null) {
+                            return String(g.player_id) === String(p.player_id);
+                        }
+                        return FootyUI.isPlayerMatch(g, p);
+                    });
+                    const alreadyWrong = wrongGuesses && typeof wrongGuesses.has === 'function' && wrongGuesses.has(p.Name);
+                    return Boolean(alreadyGuessed || alreadyWrong);
                 }
             });
 

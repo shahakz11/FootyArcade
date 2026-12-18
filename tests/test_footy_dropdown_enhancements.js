@@ -1,0 +1,644 @@
+const fs = require('fs');
+const path = require('path');
+const assert = require('assert');
+
+console.log(
+  '=== Testing FootyDropdown Used-Item Badges, Typo Matching, Viewport Positioning & Touch Blur ==='
+);
+
+const mockById = new Map();
+const docListeners = {};
+const vvListeners = {};
+const winListeners = {};
+
+let mockCoarsePointer = false;
+let mockVisualViewport = {
+  offsetTop: 0,
+  height: 844,
+  addEventListener: (evt, handler) => {
+    if (!vvListeners[evt]) vvListeners[evt] = [];
+    vvListeners[evt].push(handler);
+  },
+  removeEventListener: (evt, handler) => {
+    if (!vvListeners[evt]) return;
+    vvListeners[evt] = vvListeners[evt].filter((h) => h !== handler);
+  },
+  _dispatch: (evt) => {
+    (vvListeners[evt] || []).forEach((h) => h());
+  },
+};
+
+function createMockElement(id, tagName = 'div') {
+  const classes = new Set();
+  const attrs = new Map();
+  const children = [];
+  const listeners = {};
+  let text = '';
+  let rect = { top: 200, bottom: 244, left: 16, right: 374, width: 358, height: 44 };
+
+  const el = {
+    id,
+    tagName: tagName.toUpperCase(),
+    children,
+    parentNode: null,
+    style: {},
+    value: '',
+    focused: false,
+    blurred: false,
+    focusCalls: 0,
+    blurCalls: 0,
+    classList: {
+      add: (...cls) => cls.forEach((c) => classes.add(c)),
+      remove: (...cls) => cls.forEach((c) => classes.delete(c)),
+      contains: (c) => classes.has(c),
+      toggle: (c, force) => {
+        if (force === undefined) {
+          if (classes.has(c)) classes.delete(c);
+          else classes.add(c);
+        } else if (force) {
+          classes.add(c);
+        } else {
+          classes.delete(c);
+        }
+      },
+    },
+    get className() {
+      return Array.from(classes).join(' ');
+    },
+    set className(str) {
+      classes.clear();
+      (str || '')
+        .split(/\s+/)
+        .filter(Boolean)
+        .forEach((c) => classes.add(c));
+    },
+    get textContent() {
+      if (children.length) return children.map((c) => c.textContent).join('');
+      return text;
+    },
+    set textContent(val) {
+      text = String(val);
+      children.length = 0;
+    },
+    get innerHTML() {
+      return '';
+    },
+    set innerHTML(val) {
+      if (val === '') {
+        children.length = 0;
+        text = '';
+      }
+    },
+    focus: () => {
+      el.focused = true;
+      el.blurred = false;
+      el.focusCalls++;
+    },
+    blur: () => {
+      el.focused = false;
+      el.blurred = true;
+      el.blurCalls++;
+    },
+    getBoundingClientRect: () => rect,
+    _setRect: (r) => {
+      rect = r;
+    },
+    scrollIntoView: () => {},
+    appendChild: (child) => {
+      if (child.isFragment) {
+        child.children.forEach((ch) => {
+          ch.parentNode = el;
+          children.push(ch);
+          if (ch.id) mockById.set(ch.id, ch);
+        });
+        child.children.length = 0;
+      } else {
+        child.parentNode = el;
+        children.push(child);
+        if (child.id) mockById.set(child.id, child);
+      }
+      return child;
+    },
+    insertBefore: (child) => {
+      child.parentNode = el;
+      children.unshift(child);
+      if (child.id) mockById.set(child.id, child);
+      return child;
+    },
+    contains: (target) => {
+      if (target === el) return true;
+      return children.some((c) => c.contains && c.contains(target));
+    },
+    getAttribute: (name) => (attrs.has(name) ? attrs.get(name) : null),
+    setAttribute: (name, value) => attrs.set(name, String(value)),
+    removeAttribute: (name) => attrs.delete(name),
+    hasAttribute: (name) => attrs.has(name),
+    querySelector: (sel) => {
+      if (sel && sel.startsWith('#')) {
+        return mockById.get(sel.slice(1)) || createMockElement(sel.slice(1));
+      }
+      return null;
+    },
+    querySelectorAll: () => [],
+    addEventListener: (evt, handler) => {
+      if (!listeners[evt]) listeners[evt] = [];
+      listeners[evt].push(handler);
+    },
+    removeEventListener: (evt, handler) => {
+      if (!listeners[evt]) return;
+      listeners[evt] = listeners[evt].filter((h) => h !== handler);
+    },
+    _hasListener: (evt) => Boolean(listeners[evt] && listeners[evt].length > 0),
+    _dispatch: (evt, eventObj = {}) => {
+      (listeners[evt] || []).forEach((h) => h(eventObj));
+    },
+  };
+  if (id) mockById.set(id, el);
+  return el;
+}
+
+const body = createMockElement('body', 'body');
+global.window = {
+  innerHeight: 844,
+  get visualViewport() {
+    return mockVisualViewport;
+  },
+  matchMedia: (query) => ({
+    matches: query === '(pointer: coarse)' ? mockCoarsePointer : !mockCoarsePointer,
+    media: query,
+  }),
+  addEventListener: (evt, handler) => {
+    if (!winListeners[evt]) winListeners[evt] = [];
+    winListeners[evt].push(handler);
+  },
+  removeEventListener: (evt, handler) => {
+    if (!winListeners[evt]) return;
+    winListeners[evt] = winListeners[evt].filter((h) => h !== handler);
+  },
+  _dispatch: (evt) => {
+    (winListeners[evt] || []).forEach((h) => h());
+  },
+  localStorage: {
+    getItem: () => null,
+    setItem: () => {},
+    removeItem: () => {},
+  },
+  location: {
+    hostname: 'localhost',
+    search: '',
+    pathname: '/games/player_chain.html',
+    href: 'http://localhost:8000/games/player_chain.html',
+  },
+};
+global.location = global.window.location;
+
+global.document = {
+  readyState: 'complete',
+  documentElement: { lang: 'en' },
+  body,
+  getElementById: (id) => mockById.get(id) || null,
+  createElement: (tag) => createMockElement('', tag),
+  createTextNode: (t) => ({ nodeType: 3, textContent: String(t) }),
+  createDocumentFragment: () => ({
+    isFragment: true,
+    children: [],
+    appendChild(c) {
+      this.children.push(c);
+      return c;
+    },
+  }),
+  querySelector: () => null,
+  querySelectorAll: () => [],
+  addEventListener: (evt, handler) => {
+    if (!docListeners[evt]) docListeners[evt] = [];
+    docListeners[evt].push(handler);
+  },
+  removeEventListener: () => {},
+};
+
+const rootDir = path.join(__dirname, '..');
+eval(fs.readFileSync(path.join(rootDir, 'games', 'footy-i18n.js'), 'utf8'));
+global.FootyI18n = global.window.FootyI18n;
+
+eval(fs.readFileSync(path.join(rootDir, 'games', 'footy-ui.js'), 'utf8'));
+const FootyUI = global.window.FootyUI;
+
+async function wait(ms) {
+  return new Promise((r) => setTimeout(r, ms));
+}
+
+async function runTests() {
+  const players = [
+    { Name: 'Lionel Messi', Nationality: 'Argentina', Position: 'Attack', MarketValue: 180000000 },
+    { Name: 'Rayane Messi', Nationality: 'France', Position: 'Attack', MarketValue: 2000000 },
+    {
+      Name: "D'Avila Messi Kessie",
+      Nationality: "Cote d'Ivoire",
+      Position: 'Attack',
+      MarketValue: 500000,
+    },
+    {
+      Name: 'Cristiano Ronaldo',
+      Nationality: 'Portugal',
+      Position: 'Attack',
+      MarketValue: 120000000,
+    },
+    {
+      Name: 'Jude Bellingham',
+      Nationality: 'England',
+      Position: 'Midfield',
+      MarketValue: 180000000,
+    },
+    { Name: 'Kylian Mbappé', Nationality: 'France', Position: 'Attack', MarketValue: 180000000 },
+    { Name: 'Erling Haaland', Nationality: 'Norway', Position: 'Attack', MarketValue: 180000000 },
+  ];
+
+  // ── Test 1: Used-item badges, disabled clicks, EN & ES localization ──
+  const input = createMockElement('guess-input', 'input');
+  const list = createMockElement('autocomplete-list', 'div');
+  list.classList.add('hidden');
+  body.appendChild(input);
+  body.appendChild(list);
+
+  const usedSet = new Set(['Lionel Messi']);
+  const selectedItems = [];
+
+  const dropdown = new FootyUI.FootyDropdown({
+    inputId: 'guess-input',
+    listId: 'autocomplete-list',
+    data: players,
+    labelFn: (p) => p.Name,
+    badgeFn: (p) => `${p.Nationality} · ${p.Position}`,
+    isUsedFn: (p) => usedSet.has(p.Name),
+    onSelect: (item) => selectedItems.push(item),
+  });
+
+  const listbox = list.children.find((c) => c.getAttribute('role') === 'listbox');
+  assert(listbox, 'Listbox must exist inside #autocomplete-list');
+
+  input.value = 'Messi';
+  input._dispatch('input');
+  await wait(120);
+
+  assert.strictEqual(listbox.children.length, 3, 'Should render 3 Messi rows');
+  const row0 = listbox.children[0];
+  const row1 = listbox.children[1];
+  const row2 = listbox.children[2];
+
+  assert.strictEqual(
+    row0.classList.contains('fa-dropdown-row-used'),
+    true,
+    'Used row must have .fa-dropdown-row-used'
+  );
+  assert.strictEqual(
+    row0.getAttribute('aria-disabled'),
+    'true',
+    'Used row must have aria-disabled="true"'
+  );
+  assert.strictEqual(row0._hasListener('click'), false, 'Used row must not attach a click handler');
+  const usedBadge = row0.children.find((c) => c.classList.contains('fa-row-badge-used'));
+  assert(usedBadge, 'Used row must render .fa-row-badge-used');
+  assert.strictEqual(usedBadge.textContent, 'Already Used', 'EN used badge must say Already Used');
+
+  assert.strictEqual(
+    row1.classList.contains('fa-dropdown-row-used'),
+    false,
+    'Unused row must not have .fa-dropdown-row-used'
+  );
+  assert.strictEqual(
+    row1.getAttribute('aria-disabled'),
+    null,
+    'Unused row must not have aria-disabled'
+  );
+  assert.strictEqual(row1._hasListener('click'), true, 'Unused row must have click handler');
+  assert.strictEqual(
+    row2.classList.contains('fa-dropdown-row-used'),
+    false,
+    'Second unused row must not be marked used'
+  );
+
+  // Clicking used row does nothing
+  row0._dispatch('click');
+  assert.strictEqual(selectedItems.length, 0, 'Clicking used row must not trigger onSelect');
+  console.log('✓ Test 1 passed: Used-item row disabled state, EN badge, and omitted click handler');
+
+  // ── Test 2: Spanish badge ("Ya usado") ──
+  global.FootyI18n.setLang('es');
+  global.document.documentElement.lang = 'es';
+  input.value = 'Messi';
+  input._dispatch('input');
+  await wait(120);
+  const esUsedBadge = listbox.children[0].children.find((c) =>
+    c.classList.contains('fa-row-badge-used')
+  );
+  assert.strictEqual(esUsedBadge.textContent, 'Ya usado', 'ES used badge must say Ya usado');
+  global.FootyI18n.setLang('en');
+  global.document.documentElement.lang = 'en';
+  console.log('✓ Test 2 passed: Spanish locale renders "Ya usado" badge');
+
+  // ── Test 3: Keyboard navigation & Enter skip used rows ──
+  input.value = 'Messi';
+  input._dispatch('input');
+  await wait(120);
+
+  // ArrowDown from -1 should skip index 0 (Lionel Messi) and land on index 1 (Rayane Messi)
+  input._dispatch('keydown', { key: 'ArrowDown', preventDefault: () => {} });
+  assert.strictEqual(
+    dropdown.getActiveIndex(),
+    1,
+    'ArrowDown must skip used row 0 and highlight 1'
+  );
+
+  // ArrowDown again -> index 2
+  input._dispatch('keydown', { key: 'ArrowDown', preventDefault: () => {} });
+  assert.strictEqual(dropdown.getActiveIndex(), 2, 'ArrowDown moves to index 2');
+
+  // ArrowDown wraps around skipping index 0 -> back to index 1
+  input._dispatch('keydown', { key: 'ArrowDown', preventDefault: () => {} });
+  assert.strictEqual(dropdown.getActiveIndex(), 1, 'ArrowDown wrap must skip used row 0');
+
+  // ArrowUp from 1 wraps around skipping index 0 -> index 2
+  input._dispatch('keydown', { key: 'ArrowUp', preventDefault: () => {} });
+  assert.strictEqual(dropdown.getActiveIndex(), 2, 'ArrowUp wrap must skip used row 0');
+
+  // Enter with no highlight picks first non-used row (Rayane Messi)
+  input.value = 'Messi';
+  input._dispatch('input');
+  await wait(120);
+  let enterPrevented = false;
+  input._dispatch('keydown', {
+    key: 'Enter',
+    preventDefault: () => {
+      enterPrevented = true;
+    },
+    stopImmediatePropagation: () => {},
+  });
+  assert.strictEqual(enterPrevented, true, 'Enter must preventDefault');
+  assert.strictEqual(selectedItems.length, 1, 'Enter must select first non-used row');
+  assert.strictEqual(selectedItems[0].Name, 'Rayane Messi', 'Enter must skip Lionel Messi');
+
+  // selectHighlightedOrTop skips used row 0
+  input.value = 'Messi';
+  input._dispatch('input');
+  await wait(120);
+  const topSelectable = dropdown.selectHighlightedOrTop();
+  assert.strictEqual(
+    topSelectable && topSelectable.Name,
+    'Rayane Messi',
+    'selectHighlightedOrTop must skip used row 0'
+  );
+  console.log(
+    '✓ Test 3 passed: ArrowDown, ArrowUp, Enter, and selectHighlightedOrTop skip used rows'
+  );
+
+  // ── Test 4: When ALL matching rows are used, Enter & selectHighlightedOrTop do nothing / return null ──
+  usedSet.add('Rayane Messi');
+  usedSet.add("D'Avila Messi Kessie");
+  selectedItems.length = 0;
+
+  input.value = 'Messi';
+  input._dispatch('input');
+  await wait(120);
+
+  input._dispatch('keydown', { key: 'ArrowDown', preventDefault: () => {} });
+  assert.strictEqual(
+    dropdown.getActiveIndex(),
+    -1,
+    'ArrowDown must keep activeIndex -1 when all rows are used'
+  );
+
+  input._dispatch('keydown', {
+    key: 'Enter',
+    preventDefault: () => {},
+    stopImmediatePropagation: () => {},
+  });
+  assert.strictEqual(
+    selectedItems.length,
+    0,
+    'Enter must not select a disabled item when all rows are used'
+  );
+
+  const nullResult = dropdown.selectHighlightedOrTop();
+  assert.strictEqual(
+    nullResult,
+    null,
+    'selectHighlightedOrTop must return null when all matching rows are used'
+  );
+  usedSet.clear();
+  console.log(
+    '✓ Test 4 passed: All-used results block Enter and return null from selectHighlightedOrTop'
+  );
+
+  // ── Test 5: Bounded Damerau-Levenshtein typo matching (tier 4) ──
+  // 4-6 chars: edit distance 1 (deletion, substitution, transposition)
+  const mesiMatch = dropdown.getTopMatch('mesi');
+  assert.strictEqual(
+    mesiMatch && mesiMatch.Name,
+    'Lionel Messi',
+    '"mesi" (dist 1) should match Messi'
+  );
+
+  const mesziMatch = dropdown.getTopMatch('meszi');
+  assert.strictEqual(
+    mesziMatch && mesziMatch.Name,
+    'Lionel Messi',
+    '"meszi" (dist 1 sub) should match Messi'
+  );
+
+  const mesisMatch = dropdown.getTopMatch('mesis');
+  assert.strictEqual(
+    mesisMatch && mesisMatch.Name,
+    'Lionel Messi',
+    '"mesis" (dist 1 transposition) should match Messi'
+  );
+
+  // 4-6 chars: edit distance 2 must NOT match
+  const dist2Short = dropdown.getTopMatch('mxzzi');
+  assert.strictEqual(dist2Short, null, '4-6 char query with edit distance 2 must not match');
+
+  // 7+ chars: edit distance 1 and 2
+  const ronalodMatch = dropdown.getTopMatch('ronalod');
+  assert.strictEqual(
+    ronalodMatch && ronalodMatch.Name,
+    'Cristiano Ronaldo',
+    '"ronalod" (7 chars, dist 1) should match Cristiano Ronaldo'
+  );
+
+  const belinghmMatch = dropdown.getTopMatch('belinghm');
+  assert.strictEqual(
+    belinghmMatch && belinghmMatch.Name,
+    'Jude Bellingham',
+    '"belinghm" (8 chars, dist 2) should match Jude Bellingham'
+  );
+
+  const haalnadMatch = dropdown.getTopMatch('haalnad');
+  assert.strictEqual(
+    haalnadMatch && haalnadMatch.Name,
+    'Erling Haaland',
+    '"haalnad" (7 chars, dist 1 transposition) should match Erling Haaland'
+  );
+
+  // < 4 chars: no fuzzy matching
+  const shortTypo = dropdown.getTopMatch('msz');
+  assert.strictEqual(shortTypo, null, 'Queries under 4 chars must not run tier-4 fuzzy fallback');
+  console.log(
+    '✓ Test 5 passed: Bounded Damerau-Levenshtein tier-4 typo matching works as specified'
+  );
+
+  // ── Test 6: Viewport-aware positioning (upward flip + maxHeight clamping + visualViewport events) ──
+  // Simulate mobile keyboard open: visualViewport height 420px, input near bottom (top: 320, bottom: 364)
+  // spaceBelow = 420 - 364 - 8 - 8 = 40px (< 160), spaceAbove = 320 - 0 - 8 - 8 = 304px (> spaceBelow)
+  mockVisualViewport.offsetTop = 0;
+  mockVisualViewport.height = 420;
+  input._setRect({ top: 320, bottom: 364, left: 16, right: 374, width: 358, height: 44 });
+
+  input.value = 'Messi';
+  input._dispatch('input');
+  await wait(120);
+
+  assert.strictEqual(
+    list.classList.contains('fa-dropdown-upward'),
+    true,
+    'Dropdown must flip upward when spaceBelow < 160 and spaceAbove > spaceBelow'
+  );
+  assert.strictEqual(list.style.bottom, '100%', 'Upward dropdown must set bottom: 100%');
+  assert.strictEqual(list.style.top, 'auto', 'Upward dropdown must set top: auto');
+  assert.strictEqual(list.style.maxHeight, '240px', 'Upward maxHeight must cap at 240px');
+
+  // Tight spaceAbove (e.g. input at top: 150, bottom: 194, vvHeight: 260 -> spaceBelow=50, spaceAbove=134)
+  mockVisualViewport.height = 260;
+  input._setRect({ top: 150, bottom: 194, left: 16, right: 374, width: 358, height: 44 });
+  mockVisualViewport._dispatch('resize');
+  assert.strictEqual(
+    list.style.maxHeight,
+    '134px',
+    'visualViewport resize must clamp upward maxHeight to available spaceAbove (134px)'
+  );
+
+  // Now simulate keyboard dismissed: vvHeight 844, plenty of space below -> flips back downward
+  mockVisualViewport.height = 844;
+  input._setRect({ top: 320, bottom: 364, left: 16, right: 374, width: 358, height: 44 });
+  mockVisualViewport._dispatch('scroll');
+  assert.strictEqual(
+    list.classList.contains('fa-dropdown-upward'),
+    false,
+    'Dropdown must flip back downward when spaceBelow >= 160'
+  );
+  assert.strictEqual(list.style.top, '100%', 'Downward dropdown must set top: 100%');
+  assert.strictEqual(list.style.bottom, 'auto', 'Downward dropdown must set bottom: auto');
+  assert.strictEqual(list.style.maxHeight, '240px', 'Downward maxHeight must cap at 240px');
+  console.log(
+    '✓ Test 6 passed: visualViewport upward flip, maxHeight clamping, and resize/scroll updates'
+  );
+
+  // ── Test 7: Touch keyboard dismissal (input.blur() on coarse pointer, keepFocusOnSelect override) ──
+  mockCoarsePointer = true;
+  input.focusCalls = 0;
+  input.blurCalls = 0;
+  input.value = 'Messi';
+  input._dispatch('input');
+  await wait(120);
+  listbox.children[0]._dispatch('click');
+  assert.strictEqual(input.blurCalls, 1, 'Coarse-pointer select must call input.blur()');
+  assert.strictEqual(input.focusCalls, 0, 'Coarse-pointer select must not call input.focus()');
+
+  // Desktop (pointer: fine) keeps input.focus()
+  mockCoarsePointer = false;
+  input.focusCalls = 0;
+  input.blurCalls = 0;
+  input.value = 'Messi';
+  input._dispatch('input');
+  await wait(120);
+  listbox.children[0]._dispatch('click');
+  assert.strictEqual(input.focusCalls, 1, 'Desktop select must call input.focus()');
+  assert.strictEqual(input.blurCalls, 0, 'Desktop select must not call input.blur()');
+
+  // keepFocusOnSelect: true overrides coarse-pointer blur
+  const input2 = createMockElement('guess-input-2', 'input');
+  const list2 = createMockElement('autocomplete-list-2', 'div');
+  list2.classList.add('hidden');
+  body.appendChild(input2);
+  body.appendChild(list2);
+
+  new FootyUI.FootyDropdown({
+    inputId: 'guess-input-2',
+    listId: 'autocomplete-list-2',
+    data: players,
+    labelFn: (p) => p.Name,
+    keepFocusOnSelect: true,
+    onSelect: () => {},
+  });
+  mockCoarsePointer = true;
+  input2.value = 'Messi';
+  input2._dispatch('input');
+  await wait(120);
+  const listbox2 = list2.children.find((c) => c.getAttribute('role') === 'listbox');
+  listbox2.children[0]._dispatch('click');
+  assert.strictEqual(
+    input2.focusCalls,
+    1,
+    'keepFocusOnSelect: true must call input.focus() even on coarse-pointer devices'
+  );
+  assert.strictEqual(input2.blurCalls, 0, 'keepFocusOnSelect: true must not call input.blur()');
+  mockCoarsePointer = false;
+  console.log('✓ Test 7 passed: Touch input.blur(), desktop input.focus(), and keepFocusOnSelect');
+
+  // ── Test 8: All 11 templates wire isUsedFn into FootyDropdown (directly or via FootyTop10) ──
+  const templatesDir = path.join(rootDir, 'templates');
+  const templateFiles = fs
+    .readdirSync(templatesDir)
+    .filter((f) => f.endsWith('_template.html'))
+    .sort();
+  assert.strictEqual(templateFiles.length, 11, 'Expected 11 game templates');
+
+  const top10EngineContent = fs.readFileSync(
+    path.join(rootDir, 'games', 'footy-top10-engine.js'),
+    'utf8'
+  );
+  const top10DdIdx = top10EngineContent.indexOf('new FootyUI.FootyDropdown(');
+  assert(top10DdIdx !== -1, 'games/footy-top10-engine.js must instantiate FootyUI.FootyDropdown');
+  assert(
+    top10EngineContent.slice(top10DdIdx, top10DdIdx + 1400).includes('isUsedFn'),
+    'games/footy-top10-engine.js must wire isUsedFn in FootyUI.FootyDropdown config'
+  );
+
+  for (const file of templateFiles) {
+    const content = fs.readFileSync(path.join(templatesDir, file), 'utf8');
+    if (content.includes('FootyTop10.init(')) {
+      continue;
+    }
+    const ddIdx = content.indexOf('new FootyUI.FootyDropdown(');
+    assert(ddIdx !== -1, `${file} must instantiate FootyUI.FootyDropdown`);
+    const snippet = content.slice(ddIdx, ddIdx + 1400);
+    assert(
+      snippet.includes('isUsedFn'),
+      `${file} must wire isUsedFn in FootyUI.FootyDropdown config`
+    );
+  }
+
+  // Verify transfer_destination_template.html only checks current-round wrongGuesses
+  const tdContent = fs.readFileSync(
+    path.join(templatesDir, 'transfer_destination_template.html'),
+    'utf8'
+  );
+  const tdSnippet = tdContent.slice(
+    tdContent.indexOf('new FootyUI.FootyDropdown('),
+    tdContent.indexOf('new FootyUI.FootyDropdown(') + 600
+  );
+  assert(
+    tdSnippet.includes('wrongGuesses.has'),
+    'transfer_destination_template.html must check wrongGuesses in isUsedFn'
+  );
+  assert(
+    !tdSnippet.includes('guessedClubs') && !tdSnippet.includes('guessedPlayers'),
+    'transfer_destination_template.html must only check current-round wrongGuesses'
+  );
+  console.log('✓ Test 8 passed: All 11 templates wire isUsedFn cleanly');
+
+  console.log('\n🎉 ALL FOOTYDROPDOWN ENHANCEMENT TESTS PASSED!');
+}
+
+runTests().catch((err) => {
+  console.error('❌ Test failed:', err);
+  process.exit(1);
+});

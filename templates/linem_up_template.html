@@ -825,7 +825,19 @@
                     const pos = (typeof FootyI18n !== 'undefined' && FootyI18n.translatePosition) ? FootyI18n.translatePosition(p.Position || '') : (p.Position || '');
                     return `${nat}${pos ? ' · ' + pos : ''}`;
                 },
-                maxResults: 8
+                maxResults: 8,
+                isUsedFn:   p => {
+                    if (!p) return false;
+                    const pName = p.Name || p.name || '';
+                    const normName = normStr(pName);
+                    if (Array.from(wrongGuessesSet).some(w => normStr(w) === normName)) return true;
+                    const starters = puzzleData ? (puzzleData.home_lineup || []).concat(puzzleData.away_lineup || []) : [];
+                    return starters.some(s => {
+                        if (!s || (s.is_hidden && !foundPlayerIds.has(s.player_id))) return false;
+                        if (p.player_id != null && s.player_id != null && String(p.player_id) === String(s.player_id)) return true;
+                        return FootyUI.isPlayerMatch(p, s.autocomplete_name || s.player_name);
+                    });
+                }
             });
 
             // Submit Guess
