@@ -1147,8 +1147,11 @@
     "market_value": 64297500
   },
   {
-    "club_id": "custom:club:swansea-city",
+    "club_id": 2288,
     "name": "Swansea City",
+    "aliases": [
+      "Swansea"
+    ],
     "market_value": 63975000
   },
   {
@@ -1394,14 +1397,12 @@
     "market_value": 47500000
   },
   {
-    "club_id": "custom:club:norwich-city",
-    "name": "Norwich City",
-    "market_value": 47500000
-  },
-  {
     "club_id": 1123,
-    "name": "Norwich",
-    "market_value": 46632000
+    "name": "Norwich City",
+    "aliases": [
+      "Norwich"
+    ],
+    "market_value": 47500000
   },
   {
     "club_id": "custom:club:colorado-rapids",
@@ -1613,11 +1614,6 @@
     "club_id": "custom:club:cska-moscow",
     "name": "CSKA Moscow",
     "market_value": 34934800
-  },
-  {
-    "club_id": 2288,
-    "name": "Swansea",
-    "market_value": 34738800
   },
   {
     "club_id": "custom:club:eyupspor",
@@ -2173,6 +2169,9 @@
   {
     "club_id": "custom:club:cardiff-city",
     "name": "Cardiff City",
+    "aliases": [
+      "Cardiff"
+    ],
     "market_value": 19560000
   },
   {
@@ -2912,6 +2911,9 @@
   {
     "club_id": 40058,
     "name": "New York City",
+    "aliases": [
+      "New York"
+    ],
     "market_value": 10664200
   },
   {
@@ -3216,11 +3218,6 @@
     "market_value": 7831500
   },
   {
-    "club_id": "custom:club:cardiff",
-    "name": "Cardiff",
-    "market_value": 7801500
-  },
-  {
     "club_id": "custom:club:degerfors-if",
     "name": "Degerfors IF",
     "market_value": 7800000
@@ -3445,11 +3442,6 @@
     "club_id": 31614,
     "name": "Ludogorets",
     "market_value": 6223100
-  },
-  {
-    "club_id": "custom:club:new-york",
-    "name": "New York",
-    "market_value": 6202600
   },
   {
     "club_id": "custom:club:gs-ergotelis",
@@ -4252,6 +4244,9 @@
   {
     "club_id": 3277,
     "name": "U. Católica",
+    "aliases": [
+      "Universidad Católica"
+    ],
     "market_value": 2220200
   },
   {
@@ -105921,6 +105916,11 @@
     "market_value": 0
   },
   {
+    "club_id": "custom:club:liverpool-montevideo",
+    "name": "Liverpool Montevideo",
+    "market_value": 0
+  },
+  {
     "club_id": "custom:club:liversedge",
     "name": "Liversedge",
     "market_value": 0
@@ -153694,6 +153694,9 @@
   {
     "club_id": "custom:club:san-martin-san-juan",
     "name": "San Martín (San Juan)",
+    "aliases": [
+      "San Martín de San Juan"
+    ],
     "market_value": 0
   },
   {

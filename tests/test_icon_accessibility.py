@@ -47,6 +47,7 @@ STATIC_HTML_FILES = [
 JS_SOURCE_FILES = [
     "games/footy-ui.js",
     "games/footy-lobby.js",
+    "games/footy-top10-engine.js",
 ]
 
 # Matches any opening HTML tag whose class attribute includes material-symbols-outlined
@@ -479,17 +480,32 @@ class TestIconAccessibility(unittest.TestCase):
 
     def test_compiled_pages_disambiguate_hint_and_reveal_buttons(self):
         """Verify all 96 compiled EN/ES pages for the 6 affected games include parameterized aria-labels and fixes."""
+        engine_path = os.path.join(ROOT_DIR, "games", "footy-top10-engine.js")
+        with open(engine_path, "r", encoding="utf-8") as fh:
+            engine_content = fh.read()
+        for snippet in (
+            "t('row_hint_aria', { num: i + 1 }",
+            "t('row_reveal_aria', { num: i + 1 }",
+            "hintBtn.setAttribute('aria-label', hintAria)",
+            "revealBtn.setAttribute('aria-label', revealAria)",
+        ):
+            self.assertIn(
+                snippet,
+                engine_content,
+                f"games/footy-top10-engine.js missing expected snippet: {snippet}",
+            )
+
         game_checks = {
             "anyone_but": [
                 "FootyI18n.t('slot_hint_aria', { label:",
             ],
             "top_transfers": [
-                "FootyI18n.t('row_hint_aria', { num: i + 1 })",
-                "FootyI18n.t('row_reveal_aria', { num: i + 1 })",
+                "footy-top10-engine.js",
+                "FootyTop10.init(",
             ],
             "top_scorers": [
-                "FootyI18n.t('row_hint_aria', { num: i + 1 })",
-                "FootyI18n.t('row_reveal_aria', { num: i + 1 })",
+                "footy-top10-engine.js",
+                "FootyTop10.init(",
             ],
             "linem_up": [
                 "FootyI18n.t('starter_hint_aria'",

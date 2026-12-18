@@ -319,11 +319,34 @@ const templates = [
   'templates/passport_fc_template.html',
 ];
 
+const top10EnginePath = path.join(__dirname, '..', 'games', 'footy-top10-engine.js');
+const top10EngineContent = fs.readFileSync(top10EnginePath, 'utf8');
+assert(
+  top10EngineContent.includes('isPartial'),
+  'games/footy-top10-engine.js must contain isPartial logic'
+);
+assert(
+  top10EngineContent.includes('outcome'),
+  'games/footy-top10-engine.js must handle outcome property'
+);
+
+const top10Templates = new Set([
+  'templates/top_transfers_template.html',
+  'templates/top_scorers_template.html',
+]);
+
 templates.forEach((tplPath) => {
   const fullPath = path.join(__dirname, '..', tplPath);
   const content = fs.readFileSync(fullPath, 'utf8');
   assert(content.includes('isPartial'), `${tplPath} must contain isPartial logic`);
-  assert(content.includes('outcome'), `${tplPath} must handle outcome property`);
+  if (top10Templates.has(tplPath)) {
+    assert(
+      content.includes('footy-top10-engine.js') && content.includes('FootyTop10.init('),
+      `${tplPath} must load footy-top10-engine.js and call FootyTop10.init()`
+    );
+  } else {
+    assert(content.includes('outcome'), `${tplPath} must handle outcome property`);
+  }
   console.log(`  ✓ Verified ${tplPath}`);
 });
 

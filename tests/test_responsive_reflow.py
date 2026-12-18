@@ -71,6 +71,18 @@ class TestResponsiveReflow(unittest.TestCase):
         self.assertIn("min-width: 0", css)
 
     def test_leaderboard_templates_and_compiled_pages(self):
+        engine_js = read_file("games/footy-top10-engine.js")
+        self.assertNotIn(
+            "redacted-box w-28",
+            engine_js,
+            "games/footy-top10-engine.js still has fixed w-28 redacted bar",
+        )
+        self.assertIn(
+            "redacted-box w-full max-w-[7rem]",
+            engine_js,
+            "games/footy-top10-engine.js missing fluid redacted bar",
+        )
+
         for rel in (
             "templates/top_transfers_template.html",
             "templates/top_scorers_template.html",
@@ -83,7 +95,9 @@ class TestResponsiveReflow(unittest.TestCase):
             self.assertIn("fa-leaderboard-table", html, f"{rel} missing .fa-leaderboard-table")
             self.assertNotIn("redacted-box w-28", html, f"{rel} still has fixed w-28 redacted bar")
             self.assertIn(
-                "redacted-box w-full max-w-[7rem]", html, f"{rel} missing fluid redacted bar"
+                "footy-top10-engine.js",
+                html,
+                f"{rel} missing shared footy-top10-engine.js include",
             )
 
         # Ensure Spanish table headers stayed localized during compilation
