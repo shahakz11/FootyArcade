@@ -144,18 +144,23 @@ class TestVarMechanism(unittest.TestCase):
         self.assertIn("Model Used", content)
 
     def test_verify_daily_puzzles_ai_waterfall_config(self):
-        """Verify scripts/verify_daily_puzzles.py has PRIMARY_AI_MODELS and CONSENSUS_AI_MODELS configured with search-grounded Gemini only (no Groq)."""
+        """Verify scripts/verify_daily_puzzles.py and scripts/llm_verify_utils.py use search-grounded Gemini only (no Groq)."""
         script_path = os.path.join(REPO_ROOT, "scripts", "verify_daily_puzzles.py")
+        utils_path = os.path.join(REPO_ROOT, "scripts", "llm_verify_utils.py")
         with open(script_path, "r", encoding="utf-8") as f:
             content = f.read()
+        with open(utils_path, "r", encoding="utf-8") as f:
+            utils_content = f.read()
 
         self.assertIn("PRIMARY_AI_MODELS", content)
         self.assertIn("CONSENSUS_AI_MODELS", content)
         self.assertIn("gemini-2.5-flash", content)
-        self.assertIn("googleSearch", content)
+        self.assertIn("googleSearch", utils_content)
         self.assertIn("GEMINI_API_KEY", content)
         self.assertNotIn("GROQ_API_KEY", content)
         self.assertNotIn("api.groq.com", content)
+        self.assertNotIn("GROQ_API_KEY", utils_content)
+        self.assertNotIn("api.groq.com", utils_content)
 
     def test_top_transfers_club_mode_var_directionality_in_gas(self):
         """Verify google-apps-script.js enforces incoming record signings for Club Mode and rejects outgoing departures."""

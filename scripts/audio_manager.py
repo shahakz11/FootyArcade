@@ -74,7 +74,7 @@ def select_audio_track(exclude_paths=None, game_id=""):
 
     # Score tracks based on usage count and last used date
     scored = []
-    now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    now_iso = datetime.datetime.now(datetime.UTC).isoformat()
 
     for track_path in available:
         filename = os.path.basename(track_path)

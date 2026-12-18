@@ -257,7 +257,7 @@ def mark_as_posted(game_id, date_str, permalink, ig_media_id):
         "date": date_str,
         "permalink": permalink,
         "ig_media_id": ig_media_id,
-        "posted_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        "posted_at": datetime.datetime.now(datetime.UTC).isoformat(),
     }
     _save_ledger(ledger)
 
@@ -528,7 +528,7 @@ def queue_reel(video_path, caption, scheduled_utc_iso, game_id, date_str, target
             "target_name": target_name,
             "status": "pending",
             "retries": 0,
-            "added_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            "added_at": datetime.datetime.now(datetime.UTC).isoformat(),
         }
     )
     _save_queue(queue)
@@ -550,7 +550,7 @@ def process_queue(force_all=False):
     if not queue:
         return []
 
-    now_utc = datetime.datetime.now(datetime.timezone.utc)
+    now_utc = datetime.datetime.now(datetime.UTC)
     remaining_queue = []
     processed_results = []
 

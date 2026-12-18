@@ -318,10 +318,6 @@ async function runTests() {
   console.log('=== Testing Local Cache Early Return & Apps Script Read/Header Caching ===');
 
   const footyUiCode = fs.readFileSync(path.join(REPO_ROOT, 'games', 'footy-ui.js'), 'utf8');
-  const rootGas = fs.readFileSync(path.join(REPO_ROOT, 'google-apps-script.js'), 'utf8');
-  const syncedGas = fs.readFileSync(path.join(REPO_ROOT, 'gas', 'Code.js'), 'utf8');
-  assert.strictEqual(rootGas, syncedGas, 'google-apps-script.js and gas/Code.js must be identical');
-  console.log('  ✓ google-apps-script.js and gas/Code.js are synchronized');
 
   // ------------------------------------------------------------------
   // 1. Client: syncPuzzleOverrides fresh non-empty localStorage hit

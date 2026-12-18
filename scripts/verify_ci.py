@@ -21,7 +21,8 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal, Sequence
+from typing import Literal
+from collections.abc import Sequence
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -105,6 +106,11 @@ STAGES: dict[str, tuple[Check, ...]] = {
             name="Verify icon accessibility and aria-labels",
             runtime="python",
             args=("-m", "unittest", "tests/test_icon_accessibility.py"),
+        ),
+        Check(
+            name="Verify repository hygiene and dead-file guardrails",
+            runtime="python",
+            args=("-m", "unittest", "tests/test_repo_hygiene.py"),
         ),
         Check(
             name="Verify CI runner parity across deploy.yml, package.json, and AGENTS.md",

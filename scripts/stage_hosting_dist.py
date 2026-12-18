@@ -19,7 +19,7 @@ import shutil
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from typing import Iterable
+from collections.abc import Iterable
 from urllib.parse import urlparse
 
 REPO_ROOT = Path(__file__).resolve().parent.parent

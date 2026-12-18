@@ -1,10 +1,10 @@
 /**
  * tests/test_analytics_runtime_contract.js
- * Deterministic offline Node VM runtime contract tests for games/footy-ui.js and gas/Code.js:
+ * Deterministic offline Node VM runtime contract tests for games/footy-ui.js and google-apps-script.js:
  *  1. GA4 page_view deduplication (webhook receives page_view, gtag does not double-fire)
  *  2. trackEvent schema forwarding (outcome, locale, isBackInTime) to webhook and gtag
  *  3. game_start consent guard, interactive-only detectGameStart, restore guard, and gameplay-event auto-start
- *  4. gas/Code.js buildEventsRow and ensureEventsHeaders mapping
+ *  4. google-apps-script.js buildEventsRow and ensureEventsHeaders mapping
  */
 
 const assert = require('assert');
@@ -15,7 +15,7 @@ const vm = require('vm');
 const REPO_ROOT = path.join(__dirname, '..');
 const FOOTY_UI_CODE = fs.readFileSync(path.join(REPO_ROOT, 'games', 'footy-ui.js'), 'utf8');
 const FOOTY_I18N_CODE = fs.readFileSync(path.join(REPO_ROOT, 'games', 'footy-i18n.js'), 'utf8');
-const GAS_CODE = fs.readFileSync(path.join(REPO_ROOT, 'gas', 'Code.js'), 'utf8');
+const GAS_CODE = fs.readFileSync(path.join(REPO_ROOT, 'google-apps-script.js'), 'utf8');
 
 function createMockElement(id = '', tagName = 'DIV') {
   const classes = new Set();
@@ -714,7 +714,7 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
   );
 }
 
-// ── Test 4: gas/Code.js buildEventsRow & ensureEventsHeaders mapping ─────────
+// ── Test 4: google-apps-script.js buildEventsRow & ensureEventsHeaders mapping ──
 {
   const gasContext = vm.createContext({ console, Date });
   vm.runInContext(
@@ -808,13 +808,6 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
   assert.strictEqual(dailyRow[headers.indexOf('Outcome')], 'win');
   assert.strictEqual(dailyRow[headers.indexOf('Locale')], 'en');
 
-  // Verify gas/Code.js and google-apps-script.js remain byte-identical
-  const rootGasCode = fs.readFileSync(path.join(REPO_ROOT, 'google-apps-script.js'), 'utf8');
-  assert.strictEqual(
-    GAS_CODE,
-    rootGasCode,
-    'gas/Code.js and google-apps-script.js must remain byte-identical'
-  );
   assert.strictEqual(row[headers.indexOf('Step')], 6);
   assert.strictEqual(row[headers.indexOf('Target')], 'El Clasico');
   assert.strictEqual(
@@ -869,7 +862,7 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
   );
 
   console.log(
-    '  ✓ Test 4 Passed: gas/Code.js buildEventsRow and ensureEventsHeaders map all schema fields accurately'
+    '  ✓ Test 4 Passed: google-apps-script.js buildEventsRow and ensureEventsHeaders map all schema fields accurately'
   );
 }
 

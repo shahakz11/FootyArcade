@@ -36,7 +36,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any
 
 WORKSPACE_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_ASSETS_DIR = WORKSPACE_ROOT / "assets" / "avatar_clips"
@@ -121,7 +121,7 @@ SCENE_SPECS = [
 ]
 
 
-def probe_media_file(file_path: Path) -> Dict[str, Any]:
+def probe_media_file(file_path: Path) -> dict[str, Any]:
     """Inspect video or image stream parameters using ffprobe."""
     if not file_path.exists():
         raise FileNotFoundError(f"Media file not found: {file_path}")
@@ -140,9 +140,9 @@ def probe_media_file(file_path: Path) -> Dict[str, Any]:
     return json.loads(res.stdout)
 
 
-def verify_avatar_suite(assets_dir: Path) -> Dict[str, Any]:
+def verify_avatar_suite(assets_dir: Path) -> dict[str, Any]:
     """Verify all avatar suite assets exist and conform to video/image specifications."""
-    report: Dict[str, Any] = {
+    report: dict[str, Any] = {
         "assets_dir": str(assets_dir),
         "status": "PASS",
         "items": {},

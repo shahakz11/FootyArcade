@@ -164,7 +164,7 @@ def select_games_for_mode(mode="auto", selected_game="", all_games=False, curr_h
     # Midday (9:00 - 14:00 UTC / 1:30 PM local UTC+3): 10:30 UTC H2H Carousel window
     # Evening (>= 14:00 UTC / 8:00 PM local UTC+3): 17:00 UTC Video Short window
     if curr_hour is None:
-        curr_hour = datetime.datetime.now(datetime.timezone.utc).hour
+        curr_hour = datetime.datetime.now(datetime.UTC).hour
 
     if curr_hour < 9:
         return [CAREER_FLIGHT_GAME]
@@ -179,7 +179,7 @@ def compute_scheduled_slots(num_videos, start_dt=None, slot_hours=None, immediat
     By default (immediate_first=True), publishes immediately live upon run.
     """
     if start_dt is None:
-        start_dt = datetime.datetime.now(datetime.timezone.utc)
+        start_dt = datetime.datetime.now(datetime.UTC)
     if slot_hours is None:
         slot_hours = DEFAULT_PEAK_SLOTS
 
@@ -194,9 +194,7 @@ def compute_scheduled_slots(num_videos, start_dt=None, slot_hours=None, immediat
     for day_offset in range(14):
         d = curr_date + datetime.timedelta(days=day_offset)
         for h in sorted_hours:
-            candidate_dt = datetime.datetime(
-                d.year, d.month, d.day, h, 0, 0, tzinfo=datetime.timezone.utc
-            )
+            candidate_dt = datetime.datetime(d.year, d.month, d.day, h, 0, 0, tzinfo=datetime.UTC)
             if candidate_dt > start_dt + datetime.timedelta(minutes=5):
                 if len(slots) < num_videos:
                     slots.append(
@@ -451,7 +449,7 @@ async def process_all_games(
     print("=" * 68)
 
     today_str = get_operational_date().strftime("%Y-%m-%d")
-    now_utc = datetime.datetime.now(datetime.timezone.utc)
+    now_utc = datetime.datetime.now(datetime.UTC)
     curr_hour = now_utc.hour
     mode_lower = (mode or "auto").lower()
 
@@ -578,7 +576,7 @@ async def process_all_games(
     has_queued_reels = False
 
     try:
-        now_utc = datetime.datetime.now(datetime.timezone.utc)
+        now_utc = datetime.datetime.now(datetime.UTC)
         target_slots = compute_scheduled_slots(
             num_videos=len(games_to_run),
             start_dt=now_utc,

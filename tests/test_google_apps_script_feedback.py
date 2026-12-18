@@ -218,24 +218,13 @@ class TestGoogleAppsScriptFeedback(unittest.TestCase):
         self.assertEqual(clean[2], "How does daily scoring work?")
 
     def test_gas_ensure_feedback_headers_and_build_row_puzzle_metadata(self):
-        """Execute actual ensureFeedbackHeaders and buildFeedbackRow from gas/Code.js via Node."""
+        """Execute actual ensureFeedbackHeaders and buildFeedbackRow from google-apps-script.js via Node."""
         import json
         import os
         import subprocess
 
         root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        gas_path = os.path.join(root_dir, "gas", "Code.js")
-        root_gas_path = os.path.join(root_dir, "google-apps-script.js")
-
-        with (
-            open(gas_path, "r", encoding="utf-8") as f1,
-            open(root_gas_path, "r", encoding="utf-8") as f2,
-        ):
-            self.assertEqual(
-                f1.read(),
-                f2.read(),
-                "gas/Code.js and google-apps-script.js must stay byte-identical",
-            )
+        gas_path = os.path.join(root_dir, "google-apps-script.js")
 
         node_script = r"""
 const fs = require('fs');

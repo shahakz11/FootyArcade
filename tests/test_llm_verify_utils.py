@@ -1,0 +1,232 @@
+"""
+tests/test_llm_verify_utils.py — Unit tests for shared scripts/llm_verify_utils.py
+"""
+
+import csv
+import json
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+import urllib.error
+from email.message import Message
+from unittest.mock import patch
+
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
+
+from scripts.llm_verify_utils import (
+    DEFAULT_GEMINI_MODELS,
+    call_gemini,
+    get_gemini_api_key,
+    load_all_players_catalog,
+    normalize_name,
+    parse_json_response,
+    update_anyone_but_csv_pool,
+    update_anyone_but_csv_pools,
+)
+
+
+class _FakeResponse:
+    status = 200
+
+    def __init__(self, text_payload):
+        self._body = json.dumps(
+            {"candidates": [{"content": {"parts": [{"text": text_payload}]}}]}
+        ).encode("utf-8")
+
+    def read(self):
+        return self._body
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+
+class TestLlmVerifyUtils(unittest.TestCase):
+    def setUp(self):
+        self.tmpdir = tempfile.mkdtemp(prefix="test_llm_verify_utils_")
+        self.addCleanup(lambda: shutil.rmtree(self.tmpdir, ignore_errors=True))
+
+    def test_get_gemini_api_key_prefers_env_then_config_paths(self):
+        cfg_upper = os.path.join(self.tmpdir, "upper.json")
+        cfg_lower = os.path.join(self.tmpdir, "lower.json")
+        cfg_bad = os.path.join(self.tmpdir, "bad.json")
+
+        with open(cfg_upper, "w", encoding="utf-8") as f:
+            json.dump({"GEMINI_API_KEY": "upper-key"}, f)
+        with open(cfg_lower, "w", encoding="utf-8") as f:
+            json.dump({"gemini_api_key": "lower-key"}, f)
+        with open(cfg_bad, "w", encoding="utf-8") as f:
+            f.write("{not-valid-json")
+
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "env-key"}, clear=False):
+            self.assertEqual(get_gemini_api_key(config_paths=[cfg_upper]), "env-key")
+
+        with patch.dict(os.environ, {"GEMINI_API_KEY": ""}, clear=False):
+            self.assertEqual(get_gemini_api_key(config_paths=[cfg_bad, cfg_upper]), "upper-key")
+            self.assertEqual(get_gemini_api_key(config_paths=[cfg_bad, cfg_lower]), "lower-key")
+            self.assertEqual(
+                get_gemini_api_key(config_paths=[os.path.join(self.tmpdir, "missing.json")]),
+                "",
+            )
+
+    def test_parse_json_response_variants(self):
+        self.assertIsNone(parse_json_response(""))
+        self.assertIsNone(parse_json_response(None))
+        self.assertEqual(parse_json_response('{"a": 1}'), {"a": 1})
+        self.assertEqual(
+            parse_json_response('Preamble\n```json\n{"players": ["Messi"]}\n```\nDone.'),
+            {"players": ["Messi"]},
+        )
+        self.assertEqual(
+            parse_json_response('Result is {"ok": true} end.'),
+            {"ok": True},
+        )
+        self.assertEqual(
+            parse_json_response('List: ["Ederson", "Rodri"]!', allow_list=True),
+            ["Ederson", "Rodri"],
+        )
+        self.assertIsNone(
+            parse_json_response('List: ["Ederson", "Rodri"]!', allow_list=False),
+        )
+
+    def test_call_gemini_missing_key_and_request_shape(self):
+        with (
+            patch.dict(os.environ, {"GEMINI_API_KEY": ""}, clear=False),
+            patch("os.path.exists", return_value=False),
+        ):
+            res = call_gemini("sys", "usr")
+            self.assertEqual(res, {"status": "error", "reason": "GEMINI_API_KEY not configured"})
+
+        captured = []
+
+        def fake_urlopen(req, timeout=25):
+            captured.append((req, timeout))
+            return _FakeResponse('{"ok": true}')
+
+        with patch("urllib.request.urlopen", side_effect=fake_urlopen):
+            res_search = call_gemini("sys", "usr", use_search=True, api_key="KEY1")
+            res_json = call_gemini("sys", "usr", use_search=False, api_key="KEY2")
+
+        self.assertEqual(res_search, {"ok": True, "model_used": DEFAULT_GEMINI_MODELS[0]})
+        self.assertEqual(res_json, {"ok": True, "model_used": DEFAULT_GEMINI_MODELS[0]})
+
+        req_search, timeout_search = captured[0]
+        self.assertEqual(timeout_search, 25)
+        body_search = json.loads(req_search.data.decode("utf-8"))
+        self.assertEqual(body_search["generationConfig"]["temperature"], 0.0)
+        self.assertEqual(body_search["tools"], [{"googleSearch": {}}])
+        self.assertNotIn("responseMimeType", body_search["generationConfig"])
+
+        req_json, _ = captured[1]
+        body_json = json.loads(req_json.data.decode("utf-8"))
+        self.assertNotIn("tools", body_json)
+        self.assertEqual(body_json["generationConfig"]["responseMimeType"], "application/json")
+
+    def test_call_gemini_wraps_list_and_retries_429(self):
+        sleeps = []
+        calls = []
+
+        def fake_urlopen(req, timeout=25):
+            calls.append(req.full_url)
+            if len(calls) == 1:
+                raise urllib.error.HTTPError(
+                    req.full_url, 429, "Too Many Requests", Message(), None
+                )
+            return _FakeResponse('["Frank Lampard", "Joe Cole"]')
+
+        with patch("urllib.request.urlopen", side_effect=fake_urlopen):
+            res = call_gemini(
+                "sys",
+                "usr",
+                api_key="KEY",
+                wrap_list_key="qualifying_players",
+                sleep_fn=sleeps.append,
+            )
+
+        self.assertEqual(res["qualifying_players"], ["Frank Lampard", "Joe Cole"])
+        self.assertEqual(res["model_used"], DEFAULT_GEMINI_MODELS[1])
+        self.assertEqual(sleeps, [1.5])
+        self.assertEqual(len(calls), 2)
+
+    def test_normalize_name_and_load_all_players_catalog(self):
+        self.assertEqual(normalize_name("  Ángel Di María "), "angel di maria")
+        self.assertEqual(normalize_name(None), "")
+
+        json_path = os.path.join(self.tmpdir, "all_players.json")
+        js_path = os.path.join(self.tmpdir, "footy-players.js")
+        sample = [
+            {"Name": "Ángel Di María", "Aliases": ["Fideo"], "MarketValue": 80_000_000},
+        ]
+        with open(json_path, "w", encoding="utf-8") as f:
+            json.dump(sample, f)
+        with open(js_path, "w", encoding="utf-8") as f:
+            f.write("var ALL_PLAYERS = " + json.dumps(sample) + ";")
+
+        cat_with_aliases = load_all_players_catalog(catalog_path=json_path, include_aliases=True)
+        self.assertIn("angel di maria", cat_with_aliases)
+        self.assertIn("fideo", cat_with_aliases)
+
+        cat_no_aliases = load_all_players_catalog(catalog_path=json_path, include_aliases=False)
+        self.assertIn("angel di maria", cat_no_aliases)
+        self.assertNotIn("fideo", cat_no_aliases)
+
+        cat_js = load_all_players_catalog(catalog_path=js_path, include_aliases=True)
+        self.assertIn("angel di maria", cat_js)
+        self.assertIn("fideo", cat_js)
+
+    def test_update_anyone_but_csv_pool_and_pools(self):
+        csv_path = os.path.join(self.tmpdir, "daily_anyone_but_games.csv")
+        fieldnames = ["game_day", "table_number", "table_label", "answers", "answer_count"]
+        rows = [
+            {
+                "game_day": "1",
+                "table_number": "1",
+                "table_label": "Played for Benfica",
+                "answers": json.dumps(["Ederson"]),
+                "answer_count": "1",
+            },
+            {
+                "game_day": "1",
+                "table_number": "2",
+                "table_label": "Played for Man City",
+                "answers": json.dumps(["Ruben Dias"]),
+                "answer_count": "1",
+            },
+        ]
+        with open(csv_path, "w", encoding="utf-8", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=fieldnames)
+            writer.writeheader()
+            writer.writerows(rows)
+
+        self.assertFalse(update_anyone_but_csv_pool(1, 1, [], csv_path=csv_path))
+        self.assertTrue(
+            update_anyone_but_csv_pool(1, 1, ["Ederson", "Ángel Di María"], csv_path=csv_path)
+        )
+        self.assertTrue(
+            update_anyone_but_csv_pools(
+                [(1, 2, ["Claudio Bravo", "Ruben Dias"])],
+                csv_path=csv_path,
+            )
+        )
+
+        with open(csv_path, "r", encoding="utf-8") as f:
+            updated = list(csv.DictReader(f))
+
+        t1 = json.loads(updated[0]["answers"])
+        t2 = json.loads(updated[1]["answers"])
+        self.assertEqual(len(t1), 2)
+        self.assertEqual(updated[0]["answer_count"], "2")
+        self.assertIn("Ángel Di María", t1)
+        self.assertEqual(len(t2), 2)
+        self.assertEqual(updated[1]["answer_count"], "2")
+        self.assertIn("Claudio Bravo", t2)
+
+
+if __name__ == "__main__":
+    unittest.main()

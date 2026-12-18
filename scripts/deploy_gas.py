@@ -22,7 +22,7 @@ import shutil
 import subprocess
 import argparse
 import urllib.request
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GAS_DIR = os.path.join(ROOT_DIR, "gas")
@@ -128,7 +128,7 @@ def main(argv=None):
     # 2. Clasp Deploy to fixed deployment ID
     desc = (
         args.description.strip()
-        or f"Automated deployment: {datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M UTC')}"
+        or f"Automated deployment: {datetime.now(UTC).strftime('%Y-%m-%d %H:%M UTC')}"
     )
     print(f"📦 Redeploying deployment {DEPLOYMENT_ID} with description: '{desc}'...")
     deploy_cmd = build_clasp_cmd(["deploy", "-i", DEPLOYMENT_ID, "-d", desc])
