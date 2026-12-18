@@ -29,6 +29,7 @@ module.exports = {
     './games/footy-ui.js',
     './games/footy-lobby.js',
     './games/footy-i18n.js',
+    './games/footy-top10-engine.js',
   ],
   theme: {
     extend: {
