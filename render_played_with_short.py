@@ -19,7 +19,7 @@ import argparse
 import datetime
 import tempfile
 import subprocess
-from typing import Optional, Dict, Any
+from typing import Optional, Any
 
 import numpy as np
 import cv2
@@ -155,7 +155,7 @@ def get_puzzle_day_for_date(date_obj: datetime.date) -> int:
 
 def load_played_with_puzzle(
     day: Optional[int] = None, date_str: Optional[str] = None
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """
     Loads 5-tier Played With puzzle from daily_played_with_games.csv.
     Raises ValueError on invalid day (< 1 or > 365) or malformed date_str.

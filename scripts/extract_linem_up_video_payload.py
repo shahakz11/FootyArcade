@@ -17,7 +17,7 @@ import os
 import sys
 import json
 import argparse
-from typing import Dict, Any, List, Optional, Tuple
+from typing import Any, Optional
 
 try:
     from scripts.alias_utils import normalize_text
@@ -66,7 +66,7 @@ POSITION_COORDS = {
 }
 
 # Pre-compiled fallback dictionary for players not present in player_career_stats_summary.json
-FALLBACK_PLAYERS: Dict[int, Dict[str, Any]] = {
+FALLBACK_PLAYERS: dict[int, dict[str, Any]] = {
     3296: {
         "name": "Paul Konchesky",
         "image_url": "https://img.a.transfermarkt.technology/portrait/header/3296-1406794775.jpg?lm=1",
@@ -349,10 +349,10 @@ class LineUpVideoExtractor:
     def __init__(self, games_path: str = GAMES_JSON_PATH, stats_path: str = STATS_SUMMARY_PATH):
         self.games_path = games_path
         self.stats_path = stats_path
-        self._games_cache: Optional[List[Dict[str, Any]]] = None
-        self._stats_cache: Optional[Dict[str, Any]] = None
+        self._games_cache: Optional[list[dict[str, Any]]] = None
+        self._stats_cache: Optional[dict[str, Any]] = None
 
-    def _load_games(self) -> List[Dict[str, Any]]:
+    def _load_games(self) -> list[dict[str, Any]]:
         if self._games_cache is None:
             if not os.path.exists(self.games_path):
                 raise FileNotFoundError(f"Line'm Up games file not found: {self.games_path}")
@@ -360,7 +360,7 @@ class LineUpVideoExtractor:
                 self._games_cache = json.load(f)
         return self._games_cache
 
-    def _load_stats(self) -> Dict[str, Any]:
+    def _load_stats(self) -> dict[str, Any]:
         if self._stats_cache is None:
             if os.path.exists(self.stats_path):
                 with open(self.stats_path, "r", encoding="utf-8") as f:
@@ -370,7 +370,7 @@ class LineUpVideoExtractor:
                 self._stats_cache = {}
         return self._stats_cache
 
-    def get_game_by_day(self, game_day: int) -> Dict[str, Any]:
+    def get_game_by_day(self, game_day: int) -> dict[str, Any]:
         games = self._load_games()
         for g in games:
             if g.get("game_day") == game_day:
@@ -389,8 +389,8 @@ class LineUpVideoExtractor:
         return fallback
 
     def _enrich_player(
-        self, starter: Dict[str, Any], club_name: str, club_crest: str, hidden_names_normalized: set
-    ) -> Dict[str, Any]:
+        self, starter: dict[str, Any], club_name: str, club_crest: str, hidden_names_normalized: set
+    ) -> dict[str, Any]:
         """Enriches starting lineup player object with career statistics, peak value, and CDN image."""
         pid = starter["player_id"]
         pid_str = str(pid)
@@ -484,8 +484,8 @@ class LineUpVideoExtractor:
         return card
 
     def _pair_lineups(
-        self, home_players: List[Dict[str, Any]], away_players: List[Dict[str, Any]]
-    ) -> List[Tuple[Dict[str, Any], Dict[str, Any]]]:
+        self, home_players: list[dict[str, Any]], away_players: list[dict[str, Any]]
+    ) -> list[tuple[dict[str, Any], dict[str, Any]]]:
         """
         Pairs 11 home starters with 11 away starters 1-to-1 based on tactical counterpart positions.
         Returns a list of 11 (home_player, away_player) tuples sorted in tactical pitch progression.
@@ -554,7 +554,7 @@ class LineUpVideoExtractor:
         pairs_with_metric.sort(key=lambda x: (x[0], x[1]))
         return [(h, a) for _, _, h, a in pairs_with_metric]
 
-    def _determine_round_label(self, h: Dict[str, Any], a: Dict[str, Any]) -> Tuple[str, str]:
+    def _determine_round_label(self, h: dict[str, Any], a: dict[str, Any]) -> tuple[str, str]:
         """Generates round label and overall position zone (GK, DEF, MID, FWD)."""
         h_pos = h["position"]
         a_pos = a["position"]
@@ -614,8 +614,8 @@ class LineUpVideoExtractor:
         return f"TACTICAL SHOWDOWN{puzzle_tag}", primary_zone
 
     def _calculate_decision(
-        self, player_left: Dict[str, Any], player_right: Dict[str, Any]
-    ) -> Dict[str, Any]:
+        self, player_left: dict[str, Any], player_right: dict[str, Any]
+    ) -> dict[str, Any]:
         """
         Determines round winner based on peak market value, or career G+A if tied.
         Returns decision dictionary with winning side, criterion, and stat margin.
@@ -684,7 +684,7 @@ class LineUpVideoExtractor:
             "statMargin": margin_str,
         }
 
-    def extract_payload(self, game_day: int = 1) -> Dict[str, Any]:
+    def extract_payload(self, game_day: int = 1) -> dict[str, Any]:
         """
         Compiles the full LineUpVideoPayload for the requested game day.
         Contains exactly 11 rounds, rich player stats, club crests, and outro CTA.
@@ -839,7 +839,7 @@ class LineUpVideoExtractor:
 
 def extract_lineup_video_payload(
     game_day: int = 1, out_path: Optional[str] = None, print_stdout: bool = False
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Top-level helper function to extract and save or print the payload."""
     extractor = LineUpVideoExtractor()
     payload = extractor.extract_payload(game_day=game_day)
