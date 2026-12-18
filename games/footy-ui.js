@@ -1281,32 +1281,16 @@
       }, 250);
     }
 
-    function isEsLocale() {
-      return (
-        (typeof document !== 'undefined' &&
-          document.documentElement &&
-          document.documentElement.lang === 'es') ||
-        (typeof location !== 'undefined' && location.pathname && location.pathname.includes('/es/'))
-      );
-    }
-
-    function isItemUsed(item) {
+    const isItemUsed = (item) => {
       if (typeof cfg.isUsedFn !== 'function') return false;
       try {
         return Boolean(cfg.isUsedFn(item));
-      } catch (e) {
+      } catch (_) {
         return false;
       }
-    }
+    };
 
-    function findFirstSelectableIndex() {
-      for (let i = 0; i < currentItems.length; i++) {
-        if (!isItemUsed(currentItems[i])) return i;
-      }
-      return -1;
-    }
-
-    function findNextSelectableIndex(startIdx, delta) {
+    const findNextSelectableIndex = (startIdx, delta) => {
       const len = currentItems.length;
       if (!len) return -1;
       for (let step = 0; step < len; step++) {
@@ -1314,90 +1298,69 @@
         if (!isItemUsed(currentItems[idx])) return idx;
       }
       return -1;
-    }
+    };
+    const findFirstSelectableIndex = () => findNextSelectableIndex(0, 1);
 
-    function isCoarsePointerDevice() {
-      if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
-        try {
-          if (window.matchMedia('(pointer: coarse)').matches) return true;
-        } catch (e) {}
+    const isCoarsePointerDevice = () => {
+      try {
+        return Boolean(global.matchMedia?.('(pointer: coarse)')?.matches);
+      } catch (_) {
+        return false;
       }
-      return false;
-    }
+    };
 
     function positionList() {
-      if (!list || list.classList.contains('hidden')) return;
-      if (typeof input.getBoundingClientRect !== 'function') return;
-
-      const vv =
-        typeof window !== 'undefined' && window.visualViewport ? window.visualViewport : null;
-      const vvTop = vv && typeof vv.offsetTop === 'number' ? vv.offsetTop : 0;
+      if (
+        !list ||
+        list.classList.contains('hidden') ||
+        typeof input.getBoundingClientRect !== 'function'
+      )
+        return;
+      const vv = global.visualViewport || null;
+      const vvTop = typeof vv?.offsetTop === 'number' ? vv.offsetTop : 0;
       const vvHeight =
-        vv && typeof vv.height === 'number' && vv.height > 0
+        typeof vv?.height === 'number' && vv.height > 0
           ? vv.height
-          : typeof window !== 'undefined' && typeof window.innerHeight === 'number'
-            ? window.innerHeight
+          : typeof global.innerHeight === 'number'
+            ? global.innerHeight
             : 0;
       if (vvHeight <= 0) return;
 
       const rect = input.getBoundingClientRect();
       const gap = 8;
-      const viewportMargin = 8;
-      const spaceBelow = vvTop + vvHeight - rect.bottom - gap - viewportMargin;
-      const spaceAbove = rect.top - vvTop - gap - viewportMargin;
-      const shouldFlipUp = spaceBelow < 160 && spaceAbove > spaceBelow;
+      const spaceBelow = vvTop + vvHeight - rect.bottom - gap * 2;
+      const spaceAbove = rect.top - vvTop - gap * 2;
+      const up = spaceBelow < 160 && spaceAbove > spaceBelow;
+      const st = list.style;
 
       // Expand dropdown to match the enclosing input+button row width on narrow viewports so
       // long player names and badges do not clip against sibling GUESS/Skip buttons.
-      const offsetParent = list.parentElement || null;
-      const rowContainer =
-        offsetParent && offsetParent.parentElement ? offsetParent.parentElement : null;
-      if (
-        offsetParent &&
-        rowContainer &&
-        typeof offsetParent.getBoundingClientRect === 'function' &&
-        typeof rowContainer.getBoundingClientRect === 'function'
-      ) {
-        const parentRect = offsetParent.getBoundingClientRect();
-        const rowRect = rowContainer.getBoundingClientRect();
+      const op = list.parentElement;
+      const rc = op?.parentElement;
+      if (op?.getBoundingClientRect && rc?.getBoundingClientRect) {
+        const pr = op.getBoundingClientRect();
+        const rr = rc.getBoundingClientRect();
         const vw =
-          vv && typeof vv.width === 'number' && vv.width > 0
+          typeof vv?.width === 'number' && vv.width > 0
             ? vv.width
-            : typeof window !== 'undefined' && typeof window.innerWidth === 'number'
-              ? window.innerWidth
+            : typeof global.innerWidth === 'number'
+              ? global.innerWidth
               : 0;
-        if (
-          rowRect.width > parentRect.width + 20 &&
-          Math.abs(rowRect.height - parentRect.height) <= 24 &&
-          (vw <= 0 || rowRect.width <= vw)
-        ) {
-          list.style.left = `${Math.round(rowRect.left - parentRect.left)}px`;
-          list.style.right = 'auto';
-          list.style.width = `${Math.round(rowRect.width)}px`;
-        } else {
-          list.style.left = '';
-          list.style.right = '';
-          list.style.width = '';
-        }
+        const expand =
+          rr.width > pr.width + 20 &&
+          Math.abs(rr.height - pr.height) <= 24 &&
+          (vw <= 0 || rr.width <= vw);
+        st.left = expand ? `${Math.round(rr.left - pr.left)}px` : '';
+        st.right = expand ? 'auto' : '';
+        st.width = expand ? `${Math.round(rr.width)}px` : '';
       }
 
-      if (shouldFlipUp) {
-        list.classList.add('fa-dropdown-upward');
-        list.style.top = 'auto';
-        list.style.bottom = '100%';
-        list.style.marginTop = '0px';
-        list.style.marginBottom = `${gap}px`;
-        const clampedMax = Math.min(240, Math.max(0, Math.floor(spaceAbove)));
-        list.style.maxHeight = `${clampedMax}px`;
-      } else {
-        list.classList.remove('fa-dropdown-upward');
-        list.style.top = '100%';
-        list.style.bottom = 'auto';
-        list.style.marginTop = `${gap}px`;
-        list.style.marginBottom = '0px';
-        const clampedMax = Math.min(240, Math.max(0, Math.floor(spaceBelow)));
-        list.style.maxHeight = `${clampedMax}px`;
-      }
+      list.classList.toggle('fa-dropdown-upward', up);
+      st.top = up ? 'auto' : '100%';
+      st.bottom = up ? '100%' : 'auto';
+      st.marginTop = up ? '0px' : `${gap}px`;
+      st.marginBottom = up ? `${gap}px` : '0px';
+      st.maxHeight = `${Math.min(240, Math.max(0, Math.floor(up ? spaceAbove : spaceBelow)))}px`;
     }
 
     let dlBufPrevPrev = new Int32Array(64);
@@ -1408,8 +1371,7 @@
       const m = a.length;
       const n = b.length;
       if (Math.abs(m - n) > maxDist) return maxDist + 1;
-      if (m === 0) return n <= maxDist ? n : maxDist + 1;
-      if (n === 0) return m <= maxDist ? m : maxDist + 1;
+      if (!m || !n) return (m || n) <= maxDist ? m || n : maxDist + 1;
       if (a === b) return 0;
 
       if (n + 1 > dlBufCurr.length) {
@@ -1422,37 +1384,23 @@
       let prevPrev = dlBufPrevPrev;
       let prev = dlBufPrev;
       let curr = dlBufCurr;
-
       for (let j = 0; j <= n; j++) prev[j] = j;
 
       for (let i = 1; i <= m; i++) {
         curr[0] = i;
-        let rowMin = curr[0];
+        let rowMin = i;
         const ai = a.charCodeAt(i - 1);
         for (let j = 1; j <= n; j++) {
-          const cost = ai === b.charCodeAt(j - 1) ? 0 : 1;
-          let val = prev[j] + 1;
-          const ins = curr[j - 1] + 1;
-          if (ins < val) val = ins;
-          const sub = prev[j - 1] + cost;
-          if (sub < val) val = sub;
-          if (
-            i > 1 &&
-            j > 1 &&
-            ai === b.charCodeAt(j - 2) &&
-            a.charCodeAt(i - 2) === b.charCodeAt(j - 1)
-          ) {
-            const trans = prevPrev[j - 2] + 1;
-            if (trans < val) val = trans;
+          const bj = b.charCodeAt(j - 1);
+          let val = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + (ai === bj ? 0 : 1));
+          if (i > 1 && j > 1 && ai === b.charCodeAt(j - 2) && a.charCodeAt(i - 2) === bj) {
+            val = Math.min(val, prevPrev[j - 2] + 1);
           }
           curr[j] = val;
           if (val < rowMin) rowMin = val;
         }
         if (rowMin > maxDist) return maxDist + 1;
-        const tmp = prevPrev;
-        prevPrev = prev;
-        prev = curr;
-        curr = tmp;
+        [prevPrev, prev, curr] = [prev, curr, prevPrev];
       }
       return prev[n];
     }
@@ -1484,7 +1432,11 @@
       row.className = 'fa-dropdown-loading';
       row.setAttribute('role', 'status');
       row.setAttribute('aria-live', 'polite');
-      row.textContent = i18nText('searching', null, isEsLocale() ? 'Buscando...' : 'Searching...');
+      row.textContent = i18nText(
+        'searching',
+        null,
+        isSpanishLocale() ? 'Buscando...' : 'Searching...'
+      );
       feedbackEl.appendChild(row);
       feedbackEl.classList.remove('hidden');
       list.classList.remove('hidden');
@@ -1942,13 +1894,10 @@
         strictCount < maxResults &&
         !(coldBudgetExhausted && strictCount > 0)
       ) {
-        const matchedItemsSet = new Set();
-        for (let i = 0; i < tier1.length; i++) matchedItemsSet.add(tier1[i].item);
-        for (let i = 0; i < tier2.length; i++) matchedItemsSet.add(tier2[i].item);
-        for (let i = 0; i < tier3.length; i++) matchedItemsSet.add(tier3[i].item);
+        const matchedItemsSet = new Set([...tier1, ...tier2, ...tier3].map((x) => x.item));
         const maxDist = normQ.length >= 7 ? 2 : 1;
         const qLen = normQ.length;
-        const qHasSpace = normQ.indexOf(' ') !== -1;
+        const qHasSpace = normQ.includes(' ');
         const fuzzyBudgetMs =
           strictCount === 0
             ? coldBudgetExhausted
@@ -1961,9 +1910,7 @@
 
         const evalFuzzyItem = (item, rank) => {
           if (!item || matchedItemsSet.has(item)) return;
-          if (typeof item === 'object' && !item._faIndexed) {
-            item = indexItem(item, rank);
-          }
+          if (typeof item === 'object' && !item._faIndexed) item = indexItem(item, rank);
           const isObj = typeof item === 'object';
           const rawLabel = isObj ? item._rawLabel : getItemLabel(item);
           const normCleanLabel = isObj ? item._normCleanLabel : normalizeStr(rawLabel);
@@ -1972,47 +1919,26 @@
 
           let bestDist = maxDist + 1;
           let matchedAlias = null;
-
-          if (Math.abs(normCleanLabel.length - qLen) <= maxDist) {
-            const d = boundedDamerauLevenshtein(normQ, normCleanLabel, maxDist);
-            if (d < bestDist) bestDist = d;
-          }
-
-          if (!qHasSpace && bestDist > 1 && words) {
-            for (let w = 0; w < words.length; w++) {
-              const word = words[w];
-              if (Math.abs(word.length - qLen) > maxDist) continue;
-              const d = boundedDamerauLevenshtein(normQ, word, maxDist);
-              if (d < bestDist) {
-                bestDist = d;
-                if (bestDist === 1) break;
-              }
+          const tryWord = (s, aliasRaw) => {
+            if (Math.abs(s.length - qLen) > maxDist) return;
+            const d = boundedDamerauLevenshtein(normQ, s, maxDist);
+            if (d < bestDist) {
+              bestDist = d;
+              if (aliasRaw !== undefined) matchedAlias = aliasRaw;
             }
-          }
+          };
+          const tryWords = (listW, aliasRaw) => {
+            if (qHasSpace || bestDist <= 1 || !listW) return;
+            for (let w = 0; w < listW.length && bestDist > 1; w++) tryWord(listW[w], aliasRaw);
+          };
 
+          tryWord(normCleanLabel);
+          tryWords(words);
           if (bestDist > 1 && aliases) {
-            for (let j = 0; j < aliases.length; j++) {
+            for (let j = 0; j < aliases.length && bestDist > 1; j++) {
               const al = aliases[j];
-              if (Math.abs(al.norm.length - qLen) <= maxDist) {
-                const d = boundedDamerauLevenshtein(normQ, al.norm, maxDist);
-                if (d < bestDist) {
-                  bestDist = d;
-                  matchedAlias = al.raw;
-                }
-              }
-              if (!qHasSpace && bestDist > 1) {
-                for (let w = 0; w < al.words.length; w++) {
-                  const aw = al.words[w];
-                  if (Math.abs(aw.length - qLen) > maxDist) continue;
-                  const d = boundedDamerauLevenshtein(normQ, aw, maxDist);
-                  if (d < bestDist) {
-                    bestDist = d;
-                    matchedAlias = al.raw;
-                    if (bestDist === 1) break;
-                  }
-                }
-              }
-              if (bestDist === 1) break;
+              tryWord(al.norm, al.raw);
+              tryWords(al.words, al.raw);
             }
           }
 
@@ -2032,51 +1958,35 @@
           }
         };
 
+        const timedOut = () =>
+          (fuzzyChecked & 255) === 0 &&
+          fuzzyChecked > 0 &&
+          nowMs() - tFuzzyStart > fuzzyBudgetMs &&
+          (fuzzyTimedOut = true);
+
         for (let p = 0; p < activePools.length && !fuzzyTimedOut; p++) {
           const data = activePools[p];
           const poolIdx = useBucketIndex ? getPoolIndex(data) : null;
-          // On large unindexed pools during cold first-keystroke, only scan already-indexed items
-          // so we stay within the 16ms frame budget while idle indexing finishes in the background.
           const scanLimit =
             poolIdx && !poolIdx.indexComplete && strictCount > 0
               ? poolIdx.indexedCount
               : data.length;
           const bucketSeen = new Set();
-
-          // Prioritize matching 2-char prefix bucket first so common mid/end-word typos resolve immediately
-          if (poolIdx && poolIdx.prefixBuckets.size > 0) {
-            const bucket = poolIdx.prefixBuckets.get(normQ.slice(0, 2));
-            if (bucket) {
-              for (let i = 0; i < bucket.length; i++) {
-                if (
-                  (fuzzyChecked & 255) === 0 &&
-                  fuzzyChecked > 0 &&
-                  nowMs() - tFuzzyStart > fuzzyBudgetMs
-                ) {
-                  fuzzyTimedOut = true;
-                  break;
-                }
-                fuzzyChecked++;
-                const it = bucket[i];
-                bucketSeen.add(it);
-                evalFuzzyItem(it, it._rank);
-              }
+          const bucket = poolIdx?.prefixBuckets.size
+            ? poolIdx.prefixBuckets.get(normQ.slice(0, 2))
+            : null;
+          if (bucket) {
+            for (let i = 0; i < bucket.length && !timedOut(); i++) {
+              fuzzyChecked++;
+              const it = bucket[i];
+              bucketSeen.add(it);
+              evalFuzzyItem(it, it._rank);
             }
           }
-
-          for (let i = 0; i < scanLimit && !fuzzyTimedOut; i++) {
-            if (
-              (fuzzyChecked & 255) === 0 &&
-              fuzzyChecked > 0 &&
-              nowMs() - tFuzzyStart > fuzzyBudgetMs
-            ) {
-              fuzzyTimedOut = true;
-              break;
-            }
+          for (let i = 0; i < scanLimit && !fuzzyTimedOut && !timedOut(); i++) {
             fuzzyChecked++;
             const item = data[i];
-            if (bucketSeen.has(item)) continue;
-            evalFuzzyItem(item, i);
+            if (!bucketSeen.has(item)) evalFuzzyItem(item, i);
           }
         }
       }
@@ -2352,7 +2262,7 @@
       const alreadyUsedLabel = i18nText(
         'badge_already_used',
         null,
-        isEsLocale() ? 'Ya usado' : 'Already Used'
+        isSpanishLocale() ? 'Ya usado' : 'Already Used'
       );
 
       items.forEach((item, idx) => {
@@ -2889,38 +2799,33 @@
     function announceHint(details, opts = {}) {
       const cleanDetails = formatDetails(details);
       if (!cleanDetails) return '';
-
-      const isEs = isSpanishLocale();
-      const message =
-        typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
-          ? FootyI18n.t('a11y_hint_revealed', { details: cleanDetails })
-          : isEs
-            ? `Pista revelada: ${cleanDetails}`
-            : `Hint revealed: ${cleanDetails}`;
-      const politeness = (opts && opts.politeness) || 'polite';
-      return announce(message, politeness);
+      const prefix = isSpanishLocale() ? 'Pista revelada' : 'Hint revealed';
+      return announce(
+        uiT('a11y_hint_revealed', { details: cleanDetails }, `${prefix}: ${cleanDetails}`),
+        opts?.politeness || 'polite'
+      );
     }
 
     function announceReveal(details, opts = {}) {
       const cleanDetails = formatDetails(details);
       if (!cleanDetails) return '';
-
+      const isStep = Boolean(opts?.type === 'step');
       const isEs = isSpanishLocale();
-      const isStep = Boolean(opts && opts.type === 'step');
-      const key = isStep ? 'a11y_step_revealed' : 'a11y_player_revealed';
-      const fallback = isStep
+      const prefix = isStep
         ? isEs
-          ? `Paso revelado: ${cleanDetails}`
-          : `Step revealed: ${cleanDetails}`
+          ? 'Paso revelado'
+          : 'Step revealed'
         : isEs
-          ? `Jugador revelado: ${cleanDetails}`
-          : `Player revealed: ${cleanDetails}`;
-      const message =
-        typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
-          ? FootyI18n.t(key, { name: cleanDetails, details: cleanDetails })
-          : fallback;
-      const politeness = (opts && opts.politeness) || 'polite';
-      return announce(message, politeness);
+          ? 'Jugador revelado'
+          : 'Player revealed';
+      return announce(
+        uiT(
+          isStep ? 'a11y_step_revealed' : 'a11y_player_revealed',
+          { name: cleanDetails, details: cleanDetails },
+          `${prefix}: ${cleanDetails}`
+        ),
+        opts?.politeness || 'polite'
+      );
     }
 
     function clear() {
@@ -2973,30 +2878,12 @@
     const heartEl = options.heartId ? document.getElementById(options.heartId) : null;
 
     function announceLivesCount(count) {
-      const isEs = isSpanishLocale();
-      let msg;
-      if (count <= 0) {
-        msg =
-          typeof FootyI18n !== 'undefined' && FootyI18n.t
-            ? FootyI18n.t('a11y_lives_none', 'No lives remaining')
-            : isEs
-              ? 'No quedan vidas'
-              : 'No lives remaining';
-      } else if (count === 1) {
-        msg =
-          typeof FootyI18n !== 'undefined' && FootyI18n.t
-            ? FootyI18n.t('a11y_lives_remaining_one', '1 life remaining')
-            : isEs
-              ? 'Queda 1 vida'
-              : '1 life remaining';
-      } else {
-        msg =
-          typeof FootyI18n !== 'undefined' && FootyI18n.t
-            ? FootyI18n.t('a11y_lives_remaining_many', { count })
-            : isEs
-              ? `Quedan ${count} vidas`
-              : `${count} lives remaining`;
-      }
+      const msg =
+        count <= 0
+          ? uiT('a11y_lives_none', 'No lives remaining')
+          : count === 1
+            ? uiT('a11y_lives_remaining_one', '1 life remaining')
+            : uiT('a11y_lives_remaining_many', { count }, `${count} lives remaining`);
       FootyAnnouncer.announce(msg, 'polite');
     }
 
@@ -3097,27 +2984,22 @@
   // ────────────────────────────────────────────────────────
   // 2.5. FootyDialog — Shared Accessible Modal Dialog Controller
   // ────────────────────────────────────────────────────────
-  function isSpanishLocale() {
-    if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.getLang === 'function') {
-      if (FootyI18n.getLang() === 'es') return true;
+  const isSpanishLocale = () =>
+    (typeof FootyI18n !== 'undefined' && FootyI18n.getLang?.() === 'es') ||
+    (typeof document !== 'undefined' && document.documentElement?.lang === 'es') ||
+    Boolean(global.location?.pathname?.includes('/es/'));
+
+  const uiT = (key, paramsOrFallback, fallbackStr) => {
+    if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function') {
+      const v = FootyI18n.t(key, paramsOrFallback);
+      if (v && v !== key) return v;
     }
-    if (
-      typeof document !== 'undefined' &&
-      document.documentElement &&
-      document.documentElement.lang === 'es'
-    ) {
-      return true;
-    }
-    if (
-      typeof window !== 'undefined' &&
-      window.location &&
-      window.location.pathname &&
-      window.location.pathname.includes('/es/')
-    ) {
-      return true;
-    }
-    return false;
-  }
+    return typeof fallbackStr === 'string'
+      ? fallbackStr
+      : typeof paramsOrFallback === 'string'
+        ? paramsOrFallback
+        : key;
+  };
 
   const FootyDialog = (() => {
     const FOCUSABLE_SELECTOR = [
@@ -4071,29 +3953,20 @@
         }
       }
       const defaultTitle = isWin
-        ? typeof FootyI18n !== 'undefined'
-          ? FootyI18n.t('outcome_win_title')
-          : 'COMPLETED!'
+        ? uiT('outcome_win_title', 'COMPLETED!')
         : isPartial
-          ? typeof FootyI18n !== 'undefined'
-            ? FootyI18n.t('outcome_partial_title')
-            : 'GRITTY FINISH!'
-          : typeof FootyI18n !== 'undefined'
-            ? FootyI18n.t('outcome_loss_title')
-            : 'GAME OVER';
+          ? uiT('outcome_partial_title', 'GRITTY FINISH!')
+          : uiT('outcome_loss_title', 'GAME OVER');
       const resolvedTitle = opts.title || defaultTitle;
       const defaultMsg = isWin
         ? ''
         : isPartial
-          ? typeof FootyI18n !== 'undefined'
-            ? FootyI18n.t('outcome_partial_default_msg', {
-                score: opts.score,
-                maxScore: opts.maxScore,
-              })
-            : `You reached the final whistle! Score: ${opts.score}/${opts.maxScore}. Not a clean sheet, but a resilient shift.`
-          : typeof FootyI18n !== 'undefined'
-            ? FootyI18n.t('outcome_loss_default_msg')
-            : '';
+          ? uiT(
+              'outcome_partial_default_msg',
+              { score: opts.score, maxScore: opts.maxScore },
+              `You reached the final whistle! Score: ${opts.score}/${opts.maxScore}. Not a clean sheet, but a resilient shift.`
+            )
+          : uiT('outcome_loss_default_msg', '');
       const resolvedMsg = opts.message || defaultMsg;
 
       if (titleEl) {
@@ -4213,14 +4086,9 @@
       }
 
       if (emojiPreviewEl) {
-        const isEs = typeof FootyI18n !== 'undefined' && FootyI18n.getLang() === 'es';
-        const cardLabel = isEs ? 'Tu Tarjeta para Compartir' : 'Your Share Card';
-        const cardTitle = isEs ? 'Clic para copiar resultado' : 'Click to copy result';
-        emojiPreviewEl.innerHTML = `
-                    <div class="text-[10px] uppercase font-mono tracking-widest text-on-surface-variant mb-0.5">${cardLabel}</div>
-                    <div class="whitespace-pre-line font-medium">${emojiGrid}</div>
-                `;
-        emojiPreviewEl.title = cardTitle;
+        const isEs = isSpanishLocale();
+        emojiPreviewEl.innerHTML = `<div class="text-[10px] uppercase font-mono tracking-widest text-on-surface-variant mb-0.5">${isEs ? 'Tu Tarjeta para Compartir' : 'Your Share Card'}</div><div class="whitespace-pre-line font-medium">${emojiGrid}</div>`;
+        emojiPreviewEl.title = isEs ? 'Clic para copiar resultado' : 'Click to copy result';
         emojiPreviewEl.onclick = () => share(opts);
       }
 
@@ -4315,18 +4183,13 @@
                 { completed: snapshot.completed, total: snapshot.total },
                 `${snapshot.completed} / ${snapshot.total} PLAYED TODAY`
               );
-          const resetLabel = t('daily_reset_in', isEs ? 'REINICIO EN' : 'NEXT RESET IN');
+          const resetLabel = t('daily_reset_in', 'NEXT RESET IN');
           const initialCountdown = FootyDailyProgress.formatUtcCountdown();
 
-          progressEl.innerHTML = `
-                        <div class="fa-modal-daily-progress-header">
-                            <span class="fa-modal-daily-progress-count">${playedLabel}</span>
-                            <span class="fa-modal-daily-progress-reset">${resetLabel} <span id="fa-modal-reset-timer" class="fa-modal-reset-timer">${initialCountdown}</span></span>
-                        </div>
-                        <div class="fa-modal-daily-progress-track">
-                            <div class="fa-modal-daily-progress-fill" role="progressbar" aria-label="${playedLabel}" aria-valuemin="0" aria-valuemax="${snapshot.total}" aria-valuenow="${snapshot.completed}" style="width: ${snapshot.percent}%;"></div>
-                        </div>
-                    `;
+          progressEl.innerHTML =
+            `<div class="fa-modal-daily-progress-header"><span class="fa-modal-daily-progress-count">${playedLabel}</span>` +
+            `<span class="fa-modal-daily-progress-reset">${resetLabel} <span id="fa-modal-reset-timer" class="fa-modal-reset-timer">${initialCountdown}</span></span></div>` +
+            `<div class="fa-modal-daily-progress-track"><div class="fa-modal-daily-progress-fill" role="progressbar" aria-label="${playedLabel}" aria-valuemin="0" aria-valuemax="${snapshot.total}" aria-valuenow="${snapshot.completed}" style="width: ${snapshot.percent}%;"></div></div>`;
 
           const timerEl =
             (typeof progressEl.querySelector === 'function'
@@ -4360,26 +4223,18 @@
             const playNextText = t(
               'play_next_game',
               { game: nextGame.title },
-              `${isEs ? 'SIGUIENTE' : 'PLAY NEXT'}: ${nextGame.title}`
+              `PLAY NEXT: ${nextGame.title}`
             );
             const leftText =
               snapshot.remaining === 1
-                ? t('daily_left_one', isEs ? '1 RESTANTE' : '1 LEFT')
+                ? t('daily_left_one', '1 LEFT')
                 : t(
                     'daily_left_count',
                     { count: snapshot.remaining },
-                    isEs ? `${snapshot.remaining} RESTANTES` : `${snapshot.remaining} LEFT`
+                    `${snapshot.remaining} LEFT`
                   );
 
-            ctaWrap.innerHTML = `
-                            <a id="fa-modal-next-game-cta" href="${nextGame.url}" class="fa-modal-next-cta" data-game-id="${nextGame.id}">
-                                <span class="fa-modal-next-cta-title">${playNextText}</span>
-                                <span class="fa-modal-next-cta-pill">
-                                    <span>${leftText}</span>
-                                    <span class="material-symbols-outlined fa-modal-next-cta-arrow" aria-hidden="true">arrow_forward</span>
-                                </span>
-                            </a>
-                        `;
+            ctaWrap.innerHTML = `<a id="fa-modal-next-game-cta" href="${nextGame.url}" class="fa-modal-next-cta" data-game-id="${nextGame.id}"><span class="fa-modal-next-cta-title">${playNextText}</span><span class="fa-modal-next-cta-pill"><span>${leftText}</span><span class="material-symbols-outlined fa-modal-next-cta-arrow" aria-hidden="true">arrow_forward</span></span></a>`;
 
             const nextCtaEl =
               (typeof ctaWrap.querySelector === 'function'
@@ -4397,16 +4252,8 @@
             }
           } else {
             const hubUrl = FootyDailyProgress.resolveHubUrl({ context: 'game', lang });
-            const allDoneText = t(
-              'daily_all_done_cta',
-              isEs ? 'TODO COMPLETADO — IR AL INICIO' : 'ALL DONE — BACK TO HUB'
-            );
-            ctaWrap.innerHTML = `
-                            <a id="fa-modal-all-done-cta" href="${hubUrl}" class="fa-modal-all-done-cta">
-                                <span class="material-symbols-outlined" style="font-size:16px" aria-hidden="true">home</span>
-                                <span>${allDoneText}</span>
-                            </a>
-                        `;
+            const allDoneText = t('daily_all_done_cta', 'ALL DONE — BACK TO HUB');
+            ctaWrap.innerHTML = `<a id="fa-modal-all-done-cta" href="${hubUrl}" class="fa-modal-all-done-cta"><span class="material-symbols-outlined" style="font-size:16px" aria-hidden="true">home</span><span>${allDoneText}</span></a>`;
 
             const allDoneCtaEl =
               (typeof ctaWrap.querySelector === 'function'
@@ -5451,13 +5298,7 @@
 
     let announceMsg = toastMsg;
     if (canShowVar) {
-      const isEs = isSpanishLocale();
-      const varNote =
-        typeof FootyI18n !== 'undefined' && FootyI18n.t
-          ? FootyI18n.t('a11y_var_available', 'VAR appeal button available.')
-          : isEs
-            ? 'Botón de apelación al VAR disponible.'
-            : 'VAR appeal button available.';
+      const varNote = uiT('a11y_var_available', 'VAR appeal button available.');
       announceMsg = /[.!?]$/.test(toastMsg.trim())
         ? `${toastMsg.trim()} ${varNote}`
         : `${toastMsg.trim()}. ${varNote}`;
@@ -5481,44 +5322,18 @@
     card.style.setProperty('--feedback-glow', glow);
 
     const canShowReportIssue = !opts.isCorrect && !canShowVar;
-    const tFeedback = (key, fallback) =>
-      typeof FootyI18n !== 'undefined' && FootyI18n.t ? FootyI18n.t(key, fallback) : fallback;
-    const reportIssueLabel = tFeedback(
-      'feedback_report_issue_link',
-      isSpanishLocale() ? 'Reportar problema' : 'Report Issue'
-    );
+    const reportIssueLabel = uiT('feedback_report_issue_link', 'Report Issue');
 
-    card.innerHTML = `
-            <span class="material-symbols-outlined text-4xl shrink-0" style="color: ${color}" aria-hidden="true">
-                ${opts.isCorrect ? 'check_circle' : 'cancel'}
-            </span>
-            <div style="flex: 1;">
-                <h4 class="font-headline text-lg uppercase italic tracking-wide" style="color: ${color}; margin: 0; line-height: 1.2;"></h4>
-                <p class="text-on-surface-variant text-xs font-semibold" style="margin: 4px 0 0 0; color: #a3a3a3; line-height: 1.3;"></p>
-                ${
-                  canShowVar
-                    ? `
-                <div style="margin-top: 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px;">
-                    <button id="fa-feedback-var-btn" class="fa-var-btn" type="button">
-                        <span class="material-symbols-outlined" style="font-size: 15px;" aria-hidden="true">live_tv</span>
-                        <span>${typeof FootyI18n !== 'undefined' && FootyI18n.t ? FootyI18n.t('var_check_btn', 'Check VAR') : 'Check VAR'}</span>
-                        <span class="fa-var-badge">${typeof FootyI18n !== 'undefined' && FootyI18n.t ? FootyI18n.t('var_left_badge', { count: 1 }) : '1 left'}</span>
-                    </button>
-                </div>
-                `
-                    : canShowReportIssue
-                      ? `
-                <div>
-                    <button id="fa-feedback-report-btn" class="fa-report-issue-link" type="button">
-                        <span class="material-symbols-outlined" style="font-size: 14px;" aria-hidden="true">flag</span>
-                        <span>${reportIssueLabel}</span>
-                    </button>
-                </div>
-                `
-                      : ''
-                }
-            </div>
-        `;
+    card.innerHTML =
+      `<span class="material-symbols-outlined text-4xl shrink-0" style="color:${color}" aria-hidden="true">${opts.isCorrect ? 'check_circle' : 'cancel'}</span>` +
+      `<div style="flex:1;"><h4 class="font-headline text-lg uppercase italic tracking-wide" style="color:${color};margin:0;line-height:1.2;"></h4>` +
+      `<p class="text-on-surface-variant text-xs font-semibold" style="margin:4px 0 0;color:#a3a3a3;line-height:1.3;"></p>` +
+      (canShowVar
+        ? `<div style="margin-top:8px;display:flex;align-items:center;justify-content:space-between;gap:8px;"><button id="fa-feedback-var-btn" class="fa-var-btn" type="button"><span class="material-symbols-outlined" style="font-size:15px;" aria-hidden="true">live_tv</span><span>${uiT('var_check_btn', 'Check VAR')}</span><span class="fa-var-badge">${uiT('var_left_badge', { count: 1 }, '1 left')}</span></button></div>`
+        : canShowReportIssue
+          ? `<div><button id="fa-feedback-report-btn" class="fa-report-issue-link" type="button"><span class="material-symbols-outlined" style="font-size:14px;" aria-hidden="true">flag</span><span>${reportIssueLabel}</span></button></div>`
+          : '') +
+      `</div>`;
     const feedbackTitleEl = card.querySelector('h4');
     if (feedbackTitleEl) feedbackTitleEl.textContent = opts.title || '';
     const feedbackMsgEl = card.querySelector('p');
@@ -5594,21 +5409,18 @@
 
     if (varState.checkedPlayers.has(normGuess)) {
       toast(
-        typeof FootyI18n !== 'undefined' && FootyI18n.t
-          ? FootyI18n.t('var_already_reviewed', { guess: opts.guess })
-          : `"${opts.guess}" was already reviewed by VAR!`,
+        uiT(
+          'var_already_reviewed',
+          { guess: opts.guess },
+          `"${opts.guess}" was already reviewed by VAR!`
+        ),
         'info'
       );
       return;
     }
 
     if (varState.tokens <= 0 || varState.successfulUses >= varState.maxSuccess) {
-      toast(
-        typeof FootyI18n !== 'undefined' && FootyI18n.t
-          ? FootyI18n.t('var_no_checks_left', 'No VAR checks remaining for this match!')
-          : 'No VAR checks remaining for this match!',
-        'error'
-      );
+      toast(uiT('var_no_checks_left', 'No VAR checks remaining for this match!'), 'error');
       return;
     }
 
@@ -5618,74 +5430,28 @@
     varState.checkedPlayers.add(normGuess);
     refreshAllWrongGuessVarButtons();
 
-    const varT = (key, paramsOrFallback, fallbackStr) => {
-      if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function') {
-        return FootyI18n.t(key, paramsOrFallback);
-      }
-      if (typeof fallbackStr === 'string') return fallbackStr;
-      return typeof paramsOrFallback === 'string' ? paramsOrFallback : key;
-    };
-
     // Build Loading Modal DOM
     const modalBackdrop = document.createElement('div');
     modalBackdrop.className = 'fa-var-modal-backdrop';
 
     const modalCard = document.createElement('div');
     modalCard.className = 'fa-var-modal-card';
+    const varT = uiT;
 
-    modalCard.innerHTML = `
-            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
-                <div style="display: flex; align-items: center; gap: 8px;">
-                    <span class="material-symbols-outlined" style="color: #39ff14; font-size: 20px;" aria-hidden="true">live_tv</span>
-                    <span style="font-family: 'Space Grotesk', monospace; font-size: 0.75rem; font-weight: 700; color: #39ff14; letter-spacing: 0.08em; text-transform: uppercase;">
-                        ${varT('var_official_review', 'OFFICIAL VAR REVIEW')}
-                    </span>
-                </div>
-                <span class="fa-var-badge" id="var-modal-badge">${varT('var_in_review_badge', '1 in review')}</span>
-            </div>
-
-            <div style="margin-bottom: 14px;">
-                <h3 style="font-family: 'Anton', Impact, sans-serif; font-size: 1.5rem; text-transform: uppercase; letter-spacing: 0.03em; margin: 0; line-height: 1.1; color: #ffffff;" id="var-modal-title">
-                    ${varT('var_check_in_progress', 'VAR CHECK IN PROGRESS')}
-                </h3>
-                <p style="margin: 4px 0 0 0; font-size: 0.82rem; color: #a3a3a3;">
-                    ${varT('var_appealing', 'Appealing:')} <strong id="var-appeal-guess" style="color: #ffffff;"></strong>
-                </p>
-            </div>
-
-            <!-- TV Monitor Frame -->
-            <div class="fa-var-monitor" id="var-monitor">
-                <div class="fa-var-scanlines"></div>
-                <div class="fa-var-rec-badge">
-                    <span class="fa-var-rec-dot"></span>
-                    <span>${varT('var_room_live', 'VAR ROOM / LIVE')}</span>
-                </div>
-                <img class="fa-var-gif" id="var-gif-img" src="" alt="${varT('var_replay_alt', 'VAR Replay')}" style="display: none;" />
-                <div id="var-gif-spinner" style="display: flex; flex-direction: column; align-items: center; gap: 8px; color: #666;">
-                    <span class="material-symbols-outlined text-3xl animate-spin" style="color: #39ff14;" aria-hidden="true">rotate_right</span>
-                    <span style="font-size: 0.7rem; font-family: 'Space Grotesk', monospace; letter-spacing: 0.05em; color: #888;">${varT('var_loading_replay', 'LOADING REPLAY...')}</span>
-                </div>
-            </div>
-
-            <!-- Animated Scanline Pulse Bar -->
-            <div class="fa-var-pulse-bar" id="var-pulse-bar">
-                <div class="fa-var-pulse-bar-fill"></div>
-            </div>
-
-            <!-- Status Box / Result Explanation -->
-            <div id="var-status-box" style="text-align: center; margin-top: 8px;">
-                <p id="var-status-text" style="margin: 0; font-size: 0.8rem; font-weight: 600; color: #a3a3a3; font-family: 'Space Grotesk', monospace; letter-spacing: 0.04em;">
-                    ${varT('var_status_connecting', 'CONNECTING TO MATCH OFFICIALS...')}
-                </p>
-            </div>
-
-            <!-- Action Button -->
-            <div id="var-action-container" style="display: none; margin-top: 16px; text-align: center;">
-                <button id="var-dismiss-btn" style="width: 100%; padding: 12px; border-radius: 10px; font-weight: 700; font-family: 'Space Grotesk', sans-serif; text-transform: uppercase; letter-spacing: 0.05em; cursor: pointer; transition: all 0.2s;">
-                    ${varT('var_continue_match', 'CONTINUE MATCH')}
-                </button>
-            </div>
-        `;
+    modalCard.innerHTML =
+      `<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">` +
+      `<div style="display:flex;align-items:center;gap:8px;"><span class="material-symbols-outlined" style="color:#39ff14;font-size:20px;" aria-hidden="true">live_tv</span>` +
+      `<span style="font-family:'Space Grotesk',monospace;font-size:0.75rem;font-weight:700;color:#39ff14;letter-spacing:0.08em;text-transform:uppercase;">${varT('var_official_review', 'OFFICIAL VAR REVIEW')}</span></div>` +
+      `<span class="fa-var-badge" id="var-modal-badge">${varT('var_in_review_badge', '1 in review')}</span></div>` +
+      `<div style="margin-bottom:14px;"><h3 style="font-family:'Anton',Impact,sans-serif;font-size:1.5rem;text-transform:uppercase;letter-spacing:0.03em;margin:0;line-height:1.1;color:#fff;" id="var-modal-title">${varT('var_check_in_progress', 'VAR CHECK IN PROGRESS')}</h3>` +
+      `<p style="margin:4px 0 0;font-size:0.82rem;color:#a3a3a3;">${varT('var_appealing', 'Appealing:')} <strong id="var-appeal-guess" style="color:#fff;"></strong></p></div>` +
+      `<div class="fa-var-monitor" id="var-monitor"><div class="fa-var-scanlines"></div><div class="fa-var-rec-badge"><span class="fa-var-rec-dot"></span><span>${varT('var_room_live', 'VAR ROOM / LIVE')}</span></div>` +
+      `<img class="fa-var-gif" id="var-gif-img" src="" alt="${varT('var_replay_alt', 'VAR Replay')}" style="display:none;" />` +
+      `<div id="var-gif-spinner" style="display:flex;flex-direction:column;align-items:center;gap:8px;color:#666;"><span class="material-symbols-outlined text-3xl animate-spin" style="color:#39ff14;" aria-hidden="true">rotate_right</span>` +
+      `<span style="font-size:0.7rem;font-family:'Space Grotesk',monospace;letter-spacing:0.05em;color:#888;">${varT('var_loading_replay', 'LOADING REPLAY...')}</span></div></div>` +
+      `<div class="fa-var-pulse-bar" id="var-pulse-bar"><div class="fa-var-pulse-bar-fill"></div></div>` +
+      `<div id="var-status-box" style="text-align:center;margin-top:8px;"><p id="var-status-text" style="margin:0;font-size:0.8rem;font-weight:600;color:#a3a3a3;font-family:'Space Grotesk',monospace;letter-spacing:0.04em;">${varT('var_status_connecting', 'CONNECTING TO MATCH OFFICIALS...')}</p></div>` +
+      `<div id="var-action-container" style="display:none;margin-top:16px;text-align:center;"><button id="var-dismiss-btn" style="width:100%;padding:12px;border-radius:10px;font-weight:700;font-family:'Space Grotesk',sans-serif;text-transform:uppercase;letter-spacing:0.05em;cursor:pointer;transition:all 0.2s;">${varT('var_continue_match', 'CONTINUE MATCH')}</button></div>`;
 
     const appealGuessEl = modalCard.querySelector('#var-appeal-guess');
     if (appealGuessEl) appealGuessEl.textContent = String(opts.guess);
@@ -5851,16 +5617,72 @@
       });
 
     function renderDecision(result) {
-      const titleEl = modalCard.querySelector('#var-modal-title');
-      const badgeEl = modalCard.querySelector('#var-modal-badge');
-      const monitorEl = modalCard.querySelector('#var-monitor');
-      const statusTextEl = modalCard.querySelector('#var-status-text');
-      const pulseBar = modalCard.querySelector('#var-pulse-bar');
-      const actionCont = modalCard.querySelector('#var-action-container');
-      let dismissBtn = modalCard.querySelector('#var-dismiss-btn');
+      const q = (s) => modalCard.querySelector(s);
+      const titleEl = q('#var-modal-title');
+      const badgeEl = q('#var-modal-badge');
+      const monitorEl = q('#var-monitor');
+      const statusTextEl = q('#var-status-text');
+      const pulseBar = q('#var-pulse-bar');
+      const actionCont = q('#var-action-container');
+      let dismissBtn = q('#var-dismiss-btn');
 
       if (statusTextEl) statusTextEl.dataset.done = 'true';
       if (pulseBar) pulseBar.style.display = 'none';
+
+      const renderVarBox = (boxStyle, color, icon, heading, reason, note) => {
+        if (!statusTextEl) return;
+        statusTextEl.textContent = '';
+        const mk = (tag, st, txt, cls) => {
+          const el = document.createElement(tag);
+          if (cls) el.className = cls;
+          if (st) el.setAttribute('style', st);
+          if (txt !== undefined) el.textContent = txt;
+          return el;
+        };
+        const box = mk(
+          'div',
+          `${boxStyle}border-radius:10px;padding:14px;margin-top:8px;text-align:left;`
+        );
+        if (icon) {
+          const row = mk('div', 'display:flex;align-items:center;gap:6px;margin-bottom:6px;');
+          const ic = mk('span', `color:${color};`, icon, 'material-symbols-outlined text-sm');
+          ic.setAttribute('aria-hidden', 'true');
+          row.appendChild(ic);
+          row.appendChild(
+            mk(
+              'span',
+              `color:${color};font-weight:700;font-size:0.75rem;text-transform:uppercase;letter-spacing:0.05em;`,
+              heading
+            )
+          );
+          box.appendChild(row);
+        } else {
+          box.appendChild(
+            mk(
+              'div',
+              `font-family:'Space Grotesk',monospace;color:${color};font-weight:700;font-size:0.75rem;letter-spacing:0.05em;text-transform:uppercase;margin-bottom:6px;`,
+              heading
+            )
+          );
+        }
+        box.appendChild(
+          mk(
+            'p',
+            `margin:0 0 ${note ? 6 : 0}px 0;color:#e5e2e1;font-size:0.82rem;line-height:1.45;font-family:system-ui,sans-serif;`,
+            reason
+          )
+        );
+        if (note) {
+          box.appendChild(
+            mk(
+              'div',
+              "font-family:'Space Grotesk',monospace;font-size:0.68rem;font-weight:700;color:#39ff14;letter-spacing:0.05em;text-transform:uppercase;",
+              note
+            )
+          );
+        }
+        statusTextEl.appendChild(box);
+      };
 
       if (result.accepted) {
         modalCard.classList.add('accepted');
@@ -5868,14 +5690,8 @@
           titleEl.textContent = varT('var_overruled_title', 'DECISION OVERRULED! ⚽');
           titleEl.style.color = '#39ff14';
         }
-
-        // If correct, refund the token (up to max 3 successful uses)
         varState.successfulUses++;
-        if (varState.successfulUses < varState.maxSuccess) {
-          varState.tokens = 1; // REFUND TOKEN!
-        } else {
-          varState.tokens = 0; // Reached max 3 successful appeals
-        }
+        varState.tokens = varState.successfulUses < varState.maxSuccess ? 1 : 0;
         if (badgeEl)
           badgeEl.textContent = varT(
             'var_left_badge',
@@ -5891,156 +5707,67 @@
                 `✓ TOKEN REFUNDED (1 VAR AVAILABLE • ${varState.successfulUses}/${varState.maxSuccess} USED)`
               )
             : varT('var_max_reviews_reached', '✓ MAX 3 VAR REVIEWS REACHED (0 LEFT)');
-
-        if (statusTextEl) {
-          statusTextEl.textContent = '';
-          const box = document.createElement('div');
-          box.setAttribute(
-            'style',
-            'background: rgba(57, 255, 20, 0.12); border: 1px solid rgba(57, 255, 20, 0.35); border-radius: 10px; padding: 12px; margin-top: 8px; text-align: left;'
-          );
-
-          const headerRow = document.createElement('div');
-          headerRow.setAttribute(
-            'style',
-            'display: flex; align-items: center; gap: 6px; margin-bottom: 6px;'
-          );
-          const iconEl = document.createElement('span');
-          iconEl.className = 'material-symbols-outlined text-sm';
-          iconEl.setAttribute('style', 'color: #39ff14;');
-          iconEl.setAttribute('aria-hidden', 'true');
-          iconEl.textContent = 'check_circle';
-          const headerLabel = document.createElement('span');
-          headerLabel.setAttribute(
-            'style',
-            'color: #39ff14; font-weight: 700; font-size: 0.75rem; text-transform: uppercase;'
-          );
-          headerLabel.textContent = varT('var_appeal_upheld', 'APPEAL UPHELD — DECISION OVERRULED');
-          headerRow.appendChild(iconEl);
-          headerRow.appendChild(headerLabel);
-
-          const reasonEl = document.createElement('p');
-          reasonEl.setAttribute(
-            'style',
-            'margin: 0 0 6px 0; color: #e5e2e1; font-size: 0.82rem; line-height: 1.4; font-family: system-ui, sans-serif;'
-          );
-          reasonEl.textContent =
-            result.reason ||
-            varT('var_criteria_met', 'Criteria met according to official records.');
-
-          const noteEl = document.createElement('div');
-          noteEl.setAttribute(
-            'style',
-            "font-family: 'Space Grotesk', monospace; font-size: 0.68rem; font-weight: 700; color: #39ff14; letter-spacing: 0.05em; text-transform: uppercase;"
-          );
-          noteEl.textContent = tokenStatusNote;
-
-          box.appendChild(headerRow);
-          box.appendChild(reasonEl);
-          box.appendChild(noteEl);
-          statusTextEl.appendChild(box);
-        }
+        const acceptedReason =
+          result.reason || varT('var_criteria_met', 'Criteria met according to official records.');
+        renderVarBox(
+          'background:rgba(57,255,20,0.12);border:1px solid rgba(57,255,20,0.35);',
+          '#39ff14',
+          'check_circle',
+          varT('var_appeal_upheld', 'APPEAL UPHELD — DECISION OVERRULED'),
+          acceptedReason,
+          tokenStatusNote
+        );
 
         if (dismissBtn) {
           dismissBtn.textContent = varT('var_continue_match', 'CONTINUE MATCH');
-          dismissBtn.style.background = '#39ff14';
-          dismissBtn.style.color = '#000000';
-          dismissBtn.style.border = 'none';
-          dismissBtn.style.boxShadow = '0 0 15px rgba(57, 255, 20, 0.35)';
+          Object.assign(dismissBtn.style, {
+            background: '#39ff14',
+            color: '#000000',
+            border: 'none',
+            boxShadow: '0 0 15px rgba(57, 255, 20, 0.35)',
+          });
         }
-
         if (opts.onVarAccepted) opts.onVarAccepted(result);
-
-        const acceptedReason =
-          result.reason || varT('var_criteria_met', 'Criteria met according to official records.');
-        const acceptedAnnouncement =
-          typeof FootyI18n !== 'undefined' && FootyI18n.t
-            ? FootyI18n.t('a11y_var_accepted', { reason: acceptedReason })
-            : isEsVar
-              ? `VAR corrige: apelación aceptada. ${acceptedReason}`
-              : `VAR overruled: appeal upheld. ${acceptedReason}`;
-        FootyAnnouncer.announce(acceptedAnnouncement, 'polite');
+        FootyAnnouncer.announce(
+          varT(
+            'a11y_var_accepted',
+            { reason: acceptedReason },
+            `VAR overruled: appeal upheld. ${acceptedReason}`
+          ),
+          'polite'
+        );
       } else if (result.isError) {
         modalCard.classList.add('var-error');
-        // Technical error — refund token and unmark player so they can retry
         varState.tokens = 1;
         varState.checkedPlayers.delete(normGuess);
         if (badgeEl) badgeEl.textContent = varT('var_left_badge', { count: 1 }, '1 left');
-
         if (titleEl) {
           titleEl.textContent = varT('var_unavailable_title', 'VAR UNAVAILABLE');
-          titleEl.style.color = '#f59e0b';
-          titleEl.style.fontStyle = 'italic';
-          titleEl.style.textShadow = '0 0 14px rgba(245, 158, 11, 0.35)';
+          Object.assign(titleEl.style, {
+            color: '#f59e0b',
+            fontStyle: 'italic',
+            textShadow: '0 0 14px rgba(245, 158, 11, 0.35)',
+          });
         }
-
         if (monitorEl) {
-          monitorEl.innerHTML = `
-                        <div class="fa-var-scanlines"></div>
-                        <div class="fa-var-rec-badge" style="color: #a3a3a3;">
-                            <span class="fa-var-rec-dot" style="background: #f59e0b; animation: none;"></span>
-                            <span>${varT('var_paused_replay', 'PAUSED • REPLAY')}</span>
-                        </div>
-                        <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px 12px; z-index: 1;">
-                            <div style="width: 40px; height: 40px; border-radius: 9999px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.12); display: flex; align-items: center; justify-content: center; color: #9ca3af;">
-                                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                                    <path d="M6 5h4v14H6V5zm8 0h4v14h-4V5z"></path>
-                                </svg>
-                            </div>
-                            <span style="font-family: 'Space Grotesk', monospace; font-size: 0.65rem; font-weight: 700; letter-spacing: 0.12em; color: #737373; text-transform: uppercase;">
-                                ${varT('var_signal_interrupted', 'SIGNAL INTERRUPTED')}
-                            </span>
-                        </div>
-                    `;
+          monitorEl.innerHTML =
+            `<div class="fa-var-scanlines"></div><div class="fa-var-rec-badge" style="color:#a3a3a3;"><span class="fa-var-rec-dot" style="background:#f59e0b;animation:none;"></span><span>${varT('var_paused_replay', 'PAUSED • REPLAY')}</span></div>` +
+            `<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:24px 12px;z-index:1;"><div style="width:40px;height:40px;border-radius:9999px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);display:flex;align-items:center;justify-content:center;color:#9ca3af;"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6V5zm8 0h4v14h-4V5z"></path></svg></div>` +
+            `<span style="font-family:'Space Grotesk',monospace;font-size:0.65rem;font-weight:700;letter-spacing:0.12em;color:#737373;text-transform:uppercase;">${varT('var_signal_interrupted', 'SIGNAL INTERRUPTED')}</span></div>`;
         }
-
-        if (statusTextEl) {
-          statusTextEl.textContent = '';
-          const box = document.createElement('div');
-          box.setAttribute(
-            'style',
-            'background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.4); border-radius: 12px; padding: 14px; margin-top: 8px; text-align: left;'
-          );
-
-          const headingEl = document.createElement('div');
-          headingEl.setAttribute(
-            'style',
-            "font-family: 'Space Grotesk', monospace; color: #f59e0b; font-weight: 700; font-size: 0.75rem; letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 6px;"
-          );
-          headingEl.textContent = varT('var_technical_error', 'TECHNICAL ERROR — TOKEN RESTORED');
-
-          const reasonEl = document.createElement('p');
-          reasonEl.setAttribute(
-            'style',
-            'margin: 0 0 8px 0; color: #d4d4d4; font-size: 0.82rem; line-height: 1.45; font-family: system-ui, sans-serif;'
-          );
-          reasonEl.textContent =
-            result.reason ||
-            varT(
-              'var_timeout_default',
-              'VAR review server timed out. Your token has been restored.'
-            );
-
-          const noteEl = document.createElement('div');
-          noteEl.setAttribute(
-            'style',
-            "font-family: 'Space Grotesk', monospace; font-size: 0.68rem; font-weight: 700; color: #39ff14; letter-spacing: 0.05em; text-transform: uppercase;"
-          );
-          noteEl.textContent = varT('var_token_preserved', '1 VAR TOKEN PRESERVED FOR RETRY');
-
-          box.appendChild(headingEl);
-          box.appendChild(reasonEl);
-          box.appendChild(noteEl);
-          statusTextEl.appendChild(box);
-        }
-
+        const errorReason =
+          result.reason ||
+          varT('var_timeout_default', 'VAR review server timed out. Your token has been restored.');
+        renderVarBox(
+          'background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.4);',
+          '#f59e0b',
+          '',
+          varT('var_technical_error', 'TECHNICAL ERROR — TOKEN RESTORED'),
+          errorReason,
+          varT('var_token_preserved', '1 VAR TOKEN PRESERVED FOR RETRY')
+        );
         if (actionCont) {
-          actionCont.innerHTML = `
-                        <div class="fa-var-actions-grid">
-                            <button id="var-retry-btn" class="fa-var-retry-btn" type="button">${varT('var_retry_btn', 'RETRY VAR')}</button>
-                            <button id="var-dismiss-btn" class="fa-var-close-btn" type="button">${varT('var_close_btn', 'CLOSE')}</button>
-                        </div>
-                    `;
+          actionCont.innerHTML = `<div class="fa-var-actions-grid"><button id="var-retry-btn" class="fa-var-retry-btn" type="button">${varT('var_retry_btn', 'RETRY VAR')}</button><button id="var-dismiss-btn" class="fa-var-close-btn" type="button">${varT('var_close_btn', 'CLOSE')}</button></div>`;
           const retryBtn = actionCont.querySelector('#var-retry-btn');
           dismissBtn = actionCont.querySelector('#var-dismiss-btn');
           if (retryBtn) {
@@ -6054,95 +5781,49 @@
             };
           }
         }
-
-        const errorReason =
-          result.reason ||
-          varT('var_timeout_default', 'VAR review server timed out. Your token has been restored.');
-        const errorAnnouncement =
-          typeof FootyI18n !== 'undefined' && FootyI18n.t
-            ? FootyI18n.t('a11y_var_error', { reason: errorReason })
-            : isEsVar
-              ? `VAR no disponible. ${errorReason}`
-              : `VAR unavailable. ${errorReason}`;
-        FootyAnnouncer.announce(errorAnnouncement, 'assertive');
+        FootyAnnouncer.announce(
+          varT('a11y_var_error', { reason: errorReason }, `VAR unavailable. ${errorReason}`),
+          'assertive'
+        );
       } else {
         modalCard.classList.add('rejected');
-        // If incorrect, DO NOT refund token!
         varState.tokens = 0;
         if (badgeEl) badgeEl.textContent = varT('var_left_badge', { count: 0 }, '0 left');
-
         if (titleEl) {
           titleEl.textContent = varT('var_decision_stands_title', 'DECISION STANDS ❌');
           titleEl.style.color = '#ff4d4d';
         }
-
-        if (statusTextEl) {
-          statusTextEl.textContent = '';
-          const box = document.createElement('div');
-          box.setAttribute(
-            'style',
-            'background: rgba(255, 77, 77, 0.1); border: 1px solid rgba(255, 77, 77, 0.3); border-radius: 10px; padding: 14px; margin-top: 8px; text-align: left;'
-          );
-
-          const headerRow = document.createElement('div');
-          headerRow.setAttribute(
-            'style',
-            'display: flex; align-items: center; gap: 6px; margin-bottom: 6px;'
-          );
-          const iconEl = document.createElement('span');
-          iconEl.className = 'material-symbols-outlined text-sm';
-          iconEl.setAttribute('style', 'color: #ff4d4d;');
-          iconEl.setAttribute('aria-hidden', 'true');
-          iconEl.textContent = 'cancel';
-          const headerLabel = document.createElement('span');
-          headerLabel.setAttribute(
-            'style',
-            'color: #ff4d4d; font-weight: 700; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em;'
-          );
-          headerLabel.textContent = varT('var_challenge_failed', 'VAR CHALLENGE FAILED');
-          headerRow.appendChild(iconEl);
-          headerRow.appendChild(headerLabel);
-
-          const reasonEl = document.createElement('p');
-          reasonEl.setAttribute(
-            'style',
-            'margin: 0; color: #e5e2e1; font-size: 0.88rem; line-height: 1.4; font-family: system-ui, sans-serif;'
-          );
-          reasonEl.textContent =
-            result.reason ||
-            varT(
-              'var_challenge_failed_default',
-              'The VAR challenge failed and the decision stands.'
-            );
-
-          box.appendChild(headerRow);
-          box.appendChild(reasonEl);
-          statusTextEl.appendChild(box);
-        }
-
-        if (dismissBtn) {
-          dismissBtn.textContent = varT('var_close_btn', 'CLOSE');
-          dismissBtn.style.background = '#222';
-          dismissBtn.style.color = '#fff';
-          dismissBtn.style.border = '1px solid rgba(255,255,255,0.15)';
-        }
-
-        if (opts.onVarRejected) opts.onVarRejected(result);
-
         const rejectedReason =
           result.reason ||
           varT('var_challenge_failed_default', 'The VAR challenge failed and the decision stands.');
-        const rejectedAnnouncement =
-          typeof FootyI18n !== 'undefined' && FootyI18n.t
-            ? FootyI18n.t('a11y_var_rejected', { reason: rejectedReason })
-            : isEsVar
-              ? `VAR confirma: se mantiene la decisión. ${rejectedReason}`
-              : `VAR confirmed: decision stands. ${rejectedReason}`;
-        FootyAnnouncer.announce(rejectedAnnouncement, 'polite');
+        renderVarBox(
+          'background:rgba(255,77,77,0.1);border:1px solid rgba(255,77,77,0.3);',
+          '#ff4d4d',
+          'cancel',
+          varT('var_challenge_failed', 'VAR CHALLENGE FAILED'),
+          rejectedReason,
+          ''
+        );
+        if (dismissBtn) {
+          dismissBtn.textContent = varT('var_close_btn', 'CLOSE');
+          Object.assign(dismissBtn.style, {
+            background: '#222',
+            color: '#fff',
+            border: '1px solid rgba(255,255,255,0.15)',
+          });
+        }
+        if (opts.onVarRejected) opts.onVarRejected(result);
+        FootyAnnouncer.announce(
+          varT(
+            'a11y_var_rejected',
+            { reason: rejectedReason },
+            `VAR confirmed: decision stands. ${rejectedReason}`
+          ),
+          'polite'
+        );
       }
 
       refreshAllWrongGuessVarButtons();
-
       if (actionCont) actionCont.style.display = 'block';
       FootyDialog.setDismissible(modalBackdrop, true);
       if (dismissBtn) {
@@ -6674,24 +6355,18 @@
       if (badge.classList) badge.classList.add('has-var-action');
       if (existingBtn) return;
 
-      const isEs = typeof FootyI18n !== 'undefined' && FootyI18n.getLang() === 'es';
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'fa-wrong-var-btn';
-      btn.textContent =
-        typeof FootyI18n !== 'undefined' && FootyI18n.t
-          ? FootyI18n.t('var_check_btn', 'Check VAR')
-          : isEs
-            ? 'Revisar VAR'
-            : 'Check VAR';
+      btn.textContent = uiT('var_check_btn', 'Check VAR');
       if (typeof btn.setAttribute === 'function') {
         btn.setAttribute(
           'aria-label',
-          typeof FootyI18n !== 'undefined' && FootyI18n.t
-            ? FootyI18n.t('var_check_for_aria', { guess: appealOpts.guess })
-            : isEs
-              ? `Revisar VAR para ${appealOpts.guess}`
-              : `Check VAR for ${appealOpts.guess}`
+          uiT(
+            'var_check_for_aria',
+            { guess: appealOpts.guess },
+            `Check VAR for ${appealOpts.guess}`
+          )
         );
       }
       if (typeof btn.addEventListener === 'function') {
@@ -6825,39 +6500,14 @@
    */
   function buildBackInTimeLinks(gameId, maxDays, storage, currentPuzzleNum) {
     maxDays = maxDays || 7;
-    const isEs = typeof FootyI18n !== 'undefined' && FootyI18n.getLang() === 'es';
-    const enLabels = [
-      'Yesterday',
-      '2 days ago',
-      '3 days ago',
-      '4 days ago',
-      '5 days ago',
-      '6 days ago',
-      '7 days ago',
-      '8 days ago',
-      '9 days ago',
-      '10 days ago',
-    ];
-    const esLabels = [
-      'Ayer',
-      'Hace 2 días',
-      'Hace 3 días',
-      'Hace 4 días',
-      'Hace 5 días',
-      'Hace 6 días',
-      'Hace 7 días',
-      'Hace 8 días',
-      'Hace 9 días',
-      'Hace 10 días',
-    ];
-    const labels = isEs ? esLabels : enLabels;
-
+    const isEs = isSpanishLocale();
     const links = [];
     for (let d = 1; d <= maxDays; d++) {
       if (typeof currentPuzzleNum === 'number' && currentPuzzleNum - d < 1) {
         break;
       }
-      const label = labels[d - 1] || (isEs ? `Hace ${d} días` : `${d} days ago`);
+      const label =
+        d === 1 ? (isEs ? 'Ayer' : 'Yesterday') : isEs ? `Hace ${d} días` : `${d} days ago`;
       links.push({
         label,
         href: `${gameId}_d${d}.html`,
@@ -7084,51 +6734,24 @@
       banner.setAttribute('role', 'region');
       banner.setAttribute('aria-labelledby', 'fa-consent-title');
 
-      const pathname =
-        typeof window !== 'undefined' &&
-        window.location &&
-        typeof window.location.pathname === 'string'
-          ? window.location.pathname
-          : '';
-      const isEsPath = pathname === '/es' || pathname.startsWith('/es/');
-      const isEs = typeof FootyI18n !== 'undefined' ? FootyI18n.getLang() === 'es' : isEsPath;
+      const isEs = isSpanishLocale();
       const privacyPath = isEs ? '/es/privacy.html' : '/privacy.html';
       const termsPath = isEs ? '/es/terms.html' : '/terms.html';
-      const legalHreflang = '';
-      const legalLangCue = '';
+      const title = uiT('cookie_consent_title', 'COOKIE PREFERENCES');
+      const msg = uiT('cookie_consent_msg', 'We use cookies for gameplay analytics.');
+      const privacyText = uiT('cookie_privacy_link', 'Privacy Policy');
+      const termsText = uiT('cookie_terms_link', 'Terms');
+      const declineText = uiT('cookie_consent_decline', 'DECLINE');
+      const acceptText = uiT('cookie_consent_accept', 'ACCEPT ALL');
 
-      const t = (key, fallback) =>
-        typeof FootyI18n !== 'undefined' ? FootyI18n.t(key, fallback) : fallback;
-
-      const title = t('cookie_consent_title', 'COOKIE PREFERENCES');
-      const msg = t('cookie_consent_msg', 'We use cookies for gameplay analytics.');
-      const privacyText = t('cookie_privacy_link', 'Privacy Policy');
-      const termsText = t('cookie_terms_link', 'Terms');
-      const declineText = t('cookie_consent_decline', 'DECLINE');
-      const acceptText = t('cookie_consent_accept', 'ACCEPT ALL');
-
-      banner.innerHTML = `
-                <div class="fa-consent-content">
-                    <h2 id="fa-consent-title" tabindex="-1" class="sr-only">${title}</h2>
-                    <div class="fa-consent-copy">
-                        <span class="material-symbols-outlined text-accent fa-consent-icon select-none" aria-hidden="true">cookie</span>
-                        <p class="fa-consent-text">
-                            ${msg}
-                            <a href="${privacyPath}"${legalHreflang} class="text-accent underline hover:brightness-110 transition-colors">${privacyText}${legalLangCue}</a>
-                            <span class="text-white/30" aria-hidden="true">&middot;</span>
-                            <a href="${termsPath}"${legalHreflang} class="text-accent underline hover:brightness-110 transition-colors">${termsText}${legalLangCue}</a>
-                        </p>
-                    </div>
-                    <div class="fa-consent-actions">
-                        <button id="fa-consent-decline" type="button" class="fa-consent-btn bg-surface-container-high border border-white/10 hover:border-white/20 text-on-surface-variant hover:text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer">
-                            ${declineText}
-                        </button>
-                        <button id="fa-consent-accept" type="button" class="fa-consent-btn bg-accent text-black font-bold uppercase tracking-wider rounded-xl text-xs hover:brightness-110 active:scale-95 transition-all shadow-lg shadow-accent/20 cursor-pointer">
-                            ${acceptText}
-                        </button>
-                    </div>
-                </div>
-            `;
+      banner.innerHTML =
+        `<div class="fa-consent-content"><h2 id="fa-consent-title" tabindex="-1" class="sr-only">${title}</h2>` +
+        `<div class="fa-consent-copy"><span class="material-symbols-outlined text-accent fa-consent-icon select-none" aria-hidden="true">cookie</span>` +
+        `<p class="fa-consent-text">${msg} <a href="${privacyPath}" class="text-accent underline hover:brightness-110 transition-colors">${privacyText}</a> ` +
+        `<span class="text-white/30" aria-hidden="true">&middot;</span> ` +
+        `<a href="${termsPath}" class="text-accent underline hover:brightness-110 transition-colors">${termsText}</a></p></div>` +
+        `<div class="fa-consent-actions"><button id="fa-consent-decline" type="button" class="fa-consent-btn bg-surface-container-high border border-white/10 hover:border-white/20 text-on-surface-variant hover:text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer">${declineText}</button>` +
+        `<button id="fa-consent-accept" type="button" class="fa-consent-btn bg-accent text-black font-bold uppercase tracking-wider rounded-xl text-xs hover:brightness-110 active:scale-95 transition-all shadow-lg shadow-accent/20 cursor-pointer">${acceptText}</button></div></div>`;
 
       if (document.body && typeof document.body.appendChild === 'function') {
         document.body.appendChild(banner);
@@ -7935,68 +7558,57 @@
     modal.setAttribute('role', 'dialog');
     modal.setAttribute('aria-modal', 'true');
     modal.setAttribute('aria-labelledby', 'fa-feedback-title');
-    modal.innerHTML = `
-            <div class="fa-feedback-modal-card">
-                <button id="fa-feedback-close" aria-label="${t('feedback_close_aria', isEs ? 'Cerrar comentarios' : 'Close feedback')}" class="absolute top-4 right-4 text-on-surface-variant hover:text-white transition-colors" type="button">
-                    <span class="material-symbols-outlined text-2xl" aria-hidden="true">close</span>
-                </button>
-                <h2 id="fa-feedback-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide mb-2">${t('feedback_modal_title_puzzle', isEs ? 'REPORTAR PROBLEMA DEL PUZZLE' : 'REPORT PUZZLE ISSUE')}</h2>
-                <div id="fa-feedback-context-pill" class="fa-feedback-context-pill hidden" aria-live="polite"></div>
-                <p id="fa-feedback-subtitle" class="text-on-surface-variant text-xs mb-4">${t('feedback_modal_subtitle', isEs ? '¿Tienes una sugerencia o encontraste un error? ¡Cuéntanos!' : 'Have a bug report or a suggestion? Let us know!')}</p>
-
-                <form id="fa-feedback-form" class="space-y-4 text-left">
-                    <div>
-                        <label for="fa-feedback-category" class="block text-[10px] font-mono uppercase tracking-widest text-on-surface-variant mb-1.5">${t('feedback_category_label', isEs ? 'Categoría' : 'Category')}</label>
-                        <select id="fa-feedback-category" class="fa-feedback-input" style="color-scheme: dark;" required>
-                            <option value="Wrong / Missing Answer">${t('feedback_cat_wrong_answer', isEs ? 'Respuesta Incorrecta / Faltante' : 'Wrong / Missing Answer')}</option>
-                            <option value="Player / Transfer Data Error">${t('feedback_cat_data_error', isEs ? 'Error de Datos de Jugador / Fichaje' : 'Player / Transfer Data Error')}</option>
-                            <option value="Bug Report">${t('feedback_cat_bug_report', isEs ? 'Reporte de Error' : 'Bug Report')}</option>
-                            <option value="Suggestion">${t('feedback_cat_suggestion', isEs ? 'Sugerencia' : 'Suggestion')}</option>
-                            <option value="General Contact">${t('feedback_cat_general_contact', isEs ? 'Contacto General' : 'General Contact')}</option>
-                        </select>
-                    </div>
-
-                    <div>
-                        <label for="fa-feedback-message" class="block text-[10px] font-mono uppercase tracking-widest text-on-surface-variant mb-1.5">${t('feedback_message_label', isEs ? 'Tu Mensaje' : 'Your Message')}</label>
-                        <textarea id="fa-feedback-message" rows="3" class="fa-feedback-input" placeholder="${t('feedback_message_placeholder', isEs ? 'Describe el jugador faltante, club incorrecto o error...' : 'Describe the missing player, wrong club, or bug...')}" required></textarea>
-                    </div>
-
-                    <div>
-                        <label for="fa-feedback-email" class="block text-[10px] font-mono uppercase tracking-widest text-on-surface-variant mb-1.5">${t('feedback_email_label', isEs ? 'Correo Electrónico (Opcional)' : 'Email (Optional)')}</label>
-                        <input type="email" id="fa-feedback-email" class="fa-feedback-input" placeholder="${t('feedback_email_placeholder', isEs ? 'tu@correo.com' : 'your@email.com')}">
-                    </div>
-
-                    <div id="fa-feedback-error" class="fa-feedback-error hidden" role="alert">
-                        <span id="fa-feedback-error-msg"></span>
-                        <button type="button" id="fa-feedback-retry" class="fa-feedback-retry-btn">${isEs ? 'REINTENTAR' : 'RETRY'}</button>
-                    </div>
-
-                    <div class="pt-1">
-                        <button type="submit" id="fa-feedback-submit" class="w-full py-3 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-2">
-                            ${submitLabel}
-                        </button>
-                    </div>
-                </form>
-
-                <p class="fa-feedback-secondary-links">
-                    ${t('feedback_full_form_label', isEs ? 'Formulario:' : 'Full form:')} <a id="fa-feedback-report-bug-link" href="${reportBugPath}">${reportBugPath}</a>
-                    <span aria-hidden="true"> · </span>
-                    ${t('feedback_contact_label', isEs ? 'Contacto:' : 'Contact:')} <a id="fa-feedback-contact-link" href="${contactPath}">${contactPath}</a>
-                </p>
-            </div>
-        `;
+    const lblCls =
+      'block text-[10px] font-mono uppercase tracking-widest text-on-surface-variant mb-1.5';
+    const cats = [
+      ['Wrong / Missing Answer', 'feedback_cat_wrong_answer'],
+      ['Player / Transfer Data Error', 'feedback_cat_data_error'],
+      ['Bug Report', 'feedback_cat_bug_report'],
+      ['Suggestion', 'feedback_cat_suggestion'],
+      ['General Contact', 'feedback_cat_general_contact'],
+    ];
+    modal.innerHTML =
+      `<div class="fa-feedback-modal-card">` +
+      `<button id="fa-feedback-close" aria-label="${t('feedback_close_aria', 'Close feedback')}" class="absolute top-4 right-4 text-on-surface-variant hover:text-white transition-colors" type="button"><span class="material-symbols-outlined text-2xl" aria-hidden="true">close</span></button>` +
+      `<h2 id="fa-feedback-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide mb-2">${t('feedback_modal_title_puzzle', 'REPORT PUZZLE ISSUE')}</h2>` +
+      `<div id="fa-feedback-context-pill" class="fa-feedback-context-pill hidden" aria-live="polite"></div>` +
+      `<p id="fa-feedback-subtitle" class="text-on-surface-variant text-xs mb-4">${t('feedback_modal_subtitle', 'Have a bug report or a suggestion? Let us know!')}</p>` +
+      `<form id="fa-feedback-form" class="space-y-4 text-left">` +
+      `<div><label for="fa-feedback-category" class="${lblCls}">${t('feedback_category_label', 'Category')}</label>` +
+      `<select id="fa-feedback-category" class="fa-feedback-input" style="color-scheme: dark;" required>${cats.map(([v, k]) => `<option value="${v}">${t(k, v)}</option>`).join('')}</select></div>` +
+      `<div><label for="fa-feedback-message" class="${lblCls}">${t('feedback_message_label', 'Your Message')}</label>` +
+      `<textarea id="fa-feedback-message" rows="3" class="fa-feedback-input" placeholder="${t('feedback_message_placeholder', 'Describe the missing player, wrong club, or bug...')}" required></textarea></div>` +
+      `<div><label for="fa-feedback-email" class="${lblCls}">${t('feedback_email_label', 'Email (Optional)')}</label>` +
+      `<input type="email" id="fa-feedback-email" class="fa-feedback-input" placeholder="${t('feedback_email_placeholder', 'your@email.com')}"></div>` +
+      `<div id="fa-feedback-error" class="fa-feedback-error hidden" role="alert"><span id="fa-feedback-error-msg"></span><button type="button" id="fa-feedback-retry" class="fa-feedback-retry-btn">${isEs ? 'REINTENTAR' : 'RETRY'}</button></div>` +
+      `<div class="pt-1"><button type="submit" id="fa-feedback-submit" class="w-full py-3 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-2">${submitLabel}</button></div></form>` +
+      `<p class="fa-feedback-secondary-links">${t('feedback_full_form_label', 'Full form:')} <a id="fa-feedback-report-bug-link" href="${reportBugPath}">${reportBugPath}</a><span aria-hidden="true"> · </span>${t('feedback_contact_label', 'Contact:')} <a id="fa-feedback-contact-link" href="${contactPath}">${contactPath}</a></p></div>`;
     document.body.appendChild(modal);
 
-    const titleEl = modal.querySelector('#fa-feedback-title');
-    const subtitleEl = modal.querySelector('#fa-feedback-subtitle');
-    const contextPillEl = modal.querySelector('#fa-feedback-context-pill');
-    const reportBugLinkEl = modal.querySelector('#fa-feedback-report-bug-link');
-    const categoryEl = modal.querySelector('#fa-feedback-category');
-    const messageEl = modal.querySelector('#fa-feedback-message');
-    const emailEl = modal.querySelector('#fa-feedback-email');
-    const errorBox = modal.querySelector('#fa-feedback-error');
-    const errorMsgEl = modal.querySelector('#fa-feedback-error-msg');
-    const retryBtn = modal.querySelector('#fa-feedback-retry');
+    const fq = (s) => modal.querySelector(`#fa-feedback-${s}`);
+    const [
+      titleEl,
+      subtitleEl,
+      contextPillEl,
+      reportBugLinkEl,
+      categoryEl,
+      messageEl,
+      emailEl,
+      errorBox,
+      errorMsgEl,
+      retryBtn,
+    ] = [
+      'title',
+      'subtitle',
+      'context-pill',
+      'report-bug-link',
+      'category',
+      'message',
+      'email',
+      'error',
+      'error-msg',
+      'retry',
+    ].map(fq);
 
     let activeFeedbackContext = {
       gameId: 'lobby',
@@ -8286,48 +7898,20 @@
 
   function showIOSInstallSheet() {
     if (document.getElementById('fa-pwa-ios-modal')) return;
-
-    const pwaT = (key, paramsOrFallback, fallbackStr) => {
-      if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function') {
-        return FootyI18n.t(key, paramsOrFallback);
-      }
-      if (typeof fallbackStr === 'string') return fallbackStr;
-      return typeof paramsOrFallback === 'string' ? paramsOrFallback : key;
-    };
     const shareIconHtml =
       '<span class="material-symbols-outlined" style="font-size:16px; vertical-align:middle; color:#39ff14;" aria-hidden="true">ios_share</span>';
-
     const overlay = document.createElement('div');
     overlay.id = 'fa-pwa-ios-modal';
     overlay.className = 'fa-pwa-ios-modal-overlay';
-    overlay.innerHTML = `
-            <div class="fa-pwa-ios-sheet">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
-                    <div style="display:flex; align-items:center; gap:10px;">
-                        <span class="material-symbols-outlined" style="color:#39ff14; font-size:24px;" aria-hidden="true">install_mobile</span>
-                        <h3 id="fa-pwa-ios-title" style="font-family:'Space Grotesk',system-ui,sans-serif; font-size:1.1rem; font-weight:700; margin:0;">${pwaT('pwa_ios_title', 'Install Playmaker')}</h3>
-                    </div>
-                    <button id="fa-pwa-ios-close" type="button" class="fa-pwa-btn-close" aria-label="${pwaT('pwa_close_label', 'Close')}">
-                        <span class="material-symbols-outlined" aria-hidden="true">close</span>
-                    </button>
-                </div>
-                <p style="font-size:0.85rem; color:rgba(255,255,255,0.7); margin-bottom:16px;">
-                    ${pwaT('pwa_ios_desc', 'Install this app on your iPhone or iPad for the best fullscreen arcade experience:')}
-                </p>
-                <div class="fa-pwa-ios-step">
-                    <span class="fa-pwa-ios-step-num">1</span>
-                    <span>${pwaT('pwa_ios_step1_pre', 'Tap the')} <strong>${pwaT('pwa_ios_step1_share', 'Share')}</strong> ${pwaT('pwa_ios_step1_post', { icon: shareIconHtml }, `button ${shareIconHtml} in Safari's toolbar`)}</span>
-                </div>
-                <div class="fa-pwa-ios-step">
-                    <span class="fa-pwa-ios-step-num">2</span>
-                    <span>${pwaT('pwa_ios_step2_pre', 'Scroll down and tap')} <strong>${pwaT('pwa_ios_step2_add', 'Add to Home Screen')}</strong> <span class="material-symbols-outlined" style="font-size:16px; vertical-align:middle; color:#39ff14;" aria-hidden="true">add_box</span></span>
-                </div>
-                <button id="fa-pwa-ios-done" type="button" class="fa-pwa-btn-install" style="width:100%; justify-content:center; margin-top:16px; padding:12px;">
-                    ${pwaT('pwa_ios_done', 'Got It!')}
-                </button>
-            </div>
-        `;
-
+    overlay.innerHTML =
+      `<div class="fa-pwa-ios-sheet"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">` +
+      `<div style="display:flex; align-items:center; gap:10px;"><span class="material-symbols-outlined" style="color:#39ff14; font-size:24px;" aria-hidden="true">install_mobile</span>` +
+      `<h3 id="fa-pwa-ios-title" style="font-family:'Space Grotesk',system-ui,sans-serif; font-size:1.1rem; font-weight:700; margin:0;">${uiT('pwa_ios_title', 'Install Playmaker')}</h3></div>` +
+      `<button id="fa-pwa-ios-close" type="button" class="fa-pwa-btn-close" aria-label="${uiT('pwa_close_label', 'Close')}"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>` +
+      `<p style="font-size:0.85rem; color:rgba(255,255,255,0.7); margin-bottom:16px;">${uiT('pwa_ios_desc', 'Install this app on your iPhone or iPad for the best fullscreen arcade experience:')}</p>` +
+      `<div class="fa-pwa-ios-step"><span class="fa-pwa-ios-step-num">1</span><span>${uiT('pwa_ios_step1_pre', 'Tap the')} <strong>${uiT('pwa_ios_step1_share', 'Share')}</strong> ${uiT('pwa_ios_step1_post', { icon: shareIconHtml }, `button ${shareIconHtml} in Safari's toolbar`)}</span></div>` +
+      `<div class="fa-pwa-ios-step"><span class="fa-pwa-ios-step-num">2</span><span>${uiT('pwa_ios_step2_pre', 'Scroll down and tap')} <strong>${uiT('pwa_ios_step2_add', 'Add to Home Screen')}</strong> <span class="material-symbols-outlined" style="font-size:16px; vertical-align:middle; color:#39ff14;" aria-hidden="true">add_box</span></span></div>` +
+      `<button id="fa-pwa-ios-done" type="button" class="fa-pwa-btn-install" style="width:100%; justify-content:center; margin-top:16px; padding:12px;">${uiT('pwa_ios_done', 'Got It!')}</button></div>`;
     document.body.appendChild(overlay);
 
     const closeBtn =
@@ -8342,13 +7926,11 @@
       overlay.remove();
       dismissPWAPrompt();
     };
-
-    if (closeBtn) closeBtn.addEventListener('click', closeSheet);
-    if (doneBtn) doneBtn.addEventListener('click', closeSheet);
+    closeBtn?.addEventListener('click', closeSheet);
+    doneBtn?.addEventListener('click', closeSheet);
     overlay.addEventListener('click', (e) => {
       if (e.target === overlay) closeSheet();
     });
-
     FootyDialog.open(overlay, {
       labelledBy: 'fa-pwa-ios-title',
       onRequestClose: closeSheet,
@@ -8363,74 +7945,42 @@
     ) {
       return;
     }
-
-    const pwaT = (key, fallback) =>
-      typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
-        ? FootyI18n.t(key, fallback)
-        : fallback;
-
-    const iconPath = '/assets/favicon.png';
-
     const wrap = document.createElement('div');
     wrap.id = 'fa-pwa-banner-wrap';
     wrap.className = 'fa-pwa-banner-wrap';
-    wrap.innerHTML = `
-            <div class="fa-pwa-banner">
-                <img src="${iconPath}" alt="${pwaT('pwa_icon_alt', 'Playmaker Icon')}" class="fa-pwa-icon" onerror="this.src='https://playmaker.best/assets/favicon.png'" />
-                <div class="fa-pwa-content">
-                    <div class="fa-pwa-title">
-                        Playmaker <span class="fa-pwa-badge">${pwaT('pwa_badge_app', 'App')}</span>
-                    </div>
-                    <div class="fa-pwa-desc">
-                        ${pwaT('pwa_banner_desc', 'Install for instant daily quizzes & streak tracking!')}
-                    </div>
-                </div>
-                <div class="fa-pwa-actions">
-                    <button id="fa-pwa-btn-install" class="fa-pwa-btn-install" aria-label="${pwaT('pwa_install_label', 'Install App')}">
-                        <span class="material-symbols-outlined" style="font-size:16px;" aria-hidden="true">download</span> ${pwaT('pwa_install_btn', 'Install')}
-                    </button>
-                    <button id="fa-pwa-btn-close" class="fa-pwa-btn-close" aria-label="${pwaT('pwa_dismiss_label', 'Dismiss banner')}">
-                        <span class="material-symbols-outlined" style="font-size:18px;" aria-hidden="true">close</span>
-                    </button>
-                </div>
-            </div>
-        `;
-
+    const iconPath = '/assets/favicon.png';
+    wrap.innerHTML =
+      `<div class="fa-pwa-banner"><img src="${iconPath}" alt="${uiT('pwa_icon_alt', 'Playmaker Icon')}" class="fa-pwa-icon" onerror="this.src='https://playmaker.best/assets/favicon.png'" />` +
+      `<div class="fa-pwa-content"><div class="fa-pwa-title">Playmaker <span class="fa-pwa-badge">${uiT('pwa_badge_app', 'App')}</span></div>` +
+      `<div class="fa-pwa-desc">${uiT('pwa_banner_desc', 'Install for instant daily quizzes & streak tracking!')}</div></div>` +
+      `<div class="fa-pwa-actions"><button id="fa-pwa-btn-install" class="fa-pwa-btn-install" aria-label="${uiT('pwa_install_label', 'Install App')}"><span class="material-symbols-outlined" style="font-size:16px;" aria-hidden="true">download</span> ${uiT('pwa_install_btn', 'Install')}</button>` +
+      `<button id="fa-pwa-btn-close" class="fa-pwa-btn-close" aria-label="${uiT('pwa_dismiss_label', 'Dismiss banner')}"><span class="material-symbols-outlined" style="font-size:18px;" aria-hidden="true">close</span></button></div></div>`;
     document.body.appendChild(wrap);
     trackEvent('pwa_banner_shown');
 
     const installBtn = document.getElementById('fa-pwa-btn-install');
     const closeBtn = document.getElementById('fa-pwa-btn-close');
-
-    if (installBtn) {
-      installBtn.addEventListener('click', async () => {
-        trackEvent('pwa_install_click');
-        if (deferredInstallPrompt) {
-          deferredInstallPrompt.prompt();
-          const { outcome } = await deferredInstallPrompt.userChoice;
-          trackEvent('pwa_prompt_outcome', { outcome });
-          if (outcome === 'accepted') {
-            wrap.remove();
-          }
-          deferredInstallPrompt = null;
-        } else if (isIOSDevice()) {
-          showIOSInstallSheet();
-        } else {
-          // Fallback guidance for desktop / general browsers without prompt
-          toast(
-            pwaT(
-              'pwa_fallback_guidance',
-              'Tap your browser settings menu (⋮) and select "Install App" or "Add to Home Screen".'
-            )
-          );
-          dismissPWAPrompt();
-        }
-      });
-    }
-
-    if (closeBtn) {
-      closeBtn.addEventListener('click', dismissPWAPrompt);
-    }
+    installBtn?.addEventListener('click', async () => {
+      trackEvent('pwa_install_click');
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        const { outcome } = await deferredInstallPrompt.userChoice;
+        trackEvent('pwa_prompt_outcome', { outcome });
+        if (outcome === 'accepted') wrap.remove();
+        deferredInstallPrompt = null;
+      } else if (isIOSDevice()) {
+        showIOSInstallSheet();
+      } else {
+        toast(
+          uiT(
+            'pwa_fallback_guidance',
+            'Tap your browser settings menu (⋮) and select "Install App" or "Add to Home Screen".'
+          )
+        );
+        dismissPWAPrompt();
+      }
+    });
+    closeBtn?.addEventListener('click', dismissPWAPrompt);
   }
 
   function initPWAInstall() {
@@ -8596,15 +8146,15 @@
     const container = document.getElementById(containerId);
     if (container) {
       const isEs = FootyI18n.getLang() === 'es';
-      const enTitle = FootyI18n.t('switch_to_en_title', 'Switch to English');
-      const esTitle = FootyI18n.t('switch_to_es_title', 'Switch to Spanish');
-      const enLabel = isEs ? '<span lang="en">EN</span>' : 'EN';
-      const esLabel = !isEs ? '<span lang="es">ES</span>' : 'ES';
-      container.innerHTML = `
-                <a href="${FootyI18n.getCounterpartUrl('en')}" onclick="FootyI18n.setLang('en')" data-target-lang="en" class="px-2 py-0.5 rounded transition-all ${!isEs ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="${enTitle}" hreflang="en">${enLabel}</a>
-                <span class="text-white/20 text-[10px] select-none">|</span>
-                <a href="${FootyI18n.getCounterpartUrl('es')}" onclick="FootyI18n.setLang('es')" data-target-lang="es" class="px-2 py-0.5 rounded transition-all ${isEs ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="${esTitle}" hreflang="es">${esLabel}</a>
-            `;
+      const mkLink = (code, active, titleKey, titleFb) => {
+        const up = code.toUpperCase();
+        const label = active ? up : `<span lang="${code}">${up}</span>`;
+        const cls = active
+          ? 'bg-accent/20 text-accent font-bold shadow-sm'
+          : 'text-on-surface-variant hover:text-white';
+        return `<a href="${FootyI18n.getCounterpartUrl(code)}" onclick="FootyI18n.setLang('${code}')" data-target-lang="${code}" class="px-2 py-0.5 rounded transition-all ${cls}" title="${FootyI18n.t(titleKey, titleFb)}" hreflang="${code}">${label}</a>`;
+      };
+      container.innerHTML = `${mkLink('en', !isEs, 'switch_to_en_title', 'Switch to English')}<span class="text-white/20 text-[10px] select-none">|</span>${mkLink('es', isEs, 'switch_to_es_title', 'Switch to Spanish')}`;
       if (typeof container.querySelectorAll === 'function') {
         const links = container.querySelectorAll('a');
         if (links && typeof links.forEach === 'function') {
@@ -8951,13 +8501,7 @@
   let statsCountdownInterval = null;
   let activeStatsGameId = null;
 
-  function statsT(key, fallback) {
-    if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function') {
-      const val = FootyI18n.t(key, fallback);
-      if (val && val !== key) return val;
-    }
-    return fallback;
-  }
+  const statsT = uiT;
 
   function escapeStatsHtml(str) {
     return String(str == null ? '' : str)
@@ -9132,54 +8676,36 @@
       : gameId.replace(/_/g, ' ');
 
     const statsTitle = statsT('stats_title', isEs ? 'Estadísticas' : 'Statistics');
-    const closeAria = statsT('stats_close_aria', isEs ? 'Cerrar estadísticas' : 'Close statistics');
-    const playedLabel = statsT('played', isEs ? 'Jugadas' : 'Played');
+    const closeAria = statsT('stats_close_aria', 'Close statistics');
+    const playedLabel = statsT('played', 'Played');
     const winPctLabel = statsT('win_pct', isEs ? '% Victoria' : 'Win %');
-    const streakLabel = statsT('streak', isEs ? 'Racha' : 'Streak');
-    const bestStreakLabel = statsT('best_streak', isEs ? 'Mejor Racha' : 'Best Streak');
+    const streakLabel = statsT('streak', 'Streak');
+    const bestStreakLabel = statsT('best_streak', 'Best Streak');
     const distTitle = data.isClueGame
-      ? statsT('stats_clue_distribution', isEs ? 'Distribución de Pistas' : 'Clue Distribution')
-      : statsT(
-          'stats_score_distribution',
-          isEs ? 'Distribución de Puntuación' : 'Score Distribution'
-        );
+      ? statsT('stats_clue_distribution', 'Clue Distribution')
+      : statsT('stats_score_distribution', 'Score Distribution');
     const emptyStateText = statsT(
       'stats_empty_state',
-      isEs
-        ? 'Completa el puzzle de hoy para ver tu distribución de puntuaciones.'
-        : "Complete today's puzzle to see your score distribution."
+      "Complete today's puzzle to see your score distribution."
     );
-    const nextPuzzleLabel = statsT(
-      'next_puzzle_in',
-      isEs ? 'Siguiente puzzle en' : 'Next puzzle in'
-    );
-    const shareLabel = statsT('share', isEs ? 'Compartir' : 'Share');
+    const nextPuzzleLabel = statsT('next_puzzle_in', 'Next puzzle in');
+    const shareLabel = statsT('share', 'Share');
 
-    let distBodyHtml;
-    if (data.totalDistributed === 0) {
-      distBodyHtml = `<p class="fa-stats-empty" id="stats-empty-state">${escapeStatsHtml(emptyStateText)}</p>`;
-    } else {
-      const rowsHtml = data.distribution
-        .map((row) => {
-          const widthStyle = row.count > 0 ? `width: ${row.pct}%` : 'width: 10%';
-          const labelCls = row.isToday ? 'fa-stats-bar-label is-today' : 'fa-stats-bar-label';
-          const barCls = row.isToday
-            ? 'fa-stats-bar-fill is-today'
-            : row.count === 0
-              ? 'fa-stats-bar-fill is-zero'
-              : 'fa-stats-bar-fill';
-          return `
-                    <div class="fa-stats-bar-row" data-bucket="${escapeStatsHtml(row.key)}">
-                        <span class="${labelCls}">${escapeStatsHtml(row.label)}</span>
-                        <div class="fa-stats-bar-track">
-                            <div class="${barCls}" style="${widthStyle}">${row.count}</div>
-                        </div>
-                    </div>
-                `;
-        })
-        .join('');
-      distBodyHtml = `<div class="fa-stats-bars" id="stats-distribution-bars">${rowsHtml}</div>`;
-    }
+    const distBodyHtml =
+      data.totalDistributed === 0
+        ? `<p class="fa-stats-empty" id="stats-empty-state">${escapeStatsHtml(emptyStateText)}</p>`
+        : `<div class="fa-stats-bars" id="stats-distribution-bars">${data.distribution
+            .map((row) => {
+              const widthStyle = row.count > 0 ? `width: ${row.pct}%` : 'width: 10%';
+              const labelCls = row.isToday ? 'fa-stats-bar-label is-today' : 'fa-stats-bar-label';
+              const barCls = row.isToday
+                ? 'fa-stats-bar-fill is-today'
+                : row.count === 0
+                  ? 'fa-stats-bar-fill is-zero'
+                  : 'fa-stats-bar-fill';
+              return `<div class="fa-stats-bar-row" data-bucket="${escapeStatsHtml(row.key)}"><span class="${labelCls}">${escapeStatsHtml(row.label)}</span><div class="fa-stats-bar-track"><div class="${barCls}" style="${widthStyle}">${row.count}</div></div></div>`;
+            })
+            .join('')}</div>`;
 
     const footerHiddenCls = data.hasPlayedToday ? '' : ' hidden';
     const countdownInitial = data.hasPlayedToday ? formatTimeUntilNextUtcDay() : '00:00:00';
@@ -9195,58 +8721,28 @@
       document.body.appendChild(modal);
     }
 
-    modal.innerHTML = `
-            <section class="fa-modal-card fa-stats-card" data-stats-game="${escapeStatsHtml(gameId)}">
-                <div class="fa-stats-header">
-                    <div>
-                        <h2 id="stats-modal-title" class="font-headline fa-stats-title">${escapeStatsHtml(gameTitle)}</h2>
-                        <p class="fa-stats-subtitle">${escapeStatsHtml(statsTitle)}</p>
-                    </div>
-                    <button id="stats-close-btn" type="button" class="fa-stats-close-btn" aria-label="${escapeStatsHtml(closeAria)}">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                            <path d="M6 18L18 6M6 6l12 12"></path>
-                        </svg>
-                    </button>
-                </div>
+    const metricsHtml = [
+      ['played', data.played, playedLabel, ''],
+      ['winpct', `${data.winPct}%`, winPctLabel, ''],
+      ['streak', data.streak, streakLabel, ''],
+      ['beststreak', data.bestStreak, bestStreakLabel, ' is-accent'],
+    ]
+      .map(
+        ([k, v, lbl, x]) =>
+          `<div class="fa-stats-metric"><span id="stats-val-${k}" class="font-headline fa-stats-metric-val${x}">${v}</span><span class="fa-stats-metric-label">${escapeStatsHtml(lbl)}</span></div>`
+      )
+      .join('');
 
-                <div class="fa-stats-strip" role="group" aria-label="${escapeStatsHtml(statsTitle)}">
-                    <div class="fa-stats-metric">
-                        <span id="stats-val-played" class="font-headline fa-stats-metric-val">${data.played}</span>
-                        <span class="fa-stats-metric-label">${escapeStatsHtml(playedLabel)}</span>
-                    </div>
-                    <div class="fa-stats-metric">
-                        <span id="stats-val-winpct" class="font-headline fa-stats-metric-val">${data.winPct}%</span>
-                        <span class="fa-stats-metric-label">${escapeStatsHtml(winPctLabel)}</span>
-                    </div>
-                    <div class="fa-stats-metric">
-                        <span id="stats-val-streak" class="font-headline fa-stats-metric-val">${data.streak}</span>
-                        <span class="fa-stats-metric-label">${escapeStatsHtml(streakLabel)}</span>
-                    </div>
-                    <div class="fa-stats-metric">
-                        <span id="stats-val-beststreak" class="font-headline fa-stats-metric-val is-accent">${data.bestStreak}</span>
-                        <span class="fa-stats-metric-label">${escapeStatsHtml(bestStreakLabel)}</span>
-                    </div>
-                </div>
-
-                <div class="fa-stats-dist">
-                    <h3 class="fa-stats-dist-title">${escapeStatsHtml(distTitle)}</h3>
-                    ${distBodyHtml}
-                </div>
-
-                <footer class="fa-stats-footer${footerHiddenCls}" id="stats-modal-footer">
-                    <div>
-                        <p class="fa-stats-countdown-label">${escapeStatsHtml(nextPuzzleLabel)}</p>
-                        <p class="fa-stats-countdown-time" id="stats-countdown-timer">${countdownInitial}</p>
-                    </div>
-                    <button id="stats-share-btn" type="button" class="font-headline fa-stats-share-btn">
-                        <span>${escapeStatsHtml(shareLabel)}</span>
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                            <path d="M7.217 10.907a2.25 2.25 0 100 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186l9.566-5.314m-9.566 7.5l9.566 5.314m0 0a2.25 2.25 0 103.935 2.186 2.25 2.25 0 00-3.935-2.186zm0-12.814a2.25 2.25 0 103.933-2.185 2.25 2.25 0 00-3.933 2.185z"></path>
-                        </svg>
-                    </button>
-                </footer>
-            </section>
-        `;
+    modal.innerHTML =
+      `<section class="fa-modal-card fa-stats-card" data-stats-game="${escapeStatsHtml(gameId)}">` +
+      `<div class="fa-stats-header"><div><h2 id="stats-modal-title" class="font-headline fa-stats-title">${escapeStatsHtml(gameTitle)}</h2>` +
+      `<p class="fa-stats-subtitle">${escapeStatsHtml(statsTitle)}</p></div>` +
+      `<button id="stats-close-btn" type="button" class="fa-stats-close-btn" aria-label="${escapeStatsHtml(closeAria)}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 18L18 6M6 6l12 12"></path></svg></button></div>` +
+      `<div class="fa-stats-strip" role="group" aria-label="${escapeStatsHtml(statsTitle)}">${metricsHtml}</div>` +
+      `<div class="fa-stats-dist"><h3 class="fa-stats-dist-title">${escapeStatsHtml(distTitle)}</h3>${distBodyHtml}</div>` +
+      `<footer class="fa-stats-footer${footerHiddenCls}" id="stats-modal-footer"><div><p class="fa-stats-countdown-label">${escapeStatsHtml(nextPuzzleLabel)}</p>` +
+      `<p class="fa-stats-countdown-time" id="stats-countdown-timer">${countdownInitial}</p></div>` +
+      `<button id="stats-share-btn" type="button" class="font-headline fa-stats-share-btn"><span>${escapeStatsHtml(shareLabel)}</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7.217 10.907a2.25 2.25 0 100 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186l9.566-5.314m-9.566 7.5l9.566 5.314m0 0a2.25 2.25 0 103.935 2.186 2.25 2.25 0 00-3.935-2.186zm0-12.814a2.25 2.25 0 103.933-2.185 2.25 2.25 0 00-3.933 2.185z"></path></svg></button></footer></section>`;
 
     const closeBtn = modal.querySelector('#stats-close-btn');
     if (closeBtn) {
@@ -9799,24 +9295,18 @@
       '';
     const rawOtherGames = GAMES_REGISTRY.filter((g) => g.id !== currentGame);
 
-    const isI18n = typeof FootyI18n !== 'undefined';
-    const t = (k, fb) => (isI18n ? FootyI18n.t(k, fb) : fb);
-    const currentLang = isI18n ? FootyI18n.getLang() : 'en';
-
-    const isSpanishPath =
-      typeof window !== 'undefined' &&
-      window.location &&
-      (window.location.pathname.includes('/es/') || currentLang === 'es');
-
+    const currentLang = typeof FootyI18n !== 'undefined' ? FootyI18n.getLang() : 'en';
+    const isSpanishPath = isSpanishLocale() || currentLang === 'es';
     const homeUrl = isSpanishPath ? '../../es/' : '/';
-    const sectionTitle = t('more_daily_challenges', 'MORE DAILY CHALLENGES');
-    const backText = t('back_to_playmaker', '← Back to Playmaker');
-
-    const newText = t('badge_new', 'NEW ✨');
-    const solvedText = t('badge_solved', 'SOLVED ✅');
-    const partialText = t('badge_partial', 'PARTIAL ⚡');
-    const failedText = t('badge_failed', 'MISSED ❌');
-    const inProgressText = t('badge_in_progress', 'IN PROGRESS ⏳');
+    const sectionTitle = uiT('more_daily_challenges', 'MORE DAILY CHALLENGES');
+    const backText = uiT('back_to_playmaker', '← Back to Playmaker');
+    const newText = uiT('badge_new', 'NEW ✨');
+    const statusBadges = {
+      won: ['solved', uiT('badge_solved', 'SOLVED ✅')],
+      partial: ['partial', uiT('badge_partial', 'PARTIAL ⚡')],
+      loss: ['failed', uiT('badge_failed', 'MISSED ❌')],
+      in_progress: ['inprogress', uiT('badge_in_progress', 'IN PROGRESS ⏳')],
+    };
 
     const STATUS_PRIORITY = {
       unplayed: 1,
@@ -9859,62 +9349,27 @@
 
     let cardsHtml = '';
     otherGames.forEach((game) => {
-      const rawTitle = t(game.nameKey, game.defaultName);
-      const gameTitle = rawTitle === game.nameKey || !rawTitle ? game.defaultName : rawTitle;
-      const rawTagline = t(game.taglineKey, game.defaultTagline);
-      const gameTagline =
-        rawTagline === game.taglineKey || !rawTagline ? game.defaultTagline : rawTagline;
+      const gameTitle = uiT(game.nameKey, game.defaultName);
+      const gameTagline = uiT(game.taglineKey, game.defaultTagline);
       const statusKey = game.todayStatus ? game.todayStatus.status : 'unplayed';
-
-      let statusBadge = '';
-      if (statusKey === 'won') {
-        statusBadge = `<span class="fa-suggestion-badge-solved">${solvedText}</span>`;
-      } else if (statusKey === 'partial') {
-        statusBadge = `<span class="fa-suggestion-badge-partial">${partialText}</span>`;
-      } else if (statusKey === 'loss') {
-        statusBadge = `<span class="fa-suggestion-badge-failed">${failedText}</span>`;
-      } else if (statusKey === 'in_progress') {
-        statusBadge = `<span class="fa-suggestion-badge-inprogress">${inProgressText}</span>`;
-      }
+      const sb = statusBadges[statusKey];
+      const statusBadge = sb ? `<span class="fa-suggestion-badge-${sb[0]}">${sb[1]}</span>` : '';
 
       const isNew = game.isNew;
       const newBadge = isNew
         ? `<span class="fa-suggestion-badge-new fa-new-game-tag">${newText}</span>`
         : '';
 
-      cardsHtml += `
-                <a href="${game.file}" class="fa-suggestion-card" data-game-id="${game.id}" data-status="${statusKey}" data-is-new="${isNew ? 'true' : 'false'}">
-                    <div class="fa-suggestion-icon-wrap" style="color: ${game.color}">
-                        <span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">${game.icon}</span>
-                    </div>
-                    <div class="fa-suggestion-content">
-                        <div class="fa-suggestion-title-row">
-                            <span class="fa-suggestion-title" style="color: ${game.color}">${gameTitle}</span>
-                            <div class="fa-suggestion-badges">
-                                ${newBadge}
-                                ${statusBadge}
-                            </div>
-                        </div>
-                        <p class="fa-suggestion-tagline">${gameTagline}</p>
-                    </div>
-                </a>
-            `;
+      cardsHtml +=
+        `<a href="${game.file}" class="fa-suggestion-card" data-game-id="${game.id}" data-status="${statusKey}" data-is-new="${isNew ? 'true' : 'false'}">` +
+        `<div class="fa-suggestion-icon-wrap" style="color: ${game.color}"><span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">${game.icon}</span></div>` +
+        `<div class="fa-suggestion-content"><div class="fa-suggestion-title-row"><span class="fa-suggestion-title" style="color: ${game.color}">${gameTitle}</span>` +
+        `<div class="fa-suggestion-badges">${newBadge}${statusBadge}</div></div><p class="fa-suggestion-tagline">${gameTagline}</p></div></a>`;
     });
 
-    container.innerHTML = `
-            <section class="fa-suggestions-wrapper">
-                <div class="fa-suggestions-header">
-                    <span class="material-symbols-outlined text-sm text-accent" aria-hidden="true">grid_view</span>
-                    <h3>${sectionTitle}</h3>
-                </div>
-                <div class="fa-suggestions-grid">
-                    ${cardsHtml}
-                </div>
-                <div class="fa-suggestions-back">
-                    <a href="${homeUrl}">${backText}</a>
-                </div>
-            </section>
-        `;
+    container.innerHTML =
+      `<section class="fa-suggestions-wrapper"><div class="fa-suggestions-header"><span class="material-symbols-outlined text-sm text-accent" aria-hidden="true">grid_view</span><h3>${sectionTitle}</h3></div>` +
+      `<div class="fa-suggestions-grid">${cardsHtml}</div><div class="fa-suggestions-back"><a href="${homeUrl}">${backText}</a></div></section>`;
 
     const cardLinks = container.querySelectorAll('.fa-suggestion-card');
     cardLinks.forEach((card, index) => {

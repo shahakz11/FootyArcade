@@ -391,15 +391,7 @@
               { count: snapshot.remaining },
               lang === 'es' ? `${snapshot.remaining} RESTANTES` : `${snapshot.remaining} LEFT`
             );
-      actionHtml = `
-                <a id="fa-hub-next-game-cta" href="${nextGame.url}" class="fa-daily-strip-cta" data-game-id="${nextGame.id}">
-                    <span class="fa-daily-strip-cta-title">${playNextText}</span>
-                    <span class="fa-daily-strip-cta-pill">
-                        <span>${leftText}</span>
-                        <span class="material-symbols-outlined fa-daily-strip-cta-arrow" aria-hidden="true">arrow_forward</span>
-                    </span>
-                </a>
-            `;
+      actionHtml = `<a id="fa-hub-next-game-cta" href="${nextGame.url}" class="fa-daily-strip-cta" data-game-id="${nextGame.id}"><span class="fa-daily-strip-cta-title">${playNextText}</span><span class="fa-daily-strip-cta-pill"><span>${leftText}</span><span class="material-symbols-outlined fa-daily-strip-cta-arrow" aria-hidden="true">arrow_forward</span></span></a>`;
     } else {
       const allDoneBadge = t(
         'daily_all_done_badge',
@@ -408,32 +400,10 @@
           ? `TODOS LOS ${snapshot.total} COMPLETADOS`
           : `ALL ${snapshot.total} COMPLETED`
       );
-      actionHtml = `
-                <div id="fa-hub-all-done-badge" class="fa-daily-strip-done-badge">
-                    <span class="material-symbols-outlined" style="font-size:16px" aria-hidden="true">check_circle</span>
-                    <span>${allDoneBadge}</span>
-                </div>
-            `;
+      actionHtml = `<div id="fa-hub-all-done-badge" class="fa-daily-strip-done-badge"><span class="material-symbols-outlined" style="font-size:16px" aria-hidden="true">check_circle</span><span>${allDoneBadge}</span></div>`;
     }
 
-    strip.innerHTML = `
-            <div class="fa-daily-strip-main">
-                <div class="fa-daily-strip-meta">
-                    <span class="fa-daily-strip-count">${playedLabel}</span>
-                    <span class="fa-daily-strip-reset">
-                        <span class="material-symbols-outlined fa-daily-strip-clock" aria-hidden="true">schedule</span>
-                        <span>${resetLabel}</span>
-                        <span id="fa-hub-reset-timer" class="fa-daily-strip-timer">${initialCountdown}</span>
-                    </span>
-                </div>
-                <div class="fa-daily-strip-segments" role="progressbar" aria-label="${playedLabel}" aria-valuemin="0" aria-valuemax="${snapshot.total}" aria-valuenow="${snapshot.completed}">
-                    ${segmentsHtml}
-                </div>
-            </div>
-            <div class="fa-daily-strip-action">
-                ${actionHtml}
-            </div>
-        `;
+    strip.innerHTML = `<div class="fa-daily-strip-main"><div class="fa-daily-strip-meta"><span class="fa-daily-strip-count">${playedLabel}</span><span class="fa-daily-strip-reset"><span class="material-symbols-outlined fa-daily-strip-clock" aria-hidden="true">schedule</span><span>${resetLabel}</span><span id="fa-hub-reset-timer" class="fa-daily-strip-timer">${initialCountdown}</span></span></div><div class="fa-daily-strip-segments" role="progressbar" aria-label="${playedLabel}" aria-valuemin="0" aria-valuemax="${snapshot.total}" aria-valuenow="${snapshot.completed}">${segmentsHtml}</div></div><div class="fa-daily-strip-action">${actionHtml}</div>`;
 
     if (strip.classList && typeof strip.classList.remove === 'function') {
       strip.classList.remove('hidden');
@@ -572,54 +542,63 @@
         const isNew =
           !isComingSoon && (typeof game.isNew === 'boolean' ? game.isNew : isNewGameFn(game));
 
+        const renderBadge = (cls, icon, label, iconCls) =>
+          `<span class="font-mono text-[10px] font-bold ${cls} rounded-full uppercase tracking-wider flex items-center gap-1"><span class="material-symbols-outlined${iconCls ? ' ' + iconCls : ''}" style="font-size:11px" aria-hidden="true">${icon}</span> ${label}</span>`;
         const newBadgeHtml = isNew
-          ? `
-                        <span class="fa-new-game-tag font-mono text-[10px] font-bold bg-[#00f0ff]/15 border border-[#00f0ff]/40 text-[#00f0ff] px-2.5 py-1 rounded-full uppercase tracking-wider flex items-center gap-1 shadow-sm shadow-[#00f0ff]/10">
-                            <span class="material-symbols-outlined text-[#00f0ff]" style="font-size:11px" aria-hidden="true">auto_awesome</span> ${copy.newBadge}
-                        </span>`
+          ? renderBadge(
+              'fa-new-game-tag bg-[#00f0ff]/15 border border-[#00f0ff]/40 text-[#00f0ff] px-2.5 py-1 shadow-sm shadow-[#00f0ff]/10',
+              'auto_awesome',
+              copy.newBadge,
+              'text-[#00f0ff]'
+            )
           : '';
 
         let badgeHtml = '';
         let ctaText = copy.playCta;
         let ctaStyle = `color:rgb(${rgb});`;
+        const scoreStr =
+          todayStatus.score !== undefined && todayStatus.maxScore !== undefined
+            ? ` (${todayStatus.score}/${todayStatus.maxScore})`
+            : '';
 
         if (isComingSoon) {
-          badgeHtml = `
-                            <span class="font-mono text-[10px] font-bold bg-white/5 border border-white/10 text-on-surface-variant/60 px-3 py-1 rounded-full uppercase tracking-wider flex items-center gap-1">
-                                <span class="material-symbols-outlined" style="font-size:11px" aria-hidden="true">schedule</span> ${copy.comingSoonBadge}
-                            </span>`;
+          badgeHtml = renderBadge(
+            'bg-white/5 border border-white/10 text-on-surface-variant/60 px-3 py-1',
+            'schedule',
+            copy.comingSoonBadge
+          );
           ctaText = copy.comingSoonCta;
         } else if (todayStatus.status === 'won') {
-          const scoreStr =
-            todayStatus.score !== undefined && todayStatus.maxScore !== undefined
-              ? ` (${todayStatus.score}/${todayStatus.maxScore})`
-              : '';
-          badgeHtml = `
-                            <span class="font-mono text-[10px] font-bold bg-[#39ff14]/15 border border-[#39ff14]/30 text-[#39ff14] px-3 py-1 rounded-full uppercase tracking-wider flex items-center gap-1 shadow-sm">
-                                <span class="material-symbols-outlined text-[#39ff14]" style="font-size:11px" aria-hidden="true">check_circle</span> ${copy.solvedBadge}${scoreStr}
-                            </span>`;
+          badgeHtml = renderBadge(
+            'bg-[#39ff14]/15 border border-[#39ff14]/30 text-[#39ff14] px-3 py-1 shadow-sm',
+            'check_circle',
+            `${copy.solvedBadge}${scoreStr}`,
+            'text-[#39ff14]'
+          );
           ctaText = copy.viewResultCta;
         } else if (todayStatus.status === 'partial') {
-          const scoreStr =
-            todayStatus.score !== undefined && todayStatus.maxScore !== undefined
-              ? ` (${todayStatus.score}/${todayStatus.maxScore})`
-              : '';
-          badgeHtml = `
-                            <span class="font-mono text-[10px] font-bold bg-amber-500/15 border border-amber-500/30 text-amber-400 px-3 py-1 rounded-full uppercase tracking-wider flex items-center gap-1 shadow-sm">
-                                <span class="material-symbols-outlined text-amber-400" style="font-size:11px" aria-hidden="true">military_tech</span> ${copy.partialBadge}${scoreStr}
-                            </span>`;
+          badgeHtml = renderBadge(
+            'bg-amber-500/15 border border-amber-500/30 text-amber-400 px-3 py-1 shadow-sm',
+            'military_tech',
+            `${copy.partialBadge}${scoreStr}`,
+            'text-amber-400'
+          );
           ctaText = copy.viewResultCta;
         } else if (todayStatus.status === 'loss') {
-          badgeHtml = `
-                            <span class="font-mono text-[10px] font-bold bg-[#ff4d4d]/15 border border-[#ff4d4d]/30 text-[#ff4d4d] px-3 py-1 rounded-full uppercase tracking-wider flex items-center gap-1 shadow-sm">
-                                <span class="material-symbols-outlined text-[#ff4d4d]" style="font-size:11px" aria-hidden="true">dangerous</span> ${copy.missedBadge}
-                            </span>`;
+          badgeHtml = renderBadge(
+            'bg-[#ff4d4d]/15 border border-[#ff4d4d]/30 text-[#ff4d4d] px-3 py-1 shadow-sm',
+            'dangerous',
+            copy.missedBadge,
+            'text-[#ff4d4d]'
+          );
           ctaText = copy.viewResultCta;
         } else if (todayStatus.status === 'in_progress') {
-          badgeHtml = `
-                            <span class="font-mono text-[10px] font-bold bg-orange-500/15 border border-orange-500/35 text-orange-400 px-3 py-1 rounded-full uppercase tracking-wider flex items-center gap-1 shadow-sm animate-pulse">
-                                <span class="material-symbols-outlined text-orange-400" style="font-size:11px" aria-hidden="true">timelapse</span> ${copy.inProgressBadge}
-                            </span>`;
+          badgeHtml = renderBadge(
+            'bg-orange-500/15 border border-orange-500/35 text-orange-400 px-3 py-1 shadow-sm animate-pulse',
+            'timelapse',
+            copy.inProgressBadge,
+            'text-orange-400'
+          );
           ctaText = copy.continueCta;
           ctaStyle = 'color:#fb923c;';
         }
@@ -636,28 +615,7 @@
         card.style.cssText = `--fa-accent-rgb:${rgb};`;
         if (isComingSoon) card.title = copy.comingSoonTitle;
 
-        card.innerHTML = `
-                        <div class="space-y-4">
-                            <div class="flex items-center justify-between">
-                                <span class="material-symbols-outlined text-4xl p-2 bg-black/30 rounded-xl" style="color:rgb(${rgb})" aria-hidden="true">${game.icon}</span>
-                                <div class="flex items-center gap-2 flex-wrap justify-end">
-                                    ${newBadgeHtml}
-                                    ${badgeHtml}
-                                </div>
-                            </div>
-                            <div class="space-y-1">
-                                <h4 class="font-headline text-2xl uppercase italic tracking-wide ${isComingSoon ? '' : 'group-hover:transition-colors'}" style="color:rgb(${rgb})">${game.name}</h4>
-                                <p class="text-on-surface-variant text-sm fa-wrap-card-copy">${game.description}</p>
-                            </div>
-                        </div>
-                        <div class="flex items-center justify-between border-t border-white/5 pt-4 mt-4">
-                            <div class="flex items-center gap-3">
-                                <span class="text-xs font-mono uppercase tracking-wider font-bold" style="${ctaStyle}">${ctaText}</span>
-                                ${stats.streak > 0 ? `<span class="text-[10px] font-mono text-on-surface-variant">${copy.streakText(stats.streak)}</span>` : ''}
-                            </div>
-                            <span class="material-symbols-outlined text-on-surface-variant ${isComingSoon ? '' : 'group-hover:translate-x-1 transition-transform'}" aria-hidden="true">${isComingSoon ? 'lock' : 'arrow_forward'}</span>
-                        </div>
-                    `;
+        card.innerHTML = `<div class="space-y-4"><div class="flex items-center justify-between"><span class="material-symbols-outlined text-4xl p-2 bg-black/30 rounded-xl" style="color:rgb(${rgb})" aria-hidden="true">${game.icon}</span><div class="flex items-center gap-2 flex-wrap justify-end">${newBadgeHtml}${badgeHtml}</div></div><div class="space-y-1"><h4 class="font-headline text-2xl uppercase italic tracking-wide ${isComingSoon ? '' : 'group-hover:transition-colors'}" style="color:rgb(${rgb})">${game.name}</h4><p class="text-on-surface-variant text-sm fa-wrap-card-copy">${game.description}</p></div></div><div class="flex items-center justify-between border-t border-white/5 pt-4 mt-4"><div class="flex items-center gap-3"><span class="text-xs font-mono uppercase tracking-wider font-bold" style="${ctaStyle}">${ctaText}</span>${stats.streak > 0 ? `<span class="text-[10px] font-mono text-on-surface-variant">${copy.streakText(stats.streak)}</span>` : ''}</div><span class="material-symbols-outlined text-on-surface-variant ${isComingSoon ? '' : 'group-hover:translate-x-1 transition-transform'}" aria-hidden="true">${isComingSoon ? 'lock' : 'arrow_forward'}</span></div>`;
         cards.push(card);
       });
 
@@ -675,15 +633,7 @@
         }
         card.className =
           'glass-card rounded-2xl p-6 flex flex-col justify-between min-h-[220px] cursor-pointer group block';
-        card.innerHTML = `
-                        <div class="space-y-4">
-                            <span class="material-symbols-outlined text-4xl p-2 bg-black/30 rounded-xl text-accent" aria-hidden="true">${game.icon}</span>
-                            <div>
-                                <h4 class="font-headline text-2xl uppercase italic text-accent">${game.name}</h4>
-                                <p class="text-on-surface-variant text-sm fa-wrap-card-copy">${game.description}</p>
-                            </div>
-                        </div>
-                    `;
+        card.innerHTML = `<div class="space-y-4"><span class="material-symbols-outlined text-4xl p-2 bg-black/30 rounded-xl text-accent" aria-hidden="true">${game.icon}</span><div><h4 class="font-headline text-2xl uppercase italic text-accent">${game.name}</h4><p class="text-on-surface-variant text-sm fa-wrap-card-copy">${game.description}</p></div></div>`;
         return card;
       });
       grid.innerHTML = '';
