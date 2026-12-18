@@ -975,184 +975,96 @@
     'Centre-Forward': 'Delantero Centro',
   };
 
-  const NATIONALITIES_ES = {
-    Germany: 'Alemania',
-    Spain: 'España',
-    France: 'Francia',
-    Italy: 'Italia',
-    England: 'Inglaterra',
-    Brazil: 'Brasil',
-    Argentina: 'Argentina',
-    Portugal: 'Portugal',
-    Netherlands: 'Países Bajos',
-    Belgium: 'Bélgica',
-    Croatia: 'Croacia',
-    Uruguay: 'Uruguay',
-    Colombia: 'Colombia',
-    Senegal: 'Senegal',
-    Japan: 'Japón',
-    Morocco: 'Marruecos',
-    Nigeria: 'Nigeria',
-    Cameroon: 'Camerún',
-    'Ivory Coast': 'Costa de Marfil',
-    "Côte d'Ivoire": 'Costa de Marfil',
-    Mexico: 'México',
-    USA: 'Estados Unidos',
-    'United States': 'Estados Unidos',
-    Wales: 'Gales',
-    Scotland: 'Escocia',
-    'Northern Ireland': 'Irlanda del Norte',
-    'Republic of Ireland': 'Irlanda',
-    Ireland: 'Irlanda',
-    Poland: 'Polonia',
-    Denmark: 'Dinamarca',
-    Sweden: 'Suecia',
-    Switzerland: 'Suiza',
-    Austria: 'Austria',
-    Norway: 'Noruega',
-    Algeria: 'Argelia',
-    Egypt: 'Egipto',
-    Ghana: 'Ghana',
-    Turkey: 'Turquía',
-    Greece: 'Grecia',
-    'Czech Republic': 'República Checa',
-    Czechia: 'República Checa',
-    Serbia: 'Serbia',
-    Ukraine: 'Ucrania',
-    Chile: 'Chile',
-    Peru: 'Perú',
-    Ecuador: 'Ecuador',
-    Paraguay: 'Paraguay',
-    Venezuela: 'Venezuela',
-    'South Korea': 'Corea del Sur',
-    'Korea, South': 'Corea del Sur',
-    Australia: 'Australia',
-    Canada: 'Canadá',
-    Hungary: 'Hungría',
-    Romania: 'Rumanía',
-    Bulgaria: 'Bulgaria',
-    Slovakia: 'Eslovaquia',
-    Slovenia: 'Eslovenia',
-    'Bosnia-Herzegovina': 'Bosnia y Herzegovina',
-    'Bosnia and Herzegovina': 'Bosnia y Herzegovina',
-    Finland: 'Finlandia',
-    Iceland: 'Islandia',
-    Albania: 'Albania',
-    Georgia: 'Georgia',
-    Mali: 'Malí',
-    Guinea: 'Guinea',
-    Gabon: 'Gabón',
-    'DR Congo': 'RD Congo',
-    'Democratic Republic of the Congo': 'RD Congo',
-    'South Africa': 'Sudáfrica',
-    Jamaica: 'Jamaica',
-    'Costa Rica': 'Costa Rica',
-    Montenegro: 'Montenegro',
-    'North Macedonia': 'Macedonia del Norte',
-    Kosovo: 'Kosovo',
-    Israel: 'Israel',
-    Iran: 'Irán',
-    'Saudi Arabia': 'Arabia Saudí',
-    Qatar: 'Catar',
-    Tunisia: 'Túnez',
-    Armenia: 'Armenia',
-    'New Zealand': 'Nueva Zelanda',
-    Honduras: 'Honduras',
-    Panama: 'Panamá',
-    Bolivia: 'Bolivia',
-    'Trinidad and Tobago': 'Trinidad y Tobago',
-  };
-
-  const DEMONYMS_ES = {
-    Germany: 'alemán',
-    Spain: 'español',
-    France: 'francés',
-    Italy: 'italiano',
-    England: 'inglés',
-    Brazil: 'brasileño',
-    Argentina: 'argentino',
-    Portugal: 'portugués',
-    Netherlands: 'holandés',
-    Belgium: 'belga',
-    Croatia: 'croata',
-    Uruguay: 'uruguayo',
-    Colombia: 'colombiano',
-    Senegal: 'senegalés',
-    Japan: 'japonés',
-    Morocco: 'marroquí',
-    Nigeria: 'nigeriano',
-    Cameroon: 'camerunés',
-    'Ivory Coast': 'marfileño',
-    "Côte d'Ivoire": 'marfileño',
-    Mexico: 'mexicano',
-    USA: 'estadounidense',
-    'United States': 'estadounidense',
-    Wales: 'galés',
-    Scotland: 'escocés',
-    'Northern Ireland': 'norirlandés',
-    'Republic of Ireland': 'irlandés',
-    Ireland: 'irlandés',
-    Poland: 'polaco',
-    Denmark: 'danés',
-    Sweden: 'sueco',
-    Switzerland: 'suizo',
-    Austria: 'austriaco',
-    Norway: 'noruego',
-    Algeria: 'argelino',
-    Egypt: 'egipcio',
-    Ghana: 'ghanés',
-    Turkey: 'turco',
-    Türkiye: 'turco',
-    Greece: 'griego',
-    'Czech Republic': 'checo',
-    Czechia: 'checo',
-    Serbia: 'serbio',
-    Ukraine: 'ucraniano',
-    Chile: 'chileno',
-    Peru: 'peruano',
-    Ecuador: 'ecuatoriano',
-    Paraguay: 'paraguayo',
-    Venezuela: 'venezolano',
-    'South Korea': 'surcoreano',
-    'Korea, South': 'surcoreano',
-    Australia: 'australiano',
-    Canada: 'canadiense',
-    Hungary: 'húngaro',
-    Romania: 'rumano',
-    Bulgaria: 'búlgaro',
-    Slovakia: 'eslovaco',
-    Slovenia: 'esloveno',
-    'Bosnia-Herzegovina': 'bosnio',
-    'Bosnia and Herzegovina': 'bosnio',
-    'Bosnia & Herzegovina': 'bosnio',
-    Finland: 'finlandés',
-    Iceland: 'islandés',
-    Albania: 'albanés',
-    Georgia: 'georgiano',
-    Mali: 'maliense',
-    Guinea: 'guineano',
-    'Guinea-Bissau': 'bisauguineano',
-    Gabon: 'gabonés',
-    'DR Congo': 'congoleño',
-    'Democratic Republic of the Congo': 'congoleño',
-    'South Africa': 'sudafricano',
-    Jamaica: 'jamaicano',
-    'Costa Rica': 'costarricense',
-    Montenegro: 'montenegrino',
-    'North Macedonia': 'macedonio',
-    Kosovo: 'kosovar',
-    Israel: 'israelí',
-    Iran: 'iraní',
-    'Saudi Arabia': 'saudí',
-    Qatar: 'catarí',
-    Tunisia: 'tunecino',
-    Armenia: 'armenio',
-    'New Zealand': 'neozelandés',
-    Honduras: 'hondureño',
-    Panama: 'panameño',
-    Bolivia: 'boliviano',
-    'Trinidad and Tobago': 'trinitense',
-  };
+  const NATIONALITIES_ES = {};
+  const DEMONYMS_ES = {};
+  [
+    ['Germany', 'Alemania', 'alemán'],
+    ['Spain', 'España', 'español'],
+    ['France', 'Francia', 'francés'],
+    ['Italy', 'Italia', 'italiano'],
+    ['England', 'Inglaterra', 'inglés'],
+    ['Brazil', 'Brasil', 'brasileño'],
+    ['Argentina', '', 'argentino'],
+    ['Portugal', '', 'portugués'],
+    ['Netherlands', 'Países Bajos', 'holandés'],
+    ['Belgium', 'Bélgica', 'belga'],
+    ['Croatia', 'Croacia', 'croata'],
+    ['Uruguay', '', 'uruguayo'],
+    ['Colombia', '', 'colombiano'],
+    ['Senegal', '', 'senegalés'],
+    ['Japan', 'Japón', 'japonés'],
+    ['Morocco', 'Marruecos', 'marroquí'],
+    ['Nigeria', '', 'nigeriano'],
+    ['Cameroon', 'Camerún', 'camerunés'],
+    ["Ivory Coast|Côte d'Ivoire", 'Costa de Marfil', 'marfileño'],
+    ['Mexico', 'México', 'mexicano'],
+    ['USA|United States', 'Estados Unidos', 'estadounidense'],
+    ['Wales', 'Gales', 'galés'],
+    ['Scotland', 'Escocia', 'escocés'],
+    ['Northern Ireland', 'Irlanda del Norte', 'norirlandés'],
+    ['Republic of Ireland|Ireland', 'Irlanda', 'irlandés'],
+    ['Poland', 'Polonia', 'polaco'],
+    ['Denmark', 'Dinamarca', 'danés'],
+    ['Sweden', 'Suecia', 'sueco'],
+    ['Switzerland', 'Suiza', 'suizo'],
+    ['Austria', '', 'austriaco'],
+    ['Norway', 'Noruega', 'noruego'],
+    ['Algeria', 'Argelia', 'argelino'],
+    ['Egypt', 'Egipto', 'egipcio'],
+    ['Ghana', '', 'ghanés'],
+    ['Turkey', 'Turquía', 'turco'],
+    ['Türkiye', null, 'turco'],
+    ['Greece', 'Grecia', 'griego'],
+    ['Czech Republic|Czechia', 'República Checa', 'checo'],
+    ['Serbia', '', 'serbio'],
+    ['Ukraine', 'Ucrania', 'ucraniano'],
+    ['Chile', '', 'chileno'],
+    ['Peru', 'Perú', 'peruano'],
+    ['Ecuador', '', 'ecuatoriano'],
+    ['Paraguay', '', 'paraguayo'],
+    ['Venezuela', '', 'venezolano'],
+    ['South Korea|Korea, South', 'Corea del Sur', 'surcoreano'],
+    ['Australia', '', 'australiano'],
+    ['Canada', 'Canadá', 'canadiense'],
+    ['Hungary', 'Hungría', 'húngaro'],
+    ['Romania', 'Rumanía', 'rumano'],
+    ['Bulgaria', '', 'búlgaro'],
+    ['Slovakia', 'Eslovaquia', 'eslovaco'],
+    ['Slovenia', 'Eslovenia', 'esloveno'],
+    ['Bosnia-Herzegovina|Bosnia and Herzegovina', 'Bosnia y Herzegovina', 'bosnio'],
+    ['Bosnia & Herzegovina', null, 'bosnio'],
+    ['Finland', 'Finlandia', 'finlandés'],
+    ['Iceland', 'Islandia', 'islandés'],
+    ['Albania', '', 'albanés'],
+    ['Georgia', '', 'georgiano'],
+    ['Mali', 'Malí', 'maliense'],
+    ['Guinea', '', 'guineano'],
+    ['Guinea-Bissau', null, 'bisauguineano'],
+    ['Gabon', 'Gabón', 'gabonés'],
+    ['DR Congo|Democratic Republic of the Congo', 'RD Congo', 'congoleño'],
+    ['South Africa', 'Sudáfrica', 'sudafricano'],
+    ['Jamaica', '', 'jamaicano'],
+    ['Costa Rica', '', 'costarricense'],
+    ['Montenegro', '', 'montenegrino'],
+    ['North Macedonia', 'Macedonia del Norte', 'macedonio'],
+    ['Kosovo', '', 'kosovar'],
+    ['Israel', '', 'israelí'],
+    ['Iran', 'Irán', 'iraní'],
+    ['Saudi Arabia', 'Arabia Saudí', 'saudí'],
+    ['Qatar', 'Catar', 'catarí'],
+    ['Tunisia', 'Túnez', 'tunecino'],
+    ['Armenia', '', 'armenio'],
+    ['New Zealand', 'Nueva Zelanda', 'neozelandés'],
+    ['Honduras', '', 'hondureño'],
+    ['Panama', 'Panamá', 'panameño'],
+    ['Bolivia', '', 'boliviano'],
+    ['Trinidad and Tobago', 'Trinidad y Tobago', 'trinitense'],
+  ].forEach(([keys, nat, dem]) => {
+    keys.split('|').forEach((k) => {
+      if (nat !== null) NATIONALITIES_ES[k] = nat || k;
+      DEMONYMS_ES[k] = dem;
+    });
+  });
 
   const ZONES_ES = {
     GK: 'POR',
@@ -1161,56 +1073,22 @@
     FWD: 'DEL',
   };
 
-  function translateZone(zone, lang) {
-    if (!zone) return '';
-    const l = lang || getLang();
-    if (l === 'es') {
-      const key = String(zone).trim().toUpperCase();
-      return ZONES_ES[key] || zone;
-    }
-    return zone;
-  }
-
-  function translatePosition(pos, lang) {
-    if (!pos) return '';
-    const l = lang || getLang();
-    if (l === 'es') {
-      return POSITIONS_ES[pos] || pos;
-    }
-    return pos;
-  }
-
-  function translateNationality(nat, lang) {
-    if (!nat) return '';
-    const l = lang || getLang();
-    if (l === 'es') {
-      return NATIONALITIES_ES[nat] || nat;
-    }
-    return nat;
-  }
-
-  function translateDemonym(nat, lang) {
-    if (!nat) return '';
-    const l = lang || getLang();
-    if (l === 'es') {
-      return DEMONYMS_ES[nat] || nat;
-    }
-    return nat;
-  }
+  const _tx = (map, val, lang, upper) => {
+    if (!val) return '';
+    return (lang || getLang()) === 'es'
+      ? map[upper ? String(val).trim().toUpperCase() : val] || val
+      : val;
+  };
+  const translateZone = (z, l) => _tx(ZONES_ES, z, l, true);
+  const translatePosition = (p, l) => _tx(POSITIONS_ES, p, l);
+  const translateNationality = (n, l) => _tx(NATIONALITIES_ES, n, l);
+  const translateDemonym = (n, l) => _tx(DEMONYMS_ES, n, l);
 
   function renderLanguageSwitcher() {
     const isEs = getLang() === 'es';
-    const enTitle = t('switch_to_en_title', 'Switch to English');
-    const esTitle = t('switch_to_es_title', 'Switch to Spanish');
-    const enLabel = isEs ? '<span lang="en">EN</span>' : 'EN';
-    const esLabel = !isEs ? '<span lang="es">ES</span>' : 'ES';
-    return `
-            <div class="flex items-center bg-white/5 border border-white/10 rounded-lg p-0.5 font-mono text-xs select-none">
-                <a href="${getCounterpartUrl('en')}" onclick="FootyI18n.setLang('en')" class="px-2 py-0.5 rounded transition-all ${!isEs ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="${enTitle}" hreflang="en">${enLabel}</a>
-                <span class="text-white/20 text-[10px] select-none">|</span>
-                <a href="${getCounterpartUrl('es')}" onclick="FootyI18n.setLang('es')" class="px-2 py-0.5 rounded transition-all ${isEs ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="${esTitle}" hreflang="es">${esLabel}</a>
-            </div>
-        `;
+    const mk = (code, active, key, fb) =>
+      `<a href="${getCounterpartUrl(code)}" onclick="FootyI18n.setLang('${code}')" class="px-2 py-0.5 rounded transition-all ${active ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="${t(key, fb)}" hreflang="${code}">${active ? code.toUpperCase() : `<span lang="${code}">${code.toUpperCase()}</span>`}</a>`;
+    return `<div class="flex items-center bg-white/5 border border-white/10 rounded-lg p-0.5 font-mono text-xs select-none">${mk('en', !isEs, 'switch_to_en_title', 'Switch to English')}<span class="text-white/20 text-[10px] select-none">|</span>${mk('es', isEs, 'switch_to_es_title', 'Switch to Spanish')}</div>`;
   }
 
   function applyTranslations(root) {

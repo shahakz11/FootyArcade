@@ -16,6 +16,9 @@
 (function (global) {
   'use strict';
 
+  const $id = (s) => document.getElementById(s);
+  const $el = (t) => document.createElement(t);
+
   // ── Global Configuration ──────────────────────────────────
   const FEEDBACK_WEBHOOK_URL =
     'https://script.google.com/macros/s/AKfycbxEG3jA0QduSlh3ZmMR-98lTK1i4AbO-FgmFpymlJTof_8DZpZdmODSto0Q4NTyX7_7OA/exec';
@@ -295,55 +298,31 @@
     return out;
   }
 
-  const CANONICAL_COUNTRY_MAP = {
-    'cote d ivoire': 'Ivory Coast',
-    'ivory coast': 'Ivory Coast',
-    'bosnia herzegovina': 'Bosnia and Herzegovina',
-    'bosnia and herzegovina': 'Bosnia and Herzegovina',
-    'korea south': 'South Korea',
-    'south korea': 'South Korea',
-    'republic of korea': 'South Korea',
-    'korea north': 'North Korea',
-    'north korea': 'North Korea',
-    turkiye: 'Turkey',
-    turkey: 'Turkey',
-    usa: 'United States',
-    'u s a': 'United States',
-    'united states of america': 'United States',
-    'united states': 'United States',
-    czechia: 'Czech Republic',
-    'czech republic': 'Czech Republic',
-    'republic of ireland': 'Ireland',
-    ireland: 'Ireland',
-    'dr congo': 'DR Congo',
-    'democratic republic of the congo': 'DR Congo',
-    'congo dr': 'DR Congo',
-    'cabo verde': 'Cape Verde',
-    'cape verde': 'Cape Verde',
-    macedonia: 'North Macedonia',
-    'fyr macedonia': 'North Macedonia',
-    'north macedonia': 'North Macedonia',
-    neukaledonien: 'New Caledonia',
-    'new caledonia': 'New Caledonia',
-    'turks and caicosinseln': 'Turks and Caicos Islands',
-    'turks and caicos islands': 'Turks and Caicos Islands',
-    'southern sudan': 'South Sudan',
-    'south sudan': 'South Sudan',
-    hongkong: 'Hong Kong',
-    'hong kong': 'Hong Kong',
-    uae: 'United Arab Emirates',
-    'united arab emirates': 'United Arab Emirates',
-    gambia: 'The Gambia',
-    'the gambia': 'The Gambia',
-    curacao: 'Curacao',
-    reunion: 'Réunion',
-    'st vincent and grenadinen': 'St. Vincent & the Grenadines',
-    'saint vincent and the grenadines': 'St. Vincent & the Grenadines',
-    'st kitts and nevis': 'St. Kitts & Nevis',
-    'saint kitts and nevis': 'St. Kitts & Nevis',
-    'st lucia': 'St. Lucia',
-    'saint lucia': 'St. Lucia',
+  const _expandMap = (str, includeFirst) => {
+    const out = {};
+    str.split(';').forEach((g) => {
+      const [val, ...keys] = g.split('|');
+      if (includeFirst) out[val] = val;
+      keys.forEach((k) => {
+        out[k] = val;
+      });
+    });
+    return out;
   };
+
+  const CANONICAL_COUNTRY_MAP = _expandMap(
+    'Ivory Coast|cote d ivoire|ivory coast;Bosnia and Herzegovina|bosnia herzegovina|bosnia and herzegovina;' +
+      'South Korea|korea south|south korea|republic of korea;North Korea|korea north|north korea;' +
+      'Turkey|turkiye|turkey;United States|usa|u s a|united states of america|united states;' +
+      'Czech Republic|czechia|czech republic;Ireland|republic of ireland|ireland;' +
+      'DR Congo|dr congo|democratic republic of the congo|congo dr;Cape Verde|cabo verde|cape verde;' +
+      'North Macedonia|macedonia|fyr macedonia|north macedonia;New Caledonia|neukaledonien|new caledonia;' +
+      'Turks and Caicos Islands|turks and caicosinseln|turks and caicos islands;' +
+      'South Sudan|southern sudan|south sudan;Hong Kong|hongkong|hong kong;' +
+      'United Arab Emirates|uae|united arab emirates;The Gambia|gambia|the gambia;' +
+      'Curacao|curacao;Réunion|reunion;St. Vincent & the Grenadines|st vincent and grenadinen|saint vincent and the grenadines;' +
+      'St. Kitts & Nevis|st kitts and nevis|saint kitts and nevis;St. Lucia|st lucia|saint lucia'
+  );
 
   function canonicalizeCountry(country) {
     if (!country || typeof country !== 'string') return '';
@@ -356,187 +335,32 @@
   /**
    * Common club aliases and equivalence mapping
    */
-  const CLUB_ALIASES = {
-    // England
-    'man city': 'manchester city',
-    'manchester city': 'manchester city',
-    'man utd': 'manchester united',
-    'man united': 'manchester united',
-    'manchester united': 'manchester united',
-    spurs: 'tottenham hotspur',
-    tottenham: 'tottenham hotspur',
-    'tottenham hotspur': 'tottenham hotspur',
-    newcastle: 'newcastle united',
-    'newcastle united': 'newcastle united',
-    'west ham': 'west ham united',
-    'west ham united': 'west ham united',
-    wolves: 'wolverhampton wanderers',
-    wolverhampton: 'wolverhampton wanderers',
-    'wolverhampton wanderers': 'wolverhampton wanderers',
-    leicester: 'leicester city',
-    'leicester city': 'leicester city',
-    leeds: 'leeds united',
-    'leeds united': 'leeds united',
-    brighton: 'brighton and hove albion',
-    'brighton hove albion': 'brighton and hove albion',
-    'brighton and hove albion': 'brighton and hove albion',
-    'nottingham forest': 'nottingham forest',
-    'nott m forest': 'nottingham forest',
-    'nottm forest': 'nottingham forest',
-    ipswich: 'ipswich town',
-    'ipswich town': 'ipswich town',
-    norwich: 'norwich city',
-    'norwich city': 'norwich city',
-    swansea: 'swansea city',
-    'swansea city': 'swansea city',
-    cardiff: 'cardiff city',
-    'cardiff city': 'cardiff city',
-    'new york': 'new york city',
-    'new york city': 'new york city',
-    'aston villa': 'aston villa',
-
-    // Spain
-    barca: 'barcelona',
-    'fc barcelona': 'barcelona',
-    barcelona: 'barcelona',
-    'real madrid': 'real madrid',
-    atletico: 'atletico madrid',
-    'atletico madrid': 'atletico madrid',
-    'atletico de madrid': 'atletico madrid',
-    athletic: 'athletic bilbao',
-    'athletic bilbao': 'athletic bilbao',
-    'athletic club': 'athletic bilbao',
-    sevilla: 'sevilla',
-    'sevilla fc': 'sevilla',
-    'real betis': 'real betis',
-    betis: 'real betis',
-    'real sociedad': 'real sociedad',
-    villarreal: 'villarreal',
-    'villarreal cf': 'villarreal',
-    valencia: 'valencia',
-    'valencia cf': 'valencia',
-    'celta vigo': 'celta vigo',
-    'celta de vigo': 'celta vigo',
-    espanyol: 'espanyol',
-    'rcd espanyol': 'espanyol',
-    mallorca: 'mallorca',
-    'rcd mallorca': 'mallorca',
-
-    // Germany
-    'bayern munich': 'bayern munich',
-    'bayern munchen': 'bayern munich',
-    'fc bayern': 'bayern munich',
-    'fc bayern munchen': 'bayern munich',
-    'fc bayern munich': 'bayern munich',
-    dortmund: 'borussia dortmund',
-    'b dortmund': 'borussia dortmund',
-    'bor dortmund': 'borussia dortmund',
-    'borussia dortmund': 'borussia dortmund',
-    leverkusen: 'bayer leverkusen',
-    'b leverkusen': 'bayer leverkusen',
-    'bayer leverkusen': 'bayer leverkusen',
-    'bayer 04 leverkusen': 'bayer leverkusen',
-    leipzig: 'rb leipzig',
-    'rb leipzig': 'rb leipzig',
-    'rasenballsport leipzig': 'rb leipzig',
-    'm gladbach': 'borussia monchengladbach',
-    'borussia m gladbach': 'borussia monchengladbach',
-    'borussia monchengladbach': 'borussia monchengladbach',
-    schalke: 'schalke 04',
-    'schalke 04': 'schalke 04',
-    'fc schalke 04': 'schalke 04',
-    hoffenheim: 'tsg hoffenheim',
-    'tsg hoffenheim': 'tsg hoffenheim',
-    'tsg 1899 hoffenheim': 'tsg hoffenheim',
-    '1899 hoffenheim': 'tsg hoffenheim',
-    mainz: 'mainz 05',
-    'mainz 05': 'mainz 05',
-    '1 fsv mainz 05': 'mainz 05',
-    'fsv mainz 05': 'mainz 05',
-    frankfurt: 'eintracht frankfurt',
-    'eintracht frankfurt': 'eintracht frankfurt',
-    stuttgart: 'vfb stuttgart',
-    'vfb stuttgart': 'vfb stuttgart',
-    wolfsburg: 'vfl wolfsburg',
-    'vfl wolfsburg': 'vfl wolfsburg',
-    nuremberg: '1 fc nurnberg',
-    nurnberg: '1 fc nurnberg',
-    '1 fc nuremberg': '1 fc nurnberg',
-    '1 fc nurnberg': '1 fc nurnberg',
-    koln: '1 fc koln',
-    cologne: '1 fc koln',
-    'fc koln': '1 fc koln',
-    '1 fc koln': '1 fc koln',
-
-    // Italy
-    inter: 'inter milan',
-    'inter milan': 'inter milan',
-    internazionale: 'inter milan',
-    'fc internazionale': 'inter milan',
-    'fc internazionale milano': 'inter milan',
-    'ac milan': 'ac milan',
-    milan: 'ac milan',
-    juventus: 'juventus',
-    juve: 'juventus',
-    'juventus fc': 'juventus',
-    roma: 'as roma',
-    'as roma': 'as roma',
-    napoli: 'ssc napoli',
-    'ssc napoli': 'ssc napoli',
-    lazio: 'ss lazio',
-    'ss lazio': 'ss lazio',
-    atalanta: 'atalanta',
-    'atalanta bc': 'atalanta',
-    fiorentina: 'acf fiorentina',
-    'acf fiorentina': 'acf fiorentina',
-
-    // France
-    psg: 'paris saint germain',
-    'paris sg': 'paris saint germain',
-    'paris saint germain': 'paris saint germain',
-    om: 'marseille',
-    'olympique marseille': 'marseille',
-    'olympique de marseille': 'marseille',
-    marseille: 'marseille',
-    ol: 'lyon',
-    'olympique lyon': 'lyon',
-    'olympique lyonnais': 'lyon',
-    lyon: 'lyon',
-    monaco: 'as monaco',
-    'as monaco': 'as monaco',
-    lille: 'lille osc',
-    'lille osc': 'lille osc',
-    'losc lille': 'lille osc',
-    rennes: 'stade rennais',
-    'stade rennais': 'stade rennais',
-    'stade rennais fc': 'stade rennais',
-
-    // Others
-    sporting: 'sporting cp',
-    'sporting lisbon': 'sporting cp',
-    'sporting cp': 'sporting cp',
-    benfica: 'sl benfica',
-    'sl benfica': 'sl benfica',
-    porto: 'fc porto',
-    'fc porto': 'fc porto',
-    ajax: 'afc ajax',
-    'afc ajax': 'afc ajax',
-    psv: 'psv eindhoven',
-    'psv eindhoven': 'psv eindhoven',
-    feyenoord: 'feyenoord rotterdam',
-    'feyenoord rotterdam': 'feyenoord rotterdam',
-    salzburg: 'red bull salzburg',
-    'rb salzburg': 'red bull salzburg',
-    'red bull salzburg': 'red bull salzburg',
-    'club brugge': 'club brugge',
-    brugge: 'club brugge',
-    bruges: 'club brugge',
-    lyngby: 'lyngby',
-    'lyngby bk': 'lyngby',
-    'lyngby boldklub': 'lyngby',
-    copenhagen: 'fc copenhagen',
-    'fc copenhagen': 'fc copenhagen',
-  };
+  const CLUB_ALIASES = _expandMap(
+    'manchester city|man city;manchester united|man utd|man united;tottenham hotspur|spurs|tottenham;' +
+      'newcastle united|newcastle;west ham united|west ham;wolverhampton wanderers|wolves|wolverhampton;' +
+      'leicester city|leicester;leeds united|leeds;brighton and hove albion|brighton|brighton hove albion;' +
+      'nottingham forest|nott m forest|nottm forest;ipswich town|ipswich;norwich city|norwich;' +
+      'swansea city|swansea;cardiff city|cardiff;new york city|new york;aston villa;' +
+      'barcelona|barca|fc barcelona;real madrid;atletico madrid|atletico|atletico de madrid;' +
+      'athletic bilbao|athletic|athletic club;sevilla|sevilla fc;real betis|betis;real sociedad;' +
+      'villarreal|villarreal cf;valencia|valencia cf;celta vigo|celta de vigo;espanyol|rcd espanyol;' +
+      'mallorca|rcd mallorca;bayern munich|bayern munchen|fc bayern|fc bayern munchen|fc bayern munich;' +
+      'borussia dortmund|dortmund|b dortmund|bor dortmund;' +
+      'bayer leverkusen|leverkusen|b leverkusen|bayer 04 leverkusen;' +
+      'rb leipzig|leipzig|rasenballsport leipzig;borussia monchengladbach|m gladbach|borussia m gladbach;' +
+      'schalke 04|schalke|fc schalke 04;tsg hoffenheim|hoffenheim|tsg 1899 hoffenheim|1899 hoffenheim;' +
+      'mainz 05|mainz|1 fsv mainz 05|fsv mainz 05;eintracht frankfurt|frankfurt;vfb stuttgart|stuttgart;' +
+      'vfl wolfsburg|wolfsburg;1 fc nurnberg|nuremberg|nurnberg|1 fc nuremberg;' +
+      '1 fc koln|koln|cologne|fc koln;inter milan|inter|internazionale|fc internazionale|fc internazionale milano;' +
+      'ac milan|milan;juventus|juve|juventus fc;as roma|roma;ssc napoli|napoli;ss lazio|lazio;' +
+      'atalanta|atalanta bc;acf fiorentina|fiorentina;paris saint germain|psg|paris sg;' +
+      'marseille|om|olympique marseille|olympique de marseille;lyon|ol|olympique lyon|olympique lyonnais;' +
+      'as monaco|monaco;lille osc|lille|losc lille;stade rennais|rennes|stade rennais fc;' +
+      'sporting cp|sporting|sporting lisbon;sl benfica|benfica;fc porto|porto;afc ajax|ajax;' +
+      'psv eindhoven|psv;feyenoord rotterdam|feyenoord;red bull salzburg|salzburg|rb salzburg;' +
+      'club brugge|brugge|bruges;lyngby|lyngby bk|lyngby boldklub;fc copenhagen|copenhagen',
+    true
+  );
 
   function canonicalClub(str) {
     if (!str) return '';
@@ -1132,10 +956,10 @@
    * @param {number}   [cfg.maxResults]  — Max dropdown rows (default 200)
    */
   function FootyDropdown(cfg) {
-    const input = document.getElementById(cfg.inputId);
-    const list = document.getElementById(cfg.listId);
+    const input = $id(cfg.inputId);
+    const list = $id(cfg.listId);
     if (!input || !list) {
-      console.warn('[FootyUI] FootyDropdown: element not found', cfg);
+      console.warn('FootyDropdown:', cfg);
       return;
     }
 
@@ -1245,7 +1069,7 @@
     const existingChildren = list.children ? Array.from(list.children) : [];
     let listboxEl = existingChildren.find((c) => c && c.id === listboxId) || null;
     if (!listboxEl) {
-      listboxEl = document.createElement('div');
+      listboxEl = $el('div');
       listboxEl.id = listboxId;
       list.appendChild(listboxEl);
     }
@@ -1261,7 +1085,7 @@
 
     let feedbackEl = existingChildren.find((c) => c && c.id === feedbackId) || null;
     if (!feedbackEl) {
-      feedbackEl = document.createElement('div');
+      feedbackEl = $el('div');
       feedbackEl.id = feedbackId;
       list.appendChild(feedbackEl);
     }
@@ -1269,9 +1093,9 @@
 
     // Visually hidden polite status live region for debounced match-count announcements
     const statusId = `${cfg.listId}-status`;
-    let statusEl = document.getElementById(statusId);
+    let statusEl = $id(statusId);
     if (!statusEl || String(statusEl.getAttribute?.('role') || '') !== 'status') {
-      statusEl = document.createElement('div');
+      statusEl = $el('div');
       statusEl.id = statusId;
       statusEl.className = 'fa-sr-only';
       statusEl.setAttribute('role', 'status');
@@ -1292,32 +1116,16 @@
       }, 250);
     }
 
-    function isEsLocale() {
-      return (
-        (typeof document !== 'undefined' &&
-          document.documentElement &&
-          document.documentElement.lang === 'es') ||
-        (typeof location !== 'undefined' && location.pathname && location.pathname.includes('/es/'))
-      );
-    }
-
-    function isItemUsed(item) {
+    const isItemUsed = (item) => {
       if (typeof cfg.isUsedFn !== 'function') return false;
       try {
         return Boolean(cfg.isUsedFn(item));
-      } catch (e) {
+      } catch (_) {
         return false;
       }
-    }
+    };
 
-    function findFirstSelectableIndex() {
-      for (let i = 0; i < currentItems.length; i++) {
-        if (!isItemUsed(currentItems[i])) return i;
-      }
-      return -1;
-    }
-
-    function findNextSelectableIndex(startIdx, delta) {
+    const findNextSelectableIndex = (startIdx, delta) => {
       const len = currentItems.length;
       if (!len) return -1;
       for (let step = 0; step < len; step++) {
@@ -1325,90 +1133,69 @@
         if (!isItemUsed(currentItems[idx])) return idx;
       }
       return -1;
-    }
+    };
+    const findFirstSelectableIndex = () => findNextSelectableIndex(0, 1);
 
-    function isCoarsePointerDevice() {
-      if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
-        try {
-          if (window.matchMedia('(pointer: coarse)').matches) return true;
-        } catch (e) {}
+    const isCoarsePointerDevice = () => {
+      try {
+        return Boolean(global.matchMedia?.('(pointer: coarse)')?.matches);
+      } catch (_) {
+        return false;
       }
-      return false;
-    }
+    };
 
     function positionList() {
-      if (!list || list.classList.contains('hidden')) return;
-      if (typeof input.getBoundingClientRect !== 'function') return;
-
-      const vv =
-        typeof window !== 'undefined' && window.visualViewport ? window.visualViewport : null;
-      const vvTop = vv && typeof vv.offsetTop === 'number' ? vv.offsetTop : 0;
+      if (
+        !list ||
+        list.classList.contains('hidden') ||
+        typeof input.getBoundingClientRect !== 'function'
+      )
+        return;
+      const vv = global.visualViewport || null;
+      const vvTop = typeof vv?.offsetTop === 'number' ? vv.offsetTop : 0;
       const vvHeight =
-        vv && typeof vv.height === 'number' && vv.height > 0
+        typeof vv?.height === 'number' && vv.height > 0
           ? vv.height
-          : typeof window !== 'undefined' && typeof window.innerHeight === 'number'
-            ? window.innerHeight
+          : typeof global.innerHeight === 'number'
+            ? global.innerHeight
             : 0;
       if (vvHeight <= 0) return;
 
       const rect = input.getBoundingClientRect();
       const gap = 8;
-      const viewportMargin = 8;
-      const spaceBelow = vvTop + vvHeight - rect.bottom - gap - viewportMargin;
-      const spaceAbove = rect.top - vvTop - gap - viewportMargin;
-      const shouldFlipUp = spaceBelow < 160 && spaceAbove > spaceBelow;
+      const spaceBelow = vvTop + vvHeight - rect.bottom - gap * 2;
+      const spaceAbove = rect.top - vvTop - gap * 2;
+      const up = spaceBelow < 160 && spaceAbove > spaceBelow;
+      const st = list.style;
 
       // Expand dropdown to match the enclosing input+button row width on narrow viewports so
       // long player names and badges do not clip against sibling GUESS/Skip buttons.
-      const offsetParent = list.parentElement || null;
-      const rowContainer =
-        offsetParent && offsetParent.parentElement ? offsetParent.parentElement : null;
-      if (
-        offsetParent &&
-        rowContainer &&
-        typeof offsetParent.getBoundingClientRect === 'function' &&
-        typeof rowContainer.getBoundingClientRect === 'function'
-      ) {
-        const parentRect = offsetParent.getBoundingClientRect();
-        const rowRect = rowContainer.getBoundingClientRect();
+      const op = list.parentElement;
+      const rc = op?.parentElement;
+      if (op?.getBoundingClientRect && rc?.getBoundingClientRect) {
+        const pr = op.getBoundingClientRect();
+        const rr = rc.getBoundingClientRect();
         const vw =
-          vv && typeof vv.width === 'number' && vv.width > 0
+          typeof vv?.width === 'number' && vv.width > 0
             ? vv.width
-            : typeof window !== 'undefined' && typeof window.innerWidth === 'number'
-              ? window.innerWidth
+            : typeof global.innerWidth === 'number'
+              ? global.innerWidth
               : 0;
-        if (
-          rowRect.width > parentRect.width + 20 &&
-          Math.abs(rowRect.height - parentRect.height) <= 24 &&
-          (vw <= 0 || rowRect.width <= vw)
-        ) {
-          list.style.left = `${Math.round(rowRect.left - parentRect.left)}px`;
-          list.style.right = 'auto';
-          list.style.width = `${Math.round(rowRect.width)}px`;
-        } else {
-          list.style.left = '';
-          list.style.right = '';
-          list.style.width = '';
-        }
+        const expand =
+          rr.width > pr.width + 20 &&
+          Math.abs(rr.height - pr.height) <= 24 &&
+          (vw <= 0 || rr.width <= vw);
+        st.left = expand ? `${Math.round(rr.left - pr.left)}px` : '';
+        st.right = expand ? 'auto' : '';
+        st.width = expand ? `${Math.round(rr.width)}px` : '';
       }
 
-      if (shouldFlipUp) {
-        list.classList.add('fa-dropdown-upward');
-        list.style.top = 'auto';
-        list.style.bottom = '100%';
-        list.style.marginTop = '0px';
-        list.style.marginBottom = `${gap}px`;
-        const clampedMax = Math.min(240, Math.max(0, Math.floor(spaceAbove)));
-        list.style.maxHeight = `${clampedMax}px`;
-      } else {
-        list.classList.remove('fa-dropdown-upward');
-        list.style.top = '100%';
-        list.style.bottom = 'auto';
-        list.style.marginTop = `${gap}px`;
-        list.style.marginBottom = '0px';
-        const clampedMax = Math.min(240, Math.max(0, Math.floor(spaceBelow)));
-        list.style.maxHeight = `${clampedMax}px`;
-      }
+      list.classList.toggle('fa-dropdown-upward', up);
+      st.top = up ? 'auto' : '100%';
+      st.bottom = up ? '100%' : 'auto';
+      st.marginTop = up ? '0px' : `${gap}px`;
+      st.marginBottom = up ? `${gap}px` : '0px';
+      st.maxHeight = `${Math.min(240, Math.max(0, Math.floor(up ? spaceAbove : spaceBelow)))}px`;
     }
 
     let dlBufPrevPrev = new Int32Array(64);
@@ -1419,8 +1206,7 @@
       const m = a.length;
       const n = b.length;
       if (Math.abs(m - n) > maxDist) return maxDist + 1;
-      if (m === 0) return n <= maxDist ? n : maxDist + 1;
-      if (n === 0) return m <= maxDist ? m : maxDist + 1;
+      if (!m || !n) return (m || n) <= maxDist ? m || n : maxDist + 1;
       if (a === b) return 0;
 
       if (n + 1 > dlBufCurr.length) {
@@ -1433,37 +1219,23 @@
       let prevPrev = dlBufPrevPrev;
       let prev = dlBufPrev;
       let curr = dlBufCurr;
-
       for (let j = 0; j <= n; j++) prev[j] = j;
 
       for (let i = 1; i <= m; i++) {
         curr[0] = i;
-        let rowMin = curr[0];
+        let rowMin = i;
         const ai = a.charCodeAt(i - 1);
         for (let j = 1; j <= n; j++) {
-          const cost = ai === b.charCodeAt(j - 1) ? 0 : 1;
-          let val = prev[j] + 1;
-          const ins = curr[j - 1] + 1;
-          if (ins < val) val = ins;
-          const sub = prev[j - 1] + cost;
-          if (sub < val) val = sub;
-          if (
-            i > 1 &&
-            j > 1 &&
-            ai === b.charCodeAt(j - 2) &&
-            a.charCodeAt(i - 2) === b.charCodeAt(j - 1)
-          ) {
-            const trans = prevPrev[j - 2] + 1;
-            if (trans < val) val = trans;
+          const bj = b.charCodeAt(j - 1);
+          let val = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + (ai === bj ? 0 : 1));
+          if (i > 1 && j > 1 && ai === b.charCodeAt(j - 2) && a.charCodeAt(i - 2) === bj) {
+            val = Math.min(val, prevPrev[j - 2] + 1);
           }
           curr[j] = val;
           if (val < rowMin) rowMin = val;
         }
         if (rowMin > maxDist) return maxDist + 1;
-        const tmp = prevPrev;
-        prevPrev = prev;
-        prev = curr;
-        curr = tmp;
+        [prevPrev, prev, curr] = [prev, curr, prevPrev];
       }
       return prev[n];
     }
@@ -1491,11 +1263,15 @@
       activeIndex = -1;
       currentItems = [];
       removeAttr(input, 'aria-activedescendant');
-      const row = document.createElement('div');
+      const row = $el('div');
       row.className = 'fa-dropdown-loading';
       row.setAttribute('role', 'status');
       row.setAttribute('aria-live', 'polite');
-      row.textContent = i18nText('searching', null, isEsLocale() ? 'Buscando...' : 'Searching...');
+      row.textContent = i18nText(
+        'searching',
+        null,
+        isSpanishLocale() ? 'Buscando...' : 'Searching...'
+      );
       feedbackEl.appendChild(row);
       feedbackEl.classList.remove('hidden');
       list.classList.remove('hidden');
@@ -1953,13 +1729,10 @@
         strictCount < maxResults &&
         !(coldBudgetExhausted && strictCount > 0)
       ) {
-        const matchedItemsSet = new Set();
-        for (let i = 0; i < tier1.length; i++) matchedItemsSet.add(tier1[i].item);
-        for (let i = 0; i < tier2.length; i++) matchedItemsSet.add(tier2[i].item);
-        for (let i = 0; i < tier3.length; i++) matchedItemsSet.add(tier3[i].item);
+        const matchedItemsSet = new Set([...tier1, ...tier2, ...tier3].map((x) => x.item));
         const maxDist = normQ.length >= 7 ? 2 : 1;
         const qLen = normQ.length;
-        const qHasSpace = normQ.indexOf(' ') !== -1;
+        const qHasSpace = normQ.includes(' ');
         const fuzzyBudgetMs =
           strictCount === 0
             ? coldBudgetExhausted
@@ -1972,9 +1745,7 @@
 
         const evalFuzzyItem = (item, rank) => {
           if (!item || matchedItemsSet.has(item)) return;
-          if (typeof item === 'object' && !item._faIndexed) {
-            item = indexItem(item, rank);
-          }
+          if (typeof item === 'object' && !item._faIndexed) item = indexItem(item, rank);
           const isObj = typeof item === 'object';
           const rawLabel = isObj ? item._rawLabel : getItemLabel(item);
           const normCleanLabel = isObj ? item._normCleanLabel : normalizeStr(rawLabel);
@@ -1983,47 +1754,26 @@
 
           let bestDist = maxDist + 1;
           let matchedAlias = null;
-
-          if (Math.abs(normCleanLabel.length - qLen) <= maxDist) {
-            const d = boundedDamerauLevenshtein(normQ, normCleanLabel, maxDist);
-            if (d < bestDist) bestDist = d;
-          }
-
-          if (!qHasSpace && bestDist > 1 && words) {
-            for (let w = 0; w < words.length; w++) {
-              const word = words[w];
-              if (Math.abs(word.length - qLen) > maxDist) continue;
-              const d = boundedDamerauLevenshtein(normQ, word, maxDist);
-              if (d < bestDist) {
-                bestDist = d;
-                if (bestDist === 1) break;
-              }
+          const tryWord = (s, aliasRaw) => {
+            if (Math.abs(s.length - qLen) > maxDist) return;
+            const d = boundedDamerauLevenshtein(normQ, s, maxDist);
+            if (d < bestDist) {
+              bestDist = d;
+              if (aliasRaw !== undefined) matchedAlias = aliasRaw;
             }
-          }
+          };
+          const tryWords = (listW, aliasRaw) => {
+            if (qHasSpace || bestDist <= 1 || !listW) return;
+            for (let w = 0; w < listW.length && bestDist > 1; w++) tryWord(listW[w], aliasRaw);
+          };
 
+          tryWord(normCleanLabel);
+          tryWords(words);
           if (bestDist > 1 && aliases) {
-            for (let j = 0; j < aliases.length; j++) {
+            for (let j = 0; j < aliases.length && bestDist > 1; j++) {
               const al = aliases[j];
-              if (Math.abs(al.norm.length - qLen) <= maxDist) {
-                const d = boundedDamerauLevenshtein(normQ, al.norm, maxDist);
-                if (d < bestDist) {
-                  bestDist = d;
-                  matchedAlias = al.raw;
-                }
-              }
-              if (!qHasSpace && bestDist > 1) {
-                for (let w = 0; w < al.words.length; w++) {
-                  const aw = al.words[w];
-                  if (Math.abs(aw.length - qLen) > maxDist) continue;
-                  const d = boundedDamerauLevenshtein(normQ, aw, maxDist);
-                  if (d < bestDist) {
-                    bestDist = d;
-                    matchedAlias = al.raw;
-                    if (bestDist === 1) break;
-                  }
-                }
-              }
-              if (bestDist === 1) break;
+              tryWord(al.norm, al.raw);
+              tryWords(al.words, al.raw);
             }
           }
 
@@ -2043,51 +1793,35 @@
           }
         };
 
+        const timedOut = () =>
+          (fuzzyChecked & 255) === 0 &&
+          fuzzyChecked > 0 &&
+          nowMs() - tFuzzyStart > fuzzyBudgetMs &&
+          (fuzzyTimedOut = true);
+
         for (let p = 0; p < activePools.length && !fuzzyTimedOut; p++) {
           const data = activePools[p];
           const poolIdx = useBucketIndex ? getPoolIndex(data) : null;
-          // On large unindexed pools during cold first-keystroke, only scan already-indexed items
-          // so we stay within the 16ms frame budget while idle indexing finishes in the background.
           const scanLimit =
             poolIdx && !poolIdx.indexComplete && strictCount > 0
               ? poolIdx.indexedCount
               : data.length;
           const bucketSeen = new Set();
-
-          // Prioritize matching 2-char prefix bucket first so common mid/end-word typos resolve immediately
-          if (poolIdx && poolIdx.prefixBuckets.size > 0) {
-            const bucket = poolIdx.prefixBuckets.get(normQ.slice(0, 2));
-            if (bucket) {
-              for (let i = 0; i < bucket.length; i++) {
-                if (
-                  (fuzzyChecked & 255) === 0 &&
-                  fuzzyChecked > 0 &&
-                  nowMs() - tFuzzyStart > fuzzyBudgetMs
-                ) {
-                  fuzzyTimedOut = true;
-                  break;
-                }
-                fuzzyChecked++;
-                const it = bucket[i];
-                bucketSeen.add(it);
-                evalFuzzyItem(it, it._rank);
-              }
+          const bucket = poolIdx?.prefixBuckets.size
+            ? poolIdx.prefixBuckets.get(normQ.slice(0, 2))
+            : null;
+          if (bucket) {
+            for (let i = 0; i < bucket.length && !timedOut(); i++) {
+              fuzzyChecked++;
+              const it = bucket[i];
+              bucketSeen.add(it);
+              evalFuzzyItem(it, it._rank);
             }
           }
-
-          for (let i = 0; i < scanLimit && !fuzzyTimedOut; i++) {
-            if (
-              (fuzzyChecked & 255) === 0 &&
-              fuzzyChecked > 0 &&
-              nowMs() - tFuzzyStart > fuzzyBudgetMs
-            ) {
-              fuzzyTimedOut = true;
-              break;
-            }
+          for (let i = 0; i < scanLimit && !fuzzyTimedOut && !timedOut(); i++) {
             fuzzyChecked++;
             const item = data[i];
-            if (bucketSeen.has(item)) continue;
-            evalFuzzyItem(item, i);
+            if (!bucketSeen.has(item)) evalFuzzyItem(item, i);
           }
         }
       }
@@ -2256,7 +1990,7 @@
       if (startPos > 0) {
         labelEl.appendChild(document.createTextNode(text.slice(0, startPos)));
       }
-      const mark = document.createElement('mark');
+      const mark = $el('mark');
       mark.className = 'fa-match-highlight';
       mark.textContent = text.slice(startPos, endPos);
       labelEl.appendChild(mark);
@@ -2266,26 +2000,26 @@
     }
 
     function buildErrorRow(message, isFooter) {
-      const row = document.createElement('div');
+      const row = $el('div');
       row.className = isFooter ? 'fa-dropdown-error-footer' : 'fa-dropdown-error';
       row.setAttribute('data-fa-dropdown-error', isFooter ? 'partial' : 'empty');
 
-      const content = document.createElement('div');
+      const content = $el('div');
       content.className = 'fa-dropdown-error-content';
 
-      const icon = document.createElement('span');
+      const icon = $el('span');
       icon.className = 'fa-dropdown-error-icon';
       icon.setAttribute('aria-hidden', 'true');
       icon.innerHTML =
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z"/></svg>';
       content.appendChild(icon);
 
-      const text = document.createElement('span');
+      const text = $el('span');
       text.className = 'fa-dropdown-error-text';
       text.textContent = message;
       content.appendChild(text);
 
-      const retryBtn = document.createElement('button');
+      const retryBtn = $el('button');
       retryBtn.type = 'button';
       retryBtn.setAttribute('type', 'button');
       retryBtn.className = 'fa-dropdown-retry-btn';
@@ -2363,12 +2097,12 @@
       const alreadyUsedLabel = i18nText(
         'badge_already_used',
         null,
-        isEsLocale() ? 'Ya usado' : 'Already Used'
+        isSpanishLocale() ? 'Ya usado' : 'Already Used'
       );
 
       items.forEach((item, idx) => {
         const used = isItemUsed(item);
-        const row = document.createElement('div');
+        const row = $el('div');
         row.className = used ? 'fa-dropdown-row fa-dropdown-row-used' : 'fa-dropdown-row';
         row.id = `${cfg.listId}-row-${idx}`;
         row.setAttribute('role', 'option');
@@ -2378,14 +2112,14 @@
         }
 
         const itemLabel = getItemLabel(item);
-        const label = document.createElement('span');
+        const label = $el('span');
         appendHighlightedLabel(label, itemLabel, activeQuery);
         row.appendChild(label);
 
         // Note: Secondary bracketed alias hints are suppressed for clean UI
 
         if (used) {
-          const usedBadge = document.createElement('span');
+          const usedBadge = $el('span');
           usedBadge.className = 'fa-row-badge fa-row-badge-used';
           usedBadge.textContent = alreadyUsedLabel;
           row.appendChild(usedBadge);
@@ -2411,7 +2145,7 @@
               disambig && !badgeText.toLowerCase().includes(disambig.toLowerCase())
                 ? `${badgeText} · ${disambig}`
                 : badgeText;
-            const badge = document.createElement('span');
+            const badge = $el('span');
             badge.className = 'fa-row-badge';
             badge.textContent = fullBadgeText;
             row.appendChild(badge);
@@ -2466,7 +2200,7 @@
 
     function highlight(idx) {
       currentItems.forEach((_, i) => {
-        const row = document.getElementById(`${cfg.listId}-row-${i}`);
+        const row = $id(`${cfg.listId}-row-${i}`);
         if (!row) return;
         const isActive = i === idx;
         row.classList.toggle('fa-active', isActive);
@@ -2486,7 +2220,7 @@
       input.value = getItemLabel(item);
       closeList(false);
       if (statusEl) statusEl.textContent = '';
-      document.getElementById('error-message')?.classList.add('hidden');
+      $id('error-message')?.classList.add('hidden');
       if (!cfg.keepFocusOnSelect && isCoarsePointerDevice()) {
         if (typeof input.blur === 'function') input.blur();
       } else if (typeof input.focus === 'function') {
@@ -2811,9 +2545,9 @@
 
     function ensureRegion(id, role, politeness) {
       if (!canAccessDom()) return null;
-      let el = document.getElementById(id);
+      let el = $id(id);
       if (!el) {
-        el = document.createElement('div');
+        el = $el('div');
         el.id = id;
         el.className = 'fa-sr-only';
         if (typeof el.setAttribute === 'function') {
@@ -2908,38 +2642,33 @@
     function announceHint(details, opts = {}) {
       const cleanDetails = formatDetails(details);
       if (!cleanDetails) return '';
-
-      const isEs = isSpanishLocale();
-      const message =
-        typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
-          ? FootyI18n.t('a11y_hint_revealed', { details: cleanDetails })
-          : isEs
-            ? `Pista revelada: ${cleanDetails}`
-            : `Hint revealed: ${cleanDetails}`;
-      const politeness = (opts && opts.politeness) || 'polite';
-      return announce(message, politeness);
+      const prefix = isSpanishLocale() ? 'Pista revelada' : 'Hint revealed';
+      return announce(
+        uiT('a11y_hint_revealed', { details: cleanDetails }, `${prefix}: ${cleanDetails}`),
+        opts?.politeness || 'polite'
+      );
     }
 
     function announceReveal(details, opts = {}) {
       const cleanDetails = formatDetails(details);
       if (!cleanDetails) return '';
-
+      const isStep = Boolean(opts?.type === 'step');
       const isEs = isSpanishLocale();
-      const isStep = Boolean(opts && opts.type === 'step');
-      const key = isStep ? 'a11y_step_revealed' : 'a11y_player_revealed';
-      const fallback = isStep
+      const prefix = isStep
         ? isEs
-          ? `Paso revelado: ${cleanDetails}`
-          : `Step revealed: ${cleanDetails}`
+          ? 'Paso revelado'
+          : 'Step revealed'
         : isEs
-          ? `Jugador revelado: ${cleanDetails}`
-          : `Player revealed: ${cleanDetails}`;
-      const message =
-        typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
-          ? FootyI18n.t(key, { name: cleanDetails, details: cleanDetails })
-          : fallback;
-      const politeness = (opts && opts.politeness) || 'polite';
-      return announce(message, politeness);
+          ? 'Jugador revelado'
+          : 'Player revealed';
+      return announce(
+        uiT(
+          isStep ? 'a11y_step_revealed' : 'a11y_player_revealed',
+          { name: cleanDetails, details: cleanDetails },
+          `${prefix}: ${cleanDetails}`
+        ),
+        opts?.politeness || 'polite'
+      );
     }
 
     function clear() {
@@ -2951,8 +2680,8 @@
         pendingQueue[level] = [];
       });
       if (!canAccessDom()) return;
-      const politeEl = document.getElementById(POLITE_ID);
-      const assertiveEl = document.getElementById(ASSERTIVE_ID);
+      const politeEl = $id(POLITE_ID);
+      const assertiveEl = $id(ASSERTIVE_ID);
       if (politeEl) politeEl.textContent = '';
       if (assertiveEl) assertiveEl.textContent = '';
     }
@@ -2986,10 +2715,8 @@
         ? { initial: cfg, counterId: 'lives-counter', heartId: 'fa-heart-icon', onDead: onDeadCb }
         : cfg || {};
     let lives = options.initial !== undefined ? options.initial : 5;
-    const counterEl = options.counterId
-      ? document.getElementById(options.counterId)
-      : document.getElementById('lives-counter');
-    const heartEl = options.heartId ? document.getElementById(options.heartId) : null;
+    const counterEl = options.counterId ? $id(options.counterId) : $id('lives-counter');
+    const heartEl = options.heartId ? $id(options.heartId) : null;
 
     function announceLivesCount(count) {
       const isEs = isSpanishLocale();
@@ -3089,7 +2816,7 @@
         }
       })
       .catch((err) => {
-        console.warn('Giphy proxy fetch failed:', err);
+        console.warn('Giphy:', err);
         callback(null);
       });
   }
@@ -3097,27 +2824,21 @@
   // ────────────────────────────────────────────────────────
   // 2.5. FootyDialog — Shared Accessible Modal Dialog Controller
   // ────────────────────────────────────────────────────────
-  function isSpanishLocale() {
-    if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.getLang === 'function') {
-      if (FootyI18n.getLang() === 'es') return true;
-    }
-    if (
-      typeof document !== 'undefined' &&
-      document.documentElement &&
-      document.documentElement.lang === 'es'
-    ) {
-      return true;
-    }
-    if (
-      typeof window !== 'undefined' &&
-      window.location &&
-      window.location.pathname &&
-      window.location.pathname.includes('/es/')
-    ) {
-      return true;
-    }
-    return false;
-  }
+  const isSpanishLocale = () =>
+    (typeof FootyI18n !== 'undefined' && FootyI18n.getLang?.() === 'es') ||
+    (typeof document !== 'undefined' && document.documentElement?.lang === 'es') ||
+    Boolean(global.location?.pathname?.includes('/es/'));
+
+  const uiT = (key, paramsOrFallback, fallbackStr) =>
+    _tKey(
+      key,
+      typeof fallbackStr === 'string'
+        ? fallbackStr
+        : typeof paramsOrFallback === 'string'
+          ? paramsOrFallback
+          : key,
+      paramsOrFallback && typeof paramsOrFallback === 'object' ? paramsOrFallback : undefined
+    );
 
   const FootyDialog = (() => {
     const FOCUSABLE_SELECTOR = [
@@ -3262,6 +2983,7 @@
         if (SKIP_INERT_TAGS.has(tag)) return;
         if (
           child.id === 'fa-toast-container' ||
+          child.id === 'fa-cookie-consent-banner' ||
           (child.classList && child.classList.contains('fa-toast'))
         )
           return;
@@ -3402,6 +3124,7 @@
       let entry;
       if (existingIdx !== -1) {
         entry = stack.splice(existingIdx, 1)[0];
+        if (opts.triggerEl !== undefined) entry.triggerEl = opts.triggerEl;
         if (opts.dismissible !== undefined) entry.dismissible = opts.dismissible;
         if (opts.onRequestClose !== undefined) entry.onRequestClose = opts.onRequestClose;
         if (opts.onClose !== undefined) entry.onClose = opts.onClose;
@@ -3731,7 +3454,7 @@
    * @param {boolean}  [cfg.closeOnBackdrop]  — optional flag to hide modal when clicking the backdrop element
    */
   function FootyModal(cfg) {
-    const modal = document.getElementById(cfg.modalId || 'result-modal');
+    const modal = $id(cfg.modalId || 'result-modal');
     let hasTrackedGameEnd = false;
     let stopDailyCountdown = null;
 
@@ -3768,7 +3491,7 @@
 
     function hidePostGameControls() {
       ['give-up-btn', 'add-life-btn'].forEach((id) => {
-        const btn = document.getElementById(id);
+        const btn = $id(id);
         if (!btn) return;
         if (btn.classList && typeof btn.classList.add === 'function') {
           btn.classList.add('hidden');
@@ -3780,7 +3503,7 @@
     }
 
     function hasVisibleTemplateReopenButton() {
-      const templateBtn = document.getElementById('reopen-modal-btn');
+      const templateBtn = $id('reopen-modal-btn');
       if (!templateBtn) return false;
       return isElementVisible(templateBtn);
     }
@@ -3788,7 +3511,7 @@
     const self = this;
 
     function ensurePostGameBar() {
-      const existingBar = document.getElementById('fa-post-game-bar');
+      const existingBar = $id('fa-post-game-bar');
       if (hasVisibleTemplateReopenButton()) {
         if (existingBar && typeof existingBar.remove === 'function') {
           existingBar.remove();
@@ -3796,7 +3519,7 @@
         return;
       }
 
-      const livesBar = document.getElementById('fa-lives-bar');
+      const livesBar = $id('fa-lives-bar');
       if (
         !livesBar ||
         !livesBar.parentNode ||
@@ -3821,7 +3544,7 @@
 
       let bar = existingBar;
       if (!bar) {
-        bar = document.createElement('div');
+        bar = $el('div');
         bar.id = 'fa-post-game-bar';
         bar.setAttribute('role', 'region');
         bar.setAttribute('aria-label', statusText);
@@ -3846,7 +3569,7 @@
             `;
 
       const reopenBtn =
-        document.getElementById('fa-reopen-modal-btn') ||
+        $id('fa-reopen-modal-btn') ||
         (typeof bar.querySelector === 'function'
           ? bar.querySelector('#fa-reopen-modal-btn')
           : null);
@@ -3933,48 +3656,13 @@
       const playerName = (opts.playerName || opts.extraText || '').trim();
       const type = opts.targetType || opts.mode || '';
 
-      // Common national teams list for automatic national team query detection
-      const NATIONAL_TEAMS = [
-        'Italy',
-        'Brazil',
-        'France',
-        'Spain',
-        'Argentina',
-        'Germany',
-        'England',
-        'Portugal',
-        'Netherlands',
-        'Belgium',
-        'Croatia',
-        'Uruguay',
-        'Colombia',
-        'Senegal',
-        'Japan',
-        'Morocco',
-        'Nigeria',
-        'Cameroon',
-        'Ivory Coast',
-        'Mexico',
-        'USA',
-        'United States',
-        'Wales',
-        'Scotland',
-        'Poland',
-        'Denmark',
-        'Sweden',
-        'Switzerland',
-        'Austria',
-        'Norway',
-        'Algeria',
-        'Egypt',
-        'Ghana',
-      ];
-
+      const natMap = typeof FootyI18n !== 'undefined' && FootyI18n.NATIONALITIES_ES;
       const isNationalTeam =
         type === 'nationality' ||
         type === 'national_team' ||
         (targetName &&
-          NATIONAL_TEAMS.some((team) => team.toLowerCase() === targetName.toLowerCase()));
+          natMap &&
+          Object.keys(natMap).some((team) => team.toLowerCase() === targetName.toLowerCase()));
 
       if (isNationalTeam) {
         return `${targetName} football team`;
@@ -4033,16 +3721,16 @@
       }
 
       // opts: { won, outcome, isPartial, score, maxScore, streak, extraText, shareText, backInTimeLinks, playerName, targetName, targetType }
-      const iconEl = document.getElementById(cfg.iconId || 'modal-icon');
-      const titleEl = document.getElementById(cfg.titleId || 'modal-title');
-      const msgEl = document.getElementById(cfg.messageId || 'modal-message');
+      const iconEl = $id(cfg.iconId || 'modal-icon');
+      const titleEl = $id(cfg.titleId || 'modal-title');
+      const msgEl = $id(cfg.messageId || 'modal-message');
       const scoreEl =
         cfg.scoreId !== undefined && cfg.scoreId !== null
           ? cfg.scoreId
-            ? document.getElementById(cfg.scoreId)
+            ? $id(cfg.scoreId)
             : null
-          : document.getElementById('modal-score');
-      const streakEl = document.getElementById(cfg.streakId || 'modal-streak');
+          : $id('modal-score');
+      const streakEl = $id(cfg.streakId || 'modal-streak');
       const modalCard = modal
         ? modal.querySelector('.fa-modal-card') || modal.firstElementChild
         : null;
@@ -4077,11 +3765,10 @@
       const defaultMsg = isWin
         ? ''
         : isPartial
-          ? _tKey(
-              'outcome_partial_default_msg',
-              `You reached the final whistle! Score: ${opts.score}/${opts.maxScore}. Not a clean sheet, but a resilient shift.`,
-              { score: opts.score, maxScore: opts.maxScore }
-            )
+          ? _tKey('outcome_partial_default_msg', `${opts.score}/${opts.maxScore}`, {
+              score: opts.score,
+              maxScore: opts.maxScore,
+            })
           : _tKey('outcome_loss_default_msg', '');
       const resolvedMsg = opts.message || defaultMsg;
 
@@ -4105,21 +3792,21 @@
       if (streakEl) streakEl.textContent = opts.streak;
 
       if (cfg.extraInfoId && opts.extraText) {
-        const el = document.getElementById(cfg.extraInfoId);
+        const el = $id(cfg.extraInfoId);
         if (el) el.textContent = opts.extraText;
       }
 
       // Giphy GIF integration
-      let gifContainer = document.getElementById(cfg.gifContainerId || 'modal-gif-container');
-      let gifEl = document.getElementById(cfg.gifId || 'modal-gif');
+      let gifContainer = $id(cfg.gifContainerId || 'modal-gif-container');
+      let gifEl = $id(cfg.gifId || 'modal-gif');
 
       if (!gifContainer && modal) {
         if (modalCard) {
-          gifContainer = document.createElement('div');
+          gifContainer = $el('div');
           gifContainer.id = cfg.gifContainerId || 'modal-gif-container';
           gifContainer.className =
             'w-full max-h-48 sm:max-h-56 rounded-2xl overflow-hidden bg-black/60 border border-white/10 flex items-center justify-center relative my-2 sm:my-3 hidden';
-          gifEl = document.createElement('img');
+          gifEl = $el('img');
           gifEl.id = cfg.gifId || 'modal-gif';
           gifEl.className =
             'max-w-full max-h-48 sm:max-h-56 w-auto h-auto object-contain rounded-xl';
@@ -4176,19 +3863,19 @@
       }
 
       // Results Emoji Preview Container
-      let emojiPreviewEl = document.getElementById('modal-emoji-preview');
+      let emojiPreviewEl = $id('modal-emoji-preview');
       const emojiGrid =
         opts.customEmojiGrid || buildEmojiGrid(opts.score, opts.maxScore, opts.won, isPartial);
-      const bitWrapper = document.getElementById('bit-wrapper');
+      const bitWrapper = $id('bit-wrapper');
 
       // Reset any prior manual copy box when opening modal fresh
-      const existingManualCopyBox = document.getElementById('fa-manual-copy-box');
+      const existingManualCopyBox = $id('fa-manual-copy-box');
       if (existingManualCopyBox && existingManualCopyBox.classList) {
         existingManualCopyBox.classList.add('hidden');
       }
 
       if (!emojiPreviewEl && modal) {
-        emojiPreviewEl = document.createElement('div');
+        emojiPreviewEl = $el('div');
         emojiPreviewEl.id = 'modal-emoji-preview';
         emojiPreviewEl.className =
           'w-full py-2.5 px-3 bg-black/40 border border-white/10 rounded-xl my-2 text-center font-mono text-sm sm:text-base tracking-widest leading-normal text-white select-all cursor-pointer hover:border-accent/40 transition-all';
@@ -4236,9 +3923,9 @@
       }
 
       // Share Action Row: SHARE | COPY | WHATSAPP positioned directly below #modal-emoji-preview and above #bit-wrapper
-      const shareBtn = document.getElementById('modal-share-btn');
-      let copyBtn = document.getElementById('modal-copy-btn');
-      let waBtn = document.getElementById('modal-whatsapp-btn');
+      const shareBtn = $id('modal-share-btn');
+      let copyBtn = $id('modal-copy-btn');
+      let waBtn = $id('modal-whatsapp-btn');
       const shareActionRow = shareBtn && shareBtn.parentElement;
 
       if (shareActionRow) {
@@ -4253,7 +3940,7 @@
         }
 
         if (!copyBtn) {
-          copyBtn = document.createElement('button');
+          copyBtn = $el('button');
           copyBtn.id = 'modal-copy-btn';
           copyBtn.type = 'button';
           copyBtn.className =
@@ -4263,7 +3950,7 @@
         copyBtn.innerHTML = copyHtml;
 
         if (!waBtn) {
-          waBtn = document.createElement('button');
+          waBtn = $el('button');
           waBtn.id = 'modal-whatsapp-btn';
           waBtn.type = 'button';
           waBtn.className =
@@ -4274,39 +3961,28 @@
         }
 
         // Keep #modal-close-btn2 cleanly separated below #bit-wrapper so share actions stay a 3-button row
-        const closeBtn2 = document.getElementById('modal-close-btn2');
-        if (
-          closeBtn2 &&
-          closeBtn2.parentElement === shareActionRow &&
-          modalCard &&
-          typeof modalCard.appendChild === 'function'
-        ) {
-          let closeRow = document.getElementById('fa-modal-close-row');
+        const closeBtn2 = $id('modal-close-btn2');
+        if (closeBtn2?.parentElement === shareActionRow && modalCard?.appendChild) {
+          let closeRow = $id('fa-modal-close-row');
           if (!closeRow) {
-            closeRow = document.createElement('div');
+            closeRow = $el('div');
             closeRow.id = 'fa-modal-close-row';
             closeRow.className = 'fa-modal-close-row';
             modalCard.appendChild(closeRow);
           }
-          if (typeof closeRow.appendChild === 'function') {
-            closeRow.appendChild(closeBtn2);
-          }
+          closeRow.appendChild?.(closeBtn2);
         }
 
-        if (shareActionRow.classList && typeof shareActionRow.classList.add === 'function') {
+        if (shareActionRow.classList?.add) {
           shareActionRow.classList.remove('fa-modal-secondary-actions');
           shareActionRow.classList.add('fa-modal-share-actions');
         }
 
         // Position share action row directly below #modal-emoji-preview and above #bit-wrapper
-        if (
-          modalCard &&
-          typeof modalCard.insertBefore === 'function' &&
-          shareActionRow.parentElement === modalCard
-        ) {
-          if (bitWrapper && bitWrapper.parentElement === modalCard) {
+        if (modalCard?.insertBefore && shareActionRow.parentElement === modalCard) {
+          if (bitWrapper?.parentElement === modalCard) {
             modalCard.insertBefore(shareActionRow, bitWrapper);
-          } else if (emojiPreviewEl && emojiPreviewEl.parentElement === modalCard) {
+          } else if (emojiPreviewEl?.parentElement === modalCard) {
             modalCard.insertBefore(shareActionRow, emojiPreviewEl.nextSibling || null);
           }
         }
@@ -4336,18 +4012,14 @@
         clearDailyCountdown();
         if (modal && modalCard && typeof document.createElement === 'function') {
           const activeGameId = opts.gameId || getActiveGameMetadata().gameId || '';
-          const isEs = isSpanishLocale();
-          const lang = isEs ? 'es' : 'en';
-          const t = (k, paramsOrFallback, fb) => {
-            if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function') {
-              const hasParams = paramsOrFallback && typeof paramsOrFallback === 'object';
-              const res = hasParams
-                ? FootyI18n.t(k, paramsOrFallback, lang)
-                : FootyI18n.t(k, {}, lang);
-              if (res && res !== k) return res;
-            }
-            return typeof paramsOrFallback === 'string' ? paramsOrFallback : fb || k;
-          };
+          const lang = isSpanishLocale() ? 'es' : 'en';
+          const t = (k, p, fb) =>
+            _tKey(
+              k,
+              typeof p === 'string' ? p : fb || k,
+              p && typeof p === 'object' ? p : {},
+              lang
+            );
 
           const snapshot = FootyDailyProgress.getSnapshot({
             excludeGameId: activeGameId,
@@ -4355,21 +4027,21 @@
             lang,
           });
 
-          const closeRowEl = document.getElementById('fa-modal-close-row');
+          const closeRowEl = $id('fa-modal-close-row');
 
           // 1) Compact Daily Progress Bar
-          let progressEl = document.getElementById('fa-modal-daily-progress');
+          let progressEl = $id('fa-modal-daily-progress');
           if (!progressEl) {
-            progressEl = document.createElement('div');
+            progressEl = $el('div');
             progressEl.id = 'fa-modal-daily-progress';
             progressEl.className = 'fa-modal-daily-progress';
-            if (typeof modalCard.insertBefore === 'function') {
-              if (emojiPreviewEl && emojiPreviewEl.parentElement === modalCard) {
+            if (modalCard.insertBefore) {
+              if (emojiPreviewEl?.parentElement === modalCard) {
                 modalCard.insertBefore(progressEl, emojiPreviewEl);
-              } else if (shareActionRow && shareActionRow.parentElement === modalCard) {
+              } else if (shareActionRow?.parentElement === modalCard) {
                 modalCard.insertBefore(progressEl, shareActionRow);
-              } else if (typeof modalCard.appendChild === 'function') {
-                modalCard.appendChild(progressEl);
+              } else {
+                modalCard.appendChild?.(progressEl);
               }
             }
           }
@@ -4385,23 +4057,16 @@
                 { completed: snapshot.completed, total: snapshot.total },
                 `${snapshot.completed} / ${snapshot.total} PLAYED TODAY`
               );
-          const resetLabel = t('daily_reset_in', isEs ? 'REINICIO EN' : 'NEXT RESET IN');
+          const resetLabel = t('daily_reset_in', 'NEXT RESET IN');
           const initialCountdown = FootyDailyProgress.formatUtcCountdown();
 
-          progressEl.innerHTML = `
-                        <div class="fa-modal-daily-progress-header">
-                            <span class="fa-modal-daily-progress-count">${playedLabel}</span>
-                            <span class="fa-modal-daily-progress-reset">${resetLabel} <span id="fa-modal-reset-timer" class="fa-modal-reset-timer">${initialCountdown}</span></span>
-                        </div>
-                        <div class="fa-modal-daily-progress-track">
-                            <div class="fa-modal-daily-progress-fill" role="progressbar" aria-label="${playedLabel}" aria-valuemin="0" aria-valuemax="${snapshot.total}" aria-valuenow="${snapshot.completed}" style="width: ${snapshot.percent}%;"></div>
-                        </div>
-                    `;
+          progressEl.innerHTML =
+            `<div class="fa-modal-daily-progress-header"><span class="fa-modal-daily-progress-count">${playedLabel}</span>` +
+            `<span class="fa-modal-daily-progress-reset">${resetLabel} <span id="fa-modal-reset-timer" class="fa-modal-reset-timer">${initialCountdown}</span></span></div>` +
+            `<div class="fa-modal-daily-progress-track"><div class="fa-modal-daily-progress-fill" role="progressbar" aria-label="${playedLabel}" aria-valuemin="0" aria-valuemax="${snapshot.total}" aria-valuenow="${snapshot.completed}" style="width: ${snapshot.percent}%;"></div></div>`;
 
           const timerEl =
-            (typeof progressEl.querySelector === 'function'
-              ? progressEl.querySelector('#fa-modal-reset-timer')
-              : null) || document.getElementById('fa-modal-reset-timer');
+            progressEl.querySelector?.('#fa-modal-reset-timer') || $id('fa-modal-reset-timer');
           if (timerEl) {
             stopDailyCountdown = FootyDailyProgress.startUtcCountdown((formatted) => {
               timerEl.textContent = formatted;
@@ -4409,19 +4074,15 @@
           }
 
           // 2) Primary Next-Game CTA (or All-Completed hub link) placed after #bit-wrapper and before close row
-          let ctaWrap = document.getElementById('fa-modal-next-game-wrap');
+          let ctaWrap = $id('fa-modal-next-game-wrap');
           if (!ctaWrap) {
-            ctaWrap = document.createElement('div');
+            ctaWrap = $el('div');
             ctaWrap.id = 'fa-modal-next-game-wrap';
             ctaWrap.className = 'fa-modal-next-cta-wrap';
-            if (
-              typeof modalCard.insertBefore === 'function' &&
-              closeRowEl &&
-              closeRowEl.parentElement === modalCard
-            ) {
+            if (modalCard.insertBefore && closeRowEl?.parentElement === modalCard) {
               modalCard.insertBefore(ctaWrap, closeRowEl);
-            } else if (typeof modalCard.appendChild === 'function') {
-              modalCard.appendChild(ctaWrap);
+            } else {
+              modalCard.appendChild?.(ctaWrap);
             }
           }
 
@@ -4430,58 +4091,38 @@
             const playNextText = t(
               'play_next_game',
               { game: nextGame.title },
-              `${isEs ? 'SIGUIENTE' : 'PLAY NEXT'}: ${nextGame.title}`
+              `PLAY NEXT: ${nextGame.title}`
             );
             const leftText =
               snapshot.remaining === 1
-                ? t('daily_left_one', isEs ? '1 RESTANTE' : '1 LEFT')
+                ? t('daily_left_one', '1 LEFT')
                 : t(
                     'daily_left_count',
                     { count: snapshot.remaining },
-                    isEs ? `${snapshot.remaining} RESTANTES` : `${snapshot.remaining} LEFT`
+                    `${snapshot.remaining} LEFT`
                   );
 
-            ctaWrap.innerHTML = `
-                            <a id="fa-modal-next-game-cta" href="${nextGame.url}" class="fa-modal-next-cta" data-game-id="${nextGame.id}">
-                                <span class="fa-modal-next-cta-title">${playNextText}</span>
-                                <span class="fa-modal-next-cta-pill">
-                                    <span>${leftText}</span>
-                                    <span class="material-symbols-outlined fa-modal-next-cta-arrow" aria-hidden="true">arrow_forward</span>
-                                </span>
-                            </a>
-                        `;
+            ctaWrap.innerHTML = `<a id="fa-modal-next-game-cta" href="${nextGame.url}" class="fa-modal-next-cta" data-game-id="${nextGame.id}"><span class="fa-modal-next-cta-title">${playNextText}</span><span class="fa-modal-next-cta-pill"><span>${leftText}</span><span class="material-symbols-outlined fa-modal-next-cta-arrow" aria-hidden="true">arrow_forward</span></span></a>`;
 
             const nextCtaEl =
-              (typeof ctaWrap.querySelector === 'function'
-                ? ctaWrap.querySelector('#fa-modal-next-game-cta')
-                : null) || document.getElementById('fa-modal-next-game-cta');
-            if (nextCtaEl && typeof nextCtaEl.addEventListener === 'function') {
-              nextCtaEl.addEventListener('click', () => {
-                trackEvent('next_game_cta_click', {
-                  from_game: activeGameId || 'unknown',
-                  to_game: nextGame.id,
-                  daily_completed: snapshot.completed,
-                  locale: snapshot.locale,
-                });
+              ctaWrap.querySelector?.('#fa-modal-next-game-cta') || $id('fa-modal-next-game-cta');
+            nextCtaEl?.addEventListener?.('click', () => {
+              trackEvent('next_game_cta_click', {
+                from_game: activeGameId || 'unknown',
+                to_game: nextGame.id,
+                daily_completed: snapshot.completed,
+                locale: snapshot.locale,
               });
-            }
+            });
           } else {
             const hubUrl = FootyDailyProgress.resolveHubUrl({ context: 'game', lang });
-            const allDoneText = t(
-              'daily_all_done_cta',
-              isEs ? 'TODO COMPLETADO — IR AL INICIO' : 'ALL DONE — BACK TO HUB'
-            );
-            ctaWrap.innerHTML = `
-                            <a id="fa-modal-all-done-cta" href="${hubUrl}" class="fa-modal-all-done-cta">
-                                <span class="material-symbols-outlined" style="font-size:16px" aria-hidden="true">home</span>
-                                <span>${allDoneText}</span>
-                            </a>
-                        `;
+            const allDoneText = t('daily_all_done_cta', 'ALL DONE — BACK TO HUB');
+            ctaWrap.innerHTML = `<a id="fa-modal-all-done-cta" href="${hubUrl}" class="fa-modal-all-done-cta"><span class="material-symbols-outlined" style="font-size:16px" aria-hidden="true">home</span><span>${allDoneText}</span></a>`;
 
             const allDoneCtaEl =
               (typeof ctaWrap.querySelector === 'function'
                 ? ctaWrap.querySelector('#fa-modal-all-done-cta')
-                : null) || document.getElementById('fa-modal-all-done-cta');
+                : null) || $id('fa-modal-all-done-cta');
             if (allDoneCtaEl && typeof allDoneCtaEl.addEventListener === 'function') {
               allDoneCtaEl.addEventListener('click', () => {
                 trackEvent('all_done_hub_cta_click', {
@@ -4498,11 +4139,11 @@
 
       // Back-in-time links
       if (cfg.backInTimeContainerId && opts.backInTimeLinks?.length) {
-        const container = document.getElementById(cfg.backInTimeContainerId);
+        const container = $id(cfg.backInTimeContainerId);
         if (container) {
           container.innerHTML = '';
           opts.backInTimeLinks.forEach((link, idx) => {
-            const a = document.createElement('a');
+            const a = $el('a');
             a.href = link.href;
             a.className = 'fa-bit-link';
             a.innerHTML = `<span class="material-symbols-outlined" style="font-size:14px" aria-hidden="true">history</span>${link.label}`;
@@ -4715,113 +4356,29 @@
 
     if (isInternal) return '';
 
-    if (
-      refHost.includes('google.') ||
-      ref.includes('google.co') ||
-      ref.includes('google.com') ||
-      ref.includes('google.')
-    ) {
-      return 'google';
-    }
-    if (
-      refHost.includes('instagram.com') ||
-      ref.includes('instagram.com') ||
-      ref.includes('instagr.am')
-    ) {
-      return 'instagram';
-    }
-    if (refHost.includes('tiktok.com') || ref.includes('tiktok.com')) {
-      return 'tiktok';
-    }
-    if (
-      refHost.includes('youtube.com') ||
-      refHost.includes('youtu.be') ||
-      ref.includes('youtube.com') ||
-      ref.includes('youtu.be')
-    ) {
-      return 'youtube';
-    }
-    if (
-      refHost.includes('twitter.com') ||
-      refHost.includes('t.co') ||
-      refHost.includes('x.com') ||
-      ref.includes('twitter.com') ||
-      ref.includes('t.co') ||
-      ref.includes('x.com')
-    ) {
-      return 'twitter';
-    }
-    if (
-      refHost.includes('facebook.com') ||
-      refHost.includes('fb.com') ||
-      refHost.includes('fb.me') ||
-      ref.includes('facebook.com') ||
-      ref.includes('fb.me')
-    ) {
-      return 'facebook';
-    }
-    if (refHost.includes('threads.net') || ref.includes('threads.net')) {
-      return 'threads';
-    }
-    if (ref.includes('whatsapp') || ref.includes('wa.me')) {
-      return 'whatsapp';
-    }
-    if (
-      refHost.includes('reddit.com') ||
-      refHost.includes('redd.it') ||
-      ref.includes('reddit.com')
-    ) {
-      return 'reddit';
-    }
-    if (
-      refHost.includes('linkedin.com') ||
-      refHost.includes('lnkd.in') ||
-      ref.includes('linkedin.com')
-    ) {
-      return 'linkedin';
-    }
-    if (
-      refHost.includes('telegram.org') ||
-      refHost.includes('t.me') ||
-      ref.includes('telegram.org') ||
-      ref.includes('t.me')
-    ) {
-      return 'telegram';
-    }
-    if (
-      refHost.includes('discord.com') ||
-      refHost.includes('discord.gg') ||
-      ref.includes('discord.com')
-    ) {
-      return 'discord';
-    }
-    if (refHost.includes('bing.com') || ref.includes('bing.com')) {
-      return 'bing';
-    }
-    if (
-      refHost.includes('yahoo.com') ||
-      refHost.includes('yahoo.co') ||
-      ref.includes('yahoo.com')
-    ) {
-      return 'yahoo';
-    }
-    if (refHost.includes('duckduckgo.com') || ref.includes('duckduckgo.com')) {
-      return 'duckduckgo';
-    }
-    if (
-      refHost.includes('pinterest.com') ||
-      refHost.includes('pin.it') ||
-      ref.includes('pinterest.com')
-    ) {
-      return 'pinterest';
+    const REF_MAP = [
+      ['google', ['google.']],
+      ['instagram', ['instagram.com', 'instagr.am']],
+      ['tiktok', ['tiktok.com']],
+      ['youtube', ['youtube.com', 'youtu.be']],
+      ['twitter', ['twitter.com', 't.co', 'x.com']],
+      ['facebook', ['facebook.com', 'fb.com', 'fb.me']],
+      ['threads', ['threads.net']],
+      ['whatsapp', ['whatsapp', 'wa.me']],
+      ['reddit', ['reddit.com', 'redd.it']],
+      ['linkedin', ['linkedin.com', 'lnkd.in']],
+      ['telegram', ['telegram.org', 't.me']],
+      ['discord', ['discord.com', 'discord.gg']],
+      ['bing', ['bing.com']],
+      ['yahoo', ['yahoo.co']],
+      ['duckduckgo', ['duckduckgo.com']],
+      ['pinterest', ['pinterest.com', 'pin.it']],
+    ];
+    for (const [src, pats] of REF_MAP) {
+      if (pats.some((p) => refHost.includes(p) || ref.includes(p))) return src;
     }
 
-    if (refHost) {
-      const cleanDomain = refHost.replace(/^www\./, '');
-      if (cleanDomain) return cleanDomain;
-    }
-
-    return '';
+    return refHost ? refHost.replace(/^www\./, '') : '';
   }
 
   /**
@@ -4846,55 +4403,44 @@
       const rawMedium = params.get('utm_medium');
       const rawCampaign = params.get('utm_campaign');
 
-      let explicitUrlSource = '';
-      if (rawSource && rawSource.trim()) {
-        explicitUrlSource = rawSource.trim().toLowerCase();
-      } else if (params.get('gclid')) {
-        explicitUrlSource = 'google_ads';
-      } else if (params.get('fbclid')) {
-        explicitUrlSource = 'facebook';
-      } else if (params.get('ttclid')) {
-        explicitUrlSource = 'tiktok';
-      } else if (params.get('twclid')) {
-        explicitUrlSource = 'twitter';
-      } else if (params.get('msclkid')) {
-        explicitUrlSource = 'bing';
+      let explicitUrlSource = rawSource?.trim().toLowerCase() || '';
+      if (!explicitUrlSource) {
+        const hit = [
+          ['gclid', 'google_ads'],
+          ['fbclid', 'facebook'],
+          ['ttclid', 'tiktok'],
+          ['twclid', 'twitter'],
+          ['msclkid', 'bing'],
+        ].find(([k]) => params.get(k));
+        if (hit) explicitUrlSource = hit[1];
       }
 
       const prevStoredSource = readAttributionStorage('fa_url_source');
-      let urlSource = explicitUrlSource || prevStoredSource;
-      if (!urlSource) {
-        urlSource = resolveReferrerSource();
-      }
-      if (urlSource) {
-        writeAttributionStorage('fa_url_source', urlSource);
-      }
+      const urlSource = explicitUrlSource || prevStoredSource || resolveReferrerSource();
+      if (urlSource) writeAttributionStorage('fa_url_source', urlSource);
 
       const sourceChanged = Boolean(
         explicitUrlSource && prevStoredSource && explicitUrlSource !== prevStoredSource
       );
 
-      let utmMedium = '';
-      if (rawMedium && rawMedium.trim()) {
-        utmMedium = rawMedium.trim().toLowerCase();
-        writeAttributionStorage('fa_utm_medium', utmMedium);
-      } else if (sourceChanged) {
-        writeAttributionStorage('fa_utm_medium', '');
-      } else {
-        utmMedium = readAttributionStorage('fa_utm_medium');
-      }
+      const syncUtm = (raw, key) => {
+        if (raw && raw.trim()) {
+          const val = raw.trim().toLowerCase();
+          writeAttributionStorage(key, val);
+          return val;
+        }
+        if (sourceChanged) {
+          writeAttributionStorage(key, '');
+          return '';
+        }
+        return readAttributionStorage(key);
+      };
 
-      let utmCampaign = '';
-      if (rawCampaign && rawCampaign.trim()) {
-        utmCampaign = rawCampaign.trim().toLowerCase();
-        writeAttributionStorage('fa_utm_campaign', utmCampaign);
-      } else if (sourceChanged) {
-        writeAttributionStorage('fa_utm_campaign', '');
-      } else {
-        utmCampaign = readAttributionStorage('fa_utm_campaign');
-      }
-
-      return { urlSource, utmMedium, utmCampaign };
+      return {
+        urlSource,
+        utmMedium: syncUtm(rawMedium, 'fa_utm_medium'),
+        utmCampaign: syncUtm(rawCampaign, 'fa_utm_campaign'),
+      };
     } catch (e) {
       return { urlSource: '', utmMedium: '', utmCampaign: '' };
     }
@@ -5349,7 +4895,7 @@
       isEs ? 'es' : 'en'
     );
 
-    const modal = document.getElementById('result-modal');
+    const modal = $id('result-modal');
     const modalCard =
       (modal && typeof modal.querySelector === 'function'
         ? modal.querySelector('.fa-modal-card')
@@ -5357,23 +4903,23 @@
       modal ||
       document.body;
 
-    let box = document.getElementById('fa-manual-copy-box');
-    let textarea = document.getElementById('fa-manual-copy-textarea');
-    let labelEl = document.getElementById('fa-manual-copy-label');
+    let box = $id('fa-manual-copy-box');
+    let textarea = $id('fa-manual-copy-textarea');
+    let labelEl = $id('fa-manual-copy-label');
 
     if (!box) {
-      box = document.createElement('div');
+      box = $el('div');
       box.id = 'fa-manual-copy-box';
       box.className = 'fa-manual-copy-box';
 
-      labelEl = document.createElement('label');
+      labelEl = $el('label');
       labelEl.id = 'fa-manual-copy-label';
       labelEl.className = 'fa-manual-copy-label';
       if (typeof labelEl.setAttribute === 'function') {
         labelEl.setAttribute('for', 'fa-manual-copy-textarea');
       }
 
-      textarea = document.createElement('textarea');
+      textarea = $el('textarea');
       textarea.id = 'fa-manual-copy-textarea';
       textarea.className = 'fa-manual-copy-textarea';
       textarea.readOnly = true;
@@ -5386,7 +4932,7 @@
       box.appendChild(labelEl);
       box.appendChild(textarea);
 
-      const bitWrapper = document.getElementById('bit-wrapper');
+      const bitWrapper = $id('bit-wrapper');
       if (
         modalCard &&
         typeof modalCard.insertBefore === 'function' &&
@@ -5417,7 +4963,7 @@
 
   function _fallbackShare(text) {
     let copied;
-    const ta = document.createElement('textarea');
+    const ta = $el('textarea');
     ta.value = text;
     ta.style.position = 'fixed';
     ta.style.opacity = '0';
@@ -5464,14 +5010,14 @@
    * @param {object} [opts]
    */
   function toast(msg, type = 'info', opts = {}) {
-    let container = document.getElementById('fa-toast-container');
+    let container = $id('fa-toast-container');
     if (!container) {
-      container = document.createElement('div');
+      container = $el('div');
       container.id = 'fa-toast-container';
       document.body.appendChild(container);
     }
 
-    const item = document.createElement('div');
+    const item = $el('div');
     item.className = `fa-toast-item fa-toast-${type}`;
     item.textContent = msg;
 
@@ -5503,10 +5049,10 @@
     const defaultCancel = isEs ? 'CANCELAR' : 'CANCEL';
     const defaultConfirm = isEs ? 'CONFIRMAR' : 'CONFIRM';
 
-    const backdrop = document.createElement('div');
+    const backdrop = $el('div');
     backdrop.className = 'fa-confirm-backdrop';
 
-    const card = document.createElement('div');
+    const card = $el('div');
     card.className = 'fa-confirm-card';
 
     card.innerHTML = `
@@ -5534,9 +5080,8 @@
       if (cb) cb();
     };
 
-    const okBtn = card.querySelector('#fa-confirm-ok') || document.getElementById('fa-confirm-ok');
-    const cancelBtn =
-      card.querySelector('#fa-confirm-cancel') || document.getElementById('fa-confirm-cancel');
+    const okBtn = card.querySelector('#fa-confirm-ok') || $id('fa-confirm-ok');
+    const cancelBtn = card.querySelector('#fa-confirm-cancel') || $id('fa-confirm-cancel');
     if (okBtn) okBtn.onclick = () => close(opts.onConfirm);
     if (cancelBtn) cancelBtn.onclick = () => close(opts.onCancel);
 
@@ -5641,10 +5186,10 @@
       registerWrongGuessVarAppeal(Object.assign({}, opts, { gameId }));
     }
 
-    const backdrop = document.createElement('div');
+    const backdrop = $el('div');
     backdrop.className = 'fa-feedback-backdrop';
 
-    const card = document.createElement('div');
+    const card = $el('div');
     card.className = 'fa-feedback-card';
 
     const color = opts.isCorrect ? '#39ff14' : '#ff4d4d';
@@ -5659,37 +5204,16 @@
       isSpanishLocale() ? 'Reportar problema' : 'Report Issue'
     );
 
-    card.innerHTML = `
-            <span class="material-symbols-outlined text-4xl shrink-0" style="color: ${color}" aria-hidden="true">
-                ${opts.isCorrect ? 'check_circle' : 'cancel'}
-            </span>
-            <div style="flex: 1;">
-                <h4 class="font-headline text-lg uppercase italic tracking-wide" style="color: ${color}; margin: 0; line-height: 1.2;"></h4>
-                <p class="text-on-surface-variant text-xs font-semibold" style="margin: 4px 0 0 0; color: #a3a3a3; line-height: 1.3;"></p>
-                ${
-                  canShowVar
-                    ? `
-                <div style="margin-top: 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px;">
-                    <button id="fa-feedback-var-btn" class="fa-var-btn" type="button">
-                        <span class="material-symbols-outlined" style="font-size: 15px;" aria-hidden="true">live_tv</span>
-                        <span>${_tKey('var_check_btn', 'Check VAR')}</span>
-                        <span class="fa-var-badge">${_tKey('var_left_badge', '1 left', { count: 1 })}</span>
-                    </button>
-                </div>
-                `
-                    : canShowReportIssue
-                      ? `
-                <div>
-                    <button id="fa-feedback-report-btn" class="fa-report-issue-link" type="button">
-                        <span class="material-symbols-outlined" style="font-size: 14px;" aria-hidden="true">flag</span>
-                        <span>${reportIssueLabel}</span>
-                    </button>
-                </div>
-                `
-                      : ''
-                }
-            </div>
-        `;
+    card.innerHTML =
+      `<span class="material-symbols-outlined text-4xl shrink-0" style="color:${color}" aria-hidden="true">${opts.isCorrect ? 'check_circle' : 'cancel'}</span>` +
+      `<div style="flex:1;"><h4 class="font-headline text-lg uppercase italic tracking-wide" style="color:${color};margin:0;line-height:1.2;"></h4>` +
+      `<p class="text-on-surface-variant text-xs font-semibold" style="margin:4px 0 0;color:#a3a3a3;line-height:1.3;"></p>` +
+      (canShowVar
+        ? `<div style="margin-top:8px;display:flex;align-items:center;justify-content:space-between;gap:8px;"><button id="fa-feedback-var-btn" class="fa-var-btn" type="button"><span class="material-symbols-outlined" style="font-size:15px;" aria-hidden="true">live_tv</span><span>${_tKey('var_check_btn', 'Check VAR')}</span><span class="fa-var-badge">${_tKey('var_left_badge', '1 left', { count: 1 })}</span></button></div>`
+        : canShowReportIssue
+          ? `<div><button id="fa-feedback-report-btn" class="fa-report-issue-link" type="button"><span class="material-symbols-outlined" style="font-size:14px;" aria-hidden="true">flag</span><span>${reportIssueLabel}</span></button></div>`
+          : '') +
+      `</div>`;
     const feedbackTitleEl = card.querySelector('h4');
     if (feedbackTitleEl) feedbackTitleEl.textContent = opts.title || '';
     const feedbackMsgEl = card.querySelector('p');
@@ -5774,7 +5298,7 @@
     }
 
     if (varState.tokens <= 0 || varState.successfulUses >= varState.maxSuccess) {
-      toast(_tKey('var_no_checks_left', 'No VAR checks remaining for this match!'), 'error');
+      toast(_tKey('var_no_checks_left', ''), 'error');
       return;
     }
 
@@ -5784,74 +5308,28 @@
     varState.checkedPlayers.add(normGuess);
     refreshAllWrongGuessVarButtons();
 
-    const varT = (key, paramsOrFallback, fallbackStr) => {
-      if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function') {
-        return FootyI18n.t(key, paramsOrFallback);
-      }
-      if (typeof fallbackStr === 'string') return fallbackStr;
-      return typeof paramsOrFallback === 'string' ? paramsOrFallback : key;
-    };
-
     // Build Loading Modal DOM
-    const modalBackdrop = document.createElement('div');
+    const modalBackdrop = $el('div');
     modalBackdrop.className = 'fa-var-modal-backdrop';
 
-    const modalCard = document.createElement('div');
+    const modalCard = $el('div');
     modalCard.className = 'fa-var-modal-card';
+    const varT = uiT;
 
-    modalCard.innerHTML = `
-            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
-                <div style="display: flex; align-items: center; gap: 8px;">
-                    <span class="material-symbols-outlined" style="color: #39ff14; font-size: 20px;" aria-hidden="true">live_tv</span>
-                    <span style="font-family: 'Space Grotesk', monospace; font-size: 0.75rem; font-weight: 700; color: #39ff14; letter-spacing: 0.08em; text-transform: uppercase;">
-                        ${varT('var_official_review', 'OFFICIAL VAR REVIEW')}
-                    </span>
-                </div>
-                <span class="fa-var-badge" id="var-modal-badge">${varT('var_in_review_badge', '1 in review')}</span>
-            </div>
-
-            <div style="margin-bottom: 14px;">
-                <h3 style="font-family: 'Anton', Impact, sans-serif; font-size: 1.5rem; text-transform: uppercase; letter-spacing: 0.03em; margin: 0; line-height: 1.1; color: #ffffff;" id="var-modal-title">
-                    ${varT('var_check_in_progress', 'VAR CHECK IN PROGRESS')}
-                </h3>
-                <p style="margin: 4px 0 0 0; font-size: 0.82rem; color: #a3a3a3;">
-                    ${varT('var_appealing', 'Appealing:')} <strong id="var-appeal-guess" style="color: #ffffff;"></strong>
-                </p>
-            </div>
-
-            <!-- TV Monitor Frame -->
-            <div class="fa-var-monitor" id="var-monitor">
-                <div class="fa-var-scanlines"></div>
-                <div class="fa-var-rec-badge">
-                    <span class="fa-var-rec-dot"></span>
-                    <span>${varT('var_room_live', 'VAR ROOM / LIVE')}</span>
-                </div>
-                <img class="fa-var-gif" id="var-gif-img" src="" alt="${varT('var_replay_alt', 'VAR Replay')}" style="display: none;" />
-                <div id="var-gif-spinner" style="display: flex; flex-direction: column; align-items: center; gap: 8px; color: #666;">
-                    <span class="material-symbols-outlined text-3xl animate-spin" style="color: #39ff14;" aria-hidden="true">rotate_right</span>
-                    <span style="font-size: 0.7rem; font-family: 'Space Grotesk', monospace; letter-spacing: 0.05em; color: #888;">${varT('var_loading_replay', 'LOADING REPLAY...')}</span>
-                </div>
-            </div>
-
-            <!-- Animated Scanline Pulse Bar -->
-            <div class="fa-var-pulse-bar" id="var-pulse-bar">
-                <div class="fa-var-pulse-bar-fill"></div>
-            </div>
-
-            <!-- Status Box / Result Explanation -->
-            <div id="var-status-box" style="text-align: center; margin-top: 8px;">
-                <p id="var-status-text" style="margin: 0; font-size: 0.8rem; font-weight: 600; color: #a3a3a3; font-family: 'Space Grotesk', monospace; letter-spacing: 0.04em;">
-                    ${varT('var_status_connecting', 'CONNECTING TO MATCH OFFICIALS...')}
-                </p>
-            </div>
-
-            <!-- Action Button -->
-            <div id="var-action-container" style="display: none; margin-top: 16px; text-align: center;">
-                <button id="var-dismiss-btn" style="width: 100%; padding: 12px; border-radius: 10px; font-weight: 700; font-family: 'Space Grotesk', sans-serif; text-transform: uppercase; letter-spacing: 0.05em; cursor: pointer; transition: all 0.2s;">
-                    ${varT('var_continue_match', 'CONTINUE MATCH')}
-                </button>
-            </div>
-        `;
+    modalCard.innerHTML =
+      `<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">` +
+      `<div style="display:flex;align-items:center;gap:8px;"><span class="material-symbols-outlined" style="color:#39ff14;font-size:20px;" aria-hidden="true">live_tv</span>` +
+      `<span style="font-family:'Space Grotesk',monospace;font-size:0.75rem;font-weight:700;color:#39ff14;letter-spacing:0.08em;text-transform:uppercase;">${varT('var_official_review', '')}</span></div>` +
+      `<span class="fa-var-badge" id="var-modal-badge">${varT('var_in_review_badge', '')}</span></div>` +
+      `<div style="margin-bottom:14px;"><h3 style="font-family:'Anton',Impact,sans-serif;font-size:1.5rem;text-transform:uppercase;letter-spacing:0.03em;margin:0;line-height:1.1;color:#fff;" id="var-modal-title">${varT('var_check_in_progress', '')}</h3>` +
+      `<p style="margin:4px 0 0;font-size:0.82rem;color:#a3a3a3;">${varT('var_appealing', '')} <strong id="var-appeal-guess" style="color:#fff;"></strong></p></div>` +
+      `<div class="fa-var-monitor" id="var-monitor"><div class="fa-var-scanlines"></div><div class="fa-var-rec-badge"><span class="fa-var-rec-dot"></span><span>${varT('var_room_live', '')}</span></div>` +
+      `<img class="fa-var-gif" id="var-gif-img" src="" alt="${varT('var_replay_alt', '')}" style="display:none;" />` +
+      `<div id="var-gif-spinner" style="display:flex;flex-direction:column;align-items:center;gap:8px;color:#666;"><span class="material-symbols-outlined text-3xl animate-spin" style="color:#39ff14;" aria-hidden="true">rotate_right</span>` +
+      `<span style="font-size:0.7rem;font-family:'Space Grotesk',monospace;letter-spacing:0.05em;color:#888;">${varT('var_loading_replay', '')}</span></div></div>` +
+      `<div class="fa-var-pulse-bar" id="var-pulse-bar"><div class="fa-var-pulse-bar-fill"></div></div>` +
+      `<div id="var-status-box" style="text-align:center;margin-top:8px;"><p id="var-status-text" style="margin:0;font-size:0.8rem;font-weight:600;color:#a3a3a3;font-family:'Space Grotesk',monospace;letter-spacing:0.04em;">${varT('var_status_connecting', '')}</p></div>` +
+      `<div id="var-action-container" style="display:none;margin-top:16px;text-align:center;"><button id="var-dismiss-btn" style="width:100%;padding:12px;border-radius:10px;font-weight:700;font-family:'Space Grotesk',sans-serif;text-transform:uppercase;letter-spacing:0.05em;cursor:pointer;transition:all 0.2s;">${varT('var_continue_match', '')}</button></div>`;
 
     const appealGuessEl = modalCard.querySelector('#var-appeal-guess');
     if (appealGuessEl) appealGuessEl.textContent = String(opts.guess);
@@ -5875,14 +5353,10 @@
       onRequestClose: dismissVarModal,
     });
 
-    const isEsVar = isSpanishLocale();
-    const varStartedMsg =
-      typeof FootyI18n !== 'undefined' && FootyI18n.t
-        ? FootyI18n.t('a11y_var_started', { guess: opts.guess })
-        : isEsVar
-          ? `Revisión del VAR iniciada para ${opts.guess}.`
-          : `VAR review started for ${opts.guess}.`;
-    FootyAnnouncer.announce(varStartedMsg, 'polite');
+    FootyAnnouncer.announce(
+      uiT('a11y_var_started', { guess: opts.guess }, `VAR: ${opts.guess}`),
+      'polite'
+    );
 
     // Fetch Giphy GIF using search query 'VAR'
     const gifImg = modalCard.querySelector('#var-gif-img');
@@ -5909,11 +5383,11 @@
 
     // Rotating status messages while checking
     const statusMsgs = [
-      varT('var_status_connecting', 'CONNECTING TO MATCH OFFICIALS...'),
-      varT('var_status_analyzing', 'ANALYZING MULTI-ANGLE REPLAY...'),
-      varT('var_status_archive', 'REVIEWING OFFICIAL COMPETITION ARCHIVE...'),
-      varT('var_status_pending', 'DECISION PENDING...'),
-    ];
+      'var_status_connecting',
+      'var_status_analyzing',
+      'var_status_archive',
+      'var_status_pending',
+    ].map((k) => uiT(k, 'VAR...'));
     let msgIndex = 0;
     const msgInterval = setInterval(() => {
       msgIndex = (msgIndex + 1) % statusMsgs.length;
@@ -5971,14 +5445,11 @@
         try {
           data = JSON.parse(text);
         } catch (jsonErr) {
-          console.warn('[FootyUI] VAR returned non-JSON response:', text);
+          console.warn('VAR:', text);
           data = {
             accepted: false,
             isError: true,
-            reason: varT(
-              'var_invalid_response',
-              'VAR service returned an invalid response. Token restored for retry.'
-            ),
+            reason: varT('var_invalid_response', 'VAR error.'),
           };
         }
         trackEvent('var_decision', {
@@ -5993,7 +5464,7 @@
       })
       .catch((err) => {
         clearTimeout(timeoutId);
-        console.error('[FootyUI] VAR check request failed:', err);
+        console.error('VAR:', err);
         clearInterval(msgInterval);
         const isTimeout = err && err.name === 'AbortError';
         trackEvent('var_decision', {
@@ -6007,41 +5478,86 @@
         renderDecision({
           accepted: false,
           isError: true,
-          reason: isTimeout
-            ? varT('var_timeout_error', 'VAR review server timed out. Token restored for retry.')
-            : varT(
-                'var_connection_error',
-                'Unable to reach VAR review server. Please check connection. Token restored.'
-              ),
+          reason: varT(isTimeout ? 'var_timeout_error' : 'var_connection_error', 'VAR error.'),
         });
       });
 
     function renderDecision(result) {
-      const titleEl = modalCard.querySelector('#var-modal-title');
-      const badgeEl = modalCard.querySelector('#var-modal-badge');
-      const monitorEl = modalCard.querySelector('#var-monitor');
-      const statusTextEl = modalCard.querySelector('#var-status-text');
-      const pulseBar = modalCard.querySelector('#var-pulse-bar');
-      const actionCont = modalCard.querySelector('#var-action-container');
-      let dismissBtn = modalCard.querySelector('#var-dismiss-btn');
+      const q = (s) => modalCard.querySelector(s);
+      const titleEl = q('#var-modal-title');
+      const badgeEl = q('#var-modal-badge');
+      const monitorEl = q('#var-monitor');
+      const statusTextEl = q('#var-status-text');
+      const pulseBar = q('#var-pulse-bar');
+      const actionCont = q('#var-action-container');
+      let dismissBtn = q('#var-dismiss-btn');
 
       if (statusTextEl) statusTextEl.dataset.done = 'true';
       if (pulseBar) pulseBar.style.display = 'none';
 
+      const renderVarBox = (boxStyle, color, icon, heading, reason, note) => {
+        if (!statusTextEl) return;
+        statusTextEl.textContent = '';
+        const mk = (tag, st, txt, cls) => {
+          const el = $el(tag);
+          if (cls) el.className = cls;
+          if (st) el.setAttribute('style', st);
+          if (txt !== undefined) el.textContent = txt;
+          return el;
+        };
+        const box = mk(
+          'div',
+          `${boxStyle}border-radius:10px;padding:14px;margin-top:8px;text-align:left;`
+        );
+        if (icon) {
+          const row = mk('div', 'display:flex;align-items:center;gap:6px;margin-bottom:6px;');
+          const ic = mk('span', `color:${color};`, icon, 'material-symbols-outlined text-sm');
+          ic.setAttribute('aria-hidden', 'true');
+          row.appendChild(ic);
+          row.appendChild(
+            mk(
+              'span',
+              `color:${color};font-weight:700;font-size:0.75rem;text-transform:uppercase;letter-spacing:0.05em;`,
+              heading
+            )
+          );
+          box.appendChild(row);
+        } else {
+          box.appendChild(
+            mk(
+              'div',
+              `font-family:'Space Grotesk',monospace;color:${color};font-weight:700;font-size:0.75rem;letter-spacing:0.05em;text-transform:uppercase;margin-bottom:6px;`,
+              heading
+            )
+          );
+        }
+        box.appendChild(
+          mk(
+            'p',
+            `margin:0 0 ${note ? 6 : 0}px 0;color:#e5e2e1;font-size:0.82rem;line-height:1.45;font-family:system-ui,sans-serif;`,
+            reason
+          )
+        );
+        if (note) {
+          box.appendChild(
+            mk(
+              'div',
+              "font-family:'Space Grotesk',monospace;font-size:0.68rem;font-weight:700;color:#39ff14;letter-spacing:0.05em;text-transform:uppercase;",
+              note
+            )
+          );
+        }
+        statusTextEl.appendChild(box);
+      };
+
       if (result.accepted) {
         modalCard.classList.add('accepted');
         if (titleEl) {
-          titleEl.textContent = varT('var_overruled_title', 'DECISION OVERRULED! ⚽');
+          titleEl.textContent = varT('var_overruled_title', '');
           titleEl.style.color = '#39ff14';
         }
-
-        // If correct, refund the token (up to max 3 successful uses)
         varState.successfulUses++;
-        if (varState.successfulUses < varState.maxSuccess) {
-          varState.tokens = 1; // REFUND TOKEN!
-        } else {
-          varState.tokens = 0; // Reached max 3 successful appeals
-        }
+        varState.tokens = varState.successfulUses < varState.maxSuccess ? 1 : 0;
         if (badgeEl)
           badgeEl.textContent = varT(
             'var_left_badge',
@@ -6054,159 +5570,63 @@
             ? varT(
                 'var_token_refunded',
                 { used: varState.successfulUses, max: varState.maxSuccess },
-                `✓ TOKEN REFUNDED (1 VAR AVAILABLE • ${varState.successfulUses}/${varState.maxSuccess} USED)`
+                ''
               )
-            : varT('var_max_reviews_reached', '✓ MAX 3 VAR REVIEWS REACHED (0 LEFT)');
-
-        if (statusTextEl) {
-          statusTextEl.textContent = '';
-          const box = document.createElement('div');
-          box.setAttribute(
-            'style',
-            'background: rgba(57, 255, 20, 0.12); border: 1px solid rgba(57, 255, 20, 0.35); border-radius: 10px; padding: 12px; margin-top: 8px; text-align: left;'
-          );
-
-          const headerRow = document.createElement('div');
-          headerRow.setAttribute(
-            'style',
-            'display: flex; align-items: center; gap: 6px; margin-bottom: 6px;'
-          );
-          const iconEl = document.createElement('span');
-          iconEl.className = 'material-symbols-outlined text-sm';
-          iconEl.setAttribute('style', 'color: #39ff14;');
-          iconEl.setAttribute('aria-hidden', 'true');
-          iconEl.textContent = 'check_circle';
-          const headerLabel = document.createElement('span');
-          headerLabel.setAttribute(
-            'style',
-            'color: #39ff14; font-weight: 700; font-size: 0.75rem; text-transform: uppercase;'
-          );
-          headerLabel.textContent = varT('var_appeal_upheld', 'APPEAL UPHELD — DECISION OVERRULED');
-          headerRow.appendChild(iconEl);
-          headerRow.appendChild(headerLabel);
-
-          const reasonEl = document.createElement('p');
-          reasonEl.setAttribute(
-            'style',
-            'margin: 0 0 6px 0; color: #e5e2e1; font-size: 0.82rem; line-height: 1.4; font-family: system-ui, sans-serif;'
-          );
-          reasonEl.textContent =
-            result.reason ||
-            varT('var_criteria_met', 'Criteria met according to official records.');
-
-          const noteEl = document.createElement('div');
-          noteEl.setAttribute(
-            'style',
-            "font-family: 'Space Grotesk', monospace; font-size: 0.68rem; font-weight: 700; color: #39ff14; letter-spacing: 0.05em; text-transform: uppercase;"
-          );
-          noteEl.textContent = tokenStatusNote;
-
-          box.appendChild(headerRow);
-          box.appendChild(reasonEl);
-          box.appendChild(noteEl);
-          statusTextEl.appendChild(box);
-        }
+            : varT('var_max_reviews_reached', '');
+        const acceptedReason = result.reason || varT('var_criteria_met', '');
+        renderVarBox(
+          'background:rgba(57,255,20,0.12);border:1px solid rgba(57,255,20,0.35);',
+          '#39ff14',
+          'check_circle',
+          varT('var_appeal_upheld', ''),
+          acceptedReason,
+          tokenStatusNote
+        );
 
         if (dismissBtn) {
-          dismissBtn.textContent = varT('var_continue_match', 'CONTINUE MATCH');
-          dismissBtn.style.background = '#39ff14';
-          dismissBtn.style.color = '#000000';
-          dismissBtn.style.border = 'none';
-          dismissBtn.style.boxShadow = '0 0 15px rgba(57, 255, 20, 0.35)';
+          dismissBtn.textContent = varT('var_continue_match', 'CONTINUE');
+          Object.assign(dismissBtn.style, {
+            background: '#39ff14',
+            color: '#000',
+            border: 'none',
+            boxShadow: '0 0 15px rgba(57,255,20,0.35)',
+          });
         }
-
         if (opts.onVarAccepted) opts.onVarAccepted(result);
-
-        const acceptedReason =
-          result.reason || varT('var_criteria_met', 'Criteria met according to official records.');
-        const acceptedAnnouncement =
-          typeof FootyI18n !== 'undefined' && FootyI18n.t
-            ? FootyI18n.t('a11y_var_accepted', { reason: acceptedReason })
-            : isEsVar
-              ? `VAR corrige: apelación aceptada. ${acceptedReason}`
-              : `VAR overruled: appeal upheld. ${acceptedReason}`;
-        FootyAnnouncer.announce(acceptedAnnouncement, 'polite');
+        FootyAnnouncer.announce(
+          varT('a11y_var_accepted', { reason: acceptedReason }, acceptedReason),
+          'polite'
+        );
       } else if (result.isError) {
         modalCard.classList.add('var-error');
-        // Technical error — refund token and unmark player so they can retry
         varState.tokens = 1;
         varState.checkedPlayers.delete(normGuess);
         if (badgeEl) badgeEl.textContent = varT('var_left_badge', { count: 1 }, '1 left');
-
         if (titleEl) {
           titleEl.textContent = varT('var_unavailable_title', 'VAR UNAVAILABLE');
-          titleEl.style.color = '#f59e0b';
-          titleEl.style.fontStyle = 'italic';
-          titleEl.style.textShadow = '0 0 14px rgba(245, 158, 11, 0.35)';
+          Object.assign(titleEl.style, {
+            color: '#f59e0b',
+            fontStyle: 'italic',
+            textShadow: '0 0 14px rgba(245, 158, 11, 0.35)',
+          });
         }
-
         if (monitorEl) {
-          monitorEl.innerHTML = `
-                        <div class="fa-var-scanlines"></div>
-                        <div class="fa-var-rec-badge" style="color: #a3a3a3;">
-                            <span class="fa-var-rec-dot" style="background: #f59e0b; animation: none;"></span>
-                            <span>${varT('var_paused_replay', 'PAUSED • REPLAY')}</span>
-                        </div>
-                        <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 24px 12px; z-index: 1;">
-                            <div style="width: 40px; height: 40px; border-radius: 9999px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.12); display: flex; align-items: center; justify-content: center; color: #9ca3af;">
-                                <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                                    <path d="M6 5h4v14H6V5zm8 0h4v14h-4V5z"></path>
-                                </svg>
-                            </div>
-                            <span style="font-family: 'Space Grotesk', monospace; font-size: 0.65rem; font-weight: 700; letter-spacing: 0.12em; color: #737373; text-transform: uppercase;">
-                                ${varT('var_signal_interrupted', 'SIGNAL INTERRUPTED')}
-                            </span>
-                        </div>
-                    `;
+          monitorEl.innerHTML =
+            `<div class="fa-var-scanlines"></div><div class="fa-var-rec-badge" style="color:#a3a3a3;"><span class="fa-var-rec-dot" style="background:#f59e0b;animation:none;"></span><span>${varT('var_paused_replay', 'PAUSED • REPLAY')}</span></div>` +
+            `<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:24px 12px;z-index:1;"><div style="width:40px;height:40px;border-radius:9999px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);display:flex;align-items:center;justify-content:center;color:#9ca3af;"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6V5zm8 0h4v14h-4V5z"></path></svg></div>` +
+            `<span style="font-family:'Space Grotesk',monospace;font-size:0.65rem;font-weight:700;letter-spacing:0.12em;color:#737373;text-transform:uppercase;">${varT('var_signal_interrupted', 'SIGNAL INTERRUPTED')}</span></div>`;
         }
-
-        if (statusTextEl) {
-          statusTextEl.textContent = '';
-          const box = document.createElement('div');
-          box.setAttribute(
-            'style',
-            'background: rgba(245, 158, 11, 0.1); border: 1px solid rgba(245, 158, 11, 0.4); border-radius: 12px; padding: 14px; margin-top: 8px; text-align: left;'
-          );
-
-          const headingEl = document.createElement('div');
-          headingEl.setAttribute(
-            'style',
-            "font-family: 'Space Grotesk', monospace; color: #f59e0b; font-weight: 700; font-size: 0.75rem; letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 6px;"
-          );
-          headingEl.textContent = varT('var_technical_error', 'TECHNICAL ERROR — TOKEN RESTORED');
-
-          const reasonEl = document.createElement('p');
-          reasonEl.setAttribute(
-            'style',
-            'margin: 0 0 8px 0; color: #d4d4d4; font-size: 0.82rem; line-height: 1.45; font-family: system-ui, sans-serif;'
-          );
-          reasonEl.textContent =
-            result.reason ||
-            varT(
-              'var_timeout_default',
-              'VAR review server timed out. Your token has been restored.'
-            );
-
-          const noteEl = document.createElement('div');
-          noteEl.setAttribute(
-            'style',
-            "font-family: 'Space Grotesk', monospace; font-size: 0.68rem; font-weight: 700; color: #39ff14; letter-spacing: 0.05em; text-transform: uppercase;"
-          );
-          noteEl.textContent = varT('var_token_preserved', '1 VAR TOKEN PRESERVED FOR RETRY');
-
-          box.appendChild(headingEl);
-          box.appendChild(reasonEl);
-          box.appendChild(noteEl);
-          statusTextEl.appendChild(box);
-        }
-
+        const errorReason = result.reason || varT('var_timeout_default', '');
+        renderVarBox(
+          'background:rgba(245,158,11,0.1);border:1px solid rgba(245,158,11,0.4);',
+          '#f59e0b',
+          '',
+          varT('var_technical_error', 'TECHNICAL ERROR — TOKEN RESTORED'),
+          errorReason,
+          varT('var_token_preserved', '1 VAR TOKEN PRESERVED FOR RETRY')
+        );
         if (actionCont) {
-          actionCont.innerHTML = `
-                        <div class="fa-var-actions-grid">
-                            <button id="var-retry-btn" class="fa-var-retry-btn" type="button">${varT('var_retry_btn', 'RETRY VAR')}</button>
-                            <button id="var-dismiss-btn" class="fa-var-close-btn" type="button">${varT('var_close_btn', 'CLOSE')}</button>
-                        </div>
-                    `;
+          actionCont.innerHTML = `<div class="fa-var-actions-grid"><button id="var-retry-btn" class="fa-var-retry-btn" type="button">${varT('var_retry_btn', 'RETRY VAR')}</button><button id="var-dismiss-btn" class="fa-var-close-btn" type="button">${varT('var_close_btn', 'CLOSE')}</button></div>`;
           const retryBtn = actionCont.querySelector('#var-retry-btn');
           dismissBtn = actionCont.querySelector('#var-dismiss-btn');
           if (retryBtn) {
@@ -6220,95 +5640,43 @@
             };
           }
         }
-
-        const errorReason =
-          result.reason ||
-          varT('var_timeout_default', 'VAR review server timed out. Your token has been restored.');
-        const errorAnnouncement =
-          typeof FootyI18n !== 'undefined' && FootyI18n.t
-            ? FootyI18n.t('a11y_var_error', { reason: errorReason })
-            : isEsVar
-              ? `VAR no disponible. ${errorReason}`
-              : `VAR unavailable. ${errorReason}`;
-        FootyAnnouncer.announce(errorAnnouncement, 'assertive');
+        FootyAnnouncer.announce(
+          varT('a11y_var_error', { reason: errorReason }, errorReason),
+          'assertive'
+        );
       } else {
         modalCard.classList.add('rejected');
-        // If incorrect, DO NOT refund token!
         varState.tokens = 0;
-        if (badgeEl) badgeEl.textContent = varT('var_left_badge', { count: 0 }, '0 left');
-
+        if (badgeEl) badgeEl.textContent = varT('var_left_badge', { count: 0 }, '0');
         if (titleEl) {
-          titleEl.textContent = varT('var_decision_stands_title', 'DECISION STANDS ❌');
+          titleEl.textContent = varT('var_decision_stands_title', '');
           titleEl.style.color = '#ff4d4d';
         }
-
-        if (statusTextEl) {
-          statusTextEl.textContent = '';
-          const box = document.createElement('div');
-          box.setAttribute(
-            'style',
-            'background: rgba(255, 77, 77, 0.1); border: 1px solid rgba(255, 77, 77, 0.3); border-radius: 10px; padding: 14px; margin-top: 8px; text-align: left;'
-          );
-
-          const headerRow = document.createElement('div');
-          headerRow.setAttribute(
-            'style',
-            'display: flex; align-items: center; gap: 6px; margin-bottom: 6px;'
-          );
-          const iconEl = document.createElement('span');
-          iconEl.className = 'material-symbols-outlined text-sm';
-          iconEl.setAttribute('style', 'color: #ff4d4d;');
-          iconEl.setAttribute('aria-hidden', 'true');
-          iconEl.textContent = 'cancel';
-          const headerLabel = document.createElement('span');
-          headerLabel.setAttribute(
-            'style',
-            'color: #ff4d4d; font-weight: 700; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em;'
-          );
-          headerLabel.textContent = varT('var_challenge_failed', 'VAR CHALLENGE FAILED');
-          headerRow.appendChild(iconEl);
-          headerRow.appendChild(headerLabel);
-
-          const reasonEl = document.createElement('p');
-          reasonEl.setAttribute(
-            'style',
-            'margin: 0; color: #e5e2e1; font-size: 0.88rem; line-height: 1.4; font-family: system-ui, sans-serif;'
-          );
-          reasonEl.textContent =
-            result.reason ||
-            varT(
-              'var_challenge_failed_default',
-              'The VAR challenge failed and the decision stands.'
-            );
-
-          box.appendChild(headerRow);
-          box.appendChild(reasonEl);
-          statusTextEl.appendChild(box);
-        }
-
+        const rejectedReason = result.reason || varT('var_challenge_failed_default', '');
+        renderVarBox(
+          'background:rgba(255,77,77,0.1);border:1px solid rgba(255,77,77,0.3);',
+          '#ff4d4d',
+          'cancel',
+          varT('var_challenge_failed', ''),
+          rejectedReason,
+          ''
+        );
         if (dismissBtn) {
           dismissBtn.textContent = varT('var_close_btn', 'CLOSE');
-          dismissBtn.style.background = '#222';
-          dismissBtn.style.color = '#fff';
-          dismissBtn.style.border = '1px solid rgba(255,255,255,0.15)';
+          Object.assign(dismissBtn.style, {
+            background: '#222',
+            color: '#fff',
+            border: '1px solid rgba(255,255,255,0.15)',
+          });
         }
-
         if (opts.onVarRejected) opts.onVarRejected(result);
-
-        const rejectedReason =
-          result.reason ||
-          varT('var_challenge_failed_default', 'The VAR challenge failed and the decision stands.');
-        const rejectedAnnouncement =
-          typeof FootyI18n !== 'undefined' && FootyI18n.t
-            ? FootyI18n.t('a11y_var_rejected', { reason: rejectedReason })
-            : isEsVar
-              ? `VAR confirma: se mantiene la decisión. ${rejectedReason}`
-              : `VAR confirmed: decision stands. ${rejectedReason}`;
-        FootyAnnouncer.announce(rejectedAnnouncement, 'polite');
+        FootyAnnouncer.announce(
+          varT('a11y_var_rejected', { reason: rejectedReason }, rejectedReason),
+          'polite'
+        );
       }
 
       refreshAllWrongGuessVarButtons();
-
       if (actionCont) actionCont.style.display = 'block';
       FootyDialog.setDismissible(modalBackdrop, true);
       if (dismissBtn) {
@@ -6804,8 +6172,8 @@
    * @param {string} containerId — ID of the flex container for badges
    */
   function FootyWrongGuesses(sectionId, containerId) {
-    let section = document.getElementById(sectionId);
-    let container = document.getElementById(containerId);
+    let section = $id(sectionId);
+    let container = $id(containerId);
 
     // Auto-correct if arguments were passed in reverse
     if (
@@ -6840,24 +6208,18 @@
       if (badge.classList) badge.classList.add('has-var-action');
       if (existingBtn) return;
 
-      const isEs = typeof FootyI18n !== 'undefined' && FootyI18n.getLang() === 'es';
-      const btn = document.createElement('button');
+      const btn = $el('button');
       btn.type = 'button';
       btn.className = 'fa-wrong-var-btn';
-      btn.textContent =
-        typeof FootyI18n !== 'undefined' && FootyI18n.t
-          ? FootyI18n.t('var_check_btn', 'Check VAR')
-          : isEs
-            ? 'Revisar VAR'
-            : 'Check VAR';
+      btn.textContent = uiT('var_check_btn', 'Check VAR');
       if (typeof btn.setAttribute === 'function') {
         btn.setAttribute(
           'aria-label',
-          typeof FootyI18n !== 'undefined' && FootyI18n.t
-            ? FootyI18n.t('var_check_for_aria', { guess: appealOpts.guess })
-            : isEs
-              ? `Revisar VAR para ${appealOpts.guess}`
-              : `Check VAR for ${appealOpts.guess}`
+          uiT(
+            'var_check_for_aria',
+            { guess: appealOpts.guess },
+            `Check VAR for ${appealOpts.guess}`
+          )
         );
       }
       if (typeof btn.addEventListener === 'function') {
@@ -6919,7 +6281,7 @@
       }
 
       section?.classList.remove('hidden');
-      const badge = document.createElement('span');
+      const badge = $el('span');
       badge.className = 'fa-wrong-badge';
       if (badge.dataset) {
         badge.dataset.guessNorm = norm;
@@ -6928,7 +6290,7 @@
       }
 
       if (typeof badge.appendChild === 'function') {
-        const nameSpan = document.createElement('span');
+        const nameSpan = $el('span');
         nameSpan.className = 'fa-wrong-badge-name';
         nameSpan.textContent = text;
         badge.appendChild(nameSpan);
@@ -6991,12 +6353,11 @@
    */
   function buildBackInTimeLinks(gameId, maxDays, storage, currentPuzzleNum) {
     maxDays = maxDays || 7;
-    const isEs = typeof FootyI18n !== 'undefined' && FootyI18n.getLang() === 'es';
+    const isEs = isSpanishLocale();
     const resolvedPuzzleNum =
       typeof currentPuzzleNum === 'number' && currentPuzzleNum > 0
         ? currentPuzzleNum
         : getActiveGameMetadata().puzzleNum;
-
     const links = [];
     for (let d = 1; d <= maxDays; d++) {
       if (resolvedPuzzleNum > 0) {
@@ -7149,7 +6510,7 @@
       this.hideBanner();
 
       if (typeof FootyI18n !== 'undefined' && typeof toast === 'function') {
-        toast(FootyI18n.t('toast_consent_saved', 'Cookie preferences saved! 🍪'), 'success');
+        toast(_tKey('toast_consent_saved', ''), 'success');
       }
     },
 
@@ -7160,70 +6521,37 @@
     _syncBannerMetrics(banner) {
       if (!banner || typeof document === 'undefined') return;
       let heightPx = 0;
-      if (typeof banner.getBoundingClientRect === 'function') {
-        const rect = banner.getBoundingClientRect();
-        if (rect && rect.height > 0) {
-          if (
-            typeof window !== 'undefined' &&
-            typeof window.innerHeight === 'number' &&
-            window.innerHeight > 0 &&
-            typeof rect.top === 'number'
-          ) {
-            heightPx = Math.max(Math.ceil(rect.height), Math.ceil(window.innerHeight - rect.top));
-          } else {
-            heightPx = Math.ceil(rect.height);
-          }
-        }
+      const rect = banner.getBoundingClientRect?.();
+      if (rect?.height > 0) {
+        heightPx =
+          typeof window !== 'undefined' &&
+          typeof window.innerHeight === 'number' &&
+          window.innerHeight > 0 &&
+          typeof rect.top === 'number'
+            ? Math.max(Math.ceil(rect.height), Math.ceil(window.innerHeight - rect.top))
+            : Math.ceil(rect.height);
       }
       if (!heightPx && typeof banner.offsetHeight === 'number' && banner.offsetHeight > 0) {
         heightPx = Math.ceil(banner.offsetHeight);
       }
-      if (
-        document.documentElement &&
-        document.documentElement.style &&
-        typeof document.documentElement.style.setProperty === 'function'
-      ) {
-        document.documentElement.style.setProperty('--fa-consent-height', `${heightPx}px`);
-      }
-      if (
-        document.body &&
-        document.body.classList &&
-        typeof document.body.classList.add === 'function'
-      ) {
-        document.body.classList.add('fa-consent-open');
-      }
+      document.documentElement?.style?.setProperty?.('--fa-consent-height', `${heightPx}px`);
+      document.body?.classList?.add?.('fa-consent-open');
     },
 
     _clearBannerMetrics() {
       if (typeof document !== 'undefined') {
-        if (
-          document.documentElement &&
-          document.documentElement.style &&
-          typeof document.documentElement.style.setProperty === 'function'
-        ) {
-          document.documentElement.style.setProperty('--fa-consent-height', '0px');
-        }
-        if (
-          document.body &&
-          document.body.classList &&
-          typeof document.body.classList.remove === 'function'
-        ) {
-          document.body.classList.remove('fa-consent-open');
-        }
+        document.documentElement?.style?.setProperty?.('--fa-consent-height', '0px');
+        document.body?.classList?.remove?.('fa-consent-open');
       }
-      if (
-        this._resizeHandler &&
-        typeof window !== 'undefined' &&
-        typeof window.removeEventListener === 'function'
-      ) {
-        window.removeEventListener('resize', this._resizeHandler);
+      if (this._resizeHandler && typeof window !== 'undefined') {
+        window.removeEventListener?.('resize', this._resizeHandler);
         this._resizeHandler = null;
       }
     },
 
     showBanner(options = {}) {
       const opts = options || {};
-      const existing = document.getElementById('fa-cookie-consent-banner');
+      const existing = $id('fa-cookie-consent-banner');
       if (existing) {
         if (this._hideTimer) {
           clearTimeout(this._hideTimer);
@@ -7236,57 +6564,30 @@
         return;
       }
 
-      const banner = document.createElement('div');
+      const banner = $el('div');
       banner.id = 'fa-cookie-consent-banner';
       banner.className = 'fa-consent-banner';
       banner.setAttribute('role', 'region');
       banner.setAttribute('aria-labelledby', 'fa-consent-title');
 
-      const pathname =
-        typeof window !== 'undefined' &&
-        window.location &&
-        typeof window.location.pathname === 'string'
-          ? window.location.pathname
-          : '';
-      const isEsPath = pathname === '/es' || pathname.startsWith('/es/');
-      const isEs = typeof FootyI18n !== 'undefined' ? FootyI18n.getLang() === 'es' : isEsPath;
+      const isEs = isSpanishLocale();
       const privacyPath = isEs ? '/es/privacy.html' : '/privacy.html';
       const termsPath = isEs ? '/es/terms.html' : '/terms.html';
-      const legalHreflang = '';
-      const legalLangCue = '';
+      const title = uiT('cookie_consent_title', 'COOKIE PREFERENCES');
+      const msg = uiT('cookie_consent_msg', '');
+      const privacyText = uiT('cookie_privacy_link', 'Privacy');
+      const termsText = uiT('cookie_terms_link', 'Terms');
+      const declineText = uiT('cookie_consent_decline', 'DECLINE');
+      const acceptText = uiT('cookie_consent_accept', 'ACCEPT');
 
-      const t = (key, fallback) =>
-        typeof FootyI18n !== 'undefined' ? FootyI18n.t(key, fallback) : fallback;
-
-      const title = t('cookie_consent_title', 'COOKIE PREFERENCES');
-      const msg = t('cookie_consent_msg', 'We use cookies for gameplay analytics.');
-      const privacyText = t('cookie_privacy_link', 'Privacy Policy');
-      const termsText = t('cookie_terms_link', 'Terms');
-      const declineText = t('cookie_consent_decline', 'DECLINE');
-      const acceptText = t('cookie_consent_accept', 'ACCEPT ALL');
-
-      banner.innerHTML = `
-                <div class="fa-consent-content">
-                    <h2 id="fa-consent-title" tabindex="-1" class="sr-only">${title}</h2>
-                    <div class="fa-consent-copy">
-                        <span class="material-symbols-outlined text-accent fa-consent-icon select-none" aria-hidden="true">cookie</span>
-                        <p class="fa-consent-text">
-                            ${msg}
-                            <a href="${privacyPath}"${legalHreflang} class="text-accent underline hover:brightness-110 transition-colors">${privacyText}${legalLangCue}</a>
-                            <span class="text-white/30" aria-hidden="true">&middot;</span>
-                            <a href="${termsPath}"${legalHreflang} class="text-accent underline hover:brightness-110 transition-colors">${termsText}${legalLangCue}</a>
-                        </p>
-                    </div>
-                    <div class="fa-consent-actions">
-                        <button id="fa-consent-decline" type="button" class="fa-consent-btn bg-surface-container-high border border-white/10 hover:border-white/20 text-on-surface-variant hover:text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer">
-                            ${declineText}
-                        </button>
-                        <button id="fa-consent-accept" type="button" class="fa-consent-btn bg-accent text-black font-bold uppercase tracking-wider rounded-xl text-xs hover:brightness-110 active:scale-95 transition-all shadow-lg shadow-accent/20 cursor-pointer">
-                            ${acceptText}
-                        </button>
-                    </div>
-                </div>
-            `;
+      banner.innerHTML =
+        `<div class="fa-consent-content"><h2 id="fa-consent-title" tabindex="-1" class="sr-only">${title}</h2>` +
+        `<div class="fa-consent-copy"><span class="material-symbols-outlined text-accent fa-consent-icon select-none" aria-hidden="true">cookie</span>` +
+        `<p class="fa-consent-text">${msg} <a href="${privacyPath}" class="text-accent underline hover:brightness-110 transition-colors">${privacyText}</a> ` +
+        `<span class="text-white/30" aria-hidden="true">&middot;</span> ` +
+        `<a href="${termsPath}" class="text-accent underline hover:brightness-110 transition-colors">${termsText}</a></p></div>` +
+        `<div class="fa-consent-actions"><button id="fa-consent-decline" type="button" class="fa-consent-btn bg-surface-container-high border border-white/10 hover:border-white/20 text-on-surface-variant hover:text-white rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer">${declineText}</button>` +
+        `<button id="fa-consent-accept" type="button" class="fa-consent-btn bg-accent text-black font-bold uppercase tracking-wider rounded-xl text-xs hover:brightness-110 active:scale-95 transition-all shadow-lg shadow-accent/20 cursor-pointer">${acceptText}</button></div></div>`;
 
       if (document.body && typeof document.body.appendChild === 'function') {
         document.body.appendChild(banner);
@@ -7296,7 +6597,7 @@
       if (typeof window !== 'undefined') {
         if (typeof window.requestAnimationFrame === 'function') {
           window.requestAnimationFrame(() => {
-            const liveBanner = document.getElementById('fa-cookie-consent-banner');
+            const liveBanner = $id('fa-cookie-consent-banner');
             if (liveBanner) this._syncBannerMetrics(liveBanner);
           });
         }
@@ -7305,21 +6606,21 @@
             window.removeEventListener('resize', this._resizeHandler);
           }
           this._resizeHandler = () => {
-            const liveBanner = document.getElementById('fa-cookie-consent-banner');
+            const liveBanner = $id('fa-cookie-consent-banner');
             if (liveBanner) this._syncBannerMetrics(liveBanner);
           };
           window.addEventListener('resize', this._resizeHandler);
         }
       }
 
-      const acceptBtn = document.getElementById('fa-consent-accept');
+      const acceptBtn = $id('fa-consent-accept');
       if (acceptBtn) {
         acceptBtn.addEventListener('click', () => {
           this.setConsent('granted');
         });
       }
 
-      const declineBtn = document.getElementById('fa-consent-decline');
+      const declineBtn = $id('fa-consent-decline');
       if (declineBtn) {
         declineBtn.addEventListener('click', () => {
           this.setConsent('denied');
@@ -7338,9 +6639,9 @@
               banner.querySelector('#fa-consent-accept') ||
               banner.querySelector('#fa-consent-title')
             : null) ||
-          document.getElementById('fa-consent-decline') ||
-          document.getElementById('fa-consent-accept') ||
-          document.getElementById('fa-consent-title');
+          $id('fa-consent-decline') ||
+          $id('fa-consent-accept') ||
+          $id('fa-consent-title');
         if (focusTarget && typeof focusTarget.focus === 'function') {
           try {
             focusTarget.focus({ preventScroll: true });
@@ -7352,7 +6653,7 @@
     },
 
     hideBanner() {
-      const el = document.getElementById('fa-cookie-consent-banner');
+      const el = $id('fa-cookie-consent-banner');
       const triggerEl = this._lastTriggerEl;
       this._lastTriggerEl = null;
       this._clearBannerMetrics();
@@ -7584,7 +6885,7 @@
     if (permMatch) {
       puzzleNum = parseInt(permMatch[1], 10);
     }
-    const badgeEl = document.getElementById('puzzle-badge');
+    const badgeEl = $id('puzzle-badge');
     if (badgeEl) {
       const badgeText = badgeEl.textContent || '';
       const numMatch = badgeText.match(/#(\d+)/);
@@ -7857,7 +7158,7 @@
       },
       body: JSON.stringify(payload),
     }).catch((err) => {
-      console.error('[FootyUI] Event tracking error:', err);
+      console.error('Track:', err);
     });
   }
 
@@ -7937,7 +7238,7 @@
         try {
           onApply(cachedOverrides);
         } catch (applyErr) {
-          console.debug('[FootyUI] Cached overrides apply error:', applyErr);
+          console.debug('Overrides:', applyErr);
         }
       }
       return;
@@ -7962,7 +7263,7 @@
       }
     } catch (err) {
       // Non-blocking background sync
-      console.debug('[FootyUI] Cloud overrides sync error:', err);
+      console.debug('Overrides sync:', err);
     }
   }
 
@@ -8058,15 +7359,14 @@
   }
 
   function initFeedbackSystem() {
-    if (document.getElementById('fa-feedback-modal')) {
+    if ($id('fa-feedback-modal')) {
       return;
     }
     const isEs = isSpanishLocale();
-    const t = (key, fallback) =>
-      typeof FootyI18n !== 'undefined' && FootyI18n.t ? FootyI18n.t(key, fallback) : fallback;
+    const t = _tKey;
 
     // Create feedback trigger (docked in footer on <1024px, fixed bottom-left on >=1024px)
-    const trigger = document.createElement('button');
+    const trigger = $el('button');
     trigger.type = 'button';
     trigger.className = 'fa-feedback-trigger';
     trigger.id = 'fa-feedback-btn';
@@ -8074,7 +7374,7 @@
             <span class="material-symbols-outlined" style="font-size: 18px" aria-hidden="true">rate_review</span>
             <span>${t('feedback', isEs ? 'Comentarios' : 'Feedback')}</span>
         `;
-    const dock = document.createElement('div');
+    const dock = $el('div');
     dock.className = 'fa-feedback-dock';
     dock.appendChild(trigger);
 
@@ -8092,74 +7392,63 @@
     const submittingLabel = t('feedback_submitting_btn', isEs ? 'ENVIANDO...' : 'SUBMITTING...');
 
     // Create modal
-    const modal = document.createElement('div');
+    const modal = $el('div');
     modal.className = 'fa-feedback-modal-backdrop hidden';
     modal.id = 'fa-feedback-modal';
     modal.setAttribute('role', 'dialog');
     modal.setAttribute('aria-modal', 'true');
     modal.setAttribute('aria-labelledby', 'fa-feedback-title');
-    modal.innerHTML = `
-            <div class="fa-feedback-modal-card">
-                <button id="fa-feedback-close" aria-label="${t('feedback_close_aria', isEs ? 'Cerrar comentarios' : 'Close feedback')}" class="absolute top-4 right-4 text-on-surface-variant hover:text-white transition-colors" type="button">
-                    <span class="material-symbols-outlined text-2xl" aria-hidden="true">close</span>
-                </button>
-                <h2 id="fa-feedback-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide mb-2">${t('feedback_modal_title_puzzle', isEs ? 'REPORTAR PROBLEMA DEL PUZZLE' : 'REPORT PUZZLE ISSUE')}</h2>
-                <div id="fa-feedback-context-pill" class="fa-feedback-context-pill hidden" aria-live="polite"></div>
-                <p id="fa-feedback-subtitle" class="text-on-surface-variant text-xs mb-4">${t('feedback_modal_subtitle', isEs ? '¿Tienes una sugerencia o encontraste un error? ¡Cuéntanos!' : 'Have a bug report or a suggestion? Let us know!')}</p>
-
-                <form id="fa-feedback-form" class="space-y-4 text-left">
-                    <div>
-                        <label for="fa-feedback-category" class="block text-[10px] font-mono uppercase tracking-widest text-on-surface-variant mb-1.5">${t('feedback_category_label', isEs ? 'Categoría' : 'Category')}</label>
-                        <select id="fa-feedback-category" class="fa-feedback-input" style="color-scheme: dark;" required>
-                            <option value="Wrong / Missing Answer">${t('feedback_cat_wrong_answer', isEs ? 'Respuesta Incorrecta / Faltante' : 'Wrong / Missing Answer')}</option>
-                            <option value="Player / Transfer Data Error">${t('feedback_cat_data_error', isEs ? 'Error de Datos de Jugador / Fichaje' : 'Player / Transfer Data Error')}</option>
-                            <option value="Bug Report">${t('feedback_cat_bug_report', isEs ? 'Reporte de Error' : 'Bug Report')}</option>
-                            <option value="Suggestion">${t('feedback_cat_suggestion', isEs ? 'Sugerencia' : 'Suggestion')}</option>
-                            <option value="General Contact">${t('feedback_cat_general_contact', isEs ? 'Contacto General' : 'General Contact')}</option>
-                        </select>
-                    </div>
-
-                    <div>
-                        <label for="fa-feedback-message" class="block text-[10px] font-mono uppercase tracking-widest text-on-surface-variant mb-1.5">${t('feedback_message_label', isEs ? 'Tu Mensaje' : 'Your Message')}</label>
-                        <textarea id="fa-feedback-message" rows="3" class="fa-feedback-input" placeholder="${t('feedback_message_placeholder', isEs ? 'Describe el jugador faltante, club incorrecto o error...' : 'Describe the missing player, wrong club, or bug...')}" required></textarea>
-                    </div>
-
-                    <div>
-                        <label for="fa-feedback-email" class="block text-[10px] font-mono uppercase tracking-widest text-on-surface-variant mb-1.5">${t('feedback_email_label', isEs ? 'Correo Electrónico (Opcional)' : 'Email (Optional)')}</label>
-                        <input type="email" id="fa-feedback-email" class="fa-feedback-input" placeholder="${t('feedback_email_placeholder', isEs ? 'tu@correo.com' : 'your@email.com')}">
-                    </div>
-
-                    <div id="fa-feedback-error" class="fa-feedback-error hidden" role="alert">
-                        <span id="fa-feedback-error-msg"></span>
-                        <button type="button" id="fa-feedback-retry" class="fa-feedback-retry-btn">${isEs ? 'REINTENTAR' : 'RETRY'}</button>
-                    </div>
-
-                    <div class="pt-1">
-                        <button type="submit" id="fa-feedback-submit" class="w-full py-3 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-2">
-                            ${submitLabel}
-                        </button>
-                    </div>
-                </form>
-
-                <p class="fa-feedback-secondary-links">
-                    ${t('feedback_full_form_label', isEs ? 'Formulario:' : 'Full form:')} <a id="fa-feedback-report-bug-link" href="${reportBugPath}">${reportBugPath}</a>
-                    <span aria-hidden="true"> · </span>
-                    ${t('feedback_contact_label', isEs ? 'Contacto:' : 'Contact:')} <a id="fa-feedback-contact-link" href="${contactPath}">${contactPath}</a>
-                </p>
-            </div>
-        `;
+    const lblCls =
+      'block text-[10px] font-mono uppercase tracking-widest text-on-surface-variant mb-1.5';
+    const cats = [
+      ['Wrong / Missing Answer', 'feedback_cat_wrong_answer'],
+      ['Player / Transfer Data Error', 'feedback_cat_data_error'],
+      ['Bug Report', 'feedback_cat_bug_report'],
+      ['Suggestion', 'feedback_cat_suggestion'],
+      ['General Contact', 'feedback_cat_general_contact'],
+    ];
+    modal.innerHTML =
+      `<div class="fa-feedback-modal-card">` +
+      `<button id="fa-feedback-close" aria-label="${t('feedback_close_aria', 'Close')}" class="absolute top-4 right-4 text-on-surface-variant hover:text-white transition-colors" type="button"><span class="material-symbols-outlined text-2xl" aria-hidden="true">close</span></button>` +
+      `<h2 id="fa-feedback-title" class="font-headline text-2xl text-accent uppercase italic tracking-wide mb-2">${t('feedback_modal_title_puzzle', '')}</h2>` +
+      `<div id="fa-feedback-context-pill" class="fa-feedback-context-pill hidden" aria-live="polite"></div>` +
+      `<p id="fa-feedback-subtitle" class="text-on-surface-variant text-xs mb-4">${t('feedback_modal_subtitle', '')}</p>` +
+      `<form id="fa-feedback-form" class="space-y-4 text-left">` +
+      `<div><label for="fa-feedback-category" class="${lblCls}">${t('feedback_category_label', 'Category')}</label>` +
+      `<select id="fa-feedback-category" class="fa-feedback-input" style="color-scheme: dark;" required>${cats.map(([v, k]) => `<option value="${v}">${t(k, v)}</option>`).join('')}</select></div>` +
+      `<div><label for="fa-feedback-message" class="${lblCls}">${t('feedback_message_label', 'Message')}</label>` +
+      `<textarea id="fa-feedback-message" rows="3" class="fa-feedback-input" placeholder="${t('feedback_message_placeholder', '')}" required></textarea></div>` +
+      `<div><label for="fa-feedback-email" class="${lblCls}">${t('feedback_email_label', 'Email')}</label>` +
+      `<input type="email" id="fa-feedback-email" class="fa-feedback-input" placeholder="${t('feedback_email_placeholder', '')}"></div>` +
+      `<div id="fa-feedback-error" class="fa-feedback-error hidden" role="alert"><span id="fa-feedback-error-msg"></span><button type="button" id="fa-feedback-retry" class="fa-feedback-retry-btn">${isEs ? 'REINTENTAR' : 'RETRY'}</button></div>` +
+      `<div class="pt-1"><button type="submit" id="fa-feedback-submit" class="w-full py-3 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-2">${submitLabel}</button></div></form>` +
+      `<p class="fa-feedback-secondary-links">${t('feedback_full_form_label', '')} <a id="fa-feedback-report-bug-link" href="${reportBugPath}">${reportBugPath}</a><span aria-hidden="true"> · </span>${t('feedback_contact_label', '')} <a id="fa-feedback-contact-link" href="${contactPath}">${contactPath}</a></p></div>`;
     document.body.appendChild(modal);
 
-    const titleEl = modal.querySelector('#fa-feedback-title');
-    const subtitleEl = modal.querySelector('#fa-feedback-subtitle');
-    const contextPillEl = modal.querySelector('#fa-feedback-context-pill');
-    const reportBugLinkEl = modal.querySelector('#fa-feedback-report-bug-link');
-    const categoryEl = modal.querySelector('#fa-feedback-category');
-    const messageEl = modal.querySelector('#fa-feedback-message');
-    const emailEl = modal.querySelector('#fa-feedback-email');
-    const errorBox = modal.querySelector('#fa-feedback-error');
-    const errorMsgEl = modal.querySelector('#fa-feedback-error-msg');
-    const retryBtn = modal.querySelector('#fa-feedback-retry');
+    const fq = (s) => modal.querySelector(`#fa-feedback-${s}`);
+    const [
+      titleEl,
+      subtitleEl,
+      contextPillEl,
+      reportBugLinkEl,
+      categoryEl,
+      messageEl,
+      emailEl,
+      errorBox,
+      errorMsgEl,
+      retryBtn,
+    ] = [
+      'title',
+      'subtitle',
+      'context-pill',
+      'report-bug-link',
+      'category',
+      'message',
+      'email',
+      'error',
+      'error-msg',
+      'retry',
+    ].map(fq);
 
     let activeFeedbackContext = {
       gameId: 'lobby',
@@ -8305,20 +7594,13 @@
       const email = emailEl ? emailEl.value : '';
 
       const meta = getActiveGameMetadata();
-      const gameId = activeFeedbackContext.gameId || meta.gameId || 'lobby';
-      const puzzleNum =
-        activeFeedbackContext.puzzleNum !== undefined
-          ? activeFeedbackContext.puzzleNum
-          : meta.puzzleNum;
-      const puzzleId =
-        activeFeedbackContext.puzzleId !== undefined
-          ? activeFeedbackContext.puzzleId
-          : meta.puzzleId;
-      const isBackInTime =
-        activeFeedbackContext.isBackInTime !== undefined
-          ? activeFeedbackContext.isBackInTime
-          : meta.isBackInTime;
-      const guess = activeFeedbackContext.guess || '';
+      const {
+        gameId = meta.gameId || 'lobby',
+        puzzleNum = meta.puzzleNum,
+        puzzleId = meta.puzzleId,
+        isBackInTime = meta.isBackInTime,
+        guess = '',
+      } = activeFeedbackContext;
 
       clearFeedbackError();
       submitBtn.disabled = true;
@@ -8350,7 +7632,7 @@
         if (emailEl) emailEl.value = '';
         closeModal();
       } catch (err) {
-        console.error('[FootyUI] Feedback submission error:', err);
+        console.error('Feedback:', err);
         const fallbackError = isEs
           ? 'No se pudieron enviar tus comentarios. Conservamos tu mensaje — intenta de nuevo.'
           : 'Could not send feedback. Your message was preserved — please try again.';
@@ -8442,61 +7724,31 @@
     try {
       localStorage.setItem('playmaker_pwa_dismissed', Date.now().toString());
     } catch (e) {}
-    const el = document.getElementById('fa-pwa-banner-wrap');
+    const el = $id('fa-pwa-banner-wrap');
     if (el) el.remove();
     trackEvent('pwa_prompt_dismissed');
   }
 
   function showIOSInstallSheet() {
-    if (document.getElementById('fa-pwa-ios-modal')) return;
-
-    const pwaT = (key, paramsOrFallback, fallbackStr) => {
-      if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function') {
-        return FootyI18n.t(key, paramsOrFallback);
-      }
-      if (typeof fallbackStr === 'string') return fallbackStr;
-      return typeof paramsOrFallback === 'string' ? paramsOrFallback : key;
-    };
+    if ($id('fa-pwa-ios-modal')) return;
     const shareIconHtml =
       '<span class="material-symbols-outlined" style="font-size:16px; vertical-align:middle; color:#39ff14;" aria-hidden="true">ios_share</span>';
-
-    const overlay = document.createElement('div');
+    const overlay = $el('div');
     overlay.id = 'fa-pwa-ios-modal';
     overlay.className = 'fa-pwa-ios-modal-overlay';
-    overlay.innerHTML = `
-            <div class="fa-pwa-ios-sheet">
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
-                    <div style="display:flex; align-items:center; gap:10px;">
-                        <span class="material-symbols-outlined" style="color:#39ff14; font-size:24px;" aria-hidden="true">install_mobile</span>
-                        <h3 id="fa-pwa-ios-title" style="font-family:'Space Grotesk',system-ui,sans-serif; font-size:1.1rem; font-weight:700; margin:0;">${pwaT('pwa_ios_title', 'Install Playmaker')}</h3>
-                    </div>
-                    <button id="fa-pwa-ios-close" type="button" class="fa-pwa-btn-close" aria-label="${pwaT('pwa_close_label', 'Close')}">
-                        <span class="material-symbols-outlined" aria-hidden="true">close</span>
-                    </button>
-                </div>
-                <p style="font-size:0.85rem; color:rgba(255,255,255,0.7); margin-bottom:16px;">
-                    ${pwaT('pwa_ios_desc', 'Install this app on your iPhone or iPad for the best fullscreen arcade experience:')}
-                </p>
-                <div class="fa-pwa-ios-step">
-                    <span class="fa-pwa-ios-step-num">1</span>
-                    <span>${pwaT('pwa_ios_step1_pre', 'Tap the')} <strong>${pwaT('pwa_ios_step1_share', 'Share')}</strong> ${pwaT('pwa_ios_step1_post', { icon: shareIconHtml }, `button ${shareIconHtml} in Safari's toolbar`)}</span>
-                </div>
-                <div class="fa-pwa-ios-step">
-                    <span class="fa-pwa-ios-step-num">2</span>
-                    <span>${pwaT('pwa_ios_step2_pre', 'Scroll down and tap')} <strong>${pwaT('pwa_ios_step2_add', 'Add to Home Screen')}</strong> <span class="material-symbols-outlined" style="font-size:16px; vertical-align:middle; color:#39ff14;" aria-hidden="true">add_box</span></span>
-                </div>
-                <button id="fa-pwa-ios-done" type="button" class="fa-pwa-btn-install" style="width:100%; justify-content:center; margin-top:16px; padding:12px;">
-                    ${pwaT('pwa_ios_done', 'Got It!')}
-                </button>
-            </div>
-        `;
-
+    overlay.innerHTML =
+      `<div class="fa-pwa-ios-sheet"><div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">` +
+      `<div style="display:flex; align-items:center; gap:10px;"><span class="material-symbols-outlined" style="color:#39ff14; font-size:24px;" aria-hidden="true">install_mobile</span>` +
+      `<h3 id="fa-pwa-ios-title" style="font-family:'Space Grotesk',system-ui,sans-serif; font-size:1.1rem; font-weight:700; margin:0;">${uiT('pwa_ios_title', 'Install Playmaker')}</h3></div>` +
+      `<button id="fa-pwa-ios-close" type="button" class="fa-pwa-btn-close" aria-label="${uiT('pwa_close_label', 'Close')}"><span class="material-symbols-outlined" aria-hidden="true">close</span></button></div>` +
+      `<p style="font-size:0.85rem; color:rgba(255,255,255,0.7); margin-bottom:16px;">${uiT('pwa_ios_desc', '')}</p>` +
+      `<div class="fa-pwa-ios-step"><span class="fa-pwa-ios-step-num">1</span><span>${uiT('pwa_ios_step1_pre', '')} <strong>${uiT('pwa_ios_step1_share', 'Share')}</strong> ${uiT('pwa_ios_step1_post', { icon: shareIconHtml }, shareIconHtml)}</span></div>` +
+      `<div class="fa-pwa-ios-step"><span class="fa-pwa-ios-step-num">2</span><span>${uiT('pwa_ios_step2_pre', '')} <strong>${uiT('pwa_ios_step2_add', '')}</strong> <span class="material-symbols-outlined" style="font-size:16px; vertical-align:middle; color:#39ff14;" aria-hidden="true">add_box</span></span></div>` +
+      `<button id="fa-pwa-ios-done" type="button" class="fa-pwa-btn-install" style="width:100%; justify-content:center; margin-top:16px; padding:12px;">${uiT('pwa_ios_done', 'Got It!')}</button></div>`;
     document.body.appendChild(overlay);
 
-    const closeBtn =
-      overlay.querySelector('#fa-pwa-ios-close') || document.getElementById('fa-pwa-ios-close');
-    const doneBtn =
-      overlay.querySelector('#fa-pwa-ios-done') || document.getElementById('fa-pwa-ios-done');
+    const closeBtn = overlay.querySelector('#fa-pwa-ios-close') || $id('fa-pwa-ios-close');
+    const doneBtn = overlay.querySelector('#fa-pwa-ios-done') || $id('fa-pwa-ios-done');
     let sheetClosed = false;
     const closeSheet = () => {
       if (sheetClosed) return;
@@ -8505,13 +7757,11 @@
       overlay.remove();
       dismissPWAPrompt();
     };
-
-    if (closeBtn) closeBtn.addEventListener('click', closeSheet);
-    if (doneBtn) doneBtn.addEventListener('click', closeSheet);
+    closeBtn?.addEventListener('click', closeSheet);
+    doneBtn?.addEventListener('click', closeSheet);
     overlay.addEventListener('click', (e) => {
       if (e.target === overlay) closeSheet();
     });
-
     FootyDialog.open(overlay, {
       labelledBy: 'fa-pwa-ios-title',
       onRequestClose: closeSheet,
@@ -8519,81 +7769,40 @@
   }
 
   function renderPWABanner() {
-    if (
-      isAppInstalled() ||
-      isPWADismissedRecently() ||
-      document.getElementById('fa-pwa-banner-wrap')
-    ) {
+    if (isAppInstalled() || isPWADismissedRecently() || $id('fa-pwa-banner-wrap')) {
       return;
     }
-
-    const pwaT = (key, fallback) =>
-      typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
-        ? FootyI18n.t(key, fallback)
-        : fallback;
-
-    const iconPath = '/assets/favicon.png';
-
-    const wrap = document.createElement('div');
+    const wrap = $el('div');
     wrap.id = 'fa-pwa-banner-wrap';
     wrap.className = 'fa-pwa-banner-wrap';
-    wrap.innerHTML = `
-            <div class="fa-pwa-banner">
-                <img src="${iconPath}" alt="${pwaT('pwa_icon_alt', 'Playmaker Icon')}" class="fa-pwa-icon" onerror="this.src='https://playmaker.best/assets/favicon.png'" />
-                <div class="fa-pwa-content">
-                    <div class="fa-pwa-title">
-                        Playmaker <span class="fa-pwa-badge">${pwaT('pwa_badge_app', 'App')}</span>
-                    </div>
-                    <div class="fa-pwa-desc">
-                        ${pwaT('pwa_banner_desc', 'Install for instant daily quizzes & streak tracking!')}
-                    </div>
-                </div>
-                <div class="fa-pwa-actions">
-                    <button id="fa-pwa-btn-install" class="fa-pwa-btn-install" aria-label="${pwaT('pwa_install_label', 'Install App')}">
-                        <span class="material-symbols-outlined" style="font-size:16px;" aria-hidden="true">download</span> ${pwaT('pwa_install_btn', 'Install')}
-                    </button>
-                    <button id="fa-pwa-btn-close" class="fa-pwa-btn-close" aria-label="${pwaT('pwa_dismiss_label', 'Dismiss banner')}">
-                        <span class="material-symbols-outlined" style="font-size:18px;" aria-hidden="true">close</span>
-                    </button>
-                </div>
-            </div>
-        `;
-
+    const iconPath = '/assets/favicon.png';
+    wrap.innerHTML =
+      `<div class="fa-pwa-banner"><img src="${iconPath}" alt="${uiT('pwa_icon_alt', 'Playmaker Icon')}" class="fa-pwa-icon" onerror="this.src='https://playmaker.best/assets/favicon.png'" />` +
+      `<div class="fa-pwa-content"><div class="fa-pwa-title">Playmaker <span class="fa-pwa-badge">${uiT('pwa_badge_app', 'App')}</span></div>` +
+      `<div class="fa-pwa-desc">${uiT('pwa_banner_desc', '')}</div></div>` +
+      `<div class="fa-pwa-actions"><button id="fa-pwa-btn-install" class="fa-pwa-btn-install" aria-label="${uiT('pwa_install_label', 'Install App')}"><span class="material-symbols-outlined" style="font-size:16px;" aria-hidden="true">download</span> ${uiT('pwa_install_btn', 'Install')}</button>` +
+      `<button id="fa-pwa-btn-close" class="fa-pwa-btn-close" aria-label="${uiT('pwa_dismiss_label', 'Dismiss banner')}"><span class="material-symbols-outlined" style="font-size:18px;" aria-hidden="true">close</span></button></div></div>`;
     document.body.appendChild(wrap);
     trackEvent('pwa_banner_shown');
 
-    const installBtn = document.getElementById('fa-pwa-btn-install');
-    const closeBtn = document.getElementById('fa-pwa-btn-close');
-
-    if (installBtn) {
-      installBtn.addEventListener('click', async () => {
-        trackEvent('pwa_install_click');
-        if (deferredInstallPrompt) {
-          deferredInstallPrompt.prompt();
-          const { outcome } = await deferredInstallPrompt.userChoice;
-          trackEvent('pwa_prompt_outcome', { outcome });
-          if (outcome === 'accepted') {
-            wrap.remove();
-          }
-          deferredInstallPrompt = null;
-        } else if (isIOSDevice()) {
-          showIOSInstallSheet();
-        } else {
-          // Fallback guidance for desktop / general browsers without prompt
-          toast(
-            pwaT(
-              'pwa_fallback_guidance',
-              'Tap your browser settings menu (⋮) and select "Install App" or "Add to Home Screen".'
-            )
-          );
-          dismissPWAPrompt();
-        }
-      });
-    }
-
-    if (closeBtn) {
-      closeBtn.addEventListener('click', dismissPWAPrompt);
-    }
+    const installBtn = $id('fa-pwa-btn-install');
+    const closeBtn = $id('fa-pwa-btn-close');
+    installBtn?.addEventListener('click', async () => {
+      trackEvent('pwa_install_click');
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        const { outcome } = await deferredInstallPrompt.userChoice;
+        trackEvent('pwa_prompt_outcome', { outcome });
+        if (outcome === 'accepted') wrap.remove();
+        deferredInstallPrompt = null;
+      } else if (isIOSDevice()) {
+        showIOSInstallSheet();
+      } else {
+        toast(uiT('pwa_fallback_guidance', ''));
+        dismissPWAPrompt();
+      }
+    });
+    closeBtn?.addEventListener('click', dismissPWAPrompt);
   }
 
   function initPWAInstall() {
@@ -8604,7 +7813,7 @@
       window.addEventListener('load', () => {
         const swUrl = '/sw.js';
         navigator.serviceWorker.register(swUrl).catch((err) => {
-          console.debug('[FootyUI] SW registration note:', err);
+          console.debug('SW:', err);
         });
       });
     }
@@ -8624,7 +7833,7 @@
 
     window.addEventListener('appinstalled', () => {
       trackEvent('pwa_installed_success');
-      const wrap = document.getElementById('fa-pwa-banner-wrap');
+      const wrap = $id('fa-pwa-banner-wrap');
       if (wrap) wrap.remove();
     });
   }
@@ -8756,18 +7965,18 @@
   function initLanguageSwitcher(containerId = 'lang-switcher') {
     initDelegatedAnalyticsTracking();
     if (typeof FootyI18n === 'undefined') return;
-    const container = document.getElementById(containerId);
+    const container = $id(containerId);
     if (container) {
       const isEs = FootyI18n.getLang() === 'es';
-      const enTitle = FootyI18n.t('switch_to_en_title', 'Switch to English');
-      const esTitle = FootyI18n.t('switch_to_es_title', 'Switch to Spanish');
-      const enLabel = isEs ? '<span lang="en">EN</span>' : 'EN';
-      const esLabel = !isEs ? '<span lang="es">ES</span>' : 'ES';
-      container.innerHTML = `
-                <a href="${FootyI18n.getCounterpartUrl('en')}" onclick="FootyI18n.setLang('en')" data-target-lang="en" class="px-2 py-0.5 rounded transition-all ${!isEs ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="${enTitle}" hreflang="en">${enLabel}</a>
-                <span class="text-white/20 text-[10px] select-none">|</span>
-                <a href="${FootyI18n.getCounterpartUrl('es')}" onclick="FootyI18n.setLang('es')" data-target-lang="es" class="px-2 py-0.5 rounded transition-all ${isEs ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="${esTitle}" hreflang="es">${esLabel}</a>
-            `;
+      const mkLink = (code, active, titleKey, titleFb) => {
+        const up = code.toUpperCase();
+        const label = active ? up : `<span lang="${code}">${up}</span>`;
+        const cls = active
+          ? 'bg-accent/20 text-accent font-bold shadow-sm'
+          : 'text-on-surface-variant hover:text-white';
+        return `<a href="${FootyI18n.getCounterpartUrl(code)}" onclick="FootyI18n.setLang('${code}')" data-target-lang="${code}" class="px-2 py-0.5 rounded transition-all ${cls}" title="${FootyI18n.t(titleKey, titleFb)}" hreflang="${code}">${label}</a>`;
+      };
+      container.innerHTML = `${mkLink('en', !isEs, 'switch_to_en_title', 'Switch to English')}<span class="text-white/20 text-[10px] select-none">|</span>${mkLink('es', isEs, 'switch_to_es_title', 'Switch to Spanish')}`;
       if (typeof container.querySelectorAll === 'function') {
         const links = container.querySelectorAll('a');
         if (links && typeof links.forEach === 'function') {
@@ -8781,37 +7990,327 @@
     }
   }
 
+  // ── Centralized Onboarding Controller & Visual Rules Registry ──
+  const biPick = (v, es) => {
+    const p = String(v ?? '').split('|');
+    return p[es ? 1 : 0] ?? p[0];
+  };
+  const mkB = (en, es) => `**${en}.**|**${es}.**`;
+  const mkVar = (n) => `**${n} lives.** **VAR** on.|**${n} vidas.** **VAR** activo.`;
+  const mkMiss = (n) => `**${n} lives.** Misses open hints.|**${n} vidas.** Fallos abren pistas.`;
+  const v5 = mkVar(5);
+  const l5 = mkB('5 lives', '5 vidas');
+  const tapH = (en, es) => `**Tap ${en}** for hints.|**Toca ${es}** para pistas.`;
+  const kb = 'K. Benzema';
+  const lf = 'L. Figo';
+  const rm = 'Real Madrid';
+  const fcb = 'FC Barcelona';
+  const mkTop = (h, a, b) => ({
+    h: `TOP 10 · ${h}`,
+    r: [
+      ['#1', kb, a, 'h'],
+      ['#2', lf, b, 'h'],
+      ['#3', '???', 'Hint|Pista'],
+    ],
+  });
+  const mkClue = (h, a, b, c) => ({
+    h,
+    t: [
+      [a, 'Open|Visible', 'h'],
+      [b, 'Locked|Oculto'],
+      [c, 'Locked|Oculto'],
+    ],
+  });
+  const mkPlus = (h, n) => ({ h, n, ar: '+', res: `${lf} ✓` });
+  const r10 = '10 ROUNDS|10 RONDAS';
+  const ONBOARDING_REGISTRY = {};
+  [
+    [
+      'anyone_but',
+      5,
+      1,
+      'anyone_but',
+      {
+        ex: 'EXCLUDED: Cristiano Ronaldo|EXCLUIDO: Cristiano Ronaldo',
+        t: [
+          [rm, kb, 'h'],
+          ["Ballon d'Or|Balón de Oro", kb, 'h'],
+          ['100+ UCL', '-'],
+        ],
+        c: 'Multi-Hit: 1 = 2|Acierto múltiple: 1 = 2',
+      },
+      [
+        '**Fill 3 tables**, skip excluded.|**Llena 3 tablas** sin excluido.',
+        '**Multi-Hit:** 1 fills tables.|**Acierto múltiple:** llena tablas.',
+        v5,
+      ],
+    ],
+    [
+      'club_connect',
+      3,
+      0,
+      'tiles',
+      mkClue('5 SIGNINGS|5 FICHAJES', '#1 €12M', '#2 €35M', '#5 €60M'),
+      [mkB('Guess club (5)', 'Adivina club (5)'), mkB('Cheapest first', 'Menor coste'), mkMiss(3)],
+    ],
+    [
+      'passport_fc',
+      5,
+      1,
+      'tiles',
+      {
+        h: fcb,
+        cols: 4,
+        t: [
+          ['T1', 'BRA', 'h'],
+          ['T2', 'FRA', 'h'],
+          ['T3', 'ESP', 'a'],
+          ['T4', '?'],
+        ],
+      },
+      [mkB('Club & nation', 'Club y país'), mkB('4 tiers', '4 niveles'), v5],
+    ],
+    [
+      'top_transfers',
+      5,
+      1,
+      'rows',
+      mkTop(rm, '€35M', '€60M'),
+      [mkB('Top 10 signings', 'Top 10 fichajes'), tapH('rows', 'filas'), v5],
+    ],
+    [
+      'top_scorers',
+      6,
+      1,
+      'rows',
+      mkTop('LALIGA', '30', '18'),
+      [mkB('Top 10 scorers', 'Top 10 goles'), tapH('rows', 'filas'), mkVar(6)],
+    ],
+    [
+      'transfer_destination',
+      5,
+      0,
+      'chain',
+      { h: 'CAREER|CARRERA', n: [[rm], [fcb, 'h'], ['?']], ar: '←' },
+      [mkB('Trace clubs back', 'Retrocede clubes'), mkB('Year hints', 'Pistas de año'), l5],
+    ],
+    [
+      'player_chain',
+      5,
+      1,
+      'chain',
+      mkPlus('CHAIN|CADENA', [
+        [fcb, 'h'],
+        [rm, 'h'],
+        ['Inter', 'a'],
+      ]),
+      [mkB('Match clubs', 'Cumple clubes'), mkB('Guess star', 'Adivina estrella'), v5],
+    ],
+    [
+      'played_with',
+      5,
+      0,
+      'tiles',
+      mkClue('TEAMMATES|COMPAÑEROS', '#20', '#10', '#1'),
+      [
+        mkB('Guess star (5)', 'Adivina estrella (5)'),
+        mkB('Skip / hints', 'Salta / pistas'),
+        mkMiss(5),
+      ],
+    ],
+    [
+      'this_and_that',
+      5,
+      1,
+      'chain',
+      mkPlus('BOTH|AMBAS', [
+        [rm, 'h'],
+        [fcb, 'h'],
+      ]),
+      [mkB('Match BOTH', 'Cumple AMBAS'), tapH('slots', 'casillas'), v5],
+    ],
+    [
+      'linem_up',
+      5,
+      0,
+      'tiles',
+      {
+        h: '6 STARTERS|6 TITULARES',
+        t: [
+          ['XI 1', kb, 'h'],
+          ['XI 2', lf, 'h'],
+          ['?', '#9', 'a'],
+        ],
+      },
+      [mkB('6 starters', '6 titulares'), tapH('slots', 'casillas'), l5],
+    ],
+    [
+      'teammates',
+      0,
+      0,
+      'chain',
+      { h: r10, n: [['#1 ✓', 'h'], ['#2 ?', 'a'], ['#10']], ar: '→' },
+      [mkB('10 teammates', '10 compañeros'), tapH('Hint', 'Pista'), mkB('10 rounds', '10 rondas')],
+      r10,
+    ],
+  ].forEach(([id, initialLives, hv, kind, ex, rulesBi, lbl]) => {
+    ONBOARDING_REGISTRY[id] = {
+      initialLives,
+      hasVar: !!hv,
+      example: { kind, ...ex },
+      rules: { en: rulesBi.map((r) => biPick(r, 0)), es: rulesBi.map((r) => biPick(r, 1)) },
+      ...(lbl ? { livesLabel: biPick(lbl, 0), livesLabelEs: biPick(lbl, 1) } : {}),
+    };
+  });
+
+  function resolveOnboardingGameId() {
+    for (const v of [
+      typeof document !== 'undefined' &&
+        $id('fa-game-suggestions')?.getAttribute?.('data-current-game'),
+      global.GAME_ID,
+      ((global.location?.pathname || '').match(/\/games\/([\w-]+?)(?:_d\d+)?\.html/i) || [])[1],
+    ]) {
+      const id = typeof v === 'string' && v.trim();
+      if (id && ONBOARDING_REGISTRY[id]) return id;
+    }
+    return null;
+  }
+
+  function shouldAutoOpenHowToPlay(id) {
+    try {
+      if (!id || !ONBOARDING_REGISTRY[id] || localStorage.getItem(`footy_v2_${id}_htp_seen`)) {
+        return false;
+      }
+      const rec = (o) => o?.played > 0 || Object.keys(o?.history || {}).length > 0;
+      const getJ = (k) => JSON.parse(localStorage.getItem(k) || 'null');
+      const st = new FootyStorage(id);
+      return !(
+        rec(st.getStats()) ||
+        st.hasInProgressToday?.() ||
+        Object.keys(getJ(`footy_v2_${id}_inprogress_bit`) || {}).length ||
+        (id === 'teammates' && rec(getJ(id)))
+      );
+    } catch (_) {
+      return false;
+    }
+  }
+
+  const htpIco = (n, c = '') =>
+    `<span class="material-symbols-outlined htp-i ${c}" aria-hidden="true">${n}</span>`;
+
+  function hydrateHowToPlayModal(htpModal, gameId) {
+    const cfg = ONBOARDING_REGISTRY[gameId];
+    const card = htpModal?.firstElementChild;
+    const ctaBtn = card?.querySelector?.('#close-how-to-play-btn2');
+    const titleEl = card?.querySelector?.('#how-to-play-title');
+    if (!cfg || !ctaBtn || !titleEl || typeof document === 'undefined') return false;
+
+    const es = isSpanishLocale();
+    const p = (v) => escapeStatsHtml(biPick(v, es));
+    const m = (s) => (s ? ` htp-c-${s}` : '');
+
+    htpModal.classList?.add('htp-ov');
+    card.classList?.add('htp-cd');
+
+    const badge = (ic, cl, txt) =>
+      `<span class="htp-k">${htpIco(ic, cl)}<span>${escapeStatsHtml(txt)}</span></span>`;
+    const livesText = cfg.livesLabel
+      ? (es && cfg.livesLabelEs) || cfg.livesLabel
+      : `${cfg.initialLives} ${es ? 'VIDAS' : 'LIVES'}`;
+    const badges = `<div class="htp-w">${badge('favorite', 'htp-a', livesText)}${cfg.hasVar ? badge('live_tv', 'htp-g', es ? 'APELACIÓN VAR ACTIVA' : 'VAR APPEALS ON') : ''}</div>`;
+
+    const ex = cfg.example;
+    let exHtml = '';
+    if (ex) {
+      const hd = ex.h ? `<div class="htp-h">${p(ex.h)}</div>` : '';
+      const tiles = (l, c) =>
+        `<div class="htp-t${c === 4 ? ' htp-t4' : ''}">${l.map(([a, b, s]) => `<div class="htp-c${m(s)}"><span class="htp-l">${p(a)}</span><span class="htp-v${m(s)}">${p(b)}</span></div>`).join('')}</div>`;
+      const k = ex.kind;
+      let b = '';
+      if (k === 'anyone_but') {
+        b = `<div class="htp-r htp-x"><span class="htp-e">${htpIco('cancel')}<s class="htp-s">${p(ex.ex)}</s></span><span class="htp-m">No</span></div>${tiles(ex.t, 3)}<div class="htp-p htp-g">${htpIco('auto_awesome')}<span>${p(ex.c)}</span></div>`;
+      } else if (k === 'tiles') {
+        b = `${hd}${tiles(ex.t, ex.cols)}`;
+      } else if (k === 'rows') {
+        b = `${hd}<div class="htp-q">${ex.r.map(([rk, n, t, s]) => `<div class="htp-r htp-rk${m(s)}"><b class="htp-m">${p(rk)}</b><span class="htp-rn">${p(n)}</span><span class="htp-m">${p(t)}</span></div>`).join('')}</div>`;
+      } else if (k === 'chain') {
+        const ar = p(ex.ar || '→');
+        b = `${hd}<div class="htp-w htp-w-c">${ex.n.map(([t, s], i) => `${i ? `<b class="htp-m" aria-hidden="true">${ar}</b>` : ''}<span class="htp-n${m(s)}">${p(t)}</span>`).join('')}</div>${ex.res ? `<div class="htp-p htp-c-h">${p(ex.res)}</div>` : ''}`;
+      }
+      if (b) exHtml = `<div class="htp-b">${b}</div>`;
+    }
+
+    const rules = (es ? cfg.rules.es : cfg.rules.en)
+      .map(
+        (r, i) =>
+          `<li class="htp-li"><b class="htp-${'agm'[i] || 'm'}" aria-hidden="true">•</b><span>${escapeStatsHtml(r).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')}</span></li>`
+      )
+      .join('');
+
+    let bodyHost = card.querySelector('[data-htp-body]');
+    if (!bodyHost) {
+      const ch = Array.from(card.children || []);
+      const tr = titleEl.parentNode !== card ? titleEl.parentNode : titleEl;
+      for (let i = ch.indexOf(tr) + 1; i < ch.indexOf(ctaBtn); i++) {
+        if (ch[i]?.id !== 'close-how-to-play-btn') {
+          ch[i].classList.add('hidden');
+          ch[i].setAttribute('aria-hidden', 'true');
+        }
+      }
+      bodyHost = $el('div');
+      bodyHost.className = 'htp-bd';
+      bodyHost.setAttribute('data-htp-body', 'true');
+      card.insertBefore(bodyHost, ctaBtn);
+    }
+    bodyHost.innerHTML = `${badges}${exHtml}<ul class="htp-ul">${rules}</ul>`;
+    return true;
+  }
+
   // Auto-init on DOM ready
   function initHowToPlay() {
-    const htpBtn = document.getElementById('how-to-play-btn');
-    const htpModal = document.getElementById('how-to-play-modal');
-    if (!htpModal) return;
+    const htpBtn = $id('how-to-play-btn');
+    const htpModal = $id('how-to-play-modal');
+    if (!htpModal || htpModal.dataset?.htp) return;
+    if (htpModal.dataset) htpModal.dataset.htp = '1';
+
+    const gameId = resolveOnboardingGameId();
+    if (gameId) hydrateHowToPlayModal(htpModal, gameId);
 
     const closeModal = () => {
       htpModal.classList.add('hidden');
       FootyDialog.close(htpModal);
+      if (gameId) {
+        try {
+          localStorage.setItem(`footy_v2_${gameId}_htp_seen`, '1');
+        } catch (_) {}
+      }
     };
-    const openModal = () => {
+    const openModal = (isAuto) => {
       htpModal.classList.remove('hidden');
       FootyDialog.open(htpModal, {
-        triggerEl: htpBtn,
+        triggerEl: isAuto ? null : htpBtn,
         onRequestClose: closeModal,
       });
-      trackEvent('how_to_play_open');
+      trackEvent(
+        `how_to_play_${isAuto ? 'auto_' : ''}open`,
+        isAuto && gameId ? { gameId } : undefined
+      );
     };
 
-    if (htpBtn) {
-      htpBtn.addEventListener('click', openModal);
-    }
-
-    const closeBtn = document.getElementById('close-how-to-play-btn');
-    const closeBtn2 = document.getElementById('close-how-to-play-btn2');
-    if (closeBtn) closeBtn.addEventListener('click', closeModal);
-    if (closeBtn2) closeBtn2.addEventListener('click', closeModal);
-
+    htpBtn?.addEventListener('click', () => openModal(false));
+    $id('close-how-to-play-btn')?.addEventListener('click', closeModal);
+    $id('close-how-to-play-btn2')?.addEventListener('click', closeModal);
     htpModal.addEventListener('click', (e) => {
       if (e.target === htpModal) closeModal();
     });
+
+    if (shouldAutoOpenHowToPlay(gameId) && global.requestAnimationFrame) {
+      global.requestAnimationFrame(() => {
+        if (htpModal.classList.contains('hidden') && shouldAutoOpenHowToPlay(gameId)) {
+          openModal(true);
+        }
+      });
+    }
   }
 
   // ────────────────────────────────────────────────────────
@@ -8821,13 +8320,7 @@
   let statsCountdownInterval = null;
   let activeStatsGameId = null;
 
-  function statsT(key, fallback) {
-    if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function') {
-      const val = FootyI18n.t(key, fallback);
-      if (val && val !== key) return val;
-    }
-    return fallback;
-  }
+  const statsT = uiT;
 
   function escapeStatsHtml(str) {
     return String(str == null ? '' : str)
@@ -8949,15 +8442,9 @@
     };
   }
 
-  function formatTimeUntilNextUtcDay() {
-    const now = new Date();
-    const nextUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
-    const diffSec = Math.max(0, Math.floor((nextUtc - now.getTime()) / 1000));
-    const hours = String(Math.floor(diffSec / 3600)).padStart(2, '0');
-    const mins = String(Math.floor((diffSec % 3600) / 60)).padStart(2, '0');
-    const secs = String(diffSec % 60).padStart(2, '0');
-    return `${hours}:${mins}:${secs}`;
-  }
+  const formatTimeUntilNextUtcDay = () => FootyDailyProgress.formatUtcCountdown();
+  const statsSvg = (sz, sw, d) =>
+    `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${d}"></path></svg>`;
 
   function stopStatsCountdown() {
     if (statsCountdownInterval !== null) {
@@ -8968,7 +8455,7 @@
 
   function closeStatsModal() {
     stopStatsCountdown();
-    const modal = document.getElementById('stats-modal');
+    const modal = $id('stats-modal');
     if (!modal) return;
     modal.classList.add('hidden');
     FootyDialog.close(modal);
@@ -9002,61 +8489,41 @@
       : gameId.replace(/_/g, ' ');
 
     const statsTitle = statsT('stats_title', isEs ? 'Estadísticas' : 'Statistics');
-    const closeAria = statsT('stats_close_aria', isEs ? 'Cerrar estadísticas' : 'Close statistics');
-    const playedLabel = statsT('played', isEs ? 'Jugadas' : 'Played');
+    const closeAria = statsT('stats_close_aria', 'Close');
+    const playedLabel = statsT('played', 'Played');
     const winPctLabel = statsT('win_pct', isEs ? '% Victoria' : 'Win %');
-    const streakLabel = statsT('streak', isEs ? 'Racha' : 'Streak');
-    const bestStreakLabel = statsT('best_streak', isEs ? 'Mejor Racha' : 'Best Streak');
-    const distTitle = data.isClueGame
-      ? statsT('stats_clue_distribution', isEs ? 'Distribución de Pistas' : 'Clue Distribution')
-      : statsT(
-          'stats_score_distribution',
-          isEs ? 'Distribución de Puntuación' : 'Score Distribution'
-        );
-    const emptyStateText = statsT(
-      'stats_empty_state',
-      isEs
-        ? 'Completa el puzzle de hoy para ver tu distribución de puntuaciones.'
-        : "Complete today's puzzle to see your score distribution."
+    const streakLabel = statsT('streak', 'Streak');
+    const bestStreakLabel = statsT('best_streak', '');
+    const distTitle = statsT(
+      data.isClueGame ? 'stats_clue_distribution' : 'stats_score_distribution',
+      ''
     );
-    const nextPuzzleLabel = statsT(
-      'next_puzzle_in',
-      isEs ? 'Siguiente puzzle en' : 'Next puzzle in'
-    );
-    const shareLabel = statsT('share', isEs ? 'Compartir' : 'Share');
+    const emptyStateText = statsT('stats_empty_state', '');
+    const nextPuzzleLabel = statsT('next_puzzle_in', '');
+    const shareLabel = statsT('share', 'Share');
 
-    let distBodyHtml;
-    if (data.totalDistributed === 0) {
-      distBodyHtml = `<p class="fa-stats-empty" id="stats-empty-state">${escapeStatsHtml(emptyStateText)}</p>`;
-    } else {
-      const rowsHtml = data.distribution
-        .map((row) => {
-          const widthStyle = row.count > 0 ? `width: ${row.pct}%` : 'width: 10%';
-          const labelCls = row.isToday ? 'fa-stats-bar-label is-today' : 'fa-stats-bar-label';
-          const barCls = row.isToday
-            ? 'fa-stats-bar-fill is-today'
-            : row.count === 0
-              ? 'fa-stats-bar-fill is-zero'
-              : 'fa-stats-bar-fill';
-          return `
-                    <div class="fa-stats-bar-row" data-bucket="${escapeStatsHtml(row.key)}">
-                        <span class="${labelCls}">${escapeStatsHtml(row.label)}</span>
-                        <div class="fa-stats-bar-track">
-                            <div class="${barCls}" style="${widthStyle}">${row.count}</div>
-                        </div>
-                    </div>
-                `;
-        })
-        .join('');
-      distBodyHtml = `<div class="fa-stats-bars" id="stats-distribution-bars">${rowsHtml}</div>`;
-    }
+    const distBodyHtml =
+      data.totalDistributed === 0
+        ? `<p class="fa-stats-empty" id="stats-empty-state">${escapeStatsHtml(emptyStateText)}</p>`
+        : `<div class="fa-stats-bars" id="stats-distribution-bars">${data.distribution
+            .map((row) => {
+              const widthStyle = row.count > 0 ? `width: ${row.pct}%` : 'width: 10%';
+              const labelCls = row.isToday ? 'fa-stats-bar-label is-today' : 'fa-stats-bar-label';
+              const barCls = row.isToday
+                ? 'fa-stats-bar-fill is-today'
+                : row.count === 0
+                  ? 'fa-stats-bar-fill is-zero'
+                  : 'fa-stats-bar-fill';
+              return `<div class="fa-stats-bar-row" data-bucket="${escapeStatsHtml(row.key)}"><span class="${labelCls}">${escapeStatsHtml(row.label)}</span><div class="fa-stats-bar-track"><div class="${barCls}" style="${widthStyle}">${row.count}</div></div></div>`;
+            })
+            .join('')}</div>`;
 
     const footerHiddenCls = data.hasPlayedToday ? '' : ' hidden';
     const countdownInitial = data.hasPlayedToday ? formatTimeUntilNextUtcDay() : '00:00:00';
 
-    let modal = document.getElementById('stats-modal');
+    let modal = $id('stats-modal');
     if (!modal) {
-      modal = document.createElement('div');
+      modal = $el('div');
       modal.id = 'stats-modal';
       modal.className = 'hidden';
       modal.addEventListener('click', (e) => {
@@ -9065,58 +8532,28 @@
       document.body.appendChild(modal);
     }
 
-    modal.innerHTML = `
-            <section class="fa-modal-card fa-stats-card" data-stats-game="${escapeStatsHtml(gameId)}">
-                <div class="fa-stats-header">
-                    <div>
-                        <h2 id="stats-modal-title" class="font-headline fa-stats-title">${escapeStatsHtml(gameTitle)}</h2>
-                        <p class="fa-stats-subtitle">${escapeStatsHtml(statsTitle)}</p>
-                    </div>
-                    <button id="stats-close-btn" type="button" class="fa-stats-close-btn" aria-label="${escapeStatsHtml(closeAria)}">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                            <path d="M6 18L18 6M6 6l12 12"></path>
-                        </svg>
-                    </button>
-                </div>
+    const metricsHtml = [
+      ['played', data.played, playedLabel, ''],
+      ['winpct', `${data.winPct}%`, winPctLabel, ''],
+      ['streak', data.streak, streakLabel, ''],
+      ['beststreak', data.bestStreak, bestStreakLabel, ' is-accent'],
+    ]
+      .map(
+        ([k, v, lbl, x]) =>
+          `<div class="fa-stats-metric"><span id="stats-val-${k}" class="font-headline fa-stats-metric-val${x}">${v}</span><span class="fa-stats-metric-label">${escapeStatsHtml(lbl)}</span></div>`
+      )
+      .join('');
 
-                <div class="fa-stats-strip" role="group" aria-label="${escapeStatsHtml(statsTitle)}">
-                    <div class="fa-stats-metric">
-                        <span id="stats-val-played" class="font-headline fa-stats-metric-val">${data.played}</span>
-                        <span class="fa-stats-metric-label">${escapeStatsHtml(playedLabel)}</span>
-                    </div>
-                    <div class="fa-stats-metric">
-                        <span id="stats-val-winpct" class="font-headline fa-stats-metric-val">${data.winPct}%</span>
-                        <span class="fa-stats-metric-label">${escapeStatsHtml(winPctLabel)}</span>
-                    </div>
-                    <div class="fa-stats-metric">
-                        <span id="stats-val-streak" class="font-headline fa-stats-metric-val">${data.streak}</span>
-                        <span class="fa-stats-metric-label">${escapeStatsHtml(streakLabel)}</span>
-                    </div>
-                    <div class="fa-stats-metric">
-                        <span id="stats-val-beststreak" class="font-headline fa-stats-metric-val is-accent">${data.bestStreak}</span>
-                        <span class="fa-stats-metric-label">${escapeStatsHtml(bestStreakLabel)}</span>
-                    </div>
-                </div>
-
-                <div class="fa-stats-dist">
-                    <h3 class="fa-stats-dist-title">${escapeStatsHtml(distTitle)}</h3>
-                    ${distBodyHtml}
-                </div>
-
-                <footer class="fa-stats-footer${footerHiddenCls}" id="stats-modal-footer">
-                    <div>
-                        <p class="fa-stats-countdown-label">${escapeStatsHtml(nextPuzzleLabel)}</p>
-                        <p class="fa-stats-countdown-time" id="stats-countdown-timer">${countdownInitial}</p>
-                    </div>
-                    <button id="stats-share-btn" type="button" class="font-headline fa-stats-share-btn">
-                        <span>${escapeStatsHtml(shareLabel)}</span>
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
-                            <path d="M7.217 10.907a2.25 2.25 0 100 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186l9.566-5.314m-9.566 7.5l9.566 5.314m0 0a2.25 2.25 0 103.935 2.186 2.25 2.25 0 00-3.935-2.186zm0-12.814a2.25 2.25 0 103.933-2.185 2.25 2.25 0 00-3.933 2.185z"></path>
-                        </svg>
-                    </button>
-                </footer>
-            </section>
-        `;
+    modal.innerHTML =
+      `<section class="fa-modal-card fa-stats-card" data-stats-game="${escapeStatsHtml(gameId)}">` +
+      `<div class="fa-stats-header"><div><h2 id="stats-modal-title" class="font-headline fa-stats-title">${escapeStatsHtml(gameTitle)}</h2>` +
+      `<p class="fa-stats-subtitle">${escapeStatsHtml(statsTitle)}</p></div>` +
+      `<button id="stats-close-btn" type="button" class="fa-stats-close-btn" aria-label="${escapeStatsHtml(closeAria)}">${statsSvg(20, 2, 'M6 18L18 6M6 6l12 12')}</button></div>` +
+      `<div class="fa-stats-strip" role="group" aria-label="${escapeStatsHtml(statsTitle)}">${metricsHtml}</div>` +
+      `<div class="fa-stats-dist"><h3 class="fa-stats-dist-title">${escapeStatsHtml(distTitle)}</h3>${distBodyHtml}</div>` +
+      `<footer class="fa-stats-footer${footerHiddenCls}" id="stats-modal-footer"><div><p class="fa-stats-countdown-label">${escapeStatsHtml(nextPuzzleLabel)}</p>` +
+      `<p class="fa-stats-countdown-time" id="stats-countdown-timer">${countdownInitial}</p></div>` +
+      `<button id="stats-share-btn" type="button" class="font-headline fa-stats-share-btn"><span>${escapeStatsHtml(shareLabel)}</span>${statsSvg(16, 2.4, 'M7.217 10.907a2.25 2.25 0 100 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186l9.566-5.314m-9.566 7.5l9.566 5.314m0 0a2.25 2.25 0 103.935 2.186 2.25 2.25 0 00-3.935-2.186zm0-12.814a2.25 2.25 0 103.933-2.185 2.25 2.25 0 00-3.933 2.185z')}</button></footer></section>`;
 
     const closeBtn = modal.querySelector('#stats-close-btn');
     if (closeBtn) {
@@ -9146,7 +8583,7 @@
     stopStatsCountdown();
     if (data.hasPlayedToday) {
       statsCountdownInterval = setInterval(() => {
-        const timerEl = document.getElementById('stats-countdown-timer');
+        const timerEl = $id('stats-countdown-timer');
         if (timerEl) {
           timerEl.textContent = formatTimeUntilNextUtcDay();
         } else {
@@ -9160,7 +8597,7 @@
 
     modal.classList.remove('hidden');
     FootyDialog.open(modal, {
-      triggerEl: triggerEl || document.getElementById('stats-btn'),
+      triggerEl: triggerEl || $id('stats-btn'),
       labelledBy: 'stats-modal-title',
       onRequestClose: closeStatsModal,
     });
@@ -9172,22 +8609,26 @@
     const gameId = resolveStatsGameId();
     if (!gameId) return;
 
-    const htpBtn = document.getElementById('how-to-play-btn');
+    const htpBtn = $id('how-to-play-btn');
     if (!htpBtn || !htpBtn.parentNode) return;
-    if (document.getElementById('stats-btn')) return;
+    if ($id('stats-btn')) return;
 
     const isEs = isSpanishLocale();
     const btnAria = statsT('stats_btn_aria', isEs ? 'Ver estadísticas' : 'View statistics');
     const btnTitle = statsT('stats_title', isEs ? 'Estadísticas' : 'Statistics');
 
-    const statsBtn = document.createElement('button');
+    const statsBtn = $el('button');
     statsBtn.id = 'stats-btn';
     statsBtn.type = 'button';
     statsBtn.className =
       'fa-header-stats-btn text-on-surface-variant hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5 cursor-pointer';
     statsBtn.setAttribute('aria-label', btnAria);
     statsBtn.setAttribute('title', btnTitle);
-    statsBtn.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z"></path></svg>`;
+    statsBtn.innerHTML = statsSvg(
+      20,
+      2,
+      'M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z'
+    );
 
     statsBtn.addEventListener('click', () => {
       openStatsModal(gameId, statsBtn);
@@ -9207,135 +8648,107 @@
       id: 'top_transfers',
       icon: 'payments',
       color: '#00f0ff',
-      nameKey: 'game_top_transfers',
-      taglineKey: 'tagline_top_transfers',
       defaultName: 'Top Transfers',
       defaultTagline: 'Guess the record signings',
       launchDate: '2026-07-27',
       cycleDays: 360,
-      file: 'top_transfers.html',
     },
     {
       id: 'transfer_destination',
       icon: 'alt_route',
       color: '#39ff14',
-      nameKey: 'game_transfer_destination',
-      taglineKey: 'tagline_transfer_destination',
       defaultName: 'Transfer Destination',
       defaultTagline: "Guess a player's career path",
       launchDate: '2026-07-27',
       cycleDays: 360,
-      file: 'transfer_destination.html',
     },
     {
       id: 'top_scorers',
       icon: 'sports_soccer',
       color: '#f59e0b',
-      nameKey: 'game_top_scorers',
-      taglineKey: 'tagline_top_scorers',
       defaultName: 'Top Scorers',
       defaultTagline: 'Name the top goalscorers',
       launchDate: '2026-07-27',
       cycleDays: 360,
-      file: 'top_scorers.html',
     },
     {
       id: 'club_connect',
       icon: 'hub',
       color: '#e879f9',
-      nameKey: 'game_club_connect',
-      taglineKey: 'tagline_club_connect',
       defaultName: 'Club Connect',
       defaultTagline: '5 players, 1 club signed them all',
       launchDate: '2026-07-31',
       cycleDays: 360,
-      file: 'club_connect.html',
     },
     {
       id: 'player_chain',
       icon: 'link',
       color: '#38bdf8',
-      nameKey: 'game_player_chain',
-      taglineKey: 'tagline_player_chain',
       defaultName: 'Player Chain',
       defaultTagline: 'Connect consecutive clubs through shared teammates',
       launchDate: '2026-09-11',
       cycleDays: 360,
-      file: 'player_chain.html',
     },
     {
       id: 'played_with',
       icon: 'group',
       color: '#f97316',
-      nameKey: 'game_played_with',
-      taglineKey: 'tagline_played_with',
       defaultName: 'Played With',
       defaultTagline: '5 teammates revealed by appearances together',
       launchDate: '2026-09-27',
       cycleDays: 365,
-      file: 'played_with.html',
     },
     {
       id: 'passport_fc',
       icon: 'public',
       color: '#10b981',
-      nameKey: 'game_passport_fc',
-      taglineKey: 'tagline_passport_fc',
       defaultName: 'Passport FC',
       defaultTagline: 'Collect nationality stamps for a mystery club',
       launchDate: '2026-09-14',
       cycleDays: 360,
-      file: 'passport_fc.html',
     },
     {
       id: 'this_and_that',
       icon: 'join_inner',
       color: '#c084fc',
-      nameKey: 'game_this_and_that',
-      taglineKey: 'tagline_this_and_that',
       defaultName: 'This & That',
       defaultTagline: 'Name footballers who match BOTH statements',
       launchDate: '2026-11-02',
       cycleDays: 360,
-      file: 'this_and_that.html',
     },
     {
       id: 'anyone_but',
       icon: 'person_off',
       color: '#ff0055',
-      nameKey: 'game_anyone_but',
-      taglineKey: 'tagline_anyone_but',
       defaultName: 'Anyone But',
       defaultTagline: 'Inverse trivia: guess anyone except the star',
       launchDate: '2026-10-31',
       cycleDays: 360,
-      file: 'anyone_but.html',
     },
     {
       id: 'linem_up',
       icon: 'scoreboard',
       color: '#a3e635',
-      nameKey: 'game_linem_up',
-      taglineKey: 'tagline_linem_up',
       defaultName: "Lin'em Up",
       defaultTagline: 'Guess the missing 6 starters from historic matches',
       launchDate: '2026-11-23',
       cycleDays: 360,
-      file: 'linem_up.html',
     },
     {
       id: 'teammates',
       icon: 'diversity_3',
       color: '#06b6d4',
-      nameKey: 'game_teammates',
-      taglineKey: 'tagline_teammates',
       defaultName: 'Teammates',
       defaultTagline: 'Identify 10 teammates from photos and shared clubs',
       launchDate: '2026-12-16',
       cycleDays: 365,
-      file: 'teammates.html',
     },
   ];
+  GAMES_REGISTRY.forEach((g) => {
+    g.nameKey = `game_${g.id}`;
+    g.taglineKey = `tagline_${g.id}`;
+    g.file = `${g.id}.html`;
+  });
 
   function getLaunchDaysDiff(launchStr, targetDate) {
     if (!launchStr) return null;
@@ -9554,11 +8967,8 @@
     function getLocalizedGameTitle(game, lang) {
       if (!game) return '';
       if (lang === 'es' && game.name_es) return game.name_es;
-      if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function' && game.nameKey) {
-        const translated = FootyI18n.t(game.nameKey, {}, lang);
-        if (translated && translated !== game.nameKey) return translated;
-      }
-      return game.defaultName || game.name || game.id || '';
+      const fallback = game.defaultName || game.name || game.id || '';
+      return game.nameKey ? _tKey(game.nameKey, fallback, {}, lang) : fallback;
     }
 
     function getSnapshot(opts = {}) {
@@ -9657,7 +9067,7 @@
   })();
 
   function initGameSuggestions(opts = {}) {
-    const container = document.getElementById(opts.containerId || 'fa-game-suggestions');
+    const container = $id(opts.containerId || 'fa-game-suggestions');
     if (!container) return;
 
     const currentGame =
@@ -9669,24 +9079,18 @@
       '';
     const rawOtherGames = GAMES_REGISTRY.filter((g) => g.id !== currentGame);
 
-    const isI18n = typeof FootyI18n !== 'undefined';
-    const t = (k, fb) => (isI18n ? FootyI18n.t(k, fb) : fb);
-    const currentLang = isI18n ? FootyI18n.getLang() : 'en';
-
-    const isSpanishPath =
-      typeof window !== 'undefined' &&
-      window.location &&
-      (window.location.pathname.includes('/es/') || currentLang === 'es');
-
+    const currentLang = typeof FootyI18n !== 'undefined' ? FootyI18n.getLang() : 'en';
+    const isSpanishPath = isSpanishLocale() || currentLang === 'es';
     const homeUrl = isSpanishPath ? '../../es/' : '/';
-    const sectionTitle = t('more_daily_challenges', 'MORE DAILY CHALLENGES');
-    const backText = t('back_to_playmaker', '← Back to Playmaker');
-
-    const newText = t('badge_new', 'NEW ✨');
-    const solvedText = t('badge_solved', 'SOLVED ✅');
-    const partialText = t('badge_partial', 'PARTIAL ⚡');
-    const failedText = t('badge_failed', 'MISSED ❌');
-    const inProgressText = t('badge_in_progress', 'IN PROGRESS ⏳');
+    const sectionTitle = uiT('more_daily_challenges', 'MORE DAILY CHALLENGES');
+    const backText = uiT('back_to_playmaker', '← Back to Playmaker');
+    const newText = uiT('badge_new', 'NEW ✨');
+    const statusBadges = {
+      won: ['solved', uiT('badge_solved', 'SOLVED ✅')],
+      partial: ['partial', uiT('badge_partial', 'PARTIAL ⚡')],
+      loss: ['failed', uiT('badge_failed', 'MISSED ❌')],
+      in_progress: ['inprogress', uiT('badge_in_progress', 'IN PROGRESS ⏳')],
+    };
 
     const STATUS_PRIORITY = {
       unplayed: 1,
@@ -9729,62 +9133,27 @@
 
     let cardsHtml = '';
     otherGames.forEach((game) => {
-      const rawTitle = t(game.nameKey, game.defaultName);
-      const gameTitle = rawTitle === game.nameKey || !rawTitle ? game.defaultName : rawTitle;
-      const rawTagline = t(game.taglineKey, game.defaultTagline);
-      const gameTagline =
-        rawTagline === game.taglineKey || !rawTagline ? game.defaultTagline : rawTagline;
+      const gameTitle = uiT(game.nameKey, game.defaultName);
+      const gameTagline = uiT(game.taglineKey, game.defaultTagline);
       const statusKey = game.todayStatus ? game.todayStatus.status : 'unplayed';
-
-      let statusBadge = '';
-      if (statusKey === 'won') {
-        statusBadge = `<span class="fa-suggestion-badge-solved">${solvedText}</span>`;
-      } else if (statusKey === 'partial') {
-        statusBadge = `<span class="fa-suggestion-badge-partial">${partialText}</span>`;
-      } else if (statusKey === 'loss') {
-        statusBadge = `<span class="fa-suggestion-badge-failed">${failedText}</span>`;
-      } else if (statusKey === 'in_progress') {
-        statusBadge = `<span class="fa-suggestion-badge-inprogress">${inProgressText}</span>`;
-      }
+      const sb = statusBadges[statusKey];
+      const statusBadge = sb ? `<span class="fa-suggestion-badge-${sb[0]}">${sb[1]}</span>` : '';
 
       const isNew = game.isNew;
       const newBadge = isNew
         ? `<span class="fa-suggestion-badge-new fa-new-game-tag">${newText}</span>`
         : '';
 
-      cardsHtml += `
-                <a href="${game.file}" class="fa-suggestion-card" data-game-id="${game.id}" data-status="${statusKey}" data-is-new="${isNew ? 'true' : 'false'}">
-                    <div class="fa-suggestion-icon-wrap" style="color: ${game.color}">
-                        <span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">${game.icon}</span>
-                    </div>
-                    <div class="fa-suggestion-content">
-                        <div class="fa-suggestion-title-row">
-                            <span class="fa-suggestion-title" style="color: ${game.color}">${gameTitle}</span>
-                            <div class="fa-suggestion-badges">
-                                ${newBadge}
-                                ${statusBadge}
-                            </div>
-                        </div>
-                        <p class="fa-suggestion-tagline">${gameTagline}</p>
-                    </div>
-                </a>
-            `;
+      cardsHtml +=
+        `<a href="${game.file}" class="fa-suggestion-card" data-game-id="${game.id}" data-status="${statusKey}" data-is-new="${isNew ? 'true' : 'false'}">` +
+        `<div class="fa-suggestion-icon-wrap" style="color: ${game.color}"><span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">${game.icon}</span></div>` +
+        `<div class="fa-suggestion-content"><div class="fa-suggestion-title-row"><span class="fa-suggestion-title" style="color: ${game.color}">${gameTitle}</span>` +
+        `<div class="fa-suggestion-badges">${newBadge}${statusBadge}</div></div><p class="fa-suggestion-tagline">${gameTagline}</p></div></a>`;
     });
 
-    container.innerHTML = `
-            <section class="fa-suggestions-wrapper">
-                <div class="fa-suggestions-header">
-                    <span class="material-symbols-outlined text-sm text-accent" aria-hidden="true">grid_view</span>
-                    <h3>${sectionTitle}</h3>
-                </div>
-                <div class="fa-suggestions-grid">
-                    ${cardsHtml}
-                </div>
-                <div class="fa-suggestions-back">
-                    <a href="${homeUrl}">${backText}</a>
-                </div>
-            </section>
-        `;
+    container.innerHTML =
+      `<section class="fa-suggestions-wrapper"><div class="fa-suggestions-header"><span class="material-symbols-outlined text-sm text-accent" aria-hidden="true">grid_view</span><h3>${sectionTitle}</h3></div>` +
+      `<div class="fa-suggestions-grid">${cardsHtml}</div><div class="fa-suggestions-back"><a href="${homeUrl}">${backText}</a></div></section>`;
 
     const cardLinks = container.querySelectorAll('.fa-suggestion-card');
     cardLinks.forEach((card, index) => {
@@ -9803,7 +9172,7 @@
   }
 
   function autoInitSuggestions() {
-    const el = document.getElementById('fa-game-suggestions');
+    const el = $id('fa-game-suggestions');
     if (el) {
       initGameSuggestions({ containerId: 'fa-game-suggestions' });
     }
@@ -9856,11 +9225,7 @@
     };
     const cfg = keyMap[normalized];
 
-    const fallbackLabel = isSpanishLocale() ? cfg.es : cfg.en;
-    const label =
-      typeof global.FootyI18n !== 'undefined' && typeof global.FootyI18n.t === 'function'
-        ? global.FootyI18n.t(cfg.key, fallbackLabel)
-        : fallbackLabel;
+    const label = _tKey(cfg.key, isSpanishLocale() ? cfg.es : cfg.en);
 
     const classes = ['fa-outcome-badge', `fa-outcome-badge--${normalized}`];
     if (options.compact) classes.push('fa-outcome-badge--compact');
@@ -9879,34 +9244,8 @@
     'ligue-1': 'Ligue 1',
   };
 
-  const EN_SHORT_MONTHS = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
-  const ES_SHORT_MONTHS = [
-    'ene',
-    'feb',
-    'mar',
-    'abr',
-    'may',
-    'jun',
-    'jul',
-    'ago',
-    'sep',
-    'oct',
-    'nov',
-    'dic',
-  ];
+  const EN_SHORT_MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+  const ES_SHORT_MONTHS = 'ene feb mar abr may jun jul ago sep oct nov dic'.split(' ');
 
   /**
    * Formats a competition slug (e.g. "uefa-champions-league") into a clean display title.
@@ -10034,6 +9373,10 @@
     showIOSInstallSheet,
     renderPWABanner,
     initLanguageSwitcher,
+    initHowToPlay,
+    ONBOARDING_REGISTRY,
+    resolveOnboardingGameId,
+    shouldAutoOpenHowToPlay,
     initStatsModal,
     openStatsModal,
     closeStatsModal,
