@@ -104,12 +104,13 @@ STAGES: dict[str, tuple[Check, ...]] = {
             args=("-m", "unittest", "tests/test_var_mechanism.py"),
         ),
         Check(
-            name="Verify GEO, dataset claims, content hubs, SEO, suggestions, and Spanish localization",
+            name="Verify GEO, dataset claims, lives counter, content hubs, SEO, suggestions, and Spanish localization",
             runtime="python",
             args=(
                 "-m",
                 "unittest",
                 "tests/test_dataset_claims_parity.py",
+                "tests/test_lives_counter_parity.py",
                 "tests/test_geo_parity.py",
                 "tests/test_content_hubs_and_guides.py",
                 "tests/test_seo_robots_sitemap.py",
