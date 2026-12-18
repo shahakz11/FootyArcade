@@ -443,6 +443,12 @@ function createHarness({ lang = 'es', puzzleNum = 23, isBackInTime = false, init
         parseInt,
     });
 
+    const footyI18nCode = fs.readFileSync(path.join(process.cwd(), 'games', 'footy-i18n.js'), 'utf8');
+    vm.runInContext(footyI18nCode, ctx);
+    ctx.FootyI18n = ctx.window.FootyI18n;
+    if (ctx.FootyI18n && typeof ctx.FootyI18n.setLang === 'function') {
+        ctx.FootyI18n.setLang(lang);
+    }
     vm.runInContext(footyUiCode, ctx);
     const FootyUI = ctx.window.FootyUI;
     const storage = new FootyUI.FootyStorage('linem_up');

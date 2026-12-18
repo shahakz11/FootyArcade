@@ -300,7 +300,12 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
 
         match = re.search(r"const\s+FAST_DIACRITIC_MAP\s*=\s*\{(.*?)\};", js, re.S)
         self.assertIsNotNone(match, "FAST_DIACRITIC_MAP not found in games/footy-ui.js")
-        pairs = re.findall(r"'([^']+)'\s*:\s*'([^']+)'", match.group(1))
+        pairs = [
+            (q_key or bare_key, val)
+            for q_key, bare_key, val in re.findall(
+                r"(?:'([^']+)'|([^\s:,{}'\"]+))\s*:\s*'([^']+)'", match.group(1)
+            )
+        ]
         self.assertGreaterEqual(
             len(pairs), 173, f"Expected at least 173 FAST_DIACRITIC_MAP keys, found {len(pairs)}"
         )

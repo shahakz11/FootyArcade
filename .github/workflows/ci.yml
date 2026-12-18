@@ -1,0 +1,256 @@
+name: CI — Tests & Builds
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.head_ref || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  python-stdlib-tests:
+    name: Python Stdlib Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: '.python-version'
+
+      - name: Run Python stdlib test suites
+        run: |
+          python3 -m unittest \
+            tests/test_anyone_but_archive_nav.py \
+            tests/test_anyone_but_dataset.py \
+            tests/test_anyone_but_frontend.py \
+            tests/test_anyone_but_verifier.py \
+            tests/test_auto_reply_comments.py \
+            tests/test_borders_touch_targets_formatting.py \
+            tests/test_canonical_entity_ids.py \
+            tests/test_contrast_accessibility.py \
+            tests/test_firebase_security_headers.py \
+            tests/test_focus_indicator_accessibility.py \
+            tests/test_google_apps_script_feedback.py \
+            tests/test_heading_semantics.py \
+            tests/test_hint_and_life_toasts.py \
+            tests/test_linem_up_dataset.py \
+            tests/test_linem_up_frontend.py \
+            tests/test_llm_verify_utils.py \
+            tests/test_nationality_taxonomy.py \
+            tests/test_oauth_and_credentials_hardening.py \
+            tests/test_outcome_status_badges.py \
+            tests/test_outreach_prospector.py \
+            tests/test_passport_fc_add_life.py \
+            tests/test_passport_fc_disambiguation.py \
+            tests/test_passport_fc_frontend.py \
+            tests/test_passport_fc_initial_load.py \
+            tests/test_passport_fc_pool_visibility.py \
+            tests/test_pipeline_expansion_and_copy.py \
+            tests/test_played_with_dataset.py \
+            tests/test_player_catalog_dedupe.py \
+            tests/test_player_disambiguation.py \
+            tests/test_reduced_motion.py \
+            tests/test_repo_hygiene.py \
+            tests/test_responsive_reflow.py \
+            tests/test_rules_modal_navigation.py \
+            tests/test_semantic_structure.py \
+            tests/test_shared_text_normalizer.py \
+            tests/test_sharded_catalogs_and_assets.py \
+            tests/test_text_spacing.py \
+            tests/test_this_and_that_dataset.py \
+            tests/test_this_and_that_frontend.py \
+            tests/test_this_and_that_verifier.py \
+            tests/test_tiktok_uploader.py \
+            tests/test_trivia_and_answer_hubs.py \
+            tests/test_unicode_normalization_and_reconciliation.py \
+            tests/test_var_retry_feedback_404.py
+
+  js-tests:
+    name: JavaScript Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '20'
+
+      - name: Run all JavaScript test suites
+        run: npm run test:js
+
+  css-build-check:
+    name: CSS Build Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install root Node dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Build Tailwind CSS and verify committed bundle is up to date
+        run: |
+          npm run build:css
+          git diff --exit-code games/tailwind.min.css
+
+  video-engine-build:
+    name: Video Engine TypeScript & Remotion Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: 'video_engine/package-lock.json'
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: Ensure FFmpeg is installed
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          ffmpeg -version | head -n 1
+
+      - name: Install video_engine dependencies, type-check, and build Remotion bundle
+        run: |
+          cd video_engine
+          npm ci --no-audit --no-fund
+          mkdir -p public
+          ln -sfn ../../assets public/assets
+          ln -sfn ../../data public/data
+          npx tsc --noEmit
+          npm run build
+
+      - name: Run Remotion composition unit tests
+        run: |
+          pip install --no-cache-dir numpy Pillow
+          python3 -m unittest tests/test_remotion_composition.py
+
+  python-pipeline-tests:
+    name: Python Pipeline Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Ensure FFmpeg is installed
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          ffmpeg -version | head -n 1
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: 'requirements.txt'
+
+      - name: Install Python pipeline dependencies
+        run: |
+          pip install --upgrade pip
+          pip install -r requirements.txt flask kagglehub
+
+      - name: Run Python pipeline test suites
+        run: |
+          python3 -m unittest \
+            tests/test_alias_portal.py \
+            tests/test_arcade_video_pipeline.py \
+            tests/test_avatar_assets.py \
+            tests/test_career_flight_short.py \
+            tests/test_contextual_scheduler.py \
+            tests/test_end_to_end_pipeline.py \
+            tests/test_extract_linem_up_video_payload.py \
+            tests/test_h2h_carousel_pipeline.py \
+            tests/test_instagram_deduplication.py \
+            tests/test_played_with_e2e_pipeline.py \
+            tests/test_played_with_short.py \
+            tests/test_player_chain_phases.py \
+            tests/test_player_stats_aggregator.py \
+            tests/test_render_linemup_short.py \
+            tests/test_short_video_timing.py \
+            tests/test_teammates_dataset.py \
+            tests/test_teammates_short.py \
+            tests/test_top_scorers_integrity.py \
+            tests/test_transfer_destination_filtering.py \
+            tests/test_upload_daily_shorts.py \
+            tests/test_upload_scheduling.py
+
+  playwright-e2e-tests:
+    name: Playwright E2E Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: 'requirements.txt'
+
+      - name: Install Playwright
+        id: install-playwright
+        run: |
+          pip install --upgrade pip
+          pip install playwright
+          echo "version=$(python3 -c "import importlib.metadata; print(importlib.metadata.version('playwright'))")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright Chromium browser
+        id: playwright-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-chromium-${{ steps.install-playwright.outputs.version }}
+
+      - name: Install Playwright Chromium dependencies
+        run: |
+          if [ "${{ steps.playwright-cache.outputs.cache-hit }}" != "true" ]; then
+            python3 -m playwright install --with-deps chromium
+          else
+            python3 -m playwright install-deps chromium
+          fi
+
+      - name: Run Playwright E2E test suites
+        run: |
+          python3 tests/test_played_with_e2e.py
+          python3 tests/test_teammates_e2e.py
+          python3 -m unittest tests/test_hint_focus_preservation.py

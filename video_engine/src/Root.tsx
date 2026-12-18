@@ -15,12 +15,16 @@ export const RemotionRoot: React.FC = () => {
   return (
     <Composition
       id="LineMUpMatch"
-      component={LineMUpComposition}
+      component={
+        LineMUpComposition as unknown as React.ComponentType<
+          Record<string, unknown>
+        >
+      }
       durationInFrames={durationInFrames}
       fps={30}
       width={1080}
       height={1920}
-      defaultProps={defaultPayload}
+      defaultProps={defaultPayload as unknown as Record<string, unknown>}
     />
   );
 };

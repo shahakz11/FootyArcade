@@ -13,8 +13,19 @@ from unittest import mock
 from scripts.verify_ci import REPO_ROOT, STAGES, build_command, run_stages
 
 DEPLOY_WORKFLOW_PATH = REPO_ROOT / ".github" / "workflows" / "deploy.yml"
+CI_WORKFLOW_PATH = REPO_ROOT / ".github" / "workflows" / "ci.yml"
 AGENTS_MD_PATH = REPO_ROOT / "AGENTS.md"
 PACKAGE_JSON_PATH = REPO_ROOT / "package.json"
+RUN_JS_TESTS_PATH = REPO_ROOT / "scripts" / "run_js_tests.js"
+
+EXPECTED_CI_JOBS = (
+    "python-stdlib-tests",
+    "js-tests",
+    "css-build-check",
+    "video-engine-build",
+    "python-pipeline-tests",
+    "playwright-e2e-tests",
+)
 
 
 class TestCiParity(unittest.TestCase):
@@ -131,6 +142,68 @@ class TestCiParity(unittest.TestCase):
         self.assertEqual(
             build_command(first_node_check, node_executable="/custom/node")[0],
             "/custom/node",
+        )
+
+    def test_package_json_wires_test_js(self):
+        pkg = json.loads(PACKAGE_JSON_PATH.read_text(encoding="utf-8"))
+        scripts = pkg.get("scripts", {})
+        self.assertEqual(scripts.get("test:js"), "node scripts/run_js_tests.js")
+        self.assertTrue(
+            RUN_JS_TESTS_PATH.is_file(),
+            "scripts/run_js_tests.js must exist",
+        )
+
+    def test_ci_workflow_defines_parallel_jobs_and_no_path_filters(self):
+        self.assertTrue(
+            CI_WORKFLOW_PATH.is_file(),
+            ".github/workflows/ci.yml must exist",
+        )
+        ci_text = CI_WORKFLOW_PATH.read_text(encoding="utf-8")
+        for job_id in EXPECTED_CI_JOBS:
+            self.assertIn(
+                f"  {job_id}:",
+                ci_text,
+                f".github/workflows/ci.yml must define job {job_id!r}",
+            )
+        self.assertIn("contents: read", ci_text)
+        self.assertIn(
+            "cancel-in-progress: ${{ github.event_name == 'pull_request' }}",
+            ci_text,
+        )
+        self.assertNotIn("paths:", ci_text)
+        self.assertNotIn("paths-ignore:", ci_text)
+        self.assertIn("npm run test:js", ci_text)
+        self.assertIn("npm run build:css", ci_text)
+        self.assertIn("npx tsc --noEmit", ci_text)
+
+    def test_all_python_tests_covered_by_deploy_or_ci_workflow(self):
+        import re
+
+        pattern = re.compile(r"tests/test_[a-zA-Z0-9_]+\.py")
+        ci_text = CI_WORKFLOW_PATH.read_text(encoding="utf-8")
+        deploy_text = DEPLOY_WORKFLOW_PATH.read_text(encoding="utf-8")
+
+        ci_referenced = set(pattern.findall(ci_text))
+        for rel_path in sorted(ci_referenced):
+            self.assertTrue(
+                (REPO_ROOT / rel_path).is_file(),
+                f".github/workflows/ci.yml references missing test file: {rel_path}",
+            )
+
+        deploy_referenced = set(pattern.findall(deploy_text))
+        for checks in STAGES.values():
+            for check in checks:
+                for arg in check.args:
+                    if pattern.fullmatch(arg):
+                        deploy_referenced.add(arg)
+
+        covered = ci_referenced | deploy_referenced
+        all_py_tests = {f"tests/{p.name}" for p in (REPO_ROOT / "tests").glob("test_*.py")}
+        uncovered = sorted(all_py_tests - covered)
+        self.assertEqual(
+            uncovered,
+            [],
+            f"Python test files not covered by deploy.yml or ci.yml: {uncovered}",
         )
 
 
