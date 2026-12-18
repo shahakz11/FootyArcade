@@ -2508,9 +2508,19 @@ def verify_puzzle_entity_integrity(root_dir=ROOT_DIR):
     _, by_player_name, by_player_id = _get_player_catalog_index()
     by_club_norm, by_club_canon = _get_club_catalog_index()
 
-    def _has_player(name, pid=None):
-        if pid is not None and str(pid) in by_player_id:
-            return True
+    def _has_player(name, pid=None, strict_id=False):
+        norm_pid = normalize_entity_id(pid)
+        if strict_id:
+            if norm_pid is None or (isinstance(norm_pid, int) and norm_pid <= 0):
+                return False
+            return str(norm_pid) in by_player_id
+        if norm_pid is not None:
+            if isinstance(norm_pid, int) and norm_pid <= 0:
+                return False
+            if is_numeric_entity_id(norm_pid):
+                return str(norm_pid) in by_player_id
+            if str(norm_pid) in by_player_id:
+                return True
         nn = normalize_catalog_str(name)
         return bool(nn and nn in by_player_name)
 
@@ -2552,6 +2562,13 @@ def verify_puzzle_entity_integrity(root_dir=ROOT_DIR):
     if os.path.exists(p):
         with open(p, "r", encoding="utf-8") as f:
             for r in csv.DictReader(f):
+                if r.get("player_name") and not _has_player(
+                    r["player_name"], r.get("player_id"), strict_id=True
+                ):
+                    _record(
+                        "transfer_destination",
+                        f"{r['player_name']} (id={r.get('player_id')})",
+                    )
                 for col in ("from_club_name", "to_club_name"):
                     if r.get(col) and not _has_club(r[col]):
                         _record("transfer_destination", r[col])
@@ -2561,8 +2578,10 @@ def verify_puzzle_entity_integrity(root_dir=ROOT_DIR):
     if os.path.exists(p):
         with open(p, "r", encoding="utf-8") as f:
             for r in csv.DictReader(f):
-                if r.get("player_name") and not _has_player(r["player_name"]):
-                    _record("top_scorers", r["player_name"])
+                if r.get("player_name") and not _has_player(
+                    r["player_name"], r.get("player_id"), strict_id=True
+                ):
+                    _record("top_scorers", f"{r['player_name']} (id={r.get('player_id')})")
 
     # 5. player_chain
     p = _csv_path("daily_player_chain_games.csv")
@@ -2590,9 +2609,13 @@ def verify_puzzle_entity_integrity(root_dir=ROOT_DIR):
         with open(p, "r", encoding="utf-8") as f:
             for r in csv.DictReader(f):
                 if r.get("mystery_player") and not _has_player(
-                    r["mystery_player"], r.get("mystery_id")
+                    r["mystery_player"], r.get("mystery_id"), strict_id=True
                 ):
-                    _record("played_with", r["mystery_player"])
+                    _record("played_with", f"{r['mystery_player']} (id={r.get('mystery_id')})")
+                if r.get("teammate_name") and not _has_player(
+                    r["teammate_name"], r.get("teammate_id"), strict_id=True
+                ):
+                    _record("played_with", f"{r['teammate_name']} (id={r.get('teammate_id')})")
 
     # 8. anyone_but
     p = _csv_path("daily_anyone_but_games.csv")
@@ -2600,9 +2623,12 @@ def verify_puzzle_entity_integrity(root_dir=ROOT_DIR):
         with open(p, "r", encoding="utf-8") as f:
             for r in csv.DictReader(f):
                 if r.get("excluded_player") and not _has_player(
-                    r["excluded_player"], r.get("excluded_player_id")
+                    r["excluded_player"], r.get("excluded_player_id"), strict_id=True
                 ):
-                    _record("anyone_but", r["excluded_player"])
+                    _record(
+                        "anyone_but",
+                        f"{r['excluded_player']} (id={r.get('excluded_player_id')})",
+                    )
                 for ans in json.loads(r.get("answers") or "[]"):
                     if ans and not _has_player(ans):
                         _record("anyone_but", ans)
@@ -2627,6 +2653,18 @@ def verify_puzzle_entity_integrity(root_dir=ROOT_DIR):
                             nm = lp.get("player_name") or lp.get("autocomplete_name") or ""
                             if nm and not _has_player(nm, lp.get("player_id")):
                                 _record("linem_up", f"{nm} (id={lp.get('player_id')})")
+
+    # 11. teammates
+    p = _csv_path("daily_teammates_games.csv")
+    if os.path.exists(p):
+        with open(p, "r", encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                if r.get("name") and not _has_player(r["name"], r.get("player_id"), strict_id=True):
+                    _record("teammates", f"{r['name']} (id={r.get('player_id')})")
+                for tm in json.loads(r.get("teammates") or "[]"):
+                    tname = tm.get("name") or ""
+                    if tname and not _has_player(tname, tm.get("player_id"), strict_id=True):
+                        _record("teammates", f"{tname} (id={tm.get('player_id')})")
 
     return {k: sorted(v) for k, v in unresolved.items()}
 
@@ -2929,7 +2967,13 @@ def load_top_transfers(puzzle_num):
 
 def load_transfer_destination(puzzle_num):
     """Returns (game_data_dict, extra_data_dict) for the transfer_destination game."""
-    game_data = {"player_name": "", "nationality": "", "position": "", "transfers": []}
+    game_data = {
+        "player_id": None,
+        "player_name": "",
+        "nationality": "",
+        "position": "",
+        "transfers": [],
+    }
 
     csv_path = "daily_destination_games.csv"
     if not os.path.exists(csv_path):
@@ -2943,6 +2987,7 @@ def load_transfer_destination(puzzle_num):
         for r in csv.DictReader(f):
             if int(r.get("game_day", 1)) == puzzle_num:
                 if not game_data["player_name"]:
+                    game_data["player_id"] = normalize_entity_id(r.get("player_id"))
                     game_data["player_name"] = r.get("player_name", "")
                     game_data["nationality"] = r.get("country_of_citizenship", "")
                     game_data["position"] = r.get("position", "")
@@ -3200,6 +3245,7 @@ def load_played_with(puzzle_num):
 
     game_data = {
         "mystery_player": first.get("mystery_player", ""),
+        "mystery_id": normalize_entity_id(first.get("mystery_id")),
         "mystery_nationality": first.get("mystery_nationality", ""),
         "mystery_position": first.get("mystery_position", ""),
         "mystery_peak_value": int(first.get("mystery_peak_value", 0)),
@@ -3214,6 +3260,7 @@ def load_played_with(puzzle_num):
                 "step_number": int(r.get("step_number", 1)),
                 "clue_tier": r.get("clue_tier", ""),
                 "teammate_name": r.get("teammate_name", ""),
+                "teammate_id": normalize_entity_id(r.get("teammate_id")),
                 "teammate_nationality": r.get("teammate_nationality", ""),
                 "shared_clubs": shared_c,
                 "appearances_together": int(r.get("appearances_together", 0)),
@@ -3244,9 +3291,10 @@ def load_anyone_but(puzzle_num):
     rows.sort(key=lambda x: int(x.get("table_number", 1)))
     first = rows[0]
 
+    raw_excl_id = normalize_entity_id(first.get("excluded_player_id"))
     game_data = {
         "excluded_player": first.get("excluded_player", ""),
-        "excluded_player_id": int(first.get("excluded_player_id", 0)),
+        "excluded_player_id": raw_excl_id if raw_excl_id is not None else 0,
         "total_tables": int(first.get("total_tables", len(rows))),
         "tables": [],
     }
