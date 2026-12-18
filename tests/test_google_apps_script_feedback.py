@@ -1,7 +1,10 @@
 import re
 import unittest
 
-UUID_PATTERN = re.compile(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', re.IGNORECASE)
+UUID_PATTERN = re.compile(
+    r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.IGNORECASE
+)
+
 
 def resolve_feedback_row(headers, payload, timestamp):
     """
@@ -28,6 +31,7 @@ def resolve_feedback_row(headers, payload, timestamp):
             row.append("")
     return row
 
+
 def auto_migrate_feedback_headers(headers):
     """
     Ensures 'Visitor ID' and 'Session ID' exist in headers.
@@ -42,13 +46,14 @@ def auto_migrate_feedback_headers(headers):
         norm.append("session id")
     return new_headers
 
+
 def repair_feedback_rows(headers, rows):
     """
     Simulates repairFeedbackSheet logic.
     Detects if category column contains a UUID and unshifts.
     """
     migrated_headers = auto_migrate_feedback_headers(headers)
-    
+
     # Map column indices for migrated headers
     col_map = {}
     for i, h in enumerate(migrated_headers):
@@ -75,7 +80,7 @@ def repair_feedback_rows(headers, rows):
     for row in rows:
         row_list = list(row) + [""] * (len(migrated_headers) - len(row))
         val_in_cat = str(row_list[cat_idx] if cat_idx < len(row_list) else "").strip()
-        
+
         # Check if category column has a UUID (corrupted row shifted by visitorId/sessionId)
         if UUID_PATTERN.match(val_in_cat):
             # The row was inserted as: [timestamp, visitorId, sessionId, category, message, email, url]
@@ -90,13 +95,20 @@ def repair_feedback_rows(headers, rows):
 
             # Build corrected row matching migrated_headers
             new_row = [""] * len(migrated_headers)
-            if "timestamp" in col_map: new_row[col_map["timestamp"]] = orig_ts
-            if "visitorId" in col_map: new_row[col_map["visitorId"]] = true_visitor_id
-            if "sessionId" in col_map: new_row[col_map["sessionId"]] = true_session_id
-            if "category" in col_map: new_row[col_map["category"]] = true_category
-            if "message" in col_map: new_row[col_map["message"]] = true_message
-            if "email" in col_map: new_row[col_map["email"]] = true_email
-            if "url" in col_map: new_row[col_map["url"]] = true_url
+            if "timestamp" in col_map:
+                new_row[col_map["timestamp"]] = orig_ts
+            if "visitorId" in col_map:
+                new_row[col_map["visitorId"]] = true_visitor_id
+            if "sessionId" in col_map:
+                new_row[col_map["sessionId"]] = true_session_id
+            if "category" in col_map:
+                new_row[col_map["category"]] = true_category
+            if "message" in col_map:
+                new_row[col_map["message"]] = true_message
+            if "email" in col_map:
+                new_row[col_map["email"]] = true_email
+            if "url" in col_map:
+                new_row[col_map["url"]] = true_url
 
             repaired_rows.append(new_row)
             repaired_count += 1
@@ -110,7 +122,10 @@ class TestGoogleAppsScriptFeedback(unittest.TestCase):
     def test_legacy_5_column_mapping_with_auto_migrate(self):
         legacy_headers = ["Timestamp", "Category", "Message", "Email", "URL"]
         migrated = auto_migrate_feedback_headers(legacy_headers)
-        self.assertEqual(migrated, ["Timestamp", "Category", "Message", "Email", "URL", "Visitor ID", "Session ID"])
+        self.assertEqual(
+            migrated,
+            ["Timestamp", "Category", "Message", "Email", "URL", "Visitor ID", "Session ID"],
+        )
 
         payload = {
             "type": "feedback",
@@ -119,7 +134,7 @@ class TestGoogleAppsScriptFeedback(unittest.TestCase):
             "email": "fan@example.com",
             "visitorId": "e920666d-38ba-4945-83f4-03e3df8e75a7",
             "sessionId": "eff464cc-a172-46e2-a30a-59b10727e297",
-            "url": "https://playmaker.best/games/top_scorers.html"
+            "url": "https://playmaker.best/games/top_scorers.html",
         }
         ts = "2026-09-15T14:00:00.000Z"
         row = resolve_feedback_row(migrated, payload, ts)
@@ -147,7 +162,7 @@ class TestGoogleAppsScriptFeedback(unittest.TestCase):
             "email": "",
             "visitorId": "11111111-2222-3333-4444-555555555555",
             "sessionId": "66666666-7777-8888-9999-000000000000",
-            "url": "https://playmaker.best"
+            "url": "https://playmaker.best",
         }
         ts = "2026-09-15T14:00:00.000Z"
         row = resolve_feedback_row(headers, payload, ts)
@@ -166,10 +181,10 @@ class TestGoogleAppsScriptFeedback(unittest.TestCase):
             "2026-09-10T12:00:00Z",
             "e920666d-38ba-4945-83f4-03e3df8e75a7",  # in Category col
             "eff464cc-a172-46e2-a30a-59b10727e297",  # in Message col
-            "Suggestion",                             # in Email col
-            "Love the game! Please add dark mode",    # in URL col
-            "user@test.com",                          # overflow col F
-            "https://playmaker.best"                  # overflow col G
+            "Suggestion",  # in Email col
+            "Love the game! Please add dark mode",  # in URL col
+            "user@test.com",  # overflow col F
+            "https://playmaker.best",  # overflow col G
         ]
         # Already clean row
         clean_row = [
@@ -179,10 +194,12 @@ class TestGoogleAppsScriptFeedback(unittest.TestCase):
             "fan@test.com",
             "https://playmaker.best",
             "",
-            ""
+            "",
         ]
 
-        migrated_headers, repaired_rows, count = repair_feedback_rows(headers, [corrupted_row, clean_row])
+        migrated_headers, repaired_rows, count = repair_feedback_rows(
+            headers, [corrupted_row, clean_row]
+        )
         self.assertEqual(count, 1)
 
         rep = repaired_rows[0]
@@ -210,8 +227,15 @@ class TestGoogleAppsScriptFeedback(unittest.TestCase):
         gas_path = os.path.join(root_dir, "gas", "Code.js")
         root_gas_path = os.path.join(root_dir, "google-apps-script.js")
 
-        with open(gas_path, "r", encoding="utf-8") as f1, open(root_gas_path, "r", encoding="utf-8") as f2:
-            self.assertEqual(f1.read(), f2.read(), "gas/Code.js and google-apps-script.js must stay byte-identical")
+        with (
+            open(gas_path, "r", encoding="utf-8") as f1,
+            open(root_gas_path, "r", encoding="utf-8") as f2,
+        ):
+            self.assertEqual(
+                f1.read(),
+                f2.read(),
+                "gas/Code.js and google-apps-script.js must stay byte-identical",
+            )
 
         node_script = r"""
 const fs = require('fs');
@@ -285,9 +309,18 @@ console.log(JSON.stringify({
         res = json.loads(proc.stdout)
 
         expected_migrated = [
-            "Timestamp", "Category", "Message", "Email", "URL",
-            "Visitor ID", "Session ID",
-            "Game ID", "Puzzle Number", "Puzzle ID", "Back in Time", "Disputed Guess",
+            "Timestamp",
+            "Category",
+            "Message",
+            "Email",
+            "URL",
+            "Visitor ID",
+            "Session ID",
+            "Game ID",
+            "Puzzle Number",
+            "Puzzle ID",
+            "Back in Time",
+            "Disputed Guess",
         ]
         self.assertEqual(res["migratedHeaders"], expected_migrated)
         self.assertEqual(res["rerunHeaders"], expected_migrated)
@@ -311,12 +344,22 @@ console.log(JSON.stringify({
         self.assertEqual(
             res["defaultHeaders"],
             [
-                "Timestamp", "Category", "Message", "Email",
-                "Visitor ID", "Session ID", "URL",
-                "Game ID", "Puzzle Number", "Puzzle ID", "Back in Time", "Disputed Guess",
+                "Timestamp",
+                "Category",
+                "Message",
+                "Email",
+                "Visitor ID",
+                "Session ID",
+                "URL",
+                "Game ID",
+                "Puzzle Number",
+                "Puzzle ID",
+                "Back in Time",
+                "Disputed Guess",
             ],
         )
         self.assertEqual(res["defaultRow"][7:], ["club_connect", 138, 42, True, "SL Benfica"])
+
 
 if __name__ == "__main__":
     unittest.main()

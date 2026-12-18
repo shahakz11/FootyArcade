@@ -204,9 +204,7 @@ def stage_hosting_dist(
             missing_sources.append(f"{dirname}/")
             continue
         if dirname == "assets":
-            missing_sources.extend(
-                _stage_assets_dir(src_dir, target_dir / dirname, copy_ignore)
-            )
+            missing_sources.extend(_stage_assets_dir(src_dir, target_dir / dirname, copy_ignore))
         else:
             shutil.copytree(src_dir, target_dir / dirname, ignore=copy_ignore)
 
@@ -332,7 +330,9 @@ def verify_staged_dist(
                     errors.append(f"Unexpected asset directory in dist/: assets/{entry.name}/")
             else:
                 if entry.suffix.lower() not in allowed_asset_root_extensions:
-                    errors.append(f"Unexpected non-image root file in dist/assets/: assets/{entry.name}")
+                    errors.append(
+                        f"Unexpected non-image root file in dist/assets/: assets/{entry.name}"
+                    )
 
     # 4. Walk every file in dist/ and reject dotfiles, OS metadata, and forbidden extensions.
     total_files = 0
@@ -354,7 +354,9 @@ def verify_staged_dist(
             if ext in forbidden_extensions:
                 errors.append(f"Forbidden file extension ({ext}) in dist/: {rel_path}")
             if rel_root == Path("games") and fname in EXCLUDED_GAMES_SOURCE_FILES:
-                errors.append(f"Unminified runtime source file must not be staged in dist/: {rel_path}")
+                errors.append(
+                    f"Unminified runtime source file must not be staged in dist/: {rel_path}"
+                )
 
     # 4b. Enforce byte-size guard.
     if max_dist_bytes is not None and total_bytes > max_dist_bytes:

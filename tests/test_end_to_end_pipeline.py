@@ -13,14 +13,12 @@ Verifies:
 """
 
 import json
-import os
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
-from typing import Any, Dict, Optional, Tuple, Union
-from unittest.mock import MagicMock, patch
+from typing import Any, Dict, Optional, Union
 
 # Base directory setup
 WORKSPACE_ROOT = Path(__file__).resolve().parent.parent
@@ -29,18 +27,15 @@ if str(WORKSPACE_ROOT) not in sys.path:
 
 from scripts.extract_linem_up_video_payload import (
     LineUpVideoExtractor,
-    extract_lineup_video_payload,
 )
 from scripts.render_linemup_short import (
     REQUIRED_AUDIO_ASSETS,
     REQUIRED_AVATAR_ASSETS,
     build_remotion_command,
-    create_argument_parser,
     get_or_extract_payload,
     render_linemup_short,
     resolve_day_from_match_id,
     validate_assets,
-    verify_payload_schema,
 )
 
 
@@ -54,9 +49,12 @@ def run_ffprobe_json(file_path: Union[str, Path]) -> Dict[str, Any]:
 
     cmd = [
         "ffprobe",
-        "-v", "error",
-        "-show_entries", "stream=index,codec_name,codec_type,width,height,r_frame_rate,sample_rate,channels:format=duration,size",
-        "-of", "json",
+        "-v",
+        "error",
+        "-show_entries",
+        "stream=index,codec_name,codec_type,width,height,r_frame_rate,sample_rate,channels:format=duration,size",
+        "-of",
+        "json",
         str(path),
     ]
     res = subprocess.run(
@@ -218,8 +216,7 @@ class TestElevenRoundContractCompliance(unittest.TestCase):
             payload, _ = get_or_extract_payload(day=day, overwrite=False)
             rounds = payload.get("rounds", [])
             self.assertEqual(
-                len(rounds), 8,
-                f"Day {day} must have exactly 8 rounds, found {len(rounds)}"
+                len(rounds), 8, f"Day {day} must have exactly 8 rounds, found {len(rounds)}"
             )
 
     def test_round_1_is_goalkeeper_battle(self):
@@ -253,14 +250,16 @@ class TestElevenRoundContractCompliance(unittest.TestCase):
 
                 for side, p in [("left", left), ("right", right)]:
                     self.assertTrue(p["name"], f"Day {day} R{idx} {side} player name missing")
-                    self.assertGreater(p["player_id"], 0, f"Day {day} R{idx} {side} invalid player_id")
+                    self.assertGreater(
+                        p["player_id"], 0, f"Day {day} R{idx} {side} invalid player_id"
+                    )
                     self.assertIn(p["zone"], {"GK", "DEF", "MID", "FWD"})
                     self.assertTrue(p["position"], f"Day {day} R{idx} {side} position missing")
                     # Transfermarkt photo check
                     img = p.get("image_url") or p.get("imageUrl")
                     self.assertTrue(
                         img.startswith("http"),
-                        f"Day {day} R{idx} {side} image URL missing or invalid: {img}"
+                        f"Day {day} R{idx} {side} image URL missing or invalid: {img}",
                     )
                     self.assertIn("transfermarkt", img.lower())
                     # Market value check
@@ -289,12 +288,14 @@ class TestElevenRoundContractCompliance(unittest.TestCase):
                     away_hidden += 1
 
             self.assertEqual(
-                home_hidden, 0,
-                f"Day {day} expected 0 hidden home starters in video, found {home_hidden}"
+                home_hidden,
+                0,
+                f"Day {day} expected 0 hidden home starters in video, found {home_hidden}",
             )
             self.assertEqual(
-                away_hidden, 0,
-                f"Day {day} expected 0 hidden away starters in video, found {away_hidden}"
+                away_hidden,
+                0,
+                f"Day {day} expected 0 hidden away starters in video, found {away_hidden}",
             )
 
     def test_decision_and_avatar_motion_mechanics(self):
@@ -310,14 +311,17 @@ class TestElevenRoundContractCompliance(unittest.TestCase):
                 self.assertIn(side, ("left", "right"))
                 expected_clip = f"avatar_point_{side}.mp4"
                 self.assertEqual(
-                    clip, expected_clip,
-                    f"Day {day} R{idx}: winning side '{side}' must map to '{expected_clip}', got '{clip}'"
+                    clip,
+                    expected_clip,
+                    f"Day {day} R{idx}: winning side '{side}' must map to '{expected_clip}', got '{clip}'",
                 )
 
                 left = r.get("player_left") or r.get("playerLeft")
                 right = r.get("player_right") or r.get("playerRight")
                 winner_player = left if side == "left" else right
-                winner_name = decision.get("winning_player_name") or decision.get("winningPlayerName")
+                winner_name = decision.get("winning_player_name") or decision.get(
+                    "winningPlayerName"
+                )
                 self.assertEqual(winner_name, winner_player["name"])
 
     def test_timeline_contracts(self):
@@ -334,7 +338,9 @@ class TestElevenRoundContractCompliance(unittest.TestCase):
                 dec = r.get("decision_sec") or r.get("decisionSec")
                 end = r.get("end_sec") or r.get("endSec")
 
-                self.assertGreaterEqual(start, prev_end, f"Day {day} R{idx} start {start} < prev_end {prev_end}")
+                self.assertGreaterEqual(
+                    start, prev_end, f"Day {day} R{idx} start {start} < prev_end {prev_end}"
+                )
                 self.assertGreater(dec, start, f"Day {day} R{idx} decision {dec} <= start {start}")
                 self.assertGreater(end, dec, f"Day {day} R{idx} end {end} <= decision {dec}")
                 prev_end = end
@@ -348,7 +354,9 @@ class TestAssetIntegrityCrossCheck(unittest.TestCase):
         for rel_path in REQUIRED_AVATAR_ASSETS:
             full_path = WORKSPACE_ROOT / rel_path
             self.assertTrue(full_path.exists(), f"Avatar asset missing: {rel_path}")
-            self.assertGreater(full_path.stat().st_size, 1000, f"Avatar asset too small: {rel_path}")
+            self.assertGreater(
+                full_path.stat().st_size, 1000, f"Avatar asset too small: {rel_path}"
+            )
 
     def test_required_procedural_audio_assets_present(self):
         """All 4 phonk and sound effect tracks must exist and be non-empty."""
@@ -362,10 +370,7 @@ class TestAssetIntegrityCrossCheck(unittest.TestCase):
         for day in range(1, 6):
             payload, _ = get_or_extract_payload(day=day, overwrite=False)
             is_valid, missing = validate_assets(payload, workspace_root=WORKSPACE_ROOT)
-            self.assertTrue(
-                is_valid,
-                f"Day {day} payload referenced missing assets: {missing}"
-            )
+            self.assertTrue(is_valid, f"Day {day} payload referenced missing assets: {missing}")
             self.assertEqual(len(missing), 0)
 
 
@@ -632,7 +637,6 @@ class TestOutputMP4ValidationHelper(unittest.TestCase):
             self.assertEqual(summary["sample_rate"], 48000)
             self.assertEqual(summary["audio_channels"], 2)
             self.assertAlmostEqual(summary["duration"], 33.8, delta=0.5)
-
 
 
 if __name__ == "__main__":

@@ -13,6 +13,7 @@ sys.path.insert(0, BASE_DIR)
 
 PLAYMAKER_TZ = ZoneInfo("Asia/Jerusalem")
 
+
 def get_operational_date(date_override=None):
     """
     Returns the operational date in Playmaker's target timezone (Asia/Jerusalem, UTC+2 / UTC+3).
@@ -29,11 +30,12 @@ def get_operational_date(date_override=None):
         tz_offset = datetime.timezone(datetime.timedelta(hours=2))
         return datetime.datetime.now(tz_offset).date()
 
+
 from record_real_ui_short import record_short_video, ensure_server_running
 from render_ugc_short import (
     extract_puzzle_data as extract_ugc_data,
     render_ugc_video,
-    generate_social_copy as generate_ugc_caption
+    generate_social_copy as generate_ugc_caption,
 )
 from scripts.broll_manager import select_broll_clip
 from scripts.audio_manager import get_track_display_name
@@ -43,7 +45,7 @@ from scripts.youtube_uploader import (
     get_channel_info,
     is_youtube_already_uploaded,
     load_matchday_context_for_date,
-    is_puzzle_context_matched
+    is_puzzle_context_matched,
 )
 from scripts.instagram_uploader import (
     check_connection as check_ig_connection,
@@ -53,8 +55,9 @@ from scripts.instagram_uploader import (
     build_instagram_caption,
     start_background_daemon,
     is_already_posted as is_ig_already_posted,
-    mark_as_posted as mark_ig_as_posted
+    mark_as_posted as mark_ig_as_posted,
 )
+
 try:
     from scripts.tiktok_uploader import (
         check_connection as check_tt_connection,
@@ -62,7 +65,7 @@ try:
         build_tiktok_caption,
         clean_tiktok_caption,
         is_already_posted as is_tt_already_posted,
-        mark_as_posted as mark_tt_as_posted
+        mark_as_posted as mark_tt_as_posted,
     )
 except ImportError:
     check_tt_connection = None
@@ -75,7 +78,7 @@ except ImportError:
 
 DAILY_GAMES = [
     {"id": "player_chain", "name": "Player Chain (Step 2)"},
-    {"id": "passport_fc",  "name": "Passport FC (Step 2)"}
+    {"id": "passport_fc", "name": "Passport FC (Step 2)"},
 ]
 
 CAREER_FLIGHT_GAME = {"id": "career_flight", "name": "Career Flight Map"}
@@ -83,18 +86,23 @@ PLAYED_WITH_GAME = {"id": "played_with", "name": "Played With"}
 LINEM_UP_GAME = {"id": "linem_up", "name": "Lin'em Up"}
 
 ALL_AVAILABLE_GAMES = [
-    {"id": "career_flight",        "name": "Career Flight Map"},
-    {"id": "player_chain",         "name": "Player Chain"},
-    {"id": "passport_fc",          "name": "Passport FC"},
-    {"id": "top_transfers",        "name": "Top Transfers"},
+    {"id": "career_flight", "name": "Career Flight Map"},
+    {"id": "player_chain", "name": "Player Chain"},
+    {"id": "passport_fc", "name": "Passport FC"},
+    {"id": "top_transfers", "name": "Top Transfers"},
     {"id": "transfer_destination", "name": "Transfer Destination"},
-    {"id": "club_connect",         "name": "Club Connect"},
-    {"id": "top_scorers",          "name": "Top Scorers"},
-    {"id": "this_and_that",        "name": "This & That"},
-    {"id": "linem_up",             "name": "Lin'em Up"}
+    {"id": "club_connect", "name": "Club Connect"},
+    {"id": "top_scorers", "name": "Top Scorers"},
+    {"id": "this_and_that", "name": "This & That"},
+    {"id": "linem_up", "name": "Lin'em Up"},
 ]
 
-DEFAULT_PEAK_SLOTS = [7, 10.5, 17]  # 07:00 UTC (10:00 AM local Career Flight), 10:30 UTC (Carousel), 17:00 UTC (Video Short)
+DEFAULT_PEAK_SLOTS = [
+    7,
+    10.5,
+    17,
+]  # 07:00 UTC (10:00 AM local Career Flight), 10:30 UTC (Carousel), 17:00 UTC (Video Short)
+
 
 def select_games_for_mode(mode="auto", selected_game="", all_games=False, curr_hour=None):
     """
@@ -122,9 +130,9 @@ def select_games_for_mode(mode="auto", selected_game="", all_games=False, curr_h
         matched = [g for g in ALL_AVAILABLE_GAMES if g["id"] == selected_game]
         if matched:
             return matched
-        available = [g['id'] for g in ALL_AVAILABLE_GAMES] + ["played_with"]
+        available = [g["id"] for g in ALL_AVAILABLE_GAMES] + ["played_with"]
         raise ValueError(f"Unknown game ID '{selected_game}'. Available: {available}")
-    
+
     mode_lower = (mode or "auto").lower()
     if mode_lower in ("career", "career_flight", "morning"):
         return [CAREER_FLIGHT_GAME]
@@ -164,6 +172,7 @@ def select_games_for_mode(mode="auto", selected_game="", all_games=False, curr_h
         return []  # 10:30 AM UTC Carousel window
     return daily_short  # 17:00 PM UTC Video Short window
 
+
 def compute_scheduled_slots(num_videos, start_dt=None, slot_hours=None, immediate_first=True):
     """
     Computes scheduled publishing datetime slots.
@@ -173,15 +182,11 @@ def compute_scheduled_slots(num_videos, start_dt=None, slot_hours=None, immediat
         start_dt = datetime.datetime.now(datetime.timezone.utc)
     if slot_hours is None:
         slot_hours = DEFAULT_PEAK_SLOTS
-    
+
     slots = []
     if immediate_first and num_videos > 0:
         for _ in range(num_videos):
-            slots.append({
-                "dt": start_dt,
-                "iso": None,
-                "label": "NOW (Immediate Live Public)"
-            })
+            slots.append({"dt": start_dt, "iso": None, "label": "NOW (Immediate Live Public)"})
         return slots
 
     sorted_hours = sorted(slot_hours)
@@ -189,20 +194,25 @@ def compute_scheduled_slots(num_videos, start_dt=None, slot_hours=None, immediat
     for day_offset in range(14):
         d = curr_date + datetime.timedelta(days=day_offset)
         for h in sorted_hours:
-            candidate_dt = datetime.datetime(d.year, d.month, d.day, h, 0, 0, tzinfo=datetime.timezone.utc)
+            candidate_dt = datetime.datetime(
+                d.year, d.month, d.day, h, 0, 0, tzinfo=datetime.timezone.utc
+            )
             if candidate_dt > start_dt + datetime.timedelta(minutes=5):
                 if len(slots) < num_videos:
-                    slots.append({
-                        "dt": candidate_dt,
-                        "iso": candidate_dt.strftime("%Y-%m-%dT%H:%M:%SZ"),
-                        "label": f"{candidate_dt.strftime('%Y-%m-%d %H:%M UTC')}"
-                    })
+                    slots.append(
+                        {
+                            "dt": candidate_dt,
+                            "iso": candidate_dt.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                            "label": f"{candidate_dt.strftime('%Y-%m-%d %H:%M UTC')}",
+                        }
+                    )
             if len(slots) >= num_videos:
                 break
         if len(slots) >= num_videos:
             break
 
     return slots
+
 
 def get_target_name_from_game(game_id, day=None, date_str=None):
     """
@@ -212,6 +222,7 @@ def get_target_name_from_game(game_id, day=None, date_str=None):
     if game_id == "career_flight":
         try:
             from render_career_flight_short import load_destination_puzzle
+
             p_data = load_destination_puzzle()
             return p_data.get("player_name", "")
         except Exception:
@@ -220,6 +231,7 @@ def get_target_name_from_game(game_id, day=None, date_str=None):
     if game_id == "played_with":
         try:
             from render_played_with_short import load_played_with_puzzle
+
             p_data = load_played_with_puzzle(day=day, date_str=date_str)
             return p_data.get("mystery_player", "")
         except Exception:
@@ -228,6 +240,7 @@ def get_target_name_from_game(game_id, day=None, date_str=None):
     if game_id == "this_and_that":
         try:
             import pandas as pd
+
             df = pd.read_csv(os.path.join(BASE_DIR, "daily_this_and_that_games.csv"))
             launch_date = datetime.date(2026, 11, 2)
             if day is not None:
@@ -235,7 +248,11 @@ def get_target_name_from_game(game_id, day=None, date_str=None):
             else:
                 op_date = get_operational_date(date_str)
                 game_day = max(1, (op_date - launch_date).days + 1)
-            row = df[df["game_day"] == game_day].iloc[0] if len(df[df["game_day"] == game_day]) > 0 else df.iloc[0]
+            row = (
+                df[df["game_day"] == game_day].iloc[0]
+                if len(df[df["game_day"] == game_day]) > 0
+                else df.iloc[0]
+            )
             return f"{row['statement_a']} & {row['statement_b']}"
         except Exception:
             return ""
@@ -243,6 +260,7 @@ def get_target_name_from_game(game_id, day=None, date_str=None):
     if game_id == "linem_up":
         try:
             import json
+
             json_path = os.path.join(BASE_DIR, "data", "daily_linem_up_games.json")
             with open(json_path, "r", encoding="utf-8") as f:
                 games_list = json.load(f)
@@ -253,7 +271,9 @@ def get_target_name_from_game(game_id, day=None, date_str=None):
                 op_date = get_operational_date(date_str)
                 game_day = max(1, (op_date - launch_date).days + 1)
             game_day_cycled = ((game_day - 1) % len(games_list)) + 1
-            row = next((g for g in games_list if g.get("game_day") == game_day_cycled), games_list[0])
+            row = next(
+                (g for g in games_list if g.get("game_day") == game_day_cycled), games_list[0]
+            )
             return row.get("clash_name", "Historic Clash")
         except Exception:
             return ""
@@ -265,7 +285,9 @@ def get_target_name_from_game(game_id, day=None, date_str=None):
         except Exception:
             pass
 
-    import json, re
+    import json
+    import re
+
     html_path = os.path.join(BASE_DIR, "games", f"{game_id}.html")
     if not os.path.exists(html_path):
         return ""
@@ -273,22 +295,29 @@ def get_target_name_from_game(game_id, day=None, date_str=None):
         with open(html_path, "r", encoding="utf-8") as f:
             html = f.read()
         var_map = {
-            "top_transfers": r'const\s+DAILY_TRANSFER_GAME\s*=\s*(\{[\s\S]*?\});',
-            "transfer_destination": r'const\s+DAILY_DESTINATION_GAME\s*=\s*(\{[\s\S]*?\});',
-            "top_scorers": r'const\s+DAILY_SCORERS_GAME\s*=\s*(\{[\s\S]*?\});',
-            "club_connect": r'const\s+DAILY_CLUBCONNECT_GAME\s*=\s*(\{[\s\S]*?\});',
-            "player_chain": r'const\s+DAILY_CHAIN_GAME\s*=\s*(\{[\s\S]*?\});',
-            "passport_fc": r'const\s+DAILY_PASSPORT_GAME\s*=\s*(\{[\s\S]*?\});',
+            "top_transfers": r"const\s+DAILY_TRANSFER_GAME\s*=\s*(\{[\s\S]*?\});",
+            "transfer_destination": r"const\s+DAILY_DESTINATION_GAME\s*=\s*(\{[\s\S]*?\});",
+            "top_scorers": r"const\s+DAILY_SCORERS_GAME\s*=\s*(\{[\s\S]*?\});",
+            "club_connect": r"const\s+DAILY_CLUBCONNECT_GAME\s*=\s*(\{[\s\S]*?\});",
+            "player_chain": r"const\s+DAILY_CHAIN_GAME\s*=\s*(\{[\s\S]*?\});",
+            "passport_fc": r"const\s+DAILY_PASSPORT_GAME\s*=\s*(\{[\s\S]*?\});",
         }
         pattern = var_map.get(game_id)
         if pattern:
             m = re.search(pattern, html)
             if m:
                 data = json.loads(m.group(1))
-                return data.get("name") or data.get("player_name") or data.get("target_player") or data.get("club") or ""
+                return (
+                    data.get("name")
+                    or data.get("player_name")
+                    or data.get("target_player")
+                    or data.get("club")
+                    or ""
+                )
     except Exception as e:
         print(f"⚠️ Could not parse target name from {game_id}.html: {e}")
     return ""
+
 
 def prepare_youtube_video(video_path, strip_audio=True):
     """
@@ -301,17 +330,14 @@ def prepare_youtube_video(video_path, strip_audio=True):
 
     silent_path = video_path.replace(".mp4", "_yt_silent.mp4")
     try:
-        cmd = [
-            "ffmpeg", "-y", "-i", video_path,
-            "-c:v", "copy", "-an",
-            silent_path
-        ]
+        cmd = ["ffmpeg", "-y", "-i", video_path, "-c:v", "copy", "-an", silent_path]
         res = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         if res.returncode == 0 and os.path.exists(silent_path) and os.path.getsize(silent_path) > 0:
             return silent_path
     except Exception as e:
         print(f"⚠️ YouTube audio strip notice: {e}")
     return video_path
+
 
 async def publish_daily_h2h_carousel(dry_run=False, force=False, no_instagram=False):
     """
@@ -320,21 +346,29 @@ async def publish_daily_h2h_carousel(dry_run=False, force=False, no_instagram=Fa
     """
     from scripts.generate_h2h_carousel import get_daily_h2h_matchup, render_carousel_slides_async
     from scripts.instagram_uploader import is_already_posted, mark_as_posted, upload_carousel_now
-    
+
     today_str = get_operational_date().strftime("%Y-%m-%d")
     p_a, p_b = get_daily_h2h_matchup()
     target_pair = f"{p_a} & {p_b}"
-    
+
     print("\n" + "=" * 68)
     print(f"🎠  PLAYMAKER — DAILY H2H CAROUSEL ({p_a} vs {p_b})")
     print("=" * 68)
 
     # 1. Deduplication check
     if not no_instagram and not force:
-        already_done, existing_url = is_already_posted("h2h_carousel", today_str, target_name=target_pair)
+        already_done, existing_url = is_already_posted(
+            "h2h_carousel", today_str, target_name=target_pair
+        )
         if already_done:
             print(f"ℹ️ Today's H2H Carousel ({target_pair}) is already published: {existing_url}")
-            return {"game": f"H2H: {target_pair}", "ig_status": "Already Uploaded", "ig_url": existing_url, "yt_status": "—", "yt_url": "—"}
+            return {
+                "game": f"H2H: {target_pair}",
+                "ig_status": "Already Uploaded",
+                "ig_url": existing_url,
+                "yt_status": "—",
+                "yt_url": "—",
+            }
 
     # 2. Render slides
     print(f"🎨 Rendering 6 high-contrast comparison slides for {p_a} vs {p_b}...")
@@ -343,25 +377,53 @@ async def publish_daily_h2h_carousel(dry_run=False, force=False, no_instagram=Fa
 
     if dry_run:
         print(f"🔎 Dry run: {len(slides)} slides rendered, skipping Instagram upload.")
-        return {"game": f"H2H: {target_pair}", "ig_status": "Dry Run", "ig_url": slides[0] if slides else "", "yt_status": "—", "yt_url": "—"}
+        return {
+            "game": f"H2H: {target_pair}",
+            "ig_status": "Dry Run",
+            "ig_url": slides[0] if slides else "",
+            "yt_status": "—",
+            "yt_url": "—",
+        }
 
     if no_instagram:
         print("ℹ️ --no-instagram specified, skipping upload.")
-        return {"game": f"H2H: {target_pair}", "ig_status": "Skipped", "ig_url": "—", "yt_status": "—", "yt_url": "—"}
+        return {
+            "game": f"H2H: {target_pair}",
+            "ig_status": "Skipped",
+            "ig_url": "—",
+            "yt_status": "—",
+            "yt_url": "—",
+        }
 
     # 3. Upload to Instagram
     try:
         ig_media_id, permalink = upload_carousel_now(slides, caption=caption)
         mark_as_posted("h2h_carousel", today_str, permalink, ig_media_id)
         print(f"🎉 Live Instagram Carousel URL: {permalink}")
-        return {"game": f"H2H: {target_pair}", "ig_status": "Live Now", "ig_url": permalink, "yt_status": "—", "yt_url": "—"}
+        return {
+            "game": f"H2H: {target_pair}",
+            "ig_status": "Live Now",
+            "ig_url": permalink,
+            "yt_status": "—",
+            "yt_url": "—",
+        }
     except Exception as e:
         print(f"❌ Instagram Carousel upload error: {e}")
-        return {"game": f"H2H: {target_pair}", "ig_status": "Upload Error", "ig_url": str(e), "yt_status": "—", "yt_url": "—"}
+        return {
+            "game": f"H2H: {target_pair}",
+            "ig_status": "Upload Error",
+            "ig_url": str(e),
+            "yt_status": "—",
+            "yt_url": "—",
+        }
+
 
 def publish_daily_h2h_carousel_sync(dry_run=False, force=False, no_instagram=False):
     """Synchronous entrypoint for publish_daily_h2h_carousel."""
-    return asyncio.run(publish_daily_h2h_carousel(dry_run=dry_run, force=force, no_instagram=no_instagram))
+    return asyncio.run(
+        publish_daily_h2h_carousel(dry_run=dry_run, force=force, no_instagram=no_instagram)
+    )
+
 
 async def process_all_games(
     mode="auto",
@@ -382,7 +444,7 @@ async def process_all_games(
     youtube_audio=False,
     day=None,
     date=None,
-    preview=False
+    preview=False,
 ):
     print("\n" + "=" * 68)
     print("   ⚽  PLAYMAKER — DAILY SOCIAL AUTO-PUBLISHER (SHORTS, CAROUSELS, TIKTOK)")
@@ -397,17 +459,35 @@ async def process_all_games(
     # - Morning Slot (07:00 UTC / 10:00 AM local UTC+3): Career Flight Short
     # - Midday Slot (10:30 UTC / 1:30 PM local UTC+3): H2H Carousel
     # - Evening Slot (17:00 UTC / 8:00 PM local UTC+3): Video Short (Player Chain / Passport FC)
-    is_career_slot = (mode_lower in ("career", "career_flight", "morning")) or (selected_game == "career_flight") or (mode_lower == "auto" and curr_hour < 9)
-    is_played_with_slot = (mode_lower in ("played_with", "playedwith")) or (selected_game == "played_with")
-    is_linem_up_slot = (mode_lower in ("linem_up", "linemup", "line_up", "lineup")) or (selected_game == "linem_up")
-    is_carousel_slot = (mode_lower in ("carousel", "h2h")) or (mode_lower == "auto" and 9 <= curr_hour < 14 and not selected_game)
-    is_short_slot = (mode_lower in ("short", "video", "daily", "midday", "evening", "night")) or (mode_lower == "auto" and curr_hour >= 14) or is_career_slot or is_played_with_slot or is_linem_up_slot
+    is_career_slot = (
+        (mode_lower in ("career", "career_flight", "morning"))
+        or (selected_game == "career_flight")
+        or (mode_lower == "auto" and curr_hour < 9)
+    )
+    is_played_with_slot = (mode_lower in ("played_with", "playedwith")) or (
+        selected_game == "played_with"
+    )
+    is_linem_up_slot = (mode_lower in ("linem_up", "linemup", "line_up", "lineup")) or (
+        selected_game == "linem_up"
+    )
+    is_carousel_slot = (mode_lower in ("carousel", "h2h")) or (
+        mode_lower == "auto" and 9 <= curr_hour < 14 and not selected_game
+    )
+    is_short_slot = (
+        (mode_lower in ("short", "video", "daily", "midday", "evening", "night"))
+        or (mode_lower == "auto" and curr_hour >= 14)
+        or is_career_slot
+        or is_played_with_slot
+        or is_linem_up_slot
+    )
     is_all = (mode_lower == "all") or all_games
 
     results = []
 
     if is_carousel_slot or is_all:
-        carousel_res = await publish_daily_h2h_carousel(dry_run=dry_run, force=force, no_instagram=no_instagram)
+        carousel_res = await publish_daily_h2h_carousel(
+            dry_run=dry_run, force=force, no_instagram=no_instagram
+        )
         results.append(carousel_res)
         if not is_all and not is_short_slot:
             print("\n" + "=" * 80)
@@ -416,7 +496,9 @@ async def process_all_games(
             print(f"{'Item':<26} | {'YouTube Shorts':<24} | {'Instagram':<26}")
             print("-" * 80)
             for r in results:
-                print(f"{r['game']:<26} | {r.get('yt_status', '—'):<24} | {r.get('ig_status', '—'):<26}")
+                print(
+                    f"{r['game']:<26} | {r.get('yt_status', '—'):<24} | {r.get('ig_status', '—'):<26}"
+                )
             print("=" * 80 + "\n")
             return
 
@@ -444,13 +526,17 @@ async def process_all_games(
     if not no_tiktok and check_tt_connection:
         tt_config_path = os.path.join(BASE_DIR, "private", "tiktok_config.json")
         if not os.path.exists(tt_config_path):
-            print("ℹ️ TikTok configuration not found (private/tiktok_config.json). TikTok uploads disabled.")
+            print(
+                "ℹ️ TikTok configuration not found (private/tiktok_config.json). TikTok uploads disabled."
+            )
             no_tiktok = True
         else:
             try:
                 tt_info = check_tt_connection(silent=True)
                 tt_username = tt_info.get("username", "unknown")
-                print(f"🎵 TikTok Account: \033[1;32m@{tt_username}\033[0m ({tt_info.get('display_name', '')})")
+                print(
+                    f"🎵 TikTok Account: \033[1;32m@{tt_username}\033[0m ({tt_info.get('display_name', '')})"
+                )
             except Exception as e:
                 print(f"⚠️ TikTok warning: {e}")
                 no_tiktok = True
@@ -460,26 +546,33 @@ async def process_all_games(
     matchday_context = load_matchday_context_for_date(today_str)
     if matchday_context:
         print("\n" + "🔥" * 34)
-        print(f"   MATCHDAY SPECIAL ACTIVE: {matchday_context.get('clash_name')} ({matchday_context.get('competition')})")
+        print(
+            f"   MATCHDAY SPECIAL ACTIVE: {matchday_context.get('clash_name')} ({matchday_context.get('competition')})"
+        )
         print(f"   Hook: {matchday_context.get('hook')}")
         print(f"   Tags: {' '.join(matchday_context.get('hashtags', []))}")
         print("🔥" * 34 + "\n")
 
     # 4. Compile today's latest daily puzzles
-    if os.environ.get("TESTING") != "true" and not dry_run and not preview and selected_game not in ("played_with", "this_and_that", "linem_up") and mode_lower not in ("this_and_that", "linem_up", "linemup"):
+    if (
+        os.environ.get("TESTING") != "true"
+        and not dry_run
+        and not preview
+        and selected_game not in ("played_with", "this_and_that", "linem_up")
+        and mode_lower not in ("this_and_that", "linem_up", "linemup")
+    ):
         print("🔄 Ensuring today's HTML game files are fully compiled and up to date...")
         try:
             subprocess.run([sys.executable, os.path.join(BASE_DIR, "fetch_daily.py")], check=True)
         except Exception as e:
             print(f"⚠️ fetch_daily notice: {e}")
 
-    games_to_run = select_games_for_mode(
-        mode=mode,
-        selected_game=selected_game,
-        all_games=is_all
-    )
+    games_to_run = select_games_for_mode(mode=mode, selected_game=selected_game, all_games=is_all)
 
-    requires_server = any(g["id"] not in ("career_flight", "played_with", "player_chain", "passport_fc") for g in games_to_run)
+    requires_server = any(
+        g["id"] not in ("career_flight", "played_with", "player_chain", "passport_fc")
+        for g in games_to_run
+    )
     server_proc = ensure_server_running(port) if requires_server else None
 
     has_queued_reels = False
@@ -490,7 +583,7 @@ async def process_all_games(
             num_videos=len(games_to_run),
             start_dt=now_utc,
             slot_hours=slot_hours,
-            immediate_first=immediate_first
+            immediate_first=immediate_first,
         )
 
         session_used_broll = []
@@ -503,7 +596,7 @@ async def process_all_games(
             timing_label = slot_info["label"]
 
             print("\n" + "-" * 68)
-            print(f"🎬 [{i+1}/{len(games_to_run)}] Processing: {game_name} ({game_id})")
+            print(f"🎬 [{i + 1}/{len(games_to_run)}] Processing: {game_name} ({game_id})")
             print(f"⏰ Schedule Target: {timing_label}")
             print("-" * 68)
 
@@ -525,9 +618,7 @@ async def process_all_games(
                 if not no_youtube and channel_id:
                     try:
                         yt_already_done, yt_existing_url = is_youtube_already_uploaded(
-                            game_id=game_id,
-                            target_name=preview_target,
-                            date_str=today_str
+                            game_id=game_id, target_name=preview_target, date_str=today_str
                         )
                         if yt_already_done:
                             print(f"   ℹ️ [YouTube Check] Already uploaded today: {yt_existing_url}")
@@ -538,12 +629,12 @@ async def process_all_games(
                 if not no_instagram and ig_id:
                     try:
                         ig_already_done, ig_existing_url = is_ig_already_posted(
-                            game_id=game_id,
-                            date_str=today_str,
-                            target_name=preview_target
+                            game_id=game_id, date_str=today_str, target_name=preview_target
                         )
                         if ig_already_done:
-                            print(f"   ℹ️ [Instagram Check] Already uploaded today: {ig_existing_url}")
+                            print(
+                                f"   ℹ️ [Instagram Check] Already uploaded today: {ig_existing_url}"
+                            )
                     except Exception as e:
                         print(f"   ⚠️ Instagram deduplication check error: {e}")
 
@@ -551,9 +642,7 @@ async def process_all_games(
                 if not no_tiktok and is_tt_already_posted:
                     try:
                         tt_already_done, tt_existing_url = is_tt_already_posted(
-                            game_id=game_id,
-                            date_str=today_str,
-                            target_name=preview_target
+                            game_id=game_id, date_str=today_str, target_name=preview_target
                         )
                         if tt_already_done:
                             print(f"   ℹ️ [TikTok Check] Already uploaded today: {tt_existing_url}")
@@ -566,17 +655,23 @@ async def process_all_games(
                 tt_satisfied = no_tiktok or tt_already_done
 
                 if yt_satisfied and ig_satisfied and tt_satisfied:
-                    print(f"\n⚡ [Deduplication] All requested platforms already have today's video for {game_name}!")
-                    print(f"   Skipping browser launch and video rendering to save compute & prevent duplicates.\n")
-                    results.append({
-                        "game": game_name,
-                        "yt_status": "Already Uploaded" if yt_already_done else "Skipped",
-                        "yt_url": yt_existing_url if yt_already_done else "—",
-                        "ig_status": "Already Uploaded" if ig_already_done else "Skipped",
-                        "ig_url": ig_existing_url if ig_already_done else "—",
-                        "tt_status": "Already Uploaded" if tt_already_done else "Skipped",
-                        "tt_url": tt_existing_url if tt_already_done else "—"
-                    })
+                    print(
+                        f"\n⚡ [Deduplication] All requested platforms already have today's video for {game_name}!"
+                    )
+                    print(
+                        "   Skipping browser launch and video rendering to save compute & prevent duplicates.\n"
+                    )
+                    results.append(
+                        {
+                            "game": game_name,
+                            "yt_status": "Already Uploaded" if yt_already_done else "Skipped",
+                            "yt_url": yt_existing_url if yt_already_done else "—",
+                            "ig_status": "Already Uploaded" if ig_already_done else "Skipped",
+                            "ig_url": ig_existing_url if ig_already_done else "—",
+                            "tt_status": "Already Uploaded" if tt_already_done else "Skipped",
+                            "tt_url": tt_existing_url if tt_already_done else "—",
+                        }
+                    )
                     continue
 
             # Render video
@@ -591,8 +686,9 @@ async def process_all_games(
                     from render_career_flight_short import (
                         render_career_flight_video,
                         load_destination_puzzle,
-                        generate_career_flight_metadata
+                        generate_career_flight_metadata,
                     )
+
                     puzzle_data = load_destination_puzzle()
                     target_name = puzzle_data["player_name"]
                     meta = generate_career_flight_metadata(puzzle_data)
@@ -604,7 +700,9 @@ async def process_all_games(
 
                     os.makedirs(os.path.join(BASE_DIR, "output_shorts"), exist_ok=True)
                     clean_name = target_name.replace(" ", "_").replace("'", "")
-                    video_out = os.path.join(BASE_DIR, "output_shorts", f"career_flight_{clean_name}_{today_str}.mp4")
+                    video_out = os.path.join(
+                        BASE_DIR, "output_shorts", f"career_flight_{clean_name}_{today_str}.mp4"
+                    )
                     video_path = render_career_flight_video(output_path=video_out, force=force)
 
                 elif game_id == "played_with":
@@ -612,8 +710,9 @@ async def process_all_games(
                         load_played_with_puzzle,
                         render_played_with_video,
                         render_played_with_frame,
-                        generate_social_copy as generate_played_with_social_copy
+                        generate_social_copy as generate_played_with_social_copy,
                     )
+
                     puzzle_data = load_played_with_puzzle(day=day, date_str=date)
                     target_name = puzzle_data["mystery_player"]
                     social_meta = generate_played_with_social_copy(puzzle_data)
@@ -635,38 +734,56 @@ async def process_all_games(
                     puzzle_day = puzzle_data.get("game_day", 1)
 
                     if preview:
-                        preview_out = os.path.join(BASE_DIR, "output_shorts", f"played_with_preview_{clean_name}_day_{puzzle_day}.jpg")
-                        broll_clip = select_broll_clip(exclude_paths=session_used_broll, game_id="played_with")
+                        preview_out = os.path.join(
+                            BASE_DIR,
+                            "output_shorts",
+                            f"played_with_preview_{clean_name}_day_{puzzle_day}.jpg",
+                        )
+                        broll_clip = select_broll_clip(
+                            exclude_paths=session_used_broll, game_id="played_with"
+                        )
                         cap = None
                         if broll_clip and os.path.exists(broll_clip):
                             try:
                                 import cv2
+
                                 cap = cv2.VideoCapture(broll_clip)
                             except Exception:
                                 cap = None
                         frame = None
                         if cap and cap.isOpened():
-                            target_f = min(int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) - 1, int(5.8 * 30))
+                            target_f = min(
+                                int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) - 1, int(5.8 * 30)
+                            )
                             cap.set(cv2.CAP_PROP_POS_FRAMES, max(0, target_f))
                             ret, frame = cap.read()
                             cap.release()
-                        pil_img = render_played_with_frame(frame, puzzle_data, frame_idx=180, total_frames=225)
+                        pil_img = render_played_with_frame(
+                            frame, puzzle_data, frame_idx=180, total_frames=225
+                        )
                         pil_img.convert("RGB").save(preview_out, quality=95)
                         video_path = preview_out
-                        print(f"📸 [Preview Mode] Played With preview frame generated: {preview_out}")
+                        print(
+                            f"📸 [Preview Mode] Played With preview frame generated: {preview_out}"
+                        )
                     else:
-                        video_out = os.path.join(BASE_DIR, "output_shorts", f"played_with_{clean_name}_day_{puzzle_day}_{today_str}.mp4")
-                        broll_clip = select_broll_clip(exclude_paths=session_used_broll, game_id="played_with")
+                        video_out = os.path.join(
+                            BASE_DIR,
+                            "output_shorts",
+                            f"played_with_{clean_name}_day_{puzzle_day}_{today_str}.mp4",
+                        )
+                        broll_clip = select_broll_clip(
+                            exclude_paths=session_used_broll, game_id="played_with"
+                        )
                         if broll_clip:
                             session_used_broll.append(broll_clip)
                         video_path = render_played_with_video(
-                            puzzle_data=puzzle_data,
-                            output_path=video_out,
-                            bg_clip=broll_clip
+                            puzzle_data=puzzle_data, output_path=video_out, bg_clip=broll_clip
                         )
 
                 elif game_id == "this_and_that":
                     import pandas as pd
+
                     df = pd.read_csv(os.path.join(BASE_DIR, "daily_this_and_that_games.csv"))
                     launch_date = datetime.date(2026, 11, 2)
                     if day is not None:
@@ -674,7 +791,11 @@ async def process_all_games(
                     else:
                         op_date = get_operational_date(date)
                         game_day = max(1, (op_date - launch_date).days + 1)
-                    row = df[df["game_day"] == game_day].iloc[0] if len(df[df["game_day"] == game_day]) > 0 else df.iloc[0]
+                    row = (
+                        df[df["game_day"] == game_day].iloc[0]
+                        if len(df[df["game_day"] == game_day]) > 0
+                        else df.iloc[0]
+                    )
                     target_name = f"{row['statement_a']} & {row['statement_b']}"
 
                     custom_yt_title = f"Name ONE player for {row['statement_a']} & {row['statement_b']} ⚽️ #Shorts"
@@ -684,7 +805,16 @@ async def process_all_games(
                         f"🎮 Play the full daily puzzle at https://playmaker.best/\n\n"
                         f"#Shorts #football #soccer #ballknowledge #trivia #playmaker #thisandthat"
                     )
-                    custom_yt_tags = ["Shorts", "football", "soccer", "trivia", "quiz", "ball knowledge", "this and that", "playmaker"]
+                    custom_yt_tags = [
+                        "Shorts",
+                        "football",
+                        "soccer",
+                        "trivia",
+                        "quiz",
+                        "ball knowledge",
+                        "this and that",
+                        "playmaker",
+                    ]
                     custom_ig_caption = (
                         f"⚡ THIS & THAT #{game_day}: {row['statement_a']} & {row['statement_b']}\n\n"
                         f"Can you name the players who match BOTH?\n\n"
@@ -695,12 +825,19 @@ async def process_all_games(
                     audio_track_title = "This & That Audio Beat"
 
                     from render_this_and_that_final_video import render_video
+
                     os.makedirs(os.path.join(BASE_DIR, "output_shorts"), exist_ok=True)
-                    video_out = os.path.join(BASE_DIR, "output_shorts", f"this_and_that_day_{game_day}_{today_str}.mp4")
+                    video_out = os.path.join(
+                        BASE_DIR, "output_shorts", f"this_and_that_day_{game_day}_{today_str}.mp4"
+                    )
                     video_path = await render_video(game_day=game_day, output_mp4=video_out)
 
                 elif game_id == "linem_up":
-                    with open(os.path.join(BASE_DIR, "data", "daily_linem_up_games.json"), "r", encoding="utf-8") as f:
+                    with open(
+                        os.path.join(BASE_DIR, "data", "daily_linem_up_games.json"),
+                        "r",
+                        encoding="utf-8",
+                    ) as f:
                         games_list = json.load(f)
                     launch_date = datetime.date(2026, 11, 23)
                     if day is not None:
@@ -709,7 +846,10 @@ async def process_all_games(
                         op_date = get_operational_date(date)
                         game_day = max(1, (op_date - launch_date).days + 1)
                     game_day_cycled = ((game_day - 1) % len(games_list)) + 1
-                    match_entry = next((g for g in games_list if g.get("game_day") == game_day_cycled), games_list[0])
+                    match_entry = next(
+                        (g for g in games_list if g.get("game_day") == game_day_cycled),
+                        games_list[0],
+                    )
                     clash_name = match_entry.get("clash_name", "Historic Clash")
                     season = match_entry.get("season", "")
                     round_name = match_entry.get("round", "")
@@ -725,7 +865,17 @@ async def process_all_games(
                         f"👉 https://playmaker.best/\n\n"
                         f"#Shorts #football #soccer #ballknowledge #trivia #playmaker #linemup"
                     )
-                    custom_yt_tags = ["Shorts", "football", "soccer", "trivia", "quiz", "ball knowledge", "linem up", "playmaker", "lineup"]
+                    custom_yt_tags = [
+                        "Shorts",
+                        "football",
+                        "soccer",
+                        "trivia",
+                        "quiz",
+                        "ball knowledge",
+                        "linem up",
+                        "playmaker",
+                        "lineup",
+                    ]
                     custom_ig_caption = (
                         f"⚔️ LINE'M UP #{game_day}: {clash_name} ({season} {round_name})!\n\n"
                         f"8 Starter Head-to-Head Battles in their absolute prime!\n"
@@ -738,19 +888,32 @@ async def process_all_games(
 
                     if preview:
                         os.makedirs(os.path.join(BASE_DIR, "output_shorts"), exist_ok=True)
-                        preview_path = os.path.join(BASE_DIR, "output_shorts", f"linemup_preview_{today_str}.jpg")
-                        anchor = os.path.join(BASE_DIR, "assets", "avatar_clips", "marco_casual_still_anchor.png")
+                        preview_path = os.path.join(
+                            BASE_DIR, "output_shorts", f"linemup_preview_{today_str}.jpg"
+                        )
+                        anchor = os.path.join(
+                            BASE_DIR, "assets", "avatar_clips", "marco_casual_still_anchor.png"
+                        )
                         if os.path.exists(anchor):
                             import shutil
+
                             shutil.copy(anchor, preview_path)
                             video_path = preview_path
                         else:
                             video_path = None
                     else:
                         from scripts.render_linemup_short import render_linemup_short
+
                         os.makedirs(os.path.join(BASE_DIR, "output_shorts"), exist_ok=True)
-                        video_out = os.path.join(BASE_DIR, "output_shorts", f"linemup_day_{game_day}_{today_str}.mp4")
-                        rc = render_linemup_short(day=game_day_cycled, output=video_out, hardware_accel=True, overwrite=True)
+                        video_out = os.path.join(
+                            BASE_DIR, "output_shorts", f"linemup_day_{game_day}_{today_str}.mp4"
+                        )
+                        rc = render_linemup_short(
+                            day=game_day_cycled,
+                            output=video_out,
+                            hardware_accel=True,
+                            overwrite=True,
+                        )
                         if rc == 0 and os.path.exists(video_out):
                             video_path = video_out
                         else:
@@ -759,13 +922,17 @@ async def process_all_games(
                 elif game_id in ("player_chain", "passport_fc"):
                     ugc_data = extract_ugc_data(game_id, day=None)
                     target_name = f"{ugc_data['entity_1']} & {ugc_data['entity_2']}"
-                    
-                    broll_clip = select_broll_clip(exclude_paths=session_used_broll, game_id=game_id)
+
+                    broll_clip = select_broll_clip(
+                        exclude_paths=session_used_broll, game_id=game_id
+                    )
                     if broll_clip:
                         session_used_broll.append(broll_clip)
-                        
+
                     os.makedirs(os.path.join(BASE_DIR, "output_shorts"), exist_ok=True)
-                    video_path = os.path.join(BASE_DIR, "output_shorts", f"ugc_rarity_{game_id}_{today_str}.mp4")
+                    video_path = os.path.join(
+                        BASE_DIR, "output_shorts", f"ugc_rarity_{game_id}_{today_str}.mp4"
+                    )
                     render_res = render_ugc_video(ugc_data, video_path, bg_video_path=broll_clip)
                     if isinstance(render_res, tuple):
                         video_path, audio_clip = render_res
@@ -774,42 +941,55 @@ async def process_all_games(
                         video_path = render_res
                         audio_track_title = "Trending Football Beat"
                     custom_ig_caption = generate_ugc_caption(ugc_data)
-                    
+
                     if ugc_data["mode"] == "passport_fc" or ugc_data.get("is_country"):
                         custom_yt_title = f"Name ONE {ugc_data['entity_2']} player for {ugc_data['entity_1']} (No one else will say) ⚽️ #Shorts"
                     else:
                         custom_yt_title = f"Name ONE player for {ugc_data['entity_1']} & {ugc_data['entity_2']} (No one else will say) ⚽️ #Shorts"
                 else:
-                    render_res = await record_short_video(game_id=game_id, day_offset=0, fast_mode=fast_mode, port=port, force=force)
+                    render_res = await record_short_video(
+                        game_id=game_id, day_offset=0, fast_mode=fast_mode, port=port, force=force
+                    )
                     if isinstance(render_res, tuple):
                         video_path, target_name = render_res
                     else:
                         video_path, target_name = render_res, ""
             except Exception as e:
                 import traceback
+
                 print(f"❌ Video rendering exception for {game_name}: {e}")
                 traceback.print_exc()
                 video_path, target_name = None, ""
 
             if not video_path or not os.path.exists(video_path):
                 print(f"❌ Failed to render video for {game_name}. Skipping...")
-                results.append({
-                    "game": game_name,
-                    "yt_status": "Render Failed", "yt_url": "—",
-                    "ig_status": "Render Failed", "ig_url": "—",
-                    "tt_status": "Render Failed", "tt_url": "—"
-                })
+                results.append(
+                    {
+                        "game": game_name,
+                        "yt_status": "Render Failed",
+                        "yt_url": "—",
+                        "ig_status": "Render Failed",
+                        "ig_url": "—",
+                        "tt_status": "Render Failed",
+                        "tt_url": "—",
+                    }
+                )
                 continue
 
             if dry_run or preview:
                 status_label = "Preview Generated" if preview else "Rendered (Dry Run)"
                 print(f"🔎 {status_label}: Media created at {video_path}, skipping actual uploads.")
-                results.append({
-                    "game": game_name,
-                    "yt_status": status_label, "yt_url": video_path,
-                    "ig_status": status_label, "ig_url": video_path,
-                    "tt_status": status_label, "tt_url": video_path
-                })
+                results.append(
+                    {
+                        "game": game_name,
+                        "yt_status": status_label,
+                        "yt_url": video_path,
+                        "ig_status": status_label,
+                        "ig_url": video_path,
+                        "tt_status": status_label,
+                        "tt_url": video_path,
+                    }
+                )
                 continue
 
             # Log metadata relevance status
@@ -817,9 +997,13 @@ async def process_all_games(
             if matchday_context:
                 if matched:
                     clash = matchday_context.get("clash_name", "Matchday Special")
-                    print(f"🎯 [Metadata] Context Matched: Applying '⚔️ {clash} SPECIAL!' for {game_name} ({target_name})")
+                    print(
+                        f"🎯 [Metadata] Context Matched: Applying '⚔️ {clash} SPECIAL!' for {game_name} ({target_name})"
+                    )
                 else:
-                    print(f"ℹ️ [Metadata] Context Unmatched: Target '{target_name}' not in matchday clash. Using standard evergreen caption.")
+                    print(
+                        f"ℹ️ [Metadata] Context Unmatched: Target '{target_name}' not in matchday clash. Using standard evergreen caption."
+                    )
 
             # ── A. Upload to YouTube Shorts ───────────────────────────────────
             yt_status, yt_url = "Skipped", "—"
@@ -829,31 +1013,53 @@ async def process_all_games(
             elif not no_youtube:
                 if custom_yt_title:
                     title = custom_yt_title
-                    desc = custom_yt_desc if custom_yt_desc else (
-                        f"{title}\n\n"
-                        f"🎮 Play today's free daily puzzle (no download, no sign up):\n"
-                        f"👉 https://playmaker.best/\n\n"
-                        f"#Shorts #football #soccer #ballknowledge #trivia #playmaker"
+                    desc = (
+                        custom_yt_desc
+                        if custom_yt_desc
+                        else (
+                            f"{title}\n\n"
+                            f"🎮 Play today's free daily puzzle (no download, no sign up):\n"
+                            f"👉 https://playmaker.best/\n\n"
+                            f"#Shorts #football #soccer #ballknowledge #trivia #playmaker"
+                        )
                     )
-                    tags = custom_yt_tags if custom_yt_tags else ["Shorts", "football", "soccer", "trivia", "quiz", "ball knowledge", "reels"]
+                    tags = (
+                        custom_yt_tags
+                        if custom_yt_tags
+                        else [
+                            "Shorts",
+                            "football",
+                            "soccer",
+                            "trivia",
+                            "quiz",
+                            "ball knowledge",
+                            "reels",
+                        ]
+                    )
                 else:
-                    title, desc, tags = build_default_metadata(game_id=game_id, target_name=target_name)
-                    
+                    title, desc, tags = build_default_metadata(
+                        game_id=game_id, target_name=target_name
+                    )
+
                 try:
                     # Keep synthesized audio for career_flight, played_with, this_and_that, and linem_up unless explicitly disabled
-                    strip_audio = not youtube_audio and (game_id not in ("career_flight", "played_with", "this_and_that", "linem_up"))
+                    strip_audio = not youtube_audio and (
+                        game_id not in ("career_flight", "played_with", "this_and_that", "linem_up")
+                    )
                     yt_video_path = prepare_youtube_video(video_path, strip_audio=strip_audio)
                     if yt_video_path != video_path:
-                        print(f"🔇 [YouTube Shorts] Preparing audio-free video for upload: {os.path.basename(yt_video_path)}")
+                        print(
+                            f"🔇 [YouTube Shorts] Preparing audio-free video for upload: {os.path.basename(yt_video_path)}"
+                        )
                     vid, shorts_url = upload_short(
                         video_path=yt_video_path,
                         title=title,
                         description=desc,
                         tags=tags,
                         privacy_status="public",
-                        publish_at=publish_at
+                        publish_at=publish_at,
                     )
-                    yt_status = "Live Now" if not publish_at else f"Scheduled"
+                    yt_status = "Live Now" if not publish_at else "Scheduled"
                     yt_url = shorts_url
                 except Exception as e:
                     print(f"❌ YouTube upload error for {game_name}: {e}")
@@ -866,17 +1072,23 @@ async def process_all_games(
                 ig_status = "Already Uploaded"
                 ig_url = ig_existing_url
             elif not no_instagram and ig_id:
-                ig_caption = custom_ig_caption if custom_ig_caption else build_instagram_caption(game_id=game_id, target_name=target_name)
-                
+                ig_caption = (
+                    custom_ig_caption
+                    if custom_ig_caption
+                    else build_instagram_caption(game_id=game_id, target_name=target_name)
+                )
+
                 if publish_at is None or instant_reels:
                     # Upload immediately
                     try:
-                        print(f"🚀 Uploading Reel immediately to Instagram (Audio: '{audio_track_title}')...")
+                        print(
+                            f"🚀 Uploading Reel immediately to Instagram (Audio: '{audio_track_title}')..."
+                        )
                         ig_media_id, permalink = upload_reel_now(
                             video_path,
                             ig_caption,
                             audio_name=audio_track_title,
-                            use_trending_audio=False
+                            use_trending_audio=False,
                         )
                         mark_ig_as_posted(game_id, today_str, permalink, ig_media_id)
                         ig_status = "Live Now"
@@ -894,7 +1106,7 @@ async def process_all_games(
                             scheduled_utc_iso=publish_at,
                             game_id=game_id,
                             date_str=today_str,
-                            target_name=target_name
+                            target_name=target_name,
                         )
                         ig_status = f"Queued ({timing_label})"
                         ig_url = "Pending Schedule"
@@ -913,19 +1125,32 @@ async def process_all_games(
                 if custom_ig_caption and clean_tiktok_caption:
                     tt_caption = clean_tiktok_caption(custom_ig_caption)
                 elif build_tiktok_caption:
-                    tt_caption = build_tiktok_caption(game_id=game_id, target_name=target_name, matchday_context=matchday_context, date_str=today_str)
+                    tt_caption = build_tiktok_caption(
+                        game_id=game_id,
+                        target_name=target_name,
+                        matchday_context=matchday_context,
+                        date_str=today_str,
+                    )
                 else:
-                    tt_caption = f"Play today's {game_name} at playmaker.best! ⚽ #fyp #football #soccer"
+                    tt_caption = (
+                        f"Play today's {game_name} at playmaker.best! ⚽ #fyp #football #soccer"
+                    )
                 try:
-                    print(f"🎵 Uploading video to TikTok (Privacy: PUBLIC_TO_EVERYONE)...")
+                    print("🎵 Uploading video to TikTok (Privacy: PUBLIC_TO_EVERYONE)...")
                     publish_id, tt_res = upload_tiktok_now(
                         video_path=video_path,
                         caption=tt_caption,
                         privacy_level="PUBLIC_TO_EVERYONE",
-                        poll_status=True
+                        poll_status=True,
                     )
                     if mark_tt_as_posted:
-                        mark_tt_as_posted(game_id, today_str, publish_id, target_name=target_name, post_data=tt_res)
+                        mark_tt_as_posted(
+                            game_id,
+                            today_str,
+                            publish_id,
+                            target_name=target_name,
+                            post_data=tt_res,
+                        )
                     tt_status = "Live Now"
                     tt_url = f"PublishID: {publish_id}"
                 except Exception as e:
@@ -933,12 +1158,17 @@ async def process_all_games(
                     tt_status = "Upload Error"
                     tt_url = str(e)
 
-            results.append({
-                "game": game_name,
-                "yt_status": yt_status, "yt_url": yt_url,
-                "ig_status": ig_status, "ig_url": ig_url,
-                "tt_status": tt_status, "tt_url": tt_url
-            })
+            results.append(
+                {
+                    "game": game_name,
+                    "yt_status": yt_status,
+                    "yt_url": yt_url,
+                    "ig_status": ig_status,
+                    "ig_url": ig_url,
+                    "tt_status": tt_status,
+                    "tt_url": tt_url,
+                }
+            )
 
     finally:
         if server_proc:
@@ -962,68 +1192,202 @@ async def process_all_games(
     print(f"{'Game':<22} | {'YouTube Shorts':<25} | {'Instagram':<25} | {'TikTok':<25}")
     print("-" * 105)
     for r in results:
-        yt_disp = f"{r['yt_status']}: {r['yt_url']}" if r.get('yt_url') and r['yt_url'] != "—" else r.get('yt_status', '—')
-        ig_disp = f"{r['ig_status']}: {r['ig_url']}" if r.get('ig_url') and r['ig_url'] != "—" else r.get('ig_status', '—')
-        tt_disp = f"{r.get('tt_status', '—')}: {r.get('tt_url', '—')}" if r.get('tt_url') and r.get('tt_url') != "—" else r.get('tt_status', '—')
+        yt_disp = (
+            f"{r['yt_status']}: {r['yt_url']}"
+            if r.get("yt_url") and r["yt_url"] != "—"
+            else r.get("yt_status", "—")
+        )
+        ig_disp = (
+            f"{r['ig_status']}: {r['ig_url']}"
+            if r.get("ig_url") and r["ig_url"] != "—"
+            else r.get("ig_status", "—")
+        )
+        tt_disp = (
+            f"{r.get('tt_status', '—')}: {r.get('tt_url', '—')}"
+            if r.get("tt_url") and r.get("tt_url") != "—"
+            else r.get("tt_status", "—")
+        )
         print(f"{r['game']:<22} | {yt_disp[:25]:<25} | {ig_disp[:25]:<25} | {tt_disp[:25]:<25}")
     print("=" * 105 + "\n")
     return results
 
-def publish_daily_played_with_short_sync(dry_run=False, force=False, day=None, date=None, preview=False, no_youtube=False, no_instagram=False, no_tiktok=False):
+
+def publish_daily_played_with_short_sync(
+    dry_run=False,
+    force=False,
+    day=None,
+    date=None,
+    preview=False,
+    no_youtube=False,
+    no_instagram=False,
+    no_tiktok=False,
+):
     """Synchronous helper for rendering/uploading Played With vertical video shorts."""
-    return asyncio.run(process_all_games(
-        mode="played_with",
-        selected_game="played_with",
-        dry_run=dry_run,
-        force=force,
-        day=day,
-        date=date,
-        preview=preview,
-        no_youtube=no_youtube,
-        no_instagram=no_instagram,
-        no_tiktok=no_tiktok
-    ))
+    return asyncio.run(
+        process_all_games(
+            mode="played_with",
+            selected_game="played_with",
+            dry_run=dry_run,
+            force=force,
+            day=day,
+            date=date,
+            preview=preview,
+            no_youtube=no_youtube,
+            no_instagram=no_instagram,
+            no_tiktok=no_tiktok,
+        )
+    )
+
 
 def main():
-    parser = argparse.ArgumentParser(description="Render and upload daily Playmaker games to YouTube Shorts, Instagram Reels & TikTok.")
+    parser = argparse.ArgumentParser(
+        description="Render and upload daily Playmaker games to YouTube Shorts, Instagram Reels & TikTok."
+    )
     parser.add_argument(
         "--mode",
         type=str,
         default="auto",
-        choices=["auto", "career", "career_flight", "carousel", "short", "video", "daily", "midday", "morning", "evening", "night", "both", "all", "h2h", "played_with", "this_and_that", "linem_up"],
-        help="Publishing mode: auto (time-based), career_flight (10:00 AM local), carousel (H2H 10:30 UTC), short (Video 17:00 UTC), played_with, this_and_that, linem_up, or all"
+        choices=[
+            "auto",
+            "career",
+            "career_flight",
+            "carousel",
+            "short",
+            "video",
+            "daily",
+            "midday",
+            "morning",
+            "evening",
+            "night",
+            "both",
+            "all",
+            "h2h",
+            "played_with",
+            "this_and_that",
+            "linem_up",
+        ],
+        help="Publishing mode: auto (time-based), career_flight (10:00 AM local), carousel (H2H 10:30 UTC), short (Video 17:00 UTC), played_with, this_and_that, linem_up, or all",
     )
-    parser.add_argument("--this-and-that", dest="this_and_that_flag", action="store_true", help="Shortcut for --mode this_and_that (This & That 3D stadium riddle short)")
-    parser.add_argument("--linem-up", dest="linem_up_flag", action="store_true", help="Shortcut for --mode linem_up (Lin'em Up avatar comparison short)")
-    parser.add_argument("--career-flight", "--career", dest="career_flag", action="store_true", help="Shortcut for --mode career_flight (10:00 AM local / 07:00 UTC Career Flight Short)")
-    parser.add_argument("--played-with", dest="played_with_flag", action="store_true", help="Shortcut for --game played_with (Played With 5-tier teammate clue short)")
-    parser.add_argument("--morning", dest="morning_flag", action="store_true", help="Shortcut for --mode morning (10:00 AM local Career Flight)")
-    parser.add_argument("--midday", dest="midday_flag", action="store_true", help="Shortcut for --mode midday")
-    parser.add_argument("--evening", "--night", dest="evening_flag", action="store_true", help="Shortcut for --mode evening")
+    parser.add_argument(
+        "--this-and-that",
+        dest="this_and_that_flag",
+        action="store_true",
+        help="Shortcut for --mode this_and_that (This & That 3D stadium riddle short)",
+    )
+    parser.add_argument(
+        "--linem-up",
+        dest="linem_up_flag",
+        action="store_true",
+        help="Shortcut for --mode linem_up (Lin'em Up avatar comparison short)",
+    )
+    parser.add_argument(
+        "--career-flight",
+        "--career",
+        dest="career_flag",
+        action="store_true",
+        help="Shortcut for --mode career_flight (10:00 AM local / 07:00 UTC Career Flight Short)",
+    )
+    parser.add_argument(
+        "--played-with",
+        dest="played_with_flag",
+        action="store_true",
+        help="Shortcut for --game played_with (Played With 5-tier teammate clue short)",
+    )
+    parser.add_argument(
+        "--morning",
+        dest="morning_flag",
+        action="store_true",
+        help="Shortcut for --mode morning (10:00 AM local Career Flight)",
+    )
+    parser.add_argument(
+        "--midday", dest="midday_flag", action="store_true", help="Shortcut for --mode midday"
+    )
+    parser.add_argument(
+        "--evening",
+        "--night",
+        dest="evening_flag",
+        action="store_true",
+        help="Shortcut for --mode evening",
+    )
     parser.add_argument("--both", action="store_true", help="Shortcut for --mode both")
-    parser.add_argument("--all-games", action="store_true", help="Render all 7 games instead of default")
-    parser.add_argument("--game", type=str, default="", help="Run a specific game ID only (e.g. played_with, career_flight, top_transfers, transfer_destination)")
-    parser.add_argument("--day", type=int, default=None, help="Puzzle day number (1-365) for games supporting it (e.g. played_with)")
-    parser.add_argument("--date", type=str, default=None, help="Target date YYYY-MM-DD for puzzle selection")
-    parser.add_argument("--preview", action="store_true", help="Generate single preview frame image only without rendering full video or uploading")
-    parser.add_argument("--slots", type=str, default="7,10.5,17", help="Comma-separated UTC peak hours (default: '7,10.5,17')")
-    parser.add_argument("--schedule-future", action="store_true", help="Schedule uploads for future peak hours instead of uploading live immediately")
+    parser.add_argument(
+        "--all-games", action="store_true", help="Render all 7 games instead of default"
+    )
+    parser.add_argument(
+        "--game",
+        type=str,
+        default="",
+        help="Run a specific game ID only (e.g. played_with, career_flight, top_transfers, transfer_destination)",
+    )
+    parser.add_argument(
+        "--day",
+        type=int,
+        default=None,
+        help="Puzzle day number (1-365) for games supporting it (e.g. played_with)",
+    )
+    parser.add_argument(
+        "--date", type=str, default=None, help="Target date YYYY-MM-DD for puzzle selection"
+    )
+    parser.add_argument(
+        "--preview",
+        action="store_true",
+        help="Generate single preview frame image only without rendering full video or uploading",
+    )
+    parser.add_argument(
+        "--slots",
+        type=str,
+        default="7,10.5,17",
+        help="Comma-separated UTC peak hours (default: '7,10.5,17')",
+    )
+    parser.add_argument(
+        "--schedule-future",
+        action="store_true",
+        help="Schedule uploads for future peak hours instead of uploading live immediately",
+    )
     parser.add_argument("--port", type=int, default=8080, help="Local server port (default: 8080)")
     parser.add_argument("--fast", action="store_true", help="Fast mode for testing")
-    parser.add_argument("--dry-run", action="store_true", help="Render media only without uploading")
+    parser.add_argument(
+        "--dry-run", action="store_true", help="Render media only without uploading"
+    )
     parser.add_argument("--no-youtube", action="store_true", help="Skip YouTube upload")
-    parser.add_argument("--youtube-with-audio", action="store_true", help="Keep audio when uploading to YouTube Shorts (default: stripped/silent for UGC; kept for career_flight and played_with)")
+    parser.add_argument(
+        "--youtube-with-audio",
+        action="store_true",
+        help="Keep audio when uploading to YouTube Shorts (default: stripped/silent for UGC; kept for career_flight and played_with)",
+    )
     parser.add_argument("--no-instagram", action="store_true", help="Skip Instagram upload")
     parser.add_argument("--no-tiktok", action="store_true", help="Skip TikTok upload")
-    parser.add_argument("--no-trending-audio", action="store_true", help="Disable automatic Instagram trending audio attachment")
-    parser.add_argument("--wait-queue", action="store_true", help="Wait in foreground for all queued reels to finish (ideal for GitHub Actions)")
-    parser.add_argument("--force", action="store_true", help="Bypass deduplication checks and re-render/re-upload")
-    parser.add_argument("--h2h-carousel", action="store_true", help="Generate and publish today's Head-to-Head Instagram Carousel alongside shorts")
-    parser.add_argument("--daily-all", action="store_true", help="Publish complete daily package: alternating video short + H2H Instagram Carousel")
-    parser.add_argument("--carousel-only", action="store_true", help="Generate and publish H2H Carousel only (skips video shorts)")
+    parser.add_argument(
+        "--no-trending-audio",
+        action="store_true",
+        help="Disable automatic Instagram trending audio attachment",
+    )
+    parser.add_argument(
+        "--wait-queue",
+        action="store_true",
+        help="Wait in foreground for all queued reels to finish (ideal for GitHub Actions)",
+    )
+    parser.add_argument(
+        "--force", action="store_true", help="Bypass deduplication checks and re-render/re-upload"
+    )
+    parser.add_argument(
+        "--h2h-carousel",
+        action="store_true",
+        help="Generate and publish today's Head-to-Head Instagram Carousel alongside shorts",
+    )
+    parser.add_argument(
+        "--daily-all",
+        action="store_true",
+        help="Publish complete daily package: alternating video short + H2H Instagram Carousel",
+    )
+    parser.add_argument(
+        "--carousel-only",
+        action="store_true",
+        help="Generate and publish H2H Carousel only (skips video shorts)",
+    )
 
     args = parser.parse_args()
-    
+
     mode = args.mode
     selected_game = args.game
     if args.played_with_flag:
@@ -1057,28 +1421,30 @@ def main():
     # By default, upload live immediately (immediate_first=True unless --schedule-future is passed)
     immediate_first = not args.schedule_future
 
-    return asyncio.run(process_all_games(
-        mode=mode,
-        slot_hours=slot_hours,
-        fast_mode=args.fast,
-        port=args.port,
-        dry_run=args.dry_run,
-        selected_game=selected_game,
-        all_games=args.all_games or (mode == "all"),
-        no_youtube=args.no_youtube,
-        no_instagram=args.no_instagram,
-        no_tiktok=args.no_tiktok,
-        instant_reels=True,
-        immediate_first=immediate_first,
-        wait_queue=args.wait_queue,
-        force=args.force,
-        trending_audio=not args.no_trending_audio,
-        youtube_audio=args.youtube_with_audio,
-        day=args.day,
-        date=args.date,
-        preview=args.preview
-    ))
+    return asyncio.run(
+        process_all_games(
+            mode=mode,
+            slot_hours=slot_hours,
+            fast_mode=args.fast,
+            port=args.port,
+            dry_run=args.dry_run,
+            selected_game=selected_game,
+            all_games=args.all_games or (mode == "all"),
+            no_youtube=args.no_youtube,
+            no_instagram=args.no_instagram,
+            no_tiktok=args.no_tiktok,
+            instant_reels=True,
+            immediate_first=immediate_first,
+            wait_queue=args.wait_queue,
+            force=args.force,
+            trending_audio=not args.no_trending_audio,
+            youtube_audio=args.youtube_with_audio,
+            day=args.day,
+            date=args.date,
+            preview=args.preview,
+        )
+    )
+
 
 if __name__ == "__main__":
     main()
-

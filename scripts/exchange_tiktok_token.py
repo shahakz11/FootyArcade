@@ -30,6 +30,7 @@ CONFIG_FILE = os.path.join(PRIVATE_DIR, "tiktok_config.json")
 
 DEFAULT_SCOPES = "user.info.basic,video.upload,video.publish"
 
+
 def load_or_init_config():
     if os.path.exists(CONFIG_FILE):
         try:
@@ -39,12 +40,14 @@ def load_or_init_config():
             return {}
     return {}
 
+
 def save_config(config):
     os.makedirs(os.path.dirname(os.path.abspath(CONFIG_FILE)), exist_ok=True)
     fd = os.open(CONFIG_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         json.dump(config, f, indent=2)
     os.chmod(CONFIG_FILE, 0o600)
+
 
 def generate_auth_url(client_key, redirect_uri, scopes=DEFAULT_SCOPES, state=None):
     """
@@ -58,15 +61,17 @@ def generate_auth_url(client_key, redirect_uri, scopes=DEFAULT_SCOPES, state=Non
         "scope": scopes,
         "response_type": "code",
         "redirect_uri": redirect_uri,
-        "state": state
+        "state": state,
     }
     return f"https://www.tiktok.com/v2/auth/authorize/?{urllib.parse.urlencode(params)}"
+
 
 def verify_oauth_state(expected_state, returned_state):
     """Constant-time verification of the TikTok OAuth callback state parameter."""
     if not expected_state or not returned_state:
         return False
     return hmac.compare_digest(str(expected_state), str(returned_state))
+
 
 def exchange_code_for_tokens(client_key, client_secret, code, redirect_uri):
     """
@@ -75,19 +80,21 @@ def exchange_code_for_tokens(client_key, client_secret, code, redirect_uri):
     grant_type=authorization_code
     """
     url = "https://open.tiktokapis.com/v2/oauth/token/"
-    payload = urllib.parse.urlencode({
-        "client_key": client_key,
-        "client_secret": client_secret,
-        "code": code.strip(),
-        "grant_type": "authorization_code",
-        "redirect_uri": redirect_uri
-    }).encode("utf-8")
+    payload = urllib.parse.urlencode(
+        {
+            "client_key": client_key,
+            "client_secret": client_secret,
+            "code": code.strip(),
+            "grant_type": "authorization_code",
+            "redirect_uri": redirect_uri,
+        }
+    ).encode("utf-8")
 
     req = urllib.request.Request(
         url,
         data=payload,
         headers={"Content-Type": "application/x-www-form-urlencoded"},
-        method="POST"
+        method="POST",
     )
 
     try:
@@ -117,18 +124,27 @@ def exchange_code_for_tokens(client_key, client_secret, code, redirect_uri):
         "refresh_token": token_data.get("refresh_token", ""),
         "open_id": token_data.get("open_id", ""),
         "expires_at": now_ts + int(expires_in),
-        "refresh_expires_at": now_ts + int(refresh_expires_in)
+        "refresh_expires_at": now_ts + int(refresh_expires_in),
     }
 
     return result
 
+
 def main():
-    parser = argparse.ArgumentParser(description="Exchange TikTok OAuth Authorization Code for Access & Refresh Tokens")
+    parser = argparse.ArgumentParser(
+        description="Exchange TikTok OAuth Authorization Code for Access & Refresh Tokens"
+    )
     parser.add_argument("--code", type=str, help="TikTok authorization code from redirect URL")
     parser.add_argument("--state", type=str, help="TikTok OAuth state returned in redirect URL")
-    parser.add_argument("--expected-state", type=str, help="Expected TikTok OAuth state generated for this session (or set TIKTOK_OAUTH_STATE)")
+    parser.add_argument(
+        "--expected-state",
+        type=str,
+        help="Expected TikTok OAuth state generated for this session (or set TIKTOK_OAUTH_STATE)",
+    )
     parser.add_argument("--client-key", type=str, help="TikTok App Client Key")
-    parser.add_argument("--redirect-uri", type=str, help="Redirect URI configured in TikTok Developer Portal")
+    parser.add_argument(
+        "--redirect-uri", type=str, help="Redirect URI configured in TikTok Developer Portal"
+    )
 
     args = parser.parse_args()
     config = load_or_init_config()
@@ -161,7 +177,9 @@ def main():
         print("=" * 70)
         print("1. Open the following URL in your web browser to authorize Playmaker:")
         print(f"\n{auth_url}\n")
-        print(f"2. After approving, you will be redirected to: {redirect_uri}?code=XXXX&state=YYYY&scopes=...")
+        print(
+            f"2. After approving, you will be redirected to: {redirect_uri}?code=XXXX&state=YYYY&scopes=..."
+        )
         print("3. Paste the full redirect URL (or copy the 'code' and 'state' parameters).")
         print("-" * 70)
         try:
@@ -197,12 +215,14 @@ def main():
         # Verification step
         print("\n🔍 Verifying TikTok creator profile...")
         from scripts.tiktok_uploader import check_connection
+
         profile = check_connection(silent=False)
         print(f"🎉 Fully authenticated with TikTok account @{profile.get('username')}!")
 
     except Exception as e:
         print(f"❌ Token exchange failed: {e}")
         sys.exit(1)
+
 
 if __name__ == "__main__":
     main()

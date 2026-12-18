@@ -1,0 +1,67 @@
+default_language_version:
+  python: python3
+
+exclude: |
+  (?x)^(
+    node_modules/|
+    video_engine/node_modules/|
+    video_engine/out/|
+    video_engine/build/|
+    dist/|
+    \.firebase/|
+    assets/|
+    private/|
+    reports/|
+    mockups/|
+    games/catalog/|
+    data/|
+    supabase/|
+    .*\.min\.(js|css)$|
+    package-lock\.json$|
+    video_engine/package-lock\.json$|
+    all_players\.json$|
+    all_clubs\.json$|
+    historical_careers\.json$|
+    \.player_catalog_cache\.json$|
+    .*\.ipynb$
+  )
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: check-yaml
+      - id: check-json
+      - id: check-ast
+      - id: check-merge-conflict
+      - id: trailing-whitespace
+        files: \.(py|js|mjs|cjs|ts|tsx|yml|yaml|toml)$
+      - id: end-of-file-fixer
+        files: \.(py|js|mjs|cjs|ts|tsx|yml|yaml|toml)$
+        exclude: ^\.github/workflows/(deploy|daily_shorts_reels|auto_reply_comments)\.yml$
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff-check
+      - id: ruff-format
+        args: [--check]
+
+  - repo: local
+    hooks:
+      - id: eslint
+        name: eslint
+        entry: npx eslint
+        language: system
+        types_or: [javascript, jsx]
+      - id: prettier
+        name: prettier
+        entry: npx prettier --check
+        language: system
+        types_or: [javascript, jsx]
+      - id: video-engine-typecheck
+        name: video_engine typecheck (tsc --noEmit)
+        entry: npm --prefix video_engine run typecheck
+        language: system
+        pass_filenames: false
+        files: ^video_engine/.*\.tsx?$

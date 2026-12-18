@@ -128,16 +128,16 @@ def verify_puzzle(puzzle_num, fix=False, api_key=None):
 
     excluded = game_data.get("excluded_player", "Unknown")
     tables = game_data.get("tables", [])
-    print(f"\n=======================================================")
+    print("\n=======================================================")
     print(f"🔍 Auditing Anyone But Puzzle #{puzzle_num} (Excluded: {excluded})")
-    print(f"=======================================================")
+    print("=======================================================")
 
     all_ok = True
     for tbl in tables:
         t_num = tbl.get("table_number", 1)
         label = tbl.get("label", "")
         answers = tbl.get("answers", [])
-        print(f"\n  [Table {t_num}] \"{label}\"")
+        print(f'\n  [Table {t_num}] "{label}"')
         print(f"  Existing answer count: {len(answers)} ({', '.join(answers[:4])}...)")
 
         status, missing, model_used = verify_puzzle_table(excluded, label, answers, api_key=api_key)
@@ -148,21 +148,29 @@ def verify_puzzle(puzzle_num, fix=False, api_key=None):
         if not missing:
             print(f"  ✅ Perfect! Model {model_used} found 0 missing players.")
         else:
-            print(f"  ⚠️  Model {model_used} suggested {len(missing)} potentially missing player(s): {missing}")
+            print(
+                f"  ⚠️  Model {model_used} suggested {len(missing)} potentially missing player(s): {missing}"
+            )
             all_ok = False
             if fix:
                 updated = update_puzzle_in_csv(puzzle_num, t_num, missing)
                 if updated:
-                    print(f"  🔧 Auto-fixed! Added {missing} to Table {t_num} in daily_anyone_but_games.csv")
+                    print(
+                        f"  🔧 Auto-fixed! Added {missing} to Table {t_num} in daily_anyone_but_games.csv"
+                    )
 
     return all_ok
 
 
 def main():
     parser = argparse.ArgumentParser(description="Verify Anyone But puzzles with Gemini API")
-    parser.add_argument("--puzzle", type=int, default=None, help="Specific puzzle day to verify (e.g. 1)")
+    parser.add_argument(
+        "--puzzle", type=int, default=None, help="Specific puzzle day to verify (e.g. 1)"
+    )
     parser.add_argument("--limit", type=int, default=None, help="Limit number of puzzles to verify")
-    parser.add_argument("--fix", action="store_true", help="Auto-populate confirmed missing players into CSV")
+    parser.add_argument(
+        "--fix", action="store_true", help="Auto-populate confirmed missing players into CSV"
+    )
     args = parser.parse_args()
 
     api_key = get_gemini_api_key()

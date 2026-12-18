@@ -13,8 +13,7 @@ Unit and Integration Tests for Played With Video Shorts in scripts/upload_daily_
 import os
 import sys
 import unittest
-import datetime
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
@@ -25,9 +24,8 @@ from scripts.upload_daily_shorts import (
     get_target_name_from_game,
     process_all_games,
     PLAYED_WITH_GAME,
-    CAREER_FLIGHT_GAME,
     LINEM_UP_GAME,
-    ALL_AVAILABLE_GAMES
+    ALL_AVAILABLE_GAMES,
 )
 
 
@@ -81,6 +79,7 @@ class TestPlayedWithTargetNameExtraction(unittest.TestCase):
         self.assertTrue(len(target) > 0, "Expected non-empty mystery player name")
         # On reference date 2026-10-18, n-2 is 2026-10-16 -> Day 20 Stevan Jovetić
         from render_played_with_short import load_played_with_puzzle
+
         expected_puzzle = load_played_with_puzzle()
         self.assertEqual(target, expected_puzzle["mystery_player"])
 
@@ -108,6 +107,7 @@ class TestPlayedWithSocialMetadataAndAudio(unittest.TestCase):
     def test_social_copy_and_metadata_wiring(self):
         """Validates social copy structure extracted from render_played_with_short."""
         from render_played_with_short import load_played_with_puzzle, generate_social_copy
+
         puzzle = load_played_with_puzzle(day=1)
         copy_data = generate_social_copy(puzzle)
 
@@ -131,13 +131,26 @@ class TestPlayedWithSocialMetadataAndAudio(unittest.TestCase):
         # Condition in scripts/upload_daily_shorts.py:
         # strip_audio = not youtube_audio and (game_id not in ("career_flight", "played_with"))
         youtube_audio = False
-        strip_audio_played_with = not youtube_audio and ("played_with" not in ("career_flight", "played_with"))
-        strip_audio_career = not youtube_audio and ("career_flight" not in ("career_flight", "played_with"))
-        strip_audio_ugc = not youtube_audio and ("player_chain" not in ("career_flight", "played_with"))
+        strip_audio_played_with = not youtube_audio and (
+            "played_with" not in ("career_flight", "played_with")
+        )
+        strip_audio_career = not youtube_audio and (
+            "career_flight" not in ("career_flight", "played_with")
+        )
+        strip_audio_ugc = not youtube_audio and (
+            "player_chain" not in ("career_flight", "played_with")
+        )
 
-        self.assertFalse(strip_audio_played_with, "played_with video must keep audio by default on YouTube Shorts")
-        self.assertFalse(strip_audio_career, "career_flight video must keep audio by default on YouTube Shorts")
-        self.assertTrue(strip_audio_ugc, "UGC video should strip audio by default on YouTube Shorts")
+        self.assertFalse(
+            strip_audio_played_with,
+            "played_with video must keep audio by default on YouTube Shorts",
+        )
+        self.assertFalse(
+            strip_audio_career, "career_flight video must keep audio by default on YouTube Shorts"
+        )
+        self.assertTrue(
+            strip_audio_ugc, "UGC video should strip audio by default on YouTube Shorts"
+        )
 
 
 class TestPlayedWithCLIParsing(unittest.TestCase):
@@ -146,7 +159,6 @@ class TestPlayedWithCLIParsing(unittest.TestCase):
     def test_cli_game_played_with_and_day_date_flags(self):
         """Tests argparse behavior when --game played_with and --day are specified."""
         import argparse
-        from scripts.upload_daily_shorts import main
 
         # Create test parser matching main() arguments
         parser = argparse.ArgumentParser()
@@ -165,6 +177,7 @@ class TestPlayedWithCLIParsing(unittest.TestCase):
     def test_cli_played_with_shortcut_flag(self):
         """Tests that --played-with shortcut flag correctly sets played_with_flag."""
         import argparse
+
         parser = argparse.ArgumentParser()
         parser.add_argument("--game", type=str, default="")
         parser.add_argument("--played-with", dest="played_with_flag", action="store_true")
@@ -183,7 +196,9 @@ class TestPlayedWithDryRunExecution(unittest.IsolatedAsyncioTestCase):
     @patch("scripts.upload_daily_shorts.upload_short")
     @patch("scripts.upload_daily_shorts.upload_reel_now")
     @patch("render_played_with_short.render_played_with_video")
-    async def test_process_all_games_dry_run_with_mocked_render(self, mock_render, mock_ig, mock_yt):
+    async def test_process_all_games_dry_run_with_mocked_render(
+        self, mock_render, mock_ig, mock_yt
+    ):
         """Dry-run must render video (mocked) and skip all actual uploads."""
         fake_video = os.path.join(BASE_DIR, "output_shorts", "mock_played_with.mp4")
         mock_render.return_value = fake_video
@@ -201,7 +216,7 @@ class TestPlayedWithDryRunExecution(unittest.IsolatedAsyncioTestCase):
                 day=1,
                 no_youtube=True,
                 no_instagram=True,
-                no_tiktok=True
+                no_tiktok=True,
             )
             self.assertIsNotNone(results)
             self.assertEqual(len(results), 1)
@@ -230,7 +245,7 @@ class TestPlayedWithDryRunExecution(unittest.IsolatedAsyncioTestCase):
             day=1,
             no_youtube=True,
             no_instagram=True,
-            no_tiktok=True
+            no_tiktok=True,
         )
         self.assertIsNotNone(results)
         self.assertEqual(len(results), 1)
@@ -286,14 +301,19 @@ class TestLineMUpUploadPipeline(unittest.IsolatedAsyncioTestCase):
     def test_youtube_audio_rule_for_linem_up(self):
         """Verifies linem_up keeps audio (Brazilian Phonk + SFX) on YouTube Shorts."""
         youtube_audio = False
-        strip_audio_linem_up = not youtube_audio and ("linem_up" not in ("career_flight", "played_with", "this_and_that", "linem_up"))
-        self.assertFalse(strip_audio_linem_up, "linem_up video must preserve synthesized audio on YouTube Shorts")
+        strip_audio_linem_up = not youtube_audio and (
+            "linem_up" not in ("career_flight", "played_with", "this_and_that", "linem_up")
+        )
+        self.assertFalse(
+            strip_audio_linem_up, "linem_up video must preserve synthesized audio on YouTube Shorts"
+        )
 
     @patch("scripts.upload_daily_shorts.upload_short")
     @patch("scripts.upload_daily_shorts.upload_reel_now")
     @patch("scripts.render_linemup_short.render_linemup_short")
     async def test_linem_up_dry_run_with_mocked_render(self, mock_render, mock_ig, mock_yt):
         """Dry-run renders Line'm Up video and skips network uploads."""
+
         def fake_render(*args, **kwargs):
             out_file = kwargs.get("output")
             if out_file:
@@ -301,6 +321,7 @@ class TestLineMUpUploadPipeline(unittest.IsolatedAsyncioTestCase):
                 with open(out_file, "w") as f:
                     f.write("mock video content")
             return 0
+
         mock_render.side_effect = fake_render
 
         results = await process_all_games(
@@ -310,7 +331,7 @@ class TestLineMUpUploadPipeline(unittest.IsolatedAsyncioTestCase):
             day=1,
             no_youtube=True,
             no_instagram=True,
-            no_tiktok=True
+            no_tiktok=True,
         )
         self.assertIsNotNone(results)
         self.assertEqual(len(results), 1)
@@ -335,7 +356,7 @@ class TestLineMUpUploadPipeline(unittest.IsolatedAsyncioTestCase):
             day=1,
             no_youtube=True,
             no_instagram=True,
-            no_tiktok=True
+            no_tiktok=True,
         )
         self.assertIsNotNone(results)
         self.assertEqual(len(results), 1)

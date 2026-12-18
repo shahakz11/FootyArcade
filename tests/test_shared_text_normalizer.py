@@ -27,7 +27,7 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
-from scripts.alias_utils import LATIN_MAPS, normalize_search_text, normalize_text
+from scripts.alias_utils import normalize_search_text, normalize_text
 from scripts.name_normalization import normalize_player_name
 
 
@@ -132,7 +132,9 @@ class TestSharedNormalizeTextParameters(unittest.TestCase):
             normalize_text(raw, strip_invisible=True),
             "erling haland",
         )
-        kept = normalize_text(raw, strip_invisible=False, punctuation_mode="preserve", collapse_whitespace=False)
+        kept = normalize_text(
+            raw, strip_invisible=False, punctuation_mode="preserve", collapse_whitespace=False
+        )
         self.assertIn("\u200b", kept)
         self.assertIn("\u200e", kept)
 
@@ -144,7 +146,12 @@ class TestSharedNormalizeTextParameters(unittest.TestCase):
         )
         # auto_reply (does not map þ/Þ/ð/ı/İ/œ/ẞ)
         self.assertEqual(
-            normalize_text("Ødegaard Łukasz Groß Ægir Đorđe", latin_map="auto_reply", unicode_form="NFKD", ascii_only=True),
+            normalize_text(
+                "Ødegaard Łukasz Groß Ægir Đorđe",
+                latin_map="auto_reply",
+                unicode_form="NFKD",
+                ascii_only=True,
+            ),
             "odegaard lukasz gross aegir dorde",
         )
         self.assertEqual(
@@ -153,17 +160,33 @@ class TestSharedNormalizeTextParameters(unittest.TestCase):
         )
         # icelandic_full (preserves case before lowercasing)
         self.assertEqual(
-            normalize_text("Þórður Ðorđe", latin_map="icelandic_full", lowercase=False, punctuation_mode="preserve"),
+            normalize_text(
+                "Þórður Ðorđe",
+                latin_map="icelandic_full",
+                lowercase=False,
+                punctuation_mode="preserve",
+            ),
             "Thordur Dorde",
         )
         # icelandic_lower_thorn (maps lowercase þ but not uppercase Þ)
         self.assertEqual(
-            normalize_text("þór Þór", latin_map="icelandic_lower_thorn", lowercase=False, punctuation_mode="preserve"),
+            normalize_text(
+                "þór Þór",
+                latin_map="icelandic_lower_thorn",
+                lowercase=False,
+                punctuation_mode="preserve",
+            ),
             "thor Þor",
         )
         # None
         self.assertEqual(
-            normalize_text("Martin Ødegaard", latin_map=None, unicode_form="NFD", ascii_only=False, punctuation_mode="preserve"),
+            normalize_text(
+                "Martin Ødegaard",
+                latin_map=None,
+                unicode_form="NFD",
+                ascii_only=False,
+                punctuation_mode="preserve",
+            ),
             "martin ødegaard",
         )
         # Custom dict
@@ -175,31 +198,71 @@ class TestSharedNormalizeTextParameters(unittest.TestCase):
     def test_unicode_form_nfd_vs_nfkd(self):
         # Compatibility ligature ﬁ (U+FB01) stays ﬁ under NFD, decomposes to fi under NFKD
         self.assertEqual(
-            normalize_text("ﬁnale", latin_map=None, unicode_form="NFD", ascii_only=False, punctuation_mode="preserve"),
+            normalize_text(
+                "ﬁnale",
+                latin_map=None,
+                unicode_form="NFD",
+                ascii_only=False,
+                punctuation_mode="preserve",
+            ),
             "ﬁnale",
         )
         self.assertEqual(
-            normalize_text("ﬁnale", latin_map=None, unicode_form="NFKD", ascii_only=False, punctuation_mode="preserve"),
+            normalize_text(
+                "ﬁnale",
+                latin_map=None,
+                unicode_form="NFKD",
+                ascii_only=False,
+                punctuation_mode="preserve",
+            ),
             "finale",
         )
 
     def test_ascii_only_flag(self):
         self.assertEqual(
-            normalize_text("Éric Abidal 🇫🇷", latin_map=None, unicode_form="NFKD", ascii_only=True, punctuation_mode="preserve", collapse_whitespace=False),
+            normalize_text(
+                "Éric Abidal 🇫🇷",
+                latin_map=None,
+                unicode_form="NFKD",
+                ascii_only=True,
+                punctuation_mode="preserve",
+                collapse_whitespace=False,
+            ),
             "eric abidal",
         )
         self.assertIn(
             "🇫🇷",
-            normalize_text("Éric Abidal 🇫🇷", latin_map=None, unicode_form="NFKD", ascii_only=False, punctuation_mode="preserve", collapse_whitespace=False),
+            normalize_text(
+                "Éric Abidal 🇫🇷",
+                latin_map=None,
+                unicode_form="NFKD",
+                ascii_only=False,
+                punctuation_mode="preserve",
+                collapse_whitespace=False,
+            ),
         )
 
     def test_lowercase_flag(self):
         self.assertEqual(
-            normalize_text("Ángel Di María", latin_map=None, unicode_form="NFKD", lowercase=False, punctuation_mode="preserve", collapse_whitespace=False),
+            normalize_text(
+                "Ángel Di María",
+                latin_map=None,
+                unicode_form="NFKD",
+                lowercase=False,
+                punctuation_mode="preserve",
+                collapse_whitespace=False,
+            ),
             "Angel Di Maria",
         )
         self.assertEqual(
-            normalize_text("Ángel Di María", latin_map=None, unicode_form="NFKD", lowercase=True, punctuation_mode="preserve", collapse_whitespace=False),
+            normalize_text(
+                "Ángel Di María",
+                latin_map=None,
+                unicode_form="NFKD",
+                lowercase=True,
+                punctuation_mode="preserve",
+                collapse_whitespace=False,
+            ),
             "angel di maria",
         )
 
@@ -273,13 +336,25 @@ class TestCallerParityAcrossAll14Scripts(unittest.TestCase):
             return " ".join(s.lower().strip().split())
 
         for sample in PARITY_CORPUS:
-            self.assertEqual(mod.normalize_str(sample), legacy_normalize_str(sample), f"linem_up normalize_str mismatch on {sample!r}")
-            self.assertEqual(mod._norm_ascii(sample), legacy_norm_ascii(sample), f"linem_up _norm_ascii mismatch on {sample!r}")
+            self.assertEqual(
+                mod.normalize_str(sample),
+                legacy_normalize_str(sample),
+                f"linem_up normalize_str mismatch on {sample!r}",
+            )
+            self.assertEqual(
+                mod._norm_ascii(sample),
+                legacy_norm_ascii(sample),
+                f"linem_up _norm_ascii mismatch on {sample!r}",
+            )
 
     def test_build_passport_fc_datasets_parity(self):
         mod = importlib.import_module("build_passport_fc_datasets")
         for sample in PARITY_CORPUS:
-            self.assertEqual(mod.normalize_name(sample), normalize_player_name(sample), f"passport_fc mismatch on {sample!r}")
+            self.assertEqual(
+                mod.normalize_name(sample),
+                normalize_player_name(sample),
+                f"passport_fc mismatch on {sample!r}",
+            )
 
     def test_build_played_with_datasets_parity(self):
         mod = _import_with_optional_stubs("build_played_with_datasets", ["pandas", "kagglehub"])
@@ -293,12 +368,20 @@ class TestCallerParityAcrossAll14Scripts(unittest.TestCase):
         for sample in PARITY_CORPUS:
             if sample is not None and not isinstance(sample, str):
                 continue
-            self.assertEqual(mod.normalize_string(sample), legacy_normalize_string(sample), f"played_with mismatch on {sample!r}")
+            self.assertEqual(
+                mod.normalize_string(sample),
+                legacy_normalize_string(sample),
+                f"played_with mismatch on {sample!r}",
+            )
 
     def test_build_this_and_that_datasets_parity(self):
         mod = importlib.import_module("build_this_and_that_datasets")
         for sample in PARITY_CORPUS:
-            self.assertEqual(mod.normalize_name(sample), normalize_player_name(sample), f"this_and_that mismatch on {sample!r}")
+            self.assertEqual(
+                mod.normalize_name(sample),
+                normalize_player_name(sample),
+                f"this_and_that mismatch on {sample!r}",
+            )
 
     def test_fetch_daily_normalize_catalog_str_parity(self):
         mod = importlib.import_module("fetch_daily")
@@ -312,19 +395,35 @@ class TestCallerParityAcrossAll14Scripts(unittest.TestCase):
             return s.strip()
 
         for sample in PARITY_CORPUS:
-            self.assertEqual(mod.normalize_catalog_str(sample), legacy_normalize_catalog_str(sample), f"fetch_daily mismatch on {sample!r}")
+            self.assertEqual(
+                mod.normalize_catalog_str(sample),
+                legacy_normalize_catalog_str(sample),
+                f"fetch_daily mismatch on {sample!r}",
+            )
 
     def test_render_this_and_that_final_video_parity(self):
         mod = _import_with_optional_stubs(
             "render_this_and_that_final_video",
             ["pandas", "playwright", "playwright.async_api", "audio_sfx"],
         )
-        for club in ["Atlético Madrid", "Fenerbahçe", "Bayern München", "F.C. København", "St-Étienne", "Paris Saint-Germain"]:
+        for club in [
+            "Atlético Madrid",
+            "Fenerbahçe",
+            "Bayern München",
+            "F.C. København",
+            "St-Étienne",
+            "Paris Saint-Germain",
+        ]:
             info = mod.resolve_criteria_info(f"Played for {club}")
             self.assertEqual(info["type"], "club")
             self.assertEqual(info["main"], club)
             # Check exact normalized key matches legacy NFKD+ASCII+lower
-            legacy_clean = unicodedata.normalize("NFKD", club).encode("ascii", "ignore").decode("utf-8").lower()
+            legacy_clean = (
+                unicodedata.normalize("NFKD", club)
+                .encode("ascii", "ignore")
+                .decode("utf-8")
+                .lower()
+            )
             new_clean = normalize_text(
                 club,
                 strip_invisible=False,
@@ -349,16 +448,26 @@ class TestCallerParityAcrossAll14Scripts(unittest.TestCase):
             s = s.replace("đ", "d").replace("Đ", "D").replace("æ", "ae").replace("Æ", "Ae")
             s = s.replace("œ", "oe").replace("Œ", "Oe").replace("ß", "ss")
             s = s.replace("ı", "i").replace("İ", "I")
-            norm = "".join(c for c in unicodedata.normalize("NFD", s) if unicodedata.category(c) != "Mn")
+            norm = "".join(
+                c for c in unicodedata.normalize("NFD", s) if unicodedata.category(c) != "Mn"
+            )
             return norm.strip().lower()
 
         for sample in PARITY_CORPUS:
-            self.assertEqual(mod.normalize_str(sample), legacy_normalize_str(sample), f"verify_daily_puzzles mismatch on {sample!r}")
+            self.assertEqual(
+                mod.normalize_str(sample),
+                legacy_normalize_str(sample),
+                f"verify_daily_puzzles mismatch on {sample!r}",
+            )
 
     def test_verify_anyone_but_llm_parity(self):
         # Both _n and _norm in scripts/verify_anyone_but_llm.py use NFKD + not combining + lower + strip
         def legacy_nfkd_lower(s):
-            return "".join(c for c in unicodedata.normalize("NFKD", s) if not unicodedata.combining(c)).lower().strip()
+            return (
+                "".join(c for c in unicodedata.normalize("NFKD", s) if not unicodedata.combining(c))
+                .lower()
+                .strip()
+            )
 
         for sample in PARITY_CORPUS:
             if not isinstance(sample, str):
@@ -373,7 +482,9 @@ class TestCallerParityAcrossAll14Scripts(unittest.TestCase):
                 punctuation_mode="preserve",
                 collapse_whitespace=False,
             )
-            self.assertEqual(got, legacy_nfkd_lower(sample), f"verify_anyone_but_llm mismatch on {sample!r}")
+            self.assertEqual(
+                got, legacy_nfkd_lower(sample), f"verify_anyone_but_llm mismatch on {sample!r}"
+            )
 
     def test_verify_this_and_that_llm_parity(self):
         mod = importlib.import_module("scripts.verify_this_and_that_llm")
@@ -386,15 +497,27 @@ class TestCallerParityAcrossAll14Scripts(unittest.TestCase):
             return s
 
         for sample in PARITY_CORPUS:
-            self.assertEqual(mod._normalize_name(sample), legacy_normalize_name(sample), f"verify_this_and_that_llm mismatch on {sample!r}")
+            self.assertEqual(
+                mod._normalize_name(sample),
+                legacy_normalize_name(sample),
+                f"verify_this_and_that_llm mismatch on {sample!r}",
+            )
 
     def test_enrich_market_values_parity(self):
         club_mod = importlib.import_module("scripts.enrich_club_market_values")
         player_mod = importlib.import_module("scripts.enrich_player_market_values")
 
         for sample in PARITY_CORPUS:
-            expected_club = "" if not sample else normalize_player_name(re.sub(r"\s*\(\d+\)$", "", str(sample)).strip())
-            self.assertEqual(club_mod.normalize_name(sample), expected_club, f"enrich_club mismatch on {sample!r}")
+            expected_club = (
+                ""
+                if not sample
+                else normalize_player_name(re.sub(r"\s*\(\d+\)$", "", str(sample)).strip())
+            )
+            self.assertEqual(
+                club_mod.normalize_name(sample),
+                expected_club,
+                f"enrich_club mismatch on {sample!r}",
+            )
 
             if not sample:
                 expected_player = ""
@@ -402,7 +525,11 @@ class TestCallerParityAcrossAll14Scripts(unittest.TestCase):
                 cleaned = re.sub(r"[\u200b-\u200f\u202a-\u202e\ufeff]", "", str(sample)).strip()
                 cleaned = re.sub(r"\s*\(\d+\)$", "", cleaned).strip()
                 expected_player = normalize_player_name(cleaned)
-            self.assertEqual(player_mod.normalize_name(sample), expected_player, f"enrich_player mismatch on {sample!r}")
+            self.assertEqual(
+                player_mod.normalize_name(sample),
+                expected_player,
+                f"enrich_player mismatch on {sample!r}",
+            )
 
     def test_extract_linem_up_video_payload_parity(self):
         mod = _import_with_optional_stubs("scripts.extract_linem_up_video_payload", ["numpy"])
@@ -414,14 +541,25 @@ class TestCallerParityAcrossAll14Scripts(unittest.TestCase):
             return "".join(c for c in n if unicodedata.category(c) != "Mn").strip().lower()
 
         for sample in PARITY_CORPUS:
-            self.assertEqual(mod.normalize_str(sample), legacy_normalize_str(sample), f"extract_linem_up mismatch on {sample!r}")
+            self.assertEqual(
+                mod.normalize_str(sample),
+                legacy_normalize_str(sample),
+                f"extract_linem_up mismatch on {sample!r}",
+            )
 
     def test_auto_reply_comments_parity(self):
         mod = importlib.import_module("scripts.auto_reply_comments")
 
         legacy_map = {
-            "Ø": "O", "ø": "o", "ß": "ss", "Æ": "AE", "æ": "ae",
-            "Ł": "L", "ł": "l", "Đ": "D", "đ": "d",
+            "Ø": "O",
+            "ø": "o",
+            "ß": "ss",
+            "Æ": "AE",
+            "æ": "ae",
+            "Ł": "L",
+            "ł": "l",
+            "Đ": "D",
+            "đ": "d",
         }
 
         def legacy_normalize_text(text):
@@ -436,7 +574,11 @@ class TestCallerParityAcrossAll14Scripts(unittest.TestCase):
             return " ".join(text.split())
 
         for sample in PARITY_CORPUS:
-            self.assertEqual(mod.normalize_text(sample), legacy_normalize_text(sample), f"auto_reply_comments mismatch on {sample!r}")
+            self.assertEqual(
+                mod.normalize_text(sample),
+                legacy_normalize_text(sample),
+                f"auto_reply_comments mismatch on {sample!r}",
+            )
 
     def test_youtube_uploader_parity(self):
         mod = _import_with_optional_stubs(
@@ -464,7 +606,11 @@ class TestCallerParityAcrossAll14Scripts(unittest.TestCase):
             return " ".join(n.split())
 
         for sample in PARITY_CORPUS:
-            self.assertEqual(mod._normalize_name(sample), legacy_normalize_name(sample), f"youtube_uploader mismatch on {sample!r}")
+            self.assertEqual(
+                mod._normalize_name(sample),
+                legacy_normalize_name(sample),
+                f"youtube_uploader mismatch on {sample!r}",
+            )
 
 
 class TestStaticConsolidationAndImports(unittest.TestCase):
@@ -475,10 +621,16 @@ class TestStaticConsolidationAndImports(unittest.TestCase):
             abs_path = os.path.join(PROJECT_ROOT, rel_path)
             with open(abs_path, "r", encoding="utf-8") as f:
                 src = f.read()
-            self.assertNotIn("unicodedata.normalize", src, f"{rel_path} still calls unicodedata.normalize")
+            self.assertNotIn(
+                "unicodedata.normalize", src, f"{rel_path} still calls unicodedata.normalize"
+            )
             self.assertNotIn("import unicodedata", src, f"{rel_path} still imports unicodedata")
-            self.assertNotIn("LATIN_TRANSLITERATION", src, f"{rel_path} still defines LATIN_TRANSLITERATION")
-            self.assertNotIn("_SPECIAL_LATIN_TRANS", src, f"{rel_path} still defines _SPECIAL_LATIN_TRANS")
+            self.assertNotIn(
+                "LATIN_TRANSLITERATION", src, f"{rel_path} still defines LATIN_TRANSLITERATION"
+            )
+            self.assertNotIn(
+                "_SPECIAL_LATIN_TRANS", src, f"{rel_path} still defines _SPECIAL_LATIN_TRANS"
+            )
 
     def test_scripts_import_cleanly_direct_cli_and_package(self):
         # Test stdlib-runnable scripts under scripts/ both via `python3 scripts/<script>.py --help`

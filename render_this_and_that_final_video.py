@@ -31,40 +31,58 @@ DURATION_SEC = 9.0
 TOTAL_FRAMES = int(DURATION_SEC * FPS)
 
 FLAG_EMOJIS = {
-    "England": "🏴󠁧󠁢󠁥󠁮󠁧󠁿", "France": "🇫🇷", "Argentina": "🇦🇷", "Portugal": "🇵🇹",
-    "Brazil": "🇧🇷", "Germany": "🇩🇪", "Spain": "🇪🇸", "Italy": "🇮🇹",
-    "Netherlands": "🇳🇱", "Belgium": "🇧🇪", "Uruguay": "🇺🇾", "Nigeria": "🇳🇬",
-    "Switzerland": "🇨🇭", "Ireland": "🇮🇪", "Sweden": "🇸🇪", "Mexico": "🇲🇽",
-    "Norway": "🇳🇴", "Poland": "🇵🇱", "Colombia": "🇨🇴", "Chile": "🇨🇱",
-    "Denmark": "🇩🇰", "Serbia": "🇷🇸", "Wales": "🏴󠁧󠁢󠁷󠁬󠁳󠁿"
+    "England": "🏴󠁧󠁢󠁥󠁮󠁧󠁿",
+    "France": "🇫🇷",
+    "Argentina": "🇦🇷",
+    "Portugal": "🇵🇹",
+    "Brazil": "🇧🇷",
+    "Germany": "🇩🇪",
+    "Spain": "🇪🇸",
+    "Italy": "🇮🇹",
+    "Netherlands": "🇳🇱",
+    "Belgium": "🇧🇪",
+    "Uruguay": "🇺🇾",
+    "Nigeria": "🇳🇬",
+    "Switzerland": "🇨🇭",
+    "Ireland": "🇮🇪",
+    "Sweden": "🇸🇪",
+    "Mexico": "🇲🇽",
+    "Norway": "🇳🇴",
+    "Poland": "🇵🇱",
+    "Colombia": "🇨🇴",
+    "Chile": "🇨🇱",
+    "Denmark": "🇩🇰",
+    "Serbia": "🇷🇸",
+    "Wales": "🏴󠁧󠁢󠁷󠁬󠁳󠁿",
 }
 
 SPECIAL_BADGE_MAP = {
-    'inter': 'inter_milan.png',
-    'inter milan': 'inter_milan.png',
-    'ac milan': 'ac_milan.png',
-    'manchester united': 'manchester_united.png',
-    'manchester city': 'manchester_city.png',
-    'man utd': 'manchester_united.png',
-    'man city': 'manchester_city.png',
-    'west ham united': 'west_ham_united.png',
-    'west ham': 'west_ham_united.png',
-    'sporting cp': 'sporting_cp.png',
-    'sporting': 'sporting_cp.png',
-    'paris saint-germain': 'paris_saint_germain.png',
-    'psg': 'paris_saint_germain.png',
-    'borussia dortmund': 'borussia_dortmund.png',
-    'rb leipzig': 'rb_leipzig.png',
-    'atletico madrid': 'atletico_madrid.png',
-    'real madrid': 'real_madrid.png',
-    'bayern munich': 'bayern_munich.png',
-    'tottenham hotspur': 'tottenham.png',
-    'tottenham': 'tottenham.png',
-    'fenerbahce': 'fenerbahce.png',
-    'fenerbahçe': 'fenerbahce.png',
-    'celtic': 'celtic.png',
-    'feyenoord': 'feyenoord.png'
+    "inter": "inter_milan.png",
+    "inter milan": "inter_milan.png",
+    "ac milan": "ac_milan.png",
+    "manchester united": "manchester_united.png",
+    "manchester city": "manchester_city.png",
+    "man utd": "manchester_united.png",
+    "man city": "manchester_city.png",
+    "west ham united": "west_ham_united.png",
+    "west ham": "west_ham_united.png",
+    "sporting cp": "sporting_cp.png",
+    "sporting": "sporting_cp.png",
+    "paris saint-germain": "paris_saint_germain.png",
+    "psg": "paris_saint_germain.png",
+    "borussia dortmund": "borussia_dortmund.png",
+    "rb leipzig": "rb_leipzig.png",
+    "atletico madrid": "atletico_madrid.png",
+    "real madrid": "real_madrid.png",
+    "bayern munich": "bayern_munich.png",
+    "tottenham hotspur": "tottenham.png",
+    "tottenham": "tottenham.png",
+    "fenerbahce": "fenerbahce.png",
+    "fenerbahçe": "fenerbahce.png",
+    "celtic": "celtic.png",
+    "feyenoord": "feyenoord.png",
 }
+
 
 def resolve_criteria_info(statement):
     s = statement.strip()
@@ -77,20 +95,20 @@ def resolve_criteria_info(statement):
             club,
             strip_invisible=False,
             latin_map=None,
-            unicode_form='NFKD',
+            unicode_form="NFKD",
             ascii_only=True,
             lowercase=True,
-            punctuation_mode='preserve',
+            punctuation_mode="preserve",
             collapse_whitespace=False,
         )
         badge_file = SPECIAL_BADGE_MAP.get(clean) or SPECIAL_BADGE_MAP.get(club.lower())
         if not badge_file:
-            slug = clean.replace(' ', '_').replace('-', '_') + '.png'
+            slug = clean.replace(" ", "_").replace("-", "_") + ".png"
             if slug in available_badges:
                 badge_file = slug
             else:
                 for f in available_badges:
-                    if clean.replace(' ', '_') in f:
+                    if clean.replace(" ", "_") in f:
                         badge_file = f
                         break
         badge_path = os.path.join(badges_dir, badge_file) if badge_file else None
@@ -99,7 +117,7 @@ def resolve_criteria_info(statement):
             "sub": "PLAYED FOR",
             "main": club,
             "badge_path": badge_path,
-            "emoji": None
+            "emoji": None,
         }
     elif s.startswith("Represented ") and "internationally" in s:
         nat = s.replace("Represented ", "").replace(" internationally", "").strip()
@@ -109,7 +127,7 @@ def resolve_criteria_info(statement):
             "sub": "REPRESENTED",
             "main": nat,
             "badge_path": None,
-            "emoji": flag
+            "emoji": flag,
         }
     elif s.startswith("Won the "):
         trophy = s.replace("Won the ", "").strip()
@@ -118,7 +136,7 @@ def resolve_criteria_info(statement):
             "sub": "WON THE",
             "main": trophy,
             "badge_path": None,
-            "emoji": "🏆"
+            "emoji": "🏆",
         }
     elif s.startswith("Played in "):
         league = s.replace("Played in ", "").replace("the ", "").strip()
@@ -127,15 +145,10 @@ def resolve_criteria_info(statement):
             "sub": "PLAYED IN",
             "main": league,
             "badge_path": None,
-            "emoji": "⚽"
+            "emoji": "⚽",
         }
-    return {
-        "type": "custom",
-        "sub": "CRITERIA",
-        "main": s,
-        "badge_path": None,
-        "emoji": "⭐"
-    }
+    return {"type": "custom", "sub": "CRITERIA", "main": s, "badge_path": None, "emoji": "⭐"}
+
 
 def img_to_base64(path):
     if not os.path.exists(path):
@@ -144,6 +157,7 @@ def img_to_base64(path):
         ext = os.path.splitext(path)[1].replace(".", "").lower()
         mime = f"image/{ext}" if ext in ["png", "jpg", "jpeg", "webp"] else "image/png"
         return f"data:{mime};base64," + base64.b64encode(f.read()).decode("utf-8")
+
 
 def get_slot_layouts(count):
     if count == 1:
@@ -154,21 +168,29 @@ def get_slot_layouts(count):
         return [{"top": 25, "left": 50}, {"top": 52, "left": 35}, {"top": 75, "left": 65}]
     elif count == 4:
         return [
-            {"top": 28, "left": 30}, {"top": 28, "left": 70},
-            {"top": 70, "left": 30}, {"top": 70, "left": 70}
+            {"top": 28, "left": 30},
+            {"top": 28, "left": 70},
+            {"top": 70, "left": 30},
+            {"top": 70, "left": 70},
         ]
     elif count == 5:
         return [
-            {"top": 22, "left": 30}, {"top": 22, "left": 70},
+            {"top": 22, "left": 30},
+            {"top": 22, "left": 70},
             {"top": 50, "left": 50},
-            {"top": 78, "left": 30}, {"top": 78, "left": 70}
+            {"top": 78, "left": 30},
+            {"top": 78, "left": 70},
         ]
     else:
         return [
-            {"top": 22, "left": 30}, {"top": 22, "left": 70},
-            {"top": 49, "left": 25}, {"top": 49, "left": 75},
-            {"top": 78, "left": 28}, {"top": 78, "left": 72}
+            {"top": 22, "left": 30},
+            {"top": 22, "left": 70},
+            {"top": 49, "left": 25},
+            {"top": 49, "left": 75},
+            {"top": 78, "left": 28},
+            {"top": 78, "left": 72},
         ]
+
 
 async def render_video(game_day=2, output_mp4=None):
     df = pd.read_csv(os.path.join(BASE_DIR, "daily_this_and_that_games.csv"))
@@ -184,7 +206,9 @@ async def render_video(game_day=2, output_mp4=None):
 
     print(f"🎬 Rendering Video for Day {game_day}: {stmt_a} & {stmt_b} ({player_count} players)")
 
-    sil_b64 = img_to_base64(os.path.join(BASE_DIR, "assets", "players", "fifa_mystery_silhouette_cropped.png"))
+    sil_b64 = img_to_base64(
+        os.path.join(BASE_DIR, "assets", "players", "fifa_mystery_silhouette_cropped.png")
+    )
 
     crit_a = resolve_criteria_info(stmt_a)
     crit_b = resolve_criteria_info(stmt_b)
@@ -212,15 +236,17 @@ async def render_video(game_day=2, output_mp4=None):
         pos = p.get("position", "Attack")
         pos_short = "FWD" if pos == "Attack" else ("MID" if pos == "Midfield" else "DEF")
 
-        prepared_players.append({
-            "idx": i,
-            "top": layouts[i]["top"],
-            "left": layouts[i]["left"],
-            "mode": mode,
-            "flag": flag,
-            "pos": pos_short,
-            "pair_group": i // 2
-        })
+        prepared_players.append(
+            {
+                "idx": i,
+                "top": layouts[i]["top"],
+                "left": layouts[i]["left"],
+                "mode": mode,
+                "flag": flag,
+                "pos": pos_short,
+                "pair_group": i // 2,
+            }
+        )
 
     temp_dir = tempfile.mkdtemp(prefix="this_and_that_render_")
     frames_dir = os.path.join(temp_dir, "frames")
@@ -231,12 +257,12 @@ async def render_video(game_day=2, output_mp4=None):
     with open(os.path.join(BASE_DIR, "tight_header_stadium.html")) as f:
         html = f.read()
 
-    html = html.replace('{card_icon_a}', card_icon_a)
-    html = html.replace('{card_icon_b}', card_icon_b)
-    html = html.replace('{crit_sub_a}', crit_a["sub"])
-    html = html.replace('{crit_sub_b}', crit_b["sub"])
-    html = html.replace('{crit_main_a}', crit_a["main"])
-    html = html.replace('{crit_main_b}', crit_b["main"])
+    html = html.replace("{card_icon_a}", card_icon_a)
+    html = html.replace("{card_icon_b}", card_icon_b)
+    html = html.replace("{crit_sub_a}", crit_a["sub"])
+    html = html.replace("{crit_sub_b}", crit_b["sub"])
+    html = html.replace("{crit_main_a}", crit_a["main"])
+    html = html.replace("{crit_main_b}", crit_b["main"])
 
     script = f"""
     <script>
@@ -254,7 +280,7 @@ async def render_video(game_day=2, output_mp4=None):
         slot.style.top = p.top + '%';
         slot.style.left = p.left + '%';
 
-        let leftBadge = (p.mode === 'pos_only' || p.mode === 'both') 
+        let leftBadge = (p.mode === 'pos_only' || p.mode === 'both')
           ? `<span class="badge-pill badge-pos">${{p.pos}}</span>`
           : `<span class="badge-pill badge-locked">🔒</span>`;
 
@@ -313,19 +339,27 @@ async def render_video(game_day=2, output_mp4=None):
             frame_path = os.path.join(frames_dir, f"frame_{f_idx:04d}.jpg")
             await page.screenshot(path=frame_path, type="jpeg", quality=90)
             if f_idx % 60 == 0:
-                print(f"   Frame progress: {f_idx}/{TOTAL_FRAMES} ({int(f_idx/TOTAL_FRAMES*100)}%)...")
+                print(
+                    f"   Frame progress: {f_idx}/{TOTAL_FRAMES} ({int(f_idx / TOTAL_FRAMES * 100)}%)..."
+                )
 
         await browser.close()
 
     print("✅ All frames captured. Encoding video via ffmpeg...")
     ffmpeg_cmd = [
-        "ffmpeg", "-y",
-        "-framerate", str(FPS),
-        "-i", os.path.join(frames_dir, "frame_%04d.jpg"),
-        "-c:v", "libx264",
-        "-pix_fmt", "yuv420p",
-        "-preset", "fast",
-        raw_video
+        "ffmpeg",
+        "-y",
+        "-framerate",
+        str(FPS),
+        "-i",
+        os.path.join(frames_dir, "frame_%04d.jpg"),
+        "-c:v",
+        "libx264",
+        "-pix_fmt",
+        "yuv420p",
+        "-preset",
+        "fast",
+        raw_video,
     ]
     subprocess.run(ffmpeg_cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
@@ -337,7 +371,7 @@ async def render_video(game_day=2, output_mp4=None):
         ("tick", 5.0),
         ("tick", 6.0),
         ("tick", 7.0),
-        ("tick", 8.0)
+        ("tick", 8.0),
     ]
     print("🔊 Synthesizing audio track...")
     build_audio_track(sound_events, DURATION_SEC, raw_audio)
@@ -348,11 +382,14 @@ async def render_video(game_day=2, output_mp4=None):
     print(f"🎉 Complete! Final video rendered at: {final_out}")
 
     import shutil
+
     shutil.rmtree(temp_dir, ignore_errors=True)
     return final_out
 
+
 if __name__ == "__main__":
     import argparse
+
     parser = argparse.ArgumentParser()
     parser.add_argument("--day", type=int, default=2)
     parser.add_argument("--output", type=str, default="test_animated_this_and_that_tight.mp4")

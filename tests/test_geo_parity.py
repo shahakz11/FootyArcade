@@ -67,7 +67,6 @@ def _strip_tags(fragment):
 
 
 class TestGeoParity(unittest.TestCase):
-
     @classmethod
     def setUpClass(cls):
         with open(os.path.join(ROOT_DIR, "games.json"), "r", encoding="utf-8") as f:
@@ -98,10 +97,20 @@ class TestGeoParity(unittest.TestCase):
             gid = g["id"]
             for key in required_keys:
                 self.assertIn(key, g, f"games.json '{gid}' missing required GEO field '{key}'")
-            self.assertEqual(g["freshnessDate"], "June 2026", f"{gid} must use unified EN freshnessDate")
-            self.assertEqual(g["freshnessDate_es"], "junio de 2026", f"{gid} must use unified ES freshnessDate_es")
-            self.assertIn("Transfermarkt", g["dataSource"], f"{gid} dataSource must cite Transfermarkt")
-            self.assertIn("Transfermarkt", g["dataSource_es"], f"{gid} dataSource_es must cite Transfermarkt")
+            self.assertEqual(
+                g["freshnessDate"], "June 2026", f"{gid} must use unified EN freshnessDate"
+            )
+            self.assertEqual(
+                g["freshnessDate_es"],
+                "junio de 2026",
+                f"{gid} must use unified ES freshnessDate_es",
+            )
+            self.assertIn(
+                "Transfermarkt", g["dataSource"], f"{gid} dataSource must cite Transfermarkt"
+            )
+            self.assertIn(
+                "Transfermarkt", g["dataSource_es"], f"{gid} dataSource_es must cite Transfermarkt"
+            )
             if gid == "linem_up":
                 self.assertIn("UEFA", g["dataSource"])
                 self.assertIn("FIFA", g["dataSource"])
@@ -125,11 +134,12 @@ class TestGeoParity(unittest.TestCase):
         self.assertIn("7-day", content)
         self.assertIn("VAR", content)
         for forbidden in FORBIDDEN_GLOBAL_PHRASES:
-            self.assertNotIn(forbidden, content.lower(), f"llms.txt contains forbidden phrase: {forbidden}")
+            self.assertNotIn(
+                forbidden, content.lower(), f"llms.txt contains forbidden phrase: {forbidden}"
+            )
 
         for g in self.live_games:
             gid = g["id"]
-            lives = g["initialLives"]
             en_url = f"{SITE_URL}/games/{gid}.html"
             es_url = f"{SITE_URL}/es/games/{gid}.html"
             self.assertIn(en_url, content, f"llms.txt missing EN URL: {en_url}")
@@ -140,8 +150,12 @@ class TestGeoParity(unittest.TestCase):
             es_row = [line for line in content.splitlines() if es_url in line]
             self.assertEqual(len(en_row), 1, f"Expected 1 EN row for {gid} in llms.txt")
             self.assertEqual(len(es_row), 1, f"Expected 1 ES row for {gid} in llms.txt")
-            self.assertIn(format_lives_label(g, lang="en"), en_row[0], f"llms.txt EN lives mismatch for {gid}")
-            self.assertIn(format_lives_label(g, lang="es"), es_row[0], f"llms.txt ES lives mismatch for {gid}")
+            self.assertIn(
+                format_lives_label(g, lang="en"), en_row[0], f"llms.txt EN lives mismatch for {gid}"
+            )
+            self.assertIn(
+                format_lives_label(g, lang="es"), es_row[0], f"llms.txt ES lives mismatch for {gid}"
+            )
 
     def test_homepages_jsonld_itemlist_and_faq_parity(self):
         pages = [
@@ -168,9 +182,15 @@ class TestGeoParity(unittest.TestCase):
 
             # 2. Zero SearchAction / ?q= dead target
             website = next(n for n in graph if n.get("@type") == "WebSite")
-            self.assertNotIn("potentialAction", website, f"{rel} WebSite must not declare SearchAction")
-            self.assertNotIn("SearchAction", ld_blocks[0], f"{rel} JSON-LD must not contain SearchAction")
-            self.assertNotIn("?q=", ld_blocks[0], f"{rel} JSON-LD must not contain unhandled ?q= target")
+            self.assertNotIn(
+                "potentialAction", website, f"{rel} WebSite must not declare SearchAction"
+            )
+            self.assertNotIn(
+                "SearchAction", ld_blocks[0], f"{rel} JSON-LD must not contain SearchAction"
+            )
+            self.assertNotIn(
+                "?q=", ld_blocks[0], f"{rel} JSON-LD must not contain unhandled ?q= target"
+            )
 
             # 3. ItemList lists all 11 live modes with canonical URLs and localized names
             item_list = next(n for n in graph if n.get("@type") == "ItemList")
@@ -183,12 +203,20 @@ class TestGeoParity(unittest.TestCase):
                     if lang == "es"
                     else f"{SITE_URL}/games/{g['id']}.html"
                 )
-                self.assertEqual(items[idx]["name"], expected_name, f"{rel} ItemList name mismatch at {idx}")
-                self.assertEqual(items[idx]["url"], expected_url, f"{rel} ItemList URL mismatch at {idx}")
+                self.assertEqual(
+                    items[idx]["name"], expected_name, f"{rel} ItemList name mismatch at {idx}"
+                )
+                self.assertEqual(
+                    items[idx]["url"], expected_url, f"{rel} ItemList URL mismatch at {idx}"
+                )
 
             # 4. Zero duplicate HTML FAQ microdata
-            self.assertNotIn("itemscope", content, f"{rel} must not duplicate FAQ microdata with itemscope")
-            self.assertNotIn("itemprop=", content, f"{rel} must not duplicate FAQ microdata with itemprop")
+            self.assertNotIn(
+                "itemscope", content, f"{rel} must not duplicate FAQ microdata with itemscope"
+            )
+            self.assertNotIn(
+                "itemprop=", content, f"{rel} must not duplicate FAQ microdata with itemprop"
+            )
 
             # 5. 1:1 visible HTML FAQ <-> JSON-LD FAQPage parity
             faq_node = next(n for n in graph if n.get("@type") == "FAQPage")
@@ -218,7 +246,9 @@ class TestGeoParity(unittest.TestCase):
             self.assertIsNotNone(table_match, f"{rel} missing overview table")
             tbody = table_match.group(1) or table_match.group(2)
             rows = re.findall(r"<tr>[\s\S]*?</tr>", tbody, flags=re.IGNORECASE)
-            self.assertEqual(len(rows), 11, f"{rel} overview table must cover all 11 live game modes")
+            self.assertEqual(
+                len(rows), 11, f"{rel} overview table must cover all 11 live game modes"
+            )
             for idx, g in enumerate(self.live_games):
                 expected_name = g["name_es"] if lang == "es" else g["name"]
                 expected_lives = format_lives_label(g, lang=lang)
@@ -290,17 +320,25 @@ class TestGeoParity(unittest.TestCase):
                 )
 
                 howto = next(n for n in graph if n.get("@type") == "HowTo")
-                self.assertGreaterEqual(len(howto.get("step", [])), 3, f"{rel} HowTo needs >= 3 steps")
+                self.assertGreaterEqual(
+                    len(howto.get("step", [])), 3, f"{rel} HowTo needs >= 3 steps"
+                )
 
                 faq = next(n for n in graph if n.get("@type") == "FAQPage")
-                self.assertGreaterEqual(len(faq.get("mainEntity", [])), 3, f"{rel} FAQPage needs >= 3 FAQs")
+                self.assertGreaterEqual(
+                    len(faq.get("mainEntity", [])), 3, f"{rel} FAQPage needs >= 3 FAQs"
+                )
 
                 if lang == "es":
                     for bleed in es_bleed_tokens:
                         self.assertNotIn(bleed, raw_ld, f"{rel} JSON-LD has English bleed: {bleed}")
 
                 for forbidden in FORBIDDEN_GLOBAL_PHRASES:
-                    self.assertNotIn(forbidden, raw_ld.lower(), f"{rel} JSON-LD has forbidden phrase: {forbidden}")
+                    self.assertNotIn(
+                        forbidden,
+                        raw_ld.lower(),
+                        f"{rel} JSON-LD has forbidden phrase: {forbidden}",
+                    )
 
                 if gid == "transfer_destination":
                     if lang == "en":
@@ -309,20 +347,25 @@ class TestGeoParity(unittest.TestCase):
                         self.assertIn("orden cronológico inverso", raw_ld.lower())
 
                 # Zero duplicate HTML microdata
-                self.assertNotIn("itemscope", content, f"{rel} must not duplicate microdata with itemscope")
-                self.assertNotIn("itemprop=", content, f"{rel} must not duplicate microdata with itemprop")
+                self.assertNotIn(
+                    "itemscope", content, f"{rel} must not duplicate microdata with itemscope"
+                )
+                self.assertNotIn(
+                    "itemprop=", content, f"{rel} must not duplicate microdata with itemprop"
+                )
 
                 # 1:1 visible HTML HowTo steps <-> JSON-LD HowTo.step parity
                 howto_faq_match = re.search(
                     r"<!-- GEO:HOWTO_FAQ_START -->([\s\S]*?)<!-- GEO:HOWTO_FAQ_END -->",
                     content,
                 )
-                self.assertIsNotNone(howto_faq_match, f"{rel} missing GEO:HOWTO_FAQ_START/END block")
+                self.assertIsNotNone(
+                    howto_faq_match, f"{rel} missing GEO:HOWTO_FAQ_START/END block"
+                )
                 howto_faq_html = howto_faq_match.group(1)
 
                 ld_steps = [
-                    (step["name"].strip(), step["text"].strip())
-                    for step in howto.get("step", [])
+                    (step["name"].strip(), step["text"].strip()) for step in howto.get("step", [])
                 ]
                 html_step_matches = re.findall(
                     r"<li\b[^>]*>[\s\S]*?<h3[^>]*>([\s\S]*?)</h3>\s*<p[^>]*>([\s\S]*?)</p>[\s\S]*?</li>",
@@ -330,7 +373,9 @@ class TestGeoParity(unittest.TestCase):
                     flags=re.IGNORECASE,
                 )
                 html_steps = [(_strip_tags(n), _strip_tags(t)) for n, t in html_step_matches]
-                self.assertGreaterEqual(len(html_steps), 3, f"{rel} must render >= 3 visible HowTo steps")
+                self.assertGreaterEqual(
+                    len(html_steps), 3, f"{rel} must render >= 3 visible HowTo steps"
+                )
                 self.assertEqual(
                     html_steps,
                     ld_steps,
@@ -348,7 +393,9 @@ class TestGeoParity(unittest.TestCase):
                     flags=re.IGNORECASE,
                 )
                 html_faqs = [(_strip_tags(q), _strip_tags(a)) for q, a in html_faq_matches]
-                self.assertGreaterEqual(len(html_faqs), 3, f"{rel} must render >= 3 visible HTML FAQs")
+                self.assertGreaterEqual(
+                    len(html_faqs), 3, f"{rel} must render >= 3 visible HTML FAQs"
+                )
                 self.assertEqual(
                     html_faqs,
                     ld_faqs,
@@ -383,7 +430,9 @@ class TestGeoParity(unittest.TestCase):
             self.assertNotEqual(sugg_pos, -1, f"{rel} missing #fa-game-suggestions")
             self.assertLess(art_end, hf_start, f"{rel} HOWTO_FAQ_START must come after ARTICLE_END")
             self.assertLess(hf_start, hf_end, f"{rel} HOWTO_FAQ_START must precede HOWTO_FAQ_END")
-            self.assertLess(hf_end, sugg_pos, f"{rel} HOWTO_FAQ_END must come above #fa-game-suggestions")
+            self.assertLess(
+                hf_end, sugg_pos, f"{rel} HOWTO_FAQ_END must come above #fa-game-suggestions"
+            )
 
     def test_games_json_and_seo_metadata_howto_faq_zero_drift(self):
         seo_path = os.path.join(ROOT_DIR, "data", "seo_metadata.json")
@@ -433,20 +482,36 @@ class TestGeoParity(unittest.TestCase):
                     f"{rel} <article> too long: {word_count} words (max 167)",
                 )
 
-                self.assertIn("Transfermarkt", article_text, f"{rel} <article> must cite Transfermarkt")
+                self.assertIn(
+                    "Transfermarkt", article_text, f"{rel} <article> must cite Transfermarkt"
+                )
                 expected_freshness = "June 2026" if lang == "en" else "junio de 2026"
-                self.assertIn(expected_freshness, article_text, f"{rel} <article> must state {expected_freshness}")
+                self.assertIn(
+                    expected_freshness,
+                    article_text,
+                    f"{rel} <article> must state {expected_freshness}",
+                )
 
                 lower_art = article_text.lower()
                 for forbidden in FORBIDDEN_GLOBAL_PHRASES:
-                    self.assertNotIn(forbidden, lower_art, f"{rel} <article> contains forbidden phrase: {forbidden}")
+                    self.assertNotIn(
+                        forbidden,
+                        lower_art,
+                        f"{rel} <article> contains forbidden phrase: {forbidden}",
+                    )
 
                 if gid == "top_transfers":
                     expected_lives = "5 lives" if lang == "en" else "5 vidas"
-                    self.assertIn(expected_lives, lower_art, f"{rel} <article> must state {expected_lives}")
+                    self.assertIn(
+                        expected_lives, lower_art, f"{rel} <article> must state {expected_lives}"
+                    )
                 if gid == "transfer_destination":
-                    expected_dir = "reverse chronological" if lang == "en" else "orden cronológico inverso"
-                    self.assertIn(expected_dir, lower_art, f"{rel} <article> must state {expected_dir}")
+                    expected_dir = (
+                        "reverse chronological" if lang == "en" else "orden cronológico inverso"
+                    )
+                    self.assertIn(
+                        expected_dir, lower_art, f"{rel} <article> must state {expected_dir}"
+                    )
                 if gid == "linem_up":
                     self.assertIn("UEFA", article_text)
                     self.assertIn("FIFA", article_text)
@@ -497,7 +562,10 @@ class TestGeoParity(unittest.TestCase):
         td_game = next(g for g in self.live_games if g["id"] == "transfer_destination")
         td_surfaces = [
             ("games.json[transfer_destination]", json.dumps(td_game, ensure_ascii=False)),
-            ("data/seo_metadata.json[transfer_destination]", json.dumps(seo_meta["transfer_destination"], ensure_ascii=False)),
+            (
+                "data/seo_metadata.json[transfer_destination]",
+                json.dumps(seo_meta["transfer_destination"], ensure_ascii=False),
+            ),
         ]
         for rel in [
             "games/footy-lobby.js",
@@ -544,12 +612,18 @@ class TestGeoParity(unittest.TestCase):
                 )
 
         # Positive checks: compiled EN and ES pages must mention free transfers and loans
-        with open(os.path.join(ROOT_DIR, "games", "transfer_destination.html"), "r", encoding="utf-8") as f:
+        with open(
+            os.path.join(ROOT_DIR, "games", "transfer_destination.html"), "r", encoding="utf-8"
+        ) as f:
             en_td = f.read().lower()
         self.assertIn("free transfers", en_td)
         self.assertIn("loans", en_td)
 
-        with open(os.path.join(ROOT_DIR, "es", "games", "transfer_destination.html"), "r", encoding="utf-8") as f:
+        with open(
+            os.path.join(ROOT_DIR, "es", "games", "transfer_destination.html"),
+            "r",
+            encoding="utf-8",
+        ) as f:
             es_td = f.read().lower()
         self.assertIn("agentes libres", es_td)
         self.assertIn("cesiones", es_td)
@@ -571,7 +645,9 @@ class TestGeoParity(unittest.TestCase):
                     targets.add(target)
 
         self.assertGreater(len(targets), 0, "daily_scorers_games.csv must contain targets")
-        all_valid_targets = all(seasonal_pattern.match(t) or club_era_pattern.match(t) for t in targets)
+        all_valid_targets = all(
+            seasonal_pattern.match(t) or club_era_pattern.match(t) for t in targets
+        )
         self.assertTrue(
             all_valid_targets,
             "Expected daily_scorers_games.csv to contain exclusively seasonal league/UEFA or post-2012 club-era targets",
@@ -583,7 +659,10 @@ class TestGeoParity(unittest.TestCase):
         ts_game = next(g for g in self.live_games if g["id"] == "top_scorers")
         ts_surfaces = [
             ("games.json[top_scorers]", json.dumps(ts_game, ensure_ascii=False)),
-            ("data/seo_metadata.json[top_scorers]", json.dumps(seo_meta["top_scorers"], ensure_ascii=False)),
+            (
+                "data/seo_metadata.json[top_scorers]",
+                json.dumps(seo_meta["top_scorers"], ensure_ascii=False),
+            ),
         ]
         for rel in [
             "templates/top_scorers_template.html",
@@ -630,13 +709,13 @@ class TestGeoParity(unittest.TestCase):
             # Strip inline JS bodies (keeping JSON-LD and GAME_NOTE) so developer comments do not false-positive
             if label.endswith(".html"):
                 cleaned = re.sub(
-                    r'<!-- GEO:SUGGESTIONS_START -->[\s\S]*?<!-- GEO:SUGGESTIONS_END -->',
+                    r"<!-- GEO:SUGGESTIONS_START -->[\s\S]*?<!-- GEO:SUGGESTIONS_END -->",
                     "",
                     text,
                     flags=re.IGNORECASE,
                 )
                 cleaned = re.sub(
-                    r'<script(?![^>]*application/ld\+json)[^>]*>[\s\S]*?</script>',
+                    r"<script(?![^>]*application/ld\+json)[^>]*>[\s\S]*?</script>",
                     lambda m: "\n".join(
                         line for line in m.group(0).splitlines() if "GAME_NOTE" in line
                     ),
@@ -668,7 +747,9 @@ class TestGeoParity(unittest.TestCase):
             with open(en_path, "r", encoding="utf-8") as f:
                 en_html = f.read()
 
-            en_title_m = re.search(r"<title\b[^>]*>(.*?)</title>", en_html, flags=re.IGNORECASE | re.DOTALL)
+            en_title_m = re.search(
+                r"<title\b[^>]*>(.*?)</title>", en_html, flags=re.IGNORECASE | re.DOTALL
+            )
             self.assertIsNotNone(en_title_m, f"games/{gid}.html missing <title>")
             en_title = html_lib.unescape(en_title_m.group(1)).strip()
             en_prefix = en_title.split(" - ", 1)[0].lower()
@@ -696,15 +777,21 @@ class TestGeoParity(unittest.TestCase):
             art_m = re.search(r"<article\b[\s\S]*?</article>", en_html, flags=re.IGNORECASE)
             self.assertIsNotNone(art_m, f"games/{gid}.html missing <article>")
             art_text = _strip_tags(art_m.group(0))
-            self.assertRegex(art_text, r"\bfootball\b", f"games/{gid}.html <article> must include 'football'")
-            self.assertRegex(art_text, r"\bsoccer\b", f"games/{gid}.html <article> must include 'soccer'")
+            self.assertRegex(
+                art_text, r"\bfootball\b", f"games/{gid}.html <article> must include 'football'"
+            )
+            self.assertRegex(
+                art_text, r"\bsoccer\b", f"games/{gid}.html <article> must include 'soccer'"
+            )
 
             # Spanish canonical page
             es_path = os.path.join(ROOT_DIR, "es", "games", f"{gid}.html")
             with open(es_path, "r", encoding="utf-8") as f:
                 es_html = f.read()
 
-            es_title_m = re.search(r"<title\b[^>]*>(.*?)</title>", es_html, flags=re.IGNORECASE | re.DOTALL)
+            es_title_m = re.search(
+                r"<title\b[^>]*>(.*?)</title>", es_html, flags=re.IGNORECASE | re.DOTALL
+            )
             self.assertIsNotNone(es_title_m, f"es/games/{gid}.html missing <title>")
             es_title = html_lib.unescape(es_title_m.group(1)).strip()
             es_prefix = es_title.split(" - ", 1)[0].lower()
@@ -730,39 +817,80 @@ class TestGeoParity(unittest.TestCase):
 
     def test_supports_var_copy_accuracy_and_support_routes(self):
         """Verify supportsVar metadata matches VAR vs issue-reporting copy across EN/ES game pages and clean rewrites."""
-        var_ids = {"top_scorers", "top_transfers", "player_chain", "passport_fc", "anyone_but", "this_and_that"}
-        non_var_ids = {"club_connect", "played_with", "transfer_destination", "linem_up", "teammates"}
+        var_ids = {
+            "top_scorers",
+            "top_transfers",
+            "player_chain",
+            "passport_fc",
+            "anyone_but",
+            "this_and_that",
+        }
+        non_var_ids = {
+            "club_connect",
+            "played_with",
+            "transfer_destination",
+            "linem_up",
+            "teammates",
+        }
 
         for g in self.live_games:
             gid = g["id"]
             self.assertIn("supportsVar", g, f"games.json entry '{gid}' missing supportsVar boolean")
-            self.assertIsInstance(g["supportsVar"], bool, f"games.json '{gid}' supportsVar must be boolean")
+            self.assertIsInstance(
+                g["supportsVar"], bool, f"games.json '{gid}' supportsVar must be boolean"
+            )
             expected_var = gid in var_ids
             if gid in var_ids or gid in non_var_ids:
-                self.assertEqual(g["supportsVar"], expected_var, f"Unexpected supportsVar value for {gid}")
+                self.assertEqual(
+                    g["supportsVar"], expected_var, f"Unexpected supportsVar value for {gid}"
+                )
 
             for lang, rel in [("en", f"games/{gid}.html"), ("es", f"es/games/{gid}.html")]:
                 with open(os.path.join(ROOT_DIR, rel), "r", encoding="utf-8") as f:
                     html = f.read()
-                art_m = re.search(r"<article\b[^>]*>([\s\S]*?)</article>", html, flags=re.IGNORECASE)
+                art_m = re.search(
+                    r"<article\b[^>]*>([\s\S]*?)</article>", html, flags=re.IGNORECASE
+                )
                 self.assertIsNotNone(art_m, f"{rel} missing <article>")
                 art_text = _strip_tags(art_m.group(0))
                 if g["supportsVar"]:
                     if lang == "en":
-                        self.assertIn("VAR Verification", art_text, f"{rel} should describe VAR Verification")
+                        self.assertIn(
+                            "VAR Verification", art_text, f"{rel} should describe VAR Verification"
+                        )
                     else:
-                        self.assertIn("Verificación VAR", art_text, f"{rel} should describe Verificación VAR")
+                        self.assertIn(
+                            "Verificación VAR", art_text, f"{rel} should describe Verificación VAR"
+                        )
                 else:
                     if lang == "en":
-                        self.assertIn("Issue Reporting", art_text, f"{rel} non-VAR mode should describe Issue Reporting")
-                        self.assertNotIn("automated VAR engine", art_text, f"{rel} must not claim automated VAR")
+                        self.assertIn(
+                            "Issue Reporting",
+                            art_text,
+                            f"{rel} non-VAR mode should describe Issue Reporting",
+                        )
+                        self.assertNotIn(
+                            "automated VAR engine", art_text, f"{rel} must not claim automated VAR"
+                        )
                     else:
-                        self.assertIn("Reporte de Errores", art_text, f"{rel} non-VAR mode should describe Reporte de Errores")
-                        self.assertNotIn("motor automatizado del VAR", art_text, f"{rel} must not claim automated VAR")
+                        self.assertIn(
+                            "Reporte de Errores",
+                            art_text,
+                            f"{rel} non-VAR mode should describe Reporte de Errores",
+                        )
+                        self.assertNotIn(
+                            "motor automatizado del VAR",
+                            art_text,
+                            f"{rel} must not claim automated VAR",
+                        )
 
                 # Every game page must include header report button and Report Bug footer link
-                self.assertIn('data-action="open-feedback"', html, f"{rel} missing header report button")
-                self.assertIn("../report-bug.html", html, f"{rel} missing ../report-bug.html footer link")
+                self.assertIn(
+                    'data-action="open-feedback"', html, f"{rel} missing header report button"
+                )
+                self.assertIn(
+                    "../report-bug.html", html, f"{rel} missing ../report-bug.html footer link"
+                )
 
         # Verify firebase.json clean support route rewrites
         with open(os.path.join(ROOT_DIR, "firebase.json"), "r", encoding="utf-8") as f:
@@ -822,7 +950,13 @@ class TestGeoParity(unittest.TestCase):
             )
 
         # Spanish Organization.description localization across all 5 Spanish trust/home pages
-        for rel in ("es/index.html", "es/about.html", "es/contact.html", "es/privacy.html", "es/terms.html"):
+        for rel in (
+            "es/index.html",
+            "es/about.html",
+            "es/contact.html",
+            "es/privacy.html",
+            "es/terms.html",
+        ):
             with open(os.path.join(ROOT_DIR, rel), "r", encoding="utf-8") as f:
                 html = f.read()
             org_descs = []
@@ -834,13 +968,21 @@ class TestGeoParity(unittest.TestCase):
                         org_descs.append(node.get("description", ""))
             self.assertTrue(org_descs, f"{rel} missing Organization JSON-LD node")
             for desc in org_descs:
-                self.assertIn(str(live_count), desc, f"{rel} Organization.description missing live count {live_count}: {desc}")
+                self.assertIn(
+                    str(live_count),
+                    desc,
+                    f"{rel} Organization.description missing live count {live_count}: {desc}",
+                )
                 self.assertNotIn(
                     "Independent free daily football trivia arcade",
                     desc,
                     f"{rel} Organization.description has English bleed: {desc}",
                 )
-                self.assertIn("modos de juego", desc.lower(), f"{rel} Organization.description must be in Spanish: {desc}")
+                self.assertIn(
+                    "modos de juego",
+                    desc.lower(),
+                    f"{rel} Organization.description must be in Spanish: {desc}",
+                )
 
         # answers/index.html and es/respuestas/index.html CollectionPage.description vs ItemList.numberOfItems alignment
         for rel in ("answers/index.html", "es/respuestas/index.html"):
@@ -850,10 +992,14 @@ class TestGeoParity(unittest.TestCase):
             nodes = []
             for b in blocks:
                 nodes.extend(b.get("@graph", [b]) if isinstance(b, dict) else b)
-            cp = next(n for n in nodes if isinstance(n, dict) and n.get("@type") == "CollectionPage")
+            cp = next(
+                n for n in nodes if isinstance(n, dict) and n.get("@type") == "CollectionPage"
+            )
             il = next(n for n in nodes if isinstance(n, dict) and n.get("@type") == "ItemList")
             num_items = il.get("numberOfItems")
-            self.assertEqual(num_items, live_count, f"{rel} ItemList.numberOfItems={num_items} != {live_count}")
+            self.assertEqual(
+                num_items, live_count, f"{rel} ItemList.numberOfItems={num_items} != {live_count}"
+            )
             self.assertIn(
                 str(num_items),
                 cp.get("description", ""),

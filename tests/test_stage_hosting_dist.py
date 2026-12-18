@@ -1,7 +1,6 @@
 """Tests for scripts/stage_hosting_dist.py and Firebase Hosting allowlist staging."""
 
 import json
-import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -119,10 +118,20 @@ class TestStageHostingDist(unittest.TestCase):
                 )
 
             # Confirm minified runtime bundles are staged and unminified sources are excluded
-            for min_name in ("footy-ui.min.js", "footy-i18n.min.js", "footy-lobby.min.js", "footy-ui.min.css"):
-                self.assertTrue((dist_dir / "games" / min_name).is_file(), f"Missing games/{min_name} in dist/")
+            for min_name in (
+                "footy-ui.min.js",
+                "footy-i18n.min.js",
+                "footy-lobby.min.js",
+                "footy-ui.min.css",
+            ):
+                self.assertTrue(
+                    (dist_dir / "games" / min_name).is_file(), f"Missing games/{min_name} in dist/"
+                )
             for src_name in ("footy-ui.js", "footy-i18n.js", "footy-lobby.js", "footy-ui.css"):
-                self.assertFalse((dist_dir / "games" / src_name).exists(), f"Leaked unminified games/{src_name} in dist/")
+                self.assertFalse(
+                    (dist_dir / "games" / src_name).exists(),
+                    f"Leaked unminified games/{src_name} in dist/",
+                )
 
     def test_verify_fails_when_required_file_missing(self):
         """Verification exits non-zero when a required public root file is missing."""
@@ -146,7 +155,10 @@ class TestStageHostingDist(unittest.TestCase):
             favicon_png.unlink()
             errors, _ = verify_staged_dist(dist_dir)
             self.assertTrue(
-                any("Service worker precache asset missing" in err and "assets/favicon.png" in err for err in errors),
+                any(
+                    "Service worker precache asset missing" in err and "assets/favicon.png" in err
+                    for err in errors
+                ),
                 f"Expected SW precache error, got {errors}",
             )
             favicon_png.write_bytes(favicon_bytes)
@@ -156,7 +168,10 @@ class TestStageHostingDist(unittest.TestCase):
             game_page.unlink()
             errors, _ = verify_staged_dist(dist_dir)
             self.assertTrue(
-                any("Active game page missing" in err and "games/top_transfers.html" in err for err in errors),
+                any(
+                    "Active game page missing" in err and "games/top_transfers.html" in err
+                    for err in errors
+                ),
                 f"Expected active game error, got {errors}",
             )
 
@@ -171,7 +186,9 @@ class TestStageHostingDist(unittest.TestCase):
             (broll_dir / "clip.mp4").write_bytes(b"fake-video")
             errors, _ = verify_staged_dist(dist_dir)
             self.assertTrue(
-                any("Unexpected asset directory" in err and "assets/broll/" in err for err in errors),
+                any(
+                    "Unexpected asset directory" in err and "assets/broll/" in err for err in errors
+                ),
                 f"Expected unexpected asset directory error, got {errors}",
             )
             (broll_dir / "clip.mp4").unlink()
@@ -245,7 +262,15 @@ class TestStageHostingDist(unittest.TestCase):
                     )
                 elif fname == "games.json":
                     (fake_root / fname).write_text(
-                        json.dumps([{"id": "sample", "link": "games/sample.html", "link_es": "es/sample.html"}]),
+                        json.dumps(
+                            [
+                                {
+                                    "id": "sample",
+                                    "link": "games/sample.html",
+                                    "link_es": "es/sample.html",
+                                }
+                            ]
+                        ),
                         encoding="utf-8",
                     )
                 else:

@@ -17,7 +17,6 @@ import unittest
 
 
 class TestGameSuggestions(unittest.TestCase):
-
     def setUp(self):
         self.root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         self.games_json_path = os.path.join(self.root_dir, "games.json")
@@ -73,21 +72,15 @@ class TestGameSuggestions(unittest.TestCase):
             with open(file_path, "r", encoding="utf-8") as f:
                 content = f.read()
 
-            array_match = re.search(
-                rf"const\s+{array_name}\s*=\s*\[([\s\S]*?)\];", content
-            )
-            self.assertIsNotNone(
-                array_match, f"Could not locate {array_name} array in {file_path}"
-            )
+            array_match = re.search(rf"const\s+{array_name}\s*=\s*\[([\s\S]*?)\];", content)
+            self.assertIsNotNone(array_match, f"Could not locate {array_name} array in {file_path}")
             array_body = array_match.group(1)
 
             for game in self.live_games:
                 game_id = game["id"]
                 expected_launch = game.get("launchDate")
                 expected_cycle = game.get("cycleDays")
-                self.assertTrue(
-                    expected_launch, f"games.json entry {game_id} missing launchDate"
-                )
+                self.assertTrue(expected_launch, f"games.json entry {game_id} missing launchDate")
                 self.assertIsNotNone(
                     expected_cycle, f"games.json entry {game_id} missing cycleDays"
                 )
@@ -242,9 +235,7 @@ class TestGameSuggestions(unittest.TestCase):
         self.assertIn(".fa-suggestions-back", css_content)
 
         # WCAG 2.2 SC 1.4.12 (Technique C36): taglines must wrap cleanly without single-line clipping.
-        tagline_match = re.search(
-            r"\.fa-suggestion-tagline\s*\{([^}]*)\}", css_content
-        )
+        tagline_match = re.search(r"\.fa-suggestion-tagline\s*\{([^}]*)\}", css_content)
         self.assertIsNotNone(tagline_match, ".fa-suggestion-tagline rule block not found")
         tagline_block = tagline_match.group(1)
         self.assertNotRegex(tagline_block, r"white-space\s*:\s*nowrap")

@@ -4,6 +4,7 @@ Purge old Firebase Hosting versions to free storage quota.
 Usage:
     python scripts/cleanup_hosting.py --keep 2
 """
+
 import sys
 import os
 import json
@@ -14,11 +15,23 @@ import urllib.error
 PROJECT_ID = "footyarcade"
 SITE_ID = "footyarcade"
 
+
 def get_access_token():
     # 1. Try gcloud
-    for gcloud_path in ["gcloud", "/opt/homebrew/bin/gcloud", "/usr/local/bin/gcloud", os.path.expanduser("~/Downloads/google-cloud-sdk/bin/gcloud")]:
+    for gcloud_path in [
+        "gcloud",
+        "/opt/homebrew/bin/gcloud",
+        "/usr/local/bin/gcloud",
+        os.path.expanduser("~/Downloads/google-cloud-sdk/bin/gcloud"),
+    ]:
         try:
-            out = subprocess.check_output([gcloud_path, "auth", "print-access-token"], stderr=subprocess.DEVNULL).decode().strip()
+            out = (
+                subprocess.check_output(
+                    [gcloud_path, "auth", "print-access-token"], stderr=subprocess.DEVNULL
+                )
+                .decode()
+                .strip()
+            )
             if out:
                 return out
         except Exception:
@@ -38,6 +51,7 @@ def get_access_token():
 
     return None
 
+
 def main():
     keep_count = 2
     if len(sys.argv) > 1 and sys.argv[1].isdigit():
@@ -52,10 +66,7 @@ def main():
         print("  OR: npx firebase login")
         sys.exit(1)
 
-    headers = {
-        "Authorization": f"Bearer {token}",
-        "Content-Type": "application/json"
-    }
+    headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
 
     print(f"🔍 Fetching versions for site '{SITE_ID}'...")
     url = f"https://firebasehosting.googleapis.com/v1beta1/sites/{SITE_ID}/versions?pageSize=100"
@@ -80,7 +91,7 @@ def main():
 
     deleted = 0
     for v in to_delete:
-        v_name = v.get("name") # e.g. sites/footyarcade/versions/xyz
+        v_name = v.get("name")  # e.g. sites/footyarcade/versions/xyz
         del_url = f"https://firebasehosting.googleapis.com/v1beta1/{v_name}"
         del_req = urllib.request.Request(del_url, headers=headers, method="DELETE")
         try:
@@ -91,6 +102,7 @@ def main():
             print(f"  ✗ Failed to delete {v_name.split('/')[-1]}: {err.code}")
 
     print(f"\n🎉 Cleaned up {deleted} versions successfully!")
+
 
 if __name__ == "__main__":
     main()

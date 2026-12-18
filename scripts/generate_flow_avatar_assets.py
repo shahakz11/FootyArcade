@@ -216,10 +216,7 @@ def verify_avatar_suite(assets_dir: Path) -> Dict[str, Any]:
 
         # Check compliance: 1080x1920, duration >= 3.0s, h264
         is_valid = (
-            width == 1080
-            and height == 1920
-            and codec in ("h264", "avc1")
-            and duration >= 3.0
+            width == 1080 and height == 1920 and codec in ("h264", "avc1") and duration >= 3.0
         )
 
         item_status = "PASS" if is_valid else "FAIL"
@@ -344,7 +341,9 @@ def main() -> None:
             fps = details.get("frame_rate", "N/A")
             dur = f"{details.get('duration_sec', 0.0)}s" if "duration_sec" in details else "image"
             size = f"{details.get('size_kb')} KB"
-            print(f"  [{status}] {item_name:30} | {dims:9} | {codec:5} | {fps:5} | {dur:7} | {size}")
+            print(
+                f"  [{status}] {item_name:30} | {dims:9} | {codec:5} | {fps:5} | {dur:7} | {size}"
+            )
         else:
             print(f"  [{status}] {item_name:30} | Error: {details.get('error')}")
     print("=======================================================================\n")

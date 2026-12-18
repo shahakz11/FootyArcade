@@ -25,42 +25,44 @@ except ImportError:
     from alias_utils import normalize_text
 
 import numpy as np
+
 try:
     from scipy.optimize import linear_sum_assignment
+
     HAS_SCIPY = True
 except ImportError:
     HAS_SCIPY = False
 
 # Base directory paths
-BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-DATA_DIR = os.path.join(BASE_DIR, 'data')
-ASSETS_DIR = os.path.join(BASE_DIR, 'assets')
-BADGES_DIR = os.path.join(ASSETS_DIR, 'badges')
-PAYLOADS_DIR = os.path.join(DATA_DIR, 'video_payloads')
-GAMES_JSON_PATH = os.path.join(DATA_DIR, 'daily_linem_up_games.json')
-STATS_SUMMARY_PATH = os.path.join(DATA_DIR, 'player_career_stats_summary.json')
+BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+DATA_DIR = os.path.join(BASE_DIR, "data")
+ASSETS_DIR = os.path.join(BASE_DIR, "assets")
+BADGES_DIR = os.path.join(ASSETS_DIR, "badges")
+PAYLOADS_DIR = os.path.join(DATA_DIR, "video_payloads")
+GAMES_JSON_PATH = os.path.join(DATA_DIR, "daily_linem_up_games.json")
+STATS_SUMMARY_PATH = os.path.join(DATA_DIR, "player_career_stats_summary.json")
 
 # Tactical pitch coordinates: (depth: 0.0=GK -> 1.0=ST, lateral: 0.0=Right -> 1.0=Left)
 POSITION_COORDS = {
-    'Goalkeeper': (0.0, 0.5),
-    'Right-Back': (0.2, 0.1),
-    'Right Wing-Back': (0.25, 0.1),
-    'Centre-Back': (0.2, 0.5),
-    'Left-Back': (0.2, 0.9),
-    'Left Wing-Back': (0.25, 0.9),
-    'Defender': (0.2, 0.5),
-    'Sweeper': (0.15, 0.5),
-    'Defensive Midfield': (0.4, 0.5),
-    'Central Midfield': (0.5, 0.5),
-    'Right Midfield': (0.55, 0.15),
-    'Left Midfield': (0.55, 0.85),
-    'Attacking Midfield': (0.65, 0.5),
-    'Midfield': (0.5, 0.5),
-    'Right Winger': (0.8, 0.15),
-    'Left Winger': (0.8, 0.85),
-    'Second Striker': (0.85, 0.5),
-    'Centre-Forward': (0.9, 0.5),
-    'Attack': (0.85, 0.5),
+    "Goalkeeper": (0.0, 0.5),
+    "Right-Back": (0.2, 0.1),
+    "Right Wing-Back": (0.25, 0.1),
+    "Centre-Back": (0.2, 0.5),
+    "Left-Back": (0.2, 0.9),
+    "Left Wing-Back": (0.25, 0.9),
+    "Defender": (0.2, 0.5),
+    "Sweeper": (0.15, 0.5),
+    "Defensive Midfield": (0.4, 0.5),
+    "Central Midfield": (0.5, 0.5),
+    "Right Midfield": (0.55, 0.15),
+    "Left Midfield": (0.55, 0.85),
+    "Attacking Midfield": (0.65, 0.5),
+    "Midfield": (0.5, 0.5),
+    "Right Winger": (0.8, 0.15),
+    "Left Winger": (0.8, 0.85),
+    "Second Striker": (0.85, 0.5),
+    "Centre-Forward": (0.9, 0.5),
+    "Attack": (0.85, 0.5),
 }
 
 # Pre-compiled fallback dictionary for players not present in player_career_stats_summary.json
@@ -311,15 +313,15 @@ FALLBACK_PLAYERS: Dict[int, Dict[str, Any]] = {
 def normalize_str(s: Any) -> str:
     """Normalizes string removing accents and diacritics for robust matching."""
     if not isinstance(s, str):
-        return ''
+        return ""
     return normalize_text(
         s,
         strip_invisible=False,
         latin_map=None,
-        unicode_form='NFD',
+        unicode_form="NFD",
         ascii_only=False,
         lowercase=True,
-        punctuation_mode='preserve',
+        punctuation_mode="preserve",
         collapse_whitespace=False,
     )
 
@@ -332,23 +334,19 @@ def format_currency_eur(value: float) -> str:
         val_m = value / 1_000_000
         if val_m == int(val_m):
             return f"€{int(val_m)}M"
-        return f"€{val_m:.1f}M".rstrip('0').rstrip('.') + "M"
+        return f"€{val_m:.1f}M".rstrip("0").rstrip(".") + "M"
     if value >= 1_000:
         val_k = value / 1_000
         if val_k == int(val_k):
             return f"€{int(val_k)}K"
-        return f"€{val_k:.1f}K".rstrip('0').rstrip('.') + "K"
+        return f"€{val_k:.1f}K".rstrip("0").rstrip(".") + "K"
     return f"€{int(value)}"
 
 
 class LineUpVideoExtractor:
     """Service to load Line'm Up games, pair 1-on-1 matchups, and compile video payloads."""
 
-    def __init__(
-        self,
-        games_path: str = GAMES_JSON_PATH,
-        stats_path: str = STATS_SUMMARY_PATH
-    ):
+    def __init__(self, games_path: str = GAMES_JSON_PATH, stats_path: str = STATS_SUMMARY_PATH):
         self.games_path = games_path
         self.stats_path = stats_path
         self._games_cache: Optional[List[Dict[str, Any]]] = None
@@ -358,16 +356,16 @@ class LineUpVideoExtractor:
         if self._games_cache is None:
             if not os.path.exists(self.games_path):
                 raise FileNotFoundError(f"Line'm Up games file not found: {self.games_path}")
-            with open(self.games_path, 'r', encoding='utf-8') as f:
+            with open(self.games_path, "r", encoding="utf-8") as f:
                 self._games_cache = json.load(f)
         return self._games_cache
 
     def _load_stats(self) -> Dict[str, Any]:
         if self._stats_cache is None:
             if os.path.exists(self.stats_path):
-                with open(self.stats_path, 'r', encoding='utf-8') as f:
+                with open(self.stats_path, "r", encoding="utf-8") as f:
                     data = json.load(f)
-                    self._stats_cache = data.get('profiles', {})
+                    self._stats_cache = data.get("profiles", {})
             else:
                 self._stats_cache = {}
         return self._stats_cache
@@ -375,9 +373,11 @@ class LineUpVideoExtractor:
     def get_game_by_day(self, game_day: int) -> Dict[str, Any]:
         games = self._load_games()
         for g in games:
-            if g.get('game_day') == game_day:
+            if g.get("game_day") == game_day:
                 return g
-        raise ValueError(f"Game day {game_day} not found in {self.games_path} (Available days: 1..{len(games)})")
+        raise ValueError(
+            f"Game day {game_day} not found in {self.games_path} (Available days: 1..{len(games)})"
+        )
 
     def _resolve_badge_path(self, crest_path: str) -> str:
         """Resolves local club badge path, verifying file existence with mystery fallback."""
@@ -389,53 +389,49 @@ class LineUpVideoExtractor:
         return fallback
 
     def _enrich_player(
-        self,
-        starter: Dict[str, Any],
-        club_name: str,
-        club_crest: str,
-        hidden_names_normalized: set
+        self, starter: Dict[str, Any], club_name: str, club_crest: str, hidden_names_normalized: set
     ) -> Dict[str, Any]:
         """Enriches starting lineup player object with career statistics, peak value, and CDN image."""
-        pid = starter['player_id']
+        pid = starter["player_id"]
         pid_str = str(pid)
         stats_profiles = self._load_stats()
         profile = stats_profiles.get(pid_str, {})
         fallback = FALLBACK_PLAYERS.get(pid, {})
 
         # Player name & autocomplete
-        player_name = starter.get('player_name', '')
-        autocomplete_name = starter.get('autocomplete_name') or profile.get('name') or player_name
+        player_name = starter.get("player_name", "")
+        autocomplete_name = starter.get("autocomplete_name") or profile.get("name") or player_name
 
         # Determine if hidden starter (check starter['is_hidden'] or normalized name match)
         norm_name = normalize_str(player_name)
-        is_hidden_starter = bool(starter.get('is_hidden')) or (norm_name in hidden_names_normalized)
+        is_hidden_starter = bool(starter.get("is_hidden")) or (norm_name in hidden_names_normalized)
 
         # Image URL resolution (Transfermarkt CDN image URL)
         image_url = (
-            profile.get('image_url') or
-            fallback.get('image_url') or
-            f"https://img.a.transfermarkt.technology/portrait/header/{pid}.jpg"
+            profile.get("image_url")
+            or fallback.get("image_url")
+            or f"https://img.a.transfermarkt.technology/portrait/header/{pid}.jpg"
         )
 
         # Market values
-        market_value_eur = float(starter.get('market_value') or 0.0)
+        market_value_eur = float(starter.get("market_value") or 0.0)
         peak_market_value = (
-            profile.get('peak_market_value') or
-            fallback.get('peak_market_value') or
-            market_value_eur
+            profile.get("peak_market_value")
+            or fallback.get("peak_market_value")
+            or market_value_eur
         )
         if peak_market_value is None or peak_market_value <= 0:
             peak_market_value = market_value_eur
 
         # Career stats from profile overall
-        overall = profile.get('overall', {})
-        career_goals = overall.get('total_goals')
+        overall = profile.get("overall", {})
+        career_goals = overall.get("total_goals")
         if career_goals is None:
-            career_goals = fallback.get('career_goals', 0)
-        career_apps = overall.get('total_appearances')
+            career_goals = fallback.get("career_goals", 0)
+        career_apps = overall.get("total_appearances")
         if career_apps is None:
-            career_apps = fallback.get('career_apps', 0)
-        career_assists = overall.get('total_assists', 0)
+            career_apps = fallback.get("career_apps", 0)
+        career_assists = overall.get("total_assists", 0)
 
         formatted_mv = format_currency_eur(market_value_eur)
         formatted_peak_mv = format_currency_eur(peak_market_value)
@@ -448,12 +444,15 @@ class LineUpVideoExtractor:
             "autocomplete_name": autocomplete_name,
             "club_name": club_name,
             "club_crest": club_crest,
-            "position": starter.get('position', 'Midfield'),
-            "zone": starter.get('zone', 'MID'),
-            "shirt_number": starter.get('number'),
-            "nationality": starter.get('nationality') or profile.get('nationality') or fallback.get('nationality') or 'Unknown',
-            "flag": starter.get('flag', ''),
-            "age_at_match": starter.get('age_at_match'),
+            "position": starter.get("position", "Midfield"),
+            "zone": starter.get("zone", "MID"),
+            "shirt_number": starter.get("number"),
+            "nationality": starter.get("nationality")
+            or profile.get("nationality")
+            or fallback.get("nationality")
+            or "Unknown",
+            "flag": starter.get("flag", ""),
+            "age_at_match": starter.get("age_at_match"),
             "market_value_eur": market_value_eur,
             "formatted_market_value": formatted_mv,
             "peak_market_value": float(peak_market_value),
@@ -470,8 +469,8 @@ class LineUpVideoExtractor:
             "clubName": club_name,
             "clubCrest": club_crest,
             "crestPath": club_crest,
-            "shirtNumber": starter.get('number'),
-            "ageAtMatch": starter.get('age_at_match'),
+            "shirtNumber": starter.get("number"),
+            "ageAtMatch": starter.get("age_at_match"),
             "marketValueEur": market_value_eur,
             "formattedMarketValue": formatted_mv,
             "peakMarketValue": float(peak_market_value),
@@ -485,36 +484,41 @@ class LineUpVideoExtractor:
         return card
 
     def _pair_lineups(
-        self,
-        home_players: List[Dict[str, Any]],
-        away_players: List[Dict[str, Any]]
+        self, home_players: List[Dict[str, Any]], away_players: List[Dict[str, Any]]
     ) -> List[Tuple[Dict[str, Any], Dict[str, Any]]]:
         """
         Pairs 11 home starters with 11 away starters 1-to-1 based on tactical counterpart positions.
         Returns a list of 11 (home_player, away_player) tuples sorted in tactical pitch progression.
         """
         if len(home_players) != len(away_players):
-            raise ValueError(f"Lineup length mismatch: home has {len(home_players)}, away has {len(away_players)}")
+            raise ValueError(
+                f"Lineup length mismatch: home has {len(home_players)}, away has {len(away_players)}"
+            )
 
         num_players = len(home_players)
         cost_matrix = np.zeros((num_players, num_players))
         for i, h in enumerate(home_players):
-            h_coord = POSITION_COORDS.get(h['position'], (0.5, 0.5))
-            h_zone = h['zone']
+            h_coord = POSITION_COORDS.get(h["position"], (0.5, 0.5))
+            h_zone = h["zone"]
             for j, a in enumerate(away_players):
-                a_coord = POSITION_COORDS.get(a['position'], (0.5, 0.5))
-                a_zone = a['zone']
+                a_coord = POSITION_COORDS.get(a["position"], (0.5, 0.5))
+                a_zone = a["zone"]
 
                 # Hard constraint: GK vs non-GK has massive penalty
-                if (h_zone == 'GK') != (a_zone == 'GK'):
+                if (h_zone == "GK") != (a_zone == "GK"):
                     cost = 10000.0
                 else:
                     dy = abs(h_coord[0] - a_coord[0])
                     dx = abs(h_coord[1] - a_coord[1])
-                    zone_pen = 20.0 if (h_zone == 'DEF' and a_zone == 'FWD') or (h_zone == 'FWD' and a_zone == 'DEF') else 0.0
+                    zone_pen = (
+                        20.0
+                        if (h_zone == "DEF" and a_zone == "FWD")
+                        or (h_zone == "FWD" and a_zone == "DEF")
+                        else 0.0
+                    )
                     cost = dy * 3.0 + dx * 2.0 + zone_pen
                     # Exact position match bonus
-                    if h['position'] == a['position']:
+                    if h["position"] == a["position"]:
                         cost -= 0.25
                 cost_matrix[i, j] = cost
 
@@ -526,7 +530,7 @@ class LineUpVideoExtractor:
             used_cols = set()
             for r in range(num_players):
                 best_c = -1
-                best_cost = float('inf')
+                best_cost = float("inf")
                 for c in range(num_players):
                     if c not in used_cols and cost_matrix[r, c] < best_cost:
                         best_cost = cost_matrix[r, c]
@@ -540,8 +544,8 @@ class LineUpVideoExtractor:
         for r, c in zip(row_ind, col_ind):
             h = home_players[r]
             a = away_players[c]
-            h_coord = POSITION_COORDS.get(h['position'], (0.5, 0.5))
-            a_coord = POSITION_COORDS.get(a['position'], (0.5, 0.5))
+            h_coord = POSITION_COORDS.get(h["position"], (0.5, 0.5))
+            a_coord = POSITION_COORDS.get(a["position"], (0.5, 0.5))
             avg_depth = (h_coord[0] + a_coord[0]) / 2.0
             avg_lateral = (h_coord[1] + a_coord[1]) / 2.0
             pairs_with_metric.append((avg_depth, avg_lateral, h, a))
@@ -552,70 +556,76 @@ class LineUpVideoExtractor:
 
     def _determine_round_label(self, h: Dict[str, Any], a: Dict[str, Any]) -> Tuple[str, str]:
         """Generates round label and overall position zone (GK, DEF, MID, FWD)."""
-        h_pos = h['position']
-        a_pos = a['position']
-        h_zone = h['zone']
-        a_zone = a['zone']
+        h_pos = h["position"]
+        a_pos = a["position"]
+        h_zone = h["zone"]
+        a_zone = a["zone"]
 
-        is_puzzle = h['is_hidden_starter'] or a['is_hidden_starter']
+        is_puzzle = h["is_hidden_starter"] or a["is_hidden_starter"]
         puzzle_tag = " (MISSING)" if is_puzzle else ""
 
-        if h_zone == 'GK' and a_zone == 'GK':
+        if h_zone == "GK" and a_zone == "GK":
             return f"GOALKEEPER BATTLE{puzzle_tag}", "GK"
 
-        if h_zone == 'DEF' and a_zone == 'DEF':
-            if h_pos == 'Centre-Back' and a_pos == 'Centre-Back':
+        if h_zone == "DEF" and a_zone == "DEF":
+            if h_pos == "Centre-Back" and a_pos == "Centre-Back":
                 label = "CENTRE-BACK CLASH"
-            elif 'Right' in h_pos and 'Right' in a_pos:
+            elif "Right" in h_pos and "Right" in a_pos:
                 label = "RIGHT-BACK SHOWDOWN"
-            elif 'Left' in h_pos and 'Left' in a_pos:
+            elif "Left" in h_pos and "Left" in a_pos:
                 label = "LEFT-BACK SHOWDOWN"
-            elif ('Right' in h_pos and 'Left' in a_pos) or ('Left' in h_pos and 'Right' in a_pos):
+            elif ("Right" in h_pos and "Left" in a_pos) or ("Left" in h_pos and "Right" in a_pos):
                 label = "FULL-BACK SHOWDOWN"
             else:
                 label = "DEFENSIVE ROCK"
             return f"{label}{puzzle_tag}", "DEF"
 
-        if h_zone == 'MID' and a_zone == 'MID':
-            if h_pos == 'Defensive Midfield' and a_pos == 'Defensive Midfield':
+        if h_zone == "MID" and a_zone == "MID":
+            if h_pos == "Defensive Midfield" and a_pos == "Defensive Midfield":
                 label = "DEFENSIVE MIDFIELD ANCHOR"
-            elif h_pos == 'Attacking Midfield' and a_pos == 'Attacking Midfield':
+            elif h_pos == "Attacking Midfield" and a_pos == "Attacking Midfield":
                 label = "ATTACKING MIDFIELD CREATOR"
-            elif h_pos == 'Central Midfield' and a_pos == 'Central Midfield':
+            elif h_pos == "Central Midfield" and a_pos == "Central Midfield":
                 label = "MIDFIELD MAESTRO"
-            elif 'Right' in h_pos or 'Left' in h_pos or 'Right' in a_pos or 'Left' in a_pos:
+            elif "Right" in h_pos or "Left" in h_pos or "Right" in a_pos or "Left" in a_pos:
                 label = "MIDFIELD ENGINE"
             else:
                 label = "MIDFIELD BATTLE"
             return f"{label}{puzzle_tag}", "MID"
 
-        if h_zone == 'FWD' and a_zone == 'FWD':
-            if ('Winger' in h_pos or 'Winger' in a_pos):
+        if h_zone == "FWD" and a_zone == "FWD":
+            if "Winger" in h_pos or "Winger" in a_pos:
                 label = "WING WIZARD SHOWDOWN"
-            elif ('Centre-Forward' in h_pos or 'Second Striker' in h_pos or 'Centre-Forward' in a_pos):
+            elif (
+                "Centre-Forward" in h_pos or "Second Striker" in h_pos or "Centre-Forward" in a_pos
+            ):
                 label = "STRIKE FORCE CLASH"
             else:
                 label = "CLASH OF TITANS"
             return f"{label}{puzzle_tag}", "FWD"
 
         # Cross-zone pairings (e.g. Winger vs Wide Midfielder)
-        if ('Winger' in h_pos or 'Winger' in a_pos) and ('Midfield' in h_pos or 'Midfield' in a_pos):
+        if ("Winger" in h_pos or "Winger" in a_pos) and (
+            "Midfield" in h_pos or "Midfield" in a_pos
+        ):
             return f"FLANK BATTLE{puzzle_tag}", "FWD"
 
-        primary_zone = h_zone if h_zone != 'GK' else a_zone
+        primary_zone = h_zone if h_zone != "GK" else a_zone
         return f"TACTICAL SHOWDOWN{puzzle_tag}", primary_zone
 
     def _calculate_decision(
-        self,
-        player_left: Dict[str, Any],
-        player_right: Dict[str, Any]
+        self, player_left: Dict[str, Any], player_right: Dict[str, Any]
     ) -> Dict[str, Any]:
         """
         Determines round winner based on peak market value, or career G+A if tied.
         Returns decision dictionary with winning side, criterion, and stat margin.
         """
-        left_val = float(player_left.get('peak_market_value') or player_left.get('market_value_eur') or 0.0)
-        right_val = float(player_right.get('peak_market_value') or player_right.get('market_value_eur') or 0.0)
+        left_val = float(
+            player_left.get("peak_market_value") or player_left.get("market_value_eur") or 0.0
+        )
+        right_val = float(
+            player_right.get("peak_market_value") or player_right.get("market_value_eur") or 0.0
+        )
 
         if left_val > right_val:
             selected_side = "left"
@@ -631,8 +641,8 @@ class LineUpVideoExtractor:
             criterion = "Career Peak Market Value"
         else:
             # Tied on peak market value: compare career total goals + assists
-            left_ga = player_left.get('career_goals', 0) + player_left.get('career_assists', 0)
-            right_ga = player_right.get('career_goals', 0) + player_right.get('career_assists', 0)
+            left_ga = player_left.get("career_goals", 0) + player_left.get("career_assists", 0)
+            right_ga = player_right.get("career_goals", 0) + player_right.get("career_assists", 0)
 
             if left_ga > right_ga:
                 selected_side = "left"
@@ -648,8 +658,8 @@ class LineUpVideoExtractor:
                 criterion = "Career Goals + Assists"
             else:
                 # Still tied: compare career appearances or default to home player
-                left_apps = player_left.get('career_apps', 0)
-                right_apps = player_right.get('career_apps', 0)
+                left_apps = player_left.get("career_apps", 0)
+                right_apps = player_right.get("career_apps", 0)
                 if right_apps > left_apps:
                     selected_side = "right"
                     winner = player_right
@@ -665,10 +675,10 @@ class LineUpVideoExtractor:
         return {
             "selected_side": selected_side,
             "selectedSide": selected_side,
-            "winning_player_name": winner['name'],
-            "winningPlayerName": winner['name'],
-            "winning_player_id": winner['player_id'],
-            "winningPlayerId": winner['player_id'],
+            "winning_player_name": winner["name"],
+            "winningPlayerName": winner["name"],
+            "winning_player_id": winner["player_id"],
+            "winningPlayerId": winner["player_id"],
             "criterion": criterion,
             "stat_margin": margin_str,
             "statMargin": margin_str,
@@ -681,28 +691,28 @@ class LineUpVideoExtractor:
         """
         game = self.get_game_by_day(game_day)
 
-        home_club_name = game.get('home_club_name', 'Home FC')
-        away_club_name = game.get('away_club_name', 'Away FC')
-        home_crest = self._resolve_badge_path(game.get('home_club_crest', ''))
-        away_crest = self._resolve_badge_path(game.get('away_club_crest', ''))
+        home_club_name = game.get("home_club_name", "Home FC")
+        away_club_name = game.get("away_club_name", "Away FC")
+        home_crest = self._resolve_badge_path(game.get("home_club_crest", ""))
+        away_crest = self._resolve_badge_path(game.get("away_club_crest", ""))
 
         # Prepare normalized hidden names sets for 100% robust diacritic-insensitive matching
-        home_hidden_norm = {normalize_str(n) for n in game.get('home_hidden_players', [])}
-        away_hidden_norm = {normalize_str(n) for n in game.get('away_hidden_players', [])}
+        home_hidden_norm = {normalize_str(n) for n in game.get("home_hidden_players", [])}
+        away_hidden_norm = {normalize_str(n) for n in game.get("away_hidden_players", [])}
 
         # Enrich home & away starters
         enriched_home_all = [
             self._enrich_player(p, home_club_name, home_crest, home_hidden_norm)
-            for p in game.get('home_lineup', [])
+            for p in game.get("home_lineup", [])
         ]
         enriched_away_all = [
             self._enrich_player(p, away_club_name, away_crest, away_hidden_norm)
-            for p in game.get('away_lineup', [])
+            for p in game.get("away_lineup", [])
         ]
 
         # Filter out hidden puzzle players so the video doesn't spoil today's puzzle
-        enriched_home = [p for p in enriched_home_all if not p.get('is_hidden_starter')]
-        enriched_away = [p for p in enriched_away_all if not p.get('is_hidden_starter')]
+        enriched_home = [p for p in enriched_home_all if not p.get("is_hidden_starter")]
+        enriched_away = [p for p in enriched_away_all if not p.get("is_hidden_starter")]
 
         # Pair visible starters 1-on-1 (typically 8 pairs)
         paired_starters = self._pair_lineups(enriched_home, enriched_away)
@@ -726,7 +736,7 @@ class LineUpVideoExtractor:
 
             # Assign avatarClip matching winning side
             # Left wins -> avatar_point_left.mp4, Right wins -> avatar_point_right.mp4
-            if decision['selected_side'] == 'left':
+            if decision["selected_side"] == "left":
                 avatar_clip = "avatar_point_left.mp4"
             else:
                 avatar_clip = "avatar_point_right.mp4"
@@ -756,26 +766,26 @@ class LineUpVideoExtractor:
             }
             rounds_list.append(round_obj)
 
-        outro_start = rounds_list[-1]['end_sec']
+        outro_start = rounds_list[-1]["end_sec"]
         outro_duration = 3.0
         total_duration = round(outro_start + outro_duration, 2)
 
         # Club info objects
         home_club_obj = {
-            "id": game.get('home_club_id'),
+            "id": game.get("home_club_id"),
             "name": home_club_name,
             "crest_path": home_crest,
             "crestPath": home_crest,
-            "score": game.get('home_club_score', 0),
-            "formation": game.get('home_club_formation', '4-3-3'),
+            "score": game.get("home_club_score", 0),
+            "formation": game.get("home_club_formation", "4-3-3"),
         }
         away_club_obj = {
-            "id": game.get('away_club_id'),
+            "id": game.get("away_club_id"),
             "name": away_club_name,
             "crest_path": away_crest,
             "crestPath": away_crest,
-            "score": game.get('away_club_score', 0),
-            "formation": game.get('away_club_formation', '4-4-2'),
+            "score": game.get("away_club_score", 0),
+            "formation": game.get("away_club_formation", "4-4-2"),
         }
 
         # Outro CTA
@@ -792,22 +802,22 @@ class LineUpVideoExtractor:
         }
 
         video_id = f"linemup_day_{game_day}_{game.get('game_id', 0)}"
-        title = game.get('clash_name', f"{home_club_name} vs {away_club_name}")
+        title = game.get("clash_name", f"{home_club_name} vs {away_club_name}")
         subtitle = f"{game.get('competition_name', game.get('competition', 'Football'))} {game.get('season', '')} {game.get('round', '')}".strip()
 
         payload = {
             # snake_case
             "video_id": video_id,
             "game_day": game_day,
-            "game_id": game.get('game_id'),
+            "game_id": game.get("game_id"),
             "title": title,
             "subtitle": subtitle,
-            "competition": game.get('competition', ''),
-            "competition_name": game.get('competition_name', ''),
-            "season": game.get('season', ''),
-            "round": game.get('round', ''),
-            "match_date": game.get('date', ''),
-            "stadium": game.get('stadium', ''),
+            "competition": game.get("competition", ""),
+            "competition_name": game.get("competition_name", ""),
+            "season": game.get("season", ""),
+            "round": game.get("round", ""),
+            "match_date": game.get("date", ""),
+            "stadium": game.get("stadium", ""),
             "duration_sec": total_duration,
             "home_club": home_club_obj,
             "away_club": away_club_obj,
@@ -816,9 +826,9 @@ class LineUpVideoExtractor:
             # camelCase aliases
             "videoId": video_id,
             "gameDay": game_day,
-            "gameId": game.get('game_id'),
-            "competitionName": game.get('competition_name', ''),
-            "matchDate": game.get('date', ''),
+            "gameId": game.get("game_id"),
+            "competitionName": game.get("competition_name", ""),
+            "matchDate": game.get("date", ""),
             "durationSec": total_duration,
             "homeClub": home_club_obj,
             "awayClub": away_club_obj,
@@ -828,9 +838,7 @@ class LineUpVideoExtractor:
 
 
 def extract_lineup_video_payload(
-    game_day: int = 1,
-    out_path: Optional[str] = None,
-    print_stdout: bool = False
+    game_day: int = 1, out_path: Optional[str] = None, print_stdout: bool = False
 ) -> Dict[str, Any]:
     """Top-level helper function to extract and save or print the payload."""
     extractor = LineUpVideoExtractor()
@@ -843,7 +851,7 @@ def extract_lineup_video_payload(
         target_path = out_path
 
     os.makedirs(os.path.dirname(os.path.abspath(target_path)), exist_ok=True)
-    with open(target_path, 'w', encoding='utf-8') as f:
+    with open(target_path, "w", encoding="utf-8") as f:
         json.dump(payload, f, indent=2, ensure_ascii=False)
 
     if print_stdout:
@@ -856,40 +864,35 @@ def main():
     parser = argparse.ArgumentParser(
         description="Extract and compile 11-round Line'm Up video payloads for automated short video rendering."
     )
-    parser.add_argument(
-        "--day",
-        type=int,
-        default=1,
-        help="Game day number (1..46, default: 1)"
-    )
+    parser.add_argument("--day", type=int, default=1, help="Game day number (1..46, default: 1)")
     parser.add_argument(
         "--out",
         type=str,
         default=None,
-        help="Output JSON destination path (default: data/video_payloads/linemup_day_{day}.json)"
+        help="Output JSON destination path (default: data/video_payloads/linemup_day_{day}.json)",
     )
     parser.add_argument(
         "--print",
         dest="print_stdout",
         action="store_true",
-        help="Print compiled JSON payload to stdout"
+        help="Print compiled JSON payload to stdout",
     )
 
     args = parser.parse_args()
 
     try:
         payload = extract_lineup_video_payload(
-            game_day=args.day,
-            out_path=args.out,
-            print_stdout=args.print_stdout
+            game_day=args.day, out_path=args.out, print_stdout=args.print_stdout
         )
         dest = args.out or os.path.join(PAYLOADS_DIR, f"linemup_day_{args.day}.json")
         if not args.print_stdout:
             print(f"✓ Successfully extracted Day {args.day} ({payload['title']}) to {dest}")
             print(f"  Rounds: {len(payload['rounds'])} | Duration: {payload['duration_sec']}s")
             # Print sample rounds
-            for r in payload['rounds'][:3]:
-                print(f"  R{r['round_index']} [{r['round_label']}]: {r['player_left']['name']} vs {r['player_right']['name']} -> {r['decision']['winning_player_name']} ({r['avatar_clip']})")
+            for r in payload["rounds"][:3]:
+                print(
+                    f"  R{r['round_index']} [{r['round_label']}]: {r['player_left']['name']} vs {r['player_right']['name']} -> {r['decision']['winning_player_name']} ({r['avatar_clip']})"
+                )
     except Exception as e:
         sys.stderr.write(f"Error extracting payload for day {args.day}: {e}\n")
         sys.exit(1)

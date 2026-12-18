@@ -192,8 +192,7 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
               width: 990,
               display: "flex",
               justifyContent: "space-between",
-              alignItems: "center",
-              position: "absolute"
+              alignItems: "center"
             }}
           >
             {/* Left Card */}

@@ -8,10 +8,10 @@ sys.path.insert(0, BASE_DIR)
 
 from scripts.badge_manager import get_club_badge, normalize_club_name, generate_procedural_crest
 from narration_tts import get_game_voice_script
-from render_arcade_short import load_game_payload, render_top_header, render_bottom_cta, WIDTH, HEIGHT
+from render_arcade_short import load_game_payload, render_top_header, render_bottom_cta, WIDTH
+
 
 class TestArcadeVideoPipeline(unittest.TestCase):
-
     def test_badge_resolution_and_normalization(self):
         # 1. Alias normalization
         self.assertEqual(normalize_club_name("FC Bayern Munich"), "Bayern Munich")
@@ -42,7 +42,9 @@ class TestArcadeVideoPipeline(unittest.TestCase):
 
     def test_narration_script_cues(self):
         payload_tt = load_game_payload("top_transfers")
-        script_tt = get_game_voice_script("top_transfers", target_name=payload_tt["target_name"], extra_data=payload_tt)
+        script_tt = get_game_voice_script(
+            "top_transfers", target_name=payload_tt["target_name"], extra_data=payload_tt
+        )
         self.assertIn("intro", script_tt)
         self.assertIn("guess_5", script_tt)
         self.assertIn("guess_2", script_tt)
@@ -50,7 +52,9 @@ class TestArcadeVideoPipeline(unittest.TestCase):
         self.assertIn("outro", script_tt)
 
         payload_td = load_game_payload("transfer_destination")
-        script_td = get_game_voice_script("transfer_destination", target_name=payload_td["target_name"], extra_data=payload_td)
+        script_td = get_game_voice_script(
+            "transfer_destination", target_name=payload_td["target_name"], extra_data=payload_td
+        )
         self.assertIn("intro", script_td)
         self.assertIn("step_1", script_td)
         self.assertIn("cliffhanger", script_td)
@@ -64,6 +68,7 @@ class TestArcadeVideoPipeline(unittest.TestCase):
         cta = render_bottom_cta()
         self.assertEqual(cta.size, (WIDTH, 220))
         self.assertEqual(cta.mode, "RGBA")
+
 
 if __name__ == "__main__":
     unittest.main()

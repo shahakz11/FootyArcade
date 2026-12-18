@@ -26,6 +26,7 @@ from scripts.badge_manager import get_club_badge
 
 try:
     import imageio_ffmpeg
+
     FFMPEG_EXE = imageio_ffmpeg.get_ffmpeg_exe()
 except Exception:
     FFMPEG_EXE = "ffmpeg"
@@ -38,31 +39,75 @@ SAMPLE_RATE = 44100
 
 # Clean Country Codes
 COUNTRY_CODES = {
-    "France": "FRA", "Argentina": "ARG", "Brazil": "BRA", "Germany": "GER",
-    "Spain": "ESP", "England": "ENG", "Italy": "ITA", "Netherlands": "NED",
-    "Portugal": "POR", "Belgium": "BEL", "Croatia": "CRO", "Uruguay": "URU",
-    "Colombia": "COL", "Ivory Coast": "CIV", "Nigeria": "NGA", "Senegal": "SEN",
-    "Ghana": "GHA", "Cameroon": "CMR", "Egypt": "EGY", "Morocco": "MAR",
-    "Algeria": "ALG", "Japan": "JPN", "South Korea": "KOR", "Australia": "AUS",
-    "United States": "USA", "Mexico": "MEX", "Chile": "CHI", "Sweden": "SWE",
-    "Norway": "NOR", "Denmark": "DEN", "Poland": "POL", "Austria": "AUT",
-    "Switzerland": "SUI", "Turkey": "TUR", "Greece": "GRE", "Ukraine": "UKR",
-    "Serbia": "SRB", "Czech Republic": "CZE", "Scotland": "SCO", "Wales": "WAL",
-    "Iceland": "ISL", "Bosnia": "BIH", "Paraguay": "PAR", "Ecuador": "ECU",
-    "Canada": "CAN", "Peru": "PER", "Venezuela": "VEN"
+    "France": "FRA",
+    "Argentina": "ARG",
+    "Brazil": "BRA",
+    "Germany": "GER",
+    "Spain": "ESP",
+    "England": "ENG",
+    "Italy": "ITA",
+    "Netherlands": "NED",
+    "Portugal": "POR",
+    "Belgium": "BEL",
+    "Croatia": "CRO",
+    "Uruguay": "URU",
+    "Colombia": "COL",
+    "Ivory Coast": "CIV",
+    "Nigeria": "NGA",
+    "Senegal": "SEN",
+    "Ghana": "GHA",
+    "Cameroon": "CMR",
+    "Egypt": "EGY",
+    "Morocco": "MAR",
+    "Algeria": "ALG",
+    "Japan": "JPN",
+    "South Korea": "KOR",
+    "Australia": "AUS",
+    "United States": "USA",
+    "Mexico": "MEX",
+    "Chile": "CHI",
+    "Sweden": "SWE",
+    "Norway": "NOR",
+    "Denmark": "DEN",
+    "Poland": "POL",
+    "Austria": "AUT",
+    "Switzerland": "SUI",
+    "Turkey": "TUR",
+    "Greece": "GRE",
+    "Ukraine": "UKR",
+    "Serbia": "SRB",
+    "Czech Republic": "CZE",
+    "Scotland": "SCO",
+    "Wales": "WAL",
+    "Iceland": "ISL",
+    "Bosnia": "BIH",
+    "Paraguay": "PAR",
+    "Ecuador": "ECU",
+    "Canada": "CAN",
+    "Peru": "PER",
+    "Venezuela": "VEN",
 }
+
 
 def get_font(size, bold=False):
     """Loads system fonts with graceful fallback."""
     font_paths = [
         os.path.join(BASE_DIR, "assets", "fonts", "Arial-Bold.ttf" if bold else "Arial.ttf"),
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf" if bold else "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
-        "/usr/share/fonts/truetype/freefont/FreeSansBold.ttf" if bold else "/usr/share/fonts/truetype/freefont/FreeSans.ttf",
-        "/System/Library/Fonts/Supplemental/Arial Bold.ttf" if bold else "/System/Library/Fonts/Supplemental/Arial.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+        if bold
+        else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf"
+        if bold
+        else "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+        "/usr/share/fonts/truetype/freefont/FreeSansBold.ttf"
+        if bold
+        else "/usr/share/fonts/truetype/freefont/FreeSans.ttf",
+        "/System/Library/Fonts/Supplemental/Arial Bold.ttf"
+        if bold
+        else "/System/Library/Fonts/Supplemental/Arial.ttf",
         "/System/Library/Fonts/Helvetica.ttc",
         "/System/Library/Fonts/SFNS.ttf",
-        "/System/Library/Fonts/Avenir.ttc"
+        "/System/Library/Fonts/Avenir.ttc",
     ]
     for p in font_paths:
         if os.path.exists(p):
@@ -76,15 +121,16 @@ def get_font(size, bold=False):
         pass
     return ImageFont.load_default()
 
+
 def draw_vector_flag(nationality, size=(160, 160)):
     """Draws a clean, high-res procedural circular flag badge."""
     w, h = size
     flag_img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     draw = ImageDraw.Draw(flag_img)
-    
+
     rect = Image.new("RGBA", (w, h), (255, 255, 255, 255))
     rdraw = ImageDraw.Draw(rect)
-    
+
     nat = nationality.strip().title()
     if nat in ["France", "Francia"]:
         sw = w // 3
@@ -110,10 +156,15 @@ def draw_vector_flag(nationality, size=(160, 160)):
         rdraw.rectangle([0, 0, w, sh], fill=(116, 172, 223, 255))
         rdraw.rectangle([0, sh, w, sh * 2], fill=(255, 255, 255, 255))
         rdraw.rectangle([0, sh * 2, w, h], fill=(116, 172, 223, 255))
-        rdraw.ellipse([w // 2 - 14, h // 2 - 14, w // 2 + 14, h // 2 + 14], fill=(246, 180, 14, 255))
+        rdraw.ellipse(
+            [w // 2 - 14, h // 2 - 14, w // 2 + 14, h // 2 + 14], fill=(246, 180, 14, 255)
+        )
     elif nat in ["Brazil", "Brasil"]:
         rdraw.rectangle([0, 0, w, h], fill=(0, 156, 59, 255))
-        rdraw.polygon([(w // 2, 10), (w - 10, h // 2), (w // 2, h - 10), (10, h // 2)], fill=(255, 223, 0, 255))
+        rdraw.polygon(
+            [(w // 2, 10), (w - 10, h // 2), (w // 2, h - 10), (10, h // 2)],
+            fill=(255, 223, 0, 255),
+        )
         rdraw.ellipse([w // 2 - 28, h // 2 - 28, w // 2 + 28, h // 2 + 28], fill=(0, 39, 118, 255))
     elif nat in ["Netherlands", "Holanda", "Paises Bajos"]:
         sh = h // 3
@@ -128,7 +179,9 @@ def draw_vector_flag(nationality, size=(160, 160)):
     elif nat in ["Portugal"]:
         rdraw.rectangle([0, 0, w * 2 // 5, h], fill=(0, 102, 0, 255))
         rdraw.rectangle([w * 2 // 5, 0, w, h], fill=(255, 0, 0, 255))
-        rdraw.ellipse([w * 2 // 5 - 20, h // 2 - 20, w * 2 // 5 + 20, h // 2 + 20], fill=(255, 255, 0, 255))
+        rdraw.ellipse(
+            [w * 2 // 5 - 20, h // 2 - 20, w * 2 // 5 + 20, h // 2 + 20], fill=(255, 255, 0, 255)
+        )
     elif nat in ["Ivory Coast", "Costa De Marfil"]:
         sw = w // 3
         rdraw.rectangle([0, 0, sw, h], fill=(247, 127, 0, 255))
@@ -150,30 +203,31 @@ def draw_vector_flag(nationality, size=(160, 160)):
     mdraw = ImageDraw.Draw(mask)
     mdraw.ellipse([0, 0, w, h], fill=255)
     flag_img.paste(rect, (0, 0), mask)
-    
+
     draw.ellipse([2, 2, w - 2, h - 2], outline=(255, 215, 0, 230), width=5)
     return flag_img
+
 
 def draw_stadium_background(width=WIDTH, height=HEIGHT, frame_idx=0, total_frames=210):
     """Renders a cinematic dark sports stadium atmosphere with smooth diffused lighting."""
     img = Image.new("RGBA", (width, height), (10, 14, 24, 255))
-    
+
     light_layer = Image.new("RGBA", (width, height), (0, 0, 0, 0))
     ldraw = ImageDraw.Draw(light_layer)
 
     t = (frame_idx / total_frames) * 2 * math.pi
     pulse = 0.85 + 0.15 * math.sin(t)
-    
+
     # Top-Left Cyan Stadium Floodlight
     cx1, cy1 = 80, 160
     r1 = int(380 * pulse)
     ldraw.ellipse([cx1 - r1, cy1 - r1, cx1 + r1, cy1 + r1], fill=(0, 240, 255, 110))
-    
+
     # Bottom-Right Neon Green Floodlight
     cx2, cy2 = width - 80, height - 200
     r2 = int(420 * pulse)
     ldraw.ellipse([cx2 - r2, cy2 - r2, cx2 + r2, cy2 + r2], fill=(57, 255, 20, 95))
-    
+
     # Center soft Gold Accent
     cx3, cy3 = width // 2, 700
     r3 = int(320 * pulse)
@@ -194,50 +248,70 @@ def draw_stadium_background(width=WIDTH, height=HEIGHT, frame_idx=0, total_frame
 
     return img
 
+
 def create_badge_pill(club_name, size=(160, 160)):
     """Creates a circular card container for a club crest."""
     container = Image.new("RGBA", (size[0] + 40, size[1] + 40), (0, 0, 0, 0))
     draw = ImageDraw.Draw(container)
-    
+
     cx, cy = container.width // 2, container.height // 2
     r = size[0] // 2 + 10
-    
-    draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(16, 22, 38, 255), outline=(0, 240, 255, 220), width=5)
-    
+
+    draw.ellipse(
+        [cx - r, cy - r, cx + r, cy + r],
+        fill=(16, 22, 38, 255),
+        outline=(0, 240, 255, 220),
+        width=5,
+    )
+
     badge = get_club_badge(club_name, size=size)
     bx = (container.width - size[0]) // 2
     by = (container.height - size[1]) // 2
     container.alpha_composite(badge, (bx, by))
     return container
 
+
 def create_flag_pill(nationality, size=(160, 160)):
     """Creates a container holding a clean vector country flag."""
     container = Image.new("RGBA", (size[0] + 40, size[1] + 40), (0, 0, 0, 0))
     draw = ImageDraw.Draw(container)
-    
+
     cx, cy = container.width // 2, container.height // 2
     r = size[0] // 2 + 10
-    
-    draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=(16, 22, 38, 255), outline=(255, 215, 0, 220), width=5)
-    
+
+    draw.ellipse(
+        [cx - r, cy - r, cx + r, cy + r],
+        fill=(16, 22, 38, 255),
+        outline=(255, 215, 0, 220),
+        width=5,
+    )
+
     flag = draw_vector_flag(nationality, size=size)
     bx = (container.width - size[0]) // 2
     by = (container.height - size[1]) // 2
     container.alpha_composite(flag, (bx, by))
     return container
 
+
 def draw_arrow_connector(draw, center_x, center_y, pulse):
     """Draws a crisp neon bidirectional exchange connector."""
     color = (57, 255, 20, 255) if pulse > 0 else (0, 240, 255, 255)
     w = 40
-    
+
     y1 = center_y - 14
     draw.line([(center_x - w, y1), (center_x + w - 10, y1)], fill=color, width=6)
-    draw.polygon([(center_x + w - 12, y1 - 10), (center_x + w + 6, y1), (center_x + w - 12, y1 + 10)], fill=color)
-    
+    draw.polygon(
+        [(center_x + w - 12, y1 - 10), (center_x + w + 6, y1), (center_x + w - 12, y1 + 10)],
+        fill=color,
+    )
+
     y2 = center_y + 14
     draw.line([(center_x - w + 10, y2), (center_x + w, y2)], fill=color, width=6)
-    draw.polygon([(center_x - w + 12, y2 - 10), (center_x - w - 6, y2), (center_x - w + 12, y2 + 10)], fill=color)
+    draw.polygon(
+        [(center_x - w + 12, y2 - 10), (center_x - w - 6, y2), (center_x - w + 12, y2 + 10)],
+        fill=color,
+    )
+
 
 def draw_plus_connector(draw, center_x, center_y, pulse):
     """Draws a glowing gold plus connector."""
@@ -245,6 +319,7 @@ def draw_plus_connector(draw, center_x, center_y, pulse):
     size = 28
     draw.line([(center_x - size, center_y), (center_x + size, center_y)], fill=color, width=8)
     draw.line([(center_x, center_y - size), (center_x, center_y + size)], fill=color, width=8)
+
 
 def render_rarity_frame(data, frame_idx, total_frames):
     """Renders a single 1080x1920 video frame."""
@@ -259,104 +334,227 @@ def render_rarity_frame(data, frame_idx, total_frames):
     header_h = 80
     header_x = (WIDTH - header_w) // 2
     header_y = 175
-    
+
     glow_color = (255, 0, 85, 255) if (frame_idx // 15) % 2 == 0 else (255, 215, 0, 255)
-    draw.rounded_rectangle([header_x, header_y, header_x + header_w, header_y + header_h], radius=40, fill=(20, 14, 28, 245), outline=glow_color, width=4)
+    draw.rounded_rectangle(
+        [header_x, header_y, header_x + header_w, header_y + header_h],
+        radius=40,
+        fill=(20, 14, 28, 245),
+        outline=glow_color,
+        width=4,
+    )
     font_header = get_font(40, bold=True)
-    draw.text((WIDTH // 2, header_y + header_h // 2), "BALL KNOWLEDGE TEST", fill=(255, 255, 255, 255), font=font_header, anchor="mm")
+    draw.text(
+        (WIDTH // 2, header_y + header_h // 2),
+        "BALL KNOWLEDGE TEST",
+        fill=(255, 255, 255, 255),
+        font=font_header,
+        anchor="mm",
+    )
 
     # 2. CENTER BADGES / CRESTS AREA
     badge_y = 295
     if data["mode"] == "player_chain":
         badge1 = create_badge_pill(data["entity_1"], size=(175, 175))
         badge2 = create_badge_pill(data["entity_2"], size=(175, 175))
-        
+
         b1_x = WIDTH // 2 - 275
         b2_x = WIDTH // 2 + 65
         bg.alpha_composite(badge1, (b1_x, badge_y))
         bg.alpha_composite(badge2, (b2_x, badge_y))
-        
-        draw_arrow_connector(draw, WIDTH // 2, badge_y + 105, pulse)
-        
-        font_cname = get_font(32, bold=True)
-        draw.text((b1_x + badge1.width // 2, badge_y + badge1.height + 15), data["entity_1"].upper(), fill=(225, 235, 250, 255), font=font_cname, anchor="mm")
-        draw.text((b2_x + badge2.width // 2, badge_y + badge2.height + 15), data["entity_2"].upper(), fill=(225, 235, 250, 255), font=font_cname, anchor="mm")
 
-    else: # passport_fc
+        draw_arrow_connector(draw, WIDTH // 2, badge_y + 105, pulse)
+
+        font_cname = get_font(32, bold=True)
+        draw.text(
+            (b1_x + badge1.width // 2, badge_y + badge1.height + 15),
+            data["entity_1"].upper(),
+            fill=(225, 235, 250, 255),
+            font=font_cname,
+            anchor="mm",
+        )
+        draw.text(
+            (b2_x + badge2.width // 2, badge_y + badge2.height + 15),
+            data["entity_2"].upper(),
+            fill=(225, 235, 250, 255),
+            font=font_cname,
+            anchor="mm",
+        )
+
+    else:  # passport_fc
         badge1 = create_badge_pill(data["entity_1"], size=(175, 175))
         flag1 = create_flag_pill(data["entity_2"], size=(175, 175))
-        
+
         b1_x = WIDTH // 2 - 275
         b2_x = WIDTH // 2 + 65
         bg.alpha_composite(badge1, (b1_x, badge_y))
         bg.alpha_composite(flag1, (b2_x, badge_y))
-        
+
         draw_plus_connector(draw, WIDTH // 2, badge_y + 105, pulse)
-        
+
         font_cname = get_font(32, bold=True)
-        draw.text((b1_x + badge1.width // 2, badge_y + badge1.height + 15), data["entity_1"].upper(), fill=(225, 235, 250, 255), font=font_cname, anchor="mm")
-        draw.text((b2_x + flag1.width // 2, badge_y + flag1.height + 15), data["entity_2"].upper(), fill=(225, 235, 250, 255), font=font_cname, anchor="mm")
+        draw.text(
+            (b1_x + badge1.width // 2, badge_y + badge1.height + 15),
+            data["entity_1"].upper(),
+            fill=(225, 235, 250, 255),
+            font=font_cname,
+            anchor="mm",
+        )
+        draw.text(
+            (b2_x + flag1.width // 2, badge_y + flag1.height + 15),
+            data["entity_2"].upper(),
+            fill=(225, 235, 250, 255),
+            font=font_cname,
+            anchor="mm",
+        )
 
     # 3. MAIN HOOK QUESTION CARD
     card_w = 950
     card_h = 390
     card_x = (WIDTH - card_w) // 2
     card_y = 635
-    
-    draw.rounded_rectangle([card_x, card_y, card_x + card_w, card_y + card_h], radius=32, fill=(14, 20, 34, 245), outline=(0, 240, 255, 180), width=4)
+
+    draw.rounded_rectangle(
+        [card_x, card_y, card_x + card_w, card_y + card_h],
+        radius=32,
+        fill=(14, 20, 34, 245),
+        outline=(0, 240, 255, 180),
+        width=4,
+    )
 
     font_main_q = get_font(52, bold=True)
     font_sub_q = get_font(42, bold=True)
-    
-    draw.text((WIDTH // 2, card_y + 80), "Name ONE Player", fill=(255, 255, 255, 255), font=font_main_q, anchor="mm")
-    
+
+    draw.text(
+        (WIDTH // 2, card_y + 80),
+        "Name ONE Player",
+        fill=(255, 255, 255, 255),
+        font=font_main_q,
+        anchor="mm",
+    )
+
     if data["mode"] == "player_chain":
-        draw.text((WIDTH // 2, card_y + 150), "who played for BOTH clubs", fill=(0, 240, 255, 255), font=font_sub_q, anchor="mm")
+        draw.text(
+            (WIDTH // 2, card_y + 150),
+            "who played for BOTH clubs",
+            fill=(0, 240, 255, 255),
+            font=font_sub_q,
+            anchor="mm",
+        )
     else:
-        draw.text((WIDTH // 2, card_y + 150), f"from {data['entity_2']} to play for {data['entity_1']}", fill=(255, 215, 0, 255), font=font_sub_q, anchor="mm")
-        
-    draw.text((WIDTH // 2, card_y + 235), "that NO ONE ELSE", fill=(255, 0, 85, 255), font=font_main_q, anchor="mm")
-    draw.text((WIDTH // 2, card_y + 310), "in the comments will say...", fill=(255, 255, 255, 255), font=font_sub_q, anchor="mm")
+        draw.text(
+            (WIDTH // 2, card_y + 150),
+            f"from {data['entity_2']} to play for {data['entity_1']}",
+            fill=(255, 215, 0, 255),
+            font=font_sub_q,
+            anchor="mm",
+        )
+
+    draw.text(
+        (WIDTH // 2, card_y + 235),
+        "that NO ONE ELSE",
+        fill=(255, 0, 85, 255),
+        font=font_main_q,
+        anchor="mm",
+    )
+    draw.text(
+        (WIDTH // 2, card_y + 310),
+        "in the comments will say...",
+        fill=(255, 255, 255, 255),
+        font=font_sub_q,
+        anchor="mm",
+    )
 
     # 4. STATS / POOL SIZE INDICATOR
     stats_y = 1070
     font_stats = get_font(34, bold=True)
     pool_str = f"TOTAL POOL: {data['pool_size']} PLAYERS IN HISTORY"
-    draw.rounded_rectangle([WIDTH // 2 - 380, stats_y, WIDTH // 2 + 380, stats_y + 60], radius=16, fill=(22, 30, 48, 230), outline=(255, 255, 255, 30), width=2)
-    draw.text((WIDTH // 2, stats_y + 30), pool_str, fill=(57, 255, 20, 255), font=font_stats, anchor="mm")
+    draw.rounded_rectangle(
+        [WIDTH // 2 - 380, stats_y, WIDTH // 2 + 380, stats_y + 60],
+        radius=16,
+        fill=(22, 30, 48, 230),
+        outline=(255, 255, 255, 30),
+        width=2,
+    )
+    draw.text(
+        (WIDTH // 2, stats_y + 30), pool_str, fill=(57, 255, 20, 255), font=font_stats, anchor="mm"
+    )
 
     # 5. SEED PLAYER HIGHLIGHT CARD ("I'LL START...")
     seed_w = 900
     seed_h = 240
     seed_x = (WIDTH - seed_w) // 2
     seed_y = 1175
-    
+
     seed_pulse_border = (57, 255, 20, int(200 + 55 * pulse))
-    draw.rounded_rectangle([seed_x, seed_y, seed_x + seed_w, seed_y + seed_h], radius=28, fill=(10, 16, 26, 250), outline=seed_pulse_border, width=5)
+    draw.rounded_rectangle(
+        [seed_x, seed_y, seed_x + seed_w, seed_y + seed_h],
+        radius=28,
+        fill=(10, 16, 26, 250),
+        outline=seed_pulse_border,
+        width=5,
+    )
 
     font_start = get_font(36, bold=True)
-    draw.text((WIDTH // 2, seed_y + 60), "I'll start with...", fill=(190, 210, 235, 255), font=font_start, anchor="mm")
+    draw.text(
+        (WIDTH // 2, seed_y + 60),
+        "I'll start with...",
+        fill=(190, 210, 235, 255),
+        font=font_start,
+        anchor="mm",
+    )
 
     font_seed_name = get_font(56, bold=True)
-    seed_tag = f" ({data['seed_country_code']})" if data.get('seed_country_code') else ""
+    seed_tag = f" ({data['seed_country_code']})" if data.get("seed_country_code") else ""
     seed_full = f"{data['seed_player']}{seed_tag}"
-    draw.text((WIDTH // 2, seed_y + 145), seed_full, fill=(57, 255, 20, 255), font=font_seed_name, anchor="mm")
+    draw.text(
+        (WIDTH // 2, seed_y + 145),
+        seed_full,
+        fill=(57, 255, 20, 255),
+        font=font_seed_name,
+        anchor="mm",
+    )
 
     # 6. FOOTER CALL-TO-ACTION
     cta_y = 1500
     font_cta1 = get_font(42, bold=True)
-    draw.text((WIDTH // 2, cta_y), "CAN YOU BEAT THIS RARITY?", fill=(255, 215, 0, 255), font=font_cta1, anchor="mm")
-    
+    draw.text(
+        (WIDTH // 2, cta_y),
+        "CAN YOU BEAT THIS RARITY?",
+        fill=(255, 215, 0, 255),
+        font=font_cta1,
+        anchor="mm",
+    )
+
     font_cta2 = get_font(34, bold=False)
-    draw.text((WIDTH // 2, cta_y + 60), "Drop your answer before reading others!", fill=(255, 255, 255, 255), font=font_cta2, anchor="mm")
+    draw.text(
+        (WIDTH // 2, cta_y + 60),
+        "Drop your answer before reading others!",
+        fill=(255, 255, 255, 255),
+        font=font_cta2,
+        anchor="mm",
+    )
 
     # Brand badge at bottom
     font_brand = get_font(30, bold=True)
-    draw.text((WIDTH // 2, HEIGHT - 180), f"PLAYMAKER ARCADE • PUZZLE #{data['game_day']}", fill=(0, 240, 255, 220), font=font_brand, anchor="mm")
+    draw.text(
+        (WIDTH // 2, HEIGHT - 180),
+        f"PLAYMAKER ARCADE • PUZZLE #{data['game_day']}",
+        fill=(0, 240, 255, 220),
+        font=font_brand,
+        anchor="mm",
+    )
     font_url = get_font(26, bold=False)
-    draw.text((WIDTH // 2, HEIGHT - 135), "Daily Live Games: playmaker.best", fill=(160, 175, 195, 200), font=font_url, anchor="mm")
+    draw.text(
+        (WIDTH // 2, HEIGHT - 135),
+        "Daily Live Games: playmaker.best",
+        fill=(160, 175, 195, 200),
+        font=font_url,
+        anchor="mm",
+    )
 
     return bg
+
 
 def generate_rarity_audio(duration_sec, output_wav_path):
     """Generates an upbeat electronic groove with opening arcade chime."""
@@ -379,14 +577,14 @@ def generate_rarity_audio(duration_sec, output_wav_path):
     bpm = 120
     beat_dur = 60.0 / bpm
     num_beats = int(duration_sec / beat_dur)
-    
+
     for b in range(num_beats):
         b_time = b * beat_dur
         s_idx = int(b_time * SAMPLE_RATE)
         kick_dur = 0.18
         e_idx = min(int((b_time + kick_dur) * SAMPLE_RATE), total_samples)
         sub_t = t[s_idx:e_idx] - b_time
-        
+
         # Kick sweep (120Hz -> 45Hz)
         freq_sweep = 45.0 + 80.0 * np.exp(-sub_t * 30)
         kick = np.sin(2 * np.pi * freq_sweep * sub_t) * np.exp(-sub_t * 16) * 0.5
@@ -405,10 +603,11 @@ def generate_rarity_audio(duration_sec, output_wav_path):
     max_val = np.max(np.abs(audio))
     if max_val > 0.01:
         audio = (audio / max_val) * 0.90
-        
+
     audio_pcm = (audio * 32767).astype(np.int16)
     wavfile.write(output_wav_path, SAMPLE_RATE, audio_pcm)
     return output_wav_path
+
 
 def extract_puzzle_data(game_type, day=1, step=None, custom_seed=None):
     """Extracts challenge data and seed player from daily CSVs."""
@@ -419,18 +618,18 @@ def extract_puzzle_data(game_type, day=1, step=None, custom_seed=None):
         if day_rows.empty:
             day_rows = df[df["game_day"] == 1]
             day = 1
-        
+
         target_step = step if step is not None else 2
         step_row = day_rows[day_rows["step_number"] == target_step]
         if step_row.empty:
             step_row = day_rows.iloc[1:2]
         else:
             step_row = step_row.iloc[0:1]
-            
+
         row = step_row.iloc[0]
         clubs = json.loads(row["active_clubs"])
         valid_players = json.loads(row["valid_players"])
-        
+
         seed_player = custom_seed
         if not seed_player:
             candidates = [p for p in valid_players if p != row["target_player"]]
@@ -444,30 +643,34 @@ def extract_puzzle_data(game_type, day=1, step=None, custom_seed=None):
             "seed_country_code": "",
             "pool_size": len(valid_players),
             "game_day": int(day),
-            "valid_players": valid_players
+            "valid_players": valid_players,
         }
 
-    else: # passport_fc
+    else:  # passport_fc
         csv_path = os.path.join(BASE_DIR, "daily_passport_fc_games.csv")
         df = pd.read_csv(csv_path)
         day_rows = df[df["game_day"] == day]
         if day_rows.empty:
             day_rows = df[df["game_day"] == 1]
             day = 1
-            
+
         target_step = step if step is not None else 1
         step_row = day_rows[day_rows["step_number"] == target_step]
         if step_row.empty:
             step_row = day_rows.iloc[0:1]
-            
+
         row = step_row.iloc[0]
         club = row["club"]
         nationality = row["nationality"]
         valid_players = json.loads(row["valid_players"])
-        
+
         seed_player = custom_seed
         if not seed_player:
-            seed_player = valid_players[len(valid_players) // 2] if len(valid_players) > 1 else valid_players[0]
+            seed_player = (
+                valid_players[len(valid_players) // 2]
+                if len(valid_players) > 1
+                else valid_players[0]
+            )
 
         code = COUNTRY_CODES.get(nationality.strip().title(), nationality[:3].upper())
         return {
@@ -478,8 +681,9 @@ def extract_puzzle_data(game_type, day=1, step=None, custom_seed=None):
             "seed_country_code": code,
             "pool_size": int(row["pool_size"]),
             "game_day": int(day),
-            "valid_players": valid_players
+            "valid_players": valid_players,
         }
+
 
 def generate_social_copy(data):
     """Generates viral Instagram/TikTok captions with hooks and hashtags."""
@@ -505,6 +709,7 @@ def generate_social_copy(data):
         )
     return caption
 
+
 def render_video(data, output_path, duration=DURATION_SEC, fps=FPS, add_audio=True):
     """Renders all frames and encodes with FFmpeg and audio track."""
     total_frames = int(duration * fps)
@@ -512,13 +717,13 @@ def render_video(data, output_path, duration=DURATION_SEC, fps=FPS, add_audio=Tr
 
     temp_raw = tempfile.NamedTemporaryFile(suffix=".mp4", delete=False).name
     temp_wav = tempfile.NamedTemporaryFile(suffix=".wav", delete=False).name
-    
+
     fourcc = cv2.VideoWriter_fourcc(*"mp4v")
     video_writer = cv2.VideoWriter(temp_raw, fourcc, fps, (WIDTH, HEIGHT))
 
     for frame_idx in range(total_frames):
         if frame_idx % 45 == 0:
-            print(f"  Frame {frame_idx}/{total_frames} ({frame_idx/total_frames*100:.1f}%)")
+            print(f"  Frame {frame_idx}/{total_frames} ({frame_idx / total_frames * 100:.1f}%)")
         pil_frame = render_rarity_frame(data, frame_idx, total_frames)
         rgb_frame = pil_frame.convert("RGB")
         bgr_frame = cv2.cvtColor(np.array(rgb_frame), cv2.COLOR_RGB2BGR)
@@ -530,33 +735,50 @@ def render_video(data, output_path, duration=DURATION_SEC, fps=FPS, add_audio=Tr
     if add_audio:
         generate_rarity_audio(duration, temp_wav)
         cmd = [
-            FFMPEG_EXE, "-y",
-            "-i", temp_raw,
-            "-i", temp_wav,
-            "-c:v", "libx264",
-            "-pix_fmt", "yuv420p",
-            "-preset", "fast",
-            "-crf", "18",
-            "-c:a", "aac",
-            "-b:a", "192k",
+            FFMPEG_EXE,
+            "-y",
+            "-i",
+            temp_raw,
+            "-i",
+            temp_wav,
+            "-c:v",
+            "libx264",
+            "-pix_fmt",
+            "yuv420p",
+            "-preset",
+            "fast",
+            "-crf",
+            "18",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "192k",
             "-shortest",
-            "-movflags", "+faststart",
-            output_path
+            "-movflags",
+            "+faststart",
+            output_path,
         ]
     else:
         cmd = [
-            FFMPEG_EXE, "-y",
-            "-i", temp_raw,
-            "-c:v", "libx264",
-            "-pix_fmt", "yuv420p",
-            "-preset", "fast",
-            "-crf", "18",
-            "-movflags", "+faststart",
-            output_path
+            FFMPEG_EXE,
+            "-y",
+            "-i",
+            temp_raw,
+            "-c:v",
+            "libx264",
+            "-pix_fmt",
+            "yuv420p",
+            "-preset",
+            "fast",
+            "-crf",
+            "18",
+            "-movflags",
+            "+faststart",
+            output_path,
         ]
-        
+
     subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
-    
+
     for p in [temp_raw, temp_wav]:
         if os.path.exists(p):
             try:
@@ -566,19 +788,24 @@ def render_video(data, output_path, duration=DURATION_SEC, fps=FPS, add_audio=Tr
 
     print(f"🎉 Successfully generated video: {output_path}")
 
+
 def main():
     parser = argparse.ArgumentParser(description="Render Reverse Rarity Short Video (Format 5)")
-    parser.add_argument("--game", choices=["player_chain", "passport_fc"], default="player_chain", help="Game type")
+    parser.add_argument(
+        "--game", choices=["player_chain", "passport_fc"], default="player_chain", help="Game type"
+    )
     parser.add_argument("--day", type=int, default=1, help="Daily puzzle day number")
     parser.add_argument("--step", type=int, default=None, help="Step number in puzzle")
     parser.add_argument("--seed", type=str, default=None, help="Custom seed player override")
     parser.add_argument("--output", type=str, default=None, help="Output MP4 file path")
-    parser.add_argument("--duration", type=float, default=DURATION_SEC, help="Video duration in seconds")
+    parser.add_argument(
+        "--duration", type=float, default=DURATION_SEC, help="Video duration in seconds"
+    )
     parser.add_argument("--fps", type=int, default=FPS, help="Frames per second")
     args = parser.parse_args()
 
     data = extract_puzzle_data(args.game, day=args.day, step=args.step, custom_seed=args.seed)
-    
+
     if not args.output:
         os.makedirs(os.path.join(BASE_DIR, "output_shorts"), exist_ok=True)
         filename = f"rarity_{args.game}_day{data['game_day']}_{args.step or 1}.mp4"
@@ -591,7 +818,7 @@ def main():
     print(f"Entity 2: {data['entity_2']}")
     print(f"Seed Player: {data['seed_player']}")
     print(f"Pool Size: {data['pool_size']} Players")
-    print(f"-----------------------------------------\n")
+    print("-----------------------------------------\n")
 
     render_video(data, output_path, duration=args.duration, fps=args.fps, add_audio=True)
 
@@ -599,6 +826,7 @@ def main():
     print("\n📝 --- [INSTAGRAM / TIKTOK READY CAPTION] ---")
     print(caption)
     print("---------------------------------------------\n")
+
 
 if __name__ == "__main__":
     main()

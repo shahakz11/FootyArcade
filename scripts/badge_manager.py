@@ -81,9 +81,11 @@ ADDITIONAL_CRESTS = {
 _URL_MAP = None
 _ALIAS_MAP = None
 
+
 def _sanitize_filename(name):
     s = str(name).strip().lower()
-    return re.sub(r'[^a-z0-9]+', '_', s).strip('_')
+    return re.sub(r"[^a-z0-9]+", "_", s).strip("_")
+
 
 def load_alias_mapping():
     global _ALIAS_MAP
@@ -101,7 +103,7 @@ def load_alias_mapping():
                     _ALIAS_MAP[disp.lower()] = disp
                     for alias in g.get("aliases", []):
                         _ALIAS_MAP[alias.lower()] = disp
-            
+
             # Common sports abbreviations
             shorthands = {
                 "madrid": "Real Madrid",
@@ -129,6 +131,7 @@ def load_alias_mapping():
         except Exception as e:
             print(f"⚠️ Error loading aliases: {e}")
     return _ALIAS_MAP
+
 
 def load_crest_url_database():
     global _URL_MAP
@@ -161,12 +164,14 @@ def load_crest_url_database():
             print(f"⚠️ Error loading raw crest URLs: {e}")
     return _URL_MAP
 
+
 def normalize_club_name(club_name):
     name = str(club_name or "").strip()
     if not name:
         return "Unknown FC"
     aliases = load_alias_mapping()
     return aliases.get(name.lower(), name)
+
 
 def generate_procedural_crest(club_name, size=(160, 160)):
     """Generates an aesthetic modern shield crest when an official crest is missing."""
@@ -177,12 +182,12 @@ def generate_procedural_crest(club_name, size=(160, 160)):
     # Hash club name to get consistent complementary colors
     hval = abs(hash(club_name))
     colors = [
-        ((30, 58, 138), (59, 130, 246)),   # Royal Blue
-        ((153, 27, 27), (239, 68, 68)),    # Crimson Red
-        ((6, 78, 59), (16, 185, 129)),     # Pitch Emerald
-        ((88, 28, 135), (168, 85, 247)),   # Electric Purple
-        ((120, 53, 15), (245, 158, 11)),   # Gold/Amber
-        ((15, 23, 42), (0, 240, 255)),     # Cyber Cyan
+        ((30, 58, 138), (59, 130, 246)),  # Royal Blue
+        ((153, 27, 27), (239, 68, 68)),  # Crimson Red
+        ((6, 78, 59), (16, 185, 129)),  # Pitch Emerald
+        ((88, 28, 135), (168, 85, 247)),  # Electric Purple
+        ((120, 53, 15), (245, 158, 11)),  # Gold/Amber
+        ((15, 23, 42), (0, 240, 255)),  # Cyber Cyan
     ]
     bg_dark, bg_light = colors[hval % len(colors)]
 
@@ -191,10 +196,16 @@ def generate_procedural_crest(club_name, size=(160, 160)):
     x0, y0 = margin, margin
     x1, y1 = w - margin, h - margin
     radius = int(w * 0.22)
-    draw.rounded_rectangle([x0, y0, x1, y1], radius=radius, fill=bg_dark, outline=bg_light, width=int(w * 0.035))
+    draw.rounded_rectangle(
+        [x0, y0, x1, y1], radius=radius, fill=bg_dark, outline=bg_light, width=int(w * 0.035)
+    )
 
     # Center initials
-    words = [w for w in re.split(r'[\s\-_]+', club_name) if w and w.lower() not in ("fc", "cf", "afc", "sc")]
+    words = [
+        w
+        for w in re.split(r"[\s\-_]+", club_name)
+        if w and w.lower() not in ("fc", "cf", "afc", "sc")
+    ]
     if not words:
         words = [club_name[:2]]
     initials = "".join(w[0].upper() for w in words[:3])
@@ -204,7 +215,7 @@ def generate_procedural_crest(club_name, size=(160, 160)):
         font_paths = [
             "/System/Library/Fonts/Supplemental/Arial Bold.ttf",
             "/System/Library/Fonts/Helvetica.ttc",
-            "/System/Library/Fonts/SFNS.ttf"
+            "/System/Library/Fonts/SFNS.ttf",
         ]
         font = None
         for p in font_paths:
@@ -224,6 +235,7 @@ def generate_procedural_crest(club_name, size=(160, 160)):
 
     draw.text((tx, ty), initials, fill=(255, 255, 255, 255), font=font)
     return img
+
 
 def get_club_badge(club_name, size=(160, 160)):
     """
@@ -250,13 +262,13 @@ def get_club_badge(club_name, size=(160, 160)):
     # 2. Try online download
     url_map = load_crest_url_database()
     crest_url = url_map.get(canonical.lower()) or url_map.get(club_name.lower())
-    
+
     # If not found directly, try word-boundary or high-confidence matching
     if not crest_url:
         can_clean = canonical.lower()
         # First priority: check if any key in url_map is contained in canonical (e.g. key="chelsea" in "chelsea fc")
         for k, u in url_map.items():
-            if re.search(r'\b' + re.escape(k) + r'\b', can_clean):
+            if re.search(r"\b" + re.escape(k) + r"\b", can_clean):
                 crest_url = u
                 break
 
@@ -264,7 +276,7 @@ def get_club_badge(club_name, size=(160, 160)):
         # Second priority: check if canonical matches a complete word token in k (e.g. canonical="real racing club" in k="real racing club de santander")
         # Do not allow short strings (< 6 chars like "racing") to blindly match arbitrary club names if ambiguous
         for k, u in url_map.items():
-            if len(can_clean) >= 6 and re.search(r'\b' + re.escape(can_clean) + r'\b', k):
+            if len(can_clean) >= 6 and re.search(r"\b" + re.escape(can_clean) + r"\b", k):
                 # Avoid matching generic terms or ambiguous single words like 'racing' matching 'racing club de lens' or 'racing santander'
                 if can_clean == "racing" and "santander" in k:
                     continue
@@ -297,6 +309,7 @@ def get_club_badge(club_name, size=(160, 160)):
     except Exception:
         pass
     return crest
+
 
 if __name__ == "__main__":
     for test_club in ["Chelsea", "Benfica", "Inter Milan", "Real Madrid", "Parma"]:

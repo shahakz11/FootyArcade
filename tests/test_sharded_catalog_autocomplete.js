@@ -6,59 +6,100 @@ console.log('=== Testing Prefix-Sharded Async Catalog & FootyDropdown ===');
 
 // Minimal DOM mock supporting input events & dropdown rendering
 function createMockEl(id, tag = 'div') {
-    const classes = new Set();
-    const attrs = {};
-    const listeners = {};
-    const el = {
-        id,
-        tagName: tag.toUpperCase(),
-        style: {},
-        value: '',
-        placeholder: '',
-        children: [],
-        textContent: '',
-        _innerHTML: '',
-        get innerHTML() { return this._innerHTML; },
-        set innerHTML(v) { this._innerHTML = v; if (v === '') this.children = []; },
-        classList: {
-            add: (...c) => c.forEach(x => classes.add(x)),
-            remove: (...c) => c.forEach(x => classes.delete(x)),
-            contains: (c) => classes.has(c),
-            toggle: (c, f) => (f === undefined ? (classes.has(c) ? classes.delete(c) : classes.add(c)) : (f ? classes.add(c) : classes.delete(c)))
-        },
-        setAttribute: (k, v) => { attrs[k] = String(v); },
-        getAttribute: (k) => (k in attrs ? attrs[k] : null),
-        removeAttribute: (k) => { delete attrs[k]; },
-        addEventListener: (ev, fn) => { (listeners[ev] = listeners[ev] || []).push(fn); },
-        dispatchEvent: (ev) => { (listeners[ev.type] || []).forEach(fn => fn(ev)); },
-        appendChild: (child) => { el.children.push(child); child.parentNode = el; if (child.id) elements[child.id] = child; return child; },
-        focus: () => {},
-        scrollIntoView: () => {},
-        contains: () => false,
-        querySelector: () => createMockEl('sub'),
-        querySelectorAll: () => []
-    };
-    return el;
+  const classes = new Set();
+  const attrs = {};
+  const listeners = {};
+  const el = {
+    id,
+    tagName: tag.toUpperCase(),
+    style: {},
+    value: '',
+    placeholder: '',
+    children: [],
+    textContent: '',
+    _innerHTML: '',
+    get innerHTML() {
+      return this._innerHTML;
+    },
+    set innerHTML(v) {
+      this._innerHTML = v;
+      if (v === '') this.children = [];
+    },
+    classList: {
+      add: (...c) => c.forEach((x) => classes.add(x)),
+      remove: (...c) => c.forEach((x) => classes.delete(x)),
+      contains: (c) => classes.has(c),
+      toggle: (c, f) =>
+        f === undefined
+          ? classes.has(c)
+            ? classes.delete(c)
+            : classes.add(c)
+          : f
+            ? classes.add(c)
+            : classes.delete(c),
+    },
+    setAttribute: (k, v) => {
+      attrs[k] = String(v);
+    },
+    getAttribute: (k) => (k in attrs ? attrs[k] : null),
+    removeAttribute: (k) => {
+      delete attrs[k];
+    },
+    addEventListener: (ev, fn) => {
+      (listeners[ev] = listeners[ev] || []).push(fn);
+    },
+    dispatchEvent: (ev) => {
+      (listeners[ev.type] || []).forEach((fn) => fn(ev));
+    },
+    appendChild: (child) => {
+      el.children.push(child);
+      child.parentNode = el;
+      if (child.id) elements[child.id] = child;
+      return child;
+    },
+    focus: () => {},
+    scrollIntoView: () => {},
+    contains: () => false,
+    querySelector: () => createMockEl('sub'),
+    querySelectorAll: () => [],
+  };
+  return el;
 }
 
 const elements = {};
 global.document = {
-    readyState: 'complete',
-    documentElement: { lang: 'en' },
-    scripts: [{ getAttribute: () => '../games/footy-ui.js?v=13' }],
-    body: createMockEl('body', 'body'),
-    getElementById: (id) => elements[id] || (elements[id] = createMockEl(id)),
-    createElement: (tag) => createMockEl(`dyn_${Math.random().toString(36).slice(2)}`, tag),
-    querySelector: () => null,
-    querySelectorAll: () => [],
-    addEventListener: () => {}
+  readyState: 'complete',
+  documentElement: { lang: 'en' },
+  scripts: [{ getAttribute: () => '../games/footy-ui.js?v=13' }],
+  body: createMockEl('body', 'body'),
+  getElementById: (id) => elements[id] || (elements[id] = createMockEl(id)),
+  createElement: (tag) => createMockEl(`dyn_${Math.random().toString(36).slice(2)}`, tag),
+  querySelector: () => null,
+  querySelectorAll: () => [],
+  addEventListener: () => {},
 };
 global.window = {
-    location: { href: 'https://playmaker.best/games/top_transfers.html', pathname: '/games/top_transfers.html', hostname: 'playmaker.best', search: '' },
-    addEventListener: () => {}
+  location: {
+    href: 'https://playmaker.best/games/top_transfers.html',
+    pathname: '/games/top_transfers.html',
+    hostname: 'playmaker.best',
+    search: '',
+  },
+  addEventListener: () => {},
 };
 global.location = global.window.location;
-global.localStorage = { _d: {}, getItem(k) { return this._d[k] || null; }, setItem(k, v) { this._d[k] = String(v); }, removeItem(k) { delete this._d[k]; } };
+global.localStorage = {
+  _d: {},
+  getItem(k) {
+    return this._d[k] || null;
+  },
+  setItem(k, v) {
+    this._d[k] = String(v);
+  },
+  removeItem(k) {
+    delete this._d[k];
+  },
+};
 global.sessionStorage = global.localStorage;
 
 const CATALOG_ROOT = path.join(__dirname, '..', 'games', 'catalog');
@@ -67,22 +108,22 @@ let offlineMode = false;
 let artificialDelayMs = 0;
 
 global.fetch = async (url) => {
-    fetchCalls.push(url);
-    if (artificialDelayMs > 0) {
-        const d = artificialDelayMs;
-        await new Promise(r => setTimeout(r, d));
-    }
-    if (offlineMode) {
-        throw new Error('Network offline');
-    }
-    const cleanUrl = url.split('?')[0];
-    const rel = cleanUrl.replace(/^.*\/catalog\//, '');
-    const fullPath = path.join(CATALOG_ROOT, rel);
-    if (!fs.existsSync(fullPath)) {
-        return { ok: false, status: 404, json: async () => [] };
-    }
-    const data = JSON.parse(fs.readFileSync(fullPath, 'utf8'));
-    return { ok: true, status: 200, json: async () => data };
+  fetchCalls.push(url);
+  if (artificialDelayMs > 0) {
+    const d = artificialDelayMs;
+    await new Promise((r) => setTimeout(r, d));
+  }
+  if (offlineMode) {
+    throw new Error('Network offline');
+  }
+  const cleanUrl = url.split('?')[0];
+  const rel = cleanUrl.replace(/^.*\/catalog\//, '');
+  const fullPath = path.join(CATALOG_ROOT, rel);
+  if (!fs.existsSync(fullPath)) {
+    return { ok: false, status: 404, json: async () => [] };
+  }
+  const data = JSON.parse(fs.readFileSync(fullPath, 'utf8'));
+  return { ok: true, status: 200, json: async () => data };
 };
 
 // Load footy-ui.js
@@ -91,302 +132,582 @@ const FootyUI = window.FootyUI;
 assert(FootyUI && FootyUI.FootyCatalog, 'FootyUI.FootyCatalog must be exported');
 
 async function runTests() {
-    // 1. Zero catalog bytes fetched on dropdown initialization
-    fetchCalls = [];
-    const pInput = document.getElementById('p-input');
-    const pList = document.getElementById('p-list');
-    const playerDropdown = new FootyUI.FootyDropdown({
-        catalogType: 'players',
-        inputId: 'p-input',
-        listId: 'p-list',
-        data: [{ Name: 'Custom Offline Answer', Nationality: 'Brazil', Position: 'Attack', MarketValue: 50000000 }],
-        maxResults: 10,
-        labelFn: p => p.Name
-    });
-    assert.strictEqual(fetchCalls.length, 0, 'Zero catalog requests should occur on initial load');
-    console.log('✓ Test 1 passed: Zero catalog fetches on initial load');
+  // 1. Zero catalog bytes fetched on dropdown initialization
+  fetchCalls = [];
+  const pInput = document.getElementById('p-input');
+  const pList = document.getElementById('p-list');
+  const playerDropdown = new FootyUI.FootyDropdown({
+    catalogType: 'players',
+    inputId: 'p-input',
+    listId: 'p-list',
+    data: [
+      {
+        Name: 'Custom Offline Answer',
+        Nationality: 'Brazil',
+        Position: 'Attack',
+        MarketValue: 50000000,
+      },
+    ],
+    maxResults: 10,
+    labelFn: (p) => p.Name,
+  });
+  assert.strictEqual(fetchCalls.length, 0, 'Zero catalog requests should occur on initial load');
+  console.log('✓ Test 1 passed: Zero catalog fetches on initial load');
 
-    // 2. Typing accented/alias queries fetches _manifest.json and the matching adaptive shard
-    pInput.value = 'Pele';
+  // 2. Typing accented/alias queries fetches _manifest.json and the matching adaptive shard
+  pInput.value = 'Pele';
+  pInput.dispatchEvent({ type: 'input' });
+  await new Promise((r) => setTimeout(r, 80));
+  const peleItems = playerDropdown.getCurrentItems();
+  assert(peleItems.length > 0, 'Pele query should return results');
+  assert(
+    peleItems[0].Name === 'Pelé' || peleItems[0].Name === 'Pelé (All)',
+    `Expected Pelé as #1, got ${peleItems[0].Name}`
+  );
+  assert(
+    fetchCalls.some((u) => u.includes('/players/_manifest.json?v=13')),
+    'Should fetch versioned _manifest.json'
+  );
+  assert(
+    fetchCalls.some((u) => u.includes('/players/pel.json?v=13')),
+    'Should fetch versioned adaptive pel.json shard'
+  );
+  console.log(
+    `✓ Test 2 passed: Accented query "Pele" fetches _manifest.json + pel.json?v=13 and ranks ${peleItems[0].Name} #1`
+  );
+
+  // 3. Club alias query ("Barca" -> Barcelona)
+  fetchCalls = [];
+  const cInput = document.getElementById('c-input');
+  const clubDropdown = new FootyUI.FootyDropdown({
+    catalogType: 'clubs',
+    inputId: 'c-input',
+    listId: 'c-list',
+    data: [],
+    maxResults: 10,
+    labelFn: (c) => c.name,
+  });
+  cInput.value = 'Barca';
+  cInput.dispatchEvent({ type: 'input' });
+  await new Promise((r) => setTimeout(r, 80));
+  const barcaItems = clubDropdown.getCurrentItems();
+  assert(barcaItems.length > 0, 'Barca query should return results');
+  assert.strictEqual(
+    barcaItems[0].name,
+    'Barcelona',
+    `Expected Barcelona as #1 for Barca, got ${barcaItems[0].name}`
+  );
+  assert(
+    fetchCalls.some((u) => u.includes('/clubs/ba.json?v=13')),
+    'Should fetch versioned ba.json club shard'
+  );
+  console.log('✓ Test 3 passed: Club alias "Barca" fetches ba.json?v=13 and ranks Barcelona #1');
+
+  // 4. Stale async response cancellation
+  FootyUI.FootyCatalog.clearCache();
+  artificialDelayMs = 90;
+  pInput.value = 'me';
+  pInput.dispatchEvent({ type: 'input' });
+  await new Promise((r) => setTimeout(r, 35));
+  artificialDelayMs = 5;
+  pInput.value = 'haaland';
+  pInput.dispatchEvent({ type: 'input' });
+  await new Promise((r) => setTimeout(r, 150));
+  const latestItems = playerDropdown.getCurrentItems();
+  assert(
+    latestItems.length > 0 && latestItems[0].Name === 'Erling Haaland',
+    `Stale response leaked! Got ${latestItems[0] && latestItems[0].Name}`
+  );
+  artificialDelayMs = 0;
+  console.log('✓ Test 4 passed: Stale async response cancelled properly');
+
+  // 5. Async resolveMatch for typed submit without dropdown click
+  const resolved = await playerDropdown.resolveMatch('mbappe');
+  assert(
+    resolved && resolved.Name === 'Kylian Mbappé',
+    `Expected Kylian Mbappé from resolveMatch, got ${resolved && resolved.Name}`
+  );
+  const resolvedClub = await clubDropdown.resolveMatch('Man Utd', { exactOnly: true });
+  assert(
+    resolvedClub && resolvedClub.name === 'Manchester United',
+    `Expected Manchester United from resolveMatch, got ${resolvedClub && resolvedClub.name}`
+  );
+  console.log('✓ Test 5 passed: Async resolveMatch resolves accented players and club aliases');
+
+  // 6. Offline fallback uses cached shards + seed + local puzzle answers
+  offlineMode = true;
+  pInput.value = 'Custom Offline';
+  pInput.dispatchEvent({ type: 'input' });
+  await new Promise((r) => setTimeout(r, 60));
+  const offlineLocal = playerDropdown.getCurrentItems();
+  assert(
+    offlineLocal.length > 0 && offlineLocal[0].Name === 'Custom Offline Answer',
+    'In-page puzzle answer must remain searchable offline'
+  );
+
+  pInput.value = 'Haaland';
+  pInput.dispatchEvent({ type: 'input' });
+  await new Promise((r) => setTimeout(r, 60));
+  const offlineCached = playerDropdown.getCurrentItems();
+  assert(
+    offlineCached.length > 0 && offlineCached[0].Name === 'Erling Haaland',
+    'Previously cached shard must remain searchable offline'
+  );
+  offlineMode = false;
+  console.log('✓ Test 6 passed: Offline fallback searches local puzzle answers and cached shards');
+
+  // 7. FootyCatalog.loadShardResult distinguishes network/HTTP errors from empty 404 shards & never caches failures
+  FootyUI.FootyCatalog.clearCache();
+  offlineMode = true;
+  const netFailRes = await FootyUI.FootyCatalog.loadShardResult('players', 'zi');
+  assert.strictEqual(netFailRes.ok, false, 'Offline loadShardResult must return ok: false');
+  assert.strictEqual(
+    netFailRes.notFound,
+    false,
+    'Offline loadShardResult must return notFound: false'
+  );
+  assert.strictEqual(
+    FootyUI.FootyCatalog.getCachedForQuery('players', 'Zidane'),
+    null,
+    'Failed shard fetch must NOT be cached'
+  );
+  offlineMode = false;
+
+  const missingShardRes = await FootyUI.FootyCatalog.loadShardResult('players', 'qq');
+  assert.strictEqual(missingShardRes.ok, true, '404 empty shard must return ok: true');
+  assert.strictEqual(missingShardRes.notFound, true, '404 empty shard must return notFound: true');
+  assert.deepStrictEqual(missingShardRes.items, [], '404 empty shard must return empty items');
+  assert(
+    Array.isArray(FootyUI.FootyCatalog.getCachedForQuery('players', 'qqtest')),
+    '404 empty shard may be cached as empty'
+  );
+  console.log(
+    '✓ Test 7 passed: loadShardResult distinguishes network errors from 404 empty shards without caching failures'
+  );
+
+  // 8. Offline uncached search keeps dropdown open with inline error row in sibling feedback, Retry button, and no zero-match announcement
+  const pListbox = document.getElementById('p-list-listbox');
+  const pFeedback = document.getElementById('p-list-feedback');
+  assert.strictEqual(
+    pList.getAttribute('role'),
+    null,
+    'Popup shell #p-list must not have role="listbox"'
+  );
+  assert.strictEqual(
+    pListbox.getAttribute('role'),
+    'listbox',
+    'Inner #p-list-listbox must have role="listbox"'
+  );
+  assert.strictEqual(
+    pInput.getAttribute('aria-controls'),
+    'p-list-listbox',
+    'aria-controls must target #p-list-listbox'
+  );
+
+  FootyUI.FootyCatalog.clearCache();
+  offlineMode = true;
+  pInput.value = 'Zidane';
+  pInput.dispatchEvent({ type: 'input' });
+  await new Promise((r) => setTimeout(r, 80));
+  assert.strictEqual(
+    playerDropdown.hasFetchError(),
+    true,
+    'hasFetchError() must be true after failed shard fetch'
+  );
+  assert.strictEqual(
+    pList.classList.contains('hidden'),
+    false,
+    'Dropdown shell must stay open on failed shard fetch'
+  );
+  assert.strictEqual(
+    pListbox.classList.contains('hidden'),
+    true,
+    'Inner listbox must remain hidden on empty failed shard fetch'
+  );
+  assert.strictEqual(
+    pListbox.children.length,
+    0,
+    'Inner listbox must have zero children on empty failed shard fetch'
+  );
+  assert.strictEqual(
+    pFeedback.classList.contains('hidden'),
+    false,
+    'Sibling feedback must be visible on failed shard fetch'
+  );
+  assert.strictEqual(
+    pInput.getAttribute('aria-expanded'),
+    'false',
+    'aria-expanded must be false when only inline error feedback is visible'
+  );
+  const errRow = pFeedback.children.find(
+    (c) => c.getAttribute('data-fa-dropdown-error') === 'empty'
+  );
+  assert(
+    errRow,
+    'Dropdown must render inline error row inside sibling feedback when fetch fails with zero matches'
+  );
+  const retryBtn = errRow.children.find((c) => c.tagName === 'BUTTON');
+  assert(retryBtn, 'Inline error row must include a Retry button');
+  await new Promise((r) => setTimeout(r, 270));
+  const pStatusEl = document.getElementById('p-list-status');
+  assert(
+    pStatusEl && /Could not load player list/i.test(pStatusEl.textContent),
+    `Status live region should announce connection error, got "${pStatusEl && pStatusEl.textContent}"`
+  );
+  assert(
+    !/No matching players found/i.test(pStatusEl.textContent),
+    'Status live region must never announce zero matches on fetch error'
+  );
+  console.log(
+    '✓ Test 8 passed: Failed shard fetch keeps dropdown open with inline error row in sibling feedback, Retry button, and connection status announcement'
+  );
+
+  // 9. Clicking Retry after restoring network loads shard and populates matches without clearing input
+  offlineMode = false;
+  retryBtn.dispatchEvent({ type: 'click', preventDefault: () => {}, stopPropagation: () => {} });
+  await new Promise((r) => setTimeout(r, 80));
+  assert.strictEqual(pInput.value, 'Zidane', 'Retry must not clear the typed input');
+  assert.strictEqual(
+    playerDropdown.hasFetchError(),
+    false,
+    'hasFetchError() must clear after Retry succeeds'
+  );
+  const zidaneItems = playerDropdown.getCurrentItems();
+  assert(
+    zidaneItems.length > 0 && zidaneItems.some((p) => /Zidane/i.test(p.Name)),
+    'Retry must load shard and populate matching options'
+  );
+  assert.strictEqual(
+    pInput.getAttribute('aria-expanded'),
+    'true',
+    'aria-expanded must become true when Retry populates options'
+  );
+  assert.strictEqual(
+    pListbox.classList.contains('hidden'),
+    false,
+    'Inner listbox must be visible after Retry succeeds'
+  );
+  assert(
+    pListbox.children.length > 0 &&
+      pListbox.children.every((c) => c.getAttribute('role') === 'option'),
+    'Inner listbox must contain only role="option" children after Retry'
+  );
+  assert.strictEqual(
+    pFeedback.classList.contains('hidden'),
+    true,
+    'Sibling feedback must hide after Retry succeeds'
+  );
+  assert(
+    !pFeedback.children.some((c) => c.getAttribute('data-fa-dropdown-error')),
+    'Error row must disappear after Retry succeeds'
+  );
+  console.log('✓ Test 9 passed: Retry recovers from failed fetch without clearing input');
+
+  // 10. Partial offline results render cached/local matches in listbox plus compact offline footer in sibling feedback
+  FootyUI.FootyCatalog.clearCache();
+  offlineMode = true;
+  pInput.value = 'Custom Offline';
+  pInput.dispatchEvent({ type: 'input' });
+  await new Promise((r) => setTimeout(r, 80));
+  assert.strictEqual(
+    playerDropdown.hasFetchError(),
+    true,
+    'Partial offline search must still flag hasFetchError()'
+  );
+  assert.strictEqual(
+    playerDropdown.getCurrentItems().length,
+    1,
+    'Partial offline search must still render local match'
+  );
+  assert.strictEqual(
+    pInput.getAttribute('aria-expanded'),
+    'true',
+    'aria-expanded must be true for partial offline matches'
+  );
+  assert.strictEqual(
+    pListbox.classList.contains('hidden'),
+    false,
+    'Inner listbox must be visible for partial offline matches'
+  );
+  assert.strictEqual(
+    pListbox.children.length,
+    1,
+    'Inner listbox must contain only the matching option row'
+  );
+  assert(
+    pListbox.children.every((c) => c.getAttribute('role') === 'option'),
+    'Every direct child of [role="listbox"] must have role="option"'
+  );
+  assert.strictEqual(
+    pFeedback.classList.contains('hidden'),
+    false,
+    'Sibling feedback must be visible for partial offline footer'
+  );
+  const partialFooter = pFeedback.children.find(
+    (c) => c.getAttribute('data-fa-dropdown-error') === 'partial'
+  );
+  assert(
+    partialFooter,
+    'Partial offline search must append compact offline footer inside sibling feedback'
+  );
+  assert(
+    partialFooter.children.some((c) => c.tagName === 'BUTTON'),
+    'Partial offline footer must include Retry button'
+  );
+  console.log(
+    '✓ Test 10 passed: Partial offline results split options into listbox and compact footer into sibling feedback'
+  );
+
+  // 11. resolveMatch sets hasFetchError() on offline failure and clears it on subsequent online invalid guess
+  FootyUI.FootyCatalog.clearCache();
+  offlineMode = true;
+  const offlineResolved = await playerDropdown.resolveMatch('Zidane');
+  assert.strictEqual(
+    offlineResolved,
+    null,
+    'resolveMatch must return null on uncached offline failure'
+  );
+  assert.strictEqual(
+    playerDropdown.hasFetchError(),
+    true,
+    'hasFetchError() must be true after offline resolveMatch failure'
+  );
+
+  offlineMode = false;
+  const onlineInvalid = await playerDropdown.resolveMatch('qqnotarealplayerxyz');
+  assert.strictEqual(
+    onlineInvalid,
+    null,
+    'resolveMatch must return null for genuinely invalid player online'
+  );
+  assert.strictEqual(
+    playerDropdown.hasFetchError(),
+    false,
+    'hasFetchError() must clear after online fetch succeeds even with no match'
+  );
+
+  playerDropdown.reset();
+  assert.strictEqual(playerDropdown.hasFetchError(), false, 'reset() must clear hasFetchError()');
+  console.log('✓ Test 11 passed: resolveMatch tracks and clears fetch error state accurately');
+
+  // 12. Turkish dotless ı queries (Yildiz, Yıldız, yilmaz, Rıdvan Yılmaz, Çınar Yıldızlı) resolve Turkish players
+  FootyUI.FootyCatalog.clearCache();
+  fetchCalls = [];
+  for (const q of ['Yildiz', 'yildiz', 'Yıldız']) {
+    pInput.value = q;
     pInput.dispatchEvent({ type: 'input' });
-    await new Promise(r => setTimeout(r, 80));
-    const peleItems = playerDropdown.getCurrentItems();
-    assert(peleItems.length > 0, 'Pele query should return results');
-    assert(peleItems[0].Name === 'Pelé' || peleItems[0].Name === 'Pelé (All)', `Expected Pelé as #1, got ${peleItems[0].Name}`);
-    assert(fetchCalls.some(u => u.includes('/players/_manifest.json?v=13')), 'Should fetch versioned _manifest.json');
-    assert(fetchCalls.some(u => u.includes('/players/pel.json?v=13')), 'Should fetch versioned adaptive pel.json shard');
-    console.log(`✓ Test 2 passed: Accented query "Pele" fetches _manifest.json + pel.json?v=13 and ranks ${peleItems[0].Name} #1`);
-
-    // 3. Club alias query ("Barca" -> Barcelona)
-    fetchCalls = [];
-    const cInput = document.getElementById('c-input');
-    const clubDropdown = new FootyUI.FootyDropdown({
-        catalogType: 'clubs',
-        inputId: 'c-input',
-        listId: 'c-list',
-        data: [],
-        maxResults: 10,
-        labelFn: c => c.name
-    });
-    cInput.value = 'Barca';
-    cInput.dispatchEvent({ type: 'input' });
-    await new Promise(r => setTimeout(r, 80));
-    const barcaItems = clubDropdown.getCurrentItems();
-    assert(barcaItems.length > 0, 'Barca query should return results');
-    assert.strictEqual(barcaItems[0].name, 'Barcelona', `Expected Barcelona as #1 for Barca, got ${barcaItems[0].name}`);
-    assert(fetchCalls.some(u => u.includes('/clubs/ba.json?v=13')), 'Should fetch versioned ba.json club shard');
-    console.log('✓ Test 3 passed: Club alias "Barca" fetches ba.json?v=13 and ranks Barcelona #1');
-
-    // 4. Stale async response cancellation
-    FootyUI.FootyCatalog.clearCache();
-    artificialDelayMs = 90;
-    pInput.value = 'me';
+    await new Promise((r) => setTimeout(r, 80));
+    const items = playerDropdown.getCurrentItems();
+    assert(
+      items.some((p) => p.Name === 'Kenan Yıldız'),
+      `Query "${q}" should return Kenan Yıldız, got ${items.map((p) => p.Name).join(', ')}`
+    );
+  }
+  pInput.value = 'yilmaz';
+  pInput.dispatchEvent({ type: 'input' });
+  await new Promise((r) => setTimeout(r, 80));
+  const yilmazItems = playerDropdown.getCurrentItems();
+  assert(
+    yilmazItems.some((p) => p.Name === 'Barış Alper Yılmaz'),
+    `Query "yilmaz" should return Barış Alper Yılmaz, got ${yilmazItems.map((p) => p.Name).join(', ')}`
+  );
+  for (const [q, expectedName] of [
+    ['Rıdvan Yılmaz', 'Rıdvan Yılmaz'],
+    ['Ridvan Yilmaz', 'Rıdvan Yılmaz'],
+    ['Çınar Yıldızlı', 'Çınar Yıldızlı'],
+    ['Cinar Yildizli', 'Çınar Yıldızlı'],
+  ]) {
+    pInput.value = q;
     pInput.dispatchEvent({ type: 'input' });
-    await new Promise(r => setTimeout(r, 35));
-    artificialDelayMs = 5;
-    pInput.value = 'haaland';
-    pInput.dispatchEvent({ type: 'input' });
-    await new Promise(r => setTimeout(r, 150));
-    const latestItems = playerDropdown.getCurrentItems();
-    assert(latestItems.length > 0 && latestItems[0].Name === 'Erling Haaland', `Stale response leaked! Got ${latestItems[0] && latestItems[0].Name}`);
-    artificialDelayMs = 0;
-    console.log('✓ Test 4 passed: Stale async response cancelled properly');
+    await new Promise((r) => setTimeout(r, 80));
+    const items = playerDropdown.getCurrentItems();
+    assert(
+      items.some((p) => p.Name === expectedName),
+      `Query "${q}" should return ${expectedName}, got ${items.map((p) => p.Name).join(', ')}`
+    );
+  }
+  assert(
+    fetchCalls.some((u) => u.includes('/players/yi.json?v=13')),
+    'Should fetch versioned yi.json?v=13 shard'
+  );
+  console.log(
+    '✓ Test 12 passed: Turkish queries "Yildiz", "Yıldız", "yilmaz", "Rıdvan Yılmaz", and "Çınar Yıldızlı" resolve Turkish players via sharded catalog'
+  );
 
-    // 5. Async resolveMatch for typed submit without dropdown click
-    const resolved = await playerDropdown.resolveMatch('mbappe');
-    assert(resolved && resolved.Name === 'Kylian Mbappé', `Expected Kylian Mbappé from resolveMatch, got ${resolved && resolved.Name}`);
-    const resolvedClub = await clubDropdown.resolveMatch('Man Utd', { exactOnly: true });
-    assert(resolvedClub && resolvedClub.name === 'Manchester United', `Expected Manchester United from resolveMatch, got ${resolvedClub && resolvedClub.name}`);
-    console.log('✓ Test 5 passed: Async resolveMatch resolves accented players and club aliases');
+  // 13. Goalkeeper vs outfield homonyms with same name and nationality remain distinct in search results
+  pInput.value = 'Jesus Corona';
+  pInput.dispatchEvent({ type: 'input' });
+  await new Promise((r) => setTimeout(r, 80));
+  const coronaItems = playerDropdown
+    .getCurrentItems()
+    .filter((p) => p.Name === 'Jesús Corona' && p.Nationality === 'Mexico');
+  const coronaPositions = new Set(coronaItems.map((p) => p.Position));
+  assert(
+    coronaPositions.has('Attack') && coronaPositions.has('Goalkeeper'),
+    `Expected both Attack and Goalkeeper Jesús Corona (Mexico), got ${Array.from(coronaPositions).join(', ')}`
+  );
+  console.log(
+    '✓ Test 13 passed: Same-nationality goalkeeper and outfield homonyms stay distinct in autocomplete'
+  );
 
-    // 6. Offline fallback uses cached shards + seed + local puzzle answers
-    offlineMode = true;
-    pInput.value = 'Custom Offline';
-    pInput.dispatchEvent({ type: 'input' });
-    await new Promise(r => setTimeout(r, 60));
-    const offlineLocal = playerDropdown.getCurrentItems();
-    assert(offlineLocal.length > 0 && offlineLocal[0].Name === 'Custom Offline Answer', 'In-page puzzle answer must remain searchable offline');
+  // 14. Adaptive 2-char preview ("ma"), 3-char preview ("mar"), and 4-char drill-down ("marc", "maradona")
+  FootyUI.FootyCatalog.clearCache();
+  fetchCalls = [];
+  pInput.value = 'ma';
+  pInput.dispatchEvent({ type: 'input' });
+  await new Promise((r) => setTimeout(r, 80));
+  assert(
+    fetchCalls.some((u) => u.includes('/players/_manifest.json?v=13')),
+    'Hot 2-char query should load _manifest.json'
+  );
+  assert(
+    fetchCalls.some((u) => u.includes('/players/ma.json?v=13')),
+    'Hot 2-char query should load ma.json preview shard'
+  );
+  assert(
+    playerDropdown.getCurrentItems().length > 0,
+    'ma preview query should return ranked suggestions'
+  );
+  const maCached = FootyUI.FootyCatalog.getCachedForQuery('players', 'ma');
+  assert(
+    Array.isArray(maCached) && maCached.length <= 520,
+    `ma.json preview shard should be capped (~500), got ${maCached && maCached.length}`
+  );
 
-    pInput.value = 'Haaland';
-    pInput.dispatchEvent({ type: 'input' });
-    await new Promise(r => setTimeout(r, 60));
-    const offlineCached = playerDropdown.getCurrentItems();
-    assert(offlineCached.length > 0 && offlineCached[0].Name === 'Erling Haaland', 'Previously cached shard must remain searchable offline');
-    offlineMode = false;
-    console.log('✓ Test 6 passed: Offline fallback searches local puzzle answers and cached shards');
+  fetchCalls = [];
+  pInput.value = 'mar';
+  pInput.dispatchEvent({ type: 'input' });
+  await new Promise((r) => setTimeout(r, 80));
+  assert(
+    !fetchCalls.some((u) => u.includes('_manifest.json')),
+    '_manifest.json must be cached for the session'
+  );
+  assert(
+    fetchCalls.some((u) => u.includes('/players/mar.json?v=13')),
+    '3-char split prefix should load mar.json preview shard'
+  );
+  assert(
+    playerDropdown.getCurrentItems().length > 0,
+    'mar preview query should return suggestions'
+  );
 
-    // 7. FootyCatalog.loadShardResult distinguishes network/HTTP errors from empty 404 shards & never caches failures
-    FootyUI.FootyCatalog.clearCache();
-    offlineMode = true;
-    const netFailRes = await FootyUI.FootyCatalog.loadShardResult('players', 'zi');
-    assert.strictEqual(netFailRes.ok, false, 'Offline loadShardResult must return ok: false');
-    assert.strictEqual(netFailRes.notFound, false, 'Offline loadShardResult must return notFound: false');
-    assert.strictEqual(FootyUI.FootyCatalog.getCachedForQuery('players', 'Zidane'), null, 'Failed shard fetch must NOT be cached');
-    offlineMode = false;
+  fetchCalls = [];
+  pInput.value = 'marc';
+  pInput.dispatchEvent({ type: 'input' });
+  await new Promise((r) => setTimeout(r, 80));
+  assert(
+    fetchCalls.some((u) => u.includes('/players/marc.json?v=13')),
+    '4-char drill-down should load marc.json'
+  );
+  assert(
+    playerDropdown.getCurrentItems().some((p) => /\bMarc/i.test(p.Name)),
+    'marc query should return Marc/Marco players'
+  );
 
-    const missingShardRes = await FootyUI.FootyCatalog.loadShardResult('players', 'qq');
-    assert.strictEqual(missingShardRes.ok, true, '404 empty shard must return ok: true');
-    assert.strictEqual(missingShardRes.notFound, true, '404 empty shard must return notFound: true');
-    assert.deepStrictEqual(missingShardRes.items, [], '404 empty shard must return empty items');
-    assert(Array.isArray(FootyUI.FootyCatalog.getCachedForQuery('players', 'qqtest')), '404 empty shard may be cached as empty');
-    console.log('✓ Test 7 passed: loadShardResult distinguishes network errors from 404 empty shards without caching failures');
+  fetchCalls = [];
+  pInput.value = 'maradona';
+  pInput.dispatchEvent({ type: 'input' });
+  await new Promise((r) => setTimeout(r, 80));
+  assert(
+    fetchCalls.some((u) => u.includes('/players/mara.json?v=13')),
+    'maradona should load mara.json'
+  );
+  assert(
+    playerDropdown.getCurrentItems().some((p) => /Maradona/i.test(p.Name)),
+    'maradona query should return Diego Maradona'
+  );
+  console.log(
+    '✓ Test 14 passed: Adaptive 2->3->4 drill-down (ma -> mar -> marc -> maradona) caches manifest and loads compact sub-shards'
+  );
 
-    // 8. Offline uncached search keeps dropdown open with inline error row in sibling feedback, Retry button, and no zero-match announcement
-    const pListbox = document.getElementById('p-list-listbox');
-    const pFeedback = document.getElementById('p-list-feedback');
-    assert.strictEqual(pList.getAttribute('role'), null, 'Popup shell #p-list must not have role="listbox"');
-    assert.strictEqual(pListbox.getAttribute('role'), 'listbox', 'Inner #p-list-listbox must have role="listbox"');
-    assert.strictEqual(pInput.getAttribute('aria-controls'), 'p-list-listbox', 'aria-controls must target #p-list-listbox');
+  // 15. Adaptive resolveMatch for full names, exact 2-letter words in split prefixes, and non-hot prefixes
+  FootyUI.FootyCatalog.clearCache();
+  fetchCalls = [];
+  const maradonaResolved = await playerDropdown.resolveMatch('Diego Maradona');
+  assert(
+    maradonaResolved && /Maradona/i.test(maradonaResolved.Name),
+    `Expected Diego Maradona, got ${maradonaResolved && maradonaResolved.Name}`
+  );
+  assert(
+    fetchCalls.some((u) => u.includes('/players/die.json?v=13')),
+    'Diego Maradona should resolve via die.json'
+  );
 
-    FootyUI.FootyCatalog.clearCache();
-    offlineMode = true;
-    pInput.value = 'Zidane';
-    pInput.dispatchEvent({ type: 'input' });
-    await new Promise(r => setTimeout(r, 80));
-    assert.strictEqual(playerDropdown.hasFetchError(), true, 'hasFetchError() must be true after failed shard fetch');
-    assert.strictEqual(pList.classList.contains('hidden'), false, 'Dropdown shell must stay open on failed shard fetch');
-    assert.strictEqual(pListbox.classList.contains('hidden'), true, 'Inner listbox must remain hidden on empty failed shard fetch');
-    assert.strictEqual(pListbox.children.length, 0, 'Inner listbox must have zero children on empty failed shard fetch');
-    assert.strictEqual(pFeedback.classList.contains('hidden'), false, 'Sibling feedback must be visible on failed shard fetch');
-    assert.strictEqual(pInput.getAttribute('aria-expanded'), 'false', 'aria-expanded must be false when only inline error feedback is visible');
-    const errRow = pFeedback.children.find(c => c.getAttribute('data-fa-dropdown-error') === 'empty');
-    assert(errRow, 'Dropdown must render inline error row inside sibling feedback when fetch fails with zero matches');
-    const retryBtn = errRow.children.find(c => c.tagName === 'BUTTON');
-    assert(retryBtn, 'Inline error row must include a Retry button');
-    await new Promise(r => setTimeout(r, 270));
-    const pStatusEl = document.getElementById('p-list-status');
-    assert(pStatusEl && /Could not load player list/i.test(pStatusEl.textContent), `Status live region should announce connection error, got "${pStatusEl && pStatusEl.textContent}"`);
-    assert(!/No matching players found/i.test(pStatusEl.textContent), 'Status live region must never announce zero matches on fetch error');
-    console.log('✓ Test 8 passed: Failed shard fetch keeps dropdown open with inline error row in sibling feedback, Retry button, and connection status announcement');
+  fetchCalls = [];
+  const reusResolved = await playerDropdown.resolveMatch('Marco Reus');
+  assert(
+    reusResolved && reusResolved.Name === 'Marco Reus',
+    `Expected Marco Reus, got ${reusResolved && reusResolved.Name}`
+  );
+  assert(
+    fetchCalls.some((u) => u.includes('/players/marc.json?v=13')),
+    'Marco Reus should resolve via marc.json'
+  );
 
-    // 9. Clicking Retry after restoring network loads shard and populates matches without clearing input
-    offlineMode = false;
-    retryBtn.dispatchEvent({ type: 'click', preventDefault: () => {}, stopPropagation: () => {} });
-    await new Promise(r => setTimeout(r, 80));
-    assert.strictEqual(pInput.value, 'Zidane', 'Retry must not clear the typed input');
-    assert.strictEqual(playerDropdown.hasFetchError(), false, 'hasFetchError() must clear after Retry succeeds');
-    const zidaneItems = playerDropdown.getCurrentItems();
-    assert(zidaneItems.length > 0 && zidaneItems.some(p => /Zidane/i.test(p.Name)), 'Retry must load shard and populate matching options');
-    assert.strictEqual(pInput.getAttribute('aria-expanded'), 'true', 'aria-expanded must become true when Retry populates options');
-    assert.strictEqual(pListbox.classList.contains('hidden'), false, 'Inner listbox must be visible after Retry succeeds');
-    assert(pListbox.children.length > 0 && pListbox.children.every(c => c.getAttribute('role') === 'option'), 'Inner listbox must contain only role="option" children after Retry');
-    assert.strictEqual(pFeedback.classList.contains('hidden'), true, 'Sibling feedback must hide after Retry succeeds');
-    assert(!pFeedback.children.some(c => c.getAttribute('data-fa-dropdown-error')), 'Error row must disappear after Retry succeeds');
-    console.log('✓ Test 9 passed: Retry recovers from failed fetch without clearing input');
+  fetchCalls = [];
+  const kdbResolved = await playerDropdown.resolveMatch('De Bruyne');
+  assert(
+    kdbResolved && /De Bruyne/i.test(kdbResolved.Name),
+    `Expected Kevin De Bruyne, got ${kdbResolved && kdbResolved.Name}`
+  );
+  assert(
+    fetchCalls.some((u) => u.includes('/players/de_.json?v=13')),
+    'Exact 2-letter word "De Bruyne" should resolve via de_.json'
+  );
 
-    // 10. Partial offline results render cached/local matches in listbox plus compact offline footer in sibling feedback
-    FootyUI.FootyCatalog.clearCache();
-    offlineMode = true;
-    pInput.value = 'Custom Offline';
-    pInput.dispatchEvent({ type: 'input' });
-    await new Promise(r => setTimeout(r, 80));
-    assert.strictEqual(playerDropdown.hasFetchError(), true, 'Partial offline search must still flag hasFetchError()');
-    assert.strictEqual(playerDropdown.getCurrentItems().length, 1, 'Partial offline search must still render local match');
-    assert.strictEqual(pInput.getAttribute('aria-expanded'), 'true', 'aria-expanded must be true for partial offline matches');
-    assert.strictEqual(pListbox.classList.contains('hidden'), false, 'Inner listbox must be visible for partial offline matches');
-    assert.strictEqual(pListbox.children.length, 1, 'Inner listbox must contain only the matching option row');
-    assert(pListbox.children.every(c => c.getAttribute('role') === 'option'), 'Every direct child of [role="listbox"] must have role="option"');
-    assert.strictEqual(pFeedback.classList.contains('hidden'), false, 'Sibling feedback must be visible for partial offline footer');
-    const partialFooter = pFeedback.children.find(c => c.getAttribute('data-fa-dropdown-error') === 'partial');
-    assert(partialFooter, 'Partial offline search must append compact offline footer inside sibling feedback');
-    assert(partialFooter.children.some(c => c.tagName === 'BUTTON'), 'Partial offline footer must include Retry button');
-    console.log('✓ Test 10 passed: Partial offline results split options into listbox and compact footer into sibling feedback');
+  fetchCalls = [];
+  const leResolved = await playerDropdown.resolveMatch('Lê');
+  assert(
+    leResolved && leResolved.Name === 'Lê',
+    `Expected exact 2-letter player Lê, got ${leResolved && leResolved.Name}`
+  );
+  assert(
+    fetchCalls.some((u) => u.includes('/players/le.json?v=13')),
+    'Single-word 2-letter player Lê should resolve via le.json preview'
+  );
 
-    // 11. resolveMatch sets hasFetchError() on offline failure and clears it on subsequent online invalid guess
-    FootyUI.FootyCatalog.clearCache();
-    offlineMode = true;
-    const offlineResolved = await playerDropdown.resolveMatch('Zidane');
-    assert.strictEqual(offlineResolved, null, 'resolveMatch must return null on uncached offline failure');
-    assert.strictEqual(playerDropdown.hasFetchError(), true, 'hasFetchError() must be true after offline resolveMatch failure');
+  fetchCalls = [];
+  const messiResolved = await playerDropdown.resolveMatch('Messi');
+  assert(
+    messiResolved && /Messi/i.test(messiResolved.Name),
+    `Expected Lionel Messi, got ${messiResolved && messiResolved.Name}`
+  );
+  assert(
+    fetchCalls.some((u) => u.includes('/players/me.json?v=13')),
+    'Non-hot prefix "Messi" should resolve via me.json'
+  );
+  console.log(
+    '✓ Test 15 passed: Adaptive resolveMatch resolves Diego Maradona, Marco Reus, De Bruyne (de_), Lê (le), and Messi (me)'
+  );
 
-    offlineMode = false;
-    const onlineInvalid = await playerDropdown.resolveMatch('qqnotarealplayerxyz');
-    assert.strictEqual(onlineInvalid, null, 'resolveMatch must return null for genuinely invalid player online');
-    assert.strictEqual(playerDropdown.hasFetchError(), false, 'hasFetchError() must clear after online fetch succeeds even with no match');
+  // 16. Offline manifest failure + Retry recovery on adaptive 4-char query
+  FootyUI.FootyCatalog.clearCache();
+  offlineMode = true;
+  pInput.value = 'Marco Reus';
+  pInput.dispatchEvent({ type: 'input' });
+  await new Promise((r) => setTimeout(r, 80));
+  assert.strictEqual(
+    playerDropdown.hasFetchError(),
+    true,
+    'Offline manifest fetch must set hasFetchError()'
+  );
+  offlineMode = false;
+  await playerDropdown.retryLastQuery();
+  assert.strictEqual(
+    playerDropdown.hasFetchError(),
+    false,
+    'Retry after restoring network must recover manifest + marc.json'
+  );
+  assert(
+    playerDropdown.getCurrentItems().some((p) => p.Name === 'Marco Reus'),
+    'Retry must populate Marco Reus'
+  );
+  console.log('✓ Test 16 passed: Offline manifest failure recovers cleanly via Retry');
 
-    playerDropdown.reset();
-    assert.strictEqual(playerDropdown.hasFetchError(), false, 'reset() must clear hasFetchError()');
-    console.log('✓ Test 11 passed: resolveMatch tracks and clears fetch error state accurately');
-
-    // 12. Turkish dotless ı queries (Yildiz, Yıldız, yilmaz, Rıdvan Yılmaz, Çınar Yıldızlı) resolve Turkish players
-    FootyUI.FootyCatalog.clearCache();
-    fetchCalls = [];
-    for (const q of ['Yildiz', 'yildiz', 'Yıldız']) {
-        pInput.value = q;
-        pInput.dispatchEvent({ type: 'input' });
-        await new Promise(r => setTimeout(r, 80));
-        const items = playerDropdown.getCurrentItems();
-        assert(items.some(p => p.Name === 'Kenan Yıldız'), `Query "${q}" should return Kenan Yıldız, got ${items.map(p => p.Name).join(', ')}`);
-    }
-    pInput.value = 'yilmaz';
-    pInput.dispatchEvent({ type: 'input' });
-    await new Promise(r => setTimeout(r, 80));
-    const yilmazItems = playerDropdown.getCurrentItems();
-    assert(yilmazItems.some(p => p.Name === 'Barış Alper Yılmaz'), `Query "yilmaz" should return Barış Alper Yılmaz, got ${yilmazItems.map(p => p.Name).join(', ')}`);
-    for (const [q, expectedName] of [
-        ['Rıdvan Yılmaz', 'Rıdvan Yılmaz'],
-        ['Ridvan Yilmaz', 'Rıdvan Yılmaz'],
-        ['Çınar Yıldızlı', 'Çınar Yıldızlı'],
-        ['Cinar Yildizli', 'Çınar Yıldızlı'],
-    ]) {
-        pInput.value = q;
-        pInput.dispatchEvent({ type: 'input' });
-        await new Promise(r => setTimeout(r, 80));
-        const items = playerDropdown.getCurrentItems();
-        assert(items.some(p => p.Name === expectedName), `Query "${q}" should return ${expectedName}, got ${items.map(p => p.Name).join(', ')}`);
-    }
-    assert(fetchCalls.some(u => u.includes('/players/yi.json?v=13')), 'Should fetch versioned yi.json?v=13 shard');
-    console.log('✓ Test 12 passed: Turkish queries "Yildiz", "Yıldız", "yilmaz", "Rıdvan Yılmaz", and "Çınar Yıldızlı" resolve Turkish players via sharded catalog');
-
-    // 13. Goalkeeper vs outfield homonyms with same name and nationality remain distinct in search results
-    pInput.value = 'Jesus Corona';
-    pInput.dispatchEvent({ type: 'input' });
-    await new Promise(r => setTimeout(r, 80));
-    const coronaItems = playerDropdown.getCurrentItems().filter(p => p.Name === 'Jesús Corona' && p.Nationality === 'Mexico');
-    const coronaPositions = new Set(coronaItems.map(p => p.Position));
-    assert(coronaPositions.has('Attack') && coronaPositions.has('Goalkeeper'), `Expected both Attack and Goalkeeper Jesús Corona (Mexico), got ${Array.from(coronaPositions).join(', ')}`);
-    console.log('✓ Test 13 passed: Same-nationality goalkeeper and outfield homonyms stay distinct in autocomplete');
-
-    // 14. Adaptive 2-char preview ("ma"), 3-char preview ("mar"), and 4-char drill-down ("marc", "maradona")
-    FootyUI.FootyCatalog.clearCache();
-    fetchCalls = [];
-    pInput.value = 'ma';
-    pInput.dispatchEvent({ type: 'input' });
-    await new Promise(r => setTimeout(r, 80));
-    assert(fetchCalls.some(u => u.includes('/players/_manifest.json?v=13')), 'Hot 2-char query should load _manifest.json');
-    assert(fetchCalls.some(u => u.includes('/players/ma.json?v=13')), 'Hot 2-char query should load ma.json preview shard');
-    assert(playerDropdown.getCurrentItems().length > 0, 'ma preview query should return ranked suggestions');
-    const maCached = FootyUI.FootyCatalog.getCachedForQuery('players', 'ma');
-    assert(Array.isArray(maCached) && maCached.length <= 520, `ma.json preview shard should be capped (~500), got ${maCached && maCached.length}`);
-
-    fetchCalls = [];
-    pInput.value = 'mar';
-    pInput.dispatchEvent({ type: 'input' });
-    await new Promise(r => setTimeout(r, 80));
-    assert(!fetchCalls.some(u => u.includes('_manifest.json')), '_manifest.json must be cached for the session');
-    assert(fetchCalls.some(u => u.includes('/players/mar.json?v=13')), '3-char split prefix should load mar.json preview shard');
-    assert(playerDropdown.getCurrentItems().length > 0, 'mar preview query should return suggestions');
-
-    fetchCalls = [];
-    pInput.value = 'marc';
-    pInput.dispatchEvent({ type: 'input' });
-    await new Promise(r => setTimeout(r, 80));
-    assert(fetchCalls.some(u => u.includes('/players/marc.json?v=13')), '4-char drill-down should load marc.json');
-    assert(playerDropdown.getCurrentItems().some(p => /\bMarc/i.test(p.Name)), 'marc query should return Marc/Marco players');
-
-    fetchCalls = [];
-    pInput.value = 'maradona';
-    pInput.dispatchEvent({ type: 'input' });
-    await new Promise(r => setTimeout(r, 80));
-    assert(fetchCalls.some(u => u.includes('/players/mara.json?v=13')), 'maradona should load mara.json');
-    assert(playerDropdown.getCurrentItems().some(p => /Maradona/i.test(p.Name)), 'maradona query should return Diego Maradona');
-    console.log('✓ Test 14 passed: Adaptive 2->3->4 drill-down (ma -> mar -> marc -> maradona) caches manifest and loads compact sub-shards');
-
-    // 15. Adaptive resolveMatch for full names, exact 2-letter words in split prefixes, and non-hot prefixes
-    FootyUI.FootyCatalog.clearCache();
-    fetchCalls = [];
-    const maradonaResolved = await playerDropdown.resolveMatch('Diego Maradona');
-    assert(maradonaResolved && /Maradona/i.test(maradonaResolved.Name), `Expected Diego Maradona, got ${maradonaResolved && maradonaResolved.Name}`);
-    assert(fetchCalls.some(u => u.includes('/players/die.json?v=13')), 'Diego Maradona should resolve via die.json');
-
-    fetchCalls = [];
-    const reusResolved = await playerDropdown.resolveMatch('Marco Reus');
-    assert(reusResolved && reusResolved.Name === 'Marco Reus', `Expected Marco Reus, got ${reusResolved && reusResolved.Name}`);
-    assert(fetchCalls.some(u => u.includes('/players/marc.json?v=13')), 'Marco Reus should resolve via marc.json');
-
-    fetchCalls = [];
-    const kdbResolved = await playerDropdown.resolveMatch('De Bruyne');
-    assert(kdbResolved && /De Bruyne/i.test(kdbResolved.Name), `Expected Kevin De Bruyne, got ${kdbResolved && kdbResolved.Name}`);
-    assert(fetchCalls.some(u => u.includes('/players/de_.json?v=13')), 'Exact 2-letter word "De Bruyne" should resolve via de_.json');
-
-    fetchCalls = [];
-    const leResolved = await playerDropdown.resolveMatch('Lê');
-    assert(leResolved && leResolved.Name === 'Lê', `Expected exact 2-letter player Lê, got ${leResolved && leResolved.Name}`);
-    assert(fetchCalls.some(u => u.includes('/players/le.json?v=13')), 'Single-word 2-letter player Lê should resolve via le.json preview');
-
-    fetchCalls = [];
-    const messiResolved = await playerDropdown.resolveMatch('Messi');
-    assert(messiResolved && /Messi/i.test(messiResolved.Name), `Expected Lionel Messi, got ${messiResolved && messiResolved.Name}`);
-    assert(fetchCalls.some(u => u.includes('/players/me.json?v=13')), 'Non-hot prefix "Messi" should resolve via me.json');
-    console.log('✓ Test 15 passed: Adaptive resolveMatch resolves Diego Maradona, Marco Reus, De Bruyne (de_), Lê (le), and Messi (me)');
-
-    // 16. Offline manifest failure + Retry recovery on adaptive 4-char query
-    FootyUI.FootyCatalog.clearCache();
-    offlineMode = true;
-    pInput.value = 'Marco Reus';
-    pInput.dispatchEvent({ type: 'input' });
-    await new Promise(r => setTimeout(r, 80));
-    assert.strictEqual(playerDropdown.hasFetchError(), true, 'Offline manifest fetch must set hasFetchError()');
-    offlineMode = false;
-    await playerDropdown.retryLastQuery();
-    assert.strictEqual(playerDropdown.hasFetchError(), false, 'Retry after restoring network must recover manifest + marc.json');
-    assert(playerDropdown.getCurrentItems().some(p => p.Name === 'Marco Reus'), 'Retry must populate Marco Reus');
-    console.log('✓ Test 16 passed: Offline manifest failure recovers cleanly via Retry');
-
-    console.log('\n🎉 ALL SHARDED ASYNC CATALOG TESTS PASSED!');
+  console.log('\n🎉 ALL SHARDED ASYNC CATALOG TESTS PASSED!');
 }
 
 runTests().catch((err) => {
-    console.error('❌ Test failed:', err);
-    process.exit(1);
+  console.error('❌ Test failed:', err);
+  process.exit(1);
 });

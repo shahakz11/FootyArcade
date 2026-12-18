@@ -15,25 +15,19 @@ import os
 import sys
 import json
 import unittest
-import datetime
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
 from scripts.sync_fixtures_calendar import validate_fixtures, load_fixtures
-from scripts.contextual_puzzle_scheduler import (
-    build_schedule_ledger,
-    audit_schedule_freeze,
-    LEDGER_FILE,
-    FREEZE_DAYS
-)
+from scripts.contextual_puzzle_scheduler import audit_schedule_freeze, LEDGER_FILE
 from fetch_daily import load_schedule_ledger
 from scripts.youtube_uploader import build_default_metadata, is_puzzle_context_matched
 from scripts.instagram_uploader import build_instagram_caption
 
-class TestContextualScheduler(unittest.TestCase):
 
+class TestContextualScheduler(unittest.TestCase):
     def setUp(self):
         self.fixtures = load_fixtures()
         with open(LEDGER_FILE, "r", encoding="utf-8") as f:
@@ -41,14 +35,23 @@ class TestContextualScheduler(unittest.TestCase):
 
     def test_fixtures_calendar_validity(self):
         """Validates that fixtures_calendar.json has valid dates, competitions, and teams."""
-        self.assertGreater(len(self.fixtures), 30, "Should have at least 30 marquee fixtures registered")
+        self.assertGreater(
+            len(self.fixtures), 30, "Should have at least 30 marquee fixtures registered"
+        )
         is_valid = validate_fixtures(self.fixtures)
         self.assertTrue(is_valid, "Fixtures calendar must pass all schema validation rules")
 
     def test_schedule_ledger_completeness(self):
         """Validates that ledger covers 365 days with all 6 games assigned valid puzzle numbers."""
         self.assertEqual(len(self.ledger), 365, "Schedule ledger must contain exactly 365 days")
-        games = ["top_transfers", "transfer_destination", "top_scorers", "club_connect", "player_chain", "passport_fc"]
+        games = [
+            "top_transfers",
+            "transfer_destination",
+            "top_scorers",
+            "club_connect",
+            "player_chain",
+            "passport_fc",
+        ]
         with open(os.path.join(BASE_DIR, "games.json"), "r", encoding="utf-8") as f:
             cycle_map = {g["id"]: int(g.get("cycleDays", 180)) for g in json.load(f)}
 
@@ -59,7 +62,10 @@ class TestContextualScheduler(unittest.TestCase):
                 pnum = puzzles[g]
                 max_p = cycle_map.get(g, 180)
                 self.assertIsInstance(pnum, int, f"{date_str} {g} puzzle must be int")
-                self.assertTrue(1 <= pnum <= max_p, f"{date_str} {g} puzzle #{pnum} must be between 1 and {max_p}")
+                self.assertTrue(
+                    1 <= pnum <= max_p,
+                    f"{date_str} {g} puzzle #{pnum} must be between 1 and {max_p}",
+                )
 
     def test_100_day_freeze_constraint(self):
         """Audits all 365 days and asserts zero 100-day repeat freeze violations across all games."""
@@ -81,13 +87,15 @@ class TestContextualScheduler(unittest.TestCase):
 
         self.assertIn(club1, ["Barcelona", "Real Madrid"])
         self.assertIn(club2, ["Barcelona", "Real Madrid"])
-        self.assertNotEqual(club1, club2, f"Consecutive derbies must alternate clubs: {club1} vs {club2}")
+        self.assertNotEqual(
+            club1, club2, f"Consecutive derbies must alternate clubs: {club1} vs {club2}"
+        )
 
     def test_fetch_daily_ledger_integration(self):
         """Tests that fetch_daily properly reads the schedule ledger and preserves historical chronological numbers."""
         ledger = load_schedule_ledger()
         self.assertTrue(len(ledger) >= 365)
-        
+
         # 1. Historical & Today: must strictly match chronological puzzle numbers
         today_entry = ledger.get("2026-09-15", {}).get("puzzles", {})
         self.assertEqual(today_entry.get("top_transfers"), 51)
@@ -108,7 +116,9 @@ class TestContextualScheduler(unittest.TestCase):
         puzzles = ledger["2026-10-25"]["puzzles"]
         self.assertIn("top_scorers", puzzles)
         with open(os.path.join(BASE_DIR, "games.json"), "r", encoding="utf-8") as f:
-            ts_cycle = next(int(g.get("cycleDays", 180)) for g in json.load(f) if g["id"] == "top_scorers")
+            ts_cycle = next(
+                int(g.get("cycleDays", 180)) for g in json.load(f) if g["id"] == "top_scorers"
+            )
         self.assertTrue(1 <= puzzles["top_scorers"] <= ts_cycle)
 
     def test_is_puzzle_context_matched(self):
@@ -120,7 +130,7 @@ class TestContextualScheduler(unittest.TestCase):
             "away_club": "Barcelona",
             "featured_club": "Real Madrid",
             "hook": "⚔️ EL CLÁSICO SPECIAL!",
-            "hashtags": ["#ElClasico", "#RealMadrid", "#FCBarcelona"]
+            "hashtags": ["#ElClasico", "#RealMadrid", "#FCBarcelona"],
         }
 
         # 1. Direct and alias club matches
@@ -153,7 +163,9 @@ class TestContextualScheduler(unittest.TestCase):
     def test_social_metadata_matchday_injection_and_relevance_gating(self):
         """Tests that YouTube and Instagram metadata inject matchday hooks ONLY for relevant puzzles."""
         # 1. Matched Puzzle on Derby Date (El Clásico on 2026-10-25 -> Real Madrid Top Transfers)
-        yt_title, yt_desc, yt_tags = build_default_metadata("top_transfers", "Real Madrid", date_str="2026-10-25")
+        yt_title, yt_desc, yt_tags = build_default_metadata(
+            "top_transfers", "Real Madrid", date_str="2026-10-25"
+        )
         self.assertIn("EL CLÁSICO SPECIAL", yt_title)
         self.assertIn("ElClasico", yt_tags)
         self.assertIn("RealMadrid", yt_tags)
@@ -167,38 +179,56 @@ class TestContextualScheduler(unittest.TestCase):
 
         # 2. Unmatched Puzzle on Derby Date (El Clásico on 2026-10-25 -> Transfer Destination / Erling Haaland)
         # MUST strictly receive regular evergreen title and caption with NO clash hooks or tags
-        yt_title_td, yt_desc_td, yt_tags_td = build_default_metadata("transfer_destination", "Erling Haaland", date_str="2026-10-25")
+        yt_title_td, yt_desc_td, yt_tags_td = build_default_metadata(
+            "transfer_destination", "Erling Haaland", date_str="2026-10-25"
+        )
         self.assertNotIn("SPECIAL", yt_title_td)
         self.assertNotIn("ElClasico", yt_tags_td)
         self.assertNotIn("RealMadrid", yt_tags_td)
         self.assertNotIn("Today's Matchday Special", yt_desc_td)
-        self.assertEqual(yt_title_td, "Guess the mystery player's career path backwards! ⚽ #Shorts")
+        self.assertEqual(
+            yt_title_td, "Guess the mystery player's career path backwards! ⚽ #Shorts"
+        )
 
-        ig_caption_td = build_instagram_caption("transfer_destination", "Erling Haaland", date_str="2026-10-25")
+        ig_caption_td = build_instagram_caption(
+            "transfer_destination", "Erling Haaland", date_str="2026-10-25"
+        )
         self.assertNotIn("SPECIAL", ig_caption_td)
         self.assertNotIn("#ElClasico", ig_caption_td)
-        self.assertTrue("Guess Erling Haaland's career path backwards!" in ig_caption_td or "Guess the mystery player's career path backwards!" in ig_caption_td)
+        self.assertTrue(
+            "Guess Erling Haaland's career path backwards!" in ig_caption_td
+            or "Guess the mystery player's career path backwards!" in ig_caption_td
+        )
 
         # 3. Mismatched Club on Derby Date (El Clásico on 2026-10-25 -> Top Transfers for Bayern Munich)
-        yt_title_mismatch, yt_desc_mismatch, yt_tags_mismatch = build_default_metadata("top_transfers", "Bayern Munich", date_str="2026-10-25")
+        yt_title_mismatch, yt_desc_mismatch, yt_tags_mismatch = build_default_metadata(
+            "top_transfers", "Bayern Munich", date_str="2026-10-25"
+        )
         self.assertNotIn("SPECIAL", yt_title_mismatch)
         self.assertNotIn("ElClasico", yt_tags_mismatch)
         self.assertNotIn("RealMadrid", yt_tags_mismatch)
         self.assertNotIn("Today's Matchday Special", yt_desc_mismatch)
         self.assertIn("Can you guess Bayern Munich's record transfers?", yt_title_mismatch)
 
-        ig_caption_mismatch = build_instagram_caption("top_transfers", "Bayern Munich", date_str="2026-10-25")
+        ig_caption_mismatch = build_instagram_caption(
+            "top_transfers", "Bayern Munich", date_str="2026-10-25"
+        )
         self.assertNotIn("SPECIAL", ig_caption_mismatch)
         self.assertNotIn("#ElClasico", ig_caption_mismatch)
 
         # 4. Non-Matchday Date (2026-08-01)
-        yt_title_clean, yt_desc_clean, yt_tags_clean = build_default_metadata("top_transfers", "Arsenal", date_str="2026-08-01")
+        yt_title_clean, yt_desc_clean, yt_tags_clean = build_default_metadata(
+            "top_transfers", "Arsenal", date_str="2026-08-01"
+        )
         self.assertNotIn("SPECIAL!", yt_title_clean)
         self.assertNotIn("ElClasico", yt_tags_clean)
 
-        ig_caption_clean = build_instagram_caption("top_transfers", "Arsenal", date_str="2026-08-01")
+        ig_caption_clean = build_instagram_caption(
+            "top_transfers", "Arsenal", date_str="2026-08-01"
+        )
         self.assertNotIn("SPECIAL!", ig_caption_clean)
         self.assertNotIn("#ElClasico", ig_caption_clean)
+
 
 if __name__ == "__main__":
     unittest.main()

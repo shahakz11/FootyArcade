@@ -33,6 +33,7 @@ sys.path.insert(0, BASE_DIR)
 
 try:
     import imageio_ffmpeg
+
     FFMPEG_EXE = imageio_ffmpeg.get_ffmpeg_exe()
 except Exception:
     FFMPEG_EXE = "ffmpeg"
@@ -46,7 +47,7 @@ from scripts.auto_reply_comments import (
     match_comment_to_pool,
     extract_pool_from_caption,
     load_ledger,
-    save_ledger
+    save_ledger,
 )
 
 
@@ -76,14 +77,13 @@ class TestPlayedWithE2EPipeline(unittest.TestCase):
 
         # Execute video rendering
         result_path = rps.render_played_with_video(
-            puzzle_data=puzzle,
-            output_path=output_path,
-            duration=7.5,
-            fps=30
+            puzzle_data=puzzle, output_path=output_path, duration=7.5, fps=30
         )
         self.assertTrue(os.path.exists(result_path), f"Output video {result_path} was not created")
         file_size = os.path.getsize(result_path)
-        self.assertGreater(file_size, 50_000, f"Output video size ({file_size} bytes) suspiciously small")
+        self.assertGreater(
+            file_size, 50_000, f"Output video size ({file_size} bytes) suspiciously small"
+        )
 
         # 1. OpenCV Frame Verification
         cap = cv2.VideoCapture(result_path)
@@ -107,10 +107,13 @@ class TestPlayedWithE2EPipeline(unittest.TestCase):
         try:
             cmd = [
                 FFMPEG_EXE.replace("ffmpeg", "ffprobe"),
-                "-v", "error",
-                "-show_entries", "stream=codec_type,codec_name",
-                "-of", "json",
-                result_path
+                "-v",
+                "error",
+                "-show_entries",
+                "stream=codec_type,codec_name",
+                "-of",
+                "json",
+                result_path,
             ]
             res = subprocess.run(cmd, capture_output=True, text=True, timeout=10)
             if res.returncode == 0:
@@ -135,7 +138,13 @@ class TestPlayedWithE2EPipeline(unittest.TestCase):
         """
         # Puzzle Day 20: Stevan Jovetić
         target_player = "Stevan Jovetić"
-        teammates = ["Valon Behrami", "Matija Nastasić", "Adem Ljajić", "Stefan Savić", "Manuel Pasqual"]
+        teammates = [
+            "Valon Behrami",
+            "Matija Nastasić",
+            "Adem Ljajić",
+            "Stefan Savić",
+            "Manuel Pasqual",
+        ]
 
         active_pools = [
             {
@@ -143,12 +152,14 @@ class TestPlayedWithE2EPipeline(unittest.TestCase):
                 "game_day": 20,
                 "mystery_player": target_player,
                 "players": [target_player],
-                "teammates": teammates
+                "teammates": teammates,
             }
         ]
 
         # Simulated video title/caption
-        caption = "Played With #20 | Who Am I? ⚽ Guess the mystery footballer in the comments! #Shorts"
+        caption = (
+            "Played With #20 | Who Am I? ⚽ Guess the mystery footballer in the comments! #Shorts"
+        )
 
         resolved_pool = extract_pool_from_caption(caption, active_pools)
         if resolved_pool is None:
@@ -164,8 +175,12 @@ class TestPlayedWithE2EPipeline(unittest.TestCase):
             {"id": "cmt_001", "author": "FootyFan1", "text": "That's Stevan Jovetic 100%!"},
             {"id": "cmt_002", "author": "Fanatic2", "text": "Stefan Savic played with him"},
             {"id": "cmt_003", "author": "RivalFan3", "text": "Lionel Messi is the GOAT"},
-            {"id": "cmt_001", "author": "FootyFan1", "text": "That's Stevan Jovetic 100%!"},  # duplicate re-polled comment cmt_001
-            {"id": "cmt_005", "author": "Troll5", "text": "nice video bro subscribe to me"}
+            {
+                "id": "cmt_001",
+                "author": "FootyFan1",
+                "text": "That's Stevan Jovetic 100%!",
+            },  # duplicate re-polled comment cmt_001
+            {"id": "cmt_005", "author": "Troll5", "text": "nice video bro subscribe to me"},
         ]
 
         replies_sent = []
@@ -188,7 +203,9 @@ class TestPlayedWithE2EPipeline(unittest.TestCase):
 
         # Verification of results
         # Exactly 1 reply should have been sent (to cmt_001)
-        self.assertEqual(len(replies_sent), 1, f"Expected 1 reply sent, got {len(replies_sent)}: {replies_sent}")
+        self.assertEqual(
+            len(replies_sent), 1, f"Expected 1 reply sent, got {len(replies_sent)}: {replies_sent}"
+        )
         self.assertEqual(replies_sent[0]["comment_id"], "cmt_001")
         self.assertIn("playmaker.best", replies_sent[0]["reply"])
         self.assertIn("Stevan Jovetić", replies_sent[0]["reply"])
@@ -206,8 +223,12 @@ class TestPlayedWithE2EPipeline(unittest.TestCase):
         if not os.path.exists(render_script):
             self.skipTest("render_played_with_short.py not yet created")
 
-        res = subprocess.run([sys.executable, render_script, "--help"], capture_output=True, text=True, timeout=5)
-        self.assertEqual(res.returncode, 0, f"render_played_with_short.py --help failed: {res.stderr}")
+        res = subprocess.run(
+            [sys.executable, render_script, "--help"], capture_output=True, text=True, timeout=5
+        )
+        self.assertEqual(
+            res.returncode, 0, f"render_played_with_short.py --help failed: {res.stderr}"
+        )
         self.assertIn("--day", res.stdout)
         self.assertIn("--date", res.stdout)
 

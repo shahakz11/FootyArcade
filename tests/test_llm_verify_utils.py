@@ -33,9 +33,9 @@ class _FakeResponse:
     status = 200
 
     def __init__(self, text_payload):
-        self._body = json.dumps({
-            "candidates": [{"content": {"parts": [{"text": text_payload}]}}]
-        }).encode("utf-8")
+        self._body = json.dumps(
+            {"candidates": [{"content": {"parts": [{"text": text_payload}]}}]}
+        ).encode("utf-8")
 
     def read(self):
         return self._body
@@ -96,8 +96,10 @@ class TestLlmVerifyUtils(unittest.TestCase):
         )
 
     def test_call_gemini_missing_key_and_request_shape(self):
-        with patch.dict(os.environ, {"GEMINI_API_KEY": ""}, clear=False), \
-             patch("os.path.exists", return_value=False):
+        with (
+            patch.dict(os.environ, {"GEMINI_API_KEY": ""}, clear=False),
+            patch("os.path.exists", return_value=False),
+        ):
             res = call_gemini("sys", "usr")
             self.assertEqual(res, {"status": "error", "reason": "GEMINI_API_KEY not configured"})
 
@@ -133,7 +135,9 @@ class TestLlmVerifyUtils(unittest.TestCase):
         def fake_urlopen(req, timeout=25):
             calls.append(req.full_url)
             if len(calls) == 1:
-                raise urllib.error.HTTPError(req.full_url, 429, "Too Many Requests", Message(), None)
+                raise urllib.error.HTTPError(
+                    req.full_url, 429, "Too Many Requests", Message(), None
+                )
             return _FakeResponse('["Frank Lampard", "Joe Cole"]')
 
         with patch("urllib.request.urlopen", side_effect=fake_urlopen):

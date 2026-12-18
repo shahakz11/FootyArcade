@@ -65,8 +65,20 @@ class SemanticHTMLInspector(HTMLParser):
     landmarks, headings (with visibility), IDs, tables, and <th> elements."""
 
     VOID_TAGS = {
-        "area", "base", "br", "col", "embed", "hr", "img", "input",
-        "link", "meta", "param", "source", "track", "wbr",
+        "area",
+        "base",
+        "br",
+        "col",
+        "embed",
+        "hr",
+        "img",
+        "input",
+        "link",
+        "meta",
+        "param",
+        "source",
+        "track",
+        "wbr",
     }
 
     def __init__(self):
@@ -135,10 +147,12 @@ class SemanticHTMLInspector(HTMLParser):
         elif tag_l == "caption" and self._current_table is not None:
             self._current_table["has_caption"] = True
         elif tag_l == "th" and self._current_table is not None:
-            self._current_table["ths"].append({
-                "scope": attrs.get("scope", ""),
-                "text": "",
-            })
+            self._current_table["ths"].append(
+                {
+                    "scope": attrs.get("scope", ""),
+                    "text": "",
+                }
+            )
 
     def handle_data(self, data):
         if self._skip_depth > 0:
@@ -170,7 +184,6 @@ class SemanticHTMLInspector(HTMLParser):
             self._current_table = None
 
         if self._stack:
-            depth = len(self._stack)
             # Pop matching tag (tolerant of minor HTML quirks)
             for idx in range(len(self._stack) - 1, -1, -1):
                 if self._stack[idx][0] == tag_l:
@@ -197,9 +210,7 @@ class TestSemanticStructure(unittest.TestCase):
             js = f.read()
 
         self.assertIn("banner.setAttribute('role', 'region')", js)
-        labelledby_match = re.search(
-            r"banner\.setAttribute\('aria-labelledby',\s*'([^']+)'\)", js
-        )
+        labelledby_match = re.search(r"banner\.setAttribute\('aria-labelledby',\s*'([^']+)'\)", js)
         self.assertIsNotNone(
             labelledby_match,
             "Cookie consent banner must set aria-labelledby",
@@ -285,10 +296,13 @@ class TestSemanticStructure(unittest.TestCase):
             with self.subTest(page=rel_path):
                 info = inspect_file(rel_path)
                 wrong_headings = [
-                    h for h in info.headings
+                    h
+                    for h in info.headings
                     if h["text"] in ("INCORRECT GUESSES", "INTENTOS INCORRECTOS")
                 ]
-                self.assertEqual(len(wrong_headings), 1, f"{rel_path} missing wrong-guesses heading")
+                self.assertEqual(
+                    len(wrong_headings), 1, f"{rel_path} missing wrong-guesses heading"
+                )
                 self.assertEqual(wrong_headings[0]["tag"], "h2")
 
     def test_data_tables_have_accessible_names_and_col_scopes(self):

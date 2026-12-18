@@ -13,10 +13,8 @@ Verifies:
 
 from __future__ import annotations
 
-import json
 import subprocess
 import unittest
-from pathlib import Path
 
 from scripts.generate_flow_avatar_assets import (
     DEFAULT_ASSETS_DIR,

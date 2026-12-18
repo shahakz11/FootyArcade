@@ -21,13 +21,14 @@ SCOPES = [
     "https://www.googleapis.com/auth/youtube.upload",
     "https://www.googleapis.com/auth/youtube.force-ssl",
     "https://www.googleapis.com/auth/yt-analytics.readonly",
-    "https://www.googleapis.com/auth/youtube.readonly"
+    "https://www.googleapis.com/auth/youtube.readonly",
 ]
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PRIVATE_DIR = os.path.join(BASE_DIR, "private")
 TOKEN_FILE = os.path.join(PRIVATE_DIR, "youtube_token.pickle")
 TOKEN_JSON_FILE = os.path.join(PRIVATE_DIR, "youtube_token.json")
+
 
 def find_client_secrets():
     """Finds client_secrets.json in Football or Manualz directory."""
@@ -36,13 +37,13 @@ def find_client_secrets():
         return env_secret
 
     # Check Football/private or root
-    candidates = (
-        glob.glob(os.path.join(PRIVATE_DIR, "client_secret*.json")) +
-        glob.glob(os.path.join(BASE_DIR, "client_secret*.json"))
+    candidates = glob.glob(os.path.join(PRIVATE_DIR, "client_secret*.json")) + glob.glob(
+        os.path.join(BASE_DIR, "client_secret*.json")
     )
     if candidates:
         return candidates[0]
     return None
+
 
 def get_authenticated_service():
     """Authenticates with YouTube API and returns a service object."""
@@ -51,15 +52,16 @@ def get_authenticated_service():
 
     if os.path.exists(TOKEN_JSON_FILE):
         try:
-            with open(TOKEN_JSON_FILE, 'r', encoding='utf-8') as f:
+            with open(TOKEN_JSON_FILE, "r", encoding="utf-8") as f:
                 from google.oauth2.credentials import Credentials
+
                 credentials = Credentials.from_authorized_user_info(json.load(f))
         except Exception as e:
             print(f"⚠️ Could not load youtube_token.json ({e}). Falling back to pickle...")
 
     if not credentials and os.path.exists(TOKEN_FILE):
         try:
-            with open(TOKEN_FILE, 'rb') as token:
+            with open(TOKEN_FILE, "rb") as token:
                 credentials = pickle.load(token)
         except Exception as e:
             print(f"⚠️ Could not load token pickle ({e}). Re-authenticating...")
@@ -94,10 +96,10 @@ def get_authenticated_service():
             )
             credentials = flow.run_local_server(port=0)
 
-        with open(TOKEN_FILE, 'wb') as token:
+        with open(TOKEN_FILE, "wb") as token:
             pickle.dump(credentials, token)
         try:
-            with open(TOKEN_JSON_FILE, 'w', encoding='utf-8') as f:
+            with open(TOKEN_JSON_FILE, "w", encoding="utf-8") as f:
                 f.write(credentials.to_json())
         except Exception:
             pass
@@ -105,15 +107,18 @@ def get_authenticated_service():
 
         try:
             from scripts.sync_secrets_to_github import sync_secrets
+
             sync_secrets()
         except Exception:
             pass
 
     return googleapiclient.discovery.build("youtube", "v3", credentials=credentials)
 
+
 def load_matchday_context_for_date(date_str=None):
     """Loads matchday context for the given date (default today) from the schedule ledger."""
     import datetime
+
     if not date_str:
         date_str = datetime.date.today().strftime("%Y-%m-%d")
     ledger_path = os.path.join(BASE_DIR, "data", "puzzle_schedule_ledger.json")
@@ -125,6 +130,7 @@ def load_matchday_context_for_date(date_str=None):
         except Exception:
             pass
     return None
+
 
 CLUB_ALIASES = {
     "manchester united": ["man utd", "manchester utd", "man united", "united"],
@@ -147,8 +153,9 @@ CLUB_ALIASES = {
     "newcastle united": ["newcastle"],
     "aston villa": ["villa"],
     "west ham united": ["west ham"],
-    "wolverhampton wanderers": ["wolves"]
+    "wolverhampton wanderers": ["wolves"],
 }
+
 
 def _normalize_name(name):
     """Normalizes club or team names for fuzzy alias comparison."""
@@ -162,6 +169,7 @@ def _normalize_name(name):
         punctuation_mode="non_alnum",
         collapse_whitespace=True,
     )
+
 
 def _club_names_match(name1, name2):
     """Returns True if two club names match directly or through known aliases."""
@@ -185,6 +193,7 @@ def _club_names_match(name1, name2):
         return True
 
     return False
+
 
 def is_puzzle_context_matched(game_id, target_name="", matchday_context=None):
     """
@@ -220,11 +229,17 @@ def is_puzzle_context_matched(game_id, target_name="", matchday_context=None):
         if norm_comp in norm_target:
             return True
         # Handle Champions League abbreviations (UCL) / Europa League
-        if "champions league" in norm_comp and ("champions league" in norm_target or "ucl" in norm_target):
+        if "champions league" in norm_comp and (
+            "champions league" in norm_target or "ucl" in norm_target
+        ):
             return True
-        if "europa league" in norm_comp and ("europa league" in norm_target or "uel" in norm_target):
+        if "europa league" in norm_comp and (
+            "europa league" in norm_target or "uel" in norm_target
+        ):
             return True
-        if "premier league" in norm_comp and ("premier league" in norm_target or "epl" in norm_target):
+        if "premier league" in norm_comp and (
+            "premier league" in norm_target or "epl" in norm_target
+        ):
             return True
         return False
 
@@ -235,7 +250,10 @@ def is_puzzle_context_matched(game_id, target_name="", matchday_context=None):
 
     return False
 
-def build_default_metadata(game_id="top_transfers", target_name="", matchday_context=None, date_str=None):
+
+def build_default_metadata(
+    game_id="top_transfers", target_name="", matchday_context=None, date_str=None
+):
     """Generates high-converting title, description, and tags for Shorts, gating matchday context on relevance."""
     if matchday_context is None:
         matchday_context = load_matchday_context_for_date(date_str)
@@ -267,7 +285,7 @@ def build_default_metadata(game_id="top_transfers", target_name="", matchday_con
         "club_connect": f"{hook_prefix}Can you guess which team all of these players transferred to? ⚽ #Shorts",
         "top_scorers": f"{hook_prefix}Who scored the most goals in {target_name or 'this season'}? ⚽ #Shorts",
         "passport_fc": f"{hook_prefix}Can you complete {target_name or 'today'}'s club passport? ✈️ #Shorts",
-        "linem_up": f"{hook_prefix}{target_name or 'Iconic Match'}: Who was BETTER in their prime? ⚔️ #Shorts"
+        "linem_up": f"{hook_prefix}{target_name or 'Iconic Match'}: Who was BETTER in their prime? ⚔️ #Shorts",
     }
 
     title = game_titles.get(game_id, f"{hook_prefix}Daily Football Quiz Challenge! ⚽ #Shorts")
@@ -282,14 +300,24 @@ def build_default_metadata(game_id="top_transfers", target_name="", matchday_con
     )
 
     tags = [
-        "Shorts", "football", "soccer", "football quiz", "soccer quiz",
-        "football trivia", "transfer quiz", "premier league", "champions league",
-        "playmaker", "footy arcade", "trivia game"
+        "Shorts",
+        "football",
+        "soccer",
+        "football quiz",
+        "soccer quiz",
+        "football trivia",
+        "transfer quiz",
+        "premier league",
+        "champions league",
+        "playmaker",
+        "footy arcade",
+        "trivia game",
     ]
     if extra_tags:
         tags = extra_tags + tags
 
     return title, description, tags
+
 
 def get_channel_info(youtube=None):
     """Retrieves authenticated YouTube channel title and ID."""
@@ -308,15 +336,17 @@ def get_channel_info(youtube=None):
         print(f"⚠️ Could not fetch channel info: {e}")
         return None, None
 
+
 def is_youtube_already_uploaded(game_id, target_name="", date_str=None, youtube=None):
     """
     Checks YouTube channel recent uploads via API.
     Returns (already_uploaded: bool, url_or_msg: str).
     """
     import datetime
+
     if not date_str:
         date_str = datetime.date.today().strftime("%Y-%m-%d")
-    
+
     expected_title, _, _ = build_default_metadata(game_id, target_name)
     clean_expected = expected_title.replace("#Shorts", "").replace("#shorts", "").strip().lower()
 
@@ -332,8 +362,13 @@ def is_youtube_already_uploaded(game_id, target_name="", date_str=None, youtube=
         if not items:
             return False, ""
         uploads_id = items[0]["contentDetails"]["relatedPlaylists"]["uploads"]
-        vids = youtube.playlistItems().list(playlistId=uploads_id, part="snippet", maxResults=20).execute().get("items", [])
-        
+        vids = (
+            youtube.playlistItems()
+            .list(playlistId=uploads_id, part="snippet", maxResults=20)
+            .execute()
+            .get("items", [])
+        )
+
         # Game generic title prefixes for matching even if target name varies
         game_patterns = {
             "top_transfers": ["record transfers", "top transfers"],
@@ -342,7 +377,7 @@ def is_youtube_already_uploaded(game_id, target_name="", date_str=None, youtube=
             "player_chain": ["player chain", "teammate chain"],
             "club_connect": ["which team all of these players transferred to", "club connect"],
             "top_scorers": ["scored the most goals", "top scorers"],
-            "passport_fc": ["passport fc", "club passport"]
+            "passport_fc": ["passport fc", "club passport"],
         }
         patterns = game_patterns.get(game_id, [])
 
@@ -366,7 +401,9 @@ def is_youtube_already_uploaded(game_id, target_name="", date_str=None, youtube=
                         parts = [p.strip().lower() for p in target_name.split(" & ")]
                         if parts and all(p in clean_vtitle for p in parts if len(p) > 2):
                             target_matches = True
-                    elif len(target_name.strip()) > 2 and target_name.strip().lower() in clean_vtitle:
+                    elif (
+                        len(target_name.strip()) > 2 and target_name.strip().lower() in clean_vtitle
+                    ):
                         target_matches = True
 
                     if target_matches:
@@ -380,7 +417,16 @@ def is_youtube_already_uploaded(game_id, target_name="", date_str=None, youtube=
 
     return False, ""
 
-def upload_short(video_path, title=None, description=None, tags=None, category="17", privacy_status="public", publish_at=None):
+
+def upload_short(
+    video_path,
+    title=None,
+    description=None,
+    tags=None,
+    category="17",
+    privacy_status="public",
+    publish_at=None,
+):
     """
     Uploads a vertical Short to YouTube.
     Category 17 = Sports.
@@ -404,7 +450,9 @@ def upload_short(video_path, title=None, description=None, tags=None, category="
 
     print(f"📺 Channel: {channel_title} (ID: {channel_id})")
 
-    clean_title = (title or "Daily Football Quiz ⚽ #Shorts").replace("<", "").replace(">", "").strip()
+    clean_title = (
+        (title or "Daily Football Quiz ⚽ #Shorts").replace("<", "").replace(">", "").strip()
+    )
     if "#Shorts" not in clean_title and "#shorts" not in clean_title:
         clean_title = f"{clean_title[:85]} #Shorts"
     if len(clean_title) > 100:
@@ -420,29 +468,22 @@ def upload_short(video_path, title=None, description=None, tags=None, category="
             "title": clean_title,
             "description": clean_description,
             "tags": tags or ["Shorts", "football", "soccer"],
-            "categoryId": category
+            "categoryId": category,
         },
-        "status": {
-            "privacyStatus": effective_privacy,
-            "selfDeclaredMadeForKids": False
-        }
+        "status": {"privacyStatus": effective_privacy, "selfDeclaredMadeForKids": False},
     }
     if publish_at:
         body["status"]["publishAt"] = publish_at
 
-    print(f"\n🚀 Uploading Short to YouTube...")
+    print("\n🚀 Uploading Short to YouTube...")
     print(f"🎬 Title: {clean_title}")
     if publish_at:
         print(f"⏰ Scheduled for: {publish_at} (Status: {effective_privacy})")
     else:
         print(f"🔒 Privacy: {effective_privacy}")
 
-    media = MediaFileUpload(video_path, chunksize=1024*1024*2, resumable=True)
-    request = youtube.videos().insert(
-        part="snippet,status",
-        body=body,
-        media_body=media
-    )
+    media = MediaFileUpload(video_path, chunksize=1024 * 1024 * 2, resumable=True)
+    request = youtube.videos().insert(part="snippet,status", body=body, media_body=media)
 
     response = None
     while response is None:
@@ -453,9 +494,10 @@ def upload_short(video_path, title=None, description=None, tags=None, category="
 
     video_id = response.get("id")
     shorts_url = f"https://youtube.com/shorts/{video_id}"
-    print(f"\n🎉 Success! Video uploaded successfully!")
+    print("\n🎉 Success! Video uploaded successfully!")
     print(f"🔗 YouTube Short URL: {shorts_url}\n")
     return video_id, shorts_url
+
 
 def main():
     parser = argparse.ArgumentParser(description="Upload Daily Playmaker Video to YouTube Shorts")
@@ -464,9 +506,18 @@ def main():
     parser.add_argument("--target", default="", help="Target club, player, or season name")
     parser.add_argument("--title", help="Custom video title (will append #Shorts if omitted)")
     parser.add_argument("--privacy", default="public", choices=["public", "private", "unlisted"])
-    parser.add_argument("--publish-at", help="Scheduled publish time in ISO 8601 UTC format (e.g. 2026-09-10T16:00:00Z)")
-    parser.add_argument("--auth-only", action="store_true", help="Authorize OAuth credentials and exit")
-    parser.add_argument("--channel", action="store_true", help="Show currently authenticated YouTube channel info and exit")
+    parser.add_argument(
+        "--publish-at",
+        help="Scheduled publish time in ISO 8601 UTC format (e.g. 2026-09-10T16:00:00Z)",
+    )
+    parser.add_argument(
+        "--auth-only", action="store_true", help="Authorize OAuth credentials and exit"
+    )
+    parser.add_argument(
+        "--channel",
+        action="store_true",
+        help="Show currently authenticated YouTube channel info and exit",
+    )
 
     args = parser.parse_args()
 
@@ -487,8 +538,9 @@ def main():
         description=default_desc,
         tags=default_tags,
         privacy_status=args.privacy,
-        publish_at=args.publish_at
+        publish_at=args.publish_at,
     )
+
 
 if __name__ == "__main__":
     main()

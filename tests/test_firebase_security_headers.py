@@ -73,9 +73,7 @@ class TestFirebaseSecurityHeaders(unittest.TestCase):
         # Verified external style & font origins
         style_src = set(csp.get("style-src", []))
         self.assertTrue(
-            {"'self'", "'unsafe-inline'", "https://fonts.googleapis.com"}.issubset(
-                style_src
-            )
+            {"'self'", "'unsafe-inline'", "https://fonts.googleapis.com"}.issubset(style_src)
         )
         font_src = set(csp.get("font-src", []))
         self.assertTrue({"'self'", "https://fonts.gstatic.com"}.issubset(font_src))

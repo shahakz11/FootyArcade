@@ -9,7 +9,6 @@ Validates:
 5. Zero axe-core color-contrast violations across both games in headless Chromium (when Playwright + axe-core are available).
 """
 
-import functools
 import glob
 import http.server
 import json
@@ -77,7 +76,6 @@ def contrast_ratio(rgb1, rgb2):
 
 
 class TestContrastAccessibility(unittest.TestCase):
-
     def test_wcag_aa_contrast_ratios(self):
         """Verify all updated text/button color pairs meet WCAG 2.2 AA (>= 4.5:1)."""
         # This & That pairs
@@ -133,7 +131,9 @@ class TestContrastAccessibility(unittest.TestCase):
                 content,
                 f"revealPlayerCard must strip text-on-surface-variant in {path}",
             )
-            self.assertNotIn("text-white/40", content, f"Low-contrast text-white/40 found in {path}")
+            self.assertNotIn(
+                "text-white/40", content, f"Low-contrast text-white/40 found in {path}"
+            )
 
     def test_anyone_but_template_and_compiled_tokens(self):
         """Verify Anyone But buttons use text-black and slots/footer use text-on-surface-variant."""
@@ -152,7 +152,9 @@ class TestContrastAccessibility(unittest.TestCase):
                 classes = match.group(1).split()
                 self.assertIn("bg-accent", classes, f"#{btn_id} should use bg-accent in {path}")
                 self.assertIn("text-black", classes, f"#{btn_id} should use text-black in {path}")
-                self.assertNotIn("text-white", classes, f"#{btn_id} must not use text-white in {path}")
+                self.assertNotIn(
+                    "text-white", classes, f"#{btn_id} must not use text-white in {path}"
+                )
 
             self.assertNotIn(
                 "text-on-surface-variant/40",
@@ -176,7 +178,9 @@ class TestContrastAccessibility(unittest.TestCase):
             ui_js = f.read()
         self.assertRegex(ui_js, r"id:\s*'this_and_that'[\s\S]*?color:\s*'#c084fc'")
 
-        with open(os.path.join(PROJECT_ROOT, "games", "footy-lobby.js"), "r", encoding="utf-8") as f:
+        with open(
+            os.path.join(PROJECT_ROOT, "games", "footy-lobby.js"), "r", encoding="utf-8"
+        ) as f:
             lobby_js = f.read()
         self.assertRegex(lobby_js, r"id:\s*'this_and_that'[\s\S]*?accentHex:\s*'#c084fc'")
 
@@ -204,8 +208,12 @@ class TestContrastAccessibility(unittest.TestCase):
         # WCAG 2.2 SC 1.3.1 (ARIA11): exactly one <main> landmark between <header> and <footer>
         main_opens = list(re.finditer(r"<main\b[^>]*>", content))
         main_closes = list(re.finditer(r"</main>", content))
-        self.assertEqual(len(main_opens), 1, "marketing.html must define exactly one <main> landmark")
-        self.assertEqual(len(main_closes), 1, "marketing.html must close its single <main> landmark")
+        self.assertEqual(
+            len(main_opens), 1, "marketing.html must define exactly one <main> landmark"
+        )
+        self.assertEqual(
+            len(main_closes), 1, "marketing.html must close its single <main> landmark"
+        )
 
         header_close = re.search(r"</header>", content)
         footer_open = re.search(r"<footer\b", content)
@@ -310,7 +318,10 @@ class TestContrastAccessibility(unittest.TestCase):
                 ]
                 for state_name, init_script in (
                     ("first-visit", None),
-                    ("returning-user", "localStorage.setItem('playmaker_cookie_consent', 'granted');"),
+                    (
+                        "returning-user",
+                        "localStorage.setItem('playmaker_cookie_consent', 'granted');",
+                    ),
                 ):
                     m_ctx = browser.new_context(
                         viewport={"width": 1280, "height": 900},
@@ -413,7 +424,9 @@ class TestContrastAccessibility(unittest.TestCase):
             icon_btn_hover.group(1),
         )
         icon_btn_focus = re.search(r"\.fa-icon-action-btn:focus-visible\s*\{([^}]*)\}", css)
-        self.assertIsNotNone(icon_btn_focus, ".fa-icon-action-btn:focus-visible rule block not found")
+        self.assertIsNotNone(
+            icon_btn_focus, ".fa-icon-action-btn:focus-visible rule block not found"
+        )
         self.assertIn(
             "outline: 2px solid rgb(var(--fa-accent-rgb, 57, 255, 20));",
             icon_btn_focus.group(1),
@@ -437,13 +450,21 @@ class TestContrastAccessibility(unittest.TestCase):
             + sorted(_glob.glob(os.path.join(PROJECT_ROOT, "games", "anyone_but*.html")))
             + sorted(_glob.glob(os.path.join(PROJECT_ROOT, "es", "games", "anyone_but*.html")))
         )
-        self.assertEqual(len(ab_files), 17, f"Expected 1 template + 16 compiled Anyone But files, found {len(ab_files)}")
+        self.assertEqual(
+            len(ab_files),
+            17,
+            f"Expected 1 template + 16 compiled Anyone But files, found {len(ab_files)}",
+        )
         for path in ab_files:
             with open(path, "r", encoding="utf-8") as f:
                 html = f.read()
             rel = os.path.relpath(path, PROJECT_ROOT)
-            self.assertNotIn("text-accent/60", html, f"{rel} still contains low-contrast text-accent/60")
-            self.assertIn("fa-icon-action-btn", html, f"{rel} missing shared fa-icon-action-btn class")
+            self.assertNotIn(
+                "text-accent/60", html, f"{rel} still contains low-contrast text-accent/60"
+            )
+            self.assertIn(
+                "fa-icon-action-btn", html, f"{rel} missing shared fa-icon-action-btn class"
+            )
 
     def test_guess_input_non_text_contrast_all_daily_games(self):
         """WCAG 2.2 SC 1.4.11: verify resting #guess-input border >= 3:1 against fill and parent across all daily games."""
@@ -577,7 +598,8 @@ class TestContrastAccessibility(unittest.TestCase):
                     )
                     if focused["accentVar"]:
                         expected_accent = tuple(
-                            int(round(float(c))) for c in re.findall(r"[\d.]+", focused["accentVar"])[:3]
+                            int(round(float(c)))
+                            for c in re.findall(r"[\d.]+", focused["accentVar"])[:3]
                         )
                     else:
                         expected_accent = hex_to_rgb(game["accentHex"])
@@ -684,7 +706,7 @@ class TestContrastAccessibility(unittest.TestCase):
             r'id="guess-input"[^>]*?(?:placeholder:text-white/\d+|placeholder-white/\d+|placeholder:text-on-surface-variant/\d+)'
         )
         geo_bad_re = re.compile(
-            r'border-t border-white/5 pt-3 space-y-2 text-xs font-mono text-on-surface-variant/70'
+            r"border-t border-white/5 pt-3 space-y-2 text-xs font-mono text-on-surface-variant/70"
         )
         archive_empty_bad = 'text-center text-on-surface-variant/40">—</td>'
 
@@ -692,12 +714,16 @@ class TestContrastAccessibility(unittest.TestCase):
             rel = os.path.relpath(path, PROJECT_ROOT)
             with open(path, "r", encoding="utf-8") as f:
                 html = f.read()
-            self.assertIsNone(footer_bad_re.search(html), f"Low-contrast footer opacity class in {rel}")
+            self.assertIsNone(
+                footer_bad_re.search(html), f"Low-contrast footer opacity class in {rel}"
+            )
             self.assertIsNone(
                 placeholder_bad_re.search(html),
                 f"Low-contrast #guess-input placeholder opacity class in {rel}",
             )
-            self.assertIsNone(geo_bad_re.search(html), f"Low-contrast GEO metadata /70 class in {rel}")
+            self.assertIsNone(
+                geo_bad_re.search(html), f"Low-contrast GEO metadata /70 class in {rel}"
+            )
             self.assertNotIn(archive_empty_bad, html, f"Low-contrast empty archive cell in {rel}")
 
     def test_playwright_composited_luminance_aa_contrast(self):

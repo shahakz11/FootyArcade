@@ -196,7 +196,6 @@ def _iter_track_calls(content):
 
 
 class TestAnalyticsEventTracking(unittest.TestCase):
-
     def _assert_track_calls_contract(self, rel_path, content):
         """Assert every FootyUI.track* call uses an object payload and never duplicates FootyLives.add / modal.show."""
         calls = list(_iter_track_calls(content))
@@ -293,11 +292,15 @@ class TestAnalyticsEventTracking(unittest.TestCase):
 
                 self.assertIn("ensureEventsHeaders", gas_content)
                 self.assertIn("buildEventsRow", gas_content)
-                self.assertTrue("payload.puzzleId" in gas_content or "payload.puzzleNum" in gas_content)
+                self.assertTrue(
+                    "payload.puzzleId" in gas_content or "payload.puzzleNum" in gas_content
+                )
                 self.assertIn("payload.outcome", gas_content)
                 self.assertIn("payload.locale", gas_content)
                 self.assertIn("payload.isBackInTime", gas_content)
-                self.assertTrue("payload.isCorrect" in gas_content or "payload.correct" in gas_content)
+                self.assertTrue(
+                    "payload.isCorrect" in gas_content or "payload.correct" in gas_content
+                )
                 self.assertIn("payload.guess", gas_content)
                 self.assertTrue("payload.step" in gas_content or "payload.slot" in gas_content)
                 self.assertIn("payload.target", gas_content)
@@ -354,18 +357,28 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                 with open(full_path, "r", encoding="utf-8") as f:
                     content = f.read()
 
-                self.assertIn("FootyUI.trackGuess(", content, f"{rel_path} missing FootyUI.trackGuess")
-                self.assertIn("FootyUI.trackHint(", content, f"{rel_path} missing FootyUI.trackHint")
-                self.assertIn("FootyUI.trackGiveUp(", content, f"{rel_path} missing FootyUI.trackGiveUp")
+                self.assertIn(
+                    "FootyUI.trackGuess(", content, f"{rel_path} missing FootyUI.trackGuess"
+                )
+                self.assertIn(
+                    "FootyUI.trackHint(", content, f"{rel_path} missing FootyUI.trackHint"
+                )
+                self.assertIn(
+                    "FootyUI.trackGiveUp(", content, f"{rel_path} missing FootyUI.trackGiveUp"
+                )
                 if mode in SKIP_TRACKED_MODES:
-                    self.assertIn("FootyUI.trackSkip(", content, f"{rel_path} missing FootyUI.trackSkip")
+                    self.assertIn(
+                        "FootyUI.trackSkip(", content, f"{rel_path} missing FootyUI.trackSkip"
+                    )
 
                 self.assertIn('id="fa-guess-panel"', content, f"{rel_path} missing #fa-guess-panel")
                 self.assertTrue(
                     'id="puzzle-badge"' in content or "window.PUZZLE_NUMBER" in content,
                     f"{rel_path} missing #puzzle-badge / window.PUZZLE_NUMBER metadata",
                 )
-                self.assertIn("function checkAlreadyPlayed", content, f"{rel_path} missing checkAlreadyPlayed")
+                self.assertIn(
+                    "function checkAlreadyPlayed", content, f"{rel_path} missing checkAlreadyPlayed"
+                )
                 self.assertIn("isRestore", content, f"{rel_path} missing isRestore restore guard")
 
                 self._assert_track_calls_contract(rel_path, content)
@@ -413,10 +426,18 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                     with open(full_path, "r", encoding="utf-8") as f:
                         content = f.read()
 
-                    self.assertIn("FootyUI.trackGuess(", content, f"{rel_path} missing FootyUI.trackGuess")
-                    self.assertIn("FootyUI.trackHint(", content, f"{rel_path} missing FootyUI.trackHint")
-                    self.assertIn("FootyUI.trackGiveUp(", content, f"{rel_path} missing FootyUI.trackGiveUp")
-                    self.assertIn('id="fa-guess-panel"', content, f"{rel_path} missing #fa-guess-panel")
+                    self.assertIn(
+                        "FootyUI.trackGuess(", content, f"{rel_path} missing FootyUI.trackGuess"
+                    )
+                    self.assertIn(
+                        "FootyUI.trackHint(", content, f"{rel_path} missing FootyUI.trackHint"
+                    )
+                    self.assertIn(
+                        "FootyUI.trackGiveUp(", content, f"{rel_path} missing FootyUI.trackGiveUp"
+                    )
+                    self.assertIn(
+                        'id="fa-guess-panel"', content, f"{rel_path} missing #fa-guess-panel"
+                    )
                     self.assertTrue(
                         'id="puzzle-badge"' in content or "window.PUZZLE_NUMBER" in content,
                         f"{rel_path} missing #puzzle-badge / window.PUZZLE_NUMBER metadata",
@@ -532,22 +553,44 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                 with open(os.path.join(REPO_ROOT, linem_rel), "r", encoding="utf-8") as f:
                     linem_html = f.read()
 
-                self.assertNotIn("FootyUI.trackGameEnd(", linem_html, f"{linem_rel} must not call FootyUI.trackGameEnd()")
-                self.assertNotIn("FootyUI.trackExtraLife(", linem_html, f"{linem_rel} must not call FootyUI.trackExtraLife()")
-                self.assertIn("isRestore:", linem_html, f"{linem_rel} must pass isRestore to modal.show")
+                self.assertNotIn(
+                    "FootyUI.trackGameEnd(",
+                    linem_html,
+                    f"{linem_rel} must not call FootyUI.trackGameEnd()",
+                )
+                self.assertNotIn(
+                    "FootyUI.trackExtraLife(",
+                    linem_html,
+                    f"{linem_rel} must not call FootyUI.trackExtraLife()",
+                )
+                self.assertIn(
+                    "isRestore:", linem_html, f"{linem_rel} must pass isRestore to modal.show"
+                )
                 for match in track_call_re.finditer(linem_html):
                     self.assertTrue(
                         match.group(1).strip().startswith("{"),
                         f"{linem_rel} has non-object tracking call: {match.group(0)}",
                     )
-                self.assertIn("isCorrect: true", linem_html, f"{linem_rel} missing isCorrect: true in trackGuess")
-                self.assertIn("isCorrect: false", linem_html, f"{linem_rel} missing isCorrect: false in trackGuess")
+                self.assertIn(
+                    "isCorrect: true",
+                    linem_html,
+                    f"{linem_rel} missing isCorrect: true in trackGuess",
+                )
+                self.assertIn(
+                    "isCorrect: false",
+                    linem_html,
+                    f"{linem_rel} missing isCorrect: false in trackGuess",
+                )
 
                 pw_rel = os.path.join(prefix, f"played_with{suffix}.html")
                 with open(os.path.join(REPO_ROOT, pw_rel), "r", encoding="utf-8") as f:
                     pw_html = f.read()
 
-                self.assertNotIn("FootyUI.trackExtraLife(", pw_html, f"{pw_rel} must not call FootyUI.trackExtraLife()")
+                self.assertNotIn(
+                    "FootyUI.trackExtraLife(",
+                    pw_html,
+                    f"{pw_rel} must not call FootyUI.trackExtraLife()",
+                )
                 for match in track_call_re.finditer(pw_html):
                     self.assertTrue(
                         match.group(1).strip().startswith("{"),

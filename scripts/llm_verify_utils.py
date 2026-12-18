@@ -36,7 +36,11 @@ def get_gemini_api_key(config_paths=None):
     key = os.environ.get("GEMINI_API_KEY", "")
     if key:
         return key
-    paths = config_paths if config_paths is not None else ["config.json", os.path.join(PROJECT_ROOT, "config.json")]
+    paths = (
+        config_paths
+        if config_paths is not None
+        else ["config.json", os.path.join(PROJECT_ROOT, "config.json")]
+    )
     for cp in paths:
         if cp and os.path.exists(cp):
             try:
@@ -74,7 +78,7 @@ def parse_json_response(text, allow_list=True):
         s, e = text.find(open_ch), text.rfind(close_ch)
         if s != -1 and e > s:
             try:
-                return json.loads(text[s:e + 1])
+                return json.loads(text[s : e + 1])
             except Exception:
                 pass
     return None
@@ -110,10 +114,13 @@ def call_gemini(
         model_steps = [(m, use_search) for m in DEFAULT_GEMINI_MODELS]
     else:
         model_steps = [
-            (entry[0], bool(entry[1])) if isinstance(entry, tuple) and len(entry) >= 2
-            else (entry.get("model", ""), bool(entry.get("use_search", use_search))) if isinstance(entry, dict)
+            (entry[0], bool(entry[1]))
+            if isinstance(entry, tuple) and len(entry) >= 2
+            else (entry.get("model", ""), bool(entry.get("use_search", use_search)))
+            if isinstance(entry, dict)
             else (entry, use_search)
-            for entry in models if isinstance(entry, (tuple, dict, str))
+            for entry in models
+            if isinstance(entry, (tuple, dict, str))
         ]
 
     sleeper = sleep_fn if sleep_fn is not None else time.sleep
@@ -123,7 +130,9 @@ def call_gemini(
     combined = f"SYSTEM INSTRUCTIONS: {system_prompt}\n\nUSER PROMPT: {user_prompt}"
 
     for model, search_enabled in model_steps:
-        if not model or (health_tracker is not None and health_tracker.is_unhealthy("gemini", model)):
+        if not model or (
+            health_tracker is not None and health_tracker.is_unhealthy("gemini", model)
+        ):
             continue
 
         url = f"{GEMINI_API_BASE_URL}/{model}:generateContent"
@@ -150,7 +159,9 @@ def call_gemini(
                     with urllib.request.urlopen(req, timeout=timeout) as resp:
                         if resp.status == 200:
                             data = json.loads(resp.read().decode("utf-8"))
-                            parts = data.get("candidates", [{}])[0].get("content", {}).get("parts", [])
+                            parts = (
+                                data.get("candidates", [{}])[0].get("content", {}).get("parts", [])
+                            )
                             txt = "".join(p.get("text", "") for p in parts if "text" in p)
                             parsed = parse_json_response(txt, allow_list=allow_list)
                             model_label = f"{model}{model_used_suffix}"
@@ -163,7 +174,11 @@ def call_gemini(
                 if e.code == 429:
                     if attempts_per_model > 1:
                         if attempt < attempts_per_model - 1:
-                            delay = retry_after_fn(e, default_delay=retry_429_sleep) if retry_after_fn else retry_429_sleep
+                            delay = (
+                                retry_after_fn(e, default_delay=retry_429_sleep)
+                                if retry_after_fn
+                                else retry_429_sleep
+                            )
                             if rate_limiter is not None:
                                 rate_limiter.backoff("gemini", delay)
                             if delay > 0.0:
@@ -173,7 +188,11 @@ def call_gemini(
                         if retry_429_sleep > 0.0:
                             sleeper(retry_429_sleep)
                         break
-                if health_tracker is not None and non_retryable_codes is not None and e.code in non_retryable_codes:
+                if (
+                    health_tracker is not None
+                    and non_retryable_codes is not None
+                    and e.code in non_retryable_codes
+                ):
                     health_tracker.mark_unhealthy("gemini", model, e.code, str(e))
                 break
             except Exception:
@@ -205,7 +224,9 @@ def load_all_players_catalog(catalog_path=None, include_aliases=True, fallback_j
     else:
         search_paths = ["all_players.json", os.path.join(PROJECT_ROOT, "all_players.json")]
         if fallback_js:
-            search_paths.extend(["games/footy-players.js", os.path.join(PROJECT_ROOT, "games/footy-players.js")])
+            search_paths.extend(
+                ["games/footy-players.js", os.path.join(PROJECT_ROOT, "games/footy-players.js")]
+            )
 
     for path in search_paths:
         if not path or not os.path.exists(path):
@@ -217,7 +238,7 @@ def load_all_players_catalog(catalog_path=None, include_aliases=True, fallback_j
                 elif path.endswith(".js"):
                     content = f.read().strip()
                     if content.startswith("var ALL_PLAYERS ="):
-                        content = content[len("var ALL_PLAYERS ="):].rstrip("; ")
+                        content = content[len("var ALL_PLAYERS =") :].rstrip("; ")
                     data = json.loads(content)
                 else:
                     continue
@@ -281,7 +302,9 @@ def update_anyone_but_csv_pools(updates, csv_path="daily_anyone_but_games.csv", 
             except (TypeError, ValueError):
                 key = None
             if key in updates_by_key:
-                combined = _dedupe_canonical_names(json.loads(r.get("answers", "[]")) + updates_by_key[key])
+                combined = _dedupe_canonical_names(
+                    json.loads(r.get("answers", "[]")) + updates_by_key[key]
+                )
                 r["answers"] = json.dumps(combined, ensure_ascii=False)
                 r["answer_count"] = str(len(combined))
                 updated = True
@@ -293,8 +316,12 @@ def update_anyone_but_csv_pools(updates, csv_path="daily_anyone_but_games.csv", 
     return False
 
 
-def update_anyone_but_csv_pool(puzzle_num, table_num, additions, csv_path="daily_anyone_but_games.csv", write_fn=None):
+def update_anyone_but_csv_pool(
+    puzzle_num, table_num, additions, csv_path="daily_anyone_but_games.csv", write_fn=None
+):
     """Updates a single Anyone But puzzle table in daily_anyone_but_games.csv."""
     if not additions:
         return False
-    return update_anyone_but_csv_pools([(puzzle_num, table_num, additions)], csv_path=csv_path, write_fn=write_fn)
+    return update_anyone_but_csv_pools(
+        [(puzzle_num, table_num, additions)], csv_path=csv_path, write_fn=write_fn
+    )

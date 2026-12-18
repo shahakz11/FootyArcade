@@ -153,7 +153,9 @@ def validate_unique_hint_reveal_names(buttons: list[dict], label: str = "<fixtur
         seen[name] = seen.get(name, 0) + 1
     for name, count in seen.items():
         if count > 1:
-            errors.append(f"{label}: duplicate hint/reveal button accessible name {name!r} ({count}x)")
+            errors.append(
+                f"{label}: duplicate hint/reveal button accessible name {name!r} ({count}x)"
+            )
     return errors
 
 
@@ -170,7 +172,7 @@ def validate_decorative_icons(content: str, label: str = "<fixture>") -> list[st
             line = _line_number(content, match.start())
             snippet = " ".join(match.group(0).split())
             errors.append(
-                f"{label}:L{line}: Material Symbols element missing aria-hidden=\"true\": {snippet}"
+                f'{label}:L{line}: Material Symbols element missing aria-hidden="true": {snippet}'
             )
     return errors
 
@@ -226,13 +228,12 @@ def validate_decorative_svgs_in_controls(content: str, label: str = "<fixture>")
                 line = _line_number(content, match.start("inner") + svg_match.start())
                 snippet = " ".join(svg_match.group(0).split())
                 errors.append(
-                    f"{label}:L{line}: Inline <svg> inside labeled <{tag}> missing aria-hidden=\"true\": {snippet}"
+                    f'{label}:L{line}: Inline <svg> inside labeled <{tag}> missing aria-hidden="true": {snippet}'
                 )
     return errors
 
 
 class TestIconAccessibility(unittest.TestCase):
-
     def test_all_source_files_hide_decorative_icons(self):
         """Every `.material-symbols-outlined` in static pages, templates, and shared JS must set aria-hidden=\"true\"."""
         paths = (
@@ -269,7 +270,8 @@ class TestIconAccessibility(unittest.TestCase):
         self.assertEqual(
             all_errors,
             [],
-            "Unhidden Material Symbols icons found in compiled game pages:\n" + "\n".join(all_errors),
+            "Unhidden Material Symbols icons found in compiled game pages:\n"
+            + "\n".join(all_errors),
         )
 
     def test_all_source_files_hide_decorative_svgs_in_controls(self):
@@ -324,7 +326,9 @@ class TestIconAccessibility(unittest.TestCase):
             content,
             re.DOTALL,
         )
-        self.assertIsNotNone(modal_icon_block, "Could not locate `if (iconEl)` block in games/footy-ui.js")
+        self.assertIsNotNone(
+            modal_icon_block, "Could not locate `if (iconEl)` block in games/footy-ui.js"
+        )
         body = modal_icon_block.group("body")
         self.assertRegex(
             body,
@@ -390,12 +394,12 @@ class TestIconAccessibility(unittest.TestCase):
         fixture_missing = (
             '<button id="reveal-btn" title="Reveal">'
             '<span class="material-symbols-outlined" aria-hidden="true">visibility</span>'
-            '</button>'
+            "</button>"
         )
         fixture_empty = (
             '<button id="close-btn" aria-label="   ">'
             '<span class="material-symbols-outlined" aria-hidden="true">close</span>'
-            '</button>'
+            "</button>"
         )
         errors_missing = validate_icon_only_controls(fixture_missing, label="fixture_missing_aria")
         errors_empty = validate_icon_only_controls(fixture_empty, label="fixture_empty_aria")
@@ -518,8 +522,12 @@ class TestIconAccessibility(unittest.TestCase):
                 for snippet in required_snippets:
                     self.assertIn(snippet, content, f"{rel} missing expected snippet: {snippet}")
                 if game_id == "played_with" and rel.startswith("es/"):
-                    self.assertNotIn("Reveal Partidos", content, f"{rel} still contains broken 'Reveal Partidos'")
-        self.assertGreaterEqual(total_checked, 96, f"Expected >= 96 compiled pages checked, got {total_checked}")
+                    self.assertNotIn(
+                        "Reveal Partidos", content, f"{rel} still contains broken 'Reveal Partidos'"
+                    )
+        self.assertGreaterEqual(
+            total_checked, 96, f"Expected >= 96 compiled pages checked, got {total_checked}"
+        )
 
     def test_fixture_fails_when_i18n_placeholder_missing(self):
         """Negative test: missing placeholder in parameterized aria-label key must fail validation."""
@@ -566,7 +574,10 @@ class TestIconAccessibility(unittest.TestCase):
     def test_fixture_fails_when_visible_label_not_in_accessible_name(self):
         """Negative test: visible button text not matching start of accessible name must fail SC 2.5.3 validation."""
         mismatch_buttons = [
-            {"visible_text": "Reveal Matches", "accessible_name": "Show appearances for Luka Modrić"},
+            {
+                "visible_text": "Reveal Matches",
+                "accessible_name": "Show appearances for Luka Modrić",
+            },
             {"visible_text": "PISTA", "accessible_name": "Pista para Real Madrid DEL #9"},
         ]
         errors = validate_label_in_name(mismatch_buttons, label="fixture_sc253")
@@ -578,29 +589,37 @@ class TestIconAccessibility(unittest.TestCase):
         fixture_unhidden_link = (
             '<a href="https://www.instagram.com/playmaker.best1" aria-label="Playmaker on Instagram">'
             '<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M0 0h24v24H0z"/></svg>'
-            '</a>'
+            "</a>"
         )
         fixture_unhidden_button = (
             '<button aria-label="Share">'
             '<svg class="w-4 h-4" viewBox="0 0 24 24"><path d="M0 0h24v24H0z"/></svg>'
-            '</button>'
+            "</button>"
         )
         fixture_unhidden_text_link = (
             '<a href="https://www.youtube.com/@best.playmaker">'
             '<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M0 0h24v24H0z"/></svg>'
-            '<span>YouTube</span>'
-            '</a>'
+            "<span>YouTube</span>"
+            "</a>"
         )
         fixture_hidden_link = (
             '<a href="https://www.instagram.com/playmaker.best1" aria-label="Playmaker on Instagram">'
             '<svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M0 0h24v24H0z"/></svg>'
-            '</a>'
+            "</a>"
         )
 
-        errors_link = validate_decorative_svgs_in_controls(fixture_unhidden_link, label="fixture_svg_link")
-        errors_button = validate_decorative_svgs_in_controls(fixture_unhidden_button, label="fixture_svg_button")
-        errors_text_link = validate_decorative_svgs_in_controls(fixture_unhidden_text_link, label="fixture_svg_text_link")
-        errors_hidden = validate_decorative_svgs_in_controls(fixture_hidden_link, label="fixture_svg_hidden")
+        errors_link = validate_decorative_svgs_in_controls(
+            fixture_unhidden_link, label="fixture_svg_link"
+        )
+        errors_button = validate_decorative_svgs_in_controls(
+            fixture_unhidden_button, label="fixture_svg_button"
+        )
+        errors_text_link = validate_decorative_svgs_in_controls(
+            fixture_unhidden_text_link, label="fixture_svg_text_link"
+        )
+        errors_hidden = validate_decorative_svgs_in_controls(
+            fixture_hidden_link, label="fixture_svg_hidden"
+        )
 
         self.assertEqual(len(errors_link), 1, f"Expected 1 error, got: {errors_link}")
         self.assertIn('aria-hidden="true"', errors_link[0])
@@ -608,7 +627,9 @@ class TestIconAccessibility(unittest.TestCase):
         self.assertIn('aria-hidden="true"', errors_button[0])
         self.assertEqual(len(errors_text_link), 1, f"Expected 1 error, got: {errors_text_link}")
         self.assertIn('aria-hidden="true"', errors_text_link[0])
-        self.assertEqual(errors_hidden, [], f"Expected 0 errors for hidden SVG, got: {errors_hidden}")
+        self.assertEqual(
+            errors_hidden, [], f"Expected 0 errors for hidden SVG, got: {errors_hidden}"
+        )
 
 
 if __name__ == "__main__":

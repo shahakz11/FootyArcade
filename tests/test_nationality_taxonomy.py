@@ -9,7 +9,6 @@ scripts/verify_daily_puzzles.py, and dataset integrity acceptance criteria.
 import csv
 import json
 import os
-import pickle
 import sys
 import unittest
 
@@ -38,7 +37,14 @@ class TestNationalityTaxonomy(unittest.TestCase):
         for required_home in ("England", "Scotland", "Wales", "Northern Ireland", "Kosovo"):
             self.assertIn(required_home, by_name)
             entry = by_name[required_home]
-            for field in ("iso_code", "fifa_code", "canonical_name", "demonym", "flag_emoji", "aliases"):
+            for field in (
+                "iso_code",
+                "fifa_code",
+                "canonical_name",
+                "demonym",
+                "flag_emoji",
+                "aliases",
+            ):
                 self.assertIn(field, entry)
             self.assertNotEqual(entry["flag_emoji"], "🌐")
 
@@ -65,7 +71,9 @@ class TestNationalityTaxonomy(unittest.TestCase):
     def test_dual_citizenship_splitting(self):
         self.assertEqual(normalize_nationality("Türkiye  Germany"), "Turkey")
         self.assertEqual(normalize_nationality("Cote d'Ivoire / France"), "Ivory Coast")
-        self.assertEqual(normalize_nationality("Bosnia-Herzegovina/Croatia"), "Bosnia and Herzegovina")
+        self.assertEqual(
+            normalize_nationality("Bosnia-Herzegovina/Croatia"), "Bosnia and Herzegovina"
+        )
         self.assertEqual(normalize_nationality(""), "")
         self.assertEqual(normalize_nationality(None), "")
 
@@ -117,7 +125,9 @@ class TestNationalityTaxonomy(unittest.TestCase):
             rows = by_name.get(name, [])
             self.assertGreater(len(rows), 0, f"Missing {name} in all_players.json")
             for row in rows:
-                self.assertEqual(row["Nationality"], expected_nat, f"Unexpected nationality for {name}: {row}")
+                self.assertEqual(
+                    row["Nationality"], expected_nat, f"Unexpected nationality for {name}: {row}"
+                )
 
     def test_anyone_but_days_28_83_109_enriched(self):
         with open(os.path.join(ROOT_DIR, "daily_anyone_but_games.csv"), "r", encoding="utf-8") as f:
@@ -141,11 +151,17 @@ class TestNationalityTaxonomy(unittest.TestCase):
     def test_scorers_and_nationality_transfers_canonical(self):
         with open(os.path.join(ROOT_DIR, "daily_scorers_games.csv"), "r", encoding="utf-8") as f:
             scorer_rows = list(csv.DictReader(f))
-        turkey_rows = [r for r in scorer_rows if "turk" in r["nationality"].lower() or "türk" in r["nationality"].lower()]
+        turkey_rows = [
+            r
+            for r in scorer_rows
+            if "turk" in r["nationality"].lower() or "türk" in r["nationality"].lower()
+        ]
         self.assertGreater(len(turkey_rows), 0)
         self.assertTrue(all(r["nationality"] == "Turkey" for r in turkey_rows))
 
-        with open(os.path.join(ROOT_DIR, "daily_nationality_transfer_games.csv"), "r", encoding="utf-8") as f:
+        with open(
+            os.path.join(ROOT_DIR, "daily_nationality_transfer_games.csv"), "r", encoding="utf-8"
+        ) as f:
             nat_rows = list(csv.DictReader(f))
         selected_nats = {r["selected_nationality"] for r in nat_rows}
         for bad in ("Korea, South", "Cote d'Ivoire", "Bosnia-Herzegovina", "Türkiye"):
@@ -154,7 +170,9 @@ class TestNationalityTaxonomy(unittest.TestCase):
             self.assertIn(good, selected_nats)
 
     def test_linem_up_zero_globe_flags_and_specific_starters(self):
-        with open(os.path.join(ROOT_DIR, "data", "daily_linem_up_games.json"), "r", encoding="utf-8") as f:
+        with open(
+            os.path.join(ROOT_DIR, "data", "daily_linem_up_games.json"), "r", encoding="utf-8"
+        ) as f:
             games = json.load(f)
 
         checks = {
@@ -169,7 +187,9 @@ class TestNationalityTaxonomy(unittest.TestCase):
             day = g["game_day"]
             for side in ("home_lineup", "away_lineup"):
                 for p in g[side]:
-                    self.assertNotEqual(p["flag"], "🌐", f"Globe icon found on Day {day} for {p['player_name']}")
+                    self.assertNotEqual(
+                        p["flag"], "🌐", f"Globe icon found on Day {day} for {p['player_name']}"
+                    )
                     key = (day, p["player_name"])
                     if key in checks:
                         found[key] = p["flag"]
