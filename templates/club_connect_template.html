@@ -659,6 +659,10 @@
             data:      activeClubs,
             labelFn:   c => (typeof c === 'object' && c ? c.name : c),
             maxResults: 7,
+            isUsedFn:  c => {
+                const name = typeof c === 'object' && c ? c.name : c;
+                return Boolean(name && wrongGuesses && typeof wrongGuesses.has === 'function' && wrongGuesses.has(name));
+            }
         });
 
         modal = new FootyUI.FootyModal({
