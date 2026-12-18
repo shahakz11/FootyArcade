@@ -385,6 +385,14 @@
     'nottm forest': 'nottingham forest',
     ipswich: 'ipswich town',
     'ipswich town': 'ipswich town',
+    norwich: 'norwich city',
+    'norwich city': 'norwich city',
+    swansea: 'swansea city',
+    'swansea city': 'swansea city',
+    cardiff: 'cardiff city',
+    'cardiff city': 'cardiff city',
+    'new york': 'new york city',
+    'new york city': 'new york city',
     'aston villa': 'aston villa',
 
     // Spain
@@ -394,6 +402,7 @@
     'real madrid': 'real madrid',
     atletico: 'atletico madrid',
     'atletico madrid': 'atletico madrid',
+    'atletico de madrid': 'atletico madrid',
     athletic: 'athletic bilbao',
     'athletic bilbao': 'athletic bilbao',
     'athletic club': 'athletic bilbao',
@@ -418,6 +427,7 @@
     'bayern munchen': 'bayern munich',
     'fc bayern': 'bayern munich',
     'fc bayern munchen': 'bayern munich',
+    'fc bayern munich': 'bayern munich',
     dortmund: 'borussia dortmund',
     'b dortmund': 'borussia dortmund',
     'bor dortmund': 'borussia dortmund',
@@ -452,6 +462,7 @@
     nuremberg: '1 fc nurnberg',
     nurnberg: '1 fc nurnberg',
     '1 fc nuremberg': '1 fc nurnberg',
+    '1 fc nurnberg': '1 fc nurnberg',
     koln: '1 fc koln',
     cologne: '1 fc koln',
     'fc koln': '1 fc koln',
@@ -462,10 +473,12 @@
     'inter milan': 'inter milan',
     internazionale: 'inter milan',
     'fc internazionale': 'inter milan',
+    'fc internazionale milano': 'inter milan',
     'ac milan': 'ac milan',
     milan: 'ac milan',
     juventus: 'juventus',
     juve: 'juventus',
+    'juventus fc': 'juventus',
     roma: 'as roma',
     'as roma': 'as roma',
     napoli: 'ssc napoli',
@@ -496,6 +509,7 @@
     'losc lille': 'lille osc',
     rennes: 'stade rennais',
     'stade rennais': 'stade rennais',
+    'stade rennais fc': 'stade rennais',
 
     // Others
     sporting: 'sporting cp',
@@ -525,15 +539,19 @@
   };
 
   function canonicalClub(str) {
-    const norm = normalizeStr(str);
+    if (!str) return '';
+    const raw = String(str).trim();
+    const norm = normalizeStr(raw);
     if (!norm) return '';
     if (CLUB_ALIASES[norm]) return CLUB_ALIASES[norm];
+    // Preserve Brazilian state suffixes like -SC, -AC, -SP, -MG, -RJ, -BA, -RS, -PR, -PE, -CE, -GO
+    if (/-[A-Z]{2}$/.test(raw)) return norm;
     const stripped = norm
       .replace(
-        /^(1\s+fc|1\s+fsv|fc|cf|ac|as|ss|sv|sc|sd|cd|ud|rc|rcd|fk|sk|bk|if|ifk|ogc|us|afc|ca|vfb|vfl|tsg|bsc|fsv)\s+/,
+        /^(1\s+fc|1\s+fsv|fc|cf|ac|as|ss|sv|sc|sd|cd|ud|rc|rcd|fk|sk|bk|if|ifk|ogc|us|afc|ca|vfb|vfl|tsg|bsc|fsv|sl|ssc|acf)\s+/,
         ''
       )
-      .replace(/\s+(fc|cf|sc|bk|sv|ac|sd|ud|rc|united|city|hotspur|wanderers|albion|b|ii)$/, '')
+      .replace(/\s+(fc|cf|sc|bk|sv|ac|sd|ud|rc|afc|bc|cp|osc)$/, '')
       .trim();
     if (CLUB_ALIASES[stripped]) return CLUB_ALIASES[stripped];
     return stripped || norm;
@@ -576,8 +594,8 @@
     const normT = normalizeStr(strT);
     if (normG && normT && normG === normT) return true;
 
-    const canonG = canonicalClub(normG);
-    const canonT = canonicalClub(normT);
+    const canonG = canonicalClub(strG);
+    const canonT = canonicalClub(strT);
     if (canonG && canonT && canonG === canonT) return true;
 
     // Check aliases on guess or target objects
@@ -592,11 +610,11 @@
 
     for (let i = 0; i < aliasesG.length; i++) {
       const normA = normalizeStr(aliasesG[i]);
-      if (normA && (normA === normT || canonicalClub(normA) === canonT)) return true;
+      if (normA && (normA === normT || canonicalClub(aliasesG[i]) === canonT)) return true;
     }
     for (let i = 0; i < aliasesT.length; i++) {
       const normA = normalizeStr(aliasesT[i]);
-      if (normA && (normA === normG || canonicalClub(normA) === canonG)) return true;
+      if (normA && (normA === normG || canonicalClub(aliasesT[i]) === canonG)) return true;
     }
     return false;
   }
@@ -9806,6 +9824,7 @@
     getVisitorId,
     getSessionId,
     normalizeStr,
+    CLUB_ALIASES,
     canonicalClub,
     isClubMatch,
     isPlayerMatch,

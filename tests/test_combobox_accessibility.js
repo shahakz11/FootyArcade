@@ -398,6 +398,16 @@ async function runTests() {
     'linem_up_template.html',
   ];
 
+  const top10EngineCode = fs.readFileSync(
+    path.join(rootDir, 'games', 'footy-top10-engine.js'),
+    'utf8'
+  );
+  assert(
+    top10EngineCode.includes('hasFetchError'),
+    'games/footy-top10-engine.js submit handler must check dropdown.hasFetchError()'
+  );
+  const top10Templates = new Set(['top_transfers_template.html', 'top_scorers_template.html']);
+
   for (const file of expectedTemplates) {
     const html = fs.readFileSync(path.join(rootDir, 'templates', file), 'utf8');
     assert(
@@ -415,10 +425,17 @@ async function runTests() {
       !inputTag.includes('focus:ring-0'),
       `${file} #guess-input must not contain focus:ring-0`
     );
-    assert(
-      html.includes('hasFetchError'),
-      `${file} submit handler must check dropdown.hasFetchError()`
-    );
+    if (top10Templates.has(file)) {
+      assert(
+        html.includes('footy-top10-engine.js') && html.includes('FootyTop10.init('),
+        `${file} must load footy-top10-engine.js and call FootyTop10.init()`
+      );
+    } else {
+      assert(
+        html.includes('hasFetchError'),
+        `${file} submit handler must check dropdown.hasFetchError()`
+      );
+    }
   }
   console.log(
     '✓ Test 4 passed: All 10 game templates expose <label for="guess-input">, preserve focus outlines, and check hasFetchError()'

@@ -583,7 +583,7 @@ async function runTests() {
   mockCoarsePointer = false;
   console.log('✓ Test 7 passed: Touch input.blur(), desktop input.focus(), and keepFocusOnSelect');
 
-  // ── Test 8: All 11 templates wire isUsedFn into FootyDropdown ──
+  // ── Test 8: All 11 templates wire isUsedFn into FootyDropdown (directly or via FootyTop10) ──
   const templatesDir = path.join(rootDir, 'templates');
   const templateFiles = fs
     .readdirSync(templatesDir)
@@ -591,8 +591,22 @@ async function runTests() {
     .sort();
   assert.strictEqual(templateFiles.length, 11, 'Expected 11 game templates');
 
+  const top10EngineContent = fs.readFileSync(
+    path.join(rootDir, 'games', 'footy-top10-engine.js'),
+    'utf8'
+  );
+  const top10DdIdx = top10EngineContent.indexOf('new FootyUI.FootyDropdown(');
+  assert(top10DdIdx !== -1, 'games/footy-top10-engine.js must instantiate FootyUI.FootyDropdown');
+  assert(
+    top10EngineContent.slice(top10DdIdx, top10DdIdx + 1400).includes('isUsedFn'),
+    'games/footy-top10-engine.js must wire isUsedFn in FootyUI.FootyDropdown config'
+  );
+
   for (const file of templateFiles) {
     const content = fs.readFileSync(path.join(templatesDir, file), 'utf8');
+    if (content.includes('FootyTop10.init(')) {
+      continue;
+    }
     const ddIdx = content.indexOf('new FootyUI.FootyDropdown(');
     assert(ddIdx !== -1, `${file} must instantiate FootyUI.FootyDropdown`);
     const snippet = content.slice(ddIdx, ddIdx + 1400);
