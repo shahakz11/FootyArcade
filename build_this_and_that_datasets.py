@@ -196,7 +196,8 @@ NAT_ES = {
     "Jamaica": "Jamaica",
     "Scotland": "Escocia",
     "Wales": "Gales",
-    "Republic of Ireland": "República de Irlanda",
+    "Ireland": "Irlanda",
+    "Republic of Ireland": "Irlanda",
     "Finland": "Finlandia",
     "Iceland": "Islandia",
     "Algeria": "Argelia",
@@ -204,6 +205,7 @@ NAT_ES = {
     "Egypt": "Egipto",
     "Zimbabwe": "Zimbabue",
     "Togo": "Togo",
+    "Bosnia and Herzegovina": "Bosnia y Herzegovina",
     "Bosnia & Herzegovina": "Bosnia y Herzegovina",
 }
 
@@ -449,7 +451,7 @@ TOP_NATIONS = [
     "Russia",
     "Scotland",
     "Wales",
-    "Republic of Ireland",
+    "Ireland",
     "Algeria",
     "Iceland",
 ]
@@ -738,7 +740,7 @@ class ThisAndThatEngine:
             details.append(
                 {
                     "name": name,
-                    "nationality": p.get("Nationality", ""),
+                    "nationality": normalize_nationality(p.get("Nationality", "")),
                     "position": p.get("Position", ""),
                     "market_value": p.get("MarketValue", 0),
                 }
@@ -780,7 +782,10 @@ class ThisAndThatEngine:
         candidates = []
         print("  Generating Club ∩ Nation candidates...")
         for club in ELITE_CLUBS:
-            for nation in TOP_NATIONS:
+            for raw_nation in TOP_NATIONS:
+                nation = normalize_nationality(raw_nation)
+                if not nation:
+                    continue
                 pool = self.get_nation_members(club, nation)
                 valid, sorted_names = self._validate_pool(pool)
                 if valid:
@@ -1109,8 +1114,23 @@ def _read_existing_tat_prefix(csv_path, preserve_max_day=180):
     return raw_prefix, header, max_day, used_keys
 
 
+def _canonicalize_nation_statement(stmt, stmt_es=None):
+    """Canonicalize 'Represented <Nation> internationally' statements via normalize_nationality."""
+    prefix = "Represented "
+    suffix = " internationally"
+    if isinstance(stmt, str) and stmt.startswith(prefix) and stmt.endswith(suffix):
+        raw_nat = stmt[len(prefix) : -len(suffix)].strip()
+        canon_nat = normalize_nationality(raw_nat)
+        if canon_nat and canon_nat != raw_nat:
+            new_en = f"{prefix}{canon_nat}{suffix}"
+            nat_es = NAT_ES.get(canon_nat, canon_nat)
+            new_es = f"Representó a {nat_es} a nivel internacional"
+            return new_en, new_es
+    return stmt, stmt_es
+
+
 def refresh_existing_metadata(csv_path=OUTPUT_CSV):
-    """Refresh answer_details metadata (position, nationality, market_value) in place from canonicalized all_players.json."""
+    """Refresh answer_details metadata and canonicalize nation labels in place from all_players.json & taxonomy."""
     if not os.path.exists(csv_path):
         raise FileNotFoundError(f"{csv_path} not found")
     player_info = load_player_whitelist()
@@ -1127,26 +1147,56 @@ def refresh_existing_metadata(csv_path=OUTPUT_CSV):
 
     updated = 0
     for row in rows:
+        new_a, new_a_es = _canonicalize_nation_statement(
+            row.get("statement_a", ""), row.get("statement_a_es", "")
+        )
+        if new_a != row.get("statement_a", ""):
+            row["statement_a"] = new_a
+            row["statement_a_es"] = new_a_es
+            updated += 1
+        new_b, new_b_es = _canonicalize_nation_statement(
+            row.get("statement_b", ""), row.get("statement_b_es", "")
+        )
+        if new_b != row.get("statement_b", ""):
+            row["statement_b"] = new_b
+            row["statement_b_es"] = new_b_es
+            updated += 1
+
         details = json.loads(row.get("answer_details") or "[]")
         changed = False
         for d in details:
             pname = d.get("name") or ""
             pi = player_info.get(pname) or by_norm.get(normalize_search_text(pname))
-            if not pi:
-                continue
-            new_pos = pi.get("Position", "")
-            new_nat = pi.get("Nationality", "")
-            new_mv = pi.get("MarketValue", 0)
-            if new_pos and d.get("position") != new_pos:
-                d["position"] = new_pos
-                changed = True
-                updated += 1
-            if new_nat and not d.get("nationality"):
-                d["nationality"] = new_nat
-                changed = True
-            if new_mv and new_mv > (d.get("market_value") or 0):
-                d["market_value"] = new_mv
-                changed = True
+            if pi:
+                new_pos = pi.get("Position", "")
+                new_nat = normalize_nationality(pi.get("Nationality", ""))
+                new_mv = pi.get("MarketValue", 0)
+                if new_pos and d.get("position") != new_pos:
+                    d["position"] = new_pos
+                    changed = True
+                    updated += 1
+                if new_nat and not d.get("nationality"):
+                    d["nationality"] = new_nat
+                    changed = True
+                if new_mv and new_mv > (d.get("market_value") or 0):
+                    d["market_value"] = new_mv
+                    changed = True
+            cur_nat = d.get("nationality", "")
+            if cur_nat:
+                canon_nat = normalize_nationality(cur_nat)
+                if canon_nat != cur_nat:
+                    d["nationality"] = canon_nat
+                    changed = True
+                    updated += 1
+            for dk, dk_es in (("detail_a", "detail_a_es"), ("detail_b", "detail_b_es")):
+                if dk in d:
+                    nd, nd_es = _canonicalize_nation_statement(d.get(dk, ""), d.get(dk_es, ""))
+                    if nd != d.get(dk, ""):
+                        d[dk] = nd
+                        if dk_es in d:
+                            d[dk_es] = nd_es
+                        changed = True
+                        updated += 1
         if changed:
             row["answer_details"] = json.dumps(details, ensure_ascii=False)
 
@@ -1154,7 +1204,7 @@ def refresh_existing_metadata(csv_path=OUTPUT_CSV):
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()
         writer.writerows(rows)
-    print(f"✅ Refreshed {updated} answer_details position entries in {csv_path}")
+    print(f"✅ Refreshed {updated} metadata/nationality entries in {csv_path}")
 
 
 def main():

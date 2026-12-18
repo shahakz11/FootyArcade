@@ -403,6 +403,53 @@
           "Sporting"
         ],
         "hidden": false
+      },
+      {
+        "display_name": "Norwich City",
+        "aliases": [
+          "Norwich"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Swansea City",
+        "aliases": [
+          "Swansea"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Cardiff City",
+        "aliases": [
+          "Cardiff"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "New York City",
+        "aliases": [
+          "New York"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Liverpool Montevideo",
+        "aliases": [],
+        "hidden": false
+      },
+      {
+        "display_name": "San Martín (San Juan)",
+        "aliases": [
+          "San Martín de San Juan"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "U. Católica",
+        "aliases": [
+          "Universidad Católica"
+        ],
+        "hidden": false
       }
     ],
     "hidden_standalone": [

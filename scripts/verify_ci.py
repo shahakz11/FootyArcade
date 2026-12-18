@@ -69,6 +69,26 @@ STAGES: dict[str, tuple[Check, ...]] = {
             args=("tests/test_analytics_runtime_contract.js",),
         ),
         Check(
+            name="Verify GA4 page_view deduplication",
+            runtime="node",
+            args=("tests/test_ga4_pageview_deduplication.js",),
+        ),
+        Check(
+            name="Verify daily progress and next-game CTA",
+            runtime="node",
+            args=("tests/test_daily_progress_and_next_cta.js",),
+        ),
+        Check(
+            name="Verify share formatting and modal wiring",
+            runtime="node",
+            args=("tests/test_share_formatting_and_modal_wiring.js",),
+        ),
+        Check(
+            name="Verify shared runtime stats modal",
+            runtime="node",
+            args=("tests/test_stats_modal.js",),
+        ),
+        Check(
             name="Stage Firebase Hosting dist",
             runtime="python",
             args=("scripts/stage_hosting_dist.py",),
@@ -84,12 +104,13 @@ STAGES: dict[str, tuple[Check, ...]] = {
             args=("-m", "unittest", "tests/test_var_mechanism.py"),
         ),
         Check(
-            name="Verify GEO, dataset claims, content hubs, SEO, suggestions, and Spanish localization",
+            name="Verify GEO, dataset claims, lives counter, content hubs, SEO, suggestions, and Spanish localization",
             runtime="python",
             args=(
                 "-m",
                 "unittest",
                 "tests/test_dataset_claims_parity.py",
+                "tests/test_lives_counter_parity.py",
                 "tests/test_geo_parity.py",
                 "tests/test_content_hubs_and_guides.py",
                 "tests/test_seo_robots_sitemap.py",
@@ -106,6 +127,11 @@ STAGES: dict[str, tuple[Check, ...]] = {
             name="Verify icon accessibility and aria-labels",
             runtime="python",
             args=("-m", "unittest", "tests/test_icon_accessibility.py"),
+        ),
+        Check(
+            name="Verify canonical entity IDs, club aliases, and shard parity",
+            runtime="python",
+            args=("-m", "unittest", "tests/test_canonical_entity_ids.py"),
         ),
         Check(
             name="Verify repository hygiene and dead-file guardrails",
