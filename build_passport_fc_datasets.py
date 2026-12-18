@@ -108,38 +108,73 @@ def deduplicate_canonical_names(names):
     return dedupe_canonical_names(names)
 
 
-def load_data():
-    base_dir = os.path.dirname(os.path.abspath(__file__))
-
-    # 1. Load all_players.json and build (norm_name, nationality) -> best canonical spelling
+def _load_canonical_all_players_index(base_dir):
+    """Build canonical lookup maps from all_players.json keyed by numeric player_id and (norm_name, nat)."""
     all_players_file = os.path.join(base_dir, "all_players.json")
     with open(all_players_file, "r", encoding="utf-8") as f:
         raw_players_data = json.load(f)
     all_players_data = filter_and_canonicalize_players(raw_players_data, load_aliases_config())
 
-    name_nat_canonical = {}
+    by_pid = {}
+    by_norm_nat = {}
+    exact_name_nats = defaultdict(set)
     player_prominence = defaultdict(float)
 
     for p in all_players_data:
         pname = p.get("Name", "")
-        if not pname:
+        if not pname or re.search(r"\(\s*all\s*\)$", pname, re.I):
             continue
         nat = clean_nation_name(p.get("Nationality", ""))
         norm = normalize_name(pname).lower()
         mv = float(p.get("MarketValue", 0)) if p.get("MarketValue") else 0.0
         player_prominence[norm] = max(player_prominence[norm], mv)
 
-        if nat:
-            key = (norm, nat)
-            if key not in name_nat_canonical or mv > name_nat_canonical[key].get("mv", 0):
-                name_nat_canonical[key] = {
-                    "name": pname,
-                    "nationality": nat,
-                    "position": p.get("Position", ""),
-                    "mv": mv,
-                }
+        pid_raw = p.get("player_id")
+        pid_int = None
+        if isinstance(pid_raw, int):
+            pid_int = pid_raw
+        elif isinstance(pid_raw, str) and pid_raw.isdigit():
+            pid_int = int(pid_raw)
 
-    # 2. Load historical careers
+        rec = {
+            "player_id": pid_int if pid_int is not None else pid_raw,
+            "name": pname,
+            "nationality": nat,
+            "position": p.get("Position", ""),
+            "mv": mv,
+        }
+        if pid_int is not None:
+            by_pid[pid_int] = rec
+        if nat:
+            exact_name_nats[pname].add(nat)
+            key = (norm, nat)
+            if key not in by_norm_nat or mv > by_norm_nat[key].get("mv", 0):
+                by_norm_nat[key] = rec
+            for alias in p.get("Aliases") or []:
+                if not alias:
+                    continue
+                anorm = normalize_name(alias).lower()
+                if anorm:
+                    akey = (anorm, nat)
+                    if akey not in by_norm_nat or mv > by_norm_nat[akey].get("mv", 0):
+                        by_norm_nat[akey] = rec
+
+    return all_players_data, by_pid, by_norm_nat, exact_name_nats, player_prominence
+
+
+def load_data():
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+
+    # 1. Load all_players.json keyed by numeric player_id (primary) and (norm_name, nat) (fallback)
+    (
+        _all_players_data,
+        ap_by_pid,
+        name_nat_canonical,
+        _exact_name_nats,
+        player_prominence,
+    ) = _load_canonical_all_players_index(base_dir)
+
+    # 2. Load historical careers (only used for prominence & club links; identity resolved via all_players.json)
     hist_file = os.path.join(base_dir, "historical_careers.json")
     hist_careers = {}
     if os.path.exists(hist_file):
@@ -147,17 +182,30 @@ def load_data():
             hist_careers = json.load(f)
         for h_name, d in hist_careers.items():
             norm = normalize_name(h_name).lower()
-            h_nat = clean_nation_name(d.get("nationality", ""))
             player_prominence[norm] = max(player_prominence[norm], 100_000_000.0)
-            if h_nat:
-                key = (norm, h_nat)
-                if key not in name_nat_canonical:
-                    name_nat_canonical[key] = {
-                        "name": h_name,
-                        "nationality": h_nat,
-                        "position": d.get("position", ""),
-                        "mv": 100_000_000.0,
-                    }
+
+    def _resolve_entity(pid, raw_name, raw_nat):
+        """Resolve a player record to (entity_key, canonical_name, canonical_nat) from all_players.json."""
+        pid_int = None
+        if pid is not None:
+            try:
+                pid_int = int(pid)
+            except (ValueError, TypeError):
+                pid_int = None
+
+        if pid_int is not None and pid_int in ap_by_pid:
+            rec = ap_by_pid[pid_int]
+            if rec["name"] and rec["nationality"]:
+                return pid_int, rec["name"], rec["nationality"]
+            return None
+
+        nat = clean_nation_name(raw_nat)
+        norm = normalize_name(raw_name).lower() if raw_name else ""
+        if norm and nat and (norm, nat) in name_nat_canonical:
+            rec = name_nat_canonical[(norm, nat)]
+            ekey = rec["player_id"] if rec.get("player_id") is not None else ("fallback", norm, nat)
+            return ekey, rec["name"], rec["nationality"]
+        return None
 
     # 3. Load Davidcariboo dataset with dynamic path resolution
     try:
@@ -176,31 +224,35 @@ def load_data():
 
     df_players = pd.read_csv(os.path.join(dc_path, "players.csv"), low_memory=False)
 
-    # Map player_id -> (canonical_name, nationality, prominence)
+    # Map player_id -> canonical all_players.json entity (key, name, nationality, prominence)
     pid_meta = {}
     for r in df_players.itertuples(index=False):
         pid = r.player_id
         pname = str(r.name) if pd.notna(r.name) else ""
         if not pname or pname == "nan":
             continue
-        nat = (
-            clean_nation_name(str(r.country_of_citizenship))
-            if pd.notna(r.country_of_citizenship)
-            else ""
-        )
+        raw_nat = str(r.country_of_citizenship) if pd.notna(r.country_of_citizenship) else ""
         mv = (
             float(r.highest_market_value_in_eur) if pd.notna(r.highest_market_value_in_eur) else 0.0
         )
         caps = float(r.international_caps) if pd.notna(r.international_caps) else 0.0
-        norm = normalize_name(pname).lower()
         prom = mv + (caps * 1_000_000.0)
-        player_prominence[norm] = max(player_prominence[norm], prom)
 
-        # Resolve best canonical name for this player entity
-        canon = name_nat_canonical.get((norm, nat), {}).get("name", pname)
-        pid_meta[pid] = {"name": canon, "nationality": nat, "prominence": prom}
+        resolved = _resolve_entity(pid, pname, raw_nat)
+        if not resolved:
+            continue
+        ekey, canon_name, canon_nat = resolved
+        canon_norm = normalize_name(canon_name).lower()
+        player_prominence[canon_norm] = max(player_prominence[canon_norm], prom)
+        pid_meta[int(pid)] = {
+            "entity_key": ekey,
+            "name": canon_name,
+            "nationality": canon_nat,
+            "prominence": prom,
+        }
 
-    club_nat_players = defaultdict(lambda: defaultdict(set))
+    # Key pools by entity_key -> canonical_name to keep homonyms distinct and avoid string collisions
+    club_nat_entities = defaultdict(lambda: defaultdict(dict))
     club_id_to_name = {c["club_id"]: c["name"] for c in MAJOR_CLUBS}
     major_club_names = {c["name"] for c in MAJOR_CLUBS}
     target_cids = set(club_id_to_name.keys())
@@ -214,9 +266,9 @@ def load_data():
     df_app_filtered = df_app[df_app["player_club_id"].isin(target_cids)]
     for r in df_app_filtered.itertuples(index=False):
         cname = club_id_to_name.get(r.player_club_id)
-        meta = pid_meta.get(r.player_id)
+        meta = pid_meta.get(int(r.player_id)) if pd.notna(r.player_id) else None
         if cname and meta and meta["nationality"] and meta["name"]:
-            club_nat_players[cname][meta["nationality"]].add(meta["name"])
+            club_nat_entities[cname][meta["nationality"]][meta["entity_key"]] = meta["name"]
 
     # Transfers (vectorized filter, senior relevance)
     df_tr = pd.read_csv(os.path.join(dc_path, "transfers.csv"), low_memory=False)
@@ -230,14 +282,15 @@ def load_data():
         fee = float(r.transfer_fee) if pd.notna(r.transfer_fee) else 0.0
         mv = float(r.market_value_in_eur) if pd.notna(r.market_value_in_eur) else 0.0
         if fee > 0 or mv >= 1_000_000:
-            meta = pid_meta.get(r.player_id)
+            meta = pid_meta.get(int(r.player_id)) if pd.notna(r.player_id) else None
             if meta and meta["nationality"] and meta["name"]:
+                ekey = meta["entity_key"]
                 p_canon = meta["name"]
                 p_nat = meta["nationality"]
                 if r.from_club_id in club_id_to_name:
-                    club_nat_players[club_id_to_name[r.from_club_id]][p_nat].add(p_canon)
+                    club_nat_entities[club_id_to_name[r.from_club_id]][p_nat][ekey] = p_canon
                 if r.to_club_id in club_id_to_name:
-                    club_nat_players[club_id_to_name[r.to_club_id]][p_nat].add(p_canon)
+                    club_nat_entities[club_id_to_name[r.to_club_id]][p_nat][ekey] = p_canon
 
     # 4. Load Salimt dataset for comprehensive transfer & career coverage
     try:
@@ -275,14 +328,18 @@ def load_data():
 
             for r in df_salimt_p.itertuples(index=False):
                 pname = r.clean_name
-                if not pname:
+                if not pname or pd.isna(r.player_id):
                     continue
-                nat = clean_nation_name(str(r.citizenship)) if pd.notna(r.citizenship) else ""
-                if not nat:
+                raw_nat = str(r.citizenship) if pd.notna(r.citizenship) else ""
+                resolved = _resolve_entity(r.player_id, pname, raw_nat)
+                if not resolved:
                     continue
-                norm = normalize_name(pname).lower()
-                canon = name_nat_canonical.get((norm, nat), {}).get("name", pname)
-                salimt_pid_meta[r.player_id] = {"name": canon, "nationality": nat}
+                ekey, canon_name, canon_nat = resolved
+                salimt_pid_meta[int(r.player_id)] = {
+                    "entity_key": ekey,
+                    "name": canon_name,
+                    "nationality": canon_nat,
+                }
 
             df_salimt_t = pd.read_csv(
                 trans_file,
@@ -304,9 +361,13 @@ def load_data():
             ]
 
             for r in df_salimt_t.itertuples(index=False):
-                meta = salimt_pid_meta.get(r.player_id) or pid_meta.get(r.player_id)
+                if pd.isna(r.player_id):
+                    continue
+                pid_int = int(r.player_id)
+                meta = pid_meta.get(pid_int) or salimt_pid_meta.get(pid_int)
                 if not meta or not meta["nationality"] or not meta["name"]:
                     continue
+                ekey = meta["entity_key"]
                 p_canon = meta["name"]
                 p_nat = meta["nationality"]
                 try:
@@ -319,21 +380,22 @@ def load_data():
                     tid = None
 
                 if fid and fid in club_id_to_name:
-                    club_nat_players[club_id_to_name[fid]][p_nat].add(p_canon)
+                    club_nat_entities[club_id_to_name[fid]][p_nat][ekey] = p_canon
                 if tid and tid in club_id_to_name:
-                    club_nat_players[club_id_to_name[tid]][p_nat].add(p_canon)
+                    club_nat_entities[club_id_to_name[tid]][p_nat][ekey] = p_canon
 
-    # 5. Historical careers
+    # 5. Historical careers (resolved against all_players.json by (norm_name, nat))
     for h_name, d in hist_careers.items():
-        h_nat = clean_nation_name(d.get("nationality", ""))
-        if not h_nat:
+        resolved = _resolve_entity(d.get("player_id"), h_name, d.get("nationality", ""))
+        if not resolved:
             continue
+        ekey, canon_name, canon_nat = resolved
         for c in d.get("clubs", []):
             clean_c = clean_club_name(c)
             if clean_c in major_club_names:
-                club_nat_players[clean_c][h_nat].add(h_name)
+                club_nat_entities[clean_c][canon_nat][ekey] = canon_name
 
-    # 6. Manual specific historical enrichments
+    # 6. Manual specific historical enrichments (resolved against all_players.json)
     manual_stars = [
         ("Eiður Guðjohnsen", "Barcelona", "Iceland"),
         ("Gary Lineker", "Barcelona", "England"),
@@ -393,25 +455,29 @@ def load_data():
     ]
 
     for s_name, s_club, s_nat in manual_stars:
-        norm = normalize_name(s_name).lower()
-        clean_nat = clean_nation_name(s_nat)
-        if s_club in major_club_names and clean_nat:
-            club_nat_players[s_club][clean_nat].add(s_name)
+        resolved = _resolve_entity(None, s_name, s_nat)
+        if not resolved:
+            continue
+        ekey, canon_name, canon_nat = resolved
+        if s_club in major_club_names:
+            club_nat_entities[s_club][canon_nat][ekey] = canon_name
+        norm = normalize_name(canon_name).lower()
         player_prominence[norm] = max(player_prominence[norm], 100_000_000.0)
 
-    # Sort each nation's players by prominence descending and deduplicate spelling variants
+    # Sort each nation's players by prominence descending while preserving exact all_players.json names
     club_nat_sorted = {}
     club_nat_prominence = {}
 
     for mc in MAJOR_CLUBS:
         cname = mc["name"]
-        nats = club_nat_players.get(cname, {})
+        nats = club_nat_entities.get(cname, {})
         nat_sorted = {}
         nat_prom = {}
-        for nat, plist in nats.items():
-            plist_dedup = deduplicate_canonical_names(plist)
+        for nat, entity_map in nats.items():
+            # Preserve exact canonical names keyed by entity_id (no cross-spelling flip)
+            unique_names = list(dict.fromkeys(entity_map.values()))
             plist_sorted = sorted(
-                plist_dedup,
+                unique_names,
                 key=lambda x: player_prominence.get(normalize_name(x).lower(), 0),
                 reverse=True,
             )
@@ -423,7 +489,7 @@ def load_data():
         club_nat_prominence[cname] = nat_prom
 
     print(
-        f"Data loading complete! Mapped {len(club_nat_sorted)} clubs with entity-level nationality isolation."
+        f"Data loading complete! Mapped {len(club_nat_sorted)} clubs with player_id-keyed nationality isolation."
     )
     return club_nat_sorted, club_nat_prominence, player_prominence
 
@@ -826,57 +892,35 @@ def enrich_existing_puzzles(club_nat_players, player_prominence):
     return df_out
 
 
-def canonicalize_existing_puzzles():
-    """Canonicalize alias-only player names in daily_passport_fc_games.csv offline using canonicalized all_players.json."""
-    base_dir = os.path.dirname(os.path.abspath(__file__))
-    all_players_file = os.path.join(base_dir, "all_players.json")
-    out_csv = os.path.join(base_dir, "daily_passport_fc_games.csv")
+def canonicalize_existing_puzzles(out_csv=None, base_dir=None):
+    """Canonicalize player names and enforce all_players.json nationality parity in daily_passport_fc_games.csv offline."""
+    if base_dir is None:
+        base_dir = os.path.dirname(os.path.abspath(__file__))
+    if out_csv is None:
+        out_csv = os.path.join(base_dir, "daily_passport_fc_games.csv")
     if not os.path.exists(out_csv):
         return None
 
-    with open(all_players_file, "r", encoding="utf-8") as f:
-        raw_players_data = json.load(f)
-    canon_players = filter_and_canonicalize_players(raw_players_data, load_aliases_config())
+    (
+        _canon_players,
+        _ap_by_pid,
+        by_norm_nat,
+        exact_name_nats,
+        player_prominence,
+    ) = _load_canonical_all_players_index(base_dir)
 
-    primary_names = {p["Name"] for p in canon_players if p.get("Name")}
-    by_norm_nat = {}
-    alias_to_primary_nat = {}
-    alias_to_primary = {}
-    player_prominence = defaultdict(float)
-
-    for p in canon_players:
-        pname = p.get("Name", "")
-        if not pname or re.search(r"\(\s*all\s*\)$", pname, re.I):
-            continue
-        nat = clean_nation_name(p.get("Nationality", ""))
-        mv = float(p.get("MarketValue") or 0.0)
-        norm = normalize_name(pname).lower()
-        player_prominence[norm] = max(player_prominence[norm], mv)
-        if nat:
-            k = (norm, nat)
-            if k not in by_norm_nat or mv > by_norm_nat[k][1]:
-                by_norm_nat[k] = (pname, mv)
-        for a in p.get("Aliases") or []:
-            if not a or a == pname or a in primary_names:
-                continue
-            if nat:
-                ak = (a, nat)
-                if ak not in alias_to_primary_nat or mv > alias_to_primary_nat[ak][1]:
-                    alias_to_primary_nat[ak] = (pname, mv)
-            if a not in alias_to_primary or mv > alias_to_primary[a][1]:
-                alias_to_primary[a] = (pname, mv)
-
-    def _resolve_name(name, nat):
-        if name in primary_names:
+    def _resolve_for_nationality(name, nat):
+        if not name or not nat:
+            return None
+        # Exact match in all_players.json with matching nationality
+        if name in exact_name_nats and nat in exact_name_nats[name]:
             return name
-        if (name, nat) in alias_to_primary_nat:
-            return alias_to_primary_nat[(name, nat)][0]
+        # Normalized-name or alias match in all_players.json for the step's exact nationality
         nk = (normalize_name(name).lower(), nat)
         if nk in by_norm_nat:
-            return by_norm_nat[nk][0]
-        if name in alias_to_primary:
-            return alias_to_primary[name][0]
-        return name
+            return by_norm_nat[nk]["name"]
+        # Nationality contradicts all_players.json (or player absent for this nationality) -> drop
+        return None
 
     with open(out_csv, "r", encoding="utf-8", newline="") as f:
         reader = csv.DictReader(f)
@@ -884,22 +928,27 @@ def canonicalize_existing_puzzles():
         rows = list(reader)
 
     replaced = 0
+    removed = 0
     for row in rows:
         nat = clean_nation_name(row.get("nationality", ""))
+        row["nationality"] = nat
         vp = json.loads(row["valid_players"])
-        sp = json.loads(row["sample_players"])
-        new_vp_raw = []
+        new_vp = []
+        seen = set()
         for x in vp:
-            rx = _resolve_name(x, nat)
+            rx = _resolve_for_nationality(x, nat)
+            if rx is None:
+                removed += 1
+                continue
             if rx != x:
                 replaced += 1
-            new_vp_raw.append(rx)
-        new_vp = deduplicate_canonical_names(new_vp_raw)
+            if rx not in seen:
+                seen.add(rx)
+                new_vp.append(rx)
         new_vp = sorted(
             new_vp, key=lambda x: player_prominence.get(normalize_name(x).lower(), 0), reverse=True
         )
-        new_sp_raw = [_resolve_name(x, nat) for x in sp]
-        new_sp = deduplicate_canonical_names(new_sp_raw)[:3]
+        new_sp = new_vp[:3]
         row["valid_players"] = json.dumps(new_vp, ensure_ascii=False)
         row["sample_players"] = json.dumps(new_sp, ensure_ascii=False)
         row["pool_size"] = str(len(new_vp))
@@ -908,7 +957,9 @@ def canonicalize_existing_puzzles():
         writer = csv.DictWriter(f, fieldnames=fieldnames)
         writer.writeheader()
         writer.writerows(rows)
-    print(f"Canonicalized {replaced} alias-only player entries in {out_csv}")
+    print(
+        f"Canonicalized {replaced} entries and removed {removed} nationality contradictions in {out_csv}"
+    )
     return rows
 
 

@@ -1251,7 +1251,11 @@
       input.setAttribute('aria-expanded', 'false');
       removeAttr(input, 'aria-activedescendant');
       activeIndex = -1;
-      if (clearItems) currentItems = [];
+      if (clearItems) {
+        currentItems = [];
+        activeRenderPools = null;
+        activeRenderQuery = '';
+      }
       clearTimeout(statusTimer);
     }
 
@@ -1347,6 +1351,8 @@
     const SYNC_INDEX_THRESHOLD = 500;
     const poolIndexCache = new WeakMap();
     let localPoolIndex = null;
+    let activeRenderPools = null;
+    let activeRenderQuery = '';
 
     function createPoolIndex(items) {
       const poolItems = Array.isArray(items) ? items : [];
@@ -1447,6 +1453,19 @@
           if (pool.indexedCount >= dataLen) {
             pool.indexComplete = true;
             pool.cancelIdle();
+            if (
+              activeRenderPools &&
+              activeRenderQuery &&
+              activeRenderPools.includes(pool.items) &&
+              !list.classList.contains('hidden') &&
+              (input.value || '').trim() === activeRenderQuery
+            ) {
+              const refreshed = searchAndRankPools(activeRenderPools, activeRenderQuery).slice(
+                0,
+                maxResults
+              );
+              renderList(refreshed, activeRenderQuery, { fetchError: lastFetchError });
+            }
           } else {
             pool.scheduleIdle();
           }
@@ -2114,7 +2133,9 @@
       }
       if (!catalogType) {
         lastFetchError = false;
-        const matches = searchAndRankPools([cfg.data], q).slice(0, maxResults);
+        activeRenderPools = [cfg.data];
+        activeRenderQuery = q;
+        const matches = searchAndRankPools(activeRenderPools, q).slice(0, maxResults);
         renderList(matches, q, { fetchError: false });
         return Promise.resolve(matches);
       }
@@ -2122,7 +2143,9 @@
       const cached = FootyCatalog.getCachedForQuery(catalogType, q);
       if (cached !== null) {
         lastFetchError = false;
-        const matches = searchAndRankPools([cfg.data, cached], q).slice(0, maxResults);
+        activeRenderPools = [cfg.data, cached];
+        activeRenderQuery = q;
+        const matches = searchAndRankPools(activeRenderPools, q).slice(0, maxResults);
         renderList(matches, q, { fetchError: false });
         return Promise.resolve(matches);
       }
@@ -2150,7 +2173,9 @@
           const failed = !(res && res.ok);
           lastFetchError = failed;
           const poolSource = failed ? FootyCatalog.getLoadedItems(catalogType) : res.items;
-          const matches = searchAndRankPools([cfg.data, poolSource], q).slice(0, maxResults);
+          activeRenderPools = [cfg.data, poolSource];
+          activeRenderQuery = q;
+          const matches = searchAndRankPools(activeRenderPools, q).slice(0, maxResults);
           renderList(matches, q, { fetchError: failed });
           if (opts && opts.focusInput) input.focus();
           return matches;
@@ -3968,6 +3993,21 @@
                                 <span>${allDoneText}</span>
                             </a>
                         `;
+
+            const allDoneCtaEl =
+              (typeof ctaWrap.querySelector === 'function'
+                ? ctaWrap.querySelector('#fa-modal-all-done-cta')
+                : null) || document.getElementById('fa-modal-all-done-cta');
+            if (allDoneCtaEl && typeof allDoneCtaEl.addEventListener === 'function') {
+              allDoneCtaEl.addEventListener('click', () => {
+                trackEvent('all_done_hub_cta_click', {
+                  from_game: activeGameId || 'unknown',
+                  to_game: 'lobby',
+                  daily_completed: snapshot.completed,
+                  locale: snapshot.locale,
+                });
+              });
+            }
           }
         }
       } catch (_) {}
@@ -6878,6 +6918,67 @@
   }
 
   // ── Feedback System ──────────────────────────────────────
+  function classifyNonGameRoute(pathname) {
+    if (!pathname || typeof pathname !== 'string') return 'lobby';
+    let normalized = pathname.trim().toLowerCase();
+    if (!normalized) return 'lobby';
+    if (!normalized.startsWith('/')) normalized = '/' + normalized;
+    normalized = normalized.replace(/\/{2,}/g, '/');
+
+    if (
+      normalized === '/' ||
+      normalized === '/index.html' ||
+      normalized === '/es' ||
+      normalized === '/es/' ||
+      normalized === '/es/index.html'
+    ) {
+      return 'lobby';
+    }
+
+    const stripped = normalized.startsWith('/es/') ? normalized.slice(3) : normalized;
+
+    if (
+      stripped === '/guides' ||
+      stripped.startsWith('/guides/') ||
+      stripped === '/guias' ||
+      stripped.startsWith('/guias/')
+    ) {
+      return 'guides';
+    }
+    if (
+      stripped === '/leagues' ||
+      stripped.startsWith('/leagues/') ||
+      stripped === '/ligas' ||
+      stripped.startsWith('/ligas/')
+    ) {
+      return 'leagues';
+    }
+    if (
+      stripped === '/answers' ||
+      stripped.startsWith('/answers/') ||
+      stripped === '/respuestas' ||
+      stripped.startsWith('/respuestas/')
+    ) {
+      return 'answers';
+    }
+    if (stripped === '/trivia' || stripped.startsWith('/trivia/')) {
+      return 'trivia';
+    }
+
+    const cleanStandalone = stripped.replace(/\/+$/, '');
+    if (cleanStandalone === '/contact' || cleanStandalone === '/contact.html') return 'contact';
+    if (cleanStandalone === '/report-bug' || cleanStandalone === '/report-bug.html')
+      return 'report_bug';
+    if (cleanStandalone === '/about' || cleanStandalone === '/about.html') return 'about';
+    if (cleanStandalone === '/privacy' || cleanStandalone === '/privacy.html') return 'privacy';
+    if (cleanStandalone === '/terms' || cleanStandalone === '/terms.html') return 'terms';
+    if (cleanStandalone === '/marketing' || cleanStandalone === '/marketing.html')
+      return 'marketing';
+    if (cleanStandalone === '/404' || cleanStandalone === '/404.html') return '404';
+
+    return 'lobby';
+  }
+
   function getActiveGameMetadata() {
     const path =
       typeof window !== 'undefined' &&
@@ -6886,7 +6987,7 @@
         ? window.location.pathname
         : '';
     const gameIdMatch = path.match(/\/games\/([a-zA-Z0-9_-]+?)(?:_d\d+)?\.html/);
-    const gameId = gameIdMatch ? gameIdMatch[1] : 'lobby';
+    const gameId = gameIdMatch ? gameIdMatch[1] : classifyNonGameRoute(path);
     const isBackInTime = /_d\d+\.html$/.test(path);
     const locale = path === '/es' || path.startsWith('/es/') ? 'es' : 'en';
 
@@ -7090,6 +7191,8 @@
     if (params.streak !== undefined) payload.streak = params.streak;
     if (params.is_returning_player !== undefined)
       payload.is_returning_player = params.is_returning_player;
+    if (params.source_locale !== undefined) payload.source_locale = params.source_locale;
+    if (params.target_locale !== undefined) payload.target_locale = params.target_locale;
 
     // Bridge to Google Analytics 4 (gtag)
     // Skip manual page_view forwarding because gtag("config", "G-8BC1041NX3")
@@ -7129,6 +7232,8 @@
         if (payload.streak !== undefined) gtagParams.streak = payload.streak;
         if (payload.is_returning_player !== undefined)
           gtagParams.is_returning_player = payload.is_returning_player;
+        if (payload.source_locale !== undefined) gtagParams.source_locale = payload.source_locale;
+        if (payload.target_locale !== undefined) gtagParams.target_locale = payload.target_locale;
         window.gtag('event', eventName, gtagParams);
       } catch (gtagErr) {
         // Ignore analytics dispatch errors
@@ -7919,8 +8024,132 @@
     });
   }
 
-  // ── Language Switcher Integration ────────────────────────
+  // ── Language Switcher & Delegated CTA Tracking ───────────
+  let hasBoundDelegatedAnalyticsTracking = false;
+
+  function resolveLanguageSwitchTargetLocale(linkEl) {
+    if (!linkEl) return '';
+    const getAttr = (name) =>
+      typeof linkEl.getAttribute === 'function' ? linkEl.getAttribute(name) : null;
+    const explicit =
+      getAttr('data-target-lang') ||
+      (linkEl.dataset && linkEl.dataset.targetLang) ||
+      getAttr('hreflang') ||
+      getAttr('lang');
+    if (explicit) {
+      const norm = String(explicit).trim().toLowerCase().slice(0, 2);
+      if (norm === 'en' || norm === 'es') return norm;
+    }
+    const onclickAttr = getAttr('onclick') || '';
+    const onclickMatch = String(onclickAttr).match(/setLang\(\s*['"](en|es)['"]\s*\)/i);
+    if (onclickMatch) return onclickMatch[1].toLowerCase();
+    const hrefAttr = getAttr('href') || linkEl.href || '';
+    if (/(?:^|\/)es(?:\/|$)/i.test(String(hrefAttr))) return 'es';
+    const text = String(linkEl.textContent || '')
+      .trim()
+      .toLowerCase();
+    if (text === 'es' || text === 'en') return text;
+    return getActiveLocale() === 'es' ? 'en' : 'es';
+  }
+
+  function handleLanguageSwitcherClick(linkEl, event) {
+    if (!linkEl) return;
+    if (event && event.__faLangSwitchTracked) return;
+    if (event && typeof event === 'object') {
+      event.__faLangSwitchTracked = true;
+    }
+    const sourceLocale = getActiveLocale();
+    const targetLocale = resolveLanguageSwitchTargetLocale(linkEl);
+    const meta = getActiveGameMetadata();
+    trackEvent('language_switch_click', {
+      gameId: meta.gameId,
+      locale: sourceLocale,
+      source_locale: sourceLocale,
+      target_locale: targetLocale,
+      extraDetails: `from: ${sourceLocale} | to: ${targetLocale}`,
+    });
+  }
+
+  function findClosestAnchor(target, selector) {
+    if (!target) return null;
+    if (typeof target.closest === 'function') {
+      return target.closest(selector);
+    }
+    let node = target;
+    let guard = 0;
+    while (node && guard < 12) {
+      const tag = String(node.tagName || '').toUpperCase();
+      if (tag === 'A') {
+        if (selector === 'a[href]') {
+          const href =
+            typeof node.getAttribute === 'function' ? node.getAttribute('href') : node.href;
+          return href ? node : null;
+        }
+        if (selector === '#lang-switcher a') {
+          let parent = node.parentNode || node.parentElement;
+          let pGuard = 0;
+          while (parent && pGuard < 6) {
+            if (parent.id === 'lang-switcher') return node;
+            parent = parent.parentNode || parent.parentElement;
+            pGuard += 1;
+          }
+          return null;
+        }
+        return node;
+      }
+      node = node.parentNode || node.parentElement;
+      guard += 1;
+    }
+    return null;
+  }
+
+  function initDelegatedAnalyticsTracking() {
+    if (hasBoundDelegatedAnalyticsTracking) return;
+    const delegateRoot =
+      typeof document !== 'undefined' &&
+      document.body &&
+      typeof document.body.addEventListener === 'function'
+        ? document.body
+        : typeof document !== 'undefined' && typeof document.addEventListener === 'function'
+          ? document
+          : null;
+    if (!delegateRoot) return;
+    hasBoundDelegatedAnalyticsTracking = true;
+
+    delegateRoot.addEventListener('click', (event) => {
+      const target = event && event.target;
+      if (!target) return;
+
+      const langLink = findClosestAnchor(target, '#lang-switcher a');
+      if (langLink) {
+        handleLanguageSwitcherClick(langLink, event);
+        return;
+      }
+
+      const meta = getActiveGameMetadata();
+      if (meta.gameId !== 'answers') return;
+
+      const anchor = findClosestAnchor(target, 'a[href]');
+      if (!anchor) return;
+      const href =
+        (typeof anchor.getAttribute === 'function' ? anchor.getAttribute('href') : null) ||
+        anchor.href ||
+        '';
+      const archiveMatch = String(href).match(
+        /(?:^|\/)(?:es\/)?games\/([a-zA-Z0-9_-]+)_d(\d+)\.html(?:[?#].*)?$/i
+      );
+      if (!archiveMatch) return;
+
+      trackEvent('archive_replay_click', {
+        game_id: archiveMatch[1],
+        days_ago: parseInt(archiveMatch[2], 10),
+        extraDetails: 'surface: answers_hub',
+      });
+    });
+  }
+
   function initLanguageSwitcher(containerId = 'lang-switcher') {
+    initDelegatedAnalyticsTracking();
     if (typeof FootyI18n === 'undefined') return;
     const container = document.getElementById(containerId);
     if (container) {
@@ -7930,10 +8159,20 @@
       const enLabel = isEs ? '<span lang="en">EN</span>' : 'EN';
       const esLabel = !isEs ? '<span lang="es">ES</span>' : 'ES';
       container.innerHTML = `
-                <a href="${FootyI18n.getCounterpartUrl('en')}" onclick="FootyI18n.setLang('en')" class="px-2 py-0.5 rounded transition-all ${!isEs ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="${enTitle}" hreflang="en">${enLabel}</a>
+                <a href="${FootyI18n.getCounterpartUrl('en')}" onclick="FootyI18n.setLang('en')" data-target-lang="en" class="px-2 py-0.5 rounded transition-all ${!isEs ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="${enTitle}" hreflang="en">${enLabel}</a>
                 <span class="text-white/20 text-[10px] select-none">|</span>
-                <a href="${FootyI18n.getCounterpartUrl('es')}" onclick="FootyI18n.setLang('es')" class="px-2 py-0.5 rounded transition-all ${isEs ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="${esTitle}" hreflang="es">${esLabel}</a>
+                <a href="${FootyI18n.getCounterpartUrl('es')}" onclick="FootyI18n.setLang('es')" data-target-lang="es" class="px-2 py-0.5 rounded transition-all ${isEs ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="${esTitle}" hreflang="es">${esLabel}</a>
             `;
+      if (typeof container.querySelectorAll === 'function') {
+        const links = container.querySelectorAll('a');
+        if (links && typeof links.forEach === 'function') {
+          links.forEach((link) => {
+            if (link && typeof link.addEventListener === 'function') {
+              link.addEventListener('click', (event) => handleLanguageSwitcherClick(link, event));
+            }
+          });
+        }
+      }
     }
   }
 
@@ -7943,274 +8182,217 @@
     const i = s.indexOf('|');
     return i === -1 ? s : isEs ? s.slice(i + 1) : s.slice(0, i);
   };
-  const mkVar = (n) => [
-    `Start with **${n} lives**. Rejected? **Appeal with VAR.**`,
-    `Empiezas con **${n} vidas**. ¿Válido? **Apela con el VAR.**`,
-  ];
+  const mkVar = (n) =>
+    `**${n} lives.** Rejected? **Appeal with VAR.**|**${n} vidas.** ¿Válido? **Apela con VAR.**`;
+  const mkMiss = (n) =>
+    `**${n} lives.** Misses open next clue.|**${n} vidas.** Fallos abren pista.`;
   const v5 = mkVar(5);
   const v6 = mkVar(6);
-  const mkOb = (initialLives, hasVar, example, en, es, extra) =>
-    Object.assign({ initialLives, hasVar, example, rules: { en, es } }, extra || {});
+  const tapH = (en, es) => `**Tap ${en}** for hints.|**Toca ${es}** para pistas.`;
+  const mkOb = (initialLives, hasVar, kind, exArgs, rulesBi, extra) =>
+    Object.assign(
+      {
+        initialLives,
+        hasVar,
+        example: Object.assign({ kind }, exArgs),
+        rules: {
+          en: rulesBi.map((r) => biPick(r, false)),
+          es: rulesBi.map((r) => biPick(r, true)),
+        },
+      },
+      extra || {}
+    );
 
   const ONBOARDING_REGISTRY = {
     anyone_but: mkOb(
       5,
       true,
+      'anyone_but',
       {
-        kind: 'anyone_but',
         ex: 'EXCLUDED: Cristiano Ronaldo|EXCLUIDO: Cristiano Ronaldo',
-        no: 'Cannot guess|No elegible',
+        no: 'No',
         t: [
           ['Real Madrid', 'K. Benzema', 'h'],
           ["Ballon d'Or|Balón de Oro", 'K. Benzema', 'h'],
-          ['100+ UCL', 'Empty|Vacío'],
+          ['100+ UCL', '—'],
         ],
-        c: 'Multi-Hit: 1 guess fills 2 tables|Acierto múltiple: 1 intento llena 2 tablas',
+        c: 'Multi-Hit: 1 fills 2|Acierto múltiple: llena 2',
       },
       [
-        '**Fill all 3 tables** — skip the excluded star.',
-        '**Multi-Hit:** 1 player fills every matching table.',
-        v5[0],
-      ],
-      [
-        '**Llena las 3 tablas** — sin la estrella excluida.',
-        '**Acierto múltiple:** 1 jugador llena varias tablas.',
-        v5[1],
+        '**Fill 3 tables** — skip the excluded star.|**Llena 3 tablas** sin el excluido.',
+        '**Multi-Hit:** 1 guess fills matching tables.|**Acierto múltiple:** llena varias tablas.',
+        v5,
       ]
     ),
     club_connect: mkOb(
       3,
       false,
+      'tiles',
       {
-        kind: 'tiles',
         h: '5 SIGNINGS → 1 CLUB|5 FICHAJES → 1 CLUB',
         t: [
           ['#1 €12M', 'Open|Visible', 'h'],
           ['#2 €35M', 'Locked|Oculto'],
           ['#5 €85M', 'Locked|Oculto'],
         ],
-        c: 'Misses cost 1 life & open next signing|Fallos restan 1 vida y abren pista',
       },
       [
-        '**Name the club** that signed all 5 players.',
-        '**Cheapest to record fee** — solve early.',
-        '**3 lives.** Each miss reveals the next player.',
-      ],
-      [
-        '**Adivina el club** que fichó a los 5.',
-        '**Del fichaje barato al récord** — acierta pronto.',
-        '**3 vidas.** Cada fallo revela otro jugador.',
+        '**Name the club** of 5 signings.|**Adivina el club** de 5 fichajes.',
+        '**Cheapest to record fee.**|**De menor a mayor coste.**',
+        mkMiss(3),
       ]
     ),
     passport_fc: mkOb(
       5,
       true,
+      'tiles',
       {
-        kind: 'tiles',
         h: 'FC BARCELONA',
         cols: 4,
         t: [
-          ['T1', 'Brazil ✓|Brasil ✓', 'h'],
-          ['T2', 'Croatia ✓|Croacia ✓', 'h'],
-          ['T3', 'Japan ?|Japón ?', 'a'],
-          ['Unicorn|Unicornio', '1 Player|1 Jug.'],
+          ['T1', 'BRA ✓', 'h'],
+          ['T2', 'FRA ✓', 'h'],
+          ['T3', 'JPN ?', 'a'],
+          ['Unicorn|Unicornio', '1'],
         ],
-        c: 'Clear 4 tiers to the Unicorn|Supera 4 niveles al Unicornio',
       },
       [
-        '**Name a player** for both club & nation.',
-        '**4 escalating tiers** ending in a Unicorn.',
-        v5[0],
-      ],
-      ['**Nombra un jugador** del club y país.', '**4 niveles** hasta el Unicornio final.', v5[1]]
+        '**Name a player** for club & nation.|**Nombra un jugador** de club y país.',
+        '**4 tiers** to the Unicorn.|**4 niveles** al Unicornio.',
+        v5,
+      ]
     ),
     top_transfers: mkOb(
       5,
       true,
+      'rows',
       {
-        kind: 'rows',
         h: 'TOP 10 · REAL MADRID',
         r: [
-          ['#1', 'E. Hazard', '€120M', 'h'],
-          ['#2', 'J. Bellingham', '€113M', 'h'],
-          ['#3', '???', 'Fee/Year|Coste/Año'],
+          ['#1', 'K. Benzema', '€35M', 'h'],
+          ['#2', 'L. Figo', '€60M', 'h'],
+          ['#3', '???', 'Hint|Pista'],
         ],
-        c: 'Top 10 signings (no loans)|Top 10 fichajes (sin cesiones)',
       },
-      [
-        '**Name the top 10 signings** for today’s club/nation.',
-        '**Tap locked rows** for free fee & year hints.',
-        v5[0],
-      ],
-      [
-        '**Adivina los 10 fichajes récord** de hoy.',
-        '**Pistas de importe y año** sin perder vidas.',
-        v5[1],
-      ]
+      ['**Name top 10 signings.**|**Adivina los 10 fichajes.**', tapH('rows', 'filas'), v5]
     ),
     top_scorers: mkOb(
       6,
       true,
+      'rows',
       {
-        kind: 'rows',
-        h: 'TOP 10 · PREMIER LEAGUE',
+        h: 'TOP 10 · LALIGA',
         r: [
-          ['#1', 'E. Haaland', '36 G', 'h'],
-          ['#2', 'H. Kane', '30 G', 'h'],
-          ['#3', '???', 'Club/Nation|Club/País'],
+          ['#1', 'K. Benzema', '30 G', 'h'],
+          ['#2', 'L. Figo', '18 G', 'h'],
+          ['#3', '???', 'Hint|Pista'],
         ],
-        c: 'Name all 10 ranked scorers|Nombra a los 10 goleadores',
       },
-      [
-        '**Name the top 10 scorers** on today’s board.',
-        '**Unlock club & nation hints** anytime.',
-        v6[0],
-      ],
-      [
-        '**Nombra al top 10 goleadores** de hoy.',
-        '**Pistas de club y país** cuando quieras.',
-        v6[1],
-      ]
+      ['**Name top 10 scorers.**|**Nombra los 10 goleadores.**', tapH('rows', 'filas'), v6]
     ),
     transfer_destination: mkOb(
       5,
       false,
+      'chain',
       {
-        kind: 'chain',
         h: 'REVERSE CAREER|CARRERA INVERSA',
-        n: [['Al-Nassr'], ['Man Utd ✓', 'h'], ['? Prev|? Ant.', 'a']],
+        n: [['Real Madrid'], ['Man Utd ✓', 'h'], ['?']],
         ar: '←',
-        c: 'Trace clubs backward to origin|Retrocede del último al origen',
       },
       [
-        '**Work backward** from the star’s latest club.',
-        '**Use year & fee clues** (transfers & loans).',
-        '**5 lives.** Complete the full career path.',
-      ],
-      [
-        '**Retrocede club a club** desde el último.',
-        '**Pistas de año e importe** (traspasos y cesiones).',
-        '**5 vidas.** Completa toda la carrera.',
+        '**Trace clubs backward.**|**Retrocede club a club.**',
+        '**Use year & fee clues.**|**Usa pistas de año.**',
+        '**5 lives.** Finish the career.|**5 vidas.** Completa la carrera.',
       ]
     ),
     player_chain: mkOb(
       5,
       true,
+      'chain',
       {
-        kind: 'chain',
         h: 'CLUB CHAIN|CADENA',
         n: [
           ['Ajax', 'h'],
-          ['Juventus', 'h'],
-          ['Inter', 'a'],
+          ['Inter', 'h'],
+          ['FC Barcelona', 'a'],
         ],
         ar: '+',
-        res: 'Z. Ibrahimović ✓',
-        c: 'Match all clubs — or Mystery Star|Cumple los clubes — o la Estrella',
+        res: 'Zlatan ✓',
       },
       [
-        '**Match every club** — each step adds another.',
-        '**Instant Win:** Guess the Mystery Star anytime.',
-        v5[0],
-      ],
-      [
-        '**Cumple todos los clubes** — suma uno por paso.',
-        '**Victoria directa:** Adivina la Estrella Misteriosa.',
-        v5[1],
+        '**Match every club** in the chain.|**Cumple los clubes** de la cadena.',
+        '**Instant Win:** Guess the Star.|**Victoria:** Adivina la Estrella.',
+        v5,
       ]
     ),
     played_with: mkOb(
       5,
       false,
+      'tiles',
       {
-        kind: 'tiles',
-        h: 'SHARED MATCHES|PARTIDOS JUNTOS',
+        h: 'TEAMMATES|COMPAÑEROS',
         t: [
-          ['20th|20.º', 'Open ✓|Visible ✓', 'h'],
+          ['20th|20.º', 'Open|Visible', 'h'],
           ['10th|10.º', 'Locked|Oculto'],
           ['#1', 'Locked|Oculto'],
         ],
-        c: 'Guess the star in fewest clues|Adivina con pocas pistas',
       },
       [
-        '**Deduce the star** from 5 teammates (20th→#1).',
-        '**Skip or use hints** for closer partners.',
-        '**5 lives.** Misses unlock the next teammate.',
-      ],
-      [
-        '**Deduce la estrella** con 5 compañeros (20.º→#1).',
-        '**Salta o usa pistas** de socios y rol.',
-        '**5 vidas.** Cada fallo abre otro socio.',
+        '**Name the star** from 5 teammates.|**Adivina la estrella** con 5 compañeros.',
+        '**Skip or use hints.**|**Salta o usa pistas.**',
+        mkMiss(5),
       ]
     ),
     this_and_that: mkOb(
       5,
       true,
+      'chain',
       {
-        kind: 'chain',
         h: 'MATCH BOTH|AMBAS',
         n: [
           ['Real Madrid', 'h'],
-          ['Bayern', 'h'],
+          ['FC Barcelona', 'h'],
         ],
         ar: '+',
-        res: 'T. Kroos ✓ · J. Rodríguez ✓',
-        c: 'Name players fitting BOTH|Cumplen AMBOS criterios',
+        res: 'L. Figo ✓',
       },
       [
-        '**Name every player fitting BOTH** statements.',
-        '**Tap locked slots** for nation or role hints.',
-        v5[0],
-      ],
-      [
-        '**Nombra jugadores con AMBAS** condiciones.',
-        '**Pistas** de país, posición o iniciales.',
-        v5[1],
+        '**Name players fitting BOTH.**|**Nombra jugadores con AMBAS.**',
+        tapH('slots', 'casillas'),
+        v5,
       ]
     ),
     linem_up: mkOb(
       5,
       false,
+      'tiles',
       {
-        kind: 'tiles',
-        h: '6 MISSING STARTERS|6 TITULARES',
+        h: '6 STARTERS|6 TITULARES',
         t: [
-          ['Home|Local', 'Modrić ✓', 'h'],
-          ['Away|Visit.', 'Salah ✓', 'h'],
-          ['Missing|Vacía', '#9 ?', 'a'],
+          ['Home|Local', 'K. Benzema ✓', 'h'],
+          ['Away|Visit.', 'L. Figo ✓', 'h'],
+          ['?', '#9', 'a'],
         ],
-        c: 'Guesses check both lineups|Evalúa ambos onces',
       },
       [
-        '**Find 6 missing starters** (3 per XI).',
-        '**Tap blank jerseys** for nation & role hints.',
-        '**5 lives.** Every guess checks both XIs.',
-      ],
-      [
-        '**Encuentra 6 titulares** (3 por equipo).',
-        '**Toca un dorsal** para país y rol.',
-        '**5 vidas.** Evalúa ambos equipos.',
+        '**Find 6 starters** (3/XI).|**Encuentra 6 titulares** (3/once).',
+        tapH('jerseys', 'dorsales'),
+        '**5 lives.** Checks both XIs.|**5 vidas.** Evalúa ambos onces.',
       ]
     ),
     teammates: mkOb(
       0,
       false,
+      'chain',
       {
-        kind: 'chain',
         h: '10 PORTRAITS|10 FOTOS',
         n: [['R1 ✓', 'h'], ['R2 ?', 'a'], ['R10']],
         ar: '→',
-        c: 'Identify 10 teammates by photo|Identifica 10 por foto',
       },
       [
-        '**Identify 10 teammates** by their portraits.',
-        '**Tap Hint** for shared clubs & position.',
-        '**10 rounds** easy to hard — skip anytime.',
-      ],
-      [
-        '**Identifica 10 compañeros** por sus fotos.',
-        '**Usa Pista** para clubes y posición.',
-        '**10 rondas** fácil a difícil — salta si quieres.',
+        '**Name 10 teammates** by photo.|**Nombra 10 compañeros** por foto.',
+        tapH('Hint', 'Pista'),
+        '**10 rounds.** Skip anytime.|**10 rondas.** Puedes saltar.',
       ],
       { livesLabel: '10 ROUNDS', livesLabelEs: '10 RONDAS' }
     ),
@@ -8221,35 +8403,17 @@
   }
 
   function resolveOnboardingGameId() {
-    if (typeof document !== 'undefined') {
-      const el = document.getElementById('fa-game-suggestions');
-      const attr = el && el.getAttribute ? (el.getAttribute('data-current-game') || '').trim() : '';
-      if (attr && ONBOARDING_REGISTRY[attr]) return attr;
-    }
+    const el = typeof document !== 'undefined' && document.getElementById('fa-game-suggestions');
+    const attr = el?.getAttribute?.('data-current-game')?.trim();
+    if (attr && ONBOARDING_REGISTRY[attr]) return attr;
     if (typeof global.GAME_ID === 'string') {
       const gid = global.GAME_ID.trim();
       if (gid && ONBOARDING_REGISTRY[gid]) return gid;
     }
-    const pathname =
-      typeof global.location !== 'undefined' && typeof global.location.pathname === 'string'
-        ? global.location.pathname
-        : '';
-    if (pathname) {
-      const m = pathname.match(/\/games\/([a-zA-Z0-9_-]+?)(?:_d\d+)?\.html(?:$|\?)/i);
-      if (m && ONBOARDING_REGISTRY[m[1]]) return m[1];
-      if (Array.isArray(GAMES_REGISTRY)) {
-        for (const e of GAMES_REGISTRY) {
-          if (!e || !ONBOARDING_REGISTRY[e.id]) continue;
-          const b = (e.file || `${e.id}.html`).replace(/\.html$/i, '');
-          if (
-            pathname.endsWith(`/${b}.html`) ||
-            new RegExp(`/${b}_d\\d+\\.html$`, 'i').test(pathname)
-          )
-            return e.id;
-        }
-      }
-    }
-    return null;
+    const m = (global.location?.pathname || '').match(
+      /\/games\/([a-zA-Z0-9_-]+?)(?:_d\d+)?\.html(?:$|\?)/i
+    );
+    return m && ONBOARDING_REGISTRY[m[1]] ? m[1] : null;
   }
 
   function hasExistingGameHistory(gameId) {
@@ -8257,17 +8421,16 @@
     const hasRec = (o) =>
       o &&
       typeof o === 'object' &&
-      (Number(o.played) > 0 || (o.history && Object.keys(o.history).length > 0));
+      (Number(o.played) > 0 || Object.keys(o.history || {}).length > 0);
+    const getJ = (k) => JSON.parse(localStorage.getItem(k) || 'null');
     try {
       const st = new FootyStorage(gameId);
-      if (hasRec(st.getStats())) return true;
-      if (typeof st.hasInProgressToday === 'function' && st.hasInProgressToday()) return true;
+      if (hasRec(st.getStats()) || st.hasInProgressToday?.()) return true;
     } catch (_) {}
     try {
-      const bit = JSON.parse(localStorage.getItem(`footy_v2_${gameId}_inprogress_bit`) || 'null');
+      const bit = getJ(`footy_v2_${gameId}_inprogress_bit`);
       if (bit && typeof bit === 'object' && Object.keys(bit).length > 0) return true;
-      if (gameId === 'teammates' && hasRec(JSON.parse(localStorage.getItem('teammates') || 'null')))
-        return true;
+      if (gameId === 'teammates' && hasRec(getJ('teammates'))) return true;
     } catch (_) {}
     return false;
   }
@@ -8282,95 +8445,64 @@
     return !hasExistingGameHistory(gameId);
   }
 
-  function escapeHtpHtml(str) {
-    return String(str == null ? '' : str)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
-  }
-
   const htpSvg = (body, cls, fill) =>
-    `<svg class="fa-htp-svg${cls ? ` ${cls}` : ''}" viewBox="0 0 24 24" ${fill ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2"'} aria-hidden="true">${body}</svg>`;
+    `<svg class="htp-svg${cls ? ` ${cls}` : ''}" viewBox="0 0 24 24" ${fill ? 'fill="currentColor"' : 'fill="none" stroke="currentColor" stroke-width="2"'} aria-hidden="true">${body}</svg>`;
 
   function renderOnboardingExample(ex, isEs) {
     if (!ex || typeof ex !== 'object') return '';
-    const p = (v) => escapeHtpHtml(biPick(v, isEs));
-    const mod = (s, b) => (s === 'h' ? ` ${b}--h` : s === 'a' ? ` ${b}--a` : '');
-    const hdr = ex.h ? `<div class="fa-htp-hd">${p(ex.h)}</div>` : '';
+    const p = (v) => escapeStatsHtml(biPick(v, isEs));
+    const mod = (s, b) => (s ? ` ${b}--${s}` : '');
+    const hdr = ex.h ? `<div class="htp-hd">${p(ex.h)}</div>` : '';
     const mkTiles = (list, cols) =>
-      `<div class="fa-htp-t fa-htp-t--${cols}">${(list || []).map(([l, v, s]) => `<div class="fa-htp-c${mod(s, 'fa-htp-c')}"><span class="fa-htp-tl">${p(l)}</span><span class="fa-htp-tv${mod(s, 'fa-htp-tv')}">${p(v)}</span></div>`).join('')}</div>`;
-
+      `<div class="htp-t htp-t--${cols}">${(list || []).map(([l, v, s]) => `<div class="htp-c${mod(s, 'htp-c')}"><span class="htp-tl">${p(l)}</span><span class="htp-tv${mod(s, 'htp-tv')}">${p(v)}</span></div>`).join('')}</div>`;
+    let body;
+    let cap = ex.c ? `<div class="htp-cap">${p(ex.c)}</div>` : '';
     if (ex.kind === 'anyone_but') {
-      return `<div class="fa-htp-b" data-htp-example="anyone_but"><div class="fa-htp-ex"><span class="fa-htp-ep">${htpSvg('<circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/>')}<span class="fa-htp-s">${p(ex.ex)}</span></span><span class="fa-htp-no">${p(ex.no)}</span></div>${mkTiles(ex.t, 3)}<div class="fa-htp-cap fa-htp-cap--h">${htpSvg('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>')}<span>${p(ex.c)}</span></div></div>`;
-    }
-    if (ex.kind === 'tiles') {
-      return `<div class="fa-htp-b" data-htp-example="tiles">${hdr}${mkTiles(ex.t, ex.cols === 4 ? 4 : 3)}<div class="fa-htp-cap">${p(ex.c)}</div></div>`;
-    }
-    if (ex.kind === 'rows') {
-      const rows = (ex.r || [])
-        .map(
-          ([rk, nm, mt, s]) =>
-            `<div class="fa-htp-r${mod(s, 'fa-htp-r')}"><span class="fa-htp-rk">${escapeHtpHtml(rk)}</span><span class="fa-htp-rn">${p(nm)}</span><span class="fa-htp-rm">${p(mt)}</span></div>`
-        )
-        .join('');
-      return `<div class="fa-htp-b" data-htp-example="rows">${hdr}<div class="fa-htp-rs">${rows}</div><div class="fa-htp-cap">${p(ex.c)}</div></div>`;
-    }
-    if (ex.kind === 'chain') {
-      const ar = escapeHtpHtml(ex.ar || '→');
-      const nodes = (ex.n || [])
-        .map(
-          ([txt, s], i) =>
-            `${i > 0 ? `<span class="fa-htp-ar" aria-hidden="true">${ar}</span>` : ''}<span class="fa-htp-n${mod(s, 'fa-htp-n')}">${p(txt)}</span>`
-        )
-        .join('');
-      return `<div class="fa-htp-b" data-htp-example="chain">${hdr}<div class="fa-htp-ch">${nodes}</div>${ex.res ? `<div class="fa-htp-res">${p(ex.res)}</div>` : ''}<div class="fa-htp-cap">${p(ex.c)}</div></div>`;
-    }
-    return '';
+      body = `<div class="htp-ex"><span class="htp-ep">${htpSvg('<circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/>')}<span class="htp-s">${p(ex.ex)}</span></span><span class="htp-no">${p(ex.no)}</span></div>${mkTiles(ex.t, 3)}`;
+      cap = `<div class="htp-cap htp-cap--h">${htpSvg('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>')}<span>${p(ex.c)}</span></div>`;
+    } else if (ex.kind === 'tiles') {
+      body = `${hdr}${mkTiles(ex.t, ex.cols === 4 ? 4 : 3)}`;
+    } else if (ex.kind === 'rows') {
+      body = `${hdr}<div class="htp-rs">${(ex.r || []).map(([rk, nm, mt, s]) => `<div class="htp-r${mod(s, 'htp-r')}"><span class="htp-rk">${escapeStatsHtml(rk)}</span><span class="htp-rn">${p(nm)}</span><span class="htp-rm">${p(mt)}</span></div>`).join('')}</div>`;
+    } else if (ex.kind === 'chain') {
+      const ar = escapeStatsHtml(ex.ar || '→');
+      body = `${hdr}<div class="htp-ch">${(ex.n || []).map(([txt, s], i) => `${i ? `<span class="htp-ar" aria-hidden="true">${ar}</span>` : ''}<span class="htp-n${mod(s, 'htp-n')}">${p(txt)}</span>`).join('')}</div>${ex.res ? `<div class="htp-res">${p(ex.res)}</div>` : ''}`;
+    } else return '';
+    return `<div class="htp-b" data-htp-example="${ex.kind}">${body}${cap}</div>`;
   }
 
   function hydrateHowToPlayModal(htpModal, gameId) {
     const cfg = ONBOARDING_REGISTRY[gameId];
-    if (!htpModal || !cfg || typeof document === 'undefined') return false;
-    const card =
-      typeof htpModal.querySelector === 'function'
-        ? htpModal.querySelector(':scope > div') || htpModal.firstElementChild
-        : null;
-    if (!card || typeof card.querySelector !== 'function') return false;
-    const ctaBtn = card.querySelector('#close-how-to-play-btn2');
-    const titleEl = card.querySelector('#how-to-play-title');
-    if (!ctaBtn || !titleEl) return false;
+    const card = htpModal?.querySelector?.(':scope > div') || htpModal?.firstElementChild;
+    const ctaBtn = card?.querySelector?.('#close-how-to-play-btn2');
+    const titleEl = card?.querySelector?.('#how-to-play-title');
+    if (!cfg || !ctaBtn || !titleEl || typeof document === 'undefined') return false;
 
-    const pathname =
-      typeof global.location !== 'undefined' && typeof global.location.pathname === 'string'
-        ? global.location.pathname
-        : '';
+    const pathname = global.location?.pathname || '';
     const isEs =
-      typeof FootyI18n !== 'undefined' && typeof FootyI18n.getLang === 'function'
+      typeof FootyI18n !== 'undefined' && FootyI18n.getLang
         ? FootyI18n.getLang() === 'es'
         : pathname === '/es' || pathname.startsWith('/es/');
 
-    if (htpModal.classList) htpModal.classList.add('fa-htp-ov');
-    if (card.classList) card.classList.add('fa-htp-cd');
-    if (typeof htpModal.setAttribute === 'function') htpModal.setAttribute('data-htp-game', gameId);
+    htpModal.classList?.add('htp-ov');
+    card.classList?.add('htp-cd');
+    htpModal.setAttribute?.('data-htp-game', gameId);
 
     const livesText = cfg.livesLabel
       ? isEs
         ? cfg.livesLabelEs || cfg.livesLabel
         : cfg.livesLabel
-      : isEs
-        ? `${cfg.initialLives} VIDAS`
-        : `${cfg.initialLives} LIVES`;
+      : `${cfg.initialLives} ${isEs ? 'VIDAS' : 'LIVES'}`;
     const varBadge = cfg.hasVar
-      ? `<span class="fa-htp-bg">${htpSvg('<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/>', 'fa-htp-em')}<span>${isEs ? 'APELACIÓN VAR ACTIVA' : 'VAR APPEALS ON'}</span></span>`
+      ? `<span class="htp-bg">${htpSvg('<rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/>', 'htp-em')}<span>${isEs ? 'APELACIÓN VAR ACTIVA' : 'VAR APPEALS ON'}</span></span>`
       : '';
-    const badgesHtml = `<div class="fa-htp-bgs" data-htp-badges="true"><span class="fa-htp-bg">${htpSvg('<path d="M12 21s-7-4.5-9-9a5 5 0 019-3 5 5 0 019 3c-2 4.5-9 9-9 9z"/>', 'fa-htp-ac', true)}<span>${escapeHtpHtml(livesText)}</span></span>${varBadge}</div>`;
+    const badgesHtml = `<div class="htp-bgs" data-htp-badges="true"><span class="htp-bg">${htpSvg('<path d="M12 21s-7-4.5-9-9a5 5 0 019-3 5 5 0 019 3c-2 4.5-9 9-9 9z"/>', 'htp-ac', true)}<span>${escapeStatsHtml(livesText)}</span></span>${varBadge}</div>`;
 
     const dotCols = ['ac', 'em', 'mu'];
     const rulesHtml = ((isEs ? cfg.rules.es : cfg.rules.en) || [])
       .map(
         (r, i) =>
-          `<li class="fa-htp-li"><span class="fa-htp-d fa-htp-${dotCols[i] || 'mu'}" aria-hidden="true">•</span><span>${escapeHtpHtml(r).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')}</span></li>`
+          `<li class="htp-li"><span class="htp-d htp-${dotCols[i] || 'mu'}" aria-hidden="true">•</span><span>${escapeStatsHtml(r).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')}</span></li>`
       )
       .join('');
 
@@ -8387,11 +8519,11 @@
         }
       }
       bodyHost = document.createElement('div');
-      bodyHost.className = 'fa-htp-bd';
+      bodyHost.className = 'htp-bd';
       bodyHost.setAttribute('data-htp-body', 'true');
       card.insertBefore(bodyHost, ctaBtn);
     }
-    bodyHost.innerHTML = `${badgesHtml}${renderOnboardingExample(cfg.example, isEs)}<ul class="fa-htp-ul">${rulesHtml}</ul>`;
+    bodyHost.innerHTML = `${badgesHtml}${renderOnboardingExample(cfg.example, isEs)}<ul class="htp-ul">${rulesHtml}</ul>`;
     return true;
   }
 
@@ -8399,63 +8531,46 @@
   function initHowToPlay() {
     const htpBtn = document.getElementById('how-to-play-btn');
     const htpModal = document.getElementById('how-to-play-modal');
-    if (!htpModal) return;
-    if (htpModal.dataset && htpModal.dataset.faHtpInit === '1') return;
+    if (!htpModal || htpModal.dataset?.faHtpInit === '1') return;
     if (htpModal.dataset) htpModal.dataset.faHtpInit = '1';
 
     const gameId = resolveOnboardingGameId();
-    if (gameId) {
-      hydrateHowToPlayModal(htpModal, gameId);
-    }
-
-    const markSeen = () => {
-      if (!gameId) return;
-      try {
-        localStorage.setItem(getHowToPlaySeenKey(gameId), '1');
-      } catch (_) {}
-    };
+    if (gameId) hydrateHowToPlayModal(htpModal, gameId);
 
     const closeModal = () => {
       htpModal.classList.add('hidden');
       FootyDialog.close(htpModal);
-      markSeen();
+      if (gameId) {
+        try {
+          localStorage.setItem(getHowToPlaySeenKey(gameId), '1');
+        } catch (_) {}
+      }
     };
-    const openModal = (opts = {}) => {
-      const isAuto = Boolean(opts && opts.auto);
+    const openModal = (isAuto) => {
       htpModal.classList.remove('hidden');
       FootyDialog.open(htpModal, {
         triggerEl: isAuto ? null : htpBtn,
         onRequestClose: closeModal,
       });
-      if (isAuto) {
-        trackEvent('how_to_play_auto_open', gameId ? { gameId } : {});
-      } else {
-        trackEvent('how_to_play_open');
-      }
+      trackEvent(
+        isAuto ? 'how_to_play_auto_open' : 'how_to_play_open',
+        isAuto && gameId ? { gameId } : undefined
+      );
     };
 
-    if (htpBtn) {
-      htpBtn.addEventListener('click', () => openModal({ auto: false }));
-    }
-
-    const closeBtn = document.getElementById('close-how-to-play-btn');
-    const closeBtn2 = document.getElementById('close-how-to-play-btn2');
-    if (closeBtn) closeBtn.addEventListener('click', closeModal);
-    if (closeBtn2) closeBtn2.addEventListener('click', closeModal);
-
+    htpBtn?.addEventListener('click', () => openModal(false));
+    document.getElementById('close-how-to-play-btn')?.addEventListener('click', closeModal);
+    document.getElementById('close-how-to-play-btn2')?.addEventListener('click', closeModal);
     htpModal.addEventListener('click', (e) => {
       if (e.target === htpModal) closeModal();
     });
 
-    if (gameId && shouldAutoOpenHowToPlay(gameId)) {
-      const triggerAutoOpen = () => {
-        if (!htpModal.classList.contains('hidden')) return;
-        if (!shouldAutoOpenHowToPlay(gameId)) return;
-        openModal({ auto: true });
-      };
-      if (typeof global.requestAnimationFrame === 'function') {
-        global.requestAnimationFrame(triggerAutoOpen);
-      }
+    if (gameId && shouldAutoOpenHowToPlay(gameId) && global.requestAnimationFrame) {
+      global.requestAnimationFrame(() => {
+        if (htpModal.classList.contains('hidden') && shouldAutoOpenHowToPlay(gameId)) {
+          openModal(true);
+        }
+      });
     }
   }
 
@@ -9717,6 +9832,7 @@
       initFeedbackSystem();
       initPWAInstall();
       initLanguageSwitcher();
+      initDelegatedAnalyticsTracking();
       initHowToPlay();
       initStatsModal();
       autoInitSuggestions();
@@ -9728,6 +9844,7 @@
     initFeedbackSystem();
     initPWAInstall();
     initLanguageSwitcher();
+    initDelegatedAnalyticsTracking();
     initHowToPlay();
     initStatsModal();
     autoInitSuggestions();
