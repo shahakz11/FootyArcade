@@ -47,32 +47,7 @@
     <meta name="twitter:image" content="https://playmaker.best/assets/social_share.png" />
 
     <!-- Google tag (gtag.js) with Google Consent Mode v2 -->
-    <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      
-      var _storedConsent = null;
-      try { _storedConsent = localStorage.getItem('playmaker_cookie_consent') || (localStorage.getItem('footy_consent') === 'accepted' ? 'granted' : (localStorage.getItem('footy_consent') === 'declined' ? 'denied' : null)); } catch(e) {}
-
-      if (_storedConsent === 'granted') {
-        gtag('consent', 'default', {
-          'ad_storage': 'granted',
-          'ad_user_data': 'granted',
-          'ad_personalization': 'granted',
-          'analytics_storage': 'granted'
-        });
-      } else {
-        gtag('consent', 'default', {
-          'ad_storage': 'denied',
-          'ad_user_data': 'denied',
-          'ad_personalization': 'denied',
-          'analytics_storage': 'denied',
-          'wait_for_update': 500
-        });
-      }
-      gtag("js", new Date());
-      gtag("config", "G-8BC1041NX3");
-    </script>
+    <script src="../games/footy-consent-init.js?v=17"></script>
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
 
     <!-- Tailwind & Google Fonts -->
@@ -82,17 +57,15 @@
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,diversity_3,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
 
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../games/tailwind.min.css?v=16"/>
-    <link rel="stylesheet" href="../games/footy-ui.min.css?v=16" />
+    <link rel="stylesheet" href="../games/tailwind.min.css?v=17"/>
+    <link rel="stylesheet" href="../games/footy-ui.min.css?v=17" />
 
     <style>
         :root {
             --fa-accent-rgb: 249, 115, 22;
             --fa-accent-glow: rgba(249, 115, 22, 0.25);
-        }
-
-        .neon-text-glow {
-            text-shadow: 0 0 20px rgba(249, 115, 22, 0.4);
+            --fa-text-glow-blur: 20px;
+            --fa-text-glow-color: rgba(249, 115, 22, 0.4);
         }
 
         .teammate-card {
@@ -107,22 +80,6 @@
         .teammate-card.locked {
             border-color: rgba(255, 255, 255, 0.08);
             background: #131313;
-        }
-
-        @keyframes fadeIn {
-            from {
-                opacity: 0;
-                transform: translateY(4px);
-            }
-
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-
-        .animate-fadeIn {
-            animation: fadeIn 0.25s ease-out forwards;
         }
     </style>
 
@@ -890,15 +847,15 @@
     </footer>
 
     <!-- Shared component libraries -->
-    <script src="../games/footy-i18n.min.js?v=16"></script>
-    <script src="../games/footy-ui.min.js?v=16"></script>
+    <script src="../games/footy-i18n.min.js?v=17"></script>
+    <script src="../games/footy-ui.min.js?v=17"></script>
 
     
     <script id="daily-game-data">
-        const DAILY_PLAYEDWITH_GAME = {"mystery_player": "Martin Ødegaard", "mystery_nationality": "Norway", "mystery_position": "Midfield", "mystery_peak_value": 110000000, "total_steps": 5, "steps": [{"step_number": 1, "clue_tier": "20th Most Frequent", "teammate_name": "Jorginho", "teammate_nationality": "Italy", "shared_clubs": ["Arsenal"], "appearances_together": 65}, {"step_number": 2, "clue_tier": "10th Most Frequent", "teammate_name": "Gabriel Jesus", "teammate_nationality": "Brazil", "shared_clubs": ["Arsenal"], "appearances_together": 96}, {"step_number": 3, "clue_tier": "5th Most Frequent", "teammate_name": "William Saliba", "teammate_nationality": "France", "shared_clubs": ["Arsenal"], "appearances_together": 140}, {"step_number": 4, "clue_tier": "2nd Most Frequent", "teammate_name": "Gabriel", "teammate_nationality": "Brazil", "shared_clubs": ["Arsenal"], "appearances_together": 191}, {"step_number": 5, "clue_tier": "Most Frequent", "teammate_name": "Bukayo Saka", "teammate_nationality": "England", "shared_clubs": ["Arsenal"], "appearances_together": 193}]};
+        const DAILY_PLAYEDWITH_GAME = {"mystery_player": "Amine Adli", "mystery_nationality": "Morocco", "mystery_position": "Attack", "mystery_peak_value": 30000000, "total_steps": 5, "steps": [{"step_number": 1, "clue_tier": "20th Most Frequent", "teammate_name": "Jonas Hofmann", "teammate_nationality": "Germany", "shared_clubs": ["Bayer Leverkusen"], "appearances_together": 45}, {"step_number": 2, "clue_tier": "10th Most Frequent", "teammate_name": "Odilon Kossounou", "teammate_nationality": "Ivory Coast", "shared_clubs": ["Bayer Leverkusen"], "appearances_together": 78}, {"step_number": 3, "clue_tier": "5th Most Frequent", "teammate_name": "Florian Wirtz", "teammate_nationality": "Germany", "shared_clubs": ["Bayer Leverkusen"], "appearances_together": 116}, {"step_number": 4, "clue_tier": "2nd Most Frequent", "teammate_name": "Jeremie Frimpong", "teammate_nationality": "Netherlands", "shared_clubs": ["Bayer Leverkusen"], "appearances_together": 132}, {"step_number": 5, "clue_tier": "Most Frequent", "teammate_name": "Jonathan Tah", "teammate_nationality": "Germany", "shared_clubs": ["Bayer Leverkusen"], "appearances_together": 138}]};
         const GAME_NOTE = "Post-2012 competitive club co-appearances in top domestic and European competitions (updated to June 2026).";
-        const PUZZLE_NUMBER    = 82;
-        const PUZZLE_ID        = 82;
+        const PUZZLE_NUMBER    = 83;
+        const PUZZLE_ID        = 83;
         const IS_BACK_IN_TIME  = false;
         const MAX_BACK_DAYS    = 7;
         const DAY_OFFSET       = 0;

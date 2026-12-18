@@ -8,11 +8,20 @@ console.log('=== Testing Partial Success Screen (Task #18) ===');
 function createMockElement(id, tagName = 'div') {
   const classes = new Set();
   const children = [];
+  const attrs = {};
   let text = '';
   return {
     id,
     tagName,
     style: {},
+    getAttribute: (name) => (name in attrs ? attrs[name] : null),
+    setAttribute: (name, val) => {
+      attrs[name] = String(val);
+    },
+    removeAttribute: (name) => {
+      delete attrs[name];
+    },
+    hasAttribute: (name) => name in attrs,
     classList: {
       add: (...cls) => cls.forEach((c) => classes.add(c)),
       remove: (...cls) => cls.forEach((c) => classes.delete(c)),
@@ -198,28 +207,55 @@ console.log('\n[Test 2] FootyStorage streak preservation on partial success');
 global.localStorage._data = {}; // Reset storage
 const storage = new FootyUI.FootyStorage('test_game_storage');
 
+const RealDate = global.Date;
+function withMockUtcDate(isoDateStr, fn) {
+  const fixed = new RealDate(isoDateStr);
+  global.Date = class extends RealDate {
+    constructor(...args) {
+      if (args.length === 0) return new RealDate(fixed.getTime());
+      return new RealDate(...args);
+    }
+    static now() {
+      return fixed.getTime();
+    }
+  };
+  try {
+    return fn();
+  } finally {
+    global.Date = RealDate;
+  }
+}
+
 // Day 1: Win -> streak = 1
-storage.recordResult(1, true, 5, 5, false, 'win');
-assert.strictEqual(storage.getStreak(), 1);
+withMockUtcDate('2026-12-10T12:00:00Z', () => {
+  storage.recordResult(1, true, 5, 5, false, 'win');
+  assert.strictEqual(storage.getStreak(), 1);
+});
 
 // Day 2: Win -> streak = 2
-storage.recordResult(2, true, 5, 5, false, 'win');
-assert.strictEqual(storage.getStreak(), 2);
+withMockUtcDate('2026-12-11T12:00:00Z', () => {
+  storage.recordResult(2, true, 5, 5, false, 'win');
+  assert.strictEqual(storage.getStreak(), 2);
+});
 
 // Day 3: Partial Success -> streak MUST be preserved at 2!
-storage.recordResult(3, false, 3, 5, false, 'partial');
-assert.strictEqual(
-  storage.getStreak(),
-  2,
-  'Partial success must preserve active streak without breaking it to 0'
-);
-const hist3 = storage.getPuzzleResult(3);
-assert.strictEqual(hist3.outcome, 'partial');
+withMockUtcDate('2026-12-12T12:00:00Z', () => {
+  storage.recordResult(3, false, 3, 5, false, 'partial');
+  assert.strictEqual(
+    storage.getStreak(),
+    2,
+    'Partial success must preserve active streak without breaking it to 0'
+  );
+  const hist3 = storage.getPuzzleResult(3);
+  assert.strictEqual(hist3.outcome, 'partial');
+});
 console.log('  ✓ Partial success preserved streak at 2 (streak not broken)');
 
 // Day 4: Full Loss -> streak resets to 0
-storage.recordResult(4, false, 0, 5, false, 'loss');
-assert.strictEqual(storage.getStreak(), 0, 'Loss must reset streak to 0');
+withMockUtcDate('2026-12-13T12:00:00Z', () => {
+  storage.recordResult(4, false, 0, 5, false, 'loss');
+  assert.strictEqual(storage.getStreak(), 0, 'Loss must reset streak to 0');
+});
 console.log('  ✓ True loss reset streak to 0');
 
 // Test 3: FootyShare buildShareText for partial success

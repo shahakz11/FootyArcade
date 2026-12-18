@@ -91,9 +91,9 @@ class TestHeadingSemantics(unittest.TestCase):
         template_paths = sorted(glob.glob(os.path.join(ROOT_DIR, "templates", "*_template.html")))
         en_pages = sorted(glob.glob(os.path.join(ROOT_DIR, "games", "*.html")))
         es_pages = sorted(glob.glob(os.path.join(ROOT_DIR, "es", "games", "*.html")))
-        self.assertEqual(len(template_paths), 10, "Expected 10 game templates")
-        self.assertGreaterEqual(len(en_pages), 10, "Expected compiled EN game pages")
-        self.assertGreaterEqual(len(es_pages), 10, "Expected compiled ES game pages")
+        self.assertEqual(len(template_paths), 11, "Expected 11 game templates")
+        self.assertGreaterEqual(len(en_pages), 11, "Expected compiled EN game pages")
+        self.assertGreaterEqual(len(es_pages), 11, "Expected compiled ES game pages")
         return static_paths + template_paths + en_pages + es_pages
 
     def test_no_material_symbols_icons_inside_headings(self):
@@ -128,9 +128,9 @@ class TestHeadingSemantics(unittest.TestCase):
     def test_compiled_headings_preserve_clean_en_and_es_text(self):
         """Compiled EN and ES pages must render clean heading text without icon ligatures and keep Spanish translations."""
         checks = [
-            ("games/this_and_that.html", 1, "THIS & THAT"),
+            ("games/this_and_that.html", 1, "THIS & THAT · Daily Football Trivia Grid"),
             ("games/this_and_that.html", 2, "The Solution Board"),
-            ("es/games/this_and_that.html", 1, "ESTO Y AQUELLO"),
+            ("es/games/this_and_that.html", 1, "ESTO Y AQUELLO · Trivia Cruzada de Fútbol"),
             ("es/games/this_and_that.html", 2, "El Panel de Respuestas"),
             ("es/games/passport_fc.html", 3, "La Escalera de Nacionalidades"),
             ("es/games/player_chain.html", 3, "Progresión de la Cadena de Clubes"),
@@ -157,8 +157,9 @@ class TestHeadingSemantics(unittest.TestCase):
             os.path.join(ROOT_DIR, "es/games/player_chain.html"), "r", encoding="utf-8"
         ) as fh:
             es_chain = fh.read()
+        self.assertIn("const playedForP = document.createElement('p');", es_chain)
         self.assertIn(
-            '<p class="font-title text-sm sm:text-base font-bold text-on-background mt-0.5">Jugó en: <span class="text-accent">${constraintsStr}</span></p>',
+            "playedForP.appendChild(document.createTextNode(isEs ? 'Jugó en: ' : 'Played for: '));",
             es_chain,
         )
 

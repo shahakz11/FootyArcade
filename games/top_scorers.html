@@ -39,40 +39,15 @@
     <meta name="twitter:image" content="https://playmaker.best/assets/social_share.png"/>
 
     <!-- Google tag (gtag.js) with Google Consent Mode v2 -->
-    <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      
-      var _storedConsent = null;
-      try { _storedConsent = localStorage.getItem('playmaker_cookie_consent') || (localStorage.getItem('footy_consent') === 'accepted' ? 'granted' : (localStorage.getItem('footy_consent') === 'declined' ? 'denied' : null)); } catch(e) {}
-
-      if (_storedConsent === 'granted') {
-        gtag('consent', 'default', {
-          'ad_storage': 'granted',
-          'ad_user_data': 'granted',
-          'ad_personalization': 'granted',
-          'analytics_storage': 'granted'
-        });
-      } else {
-        gtag('consent', 'default', {
-          'ad_storage': 'denied',
-          'ad_user_data': 'denied',
-          'ad_personalization': 'denied',
-          'analytics_storage': 'denied',
-          'wait_for_update': 500
-        });
-      }
-      gtag("js", new Date());
-      gtag("config", "G-8BC1041NX3");
-    </script>
+    <script src="../games/footy-consent-init.js?v=17"></script>
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com"/>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap" rel="stylesheet"/>
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,diversity_3,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../games/tailwind.min.css?v=16"/>
-    <link rel="stylesheet" href="../games/footy-ui.min.css?v=16"/>
+    <link rel="stylesheet" href="../games/tailwind.min.css?v=17"/>
+    <link rel="stylesheet" href="../games/footy-ui.min.css?v=17"/>
     <style>
         /* Wire accent color for footy-ui.css shared components */
         :root { --fa-accent-rgb: 245,158,11; --fa-correct-rgb: 57,255,20; --fa-accent-glow: rgba(245,158,11,0.25); }
@@ -696,15 +671,15 @@
     </div>
 
     <!-- Shared Playmaker JS library -->
-    <script src="../games/footy-i18n.min.js?v=16"></script>
-    <script src="../games/footy-ui.min.js?v=16"></script>
+    <script src="../games/footy-i18n.min.js?v=17"></script>
+    <script src="../games/footy-ui.min.js?v=17"></script>
 
 
     <script id="daily-game-data">
-        const DAILY_SCORERS_GAME = {"name": "Atalanta (2012–2026)", "scorers": [{"player_id": 73794, "player_name": "Duván Zapata", "club_name": "Atalanta", "goals": 76, "appearances": 174, "nationality": "Colombia"}, {"player_id": 119228, "player_name": "Luis Muriel", "club_name": "Atalanta", "goals": 66, "appearances": 172, "nationality": "Colombia"}, {"player_id": 205938, "player_name": "Mario Pašalić", "club_name": "Atalanta", "goals": 61, "appearances": 316, "nationality": "Croatia"}, {"player_id": 80351, "player_name": "Josip Ilicic", "club_name": "Atalanta", "goals": 58, "appearances": 159, "nationality": "Slovenia"}, {"player_id": 20005, "player_name": "Papu Gómez", "club_name": "Atalanta", "goals": 54, "appearances": 231, "nationality": "Argentina"}, {"player_id": 406040, "player_name": "Ademola Lookman", "club_name": "Atalanta", "goals": 52, "appearances": 130, "nationality": "Nigeria"}, {"player_id": 30873, "player_name": "Germán Denis", "club_name": "Atalanta", "goals": 40, "appearances": 120, "nationality": "Argentina"}, {"player_id": 315867, "player_name": "Gianluca Scamacca", "club_name": "Atalanta", "goals": 31, "appearances": 75, "nationality": "Italy"}, {"player_id": 273132, "player_name": "Robin Gosens", "club_name": "Atalanta", "goals": 29, "appearances": 141, "nationality": "Germany"}, {"player_id": 554903, "player_name": "Mateo Retegui", "club_name": "Atalanta", "goals": 28, "appearances": 46, "nationality": "Italy"}]};
+        const DAILY_SCORERS_GAME = {"name": "Köln (2012–2026)", "scorers": [{"player_id": 50512, "player_name": "Anthony Modeste", "club_name": "Köln", "goals": 64, "appearances": 135, "nationality": "France"}, {"player_id": 106270, "player_name": "Florian Kainz", "club_name": "Köln", "goals": 22, "appearances": 148, "nationality": "Austria"}, {"player_id": 108650, "player_name": "Yuya Osako", "club_name": "Köln", "goals": 17, "appearances": 114, "nationality": "Japan"}, {"player_id": 290587, "player_name": "Ellyes Skhiri", "club_name": "Köln", "goals": 17, "appearances": 118, "nationality": "Tunisia"}, {"player_id": 185245, "player_name": "Jhon Córdoba", "club_name": "Köln", "goals": 14, "appearances": 50, "nationality": "Colombia"}, {"player_id": 1168219, "player_name": "Said El Mala", "club_name": "Köln", "goals": 13, "appearances": 34, "nationality": "Germany"}, {"player_id": 79967, "player_name": "Simon Zoller", "club_name": "Köln", "goals": 12, "appearances": 79, "nationality": "Germany"}, {"player_id": 108537, "player_name": "Jonas Hector", "club_name": "Köln", "goals": 12, "appearances": 229, "nationality": "Germany"}, {"player_id": 178459, "player_name": "Davie Selke", "club_name": "Köln", "goals": 11, "appearances": 36, "nationality": "Germany"}, {"player_id": 93844, "player_name": "Leonardo Bittencourt", "club_name": "Köln", "goals": 11, "appearances": 71, "nationality": "Germany"}]};
         const GAME_NOTE = "Goals data updated to June 2026 (2012/13–2025/26 European league, UEFA, and club-era leaderboards).";
-        const PUZZLE_NUMBER    = 144;
-        const PUZZLE_ID        = 144;
+        const PUZZLE_NUMBER    = 145;
+        const PUZZLE_ID        = 145;
         const IS_BACK_IN_TIME  = false;
         const MAX_BACK_DAYS    = 7;
         const DAY_OFFSET       = 0;

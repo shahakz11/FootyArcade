@@ -42,32 +42,7 @@
     <meta name="twitter:image" content="https://playmaker.best/assets/social_share.png"/>
 
     <!-- Google tag (gtag.js) with Google Consent Mode v2 -->
-    <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      
-      var _storedConsent = null;
-      try { _storedConsent = localStorage.getItem('playmaker_cookie_consent') || (localStorage.getItem('footy_consent') === 'accepted' ? 'granted' : (localStorage.getItem('footy_consent') === 'declined' ? 'denied' : null)); } catch(e) {}
-
-      if (_storedConsent === 'granted') {
-        gtag('consent', 'default', {
-          'ad_storage': 'granted',
-          'ad_user_data': 'granted',
-          'ad_personalization': 'granted',
-          'analytics_storage': 'granted'
-        });
-      } else {
-        gtag('consent', 'default', {
-          'ad_storage': 'denied',
-          'ad_user_data': 'denied',
-          'ad_personalization': 'denied',
-          'analytics_storage': 'denied',
-          'wait_for_update': 500
-        });
-      }
-      gtag("js", new Date());
-      gtag("config", "G-8BC1041NX3");
-    </script>
+    <script src="../../games/footy-consent-init.js?v=17"></script>
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
 
     <!-- Tailwind & Google Fonts -->
@@ -77,37 +52,19 @@
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,diversity_3,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
     
     <!-- Shared Playmaker styles -->
-    <link rel="stylesheet" href="../../games/tailwind.min.css?v=16"/>
-    <link rel="stylesheet" href="../../games/footy-ui.min.css?v=16"/>
+    <link rel="stylesheet" href="../../games/tailwind.min.css?v=17"/>
+    <link rel="stylesheet" href="../../games/footy-ui.min.css?v=17"/>
 
     <style>
         :root {
             --fa-accent-rgb: 56, 189, 248;
             --fa-accent-glow: rgba(56, 189, 248, 0.25);
-        }
-
-        .neon-text-glow {
-            text-shadow: 0 0 20px rgba(56, 189, 248, 0.35);
+            --fa-text-glow-blur: 20px;
+            --fa-text-glow-color: rgba(56, 189, 248, 0.35);
         }
 
         .active-node-glow {
             box-shadow: 0 0 24px rgba(56, 189, 248, 0.18), inset 0 0 12px rgba(56, 189, 248, 0.08);
-        }
-
-        @keyframes subtle-pulse {
-            0%, 100% { transform: scale(1); opacity: 0.9; }
-            50% { transform: scale(1.05); opacity: 1; }
-        }
-        .star-anim {
-            animation: subtle-pulse 2s ease-in-out 2;
-        }
-
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(4px); }
-            to   { opacity: 1; transform: translateY(0); }
-        }
-        .animate-fadeIn {
-            animation: fadeIn 0.25s ease-out forwards;
         }
 
         /* Timeline vertical connector line */
@@ -836,15 +793,15 @@
     </footer>
 
     <!-- Shared component library -->
-    <script src="../../games/footy-i18n.min.js?v=16"></script>
-    <script src="../../games/footy-ui.min.js?v=16"></script>
+    <script src="../../games/footy-i18n.min.js?v=17"></script>
+    <script src="../../games/footy-ui.min.js?v=17"></script>
 
     
     <script id="daily-game-data">
-        const DAILY_CHAIN_GAME = {"target_player": "Cristian Romero", "target_nationality": "Argentina", "target_position": "Defender", "total_steps": 4, "steps": [{"step_number": 1, "new_constraint": "Played for Juventus", "club": "Juventus", "active_constraints": ["Played for Juventus"], "active_clubs": ["Juventus"], "valid_players": ["Aaron Ramsey", "Abdoulay Konko", "Aboubacar Fofana", "Adrian Mutu", "Adriano Bonaiuti", "Adrien Rabiot", "Alberto Aquilani", "Alberto Brignoli", "Alberto Cerri", "Alberto Costa", "Alberto Masi", "Albin Ekdal", "Alen Bokšić", "Alessandro Birindelli", "Alessandro Dal Canto", "Alessandro Del Piero", "Alessandro Frara", "Alessandro Gamberini", "Alessandro La Vecchia", "Alessandro Matri", "Alessio Curcio", "Alessio Tacchinardi", "Alex Sandro", "Alexander Manninger", "Alyer López", "Amauri", "Anastasios Donis", "Andrea Barzagli", "Andrea Cambiaso", "Andrea De Paola", "Andrea Favilli", "Andrea Gentile", "Andrea Luci", "Andrea Masiello", "Andrea Pirlo", "Andrea Pisani", "Andrea Pozzato", "Andrea Rossi", "Andrea Schiavone", "Andrea Torta", "Andreas Isaksson", "Andreas Möller", "André Cuneaz", "Andrés Tello", "Angelo Ogbonna", "Angelo Peruzzi", "Antonio Cabrini", "Antonio Candreva", "Antonio Chimenti", "Antonio Conte", "Antonio Mirante", "Antonio Nocerino", "Arkadiusz Milik", "Armand Traoré", "Arthur Melo", "Arturo Vidal", "Athirson", "Benedikt Höwedes", "Benjamin Onwuachi", "Bernardo Gradilla", "Blaise Matuidi", "Bremer", "Carlo Ilari", "Carlo Pinsoglio", "Carlo Vecchione", "Carlos Alcaraz", "Carlos Tevez", "Christian Abbiati", "Christian Manfredini", "Christian Poulsen", "Christian Vieri", "Ciro Ferrara", "Ciro Immobile", "Claudio Marchisio", "Claudio Scarzanella", "Claudio Zappa", "Cristian Bunino", "Cristian Molinaro", "Cristian Pasquato", "Cristian Romero", "Cristian Zenoni", "Cristiano Ronaldo", "Cristiano Zanetti", "Dani Alves", "Daniel Osvaldo", "Daniele Gastaldello", "Daniele Rugani", "Danilo", "Dario Campagna", "Dario Del Fabro", "Dario Venitucci", "David Trezeguet", "Davide Baiocco", "Davide Borin", "Davide Cais", "Davide Chiumiento", "Davide Falcioni", "Davide Lanzafame", "Davide Massaro", "Dean Huijsen", "Dejan Kulusevski", "Denis Zakaria", "Dida", "Didier Deschamps", "Diego", "Dino Baggio", "Dino Zoff", "Domenico Berardi", "Domenico Criscito", "Donato Bottone", "Douglas Costa", "Douglas Luiz", "Dušan Vlahović", "Edgar Davids", "Edoardo Braiati", "Edoardo Goldaniga", "Edon Zhegrova", "Edwin van der Sar", "Elio De Silvestro", "Eljero Elia", "Elvis Kabashi", "Emanuele Belardi", "Emanuele Giaccherini", "Emerson", "Emil Audero", "Emil Holm", "Emiliano Moretti", "Emre Can", "Enrico Fantini", "Enzo Barrenechea", "Enzo Maresca", "Eric Lanini", "Eros Castelletto", "Fabio Cannavaro", "Fabio Grosso", "Fabio Miretti", "Fabio Quagliarella", "Fabián Carini", "Fabrizio Miccoli", "Facundo González", "Fausto Rossi", "Federico Balzaretti", "Federico Bernardeschi", "Federico Chiesa", "Federico Gatti", "Federico Giampaolo", "Federico Mattiello", "Federico Peluso", "Felice Piccolo", "Felipe Melo", "Ferdinando Del Sole", "Fernando Llorente", "Filip Kostić", "Filippo Boniperti", "Filippo Inzaghi", "Filippo Marricchi", "Filippo Ranocchia", "Filippo Romagna", "Francesco Cassata", "Francesco Margiotta", "Francesco Scardina", "Francesco Volpe", "Francisco Conceição", "Gabriel Pires", "Gaetano Scirea", "Giacomo Cipriani", "Giacomo Vrioni", "Giangiacomo Magnani", "Gianluca Frabotta", "Gianluca Luppi", "Gianluca Pessotto", "Gianluca Zambrotta", "Gianluigi Buffon", "Gianmarco Vannucchi", "Giorgio Chiellini", "Giorgio Merlano", "Giuliano Giannichedda", "Giuseppe Sculli", "Gladstone", "Gonzalo Higuaín", "Gregorio Luperini", "Guglielmo Stendardo", "Hans Nicolussi Caviglia", "Hasan Salihamidzic", "Hernanes", "Hördur Magnússon", "Ian Rush", "Igor Tudor", "Ivan Ergic", "James Troisi", "Jaroslav Sedivec", "Jean-Alain Boumsong", "Jess Kedwell Vanstrattan", "Jesus Garcia Tena", "Joel Untersee", "Jonas Rouhi", "Jonatan Binotto", "Jonathan David", "Jonathan Zebina", "Jorge Martínez", "João Cancelo", "João Mário", "Juan Cabal", "Juan Cuadrado", "Jérémie Boga", "Jürgen Kohler", "Kaio Jorge", "Kenan Yıldız", "Khéphren Thuram", "King Udoh", "Kingsley Coman", "Koni De Winter", "Kwadwo Asamoah", "Landry Bonnefoi", "Leandro Paredes", "Leandro Rinaudo", "Leonardo Bonucci", "Leonardo Mancuso", "Leonardo Spinazzola", "Lilian Thuram", "Lloyd Kelly", "Lorenzo Ariaudo", "Lorenzo Benucci", "Lorenzo Rosseti", "Lorenzo Squizzi", "Loïs Openda", "Luca Barlocco", "Luca Castiglia", "Luca Clemenza", "Luca Marrone", "Luca Pellegrini", "Luca Scicchitano", "Luca Toni", "Lúcio", "Mame Thiam", "Manolo Gabbiadini", "Manolo Portanova", "Manuel Giandonato", "Manuel Locatelli", "Manuele Blasi", "Marcel Büchel", "Marcelo Djaló", "Marcelo Estigarribia", "Marcelo Salas", "Marcelo Zalayeta", "Marco Borriello", "Marco Di Vaio", "Marco Duravia", "Marco Marchionni", "Marco Motta", "Marco Rigoni", "Marco Storari", "Marco Zamboni", "Marco Zanchi", "Mario Kirev", "Mario Lemina", "Mario Mandžukić", "Mark Iuliano", "Marko Pjaca", "Marley Aké", "Martín Cáceres", "Massimiliano Vieri", "Massimo Paci", "Matheus Pereira", "Matteo Brighi", "Matteo Cavagna", "Matteo Gerbaudo", "Matteo Paro", "Matteo Stoppa", "Matthijs de Ligt", "Mattia Bortolussi", "Mattia Caldara", "Mattia Cassani", "Mattia De Sciglio", "Mattia Perin", "Mattia Vitale", "Matías Soulé", "Mauricio Isla", "Mauro Camoranesi", "Mbaye Diagne", "Medhi Benatia", "Merih Demiral", "Michael Laudrup", "Michel Platini", "Michelangelo Rampulla", "Michele Cavion", "Michele Di Gregorio", "Michele Paolucci", "Michele Paramatti", "Michele Pazienza", "Michele Serena", "Milos Krasic", "Miralem Pjanić", "Mohamed Ihattaren", "Mohamed Sissoko", "Moise Kean", "Morgan De Sanctis", "Nazzareno Belfasti", "Neto", "Nicklas Bendtner", "Nico González", "Nico Hidalgo", "Nicola Amoruso", "Nicola Cosentini", "Nicola Leali", "Nicola Legrottaglie", "Nicola Mosti", "Nicolas Anelka", "Nicolò Curti", "Nicolò Fagioli", "Nicolò Pozzebon", "Nicolò Rovella", "Nicolò Savona", "Niko Bianconi", "Olivier Kapo", "Olof Mellberg", "Omar Milanetto", "Orlando Urbano", "Ouasim Bouy", "Paolo De Ceglie", "Paolo Di Canio", "Paolo Montero", "Patrice Evra", "Patrick Müller", "Patrick Vieira", "Paul Pogba", "Paulo Dybala", "Pavel Nedvěd", "Pedro Díaz", "Pierluigi Casiraghi", "Pierre Kalulu", "Pol García", "Pol Lirola", "Prince Gouano", "Radu Drăgușin", "Raffaele Alcibiade", "Raffaele Bianco", "Raffaele Palladino", "Randal Kolo Muani", "Renato Veiga", "Reto Ziegler", "Riccardo Maniero", "Riccardo Orsolini", "Richmond Boakye", "Robert Jarni", "Robert Kovac", "Roberto Baggio", "Roberto Crivello", "Roberto Merenda", "Roberto Pereyra", "Rodrigo Bentancur", "Rogério", "Rolando Mandragora", "Roman Macek", "Rubens Pasino", "Rubinho", "Rubén Olivera", "Rômulo", "Salvatore Aronica", "Salvatore Fresi", "Sami Khedira", "Samon Reider Rodríguez", "Samuel Iling-Junior", "Samuel Mbangula", "Sebastian Giovinco", "Sergio Almirón", "Sergio Porrini", "Simone Bentivoglio", "Simone Esposito", "Simone Ganz", "Simone Malatesta", "Simone Padoin", "Simone Pepe", "Simone Perrotta", "Simone Zaza", "Stefan Reuter", "Stefano Beltrame", "Stefano Di Berardino", "Stefano Gori", "Stefano Sturaro", "Stephan Lichtsteiner", "Stephen Appiah", "Sunday Oliseh", "Teun Koopmeiners", "Thierry Henry", "Tiago Djaló", "Tiago Mendes", "Timothy Nocchi", "Timothy Weah", "Tommaso Rocchi", "Tommaso Silvestri", "Tomás Guzmán", "Tomás Rincón", "Vajebah Sakor", "Valeri Bozhinov", "Vasilije Adžić", "Viktor Budyanskiy", "Vincent Péricard", "Vincenzo Fiorillo", "Vincenzo Iaquinta", "Vykintas Slivka", "Weston McKennie", "Wojciech Szczesny", "Younes Bnou Marzouk", "Zdenek Grygera", "Zinedine Zidane", "Zlatan Ibrahimović", "Zoran Josipovic", "Álvaro Morata", "Ángel Di María"]}, {"step_number": 2, "new_constraint": "Played for Atalanta", "club": "Atalanta", "active_constraints": ["Played for Juventus", "Played for Atalanta"], "active_clubs": ["Juventus", "Atalanta"], "valid_players": ["Abdoulay Konko", "Alessio Tacchinardi", "Andrea Masiello", "Antonio Cabrini", "Christian Vieri", "Cristian Romero", "Cristian Zenoni", "Daniel Osvaldo", "Dejan Kulusevski", "Emil Holm", "Federico Mattiello", "Federico Peluso", "Filippo Inzaghi", "Gaetano Scirea", "Gianluca Luppi", "Guglielmo Stendardo", "James Troisi", "Juan Cuadrado", "Jérémie Boga", "Leonardo Spinazzola", "Lorenzo Rosseti", "Manolo Gabbiadini", "Marcelo Estigarribia", "Marco Borriello", "Marco Motta", "Marco Zanchi", "Matteo Brighi", "Mattia Caldara", "Merih Demiral", "Michele Paolucci", "Nicola Amoruso", "Paolo Montero", "Prince Gouano", "Riccardo Orsolini", "Richmond Boakye", "Sergio Porrini", "Simone Padoin", "Teun Koopmeiners"]}, {"step_number": 3, "new_constraint": "Played for Genoa", "club": "Genoa", "active_constraints": ["Played for Juventus", "Played for Atalanta", "Played for Genoa"], "active_clubs": ["Juventus", "Atalanta", "Genoa"], "valid_players": ["Abdoulay Konko", "Andrea Masiello", "Cristian Romero", "Marco Borriello", "Marco Motta", "Richmond Boakye"]}, {"step_number": 4, "new_constraint": "Played for Argentina", "club": "Argentina", "active_constraints": ["Played for Juventus", "Played for Atalanta", "Played for Genoa", "Played for Argentina"], "active_clubs": ["Juventus", "Atalanta", "Genoa", "Argentina"], "valid_players": ["Cristian Romero"]}]};
+        const DAILY_CHAIN_GAME = {"target_player": "Mats Hummels", "target_nationality": "Germany", "target_position": "Defender", "total_steps": 4, "steps": [{"step_number": 1, "new_constraint": "Played for Bayern Munich", "club": "Bayern Munich", "active_constraints": ["Played for Bayern Munich"], "active_clubs": ["Bayern Munich"], "valid_players": ["Adam Aznou", "Adrian Fein", "Aleksandar Pavlovic", "Alessandro Schöpf", "Alexander Baumjohann", "Alexander Bugera", "Alexander Nübel", "Alexander Zickler", "Ali Daei", "Alou Diarra", "Alphonso Davies", "Anatoliy Tymoshchuk", "Andreas Brehme", "Andreas Görlitz", "Andreas Ottl", "Arijon Ibrahimovic", "Arjen Robben", "Armindo Sieb", "Arturo Vidal", "Bara Sapoko Ndiaye", "Bastian Schweinsteiger", "Benjamin Pavard", "Bernd Dreher", "Bixente Lizarazu", "Bouna Sarr", "Brian Laudrup", "Bright Arrey-Mbi", "Bruno Labbadia", "Bryan Zaragoza", "Carsten Jancker", "Chris Richards", "Christian Früchtl", "Christian Lell", "Claudio Pizarro", "Corentin Tolisso", "Daley Blind", "Daniel Peretz", "Dante", "David Alaba", "Dayot Upamecano", "Dennis Grassow", "Diego Contento", "Dieter Frey", "Dietmar Hamann", "Douglas Costa", "Edson Braafheid", "Emre Can", "Eric Dier", "Eric-Maxim Choupo-Moting", "Fabian Benko", "Felix Götze", "Fiete Arp", "Franck Ribéry", "Frank Wiblishauser", "Frans Krätzig", "Franz Beckenbauer", "Gabriel Vidovic", "Gerd Müller", "Gianluca Gaudino", "Giovane Élber", "Hans Jörg Butt", "Harry Kane", "Hasan Salihamidzic", "Hiroki Ito", "Holger Badstuber", "Ivan Lucic", "Ivan Perišić", "Ivica Olić", "Jamal Musiala", "James Rodríguez", "Jan Kirchhoff", "Jan Schlaudraff", "Jan Schlösser", "Javi Martínez", "Jean-Pierre Papin", "Jens Jeremies", "Johannes Schenk", "Jonah Kusi-Asare", "Jonas Urbig", "Jonathan Tah", "Joshua Kimmich", "Joshua Zirkzee", "Josip Stanisic", "José Sosa", "João Cancelo", "João Palhinha", "Juan Bernat", "Julian Green", "Jérôme Boateng", "Jürgen Klinsmann", "Jürgen Kohler", "Karl-Heinz Rummenigge", "Kingsley Coman", "Klaus Augenthaler", "Konrad Laimer", "Landon Donovan", "Lennart Karl", "Leon Goretzka", "Leroy Sané", "Lothar Matthäus", "Lovro Zvonarek", "Luca Toni", "Lucas Hernández", "Luis Díaz", "Luiz Gustavo", "Lukas Mai", "Lukas Podolski", "Lukas Raeder", "Lúcio", "Malik Tillman", "Manuel Neuer", "Marc Roca", "Marcel Sabitzer", "Marco Friedl", "Marco Grimm", "Mario Basler", "Mario Gómez", "Mario Götze", "Mario Mandžukić", "Mark van Bommel", "Markus Babbel", "Markus Feulner", "Markus Steinhöfer", "Martín Demichelis", "Mathys Tel", "Mats Hummels", "Matthijs de Ligt", "Maurice Krattenmacher", "Medhi Benatia", "Mehmet Ekici", "Mehmet Scholl", "Michael Ballack", "Michael Olise", "Michael Rensing", "Michael Tarnat", "Michaël Cuisance", "Min-jae Kim", "Miroslav Klose", "Mitchell Weiser", "Nicolas Jackson", "Niklas Dorsch", "Niklas Süle", "Nils Petersen", "Nils-Eric Johansson", "Noussair Mazraoui", "Oliver Kahn", "Omar Richards", "Owen Hargreaves", "Paolo Guerrero", "Paul Breitner", "Paul Wanner", "Pepe Reina", "Philipp Lahm", "Philippe Coutinho", "Pierre-Emile Højbjerg", "Piotr Trochowski", "Rafinha", "Raphaël Guerreiro", "Renato Sanches", "Robert Kovac", "Robert Lewandowski", "Ron-Thorben Hoffmann", "Roque Santa Cruz", "Roy Makaay", "Ryan Gravenberch", "Sacha Boey", "Sadio Mané", "Samuel Kuffour", "Sandro Wagner", "Sebastian Deisler", "Sebastian Rode", "Sebastian Rudy", "Sepp Maier", "Serge Gnabry", "Stefan Effenberg", "Stefan Leitl", "Stefan Reuter", "Stefan Wessels", "Stephan Fürstner", "Sven Scheuer", "Sven Ulreich", "Takashi Usami", "Tanguy Nianzou", "Tarek Buchmann", "Thiago Alcántara", "Thomas Linke", "Thomas Müller", "Thorsten Fink", "Tiago Dantas", "Tobias Rau", "Tom Bischof", "Toni Kroos", "Torsten Frings", "Uli Hoeneß", "Uwe Gospodarek", "Vahid Hashemian", "Willy Sagnol", "Xabi Alonso", "Xherdan Shaqiri", "Yann Sommer", "Zé Roberto", "Álvaro Odriozola"]}, {"step_number": 2, "new_constraint": "Played for Borussia Dortmund", "club": "Borussia Dortmund", "active_constraints": ["Played for Bayern Munich", "Played for Borussia Dortmund"], "active_clubs": ["Bayern Munich", "Borussia Dortmund"], "valid_players": ["Emre Can", "Ivan Perišić", "Jürgen Kohler", "Marcel Sabitzer", "Mario Götze", "Markus Feulner", "Mats Hummels", "Niklas Süle", "Raphaël Guerreiro", "Robert Kovac", "Robert Lewandowski", "Sebastian Rode", "Stefan Reuter", "Torsten Frings"]}, {"step_number": 3, "new_constraint": "Played for Germany", "club": "Germany", "active_constraints": ["Played for Bayern Munich", "Played for Borussia Dortmund", "Played for Germany"], "active_clubs": ["Bayern Munich", "Borussia Dortmund", "Germany"], "valid_players": ["Emre Can", "Jürgen Kohler", "Mario Götze", "Markus Feulner", "Mats Hummels", "Niklas Süle", "Sebastian Rode", "Stefan Reuter", "Torsten Frings"]}, {"step_number": 4, "new_constraint": "Played for Roma", "club": "Roma", "active_constraints": ["Played for Bayern Munich", "Played for Borussia Dortmund", "Played for Germany", "Played for Roma"], "active_clubs": ["Bayern Munich", "Borussia Dortmund", "Germany", "Roma"], "valid_players": ["Mats Hummels"]}]};
         const GAME_NOTE = "Datos de trayectoria y fichajes actualizados a junio de 2026.";
-        const PUZZLE_NUMBER    = 98;
-        const PUZZLE_ID        = 98;
+        const PUZZLE_NUMBER    = 99;
+        const PUZZLE_ID        = 99;
         const IS_BACK_IN_TIME  = false;
         if (typeof FootyI18n !== 'undefined') FootyI18n.setLang('es');
         const MAX_BACK_DAYS    = 7;

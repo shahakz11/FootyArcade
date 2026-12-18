@@ -2014,19 +2014,7 @@ def render_head(
     <meta name="twitter:description" content="{esc_attr(description)}"/>
     <meta name="twitter:image" content="{SOCIAL_IMAGE_URL}"/>
 
-    <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){{dataLayer.push(arguments);}}
-      var _storedConsent = null;
-      try {{ _storedConsent = localStorage.getItem('playmaker_cookie_consent') || (localStorage.getItem('footy_consent') === 'accepted' ? 'granted' : (localStorage.getItem('footy_consent') === 'declined' ? 'denied' : null)); }} catch(e) {{}}
-      if (_storedConsent === 'granted') {{
-        gtag('consent', 'default', {{'ad_storage':'granted','ad_user_data':'granted','ad_personalization':'granted','analytics_storage':'granted'}});
-      }} else {{
-        gtag('consent', 'default', {{'ad_storage':'denied','ad_user_data':'denied','ad_personalization':'denied','analytics_storage':'denied','wait_for_update':500}});
-      }}
-      gtag("js", new Date());
-      gtag("config", "G-8BC1041NX3");
-    </script>
+    <script src="{asset_prefix}games/footy-consent-init.js?v={ASSET_VERSION}"></script>
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
 
     <link rel="preconnect" href="https://fonts.googleapis.com"/>
@@ -2036,8 +2024,11 @@ def render_head(
     <link rel="stylesheet" href="{asset_prefix}games/tailwind.min.css?v={ASSET_VERSION}"/>
     <link rel="stylesheet" href="{asset_prefix}games/footy-ui.min.css?v={ASSET_VERSION}"/>
     <style>
-        :root {{ --fa-accent-rgb: 57,255,20; }}
-        .neon-text-glow {{ text-shadow: 0 0 18px rgba(57,255,20,0.45); }}
+        :root {{
+            --fa-accent-rgb: 57,255,20;
+            --fa-text-glow-blur: 18px;
+            --fa-text-glow-color: rgba(57,255,20,0.45);
+        }}
         .hub-hero-glow {{
             background-image:
                 radial-gradient(ellipse 80% 45% at 50% -10%, rgba(57,255,20,0.09), transparent),

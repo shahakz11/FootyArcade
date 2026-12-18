@@ -111,11 +111,26 @@ class TestUploadScheduling(unittest.TestCase):
 
     def test_publish_daily_h2h_carousel_dry_run(self):
         """Validates that publish_daily_h2h_carousel executes dry-run without network calls."""
+        from unittest.mock import AsyncMock, patch
+
         from scripts.upload_daily_shorts import publish_daily_h2h_carousel_sync
 
-        res = publish_daily_h2h_carousel_sync(dry_run=True, force=True)
+        mock_slides = [f"/tmp/mock_h2h_slide_{i}.png" for i in range(1, 7)]
+        with (
+            patch(
+                "scripts.generate_h2h_carousel.render_carousel_slides_async",
+                new_callable=AsyncMock,
+                return_value=(mock_slides, "Mock H2H caption"),
+            ) as mock_render,
+            patch("scripts.instagram_uploader.upload_carousel_now") as mock_upload,
+        ):
+            res = publish_daily_h2h_carousel_sync(dry_run=True, force=True)
+
         self.assertEqual(res["ig_status"], "Dry Run")
+        self.assertEqual(res["ig_url"], mock_slides[0])
         self.assertIn("H2H:", res["game"])
+        mock_render.assert_awaited_once()
+        mock_upload.assert_not_called()
 
 
 if __name__ == "__main__":
