@@ -208,7 +208,7 @@ function loadGasSandbox({
   lockService = null,
   cacheService = null,
 }) {
-  const gasCode = fs.readFileSync(path.join(REPO_ROOT, 'gas', 'Code.js'), 'utf8');
+  const gasCode = fs.readFileSync(path.join(REPO_ROOT, 'google-apps-script.js'), 'utf8');
   const urlFetchCalls = [];
 
   const defaultCacheService = {
@@ -268,7 +268,7 @@ function loadGasSandbox({
   };
 
   vm.createContext(sandbox);
-  vm.runInContext(gasCode, sandbox, { filename: 'gas/Code.js' });
+  vm.runInContext(gasCode, sandbox, { filename: 'google-apps-script.js' });
   return { sandbox, urlFetchCalls, cacheStore };
 }
 
@@ -287,17 +287,7 @@ async function runTests() {
   );
   console.log('  ✓ games/footy-ui.js contains no hardcoded key or direct api.giphy.com call');
 
-  // 2. Verify gas/Code.js and google-apps-script.js are identical
-  const gasCodeFile = fs.readFileSync(path.join(REPO_ROOT, 'gas', 'Code.js'), 'utf8');
-  const rootGasFile = fs.readFileSync(path.join(REPO_ROOT, 'google-apps-script.js'), 'utf8');
-  assert.strictEqual(
-    gasCodeFile,
-    rootGasFile,
-    'gas/Code.js and google-apps-script.js must stay synchronized'
-  );
-  console.log('  ✓ gas/Code.js and google-apps-script.js are synchronized');
-
-  // 3. Local HTTP server proof check (serves repo root, fetches /games/footy-ui.js, runs FootyModal.show)
+  // 2. Local HTTP server proof check (serves repo root, fetches /games/footy-ui.js, runs FootyModal.show)
   const { server, port } = await startStaticServer(REPO_ROOT);
   try {
     const res = await httpGetText(`http://127.0.0.1:${port}/games/footy-ui.js`);

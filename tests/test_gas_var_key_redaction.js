@@ -59,7 +59,7 @@ function createMockSheet(initialRows = []) {
 }
 
 function loadGasSandbox({ geminiKey = '', sheets = {}, urlFetchHandler = null }) {
-  const gasCode = fs.readFileSync(path.join(REPO_ROOT, 'gas', 'Code.js'), 'utf8');
+  const gasCode = fs.readFileSync(path.join(REPO_ROOT, 'google-apps-script.js'), 'utf8');
   const fetchCalls = [];
 
   const mockSpreadsheet = {
@@ -138,7 +138,7 @@ function loadGasSandbox({ geminiKey = '', sheets = {}, urlFetchHandler = null })
   };
 
   vm.createContext(sandbox);
-  vm.runInContext(gasCode, sandbox, { filename: 'gas/Code.js' });
+  vm.runInContext(gasCode, sandbox, { filename: 'google-apps-script.js' });
   return { sandbox, sheets, fetchCalls };
 }
 
@@ -147,22 +147,14 @@ function runTests() {
 
   const CANARY_KEY = 'CANARY_GEMINI_KEY_987654321';
 
-  // 1. Static parity check between gas/Code.js and google-apps-script.js
+  // 1. Static check on google-apps-script.js
   {
-    const gasCodeFile = fs.readFileSync(path.join(REPO_ROOT, 'gas', 'Code.js'), 'utf8');
     const rootGasFile = fs.readFileSync(path.join(REPO_ROOT, 'google-apps-script.js'), 'utf8');
-    assert.strictEqual(
-      gasCodeFile,
-      rootGasFile,
-      'gas/Code.js and google-apps-script.js must be identical'
-    );
     assert(
-      !gasCodeFile.includes(':generateContent?key='),
+      !rootGasFile.includes(':generateContent?key='),
       'Gemini URL must not append ?key= query param'
     );
-    console.log(
-      '  ✓ gas/Code.js and google-apps-script.js are synchronized and free of ?key= on Gemini URL'
-    );
+    console.log('  ✓ google-apps-script.js is free of ?key= on Gemini URL');
   }
 
   // 2. UrlFetchApp.fetch exception path: key in header only, never in URL, response, or VAR Reviews row

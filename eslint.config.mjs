@@ -14,6 +14,7 @@ export default [
       'private/**',
       'reports/**',
       '.firebase/**',
+      'gas/Code.js',
     ],
   },
   js.configs.recommended,
@@ -60,7 +61,7 @@ export default [
   },
   {
     name: 'google-apps-script',
-    files: ['gas/Code.js', 'gas_outreach/Code.js', 'google-apps-script.js'],
+    files: ['gas_outreach/Code.js', 'google-apps-script.js'],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'script',

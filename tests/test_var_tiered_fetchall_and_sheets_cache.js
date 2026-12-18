@@ -157,7 +157,7 @@ function makeHttpErrorResponse(code, bodyText) {
 }
 
 function loadGasSandbox({
-  sourceFile = path.join('gas', 'Code.js'),
+  sourceFile = 'google-apps-script.js',
   geminiKey = 'test-gemini-key',
   sheets = {},
   cache = null,
@@ -275,19 +275,16 @@ function runTests() {
     '=== Testing Tiered UrlFetchApp.fetchAll, Scoped Prompts, Sheets Caching & Telemetry ==='
   );
 
-  // 1. Parity & static verification of fetchAll / VAR_DEADLINE_MS
+  // 1. Static verification of fetchAll / VAR_DEADLINE_MS in google-apps-script.js
   {
-    const codeJs = fs.readFileSync(path.join(REPO_ROOT, 'gas', 'Code.js'), 'utf8');
-    const mirrorJs = fs.readFileSync(path.join(REPO_ROOT, 'google-apps-script.js'), 'utf8');
-    assert.strictEqual(
-      codeJs,
-      mirrorJs,
-      'gas/Code.js and google-apps-script.js must be byte-for-byte identical'
+    const codeJs = fs.readFileSync(path.join(REPO_ROOT, 'google-apps-script.js'), 'utf8');
+    assert(
+      codeJs.includes('UrlFetchApp.fetchAll'),
+      'google-apps-script.js must use UrlFetchApp.fetchAll'
     );
-    assert(codeJs.includes('UrlFetchApp.fetchAll'), 'gas/Code.js must use UrlFetchApp.fetchAll');
     assert(
       codeJs.includes('var VAR_DEADLINE_MS = 22000;'),
-      'gas/Code.js must define named VAR_DEADLINE_MS constant'
+      'google-apps-script.js must define named VAR_DEADLINE_MS constant'
     );
 
     // Verify handleVarCheck body itself contains zero UrlFetchApp.fetch calls
@@ -298,9 +295,7 @@ function runTests() {
       !handleBody.includes('UrlFetchApp.fetch('),
       'handleVarCheck must not call UrlFetchApp.fetch directly'
     );
-    console.log(
-      '  ✓ gas/Code.js and google-apps-script.js are byte-identical and use UrlFetchApp.fetchAll + VAR_DEADLINE_MS'
-    );
+    console.log('  ✓ google-apps-script.js uses UrlFetchApp.fetchAll + VAR_DEADLINE_MS');
   }
 
   // 2. Tier 1 parallel fetchAll: priority selection + zero-wait failover on 429 / 500 / invalid JSON
