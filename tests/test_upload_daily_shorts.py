@@ -71,34 +71,37 @@ class TestPlayedWithGameSelection(unittest.TestCase):
 
 
 class TestPlayedWithTargetNameExtraction(unittest.TestCase):
-    """Verifies get_target_name_from_game extracts mystery player names accurately."""
+    """Verifies get_target_name_from_game returns a visible game-day identifier without leaking mystery_player."""
 
     def test_target_name_default_n_minus_2(self):
-        """Default target name resolution uses n-2 offset from today."""
+        """Default target name resolution uses visible game-day identifier, never mystery_player."""
         target = get_target_name_from_game("played_with")
-        self.assertTrue(len(target) > 0, "Expected non-empty mystery player name")
-        # On reference date 2026-10-18, n-2 is 2026-10-16 -> Day 20 Stevan Jovetić
+        self.assertTrue(len(target) > 0, "Expected non-empty visible target identifier")
         from render_played_with_short import load_played_with_puzzle
 
         expected_puzzle = load_played_with_puzzle()
-        self.assertEqual(target, expected_puzzle["mystery_player"])
+        expected_day = expected_puzzle["game_day"]
+        self.assertEqual(target, f"WHO AM I? #{expected_day}")
+        self.assertNotIn(expected_puzzle["mystery_player"], target)
 
     def test_target_name_with_day_override(self):
-        """Target name extraction with explicit day override."""
+        """Target name extraction with explicit day override returns visible WHO AM I? #<day>."""
         target_day1 = get_target_name_from_game("played_with", day=1)
-        self.assertEqual(target_day1, "João Félix")
+        self.assertEqual(target_day1, "WHO AM I? #1")
+        self.assertNotIn("João Félix", target_day1)
 
         target_day2 = get_target_name_from_game("played_with", day=2)
-        self.assertEqual(target_day2, "Ronald Araujo")
+        self.assertEqual(target_day2, "WHO AM I? #2")
+        self.assertNotIn("Ronald Araujo", target_day2)
 
     def test_target_name_with_date_override(self):
-        """Target name extraction with explicit date override."""
-        # 2026-09-27 is Day 1 (launch date) -> João Félix
+        """Target name extraction with explicit date override returns visible WHO AM I? #<day>."""
+        # 2026-09-27 is Day 1 (launch date)
         target = get_target_name_from_game("played_with", date_str="2026-09-27")
-        self.assertEqual(target, "João Félix")
-        # 2026-09-28 is Day 2 -> Ronald Araujo
+        self.assertEqual(target, "WHO AM I? #1")
+        # 2026-09-28 is Day 2
         target2 = get_target_name_from_game("played_with", date_str="2026-09-28")
-        self.assertEqual(target2, "Ronald Araujo")
+        self.assertEqual(target2, "WHO AM I? #2")
 
 
 class TestPlayedWithSocialMetadataAndAudio(unittest.TestCase):

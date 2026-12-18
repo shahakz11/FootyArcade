@@ -6,6 +6,7 @@ Handles delayed publishing via a lightweight local background queue daemon with 
 """
 
 import os
+import re
 import sys
 import time
 import json
@@ -16,6 +17,26 @@ import base64
 import datetime
 import argparse
 import subprocess
+from zoneinfo import ZoneInfo
+
+PLAYMAKER_TZ = ZoneInfo("Asia/Jerusalem")
+
+
+def _to_playmaker_date_str(iso_timestamp):
+    """Converts a UTC ISO 8601 timestamp string into an Asia/Jerusalem YYYY-MM-DD date string."""
+    if not iso_timestamp:
+        return ""
+    raw = str(iso_timestamp).strip()
+    try:
+        normalized = raw[:-1] + "+00:00" if raw.endswith("Z") else raw
+        normalized = re.sub(r"([+-]\d{2})(\d{2})$", r"\1:\2", normalized)
+        dt = datetime.datetime.fromisoformat(normalized)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=datetime.timezone.utc)
+        return dt.astimezone(PLAYMAKER_TZ).strftime("%Y-%m-%d")
+    except Exception:
+        return raw[:10]
+
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PRIVATE_DIR = os.path.join(BASE_DIR, "private")
@@ -211,11 +232,25 @@ def is_already_posted(game_id, date_str, target_name=""):
                     "career numbers",
                     "head to head",
                 ],
+                "played_with": [
+                    "who am i?",
+                    "i played with",
+                    "guess this footballer from 5 teammates",
+                    "#playedwith",
+                ],
+                "this_and_that": ["this & that", "this and that", "who match both", "#thisandthat"],
+                "linem_up": [
+                    "line'm up",
+                    "lin'em up",
+                    "linem up",
+                    "who was better in their prime",
+                    "#linemup",
+                ],
             }
             patterns = game_patterns.get(game_id, [])
 
             for item in data.get("data", []):
-                pub_date = item.get("timestamp", "")[:10]
+                pub_date = _to_playmaker_date_str(item.get("timestamp", ""))
                 caption = (item.get("caption") or "").lower()
                 permalink = item.get(
                     "permalink", f"https://www.instagram.com/reel/{item.get('id')}/"
@@ -238,11 +273,11 @@ def is_already_posted(game_id, date_str, target_name=""):
                         if target_matches:
                             mark_as_posted(game_id, date_str, permalink, item.get("id"))
                             return True, permalink
-                    else:
-                        # Fall back to game-specific patterns only when target_name is not provided
-                        if any(p in caption for p in patterns):
-                            mark_as_posted(game_id, date_str, permalink, item.get("id"))
-                            return True, permalink
+
+                    # Fall back to game-specific patterns when target_name is absent or did not match
+                    if any(p in caption for p in patterns):
+                        mark_as_posted(game_id, date_str, permalink, item.get("id"))
+                        return True, permalink
     except Exception as e:
         log_message(f"⚠️ Instagram live deduplication check warning: {e}")
 
