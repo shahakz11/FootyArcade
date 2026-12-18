@@ -142,7 +142,24 @@ class TestOutcomeStatusBadges(unittest.TestCase):
             self.assertIn(selector, css, f"Missing expected CSS rule: {selector}")
 
     def test_templates_and_compiled_pages_use_outcome_badge_and_bumped_assets(self):
-        """Verify all 4 templates and compiled EN/ES pages call renderOutcomeBadge and bump asset versions."""
+        """Verify all 4 templates and compiled EN/ES pages call renderOutcomeBadge (or shared engine) and bump asset versions."""
+        import re
+
+        engine_path = os.path.join(ROOT_DIR, "games", "footy-top10-engine.js")
+        with open(engine_path, "r", encoding="utf-8") as fh:
+            engine_js = fh.read()
+        self.assertIn(
+            "FootyUI.renderOutcomeBadge",
+            engine_js,
+            "games/footy-top10-engine.js missing FootyUI.renderOutcomeBadge",
+        )
+        self.assertIn(
+            "var-approved-badge",
+            engine_js,
+            "games/footy-top10-engine.js must preserve VAR badge markup",
+        )
+
+        top10_modes = {"top_transfers", "top_scorers"}
         for gid in FOUR_GAMES:
             paths = [
                 os.path.join(ROOT_DIR, "templates", f"{gid}_template.html"),
@@ -152,13 +169,24 @@ class TestOutcomeStatusBadges(unittest.TestCase):
             for fpath in paths:
                 with open(fpath, "r", encoding="utf-8") as fh:
                     html = fh.read()
-                import re
 
-                self.assertIn(
-                    "FootyUI.renderOutcomeBadge",
-                    html,
-                    f"{fpath} missing FootyUI.renderOutcomeBadge",
-                )
+                if gid in top10_modes:
+                    self.assertIn(
+                        "footy-top10-engine.js",
+                        html,
+                        f"{fpath} missing footy-top10-engine.js include",
+                    )
+                    self.assertIn(
+                        "FootyTop10.init(",
+                        html,
+                        f"{fpath} missing FootyTop10.init call",
+                    )
+                else:
+                    self.assertIn(
+                        "FootyUI.renderOutcomeBadge",
+                        html,
+                        f"{fpath} missing FootyUI.renderOutcomeBadge",
+                    )
                 css_m = re.search(r"footy-ui\.min\.css\?v=(\d+)", html)
                 js_m = re.search(r"footy-ui\.min\.js\?v=(\d+)", html)
                 i18n_m = re.search(r"footy-i18n\.min\.js\?v=(\d+)", html)
@@ -173,12 +201,6 @@ class TestOutcomeStatusBadges(unittest.TestCase):
                     i18n_m and int(i18n_m.group(1)) >= 8,
                     f"{fpath} missing bumped footy-i18n.min.js?v>=8",
                 )
-
-        for gid in ["top_transfers", "top_scorers"]:
-            tpl_path = os.path.join(ROOT_DIR, "templates", f"{gid}_template.html")
-            with open(tpl_path, "r", encoding="utf-8") as fh:
-                html = fh.read()
-            self.assertIn("var-approved-badge", html, f"{tpl_path} must preserve VAR badge markup")
 
 
 if __name__ == "__main__":

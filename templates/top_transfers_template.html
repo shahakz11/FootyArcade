@@ -240,7 +240,7 @@
                 <div class="flex items-center gap-2">
                     <div class="flex items-center gap-1.5 text-error" data-fa-heart>
                         <span class="material-symbols-outlined fill-current" id="fa-heart-icon" aria-hidden="true">favorite</span>
-                        <span class="font-mono text-sm font-bold uppercase tracking-wider">Lives:&nbsp;<span id="lives-counter">6</span></span>
+                        <span class="font-mono text-sm font-bold uppercase tracking-wider">Lives:&nbsp;<span id="lives-counter">5</span></span>
                     </div>
                     <button id="add-life-btn" class="hidden flex items-center gap-1 px-2.5 py-1 bg-error/15 border border-error/30 text-error hover:bg-error/25 hover:border-error/50 rounded-lg text-xs font-bold uppercase tracking-wider transition-all">
                         <span class="material-symbols-outlined text-xs" aria-hidden="true">add_circle</span> +1 Life
@@ -504,34 +504,10 @@
     <!-- Shared Playmaker JS library -->
     <script src="../games/footy-i18n.min.js?v=15"></script>
     <script src="../games/footy-ui.min.js?v=15"></script>
+    <script src="../games/footy-top10-engine.js?v=1"></script>
 
 <!-- Micro-interaction Script -->
 <script>
-    // ── Game constants ────────────────────────────────────────
-    const GAME_ID      = 'top_transfers';
-    const ACCENT_HEX   = '#00f0ff';
-    const INITIAL_LIVES = 5;
-
-    // ── Injected data (replaced by fetch_daily.py) ────────────
-    const activeGameData  = typeof DAILY_TRANSFER_GAME !== 'undefined'
-        ? DAILY_TRANSFER_GAME
-        : { mode: "club", name: "Juventus", transfers: [] };
-    const activeAllPlayers = typeof ALL_PLAYERS !== 'undefined' ? ALL_PLAYERS : [];
-    const puzzleNum        = typeof PUZZLE_NUMBER !== 'undefined' ? PUZZLE_NUMBER : 0;
-    const puzzleId         = typeof PUZZLE_ID !== 'undefined' ? PUZZLE_ID : (typeof activeGameData !== 'undefined' && activeGameData && (activeGameData.puzzle_id || activeGameData.puzzle_num) ? (activeGameData.puzzle_id || activeGameData.puzzle_num) : puzzleNum);
-    const isBackInTime     = typeof IS_BACK_IN_TIME !== 'undefined' ? IS_BACK_IN_TIME : false;
-    const maxBackDays      = typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7;
-    const gameNote         = typeof GAME_NOTE !== 'undefined' ? GAME_NOTE : '';
-
-    // ── Game State ────────────────────────────────────────────
-    let score         = 0;
-    let gameOver      = false;
-    let guessedPlayers = new Set();
-    let manuallyRevealed = new Set();
-    let revealedHints = new Set();
-    let allPlayersPool = [];
-    let initialTransfersLength = 0;
-
     function formatOrdinal(n) {
         const num = parseInt(n, 10);
         if (!num || num <= 0) return '10th';
@@ -544,407 +520,73 @@
         return `${num}th`;
     }
 
-    // ── FootyUI components ────────────────────────────────────
-    FootyUI.initAccentColor(ACCENT_HEX);
-    const storage      = new FootyUI.FootyStorage(GAME_ID);
-    const wrongGuesses = new FootyUI.FootyWrongGuesses('wrong-guesses-section', 'wrong-guesses-container');
-    let livesCtrl, dropdown, modal;
+    const activeTransferGame = typeof DAILY_TRANSFER_GAME !== 'undefined'
+        ? DAILY_TRANSFER_GAME
+        : { mode: "club", name: "Juventus", transfers: [] };
+    const puzzleNum = typeof PUZZLE_NUMBER !== 'undefined' ? PUZZLE_NUMBER : 0;
+    const puzzleId  = typeof PUZZLE_ID !== 'undefined'
+        ? PUZZLE_ID
+        : (activeTransferGame && (activeTransferGame.puzzle_id || activeTransferGame.puzzle_num)
+            ? (activeTransferGame.puzzle_id || activeTransferGame.puzzle_num)
+            : puzzleNum);
 
-    // ── Init ──────────────────────────────────────────────────
-    document.addEventListener('DOMContentLoaded', () => {
-        initialTransfersLength = Array.isArray(activeGameData.transfers) ? activeGameData.transfers.length : 0;
+    FootyTop10.init({
+        gameId: 'top_transfers',
+        gameName: 'Top Transfers',
+        accentHex: '#00f0ff',
+        initialLives: 5,
+        dataKey: 'transfers',
+        varStoragePrefix: 'var_transfers',
+        puzzleNum,
+        puzzleId,
+        isBackInTime: typeof IS_BACK_IN_TIME !== 'undefined' ? IS_BACK_IN_TIME : false,
+        maxBackDays: typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7,
+        gameNote: typeof GAME_NOTE !== 'undefined' ? GAME_NOTE : '',
+        allPlayers: typeof ALL_PLAYERS !== 'undefined' ? ALL_PLAYERS : [],
 
-        // Load session-modified puzzle from prior VAR overrules if present
-        try {
-            const saved = sessionStorage.getItem(`var_transfers_${GAME_ID}_${puzzleNum}`);
-            if (saved) {
-                const parsed = JSON.parse(saved);
-                if (Array.isArray(parsed) && initialTransfersLength > 0 && parsed.length === initialTransfersLength) {
-                    activeGameData.transfers = parsed;
-                }
-            }
-        } catch (e) {}
+        getGameData: () => activeTransferGame,
 
-        // Build guaranteed player pool
-        allPlayersPool = [...activeAllPlayers];
-        const addedNames = new Set(allPlayersPool.map(p => p.Name.toLowerCase()));
-        activeGameData.transfers.forEach(tr => {
-            const nl = tr.player_name.toLowerCase();
-            if (!addedNames.has(nl)) {
-                addedNames.add(nl);
-                allPlayersPool.push({ Name: tr.player_name, Nationality: '', Position: 'Player', Age: 0, MarketValue: parseFloat(tr.transfer_fee) || 50000000 });
-            }
-        });
-
-        // Lives
-        livesCtrl = new FootyUI.FootyLives({
-            counterId: 'lives-counter',
-            heartId:   'fa-heart-icon',
-            initial:   INITIAL_LIVES,
-            onDead:    () => endGame(false),
-            onChange:  (val) => {
-                const addLifeBtn = document.getElementById('add-life-btn');
-                if (addLifeBtn) {
-                    if (val < INITIAL_LIVES) {
-                        addLifeBtn.classList.remove('hidden');
-                    } else {
-                        addLifeBtn.classList.add('hidden');
-                    }
-                }
-            }
-        });
-
-        // Dropdown
-        dropdown = new FootyUI.FootyDropdown({
-            catalogType: 'players',
-            inputId:  'guess-input',
-            listId:   'autocomplete-list',
-            data:     allPlayersPool,
-            labelFn:  p => p.Name,
-            badgeFn:  p => {
-                if (!p || (p.Name && /\(all\)$/i.test(p.Name))) return '';
-                return `${p.Nationality || ''}${p.Position ? ' · ' + p.Position : ''}`;
-            }
-        });
-
-        // Modal
-        modal = new FootyUI.FootyModal({
-            modalId:               'result-modal',
-            iconId:                'modal-icon',
-            titleId:               'modal-title',
-            messageId:             'modal-message',
-            scoreId:               'modal-score',
-            streakId:              'modal-streak',
-            backInTimeContainerId: 'back-in-time-container'
-        });
-
-        initUI();
-        renderTable();
-        checkAlreadyPlayed();
-        if (!gameOver) {
-            restoreInProgressState();
-        }
-
-        // Real-time Cloud Synchronization of Community VAR Overrides
-        if (FootyUI.syncPuzzleOverrides) {
-            FootyUI.syncPuzzleOverrides('top_transfers', puzzleId, (overrides) => {
-                let changed = false;
-                overrides.forEach(ov => {
-                    const playerName = ov.player_name;
-                    if (!playerName) return;
-                    const exists = activeGameData.transfers.some(t => FootyUI.normalizeStr(t.player_name) === FootyUI.normalizeStr(playerName));
-                    if (exists) return;
-
-                    const feeNum = parseFloat(ov.fee_amount || 0);
-                    const yearStr = ov.year || '2010';
-                    const fromClub = ov.from_club || '—';
-                    const toClub = activeGameData.mode === 'club' ? activeGameData.name : (ov.to_club || '—');
-
-                    const newTransfer = {
-                        player_name: playerName,
-                        from_club_name: fromClub,
-                        to_club_name: toClub,
-                        transfer_fee: feeNum.toString(),
-                        transfer_date: `${yearStr}-07-01`,
-                        is_var: true,
-                        var_reason: ov.reason
-                    };
-
-                    let insertedIndex = activeGameData.transfers.length;
-                    for (let i = 0; i < activeGameData.transfers.length; i++) {
-                        if (feeNum >= parseFloat(activeGameData.transfers[i].transfer_fee)) {
-                            insertedIndex = i;
-                            break;
-                        }
-                    }
-                    activeGameData.transfers.splice(insertedIndex, 0, newTransfer);
-
-                    const maxListLength = initialTransfersLength > 0 ? initialTransfersLength : 10;
-                    if (activeGameData.transfers.length > maxListLength) {
-                        const dropped = activeGameData.transfers.pop();
-                        if (dropped) {
-                            guessedPlayers.delete(dropped.player_name);
-                            manuallyRevealed.delete(dropped.player_name);
-                            revealedHints.delete(dropped.player_name);
-                        }
-                    }
-
-                    const inPool = allPlayersPool.some(p => FootyUI.normalizeStr(p.Name) === FootyUI.normalizeStr(playerName));
-                    if (!inPool) {
-                        allPlayersPool.push({ Name: playerName, Nationality: '', Position: 'Player', Age: 0 });
-                    }
-                    changed = true;
-                });
-
-                if (changed) {
-                    dropdown.setData(allPlayersPool);
-                    renderTable();
-                }
-            });
-        }
-
-        document.getElementById('submit-btn').addEventListener('click', submitGuess);
-        document.getElementById('guess-input').addEventListener('keydown', e => {
-            if (e.key === 'Enter') {
-                // Only submit if dropdown is hidden or no item is keyboard-highlighted
-                const list = document.getElementById('autocomplete-list');
-                if (list.classList.contains('hidden')) submitGuess();
-            }
-        });
-        document.getElementById('give-up-btn').addEventListener('click', () => {
-            if (gameOver) return;
-            FootyUI.confirm({
-                title: 'GIVE UP?',
-                message: 'Are you sure you want to give up and reveal all answers?',
-                confirmText: 'GIVE UP',
-                cancelText: 'KEEP PLAYING',
-                onConfirm: () => {
-                    FootyUI.trackGiveUp({
-                        score: score,
-                        maxScore: activeGameData.transfers.length,
-                        lives: livesCtrl.get()
+        buildPoolFallback(activeGameData, activeAllPlayers) {
+            const pool = [...activeAllPlayers];
+            const addedNames = new Set(pool.map(p => p.Name.toLowerCase()));
+            activeGameData.transfers.forEach(tr => {
+                const nl = tr.player_name.toLowerCase();
+                if (!addedNames.has(nl)) {
+                    addedNames.add(nl);
+                    pool.push({
+                        Name: tr.player_name,
+                        Nationality: '',
+                        Position: 'Player',
+                        Age: 0,
+                        MarketValue: parseFloat(tr.transfer_fee) || 50000000
                     });
-                    endGame(false);
                 }
             });
-        });
-        document.getElementById('add-life-btn').addEventListener('click', () => {
-            if (!gameOver) livesCtrl.add();
-        });
-    });
+            return pool;
+        },
 
-    function checkAlreadyPlayed() {
-        const result = storage.getPuzzleResult(puzzleNum, isBackInTime);
-        if (!result) return;
-
-        gameOver = true;
-        score = result.score;
-        document.getElementById('score-counter').textContent = score;
-
-        // Reveal all rows
-        activeGameData.transfers.forEach((tr, i) => {
-            revealHint(i, true);
-            const row    = document.getElementById(`row-${i}`);
-            const textEl = row?.querySelector('.player-name');
-            const rEl    = row?.querySelector('.redacted-box');
-            if (textEl) {
-                textEl.textContent = tr.player_name;
-                textEl.classList.remove('hidden');
+        applyHeaderLabels(activeGameData) {
+            const trText = (key, fallback) =>
+                typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
+                    ? FootyI18n.t(key)
+                    : fallback;
+            if (activeGameData.mode === 'club') {
+                document.getElementById('game-title').textContent = trText('top_transfers_club_title', 'Club Record Signings');
+                document.getElementById('target-label').textContent = trText('top_transfers_club_label', 'RECORD SIGNINGS FOR');
+                document.getElementById('th-club-header').textContent = trText('top_transfers_th_transfer', 'Transfer');
+            } else {
+                document.getElementById('game-title').textContent = trText('top_transfers_nat_title', 'Nationality Transfer Records');
+                document.getElementById('target-label').textContent = trText('top_transfers_nat_label', 'MOST EXPENSIVE TRANSFERS FOR');
+                document.getElementById('th-club-header').textContent = trText('top_transfers_th_transfer', 'Transfer');
             }
-            if (rEl) rEl.classList.add('hidden');
-            document.getElementById(`hint-btn-${i}`)?.style.setProperty('display', 'none');
-            document.getElementById(`reveal-btn-${i}`)?.style.setProperty('display', 'none');
-        });
+        },
 
-        // Hide guess panel
-        const guessPanel = document.getElementById('fa-guess-panel');
-        if (guessPanel) guessPanel.style.display = 'none';
-
-        // Show result modal
-        const stats = storage.getStats();
-        const bitLinks = isBackInTime ? [] : FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum);
-        const total = activeGameData.transfers.length;
-        const isPartial = result.outcome === 'partial' || (!result.won && result.score > 0 && result.score < total);
-        const outcome = result.outcome || (result.won ? 'win' : (isPartial ? 'partial' : 'loss'));
-
-        modal.show({
-            isRestore: true,
-            gameId: GAME_ID,
-            won: result.won,
-            outcome,
-            isPartial,
-            title: result.won ? 'COMPLETED' : (isPartial ? 'SOLID EFFORT!' : 'GAME OVER'),
-            message: result.won
-                ? 'You have already completed this puzzle.'
-                : (isPartial
-                    ? `You already played this puzzle. Final score: ${result.score} / ${total}.`
-                    : `You already played this puzzle. Final score: ${result.score} / ${total}.`),
-            score: result.score,
-            maxScore: total,
-            lives: livesCtrl.get(),
-            initialLives: INITIAL_LIVES,
-            streak: stats.streak,
-            targetName: activeGameData.name,
-            targetType: activeGameData.mode,
-            backInTimeLinks: bitLinks
-        });
-
-        if (bitLinks.length) document.getElementById('bit-wrapper')?.classList.remove('hidden');
-    }
-
-    function saveCurrentProgress() {
-        if (gameOver) return;
-        storage.saveInProgress(puzzleNum, {
-            score: score,
-            lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
-            guessedPlayers: Array.from(guessedPlayers),
-            manuallyRevealed: Array.from(manuallyRevealed),
-            revealedHints: Array.from(revealedHints),
-            wrongGuesses: wrongGuesses ? wrongGuesses.getAll() : []
-        }, isBackInTime);
-    }
-
-    function restoreInProgressState() {
-        const saved = storage.getInProgress(puzzleNum, isBackInTime);
-        if (!saved) return;
-
-        if (typeof saved.score === 'number') {
-            score = saved.score;
-            const scoreEl = document.getElementById('score-counter');
-            if (scoreEl) scoreEl.textContent = score;
-        }
-        if (typeof saved.lives === 'number' && livesCtrl) {
-            livesCtrl.set(saved.lives);
-        }
-        if (Array.isArray(saved.guessedPlayers)) {
-            saved.guessedPlayers.forEach(p => guessedPlayers.add(p));
-        }
-        if (Array.isArray(saved.manuallyRevealed)) {
-            saved.manuallyRevealed.forEach(p => manuallyRevealed.add(p));
-        }
-        if (Array.isArray(saved.revealedHints)) {
-            saved.revealedHints.forEach(p => revealedHints.add(p));
-        }
-        if (Array.isArray(saved.wrongGuesses) && wrongGuesses) {
-            wrongGuesses.restore(saved.wrongGuesses);
-        }
-
-        // Apply visual updates to rows
-        activeGameData.transfers.forEach((tr, i) => {
-            const isGuessed = guessedPlayers.has(tr.player_name);
-            const isManual = manuallyRevealed.has(tr.player_name);
-            const hasHints = isGuessed || isManual || revealedHints.has(tr.player_name);
-
-            if (hasHints) {
-                revealHint(i, true);
-            }
-            if (isGuessed) {
-                revealRow(i, tr.player_name, isManual);
-            }
-        });
-    }
-
-    function initUI() {
-        document.getElementById('puzzle-badge').textContent = isBackInTime
-            ? `PUZZLE #${puzzleNum} — PAST`
-            : `PUZZLE #${puzzleNum}`;
-        document.getElementById('target-name').textContent     = activeGameData.name;
-        document.getElementById('total-rows-counter').textContent = activeGameData.transfers.length;
-
-        if (activeGameData.mode === 'club') {
-            document.getElementById('game-title').textContent    = 'Club Record Signings';
-            document.getElementById('target-label').textContent  = 'RECORD SIGNINGS FOR';
-            document.getElementById('th-club-header').textContent = 'Transfer';
-        } else {
-            document.getElementById('game-title').textContent    = 'Nationality Transfer Records';
-            document.getElementById('target-label').textContent  = 'MOST EXPENSIVE TRANSFERS FOR';
-            document.getElementById('th-club-header').textContent = 'Transfer';
-        }
-
-        // Show game note if available
-        const noteEl = document.getElementById('game-note-text');
-        if (gameNote && noteEl) {
-            noteEl.textContent = gameNote;
-            document.getElementById('game-note-bar')?.classList.remove('hidden');
-        }
-
-        // Initialize header navigation
-        let currentOffset = 0;
-        const match = window.location.pathname.match(/_d(\d+)\.html$/);
-        if (match) {
-            currentOffset = parseInt(match[1], 10);
-        }
-
-        const backBtn = document.getElementById('nav-back-btn');
-        const frontBtn = document.getElementById('nav-front-btn');
-
-        if (currentOffset + 1 <= maxBackDays && puzzleNum > 1) {
-            backBtn.href = `${GAME_ID}_d${currentOffset + 1}.html`;
-            backBtn.classList.remove('hidden');
-            backBtn.style.display = '';
-        } else {
-            backBtn.classList.add('hidden');
-            backBtn.style.display = 'none';
-            backBtn.removeAttribute('href');
-        }
-
-        if (currentOffset > 1) {
-            frontBtn.href = `${GAME_ID}_d${currentOffset - 1}.html`;
-        } else if (currentOffset === 1) {
-            frontBtn.href = `${GAME_ID}.html`;
-        } else {
-            frontBtn.classList.add('opacity-30', 'pointer-events-none');
-            frontBtn.removeAttribute('href');
-        }
-    }
-
-    function renderTable() {
-        const tbody = document.getElementById('table-body');
-        tbody.textContent = '';
-
-        activeGameData.transfers.forEach((tr, i) => {
-            const hintAria = typeof FootyI18n !== 'undefined'
-                ? FootyI18n.t('row_hint_aria', { num: i + 1 })
-                : `Reveal all hints for row #${i + 1}`;
-            const revealAria = typeof FootyI18n !== 'undefined'
-                ? FootyI18n.t('row_reveal_aria', { num: i + 1 })
-                : `Reveal player for row #${i + 1}`;
+        renderRowCells({ item: tr, index: i, row, mobHints, hintStateClass }) {
             const fromClub = tr.from_club_name || '—';
             const toClub   = tr.to_club_name || '—';
             const transferRoute = `${fromClub} ➔ ${toClub}`;
-            const isGuessed = guessedPlayers.has(tr.player_name);
-            const isManual = manuallyRevealed.has(tr.player_name);
-            const hasHints = isGuessed || isManual || revealedHints.has(tr.player_name);
-
-            const row = document.createElement('tr');
-            row.id = `row-${i}`;
-            let rowClass = 'hover:bg-white/[0.01] transition-colors h-14';
-            if (isGuessed) {
-                rowClass += isManual ? ' bg-error/5' : ' bg-correct/10';
-            }
-            if (tr.is_var) {
-                rowClass += ' var-approved-row';
-            }
-            row.className = rowClass;
-
-            const nameColorClass = isManual ? 'text-error/80' : 'text-white';
             const yearStr = tr.transfer_date ? String(tr.transfer_date).split('-')[0] : '—';
-            const outcomeStatus = isGuessed ? (isManual ? 'revealed' : 'solved') : (gameOver ? 'missed' : '');
-            const outcomeBadgeHtml = (outcomeStatus && FootyUI.renderOutcomeBadge) ? FootyUI.renderOutcomeBadge(outcomeStatus) : '';
-            const hintStateClass = hasHints ? 'hint-revealed' : 'hint-blur';
 
-            // 1. Rank cell
-            const rankTd = document.createElement('td');
-            rankTd.className = 'py-3 px-2 font-mono text-xs font-bold text-center text-on-surface-variant';
-            rankTd.textContent = String(i + 1);
-            row.appendChild(rankTd);
-
-            // 2. Player name + mobile hints cell
-            const nameTd = document.createElement('td');
-            nameTd.className = `py-3 px-3 font-bold ${nameColorClass} relative`;
-
-            const playerNameWrap = document.createElement('span');
-            playerNameWrap.className = `player-name ${isGuessed ? '' : 'hidden'}`;
-            const inlineWrap = document.createElement('span');
-            inlineWrap.className = 'inline-flex items-center gap-2';
-            const nameTextSpan = document.createElement('span');
-            nameTextSpan.textContent = tr.player_name || '';
-            inlineWrap.appendChild(nameTextSpan);
-            if (tr.is_var) {
-                const varBadge = document.createElement('span');
-                varBadge.className = 'var-approved-badge';
-                varBadge.textContent = 'VAR';
-                inlineWrap.appendChild(varBadge);
-            }
-            playerNameWrap.appendChild(inlineWrap);
-            nameTd.appendChild(playerNameWrap);
-
-            const redactedBox = document.createElement('div');
-            redactedBox.className = `redacted-box w-full max-w-[7rem] sm:w-32 sm:max-w-none h-5 rounded-md shimmer ${isGuessed ? 'hidden' : ''}`;
-            nameTd.appendChild(redactedBox);
-
-            const mobHints = document.createElement('div');
-            mobHints.className = 'sm:hidden text-[10px] font-normal text-on-surface-variant mt-1 space-x-2';
             const mobClubSpan = document.createElement('span');
             mobClubSpan.className = `hint-cell ${hintStateClass}`;
             mobClubSpan.id = `hint-club-mob-${i}`;
@@ -955,10 +597,8 @@
             mobDateSpan.textContent = `(${yearStr})`;
             mobHints.appendChild(mobClubSpan);
             mobHints.appendChild(mobDateSpan);
-            nameTd.appendChild(mobHints);
-            row.appendChild(nameTd);
 
-            // 3. Desktop club route cell
+            // Desktop club route cell
             const clubTd = document.createElement('td');
             clubTd.className = 'py-3 px-3 text-sm text-on-surface-variant hidden sm:table-cell';
             const clubSpan = document.createElement('span');
@@ -968,7 +608,7 @@
             clubTd.appendChild(clubSpan);
             row.appendChild(clubTd);
 
-            // 4. Fee cell
+            // Fee cell
             const feeTd = document.createElement('td');
             feeTd.className = 'py-3 px-3 text-right font-mono font-bold text-accent';
             const feeSpan = document.createElement('span');
@@ -978,7 +618,7 @@
             feeTd.appendChild(feeSpan);
             row.appendChild(feeTd);
 
-            // 5. Year cell
+            // Year cell
             const dateTd = document.createElement('td');
             dateTd.className = 'py-3 px-3 text-center font-mono text-xs text-on-surface-variant hidden md:table-cell';
             const dateSpan = document.createElement('span');
@@ -987,510 +627,164 @@
             dateSpan.textContent = yearStr;
             dateTd.appendChild(dateSpan);
             row.appendChild(dateTd);
+        },
 
-            // 6. Actions & outcome cell
-            const actionsTd = document.createElement('td');
-            actionsTd.className = 'py-3 px-3 text-center';
+        hintElementIds(index) {
+            return [
+                `hint-club-${index}`,
+                `hint-club-mob-${index}`,
+                `hint-fee-${index}`,
+                `hint-date-${index}`,
+                `hint-date-mob-${index}`
+            ];
+        },
 
-            const actionsDiv = document.createElement('div');
-            actionsDiv.id = `row-actions-${i}`;
-            actionsDiv.className = 'flex items-center justify-center gap-2';
-            if (isGuessed || gameOver) {
-                actionsDiv.style.display = 'none';
-            }
+        getHintAnnouncementParts(tr, isEs) {
+            const fromClub = tr.from_club_name || '';
+            const toClub = tr.to_club_name || '';
+            const route = (fromClub || toClub) ? (isEs ? `${fromClub} a ${toClub}` : `${fromClub} to ${toClub}`).trim() : '';
+            const fee = FootyUI.formatFee ? FootyUI.formatFee(tr.transfer_fee) : '';
+            const year = tr.transfer_date ? tr.transfer_date.split('-')[0] : '';
+            return [route, fee, year];
+        },
 
-            const hintBtn = document.createElement('button');
-            hintBtn.type = 'button';
-            hintBtn.id = `hint-btn-${i}`;
-            hintBtn.className = 'text-accent hover:text-correct transition-colors';
-            hintBtn.title = hintAria;
-            hintBtn.setAttribute('aria-label', hintAria);
-            if (hasHints) hintBtn.disabled = true;
-            hintBtn.addEventListener('click', () => revealHint(i));
-            const hintIcon = document.createElement('span');
-            hintIcon.className = hasHints ? 'material-symbols-outlined text-lg text-correct/40' : 'material-symbols-outlined text-lg';
-            hintIcon.setAttribute('aria-hidden', 'true');
-            hintIcon.textContent = hasHints ? 'check_circle' : 'lightbulb';
-            hintBtn.appendChild(hintIcon);
+        getSortValue(tr) {
+            return parseFloat(tr.transfer_fee);
+        },
 
-            const revealBtn = document.createElement('button');
-            revealBtn.type = 'button';
-            revealBtn.id = `reveal-btn-${i}`;
-            revealBtn.className = 'text-accent hover:text-correct transition-colors';
-            revealBtn.title = revealAria;
-            revealBtn.setAttribute('aria-label', revealAria);
-            revealBtn.addEventListener('click', () => revealPlayerRow(i));
-            const revealIcon = document.createElement('span');
-            revealIcon.className = 'material-symbols-outlined text-lg';
-            revealIcon.setAttribute('aria-hidden', 'true');
-            revealIcon.textContent = 'visibility';
-            revealBtn.appendChild(revealIcon);
+        getVarSessionKey(phase, ctx) {
+            return phase === 'save'
+                ? `var_transfers_${ctx.gameId}_${ctx.puzzleId}`
+                : `var_transfers_${ctx.gameId}_${ctx.puzzleNum}`;
+        },
 
-            actionsDiv.appendChild(hintBtn);
-            actionsDiv.appendChild(revealBtn);
-            actionsTd.appendChild(actionsDiv);
-
-            const outcomeDiv = document.createElement('div');
-            outcomeDiv.id = `row-outcome-${i}`;
-            outcomeDiv.className = `flex items-center justify-center ${outcomeStatus ? '' : 'hidden'}`;
-            if (outcomeBadgeHtml) outcomeDiv.innerHTML = outcomeBadgeHtml;
-            actionsTd.appendChild(outcomeDiv);
-
-            row.appendChild(actionsTd);
-            tbody.appendChild(row);
-        });
-    }
-
-    function revealHint(index, silent = false) {
-        const tr = activeGameData.transfers[index];
-        if (tr) revealedHints.add(tr.player_name);
-        if (!silent) {
-            FootyUI.trackHint({
-                step: index + 1,
-                hintType: 'row_hints',
-                hintText: tr ? tr.player_name : '',
-                lives: livesCtrl.get()
-            });
-        }
-        document.getElementById(`hint-club-${index}`)?.classList.add('hint-revealed');
-        document.getElementById(`hint-club-mob-${index}`)?.classList.add('hint-revealed');
-        document.getElementById(`hint-fee-${index}`)?.classList.add('hint-revealed');
-        document.getElementById(`hint-date-${index}`)?.classList.add('hint-revealed');
-        document.getElementById(`hint-date-mob-${index}`)?.classList.add('hint-revealed');
-        const btn = document.getElementById(`hint-btn-${index}`);
-        const disableHintBtn = () => {
-            if (btn) {
-                btn.disabled = true;
-                btn.innerHTML = '<span class="material-symbols-outlined text-lg text-correct/40" aria-hidden="true">check_circle</span>';
-            }
-        };
-        if (!silent && typeof FootyUI !== 'undefined' && typeof FootyUI.preserveFocusOnRemoval === 'function') {
-            FootyUI.preserveFocusOnRemoval(btn, disableHintBtn, {
-                container: '#table-body',
-                preferredTarget: `#reveal-btn-${index}`,
-                fallbackSelectors: ['#guess-input']
-            });
-        } else {
-            disableHintBtn();
-        }
-        if (!silent && !gameOver) {
-            const hintToastMsg = (typeof FootyI18n !== 'undefined' && FootyI18n.t)
-                ? FootyI18n.t('toast_hint_revealed')
-                : ((document.documentElement.lang === 'es' || location.pathname.includes('/es/')) ? '¡Pista revelada! 💡' : 'Hint revealed! 💡');
-            FootyUI.toast(hintToastMsg, 'info', { silentAnnounce: true });
-            if (tr) {
-                const isEs = (document.documentElement.lang === 'es' || location.pathname.includes('/es/'));
-                const fromClub = tr.from_club_name || '';
-                const toClub = tr.to_club_name || '';
-                const route = (fromClub || toClub) ? (isEs ? `${fromClub} a ${toClub}` : `${fromClub} to ${toClub}`).trim() : '';
-                const fee = FootyUI.formatFee ? FootyUI.formatFee(tr.transfer_fee) : '';
-                const year = tr.transfer_date ? tr.transfer_date.split('-')[0] : '';
-                FootyUI.announceHint([route, fee, year]);
-            }
-            saveCurrentProgress();
-        }
-    }
-
-    function revealPlayerRow(index) {
-        if (gameOver) return;
-        const tr = activeGameData.transfers[index];
-        if (guessedPlayers.has(tr.player_name) || manuallyRevealed.has(tr.player_name)) return;
-        
-        FootyUI.confirm({
-            title: 'REVEAL PLAYER?',
-            message: 'Are you sure you want to reveal this player?',
-            confirmText: 'REVEAL',
-            cancelText: 'CANCEL',
-            onConfirm: () => {
-                FootyUI.trackHint({
-                    step: index + 1,
-                    hintType: 'player_reveal',
-                    hintText: tr ? tr.player_name : '',
-                    lives: livesCtrl.get()
-                });
-                manuallyRevealed.add(tr.player_name);
-                guessedPlayers.add(tr.player_name);
-                revealRow(index, tr.player_name, true);
-                FootyUI.announceReveal(tr.player_name, { type: 'player' });
-                checkWinLoss();
-                saveCurrentProgress();
-            }
-        });
-    }
-
-    async function submitGuess() {
-        if (gameOver) return;
-        const input = document.getElementById('guess-input');
-        const errEl = document.getElementById('error-message');
-        const raw   = input.value.trim();
-        if (!raw) return;
-
-        const normRaw = FootyUI.normalizeStr(raw);
-        const selected = dropdown.getSelected();
-        const matched = selected
-            || allPlayersPool.find(p => FootyUI.isPlayerMatch(p, raw) || FootyUI.normalizeStr(p.Name) === normRaw)
-            || (dropdown && typeof dropdown.resolveMatch === 'function' ? await dropdown.resolveMatch(raw) : null)
-            || (dropdown && typeof dropdown.getTopMatch === 'function' ? dropdown.getTopMatch(raw) : null);
-        if (!matched) {
-            const isFetchErr = Boolean(dropdown && typeof dropdown.hasFetchError === 'function' && dropdown.hasFetchError());
-            if (!errEl.dataset.defaultMsg) errEl.dataset.defaultMsg = errEl.textContent.trim();
-            const errMsg = isFetchErr
-                ? (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function'
-                    ? FootyI18n.t('catalog_submit_error_players')
-                    : 'Could not verify player — connection issue. Check your connection and try again.')
-                : errEl.dataset.defaultMsg;
-            errEl.textContent = errMsg;
-            errEl.classList.remove('hidden');
-            if (typeof FootyUI !== 'undefined' && typeof FootyUI.announce === 'function') {
-                FootyUI.announce(errMsg, 'assertive');
-            }
-            return;
-        }
-        errEl.classList.add('hidden');
-
-        input.value = '';
-        document.getElementById('autocomplete-list').classList.add('hidden');
-        dropdown.clearSelection();
-
-        const normMatchedName = FootyUI.normalizeStr(matched.Name);
-        const alreadyCorrect = Array.from(guessedPlayers).some(p => FootyUI.isPlayerMatch(p, matched.Name));
-        const alreadyWrong = wrongGuesses.has(matched.Name);
-
-        if (alreadyCorrect || alreadyWrong) {
-            FootyUI.trackGuess({
-                guess: matched.Name,
-                isCorrect: false,
-                isDuplicate: true,
-                lives: livesCtrl.get(),
-                score: score,
-                maxScore: activeGameData.transfers.length,
-                extraDetails: 'duplicate guess'
-            });
-            FootyUI.toast(`"${matched.Name}" was already guessed!`, 'error');
-            return;
-        }
-
-        let found = false;
-        activeGameData.transfers.forEach((tr, idx) => {
-            if (FootyUI.isPlayerMatch(matched.Name, tr.player_name) && !guessedPlayers.has(tr.player_name)) {
-                guessedPlayers.add(tr.player_name);
-                revealRow(idx, tr.player_name, false);
-                score++;
-                found = true;
-            }
-        });
-
-        if (found) {
-            FootyUI.trackGuess({
-                guess: matched.Name,
-                isCorrect: true,
-                lives: livesCtrl.get(),
-                score: score,
-                maxScore: activeGameData.transfers.length
-            });
-            document.getElementById('score-counter').textContent = score;
-            FootyUI.showFeedback({
-                isCorrect: true,
-                title: 'CORRECT!',
-                message: `${matched.Name} is on the list!`
-            });
-            checkWinLoss();
-            saveCurrentProgress();
-        } else {
-            wrongGuesses.add(matched.Name);
-            livesCtrl.lose();
-            saveCurrentProgress();
-            FootyUI.trackGuess({
-                guess: matched.Name,
-                isCorrect: false,
-                lives: livesCtrl.get(),
-                score: score,
-                maxScore: activeGameData.transfers.length
-            });
+        buildVarContext(playerName, activeGameData) {
             const lastTransfer = activeGameData.transfers[activeGameData.transfers.length - 1];
             const lowestFee = parseFloat(lastTransfer?.transfer_fee || lastTransfer?.fee_cleaned || 0);
             const formattedCutoff = lowestFee > 0 ? FootyUI.formatFee(lowestFee) : '€8.0M';
             const cutoffRankLabel = formatOrdinal(activeGameData.transfers.length);
-            const varContext = activeGameData.mode === 'club'
-                ? `Top record signings / incoming transfers TO ${activeGameData.name} (club mode). ${cutoffRankLabel}-place cutoff fee is ${formattedCutoff}. Verify if ${matched.Name} has a legitimate incoming transfer signed BY ${activeGameData.name} meeting or exceeding this cutoff according to official Transfermarkt records. The buying club (to_club) MUST be ${activeGameData.name}. Outgoing departures/sales FROM ${activeGameData.name} are strictly invalid. Return exact fee_amount, year, from_club, and to_club.`
-                : `Top transfers for ${activeGameData.name} players (nationality mode). ${cutoffRankLabel}-place cutoff fee is ${formattedCutoff}. Verify if ${matched.Name} represented ${activeGameData.name} internationally and had a legitimate club-to-club transfer meeting or exceeding this cutoff according to official Transfermarkt records. Return exact fee_amount, year, from_club, and to_club.`;
-            FootyUI.showFeedback({
-                isCorrect: false,
-                title: 'INCORRECT!',
-                message: `${matched.Name} is not on the list. Lost 1 life.`,
-                guess: matched.Name,
-                gameId: 'top_transfers',
-                puzzleNum: puzzleNum,
-                puzzleId: puzzleId,
-                theme: activeGameData.name,
-                context: varContext,
-                onVarAccepted: (res) => {
-                    handleVarApproved(matched.Name, res);
-                }
-            });
-        }
-    }
+            return activeGameData.mode === 'club'
+                ? `Top record signings / incoming transfers TO ${activeGameData.name} (club mode). ${cutoffRankLabel}-place cutoff fee is ${formattedCutoff}. Verify if ${playerName} has a legitimate incoming transfer signed BY ${activeGameData.name} meeting or exceeding this cutoff according to official Transfermarkt records. The buying club (to_club) MUST be ${activeGameData.name}. Outgoing departures/sales FROM ${activeGameData.name} are strictly invalid. Return exact fee_amount, year, from_club, and to_club.`
+                : `Top transfers for ${activeGameData.name} players (nationality mode). ${cutoffRankLabel}-place cutoff fee is ${formattedCutoff}. Verify if ${playerName} represented ${activeGameData.name} internationally and had a legitimate club-to-club transfer meeting or exceeding this cutoff according to official Transfermarkt records. Return exact fee_amount, year, from_club, and to_club.`;
+        },
 
-    function handleVarApproved(playerName, res) {
-        livesCtrl.add(1);
-        if (wrongGuesses && typeof wrongGuesses.delete === 'function') {
-            wrongGuesses.delete(playerName);
-        }
-
-        // 1. Determine numeric fee
-        let feeNum = 0;
-        if (res.fee_amount && !isNaN(res.fee_amount)) {
-            feeNum = parseFloat(res.fee_amount);
-        } else {
-            const raw = ((res.stat || '') + ' ' + (res.reason || '')).toLowerCase();
-            const m = raw.match(/€\s*([\d.]+)\s*(m(?:illion)?|k|b(?:illion)?)?/i);
-            if (m) {
-                let v = parseFloat(m[1]);
-                const u = (m[2] || '').toLowerCase();
-                if (u.startsWith('b')) v *= 1000000000;
-                else if (u.startsWith('m') || u === '') v *= 1000000;
-                else if (u.startsWith('k')) v *= 1000;
-                feeNum = v;
-            }
-        }
-        const lastTr = activeGameData.transfers[activeGameData.transfers.length - 1];
-        const minCutoff = parseFloat(lastTr?.transfer_fee || 8000000);
-        if (feeNum > 0 && feeNum < minCutoff) {
-            console.warn(`[VAR Top Transfers] Fee €${(feeNum/1e6).toFixed(1)}M is below cutoff €${(minCutoff/1e6).toFixed(1)}M. Rejecting approval.`);
-            return;
-        }
-        if (!feeNum || feeNum < minCutoff) {
-            feeNum = minCutoff;
-        }
-
-        // 2. Determine year
-        let yearDisplay = '2020';
-        const yearMatch = (res.year || res.reason || '').toString().match(/\b(19\d\d|20\d\d)\b/);
-        if (yearMatch) {
-            yearDisplay = yearMatch[1];
-        }
-
-        // 3. Determine from_club and to_club
-        let fromClub = (res.from_club || '').trim();
-        let toClub = (res.to_club || '').trim();
-
-        if (activeGameData.mode === 'club') {
-            const anchorClub = activeGameData.name;
-            toClub = anchorClub; // In Club Mode, the target club is ALWAYS the buying/destination club
-            if (!fromClub || FootyUI.normalizeStr(fromClub) === FootyUI.normalizeStr(anchorClub)) {
-                // If AI returned anchor club as selling club by mistake, check if it supplied the real selling club in to_club or reason
-                if (res.to_club && FootyUI.normalizeStr(res.to_club) !== FootyUI.normalizeStr(anchorClub)) {
-                    fromClub = res.to_club.trim();
-                } else {
-                    fromClub = '—';
+        parseVarApproval(playerName, res, activeGameData) {
+            // 1. Determine numeric fee
+            let feeNum = 0;
+            if (res.fee_amount && !isNaN(res.fee_amount)) {
+                feeNum = parseFloat(res.fee_amount);
+            } else {
+                const raw = ((res.stat || '') + ' ' + (res.reason || '')).toLowerCase();
+                const m = raw.match(/€\s*([\d.]+)\s*(m(?:illion)?|k|b(?:illion)?)?/i);
+                if (m) {
+                    let v = parseFloat(m[1]);
+                    const u = (m[2] || '').toLowerCase();
+                    if (u.startsWith('b')) v *= 1000000000;
+                    else if (u.startsWith('m') || u === '') v *= 1000000;
+                    else if (u.startsWith('k')) v *= 1000;
+                    feeNum = v;
                 }
             }
-        } else {
-            // Nationality mode: both clubs should be verified
-            if (!fromClub && !toClub) {
-                const parseMatch = (res.reason || '').match(/from\s+([A-Za-z0-9\s.]+?)\s+to\s+([A-Za-z0-9\s.]+?)(?:\s+in|\s+for|\s*,|\s*\.|\s*\(|$)/i);
-                if (parseMatch) {
-                    fromClub = parseMatch[1].trim();
-                    toClub = parseMatch[2].trim();
-                } else {
-                    fromClub = res.from_club || '—';
-                    toClub = res.to_club || '—';
+            const lastTr = activeGameData.transfers[activeGameData.transfers.length - 1];
+            const minCutoff = parseFloat(lastTr?.transfer_fee || 8000000);
+            if (feeNum > 0 && feeNum < minCutoff) {
+                console.warn(`[VAR Top Transfers] Fee €${(feeNum/1e6).toFixed(1)}M is below cutoff €${(minCutoff/1e6).toFixed(1)}M. Rejecting approval.`);
+                return null;
+            }
+            if (!feeNum || feeNum < minCutoff) {
+                feeNum = minCutoff;
+            }
+
+            // 2. Determine year
+            let yearDisplay = '2020';
+            const yearMatch = (res.year || res.reason || '').toString().match(/\b(19\d\d|20\d\d)\b/);
+            if (yearMatch) {
+                yearDisplay = yearMatch[1];
+            }
+
+            // 3. Determine from_club and to_club
+            let fromClub = (res.from_club || '').trim();
+            let toClub = (res.to_club || '').trim();
+
+            if (activeGameData.mode === 'club') {
+                const anchorClub = activeGameData.name;
+                toClub = anchorClub; // In Club Mode, the target club is ALWAYS the buying/destination club
+                if (!fromClub || FootyUI.normalizeStr(fromClub) === FootyUI.normalizeStr(anchorClub)) {
+                    if (res.to_club && FootyUI.normalizeStr(res.to_club) !== FootyUI.normalizeStr(anchorClub)) {
+                        fromClub = res.to_club.trim();
+                    } else {
+                        fromClub = '—';
+                    }
                 }
             } else {
-                if (!fromClub) fromClub = '—';
-                if (!toClub) toClub = '—';
-            }
-        }
-
-        // 4. Create new transfer record
-        const newTransfer = {
-            player_name: playerName,
-            from_club_name: fromClub,
-            to_club_name: toClub,
-            transfer_fee: feeNum.toString(),
-            transfer_date: `${yearDisplay}-07-01`,
-            is_var: true,
-            var_reason: res.reason
-        };
-
-        // 5. Remove existing entry if player is somehow already in list
-        activeGameData.transfers = activeGameData.transfers.filter(t => FootyUI.normalizeStr(t.player_name) !== FootyUI.normalizeStr(playerName));
-
-        // 6. Find sorted position descending by fee
-        let insertedIndex = activeGameData.transfers.length;
-        for (let i = 0; i < activeGameData.transfers.length; i++) {
-            if (feeNum >= parseFloat(activeGameData.transfers[i].transfer_fee)) {
-                insertedIndex = i;
-                break;
-            }
-        }
-        activeGameData.transfers.splice(insertedIndex, 0, newTransfer);
-
-        // 7. Trim overflow player beyond the initial puzzle list length
-        const maxListLength = initialTransfersLength > 0 ? initialTransfersLength : 10;
-        let droppedPlayer = null;
-        if (activeGameData.transfers.length > maxListLength) {
-            droppedPlayer = activeGameData.transfers.pop();
-            if (droppedPlayer) {
-                guessedPlayers.delete(droppedPlayer.player_name);
-                manuallyRevealed.delete(droppedPlayer.player_name);
-                revealedHints.delete(droppedPlayer.player_name);
-            }
-        }
-
-        // 8. Add newly inserted player to guessed set
-        guessedPlayers.add(playerName);
-        score = guessedPlayers.size;
-        document.getElementById('score-counter').textContent = score;
-
-        // 9. Re-render the table with the new lineup
-        renderTable();
-
-        // 10. Scroll & pulse glow on the inserted row
-        const newRow = document.getElementById(`row-${insertedIndex}`);
-        if (newRow) {
-            newRow.classList.add('correct-glow');
-            setTimeout(() => newRow.classList.remove('correct-glow'), 2500);
-            FootyUI.scrollToElement(newRow, { block: 'center' });
-        }
-
-        const droppedText = droppedPlayer ? ` (${droppedPlayer.player_name} moved off top ${maxListLength})` : '';
-        FootyUI.toast(`VAR Overruled: ${playerName} inserted at #${insertedIndex + 1}!${droppedText}`, 'success');
-
-        // 11. Save modified puzzle to sessionStorage
-        try {
-            sessionStorage.setItem(`var_transfers_${GAME_ID}_${puzzleId}`, JSON.stringify(activeGameData.transfers));
-        } catch (e) {}
-
-        checkWinLoss();
-        saveCurrentProgress();
-    }
-
-    function revealRow(index, name, isManual) {
-        const row       = document.getElementById(`row-${index}`);
-        if (!row) return;
-        const textEl    = row.querySelector('.player-name');
-        const redactEl  = row.querySelector('.redacted-box');
-        const tr        = activeGameData.transfers[index];
-
-        if (tr && tr.is_var) {
-            textEl.innerHTML = `<span class="inline-flex items-center gap-2"><span>${name}</span><span class="var-approved-badge">VAR</span></span>`;
-        } else {
-            textEl.textContent = name;
-        }
-        textEl.classList.remove('hidden');
-        if (redactEl) redactEl.classList.add('hidden');
-
-        const hideRowActions = () => {
-            revealHint(index, true);
-            document.getElementById(`row-actions-${index}`)?.style.setProperty('display', 'none');
-            document.getElementById(`hint-btn-${index}`)?.style.setProperty('display','none');
-            document.getElementById(`reveal-btn-${index}`)?.style.setProperty('display','none');
-        };
-        if (isManual && typeof FootyUI !== 'undefined' && typeof FootyUI.preserveFocusOnRemoval === 'function') {
-            FootyUI.preserveFocusOnRemoval(document.getElementById(`reveal-btn-${index}`), hideRowActions, {
-                container: '#table-body',
-                fallbackSelectors: ['#guess-input']
-            });
-        } else {
-            hideRowActions();
-        }
-
-        const outcomeEl = document.getElementById(`row-outcome-${index}`);
-        if (outcomeEl && FootyUI.renderOutcomeBadge) {
-            outcomeEl.innerHTML = FootyUI.renderOutcomeBadge(isManual ? 'revealed' : 'solved');
-            outcomeEl.classList.remove('hidden');
-        }
-
-        if (isManual) {
-            textEl.classList.add('text-error/80');
-            row.classList.add('bg-error/5');
-        } else {
-            row.classList.add('correct-glow', 'bg-correct/10');
-            setTimeout(() => row.classList.remove('correct-glow'), 2000);
-        }
-    }
-
-    function checkWinLoss() {
-        const total = activeGameData.transfers.length;
-        if (livesCtrl.isDead()) { endGame(false); return; }
-        if (guessedPlayers.size >= total) endGame(score >= total);
-    }
-
-    function endGame(won) {
-        gameOver = true;
-
-        // Reveal all remaining
-        activeGameData.transfers.forEach((tr, i) => {
-            revealHint(i, true);
-            const outcomeEl = document.getElementById(`row-outcome-${i}`);
-            if (!guessedPlayers.has(tr.player_name)) {
-                const row    = document.getElementById(`row-${i}`);
-                const textEl = row?.querySelector('.player-name');
-                const rEl    = row?.querySelector('.redacted-box');
-                if (textEl) {
-                    if (tr.is_var) {
-                        textEl.innerHTML = `<span class="inline-flex items-center gap-2"><span>${tr.player_name}</span><span class="var-approved-badge">VAR</span></span>`;
+                if (!fromClub && !toClub) {
+                    const parseMatch = (res.reason || '').match(/from\s+([A-Za-z0-9\s.]+?)\s+to\s+([A-Za-z0-9\s.]+?)(?:\s+in|\s+for|\s*,|\s*\.|\s*\(|$)/i);
+                    if (parseMatch) {
+                        fromClub = parseMatch[1].trim();
+                        toClub = parseMatch[2].trim();
                     } else {
-                        textEl.textContent = tr.player_name;
+                        fromClub = res.from_club || '—';
+                        toClub = res.to_club || '—';
                     }
-                    textEl.classList.remove('hidden');
-                    textEl.classList.add('text-error/80');
+                } else {
+                    if (!fromClub) fromClub = '—';
+                    if (!toClub) toClub = '—';
                 }
-                if (rEl)    rEl.classList.add('hidden');
-                row?.classList.add('bg-error/5');
-                if (outcomeEl && FootyUI.renderOutcomeBadge) {
-                    outcomeEl.innerHTML = FootyUI.renderOutcomeBadge('missed');
-                    outcomeEl.classList.remove('hidden');
-                }
-            } else if (outcomeEl && FootyUI.renderOutcomeBadge && !outcomeEl.innerHTML.trim()) {
-                outcomeEl.innerHTML = FootyUI.renderOutcomeBadge(manuallyRevealed.has(tr.player_name) ? 'revealed' : 'solved');
-                outcomeEl.classList.remove('hidden');
             }
-            document.getElementById(`row-actions-${i}`)?.style.setProperty('display', 'none');
-            document.getElementById(`hint-btn-${i}`)?.style.setProperty('display','none');
-            document.getElementById(`reveal-btn-${i}`)?.style.setProperty('display','none');
-        });
 
-        document.getElementById('fa-guess-panel').style.display = 'none';
+            return {
+                sortValue: feeNum,
+                record: {
+                    player_name: playerName,
+                    from_club_name: fromClub,
+                    to_club_name: toClub,
+                    transfer_fee: feeNum.toString(),
+                    transfer_date: `${yearDisplay}-07-01`,
+                    is_var: true,
+                    var_reason: res.reason
+                }
+            };
+        },
 
-        const total = activeGameData.transfers.length;
-        const isFullWin = score >= total;
-        const isPartial = !isFullWin && (score >= (total / 2));
-        const outcome = isFullWin ? 'win' : (isPartial ? 'partial' : 'loss');
+        parseCloudOverride(ov, activeGameData) {
+            const playerName = ov.player_name;
+            const feeNum = parseFloat(ov.fee_amount || 0);
+            const yearStr = ov.year || '2010';
+            const fromClub = ov.from_club || '—';
+            const toClub = activeGameData.mode === 'club' ? activeGameData.name : (ov.to_club || '—');
 
-        const stats = storage.recordResult(puzzleNum, isFullWin, score, total, isBackInTime, outcome);
+            return {
+                sortValue: feeNum,
+                record: {
+                    player_name: playerName,
+                    from_club_name: fromClub,
+                    to_club_name: toClub,
+                    transfer_fee: feeNum.toString(),
+                    transfer_date: `${yearStr}-07-01`,
+                    is_var: true,
+                    var_reason: ov.reason
+                },
+                poolEntry: { Name: playerName, Nationality: '', Position: 'Player', Age: 0 }
+            };
+        },
 
-        document.getElementById('modal-best').textContent = stats.bestStreak;
+        getEndModalCopy({ isFullWin, isPartial, score, total }) {
+            return {
+                title: isFullWin ? 'MASTERMIND' : (isPartial ? 'SOLID EFFORT!' : 'GAME OVER'),
+                message: isFullWin
+                    ? 'Incredible! You solved the transfer grid flawlessly.'
+                    : (isPartial
+                        ? `Hard-fought shift! You cleared the board and found ${score} out of ${total} record transfers.`
+                        : `You found ${score} out of ${total} record transfers.`)
+            };
+        },
 
-        const bitLinks = isBackInTime ? [] : FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage);
-
-        const modalTitle = isFullWin ? 'MASTERMIND' : (isPartial ? 'SOLID EFFORT!' : 'GAME OVER');
-        const modalMsg = isFullWin
-            ? 'Incredible! You solved the transfer grid flawlessly.'
-            : (isPartial
-                ? `Hard-fought shift! You cleared the board and found ${score} out of ${total} record transfers.`
-                : `You found ${score} out of ${total} record transfers.`);
-
-        modal.show({
-            gameId:  GAME_ID,
-            won:     isFullWin,
-            outcome,
-            isPartial,
-            title:   modalTitle,
-            message: modalMsg,
-            score,
-            maxScore: total,
-            lives:    livesCtrl.get(),
-            initialLives: INITIAL_LIVES,
-            streak:   stats.streak,
-            targetName: activeGameData.name,
-            targetType: activeGameData.mode,
-            backInTimeLinks: bitLinks
-        });
-
-        if (bitLinks.length) document.getElementById('bit-wrapper').classList.remove('hidden');
-    }
+        getExtraModalFields(activeGameData) {
+            return {
+                targetType: activeGameData.mode
+            };
+        }
+    });
 </script>
 </body>
 </html>
