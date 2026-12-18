@@ -352,7 +352,7 @@ const enWin = runScenario({
 });
 if (enWin.bitWrapperHidden) throw new Error('EN today should unhide #bit-wrapper');
 if (enWin.bitLinkCount !== 7) throw new Error(`EN today expected 7 archive links, got ${enWin.bitLinkCount}`);
-if (enWin.firstLinkHref !== 'passport_fc_d1.html') throw new Error(`Unexpected first link href: ${enWin.firstLinkHref}`);
+if (enWin.firstLinkHref !== 'passport_fc_p94.html') throw new Error(`Unexpected first link href: ${enWin.firstLinkHref}`);
 if (enWin.title !== 'LADDER CONQUERED!') throw new Error(`Unexpected EN win title: ${enWin.title}`);
 if (enWin.message !== 'Outstanding! You mastered the nationality ladder for Leipzig.') throw new Error(`Unexpected EN win msg: ${enWin.message}`);
 
@@ -366,7 +366,8 @@ const esWin = runScenario({
 });
 if (esWin.bitWrapperHidden) throw new Error('ES today should unhide #bit-wrapper');
 if (esWin.bitLinkCount !== 7) throw new Error(`ES today expected 7 archive links, got ${esWin.bitLinkCount}`);
-if (!esWin.firstLinkHtml.includes('Ayer')) throw new Error(`Expected Spanish archive label Ayer, got ${esWin.firstLinkHtml}`);
+if (esWin.firstLinkHref !== 'passport_fc_p94.html') throw new Error(`Unexpected ES first link href: ${esWin.firstLinkHref}`);
+if (!esWin.firstLinkHtml.includes('Puzzle #94')) throw new Error(`Expected archive label Puzzle #94, got ${esWin.firstLinkHtml}`);
 if (esWin.title !== '¡ESCALERA CONQUISTADA!') throw new Error(`Unexpected ES win title: ${esWin.title}`);
 if (esWin.message !== '¡Impresionante! Dominaste la escalera de nacionalidades de Leipzig.') throw new Error(`Unexpected ES win msg: ${esWin.message}`);
 

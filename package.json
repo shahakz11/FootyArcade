@@ -5,7 +5,7 @@
   "private": true,
   "scripts": {
     "build:css": "tailwindcss -i src/tailwind.css -o games/tailwind.min.css --minify",
-    "build:runtime": "esbuild games/footy-ui.js --minify --outfile=games/footy-ui.min.js && esbuild games/footy-i18n.js --minify --outfile=games/footy-i18n.min.js && esbuild games/footy-lobby.js --minify --outfile=games/footy-lobby.min.js && esbuild games/footy-ui.css --minify --outfile=games/footy-ui.min.css",
+    "build:runtime": "node scripts/build_runtime.js",
     "build:assets": "npm run build:css && npm run build:runtime",
     "deploy:gas": "python3 scripts/deploy_gas.py",
     "predeploy:gas": "python3 scripts/deploy_gas.py --dry-run",

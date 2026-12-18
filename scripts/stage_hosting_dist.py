@@ -81,8 +81,9 @@ ALLOWED_ASSET_ROOT_EXTENSIONS: frozenset[str] = frozenset(
     }
 )
 
-# Default byte-size ceiling for the staged dist/ directory (60 MiB).
-MAX_DIST_BYTES: int = 60 * 1024 * 1024
+# Default byte-size ceiling for the staged dist/ directory (80 MiB, accounting for
+# rolling _d1..d7.html pages and immutable _p{N}.html puzzle permalinks).
+MAX_DIST_BYTES: int = 80 * 1024 * 1024
 
 # Extensions that must never appear in the staged hosting bundle.
 FORBIDDEN_EXTENSIONS: frozenset[str] = frozenset(

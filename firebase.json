@@ -184,6 +184,24 @@
             "value": "noindex, follow"
           }
         ]
+      },
+      {
+        "source": "/games/*_p*.html",
+        "headers": [
+          {
+            "key": "X-Robots-Tag",
+            "value": "noindex, follow"
+          }
+        ]
+      },
+      {
+        "source": "/es/games/*_p*.html",
+        "headers": [
+          {
+            "key": "X-Robots-Tag",
+            "value": "noindex, follow"
+          }
+        ]
       }
     ],
     "rewrites": [
