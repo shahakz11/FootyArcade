@@ -928,6 +928,12 @@ class PuzzleVerifier:
         self.check_pool_parity = check_pool_parity
         self.strict_league_data = strict_league_data
         self.all_clubs, self.all_players, self.club_set, self.player_set = load_master_entities()
+        self.player_ids_in_all = {
+            str(p.get("player_id"))
+            for p in self.all_players
+            if isinstance(p, dict) and p.get("player_id") is not None
+        }
+        self._shard_player_ids = None
         self.primary_clubs_by_name, self.primary_clubs_by_canon = _build_primary_club_catalog_index(
             self.all_clubs
         )
@@ -1108,6 +1114,92 @@ class PuzzleVerifier:
                 self.log_fix(
                     game_id, puzzle_num, "add_club", f"Added '{club_name}' to all_clubs.json"
                 )
+
+    def _get_shard_player_ids(self):
+        """Lazily load all unpacked player_ids from exported games/catalog/players/*.json shards."""
+        if self._shard_player_ids is not None:
+            return self._shard_player_ids
+        from scripts.alias_utils import make_custom_player_id
+
+        shard_dir = os.path.join(PROJECT_ROOT, "games", "catalog", "players")
+        ids = set()
+        if os.path.isdir(shard_dir):
+            for fname in os.listdir(shard_dir):
+                if not fname.endswith(".json") or fname.startswith("_"):
+                    continue
+                fpath = os.path.join(shard_dir, fname)
+                try:
+                    with open(fpath, "r", encoding="utf-8") as f:
+                        rows = json.load(f)
+                except Exception:
+                    continue
+                if not isinstance(rows, list):
+                    continue
+                for row in rows:
+                    if not isinstance(row, list) or len(row) < 4:
+                        continue
+                    has_explicit = (
+                        len(row) > 4
+                        and not isinstance(row[4], list)
+                        and row[4] is not None
+                        and row[4] != ""
+                    )
+                    if has_explicit:
+                        pid = (
+                            make_custom_player_id(row[0] or "", row[1] or "", row[2] or "")
+                            if row[4] == "p"
+                            else row[4]
+                        )
+                    else:
+                        pid = make_custom_player_id(row[0] or "", row[1] or "", row[2] or "")
+                    ids.add(str(pid))
+        self._shard_player_ids = ids
+        return self._shard_player_ids
+
+    def verify_player_id_in_catalog(self, player_id, player_name, game_id, puzzle_num):
+        """
+        Tier-1 check: verify that a CSV player_id is non-empty, positive (if numeric),
+        and exists in both all_players.json and exported games/catalog/players/*.json shards.
+        """
+        from scripts.alias_utils import normalize_entity_id
+
+        norm_pid = normalize_entity_id(player_id)
+        if norm_pid is None or (isinstance(norm_pid, int) and norm_pid <= 0):
+            self.log_issue(
+                game_id,
+                puzzle_num,
+                "ERROR",
+                f"Missing or invalid player_id ({player_id!r}) for '{player_name}'",
+                "player",
+                player_name,
+            )
+            return False
+
+        pid_key = str(norm_pid)
+        ok = True
+        if pid_key not in self.player_ids_in_all:
+            self.log_issue(
+                game_id,
+                puzzle_num,
+                "ERROR",
+                f"Player '{player_name}' (player_id={pid_key}) missing from all_players.json",
+                "player",
+                player_name,
+            )
+            ok = False
+
+        shard_ids = self._get_shard_player_ids()
+        if shard_ids and pid_key not in shard_ids:
+            self.log_issue(
+                game_id,
+                puzzle_num,
+                "ERROR",
+                f"Player '{player_name}' (player_id={pid_key}) missing from exported games/catalog/players/*.json shards",
+                "player",
+                player_name,
+            )
+            ok = False
+        return ok
 
     def ensure_player_exists(
         self,
@@ -1419,6 +1511,77 @@ class PuzzleVerifier:
                     "aliases_config.json",
                 )
 
+        # 1b. Tier-1 cross-check: verify every CSV player_id exists in all_players.json and player shards
+        if len(self.all_players) >= 1000:
+            from scripts.alias_utils import normalize_entity_id
+
+            shard_ids = self._get_shard_player_ids()
+            csv_id_specs = [
+                ("daily_scorers_games.csv", [("player_id", "player_name")], None),
+                ("daily_destination_games.csv", [("player_id", "player_name")], None),
+                (
+                    "daily_played_with_games.csv",
+                    [("mystery_id", "mystery_player"), ("teammate_id", "teammate_name")],
+                    None,
+                ),
+                ("daily_anyone_but_games.csv", [("excluded_player_id", "excluded_player")], None),
+                ("daily_teammates_games.csv", [("player_id", "name")], "teammates"),
+            ]
+            for csv_name, col_pairs, nested_col in csv_id_specs:
+                csv_path = os.path.join(PROJECT_ROOT, csv_name)
+                if not os.path.exists(csv_path):
+                    continue
+                seen_missing = set()
+                with open(csv_path, "r", encoding="utf-8") as f:
+                    for r in csv.DictReader(f):
+                        gday = int(r.get("game_day", 0) or 0)
+                        pairs_to_check = [
+                            (r.get(id_col), r.get(name_col, "")) for id_col, name_col in col_pairs
+                        ]
+                        if nested_col:
+                            for item in json.loads(r.get(nested_col) or "[]"):
+                                pairs_to_check.append((item.get("player_id"), item.get("name", "")))
+                        for raw_pid, pname in pairs_to_check:
+                            norm_pid = normalize_entity_id(raw_pid)
+                            if norm_pid is None or (isinstance(norm_pid, int) and norm_pid <= 0):
+                                key = (csv_name, "invalid", str(raw_pid), pname)
+                                if key not in seen_missing:
+                                    seen_missing.add(key)
+                                    self.log_issue(
+                                        "master_entities",
+                                        gday,
+                                        "ERROR",
+                                        f"{csv_name} (day {gday}): missing or non-positive player_id={raw_pid!r} for '{pname}'",
+                                        "player",
+                                        pname,
+                                    )
+                                continue
+                            pid_key = str(norm_pid)
+                            if pid_key not in seen_player_ids:
+                                key = (csv_name, "all_players", pid_key)
+                                if key not in seen_missing:
+                                    seen_missing.add(key)
+                                    self.log_issue(
+                                        "master_entities",
+                                        gday,
+                                        "ERROR",
+                                        f"{csv_name} (day {gday}): player_id={pid_key} ('{pname}') missing from all_players.json",
+                                        "player",
+                                        pname,
+                                    )
+                            if shard_ids and pid_key not in shard_ids:
+                                key = (csv_name, "shards", pid_key)
+                                if key not in seen_missing:
+                                    seen_missing.add(key)
+                                    self.log_issue(
+                                        "master_entities",
+                                        gday,
+                                        "ERROR",
+                                        f"{csv_name} (day {gday}): player_id={pid_key} ('{pname}') missing from games/catalog/players/*.json shards",
+                                        "player",
+                                        pname,
+                                    )
+
         # 2. Audit all_clubs.json
         seen_club_ids = {}
         numeric_clubs_by_norm = {}
@@ -1604,6 +1767,10 @@ class PuzzleVerifier:
                 nationality=game_data.get("nationality", ""),
                 position=game_data.get("position", ""),
             )
+            if "player_id" in game_data:
+                self.verify_player_id_in_catalog(
+                    game_data.get("player_id"), p_name, "transfer_destination", puzzle_num
+                )
 
         if len(transfers) < 2:
             self.log_issue(
@@ -1806,6 +1973,7 @@ class PuzzleVerifier:
                     )
                 else:
                     seen_player_ids.add(pid_key)
+                self.verify_player_id_in_catalog(p_id, p_name, "top_scorers", puzzle_num)
 
             if goals < 0:
                 self.log_issue(
@@ -2132,6 +2300,10 @@ class PuzzleVerifier:
             self.log_issue("anyone_but", puzzle_num, "ERROR", "Empty excluded player in Anyone But")
         else:
             self.ensure_player_exists(excluded_player, "anyone_but", puzzle_num)
+            if "excluded_player_id" in game_data:
+                self.verify_player_id_in_catalog(
+                    game_data.get("excluded_player_id"), excluded_player, "anyone_but", puzzle_num
+                )
 
         if not tables:
             self.log_issue("anyone_but", puzzle_num, "ERROR", "Anyone But has 0 tables")
@@ -2343,6 +2515,10 @@ class PuzzleVerifier:
                 position=game_data.get("mystery_position", "Player"),
                 market_value=int(game_data.get("mystery_peak_value", 0) or 10000000),
             )
+            if "mystery_id" in game_data:
+                self.verify_player_id_in_catalog(
+                    game_data.get("mystery_id"), mystery_player, "played_with", puzzle_num
+                )
 
         if len(steps) != 5:
             self.log_issue(
@@ -2382,6 +2558,8 @@ class PuzzleVerifier:
                 self.ensure_player_exists(t_name, "played_with", puzzle_num, nationality=t_nat)
                 t_norm = normalize_str(t_name)
                 t_id = st.get("teammate_id")
+                if "teammate_id" in st:
+                    self.verify_player_id_in_catalog(t_id, t_name, "played_with", puzzle_num)
                 if mystery_norm and t_norm == mystery_norm:
                     self.log_issue(
                         "played_with",
@@ -2716,6 +2894,9 @@ class PuzzleVerifier:
             self.log_issue("teammates", puzzle_num, "ERROR", "Missing main_player name")
         else:
             self.ensure_player_exists(main_name, "teammates", puzzle_num)
+            self.verify_player_id_in_catalog(
+                main_player.get("player_id"), main_name, "teammates", puzzle_num
+            )
 
         main_nat = (main_player.get("nationality") or "").strip()
         if main_nat and main_nat not in self.canonical_nationalities:
@@ -2751,6 +2932,9 @@ class PuzzleVerifier:
                 )
             else:
                 self.ensure_player_exists(t_name, "teammates", puzzle_num)
+                self.verify_player_id_in_catalog(
+                    t.get("player_id"), t_name, "teammates", puzzle_num
+                )
 
             t_nat = (t.get("nationality") or "").strip()
             if t_nat and t_nat not in self.canonical_nationalities:
