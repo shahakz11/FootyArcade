@@ -698,6 +698,16 @@
                     const nat = (typeof FootyI18n !== 'undefined' && FootyI18n.translateNationality) ? FootyI18n.translateNationality(p.Nationality || '') : (p.Nationality || '');
                     const pos = (typeof FootyI18n !== 'undefined' && FootyI18n.translatePosition) ? FootyI18n.translatePosition(p.Position || '') : (p.Position || '');
                     return `${nat}${pos ? ' · ' + pos : ''}`;
+                },
+                isUsedFn: p => {
+                    if (!p) return false;
+                    const normName = norm(p.Name || '');
+                    if (guessedPlayers.has(normName)) return true;
+                    if (wrongGuessesCtrl && typeof wrongGuessesCtrl.has === 'function' && wrongGuessesCtrl.has(p.Name)) return true;
+                    if (puzzleData && Array.isArray(puzzleData.answers) && manuallyRevealed.size > 0) {
+                        return puzzleData.answers.some((ans, idx) => manuallyRevealed.has(idx) && FootyUI.isPlayerMatch(p, ans));
+                    }
+                    return false;
                 }
             });
 

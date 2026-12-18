@@ -614,6 +614,29 @@
             badgeFn:  p => {
                 if (!p || (p.Name && /\(all\)$/i.test(p.Name))) return '';
                 return `${p.Nationality || ''}${p.Position ? ' · ' + p.Position : ''}`;
+            },
+            isUsedFn: p => {
+                if (!p) return false;
+                const pid = (p.player_id !== undefined && p.player_id !== null && String(p.player_id).trim() !== '')
+                    ? String(p.player_id).trim()
+                    : null;
+                if (pid !== null && guessedPlayers.has(pid)) return true;
+                if (activeGameData && Array.isArray(activeGameData.scorers)) {
+                    const hasUnsolved = activeGameData.scorers.some((scorer, idx) => {
+                        const key = getScorerKey(scorer, idx);
+                        if (guessedPlayers.has(key)) return false;
+                        if (pid !== null && scorer.player_id !== undefined && scorer.player_id !== null) {
+                            return String(scorer.player_id).trim() === pid;
+                        }
+                        return FootyUI.isPlayerMatch(p, scorer);
+                    });
+                    if (hasUnsolved) return false;
+                    const alreadySolved = activeGameData.scorers.some((scorer, idx) =>
+                        guessedPlayers.has(getScorerKey(scorer, idx)) && FootyUI.isPlayerMatch(p, scorer)
+                    );
+                    if (alreadySolved) return true;
+                }
+                return Boolean(wrongGuesses && typeof wrongGuesses.has === 'function' && wrongGuesses.has(p.Name));
             }
         });
 
