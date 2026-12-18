@@ -95,11 +95,11 @@ const consentInitPath = path.join(rootDir, 'games', 'footy-consent-init.js');
 assert(fs.existsSync(consentInitPath), 'games/footy-consent-init.js must exist');
 const consentInitJs = fs.readFileSync(consentInitPath, 'utf8');
 assert(
-  /analytics_storage\s*:\s*['"]denied['"]/.test(consentInitJs),
+  /analytics_storage['"]?\s*:\s*['"]denied['"]/.test(consentInitJs),
   'games/footy-consent-init.js must set default denied consent'
 );
 assert(
-  /wait_for_update\s*:\s*500/.test(consentInitJs),
+  /wait_for_update['"]?\s*:\s*500/.test(consentInitJs),
   'games/footy-consent-init.js must include wait_for_update: 500'
 );
 
