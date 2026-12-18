@@ -955,6 +955,20 @@
           if (!p || (p.Name && /\(all\)$/i.test(p.Name))) return '';
           return `${p.Nationality || ''}${p.Position ? ' · ' + p.Position : ''}`;
         },
+        isUsedFn: (p) => {
+          if (!p) return false;
+          if (typeof config.isUsedFn === 'function') {
+            return Boolean(config.isUsedFn(p, getItems(), guessedPlayers, wrongGuesses));
+          }
+          if (typeof config.matchGuess === 'function') {
+            const res = config.matchGuess(p, getItems(), guessedPlayers, wrongGuesses);
+            return Boolean(res && (res.alreadyCorrect || res.alreadyWrong));
+          }
+          return Boolean(
+            Array.from(guessedPlayers).some((g) => FootyUI.isPlayerMatch(g, p.Name)) ||
+            (wrongGuesses && typeof wrongGuesses.has === 'function' && wrongGuesses.has(p.Name))
+          );
+        },
       });
 
       // Modal
