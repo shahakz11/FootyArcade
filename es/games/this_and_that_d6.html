@@ -796,6 +796,7 @@
         let modal;
         let storage;
         let gameOver = false;
+        let gameRendirseed = false;
         let guessedPlayers = new Set();
         let revealedHints = new Set();
         let manuallyRevealed = new Set();
@@ -1130,9 +1131,9 @@
             // Reopen modal button
             document.getElementById('reopen-modal-btn')?.addEventListener('click', () => {
                 const isFullWin = score >= totalAnswers;
-                const isPartial = !isFullWin && (score >= Math.ceil(totalAnswers / 2));
+                const isPartial = !isFullWin && !gameRendirseed && (score >= Math.ceil(totalAnswers / 2));
                 const outcome = isFullWin ? 'win' : (isPartial ? 'partial' : 'loss');
-                showResultModal(isFullWin, outcome, isPartial, false);
+                showResultModal(isFullWin, outcome, isPartial, gameRendirseed, null, true);
             });
 
             // +1 Vida Button
@@ -1417,6 +1418,7 @@
 
         function endGame(won, isRendirse = false) {
             gameOver = true;
+            gameRendirseed = Boolean(isRendirse);
 
             // Hide guess panel and action buttons, show summary
             document.getElementById('fa-guess-panel').style.display = 'none';
@@ -1470,7 +1472,7 @@
             showResultModal(isFullWin, outcome, isPartial, isRendirse, stats);
         }
 
-        function showResultModal(won, outcome, isPartial, isRendirse, stats) {
+        function showResultModal(won, outcome, isPartial, isRendirse, stats, isRestore = false) {
             const currentStats = stats || storage.getStats();
             document.getElementById('modal-best').textContent = currentStats.bestStreak || 0;
 
@@ -1501,6 +1503,7 @@
             }
 
             modal.show({
+                isRestore: Boolean(isRestore),
                 gameId: GAME_ID,
                 puzzleNum: puzzleNum,
                 won,
@@ -1684,7 +1687,10 @@
                 : `${score} / ${totalAnswers} ${isEs ? 'jugadores encontrados' : 'players found'}`;
 
             const isFullWin = result.won || result.outcome === 'win';
-            const isPartial = !isFullWin && (result.outcome === 'partial' || score >= Math.ceil(totalAnswers / 2));
+            gameRendirseed = Boolean(
+                saved ? saved.isRendirse : (!isFullWin && result.outcome === 'loss' && score >= Math.ceil(totalAnswers / 2))
+            );
+            const isPartial = !isFullWin && !gameRendirseed && (result.outcome === 'partial' || (!result.outcome && score >= Math.ceil(totalAnswers / 2)));
             const outcome = isFullWin ? 'win' : (isPartial ? 'partial' : 'loss');
 
             const stats = (storage.getStats && typeof storage.getStats === 'function')
@@ -1709,6 +1715,11 @@
                 modalMsg = isEs
                     ? `¡Gran conocimiento! Descubriste ${score} de ${totalAnswers} futbolistas válidos.`
                     : `Great knowledge! You uncovered ${score} out of ${totalAnswers} matching players.`;
+            } else if (gameRendirseed) {
+                modalTitle = isEs ? '¡RETO ABANDONADO!' : 'SURRENDERED';
+                modalMsg = isEs
+                    ? `Te has rendido. Descubriste ${score} de ${totalAnswers} futbolistas válidos.`
+                    : `Challenge surrendered. You uncovered ${score} out of ${totalAnswers} matching players.`;
             }
 
             modal.show({
