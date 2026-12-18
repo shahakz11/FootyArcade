@@ -485,6 +485,24 @@ def load_career_db():
     )
 
 
+def load_player_whitelist_by_id():
+    """Load all_players.json → {player_id: {MarketValue, Nationality, Position, Name}}."""
+    path = os.path.join(ROOT_DIR, "all_players.json")
+    with open(path, "r", encoding="utf-8") as f:
+        raw_data = json.load(f)
+    data = filter_and_canonicalize_players(raw_data, load_aliases_config())
+    by_id = {}
+    for p in data:
+        pid = p.get("player_id")
+        if pid is None or pid == "":
+            continue
+        p_norm = dict(p)
+        p_norm["Nationality"] = normalize_nationality(p.get("Nationality", ""))
+        by_id[pid] = p_norm
+        by_id[str(pid)] = p_norm
+    return by_id
+
+
 def load_player_whitelist():
     """Load all_players.json → {name: {MarketValue, Nationality, Position}}."""
     path = os.path.join(ROOT_DIR, "all_players.json")
@@ -566,7 +584,9 @@ class ThisAndThatEngine:
 
         print("Loading player whitelist (all_players.json)...")
         self.player_info = load_player_whitelist()
+        self.player_info_by_id = load_player_whitelist_by_id()
         self.whitelist = set(self.player_info.keys())
+        self._league_roster_pids_cache = {}
         print(f"  ✓ {len(self.whitelist)} players whitelisted")
 
         print("Loading historical legends...")
@@ -647,6 +667,15 @@ class ThisAndThatEngine:
         """Returns True for every whitelisted player in all_players.json (no market-value floor)."""
         return name in self.whitelist
 
+    def _player_record_for_entity(self, pid, name):
+        """Return the most specific catalog record for (pid, name), preferring exact player_id."""
+        rec = self.player_info_by_id.get(pid)
+        if rec is None:
+            rec = self.player_info_by_id.get(str(pid))
+        if rec is None:
+            rec = self.player_info.get(name, {})
+        return rec
+
     def get_club_members(self, club_name):
         """Return a {name: MarketValue} dict of valid players who played for club_name."""
         pids = self.club_to_entities.get(club_name, set())
@@ -656,7 +685,25 @@ class ThisAndThatEngine:
             if (name, club_name) in DISALLOWED_PLAYER_CLUBS:
                 continue
             if name and self._is_valid_answer(name):
-                mv = self.player_info[name].get("MarketValue", 0)
+                mv = self._player_record_for_entity(pid, name).get("MarketValue", 0)
+                if name not in result or mv > result[name]:
+                    result[name] = mv
+        return result
+
+    def get_club_club_members(self, club_a, club_b):
+        """Return {name: MV} for players who played for BOTH club_a and club_b.
+        Intersects by canonical entity ID (pid) so distinct homonyms never falsely collide."""
+        pids = self.club_to_entities.get(club_a, set()) & self.club_to_entities.get(club_b, set())
+        result = {}
+        for pid in pids:
+            name = self._resolve_entity_name(pid)
+            if (name, club_a) in DISALLOWED_PLAYER_CLUBS or (
+                name,
+                club_b,
+            ) in DISALLOWED_PLAYER_CLUBS:
+                continue
+            if name and self._is_valid_answer(name):
+                mv = self._player_record_for_entity(pid, name).get("MarketValue", 0)
                 if name not in result or mv > result[name]:
                     result[name] = mv
         return result
@@ -671,6 +718,23 @@ class ThisAndThatEngine:
             if normalize_nationality(self.player_info[n].get("Nationality", "")) == target_nat
         }
 
+    def get_league_roster_pids(self, league_id):
+        """Return set of entity IDs who played for any club in league_id via .player_career_db.pkl."""
+        cached = self._league_roster_pids_cache.get(league_id)
+        if cached is not None:
+            return cached
+        league_info = LEAGUES.get(league_id, {})
+        roster_pids = set()
+        for lclub in league_info.get("clubs", []):
+            for pid in self.club_to_entities.get(lclub, set()):
+                name = self._resolve_entity_name(pid)
+                if (name, lclub) in DISALLOWED_PLAYER_CLUBS:
+                    continue
+                if name and self._is_valid_answer(name):
+                    roster_pids.add(pid)
+        self._league_roster_pids_cache[league_id] = roster_pids
+        return roster_pids
+
     def get_league_roster_players(self, league_id):
         """Return set of canonical player names who played for any club in league_id via .player_career_db.pkl."""
         league_info = LEAGUES.get(league_id, {})
@@ -681,25 +745,32 @@ class ThisAndThatEngine:
 
     def get_league_members(self, club_name, league_id):
         """Return {name: MV} for players who played for club AND appeared in the given league.
-        Uses deterministic .player_career_db.pkl club-roster queries for roster-complete leagues
-        (MLS, Saudi Pro League) unioned with Davidcariboo appearances.csv comp_ids when available."""
+        Uses deterministic .player_career_db.pkl entity-ID club-roster intersections for
+        roster-complete leagues (MLS, Saudi Pro League) unioned with Davidcariboo
+        appearances.csv comp_ids when available."""
         league_info = LEAGUES[league_id]
         comp_ids = set(league_info["comp_ids"])
         roster_complete = bool(league_info.get("roster_complete", False))
-        members = self.get_club_members(club_name)
 
         # Avoid generating incomplete pools for Top 5 leagues when appearances.csv is unavailable
         if not roster_complete and not self.pid_leagues:
             return {}
 
-        roster_players = self.get_league_roster_players(league_id) if roster_complete else set()
+        roster_pids = self.get_league_roster_pids(league_id) if roster_complete else set()
         result = {}
-        for name, mv in members.items():
-            in_roster = name in roster_players
-            dc_pid = self.name_to_dc_pid.get(name)
+        for pid in self.club_to_entities.get(club_name, set()):
+            name = self._resolve_entity_name(pid)
+            if (name, club_name) in DISALLOWED_PLAYER_CLUBS:
+                continue
+            if not (name and self._is_valid_answer(name)):
+                continue
+            in_roster = pid in roster_pids
+            dc_pid = self.entity_to_dc.get(pid) or self.name_to_dc_pid.get(name)
             in_dc = bool(dc_pid and self.pid_leagues.get(dc_pid, set()).intersection(comp_ids))
             if in_roster or in_dc:
-                result[name] = mv
+                mv = self._player_record_for_entity(pid, name).get("MarketValue", 0)
+                if name not in result or mv > result[name]:
+                    result[name] = mv
         return result
 
     def get_trophy_club_members(self, trophy_id, club_name):
@@ -756,9 +827,7 @@ class ThisAndThatEngine:
         candidates = []
         print("  Generating Club ∩ Club candidates...")
         for c1, c2 in combinations(ELITE_CLUBS, 2):
-            pool1 = self.get_club_members(c1)
-            pool2 = self.get_club_members(c2)
-            inter = {n: pool1[n] for n in pool1 if n in pool2}
+            inter = self.get_club_club_members(c1, c2)
             valid, sorted_names = self._validate_pool(inter)
             if valid:
                 candidates.append(

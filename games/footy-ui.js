@@ -829,7 +829,9 @@
         };
         return obj;
       }
-      // Support [name, nat, pos, mv], [name, nat, pos, mv, aliases], [name, nat, pos, mv, player_id], [name, nat, pos, mv, player_id, aliases]
+      // Support [name, nat, pos, mv], [name, nat, pos, mv, aliases], [name, nat, pos, mv, player_id],
+      // [name, nat, pos, mv, player_id, aliases], [name, nat, pos, mv, player_id, disambiguator],
+      // [name, nat, pos, mv, player_id, aliases, disambiguator]
       const hasExplicitPid =
         row.length > 4 &&
         !Array.isArray(row[4]) &&
@@ -850,9 +852,18 @@
         Position: pos,
         MarketValue: Number(row[3]) || 0,
       };
-      const aliases = Array.isArray(row[4]) ? row[4] : row[5];
+      const aliases = Array.isArray(row[4]) ? row[4] : Array.isArray(row[5]) ? row[5] : null;
       if (Array.isArray(aliases) && aliases.length > 0) {
         obj.Aliases = aliases;
+      }
+      const disambiguator =
+        typeof row[6] === 'string' && row[6]
+          ? row[6]
+          : hasExplicitPid && typeof row[5] === 'string' && row[5]
+            ? row[5]
+            : '';
+      if (disambiguator) {
+        obj.Disambiguator = disambiguator;
       }
       return obj;
     }
@@ -2302,9 +2313,17 @@
                     !item.country &&
                     !item.country_of_citizenship))));
           if (badgeText && !isAllAlias) {
+            const disambig =
+              item && typeof item === 'object'
+                ? String(item.Disambiguator || item.disambiguator || '').trim()
+                : '';
+            const fullBadgeText =
+              disambig && !badgeText.toLowerCase().includes(disambig.toLowerCase())
+                ? `${badgeText} · ${disambig}`
+                : badgeText;
             const badge = document.createElement('span');
             badge.className = 'fa-row-badge';
-            badge.textContent = badgeText;
+            badge.textContent = fullBadgeText;
             row.appendChild(badge);
           }
         }
@@ -8383,9 +8402,7 @@
     const titleEl = card?.querySelector?.('#how-to-play-title');
     if (!cfg || !ctaBtn || !titleEl || typeof document === 'undefined') return false;
 
-    const es =
-      (typeof FootyI18n !== 'undefined' && FootyI18n.getLang?.() === 'es') ||
-      /^\/es(\/|$)/.test(global.location?.pathname || '');
+    const es = isSpanishLocale();
     const p = (v) => escapeStatsHtml(biPick(v, es));
     const m = (s) => (s ? ` htp-c-${s}` : '');
 
@@ -8623,15 +8640,9 @@
     };
   }
 
-  function formatTimeUntilNextUtcDay() {
-    const now = new Date();
-    const nextUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
-    const diffSec = Math.max(0, Math.floor((nextUtc - now.getTime()) / 1000));
-    const hours = String(Math.floor(diffSec / 3600)).padStart(2, '0');
-    const mins = String(Math.floor((diffSec % 3600) / 60)).padStart(2, '0');
-    const secs = String(diffSec % 60).padStart(2, '0');
-    return `${hours}:${mins}:${secs}`;
-  }
+  const formatTimeUntilNextUtcDay = () => FootyDailyProgress.formatUtcCountdown();
+  const statsSvg = (sz, sw, d) =>
+    `<svg width="${sz}" height="${sz}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="${d}"></path></svg>`;
 
   function stopStatsCountdown() {
     if (statsCountdownInterval !== null) {
@@ -8737,12 +8748,12 @@
       `<section class="fa-modal-card fa-stats-card" data-stats-game="${escapeStatsHtml(gameId)}">` +
       `<div class="fa-stats-header"><div><h2 id="stats-modal-title" class="font-headline fa-stats-title">${escapeStatsHtml(gameTitle)}</h2>` +
       `<p class="fa-stats-subtitle">${escapeStatsHtml(statsTitle)}</p></div>` +
-      `<button id="stats-close-btn" type="button" class="fa-stats-close-btn" aria-label="${escapeStatsHtml(closeAria)}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 18L18 6M6 6l12 12"></path></svg></button></div>` +
+      `<button id="stats-close-btn" type="button" class="fa-stats-close-btn" aria-label="${escapeStatsHtml(closeAria)}">${statsSvg(20, 2, 'M6 18L18 6M6 6l12 12')}</button></div>` +
       `<div class="fa-stats-strip" role="group" aria-label="${escapeStatsHtml(statsTitle)}">${metricsHtml}</div>` +
       `<div class="fa-stats-dist"><h3 class="fa-stats-dist-title">${escapeStatsHtml(distTitle)}</h3>${distBodyHtml}</div>` +
       `<footer class="fa-stats-footer${footerHiddenCls}" id="stats-modal-footer"><div><p class="fa-stats-countdown-label">${escapeStatsHtml(nextPuzzleLabel)}</p>` +
       `<p class="fa-stats-countdown-time" id="stats-countdown-timer">${countdownInitial}</p></div>` +
-      `<button id="stats-share-btn" type="button" class="font-headline fa-stats-share-btn"><span>${escapeStatsHtml(shareLabel)}</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M7.217 10.907a2.25 2.25 0 100 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186l9.566-5.314m-9.566 7.5l9.566 5.314m0 0a2.25 2.25 0 103.935 2.186 2.25 2.25 0 00-3.935-2.186zm0-12.814a2.25 2.25 0 103.933-2.185 2.25 2.25 0 00-3.933 2.185z"></path></svg></button></footer></section>`;
+      `<button id="stats-share-btn" type="button" class="font-headline fa-stats-share-btn"><span>${escapeStatsHtml(shareLabel)}</span>${statsSvg(16, 2.4, 'M7.217 10.907a2.25 2.25 0 100 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186l9.566-5.314m-9.566 7.5l9.566 5.314m0 0a2.25 2.25 0 103.935 2.186 2.25 2.25 0 00-3.935-2.186zm0-12.814a2.25 2.25 0 103.933-2.185 2.25 2.25 0 00-3.933 2.185z')}</button></footer></section>`;
 
     const closeBtn = modal.querySelector('#stats-close-btn');
     if (closeBtn) {
@@ -8813,7 +8824,11 @@
       'fa-header-stats-btn text-on-surface-variant hover:text-accent transition-colors p-1.5 rounded-lg hover:bg-white/5 cursor-pointer';
     statsBtn.setAttribute('aria-label', btnAria);
     statsBtn.setAttribute('title', btnTitle);
-    statsBtn.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z"></path></svg>`;
+    statsBtn.innerHTML = statsSvg(
+      20,
+      2,
+      'M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z'
+    );
 
     statsBtn.addEventListener('click', () => {
       openStatsModal(gameId, statsBtn);
@@ -9441,16 +9456,7 @@
     };
     const cfg = keyMap[normalized];
 
-    const isEs =
-      (typeof document !== 'undefined' &&
-        document.documentElement &&
-        document.documentElement.lang === 'es') ||
-      (typeof location !== 'undefined' && location.pathname && location.pathname.includes('/es/'));
-    const fallbackLabel = isEs ? cfg.es : cfg.en;
-    const label =
-      typeof global.FootyI18n !== 'undefined' && typeof global.FootyI18n.t === 'function'
-        ? global.FootyI18n.t(cfg.key, fallbackLabel)
-        : fallbackLabel;
+    const label = uiT(cfg.key, isSpanishLocale() ? cfg.es : cfg.en);
 
     const classes = ['fa-outcome-badge', `fa-outcome-badge--${normalized}`];
     if (options.compact) classes.push('fa-outcome-badge--compact');
@@ -9469,34 +9475,8 @@
     'ligue-1': 'Ligue 1',
   };
 
-  const EN_SHORT_MONTHS = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
-  const ES_SHORT_MONTHS = [
-    'ene',
-    'feb',
-    'mar',
-    'abr',
-    'may',
-    'jun',
-    'jul',
-    'ago',
-    'sep',
-    'oct',
-    'nov',
-    'dic',
-  ];
+  const EN_SHORT_MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+  const ES_SHORT_MONTHS = 'ene feb mar abr may jun jul ago sep oct nov dic'.split(' ');
 
   /**
    * Formats a competition slug (e.g. "uefa-champions-league") into a clean display title.
@@ -9555,12 +9535,7 @@
     const resolvedLang =
       typeof lang === 'string' && lang.trim()
         ? lang.trim().toLowerCase()
-        : (typeof document !== 'undefined' &&
-              document.documentElement &&
-              document.documentElement.lang === 'es') ||
-            (typeof location !== 'undefined' &&
-              location.pathname &&
-              location.pathname.includes('/es/'))
+        : isSpanishLocale()
           ? 'es'
           : 'en';
 
