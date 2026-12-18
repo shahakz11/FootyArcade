@@ -144,7 +144,7 @@
       link: 'games/anyone_but.html',
       link_es: 'es/games/anyone_but.html',
       icon: 'person_off',
-      accentHex: '#ff0055',
+      accentHex: '#ff6699',
       launchDate: '2026-10-31',
       cycleDays: 360,
     },
