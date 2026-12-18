@@ -685,5 +685,225 @@ console.log(
   '✓ Test 12 Passed: games/footy-consent-init.js handles default-denied, stored-granted, legacy footy_consent, and private-browsing fallback'
 );
 
-console.log('\n🎉 ALL 12 GDPR COOKIE CONSENT & GOOGLE CONSENT MODE V2 TESTS PASSED!\n');
+// Test 13: Pre-consent attribution capture, purge on setConsent('denied'), and page_view backfill on setConsent('granted')
+{
+  function createConsentAttributionEnv({
+    url,
+    referrer = '',
+    sharedSessionStorage = null,
+    sharedLocalStorage = null,
+    readyState = 'complete',
+  }) {
+    const parsedUrl = new URL(url);
+    const lsStore = sharedLocalStorage || {};
+    const ssStore = sharedSessionStorage || {};
+    const localFetchCalls = [];
+    const localGtagCalls = [];
+
+    const mockDoc = {
+      readyState,
+      referrer,
+      documentElement: { lang: 'en', style: { setProperty: () => {} } },
+      head: { appendChild: () => {} },
+      body: {
+        children: [],
+        classList: { add: () => {}, remove: () => {} },
+        appendChild(el) {
+          this.children.push(el);
+          return el;
+        },
+      },
+      createElement: (tag) => createMockElement(tag),
+      getElementById: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
+    const mockFetch = (u, opts) => {
+      localFetchCalls.push({
+        url: u,
+        opts,
+        body: opts && opts.body ? JSON.parse(opts.body) : null,
+      });
+      return Promise.resolve({
+        ok: true,
+        text: () => Promise.resolve('{}'),
+        json: () => Promise.resolve({}),
+      });
+    };
+    const mockGtag = (...args) => {
+      localGtagCalls.push(args);
+    };
+    const mockWin = {
+      location: {
+        href: url,
+        origin: parsedUrl.origin,
+        hostname: parsedUrl.hostname,
+        pathname: parsedUrl.pathname,
+        search: parsedUrl.search,
+        hash: '',
+      },
+      document: mockDoc,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      fetch: mockFetch,
+      gtag: mockGtag,
+      dataLayer: [],
+    };
+    const sandbox = {
+      window: mockWin,
+      self: mockWin,
+      document: mockDoc,
+      localStorage: {
+        getItem: (k) => (k in lsStore ? lsStore[k] : null),
+        setItem: (k, v) => {
+          lsStore[k] = String(v);
+        },
+        removeItem: (k) => {
+          delete lsStore[k];
+        },
+      },
+      sessionStorage: {
+        getItem: (k) => (k in ssStore ? ssStore[k] : null),
+        setItem: (k, v) => {
+          ssStore[k] = String(v);
+        },
+        removeItem: (k) => {
+          delete ssStore[k];
+        },
+      },
+      navigator: { language: 'en-US', userAgent: 'node-test' },
+      dataLayer: mockWin.dataLayer,
+      gtag: mockGtag,
+      fetch: mockFetch,
+      URL,
+      URLSearchParams,
+      console,
+      Date,
+      Math,
+      JSON,
+      setTimeout: () => 0,
+      clearTimeout: () => {},
+      crypto: { randomUUID: () => '22222222-3333-4444-5555-666666666666' },
+    };
+    sandbox.globalThis = sandbox;
+    mockWin.window = mockWin;
+    vm.runInNewContext(footyUiCode, sandbox);
+    return {
+      FootyUI: mockWin.FootyUI,
+      lsStore,
+      ssStore,
+      fetchCalls: localFetchCalls,
+      gtagCalls: localGtagCalls,
+    };
+  }
+
+  // 13a. First-time visitor declines cookies -> 0 events, 0 attribution or ID keys in sessionStorage/localStorage
+  const declineEnv = createConsentAttributionEnv({
+    url: 'https://playmaker.best/?utm_source=tiktok&utm_medium=social_share&utm_campaign=top_transfers',
+  });
+  assert.strictEqual(
+    declineEnv.fetchCalls.length,
+    0,
+    'Pre-consent load must send zero webhook requests'
+  );
+  assert.strictEqual(
+    declineEnv.gtagCalls.filter((c) => c[0] === 'event').length,
+    0,
+    'Pre-consent load must send zero gtag events'
+  );
+  assert.strictEqual(
+    declineEnv.lsStore.footy_visitor_id,
+    undefined,
+    'Pre-consent load must not write footy_visitor_id'
+  );
+  assert.strictEqual(
+    declineEnv.ssStore.footy_session_id,
+    undefined,
+    'Pre-consent load must not write footy_session_id'
+  );
+  assert.strictEqual(declineEnv.ssStore.fa_url_source, 'tiktok');
+  assert.strictEqual(declineEnv.ssStore.fa_utm_medium, 'social_share');
+  assert.strictEqual(declineEnv.ssStore.fa_utm_campaign, 'top_transfers');
+
+  declineEnv.FootyUI.FootyConsent.setConsent('denied');
+  assert.strictEqual(
+    declineEnv.fetchCalls.length,
+    0,
+    'setConsent("denied") must send zero webhook events'
+  );
+  assert.strictEqual(
+    declineEnv.gtagCalls.filter((c) => c[0] === 'event').length,
+    0,
+    'setConsent("denied") must send zero gtag events'
+  );
+  assert.deepStrictEqual(
+    Object.keys(declineEnv.ssStore),
+    [],
+    'setConsent("denied") must purge all attribution and session ID keys from sessionStorage'
+  );
+  assert.strictEqual(
+    declineEnv.lsStore.footy_visitor_id,
+    undefined,
+    'setConsent("denied") must leave zero visitor IDs in localStorage'
+  );
+
+  // 13b. First-time visitor navigates before accepting cookies -> backfills 1 webhook page_view with preserved UTMs and 0 manual GA4 page_view
+  const sharedSS = {};
+  const sharedLS = {};
+  const landingEnv = createConsentAttributionEnv({
+    url: 'https://playmaker.best/?utm_source=tiktok&utm_medium=social_share&utm_campaign=top_transfers',
+    sharedSessionStorage: sharedSS,
+    sharedLocalStorage: sharedLS,
+  });
+  assert.strictEqual(landingEnv.fetchCalls.length, 0);
+
+  const gameEnv = createConsentAttributionEnv({
+    url: 'https://playmaker.best/games/top_transfers.html',
+    referrer:
+      'https://playmaker.best/?utm_source=tiktok&utm_medium=social_share&utm_campaign=top_transfers',
+    sharedSessionStorage: sharedSS,
+    sharedLocalStorage: sharedLS,
+  });
+  assert.strictEqual(gameEnv.fetchCalls.length, 0);
+
+  gameEnv.FootyUI.FootyConsent.setConsent('granted');
+  const webhookPageViews = gameEnv.fetchCalls.filter(
+    (c) => c.body && c.body.eventName === 'page_view'
+  );
+  const manualGtagPageViews = gameEnv.gtagCalls.filter(
+    (c) => c[0] === 'event' && c[1] === 'page_view'
+  );
+  assert.strictEqual(
+    webhookPageViews.length,
+    1,
+    'setConsent("granted") must backfill exactly one webhook page_view'
+  );
+  assert.strictEqual(
+    manualGtagPageViews.length,
+    0,
+    'Backfilled page_view must not emit manual gtag("event", "page_view")'
+  );
+  assert.strictEqual(webhookPageViews[0].body.urlSource, 'tiktok');
+  assert.strictEqual(webhookPageViews[0].body.utmMedium, 'social_share');
+  assert.strictEqual(webhookPageViews[0].body.utmCampaign, 'top_transfers');
+
+  // Calling setConsent('granted') a second time on the same page must not double-fire page_view
+  gameEnv.FootyUI.FootyConsent.setConsent('granted');
+  const webhookPageViewsAfter = gameEnv.fetchCalls.filter(
+    (c) => c.body && c.body.eventName === 'page_view'
+  );
+  assert.strictEqual(
+    webhookPageViewsAfter.length,
+    1,
+    'Repeated setConsent("granted") on same page must not duplicate backfilled page_view'
+  );
+
+  console.log(
+    '✓ Test 13 Passed: Pre-consent attribution persists across navigation, purges on decline, and backfills one webhook page_view on grant'
+  );
+}
+
+console.log('\n🎉 ALL 13 GDPR COOKIE CONSENT & GOOGLE CONSENT MODE V2 TESTS PASSED!\n');
 setImmediate(() => process.exit(0));

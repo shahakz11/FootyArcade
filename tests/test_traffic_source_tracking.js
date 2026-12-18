@@ -759,6 +759,205 @@ async function runLobbyTrackingTests() {
   );
 }
 
+// Test 15: Multi-page UTM preservation (utm_source, utm_medium, utm_campaign) into webhook & GA4
+{
+  const landingEnv = createAnalyticsTestEnv({
+    url: 'https://playmaker.best/?utm_source=tiktok&utm_medium=social_share&utm_campaign=top_transfers',
+    consent: 'granted',
+  });
+  landingEnv.FootyUI.trackEvent('guess', { guess: 'Messi', isCorrect: true });
+
+  const guessWebhook = landingEnv.fetchCalls.find((c) => c.body && c.body.eventName === 'guess');
+  assert.ok(guessWebhook, 'guess webhook should fire');
+  assert.strictEqual(guessWebhook.body.urlSource, 'tiktok');
+  assert.strictEqual(guessWebhook.body.utmMedium, 'social_share');
+  assert.strictEqual(guessWebhook.body.utmCampaign, 'top_transfers');
+
+  const guessGtag = landingEnv.gtagCalls.find((c) => c[0] === 'event' && c[1] === 'guess');
+  assert.ok(guessGtag, 'guess gtag should fire');
+  assert.strictEqual(guessGtag[2].traffic_source, 'tiktok');
+  assert.strictEqual(guessGtag[2].utm_medium, 'social_share');
+  assert.strictEqual(guessGtag[2].utm_campaign, 'top_transfers');
+
+  console.log(
+    '  ✓ Extracts and forwards utm_source, utm_medium, and utm_campaign to webhook and GA4'
+  );
+}
+
+// Test 16: share() and shareWhatsApp() preserve acquisition trafficSource/urlSource and record shareChannel + method
+{
+  const shareEnv = createAnalyticsTestEnv({
+    url: 'https://playmaker.best/games/top_transfers.html?utm_source=tiktok&utm_medium=social_share&utm_campaign=top_transfers',
+    consent: 'granted',
+  });
+  shareEnv.mockWin.open = () => {};
+  shareEnv.fetchCalls.length = 0;
+  shareEnv.gtagCalls.length = 0;
+
+  shareEnv.FootyUI.share({
+    gameId: 'top_transfers',
+    puzzleNum: 100,
+    won: true,
+    score: 5,
+    maxScore: 5,
+  });
+
+  const clipWebhook = shareEnv.fetchCalls.find((c) => c.body && c.body.eventName === 'share');
+  assert.ok(clipWebhook, 'share() must emit share webhook event');
+  assert.strictEqual(clipWebhook.body.trafficSource, 'tiktok');
+  assert.strictEqual(clipWebhook.body.urlSource, 'tiktok');
+  assert.strictEqual(clipWebhook.body.shareChannel, 'share');
+  assert.strictEqual(clipWebhook.body.method, 'clipboard');
+  assert.strictEqual(clipWebhook.body.utmMedium, 'social_share');
+  assert.strictEqual(clipWebhook.body.utmCampaign, 'top_transfers');
+
+  const clipGtag = shareEnv.gtagCalls.find((c) => c[0] === 'event' && c[1] === 'share');
+  assert.ok(clipGtag, 'share() must emit share gtag event');
+  assert.strictEqual(clipGtag[2].traffic_source, 'tiktok');
+  assert.strictEqual(clipGtag[2].share_channel, 'share');
+  assert.strictEqual(clipGtag[2].method, 'clipboard');
+
+  shareEnv.fetchCalls.length = 0;
+  shareEnv.gtagCalls.length = 0;
+
+  shareEnv.FootyUI.shareWhatsApp({
+    gameId: 'top_transfers',
+    puzzleNum: 100,
+    won: true,
+    score: 5,
+    maxScore: 5,
+  });
+
+  const waWebhook = shareEnv.fetchCalls.find((c) => c.body && c.body.eventName === 'share');
+  assert.ok(waWebhook, 'shareWhatsApp() must emit share webhook event');
+  assert.strictEqual(waWebhook.body.trafficSource, 'tiktok');
+  assert.strictEqual(waWebhook.body.urlSource, 'tiktok');
+  assert.strictEqual(waWebhook.body.shareChannel, 'whatsapp');
+  assert.strictEqual(waWebhook.body.method, 'whatsapp');
+
+  const waGtag = shareEnv.gtagCalls.find((c) => c[0] === 'event' && c[1] === 'share');
+  assert.ok(waGtag, 'shareWhatsApp() must emit share gtag event');
+  assert.strictEqual(waGtag[2].traffic_source, 'tiktok');
+  assert.strictEqual(waGtag[2].share_channel, 'whatsapp');
+  assert.strictEqual(waGtag[2].method, 'whatsapp');
+
+  // trackEvent() must not allow params.urlSource to clobber session acquisition source
+  shareEnv.fetchCalls.length = 0;
+  shareEnv.FootyUI.trackEvent('share', { urlSource: 'clobber_attempt', shareChannel: 'copy' });
+  assert.strictEqual(shareEnv.fetchCalls[0].body.urlSource, 'tiktok');
+  assert.strictEqual(shareEnv.fetchCalls[0].body.trafficSource, 'tiktok');
+  assert.strictEqual(shareEnv.fetchCalls[0].body.shareChannel, 'copy');
+
+  console.log(
+    '  ✓ share() and shareWhatsApp() preserve acquisition trafficSource while recording shareChannel and method'
+  );
+}
+
+// Test 17: GAS buildEventsRow filters internal playmaker.best referrers and maps UTM Medium & UTM Campaign columns
+{
+  const gasCode = fs.readFileSync(path.join(__dirname, '../google-apps-script.js'), 'utf8');
+  const gasContext = vm.createContext({
+    console: console,
+    Date: Date,
+  });
+  vm.runInContext(
+    gasCode +
+      '\nthis.buildEventsRow = buildEventsRow;\nthis.ensureEventsHeaders = ensureEventsHeaders;',
+    gasContext
+  );
+
+  // Verify ensureEventsHeaders appends UTM Medium and UTM Campaign at the end of default headers
+  const appended = [];
+  const mockEmptySheet = {
+    getLastColumn: () => 0,
+    appendRow: (r) => appended.push(r),
+    getRange: () => ({
+      setFontWeight: function () {
+        return this;
+      },
+      setBackground: function () {
+        return this;
+      },
+      setFontColor: function () {
+        return this;
+      },
+    }),
+  };
+  const headers = gasContext.ensureEventsHeaders(mockEmptySheet);
+  assert.strictEqual(headers[20], 'URL Source');
+  assert.strictEqual(headers[headers.length - 3], 'Is Returning Player');
+  assert.strictEqual(headers[headers.length - 2], 'UTM Medium');
+  assert.strictEqual(headers[headers.length - 1], 'UTM Campaign');
+
+  // Internal playmaker.best / www.playmaker.best referrers must return '' for URL Source
+  for (const internalRef of [
+    'https://playmaker.best/',
+    'https://www.playmaker.best/games/top_transfers.html',
+  ]) {
+    const internalRow = gasContext.buildEventsRow(
+      headers,
+      {
+        eventName: 'page_view',
+        urlSource: '',
+        referrer: internalRef,
+      },
+      '2026-12-18T00:00:00.000Z'
+    );
+    assert.strictEqual(
+      internalRow[headers.indexOf('URL Source')],
+      '',
+      `Internal referrer ${internalRef} must not be written into URL Source`
+    );
+  }
+
+  // External referrer still works as fallback when urlSource is empty
+  const externalRow = gasContext.buildEventsRow(
+    headers,
+    {
+      eventName: 'page_view',
+      urlSource: '',
+      referrer: 'https://www.google.com/search?q=playmaker',
+    },
+    '2026-12-18T00:00:00.000Z'
+  );
+  assert.strictEqual(
+    externalRow[headers.indexOf('URL Source')],
+    'https://www.google.com/search?q=playmaker'
+  );
+
+  // CamelCase and snake_case UTM Medium / UTM Campaign map cleanly
+  const camelRow = gasContext.buildEventsRow(
+    headers,
+    {
+      eventName: 'page_view',
+      urlSource: 'tiktok',
+      utmMedium: 'social_share',
+      utmCampaign: 'top_transfers',
+    },
+    '2026-12-18T00:00:00.000Z'
+  );
+  assert.strictEqual(camelRow[headers.indexOf('URL Source')], 'tiktok');
+  assert.strictEqual(camelRow[headers.indexOf('UTM Medium')], 'social_share');
+  assert.strictEqual(camelRow[headers.indexOf('UTM Campaign')], 'top_transfers');
+
+  const snakeRow = gasContext.buildEventsRow(
+    headers,
+    {
+      eventName: 'page_view',
+      urlSource: 'whatsapp',
+      utm_medium: 'social_share',
+      utm_campaign: 'linem_up',
+    },
+    '2026-12-18T00:00:00.000Z'
+  );
+  assert.strictEqual(snakeRow[headers.indexOf('UTM Medium')], 'social_share');
+  assert.strictEqual(snakeRow[headers.indexOf('UTM Campaign')], 'linem_up');
+
+  console.log(
+    '  ✓ GAS buildEventsRow ignores internal playmaker.best referrers and populates UTM Medium & UTM Campaign columns'
+  );
+}
+
 runLobbyTrackingTests()
   .then(() => {
     console.log('\n🎉 ALL TRAFFIC SOURCE & EVENTS SHEET TESTS PASSED!\n');
