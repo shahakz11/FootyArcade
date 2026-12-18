@@ -30,7 +30,6 @@ from scripts.name_normalization import (
     strip_invisible_chars,
     normalize_player_name,
     prefer_canonical_display_name,
-    dedupe_canonical_names,
 )
 from scripts.alias_utils import (
     canonicalize_country,
@@ -1363,6 +1362,91 @@ def reconcile_cached_career_db(cache_path=None):
     return result
 
 
+def _build_canonical_entity_name_map(entity_name, player_metadata=None, all_players_path=None):
+    """
+    Resolve each entity ID to a single fixed canonical display spelling from
+    all_players.json BEFORE step intersection, preventing mid-chain spelling flips.
+
+    Primary key: numeric player_id in all_players.json.
+    Fallback: (normalize_player_name(name), canonical_nat) -> normalize_player_name(name)
+              -> cleaned entity_name[eid].
+    """
+    if all_players_path is None:
+        all_players_path = os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "all_players.json"
+        )
+
+    ap_by_pid = {}
+    ap_by_exact = set()
+    ap_by_norm_nat = {}
+    ap_by_norm = {}
+
+    if os.path.exists(all_players_path):
+        with open(all_players_path, "r", encoding="utf-8") as f_ap:
+            raw_players = json.load(f_ap)
+        canon_players = filter_and_canonicalize_players(raw_players, load_aliases_config())
+        for p in canon_players:
+            pname = strip_invisible_chars(p.get("Name", ""))
+            if not pname:
+                continue
+            ap_by_exact.add(pname)
+            nat = normalize_nationality(p.get("Nationality", ""))
+            mv = float(p.get("MarketValue") or 0.0)
+            norm = normalize_player_name(pname)
+            pid_raw = p.get("player_id")
+            if isinstance(pid_raw, int):
+                ap_by_pid[pid_raw] = pname
+            elif isinstance(pid_raw, str) and pid_raw.isdigit():
+                ap_by_pid[int(pid_raw)] = pname
+            if norm and nat:
+                k = (norm, nat)
+                if k not in ap_by_norm_nat or mv > ap_by_norm_nat[k][1]:
+                    ap_by_norm_nat[k] = (pname, mv)
+            if norm:
+                if norm not in ap_by_norm or mv > ap_by_norm[norm][1]:
+                    ap_by_norm[norm] = (pname, mv)
+
+    fixed_entity_name = {}
+    for eid, raw_disp in entity_name.items():
+        clean_disp = strip_invisible_chars(raw_disp)
+        if not clean_disp:
+            continue
+        if isinstance(eid, int) and eid in ap_by_pid:
+            fixed_entity_name[eid] = ap_by_pid[eid]
+            continue
+        if clean_disp in ap_by_exact:
+            fixed_entity_name[eid] = clean_disp
+            continue
+        norm = normalize_player_name(clean_disp)
+        nat = ""
+        if player_metadata and clean_disp in player_metadata:
+            nat = normalize_nationality(player_metadata[clean_disp].get("nationality", ""))
+        if norm and nat and (norm, nat) in ap_by_norm_nat:
+            fixed_entity_name[eid] = ap_by_norm_nat[(norm, nat)][0]
+        elif norm and norm in ap_by_norm:
+            fixed_entity_name[eid] = ap_by_norm[norm][0]
+        else:
+            fixed_entity_name[eid] = clean_disp
+
+    return fixed_entity_name, ap_by_exact, ap_by_norm_nat, ap_by_norm
+
+
+def _resolve_canonical_target_name(raw_target, nat, ap_by_exact, ap_by_norm_nat, ap_by_norm):
+    """Resolve target_player to its exact canonical Name in all_players.json."""
+    clean = strip_invisible_chars(raw_target)
+    if not clean:
+        return clean
+    if clean in ap_by_exact:
+        return clean
+    norm = normalize_player_name(clean)
+    canon_nat = normalize_nationality(nat) if nat else ""
+    if norm and canon_nat and (norm, canon_nat) in ap_by_norm_nat:
+        return ap_by_norm_nat[(norm, canon_nat)][0]
+    if norm and norm in ap_by_norm:
+        return ap_by_norm[norm][0]
+    return clean
+
+
 def generate_puzzles(p_clubs, player_metadata, club_to_entities, entity_name, total_puzzles=180):
     """
     Generates 180 puzzles with iconic target players and expanding constraints.
@@ -1372,6 +1456,11 @@ def generate_puzzles(p_clubs, player_metadata, club_to_entities, entity_name, to
     Returns list of dicts for CSV export.
     """
     print("Selecting target players and designing chains...")
+
+    # Pre-resolve each entity ID to one fixed canonical display spelling before step intersection
+    fixed_entity_name, ap_by_exact, ap_by_norm_nat, ap_by_norm = _build_canonical_entity_name_map(
+        entity_name, player_metadata=player_metadata
+    )
 
     # Load destination players to use as primary star candidates
     df_dest = pd.read_csv("daily_destination_games.csv")
@@ -1422,7 +1511,7 @@ def generate_puzzles(p_clubs, player_metadata, club_to_entities, entity_name, to
     # Compute ML player recognizability scores
     rec_map = build_recognizability_index(p_clubs, player_metadata)
 
-    # Define helper to compute valid names for a set of clubs/entities
+    # Define helper to compute valid names for a set of clubs/entities using fixed per-entity spellings
     def find_valid(club_set):
         if not club_set:
             return []
@@ -1432,8 +1521,9 @@ def generate_puzzles(p_clubs, player_metadata, club_to_entities, entity_name, to
             valid_entities &= club_to_entities.get(c, set())
             if not valid_entities:
                 break
-        raw_names = [entity_name[eid] for eid in valid_entities if eid in entity_name]
-        return sorted(dedupe_canonical_names(raw_names))
+        return sorted(
+            {fixed_entity_name[eid] for eid in valid_entities if eid in fixed_entity_name}
+        )
 
     # Check if existing daily_player_chain_games.csv exists to preserve canonical day mapping
     canonical_csv = "daily_player_chain_games.csv"
@@ -1450,10 +1540,6 @@ def generate_puzzles(p_clubs, player_metadata, club_to_entities, entity_name, to
         except Exception as e:
             print(f"Notice: Could not load canonical schedule from {canonical_csv}: {e}")
 
-    NAME_ALIASES = {
-        "Edin Dzeko": "Edin Džeko",
-    }
-
     puzzle_rows = []
 
     if canonical_schedule:
@@ -1468,11 +1554,15 @@ def generate_puzzles(p_clubs, player_metadata, club_to_entities, entity_name, to
                 continue
 
             # ── TOMORROW ONWARD (Day 12+) ──
-            target = NAME_ALIASES.get(raw_target, raw_target)
-            meta = player_metadata.get(target, {})
-            nat = meta.get("nationality", "")
+            meta = player_metadata.get(raw_target, {})
+            nat = normalize_nationality(meta.get("nationality", ""))
+            target = _resolve_canonical_target_name(
+                raw_target, nat, ap_by_exact, ap_by_norm_nat, ap_by_norm
+            )
+            meta = player_metadata.get(target) or meta
+            nat = normalize_nationality(meta.get("nationality", "") or nat)
             pos = meta.get("position", "Forward")
-            cand_clubs = list(p_clubs.get(target, []))
+            cand_clubs = list(p_clubs.get(target, []) or p_clubs.get(raw_target, []))
 
             # Run 4-phase funnel optimizer with national teams
             res = find_best_chain_for_player(
@@ -1480,7 +1570,7 @@ def generate_puzzles(p_clubs, player_metadata, club_to_entities, entity_name, to
                 cand_clubs,
                 club_to_entities,
                 rec_map,
-                entity_name=entity_name,
+                entity_name=fixed_entity_name,
                 nationality=nat,
             )
             chain = res[0]
@@ -1498,9 +1588,8 @@ def generate_puzzles(p_clubs, player_metadata, club_to_entities, entity_name, to
                 c_text = f"Played for {club}"
                 cum_constraints.append(c_text)
                 valid = find_valid(set(cum_clubs))
-                target_norm = normalize_player_name(target)
-                if not any(normalize_player_name(v) == target_norm for v in valid):
-                    valid = sorted(dedupe_canonical_names(valid + [target]))
+                if target not in valid:
+                    valid = sorted(set(valid) | {target})
 
                 puzzle_rows.append(
                     {
@@ -1709,6 +1798,10 @@ def generate_append_puzzles(
                         if al:
                             all_clubs_norm.add(normalize_player_name(al).lower())
 
+    fixed_entity_name, ap_by_exact, ap_by_norm_nat, ap_by_norm = _build_canonical_entity_name_map(
+        entity_name, player_metadata=player_metadata
+    )
+
     def find_valid(club_set):
         if not club_set:
             return []
@@ -1718,11 +1811,12 @@ def generate_append_puzzles(
             valid_entities &= club_to_entities.get(c, set())
             if not valid_entities:
                 break
-        raw_names = [entity_name[eid] for eid in valid_entities if eid in entity_name]
-        deduped = sorted(dedupe_canonical_names(raw_names))
+        names = sorted(
+            {fixed_entity_name[eid] for eid in valid_entities if eid in fixed_entity_name}
+        )
         if all_players_norm:
-            deduped = [n for n in deduped if normalize_player_name(n).lower() in all_players_norm]
-        return deduped
+            names = [n for n in names if normalize_player_name(n).lower() in all_players_norm]
+        return names
 
     seen = set(used_targets_norm)
     all_candidates = []
@@ -1874,12 +1968,126 @@ def refresh_existing_player_chain_metadata(out_file="daily_player_chain_games.cs
     print(f"Refreshed {updated} step rows in {out_file} from canonicalized career database.")
 
 
+def canonicalize_existing_puzzles(out_file="daily_player_chain_games.csv", preserve_max_day=11):
+    """
+    Canonicalize existing Player Chain rows offline using .player_career_db.pkl and all_players.json.
+    Strictly preserves played launch days (<= preserve_max_day).
+    For days > preserve_max_day:
+      - Resolves target_player to its exact canonical Name in all_players.json.
+      - Re-aligns valid_players spellings across steps using fixed per-entity canonical spellings
+        so consecutive steps are strictly monotonic (step[i+1] <= step[i]) and target_player is
+        present by exact match in every step.
+    """
+    _, player_metadata, club_to_entities, entity_name, _ = build_player_career_database()
+    fixed_entity_name, ap_by_exact, ap_by_norm_nat, ap_by_norm = _build_canonical_entity_name_map(
+        entity_name, player_metadata=player_metadata
+    )
+
+    with open(out_file, "r", encoding="utf-8", newline="") as f:
+        reader = csv.DictReader(f)
+        fieldnames = reader.fieldnames
+        rows = list(reader)
+
+    rows_by_day = defaultdict(list)
+    for row in rows:
+        rows_by_day[int(row["game_day"])].append(row)
+
+    updated_steps = 0
+    for day in sorted(rows_by_day.keys()):
+        if day <= preserve_max_day:
+            continue
+        drows = sorted(rows_by_day[day], key=lambda r: int(r["step_number"]))
+        raw_target = drows[0].get("target_player", "")
+        raw_nat = drows[0].get("target_nationality", "")
+        canon_target = _resolve_canonical_target_name(
+            raw_target, raw_nat, ap_by_exact, ap_by_norm_nat, ap_by_norm
+        )
+        canon_nat = normalize_nationality(raw_nat)
+        target_norm = normalize_player_name(canon_target)
+
+        # Build a single stable spelling map across all steps of this day:
+        # prefer the final/most-specific step's spelling for each normalized name (or canonical all_players name),
+        # and always pin the target_player to canon_target.
+        day_norm_to_spelling = {}
+        # First pass: inspect from last step to first step so surviving entities dictate stable spelling
+        for r in reversed(drows):
+            for name in json.loads(r["valid_players"]):
+                clean = strip_invisible_chars(name)
+                if not clean:
+                    continue
+                nk = normalize_player_name(clean)
+                if not nk:
+                    continue
+                if nk == target_norm:
+                    day_norm_to_spelling[nk] = canon_target
+                elif nk not in day_norm_to_spelling:
+                    if clean in ap_by_exact:
+                        day_norm_to_spelling[nk] = clean
+                    elif nk in ap_by_norm:
+                        day_norm_to_spelling[nk] = ap_by_norm[nk][0]
+                    else:
+                        day_norm_to_spelling[nk] = clean
+
+        if target_norm:
+            day_norm_to_spelling[target_norm] = canon_target
+
+        # Second pass: rewrite each step using the fixed day_norm_to_spelling map and enforce subset monotonicity
+        prev_set = None
+        for r in drows:
+            orig_valid = json.loads(r["valid_players"])
+            mapped = set()
+            for name in orig_valid:
+                clean = strip_invisible_chars(name)
+                nk = normalize_player_name(clean)
+                if nk and nk in day_norm_to_spelling:
+                    mapped.add(day_norm_to_spelling[nk])
+                elif clean:
+                    mapped.add(clean)
+            if canon_target:
+                mapped.add(canon_target)
+            if prev_set is not None:
+                mapped &= prev_set
+                if canon_target:
+                    mapped.add(canon_target)
+            new_valid = sorted(mapped)
+            prev_set = mapped
+
+            if (
+                r["target_player"] != canon_target
+                or (canon_nat and r.get("target_nationality") != canon_nat)
+                or new_valid != orig_valid
+            ):
+                updated_steps += 1
+            r["target_player"] = canon_target
+            if canon_nat:
+                r["target_nationality"] = canon_nat
+            r["valid_players"] = json.dumps(new_valid, ensure_ascii=False)
+
+    out_rows = []
+    for day in sorted(rows_by_day.keys()):
+        out_rows.extend(sorted(rows_by_day[day], key=lambda r: int(r["step_number"])))
+
+    with open(out_file, "w", encoding="utf-8", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(out_rows)
+    print(
+        f"Canonicalized {updated_steps} step rows in {out_file} (preserved Days 1..{preserve_max_day})."
+    )
+    return out_rows
+
+
 def main():
     parser = argparse.ArgumentParser(description="Build or append-expand Player Chain dataset")
     parser.add_argument(
         "--refresh-metadata",
         action="store_true",
         help="Rebuild .player_career_db.pkl metadata from canonicalized all_players.json and refresh daily_player_chain_games.csv",
+    )
+    parser.add_argument(
+        "--canonicalize-existing",
+        action="store_true",
+        help="Canonicalize target_player and enforce monotonic fixed-spelling valid_players in daily_player_chain_games.csv",
     )
     parser.add_argument(
         "--target-days", type=int, default=360, help="Target total days (default: 360)"
@@ -1891,6 +2099,10 @@ def main():
         help="Preserve existing Days 1..N verbatim (default: 180)",
     )
     args = parser.parse_args()
+
+    if args.canonicalize_existing:
+        canonicalize_existing_puzzles("daily_player_chain_games.csv", preserve_max_day=11)
+        return
 
     if args.refresh_metadata:
         refresh_existing_player_chain_metadata("daily_player_chain_games.csv")

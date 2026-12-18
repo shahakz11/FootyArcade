@@ -1,0 +1,393 @@
+"""
+tests/test_canonical_builders_and_verifier.py
+==============================================
+Unit tests verifying the four canonical builder & Tier 1 verifier invariants:
+  1. Passport FC: zero nationality contradictions and zero exact-name misses against all_players.json;
+     PuzzleVerifier.audit_passport_fc fails deterministically on injected contradictions or exact-name misses.
+  2. Player Chain: strict subset monotonicity across consecutive steps and exact-match target_player
+     membership in every step; fixed per-entity canonical spellings prevent mid-chain flips;
+     PuzzleVerifier.audit_player_chain fails deterministically on expanding pools or missing target_player.
+  3. Teammates: zero non-canonical nationality strings in main player and nested teammates[];
+     PuzzleVerifier.audit_teammates fails deterministically on injected non-canonical nation labels.
+  4. This & That: TOP_NATIONS uses canonical 'Ireland', zero non-canonical nation strings in statements
+     or answer_details; PuzzleVerifier.audit_this_and_that fails deterministically on injected non-canonical labels.
+"""
+
+import csv
+import json
+import os
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
+
+import build_passport_fc_datasets as bpfc
+import build_player_chain_datasets as bpc
+import build_teammates_datasets as btd
+import build_this_and_that_datasets as btat
+from scripts.nationality_utils import get_canonical_nationalities, normalize_nationality
+from scripts.verify_daily_puzzles import PuzzleVerifier, load_master_entities
+
+
+class TestCanonicalBuildersAndVerifier(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls._cached_master_entities = load_master_entities()
+
+        def _cloned_master_entities():
+            all_clubs, all_players, club_set, player_set = cls._cached_master_entities
+            return list(all_clubs), list(all_players), set(club_set), set(player_set)
+
+        patcher = patch(
+            "scripts.verify_daily_puzzles.load_master_entities",
+            side_effect=_cloned_master_entities,
+        )
+        patcher.start()
+        cls.addClassCleanup(patcher.stop)
+
+        cls.canon_nats = get_canonical_nationalities()
+        cls.ap_exact_nats = {}
+        for p in cls._cached_master_entities[1]:
+            if isinstance(p, dict) and p.get("Name"):
+                nat = normalize_nationality(p.get("Nationality", ""))
+                if nat:
+                    cls.ap_exact_nats.setdefault(p["Name"], set()).add(nat)
+
+    def _new_verifier(self):
+        return PuzzleVerifier(fix_mode=False, dry_run=True, check_pool_parity=False)
+
+    # ── 1. Passport FC ──────────────────────────────────────────────────
+
+    def test_passport_fc_csv_zero_contradictions_and_exact_misses(self):
+        csv_path = os.path.join(PROJECT_ROOT, "daily_passport_fc_games.csv")
+        with open(csv_path, "r", encoding="utf-8") as f:
+            rows = list(csv.DictReader(f))
+        self.assertEqual(len(rows), 1440)
+        for r in rows:
+            nat = normalize_nationality(r["nationality"])
+            self.assertIn(r["nationality"], self.canon_nats)
+            for vp in json.loads(r["valid_players"]):
+                self.assertIn(
+                    vp,
+                    self.ap_exact_nats,
+                    f"Day {r['game_day']} ({r['club']} / {nat}): exact-name miss '{vp}'",
+                )
+                self.assertIn(
+                    nat,
+                    self.ap_exact_nats[vp],
+                    f"Day {r['game_day']} ({r['club']} / {nat}): '{vp}' has {self.ap_exact_nats[vp]}",
+                )
+
+    def test_verifier_passport_fc_fails_on_injected_nationality_contradiction(self):
+        verifier = self._new_verifier()
+        fake_game = {
+            "club": "Bayern Munich",
+            "steps": [
+                {
+                    "step_number": 1,
+                    "nationality": "Germany",
+                    # Paul Wanner's all_players.json nationality is Austria
+                    "valid_players": ["Thomas Müller", "Paul Wanner"],
+                }
+            ],
+        }
+        with patch("scripts.verify_daily_puzzles.load_passport_fc", return_value=(fake_game, {})):
+            verifier.audit_passport_fc(999)
+        errors = [i["message"] for i in verifier.issues if i["severity"] == "ERROR"]
+        self.assertTrue(
+            any("Paul Wanner" in msg and "nationality contradiction" in msg for msg in errors),
+            f"Expected nationality contradiction error for Paul Wanner, got: {errors}",
+        )
+
+    def test_verifier_passport_fc_fails_on_injected_homonym_contradiction(self):
+        verifier = self._new_verifier()
+        fake_game = {
+            "club": "Real Madrid",
+            "steps": [
+                {
+                    "step_number": 1,
+                    "nationality": "Portugal",
+                    # 'Luís Figo' (accented) is Timor-Leste in all_players.json; Portugal is 'Luis Figo'
+                    "valid_players": ["Cristiano Ronaldo", "Luís Figo"],
+                }
+            ],
+        }
+        with patch("scripts.verify_daily_puzzles.load_passport_fc", return_value=(fake_game, {})):
+            verifier.audit_passport_fc(998)
+        errors = [i["message"] for i in verifier.issues if i["severity"] == "ERROR"]
+        self.assertTrue(
+            any("Luís Figo" in msg and "nationality contradiction" in msg for msg in errors),
+            f"Expected homonym contradiction error for Luís Figo, got: {errors}",
+        )
+
+    def test_passport_fc_canonicalize_existing_resolves_homonyms_and_drops_contradictions(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            csv_path = os.path.join(tmpdir, "daily_passport_fc_games.csv")
+            fieldnames = [
+                "game_day",
+                "club",
+                "step_number",
+                "total_steps",
+                "difficulty",
+                "nationality",
+                "pool_size",
+                "sample_players",
+                "valid_players",
+            ]
+            with open(csv_path, "w", encoding="utf-8", newline="") as f:
+                w = csv.DictWriter(f, fieldnames=fieldnames)
+                w.writeheader()
+                w.writerow(
+                    {
+                        "game_day": 1,
+                        "club": "Real Madrid",
+                        "step_number": 1,
+                        "total_steps": 4,
+                        "difficulty": "Medium",
+                        "nationality": "Portugal",
+                        "pool_size": 3,
+                        "sample_players": json.dumps(["Cristiano Ronaldo", "Luís Figo", "Pelé"]),
+                        "valid_players": json.dumps(["Cristiano Ronaldo", "Luís Figo", "Pelé"]),
+                    }
+                )
+            bpfc.canonicalize_existing_puzzles(out_csv=csv_path, base_dir=PROJECT_ROOT)
+            with open(csv_path, "r", encoding="utf-8") as f:
+                row = next(csv.DictReader(f))
+            vps = json.loads(row["valid_players"])
+            self.assertIn("Cristiano Ronaldo", vps)
+            self.assertIn("Luis Figo", vps)
+            self.assertNotIn("Luís Figo", vps)
+            self.assertNotIn("Pelé", vps)
+
+    # ── 2. Player Chain ─────────────────────────────────────────────────
+
+    def test_player_chain_csv_monotonic_and_exact_target_membership(self):
+        csv_path = os.path.join(PROJECT_ROOT, "daily_player_chain_games.csv")
+        with open(csv_path, "r", encoding="utf-8") as f:
+            rows = list(csv.DictReader(f))
+        self.assertEqual(len(rows), 1428)
+        by_day = {}
+        for r in rows:
+            by_day.setdefault(int(r["game_day"]), []).append(r)
+
+        for day, drows in sorted(by_day.items()):
+            drows.sort(key=lambda x: int(x["step_number"]))
+            target = drows[0]["target_player"]
+            self.assertIn(
+                target, self.ap_exact_nats, f"Day {day}: target '{target}' not exact in all_players"
+            )
+            prev = None
+            for r in drows:
+                vps = set(json.loads(r["valid_players"]))
+                self.assertIn(
+                    target,
+                    vps,
+                    f"Day {day} step {r['step_number']}: target '{target}' omitted from valid_players",
+                )
+                if prev is not None:
+                    self.assertTrue(
+                        vps.issubset(prev),
+                        f"Day {day} step {r['step_number']}: non-monotonic additions {sorted(vps - prev)}",
+                    )
+                prev = vps
+
+    def test_player_chain_fixed_entity_map_uses_player_id(self):
+        # Entity 3446 is Portugal's 'Luis Figo' in all_players.json
+        fixed_map, _, _, _ = bpc._build_canonical_entity_name_map(
+            {3446: "Luís Figo"},
+            all_players_path=os.path.join(PROJECT_ROOT, "all_players.json"),
+        )
+        self.assertEqual(fixed_map[3446], "Luis Figo")
+
+    def test_verifier_player_chain_fails_on_expanding_pool_and_missing_target(self):
+        verifier = self._new_verifier()
+        fake_game = {
+            "target_player": "Luis Figo",
+            "target_nationality": "Portugal",
+            "steps": [
+                {
+                    "step_number": 1,
+                    "club": "Barcelona",
+                    "active_clubs": ["Barcelona"],
+                    "valid_players": ["Luís Figo", "Ronaldo"],
+                },
+                {
+                    "step_number": 2,
+                    "club": "Real Madrid",
+                    "active_clubs": ["Barcelona", "Real Madrid"],
+                    "valid_players": ["Luis Figo", "Ronaldo"],
+                },
+            ],
+        }
+        with patch("scripts.verify_daily_puzzles.load_player_chain", return_value=(fake_game, {})):
+            verifier.audit_player_chain(999)
+        errors = [i["message"] for i in verifier.issues if i["severity"] == "ERROR"]
+        self.assertTrue(
+            any("omits exact-match target_player" in msg for msg in errors),
+            f"Expected exact-match target omission error, got: {errors}",
+        )
+        self.assertTrue(
+            any("breaks subset monotonicity" in msg for msg in errors),
+            f"Expected subset monotonicity error, got: {errors}",
+        )
+
+    # ── 3. Teammates ────────────────────────────────────────────────────
+
+    def test_teammates_csv_all_nationalities_canonical(self):
+        csv_path = os.path.join(PROJECT_ROOT, "daily_teammates_games.csv")
+        with open(csv_path, "r", encoding="utf-8") as f:
+            rows = list(csv.DictReader(f))
+        self.assertEqual(len(rows), 365)
+        for r in rows:
+            if r["nationality"]:
+                self.assertIn(r["nationality"], self.canon_nats)
+            for tm in json.loads(r["teammates"]):
+                if tm.get("nationality"):
+                    self.assertIn(tm["nationality"], self.canon_nats)
+
+    def test_teammates_generate_puzzles_normalizes_nationalities(self):
+        p_info = {
+            1: {
+                "player_id": 1,
+                "name": "Star Player",
+                "nationality": "Türkiye",
+                "position": "Midfield",
+                "peak_value_eur": 80_000_000,
+                "image_url": "https://img.a.com/1.jpg",
+            }
+        }
+        teammate_matrix = {1: {}}
+        teammate_shared_clubs = {1: {}}
+        raw_nats = [
+            "Türkiye",
+            "Cote d'Ivoire",
+            "Korea, South",
+            "Bosnia-Herzegovina",
+            "Republic of Ireland",
+        ]
+        for idx in range(10):
+            tid = 100 + idx
+            p_info[tid] = {
+                "player_id": tid,
+                "name": f"TM {idx}",
+                "nationality": raw_nats[idx % len(raw_nats)],
+                "position": "Midfield",
+                "peak_value_eur": 80_000_000 - idx * 7_000_000,
+                "image_url": f"https://img.a.com/{tid}.jpg",
+            }
+            teammate_matrix[1][tid] = 5
+            teammate_shared_clubs[1][tid] = {"Club A"}
+
+        rows = btd.generate_puzzles(
+            p_info, {1}, teammate_matrix, teammate_shared_clubs, num_days=1, seed=42
+        )
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["nationality"], "Turkey")
+        tms = json.loads(rows[0]["teammates"])
+        for tm in tms:
+            self.assertIn(tm["nationality"], self.canon_nats)
+
+    def test_verifier_teammates_fails_on_non_canonical_nationality(self):
+        verifier = self._new_verifier()
+        fake_game = {
+            "game_day": 999,
+            "main_player": {
+                "player_id": 1,
+                "name": "Hakan Çalhanoğlu",
+                "nationality": "Türkiye",
+                "position": "Midfield",
+                "peak_value_eur": 50_000_000,
+                "image_url": "https://img.a.com/1.jpg",
+            },
+            "teammates": [
+                {
+                    "player_id": 100 + i,
+                    "name": "Lionel Messi",
+                    "nationality": "Cote d'Ivoire" if i == 0 else "Argentina",
+                    "position": "Attack",
+                    "peak_value_eur": 50_000_000 - i * 3_000_000,
+                    "image_url": f"https://img.a.com/{i}.jpg",
+                    "shared_clubs": ["Inter"],
+                    "matches_together": 10,
+                }
+                for i in range(10)
+            ],
+        }
+        with patch("fetch_daily.load_teammates", return_value=(fake_game, {})):
+            verifier.audit_teammates(999)
+        errors = [i["message"] for i in verifier.issues if i["severity"] == "ERROR"]
+        self.assertTrue(
+            any("Türkiye" in msg and "non-canonical" in msg for msg in errors),
+            f"Expected non-canonical main nationality error, got: {errors}",
+        )
+        self.assertTrue(
+            any("Cote d'Ivoire" in msg and "non-canonical" in msg for msg in errors),
+            f"Expected non-canonical teammate nationality error, got: {errors}",
+        )
+
+    # ── 4. This & That ──────────────────────────────────────────────────
+
+    def test_this_and_that_top_nations_and_csv_all_canonical(self):
+        self.assertIn("Ireland", btat.TOP_NATIONS)
+        self.assertNotIn("Republic of Ireland", btat.TOP_NATIONS)
+        for n in btat.TOP_NATIONS:
+            self.assertIn(n, self.canon_nats, f"Non-canonical nation in TOP_NATIONS: {n}")
+
+        csv_path = os.path.join(PROJECT_ROOT, "daily_this_and_that_games.csv")
+        with open(csv_path, "r", encoding="utf-8") as f:
+            rows = list(csv.DictReader(f))
+        self.assertEqual(len(rows), 360)
+        for r in rows:
+            for col in ("statement_a", "statement_b"):
+                val = r[col]
+                if val.startswith("Represented ") and val.endswith(" internationally"):
+                    nat = val[len("Represented ") : -len(" internationally")].strip()
+                    self.assertIn(nat, self.canon_nats, f"Day {r['game_day']} {col}: {nat}")
+            for d in json.loads(r["answer_details"]):
+                if d.get("nationality"):
+                    self.assertIn(d["nationality"], self.canon_nats)
+                for dk in ("detail_a", "detail_b"):
+                    val = d.get(dk, "")
+                    if val.startswith("Represented ") and val.endswith(" internationally"):
+                        nat = val[len("Represented ") : -len(" internationally")].strip()
+                        self.assertIn(nat, self.canon_nats, f"Day {r['game_day']} {dk}: {nat}")
+
+    def test_verifier_this_and_that_fails_on_non_canonical_nation_label(self):
+        verifier = self._new_verifier()
+        fake_game = {
+            "category": "club_nation",
+            "statement_a": "Played for Liverpool",
+            "statement_b": "Represented Republic of Ireland internationally",
+            "answer_names": ["Robbie Keane"],
+            "answer_details": [
+                {
+                    "name": "Robbie Keane",
+                    "nationality": "Republic of Ireland",
+                    "detail_a": "Played for Liverpool",
+                    "detail_b": "Represented Republic of Ireland internationally",
+                }
+            ],
+        }
+        with patch("scripts.verify_daily_puzzles.load_this_and_that", return_value=(fake_game, {})):
+            verifier.audit_this_and_that(999)
+        errors = [i["message"] for i in verifier.issues if i["severity"] == "ERROR"]
+        self.assertTrue(
+            any("Republic of Ireland" in msg and "statement_b" in msg for msg in errors),
+            f"Expected non-canonical statement_b error, got: {errors}",
+        )
+        self.assertTrue(
+            any("answer_details[1].nationality" in msg for msg in errors),
+            f"Expected non-canonical answer_details nationality error, got: {errors}",
+        )
+        self.assertTrue(
+            any("answer_details[1].detail_b" in msg for msg in errors),
+            f"Expected non-canonical answer_details detail_b error, got: {errors}",
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
