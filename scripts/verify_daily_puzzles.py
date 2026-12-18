@@ -1230,7 +1230,14 @@ class PuzzleVerifier:
                 if is_numeric_entity_id(pid):
                     numeric_players_by_key.setdefault(key, []).append((pid, name, pos))
 
-        # Check custom:player:* collisions with numeric IDs & duplicate player records with conflicting positions
+        # Check custom:player:* collisions with numeric IDs (same role bucket or unknown position)
+        # & duplicate player records with conflicting positions
+        def _role_bucket_audit(pos_val):
+            p_low = (pos_val or "").strip().lower()
+            if not p_low or p_low in ("player", "unknown", "missing"):
+                return "unknown"
+            return "gk" if p_low == "goalkeeper" else "outfield"
+
         for (norm_name, norm_nat), recs in records_by_key.items():
             if len(recs) < 2:
                 continue
@@ -1246,8 +1253,18 @@ class PuzzleVerifier:
             if numeric_recs:
                 num_ids = [r[0] for r in numeric_recs]
                 num_positions = {r[2] for r in numeric_recs if r[2] and r[2] != "Unknown"}
+                num_roles = {_role_bucket_audit(r[2]) for r in numeric_recs}
                 for idx, pid, name, pos in custom_or_broken:
                     if isinstance(pid, str) and pid.startswith("custom:player:"):
+                        c_role = _role_bucket_audit(pos)
+                        # Distinct GK vs outfield homonyms are intentionally separate;
+                        # flag same-role or unknown-position overlaps as true duplicate collisions.
+                        if (
+                            c_role != "unknown"
+                            and "unknown" not in num_roles
+                            and c_role not in num_roles
+                        ):
+                            continue
                         pos_note = ""
                         if pos and pos != "Unknown" and num_positions and pos not in num_positions:
                             pos_note = (
@@ -1263,19 +1280,136 @@ class PuzzleVerifier:
                             name,
                         )
 
-            # Flag duplicate non-numeric / mixed records sharing (norm_name, norm_nat) with conflicting positions
-            distinct_positions = sorted({pos for _, _, _, pos in recs if pos and pos != "Unknown"})
-            if len(distinct_positions) > 1 and not numeric_recs:
-                sample_name = recs[0][2]
-                pids = [r[1] for r in recs]
+            # Flag duplicate non-numeric records sharing (norm_name, norm_nat) with conflicting positions
+            # within the same role bucket (allowing distinct Goalkeeper vs outfield homonyms)
+            if not numeric_recs:
+                outfield_positions = sorted(
+                    {pos for _, _, _, pos in recs if _role_bucket_audit(pos) == "outfield"}
+                )
+                has_unknown = any(_role_bucket_audit(pos) == "unknown" for _, _, _, pos in recs)
+                if len(outfield_positions) > 1 or (has_unknown and len(recs) > 1):
+                    sample_name = recs[0][2]
+                    pids = [r[1] for r in recs]
+                    distinct_positions = sorted(
+                        {pos for _, _, _, pos in recs if pos and pos != "Unknown"}
+                    )
+                    self.log_issue(
+                        "master_entities",
+                        0,
+                        "ERROR",
+                        f"all_players.json ('{sample_name}', {norm_nat or 'unknown'}): "
+                        f"duplicate player records {pids} have conflicting positions {distinct_positions}",
+                        "player",
+                        sample_name,
+                    )
+
+        # 1b. Audit cloned high-tier MarketValue (>= €5M) across same-name homonyms
+        #     and ensure every colliding (Name, Nationality, Position) group has distinct Disambiguators
+        players_by_norm_name = {}
+        players_by_nnp = {}
+        for p in self.all_players:
+            if not isinstance(p, dict):
+                continue
+            nm = normalize_search_text(p.get("Name", ""))
+            if not nm:
+                continue
+            players_by_norm_name.setdefault(nm, []).append(p)
+            nat_k = canonicalize_country(str(p.get("Nationality") or "").strip()).lower()
+            pos_k = str(p.get("Position") or "").strip().lower()
+            players_by_nnp.setdefault((nm, nat_k, pos_k), []).append(p)
+
+        for nm, recs in players_by_norm_name.items():
+            if len(recs) < 2:
+                continue
+            mv_buckets = {}
+            for r in recs:
+                mv_val = int(float(r.get("MarketValue") or 0))
+                if mv_val >= 5000000:
+                    mv_buckets.setdefault(mv_val, []).append(r)
+            for mv_val, dup_recs in mv_buckets.items():
+                if len(dup_recs) >= 2:
+                    pids = [r.get("player_id") for r in dup_recs]
+                    sample_name = dup_recs[0].get("Name", nm)
+                    self.log_issue(
+                        "master_entities",
+                        0,
+                        "ERROR",
+                        f"all_players.json ('{sample_name}'): cloned high-tier MarketValue €{mv_val:,} "
+                        f"across homonym player_ids {pids}",
+                        "player",
+                        sample_name,
+                    )
+
+        for (nm, nat_k, pos_k), recs in players_by_nnp.items():
+            if len(recs) < 2:
+                continue
+            sample_name = recs[0].get("Name", nm)
+            disambigs = [str(r.get("Disambiguator") or "").strip() for r in recs]
+            missing = [r.get("player_id") for r, d in zip(recs, disambigs) if not d]
+            if missing:
                 self.log_issue(
                     "master_entities",
                     0,
                     "ERROR",
-                    f"all_players.json ('{sample_name}', {norm_nat or 'unknown'}): "
-                    f"duplicate player records {pids} have conflicting positions {distinct_positions}",
+                    f"all_players.json ('{sample_name}', {nat_k}, {pos_k}): colliding homonym row(s) "
+                    f"{missing} missing non-empty Disambiguator",
                     "player",
                     sample_name,
+                )
+            elif len({normalize_search_text(d) for d in disambigs}) < len(recs):
+                self.log_issue(
+                    "master_entities",
+                    0,
+                    "ERROR",
+                    f"all_players.json ('{sample_name}', {nat_k}, {pos_k}): colliding homonym rows "
+                    f"have non-distinct Disambiguators {disambigs}",
+                    "player",
+                    sample_name,
+                )
+
+        # 1c. Audit data/aliases_config.json for orphaned '(All)' player groups & normalized alias conflicts
+        repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        aliases_cfg_path = os.path.join(repo_root, "data", "aliases_config.json")
+        if os.path.exists(aliases_cfg_path):
+            try:
+                with open(aliases_cfg_path, "r", encoding="utf-8") as f:
+                    aliases_cfg = json.load(f)
+                p_groups = aliases_cfg.get("players", {}).get("groups", [])
+                norm_alias_owners = {}
+                for g in p_groups:
+                    dn = str(g.get("display_name") or "").strip()
+                    if re.search(r"\(\s*all\s*\)$", dn, re.IGNORECASE):
+                        self.log_issue(
+                            "master_entities",
+                            0,
+                            "ERROR",
+                            f"data/aliases_config.json: orphaned '(All)' player alias group '{dn}'",
+                            "player",
+                            dn,
+                        )
+                    for alias_str in [dn] + list(g.get("aliases") or []):
+                        na = normalize_search_text(str(alias_str or ""))
+                        if na:
+                            norm_alias_owners.setdefault(na, set()).add(dn)
+                for na, owners in sorted(norm_alias_owners.items()):
+                    if len(owners) > 1:
+                        self.log_issue(
+                            "master_entities",
+                            0,
+                            "ERROR",
+                            f"data/aliases_config.json: normalized player alias conflict for '{na}' "
+                            f"across groups {sorted(owners)}",
+                            "player",
+                            na,
+                        )
+            except Exception as exc:
+                self.log_issue(
+                    "master_entities",
+                    0,
+                    "ERROR",
+                    f"Failed to audit data/aliases_config.json: {exc}",
+                    "player",
+                    "aliases_config.json",
                 )
 
         # 2. Audit all_clubs.json

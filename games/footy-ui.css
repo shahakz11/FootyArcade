@@ -197,6 +197,18 @@ body.fa-consent-open {
     white-space: nowrap;
     flex-shrink: 0;
 }
+@media (max-width: 480px) {
+    .fa-dropdown-row {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+        padding: 10px 12px;
+    }
+    .fa-dropdown-row .fa-row-badge {
+        white-space: normal;
+        max-width: 100%;
+    }
+}
 .fa-dropdown-row.fa-active .fa-row-badge {
     color: #e5e2e1;
     background: rgba(255,255,255,0.12);

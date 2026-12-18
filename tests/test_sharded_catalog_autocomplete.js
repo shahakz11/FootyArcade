@@ -704,6 +704,111 @@ async function runTests() {
   );
   console.log('✓ Test 16 passed: Offline manifest failure recovers cleanly via Retry');
 
+  // 17. Colliding homonyms unpack distinct Disambiguator strings, rank canonical stars first,
+  //     and render concise disambiguator badges while non-colliding players stay clean
+  const dInput = document.getElementById('d-input');
+  const dList = document.getElementById('d-list');
+  const disambigDropdown = new FootyUI.FootyDropdown({
+    catalogType: 'players',
+    inputId: 'd-input',
+    listId: 'd-list',
+    data: [],
+    maxResults: 10,
+    labelFn: (p) => p.Name,
+    badgeFn: (p) => `${p.Nationality || ''}${p.Position ? ' · ' + p.Position : ''}`,
+  });
+  const dListbox = document.getElementById('d-list-listbox');
+
+  dInput.value = 'Marcelo';
+  dInput.dispatchEvent({ type: 'input' });
+  await new Promise((r) => setTimeout(r, 80));
+  const marceloItems = disambigDropdown
+    .getCurrentItems()
+    .filter((p) => p.Name === 'Marcelo' && p.Nationality === 'Brazil' && p.Position === 'Defender');
+  assert.strictEqual(
+    marceloItems.length,
+    2,
+    'Expected 2 colliding Brazilian Defender Marcelo rows'
+  );
+  assert.strictEqual(
+    marceloItems[0].player_id,
+    44501,
+    `Expected Real Madrid Marcelo (44501) ranked #1, got ${marceloItems[0].player_id}`
+  );
+  assert(
+    marceloItems[0].Disambiguator && marceloItems[1].Disambiguator,
+    'Both colliding Marcelo rows must carry non-empty Disambiguator'
+  );
+  assert.notStrictEqual(
+    marceloItems[0].Disambiguator,
+    marceloItems[1].Disambiguator,
+    'Colliding Marcelo rows must have distinct Disambiguators'
+  );
+  const allMarceloItems = disambigDropdown.getCurrentItems();
+  const marceloIndices = allMarceloItems
+    .map((p, i) =>
+      p.Name === 'Marcelo' && p.Nationality === 'Brazil' && p.Position === 'Defender' ? i : -1
+    )
+    .filter((i) => i >= 0);
+  const marceloBadges = marceloIndices.map(
+    (idx) =>
+      (dListbox.children[idx].children.find((c) => c.className === 'fa-row-badge') || {})
+        .textContent || ''
+  );
+  assert(
+    marceloBadges[0].includes(marceloItems[0].Disambiguator) &&
+      marceloBadges[1].includes(marceloItems[1].Disambiguator),
+    `Expected rendered badges to include distinct disambiguators, got ${JSON.stringify(marceloBadges)}`
+  );
+
+  dInput.value = 'Burak Yilmaz';
+  dInput.dispatchEvent({ type: 'input' });
+  await new Promise((r) => setTimeout(r, 80));
+  const burakItems = disambigDropdown
+    .getCurrentItems()
+    .filter(
+      (p) => p.Name === 'Burak Yilmaz' && p.Nationality === 'Turkey' && p.Position === 'Attack'
+    );
+  assert.strictEqual(burakItems.length, 3, 'Expected 3 colliding Turkish Attack Burak Yilmaz rows');
+  assert.strictEqual(
+    burakItems[0].player_id,
+    34987,
+    `Expected canonical Burak Yilmaz (34987) ranked #1, got ${burakItems[0].player_id}`
+  );
+  const burakDisambigs = new Set(burakItems.map((p) => p.Disambiguator).filter(Boolean));
+  assert.strictEqual(
+    burakDisambigs.size,
+    3,
+    `Expected 3 distinct Disambiguators for Burak Yilmaz, got ${JSON.stringify([...burakDisambigs])}`
+  );
+
+  // Non-colliding player must NOT carry a Disambiguator or extra badge segment
+  dInput.value = 'Lionel Messi';
+  dInput.dispatchEvent({ type: 'input' });
+  await new Promise((r) => setTimeout(r, 80));
+  const messiItems = disambigDropdown.getCurrentItems();
+  assert(
+    messiItems.length > 0 && messiItems[0].Name === 'Lionel Messi',
+    'Expected Lionel Messi #1'
+  );
+  assert.strictEqual(
+    messiItems[0].Disambiguator,
+    undefined,
+    'Non-colliding player Lionel Messi must not have Disambiguator'
+  );
+  const messiBadge =
+    (dListbox.children[0].children.find((c) => c.className === 'fa-row-badge') || {}).textContent ||
+    '';
+  assert.strictEqual(
+    messiBadge,
+    'Argentina · Attack',
+    `Expected clean badge for Lionel Messi, got "${messiBadge}"`
+  );
+  assert(dList, 'Dropdown container exists');
+  console.log(
+    '✓ Test 17 passed: Colliding homonyms (Marcelo, Burak Yilmaz) rank canonical stars #1 with distinct disambiguator badges while non-colliding players stay compact'
+  );
+
   console.log('\n🎉 ALL SHARDED ASYNC CATALOG TESTS PASSED!');
 }
 

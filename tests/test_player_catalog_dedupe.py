@@ -335,6 +335,145 @@ class TestPlayerCatalogDedupe(unittest.TestCase):
                 f"Invisible Unicode control character found in {fname}",
             )
 
+    def test_aliases_config_has_no_orphaned_all_groups_or_conflicts(self):
+        cfg_path = os.path.join(ROOT_DIR, "data", "aliases_config.json")
+        with open(cfg_path, "r", encoding="utf-8") as f:
+            cfg = json.load(f)
+        p_groups = cfg.get("players", {}).get("groups", [])
+        all_groups = [
+            g.get("display_name")
+            for g in p_groups
+            if str(g.get("display_name") or "").strip().lower().endswith("(all)")
+        ]
+        self.assertEqual(all_groups, [], f"Orphaned (All) player groups found: {all_groups[:5]}")
+
+        norm_owners = {}
+        for g in p_groups:
+            dn = str(g.get("display_name") or "").strip()
+            for alias in [dn] + list(g.get("aliases") or []):
+                na = normalize_search_text(alias)
+                if na:
+                    norm_owners.setdefault(na, set()).add(dn)
+        conflicts = {k: sorted(v) for k, v in norm_owners.items() if len(v) > 1}
+        self.assertEqual(conflicts, {}, f"Normalized player alias conflicts found: {conflicts}")
+
+    def test_all_players_zero_cloned_high_tier_mv_and_distinct_disambiguators(self):
+        import collections
+        from scripts.alias_utils import is_numeric_entity_id
+
+        with open(os.path.join(ROOT_DIR, "all_players.json"), "r", encoding="utf-8") as f:
+            players = json.load(f)
+
+        by_name = collections.defaultdict(list)
+        by_nnp = collections.defaultdict(list)
+        by_nn = collections.defaultdict(list)
+        for p in players:
+            nm = normalize_search_text(p.get("Name", ""))
+            nat = canonicalize_country(str(p.get("Nationality") or "").strip()).lower()
+            pos = str(p.get("Position") or "").strip().lower()
+            if nm:
+                by_name[nm].append(p)
+                by_nnp[(nm, nat, pos)].append(p)
+                by_nn[(nm, nat)].append(p)
+
+        # 1. Zero same-name homonym groups with cloned MarketValue >= 5M
+        cloned = []
+        for nm, recs in by_name.items():
+            if len(recs) < 2:
+                continue
+            mv_counts = collections.Counter(
+                int(r.get("MarketValue") or 0)
+                for r in recs
+                if int(r.get("MarketValue") or 0) >= 5000000
+            )
+            dups = {mv: c for mv, c in mv_counts.items() if c > 1}
+            if dups:
+                cloned.append((nm, dups))
+        self.assertEqual(
+            cloned, [], f"Found cloned MarketValue >= €5M homonym groups: {cloned[:5]}"
+        )
+
+        # 2. Every colliding (Name, Nationality, Position) group has distinct non-empty Disambiguators
+        for key, recs in by_nnp.items():
+            if len(recs) < 2:
+                continue
+            disambigs = [str(r.get("Disambiguator") or "").strip() for r in recs]
+            self.assertTrue(
+                all(disambigs),
+                f"Colliding homonym group {key} has missing Disambiguator: {disambigs}",
+            )
+            self.assertEqual(
+                len({normalize_search_text(d) for d in disambigs}),
+                len(recs),
+                f"Colliding homonym group {key} has duplicate Disambiguators: {disambigs}",
+            )
+
+        # 3. Zero same-role or unknown-position custom:player:* collisions with numeric IDs
+        def _rb(pos_val):
+            p_low = (pos_val or "").strip().lower()
+            if not p_low or p_low in ("player", "unknown", "missing"):
+                return "unknown"
+            return "gk" if p_low == "goalkeeper" else "outfield"
+
+        for key, recs in by_nn.items():
+            nums = [r for r in recs if is_numeric_entity_id(r.get("player_id"))]
+            custs = [r for r in recs if not is_numeric_entity_id(r.get("player_id"))]
+            if not nums or not custs:
+                continue
+            num_roles = {_rb(r.get("Position")) for r in nums}
+            for c in custs:
+                c_role = _rb(c.get("Position"))
+                self.assertFalse(
+                    c_role == "unknown" or "unknown" in num_roles or c_role in num_roles,
+                    f"True custom-vs-numeric duplicate remains for {key}: {[(r.get('player_id'), r.get('Position')) for r in recs]}",
+                )
+
+    def test_unknown_position_custom_merges_into_numeric_id(self):
+        players_by_id = {
+            "49597": {
+                "player_id": 49597,
+                "Name": "Ben Hinchliffe",
+                "Nationality": "England",
+                "Position": "Player",
+                "MarketValue": 0,
+            },
+            "841263": {
+                "player_id": 841263,
+                "Name": "Pedro Rangel",
+                "Nationality": "Brazil",
+                "Position": "Goalkeeper",
+                "MarketValue": 1000000,
+            },
+        }
+        nn_to_pids = {
+            ("ben hinchliffe", "england"): ["49597"],
+            ("pedro rangel", "brazil"): ["841263"],
+        }
+        # Custom Goalkeeper record merges into numeric record whose Position was generic 'Player'
+        self.assertEqual(
+            resolve_role_bucket_pid(
+                norm="ben hinchliffe",
+                norm_nat="england",
+                macro_pos="Goalkeeper",
+                players_by_id=players_by_id,
+                role_to_pid={},
+                nn_to_pids=nn_to_pids,
+            ),
+            49597,
+        )
+        # Custom generic 'Player' record merges into numeric Goalkeeper record
+        self.assertEqual(
+            resolve_role_bucket_pid(
+                norm="pedro rangel",
+                norm_nat="brazil",
+                macro_pos="Player",
+                players_by_id=players_by_id,
+                role_to_pid={},
+                nn_to_pids=nn_to_pids,
+            ),
+            841263,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,10 +1,12 @@
-import os
-import sys
+import argparse
+import collections
 import csv
 import glob
 import json
+import os
 import pickle
 import re
+import sys
 
 try:
     import pandas as pd
@@ -63,6 +65,11 @@ def role_bucket(pos):
     return "gk" if to_macro_pos(pos).lower() == "goalkeeper" else "outfield"
 
 
+def _is_unknown_pos(pos):
+    p = (pos or "").strip().lower()
+    return not p or p in ("player", "unknown", "missing")
+
+
 def resolve_role_bucket_pid(
     norm,
     norm_nat,
@@ -75,36 +82,68 @@ def resolve_role_bucket_pid(
     local_by_name=None,
     local_by_id=None,
     claimed_local_ids=None,
+    nn_to_pids=None,
 ):
     """
     Step 4c player_id resolution for non-numeric/custom records:
     1. Match existing records in players_by_id by (norm, norm_nat, role_bucket)
        (or exact tuple_to_pid) so custom duplicates merge into numeric Transfermarkt IDs.
-    2. Fall back to unclaimed local Transfermarkt IDs matching the same role_bucket.
-    3. Return None to let the caller mint/retain a deterministic custom:player:<slug>.
+    2. Reconcile generic/unknown position ('Player') overlaps against existing numeric
+       records sharing (norm, norm_nat) without merging distinct GK vs outfield homonyms.
+    3. Fall back to unclaimed local Transfermarkt IDs matching the same role_bucket.
+    4. Return None to let the caller mint/retain a deterministic custom:player:<slug>.
     """
     rb = role_bucket(macro_pos)
     norm_pos = normalize_name(macro_pos)
+    incoming_unknown = _is_unknown_pos(macro_pos)
     claimed = claimed_local_ids if claimed_local_ids is not None else set()
 
-    rkey = (norm, norm_nat, rb)
-    if rkey in role_to_pid and role_to_pid[rkey] in players_by_id:
-        return players_by_id[role_to_pid[rkey]]["player_id"]
+    if not incoming_unknown:
+        rkey = (norm, norm_nat, rb)
+        if rkey in role_to_pid and role_to_pid[rkey] in players_by_id:
+            existing_rec = players_by_id[role_to_pid[rkey]]
+            if not _is_unknown_pos(existing_rec.get("Position")):
+                return existing_rec["player_id"]
 
-    if tuple_to_pid:
+    if tuple_to_pid and not incoming_unknown:
         tkey = (norm, norm_nat, norm_pos)
         if tkey in tuple_to_pid and tuple_to_pid[tkey] in players_by_id:
             return players_by_id[tuple_to_pid[tkey]]["player_id"]
+
+    # Reconcile unknown-position ('Player') overlaps:
+    # - If incoming has unknown position ('Player'), merge into an existing numeric record with same (norm, norm_nat).
+    # - If an existing numeric record has unknown position ('Player'), merge incoming specific-position record into it.
+    if nn_to_pids and norm_nat:
+        nn_candidates = [
+            players_by_id[pk]
+            for pk in nn_to_pids.get((norm, norm_nat), [])
+            if pk in players_by_id and is_numeric_entity_id(players_by_id[pk]["player_id"])
+        ]
+        if incoming_unknown and nn_candidates:
+            nn_candidates.sort(key=lambda r: (-int(r.get("MarketValue") or 0), int(r["player_id"])))
+            return nn_candidates[0]["player_id"]
+        if not incoming_unknown:
+            unknown_pos_nums = [r for r in nn_candidates if _is_unknown_pos(r.get("Position"))]
+            if unknown_pos_nums:
+                unknown_pos_nums.sort(
+                    key=lambda r: (-int(r.get("MarketValue") or 0), int(r["player_id"]))
+                )
+                return unknown_pos_nums[0]["player_id"]
+
+    # Fallback to role_to_pid even if existing was unknown (when nn_to_pids not provided by caller)
+    rkey = (norm, norm_nat, rb)
+    if rkey in role_to_pid and role_to_pid[rkey] in players_by_id:
+        return players_by_id[role_to_pid[rkey]]["player_id"]
 
     def _matches_role(cid):
         if not local_by_id or cid not in local_by_id:
             return True
         cpos = local_by_id[cid].get("Position", "")
-        if not cpos or cpos == "Player":
+        if _is_unknown_pos(cpos) or incoming_unknown:
             return True
         return role_bucket(cpos) == rb
 
-    if local_by_nnp:
+    if local_by_nnp and not incoming_unknown:
         candidates = local_by_nnp.get((norm, norm_nat, norm_pos)) or []
         unclaimed = [c for c in candidates if c not in claimed and _matches_role(c)]
         if unclaimed:
@@ -344,7 +383,394 @@ def _load_local_transfermarkt_player_ids(base_dir):
     return by_id, by_name_nat_pos, by_name_nat, by_name
 
 
-def main():
+YOUTH_OR_RESERVE_CLUB_RE = re.compile(
+    r"(?:\b(?:u\d{2}|y\d{2}|s\d{2}|b|ii|iii|jgd|jun|giov|youth|reserves?|akademie|aka|23)\b|\s+u\d{2}$)",
+    re.IGNORECASE,
+)
+
+
+def _load_club_prominence_and_pkl_clubs(base_dir):
+    """Loads club market values from all_clubs.json and player_id -> clubs from .player_career_db.pkl."""
+    club_mv_by_norm = {}
+    clubs_path = os.path.join(base_dir, "all_clubs.json")
+    if os.path.exists(clubs_path):
+        try:
+            with open(clubs_path, "r", encoding="utf-8") as f:
+                clubs_data = json.load(f)
+            for c in clubs_data:
+                if not isinstance(c, dict):
+                    continue
+                mv = int(float(c.get("market_value") or 0))
+                for nm in [c.get("name", "")] + list(c.get("aliases") or []):
+                    k = normalize_name(nm)
+                    if k and mv > club_mv_by_norm.get(k, 0):
+                        club_mv_by_norm[k] = mv
+        except Exception:
+            pass
+
+    pkl_clubs_by_id = {}
+    pkl_path = os.path.join(base_dir, ".player_career_db.pkl")
+    if os.path.exists(pkl_path):
+        try:
+            with open(pkl_path, "rb") as f:
+                db = pickle.load(f)
+            if isinstance(db, tuple) and len(db) >= 5 and isinstance(db[4], dict):
+                for pid, club_set in db[4].items():
+                    norm_pid = normalize_entity_id(pid)
+                    if is_numeric_entity_id(norm_pid) and club_set:
+                        pkl_clubs_by_id[norm_pid] = {
+                            str(c).strip() for c in club_set if str(c).strip()
+                        }
+        except Exception:
+            pass
+
+    return club_mv_by_norm, pkl_clubs_by_id
+
+
+def _build_country_norm_set(players_iterable):
+    """Builds a normalized set of country / national team names to filter out when picking player clubs."""
+    countries = set()
+    for p in players_iterable:
+        nat = canonicalize_country(str(p.get("Nationality") or "").strip())
+        if nat:
+            countries.add(normalize_name(nat))
+    # Common national team / country aliases that may appear in career DB club sets
+    for extra in (
+        "england",
+        "scotland",
+        "wales",
+        "northern ireland",
+        "brazil",
+        "argentina",
+        "spain",
+        "portugal",
+        "france",
+        "germany",
+        "italy",
+        "netherlands",
+        "belgium",
+        "turkey",
+        "angola",
+        "mexico",
+        "uruguay",
+        "colombia",
+        "chile",
+        "croatia",
+        "serbia",
+        "russia",
+        "ukraine",
+        "denmark",
+        "sweden",
+        "norway",
+        "poland",
+        "united states",
+        "usa",
+        "south korea",
+        "japan",
+        "nigeria",
+        "ghana",
+        "senegal",
+        "morocco",
+        "egypt",
+        "ivory coast",
+        "cameroon",
+        "algeria",
+        "mali",
+        "romania",
+        "greece",
+        "switzerland",
+        "austria",
+        "czech republic",
+        "hungary",
+        "bosnia and herzegovina",
+    ):
+        countries.add(normalize_name(extra))
+    return countries
+
+
+def _player_senior_clubs(pid, pkl_clubs_by_id, country_norms):
+    if not is_numeric_entity_id(pid):
+        return []
+    raw_clubs = pkl_clubs_by_id.get(pid) or set()
+    return [c for c in raw_clubs if normalize_name(c) not in country_norms]
+
+
+def _player_club_prominence(pid, pkl_clubs_by_id, club_mv_by_norm, country_norms):
+    clubs = _player_senior_clubs(pid, pkl_clubs_by_id, country_norms)
+    if not clubs:
+        return (0, 0)
+    max_mv = max((club_mv_by_norm.get(normalize_name(c), 0) for c in clubs), default=0)
+    senior_cnt = sum(1 for c in clubs if not YOUTH_OR_RESERVE_CLUB_RE.search(c))
+    return (max_mv, senior_cnt)
+
+
+def resolve_legend_player_id(
+    legend_name,
+    legend_nat,
+    legend_pos,
+    players_by_id,
+    market_val_by_id,
+    pkl_clubs_by_id,
+    club_mv_by_norm,
+    country_norms,
+    legend_clubs=None,
+    name_to_pids=None,
+):
+    """
+    Maps an icon or historical_careers.json legend to a SINGLE canonical player_id
+    instead of broadcasting tuple valuation floors across homonyms.
+    """
+    norm = normalize_name(legend_name)
+    norm_nat = normalize_name(normalize_nationality(legend_nat))
+    macro_pos = to_macro_pos(legend_pos)
+    norm_pos = normalize_name(macro_pos)
+    rb = role_bucket(macro_pos)
+    legend_club_norms = {normalize_name(c) for c in (legend_clubs or []) if normalize_name(c)}
+
+    if name_to_pids is not None:
+        raw_candidates = [
+            players_by_id[pk] for pk in name_to_pids.get(norm, []) if pk in players_by_id
+        ]
+    else:
+        raw_candidates = [
+            rec
+            for rec in players_by_id.values()
+            if norm
+            in {
+                normalize_name(n)
+                for n in ([rec.get("Name", "")] + list(rec.get("Aliases") or []))
+                if n
+            }
+        ]
+
+    candidates = []
+    for rec in raw_candidates:
+        rec_nat = normalize_name(rec.get("Nationality", ""))
+        if norm_nat and rec_nat and rec_nat != norm_nat:
+            continue
+        rec_pos = to_macro_pos(rec.get("Position", ""))
+        if not _is_unknown_pos(macro_pos) and not _is_unknown_pos(rec_pos):
+            if role_bucket(rec_pos) != rb:
+                continue
+        candidates.append(rec)
+
+    if not candidates:
+        return make_custom_player_id(legend_name, normalize_nationality(legend_nat), macro_pos)
+
+    def _score(rec):
+        pid = rec["player_id"]
+        is_num = 1 if is_numeric_entity_id(pid) else 0
+        exact_name = 1 if normalize_name(rec.get("Name", "")) == norm else 0
+        exact_pos = 1 if normalize_name(to_macro_pos(rec.get("Position", ""))) == norm_pos else 0
+        overlap = 0
+        if legend_club_norms and is_num:
+            p_clubs = {
+                normalize_name(c) for c in _player_senior_clubs(pid, pkl_clubs_by_id, country_norms)
+            }
+            overlap = len(legend_club_norms & p_clubs)
+        auth_mv = int(market_val_by_id.get(pid, 0)) if is_num else 0
+        max_club_mv, senior_cnt = _player_club_prominence(
+            pid, pkl_clubs_by_id, club_mv_by_norm, country_norms
+        )
+        existing_mv = int(rec.get("MarketValue") or 0)
+        return (
+            overlap,
+            exact_pos,
+            exact_name,
+            auth_mv,
+            max_club_mv,
+            senior_cnt,
+            is_num,
+            existing_mv,
+        )
+
+    candidates.sort(key=_score, reverse=True)
+    return candidates[0]["player_id"]
+
+
+def sanitize_cloned_homonym_valuations(
+    players_by_id,
+    authoritative_mv_by_id,
+    legend_pids,
+    pkl_clubs_by_id,
+    club_mv_by_norm,
+    country_norms,
+    base_mv_by_id=None,
+    threshold=5000000,
+):
+    """
+    Eliminates stale cloned high-tier MarketValue (>= threshold) across same-name homonyms
+    that were previously polluted by tuple-keyed valuation floors.
+    Retains the valuation only on the authoritative/canonical owner(s) and resets polluted
+    non-owners to their authoritative player_id-keyed valuation (or 0).
+    """
+    base_mv_by_id = base_mv_by_id or {}
+    by_name = collections.defaultdict(list)
+    for rec in players_by_id.values():
+        nm = normalize_name(rec.get("Name", ""))
+        if nm:
+            by_name[nm].append(rec)
+
+    reset_count = 0
+    for _nm, recs in by_name.items():
+        if len(recs) < 2:
+            continue
+        mv_buckets = collections.defaultdict(list)
+        for r in recs:
+            mv = int(r.get("MarketValue") or 0)
+            if mv >= threshold:
+                mv_buckets[mv].append(r)
+
+        for mv_val, colliding in mv_buckets.items():
+            if len(colliding) < 2:
+                continue
+
+            auth_owners = [
+                r
+                for r in colliding
+                if r["player_id"] in legend_pids
+                or int(authoritative_mv_by_id.get(r["player_id"], 0)) >= mv_val
+            ]
+            if auth_owners:
+                owner_ids = {r["player_id"] for r in auth_owners}
+                for r in colliding:
+                    if r["player_id"] not in owner_ids:
+                        r["MarketValue"] = int(authoritative_mv_by_id.get(r["player_id"], 0))
+                        reset_count += 1
+                # If multiple same-name legends tied on an identical flat floor (e.g. two Rafinhas at 80M),
+                # keep the floor on the top owner and restore real pre-legend ID-keyed values on the others.
+                if len(auth_owners) >= 2:
+                    auth_owners.sort(
+                        key=lambda r: (
+                            int(base_mv_by_id.get(r["player_id"], 0)),
+                            _player_club_prominence(
+                                r["player_id"], pkl_clubs_by_id, club_mv_by_norm, country_norms
+                            ),
+                            1 if is_numeric_entity_id(r["player_id"]) else 0,
+                        ),
+                        reverse=True,
+                    )
+                    for idx_o, r in enumerate(auth_owners[1:], start=1):
+                        real_base = int(base_mv_by_id.get(r["player_id"], 0))
+                        if 0 < real_base < mv_val:
+                            r["MarketValue"] = real_base
+                        else:
+                            r["MarketValue"] = max(0, mv_val - idx_o * 1000000)
+                        reset_count += 1
+                continue
+
+            # No member has an explicit authoritative MV >= mv_val; rank by club prominence.
+            scored = []
+            for r in colliding:
+                pid = r["player_id"]
+                max_club_mv, senior_cnt = _player_club_prominence(
+                    pid, pkl_clubs_by_id, club_mv_by_norm, country_norms
+                )
+                is_num = 1 if is_numeric_entity_id(pid) else 0
+                auth_mv = int(authoritative_mv_by_id.get(pid, 0))
+                scored.append(((auth_mv, max_club_mv, senior_cnt, is_num), r))
+            scored.sort(key=lambda x: x[0], reverse=True)
+
+            top_score, top_rec = scored[0]
+            # If the top candidate has a distinct real club signal (max_club_mv > 0 or auth_mv > 0),
+            # keep mv_val on the single canonical owner and reset the rest; if nobody has club signal,
+            # reset all non-owners (or all if tied at 0) so no cloned >= 5M values remain.
+            if top_score[0] > 0 or top_score[1] > 0:
+                for _sc, r in scored[1:]:
+                    r["MarketValue"] = int(authoritative_mv_by_id.get(r["player_id"], 0))
+                    reset_count += 1
+            else:
+                for _sc, r in scored:
+                    r["MarketValue"] = int(authoritative_mv_by_id.get(r["player_id"], 0))
+                    reset_count += 1
+
+    return reset_count
+
+
+def attach_homonym_disambiguators(
+    players,
+    pkl_clubs_by_id,
+    club_mv_by_norm,
+    country_norms,
+):
+    """
+    Computes a concise, distinct 'Disambiguator' string (most prominent unique senior club,
+    falling back to '#<player_id>') ONLY for players belonging to colliding
+    (Name, Nationality, Position) groups. Removes 'Disambiguator' from non-colliding players.
+    """
+    for p in players:
+        p.pop("Disambiguator", None)
+
+    by_nnp = collections.defaultdict(list)
+    for p in players:
+        key = (
+            normalize_name(p.get("Name", "")),
+            canonicalize_country(str(p.get("Nationality") or "").strip()).lower(),
+            str(p.get("Position") or "").strip().lower(),
+        )
+        if key[0]:
+            by_nnp[key].append(p)
+
+    disambiguated_groups = 0
+    for _key, group in by_nnp.items():
+        if len(group) < 2:
+            continue
+        disambiguated_groups += 1
+        # Collect each player's non-national-team clubs
+        member_clubs = {}
+        club_freq = collections.Counter()
+        for p in group:
+            pid = p.get("player_id")
+            clubs = _player_senior_clubs(pid, pkl_clubs_by_id, country_norms)
+            member_clubs[str(pid)] = clubs
+            for c_norm in {normalize_name(c) for c in clubs}:
+                club_freq[c_norm] += 1
+
+        used_labels = set()
+        # Assign canonical stars (higher MarketValue) first so they get their most iconic club
+        ordered = sorted(
+            group,
+            key=lambda x: (-int(x.get("MarketValue") or 0), str(x.get("player_id"))),
+        )
+        for p in ordered:
+            pid = p.get("player_id")
+            clubs = member_clubs.get(str(pid), [])
+            ranked_clubs = sorted(
+                clubs,
+                key=lambda c: (
+                    0 if club_freq[normalize_name(c)] == 1 else 1,
+                    1 if YOUTH_OR_RESERVE_CLUB_RE.search(c) else 0,
+                    -club_mv_by_norm.get(normalize_name(c), 0),
+                    len(c),
+                    c.lower(),
+                ),
+            )
+            chosen = ""
+            for c in ranked_clubs:
+                if normalize_name(c) not in used_labels:
+                    chosen = c
+                    used_labels.add(normalize_name(c))
+                    break
+            if not chosen:
+                fallback = f"#{pid}"
+                chosen = fallback
+                used_labels.add(normalize_name(chosen))
+            p["Disambiguator"] = chosen
+
+    return disambiguated_groups
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        description="Enrich all_players.json with strict player_id-keyed market values and homonym disambiguators."
+    )
+    parser.add_argument(
+        "--clean-rebuild",
+        action="store_true",
+        help="Ignore prior MarketValue values in all_players.json when Kaggle CSVs are available and rebuild strictly from authoritative ID-keyed sources.",
+    )
+    args = parser.parse_args(argv)
+
     base_dir = BASE_DIR
     all_players_path = os.path.join(base_dir, "all_players.json")
     historical_path = os.path.join(base_dir, "historical_careers.json")
@@ -371,8 +797,7 @@ def main():
         else []
     )
 
-    market_val_by_id = {}  # player_id -> max_val
-    market_val_by_tuple = {}  # (norm_name, norm_nat, norm_pos) -> max_val
+    market_val_by_id = {}  # strict player_id -> authoritative valuation
     nat_lookup_by_name_pos = {}  # (norm_name, norm_pos) -> set of canonical nationalities
     nat_lookup_by_name = {}  # norm_name -> set of canonical nationalities
 
@@ -409,23 +834,17 @@ def main():
             )
             val = max(val1, val2)
 
-            if pid is not None and val > market_val_by_id.get(pid, 0):
-                market_val_by_id[pid] = val
+            if is_numeric_entity_id(pid) and val > market_val_by_id.get(pid, 0):
+                market_val_by_id[pid] = int(val)
 
-            norm = normalize_name(raw_name)
             canon_nat = (
                 normalize_nationality(str(row["country_of_citizenship"]))
                 if pd.notna(row["country_of_citizenship"])
                 else ""
             )
-            nat = normalize_name(canon_nat)
             raw_pos = str(row["position"]) if pd.notna(row["position"]) else ""
             macro_pos = to_macro_pos(raw_pos)
-            pos = normalize_name(macro_pos)
             _record_known_nat(raw_name, canon_nat, macro_pos)
-            key_tuple = (norm, nat, pos)
-            if val > market_val_by_tuple.get(key_tuple, 0):
-                market_val_by_tuple[key_tuple] = val
 
     if salimt_profile_files:
         latest_salimt_file = salimt_profile_files[-1]
@@ -441,7 +860,7 @@ def main():
             raw_pos = str(row["position"]) if pd.notna(row["position"]) else ""
             _record_known_nat(raw_name, raw_nat, raw_pos)
 
-    # 2. Ingest davidcariboo transfers (transfer_fee as valuation floor, keyed by player_id)
+    # 2. Ingest davidcariboo transfers (transfer_fee as valuation floor, keyed strictly by player_id)
     if transfer_files:
         latest_transfer_file = transfer_files[-1]
         print(f"Loading transfer fees from {latest_transfer_file}...")
@@ -454,10 +873,10 @@ def main():
             if fee <= 0:
                 continue
             pid = normalize_entity_id(row.get("player_id"))
-            if pid is not None and fee > market_val_by_id.get(pid, 0):
-                market_val_by_id[pid] = fee
+            if is_numeric_entity_id(pid) and fee > market_val_by_id.get(pid, 0):
+                market_val_by_id[pid] = int(fee)
 
-    # 3. Benchmark all-time historical icons & legends with their specific nationality & position
+    # 3. Load all-time historical icons & historical_careers.json metadata (applied to single resolved player_id in Step 4d)
     top_tier_icons = {
         ("Lionel Messi", "Argentina", "Attack"): 180000000,
         ("Cristiano Ronaldo", "Portugal", "Attack"): 180000000,
@@ -520,34 +939,28 @@ def main():
         ("Javier Zanetti", "Argentina", "Defender"): 100000000,
     }
 
-    for (icon_name, icon_nat, icon_pos), icon_val in top_tier_icons.items():
-        norm = normalize_name(icon_name)
-        canon_icon_nat = normalize_nationality(icon_nat)
-        norm_nat = normalize_name(canon_icon_nat)
-        norm_pos = normalize_name(icon_pos)
-        _record_known_nat(icon_name, canon_icon_nat, icon_pos)
-        tuple_key = (norm, norm_nat, norm_pos)
-        market_val_by_tuple[tuple_key] = max(market_val_by_tuple.get(tuple_key, 0), icon_val)
+    for icon_name, icon_nat, icon_pos in top_tier_icons:
+        _record_known_nat(icon_name, normalize_nationality(icon_nat), icon_pos)
 
     hist_careers = {}
     if os.path.exists(historical_path):
         with open(historical_path, "r", encoding="utf-8") as f:
             hist_careers = json.load(f)
         for legend_name, info in hist_careers.items():
-            norm = normalize_name(legend_name)
             canon_hist_nat = normalize_nationality(info.get("nationality", ""))
-            nat = normalize_name(canon_hist_nat)
             macro_pos = to_macro_pos(info.get("position", "Player"))
-            pos = normalize_name(macro_pos)
             _record_known_nat(legend_name, canon_hist_nat, macro_pos)
-            tuple_key = (norm, nat, pos)
-            market_val_by_tuple[tuple_key] = max(market_val_by_tuple.get(tuple_key, 0), 80000000)
 
-    # Load local Transfermarkt IDs from repo datasets
+    # Load local Transfermarkt IDs and club histories from repo datasets
     local_by_id, local_by_nnp, local_by_nn, local_by_name = _load_local_transfermarkt_player_ids(
         base_dir
     )
+    club_mv_by_norm, pkl_clubs_by_id = _load_club_prominence_and_pkl_clubs(base_dir)
     print(f"Loaded {len(local_by_id):,} authoritative local Transfermarkt player IDs.")
+
+    for pid, lrec in local_by_id.items():
+        if lrec["MarketValue"] > market_val_by_id.get(pid, 0):
+            market_val_by_id[pid] = int(lrec["MarketValue"])
 
     # Record non-blank nationalities from local datasets and existing_players for blank-nationality backfilling
     for lrec in local_by_id.values():
@@ -579,9 +992,19 @@ def main():
     players_by_id = {}  # str(player_id) -> player_dict
     tuple_to_pid = {}  # (norm_name, norm_nat, norm_pos) -> str(player_id)
     role_to_pid = {}  # (norm_name, norm_nat, role_bucket) -> str(player_id)
+    nn_to_pids = {}  # (norm_name, norm_nat) -> list[str(player_id)]
     claimed_local_ids = set()  # int player_ids already assigned to a player row
 
-    def _upsert_player(pid, name, nat, pos, mv, aliases=None, incoming_is_numeric=None):
+    def _upsert_player(
+        pid,
+        name,
+        nat,
+        pos,
+        mv,
+        aliases=None,
+        incoming_is_numeric=None,
+        authoritative_mv=False,
+    ):
         name = strip_invisible_chars(str(name or ""))
         name = re.sub(r"\s*\(\d+\)$", "", name).strip()
         if not name:
@@ -595,11 +1018,15 @@ def main():
         if incoming_is_numeric is None:
             incoming_is_numeric = is_numeric_entity_id(pid)
 
-        # Apply icon/legend tuple valuation floors
-        floor_val = market_val_by_tuple.get((norm, norm_nat, norm_pos), 0)
-        if is_numeric_entity_id(pid):
-            floor_val = max(floor_val, market_val_by_id.get(pid, 0))
-        val_int = max(int(mv or 0), int(floor_val or 0))
+        # Strict player_id-keyed valuation only (no tuple floor broadcasting across homonyms)
+        if is_numeric_entity_id(pid) and pid in market_val_by_id:
+            val_int = (
+                max(int(mv or 0), int(market_val_by_id[pid]))
+                if authoritative_mv
+                else int(market_val_by_id[pid])
+            )
+        else:
+            val_int = int(mv or 0)
 
         pid_key = str(pid)
         extra_aliases = [strip_invisible_chars(str(a or "")) for a in (aliases or [])]
@@ -633,10 +1060,18 @@ def main():
                 and not is_numeric_entity_id(players_by_id[role_to_pid[rkey]]["player_id"])
             ):
                 role_to_pid[rkey] = pid_key
+            nn_key = (norm, norm_nat)
+            if pid_key not in nn_to_pids.setdefault(nn_key, []):
+                nn_to_pids[nn_key].append(pid_key)
         else:
             existing = players_by_id[pid_key]
             existing_is_num = is_numeric_entity_id(existing["player_id"])
-            if val_int > existing["MarketValue"]:
+            if authoritative_mv:
+                if val_int > existing["MarketValue"]:
+                    existing["MarketValue"] = val_int
+            elif is_numeric_entity_id(pid) and pid in market_val_by_id:
+                existing["MarketValue"] = int(market_val_by_id[pid])
+            elif val_int > existing["MarketValue"]:
                 existing["MarketValue"] = val_int
                 # Preserve numeric Transfermarkt positions when merging a custom duplicate with higher MarketValue
                 if (
@@ -695,7 +1130,7 @@ def main():
                 )
             if pid is None:
                 pid = make_custom_player_id(raw_name, nat, display_pos)
-            _upsert_player(pid, raw_name, nat, display_pos, val)
+            _upsert_player(pid, raw_name, nat, display_pos, val, authoritative_mv=True)
 
     # 4b. Seed high-authority local Transfermarkt records (e.g., Lin'em Up starters like Gabriel Magalhães 435338)
     for pid, lrec in local_by_id.items():
@@ -707,6 +1142,7 @@ def main():
                 lrec["Position"],
                 lrec["MarketValue"],
                 lrec.get("Aliases"),
+                authoritative_mv=True,
             )
 
     # 4c. Ingest existing_players: process numeric Transfermarkt IDs first so they claim
@@ -772,6 +1208,7 @@ def main():
                 local_by_name=local_by_name,
                 local_by_id=local_by_id,
                 claimed_local_ids=claimed_local_ids,
+                nn_to_pids=nn_to_pids,
             )
             if matched_pid is not None:
                 pid = matched_pid
@@ -791,17 +1228,39 @@ def main():
                             suffix += 1
                         pid = f"{base_custom}-{suffix}"
 
+        # In clean-rebuild mode with Kaggle CSVs, do not carry over stale existing MarketValues
+        effective_mv = 0 if (args.clean_rebuild and df_players is not None) else mv
         _upsert_player(
             pid,
             raw_name,
             nationality,
             macro_pos,
-            mv,
+            effective_mv,
             existing_aliases,
             incoming_is_numeric=orig_is_numeric,
+            authoritative_mv=False,
         )
 
-    # 4d. Ensure missing iconic all-time legends & historical careers are included
+    country_norms = _build_country_norm_set(players_by_id.values())
+    legend_pids = set()
+    base_mv_by_id = dict(market_val_by_id)
+
+    # Pre-index players_by_id by normalized Name/Alias for O(1) legend resolution
+    name_to_pids = collections.defaultdict(list)
+    for pk, rec in players_by_id.items():
+        for nm in [rec.get("Name", "")] + list(rec.get("Aliases") or []):
+            n_nm = normalize_name(nm)
+            if n_nm and pk not in name_to_pids[n_nm]:
+                name_to_pids[n_nm].append(pk)
+
+    def _index_legend_pid(pid_val, display_name):
+        pk = str(pid_val)
+        n_nm = normalize_name(display_name)
+        if n_nm and pk not in name_to_pids[n_nm]:
+            name_to_pids[n_nm].append(pk)
+
+    # 4d. Apply top_tier_icons, guaranteed_legends, and historical_careers.json floors
+    # strictly to ONE resolved canonical player_id per icon/legend (never broadcasting to homonyms)
     guaranteed_legends = [
         {"Name": "Pelé", "Nationality": "Brazil", "Position": "Attack", "MarketValue": 180000000},
         {
@@ -873,33 +1332,118 @@ def main():
         },
     ]
 
+    for (icon_name, icon_nat, icon_pos), icon_val in top_tier_icons.items():
+        canon_nat = normalize_nationality(icon_nat)
+        macro_pos = to_macro_pos(icon_pos)
+        hist_info = hist_careers.get(icon_name) or {}
+        target_pid = resolve_legend_player_id(
+            icon_name,
+            canon_nat,
+            macro_pos,
+            players_by_id,
+            market_val_by_id,
+            pkl_clubs_by_id,
+            club_mv_by_norm,
+            country_norms,
+            legend_clubs=hist_info.get("clubs"),
+            name_to_pids=name_to_pids,
+        )
+        legend_pids.add(target_pid)
+        market_val_by_id[target_pid] = max(int(market_val_by_id.get(target_pid, 0)), int(icon_val))
+        _upsert_player(
+            target_pid,
+            icon_name,
+            canon_nat,
+            macro_pos,
+            icon_val,
+            incoming_is_numeric=is_numeric_entity_id(target_pid),
+            authoritative_mv=True,
+        )
+        _index_legend_pid(target_pid, icon_name)
+
     for g in guaranteed_legends:
         g_nat = normalize_nationality(g["Nationality"])
         g_pos = to_macro_pos(g["Position"])
-        rkey = (normalize_name(g["Name"]), normalize_name(g_nat), role_bucket(g_pos))
-        tkey = (normalize_name(g["Name"]), normalize_name(g_nat), normalize_name(g_pos))
-        if rkey in role_to_pid:
-            pid = players_by_id[role_to_pid[rkey]]["player_id"]
-        elif tkey in tuple_to_pid:
-            pid = players_by_id[tuple_to_pid[tkey]]["player_id"]
-        else:
-            pid = make_custom_player_id(g["Name"], g_nat, g_pos)
-        _upsert_player(pid, g["Name"], g_nat, g_pos, g["MarketValue"], incoming_is_numeric=False)
+        hist_info = hist_careers.get(g["Name"]) or {}
+        target_pid = resolve_legend_player_id(
+            g["Name"],
+            g_nat,
+            g_pos,
+            players_by_id,
+            market_val_by_id,
+            pkl_clubs_by_id,
+            club_mv_by_norm,
+            country_norms,
+            legend_clubs=hist_info.get("clubs"),
+            name_to_pids=name_to_pids,
+        )
+        legend_pids.add(target_pid)
+        market_val_by_id[target_pid] = max(
+            int(market_val_by_id.get(target_pid, 0)), int(g["MarketValue"])
+        )
+        _upsert_player(
+            target_pid,
+            g["Name"],
+            g_nat,
+            g_pos,
+            g["MarketValue"],
+            incoming_is_numeric=is_numeric_entity_id(target_pid),
+            authoritative_mv=True,
+        )
+        _index_legend_pid(target_pid, g["Name"])
 
     for legend_name, info in hist_careers.items():
         nat = normalize_nationality(info.get("nationality", ""))
         pos = to_macro_pos(info.get("position", "Player"))
-        rkey = (normalize_name(legend_name), normalize_name(nat), role_bucket(pos))
-        tkey = (normalize_name(legend_name), normalize_name(nat), normalize_name(pos))
-        if rkey in role_to_pid:
-            pid = players_by_id[role_to_pid[rkey]]["player_id"]
-        elif tkey in tuple_to_pid:
-            pid = players_by_id[tuple_to_pid[tkey]]["player_id"]
-        else:
-            pid = make_custom_player_id(legend_name, nat, pos)
-        _upsert_player(pid, legend_name, nat, pos, 80000000, incoming_is_numeric=False)
+        target_pid = resolve_legend_player_id(
+            legend_name,
+            nat,
+            pos,
+            players_by_id,
+            market_val_by_id,
+            pkl_clubs_by_id,
+            club_mv_by_norm,
+            country_norms,
+            legend_clubs=info.get("clubs"),
+            name_to_pids=name_to_pids,
+        )
+        legend_pids.add(target_pid)
+        market_val_by_id[target_pid] = max(int(market_val_by_id.get(target_pid, 0)), 80000000)
+        _upsert_player(
+            target_pid,
+            legend_name,
+            nat,
+            pos,
+            80000000,
+            incoming_is_numeric=is_numeric_entity_id(target_pid),
+            authoritative_mv=True,
+        )
+        _index_legend_pid(target_pid, legend_name)
+
+    # 4e. Sanitize any residual cloned high-tier MarketValue (>= €5M) across same-name homonyms
+    sanitized = sanitize_cloned_homonym_valuations(
+        players_by_id=players_by_id,
+        authoritative_mv_by_id=market_val_by_id,
+        legend_pids=legend_pids,
+        pkl_clubs_by_id=pkl_clubs_by_id,
+        club_mv_by_norm=club_mv_by_norm,
+        country_norms=country_norms,
+        base_mv_by_id=base_mv_by_id,
+    )
+    if sanitized:
+        print(f"Sanitized {sanitized} cloned high-tier homonym valuation(s).")
 
     clean_players = list(players_by_id.values())
+
+    # 4f. Attach concise, distinct club disambiguators ONLY to colliding (Name, Nationality, Position) groups
+    disambig_groups = attach_homonym_disambiguators(
+        clean_players,
+        pkl_clubs_by_id=pkl_clubs_by_id,
+        club_mv_by_norm=club_mv_by_norm,
+        country_norms=country_norms,
+    )
+    print(f"Attached distinct disambiguators to {disambig_groups} colliding homonym group(s).")
+
     clean_players.sort(key=lambda x: (-x["MarketValue"], x["Name"].lower(), str(x["player_id"])))
 
     enriched_count = sum(1 for p in clean_players if p["MarketValue"] > 0)
