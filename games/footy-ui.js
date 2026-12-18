@@ -1269,7 +1269,11 @@
       input.setAttribute('aria-expanded', 'false');
       removeAttr(input, 'aria-activedescendant');
       activeIndex = -1;
-      if (clearItems) currentItems = [];
+      if (clearItems) {
+        currentItems = [];
+        activeRenderPools = null;
+        activeRenderQuery = '';
+      }
       clearTimeout(statusTimer);
     }
 
@@ -1365,6 +1369,8 @@
     const SYNC_INDEX_THRESHOLD = 500;
     const poolIndexCache = new WeakMap();
     let localPoolIndex = null;
+    let activeRenderPools = null;
+    let activeRenderQuery = '';
 
     function createPoolIndex(items) {
       const poolItems = Array.isArray(items) ? items : [];
@@ -1465,6 +1471,19 @@
           if (pool.indexedCount >= dataLen) {
             pool.indexComplete = true;
             pool.cancelIdle();
+            if (
+              activeRenderPools &&
+              activeRenderQuery &&
+              activeRenderPools.includes(pool.items) &&
+              !list.classList.contains('hidden') &&
+              (input.value || '').trim() === activeRenderQuery
+            ) {
+              const refreshed = searchAndRankPools(activeRenderPools, activeRenderQuery).slice(
+                0,
+                maxResults
+              );
+              renderList(refreshed, activeRenderQuery, { fetchError: lastFetchError });
+            }
           } else {
             pool.scheduleIdle();
           }
@@ -2132,7 +2151,9 @@
       }
       if (!catalogType) {
         lastFetchError = false;
-        const matches = searchAndRankPools([cfg.data], q).slice(0, maxResults);
+        activeRenderPools = [cfg.data];
+        activeRenderQuery = q;
+        const matches = searchAndRankPools(activeRenderPools, q).slice(0, maxResults);
         renderList(matches, q, { fetchError: false });
         return Promise.resolve(matches);
       }
@@ -2140,7 +2161,9 @@
       const cached = FootyCatalog.getCachedForQuery(catalogType, q);
       if (cached !== null) {
         lastFetchError = false;
-        const matches = searchAndRankPools([cfg.data, cached], q).slice(0, maxResults);
+        activeRenderPools = [cfg.data, cached];
+        activeRenderQuery = q;
+        const matches = searchAndRankPools(activeRenderPools, q).slice(0, maxResults);
         renderList(matches, q, { fetchError: false });
         return Promise.resolve(matches);
       }
@@ -2168,7 +2191,9 @@
           const failed = !(res && res.ok);
           lastFetchError = failed;
           const poolSource = failed ? FootyCatalog.getLoadedItems(catalogType) : res.items;
-          const matches = searchAndRankPools([cfg.data, poolSource], q).slice(0, maxResults);
+          activeRenderPools = [cfg.data, poolSource];
+          activeRenderQuery = q;
+          const matches = searchAndRankPools(activeRenderPools, q).slice(0, maxResults);
           renderList(matches, q, { fetchError: failed });
           if (opts && opts.focusInput) input.focus();
           return matches;
@@ -3984,6 +4009,21 @@
                                 <span>${allDoneText}</span>
                             </a>
                         `;
+
+            const allDoneCtaEl =
+              (typeof ctaWrap.querySelector === 'function'
+                ? ctaWrap.querySelector('#fa-modal-all-done-cta')
+                : null) || document.getElementById('fa-modal-all-done-cta');
+            if (allDoneCtaEl && typeof allDoneCtaEl.addEventListener === 'function') {
+              allDoneCtaEl.addEventListener('click', () => {
+                trackEvent('all_done_hub_cta_click', {
+                  from_game: activeGameId || 'unknown',
+                  to_game: 'lobby',
+                  daily_completed: snapshot.completed,
+                  locale: snapshot.locale,
+                });
+              });
+            }
           }
         }
       } catch (_) {}
@@ -6894,6 +6934,67 @@
   }
 
   // ── Feedback System ──────────────────────────────────────
+  function classifyNonGameRoute(pathname) {
+    if (!pathname || typeof pathname !== 'string') return 'lobby';
+    let normalized = pathname.trim().toLowerCase();
+    if (!normalized) return 'lobby';
+    if (!normalized.startsWith('/')) normalized = '/' + normalized;
+    normalized = normalized.replace(/\/{2,}/g, '/');
+
+    if (
+      normalized === '/' ||
+      normalized === '/index.html' ||
+      normalized === '/es' ||
+      normalized === '/es/' ||
+      normalized === '/es/index.html'
+    ) {
+      return 'lobby';
+    }
+
+    const stripped = normalized.startsWith('/es/') ? normalized.slice(3) : normalized;
+
+    if (
+      stripped === '/guides' ||
+      stripped.startsWith('/guides/') ||
+      stripped === '/guias' ||
+      stripped.startsWith('/guias/')
+    ) {
+      return 'guides';
+    }
+    if (
+      stripped === '/leagues' ||
+      stripped.startsWith('/leagues/') ||
+      stripped === '/ligas' ||
+      stripped.startsWith('/ligas/')
+    ) {
+      return 'leagues';
+    }
+    if (
+      stripped === '/answers' ||
+      stripped.startsWith('/answers/') ||
+      stripped === '/respuestas' ||
+      stripped.startsWith('/respuestas/')
+    ) {
+      return 'answers';
+    }
+    if (stripped === '/trivia' || stripped.startsWith('/trivia/')) {
+      return 'trivia';
+    }
+
+    const cleanStandalone = stripped.replace(/\/+$/, '');
+    if (cleanStandalone === '/contact' || cleanStandalone === '/contact.html') return 'contact';
+    if (cleanStandalone === '/report-bug' || cleanStandalone === '/report-bug.html')
+      return 'report_bug';
+    if (cleanStandalone === '/about' || cleanStandalone === '/about.html') return 'about';
+    if (cleanStandalone === '/privacy' || cleanStandalone === '/privacy.html') return 'privacy';
+    if (cleanStandalone === '/terms' || cleanStandalone === '/terms.html') return 'terms';
+    if (cleanStandalone === '/marketing' || cleanStandalone === '/marketing.html')
+      return 'marketing';
+    if (cleanStandalone === '/404' || cleanStandalone === '/404.html') return '404';
+
+    return 'lobby';
+  }
+
   function getActiveGameMetadata() {
     const path =
       typeof window !== 'undefined' &&
@@ -6902,7 +7003,7 @@
         ? window.location.pathname
         : '';
     const gameIdMatch = path.match(/\/games\/([a-zA-Z0-9_-]+?)(?:_d\d+)?\.html/);
-    const gameId = gameIdMatch ? gameIdMatch[1] : 'lobby';
+    const gameId = gameIdMatch ? gameIdMatch[1] : classifyNonGameRoute(path);
     const isBackInTime = /_d\d+\.html$/.test(path);
     const locale = path === '/es' || path.startsWith('/es/') ? 'es' : 'en';
 
@@ -7106,6 +7207,8 @@
     if (params.streak !== undefined) payload.streak = params.streak;
     if (params.is_returning_player !== undefined)
       payload.is_returning_player = params.is_returning_player;
+    if (params.source_locale !== undefined) payload.source_locale = params.source_locale;
+    if (params.target_locale !== undefined) payload.target_locale = params.target_locale;
 
     // Bridge to Google Analytics 4 (gtag)
     // Skip manual page_view forwarding because gtag("config", "G-8BC1041NX3")
@@ -7145,6 +7248,8 @@
         if (payload.streak !== undefined) gtagParams.streak = payload.streak;
         if (payload.is_returning_player !== undefined)
           gtagParams.is_returning_player = payload.is_returning_player;
+        if (payload.source_locale !== undefined) gtagParams.source_locale = payload.source_locale;
+        if (payload.target_locale !== undefined) gtagParams.target_locale = payload.target_locale;
         window.gtag('event', eventName, gtagParams);
       } catch (gtagErr) {
         // Ignore analytics dispatch errors
@@ -7935,8 +8040,132 @@
     });
   }
 
-  // ── Language Switcher Integration ────────────────────────
+  // ── Language Switcher & Delegated CTA Tracking ───────────
+  let hasBoundDelegatedAnalyticsTracking = false;
+
+  function resolveLanguageSwitchTargetLocale(linkEl) {
+    if (!linkEl) return '';
+    const getAttr = (name) =>
+      typeof linkEl.getAttribute === 'function' ? linkEl.getAttribute(name) : null;
+    const explicit =
+      getAttr('data-target-lang') ||
+      (linkEl.dataset && linkEl.dataset.targetLang) ||
+      getAttr('hreflang') ||
+      getAttr('lang');
+    if (explicit) {
+      const norm = String(explicit).trim().toLowerCase().slice(0, 2);
+      if (norm === 'en' || norm === 'es') return norm;
+    }
+    const onclickAttr = getAttr('onclick') || '';
+    const onclickMatch = String(onclickAttr).match(/setLang\(\s*['"](en|es)['"]\s*\)/i);
+    if (onclickMatch) return onclickMatch[1].toLowerCase();
+    const hrefAttr = getAttr('href') || linkEl.href || '';
+    if (/(?:^|\/)es(?:\/|$)/i.test(String(hrefAttr))) return 'es';
+    const text = String(linkEl.textContent || '')
+      .trim()
+      .toLowerCase();
+    if (text === 'es' || text === 'en') return text;
+    return getActiveLocale() === 'es' ? 'en' : 'es';
+  }
+
+  function handleLanguageSwitcherClick(linkEl, event) {
+    if (!linkEl) return;
+    if (event && event.__faLangSwitchTracked) return;
+    if (event && typeof event === 'object') {
+      event.__faLangSwitchTracked = true;
+    }
+    const sourceLocale = getActiveLocale();
+    const targetLocale = resolveLanguageSwitchTargetLocale(linkEl);
+    const meta = getActiveGameMetadata();
+    trackEvent('language_switch_click', {
+      gameId: meta.gameId,
+      locale: sourceLocale,
+      source_locale: sourceLocale,
+      target_locale: targetLocale,
+      extraDetails: `from: ${sourceLocale} | to: ${targetLocale}`,
+    });
+  }
+
+  function findClosestAnchor(target, selector) {
+    if (!target) return null;
+    if (typeof target.closest === 'function') {
+      return target.closest(selector);
+    }
+    let node = target;
+    let guard = 0;
+    while (node && guard < 12) {
+      const tag = String(node.tagName || '').toUpperCase();
+      if (tag === 'A') {
+        if (selector === 'a[href]') {
+          const href =
+            typeof node.getAttribute === 'function' ? node.getAttribute('href') : node.href;
+          return href ? node : null;
+        }
+        if (selector === '#lang-switcher a') {
+          let parent = node.parentNode || node.parentElement;
+          let pGuard = 0;
+          while (parent && pGuard < 6) {
+            if (parent.id === 'lang-switcher') return node;
+            parent = parent.parentNode || parent.parentElement;
+            pGuard += 1;
+          }
+          return null;
+        }
+        return node;
+      }
+      node = node.parentNode || node.parentElement;
+      guard += 1;
+    }
+    return null;
+  }
+
+  function initDelegatedAnalyticsTracking() {
+    if (hasBoundDelegatedAnalyticsTracking) return;
+    const delegateRoot =
+      typeof document !== 'undefined' &&
+      document.body &&
+      typeof document.body.addEventListener === 'function'
+        ? document.body
+        : typeof document !== 'undefined' && typeof document.addEventListener === 'function'
+          ? document
+          : null;
+    if (!delegateRoot) return;
+    hasBoundDelegatedAnalyticsTracking = true;
+
+    delegateRoot.addEventListener('click', (event) => {
+      const target = event && event.target;
+      if (!target) return;
+
+      const langLink = findClosestAnchor(target, '#lang-switcher a');
+      if (langLink) {
+        handleLanguageSwitcherClick(langLink, event);
+        return;
+      }
+
+      const meta = getActiveGameMetadata();
+      if (meta.gameId !== 'answers') return;
+
+      const anchor = findClosestAnchor(target, 'a[href]');
+      if (!anchor) return;
+      const href =
+        (typeof anchor.getAttribute === 'function' ? anchor.getAttribute('href') : null) ||
+        anchor.href ||
+        '';
+      const archiveMatch = String(href).match(
+        /(?:^|\/)(?:es\/)?games\/([a-zA-Z0-9_-]+)_d(\d+)\.html(?:[?#].*)?$/i
+      );
+      if (!archiveMatch) return;
+
+      trackEvent('archive_replay_click', {
+        game_id: archiveMatch[1],
+        days_ago: parseInt(archiveMatch[2], 10),
+        extraDetails: 'surface: answers_hub',
+      });
+    });
+  }
+
   function initLanguageSwitcher(containerId = 'lang-switcher') {
+    initDelegatedAnalyticsTracking();
     if (typeof FootyI18n === 'undefined') return;
     const container = document.getElementById(containerId);
     if (container) {
@@ -7946,10 +8175,20 @@
       const enLabel = isEs ? '<span lang="en">EN</span>' : 'EN';
       const esLabel = !isEs ? '<span lang="es">ES</span>' : 'ES';
       container.innerHTML = `
-                <a href="${FootyI18n.getCounterpartUrl('en')}" onclick="FootyI18n.setLang('en')" class="px-2 py-0.5 rounded transition-all ${!isEs ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="${enTitle}" hreflang="en">${enLabel}</a>
+                <a href="${FootyI18n.getCounterpartUrl('en')}" onclick="FootyI18n.setLang('en')" data-target-lang="en" class="px-2 py-0.5 rounded transition-all ${!isEs ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="${enTitle}" hreflang="en">${enLabel}</a>
                 <span class="text-white/20 text-[10px] select-none">|</span>
-                <a href="${FootyI18n.getCounterpartUrl('es')}" onclick="FootyI18n.setLang('es')" class="px-2 py-0.5 rounded transition-all ${isEs ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="${esTitle}" hreflang="es">${esLabel}</a>
+                <a href="${FootyI18n.getCounterpartUrl('es')}" onclick="FootyI18n.setLang('es')" data-target-lang="es" class="px-2 py-0.5 rounded transition-all ${isEs ? 'bg-accent/20 text-accent font-bold shadow-sm' : 'text-on-surface-variant hover:text-white'}" title="${esTitle}" hreflang="es">${esLabel}</a>
             `;
+      if (typeof container.querySelectorAll === 'function') {
+        const links = container.querySelectorAll('a');
+        if (links && typeof links.forEach === 'function') {
+          links.forEach((link) => {
+            if (link && typeof link.addEventListener === 'function') {
+              link.addEventListener('click', (event) => handleLanguageSwitcherClick(link, event));
+            }
+          });
+        }
+      }
     }
   }
 
@@ -9241,6 +9480,7 @@
       initFeedbackSystem();
       initPWAInstall();
       initLanguageSwitcher();
+      initDelegatedAnalyticsTracking();
       initHowToPlay();
       initStatsModal();
       autoInitSuggestions();
@@ -9252,6 +9492,7 @@
     initFeedbackSystem();
     initPWAInstall();
     initLanguageSwitcher();
+    initDelegatedAnalyticsTracking();
     initHowToPlay();
     initStatsModal();
     autoInitSuggestions();
