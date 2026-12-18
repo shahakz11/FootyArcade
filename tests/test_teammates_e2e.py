@@ -29,6 +29,9 @@ def main():
             page.wait_for_load_state("domcontentloaded")
             page.wait_for_selector("header")
             page.wait_for_selector("#main-player-name")
+            page.wait_for_selector("#how-to-play-modal:not(.hidden)", timeout=5000)
+            page.locator("#close-how-to-play-btn2").click()
+            page.wait_for_selector("#how-to-play-modal", state="hidden", timeout=3000)
 
             print(f"Page Title: {page.title()}")
 
@@ -226,6 +229,9 @@ def main():
             d1_page.goto(f"http://localhost:{port}/games/teammates_d1.html")
             d1_page.wait_for_load_state("domcontentloaded")
             d1_page.wait_for_selector("#main-player-name")
+            d1_page.wait_for_selector("#how-to-play-modal:not(.hidden)", timeout=5000)
+            d1_page.locator("#close-how-to-play-btn2").click()
+            d1_page.wait_for_selector("#how-to-play-modal", state="hidden", timeout=3000)
 
             d1_submit_btn = d1_page.locator("#submit-btn")
             d1_submit_label = d1_submit_btn.inner_text().strip()

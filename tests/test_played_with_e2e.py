@@ -28,6 +28,9 @@ def main():
             page.goto(f"http://localhost:{port}/games/played_with.html")
             page.wait_for_load_state("domcontentloaded")
             page.wait_for_selector("header")
+            page.wait_for_selector("#how-to-play-modal:not(.hidden)", timeout=5000)
+            page.locator("#close-how-to-play-btn2").click()
+            page.wait_for_selector("#how-to-play-modal", state="hidden", timeout=3000)
 
             print(f"Page Title: {page.title()}")
 

@@ -64,6 +64,10 @@ class TestHintFocusPreservation(unittest.TestCase):
             localStorage.setItem('fa_cookie_consent_v1', JSON.stringify({
                 essential: true, analytics: false, timestamp: Date.now()
             }));
+            const m = window.location.pathname.match(/\\/games\\/([a-zA-Z0-9_-]+?)(?:_d\\d+)?\\.html/);
+            if (m && m[1]) {
+                localStorage.setItem('footy_v2_' + m[1] + '_htp_seen', '1');
+            }
         }""")
         page.reload(wait_until="networkidle")
         return context, page
