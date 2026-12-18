@@ -121,7 +121,17 @@ function loadFootyUiInSandbox(relPath) {
   return sandbox;
 }
 
-// 1. Verify modular source files exist
+function hasRuntimeBuildDeps() {
+  try {
+    require.resolve('esbuild', { paths: [ROOT] });
+    require.resolve('prettier', { paths: [ROOT] });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// 1. Verify modular source files exist and cascade/module order markers match
 for (const mod of EXPECTED_JS_MODULES) {
   const full = path.join(ROOT, 'src', 'footy-ui', 'js', mod);
   assert.ok(fs.existsSync(full), `Missing modular JS source: src/footy-ui/js/${mod}`);
@@ -131,20 +141,55 @@ for (const css of EXPECTED_CSS_PARTIALS) {
   assert.ok(fs.existsSync(full), `Missing modular CSS partial: src/footy-ui/css/${css}`);
 }
 
-// 2. Verify build_runtime.js --check passes (generated bundles match modular sources)
-const check = spawnSync(
-  process.execPath,
-  [path.join(ROOT, 'scripts', 'build_runtime.js'), '--check'],
-  {
-    cwd: ROOT,
-    encoding: 'utf8',
-  }
+const cssIndexSource = fs.readFileSync(
+  path.join(ROOT, 'src', 'footy-ui', 'css', 'index.css'),
+  'utf8'
 );
-assert.strictEqual(
-  check.status,
-  0,
-  `scripts/build_runtime.js --check failed:\n${check.stdout}\n${check.stderr}`
+const cssImports = Array.from(cssIndexSource.matchAll(/@import\s+['"]\.\/([^'"]+)['"];/g)).map(
+  (m) => m[1]
 );
+assert.deepStrictEqual(
+  cssImports,
+  EXPECTED_CSS_PARTIALS.slice(1),
+  'src/footy-ui/css/index.css must import all CSS partials in exact cascade order'
+);
+
+const generatedDevJs = fs.readFileSync(path.join(ROOT, 'games', 'footy-ui.js'), 'utf8');
+assert.ok(
+  generatedDevJs.includes('Generated from src/footy-ui/js/ via `npm run build:runtime`'),
+  'games/footy-ui.js must include the generated-from-modular-source banner'
+);
+let lastMarkerIdx = -1;
+for (const mod of EXPECTED_JS_MODULES) {
+  const marker = `// ── Module: src/footy-ui/js/${mod} ──`;
+  const idx = generatedDevJs.indexOf(marker);
+  assert.ok(
+    idx > lastMarkerIdx,
+    `games/footy-ui.js missing or out-of-order module marker: ${marker}`
+  );
+  lastMarkerIdx = idx;
+}
+
+// 2. Verify build_runtime.js --check passes when build devDependencies are installed
+if (hasRuntimeBuildDeps()) {
+  const check = spawnSync(
+    process.execPath,
+    [path.join(ROOT, 'scripts', 'build_runtime.js'), '--check'],
+    {
+      cwd: ROOT,
+      encoding: 'utf8',
+    }
+  );
+  assert.strictEqual(
+    check.status,
+    0,
+    `scripts/build_runtime.js --check failed:\n${check.stdout}\n${check.stderr}`
+  );
+} else {
+  console.log(
+    '  ℹ Skipping scripts/build_runtime.js --check (esbuild/prettier not installed in zero-dependency environment).'
+  );
+}
 
 // 3. Verify identical window.FootyUI and window.FootyConsent API surface in dev and min bundles
 const devSandbox = loadFootyUiInSandbox('games/footy-ui.js');
