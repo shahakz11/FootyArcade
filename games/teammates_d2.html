@@ -1491,12 +1491,10 @@
             const score = hasRoundResults
                 ? roundResults.filter(r => r.status === 'guessed').length
                 : (savedResult && typeof savedResult.score === 'number' ? savedResult.score : 0);
-            const won = hasRoundResults
-                ? score >= Math.ceil(total / 2)
-                : (savedResult && typeof savedResult.won === 'boolean' ? savedResult.won : score >= Math.ceil(total / 2));
             const outcome = hasRoundResults
                 ? (score === total ? 'win' : (score > 0 ? 'partial' : 'loss'))
                 : ((savedResult && savedResult.outcome) || (score === total ? 'win' : (score > 0 ? 'partial' : 'loss')));
+            const won = outcome === 'win';
             const isPartial = outcome === 'partial';
             const mpName = (activeGameData && activeGameData.main_player && activeGameData.main_player.name)
                 ? activeGameData.main_player.name
@@ -1525,7 +1523,7 @@
             const shareOpts = buildShareOpts();
             const total = shareOpts.maxScore;
             const score = shareOpts.score;
-            const won = shareOpts.won;
+            const outcome = shareOpts.outcome;
             const mpName = shareOpts.targetName;
 
             const stats = storage.getStats();
@@ -1540,7 +1538,11 @@
                 ...shareOpts,
                 streak: stats.streak || 0,
                 isRestore: Boolean(isRestore),
-                title: score === total ? tr('outcome_perfect_title', null, 'MASTERMIND!') : (won ? tr('outcome_win_title', null, 'COMPLETED!') : tr('outcome_partial_title', null, 'FINAL WHISTLE')),
+                title: outcome === 'win'
+                    ? tr('outcome_perfect_title', null, 'MASTERMIND!')
+                    : (outcome === 'partial'
+                        ? tr('outcome_partial_title', null, 'GRITTY FINISH!')
+                        : tr('outcome_loss_title', null, 'GAME OVER')),
                 message: `${mpName} — ${score}/${total}`,
                 backInTimeLinks: bitLinks
             });
@@ -1550,8 +1552,8 @@
             gameOver = true;
             const total = activeGameData ? activeGameData.teammates.length : TOTAL_ROUNDS;
             const score = roundResults.filter(r => r.status === 'guessed').length;
-            const won = score >= Math.ceil(total / 2);
             const outcome = score === total ? 'win' : (score > 0 ? 'partial' : 'loss');
+            const won = outcome === 'win';
 
             storage.recordResult(puzzleNum, won, score, total, isBackInTime, outcome, { roundResults });
             renderState();
