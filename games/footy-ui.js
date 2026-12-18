@@ -5765,21 +5765,16 @@
 
     if (varState.checkedPlayers.has(normGuess)) {
       toast(
-        typeof FootyI18n !== 'undefined' && FootyI18n.t
-          ? FootyI18n.t('var_already_reviewed', { guess: opts.guess })
-          : `"${opts.guess}" was already reviewed by VAR!`,
+        _tKey('var_already_reviewed', `"${opts.guess}" was already reviewed by VAR!`, {
+          guess: opts.guess,
+        }),
         'info'
       );
       return;
     }
 
     if (varState.tokens <= 0 || varState.successfulUses >= varState.maxSuccess) {
-      toast(
-        typeof FootyI18n !== 'undefined' && FootyI18n.t
-          ? FootyI18n.t('var_no_checks_left', 'No VAR checks remaining for this match!')
-          : 'No VAR checks remaining for this match!',
-        'error'
-      );
+      toast(_tKey('var_no_checks_left', 'No VAR checks remaining for this match!'), 'error');
       return;
     }
 
@@ -7828,21 +7823,22 @@
         if (payload.utmMedium) gtagParams.utm_medium = payload.utmMedium;
         if (payload.utmCampaign) gtagParams.utm_campaign = payload.utmCampaign;
         if (payload.shareChannel) gtagParams.share_channel = payload.shareChannel;
-        if (payload.consent_status !== undefined)
-          gtagParams.consent_status = payload.consent_status;
-        if (payload.from_game !== undefined) gtagParams.from_game = payload.from_game;
-        if (payload.to_game !== undefined) gtagParams.to_game = payload.to_game;
-        if (payload.daily_completed !== undefined)
-          gtagParams.daily_completed = payload.daily_completed;
-        if (payload.target_status !== undefined) gtagParams.target_status = payload.target_status;
-        if (payload.sort_rank !== undefined) gtagParams.sort_rank = payload.sort_rank;
-        if (payload.card_status !== undefined) gtagParams.card_status = payload.card_status;
-        if (payload.days_ago !== undefined) gtagParams.days_ago = payload.days_ago;
-        if (payload.streak !== undefined) gtagParams.streak = payload.streak;
-        if (payload.is_returning_player !== undefined)
-          gtagParams.is_returning_player = payload.is_returning_player;
-        if (payload.source_locale !== undefined) gtagParams.source_locale = payload.source_locale;
-        if (payload.target_locale !== undefined) gtagParams.target_locale = payload.target_locale;
+        [
+          'consent_status',
+          'from_game',
+          'to_game',
+          'daily_completed',
+          'target_status',
+          'sort_rank',
+          'card_status',
+          'days_ago',
+          'streak',
+          'is_returning_player',
+          'source_locale',
+          'target_locale',
+        ].forEach((k) => {
+          if (payload[k] !== undefined) gtagParams[k] = payload[k];
+        });
         window.gtag('event', eventName, gtagParams);
       } catch (gtagErr) {
         // Ignore analytics dispatch errors
@@ -9860,12 +9856,7 @@
     };
     const cfg = keyMap[normalized];
 
-    const isEs =
-      (typeof document !== 'undefined' &&
-        document.documentElement &&
-        document.documentElement.lang === 'es') ||
-      (typeof location !== 'undefined' && location.pathname && location.pathname.includes('/es/'));
-    const fallbackLabel = isEs ? cfg.es : cfg.en;
+    const fallbackLabel = isSpanishLocale() ? cfg.es : cfg.en;
     const label =
       typeof global.FootyI18n !== 'undefined' && typeof global.FootyI18n.t === 'function'
         ? global.FootyI18n.t(cfg.key, fallbackLabel)
@@ -9974,12 +9965,7 @@
     const resolvedLang =
       typeof lang === 'string' && lang.trim()
         ? lang.trim().toLowerCase()
-        : (typeof document !== 'undefined' &&
-              document.documentElement &&
-              document.documentElement.lang === 'es') ||
-            (typeof location !== 'undefined' &&
-              location.pathname &&
-              location.pathname.includes('/es/'))
+        : isSpanishLocale()
           ? 'es'
           : 'en';
 
@@ -10066,20 +10052,7 @@
   global.FootyConsent = FootyConsent;
 
   // DOM Ready Auto-initializations
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => {
-      FootyAnnouncer.init();
-      initAnalyticsAndConsent();
-      initFeedbackSystem();
-      initPWAInstall();
-      initLanguageSwitcher();
-      initDelegatedAnalyticsTracking();
-      initHowToPlay();
-      initStatsModal();
-      autoInitSuggestions();
-      trackEvent('page_view');
-    });
-  } else {
+  const _bootFootyUI = () => {
     FootyAnnouncer.init();
     initAnalyticsAndConsent();
     initFeedbackSystem();
@@ -10090,5 +10063,10 @@
     initStatsModal();
     autoInitSuggestions();
     trackEvent('page_view');
+  };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', _bootFootyUI);
+  } else {
+    _bootFootyUI();
   }
 })(window);

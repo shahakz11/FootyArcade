@@ -28,6 +28,7 @@ for (const target of TARGETS) {
   const result = esbuild.buildSync({
     entryPoints: [entry],
     minify: true,
+    legalComments: 'none',
     write: false,
     outfile,
   });
