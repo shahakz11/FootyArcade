@@ -2379,6 +2379,12 @@ def _player_to_tuple(p):
     default_custom = make_custom_player_id(name, nat, pos)
     is_default_custom = pid is None or pid == "" or pid == default_custom
     aliases = p.get("Aliases") or []
+    disambig = str(p.get("Disambiguator") or p.get("disambiguator") or "").strip()
+    if disambig:
+        pid_token = "p" if is_default_custom else pid
+        if aliases:
+            return [name, nat, pos, mv, pid_token, aliases, disambig]
+        return [name, nat, pos, mv, pid_token, disambig]
     if is_default_custom:
         if aliases:
             return [name, nat, pos, mv, aliases]

@@ -829,7 +829,9 @@
         };
         return obj;
       }
-      // Support [name, nat, pos, mv], [name, nat, pos, mv, aliases], [name, nat, pos, mv, player_id], [name, nat, pos, mv, player_id, aliases]
+      // Support [name, nat, pos, mv], [name, nat, pos, mv, aliases], [name, nat, pos, mv, player_id],
+      // [name, nat, pos, mv, player_id, aliases], [name, nat, pos, mv, player_id, disambiguator],
+      // [name, nat, pos, mv, player_id, aliases, disambiguator]
       const hasExplicitPid =
         row.length > 4 &&
         !Array.isArray(row[4]) &&
@@ -850,9 +852,18 @@
         Position: pos,
         MarketValue: Number(row[3]) || 0,
       };
-      const aliases = Array.isArray(row[4]) ? row[4] : row[5];
+      const aliases = Array.isArray(row[4]) ? row[4] : Array.isArray(row[5]) ? row[5] : null;
       if (Array.isArray(aliases) && aliases.length > 0) {
         obj.Aliases = aliases;
+      }
+      const disambiguator =
+        typeof row[6] === 'string' && row[6]
+          ? row[6]
+          : hasExplicitPid && typeof row[5] === 'string' && row[5]
+            ? row[5]
+            : '';
+      if (disambiguator) {
+        obj.Disambiguator = disambiguator;
       }
       return obj;
     }
@@ -2392,9 +2403,17 @@
                     !item.country &&
                     !item.country_of_citizenship))));
           if (badgeText && !isAllAlias) {
+            const disambig =
+              item && typeof item === 'object'
+                ? String(item.Disambiguator || item.disambiguator || '').trim()
+                : '';
+            const fullBadgeText =
+              disambig && !badgeText.toLowerCase().includes(disambig.toLowerCase())
+                ? `${badgeText} · ${disambig}`
+                : badgeText;
             const badge = document.createElement('span');
             badge.className = 'fa-row-badge';
-            badge.textContent = badgeText;
+            badge.textContent = fullBadgeText;
             row.appendChild(badge);
           }
         }

@@ -480,31 +480,37 @@ class TestAliasPortal(unittest.TestCase):
         self.client.post("/api/config", json=curr_cfg, headers=self._post_headers())
 
     def test_all_homonym_player_aliases_configured(self):
-        """Verify that all duplicate/homonym players (Fernandinho, Rafinha, Fernando, Willian, etc.) have (All) aliases."""
+        """Verify orphaned '(All)' player groups are pruned from data/aliases_config.json while legacy '(All)' config inputs remain safely handled."""
         cfg = load_aliases_config()
-        alias_map = get_player_alias_map(cfg)
-
-        sample_homonyms = [
-            "Fernandinho",
-            "Rafinha",
-            "Fernando",
-            "Willian",
-            "Danilo",
-            "Paulinho",
-            "Adriano",
-            "Gabriel",
-            "Marcelo",
-            "Eduardo",
+        player_groups = cfg.get("players", {}).get("groups", [])
+        orphaned_all = [
+            g["display_name"]
+            for g in player_groups
+            if str(g.get("display_name") or "").strip().lower().endswith("(all)")
         ]
-        for name in sample_homonyms:
-            canonical = alias_map.get(name)
-            self.assertEqual(
-                canonical,
-                f"{name} (All)",
-                f"Expected {name} to map to '{name} (All)', got '{canonical}'",
-            )
+        self.assertEqual(
+            orphaned_all,
+            [],
+            f"Expected 0 orphaned '(All)' player groups in data/aliases_config.json, found {len(orphaned_all)}",
+        )
+        display_names = {g.get("display_name") for g in player_groups}
+        self.assertIn("Edin Dzeko", display_names)
+        self.assertIn("Rafinha", display_names)
 
-        # Test canonicalization of a player list
+        # Verify filter_and_canonicalize_players still safely handles legacy '(All)' config groups
+        legacy_cfg = {
+            "clubs": {"groups": [], "hidden_standalone": []},
+            "players": {
+                "groups": [
+                    {
+                        "display_name": "Fernandinho (All)",
+                        "aliases": ["Fernandinho"],
+                        "hidden": False,
+                    }
+                ],
+                "hidden": [],
+            },
+        }
         raw_list = [
             {
                 "Name": "Fernandinho",
@@ -513,25 +519,17 @@ class TestAliasPortal(unittest.TestCase):
                 "MarketValue": 80000000,
             },
             {
-                "Name": "Willian",
-                "Nationality": "Brazil",
-                "Position": "Attack",
-                "MarketValue": 50000000,
-            },
-            {
                 "Name": "Robert Lewandowski",
                 "Nationality": "Poland",
                 "Position": "Attack",
                 "MarketValue": 30000000,
             },
         ]
-        canon_list = filter_and_canonicalize_players(raw_list, cfg)
+        canon_list = filter_and_canonicalize_players(raw_list, legacy_cfg)
         names = [p["Name"] for p in canon_list if isinstance(p, dict)]
         self.assertIn("Fernandinho (All)", names)
-        self.assertIn("Willian (All)", names)
         self.assertIn("Robert Lewandowski", names)
 
-        # Check that Fernandinho (All) has 'Fernandinho' in its Aliases
         f_item = next(
             p for p in canon_list if isinstance(p, dict) and p["Name"] == "Fernandinho (All)"
         )
