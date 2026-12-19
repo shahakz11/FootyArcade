@@ -70,7 +70,7 @@ async def synthesize_text_to_wav(text, output_wav_path, voice=DEFAULT_VOICE, rat
             "1",
             output_wav_path,
         ]
-        res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        res = subprocess.run(cmd, capture_output=True)
         if res.returncode == 0 and os.path.exists(output_wav_path):
             return output_wav_path
         else:

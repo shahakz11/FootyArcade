@@ -12,7 +12,7 @@ Uses only the Python 3.10+ standard library.
 from __future__ import annotations
 
 import argparse
-from datetime import date, datetime, timezone
+from datetime import date, datetime, UTC
 import json
 import os
 import re
@@ -341,11 +341,7 @@ def _compute_live_today_puzzle_num(game_entry: dict, today_date: date | None = N
         launch_dt = date.fromisoformat(launch_str)
     except ValueError:
         launch_dt = date.fromisoformat(DEFAULT_LAUNCH_DATE)
-    ref_date = (
-        today_date
-        if today_date is not None
-        else max(date.today(), datetime.now(timezone.utc).date())
-    )
+    ref_date = today_date if today_date is not None else max(date.today(), datetime.now(UTC).date())
     days_diff = (ref_date - launch_dt).days
     if days_diff < 0:
         return 0

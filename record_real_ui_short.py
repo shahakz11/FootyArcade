@@ -36,7 +36,7 @@ def acquire_recording_lock():
         lock_fd.write(str(os.getpid()))
         lock_fd.flush()
         return lock_fd
-    except (BlockingIOError, IOError):
+    except (OSError, BlockingIOError):
         print("⚠️ Another video recording process is already running! Waiting for it to finish...")
         fcntl.flock(lock_fd, fcntl.LOCK_EX)
         lock_fd.truncate(0)
