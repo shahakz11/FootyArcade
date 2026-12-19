@@ -88,12 +88,12 @@ Or run individual checks (these match the exact commands executed by `.github/wo
 | --- | --- | --- |
 | `ruff check .` | Python lint check across root, `scripts/`, and `tests/` | `pyproject.toml` (`py310`) |
 | `ruff format --check .` | Python formatting check | `pyproject.toml` |
-| `npm run lint:js` | JavaScript lint check (browser, GAS, Node tests/configs) | `eslint.config.mjs` |
-| `npm run format:check` | JavaScript formatting check | `.prettierrc.json`, `.prettierignore` |
+| `npm run lint:js` | JavaScript & TypeScript lint check (browser, GAS, Node tests/configs, `video_engine/` `.ts`/`.tsx`) | `eslint.config.mjs` |
+| `npm run format:check` | JavaScript & TypeScript formatting check (including `video_engine/` `.ts`/`.tsx`) | `.prettierrc.json`, `.prettierignore` |
 | `npm --prefix video_engine run typecheck` | TypeScript strict typecheck (`tsc --noEmit`) | `video_engine/tsconfig.json` |
 | `npm run lint` | Runs `npm run lint:js && ruff check .` | `eslint.config.mjs`, `pyproject.toml` |
 | `npm run typecheck` | Alias for `npm --prefix video_engine run typecheck` | `video_engine/tsconfig.json` |
-| `pre-commit run --all-files` | Runs all pre-commit hooks (YAML/JSON/AST/merge-conflict/whitespace, Ruff, ESLint, Prettier, `tsc --noEmit`) | `.pre-commit-config.yaml` |
+| `pre-commit run --all-files` | Runs all pre-commit hooks (YAML/JSON/AST/merge-conflict/whitespace, Ruff, ESLint & Prettier on JS/JSX/TS/TSX, `tsc --noEmit`) | `.pre-commit-config.yaml` |
 
 Auto-formatting helpers (run before committing when format checks fail):
 

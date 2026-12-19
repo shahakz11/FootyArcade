@@ -1,6 +1,6 @@
-import React, { useMemo } from "react";
-import { Loop, Sequence, Video, staticFile, useVideoConfig } from "remotion";
-import { Round, getAvatarClip, getRoundTimings } from "../types";
+import React, { useMemo } from 'react';
+import { Loop, Sequence, Video, staticFile, useVideoConfig } from 'remotion';
+import { Round, getAvatarClip, getRoundTimings } from '../types';
 
 interface AvatarLayerProps {
   rounds?: Round[];
@@ -14,10 +14,7 @@ interface AvatarSegment {
   clip: string;
 }
 
-export const AvatarLayer: React.FC<AvatarLayerProps> = ({
-  rounds = [],
-  outroStartSec = 29.0
-}) => {
+export const AvatarLayer: React.FC<AvatarLayerProps> = ({ rounds = [], outroStartSec = 29.0 }) => {
   const { fps, durationInFrames } = useVideoConfig();
 
   // Clip duration is 118 frames (3.933s at 30fps)
@@ -29,10 +26,10 @@ export const AvatarLayer: React.FC<AvatarLayerProps> = ({
 
     if (!rounds || rounds.length === 0) {
       list.push({
-        id: "fallback-idle",
+        id: 'fallback-idle',
         from: 0,
         durationInFrames: durationInFrames || 960,
-        clip: "assets/avatar_clips/avatar_point_up_idle.mp4"
+        clip: 'assets/avatar_clips/avatar_point_up_idle.mp4',
       });
       return list;
     }
@@ -45,10 +42,10 @@ export const AvatarLayer: React.FC<AvatarLayerProps> = ({
     // 1. Intro sequence (pointing up idle)
     if (introEndFrame > 0) {
       list.push({
-        id: "intro-idle",
+        id: 'intro-idle',
         from: 0,
         durationInFrames: introEndFrame,
-        clip: "assets/avatar_clips/avatar_point_up_idle.mp4"
+        clip: 'assets/avatar_clips/avatar_point_up_idle.mp4',
       });
       cursorFrame = introEndFrame;
     }
@@ -67,7 +64,7 @@ export const AvatarLayer: React.FC<AvatarLayerProps> = ({
           id: `gap-before-round-${i + 1}`,
           from: cursorFrame,
           durationInFrames: startFrame - cursorFrame,
-          clip: "assets/avatar_clips/avatar_neutral_idle.mp4"
+          clip: 'assets/avatar_clips/avatar_neutral_idle.mp4',
         });
       }
 
@@ -78,7 +75,7 @@ export const AvatarLayer: React.FC<AvatarLayerProps> = ({
           id: `round-${i + 1}-pointing`,
           from: startFrame,
           durationInFrames: roundDuration,
-          clip: `assets/avatar_clips/${chosenClipName}`
+          clip: `assets/avatar_clips/${chosenClipName}`,
         });
       }
 
@@ -89,10 +86,10 @@ export const AvatarLayer: React.FC<AvatarLayerProps> = ({
     const outroStartFrame = Math.round(outroStartSec * fps);
     if (outroStartFrame > cursorFrame) {
       list.push({
-        id: "gap-before-outro",
+        id: 'gap-before-outro',
         from: cursorFrame,
         durationInFrames: outroStartFrame - cursorFrame,
-        clip: "assets/avatar_clips/avatar_neutral_idle.mp4"
+        clip: 'assets/avatar_clips/avatar_neutral_idle.mp4',
       });
       cursorFrame = outroStartFrame;
     }
@@ -101,10 +98,10 @@ export const AvatarLayer: React.FC<AvatarLayerProps> = ({
     const totalFrames = durationInFrames || 1020;
     if (totalFrames > cursorFrame) {
       list.push({
-        id: "outro-idle",
+        id: 'outro-idle',
         from: cursorFrame,
         durationInFrames: totalFrames - cursorFrame,
-        clip: "assets/avatar_clips/avatar_neutral_idle.mp4"
+        clip: 'assets/avatar_clips/avatar_neutral_idle.mp4',
       });
     }
 
@@ -114,22 +111,18 @@ export const AvatarLayer: React.FC<AvatarLayerProps> = ({
   return (
     <div
       style={{
-        position: "absolute",
+        position: 'absolute',
         bottom: 0,
         left: 0,
         width: 1080,
         height: 1920,
-        overflow: "hidden",
+        overflow: 'hidden',
         zIndex: 20,
-        pointerEvents: "none"
+        pointerEvents: 'none',
       }}
     >
       {/* SVG Chroma Key Filter definition */}
-      <svg
-        width="0"
-        height="0"
-        style={{ position: "absolute", pointerEvents: "none" }}
-      >
+      <svg width="0" height="0" style={{ position: 'absolute', pointerEvents: 'none' }}>
         <defs>
           <filter id="avatar-chroma-key" colorInterpolationFilters="sRGB">
             {/* Tuned color matrix suppressing green screen while preserving dark neutral clothing */}
@@ -158,11 +151,11 @@ export const AvatarLayer: React.FC<AvatarLayerProps> = ({
         style={{
           width: 1080,
           height: 1920,
-          position: "absolute",
+          position: 'absolute',
           bottom: -40,
           left: 0,
-          filter: "url(#avatar-chroma-key)",
-          transform: "translateZ(0)"
+          filter: 'url(#avatar-chroma-key)',
+          transform: 'translateZ(0)',
         }}
       >
         {segments.map((segment) => (
@@ -178,7 +171,7 @@ export const AvatarLayer: React.FC<AvatarLayerProps> = ({
                 style={{
                   width: 1080,
                   height: 1920,
-                  objectFit: "cover"
+                  objectFit: 'cover',
                 }}
                 muted
               />

@@ -46,6 +46,4 @@ gas_outreach/appsscript.json
 *.csv
 *.txt
 *.xml
-video_engine/src/
-video_engine/remotion.config.ts
 video_engine/tsconfig.json
