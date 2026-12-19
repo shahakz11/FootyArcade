@@ -196,16 +196,18 @@ class TestVarMechanism(unittest.TestCase):
         self.assertIn("actualGoals < cutoffGoals", content)
 
     def test_templates_enforce_cutoff_in_handle_var_approved(self):
-        """Verify top_transfers and top_scorers engines reject below-cutoff approvals in handleVarApproved."""
+        """Verify top_transfers and top_scorers engines reject missing or below-cutoff approvals in parseVarApproval."""
         transfers_path = os.path.join(REPO_ROOT, "src", "engines", "top_transfers.js")
         with open(transfers_path, "r", encoding="utf-8") as f:
             t_content = f.read()
-        self.assertIn("feeNum > 0 && feeNum < minCutoff", t_content)
+        self.assertIn("!(feeNum > 0) || feeNum < minCutoff", t_content)
+        self.assertNotIn("feeNum = minCutoff", t_content)
 
         scorers_path = os.path.join(REPO_ROOT, "src", "engines", "top_scorers.js")
         with open(scorers_path, "r", encoding="utf-8") as f:
             s_content = f.read()
-        self.assertIn("goalsNum > 0 && goalsNum < minGoals", s_content)
+        self.assertIn("!(goalsNum > 0) || goalsNum < minGoals", s_content)
+        self.assertNotIn("goalsNum = minGoals", s_content)
 
     def test_top_transfers_dynamic_var_length_and_cutoff_label(self):
         """Verify top_transfers engine, template, compiled EN/ES pages, and shared engine use dynamic puzzle length for VAR state, trimming, and cutoff label."""

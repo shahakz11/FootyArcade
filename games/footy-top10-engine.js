@@ -629,9 +629,7 @@
           puzzleId: puzzleId,
           theme: activeGameData.name || '',
           context: varContext,
-          onVarAccepted: (res) => {
-            handleVarApproved(matched, res);
-          },
+          onVarAccepted: (res) => handleVarApproved(matched, res),
         });
       }
     }
@@ -641,16 +639,17 @@
         playerOrName && typeof playerOrName === 'object'
           ? playerOrName.Name || playerOrName.name || ''
           : playerOrName;
-      livesCtrl.add(1, 'var');
-      if (wrongGuesses && typeof wrongGuesses.delete === 'function') {
-        wrongGuesses.delete(playerOrName);
-      }
 
       const parsed =
         typeof config.parseVarApproval === 'function'
           ? config.parseVarApproval(playerName, res, activeGameData, allPlayersPool)
           : null;
-      if (!parsed || !parsed.record) return;
+      if (!parsed || !parsed.record) return false;
+
+      livesCtrl.add(1, 'var');
+      if (wrongGuesses && typeof wrongGuesses.delete === 'function') {
+        wrongGuesses.delete(playerOrName);
+      }
 
       const newRecord = parsed.record;
       const sortValue = parsed.sortValue;
@@ -715,6 +714,7 @@
 
       checkWinLoss();
       saveCurrentProgress();
+      return true;
     }
 
     function revealRow(index, name, isManual) {
