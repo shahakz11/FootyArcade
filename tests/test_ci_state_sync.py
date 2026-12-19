@@ -11,6 +11,7 @@ Hermetic stdlib unit and integration tests for scripts/ci_state_sync.py and work
 6. Workflow YAML verification for daily_shorts_reels.yml and auto_reply_comments.yml.
 """
 
+import base64
 import contextlib
 import io
 import json
@@ -445,13 +446,177 @@ class TestTikTokSecretSync(unittest.TestCase):
             self.assertNotIn("a2", captured.getvalue())
 
 
+class TestGitPushAuth(unittest.TestCase):
+    def test_save_state_injects_transient_extraheader_for_https_github_remote(self):
+        """
+        Verifies that when GITHUB_TOKEN is set and origin points to https://github.com/...,
+        save_state passes transient GIT_CONFIG_* env vars for remote Git commands without
+        modifying .git/config or passing tokens in CLI arguments.
+        """
+        token = "ghs_test_secret_token_ABC123"
+        expected_b64 = base64.b64encode(f"x-access-token:{token}".encode("utf-8")).decode("ascii")
+        expected_header = f"AUTHORIZATION: basic {expected_b64}"
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            _bare_dir, clone_dir = _init_bare_and_clone(tmpdir, "gh_runner")
+            _git(
+                ["remote", "set-url", "origin", "https://github.com/shahakz11/FootyArcade.git"],
+                cwd=clone_dir,
+            )
+            config_path = os.path.join(clone_dir, ".git", "config")
+            with open(config_path, "r", encoding="utf-8") as f:
+                git_config_before = f.read()
+
+            private_dir = os.path.join(clone_dir, "private")
+            os.makedirs(private_dir, exist_ok=True)
+            with open(os.path.join(private_dir, "tiktok_ledger.json"), "w", encoding="utf-8") as f:
+                json.dump({"2026-10-03_played_with": {"publish_id": "tt_999"}}, f)
+
+            real_run_git = state_sync._run_git
+            remote_calls: list[tuple[list[str], dict[str, str] | None]] = []
+            local_calls: list[tuple[list[str], dict[str, str] | None]] = []
+
+            def intercept_git(args, cwd, check=True, env=None):
+                for arg in args:
+                    self.assertNotIn(token, arg)
+                    self.assertNotIn(expected_b64, arg)
+                if args and args[0] in {"ls-remote", "fetch", "push"}:
+                    remote_calls.append((list(args), env))
+                    return subprocess.CompletedProcess(["git", *args], 0, "", "")
+                local_calls.append((list(args), env))
+                return real_run_git(args, cwd=cwd, check=check, env=env)
+
+            with (
+                patch.dict(os.environ, {"GITHUB_TOKEN": token}, clear=False),
+                patch.object(state_sync, "_run_git", side_effect=intercept_git),
+            ):
+                pushed = state_sync.save_state(
+                    repo_dir=clone_dir,
+                    private_dir=private_dir,
+                    workflow="daily_shorts_reels",
+                    base_backoff=0,
+                )
+
+            self.assertTrue(pushed)
+            self.assertGreaterEqual(len(remote_calls), 2)
+            self.assertIn("ls-remote", [args[0] for args, _ in remote_calls])
+            self.assertIn("push", [args[0] for args, _ in remote_calls])
+
+            for args, env in remote_calls:
+                self.assertIsNotNone(env, f"Expected transient auth env for git {args[0]}")
+                assert env is not None
+                self.assertEqual(env.get("GIT_CONFIG_COUNT"), "1")
+                self.assertEqual(
+                    env.get("GIT_CONFIG_KEY_0"), "http.https://github.com/.extraheader"
+                )
+                self.assertEqual(env.get("GIT_CONFIG_VALUE_0"), expected_header)
+
+            for args, env in local_calls:
+                self.assertIsNone(env, f"Local git {args[0]} must not receive push auth env")
+
+            with open(config_path, "r", encoding="utf-8") as f:
+                git_config_after = f.read()
+            self.assertEqual(git_config_before, git_config_after)
+            self.assertNotIn("extraheader", git_config_after)
+            self.assertNotIn(token, git_config_after)
+            self.assertNotIn(expected_b64, git_config_after)
+
+    def test_build_remote_git_env_skips_empty_token_and_non_github_remotes(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            _bare_dir, clone_dir = _init_bare_and_clone(tmpdir, "local_runner")
+
+            # Local bare remote with GITHUB_TOKEN set -> must skip extraheader injection
+            with patch.dict(os.environ, {"GITHUB_TOKEN": "ghs_some_token"}, clear=False):
+                self.assertIsNone(state_sync._build_remote_git_env(clone_dir, "origin"))
+
+            # Non-GitHub and spoofed HTTPS hosts -> must skip extraheader injection
+            for bad_url in (
+                "https://example.com/shahakz11/FootyArcade.git",
+                "https://github.com.evil.com/shahakz11/FootyArcade.git",
+                "http://github.com/shahakz11/FootyArcade.git",
+                "git@github.com:shahakz11/FootyArcade.git",
+            ):
+                _git(["remote", "set-url", "origin", bad_url], cwd=clone_dir)
+                with patch.dict(os.environ, {"GITHUB_TOKEN": "ghs_some_token"}, clear=False):
+                    self.assertIsNone(
+                        state_sync._build_remote_git_env(clone_dir, "origin"),
+                        f"Expected None for non-HTTPS-GitHub remote {bad_url!r}",
+                    )
+
+            # Valid HTTPS GitHub remote with empty GITHUB_TOKEN -> must skip extraheader injection
+            _git(
+                ["remote", "set-url", "origin", "https://github.com/shahakz11/FootyArcade.git"],
+                cwd=clone_dir,
+            )
+            with patch.dict(os.environ, {"GITHUB_TOKEN": ""}, clear=False):
+                self.assertIsNone(state_sync._build_remote_git_env(clone_dir, "origin"))
+
+    def test_save_state_redacts_token_and_base64_header_on_push_failure(self):
+        token = "ghs_super_secret_push_token_789"
+        encoded = base64.b64encode(f"x-access-token:{token}".encode("utf-8")).decode("ascii")
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            _bare_dir, clone_dir = _init_bare_and_clone(tmpdir, "fail_runner")
+            _git(
+                ["remote", "set-url", "origin", "https://github.com/shahakz11/FootyArcade.git"],
+                cwd=clone_dir,
+            )
+            private_dir = os.path.join(clone_dir, "private")
+            os.makedirs(private_dir, exist_ok=True)
+            with open(os.path.join(private_dir, "tiktok_ledger.json"), "w", encoding="utf-8") as f:
+                json.dump({"2026-10-04_played_with": {"publish_id": "tt_fail"}}, f)
+
+            real_run_git = state_sync._run_git
+
+            def failing_git(args, cwd, check=True, env=None):
+                if args and args[0] == "ls-remote":
+                    return subprocess.CompletedProcess(["git", *args], 0, "", "")
+                if args and args[0] == "push":
+                    return subprocess.CompletedProcess(
+                        ["git", *args],
+                        1,
+                        "",
+                        f"fatal: auth failed for token={token} header=basic {encoded}",
+                    )
+                return real_run_git(args, cwd=cwd, check=check, env=env)
+
+            captured_out = io.StringIO()
+            captured_err = io.StringIO()
+            with (
+                patch.dict(os.environ, {"GITHUB_TOKEN": token}, clear=False),
+                patch.object(state_sync, "_run_git", side_effect=failing_git),
+                contextlib.redirect_stdout(captured_out),
+                contextlib.redirect_stderr(captured_err),
+            ):
+                with self.assertRaises(RuntimeError) as ctx:
+                    state_sync.save_state(
+                        repo_dir=clone_dir,
+                        private_dir=private_dir,
+                        workflow="daily_shorts_reels",
+                        max_retries=1,
+                        base_backoff=0,
+                    )
+
+            err_msg = str(ctx.exception)
+            combined = err_msg + captured_out.getvalue() + captured_err.getvalue()
+            self.assertIn("[REDACTED]", err_msg)
+            self.assertNotIn(token, combined)
+            self.assertNotIn(encoded, combined)
+
+
 class TestWorkflowWiring(unittest.TestCase):
     def test_daily_shorts_workflow_has_state_sync_and_secret_sync(self):
         wf_path = os.path.join(BASE_DIR, ".github", "workflows", "daily_shorts_reels.yml")
         with open(wf_path, "r", encoding="utf-8") as f:
             content = f.read()
 
-        self.assertIn("contents: write", content)
+        jobs_start = content.index("\njobs:\n")
+        top_level = content[:jobs_start]
+        self.assertIn("permissions:\n  contents: read", top_level)
+        self.assertNotIn("contents: write", top_level)
+
+        self.assertIn("contents: write", content[jobs_start:])
+        self.assertIn("persist-credentials: false", content)
         self.assertIn("group: daily-shorts-reels", content)
         self.assertIn("scripts/ci_state_sync.py restore", content)
         self.assertIn("scripts/ci_state_sync.py record-tiktok-hash", content)
@@ -460,16 +625,32 @@ class TestWorkflowWiring(unittest.TestCase):
         self.assertIn("scripts/ci_state_sync.py save --workflow daily_shorts_reels", content)
         self.assertGreaterEqual(content.count("if: always()"), 2)
 
+        # GITHUB_TOKEN must be scoped exclusively to Save Automation State
+        self.assertEqual(content.count("GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}"), 1)
+        save_step = content[content.index("- name: Save Automation State") :]
+        self.assertIn("GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}", save_step)
+
     def test_auto_reply_workflow_has_state_sync(self):
         wf_path = os.path.join(BASE_DIR, ".github", "workflows", "auto_reply_comments.yml")
         with open(wf_path, "r", encoding="utf-8") as f:
             content = f.read()
 
-        self.assertIn("contents: write", content)
+        jobs_start = content.index("\njobs:\n")
+        top_level = content[:jobs_start]
+        self.assertIn("permissions:\n  contents: read", top_level)
+        self.assertNotIn("contents: write", top_level)
+
+        self.assertIn("contents: write", content[jobs_start:])
+        self.assertIn("persist-credentials: false", content)
         self.assertIn("group: social-auto-replies", content)
         self.assertIn("scripts/ci_state_sync.py restore", content)
         self.assertIn("scripts/ci_state_sync.py save --workflow auto_reply_comments", content)
         self.assertIn("if: always()", content)
+
+        # GITHUB_TOKEN must be scoped exclusively to Save Automation State
+        self.assertEqual(content.count("GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}"), 1)
+        save_step = content[content.index("- name: Save Automation State") :]
+        self.assertIn("GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}", save_step)
 
 
 if __name__ == "__main__":

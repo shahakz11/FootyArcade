@@ -39,7 +39,7 @@ on:
         type: boolean
 
 permissions:
-  contents: write
+  contents: read
 
 # Prevent concurrent runs
 concurrency:
@@ -50,12 +50,16 @@ jobs:
   build-and-publish:
     runs-on: ubuntu-latest
     timeout-minutes: 20 # Fast, lean execution (<3 minutes per run)
+    permissions:
+      contents: write
     env:
       TZ: "Asia/Jerusalem"
 
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up FFmpeg
         run: |
@@ -224,6 +228,8 @@ jobs:
 
       - name: Save Automation State
         if: always()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python3 scripts/ci_state_sync.py save --workflow daily_shorts_reels
 
