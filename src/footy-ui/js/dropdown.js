@@ -1351,13 +1351,7 @@ export function FootyDropdown(cfg) {
       }
     }, 120);
 
-    const hasShardPrefix = Boolean(FootyCatalog.getShardPrefix(q));
     const fetchPromise = FootyCatalog.loadQueryResult(catalogType, q);
-
-    // Opportunistically warm seed in background on first interaction for offline resilience
-    if (hasShardPrefix) {
-      FootyCatalog.loadSeed(catalogType).catch(() => {});
-    }
 
     const finishFetch = (failed, poolSource) => {
       clearTimeout(loadingTimer);

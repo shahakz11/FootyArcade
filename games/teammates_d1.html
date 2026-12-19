@@ -555,6 +555,17 @@
                                 <p class="fa-suggestion-tagline">Deduce the 6 missing starters (3 per team) from iconic historic football match lineups.</p>
                             </div>
                         </a>
+                        <a href="more_or_less.html" class="fa-suggestion-card" data-game-id="more_or_less">
+                            <div class="fa-suggestion-icon-wrap" style="color: #f43f5e">
+                                <span class="material-symbols-outlined fa-suggestion-icon" aria-hidden="true">leaderboard</span>
+                            </div>
+                            <div class="fa-suggestion-content">
+                                <div class="fa-suggestion-title-row">
+                                    <span class="fa-suggestion-title" style="color: #f43f5e">More or Less</span>
+                                </div>
+                                <p class="fa-suggestion-tagline">Compare verified career football stats across a 10-round sliding player chain and predict More or Less with 5 lives.</p>
+                            </div>
+                        </a>
                     </div>
                     <div class="fa-suggestions-back">
                         <a href="../">← Back to Playmaker</a>
@@ -707,6 +718,8 @@
             <a href="anyone_but.html" class="hover:underline hover:text-accent transition-colors">Anyone But</a>
             <span aria-hidden="true">·</span>
             <a href="linem_up.html" class="hover:underline hover:text-accent transition-colors">Lin'em Up</a>
+            <span aria-hidden="true">·</span>
+            <a href="more_or_less.html" class="hover:underline hover:text-accent transition-colors">More or Less</a>
         </div>
         <div class="fa-footer-links mt-2">
             <a href="/leagues/premier-league/" class="hover:underline hover:text-accent transition-colors">Premier League Trivia</a>
@@ -723,6 +736,8 @@
             <span aria-hidden="true">·</span>
             <a href="/leagues/world-cup/" class="hover:underline hover:text-accent transition-colors">World Cup Trivia</a>
             <span aria-hidden="true">·</span>
+            <a href="/guides/" class="hover:underline hover:text-accent transition-colors">All Guides</a>
+            <span aria-hidden="true">·</span>
             <a href="/guides/football-wordle-games/" class="hover:underline hover:text-accent transition-colors">Football Wordle Guide</a>
             <span aria-hidden="true">·</span>
             <a href="/guides/how-to-play/" class="hover:underline hover:text-accent transition-colors">How to Play</a>
@@ -737,6 +752,7 @@
     <script src="../games/footy-i18n.min.js?v=17"></script>
     <script src="../games/footy-ui.min.js?v=17"></script>
     <script src="../games/footy-permalink.min.js?v=17"></script>
+    <script src="../games/footy-league-mode.min.js?v=17"></script>
     
     <script id="daily-game-data">
         const TEAMMATES_DATA = {"game_day": 3, "main_player": {"player_id": 364135, "name": "Moise Kean", "nationality": "Italy", "position": "Attack", "peak_value_eur": 50000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/364135-1725532147.jpg?lm=1"}, "teammates": [{"player_id": 342229, "name": "Kylian Mbappé", "nationality": "France", "position": "Attack", "peak_value_eur": 200000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/342229-1682683695.jpg?lm=1", "shared_clubs": ["Paris Saint-Germain"], "matches_together": 31, "flag": "🇫🇷"}, {"player_id": 362842, "name": "Arthur Melo", "nationality": "Brazil", "position": "Midfield", "peak_value_eur": 70000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/362842-1692880101.jpg?lm=1", "shared_clubs": ["Juventus"], "matches_together": 24, "flag": "🇧🇷"}, {"player_id": 661053, "name": "Jarrad Branthwaite", "nationality": "England", "position": "Defender", "peak_value_eur": 50000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/661053-1687975679.jpg?lm=1", "shared_clubs": ["Everton"], "matches_together": 3, "flag": "🏴󠁧󠁢󠁥󠁮󠁧󠁿"}, {"player_id": 119296, "name": "Emre Can", "nationality": "Germany", "position": "Defender", "peak_value_eur": 40000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/119296-1709561046.jpg?lm=1", "shared_clubs": ["Juventus"], "matches_together": 14, "flag": "🇩🇪"}, {"player_id": 44716, "name": "Claudio Marchisio", "nationality": "Italy", "position": "Midfield", "peak_value_eur": 31000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/44716-1557249476.png?lm=1", "shared_clubs": ["Juventus"], "matches_together": 2, "flag": "🇮🇹"}, {"player_id": 29260, "name": "Giorgio Chiellini", "nationality": "Italy", "position": "Defender", "peak_value_eur": 28500000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/29260-1678025858.jpg?lm=1", "shared_clubs": ["Juventus"], "matches_together": 32, "flag": "🇮🇹"}, {"player_id": 45671, "name": "Cenk Tosun", "nationality": "Turkey", "position": "Attack", "peak_value_eur": 23000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/45671-1765459685.png?lm=1", "shared_clubs": ["Everton"], "matches_together": 2, "flag": "🇹🇷"}, {"player_id": 68390, "name": "Séamus Coleman", "nationality": "Ireland", "position": "Defender", "peak_value_eur": 19000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/68390-1774469102.jpg?lm=1", "shared_clubs": ["Everton"], "matches_together": 26, "flag": "🇮🇪"}, {"player_id": 50362, "name": "Fabian Delph", "nationality": "England", "position": "Midfield", "peak_value_eur": 15000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/50362-1583252426.jpg?lm=1", "shared_clubs": ["Everton"], "matches_together": 15, "flag": "🏴󠁧󠁢󠁥󠁮󠁧󠁿"}, {"player_id": 167859, "name": "Stefano Sturaro", "nationality": "Italy", "position": "Midfield", "peak_value_eur": 12000000, "image_url": "https://img.a.transfermarkt.technology/portrait/header/167859-1701772192.png?lm=1", "shared_clubs": ["Juventus"], "matches_together": 3, "flag": "🇮🇹"}]};

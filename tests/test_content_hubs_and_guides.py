@@ -305,7 +305,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
     def test_guides_exist_have_valid_schema_and_cover_all_active_modes(self):
         games_manifest = json.loads((REPO_ROOT / "games.json").read_text(encoding="utf-8"))
         active_games = [g for g in games_manifest if g.get("active", True)]
-        self.assertEqual(len(active_games), 11, "Expected 11 active games in games.json")
+        self.assertEqual(len(active_games), 12, "Expected 12 active games in games.json")
 
         for en_rel, es_rel, en_path, es_path in GUIDE_PAIRS:
             en_url = f"{SITE_ORIGIN}{en_path}"
@@ -431,7 +431,7 @@ class TestContentHubsAndGuides(unittest.TestCase):
         locs = [el.text.strip() for el in root.findall("sm:url/sm:loc", ns)]
 
         self.assertEqual(len(locs), len(set(locs)), "Duplicate URLs in sitemap.xml")
-        self.assertEqual(len(locs), 60, f"Expected 60 URLs in sitemap.xml, found {len(locs)}")
+        self.assertEqual(len(locs), 62, f"Expected 62 URLs in sitemap.xml, found {len(locs)}")
 
         expected_new = [
             f"{SITE_ORIGIN}/games/this_and_that.html",

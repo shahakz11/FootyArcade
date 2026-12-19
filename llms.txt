@@ -1,5 +1,5 @@
 # Playmaker — Daily Football & Soccer Trivia Arcade
-> Playmaker (https://playmaker.best/) is a free web-based daily football and soccer trivia arcade and football Wordle platform featuring 11 daily browser puzzles in English (https://playmaker.best/) and Spanish (https://playmaker.best/es/), grounded in verified Transfermarkt records updated to June 2026.
+> Playmaker (https://playmaker.best/) is a free web-based daily football and soccer trivia arcade and football Wordle platform featuring 12 daily browser puzzles in English (https://playmaker.best/) and Spanish (https://playmaker.best/es/), grounded in verified Transfermarkt records updated to June 2026.
 
 ## Hubs & Editorial Guides
 - **English Hub:** https://playmaker.best/
@@ -19,7 +19,7 @@
 - **World Cup Trivia Hub (EN / ES):** https://playmaker.best/leagues/world-cup/ | https://playmaker.best/es/ligas/mundial/
 - **Guides Index (EN / ES):** https://playmaker.best/guides/ | https://playmaker.best/es/guias/
 - **Football Wordle & Soccer Trivia Guide (EN / ES):** https://playmaker.best/guides/football-wordle-games/ | https://playmaker.best/es/guias/juegos-wordle-futbol/
-- **How to Play All 11 Modes Guide (EN / ES):** https://playmaker.best/guides/how-to-play/ | https://playmaker.best/es/guias/como-jugar/
+- **How to Play All 12 Modes Guide (EN / ES):** https://playmaker.best/guides/how-to-play/ | https://playmaker.best/es/guias/como-jugar/
 - **Transfer Trivia Fact-Check Guide (EN / ES):** https://playmaker.best/guides/transfer-trivia-fact-check/ | https://playmaker.best/es/guias/verificacion-datos-fichajes/
 - **Football Trivia Questions & Answers Bank (EN / ES):** https://playmaker.best/trivia/ | https://playmaker.best/es/trivia/
 - **Yesterday's Playmaker Answers & 7-Day Archive Hub (EN / ES):** https://playmaker.best/answers/ | https://playmaker.best/es/respuestas/
@@ -39,6 +39,7 @@
 | **Anyone But** | Inverse football trivia: fill 3 criteria tables while avoiding today's excluded superstar. | 5 Lives | 3-table crossover matrix with multi-hit combo guesses | https://playmaker.best/games/anyone_but.html |
 | **Lin'em Up** | Deduce the 6 missing starters (3 per team) from iconic historic football match lineups. | 5 Lives | Full tactical starting XI pitch with position, shirt number, and nationality hints | https://playmaker.best/games/linem_up.html |
 | **Teammates** | Identify 10 career teammates of today's featured star from their portraits and shared clubs, ordered from easiest to hardest. | Unlimited (10 rounds) | 10 sequential portrait rounds ordered from highest to lowest peak market value with shared club hints | https://playmaker.best/games/teammates.html |
+| **More or Less** | Compare verified career football stats across a 10-round sliding player chain and predict More or Less with 5 lives. | 5 Lives | 10-round sliding stat comparison chain across distinct players and count metrics with 5 lives | https://playmaker.best/games/more_or_less.html |
 
 ## Modos de Juego Diarios (Español)
 
@@ -55,6 +56,7 @@
 | **Cualquiera Menos** | Trivia inversa de fútbol: completa 3 tablas de criterios evitando a la estrella excluida del día. | 5 Vidas | Matriz cruzada de 3 tablas con aciertos múltiples simultáneos | https://playmaker.best/es/games/anyone_but.html |
 | **Once Inicial** | Adivina los 6 titulares faltantes (3 por equipo) en alineaciones de partidos históricos legendarios. | 5 Vidas | Once inicial táctico en campo con pistas de posición, dorsal y nacionalidad | https://playmaker.best/es/games/linem_up.html |
 | **Compañeros** | Identifica a 10 compañeros de carrera de la estrella del día por sus fotos y clubes compartidos, de más fácil a más difícil. | Sin límite (10 rondas) | 10 rondas secuenciales de retratos ordenadas de mayor a menor valor de mercado máximo con pistas de clubes compartidos | https://playmaker.best/es/games/teammates.html |
+| **Más o Menos** | Compara estadísticas verificadas de fútbol en una cadena deslizante de 10 rondas y predice Más o Menos con 5 vidas. | 5 Vidas | Cadena deslizante de 10 rondas comparando estadísticas de distintos jugadores con 5 vidas | https://playmaker.best/es/games/more_or_less.html |
 
 ## Key Facts & Database Verification
 - **Data Scope:** Official senior club appearances, transfers, and goalscoring records since 1990 alongside verified historic legends across the Premier League, La Liga, Serie A, Bundesliga, Ligue 1, UEFA competitions, and international tournaments.
@@ -62,4 +64,4 @@
 - **VAR Appeal Mechanism:** Built-in Video Assistant Referee (VAR) validation system allows players to submit real-time appeals for disputed football transfers and appearances.
 - **Access & Privacy:** 100% free with no sign-up, download, or payments. All stats, streaks, and daily progress are stored locally in the browser (localStorage).
 - **Reset Time & Archive:** All daily puzzles reset simultaneously at 00:00 UTC every day with a playable 7-day back-in-time archive.
-- **Language Support:** Full English (https://playmaker.best/) and Spanish (https://playmaker.best/es/) localization across all 11 daily game modes.
+- **Language Support:** Full English (https://playmaker.best/) and Spanish (https://playmaker.best/es/) localization across all 12 daily game modes.

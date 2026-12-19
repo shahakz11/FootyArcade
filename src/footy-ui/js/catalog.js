@@ -9,7 +9,19 @@ export const FootyCatalog = (function () {
   const inflight = { players: new Map(), clubs: new Map() };
   const seedCache = { players: null, clubs: null };
   const seedInflight = { players: null, clubs: null };
-  const manifestCache = { players: null, clubs: null };
+  const EMBEDDED_PLAYERS_MANIFEST = __FOOTY_PLAYERS_MANIFEST__;
+  function createManifest(data) {
+    const obj = data && typeof data === 'object' && !Array.isArray(data) ? data : null;
+    if (!obj) return null;
+    return {
+      split2: new Set(Array.isArray(obj.split2) ? obj.split2 : []),
+      split3: new Set(Array.isArray(obj.split3) ? obj.split3 : []),
+    };
+  }
+  const manifestCache = {
+    players: createManifest(EMBEDDED_PLAYERS_MANIFEST),
+    clubs: null,
+  };
   const manifestInflight = { players: null, clubs: null };
   const EMPTY_MANIFEST = { split2: new Set(), split3: new Set() };
   let resolvedConfig = null;
@@ -274,12 +286,7 @@ export const FootyCatalog = (function () {
     const p = fetchJson(buildUrl(type, '_manifest')).then((res) => {
       manifestInflight[type] = null;
       if (res.ok) {
-        const data =
-          res.data && typeof res.data === 'object' && !Array.isArray(res.data) ? res.data : {};
-        const manifest = {
-          split2: new Set(Array.isArray(data.split2) ? data.split2 : []),
-          split3: new Set(Array.isArray(data.split3) ? data.split3 : []),
-        };
+        const manifest = createManifest(res.data) || { split2: new Set(), split3: new Set() };
         manifestCache[type] = manifest;
         return { ok: true, manifest, cached: false };
       }

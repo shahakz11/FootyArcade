@@ -880,6 +880,15 @@
       launchDate: '2026-12-16',
       cycleDays: 365,
     },
+    {
+      id: 'more_or_less',
+      icon: 'leaderboard',
+      color: '#f43f5e',
+      defaultName: 'More or Less',
+      defaultTagline: 'Compare career stats across a sliding chain of stars',
+      launchDate: '2026-12-12',
+      cycleDays: 365,
+    },
   ];
   GAMES_REGISTRY.forEach((g) => {
     g.nameKey = `game_${g.id}`;
@@ -1019,7 +1028,56 @@
     const inflight = { players: new Map(), clubs: new Map() };
     const seedCache = { players: null, clubs: null };
     const seedInflight = { players: null, clubs: null };
-    const manifestCache = { players: null, clubs: null };
+    const EMBEDDED_PLAYERS_MANIFEST = {
+      split2: [
+        'al',
+        'an',
+        'ba',
+        'be',
+        'bo',
+        'br',
+        'ca',
+        'ch',
+        'co',
+        'da',
+        'de',
+        'di',
+        'ga',
+        'gi',
+        'ha',
+        'ja',
+        'jo',
+        'ka',
+        'le',
+        'lu',
+        'ma',
+        'mi',
+        'mo',
+        'ni',
+        'pa',
+        'pe',
+        'ra',
+        'ro',
+        'sa',
+        'se',
+        'st',
+        'to',
+        'va',
+      ],
+      split3: ['ale', 'and', 'mar', 'mat'],
+    };
+    function createManifest(data) {
+      const obj = data && typeof data === 'object' && !Array.isArray(data) ? data : null;
+      if (!obj) return null;
+      return {
+        split2: new Set(Array.isArray(obj.split2) ? obj.split2 : []),
+        split3: new Set(Array.isArray(obj.split3) ? obj.split3 : []),
+      };
+    }
+    const manifestCache = {
+      players: createManifest(EMBEDDED_PLAYERS_MANIFEST),
+      clubs: null,
+    };
     const manifestInflight = { players: null, clubs: null };
     const EMPTY_MANIFEST = { split2: new Set(), split3: new Set() };
     let resolvedConfig = null;
@@ -1284,12 +1342,7 @@
       const p = fetchJson(buildUrl(type, '_manifest')).then((res) => {
         manifestInflight[type] = null;
         if (res.ok) {
-          const data =
-            res.data && typeof res.data === 'object' && !Array.isArray(res.data) ? res.data : {};
-          const manifest = {
-            split2: new Set(Array.isArray(data.split2) ? data.split2 : []),
-            split3: new Set(Array.isArray(data.split3) ? data.split3 : []),
-          };
+          const manifest = createManifest(res.data) || { split2: new Set(), split3: new Set() };
           manifestCache[type] = manifest;
           return { ok: true, manifest, cached: false };
         }
@@ -3652,13 +3705,7 @@
         }
       }, 120);
 
-      const hasShardPrefix = Boolean(FootyCatalog.getShardPrefix(q));
       const fetchPromise = FootyCatalog.loadQueryResult(catalogType, q);
-
-      // Opportunistically warm seed in background on first interaction for offline resilience
-      if (hasShardPrefix) {
-        FootyCatalog.loadSeed(catalogType).catch(() => {});
-      }
 
       const finishFetch = (failed, poolSource) => {
         clearTimeout(loadingTimer);
@@ -6491,6 +6538,18 @@
       [mkB('10 teammates', '10 compañeros'), tapH('Hint', 'Pista'), mkB('10 rounds', '10 rondas')],
       r10,
     ],
+    [
+      'more_or_less',
+      5,
+      0,
+      'chain',
+      { h: r10, n: [['A · 258', 'h'], ['B · ?', 'a'], ['C']], ar: '→' },
+      [
+        mkB('More or Less', 'Más o Menos'),
+        mkB('Challenger slides left', 'Retador pasa a base'),
+        l5,
+      ],
+    ],
   ].forEach(([id, initialLives, hv, kind, ex, rulesBi, lbl]) => {
     ONBOARDING_REGISTRY[id] = {
       initialLives,
@@ -8091,6 +8150,21 @@
           : isFullWin
             ? `🏆 ALL ${maxScore} TEAMMATES NAMED!`
             : `${isPartial ? '🎖️' : '🎯'} ${score}/${maxScore} teammates named`;
+        break;
+      }
+      case 'more_or_less': {
+        titleLine = titleFor('More or Less', 'Más o Menos');
+        statusLine = isEs
+          ? statusFor(
+              `🏆 ¡CADENA COMPLETADA! ${score}/${maxScore}`,
+              `🎖️ ¡CADENA SUPERADA! · ${score}/${maxScore} comparaciones correctas`,
+              `📊 ${score}/${maxScore} comparaciones correctas`
+            )
+          : statusFor(
+              `🏆 CHAIN CONQUERED! ${score}/${maxScore}`,
+              `🎖️ CHAIN SURVIVED! · ${score}/${maxScore} comparisons right`,
+              `📊 ${score}/${maxScore} comparisons right`
+            );
         break;
       }
       default: {
