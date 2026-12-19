@@ -236,7 +236,7 @@ def _parse_date(value):
 
 def _utc_today():
     """Return the current UTC calendar date."""
-    return datetime.datetime.now(datetime.timezone.utc).date()
+    return datetime.datetime.now(datetime.UTC).date()
 
 
 def _ensure_csv_field_limit():
