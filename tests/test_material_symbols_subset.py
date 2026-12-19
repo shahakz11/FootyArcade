@@ -134,6 +134,7 @@ def collect_referenced_icons(root_dir: str = ROOT_DIR) -> set[str]:
     source_files = (
         [os.path.join(root_dir, rel) for rel in STATIC_HTML_FILES]
         + sorted(glob.glob(os.path.join(root_dir, "templates", "*_template.html")))
+        + sorted(glob.glob(os.path.join(root_dir, "src", "engines", "*.js")))
         + [os.path.join(root_dir, rel) for rel in JS_SOURCE_FILES]
     )
 

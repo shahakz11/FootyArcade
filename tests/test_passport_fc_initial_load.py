@@ -73,8 +73,12 @@ class TestPassportFcInitialLoad(unittest.TestCase):
         )
 
         # 6. initUI() JS fallback should not default to BARCELONA
-        self.assertIn("activeGameData.club || '...'", content)
-        self.assertNotIn("activeGameData.club || 'BARCELONA'", content)
+        with open(
+            os.path.join(REPO_ROOT, "src", "engines", "passport_fc.js"), "r", encoding="utf-8"
+        ) as f:
+            engine = f.read()
+        self.assertIn("activeGameData.club || '...'", engine)
+        self.assertNotIn("activeGameData.club || 'BARCELONA'", engine)
 
     def test_compiled_passport_games_no_static_barcelona_flash(self):
         """Verify compiled games in games/ and es/games/ don't contain hardcoded static Barcelona in hero/step DOM."""
@@ -160,7 +164,7 @@ class TestPassportFcInitialLoad(unittest.TestCase):
         # Startup, reload restore, and VAR approval callers must keep default focusInput: false
         for caller_sig in (
             "function initUI()",
-            "function handleVarApproved(matched, res)",
+            "function handleVarApproved(matched, _res)",
             "function restoreInProgressState()",
         ):
             caller_body = _extract_function_body(content, caller_sig)
@@ -190,11 +194,12 @@ class TestPassportFcInitialLoad(unittest.TestCase):
             )
 
     def test_template_and_compiled_pages_gate_input_focus(self):
-        """Verify template and all 16 compiled EN/ES Passport FC pages gate input.focus() in updateActiveStepPanel()."""
-        template_path = os.path.join(REPO_ROOT, "templates", "passport_fc_template.html")
-        with open(template_path, "r", encoding="utf-8") as f:
-            self._assert_gated_focus_contract(f.read(), "templates/passport_fc_template.html")
+        """Verify passport_fc engine gates input.focus() in updateActiveStepPanel() and all pages load it."""
+        engine_path = os.path.join(REPO_ROOT, "src", "engines", "passport_fc.js")
+        with open(engine_path, "r", encoding="utf-8") as f:
+            self._assert_gated_focus_contract(f.read(), "src/engines/passport_fc.js")
 
+        template_path = os.path.join(REPO_ROOT, "templates", "passport_fc_template.html")
         en_games = sorted(glob.glob(os.path.join(REPO_ROOT, "games", "passport_fc*.html")))
         es_games = sorted(glob.glob(os.path.join(REPO_ROOT, "es", "games", "passport_fc*.html")))
         self.assertEqual(
@@ -204,10 +209,14 @@ class TestPassportFcInitialLoad(unittest.TestCase):
             len(es_games), 8, f"Expected 8 ES Passport FC pages, found {len(es_games)}"
         )
 
-        for game_file in en_games + es_games:
+        for game_file in [template_path] + en_games + es_games:
             rel_path = os.path.relpath(game_file, REPO_ROOT)
             with open(game_file, "r", encoding="utf-8") as f:
-                self._assert_gated_focus_contract(f.read(), rel_path)
+                self.assertIn(
+                    "engines/passport_fc.min.js?v=",
+                    f.read(),
+                    f"{rel_path} missing versioned engines/passport_fc.min.js",
+                )
 
     def test_playwright_mobile_initial_load_and_restore_stay_at_top(self):
         """Verify 390x844 mobile load and saved-state restore stay at scrollY=0 without focusing #guess-input."""

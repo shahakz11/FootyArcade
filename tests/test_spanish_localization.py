@@ -323,10 +323,15 @@ class TestSpanishLocalization(unittest.TestCase):
         self.assertIn("EL JUGADOR MISTERIOSO ERA", pc_content)
         self.assertIn("JUGADOR MISTERIOSO DEL DÍA", pc_content)
         self.assertIn("COMPLETADO", pc_content)
-        self.assertIn("Paso ${step.step_number} — Bloqueado", pc_content)
-        self.assertIn("Tu elección:", pc_content)
-        self.assertIn("Jugó en:", pc_content)
-        self.assertIn("Mostrar los ${validList.length} futbolistas válidos", pc_content)
+        self.assertIn("engines/player_chain.min.js?v=", pc_content)
+        with open(
+            os.path.join(self.root_dir, "src", "engines", "player_chain.js"), "r", encoding="utf-8"
+        ) as f:
+            pc_engine = f.read()
+        self.assertIn("pc_step_locked", pc_engine)
+        self.assertIn("Tu elección:", pc_engine)
+        self.assertIn("Jugó en:", pc_engine)
+        self.assertIn("Mostrar los ${validList.length} futbolistas válidos", pc_engine)
         self.assertIn('id="fa-game-suggestions"', pc_content)
 
         # Check passport_fc
@@ -336,9 +341,13 @@ class TestSpanishLocalization(unittest.TestCase):
         self.assertIn(">PASAPORTE FC<", pfc_content)
         self.assertIn("Sella el Pasaporte del Club", pfc_content)
         self.assertIn("PASAPORTE DEL CLUB DE HOY", pfc_content)
-        self.assertIn("SELLO #${idx + 1}", pfc_content)
-        self.assertIn("Bloqueado", pfc_content)
-        self.assertIn("Futbolistas Elegibles", pfc_content)
+        self.assertIn("engines/passport_fc.min.js?v=", pfc_content)
+        with open(
+            os.path.join(self.root_dir, "src", "engines", "passport_fc.js"), "r", encoding="utf-8"
+        ) as f:
+            pfc_engine = f.read()
+        self.assertIn("pf_stamp_title", pfc_engine)
+        self.assertIn("passport_eligible_players", pfc_engine)
         self.assertIn("¿Qué es Pasaporte FC?", pfc_content)
         self.assertIn("Cobertura de la Base de Datos:", pfc_content)
         self.assertIn("Verificación VAR:", pfc_content)
@@ -545,6 +554,10 @@ class TestSpanishLocalization(unittest.TestCase):
 
         function runCase(htmlPath, lang, pathname, withI18n) {
             const html = fs.readFileSync(htmlPath, 'utf8');
+            if (!html.includes('engines/teammates.min.js?v=')) {
+                throw new Error(`Missing versioned engines/teammates.min.js in ${htmlPath}`);
+            }
+            const engineSrc = fs.readFileSync('src/engines/teammates.js', 'utf8');
             const fns = [
                 'tr',
                 'isSpanish',
@@ -552,7 +565,7 @@ class TestSpanishLocalization(unittest.TestCase):
                 'setPortraitWithFallback',
                 'renderProgressBar',
                 'renderState',
-            ].map((name) => extractFn(html, name)).join('\n');
+            ].map((name) => extractFn(engineSrc, name)).join('\n');
 
             const makeEl = (id) => ({
                 id,
@@ -1123,10 +1136,15 @@ class TestSpanishLocalization(unittest.TestCase):
             lu_content = f.read()
         self.assertIn(">VIDAS</span>", lu_content)
         self.assertNotIn(">LIVES</span>", lu_content)
-        self.assertIn("FootyI18n.translateZone", lu_content)
-        self.assertIn("FootyI18n.translatePosition", lu_content)
-        self.assertIn("FootyI18n.translateNationality", lu_content)
-        self.assertIn("¡LÍNEAS COMPLETAS!", lu_content)
+        self.assertIn("engines/linem_up.min.js?v=", lu_content)
+        with open(
+            os.path.join(self.root_dir, "src", "engines", "linem_up.js"), "r", encoding="utf-8"
+        ) as f:
+            lu_engine = f.read()
+        self.assertIn("FootyI18n.translateZone", lu_engine)
+        self.assertIn("FootyI18n.translatePosition", lu_engine)
+        self.assertIn("FootyI18n.translateNationality", lu_engine)
+        self.assertIn("outcome_lineups_completed", lu_engine)
 
         footy_ui_path = os.path.join(self.root_dir, "games", "footy-ui.js")
         with open(footy_ui_path, "r", encoding="utf-8") as f:
@@ -1136,9 +1154,14 @@ class TestSpanishLocalization(unittest.TestCase):
         tat_path = os.path.join(self.root_dir, "es", "games", "this_and_that.html")
         with open(tat_path, "r", encoding="utf-8") as f:
             tat_content = f.read()
-        self.assertIn("— ANTERIOR", tat_content)
-        self.assertIn("FootyI18n.translateNationality", tat_content)
-        self.assertIn("FootyI18n.translatePosition", tat_content)
+        self.assertIn("engines/this_and_that.min.js?v=", tat_content)
+        with open(
+            os.path.join(self.root_dir, "src", "engines", "this_and_that.js"), "r", encoding="utf-8"
+        ) as f:
+            tat_engine = f.read()
+        self.assertIn("— ANTERIOR", tat_engine)
+        self.assertIn("FootyI18n.translateNationality", tat_engine)
+        self.assertIn("FootyI18n.translatePosition", tat_engine)
 
     @staticmethod
     def _parse_head_meta_tags(html_content):
@@ -1656,7 +1679,7 @@ class TestSpanishLocalization(unittest.TestCase):
         self.assertEqual(data["en_partial"], "SOLID EFFORT!")
         self.assertEqual(data["es_partial"], "¡BUEN INTENTO!")
 
-        tpl_path = os.path.join(self.root_dir, "templates", "linem_up_template.html")
+        tpl_path = os.path.join(self.root_dir, "src", "engines", "linem_up.js")
         with open(tpl_path, "r", encoding="utf-8") as f:
             tpl = f.read()
         self.assertIn("FootyI18n.t('outcome_lineups_completed')", tpl)
@@ -1866,7 +1889,7 @@ class TestSpanishLocalization(unittest.TestCase):
         self.assertEqual(data["en"]["passport_difficulty_unicorn"], "The Unicorn")
         self.assertEqual(data["es"]["passport_difficulty_unicorn"], "El Unicornio")
 
-        tpl_path = os.path.join(self.root_dir, "templates", "passport_fc_template.html")
+        tpl_path = os.path.join(self.root_dir, "src", "engines", "passport_fc.js")
         with open(tpl_path, "r", encoding="utf-8") as f:
             tpl = f.read()
         for key in [
@@ -1878,7 +1901,7 @@ class TestSpanishLocalization(unittest.TestCase):
             "passport_difficulty_easy",
             "passport_difficulty_unicorn",
         ]:
-            self.assertIn(key, tpl, f"templates/passport_fc_template.html must reference {key}")
+            self.assertIn(key, tpl, f"src/engines/passport_fc.js must reference {key}")
 
     def test_localize_for_spanish_does_not_corrupt_script_identifiers(self):
         """Verify HTML-only replacements in localize_for_spanish never mutate JavaScript keys inside <script> blocks."""
@@ -1920,8 +1943,12 @@ class TestSpanishLocalization(unittest.TestCase):
         self.assertNotIn("activePaso:", script_text)
         self.assertNotIn("initialVidas:", script_text)
 
-        # Legitimate JS replacements still apply inside <script>
-        self.assertIn("`PUZZLE #${puzzleNum} — ANTERIOR`", script_text)
+        # <script> blocks are never mutated by localize_for_spanish (runtime i18n uses FootyI18n.t)
+        self.assertEqual(
+            script_text,
+            "const state = { activeStep: activeStep, initialLives: INITIAL_LIVES, Step: 1, Lives: 5 };"
+            "const label = `PUZZLE #${puzzleNum} — PAST`;",
+        )
 
     def test_compiled_spanish_scripts_zero_corrupted_keys_or_leaked_modal_toast_copy(self):
         """Verify all compiled es/games/*.html <script> blocks have zero corrupted JS keys and zero leaked English modal/toast strings."""
@@ -1986,11 +2013,23 @@ class TestSpanishLocalization(unittest.TestCase):
                 r"transfer_destination_d\d+\.html", fname
             ):
                 self.assertIn(
-                    "activeStep: activeStep",
-                    joined_scripts,
-                    f"{rel_path} must preserve activeStep: activeStep in saveCurrentProgress()",
+                    f"engines/transfer_destination.min.js?v={fetch_daily.ASSET_VERSION}",
+                    content,
+                    f"{rel_path} must load versioned engines/transfer_destination.min.js",
                 )
                 td_pages_checked += 1
+
+        with open(
+            os.path.join(self.root_dir, "src", "engines", "transfer_destination.js"),
+            "r",
+            encoding="utf-8",
+        ) as f:
+            td_engine = f.read()
+        self.assertIn(
+            "activeStep: activeStep",
+            td_engine,
+            "src/engines/transfer_destination.js must preserve activeStep: activeStep in saveCurrentProgress()",
+        )
 
         self.assertGreaterEqual(
             td_pages_checked,

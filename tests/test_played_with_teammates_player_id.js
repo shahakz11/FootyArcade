@@ -133,6 +133,20 @@ function makeMockElement(id) {
 }
 
 function extractMainScript(html) {
+  const extMatch = html.match(
+    /<script\s+src=["'][^"']*engines\/([a-z0-9_-]+)\.min\.js(?:\?[^"']*)?["']\s*><\/script>/i
+  );
+  if (extMatch) {
+    const engineCode = fs.readFileSync(
+      path.join(__dirname, '..', 'src', 'engines', `${extMatch[1]}.js`),
+      'utf8'
+    );
+    assert(
+      engineCode.includes('async function submitGuess'),
+      `Expected src/engines/${extMatch[1]}.js to define async function submitGuess`
+    );
+    return engineCode;
+  }
   const matches = [...html.matchAll(/<script(?:\s+[^>]*)?>([\s\S]*?)<\/script>/gi)];
   const inline = matches.map((m) => m[1]).filter((s) => s.includes('async function submitGuess'));
   assert.strictEqual(inline.length, 1, 'Expected exactly one inline game script with submitGuess');
@@ -297,6 +311,8 @@ function createTemplateSandbox({ scriptCode, gameDataVar, gameData, playersList,
     .replace(/const\s+PUZZLE_NUMBER\s*=\s*null;/, '')
     .replace(/const\s+IS_BACK_IN_TIME\s*=\s*null;/, '');
 
+  const i18nCode = fs.readFileSync(path.join(__dirname, '..', 'games', 'footy-i18n.js'), 'utf8');
+  vm.runInContext(i18nCode, sandbox);
   vm.runInContext(cleanedScript, sandbox);
   domReadyHandlers.forEach((fn) => fn());
 

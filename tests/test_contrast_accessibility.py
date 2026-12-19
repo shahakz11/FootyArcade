@@ -130,24 +130,33 @@ class TestContrastAccessibility(unittest.TestCase):
             os.path.join(PROJECT_ROOT, "games", "this_and_that.html"),
             os.path.join(PROJECT_ROOT, "es", "games", "this_and_that.html"),
         ]
+        with open(
+            os.path.join(PROJECT_ROOT, "src", "engines", "this_and_that.js"),
+            "r",
+            encoding="utf-8",
+        ) as f:
+            tat_engine = f.read()
+        self.assertIn("#c084fc", tat_engine, "Expected #c084fc in src/engines/this_and_that.js")
+        self.assertIn(
+            'id="card-name-${i}" class="font-headline text-base sm:text-lg text-on-surface-variant',
+            tat_engine,
+            "Locked card name must use text-on-surface-variant in src/engines/this_and_that.js",
+        )
+        self.assertIn(
+            "nameEl.classList.remove('text-on-surface-variant');",
+            tat_engine,
+            "revealPlayerCard must strip text-on-surface-variant in src/engines/this_and_that.js",
+        )
+        self.assertNotIn("text-white/40", tat_engine)
+
         for path in paths:
             with open(path, "r", encoding="utf-8") as f:
                 content = f.read()
 
             self.assertNotIn("#a855f7", content, f"Legacy #a855f7 found in {path}")
             self.assertNotIn("168, 85, 247", content, f"Legacy RGB 168, 85, 247 found in {path}")
-            self.assertIn("#c084fc", content, f"Expected #c084fc in {path}")
             self.assertIn("192, 132, 252", content, f"Expected RGB 192, 132, 252 in {path}")
-            self.assertIn(
-                'id="card-name-${i}" class="font-headline text-base sm:text-lg text-on-surface-variant',
-                content,
-                f"Locked card name must use text-on-surface-variant in {path}",
-            )
-            self.assertIn(
-                "nameEl.classList.remove('text-on-surface-variant');",
-                content,
-                f"revealPlayerCard must strip text-on-surface-variant in {path}",
-            )
+            self.assertIn("engines/this_and_that.min.js?v=", content)
             self.assertNotIn(
                 "text-white/40", content, f"Low-contrast text-white/40 found in {path}"
             )
@@ -165,14 +174,24 @@ class TestContrastAccessibility(unittest.TestCase):
             *compiled_en,
             *compiled_es,
         ]
+        with open(
+            os.path.join(PROJECT_ROOT, "src", "engines", "anyone_but.js"),
+            "r",
+            encoding="utf-8",
+        ) as f:
+            ab_engine = f.read()
+        self.assertIn("#ff6699", ab_engine, "Expected #ff6699 in src/engines/anyone_but.js")
+        self.assertNotIn("#ff0055", ab_engine)
+        self.assertNotIn("text-accent/70", ab_engine)
+
         for path in paths:
             with open(path, "r", encoding="utf-8") as f:
                 content = f.read()
 
             self.assertNotIn("#ff0055", content, f"Legacy #ff0055 found in {path}")
             self.assertNotIn("255, 0, 85", content, f"Legacy RGB 255, 0, 85 found in {path}")
-            self.assertIn("#ff6699", content, f"Expected #ff6699 in {path}")
             self.assertIn("255, 102, 153", content, f"Expected RGB 255, 102, 153 in {path}")
+            self.assertIn("engines/anyone_but.min.js?v=", content)
             self.assertNotIn(
                 "text-accent/70",
                 content,
@@ -513,6 +532,16 @@ class TestContrastAccessibility(unittest.TestCase):
             17,
             f"Expected 1 template + 16 compiled Anyone But files, found {len(ab_files)}",
         )
+        with open(
+            os.path.join(PROJECT_ROOT, "src", "engines", "anyone_but.js"),
+            "r",
+            encoding="utf-8",
+        ) as f:
+            ab_engine = f.read()
+        self.assertNotIn("text-accent/60", ab_engine)
+        self.assertIn(
+            "fa-icon-action-btn", ab_engine, "src/engines/anyone_but.js missing fa-icon-action-btn"
+        )
         for path in ab_files:
             with open(path, "r", encoding="utf-8") as f:
                 html = f.read()
@@ -521,7 +550,9 @@ class TestContrastAccessibility(unittest.TestCase):
                 "text-accent/60", html, f"{rel} still contains low-contrast text-accent/60"
             )
             self.assertIn(
-                "fa-icon-action-btn", html, f"{rel} missing shared fa-icon-action-btn class"
+                "engines/anyone_but.min.js?v=",
+                html,
+                f"{rel} missing versioned engines/anyone_but.min.js",
             )
 
     def test_guess_input_non_text_contrast_all_daily_games(self):

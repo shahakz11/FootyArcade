@@ -197,16 +197,20 @@ function makeAnchor() {
 }
 
 function extractSetupNavButtons(html) {
-    const start = html.indexOf('function setupNavButtons()');
+    let source = html;
+    if (source.indexOf('function setupNavButtons()') === -1 && source.includes('engines/anyone_but.min.js?v=')) {
+        source = fs.readFileSync(path.join(process.cwd(), 'src', 'engines', 'anyone_but.js'), 'utf8');
+    }
+    const start = source.indexOf('function setupNavButtons()');
     assert.ok(start !== -1, 'setupNavButtons() not found');
     let depth = 0;
     let inFunc = false;
     let end = -1;
-    for (let i = start; i < html.length; i++) {
-        if (html[i] === '{') {
+    for (let i = start; i < source.length; i++) {
+        if (source[i] === '{') {
             depth++;
             inFunc = true;
-        } else if (html[i] === '}') {
+        } else if (source[i] === '}') {
             depth--;
             if (inFunc && depth === 0) {
                 end = i + 1;
@@ -215,7 +219,7 @@ function extractSetupNavButtons(html) {
         }
     }
     assert.ok(end !== -1, 'Could not find end of setupNavButtons()');
-    return html.slice(start, end);
+    return source.slice(start, end);
 }
 
 const permalinkRuntimeCode = fs.readFileSync(

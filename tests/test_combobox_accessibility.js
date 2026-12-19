@@ -425,15 +425,24 @@ async function runTests() {
       !inputTag.includes('focus:ring-0'),
       `${file} #guess-input must not contain focus:ring-0`
     );
+    const gameId = file.replace('_template.html', '');
+    const engineCode = fs.readFileSync(
+      path.join(rootDir, 'src', 'engines', `${gameId}.js`),
+      'utf8'
+    );
+    assert(
+      html.includes(`engines/${gameId}.min.js?v=`),
+      `${file} must load versioned engines/${gameId}.min.js`
+    );
     if (top10Templates.has(file)) {
       assert(
-        html.includes('footy-top10-engine.js') && html.includes('FootyTop10.init('),
-        `${file} must load footy-top10-engine.js and call FootyTop10.init()`
+        html.includes('footy-top10-engine.min.js') && engineCode.includes('FootyTop10.init('),
+        `${file} must load footy-top10-engine.min.js and its engine must call FootyTop10.init()`
       );
     } else {
       assert(
-        html.includes('hasFetchError'),
-        `${file} submit handler must check dropdown.hasFetchError()`
+        engineCode.includes('hasFetchError'),
+        `${file} engine submit handler must check dropdown.hasFetchError()`
       );
     }
   }

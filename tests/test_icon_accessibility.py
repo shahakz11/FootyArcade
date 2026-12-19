@@ -500,11 +500,9 @@ class TestIconAccessibility(unittest.TestCase):
                 "FootyI18n.t('slot_hint_aria', { label:",
             ],
             "top_transfers": [
-                "footy-top10-engine.js",
                 "FootyTop10.init(",
             ],
             "top_scorers": [
-                "footy-top10-engine.js",
                 "FootyTop10.init(",
             ],
             "linem_up": [
@@ -526,6 +524,16 @@ class TestIconAccessibility(unittest.TestCase):
         }
         total_checked = 0
         for game_id, required_snippets in game_checks.items():
+            engine_path = os.path.join(ROOT_DIR, "src", "engines", f"{game_id}.js")
+            with open(engine_path, "r", encoding="utf-8") as ef:
+                engine_src = ef.read()
+            for snippet in required_snippets:
+                self.assertIn(
+                    snippet,
+                    engine_src,
+                    f"src/engines/{game_id}.js missing expected snippet: {snippet}",
+                )
+
             en_files = sorted(glob.glob(os.path.join(ROOT_DIR, "games", f"{game_id}*.html")))
             es_files = sorted(glob.glob(os.path.join(ROOT_DIR, "es", "games", f"{game_id}*.html")))
             self.assertGreaterEqual(len(en_files), 8, f"Expected >= 8 EN pages for {game_id}")
@@ -535,8 +543,17 @@ class TestIconAccessibility(unittest.TestCase):
                 rel = os.path.relpath(fpath, ROOT_DIR)
                 with open(fpath, "r", encoding="utf-8") as fh:
                     content = fh.read()
-                for snippet in required_snippets:
-                    self.assertIn(snippet, content, f"{rel} missing expected snippet: {snippet}")
+                self.assertIn(
+                    f"engines/{game_id}.min.js?v=",
+                    content,
+                    f"{rel} missing versioned engines/{game_id}.min.js",
+                )
+                if game_id in ("top_transfers", "top_scorers"):
+                    self.assertIn(
+                        "footy-top10-engine.min.js",
+                        content,
+                        f"{rel} missing footy-top10-engine.min.js",
+                    )
                 if game_id == "played_with" and rel.startswith("es/"):
                     self.assertNotIn(
                         "Reveal Partidos", content, f"{rel} still contains broken 'Reveal Partidos'"
