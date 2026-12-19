@@ -255,13 +255,16 @@ class TestElevenRoundContractCompliance(unittest.TestCase):
                     )
                     self.assertIn(p["zone"], {"GK", "DEF", "MID", "FWD"})
                     self.assertTrue(p["position"], f"Day {day} R{idx} {side} position missing")
-                    # Transfermarkt photo check
+                    # Portrait image path check (locally cached under assets/portraits/ or TM CDN fallback)
                     img = p.get("image_url") or p.get("imageUrl")
+                    is_local_portrait = bool(img) and img.startswith("assets/portraits/")
+                    is_tm_cdn = (
+                        bool(img) and img.startswith("http") and "transfermarkt" in img.lower()
+                    )
                     self.assertTrue(
-                        img.startswith("http"),
+                        is_local_portrait or is_tm_cdn,
                         f"Day {day} R{idx} {side} image URL missing or invalid: {img}",
                     )
-                    self.assertIn("transfermarkt", img.lower())
                     # Market value check
                     mv = p.get("market_value_eur") or p.get("marketValueEur")
                     self.assertGreaterEqual(mv, 0.0)
