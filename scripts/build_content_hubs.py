@@ -2145,6 +2145,10 @@ def render_footer(lang, asset_prefix):
         legal = (
             '<a href="/es/about.html" class="hover:underline hover:text-accent transition-colors">Acerca de</a>'
             '<span aria-hidden="true">·</span>'
+            '<a href="/es/report-bug.html" class="hover:underline hover:text-accent transition-colors">Reportar Error</a>'
+            '<span aria-hidden="true">·</span>'
+            '<a href="/es/contact.html" class="hover:underline hover:text-accent transition-colors">Contacto</a>'
+            '<span aria-hidden="true">·</span>'
             '<a href="/es/privacy.html" class="hover:underline hover:text-accent transition-colors">Política de Privacidad</a>'
             '<span aria-hidden="true">·</span>'
             '<a href="/es/terms.html" class="hover:underline hover:text-accent transition-colors">Términos y Condiciones</a>'
@@ -2161,6 +2165,7 @@ def render_footer(lang, asset_prefix):
             ("/es/ligas/bundesliga/", "Bundesliga"),
             ("/es/ligas/ligue-1/", "Ligue 1"),
             ("/es/ligas/mundial/", "Mundial"),
+            ("/es/guias/", "Todas las Guías"),
             ("/es/guias/juegos-wordle-futbol/", "Juegos Wordle de Fútbol"),
             ("/es/guias/como-jugar/", "Cómo Jugar"),
             ("/es/guias/verificacion-datos-fichajes/", "Verificación de Fichajes"),
@@ -2171,6 +2176,10 @@ def render_footer(lang, asset_prefix):
         rights = "PLAYMAKER &copy; 2026. ALL RIGHTS RESERVED."
         legal = (
             '<a href="/about.html" class="hover:underline hover:text-accent transition-colors">About</a>'
+            '<span aria-hidden="true">·</span>'
+            '<a href="/report-bug.html" class="hover:underline hover:text-accent transition-colors">Report Bug</a>'
+            '<span aria-hidden="true">·</span>'
+            '<a href="/contact.html" class="hover:underline hover:text-accent transition-colors">Contact</a>'
             '<span aria-hidden="true">·</span>'
             '<a href="/privacy.html" class="hover:underline hover:text-accent transition-colors">Privacy Policy</a>'
             '<span aria-hidden="true">·</span>'
@@ -2188,6 +2197,7 @@ def render_footer(lang, asset_prefix):
             ("/leagues/bundesliga/", "Bundesliga Trivia"),
             ("/leagues/ligue-1/", "Ligue 1 Trivia"),
             ("/leagues/world-cup/", "World Cup Trivia"),
+            ("/guides/", "All Guides"),
             ("/guides/football-wordle-games/", "Football Wordle Guide"),
             ("/guides/how-to-play/", "How to Play"),
             ("/guides/transfer-trivia-fact-check/", "Transfer Fact-Check"),

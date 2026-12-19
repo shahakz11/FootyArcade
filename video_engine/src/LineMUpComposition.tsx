@@ -1,13 +1,5 @@
-import React from "react";
-import {
-  AbsoluteFill,
-  Img,
-  interpolate,
-  spring,
-  staticFile,
-  useCurrentFrame,
-  useVideoConfig
-} from "remotion";
+import React from 'react';
+import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
 import {
   LineUpVideoPayload,
   getAwayClub,
@@ -20,13 +12,13 @@ import {
   getPlayerRight,
   getRoundIndex,
   getRoundLabel,
-  getRoundTimings
-} from "./types";
-import { BackgroundLayer } from "./components/BackgroundLayer";
-import { AvatarLayer } from "./components/AvatarLayer";
-import { ComparisonCard } from "./components/ComparisonCard";
-import { HUDOverlay } from "./components/HUDOverlay";
-import { AudioMixer } from "./components/AudioMixer";
+  getRoundTimings,
+} from './types';
+import { BackgroundLayer } from './components/BackgroundLayer';
+import { AvatarLayer } from './components/AvatarLayer';
+import { ComparisonCard } from './components/ComparisonCard';
+import { HUDOverlay } from './components/HUDOverlay';
+import { AudioMixer } from './components/AudioMixer';
 
 export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
   const frame = useCurrentFrame();
@@ -43,7 +35,7 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
   let currentRound = rounds[0];
   let currentRoundIndex = 1;
   let isOutro = false;
-  let isIntro = currentTimeSec < 2.0;
+  const isIntro = currentTimeSec < 2.0;
 
   if (currentTimeSec >= outroStartSec) {
     isOutro = true;
@@ -67,9 +59,11 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
   const roundLocalFrame = Math.max(0, frame - Math.round(roundTimings.startSec * fps));
   const isDecided = currentTimeSec >= roundTimings.decisionSec;
 
-  const winningSide = currentRound ? getDecisionSide(currentRound.decision) : "left";
-  const statMargin = currentRound ? getDecisionMargin(currentRound.decision) : "";
-  const criterion = currentRound ? getDecisionCriterion(currentRound.decision) : "Career Peak Value";
+  const winningSide = currentRound ? getDecisionSide(currentRound.decision) : 'left';
+  const statMargin = currentRound ? getDecisionMargin(currentRound.decision) : '';
+  const criterion = currentRound
+    ? getDecisionCriterion(currentRound.decision)
+    : 'Career Peak Value';
 
   const playerLeft = currentRound ? getPlayerLeft(currentRound) : {};
   const playerRight = currentRound ? getPlayerRight(currentRound) : {};
@@ -78,7 +72,7 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
   const introSpring = spring({
     frame,
     fps,
-    config: { damping: 14, stiffness: 100 }
+    config: { damping: 14, stiffness: 100 },
   });
 
   // Outro animation
@@ -86,11 +80,11 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
   const outroSpring = spring({
     frame: outroLocalFrame,
     fps,
-    config: { damping: 14, stiffness: 100 }
+    config: { damping: 14, stiffness: 100 },
   });
 
   return (
-    <AbsoluteFill style={{ backgroundColor: "#060A12", overflow: "hidden" }}>
+    <AbsoluteFill style={{ backgroundColor: '#060A12', overflow: 'hidden' }}>
       {/* Layer 1: Stadium Atmosphere (Z: 10) */}
       <BackgroundLayer />
 
@@ -100,51 +94,51 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
       {/* Layer 3: Dynamic Comparison Cards & Intro / Outro Modals (Z: 30) */}
       <div
         style={{
-          position: "absolute",
+          position: 'absolute',
           top: 0,
           left: 0,
           width: 1080,
           height: 1920,
           zIndex: 30,
-          pointerEvents: "none"
+          pointerEvents: 'none',
         }}
       >
         {/* Intro Hook Display */}
         {isIntro && (
           <div
             style={{
-              position: "absolute",
+              position: 'absolute',
               top: 420,
               left: 60,
               width: 960,
-              background: "rgba(14, 20, 34, 0.82)",
-              backdropFilter: "blur(20px)",
-              WebkitBackdropFilter: "blur(20px)",
-              border: "2px solid rgba(255, 255, 255, 0.2)",
+              background: 'rgba(14, 20, 34, 0.82)',
+              backdropFilter: 'blur(20px)',
+              WebkitBackdropFilter: 'blur(20px)',
+              border: '2px solid rgba(255, 255, 255, 0.2)',
               borderRadius: 32,
-              padding: "40px 32px",
-              boxSizing: "border-box",
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              textAlign: "center",
-              boxShadow: "0 25px 60px rgba(0, 0, 0, 0.7)",
+              padding: '40px 32px',
+              boxSizing: 'border-box',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              textAlign: 'center',
+              boxShadow: '0 25px 60px rgba(0, 0, 0, 0.7)',
               transform: `translateY(${interpolate(introSpring, [0, 1], [60, 0])}px) scale(${introSpring})`,
-              opacity: introSpring
+              opacity: introSpring,
             }}
           >
             <div
               style={{
-                background: "rgba(57, 255, 20, 0.18)",
-                border: "1px solid #39FF14",
+                background: 'rgba(57, 255, 20, 0.18)',
+                border: '1px solid #39FF14',
                 borderRadius: 16,
-                padding: "8px 24px",
-                color: "#39FF14",
+                padding: '8px 24px',
+                color: '#39FF14',
                 fontSize: 18,
                 fontWeight: 900,
-                letterSpacing: "0.12em",
-                textTransform: "uppercase",
-                marginBottom: 20
+                letterSpacing: '0.12em',
+                textTransform: 'uppercase',
+                marginBottom: 20,
               }}
             >
               8-ROUND HISTORIC CLASH
@@ -152,13 +146,13 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
 
             <div
               style={{
-                color: "#FFFFFF",
+                color: '#FFFFFF',
                 fontSize: 48,
                 fontWeight: 900,
                 lineHeight: 1.15,
-                textTransform: "uppercase",
-                textShadow: "0 4px 20px rgba(0,0,0,0.8)",
-                marginBottom: 16
+                textTransform: 'uppercase',
+                textShadow: '0 4px 20px rgba(0,0,0,0.8)',
+                marginBottom: 16,
               }}
             >
               WHO HAD THE HIGHER CAREER PEAK?
@@ -166,15 +160,15 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
 
             <div
               style={{
-                color: "#F8FAFC",
+                color: '#F8FAFC',
                 fontSize: 24,
                 fontWeight: 800,
-                letterSpacing: "0.04em",
-                textTransform: "uppercase",
-                background: "rgba(255, 255, 255, 0.10)",
-                padding: "8px 24px",
+                letterSpacing: '0.04em',
+                textTransform: 'uppercase',
+                background: 'rgba(255, 255, 255, 0.10)',
+                padding: '8px 24px',
                 borderRadius: 16,
-                border: "1px solid rgba(255, 255, 255, 0.20)"
+                border: '1px solid rgba(255, 255, 255, 0.20)',
               }}
             >
               IF YOU DISAGREE DROP A COMMENT 👇
@@ -186,13 +180,13 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
         {!isIntro && !isOutro && (
           <div
             style={{
-              position: "absolute",
+              position: 'absolute',
               top: 360,
               left: 45,
               width: 990,
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center"
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
             }}
           >
             {/* Left Card */}
@@ -200,8 +194,8 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
               player={playerLeft}
               side="left"
               isDecided={isDecided}
-              isWinner={winningSide === "left"}
-              statMargin={winningSide === "left" ? statMargin : undefined}
+              isWinner={winningSide === 'left'}
+              statMargin={winningSide === 'left' ? statMargin : undefined}
               criterion={criterion}
               localFrame={roundLocalFrame}
             />
@@ -209,24 +203,24 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
             {/* VS Badge in Center */}
             <div
               style={{
-                position: "absolute",
-                left: "50%",
-                top: "50%",
-                transform: "translate(-50%, -50%)",
+                position: 'absolute',
+                left: '50%',
+                top: '50%',
+                transform: 'translate(-50%, -50%)',
                 width: 70,
                 height: 70,
-                borderRadius: "50%",
-                background: "linear-gradient(135deg, #1E293B 0%, #0F172A 100%)",
-                border: "2px solid rgba(255, 255, 255, 0.25)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                color: "#FFD700",
+                borderRadius: '50%',
+                background: 'linear-gradient(135deg, #1E293B 0%, #0F172A 100%)',
+                border: '2px solid rgba(255, 255, 255, 0.25)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: '#FFD700',
                 fontSize: 22,
                 fontWeight: 900,
-                fontStyle: "italic",
-                boxShadow: "0 8px 24px rgba(0,0,0,0.6)",
-                zIndex: 25
+                fontStyle: 'italic',
+                boxShadow: '0 8px 24px rgba(0,0,0,0.6)',
+                zIndex: 25,
               }}
             >
               VS
@@ -237,8 +231,8 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
               player={playerRight}
               side="right"
               isDecided={isDecided}
-              isWinner={winningSide === "right"}
-              statMargin={winningSide === "right" ? statMargin : undefined}
+              isWinner={winningSide === 'right'}
+              statMargin={winningSide === 'right' ? statMargin : undefined}
               criterion={criterion}
               localFrame={roundLocalFrame}
             />
@@ -249,51 +243,51 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
         {isOutro && (
           <div
             style={{
-              position: "absolute",
+              position: 'absolute',
               top: 380,
               left: 60,
               width: 960,
-              background: "rgba(12, 18, 30, 0.88)",
-              backdropFilter: "blur(24px)",
-              WebkitBackdropFilter: "blur(24px)",
-              border: "3px solid #39FF14",
+              background: 'rgba(12, 18, 30, 0.88)',
+              backdropFilter: 'blur(24px)',
+              WebkitBackdropFilter: 'blur(24px)',
+              border: '3px solid #39FF14',
               borderRadius: 36,
-              padding: "48px 36px",
-              boxSizing: "border-box",
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              textAlign: "center",
-              boxShadow: "0 0 50px rgba(57, 255, 20, 0.4), 0 30px 70px rgba(0, 0, 0, 0.8)",
+              padding: '48px 36px',
+              boxSizing: 'border-box',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              textAlign: 'center',
+              boxShadow: '0 0 50px rgba(57, 255, 20, 0.4), 0 30px 70px rgba(0, 0, 0, 0.8)',
               transform: `translateY(${interpolate(outroSpring, [0, 1], [80, 0])}px) scale(${outroSpring})`,
-              opacity: outroSpring
+              opacity: outroSpring,
             }}
           >
             <div
               style={{
-                background: "#39FF14",
+                background: '#39FF14',
                 borderRadius: 16,
-                padding: "8px 24px",
-                color: "#051105",
+                padding: '8px 24px',
+                color: '#051105',
                 fontSize: 18,
                 fontWeight: 900,
-                letterSpacing: "0.12em",
-                textTransform: "uppercase",
-                marginBottom: 20
+                letterSpacing: '0.12em',
+                textTransform: 'uppercase',
+                marginBottom: 20,
               }}
             >
-              {outroCta.badgeLabel || outroCta.badge_label || "PLAYMAKER ARCADE"}
+              {outroCta.badgeLabel || outroCta.badge_label || 'PLAYMAKER ARCADE'}
             </div>
 
             <div
               style={{
-                color: "#FFFFFF",
+                color: '#FFFFFF',
                 fontSize: 44,
                 fontWeight: 900,
                 lineHeight: 1.2,
-                textTransform: "uppercase",
-                textShadow: "0 4px 20px rgba(0,0,0,0.8)",
-                marginBottom: 16
+                textTransform: 'uppercase',
+                textShadow: '0 4px 20px rgba(0,0,0,0.8)',
+                marginBottom: 16,
               }}
             >
               {outroCta.headline}
@@ -301,11 +295,11 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
 
             <div
               style={{
-                color: "#94A3B8",
+                color: '#94A3B8',
                 fontSize: 22,
                 fontWeight: 600,
-                letterSpacing: "0.04em",
-                marginBottom: 32
+                letterSpacing: '0.04em',
+                marginBottom: 32,
               }}
             >
               {outroCta.subheadline}
@@ -314,18 +308,18 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
             {/* Glowing Action Button */}
             <div
               style={{
-                background: "linear-gradient(90deg, #39FF14 0%, #20C20E 100%)",
-                color: "#041006",
+                background: 'linear-gradient(90deg, #39FF14 0%, #20C20E 100%)',
+                color: '#041006',
                 borderRadius: 24,
-                padding: "18px 48px",
+                padding: '18px 48px',
                 fontSize: 26,
                 fontWeight: 900,
-                letterSpacing: "0.06em",
-                textTransform: "uppercase",
-                boxShadow: "0 8px 30px rgba(57, 255, 20, 0.7)",
-                display: "flex",
-                alignItems: "center",
-                gap: 12
+                letterSpacing: '0.06em',
+                textTransform: 'uppercase',
+                boxShadow: '0 8px 30px rgba(57, 255, 20, 0.7)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 12,
               }}
             >
               <span>PLAY ON PLAYMAKER.BEST</span>
@@ -343,14 +337,13 @@ export const LineMUpComposition: React.FC<LineUpVideoPayload> = (props) => {
         awayClub={awayClub}
         currentRoundIndex={currentRoundIndex}
         totalRounds={rounds.length || 8}
-        currentRoundLabel={!isIntro && !isOutro && currentRound ? getRoundLabel(currentRound) : undefined}
+        currentRoundLabel={
+          !isIntro && !isOutro && currentRound ? getRoundLabel(currentRound) : undefined
+        }
       />
 
       {/* Layer 5: Procedural Audio Mix (Z: 50) */}
-      <AudioMixer
-        rounds={rounds}
-        totalDurationFrames={durationInFrames}
-      />
+      <AudioMixer rounds={rounds} totalDurationFrames={durationInFrames} />
     </AbsoluteFill>
   );
 };
