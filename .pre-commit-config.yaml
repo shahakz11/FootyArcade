@@ -38,7 +38,11 @@ repos:
         files: \.(py|js|mjs|cjs|ts|tsx|yml|yaml|toml)$
       - id: end-of-file-fixer
         files: \.(py|js|mjs|cjs|ts|tsx|yml|yaml|toml)$
-        exclude: ^\.github/workflows/(deploy|daily_shorts_reels|auto_reply_comments)\.yml$
+
+  - repo: https://github.com/rhysd/actionlint
+    rev: v1.7.12
+    hooks:
+      - id: actionlint
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
     rev: v0.17.6

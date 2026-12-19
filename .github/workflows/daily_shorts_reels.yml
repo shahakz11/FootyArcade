@@ -232,4 +232,3 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           python3 scripts/ci_state_sync.py save --workflow daily_shorts_reels
-
