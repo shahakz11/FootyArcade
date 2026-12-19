@@ -375,5 +375,85 @@ class TestLineMUpUploadPipeline(unittest.IsolatedAsyncioTestCase):
         mock_ig.assert_not_called()
 
 
+class TestTikTokStatusMapping(unittest.IsolatedAsyncioTestCase):
+    """Verifies TikTok upload result status mapping in process_all_games."""
+
+    @patch("scripts.upload_daily_shorts.select_broll_clip", return_value=None)
+    @patch("scripts.upload_daily_shorts.mark_tt_as_posted")
+    @patch("scripts.upload_daily_shorts.upload_tiktok_now")
+    @patch("scripts.upload_daily_shorts.is_tt_already_posted", return_value=(False, ""))
+    @patch(
+        "scripts.upload_daily_shorts.check_tt_connection",
+        return_value={"username": "playmaker_fc", "display_name": "Playmaker"},
+    )
+    @patch(
+        "render_played_with_short.generate_social_copy",
+        return_value={
+            "youtube_title": "WHO AM I? #1 #Shorts",
+            "caption": "WHO AM I? #1 playmaker.best",
+            "hashtags": ["#football"],
+        },
+    )
+    @patch(
+        "render_played_with_short.load_played_with_puzzle",
+        return_value={"mystery_player": "Test Player", "game_day": 1},
+    )
+    @patch("render_played_with_short.render_played_with_video")
+    async def test_tiktok_status_labels_for_inbox_live_and_timeout(
+        self,
+        mock_render,
+        _mock_load_puzzle,
+        _mock_social_copy,
+        _mock_tt_conn,
+        _mock_tt_dedupe,
+        mock_upload_tt,
+        mock_mark_tt,
+        _mock_broll,
+    ):
+        fake_video = os.path.join(BASE_DIR, "output_shorts", "mock_tt_status.mp4")
+        mock_render.return_value = fake_video
+        os.makedirs(os.path.dirname(fake_video), exist_ok=True)
+        with open(fake_video, "w") as f:
+            f.write("mock video content")
+
+        real_exists = os.path.exists
+        cases = [
+            ({"status": "SEND_TO_USER_INBOX"}, "Inbox Draft"),
+            ({"status": "PUBLISH_COMPLETE"}, "Live Now"),
+            ({"status": "SUCCESS"}, "Live Now"),
+            ({"status": "PROCESSING_UPLOAD"}, "Processing"),
+            ({}, "Processing"),
+        ]
+
+        try:
+            for tt_res, expected_label in cases:
+                mock_upload_tt.return_value = ("pub_123", tt_res)
+                with patch(
+                    "os.path.exists",
+                    side_effect=lambda p: (
+                        True if str(p).endswith("tiktok_config.json") else real_exists(p)
+                    ),
+                ):
+                    results = await process_all_games(
+                        mode="played_with",
+                        selected_game="played_with",
+                        dry_run=False,
+                        day=1,
+                        no_youtube=True,
+                        no_instagram=True,
+                        no_tiktok=False,
+                    )
+                self.assertEqual(len(results), 1)
+                self.assertEqual(
+                    results[0]["tt_status"],
+                    expected_label,
+                    f"Expected {expected_label!r} for tt_res={tt_res!r}",
+                )
+            self.assertEqual(mock_mark_tt.call_count, len(cases))
+        finally:
+            if real_exists(fake_video):
+                os.remove(fake_video)
+
+
 if __name__ == "__main__":
     unittest.main()

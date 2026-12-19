@@ -1,5 +1,5 @@
 [tool.ruff]
-target-version = "py310"
+target-version = "py312"
 line-length = 100
 exclude = [
     ".git",
@@ -12,7 +12,7 @@ exclude = [
 ]
 
 [tool.ruff.lint]
-select = ["E4", "E7", "E9", "F"]
+select = ["E4", "E7", "E9", "F", "UP006", "UP007", "UP017", "UP022", "UP024", "UP035", "UP045"]
 ignore = [
     # Scripts and tests adjust sys.path before importing repository modules.
     "E402",

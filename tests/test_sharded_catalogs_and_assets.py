@@ -255,10 +255,16 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             f"'./games/footy-ui.min.css?v={expected_v}'",
             f"'./games/footy-i18n.min.js?v={expected_v}'",
             f"'./games/footy-ui.min.js?v={expected_v}'",
+            f"'./games/footy-league-mode.min.js?v={expected_v}'",
             f"'./games/footy-top10-engine.min.js?v={expected_v}'",
             f"'./games/footy-lobby.min.js?v={expected_v}'",
         ):
             self.assertIn(entry, sw, f"Missing precache entry {entry} in sw.js")
+        self.assertIn(
+            "url.pathname.includes('/games/league-packs/')",
+            sw,
+            "sw.js must route /games/league-packs/ JSON packs through cache-first isCatalogShard",
+        )
         self.assertNotIn(
             "footy-consent-init.js",
             sw,

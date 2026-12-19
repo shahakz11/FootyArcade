@@ -13,7 +13,6 @@ import json
 import asyncio
 import datetime
 import argparse
-from typing import Optional
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, BASE_DIR)
@@ -42,7 +41,7 @@ CURATED_MATCHUPS = [
 ]
 
 
-def get_daily_h2h_matchup(date_str: Optional[str] = None) -> tuple[str, str]:
+def get_daily_h2h_matchup(date_str: str | None = None) -> tuple[str, str]:
     """Deterministically returns the H2H matchup for the given date."""
     if not date_str:
         dt = datetime.date.today()
@@ -140,7 +139,7 @@ def generate_h2h_caption(stats_a: dict, stats_b: dict) -> str:
 
 
 async def render_carousel_slides_async(
-    player_a_name: str, player_b_name: str, date_str: Optional[str] = None
+    player_a_name: str, player_b_name: str, date_str: str | None = None
 ) -> tuple[list[str], str]:
     """
     Renders 6 PNG slides (1080x1350) using Playwright.
@@ -209,7 +208,7 @@ async def render_carousel_slides_async(
 
 
 def render_carousel_slides(
-    player_a_name: str, player_b_name: str, date_str: Optional[str] = None
+    player_a_name: str, player_b_name: str, date_str: str | None = None
 ) -> tuple[list[str], str]:
     """Synchronous entrypoint for carousel rendering."""
     return asyncio.run(render_carousel_slides_async(player_a_name, player_b_name, date_str))

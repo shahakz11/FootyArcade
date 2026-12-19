@@ -12,7 +12,6 @@ import re
 import json
 import urllib.request
 import urllib.parse
-from typing import Optional
 
 try:
     from scripts.alias_utils import normalize_search_text
@@ -29,7 +28,7 @@ def sanitize_filename(name: str) -> str:
     return re.sub(r"[-\s]+", "_", norm)
 
 
-def fetch_wiki_player_image(player_name: str) -> Optional[str]:
+def fetch_wiki_player_image(player_name: str) -> str | None:
     """Queries Wikipedia / Wikimedia API for high-resolution player image."""
     try:
         query = urllib.parse.quote(player_name)
@@ -66,7 +65,7 @@ def download_and_cache_image(image_url: str, dest_path: str) -> bool:
 
 
 def resolve_player_image_path(
-    player_name: str, dataset_image_url: Optional[str] = None, force_download: bool = False
+    player_name: str, dataset_image_url: str | None = None, force_download: bool = False
 ) -> str:
     """
     Returns absolute local path to player portrait JPEG.

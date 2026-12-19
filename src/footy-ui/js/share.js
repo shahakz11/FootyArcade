@@ -20,11 +20,11 @@ export function buildShareUrl(rawUrl, source, gameId, puzzleNum, challengePayloa
   let base = rawUrl;
   if (!base) {
     if (typeof window !== 'undefined' && window.location) {
-      const { hostname: host, pathname: path, href } = window.location;
+      const { hostname: host, pathname: path, search = '', href } = window.location;
       base =
         host === 'playmaker.best' || host === 'www.playmaker.best' || !path || path === '/'
           ? href
-          : 'https://playmaker.best' + (path.startsWith('/') ? path : '/' + path);
+          : 'https://playmaker.best' + (path.startsWith('/') ? path : '/' + path) + (search || '');
     } else {
       base = 'https://playmaker.best/';
     }
@@ -59,6 +59,8 @@ export function buildShareUrl(rawUrl, source, gameId, puzzleNum, challengePayloa
       : '/';
   const buildPermBase = (pathname, gId, pNum) =>
     `https://playmaker.best${resolveLangPrefix(pathname)}games/${gId}_p${pNum}.html`;
+  const buildLeagueBase = (pathname, gId) =>
+    `https://playmaker.best${resolveLangPrefix(pathname)}games/${gId}.html`;
   try {
     const parsed = new URL(base, 'https://playmaker.best');
     const resolvedGameId = resolveCampaignGameId(parsed.pathname);
@@ -72,10 +74,58 @@ export function buildShareUrl(rawUrl, source, gameId, puzzleNum, challengePayloa
         window.location &&
         parsed.hostname === window.location.hostname);
 
-    const targetUrl =
-      isSameOriginOrLocal && resolvedGameId && resolvedPuzzleNum > 0
-        ? new URL(buildPermBase(parsed.pathname, resolvedGameId, resolvedPuzzleNum))
-        : parsed;
+    const queryLeague = (parsed.searchParams.get('league') || '').trim().toLowerCase();
+    const rawActiveLeague =
+      typeof window !== 'undefined' && window.FootyLeagueMode && window.FootyLeagueMode.active
+        ? window.FootyLeagueMode.active
+        : null;
+    const isArchivePath = /_(?:p|d)\d+\.html$/i.test(parsed.pathname);
+    const activeLeague =
+      rawActiveLeague &&
+      rawActiveLeague.slug &&
+      !isArchivePath &&
+      (!rawActiveLeague.gameId || !resolvedGameId || rawActiveLeague.gameId === resolvedGameId)
+        ? rawActiveLeague
+        : null;
+    const leagueSlug =
+      queryLeague || (activeLeague ? String(activeLeague.slug).trim().toLowerCase() : '');
+
+    let targetUrl;
+    if (isSameOriginOrLocal && resolvedGameId && leagueSlug) {
+      targetUrl = new URL(buildLeagueBase(parsed.pathname, resolvedGameId));
+      targetUrl.searchParams.set('league', leagueSlug);
+      const queryMatch = (parsed.searchParams.get('match') || '').trim();
+      const leagueMatch =
+        queryMatch ||
+        (activeLeague && resolvedGameId === 'linem_up' && activeLeague.matchId
+          ? String(activeLeague.matchId).trim()
+          : '');
+      if (leagueMatch) {
+        targetUrl.searchParams.set('match', leagueMatch);
+      } else {
+        const rawQueryPage = (
+          parsed.searchParams.get('p') ||
+          parsed.searchParams.get('idx') ||
+          ''
+        ).trim();
+        const parsedQueryPage = parseInt(rawQueryPage, 10);
+        const queryPage =
+          Number.isInteger(parsedQueryPage) && parsedQueryPage > 0 ? parsedQueryPage : 0;
+        const activePage =
+          activeLeague && Number.isInteger(activeLeague.index) && activeLeague.index >= 0
+            ? activeLeague.index + 1
+            : 0;
+        const leaguePage =
+          queryPage || activePage || (resolvedPuzzleNum > 0 ? resolvedPuzzleNum : 0);
+        if (leaguePage > 0) {
+          targetUrl.searchParams.set('p', String(leaguePage));
+        }
+      }
+    } else if (isSameOriginOrLocal && resolvedGameId && resolvedPuzzleNum > 0) {
+      targetUrl = new URL(buildPermBase(parsed.pathname, resolvedGameId, resolvedPuzzleNum));
+    } else {
+      targetUrl = parsed;
+    }
 
     ['utm_source', 'utm_medium', 'utm_campaign', 'ref', 'source', 'c'].forEach((k) =>
       targetUrl.searchParams.delete(k)
