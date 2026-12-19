@@ -14,7 +14,10 @@ import json
 import re
 import unicodedata
 
-from scripts.nationality_utils import normalize_nationality
+try:
+    from scripts.nationality_utils import normalize_nationality
+except ImportError:
+    from nationality_utils import normalize_nationality
 
 CONFIG_RELATIVE_PATH = os.path.join("data", "aliases_config.json")
 LEGACY_CONFIG_RELATIVE_PATH = os.path.join("private", "aliases_config.json")

@@ -17,11 +17,18 @@ Exposes:
 import json
 import os
 
-from scripts.alias_utils import (
-    filter_and_canonicalize_players,
-    get_config_path,
-    load_aliases_config,
-)
+try:
+    from scripts.alias_utils import (
+        filter_and_canonicalize_players,
+        get_config_path,
+        load_aliases_config,
+    )
+except ImportError:
+    from alias_utils import (
+        filter_and_canonicalize_players,
+        get_config_path,
+        load_aliases_config,
+    )
 
 _DEFAULT_ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 _DEFAULT_ALL_PLAYERS_PATH = os.path.join(_DEFAULT_ROOT_DIR, "all_players.json")
