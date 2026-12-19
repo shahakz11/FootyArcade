@@ -504,6 +504,7 @@
     <!-- Shared Playmaker JS library -->
     <script src="../games/footy-i18n.min.js?v=15"></script>
     <script src="../games/footy-ui.min.js?v=15"></script>
+    <script src="../games/footy-permalink.min.js?v=17"></script>
     <script src="../games/footy-top10-engine.js?v=1"></script>
 
 <!-- Micro-interaction Script -->
@@ -520,12 +521,19 @@
         return `${num}th`;
     }
 
-    const activeTransferGame = typeof DAILY_TRANSFER_GAME !== 'undefined'
-        ? DAILY_TRANSFER_GAME
-        : { mode: "club", name: "Juventus", transfers: [] };
-    const puzzleNum = typeof PUZZLE_NUMBER !== 'undefined' ? PUZZLE_NUMBER : 0;
-    const puzzleId  = typeof PUZZLE_ID !== 'undefined'
-        ? PUZZLE_ID
+    FootyUI.bootGamePermalink({
+        gameId: 'top_transfers',
+        embeddedData: typeof DAILY_TRANSFER_GAME !== 'undefined'
+            ? DAILY_TRANSFER_GAME
+            : { mode: "club", name: "Juventus", transfers: [] },
+        embeddedPuzzleNum: typeof PUZZLE_NUMBER !== 'undefined' ? PUZZLE_NUMBER : 0,
+        embeddedPuzzleId: typeof PUZZLE_ID !== 'undefined' ? PUZZLE_ID : undefined,
+        embeddedIsBackInTime: typeof IS_BACK_IN_TIME !== 'undefined' ? IS_BACK_IN_TIME : false,
+        embeddedDayOffset: typeof DAY_OFFSET !== 'undefined' ? DAY_OFFSET : 0,
+        maxBackDays: typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7,
+    }, ({ gameData: activeTransferGame, puzzleNum, puzzleId, isBackInTime, dayOffset }) => {
+    const resolvedPuzzleId = puzzleId !== undefined
+        ? puzzleId
         : (activeTransferGame && (activeTransferGame.puzzle_id || activeTransferGame.puzzle_num)
             ? (activeTransferGame.puzzle_id || activeTransferGame.puzzle_num)
             : puzzleNum);
@@ -538,8 +546,9 @@
         dataKey: 'transfers',
         varStoragePrefix: 'var_transfers',
         puzzleNum,
-        puzzleId,
-        isBackInTime: typeof IS_BACK_IN_TIME !== 'undefined' ? IS_BACK_IN_TIME : false,
+        puzzleId: resolvedPuzzleId,
+        isBackInTime,
+        dayOffset,
         maxBackDays: typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7,
         gameNote: typeof GAME_NOTE !== 'undefined' ? GAME_NOTE : '',
         allPlayers: typeof ALL_PLAYERS !== 'undefined' ? ALL_PLAYERS : [],
@@ -792,6 +801,7 @@
                 targetType: activeGameData.mode
             };
         }
+    });
     });
 </script>
 </body>

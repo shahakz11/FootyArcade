@@ -722,54 +722,49 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                 ) as f:
                     live_en = f.read()
                 with open(
+                    os.path.join(fetch_daily.ES_OUTPUT_DIR, "top_transfers.html"),
+                    "r",
+                    encoding="utf-8",
+                ) as f:
+                    live_es = f.read()
+                with open(
                     os.path.join(fetch_daily.OUTPUT_DIR, "top_transfers_d1.html"),
                     "r",
                     encoding="utf-8",
                 ) as f:
                     d1_en = f.read()
-                with open(
-                    os.path.join(fetch_daily.OUTPUT_DIR, "top_transfers_p146.html"),
-                    "r",
-                    encoding="utf-8",
-                ) as f:
-                    perm_en = f.read()
-                with open(
-                    os.path.join(fetch_daily.ES_OUTPUT_DIR, "top_transfers_p146.html"),
-                    "r",
-                    encoding="utf-8",
-                ) as f:
-                    perm_es = f.read()
 
-                # Live daily page remains static false; rolling _d1 remains static true
+                # Static _p{N}.html files are no longer emitted; Firebase rewrites serve live shells
+                self.assertFalse(
+                    os.path.exists(os.path.join(fetch_daily.OUTPUT_DIR, "top_transfers_p146.html"))
+                )
+                self.assertFalse(
+                    os.path.exists(
+                        os.path.join(fetch_daily.ES_OUTPUT_DIR, "top_transfers_p146.html")
+                    )
+                )
+
+                # Live daily page remains static false; rolling _d1 remains static true with noindex
                 self.assertIn("const IS_BACK_IN_TIME  = false;", live_en)
                 self.assertIn("const IS_BACK_IN_TIME  = true;", d1_en)
+                self.assertIn('<meta name="robots" content="noindex, follow"/>', d1_en)
 
-                # EN & ES _p{N}.html pages inject PUZZLE_DATE and dynamic UTC live-day check
-                for label, html_doc in (("EN", perm_en), ("ES", perm_es)):
+                # EN & ES shells boot via FootyUI.bootGamePermalink and keep canonical live URLs
+                for label, html_doc in (("EN", live_en), ("ES", live_es)):
                     self.assertIn(
-                        'const PUZZLE_DATE      = "2026-12-19";',
+                        "FootyUI.bootGamePermalink",
                         html_doc,
-                        f"{label} _p146.html must inject PUZZLE_DATE",
-                    )
-                    self.assertIn(
-                        "const IS_BACK_IN_TIME  = new Date().toISOString().slice(0, 10) !== PUZZLE_DATE;",
-                        html_doc,
-                        f"{label} _p146.html must evaluate IS_BACK_IN_TIME dynamically against PUZZLE_DATE",
-                    )
-                    self.assertIn(
-                        '<meta name="robots" content="noindex, follow"/>',
-                        html_doc,
-                        f"{label} _p146.html must preserve noindex, follow",
+                        f"{label} shell must wire FootyUI.bootGamePermalink for _p{{N}}.html routes",
                     )
                 self.assertIn(
                     'href="https://playmaker.best/games/top_transfers.html"',
-                    perm_en,
-                    "EN _p146.html must keep canonical live URL",
+                    live_en,
+                    "EN shell must keep canonical live URL",
                 )
                 self.assertIn(
                     'href="https://playmaker.best/es/games/top_transfers.html"',
-                    perm_es,
-                    "ES _p146.html must keep canonical live URL",
+                    live_es,
+                    "ES shell must keep canonical live URL",
                 )
         finally:
             fetch_daily.OUTPUT_DIR = orig_out_dir
