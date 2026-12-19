@@ -67,7 +67,23 @@ import {
   autoInitSuggestions,
 } from './daily-progress.js';
 import { initStatsModal, openStatsModal, closeStatsModal, computeGameStatsData } from './stats.js';
-import { share, shareWhatsApp, buildShareText, buildShareUrl, buildEmojiGrid } from './share.js';
+import {
+  DISPLAY_PREFS_STORAGE_KEY,
+  getDisplayPrefs,
+  setDisplayPrefs,
+  applyDisplayPrefs,
+  initDisplaySettings,
+  openSettingsModal,
+  closeSettingsModal,
+} from './settings.js';
+import {
+  share,
+  shareWhatsApp,
+  buildShareText,
+  buildShareUrl,
+  buildEmojiGrid,
+  remapEmojiGrid,
+} from './share.js';
 import { varState, showFeedback, startVarReview, FootyWrongGuesses } from './var.js';
 import { FootyModal } from './modal.js';
 
@@ -104,6 +120,7 @@ function initFootyUIRuntime(global) {
     buildShareUrl,
     getUrlSource,
     buildEmojiGrid,
+    remapEmojiGrid,
     formatFee,
     formatCompetition,
     formatMatchDate,
@@ -145,6 +162,13 @@ function initFootyUIRuntime(global) {
     openStatsModal,
     closeStatsModal,
     computeGameStatsData,
+    DISPLAY_PREFS_STORAGE_KEY,
+    getDisplayPrefs,
+    setDisplayPrefs,
+    applyDisplayPrefs,
+    initDisplaySettings,
+    openSettingsModal,
+    closeSettingsModal,
     initGameSuggestions,
     GAMES_REGISTRY,
     FootyDailyProgress,
@@ -168,6 +192,7 @@ function initFootyUIRuntime(global) {
     initDelegatedAnalyticsTracking();
     initHowToPlay();
     initStatsModal();
+    initDisplaySettings();
     autoInitSuggestions();
     trackEvent('page_view');
   };
