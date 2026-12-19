@@ -361,6 +361,12 @@
       var_paused_replay: 'PAUSED • REPLAY',
       var_signal_interrupted: 'SIGNAL INTERRUPTED',
       var_technical_error: 'TECHNICAL ERROR — TOKEN RESTORED',
+      var_rate_limit_title: 'VAR ROOM BUSY',
+      var_rate_limit_heading: 'RATE LIMIT REACHED — TOKEN RESTORED',
+      var_rate_limit_window_reason:
+        'Too many VAR appeals right now. Please wait a moment and try again.',
+      var_rate_limit_daily_reason: 'Daily VAR review limit reached. Please try again tomorrow.',
+      var_retry_countdown_btn: 'RETRY IN {sec}s',
       var_token_preserved: '1 VAR TOKEN PRESERVED FOR RETRY',
       var_invalid_response: 'VAR service returned an invalid response. Token restored for retry.',
       var_timeout_error: 'VAR review server timed out. Token restored for retry.',
@@ -860,6 +866,13 @@
       var_paused_replay: 'EN PAUSA • REPETICIÓN',
       var_signal_interrupted: 'SEÑAL INTERRUMPIDA',
       var_technical_error: 'ERROR TÉCNICO — FICHA RESTAURADA',
+      var_rate_limit_title: 'SALA VAR OCUPADA',
+      var_rate_limit_heading: 'LÍMITE ALCANZADO — FICHA RESTAURADA',
+      var_rate_limit_window_reason:
+        'Demasiadas apelaciones al VAR en este momento. Espera un momento y vuelve a intentarlo.',
+      var_rate_limit_daily_reason:
+        'Se alcanzó el límite diario de revisiones del VAR. Vuelve a intentarlo mañana.',
+      var_retry_countdown_btn: 'REINTENTAR EN {sec}s',
       var_token_preserved: '1 FICHA DE VAR CONSERVADA PARA REINTENTAR',
       var_invalid_response:
         'El servicio del VAR devolvió una respuesta no válida. Ficha restaurada para reintentar.',

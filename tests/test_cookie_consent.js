@@ -462,6 +462,10 @@ console.log(
 
 // Test 10: VAR appeal payload omits visitorId and sessionId when consent is denied
 fetchCalls.length = 0;
+gtagCalls.length = 0;
+const lsKeysBeforeVar = Object.keys(mockStorage).slice().sort();
+const ssKeysBeforeVar = Object.keys(mockSessionStorage).slice().sort();
+const cookieBeforeVar = document.cookie;
 FootyUI.startVarReview({
   gameId: 'top_transfers',
   puzzleNum: 1,
@@ -483,8 +487,37 @@ assert.strictEqual(
   false,
   'var_check payload must omit sessionId when denied'
 );
+assert.strictEqual(
+  typeof varBody.varClientToken,
+  'string',
+  'var_check payload must include ephemeral varClientToken when denied'
+);
+assert.ok(
+  varBody.varClientToken.length >= 16,
+  'ephemeral varClientToken must be a non-empty random token'
+);
+assert.deepStrictEqual(
+  Object.keys(mockStorage).slice().sort(),
+  lsKeysBeforeVar,
+  'var_check must not write ephemeral token or IDs to localStorage when denied'
+);
+assert.deepStrictEqual(
+  Object.keys(mockSessionStorage).slice().sort(),
+  ssKeysBeforeVar,
+  'var_check must not write ephemeral token or IDs to sessionStorage when denied'
+);
+assert.strictEqual(
+  document.cookie,
+  cookieBeforeVar,
+  'var_check must not write cookies when denied'
+);
+assert.strictEqual(
+  gtagCalls.length,
+  0,
+  'var_check must not emit analytics telemetry when consent is denied'
+);
 console.log(
-  '✓ Test 10 Passed: VAR appeal succeeds without visitorId/sessionId when consent is denied'
+  '✓ Test 10 Passed: VAR appeal uses in-memory varClientToken without visitorId/sessionId or storage writes when consent is denied'
 );
 
 // Test 11: FootyConsent.showBanner outputs root-relative legal links at all route depths (with and without FootyI18n)
