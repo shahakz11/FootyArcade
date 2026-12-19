@@ -167,6 +167,24 @@ FootyUI.bootGamePermalink(
       document
         .getElementById('inline-modal-btn')
         .addEventListener('click', () => showEndModal(true));
+      FootyEngineKit.bindGiveUpButton({
+        isGameOver: () => gameOver,
+        canGiveUp: () => !isRevealing,
+        messageKey: 'give_up_confirm',
+        messageFallback: 'Are you sure you want to give up? Your current score will be saved.',
+        onConfirm: () => {
+          if (gameOver || isRevealing) return;
+          if (typeof FootyUI.trackGiveUp === 'function') {
+            FootyUI.trackGiveUp({
+              step: currentRoundIdx + 1,
+              lives: livesCtrl.get(),
+              score: getScore(),
+              maxScore: totalRounds,
+            });
+          }
+          finishGame(false);
+        },
+      });
 
       document.addEventListener('keydown', (e) => {
         if (gameOver || isRevealing) return;
@@ -218,6 +236,8 @@ FootyUI.bootGamePermalink(
         kbdHint.textContent = tr('mol_kbd_hint', null, 'Keyboard: ↑ / M for More · ↓ / L for Less');
       const livesLbl = document.getElementById('lives-label');
       if (livesLbl) livesLbl.textContent = `${tr('lives', null, 'Lives')}:`;
+      const giveUpLbl = document.getElementById('give-up-btn-label');
+      if (giveUpLbl) giveUpLbl.textContent = tr('give_up', null, 'Give Up');
       const breakdownHeading = document.getElementById('modal-breakdown-heading');
       if (breakdownHeading)
         breakdownHeading.textContent = tr('mol_breakdown_title', null, 'ROUND BREAKDOWN');
@@ -556,9 +576,16 @@ FootyUI.bootGamePermalink(
                 `Out of lives on Round ${roundResults.length}! Final score: ${score}/${totalRounds}.`
               );
 
+      const bitLinks =
+        !isBackInTime && typeof FootyUI.buildBackInTimeLinks === 'function'
+          ? FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage, puzzleNum)
+          : [];
+      const customEmojiGrid = buildEmojiGrid();
+
       modal.show({
         won: survived,
         outcome,
+        isPartial: outcome === 'partial',
         title:
           outcome === 'win'
             ? tr('outcome_perfect_title', null, 'MASTERMIND!')
@@ -568,7 +595,11 @@ FootyUI.bootGamePermalink(
         message: msg,
         score,
         maxScore: totalRounds,
+        lives: livesLeft,
+        initialLives: INITIAL_LIVES,
         streak: stats.streak || 0,
+        customEmojiGrid,
+        backInTimeLinks: bitLinks,
         shareText: buildShareText(survived, outcome, score, livesLeft),
         isBackInTime,
         dayOffset,
@@ -580,24 +611,31 @@ FootyUI.bootGamePermalink(
       });
     }
 
+    function buildEmojiGrid() {
+      return roundResults.map((r) => (r && r.isCorrect ? '🟩' : '🟥')).join('');
+    }
+
+    function buildShareOpts(survived, outcome, score, livesLeft) {
+      return {
+        gameId: GAME_ID,
+        puzzleNum,
+        won: survived,
+        outcome,
+        isPartial: outcome === 'partial',
+        score,
+        maxScore: totalRounds,
+        lives: livesLeft,
+        customEmojiGrid: buildEmojiGrid(),
+        isBackInTime,
+      };
+    }
+
     function buildShareText(survived, outcome, score, livesLeft) {
-      const grid = roundResults.map((r) => (r.isCorrect ? '🟩' : '🟥')).join('');
-      if (
-        typeof FootyUI.FootyShare === 'function' ||
-        (FootyUI.FootyShare && FootyUI.FootyShare.format)
-      ) {
-        return FootyUI.FootyShare.format({
-          gameId: GAME_ID,
-          puzzleNum,
-          won: survived,
-          outcome,
-          score,
-          maxScore: totalRounds,
-          livesLeft,
-          maxLives: INITIAL_LIVES,
-          extraLines: grid ? [grid] : [],
-        });
+      const shareOpts = buildShareOpts(survived, outcome, score, livesLeft);
+      if (typeof FootyUI.buildShareText === 'function') {
+        return FootyUI.buildShareText(shareOpts);
       }
+      const grid = shareOpts.customEmojiGrid;
       return `Playmaker — More or Less #${puzzleNum}\n${score}/${totalRounds}\n${grid}\nhttps://playmaker.best/games/more_or_less.html`;
     }
 
@@ -606,10 +644,11 @@ FootyUI.bootGamePermalink(
       const livesLeft = livesCtrl.get();
       const survived = savedResult ? Boolean(savedResult.won) : livesLeft > 0;
       const outcome = !survived ? 'loss' : score === totalRounds ? 'win' : 'partial';
-      const text = buildShareText(survived, outcome, score, livesLeft);
-      if (FootyUI.FootyShare && typeof FootyUI.FootyShare.share === 'function') {
-        FootyUI.FootyShare.share(text, { gameId: GAME_ID, puzzleNum });
+      const shareOpts = buildShareOpts(survived, outcome, score, livesLeft);
+      if (typeof FootyUI.share === 'function') {
+        FootyUI.share(Object.assign({ shareSurface: 'inline_summary' }, shareOpts));
       } else if (navigator.clipboard && navigator.clipboard.writeText) {
+        const text = buildShareText(survived, outcome, score, livesLeft);
         navigator.clipboard.writeText(text);
         FootyUI.toast(tr('copied_to_clipboard', null, 'Copied to clipboard!'), 'success');
       }

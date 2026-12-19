@@ -87,8 +87,25 @@ class TestMoreOrLessGenerator(unittest.TestCase):
 
         self.assertIn("DAILY_MOREORLESS_GAME", en_html)
         self.assertIn("more_or_less.min.js", en_html)
+        self.assertIn('id="give-up-btn"', en_html)
+        self.assertIn("Give Up", en_html)
         self.assertIn("MÁS O MENOS", es_html)
         self.assertIn("DAILY_MOREORLESS_GAME", es_html)
+        self.assertIn('id="give-up-btn"', es_html)
+        self.assertIn("Rendirse", es_html)
+
+        tpl_path = os.path.join(ROOT_DIR, "templates", "more_or_less_template.html")
+        with open(tpl_path, "r", encoding="utf-8") as f:
+            tpl_html = f.read()
+        self.assertIn('id="give-up-btn"', tpl_html)
+
+        engine_src = os.path.join(ROOT_DIR, "src", "engines", "more_or_less.js")
+        with open(engine_src, "r", encoding="utf-8") as f:
+            engine_js = f.read()
+        self.assertNotIn("FootyShare", engine_js)
+        self.assertIn("FootyUI.buildShareText", engine_js)
+        self.assertIn("FootyUI.share", engine_js)
+        self.assertIn("buildBackInTimeLinks", engine_js)
 
         with open(os.path.join(ROOT_DIR, "sitemap.xml"), "r", encoding="utf-8") as f:
             sitemap = f.read()

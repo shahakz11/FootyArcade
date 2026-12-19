@@ -590,10 +590,19 @@ export function FootyModal(cfg) {
       const resolvedPuzzleNum =
         typeof opts.puzzleNum === 'number' && opts.puzzleNum > 0 ? opts.puzzleNum : meta.puzzleNum;
       const activeChallenge = getActiveChallenge(activeGameId, resolvedPuzzleNum);
+      const resolvedOutcome =
+        opts.outcome || (opts.won ? 'win' : opts.isPartial ? 'partial' : 'loss');
       const comparison =
         activeChallenge && opts.score !== undefined
           ? compareChallengeResults(
-              { score: opts.score, maxScore: opts.maxScore, lives: opts.lives },
+              {
+                gameId: activeGameId,
+                score: opts.score,
+                maxScore: opts.maxScore,
+                lives: opts.lives,
+                won: Boolean(opts.won),
+                outcome: resolvedOutcome,
+              },
               activeChallenge
             )
           : null;

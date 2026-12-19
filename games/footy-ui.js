@@ -8105,6 +8105,7 @@
   const B64URL_CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
   const OUTCOME_TO_CODE = { win: 'w', partial: 'p', loss: 'l' };
   const CODE_TO_OUTCOME = { w: 'win', p: 'partial', l: 'loss' };
+  const LOWER_IS_BETTER_GAMES = new Set(['club_connect']);
 
   function utf8ToBytes(str) {
     const bytes = [];
@@ -8249,7 +8250,22 @@
     ) {
       return null;
     }
-    const diff = pScore - cScore || pLives - cLives;
+    const gameId = String(playerResult.gameId || challenge.gameId || '');
+    let diff;
+    if (LOWER_IS_BETTER_GAMES.has(gameId)) {
+      const winRank = (res) => {
+        if (res.outcome === 'win' || res.outcome === 'w') return 1;
+        if (res.outcome === 'loss' || res.outcome === 'l') return 0;
+        if (typeof res.won === 'boolean') return res.won ? 1 : 0;
+        return null;
+      };
+      const pWin = winRank(playerResult);
+      const cWin = winRank(challenge);
+      const winDiff = pWin !== null && cWin !== null ? pWin - cWin : 0;
+      diff = winDiff || cScore - pScore || pLives - cLives;
+    } else {
+      diff = pScore - cScore || pLives - cLives;
+    }
     const verdict = diff > 0 ? 'win' : diff < 0 ? 'loss' : 'tie';
 
     return {
@@ -10734,10 +10750,19 @@
             ? opts.puzzleNum
             : meta.puzzleNum;
         const activeChallenge = getActiveChallenge(activeGameId, resolvedPuzzleNum);
+        const resolvedOutcome =
+          opts.outcome || (opts.won ? 'win' : opts.isPartial ? 'partial' : 'loss');
         const comparison =
           activeChallenge && opts.score !== undefined
             ? compareChallengeResults(
-                { score: opts.score, maxScore: opts.maxScore, lives: opts.lives },
+                {
+                  gameId: activeGameId,
+                  score: opts.score,
+                  maxScore: opts.maxScore,
+                  lives: opts.lives,
+                  won: Boolean(opts.won),
+                  outcome: resolvedOutcome,
+                },
                 activeChallenge
               )
             : null;

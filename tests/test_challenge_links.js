@@ -845,4 +845,144 @@ function createEnv({
   );
 }
 
+// ---------------------------------------------------------------------------
+// 8. Club Connect lower-is-better challenge comparison & H2H modal verdict
+// ---------------------------------------------------------------------------
+{
+  const env = createEnv({
+    url: 'https://playmaker.best/games/club_connect_p142.html',
+    lang: 'en',
+  });
+  const cmp = env.FootyUI.compareChallengeResults;
+
+  // 1-card win beats 5-card loss
+  const oneCardWinVsLoss = cmp(
+    { gameId: 'club_connect', score: 1, maxScore: 5, lives: 3, won: true, outcome: 'win' },
+    { gameId: 'club_connect', score: 5, maxScore: 5, lives: 0, outcome: 'loss', name: 'Alex' }
+  );
+  assert.strictEqual(
+    oneCardWinVsLoss.verdict,
+    'win',
+    'Club Connect 1-card win must beat 5-card loss'
+  );
+
+  // 2-card win beats 4-card win
+  const twoVsFourWin = cmp(
+    { gameId: 'club_connect', score: 2, maxScore: 5, lives: 2, won: true, outcome: 'win' },
+    { gameId: 'club_connect', score: 4, maxScore: 5, lives: 1, outcome: 'win', name: 'Sam' }
+  );
+  assert.strictEqual(twoVsFourWin.verdict, 'win', 'Club Connect 2-card win must beat 4-card win');
+
+  const fourVsTwoWin = cmp(
+    { gameId: 'club_connect', score: 4, maxScore: 5, lives: 1, won: true, outcome: 'win' },
+    { gameId: 'club_connect', score: 2, maxScore: 5, lives: 2, outcome: 'win', name: 'Sam' }
+  );
+  assert.strictEqual(
+    fourVsTwoWin.verdict,
+    'loss',
+    'Club Connect 4-card win must lose to 2-card win'
+  );
+
+  // Win on card 5 beats loss on card 5 (and vice versa)
+  const fiveCardWinVsLoss = cmp(
+    { gameId: 'club_connect', score: 5, maxScore: 5, lives: 1, won: true, outcome: 'win' },
+    { gameId: 'club_connect', score: 5, maxScore: 5, lives: 0, outcome: 'loss', name: 'Alex' }
+  );
+  assert.strictEqual(
+    fiveCardWinVsLoss.verdict,
+    'win',
+    'Club Connect 5-card win must beat 5-card loss'
+  );
+
+  const fiveCardLossVsWin = cmp(
+    { gameId: 'club_connect', score: 5, maxScore: 5, lives: 0, won: false, outcome: 'loss' },
+    { gameId: 'club_connect', score: 5, maxScore: 5, lives: 1, outcome: 'win', name: 'Alex' }
+  );
+  assert.strictEqual(
+    fiveCardLossVsWin.verdict,
+    'loss',
+    'Club Connect 5-card loss must lose to 5-card win'
+  );
+
+  // Tied card count breaks on remaining lives (higher lives wins)
+  const tiedCardsHigherLives = cmp(
+    { gameId: 'club_connect', score: 3, maxScore: 5, lives: 2, won: true, outcome: 'win' },
+    { gameId: 'club_connect', score: 3, maxScore: 5, lives: 1, outcome: 'win', name: 'Sam' }
+  );
+  assert.strictEqual(
+    tiedCardsHigherLives.verdict,
+    'win',
+    'Club Connect tied cards must break on higher remaining lives'
+  );
+
+  // Backward compatibility when outcome/won are omitted on playerResult
+  const omittedOutcome = cmp(
+    { gameId: 'club_connect', score: 2, maxScore: 5, lives: 2 },
+    { score: 4, maxScore: 5, lives: 1 }
+  );
+  assert.strictEqual(
+    omittedOutcome.verdict,
+    'win',
+    'Club Connect must fall back to lower-score comparison when outcome is omitted'
+  );
+
+  // Non-club_connect games retain higher-is-better behavior
+  const higherIsBetter = cmp(
+    { gameId: 'more_or_less', score: 8, maxScore: 10, lives: 3, won: true, outcome: 'partial' },
+    { gameId: 'more_or_less', score: 5, maxScore: 10, lives: 0, outcome: 'loss' }
+  );
+  assert.strictEqual(
+    higherIsBetter.verdict,
+    'win',
+    'Other game modes must keep higher-is-better scoring'
+  );
+
+  // End-to-end FootyModal H2H card renders win verdict for 1-card Club Connect solve vs 5-card loss
+  const encodedLoss = env.FootyUI.encodeChallengePayload({
+    score: 5,
+    maxScore: 5,
+    lives: 0,
+    outcome: 'loss',
+    name: 'Alex',
+  });
+  const modalEnv = createEnv({
+    url: `https://playmaker.best/games/club_connect_p142.html#c=${encodedLoss}`,
+    lang: 'en',
+  });
+  const modal = new modalEnv.FootyUI.FootyModal({
+    modalId: 'result-modal',
+    titleId: 'modal-title',
+    messageId: 'modal-message',
+    iconId: 'modal-icon',
+    scoreId: 'modal-score',
+    streakId: 'modal-streak',
+  });
+  modal.show({
+    gameId: 'club_connect',
+    puzzleNum: 142,
+    won: true,
+    score: 1,
+    maxScore: 5,
+    lives: 3,
+    streak: 1,
+    title: 'CONNECTED!',
+    message: 'Spot on!',
+  });
+  const h2hEl = modalEnv.doc.getElementById('fa-modal-h2h');
+  assert.ok(h2hEl, 'Club Connect H2H card must render in modal');
+  assert.strictEqual(
+    h2hEl.getAttribute('data-verdict'),
+    'win',
+    'Club Connect 1-card win vs 5-card loss must render win verdict in modal'
+  );
+  assert.ok(
+    h2hEl.classList.contains('is-win'),
+    'Club Connect H2H card must have is-win class for 1-card win vs 5-card loss'
+  );
+
+  console.log(
+    '✓ 8. Club Connect lower-is-better scoring, outcome priority, lives tiebreak, and H2H modal verified'
+  );
+}
+
 console.log('ALL CHALLENGE LINK TESTS PASSED!');
