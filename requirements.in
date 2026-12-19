@@ -10,3 +10,5 @@ google-auth-oauthlib
 google-auth-httplib2
 edge-tts
 pynacl
+flask
+kagglehub

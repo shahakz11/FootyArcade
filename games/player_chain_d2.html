@@ -12,8 +12,7 @@
     <link rel="alternate" hreflang="en" href="https://playmaker.best/games/player_chain.html" />
     <link rel="alternate" hreflang="es" href="https://playmaker.best/es/games/player_chain.html" />
     <link rel="alternate" hreflang="x-default" href="https://playmaker.best/games/player_chain.html" />
-
-    <!-- PWA Web Manifest & Favicons -->
+    
     <link rel="manifest" href="../manifest.json"/>
     <link rel="shortcut icon" href="../favicon.ico"/>
     <link rel="icon" type="image/x-icon" href="../favicon.ico"/>
@@ -21,8 +20,7 @@
     <link rel="icon" type="image/png" sizes="192x192" href="../assets/favicon-192.png"/>
     <link rel="icon" type="image/png" sizes="512x512" href="../assets/favicon.png"/>
     <link rel="apple-touch-icon" sizes="180x180" href="../assets/apple-touch-icon.png"/>
-
-    <!-- Social Share Preview (OpenGraph / Twitter) -->
+    
     <meta property="og:title" content="Archive #98 | Football Wordle Career Chain - Player Chain | Playmaker"/>
     <meta property="og:description" content="Play our daily football Wordle career chain. Guess the mystery soccer player by naming footballers across an expanding chain of career clubs."/>
     <meta property="og:image" content="https://playmaker.best/assets/social_share.png"/>
@@ -40,21 +38,17 @@
     <meta name="twitter:title" content="Archive #98 | Football Wordle Career Chain - Player Chain | Playmaker"/>
     <meta name="twitter:description" content="Play our daily football Wordle career chain. Guess the mystery soccer player by naming footballers across an expanding chain of career clubs."/>
     <meta name="twitter:image" content="https://playmaker.best/assets/social_share.png"/>
-
-    <!-- Google tag (gtag.js) with Google Consent Mode v2 -->
-    <script data-footy-consent-init>window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments);}window.gtag=gtag;(function initFootyDisplayPrefs(){var theme='dark';var contrast='default';try{var raw=localStorage.getItem('footy_v2_display_prefs');if(raw){var parsed=JSON.parse(raw);if(parsed&&typeof parsed==='object'){if(parsed.theme==='light'||parsed.theme==='dark'){theme=parsed.theme;}if(parsed.contrast==='high'||parsed.contrast==='default'){contrast=parsed.contrast;}}}}catch(e){}var root=typeof document!=='undefined'?document.documentElement:null;if(root){root.setAttribute('data-theme',theme);root.setAttribute('data-contrast',contrast);if(root.classList){if(theme==='light'){root.classList.remove('dark');}else{root.classList.add('dark');}}}})();(function initFootyConsent(){var storedConsent=null;try{storedConsent=localStorage.getItem('playmaker_cookie_consent')||(localStorage.getItem('footy_consent')==='accepted'?'granted':localStorage.getItem('footy_consent')==='declined'?'denied':null);}catch(e){}if(storedConsent==='granted'){gtag('consent','default',{ad_storage:'granted',ad_user_data:'granted',ad_personalization:'granted',analytics_storage:'granted',});}else{gtag('consent','default',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'denied',wait_for_update:500,});}gtag('js',new Date());gtag('config','G-8BC1041NX3');})();</script>
+    
+    <script data-footy-consent-init>window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments)}window.gtag=gtag,(function(){var e="dark",n="default";try{var o=localStorage.getItem("footy_v2_display_prefs");if(o){var t=JSON.parse(o);t&&typeof t=="object"&&((t.theme==="light"||t.theme==="dark")&&(e=t.theme),(t.contrast==="high"||t.contrast==="default")&&(n=t.contrast))}}catch{}var a=typeof document<"u"?document.documentElement:null;a&&(a.setAttribute("data-theme",e),a.setAttribute("data-contrast",n),a.classList&&(e==="light"?a.classList.remove("dark"):a.classList.add("dark")))})(),(function(){var e=null;try{e=localStorage.getItem("playmaker_cookie_consent")||(localStorage.getItem("footy_consent")==="accepted"?"granted":localStorage.getItem("footy_consent")==="declined"?"denied":null)}catch{}e==="granted"?gtag("consent","default",{ad_storage:"granted",ad_user_data:"granted",ad_personalization:"granted",analytics_storage:"granted"}):gtag("consent","default",{ad_storage:"denied",ad_user_data:"denied",ad_personalization:"denied",analytics_storage:"denied",wait_for_update:500}),gtag("js",new Date),gtag("config","G-8BC1041NX3")})();</script>
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
-
-    <!-- Tailwind & Google Fonts -->
+    
     <link rel="preconnect" href="https://fonts.googleapis.com"/>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap" rel="stylesheet"/>
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,diversity_3,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
     
-    <!-- Shared Playmaker styles -->
     <link rel="stylesheet" href="../games/tailwind.min.css?v=17"/>
     <link rel="stylesheet" href="../games/footy-ui.min.css?v=17"/>
-
     <style>
         :root {
             --fa-accent-rgb: 56, 189, 248;
@@ -79,122 +73,12 @@
             z-index: 0;
         }
     </style>
-
     <!-- GEO:JSONLD_START -->
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@graph": [
-        {
-          "@type": "VideoGame",
-          "name": "Football Wordle Career Chain - Player Chain",
-          "description": "Play our daily football Wordle career chain. Guess the mystery soccer player by naming footballers across an expanding chain of career clubs.",
-          "inLanguage": "en",
-          "url": "https://playmaker.best/games/player_chain.html",
-          "image": "https://playmaker.best/assets/social_share.png",
-          "genre": [
-            "Trivia",
-            "Sports"
-          ],
-          "gamePlatform": "Web",
-          "operatingSystem": "Web",
-          "playMode": "SinglePlayer",
-          "applicationCategory": "GameApplication",
-          "isAccessibleForFree": true,
-          "author": {
-            "@type": "Organization",
-            "name": "Playmaker",
-            "url": "https://playmaker.best/",
-            "logo": "https://playmaker.best/assets/logo.png"
-          },
-          "publisher": {
-            "@id": "https://playmaker.best/#organization"
-          },
-          "offers": {
-            "@type": "Offer",
-            "price": "0",
-            "priceCurrency": "USD"
-          }
-        },
-        {
-          "@type": "BreadcrumbList",
-          "itemListElement": [
-            {
-              "@type": "ListItem",
-              "position": 1,
-              "name": "Home",
-              "item": "https://playmaker.best/"
-            },
-            {
-              "@type": "ListItem",
-              "position": 2,
-              "name": "Player Chain",
-              "item": "https://playmaker.best/games/player_chain.html"
-            }
-          ]
-        },
-        {
-          "@type": "HowTo",
-          "name": "How to Play Player Chain",
-          "description": "Step-by-step instructions for playing Player Chain on Playmaker.",
-          "step": [
-            {
-              "@type": "HowToStep",
-              "position": 1,
-              "name": "Match the Active Club Chain",
-              "text": "Name any footballer who played for every club currently shown in the expanding career chain."
-            },
-            {
-              "@type": "HowToStep",
-              "position": 2,
-              "name": "Unlock Progressive Clues",
-              "text": "Each valid step reveals the next club in the chain plus nationality and position clues while keeping your 5 lives intact."
-            },
-            {
-              "@type": "HowToStep",
-              "position": 3,
-              "name": "Identify the Mystery Player",
-              "text": "Climb every step or submit the Mystery Player of the Day at any point for an instant win."
-            }
-          ]
-        },
-        {
-          "@type": "FAQPage",
-          "mainEntity": [
-            {
-              "@type": "Question",
-              "name": "What is Player Chain?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "Player Chain is a daily career puzzle by Playmaker where you deduce the Mystery Player of the Day by naming players who match an expanding chain of career clubs."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "How many lives do I get in Player Chain?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "You have 5 lives in Player Chain. Incorrect guesses deduct 1 life, while naming the Mystery Player directly triggers an instant win."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "What career records power Player Chain?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "Player Chain uses verified senior club career and transfer records from Transfermarkt, updated to June 2026."
-              }
-            }
-          ]
-        }
-      ]
-    }
-    </script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"VideoGame","name":"Football Wordle Career Chain - Player Chain","description":"Play our daily football Wordle career chain. Guess the mystery soccer player by naming footballers across an expanding chain of career clubs.","inLanguage":"en","url":"https://playmaker.best/games/player_chain.html","image":"https://playmaker.best/assets/social_share.png","genre":["Trivia","Sports"],"gamePlatform":"Web","operatingSystem":"Web","playMode":"SinglePlayer","applicationCategory":"GameApplication","isAccessibleForFree":true,"author":{"@type":"Organization","name":"Playmaker","url":"https://playmaker.best/","logo":"https://playmaker.best/assets/logo.png"},"publisher":{"@id":"https://playmaker.best/#organization"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://playmaker.best/"},{"@type":"ListItem","position":2,"name":"Player Chain","item":"https://playmaker.best/games/player_chain.html"}]},{"@type":"HowTo","name":"How to Play Player Chain","description":"Step-by-step instructions for playing Player Chain on Playmaker.","step":[{"@type":"HowToStep","position":1,"name":"Match the Active Club Chain","text":"Name any footballer who played for every club currently shown in the expanding career chain."},{"@type":"HowToStep","position":2,"name":"Unlock Progressive Clues","text":"Each valid step reveals the next club in the chain plus nationality and position clues while keeping your 5 lives intact."},{"@type":"HowToStep","position":3,"name":"Identify the Mystery Player","text":"Climb every step or submit the Mystery Player of the Day at any point for an instant win."}]},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What is Player Chain?","acceptedAnswer":{"@type":"Answer","text":"Player Chain is a daily career puzzle by Playmaker where you deduce the Mystery Player of the Day by naming players who match an expanding chain of career clubs."}},{"@type":"Question","name":"How many lives do I get in Player Chain?","acceptedAnswer":{"@type":"Answer","text":"You have 5 lives in Player Chain. Incorrect guesses deduct 1 life, while naming the Mystery Player directly triggers an instant win."}},{"@type":"Question","name":"What career records power Player Chain?","acceptedAnswer":{"@type":"Answer","text":"Player Chain uses verified senior club career and transfer records from Transfermarkt, updated to June 2026."}}]}]}</script>
 <!-- GEO:JSONLD_END -->
 </head>
 <body class="bg-background text-on-background font-body turf-pattern min-h-screen pb-24">
-
-    <!-- Header (Matching standard Playmaker pattern) -->
+    
     <header class="fixed top-0 w-full z-50 bg-background/80 backdrop-blur-xl border-b border-white/5 h-16 flex items-center justify-between px-4 sm:px-6 shadow-xl">
         <a href="../" class="text-on-surface-variant hover:text-accent transition-colors flex items-center gap-3" aria-label="Back to game lobby">
             <span class="material-symbols-outlined text-xl sm:text-2xl" aria-hidden="true">arrow_back</span>
@@ -223,11 +107,9 @@
             </a>
         </div>
     </header>
-
-    <!-- Main Content -->
+    
     <main class="pt-20 sm:pt-24 px-3.5 sm:px-4 max-w-2xl mx-auto space-y-3 sm:space-y-4">
-
-        <!-- Game Intro Header (Single-Row Compact Title + Puzzle Switcher) -->
+        
         <section class="flex items-center justify-between gap-2">
             <div>
                 <h1 class="font-headline text-2xl sm:text-3xl tracking-wider text-accent uppercase italic neon-text-glow leading-none">
@@ -247,8 +129,7 @@
                 </a>
             </div>
         </section>
-
-        <!-- Lives & Step Counter Bar -->
+        
         <section class="w-full">
             <div id="fa-lives-bar" class="flex items-center justify-between">
                 <div class="flex items-center gap-2.5">
@@ -268,8 +149,7 @@
                 </div>
             </div>
         </section>
-
-        <!-- Mystery Player Identity Card (Compact Above-the-Fold) -->
+        
         <section id="mystery-player-card" class="text-center space-y-2 bg-surface/60 border border-accent/25 rounded-2xl p-3.5 sm:p-4 relative overflow-hidden shadow-2xl">
             <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-48 h-48 bg-accent/10 rounded-full blur-3xl pointer-events-none"></div>
             <div class="relative z-10 flex flex-col items-center gap-1.5 sm:gap-2">
@@ -280,10 +160,8 @@
                 <h2 id="player-name-display" class="font-headline text-3xl sm:text-4xl text-on-background uppercase italic tracking-wide leading-tight">
                     ??? ??????
                 </h2>
-
-                <!-- Triggerable Hints: Position and Nationality (Hidden by default, triggered by user) -->
+                
                 <div class="flex flex-wrap items-center justify-center gap-2 pt-0.5">
-                    <!-- Nationality Hint -->
                     <div id="hint-nat-container">
                         <button id="hint-nat-btn" type="button" class="px-2.5 py-1.5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 hover:border-accent/40 text-on-surface-variant hover:text-accent font-mono text-xs transition-all flex items-center gap-1.5 active:scale-95 cursor-pointer" title="Reveal player nationality">
                             <span class="material-symbols-outlined text-xs text-accent" aria-hidden="true">public</span>
@@ -295,8 +173,7 @@
                             <span id="mystery-nat-text">...</span>
                         </span>
                     </div>
-
-                    <!-- Position Hint -->
+                    
                     <div id="hint-pos-container">
                         <button id="hint-pos-btn" type="button" class="px-2.5 py-1.5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 hover:border-accent/40 text-on-surface-variant hover:text-accent font-mono text-xs transition-all flex items-center gap-1.5 active:scale-95 cursor-pointer" title="Reveal player position">
                             <span class="material-symbols-outlined text-xs text-accent" aria-hidden="true">sports_soccer</span>
@@ -309,25 +186,21 @@
                         </span>
                     </div>
                 </div>
-
                 <div class="mt-1 pt-1.5 border-t border-white/5 text-[11px] sm:text-xs text-on-surface-variant/80 flex items-center gap-1.5 justify-center">
                     <span class="material-symbols-outlined text-amber-400 text-sm star-anim" aria-hidden="true">stars</span>
                     <span><strong class="text-amber-400 font-bold uppercase tracking-wider">Instant Win:</strong> Guess this mystery player at <em>any</em> stage to win instantly!</span>
                 </div>
             </div>
         </section>
-
-        <!-- Guesser Input Panel (ABOVE Career Chain Progression) -->
+        
         <section id="fa-guess-panel" class="bg-surface-container border border-white/10 rounded-2xl p-3.5 sm:p-4 shadow-2xl relative z-30 space-y-2.5">
             <div>
                 <label id="active-step-label" for="guess-input" class="block text-[11px] font-mono uppercase tracking-widest text-on-surface-variant mb-1">
                     STEP 1 — NAME ANY PLAYER WHO PLAYED FOR:
                 </label>
                 <div id="current-clubs-tags" class="flex flex-wrap gap-1.5 py-1">
-                    <!-- Active club tags injected via JS -->
                 </div>
             </div>
-
             <div class="flex gap-2">
                 <div class="flex-grow relative">
                     <input
@@ -351,8 +224,7 @@
                 Please pick a footballer from the dropdown.
             </div>
         </section>
-
-        <!-- Career Chain Progression (Steps displayed ONE AT A TIME, below Guess Bar) -->
+        
         <section class="space-y-2">
             <div class="flex items-center justify-between px-1">
                 <div class="flex items-center gap-1.5">
@@ -361,13 +233,10 @@
                 </div>
                 <span class="text-[11px] font-mono text-on-surface-variant">No Repeat Guesses</span>
             </div>
-
-            <!-- Steps Container (Only past steps and the current active step are revealed) -->
+            
             <div id="chain-steps-container" class="space-y-2.5 relative timeline-line">
-                <!-- Populated dynamically via JS -->
             </div>
-
-            <!-- Game Note Bar (injected by compiler via GAME_NOTE) -->
+            
             <div id="game-note-bar" class="hidden pt-1">
                 <div class="flex items-center gap-2 px-4 py-2.5 bg-white/[0.03] border border-white/10 rounded-xl text-[11px] font-mono text-on-surface-variant">
                     <span class="material-symbols-outlined shrink-0" style="font-size:14px" aria-hidden="true">info</span>
@@ -375,16 +244,14 @@
                 </div>
             </div>
         </section>
-
-        <!-- Incorrect Guesses Feed -->
+        
         <section id="wrong-guesses-section" class="space-y-2 hidden">
             <h4 class="text-xs uppercase font-mono tracking-widest text-on-surface-variant text-center">
                 INCORRECT GUESSES
             </h4>
             <div id="wrong-guesses-container" class="flex flex-wrap gap-2 justify-center"></div>
         </section>
-
-        <!-- Post-Game Career Breakdown & Alternative Answers -->
+        
         <section id="endgame-summary-section" class="space-y-5 pt-6 border-t border-white/10 scroll-mt-24 hidden">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
@@ -404,8 +271,7 @@
                     <span>View Results</span>
                 </button>
             </div>
-
-            <!-- Revealed Mystery Player Card -->
+            
             <div class="bg-surface/80 border border-accent/30 rounded-2xl p-4 sm:p-5 flex items-center gap-4 relative overflow-hidden shadow-xl">
                 <div class="w-14 h-14 rounded-2xl bg-accent/15 border border-accent/30 flex items-center justify-center text-accent shrink-0 shadow-inner">
                     <span class="material-symbols-outlined text-3xl" aria-hidden="true">sports_soccer</span>
@@ -421,8 +287,7 @@
                     </div>
                 </div>
             </div>
-
-            <!-- Step by Step Breakdown -->
+            
             <div class="space-y-3 pt-1">
                 <div class="flex items-center justify-between px-1">
                     <div class="flex items-center gap-1.5">
@@ -432,14 +297,11 @@
                     <span class="text-[11px] font-mono text-on-surface-variant">Click any step to view valid answers</span>
                 </div>
                 <div id="summary-steps-container" class="space-y-3">
-                    <!-- Populated via JS -->
                 </div>
             </div>
         </section>
-
     </main>
-
-    <!-- How To Play Modal -->
+    
     <div id="how-to-play-modal" role="dialog" aria-modal="true" aria-labelledby="how-to-play-title" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 hidden">
         <div class="bg-surface border border-white/10 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl relative">
             <button id="close-how-to-play-btn" class="absolute top-4 right-4 text-on-surface-variant hover:text-on-background transition-colors cursor-pointer" aria-label="Close how to play modal">
@@ -460,35 +322,28 @@
             </button>
         </div>
     </div>
-
-    <!-- End Game Result Modal (Matching Transfer Destination / Club Connect pattern with Giphy) -->
+    
     <div id="result-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" class="fixed inset-0 bg-black/90 backdrop-blur-md flex flex-col items-center justify-start sm:justify-center p-3 sm:p-6 py-6 z-50 overflow-y-auto hidden">
         <div class="fa-modal-card bg-surface border border-accent/20 w-full max-w-md rounded-3xl p-5 sm:p-7 text-center space-y-4 sm:space-y-5 shadow-2xl relative max-h-[85vh] sm:max-h-[90vh] overflow-y-auto my-auto">
             <div class="absolute -top-10 -left-10 w-40 h-40 bg-accent/5 rounded-full blur-3xl pointer-events-none"></div>
-
             <button id="modal-close-btn" class="sticky top-0 float-right -mr-1 -mt-1 text-on-surface-variant hover:text-white transition-colors bg-black/40 hover:bg-black/80 rounded-full p-1.5 z-30 backdrop-blur-sm" aria-label="Close modal">
                 <span class="material-symbols-outlined text-xl block" aria-hidden="true">close</span>
             </button>
-
             <span id="modal-icon" class="material-symbols-outlined text-5xl sm:text-6xl text-accent" aria-hidden="true">emoji_events</span>
-
             <div class="space-y-1 sm:space-y-2">
                 <h3 id="modal-title" class="font-headline text-3xl sm:text-4xl text-accent uppercase italic tracking-wide">COMPLETED</h3>
                 <p id="modal-message" class="text-on-surface-variant text-xs sm:text-sm"></p>
             </div>
-
-            <!-- Player reveal card -->
+            
             <div class="bg-background/50 border border-white/5 rounded-2xl p-3 sm:p-4 text-center">
                 <span class="text-[10px] font-mono uppercase tracking-widest text-on-surface-variant block">THE MYSTERY PLAYER WAS</span>
                 <span id="modal-player-name" class="font-headline text-xl sm:text-2xl text-accent uppercase italic tracking-wider block mt-1 neon-text-glow">...</span>
             </div>
-
-            <!-- Giphy GIF Element -->
+            
             <div id="modal-gif-container" class="w-full max-h-48 sm:max-h-56 rounded-2xl overflow-hidden bg-black/60 border border-white/10 flex items-center justify-center relative my-2 sm:my-3 hidden">
                 <img id="modal-gif" width="320" height="224" class="max-w-full max-h-48 sm:max-h-56 w-auto h-auto object-contain rounded-xl" src="" alt="Player celebration GIF" />
             </div>
-
-            <!-- Stats Grid -->
+            
             <div class="bg-black/30 border border-white/5 rounded-2xl p-3 sm:p-4 flex justify-around">
                 <div>
                     <span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">Steps</span>
@@ -503,14 +358,12 @@
                     <span id="modal-best" class="font-headline text-2xl sm:text-3xl text-on-surface-variant">0</span>
                 </div>
             </div>
-
-            <!-- Back in Time -->
+            
             <div id="bit-wrapper" class="hidden space-y-2">
                 <p class="text-xs uppercase font-mono tracking-widest text-on-surface-variant">Play Past Puzzles</p>
                 <div id="back-in-time-container" class="flex flex-wrap gap-2 justify-center"></div>
             </div>
-
-            <!-- Action Buttons -->
+            
             <div class="flex gap-3 pt-1">
                 <button id="modal-share-btn" class="flex-1 py-3 bg-accent text-black font-headline text-base sm:text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-2">
                     <span class="material-symbols-outlined text-md" aria-hidden="true">share</span> SHARE
@@ -521,10 +374,8 @@
             </div>
         </div>
     </div>
-
-    <!-- Static Crawlable SEO/GEO Section & Cross-Game Directory -->
+    
     <section class="max-w-2xl mx-auto px-4 mt-16 space-y-8" aria-label="Game Guide and More Challenges">
-        <!-- Static Game Guide (134-167 words self-contained answer block for AI search engines & crawlers) -->
         <!-- GEO:ARTICLE_START -->
             <article class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4">
                 <h2 class="font-headline text-xl uppercase italic text-accent tracking-wide">
@@ -539,7 +390,6 @@
                 </div>
             </article>
 <!-- GEO:ARTICLE_END -->
-
         <!-- GEO:HOWTO_FAQ_START -->
             <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="quick-facts-heading">
                 <h2 id="quick-facts-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
@@ -633,8 +483,7 @@
                 </div>
             </section>
 <!-- GEO:HOWTO_FAQ_END -->
-
-        <!-- More Daily Challenges (Directory linking all Playmaker games) -->
+        
         <div id="fa-game-suggestions" data-current-game="player_chain">
                 <!-- GEO:SUGGESTIONS_START -->
                 <section class="fa-suggestions-wrapper">
@@ -761,8 +610,7 @@
 <!-- GEO:SUGGESTIONS_END -->
             </div>
     </section>
-
-    <!-- Footer -->
+    
     <footer class="mt-20 text-center text-xs text-on-surface-variant pb-12 font-mono space-y-4">
         <div class="flex items-center justify-center gap-4 text-on-surface-variant">
             <a href="https://www.instagram.com/playmaker.best1" target="_blank" rel="noopener noreferrer" class="fa-social-link hover:text-accent transition-colors rounded-lg hover:bg-white/5" aria-label="Playmaker on Instagram">
@@ -840,12 +688,10 @@
         </div>
 <!-- GEO:GAME_FOOTER_LINKS_END -->
     </footer>
-
-    <!-- Shared component library -->
+    
     <script src="../games/footy-i18n.min.js?v=17"></script>
     <script src="../games/footy-ui.min.js?v=17"></script>
     <script src="../games/footy-permalink.min.js?v=17"></script>
-
     
     <script id="daily-game-data">
         const DAILY_CHAIN_GAME = {"target_player": "Cristian Romero", "target_nationality": "Argentina", "target_position": "Defender", "total_steps": 4, "steps": [{"step_number": 1, "new_constraint": "Played for Juventus", "club": "Juventus", "active_constraints": ["Played for Juventus"], "active_clubs": ["Juventus"], "valid_players": ["Aaron Ramsey", "Abdoulay Konko", "Aboubacar Fofana", "Adrian Mutu", "Adriano Bonaiuti", "Adrien Rabiot", "Alberto Aquilani", "Alberto Brignoli", "Alberto Cerri", "Alberto Costa", "Alberto Masi", "Albin Ekdal", "Alen Bokšić", "Alessandro Birindelli", "Alessandro Dal Canto", "Alessandro Del Piero", "Alessandro Frara", "Alessandro Gamberini", "Alessandro La Vecchia", "Alessandro Matri", "Alessio Curcio", "Alessio Tacchinardi", "Alex Sandro", "Alexander Manninger", "Alyer López", "Amauri", "Anastasios Donis", "Andrea Barzagli", "Andrea Cambiaso", "Andrea De Paola", "Andrea Favilli", "Andrea Gentile", "Andrea Luci", "Andrea Masiello", "Andrea Pirlo", "Andrea Pisani", "Andrea Pozzato", "Andrea Rossi", "Andrea Schiavone", "Andrea Torta", "Andreas Isaksson", "Andreas Möller", "André Cuneaz", "Andrés Tello", "Angelo Ogbonna", "Angelo Peruzzi", "Antonio Cabrini", "Antonio Candreva", "Antonio Chimenti", "Antonio Conte", "Antonio Mirante", "Antonio Nocerino", "Arkadiusz Milik", "Armand Traoré", "Arthur Melo", "Arturo Vidal", "Athirson", "Benedikt Höwedes", "Benjamin Onwuachi", "Bernardo Gradilla", "Blaise Matuidi", "Bremer", "Carlo Ilari", "Carlo Pinsoglio", "Carlo Vecchione", "Carlos Alcaraz", "Carlos Tevez", "Christian Abbiati", "Christian Manfredini", "Christian Poulsen", "Christian Vieri", "Ciro Ferrara", "Ciro Immobile", "Claudio Marchisio", "Claudio Scarzanella", "Claudio Zappa", "Cristian Bunino", "Cristian Molinaro", "Cristian Pasquato", "Cristian Romero", "Cristian Zenoni", "Cristiano Ronaldo", "Cristiano Zanetti", "Dani Alves", "Daniel Osvaldo", "Daniele Gastaldello", "Daniele Rugani", "Danilo", "Dario Campagna", "Dario Del Fabro", "Dario Venitucci", "David Trezeguet", "Davide Baiocco", "Davide Borin", "Davide Cais", "Davide Chiumiento", "Davide Falcioni", "Davide Lanzafame", "Davide Massaro", "Dean Huijsen", "Dejan Kulusevski", "Denis Zakaria", "Didier Deschamps", "Diego", "Dino Baggio", "Dino Zoff", "Domenico Berardi", "Domenico Criscito", "Donato Bottone", "Douglas Costa", "Douglas Luiz", "Dušan Vlahović", "Edgar Davids", "Edoardo Braiati", "Edoardo Goldaniga", "Edon Zhegrova", "Edwin van der Sar", "Elio De Silvestro", "Eljero Elia", "Elvis Kabashi", "Emanuele Belardi", "Emanuele Giaccherini", "Emerson", "Emil Audero", "Emil Holm", "Emiliano Moretti", "Emre Can", "Enrico Fantini", "Enzo Barrenechea", "Enzo Maresca", "Eric Lanini", "Eros Castelletto", "Fabio Cannavaro", "Fabio Grosso", "Fabio Miretti", "Fabio Quagliarella", "Fabián Carini", "Fabrizio Miccoli", "Facundo González", "Fausto Rossi", "Federico Balzaretti", "Federico Bernardeschi", "Federico Chiesa", "Federico Gatti", "Federico Giampaolo", "Federico Mattiello", "Federico Peluso", "Felice Piccolo", "Felipe Melo", "Ferdinando Del Sole", "Fernando Llorente", "Filip Kostić", "Filippo Boniperti", "Filippo Inzaghi", "Filippo Marricchi", "Filippo Ranocchia", "Filippo Romagna", "Francesco Cassata", "Francesco Margiotta", "Francesco Scardina", "Francesco Volpe", "Francisco Conceição", "Gabriel Pires", "Gaetano Scirea", "Giacomo Cipriani", "Giacomo Vrioni", "Giangiacomo Magnani", "Gianluca Frabotta", "Gianluca Luppi", "Gianluca Pessotto", "Gianluca Zambrotta", "Gianluigi Buffon", "Gianmarco Vannucchi", "Giorgio Chiellini", "Giorgio Merlano", "Giuliano Giannichedda", "Giuseppe Sculli", "Gladstone", "Gonzalo Higuaín", "Gregorio Luperini", "Guglielmo Stendardo", "Hans Nicolussi Caviglia", "Hasan Salihamidzic", "Hernanes", "Hördur Magnússon", "Ian Rush", "Igor Tudor", "Ivan Ergic", "James Troisi", "Jaroslav Sedivec", "Jean-Alain Boumsong", "Jess Kedwell Vanstrattan", "Jesus Garcia Tena", "Joel Untersee", "Jonas Rouhi", "Jonatan Binotto", "Jonathan David", "Jonathan Zebina", "Jorge Martínez", "João Cancelo", "João Mário", "Juan Cabal", "Juan Cuadrado", "Jérémie Boga", "Jürgen Kohler", "Kaio Jorge", "Kenan Yıldız", "Khéphren Thuram", "King Udoh", "Kingsley Coman", "Koni De Winter", "Kwadwo Asamoah", "Landry Bonnefoi", "Leandro Paredes", "Leandro Rinaudo", "Leonardo Bonucci", "Leonardo Mancuso", "Leonardo Spinazzola", "Lilian Thuram", "Lloyd Kelly", "Lorenzo Ariaudo", "Lorenzo Benucci", "Lorenzo Rosseti", "Lorenzo Squizzi", "Loïs Openda", "Luca Barlocco", "Luca Castiglia", "Luca Clemenza", "Luca Marrone", "Luca Pellegrini", "Luca Scicchitano", "Luca Toni", "Lúcio", "Mame Thiam", "Manolo Gabbiadini", "Manolo Portanova", "Manuel Giandonato", "Manuel Locatelli", "Manuele Blasi", "Marcel Büchel", "Marcelo Djaló", "Marcelo Estigarribia", "Marcelo Salas", "Marcelo Zalayeta", "Marco Borriello", "Marco Di Vaio", "Marco Duravia", "Marco Marchionni", "Marco Motta", "Marco Rigoni", "Marco Storari", "Marco Zamboni", "Marco Zanchi", "Mario Kirev", "Mario Lemina", "Mario Mandzukic", "Mark Iuliano", "Marko Pjaca", "Marley Aké", "Martín Cáceres", "Massimiliano Vieri", "Massimo Paci", "Matteo Brighi", "Matteo Gerbaudo", "Matteo Paro", "Matteo Stoppa", "Matthijs de Ligt", "Mattia Bortolussi", "Mattia Caldara", "Mattia Cassani", "Mattia De Sciglio", "Mattia Perin", "Matías Soulé", "Mauricio Isla", "Mauro Camoranesi", "Mbaye Diagne", "Medhi Benatia", "Merih Demiral", "Michael Laudrup", "Michel Platini", "Michelangelo Rampulla", "Michele Cavion", "Michele Di Gregorio", "Michele Paolucci", "Michele Paramatti", "Michele Pazienza", "Michele Serena", "Milos Krasic", "Miralem Pjanić", "Mohamed Ihattaren", "Mohamed Sissoko", "Moise Kean", "Morgan De Sanctis", "Nazzareno Belfasti", "Neto", "Nicklas Bendtner", "Nico González", "Nico Hidalgo", "Nicola Amoruso", "Nicola Cosentini", "Nicola Leali", "Nicola Legrottaglie", "Nicolas Anelka", "Nicolò Curti", "Nicolò Fagioli", "Nicolò Pozzebon", "Nicolò Rovella", "Nicolò Savona", "Niko Bianconi", "Olivier Kapo", "Olof Mellberg", "Omar Milanetto", "Orlando Urbano", "Ouasim Bouy", "Paolo De Ceglie", "Paolo Di Canio", "Paolo Montero", "Patrice Evra", "Patrick Müller", "Patrick Vieira", "Paul Pogba", "Paulo Dybala", "Pavel Nedved", "Pedro Díaz", "Pierluigi Casiraghi", "Pierre Kalulu", "Pol García", "Pol Lirola", "Prince Gouano", "Radu Drăgușin", "Raffaele Alcibiade", "Raffaele Bianco", "Raffaele Palladino", "Randal Kolo Muani", "Renato Veiga", "Reto Ziegler", "Riccardo Maniero", "Riccardo Orsolini", "Richmond Boakye", "Robert Jarni", "Robert Kovac", "Roberto Baggio", "Roberto Crivello", "Roberto Merenda", "Roberto Pereyra", "Rodrigo Bentancur", "Rogério", "Rolando Mandragora", "Roman Macek", "Rubens Pasino", "Rubén Olivera", "Rômulo", "Salvatore Aronica", "Salvatore Fresi", "Sami Khedira", "Samon Reider Rodríguez", "Samuel Iling-Junior", "Samuel Mbangula", "Sebastian Giovinco", "Sergio Almirón", "Sergio Porrini", "Simone Bentivoglio", "Simone Esposito", "Simone Ganz", "Simone Malatesta", "Simone Padoin", "Simone Pepe", "Simone Perrotta", "Simone Zaza", "Stefan Reuter", "Stefano Beltrame", "Stefano Di Berardino", "Stefano Gori", "Stefano Sturaro", "Stephan Lichtsteiner", "Stephen Appiah", "Sunday Oliseh", "Teun Koopmeiners", "Thierry Henry", "Tiago Djaló", "Tiago Mendes", "Timothy Nocchi", "Timothy Weah", "Tommaso Rocchi", "Tommaso Silvestri", "Tomás Guzmán", "Tomás Rincón", "Vajebah Sakor", "Valeri Bozhinov", "Vasilije Adžić", "Viktor Budyanskiy", "Vincent Péricard", "Vincenzo Fiorillo", "Vincenzo Iaquinta", "Vykintas Slivka", "Weston McKennie", "Wojciech Szczesny", "Younes Bnou Marzouk", "Zdenek Grygera", "Zinedine Zidane", "Zlatan Ibrahimović", "Zoran Josipovic", "Álvaro Morata", "Ángel Di María"]}, {"step_number": 2, "new_constraint": "Played for Atalanta", "club": "Atalanta", "active_constraints": ["Played for Juventus", "Played for Atalanta"], "active_clubs": ["Juventus", "Atalanta"], "valid_players": ["Abdoulay Konko", "Alessio Tacchinardi", "Andrea Masiello", "Antonio Cabrini", "Christian Vieri", "Cristian Romero", "Cristian Zenoni", "Daniel Osvaldo", "Dejan Kulusevski", "Emil Holm", "Federico Mattiello", "Federico Peluso", "Filippo Inzaghi", "Gaetano Scirea", "Gianluca Luppi", "Guglielmo Stendardo", "James Troisi", "Juan Cuadrado", "Jérémie Boga", "Leonardo Spinazzola", "Lorenzo Rosseti", "Manolo Gabbiadini", "Marcelo Estigarribia", "Marco Borriello", "Marco Motta", "Marco Zanchi", "Matteo Brighi", "Mattia Caldara", "Merih Demiral", "Michele Paolucci", "Nicola Amoruso", "Paolo Montero", "Prince Gouano", "Riccardo Orsolini", "Richmond Boakye", "Sergio Porrini", "Simone Padoin", "Teun Koopmeiners"]}, {"step_number": 3, "new_constraint": "Played for Genoa", "club": "Genoa", "active_constraints": ["Played for Juventus", "Played for Atalanta", "Played for Genoa"], "active_clubs": ["Juventus", "Atalanta", "Genoa"], "valid_players": ["Abdoulay Konko", "Andrea Masiello", "Cristian Romero", "Marco Borriello", "Marco Motta", "Richmond Boakye"]}, {"step_number": 4, "new_constraint": "Played for Argentina", "club": "Argentina", "active_constraints": ["Played for Juventus", "Played for Atalanta", "Played for Genoa", "Played for Argentina"], "active_clubs": ["Juventus", "Atalanta", "Genoa", "Argentina"], "valid_players": ["Cristian Romero"]}]};
@@ -856,7 +702,6 @@
         const MAX_BACK_DAYS    = 7;
         const DAY_OFFSET       = 2;
     </script>
-    
 <!-- Micro-interaction Script -->
     <script id="daily-game-data">
         // Default standalone fallback data
@@ -867,7 +712,6 @@
         
         
     </script>
-
     <script src="../games/engines/player_chain.min.js?v=17"></script>
 </body>
 </html>

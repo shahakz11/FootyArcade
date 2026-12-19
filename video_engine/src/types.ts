@@ -1,5 +1,5 @@
-export type PositionZone = "GK" | "DEF" | "MID" | "FWD";
-export type DecisionSide = "left" | "right";
+export type PositionZone = 'GK' | 'DEF' | 'MID' | 'FWD';
+export type DecisionSide = 'left' | 'right';
 
 export interface Club {
   id?: number;
@@ -128,29 +128,29 @@ export type LineUpVideoPayload = {
 // ----------------- Normalized Accessors -----------------
 
 export function getClubName(club?: Club): string {
-  return club?.name || "Unknown Club";
+  return club?.name || 'Unknown Club';
 }
 
 export function getClubCrest(club?: Club): string {
-  return club?.crestPath || club?.crest_path || "assets/badges/real_madrid.png";
+  return club?.crestPath || club?.crest_path || 'assets/badges/real_madrid.png';
 }
 
 export function getHomeClub(payload: LineUpVideoPayload): Club {
-  return payload.homeClub || payload.home_club || { name: "Home Club" };
+  return payload.homeClub || payload.home_club || { name: 'Home Club' };
 }
 
 export function getAwayClub(payload: LineUpVideoPayload): Club {
-  return payload.awayClub || payload.away_club || { name: "Away Club" };
+  return payload.awayClub || payload.away_club || { name: 'Away Club' };
 }
 
 export function getOutroCta(payload: LineUpVideoPayload): OutroCTA {
   return (
     payload.outroCta ||
     payload.outro_cta || {
-      headline: "CAN YOU GUESS ALL 6 MISSING STARTERS?",
+      headline: 'CAN YOU GUESS ALL 6 MISSING STARTERS?',
       subheadline: "Play Today's Historic Clash on Playmaker",
-      url: "https://playmaker.best/games/linem_up.html",
-      badgeLabel: "PLAYMAKER ARCADE"
+      url: 'https://playmaker.best/games/linem_up.html',
+      badgeLabel: 'PLAYMAKER ARCADE',
     }
   );
 }
@@ -160,11 +160,11 @@ export function getRoundIndex(r: Round): number {
 }
 
 export function getRoundLabel(r: Round): string {
-  return r.roundLabel || r.round_label || "1-ON-1 BATTLE";
+  return r.roundLabel || r.round_label || '1-ON-1 BATTLE';
 }
 
 export function getPositionZone(r: Round): string {
-  return r.positionZone || r.position_zone || "MID";
+  return r.positionZone || r.position_zone || 'MID';
 }
 
 export function getRoundTimings(r: Round, fallbackStart = 0) {
@@ -175,23 +175,23 @@ export function getRoundTimings(r: Round, fallbackStart = 0) {
 }
 
 export function getPlayerLeft(r: Round): PlayerCard {
-  return r.playerLeft || r.player_left || { name: "Player Left" };
+  return r.playerLeft || r.player_left || { name: 'Player Left' };
 }
 
 export function getPlayerRight(r: Round): PlayerCard {
-  return r.playerRight || r.player_right || { name: "Player Right" };
+  return r.playerRight || r.player_right || { name: 'Player Right' };
 }
 
 export function getPlayerName(p: PlayerCard): string {
-  return p.playerName || p.name || "Unknown Player";
+  return p.playerName || p.name || 'Unknown Player';
 }
 
 export function getPlayerImage(p: PlayerCard): string {
-  return p.imageUrl || p.image_url || "";
+  return p.imageUrl || p.image_url || '';
 }
 
 export function getPlayerClubCrest(p: PlayerCard): string {
-  return p.clubCrest || p.club_crest || p.crestPath || p.crest_path || "";
+  return p.clubCrest || p.club_crest || p.crestPath || p.crest_path || '';
 }
 
 export function getPlayerFormattedValue(p: PlayerCard): string {
@@ -200,28 +200,28 @@ export function getPlayerFormattedValue(p: PlayerCard): string {
     p.formatted_peak_market_value ||
     p.formattedMarketValue ||
     p.formatted_market_value ||
-    (p.peakMarketValue ? `€${Math.round(p.peakMarketValue / 1e6)}M` : "N/A")
+    (p.peakMarketValue ? `€${Math.round(p.peakMarketValue / 1e6)}M` : 'N/A')
   );
 }
 
 export function getDecisionSide(d: Decision): DecisionSide {
-  return d.selectedSide || d.selected_side || "left";
+  return d.selectedSide || d.selected_side || 'left';
 }
 
 export function getDecisionMargin(d: Decision): string {
-  return d.statMargin || d.stat_margin || "";
+  return d.statMargin || d.stat_margin || '';
 }
 
 export function getDecisionCriterion(d: Decision): string {
-  return d.criterion || "Career Peak Value";
+  return d.criterion || 'Career Peak Value';
 }
 
 export function getAvatarClip(r: Round): string {
   return (
     r.avatarClip ||
     r.avatar_clip ||
-    (getDecisionSide(r.decision) === "left"
-      ? "avatar_walk_off_left.mp4"
-      : "avatar_walk_off_right.mp4")
+    (getDecisionSide(r.decision) === 'left'
+      ? 'avatar_walk_off_left.mp4'
+      : 'avatar_walk_off_right.mp4')
   );
 }

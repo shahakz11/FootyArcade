@@ -1,6 +1,6 @@
-import React from "react";
-import { Img, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
-import { DecisionSide, PlayerCard, getPlayerFormattedValue, getPlayerName } from "../types";
+import React from 'react';
+import { Img, interpolate, spring, staticFile, useVideoConfig } from 'remotion';
+import { DecisionSide, PlayerCard, getPlayerFormattedValue, getPlayerName } from '../types';
 
 interface ComparisonCardProps {
   player: PlayerCard;
@@ -19,7 +19,7 @@ export const ComparisonCard: React.FC<ComparisonCardProps> = ({
   isWinner,
   statMargin,
   criterion,
-  localFrame
+  localFrame,
 }) => {
   const { fps } = useVideoConfig();
 
@@ -29,8 +29,8 @@ export const ComparisonCard: React.FC<ComparisonCardProps> = ({
     fps,
     config: {
       damping: 14,
-      stiffness: 120
-    }
+      stiffness: 120,
+    },
   });
 
   const translateY = interpolate(enterSpring, [0, 1], [60, 0]);
@@ -43,8 +43,8 @@ export const ComparisonCard: React.FC<ComparisonCardProps> = ({
         fps,
         config: {
           damping: 12,
-          stiffness: 140
-        }
+          stiffness: 140,
+        },
       })
     : 0;
 
@@ -55,103 +55,98 @@ export const ComparisonCard: React.FC<ComparisonCardProps> = ({
       : interpolate(decisionSpring, [0, 1], [1, 0.94])
     : 1;
 
-  const cardOpacity = isDecided && !isWinner
-    ? interpolate(decisionSpring, [0, 1], [1, 0.25])
-    : entryOpacity;
+  const cardOpacity =
+    isDecided && !isWinner ? interpolate(decisionSpring, [0, 1], [1, 0.25]) : entryOpacity;
 
-  const filterStyle = isDecided && !isWinner
-    ? `grayscale(${interpolate(decisionSpring, [0, 1], [0, 65])}%)`
-    : "none";
+  const filterStyle =
+    isDecided && !isWinner ? `grayscale(${interpolate(decisionSpring, [0, 1], [0, 65])}%)` : 'none';
 
   const name = getPlayerName(player);
   const formattedStat = getPlayerFormattedValue(player);
-  const crestPath = player.clubCrest || player.crestPath || player.crest_path || "";
-  const crestSrc = crestPath.startsWith("http")
+  const crestPath = player.clubCrest || player.crestPath || player.crest_path || '';
+  const crestSrc = crestPath.startsWith('http')
     ? crestPath
-    : staticFile(crestPath || "assets/badges/real_madrid.png");
+    : staticFile(crestPath || 'assets/badges/real_madrid.png');
 
-  const imageUrl = player.imageUrl || player.image_url || "";
+  const imageUrl = player.imageUrl || player.image_url || '';
   const shirtNum = player.shirtNumber ?? player.shirt_number;
-  const flag = player.flag || "⚽";
-  const position = player.position || "Player";
+  const flag = player.flag || '⚽';
+  const position = player.position || 'Player';
 
   return (
     <div
       style={{
         width: 470,
         height: 640,
-        position: "relative",
+        position: 'relative',
         opacity: cardOpacity,
         transform: `translateY(${translateY}px) scale(${scale})`,
-        transformOrigin: side === "left" ? "center right" : "center left",
+        transformOrigin: side === 'left' ? 'center right' : 'center left',
         filter: filterStyle,
         borderRadius: 28,
-        padding: "24px 20px",
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "space-between",
-        boxSizing: "border-box",
-        background: isDecided && isWinner
-          ? "rgba(16, 32, 24, 0.88)"
-          : "rgba(16, 22, 36, 0.76)",
-        backdropFilter: "blur(18px)",
-        WebkitBackdropFilter: "blur(18px)",
-        border: isDecided && isWinner
-          ? "3px solid #39FF14"
-          : "2px solid rgba(255, 255, 255, 0.16)",
-        boxShadow: isDecided && isWinner
-          ? "0 0 45px rgba(57, 255, 20, 0.75), inset 0 0 20px rgba(57, 255, 20, 0.35)"
-          : "0 20px 50px rgba(0, 0, 0, 0.55)",
-        transition: "border 0.2s ease, box-shadow 0.2s ease"
+        padding: '24px 20px',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        boxSizing: 'border-box',
+        background: isDecided && isWinner ? 'rgba(16, 32, 24, 0.88)' : 'rgba(16, 22, 36, 0.76)',
+        backdropFilter: 'blur(18px)',
+        WebkitBackdropFilter: 'blur(18px)',
+        border: isDecided && isWinner ? '3px solid #39FF14' : '2px solid rgba(255, 255, 255, 0.16)',
+        boxShadow:
+          isDecided && isWinner
+            ? '0 0 45px rgba(57, 255, 20, 0.75), inset 0 0 20px rgba(57, 255, 20, 0.35)'
+            : '0 20px 50px rgba(0, 0, 0, 0.55)',
+        transition: 'border 0.2s ease, box-shadow 0.2s ease',
       }}
     >
       {/* Top Bar: Club Badge & Shirt Number */}
       <div
         style={{
-          width: "100%",
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          zIndex: 2
+          width: '100%',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          zIndex: 2,
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <Img
             src={crestSrc}
             style={{
               width: 54,
               height: 54,
-              objectFit: "contain",
-              filter: "drop-shadow(0 4px 8px rgba(0,0,0,0.5))"
+              objectFit: 'contain',
+              filter: 'drop-shadow(0 4px 8px rgba(0,0,0,0.5))',
             }}
           />
           <span
             style={{
-              color: "#E2E8F0",
+              color: '#E2E8F0',
               fontSize: 16,
               fontWeight: 700,
-              letterSpacing: "0.05em",
+              letterSpacing: '0.05em',
               maxWidth: 160,
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              whiteSpace: "nowrap"
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
             }}
           >
-            {player.clubName || player.club_name || ""}
+            {player.clubName || player.club_name || ''}
           </span>
         </div>
 
         {shirtNum && (
           <div
             style={{
-              background: "rgba(255, 255, 255, 0.14)",
-              border: "1px solid rgba(255, 255, 255, 0.25)",
+              background: 'rgba(255, 255, 255, 0.14)',
+              border: '1px solid rgba(255, 255, 255, 0.25)',
               borderRadius: 12,
-              padding: "4px 10px",
-              color: "#FFFFFF",
+              padding: '4px 10px',
+              color: '#FFFFFF',
               fontSize: 18,
-              fontWeight: 800
+              fontWeight: 800,
             }}
           >
             #{shirtNum}
@@ -163,22 +158,22 @@ export const ComparisonCard: React.FC<ComparisonCardProps> = ({
       {isDecided && isWinner && (
         <div
           style={{
-            position: "absolute",
+            position: 'absolute',
             top: -16,
             right: 20,
-            background: "#39FF14",
-            color: "#051105",
+            background: '#39FF14',
+            color: '#051105',
             fontWeight: 900,
             fontSize: 16,
-            letterSpacing: "0.1em",
-            padding: "6px 16px",
+            letterSpacing: '0.1em',
+            padding: '6px 16px',
             borderRadius: 20,
-            boxShadow: "0 6px 20px rgba(57, 255, 20, 0.7)",
-            display: "flex",
-            alignItems: "center",
+            boxShadow: '0 6px 20px rgba(57, 255, 20, 0.7)',
+            display: 'flex',
+            alignItems: 'center',
             gap: 6,
             zIndex: 10,
-            transform: `scale(${interpolate(decisionSpring, [0, 1], [0.6, 1])})`
+            transform: `scale(${interpolate(decisionSpring, [0, 1], [0.6, 1])})`,
           }}
         >
           <span>✓</span>
@@ -191,25 +186,26 @@ export const ComparisonCard: React.FC<ComparisonCardProps> = ({
         style={{
           width: 220,
           height: 240,
-          position: "relative",
-          display: "flex",
-          justifyContent: "center",
-          alignItems: "flex-end",
-          margin: "8px 0"
+          position: 'relative',
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'flex-end',
+          margin: '8px 0',
         }}
       >
         {/* Glow halo behind player cutout */}
         <div
           style={{
-            position: "absolute",
+            position: 'absolute',
             width: 180,
             height: 180,
-            borderRadius: "50%",
-            background: isDecided && isWinner
-              ? "radial-gradient(circle, rgba(57, 255, 20, 0.35) 0%, transparent 70%)"
-              : "radial-gradient(circle, rgba(255, 255, 255, 0.15) 0%, transparent 70%)",
-            filter: "blur(20px)",
-            top: 20
+            borderRadius: '50%',
+            background:
+              isDecided && isWinner
+                ? 'radial-gradient(circle, rgba(57, 255, 20, 0.35) 0%, transparent 70%)'
+                : 'radial-gradient(circle, rgba(255, 255, 255, 0.15) 0%, transparent 70%)',
+            filter: 'blur(20px)',
+            top: 20,
           }}
         />
 
@@ -219,9 +215,9 @@ export const ComparisonCard: React.FC<ComparisonCardProps> = ({
             style={{
               maxHeight: 240,
               maxWidth: 220,
-              objectFit: "contain",
+              objectFit: 'contain',
               zIndex: 1,
-              filter: "drop-shadow(0 12px 20px rgba(0,0,0,0.65))"
+              filter: 'drop-shadow(0 12px 20px rgba(0,0,0,0.65))',
             }}
           />
         ) : (
@@ -230,11 +226,11 @@ export const ComparisonCard: React.FC<ComparisonCardProps> = ({
               width: 170,
               height: 200,
               borderRadius: 20,
-              background: "rgba(255, 255, 255, 0.08)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              fontSize: 60
+              background: 'rgba(255, 255, 255, 0.08)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: 60,
             }}
           >
             👤
@@ -245,22 +241,22 @@ export const ComparisonCard: React.FC<ComparisonCardProps> = ({
       {/* Player Name & Info */}
       <div
         style={{
-          width: "100%",
-          textAlign: "center",
-          display: "flex",
-          flexDirection: "column",
-          gap: 4
+          width: '100%',
+          textAlign: 'center',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 4,
         }}
       >
         <div
           style={{
-            color: "#FFFFFF",
+            color: '#FFFFFF',
             fontSize: 26,
             fontWeight: 900,
-            letterSpacing: "0.02em",
-            textTransform: "uppercase",
-            textShadow: "0 2px 10px rgba(0, 0, 0, 0.8)",
-            lineHeight: 1.15
+            letterSpacing: '0.02em',
+            textTransform: 'uppercase',
+            textShadow: '0 2px 10px rgba(0, 0, 0, 0.8)',
+            lineHeight: 1.15,
           }}
         >
           {name}
@@ -268,13 +264,13 @@ export const ComparisonCard: React.FC<ComparisonCardProps> = ({
 
         <div
           style={{
-            color: "#94A3B8",
+            color: '#94A3B8',
             fontSize: 16,
             fontWeight: 600,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 6
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 6,
           }}
         >
           <span>{flag}</span>
@@ -286,45 +282,45 @@ export const ComparisonCard: React.FC<ComparisonCardProps> = ({
       {/* Stat Pill at Bottom */}
       <div
         style={{
-          width: "100%",
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          gap: 6
+          width: '100%',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          gap: 6,
         }}
       >
         <div
           style={{
-            width: "100%",
-            background: isDecided && isWinner
-              ? "linear-gradient(90deg, rgba(57, 255, 20, 0.25) 0%, rgba(57, 255, 20, 0.15) 100%)"
-              : "rgba(255, 255, 255, 0.08)",
-            border: isDecided && isWinner
-              ? "1px solid #39FF14"
-              : "1px solid rgba(255, 255, 255, 0.18)",
+            width: '100%',
+            background:
+              isDecided && isWinner
+                ? 'linear-gradient(90deg, rgba(57, 255, 20, 0.25) 0%, rgba(57, 255, 20, 0.15) 100%)'
+                : 'rgba(255, 255, 255, 0.08)',
+            border:
+              isDecided && isWinner ? '1px solid #39FF14' : '1px solid rgba(255, 255, 255, 0.18)',
             borderRadius: 16,
-            padding: "10px 14px",
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center"
+            padding: '10px 14px',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
           }}
         >
           <span
             style={{
-              color: isDecided && isWinner ? "#A7F3D0" : "#CBD5E1",
+              color: isDecided && isWinner ? '#A7F3D0' : '#CBD5E1',
               fontSize: 14,
               fontWeight: 700,
-              textTransform: "uppercase"
+              textTransform: 'uppercase',
             }}
           >
-            {criterion || "Career Peak"}
+            {criterion || 'Career Peak'}
           </span>
           <span
             style={{
-              color: isDecided && isWinner ? "#39FF14" : "#FFD700",
+              color: isDecided && isWinner ? '#39FF14' : '#FFD700',
               fontSize: 22,
               fontWeight: 900,
-              letterSpacing: "0.02em"
+              letterSpacing: '0.02em',
             }}
           >
             {formattedStat}
@@ -335,14 +331,14 @@ export const ComparisonCard: React.FC<ComparisonCardProps> = ({
         {isDecided && isWinner && statMargin && (
           <div
             style={{
-              background: "#39FF14",
-              color: "#000000",
+              background: '#39FF14',
+              color: '#000000',
               borderRadius: 10,
-              padding: "4px 12px",
+              padding: '4px 12px',
               fontSize: 14,
               fontWeight: 800,
-              boxShadow: "0 4px 12px rgba(57, 255, 20, 0.5)",
-              transform: `scale(${interpolate(decisionSpring, [0, 1], [0.8, 1])})`
+              boxShadow: '0 4px 12px rgba(57, 255, 20, 0.5)',
+              transform: `scale(${interpolate(decisionSpring, [0, 1], [0.8, 1])})`,
             }}
           >
             {statMargin}

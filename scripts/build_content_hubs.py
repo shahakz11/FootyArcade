@@ -44,9 +44,8 @@ _ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _ROOT_DIR not in sys.path:
     sys.path.insert(0, _ROOT_DIR)
 
-from fetch_daily import ASSET_VERSION
+from fetch_daily import ASSET_VERSION, render_inline_consent_init_tag
 from scripts.build_geo_surfaces import format_lives_label
-from scripts.consent_inline import render_inline_consent_tag
 
 SITE_URL = "https://playmaker.best"
 LOGO_URL = f"{SITE_URL}/assets/logo.png"
@@ -2062,7 +2061,7 @@ def render_head(
     <meta name="twitter:description" content="{esc_attr(description)}"/>
     <meta name="twitter:image" content="{SOCIAL_IMAGE_URL}"/>
 
-    {render_inline_consent_tag()}
+    {render_inline_consent_init_tag()}
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
 
     <link rel="preconnect" href="https://fonts.googleapis.com"/>

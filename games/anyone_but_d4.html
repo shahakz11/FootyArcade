@@ -12,8 +12,7 @@
     <link rel="alternate" hreflang="en" href="https://playmaker.best/games/anyone_but.html" />
     <link rel="alternate" hreflang="es" href="https://playmaker.best/es/games/anyone_but.html" />
     <link rel="alternate" hreflang="x-default" href="https://playmaker.best/games/anyone_but.html" />
-
-    <!-- PWA Web Manifest & Favicons -->
+    
     <link rel="manifest" href="../manifest.json"/>
     <link rel="shortcut icon" href="../favicon.ico"/>
     <link rel="icon" type="image/x-icon" href="../favicon.ico"/>
@@ -21,8 +20,7 @@
     <link rel="icon" type="image/png" sizes="192x192" href="../assets/favicon-192.png"/>
     <link rel="icon" type="image/png" sizes="512x512" href="../assets/favicon.png"/>
     <link rel="apple-touch-icon" sizes="180x180" href="../assets/apple-touch-icon.png"/>
-
-    <!-- Social Share Preview (OpenGraph / Twitter) -->
+    
     <meta property="og:title" content="Archive #46 | Inverse Football Trivia Quiz - Anyone But | Playmaker"/>
     <meta property="og:description" content="Name qualifying soccer players across 3 criteria tables except today's excluded star. Play this free daily inverse football trivia on Playmaker."/>
     <meta property="og:image" content="https://playmaker.best/assets/social_share.png"/>
@@ -40,21 +38,17 @@
     <meta name="twitter:title" content="Archive #46 | Inverse Football Trivia Quiz - Anyone But | Playmaker"/>
     <meta name="twitter:description" content="Name qualifying soccer players across 3 criteria tables except today's excluded star. Play this free daily inverse football trivia on Playmaker."/>
     <meta name="twitter:image" content="https://playmaker.best/assets/social_share.png"/>
-
-    <!-- Google tag (gtag.js) with Google Consent Mode v2 -->
-    <script data-footy-consent-init>window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments);}window.gtag=gtag;(function initFootyDisplayPrefs(){var theme='dark';var contrast='default';try{var raw=localStorage.getItem('footy_v2_display_prefs');if(raw){var parsed=JSON.parse(raw);if(parsed&&typeof parsed==='object'){if(parsed.theme==='light'||parsed.theme==='dark'){theme=parsed.theme;}if(parsed.contrast==='high'||parsed.contrast==='default'){contrast=parsed.contrast;}}}}catch(e){}var root=typeof document!=='undefined'?document.documentElement:null;if(root){root.setAttribute('data-theme',theme);root.setAttribute('data-contrast',contrast);if(root.classList){if(theme==='light'){root.classList.remove('dark');}else{root.classList.add('dark');}}}})();(function initFootyConsent(){var storedConsent=null;try{storedConsent=localStorage.getItem('playmaker_cookie_consent')||(localStorage.getItem('footy_consent')==='accepted'?'granted':localStorage.getItem('footy_consent')==='declined'?'denied':null);}catch(e){}if(storedConsent==='granted'){gtag('consent','default',{ad_storage:'granted',ad_user_data:'granted',ad_personalization:'granted',analytics_storage:'granted',});}else{gtag('consent','default',{ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied',analytics_storage:'denied',wait_for_update:500,});}gtag('js',new Date());gtag('config','G-8BC1041NX3');})();</script>
+    
+    <script data-footy-consent-init>window.dataLayer=window.dataLayer||[];function gtag(){window.dataLayer.push(arguments)}window.gtag=gtag,(function(){var e="dark",n="default";try{var o=localStorage.getItem("footy_v2_display_prefs");if(o){var t=JSON.parse(o);t&&typeof t=="object"&&((t.theme==="light"||t.theme==="dark")&&(e=t.theme),(t.contrast==="high"||t.contrast==="default")&&(n=t.contrast))}}catch{}var a=typeof document<"u"?document.documentElement:null;a&&(a.setAttribute("data-theme",e),a.setAttribute("data-contrast",n),a.classList&&(e==="light"?a.classList.remove("dark"):a.classList.add("dark")))})(),(function(){var e=null;try{e=localStorage.getItem("playmaker_cookie_consent")||(localStorage.getItem("footy_consent")==="accepted"?"granted":localStorage.getItem("footy_consent")==="declined"?"denied":null)}catch{}e==="granted"?gtag("consent","default",{ad_storage:"granted",ad_user_data:"granted",ad_personalization:"granted",analytics_storage:"granted"}):gtag("consent","default",{ad_storage:"denied",ad_user_data:"denied",ad_personalization:"denied",analytics_storage:"denied",wait_for_update:500}),gtag("js",new Date),gtag("config","G-8BC1041NX3")})();</script>
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3"></script>
-
-    <!-- Tailwind & Google Fonts -->
+    
     <link rel="preconnect" href="https://fonts.googleapis.com"/>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
     <link href="https://fonts.googleapis.com/css2?family=Anton&family=Space+Grotesk:wght@300..700&family=Archivo+Narrow:wght@400;700&display=swap" rel="stylesheet"/>
     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@400,0..1&icon_names=add_box,add_circle,alt_route,arrow_back,arrow_forward,auto_awesome,cancel,chat,check,check_circle,chevron_left,chevron_right,close,cookie,dangerous,diversity_3,download,emoji_events,expand_more,fast_forward,favorite,flag,flight_takeoff,grid_view,group,help,help_outline,history,home,hub,info,install_mobile,ios_share,join_inner,leaderboard,lightbulb,link,live_tv,lock,military_tech,payments,person,person_off,person_search,public,radio_button_checked,rate_review,rotate_right,rule,schedule,scoreboard,share,shield,skip_next,sports_soccer,stairs,star,stars,sync,timelapse,tips_and_updates,visibility,warning&display=swap" rel="stylesheet"/>
     
-    <!-- Shared Playmaker styles -->
     <link rel="stylesheet" href="../games/tailwind.min.css?v=17"/>
     <link rel="stylesheet" href="../games/footy-ui.min.css?v=17"/>
-
     <style>
         :root {
             --fa-accent-rgb: 255, 102, 153;
@@ -80,122 +74,12 @@
             color: #e5e2e1;
         }
     </style>
-
     <!-- GEO:JSONLD_START -->
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@graph": [
-        {
-          "@type": "VideoGame",
-          "name": "Inverse Football Trivia Quiz - Anyone But",
-          "description": "Name qualifying soccer players across 3 criteria tables except today's excluded star. Play this free daily inverse football trivia on Playmaker.",
-          "inLanguage": "en",
-          "url": "https://playmaker.best/games/anyone_but.html",
-          "image": "https://playmaker.best/assets/social_share.png",
-          "genre": [
-            "Trivia",
-            "Sports"
-          ],
-          "gamePlatform": "Web",
-          "operatingSystem": "Web",
-          "playMode": "SinglePlayer",
-          "applicationCategory": "GameApplication",
-          "isAccessibleForFree": true,
-          "author": {
-            "@type": "Organization",
-            "name": "Playmaker",
-            "url": "https://playmaker.best/",
-            "logo": "https://playmaker.best/assets/logo.png"
-          },
-          "publisher": {
-            "@id": "https://playmaker.best/#organization"
-          },
-          "offers": {
-            "@type": "Offer",
-            "price": "0",
-            "priceCurrency": "USD"
-          }
-        },
-        {
-          "@type": "BreadcrumbList",
-          "itemListElement": [
-            {
-              "@type": "ListItem",
-              "position": 1,
-              "name": "Home",
-              "item": "https://playmaker.best/"
-            },
-            {
-              "@type": "ListItem",
-              "position": 2,
-              "name": "Anyone But",
-              "item": "https://playmaker.best/games/anyone_but.html"
-            }
-          ]
-        },
-        {
-          "@type": "HowTo",
-          "name": "How to Play Anyone But",
-          "description": "Step-by-step instructions for playing Anyone But on Playmaker.",
-          "step": [
-            {
-              "@type": "HowToStep",
-              "position": 1,
-              "name": "Spot Today's Excluded Star",
-              "text": "Identify the iconic player you must avoid while reviewing the three simultaneous criteria tables below."
-            },
-            {
-              "@type": "HowToStep",
-              "position": 2,
-              "name": "Trigger Multi-Hit Combos",
-              "text": "Submit eligible footballers who match one or more criteria tables at once before exhausting your 5 lives."
-            },
-            {
-              "@type": "HowToStep",
-              "position": 3,
-              "name": "Complete All Three Tables",
-              "text": "Fill every slot across all three criteria tables and share your daily inverse trivia score."
-            }
-          ]
-        },
-        {
-          "@type": "FAQPage",
-          "mainEntity": [
-            {
-              "@type": "Question",
-              "name": "What is Anyone But?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "Anyone But is an inverse football trivia puzzle by Playmaker where you fill three criteria tables while avoiding one excluded superstar."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "How many lives do I get in Anyone But?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "Players receive 5 lives in Anyone But. Guessing an ineligible player or the excluded star costs a life, while combo guesses can unlock multiple tables at once."
-              }
-            },
-            {
-              "@type": "Question",
-              "name": "Where does Anyone But verify player eligibility?",
-              "acceptedAnswer": {
-                "@type": "Answer",
-                "text": "All appearances, club histories, and milestones are verified using Transfermarkt data from 1990 through June 2026."
-              }
-            }
-          ]
-        }
-      ]
-    }
-    </script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"VideoGame","name":"Inverse Football Trivia Quiz - Anyone But","description":"Name qualifying soccer players across 3 criteria tables except today's excluded star. Play this free daily inverse football trivia on Playmaker.","inLanguage":"en","url":"https://playmaker.best/games/anyone_but.html","image":"https://playmaker.best/assets/social_share.png","genre":["Trivia","Sports"],"gamePlatform":"Web","operatingSystem":"Web","playMode":"SinglePlayer","applicationCategory":"GameApplication","isAccessibleForFree":true,"author":{"@type":"Organization","name":"Playmaker","url":"https://playmaker.best/","logo":"https://playmaker.best/assets/logo.png"},"publisher":{"@id":"https://playmaker.best/#organization"},"offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://playmaker.best/"},{"@type":"ListItem","position":2,"name":"Anyone But","item":"https://playmaker.best/games/anyone_but.html"}]},{"@type":"HowTo","name":"How to Play Anyone But","description":"Step-by-step instructions for playing Anyone But on Playmaker.","step":[{"@type":"HowToStep","position":1,"name":"Spot Today's Excluded Star","text":"Identify the iconic player you must avoid while reviewing the three simultaneous criteria tables below."},{"@type":"HowToStep","position":2,"name":"Trigger Multi-Hit Combos","text":"Submit eligible footballers who match one or more criteria tables at once before exhausting your 5 lives."},{"@type":"HowToStep","position":3,"name":"Complete All Three Tables","text":"Fill every slot across all three criteria tables and share your daily inverse trivia score."}]},{"@type":"FAQPage","mainEntity":[{"@type":"Question","name":"What is Anyone But?","acceptedAnswer":{"@type":"Answer","text":"Anyone But is an inverse football trivia puzzle by Playmaker where you fill three criteria tables while avoiding one excluded superstar."}},{"@type":"Question","name":"How many lives do I get in Anyone But?","acceptedAnswer":{"@type":"Answer","text":"Players receive 5 lives in Anyone But. Guessing an ineligible player or the excluded star costs a life, while combo guesses can unlock multiple tables at once."}},{"@type":"Question","name":"Where does Anyone But verify player eligibility?","acceptedAnswer":{"@type":"Answer","text":"All appearances, club histories, and milestones are verified using Transfermarkt data from 1990 through June 2026."}}]}]}</script>
 <!-- GEO:JSONLD_END -->
 </head>
 <body class="bg-background text-on-background font-body turf-pattern min-h-screen pb-24">
-
-    <!-- Header (Matching standard Playmaker pattern) -->
+    
     <header class="fixed top-0 w-full z-50 bg-background/80 backdrop-blur-xl border-b border-white/5 h-16 flex items-center justify-between px-4 sm:px-6 shadow-xl">
         <a href="../" class="text-on-surface-variant hover:text-accent transition-colors flex items-center gap-3" aria-label="Back to game lobby">
             <span class="material-symbols-outlined text-xl sm:text-2xl" aria-hidden="true">arrow_back</span>
@@ -224,11 +108,9 @@
             </a>
         </div>
     </header>
-
-    <!-- Main Content -->
+    
     <main class="pt-24 px-4 max-w-4xl mx-auto space-y-6">
-
-        <!-- Game Intro Header -->
+        
         <section class="text-center space-y-3">
             <div class="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4">
                 <h1 class="font-headline text-3xl sm:text-4xl tracking-wider text-accent uppercase italic neon-text-glow">
@@ -254,20 +136,17 @@
                 Name players who satisfy the 3 criteria tables below. You can guess <strong class="text-white">ANYONE</strong> — except today's excluded star!
             </p>
         </section>
-
-        <!-- Game Note Bar (injected by compiler via GAME_NOTE) -->
+        
         <div id="game-note-bar" class="hidden max-w-xl mx-auto">
             <div class="flex items-center gap-2 px-4 py-2.5 bg-white/[0.03] border border-white/10 rounded-xl text-[11px] font-mono text-on-surface-variant">
                 <span class="material-symbols-outlined shrink-0" style="font-size:14px" aria-hidden="true">info</span>
                 <span id="game-note-text"></span>
             </div>
         </div>
-
-        <!-- Excluded Player Hero Banner -->
+        
         <section class="bg-surface/90 border border-accent/40 rounded-2xl p-4 sm:p-6 text-center space-y-2 excluded-card-glow relative overflow-hidden">
             <div class="absolute -top-12 -left-12 w-40 h-40 bg-accent/15 rounded-full blur-3xl pointer-events-none"></div>
             <div class="absolute -bottom-12 -right-12 w-40 h-40 bg-accent/15 rounded-full blur-3xl pointer-events-none"></div>
-            
             <div class="relative z-10 flex flex-col items-center gap-1">
                 <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-accent/15 border border-accent/30 text-accent font-mono text-xs uppercase font-bold tracking-widest">
                     <span class="material-symbols-outlined text-sm" aria-hidden="true">person_off</span>
@@ -278,8 +157,7 @@
                 </h3>
             </div>
         </section>
-
-        <!-- Lives & Solved Score Bar -->
+        
         <section class="max-w-md mx-auto w-full">
             <div id="fa-lives-bar" class="flex items-center justify-between">
                 <div class="flex items-center gap-3">
@@ -299,8 +177,7 @@
                 </div>
             </div>
         </section>
-
-        <!-- Guess Input Panel -->
+        
         <section id="fa-guess-panel" class="max-w-md mx-auto w-full space-y-2">
             <label for="guess-input" data-i18n="label_guess_player" class="block text-[11px] font-mono uppercase tracking-widest text-on-surface-variant text-left">Guess player</label>
             <div class="relative">
@@ -319,21 +196,16 @@
             </div>
             <div id="error-message" role="alert" aria-atomic="true" class="hidden text-error text-xs font-mono px-1">Please select a valid footballer from the list.</div>
         </section>
-
-        <!-- Wrong Guesses Section -->
+        
         <section id="wrong-guesses-section" class="hidden max-w-md mx-auto w-full space-y-1.5">
             <span class="text-[11px] font-mono uppercase tracking-wider text-on-surface-variant block">Wrong Guesses:</span>
             <div id="wrong-guesses-container" class="flex flex-wrap gap-1.5"></div>
         </section>
-
-        <!-- The 3 Criteria Tables -->
+        
         <section id="tables-container" class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
-            <!-- Dynamically populated tables -->
         </section>
-
     </main>
-
-    <!-- How To Play Modal -->
+    
     <div id="how-to-play-modal" role="dialog" aria-modal="true" aria-labelledby="how-to-play-title" class="fixed inset-0 bg-black/90 backdrop-blur-md flex items-center justify-center p-4 z-50 hidden">
         <div class="bg-surface border border-white/10 max-w-md w-full rounded-3xl p-6 sm:p-7 space-y-4 shadow-2xl relative">
             <button id="close-how-to-play-btn" class="absolute top-4 right-4 text-on-surface-variant hover:text-white transition-colors p-1" aria-label="Close how to play">
@@ -355,22 +227,18 @@
             </button>
         </div>
     </div>
-
-    <!-- Result Modal -->
+    
     <div id="result-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" class="fixed inset-0 bg-black/90 backdrop-blur-md flex flex-col items-center justify-start sm:justify-center p-3 sm:p-6 py-6 z-50 overflow-y-auto hidden">
         <div class="fa-modal-card bg-surface border border-accent/20 w-full max-w-md rounded-3xl p-5 sm:p-7 text-center space-y-4 shadow-2xl relative my-auto">
             <button id="modal-close-btn" class="sticky top-0 float-right -mr-1 -mt-1 text-on-surface-variant hover:text-white transition-colors bg-black/40 hover:bg-black/80 rounded-full p-1.5 z-30 backdrop-blur-sm cursor-pointer" aria-label="Close modal">
                 <span class="material-symbols-outlined text-xl block" aria-hidden="true">close</span>
             </button>
-
             <span id="modal-icon" class="material-symbols-outlined text-5xl sm:text-6xl text-accent" aria-hidden="true">emoji_events</span>
-
             <div class="space-y-1">
                 <h3 id="modal-title" class="font-headline text-3xl sm:text-4xl text-accent uppercase italic tracking-wide">PUZZLE COMPLETE!</h3>
                 <p id="modal-message" class="text-on-surface-variant text-xs sm:text-sm"></p>
             </div>
-
-            <!-- Stats Grid -->
+            
             <div class="bg-black/30 border border-white/5 rounded-2xl p-3 sm:p-4 flex justify-around">
                 <div>
                     <span class="block text-[10px] sm:text-xs font-mono uppercase tracking-widest text-on-surface-variant">Solved</span>
@@ -385,14 +253,12 @@
                     <span id="modal-best" class="font-headline text-2xl sm:text-3xl text-on-surface-variant">0</span>
                 </div>
             </div>
-
-            <!-- Back in Time -->
+            
             <div id="bit-wrapper" class="hidden space-y-2">
                 <p class="text-xs uppercase font-mono tracking-widest text-on-surface-variant">Play Past Puzzles</p>
                 <div id="back-in-time-container" class="flex flex-wrap gap-2 justify-center"></div>
             </div>
-
-            <!-- Action Buttons -->
+            
             <div class="flex gap-3 pt-1">
                 <button id="modal-share-btn" class="flex-1 py-3 bg-accent text-black font-headline text-base sm:text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer shadow-lg shadow-accent/20">
                     <span class="material-symbols-outlined text-md" aria-hidden="true">share</span> SHARE
@@ -403,10 +269,8 @@
             </div>
         </div>
     </div>
-
-    <!-- Static Crawlable SEO/GEO Section & Cross-Game Directory -->
+    
     <section class="max-w-2xl mx-auto px-4 mt-16 space-y-8" aria-label="Game Guide and More Challenges">
-        <!-- Static Game Guide (134-167 words self-contained answer block for AI search engines & crawlers) -->
         <!-- GEO:ARTICLE_START -->
             <article class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4">
                 <h2 class="font-headline text-xl uppercase italic text-accent tracking-wide">
@@ -421,7 +285,6 @@
                 </div>
             </article>
 <!-- GEO:ARTICLE_END -->
-
         <!-- GEO:HOWTO_FAQ_START -->
             <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="quick-facts-heading">
                 <h2 id="quick-facts-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
@@ -515,8 +378,7 @@
                 </div>
             </section>
 <!-- GEO:HOWTO_FAQ_END -->
-
-        <!-- More Daily Challenges (Directory linking all Playmaker games) -->
+        
         <div id="fa-game-suggestions" data-current-game="anyone_but">
                 <!-- GEO:SUGGESTIONS_START -->
                 <section class="fa-suggestions-wrapper">
@@ -643,8 +505,7 @@
 <!-- GEO:SUGGESTIONS_END -->
             </div>
     </section>
-
-    <!-- Footer -->
+    
     <footer class="mt-20 text-center text-xs text-on-surface-variant pb-12 font-mono space-y-4">
         <div class="flex items-center justify-center gap-4 text-on-surface-variant">
             <a href="https://www.instagram.com/playmaker.best1" target="_blank" rel="noopener noreferrer" class="fa-social-link hover:text-accent transition-colors rounded-lg hover:bg-white/5" aria-label="Playmaker on Instagram">
@@ -722,12 +583,10 @@
         </div>
 <!-- GEO:GAME_FOOTER_LINKS_END -->
     </footer>
-
-    <!-- Shared component libraries -->
+    
     <script src="../games/footy-i18n.min.js?v=17"></script>
     <script src="../games/footy-ui.min.js?v=17"></script>
     <script src="../games/footy-permalink.min.js?v=17"></script>
-
     
     <script id="daily-game-data">
         const DAILY_ANYONEBUT_GAME = {"excluded_player": "Mohammed Kudus", "excluded_player_id": 543499, "total_tables": 3, "tables": [{"table_number": 1, "label": "Played for BOTH Ajax \u0026 Tottenham Hotspur", "answer_count": 12, "answers": ["Christian Eriksen", "Davinson Sánchez", "Edgar Davids", "Jan Vertonghen", "Mido", "Mounir El Hamdaoui", "Rafael van der Vaart", "Steven Bergwijn", "Steven Pienaar", "Teemu Tainio", "Thimothée Atouba", "Toby Alderweireld"]}, {"table_number": 2, "label": "Played for West Ham United (peak market value ≥ €50M)", "answer_count": 7, "answers": ["Carlos Soler", "Declan Rice", "Evan Ferguson", "Jarrod Bowen", "Kalvin Phillips", "Lucas Paquetá", "Mateus Fernandes"]}, {"table_number": 3, "label": "Ghanaian with 50+ career goals", "answer_count": 10, "answers": ["André Ayew", "Antoine Semenyo", "Asamoah Gyan", "Iñaki Williams", "Jordan Ayew", "Joseph Paintsil", "Kevin-Prince Boateng", "Michael Essien", "Sulley Muntari", "Thomas Partey"]}]};
@@ -738,7 +597,6 @@
         const MAX_BACK_DAYS    = 7;
         const DAY_OFFSET       = 4;
     </script>
-    
 <!-- Micro-interaction Script -->
     <script src="../games/engines/anyone_but.min.js?v=17"></script>
 </body>

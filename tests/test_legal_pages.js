@@ -102,32 +102,39 @@ assert(
   /wait_for_update['"]?\s*:\s*500/.test(consentInitJs),
   'games/footy-consent-init.js must include wait_for_update: 500'
 );
+const consentInitMinPath = path.join(rootDir, 'games', 'footy-consent-init.min.js');
+assert(fs.existsSync(consentInitMinPath), 'games/footy-consent-init.min.js must exist');
+const expectedConsentInitMin = fs
+  .readFileSync(consentInitMinPath, 'utf8')
+  .trim()
+  .replace(/<\/(script)/gi, '<\\/$1');
 
 for (const page of trustPages) {
   const html = htmlByRel[page.rel];
   assert(html.includes('G-8BC1041NX3'), `${page.rel} must include GA4 measurement tag`);
   assert(
-    !/<script\b[^>]*\bsrc=["'][^"']*games\/footy-consent-init\.js(?:\?v=\d+)?["'][^>]*><\/script>/i.test(
+    !/<script\b[^>]*\bsrc=["'][^"']*games\/footy-consent-init(?:\.min)?\.js(?:\?v=\d+)?["'][^>]*><\/script>/i.test(
       html
     ),
     `${page.rel} must not load external games/footy-consent-init.js`
   );
   const initTagMatch = html.match(
-    /<script\b([^>]*\bdata-footy-consent-init\b[^>]*)>([^\n]+)<\/script>/i
+    /<script\b([^>]*\bdata-footy-consent-init\b[^>]*)>([\s\S]*?)<\/script>/i
+  );
+  assert(initTagMatch, `${page.rel} must inline <script data-footy-consent-init>`);
+  assert(
+    !/\b(?:async|defer|src)\b/i.test(initTagMatch[1]),
+    `${page.rel} must inline consent init synchronously (no async/defer/src)`
   );
   assert(
-    initTagMatch,
-    `${page.rel} must contain single-line inline <script data-footy-consent-init>...</script>`
-  );
-  assert(
-    !/\b(?:src|async|defer)\b/i.test(initTagMatch[1]),
-    `${page.rel} must execute inline consent bootstrap synchronously (no src/async/defer)`
+    initTagMatch[2].trim() === expectedConsentInitMin,
+    `${page.rel} inline consent init script must match games/footy-consent-init.min.js`
   );
   const gtagIdx = html.indexOf('https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3');
   assert(gtagIdx !== -1, `${page.rel} must load gtag.js`);
   assert(
     initTagMatch.index < gtagIdx,
-    `${page.rel} must execute inline consent bootstrap before gtag.js`
+    `${page.rel} must inline data-footy-consent-init before gtag.js`
   );
   assert(
     html.includes('data-action="open-cookie-settings"'),

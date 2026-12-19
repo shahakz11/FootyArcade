@@ -52,7 +52,6 @@ from scripts.name_normalization import (
 )
 from scripts.nationality_utils import get_flag_emoji
 from scripts import build_geo_surfaces
-from scripts.consent_inline import inject_inline_consent
 
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -107,6 +106,71 @@ SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
 ASSET_VERSION = "17"
 CATALOG_SEED_LIMIT = 500
 CATALOG_SPLIT_THRESHOLD = 2000
+
+
+def load_inline_consent_init_code(root_dir=ROOT_DIR):
+    """Reads games/footy-consent-init.min.js and defensively escapes closing script tags."""
+    min_path = os.path.join(root_dir, "games", "footy-consent-init.min.js")
+    with open(min_path, "r", encoding="utf-8") as f:
+        code = f.read().strip()
+    return re.sub(r"</(script)", r"<\/\1", code, flags=re.IGNORECASE)
+
+
+def render_inline_consent_init_tag(root_dir=ROOT_DIR):
+    """Returns the marked inline <script data-footy-consent-init> tag."""
+    return f"<script data-footy-consent-init>{load_inline_consent_init_code(root_dir)}</script>"
+
+
+def inject_inline_consent_init(html_text, root_dir=ROOT_DIR):
+    """Replaces external or existing inline consent-init script tags with the current minified snippet."""
+    inline_tag = render_inline_consent_init_tag(root_dir)
+    pattern = re.compile(
+        r'<script\b[^>]*\bsrc=["\'](?:\.\./|/)*games/footy-consent-init\.js(?:\?v=[^"\']*)?["\'][^>]*></script>'
+        r"|<script\b[^>]*\bdata-footy-consent-init\b[^>]*>.*?</script>",
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    return pattern.sub(lambda _m: inline_tag, html_text, count=1)
+
+
+def compact_compiled_game_html(html_text):
+    """Losslessly compacts compiled game HTML (strips non-marker HTML comments outside scripts/styles, compacts JSON-LD, collapses blank lines)."""
+    parts = re.split(
+        r"(<script\b[^>]*>.*?</script>|<style\b[^>]*>.*?</style>)",
+        html_text,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    out = []
+    for idx, part in enumerate(parts):
+        if idx % 2 == 1:
+            # Compact JSON-LD blocks safely; leave executable scripts and styles untouched
+            ld_match = re.fullmatch(
+                r'(<script\b[^>]*\btype=["\']application/ld\+json["\'][^>]*>)(.*?)(</script>)',
+                part,
+                flags=re.IGNORECASE | re.DOTALL,
+            )
+            if ld_match:
+                try:
+                    compact_json = json.dumps(
+                        json.loads(ld_match.group(2)),
+                        ensure_ascii=False,
+                        separators=(",", ":"),
+                    )
+                    out.append(f"{ld_match.group(1)}{compact_json}{ld_match.group(3)}")
+                    continue
+                except Exception:
+                    pass
+            out.append(part)
+        else:
+            cleaned = re.sub(
+                r"<!--(?!\s*(?:GEO:|Micro-interaction Script)).*?-->",
+                "",
+                part,
+                flags=re.DOTALL,
+            )
+            cleaned = re.sub(r"\n[ \t]*\n+", "\n", cleaned)
+            out.append(cleaned)
+    return "".join(out)
+
 
 from scripts import build_content_hubs
 
@@ -2504,13 +2568,12 @@ def export_static_libraries():
             print(f"  ✓ Removed legacy monolithic catalog {legacy_path}")
 
 
-def inject_asset_version(html_text, version=ASSET_VERSION, root_dir=ROOT_DIR):
-    """Normalizes ?v=<version> on shared UI, engine, lobby, and CSS assets and inlines consent init."""
+def inject_asset_version(html_text, version=ASSET_VERSION):
+    """Normalizes the ?v=<version> query string on shared UI, engine, lobby, and CSS assets."""
     pattern = re.compile(
         r'((?:href|src)=["\'](?:\.\./|/)*games/(?:tailwind\.min\.css|footy-ui\.min\.css|footy-ui\.min\.js|footy-permalink\.min\.js|footy-i18n\.min\.js|footy-lobby\.min\.js|footy-top10-engine\.min\.js|engines/[a-z0-9_-]+\.min\.js))(?:\?v=[^"\']*)?(["\'])'
     )
-    updated = pattern.sub(rf"\1?v={version}\2", html_text)
-    return inject_inline_consent(updated, root_dir=root_dir)
+    return pattern.sub(rf"\1?v={version}\2", html_text)
 
 
 def sync_service_worker_and_homepages(root_dir=ROOT_DIR, version=ASSET_VERSION):
@@ -2555,7 +2618,8 @@ def sync_service_worker_and_homepages(root_dir=ROOT_DIR, version=ASSET_VERSION):
         if os.path.exists(page_path):
             with open(page_path, "r", encoding="utf-8") as f:
                 page_text = f.read()
-            page_updated = inject_asset_version(page_text, version, root_dir=root_dir)
+            page_updated = inject_asset_version(page_text, version)
+            page_updated = inject_inline_consent_init(page_updated, root_dir)
             if page_updated != page_text:
                 with open(page_path, "w", encoding="utf-8") as f:
                     f.write(page_updated)
@@ -3581,8 +3645,9 @@ def compile_game(
             is_back_in_time=is_archive_page,
         )
 
-        # Normalize shared asset query string versions across EN and ES compiled pages
+        # Normalize shared asset query string versions and inline consent init across EN and ES compiled pages
         en_html = inject_asset_version(en_html, ASSET_VERSION)
+        en_html = inject_inline_consent_init(en_html, ROOT_DIR)
 
         # Mark back-in-time and permalink archive pages as noindex, follow so crawlers consolidate canonicals
         if is_archive_page:
@@ -3598,6 +3663,7 @@ def compile_game(
             en_html, game_cfg, puzzle_num, is_archive_page, all_games=resolved_games
         )
         es_html = inject_asset_version(es_html, ASSET_VERSION)
+        es_html = inject_inline_consent_init(es_html, ROOT_DIR)
         if is_archive_page:
             es_html = re.sub(
                 r'<meta\s+name="robots"\s+content="[^"]*"\s*/?>',
@@ -3606,6 +3672,8 @@ def compile_game(
                 count=1,
                 flags=re.IGNORECASE,
             )
+        en_html = compact_compiled_game_html(en_html)
+        es_html = compact_compiled_game_html(es_html)
         return en_html, es_html
 
     compiled, es_compiled = _render_en_and_es(is_back_in_time)

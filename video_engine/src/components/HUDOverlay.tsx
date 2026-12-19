@@ -1,6 +1,6 @@
-import React from "react";
-import { Img, interpolate, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
-import { Club, getClubCrest, getClubName } from "../types";
+import React from 'react';
+import { Img, interpolate, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
+import { Club, getClubCrest } from '../types';
 
 interface HUDOverlayProps {
   title: string;
@@ -19,66 +19,58 @@ export const HUDOverlay: React.FC<HUDOverlayProps> = ({
   awayClub,
   currentRoundIndex,
   totalRounds = 11,
-  currentRoundLabel
+  currentRoundLabel,
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
 
   // Subtle pulsing glow for active round dot
-  const pulse = interpolate(
-    Math.sin((frame / fps) * 6),
-    [-1, 1],
-    [0.9, 1.25]
-  );
+  const pulse = interpolate(Math.sin((frame / fps) * 6), [-1, 1], [0.9, 1.25]);
 
   const homeCrest = getClubCrest(homeClub);
   const awayCrest = getClubCrest(awayClub);
-  const homeCrestSrc = homeCrest.startsWith("http")
-    ? homeCrest
-    : staticFile(homeCrest);
-  const awayCrestSrc = awayCrest.startsWith("http")
-    ? awayCrest
-    : staticFile(awayCrest);
+  const homeCrestSrc = homeCrest.startsWith('http') ? homeCrest : staticFile(homeCrest);
+  const awayCrestSrc = awayCrest.startsWith('http') ? awayCrest : staticFile(awayCrest);
 
   return (
     <div
       style={{
-        position: "absolute",
+        position: 'absolute',
         top: 0,
         left: 0,
         width: 1080,
-        padding: "48px 40px 24px",
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
+        padding: '48px 40px 24px',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
         zIndex: 40,
         background:
-          "linear-gradient(180deg, rgba(6, 10, 18, 0.95) 0%, rgba(8, 14, 25, 0.8) 75%, transparent 100%)",
-        boxSizing: "border-box"
+          'linear-gradient(180deg, rgba(6, 10, 18, 0.95) 0%, rgba(8, 14, 25, 0.8) 75%, transparent 100%)',
+        boxSizing: 'border-box',
       }}
     >
       {/* Category Pill */}
       <div
         style={{
-          display: "flex",
-          alignItems: "center",
+          display: 'flex',
+          alignItems: 'center',
           gap: 8,
-          background: "rgba(255, 255, 255, 0.12)",
-          border: "1px solid rgba(255, 255, 255, 0.22)",
+          background: 'rgba(255, 255, 255, 0.12)',
+          border: '1px solid rgba(255, 255, 255, 0.22)',
           borderRadius: 24,
-          padding: "6px 20px",
+          padding: '6px 20px',
           marginBottom: 14,
-          backdropFilter: "blur(10px)"
+          backdropFilter: 'blur(10px)',
         }}
       >
-        <span style={{ fontSize: 14, color: "#39FF14" }}>●</span>
+        <span style={{ fontSize: 14, color: '#39FF14' }}>●</span>
         <span
           style={{
-            color: "#E2E8F0",
+            color: '#E2E8F0',
             fontSize: 15,
             fontWeight: 800,
-            letterSpacing: "0.14em",
-            textTransform: "uppercase"
+            letterSpacing: '0.14em',
+            textTransform: 'uppercase',
           }}
         >
           PLAYMAKER ARCADE
@@ -88,12 +80,12 @@ export const HUDOverlay: React.FC<HUDOverlayProps> = ({
       {/* Matchup Header with Crests */}
       <div
         style={{
-          width: "100%",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
+          width: '100%',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
           gap: 20,
-          marginBottom: 10
+          marginBottom: 10,
         }}
       >
         <Img
@@ -101,29 +93,29 @@ export const HUDOverlay: React.FC<HUDOverlayProps> = ({
           style={{
             width: 58,
             height: 58,
-            objectFit: "contain",
-            filter: "drop-shadow(0 4px 10px rgba(0,0,0,0.6))"
+            objectFit: 'contain',
+            filter: 'drop-shadow(0 4px 10px rgba(0,0,0,0.6))',
           }}
         />
 
         <div
           style={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            maxWidth: 720
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            maxWidth: 720,
           }}
         >
           <div
             style={{
-              color: "#FFFFFF",
+              color: '#FFFFFF',
               fontSize: 34,
               fontWeight: 900,
-              letterSpacing: "0.04em",
-              textAlign: "center",
-              textTransform: "uppercase",
-              textShadow: "0 4px 16px rgba(0, 0, 0, 0.9)",
-              lineHeight: 1.15
+              letterSpacing: '0.04em',
+              textAlign: 'center',
+              textTransform: 'uppercase',
+              textShadow: '0 4px 16px rgba(0, 0, 0, 0.9)',
+              lineHeight: 1.15,
             }}
           >
             {title}
@@ -132,12 +124,12 @@ export const HUDOverlay: React.FC<HUDOverlayProps> = ({
           {subtitle && (
             <div
               style={{
-                color: "#94A3B8",
+                color: '#94A3B8',
                 fontSize: 16,
                 fontWeight: 700,
-                letterSpacing: "0.06em",
-                textTransform: "uppercase",
-                marginTop: 4
+                letterSpacing: '0.06em',
+                textTransform: 'uppercase',
+                marginTop: 4,
               }}
             >
               {subtitle}
@@ -150,8 +142,8 @@ export const HUDOverlay: React.FC<HUDOverlayProps> = ({
           style={{
             width: 58,
             height: 58,
-            objectFit: "contain",
-            filter: "drop-shadow(0 4px 10px rgba(0,0,0,0.6))"
+            objectFit: 'contain',
+            filter: 'drop-shadow(0 4px 10px rgba(0,0,0,0.6))',
           }}
         />
       </div>
@@ -159,11 +151,11 @@ export const HUDOverlay: React.FC<HUDOverlayProps> = ({
       {/* 11-Round Progress Tracker Dots */}
       <div
         style={{
-          display: "flex",
-          alignItems: "center",
+          display: 'flex',
+          alignItems: 'center',
           gap: 12,
           marginTop: 14,
-          marginBottom: 12
+          marginBottom: 12,
         }}
       >
         {Array.from({ length: totalRounds }).map((_, idx) => {
@@ -179,15 +171,13 @@ export const HUDOverlay: React.FC<HUDOverlayProps> = ({
                 height: 16,
                 borderRadius: 8,
                 background: isActive
-                  ? "#39FF14"
+                  ? '#39FF14'
                   : isCompleted
-                  ? "rgba(57, 255, 20, 0.6)"
-                  : "rgba(255, 255, 255, 0.22)",
-                boxShadow: isActive
-                  ? `0 0 16px rgba(57, 255, 20, 0.9)`
-                  : "none",
-                transform: isActive ? `scale(${pulse})` : "scale(1)",
-                transition: "all 0.2s ease"
+                    ? 'rgba(57, 255, 20, 0.6)'
+                    : 'rgba(255, 255, 255, 0.22)',
+                boxShadow: isActive ? `0 0 16px rgba(57, 255, 20, 0.9)` : 'none',
+                transform: isActive ? `scale(${pulse})` : 'scale(1)',
+                transition: 'all 0.2s ease',
               }}
             />
           );
@@ -198,16 +188,16 @@ export const HUDOverlay: React.FC<HUDOverlayProps> = ({
       {currentRoundLabel && (
         <div
           style={{
-            background: "rgba(15, 23, 42, 0.75)",
-            border: "1px solid rgba(57, 255, 20, 0.35)",
+            background: 'rgba(15, 23, 42, 0.75)',
+            border: '1px solid rgba(57, 255, 20, 0.35)',
             borderRadius: 16,
-            padding: "6px 20px",
-            color: "#39FF14",
+            padding: '6px 20px',
+            color: '#39FF14',
             fontSize: 16,
             fontWeight: 800,
-            letterSpacing: "0.08em",
-            textTransform: "uppercase",
-            boxShadow: "0 4px 16px rgba(0,0,0,0.5)"
+            letterSpacing: '0.08em',
+            textTransform: 'uppercase',
+            boxShadow: '0 4px 16px rgba(0,0,0,0.5)',
           }}
         >
           {currentRoundLabel}
