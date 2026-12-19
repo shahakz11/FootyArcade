@@ -386,15 +386,24 @@ def render_ugc_video(
 
 
 def generate_social_copy(data):
-    """Generates viral Instagram/TikTok captions."""
-    if data["mode"] == "player_chain":
+    """Generates viral Instagram/TikTok captions with UTM-tagged Playmaker URLs."""
+    from scripts.social_config import build_utm_url
+
+    mode = data.get("mode") or "player_chain"
+    play_url = build_utm_url(
+        source="instagram",
+        medium="reels",
+        campaign=f"{mode}_ugc",
+        game_id=mode,
+    )
+    if mode == "player_chain":
         if data.get("is_country"):
             caption = (
                 f"Name ONE {data['entity_2']} player to play for {data['entity_1']} "
                 f"that NO ONE ELSE in the comments will say.\n\n"
                 f"I'll start... {data['seed_player']}\n\n"
                 f"Drop yours below 👇⚽️\n\n"
-                f"Play today's full Player Chain puzzle at the link in bio!\n\n"
+                f"Play today's full Player Chain puzzle at {play_url} (link in bio)!\n\n"
                 f"#football #soccer #ballknowledge #trivia #footballquiz #premierleague #laliga #seriea #championsleague #reels"
             )
         else:
@@ -403,7 +412,7 @@ def generate_social_copy(data):
                 f"that NO ONE ELSE in the comments will say.\n\n"
                 f"I'll start... {data['seed_player']}\n\n"
                 f"Drop yours below 👇⚽️\n\n"
-                f"Play today's full Player Chain puzzle at the link in bio!\n\n"
+                f"Play today's full Player Chain puzzle at {play_url} (link in bio)!\n\n"
                 f"#football #soccer #ballknowledge #trivia #footballquiz #premierleague #laliga #seriea #championsleague #reels"
             )
     else:
@@ -412,7 +421,7 @@ def generate_social_copy(data):
             f"that NO ONE ELSE in the comments will say.\n\n"
             f"I'll start... {data['seed_player']}\n\n"
             f"Drop yours below 👇⚽️\n\n"
-            f"Play today's full Passport FC puzzle at the link in bio!\n\n"
+            f"Play today's full Passport FC puzzle at {play_url} (link in bio)!\n\n"
             f"#football #soccer #ballknowledge #trivia #footballquiz #barcelona #realmadrid #championsleague #reels"
         )
     return caption

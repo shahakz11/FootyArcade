@@ -42,6 +42,7 @@ STATIC_HTML_FILES = [
     "es/terms.html",
     "404.html",
     "marketing.html",
+    "es/marketing.html",
 ]
 
 JS_SOURCE_FILES = [

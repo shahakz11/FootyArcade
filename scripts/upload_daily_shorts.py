@@ -39,6 +39,7 @@ from render_ugc_short import (
 )
 from scripts.broll_manager import select_broll_clip
 from scripts.audio_manager import get_track_display_name
+from scripts.social_config import build_utm_url, rewrite_utm_params
 from scripts.youtube_uploader import (
     upload_short,
     build_default_metadata,
@@ -723,12 +724,24 @@ async def process_all_games(
                     target_name = puzzle_data["mystery_player"]
                     social_meta = generate_played_with_social_copy(puzzle_data)
 
+                    yt_played_with_url = build_utm_url(
+                        source="youtube",
+                        medium="shorts",
+                        campaign="played_with_daily",
+                        game_id="played_with",
+                    )
+                    yt_caption_body = rewrite_utm_params(
+                        social_meta.get("caption") or "",
+                        source="youtube",
+                        medium="shorts",
+                        campaign="played_with_daily",
+                    )
                     custom_yt_title = social_meta.get("youtube_title")
                     custom_yt_desc = (
                         f"{custom_yt_title}\n\n"
-                        f"{social_meta.get('caption')}\n\n"
-                        f"🎮 Play today's free daily puzzles on playmaker.best:\n"
-                        f"👉 https://playmaker.best/\n\n"
+                        f"{yt_caption_body}\n\n"
+                        f"🎮 Play today's free daily puzzles on Playmaker:\n"
+                        f"👉 {yt_played_with_url}\n\n"
                         f"#Shorts #football #soccer #ballknowledge #trivia #playmaker"
                     )
                     custom_yt_tags = [t.lstrip("#") for t in social_meta.get("hashtags", [])]
@@ -804,11 +817,23 @@ async def process_all_games(
                     )
                     target_name = f"{row['statement_a']} & {row['statement_b']}"
 
+                    yt_tat_url = build_utm_url(
+                        source="youtube",
+                        medium="shorts",
+                        campaign="this_and_that_daily",
+                        game_id="this_and_that",
+                    )
+                    ig_tat_url = build_utm_url(
+                        source="instagram",
+                        medium="reels",
+                        campaign="this_and_that_daily",
+                        game_id="this_and_that",
+                    )
                     custom_yt_title = f"Name ONE player for {row['statement_a']} & {row['statement_b']} ⚽️ #Shorts"
                     custom_yt_desc = (
                         f"⚡ THIS & THAT #{game_day}: {row['statement_a']} & {row['statement_b']}\n\n"
                         f"Can you name the players who match BOTH? Drop your names in the comments 👇\n\n"
-                        f"🎮 Play the full daily puzzle at https://playmaker.best/\n\n"
+                        f"🎮 Play the full daily puzzle at {yt_tat_url}\n\n"
                         f"#Shorts #football #soccer #ballknowledge #trivia #playmaker #thisandthat"
                     )
                     custom_yt_tags = [
@@ -825,7 +850,7 @@ async def process_all_games(
                         f"⚡ THIS & THAT #{game_day}: {row['statement_a']} & {row['statement_b']}\n\n"
                         f"Can you name the players who match BOTH?\n\n"
                         f"💬 Drop your names in the comments below!\n\n"
-                        f"🎮 Play today's full interactive puzzle at playmaker.best (link in bio) ⚽\n\n"
+                        f"🎮 Play today's full interactive puzzle at {ig_tat_url} (link in bio) ⚽\n\n"
                         f"#football #soccer #footballquiz #trivia #ballknowledge #playmaker #premierleague #championsleague"
                     )
                     audio_track_title = "This & That Audio Beat"
@@ -861,6 +886,18 @@ async def process_all_games(
                     round_name = match_entry.get("round", "")
                     target_name = clash_name
 
+                    yt_linemup_url = build_utm_url(
+                        source="youtube",
+                        medium="shorts",
+                        campaign="linem_up_daily",
+                        game_id="linem_up",
+                    )
+                    ig_linemup_url = build_utm_url(
+                        source="instagram",
+                        medium="reels",
+                        campaign="linem_up_daily",
+                        game_id="linem_up",
+                    )
                     custom_yt_title = f"{clash_name}: Who was BETTER in their prime? ⚔️ #Shorts"
                     custom_yt_desc = (
                         f"⚔️ LINE'M UP #{game_day}: {clash_name} ({season} {round_name})!\n\n"
@@ -868,7 +905,7 @@ async def process_all_games(
                         f"If you disagree with any pick, drop a comment below! 👇\n\n"
                         f"Can you name all 6 HIDDEN starters from this iconic starting lineup?\n"
                         f"🎮 Play today's Line'm Up free (no app, no signup):\n"
-                        f"👉 https://playmaker.best/\n\n"
+                        f"👉 {yt_linemup_url}\n\n"
                         f"#Shorts #football #soccer #ballknowledge #trivia #playmaker #linemup"
                     )
                     custom_yt_tags = [
@@ -887,7 +924,7 @@ async def process_all_games(
                         f"8 Starter Head-to-Head Battles in their absolute prime!\n"
                         f"💬 IF YOU DISAGREE WITH MARCO'S PICKS, DROP A COMMENT BELOW! 👇\n\n"
                         f"Can you name all 6 HIDDEN starters from this iconic starting lineup?\n"
-                        f"🎮 Play today's interactive Line'm Up puzzle at playmaker.best (link in bio) ⚽\n\n"
+                        f"🎮 Play today's interactive Line'm Up puzzle at {ig_linemup_url} (link in bio) ⚽\n\n"
                         f"#reels #football #soccer #footballquiz #trivia #ballknowledge #playmaker #linemup #championsleague"
                     )
                     audio_track_title = "Brazilian Phonk Drift"
@@ -1019,13 +1056,19 @@ async def process_all_games(
             elif not no_youtube:
                 if custom_yt_title:
                     title = custom_yt_title
+                    fallback_yt_url = build_utm_url(
+                        source="youtube",
+                        medium="shorts",
+                        campaign=f"{game_id}_daily",
+                        game_id=game_id,
+                    )
                     desc = (
                         custom_yt_desc
                         if custom_yt_desc
                         else (
                             f"{title}\n\n"
                             f"🎮 Play today's free daily puzzle (no download, no sign up):\n"
-                            f"👉 https://playmaker.best/\n\n"
+                            f"👉 {fallback_yt_url}\n\n"
                             f"#Shorts #football #soccer #ballknowledge #trivia #playmaker"
                         )
                     )
@@ -1138,8 +1181,14 @@ async def process_all_games(
                         date_str=today_str,
                     )
                 else:
+                    fallback_tt_url = build_utm_url(
+                        source="tiktok",
+                        medium="video",
+                        campaign=f"{game_id}_daily",
+                        game_id=game_id,
+                    )
                     tt_caption = (
-                        f"Play today's {game_name} at playmaker.best! ⚽ #fyp #football #soccer"
+                        f"Play today's {game_name} at {fallback_tt_url} ⚽ #fyp #football #soccer"
                     )
                 try:
                     print("🎵 Uploading video to TikTok (Privacy: PUBLIC_TO_EVERYONE)...")

@@ -38,6 +38,11 @@ try:
 except ImportError:
     from alias_utils import normalize_text as _shared_normalize_text
 
+try:
+    from scripts.social_config import get_comment_reply_templates
+except ImportError:
+    from social_config import get_comment_reply_templates
+
 PRIVATE_DIR = os.path.join(BASE_DIR, "private")
 IG_CONFIG_FILE = os.path.join(PRIVATE_DIR, "instagram_config.json")
 IG_LEDGER_FILE = os.path.join(PRIVATE_DIR, "instagram_replies_ledger.json")
@@ -173,22 +178,34 @@ NICKNAMES = {
     "choupo moting": "Eric Maxim Choupo-Moting",
 }
 
-# ── Dynamic Rotating Reply Templates ──────────────────────────────────────────
-REPLY_TEMPLATES = [
-    "🎯 Spot on with {player}! Elite ball knowledge 👏 Try today's 6 daily puzzles at playmaker.best (link in bio) ⚽",
-    "🔥 {player}! That's 100% verified! 🧠 Can you beat today's full challenge on playmaker.best? (link in bio) 🏆",
-    "🧠 Big brain ball knowledge! {player} is correct ⚽ Play today's daily football arcade at playmaker.best (link in bio)!",
-    "👏 Quality shout with {player}! Spot on. Test your knowledge with 6 free daily games on playmaker.best 🎮",
-    "🎯 Verified! {player} is in the official answer pool ⚽ Beat today's puzzle at playmaker.best (link in bio)!",
-]
+# ── Dynamic Platform-Specific Rotating Reply Templates ───────────────────────
+YOUTUBE_REPLY_TEMPLATES = get_comment_reply_templates(platform="youtube", is_played_with=False)
+YOUTUBE_PLAYED_WITH_REPLY_TEMPLATES = get_comment_reply_templates(
+    platform="youtube", is_played_with=True
+)
+INSTAGRAM_REPLY_TEMPLATES = get_comment_reply_templates(platform="instagram", is_played_with=False)
+INSTAGRAM_PLAYED_WITH_REPLY_TEMPLATES = get_comment_reply_templates(
+    platform="instagram", is_played_with=True
+)
 
-PLAYED_WITH_REPLY_TEMPLATES = [
-    "🎯 Spot on! It's {player}! Elite ball knowledge 👏 Try today's 6 daily puzzles at playmaker.best (link in bio) ⚽",
-    "🔥 Boom! {player} is 100% correct! 🧠 Can you beat today's full challenge on playmaker.best? (link in bio) 🏆",
-    "🧠 Big brain shout! It is indeed {player} ⚽ Test your ball knowledge across 6 daily games at playmaker.best (link in bio)!",
-    "👏 Quality guess with {player}! Nailed it. Play today's full daily arcade at playmaker.best (link in bio) 🎮",
-    "🎯 Verified! {player} is the mystery footballer! ⚽ Can you solve today's live puzzle at playmaker.best (link in bio)!",
-]
+# Backwards-compatible aliases (Instagram bio-appropriate defaults)
+REPLY_TEMPLATES = INSTAGRAM_REPLY_TEMPLATES
+PLAYED_WITH_REPLY_TEMPLATES = INSTAGRAM_PLAYED_WITH_REPLY_TEMPLATES
+
+
+def build_reply_message(
+    matched_player,
+    platform="instagram",
+    is_played_with=False,
+    game_id=None,
+):
+    """Build a platform-appropriate reply message with live mode count and UTM link."""
+    templates = get_comment_reply_templates(
+        platform=platform,
+        is_played_with=is_played_with,
+        game_id=game_id,
+    )
+    return random.choice(templates).format(player=matched_player)
 
 
 def normalize_text(text):
@@ -1199,19 +1216,25 @@ def run_youtube_auto_replies(dry_run=False, limit=20):
             )
             continue
 
-        # Check if matched pool is a played_with mystery player puzzle
+        # Check matched pool type for mode-specific YouTube UTM routing
         is_played_with = False
+        matched_game_id = None
         for p in all_pools:
-            if p.get("type") == "played_with" and p.get("players") == pool:
-                is_played_with = True
+            if p.get("players") == pool:
+                matched_game_id = p.get("type")
+                if matched_game_id == "played_with":
+                    is_played_with = True
                 break
 
         matched_player = match_comment_to_pool(text, pool)
         if matched_player:
             total_matched += 1
-            templates = PLAYED_WITH_REPLY_TEMPLATES if is_played_with else REPLY_TEMPLATES
-            template = random.choice(templates)
-            reply_msg = template.format(player=matched_player)
+            reply_msg = build_reply_message(
+                matched_player,
+                platform="youtube",
+                is_played_with=is_played_with,
+                game_id=matched_game_id,
+            )
 
             print("\n✨ [YOUTUBE MATCH FOUND!]")
             print(f"  • Video:    {v_title[:45]}...")
@@ -1359,9 +1382,11 @@ def run_instagram_auto_replies(dry_run=False, limit=15, my_username="playmaker.b
             matched_player = match_comment_to_pool(c_text, pool)
             if matched_player:
                 total_matched += 1
-                templates = PLAYED_WITH_REPLY_TEMPLATES if is_played_with else REPLY_TEMPLATES
-                template = random.choice(templates)
-                reply_msg = template.format(player=matched_player)
+                reply_msg = build_reply_message(
+                    matched_player,
+                    platform="instagram",
+                    is_played_with=is_played_with,
+                )
 
                 print("\n✨ [INSTAGRAM MATCH FOUND!]")
                 print(f"  • Post:     {(caption or '').splitlines()[0][:45]}...")

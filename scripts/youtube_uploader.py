@@ -20,6 +20,11 @@ try:
 except ImportError:
     from alias_utils import normalize_text
 
+try:
+    from scripts.social_config import build_utm_url
+except ImportError:
+    from social_config import build_utm_url
+
 # Scopes required for uploading YouTube videos, managing metadata, and reading analytics
 SCOPES = [
     "https://www.googleapis.com/auth/youtube.upload",
@@ -294,12 +299,19 @@ def build_default_metadata(
 
     title = game_titles.get(game_id, f"{hook_prefix}Daily Football Quiz Challenge! ⚽ #Shorts")
 
+    play_url = build_utm_url(
+        source="youtube",
+        medium="shorts",
+        campaign=f"{game_id}_daily",
+        game_id=game_id,
+    )
+
     description = (
         f"{extra_desc}"
-        f"⚽ Playmaker — Daily Football Trivia & Transfer Arcade\n\n"
+        f"⚽ Playmaker — Daily Football Trivia\n\n"
         f"Can you beat today's challenge? Comment your score below! 👇\n\n"
         f"🎮 Play today's free daily puzzle (no download, no sign up):\n"
-        f"👉 https://playmaker.best/\n\n"
+        f"👉 {play_url}\n\n"
         f"#Shorts #football #soccer #footballquiz #soccerquiz #premierleague #realmadrid #championsleague #footballtrivia #playmaker"
     )
 

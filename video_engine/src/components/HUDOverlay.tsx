@@ -45,7 +45,7 @@ export const HUDOverlay: React.FC<HUDOverlayProps> = ({
         alignItems: 'center',
         zIndex: 40,
         background:
-          'linear-gradient(180deg, rgba(6, 10, 18, 0.95) 0%, rgba(8, 14, 25, 0.8) 75%, transparent 100%)',
+          'linear-gradient(180deg, rgba(14, 14, 14, 0.96) 0%, rgba(19, 19, 19, 0.84) 75%, transparent 100%)',
         boxSizing: 'border-box',
       }}
     >
@@ -55,8 +55,8 @@ export const HUDOverlay: React.FC<HUDOverlayProps> = ({
           display: 'flex',
           alignItems: 'center',
           gap: 8,
-          background: 'rgba(255, 255, 255, 0.12)',
-          border: '1px solid rgba(255, 255, 255, 0.22)',
+          background: 'rgba(19, 19, 19, 0.9)',
+          border: '1px solid rgba(57, 255, 20, 0.35)',
           borderRadius: 24,
           padding: '6px 20px',
           marginBottom: 14,
@@ -66,14 +66,15 @@ export const HUDOverlay: React.FC<HUDOverlayProps> = ({
         <span style={{ fontSize: 14, color: '#39FF14' }}>●</span>
         <span
           style={{
-            color: '#E2E8F0',
+            color: '#E5E2E1',
+            fontFamily: "'Space Grotesk', sans-serif",
             fontSize: 15,
             fontWeight: 800,
             letterSpacing: '0.14em',
             textTransform: 'uppercase',
           }}
         >
-          PLAYMAKER ARCADE
+          PLAYMAKER
         </span>
       </div>
 
@@ -108,9 +109,11 @@ export const HUDOverlay: React.FC<HUDOverlayProps> = ({
         >
           <div
             style={{
-              color: '#FFFFFF',
-              fontSize: 34,
-              fontWeight: 900,
+              color: '#E5E2E1',
+              fontFamily: "'Anton', sans-serif",
+              fontStyle: 'italic',
+              fontSize: 38,
+              fontWeight: 400,
               letterSpacing: '0.04em',
               textAlign: 'center',
               textTransform: 'uppercase',
@@ -124,8 +127,9 @@ export const HUDOverlay: React.FC<HUDOverlayProps> = ({
           {subtitle && (
             <div
               style={{
-                color: '#94A3B8',
-                fontSize: 16,
+                color: '#A3A3A3',
+                fontFamily: "'Archivo Narrow', sans-serif",
+                fontSize: 18,
                 fontWeight: 700,
                 letterSpacing: '0.06em',
                 textTransform: 'uppercase',
@@ -188,11 +192,12 @@ export const HUDOverlay: React.FC<HUDOverlayProps> = ({
       {currentRoundLabel && (
         <div
           style={{
-            background: 'rgba(15, 23, 42, 0.75)',
-            border: '1px solid rgba(57, 255, 20, 0.35)',
+            background: 'rgba(19, 19, 19, 0.88)',
+            border: '1px solid rgba(57, 255, 20, 0.4)',
             borderRadius: 16,
             padding: '6px 20px',
             color: '#39FF14',
+            fontFamily: "'Space Grotesk', sans-serif",
             fontSize: 16,
             fontWeight: 800,
             letterSpacing: '0.08em',

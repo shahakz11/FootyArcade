@@ -263,12 +263,22 @@ def generate_social_copy(puzzle_data: dict) -> SocialCopy:
     ]
     tags_str = " ".join(hashtags)
 
+    from scripts.social_config import build_utm_url, get_active_mode_count
+
+    mode_count = get_active_mode_count()
+    play_url = build_utm_url(
+        source="instagram",
+        medium="reels",
+        campaign="played_with_daily",
+        game_id="played_with",
+    )
+
     caption = (
         f"{header}\n\n"
         f"I played with these 5 teammates during my career:\n"
         f"{clue_bullets}\n\n"
         f"Can you name this player before checking the comments? 👇 Drop your shout below!\n\n"
-        f"🎮 Beat all 6 daily football puzzles today on playmaker.best (link in bio)!\n\n"
+        f"🎮 Beat all {mode_count} daily football puzzles today on {play_url} (link in bio)!\n\n"
         f"{tags_str}"
     )
 
