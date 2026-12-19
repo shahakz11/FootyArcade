@@ -1615,8 +1615,8 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
             "Teclado: ↑ / M para Más · ↓ / L para Menos",
         ),
         (
-            "<p><strong class=\"text-white font-title\">1. Compare Two Stats:</strong> Each round shows the Anchor player's revealed stat against a Challenger player's hidden stat.</p>",
-            '<p><strong class="text-white font-title">1. Compara Dos Estadísticas:</strong> Cada ronda muestra la estadística revelada del jugador base frente a la estadística oculta del retador.</p>',
+            "<p><strong class=\"text-white font-title\">1. Goal:</strong> Compare the Anchor player's revealed stat against the Challenger player's hidden stat across 10 rounds.</p>",
+            '<p><strong class="text-white font-title">1. Objetivo:</strong> Compara la estadística revelada del jugador base frente a la estadística oculta del retador durante 10 rondas.</p>',
         ),
         (
             '<p><strong class="text-white font-title">2. Pick More or Less:</strong> Choose whether the Challenger\'s stat is higher or lower (or use ↑/M and ↓/L on your keyboard).</p>',
