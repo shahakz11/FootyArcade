@@ -2632,6 +2632,207 @@ async function runSupportFormTests() {
     );
   }
 
+  // ── Test 11: Gameplay telemetry forwarding (game_end lives, duplicate, hint, step/target, VAR refund) ──
+  {
+    // 11a. FootyModal.show forwards remaining lives (positive, zero, and undefined for non-lives games)
+    {
+      const env = createRuntimeEnv({
+        url: 'https://playmaker.best/games/passport_fc.html',
+        consent: 'granted',
+      });
+      env.fetchCalls.length = 0;
+      env.gtagCalls.length = 0;
+
+      const modal = new env.FootyUI.FootyModal('end-game-modal');
+      modal.show({ won: true, score: 5, maxScore: 5, lives: 3 });
+
+      const webhookEnd = env.fetchCalls.find((c) => c.body && c.body.eventName === 'game_end');
+      const gtagEnd = env.gtagCalls.find((a) => a[0] === 'event' && a[1] === 'game_end');
+      assert.ok(webhookEnd, 'webhook must receive game_end');
+      assert.ok(gtagEnd, 'gtag must receive game_end');
+      assert.strictEqual(webhookEnd.body.lives, 3, 'game_end webhook must forward lives=3');
+      assert.strictEqual(gtagEnd[2].lives, 3, 'game_end gtagParams must forward lives=3');
+
+      // Zero remaining lives must be preserved as 0
+      env.fetchCalls.length = 0;
+      env.gtagCalls.length = 0;
+      modal.resetTracking();
+      modal.show({ won: false, score: 2, maxScore: 5, lives: 0 });
+      const webhookZero = env.fetchCalls.find((c) => c.body && c.body.eventName === 'game_end');
+      const gtagZero = env.gtagCalls.find((a) => a[0] === 'event' && a[1] === 'game_end');
+      assert.strictEqual(webhookZero.body.lives, 0, 'game_end webhook must preserve lives=0');
+      assert.strictEqual(gtagZero[2].lives, 0, 'game_end gtagParams must preserve lives=0');
+
+      // Omitted lives (non-lives games) must stay undefined rather than coercing to 0
+      env.fetchCalls.length = 0;
+      env.gtagCalls.length = 0;
+      modal.resetTracking();
+      modal.show({ won: true, score: 5, maxScore: 5 });
+      const webhookOmitted = env.fetchCalls.find((c) => c.body && c.body.eventName === 'game_end');
+      const gtagOmitted = env.gtagCalls.find((a) => a[0] === 'event' && a[1] === 'game_end');
+      assert.strictEqual(
+        webhookOmitted.body.lives,
+        undefined,
+        'game_end webhook must keep omitted lives undefined'
+      );
+      assert.strictEqual(
+        gtagOmitted[2].lives,
+        undefined,
+        'game_end gtagParams must keep omitted lives undefined'
+      );
+    }
+
+    // 11b. FootyUI.trackGuess forwards isDuplicate, step, and target to webhook, extraDetails, and GA4
+    {
+      const env = createRuntimeEnv({
+        url: 'https://playmaker.best/games/teammates.html',
+        consent: 'granted',
+      });
+      env.fetchCalls.length = 0;
+      env.gtagCalls.length = 0;
+
+      env.FootyUI.trackGuess({
+        guess: 'Lionel Messi',
+        isCorrect: false,
+        isDuplicate: true,
+        step: 2,
+        target: 'Sergio Busquets',
+      });
+
+      const webhookGuess = env.fetchCalls.find((c) => c.body && c.body.eventName === 'guess');
+      const gtagGuess = env.gtagCalls.find((a) => a[0] === 'event' && a[1] === 'guess');
+      assert.ok(webhookGuess, 'webhook must receive guess');
+      assert.ok(gtagGuess, 'gtag must receive guess');
+      assert.strictEqual(
+        webhookGuess.body.isDuplicate,
+        true,
+        'guess webhook must forward isDuplicate=true'
+      );
+      assert.strictEqual(webhookGuess.body.step, 2, 'guess webhook must forward step=2');
+      assert.strictEqual(
+        webhookGuess.body.target,
+        'Sergio Busquets',
+        'guess webhook must forward target'
+      );
+      assert.ok(
+        webhookGuess.body.extraDetails.includes('duplicate: true'),
+        'guess webhook extraDetails must include duplicate: true'
+      );
+      assert.strictEqual(
+        gtagGuess[2].is_duplicate,
+        true,
+        'guess gtagParams must forward is_duplicate=true'
+      );
+      assert.strictEqual(gtagGuess[2].step, 2, 'guess gtagParams must forward step=2');
+      assert.strictEqual(
+        gtagGuess[2].target,
+        'Sergio Busquets',
+        'guess gtagParams must forward target'
+      );
+
+      // Non-duplicate guess with explicit isDuplicate: false must not append duplicate: true
+      env.fetchCalls.length = 0;
+      env.gtagCalls.length = 0;
+      env.FootyUI.trackGuess({
+        guess: 'Xavi',
+        isCorrect: true,
+        isDuplicate: false,
+        step: 3,
+        target: 'Andres Iniesta',
+      });
+      const nonDupWebhook = env.fetchCalls.find((c) => c.body && c.body.eventName === 'guess');
+      const nonDupGtag = env.gtagCalls.find((a) => a[0] === 'event' && a[1] === 'guess');
+      assert.strictEqual(nonDupWebhook.body.isDuplicate, false);
+      assert.strictEqual(nonDupGtag[2].is_duplicate, false);
+      assert.ok(
+        !nonDupWebhook.body.extraDetails.includes('duplicate:'),
+        'isDuplicate=false must not append duplicate token to extraDetails'
+      );
+    }
+
+    // 11c. FootyUI.trackHint forwards hintType, hintText, step, and target to webhook, extraDetails, and GA4
+    {
+      const env = createRuntimeEnv({
+        url: 'https://playmaker.best/games/this_and_that.html',
+        consent: 'granted',
+      });
+      env.fetchCalls.length = 0;
+      env.gtagCalls.length = 0;
+
+      env.FootyUI.trackHint({
+        step: 1,
+        target: 'Pedri',
+        hintType: 'card_hint',
+        hintText: 'Pedri',
+      });
+
+      const webhookHint = env.fetchCalls.find((c) => c.body && c.body.eventName === 'hint');
+      const gtagHint = env.gtagCalls.find((a) => a[0] === 'event' && a[1] === 'hint');
+      assert.ok(webhookHint, 'webhook must receive hint');
+      assert.ok(gtagHint, 'gtag must receive hint');
+      assert.strictEqual(webhookHint.body.hintType, 'card_hint');
+      assert.strictEqual(webhookHint.body.hintText, 'Pedri');
+      assert.strictEqual(webhookHint.body.step, 1);
+      assert.strictEqual(webhookHint.body.target, 'Pedri');
+      assert.ok(webhookHint.body.extraDetails.includes('hintType: card_hint'));
+      assert.ok(webhookHint.body.extraDetails.includes('hintText: Pedri'));
+      assert.strictEqual(gtagHint[2].hint_type, 'card_hint');
+      assert.strictEqual(gtagHint[2].hint_text, 'Pedri');
+      assert.strictEqual(gtagHint[2].step, 1);
+      assert.strictEqual(gtagHint[2].target, 'Pedri');
+
+      // Already-present tokens in extraDetails must not be duplicated
+      env.fetchCalls.length = 0;
+      env.FootyUI.trackHint({
+        step: 2,
+        target: 'Gavi',
+        hintType: 'manual_reveal',
+        hintText: 'Gavi',
+        extraDetails: 'hintType: manual_reveal | hintText: Gavi',
+      });
+      const dedupHint = env.fetchCalls.find((c) => c.body && c.body.eventName === 'hint');
+      assert.strictEqual(
+        dedupHint.body.extraDetails.split('hintType:').length - 1,
+        1,
+        'hintType token must not be duplicated in extraDetails'
+      );
+      assert.strictEqual(
+        dedupHint.body.extraDetails.split('hintText:').length - 1,
+        1,
+        'hintText token must not be duplicated in extraDetails'
+      );
+    }
+
+    // 11d. FootyLives.add(1, 'var') logs reason: var
+    {
+      const env = createRuntimeEnv({
+        url: 'https://playmaker.best/games/passport_fc.html',
+        consent: 'granted',
+      });
+      env.fetchCalls.length = 0;
+      env.gtagCalls.length = 0;
+
+      const livesCtrl = new env.FootyUI.FootyLives({ initial: 2 });
+      livesCtrl.add(1, 'var');
+
+      const webhookLife = env.fetchCalls.find((c) => c.body && c.body.eventName === 'extra_life');
+      assert.ok(webhookLife, 'webhook must receive extra_life');
+      assert.strictEqual(webhookLife.body.lives, 3);
+      assert.ok(
+        webhookLife.body.extraDetails.includes('reason: var'),
+        'VAR life refund must log reason: var'
+      );
+      assert.ok(
+        !webhookLife.body.extraDetails.includes('reason: bonus'),
+        'VAR life refund must not log reason: bonus'
+      );
+    }
+
+    console.log(
+      '  ✓ Test 11 Passed: Gameplay telemetry forwards game_end lives, duplicate/hint/step/target fields, extraDetails tokens, and VAR refund reason'
+    );
+  }
+
   console.log('\n🎉 ALL ANALYTICS RUNTIME CONTRACT TESTS PASSED!\n');
 }
 

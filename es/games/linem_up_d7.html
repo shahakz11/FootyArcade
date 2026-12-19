@@ -1653,19 +1653,20 @@
             }
 
             // 5. Incorrect guess: player was not in this starting XI
-            livesCtrl.lose();
             wrongGuessesSet.add(guessName);
             wrongGuessesCtrl.add(guessName);
+            const remainingLives = livesCtrl ? Math.max(0, livesCtrl.get() - 1) : 0;
             if (typeof FootyUI.trackGuess === 'function') {
                 FootyUI.trackGuess({
                     guess: guessName,
                     isCorrect: false,
                     score: foundPlayerIds.size,
                     maxScore: puzzleData.total_missing || 6,
-                    lives: livesCtrl ? livesCtrl.get() : 0,
+                    lives: remainingLives,
                     target: puzzleData.clash_name || ''
                 });
             }
+            livesCtrl.lose();
             dropdown.clearSelection();
             dropdown.reset();
             if (input) input.value = '';

@@ -1105,7 +1105,7 @@
                 const isEs = isSpanish();
                 FootyUI.toast(isEs ? `Pista #${index + 1}: ${displayNat} · ${displayPos}` : `Hint #${index + 1}: ${displayNat} · ${displayPos}`, 'info');
                 if (typeof FootyUI.trackHint === 'function') {
-                    FootyUI.trackHint({ gameId: GAME_ID, puzzleNum, index, player: name });
+                    FootyUI.trackHint({ gameId: GAME_ID, puzzleNum, step: index + 1, target: name, hintType: 'card_hint', hintText: name });
                 }
                 saveCurrentProgress();
             }
@@ -1141,7 +1141,7 @@
                     }
 
                     if (typeof FootyUI.trackHint === 'function') {
-                        FootyUI.trackHint({ gameId: GAME_ID, puzzleNum, index, player: name, type: 'manual_reveal' });
+                        FootyUI.trackHint({ gameId: GAME_ID, puzzleNum, step: index + 1, target: name, hintType: 'manual_reveal', hintText: name });
                     }
 
                     FootyUI.announceReveal(name, { type: 'player' });
@@ -1367,8 +1367,8 @@
                 }
             } else {
                 // Wrong guess
-                livesCtrl.lose();
                 wrongGuessesCtrl.add(playerName);
+                const remainingLives = livesCtrl ? Math.max(0, livesCtrl.get() - 1) : 0;
                 if (typeof FootyUI.trackGuess === 'function') {
                     FootyUI.trackGuess({
                         guess: playerName,
@@ -1376,11 +1376,12 @@
                         isDuplicate: false,
                         step: 1,
                         target: targetLabel,
-                        lives: livesCtrl ? livesCtrl.get() : 0,
+                        lives: remainingLives,
                         score,
                         maxScore: totalAnswers
                     });
                 }
+                livesCtrl.lose();
 
                 FootyUI.showFeedback({
                     isCorrect: false,

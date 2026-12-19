@@ -1229,17 +1229,18 @@
             saveCurrentProgress();
         } else {
             wrongGuesses.add(guessedName);
-            livesCtrl.lose();
-            saveCurrentProgress();
+            const remainingLives = Math.max(0, livesCtrl.get() - 1);
             FootyUI.trackGuess({
                 guess: guessedName,
                 isCorrect: false,
                 step: activeStep + 1,
                 target: targetClub,
-                lives: livesCtrl.get(),
+                lives: remainingLives,
                 score: score,
                 maxScore: activeGameData.transfers.length
             });
+            livesCtrl.lose();
+            saveCurrentProgress();
 
             FootyUI.showFeedback({
                 isCorrect: false,
