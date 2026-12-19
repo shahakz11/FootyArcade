@@ -4,4 +4,5 @@ export const runtimeState = {
   hasTrackedPageView: false,
   hasTrackedGameStart: false,
   hasRestoredCompletedPuzzle: false,
+  activeChallenge: null,
 };

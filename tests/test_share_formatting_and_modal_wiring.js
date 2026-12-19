@@ -676,9 +676,14 @@ async function runAsyncModalTests() {
   const parsedShareUrl = new URL(waUrlMatch[0]);
   assert.deepStrictEqual(
     Array.from(parsedShareUrl.searchParams.keys()).sort(),
-    ['utm_campaign', 'utm_medium', 'utm_source'],
-    'Share URL must only contain UTM parameters (no visitorId, sessionId, or score)'
+    ['c', 'utm_campaign', 'utm_medium', 'utm_source'],
+    'Share URL must only contain stateless challenge payload (c) and UTM parameters (no visitorId or sessionId)'
   );
+  const decodedChallenge = FootyUI.decodeChallengePayload(parsedShareUrl.searchParams.get('c'));
+  assert.ok(decodedChallenge, 'WhatsApp share URL must contain a valid encoded challenge payload');
+  assert.strictEqual(decodedChallenge.score, 6);
+  assert.strictEqual(decodedChallenge.maxScore, 6);
+  assert.strictEqual(decodedChallenge.lives, 4);
 
   console.log(
     '  ✓ Verified FootyModal.show() wiring, 600ms throttle, WhatsApp share, and clipboard fallback'
@@ -997,10 +1002,18 @@ async function runAsyncModalTests() {
     FootyUIMob.share(shareOpts);
     await new Promise((resolve) => setImmediate(resolve));
     assert.strictEqual(webShareCalls.length, 1, 'Mobile share must invoke navigator.share()');
+    const parsedWebShareUrl = new URL(webShareCalls[0].url);
     assert.strictEqual(
-      webShareCalls[0].url,
-      'https://playmaker.best/games/top_transfers_p97.html?utm_source=web_share&utm_medium=social_share&utm_campaign=top_transfers',
-      'Web Share payload url must be permanent _p97.html with utm_source=web_share'
+      `${parsedWebShareUrl.origin}${parsedWebShareUrl.pathname}`,
+      'https://playmaker.best/games/top_transfers_p97.html',
+      'Web Share payload url must be permanent _p97.html'
+    );
+    assert.strictEqual(parsedWebShareUrl.searchParams.get('utm_source'), 'web_share');
+    assert.strictEqual(parsedWebShareUrl.searchParams.get('utm_medium'), 'social_share');
+    assert.strictEqual(parsedWebShareUrl.searchParams.get('utm_campaign'), 'top_transfers');
+    assert.ok(
+      FootyUIMob.decodeChallengePayload(parsedWebShareUrl.searchParams.get('c')),
+      'Web Share payload url must include a valid ?c= challenge payload'
     );
     assert.ok(
       webShareCalls[0].title.includes('Top Transfers #97'),
@@ -1067,7 +1080,7 @@ async function runAsyncModalTests() {
     );
     assert.strictEqual(
       abortEvents[0].shareUrl,
-      'https://playmaker.best/games/top_transfers_p97.html?utm_source=web_share&utm_medium=social_share&utm_campaign=top_transfers',
+      webShareCalls[0].url,
       'AbortError must preserve resolved shareUrl'
     );
 
@@ -1171,10 +1184,18 @@ async function runAsyncModalTests() {
       1,
       'Spanish linem_up mobile share must invoke navigator.share()'
     );
+    const parsedEsWebShareUrl = new URL(esWebShareCalls[0].url);
     assert.strictEqual(
-      esWebShareCalls[0].url,
-      'https://playmaker.best/es/games/linem_up_p42.html?utm_source=web_share&utm_medium=social_share&utm_campaign=linem_up',
+      `${parsedEsWebShareUrl.origin}${parsedEsWebShareUrl.pathname}`,
+      'https://playmaker.best/es/games/linem_up_p42.html',
       'Spanish linem_up Web Share payload url must point to /es/games/linem_up_p42.html'
+    );
+    assert.strictEqual(parsedEsWebShareUrl.searchParams.get('utm_source'), 'web_share');
+    assert.strictEqual(parsedEsWebShareUrl.searchParams.get('utm_medium'), 'social_share');
+    assert.strictEqual(parsedEsWebShareUrl.searchParams.get('utm_campaign'), 'linem_up');
+    assert.ok(
+      FootyUIMobEs.decodeChallengePayload(parsedEsWebShareUrl.searchParams.get('c')),
+      'Spanish linem_up Web Share payload url must include a valid ?c= challenge payload'
     );
     assert.ok(
       esWebShareCalls[0].title.includes('Once Inicial #42'),

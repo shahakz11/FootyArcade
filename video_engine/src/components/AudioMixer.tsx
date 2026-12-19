@@ -1,5 +1,5 @@
 import React from 'react';
-import { Audio, Loop, Sequence, staticFile, useVideoConfig } from 'remotion';
+import { Audio, Sequence, interpolate, staticFile, useVideoConfig } from 'remotion';
 import { Round, getRoundTimings } from '../types';
 
 interface AudioMixerProps {
@@ -7,20 +7,33 @@ interface AudioMixerProps {
   totalDurationFrames: number;
 }
 
-export const AudioMixer: React.FC<AudioMixerProps> = ({ rounds }) => {
+export const AudioMixer: React.FC<AudioMixerProps> = ({ rounds, totalDurationFrames }) => {
   const { fps } = useVideoConfig();
 
-  // brazilian_phonk_drift.wav is 10.0 seconds = 300 frames at 30 fps
-  const phonkLoopDurationFrames = Math.round(10.0 * fps);
   // -14dB linear volume = 10^(-14/20) ≈ 0.20
   const musicVolume = 0.2;
+  const fadeOutFrames = Math.min(Math.round(1.5 * fps), Math.max(1, totalDurationFrames));
+  const fadeStartFrame = Math.max(0, totalDurationFrames - fadeOutFrames);
+
+  const backgroundVolume = (frame: number): number => {
+    if (totalDurationFrames <= 0 || fadeStartFrame >= totalDurationFrames) {
+      return musicVolume;
+    }
+    return interpolate(frame, [fadeStartFrame, totalDurationFrames], [musicVolume, 0], {
+      extrapolateLeft: 'clamp',
+      extrapolateRight: 'clamp',
+    });
+  };
 
   return (
     <>
-      {/* Background Phonk Track Bed (-14dB) */}
-      <Loop durationInFrames={phonkLoopDurationFrames}>
-        <Audio src={staticFile('assets/audio/brazilian_phonk_drift.wav')} volume={musicVolume} />
-      </Loop>
+      {/* Background Phonk Track Bed (-14dB) with smooth end fade-out */}
+      <Audio
+        loop
+        loopVolumeCurveBehavior="extend"
+        src={staticFile('assets/audio/brazilian_phonk_drift.wav')}
+        volume={backgroundVolume}
+      />
 
       {/* Synchronized Procedural SFX per Round */}
       {rounds.map((round, idx) => {
