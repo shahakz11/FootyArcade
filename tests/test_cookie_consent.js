@@ -249,29 +249,43 @@ assert.strictEqual(esAccept, 'ACEPTAR TODO');
 assert.strictEqual(esDecline, 'RECHAZAR');
 console.log('✓ Test 5 Passed: Bilingual i18n dictionary supports cookie consent and settings copy');
 
-// Helper to verify synchronous footy-consent-init.js before gtag.js and zero inline consent defaults
-function assertExternalConsentInit(html, label) {
+// Helper to verify inline minified data-footy-consent-init script before gtag.js and zero external consent tags
+const consentInitMinPath = path.join(__dirname, '../games/footy-consent-init.min.js');
+assert.ok(fs.existsSync(consentInitMinPath), 'games/footy-consent-init.min.js must exist');
+const expectedConsentInitMin = fs
+  .readFileSync(consentInitMinPath, 'utf8')
+  .trim()
+  .replace(/<\/(script)/gi, '<\\/$1');
+
+function assertInlineConsentInit(html, label) {
   assert.ok(
-    !html.includes("gtag('consent', 'default'"),
-    `${label} must not contain inline gtag('consent', 'default') block`
+    !/<script\b[^>]*\bsrc=["'][^"']*games\/footy-consent-init(?:\.min)?\.js(?:\?v=\d+)?["'][^>]*><\/script>/i.test(
+      html
+    ),
+    `${label} must not load external games/footy-consent-init.js`
   );
   const initTagMatch = html.match(
-    /<script\b([^>]*\bsrc=["'][^"']*games\/footy-consent-init\.js(?:\?v=\d+)?["'][^>]*)><\/script>/i
+    /<script\b([^>]*\bdata-footy-consent-init\b[^>]*)>([\s\S]*?)<\/script>/i
   );
-  assert.ok(initTagMatch, `${label} must load games/footy-consent-init.js`);
+  assert.ok(initTagMatch, `${label} must inline <script data-footy-consent-init>`);
   assert.ok(
-    !/\b(?:async|defer)\b/i.test(initTagMatch[1]),
-    `${label} must load footy-consent-init.js synchronously (no async/defer)`
+    !/\b(?:async|defer|src)\b/i.test(initTagMatch[1]),
+    `${label} must inline consent init synchronously (no async/defer/src)`
+  );
+  assert.strictEqual(
+    initTagMatch[2].trim(),
+    expectedConsentInitMin,
+    `${label} inline consent init script must match games/footy-consent-init.min.js`
   );
   const gtagIdx = html.indexOf('https://www.googletagmanager.com/gtag/js?id=G-8BC1041NX3');
   assert.ok(gtagIdx !== -1, `${label} must load gtag.js`);
   assert.ok(
     initTagMatch.index < gtagIdx,
-    `${label} must load footy-consent-init.js before gtag.js`
+    `${label} must inline data-footy-consent-init before gtag.js`
   );
 }
 
-// Test 6: Verify static pages load footy-consent-init.js synchronously before gtag.js & contain footer triggers
+// Test 6: Verify static pages inline minified data-footy-consent-init before gtag.js & contain footer triggers
 const staticPages = [
   'index.html',
   'es/index.html',
@@ -288,17 +302,17 @@ const staticPages = [
 ];
 for (const rel of staticPages) {
   const html = fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
-  assertExternalConsentInit(html, rel);
+  assertInlineConsentInit(html, rel);
   assert.ok(
     html.includes('data-action="open-cookie-settings"'),
     `${rel} footer must have cookie settings link`
   );
 }
 console.log(
-  '✓ Test 6 Passed: Main static pages load footy-consent-init.js synchronously before gtag.js & include footer triggers'
+  '✓ Test 6 Passed: Main static pages inline minified data-footy-consent-init before gtag.js & include footer triggers'
 );
 
-// Test 7: Verify all compiled daily games in English and Spanish load footy-consent-init.js synchronously before gtag.js
+// Test 7: Verify all compiled daily games in English and Spanish inline minified data-footy-consent-init before gtag.js
 const games = [
   'top_transfers',
   'top_scorers',
@@ -316,26 +330,26 @@ for (const g of games) {
   const enGameHtml = fs.readFileSync(path.join(__dirname, `../games/${g}.html`), 'utf8');
   const esGameHtml = fs.readFileSync(path.join(__dirname, `../es/games/${g}.html`), 'utf8');
 
-  assertExternalConsentInit(enGameHtml, `games/${g}.html`);
+  assertInlineConsentInit(enGameHtml, `games/${g}.html`);
   assert.ok(
     enGameHtml.includes('data-action="open-cookie-settings"'),
     `games/${g}.html must include cookie settings link`
   );
 
-  assertExternalConsentInit(esGameHtml, `es/games/${g}.html`);
+  assertInlineConsentInit(esGameHtml, `es/games/${g}.html`);
   assert.ok(
     esGameHtml.includes('data-action="open-cookie-settings"'),
     `es/games/${g}.html must include cookie settings link`
   );
 }
 console.log(
-  '✓ Test 7 Passed: All daily games across EN and ES load footy-consent-init.js synchronously before gtag.js & include footer trigger'
+  '✓ Test 7 Passed: All daily games across EN and ES inline minified data-footy-consent-init before gtag.js & include footer trigger'
 );
 
-// Test 8: Secondary pages (marketing.html, 404.html) load footy-consent-init.js synchronously before gtag.js, footy-ui.min.js, and Cookie Preferences link
+// Test 8: Secondary pages (marketing.html, 404.html) inline minified data-footy-consent-init before gtag.js, footy-ui.min.js, and Cookie Preferences link
 for (const page of ['marketing.html', '404.html']) {
   const html = fs.readFileSync(path.join(__dirname, `../${page}`), 'utf8');
-  assertExternalConsentInit(html, page);
+  assertInlineConsentInit(html, page);
   assert.ok(html.includes('games/footy-ui.min.js'), `${page} must load games/footy-ui.min.js`);
   assert.ok(
     html.includes('data-action="open-cookie-settings"'),
@@ -343,7 +357,7 @@ for (const page of ['marketing.html', '404.html']) {
   );
 }
 console.log(
-  '✓ Test 8 Passed: marketing.html and 404.html load footy-consent-init.js synchronously, footy-ui.min.js, and Cookie Preferences link'
+  '✓ Test 8 Passed: marketing.html and 404.html inline minified data-footy-consent-init, footy-ui.min.js, and Cookie Preferences link'
 );
 
 // Test 9: Strict consent gate blocks trackEvent, visitor/session IDs, and exception logging before consent and when denied
@@ -606,7 +620,7 @@ const consentInitCode = fs.readFileSync(
   'utf8'
 );
 
-function runConsentInit(storageMap, throwOnGet = false) {
+function runConsentInit(storageMap, throwOnGet = false, code = consentInitCode) {
   const sandbox = {
     localStorage: {
       getItem: (k) => {
@@ -618,7 +632,7 @@ function runConsentInit(storageMap, throwOnGet = false) {
   };
   sandbox.window = sandbox;
   sandbox.globalThis = sandbox;
-  vm.runInNewContext(consentInitCode, sandbox);
+  vm.runInNewContext(code, sandbox);
   const calls = sandbox.window.dataLayer.map((args) =>
     Array.from(args).map((arg) =>
       arg && typeof arg === 'object' && !(arg instanceof Date) ? { ...arg } : arg
@@ -681,8 +695,19 @@ const privateRes = runConsentInit({}, true);
 assert.strictEqual(privateRes.calls[0][2].analytics_storage, 'denied');
 assert.strictEqual(privateRes.calls[0][2].wait_for_update, 500);
 
+// 12f: Minified games/footy-consent-init.min.js matches source runtime behavior
+const minUnsetRes = runConsentInit({}, false, expectedConsentInitMin);
+assert.deepStrictEqual(minUnsetRes.calls[0], unsetRes.calls[0]);
+assert.deepStrictEqual(minUnsetRes.calls[2], unsetRes.calls[2]);
+const minGrantedRes = runConsentInit(
+  { playmaker_cookie_consent: 'granted' },
+  false,
+  expectedConsentInitMin
+);
+assert.deepStrictEqual(minGrantedRes.calls[0], grantedRes.calls[0]);
+
 console.log(
-  '✓ Test 12 Passed: games/footy-consent-init.js handles default-denied, stored-granted, legacy footy_consent, and private-browsing fallback'
+  '✓ Test 12 Passed: games/footy-consent-init.js (and .min.js) handles default-denied, stored-granted, legacy footy_consent, and private-browsing fallback'
 );
 
 // Test 13: Pre-consent attribution capture, purge on setConsent('denied'), and page_view backfill on setConsent('granted')
