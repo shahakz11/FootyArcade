@@ -527,8 +527,74 @@ async function runTests() {
   assert.strictEqual(list.style.top, '100%', 'Downward dropdown must set top: 100%');
   assert.strictEqual(list.style.bottom, 'auto', 'Downward dropdown must set bottom: auto');
   assert.strictEqual(list.style.maxHeight, '240px', 'Downward maxHeight must cap at 240px');
+
+  // Normal desktop/mobile gameplay on a scrollable page (no virtual keyboard open):
+  // input near lower viewport (e.g. spaceBelow = 143px or 69px) with plenty of document space below
+  // must open DOWNWARD so it does not cover game clues above the input.
+  global.window.innerHeight = 800;
+  global.window.scrollY = 0;
+  global.document.documentElement.scrollHeight = 3000;
+  mockVisualViewport.height = 800;
+  input._setRect({ top: 591, bottom: 641, left: 16, right: 374, width: 358, height: 50 });
+  dropdown.positionList();
+  assert.strictEqual(
+    list.classList.contains('fa-dropdown-upward'),
+    false,
+    'Normal gameplay with scrollable page (spaceBelow=143px, docSpaceBelow>160px) must open downward'
+  );
+  assert.strictEqual(
+    list.style.top,
+    '100%',
+    'Normal gameplay downward dropdown must set top: 100%'
+  );
+  assert.strictEqual(
+    list.style.bottom,
+    'auto',
+    'Normal gameplay downward dropdown must set bottom: auto'
+  );
+  assert.strictEqual(
+    list.style.maxHeight,
+    '240px',
+    'Normal gameplay downward dropdown on scrollable page must keep 240px maxHeight'
+  );
+
+  // Even tighter viewport spaceBelow (69px) on a scrollable page without keyboard still opens downward
+  input._setRect({ top: 667, bottom: 715, left: 16, right: 374, width: 358, height: 48 });
+  dropdown.positionList();
+  assert.strictEqual(
+    list.classList.contains('fa-dropdown-upward'),
+    false,
+    'Normal gameplay with spaceBelow=69px on scrollable page must still open downward'
+  );
+  assert.strictEqual(
+    list.style.maxHeight,
+    '240px',
+    'Scrollable page must not squish downward maxHeight'
+  );
+
+  // Genuinely bottom-constrained non-scrollable viewport (no room below even in document) flips upward
+  global.document.documentElement.scrollHeight = 800;
+  input._setRect({ top: 702, bottom: 750, left: 16, right: 374, width: 358, height: 48 });
+  dropdown.positionList();
+  assert.strictEqual(
+    list.classList.contains('fa-dropdown-upward'),
+    true,
+    'Input pinned at bottom of non-scrollable viewport must flip upward'
+  );
+  assert.strictEqual(
+    list.style.bottom,
+    '100%',
+    'Bottom-constrained upward dropdown must set bottom: 100%'
+  );
+
+  // Restore mock window/document defaults for subsequent tests
+  global.window.innerHeight = 844;
+  global.window.scrollY = 0;
+  delete global.document.documentElement.scrollHeight;
+  mockVisualViewport.height = 844;
+  input._setRect({ top: 200, bottom: 244, left: 16, right: 374, width: 358, height: 44 });
   console.log(
-    '✓ Test 6 passed: visualViewport upward flip, maxHeight clamping, and resize/scroll updates'
+    '✓ Test 6 passed: visualViewport upward flip, normal-gameplay downward opening, and resize/scroll updates'
   );
 
   // ── Test 7: Touch keyboard dismissal (input.blur() on coarse pointer, keepFocusOnSelect override) ──
