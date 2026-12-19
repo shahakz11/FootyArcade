@@ -111,8 +111,14 @@ export function initFeedbackSystem() {
     feedbackHost.appendChild(dock);
   }
 
-  const reportBugPath = isEs ? '/es/report-bug' : '/report-bug';
-  const contactPath = isEs ? '/es/contact' : '/contact';
+  const localePrefix = isEs ? '/es' : '';
+  const reportBugPath = `${localePrefix}/report-bug`;
+  const contactPath = `${localePrefix}/contact`;
+  const reportBugLinkText = t(
+    'feedback_report_bug_link',
+    isEs ? 'Reportar un error' : 'Report a Bug'
+  );
+  const contactLinkText = t('feedback_contact_link', isEs ? 'Contacto' : 'Contact Us');
   const submitLabel = t('feedback_submit_btn', isEs ? 'ENVIAR REPORTE' : 'SUBMIT REPORT');
   const submittingLabel = t('feedback_submitting_btn', isEs ? 'ENVIANDO...' : 'SUBMITTING...');
 
@@ -147,7 +153,7 @@ export function initFeedbackSystem() {
     `<input type="email" id="fa-feedback-email" class="fa-feedback-input" placeholder="${t('feedback_email_placeholder', '')}"></div>` +
     `<div id="fa-feedback-error" class="fa-feedback-error hidden" role="alert"><span id="fa-feedback-error-msg"></span><button type="button" id="fa-feedback-retry" class="fa-feedback-retry-btn">${isEs ? 'REINTENTAR' : 'RETRY'}</button></div>` +
     `<div class="pt-1"><button type="submit" id="fa-feedback-submit" class="w-full py-3 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-2">${submitLabel}</button></div></form>` +
-    `<p class="fa-feedback-secondary-links">${t('feedback_full_form_label', '')} <a id="fa-feedback-report-bug-link" href="${reportBugPath}">${reportBugPath}</a><span aria-hidden="true"> · </span>${t('feedback_contact_label', '')} <a id="fa-feedback-contact-link" href="${contactPath}">${contactPath}</a></p></div>`;
+    `<p class="fa-feedback-secondary-links"><a id="fa-feedback-report-bug-link" href="${reportBugPath}">${reportBugLinkText}</a><span aria-hidden="true"> · </span><a id="fa-feedback-contact-link" href="${contactPath}">${contactLinkText}</a></p></div>`;
   document.body.appendChild(modal);
 
   const fq = (s) => modal.querySelector(`#fa-feedback-${s}`);
@@ -162,6 +168,9 @@ export function initFeedbackSystem() {
     errorBox,
     errorMsgEl,
     retryBtn,
+    closeBtn,
+    form,
+    submitBtn,
   ] = [
     'title',
     'subtitle',
@@ -173,6 +182,9 @@ export function initFeedbackSystem() {
     'error',
     'error-msg',
     'retry',
+    'close',
+    'form',
+    'submit',
   ].map(fq);
 
   let activeFeedbackContext = {
@@ -183,26 +195,27 @@ export function initFeedbackSystem() {
     guess: '',
   };
 
-  const clearFeedbackError = () => {
-    if (errorBox) errorBox.classList.add('hidden');
-    if (errorMsgEl) errorMsgEl.textContent = '';
+  const setFeedbackStatus = (msg, isInfo) => {
+    if (errorMsgEl) errorMsgEl.textContent = msg;
+    if (errorBox) {
+      errorBox.classList[isInfo ? 'add' : 'remove']('fa-feedback-error--info');
+      errorBox.setAttribute('role', isInfo ? 'status' : 'alert');
+      errorBox.classList[msg ? 'remove' : 'add']('hidden');
+    }
+    if (retryBtn) retryBtn.classList[isInfo ? 'add' : 'remove']('hidden');
   };
 
-  const showFeedbackError = (msg) => {
-    if (errorMsgEl) errorMsgEl.textContent = msg;
-    if (errorBox) errorBox.classList.remove('hidden');
-  };
+  const clearFeedbackError = () => setFeedbackStatus('', false);
+  const showFeedbackError = (msg) => setFeedbackStatus(msg, false);
+  const showFeedbackNotice = (msg) => setFeedbackStatus(msg, true);
 
   const syncContextUI = (prefillOpts) => {
     const meta = getActiveGameMetadata();
     const prefill = prefillOpts && typeof prefillOpts === 'object' ? prefillOpts : {};
     const gameId = prefill.gameId || meta.gameId || 'lobby';
-    const puzzleNum = prefill.puzzleNum !== undefined ? prefill.puzzleNum : meta.puzzleNum;
-    const puzzleId = prefill.puzzleId !== undefined ? prefill.puzzleId : meta.puzzleId;
-    const isBackInTime =
-      prefill.isBackInTime !== undefined
-        ? Boolean(prefill.isBackInTime)
-        : Boolean(meta.isBackInTime);
+    const puzzleNum = prefill.puzzleNum ?? meta.puzzleNum;
+    const puzzleId = prefill.puzzleId ?? meta.puzzleId;
+    const isBackInTime = Boolean(prefill.isBackInTime ?? meta.isBackInTime);
     const guess = typeof prefill.guess === 'string' ? prefill.guess.trim() : '';
 
     activeFeedbackContext = { gameId, puzzleNum, puzzleId, isBackInTime, guess };
@@ -218,20 +231,18 @@ export function initFeedbackSystem() {
     }
 
     if (contextPillEl) {
-      if (isGamePage) {
-        const parts = [getGameDisplayName(gameId)];
-        if (puzzleNum) parts.push(`Puzzle #${puzzleNum}`);
-        if (isBackInTime) parts.push(t('feedback_archive_badge', isEs ? 'Archivo' : 'Archive'));
-        if (guess)
-          parts.push(`${t('feedback_guess_label', isEs ? 'Respuesta' : 'Guess')}: ${guess}`);
-        contextPillEl.textContent = parts.join(' · ');
-        contextPillEl.classList.remove('hidden');
-        if (subtitleEl) subtitleEl.classList.add('hidden');
-      } else {
-        contextPillEl.textContent = '';
-        contextPillEl.classList.add('hidden');
-        if (subtitleEl) subtitleEl.classList.remove('hidden');
-      }
+      contextPillEl.textContent = isGamePage
+        ? [
+            getGameDisplayName(gameId),
+            puzzleNum && `Puzzle #${puzzleNum}`,
+            isBackInTime && t('feedback_archive_badge', isEs ? 'Archivo' : 'Archive'),
+            guess && `${t('feedback_guess_label', isEs ? 'Respuesta' : 'Guess')}: ${guess}`,
+          ]
+            .filter(Boolean)
+            .join(' · ')
+        : '';
+      contextPillEl.classList[isGamePage ? 'remove' : 'add']('hidden');
+      if (subtitleEl) subtitleEl.classList[isGamePage ? 'add' : 'remove']('hidden');
     }
 
     if (reportBugLinkEl) {
@@ -259,7 +270,6 @@ export function initFeedbackSystem() {
   };
 
   // Close modal
-  const closeBtn = modal.querySelector('#fa-feedback-close');
   const closeModal = () => {
     modal.classList.add('hidden');
     FootyDialog.close(modal);
@@ -268,11 +278,10 @@ export function initFeedbackSystem() {
 
   // Open modal helper
   const openFeedbackModal = (prefillOrTrigger) => {
-    const isElement =
-      prefillOrTrigger &&
-      typeof prefillOrTrigger === 'object' &&
-      typeof prefillOrTrigger.nodeType === 'number';
-    const prefill = isElement ? { triggerEl: prefillOrTrigger } : prefillOrTrigger || {};
+    const prefill =
+      prefillOrTrigger && typeof prefillOrTrigger.nodeType === 'number'
+        ? { triggerEl: prefillOrTrigger }
+        : prefillOrTrigger || {};
     clearFeedbackError();
     syncContextUI(prefill);
     modal.classList.remove('hidden');
@@ -308,9 +317,6 @@ export function initFeedbackSystem() {
   });
 
   // Submit form
-  const form = modal.querySelector('#fa-feedback-form');
-  const submitBtn = modal.querySelector('#fa-feedback-submit');
-
   const submitFeedback = async () => {
     const category = categoryEl ? categoryEl.value : 'Bug Report';
     const message = messageEl ? messageEl.value : '';
@@ -342,6 +348,13 @@ export function initFeedbackSystem() {
         guess,
       });
       if (result && result.skipped) {
+        const previewNotice = t(
+          'feedback_preview_notice',
+          isEs
+            ? 'Modo vista previa: los reportes solo se envían desde playmaker.best.'
+            : 'Preview mode: reports are only sent to the live sheet from playmaker.best.'
+        );
+        showFeedbackNotice(previewNotice);
         return;
       }
 
@@ -375,9 +388,5 @@ export function initFeedbackSystem() {
     submitFeedback();
   });
 
-  if (retryBtn) {
-    retryBtn.addEventListener('click', () => {
-      submitFeedback();
-    });
-  }
+  if (retryBtn) retryBtn.addEventListener('click', submitFeedback);
 }

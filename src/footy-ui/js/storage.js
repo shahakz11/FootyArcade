@@ -182,18 +182,14 @@ export function FootyStorage(gameId) {
   function resolveTodayStatus(d) {
     const res = resolveTodayResult(d);
     if (res) {
-      if (res.won || res.outcome === 'win') {
-        return { status: 'won', score: res.score, maxScore: res.maxScore, outcome: 'win' };
-      }
-      if (res.outcome === 'partial') {
-        return {
-          status: 'partial',
-          score: res.score,
-          maxScore: res.maxScore,
-          outcome: 'partial',
-        };
-      }
-      return { status: 'loss', score: res.score, maxScore: res.maxScore, outcome: 'loss' };
+      const outcome =
+        res.won || res.outcome === 'win' ? 'win' : res.outcome === 'partial' ? 'partial' : 'loss';
+      return {
+        status: outcome === 'win' ? 'won' : outcome,
+        score: res.score,
+        maxScore: res.maxScore,
+        outcome,
+      };
     }
     const data = loadInProgressData();
     if (data && data.date === todayStr() && data.state) {
@@ -206,18 +202,8 @@ export function FootyStorage(gameId) {
   this.getTodayResult = () => resolveTodayResult(load());
 
   /** Returns true if this specific puzzleNum is already in history */
-  this.hasPlayedPuzzle = (puzzleNum, isBackInTime = false) => {
-    isBackInTime = normBit(puzzleNum, isBackInTime);
-    const d = load();
-    const histKey = isBackInTime ? `bit_${puzzleNum}` : String(puzzleNum);
-    const res = d.history[histKey];
-    if (!res) return false;
-    // Strict date verification: today's puzzle is only already played if recorded today
-    if (!isBackInTime && res.date !== todayStr()) {
-      return false;
-    }
-    return true;
-  };
+  this.hasPlayedPuzzle = (puzzleNum, isBackInTime = false) =>
+    Boolean(this.getPuzzleResult(puzzleNum, isBackInTime));
 
   /** Get stored puzzle result or null */
   this.getPuzzleResult = (puzzleNum, isBackInTime = false) => {
@@ -457,17 +443,11 @@ export function FootyStorage(gameId) {
       d.lastPuzzleNum = puzzleNum;
     }
     // Always record in history (even back-in-time, separately keyed)
-    const entry =
+    const base = { won, outcome: resolvedOutcome, score, maxScore, date: today };
+    d.history[histKey] =
       extra && typeof extra === 'object' && !Array.isArray(extra)
-        ? Object.assign({}, extra, {
-            won,
-            outcome: resolvedOutcome,
-            score,
-            maxScore,
-            date: today,
-          })
-        : { won, outcome: resolvedOutcome, score, maxScore, date: today };
-    d.history[histKey] = entry;
+        ? Object.assign({}, extra, base)
+        : base;
     save(d);
     return Object.assign({}, d, { streak: getActiveStreak(d) });
   };

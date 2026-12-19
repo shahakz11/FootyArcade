@@ -214,10 +214,10 @@ export function getGameDisplayName(gameId) {
 export function resolveIsBackInTime(path, gameId, puzzleNum) {
   path = path ?? (typeof window !== 'undefined' && window.location?.pathname) ?? '';
   if (/_d\d+\.html$/.test(path)) return true;
-  const pm = path.match(/_p(\d+)\.html$/);
+  const pm = path.match(/(?:\/games\/([\w-]+?))?_p(\d+)\.html$/);
   if (!pm) return false;
-  const permNum = +pm[1];
-  const pathGid = (path.match(/\/games\/([\w-]+?)_p\d+\.html$/) || [])[1] || '';
+  const pathGid = pm[1] || '';
+  const permNum = +pm[2];
   const gid = gameId || pathGid;
   if (pathGid && gid && pathGid !== gid) return true;
   const pNum = +puzzleNum > 0 ? +puzzleNum : permNum;
@@ -227,9 +227,7 @@ export function resolveIsBackInTime(path, gameId, puzzleNum) {
       ? (typeof window !== 'undefined' && window.PUZZLE_DATE) ||
         (typeof PUZZLE_DATE === 'string' ? PUZZLE_DATE : '')
       : '';
-  if (typeof pDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(pDate)) {
-    return pDate !== today;
-  }
+  if (typeof pDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(pDate)) return pDate !== today;
   const liveNum = gid ? getGamePuzzleNum(gid, today) : 0;
   return liveNum > 0 ? pNum !== liveNum : true;
 }
