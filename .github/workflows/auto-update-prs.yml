@@ -4,6 +4,12 @@ on:
   push:
     branches:
       - main
+  pull_request:
+    branches:
+      - main
+    types:
+      - auto_merge_enabled
+      - labeled
   workflow_dispatch:
 
 # Least-privilege: GITHUB_TOKEN is not used for branch updates because updates
@@ -11,7 +17,8 @@ on:
 permissions: {}
 
 concurrency:
-  group: auto-update-prs-${{ github.ref }}
+  group: >-
+    auto-update-prs-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -19,6 +26,11 @@ jobs:
     name: Update Eligible Open PRs Targeting main
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+        (github.event.action == 'auto_merge_enabled' ||
+          (github.event.action == 'labeled' && github.event.label.name == 'auto-update')))
     steps:
       - name: Verify PR_AUTO_UPDATE_TOKEN secret
         env:
@@ -37,13 +49,16 @@ jobs:
             const { owner, repo } = context.repo;
             const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-            const openPrs = await github.paginate(github.rest.pulls.list, {
-              owner,
-              repo,
-              state: 'open',
-              base: 'main',
-              per_page: 100,
-            });
+            const openPrs =
+              context.eventName === 'pull_request' && context.payload.pull_request
+                ? [context.payload.pull_request]
+                : await github.paginate(github.rest.pulls.list, {
+                    owner,
+                    repo,
+                    state: 'open',
+                    base: 'main',
+                    per_page: 100,
+                  });
 
             const candidates = openPrs.filter((pr) => {
               if (pr.draft) {
