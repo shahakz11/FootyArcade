@@ -2336,21 +2336,16 @@
     }
 
     function nowMs() {
-      return typeof performance !== 'undefined' && typeof performance.now === 'function'
-        ? performance.now()
-        : Date.now();
+      return typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
     }
 
     function removeAttr(el, name) {
-      if (el && typeof el.removeAttribute === 'function') {
-        el.removeAttribute(name);
-      } else if (el && typeof el.setAttribute === 'function') {
-        el.setAttribute(name, '');
-      }
+      if (el?.removeAttribute) el.removeAttribute(name);
+      else el?.setAttribute?.(name, '');
     }
 
     function i18nText(key, params, fallback) {
-      if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function') {
+      if (typeof FootyI18n !== 'undefined' && FootyI18n.t) {
         const translated = FootyI18n.t(key, params);
         if (translated && translated !== key) return translated;
       }
@@ -2363,10 +2358,7 @@
       return fallback;
     }
 
-    const placeholderText =
-      (typeof input.getAttribute === 'function' ? input.getAttribute('placeholder') : null) ||
-      input.placeholder ||
-      '';
+    const placeholderText = input.getAttribute?.('placeholder') || input.placeholder || '';
     const isClubDropdown = cfg.entityType === 'club' || /\bclub\b/i.test(placeholderText);
 
     const listboxId = `${cfg.listId}-listbox`;
@@ -2379,12 +2371,10 @@
     input.setAttribute('aria-controls', listboxId);
 
     // ARIA14 fallback: only set aria-label from placeholder when no programmatic label exists
-    const existingAriaLabel =
-      typeof input.getAttribute === 'function' ? input.getAttribute('aria-label') : null;
-    const existingAriaLabelledBy =
-      typeof input.getAttribute === 'function' ? input.getAttribute('aria-labelledby') : null;
-    let hasProgrammaticLabel = !!(existingAriaLabel || existingAriaLabelledBy);
-    if (!hasProgrammaticLabel && typeof document.querySelector === 'function') {
+    let hasProgrammaticLabel = !!(
+      input.getAttribute?.('aria-label') || input.getAttribute?.('aria-labelledby')
+    );
+    if (!hasProgrammaticLabel && document.querySelector) {
       try {
         const assocLabel = document.querySelector(`label[for="${cfg.inputId}"]`);
         if (assocLabel && String(assocLabel.tagName || '').toLowerCase() === 'label') {
@@ -2402,8 +2392,7 @@
     }
 
     // Keep #autocomplete-list as a neutral popup shell; host listbox and sibling feedback inside
-    const existingListAriaLabel =
-      typeof list.getAttribute === 'function' ? list.getAttribute('aria-label') : null;
+    const existingListAriaLabel = list.getAttribute?.('aria-label') || null;
     removeAttr(list, 'role');
     removeAttr(list, 'aria-label');
     list.classList.add('fa-dropdown-shell');
@@ -2443,11 +2432,8 @@
       statusEl.setAttribute('role', 'status');
       statusEl.setAttribute('aria-live', 'polite');
       statusEl.setAttribute('aria-atomic', 'true');
-      if (list.parentNode && typeof list.parentNode.appendChild === 'function') {
-        list.parentNode.appendChild(statusEl);
-      } else if (document.body && typeof document.body.appendChild === 'function') {
-        document.body.appendChild(statusEl);
-      }
+      if (list.parentNode?.appendChild) list.parentNode.appendChild(statusEl);
+      else document.body?.appendChild?.(statusEl);
     }
 
     function announceStatus(message) {
@@ -2493,21 +2479,23 @@
         typeof input.getBoundingClientRect !== 'function'
       )
         return;
-      const vv = window.visualViewport || null;
-      const vvTop = typeof vv?.offsetTop === 'number' ? vv.offsetTop : 0;
-      const vvHeight =
-        typeof vv?.height === 'number' && vv.height > 0
-          ? vv.height
-          : typeof window.innerHeight === 'number'
-            ? window.innerHeight
-            : 0;
+      const innerH = window.innerHeight || 0;
+      const vv = window.visualViewport;
+      const vvTop = vv?.offsetTop || 0;
+      const vvHeight = vv?.height > 0 ? vv.height : innerH;
       if (vvHeight <= 0) return;
 
       const rect = input.getBoundingClientRect();
       const gap = 8;
-      const spaceBelow = vvTop + vvHeight - rect.bottom - gap * 2;
-      const spaceAbove = rect.top - vvTop - gap * 2;
-      const up = spaceBelow < 160 && spaceAbove > spaceBelow;
+      const spaceBelow = vvTop + vvHeight - rect.bottom - 16;
+      const spaceAbove = rect.top - vvTop - 16;
+      const keyboardOpen = innerH > 0 && vvHeight < innerH - 100;
+      const scrollH = document.documentElement?.scrollHeight || 0;
+      const docSpaceBelow =
+        scrollH > 0 ? scrollH - ((window.scrollY || 0) + rect.bottom) - 16 : spaceBelow;
+      const up =
+        (keyboardOpen ? spaceBelow < 160 : spaceBelow < 80 && docSpaceBelow < 160) &&
+        spaceAbove > spaceBelow;
       const st = list.style;
 
       // Expand dropdown to match the enclosing input+button row width on narrow viewports so
@@ -2517,12 +2505,7 @@
       if (op?.getBoundingClientRect && rc?.getBoundingClientRect) {
         const pr = op.getBoundingClientRect();
         const rr = rc.getBoundingClientRect();
-        const vw =
-          typeof vv?.width === 'number' && vv.width > 0
-            ? vv.width
-            : typeof window.innerWidth === 'number'
-              ? window.innerWidth
-              : 0;
+        const vw = vv?.width > 0 ? vv.width : window.innerWidth || 0;
         const expand =
           rr.width > pr.width + 20 &&
           Math.abs(rr.height - pr.height) <= 24 &&
@@ -2537,7 +2520,12 @@
       st.bottom = up ? '100%' : 'auto';
       st.marginTop = up ? '0px' : `${gap}px`;
       st.marginBottom = up ? `${gap}px` : '0px';
-      st.maxHeight = `${Math.min(240, Math.max(0, Math.floor(up ? spaceAbove : spaceBelow)))}px`;
+      const avail = up
+        ? spaceAbove
+        : keyboardOpen
+          ? spaceBelow
+          : Math.max(spaceBelow, docSpaceBelow);
+      st.maxHeight = `${Math.min(240, Math.max(0, Math.floor(avail)))}px`;
     }
 
     let dlBufPrevPrev = new Int32Array(64);
