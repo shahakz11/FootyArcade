@@ -570,7 +570,7 @@
           ctaText = copy.comingSoonCta;
         } else if (todayStatus.status === 'won') {
           badgeHtml = renderBadge(
-            'bg-[#39ff14]/15 border border-[#39ff14]/30 text-[#39ff14] px-3 py-1 shadow-sm',
+            'fa-status-badge-won bg-[#39ff14]/15 border border-[#39ff14]/30 text-[#39ff14] px-3 py-1 shadow-sm',
             'check_circle',
             `${copy.solvedBadge}${scoreStr}`,
             'text-[#39ff14]'
@@ -578,7 +578,7 @@
           ctaText = copy.viewResultCta;
         } else if (todayStatus.status === 'partial') {
           badgeHtml = renderBadge(
-            'bg-amber-500/15 border border-amber-500/30 text-amber-400 px-3 py-1 shadow-sm',
+            'fa-status-badge-partial bg-amber-500/15 border border-amber-500/30 text-amber-400 px-3 py-1 shadow-sm',
             'military_tech',
             `${copy.partialBadge}${scoreStr}`,
             'text-amber-400'
@@ -586,7 +586,7 @@
           ctaText = copy.viewResultCta;
         } else if (todayStatus.status === 'loss') {
           badgeHtml = renderBadge(
-            'bg-[#ff4d4d]/15 border border-[#ff4d4d]/30 text-[#ff4d4d] px-3 py-1 shadow-sm',
+            'fa-status-badge-loss bg-[#ff4d4d]/15 border border-[#ff4d4d]/30 text-[#ff4d4d] px-3 py-1 shadow-sm',
             'dangerous',
             copy.missedBadge,
             'text-[#ff4d4d]'
@@ -594,13 +594,13 @@
           ctaText = copy.viewResultCta;
         } else if (todayStatus.status === 'in_progress') {
           badgeHtml = renderBadge(
-            'bg-orange-500/15 border border-orange-500/35 text-orange-400 px-3 py-1 shadow-sm animate-pulse',
+            'fa-status-badge-in-progress bg-orange-500/15 border border-orange-500/35 text-orange-400 px-3 py-1 shadow-sm animate-pulse',
             'timelapse',
             copy.inProgressBadge,
             'text-orange-400'
           );
           ctaText = copy.continueCta;
-          ctaStyle = 'color:#fb923c;';
+          ctaStyle = 'color:var(--fa-in-progress-text, #fb923c);';
         }
 
         const card = document.createElement(isComingSoon ? 'div' : 'a');
