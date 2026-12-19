@@ -219,6 +219,125 @@ class TestTopScorersDatasetBuilders(unittest.TestCase):
         self.assertEqual(out["player_id"].tolist(), [105521, 68863])
         self.assertEqual(out["player_name"].tolist(), ["Ciro Immobile", "Mauro Icardi"])
 
+    def test_backfill_scorer_player_ids_hardens_homonym_fallback(self):
+        existing = pd.DataFrame(
+            [
+                # 1. Goalkeeper homonym must be excluded when goals > 0
+                {
+                    "game_day": 53,
+                    "selected_target": "Eibar (2012–2026)",
+                    "player_name": "Charles",
+                    "club_name": "Eibar",
+                    "goals": 28,
+                    "appearances": 94,
+                    "nationality": "Brazil",
+                },
+                # 2. Same-name + same-nationality outfield homonyms disambiguated by club history
+                {
+                    "game_day": 43,
+                    "selected_target": "Osasuna (2012–2026)",
+                    "player_name": "Rubén García",
+                    "club_name": "Osasuna",
+                    "goals": 24,
+                    "appearances": 234,
+                    "nationality": "Spain",
+                },
+                # 3. Wrong-nationality homonym must not be cross-assigned
+                {
+                    "game_day": 226,
+                    "selected_target": "Kayserispor (2012–2026)",
+                    "player_name": "Bernard Mensah",
+                    "club_name": "Kayserispor",
+                    "goals": 15,
+                    "appearances": 82,
+                    "nationality": "Ghana",
+                },
+                # 4. Ambiguous homonyms with no club match must NOT blindly pick cands[0]
+                {
+                    "game_day": 300,
+                    "selected_target": "Unknown FC (2012–2026)",
+                    "player_name": "Ambiguous Homonym",
+                    "club_name": "Unknown FC",
+                    "goals": 10,
+                    "appearances": 30,
+                    "nationality": "Spain",
+                },
+            ]
+        )
+        df_players = pd.DataFrame(
+            [
+                # Goalkeeper listed BEFORE Attack to verify position filter overrides list order
+                {
+                    "player_id": 181773,
+                    "name": "Charles",
+                    "country_of_citizenship": "Brazil",
+                    "position": "Goalkeeper",
+                },
+                {
+                    "player_id": 154059,
+                    "name": "Charles",
+                    "country_of_citizenship": "Brazil",
+                    "position": "Attack",
+                },
+                # Wrong-club Rubén García listed BEFORE Osasuna Rubén García
+                {
+                    "player_id": 361238,
+                    "name": "Rubén García",
+                    "country_of_citizenship": "Spain",
+                    "position": "Defender",
+                },
+                {
+                    "player_id": 213260,
+                    "name": "Rubén García",
+                    "country_of_citizenship": "Spain",
+                    "position": "Attack",
+                },
+                # Only an England homonym exists for Bernard Mensah in df_players
+                {
+                    "player_id": 282932,
+                    "name": "Bernard Mensah",
+                    "country_of_citizenship": "England",
+                    "position": "Attack",
+                },
+                # Two Spain outfield homonyms with unrelated clubs
+                {
+                    "player_id": 900001,
+                    "name": "Ambiguous Homonym",
+                    "country_of_citizenship": "Spain",
+                    "position": "Attack",
+                },
+                {
+                    "player_id": 900002,
+                    "name": "Ambiguous Homonym",
+                    "country_of_citizenship": "Spain",
+                    "position": "Midfield",
+                },
+            ]
+        )
+        player_clubs = {
+            181773: {"Vitória Guimarães", "Marítimo"},
+            154059: {"Eibar", "Celta Vigo", "Málaga"},
+            361238: {"Asteras Tripoli", "Castellón"},
+            213260: {"Osasuna", "Levante", "Sporting Gijón"},
+            282932: {"Bristol Rovers", "Aldershot"},
+            900001: {"Getafe"},
+            900002: {"Mallorca"},
+        }
+        out = backfill_scorer_player_ids(
+            existing_df=existing,
+            seasonal_targets=[],
+            all_club_era_candidates=[],
+            df_players=df_players,
+            player_clubs=player_clubs,
+        )
+        ids = out["player_id"].tolist()
+        self.assertEqual(ids[0], 154059)
+        self.assertEqual(ids[1], 213260)
+        self.assertIsInstance(ids[2], str)
+        self.assertTrue(ids[2].startswith("custom:player:"))
+        self.assertIsInstance(ids[3], str)
+        self.assertTrue(ids[3].startswith("custom:player:"))
+
 
 class TestTopScorersCsvAndVerifier(unittest.TestCase):
     def test_csv_has_360_unique_days_with_player_ids_and_full_non_big5_totals(self):
@@ -381,6 +500,147 @@ class TestTopScorersCsvAndVerifier(unittest.TestCase):
             self.assertTrue(
                 any("UEFA-only" in m for m in msgs), f"Expected UEFA-only error, got: {msgs}"
             )
+
+    def test_audit_top_scorers_detects_homonym_nationality_and_goalkeeper_mismatches(self):
+        verifier = PuzzleVerifier(fix_mode=False, check_pool_parity=False)
+        mismatched = {
+            "name": "La Liga 2018/19",
+            "scorers": [
+                # 154059 is Charles (Brazil, Attack) -> row nationality Spain disagrees
+                {
+                    "player_id": 154059,
+                    "player_name": "Charles",
+                    "club_name": "Eibar",
+                    "goals": 14,
+                    "appearances": 34,
+                    "nationality": "Spain",
+                },
+                # 181773 is Charles (Brazil, Goalkeeper) -> scorer with goals > 0
+                {
+                    "player_id": 181773,
+                    "player_name": "Charles GK",
+                    "club_name": "Marítimo",
+                    "goals": 12,
+                    "appearances": 30,
+                    "nationality": "Brazil",
+                },
+            ]
+            + [
+                {
+                    "player_id": 500 + i,
+                    "player_name": f"Player {i}",
+                    "club_name": "Eibar",
+                    "goals": 10,
+                    "appearances": 30,
+                    "nationality": "Spain",
+                }
+                for i in range(8)
+            ],
+        }
+        with patch("scripts.verify_daily_puzzles.load_top_scorers", return_value=(mismatched, {})):
+            verifier.issues = []
+            verifier.audit_top_scorers(996)
+            msgs = [i["message"] for i in verifier.issues if i["severity"] == "ERROR"]
+            self.assertTrue(
+                any("disagrees with all_players.json" in m for m in msgs),
+                f"Expected nationality mismatch error, got: {msgs}",
+            )
+            self.assertTrue(
+                any("maps to Goalkeeper entry in all_players.json" in m for m in msgs),
+                f"Expected Goalkeeper scorer error, got: {msgs}",
+            )
+
+    def test_audited_homonym_rows_match_catalog_and_player_shards(self):
+        import json
+
+        csv_path = os.path.join(ROOT_DIR, "daily_scorers_games.csv")
+        with open(csv_path, "r", encoding="utf-8") as f:
+            rows = list(csv.DictReader(f))
+
+        with open(os.path.join(ROOT_DIR, "all_players.json"), "r", encoding="utf-8") as f:
+            all_players = json.load(f)
+        by_id = {
+            p["player_id"]: p
+            for p in all_players
+            if isinstance(p, dict) and p.get("player_id") is not None
+        }
+
+        # All 12 audited CSV lines (1-indexed line numbers in daily_scorers_games.csv)
+        audited_lines = [425, 427, 524, 651, 1701, 2033, 2260, 2305, 2400, 3031, 3154, 3189]
+        audited_pids = set()
+        for line_no in audited_lines:
+            row = rows[line_no - 2]
+            pid = int(row["player_id"])
+            audited_pids.add(pid)
+            self.assertIn(
+                pid, by_id, f"Line {line_no} player_id {pid} missing from all_players.json"
+            )
+            cat = by_id[pid]
+            self.assertEqual(
+                cat["Nationality"],
+                row["nationality"],
+                f"Line {line_no} ({row['player_name']}, id={pid}) nationality mismatch",
+            )
+            self.assertNotEqual(
+                str(cat["Position"]).lower(),
+                "goalkeeper",
+                f"Line {line_no} ({row['player_name']}, id={pid}) must not be Goalkeeper",
+            )
+
+        # Verify all 9 swapped pairs + disambiguator & legend-value separation invariants
+        expected_pairs = {
+            213260: ("Spain", "Attack", 10000000),
+            361238: ("Spain", "Defender", 250000),
+            631002: ("Spain", "Attack", 6000000),
+            34601: ("Spain", "Attack", 16000000),
+            154059: ("Brazil", "Attack", 3000000),
+            181773: ("Brazil", "Goalkeeper", 2000000),
+            324321: ("Ghana", "Midfield", 5000000),
+            282932: ("England", "Attack", 0),
+            23365: ("Brazil", "Attack", 3500000),
+            221799: ("Mozambique", "Attack", 600000),
+            73783: ("Russia", "Attack", 12000000),
+            124541: ("Portugal", "Defender", 2500000),
+            121756: ("Italy", "Midfield", 8000000),
+            687359: ("Brazil", "Midfield", 7000000),
+            71394: ("Spain", "Attack", 2000000),
+            76387: ("Chile", "Midfield", 3000000),
+            866670: ("Brazil", "Attack", 2000000),
+            387925: ("Brazil", "Goalkeeper", 2000000),
+        }
+        for pid, (exp_nat, exp_pos, exp_mv) in expected_pairs.items():
+            cat = by_id[pid]
+            self.assertEqual(cat["Nationality"], exp_nat, f"player_id {pid} Nationality")
+            self.assertEqual(cat["Position"], exp_pos, f"player_id {pid} Position")
+            self.assertEqual(cat["MarketValue"], exp_mv, f"player_id {pid} MarketValue")
+
+        # Same-club Raúl García homonyms must have distinct non-empty Disambiguators
+        self.assertTrue(by_id[631002].get("Disambiguator"))
+        self.assertTrue(by_id[34601].get("Disambiguator"))
+        self.assertNotEqual(by_id[631002]["Disambiguator"], by_id[34601]["Disambiguator"])
+        # Ronaldo Goalkeeper (387925) must not hold legend 170M MarketValue
+        self.assertLess(by_id[387925]["MarketValue"], 170000000)
+
+        # Verify exported player shards reflect the repaired metadata for all 9 audited scorer IDs
+        shards_dir = os.path.join(ROOT_DIR, "games", "catalog", "players")
+        shard_records = {}
+        for fname in os.listdir(shards_dir):
+            if fname.startswith("_") or not fname.endswith(".json"):
+                continue
+            with open(os.path.join(shards_dir, fname), "r", encoding="utf-8") as sf:
+                entries = json.load(sf)
+            for tup in entries:
+                if isinstance(tup, list) and len(tup) >= 5 and isinstance(tup[4], int):
+                    pid_val = tup[4]
+                    if pid_val in expected_pairs:
+                        shard_records[pid_val] = tup
+        for pid in audited_pids:
+            self.assertIn(pid, shard_records, f"Audited player_id {pid} missing from player shards")
+            tup = shard_records[pid]
+            exp_nat, exp_pos, exp_mv = expected_pairs[pid]
+            self.assertEqual(tup[1], exp_nat, f"Shard Nationality mismatch for {pid}")
+            self.assertEqual(tup[2], exp_pos, f"Shard Position mismatch for {pid}")
+            self.assertEqual(tup[3], exp_mv, f"Shard MarketValue mismatch for {pid}")
 
 
 if __name__ == "__main__":

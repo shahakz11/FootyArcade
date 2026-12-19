@@ -178,7 +178,19 @@ def build_extra_euro_club_era_candidates(
     return euro_club_candidates, euro_club_stats
 
 
-def backfill_scorer_player_ids(existing_df, seasonal_targets, all_club_era_candidates, df_players):
+def _extract_target_club_norm(target_label):
+    """Extract normalized club name from a club-era target label like 'Osasuna (2012–2026)'."""
+    label = str(target_label or "").strip()
+    for suffix in ("(2012–2026)", "(2012-2026)"):
+        if suffix in label:
+            club_part = label.split(suffix, 1)[0].strip()
+            return normalize_search_text(club_part)
+    return ""
+
+
+def backfill_scorer_player_ids(
+    existing_df, seasonal_targets, all_club_era_candidates, df_players, player_clubs=None
+):
     """Backfill integer player_id for preserved Days 1..N without changing targets or rankings."""
     out_df = existing_df.copy()
     if "player_id" not in out_df.columns:
@@ -186,6 +198,19 @@ def backfill_scorer_player_ids(existing_df, seasonal_targets, all_club_era_candi
 
     exact_lookup = {}
     target_name_lookup = {}
+    clubs_by_pid = {}
+    if player_clubs:
+        for pid_raw, clubs in player_clubs.items():
+            try:
+                pid_int = int(pid_raw)
+            except (TypeError, ValueError):
+                continue
+            bucket = clubs_by_pid.setdefault(pid_int, set())
+            for c in clubs or ():
+                nc = normalize_search_text(str(c))
+                if nc:
+                    bucket.add(nc)
+
     for target_label, top10 in seasonal_targets:
         for _, r in top10.iterrows():
             pid = int(r["player_id"])
@@ -194,8 +219,13 @@ def backfill_scorer_player_ids(existing_df, seasonal_targets, all_club_era_candi
             a = int(r["appearances"])
             exact_lookup.setdefault((target_label, norm_nm, g, a), []).append(pid)
             target_name_lookup.setdefault((target_label, norm_nm), []).append(pid)
+            if "club_name" in top10.columns:
+                nc = normalize_search_text(str(r.get("club_name") or ""))
+                if nc:
+                    clubs_by_pid.setdefault(pid, set()).add(nc)
     for _, club_name, top10 in all_club_era_candidates:
         target_label = f"{club_name} (2012–2026)"
+        norm_club = normalize_search_text(str(club_name))
         for _, r in top10.iterrows():
             pid = int(r["player_id"])
             norm_nm = normalize_search_text(str(r["player_name"]))
@@ -203,23 +233,63 @@ def backfill_scorer_player_ids(existing_df, seasonal_targets, all_club_era_candi
             a = int(r["appearances"])
             exact_lookup.setdefault((target_label, norm_nm, g, a), []).append(pid)
             target_name_lookup.setdefault((target_label, norm_nm), []).append(pid)
+            if norm_club:
+                clubs_by_pid.setdefault(pid, set()).add(norm_club)
 
     players_by_name_nat = {}
     players_by_name = {}
+    player_meta = {}
     if df_players is not None and not df_players.empty:
-        for _, r in (
-            df_players[["player_id", "name", "country_of_citizenship"]]
-            .dropna(subset=["player_id", "name"])
-            .iterrows()
-        ):
+        meta_cols = [
+            c
+            for c in (
+                "player_id",
+                "name",
+                "country_of_citizenship",
+                "position",
+                "current_club_name",
+                "highest_market_value_in_eur",
+                "market_value_in_eur",
+            )
+            if c in df_players.columns
+        ]
+        for _, r in df_players[meta_cols].dropna(subset=["player_id", "name"]).iterrows():
             pid = int(r["player_id"])
             nm = normalize_search_text(str(r["name"]))
             nat = normalize_search_text(
                 normalize_nationality(str(r.get("country_of_citizenship") or ""))
             )
+            pos = str(r.get("position") or "").strip().lower()
+            mv_raw = r.get("highest_market_value_in_eur")
+            if pd.isna(mv_raw) if mv_raw is not None else True:
+                mv_raw = r.get("market_value_in_eur")
+            try:
+                mv = float(mv_raw) if mv_raw is not None and pd.notna(mv_raw) else 0.0
+            except (TypeError, ValueError):
+                mv = 0.0
+            player_meta[pid] = {"nat": nat, "pos": pos, "mv": mv}
+            cur_club = str(r.get("current_club_name") or "").strip()
+            if cur_club:
+                nc = normalize_search_text(cur_club)
+                if nc:
+                    clubs_by_pid.setdefault(pid, set()).add(nc)
             if nm:
                 players_by_name_nat.setdefault((nm, nat), []).append(pid)
                 players_by_name.setdefault(nm, []).append(pid)
+
+    def _club_match_score(pid, expected_clubs):
+        if not expected_clubs:
+            return 0
+        pid_clubs = clubs_by_pid.get(pid)
+        if not pid_clubs:
+            return 0
+        score = 0
+        for exp in expected_clubs:
+            if exp in pid_clubs:
+                score += 2
+            elif any(exp in pc or pc in exp for pc in pid_clubs if len(pc) >= 4 and len(exp) >= 4):
+                score += 1
+        return score
 
     used_per_day = {}
     resolved_ids = []
@@ -239,20 +309,62 @@ def backfill_scorer_player_ids(existing_df, seasonal_targets, all_club_era_candi
         g = int(float(row.get("goals", 0) or 0))
         a = int(float(row.get("appearances", 0) or 0))
 
-        cands = (
-            exact_lookup.get((target_label, norm_nm, g, a))
-            or target_name_lookup.get((target_label, norm_nm))
-            or players_by_name_nat.get((norm_nm, norm_nat))
-            or players_by_name.get(norm_nm)
-            or []
+        expected_clubs = set()
+        raw_club = str(row.get("club_name") or "").strip()
+        if raw_club:
+            nc = normalize_search_text(raw_club)
+            if nc:
+                expected_clubs.add(nc)
+        target_club = _extract_target_club_norm(target_label)
+        if target_club:
+            expected_clubs.add(target_club)
+
+        direct_cands = exact_lookup.get((target_label, norm_nm, g, a)) or target_name_lookup.get(
+            (target_label, norm_nm)
         )
         chosen = None
-        for cid in cands:
-            if cid not in used:
-                chosen = cid
-                break
-        if chosen is None and cands:
-            chosen = cands[0]
+        if direct_cands:
+            for cid in direct_cands:
+                if cid not in used:
+                    chosen = cid
+                    break
+            if chosen is None:
+                chosen = direct_cands[0]
+        else:
+            # Fallback resolution: require matching nationality when known, exclude Goalkeepers
+            # for scorers with goals, and disambiguate homonyms using club history instead of
+            # blindly picking cands[0].
+            if norm_nat:
+                raw_fallback = list(players_by_name_nat.get((norm_nm, norm_nat)) or [])
+            else:
+                raw_fallback = list(players_by_name.get(norm_nm) or [])
+
+            # Deduplicate preserving order and exclude already-used IDs on this day
+            deduped = []
+            seen_cand = set()
+            for cid in raw_fallback:
+                if cid in seen_cand or cid in used:
+                    continue
+                seen_cand.add(cid)
+                meta = player_meta.get(cid, {})
+                if g > 0 and meta.get("pos") == "goalkeeper":
+                    continue
+                if norm_nat and meta.get("nat") and meta.get("nat") != norm_nat:
+                    continue
+                deduped.append(cid)
+
+            if len(deduped) == 1:
+                chosen = deduped[0]
+            elif len(deduped) > 1:
+                scored = [(_club_match_score(cid, expected_clubs), cid) for cid in deduped]
+                max_score = max(s for s, _ in scored)
+                if max_score > 0:
+                    top_matches = [cid for s, cid in scored if s == max_score]
+                    if len(top_matches) == 1:
+                        chosen = top_matches[0]
+                # If no candidate uniquely matches club history across conflicting homonyms,
+                # leave chosen=None so we do not arbitrarily pick cands[0].
+
         if chosen is None:
             chosen = make_custom_player_id(
                 str(row.get("player_name") or ""), str(row.get("nationality") or "")
@@ -1625,11 +1737,25 @@ def main():
             "player_id",
         ]
         if scorers_existing_max > 0:
+            scorer_player_clubs = {}
+            if "player_id" in df_apps_merged.columns and "player_club_id" in df_apps_merged.columns:
+                for pid_val, club_id_val in (
+                    df_apps_merged[["player_id", "player_club_id"]]
+                    .dropna()
+                    .drop_duplicates()
+                    .itertuples(index=False, name=None)
+                ):
+                    cname = club_id_to_name.get(club_id_val)
+                    if cname:
+                        scorer_player_clubs.setdefault(int(pid_val), set()).add(
+                            clean_club_name(cname)
+                        )
             existing_scorers_df = backfill_scorer_player_ids(
                 existing_scorers_df,
                 seasonal_targets=seasonal_targets,
                 all_club_era_candidates=all_club_era_candidates,
                 df_players=df,
+                player_clubs=scorer_player_clubs,
             )
             existing_targets = set(
                 existing_scorers_df["selected_target"].dropna().astype(str).tolist()

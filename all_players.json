@@ -80,8 +80,8 @@
     "player_id": 387925,
     "Name": "Ronaldo",
     "Nationality": "Brazil",
-    "Position": "Attack",
-    "MarketValue": 170000000
+    "Position": "Goalkeeper",
+    "MarketValue": 2000000
   },
   {
     "player_id": "custom:player:ronaldo-nazario-brazil-attack",
@@ -16538,7 +16538,8 @@
     "MarketValue": 16000000,
     "Aliases": [
       "Raul García"
-    ]
+    ],
+    "Disambiguator": "Atletico Madrid"
   },
   {
     "player_id": 13168,
@@ -21406,9 +21407,9 @@
   {
     "player_id": 124541,
     "Name": "Joãozinho",
-    "Nationality": "Russia",
-    "Position": "Attack",
-    "MarketValue": 12000000
+    "Nationality": "Portugal",
+    "Position": "Defender",
+    "MarketValue": 2500000
   },
   {
     "player_id": 1599,
@@ -25766,8 +25767,8 @@
     "player_id": 361238,
     "Name": "Rubén García",
     "Nationality": "Spain",
-    "Position": "Attack",
-    "MarketValue": 10000000
+    "Position": "Defender",
+    "MarketValue": 250000
   },
   {
     "player_id": 99352,
@@ -30997,9 +30998,9 @@
   {
     "player_id": 687359,
     "Name": "Rômulo",
-    "Nationality": "Italy",
+    "Nationality": "Brazil",
     "Position": "Midfield",
-    "MarketValue": 8000000
+    "MarketValue": 7000000
   },
   {
     "player_id": 906160,
@@ -35122,9 +35123,9 @@
   {
     "player_id": 121756,
     "Name": "Rômulo",
-    "Nationality": "Brazil",
+    "Nationality": "Italy",
     "Position": "Midfield",
-    "MarketValue": 7000000
+    "MarketValue": 8000000
   },
   {
     "player_id": 1111777,
@@ -42428,8 +42429,8 @@
   {
     "player_id": 324321,
     "Name": "Bernard Mensah",
-    "Nationality": "England",
-    "Position": "Attack",
+    "Nationality": "Ghana",
+    "Position": "Midfield",
     "MarketValue": 5000000
   },
   {
@@ -61103,9 +61104,9 @@
   {
     "player_id": 221799,
     "Name": "Reginaldo",
-    "Nationality": "Brazil",
+    "Nationality": "Mozambique",
     "Position": "Attack",
-    "MarketValue": 3500000
+    "MarketValue": 600000
   },
   {
     "player_id": 66008,
@@ -63994,9 +63995,9 @@
   {
     "player_id": 71394,
     "Name": "Carlos Carmona",
-    "Nationality": "Chile",
-    "Position": "Midfield",
-    "MarketValue": 3000000
+    "Nationality": "Spain",
+    "Position": "Attack",
+    "MarketValue": 2000000
   },
   {
     "player_id": 193784,
@@ -64079,8 +64080,8 @@
     "player_id": 181773,
     "Name": "Charles",
     "Nationality": "Brazil",
-    "Position": "Attack",
-    "MarketValue": 3000000
+    "Position": "Goalkeeper",
+    "MarketValue": 2000000
   },
   {
     "player_id": 418658,
@@ -75860,9 +75861,9 @@
   {
     "player_id": 73783,
     "Name": "Joãozinho",
-    "Nationality": "Portugal",
-    "Position": "Defender",
-    "MarketValue": 2500000
+    "Nationality": "Russia",
+    "Position": "Attack",
+    "MarketValue": 12000000
   },
   {
     "player_id": 111900,
@@ -83416,9 +83417,9 @@
   {
     "player_id": 76387,
     "Name": "Carlos Carmona",
-    "Nationality": "Spain",
-    "Position": "Attack",
-    "MarketValue": 2000000
+    "Nationality": "Chile",
+    "Position": "Midfield",
+    "MarketValue": 3000000
   },
   {
     "player_id": 277093,
@@ -83487,8 +83488,8 @@
     "player_id": 154059,
     "Name": "Charles",
     "Nationality": "Brazil",
-    "Position": "Goalkeeper",
-    "MarketValue": 2000000
+    "Position": "Attack",
+    "MarketValue": 3000000
   },
   {
     "player_id": 6824,
@@ -89898,7 +89899,7 @@
     "player_id": 866670,
     "Name": "Ronaldo",
     "Nationality": "Brazil",
-    "Position": "Goalkeeper",
+    "Position": "Attack",
     "MarketValue": 2000000
   },
   {
@@ -167261,9 +167262,9 @@
   {
     "player_id": 23365,
     "Name": "Reginaldo",
-    "Nationality": "Mozambique",
+    "Nationality": "Brazil",
     "Position": "Attack",
-    "MarketValue": 600000
+    "MarketValue": 3500000
   },
   {
     "player_id": 936234,
@@ -231824,8 +231825,8 @@
     "player_id": 213260,
     "Name": "Rubén García",
     "Nationality": "Spain",
-    "Position": "Defender",
-    "MarketValue": 250000
+    "Position": "Attack",
+    "MarketValue": 10000000
   },
   {
     "player_id": 514904,
@@ -351442,8 +351443,8 @@
   {
     "player_id": 282932,
     "Name": "Bernard Mensah",
-    "Nationality": "Ghana",
-    "Position": "Midfield",
+    "Nationality": "England",
+    "Position": "Attack",
     "MarketValue": 0
   },
   {
@@ -662803,10 +662804,11 @@
   },
   {
     "player_id": 631002,
-    "Name": "Raul García",
-    "Nationality": "Honduras",
-    "Position": "Defender",
-    "MarketValue": 0
+    "Name": "Raúl García",
+    "Nationality": "Spain",
+    "Position": "Attack",
+    "MarketValue": 6000000,
+    "Disambiguator": "Real Betis"
   },
   {
     "player_id": 946262,
