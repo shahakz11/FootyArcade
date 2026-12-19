@@ -1,4 +1,5 @@
 // Persistent localStorage state, streaks, and archive in-progress tracking
+import { resolveIsBackInTime } from './registry.js';
 
 // ────────────────────────────────────────────────────────
 // 5. FootyStorage — Namespaced localStorage per game
@@ -116,6 +117,12 @@ export function FootyStorage(gameId) {
     return typeof key === 'string' && key.startsWith('bit_');
   }
 
+  function normBit(puzzleNum, isBackInTime) {
+    if (!isBackInTime) return false;
+    const p = (typeof window !== 'undefined' && window.location?.pathname) || '';
+    return /_p\d+\.html$/.test(p) ? resolveIsBackInTime(p, gameId, puzzleNum) : true;
+  }
+
   /**
    * Computes whole UTC calendar days between two "YYYY-MM-DD" strings (toDateStr - fromDateStr).
    * Returns null if either input is missing or malformed.
@@ -200,6 +207,7 @@ export function FootyStorage(gameId) {
 
   /** Returns true if this specific puzzleNum is already in history */
   this.hasPlayedPuzzle = (puzzleNum, isBackInTime = false) => {
+    isBackInTime = normBit(puzzleNum, isBackInTime);
     const d = load();
     const histKey = isBackInTime ? `bit_${puzzleNum}` : String(puzzleNum);
     const res = d.history[histKey];
@@ -213,6 +221,7 @@ export function FootyStorage(gameId) {
 
   /** Get stored puzzle result or null */
   this.getPuzzleResult = (puzzleNum, isBackInTime = false) => {
+    isBackInTime = normBit(puzzleNum, isBackInTime);
     const d = load();
     const histKey = isBackInTime ? `bit_${puzzleNum}` : String(puzzleNum);
     const res = d.history[histKey] || null;
@@ -225,6 +234,7 @@ export function FootyStorage(gameId) {
 
   /** Reset a specific puzzle from history (e.g. for replay / practice mode or recovering corrupt state) */
   this.resetPuzzle = (puzzleNum, isBackInTime = false) => {
+    isBackInTime = normBit(puzzleNum, isBackInTime);
     const d = load();
     const histKey = isBackInTime ? `bit_${puzzleNum}` : String(puzzleNum);
     if (d.history[histKey]) {
@@ -297,6 +307,7 @@ export function FootyStorage(gameId) {
 
   /** Clear any mid-game in-progress state */
   this.clearInProgress = (puzzleNum, isBackInTime = false) => {
+    isBackInTime = normBit(puzzleNum, isBackInTime);
     if (isBackInTime) {
       if (puzzleNum === undefined || puzzleNum === null) return;
       const map = loadArchiveInProgressMap();
@@ -319,6 +330,7 @@ export function FootyStorage(gameId) {
 
   /** Save mid-game in-progress state for today's puzzle or a Back-in-Time archive puzzle */
   this.saveInProgress = (puzzleNum, state, isBackInTime = false) => {
+    isBackInTime = normBit(puzzleNum, isBackInTime);
     if (this.hasPlayedPuzzle(puzzleNum, isBackInTime)) return;
     if (isBackInTime) {
       if (puzzleNum === undefined || puzzleNum === null) return;
@@ -354,6 +366,7 @@ export function FootyStorage(gameId) {
 
   /** Retrieve in-progress state for current or archive puzzle, discarding if stale/mismatched */
   this.getInProgress = (puzzleNum, isBackInTime = false) => {
+    isBackInTime = normBit(puzzleNum, isBackInTime);
     if (this.hasPlayedPuzzle(puzzleNum, isBackInTime)) return null;
     if (isBackInTime) {
       if (puzzleNum === undefined || puzzleNum === null) return null;
@@ -415,6 +428,7 @@ export function FootyStorage(gameId) {
     outcome = null,
     extra = null
   ) => {
+    isBackInTime = normBit(puzzleNum, isBackInTime);
     this.clearInProgress(puzzleNum, isBackInTime);
     const d = load();
     const today = todayStr();

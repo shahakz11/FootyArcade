@@ -203,3 +203,33 @@ export function getGameDisplayName(gameId) {
   }
   return gameId.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 }
+
+/**
+ * Resolves effective `isBackInTime` status for any game route:
+ * - `_d{N}.html` rolling archives always return `true`.
+ * - `_p{N}.html` permalinks return `false` on their live UTC release day
+ *   (`PUZZLE_DATE` match, falling back to `getGamePuzzleNum(gameId)`), else `true`.
+ * - Live non-archive routes return `false`.
+ */
+export function resolveIsBackInTime(path, gameId, puzzleNum) {
+  path = path ?? (typeof window !== 'undefined' && window.location?.pathname) ?? '';
+  if (/_d\d+\.html$/.test(path)) return true;
+  const pm = path.match(/_p(\d+)\.html$/);
+  if (!pm) return false;
+  const permNum = +pm[1];
+  const pathGid = (path.match(/\/games\/([\w-]+?)_p\d+\.html$/) || [])[1] || '';
+  const gid = gameId || pathGid;
+  if (pathGid && gid && pathGid !== gid) return true;
+  const pNum = +puzzleNum > 0 ? +puzzleNum : permNum;
+  const today = new Date().toISOString().slice(0, 10);
+  const pDate =
+    pNum === permNum
+      ? (typeof window !== 'undefined' && window.PUZZLE_DATE) ||
+        (typeof PUZZLE_DATE === 'string' ? PUZZLE_DATE : '')
+      : '';
+  if (typeof pDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(pDate)) {
+    return pDate !== today;
+  }
+  const liveNum = gid ? getGamePuzzleNum(gid, today) : 0;
+  return liveNum > 0 ? pNum !== liveNum : true;
+}

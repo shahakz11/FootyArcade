@@ -980,6 +980,36 @@
     return gameId.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
   }
 
+  /**
+   * Resolves effective `isBackInTime` status for any game route:
+   * - `_d{N}.html` rolling archives always return `true`.
+   * - `_p{N}.html` permalinks return `false` on their live UTC release day
+   *   (`PUZZLE_DATE` match, falling back to `getGamePuzzleNum(gameId)`), else `true`.
+   * - Live non-archive routes return `false`.
+   */
+  function resolveIsBackInTime(path, gameId, puzzleNum) {
+    path = path ?? (typeof window !== 'undefined' && window.location?.pathname) ?? '';
+    if (/_d\d+\.html$/.test(path)) return true;
+    const pm = path.match(/_p(\d+)\.html$/);
+    if (!pm) return false;
+    const permNum = +pm[1];
+    const pathGid = (path.match(/\/games\/([\w-]+?)_p\d+\.html$/) || [])[1] || '';
+    const gid = gameId || pathGid;
+    if (pathGid && gid && pathGid !== gid) return true;
+    const pNum = +puzzleNum > 0 ? +puzzleNum : permNum;
+    const today = new Date().toISOString().slice(0, 10);
+    const pDate =
+      pNum === permNum
+        ? (typeof window !== 'undefined' && window.PUZZLE_DATE) ||
+          (typeof PUZZLE_DATE === 'string' ? PUZZLE_DATE : '')
+        : '';
+    if (typeof pDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(pDate)) {
+      return pDate !== today;
+    }
+    const liveNum = gid ? getGamePuzzleNum(gid, today) : 0;
+    return liveNum > 0 ? pNum !== liveNum : true;
+  }
+
   // ── Module: src/footy-ui/js/catalog.js ──
   // On-demand sharded player & club catalog loader
 
@@ -4076,6 +4106,12 @@
       return typeof key === 'string' && key.startsWith('bit_');
     }
 
+    function normBit(puzzleNum, isBackInTime) {
+      if (!isBackInTime) return false;
+      const p = (typeof window !== 'undefined' && window.location?.pathname) || '';
+      return /_p\d+\.html$/.test(p) ? resolveIsBackInTime(p, gameId, puzzleNum) : true;
+    }
+
     /**
      * Computes whole UTC calendar days between two "YYYY-MM-DD" strings (toDateStr - fromDateStr).
      * Returns null if either input is missing or malformed.
@@ -4160,6 +4196,7 @@
 
     /** Returns true if this specific puzzleNum is already in history */
     this.hasPlayedPuzzle = (puzzleNum, isBackInTime = false) => {
+      isBackInTime = normBit(puzzleNum, isBackInTime);
       const d = load();
       const histKey = isBackInTime ? `bit_${puzzleNum}` : String(puzzleNum);
       const res = d.history[histKey];
@@ -4173,6 +4210,7 @@
 
     /** Get stored puzzle result or null */
     this.getPuzzleResult = (puzzleNum, isBackInTime = false) => {
+      isBackInTime = normBit(puzzleNum, isBackInTime);
       const d = load();
       const histKey = isBackInTime ? `bit_${puzzleNum}` : String(puzzleNum);
       const res = d.history[histKey] || null;
@@ -4185,6 +4223,7 @@
 
     /** Reset a specific puzzle from history (e.g. for replay / practice mode or recovering corrupt state) */
     this.resetPuzzle = (puzzleNum, isBackInTime = false) => {
+      isBackInTime = normBit(puzzleNum, isBackInTime);
       const d = load();
       const histKey = isBackInTime ? `bit_${puzzleNum}` : String(puzzleNum);
       if (d.history[histKey]) {
@@ -4257,6 +4296,7 @@
 
     /** Clear any mid-game in-progress state */
     this.clearInProgress = (puzzleNum, isBackInTime = false) => {
+      isBackInTime = normBit(puzzleNum, isBackInTime);
       if (isBackInTime) {
         if (puzzleNum === undefined || puzzleNum === null) return;
         const map = loadArchiveInProgressMap();
@@ -4279,6 +4319,7 @@
 
     /** Save mid-game in-progress state for today's puzzle or a Back-in-Time archive puzzle */
     this.saveInProgress = (puzzleNum, state, isBackInTime = false) => {
+      isBackInTime = normBit(puzzleNum, isBackInTime);
       if (this.hasPlayedPuzzle(puzzleNum, isBackInTime)) return;
       if (isBackInTime) {
         if (puzzleNum === undefined || puzzleNum === null) return;
@@ -4314,6 +4355,7 @@
 
     /** Retrieve in-progress state for current or archive puzzle, discarding if stale/mismatched */
     this.getInProgress = (puzzleNum, isBackInTime = false) => {
+      isBackInTime = normBit(puzzleNum, isBackInTime);
       if (this.hasPlayedPuzzle(puzzleNum, isBackInTime)) return null;
       if (isBackInTime) {
         if (puzzleNum === undefined || puzzleNum === null) return null;
@@ -4375,6 +4417,7 @@
       outcome = null,
       extra = null
     ) => {
+      isBackInTime = normBit(puzzleNum, isBackInTime);
       this.clearInProgress(puzzleNum, isBackInTime);
       const d = load();
       const today = todayStr();
@@ -5027,7 +5070,6 @@
         : '';
     const gameIdMatch = path.match(/\/games\/([a-zA-Z0-9_-]+?)(?:_(?:d|p)\d+)?\.html/);
     const gameId = gameIdMatch ? gameIdMatch[1] : classifyNonGameRoute(path);
-    const isBackInTime = /_(?:d|p)\d+\.html$/.test(path);
     const locale = path === '/es' || path.startsWith('/es/') ? 'es' : 'en';
 
     let puzzleNum = 0;
@@ -5059,6 +5101,7 @@
     if (!puzzleId) {
       puzzleId = puzzleNum;
     }
+    const isBackInTime = resolveIsBackInTime(path, gameId, puzzleNum);
     return { gameId, isBackInTime, locale, puzzleNum, puzzleId };
   }
 
@@ -6313,7 +6356,8 @@
       typeof document !== 'undefined' &&
         $id('fa-game-suggestions')?.getAttribute?.('data-current-game'),
       window.GAME_ID,
-      ((window.location?.pathname || '').match(/\/games\/([\w-]+?)(?:_d\d+)?\.html/i) || [])[1],
+      ((window.location?.pathname || '').match(/\/games\/([\w-]+?)(?:_(?:d|p)\d+)?\.html/i) ||
+        [])[1],
     ]) {
       const id = typeof v === 'string' && v.trim();
       if (id && ONBOARDING_REGISTRY[id]) return id;

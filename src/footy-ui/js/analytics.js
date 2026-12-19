@@ -1,6 +1,7 @@
 // Attribution, visitor/session tracking, analytics events, puzzle overrides, and language switcher
 import { $id, FEEDBACK_WEBHOOK_URL } from './core.js';
 import { runtimeState } from './state.js';
+import { resolveIsBackInTime } from './registry.js';
 import { FootyConsent } from './consent.js';
 
 export const ATTRIBUTION_STORAGE_KEYS = ['fa_url_source', 'fa_utm_medium', 'fa_utm_campaign'];
@@ -274,7 +275,6 @@ export function getActiveGameMetadata() {
       : '';
   const gameIdMatch = path.match(/\/games\/([a-zA-Z0-9_-]+?)(?:_(?:d|p)\d+)?\.html/);
   const gameId = gameIdMatch ? gameIdMatch[1] : classifyNonGameRoute(path);
-  const isBackInTime = /_(?:d|p)\d+\.html$/.test(path);
   const locale = path === '/es' || path.startsWith('/es/') ? 'es' : 'en';
 
   let puzzleNum = 0;
@@ -306,6 +306,7 @@ export function getActiveGameMetadata() {
   if (!puzzleId) {
     puzzleId = puzzleNum;
   }
+  const isBackInTime = resolveIsBackInTime(path, gameId, puzzleNum);
   return { gameId, isBackInTime, locale, puzzleNum, puzzleId };
 }
 
