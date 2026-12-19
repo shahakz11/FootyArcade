@@ -757,25 +757,29 @@ export function FootyModal(cfg) {
           }
         }
 
+        const renderBar = (label, rightHtml, ariaLabel, max, val, pct) =>
+          `<div class="fa-modal-daily-progress-header"><span class="fa-modal-daily-progress-count">${label}</span>` +
+          `<span class="fa-modal-daily-progress-reset">${rightHtml}</span></div>` +
+          `<div class="fa-modal-daily-progress-track"><div class="fa-modal-daily-progress-fill" role="progressbar" aria-label="${ariaLabel}" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${val}" style="width: ${pct}%;"></div></div>`;
+        const renderCta = (id, href, attr, title, pill) =>
+          `<a id="${id}" href="${href}" class="fa-modal-next-cta" ${attr}><span class="fa-modal-next-cta-title">${title}</span><span class="fa-modal-next-cta-pill"><span>${pill}</span><span class="material-symbols-outlined fa-modal-next-cta-arrow" aria-hidden="true">arrow_forward</span></span></a>`;
+
         const leagueApi = typeof window !== 'undefined' ? window.FootyLeagueMode : null;
         const activeLeague =
-          leagueApi &&
-          leagueApi.active &&
+          leagueApi?.active &&
           (!activeGameId || !leagueApi.active.gameId || leagueApi.active.gameId === activeGameId)
             ? leagueApi.active
             : null;
 
         if (activeLeague) {
-          const leagueName = escapeStatsHtml(activeLeague.leagueName || activeLeague.slug || '');
+          const slug = activeLeague.slug || '';
+          const leagueName = escapeStatsHtml(activeLeague.leagueName || slug);
           const packProg =
             typeof leagueApi.getPackProgress === 'function'
               ? leagueApi.getPackProgress(activeGameId)
               : null;
-          const total = Math.max(
-            1,
-            Number((packProg && packProg.total) || activeLeague.total) || 1
-          );
-          let solved = packProg && typeof packProg.solved === 'number' ? packProg.solved : -1;
+          const total = Math.max(1, Number(packProg?.total || activeLeague.total) || 1);
+          let solved = typeof packProg?.solved === 'number' ? packProg.solved : -1;
           if (solved < 0) {
             try {
               const hist = new FootyStorage(activeGameId).getStats().history || {};
@@ -786,48 +790,50 @@ export function FootyModal(cfg) {
           }
           solved = Math.min(total, Math.max(0, solved));
           const remaining = Math.max(0, total - solved);
-          const percent = Math.round((solved / total) * 100);
           const allPackDone = solved >= total;
-          const solvedWord = isEs ? 'RESUELTOS' : 'SOLVED';
-          const progressText = `${solved} / ${total} ${solvedWord}`;
+          const progressText = `${solved} / ${total} ${isEs ? 'RESUELTOS' : 'SOLVED'}`;
 
-          progressEl.setAttribute?.('data-league', activeLeague.slug || '');
-          progressEl.innerHTML =
-            `<div class="fa-modal-daily-progress-header"><span class="fa-modal-daily-progress-count">${progressText}</span>` +
-            `<span class="fa-modal-daily-progress-reset">${leagueName}</span></div>` +
-            `<div class="fa-modal-daily-progress-track"><div class="fa-modal-daily-progress-fill" role="progressbar" aria-label="${leagueName} ${progressText}" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${solved}" style="width: ${percent}%;"></div></div>`;
+          progressEl.setAttribute?.('data-league', slug);
+          progressEl.innerHTML = renderBar(
+            progressText,
+            leagueName,
+            `${leagueName} ${progressText}`,
+            total,
+            solved,
+            Math.round((solved / total) * 100)
+          );
 
-          const hubUrl = activeLeague.hubUrl || (isEs ? '/es/' : '/');
+          const hubUrl = escapeStatsHtml(activeLeague.hubUrl || (isEs ? '/es/' : '/'));
           const hubLabel = isEs ? 'VOLVER AL HUB DE LA LIGA' : 'BACK TO LEAGUE HUB';
-          let nextHref = (packProg && packProg.nextHref) || activeLeague.nextHref || null;
-          if (!nextHref && !allPackDone && activeGameId && activeLeague.slug) {
+          const leagueAttr = `data-league="${escapeStatsHtml(slug)}"`;
+          let nextHref = packProg?.nextHref || activeLeague.nextHref || null;
+          if (!nextHref && !allPackDone && activeGameId && slug) {
             const nextPage =
               typeof activeLeague.index === 'number' && activeLeague.index + 1 < total
                 ? activeLeague.index + 2
                 : 1;
-            nextHref = `${activeGameId}.html?league=${encodeURIComponent(activeLeague.slug)}&p=${nextPage}`;
+            nextHref = `${activeGameId}.html?league=${encodeURIComponent(slug)}&p=${nextPage}`;
           }
 
           if (!allPackDone && nextHref) {
-            const nextLabel = isEs ? 'SIGUIENTE PUZZLE DE LA LIGA' : 'NEXT LEAGUE PUZZLE';
-            const leftLabel = isEs
-              ? remaining === 1
-                ? '1 RESTANTE'
-                : `${remaining} RESTANTES`
-              : remaining === 1
-                ? '1 LEFT'
-                : `${remaining} LEFT`;
+            const leftLabel = `${remaining} ${isEs ? (remaining === 1 ? 'RESTANTE' : 'RESTANTES') : 'LEFT'}`;
             ctaWrap.innerHTML =
-              `<a id="fa-modal-next-league-cta" href="${escapeStatsHtml(nextHref)}" class="fa-modal-next-cta" data-league="${escapeStatsHtml(activeLeague.slug || '')}">` +
-              `<span class="fa-modal-next-cta-title">${nextLabel}</span>` +
-              `<span class="fa-modal-next-cta-pill"><span>${leftLabel}</span><span class="material-symbols-outlined fa-modal-next-cta-arrow" aria-hidden="true">arrow_forward</span></span></a>` +
-              `<a id="fa-modal-league-hub-link" href="${escapeStatsHtml(hubUrl)}" class="fa-modal-league-hub-link">` +
-              `<span class="material-symbols-outlined" style="font-size:14px" aria-hidden="true">arrow_back</span><span>${hubLabel}</span></a>`;
+              renderCta(
+                'fa-modal-next-league-cta',
+                escapeStatsHtml(nextHref),
+                leagueAttr,
+                isEs ? 'SIGUIENTE PUZZLE DE LA LIGA' : 'NEXT LEAGUE PUZZLE',
+                leftLabel
+              ) +
+              `<a id="fa-modal-league-hub-link" href="${hubUrl}" class="fa-modal-league-hub-link"><span class="material-symbols-outlined" style="font-size:14px" aria-hidden="true">arrow_back</span><span>${hubLabel}</span></a>`;
           } else {
-            ctaWrap.innerHTML =
-              `<a id="fa-modal-league-hub-cta" href="${escapeStatsHtml(hubUrl)}" class="fa-modal-next-cta" data-league="${escapeStatsHtml(activeLeague.slug || '')}">` +
-              `<span class="fa-modal-next-cta-title">${hubLabel}</span>` +
-              `<span class="fa-modal-next-cta-pill"><span>${solved}/${total}</span><span class="material-symbols-outlined fa-modal-next-cta-arrow" aria-hidden="true">arrow_forward</span></span></a>`;
+            ctaWrap.innerHTML = renderCta(
+              'fa-modal-league-hub-cta',
+              hubUrl,
+              leagueAttr,
+              hubLabel,
+              `${solved}/${total}`
+            );
           }
         } else {
           const snapshot = FootyDailyProgress.getSnapshot({
@@ -850,10 +856,14 @@ export function FootyModal(cfg) {
           const resetLabel = t('daily_reset_in', 'NEXT RESET IN');
           const initialCountdown = FootyDailyProgress.formatUtcCountdown();
 
-          progressEl.innerHTML =
-            `<div class="fa-modal-daily-progress-header"><span class="fa-modal-daily-progress-count">${playedLabel}</span>` +
-            `<span class="fa-modal-daily-progress-reset">${resetLabel} <span id="fa-modal-reset-timer" class="fa-modal-reset-timer">${initialCountdown}</span></span></div>` +
-            `<div class="fa-modal-daily-progress-track"><div class="fa-modal-daily-progress-fill" role="progressbar" aria-label="${playedLabel}" aria-valuemin="0" aria-valuemax="${snapshot.total}" aria-valuenow="${snapshot.completed}" style="width: ${snapshot.percent}%;"></div></div>`;
+          progressEl.innerHTML = renderBar(
+            playedLabel,
+            `${resetLabel} <span id="fa-modal-reset-timer" class="fa-modal-reset-timer">${initialCountdown}</span>`,
+            playedLabel,
+            snapshot.total,
+            snapshot.completed,
+            snapshot.percent
+          );
 
           const timerEl =
             progressEl.querySelector?.('#fa-modal-reset-timer') || $id('fa-modal-reset-timer');
@@ -879,7 +889,13 @@ export function FootyModal(cfg) {
                     `${snapshot.remaining} LEFT`
                   );
 
-            ctaWrap.innerHTML = `<a id="fa-modal-next-game-cta" href="${nextGame.url}" class="fa-modal-next-cta" data-game-id="${nextGame.id}"><span class="fa-modal-next-cta-title">${playNextText}</span><span class="fa-modal-next-cta-pill"><span>${leftText}</span><span class="material-symbols-outlined fa-modal-next-cta-arrow" aria-hidden="true">arrow_forward</span></span></a>`;
+            ctaWrap.innerHTML = renderCta(
+              'fa-modal-next-game-cta',
+              nextGame.url,
+              `data-game-id="${nextGame.id}"`,
+              playNextText,
+              leftText
+            );
 
             const nextCtaEl =
               ctaWrap.querySelector?.('#fa-modal-next-game-cta') || $id('fa-modal-next-game-cta');
