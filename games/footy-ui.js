@@ -4107,10 +4107,22 @@
   // ────────────────────────────────────────────────────────
   /**
    * @param {string} gameId — e.g. "top_transfers"
+   * @param {{ dailyOnly?: boolean }} [opts]
    */
-  function FootyStorage(gameId) {
-    const KEY = `footy_v2_${gameId}`;
-    const INPROGRESS_KEY = `footy_v2_${gameId}_inprogress`;
+  function FootyStorage(gameId, opts) {
+    const activeLeague =
+      !(opts && opts.dailyOnly) &&
+      typeof window !== 'undefined' &&
+      window.FootyLeagueMode &&
+      window.FootyLeagueMode.active;
+    const isLeagueScoped = Boolean(
+      activeLeague && activeLeague.gameId === gameId && activeLeague.slug
+    );
+    const scopedId = isLeagueScoped
+      ? activeLeague.storageGameId || `${gameId}_league_${activeLeague.slug}`
+      : gameId;
+    const KEY = `footy_v2_${scopedId}`;
+    const INPROGRESS_KEY = `footy_v2_${scopedId}_inprogress`;
     let cachedMainRaw = undefined;
     let cachedMainData = null;
     let cachedInProgressRaw = undefined;
@@ -4328,7 +4340,7 @@
       const histKey = archiveMode ? `bit_${puzzleNum}` : String(puzzleNum);
       const res = d.history[histKey] || null;
       // Strict date verification: ignore stale results from previous calendar dates or missing dates
-      if (res && !archiveMode && res.date !== todayStr()) {
+      if (res && !archiveMode && !isLeagueScoped && res.date !== todayStr()) {
         return null;
       }
       return res;
@@ -4357,7 +4369,7 @@
     let lastArchiveWriteTs = 0;
 
     function getArchiveInProgressKey() {
-      return `footy_v2_${gameId}_inprogress_bit`;
+      return `footy_v2_${scopedId}_inprogress_bit`;
     }
 
     function loadArchiveInProgressMap() {
@@ -4536,14 +4548,15 @@
       const today = todayStr();
       const histKey = archiveMode ? `bit_${puzzleNum}` : String(puzzleNum);
       const existing = d.history[histKey];
-      if (existing && (archiveMode || existing.date === today)) {
+      if (existing && (archiveMode || isLeagueScoped || existing.date === today)) {
         return Object.assign({}, d, { streak: getActiveStreak(d) });
       }
       const resolvedOutcome = outcome || (won ? 'win' : 'loss');
       const isPartial = resolvedOutcome === 'partial';
 
       if (!archiveMode) {
-        const isConsecutiveDay = utcDayDiff(d.lastPlayedDate, today) === 1;
+        const dayDiff = utcDayDiff(d.lastPlayedDate, today);
+        const isConsecutiveDay = dayDiff === 1 || (isLeagueScoped && dayDiff === 0);
         d.played++;
         if (won) {
           d.won++;
@@ -7272,7 +7285,7 @@
           todayStatus = statusByGameId[game.id];
         } else {
           try {
-            const storage = new FootyStorage(game.id);
+            const storage = new FootyStorage(game.id, { dailyOnly: true });
             todayStatus = storage.getTodayStatus();
           } catch (_) {}
         }
@@ -7380,7 +7393,7 @@
     const otherGames = rawOtherGames.map((game, originalIndex) => {
       let todayStatus = { status: 'unplayed' };
       try {
-        const storage = new FootyStorage(game.id);
+        const storage = new FootyStorage(game.id, { dailyOnly: true });
         todayStatus = storage.getTodayStatus();
       } catch (_) {}
       const rank = STATUS_PRIORITY[todayStatus.status] || 1;
@@ -7656,8 +7669,24 @@
             })
             .join('')}</div>`;
 
-    const footerHiddenCls = data.hasPlayedToday ? '' : ' hidden';
-    const countdownInitial = data.hasPlayedToday ? formatTimeUntilNextUtcDay() : '00:00:00';
+    const activeLeague =
+      typeof window !== 'undefined' &&
+      window.FootyLeagueMode &&
+      window.FootyLeagueMode.active &&
+      window.FootyLeagueMode.active.gameId === gameId
+        ? window.FootyLeagueMode.active
+        : null;
+    const modalSubtitle =
+      activeLeague && activeLeague.leagueName
+        ? `${activeLeague.leagueName} • ${statsTitle}`
+        : statsTitle;
+    const showDailyFooter = !activeLeague && data.hasPlayedToday;
+    const footerHiddenCls = showDailyFooter ? '' : ' hidden';
+    const countdownInitial = showDailyFooter ? formatTimeUntilNextUtcDay() : '00:00:00';
+    const leagueAttr =
+      activeLeague && activeLeague.slug
+        ? ` data-league="${escapeStatsHtml(activeLeague.slug)}"`
+        : '';
 
     let modal = $id('stats-modal');
     if (!modal) {
@@ -7683,9 +7712,9 @@
       .join('');
 
     modal.innerHTML =
-      `<section class="fa-modal-card fa-stats-card" data-stats-game="${escapeStatsHtml(gameId)}">` +
+      `<section class="fa-modal-card fa-stats-card" data-stats-game="${escapeStatsHtml(gameId)}"${leagueAttr}>` +
       `<div class="fa-stats-header"><div><h2 id="stats-modal-title" class="font-headline fa-stats-title">${escapeStatsHtml(gameTitle)}</h2>` +
-      `<p class="fa-stats-subtitle">${escapeStatsHtml(statsTitle)}</p></div>` +
+      `<p class="fa-stats-subtitle">${escapeStatsHtml(modalSubtitle)}</p></div>` +
       `<button id="stats-close-btn" type="button" class="fa-stats-close-btn" aria-label="${escapeStatsHtml(closeAria)}">${statsSvg(20, 2, 'M6 18L18 6M6 6l12 12')}</button></div>` +
       `<div class="fa-stats-strip" role="group" aria-label="${escapeStatsHtml(statsTitle)}">${metricsHtml}</div>` +
       `<div class="fa-stats-dist"><h3 class="fa-stats-dist-title">${escapeStatsHtml(distTitle)}</h3>${distBodyHtml}</div>` +
@@ -7728,7 +7757,7 @@
     }
 
     stopStatsCountdown();
-    if (data.hasPlayedToday) {
+    if (showDailyFooter) {
       statsCountdownInterval = setInterval(() => {
         const timerEl = $id('stats-countdown-timer');
         if (timerEl) {
@@ -10862,12 +10891,13 @@
         };
       }
 
-      // Daily Progress Bar + Primary Next-Game CTA (injected cleanly without template edits)
+      // Daily Progress Bar + Primary Next-Game CTA (or League Pack Progress + Next League Puzzle CTA)
       try {
         clearDailyCountdown();
         if (modal && modalCard && typeof document.createElement === 'function') {
           const activeGameId = opts.gameId || getActiveGameMetadata().gameId || '';
           const lang = isSpanishLocale() ? 'es' : 'en';
+          const isEs = lang === 'es';
           const t = (k, p, fb) =>
             _tKey(
               k,
@@ -10876,15 +10906,9 @@
               lang
             );
 
-          const snapshot = FootyDailyProgress.getSnapshot({
-            excludeGameId: activeGameId,
-            context: 'game',
-            lang,
-          });
-
           const closeRowEl = $id('fa-modal-close-row');
 
-          // 1) Compact Daily Progress Bar
+          // 1) Progress Bar container
           let progressEl = $id('fa-modal-daily-progress');
           if (!progressEl) {
             progressEl = $el('div');
@@ -10901,34 +10925,7 @@
             }
           }
 
-          const playedLabel = snapshot.allCompleted
-            ? t(
-                'daily_progress_completed',
-                { completed: snapshot.completed, total: snapshot.total },
-                `${snapshot.completed} / ${snapshot.total} COMPLETED`
-              )
-            : t(
-                'daily_progress_played',
-                { completed: snapshot.completed, total: snapshot.total },
-                `${snapshot.completed} / ${snapshot.total} PLAYED TODAY`
-              );
-          const resetLabel = t('daily_reset_in', 'NEXT RESET IN');
-          const initialCountdown = FootyDailyProgress.formatUtcCountdown();
-
-          progressEl.innerHTML =
-            `<div class="fa-modal-daily-progress-header"><span class="fa-modal-daily-progress-count">${playedLabel}</span>` +
-            `<span class="fa-modal-daily-progress-reset">${resetLabel} <span id="fa-modal-reset-timer" class="fa-modal-reset-timer">${initialCountdown}</span></span></div>` +
-            `<div class="fa-modal-daily-progress-track"><div class="fa-modal-daily-progress-fill" role="progressbar" aria-label="${playedLabel}" aria-valuemin="0" aria-valuemax="${snapshot.total}" aria-valuenow="${snapshot.completed}" style="width: ${snapshot.percent}%;"></div></div>`;
-
-          const timerEl =
-            progressEl.querySelector?.('#fa-modal-reset-timer') || $id('fa-modal-reset-timer');
-          if (timerEl) {
-            stopDailyCountdown = FootyDailyProgress.startUtcCountdown((formatted) => {
-              timerEl.textContent = formatted;
-            });
-          }
-
-          // 2) Primary Next-Game CTA (or All-Completed hub link) placed after #bit-wrapper and before close row
+          // 2) Primary CTA container placed after #bit-wrapper and before close row
           let ctaWrap = $id('fa-modal-next-game-wrap');
           if (!ctaWrap) {
             ctaWrap = $el('div');
@@ -10941,49 +10938,156 @@
             }
           }
 
-          if (!snapshot.allCompleted && snapshot.nextGame) {
-            const nextGame = snapshot.nextGame;
-            const playNextText = t(
-              'play_next_game',
-              { game: nextGame.title },
-              `PLAY NEXT: ${nextGame.title}`
+          const leagueApi = typeof window !== 'undefined' ? window.FootyLeagueMode : null;
+          const activeLeague =
+            leagueApi &&
+            leagueApi.active &&
+            (!activeGameId || !leagueApi.active.gameId || leagueApi.active.gameId === activeGameId)
+              ? leagueApi.active
+              : null;
+
+          if (activeLeague) {
+            const leagueName = escapeStatsHtml(activeLeague.leagueName || activeLeague.slug || '');
+            const packProg =
+              typeof leagueApi.getPackProgress === 'function'
+                ? leagueApi.getPackProgress(activeGameId)
+                : null;
+            const total = Math.max(
+              1,
+              Number((packProg && packProg.total) || activeLeague.total) || 1
             );
-            const leftText =
-              snapshot.remaining === 1
-                ? t('daily_left_one', '1 LEFT')
-                : t(
-                    'daily_left_count',
-                    { count: snapshot.remaining },
-                    `${snapshot.remaining} LEFT`
-                  );
+            let solved = packProg && typeof packProg.solved === 'number' ? packProg.solved : -1;
+            if (solved < 0) {
+              try {
+                const hist = new FootyStorage(activeGameId).getStats().history || {};
+                solved = Object.keys(hist).filter((k) => !k.startsWith('bit_')).length;
+              } catch (_) {
+                solved = 0;
+              }
+            }
+            solved = Math.min(total, Math.max(0, solved));
+            const remaining = Math.max(0, total - solved);
+            const percent = Math.round((solved / total) * 100);
+            const allPackDone = solved >= total;
+            const solvedWord = isEs ? 'RESUELTOS' : 'SOLVED';
+            const progressText = `${solved} / ${total} ${solvedWord}`;
 
-            ctaWrap.innerHTML = `<a id="fa-modal-next-game-cta" href="${nextGame.url}" class="fa-modal-next-cta" data-game-id="${nextGame.id}"><span class="fa-modal-next-cta-title">${playNextText}</span><span class="fa-modal-next-cta-pill"><span>${leftText}</span><span class="material-symbols-outlined fa-modal-next-cta-arrow" aria-hidden="true">arrow_forward</span></span></a>`;
+            progressEl.setAttribute?.('data-league', activeLeague.slug || '');
+            progressEl.innerHTML =
+              `<div class="fa-modal-daily-progress-header"><span class="fa-modal-daily-progress-count">${progressText}</span>` +
+              `<span class="fa-modal-daily-progress-reset">${leagueName}</span></div>` +
+              `<div class="fa-modal-daily-progress-track"><div class="fa-modal-daily-progress-fill" role="progressbar" aria-label="${leagueName} ${progressText}" aria-valuemin="0" aria-valuemax="${total}" aria-valuenow="${solved}" style="width: ${percent}%;"></div></div>`;
 
-            const nextCtaEl =
-              ctaWrap.querySelector?.('#fa-modal-next-game-cta') || $id('fa-modal-next-game-cta');
-            nextCtaEl?.addEventListener?.('click', () => {
-              trackEvent('next_game_cta_click', {
-                from_game: activeGameId || 'unknown',
-                to_game: nextGame.id,
-                daily_completed: snapshot.completed,
-                locale: snapshot.locale,
-              });
-            });
+            const hubUrl = activeLeague.hubUrl || (isEs ? '/es/' : '/');
+            const hubLabel = isEs ? 'VOLVER AL HUB DE LA LIGA' : 'BACK TO LEAGUE HUB';
+            let nextHref = (packProg && packProg.nextHref) || activeLeague.nextHref || null;
+            if (!nextHref && !allPackDone && activeGameId && activeLeague.slug) {
+              const nextPage =
+                typeof activeLeague.index === 'number' && activeLeague.index + 1 < total
+                  ? activeLeague.index + 2
+                  : 1;
+              nextHref = `${activeGameId}.html?league=${encodeURIComponent(activeLeague.slug)}&p=${nextPage}`;
+            }
+
+            if (!allPackDone && nextHref) {
+              const nextLabel = isEs ? 'SIGUIENTE PUZZLE DE LA LIGA' : 'NEXT LEAGUE PUZZLE';
+              const leftLabel = isEs
+                ? remaining === 1
+                  ? '1 RESTANTE'
+                  : `${remaining} RESTANTES`
+                : remaining === 1
+                  ? '1 LEFT'
+                  : `${remaining} LEFT`;
+              ctaWrap.innerHTML =
+                `<a id="fa-modal-next-league-cta" href="${escapeStatsHtml(nextHref)}" class="fa-modal-next-cta" data-league="${escapeStatsHtml(activeLeague.slug || '')}">` +
+                `<span class="fa-modal-next-cta-title">${nextLabel}</span>` +
+                `<span class="fa-modal-next-cta-pill"><span>${leftLabel}</span><span class="material-symbols-outlined fa-modal-next-cta-arrow" aria-hidden="true">arrow_forward</span></span></a>` +
+                `<a id="fa-modal-league-hub-link" href="${escapeStatsHtml(hubUrl)}" class="fa-modal-league-hub-link">` +
+                `<span class="material-symbols-outlined" style="font-size:14px" aria-hidden="true">arrow_back</span><span>${hubLabel}</span></a>`;
+            } else {
+              ctaWrap.innerHTML =
+                `<a id="fa-modal-league-hub-cta" href="${escapeStatsHtml(hubUrl)}" class="fa-modal-next-cta" data-league="${escapeStatsHtml(activeLeague.slug || '')}">` +
+                `<span class="fa-modal-next-cta-title">${hubLabel}</span>` +
+                `<span class="fa-modal-next-cta-pill"><span>${solved}/${total}</span><span class="material-symbols-outlined fa-modal-next-cta-arrow" aria-hidden="true">arrow_forward</span></span></a>`;
+            }
           } else {
-            const hubUrl = FootyDailyProgress.resolveHubUrl({ context: 'game', lang });
-            const allDoneText = t('daily_all_done_cta', 'ALL DONE — BACK TO HUB');
-            ctaWrap.innerHTML = `<a id="fa-modal-all-done-cta" href="${hubUrl}" class="fa-modal-all-done-cta"><span class="material-symbols-outlined" style="font-size:16px" aria-hidden="true">home</span><span>${allDoneText}</span></a>`;
-
-            const allDoneCtaEl =
-              ctaWrap.querySelector?.('#fa-modal-all-done-cta') || $id('fa-modal-all-done-cta');
-            allDoneCtaEl?.addEventListener?.('click', () => {
-              trackEvent('all_done_hub_cta_click', {
-                from_game: activeGameId || 'unknown',
-                to_game: 'lobby',
-                daily_completed: snapshot.completed,
-                locale: snapshot.locale,
-              });
+            const snapshot = FootyDailyProgress.getSnapshot({
+              excludeGameId: activeGameId,
+              context: 'game',
+              lang,
             });
+
+            const playedLabel = snapshot.allCompleted
+              ? t(
+                  'daily_progress_completed',
+                  { completed: snapshot.completed, total: snapshot.total },
+                  `${snapshot.completed} / ${snapshot.total} COMPLETED`
+                )
+              : t(
+                  'daily_progress_played',
+                  { completed: snapshot.completed, total: snapshot.total },
+                  `${snapshot.completed} / ${snapshot.total} PLAYED TODAY`
+                );
+            const resetLabel = t('daily_reset_in', 'NEXT RESET IN');
+            const initialCountdown = FootyDailyProgress.formatUtcCountdown();
+
+            progressEl.innerHTML =
+              `<div class="fa-modal-daily-progress-header"><span class="fa-modal-daily-progress-count">${playedLabel}</span>` +
+              `<span class="fa-modal-daily-progress-reset">${resetLabel} <span id="fa-modal-reset-timer" class="fa-modal-reset-timer">${initialCountdown}</span></span></div>` +
+              `<div class="fa-modal-daily-progress-track"><div class="fa-modal-daily-progress-fill" role="progressbar" aria-label="${playedLabel}" aria-valuemin="0" aria-valuemax="${snapshot.total}" aria-valuenow="${snapshot.completed}" style="width: ${snapshot.percent}%;"></div></div>`;
+
+            const timerEl =
+              progressEl.querySelector?.('#fa-modal-reset-timer') || $id('fa-modal-reset-timer');
+            if (timerEl) {
+              stopDailyCountdown = FootyDailyProgress.startUtcCountdown((formatted) => {
+                timerEl.textContent = formatted;
+              });
+            }
+
+            if (!snapshot.allCompleted && snapshot.nextGame) {
+              const nextGame = snapshot.nextGame;
+              const playNextText = t(
+                'play_next_game',
+                { game: nextGame.title },
+                `PLAY NEXT: ${nextGame.title}`
+              );
+              const leftText =
+                snapshot.remaining === 1
+                  ? t('daily_left_one', '1 LEFT')
+                  : t(
+                      'daily_left_count',
+                      { count: snapshot.remaining },
+                      `${snapshot.remaining} LEFT`
+                    );
+
+              ctaWrap.innerHTML = `<a id="fa-modal-next-game-cta" href="${nextGame.url}" class="fa-modal-next-cta" data-game-id="${nextGame.id}"><span class="fa-modal-next-cta-title">${playNextText}</span><span class="fa-modal-next-cta-pill"><span>${leftText}</span><span class="material-symbols-outlined fa-modal-next-cta-arrow" aria-hidden="true">arrow_forward</span></span></a>`;
+
+              const nextCtaEl =
+                ctaWrap.querySelector?.('#fa-modal-next-game-cta') || $id('fa-modal-next-game-cta');
+              nextCtaEl?.addEventListener?.('click', () => {
+                trackEvent('next_game_cta_click', {
+                  from_game: activeGameId || 'unknown',
+                  to_game: nextGame.id,
+                  daily_completed: snapshot.completed,
+                  locale: snapshot.locale,
+                });
+              });
+            } else {
+              const hubUrl = FootyDailyProgress.resolveHubUrl({ context: 'game', lang });
+              const allDoneText = t('daily_all_done_cta', 'ALL DONE — BACK TO HUB');
+              ctaWrap.innerHTML = `<a id="fa-modal-all-done-cta" href="${hubUrl}" class="fa-modal-all-done-cta"><span class="material-symbols-outlined" style="font-size:16px" aria-hidden="true">home</span><span>${allDoneText}</span></a>`;
+
+              const allDoneCtaEl =
+                ctaWrap.querySelector?.('#fa-modal-all-done-cta') || $id('fa-modal-all-done-cta');
+              allDoneCtaEl?.addEventListener?.('click', () => {
+                trackEvent('all_done_hub_cta_click', {
+                  from_game: activeGameId || 'unknown',
+                  to_game: 'lobby',
+                  daily_completed: snapshot.completed,
+                  locale: snapshot.locale,
+                });
+              });
+            }
           }
         }
       } catch (_) {}

@@ -212,7 +212,7 @@ export const FootyDailyProgress = (() => {
         todayStatus = statusByGameId[game.id];
       } else {
         try {
-          const storage = new FootyStorage(game.id);
+          const storage = new FootyStorage(game.id, { dailyOnly: true });
           todayStatus = storage.getTodayStatus();
         } catch (_) {}
       }
@@ -320,7 +320,7 @@ export function initGameSuggestions(opts = {}) {
   const otherGames = rawOtherGames.map((game, originalIndex) => {
     let todayStatus = { status: 'unplayed' };
     try {
-      const storage = new FootyStorage(game.id);
+      const storage = new FootyStorage(game.id, { dailyOnly: true });
       todayStatus = storage.getTodayStatus();
     } catch (_) {}
     const rank = STATUS_PRIORITY[todayStatus.status] || 1;

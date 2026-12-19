@@ -42,7 +42,84 @@
     ],
   };
 
+  const LEAGUE_HUB_URLS = {
+    'premier-league': { en: '/leagues/premier-league/', es: '/es/ligas/premier-league/' },
+    'la-liga': { en: '/leagues/la-liga/', es: '/es/ligas/la-liga/' },
+    'champions-league': { en: '/leagues/champions-league/', es: '/es/ligas/champions-league/' },
+    'serie-a': { en: '/leagues/serie-a/', es: '/es/ligas/serie-a/' },
+    bundesliga: { en: '/leagues/bundesliga/', es: '/es/ligas/bundesliga/' },
+    'ligue-1': { en: '/leagues/ligue-1/', es: '/es/ligas/ligue-1/' },
+    'world-cup': { en: '/leagues/world-cup/', es: '/es/ligas/mundial/' },
+  };
+
   let activeState = null;
+
+  function resolveLeagueHubUrl(slug, es) {
+    const entry = LEAGUE_HUB_URLS[slug];
+    if (entry) return es ? entry.es : entry.en;
+    return es ? '/es/' : '/';
+  }
+
+  function readLeagueStorage(gameId, slug) {
+    try {
+      if (typeof localStorage === 'undefined') return null;
+      const raw = localStorage.getItem(`footy_v2_${gameId}_league_${slug}`);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? parsed : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function getSolvedPuzzleNums(data) {
+    const solved = new Set();
+    const hist = data && data.history && typeof data.history === 'object' ? data.history : {};
+    Object.keys(hist).forEach((k) => {
+      if (typeof k === 'string' && !k.startsWith('bit_')) {
+        const n = parseInt(k, 10);
+        if (Number.isFinite(n) && n >= 1) solved.add(n);
+      }
+    });
+    return solved;
+  }
+
+  function getPackProgress(gameIdArg) {
+    const st = activeState;
+    if (!st || (gameIdArg && st.gameId !== gameIdArg)) return null;
+    const total = Math.max(1, Number(st.total) || 1);
+    const data = readLeagueStorage(st.gameId, st.slug);
+    const solvedSet = getSolvedPuzzleNums(data);
+    const solved = Math.min(total, solvedSet.size);
+    const puzzles = Array.isArray(st.puzzles) ? st.puzzles : null;
+
+    let nextIdx = -1;
+    if (solved < total) {
+      for (let offset = 1; offset <= total; offset++) {
+        const idx = (st.index + offset) % total;
+        const entry = puzzles && puzzles[idx];
+        const pNum =
+          entry && typeof entry.puzzle_num === 'number' && entry.puzzle_num > 0
+            ? entry.puzzle_num
+            : idx + 1;
+        if (!solvedSet.has(pNum)) {
+          nextIdx = idx;
+          break;
+        }
+      }
+    }
+
+    const nextHref = nextIdx >= 0 ? buildPuzzleHref(st.gameId, st.slug, nextIdx, puzzles) : null;
+    return {
+      solved,
+      total,
+      remaining: Math.max(0, total - solved),
+      percent: Math.round((solved / total) * 100),
+      allCompleted: solved >= total,
+      nextIndex: nextIdx,
+      nextHref,
+    };
+  }
 
   function isSpanish() {
     if (
@@ -206,6 +283,64 @@
       '#fa-league-mode-bar{padding:.6rem .7rem;gap:.5rem;}' +
       '#fa-league-mode-bar .fa-lm-actions{width:100%;justify-content:space-between;}' +
       '#fa-league-mode-bar .fa-lm-btn{flex:1 1 auto;padding:.35rem .45rem;font-size:.68rem;}' +
+      '}' +
+      '#fa-league-hub-progress{' +
+      'background:linear-gradient(180deg,rgba(22,27,23,.88) 0%,rgba(16,20,17,.94) 100%);' +
+      'backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,.08);border-radius:.875rem;' +
+      'padding:.875rem 1.25rem;display:flex;flex-wrap:wrap;align-items:center;' +
+      'justify-content:space-between;gap:.875rem 1.25rem;box-shadow:0 12px 32px -8px rgba(0,0,0,.6);' +
+      '}' +
+      '#fa-league-hub-progress.hidden{display:none!important;}' +
+      '.fa-lm-hub-left{display:flex;flex-wrap:wrap;align-items:center;gap:.65rem 1rem;min-width:0;}' +
+      '.fa-lm-hub-title-row{display:flex;align-items:center;gap:.6rem;}' +
+      '.fa-lm-hub-icon{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;' +
+      'border-radius:.375rem;border:1px solid rgba(57,255,20,.3);background:rgba(57,255,20,.1);color:#39ff14;flex-shrink:0;}' +
+      '.fa-lm-hub-label{font-family:var(--font-mono,ui-monospace,SFMono-Regular,Menlo,monospace);' +
+      'font-size:.75rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#e5e7eb;}' +
+      '.fa-lm-hub-bar-wrap{display:flex;align-items:center;gap:.75rem;}' +
+      '.fa-lm-hub-track{width:9rem;height:6px;border-radius:9999px;background:rgba(255,255,255,.1);overflow:hidden;flex-shrink:0;}' +
+      '.fa-lm-hub-fill{height:100%;border-radius:9999px;background:#39ff14;box-shadow:0 0 8px rgba(57,255,20,.8);transition:width .3s ease;}' +
+      '.fa-lm-hub-count{font-family:var(--font-mono,ui-monospace,SFMono-Regular,Menlo,monospace);' +
+      'font-size:.75rem;font-weight:500;color:#9ca3af;white-space:nowrap;}' +
+      '.fa-lm-hub-cta{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;' +
+      'border-radius:9999px;background:#39ff14;color:#06120c;padding:.45rem 1rem;' +
+      'font-family:var(--font-mono,ui-monospace,SFMono-Regular,Menlo,monospace);' +
+      'font-size:.75rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;text-decoration:none;' +
+      'box-shadow:0 0 16px rgba(57,255,20,.35);transition:filter .15s ease;flex-shrink:0;}' +
+      '.fa-lm-hub-cta:hover{filter:brightness(1.1);}' +
+      '.fa-lm-card-progress{display:flex;align-items:center;gap:.75rem;margin-bottom:.75rem;}' +
+      '.fa-lm-card-track{flex:1 1 auto;height:4px;border-radius:9999px;background:rgba(255,255,255,.1);overflow:hidden;}' +
+      '.fa-lm-card-fill{height:100%;border-radius:9999px;transition:width .3s ease;}' +
+      '.fa-lm-card-count{font-family:var(--font-mono,ui-monospace,SFMono-Regular,Menlo,monospace);' +
+      'font-size:.6875rem;font-weight:600;white-space:nowrap;}' +
+      '.fa-lm-badge-group{display:inline-flex;align-items:center;gap:.45rem;flex-wrap:wrap;justify-content:flex-end;}' +
+      '.fa-lm-completed-badge{padding:.125rem .625rem;border-radius:9999px;border:1px solid;' +
+      'font-family:var(--font-mono,ui-monospace,SFMono-Regular,Menlo,monospace);' +
+      'font-size:.625rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;}' +
+      '#fa-league-error-banner{' +
+      'width:100%;max-width:48rem;margin:0 auto 1.25rem auto;padding:1rem 1.25rem;border-radius:1rem;' +
+      'border:1px solid rgba(255,77,77,.45);background:linear-gradient(135deg,rgba(40,16,18,.95),rgba(18,14,16,.97));' +
+      'box-shadow:0 12px 32px rgba(0,0,0,.45);color:#f3f4f6;box-sizing:border-box;' +
+      '}' +
+      '.fa-lm-err-head{display:flex;align-items:flex-start;gap:.65rem;margin-bottom:.75rem;}' +
+      '.fa-lm-err-icon{color:#ff6b6b;flex-shrink:0;margin-top:2px;}' +
+      '.fa-lm-err-title{margin:0 0 .2rem 0;font-family:var(--font-mono,ui-monospace,SFMono-Regular,Menlo,monospace);' +
+      'font-size:.82rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#fca5a5;}' +
+      '.fa-lm-err-desc{margin:0;font-size:.84rem;line-height:1.45;color:#d1d5db;}' +
+      '.fa-lm-err-actions{display:flex;flex-wrap:wrap;gap:.5rem;}' +
+      '.fa-lm-err-btn{display:inline-flex;align-items:center;justify-content:center;gap:.35rem;' +
+      'min-height:38px;padding:.45rem .85rem;border-radius:.625rem;border:1px solid rgba(255,255,255,.16);' +
+      'background:rgba(255,255,255,.07);color:#f3f4f6;font-family:var(--font-mono,ui-monospace,SFMono-Regular,Menlo,monospace);' +
+      'font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;text-decoration:none;cursor:pointer;}' +
+      '.fa-lm-err-btn:hover{background:rgba(255,255,255,.15);}' +
+      '.fa-lm-err-btn.is-primary{background:#39ff14;color:#06120c;border-color:#39ff14;}' +
+      '.fa-lm-err-btn.is-primary:hover{filter:brightness(1.08);}' +
+      '@media(max-width:640px){' +
+      '#fa-league-hub-progress{padding:.85rem 1rem;}' +
+      '.fa-lm-hub-cta{width:100%;}' +
+      '.fa-lm-hub-bar-wrap{width:100%;}' +
+      '.fa-lm-hub-track{flex:1 1 auto;width:auto;}' +
+      '.fa-lm-err-btn{flex:1 1 auto;}' +
       '}';
     document.head.appendChild(style);
   }
@@ -284,6 +419,264 @@
     }
   }
 
+  function renderErrorBanner(parsed, opts, startFn, origBoot) {
+    if (typeof document === 'undefined') return;
+    const mount = () => {
+      injectStyles();
+      const es = isSpanish();
+      const hubUrl = resolveLeagueHubUrl(parsed.league, es);
+      const titleText = es
+        ? 'No se pudo cargar el pack de liga'
+        : 'Could not load League Mode pack';
+      const descText = es
+        ? 'Hubo un problema de conexión al cargar este puzzle de liga. Puedes reintentar, volver al hub de la liga o jugar el reto diario.'
+        : 'There was a network error loading this league puzzle pack. You can retry, return to the league hub, or play today’s Daily Puzzle instead.';
+      const retryLabel = es ? 'Reintentar' : 'Retry';
+      const hubLabel = es ? 'Volver al Hub de la Liga' : 'Back to League Hub';
+      const dailyLabel = es ? 'Jugar Reto Diario' : 'Play Daily Puzzle Instead';
+
+      const existing = document.getElementById('fa-league-error-banner');
+      if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+
+      const banner = document.createElement('section');
+      banner.id = 'fa-league-error-banner';
+      banner.setAttribute('role', 'alert');
+      banner.setAttribute('data-league', parsed.league);
+      banner.innerHTML =
+        `<div class="fa-lm-err-head">` +
+        `<span class="material-symbols-outlined fa-lm-err-icon" aria-hidden="true">warning</span>` +
+        `<div><h2 class="fa-lm-err-title">${escapeHtml(titleText)}</h2>` +
+        `<p class="fa-lm-err-desc">${escapeHtml(descText)}</p></div></div>` +
+        `<div class="fa-lm-err-actions">` +
+        `<button id="fa-lm-retry-btn" type="button" class="fa-lm-err-btn is-primary"><span class="material-symbols-outlined" style="font-size:15px" aria-hidden="true">rotate_right</span><span>${escapeHtml(retryLabel)}</span></button>` +
+        `<a id="fa-lm-error-hub" class="fa-lm-err-btn" href="${escapeHtml(hubUrl)}"><span class="material-symbols-outlined" style="font-size:15px" aria-hidden="true">arrow_back</span><span>${escapeHtml(hubLabel)}</span></a>` +
+        `<button id="fa-lm-error-daily" type="button" class="fa-lm-err-btn"><span class="material-symbols-outlined" style="font-size:15px" aria-hidden="true">sports_soccer</span><span>${escapeHtml(dailyLabel)}</span></button>` +
+        `</div>`;
+
+      const main = (document.querySelector && document.querySelector('main')) || document.body;
+      if (main) {
+        if (main.firstChild && typeof main.insertBefore === 'function') {
+          main.insertBefore(banner, main.firstChild);
+        } else if (typeof main.appendChild === 'function') {
+          main.appendChild(banner);
+        }
+      }
+
+      const retryBtn =
+        (banner.querySelector && banner.querySelector('#fa-lm-retry-btn')) ||
+        document.getElementById('fa-lm-retry-btn');
+      if (retryBtn && typeof retryBtn.addEventListener === 'function') {
+        retryBtn.addEventListener('click', () => {
+          if (banner.parentNode) banner.parentNode.removeChild(banner);
+          if (window.FootyUI && typeof window.FootyUI.bootGamePermalink === 'function') {
+            window.FootyUI.bootGamePermalink(opts, startFn);
+          }
+        });
+      }
+
+      const dailyBtn =
+        (banner.querySelector && banner.querySelector('#fa-lm-error-daily')) ||
+        document.getElementById('fa-lm-error-daily');
+      if (dailyBtn && typeof dailyBtn.addEventListener === 'function') {
+        dailyBtn.addEventListener('click', () => {
+          if (banner.parentNode) banner.parentNode.removeChild(banner);
+          activeState = null;
+          if (typeof window !== 'undefined' && window.FootyLeagueMode) {
+            window.FootyLeagueMode.active = null;
+          }
+          if (typeof origBoot === 'function') {
+            origBoot(opts, startFn);
+          }
+        });
+      }
+    };
+
+    if (document.readyState !== 'loading') {
+      mount();
+    } else {
+      document.addEventListener('DOMContentLoaded', mount, { once: true });
+    }
+  }
+
+  function hydrateLeagueHub() {
+    if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') {
+      return null;
+    }
+    const cards = Array.from(
+      document.querySelectorAll('a[data-league-slug][data-game-id][data-pack-total]')
+    );
+    if (!cards.length) return null;
+
+    injectStyles();
+    const es = isSpanish();
+    let totalSolved = 0;
+    let totalPuzzles = 0;
+    let leagueSlug = '';
+    let firstResume = null;
+    let firstUnfinished = null;
+    let firstCardInfo = null;
+
+    cards.forEach((card) => {
+      const slug = card.getAttribute('data-league-slug') || '';
+      const gameId = card.getAttribute('data-game-id') || '';
+      const packTotal = Math.max(0, parseInt(card.getAttribute('data-pack-total') || '0', 10) || 0);
+      const accent = card.getAttribute('data-accent-color') || '#39ff14';
+      if (!slug || !gameId || packTotal <= 0) return;
+      if (!leagueSlug) leagueSlug = slug;
+
+      const data = readLeagueStorage(gameId, slug);
+      const solvedSet = getSolvedPuzzleNums(data);
+      const solved = Math.min(packTotal, solvedSet.size);
+      const isCompleted = solved >= packTotal;
+      const pct = Math.round((solved / packTotal) * 100);
+
+      let nextNum = 1;
+      if (!isCompleted) {
+        for (let i = 1; i <= packTotal; i++) {
+          if (!solvedSet.has(i)) {
+            nextNum = i;
+            break;
+          }
+        }
+      }
+
+      totalSolved += solved;
+      totalPuzzles += packTotal;
+
+      const rawHref = card.getAttribute('data-base-href') || card.getAttribute('href') || '';
+      const baseHref = rawHref.replace(/&p=\d+$/i, '');
+      card.setAttribute('data-base-href', baseHref);
+      const targetHref = isCompleted
+        ? `${baseHref}&p=1`
+        : solved > 0
+          ? `${baseHref}&p=${nextNum}`
+          : baseHref;
+      card.setAttribute('href', targetHref);
+      card.setAttribute('data-solved-count', String(solved));
+
+      const titleEl = card.querySelector && card.querySelector('h3');
+      const modeTitle = (titleEl && titleEl.textContent ? titleEl.textContent : gameId)
+        .trim()
+        .toUpperCase();
+
+      const info = { gameId, modeTitle, solved, packTotal, nextNum, targetHref, isCompleted };
+      if (!firstCardInfo) firstCardInfo = info;
+      if (!isCompleted && solved > 0 && !firstResume) firstResume = info;
+      if (!isCompleted && !firstUnfinished) firstUnfinished = info;
+
+      // Update CTA label
+      const ctaSpan = (card.querySelector && card.querySelector('[data-lm-cta-label]')) || null;
+      if (ctaSpan) {
+        if (isCompleted) {
+          ctaSpan.textContent = es ? 'REPETIR PACK' : 'REPLAY PACK';
+        } else if (solved > 0) {
+          ctaSpan.textContent = es ? `CONTINUAR #${nextNum}` : `CONTINUE #${nextNum}`;
+        } else {
+          ctaSpan.textContent = es ? 'EMPEZAR PACK' : 'START PACK';
+        }
+      }
+
+      // Inject or update slim card progress bar above bottom CTA divider
+      let progRow = card.querySelector && card.querySelector('.fa-lm-card-progress');
+      const solvedText = es
+        ? `${solved} / ${packTotal} RESUELTOS`
+        : `${solved} / ${packTotal} SOLVED`;
+      const fillWidth = solved > 0 ? Math.max(4, pct) : 0;
+      const countColor = solved > 0 ? accent : '#9ca3af';
+      const fillGlow = isCompleted ? `box-shadow:0 0 8px ${accent}99;` : '';
+      const progHtml =
+        `<div class="fa-lm-card-track"><div class="fa-lm-card-fill" style="width:${fillWidth}%;background:${escapeHtml(accent)};${fillGlow}"></div></div>` +
+        `<span class="fa-lm-card-count" style="color:${escapeHtml(countColor)}">${escapeHtml(solvedText)}</span>`;
+
+      if (!progRow) {
+        progRow = document.createElement('div');
+        progRow.className = 'fa-lm-card-progress';
+        const ctaRow = ctaSpan && ctaSpan.parentNode ? ctaSpan.parentNode : null;
+        if (ctaRow && ctaRow.parentNode === card && typeof card.insertBefore === 'function') {
+          card.insertBefore(progRow, ctaRow);
+        } else if (typeof card.appendChild === 'function') {
+          card.appendChild(progRow);
+        }
+      }
+      progRow.innerHTML = progHtml;
+
+      // Add COMPLETED badge when pack is 100% solved
+      const existingDone = card.querySelector && card.querySelector('.fa-lm-completed-badge');
+      if (isCompleted && !existingDone) {
+        const topRow =
+          card.children && card.children[0] && card.children[0].children
+            ? card.children[0].children[0]
+            : null;
+        const tagSpan = topRow && topRow.children ? topRow.children[1] : null;
+        if (topRow && tagSpan) {
+          const wrap = document.createElement('div');
+          wrap.className = 'fa-lm-badge-group';
+          const badge = document.createElement('span');
+          badge.className = 'fa-lm-completed-badge';
+          badge.style.background = `${accent}26`;
+          badge.style.borderColor = `${accent}66`;
+          badge.style.color = accent;
+          badge.textContent = es ? 'COMPLETADO' : 'COMPLETED';
+          if (typeof topRow.insertBefore === 'function') {
+            topRow.insertBefore(wrap, tagSpan);
+            wrap.appendChild(badge);
+            wrap.appendChild(tagSpan);
+          }
+        }
+      }
+    });
+
+    const stripEl = document.getElementById('fa-league-hub-progress');
+    if (stripEl && totalPuzzles > 0) {
+      const leagueName =
+        stripEl.getAttribute('data-league-name') || leagueSlug.replace(/-/g, ' ').toUpperCase();
+      const iconName = leagueSlug === 'world-cup' ? 'public' : 'emoji_events';
+      const totalPct = Math.round((totalSolved / totalPuzzles) * 100);
+      const fillPct = totalSolved > 0 ? Math.max(4, totalPct) : 0;
+      const stripLabel = es
+        ? `PROGRESO ${leagueName.toUpperCase()}`
+        : `${leagueName.toUpperCase()} PROGRESS`;
+      const stripCount = es
+        ? `${totalSolved} / ${totalPuzzles} PUZZLES RESUELTOS`
+        : `${totalSolved} / ${totalPuzzles} PUZZLES SOLVED`;
+
+      const ctaTarget = firstResume || firstUnfinished || firstCardInfo;
+      let ctaText = '';
+      let ctaHref = '#';
+      if (ctaTarget) {
+        ctaHref = ctaTarget.targetHref;
+        if (firstResume) {
+          ctaText = es
+            ? `CONTINUAR: ${ctaTarget.modeTitle} #${ctaTarget.nextNum}`
+            : `CONTINUE: ${ctaTarget.modeTitle} #${ctaTarget.nextNum}`;
+        } else if (firstUnfinished) {
+          ctaText = es
+            ? `EMPEZAR: ${ctaTarget.modeTitle} #${ctaTarget.nextNum}`
+            : `START: ${ctaTarget.modeTitle} #${ctaTarget.nextNum}`;
+        } else {
+          ctaText = es ? `REPETIR: ${ctaTarget.modeTitle}` : `REPLAY: ${ctaTarget.modeTitle}`;
+        }
+      }
+
+      stripEl.innerHTML =
+        `<div class="fa-lm-hub-left">` +
+        `<div class="fa-lm-hub-title-row">` +
+        `<span class="fa-lm-hub-icon"><span class="material-symbols-outlined" style="font-size:17px" aria-hidden="true">${iconName}</span></span>` +
+        `<span class="fa-lm-hub-label">${escapeHtml(stripLabel)}</span>` +
+        `</div>` +
+        `<div class="fa-lm-hub-bar-wrap">` +
+        `<div class="fa-lm-hub-track"><div class="fa-lm-hub-fill" role="progressbar" aria-label="${escapeHtml(stripLabel)}" aria-valuemin="0" aria-valuemax="${totalPuzzles}" aria-valuenow="${totalSolved}" style="width:${fillPct}%"></div></div>` +
+        `<span class="fa-lm-hub-count">${escapeHtml(stripCount)}</span>` +
+        `</div></div>` +
+        (ctaTarget
+          ? `<a id="fa-lm-hub-continue-cta" class="fa-lm-hub-cta" href="${escapeHtml(ctaHref)}"><span>${escapeHtml(ctaText)}</span><span class="material-symbols-outlined" style="font-size:16px" aria-hidden="true">arrow_forward</span></a>`
+          : '');
+      if (stripEl.classList) stripEl.classList.remove('hidden');
+    }
+
+    return { leagueSlug, totalSolved, totalPuzzles, resumeTarget: firstResume || firstUnfinished };
+  }
+
   function installRuntimeWrappers() {
     if (typeof window === 'undefined') return;
     window.FootyUI = window.FootyUI || {};
@@ -294,10 +687,13 @@
     const origBuildBit = window.FootyUI.buildBackInTimeLinks;
 
     if (typeof origStorage === 'function' && !origStorage.__faLeagueWrapped) {
-      function ScopedFootyStorage(gameId) {
+      function ScopedFootyStorage(gameId, opts) {
+        if (opts && opts.dailyOnly) {
+          return new origStorage(gameId, opts);
+        }
         const scopedId =
           activeState && activeState.gameId === gameId ? activeState.storageGameId : gameId;
-        return new origStorage(scopedId);
+        return new origStorage(scopedId, opts);
       }
       ScopedFootyStorage.__faLeagueWrapped = true;
       window.FootyUI.FootyStorage = ScopedFootyStorage;
@@ -389,6 +785,7 @@
               puzzleId: entry.id || puzzleNum,
               matchId: entry.match_id || '',
               storageGameId: `${gameId}_league_${parsed.league}`,
+              puzzles,
             };
 
             if (typeof window !== 'undefined') {
@@ -415,7 +812,8 @@
             if (typeof window !== 'undefined' && window.FootyLeagueMode) {
               window.FootyLeagueMode.active = null;
             }
-            return origBoot(opts, startFn);
+            renderErrorBanner(parsed, opts, startFn, origBoot);
+            return null;
           });
       }
       wrappedBootGamePermalink.__faLeagueWrapped = true;
@@ -429,6 +827,8 @@
     resolveLeaguePackUrl,
     selectPuzzleIndex,
     buildPuzzleHref,
+    getPackProgress,
+    hydrateLeagueHub,
     get active() {
       return activeState;
     },
@@ -446,5 +846,12 @@
   if (typeof window !== 'undefined') {
     window.FootyLeagueMode = api;
     installRuntimeWrappers();
+    if (typeof document !== 'undefined') {
+      if (document.readyState !== 'loading') {
+        hydrateLeagueHub();
+      } else if (typeof document.addEventListener === 'function') {
+        document.addEventListener('DOMContentLoaded', hydrateLeagueHub, { once: true });
+      }
+    }
   }
 })();

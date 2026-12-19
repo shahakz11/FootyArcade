@@ -3037,6 +3037,41 @@ footer {
 .fa-modal-all-done-cta:hover {
   background: rgba(0, 255, 135, 0.18);
 }
+.fa-modal-league-hub-link {
+  margin-top: 0.45rem;
+  width: 100%;
+  min-height: 36px;
+  padding: 0.4rem 0.75rem;
+  border-radius: 0.625rem;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: #d1d5db;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  font-family:
+    ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Monaco,
+    Consolas,
+    monospace;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-decoration: none;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease,
+    border-color 0.15s ease;
+}
+.fa-modal-league-hub-link:hover {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.24);
+  color: #ffffff;
+}
 .fa-modal-share-actions {
   display: flex !important;
   align-items: center;

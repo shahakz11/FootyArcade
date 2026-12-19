@@ -205,8 +205,22 @@ export function openStatsModal(explicitGameId, triggerEl) {
           })
           .join('')}</div>`;
 
-  const footerHiddenCls = data.hasPlayedToday ? '' : ' hidden';
-  const countdownInitial = data.hasPlayedToday ? formatTimeUntilNextUtcDay() : '00:00:00';
+  const activeLeague =
+    typeof window !== 'undefined' &&
+    window.FootyLeagueMode &&
+    window.FootyLeagueMode.active &&
+    window.FootyLeagueMode.active.gameId === gameId
+      ? window.FootyLeagueMode.active
+      : null;
+  const modalSubtitle =
+    activeLeague && activeLeague.leagueName
+      ? `${activeLeague.leagueName} • ${statsTitle}`
+      : statsTitle;
+  const showDailyFooter = !activeLeague && data.hasPlayedToday;
+  const footerHiddenCls = showDailyFooter ? '' : ' hidden';
+  const countdownInitial = showDailyFooter ? formatTimeUntilNextUtcDay() : '00:00:00';
+  const leagueAttr =
+    activeLeague && activeLeague.slug ? ` data-league="${escapeStatsHtml(activeLeague.slug)}"` : '';
 
   let modal = $id('stats-modal');
   if (!modal) {
@@ -232,9 +246,9 @@ export function openStatsModal(explicitGameId, triggerEl) {
     .join('');
 
   modal.innerHTML =
-    `<section class="fa-modal-card fa-stats-card" data-stats-game="${escapeStatsHtml(gameId)}">` +
+    `<section class="fa-modal-card fa-stats-card" data-stats-game="${escapeStatsHtml(gameId)}"${leagueAttr}>` +
     `<div class="fa-stats-header"><div><h2 id="stats-modal-title" class="font-headline fa-stats-title">${escapeStatsHtml(gameTitle)}</h2>` +
-    `<p class="fa-stats-subtitle">${escapeStatsHtml(statsTitle)}</p></div>` +
+    `<p class="fa-stats-subtitle">${escapeStatsHtml(modalSubtitle)}</p></div>` +
     `<button id="stats-close-btn" type="button" class="fa-stats-close-btn" aria-label="${escapeStatsHtml(closeAria)}">${statsSvg(20, 2, 'M6 18L18 6M6 6l12 12')}</button></div>` +
     `<div class="fa-stats-strip" role="group" aria-label="${escapeStatsHtml(statsTitle)}">${metricsHtml}</div>` +
     `<div class="fa-stats-dist"><h3 class="fa-stats-dist-title">${escapeStatsHtml(distTitle)}</h3>${distBodyHtml}</div>` +
@@ -277,7 +291,7 @@ export function openStatsModal(explicitGameId, triggerEl) {
   }
 
   stopStatsCountdown();
-  if (data.hasPlayedToday) {
+  if (showDailyFooter) {
     statsCountdownInterval = setInterval(() => {
       const timerEl = $id('stats-countdown-timer');
       if (timerEl) {

@@ -6,10 +6,22 @@ import { getGamePuzzleNum, resolveIsBackInTime } from './registry.js';
 // ────────────────────────────────────────────────────────
 /**
  * @param {string} gameId — e.g. "top_transfers"
+ * @param {{ dailyOnly?: boolean }} [opts]
  */
-export function FootyStorage(gameId) {
-  const KEY = `footy_v2_${gameId}`;
-  const INPROGRESS_KEY = `footy_v2_${gameId}_inprogress`;
+export function FootyStorage(gameId, opts) {
+  const activeLeague =
+    !(opts && opts.dailyOnly) &&
+    typeof window !== 'undefined' &&
+    window.FootyLeagueMode &&
+    window.FootyLeagueMode.active;
+  const isLeagueScoped = Boolean(
+    activeLeague && activeLeague.gameId === gameId && activeLeague.slug
+  );
+  const scopedId = isLeagueScoped
+    ? activeLeague.storageGameId || `${gameId}_league_${activeLeague.slug}`
+    : gameId;
+  const KEY = `footy_v2_${scopedId}`;
+  const INPROGRESS_KEY = `footy_v2_${scopedId}_inprogress`;
   let cachedMainRaw = undefined;
   let cachedMainData = null;
   let cachedInProgressRaw = undefined;
@@ -227,7 +239,7 @@ export function FootyStorage(gameId) {
     const histKey = archiveMode ? `bit_${puzzleNum}` : String(puzzleNum);
     const res = d.history[histKey] || null;
     // Strict date verification: ignore stale results from previous calendar dates or missing dates
-    if (res && !archiveMode && res.date !== todayStr()) {
+    if (res && !archiveMode && !isLeagueScoped && res.date !== todayStr()) {
       return null;
     }
     return res;
@@ -256,7 +268,7 @@ export function FootyStorage(gameId) {
   let lastArchiveWriteTs = 0;
 
   function getArchiveInProgressKey() {
-    return `footy_v2_${gameId}_inprogress_bit`;
+    return `footy_v2_${scopedId}_inprogress_bit`;
   }
 
   function loadArchiveInProgressMap() {
@@ -435,14 +447,15 @@ export function FootyStorage(gameId) {
     const today = todayStr();
     const histKey = archiveMode ? `bit_${puzzleNum}` : String(puzzleNum);
     const existing = d.history[histKey];
-    if (existing && (archiveMode || existing.date === today)) {
+    if (existing && (archiveMode || isLeagueScoped || existing.date === today)) {
       return Object.assign({}, d, { streak: getActiveStreak(d) });
     }
     const resolvedOutcome = outcome || (won ? 'win' : 'loss');
     const isPartial = resolvedOutcome === 'partial';
 
     if (!archiveMode) {
-      const isConsecutiveDay = utcDayDiff(d.lastPlayedDate, today) === 1;
+      const dayDiff = utcDayDiff(d.lastPlayedDate, today);
+      const isConsecutiveDay = dayDiff === 1 || (isLeagueScoped && dayDiff === 0);
       d.played++;
       if (won) {
         d.won++;
