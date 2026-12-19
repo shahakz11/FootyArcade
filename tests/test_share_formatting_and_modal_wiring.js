@@ -235,6 +235,8 @@ function createMockWindow(opts = {}) {
       return 1;
     },
     clearTimeout: () => {},
+    setInterval: () => 1,
+    clearInterval: () => {},
     URL,
     URLSearchParams,
     console,
@@ -985,8 +987,9 @@ async function runAsyncModalTests() {
     );
     assert.ok(webShareTelemetry, 'Successful Web Share must track method: "web_share"');
 
-    // 2) AbortError dismissal produces no toast and no clipboard fallback
+    // 2) AbortError dismissal produces no toast, no clipboard fallback, and emits native_share_cancelled
     envMob.advanceTime(700);
+    envMob.fetchCalls.length = 0;
     nextShareImpl = () => {
       const err = new Error('Share canceled');
       err.name = 'AbortError';
@@ -1006,6 +1009,50 @@ async function runAsyncModalTests() {
       toastContainerAbort ? toastContainerAbort.children.length : 0,
       0,
       'AbortError must not display any toast'
+    );
+    const abortEvents = envMob.fetchCalls
+      .map((c) => (c.init && c.init.body ? JSON.parse(c.init.body) : null))
+      .filter((b) => b && b.eventName === 'share');
+    assert.strictEqual(abortEvents.length, 1, 'AbortError must emit 1 share event');
+    assert.strictEqual(
+      abortEvents[0].method,
+      'native_share_cancelled',
+      'AbortError must emit method: "native_share_cancelled"'
+    );
+    assert.strictEqual(
+      abortEvents[0].shareChannel,
+      'web_share',
+      'AbortError must preserve resolved webShareSource as shareChannel'
+    );
+    assert.strictEqual(
+      abortEvents[0].shareUrl,
+      'https://playmaker.best/games/top_transfers_p97.html?utm_source=web_share&utm_medium=social_share&utm_campaign=top_transfers',
+      'AbortError must preserve resolved shareUrl'
+    );
+
+    // 2b) Synchronous AbortError throw also emits native_share_cancelled without clipboard fallback
+    envMob.advanceTime(700);
+    envMob.fetchCalls.length = 0;
+    nextShareImpl = () => {
+      const err = new Error('Sync share canceled');
+      err.name = 'AbortError';
+      throw err;
+    };
+    FootyUIMob.share(shareOpts);
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.strictEqual(
+      envMob.clipboardWrites.length,
+      0,
+      'Sync AbortError must not trigger fallback clipboard write'
+    );
+    const syncAbortEvents = envMob.fetchCalls
+      .map((c) => (c.init && c.init.body ? JSON.parse(c.init.body) : null))
+      .filter((b) => b && b.eventName === 'share');
+    assert.strictEqual(syncAbortEvents.length, 1, 'Sync AbortError must emit 1 share event');
+    assert.strictEqual(
+      syncAbortEvents[0].method,
+      'native_share_cancelled',
+      'Sync AbortError must emit method: "native_share_cancelled"'
     );
 
     // 3) Non-abort error falls back to clipboard copy
@@ -1118,6 +1165,7 @@ async function runAsyncModalTests() {
       url: 'https://playmaker.best/games/top_transfers.html',
       rejectClipboard: true,
     });
+    envFail.mockWin.localStorage.setItem('playmaker_cookie_consent', 'granted');
     envFail.mockWin.document.execCommand = () => false;
     const { FootyUI: FootyUIFail } = loadFootyEnv(envFail.mockWin);
 
@@ -1176,8 +1224,33 @@ async function runAsyncModalTests() {
     );
 
     // Click SHARE when both writeText() and execCommand('copy') fail
+    envFail.fetchCalls.length = 0;
     shareBtnF.onclick({ preventDefault: () => {} });
     await new Promise((resolve) => setImmediate(resolve));
+
+    const failShareEvents = envFail.fetchCalls
+      .map((c) => (c.init && c.init.body ? JSON.parse(c.init.body) : null))
+      .filter((b) => b && b.eventName === 'share');
+    assert.strictEqual(
+      failShareEvents.length,
+      1,
+      'Failed clipboard copy must emit exactly 1 share event'
+    );
+    assert.strictEqual(
+      failShareEvents[0].method,
+      'manual_copy_fallback',
+      'Failed clipboard copy must emit method: "manual_copy_fallback", never "clipboard"'
+    );
+    assert.strictEqual(
+      failShareEvents.filter((e) => e.method === 'clipboard').length,
+      0,
+      'Failed clipboard copy must emit zero method: "clipboard" events'
+    );
+    assert.strictEqual(
+      failShareEvents[0].share_surface,
+      'result_modal_share_btn',
+      'Failed share from #modal-share-btn must still carry share_surface'
+    );
 
     const toastContainerF = envFail.mockWin.document.body.children.find(
       (c) => c.id === 'fa-toast-container'
@@ -1207,7 +1280,155 @@ async function runAsyncModalTests() {
       'Manual copy textarea must contain the exact share card text with permanent URL'
     );
     console.log(
-      '  ✓ Verified error toast + pre-selected manual copy box on total clipboard failure and modal share row layout'
+      '  ✓ Verified error toast + pre-selected manual copy box + manual_copy_fallback telemetry on total clipboard failure'
+    );
+  }
+
+  // Test 3f: Distinct share_surface attribution across all 5 triggers + clipboard success telemetry + stats-share-btn lives preservation
+  {
+    const envSurf = createMockWindow({
+      lang: 'en',
+      url: 'https://playmaker.best/games/top_transfers.html',
+    });
+    envSurf.mockWin.localStorage.setItem('playmaker_cookie_consent', 'granted');
+    const { FootyUI: FootyUISurf } = loadFootyEnv(envSurf.mockWin);
+
+    const modalS = envSurf.registerEl(createMockElement('result-modal', 'div'));
+    const cardS = createMockElement('modal-card-surf', 'div');
+    cardS.classList.add('fa-modal-card');
+    const actionRowS = createMockElement('modal-actions-surf', 'div');
+    const shareBtnS = envSurf.registerEl(createMockElement('modal-share-btn', 'button'));
+    actionRowS.appendChild(shareBtnS);
+    cardS.appendChild(actionRowS);
+    modalS.appendChild(cardS);
+
+    const origActionInsertS = actionRowS.insertBefore.bind(actionRowS);
+    actionRowS.insertBefore = (node, ref) => {
+      envSurf.registerEl(node);
+      return origActionInsertS(node, ref);
+    };
+    const origCardInsertS = cardS.insertBefore.bind(cardS);
+    cardS.insertBefore = (node, ref) => {
+      envSurf.registerEl(node);
+      return origCardInsertS(node, ref);
+    };
+
+    const modalCtrlS = new FootyUISurf.FootyModal({ modalId: 'result-modal' });
+    modalCtrlS.show({
+      gameId: 'top_transfers',
+      puzzleNum: 97,
+      won: true,
+      outcome: 'win',
+      score: 10,
+      maxScore: 10,
+      lives: 3,
+      initialLives: 5,
+    });
+
+    const emojiPreviewS = envSurf.mockWin.document.getElementById('modal-emoji-preview');
+    const copyBtnS = envSurf.mockWin.document.getElementById('modal-copy-btn');
+    const waBtnS = envSurf.mockWin.document.getElementById('modal-whatsapp-btn');
+
+    const getLastShareEvent = () => {
+      const shareEvents = envSurf.fetchCalls
+        .map((c) => (c.init && c.init.body ? JSON.parse(c.init.body) : null))
+        .filter((b) => b && b.eventName === 'share');
+      return shareEvents[shareEvents.length - 1];
+    };
+
+    // 1) #modal-emoji-preview
+    envSurf.fetchCalls.length = 0;
+    emojiPreviewS.onclick();
+    await new Promise((resolve) => setImmediate(resolve));
+    const emojiEv = getLastShareEvent();
+    assert.strictEqual(emojiEv.method, 'clipboard');
+    assert.strictEqual(emojiEv.share_surface, 'result_modal_emoji_preview');
+
+    // 2) #modal-copy-btn
+    envSurf.advanceTime(700);
+    envSurf.fetchCalls.length = 0;
+    copyBtnS.onclick({ preventDefault: () => {} });
+    await new Promise((resolve) => setImmediate(resolve));
+    const copyEv = getLastShareEvent();
+    assert.strictEqual(copyEv.method, 'clipboard');
+    assert.strictEqual(copyEv.share_surface, 'result_modal_copy_btn');
+
+    // 3) #modal-share-btn
+    envSurf.advanceTime(700);
+    envSurf.fetchCalls.length = 0;
+    shareBtnS.onclick({ preventDefault: () => {} });
+    await new Promise((resolve) => setImmediate(resolve));
+    const shareBtnEv = getLastShareEvent();
+    assert.strictEqual(shareBtnEv.method, 'clipboard');
+    assert.strictEqual(shareBtnEv.share_surface, 'result_modal_share_btn');
+
+    // 4) #modal-whatsapp-btn
+    envSurf.advanceTime(700);
+    envSurf.fetchCalls.length = 0;
+    waBtnS.onclick({ preventDefault: () => {} });
+    const waEv = getLastShareEvent();
+    assert.strictEqual(waEv.method, 'whatsapp');
+    assert.strictEqual(waEv.share_surface, 'result_modal_whatsapp_btn');
+
+    // 5) #stats-share-btn (when runtimeState.lastEndGameOpts is absent, preserves lives from todayResult)
+    const envStats = createMockWindow({
+      lang: 'en',
+      url: 'https://playmaker.best/games/top_transfers.html',
+    });
+    envStats.mockWin.localStorage.setItem('playmaker_cookie_consent', 'granted');
+    const todayIso = new Date().toISOString().slice(0, 10);
+    envStats.mockWin.localStorage.setItem(
+      'footy_v2_top_transfers',
+      JSON.stringify({
+        played: 1,
+        won: 1,
+        streak: 1,
+        bestStreak: 1,
+        lastPlayedDate: todayIso,
+        lastPuzzleNum: 97,
+        history: {
+          97: { won: true, outcome: 'win', score: 10, maxScore: 10, lives: 3, date: todayIso },
+        },
+      })
+    );
+    const statsModalEl = envStats.registerEl(createMockElement('stats-modal', 'div'));
+    const statsShareBtnEl = envStats.registerEl(createMockElement('stats-share-btn', 'button'));
+    statsModalEl.querySelector = (sel) => {
+      if (sel === '#stats-share-btn') return statsShareBtnEl;
+      return null;
+    };
+    const { FootyUI: FootyUIStats } = loadFootyEnv(envStats.mockWin);
+    FootyUIStats.openStatsModal();
+    envStats.fetchCalls.length = 0;
+    statsShareBtnEl.dispatchEvent('click', { preventDefault: () => {} });
+    await new Promise((resolve) => setImmediate(resolve));
+
+    const statsShareEvents = envStats.fetchCalls
+      .map((c) => (c.init && c.init.body ? JSON.parse(c.init.body) : null))
+      .filter((b) => b && b.eventName === 'share');
+    assert.strictEqual(
+      statsShareEvents.length,
+      1,
+      '#stats-share-btn must emit 1 share event on successful clipboard copy'
+    );
+    assert.strictEqual(statsShareEvents[0].method, 'clipboard');
+    assert.strictEqual(
+      statsShareEvents[0].share_surface,
+      'stats_modal_share_btn',
+      '#stats-share-btn must emit share_surface: "stats_modal_share_btn"'
+    );
+    assert.strictEqual(
+      statsShareEvents[0].lives,
+      3,
+      '#stats-share-btn must preserve lives from todayResult when lastEndGameOpts is absent'
+    );
+    assert.ok(
+      envStats.clipboardWrites[0].includes('❤️ 3 left'),
+      '#stats-share-btn share card text must include preserved lives from todayResult'
+    );
+
+    console.log(
+      '  ✓ Verified distinct share_surface values for all 5 triggers and #stats-share-btn lives preservation'
     );
   }
 }

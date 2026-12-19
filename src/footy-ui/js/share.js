@@ -101,7 +101,8 @@ export function buildShareUrl(rawUrl, source, gameId, puzzleNum) {
 }
 
 function _trackShareEvent(method, shareChannel, shareUrl, gameId, opts) {
-  trackEvent('share', {
+  const shareSurface = (opts && (opts.shareSurface || opts.share_surface)) || '';
+  const eventParams = {
     method,
     shareChannel,
     shareUrl,
@@ -112,7 +113,11 @@ function _trackShareEvent(method, shareChannel, shareUrl, gameId, opts) {
     score: opts.score,
     maxScore: opts.maxScore,
     lives: opts.lives,
-  });
+  };
+  if (shareSurface) {
+    eventParams.share_surface = shareSurface;
+  }
+  trackEvent('share', eventParams);
 }
 
 export function buildShareText(opts, source) {
@@ -418,15 +423,30 @@ function isMobileOrTouchDevice() {
 function _performClipboardShare(opts, shareSource, resolvedGameId, resolvedPuzzleNum) {
   const text = buildShareText(opts, shareSource);
   const shareUrl = buildShareUrl(opts.url, shareSource, resolvedGameId, resolvedPuzzleNum);
-  _trackShareEvent('clipboard', shareSource, shareUrl, resolvedGameId, opts);
   const copiedMsg = _tKey('copied_toast', 'Copied result to clipboard!');
-  if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard
-      .writeText(text)
-      .then(() => toast(copiedMsg, 'success'))
-      .catch(() => _fallbackShare(text));
+  const runFallback = () => {
+    const copied = _fallbackShare(text);
+    _trackShareEvent(
+      copied ? 'clipboard' : 'manual_copy_fallback',
+      shareSource,
+      shareUrl,
+      resolvedGameId,
+      opts
+    );
+  };
+  if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+    try {
+      Promise.resolve(navigator.clipboard.writeText(text))
+        .then(() => {
+          toast(copiedMsg, 'success');
+          _trackShareEvent('clipboard', shareSource, shareUrl, resolvedGameId, opts);
+        })
+        .catch(runFallback);
+    } catch (_) {
+      runFallback();
+    }
   } else {
-    _fallbackShare(text);
+    runFallback();
   }
 }
 
@@ -471,12 +491,24 @@ export function share(opts) {
           _trackShareEvent('web_share', webShareSource, shareUrl, resolvedGameId, opts);
         })
         .catch((err) => {
-          if (err && err.name === 'AbortError') return;
+          if (err && err.name === 'AbortError') {
+            _trackShareEvent(
+              'native_share_cancelled',
+              webShareSource,
+              shareUrl,
+              resolvedGameId,
+              opts
+            );
+            return;
+          }
           _performClipboardShare(opts, fallbackSource, resolvedGameId, resolvedPuzzleNum);
         });
       return;
     } catch (err) {
-      if (err && err.name === 'AbortError') return;
+      if (err && err.name === 'AbortError') {
+        _trackShareEvent('native_share_cancelled', webShareSource, shareUrl, resolvedGameId, opts);
+        return;
+      }
     }
   }
 
@@ -632,7 +664,7 @@ function _fallbackShare(text) {
 
   if (copied) {
     toast(_tKey('copied_toast', 'Copied to clipboard!'), 'success');
-    return;
+    return true;
   }
 
   const isEs = isSpanishLocale();
@@ -648,4 +680,5 @@ function _fallbackShare(text) {
     'error'
   );
   _showManualCopyBox(text);
+  return false;
 }

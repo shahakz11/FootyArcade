@@ -462,7 +462,8 @@ export function FootyModal(cfg) {
           : '';
       emojiPreviewEl.innerHTML = `<div class="text-[10px] uppercase font-mono tracking-widest text-on-surface-variant mb-1 flex items-center justify-center gap-1"><span>${cardLabel}</span>${linkGlyph}</div><div class="whitespace-pre-line font-medium">${emojiGrid}</div>`;
       emojiPreviewEl.title = cardTitle;
-      emojiPreviewEl.onclick = () => share(opts);
+      emojiPreviewEl.onclick = () =>
+        share(Object.assign({}, opts, { shareSurface: 'result_modal_emoji_preview' }));
     }
 
     // Share Action Row: SHARE | COPY | WHATSAPP positioned directly below #modal-emoji-preview and above #bit-wrapper
@@ -534,19 +535,21 @@ export function FootyModal(cfg) {
     if (waBtn) {
       waBtn.onclick = (e) => {
         e.preventDefault();
-        shareWhatsApp(opts);
+        shareWhatsApp(Object.assign({}, opts, { shareSurface: 'result_modal_whatsapp_btn' }));
       };
     }
     if (copyBtn) {
       copyBtn.onclick = (e) => {
         e.preventDefault();
-        share(Object.assign({}, opts, { forceClipboard: true }));
+        share(
+          Object.assign({}, opts, { forceClipboard: true, shareSurface: 'result_modal_copy_btn' })
+        );
       };
     }
     if (shareBtn) {
       shareBtn.onclick = (e) => {
         e.preventDefault();
-        share(opts);
+        share(Object.assign({}, opts, { shareSurface: 'result_modal_share_btn' }));
       };
     }
 
