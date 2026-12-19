@@ -230,6 +230,15 @@ function loadOutreachSandbox({
     console: { log: () => {}, warn: () => {}, error: () => {} },
     Logger: { log: () => {} },
     Utilities: { sleep: () => {} },
+    LockService: {
+      getScriptLock: () => ({
+        tryLock: () => true,
+        releaseLock: () => {},
+      }),
+    },
+    MailApp: {
+      getRemainingDailyQuota: () => 100,
+    },
     PropertiesService: {
       getScriptProperties: () => ({
         getProperty: (key) => (key === 'OUTREACH_API_TOKEN' ? apiToken : null),
