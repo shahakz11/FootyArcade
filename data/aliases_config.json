@@ -22,7 +22,6 @@
         "display_name": "AS Monaco",
         "aliases": [
           "Monaco",
-          "Monaco C",
           "Association sportive de Monaco"
         ],
         "hidden": false
@@ -30,16 +29,14 @@
       {
         "display_name": "Ipswich Town",
         "aliases": [
-          "Ipswich",
-          "Ipswich Town Yo"
+          "Ipswich"
         ],
         "hidden": false
       },
       {
         "display_name": "Inter Miami",
         "aliases": [
-          "Inter Miami CF",
-          "Miami 2"
+          "Inter Miami CF"
         ],
         "hidden": false
       },
@@ -93,7 +90,6 @@
         "aliases": [
           "PSV",
           "PSV '35",
-          "PSV Amateurs",
           "Eindhovense Voetbalvereniging Philips Sport Vereniging"
         ],
         "hidden": false
@@ -102,8 +98,6 @@
         "display_name": "Ajax",
         "aliases": [
           "Ajax Amsterdam",
-          "Ajax Am. 2",
-          "Ajax Amateurs",
           "AFC Ajax"
         ],
         "hidden": false
@@ -118,8 +112,7 @@
       {
         "display_name": "Liverpool",
         "aliases": [
-          "Liverpool FC",
-          "Liverpool U23"
+          "Liverpool FC"
         ],
         "hidden": false
       },
@@ -127,8 +120,7 @@
         "display_name": "Valencia",
         "aliases": [
           "Valencia CF",
-          "Valencia S. A. D",
-          "Valencia You"
+          "Valencia S. A. D"
         ],
         "hidden": false
       },
@@ -136,24 +128,19 @@
         "display_name": "Real Betis",
         "aliases": [
           "Real Betis Balompié",
-          "Real Betis Balompié S.A.D",
-          "Betis C",
-          "Betis Deportivo"
+          "Real Betis Balompié S.A.D"
         ],
         "hidden": false
       },
       {
         "display_name": "Aston Villa",
-        "aliases": [
-          "Aston Villa U21"
-        ],
+        "aliases": [],
         "hidden": false
       },
       {
         "display_name": "Leicester City",
         "aliases": [
           "Leicester",
-          "Leicester U23",
           "Leicester SA"
         ],
         "hidden": false
@@ -193,7 +180,6 @@
         "display_name": "Juventus",
         "aliases": [
           "Juventus FC",
-          "Juve Next Gen",
           "Juve E"
         ],
         "hidden": false
@@ -209,8 +195,7 @@
       {
         "display_name": "Villarreal",
         "aliases": [
-          "Villarreal CF",
-          "Villarreal CF B"
+          "Villarreal CF"
         ],
         "hidden": false
       },
@@ -232,7 +217,6 @@
       {
         "display_name": "Athletic Club",
         "aliases": [
-          "Bilbao Athletic",
           "Athletic Bilbao",
           "Bilbao",
           "Athletic"
@@ -243,9 +227,7 @@
         "display_name": "Real Sociedad",
         "aliases": [
           "R. Sociedad",
-          "Real Sociedad de Fútbol S.A.D",
-          "Real Sociedad C",
-          "Real Sociedad Y"
+          "Real Sociedad de Fútbol S.A.D"
         ],
         "hidden": false
       },
@@ -253,9 +235,6 @@
         "display_name": "Sevilla",
         "aliases": [
           "Sevilla FC",
-          "Sevilla Atl",
-          "Sevilla C",
-          "Sevilla D",
           "Sevilla S.A.D"
         ],
         "hidden": false
@@ -277,9 +256,6 @@
       {
         "display_name": "Benfica",
         "aliases": [
-          "Benfica B",
-          "Benfica S15",
-          "Benfica S17",
           "SL Benfica"
         ],
         "hidden": false
@@ -294,8 +270,6 @@
       {
         "display_name": "Paris Saint-Germain",
         "aliases": [
-          "Paris SG U19",
-          "Paris SG B",
           "PSG"
         ],
         "hidden": false
@@ -304,7 +278,6 @@
         "display_name": "Lyon",
         "aliases": [
           "Olympique Lyon",
-          "Olymp. Lyon B",
           "Lyon Décines"
         ],
         "hidden": false
@@ -319,9 +292,7 @@
       {
         "display_name": "Manchester City",
         "aliases": [
-          "Man City",
-          "Man City U21",
-          "Man City U23"
+          "Man City"
         ],
         "hidden": false
       },
@@ -354,7 +325,6 @@
         "display_name": "Chelsea",
         "aliases": [
           "Chelsea FC",
-          "Chelsea U23",
           "In. Chelsea"
         ],
         "hidden": false
@@ -369,7 +339,6 @@
       {
         "display_name": "Real Madrid",
         "aliases": [
-          "Real Madrid C",
           "Real Madrid Dep"
         ],
         "hidden": false
@@ -377,14 +346,9 @@
       {
         "display_name": "Barcelona",
         "aliases": [
-          "Barcelona Atl",
-          "Barcelona Atlco",
-          "Barcelona C",
           "FC Barcelona",
           "Futbol Barcelona",
-          "Barça Atlètic",
-          "Barça",
-          "Barça Amat"
+          "Barça"
         ],
         "hidden": false
       },

@@ -10,6 +10,7 @@ interface ComparisonCardProps {
   statMargin?: string;
   criterion?: string;
   localFrame: number;
+  decisionOffsetFrames?: number;
 }
 
 export const ComparisonCard: React.FC<ComparisonCardProps> = ({
@@ -20,8 +21,10 @@ export const ComparisonCard: React.FC<ComparisonCardProps> = ({
   statMargin,
   criterion,
   localFrame,
+  decisionOffsetFrames,
 }) => {
   const { fps } = useVideoConfig();
+  const [failedPortraitSrc, setFailedPortraitSrc] = React.useState<string | null>(null);
 
   // Spring entry physics for the card
   const enterSpring = spring({
@@ -36,10 +39,12 @@ export const ComparisonCard: React.FC<ComparisonCardProps> = ({
   const translateY = interpolate(enterSpring, [0, 1], [60, 0]);
   const entryOpacity = interpolate(enterSpring, [0, 1], [0, 1]);
 
+  const resolvedDecisionOffsetFrames = decisionOffsetFrames ?? Math.round(1.2 * fps);
+
   // Decision spring animation (after decision point)
   const decisionSpring = isDecided
     ? spring({
-        frame: Math.max(0, localFrame - 36),
+        frame: Math.max(0, localFrame - resolvedDecisionOffsetFrames),
         fps,
         config: {
           damping: 12,
@@ -68,7 +73,15 @@ export const ComparisonCard: React.FC<ComparisonCardProps> = ({
     ? crestPath
     : staticFile(crestPath || 'assets/badges/real_madrid.png');
 
-  const imageUrl = player.imageUrl || player.image_url || '';
+  const rawImageUrl = (player.imageUrl || player.image_url || '').trim();
+  const portraitSrc = rawImageUrl
+    ? rawImageUrl.startsWith('http://') ||
+      rawImageUrl.startsWith('https://') ||
+      rawImageUrl.startsWith('data:')
+      ? rawImageUrl
+      : staticFile(rawImageUrl.replace(/^\/+/, ''))
+    : '';
+  const showPortrait = Boolean(portraitSrc) && failedPortraitSrc !== portraitSrc;
   const shirtNum = player.shirtNumber ?? player.shirt_number;
   const flag = player.flag || '⚽';
   const position = player.position || 'Player';
@@ -209,9 +222,11 @@ export const ComparisonCard: React.FC<ComparisonCardProps> = ({
           }}
         />
 
-        {imageUrl ? (
+        {showPortrait ? (
           <Img
-            src={imageUrl}
+            src={portraitSrc}
+            maxRetries={1}
+            onError={() => setFailedPortraitSrc(portraitSrc)}
             style={{
               maxHeight: 240,
               maxWidth: 220,

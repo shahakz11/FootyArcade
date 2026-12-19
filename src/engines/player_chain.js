@@ -943,16 +943,57 @@ FootyUI.bootGamePermalink(
           puzzleNum: activeGameData.puzzle_num,
           theme: `Target Player: ${activeGameData.target_player}`,
           context: `Player Chain Step ${currStep.step_number}. Constraint: Must have played for ${activeClubsStr}.`,
-          onVarAccepted: (res) => {
-            handleVarApproved(matchedEntry, res);
-          },
+          onVarAccepted: (res) => handleVarApproved(matchedEntry, res),
         });
 
         // onDead will trigger endGame(false) if out of lives
       }
     }
 
-    function handleVarApproved(matchedEntry, _res) {
+    function handleVarApproved(matchedEntry, res) {
+      if (!res || typeof res !== 'object') return false;
+      const currStep =
+        activeGameData && Array.isArray(activeGameData.steps)
+          ? activeGameData.steps[activeStepIndex]
+          : null;
+      if (
+        !currStep ||
+        !Array.isArray(currStep.active_clubs) ||
+        currStep.active_clubs.length === 0
+      ) {
+        return false;
+      }
+
+      const normVal = (s) =>
+        typeof FootyUI !== 'undefined' && typeof FootyUI.normalizeStr === 'function'
+          ? FootyUI.normalizeStr(s || '')
+          : String(s || '')
+              .toLowerCase()
+              .trim();
+      const stripClub = (s) =>
+        normVal(s)
+          .replace(
+            /\b(?:fc|cf|afc|sc|ac|ssc|as|rc|cd|ud|sd|sv|vfb|vfl|rb|tsg|fk|sk|club|de|futbol)\b/g,
+            ' '
+          )
+          .replace(/\s+/g, ' ')
+          .trim();
+      const evidenceText = normVal(
+        [res.club, res.from_club, res.to_club, res.stat, res.reason].filter(Boolean).join(' ')
+      );
+      if (!evidenceText) return false;
+
+      const allClubsMatched = currStep.active_clubs.every((clubName) => {
+        const normClub = normVal(clubName);
+        if (!normClub) return false;
+        if (evidenceText.includes(normClub)) return true;
+        const coreClub = stripClub(clubName);
+        return Boolean(coreClub && coreClub.length >= 3 && evidenceText.includes(coreClub));
+      });
+      if (!allClubsMatched) {
+        return false;
+      }
+
       const matched =
         matchedEntry && typeof matchedEntry === 'object'
           ? matchedEntry.Name || matchedEntry.name || ''
@@ -965,7 +1006,6 @@ FootyUI.bootGamePermalink(
       if (wrongEl)
         wrongEl.textContent = document.querySelectorAll('#wrong-guesses-container > *').length;
 
-      const currStep = activeGameData.steps[activeStepIndex];
       guessedPlayers.push(matchedEntry);
       stepRecords[activeStepIndex] = {
         step_number: currStep.step_number,
@@ -988,6 +1028,7 @@ FootyUI.bootGamePermalink(
         updateActiveStepPanel();
         saveCurrentProgress();
       }
+      return true;
     }
 
     function skipCurrentStep() {
