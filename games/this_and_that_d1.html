@@ -106,6 +106,9 @@
             "url": "https://playmaker.best/",
             "logo": "https://playmaker.best/assets/logo.png"
           },
+          "publisher": {
+            "@id": "https://playmaker.best/#organization"
+          },
           "offers": {
             "@type": "Offer",
             "price": "0",
@@ -396,6 +399,37 @@
 <!-- GEO:ARTICLE_END -->
 
             <!-- GEO:HOWTO_FAQ_START -->
+            <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="quick-facts-heading">
+                <h2 id="quick-facts-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
+                    This &amp; That Quick Facts
+                </h2>
+                <div class="overflow-x-auto">
+                    <table aria-labelledby="quick-facts-heading" class="w-full text-left text-xs sm:text-sm font-mono text-on-surface-variant">
+                        <tbody class="divide-y divide-white/5">
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Format</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">Dual-criteria intersection board with club and position hints</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Lives</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">5 Lives</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Data Source</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">Transfermarkt &amp; Wikidata (updated to June 2026)</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Daily Reset</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">00:00 UTC</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">7-Day Archive</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">Last 7 days playable</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
             <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="howto-heading">
                 <h2 id="howto-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
                     How to Play This &amp; That
@@ -764,7 +798,7 @@
 
     
     <script id="daily-game-data">
-        const DAILY_THISANDTHAT_GAME = {"category": "club_nation", "statement_a": "Played for Sevilla", "statement_b": "Represented Italy internationally", "statement_a_es": "Jugó en el Sevilla", "statement_b_es": "Representó a Italia a nivel internacional", "total_answers": 7, "answer_names": ["Ciro Immobile", "Salvatore Sirigu", "Morgan De Sanctis", "Enzo Maresca", "Luca Cigarini", "Tiberio Guarente", "Marco Andreolli"], "answer_details": [{"name": "Ciro Immobile", "nationality": "Italy", "position": "Attack", "market_value": 80000000, "detail_a": "Played for Sevilla", "detail_b": "Represented Italy internationally", "detail_a_es": "Jugó en el Sevilla", "detail_b_es": "Representó a Italia a nivel internacional"}, {"name": "Salvatore Sirigu", "nationality": "Italy", "position": "Goalkeeper", "market_value": 21500000, "detail_a": "Played for Sevilla", "detail_b": "Represented Italy internationally", "detail_a_es": "Jugó en el Sevilla", "detail_b_es": "Representó a Italia a nivel internacional"}, {"name": "Morgan De Sanctis", "nationality": "Italy", "position": "Goalkeeper", "market_value": 8000000, "detail_a": "Played for Sevilla", "detail_b": "Represented Italy internationally", "detail_a_es": "Jugó en el Sevilla", "detail_b_es": "Representó a Italia a nivel internacional"}, {"name": "Enzo Maresca", "nationality": "Italy", "position": "Midfield", "market_value": 8000000, "detail_a": "Played for Sevilla", "detail_b": "Represented Italy internationally", "detail_a_es": "Jugó en el Sevilla", "detail_b_es": "Representó a Italia a nivel internacional"}, {"name": "Luca Cigarini", "nationality": "Italy", "position": "Midfield", "market_value": 8000000, "detail_a": "Played for Sevilla", "detail_b": "Represented Italy internationally", "detail_a_es": "Jugó en el Sevilla", "detail_b_es": "Representó a Italia a nivel internacional"}, {"name": "Tiberio Guarente", "nationality": "Italy", "position": "Midfield", "market_value": 5500000, "detail_a": "Played for Sevilla", "detail_b": "Represented Italy internationally", "detail_a_es": "Jugó en el Sevilla", "detail_b_es": "Representó a Italia a nivel internacional"}, {"name": "Marco Andreolli", "nationality": "Italy", "position": "Defender", "market_value": 4200000, "detail_a": "Played for Sevilla", "detail_b": "Represented Italy internationally", "detail_a_es": "Jugó en el Sevilla", "detail_b_es": "Representó a Italia a nivel internacional"}]};
+        const DAILY_THISANDTHAT_GAME = {"category": "club_nation", "statement_a": "Played for Sevilla", "statement_b": "Represented Italy internationally", "statement_a_es": "Jugó en el Sevilla", "statement_b_es": "Representó a Italia a nivel internacional", "total_answers": 8, "answer_names": ["Ciro Immobile", "Salvatore Sirigu", "Enzo Maresca", "Luca Cigarini", "Morgan De Sanctis", "Tiberio Guarente", "Marco Andreolli", "Renato"], "answer_details": [{"name": "Ciro Immobile", "nationality": "Italy", "position": "Attack", "market_value": 80000000}, {"name": "Salvatore Sirigu", "nationality": "Italy", "position": "Goalkeeper", "market_value": 21500000}, {"name": "Enzo Maresca", "nationality": "Italy", "position": "Midfield", "market_value": 8000000}, {"name": "Luca Cigarini", "nationality": "Italy", "position": "Midfield", "market_value": 8000000}, {"name": "Morgan De Sanctis", "nationality": "Italy", "position": "Goalkeeper", "market_value": 8000000}, {"name": "Tiberio Guarente", "nationality": "Italy", "position": "Midfield", "market_value": 5500000}, {"name": "Marco Andreolli", "nationality": "Italy", "position": "Defender", "market_value": 4200000}, {"name": "Renato", "nationality": "Italy", "position": "Goalkeeper", "market_value": 0}]};
         const GAME_NOTE = "Data updated to June 2026.";
         const PUZZLE_NUMBER    = 47;
         const PUZZLE_ID        = 47;

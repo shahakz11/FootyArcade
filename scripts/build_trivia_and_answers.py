@@ -1275,11 +1275,11 @@ def build_yesterday_answers_data(games, puzzle_for_offset_fn, build_date):
     }
 
 
-def render_trivia_hub(hubs_mod, questions_by_diff, games, lang="en"):
+def render_trivia_hub(hubs_mod, questions_by_diff, games, lang="en", date_modified=None):
     esc = hubs_mod.esc
     SITE_URL = hubs_mod.SITE_URL
     DATE_PUBLISHED = hubs_mod.DATE_PUBLISHED
-    DATE_MODIFIED = hubs_mod.DATE_MODIFIED
+    resolved_date_modified = hubs_mod.resolve_date_modified(date_modified)
 
     is_es = lang == "es"
     asset_prefix = "../../" if is_es else "../"
@@ -1427,7 +1427,7 @@ def render_trivia_hub(hubs_mod, questions_by_diff, games, lang="en"):
                 "url": canonical_url,
                 "inLanguage": lang,
                 "datePublished": DATE_PUBLISHED,
-                "dateModified": DATE_MODIFIED,
+                "dateModified": resolved_date_modified,
                 "isPartOf": {"@type": "WebSite", "name": "Playmaker", "url": home_url},
             },
             {
@@ -2164,18 +2164,23 @@ def generate_trivia_and_answer_hubs(
     answers_data = build_yesterday_answers_data(games, resolved_fn, resolved_date)
 
     written = []
+    date_modified = resolved_date.isoformat()
     written.append(
         hubs_mod.write_page(
             root_dir,
             TRIVIA_ROUTE["en_path"],
-            render_trivia_hub(hubs_mod, questions_by_diff, games, lang="en"),
+            render_trivia_hub(
+                hubs_mod, questions_by_diff, games, lang="en", date_modified=date_modified
+            ),
         )
     )
     written.append(
         hubs_mod.write_page(
             root_dir,
             TRIVIA_ROUTE["es_path"],
-            render_trivia_hub(hubs_mod, questions_by_diff, games, lang="es"),
+            render_trivia_hub(
+                hubs_mod, questions_by_diff, games, lang="es", date_modified=date_modified
+            ),
         )
     )
     written.append(

@@ -294,8 +294,12 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     maxScore: 6,
   });
 
-  assert.strictEqual(enEnv.fetchCalls.length, 1, 'trackGameEnd should send 1 webhook POST');
-  const webhookPayload = enEnv.fetchCalls[0].body;
+  assert.deepStrictEqual(
+    enEnv.fetchCalls.map((c) => c.body && c.body.eventName),
+    ['game_start', 'game_end'],
+    'trackGameEnd on a fresh session should emit game_start followed by game_end'
+  );
+  const webhookPayload = enEnv.fetchCalls[1].body;
   assert.strictEqual(webhookPayload.eventName, 'game_end');
   assert.strictEqual(webhookPayload.outcome, 'partial', 'webhook payload must forward outcome');
   assert.strictEqual(webhookPayload.locale, 'en', 'webhook payload must forward locale=en');
@@ -485,8 +489,49 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     'gtag must forward pwa_prompt_outcome outcome'
   );
 
+  // 2f. share event forwards share_url and share_surface to both webhook and GA4 gtag
+  enEnv.fetchCalls.length = 0;
+  enEnv.gtagCalls.length = 0;
+  const expectedShareUrl =
+    'https://playmaker.best/games/linem_up_p77.html?utm_source=share&utm_medium=social_share&utm_campaign=linem_up';
+  enEnv.FootyUI.trackEvent('share', {
+    method: 'clipboard',
+    shareChannel: 'share',
+    shareUrl: expectedShareUrl,
+    share_surface: 'result_modal_copy_btn',
+  });
+  const shareWebhook = enEnv.fetchCalls.find((c) => c.body && c.body.eventName === 'share');
+  assert.ok(shareWebhook, 'webhook must receive share event');
+  assert.strictEqual(
+    shareWebhook.body.shareUrl,
+    expectedShareUrl,
+    'webhook payload must forward shareUrl'
+  );
+  assert.strictEqual(
+    shareWebhook.body.share_surface,
+    'result_modal_copy_btn',
+    'webhook payload must forward share_surface'
+  );
+  const shareGtag = enEnv.gtagCalls.find((c) => c[0] === 'event' && c[1] === 'share');
+  assert.ok(shareGtag, 'gtag must receive share event');
+  assert.strictEqual(
+    shareGtag[2].share_url,
+    expectedShareUrl,
+    'gtag payload must forward share_url'
+  );
+  assert.strictEqual(
+    shareGtag[2].share_surface,
+    'result_modal_copy_btn',
+    'gtag payload must forward share_surface'
+  );
+  assert.strictEqual(
+    shareGtag[2].share_channel,
+    'share',
+    'gtag payload must forward share_channel'
+  );
+
   console.log(
-    '  ✓ Test 2 Passed: trackEvent forwards outcome, locale, isBackInTime, consent_status, and suggestion fields to webhook and gtag'
+    '  ✓ Test 2 Passed: trackEvent forwards outcome, locale, isBackInTime, consent_status, share_url, share_surface, and suggestion fields to webhook and gtag'
   );
 }
 
@@ -695,13 +740,14 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
   }
 
-  // 3d. Automatic game_start emission inside trackEvent for guess, hint, skip, give_up, extra_life
+  // 3d. Automatic game_start emission inside trackEvent for guess, hint, skip, give_up, extra_life, game_end
   const triggerCases = [
     ['guess', (ui) => ui.trackGuess({ guess: 'Kylian Mbappe', isCorrect: true })],
     ['hint', (ui) => ui.trackHint({ step: 1 })],
     ['skip', (ui) => ui.trackSkip({ step: 2 })],
     ['give_up', (ui) => ui.trackGiveUp({ score: 1, maxScore: 5 })],
     ['extra_life', (ui) => ui.trackExtraLife({ lives: 4 })],
+    ['game_end', (ui) => ui.trackGameEnd({ won: false, outcome: 'loss', score: 0, maxScore: 5 })],
   ];
 
   for (const [eventName, triggerFn] of triggerCases) {
@@ -753,6 +799,69 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
       gameStartCount,
       1,
       `Second gameplay event after ${eventName} must not re-emit game_start`
+    );
+  }
+
+  // 3e. 1-life fatal wrong guess emits ['game_start', 'guess', 'game_end'] in strict order with lives: 0
+  {
+    const env = createRuntimeEnv({
+      url: 'https://playmaker.best/games/passport_fc.html',
+      consent: 'granted',
+      puzzleNum: 88,
+      puzzleId: 8801,
+    });
+    env.fetchCalls.length = 0;
+    env.gtagCalls.length = 0;
+
+    const modal = new env.FootyUI.FootyModal('end-game-modal');
+    const livesCtrl = new env.FootyUI.FootyLives({
+      initial: 1,
+      onDead: () => {
+        modal.show({ won: false, outcome: 'loss', score: 2, maxScore: 5 });
+      },
+    });
+
+    const remainingLives = Math.max(0, livesCtrl.get() - 1);
+    env.FootyUI.trackGuess({
+      guess: 'Wrong Player',
+      isCorrect: false,
+      lives: remainingLives,
+      score: 2,
+      maxScore: 5,
+    });
+    livesCtrl.lose(1);
+
+    assert.strictEqual(livesCtrl.get(), 0, 'livesCtrl must be 0 after fatal wrong guess');
+    assert.strictEqual(livesCtrl.isDead(), true, 'livesCtrl must be dead after fatal wrong guess');
+
+    const webhookNames = env.fetchCalls.map((c) => c.body && c.body.eventName);
+    const gtagNames = env.gtagCalls.filter((c) => c[0] === 'event').map((c) => c[1]);
+    assert.deepStrictEqual(
+      webhookNames,
+      ['game_start', 'guess', 'game_end'],
+      'Webhook must record game_start -> guess -> game_end in strict chronological order on fatal wrong guess'
+    );
+    assert.deepStrictEqual(
+      gtagNames,
+      ['game_start', 'guess', 'game_end'],
+      'GA4 gtag must record game_start -> guess -> game_end in strict chronological order on fatal wrong guess'
+    );
+
+    const webhookGuess = env.fetchCalls[1].body;
+    assert.strictEqual(webhookGuess.isCorrect, false, 'Webhook guess must report isCorrect=false');
+    assert.strictEqual(
+      webhookGuess.lives,
+      0,
+      'Webhook fatal wrong guess must report post-decrement lives=0'
+    );
+
+    const gtagGuess = env.gtagCalls.find((c) => c[0] === 'event' && c[1] === 'guess');
+    assert.ok(gtagGuess, 'GA4 gtag must receive guess event');
+    assert.strictEqual(gtagGuess[2].is_correct, false, 'GA4 guess must report is_correct=false');
+    assert.strictEqual(
+      gtagGuess[2].lives,
+      0,
+      'GA4 fatal wrong guess must report post-decrement lives=0'
     );
   }
 
@@ -823,15 +932,24 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     'UTM Medium',
     'UTM Campaign',
   ];
-  const expectedAll33Headers = [...expectedLegacy21Headers, ...expectedNew12Headers];
+  const expectedNew6ShareLocaleHeaders = [
+    'Share Method',
+    'Share Channel',
+    'Share Surface',
+    'Share URL',
+    'Source Locale',
+    'Target Locale',
+  ];
+  const expectedLegacy33Headers = [...expectedLegacy21Headers, ...expectedNew12Headers];
+  const expectedAll39Headers = [...expectedLegacy33Headers, ...expectedNew6ShareLocaleHeaders];
 
   assert.strictEqual(
     gasContext.SHEET_HEADERS_CACHE_KEY_EVENTS,
-    'sheet_headers_v2_events',
-    'SHEET_HEADERS_CACHE_KEY_EVENTS must be bumped to sheet_headers_v2_events'
+    'sheet_headers_v3_events',
+    'SHEET_HEADERS_CACHE_KEY_EVENTS must be bumped to sheet_headers_v3_events'
   );
 
-  // 4a. Empty sheet -> creates all 33 headers in order and caches under sheet_headers_v2_events
+  // 4a. Empty sheet -> creates all 39 headers in order and caches under sheet_headers_v3_events
   const appendedRows = [];
   const mockEmptySheet = {
     getLastColumn: () => 0,
@@ -857,13 +975,13 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
   );
   assert.deepStrictEqual(
     Array.from(headers),
-    expectedAll33Headers,
-    'ensureEventsHeaders on empty sheet must create all 33 headers in exact order'
+    expectedAll39Headers,
+    'ensureEventsHeaders on empty sheet must create all 39 headers in exact order'
   );
   assert.deepStrictEqual(
-    JSON.parse(cacheStore.get('sheet_headers_v2_events')),
-    expectedAll33Headers,
-    'ensureEventsHeaders must cache all 33 headers under sheet_headers_v2_events'
+    JSON.parse(cacheStore.get('sheet_headers_v3_events')),
+    expectedAll39Headers,
+    'ensureEventsHeaders must cache all 39 headers under sheet_headers_v3_events'
   );
 
   const ts = '2026-12-17T12:00:00.000Z';
@@ -1047,6 +1165,37 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
         'Card Status': 'in_progress',
       },
     },
+    {
+      name: 'share_and_locale_fields_no_collision',
+      payload: {
+        eventName: 'share',
+        gameId: 'top_transfers',
+        locale: 'en',
+        target: 'Kylian Mbappe',
+        urlSource: 'instagram',
+        url: 'https://playmaker.best/games/top_transfers.html',
+        method: 'clipboard',
+        shareChannel: 'share',
+        share_surface: 'result_modal_copy_btn',
+        shareUrl:
+          'https://playmaker.best/games/top_transfers_p97.html?utm_source=share&utm_medium=social_share&utm_campaign=top_transfers',
+        source_locale: 'en',
+        target_locale: 'es',
+      },
+      expected: {
+        Locale: 'en',
+        Target: 'Kylian Mbappe',
+        'URL Source': 'instagram',
+        URL: 'https://playmaker.best/games/top_transfers.html',
+        'Share Method': 'clipboard',
+        'Share Channel': 'share',
+        'Share Surface': 'result_modal_copy_btn',
+        'Share URL':
+          'https://playmaker.best/games/top_transfers_p97.html?utm_source=share&utm_medium=social_share&utm_campaign=top_transfers',
+        'Source Locale': 'en',
+        'Target Locale': 'es',
+      },
+    },
   ];
 
   for (const tc of eventCases) {
@@ -1081,13 +1230,13 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
   assert.strictEqual(formulaRow[headers.indexOf('Streak')], 0);
   assert.strictEqual(formulaRow[headers.indexOf('Is Returning Player')], false);
 
-  // 4d. Legacy 21-column sheet with warm sheet_headers_v1_events cache -> bypasses v1 cache and appends 10 columns in place
+  // 4d. Legacy 33-column sheet with warm sheet_headers_v2_events cache -> bypasses v2 cache and appends 6 columns in place
   cacheStore.clear();
-  cacheStore.set('sheet_headers_v1_events', JSON.stringify(expectedLegacy21Headers));
+  cacheStore.set('sheet_headers_v2_events', JSON.stringify(expectedLegacy33Headers));
   {
-    const sheetHeaders = expectedLegacy21Headers.slice();
+    const sheetHeaders = expectedLegacy33Headers.slice();
     const addedCols = [];
-    const mock21ColSheet = {
+    const mock33ColSheet = {
       getLastColumn: () => sheetHeaders.length + addedCols.length,
       getRange: (_r, _c, _nr, nc) => {
         if (nc) {
@@ -1110,32 +1259,32 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
         };
       },
     };
-    const migrated = gasContext.ensureEventsHeaders(mock21ColSheet);
+    const migrated = gasContext.ensureEventsHeaders(mock33ColSheet);
     assert.deepStrictEqual(
-      Array.from(migrated.slice(0, 21)),
-      expectedLegacy21Headers,
-      'Legacy columns 1..21 must remain completely untouched'
+      Array.from(migrated.slice(0, 33)),
+      expectedLegacy33Headers,
+      'Legacy columns 1..33 must remain completely untouched'
     );
     assert.deepStrictEqual(
       addedCols,
-      expectedNew12Headers,
-      'Legacy 21-column sheet must append exactly the 12 new columns in positions 22..33'
+      expectedNew6ShareLocaleHeaders,
+      'Legacy 33-column sheet must append exactly the 6 new share/locale columns in positions 34..39'
     );
-    assert.deepStrictEqual(Array.from(migrated), expectedAll33Headers);
+    assert.deepStrictEqual(Array.from(migrated), expectedAll39Headers);
     assert.deepStrictEqual(
-      JSON.parse(cacheStore.get('sheet_headers_v2_events')),
-      expectedAll33Headers,
-      'Migrated 33 headers must be cached under sheet_headers_v2_events'
+      JSON.parse(cacheStore.get('sheet_headers_v3_events')),
+      expectedAll39Headers,
+      'Migrated 39 headers must be cached under sheet_headers_v3_events'
     );
   }
 
-  // 4e. Stale 21-column entry under sheet_headers_v2_events -> rejected by expectedCols check and migrated
+  // 4e. Stale 21-column entry under sheet_headers_v3_events -> rejected by expectedCols check and migrated
   cacheStore.clear();
-  cacheStore.set('sheet_headers_v2_events', JSON.stringify(expectedLegacy21Headers));
+  cacheStore.set('sheet_headers_v3_events', JSON.stringify(expectedLegacy21Headers));
   {
     const sheetHeaders = expectedLegacy21Headers.slice();
     const addedCols = [];
-    const mockStaleV2Sheet = {
+    const mockStaleV3Sheet = {
       getLastColumn: () => sheetHeaders.length + addedCols.length,
       getRange: (_r, _c, _nr, nc) => {
         if (nc) {
@@ -1158,16 +1307,16 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
         };
       },
     };
-    const migrated = gasContext.ensureEventsHeaders(mockStaleV2Sheet);
+    const migrated = gasContext.ensureEventsHeaders(mockStaleV3Sheet);
     assert.deepStrictEqual(
       addedCols,
-      expectedNew12Headers,
-      'Stale v2 cache missing expected columns must not short-circuit migration'
+      [...expectedNew12Headers, ...expectedNew6ShareLocaleHeaders],
+      'Stale v3 cache missing expected columns must not short-circuit migration'
     );
-    assert.deepStrictEqual(Array.from(migrated), expectedAll33Headers);
+    assert.deepStrictEqual(Array.from(migrated), expectedAll39Headers);
   }
 
-  // 4f. Disjoint header predicate guard: sheet with Target Status but without Target still appends Target
+  // 4f. Disjoint header predicate guard: sheet with Target Status, Source Locale, Target Locale but without Locale, Target, URL Source still appends them
   cacheStore.clear();
   {
     const partialCols = [
@@ -1180,6 +1329,8 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
       'Lives Left',
       'Won',
       'Target Status',
+      'Source Locale',
+      'Target Locale',
     ];
     const addedCols = [];
     const mockPartialSheet = {
@@ -1207,23 +1358,38 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     };
     const migratedHeaders = gasContext.ensureEventsHeaders(mockPartialSheet);
     assert.ok(migratedHeaders.includes('Outcome'), 'Legacy sheet migration must add Outcome');
-    assert.ok(migratedHeaders.includes('Locale'), 'Legacy sheet migration must add Locale');
+    assert.ok(
+      addedCols.includes('Locale'),
+      'Source Locale / Target Locale must not prevent Locale from being appended'
+    );
     assert.ok(
       migratedHeaders.includes('Is Back In Time'),
       'Legacy sheet migration must add Is Back In Time'
     );
     assert.ok(
       addedCols.includes('Target'),
-      'Target Status must not prevent Target from being appended'
+      'Target Status / Target Locale must not prevent Target from being appended'
+    );
+    assert.ok(
+      addedCols.includes('URL Source'),
+      'Source Locale must not prevent URL Source from being appended'
     );
     assert.ok(
       !addedCols.includes('Target Status'),
       'Existing Target Status must not be duplicated'
     );
+    assert.ok(
+      !addedCols.includes('Source Locale'),
+      'Existing Source Locale must not be duplicated'
+    );
+    assert.ok(
+      !addedCols.includes('Target Locale'),
+      'Existing Target Locale must not be duplicated'
+    );
   }
 
   console.log(
-    '  ✓ Test 4 Passed: google-apps-script.js buildEventsRow and ensureEventsHeaders map all 33 schema fields, migrate legacy sheets, and guard against collisions'
+    '  ✓ Test 4 Passed: google-apps-script.js buildEventsRow and ensureEventsHeaders map all 39 schema fields, migrate legacy sheets, and guard against collisions'
   );
 }
 
