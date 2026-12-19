@@ -38,5 +38,15 @@
     "post_data": {
       "status": "SEND_TO_USER_INBOX"
     }
+  },
+  "2026-12-19_passport_fc": {
+    "game_id": "passport_fc",
+    "date": "2026-12-19",
+    "publish_id": "v_inbox_file~v2.7721062041804670994",
+    "target_name": "Valencia & Netherlands",
+    "posted_at": "2026-12-19T17:04:47.879554+00:00",
+    "post_data": {
+      "status": "SEND_TO_USER_INBOX"
+    }
   }
 }
