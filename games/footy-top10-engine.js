@@ -623,15 +623,16 @@
         saveCurrentProgress();
       } else {
         wrongGuesses.add(matched.Name);
-        livesCtrl.lose();
-        saveCurrentProgress();
+        const remainingLives = Math.max(0, livesCtrl.get() - 1);
         FootyUI.trackGuess({
           guess: matched.Name,
           isCorrect: false,
-          lives: livesCtrl.get(),
+          lives: remainingLives,
           score: score,
           maxScore: items.length,
         });
+        livesCtrl.lose();
+        saveCurrentProgress();
         const varContext =
           typeof config.buildVarContext === 'function'
             ? config.buildVarContext(matched.Name, activeGameData)

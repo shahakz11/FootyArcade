@@ -946,17 +946,18 @@ FootyUI.bootGamePermalink(
       } else {
         // Invalid Guess -> Lose life
         wrongGuesses.add(matched);
-        livesCtrl.lose(1);
-        saveCurrentProgress();
+        const remainingLives = Math.max(0, livesCtrl.get() - 1);
         FootyUI.trackGuess({
           guess: matched,
           isCorrect: false,
           step: activeStepIndex + 1,
           target: activeGameData.target_player,
-          lives: livesCtrl.get(),
+          lives: remainingLives,
           score: getCompletedScore(),
           maxScore: activeGameData.steps.length,
         });
+        livesCtrl.lose(1);
+        saveCurrentProgress();
 
         const wrongEl = document.getElementById('wrong-count');
         if (wrongEl)

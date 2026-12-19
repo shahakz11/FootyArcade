@@ -918,20 +918,22 @@ FootyUI.bootGamePermalink(
         }
 
         // Incorrect
-        livesCtrl.lose(1);
         wrongGuesses.add(playerName);
-        saveCurrentProgress();
         shakeInput();
+        const remainingLives = Math.max(0, livesCtrl.get() - 1);
 
         FootyUI.trackGuess({
           guess: playerName,
           isCorrect: false,
           step: activeStepIndex + 1,
           target: currentStep.nationality,
-          lives: livesCtrl.get(),
+          lives: remainingLives,
           score: currentScore,
           maxScore: activeGameData.total_steps,
         });
+
+        livesCtrl.lose(1);
+        saveCurrentProgress();
 
         FootyUI.showFeedback({
           isCorrect: false,

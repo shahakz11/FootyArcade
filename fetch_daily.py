@@ -293,6 +293,7 @@ def build_game_jsonld_from_registry(game_id, lang, seo_metadata=None):
                     "url": home_url,
                     "logo": logo_url,
                 },
+                "publisher": {"@id": build_geo_surfaces.ORG_ID},
                 "offers": {
                     "@type": "Offer",
                     "price": "0",
@@ -3859,12 +3860,15 @@ def main():
 
         print()
 
+    build_base_date = (datetime.now(timezone.utc) + timedelta(days=args.offset)).date()
     is_full_build = not (args.game or args.offset != 0 or args.puzzle > 0 or args.random)
     if is_full_build:
         # Regenerate llms.txt, EN/ES homepage GEO surfaces, legal footers, and sitemap.xml deterministically
         geo_outputs = build_geo_surfaces.generate_all_geo_surfaces(all_games, ROOT_DIR)
         sync_service_worker_and_homepages(ROOT_DIR, ASSET_VERSION)
-        sitemap_path = generate_sitemap_xml(all_games, ROOT_DIR)
+        sitemap_path = generate_sitemap_xml(
+            all_games, ROOT_DIR, build_date=build_base_date.isoformat()
+        )
         print(
             f"✓ Regenerated GEO surfaces: {geo_outputs['llms']}, "
             f"{geo_outputs['en_home']}, {geo_outputs['es_home']}"
@@ -3877,7 +3881,6 @@ def main():
         )
 
     # Regenerate bilingual league hubs, evergreen guides, trivia banks, and yesterday answer hubs
-    build_base_date = (datetime.today() + timedelta(days=args.offset)).date()
     hub_outputs = build_content_hubs.generate_all_content_hubs(
         ROOT_DIR,
         puzzle_for_offset_fn=puzzle_for_offset,

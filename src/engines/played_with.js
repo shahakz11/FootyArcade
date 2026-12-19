@@ -497,7 +497,6 @@ FootyUI.bootGamePermalink(
         });
         endGame(true);
       } else {
-        livesCtrl.lose(1);
         wrongGuessesList.push({
           name: playerName,
           player_id: matchedPlayer.player_id != null ? matchedPlayer.player_id : null,
@@ -512,17 +511,19 @@ FootyUI.bootGamePermalink(
           renderClueCards();
         }
 
-        saveCurrentProgress();
-
+        const remainingLives = Math.max(0, livesCtrl.get() - 1);
         FootyUI.trackGuess({
           guess: playerName,
           isCorrect: false,
           step: revealedClues.length,
           target: targetMystery,
-          lives: livesCtrl.get(),
+          lives: remainingLives,
           score: 0,
           maxScore: 5,
         });
+
+        livesCtrl.lose(1);
+        saveCurrentProgress();
 
         FootyUI.showFeedback({
           isCorrect: false,
@@ -604,6 +605,7 @@ FootyUI.bootGamePermalink(
     }
 
     function endGame(won) {
+      if (gameOver) return;
       gameOver = true;
       isWon = won;
       revealedClues = [0, 1, 2, 3, 4];

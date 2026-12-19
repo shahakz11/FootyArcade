@@ -1441,6 +1441,164 @@ class TestContrastAccessibility(unittest.TestCase):
         finally:
             httpd.shutdown()
 
+    def test_teammates_portrait_fallback_contrast(self):
+        """WCAG 2.2 SC 1.4.3: verify #teammate-img-fallback label omits opacity-70 and meets >= 4.5:1 contrast."""
+        # Contrast math: #a3a3a3 (text-on-surface-variant) at full opacity
+        fg_muted = hex_to_rgb("#a3a3a3")
+        surface_container = hex_to_rgb("#201f1f")
+        # .portrait-frame radial-gradient peak: rgba(56, 189, 248, 0.16) over #201f1f -> rgb(36, 56, 66)
+        gradient_peak = composite_rgba("#38bdf8", 0.16, "#201f1f")
+        self.assertEqual(gradient_peak, (36, 56, 66))
+
+        self.assertGreaterEqual(contrast_ratio(fg_muted, surface_container), 4.5)
+        self.assertGreaterEqual(contrast_ratio(fg_muted, gradient_peak), 4.5)
+
+        compiled_en = sorted(glob.glob(os.path.join(PROJECT_ROOT, "games", "teammates*.html")))
+        compiled_es = sorted(
+            glob.glob(os.path.join(PROJECT_ROOT, "es", "games", "teammates*.html"))
+        )
+        self.assertGreaterEqual(
+            len(compiled_en), 2, f"Expected compiled EN Teammates pages, got {compiled_en}"
+        )
+        self.assertGreaterEqual(
+            len(compiled_es), 2, f"Expected compiled ES Teammates pages, got {compiled_es}"
+        )
+
+        fallback_block_re = re.compile(
+            r'<div\s+id="teammate-img-fallback"[^>]*class="([^"]+)"[^>]*>([\s\S]*?)</div>'
+        )
+        label_span_re = re.compile(
+            r'<span\s+class="([^"]+)">\s*(Portrait Unavailable|Retrato No Disponible)\s*</span>'
+        )
+
+        paths = [
+            os.path.join(PROJECT_ROOT, "templates", "teammates_template.html"),
+            *compiled_en,
+            *compiled_es,
+        ]
+        for path in paths:
+            rel = os.path.relpath(path, PROJECT_ROOT)
+            with open(path, "r", encoding="utf-8") as f:
+                content = f.read()
+
+            block_match = fallback_block_re.search(content)
+            self.assertIsNotNone(block_match, f"#teammate-img-fallback not found in {rel}")
+            container_classes = block_match.group(1).split()
+            self.assertIn(
+                "text-on-surface-variant",
+                container_classes,
+                f"#teammate-img-fallback must keep text-on-surface-variant in {rel}",
+            )
+
+            label_match = label_span_re.search(block_match.group(2))
+            self.assertIsNotNone(label_match, f"Portrait fallback label span not found in {rel}")
+            span_classes = label_match.group(1).split()
+            self.assertNotIn(
+                "opacity-70",
+                span_classes,
+                f"Low-contrast opacity-70 found on #teammate-img-fallback label in {rel}",
+            )
+            if rel.startswith(os.path.join("es", "games")):
+                self.assertEqual(
+                    label_match.group(2),
+                    "Retrato No Disponible",
+                    f"Expected Spanish fallback label in {rel}",
+                )
+            else:
+                self.assertEqual(
+                    label_match.group(2),
+                    "Portrait Unavailable",
+                    f"Expected English fallback label in {rel}",
+                )
+
+    def test_teammates_portrait_fallback_playwright_contrast(self):
+        """WCAG 2.2 SC 1.4.3: verify live #teammate-img-fallback label renders at full opacity (>= 4.5:1) on EN and ES pages."""
+        try:
+            from playwright.sync_api import sync_playwright
+        except ImportError:
+            self.skipTest("playwright not installed")
+
+        class QuietHandler(http.server.SimpleHTTPRequestHandler):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, directory=PROJECT_ROOT, **kwargs)
+
+            def log_message(self, format, *args):
+                pass
+
+        httpd = _ThreadingHTTPServer(("127.0.0.1", 0), QuietHandler)
+        port = httpd.server_address[1]
+        thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+        thread.start()
+
+        try:
+            with sync_playwright() as p:
+                browser = p.chromium.launch(headless=True)
+                for route, expected_text in (
+                    ("/games/teammates.html", "Portrait Unavailable"),
+                    ("/es/games/teammates.html", "Retrato No Disponible"),
+                ):
+                    ctx = browser.new_context(
+                        viewport={"width": 1280, "height": 800},
+                        service_workers="block",
+                    )
+                    ctx.add_init_script(
+                        "localStorage.setItem('playmaker_cookie_consent', 'granted');"
+                    )
+                    page = ctx.new_page()
+                    page.goto(f"http://127.0.0.1:{port}{route}", wait_until="networkidle")
+                    page.evaluate(
+                        """() => {
+                            const img = document.getElementById('teammate-img');
+                            const fb = document.getElementById('teammate-img-fallback');
+                            if (img) img.classList.add('hidden');
+                            if (fb) fb.classList.remove('hidden');
+                        }"""
+                    )
+                    info = page.evaluate(
+                        """() => {
+                            const span = document.querySelector('#teammate-img-fallback span:not([aria-hidden="true"])');
+                            if (!span) return null;
+                            const st = getComputedStyle(span);
+                            let op = 1.0;
+                            let cur = span;
+                            while (cur && cur.nodeType === 1) {
+                                op *= parseFloat(getComputedStyle(cur).opacity || '1');
+                                cur = cur.parentElement;
+                            }
+                            return {
+                                text: (span.textContent || '').trim(),
+                                color: st.color,
+                                opacity: op,
+                            };
+                        }"""
+                    )
+                    self.assertIsNotNone(info, f"Fallback label span not found on {route}")
+                    self.assertEqual(info["text"], expected_text)
+                    self.assertAlmostEqual(
+                        info["opacity"],
+                        1.0,
+                        places=2,
+                        msg=f"{route}: expected full opacity on fallback label, got {info['opacity']}",
+                    )
+                    fr, fg, fb, fa = _parse_css_rgba(info["color"])
+                    for bg_label, bg_rgb in (
+                        ("#201f1f", (32, 31, 31)),
+                        (".portrait-frame peak rgb(36,56,66)", (36, 56, 66)),
+                    ):
+                        fg_rgb = _composite_rgba_over_rgb(
+                            (fr, fg, fb, fa * info["opacity"]), bg_rgb
+                        )
+                        ratio = contrast_ratio(fg_rgb, bg_rgb)
+                        self.assertGreaterEqual(
+                            ratio,
+                            4.5,
+                            f"{route}: fallback label {fg_rgb} vs {bg_label} contrast {ratio:.2f}:1 < 4.5:1",
+                        )
+                    ctx.close()
+                browser.close()
+        finally:
+            httpd.shutdown()
+
 
 if __name__ == "__main__":
     unittest.main()

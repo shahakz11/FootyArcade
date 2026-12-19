@@ -669,9 +669,9 @@ FootyUI.bootGamePermalink(
         checkWinCondition();
       } else {
         // Incorrect guess
-        livesCtrl.lose();
         wrongGuessesCtrl.add(canonicalName);
         const totals = getScoreTotals();
+        const remainingLives = livesCtrl ? Math.max(0, livesCtrl.get() - 1) : 0;
         if (typeof FootyUI.trackGuess === 'function') {
           FootyUI.trackGuess({
             guess: canonicalName,
@@ -679,11 +679,12 @@ FootyUI.bootGamePermalink(
             isDuplicate: false,
             step: 1,
             target: activeGameData ? activeGameData.excluded_player : '',
-            lives: livesCtrl ? livesCtrl.get() : 0,
+            lives: remainingLives,
             score: totals.score,
             maxScore: totals.maxScore,
           });
         }
+        livesCtrl.lose();
         saveCurrentProgress();
 
         const criteriaContext = (activeGameData.tables || [])

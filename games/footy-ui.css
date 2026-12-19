@@ -1325,16 +1325,6 @@ textarea.fa-feedback-input:focus,
     padding: 10px;
   }
 }
-@media (max-width: 480px) {
-  header:not(.fa-game-header) .fa-social-link,
-  header:not(.fa-game-header) .fa-header-report-btn,
-  header:not(.fa-game-header) #stats-btn,
-  header:not(.fa-game-header) #how-to-play-btn {
-    min-width: 28px;
-    min-height: 44px;
-    padding: 6px 3px;
-  }
-}
 .fa-header-report-btn:focus-visible {
   outline: 2px solid rgb(var(--fa-accent-rgb, 57, 255, 20));
   outline-offset: 2px;
@@ -1360,6 +1350,7 @@ input#guess-input:focus-visible,
 input.fa-feedback-input:focus-visible,
 select.fa-feedback-input:focus-visible,
 textarea.fa-feedback-input:focus-visible,
+textarea.fa-manual-copy-textarea:focus-visible,
 .fa-feedback-input:focus-visible {
   outline: 2px solid rgb(var(--fa-accent-rgb, 0, 240, 255));
   outline-offset: 2px;
@@ -2205,13 +2196,84 @@ footer {
     padding: 10px;
   }
 }
-@media (max-width: 480px) {
-  header:not(.fa-game-header) {
+@media (max-width: 639px) {
+  header .fa-social-link,
+  header > div:last-child > div:has(> .fa-social-link) {
+    display: none;
+  }
+  header[class] {
     padding-left: 8px;
     padding-right: 8px;
+    gap: 4px;
   }
-  header:not(.fa-game-header) > div:last-child {
-    gap: 0;
+  header[class] > a:first-child {
+    gap: 4px;
+  }
+  header[class] > div:last-child,
+  header.fa-game-header > .fa-game-header-controls {
+    gap: 4px;
+  }
+  header #stats-btn,
+  header #how-to-play-btn,
+  header #fa-settings-btn,
+  header .fa-header-report-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 8px;
+    box-sizing: border-box;
+    flex-shrink: 0;
+  }
+  header.fa-game-header #nav-back-btn,
+  header.fa-game-header #nav-front-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  header #lang-switcher {
+    margin-right: 0;
+    flex-shrink: 0;
+  }
+  header #lang-switcher a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 40px;
+    min-height: 44px;
+    padding: 0 6px;
+    box-sizing: border-box;
+  }
+  header a[aria-label="Back to game lobby"],
+  header a[aria-label="Volver al lobby de juegos"],
+  header > div:first-child > a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    box-sizing: border-box;
+  }
+  header > div:first-child > a[aria-label="Back to game lobby"],
+  header > div:first-child > a[aria-label="Volver al lobby de juegos"] {
+    margin-right: 4px;
+  }
+  header img[src*=playmaker_header_logo] {
+    max-height: 16px;
+    width: auto;
+  }
+}
+@media (max-width: 380px) {
+  header[class] {
+    padding-left: 4px;
+    padding-right: 4px;
+    gap: 2px;
+  }
+  header[class] > a:first-child {
+    gap: 2px;
+  }
+  header img[src*=playmaker_header_logo] {
+    max-height: 12px;
   }
 }
 .slot-hint-btn {
@@ -2308,7 +2370,8 @@ footer {
   }
 }
 @media (forced-colors: active) {
-  :where(a, button, summary, input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible {
+  :where(a, button, summary, input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible,
+  textarea.fa-manual-copy-textarea:focus-visible {
     outline: 2px solid CanvasText;
     outline: 2px solid Highlight;
     outline-offset: 2px;
@@ -3085,11 +3148,9 @@ footer {
   font-size: 0.75rem;
   line-height: 1.4;
   resize: none;
-  outline: none;
 }
 .fa-manual-copy-textarea:focus {
   border-color: rgb(var(--fa-accent-rgb, 0, 229, 255));
-  box-shadow: 0 0 0 2px rgba(var(--fa-accent-rgb, 0, 229, 255), 0.25);
 }
 .fa-modal-secondary-actions {
   display: grid !important;
@@ -3530,29 +3591,6 @@ footer {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-}
-@media (max-width: 480px) {
-  header:not(.fa-game-header) #fa-settings-btn {
-    min-width: 26px;
-    min-height: 44px;
-    padding: 6px 2px;
-  }
-  header {
-    padding-left: 0.5rem !important;
-    padding-right: 0.5rem !important;
-    gap: 0.25rem;
-  }
-  header > a:first-child {
-    gap: 0.25rem !important;
-    min-width: 0;
-  }
-  header > div:last-child {
-    gap: 0.125rem !important;
-  }
-  header img[src*=playmaker_header_logo] {
-    max-height: 18px;
-    width: auto;
-  }
 }
 #fa-settings-modal {
   position: fixed;

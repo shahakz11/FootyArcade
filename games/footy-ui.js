@@ -5054,7 +5054,14 @@
     return 'en';
   }
 
-  const GAME_START_TRIGGER_EVENTS = new Set(['guess', 'hint', 'skip', 'give_up', 'extra_life']);
+  const GAME_START_TRIGGER_EVENTS = new Set([
+    'guess',
+    'hint',
+    'skip',
+    'give_up',
+    'extra_life',
+    'game_end',
+  ]);
 
   function isInteractiveControlDisabled(el) {
     if (!el) return true;
@@ -5126,6 +5133,8 @@
     const meta = getActiveGameMetadata();
     const { urlSource, utmMedium, utmCampaign } = getAttributionContext();
     const shareChannel = params.shareChannel || params.share_channel || '';
+    const shareSurface = params.shareSurface || params.share_surface || '';
+    const shareUrl = params.shareUrl || params.share_url || '';
     const locale = getActiveLocale(params);
 
     let extraDetails = params.extraDetails || '';
@@ -5171,7 +5180,7 @@
       utmCampaign,
       referrer: typeof document !== 'undefined' ? document.referrer || '' : '',
       method: params.method || '',
-      shareUrl: params.shareUrl || '',
+      shareUrl,
       timestamp: new Date().toISOString(),
     };
 
@@ -5188,8 +5197,10 @@
       'is_returning_player',
       'source_locale',
       'target_locale',
+      'share_surface',
     ];
     if (shareChannel) payload.shareChannel = shareChannel;
+    if (shareSurface) payload.share_surface = shareSurface;
     for (const k of EXTRA_EVENT_KEYS) {
       if (params[k] !== undefined) payload[k] = params[k];
     }
@@ -5222,6 +5233,7 @@
         if (payload.utmMedium) gtagParams.utm_medium = payload.utmMedium;
         if (payload.utmCampaign) gtagParams.utm_campaign = payload.utmCampaign;
         if (payload.shareChannel) gtagParams.share_channel = payload.shareChannel;
+        if (payload.shareUrl) gtagParams.share_url = payload.shareUrl;
         for (const k of EXTRA_EVENT_KEYS) {
           if (payload[k] !== undefined) gtagParams[k] = payload[k];
         }
@@ -6856,16 +6868,17 @@
       };
     });
 
-    // Boost new games (puzzles #1 to #30) so they appear first during that time.
-    // Ties break by status priority rank, then newer puzzle, then original order.
+    // Sort by daily completion rank first, then boost new games (puzzles #1 to #30) within each rank.
+    // Ties break by newer puzzle (lower puzzleNum), then original order.
     otherGames.sort((a, b) => {
+      if (a.rank !== b.rank) return a.rank - b.rank;
       const newA = a.isNew ? 0 : 1;
       const newB = b.isNew ? 0 : 1;
       if (newA !== newB) return newA - newB;
-      if (a.isNew && b.isNew && a.rank === b.rank && a.puzzleNum !== b.puzzleNum) {
+      if (a.isNew && b.isNew && a.puzzleNum !== b.puzzleNum) {
         return a.puzzleNum - b.puzzleNum;
       }
-      return a.rank - b.rank || a.originalIndex - b.originalIndex;
+      return a.originalIndex - b.originalIndex;
     });
 
     let cardsHtml = '';
@@ -7162,17 +7175,26 @@
       shareBtn.addEventListener('click', (e) => {
         e.preventDefault();
         if (runtimeState.lastEndGameOpts) {
-          share(runtimeState.lastEndGameOpts);
+          share(
+            Object.assign({}, runtimeState.lastEndGameOpts, {
+              shareSurface: 'stats_modal_share_btn',
+            })
+          );
         } else if (data.todayResult) {
           const meta = getActiveGameMetadata();
-          share({
+          const fallbackOpts = {
             gameId: activeStatsGameId,
             puzzleNum: data.lastPuzzleNum || (meta && meta.puzzleNum) || 0,
             won: Boolean(data.todayResult.won),
             outcome: data.todayResult.outcome || (data.todayResult.won ? 'win' : 'loss'),
             score: data.todayResult.score,
             maxScore: data.todayResult.maxScore,
-          });
+            shareSurface: 'stats_modal_share_btn',
+          };
+          if (data.todayResult.lives !== undefined) {
+            fallbackOpts.lives = data.todayResult.lives;
+          }
+          share(fallbackOpts);
         }
       });
     }
@@ -7640,7 +7662,8 @@
   }
 
   function _trackShareEvent(method, shareChannel, shareUrl, gameId, opts) {
-    trackEvent('share', {
+    const shareSurface = (opts && (opts.shareSurface || opts.share_surface)) || '';
+    const eventParams = {
       method,
       shareChannel,
       shareUrl,
@@ -7651,7 +7674,11 @@
       score: opts.score,
       maxScore: opts.maxScore,
       lives: opts.lives,
-    });
+    };
+    if (shareSurface) {
+      eventParams.share_surface = shareSurface;
+    }
+    trackEvent('share', eventParams);
   }
 
   function buildShareText(opts, source) {
@@ -7959,15 +7986,30 @@
   function _performClipboardShare(opts, shareSource, resolvedGameId, resolvedPuzzleNum) {
     const text = buildShareText(opts, shareSource);
     const shareUrl = buildShareUrl(opts.url, shareSource, resolvedGameId, resolvedPuzzleNum);
-    _trackShareEvent('clipboard', shareSource, shareUrl, resolvedGameId, opts);
     const copiedMsg = _tKey('copied_toast', 'Copied result to clipboard!');
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard
-        .writeText(text)
-        .then(() => toast(copiedMsg, 'success'))
-        .catch(() => _fallbackShare(text));
+    const runFallback = () => {
+      const copied = _fallbackShare(text);
+      _trackShareEvent(
+        copied ? 'clipboard' : 'manual_copy_fallback',
+        shareSource,
+        shareUrl,
+        resolvedGameId,
+        opts
+      );
+    };
+    if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+      try {
+        Promise.resolve(navigator.clipboard.writeText(text))
+          .then(() => {
+            toast(copiedMsg, 'success');
+            _trackShareEvent('clipboard', shareSource, shareUrl, resolvedGameId, opts);
+          })
+          .catch(runFallback);
+      } catch (_) {
+        runFallback();
+      }
     } else {
-      _fallbackShare(text);
+      runFallback();
     }
   }
 
@@ -8012,12 +8054,30 @@
             _trackShareEvent('web_share', webShareSource, shareUrl, resolvedGameId, opts);
           })
           .catch((err) => {
-            if (err && err.name === 'AbortError') return;
+            if (err && err.name === 'AbortError') {
+              _trackShareEvent(
+                'native_share_cancelled',
+                webShareSource,
+                shareUrl,
+                resolvedGameId,
+                opts
+              );
+              return;
+            }
             _performClipboardShare(opts, fallbackSource, resolvedGameId, resolvedPuzzleNum);
           });
         return;
       } catch (err) {
-        if (err && err.name === 'AbortError') return;
+        if (err && err.name === 'AbortError') {
+          _trackShareEvent(
+            'native_share_cancelled',
+            webShareSource,
+            shareUrl,
+            resolvedGameId,
+            opts
+          );
+          return;
+        }
       }
     }
 
@@ -8173,7 +8233,7 @@
 
     if (copied) {
       toast(_tKey('copied_toast', 'Copied to clipboard!'), 'success');
-      return;
+      return true;
     }
 
     const isEs = isSpanishLocale();
@@ -8189,6 +8249,7 @@
       'error'
     );
     _showManualCopyBox(text);
+    return false;
   }
 
   // ── Module: src/footy-ui/js/var.js ──
@@ -9427,7 +9488,8 @@
             : '';
         emojiPreviewEl.innerHTML = `<div class="text-[10px] uppercase font-mono tracking-widest text-on-surface-variant mb-1 flex items-center justify-center gap-1"><span>${cardLabel}</span>${linkGlyph}</div><div class="whitespace-pre-line font-medium">${emojiGrid}</div>`;
         emojiPreviewEl.title = cardTitle;
-        emojiPreviewEl.onclick = () => share(opts);
+        emojiPreviewEl.onclick = () =>
+          share(Object.assign({}, opts, { shareSurface: 'result_modal_emoji_preview' }));
       }
 
       // Share Action Row: SHARE | COPY | WHATSAPP positioned directly below #modal-emoji-preview and above #bit-wrapper
@@ -9499,19 +9561,21 @@
       if (waBtn) {
         waBtn.onclick = (e) => {
           e.preventDefault();
-          shareWhatsApp(opts);
+          shareWhatsApp(Object.assign({}, opts, { shareSurface: 'result_modal_whatsapp_btn' }));
         };
       }
       if (copyBtn) {
         copyBtn.onclick = (e) => {
           e.preventDefault();
-          share(Object.assign({}, opts, { forceClipboard: true }));
+          share(
+            Object.assign({}, opts, { forceClipboard: true, shareSurface: 'result_modal_copy_btn' })
+          );
         };
       }
       if (shareBtn) {
         shareBtn.onclick = (e) => {
           e.preventDefault();
-          share(opts);
+          share(Object.assign({}, opts, { shareSurface: 'result_modal_share_btn' }));
         };
       }
 

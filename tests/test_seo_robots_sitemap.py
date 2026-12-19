@@ -1617,6 +1617,71 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             fetch_daily.OUTPUT_DIR = orig_out_dir
             fetch_daily.ES_OUTPUT_DIR = orig_es_dir
 
+    def test_hub_guide_trivia_answer_jsonld_date_modified_matches_sitemap_lastmod(self):
+        """Verify all hub, guide, trivia, and answer pages match sitemap.xml <lastmod> in JSON-LD dateModified."""
+        tree = ET.parse(self.sitemap_xml_path)
+        root = tree.getroot()
+        ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+
+        target_prefixes = (
+            "/leagues/",
+            "/es/ligas/",
+            "/guides/",
+            "/es/guias/",
+            "/trivia/",
+            "/es/trivia/",
+            "/answers/",
+            "/es/respuestas/",
+        )
+        checked = 0
+        for node in root.findall("sm:url", ns):
+            loc = node.findtext("sm:loc", default="", namespaces=ns).strip()
+            lastmod = node.findtext("sm:lastmod", default="", namespaces=ns).strip()
+            path = loc.replace("https://playmaker.best", "", 1)
+            if not path.startswith(target_prefixes):
+                continue
+
+            local_file = os.path.join(self.root_dir, path.lstrip("/"), "index.html")
+            self.assertTrue(
+                os.path.exists(local_file), f"Missing compiled hub/guide file: {local_file}"
+            )
+            with open(local_file, "r", encoding="utf-8") as f:
+                html_text = f.read()
+
+            ld_blocks = re.findall(
+                r'<script\s+type="application/ld\+json">([\s\S]*?)</script>',
+                html_text,
+                flags=re.IGNORECASE,
+            )
+            self.assertGreaterEqual(len(ld_blocks), 1, f"{local_file} missing JSON-LD script")
+
+            date_modified_values = []
+            for raw in ld_blocks:
+                parsed = json.loads(raw)
+                nodes = parsed.get("@graph", [parsed]) if isinstance(parsed, dict) else []
+                for item in nodes:
+                    if isinstance(item, dict) and "dateModified" in item:
+                        date_modified_values.append(item["dateModified"])
+
+            self.assertGreaterEqual(
+                len(date_modified_values),
+                1,
+                f"{local_file} JSON-LD missing dateModified",
+            )
+            for dm in date_modified_values:
+                self.assertEqual(
+                    dm,
+                    lastmod,
+                    f"{local_file} JSON-LD dateModified ({dm}) != sitemap.xml lastmod ({lastmod})",
+                )
+            checked += 1
+
+        self.assertGreaterEqual(
+            checked,
+            24,
+            f"Expected at least 24 hub/guide/trivia/answer URLs checked, found {checked}",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

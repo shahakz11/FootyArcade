@@ -665,8 +665,8 @@ FootyUI.bootGamePermalink(
         }
       } else {
         // Wrong guess
-        livesCtrl.lose();
         wrongGuessesCtrl.add(playerName);
+        const remainingLives = livesCtrl ? Math.max(0, livesCtrl.get() - 1) : 0;
         if (typeof FootyUI.trackGuess === 'function') {
           FootyUI.trackGuess({
             guess: playerName,
@@ -674,11 +674,12 @@ FootyUI.bootGamePermalink(
             isDuplicate: false,
             step: 1,
             target: targetLabel,
-            lives: livesCtrl ? livesCtrl.get() : 0,
+            lives: remainingLives,
             score,
             maxScore: totalAnswers,
           });
         }
+        livesCtrl.lose();
 
         FootyUI.showFeedback({
           isCorrect: false,

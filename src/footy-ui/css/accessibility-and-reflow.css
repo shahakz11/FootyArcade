@@ -94,14 +94,98 @@ footer {
     }
 }
 
-@media (max-width: 480px) {
-    header:not(.fa-game-header) {
-        padding-left: 8px;
-        padding-right: 8px;
+/* ── Mobile Header Touch Targets & Redundant Social Hiding (< 640px) ── */
+@media (max-width: 639px) {
+    header .fa-social-link,
+    header > div:last-child > div:has(> .fa-social-link) {
+        display: none;
     }
 
-    header:not(.fa-game-header) > div:last-child {
-        gap: 0;
+    header[class] {
+        padding-left: 8px;
+        padding-right: 8px;
+        gap: 4px;
+    }
+
+    header[class] > a:first-child {
+        gap: 4px;
+    }
+
+    header[class] > div:last-child,
+    header.fa-game-header > .fa-game-header-controls {
+        gap: 4px;
+    }
+
+    header #stats-btn,
+    header #how-to-play-btn,
+    header #fa-settings-btn,
+    header .fa-header-report-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 44px;
+        min-height: 44px;
+        padding: 8px;
+        box-sizing: border-box;
+        flex-shrink: 0;
+    }
+
+    header.fa-game-header #nav-back-btn,
+    header.fa-game-header #nav-front-btn {
+        min-width: 44px;
+        min-height: 44px;
+    }
+
+    header #lang-switcher {
+        margin-right: 0;
+        flex-shrink: 0;
+    }
+
+    header #lang-switcher a {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 40px;
+        min-height: 44px;
+        padding: 0 6px;
+        box-sizing: border-box;
+    }
+
+    header a[aria-label="Back to game lobby"],
+    header a[aria-label="Volver al lobby de juegos"],
+    header > div:first-child > a {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 44px;
+        min-height: 44px;
+        box-sizing: border-box;
+    }
+
+    header > div:first-child > a[aria-label="Back to game lobby"],
+    header > div:first-child > a[aria-label="Volver al lobby de juegos"] {
+        margin-right: 4px;
+    }
+
+    header img[src*="playmaker_header_logo"] {
+        max-height: 16px;
+        width: auto;
+    }
+}
+
+@media (max-width: 380px) {
+    header[class] {
+        padding-left: 4px;
+        padding-right: 4px;
+        gap: 2px;
+    }
+
+    header[class] > a:first-child {
+        gap: 2px;
+    }
+
+    header img[src*="playmaker_header_logo"] {
+        max-height: 12px;
     }
 }
 
@@ -207,7 +291,8 @@ footer {
 }
 
 @media (forced-colors: active) {
-    :where(a, button, summary, input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible {
+    :where(a, button, summary, input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible,
+    textarea.fa-manual-copy-textarea:focus-visible {
         outline: 2px solid CanvasText;
         outline: 2px solid Highlight;
         outline-offset: 2px;

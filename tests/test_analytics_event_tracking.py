@@ -293,6 +293,12 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             "Is Returning Player",
             "UTM Medium",
             "UTM Campaign",
+            "Share Method",
+            "Share Channel",
+            "Share Surface",
+            "Share URL",
+            "Source Locale",
+            "Target Locale",
         ]
 
         gas_rel = "google-apps-script.js"
@@ -306,7 +312,7 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                 f"Missing header '{header}' in {gas_rel}",
             )
 
-        self.assertIn("sheet_headers_v2_events", gas_content)
+        self.assertIn("sheet_headers_v3_events", gas_content)
         self.assertIn("ensureEventsHeaders", gas_content)
         self.assertIn("buildEventsRow", gas_content)
         self.assertTrue("payload.puzzleId" in gas_content or "payload.puzzleNum" in gas_content)
@@ -328,6 +334,9 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             "payload.days_ago",
             "payload.streak",
             "payload.is_returning_player",
+            "payload.share_surface",
+            "payload.source_locale",
+            "payload.target_locale",
         ):
             self.assertIn(payload_key, gas_content, f"Missing {payload_key} in {gas_rel}")
 
@@ -799,6 +808,129 @@ class TestAnalyticsEventTracking(unittest.TestCase):
         finally:
             fetch_daily.OUTPUT_DIR = orig_out_dir
             fetch_daily.ES_OUTPUT_DIR = orig_es_dir
+
+    def test_wrong_guess_tracks_before_life_depletion_across_affected_modes(self):
+        """Verify all 9 affected modes emit trackGuess with post-decrement lives before livesCtrl.lose and persist after."""
+        affected_specs = [
+            ("games/footy-top10-engine.js", "saveCurrentProgress()"),
+            ("src/engines/anyone_but.js", "saveCurrentProgress()"),
+            ("src/engines/linem_up.js", "saveGameProgress()"),
+            ("src/engines/passport_fc.js", "saveCurrentProgress()"),
+            ("src/engines/played_with.js", "saveCurrentProgress()"),
+            ("src/engines/player_chain.js", "saveCurrentProgress()"),
+            ("src/engines/this_and_that.js", "saveCurrentProgress()"),
+            ("src/engines/transfer_destination.js", "saveCurrentProgress()"),
+        ]
+
+        wrong_track_re = re.compile(
+            r"FootyUI\.trackGuess\(\s*\{[^}]*isCorrect:\s*false[^}]*\}\s*\)",
+            re.DOTALL,
+        )
+
+        for rel_path, save_call in affected_specs:
+            with open(os.path.join(REPO_ROOT, rel_path), "r", encoding="utf-8") as f:
+                content = f.read()
+
+            matches = [
+                m for m in wrong_track_re.finditer(content) if "isDuplicate: true" not in m.group(0)
+            ]
+            self.assertTrue(
+                matches, f"{rel_path} missing non-duplicate wrong-guess FootyUI.trackGuess call"
+            )
+            match = matches[-1]
+            track_call_text = match.group(0)
+            track_start = match.start()
+            track_end = match.end()
+
+            # Must not pass pre-decrement livesCtrl.get() directly inside trackGuess
+            self.assertNotIn(
+                "livesCtrl.get()",
+                track_call_text,
+                f"{rel_path} wrong-guess trackGuess must pass post-decrement remaining lives, not livesCtrl.get()",
+            )
+
+            # Preceding context must compute post-decrement lives and must NOT call livesCtrl.lose() first
+            before_window = content[max(0, track_start - 800) : track_start]
+            self.assertIn(
+                "Math.max(0, livesCtrl.get() - 1)",
+                before_window,
+                f"{rel_path} must compute Math.max(0, livesCtrl.get() - 1) before wrong-guess trackGuess",
+            )
+            # Ensure no livesCtrl.lose() appears in the same wrong-guess block before trackGuess
+            else_idx = before_window.rfind("} else {")
+            block_before = before_window[else_idx:] if else_idx != -1 else before_window[-400:]
+            self.assertNotIn(
+                "livesCtrl.lose(",
+                block_before,
+                f"{rel_path} must not call livesCtrl.lose() before wrong-guess FootyUI.trackGuess()",
+            )
+
+            # Following context must call livesCtrl.lose(...) and then saveCurrentProgress/saveGameProgress
+            after_window = content[track_end : track_end + 1200]
+            lose_idx = after_window.find("livesCtrl.lose(")
+            self.assertNotEqual(
+                lose_idx,
+                -1,
+                f"{rel_path} must call livesCtrl.lose() after wrong-guess FootyUI.trackGuess()",
+            )
+            save_idx = after_window.find(save_call, lose_idx)
+            self.assertNotEqual(
+                save_idx,
+                -1,
+                f"{rel_path} must call {save_call} after livesCtrl.lose()",
+            )
+
+        # Played With specific guards: wrongGuessesList & revealedClues before trackGuess, and endGame gameOver guard
+        with open(
+            os.path.join(REPO_ROOT, "src", "engines", "played_with.js"),
+            "r",
+            encoding="utf-8",
+        ) as f:
+            pw_content = f.read()
+
+        pw_track = wrong_track_re.search(pw_content)
+        self.assertIsNotNone(pw_track)
+        pw_before = pw_content[max(0, pw_track.start() - 800) : pw_track.start()]
+        self.assertIn(
+            "wrongGuessesList.push(",
+            pw_before,
+            "played_with_template.html must update wrongGuessesList before wrong-guess trackGuess",
+        )
+        self.assertIn(
+            "revealedClues.push(",
+            pw_before,
+            "played_with_template.html must update revealedClues before wrong-guess trackGuess",
+        )
+        end_game_match = re.search(
+            r"function\s+endGame\s*\([^)]*\)\s*\{\s*if\s*\(\s*gameOver\s*\)\s*return;\s*gameOver\s*=\s*true;",
+            pw_content,
+        )
+        self.assertIsNotNone(
+            end_game_match,
+            "played_with_template.html endGame() must guard with 'if (gameOver) return;' before setting gameOver = true",
+        )
+
+        # Defensive fallback: GAME_START_TRIGGER_EVENTS in analytics.js includes 'game_end'
+        with open(
+            os.path.join(REPO_ROOT, "src", "footy-ui", "js", "analytics.js"),
+            "r",
+            encoding="utf-8",
+        ) as f:
+            analytics_src = f.read()
+
+        trigger_match = re.search(
+            r"const\s+GAME_START_TRIGGER_EVENTS\s*=\s*new\s+Set\(\[([^\]]+)\]\)",
+            analytics_src,
+            re.DOTALL,
+        )
+        self.assertIsNotNone(
+            trigger_match, "src/footy-ui/js/analytics.js missing GAME_START_TRIGGER_EVENTS"
+        )
+        self.assertIn(
+            "'game_end'",
+            trigger_match.group(1),
+            "GAME_START_TRIGGER_EVENTS must include 'game_end'",
+        )
 
 
 if __name__ == "__main__":

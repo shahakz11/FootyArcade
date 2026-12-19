@@ -6,30 +6,6 @@
     flex-shrink: 0;
 }
 
-@media (max-width: 480px) {
-    header:not(.fa-game-header) #fa-settings-btn {
-        min-width: 26px;
-        min-height: 44px;
-        padding: 6px 2px;
-    }
-    header {
-        padding-left: 0.5rem !important;
-        padding-right: 0.5rem !important;
-        gap: 0.25rem;
-    }
-    header > a:first-child {
-        gap: 0.25rem !important;
-        min-width: 0;
-    }
-    header > div:last-child {
-        gap: 0.125rem !important;
-    }
-    header img[src*="playmaker_header_logo"] {
-        max-height: 18px;
-        width: auto;
-    }
-}
-
 #fa-settings-modal {
     position: fixed;
     inset: 0;

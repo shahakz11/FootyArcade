@@ -122,6 +122,83 @@ class TestBordersTouchTargetsFormatting(unittest.TestCase):
                         f"{rel} has social anchor missing .fa-social-link: {anchor}",
                     )
 
+    def test_mobile_header_hides_socials_and_enforces_44px_touch_targets(self):
+        css = read_file("games/footy-ui.css")
+
+        # Regression guard: 28px/26px width shrinkage and 0px/2px gap overrides must not return
+        self.assertNotRegex(
+            css,
+            r"header:not\(\.fa-game-header\)\s*\.fa-social-link[^{]*\{[^}]*min-width:\s*28px",
+            "Legacy 28px mobile header shrinkage override must not return",
+        )
+        self.assertNotRegex(
+            css,
+            r"header:not\(\.fa-game-header\)\s*#fa-settings-btn\s*\{[^}]*min-width:\s*26px",
+            "Legacy 26px mobile settings button shrinkage override must not return",
+        )
+        self.assertNotRegex(
+            css,
+            r"header:not\(\.fa-game-header\)\s*>\s*div:last-child\s*\{[^}]*gap:\s*0\b",
+            "Legacy 0px mobile header gap override must not return",
+        )
+
+        # Mobile (< 640px) hides header social links while preserving desktop & footer socials
+        self.assertRegex(
+            css,
+            r"@media\s*\(max-width:\s*639px\)\s*\{[\s\S]*?header\s+\.fa-social-link[^{]*\{[^}]*display:\s*none",
+            "Expected header .fa-social-link to be hidden below 640px",
+        )
+
+        # Mobile (< 640px) enforces >= 44px touch targets on header controls and >= 40x44px on lang switcher
+        self.assertRegex(
+            css,
+            r"header\s+#stats-btn,\s*header\s+#how-to-play-btn,\s*header\s+#fa-settings-btn,\s*header\s+\.fa-header-report-btn\s*\{[^}]*min-width:\s*44px[^}]*min-height:\s*44px",
+            "Expected 44x44px mobile touch-target rule for header utility buttons",
+        )
+        self.assertRegex(
+            css,
+            r"header\s+#lang-switcher\s+a\s*\{[^}]*min-width:\s*40px[^}]*min-height:\s*44px",
+            "Expected >= 40x44px mobile touch-target rule for #lang-switcher links",
+        )
+        self.assertRegex(
+            css,
+            r'header\s+a\[aria-label="Back to game lobby"\],\s*header\s+a\[aria-label="Volver al lobby de juegos"\][^{]*\{[^}]*min-width:\s*44px[^}]*min-height:\s*44px',
+            "Expected >= 44px mobile touch-target rule for header back links",
+        )
+
+        # Info pages (EN & ES) must carry .fa-social-link in both header and footer (6 links total)
+        for rel in (
+            "contact.html",
+            "about.html",
+            "report-bug.html",
+            "es/contact.html",
+            "es/about.html",
+            "es/report-bug.html",
+        ):
+            html = read_file(rel)
+            header_m = re.search(r"<header\b[\s\S]*?</header>", html)
+            footer_m = re.search(r"<footer\b[\s\S]*?</footer>", html)
+            self.assertIsNotNone(header_m, f"{rel} missing <header>")
+            self.assertIsNotNone(footer_m, f"{rel} missing <footer>")
+            header_socials = SOCIAL_ANCHOR_RE.findall(header_m.group(0))
+            footer_socials = SOCIAL_ANCHOR_RE.findall(footer_m.group(0))
+            self.assertEqual(
+                len(header_socials),
+                3,
+                f"{rel} expected 3 header social links, found {len(header_socials)}",
+            )
+            self.assertEqual(
+                len(footer_socials),
+                3,
+                f"{rel} expected 3 footer social links, found {len(footer_socials)}",
+            )
+            for anchor in header_socials + footer_socials:
+                self.assertIn(
+                    "fa-social-link",
+                    anchor,
+                    f"{rel} has social anchor missing .fa-social-link: {anchor}",
+                )
+
     def test_local_tailwind_loaded_before_footy_ui_without_cdn(self):
         search_paths = (
             sorted(glob.glob(os.path.join(BASE_DIR, "templates", "*_template.html")))
