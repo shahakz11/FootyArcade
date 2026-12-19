@@ -247,8 +247,14 @@ textarea.fa-feedback-input:focus-visible,
     font-size: 0.78rem;
     line-height: 1.35;
 }
-.fa-feedback-error.hidden {
+.fa-feedback-error.hidden,
+.fa-feedback-retry-btn.hidden {
     display: none !important;
+}
+.fa-feedback-error--info {
+    background: rgba(56, 189, 248, 0.12);
+    border-color: rgba(56, 189, 248, 0.4);
+    color: #e0f2fe;
 }
 .fa-feedback-retry-btn {
     flex-shrink: 0;

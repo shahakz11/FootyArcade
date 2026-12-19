@@ -2336,21 +2336,16 @@
     }
 
     function nowMs() {
-      return typeof performance !== 'undefined' && typeof performance.now === 'function'
-        ? performance.now()
-        : Date.now();
+      return typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now();
     }
 
     function removeAttr(el, name) {
-      if (el && typeof el.removeAttribute === 'function') {
-        el.removeAttribute(name);
-      } else if (el && typeof el.setAttribute === 'function') {
-        el.setAttribute(name, '');
-      }
+      if (el?.removeAttribute) el.removeAttribute(name);
+      else el?.setAttribute?.(name, '');
     }
 
     function i18nText(key, params, fallback) {
-      if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.t === 'function') {
+      if (typeof FootyI18n !== 'undefined' && FootyI18n.t) {
         const translated = FootyI18n.t(key, params);
         if (translated && translated !== key) return translated;
       }
@@ -2363,10 +2358,7 @@
       return fallback;
     }
 
-    const placeholderText =
-      (typeof input.getAttribute === 'function' ? input.getAttribute('placeholder') : null) ||
-      input.placeholder ||
-      '';
+    const placeholderText = input.getAttribute?.('placeholder') || input.placeholder || '';
     const isClubDropdown = cfg.entityType === 'club' || /\bclub\b/i.test(placeholderText);
 
     const listboxId = `${cfg.listId}-listbox`;
@@ -2379,12 +2371,10 @@
     input.setAttribute('aria-controls', listboxId);
 
     // ARIA14 fallback: only set aria-label from placeholder when no programmatic label exists
-    const existingAriaLabel =
-      typeof input.getAttribute === 'function' ? input.getAttribute('aria-label') : null;
-    const existingAriaLabelledBy =
-      typeof input.getAttribute === 'function' ? input.getAttribute('aria-labelledby') : null;
-    let hasProgrammaticLabel = !!(existingAriaLabel || existingAriaLabelledBy);
-    if (!hasProgrammaticLabel && typeof document.querySelector === 'function') {
+    let hasProgrammaticLabel = !!(
+      input.getAttribute?.('aria-label') || input.getAttribute?.('aria-labelledby')
+    );
+    if (!hasProgrammaticLabel && document.querySelector) {
       try {
         const assocLabel = document.querySelector(`label[for="${cfg.inputId}"]`);
         if (assocLabel && String(assocLabel.tagName || '').toLowerCase() === 'label') {
@@ -2402,8 +2392,7 @@
     }
 
     // Keep #autocomplete-list as a neutral popup shell; host listbox and sibling feedback inside
-    const existingListAriaLabel =
-      typeof list.getAttribute === 'function' ? list.getAttribute('aria-label') : null;
+    const existingListAriaLabel = list.getAttribute?.('aria-label') || null;
     removeAttr(list, 'role');
     removeAttr(list, 'aria-label');
     list.classList.add('fa-dropdown-shell');
@@ -2443,11 +2432,8 @@
       statusEl.setAttribute('role', 'status');
       statusEl.setAttribute('aria-live', 'polite');
       statusEl.setAttribute('aria-atomic', 'true');
-      if (list.parentNode && typeof list.parentNode.appendChild === 'function') {
-        list.parentNode.appendChild(statusEl);
-      } else if (document.body && typeof document.body.appendChild === 'function') {
-        document.body.appendChild(statusEl);
-      }
+      if (list.parentNode?.appendChild) list.parentNode.appendChild(statusEl);
+      else document.body?.appendChild?.(statusEl);
     }
 
     function announceStatus(message) {
@@ -2493,21 +2479,23 @@
         typeof input.getBoundingClientRect !== 'function'
       )
         return;
-      const vv = window.visualViewport || null;
-      const vvTop = typeof vv?.offsetTop === 'number' ? vv.offsetTop : 0;
-      const vvHeight =
-        typeof vv?.height === 'number' && vv.height > 0
-          ? vv.height
-          : typeof window.innerHeight === 'number'
-            ? window.innerHeight
-            : 0;
+      const innerH = window.innerHeight || 0;
+      const vv = window.visualViewport;
+      const vvTop = vv?.offsetTop || 0;
+      const vvHeight = vv?.height > 0 ? vv.height : innerH;
       if (vvHeight <= 0) return;
 
       const rect = input.getBoundingClientRect();
       const gap = 8;
-      const spaceBelow = vvTop + vvHeight - rect.bottom - gap * 2;
-      const spaceAbove = rect.top - vvTop - gap * 2;
-      const up = spaceBelow < 160 && spaceAbove > spaceBelow;
+      const spaceBelow = vvTop + vvHeight - rect.bottom - 16;
+      const spaceAbove = rect.top - vvTop - 16;
+      const keyboardOpen = innerH > 0 && vvHeight < innerH - 100;
+      const scrollH = document.documentElement?.scrollHeight || 0;
+      const docSpaceBelow =
+        scrollH > 0 ? scrollH - ((window.scrollY || 0) + rect.bottom) - 16 : spaceBelow;
+      const up =
+        (keyboardOpen ? spaceBelow < 160 : spaceBelow < 80 && docSpaceBelow < 160) &&
+        spaceAbove > spaceBelow;
       const st = list.style;
 
       // Expand dropdown to match the enclosing input+button row width on narrow viewports so
@@ -2517,12 +2505,7 @@
       if (op?.getBoundingClientRect && rc?.getBoundingClientRect) {
         const pr = op.getBoundingClientRect();
         const rr = rc.getBoundingClientRect();
-        const vw =
-          typeof vv?.width === 'number' && vv.width > 0
-            ? vv.width
-            : typeof window.innerWidth === 'number'
-              ? window.innerWidth
-              : 0;
+        const vw = vv?.width > 0 ? vv.width : window.innerWidth || 0;
         const expand =
           rr.width > pr.width + 20 &&
           Math.abs(rr.height - pr.height) <= 24 &&
@@ -2537,7 +2520,12 @@
       st.bottom = up ? '100%' : 'auto';
       st.marginTop = up ? '0px' : `${gap}px`;
       st.marginBottom = up ? `${gap}px` : '0px';
-      st.maxHeight = `${Math.min(240, Math.max(0, Math.floor(up ? spaceAbove : spaceBelow)))}px`;
+      const avail = up
+        ? spaceAbove
+        : keyboardOpen
+          ? spaceBelow
+          : Math.max(spaceBelow, docSpaceBelow);
+      st.maxHeight = `${Math.min(240, Math.max(0, Math.floor(avail)))}px`;
     }
 
     let dlBufPrevPrev = new Int32Array(64);
@@ -5704,8 +5692,14 @@
       feedbackHost.appendChild(dock);
     }
 
-    const reportBugPath = isEs ? '/es/report-bug' : '/report-bug';
-    const contactPath = isEs ? '/es/contact' : '/contact';
+    const localePrefix = isEs ? '/es' : '';
+    const reportBugPath = `${localePrefix}/report-bug`;
+    const contactPath = `${localePrefix}/contact`;
+    const reportBugLinkText = t(
+      'feedback_report_bug_link',
+      isEs ? 'Reportar un error' : 'Report a Bug'
+    );
+    const contactLinkText = t('feedback_contact_link', isEs ? 'Contacto' : 'Contact Us');
     const submitLabel = t('feedback_submit_btn', isEs ? 'ENVIAR REPORTE' : 'SUBMIT REPORT');
     const submittingLabel = t('feedback_submitting_btn', isEs ? 'ENVIANDO...' : 'SUBMITTING...');
 
@@ -5740,7 +5734,7 @@
       `<input type="email" id="fa-feedback-email" class="fa-feedback-input" placeholder="${t('feedback_email_placeholder', '')}"></div>` +
       `<div id="fa-feedback-error" class="fa-feedback-error hidden" role="alert"><span id="fa-feedback-error-msg"></span><button type="button" id="fa-feedback-retry" class="fa-feedback-retry-btn">${isEs ? 'REINTENTAR' : 'RETRY'}</button></div>` +
       `<div class="pt-1"><button type="submit" id="fa-feedback-submit" class="w-full py-3 bg-accent text-black font-headline text-lg uppercase italic rounded-xl hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-2">${submitLabel}</button></div></form>` +
-      `<p class="fa-feedback-secondary-links">${t('feedback_full_form_label', '')} <a id="fa-feedback-report-bug-link" href="${reportBugPath}">${reportBugPath}</a><span aria-hidden="true"> · </span>${t('feedback_contact_label', '')} <a id="fa-feedback-contact-link" href="${contactPath}">${contactPath}</a></p></div>`;
+      `<p class="fa-feedback-secondary-links"><a id="fa-feedback-report-bug-link" href="${reportBugPath}">${reportBugLinkText}</a><span aria-hidden="true"> · </span><a id="fa-feedback-contact-link" href="${contactPath}">${contactLinkText}</a></p></div>`;
     document.body.appendChild(modal);
 
     const fq = (s) => modal.querySelector(`#fa-feedback-${s}`);
@@ -5755,6 +5749,9 @@
       errorBox,
       errorMsgEl,
       retryBtn,
+      closeBtn,
+      form,
+      submitBtn,
     ] = [
       'title',
       'subtitle',
@@ -5766,6 +5763,9 @@
       'error',
       'error-msg',
       'retry',
+      'close',
+      'form',
+      'submit',
     ].map(fq);
 
     let activeFeedbackContext = {
@@ -5776,26 +5776,27 @@
       guess: '',
     };
 
-    const clearFeedbackError = () => {
-      if (errorBox) errorBox.classList.add('hidden');
-      if (errorMsgEl) errorMsgEl.textContent = '';
+    const setFeedbackStatus = (msg, isInfo) => {
+      if (errorMsgEl) errorMsgEl.textContent = msg;
+      if (errorBox) {
+        errorBox.classList[isInfo ? 'add' : 'remove']('fa-feedback-error--info');
+        errorBox.setAttribute('role', isInfo ? 'status' : 'alert');
+        errorBox.classList[msg ? 'remove' : 'add']('hidden');
+      }
+      if (retryBtn) retryBtn.classList[isInfo ? 'add' : 'remove']('hidden');
     };
 
-    const showFeedbackError = (msg) => {
-      if (errorMsgEl) errorMsgEl.textContent = msg;
-      if (errorBox) errorBox.classList.remove('hidden');
-    };
+    const clearFeedbackError = () => setFeedbackStatus('', false);
+    const showFeedbackError = (msg) => setFeedbackStatus(msg, false);
+    const showFeedbackNotice = (msg) => setFeedbackStatus(msg, true);
 
     const syncContextUI = (prefillOpts) => {
       const meta = getActiveGameMetadata();
       const prefill = prefillOpts && typeof prefillOpts === 'object' ? prefillOpts : {};
       const gameId = prefill.gameId || meta.gameId || 'lobby';
-      const puzzleNum = prefill.puzzleNum !== undefined ? prefill.puzzleNum : meta.puzzleNum;
-      const puzzleId = prefill.puzzleId !== undefined ? prefill.puzzleId : meta.puzzleId;
-      const isBackInTime =
-        prefill.isBackInTime !== undefined
-          ? Boolean(prefill.isBackInTime)
-          : Boolean(meta.isBackInTime);
+      const puzzleNum = prefill.puzzleNum ?? meta.puzzleNum;
+      const puzzleId = prefill.puzzleId ?? meta.puzzleId;
+      const isBackInTime = Boolean(prefill.isBackInTime ?? meta.isBackInTime);
       const guess = typeof prefill.guess === 'string' ? prefill.guess.trim() : '';
 
       activeFeedbackContext = { gameId, puzzleNum, puzzleId, isBackInTime, guess };
@@ -5811,20 +5812,18 @@
       }
 
       if (contextPillEl) {
-        if (isGamePage) {
-          const parts = [getGameDisplayName(gameId)];
-          if (puzzleNum) parts.push(`Puzzle #${puzzleNum}`);
-          if (isBackInTime) parts.push(t('feedback_archive_badge', isEs ? 'Archivo' : 'Archive'));
-          if (guess)
-            parts.push(`${t('feedback_guess_label', isEs ? 'Respuesta' : 'Guess')}: ${guess}`);
-          contextPillEl.textContent = parts.join(' · ');
-          contextPillEl.classList.remove('hidden');
-          if (subtitleEl) subtitleEl.classList.add('hidden');
-        } else {
-          contextPillEl.textContent = '';
-          contextPillEl.classList.add('hidden');
-          if (subtitleEl) subtitleEl.classList.remove('hidden');
-        }
+        contextPillEl.textContent = isGamePage
+          ? [
+              getGameDisplayName(gameId),
+              puzzleNum && `Puzzle #${puzzleNum}`,
+              isBackInTime && t('feedback_archive_badge', isEs ? 'Archivo' : 'Archive'),
+              guess && `${t('feedback_guess_label', isEs ? 'Respuesta' : 'Guess')}: ${guess}`,
+            ]
+              .filter(Boolean)
+              .join(' · ')
+          : '';
+        contextPillEl.classList[isGamePage ? 'remove' : 'add']('hidden');
+        if (subtitleEl) subtitleEl.classList[isGamePage ? 'add' : 'remove']('hidden');
       }
 
       if (reportBugLinkEl) {
@@ -5854,7 +5853,6 @@
     };
 
     // Close modal
-    const closeBtn = modal.querySelector('#fa-feedback-close');
     const closeModal = () => {
       modal.classList.add('hidden');
       FootyDialog.close(modal);
@@ -5863,11 +5861,10 @@
 
     // Open modal helper
     const openFeedbackModal = (prefillOrTrigger) => {
-      const isElement =
-        prefillOrTrigger &&
-        typeof prefillOrTrigger === 'object' &&
-        typeof prefillOrTrigger.nodeType === 'number';
-      const prefill = isElement ? { triggerEl: prefillOrTrigger } : prefillOrTrigger || {};
+      const prefill =
+        prefillOrTrigger && typeof prefillOrTrigger.nodeType === 'number'
+          ? { triggerEl: prefillOrTrigger }
+          : prefillOrTrigger || {};
       clearFeedbackError();
       syncContextUI(prefill);
       modal.classList.remove('hidden');
@@ -5903,9 +5900,6 @@
     });
 
     // Submit form
-    const form = modal.querySelector('#fa-feedback-form');
-    const submitBtn = modal.querySelector('#fa-feedback-submit');
-
     const submitFeedback = async () => {
       const category = categoryEl ? categoryEl.value : 'Bug Report';
       const message = messageEl ? messageEl.value : '';
@@ -5937,6 +5931,13 @@
           guess,
         });
         if (result && result.skipped) {
+          const previewNotice = t(
+            'feedback_preview_notice',
+            isEs
+              ? 'Modo vista previa: los reportes solo se envían desde playmaker.best.'
+              : 'Preview mode: reports are only sent to the live sheet from playmaker.best.'
+          );
+          showFeedbackNotice(previewNotice);
           return;
         }
 
@@ -5973,11 +5974,7 @@
       submitFeedback();
     });
 
-    if (retryBtn) {
-      retryBtn.addEventListener('click', () => {
-        submitFeedback();
-      });
-    }
+    if (retryBtn) retryBtn.addEventListener('click', submitFeedback);
   }
 
   // ── Module: src/footy-ui/js/pwa.js ──
