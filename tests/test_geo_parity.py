@@ -894,11 +894,11 @@ class TestGeoParity(unittest.TestCase):
             "passport_fc",
             "anyone_but",
             "this_and_that",
+            "club_connect",
+            "transfer_destination",
         }
         non_var_ids = {
-            "club_connect",
             "played_with",
-            "transfer_destination",
             "linem_up",
             "teammates",
         }

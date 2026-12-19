@@ -62,10 +62,10 @@ export const ONBOARDING_REGISTRY = {};
   [
     'club_connect',
     3,
-    0,
+    1,
     'tiles',
     mkClue('5 SIGNINGS|5 FICHAJES', '#1 €12M', '#2 €35M', '#5 €60M'),
-    [mkB('Guess club (5)', 'Adivina club (5)'), mkB('Cheapest first', 'Menor coste'), mkMiss(3)],
+    [mkB('Guess club (5)', 'Adivina club (5)'), mkB('Cheapest first', 'Menor coste'), mkVar(3)],
   ],
   [
     'passport_fc',
@@ -103,10 +103,10 @@ export const ONBOARDING_REGISTRY = {};
   [
     'transfer_destination',
     5,
-    0,
+    1,
     'chain',
     { h: 'CAREER|CARRERA', n: [[rm], [fcb, 'h'], ['?']], ar: '←' },
-    [mkB('Trace clubs back', 'Retrocede clubes'), mkB('Year hints', 'Pistas de año'), l5],
+    [mkB('Trace clubs back', 'Retrocede clubes'), mkB('Year hints', 'Pistas de año'), v5],
   ],
   [
     'player_chain',

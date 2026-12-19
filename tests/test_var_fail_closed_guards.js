@@ -978,6 +978,108 @@ function testVarUiClientRejection() {
   );
 }
 
+function testClubModesVarAndPolicyAlignment() {
+  const { sandbox } = loadGasSandbox({
+    accepted: true,
+    reason: 'Verified club transfer',
+    club: 'Ajax Amsterdam',
+  });
+
+  const allowedModes = [
+    'top_transfers',
+    'transfer_destination',
+    'top_scorers',
+    'club_connect',
+    'player_chain',
+    'passport_fc',
+    'this_and_that',
+    'anyone_but',
+  ];
+  const blockedModes = ['played_with', 'linem_up', 'teammates'];
+
+  for (const mode of allowedModes) {
+    assert.strictEqual(
+      sandbox.validateVarPayload({ gameId: mode, guess: 'Test Guess' }),
+      null,
+      `GAS validateVarPayload must allow live-VAR mode '${mode}'`
+    );
+  }
+  for (const mode of blockedModes) {
+    const err = sandbox.validateVarPayload({ gameId: mode, guess: 'Test Guess' });
+    assert.strictEqual(
+      err,
+      'Invalid or unsupported gameId',
+      `GAS validateVarPayload must reject non-VAR mode '${mode}'`
+    );
+    const out = JSON.parse(
+      sandbox
+        .handleVarCheck({
+          gameId: mode,
+          puzzleNum: 1,
+          theme: 'Test',
+          guess: 'Test Guess',
+          context: 'Test context',
+        })
+        .getContent()
+    );
+    assert.strictEqual(out.accepted, false, `${mode} handleVarCheck must not accept`);
+    assert.strictEqual(out.isError, true, `${mode} handleVarCheck must return error`);
+    assert.strictEqual(out.reason, 'Invalid or unsupported gameId');
+  }
+
+  const tdCriteria = sandbox.getVarGameCriteria_(
+    'transfer_destination',
+    'Cristiano Ronaldo',
+    'Sporting CP'
+  );
+  assert(
+    tdCriteria.includes('FROM club') &&
+      tdCriteria.includes('FROM guessed club -> TO destination club'),
+    'transfer_destination criteria must verify exact FROM -> TO step direction'
+  );
+
+  const ccCriteria = sandbox.getVarGameCriteria_('club_connect', 'Club Connect', 'Ajax Amsterdam');
+  assert(
+    ccCriteria.includes('ALL listed revealed hint players'),
+    'club_connect criteria must verify ALL revealed hint players'
+  );
+
+  const varSrc = fs.readFileSync(path.join(REPO_ROOT, 'src', 'footy-ui', 'js', 'var.js'), 'utf8');
+  assert(
+    varSrc.includes("'club_connect'") && varSrc.includes("'transfer_destination'"),
+    'src/footy-ui/js/var.js isVarSupportedGame must include club_connect and transfer_destination'
+  );
+
+  const ccSrc = fs.readFileSync(path.join(REPO_ROOT, 'src', 'engines', 'club_connect.js'), 'utf8');
+  assert(
+    ccSrc.includes('canVar: true') &&
+      ccSrc.includes('onVarAccepted:') &&
+      ccSrc.includes('syncPuzzleOverrides'),
+    'src/engines/club_connect.js must wire live VAR and syncPuzzleOverrides'
+  );
+
+  const tdSrc = fs.readFileSync(
+    path.join(REPO_ROOT, 'src', 'engines', 'transfer_destination.js'),
+    'utf8'
+  );
+  assert(
+    tdSrc.includes('canVar: true') &&
+      tdSrc.includes('onVarAccepted:') &&
+      tdSrc.includes('syncPuzzleOverrides'),
+    'src/engines/transfer_destination.js must wire live VAR and syncPuzzleOverrides'
+  );
+
+  const tmSrc = fs.readFileSync(path.join(REPO_ROOT, 'src', 'engines', 'teammates.js'), 'utf8');
+  assert(
+    tmSrc.includes('FootyUI.showFeedback(') && tmSrc.includes('canVar: false'),
+    'src/engines/teammates.js must call FootyUI.showFeedback with canVar: false'
+  );
+
+  console.log(
+    '  ✓ 8-mode VAR allowlist, refined club-mode criteria, and engine VAR/Report-Issue wiring verified'
+  );
+}
+
 function runAll() {
   console.log('=== Testing Fail-Closed Server VAR Guards & Strict Client VAR Parsers ===');
   testFeeParsers();
@@ -985,6 +1087,7 @@ function runAll() {
   testClientTop10Engines();
   testClientFourNonTop10Engines();
   testVarUiClientRejection();
+  testClubModesVarAndPolicyAlignment();
   console.log('\n✅ All VAR fail-closed guard & parser regression tests passed!');
 }
 
