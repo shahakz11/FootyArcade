@@ -22,18 +22,6 @@
     return out;
   }
 
-  function isSpanishLocale() {
-    if (typeof FootyI18n !== 'undefined' && typeof FootyI18n.getLang === 'function') {
-      return FootyI18n.getLang() === 'es';
-    }
-    const lang =
-      typeof document !== 'undefined' && document.documentElement
-        ? document.documentElement.lang
-        : '';
-    const pathname = typeof location !== 'undefined' && location.pathname ? location.pathname : '';
-    return lang === 'es' || pathname.includes('/es/');
-  }
-
   function init(config) {
     const GAME_ID = config.gameId;
     const ACCENT_HEX = config.accentHex;
@@ -255,11 +243,7 @@
       }
 
       // Show game note if available
-      const noteEl = document.getElementById('game-note-text');
-      if (gameNote && noteEl) {
-        noteEl.textContent = gameNote;
-        document.getElementById('game-note-bar')?.classList.remove('hidden');
-      }
+      FootyUI.initGameNote(gameNote);
 
       // Initialize header navigation
       FootyUI.initDayNavigation({
@@ -450,15 +434,16 @@
         disableHintBtn();
       }
       if (!silent && !gameOver) {
+        const isEs = FootyUI.isSpanishLocale();
         const hintToastMsg =
           typeof FootyI18n !== 'undefined' && FootyI18n.t
             ? FootyI18n.t('toast_hint_revealed')
-            : isSpanishLocale()
+            : isEs
               ? '¡Pista revelada! 💡'
               : 'Hint revealed! 💡';
         FootyUI.toast(hintToastMsg, 'info', { silentAnnounce: true });
         if (item && typeof config.getHintAnnouncementParts === 'function') {
-          const parts = config.getHintAnnouncementParts(item, isSpanishLocale());
+          const parts = config.getHintAnnouncementParts(item, isEs);
           if (Array.isArray(parts)) {
             FootyUI.announceHint(parts);
           }
@@ -530,22 +515,7 @@
             : null);
       }
       if (!matched) {
-        const isFetchErr = Boolean(
-          dropdown && typeof dropdown.hasFetchError === 'function' && dropdown.hasFetchError()
-        );
-        if (!errEl.dataset.defaultMsg) errEl.dataset.defaultMsg = errEl.textContent.trim();
-        const errMsg = isFetchErr
-          ? t(
-              'catalog_submit_error_players',
-              null,
-              'Could not verify player — connection issue. Check your connection and try again.'
-            )
-          : errEl.dataset.defaultMsg;
-        errEl.textContent = errMsg;
-        errEl.classList.remove('hidden');
-        if (typeof FootyUI !== 'undefined' && typeof FootyUI.announce === 'function') {
-          FootyUI.announce(errMsg, 'assertive');
-        }
+        FootyUI.reportCatalogError(dropdown, { entity: 'players', errorEl: errEl });
         return;
       }
       errEl.classList.add('hidden');
@@ -919,17 +889,9 @@
         counterId: 'lives-counter',
         heartId: 'fa-heart-icon',
         initial: INITIAL_LIVES,
+        addBtnId: 'add-life-btn',
+        isGameOver: () => gameOver,
         onDead: () => endGame(false),
-        onChange: (val) => {
-          const addLifeBtn = document.getElementById('add-life-btn');
-          if (addLifeBtn) {
-            if (val < INITIAL_LIVES) {
-              addLifeBtn.classList.remove('hidden');
-            } else {
-              addLifeBtn.classList.add('hidden');
-            }
-          }
-        },
       });
 
       // Dropdown
@@ -1056,9 +1018,6 @@
             endGame(false);
           },
         });
-      });
-      document.getElementById('add-life-btn').addEventListener('click', () => {
-        if (!gameOver) livesCtrl.add();
       });
     };
     if (document.readyState === 'loading') {

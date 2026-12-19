@@ -484,7 +484,6 @@
 
       pw_give_up_msg: 'Are you sure you want to give up? The mystery player will be revealed.',
       pw_matches_together_toast: '💡 {name} played {count} matches together!',
-      pw_life_restored_toast: '+1 Life restored!',
       pw_clue_1: 'CLUE 1 · 20TH MOST FREQUENT 🔥',
       pw_clue_2: 'CLUE 2 · 10TH MOST FREQUENT 🧠',
       pw_clue_3: 'CLUE 3 · 5TH MOST FREQUENT ⚡',
@@ -991,7 +990,6 @@
 
       pw_give_up_msg: '¿Estás seguro de que quieres rendirte? Se revelará el jugador misterioso.',
       pw_matches_together_toast: '💡 ¡{name} jugó {count} partidos juntos!',
-      pw_life_restored_toast: '¡+1 Vida restaurada!',
       pw_clue_1: 'PISTA 1 · 20º MÁS FRECUENTE 🔥',
       pw_clue_2: 'PISTA 2 · 10º MÁS FRECUENTE 🧠',
       pw_clue_3: 'PISTA 3 · 5º MÁS FRECUENTE ⚡',
