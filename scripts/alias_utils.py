@@ -132,6 +132,7 @@ def normalize_text(
         raise ValueError(f"Unsupported punctuation_mode: {punctuation_mode!r}")
 
     trans_table = None
+    is_custom_latin_map = False
     if latin_map is not None:
         if isinstance(latin_map, str):
             if latin_map not in _LATIN_TRANS_TABLES:
@@ -139,6 +140,7 @@ def normalize_text(
             trans_table = _LATIN_TRANS_TABLES[latin_map]
         elif isinstance(latin_map, dict):
             trans_table = str.maketrans(latin_map)
+            is_custom_latin_map = True
         else:
             raise ValueError(f"Unsupported latin_map type: {type(latin_map).__name__}")
 
@@ -146,20 +148,23 @@ def normalize_text(
         return ""
     s = str(text)
 
-    if strip_invisible:
-        s = INVISIBLE_CHARS_RE.sub("", s)
-    if replace_ampersand:
-        s = s.replace("&", " and ")
-    if trans_table is not None:
-        s = s.translate(trans_table)
+    if not s.isascii() or is_custom_latin_map:
+        if strip_invisible:
+            s = INVISIBLE_CHARS_RE.sub("", s)
+        if replace_ampersand:
+            s = s.replace("&", " and ")
+        if trans_table is not None:
+            s = s.translate(trans_table)
 
-    s = unicodedata.normalize(unicode_form, s)
-    if ascii_only:
-        s = s.encode("ascii", "ignore").decode("utf-8")
-    elif unicode_form == "NFD":
-        s = "".join(ch for ch in s if unicodedata.category(ch) != "Mn")
-    else:
-        s = "".join(ch for ch in s if not unicodedata.combining(ch))
+        s = unicodedata.normalize(unicode_form, s)
+        if ascii_only:
+            s = s.encode("ascii", "ignore").decode("utf-8")
+        elif unicode_form == "NFD":
+            s = "".join(ch for ch in s if unicodedata.category(ch) != "Mn")
+        else:
+            s = "".join(ch for ch in s if not unicodedata.combining(ch))
+    elif replace_ampersand:
+        s = s.replace("&", " and ")
 
     if lowercase:
         s = s.lower()

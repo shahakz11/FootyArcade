@@ -27,7 +27,12 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
-from scripts.alias_utils import normalize_search_text, normalize_text
+from scripts.alias_utils import (
+    INVISIBLE_CHARS_RE,
+    LATIN_MAPS,
+    normalize_search_text,
+    normalize_text,
+)
 from scripts.name_normalization import normalize_player_name
 
 
@@ -314,6 +319,152 @@ class TestSharedNormalizeTextParameters(unittest.TestCase):
             normalize_text("abc", latin_map="unknown_preset")
         with self.assertRaises(ValueError):
             normalize_text("abc", latin_map=123)
+
+    def test_ascii_fast_path_parity_across_all_flags_and_custom_dicts(self):
+        """ASCII fast path must match the full Unicode pipeline across all flag combinations."""
+
+        def full_unicode_reference(
+            text,
+            *,
+            strip_invisible=True,
+            latin_map="canonical",
+            unicode_form="NFD",
+            ascii_only=False,
+            lowercase=True,
+            punctuation_mode="search",
+            collapse_whitespace=True,
+            replace_ampersand=False,
+        ):
+            if not text:
+                return ""
+            s = str(text)
+            if strip_invisible:
+                s = INVISIBLE_CHARS_RE.sub("", s)
+            if replace_ampersand:
+                s = s.replace("&", " and ")
+            if latin_map is not None:
+                mapping = LATIN_MAPS[latin_map] if isinstance(latin_map, str) else latin_map
+                s = s.translate(str.maketrans(mapping))
+            s = unicodedata.normalize(unicode_form, s)
+            if ascii_only:
+                s = s.encode("ascii", "ignore").decode("utf-8")
+            elif unicode_form == "NFD":
+                s = "".join(ch for ch in s if unicodedata.category(ch) != "Mn")
+            else:
+                s = "".join(ch for ch in s if not unicodedata.combining(ch))
+            if lowercase:
+                s = s.lower()
+            if punctuation_mode == "search":
+                s = re.sub(r"[-._']", " ", s)
+            elif punctuation_mode == "non_word":
+                s = re.sub(r"[^\w\s]", " ", s)
+            elif punctuation_mode == "non_alnum":
+                s = re.sub(r"[^a-z0-9\s]", " ", s)
+            if collapse_whitespace:
+                return re.sub(r"\s+", " ", s).strip()
+            return s.strip()
+
+        ascii_samples = [
+            "Lionel Messi",
+            "Brighton & Hove Albion",
+            "St-Etienne F.C. N'Golo_A!@#",
+            "  Multiple   Spaces\t\nHere  ",
+            "A-B.C_D'E & F",
+            "12345",
+            "".join(chr(i) for i in range(1, 128)),
+        ]
+        latin_maps = [None, "canonical", "auto_reply", "icelandic_full", "icelandic_lower_thorn"]
+        for sample in ascii_samples:
+            for strip_invisible in (True, False):
+                for latin_map in latin_maps:
+                    for unicode_form in ("NFD", "NFKD"):
+                        for ascii_only in (False, True):
+                            for lowercase in (True, False):
+                                for punctuation_mode in (
+                                    "search",
+                                    "non_word",
+                                    "non_alnum",
+                                    "preserve",
+                                ):
+                                    for collapse_whitespace in (True, False):
+                                        for replace_ampersand in (False, True):
+                                            kwargs = {
+                                                "strip_invisible": strip_invisible,
+                                                "latin_map": latin_map,
+                                                "unicode_form": unicode_form,
+                                                "ascii_only": ascii_only,
+                                                "lowercase": lowercase,
+                                                "punctuation_mode": punctuation_mode,
+                                                "collapse_whitespace": collapse_whitespace,
+                                                "replace_ampersand": replace_ampersand,
+                                            }
+                                            self.assertEqual(
+                                                normalize_text(sample, **kwargs),
+                                                full_unicode_reference(sample, **kwargs),
+                                                f"ASCII parity mismatch on {sample!r} with {kwargs}",
+                                            )
+
+        # Custom ASCII latin_map dicts must bypass the fast path and still apply translate + Unicode passes
+        custom_dicts = [
+            {"a": "x", "B": "Y"},
+            {"e": "é", "o": "ö"},
+            {"-": " ", "&": "plus"},
+            {},
+        ]
+        for custom_map in custom_dicts:
+            for sample in ("Alpha & Beta-Test", "Brighton & Hove", "e-o"):
+                for replace_ampersand in (False, True):
+                    for ascii_only in (False, True):
+                        kwargs = {
+                            "latin_map": custom_map,
+                            "replace_ampersand": replace_ampersand,
+                            "ascii_only": ascii_only,
+                        }
+                        self.assertEqual(
+                            normalize_text(sample, **kwargs),
+                            full_unicode_reference(sample, **kwargs),
+                            f"Custom dict parity mismatch on {sample!r} with {kwargs}",
+                        )
+
+    def test_latin_maps_keys_are_strictly_non_ascii(self):
+        """Static guardrail: every preset key in LATIN_MAPS must be non-ASCII for the fast path."""
+        for preset_name, mapping in LATIN_MAPS.items():
+            for key in mapping:
+                self.assertFalse(
+                    key.isascii(),
+                    f"LATIN_MAPS[{preset_name!r}] contains ASCII key {key!r}, which would break the ASCII fast path",
+                )
+
+    def test_ascii_fast_path_skips_unicodedata_normalize(self):
+        """Regression test: pure ASCII inputs without a custom dict skip unicodedata.normalize."""
+        with patch("scripts.alias_utils.unicodedata.normalize", wraps=unicodedata.normalize) as spy:
+            self.assertEqual(
+                normalize_text("Brighton & Hove Albion", replace_ampersand=True),
+                "brighton and hove albion",
+            )
+            self.assertEqual(
+                normalize_text("St-Etienne", latin_map=None, unicode_form="NFKD", ascii_only=True),
+                "st etienne",
+            )
+            self.assertEqual(
+                normalize_text("John Smith", latin_map="icelandic_full", lowercase=False),
+                "John Smith",
+            )
+            spy.assert_not_called()
+
+            # Custom dict latin_map must still run the full Unicode path even for pure ASCII input
+            self.assertEqual(
+                normalize_text("abc", latin_map={"a": "x"}),
+                "xbc",
+            )
+            self.assertEqual(spy.call_count, 1)
+
+            # Non-ASCII input must still run the full Unicode path
+            self.assertEqual(
+                normalize_text("Martin Ødegaard"),
+                "martin odegaard",
+            )
+            self.assertEqual(spy.call_count, 2)
 
 
 class TestCallerParityAcrossAll14Scripts(unittest.TestCase):
