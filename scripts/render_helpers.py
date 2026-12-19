@@ -13,11 +13,12 @@ Shared rendering utilities for FootyArcade / Playmaker vertical short video scri
 from __future__ import annotations
 
 import datetime
+from functools import lru_cache
 import os
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from PIL import ImageDraw, ImageFont
+    from PIL import Image, ImageDraw, ImageFont
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -38,6 +39,7 @@ def get_ffmpeg_exe() -> str:
 FFMPEG_EXE: str = get_ffmpeg_exe()
 
 
+@lru_cache(maxsize=64)
 def get_font(
     size: int,
     bold: bool = False,
@@ -126,16 +128,40 @@ def center_crop_and_fill(
     target_w: int = 1080,
     target_h: int = 1920,
 ) -> Any:
-    """Scales and center-crops a video frame to fill target_w x target_h without stretching."""
+    """Center-crops a video frame to the target aspect ratio before resizing to target_w x target_h."""
     import cv2
 
     fh, fw = frame.shape[:2]
-    scale = max(target_w / fw, target_h / fh)
-    nw, nh = int(round(fw * scale)), int(round(fh * scale))
-    resized = cv2.resize(frame, (nw, nh), interpolation=cv2.INTER_LANCZOS4)
-    x1 = (nw - target_w) // 2
-    y1 = (nh - target_h) // 2
-    return resized[y1 : y1 + target_h, x1 : x1 + target_w]
+    target_aspect = target_w / target_h
+    src_aspect = fw / fh
+
+    if src_aspect > target_aspect:
+        crop_w = max(1, min(fw, int(round(fh * target_aspect))))
+        x1 = (fw - crop_w) // 2
+        cropped = frame[:, x1 : x1 + crop_w]
+    elif src_aspect < target_aspect:
+        crop_h = max(1, min(fh, int(round(fw / target_aspect))))
+        y1 = (fh - crop_h) // 2
+        cropped = frame[y1 : y1 + crop_h, :]
+    else:
+        cropped = frame
+
+    if cropped.shape[1] == target_w and cropped.shape[0] == target_h:
+        return cropped
+    return cv2.resize(cropped, (target_w, target_h), interpolation=cv2.INTER_LANCZOS4)
+
+
+def center_crop_and_fill_pil(
+    img: Image.Image,
+    target_w: int = 1080,
+    target_h: int = 1920,
+) -> Image.Image:
+    """Center-crops and resizes a PIL Image to target_w x target_h without aspect stretching."""
+    from PIL import Image, ImageOps
+
+    if img.size == (target_w, target_h):
+        return img
+    return ImageOps.fit(img, (target_w, target_h), method=Image.Resampling.LANCZOS)
 
 
 def get_n_minus_2_date(reference_date: datetime.date | None = None) -> datetime.date:
@@ -221,7 +247,7 @@ def build_rawvideo_pipe_cmd(
     *,
     input_pix_fmt: str = "rgb24",
     loop_audio: bool = False,
-    faststart: bool = False,
+    faststart: bool = True,
     preset: str = "fast",
     crf: int = 18,
     audio_bitrate: str = "192k",

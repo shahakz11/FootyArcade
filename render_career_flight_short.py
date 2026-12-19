@@ -1208,7 +1208,7 @@ def render_career_flight_video(
             height=HEIGHT,
             fps=FPS,
             audio_input=audio_wav,
-            faststart=False,
+            faststart=True,
             ffmpeg_exe=FFMPEG_EXE,
         )
 

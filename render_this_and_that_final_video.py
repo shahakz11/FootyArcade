@@ -11,6 +11,8 @@ Playmaker "This & That" 3D Animated Video Generator (Production V4).
 import os
 import sys
 import json
+import math
+import shutil
 import base64
 import asyncio
 import tempfile
@@ -23,6 +25,7 @@ sys.path.insert(0, BASE_DIR)
 
 from audio_sfx import build_audio_track, mux_audio_to_video
 from scripts.alias_utils import normalize_text
+from scripts.render_helpers import FFMPEG_EXE
 
 WIDTH = 1080
 HEIGHT = 1920
@@ -192,6 +195,21 @@ def get_slot_layouts(count):
         ]
 
 
+def compute_frame_visual_state(frame_idx, prepared_players, fps=FPS):
+    """Computes the deterministic visual state for frame_idx matching window.setFrameState."""
+    time_sec = frame_idx / fps
+    state = []
+    for p in prepared_players:
+        drop_time = 1.2 + p["pair_group"] * 1.4
+        if time_sec < drop_time:
+            state.append(("0", "0.1"))
+        else:
+            anim_progress = min(1.0, (time_sec - drop_time) / 0.35)
+            scale = 0.1 + 0.9 * math.sin(anim_progress * math.pi / 2)
+            state.append(("1", f"{scale:.3f}"))
+    return tuple(state)
+
+
 async def render_video(game_day=2, output_mp4=None):
     df = pd.read_csv(os.path.join(BASE_DIR, "daily_this_and_that_games.csv"))
     puzzle = df[df["game_day"] == game_day].iloc[0]
@@ -334,10 +352,23 @@ async def render_video(game_day=2, output_mp4=None):
         await page.goto("file://" + temp_html, wait_until="networkidle")
         await page.wait_for_timeout(300)
 
+        prev_state = None
+        last_captured_path = None
+        screenshots_taken = 0
         for f_idx in range(TOTAL_FRAMES):
-            await page.evaluate(f"window.setFrameState({f_idx})")
             frame_path = os.path.join(frames_dir, f"frame_{f_idx:04d}.jpg")
-            await page.screenshot(path=frame_path, type="jpeg", quality=90)
+            state = compute_frame_visual_state(f_idx, prepared_players, fps=FPS)
+            if state != prev_state or last_captured_path is None:
+                await page.evaluate(f"window.setFrameState({f_idx})")
+                await page.screenshot(path=frame_path, type="jpeg", quality=90)
+                prev_state = state
+                last_captured_path = frame_path
+                screenshots_taken += 1
+            else:
+                try:
+                    os.link(last_captured_path, frame_path)
+                except OSError:
+                    shutil.copy2(last_captured_path, frame_path)
             if f_idx % 60 == 0:
                 print(
                     f"   Frame progress: {f_idx}/{TOTAL_FRAMES} ({int(f_idx / TOTAL_FRAMES * 100)}%)..."
@@ -345,9 +376,11 @@ async def render_video(game_day=2, output_mp4=None):
 
         await browser.close()
 
-    print("✅ All frames captured. Encoding video via ffmpeg...")
+    print(
+        f"✅ Captured {screenshots_taken} unique visual states for {TOTAL_FRAMES} frames. Encoding video via ffmpeg..."
+    )
     ffmpeg_cmd = [
-        "ffmpeg",
+        FFMPEG_EXE,
         "-y",
         "-framerate",
         str(FPS),
@@ -380,8 +413,6 @@ async def render_video(game_day=2, output_mp4=None):
     print(f"🎬 Muxing audio into {final_out}...")
     mux_audio_to_video(raw_video, raw_audio, final_out)
     print(f"🎉 Complete! Final video rendered at: {final_out}")
-
-    import shutil
 
     shutil.rmtree(temp_dir, ignore_errors=True)
     return final_out
