@@ -842,7 +842,83 @@ async function runAsyncModalTests() {
     assert.strictEqual(bitLinks[0].href, 'top_transfers_p96.html');
     assert.strictEqual(bitLinks[1].href, 'top_transfers_p95.html');
     assert.strictEqual(bitLinks[2].href, 'top_transfers_p94.html');
-    console.log('  ✓ Verified _p{N}.html permalinks, metadata parsing, and back-in-time links');
+
+    // Same-day _p{todayNum}.html (EN & ES) classifies as live (isBackInTime === false)
+    const todayUtc = new Date().toISOString().slice(0, 10);
+    const yesterdayUtc = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+    const todayNum = FootyUIPerm.getGamePuzzleNum('top_transfers');
+    assert.ok(todayNum > 0, 'top_transfers must have a positive live puzzleNum');
+
+    for (const [lang, prefix] of [
+      ['en', '/games/'],
+      ['es', '/es/games/'],
+    ]) {
+      const envSameDay = createMockWindow({
+        lang,
+        url: `https://playmaker.best${prefix}top_transfers_p${todayNum}.html?utm_source=whatsapp&utm_medium=social_share&utm_campaign=top_transfers`,
+      });
+      envSameDay.mockWin.PUZZLE_DATE = todayUtc;
+      const { FootyUI: uiSameDay } = loadFootyEnv(envSameDay.mockWin);
+      const sameDayMeta = uiSameDay.getActiveGameMetadata();
+      assert.strictEqual(
+        sameDayMeta.isBackInTime,
+        false,
+        `${lang.toUpperCase()} same-day _p${todayNum}.html must classify as live (isBackInTime=false)`
+      );
+      assert.strictEqual(sameDayMeta.gameId, 'top_transfers');
+      assert.strictEqual(sameDayMeta.puzzleNum, todayNum);
+
+      // Cached same-day _p{todayNum}.html without PUZZLE_DATE falls back to getGamePuzzleNum
+      const envCached = createMockWindow({
+        lang,
+        url: `https://playmaker.best${prefix}top_transfers_p${todayNum}.html`,
+      });
+      const { FootyUI: uiCached } = loadFootyEnv(envCached.mockWin);
+      assert.strictEqual(
+        uiCached.getActiveGameMetadata().isBackInTime,
+        false,
+        `${lang.toUpperCase()} cached same-day _p${todayNum}.html must fall back to live via getGamePuzzleNum`
+      );
+
+      // resolveOnboardingGameId resolves game ID from _p{N}.html when window.GAME_ID & DOM attrs are absent
+      delete envCached.mockWin.GAME_ID;
+      assert.strictEqual(
+        uiCached.resolveOnboardingGameId(),
+        'top_transfers',
+        `${lang.toUpperCase()} resolveOnboardingGameId must resolve _p{N}.html pathname`
+      );
+    }
+
+    // Next-day _p{todayNum}.html (PUZZLE_DATE = yesterday) classifies as archive (isBackInTime === true)
+    const envNextDay = createMockWindow({
+      lang: 'en',
+      url: `https://playmaker.best/games/top_transfers_p${todayNum}.html`,
+    });
+    envNextDay.mockWin.PUZZLE_DATE = yesterdayUtc;
+    const { FootyUI: uiNextDay } = loadFootyEnv(envNextDay.mockWin);
+    assert.strictEqual(
+      uiNextDay.getActiveGameMetadata().isBackInTime,
+      true,
+      'Next-day _p{N}.html must classify as archive (isBackInTime=true)'
+    );
+
+    // Rolling _d1.html archive always classifies as isBackInTime === true even if PUZZLE_DATE === today
+    const envRolling = createMockWindow({
+      lang: 'en',
+      url: 'https://playmaker.best/games/top_transfers_d1.html',
+    });
+    envRolling.mockWin.PUZZLE_DATE = todayUtc;
+    envRolling.mockWin.PUZZLE_NUMBER = todayNum;
+    const { FootyUI: uiRolling } = loadFootyEnv(envRolling.mockWin);
+    assert.strictEqual(
+      uiRolling.getActiveGameMetadata().isBackInTime,
+      true,
+      '_d1.html rolling archive must always classify as isBackInTime=true'
+    );
+
+    console.log(
+      '  ✓ Verified _p{N}.html same-day vs next-day classification, onboarding resolution, and back-in-time links'
+    );
   }
 
   // Test 3d: Native Web Share on mobile/touch, AbortError silence, and non-abort clipboard fallback

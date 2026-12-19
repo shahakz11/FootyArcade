@@ -36,6 +36,7 @@ export default [
         DAILY_ANYONE_BUT_GAME: 'readonly',
         PUZZLE_NUMBER: 'readonly',
         PUZZLE_ID: 'readonly',
+        PUZZLE_DATE: 'readonly',
       },
     },
     rules: {
@@ -61,6 +62,7 @@ export default [
         DAILY_ANYONE_BUT_GAME: 'readonly',
         PUZZLE_NUMBER: 'readonly',
         PUZZLE_ID: 'readonly',
+        PUZZLE_DATE: 'readonly',
       },
     },
     rules: {
