@@ -770,22 +770,23 @@ async function runTests() {
   );
 
   for (const file of templateFiles) {
-    const content = fs.readFileSync(path.join(templatesDir, file), 'utf8');
+    const gameId = file.replace('_template.html', '');
+    const content = fs.readFileSync(path.join(rootDir, 'src', 'engines', `${gameId}.js`), 'utf8');
     if (content.includes('FootyTop10.init(')) {
       continue;
     }
     const ddIdx = content.indexOf('new FootyUI.FootyDropdown(');
-    assert(ddIdx !== -1, `${file} must instantiate FootyUI.FootyDropdown`);
+    assert(ddIdx !== -1, `src/engines/${gameId}.js must instantiate FootyUI.FootyDropdown`);
     const snippet = content.slice(ddIdx, ddIdx + 1400);
     assert(
       snippet.includes('isUsedFn'),
-      `${file} must wire isUsedFn in FootyUI.FootyDropdown config`
+      `src/engines/${gameId}.js must wire isUsedFn in FootyUI.FootyDropdown config`
     );
   }
 
-  // Verify transfer_destination_template.html only checks current-round wrongGuesses
+  // Verify transfer_destination engine only checks current-round wrongGuesses
   const tdContent = fs.readFileSync(
-    path.join(templatesDir, 'transfer_destination_template.html'),
+    path.join(rootDir, 'src', 'engines', 'transfer_destination.js'),
     'utf8'
   );
   const tdSnippet = tdContent.slice(

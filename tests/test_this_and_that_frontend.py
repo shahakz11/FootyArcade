@@ -21,10 +21,14 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 class TestThisAndThatFrontend(unittest.TestCase):
     def setUp(self):
         self.template_path = os.path.join(PROJECT_ROOT, "templates", "this_and_that_template.html")
+        self.engine_path = os.path.join(PROJECT_ROOT, "src", "engines", "this_and_that.js")
         self.footy_ui_path = os.path.join(PROJECT_ROOT, "games", "footy-ui.js")
 
         with open(self.template_path, "r", encoding="utf-8") as f:
-            self.template_html = f.read()
+            tpl_html = f.read()
+        with open(self.engine_path, "r", encoding="utf-8") as f:
+            self.engine_js = f.read()
+        self.template_html = tpl_html + "\n" + self.engine_js
 
         with open(self.footy_ui_path, "r", encoding="utf-8") as f:
             self.footy_ui_js = f.read()
@@ -138,9 +142,10 @@ console.log('DAY1_NAV_PASS');
         """Verify partial win (50%+ without surrender) and streak recording via storage.recordResult."""
         self.assertIn("score >= Math.ceil(totalAnswers / 2)", self.template_html)
         self.assertIn("!isFullWin && !isSurrender", self.template_html)
+        compact = " ".join(self.engine_js.split())
         self.assertIn(
-            "storage.recordResult(puzzleNum, isFullWin, score, totalAnswers, isBackInTime, outcome)",
-            self.template_html,
+            "storage.recordResult( puzzleNum, isFullWin, score, totalAnswers, isBackInTime, outcome",
+            compact,
         )
 
     def test_var_answer_addition_and_in_progress_restore(self):
@@ -151,7 +156,9 @@ console.log('DAY1_NAV_PASS');
         self.assertIn("createAnswerCard(targetIndex)", self.template_html)
 
         # 2. revealCardHint has silent flag to prevent mid-restore localStorage wipe
-        self.assertIn("window.revealCardHint = function(index, silent = false)", self.template_html)
+        self.assertIn(
+            "window.revealCardHint = function (index, silent = false)", self.template_html
+        )
         self.assertIn("window.revealCardHint(idx, true);", self.template_html)
 
         # 3. Dynamic VAR expansion is restored on refresh
@@ -174,7 +181,7 @@ console.log('DAY1_NAV_PASS');
         """Verify restoreInProgressState restores score cleanly without duplicate increments and restores wrong guesses."""
         self.assertIn("wrongGuessesCtrl.restore(state.wrongGuesses)", self.template_html)
         self.assertIn(
-            "(typeof state.score === 'number') ? state.score : guessedPlayers.size",
+            "typeof state.score === 'number' ? state.score : guessedPlayers.size",
             self.template_html,
         )
 
@@ -184,7 +191,7 @@ console.log('DAY1_NAV_PASS');
         self.assertIn("gameSurrendered = Boolean(isSurrender);", self.template_html)
         self.assertIn("const isFullWin = score >= totalAnswers;", self.template_html)
         self.assertIn(
-            "const isPartial = !isFullWin && !gameSurrendered && (score >= Math.ceil(totalAnswers / 2));",
+            "const isPartial = !isFullWin && !gameSurrendered && score >= Math.ceil(totalAnswers / 2);",
             self.template_html,
         )
         self.assertIn(
@@ -199,13 +206,14 @@ console.log('DAY1_NAV_PASS');
 
     def test_check_already_played_preserves_surrendered_loss(self):
         """Verify checkAlreadyPlayed restores surrender state and does not promote surrendered 50%+ boards to partial."""
+        compact = " ".join(self.engine_js.split())
         self.assertIn(
-            "saved ? saved.isSurrender : (!isFullWin && result.outcome === 'loss' && score >= Math.ceil(totalAnswers / 2))",
-            self.template_html,
+            "saved ? saved.isSurrender : !isFullWin && result.outcome === 'loss' && score >= Math.ceil(totalAnswers / 2)",
+            compact,
         )
         self.assertIn(
             "const isPartial = !isFullWin && !gameSurrendered && (result.outcome === 'partial' || (!result.outcome && score >= Math.ceil(totalAnswers / 2)));",
-            self.template_html,
+            compact,
         )
         self.assertIn("} else if (gameSurrendered) {", self.template_html)
 
@@ -223,7 +231,7 @@ console.log('DAY1_NAV_PASS');
         self.assertIn("handleVarApproved(playerName, res)", self.template_html)
 
     def test_compiled_en_and_es_pages_have_guess_validation_and_localized_error(self):
-        """Verify compiled EN and ES This & That pages include guess validation and localized error message."""
+        """Verify compiled EN and ES This & That pages load versioned external engine with localized error message."""
         en_path = os.path.join(PROJECT_ROOT, "games", "this_and_that.html")
         es_path = os.path.join(PROJECT_ROOT, "es", "games", "this_and_that.html")
         with open(en_path, "r", encoding="utf-8") as f:
@@ -233,26 +241,15 @@ console.log('DAY1_NAV_PASS');
 
         for label, html in [("EN", en_html), ("ES", es_html)]:
             self.assertIn(
-                "dropdown.getSelected()",
+                "engines/this_and_that.min.js?v=",
                 html,
-                f"{label} compiled page missing dropdown.getSelected()",
-            )
-            self.assertIn(
-                "wrongGuessesCtrl.has(playerName)",
-                html,
-                f"{label} compiled page missing wrongGuessesCtrl.has",
-            )
-            self.assertIn(
-                "FootyUI.isPlayerMatch(matchedPlayer, ansPlayer || ansName)",
-                html,
-                f"{label} compiled page missing alias matching",
-            )
-            self.assertIn(
-                "dropdown.clearSelection()",
-                html,
-                f"{label} compiled page missing dropdown.clearSelection()",
+                f"{label} compiled page missing versioned engines/this_and_that.min.js",
             )
 
+        self.assertIn("dropdown.getSelected()", self.engine_js)
+        self.assertIn("wrongGuessesCtrl.has(playerName)", self.engine_js)
+        self.assertIn("FootyUI.isPlayerMatch(matchedPlayer, ansPlayer || ansName)", self.engine_js)
+        self.assertIn("dropdown.clearSelection()", self.engine_js)
         self.assertIn("Please pick a footballer from the dropdown list.", en_html)
         self.assertIn("Por favor selecciona un futbolista de la lista desplegable.", es_html)
 

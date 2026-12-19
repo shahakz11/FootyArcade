@@ -24,7 +24,7 @@ const PRECACHE_ASSETS = [
   './games/footy-i18n.min.js?v=17',
   './games/footy-ui.min.js?v=17',
   './games/footy-permalink.min.js?v=17',
-  './games/footy-top10-engine.js',
+  './games/footy-top10-engine.min.js?v=17',
   './games/footy-lobby.min.js?v=17',
 ];
 
@@ -215,12 +215,13 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 3. Exact query-keyed Cache-First for static assets (CSS, JS, images, fonts), /games/catalog/ shards, and /games/puzzles/ archive JSONs
+  // 4. Exact query-keyed Cache-First for static assets (CSS, JS, images, fonts), /games/catalog/ shards, and /games/puzzles/ archive JSONs
+  const isVersionedAsset = url.searchParams.has('v');
   event.respondWith(
     caches.match(request).then((cachedResponse) => {
       if (cachedResponse) {
-        if (!isCatalogShard) {
-          // Fetch in background to revalidate non-immutable static assets
+        if (!isCatalogShard && !isVersionedAsset) {
+          // Fetch in background to revalidate non-immutable, unversioned static assets
           fetch(request)
             .then((networkResponse) => {
               if (networkResponse && networkResponse.status === 200) {
