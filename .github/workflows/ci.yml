@@ -49,9 +49,11 @@ jobs:
             tests/test_google_apps_script_feedback.py \
             tests/test_heading_semantics.py \
             tests/test_hint_and_life_toasts.py \
+            tests/test_league_mode_packs.py \
             tests/test_linem_up_dataset.py \
             tests/test_linem_up_frontend.py \
             tests/test_llm_verify_utils.py \
+            tests/test_more_or_less.py \
             tests/test_nationality_taxonomy.py \
             tests/test_oauth_and_credentials_hardening.py \
             tests/test_outcome_status_badges.py \

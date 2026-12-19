@@ -64,8 +64,22 @@ assert(
   '.fa-feedback-trigger must only switch to position: fixed at >= 1024px'
 );
 
+const toastBlockMatch = css.match(/#fa-toast-container\s*\{([^}]+)\}/);
+assert(toastBlockMatch, '#fa-toast-container rule must exist');
+assert(
+  toastBlockMatch[1].includes('var(--fa-consent-height, 0px)'),
+  '#fa-toast-container bottom must include var(--fa-consent-height, 0px)'
+);
+
+const pwaBannerBlockMatch = css.match(/\.fa-pwa-banner-wrap\s*\{([^}]+)\}/);
+assert(pwaBannerBlockMatch, '.fa-pwa-banner-wrap rule must exist');
+assert(
+  pwaBannerBlockMatch[1].includes('var(--fa-consent-height, 0px)'),
+  '.fa-pwa-banner-wrap bottom must include var(--fa-consent-height, 0px)'
+);
+
 console.log(
-  '✓ Test 1 passed: footy-ui.css dynamic scroll-padding, fixed bottom overlay banner, and responsive feedback dock rules verified'
+  '✓ Test 1 passed: footy-ui.css dynamic scroll-padding, fixed bottom overlay banner, toast/PWA consent offset, and responsive feedback dock rules verified'
 );
 
 // ── 2. DOM / Runtime Behavior Checks ──────────────────────────────────────

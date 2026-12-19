@@ -25,6 +25,9 @@ const PRECACHE_ASSETS = [
   './games/footy-permalink.min.js?v=17',
   './games/footy-top10-engine.min.js?v=17',
   './games/footy-lobby.min.js?v=17',
+  './games/more_or_less.html',
+  './es/games/more_or_less.html',
+  './games/engines/more_or_less.min.js?v=17',
 ];
 
 self.addEventListener('install', (event) => {

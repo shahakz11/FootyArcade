@@ -310,6 +310,14 @@
       {
         "source": "/es/games/teammates_p*.html",
         "destination": "/es/games/teammates.html"
+      },
+      {
+        "source": "/games/more_or_less_p*.html",
+        "destination": "/games/more_or_less.html"
+      },
+      {
+        "source": "/es/games/more_or_less_p*.html",
+        "destination": "/es/games/more_or_less.html"
       }
     ],
     "redirects": [
@@ -396,6 +404,11 @@
       {
         "source": "/templates/teammates_template.html",
         "destination": "/games/teammates.html",
+        "type": 301
+      },
+      {
+        "source": "/templates/more_or_less_template.html",
+        "destination": "/games/more_or_less.html",
         "type": 301
       },
       {

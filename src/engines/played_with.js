@@ -94,10 +94,6 @@ FootyUI.bootGamePermalink(
         data: allPlayersList,
         maxResults: 25,
         labelFn: (p) => p.Name,
-        badgeFn: (p) => {
-          if (!p || (p.Name && /\(all\)$/i.test(p.Name))) return '';
-          return `${p.Nationality || ''}${p.Position ? ' · ' + p.Position : ''}`;
-        },
         isUsedFn: (p) => Boolean(p && wrongGuessesList.some((g) => FootyUI.isPlayerMatch(g, p))),
       });
 
@@ -471,11 +467,22 @@ FootyUI.bootGamePermalink(
       };
 
       if (wrongGuessesList.some((p) => FootyUI.isPlayerMatch(p, matchedPlayer))) {
+        FootyUI.trackGuess({
+          guess: playerName,
+          isCorrect: false,
+          isDuplicate: true,
+          step: revealedClues.length,
+          target: targetMystery,
+          lives: livesCtrl.get(),
+          score: 0,
+          maxScore: 5,
+        });
         FootyUI.toast(FootyI18n.t('pf_already_guessed_player', { player: playerName }), 'warning');
         showError(FootyI18n.t('pw_already_guessed_err', 'You already guessed this player!'));
         return;
       }
 
+      const clueStep = revealedClues.length;
       const isCorrect = FootyUI.isPlayerMatch(matchedPlayer, targetObj);
 
       if (isCorrect) {
@@ -484,7 +491,7 @@ FootyUI.bootGamePermalink(
         FootyUI.trackGuess({
           guess: playerName,
           isCorrect: true,
-          step: revealedClues.length,
+          step: clueStep,
           target: targetMystery,
           lives: livesCtrl.get(),
           score: 6 - (wrongGuessesList.length + 1),
@@ -501,7 +508,7 @@ FootyUI.bootGamePermalink(
           name: playerName,
           player_id: matchedPlayer.player_id != null ? matchedPlayer.player_id : null,
         });
-        wrongGuessesCtrl.add(playerName);
+        wrongGuessesCtrl.add(matchedPlayer);
         shakeInput();
 
         // Unlock next clue card
@@ -515,7 +522,7 @@ FootyUI.bootGamePermalink(
         FootyUI.trackGuess({
           guess: playerName,
           isCorrect: false,
-          step: revealedClues.length,
+          step: clueStep,
           target: targetMystery,
           lives: remainingLives,
           score: 0,
@@ -753,7 +760,7 @@ FootyUI.bootGamePermalink(
               ? { name: g, player_id: null }
               : { name: g.name, player_id: g.player_id != null ? g.player_id : null }
           );
-        wrongGuessesList.forEach((g) => wrongGuessesCtrl.add(g.name));
+        wrongGuessesList.forEach((g) => wrongGuessesCtrl.add(g.player_id != null ? g : g.name));
       }
       if (typeof inProgress.lives === 'number') {
         livesCtrl.set(inProgress.lives);

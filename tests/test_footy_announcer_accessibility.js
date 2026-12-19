@@ -582,7 +582,7 @@ test('All 11 templates and compiled EN/ES pages expose role="alert" aria-atomic=
   const games = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'games.json'), 'utf8')).filter(
     (g) => g.status !== 'coming_soon'
   );
-  assert.strictEqual(games.length, 11, 'expected 11 live games');
+  assert.strictEqual(games.length, 12, 'expected 12 live games');
 
   const top10Games = new Set(['top_transfers', 'top_scorers']);
   const top10Engine = fs.readFileSync(

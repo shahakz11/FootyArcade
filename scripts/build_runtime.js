@@ -41,6 +41,7 @@ const ENGINE_GAMES = [
   'anyone_but',
   'club_connect',
   'linem_up',
+  'more_or_less',
   'passport_fc',
   'played_with',
   'player_chain',
@@ -62,6 +63,7 @@ const STANDALONE_TARGETS = [
   },
   { src: 'games/footy-lobby.js', out: 'games/footy-lobby.min.js', js: true },
   { src: 'games/footy-permalink.js', out: 'games/footy-permalink.min.js', js: true },
+  { src: 'games/footy-league-mode.js', out: 'games/footy-league-mode.min.js', js: true },
   { src: 'games/footy-top10-engine.js', out: 'games/footy-top10-engine.min.js', js: true },
   ...ENGINE_GAMES.map((game) => ({
     src: `src/engines/${game}.js`,
@@ -91,11 +93,16 @@ async function buildFootyUiJs() {
   const jsDir = path.join(ROOT, 'src', 'footy-ui', 'js');
   const devOutfile = path.join(ROOT, 'games', 'footy-ui.js');
   const minOutfile = path.join(ROOT, 'games', 'footy-ui.min.js');
+  const manifestPath = path.join(ROOT, 'games', 'catalog', 'players', '_manifest.json');
+  const playersManifestJson = JSON.stringify(JSON.parse(fs.readFileSync(manifestPath, 'utf8')));
 
   const chunks = [];
   for (const modName of FOOTY_UI_JS_MODULES) {
     const raw = fs.readFileSync(path.join(jsDir, modName), 'utf8');
-    const body = stripModuleSyntax(raw);
+    const body = stripModuleSyntax(raw).replace(
+      /\b__FOOTY_PLAYERS_MANIFEST__\b/g,
+      playersManifestJson
+    );
     chunks.push(`  // ── Module: src/footy-ui/js/${modName} ──\n${body}`);
   }
 
@@ -123,6 +130,9 @@ async function buildFootyUiJs() {
     target: 'es2022',
     minify: true,
     legalComments: 'none',
+    define: {
+      __FOOTY_PLAYERS_MANIFEST__: playersManifestJson,
+    },
     write: false,
     outfile: minOutfile,
   });

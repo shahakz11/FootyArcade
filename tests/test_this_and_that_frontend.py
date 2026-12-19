@@ -223,11 +223,11 @@ console.log('DAY1_NAV_PASS');
         self.assertIn("dropdown.getTopMatch(val)", self.template_html)
         self.assertIn("dropdown.clearSelection()", self.template_html)
         self.assertIn("errEl.classList.remove('hidden')", self.template_html)
-        self.assertIn("wrongGuessesCtrl.has(playerName)", self.template_html)
+        self.assertIn("wrongGuessesCtrl.has(matchedPlayer)", self.template_html)
         self.assertIn(
             "FootyUI.isPlayerMatch(matchedPlayer, ansPlayer || ansName)", self.template_html
         )
-        self.assertIn("wrongGuessesCtrl.add(playerName)", self.template_html)
+        self.assertIn("wrongGuessesCtrl.add(matchedPlayer)", self.template_html)
         self.assertIn("handleVarApproved(playerName, res)", self.template_html)
 
     def test_compiled_en_and_es_pages_have_guess_validation_and_localized_error(self):
@@ -247,7 +247,7 @@ console.log('DAY1_NAV_PASS');
             )
 
         self.assertIn("dropdown.getSelected()", self.engine_js)
-        self.assertIn("wrongGuessesCtrl.has(playerName)", self.engine_js)
+        self.assertIn("wrongGuessesCtrl.has(matchedPlayer)", self.engine_js)
         self.assertIn("FootyUI.isPlayerMatch(matchedPlayer, ansPlayer || ansName)", self.engine_js)
         self.assertIn("dropdown.clearSelection()", self.engine_js)
         self.assertIn("Please pick a footballer from the dropdown list.", en_html)

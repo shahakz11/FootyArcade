@@ -29,6 +29,7 @@ export default [
       sourceType: 'module',
       globals: {
         ...globals.browser,
+        __FOOTY_PLAYERS_MANIFEST__: 'readonly',
         FootyI18n: 'writable',
         TEAMMATES_DATA: 'readonly',
         DAILY_SCORERS_GAME: 'readonly',
@@ -73,6 +74,7 @@ export default [
         DAILY_CLUBCONNECT_GAME: 'readonly',
         DAILY_LINEMUP_GAME: 'readonly',
         DAILY_THISANDTHAT_GAME: 'readonly',
+        DAILY_MOREORLESS_GAME: 'readonly',
         ALL_PLAYERS: 'readonly',
         ALL_CLUBS: 'readonly',
         ANSWER_CLUBS: 'readonly',

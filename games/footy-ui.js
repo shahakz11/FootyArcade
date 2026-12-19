@@ -880,6 +880,15 @@
       launchDate: '2026-12-16',
       cycleDays: 365,
     },
+    {
+      id: 'more_or_less',
+      icon: 'leaderboard',
+      color: '#f43f5e',
+      defaultName: 'More or Less',
+      defaultTagline: 'Compare career stats across a sliding chain of stars',
+      launchDate: '2026-12-12',
+      cycleDays: 365,
+    },
   ];
   GAMES_REGISTRY.forEach((g) => {
     g.nameKey = `game_${g.id}`;
@@ -1019,7 +1028,56 @@
     const inflight = { players: new Map(), clubs: new Map() };
     const seedCache = { players: null, clubs: null };
     const seedInflight = { players: null, clubs: null };
-    const manifestCache = { players: null, clubs: null };
+    const EMBEDDED_PLAYERS_MANIFEST = {
+      split2: [
+        'al',
+        'an',
+        'ba',
+        'be',
+        'bo',
+        'br',
+        'ca',
+        'ch',
+        'co',
+        'da',
+        'de',
+        'di',
+        'ga',
+        'gi',
+        'ha',
+        'ja',
+        'jo',
+        'ka',
+        'le',
+        'lu',
+        'ma',
+        'mi',
+        'mo',
+        'ni',
+        'pa',
+        'pe',
+        'ra',
+        'ro',
+        'sa',
+        'se',
+        'st',
+        'to',
+        'va',
+      ],
+      split3: ['ale', 'and', 'mar', 'mat'],
+    };
+    function createManifest(data) {
+      const obj = data && typeof data === 'object' && !Array.isArray(data) ? data : null;
+      if (!obj) return null;
+      return {
+        split2: new Set(Array.isArray(obj.split2) ? obj.split2 : []),
+        split3: new Set(Array.isArray(obj.split3) ? obj.split3 : []),
+      };
+    }
+    const manifestCache = {
+      players: createManifest(EMBEDDED_PLAYERS_MANIFEST),
+      clubs: null,
+    };
     const manifestInflight = { players: null, clubs: null };
     const EMPTY_MANIFEST = { split2: new Set(), split3: new Set() };
     let resolvedConfig = null;
@@ -1284,12 +1342,7 @@
       const p = fetchJson(buildUrl(type, '_manifest')).then((res) => {
         manifestInflight[type] = null;
         if (res.ok) {
-          const data =
-            res.data && typeof res.data === 'object' && !Array.isArray(res.data) ? res.data : {};
-          const manifest = {
-            split2: new Set(Array.isArray(data.split2) ? data.split2 : []),
-            split3: new Set(Array.isArray(data.split3) ? data.split3 : []),
-          };
+          const manifest = createManifest(res.data) || { split2: new Set(), split3: new Set() };
           manifestCache[type] = manifest;
           return { ok: true, manifest, cached: false };
         }
@@ -2310,6 +2363,24 @@
   // ── Module: src/footy-ui/js/dropdown.js ──
   // Unified accessible autocomplete combobox component
 
+  function formatPlayerBadge(p) {
+    if (!p || typeof p !== 'object') return '';
+    const name = p.Name || p.name || p.player_name || '';
+    if (name && /\(\s*all\s*\)$/i.test(name)) return '';
+    const rawNat = p.Nationality || p.nationality || p.country || p.country_of_citizenship || '';
+    const rawPos = p.Position || p.position || '';
+    const i18n = typeof FootyI18n !== 'undefined' ? FootyI18n : null;
+    const nat =
+      rawNat && i18n && typeof i18n.translateNationality === 'function'
+        ? i18n.translateNationality(rawNat)
+        : rawNat;
+    const pos =
+      rawPos && i18n && typeof i18n.translatePosition === 'function'
+        ? i18n.translatePosition(rawPos)
+        : rawPos;
+    return nat && pos ? `${nat} · ${pos}` : nat || pos || '';
+  }
+
   // ────────────────────────────────────────────────────────
   // 1. FootyDropdown — Unified autocomplete component
   // ────────────────────────────────────────────────────────
@@ -2349,6 +2420,12 @@
 
     const maxResults = cfg.maxResults || 25;
     const catalogType = cfg.catalogType || null;
+    const effectiveBadgeFn =
+      typeof cfg.badgeFn === 'function'
+        ? cfg.badgeFn
+        : catalogType === 'players'
+          ? formatPlayerBadge
+          : null;
     let activeIndex = -1;
     let currentItems = [];
     let selectedItem = null;
@@ -3459,13 +3536,8 @@
 
         // Note: Secondary bracketed alias hints are suppressed for clean UI
 
-        if (used) {
-          const usedBadge = $el('span');
-          usedBadge.className = 'fa-row-badge fa-row-badge-used';
-          usedBadge.textContent = alreadyUsedLabel;
-          row.appendChild(usedBadge);
-        } else if (cfg.badgeFn) {
-          const badgeText = cfg.badgeFn(item);
+        if (effectiveBadgeFn) {
+          const badgeText = effectiveBadgeFn(item);
           const isAllAlias =
             item &&
             (/\(\s*all\s*\)$/i.test(itemLabel) ||
@@ -3491,6 +3563,13 @@
             badge.textContent = fullBadgeText;
             row.appendChild(badge);
           }
+        }
+
+        if (used) {
+          const usedBadge = $el('span');
+          usedBadge.className = 'fa-row-badge fa-row-badge-used';
+          usedBadge.textContent = alreadyUsedLabel;
+          row.appendChild(usedBadge);
         }
 
         if (!used) {
@@ -3626,13 +3705,7 @@
         }
       }, 120);
 
-      const hasShardPrefix = Boolean(FootyCatalog.getShardPrefix(q));
       const fetchPromise = FootyCatalog.loadQueryResult(catalogType, q);
-
-      // Opportunistically warm seed in background on first interaction for offline resilience
-      if (hasShardPrefix) {
-        FootyCatalog.loadSeed(catalogType).catch(() => {});
-      }
 
       const finishFetch = (failed, poolSource) => {
         clearTimeout(loadingTimer);
@@ -4587,6 +4660,16 @@
       }
 
       this._syncBannerMetrics(banner);
+      if (typeof banner.addEventListener === 'function') {
+        banner.addEventListener(
+          'animationend',
+          () => {
+            const liveBanner = $id('fa-cookie-consent-banner');
+            if (!this._hideTimer && liveBanner === banner) this._syncBannerMetrics(liveBanner);
+          },
+          { once: true }
+        );
+      }
       if (typeof window !== 'undefined') {
         if (typeof window.requestAnimationFrame === 'function') {
           window.requestAnimationFrame(() => {
@@ -6455,6 +6538,18 @@
       [mkB('10 teammates', '10 compañeros'), tapH('Hint', 'Pista'), mkB('10 rounds', '10 rondas')],
       r10,
     ],
+    [
+      'more_or_less',
+      5,
+      0,
+      'chain',
+      { h: r10, n: [['A · 258', 'h'], ['B · ?', 'a'], ['C']], ar: '→' },
+      [
+        mkB('More or Less', 'Más o Menos'),
+        mkB('Challenger slides left', 'Retador pasa a base'),
+        l5,
+      ],
+    ],
   ].forEach(([id, initialLives, hv, kind, ex, rulesBi, lbl]) => {
     ONBOARDING_REGISTRY[id] = {
       initialLives,
@@ -8057,6 +8152,21 @@
             : `${isPartial ? '🎖️' : '🎯'} ${score}/${maxScore} teammates named`;
         break;
       }
+      case 'more_or_less': {
+        titleLine = titleFor('More or Less', 'Más o Menos');
+        statusLine = isEs
+          ? statusFor(
+              `🏆 ¡CADENA COMPLETADA! ${score}/${maxScore}`,
+              `🎖️ ¡CADENA SUPERADA! · ${score}/${maxScore} comparaciones correctas`,
+              `📊 ${score}/${maxScore} comparaciones correctas`
+            )
+          : statusFor(
+              `🏆 CHAIN CONQUERED! ${score}/${maxScore}`,
+              `🎖️ CHAIN SURVIVED! · ${score}/${maxScore} comparisons right`,
+              `📊 ${score}/${maxScore} comparisons right`
+            );
+        break;
+      }
       default: {
         titleLine = titleFor(fallbackGameName);
         const unit = isEs ? 'correctos' : 'correct';
@@ -8986,16 +9096,60 @@
       container = tmp;
     }
 
-    const shown = new Set();
+    const entries = new Map();
     const varAppeals = new Map();
     const badgeElements = new Map();
 
-    function renderBadgeVarButton(badge, norm) {
+    function parseEntry(item) {
+      if (!item) return null;
+      if (typeof item === 'object') {
+        const label = String(item.Name || item.name || item.player_name || '').trim();
+        const rawId = item.player_id !== undefined ? item.player_id : item.id;
+        const id =
+          rawId !== null && rawId !== undefined && String(rawId).trim() !== ''
+            ? String(rawId).trim()
+            : null;
+        const norm = label ? normalizeStr(label) : '';
+        if (!norm && !id) return null;
+        return { id, label: label || id, norm, key: id ? `id:${id}` : norm };
+      }
+      const label = String(item).trim();
+      const norm = normalizeStr(label);
+      if (!norm) return null;
+      return { id: null, label, norm, key: norm };
+    }
+
+    function findMatchKey(parsed) {
+      if (!parsed) return null;
+      if (parsed.id !== null && entries.has(parsed.key)) return parsed.key;
+      const isNumQuery = parsed.id !== null && /^\d+$/.test(parsed.id);
+      let fallbackKey = null;
+      entries.forEach((entry, k) => {
+        if (parsed.id !== null && entry.id !== null) {
+          if (entry.id === parsed.id) {
+            fallbackKey = k;
+          } else if (
+            !(isNumQuery && /^\d+$/.test(entry.id)) &&
+            parsed.norm &&
+            entry.norm === parsed.norm
+          ) {
+            fallbackKey = k;
+          }
+        } else if (parsed.norm && entry.norm === parsed.norm) {
+          fallbackKey = k;
+        }
+      });
+      return fallbackKey;
+    }
+
+    function renderBadgeVarButton(badge, entryKey) {
       if (!badge) return;
       const existingBtn =
         typeof badge.querySelector === 'function' ? badge.querySelector('.fa-wrong-var-btn') : null;
-      const appealOpts = varAppeals.get(norm);
-      const eligible = Boolean(appealOpts) && canAppealGuessWithVar(norm);
+      const appealOpts = varAppeals.get(entryKey);
+      const entry = entries.get(entryKey);
+      const varNorm = (entry && entry.norm) || entryKey;
+      const eligible = Boolean(appealOpts) && canAppealGuessWithVar(varNorm);
 
       if (!eligible) {
         if (existingBtn && typeof existingBtn.remove === 'function') existingBtn.remove();
@@ -9024,7 +9178,7 @@
         btn.addEventListener('click', (e) => {
           e.stopPropagation();
           document.querySelectorAll('.fa-feedback-backdrop').forEach((el) => el.remove());
-          const latestOpts = varAppeals.get(norm) || appealOpts;
+          const latestOpts = varAppeals.get(entryKey) || appealOpts;
           if (latestOpts) {
             startVarReview(latestOpts);
           }
@@ -9035,25 +9189,28 @@
       }
     }
 
-    this.has = (text) => {
-      if (!text) return false;
-      return shown.has(normalizeStr(text));
+    this.has = (item) => {
+      const parsed = parseEntry(item);
+      return parsed ? findMatchKey(parsed) !== null : false;
     };
 
-    this.getAll = () => Array.from(shown);
+    this.getAll = () =>
+      Array.from(entries.values()).map((e) =>
+        e.id !== null ? { name: e.label, player_id: e.id } : e.norm
+      );
     this.getGuesses = this.getAll;
 
-    this.setVarAppeal = (text, appealOpts) => {
-      if (!text || !appealOpts) return;
-      const norm = normalizeStr(text);
-      if (!shown.has(norm)) return;
-      varAppeals.set(norm, appealOpts);
-      renderBadgeVarButton(badgeElements.get(norm), norm);
+    this.setVarAppeal = (item, appealOpts) => {
+      if (!item || !appealOpts) return;
+      const key = findMatchKey(parseEntry(item));
+      if (!key) return;
+      varAppeals.set(key, appealOpts);
+      renderBadgeVarButton(badgeElements.get(key), key);
     };
 
     this.refreshVarButtons = () => {
-      badgeElements.forEach((badge, norm) => {
-        renderBadgeVarButton(badge, norm);
+      badgeElements.forEach((badge, key) => {
+        renderBadgeVarButton(badge, key);
       });
     };
 
@@ -9065,68 +9222,75 @@
       }
     };
 
-    this.add = (text, appealOpts) => {
-      const norm = normalizeStr(text);
-      if (shown.has(norm)) {
+    this.add = (item, appealOpts) => {
+      const parsed = parseEntry(item);
+      if (!parsed) return;
+      const existingKey = findMatchKey(parsed);
+      if (existingKey !== null) {
         if (appealOpts) {
-          this.setVarAppeal(text, appealOpts);
+          this.setVarAppeal(item, appealOpts);
         }
         return;
       }
-      shown.add(norm);
+      entries.set(parsed.key, parsed);
       if (appealOpts) {
-        varAppeals.set(norm, appealOpts);
+        varAppeals.set(parsed.key, appealOpts);
       }
 
       section?.classList.remove('hidden');
       const badge = $el('span');
       badge.className = 'fa-wrong-badge';
       if (badge.dataset) {
-        badge.dataset.guessNorm = norm;
+        badge.dataset.guessNorm = parsed.norm;
+        badge.dataset.guessKey = parsed.key;
       } else {
-        badge._guessNorm = norm;
+        badge._guessNorm = parsed.norm;
+        badge._guessKey = parsed.key;
       }
 
       if (typeof badge.appendChild === 'function') {
         const nameSpan = $el('span');
         nameSpan.className = 'fa-wrong-badge-name';
-        nameSpan.textContent = text;
+        nameSpan.textContent = parsed.label;
         badge.appendChild(nameSpan);
       } else {
-        badge.textContent = text;
+        badge.textContent = parsed.label;
       }
 
-      badgeElements.set(norm, badge);
-      renderBadgeVarButton(badge, norm);
+      badgeElements.set(parsed.key, badge);
+      renderBadgeVarButton(badge, parsed.key);
       container?.appendChild(badge);
     };
 
-    this.delete = (text) => {
-      if (!text) return;
-      const norm = normalizeStr(text);
-      if (!shown.has(norm)) return;
-      shown.delete(norm);
-      varAppeals.delete(norm);
-      badgeElements.delete(norm);
+    this.delete = (item) => {
+      const parsed = parseEntry(item);
+      if (!parsed) return;
+      const key = findMatchKey(parsed);
+      if (!key) return;
+      const removed = entries.get(key);
+      entries.delete(key);
+      varAppeals.delete(key);
+      badgeElements.delete(key);
 
       if (container) {
         const badges = container.querySelectorAll('.fa-wrong-badge');
         badges.forEach((b) => {
+          const badgeKey = (b.dataset && b.dataset.guessKey) || b._guessKey;
           const badgeNorm =
             (b.dataset && b.dataset.guessNorm) || b._guessNorm || normalizeStr(b.textContent);
-          if (badgeNorm === norm) {
+          if (badgeKey ? badgeKey === key : removed && badgeNorm === removed.norm) {
             b.remove();
           }
         });
       }
-      if (shown.size === 0 && section) {
+      if (entries.size === 0 && section) {
         section.classList.add('hidden');
       }
     };
     this.remove = this.delete;
 
     this.clear = () => {
-      shown.clear();
+      entries.clear();
       varAppeals.clear();
       badgeElements.clear();
       if (container) container.innerHTML = '';
@@ -9912,6 +10076,7 @@
       moveFocusSafely,
       preserveFocusOnRemoval,
       FootyDropdown,
+      formatPlayerBadge,
       FootyLives,
       FootyModal,
       FootyStorage,

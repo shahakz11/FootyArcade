@@ -1034,5 +1034,99 @@
     "rulesFormat": "10 sequential portrait rounds ordered from highest to lowest peak market value with shared club hints",
     "rulesFormat_es": "10 rondas secuenciales de retratos ordenadas de mayor a menor valor de mercado máximo con pistas de clubes compartidos",
     "supportsVar": false
+  },
+  {
+    "id": "more_or_less",
+    "name": "More or Less",
+    "description": "Compare verified career stats across a sliding chain of football stars — predict More or Less across 10 rounds before your 5 lives run out.",
+    "link": "games/more_or_less.html",
+    "icon": "leaderboard",
+    "accentHex": "#f43f5e",
+    "initialLives": 5,
+    "maxBackDays": 7,
+    "cycleDays": 365,
+    "launchDate": "2026-12-12",
+    "templateFile": "more_or_less_template.html",
+    "dataVariable": "DAILY_MOREORLESS_GAME",
+    "storageKey": "footy_v2_more_or_less",
+    "note": "Verified club, international, and career count stats sourced from Transfermarkt records (updated to June 2026).",
+    "name_es": "Más o Menos",
+    "title_es": "Quiz Diario de Estadísticas de Fútbol - Más o Menos | Playmaker",
+    "description_es": "Compara estadísticas verificadas en una cadena deslizante de estrellas del fútbol: predice Más o Menos en 10 rondas con 5 vidas.",
+    "link_es": "es/games/more_or_less.html",
+    "note_es": "Estadísticas oficiales de clubes, selección y carrera basadas en registros de Transfermarkt (actualizado a junio de 2026).",
+    "freshnessDate": "June 2026",
+    "freshnessDate_es": "junio de 2026",
+    "dataSource": "Transfermarkt verified career club, international, and overall count statistics",
+    "dataSource_es": "Transfermarkt: estadísticas verificadas de clubes, selecciones y totales de carrera",
+    "geoSummary": "Compare verified career football stats across a 10-round sliding player chain and predict More or Less with 5 lives.",
+    "geoSummary_es": "Compara estadísticas verificadas de fútbol en una cadena deslizante de 10 rondas y predice Más o Menos con 5 vidas.",
+    "difficultyFormat": "10-round sliding stat comparison chain across distinct players and count metrics with 5 lives",
+    "difficultyFormat_es": "Cadena deslizante de 10 rondas comparando estadísticas de distintos jugadores con 5 vidas",
+    "howToSteps": [
+      {
+        "name": "Compare the Anchor and Challenger Stats",
+        "text": "Read the revealed stat on the Anchor player card and compare it against the hidden stat on the Challenger player card."
+      },
+      {
+        "name": "Pick More or Less",
+        "text": "Click More or Less — or press the Up and Down arrow keys — to predict whether the Challenger's stat is higher or lower before losing your 5 lives."
+      },
+      {
+        "name": "Ride the Sliding Chain",
+        "text": "After each reveal, the Challenger slides into the Anchor slot against a brand-new player and stat until you complete all 10 rounds."
+      }
+    ],
+    "howToSteps_es": [
+      {
+        "name": "Compara las estadísticas de ambos jugadores",
+        "text": "Observa la estadística revelada en la carta base y compárala con la estadística oculta del nuevo retador."
+      },
+      {
+        "name": "Elige Más o Menos",
+        "text": "Pulsa Más o Menos — o usa las flechas Arriba y Abajo — para predecir si la cifra del retador es mayor o menor antes de perder tus 5 vidas."
+      },
+      {
+        "name": "Avanza por la cadena deslizante",
+        "text": "Tras cada revelación, el retador pasa a ser la carta base frente a un nuevo futbolista y una nueva estadística hasta completar las 10 rondas."
+      }
+    ],
+    "faqs": [
+      {
+        "question": "What is More or Less?",
+        "answer": "More or Less is a daily 10-round football and soccer stats comparison puzzle by Playmaker where each round pairs a new star with a new comparable stat in a sliding chain."
+      },
+      {
+        "question": "How many lives do I get in More or Less?",
+        "answer": "You start every daily More or Less puzzle with 5 lives. Correct predictions earn a point, wrong predictions deduct 1 life, and every matchup is guaranteed never to be tied."
+      },
+      {
+        "question": "Which career stats appear in More or Less?",
+        "answer": "More or Less compares verified integer count metrics from Transfermarkt updated to June 2026: club goals, appearances, and assists, international caps and goals, and overall career totals."
+      }
+    ],
+    "faqs_es": [
+      {
+        "question": "¿Qué es Más o Menos?",
+        "answer": "Más o Menos es un puzzle diario de 10 rondas de estadísticas de fútbol de Playmaker donde cada ronda enfrenta a un nuevo jugador con una nueva estadística en una cadena deslizante."
+      },
+      {
+        "question": "¿Cuántas vidas tengo en Más o Menos?",
+        "answer": "Empiezas cada reto diario de Más o Menos con 5 vidas. Cada acierto suma un punto, cada fallo resta 1 vida y ningún duelo termina en empate."
+      },
+      {
+        "question": "¿Qué estadísticas aparecen en Más o Menos?",
+        "answer": "Más o Menos compara métricas verificadas en Transfermarkt hasta junio de 2026: goles, partidos y asistencias en clubes, partidos y goles internacionales, y totales de carrera."
+      }
+    ],
+    "articleBody": "More or Less is a daily football and soccer stats comparison puzzle by Playmaker. Each puzzle builds a deterministic 10-round sliding chain of football stars from verified Transfermarkt career profiles. Round 1 reveals the Anchor player's active stat alongside a Challenger player with a different comparable count metric hidden. Predict More or Less using clicks or arrow keys before losing 5 lives. Every consecutive matchup pairs distinct players, distinct stat categories, and unequal values for one clear answer. After each reveal, the Challenger slides into the Anchor slot against a new player and stat. Fresh chains reset daily at 00:00 UTC with a 7-day archive.",
+    "articleBody_es": "Más o Menos es un puzzle diario de estadísticas de fútbol de Playmaker. Cada reto ofrece una cadena deslizante determinista de 10 rondas con perfiles verificados de Transfermarkt. La Ronda 1 revela la estadística del jugador base frente a un retador con otra métrica oculta. Predice Más o Menos con clic o flechas antes de perder tus 5 vidas. Cada duelo enfrenta a jugadores distintos, estadísticas diferentes y valores desiguales. Tras cada revelación, el retador pasa al puesto base frente a un nuevo futbolista. Los retos se reinician cada día a las 00:00 UTC con 7 días de archivo.",
+    "databaseCoverage": "Verified senior club appearances, goals, assists, international caps and goals, and career totals sourced from Transfermarkt, updated to June 2026.",
+    "databaseCoverage_es": "Partidos, goles y asistencias oficiales en clubes, partidos y goles internacionales y totales de carrera verificados en Transfermarkt, actualizados a junio de 2026.",
+    "rulesSummary": "Compare verified career football stats across a 10-round sliding player chain and predict More or Less with 5 lives.",
+    "rulesSummary_es": "Compara estadísticas verificadas de fútbol en una cadena deslizante de 10 rondas y predice Más o Menos con 5 vidas.",
+    "rulesFormat": "10-round sliding stat comparison chain across distinct players and count metrics with 5 lives",
+    "rulesFormat_es": "Cadena deslizante de 10 rondas comparando estadísticas de distintos jugadores con 5 vidas",
+    "supportsVar": false
   }
 ]

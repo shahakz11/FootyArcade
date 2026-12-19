@@ -12,6 +12,7 @@ gas/Code.js
 *.min.js
 *.min.css
 games/catalog/
+games/league-packs/
 assets/
 private/
 reports/
