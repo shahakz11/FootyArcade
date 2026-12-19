@@ -90,6 +90,43 @@ function stripModuleSyntax(source) {
   return out.trim();
 }
 
+function compactDiacriticMapSource(rawSource) {
+  const match = rawSource.match(/export const FAST_DIACRITIC_MAP = \{[\s\S]*?\n\};/);
+  if (!match) return rawSource;
+  const vm = require('vm');
+  const mapObj = vm.runInNewContext(
+    `(${match[0].replace(/^export const FAST_DIACRITIC_MAP = /, '').replace(/;$/, '')})`
+  );
+  if (!mapObj || typeof mapObj !== 'object') return rawSource;
+
+  const pairsByVal = new Map();
+  const extras = {};
+  const handled = new Set();
+  for (const [k, v] of Object.entries(mapObj)) {
+    if (handled.has(k)) continue;
+    const up = k.toUpperCase();
+    if (up !== k && mapObj[up] === v) {
+      pairsByVal.set(v, (pairsByVal.get(v) || '') + k);
+      handled.add(k);
+      handled.add(up);
+    }
+  }
+  for (const [k, v] of Object.entries(mapObj)) {
+    if (!handled.has(k)) extras[k] = v;
+  }
+
+  const packed = Array.from(pairsByVal.entries())
+    .map(([v, ks]) => `${v}:${ks}`)
+    .join('|');
+  const replacement =
+    `export const FAST_DIACRITIC_MAP = ${JSON.stringify(extras)};\n` +
+    `for (const g of ${JSON.stringify(packed)}.split('|')) {\n` +
+    `  const [v, ks] = g.split(':');\n` +
+    `  for (const k of ks) FAST_DIACRITIC_MAP[k] = FAST_DIACRITIC_MAP[k.toUpperCase()] = v;\n` +
+    `}`;
+  return rawSource.replace(match[0], replacement);
+}
+
 async function buildFootyUiJs() {
   const jsDir = path.join(ROOT, 'src', 'footy-ui', 'js');
   const devOutfile = path.join(ROOT, 'games', 'footy-ui.js');
@@ -124,7 +161,8 @@ async function buildFootyUiJs() {
     parser: 'babel',
   });
 
-  const minResult = esbuild.buildSync({
+  const normPath = path.join(jsDir, 'normalization.js');
+  const minResult = await esbuild.build({
     entryPoints: [path.join(jsDir, 'index.js')],
     bundle: true,
     format: 'iife',
@@ -134,6 +172,20 @@ async function buildFootyUiJs() {
     define: {
       __FOOTY_PLAYERS_MANIFEST__: playersManifestJson,
     },
+    plugins: [
+      {
+        name: 'compact-diacritic-map',
+        setup(build) {
+          build.onLoad({ filter: /normalization\.js$/ }, (args) => {
+            if (path.resolve(args.path) !== normPath) return null;
+            return {
+              contents: compactDiacriticMapSource(fs.readFileSync(args.path, 'utf8')),
+              loader: 'js',
+            };
+          });
+        },
+      },
+    ],
     write: false,
     outfile: minOutfile,
   });
