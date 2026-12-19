@@ -150,8 +150,12 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
                         "difficulty": "Medium",
                         "nationality": "Portugal",
                         "pool_size": 3,
-                        "sample_players": json.dumps(["Cristiano Ronaldo", "Luís Figo", "Pelé"]),
-                        "valid_players": json.dumps(["Cristiano Ronaldo", "Luís Figo", "Pelé"]),
+                        "sample_players": json.dumps(
+                            ["Cristiano Ronaldo", "Luís Figo", "Diego Maradona"]
+                        ),
+                        "valid_players": json.dumps(
+                            ["Cristiano Ronaldo", "Luís Figo", "Diego Maradona"]
+                        ),
                     }
                 )
             bpfc.canonicalize_existing_puzzles(out_csv=csv_path, base_dir=PROJECT_ROOT)
@@ -161,7 +165,7 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
             self.assertIn("Cristiano Ronaldo", vps)
             self.assertIn("Luis Figo", vps)
             self.assertNotIn("Luís Figo", vps)
-            self.assertNotIn("Pelé", vps)
+            self.assertNotIn("Diego Maradona", vps)
 
     # ── 2. Player Chain ─────────────────────────────────────────────────
 
@@ -387,6 +391,103 @@ class TestCanonicalBuildersAndVerifier(unittest.TestCase):
             any("answer_details[1].detail_b" in msg for msg in errors),
             f"Expected non-canonical answer_details detail_b error, got: {errors}",
         )
+
+    # ── 5. Entity-ID Career Joins & Zero-Overlap Legend Crosswalk ───────
+
+    def test_reconcile_legend_records_requires_club_overlap_and_zero_homonym_merges(self):
+        from collections import defaultdict
+        import pickle
+
+        # Synthetic zero-overlap numeric entity must NOT absorb legend clubs
+        club_to_entities = defaultdict(set, {"Vitória": {387925}})
+        entity_name = {387925: "Ronaldo"}
+        entity_clubs = defaultdict(set, {387925: {"Vitória", "Brazil"}})
+        entity_nationality = {387925: "Brazil"}
+        player_metadata = {}
+        legends = {
+            "Ronaldo": {
+                "nationality": "Brazil",
+                "position": "Attack",
+                "clubs": ["Barcelona", "Real Madrid", "Inter"],
+                "player_id": "custom:player:ronaldo-test-brazil-attack",
+            }
+        }
+        bpc.reconcile_legend_records(
+            legends,
+            entity_name,
+            entity_clubs,
+            entity_nationality,
+            club_to_entities,
+            player_metadata,
+        )
+        # Modern entity 387925 must remain unpolluted
+        self.assertNotIn("Barcelona", entity_clubs[387925])
+        self.assertNotIn("Real Madrid", entity_clubs[387925])
+        self.assertIn("custom:player:ronaldo-test-brazil-attack", entity_clubs)
+
+        # Real .player_career_db.pkl must have 0 homonym-merged p_clubs keys and intact Monaco roster
+        with open(os.path.join(PROJECT_ROOT, ".player_career_db.pkl"), "rb") as f:
+            real_p_clubs, _meta, real_c2e, real_ename, real_eclubs = pickle.load(f)
+        self.assertGreaterEqual(len(real_c2e.get("Monaco", set())), 200)
+        name_to_eids = {}
+        for eid, nm in real_ename.items():
+            name_to_eids.setdefault(nm, []).append(eid)
+        merged_count = 0
+        for pname, clubs in real_p_clubs.items():
+            eids = name_to_eids.get(pname, [])
+            if len(eids) > 1 and clubs:
+                if not any(clubs.issubset(real_eclubs.get(eid, set())) for eid in eids):
+                    merged_count += 1
+        self.assertEqual(merged_count, 0, "p_clubs must not union clubs across homonym entities")
+
+    def test_regression_single_entity_joins_across_four_daily_csvs(self):
+        # 1. Anyone But audited legend days
+        ab_expected = {
+            191: ("Dida", "5800"),
+            195: ("Cafu", "5937"),
+            196: ("Adriano", "5876"),
+            209: ("Rivaldo", "3372"),
+            223: ("Raúl", "7349"),
+            271: ("Emerson", "70"),
+            311: ("Ronaldo", "3140"),
+            312: ("Aílton", "516"),
+            317: ("Cris", "3165"),
+            318: ("Roberto Carlos", "7518"),
+            326: ("Deco", "8564"),
+            335: ("Pelé", "custom:player:pele-brazil-attack"),
+        }
+        with open(
+            os.path.join(PROJECT_ROOT, "daily_anyone_but_games.csv"), "r", encoding="utf-8"
+        ) as f:
+            ab_by_day = {}
+            for r in csv.DictReader(f):
+                ab_by_day.setdefault(int(r["game_day"]), r)
+        for day, (exp_name, exp_pid) in ab_expected.items():
+            self.assertEqual(ab_by_day[day]["excluded_player"], exp_name)
+            self.assertEqual(str(ab_by_day[day]["excluded_player_id"]), exp_pid)
+
+        # 2. This & That Days 62, 86, 272
+        with open(
+            os.path.join(PROJECT_ROOT, "daily_this_and_that_games.csv"), "r", encoding="utf-8"
+        ) as f:
+            tat_by_day = {int(r["game_day"]): r for r in csv.DictReader(f)}
+        self.assertTrue(4 <= int(tat_by_day[62]["total_answers"]) <= 9)
+        self.assertNotIn("Ronaldo", json.loads(tat_by_day[86]["answer_names"]))
+        d272_details = {d["name"]: d for d in json.loads(tat_by_day[272]["answer_details"])}
+        self.assertEqual(d272_details["Patrick Vieira"]["nationality"], "France")
+
+        # 3. Player Chain Days 2, 83, 155, 208
+        with open(
+            os.path.join(PROJECT_ROOT, "daily_player_chain_games.csv"), "r", encoding="utf-8"
+        ) as f:
+            pc_rows = list(csv.DictReader(f))
+        pc_by_day = {}
+        for r in pc_rows:
+            pc_by_day.setdefault(int(r["game_day"]), []).append(r)
+        self.assertNotIn("Dida", json.loads(pc_by_day[2][0]["valid_players"]))
+        self.assertEqual(pc_by_day[83][0]["target_nationality"], "Italy")
+        self.assertNotIn("Emiliano Martínez", json.loads(pc_by_day[155][0]["valid_players"]))
+        self.assertEqual(pc_by_day[208][0]["target_nationality"], "Brazil")
 
 
 if __name__ == "__main__":

@@ -515,11 +515,20 @@ def resolve_legend_player_id(
     country_norms,
     legend_clubs=None,
     name_to_pids=None,
+    explicit_player_id=None,
 ):
     """
     Maps an icon or historical_careers.json legend to a SINGLE canonical player_id
     instead of broadcasting tuple valuation floors across homonyms.
+    Requires senior club overlap (overlap > 0) before binding to any numeric ID
+    when legend_clubs are provided, unless an explicit verified crosswalk player_id
+    is supplied.
     """
+    if explicit_player_id is not None and str(explicit_player_id).strip():
+        norm_explicit = normalize_entity_id(explicit_player_id)
+        if norm_explicit is not None:
+            return norm_explicit
+
     norm = normalize_name(legend_name)
     norm_nat = normalize_name(normalize_nationality(legend_nat))
     macro_pos = to_macro_pos(legend_pos)
@@ -551,6 +560,13 @@ def resolve_legend_player_id(
         rec_pos = to_macro_pos(rec.get("Position", ""))
         if not _is_unknown_pos(macro_pos) and not _is_unknown_pos(rec_pos):
             if role_bucket(rec_pos) != rb:
+                continue
+        pid = rec["player_id"]
+        if legend_club_norms and is_numeric_entity_id(pid):
+            p_clubs = {
+                normalize_name(c) for c in _player_senior_clubs(pid, pkl_clubs_by_id, country_norms)
+            }
+            if len(legend_club_norms & p_clubs) == 0:
                 continue
         candidates.append(rec)
 
@@ -886,7 +902,6 @@ def main(argv=None):
         ("Zinedine Zidane", "France", "Midfield"): 170000000,
         ("Zinédine Zidane", "France", "Midfield"): 170000000,
         ("Ronaldo", "Brazil", "Attack"): 170000000,
-        ("Ronaldo Nazário", "Brazil", "Attack"): 170000000,
         ("Ronaldinho", "Brazil", "Attack"): 160000000,
         ("Franz Beckenbauer", "Germany", "Defender"): 160000000,
         ("Alfredo Di Stéfano", "Argentina", "Attack"): 150000000,
@@ -1155,23 +1170,68 @@ def main(argv=None):
         else:
             custom_existing.append(p)
 
+    # Hijacked modern Transfermarkt numeric IDs previously polluted by retired-legend name matches.
+    # Restore their true modern metadata/market values instead of mutating them into legends.
+    hijacked_modern_metadata = {
+        48930: {"Nationality": "Portugal", "Position": "Midfield"},
+        522090: {"Nationality": "Brazil", "Position": "Midfield"},
+    }
+    hijacked_modern_ids = {
+        14133,
+        14390,
+        24946,
+        48930,
+        68807,
+        71174,
+        118714,
+        178734,
+        194603,
+        236886,
+        283863,
+        296234,
+        387925,
+        445368,
+        466279,
+        522090,
+        539252,
+        640411,
+        687347,
+        697716,
+        719927,
+        975128,
+        1046580,
+        1054542,
+        1086479,
+        1093922,
+        1174407,
+        1187784,
+        1312154,
+    }
+    retired_custom_dupes = {
+        "custom:player:ronaldo-nazario-brazil-attack",
+        "custom:player:dani-carvajal-spain-defender",
+        "custom:player:rafael-alcantara-brazil-midfield",
+    }
+
     for p in numeric_existing + custom_existing:
         raw_name = strip_invisible_chars(str(p.get("Name", "")))
         if not raw_name:
             continue
+        orig_pid = normalize_entity_id(p.get("player_id"))
+        if str(orig_pid) in retired_custom_dupes:
+            continue
         nationality = normalize_nationality(str(p.get("Nationality", "")).strip())
         position = str(p.get("Position", "")).strip()
 
-        # Fix specific historical mismatches
-        if raw_name == "Pelé" and nationality == "Portugal":
-            nationality = "Brazil"
-            position = "Attack"
-        elif raw_name == "Roberto Baggio" and nationality == "Brazil":
-            nationality = "Italy"
-            position = "Attack"
+        if is_numeric_entity_id(orig_pid) and orig_pid in hijacked_modern_metadata:
+            restored = hijacked_modern_metadata[orig_pid]
+            nationality = restored["Nationality"]
+            position = restored["Position"]
 
         macro_pos = to_macro_pos(position)
         mv = int(float(p.get("MarketValue") or p.get("market_value") or 0))
+        if is_numeric_entity_id(orig_pid) and orig_pid in hijacked_modern_ids and mv >= 50000000:
+            mv = int(market_val_by_id.get(orig_pid, 0))
         norm = normalize_name(raw_name)
         norm_pos = normalize_name(macro_pos)
         if not nationality:
@@ -1180,7 +1240,6 @@ def main(argv=None):
         existing_aliases = list(p.get("Aliases") or p.get("aliases") or [])
 
         # Special case: Gabriel (Brazil, Defender, 75M) is Transfermarkt 435338 (Gabriel Magalhães)
-        orig_pid = normalize_entity_id(p.get("player_id"))
         pid = orig_pid
         orig_is_numeric = is_numeric_entity_id(orig_pid)
         if (
@@ -1276,10 +1335,11 @@ def main(argv=None):
             "MarketValue": 160000000,
         },
         {
-            "Name": "Ronaldo Nazário",
+            "Name": "Ronaldo",
             "Nationality": "Brazil",
             "Position": "Attack",
             "MarketValue": 170000000,
+            "Aliases": ["Ronaldo Nazário"],
         },
         {
             "Name": "Garrincha",
@@ -1347,6 +1407,7 @@ def main(argv=None):
             country_norms,
             legend_clubs=hist_info.get("clubs"),
             name_to_pids=name_to_pids,
+            explicit_player_id=hist_info.get("player_id"),
         )
         legend_pids.add(target_pid)
         market_val_by_id[target_pid] = max(int(market_val_by_id.get(target_pid, 0)), int(icon_val))
@@ -1376,6 +1437,7 @@ def main(argv=None):
             country_norms,
             legend_clubs=hist_info.get("clubs"),
             name_to_pids=name_to_pids,
+            explicit_player_id=hist_info.get("player_id"),
         )
         legend_pids.add(target_pid)
         market_val_by_id[target_pid] = max(
@@ -1387,6 +1449,7 @@ def main(argv=None):
             g_nat,
             g_pos,
             g["MarketValue"],
+            aliases=g.get("Aliases"),
             incoming_is_numeric=is_numeric_entity_id(target_pid),
             authoritative_mv=True,
         )
@@ -1395,6 +1458,7 @@ def main(argv=None):
     for legend_name, info in hist_careers.items():
         nat = normalize_nationality(info.get("nationality", ""))
         pos = to_macro_pos(info.get("position", "Player"))
+        explicit_pid = info.get("player_id")
         target_pid = resolve_legend_player_id(
             legend_name,
             nat,
@@ -1406,6 +1470,7 @@ def main(argv=None):
             country_norms,
             legend_clubs=info.get("clubs"),
             name_to_pids=name_to_pids,
+            explicit_player_id=explicit_pid,
         )
         legend_pids.add(target_pid)
         market_val_by_id[target_pid] = max(int(market_val_by_id.get(target_pid, 0)), 80000000)
@@ -1418,6 +1483,13 @@ def main(argv=None):
             incoming_is_numeric=is_numeric_entity_id(target_pid),
             authoritative_mv=True,
         )
+        # Enforce verified crosswalk nationality & position on existing numeric records
+        # (e.g. Aílton 516 / Cris 3165 previously carrying another namesake's metadata).
+        if explicit_pid is not None and str(target_pid) in players_by_id:
+            if nat:
+                players_by_id[str(target_pid)]["Nationality"] = nat
+            if pos and pos != "Player":
+                players_by_id[str(target_pid)]["Position"] = pos
         _index_legend_pid(target_pid, legend_name)
 
     # 4e. Sanitize any residual cloned high-tier MarketValue (>= €5M) across same-name homonyms

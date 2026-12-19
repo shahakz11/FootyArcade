@@ -853,39 +853,60 @@ def reconcile_legend_records(
             if c:
                 cleaned_clubs.add(c)
 
-        best_eid = None
-        best_score = None
-        for cid in numeric_by_norm.get(norm_name, []):
-            c_clubs = entity_clubs.get(cid, set())
-            c_nat_raw = entity_nationality.get(cid) or ""
-            c_nat = canonicalize_country(c_nat_raw)
+        # 1. Explicit verified crosswalk player_id takes precedence (zero fuzzy fallback)
+        explicit_pid = data.get("player_id")
+        target_eid = None
+        if explicit_pid is not None and str(explicit_pid).strip():
+            if isinstance(explicit_pid, int) and not isinstance(explicit_pid, bool):
+                target_eid = explicit_pid
+                matched_numeric += 1
+            elif isinstance(explicit_pid, str) and explicit_pid.strip().isdigit():
+                target_eid = int(explicit_pid.strip())
+                matched_numeric += 1
+            else:
+                target_eid = str(explicit_pid).strip()
+                created_synthetic += 1
 
-            club_overlap = len(cleaned_clubs & c_clubs)
-            nat_match = bool(canon_nat) and (
-                canon_nat == c_nat or any(canonicalize_country(tok) == canon_nat for tok in c_clubs)
-            )
+        if target_eid is None:
+            best_eid = None
+            best_score = None
+            for cid in numeric_by_norm.get(norm_name, []):
+                c_clubs = entity_clubs.get(cid, set())
+                c_nat_raw = entity_nationality.get(cid) or ""
+                c_nat = canonicalize_country(c_nat_raw)
 
-            if not (club_overlap > 0 or nat_match):
-                continue
+                club_overlap = len(cleaned_clubs & c_clubs)
+                nat_match = bool(canon_nat) and (
+                    canon_nat == c_nat
+                    or any(canonicalize_country(tok) == canon_nat for tok in c_clubs)
+                )
 
-            nat_compatible = nat_match or not c_nat or not canon_nat
-            score = (
-                1 if (nat_match and club_overlap > 0) else 0,
-                club_overlap if nat_compatible else 0,
-                1 if nat_match else 0,
-                club_overlap,
-                -cid,
-            )
-            if best_score is None or score > best_score:
-                best_score = score
-                best_eid = cid
+                # Require club_overlap > 0 whenever legend clubs exist (never match on nationality alone)
+                if cleaned_clubs:
+                    if club_overlap == 0:
+                        continue
+                elif not nat_match:
+                    continue
 
-        if best_eid is not None:
-            target_eid = best_eid
-            matched_numeric += 1
-        else:
-            target_eid = f"legend_{norm_name.replace(' ', '_')}"
-            created_synthetic += 1
+                nat_compatible = nat_match or not c_nat or not canon_nat
+                if not nat_compatible:
+                    continue
+                score = (
+                    1 if (nat_match and club_overlap > 0) else 0,
+                    club_overlap,
+                    1 if nat_match else 0,
+                    -cid,
+                )
+                if best_score is None or score > best_score:
+                    best_score = score
+                    best_eid = cid
+
+            if best_eid is not None:
+                target_eid = best_eid
+                matched_numeric += 1
+            else:
+                target_eid = f"legend_{norm_name.replace(' ', '_')}"
+                created_synthetic += 1
 
         prev_name = entity_name.get(target_eid, "")
         best_display = prefer_canonical_display_name(prev_name, clean_name)
@@ -1224,21 +1245,25 @@ def build_player_career_database():
             overwrite_metadata=False,
         )
 
-    # 4. Build p_clubs mapping player display name -> union of clubs (for candidate star selection & ML indexing)
-    # Also index nationality as constraint entity
+    # 4. Index nationality strictly per entity_id (never collapsing homonyms into name-keyed unions)
     for eid, name in entity_name.items():
-        nat = normalize_nationality(
-            entity_nationality.get(eid) or player_metadata.get(name, {}).get("nationality", "")
-        )
+        nat = normalize_nationality(entity_nationality.get(eid) or "")
         if nat:
             club_to_entities[nat].add(eid)
             entity_clubs[eid].add(nat)
 
-    p_clubs = defaultdict(set)
+    # Maintain backward-compatible p_clubs mapping to a SINGLE canonical entity per display name
+    # (never unioning distinct homonym entity_clubs sets).
+    p_clubs = {}
+    p_clubs_eid = {}
     for eid, clubs in entity_clubs.items():
         pname = entity_name.get(eid)
-        if pname:
-            p_clubs[pname].update(clubs)
+        if not pname:
+            continue
+        prev_eid = p_clubs_eid.get(pname)
+        if prev_eid is None or len(clubs) > len(p_clubs[pname]):
+            p_clubs[pname] = set(clubs)
+            p_clubs_eid[pname] = eid
 
     print(f"Total mapped players: {len(p_clubs)} ({len(entity_clubs)} distinct entities)")
     result = (p_clubs, player_metadata, club_to_entities, entity_name, entity_clubs)
@@ -1277,8 +1302,10 @@ def reconcile_cached_career_db(cache_path=None):
     entity_nationality = {}
     player_metadata = {}
 
-    # Rebuild player_metadata from canonicalized all_players.json so positions/nationalities stay fresh
+    # Rebuild player_metadata & entity_nationality strictly by player_id from all_players.json
     all_players_path = os.path.join(base_dir, "all_players.json")
+    ap_mv_by_id = {}
+    all_country_tokens = set()
     if os.path.exists(all_players_path):
         with open(all_players_path, "r", encoding="utf-8") as f_ap:
             raw_players = json.load(f_ap)
@@ -1287,22 +1314,77 @@ def reconcile_cached_career_db(cache_path=None):
             pname = strip_invisible_chars(p.get("Name", ""))
             if not pname:
                 continue
+            p_nat = normalize_nationality(p.get("Nationality", ""))
+            p_pos = to_macro_pos(p.get("Position", "")) if p.get("Position") else ""
+            if p_nat:
+                all_country_tokens.add(p_nat)
+            pid = p.get("player_id")
+            if isinstance(pid, int) and not isinstance(pid, bool):
+                if p_nat:
+                    entity_nationality[pid] = p_nat
+                ap_mv_by_id[pid] = int(float(p.get("MarketValue") or 0))
+            elif isinstance(pid, str) and pid:
+                if p_nat:
+                    entity_nationality[pid] = p_nat
+                ap_mv_by_id[pid] = int(float(p.get("MarketValue") or 0))
             if pname not in player_metadata:
                 player_metadata[pname] = {
                     "name": pname,
-                    "nationality": normalize_nationality(p.get("Nationality", "")),
-                    "position": to_macro_pos(p.get("Position", "")) if p.get("Position") else "",
+                    "nationality": p_nat,
+                    "position": p_pos,
                 }
     # Fall back to old_player_metadata only for names absent from all_players.json
     for k, v in old_player_metadata.items():
         ck = strip_invisible_chars(k)
         if ck and ck not in player_metadata:
             pos_val = v.get("position", "")
+            nat_val = normalize_nationality(v.get("nationality", ""))
+            if nat_val:
+                all_country_tokens.add(nat_val)
             player_metadata[ck] = {
                 "name": ck,
-                "nationality": normalize_nationality(v.get("nationality", "")),
+                "nationality": nat_val,
                 "position": to_macro_pos(pos_val) if pos_val else "",
             }
+
+    # Previously hijacked modern numeric IDs that had retired-legend clubs injected into them
+    # before club_overlap > 0 was enforced. Strip the injected legend clubs from these modern IDs.
+    hijacked_modern_cleanup = {
+        14133: "Eusébio",
+        14390: "Zé Roberto",
+        24946: "Cris",
+        48930: "Pelé",
+        68807: "Careca",
+        71174: "Roberto Carlos",
+        118714: "Romário",
+        178734: "Raí",
+        194603: "Aldair",
+        236886: "Costinha",
+        283863: "Aílton",
+        296234: "Deco",
+        387925: "Ronaldo",
+        445368: "Marco Delvecchio",
+        466279: "Cafu",
+        522090: "Roberto Baggio",
+        539252: "Costinha",
+        640411: "Careca",
+        687347: "Emerson",
+        697716: "Serginho",
+        719927: "Javier Hernández",
+        975128: "Rivaldo",
+        1046580: "Adriano",
+        1054542: "Dida",
+        1086479: "Hugo Sánchez",
+        1093922: "Luisão",
+        1174407: "Raúl",
+        1187784: "Francesco Toldo",
+        1312154: "Guti",
+    }
+    hist_file = os.path.join(base_dir, "historical_careers.json")
+    hist_data = {}
+    if os.path.exists(hist_file):
+        with open(hist_file, "r", encoding="utf-8") as f_h:
+            hist_data = json.load(f_h)
 
     for eid, disp in old_entity_name.items():
         if isinstance(eid, int):
@@ -1310,7 +1392,23 @@ def reconcile_cached_career_db(cache_path=None):
             if not clean_disp:
                 continue
             entity_name[eid] = clean_disp
+            strip_clubs = set()
+            if eid in hijacked_modern_cleanup:
+                lname = hijacked_modern_cleanup[eid]
+                for src_dict in (hist_data, MANUAL_LEGENDS):
+                    if lname in src_dict:
+                        for raw_c in src_dict[lname].get("clubs", []):
+                            cc = clean_club_name(raw_c)
+                            if cc:
+                                strip_clubs.add(cc)
+            eid_nat = entity_nationality.get(eid, "")
             for tok in old_entity_clubs.get(eid, set()):
+                if tok in strip_clubs:
+                    continue
+                # Drop stale nationality tokens that contradict this entity's canonical nationality
+                # (never strip 'Monaco', which is also the canonical club name for AS Monaco)
+                if tok in all_country_tokens and tok != "Monaco" and eid_nat and tok != eid_nat:
+                    continue
                 entity_clubs[eid].add(tok)
                 club_to_entities[tok].add(eid)
 
@@ -1326,10 +1424,7 @@ def reconcile_cached_career_db(cache_path=None):
         overwrite_metadata=True,
     )
 
-    hist_file = os.path.join(base_dir, "historical_careers.json")
-    if os.path.exists(hist_file):
-        with open(hist_file, "r", encoding="utf-8") as f_h:
-            hist_data = json.load(f_h)
+    if hist_data:
         reconcile_legend_records(
             hist_data,
             entity_name=entity_name,
@@ -1341,20 +1436,24 @@ def reconcile_cached_career_db(cache_path=None):
             overwrite_metadata=False,
         )
 
-    # Ensure nationality tokens are indexed on every entity
+    # Ensure nationality tokens are indexed strictly per entity_id (no cross-homonym leaks)
     for eid, name in entity_name.items():
-        nat = normalize_nationality(
-            entity_nationality.get(eid) or player_metadata.get(name, {}).get("nationality", "")
-        )
+        nat = normalize_nationality(entity_nationality.get(eid) or "")
         if nat:
             club_to_entities[nat].add(eid)
             entity_clubs[eid].add(nat)
 
-    p_clubs = defaultdict(set)
+    # Build non-unioning single-entity p_clubs (picks highest-MarketValue canonical entity per name)
+    p_clubs = {}
+    p_clubs_rank = {}
     for eid, clubs in entity_clubs.items():
         pname = entity_name.get(eid)
-        if pname:
-            p_clubs[pname].update(clubs)
+        if not pname:
+            continue
+        rank = (ap_mv_by_id.get(eid, 0), len(clubs))
+        if pname not in p_clubs_rank or rank > p_clubs_rank[pname]:
+            p_clubs[pname] = set(clubs)
+            p_clubs_rank[pname] = rank
 
     result = (p_clubs, player_metadata, club_to_entities, entity_name, entity_clubs)
     with open(cache_path, "wb") as f:
@@ -1447,7 +1546,9 @@ def _resolve_canonical_target_name(raw_target, nat, ap_by_exact, ap_by_norm_nat,
     return clean
 
 
-def generate_puzzles(p_clubs, player_metadata, club_to_entities, entity_name, total_puzzles=180):
+def generate_puzzles(
+    p_clubs, player_metadata, club_to_entities, entity_name, total_puzzles=180, entity_clubs=None
+):
     """
     Generates 180 puzzles with iconic target players and expanding constraints.
     Uses entity-level constraint intersection to prevent collisions between different players with same name.
@@ -1456,6 +1557,11 @@ def generate_puzzles(p_clubs, player_metadata, club_to_entities, entity_name, to
     Returns list of dicts for CSV export.
     """
     print("Selecting target players and designing chains...")
+    if entity_clubs is None:
+        entity_clubs = defaultdict(set)
+        for club, eids in club_to_entities.items():
+            for eid in eids:
+                entity_clubs[eid].add(club)
 
     # Pre-resolve each entity ID to one fixed canonical display spelling before step intersection
     fixed_entity_name, ap_by_exact, ap_by_norm_nat, ap_by_norm = _build_canonical_entity_name_map(
@@ -1511,6 +1617,15 @@ def generate_puzzles(p_clubs, player_metadata, club_to_entities, entity_name, to
     # Compute ML player recognizability scores
     rec_map = build_recognizability_index(p_clubs, player_metadata)
 
+    # Load canonical all_players.json IDs so unlisted numeric entities (e.g. CA Juventus Dida 649466)
+    # cannot leak into valid_players under a famous homonym's display name.
+    ap_valid_ids = set()
+    if os.path.exists("all_players.json"):
+        with open("all_players.json", "r", encoding="utf-8") as f_ap_ids:
+            for item in json.load(f_ap_ids):
+                if isinstance(item, dict) and item.get("player_id") is not None:
+                    ap_valid_ids.add(str(item["player_id"]))
+
     # Define helper to compute valid names for a set of clubs/entities using fixed per-entity spellings
     def find_valid(club_set):
         if not club_set:
@@ -1522,8 +1637,41 @@ def generate_puzzles(p_clubs, player_metadata, club_to_entities, entity_name, to
             if not valid_entities:
                 break
         return sorted(
-            {fixed_entity_name[eid] for eid in valid_entities if eid in fixed_entity_name}
+            {
+                fixed_entity_name[eid]
+                for eid in valid_entities
+                if eid in fixed_entity_name
+                and (not ap_valid_ids or not isinstance(eid, int) or str(eid) in ap_valid_ids)
+            }
         )
+
+    # Build single-entity lookup: canonical name -> list of entity_ids (never unioned)
+    name_to_eids = defaultdict(list)
+    for eid, disp in fixed_entity_name.items():
+        if disp:
+            name_to_eids[disp].append(eid)
+        raw_disp = entity_name.get(eid)
+        if raw_disp and raw_disp != disp:
+            name_to_eids[raw_disp].append(eid)
+
+    def _pick_single_entity(target_name, target_nat, hint_clubs=None):
+        """Select the single entity_id matching target_name (+ nationality & club overlap)."""
+        cands = name_to_eids.get(target_name, [])
+        if not cands:
+            return None
+        hint_set = set(hint_clubs or [])
+        norm_nat = normalize_nationality(target_nat or "")
+        best_eid = None
+        best_score = None
+        for eid in cands:
+            e_clubs = entity_clubs.get(eid, set())
+            ov = len(hint_set & e_clubs) if hint_set else 0
+            nat_ok = 1 if (norm_nat and norm_nat in e_clubs) else 0
+            score = (ov, nat_ok, len(e_clubs))
+            if best_score is None or score > best_score:
+                best_score = score
+                best_eid = eid
+        return best_eid
 
     # Check if existing daily_player_chain_games.csv exists to preserve canonical day mapping
     canonical_csv = "daily_player_chain_games.csv"
@@ -1562,7 +1710,10 @@ def generate_puzzles(p_clubs, player_metadata, club_to_entities, entity_name, to
             meta = player_metadata.get(target) or meta
             nat = normalize_nationality(meta.get("nationality", "") or nat)
             pos = meta.get("position", "Forward")
-            cand_clubs = list(p_clubs.get(target, []) or p_clubs.get(raw_target, []))
+            target_eid = _pick_single_entity(target, nat, hint_clubs=original_clubs)
+            if target_eid is None and raw_target != target:
+                target_eid = _pick_single_entity(raw_target, nat, hint_clubs=original_clubs)
+            cand_clubs = list(entity_clubs.get(target_eid, set())) if target_eid is not None else []
 
             # Run 4-phase funnel optimizer with national teams
             res = find_best_chain_for_player(
@@ -1612,38 +1763,37 @@ def generate_puzzles(p_clubs, player_metadata, club_to_entities, entity_name, to
         )
         return puzzle_rows
 
-    # Fallback to generating new puzzles if no canonical file exists
+    # Fallback to generating new puzzles if no canonical file exists (keyed strictly by entity_id)
     all_candidates = []
     seen = set()
-    for s in priority_stars:
-        if s not in seen and s in p_clubs and len(p_clubs[s]) >= 3:
-            all_candidates.append(s)
-            seen.add(s)
-
-    for s in dest_stars:
-        if s not in seen and s in p_clubs and len(p_clubs[s]) >= 3:
-            all_candidates.append(s)
-            seen.add(s)
+    for s in priority_stars + dest_stars:
+        if s not in seen:
+            eid = _pick_single_entity(s, player_metadata.get(s, {}).get("nationality", ""))
+            if eid is not None and len(entity_clubs.get(eid, set())) >= 3:
+                all_candidates.append((s, eid))
+                seen.add(s)
 
     remaining_candidates = []
-    for p, clubs in p_clubs.items():
-        if p not in seen and len(clubs) >= 3:
+    for eid, clubs in entity_clubs.items():
+        p = fixed_entity_name.get(eid) or entity_name.get(eid)
+        if p and p not in seen and len(clubs) >= 3:
             rec = rec_map.get(p, 0.0)
             if rec >= 0.40:
                 score = rec * min(len(clubs), 6)
-                remaining_candidates.append((score, p))
+                remaining_candidates.append((score, p, eid))
 
     remaining_candidates.sort(key=lambda x: x[0], reverse=True)
-    for _, p in remaining_candidates:
-        all_candidates.append(p)
-        seen.add(p)
+    for _, p, eid in remaining_candidates:
+        if p not in seen:
+            all_candidates.append((p, eid))
+            seen.add(p)
 
     all_puzzles = []
-    for candidate in all_candidates:
+    for candidate, cand_eid in all_candidates:
         if len(all_puzzles) >= total_puzzles:
             break
 
-        cand_clubs = list(p_clubs[candidate])
+        cand_clubs = list(entity_clubs.get(cand_eid, set()))
         if len(cand_clubs) < 2:
             continue
 
@@ -1759,11 +1909,17 @@ def generate_append_puzzles(
     start_day,
     target_total_puzzles,
     used_targets_norm,
+    entity_clubs=None,
 ):
     """Generate append-only 4-phase puzzles for start_day..target_total_puzzles."""
     needed = max(0, target_total_puzzles - start_day + 1)
     if needed <= 0:
         return []
+    if entity_clubs is None:
+        entity_clubs = defaultdict(set)
+        for club, eids in club_to_entities.items():
+            for eid in eids:
+                entity_clubs[eid].add(club)
 
     print(
         f"Generating {needed} new append-only Player Chain puzzles (Days {start_day}..{target_total_puzzles})..."
@@ -1818,17 +1974,28 @@ def generate_append_puzzles(
             names = [n for n in names if normalize_player_name(n).lower() in all_players_norm]
         return names
 
+    # Build single-entity candidate list keyed on entity_clubs[eid] (never name-unioned p_clubs)
+    name_to_eids = defaultdict(list)
+    for eid, disp in fixed_entity_name.items():
+        if disp:
+            name_to_eids[disp].append(eid)
+
     seen = set(used_targets_norm)
     all_candidates = []
     for s in dest_stars:
         sn = normalize_player_name(s).lower()
-        if sn not in seen and s in p_clubs and len(p_clubs[s]) >= 4:
-            if not all_players_norm or sn in all_players_norm:
-                all_candidates.append(s)
+        if sn not in seen and (not all_players_norm or sn in all_players_norm):
+            eids = name_to_eids.get(s, [])
+            best_eid = max(eids, key=lambda e: len(entity_clubs.get(e, set())), default=None)
+            if best_eid is not None and len(entity_clubs.get(best_eid, set())) >= 4:
+                all_candidates.append((s, best_eid))
                 seen.add(sn)
 
     remaining_candidates = []
-    for p, clubs in p_clubs.items():
+    for eid, clubs in entity_clubs.items():
+        p = fixed_entity_name.get(eid) or entity_name.get(eid)
+        if not p:
+            continue
         pn = normalize_player_name(p).lower()
         if pn not in seen and len(clubs) >= 4:
             if all_players_norm and pn not in all_players_norm:
@@ -1836,17 +2003,17 @@ def generate_append_puzzles(
             rec = rec_map.get(p, 0.0)
             if rec >= 0.25:
                 score = rec * min(len(clubs), 6)
-                remaining_candidates.append((score, p))
+                remaining_candidates.append((score, p, eid))
 
     remaining_candidates.sort(key=lambda x: x[0], reverse=True)
-    for _, p in remaining_candidates:
+    for _, p, eid in remaining_candidates:
         pn = normalize_player_name(p).lower()
         if pn not in seen:
-            all_candidates.append(p)
+            all_candidates.append((p, eid))
             seen.add(pn)
 
     new_puzzles = []
-    for candidate in all_candidates:
+    for candidate, cand_eid in all_candidates:
         if len(new_puzzles) >= needed:
             break
         meta = player_metadata.get(candidate, {})
@@ -1854,7 +2021,7 @@ def generate_append_puzzles(
         pos = meta.get("position", "Forward") or "Forward"
         cand_clubs = [
             c
-            for c in p_clubs.get(candidate, [])
+            for c in entity_clubs.get(cand_eid, set())
             if c != nat
             and (not all_clubs_norm or normalize_player_name(c).lower() in all_clubs_norm)
         ]
@@ -2138,6 +2305,7 @@ def main():
             start_day=existing_max_day + 1,
             target_total_puzzles=args.target_days,
             used_targets_norm=used_targets_norm,
+            entity_clubs=entity_clubs,
         )
         with open(out_file, "w", encoding="utf-8", newline="") as f:
             f.write(raw_prefix)
@@ -2149,7 +2317,12 @@ def main():
         return
 
     puzzle_rows = generate_puzzles(
-        p_clubs, player_metadata, club_to_entities, entity_name, total_puzzles=args.target_days
+        p_clubs,
+        player_metadata,
+        club_to_entities,
+        entity_name,
+        total_puzzles=args.target_days,
+        entity_clubs=entity_clubs,
     )
     with open(out_file, "w", encoding="utf-8", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=fieldnames)

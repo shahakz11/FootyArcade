@@ -1916,6 +1916,69 @@ class TestPuzzleVerifier(unittest.TestCase):
         self.assertEqual(res_mls, {"Thierry Henry": 50000000})
         self.assertEqual(v_mls.issues, [])
 
+    def test_verifier_rejects_hijacked_legend_non_p2446_honour_and_frankencareers(self):
+        v = PuzzleVerifier(fix_mode=False, dry_run=True, check_pool_parity=False)
+
+        # 1. Injected hijacked legend ID (Ronaldo bound to modern GK 387925)
+        v.verify_player_id_in_catalog(387925, "Ronaldo", "anyone_but", 991)
+        msgs = [i["message"] for i in v.issues if i["severity"] == "ERROR"]
+        self.assertTrue(
+            any("387925" in m and "zero senior club overlap" in m for m in msgs),
+            f"Expected hijacked legend overlap error, got: {msgs}",
+        )
+
+        # 2. Injected multi-entity Frankencareer in Player Chain (Jorginho Sport Recife + Italy)
+        v2 = PuzzleVerifier(fix_mode=False, dry_run=True, check_pool_parity=False)
+        fake_pc = {
+            "target_player": "Jorginho",
+            "target_nationality": "Italy",
+            "steps": [
+                {
+                    "step_number": 1,
+                    "club": "Sport Recife",
+                    "active_clubs": ["Sport Recife"],
+                    "valid_players": ["Jorginho"],
+                },
+                {
+                    "step_number": 2,
+                    "club": "Italy",
+                    "active_clubs": ["Sport Recife", "Italy"],
+                    "valid_players": ["Jorginho"],
+                },
+            ],
+        }
+        with patch("scripts.verify_daily_puzzles.load_player_chain", return_value=(fake_pc, {})):
+            v2.audit_player_chain(992)
+        msgs2 = [i["message"] for i in v2.issues if i["severity"] == "ERROR"]
+        self.assertTrue(
+            any("Frankencareer" in m and "Jorginho" in m for m in msgs2),
+            f"Expected Player Chain Frankencareer error, got: {msgs2}",
+        )
+
+        # 3. Injected multi-entity Frankencareer in This & That (UCL winner + Bayer Leverkusen -> Emerson)
+        v3 = PuzzleVerifier(fix_mode=False, dry_run=True, check_pool_parity=False)
+        fake_tat = {
+            "category": "trophy_club",
+            "statement_a": "Won the UEFA Champions League",
+            "statement_b": "Played for Bayer Leverkusen",
+            "answer_names": ["Emerson", "Toni Kroos", "Daniel Carvajal", "Kai Havertz"],
+            "answer_details": [
+                {
+                    "name": "Emerson",
+                    "nationality": "Brazil",
+                    "detail_a": "Won the UEFA Champions League",
+                    "detail_b": "Played for Bayer Leverkusen",
+                }
+            ],
+        }
+        with patch("scripts.verify_daily_puzzles.load_this_and_that", return_value=(fake_tat, {})):
+            v3.audit_this_and_that(993)
+        msgs3 = [i["message"] for i in v3.issues if i["severity"] == "ERROR"]
+        self.assertTrue(
+            any("Frankencareer" in m and "Emerson" in m for m in msgs3),
+            f"Expected This & That Frankencareer error, got: {msgs3}",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

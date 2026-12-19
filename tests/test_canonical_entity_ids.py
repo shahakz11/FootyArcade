@@ -1054,6 +1054,158 @@ console.log('NODE_PLAYER_MATCH_CUSTOM_FALLBACK_PASS');
             err_msgs,
         )
 
+    def test_legend_crosswalk_present_unique_and_zero_hijacked_legends(self):
+        with open(os.path.join(ROOT_DIR, "historical_careers.json"), "r", encoding="utf-8") as f:
+            legends = json.load(f)
+        self.assertGreaterEqual(len(legends), 500)
+
+        seen_pids = set()
+        qid_count = 0
+        for lname, leg in legends.items():
+            pid = leg.get("player_id")
+            self.assertIsNotNone(pid, f"Missing player_id in historical_careers.json for {lname}")
+            pid_key = str(pid)
+            self.assertNotIn(pid_key, seen_pids, f"Duplicate legend player_id {pid_key}")
+            seen_pids.add(pid_key)
+            if leg.get("wikidata_qid"):
+                qid_count += 1
+        self.assertGreater(qid_count / len(legends), 0.95)
+
+        by_pid = {str(p["player_id"]): p for p in self.all_players}
+        expected_legends = {
+            "3140": ("Ronaldo", "Brazil", "Attack"),
+            "7349": ("Raúl", "Spain", "Attack"),
+            "3372": ("Rivaldo", "Brazil", "Attack"),
+            "7518": ("Roberto Carlos", "Brazil", "Defender"),
+            "5937": ("Cafu", "Brazil", "Defender"),
+            "5800": ("Dida", "Brazil", "Goalkeeper"),
+            "5876": ("Adriano", "Brazil", "Attack"),
+            "70": ("Emerson", "Brazil", "Midfield"),
+            "516": ("Aílton", "Brazil", "Attack"),
+            "3165": ("Cris", "Brazil", "Defender"),
+            "8564": ("Deco", "Portugal", "Midfield"),
+            "4153": ("Roberto Baggio", "Italy", "Attack"),
+            "4151": ("Aldair", "Brazil", "Defender"),
+            "7942": ("Romário", "Brazil", "Attack"),
+            "9826": ("Costinha", "Portugal", "Midfield"),
+            "custom:player:pele-brazil-attack": ("Pelé", "Brazil", "Attack"),
+        }
+        for pid, (exp_name, exp_nat, exp_pos) in expected_legends.items():
+            self.assertIn(
+                pid, by_pid, f"Audited legend {exp_name} ({pid}) missing from all_players.json"
+            )
+            rec = by_pid[pid]
+            self.assertEqual(rec["Name"], exp_name)
+            self.assertEqual(rec["Nationality"], exp_nat)
+            self.assertEqual(rec["Position"], exp_pos)
+
+        # Duplicate Ronaldo retired; modern hijacked records restored
+        self.assertNotIn("custom:player:ronaldo-nazario-brazil-attack", by_pid)
+        self.assertIn("Ronaldo Nazário", by_pid["3140"].get("Aliases", []))
+        self.assertEqual(by_pid["48930"]["Nationality"], "Portugal")
+        self.assertEqual(by_pid["48930"]["Position"], "Midfield")
+        self.assertLess(by_pid["48930"].get("MarketValue", 0), 50_000_000)
+        self.assertEqual(by_pid["522090"]["Nationality"], "Brazil")
+        self.assertEqual(by_pid["522090"]["Position"], "Midfield")
+        self.assertLess(by_pid["522090"].get("MarketValue", 0), 50_000_000)
+        if "387925" in by_pid:
+            self.assertLess(by_pid["387925"].get("MarketValue", 0), 50_000_000)
+
+    def test_resolve_legend_player_id_rejects_zero_overlap_numeric_namesake(self):
+        from scripts.enrich_player_market_values import resolve_legend_player_id
+
+        players_by_id = {
+            387925: {
+                "player_id": 387925,
+                "Name": "Ronaldo",
+                "Nationality": "Brazil",
+                "Position": "Attack",
+            },
+            3140: {
+                "player_id": 3140,
+                "Name": "Ronaldo",
+                "Nationality": "Brazil",
+                "Position": "Attack",
+            },
+        }
+        market_val_by_id = {387925: 1_000_000, 3140: 90_000_000}
+        pkl_clubs_by_id = {
+            387925: {"Vitória", "Atlético-GO"},
+            3140: {"Barcelona", "Inter", "Real Madrid", "AC Milan", "PSV"},
+        }
+        # Explicit crosswalk ID wins
+        self.assertEqual(
+            resolve_legend_player_id(
+                "Ronaldo",
+                "Brazil",
+                "Attack",
+                players_by_id,
+                market_val_by_id,
+                pkl_clubs_by_id,
+                {},
+                {"brazil"},
+                legend_clubs=["Barcelona", "Real Madrid"],
+                name_to_pids={"ronaldo": [387925, 3140]},
+                explicit_player_id=3140,
+            ),
+            3140,
+        )
+        # Zero-overlap numeric namesake MUST NOT be hijacked; falls back to custom:player:*
+        resolved = resolve_legend_player_id(
+            "Ronaldo",
+            "Brazil",
+            "Attack",
+            {387925: players_by_id[387925]},
+            {387925: 1_000_000},
+            {387925: {"Vitória", "Atlético-GO"}},
+            {},
+            {"brazil"},
+            legend_clubs=["Barcelona", "Real Madrid"],
+            name_to_pids={"ronaldo": [387925]},
+        )
+        self.assertEqual(resolved, "custom:player:ronaldo-brazil-attack")
+
+    def test_honours_registry_zero_non_p2446_numeric_and_no_50m_bypass(self):
+        from scripts.sync_honours_registry import CatalogResolver
+
+        with open(
+            os.path.join(ROOT_DIR, "data", "honours_registry.json"), "r", encoding="utf-8"
+        ) as f:
+            reg = json.load(f)
+        for hdata in reg.get("honours", []):
+            hid = hdata.get("id")
+            for e in hdata.get("entries", []):
+                pid = e.get("player_id")
+                if isinstance(pid, int):
+                    self.assertEqual(
+                        e.get("match_method"),
+                        "p2446_transfermarkt_id",
+                        f"Honour {hid} entry {e.get('canonical_name')} has numeric player_id={pid} without p2446_transfermarkt_id",
+                    )
+
+        # Synthetic P2446 mismatch with MarketValue >= 50M must NOT match the wrong numeric player
+        fake_players = [
+            {
+                "player_id": 999001,
+                "Name": "Ronaldo",
+                "Nationality": "Brazil",
+                "Position": "Attack",
+                "MarketValue": 100_000_000,
+            }
+        ]
+        resolver = CatalogResolver(fake_players)
+        status, matched, _reason = resolver.resolve(
+            {
+                "qid": "Q529207",
+                "label": "Ronaldo",
+                "tm_ids": [3140],
+                "nationalities": {"Brazil"},
+                "position_bucket": "outfield",
+            }
+        )
+        self.assertNotEqual(status, "resolved")
+        self.assertIsNone(matched, "P2446 mismatch must not bypass via MarketValue >= 50M")
+
 
 if __name__ == "__main__":
     unittest.main()

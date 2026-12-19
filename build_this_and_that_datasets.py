@@ -606,10 +606,18 @@ class ThisAndThatEngine:
         self.honours = load_honours_registry()
         self.honours_by_id = {}
         self.honour_norm_sets = {}
+        self.honour_pids = {}
+        self._last_matched_pids = {}
         for h in self.honours:
             hid = h["id"]
             self.honours_by_id[hid] = h
             norm_set = set()
+            pid_set = set()
+            for entry in h.get("entries", []):
+                epid = entry.get("player_id")
+                if epid is not None and str(epid).strip():
+                    pid_set.add(str(epid).strip())
+            self.honour_pids[hid] = pid_set
             for pname in h.get("players", []):
                 canon = self._canonicalize_player_name(pname)
                 norm_set.add(normalize_search_text(canon))
@@ -658,6 +666,11 @@ class ThisAndThatEngine:
         return name
 
     def _resolve_entity_name(self, pid):
+        rec = self.player_info_by_id.get(pid)
+        if rec is None:
+            rec = self.player_info_by_id.get(str(pid))
+        if rec is not None and rec.get("Name"):
+            return rec["Name"]
         n = self.entity_name.get(pid, "")
         if not n:
             n = self.player_metadata.get(pid, {}).get("name", "")
@@ -676,18 +689,28 @@ class ThisAndThatEngine:
             rec = self.player_info.get(name, {})
         return rec
 
+    def _entity_in_catalog(self, pid):
+        """Return True when this exact entity_id exists in all_players.json."""
+        return pid in self.player_info_by_id or str(pid) in self.player_info_by_id
+
     def get_club_members(self, club_name):
         """Return a {name: MarketValue} dict of valid players who played for club_name."""
         pids = self.club_to_entities.get(club_name, set())
         result = {}
+        matched_pids = {}
         for pid in pids:
             name = self._resolve_entity_name(pid)
             if (name, club_name) in DISALLOWED_PLAYER_CLUBS:
                 continue
-            if name and self._is_valid_answer(name):
-                mv = self._player_record_for_entity(pid, name).get("MarketValue", 0)
-                if name not in result or mv > result[name]:
-                    result[name] = mv
+            if not (name and self._is_valid_answer(name)):
+                continue
+            if isinstance(pid, int) and not self._entity_in_catalog(pid):
+                continue
+            mv = self._player_record_for_entity(pid, name).get("MarketValue", 0)
+            if name not in result or mv > result[name]:
+                result[name] = mv
+                matched_pids[name] = pid
+        self._last_matched_pids = matched_pids
         return result
 
     def get_club_club_members(self, club_a, club_b):
@@ -695,6 +718,7 @@ class ThisAndThatEngine:
         Intersects by canonical entity ID (pid) so distinct homonyms never falsely collide."""
         pids = self.club_to_entities.get(club_a, set()) & self.club_to_entities.get(club_b, set())
         result = {}
+        matched_pids = {}
         for pid in pids:
             name = self._resolve_entity_name(pid)
             if (name, club_a) in DISALLOWED_PLAYER_CLUBS or (
@@ -702,21 +726,41 @@ class ThisAndThatEngine:
                 club_b,
             ) in DISALLOWED_PLAYER_CLUBS:
                 continue
-            if name and self._is_valid_answer(name):
-                mv = self._player_record_for_entity(pid, name).get("MarketValue", 0)
-                if name not in result or mv > result[name]:
-                    result[name] = mv
+            if not (name and self._is_valid_answer(name)):
+                continue
+            if isinstance(pid, int) and not self._entity_in_catalog(pid):
+                continue
+            mv = self._player_record_for_entity(pid, name).get("MarketValue", 0)
+            if name not in result or mv > result[name]:
+                result[name] = mv
+                matched_pids[name] = pid
+        self._last_matched_pids = matched_pids
         return result
 
     def get_nation_members(self, club_name, nationality):
-        """Return {name: MV} for players who played for club AND have given nationality."""
+        """Return {name: MV} for players who played for club AND have given nationality.
+        Evaluates club membership and nationality strictly on the SAME entity_id."""
         target_nat = normalize_nationality(nationality)
-        members = self.get_club_members(club_name)
-        return {
-            n: mv
-            for n, mv in members.items()
-            if normalize_nationality(self.player_info[n].get("Nationality", "")) == target_nat
-        }
+        pids = self.club_to_entities.get(club_name, set())
+        result = {}
+        matched_pids = {}
+        for pid in pids:
+            name = self._resolve_entity_name(pid)
+            if (name, club_name) in DISALLOWED_PLAYER_CLUBS:
+                continue
+            if not (name and self._is_valid_answer(name)):
+                continue
+            if isinstance(pid, int) and not self._entity_in_catalog(pid):
+                continue
+            rec = self._player_record_for_entity(pid, name)
+            if normalize_nationality(rec.get("Nationality", "")) != target_nat:
+                continue
+            mv = rec.get("MarketValue", 0)
+            if name not in result or mv > result[name]:
+                result[name] = mv
+                matched_pids[name] = pid
+        self._last_matched_pids = matched_pids
+        return result
 
     def get_league_roster_pids(self, league_id):
         """Return set of entity IDs who played for any club in league_id via .player_career_db.pkl."""
@@ -774,7 +818,30 @@ class ThisAndThatEngine:
         return result
 
     def get_trophy_club_members(self, trophy_id, club_name):
-        """Intersect normalized canonical honour registry winners with club membership."""
+        """Intersect honour registry winners with club membership strictly by entity_id."""
+        trophy_pids = self.honour_pids.get(trophy_id)
+        if trophy_pids:
+            pids = self.club_to_entities.get(club_name, set())
+            result = {}
+            matched_pids = {}
+            for pid in pids:
+                if str(pid) not in trophy_pids:
+                    continue
+                name = self._resolve_entity_name(pid)
+                if (name, club_name) in DISALLOWED_PLAYER_CLUBS:
+                    continue
+                if not (name and self._is_valid_answer(name)):
+                    continue
+                if isinstance(pid, int) and not self._entity_in_catalog(pid):
+                    continue
+                mv = self._player_record_for_entity(pid, name).get("MarketValue", 0)
+                if name not in result or mv > result[name]:
+                    result[name] = mv
+                    matched_pids[name] = pid
+            self._last_matched_pids = matched_pids
+            return result
+
+        # Fallback only for synthetic test fixtures lacking structured entries[]
         trophy_norm_set = self.honour_norm_sets.get(trophy_id)
         if not trophy_norm_set:
             return {}
@@ -803,11 +870,17 @@ class ThisAndThatEngine:
         sorted_names = sorted(pool.keys(), key=lambda x: pool[x], reverse=True)
         return True, sorted_names
 
-    def build_answer_details(self, player_names, statement_a, statement_b):
-        """Build answer detail list with nationality + photo URL for each player."""
+    def build_answer_details(self, player_names, statement_a, statement_b, matched_pids=None):
+        """Build answer detail list with nationality + metadata keyed by matched entity_id."""
+        pid_map = matched_pids if matched_pids is not None else self._last_matched_pids
         details = []
         for name in player_names:
-            p = self.player_info.get(name, {})
+            pid = pid_map.get(name) if pid_map else None
+            p = (
+                self._player_record_for_entity(pid, name)
+                if pid is not None
+                else self.player_info.get(name, {})
+            )
             details.append(
                 {
                     "name": name,

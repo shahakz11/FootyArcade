@@ -3,7 +3,7 @@
   "source": "Wikidata Query Service (SPARQL)",
   "license": "CC0 1.0 Universal",
   "coverage_window": "1990–2026 (plus historic Ballon d'Or legends 1956–2025)",
-  "synced_at": "2026-12-15T23:04:05Z",
+  "synced_at": "2026-12-19T10:33:30Z",
   "honours": [
     {
       "id": "ucl_winner",
@@ -12,7 +12,7 @@
       "coverage": "1990–2026 UEFA Champions League winners (plus cataloged European Cup legends)",
       "coverage_es": "Campeones de la UEFA Champions League 1990–2026 (más leyendas catalogadas)",
       "source_query": "Category:UEFA Champions League–winning players",
-      "total_resolved": 513,
+      "total_resolved": 515,
       "players": [
         "Abedi Pele",
         "Achraf Hakimi",
@@ -72,6 +72,7 @@
         "Bobby Charlton",
         "Bojan Krkic",
         "Borja Mayoral",
+        "Bosingwa",
         "Bradley Barcola",
         "Brahim Díaz",
         "Branislav Ivanovic",
@@ -139,6 +140,7 @@
         "Divock Origi",
         "Djibril Cissé",
         "Djimi Traoré",
+        "Douglas",
         "Dro Fernández",
         "Dwight Yorke",
         "Désiré Doué",
@@ -151,7 +153,7 @@
         "Eduardo Camavinga",
         "Edwin van der Sar",
         "Eiður Guðjohnsen",
-        "Emerson",
+        "Emerson Palmieri",
         "Erling Haaland",
         "Esteban Cambiasso",
         "Eusébio",
@@ -603,12 +605,12 @@
         },
         {
           "canonical_name": "Alberto Gilardino",
-          "player_id": "custom:player:alberto-gilardino-italy-attack",
+          "player_id": 5878,
           "wikidata_qid": "Q182451",
           "wikidata_label": "Alberto Gilardino",
           "nationality": "Italy",
           "birth_year": 1982,
-          "match_method": "normalized_name_nationality"
+          "match_method": "p2446_transfermarkt_id"
         },
         {
           "canonical_name": "Alberto Moreno",
@@ -1052,6 +1054,15 @@
           "match_method": "p2446_transfermarkt_id"
         },
         {
+          "canonical_name": "Bosingwa",
+          "player_id": 9813,
+          "wikidata_qid": "Q211996",
+          "wikidata_label": "José Bosingwa",
+          "nationality": "Portugal",
+          "birth_year": 1982,
+          "match_method": "p2446_transfermarkt_id"
+        },
+        {
           "canonical_name": "Bradley Barcola",
           "player_id": 708265,
           "wikidata_qid": "Q99670930",
@@ -1089,12 +1100,12 @@
         },
         {
           "canonical_name": "Cafu",
-          "player_id": 466279,
+          "player_id": 5937,
           "wikidata_qid": "Q178683",
           "wikidata_label": "Cafu",
           "nationality": "Brazil",
           "birth_year": 1970,
-          "match_method": "normalized_name_nationality"
+          "match_method": "p2446_transfermarkt_id"
         },
         {
           "canonical_name": "Callum Hudson-Odoi",
@@ -1145,7 +1156,7 @@
           "canonical_name": "Carlos Tevez",
           "player_id": 4276,
           "wikidata_qid": "Q50600",
-          "wikidata_label": "Carlos Tevez",
+          "wikidata_label": "Carlos Pene",
           "nationality": "Argentina",
           "birth_year": 1984,
           "match_method": "p2446_transfermarkt_id"
@@ -1269,12 +1280,12 @@
         },
         {
           "canonical_name": "Costinha",
-          "player_id": 539252,
+          "player_id": 9826,
           "wikidata_qid": "Q311087",
           "wikidata_label": "Costinha",
           "nationality": "Portugal",
           "birth_year": 1974,
-          "match_method": "normalized_name_nationality"
+          "match_method": "p2446_transfermarkt_id"
         },
         {
           "canonical_name": "Cristian Brocchi",
@@ -1503,12 +1514,12 @@
         },
         {
           "canonical_name": "Deco",
-          "player_id": 296234,
+          "player_id": 8564,
           "wikidata_qid": "Q659634",
           "wikidata_label": "Deco",
           "nationality": "Portugal",
           "birth_year": 1977,
-          "match_method": "normalized_name_nationality"
+          "match_method": "p2446_transfermarkt_id"
         },
         {
           "canonical_name": "Dejan Lovren",
@@ -1566,12 +1577,12 @@
         },
         {
           "canonical_name": "Dida",
-          "player_id": 1054542,
+          "player_id": 5800,
           "wikidata_qid": "Q188544",
           "wikidata_label": "Dida",
           "nationality": "Brazil",
           "birth_year": 1973,
-          "match_method": "normalized_name_nationality"
+          "match_method": "p2446_transfermarkt_id"
         },
         {
           "canonical_name": "Didier Deschamps",
@@ -1611,12 +1622,12 @@
         },
         {
           "canonical_name": "Diego Milito",
-          "player_id": "custom:player:diego-milito-argentina-attack",
+          "player_id": 22202,
           "wikidata_qid": "Q76089",
           "wikidata_label": "Diego Milito",
           "nationality": "Argentina",
           "birth_year": 1979,
-          "match_method": "normalized_name_nationality"
+          "match_method": "p2446_transfermarkt_id"
         },
         {
           "canonical_name": "Dietmar Hamann",
@@ -1652,6 +1663,15 @@
           "wikidata_label": "Djimi Traoré",
           "nationality": "Mali",
           "birth_year": 1980,
+          "match_method": "p2446_transfermarkt_id"
+        },
+        {
+          "canonical_name": "Douglas",
+          "player_id": 58426,
+          "wikidata_qid": "Q1988686",
+          "wikidata_label": "Douglas",
+          "nationality": "Brazil",
+          "birth_year": 1990,
           "match_method": "p2446_transfermarkt_id"
         },
         {
@@ -1763,7 +1783,7 @@
           "match_method": "p2446_transfermarkt_id"
         },
         {
-          "canonical_name": "Emerson",
+          "canonical_name": "Emerson Palmieri",
           "player_id": 181778,
           "wikidata_qid": "Q5370912",
           "wikidata_label": "Emerson Palmieri",
@@ -1791,12 +1811,12 @@
         },
         {
           "canonical_name": "Eusébio",
-          "player_id": 14133,
+          "player_id": 89230,
           "wikidata_qid": "Q162043",
           "wikidata_label": "Eusébio",
           "nationality": "Portugal",
           "birth_year": 1942,
-          "match_method": "normalized_name_nationality"
+          "match_method": "p2446_transfermarkt_id"
         },
         {
           "canonical_name": "Fabien Barthez",
@@ -1935,12 +1955,12 @@
         },
         {
           "canonical_name": "Francesco Toldo",
-          "player_id": 1187784,
+          "player_id": 5769,
           "wikidata_qid": "Q234532",
           "wikidata_label": "Francesco Toldo",
           "nationality": "Italy",
           "birth_year": 1971,
-          "match_method": "normalized_name_nationality"
+          "match_method": "p2446_transfermarkt_id"
         },
         {
           "canonical_name": "Francisco Pavón",
@@ -2205,12 +2225,12 @@
         },
         {
           "canonical_name": "Guti",
-          "player_id": 1312154,
+          "player_id": 7530,
           "wikidata_qid": "Q194461",
           "wikidata_label": "Guti",
           "nationality": "Spain",
           "birth_year": 1976,
-          "match_method": "normalized_name_nationality"
+          "match_method": "p2446_transfermarkt_id"
         },
         {
           "canonical_name": "Hakim Ziyech",
@@ -3447,12 +3467,12 @@
         },
         {
           "canonical_name": "McDonald Mariga",
-          "player_id": "custom:player:mcdonald-mariga-kenya-midfield",
+          "player_id": "custom:player:mcdonald-mariga-kenya-defender",
           "wikidata_qid": "Q313893",
           "wikidata_label": "McDonald Mariga",
           "nationality": "Kenya",
           "birth_year": 1987,
-          "match_method": "normalized_name_nationality_position"
+          "match_method": "normalized_name_nationality"
         },
         {
           "canonical_name": "Mehmet Scholl",
@@ -4032,12 +4052,12 @@
         },
         {
           "canonical_name": "Raúl",
-          "player_id": 1174407,
+          "player_id": 7349,
           "wikidata_qid": "Q11576",
           "wikidata_label": "Raúl",
           "nationality": "Spain",
           "birth_year": 1977,
-          "match_method": "normalized_name_nationality"
+          "match_method": "p2446_transfermarkt_id"
         },
         {
           "canonical_name": "Raúl Bravo",
@@ -4140,12 +4160,12 @@
         },
         {
           "canonical_name": "Rivaldo",
-          "player_id": 975128,
+          "player_id": 3372,
           "wikidata_qid": "Q483577",
           "wikidata_label": "Rivaldo",
           "nationality": "Brazil",
           "birth_year": 1972,
-          "match_method": "normalized_name_nationality"
+          "match_method": "p2446_transfermarkt_id"
         },
         {
           "canonical_name": "Riyad Mahrez",
@@ -4167,12 +4187,12 @@
         },
         {
           "canonical_name": "Roberto Carlos",
-          "player_id": 71174,
+          "player_id": 7518,
           "wikidata_qid": "Q429039",
           "wikidata_label": "Roberto Carlos",
           "nationality": "Brazil",
           "birth_year": 1973,
-          "match_method": "normalized_name_nationality"
+          "match_method": "p2446_transfermarkt_id"
         },
         {
           "canonical_name": "Roberto Firmino",
@@ -4500,12 +4520,12 @@
         },
         {
           "canonical_name": "Serginho",
-          "player_id": 697716,
+          "player_id": 5819,
           "wikidata_qid": "Q312140",
           "wikidata_label": "Serginho",
           "nationality": "Brazil",
           "birth_year": 1971,
-          "match_method": "normalized_name_nationality"
+          "match_method": "p2446_transfermarkt_id"
         },
         {
           "canonical_name": "Sergio Busquets",
@@ -5024,7 +5044,7 @@
           "canonical_name": "Xavi",
           "player_id": 7607,
           "wikidata_qid": "Q17500",
-          "wikidata_label": "Xavi Hernández",
+          "wikidata_label": "Xavi",
           "nationality": "Spain",
           "birth_year": 1980,
           "match_method": "p2446_transfermarkt_id"
@@ -5076,12 +5096,12 @@
         },
         {
           "canonical_name": "Zé Roberto",
-          "player_id": 14390,
+          "player_id": 89,
           "wikidata_qid": "Q57167",
           "wikidata_label": "Zé Roberto",
           "nationality": "Brazil",
           "birth_year": 1974,
-          "match_method": "normalized_name_nationality"
+          "match_method": "p2446_transfermarkt_id"
         },
         {
           "canonical_name": "Álvaro Arbeloa",
@@ -5201,7 +5221,6 @@
         "David Trezeguet",
         "David Villa",
         "Dida",
-        "Didi",
         "Didier Deschamps",
         "Diego Maradona",
         "Dino Zoff",
@@ -5314,6 +5333,7 @@
         "Pedri",
         "Pedro",
         "Pedro Porro",
+        "Pelé",
         "Pepe Reina",
         "Per Mertesacker",
         "Philipp Lahm",
@@ -5375,21 +5395,21 @@
         },
         {
           "canonical_name": "Alberto Gilardino",
-          "player_id": "custom:player:alberto-gilardino-italy-attack",
+          "player_id": 5878,
           "wikidata_qid": "Q182451",
           "wikidata_label": "Alberto Gilardino",
           "nationality": "Italy",
           "birth_year": 1982,
-          "match_method": "normalized_name_nationality"
+          "match_method": "p2446_transfermarkt_id"
         },
         {
           "canonical_name": "Aldair",
-          "player_id": 194603,
+          "player_id": 4151,
           "wikidata_qid": "Q297721",
           "wikidata_label": "Aldair",
           "nationality": "Brazil",
           "birth_year": 1965,
-          "match_method": "normalized_name_nationality"
+          "match_method": "p2446_transfermarkt_id"
         },
         {
           "canonical_name": "Alejandro Grimaldo",
@@ -5609,12 +5629,12 @@
         },
         {
           "canonical_name": "Cafu",
-          "player_id": 466279,
+          "player_id": 5937,
           "wikidata_qid": "Q178683",
           "wikidata_label": "Cafu",
           "nationality": "Brazil",
           "birth_year": 1970,
-          "match_method": "normalized_name_nationality"
+          "match_method": "p2446_transfermarkt_id"
         },
         {
           "canonical_name": "Carles Puyol",
@@ -5753,21 +5773,12 @@
         },
         {
           "canonical_name": "Dida",
-          "player_id": 1054542,
+          "player_id": 5800,
           "wikidata_qid": "Q188544",
           "wikidata_label": "Dida",
           "nationality": "Brazil",
           "birth_year": 1973,
-          "match_method": "normalized_name_nationality"
-        },
-        {
-          "canonical_name": "Didi",
-          "player_id": "custom:player:didi-brazil-attack",
-          "wikidata_qid": "Q312486",
-          "wikidata_label": "Didi",
-          "nationality": "Brazil",
-          "birth_year": 1929,
-          "match_method": "normalized_name_nationality"
+          "match_method": "p2446_transfermarkt_id"
         },
         {
           "canonical_name": "Didier Deschamps",
@@ -6419,12 +6430,12 @@
         },
         {
           "canonical_name": "Luca Toni",
-          "player_id": "custom:player:luca-toni-italy-attack",
+          "player_id": 5980,
           "wikidata_qid": "Q186478",
           "wikidata_label": "Luca Toni",
           "nationality": "Italy",
           "birth_year": 1977,
-          "match_method": "normalized_name_nationality"
+          "match_method": "p2446_transfermarkt_id"
         },
         {
           "canonical_name": "Lucas Hernández",
@@ -6710,7 +6721,7 @@
           "player_id": 3183,
           "wikidata_qid": "Q46347",
           "wikidata_label": "Patrick Vieira",
-          "nationality": "Brazil",
+          "nationality": "France",
           "birth_year": 1976,
           "match_method": "p2446_transfermarkt_id"
         },
@@ -6778,6 +6789,15 @@
           "match_method": "p2446_transfermarkt_id"
         },
         {
+          "canonical_name": "Pelé",
+          "player_id": "custom:player:pele-brazil-attack",
+          "wikidata_qid": "Q12897",
+          "wikidata_label": "Pelé",
+          "nationality": "Brazil",
+          "birth_year": 1940,
+          "match_method": "normalized_name_nationality"
+        },
+        {
           "canonical_name": "Pepe Reina",
           "player_id": 7825,
           "wikidata_qid": "Q163666",
@@ -6824,12 +6844,12 @@
         },
         {
           "canonical_name": "Raí",
-          "player_id": 178734,
+          "player_id": 102583,
           "wikidata_qid": "Q312895",
           "wikidata_label": "Raí",
           "nationality": "Brazil",
           "birth_year": 1965,
-          "match_method": "normalized_name_nationality"
+          "match_method": "p2446_transfermarkt_id"
         },
         {
           "canonical_name": "Raúl Albiol",
@@ -6842,12 +6862,12 @@
         },
         {
           "canonical_name": "Rivaldo",
-          "player_id": 975128,
+          "player_id": 3372,
           "wikidata_qid": "Q483577",
           "wikidata_label": "Rivaldo",
           "nationality": "Brazil",
           "birth_year": 1972,
-          "match_method": "normalized_name_nationality"
+          "match_method": "p2446_transfermarkt_id"
         },
         {
           "canonical_name": "Robert Pires",
@@ -6860,12 +6880,12 @@
         },
         {
           "canonical_name": "Roberto Carlos",
-          "player_id": 71174,
+          "player_id": 7518,
           "wikidata_qid": "Q429039",
           "wikidata_label": "Roberto Carlos",
           "nationality": "Brazil",
           "birth_year": 1973,
-          "match_method": "normalized_name_nationality"
+          "match_method": "p2446_transfermarkt_id"
         },
         {
           "canonical_name": "Rodri",
@@ -6896,12 +6916,12 @@
         },
         {
           "canonical_name": "Romário",
-          "player_id": 118714,
+          "player_id": 7942,
           "wikidata_qid": "Q178649",
           "wikidata_label": "Romário",
           "nationality": "Brazil",
           "birth_year": 1966,
-          "match_method": "normalized_name_nationality"
+          "match_method": "p2446_transfermarkt_id"
         },
         {
           "canonical_name": "Ron-Robert Zieler",
@@ -6923,12 +6943,12 @@
         },
         {
           "canonical_name": "Ronaldo",
-          "player_id": 387925,
+          "player_id": 3140,
           "wikidata_qid": "Q529207",
           "wikidata_label": "Ronaldo",
           "nationality": "Brazil",
           "birth_year": 1976,
-          "match_method": "normalized_name_nationality"
+          "match_method": "p2446_transfermarkt_id"
         },
         {
           "canonical_name": "Roque Júnior",
@@ -7141,7 +7161,7 @@
           "canonical_name": "Xavi",
           "player_id": 7607,
           "wikidata_qid": "Q17500",
-          "wikidata_label": "Xavi Hernández",
+          "wikidata_label": "Xavi",
           "nationality": "Spain",
           "birth_year": 1980,
           "match_method": "p2446_transfermarkt_id"
@@ -7295,12 +7315,12 @@
         },
         {
           "canonical_name": "Eusébio",
-          "player_id": 14133,
+          "player_id": 89230,
           "wikidata_qid": "Q162043",
           "wikidata_label": "Eusébio",
           "nationality": "Portugal",
           "birth_year": 1942,
-          "match_method": "normalized_name_nationality"
+          "match_method": "p2446_transfermarkt_id"
         },
         {
           "canonical_name": "Fabio Cannavaro",
@@ -7511,21 +7531,21 @@
         },
         {
           "canonical_name": "Rivaldo",
-          "player_id": 975128,
+          "player_id": 3372,
           "wikidata_qid": "Q483577",
           "wikidata_label": "Rivaldo",
           "nationality": "Brazil",
           "birth_year": 1972,
-          "match_method": "normalized_name_nationality"
+          "match_method": "p2446_transfermarkt_id"
         },
         {
           "canonical_name": "Roberto Baggio",
-          "player_id": 522090,
+          "player_id": 4153,
           "wikidata_qid": "Q67964",
           "wikidata_label": "Roberto Baggio",
           "nationality": "Italy",
           "birth_year": 1967,
-          "match_method": "normalized_name_nationality"
+          "match_method": "p2446_transfermarkt_id"
         },
         {
           "canonical_name": "Rodri",
@@ -7547,12 +7567,12 @@
         },
         {
           "canonical_name": "Ronaldo",
-          "player_id": 387925,
+          "player_id": 3140,
           "wikidata_qid": "Q529207",
           "wikidata_label": "Ronaldo",
           "nationality": "Brazil",
           "birth_year": 1976,
-          "match_method": "normalized_name_nationality"
+          "match_method": "p2446_transfermarkt_id"
         },
         {
           "canonical_name": "Ruud Gullit",
