@@ -22,7 +22,7 @@ import sys
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 
 try:
     from PIL import Image as _PILImage
@@ -665,7 +665,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
 
     def test_generate_sitemap_xml_uses_utc_today_and_excludes_coming_soon(self):
         """Verify fetch_daily.generate_sitemap_xml emits today's UTC date on daily entries and skips coming_soon."""
-        today_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        today_utc = datetime.now(UTC).strftime("%Y-%m-%d")
         sample_games = self.games + [
             {"id": "future_unreleased_mode", "name": "Future Mode", "status": "coming_soon"}
         ]

@@ -24,8 +24,7 @@ def get_git_credentials():
         res = subprocess.run(
             ["git", "credential", "fill"],
             input=b"protocol=https\nhost=github.com\n",
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            capture_output=True,
             timeout=5,
         )
         for line in res.stdout.decode().splitlines():

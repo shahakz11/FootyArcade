@@ -183,10 +183,7 @@ FootyUI.bootGamePermalink(
       if (breakdownHeading)
         breakdownHeading.textContent = tr('mol_breakdown_title', null, 'ROUND BREAKDOWN');
 
-      if (gameNote) {
-        document.getElementById('game-note-text').textContent = gameNote;
-        document.getElementById('game-note-bar').classList.remove('hidden');
-      }
+      FootyUI.initGameNote(gameNote);
 
       FootyUI.initDayNavigation({
         gameId: GAME_ID,

@@ -28,7 +28,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
-from typing import Any, Optional, Union
+from typing import Any
 
 # Root workspace paths
 WORKSPACE_ROOT = Path(__file__).resolve().parent.parent
@@ -106,7 +106,7 @@ def verify_payload_schema(payload: dict[str, Any]) -> None:
 
 def get_or_extract_payload(
     day: int = 1,
-    props_file: Optional[Union[str, Path]] = None,
+    props_file: str | Path | None = None,
     overwrite: bool = False,
     workspace_root: Path = WORKSPACE_ROOT,
 ) -> tuple[dict[str, Any], Path]:
@@ -161,8 +161,7 @@ def get_or_extract_payload(
         res = subprocess.run(
             cmd,
             cwd=str(workspace_root),
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            capture_output=True,
             text=True,
         )
         if res.returncode != 0:
@@ -200,7 +199,7 @@ def validate_assets(
             missing.append(audio_rel)
 
     # 3. Club badges & cached local player portraits referenced in payload
-    def check_local_asset(asset_path: Optional[str]) -> None:
+    def check_local_asset(asset_path: str | None) -> None:
         if not asset_path:
             return
         if (
@@ -241,8 +240,8 @@ def validate_assets(
 
 
 def get_default_gl_renderer(
-    platform_name: Optional[str] = None,
-    env: Optional[dict[str, str]] = None,
+    platform_name: str | None = None,
+    env: dict[str, str] | None = None,
 ) -> str:
     """Selects platform-aware Chromium OpenGL renderer ('swangle' on Linux/CI, 'angle' on macOS)."""
     plat = (platform_name or sys.platform).lower()
@@ -255,13 +254,13 @@ def get_default_gl_renderer(
 
 
 def build_remotion_command(
-    output_path: Union[str, Path],
-    payload_path: Union[str, Path],
+    output_path: str | Path,
+    payload_path: str | Path,
     hardware_accel: bool = True,
     overwrite: bool = False,
-    extra_args: Optional[list[str]] = None,
-    gl: Optional[str] = None,
-    concurrency: Optional[int] = None,
+    extra_args: list[str] | None = None,
+    gl: str | None = None,
+    concurrency: int | None = None,
 ) -> list[str]:
     """
     Constructs the Remotion CLI render command.
@@ -301,7 +300,7 @@ def execute_remotion_render(
     cmd: list[str],
     cwd: Path = VIDEO_ENGINE_DIR,
     timeout: int = 600,
-    runner: Optional[Any] = None,
+    runner: Any | None = None,
 ) -> tuple[int, str, str, float]:
     """
     Executes the Remotion CLI render process with CI=true and non-interactive input.
@@ -318,8 +317,7 @@ def execute_remotion_render(
         cmd,
         cwd=str(cwd),
         input="n\n",
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        capture_output=True,
         text=True,
         env=env,
         timeout=timeout,
@@ -330,19 +328,19 @@ def execute_remotion_render(
 
 def render_linemup_short(
     day: int = 1,
-    match_id: Optional[int] = None,
-    output: Optional[str] = None,
+    match_id: int | None = None,
+    output: str | None = None,
     dry_run: bool = False,
     hardware_accel: bool = True,
     overwrite: bool = False,
-    props_file: Optional[str] = None,
+    props_file: str | None = None,
     timeout: int = 600,
-    frames: Optional[str] = None,
-    extra_args: Optional[list[str]] = None,
+    frames: str | None = None,
+    extra_args: list[str] | None = None,
     workspace_root: Path = WORKSPACE_ROOT,
-    render_runner: Optional[Any] = None,
-    gl: Optional[str] = None,
-    concurrency: Optional[int] = None,
+    render_runner: Any | None = None,
+    gl: str | None = None,
+    concurrency: int | None = None,
 ) -> int:
     """
     Main orchestration entrypoint for rendering a Line'm Up vertical short.

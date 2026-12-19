@@ -21,7 +21,7 @@ import tempfile
 import urllib.error
 import urllib.parse
 import urllib.request
-from typing import Any, Optional
+from typing import Any
 
 try:
     from scripts.alias_utils import normalize_text
@@ -395,7 +395,7 @@ class LineUpVideoExtractor:
         portraits_dir: str = PORTRAITS_DIR,
         cache_portraits: bool = True,
         portrait_timeout: float = DEFAULT_PORTRAIT_TIMEOUT_SEC,
-        url_opener: Optional[Any] = None,
+        url_opener: Any | None = None,
     ):
         self.games_path = games_path
         self.stats_path = stats_path
@@ -403,8 +403,8 @@ class LineUpVideoExtractor:
         self.cache_portraits = cache_portraits
         self.portrait_timeout = portrait_timeout
         self._url_opener = url_opener
-        self._games_cache: Optional[list[dict[str, Any]]] = None
-        self._stats_cache: Optional[dict[str, Any]] = None
+        self._games_cache: list[dict[str, Any]] | None = None
+        self._stats_cache: dict[str, Any] | None = None
 
     def _load_games(self) -> list[dict[str, Any]]:
         if self._games_cache is None:
@@ -452,7 +452,7 @@ class LineUpVideoExtractor:
             pass
         return f"assets/portraits/{os.path.basename(file_path)}"
 
-    def _find_cached_portrait(self, pid: int) -> Optional[str]:
+    def _find_cached_portrait(self, pid: int) -> str | None:
         """Returns the relative asset path if a non-empty cached portrait already exists on disk."""
         for ext in VALID_PORTRAIT_EXTENSIONS:
             candidate = os.path.join(self.portraits_dir, f"tm_{pid}{ext}")
@@ -474,7 +474,7 @@ class LineUpVideoExtractor:
         if not self.cache_portraits or not allow_download:
             return remote_url
 
-        tmp_path: Optional[str] = None
+        tmp_path: str | None = None
         try:
             req = urllib.request.Request(
                 remote_url,
@@ -967,7 +967,7 @@ class LineUpVideoExtractor:
 
 
 def extract_lineup_video_payload(
-    game_day: int = 1, out_path: Optional[str] = None, print_stdout: bool = False
+    game_day: int = 1, out_path: str | None = None, print_stdout: bool = False
 ) -> dict[str, Any]:
     """Top-level helper function to extract and save or print the payload."""
     extractor = LineUpVideoExtractor()

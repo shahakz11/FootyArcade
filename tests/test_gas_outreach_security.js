@@ -78,10 +78,17 @@ function createMockSheet(name, initialRows = []) {
 
 function loadOutreachSandbox({
   apiToken = '',
+  scriptProperties = {},
   sheets = {},
   activeSheetName = null,
   urlFetchHandler = null,
   gmailThreads = [],
+  gmailSendHandler = null,
+  lockAcquired = true,
+  remainingQuota = 100,
+  uiAvailable = false,
+  uiAlertResponse = 'YES',
+  dateNow = null,
 } = {}) {
   const code = fs.readFileSync(path.join(REPO_ROOT, 'gas_outreach', 'Code.js'), 'utf8');
   const fetchedUrls = [];
@@ -90,6 +97,12 @@ function loadOutreachSandbox({
   const sentEmails = [];
   const appendedRows = [];
   const dataValidations = [];
+  const sleepCalls = [];
+  const lockEvents = [];
+  const logMessages = [];
+  const uiAlerts = [];
+  const menuItems = [];
+  let quotaCounter = typeof remainingQuota === 'number' ? remainingQuota : 100;
 
   function wrapSheet(sheet) {
     if (sheet._wrapped) return sheet;
@@ -117,18 +130,79 @@ function loadOutreachSandbox({
     },
   };
 
+  const mockUi = {
+    Button: { YES: 'YES', NO: 'NO', OK: 'OK', CANCEL: 'CANCEL' },
+    ButtonSet: { YES_NO: 'YES_NO', OK: 'OK', OK_CANCEL: 'OK_CANCEL' },
+    alert: (title, prompt, buttons) => {
+      uiAlerts.push({ title, prompt, buttons });
+      return uiAlertResponse;
+    },
+    createMenu: (title) => {
+      const menu = {
+        addItem(label, fnName) {
+          menuItems.push({ menuTitle: title, label, fnName });
+          return menu;
+        },
+        addSeparator() {
+          return menu;
+        },
+        addToUi() {},
+      };
+      return menu;
+    },
+  };
+
+  const propsMap = Object.assign({}, scriptProperties);
+  if (apiToken !== '' || !('OUTREACH_API_TOKEN' in propsMap)) {
+    propsMap.OUTREACH_API_TOKEN = apiToken;
+  }
+
   const sandbox = {
     console: { log: () => {}, warn: () => {}, error: () => {} },
-    Logger: { log: () => {} },
-    Utilities: { sleep: () => {} },
+    Logger: {
+      log: (msg) => {
+        logMessages.push(String(msg));
+      },
+    },
+    Utilities: {
+      sleep: (ms) => {
+        sleepCalls.push(ms);
+      },
+    },
+    LockService: {
+      getScriptLock: () => ({
+        tryLock: (timeoutMs) => {
+          lockEvents.push({ action: 'tryLock', timeoutMs, acquired: lockAcquired });
+          return lockAcquired;
+        },
+        releaseLock: () => {
+          lockEvents.push({ action: 'releaseLock' });
+        },
+      }),
+    },
+    MailApp: {
+      getRemainingDailyQuota: () => {
+        if (typeof remainingQuota === 'function') {
+          return remainingQuota();
+        }
+        return quotaCounter;
+      },
+    },
     PropertiesService: {
       getScriptProperties: () => ({
-        getProperty: (key) => (key === 'OUTREACH_API_TOKEN' ? apiToken : null),
+        getProperty: (key) =>
+          Object.prototype.hasOwnProperty.call(propsMap, key) ? propsMap[key] : null,
       }),
     },
     SpreadsheetApp: {
       getActiveSpreadsheet: () => mockSpreadsheet,
       openById: () => mockSpreadsheet,
+      getUi: () => {
+        if (!uiAvailable) {
+          throw new Error('Cannot call SpreadsheetApp.getUi() from this context.');
+        }
+        return mockUi;
+      },
       newDataValidation: () => {
         let allowedValues = null;
         return {
@@ -163,7 +237,13 @@ function loadOutreachSandbox({
         return gmailThreads;
       },
       sendEmail: (recipient, subject, body, opts) => {
+        if (gmailSendHandler) {
+          gmailSendHandler(recipient, subject, body, opts);
+        }
         sentEmails.push({ recipient, subject, body, opts });
+        if (typeof remainingQuota === 'number') {
+          quotaCounter = Math.max(0, quotaCounter - 1);
+        }
       },
     },
     ContentService: {
@@ -181,6 +261,10 @@ function loadOutreachSandbox({
   };
 
   vm.createContext(sandbox);
+  if (typeof dateNow === 'function') {
+    sandbox.__dateNow = dateNow;
+    vm.runInContext('Date.now = __dateNow;', sandbox);
+  }
   vm.runInContext(code, sandbox, { filename: 'gas_outreach/Code.js' });
 
   return {
@@ -192,6 +276,11 @@ function loadOutreachSandbox({
     sentEmails,
     appendedRows,
     dataValidations,
+    sleepCalls,
+    lockEvents,
+    logMessages,
+    uiAlerts,
+    menuItems,
   };
 }
 
@@ -1030,24 +1119,525 @@ function runTests() {
     assert.strictEqual(sendRes.sent, 0, 'batchSendActiveTabOutreach must skip NEEDS_FALLBACK rows');
     assert.strictEqual(sentEmails.length, 0);
 
-    // Verify resetActiveTabToReady preserves NEEDS_FALLBACK (and its notes) while resetting SENT to READY
-    sandbox.resetActiveTabToReady();
+    // Verify resetErrorsToReady preserves NEEDS_FALLBACK, SENT, and their notes/timestamps
+    sandbox.resetErrorsToReady();
     assert.strictEqual(
       enSheet.getRange(fallbackRowIdx, 1).getValue(),
       'NEEDS_FALLBACK',
-      'resetActiveTabToReady must preserve NEEDS_FALLBACK status'
+      'resetErrorsToReady must preserve NEEDS_FALLBACK status'
     );
     assert.ok(
       String(enSheet.getRange(fallbackRowIdx, 10).getValue()).length > 0,
-      'resetActiveTabToReady must preserve NEEDS_FALLBACK notes'
+      'resetErrorsToReady must preserve NEEDS_FALLBACK notes'
     );
     assert.strictEqual(
       enSheet.getRange(2, 1).getValue(),
-      'READY',
-      'resetActiveTabToReady must still reset SENT rows to READY'
+      'SENT',
+      'resetErrorsToReady must preserve SENT rows and never revert them to READY'
     );
     console.log(
-      '  ✓ NEEDS_FALLBACK assigned on empty email, validated in dropdown, skipped by batchSend, and preserved by reset'
+      '  ✓ NEEDS_FALLBACK assigned on empty email, validated in dropdown, skipped by batchSend, and preserved by resetErrorsToReady'
+    );
+  }
+
+  // 12. LockService contention: exits immediately with locked status, sends zero emails, and releases lock in finally
+  {
+    const headers = [
+      'Status',
+      'Company / Entity',
+      'Category',
+      'Recipient Email',
+      'Fallback Channel',
+      'Fallback URL / Handle',
+      'Subject',
+      'Email Body',
+      'Sent Timestamp',
+      'Notes / Log',
+    ];
+    const sheets = {
+      'Outreach - English': createMockSheet('Outreach - English', [
+        headers,
+        ['READY', 'LockedCo', 'Media', 'hello@locked.example', '', '', 'Sub', 'Body', '', ''],
+      ]),
+    };
+
+    const { sandbox, sentEmails, lockEvents } = loadOutreachSandbox({
+      apiToken: VALID_TOKEN,
+      sheets,
+      activeSheetName: 'Outreach - English',
+      lockAcquired: false,
+      remainingQuota: 100,
+    });
+
+    const res = sandbox.batchSendActiveTabOutreach();
+    assert.strictEqual(res.sent, 0, 'Locked run must send zero emails');
+    assert.strictEqual(res.skipped, 0);
+    assert.strictEqual(res.errors, 0);
+    assert.strictEqual(res.stoppedReason, 'locked', 'Locked run must return locked stoppedReason');
+    assert.strictEqual(sentEmails.length, 0);
+    assert.strictEqual(
+      sheets['Outreach - English'].getRange(2, 1).getValue(),
+      'READY',
+      'Row must remain READY when lock is unavailable'
+    );
+    assert.strictEqual(lockEvents.length, 1);
+    assert.strictEqual(lockEvents[0].action, 'tryLock');
+
+    // Verify lock is ALWAYS released in finally even if an exception is thrown (missing sheet)
+    const { sandbox: sbThrow, lockEvents: throwLockEvents } = loadOutreachSandbox({
+      apiToken: VALID_TOKEN,
+      sheets: {},
+      lockAcquired: true,
+    });
+    assert.throws(() => sbThrow.batchSendActiveTabOutreach(), /No se encontró la pestaña/);
+    assert.strictEqual(
+      throwLockEvents.some((ev) => ev.action === 'releaseLock'),
+      true,
+      'Script lock must be released in finally block even when an error is thrown'
+    );
+    console.log(
+      '  ✓ LockService blocks concurrent sends with locked status and always releases lock in finally'
+    );
+  }
+
+  // 13. MailApp quota reserve cutoff (before start and mid-batch, plus Script Property override)
+  {
+    const headers = [
+      'Status',
+      'Company / Entity',
+      'Category',
+      'Recipient Email',
+      'Fallback Channel',
+      'Fallback URL / Handle',
+      'Subject',
+      'Email Body',
+      'Sent Timestamp',
+      'Notes / Log',
+    ];
+
+    // 13a: At default reserve threshold (15) -> sends 0 emails
+    {
+      const sheets = {
+        'Outreach - English': createMockSheet('Outreach - English', [
+          headers,
+          ['READY', 'LowQuotaCo', 'Media', 'a@lowquota.example', '', '', 'Sub', 'Body', '', ''],
+        ]),
+      };
+      const { sandbox, sentEmails, lockEvents } = loadOutreachSandbox({
+        apiToken: VALID_TOKEN,
+        sheets,
+        activeSheetName: 'Outreach - English',
+        remainingQuota: 15,
+      });
+
+      const res = sandbox.batchSendActiveTabOutreach();
+      assert.strictEqual(res.sent, 0, 'Quota at reserve (15) must send zero emails');
+      assert.strictEqual(res.stoppedReason, 'quota_reserve');
+      assert.strictEqual(res.remainingQuota, 15);
+      assert.strictEqual(sentEmails.length, 0);
+      assert.strictEqual(sheets['Outreach - English'].getRange(2, 1).getValue(), 'READY');
+      assert.strictEqual(
+        lockEvents.some((ev) => ev.action === 'releaseLock'),
+        true
+      );
+    }
+
+    // 13b: Mid-batch cutoff with configurable OUTREACH_QUOTA_RESERVE override
+    {
+      const sheets = {
+        'Outreach - English': createMockSheet('Outreach - English', [
+          headers,
+          ['READY', 'Lead1', 'Media', 'lead1@quota.example', '', '', 'Sub', 'Body', '', ''],
+          ['READY', 'Lead2', 'Media', 'lead2@quota.example', '', '', 'Sub', 'Body', '', ''],
+          ['READY', 'Lead3', 'Media', 'lead3@quota.example', '', '', 'Sub', 'Body', '', ''],
+        ]),
+      };
+      const { sandbox, sentEmails } = loadOutreachSandbox({
+        apiToken: VALID_TOKEN,
+        scriptProperties: { OUTREACH_QUOTA_RESERVE: '20' },
+        sheets,
+        activeSheetName: 'Outreach - English',
+        remainingQuota: 22,
+      });
+
+      const res = sandbox.batchSendActiveTabOutreach();
+      assert.strictEqual(res.sent, 2, 'Should send exactly 2 emails before hitting reserve of 20');
+      assert.strictEqual(res.stoppedReason, 'quota_reserve');
+      assert.strictEqual(res.remainingQuota, 20);
+      assert.strictEqual(sentEmails.length, 2);
+      assert.strictEqual(sheets['Outreach - English'].getRange(2, 1).getValue(), 'SENT');
+      assert.strictEqual(sheets['Outreach - English'].getRange(3, 1).getValue(), 'SENT');
+      assert.strictEqual(sheets['Outreach - English'].getRange(4, 1).getValue(), 'READY');
+    }
+    console.log(
+      '  ✓ MailApp quota reserve blocks sending at/below threshold and supports Script Property override'
+    );
+  }
+
+  // 14. Per-run send cap (40 READY rows -> max 25 sent, remaining READY), Property override, and jittered 1500-3000ms sleep
+  {
+    const headers = [
+      'Status',
+      'Company / Entity',
+      'Category',
+      'Recipient Email',
+      'Fallback Channel',
+      'Fallback URL / Handle',
+      'Subject',
+      'Email Body',
+      'Sent Timestamp',
+      'Notes / Log',
+    ];
+    const rows40 = [headers];
+    for (let i = 1; i <= 40; i++) {
+      rows40.push([
+        'READY',
+        'Lead ' + i,
+        'Media',
+        'lead' + i + '@batchcap.example',
+        '',
+        '',
+        'Subject ' + i,
+        'Body ' + i,
+        '',
+        '',
+      ]);
+    }
+
+    const sheets = {
+      'Outreach - English': createMockSheet('Outreach - English', rows40),
+    };
+    const { sandbox, sentEmails, sleepCalls } = loadOutreachSandbox({
+      apiToken: VALID_TOKEN,
+      sheets,
+      activeSheetName: 'Outreach - English',
+      remainingQuota: 100,
+    });
+
+    const res = sandbox.batchSendActiveTabOutreach();
+    assert.strictEqual(res.sent, 25, 'Default cap must send at most 25 emails');
+    assert.strictEqual(res.skipped, 0);
+    assert.strictEqual(res.errors, 0);
+    assert.strictEqual(res.stoppedReason, 'batch_cap');
+    assert.strictEqual(res.remainingQuota, 75);
+    assert.strictEqual(sentEmails.length, 25);
+
+    const enSheet = sheets['Outreach - English'];
+    assert.strictEqual(enSheet.getRange(26, 1).getValue(), 'SENT', '25th lead (row 26) is SENT');
+    for (let r = 27; r <= 41; r++) {
+      assert.strictEqual(
+        enSheet.getRange(r, 1).getValue(),
+        'READY',
+        `Remaining row ${r} must stay READY after batch cap`
+      );
+    }
+
+    assert.strictEqual(sleepCalls.length, 25, 'Expected jittered sleep after each sent email');
+    for (const ms of sleepCalls) {
+      assert.ok(
+        ms >= 1500 && ms <= 3000,
+        `Sleep delay ${ms}ms must be within jittered 1500ms-3000ms range`
+      );
+    }
+
+    // Custom OUTREACH_BATCH_SEND_CAP override via PropertiesService
+    const { sandbox: sbCap, sentEmails: capSent } = loadOutreachSandbox({
+      apiToken: VALID_TOKEN,
+      scriptProperties: { OUTREACH_BATCH_SEND_CAP: '3' },
+      sheets: {
+        'Outreach - English': createMockSheet('Outreach - English', [
+          headers,
+          ['READY', 'C1', 'Media', 'c1@cap.example', '', '', 'S', 'B', '', ''],
+          ['READY', 'C2', 'Media', 'c2@cap.example', '', '', 'S', 'B', '', ''],
+          ['READY', 'C3', 'Media', 'c3@cap.example', '', '', 'S', 'B', '', ''],
+          ['READY', 'C4', 'Media', 'c4@cap.example', '', '', 'S', 'B', '', ''],
+        ]),
+      },
+      activeSheetName: 'Outreach - English',
+      remainingQuota: 100,
+    });
+    const capRes = sbCap.batchSendActiveTabOutreach();
+    assert.strictEqual(capRes.sent, 3);
+    assert.strictEqual(capRes.stoppedReason, 'batch_cap');
+    assert.strictEqual(capSent.length, 3);
+    console.log(
+      '  ✓ Per-run send cap stops at 25/40 (and supports Property override) with jittered 1500-3000ms delays'
+    );
+  }
+
+  // 15. Execution time limit stops cleanly at 270 seconds without terminating mid-row
+  {
+    const headers = [
+      'Status',
+      'Company / Entity',
+      'Category',
+      'Recipient Email',
+      'Fallback Channel',
+      'Fallback URL / Handle',
+      'Subject',
+      'Email Body',
+      'Sent Timestamp',
+      'Notes / Log',
+    ];
+    const sheets = {
+      'Outreach - English': createMockSheet('Outreach - English', [
+        headers,
+        ['READY', 'T1', 'Media', 't1@time.example', '', '', 'S', 'B', '', ''],
+        ['READY', 'T2', 'Media', 't2@time.example', '', '', 'S', 'B', '', ''],
+        ['READY', 'T3', 'Media', 't3@time.example', '', '', 'S', 'B', '', ''],
+      ]),
+    };
+
+    let fakeNow = 1000000;
+    const { sandbox, sentEmails } = loadOutreachSandbox({
+      apiToken: VALID_TOKEN,
+      sheets,
+      activeSheetName: 'Outreach - English',
+      remainingQuota: 100,
+      dateNow: () => fakeNow,
+      gmailSendHandler: () => {
+        fakeNow += 270000;
+      },
+    });
+
+    const res = sandbox.batchSendActiveTabOutreach();
+    assert.strictEqual(res.sent, 1, 'Should stop cleanly after elapsed time reaches 270s');
+    assert.strictEqual(res.stoppedReason, 'time_limit');
+    assert.strictEqual(sentEmails.length, 1);
+    assert.strictEqual(sheets['Outreach - English'].getRange(3, 1).getValue(), 'READY');
+    assert.strictEqual(sheets['Outreach - English'].getRange(4, 1).getValue(), 'READY');
+    console.log('  ✓ Execution time guard stops cleanly at 270s and leaves remaining rows READY');
+  }
+
+  // 16. Cross-tab & same-run recipient deduplication + UNSUBSCRIBED in STATUS_OPTIONS
+  {
+    const headers = [
+      'Status',
+      'Company / Entity',
+      'Category',
+      'Recipient Email',
+      'Fallback Channel',
+      'Fallback URL / Handle',
+      'Subject',
+      'Email Body',
+      'Sent Timestamp',
+      'Notes / Log',
+    ];
+    const sheets = {
+      'Outreach - Spanish': createMockSheet('Outreach - Spanish', [
+        headers,
+        ['SENT', 'EsSent', 'Media', 'sent-es@dup.example', '', '', 'S', 'B', '2026-01-01', ''],
+        [
+          'BOUNCED',
+          'EsBounce',
+          'Media',
+          'bounced-es@dup.example',
+          '',
+          '',
+          'S',
+          'B',
+          '2026-01-01',
+          'BOUNCED: 550',
+        ],
+        [
+          'FALLBACK_SENT',
+          'EsFallback',
+          'Media',
+          'fallback-es@dup.example',
+          '',
+          '',
+          'S',
+          'B',
+          '',
+          '',
+        ],
+        [
+          'UNSUBSCRIBED',
+          'EsUnsub',
+          'Media',
+          'unsub-es@dup.example',
+          '',
+          '',
+          'S',
+          'B',
+          '',
+          'Opted out',
+        ],
+      ]),
+      'Outreach - English': createMockSheet('Outreach - English', [
+        headers,
+        ['READY', 'DupSent', 'Media', 'SENT-ES@dup.example', '', '', 'S', 'B', '', ''],
+        ['READY', 'DupBounce', 'Media', 'Bounced-ES@dup.example', '', '', 'S', 'B', '', ''],
+        ['READY', 'DupFallback', 'Media', 'fallback-es@dup.example', '', '', 'S', 'B', '', ''],
+        ['READY', 'DupUnsub', 'Media', 'UNSUB-ES@dup.example', '', '', 'S', 'B', '', ''],
+        ['READY', 'FreshFirst', 'Media', 'fresh@dup.example', '', '', 'S', 'B', '', ''],
+        ['READY', 'FreshSecond', 'Media', 'FRESH@dup.example', '', '', 'S', 'B', '', ''],
+      ]),
+    };
+
+    const { sandbox, sentEmails } = loadOutreachSandbox({
+      apiToken: VALID_TOKEN,
+      sheets,
+      activeSheetName: 'Outreach - English',
+      remainingQuota: 100,
+    });
+
+    const statusOptions = vm.runInContext('STATUS_OPTIONS', sandbox);
+    assert.strictEqual(
+      statusOptions.includes('UNSUBSCRIBED'),
+      true,
+      'STATUS_OPTIONS must include UNSUBSCRIBED'
+    );
+
+    const res = sandbox.batchSendActiveTabOutreach();
+    assert.strictEqual(res.sent, 1, 'Only the first fresh recipient should be emailed');
+    assert.strictEqual(
+      res.skipped,
+      5,
+      '4 cross-tab suppressed recipients + 1 same-run duplicate must be skipped'
+    );
+    assert.strictEqual(res.errors, 0);
+    assert.strictEqual(res.stoppedReason, 'completed');
+    assert.strictEqual(sentEmails.length, 1);
+    assert.strictEqual(sentEmails[0].recipient, 'fresh@dup.example');
+
+    const enSheet = sheets['Outreach - English'];
+    for (const rowNum of [2, 3, 4, 5, 7]) {
+      assert.strictEqual(
+        enSheet.getRange(rowNum, 1).getValue(),
+        'SKIP',
+        `Duplicate row ${rowNum} must be marked SKIP`
+      );
+      const note = String(enSheet.getRange(rowNum, 10).getValue());
+      assert.ok(
+        note.toLowerCase().includes('skipped duplicate'),
+        `Duplicate row ${rowNum} must record deduplication reason in column 10: ${note}`
+      );
+    }
+    assert.strictEqual(enSheet.getRange(6, 1).getValue(), 'SENT');
+    console.log(
+      '  ✓ Cross-tab (SENT/BOUNCED/FALLBACK_SENT/UNSUBSCRIBED) and same-run deduplication skip duplicates cleanly'
+    );
+  }
+
+  // 17. resetErrorsToReady() resets ONLY ERROR rows, preserves all other statuses/timestamps/notes, honors UI confirmation, and replaces resetActiveTabToReady in onOpen()
+  {
+    const headers = [
+      'Status',
+      'Company / Entity',
+      'Category',
+      'Recipient Email',
+      'Fallback Channel',
+      'Fallback URL / Handle',
+      'Subject',
+      'Email Body',
+      'Sent Timestamp',
+      'Notes / Log',
+    ];
+    const makeRows = () => [
+      headers,
+      ['SENT', 'SentCo', 'Media', 's@ex.com', '', '', 'S', 'B', '2026-01-01T10:00:00Z', 'Sent ok'],
+      [
+        'BOUNCED',
+        'BounceCo',
+        'Media',
+        'b@ex.com',
+        '',
+        '',
+        'S',
+        'B',
+        '2026-01-01T11:00:00Z',
+        'BOUNCED: 550',
+      ],
+      ['FALLBACK_SENT', 'FbCo', 'Media', 'fb@ex.com', '', '', 'S', 'B', '2026-01-01', 'DM sent'],
+      ['UNSUBSCRIBED', 'UnsubCo', 'Media', 'u@ex.com', '', '', 'S', 'B', '2026-01-01', 'Opt out'],
+      ['SKIP', 'SkipCo', 'Media', 'sk@ex.com', '', '', 'S', 'B', '', 'Skipped duplicate'],
+      ['PENDING_REVIEW', 'PendCo', 'Media', 'p@ex.com', '', '', 'S', 'B', '', 'Auto-prospected'],
+      ['NEEDS_FALLBACK', 'NfCo', 'Media', '', '', '', 'S', 'B', '', 'No public email'],
+      ['ERROR', 'ErrCo1', 'Media', 'e1@ex.com', '', '', 'S', 'B', '', 'Transient timeout'],
+      ['ERROR', 'ErrCo2', 'Media', 'e2@ex.com', '', '', 'S', 'B', '', 'Rate limit'],
+    ];
+
+    // 17a: onOpen() wires resetErrorsToReady and removes resetActiveTabToReady
+    {
+      const { sandbox, menuItems } = loadOutreachSandbox({
+        apiToken: VALID_TOKEN,
+        sheets: { 'Outreach - English': createMockSheet('Outreach - English', makeRows()) },
+        activeSheetName: 'Outreach - English',
+        uiAvailable: true,
+      });
+      sandbox.onOpen();
+      const fnNames = menuItems.map((m) => m.fnName);
+      assert.strictEqual(
+        fnNames.includes('resetErrorsToReady'),
+        true,
+        'onOpen menu must include resetErrorsToReady'
+      );
+      assert.strictEqual(
+        fnNames.includes('resetActiveTabToReady'),
+        false,
+        'onOpen menu must NOT include resetActiveTabToReady'
+      );
+      assert.strictEqual(
+        typeof sandbox.resetActiveTabToReady,
+        'undefined',
+        'Destructive resetActiveTabToReady must be removed'
+      );
+    }
+
+    // 17b: UI confirmation cancelled (NO) -> zero rows changed
+    {
+      const sheets = { 'Outreach - English': createMockSheet('Outreach - English', makeRows()) };
+      const { sandbox, uiAlerts } = loadOutreachSandbox({
+        apiToken: VALID_TOKEN,
+        sheets,
+        activeSheetName: 'Outreach - English',
+        uiAvailable: true,
+        uiAlertResponse: 'NO',
+      });
+      const res = sandbox.resetErrorsToReady();
+      assert.strictEqual(uiAlerts.length, 1, 'Expected confirmation alert when UI is available');
+      assert.strictEqual(res.cancelled, true);
+      assert.strictEqual(res.reset, 0);
+      assert.strictEqual(sheets['Outreach - English'].getRange(9, 1).getValue(), 'ERROR');
+      assert.strictEqual(sheets['Outreach - English'].getRange(10, 1).getValue(), 'ERROR');
+    }
+
+    // 17c: UI confirmation accepted (YES) -> ONLY ERROR rows change to READY; all others untouched
+    {
+      const sheets = { 'Outreach - English': createMockSheet('Outreach - English', makeRows()) };
+      const { sandbox, uiAlerts } = loadOutreachSandbox({
+        apiToken: VALID_TOKEN,
+        sheets,
+        activeSheetName: 'Outreach - English',
+        uiAvailable: true,
+        uiAlertResponse: 'YES',
+      });
+      const res = sandbox.resetErrorsToReady();
+      assert.strictEqual(uiAlerts.length, 1);
+      assert.strictEqual(res.cancelled, false);
+      assert.strictEqual(res.reset, 2);
+
+      const enSheet = sheets['Outreach - English'];
+      const preserved = [
+        [2, 'SENT', '2026-01-01T10:00:00Z', 'Sent ok'],
+        [3, 'BOUNCED', '2026-01-01T11:00:00Z', 'BOUNCED: 550'],
+        [4, 'FALLBACK_SENT', '2026-01-01', 'DM sent'],
+        [5, 'UNSUBSCRIBED', '2026-01-01', 'Opt out'],
+        [6, 'SKIP', '', 'Skipped duplicate'],
+        [7, 'PENDING_REVIEW', '', 'Auto-prospected'],
+        [8, 'NEEDS_FALLBACK', '', 'No public email'],
+      ];
+      for (const [rowNum, expectedStatus, expectedTs, expectedNote] of preserved) {
+        assert.strictEqual(enSheet.getRange(rowNum, 1).getValue(), expectedStatus);
+        assert.strictEqual(enSheet.getRange(rowNum, 9).getValue(), expectedTs);
+        assert.strictEqual(enSheet.getRange(rowNum, 10).getValue(), expectedNote);
+      }
+      assert.strictEqual(enSheet.getRange(9, 1).getValue(), 'READY');
+      assert.strictEqual(enSheet.getRange(10, 1).getValue(), 'READY');
+    }
+    console.log(
+      '  ✓ resetErrorsToReady resets only ERROR rows, preserves all other statuses/logs, prompts UI, and replaces resetActiveTabToReady in menu'
     );
   }
 

@@ -472,7 +472,7 @@ def sync_honours_registry(
         "source": "Wikidata Query Service (SPARQL)",
         "license": "CC0 1.0 Universal",
         "coverage_window": "1990–2026 (plus historic Ballon d'Or legends 1956–2025)",
-        "synced_at": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "synced_at": datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "honours": honours_out,
     }
 

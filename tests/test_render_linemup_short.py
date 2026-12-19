@@ -349,7 +349,7 @@ class TestDryRunExecution(unittest.TestCase):
             "1",
             "--dry-run",
         ]
-        res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        res = subprocess.run(cmd, capture_output=True, text=True)
         self.assertEqual(res.returncode, 0)
         self.assertIn("Pre-Render Asset & Payload Audit", res.stdout)
         self.assertIn("8 verified 1-on-1 matchups", res.stdout)

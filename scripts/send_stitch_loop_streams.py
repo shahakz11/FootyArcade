@@ -7,7 +7,7 @@ import json
 import os
 import subprocess
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -38,7 +38,7 @@ def collect_puzzle_schedule_health() -> dict:
     for p in sorted(ROOT.glob("daily_*.csv")):
         daily_csvs[p.name] = {
             "rows": count_csv_rows(p),
-            "modified_utc": datetime.fromtimestamp(p.stat().st_mtime, tz=timezone.utc).isoformat(),
+            "modified_utc": datetime.fromtimestamp(p.stat().st_mtime, tz=UTC).isoformat(),
         }
 
     return {
@@ -46,7 +46,7 @@ def collect_puzzle_schedule_health() -> dict:
         "description": "Daily football puzzle CSV row counts, modification timestamps, and schedule ledger summary.",
         "annotations": {"project": "football", "stream": "puzzle_schedule_health"},
         "data": {
-            "collected_at_utc": datetime.now(timezone.utc).isoformat(),
+            "collected_at_utc": datetime.now(UTC).isoformat(),
             "ledger": ledger_summary,
             "daily_csvs": daily_csvs,
         },
@@ -77,7 +77,7 @@ def collect_games_and_reports() -> dict:
                         "name": p.name,
                         "size_bytes": p.stat().st_size,
                         "modified_utc": datetime.fromtimestamp(
-                            p.stat().st_mtime, tz=timezone.utc
+                            p.stat().st_mtime, tz=UTC
                         ).isoformat(),
                     }
                 )
@@ -87,7 +87,7 @@ def collect_games_and_reports() -> dict:
         "description": "Football games.json catalog summary and reports directory inventory.",
         "annotations": {"project": "football", "stream": "games_and_reports"},
         "data": {
-            "collected_at_utc": datetime.now(timezone.utc).isoformat(),
+            "collected_at_utc": datetime.now(UTC).isoformat(),
             "games_json": games_summary,
             "reports": report_files[:50],
         },
@@ -106,9 +106,7 @@ def collect_shorts_and_outreach() -> dict:
             {
                 "name": p.name,
                 "size_bytes": p.stat().st_size,
-                "modified_utc": datetime.fromtimestamp(
-                    p.stat().st_mtime, tz=timezone.utc
-                ).isoformat(),
+                "modified_utc": datetime.fromtimestamp(p.stat().st_mtime, tz=UTC).isoformat(),
             }
             for p in files[:10]
         ]
@@ -121,7 +119,7 @@ def collect_shorts_and_outreach() -> dict:
         "description": "Output shorts video count/latest files and English/Spanish outreach lead counts.",
         "annotations": {"project": "football", "stream": "shorts_and_outreach"},
         "data": {
-            "collected_at_utc": datetime.now(timezone.utc).isoformat(),
+            "collected_at_utc": datetime.now(UTC).isoformat(),
             "output_shorts_count": shorts_count,
             "latest_shorts": latest_shorts,
             "outreach_leads": {
@@ -138,7 +136,7 @@ def collect_backend_status() -> dict:
         "description": "Snapshot of Firebase, Supabase, and Google Apps Script configuration presence in the Football repo.",
         "annotations": {"project": "football", "stream": "backend_config"},
         "data": {
-            "collected_at_utc": datetime.now(timezone.utc).isoformat(),
+            "collected_at_utc": datetime.now(UTC).isoformat(),
             "firebase_configured": (ROOT / "firebase.json").exists(),
             "firebaserc_configured": (ROOT / ".firebaserc").exists(),
             "supabase_dir_exists": (ROOT / "supabase").exists(),
@@ -215,7 +213,7 @@ def collect_social_media_performance() -> dict:
         "description": "YouTube, Instagram, and TikTok cached content counts, recent titles/captions, and upload ledger summaries.",
         "annotations": {"project": "football", "stream": "social_media_performance"},
         "data": {
-            "collected_at_utc": datetime.now(timezone.utc).isoformat(),
+            "collected_at_utc": datetime.now(UTC).isoformat(),
             "youtube": yt_summary,
             "instagram": ig_summary,
             "tiktok": tt_summary,
@@ -246,7 +244,7 @@ def collect_gsc_and_ga4_performance() -> dict:
             sites = service.sites().list().execute().get("siteEntry", [])
             site_url = sites[0]["siteUrl"] if sites else "sc-domain:playmaker.best"
 
-            end_date = datetime.now(timezone.utc).date()
+            end_date = datetime.now(UTC).date()
             start_date = end_date - timedelta(days=28)
 
             resp = (
@@ -296,7 +294,7 @@ def collect_gsc_and_ga4_performance() -> dict:
         "description": "Google Search Console 28-day search analytics (clicks, impressions, top queries) and GA4 property status.",
         "annotations": {"project": "football", "stream": "gsc_ga4_performance"},
         "data": {
-            "collected_at_utc": datetime.now(timezone.utc).isoformat(),
+            "collected_at_utc": datetime.now(UTC).isoformat(),
             "gsc": gsc_summary,
             "ga4": ga4_summary,
         },
