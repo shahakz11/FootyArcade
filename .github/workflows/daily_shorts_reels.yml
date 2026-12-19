@@ -164,7 +164,7 @@ jobs:
           python3 scripts/youtube_uploader.py --channel
           python3 scripts/instagram_uploader.py --check
           if [ -f private/tiktok_config.json ]; then
-            python3 scripts/tiktok_uploader.py --verify || true
+            python3 scripts/tiktok_uploader.py --verify
           fi
 
       - name: Verify B-Roll Library
@@ -210,6 +210,7 @@ jobs:
           "${CMD[@]}"
 
       - name: Auto-Reply to Correct Answers on Recent Reels
+        if: github.event.inputs.dry_run != 'true'
         run: |
           python3 -u scripts/auto_reply_comments.py --limit 20
 

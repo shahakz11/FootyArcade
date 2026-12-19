@@ -2,6 +2,7 @@
 import os
 import sys
 import json
+import math
 import asyncio
 import datetime
 import argparse
@@ -173,6 +174,22 @@ def select_games_for_mode(mode="auto", selected_game="", all_games=False, curr_h
     return daily_short  # 17:00 PM UTC Video Short window
 
 
+FAILURE_STATUSES = frozenset({"Render Failed", "Upload Error", "Queue Error"})
+
+
+def has_pipeline_failures(results):
+    """Returns True if any processed result recorded a render, upload, or queue failure."""
+    if not results:
+        return False
+    for item in results:
+        if not isinstance(item, dict):
+            continue
+        for key in ("yt_status", "ig_status", "tt_status"):
+            if item.get(key) in FAILURE_STATUSES:
+                return True
+    return False
+
+
 def compute_scheduled_slots(num_videos, start_dt=None, slot_hours=None, immediate_first=True):
     """
     Computes scheduled publishing datetime slots.
@@ -183,18 +200,32 @@ def compute_scheduled_slots(num_videos, start_dt=None, slot_hours=None, immediat
     if slot_hours is None:
         slot_hours = DEFAULT_PEAK_SLOTS
 
+    validated_hours = []
+    for h in slot_hours:
+        if (
+            isinstance(h, bool)
+            or not isinstance(h, (int, float))
+            or not math.isfinite(h)
+            or h < 0
+            or h >= 24
+        ):
+            raise ValueError(f"Slot hour must be within 0 <= h < 24, got {h!r}")
+        validated_hours.append(float(h))
+
     slots = []
     if immediate_first and num_videos > 0:
         for _ in range(num_videos):
             slots.append({"dt": start_dt, "iso": None, "label": "NOW (Immediate Live Public)"})
         return slots
 
-    sorted_hours = sorted(slot_hours)
+    sorted_hours = sorted(validated_hours)
     curr_date = start_dt.date()
     for day_offset in range(14):
         d = curr_date + datetime.timedelta(days=day_offset)
+        day_start = datetime.datetime(d.year, d.month, d.day, 0, 0, 0, tzinfo=datetime.UTC)
         for h in sorted_hours:
-            candidate_dt = datetime.datetime(d.year, d.month, d.day, h, 0, 0, tzinfo=datetime.UTC)
+            total_minutes = round(h * 60)
+            candidate_dt = day_start + datetime.timedelta(minutes=total_minutes)
             if candidate_dt > start_dt + datetime.timedelta(minutes=5):
                 if len(slots) < num_videos:
                     slots.append(
@@ -506,7 +537,7 @@ async def process_all_games(
                     f"{r['game']:<26} | {r.get('yt_status', '—'):<24} | {r.get('ig_status', '—'):<26}"
                 )
             print("=" * 80 + "\n")
-            return
+            return results
 
     # 2. Verify YouTube channel identity (for Video Shorts)
     channel_title, channel_id = None, None
@@ -1433,7 +1464,7 @@ def main():
     # By default, upload live immediately (immediate_first=True unless --schedule-future is passed)
     immediate_first = not args.schedule_future
 
-    return asyncio.run(
+    results = asyncio.run(
         process_all_games(
             mode=mode,
             slot_hours=slot_hours,
@@ -1456,6 +1487,9 @@ def main():
             preview=args.preview,
         )
     )
+    if has_pipeline_failures(results):
+        sys.exit(1)
+    return results
 
 
 if __name__ == "__main__":
