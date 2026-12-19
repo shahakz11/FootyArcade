@@ -1,0 +1,368 @@
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const assert = require('node:assert');
+
+const REPO_ROOT = path.resolve(__dirname, '..');
+
+/**
+ * Minimal RFC 4180 CSV parser supporting quoted multiline fields and escaped quotes ("").
+ */
+function parseCsv(text) {
+  const rows = [];
+  let row = [];
+  let field = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        field += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      row.push(field);
+      field = '';
+    } else if (ch === '\r') {
+      continue;
+    } else if (ch === '\n') {
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = '';
+    } else {
+      field += ch;
+    }
+  }
+
+  if (field.length > 0 || row.length > 0) {
+    row.push(field);
+    rows.push(row);
+  }
+
+  const headers = rows[0];
+  return rows.slice(1).map((r) => {
+    const obj = {};
+    headers.forEach((h, idx) => {
+      obj[h] = r[idx] || '';
+    });
+    return obj;
+  });
+}
+
+function loadOutreachCode() {
+  const code = fs.readFileSync(path.join(REPO_ROOT, 'gas_outreach', 'Code.js'), 'utf8');
+  const sandbox = {
+    console,
+    encodeURIComponent,
+    decodeURIComponent,
+    Logger: { log: () => {} },
+  };
+  vm.createContext(sandbox);
+  vm.runInContext(
+    code +
+      '\nthis.__OUTREACH_EXPORTS = { SPANISH_LEADS, ENGLISH_LEADS, sanitizeUtmSlug, buildPlaymakerUtmUrl, detectProspectCategory, buildDynamicOutreachPitch };',
+    sandbox,
+    { filename: 'gas_outreach/Code.js' }
+  );
+  return sandbox.__OUTREACH_EXPORTS;
+}
+
+const FORBIDDEN_EMBED_PATTERNS = [
+  /\biframe\b/i,
+  /\bwebview\b/i,
+  /\bwidget\b/i,
+  /\bembeddable\b/i,
+  /\bembedded\b/i,
+  /\bembedding\b/i,
+  /\bembebible\b/i,
+  /\bembebido\b/i,
+  /\bembeber\b/i,
+  /\bturnkey\b/i,
+  /\bllave en mano\b/i,
+];
+
+const PLACEHOLDER_PATTERNS = [
+  /\{\{[^}]+\}\}/,
+  /\bundefined\b/,
+  /\bNaN\b/,
+  /\?\?/,
+  /https:\/\/playmaker\.best[^\s)]*\?[^\s)]*\?/,
+];
+
+function extractPlaymakerUrls(text) {
+  const matches = String(text || '').match(/https?:\/\/playmaker\.best[^\s)"'<>]*/gi) || [];
+  return matches.map((u) => u.replace(/[.,;:!?]+$/, ''));
+}
+
+function resolveProductionFile(urlPathname) {
+  let rel = urlPathname.replace(/^\/+/, '');
+  if (!rel) return path.join(REPO_ROOT, 'index.html');
+  if (rel.endsWith('/')) return path.join(REPO_ROOT, rel, 'index.html');
+  return path.join(REPO_ROOT, rel);
+}
+
+function auditPitch(label, subject, body, isSpanish, games) {
+  const combined = `${subject}\n${body}`;
+
+  // 1. Zero turnkey iframe/webview/widget promises
+  for (const re of FORBIDDEN_EMBED_PATTERNS) {
+    assert.strictEqual(
+      re.test(combined),
+      false,
+      `${label}: must not match forbidden embed pattern ${re}`
+    );
+  }
+
+  // 2. No unresolved placeholders or malformed URLs
+  for (const re of PLACEHOLDER_PATTERNS) {
+    assert.strictEqual(
+      re.test(combined),
+      false,
+      `${label}: must not contain placeholder or malformed token ${re}`
+    );
+  }
+
+  // 3. Every Playmaker URL must have valid UTMs and resolve to an existing production route
+  const urls = extractPlaymakerUrls(body);
+  assert.ok(urls.length >= 2, `${label}: expected at least 2 Playmaker URLs, found ${urls.length}`);
+
+  for (const rawUrl of urls) {
+    const parsed = new URL(rawUrl);
+    assert.strictEqual(parsed.protocol, 'https:', `${label}: URL must use https (${rawUrl})`);
+    assert.strictEqual(parsed.hostname, 'playmaker.best', `${label}: unexpected host (${rawUrl})`);
+
+    const utmSource = parsed.searchParams.get('utm_source');
+    const utmMedium = parsed.searchParams.get('utm_medium');
+    const utmCampaign = parsed.searchParams.get('utm_campaign');
+
+    assert.ok(
+      utmSource && /^[a-z0-9_]+$/.test(utmSource),
+      `${label}: invalid utm_source in ${rawUrl}`
+    );
+    assert.strictEqual(
+      utmMedium,
+      'outreach',
+      `${label}: utm_medium must be "outreach" in ${rawUrl}`
+    );
+    assert.ok(
+      utmCampaign && /^[a-z0-9_]+$/.test(utmCampaign),
+      `${label}: invalid utm_campaign in ${rawUrl}`
+    );
+
+    const targetFile = resolveProductionFile(parsed.pathname);
+    assert.ok(
+      fs.existsSync(targetFile),
+      `${label}: linked route ${parsed.pathname} does not exist at ${targetFile}`
+    );
+
+    if (isSpanish) {
+      assert.ok(
+        parsed.pathname.startsWith('/es/'),
+        `${label}: Spanish pitch should link to /es/... route, got ${parsed.pathname}`
+      );
+    } else {
+      assert.ok(
+        !parsed.pathname.startsWith('/es/'),
+        `${label}: English pitch should link to EN route, got ${parsed.pathname}`
+      );
+    }
+  }
+
+  // 4. Every live mode in games.json is accurately referenced
+  for (const mode of games) {
+    const expectedName = isSpanish ? mode.name_es : mode.name;
+    assert.ok(
+      body.includes(expectedName),
+      `${label}: missing live mode "${expectedName}" from games.json`
+    );
+  }
+}
+
+function run() {
+  console.log('▶ Running Outreach Pitches Audit & Sync Tests...');
+
+  const games = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'games.json'), 'utf8'));
+  assert.ok(
+    games.length >= 11,
+    `Expected at least 11 live modes in games.json, got ${games.length}`
+  );
+
+  const outreach = loadOutreachCode();
+  const enCsvRows = parseCsv(
+    fs.readFileSync(path.join(REPO_ROOT, 'outreach_english_leads.csv'), 'utf8')
+  );
+  const esCsvRows = parseCsv(
+    fs.readFileSync(path.join(REPO_ROOT, 'outreach_spanish_leads.csv'), 'utf8')
+  );
+
+  // 1. Verify exact lead counts & 1:1 sync between CSVs and Code.js
+  assert.strictEqual(enCsvRows.length, 9, 'Expected 9 English leads in CSV');
+  assert.strictEqual(esCsvRows.length, 14, 'Expected 14 Spanish leads in CSV');
+  assert.strictEqual(
+    outreach.ENGLISH_LEADS.length,
+    enCsvRows.length,
+    'ENGLISH_LEADS count must match outreach_english_leads.csv'
+  );
+  assert.strictEqual(
+    outreach.SPANISH_LEADS.length,
+    esCsvRows.length,
+    'SPANISH_LEADS count must match outreach_spanish_leads.csv'
+  );
+
+  for (let i = 0; i < enCsvRows.length; i++) {
+    const csv = enCsvRows[i];
+    const js = outreach.ENGLISH_LEADS[i];
+    assert.strictEqual(csv['Target Company'], js.company, `EN row ${i} company mismatch`);
+    assert.strictEqual(csv['Category'], js.category, `EN row ${i} category mismatch`);
+    assert.strictEqual(csv['Recipient Email'], js.email, `EN row ${i} email mismatch`);
+    assert.strictEqual(
+      csv['Fallback Channel'],
+      js.fallbackChannel,
+      `EN row ${i} fallbackChannel mismatch`
+    );
+    assert.strictEqual(
+      csv['Fallback URL / Handle'],
+      js.fallbackUrl,
+      `EN row ${i} fallbackUrl mismatch`
+    );
+    assert.strictEqual(csv['Subject'], js.subject, `EN row ${i} subject mismatch`);
+    assert.strictEqual(csv['Email Body'], js.body, `EN row ${i} body mismatch`);
+  }
+
+  for (let i = 0; i < esCsvRows.length; i++) {
+    const csv = esCsvRows[i];
+    const js = outreach.SPANISH_LEADS[i];
+    assert.strictEqual(csv['Target Company'], js.company, `ES row ${i} company mismatch`);
+    assert.strictEqual(csv['Category'], js.category, `ES row ${i} category mismatch`);
+    assert.strictEqual(csv['Recipient Email'], js.email, `ES row ${i} email mismatch`);
+    assert.strictEqual(
+      csv['Fallback Channel'],
+      js.fallbackChannel,
+      `ES row ${i} fallbackChannel mismatch`
+    );
+    assert.strictEqual(
+      csv['Fallback URL / Handle'],
+      js.fallbackUrl,
+      `ES row ${i} fallbackUrl mismatch`
+    );
+    assert.strictEqual(csv['Subject'], js.subject, `ES row ${i} subject mismatch`);
+    assert.strictEqual(csv['Email Body'], js.body, `ES row ${i} body mismatch`);
+  }
+  console.log('  ✓ Verified 1:1 synchronization across all 23 CSV rows and gas_outreach/Code.js');
+
+  // 2. Audit all 23 static leads
+  const enterpriseEnCompanies = new Set([
+    'FotMob',
+    'Football365 (Planet Sport)',
+    'Sofascore',
+    '365Scores',
+    'Livesport / Flashscore',
+  ]);
+  const enterpriseEsCompanies = new Set([
+    'Biwenger (Diario AS)',
+    'BeSoccer / Resultados de Fútbol',
+    'Relevo (Vocento)',
+    'ElDesmarque (Mediaset)',
+    'Futbol Sites / Bolavip',
+  ]);
+
+  for (const lead of outreach.ENGLISH_LEADS) {
+    auditPitch(`EN:${lead.company}`, lead.subject, lead.body, false, games);
+    const hasOptInPilotNote = /opt-in pilots only after an initial call/i.test(lead.body);
+    assert.strictEqual(
+      hasOptInPilotNote,
+      enterpriseEnCompanies.has(lead.company),
+      `EN:${lead.company} opt-in pilot note scoping mismatch`
+    );
+  }
+
+  for (const lead of outreach.SPANISH_LEADS) {
+    auditPitch(`ES:${lead.company}`, lead.subject, lead.body, true, games);
+    const hasOptInPilotNote = /pilotos dedicados únicamente tras una llamada inicial/i.test(
+      lead.body
+    );
+    assert.strictEqual(
+      hasOptInPilotNote,
+      enterpriseEsCompanies.has(lead.company),
+      `ES:${lead.company} opt-in pilot note scoping mismatch`
+    );
+  }
+  console.log(
+    `  ✓ Audited all 23 static leads: zero embed promises, valid UTMs, live routes, all ${games.length} modes, scoped opt-in pilot notes`
+  );
+
+  // 3. Audit dynamic pitch builders across all 4 archetypes in EN & ES
+  const archetypes = ['creator', 'fantasy', 'enterprise_scores', 'editorial'];
+  for (const isSpanish of [false, true]) {
+    for (const categoryKey of archetypes) {
+      const pitch = outreach.buildDynamicOutreachPitch({
+        company: 'Example FC Media',
+        domain: 'examplefc.com',
+        categoryKey,
+        isSpanish,
+      });
+      const tag = `DYNAMIC:${isSpanish ? 'ES' : 'EN'}:${categoryKey}`;
+      auditPitch(tag, pitch.subject, pitch.body, isSpanish, games);
+
+      const hasOptInPilot = isSpanish
+        ? /pilotos dedicados únicamente tras una llamada inicial/i.test(pitch.body)
+        : /opt-in pilots only after an initial call/i.test(pitch.body);
+      assert.strictEqual(
+        hasOptInPilot,
+        categoryKey === 'enterprise_scores',
+        `${tag}: opt-in pilot note must appear only for enterprise_scores`
+      );
+    }
+  }
+  console.log('  ✓ Audited all 8 dynamic pitch combinations (4 archetypes × EN/ES)');
+
+  // 4. Verify category detection heuristics
+  assert.strictEqual(
+    outreach.detectProspectCategory('tifo.youtube.com', 'Tifo Podcast', '', false).key,
+    'creator'
+  );
+  assert.strictEqual(
+    outreach.detectProspectCategory('fplwire.com', 'FPL Wire', 'fantasy premier league', false).key,
+    'fantasy'
+  );
+  assert.strictEqual(
+    outreach.detectProspectCategory('flashscore.com', 'Flashscore', 'live scores standings', false)
+      .key,
+    'enterprise_scores'
+  );
+  assert.strictEqual(
+    outreach.detectProspectCategory('theathletic.com', 'The Athletic', 'football journalism', false)
+      .key,
+    'editorial'
+  );
+  console.log('  ✓ Verified dynamic prospect category detection');
+
+  // 5. Verify firebase.json clickjacking guardrails remain unchanged
+  const firebaseConfig = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'firebase.json'), 'utf8'));
+  const globalRule = firebaseConfig.hosting.headers.find((h) => h.source === '**');
+  assert.ok(globalRule, 'firebase.json must define global ** header rule');
+  const xfo = globalRule.headers.find((h) => h.key === 'X-Frame-Options');
+  const csp = globalRule.headers.find((h) => h.key === 'Content-Security-Policy');
+  assert.strictEqual(xfo && xfo.value, 'DENY', 'X-Frame-Options must remain DENY');
+  assert.ok(
+    csp && csp.value.includes("frame-ancestors 'none'"),
+    "CSP must keep frame-ancestors 'none'"
+  );
+  console.log("  ✓ Verified firebase.json keeps X-Frame-Options: DENY and frame-ancestors 'none'");
+
+  console.log('\n🎉 ALL OUTREACH PITCHES AUDIT & SYNC TESTS PASSED!');
+}
+
+run();
