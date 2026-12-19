@@ -24,6 +24,7 @@ const PRECACHE_ASSETS = [
   './games/footy-ui.min.js?v=18',
   './games/footy-permalink.min.js?v=18',
   './games/footy-league-mode.min.js?v=18',
+  './games/footy-engine-kit.min.js?v=18',
   './games/footy-top10-engine.min.js?v=18',
   './games/footy-lobby.min.js?v=18',
   './games/more_or_less.html',

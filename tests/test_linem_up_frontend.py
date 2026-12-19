@@ -147,9 +147,13 @@ class TestLinemUpFrontend(unittest.TestCase):
         self.assertIn("min-w-0 max-w-[130px]", engine)
         self.assertIn("fa-wrap-text", engine)
 
-        # 11. Modal close wiring delegated to FootyModal (with closeOnBackdrop)
-        self.assertIn("new FootyUI.FootyModal(", engine)
+        # 11. Modal close wiring delegated to FootyModal (with closeOnBackdrop) via FootyEngineKit
+        self.assertIn("FootyEngineKit.createStandardUI(", engine)
         self.assertIn("closeOnBackdrop", engine)
+        with open(
+            os.path.join(BASE_DIR, "games", "footy-engine-kit.js"), "r", encoding="utf-8"
+        ) as kit_f:
+            self.assertIn("new FootyUI.FootyModal(", kit_f.read())
         self.assertNotIn(
             "document.getElementById('modal-close-btn')?.addEventListener('click'", engine
         )
@@ -355,6 +359,7 @@ const vm = require('vm');
 const baseDir = process.argv[1];
 const templateHtml = fs.readFileSync(path.join(baseDir, 'src', 'engines', 'linem_up.js'), 'utf8');
 const footyUiCode = fs.readFileSync(path.join(baseDir, 'games', 'footy-ui.js'), 'utf8');
+const footyEngineKitCode = fs.readFileSync(path.join(baseDir, 'games', 'footy-engine-kit.js'), 'utf8');
 
 function extractFunction(src, name) {
     const start = src.indexOf(`function ${name}(`);
@@ -375,6 +380,26 @@ function extractFunction(src, name) {
     throw new Error(`Unterminated function ${name}`);
 }
 
+function extractPersistence(src) {
+    const start = src.indexOf('const persistence = FootyEngineKit.createPersistenceLifecycle(');
+    assert.notStrictEqual(start, -1, 'Could not find persistence lifecycle');
+    let depth = 0;
+    let inObj = false;
+    for (let i = start; i < src.length; i++) {
+        if (src[i] === '(') {
+            depth++;
+            inObj = true;
+        } else if (src[i] === ')') {
+            depth--;
+            if (inObj && depth === 0) {
+                return src.slice(start, i + 1) + ';';
+            }
+        }
+    }
+    throw new Error('Unterminated persistence lifecycle');
+}
+
+const persistenceSrc = extractPersistence(templateHtml);
 const showResultModalSrc = extractFunction(templateHtml, 'showResultModal');
 const saveGameProgressSrc = extractFunction(templateHtml, 'saveGameProgress');
 const checkAlreadyPlayedSrc = extractFunction(templateHtml, 'checkAlreadyPlayed');
@@ -462,6 +487,8 @@ function createHarness({ lang = 'es', puzzleNum = 23, isBackInTime = false, init
         ctx.FootyI18n.setLang(lang);
     }
     vm.runInContext(footyUiCode, ctx);
+    vm.runInContext(footyEngineKitCode, ctx);
+    ctx.FootyEngineKit = ctx.window.FootyEngineKit;
     const FootyUI = ctx.window.FootyUI;
     const storage = new FootyUI.FootyStorage('linem_up');
 
@@ -519,7 +546,7 @@ function createHarness({ lang = 'es', puzzleNum = 23, isBackInTime = false, init
     });
 
     vm.runInContext(
-        [showResultModalSrc, saveGameProgressSrc, checkAlreadyPlayedSrc, restoreInProgressStateSrc].join('\n'),
+        [persistenceSrc, showResultModalSrc, saveGameProgressSrc, checkAlreadyPlayedSrc, restoreInProgressStateSrc].join('\n'),
         ctx
     );
 
@@ -692,6 +719,7 @@ const assert = require('assert');
 
 const baseDir = process.argv[1];
 const permalinkJs = fs.readFileSync(path.join(baseDir, 'games', 'footy-permalink.js'), 'utf8');
+const footyEngineKitJs = fs.readFileSync(path.join(baseDir, 'games', 'footy-engine-kit.js'), 'utf8');
 
 function runStartupCheck(relPath, overridePuzzleData) {
     const html = fs.readFileSync(path.join(baseDir, relPath), 'utf8');
@@ -786,6 +814,8 @@ function runStartupCheck(relPath, overridePuzzleData) {
     };
     vm.createContext(ctx);
     vm.runInContext(permalinkJs, ctx);
+    vm.runInContext(footyEngineKitJs, ctx);
+    ctx.FootyEngineKit = ctx.window.FootyEngineKit;
     vm.runInContext(gameScript, ctx);
     if (typeof ctx.initFootyUI === 'function') {
         ctx.initFootyUI();

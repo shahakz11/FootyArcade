@@ -8,6 +8,7 @@ const vm = require('node:vm');
 
 const ROOT = path.resolve(__dirname, '..');
 const footyUiCode = fs.readFileSync(path.join(ROOT, 'games', 'footy-ui.js'), 'utf8');
+const footyEngineKitCode = fs.readFileSync(path.join(ROOT, 'games', 'footy-engine-kit.js'), 'utf8');
 const top10EngineCode = fs.readFileSync(path.join(ROOT, 'games', 'footy-top10-engine.js'), 'utf8');
 const playedWithTpl = fs.readFileSync(
   path.join(ROOT, 'templates', 'played_with_template.html'),
@@ -219,6 +220,8 @@ function createTemplateSandbox({ scriptCode, gameDataVar, gameData, playersList,
 
   vm.createContext(sandbox);
   vm.runInContext(footyUiCode, sandbox);
+  vm.runInContext(footyEngineKitCode, sandbox);
+  sandbox.FootyEngineKit = sandbox.window.FootyEngineKit;
 
   let selectedPlayer = null;
   let capturedDropdownOpts = null;

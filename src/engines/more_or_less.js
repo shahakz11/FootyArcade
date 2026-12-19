@@ -90,27 +90,66 @@ FootyUI.bootGamePermalink(
       }
     }
 
-    (document.readyState === 'loading'
-      ? (fn) => document.addEventListener('DOMContentLoaded', fn)
-      : (fn) => fn())(() => {
-      FootyUI.initAccentColor(ACCENT_HEX);
-      storage = new FootyUI.FootyStorage(GAME_ID);
-      livesCtrl = new FootyUI.FootyLives({
-        counterId: 'lives-counter',
-        heartId: 'fa-heart-icon',
-        initial: INITIAL_LIVES,
-        onChange: (val) => renderLivesHearts(val),
+    const persistence = FootyEngineKit.createPersistenceLifecycle({
+      storage: () => storage,
+      gameId: GAME_ID,
+      puzzleNum: () => puzzleNum,
+      isBackInTime: () => isBackInTime,
+      maxBackDays: () => maxBackDays,
+      isGameOver: () => gameOver,
+      allowSaveWhenGameOver: true,
+      buildState: () => ({
+        puzzleNum,
+        currentRoundIdx,
+        roundResults,
+        livesLeft: livesCtrl.get(),
+      }),
+      validateInProgress: (saved) => Boolean(saved && saved.puzzleNum === puzzleNum),
+      onRestoreInProgress: (saved) => {
+        if (Array.isArray(saved.roundResults)) {
+          roundResults = saved.roundResults;
+          currentRoundIdx = Number(saved.currentRoundIdx) || roundResults.length;
+          const livesLeft = Number(saved.livesLeft);
+          if (Number.isFinite(livesLeft) && livesLeft >= 0 && livesLeft <= INITIAL_LIVES) {
+            livesCtrl.set(livesLeft, { silent: true });
+          }
+        }
+      },
+      onAlreadyPlayed: (rec) => {
+        gameOver = true;
+        savedResult = rec;
+        if (Array.isArray(rec.rounds)) {
+          roundResults = rec.rounds;
+          currentRoundIdx = roundResults.length;
+        }
+        if (typeof rec.livesLeft === 'number') {
+          livesCtrl.set(rec.livesLeft, { silent: true });
+        }
+      },
+    });
+
+    FootyEngineKit.onReady(() => {
+      const ui = FootyEngineKit.createStandardUI({
+        gameId: GAME_ID,
+        accentColor: ACCENT_HEX,
+        lives: {
+          initial: INITIAL_LIVES,
+          addBtnId: null,
+          onChange: (val) => renderLivesHearts(val),
+        },
+        modal: {},
+        dayNavigation: {
+          gameId: GAME_ID,
+          puzzleNum,
+          dayOffset,
+          maxBackDays,
+          isBackInTime,
+        },
       });
+      storage = ui.storage;
+      livesCtrl = ui.livesCtrl;
+      modal = ui.modal;
       renderLivesHearts(INITIAL_LIVES);
-      modal = new FootyUI.FootyModal({
-        modalId: 'result-modal',
-        iconId: 'modal-icon',
-        titleId: 'modal-title',
-        messageId: 'modal-message',
-        scoreId: 'modal-score',
-        streakId: 'modal-streak',
-        backInTimeContainerId: 'back-in-time-container',
-      });
 
       setupEvents();
       initUI();
@@ -184,14 +223,6 @@ FootyUI.bootGamePermalink(
         breakdownHeading.textContent = tr('mol_breakdown_title', null, 'ROUND BREAKDOWN');
 
       FootyUI.initGameNote(gameNote);
-
-      FootyUI.initDayNavigation({
-        gameId: GAME_ID,
-        puzzleNum,
-        dayOffset,
-        maxBackDays,
-        isBackInTime,
-      });
     }
 
     function getScore() {
@@ -585,40 +616,15 @@ FootyUI.bootGamePermalink(
     }
 
     function saveInProgressState() {
-      const state = {
-        puzzleNum,
-        currentRoundIdx,
-        roundResults,
-        livesLeft: livesCtrl.get(),
-      };
-      storage.saveInProgress(puzzleNum, state, isBackInTime);
+      return persistence.save();
     }
 
     function restoreInProgressState() {
-      const saved = storage.getInProgress(puzzleNum, isBackInTime);
-      if (!saved || saved.puzzleNum !== puzzleNum) return;
-      if (Array.isArray(saved.roundResults)) {
-        roundResults = saved.roundResults;
-        currentRoundIdx = Number(saved.currentRoundIdx) || roundResults.length;
-        const livesLeft = Number(saved.livesLeft);
-        if (Number.isFinite(livesLeft) && livesLeft >= 0 && livesLeft <= INITIAL_LIVES) {
-          livesCtrl.set(livesLeft, { silent: true });
-        }
-      }
+      return persistence.restore();
     }
 
     function checkAlreadyPlayed() {
-      const rec = storage.getPuzzleResult(puzzleNum, isBackInTime);
-      if (!rec) return;
-      gameOver = true;
-      savedResult = rec;
-      if (Array.isArray(rec.rounds)) {
-        roundResults = rec.rounds;
-        currentRoundIdx = roundResults.length;
-      }
-      if (typeof rec.livesLeft === 'number') {
-        livesCtrl.set(rec.livesLeft, { silent: true });
-      }
+      return persistence.checkPlayed();
     }
   }
 );

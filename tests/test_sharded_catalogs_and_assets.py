@@ -181,7 +181,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
     def test_unified_asset_version_across_index_and_compiled_games(self):
         expected_v = fetch_daily.ASSET_VERSION
         asset_re = re.compile(
-            r'(?:href|src)=["\'](?:\.\./)*games/(tailwind\.min\.css|footy-ui\.min\.css|footy-ui\.min\.js|footy-i18n\.min\.js|footy-lobby\.min\.js|footy-top10-engine\.min\.js)(\?v=[^"\']*)?["\']'
+            r'(?:href|src)=["\'](?:\.\./)*games/(tailwind\.min\.css|footy-ui\.min\.css|footy-ui\.min\.js|footy-i18n\.min\.js|footy-lobby\.min\.js|footy-top10-engine\.min\.js|footy-engine-kit\.min\.js)(\?v=[^"\']*)?["\']'
         )
         homepages = {
             os.path.join(ROOT_DIR, "index.html"),
@@ -219,6 +219,8 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             base_name = os.path.basename(path)
             if base_name.startswith("top_transfers") or base_name.startswith("top_scorers"):
                 expected_assets.add("footy-top10-engine.min.js")
+            elif path not in homepages:
+                expected_assets.add("footy-engine-kit.min.js")
             self.assertEqual(
                 found_assets,
                 expected_assets,
@@ -257,6 +259,7 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             f"'./games/footy-ui.min.js?v={expected_v}'",
             f"'./games/footy-league-mode.min.js?v={expected_v}'",
             f"'./games/footy-top10-engine.min.js?v={expected_v}'",
+            f"'./games/footy-engine-kit.min.js?v={expected_v}'",
             f"'./games/footy-lobby.min.js?v={expected_v}'",
         ):
             self.assertIn(entry, sw, f"Missing precache entry {entry} in sw.js")
@@ -274,6 +277,11 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             "'./games/footy-top10-engine.js'",
             sw,
             "sw.js must precache versioned footy-top10-engine.min.js instead of unminified engine",
+        )
+        self.assertNotIn(
+            "'./games/footy-engine-kit.js'",
+            sw,
+            "sw.js must precache versioned footy-engine-kit.min.js instead of unminified kit",
         )
         self.assertIn("url.searchParams.has('v')", sw)
         self.assertIn("!isCatalogShard && !isVersionedAsset", sw)
@@ -456,6 +464,28 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             f"footy-top10-engine.min.js gz6 size too large: {top10_gz_kb:.2f} KB",
         )
 
+        # Separate size budget check for footy-engine-kit.min.js (kept outside the 4-bundle core budget)
+        kit_src_path = os.path.join(ROOT_DIR, "games", "footy-engine-kit.js")
+        kit_min_path = os.path.join(ROOT_DIR, "games", "footy-engine-kit.min.js")
+        self.assertTrue(os.path.isfile(kit_src_path), "Missing games/footy-engine-kit.js")
+        self.assertTrue(os.path.isfile(kit_min_path), "Missing games/footy-engine-kit.min.js")
+        with open(kit_src_path, "rb") as f:
+            kit_src_bytes = f.read()
+        with open(kit_min_path, "rb") as f:
+            kit_min_bytes = f.read()
+        kit_raw_reduction = 1.0 - (len(kit_min_bytes) / len(kit_src_bytes))
+        kit_gz_kb = len(gzip.compress(kit_min_bytes, compresslevel=6)) / 1024.0
+        self.assertGreaterEqual(
+            kit_raw_reduction,
+            0.40,
+            f"Expected >=40% raw reduction for footy-engine-kit.min.js, got {kit_raw_reduction * 100:.1f}%",
+        )
+        self.assertLess(
+            kit_gz_kb,
+            5.0,
+            f"footy-engine-kit.min.js gz6 size too large: {kit_gz_kb:.2f} KB",
+        )
+
         # CSS custom properties must be preserved in footy-ui.min.css
         with open(os.path.join(ROOT_DIR, "games", "footy-ui.min.css"), "r", encoding="utf-8") as f:
             min_css = f.read()
@@ -523,6 +553,7 @@ const i18nCode = fs.readFileSync('games/footy-i18n.min.js', 'utf8');
 const uiCode = fs.readFileSync('games/footy-ui.min.js', 'utf8');
 const lobbyCode = fs.readFileSync('games/footy-lobby.min.js', 'utf8');
 const top10Code = fs.readFileSync('games/footy-top10-engine.min.js', 'utf8');
+const engineKitCode = fs.readFileSync('games/footy-engine-kit.min.js', 'utf8');
 
 (async () => {{
   const {{ sandbox: sb1, fetchedUrls: urls1 }} = makeSandbox('../games/footy-ui.min.js?v={expected_v}');
@@ -530,12 +561,17 @@ const top10Code = fs.readFileSync('games/footy-top10-engine.min.js', 'utf8');
   vm.runInContext(uiCode, sb1);
   vm.runInContext(lobbyCode, sb1);
   vm.runInContext(top10Code, sb1);
+  vm.runInContext(engineKitCode, sb1);
 
   assert.strictEqual(typeof sb1.window.FootyI18n, 'object', 'window.FootyI18n missing');
   assert.strictEqual(typeof sb1.window.FootyUI, 'object', 'window.FootyUI missing');
   assert.strictEqual(typeof sb1.window.FootyLobby, 'object', 'window.FootyLobby missing');
   assert.strictEqual(typeof sb1.window.FootyTop10, 'object', 'window.FootyTop10 missing');
   assert.strictEqual(typeof sb1.window.FootyTop10.init, 'function', 'window.FootyTop10.init missing');
+  assert.strictEqual(typeof sb1.window.FootyEngineKit, 'object', 'window.FootyEngineKit missing');
+  for (const fn of ['onReady', 'createStandardUI', 'bindGiveUpButton', 'bindGuessEnter', 'createPersistenceLifecycle']) {{
+    assert.strictEqual(typeof sb1.window.FootyEngineKit[fn], 'function', 'window.FootyEngineKit.' + fn + ' missing');
+  }}
   assert.strictEqual(typeof sb1.window.FootyUI.FootyCatalog, 'object', 'FootyUI.FootyCatalog missing');
 
   await sb1.window.FootyUI.FootyCatalog.loadShard('players', 'me');
@@ -570,7 +606,7 @@ const top10Code = fs.readFileSync('games/footy-top10-engine.min.js', 'utf8');
 
         # Verify all deployed HTML pages load .min.* assets with zero unminified runtime tags
         unmin_tag_re = re.compile(
-            r'(?:href|src)=["\'][^"\']*/?games/(?:footy-ui\.css|footy-ui\.js|footy-i18n\.js|footy-lobby\.js|footy-top10-engine\.js)(?:\?[^"\']*)?["\']'
+            r'(?:href|src)=["\'][^"\']*/?games/(?:footy-ui\.css|footy-ui\.js|footy-i18n\.js|footy-lobby\.js|footy-top10-engine\.js|footy-engine-kit\.js)(?:\?[^"\']*)?["\']'
         )
         min_tag_re = re.compile(
             r'(?:href|src)=["\'][^"\']*/?games/(?:footy-ui\.min\.css|footy-ui\.min\.js|footy-i18n\.min\.js|footy-lobby\.min\.js)(?:\?[^"\']*)?["\']'
@@ -684,11 +720,27 @@ const top10Code = fs.readFileSync('games/footy-top10-engine.min.js', 'utf8');
                 html,
                 f"{rel} must not load unminified footy-top10-engine.js",
             )
+            self.assertNotIn(
+                "footy-engine-kit.js",
+                html,
+                f"{rel} must not load unminified footy-engine-kit.js",
+            )
             if gid in ("top_transfers", "top_scorers"):
                 self.assertIn(
                     f"games/footy-top10-engine.min.js?v={expected_v}",
                     html,
                     f"{rel} missing versioned footy-top10-engine.min.js?v={expected_v}",
+                )
+                self.assertNotIn(
+                    "footy-engine-kit.min.js",
+                    html,
+                    f"{rel} (Top10) must not load footy-engine-kit.min.js",
+                )
+            else:
+                self.assertIn(
+                    f"games/footy-engine-kit.min.js?v={expected_v}",
+                    html,
+                    f"{rel} missing versioned footy-engine-kit.min.js?v={expected_v}",
                 )
 
             for attrs, body in script_re.findall(html):

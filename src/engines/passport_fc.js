@@ -244,26 +244,39 @@ FootyUI.bootGamePermalink(
     // FootyUI Controller Instances
     let dropdown, livesCtrl, wrongGuesses, modal, storage;
 
-    (document.readyState === 'loading'
-      ? (fn) => document.addEventListener('DOMContentLoaded', fn)
-      : (fn) => fn())(() => {
-      FootyUI.initAccentColor('#10b981');
-
-      storage = new FootyUI.FootyStorage(GAME_ID);
-      wrongGuesses = new FootyUI.FootyWrongGuesses(
-        'wrong-guesses-section',
-        'wrong-guesses-container'
-      );
-      livesCtrl = new FootyUI.FootyLives({
-        counterId: 'lives-counter',
-        heartId: 'fa-heart-icon',
-        initial: INITIAL_LIVES,
-        addBtnId: 'add-life-btn',
-        isGameOver: () => gameOver,
-        onDead: () => {
-          if (!gameOver) endGame(false);
+    FootyEngineKit.onReady(() => {
+      const ui = FootyEngineKit.createStandardUI({
+        gameId: GAME_ID,
+        accentColor: '#10b981',
+        wrongGuesses: true,
+        lives: {
+          initial: INITIAL_LIVES,
+          isGameOver: () => gameOver,
+          onDead: () => {
+            if (!gameOver) endGame(false);
+          },
+        },
+        modal: {
+          extraInfoId: 'modal-club-name',
+          gifContainerId: 'modal-gif-container',
+          gifId: 'modal-gif',
+          onSecondaryClose: () => {
+            const sum = document.getElementById('endgame-summary-section');
+            if (sum) FootyUI.scrollToElement(sum);
+          },
+        },
+        dayNavigation: {
+          gameId: GAME_ID,
+          puzzleNum,
+          dayOffset,
+          maxBackDays,
+          isBackInTime,
         },
       });
+      storage = ui.storage;
+      wrongGuesses = ui.wrongGuesses;
+      livesCtrl = ui.livesCtrl;
+      modal = ui.modal;
 
       // Autocomplete setup
       dropdown = new FootyUI.FootyDropdown({
@@ -283,24 +296,6 @@ FootyUI.bootGamePermalink(
           const alreadyWrong =
             wrongGuesses && typeof wrongGuesses.has === 'function' && wrongGuesses.has(p);
           return Boolean(alreadyGuessed || alreadyWrong);
-        },
-      });
-
-      // End-game modal setup
-      modal = new FootyUI.FootyModal({
-        modalId: 'result-modal',
-        iconId: 'modal-icon',
-        titleId: 'modal-title',
-        messageId: 'modal-message',
-        scoreId: 'modal-score',
-        streakId: 'modal-streak',
-        extraInfoId: 'modal-club-name',
-        gifContainerId: 'modal-gif-container',
-        gifId: 'modal-gif',
-        backInTimeContainerId: 'back-in-time-container',
-        onSecondaryClose: () => {
-          const sum = document.getElementById('endgame-summary-section');
-          if (sum) FootyUI.scrollToElement(sum);
         },
       });
 
@@ -382,43 +377,32 @@ FootyUI.bootGamePermalink(
       document.getElementById('skip-step-btn').addEventListener('click', skipCurrentStep);
 
       // Input Enter key: if dropdown is open, select highlighted or top result, then submit
-      document.getElementById('guess-input').addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          const list = document.getElementById('autocomplete-list');
-          if (list && !list.classList.contains('hidden') && dropdown) {
-            dropdown.selectHighlightedOrTop();
-          }
-          submitGuess();
-        }
+      FootyEngineKit.bindGuessEnter({
+        mode: 'select-and-submit',
+        dropdown: () => dropdown,
+        onSubmit: submitGuess,
       });
 
       // Hint Button
       document.getElementById('hint-btn').addEventListener('click', revealActiveHint);
 
       // Give Up button
-      document.getElementById('give-up-btn').addEventListener('click', () => {
-        if (gameOver) return;
-        FootyUI.confirm({
-          title: FootyI18n.t('top10_give_up_title', 'GIVE UP?'),
-          message: FootyI18n.t(
-            'pf_give_up_msg',
-            'Are you sure you want to give up? The full ladder answers will be revealed.'
-          ),
-          confirmText: FootyI18n.t('top10_give_up_confirm', 'GIVE UP'),
-          cancelText: FootyI18n.t('top10_give_up_cancel', 'KEEP PLAYING'),
-          onConfirm: () => {
-            const score = stepRecords.filter((r) => r && r.won).length;
-            FootyUI.trackGiveUp({
-              step: activeStepIndex + 1,
-              score: score,
-              maxScore: activeGameData.total_steps,
-              lives: livesCtrl.get(),
-              target: activeGameData.club,
-            });
-            endGame(false);
-          },
-        });
+      FootyEngineKit.bindGiveUpButton({
+        isGameOver: () => gameOver,
+        messageKey: 'pf_give_up_msg',
+        messageFallback:
+          'Are you sure you want to give up? The full ladder answers will be revealed.',
+        onConfirm: () => {
+          const score = stepRecords.filter((r) => r && r.won).length;
+          FootyUI.trackGiveUp({
+            step: activeStepIndex + 1,
+            score: score,
+            maxScore: activeGameData.total_steps,
+            lives: livesCtrl.get(),
+            target: activeGameData.club,
+          });
+          endGame(false);
+        },
       });
 
       // Reopen Modal from summary
@@ -443,15 +427,6 @@ FootyUI.bootGamePermalink(
 
       // Game note
       FootyUI.initGameNote(gameNote);
-
-      // Back-in-time Prev/Next navigation
-      FootyUI.initDayNavigation({
-        gameId: GAME_ID,
-        puzzleNum,
-        dayOffset,
-        maxBackDays,
-        isBackInTime,
-      });
 
       renderLadderUI();
       updateActiveStepPanel();
@@ -1299,88 +1274,95 @@ FootyUI.bootGamePermalink(
     }
 
     function checkAlreadyPlayed() {
-      const result = storage.getPuzzleResult(puzzleNum, isBackInTime);
-      if (!result) return;
+      return FootyEngineKit.createPersistenceLifecycle({
+        storage: () => storage,
+        gameId: GAME_ID,
+        puzzleNum: () => puzzleNum,
+        isBackInTime: () => isBackInTime,
+        maxBackDays: () => maxBackDays,
+        getCompletedSnapshotKey: (leagueScope, pNum, isBit) =>
+          `passport_fc${leagueScope}_steps_${isBit ? 'bit_' : ''}${pNum}`,
+        onAlreadyPlayed: (result, { isRestore, completedSnapshot }) => {
+          gameOver = true;
+          const isLegacyLoss =
+            result.outcome === 'loss' || (!result.won && result.outcome !== 'partial');
+          const restoredLives =
+            typeof result.lives === 'number' && Number.isFinite(result.lives)
+              ? result.lives
+              : isLegacyLoss
+                ? 0
+                : INITIAL_LIVES;
+          if (livesCtrl) {
+            livesCtrl.set(restoredLives, { silent: true });
+          }
 
-      gameOver = true;
-      const isLegacyLoss =
-        result.outcome === 'loss' || (!result.won && result.outcome !== 'partial');
-      const restoredLives =
-        typeof result.lives === 'number' && Number.isFinite(result.lives)
-          ? result.lives
-          : isLegacyLoss
-            ? 0
-            : INITIAL_LIVES;
-      if (livesCtrl) {
-        livesCtrl.set(restoredLives, { silent: true });
-      }
+          if (Array.isArray(completedSnapshot)) {
+            stepRecords = completedSnapshot;
+          }
 
-      try {
-        const leagueScope =
-          typeof window !== 'undefined' &&
-          window.FootyLeagueMode &&
-          typeof window.FootyLeagueMode.getStorageScope === 'function'
-            ? window.FootyLeagueMode.getStorageScope(GAME_ID)
-            : '';
-        const stepKey = `passport_fc${leagueScope}_steps_${isBackInTime ? 'bit_' : ''}${puzzleNum}`;
-        const raw = localStorage.getItem(stepKey);
-        if (raw) stepRecords = JSON.parse(raw) || [];
-      } catch (_) {}
+          guessedPlayers = stepRecords.filter((r) => r && r.won).map((r) => r.guessed);
 
-      guessedPlayers = stepRecords.filter((r) => r && r.won).map((r) => r.guessed);
-
-      renderLadderUI();
-      populateSummaryBreakdown();
-      document.getElementById('endgame-summary-section').classList.remove('hidden');
-      document.getElementById('fa-guess-panel').classList.add('hidden');
-      const addLifeBtn = document.getElementById('add-life-btn');
-      if (addLifeBtn) addLifeBtn.classList.add('hidden');
-      showPassportModal(true);
+          renderLadderUI();
+          populateSummaryBreakdown();
+          document.getElementById('endgame-summary-section').classList.remove('hidden');
+          document.getElementById('fa-guess-panel').classList.add('hidden');
+          const addLifeBtn = document.getElementById('add-life-btn');
+          if (addLifeBtn) addLifeBtn.classList.add('hidden');
+          showPassportModal(isRestore);
+        },
+      }).checkPlayed();
     }
 
     function saveCurrentProgress() {
-      if (gameOver) return;
-      storage.saveInProgress(
-        puzzleNum,
-        {
+      return FootyEngineKit.createPersistenceLifecycle({
+        storage: () => storage,
+        gameId: GAME_ID,
+        puzzleNum: () => puzzleNum,
+        isBackInTime: () => isBackInTime,
+        isGameOver: () => gameOver,
+        buildState: () => ({
           activeStepIndex: activeStepIndex,
           lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
           guessedPlayers: guessedPlayers,
           stepRecords: stepRecords,
           revealedHints: Array.from(revealedHints),
           wrongGuesses: wrongGuesses ? wrongGuesses.getAll() : [],
-        },
-        isBackInTime
-      );
+        }),
+      }).save();
     }
 
     function restoreInProgressState() {
-      const saved = storage.getInProgress(puzzleNum, isBackInTime);
-      if (!saved) return;
+      return FootyEngineKit.createPersistenceLifecycle({
+        storage: () => storage,
+        gameId: GAME_ID,
+        puzzleNum: () => puzzleNum,
+        isBackInTime: () => isBackInTime,
+        onRestoreInProgress: (saved) => {
+          if (typeof saved.activeStepIndex === 'number') {
+            activeStepIndex = saved.activeStepIndex;
+          }
+          if (typeof saved.lives === 'number' && livesCtrl) {
+            livesCtrl.set(saved.lives);
+          }
+          if (Array.isArray(saved.guessedPlayers)) {
+            guessedPlayers = [...saved.guessedPlayers];
+          }
+          if (Array.isArray(saved.stepRecords)) {
+            stepRecords = [...saved.stepRecords];
+          }
+          if (Array.isArray(saved.revealedHints)) {
+            revealedHints = new Set(saved.revealedHints);
+          }
+          if (Array.isArray(saved.wrongGuesses) && wrongGuesses) {
+            wrongGuesses.restore(saved.wrongGuesses);
+          }
 
-      if (typeof saved.activeStepIndex === 'number') {
-        activeStepIndex = saved.activeStepIndex;
-      }
-      if (typeof saved.lives === 'number' && livesCtrl) {
-        livesCtrl.set(saved.lives);
-      }
-      if (Array.isArray(saved.guessedPlayers)) {
-        guessedPlayers = [...saved.guessedPlayers];
-      }
-      if (Array.isArray(saved.stepRecords)) {
-        stepRecords = [...saved.stepRecords];
-      }
-      if (Array.isArray(saved.revealedHints)) {
-        revealedHints = new Set(saved.revealedHints);
-      }
-      if (Array.isArray(saved.wrongGuesses) && wrongGuesses) {
-        wrongGuesses.restore(saved.wrongGuesses);
-      }
-
-      renderLadderUI();
-      if (activeStepIndex < activeGameData.total_steps) {
-        updateActiveStepPanel();
-      }
+          renderLadderUI();
+          if (activeStepIndex < activeGameData.total_steps) {
+            updateActiveStepPanel();
+          }
+        },
+      }).restore();
     }
   }
 );

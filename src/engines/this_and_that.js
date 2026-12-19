@@ -79,27 +79,239 @@ FootyUI.bootGamePermalink(
       }
     });
 
-    (document.readyState === 'loading'
-      ? (fn) => document.addEventListener('DOMContentLoaded', fn)
-      : (fn) => fn())(() => {
-      FootyUI.initAccentColor(ACCENT_HEX);
+    const persistence = FootyEngineKit.createPersistenceLifecycle({
+      storage: () => storage,
+      gameId: GAME_ID,
+      puzzleNum: () => puzzleNum,
+      isBackInTime: () => isBackInTime,
+      maxBackDays: () => maxBackDays,
+      isGameOver: () => gameOver,
+      catchErrors: true,
+      buildState: () => ({
+        score,
+        guessed: Array.from(guessedPlayers),
+        revealedHints: Array.from(revealedHints),
+        manuallyRevealed: Array.from(manuallyRevealed),
+        validAnswerNames: validAnswerNames.slice(),
+        totalAnswers,
+        lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
+        wrongGuesses: wrongGuessesCtrl ? wrongGuessesCtrl.getGuesses() : [],
+      }),
+      validateInProgress: (state) => Boolean(state && !state.gameOver),
+      onRestoreInProgress: (state) => {
+        if (
+          Array.isArray(state.validAnswerNames) &&
+          state.validAnswerNames.length > validAnswerNames.length
+        ) {
+          const grid = document.getElementById('answers-grid');
+          for (let i = validAnswerNames.length; i < state.validAnswerNames.length; i++) {
+            const newName = state.validAnswerNames[i];
+            validAnswerNames.push(newName);
+            validNormMap[norm(newName)] = { name: newName, index: i };
+            if (grid) grid.appendChild(createAnswerCard(i));
+          }
+          totalAnswers = validAnswerNames.length;
+          const totEl = document.getElementById('total-count');
+          if (totEl) totEl.textContent = totalAnswers;
+        }
 
-      storage = new FootyUI.FootyStorage(GAME_ID);
-      wrongGuessesCtrl = new FootyUI.FootyWrongGuesses(
-        'wrong-guesses-section',
-        'wrong-guesses-container'
-      );
+        if (state.lives !== undefined && livesCtrl) {
+          livesCtrl.set(state.lives);
+        }
+        if (Array.isArray(state.wrongGuesses) && wrongGuessesCtrl) {
+          wrongGuessesCtrl.restore(state.wrongGuesses);
+        }
+        if (Array.isArray(state.revealedHints)) {
+          state.revealedHints.forEach((idx) => {
+            window.revealCardHint(idx, true);
+          });
+        }
+        if (Array.isArray(state.manuallyRevealed)) {
+          state.manuallyRevealed.forEach((idx) => {
+            manuallyRevealed.add(idx);
+            const name = validAnswerNames[idx];
+            if (name) {
+              revealPlayerCard(idx, name, false);
+            }
+          });
+        }
+        if (Array.isArray(state.guessed)) {
+          state.guessed.forEach((nVal) => {
+            if (nVal in validNormMap) {
+              const match = validNormMap[nVal];
+              revealPlayerCard(match.index, match.name, true);
+              guessedPlayers.add(nVal);
+            }
+          });
+        }
+        score = typeof state.score === 'number' ? state.score : guessedPlayers.size;
+        const foundEl = document.getElementById('found-count');
+        if (foundEl) foundEl.textContent = score;
+        const livesEl = document.getElementById('lives-counter');
+        if (livesEl && livesCtrl) livesEl.textContent = livesCtrl.get();
+      },
+      getCompletedSnapshotKey: (leagueScope, pNum, isBit) =>
+        `footy_v2_${GAME_ID}${leagueScope}_completed_${pNum}${isBit ? '_bit' : ''}`,
+      onAlreadyPlayed: (result, { isRestore, stats, bitLinks, completedSnapshot: saved }) => {
+        gameOver = true;
 
-      livesCtrl = new FootyUI.FootyLives({
-        counterId: 'lives-counter',
-        heartId: 'fa-heart-icon',
-        initial: INITIAL_LIVES,
-        addBtnId: 'add-life-btn',
-        isGameOver: () => gameOver,
-        onDead: () => {
-          endGame(false);
+        if (saved) {
+          if (
+            Array.isArray(saved.validAnswerNames) &&
+            saved.validAnswerNames.length > validAnswerNames.length
+          ) {
+            const grid = document.getElementById('answers-grid');
+            for (let i = validAnswerNames.length; i < saved.validAnswerNames.length; i++) {
+              const newName = saved.validAnswerNames[i];
+              validAnswerNames.push(newName);
+              validNormMap[norm(newName)] = { name: newName, index: i };
+              if (grid) grid.appendChild(createAnswerCard(i));
+            }
+            totalAnswers = validAnswerNames.length;
+            const totEl = document.getElementById('total-count');
+            if (totEl) totEl.textContent = totalAnswers;
+          }
+
+          if (typeof saved.score === 'number') score = saved.score;
+          if (Array.isArray(saved.guessed)) {
+            guessedPlayers = new Set(saved.guessed);
+          }
+          if (Array.isArray(saved.revealedHints)) {
+            revealedHints = new Set(saved.revealedHints);
+          }
+          if (typeof saved.lives === 'number' && livesCtrl) {
+            livesCtrl.set(saved.lives);
+          }
+          if (Array.isArray(saved.wrongGuesses) && wrongGuessesCtrl) {
+            wrongGuessesCtrl.restore(saved.wrongGuesses);
+          }
+        } else {
+          score = result.score || 0;
+        }
+
+        guessedPlayers.forEach((nVal) => {
+          if (nVal in validNormMap) {
+            const match = validNormMap[nVal];
+            revealPlayerCard(match.index, match.name, true);
+          }
+        });
+
+        validAnswerNames.forEach((name, idx) => {
+          const nVal = norm(name);
+          if (!guessedPlayers.has(nVal)) {
+            revealPlayerCard(idx, name, false);
+          }
+        });
+
+        const guessPanel = document.getElementById('fa-guess-panel');
+        if (guessPanel) guessPanel.style.display = 'none';
+        const endgameSummary = document.getElementById('endgame-summary-section');
+        if (endgameSummary) endgameSummary.classList.remove('hidden');
+        const addLifeBtn = document.getElementById('add-life-btn');
+        if (addLifeBtn) addLifeBtn.classList.add('hidden');
+        const giveUpBtn = document.getElementById('give-up-btn');
+        if (giveUpBtn) giveUpBtn.classList.add('hidden');
+        const giveUpTrigger = document.getElementById('give-up-trigger-btn');
+        if (giveUpTrigger) giveUpTrigger.classList.add('hidden');
+
+        const isEs = FootyUI.isSpanishLocale();
+        document.getElementById('found-count').textContent = score;
+        document.getElementById('board-status-text').textContent =
+          score >= totalAnswers
+            ? isEs
+              ? '¡Todos los jugadores encontrados!'
+              : 'All players found!'
+            : `${score} / ${totalAnswers} ${isEs ? 'jugadores encontrados' : 'players found'}`;
+
+        const isFullWin = result.won || result.outcome === 'win';
+        gameSurrendered = Boolean(
+          saved
+            ? saved.isSurrender
+            : !isFullWin && result.outcome === 'loss' && score >= Math.ceil(totalAnswers / 2)
+        );
+        const isPartial =
+          !isFullWin &&
+          !gameSurrendered &&
+          (result.outcome === 'partial' ||
+            (!result.outcome && score >= Math.ceil(totalAnswers / 2)));
+        const outcome = isFullWin ? 'win' : isPartial ? 'partial' : 'loss';
+
+        document.getElementById('modal-best').textContent = stats.bestStreak || 0;
+
+        let modalTitle = isEs ? 'RETO YA COMPLETADO' : 'PUZZLE ALREADY COMPLETED';
+        let modalMsg = isEs
+          ? `Ya has jugado este desafío hoy. Puntuación final: ${score} de ${totalAnswers}.`
+          : `You already completed this challenge today. Final score: ${score} / ${totalAnswers}.`;
+
+        if (isFullWin) {
+          modalTitle = isEs ? '¡MAESTRO TOTAL!' : 'MASTERMIND';
+          modalMsg = isEs
+            ? '¡Intersección impecable! Identificaste a todos los futbolistas que cumplen ambas premisas.'
+            : 'Flawless intersection! You identified every qualifying footballer.';
+        } else if (isPartial) {
+          modalTitle = isEs ? '¡BUEN INTENTO!' : 'SOLID EFFORT!';
+          modalMsg = isEs
+            ? `¡Gran conocimiento! Descubriste ${score} de ${totalAnswers} futbolistas válidos.`
+            : `Great knowledge! You uncovered ${score} out of ${totalAnswers} matching players.`;
+        } else if (gameSurrendered) {
+          modalTitle = isEs ? '¡RETO ABANDONADO!' : 'SURRENDERED';
+          modalMsg = isEs
+            ? `Te has rendido. Descubriste ${score} de ${totalAnswers} futbolistas válidos.`
+            : `Challenge surrendered. You uncovered ${score} out of ${totalAnswers} matching players.`;
+        }
+
+        modal.show({
+          isRestore,
+          gameId: GAME_ID,
+          puzzleNum: puzzleNum,
+          won: isFullWin,
+          outcome,
+          isPartial,
+          title: modalTitle,
+          message: modalMsg,
+          score,
+          maxScore: totalAnswers,
+          lives: livesCtrl.get(),
+          initialLives: INITIAL_LIVES,
+          streak: stats.streak,
+          targetName: 'This & That',
+          targetType: 'intersection',
+          customEmojiGrid: buildThisAndThatEmojiGrid(score, totalAnswers),
+          backInTimeLinks: bitLinks,
+        });
+      },
+    });
+
+    FootyEngineKit.onReady(() => {
+      const ui = FootyEngineKit.createStandardUI({
+        gameId: GAME_ID,
+        accentColor: ACCENT_HEX,
+        wrongGuesses: true,
+        lives: {
+          initial: INITIAL_LIVES,
+          isGameOver: () => gameOver,
+          onDead: () => {
+            endGame(false);
+          },
+        },
+        modal: {
+          extraInfoId: 'modal-extra',
+          closeOnBackdrop: true,
+        },
+        dayNavigation: {
+          gameId: GAME_ID,
+          puzzleNum,
+          dayOffset,
+          maxBackDays,
+          isBackInTime,
+          backBtnId: 'prev-puzzle-btn',
+          frontBtnId: 'next-puzzle-btn',
         },
       });
+      storage = ui.storage;
+      wrongGuessesCtrl = ui.wrongGuesses;
+      livesCtrl = ui.livesCtrl;
+      modal = ui.modal;
 
       dropdown = new FootyUI.FootyDropdown({
         catalogType: 'players',
@@ -125,18 +337,6 @@ FootyUI.bootGamePermalink(
           }
           return false;
         },
-      });
-
-      modal = new FootyUI.FootyModal({
-        modalId: 'result-modal',
-        iconId: 'modal-icon',
-        titleId: 'modal-title',
-        messageId: 'modal-message',
-        scoreId: 'modal-score',
-        streakId: 'modal-streak',
-        extraInfoId: 'modal-extra',
-        backInTimeContainerId: 'back-in-time-container',
-        closeOnBackdrop: true,
       });
 
       initUI();
@@ -265,19 +465,6 @@ FootyUI.bootGamePermalink(
 
       for (let i = 0; i < totalAnswers; i++) {
         grid.appendChild(createAnswerCard(i));
-      }
-
-      // Back-in-time arrow states (supports daily, _d{N}.html, and _p{N}.html permalinks)
-      if (typeof FootyUI !== 'undefined' && typeof FootyUI.initDayNavigation === 'function') {
-        FootyUI.initDayNavigation({
-          gameId: GAME_ID,
-          puzzleNum,
-          dayOffset,
-          maxBackDays,
-          isBackInTime,
-          backBtnId: 'prev-puzzle-btn',
-          frontBtnId: 'next-puzzle-btn',
-        });
       }
     }
 
@@ -420,15 +607,10 @@ FootyUI.bootGamePermalink(
     function setupEvents() {
       document.getElementById('submit-btn').addEventListener('click', submitGuess);
 
-      document.getElementById('guess-input').addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
-          e.preventDefault();
-          const list = document.getElementById('autocomplete-list');
-          if (list && !list.classList.contains('hidden') && dropdown) {
-            dropdown.selectHighlightedOrTop();
-          }
-          submitGuess();
-        }
+      FootyEngineKit.bindGuessEnter({
+        mode: 'select-and-submit',
+        dropdown: () => dropdown,
+        onSubmit: submitGuess,
       });
 
       // Reopen modal button
@@ -440,29 +622,21 @@ FootyUI.bootGamePermalink(
       });
 
       // Give up button with FootyUI.confirm
-      document.getElementById('give-up-btn')?.addEventListener('click', () => {
-        if (gameOver) return;
-        const isEs = FootyUI.isSpanishLocale();
-        FootyUI.confirm({
-          title: isEs ? '¿RENDIRSE?' : 'GIVE UP?',
-          message: isEs
-            ? '¿Seguro que quieres rendirte? Se revelarán todas las respuestas.'
-            : 'Are you sure you want to give up? All answers will be revealed.',
-          confirmText: isEs ? 'RENDIRSE' : 'GIVE UP',
-          cancelText: isEs ? 'SEGUIR JUGANDO' : 'KEEP PLAYING',
-          onConfirm: () => {
-            if (typeof FootyUI.trackGiveUp === 'function') {
-              FootyUI.trackGiveUp({
-                step: 1,
-                score,
-                maxScore: totalAnswers,
-                lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
-                target: 'This & That',
-              });
-            }
-            endGame(false, true);
-          },
-        });
+      FootyEngineKit.bindGiveUpButton({
+        isGameOver: () => gameOver,
+        messageKey: 'top10_give_up_msg',
+        onConfirm: () => {
+          if (typeof FootyUI.trackGiveUp === 'function') {
+            FootyUI.trackGiveUp({
+              step: 1,
+              score,
+              maxScore: totalAnswers,
+              lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
+              target: 'This & That',
+            });
+          }
+          endGame(false, true);
+        },
       });
     }
 
@@ -882,238 +1056,15 @@ FootyUI.bootGamePermalink(
     }
 
     function saveCurrentProgress() {
-      if (gameOver) return;
-      try {
-        storage.saveInProgress(
-          puzzleNum,
-          {
-            score,
-            guessed: Array.from(guessedPlayers),
-            revealedHints: Array.from(revealedHints),
-            manuallyRevealed: Array.from(manuallyRevealed),
-            validAnswerNames: validAnswerNames.slice(),
-            totalAnswers,
-            lives: livesCtrl ? livesCtrl.get() : INITIAL_LIVES,
-            wrongGuesses: wrongGuessesCtrl ? wrongGuessesCtrl.getGuesses() : [],
-          },
-          isBackInTime
-        );
-      } catch (e) {}
+      return persistence.save();
     }
 
     function restoreInProgressState() {
-      try {
-        const state = storage.getInProgress(puzzleNum, isBackInTime);
-        if (!state || state.gameOver) return;
-
-        // Reconstruct any dynamically approved VAR cards before revealing
-        if (
-          Array.isArray(state.validAnswerNames) &&
-          state.validAnswerNames.length > validAnswerNames.length
-        ) {
-          const grid = document.getElementById('answers-grid');
-          for (let i = validAnswerNames.length; i < state.validAnswerNames.length; i++) {
-            const newName = state.validAnswerNames[i];
-            validAnswerNames.push(newName);
-            validNormMap[norm(newName)] = { name: newName, index: i };
-            if (grid) grid.appendChild(createAnswerCard(i));
-          }
-          totalAnswers = validAnswerNames.length;
-          const totEl = document.getElementById('total-count');
-          if (totEl) totEl.textContent = totalAnswers;
-        }
-
-        if (state.lives !== undefined && livesCtrl) {
-          livesCtrl.set(state.lives);
-        }
-        if (Array.isArray(state.wrongGuesses) && wrongGuessesCtrl) {
-          wrongGuessesCtrl.restore(state.wrongGuesses);
-        }
-        if (Array.isArray(state.revealedHints)) {
-          state.revealedHints.forEach((idx) => {
-            window.revealCardHint(idx, true);
-          });
-        }
-        if (Array.isArray(state.manuallyRevealed)) {
-          state.manuallyRevealed.forEach((idx) => {
-            manuallyRevealed.add(idx);
-            const name = validAnswerNames[idx];
-            if (name) {
-              revealPlayerCard(idx, name, false);
-            }
-          });
-        }
-        if (Array.isArray(state.guessed)) {
-          state.guessed.forEach((nVal) => {
-            if (nVal in validNormMap) {
-              const match = validNormMap[nVal];
-              revealPlayerCard(match.index, match.name, true);
-              guessedPlayers.add(nVal);
-            }
-          });
-        }
-        score = typeof state.score === 'number' ? state.score : guessedPlayers.size;
-        const foundEl = document.getElementById('found-count');
-        if (foundEl) foundEl.textContent = score;
-        const livesEl = document.getElementById('lives-counter');
-        if (livesEl && livesCtrl) livesEl.textContent = livesCtrl.get();
-      } catch (e) {}
+      return persistence.restore();
     }
 
     function checkAlreadyPlayed() {
-      const result = storage.getPuzzleResult(puzzleNum, isBackInTime);
-      if (!result) return;
-
-      gameOver = true;
-
-      let saved = null;
-      try {
-        const leagueScope =
-          typeof window !== 'undefined' &&
-          window.FootyLeagueMode &&
-          typeof window.FootyLeagueMode.getStorageScope === 'function'
-            ? window.FootyLeagueMode.getStorageScope(GAME_ID)
-            : '';
-        const stateKey = `footy_v2_${GAME_ID}${leagueScope}_completed_${puzzleNum}${isBackInTime ? '_bit' : ''}`;
-        const raw = localStorage.getItem(stateKey);
-        if (raw) saved = JSON.parse(raw);
-      } catch (e) {}
-
-      if (saved) {
-        // Reconstruct any dynamically approved VAR cards before revealing completed state
-        if (
-          Array.isArray(saved.validAnswerNames) &&
-          saved.validAnswerNames.length > validAnswerNames.length
-        ) {
-          const grid = document.getElementById('answers-grid');
-          for (let i = validAnswerNames.length; i < saved.validAnswerNames.length; i++) {
-            const newName = saved.validAnswerNames[i];
-            validAnswerNames.push(newName);
-            validNormMap[norm(newName)] = { name: newName, index: i };
-            if (grid) grid.appendChild(createAnswerCard(i));
-          }
-          totalAnswers = validAnswerNames.length;
-          const totEl = document.getElementById('total-count');
-          if (totEl) totEl.textContent = totalAnswers;
-        }
-
-        if (typeof saved.score === 'number') score = saved.score;
-        if (Array.isArray(saved.guessed)) {
-          guessedPlayers = new Set(saved.guessed);
-        }
-        if (Array.isArray(saved.revealedHints)) {
-          revealedHints = new Set(saved.revealedHints);
-        }
-        if (typeof saved.lives === 'number' && livesCtrl) {
-          livesCtrl.set(saved.lives);
-        }
-        if (Array.isArray(saved.wrongGuesses) && wrongGuessesCtrl) {
-          wrongGuessesCtrl.restore(saved.wrongGuesses);
-        }
-      } else {
-        score = result.score || 0;
-      }
-
-      // Reveal solved answers
-      guessedPlayers.forEach((nVal) => {
-        if (nVal in validNormMap) {
-          const match = validNormMap[nVal];
-          revealPlayerCard(match.index, match.name, true);
-        }
-      });
-
-      // Reveal remaining answers as missed
-      validAnswerNames.forEach((name, idx) => {
-        const nVal = norm(name);
-        if (!guessedPlayers.has(nVal)) {
-          revealPlayerCard(idx, name, false);
-        }
-      });
-
-      // Disable input and lock board
-      const guessPanel = document.getElementById('fa-guess-panel');
-      if (guessPanel) guessPanel.style.display = 'none';
-      const endgameSummary = document.getElementById('endgame-summary-section');
-      if (endgameSummary) endgameSummary.classList.remove('hidden');
-      const addLifeBtn = document.getElementById('add-life-btn');
-      if (addLifeBtn) addLifeBtn.classList.add('hidden');
-      const giveUpBtn = document.getElementById('give-up-btn');
-      if (giveUpBtn) giveUpBtn.classList.add('hidden');
-      const giveUpTrigger = document.getElementById('give-up-trigger-btn');
-      if (giveUpTrigger) giveUpTrigger.classList.add('hidden');
-
-      const isEs = FootyUI.isSpanishLocale();
-      document.getElementById('found-count').textContent = score;
-      document.getElementById('board-status-text').textContent =
-        score >= totalAnswers
-          ? isEs
-            ? '¡Todos los jugadores encontrados!'
-            : 'All players found!'
-          : `${score} / ${totalAnswers} ${isEs ? 'jugadores encontrados' : 'players found'}`;
-
-      const isFullWin = result.won || result.outcome === 'win';
-      gameSurrendered = Boolean(
-        saved
-          ? saved.isSurrender
-          : !isFullWin && result.outcome === 'loss' && score >= Math.ceil(totalAnswers / 2)
-      );
-      const isPartial =
-        !isFullWin &&
-        !gameSurrendered &&
-        (result.outcome === 'partial' || (!result.outcome && score >= Math.ceil(totalAnswers / 2)));
-      const outcome = isFullWin ? 'win' : isPartial ? 'partial' : 'loss';
-
-      const stats =
-        storage.getStats && typeof storage.getStats === 'function'
-          ? storage.getStats()
-          : { streak: result.streak || 0, bestStreak: 0 };
-      document.getElementById('modal-best').textContent = stats.bestStreak || 0;
-
-      const bitLinks = isBackInTime
-        ? []
-        : FootyUI.buildBackInTimeLinks(GAME_ID, maxBackDays, storage);
-
-      let modalTitle = isEs ? 'RETO YA COMPLETADO' : 'PUZZLE ALREADY COMPLETED';
-      let modalMsg = isEs
-        ? `Ya has jugado este desafío hoy. Puntuación final: ${score} de ${totalAnswers}.`
-        : `You already completed this challenge today. Final score: ${score} / ${totalAnswers}.`;
-
-      if (isFullWin) {
-        modalTitle = isEs ? '¡MAESTRO TOTAL!' : 'MASTERMIND';
-        modalMsg = isEs
-          ? '¡Intersección impecable! Identificaste a todos los futbolistas que cumplen ambas premisas.'
-          : 'Flawless intersection! You identified every qualifying footballer.';
-      } else if (isPartial) {
-        modalTitle = isEs ? '¡BUEN INTENTO!' : 'SOLID EFFORT!';
-        modalMsg = isEs
-          ? `¡Gran conocimiento! Descubriste ${score} de ${totalAnswers} futbolistas válidos.`
-          : `Great knowledge! You uncovered ${score} out of ${totalAnswers} matching players.`;
-      } else if (gameSurrendered) {
-        modalTitle = isEs ? '¡RETO ABANDONADO!' : 'SURRENDERED';
-        modalMsg = isEs
-          ? `Te has rendido. Descubriste ${score} de ${totalAnswers} futbolistas válidos.`
-          : `Challenge surrendered. You uncovered ${score} out of ${totalAnswers} matching players.`;
-      }
-
-      modal.show({
-        isRestore: true,
-        gameId: GAME_ID,
-        puzzleNum: puzzleNum,
-        won: isFullWin,
-        outcome,
-        isPartial,
-        title: modalTitle,
-        message: modalMsg,
-        score,
-        maxScore: totalAnswers,
-        lives: livesCtrl.get(),
-        initialLives: INITIAL_LIVES,
-        streak: stats.streak,
-        targetName: 'This & That',
-        targetType: 'intersection',
-        customEmojiGrid: buildThisAndThatEmojiGrid(score, totalAnswers),
-        backInTimeLinks: bitLinks,
-      });
+      return persistence.checkPlayed();
     }
   }
 );

@@ -473,6 +473,7 @@ const path = require('path');
 const vm = require('vm');
 
 const footyUiCode = fs.readFileSync(path.join(process.cwd(), 'games', 'footy-ui.js'), 'utf8');
+const footyEngineKitCode = fs.readFileSync(path.join(process.cwd(), 'games', 'footy-engine-kit.js'), 'utf8');
 const templateHtml = fs.readFileSync(path.join(process.cwd(), 'src', 'engines', 'passport_fc.js'), 'utf8');
 
 function extractFn(name, signature) {
@@ -583,6 +584,7 @@ function createHarness(memStorage, { puzzleNum = 96, isBackInTime = false, stepR
     sandbox.window = sandbox;
     vm.createContext(sandbox);
     vm.runInContext(footyUiCode, sandbox);
+    vm.runInContext(footyEngineKitCode, sandbox);
 
     sandbox.GAME_ID = 'passport_fc';
     sandbox.INITIAL_LIVES = 5;
