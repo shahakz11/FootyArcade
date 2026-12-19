@@ -46,20 +46,12 @@ function canAppealGuessWithVar(normGuess) {
 }
 
 function refreshAllWrongGuessVarButtons() {
-  activeWrongGuessesInstances.forEach((inst) => {
-    if (inst && typeof inst.refreshVarButtons === 'function') {
-      inst.refreshVarButtons();
-    }
-  });
+  activeWrongGuessesInstances.forEach((inst) => inst?.refreshVarButtons?.());
 }
 
 function registerWrongGuessVarAppeal(opts) {
-  if (!opts || !opts.guess) return;
-  activeWrongGuessesInstances.forEach((inst) => {
-    if (inst && typeof inst.setVarAppeal === 'function') {
-      inst.setVarAppeal(opts.guess, opts);
-    }
-  });
+  if (!opts?.guess) return;
+  activeWrongGuessesInstances.forEach((inst) => inst?.setVarAppeal?.(opts.guess, opts));
 }
 
 /**
@@ -211,15 +203,8 @@ export function showFeedback(opts) {
 export function startVarReview(opts) {
   const meta = getActiveGameMetadata();
   const gameId = opts.gameId || meta.gameId;
-  const puzzleNum = opts.puzzleNum !== undefined ? opts.puzzleNum : meta.puzzleNum;
-  const puzzleId =
-    opts.puzzleId !== undefined
-      ? opts.puzzleId
-      : opts.contentPuzzleId !== undefined
-        ? opts.contentPuzzleId
-        : meta.puzzleId !== undefined
-          ? meta.puzzleId
-          : puzzleNum;
+  const puzzleNum = opts.puzzleNum ?? meta.puzzleNum;
+  const puzzleId = opts.puzzleId ?? opts.contentPuzzleId ?? meta.puzzleId ?? puzzleNum;
   const normGuess = normalizeStr(opts.guess || '');
 
   if (!opts.guess) return;
@@ -346,22 +331,18 @@ export function startVarReview(opts) {
   const hasConsent = FootyConsent.getConsent() === 'granted';
   const payload = {
     type: 'var_check',
-    gameId: gameId,
-    puzzleNum: puzzleNum,
-    puzzleId: puzzleId,
+    gameId,
+    puzzleNum,
+    puzzleId,
     theme: opts.theme || '',
     guess: opts.guess,
     context: opts.context || '',
     url: window.location.href,
   };
-  if (opts.step_number !== undefined && opts.step_number !== null && opts.step_number !== '') {
+  if (opts.step_number != null && opts.step_number !== '') {
     payload.step_number = parseInt(opts.step_number, 10) || 0;
   }
-  if (
-    opts.player_id !== undefined &&
-    opts.player_id !== null &&
-    String(opts.player_id).trim() !== ''
-  ) {
+  if (opts.player_id != null && String(opts.player_id).trim() !== '') {
     payload.player_id = String(opts.player_id).trim();
   }
   if (hasConsent) {
@@ -371,26 +352,20 @@ export function startVarReview(opts) {
     payload.varClientToken = ephemeralVarToken;
   }
 
+  const baseTrack = { gameId, puzzleNum, puzzleId, guess: opts.guess };
   trackEvent('var_appeal', {
-    gameId: gameId,
-    puzzleNum: puzzleNum,
-    puzzleId: puzzleId,
-    guess: opts.guess,
+    ...baseTrack,
     extraDetails: `theme: ${opts.theme || ''} | context: ${opts.context || ''}`,
   });
 
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const timeoutId = setTimeout(() => {
-    if (controller) controller.abort();
-  }, 35000);
+  const timeoutId = setTimeout(() => controller?.abort(), 35000);
 
   fetch(FEEDBACK_WEBHOOK_URL, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'text/plain;charset=utf-8',
-    },
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body: JSON.stringify(payload),
-    signal: controller ? controller.signal : undefined,
+    signal: controller?.signal,
   })
     .then((res) => {
       clearTimeout(timeoutId);
@@ -410,10 +385,7 @@ export function startVarReview(opts) {
         };
       }
       trackEvent('var_decision', {
-        gameId: gameId,
-        puzzleNum: puzzleNum,
-        puzzleId: puzzleId,
-        guess: opts.guess,
+        ...baseTrack,
         isCorrect: data.accepted === true,
         extraDetails: `accepted: ${data.accepted} | reason: ${data.reason || ''} | stat: ${data.stat || ''}`,
       });
@@ -423,12 +395,9 @@ export function startVarReview(opts) {
       clearTimeout(timeoutId);
       console.error('VAR:', err);
       clearInterval(msgInterval);
-      const isTimeout = err && err.name === 'AbortError';
+      const isTimeout = err?.name === 'AbortError';
       trackEvent('var_decision', {
-        gameId: gameId,
-        puzzleNum: puzzleNum,
-        puzzleId: puzzleId,
-        guess: opts.guess,
+        ...baseTrack,
         isCorrect: false,
         extraDetails: isTimeout ? 'error: timeout' : 'error: unable to reach VAR review server',
       });
@@ -776,45 +745,36 @@ export function FootyWrongGuesses(sectionId, containerId) {
 
   function renderBadgeVarButton(badge, entryKey) {
     if (!badge) return;
-    const existingBtn =
-      typeof badge.querySelector === 'function' ? badge.querySelector('.fa-wrong-var-btn') : null;
+    const existingBtn = badge.querySelector?.('.fa-wrong-var-btn') || null;
     const appealOpts = varAppeals.get(entryKey);
     const entry = entries.get(entryKey);
     const varNorm = (entry && entry.norm) || entryKey;
     const eligible = Boolean(appealOpts) && canAppealGuessWithVar(varNorm);
 
     if (!eligible) {
-      if (existingBtn && typeof existingBtn.remove === 'function') existingBtn.remove();
-      if (badge.classList) badge.classList.remove('has-var-action');
+      existingBtn?.remove?.();
+      badge.classList?.remove('has-var-action');
       return;
     }
 
-    if (badge.classList) badge.classList.add('has-var-action');
+    badge.classList?.add('has-var-action');
     if (existingBtn) return;
 
     const btn = $el('button');
     btn.type = 'button';
     btn.className = 'fa-wrong-var-btn';
     btn.textContent = uiT('var_check_btn', 'Check VAR');
-    if (typeof btn.setAttribute === 'function') {
-      btn.setAttribute(
-        'aria-label',
-        uiT('var_check_for_aria', { guess: appealOpts.guess }, `Check VAR for ${appealOpts.guess}`)
-      );
-    }
-    if (typeof btn.addEventListener === 'function') {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        document.querySelectorAll('.fa-feedback-backdrop').forEach((el) => el.remove());
-        const latestOpts = varAppeals.get(entryKey) || appealOpts;
-        if (latestOpts) {
-          startVarReview(latestOpts);
-        }
-      });
-    }
-    if (typeof badge.appendChild === 'function') {
-      badge.appendChild(btn);
-    }
+    btn.setAttribute?.(
+      'aria-label',
+      uiT('var_check_for_aria', { guess: appealOpts.guess }, `Check VAR for ${appealOpts.guess}`)
+    );
+    btn.addEventListener?.('click', (e) => {
+      e.stopPropagation();
+      document.querySelectorAll('.fa-feedback-backdrop').forEach((el) => el.remove());
+      const latestOpts = varAppeals.get(entryKey) || appealOpts;
+      if (latestOpts) startVarReview(latestOpts);
+    });
+    badge.appendChild?.(btn);
   }
 
   this.has = (item) => {

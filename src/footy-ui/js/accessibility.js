@@ -12,37 +12,31 @@ export const FootyAnnouncer = (function () {
   const pendingQueue = { polite: [], assertive: [] };
 
   function canAccessDom() {
-    return (
+    return Boolean(
       typeof document !== 'undefined' &&
-      document &&
-      typeof document.getElementById === 'function' &&
-      typeof document.createElement === 'function' &&
-      document.body &&
-      typeof document.body.appendChild === 'function'
+      document?.getElementById &&
+      document.createElement &&
+      document.body?.appendChild
     );
   }
 
   function ensureRegion(id, role, politeness) {
     if (!canAccessDom()) return null;
     let el = $id(id);
-    if (!el) {
+    const created = !el;
+    if (created) {
       el = $el('div');
       el.id = id;
       el.className = 'fa-sr-only';
-      if (typeof el.setAttribute === 'function') {
-        el.setAttribute('role', role);
-        el.setAttribute('aria-live', politeness);
-        el.setAttribute('aria-atomic', 'true');
-      }
-      document.body.appendChild(el);
-    } else if (typeof el.setAttribute === 'function') {
+    } else {
+      el.classList?.add?.('fa-sr-only');
+    }
+    if (el.setAttribute) {
       el.setAttribute('role', role);
       el.setAttribute('aria-live', politeness);
       el.setAttribute('aria-atomic', 'true');
-      if (el.classList && typeof el.classList.add === 'function') {
-        el.classList.add('fa-sr-only');
-      }
     }
+    if (created) document.body.appendChild(el);
     return el;
   }
 
@@ -200,38 +194,27 @@ export const FootyDialog = (() => {
   }
 
   function isElementVisible(el, boundary) {
-    if (!el) return false;
-    if (typeof el.hasAttribute === 'function' && el.hasAttribute('hidden')) return false;
-    if (el.disabled) return false;
+    if (!el || el.disabled || el.hasAttribute?.('hidden')) return false;
 
     let cur = el;
     while (cur && cur !== boundary) {
       if (
-        cur.classList &&
-        typeof cur.classList.contains === 'function' &&
-        cur.classList.contains('hidden')
+        cur.classList?.contains?.('hidden') ||
+        cur.hasAttribute?.('hidden') ||
+        cur.getAttribute?.('aria-hidden') === 'true' ||
+        cur.style?.display === 'none' ||
+        cur.style?.visibility === 'hidden'
       ) {
-        return false;
-      }
-      if (typeof cur.hasAttribute === 'function' && cur.hasAttribute('hidden')) {
-        return false;
-      }
-      if (typeof cur.getAttribute === 'function' && cur.getAttribute('aria-hidden') === 'true') {
-        return false;
-      }
-      if (cur.style && (cur.style.display === 'none' || cur.style.visibility === 'hidden')) {
         return false;
       }
       if (
         typeof window !== 'undefined' &&
-        typeof window.getComputedStyle === 'function' &&
+        window.getComputedStyle &&
         typeof HTMLElement !== 'undefined' &&
         cur instanceof HTMLElement
       ) {
         const cs = window.getComputedStyle(cur);
-        if (cs && (cs.display === 'none' || cs.visibility === 'hidden')) {
-          return false;
-        }
+        if (cs && (cs.display === 'none' || cs.visibility === 'hidden')) return false;
       }
       cur = cur.parentNode;
     }
@@ -239,18 +222,18 @@ export const FootyDialog = (() => {
   }
 
   function getFocusableElements(container) {
-    if (!container || typeof container.querySelectorAll !== 'function') return [];
-    const candidates = Array.from(container.querySelectorAll(FOCUSABLE_SELECTOR));
-    return candidates.filter((el) => {
-      if (!el || el.disabled) return false;
-      if (typeof el.getAttribute === 'function' && el.getAttribute('tabindex') === '-1')
-        return false;
-      return isElementVisible(el, container);
-    });
+    if (!container?.querySelectorAll) return [];
+    return Array.from(container.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
+      (el) =>
+        el &&
+        !el.disabled &&
+        el.getAttribute?.('tabindex') !== '-1' &&
+        isElementVisible(el, container)
+    );
   }
 
   function focusSafely(el) {
-    if (!el || typeof el.focus !== 'function') return false;
+    if (!el?.focus) return false;
     try {
       el.focus({ preventScroll: true });
     } catch (_) {
@@ -266,36 +249,26 @@ export const FootyDialog = (() => {
   function getBodyRoot(el) {
     if (!el || typeof document === 'undefined' || !document.body) return null;
     let cur = el;
-    while (cur && cur.parentNode && cur.parentNode !== document.body) {
+    while (cur?.parentNode && cur.parentNode !== document.body) {
       cur = cur.parentNode;
     }
-    return cur && cur.parentNode === document.body ? cur : null;
+    return cur?.parentNode === document.body ? cur : null;
   }
 
   function applyInertToSibling(sibling) {
     if (!sibling) return;
-    if (supportsInert()) {
-      sibling.inert = true;
-    } else if (typeof sibling.setAttribute === 'function') {
-      sibling.setAttribute('aria-hidden', 'true');
-    }
+    if (supportsInert()) sibling.inert = true;
+    else sibling.setAttribute?.('aria-hidden', 'true');
   }
 
   function restoreSiblingState(sibling, state) {
     if (!sibling || !state) return;
     if (supportsInert()) {
       sibling.inert = state.prevInert;
-      if (!state.hadInertAttr && typeof sibling.removeAttribute === 'function') {
-        sibling.removeAttribute('inert');
-      }
-    } else if (typeof sibling.setAttribute === 'function') {
-      if (state.prevAriaHidden === null || state.prevAriaHidden === undefined) {
-        if (typeof sibling.removeAttribute === 'function') {
-          sibling.removeAttribute('aria-hidden');
-        }
-      } else {
-        sibling.setAttribute('aria-hidden', state.prevAriaHidden);
-      }
+      if (!state.hadInertAttr) sibling.removeAttribute?.('inert');
+    } else if (sibling.setAttribute) {
+      if (state.prevAriaHidden == null) sibling.removeAttribute?.('aria-hidden');
+      else sibling.setAttribute('aria-hidden', state.prevAriaHidden);
     }
   }
 
@@ -377,26 +350,21 @@ export const FootyDialog = (() => {
   function handleKeydown(e) {
     if (stack.length === 0) return;
     const top = stack[stack.length - 1];
-    if (!top || !top.el) return;
+    if (!top?.el) return;
 
     if (e.key === 'Escape') {
-      if (top.dismissible === false) {
-        return;
-      }
-      if (typeof e.preventDefault === 'function') e.preventDefault();
-      if (typeof top.onRequestClose === 'function') {
-        top.onRequestClose();
-      } else {
-        close(top.el);
-      }
+      if (top.dismissible === false) return;
+      e.preventDefault?.();
+      if (typeof top.onRequestClose === 'function') top.onRequestClose();
+      else close(top.el);
       return;
     }
 
     if (e.key === 'Tab') {
       const focusables = getFocusableElements(top.el);
       if (focusables.length === 0) {
-        if (typeof e.preventDefault === 'function') e.preventDefault();
-        if (typeof top.el.getAttribute === 'function' && top.el.getAttribute('tabindex') === null) {
+        e.preventDefault?.();
+        if (top.el.getAttribute?.('tabindex') === null) {
           top.el.setAttribute('tabindex', '-1');
           top.addedTabIndex = true;
         }
@@ -407,45 +375,31 @@ export const FootyDialog = (() => {
       const first = focusables[0];
       const last = focusables[focusables.length - 1];
       const active = typeof document !== 'undefined' ? document.activeElement : null;
-      const inside =
-        active && typeof top.el.contains === 'function' ? top.el.contains(active) : false;
+      const inside = Boolean(active && top.el.contains?.(active));
 
       if (e.shiftKey) {
         if (active === first || !inside) {
-          if (typeof e.preventDefault === 'function') e.preventDefault();
+          e.preventDefault?.();
           focusSafely(last);
         }
-      } else {
-        if (active === last || !inside) {
-          if (typeof e.preventDefault === 'function') e.preventDefault();
-          focusSafely(first);
-        }
+      } else if (active === last || !inside) {
+        e.preventDefault?.();
+        focusSafely(first);
       }
     }
   }
 
   function ensureKeydownBound() {
-    if (
-      keydownBound ||
-      typeof document === 'undefined' ||
-      typeof document.addEventListener !== 'function'
-    )
-      return;
+    if (keydownBound || typeof document === 'undefined' || !document.addEventListener) return;
     document.addEventListener('keydown', handleKeydown);
     keydownBound = true;
   }
 
   function resolveInitialFocus(el, initialFocus) {
     if (!initialFocus) return null;
-    if (typeof initialFocus === 'function') {
-      return initialFocus(el);
-    }
-    if (typeof initialFocus === 'string' && typeof el.querySelector === 'function') {
-      return el.querySelector(initialFocus);
-    }
-    if (typeof initialFocus === 'object' && typeof initialFocus.focus === 'function') {
-      return initialFocus;
-    }
+    if (typeof initialFocus === 'function') return initialFocus(el);
+    if (typeof initialFocus === 'string') return el.querySelector?.(initialFocus) || null;
+    if (typeof initialFocus === 'object' && initialFocus.focus) return initialFocus;
     return null;
   }
 
@@ -458,10 +412,9 @@ export const FootyDialog = (() => {
     let entry;
     if (existingIdx !== -1) {
       entry = stack.splice(existingIdx, 1)[0];
-      if (opts.triggerEl !== undefined) entry.triggerEl = opts.triggerEl;
-      if (opts.dismissible !== undefined) entry.dismissible = opts.dismissible;
-      if (opts.onRequestClose !== undefined) entry.onRequestClose = opts.onRequestClose;
-      if (opts.onClose !== undefined) entry.onClose = opts.onClose;
+      for (const k of ['triggerEl', 'dismissible', 'onRequestClose', 'onClose']) {
+        if (opts[k] !== undefined) entry[k] = opts[k];
+      }
     } else {
       const activeEl = typeof document !== 'undefined' ? document.activeElement : null;
       entry = {
@@ -478,19 +431,12 @@ export const FootyDialog = (() => {
     syncBackgroundInert();
 
     let target = resolveInitialFocus(el, opts.initialFocus);
-    if (target && !isElementVisible(target, el)) {
-      target = null;
-    }
-    if (!target) {
-      const focusables = getFocusableElements(el);
-      if (focusables.length > 0) {
-        target = focusables[0];
-      }
-    }
+    if (target && !isElementVisible(target, el)) target = null;
+    if (!target) target = getFocusableElements(el)[0] || null;
     if (target) {
       focusSafely(target);
     } else {
-      if (typeof el.getAttribute === 'function' && el.getAttribute('tabindex') === null) {
+      if (el.getAttribute?.('tabindex') === null) {
         el.setAttribute('tabindex', '-1');
         entry.addedTabIndex = true;
       }
@@ -507,25 +453,23 @@ export const FootyDialog = (() => {
 
     const [entry] = stack.splice(idx, 1);
 
-    if (entry.addedTabIndex && entry.el && typeof entry.el.removeAttribute === 'function') {
-      entry.el.removeAttribute('tabindex');
-    }
+    if (entry.addedTabIndex) entry.el?.removeAttribute?.('tabindex');
 
     // Restore background inert/aria-hidden BEFORE restoring focus
     syncBackgroundInert();
 
     const trigger = entry.triggerEl;
-    if (trigger && trigger !== (typeof document !== 'undefined' ? document.body : null)) {
-      const connected = trigger.isConnected !== false;
-      if (connected && !trigger.disabled && typeof trigger.focus === 'function') {
-        focusSafely(trigger);
-      }
+    if (
+      trigger &&
+      trigger !== (typeof document !== 'undefined' ? document.body : null) &&
+      trigger.isConnected !== false &&
+      !trigger.disabled &&
+      trigger.focus
+    ) {
+      focusSafely(trigger);
     }
 
-    if (typeof entry.onClose === 'function') {
-      entry.onClose();
-    }
-
+    entry.onClose?.();
     return true;
   }
 

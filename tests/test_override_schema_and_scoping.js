@@ -177,6 +177,47 @@ function invokeEngineSyncCallback(engineRelPath, { gameData, puzzleId, overrides
       .toLowerCase()
       .trim();
 
+  const resolveOverrideSteps = (steps, ov, opts) => {
+    if (!Array.isArray(steps) || !ov || typeof ov !== 'object') return [];
+    let num = parseInt(ov.step_number, 10) || 0;
+    if (num <= 0) {
+      const m = `${ov.reason || ''} ${ov.stat || ''}`.match(/step\s*(\d+)/i);
+      if (m) num = parseInt(m[1], 10) || 0;
+    }
+    if (num > 0) {
+      const step = steps.find((s) => Number(s.step_number) === num) || steps[num - 1];
+      return step ? [step] : [];
+    }
+    if (opts && opts.matchNationality && ov.nationality) {
+      const nat = String(ov.nationality).trim().toLowerCase();
+      if (nat) {
+        return steps.filter(
+          (s) => s.nationality && String(s.nationality).trim().toLowerCase() === nat
+        );
+      }
+    }
+    return [];
+  };
+
+  const upsertOverridePlayer = (pool, ov, defaults) => {
+    if (!Array.isArray(pool) || !ov || !ov.player_name) return false;
+    const name = ov.player_name;
+    const normName = normalizeStr(name);
+    if (pool.some((p) => normalizeStr(p && p.Name) === normName)) return false;
+    pool.push(
+      Object.assign(
+        {
+          player_id: ov.player_id != null && ov.player_id !== '' ? ov.player_id : null,
+          Name: name,
+          Nationality: ov.nationality || '',
+          Position: 'Player',
+        },
+        defaults
+      )
+    );
+    return true;
+  };
+
   const makeEl = () => ({
     textContent: '',
     innerHTML: '',
@@ -249,6 +290,8 @@ function invokeEngineSyncCallback(engineRelPath, { gameData, puzzleId, overrides
     FootyUI: new Proxy(
       {
         normalizeStr,
+        resolveOverrideSteps,
+        upsertOverridePlayer,
         dedupePlayers: (arr) => (Array.isArray(arr) ? arr.slice() : []),
         isPlayerMatch: (a, b) => {
           const na = typeof a === 'object' && a ? a.Name || a.name : a;
@@ -336,7 +379,11 @@ function invokeEngineSyncCallback(engineRelPath, { gameData, puzzleId, overrides
     typeof capturedSyncCallback === 'function',
     `${engineRelPath} must register FootyUI.syncPuzzleOverrides callback`
   );
-  capturedSyncCallback(overrides);
+  const expectedKey = String(capturedSyncPuzzleId || '').trim();
+  const scopedOverrides = (overrides || []).filter(
+    (ov) => !ov || !ov.puzzleId || !expectedKey || String(ov.puzzleId).trim() === expectedKey
+  );
+  capturedSyncCallback(scopedOverrides);
   return { capturedSyncGameId, capturedSyncPuzzleId };
 }
 
@@ -888,6 +935,18 @@ async function runTests() {
                 appearances: '37',
                 reason: 'Confirmed',
               },
+              {
+                gameId: 'passport_fc',
+                puzzleNum: 99,
+                puzzleId: 'la-liga-2025-26',
+                player_name: 'Mismatched League Player',
+                step_number: '1',
+              },
+              {
+                gameId: 'passport_fc',
+                player_name: 'Legacy Unscoped Puzzle Player',
+                step_number: '1',
+              },
             ],
           }),
         };
@@ -910,7 +969,10 @@ async function runTests() {
       fetchedUrls[0].includes('puzzleId=premier-league-2025-26'),
       `Expected exact puzzleId in URL, got: ${fetchedUrls[0]}`
     );
-    assert(Array.isArray(appliedList) && appliedList.length === 1);
+    assert(
+      Array.isArray(appliedList) && appliedList.length === 2,
+      'Expected matching puzzleId + legacy empty-puzzleId record (and mismatched puzzleId filtered out)'
+    );
     assert.strictEqual(appliedList[0].puzzleId, 'premier-league-2025-26');
     assert.strictEqual(appliedList[0].player_name, 'Thierry Henry');
     assert.strictEqual(appliedList[0].step_number, 2);
@@ -919,8 +981,31 @@ async function runTests() {
     assert.strictEqual(appliedList[0].nationality, 'France');
     assert.strictEqual(appliedList[0].club, 'Arsenal');
     assert.strictEqual(appliedList[0].appearances, '37');
+    assert.strictEqual(appliedList[1].puzzleId, '');
+    assert.strictEqual(appliedList[1].player_name, 'Legacy Unscoped Puzzle Player');
+
+    // Verify cached override list is also filtered by exact puzzleKey
+    localStorageMap.set(
+      'fa_overrides_passport_fc_premier-league-2025-26',
+      JSON.stringify([
+        { puzzleId: 'premier-league-2025-26', player_name: 'Cached Match', step_number: 1 },
+        { puzzleId: 'other-puzzle', player_name: 'Cached Leak', step_number: 1 },
+        { player_name: 'Cached Legacy', step_number: 2 },
+      ])
+    );
+    localStorageMap.set('fa_overrides_time_passport_fc_premier-league-2025-26', String(Date.now()));
+    let cachedAppliedList = null;
+    await win.FootyUI.syncPuzzleOverrides('passport_fc', 'premier-league-2025-26', (list) => {
+      cachedAppliedList = list;
+    });
+    assert.strictEqual(fetchedUrls.length, 1, 'Cached sync must not re-fetch');
+    assert.deepStrictEqual(
+      Array.from(cachedAppliedList, (ov) => ov.player_name),
+      ['Cached Match', 'Cached Legacy'],
+      'Cached overrides must filter mismatched puzzleId while preserving empty puzzleId'
+    );
     console.log(
-      '  ✓ FootyUI.syncPuzzleOverrides sends exact string puzzleId and sanitizes structured fields'
+      '  ✓ FootyUI.syncPuzzleOverrides sends exact string puzzleId, filters mismatched puzzleId (fresh & cached), and sanitizes structured fields'
     );
   }
 

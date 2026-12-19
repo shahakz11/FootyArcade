@@ -272,34 +272,14 @@ FootyUI.bootGamePermalink(
 
       // Real-time Cloud Synchronization of Community VAR Overrides
       if (FootyUI.syncPuzzleOverrides) {
-        const expectedPuzzleId = String(puzzleId || '').trim();
         FootyUI.syncPuzzleOverrides('player_chain', puzzleId, (overrides) => {
           if (!activeGameData || !Array.isArray(activeGameData.steps)) return;
           overrides.forEach((ov) => {
             const playerName = ov.player_name;
             if (!playerName) return;
-            if (
-              ov.puzzleId &&
-              expectedPuzzleId &&
-              String(ov.puzzleId).trim() !== expectedPuzzleId
-            ) {
-              return;
-            }
-
-            const explicitStepNum = parseInt(ov.step_number, 10) || 0;
-            let targetStepNum = explicitStepNum;
-            if (!targetStepNum) {
-              const hintText = `${ov.reason || ''} ${ov.stat || ''}`;
-              const stepMatch = hintText.match(/step\s*(\d+)/i);
-              targetStepNum = stepMatch ? parseInt(stepMatch[1], 10) : 0;
-            }
 
             // Skip unscoped overrides instead of injecting into all steps
-            if (targetStepNum <= 0) return;
-
-            const matchedStep =
-              activeGameData.steps.find((s) => Number(s.step_number) === targetStepNum) ||
-              activeGameData.steps[targetStepNum - 1];
+            const matchedStep = FootyUI.resolveOverrideSteps(activeGameData.steps, ov)[0];
             if (!matchedStep || !Array.isArray(matchedStep.valid_players)) return;
 
             const exists = matchedStep.valid_players.some((p) =>
@@ -307,17 +287,7 @@ FootyUI.bootGamePermalink(
             );
             if (!exists) matchedStep.valid_players.push(playerName);
 
-            const inPool = allPlayersList.some(
-              (p) => FootyUI.normalizeStr(p.Name) === FootyUI.normalizeStr(playerName)
-            );
-            if (!inPool) {
-              allPlayersList.push({
-                player_id: ov.player_id != null && ov.player_id !== '' ? ov.player_id : null,
-                Name: playerName,
-                Nationality: ov.nationality || '',
-                Position: 'Player',
-              });
-            }
+            FootyUI.upsertOverridePlayer(allPlayersList, ov);
           });
         });
       }
@@ -959,14 +929,6 @@ FootyUI.bootGamePermalink(
           : String(s || '')
               .toLowerCase()
               .trim();
-      const stripClub = (s) =>
-        normVal(s)
-          .replace(
-            /\b(?:fc|cf|afc|sc|ac|ssc|as|rc|cd|ud|sd|sv|vfb|vfl|rb|tsg|fk|sk|club|de|futbol)\b/g,
-            ' '
-          )
-          .replace(/\s+/g, ' ')
-          .trim();
       const evidenceText = normVal(
         [res.club, res.from_club, res.to_club, res.stat, res.reason].filter(Boolean).join(' ')
       );
@@ -976,7 +938,7 @@ FootyUI.bootGamePermalink(
         const normClub = normVal(clubName);
         if (!normClub) return false;
         if (evidenceText.includes(normClub)) return true;
-        const coreClub = stripClub(clubName);
+        const coreClub = FootyUI.stripClubAffixes(clubName);
         return Boolean(coreClub && coreClub.length >= 3 && evidenceText.includes(coreClub));
       });
       if (!allClubsMatched) {

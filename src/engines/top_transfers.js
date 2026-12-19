@@ -256,16 +256,8 @@ FootyUI.bootGamePermalink(
           const normB = FootyUI.normalizeStr(anchorName || '');
           if (!normA || !normB) return false;
           if (normA === normB) return true;
-          const stripAffix = (s) =>
-            s
-              .replace(
-                /\b(?:fc|cf|afc|sc|ac|ssc|as|rc|cd|ud|sd|sv|vfb|vfl|rb|tsg|fk|sk|club|de|futbol)\b/g,
-                ' '
-              )
-              .replace(/\s+/g, ' ')
-              .trim();
-          const coreA = stripAffix(normA) || normA;
-          const coreB = stripAffix(normB) || normB;
+          const coreA = FootyUI.stripClubAffixes(normA) || normA;
+          const coreB = FootyUI.stripClubAffixes(normB) || normB;
           if (coreA === coreB) return true;
           return (
             coreA.length >= 4 &&

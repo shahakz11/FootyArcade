@@ -937,20 +937,12 @@
 
       // Real-time Cloud Synchronization of Community VAR Overrides
       if (FootyUI.syncPuzzleOverrides) {
-        const expectedPuzzleId = String(puzzleId || '').trim();
         FootyUI.syncPuzzleOverrides(GAME_ID, puzzleId, (overrides) => {
           let changed = false;
           const items = getItems();
           overrides.forEach((ov) => {
             const playerName = ov.player_name;
             if (!playerName) return;
-            if (
-              ov.puzzleId &&
-              expectedPuzzleId &&
-              String(ov.puzzleId).trim() !== expectedPuzzleId
-            ) {
-              return;
-            }
             const exists = items.some(
               (item) => FootyUI.normalizeStr(item.player_name) === FootyUI.normalizeStr(playerName)
             );
@@ -982,11 +974,8 @@
               }
             }
 
-            const inPool = allPlayersPool.some(
-              (p) => FootyUI.normalizeStr(p.Name) === FootyUI.normalizeStr(playerName)
-            );
-            if (!inPool && parsedOv.poolEntry) {
-              allPlayersPool.push(parsedOv.poolEntry);
+            if (parsedOv.poolEntry) {
+              FootyUI.upsertOverridePlayer(allPlayersPool, ov, parsedOv.poolEntry);
             }
             changed = true;
           });
