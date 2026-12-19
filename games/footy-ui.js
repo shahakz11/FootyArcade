@@ -8895,16 +8895,8 @@
 
       if (iconEl) {
         iconEl.setAttribute('aria-hidden', 'true');
-        if (isWin) {
-          iconEl.textContent = 'emoji_events';
-          iconEl.className = 'material-symbols-outlined text-6xl text-accent';
-        } else if (isPartial) {
-          iconEl.textContent = 'military_tech';
-          iconEl.className = 'material-symbols-outlined text-6xl text-amber-400';
-        } else {
-          iconEl.textContent = 'dangerous';
-          iconEl.className = 'material-symbols-outlined text-6xl text-error';
-        }
+        iconEl.textContent = isWin ? 'emoji_events' : isPartial ? 'military_tech' : 'dangerous';
+        iconEl.className = `material-symbols-outlined text-6xl ${isWin ? 'text-accent' : isPartial ? 'text-amber-400' : 'text-error'}`;
       }
       const defaultTitle = isWin
         ? _tKey('outcome_win_title', 'COMPLETED!')
@@ -8931,13 +8923,7 @@
       }
       if (scoreEl) {
         scoreEl.textContent = `${opts.score}/${opts.maxScore}`;
-        if (isPartial) {
-          scoreEl.className = 'font-headline text-2xl sm:text-3xl text-amber-400';
-        } else if (isWin) {
-          scoreEl.className = 'font-headline text-2xl sm:text-3xl text-correct';
-        } else {
-          scoreEl.className = 'font-headline text-2xl sm:text-3xl text-on-surface-variant';
-        }
+        scoreEl.className = `font-headline text-2xl sm:text-3xl ${isPartial ? 'text-amber-400' : isWin ? 'text-correct' : 'text-on-surface-variant'}`;
       }
       if (streakEl) streakEl.textContent = opts.streak;
 
@@ -8950,28 +8936,29 @@
       let gifContainer = $id(cfg.gifContainerId || 'modal-gif-container');
       let gifEl = $id(cfg.gifId || 'modal-gif');
 
-      if (!gifContainer && modal) {
-        if (modalCard) {
-          gifContainer = $el('div');
-          gifContainer.id = cfg.gifContainerId || 'modal-gif-container';
-          gifContainer.className =
-            'w-full max-h-48 sm:max-h-56 rounded-2xl overflow-hidden bg-black/60 border border-white/10 flex items-center justify-center relative my-2 sm:my-3 hidden';
-          gifEl = $el('img');
-          gifEl.id = cfg.gifId || 'modal-gif';
-          gifEl.className =
-            'max-w-full max-h-48 sm:max-h-56 w-auto h-auto object-contain rounded-xl';
-          gifContainer.appendChild(gifEl);
+      if (!gifContainer && modal && modalCard) {
+        gifContainer = $el('div');
+        gifContainer.id = cfg.gifContainerId || 'modal-gif-container';
+        gifContainer.className =
+          'w-full rounded-2xl overflow-hidden bg-black/60 border border-white/10 flex items-center justify-center relative my-2 sm:my-3';
+        gifEl = $el('img');
+        gifEl.id = cfg.gifId || 'modal-gif';
+        gifEl.className = 'max-w-full rounded-xl';
+        gifContainer.appendChild(gifEl);
 
-          const msgElParent = msgEl?.parentElement || titleEl?.parentElement;
-          if (msgElParent && msgElParent.nextSibling) {
-            modalCard.insertBefore(gifContainer, msgElParent.nextSibling);
-          } else {
-            modalCard.appendChild(gifContainer);
-          }
+        const msgElParent = msgEl?.parentElement || titleEl?.parentElement;
+        if (msgElParent && msgElParent.nextSibling) {
+          modalCard.insertBefore(gifContainer, msgElParent.nextSibling);
+        } else {
+          modalCard.appendChild(gifContainer);
         }
       }
 
       if (gifContainer && gifEl) {
+        if (gifEl.getAttribute?.('alt') == null) {
+          gifEl.alt = '';
+          gifEl.setAttribute?.('alt', '');
+        }
         gifContainer.classList.add('hidden');
         gifEl.src = '';
         // Ensure responsive non-crop classes if HTML already had fixed object-cover
@@ -8988,26 +8975,21 @@
         );
 
         const query = buildGiphyQuery(opts);
+        const showGif = (url) => {
+          if (url) {
+            gifEl.src = url;
+            gifContainer.classList.remove('hidden');
+          }
+        };
 
         fetchGiphyGif(query, (gifUrl) => {
           if (gifUrl) {
-            gifEl.src = gifUrl;
-            gifContainer.classList.remove('hidden');
+            showGif(gifUrl);
           } else if (isPartial && query !== 'football applause') {
-            fetchGiphyGif('football applause', (fallbackUrl) => {
-              if (fallbackUrl) {
-                gifEl.src = fallbackUrl;
-                gifContainer.classList.remove('hidden');
-              }
-            });
+            fetchGiphyGif('football applause', showGif);
           } else if (opts.won && query !== 'soccer celebration') {
             // Fallback search if specific GIF not found
-            fetchGiphyGif('soccer celebration', (fallbackUrl) => {
-              if (fallbackUrl) {
-                gifEl.src = fallbackUrl;
-                gifContainer.classList.remove('hidden');
-              }
-            });
+            fetchGiphyGif('soccer celebration', showGif);
           }
         });
       }
