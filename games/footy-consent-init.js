@@ -8,6 +8,38 @@ function gtag() {
 }
 window.gtag = gtag;
 
+(function initFootyDisplayPrefs() {
+  var theme = 'dark';
+  var contrast = 'default';
+  try {
+    var raw = localStorage.getItem('footy_v2_display_prefs');
+    if (raw) {
+      var parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        if (parsed.theme === 'light' || parsed.theme === 'dark') {
+          theme = parsed.theme;
+        }
+        if (parsed.contrast === 'high' || parsed.contrast === 'default') {
+          contrast = parsed.contrast;
+        }
+      }
+    }
+  } catch (e) {}
+
+  var root = typeof document !== 'undefined' ? document.documentElement : null;
+  if (root) {
+    root.setAttribute('data-theme', theme);
+    root.setAttribute('data-contrast', contrast);
+    if (root.classList) {
+      if (theme === 'light') {
+        root.classList.remove('dark');
+      } else {
+        root.classList.add('dark');
+      }
+    }
+  }
+})();
+
 (function initFootyConsent() {
   var storedConsent = null;
   try {

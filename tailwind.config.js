@@ -35,19 +35,21 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        background: '#0e0e0e',
-        surface: '#131313',
-        'surface-container-low': '#1c1b1b',
-        'surface-container': '#201f1f',
-        'surface-container-high': '#2a2a2a',
-        'surface-container-highest': '#353534',
-        'on-background': '#e5e2e1',
-        'on-surface-variant': '#a3a3a3',
-        primary: '#efffe3',
+        background: 'rgba(var(--fa-bg-rgb, 14, 14, 14), <alpha-value>)',
+        surface: 'rgba(var(--fa-surface-rgb, 19, 19, 19), <alpha-value>)',
+        'surface-container-low': 'rgba(var(--fa-surface-low-rgb, 28, 27, 27), <alpha-value>)',
+        'surface-container': 'rgba(var(--fa-surface-container-rgb, 32, 31, 31), <alpha-value>)',
+        'surface-container-high': 'rgba(var(--fa-surface-high-rgb, 42, 42, 42), <alpha-value>)',
+        'surface-container-highest':
+          'rgba(var(--fa-surface-highest-rgb, 53, 53, 52), <alpha-value>)',
+        'on-background': 'rgba(var(--fa-on-bg-rgb, 229, 226, 225), <alpha-value>)',
+        'on-surface-variant':
+          'rgba(var(--fa-on-surface-variant-rgb, 163, 163, 163), <alpha-value>)',
+        primary: 'rgba(var(--fa-primary-rgb, 239, 255, 227), <alpha-value>)',
         accent: 'rgba(var(--fa-accent-rgb, 57, 255, 20), <alpha-value>)',
         'primary-container': 'rgba(var(--fa-accent-rgb, 57, 255, 20), <alpha-value>)',
         correct: 'rgba(var(--fa-correct-rgb, 34, 197, 94), <alpha-value>)',
-        error: '#ff4d4d',
+        error: 'rgba(var(--fa-error-rgb, 255, 77, 77), <alpha-value>)',
       },
       fontFamily: {
         headline: ['Anton', 'sans-serif'],

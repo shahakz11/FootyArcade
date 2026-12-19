@@ -5,7 +5,7 @@ import { FootyAnnouncer, FootyDialog } from './accessibility.js';
 import { FootyStorage } from './storage.js';
 import { getActiveGameMetadata, detachGameStartListeners, trackEvent } from './analytics.js';
 import { FootyDailyProgress } from './daily-progress.js';
-import { share, shareWhatsApp, buildEmojiGrid } from './share.js';
+import { share, shareWhatsApp, buildEmojiGrid, remapEmojiGrid } from './share.js';
 
 // ────────────────────────────────────────────────────────
 // 3. FootyModal — End-game modal (success / failure)
@@ -433,8 +433,9 @@ export function FootyModal(cfg) {
 
     // Results Emoji Preview Container
     let emojiPreviewEl = $id('modal-emoji-preview');
-    const emojiGrid =
-      opts.customEmojiGrid || buildEmojiGrid(opts.score, opts.maxScore, opts.won, isPartial);
+    const emojiGrid = opts.customEmojiGrid
+      ? remapEmojiGrid(opts.customEmojiGrid)
+      : buildEmojiGrid(opts.score, opts.maxScore, opts.won, isPartial);
     const bitWrapper = $id('bit-wrapper');
 
     // Reset any prior manual copy box when opening modal fresh

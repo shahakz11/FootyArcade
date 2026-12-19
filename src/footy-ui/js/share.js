@@ -4,6 +4,7 @@ import { runtimeState } from './state.js';
 import { GAMES_REGISTRY } from './registry.js';
 import { toast } from './notifications.js';
 import { getActiveGameMetadata, trackEvent } from './analytics.js';
+import { getDisplayPrefs } from './settings.js';
 
 // ────────────────────────────────────────────────────────
 // 4. FootyShare — Standardised Game-Specific Share Cards
@@ -145,7 +146,9 @@ export function buildShareText(opts, source) {
 
   let titleLine;
   let subLine = '';
-  const emojiGrid = opts.customEmojiGrid || buildEmojiGrid(score, maxScore, won, isPartial);
+  const emojiGrid = opts.customEmojiGrid
+    ? remapEmojiGrid(opts.customEmojiGrid)
+    : buildEmojiGrid(score, maxScore, won, isPartial);
   let statusLine;
   const challengeLine = isEs
     ? _tKey('share_challenge', '¿Puedes superar mi puntuación?')
@@ -501,6 +504,19 @@ export function shareWhatsApp(opts) {
   );
 }
 
+export function remapEmojiGrid(gridStr) {
+  if (!gridStr) return '';
+  const prefs = getDisplayPrefs();
+  let out = String(gridStr);
+  if (prefs.contrast === 'high') {
+    out = out.replace(/🟩/g, '🟧').replace(/🟨/g, '🟦');
+  }
+  if (prefs.theme === 'light') {
+    out = out.replace(/⬛/g, '⬜');
+  }
+  return out;
+}
+
 export function buildEmojiGrid(score, maxScore, won, isPartial = false) {
   const cells = [];
   for (let i = 0; i < maxScore; i++) {
@@ -510,7 +526,7 @@ export function buildEmojiGrid(score, maxScore, won, isPartial = false) {
   for (let i = 0; i < cells.length; i += 5) {
     rows.push(cells.slice(i, i + 5).join(''));
   }
-  return rows.join('\n');
+  return remapEmojiGrid(rows.join('\n'));
 }
 
 function _showManualCopyBox(text) {
