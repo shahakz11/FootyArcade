@@ -523,8 +523,10 @@ def get_config_path(root_dir=None, for_writing=False):
 
 def load_aliases_config(root_dir=None):
     """
-    Load aliases_config.json from data/ (or legacy private/) folder.
+    Load aliases_config.json from data/ (or legacy private/) folder via the shared
+    stat-keyed JSON cache.
     If missing or invalid, returns an empty default schema.
+    Callers must treat the returned dict as read-only (copy before mutating).
     """
     path = get_config_path(root_dir)
     default_cfg = {
@@ -537,25 +539,50 @@ def load_aliases_config(root_dir=None):
         return default_cfg
 
     try:
-        with open(path, "r", encoding="utf-8") as f:
-            data = json.load(f)
-            if not isinstance(data, dict):
-                return default_cfg
-            if "clubs" not in data or not isinstance(data["clubs"], dict):
-                data["clubs"] = default_cfg["clubs"]
-            if "groups" not in data["clubs"] or not isinstance(data["clubs"]["groups"], list):
-                data["clubs"]["groups"] = []
-            if "hidden_standalone" not in data["clubs"] or not isinstance(
-                data["clubs"]["hidden_standalone"], list
-            ):
-                data["clubs"]["hidden_standalone"] = []
-            if "players" not in data or not isinstance(data["players"], dict):
-                data["players"] = default_cfg["players"]
-            if "groups" not in data["players"] or not isinstance(data["players"]["groups"], list):
-                data["players"]["groups"] = []
-            if "hidden" not in data["players"] or not isinstance(data["players"]["hidden"], list):
-                data["players"]["hidden"] = []
+        try:
+            from scripts.player_catalog_cache import load_json_cached
+        except ImportError:
+            from player_catalog_cache import load_json_cached
+
+        data = load_json_cached(path)
+        if not isinstance(data, dict):
+            return default_cfg
+
+        clubs = data.get("clubs")
+        players = data.get("players")
+        clubs_ok = (
+            isinstance(clubs, dict)
+            and isinstance(clubs.get("groups"), list)
+            and isinstance(clubs.get("hidden_standalone"), list)
+        )
+        players_ok = (
+            isinstance(players, dict)
+            and isinstance(players.get("groups"), list)
+            and isinstance(players.get("hidden"), list)
+        )
+        if clubs_ok and players_ok:
             return data
+
+        normalized = dict(data)
+        if not isinstance(clubs, dict):
+            normalized["clubs"] = default_cfg["clubs"]
+        else:
+            norm_clubs = dict(clubs)
+            if not isinstance(norm_clubs.get("groups"), list):
+                norm_clubs["groups"] = []
+            if not isinstance(norm_clubs.get("hidden_standalone"), list):
+                norm_clubs["hidden_standalone"] = []
+            normalized["clubs"] = norm_clubs
+        if not isinstance(players, dict):
+            normalized["players"] = default_cfg["players"]
+        else:
+            norm_players = dict(players)
+            if not isinstance(norm_players.get("groups"), list):
+                norm_players["groups"] = []
+            if not isinstance(norm_players.get("hidden"), list):
+                norm_players["hidden"] = []
+            normalized["players"] = norm_players
+        return normalized
     except Exception as e:
         print(f"[alias_utils] Warning: Error reading {path}: {e}")
         return default_cfg
@@ -571,6 +598,15 @@ def save_aliases_config(config, root_dir=None):
     with open(tmp_path, "w", encoding="utf-8") as f:
         json.dump(config, f, indent=2, ensure_ascii=False)
     os.replace(tmp_path, path)
+    try:
+        from scripts.player_catalog_cache import evict_json_cache_path
+    except ImportError:
+        try:
+            from player_catalog_cache import evict_json_cache_path
+        except ImportError:
+            evict_json_cache_path = None
+    if evict_json_cache_path is not None:
+        evict_json_cache_path(path)
     return True
 
 
@@ -1340,7 +1376,9 @@ def separate_alias(
     """
     is_custom_config = config is not None
     if config is None:
-        config = load_aliases_config(root_dir)
+        import copy
+
+        config = copy.deepcopy(load_aliases_config(root_dir))
 
     target_key = "players" if entity_type == "players" else "clubs"
     groups = config.get(target_key, {}).get("groups", [])
