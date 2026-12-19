@@ -113,18 +113,18 @@ class TestFocusIndicatorAccessibility(unittest.TestCase):
             "Shared :focus-visible rule must set dark #0b0d0e inner separation halo",
         )
 
-        # Guardrail: no :focus-visible block may suppress focus outlines (Failure F78)
-        for m in re.finditer(r"([^{}]+:focus-visible[^{}]*)\{([^}]+)\}", self.css):
-            block = m.group(2)
-            self.assertNotRegex(
-                block,
-                r"outline\s*:\s*(none|0)\b",
-                f"Focus-visible rule {m.group(1).strip()} must not remove outlines (F78)",
-            )
+        # Guardrail: no rule in games/footy-ui.css may suppress focus outlines (Failure F78)
+        css_no_comments = re.sub(r"/\*[\s\S]*?\*/", "", self.css)
+        self.assertNotRegex(
+            css_no_comments,
+            r"\boutline\s*:\s*(?:none|0)(?:\s*!important)?\s*(?:;|\}|$)",
+            "games/footy-ui.css must not remove outlines with `outline: none` or `outline: 0` (F78)",
+        )
 
-        # Element-qualified form input focus rules must remain preserved over Tailwind Play CDN
+        # Element-qualified form input focus rules must remain preserved over Tailwind Play CDN / Forms
         self.assertIn("input#guess-input:focus-visible", self.css)
         self.assertIn("input.fa-feedback-input:focus-visible", self.css)
+        self.assertIn("textarea.fa-manual-copy-textarea:focus-visible", self.css)
 
     def test_no_transition_all_on_focusable_shared_classes(self):
         focusable_classes = [
@@ -148,6 +148,11 @@ class TestFocusIndicatorAccessibility(unittest.TestCase):
         self.assertIsNotNone(match, "@media (forced-colors: active) block must exist")
         block = match.group(1)
         self.assertIn(":focus-visible", block, "forced-colors block must style :focus-visible")
+        self.assertIn(
+            "textarea.fa-manual-copy-textarea:focus-visible",
+            block,
+            "forced-colors block must style textarea.fa-manual-copy-textarea:focus-visible",
+        )
         self.assertRegex(
             block,
             r"outline\s*:\s*2px\s+solid\s+(Highlight|CanvasText)\s*;",

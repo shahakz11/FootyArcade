@@ -1350,6 +1350,7 @@ input#guess-input:focus-visible,
 input.fa-feedback-input:focus-visible,
 select.fa-feedback-input:focus-visible,
 textarea.fa-feedback-input:focus-visible,
+textarea.fa-manual-copy-textarea:focus-visible,
 .fa-feedback-input:focus-visible {
   outline: 2px solid rgb(var(--fa-accent-rgb, 0, 240, 255));
   outline-offset: 2px;
@@ -2369,7 +2370,8 @@ footer {
   }
 }
 @media (forced-colors: active) {
-  :where(a, button, summary, input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible {
+  :where(a, button, summary, input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible,
+  textarea.fa-manual-copy-textarea:focus-visible {
     outline: 2px solid CanvasText;
     outline: 2px solid Highlight;
     outline-offset: 2px;
@@ -3146,11 +3148,9 @@ footer {
   font-size: 0.75rem;
   line-height: 1.4;
   resize: none;
-  outline: none;
 }
 .fa-manual-copy-textarea:focus {
   border-color: rgb(var(--fa-accent-rgb, 0, 229, 255));
-  box-shadow: 0 0 0 2px rgba(var(--fa-accent-rgb, 0, 229, 255), 0.25);
 }
 .fa-modal-secondary-actions {
   display: grid !important;

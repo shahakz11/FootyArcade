@@ -691,6 +691,7 @@ export function FootyModal(cfg) {
             trackEvent('archive_replay_click', {
               game_id: archiveGameId,
               days_ago: daysAgo,
+              extraDetails: 'surface: end_modal',
             });
           });
           container.appendChild(a);
