@@ -446,35 +446,30 @@ class TestPlayedWithCLIAndContracts(unittest.TestCase):
             self.assertEqual(height, 1920)
             self.assertEqual(fps, 30)
 
-    def test_render_played_with_video_temp_raw_cleanup_on_error(self):
-        """Verifies temp_raw file is removed even when FFmpeg muxing fails."""
+    def test_render_played_with_video_pipe_cleanup_on_error(self):
+        """Verifies FFmpeg pipe closes stdin, releases capture, and raises RuntimeError on failure."""
         if rps is None or not hasattr(rps, "render_played_with_video"):
             self.skipTest("render_played_with_short.render_played_with_video not available")
 
         puzzle = {"game_day": 1, "mystery_player": "Test", "steps": []}
-        temp_files_created = []
-        original_named_temp = rps.tempfile.NamedTemporaryFile
-
-        def tracking_temp_file(*args, **kwargs):
-            tmp = original_named_temp(*args, **kwargs)
-            temp_files_created.append(tmp.name)
-            return tmp
+        mock_proc = MagicMock()
+        mock_proc.stdin = MagicMock(closed=False)
+        mock_proc.stderr = MagicMock()
+        mock_proc.stderr.read.return_value = b"FFmpeg simulated failure"
+        mock_proc.returncode = 1
 
         with (
-            patch("tempfile.NamedTemporaryFile", side_effect=tracking_temp_file),
             patch("cv2.VideoCapture") as mock_cap,
-            patch("cv2.VideoWriter"),
             patch(
                 "render_played_with_short.render_played_with_frame",
                 return_value=Image.new("RGB", (100, 100)),
             ),
             patch("os.path.exists", return_value=True),
-            patch("subprocess.run") as mock_subproc,
+            patch("subprocess.Popen", return_value=mock_proc),
         ):
             mock_cap.return_value.isOpened.return_value = True
             mock_cap.return_value.read.return_value = (True, None)
-            mock_subproc.return_value = MagicMock(returncode=1, stderr=b"FFmpeg simulated failure")
-            with self.assertRaises(RuntimeError):
+            with self.assertRaises(RuntimeError) as ctx:
                 rps.render_played_with_video(
                     puzzle_data=puzzle,
                     output_path="/tmp/test_should_fail.mp4",
@@ -483,11 +478,10 @@ class TestPlayedWithCLIAndContracts(unittest.TestCase):
                     duration=7.5,
                 )
 
-        self.assertGreater(len(temp_files_created), 0)
-        for tf in temp_files_created:
-            self.assertFalse(
-                os.path.exists(tf), f"Orphaned temporary file was not cleaned up: {tf}"
-            )
+        self.assertIn("FFmpeg simulated failure", str(ctx.exception))
+        mock_proc.stdin.close.assert_called_once()
+        mock_proc.wait.assert_called_once()
+        mock_cap.return_value.release.assert_called_once()
 
 
 if __name__ == "__main__":

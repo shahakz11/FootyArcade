@@ -66,6 +66,12 @@ class TestFfmpegDiscovery(unittest.TestCase):
 
 
 class TestGetFont(unittest.TestCase):
+    def setUp(self):
+        rh.get_font.cache_clear()
+
+    def tearDown(self):
+        rh.get_font.cache_clear()
+
     def test_get_font_prefers_base_dir_assets_fonts(self):
         try:
             from PIL import ImageFont  # noqa: F401
@@ -142,6 +148,23 @@ class TestGetFont(unittest.TestCase):
         font_bold = rh.get_font(28, bold=True)
         self.assertIsNotNone(font_reg)
         self.assertIsNotNone(font_bold)
+
+    def test_get_font_lru_cache_hits(self):
+        try:
+            from PIL import ImageFont  # noqa: F401
+        except ImportError:
+            self.skipTest("Pillow not installed in this Python environment")
+
+        rh.get_font.cache_clear()
+        f1 = rh.get_font(40, bold=True)
+        info_after_first = rh.get_font.cache_info()
+        f2 = rh.get_font(40, bold=True)
+        info_after_second = rh.get_font.cache_info()
+
+        self.assertIs(f1, f2)
+        self.assertEqual(info_after_first.misses, 1)
+        self.assertEqual(info_after_second.hits, 1)
+        self.assertEqual(info_after_second.misses, 1)
 
 
 class TestDrawTextWithOutlineAndShadow(unittest.TestCase):
@@ -260,6 +283,50 @@ class TestCenterCropAndFill(unittest.TestCase):
         exact = np.full((240, 320, 3), 77, dtype=np.uint8)
         out_exact = rh.center_crop_and_fill(exact, 320, 240)
         self.assertEqual(out_exact.shape, (240, 320, 3))
+
+    def test_center_crop_occurs_before_resize(self):
+        try:
+            import cv2
+            import numpy as np
+        except ImportError:
+            self.skipTest("OpenCV / NumPy not installed in this Python environment")
+
+        # 1920x1080 landscape -> 1080x1920 portrait should crop to ~608x1080 BEFORE cv2.resize
+        landscape = np.zeros((1080, 1920, 3), dtype=np.uint8)
+        seen_inputs = []
+        real_resize = cv2.resize
+
+        def _spy_resize(src, dsize, *args, **kwargs):
+            seen_inputs.append((src.shape[1], src.shape[0], dsize))
+            return real_resize(src, dsize, *args, **kwargs)
+
+        with patch("cv2.resize", side_effect=_spy_resize):
+            out = rh.center_crop_and_fill(landscape, 1080, 1920)
+
+        self.assertEqual(out.shape, (1920, 1080, 3))
+        self.assertEqual(len(seen_inputs), 1)
+        src_w, src_h, dsize = seen_inputs[0]
+        self.assertEqual(src_h, 1080)
+        self.assertEqual(src_w, 608)
+        self.assertEqual(dsize, (1080, 1920))
+
+    def test_center_crop_and_fill_pil_preserves_aspect_ratio(self):
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("Pillow not installed in this Python environment")
+
+        # 16:9 image with red left/right margins and green center strip
+        img = Image.new("RGB", (1600, 900), (255, 0, 0))
+        for x in range(700, 900):
+            for y in range(900):
+                img.putpixel((x, y), (0, 255, 0))
+        fitted = rh.center_crop_and_fill_pil(img, 1080, 1920)
+        self.assertEqual(fitted.size, (1080, 1920))
+        # Center pixel must remain green; far edges of the 16:9 source must be cropped away
+        center_px = fitted.getpixel((540, 960))
+        self.assertGreater(center_px[1], 200)
+        self.assertLess(center_px[0], 50)
 
 
 class TestGetNMinus2Date(unittest.TestCase):
@@ -381,23 +448,23 @@ class TestFfmpegCommandBuilders(unittest.TestCase):
         with open(ugc_path, "r", encoding="utf-8") as f:
             tree = ast.parse(f.read(), filename="render_ugc_short.py")
 
-        mux_calls = [
+        pipe_calls = [
             node
             for node in ast.walk(tree)
             if isinstance(node, ast.Call)
             and isinstance(node.func, ast.Name)
-            and node.func.id == "build_h264_mux_cmd"
+            and node.func.id == "build_rawvideo_pipe_cmd"
         ]
         self.assertGreaterEqual(
-            len(mux_calls),
+            len(pipe_calls),
             1,
-            "render_ugc_short.py must call build_h264_mux_cmd()",
+            "render_ugc_short.py must call build_rawvideo_pipe_cmd()",
         )
-        for call in mux_calls:
+        for call in pipe_calls:
             loop_kw = next((kw for kw in call.keywords if kw.arg == "loop_audio"), None)
             self.assertIsNotNone(
                 loop_kw,
-                "render_ugc_short.py must explicitly pass loop_audio to build_h264_mux_cmd()",
+                "render_ugc_short.py must explicitly pass loop_audio to build_rawvideo_pipe_cmd()",
             )
             self.assertIsInstance(loop_kw.value, ast.Constant)
             self.assertIs(
@@ -451,6 +518,14 @@ class TestFfmpegCommandBuilders(unittest.TestCase):
                 "flight.mp4",
             ],
         )
+
+    def test_build_rawvideo_pipe_cmd_defaults_to_faststart_true(self):
+        cmd = rh.build_rawvideo_pipe_cmd(
+            "default_faststart.mp4",
+            ffmpeg_exe="/usr/bin/ffmpeg",
+        )
+        self.assertIn("-movflags", cmd)
+        self.assertEqual(cmd[cmd.index("-movflags") + 1], "+faststart")
 
     def test_build_rawvideo_pipe_cmd_without_audio_with_faststart(self):
         cmd = rh.build_rawvideo_pipe_cmd(
