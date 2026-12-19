@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-    <title>Archive #47 | Inverse Football Trivia Quiz - Anyone But | Playmaker</title>
+    <title>Archive #48 | Inverse Football Trivia Quiz - Anyone But | Playmaker</title>
     <meta name="description" content="Name qualifying soccer players across 3 criteria tables except today's excluded star. Play this free daily inverse football trivia on Playmaker."/>
     <meta name="keywords" content="anyone but, football trivia, soccer quiz, daily football puzzle, transfer quiz, inverse trivia, playmaker"/>
     <meta name="robots" content="noindex, follow"/>
@@ -23,7 +23,7 @@
     <link rel="apple-touch-icon" sizes="180x180" href="../assets/apple-touch-icon.png"/>
 
     <!-- Social Share Preview (OpenGraph / Twitter) -->
-    <meta property="og:title" content="Archive #47 | Inverse Football Trivia Quiz - Anyone But | Playmaker"/>
+    <meta property="og:title" content="Archive #48 | Inverse Football Trivia Quiz - Anyone But | Playmaker"/>
     <meta property="og:description" content="Name qualifying soccer players across 3 criteria tables except today's excluded star. Play this free daily inverse football trivia on Playmaker."/>
     <meta property="og:image" content="https://playmaker.best/assets/social_share.png"/>
     <meta property="og:image:secure_url" content="https://playmaker.best/assets/social_share.png"/>
@@ -37,7 +37,7 @@
     <meta property="og:locale:alternate" content="es_ES"/>
     <meta name="twitter:card" content="summary_large_image"/>
     <meta name="twitter:site" content="@best.playmaker"/>
-    <meta name="twitter:title" content="Archive #47 | Inverse Football Trivia Quiz - Anyone But | Playmaker"/>
+    <meta name="twitter:title" content="Archive #48 | Inverse Football Trivia Quiz - Anyone But | Playmaker"/>
     <meta name="twitter:description" content="Name qualifying soccer players across 3 criteria tables except today's excluded star. Play this free daily inverse football trivia on Playmaker."/>
     <meta name="twitter:image" content="https://playmaker.best/assets/social_share.png"/>
 
@@ -690,13 +690,14 @@
     <!-- Shared component libraries -->
     <script src="../games/footy-i18n.min.js?v=17"></script>
     <script src="../games/footy-ui.min.js?v=17"></script>
+    <script src="../games/footy-permalink.min.js?v=17"></script>
 
     
     <script id="daily-game-data">
-        const DAILY_ANYONEBUT_GAME = {"excluded_player": "Paul Pogba", "excluded_player_id": 122153, "total_tables": 3, "tables": [{"table_number": 1, "label": "French who played for Manchester United", "answer_count": 13, "answers": ["Anthony Martial", "David Bellion", "Eric Cantona", "Fabien Barthez", "Gabriel Obertan", "Laurent Blanc", "Leny Yoro", "Louis Saha", "Mikaël Silvestre", "Morgan Schneiderlin", "Patrice Evra", "Raphaël Varane", "Willy Kambwala"]}, {"table_number": 2, "label": "Played for BOTH Juventus \u0026 Manchester United", "answer_count": 7, "answers": ["Carlos Tevez", "Cristiano Ronaldo", "Edwin van der Sar", "Matthijs de Ligt", "Patrice Evra", "Zlatan Ibrahimović", "Ángel Di María"]}, {"table_number": 3, "label": "Played for Manchester United (peak market value ≥ €80M)", "answer_count": 9, "answers": ["Bruno Fernandes", "Bryan Mbeumo", "Casemiro", "Christian Eriksen", "Cristiano Ronaldo", "Jadon Sancho", "Marcus Rashford", "Raphaël Varane", "Romelu Lukaku"]}]};
+        const DAILY_ANYONEBUT_GAME = {"excluded_player": "Arturo Vidal", "excluded_player_id": 37666, "total_tables": 3, "tables": [{"table_number": 1, "label": "Played for BOTH Barcelona \u0026 Bayern Munich", "answer_count": 6, "answers": ["João Cancelo", "Mark van Bommel", "Pepe Reina", "Philippe Coutinho", "Robert Lewandowski", "Thiago Alcántara"]}, {"table_number": 2, "label": "Played for BOTH Barcelona \u0026 Juventus", "answer_count": 13, "answers": ["Arthur Melo", "Dani Alves", "Edgar Davids", "Gianluca Zambrotta", "João Cancelo", "Lilian Thuram", "Martín Cáceres", "Michael Laudrup", "Miralem Pjanić", "Neto", "Thierry Henry", "Wojciech Szczesny", "Zlatan Ibrahimović"]}, {"table_number": 3, "label": "Played for BOTH Bayern Munich \u0026 Juventus", "answer_count": 13, "answers": ["Douglas Costa", "Emre Can", "Hasan Salihamidzic", "João Cancelo", "Jürgen Kohler", "Kingsley Coman", "Luca Toni", "Lúcio", "Mario Mandzukic", "Matthijs de Ligt", "Medhi Benatia", "Robert Kovac", "Stefan Reuter"]}]};
         const GAME_NOTE = "Official appearances and transfers from 1990 up to June 2026.";
-        const PUZZLE_NUMBER    = 47;
-        const PUZZLE_ID        = 47;
+        const PUZZLE_NUMBER    = 48;
+        const PUZZLE_ID        = 48;
         const IS_BACK_IN_TIME  = true;
         const MAX_BACK_DAYS    = 7;
         const DAY_OFFSET       = 2;
@@ -708,9 +709,15 @@
         const ACCENT_HEX    = '#ff6699';
         const INITIAL_LIVES = 5;
 
-        const activeGameData = typeof DAILY_ANYONEBUT_GAME !== 'undefined' ? DAILY_ANYONEBUT_GAME : null;
-        const puzzleNum      = typeof PUZZLE_NUMBER !== 'undefined' ? PUZZLE_NUMBER : 1;
-        const isBackInTime   = typeof IS_BACK_IN_TIME !== 'undefined' ? IS_BACK_IN_TIME : false;
+        FootyUI.bootGamePermalink({
+            gameId: GAME_ID,
+            embeddedData: typeof DAILY_ANYONEBUT_GAME !== 'undefined' ? DAILY_ANYONEBUT_GAME : null,
+            embeddedPuzzleNum: typeof PUZZLE_NUMBER !== 'undefined' ? PUZZLE_NUMBER : 1,
+            embeddedPuzzleId: typeof PUZZLE_ID !== 'undefined' ? PUZZLE_ID : undefined,
+            embeddedIsBackInTime: typeof IS_BACK_IN_TIME !== 'undefined' ? IS_BACK_IN_TIME : false,
+            embeddedDayOffset: typeof DAY_OFFSET !== 'undefined' ? DAY_OFFSET : 0,
+            maxBackDays: typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7,
+        }, ({ gameData: activeGameData, puzzleNum, isBackInTime, dayOffset }) => {
         const maxBackDays    = typeof MAX_BACK_DAYS !== 'undefined' ? MAX_BACK_DAYS : 7;
         const allPlayersList = typeof ALL_PLAYERS !== 'undefined' ? [...ALL_PLAYERS] : [];
         if (activeGameData) {
@@ -742,7 +749,7 @@
         // FootyUI Controller Instances
         let dropdown, livesCtrl, wrongGuessesCtrl, modal, storage;
 
-        document.addEventListener('DOMContentLoaded', () => {
+        (document.readyState === 'loading' ? (fn) => document.addEventListener('DOMContentLoaded', fn) : (fn) => fn())(() => {
             FootyUI.initAccentColor(ACCENT_HEX);
 
             storage = new FootyUI.FootyStorage(GAME_ID);
@@ -872,38 +879,17 @@
         }
 
         function setupNavButtons() {
-            const backBtn = document.getElementById('nav-back-btn');
-            const frontBtn = document.getElementById('nav-front-btn');
-
-            let currentOffset = 0;
-            if (typeof DAY_OFFSET === 'number' && !Number.isNaN(DAY_OFFSET)) {
-                currentOffset = DAY_OFFSET;
-            } else {
-                const match = window.location.pathname.match(/_d(\d+)(?:\.html)?(?:$|[?#])/);
-                if (match) {
-                    currentOffset = parseInt(match[1], 10);
-                }
-            }
-
-            if (backBtn) {
-                if (currentOffset < maxBackDays && puzzleNum > 1) {
-                    backBtn.href = `${GAME_ID}_d${currentOffset + 1}.html`;
-                    backBtn.classList.remove('opacity-30', 'pointer-events-none');
-                } else {
-                    backBtn.removeAttribute('href');
-                    backBtn.classList.add('opacity-30', 'pointer-events-none');
-                }
-            }
-
-            if (frontBtn) {
-                if (currentOffset > 0) {
-                    frontBtn.href = currentOffset === 1 ? `${GAME_ID}.html` : `${GAME_ID}_d${currentOffset - 1}.html`;
-                    frontBtn.classList.remove('opacity-30', 'pointer-events-none');
-                } else {
-                    frontBtn.removeAttribute('href');
-                    frontBtn.classList.add('opacity-30', 'pointer-events-none');
-                }
-            }
+            const resolvedOffset =
+                typeof dayOffset === 'number' && !Number.isNaN(dayOffset)
+                    ? dayOffset
+                    : (typeof DAY_OFFSET === 'number' && !Number.isNaN(DAY_OFFSET) ? DAY_OFFSET : undefined);
+            FootyUI.initDayNavigation({
+                gameId: GAME_ID,
+                puzzleNum,
+                dayOffset: resolvedOffset,
+                maxBackDays,
+                isBackInTime,
+            });
         }
 
         function getHintText(name) {
@@ -1811,6 +1797,7 @@
                 return '⬛';
             }).join('');
         }
+        });
     </script>
 </body>
 </html>

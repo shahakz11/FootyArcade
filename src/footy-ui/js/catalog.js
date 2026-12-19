@@ -430,6 +430,7 @@ export const FootyCatalog = (function () {
     getLoadedItems,
     findCached,
     resolveMatch,
+    getConfig,
     configure,
     clearCache,
   };

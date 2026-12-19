@@ -37,8 +37,9 @@ const FOOTY_UI_JS_MODULES = [
 ];
 
 const STANDALONE_TARGETS = [
-  { src: 'games/footy-i18n.js', out: 'games/footy-i18n.min.js', js: true },
+  { src: 'games/footy-i18n.js', out: 'games/footy-i18n.min.js', js: true, compactI18n: true },
   { src: 'games/footy-lobby.js', out: 'games/footy-lobby.min.js', js: true },
+  { src: 'games/footy-permalink.js', out: 'games/footy-permalink.min.js', js: true },
 ];
 
 function compactHtmlTemplateWhitespace(code) {
@@ -137,10 +138,46 @@ function buildFootyUiCss() {
   ];
 }
 
+function compactI18nSource(rawSource) {
+  const vm = require('vm');
+  const sb = { window: {}, document: {}, location: { pathname: '/' } };
+  vm.runInNewContext(rawSource, sb);
+  const T = sb.window.FootyI18n && sb.window.FootyI18n.TRANSLATIONS;
+  if (!T || !T.en || !T.es) return rawSource;
+  const startIdx = rawSource.indexOf('const TRANSLATIONS = {');
+  const endMarker = '\n  };';
+  const endIdx = rawSource.indexOf(endMarker, startIdx);
+  if (startIdx === -1 || endIdx === -1) return rawSource;
+  const paired = {};
+  const keys = new Set([...Object.keys(T.en), ...Object.keys(T.es)]);
+  for (const k of keys) {
+    paired[k] = [T.en[k], T.es[k]];
+  }
+  const replacement =
+    `const TRANSLATIONS = { en: {}, es: {} };\n` +
+    `  for (const [k, v] of Object.entries(${JSON.stringify(paired)})) {\n` +
+    `    if (v[0] !== undefined) TRANSLATIONS.en[k] = v[0];\n` +
+    `    if (v[1] !== undefined) TRANSLATIONS.es[k] = v[1];\n` +
+    `  }`;
+  return rawSource.slice(0, startIdx) + replacement + rawSource.slice(endIdx + endMarker.length);
+}
+
 function buildStandaloneTarget(target) {
   const entry = path.join(ROOT, target.src);
   const outfile = path.join(ROOT, target.out);
-  const result = esbuild.buildSync({
+  let result;
+  if (target.compactI18n) {
+    const compacted = compactI18nSource(fs.readFileSync(entry, 'utf8'));
+    result = esbuild.transformSync(compacted, {
+      loader: 'js',
+      minify: true,
+      target: 'es2022',
+      legalComments: 'none',
+    });
+    let content = compactHtmlTemplateWhitespace(result.code);
+    return [{ relOut: target.out, absOut: outfile, content }];
+  }
+  result = esbuild.buildSync({
     entryPoints: [entry],
     minify: true,
     legalComments: 'none',
