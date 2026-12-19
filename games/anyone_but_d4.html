@@ -108,6 +108,9 @@
             "url": "https://playmaker.best/",
             "logo": "https://playmaker.best/assets/logo.png"
           },
+          "publisher": {
+            "@id": "https://playmaker.best/#organization"
+          },
           "offers": {
             "@type": "Offer",
             "price": "0",
@@ -420,6 +423,37 @@
 <!-- GEO:ARTICLE_END -->
 
         <!-- GEO:HOWTO_FAQ_START -->
+            <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="quick-facts-heading">
+                <h2 id="quick-facts-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
+                    Anyone But Quick Facts
+                </h2>
+                <div class="overflow-x-auto">
+                    <table aria-labelledby="quick-facts-heading" class="w-full text-left text-xs sm:text-sm font-mono text-on-surface-variant">
+                        <tbody class="divide-y divide-white/5">
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Format</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">3-table crossover matrix with multi-hit combo guesses</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Lives</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">5 Lives</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Data Source</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">Transfermarkt (updated to June 2026)</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Daily Reset</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">00:00 UTC</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">7-Day Archive</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">Last 7 days playable</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
             <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="howto-heading">
                 <h2 id="howto-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
                     How to Play Anyone But
@@ -694,7 +728,7 @@
 
     
     <script id="daily-game-data">
-        const DAILY_ANYONEBUT_GAME = {"excluded_player": "Mohammed Kudus", "excluded_player_id": 543499, "total_tables": 3, "tables": [{"table_number": 1, "label": "Played for BOTH Ajax \u0026 Tottenham Hotspur", "answer_count": 12, "answers": ["Christian Eriksen", "Davinson Sánchez", "Edgar Davids", "Jan Vertonghen", "Mido", "Mounir El Hamdaoui", "Rafael van der Vaart", "Steven Bergwijn", "Steven Pienaar", "Teemu Tainio", "Thimothée Atouba", "Toby Alderweireld"]}, {"table_number": 2, "label": "Played for West Ham United (peak market value ≥ €50M)", "answer_count": 7, "answers": ["Carlos Soler", "Declan Rice", "Evan Ferguson", "Jarrod Bowen", "Kalvin Phillips", "Lucas Paquetá", "Mateus Fernandes"]}, {"table_number": 3, "label": "Ghanaian with 50+ career goals", "answer_count": 8, "answers": ["André Ayew", "Antoine Semenyo", "Iñaki Williams", "Jordan Ayew", "Kevin-Prince Boateng", "Michael Essien", "Sulley Muntari", "Thomas Partey"]}]};
+        const DAILY_ANYONEBUT_GAME = {"excluded_player": "Mohammed Kudus", "excluded_player_id": 543499, "total_tables": 3, "tables": [{"table_number": 1, "label": "Played for BOTH Ajax \u0026 Tottenham Hotspur", "answer_count": 12, "answers": ["Christian Eriksen", "Davinson Sánchez", "Edgar Davids", "Jan Vertonghen", "Mido", "Mounir El Hamdaoui", "Rafael van der Vaart", "Steven Bergwijn", "Steven Pienaar", "Teemu Tainio", "Thimothée Atouba", "Toby Alderweireld"]}, {"table_number": 2, "label": "Played for West Ham United (peak market value ≥ €50M)", "answer_count": 7, "answers": ["Carlos Soler", "Declan Rice", "Evan Ferguson", "Jarrod Bowen", "Kalvin Phillips", "Lucas Paquetá", "Mateus Fernandes"]}, {"table_number": 3, "label": "Ghanaian with 50+ career goals", "answer_count": 10, "answers": ["André Ayew", "Antoine Semenyo", "Asamoah Gyan", "Iñaki Williams", "Jordan Ayew", "Joseph Paintsil", "Kevin-Prince Boateng", "Michael Essien", "Sulley Muntari", "Thomas Partey"]}]};
         const GAME_NOTE = "Official appearances and transfers from 1990 up to June 2026.";
         const PUZZLE_NUMBER    = 46;
         const PUZZLE_ID        = 46;

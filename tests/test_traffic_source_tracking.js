@@ -793,7 +793,7 @@ async function runLobbyTrackingTests() {
 }
 
 // Test 16: share() and shareWhatsApp() preserve acquisition trafficSource/urlSource and record shareChannel + method
-{
+async function runShareAttributionTests() {
   const shareEnv = createAnalyticsTestEnv({
     url: 'https://playmaker.best/games/top_transfers.html?utm_source=tiktok&utm_medium=social_share&utm_campaign=top_transfers',
     consent: 'granted',
@@ -809,6 +809,7 @@ async function runLobbyTrackingTests() {
     score: 5,
     maxScore: 5,
   });
+  await new Promise((resolve) => setImmediate(resolve));
 
   const clipWebhook = shareEnv.fetchCalls.find((c) => c.body && c.body.eventName === 'share');
   assert.ok(clipWebhook, 'share() must emit share webhook event');
@@ -893,9 +894,17 @@ async function runLobbyTrackingTests() {
   };
   const headers = gasContext.ensureEventsHeaders(mockEmptySheet);
   assert.strictEqual(headers[20], 'URL Source');
-  assert.strictEqual(headers[headers.length - 3], 'Is Returning Player');
-  assert.strictEqual(headers[headers.length - 2], 'UTM Medium');
-  assert.strictEqual(headers[headers.length - 1], 'UTM Campaign');
+  assert.strictEqual(headers[30], 'Is Returning Player');
+  assert.strictEqual(headers[31], 'UTM Medium');
+  assert.strictEqual(headers[32], 'UTM Campaign');
+  assert.deepStrictEqual(Array.from(headers.slice(33)), [
+    'Share Method',
+    'Share Channel',
+    'Share Surface',
+    'Share URL',
+    'Source Locale',
+    'Target Locale',
+  ]);
 
   // Internal playmaker.best / www.playmaker.best referrers must return '' for URL Source
   for (const internalRef of [
@@ -966,7 +975,8 @@ async function runLobbyTrackingTests() {
   );
 }
 
-runLobbyTrackingTests()
+runShareAttributionTests()
+  .then(() => runLobbyTrackingTests())
   .then(() => {
     console.log('\n🎉 ALL TRAFFIC SOURCE & EVENTS SHEET TESTS PASSED!\n');
   })

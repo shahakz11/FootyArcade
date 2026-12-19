@@ -106,6 +106,9 @@
             "url": "https://playmaker.best/",
             "logo": "https://playmaker.best/assets/logo.png"
           },
+          "publisher": {
+            "@id": "https://playmaker.best/#organization"
+          },
           "offers": {
             "@type": "Offer",
             "price": "0",
@@ -396,6 +399,37 @@
 <!-- GEO:ARTICLE_END -->
 
             <!-- GEO:HOWTO_FAQ_START -->
+            <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="quick-facts-heading">
+                <h2 id="quick-facts-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
+                    This &amp; That Quick Facts
+                </h2>
+                <div class="overflow-x-auto">
+                    <table aria-labelledby="quick-facts-heading" class="w-full text-left text-xs sm:text-sm font-mono text-on-surface-variant">
+                        <tbody class="divide-y divide-white/5">
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Format</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">Dual-criteria intersection board with club and position hints</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Lives</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">5 Lives</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Data Source</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">Transfermarkt &amp; Wikidata (updated to June 2026)</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Daily Reset</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">00:00 UTC</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">7-Day Archive</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">Last 7 days playable</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
             <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="howto-heading">
                 <h2 id="howto-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
                     How to Play This &amp; That
@@ -764,7 +798,7 @@
 
     
     <script id="daily-game-data">
-        const DAILY_THISANDTHAT_GAME = {"category": "club_club", "statement_a": "Played for Real Madrid", "statement_b": "Played for Bayer Leverkusen", "statement_a_es": "Jugó en el Real Madrid", "statement_b_es": "Jugó en el Bayer Leverkusen", "total_answers": 6, "answer_names": ["Dani Carvajal", "Emerson", "Javier Hernández", "Toni Kroos", "Zé Roberto", "Lucas Vázquez"], "answer_details": [{"name": "Dani Carvajal", "nationality": "Spain", "position": "Defender", "market_value": 80000000, "detail_a": "Played for Real Madrid", "detail_b": "Played for Bayer Leverkusen", "detail_a_es": "Jugó en el Real Madrid", "detail_b_es": "Jugó en el Bayer Leverkusen"}, {"name": "Emerson", "nationality": "Brazil", "position": "Midfield", "market_value": 80000000, "detail_a": "Played for Real Madrid", "detail_b": "Played for Bayer Leverkusen", "detail_a_es": "Jugó en el Real Madrid", "detail_b_es": "Jugó en el Bayer Leverkusen"}, {"name": "Javier Hernández", "nationality": "Mexico", "position": "Attack", "market_value": 80000000, "detail_a": "Played for Real Madrid", "detail_b": "Played for Bayer Leverkusen", "detail_a_es": "Jugó en el Real Madrid", "detail_b_es": "Jugó en el Bayer Leverkusen"}, {"name": "Toni Kroos", "nationality": "Germany", "position": "Midfield", "market_value": 80000000, "detail_a": "Played for Real Madrid", "detail_b": "Played for Bayer Leverkusen", "detail_a_es": "Jugó en el Real Madrid", "detail_b_es": "Jugó en el Bayer Leverkusen"}, {"name": "Zé Roberto", "nationality": "Brazil", "position": "Midfield", "market_value": 80000000, "detail_a": "Played for Real Madrid", "detail_b": "Played for Bayer Leverkusen", "detail_a_es": "Jugó en el Real Madrid", "detail_b_es": "Jugó en el Bayer Leverkusen"}, {"name": "Lucas Vázquez", "nationality": "Spain", "position": "Defender", "market_value": 25000000, "detail_a": "Played for Real Madrid", "detail_b": "Played for Bayer Leverkusen", "detail_a_es": "Jugó en el Real Madrid", "detail_b_es": "Jugó en el Bayer Leverkusen"}]};
+        const DAILY_THISANDTHAT_GAME = {"category": "club_club", "statement_a": "Played for Real Madrid", "statement_b": "Played for Bayer Leverkusen", "statement_a_es": "Jugó en el Real Madrid", "statement_b_es": "Jugó en el Bayer Leverkusen", "total_answers": 6, "answer_names": ["Chicharito", "Daniel Carvajal", "Emerson", "Toni Kroos", "Zé Roberto", "Lucas Vázquez"], "answer_details": [{"name": "Chicharito", "nationality": "Mexico", "position": "Attack", "market_value": 80000000}, {"name": "Daniel Carvajal", "nationality": "Spain", "position": "Defender", "market_value": 80000000}, {"name": "Emerson", "nationality": "Brazil", "position": "Midfield", "market_value": 80000000}, {"name": "Toni Kroos", "nationality": "Germany", "position": "Midfield", "market_value": 80000000}, {"name": "Zé Roberto", "nationality": "Brazil", "position": "Midfield", "market_value": 80000000}, {"name": "Lucas Vázquez", "nationality": "Spain", "position": "Defender", "market_value": 25000000}]};
         const GAME_NOTE = "Data updated to June 2026.";
         const PUZZLE_NUMBER    = 48;
         const PUZZLE_ID        = 48;

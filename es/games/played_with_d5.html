@@ -111,6 +111,9 @@
             "url": "https://playmaker.best/es/",
             "logo": "https://playmaker.best/assets/logo.png"
           },
+          "publisher": {
+            "@id": "https://playmaker.best/#organization"
+          },
           "offers": {
             "@type": "Offer",
             "price": "0",
@@ -442,6 +445,37 @@
 <!-- GEO:ARTICLE_END -->
 
             <!-- GEO:HOWTO_FAQ_START -->
+            <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="quick-facts-heading">
+                <h2 id="quick-facts-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
+                    Datos Clave de Jugó Con
+                </h2>
+                <div class="overflow-x-auto">
+                    <table aria-labelledby="quick-facts-heading" class="w-full text-left text-xs sm:text-sm font-mono text-on-surface-variant">
+                        <tbody class="divide-y divide-white/5">
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Formato</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">5 cartas de compañeros ordenadas del 20.º al #1 en partidos compartidos</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Vidas</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">5 Vidas</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Fuente de Datos</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">Transfermarkt (actualizado a junio de 2026)</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Reinicio Diario</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">00:00 UTC</td>
+                            </tr>
+                            <tr>
+                                <th scope="row" class="py-2.5 pr-4 font-bold text-on-background whitespace-nowrap">Archivo de 7 Días</th>
+                                <td class="py-2.5 pl-4 text-on-surface-variant">Últimos 7 días jugables</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
             <section class="bg-surface/60 border border-white/10 rounded-2xl p-5 sm:p-6 space-y-4" aria-labelledby="howto-heading">
                 <h2 id="howto-heading" class="font-headline text-xl uppercase italic text-accent tracking-wide">
                     Cómo jugar a Jugó Con
@@ -1229,6 +1263,7 @@
             }
         }
 
+        window.submitGuess = submitGuess;
         async function submitGuess() {
             if (gameOver || !activeGameData) return;
 

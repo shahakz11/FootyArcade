@@ -381,6 +381,8 @@ export function trackEvent(eventName, params = {}) {
   const meta = getActiveGameMetadata();
   const { urlSource, utmMedium, utmCampaign } = getAttributionContext();
   const shareChannel = params.shareChannel || params.share_channel || '';
+  const shareSurface = params.shareSurface || params.share_surface || '';
+  const shareUrl = params.shareUrl || params.share_url || '';
   const locale = getActiveLocale(params);
 
   let extraDetails = params.extraDetails || '';
@@ -424,7 +426,7 @@ export function trackEvent(eventName, params = {}) {
     utmCampaign,
     referrer: typeof document !== 'undefined' ? document.referrer || '' : '',
     method: params.method || '',
-    shareUrl: params.shareUrl || '',
+    shareUrl,
     timestamp: new Date().toISOString(),
   };
 
@@ -441,8 +443,10 @@ export function trackEvent(eventName, params = {}) {
     'is_returning_player',
     'source_locale',
     'target_locale',
+    'share_surface',
   ];
   if (shareChannel) payload.shareChannel = shareChannel;
+  if (shareSurface) payload.share_surface = shareSurface;
   for (const k of EXTRA_EVENT_KEYS) {
     if (params[k] !== undefined) payload[k] = params[k];
   }
@@ -475,6 +479,7 @@ export function trackEvent(eventName, params = {}) {
       if (payload.utmMedium) gtagParams.utm_medium = payload.utmMedium;
       if (payload.utmCampaign) gtagParams.utm_campaign = payload.utmCampaign;
       if (payload.shareChannel) gtagParams.share_channel = payload.shareChannel;
+      if (payload.shareUrl) gtagParams.share_url = payload.shareUrl;
       for (const k of EXTRA_EVENT_KEYS) {
         if (payload[k] !== undefined) gtagParams[k] = payload[k];
       }
