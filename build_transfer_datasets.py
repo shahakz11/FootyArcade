@@ -3,10 +3,17 @@ import re
 import csv
 import json
 import argparse
-import pandas as pd
 import random
-import kagglehub
 from datetime import datetime
+
+try:
+    import pandas as pd
+except ImportError:
+    pd = None
+try:
+    import kagglehub
+except ImportError:
+    kagglehub = None
 from scripts.alias_utils import (
     load_aliases_config,
     get_club_alias_map,
@@ -405,6 +412,144 @@ def _read_existing_csv_prefix(csv_path, preserve_max_day=180):
     return raw_prefix, header, max_day, existing_df
 
 
+def _load_canonical_transfer_maps(all_clubs_path=None, all_players_path=None):
+    """Load exact primary club/player name sets and alias maps from master catalogs."""
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    if all_clubs_path is None:
+        all_clubs_path = os.path.join(base_dir, "all_clubs.json")
+    if all_players_path is None:
+        all_players_path = os.path.join(base_dir, "all_players.json")
+
+    club_primary_names = set()
+    club_alias_to_primary = {}
+    club_norm_to_primary = {}
+    if os.path.exists(all_clubs_path):
+        with open(all_clubs_path, "r", encoding="utf-8") as f:
+            clubs_raw = json.load(f)
+        # Prefer higher market_value entries when aliases collide
+        clubs_sorted = sorted(
+            [c for c in clubs_raw if isinstance(c, dict) and c.get("name")],
+            key=lambda c: float(c.get("market_value") or 0),
+            reverse=True,
+        )
+        for c in clubs_sorted:
+            primary = str(c["name"]).strip()
+            if not primary:
+                continue
+            club_primary_names.add(primary)
+            pnorm = normalize_search_text(primary)
+            if pnorm and pnorm not in club_norm_to_primary:
+                club_norm_to_primary[pnorm] = primary
+            for alias in c.get("aliases") or []:
+                astr = str(alias or "").strip()
+                if not astr:
+                    continue
+                if astr not in club_alias_to_primary:
+                    club_alias_to_primary[astr] = primary
+                anorm = normalize_search_text(astr)
+                if anorm and anorm not in club_norm_to_primary:
+                    club_norm_to_primary[anorm] = primary
+
+    player_exact_names = set()
+    player_alias_to_primary = {}
+    if os.path.exists(all_players_path):
+        with open(all_players_path, "r", encoding="utf-8") as f:
+            players_raw = json.load(f)
+        players_sorted = sorted(
+            [p for p in players_raw if isinstance(p, dict) and p.get("Name")],
+            key=lambda p: float(p.get("MarketValue") or 0),
+            reverse=True,
+        )
+        for p in players_sorted:
+            primary = str(p["Name"]).strip()
+            if not primary:
+                continue
+            player_exact_names.add(primary)
+            for alias in p.get("Aliases") or p.get("aliases") or []:
+                astr = str(alias or "").strip()
+                if astr and astr not in player_alias_to_primary:
+                    player_alias_to_primary[astr] = primary
+
+    return (
+        club_primary_names,
+        club_alias_to_primary,
+        club_norm_to_primary,
+        player_exact_names,
+        player_alias_to_primary,
+    )
+
+
+def canonicalize_transfer_csv_rows(
+    rows,
+    all_clubs_path=None,
+    all_players_path=None,
+    club_cols=("from_club_name", "to_club_name", "selected_club"),
+):
+    """Canonicalize club and player names in transfer CSV rows in-place without shifting days."""
+    (
+        club_primary_names,
+        club_alias_to_primary,
+        club_norm_to_primary,
+        player_exact_names,
+        player_alias_to_primary,
+    ) = _load_canonical_transfer_maps(
+        all_clubs_path=all_clubs_path, all_players_path=all_players_path
+    )
+    club_updates = 0
+    player_updates = 0
+    for row in rows:
+        for col in club_cols:
+            if col not in row:
+                continue
+            raw_club = (row.get(col) or "").strip()
+            if not raw_club or raw_club in club_primary_names:
+                continue
+            resolved = club_alias_to_primary.get(raw_club) or club_norm_to_primary.get(
+                normalize_search_text(raw_club)
+            )
+            if resolved and resolved != raw_club:
+                row[col] = resolved
+                club_updates += 1
+
+        if "player_name" in row:
+            raw_player = (row.get("player_name") or "").strip()
+            if raw_player and raw_player not in player_exact_names:
+                resolved_p = player_alias_to_primary.get(raw_player)
+                if resolved_p and resolved_p != raw_player:
+                    row["player_name"] = resolved_p
+                    player_updates += 1
+
+    return rows, club_updates, player_updates
+
+
+def canonicalize_existing_transfer_csv(csv_path, all_clubs_path=None, all_players_path=None):
+    """Canonicalize club and player aliases in an existing transfer CSV preserving exact order."""
+    if not os.path.exists(csv_path):
+        return 0, 0
+    with open(csv_path, "rb") as raw_f:
+        raw_bytes = raw_f.read()
+    lineterminator = "\r\n" if b"\r\n" in raw_bytes else "\n"
+
+    with open(csv_path, "r", encoding="utf-8", newline="") as f:
+        reader = csv.DictReader(f)
+        fieldnames = reader.fieldnames
+        rows = list(reader)
+
+    rows, club_updates, player_updates = canonicalize_transfer_csv_rows(
+        rows, all_clubs_path=all_clubs_path, all_players_path=all_players_path
+    )
+
+    with open(csv_path, "w", encoding="utf-8", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames, lineterminator=lineterminator)
+        writer.writeheader()
+        writer.writerows(rows)
+
+    print(
+        f"Canonicalized {club_updates} club entries and {player_updates} player entries in {csv_path}"
+    )
+    return club_updates, player_updates
+
+
 def _has_verified_club_location(club_name, get_club_location_fn):
     if get_club_location_fn is None:
         return True
@@ -441,7 +586,16 @@ def main():
         action="store_true",
         help="Only regenerate daily_scorers_games.csv without rewriting transfer/destination CSVs",
     )
+    parser.add_argument(
+        "--canonicalize-existing",
+        action="store_true",
+        help="Canonicalize club and player aliases in existing transfer CSVs offline",
+    )
     args = parser.parse_args()
+    if args.canonicalize_existing:
+        canonicalize_existing_transfer_csv("daily_transfer_games.csv")
+        canonicalize_existing_transfer_csv("daily_nationality_transfer_games.csv")
+        return
     num_days = args.target_days
     preserve_days = args.preserve_days
     print("Loading davidcariboo/player-scores dataset...")
@@ -1040,6 +1194,7 @@ def main():
     else:
         club_df = pd.concat(all_game_data, ignore_index=True)
         club_df.to_csv("daily_transfer_games.csv", index=False)
+    canonicalize_existing_transfer_csv("daily_transfer_games.csv")
     print(
         f"Successfully generated club game data ({num_days} days, preserved 1..{existing_max_day}) in 'daily_transfer_games.csv'"
     )
@@ -1169,6 +1324,7 @@ def main():
     else:
         nat_df = pd.concat(all_game_data_nationality, ignore_index=True)
         nat_df.to_csv("daily_nationality_transfer_games.csv", index=False)
+    canonicalize_existing_transfer_csv("daily_nationality_transfer_games.csv")
     print(
         f"Successfully generated nationality game data ({num_days} days, preserved 1..{nat_existing_max}) in 'daily_nationality_transfer_games.csv'"
     )
