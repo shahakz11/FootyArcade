@@ -2,7 +2,6 @@
 import { $id, $el, isSpanishLocale, _tKey, escapeStatsHtml } from './core.js';
 import { runtimeState } from './state.js';
 import { GAMES_REGISTRY } from './registry.js';
-import { FootyConsent } from './consent.js';
 import { getActiveGameMetadata, trackEvent } from './analytics.js';
 
 export const CHALLENGE_SCHEMA_VERSION = 1;
@@ -228,6 +227,49 @@ export function getActiveChallenge(gameId, puzzleNum) {
   return null;
 }
 
+export function syncChallengePuzzleNum(puzzleNum, gameId) {
+  const meta = getActiveGameMetadata();
+  const gId = gameId || meta.gameId;
+  const pNum = puzzleNum != null ? Number(puzzleNum) : meta.puzzleNum;
+  if (!gId || gId === 'lobby' || !pNum) return runtimeState.activeChallenge || null;
+
+  const newKey = getChallengeSessionKey(gId, pNum);
+  const current = runtimeState.activeChallenge;
+  if (current && current.gameId === gId) {
+    if (current.puzzleNum !== pNum) {
+      const prevKey = getChallengeSessionKey(gId, current.puzzleNum);
+      if (prevKey && prevKey !== newKey) {
+        try {
+          sessionStorage.removeItem(prevKey);
+        } catch (_) {}
+      }
+      const existing = readSessionChallenge(newKey);
+      const isSameAsStored =
+        existing &&
+        ['score', 'maxScore', 'lives', 'outcome', 'name'].every((f) => existing[f] === current[f]);
+      current.puzzleNum = pNum;
+      if (isSameAsStored && existing.dismissed) {
+        current.dismissed = true;
+        const banner = $id('fa-challenge-banner');
+        if (banner) {
+          if (typeof banner.remove === 'function') banner.remove();
+          else banner.classList?.add('hidden');
+        }
+      }
+      writeSessionChallenge(newKey, current);
+    }
+    return current;
+  }
+
+  const stored = readSessionChallenge(newKey);
+  if (stored) {
+    runtimeState.activeChallenge = stored;
+    renderChallengeBanner(stored);
+    return stored;
+  }
+  return null;
+}
+
 export function dismissChallengeBanner() {
   const banner = $id('fa-challenge-banner');
   if (banner) {
@@ -235,12 +277,19 @@ export function dismissChallengeBanner() {
     else banner.classList?.add('hidden');
   }
   if (runtimeState.activeChallenge) {
+    const wasDismissed = runtimeState.activeChallenge.dismissed;
     runtimeState.activeChallenge.dismissed = true;
     const key = getChallengeSessionKey(
       runtimeState.activeChallenge.gameId,
       runtimeState.activeChallenge.puzzleNum
     );
     writeSessionChallenge(key, runtimeState.activeChallenge);
+    if (!wasDismissed) {
+      trackEvent('challenge_banner_dismissed', {
+        gameId: runtimeState.activeChallenge.gameId,
+        puzzleNum: runtimeState.activeChallenge.puzzleNum,
+      });
+    }
   }
 }
 
@@ -344,6 +393,10 @@ export function initChallenge() {
     const decoded = decodeChallengePayload(rawParam);
     if (!decoded) {
       runtimeState.activeChallenge = null;
+      trackEvent('challenge_link_invalid', {
+        gameId: meta.gameId,
+        puzzleNum: meta.puzzleNum,
+      });
       return null;
     }
     const existing = readSessionChallenge(key);
@@ -358,14 +411,11 @@ export function initChallenge() {
     runtimeState.activeChallenge = record;
     writeSessionChallenge(key, record);
     renderChallengeBanner(record);
-    if (!isSameAsStored && FootyConsent.getConsent() === 'granted') {
+    if (!isSameAsStored) {
       trackEvent('challenge_link_opened', {
         gameId: meta.gameId,
         puzzleNum: meta.puzzleNum,
-        score: decoded.score,
-        maxScore: decoded.maxScore,
-        lives: decoded.lives,
-        outcome: decoded.outcome,
+        extraDetails: `challenger_score: ${decoded.score}/${decoded.maxScore} | challenger_lives: ${decoded.lives} | challenger_outcome: ${decoded.outcome}`,
       });
     }
     return record;

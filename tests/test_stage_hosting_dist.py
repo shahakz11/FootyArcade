@@ -164,13 +164,14 @@ class TestStageHostingDist(unittest.TestCase):
             stage_hosting_dist(repo_root=REPO_ROOT, dist_dir=dist_dir)
 
             # Remove a sw.js precached asset
-            favicon_png = dist_dir / "assets" / "favicon.png"
+            favicon_png = dist_dir / "assets" / "favicon-192.png"
             favicon_bytes = favicon_png.read_bytes()
             favicon_png.unlink()
             errors, _ = verify_staged_dist(dist_dir)
             self.assertTrue(
                 any(
-                    "Service worker precache asset missing" in err and "assets/favicon.png" in err
+                    "Service worker precache asset missing" in err
+                    and "assets/favicon-192.png" in err
                     for err in errors
                 ),
                 f"Expected SW precache error, got {errors}",

@@ -75,7 +75,7 @@ To configure or rotate the `CLASPRC_JSON` GitHub Actions repository secret:
 
 ## Pre-Commit, Linting, Formatting & Typechecking
 
-All Python, JavaScript, and TypeScript code is checked locally via `pre-commit` and enforced in strict mode on every pull request and push to `main` by `.github/workflows/lint.yml`.
+All Python, JavaScript, TypeScript, and GitHub Actions workflow files (plus structural YAML/JSON/AST/merge-conflict/whitespace hygiene) are checked locally via `pre-commit` and enforced in strict mode on every pull request and push to `main` by `.github/workflows/lint.yml` (`python`, `javascript`, `typescript`, and `repo-hygiene` jobs).
 
 ### One-Time Setup
 
@@ -105,7 +105,8 @@ Or run individual checks (these match the exact commands executed by `.github/wo
 | `npm --prefix video_engine run typecheck` | TypeScript strict typecheck (`tsc --noEmit`) | `video_engine/tsconfig.json` |
 | `npm run lint` | Runs `npm run lint:js && ruff check .` | `eslint.config.mjs`, `pyproject.toml` |
 | `npm run typecheck` | Alias for `npm --prefix video_engine run typecheck` | `video_engine/tsconfig.json` |
-| `pre-commit run --all-files` | Runs all pre-commit hooks (YAML/JSON/AST/merge-conflict/whitespace, Ruff, ESLint & Prettier on JS/JSX/TS/TSX, `tsc --noEmit`) | `.pre-commit-config.yaml` |
+| `actionlint .github/workflows/*.yml` | GitHub Actions workflow syntax & expression check (`repo-hygiene` CI job) | `.github/workflows/*.yml` |
+| `pre-commit run --all-files` | Runs all pre-commit hooks (six structural hooks enforced in the `repo-hygiene` CI job: `check-yaml`, `check-json`, `check-ast`, `check-merge-conflict`, `trailing-whitespace`, `end-of-file-fixer`; plus `actionlint`, Ruff, ESLint & Prettier on JS/JSX/TS/TSX, `tsc --noEmit`) | `.pre-commit-config.yaml` |
 
 Auto-formatting helpers (run before committing when format checks fail):
 
@@ -145,7 +146,7 @@ python3 scripts/verify_ci.py --stage verify_daily_puzzles
 python3 scripts/verify_ci.py --stage verify_puzzle_integrity
 ```
 
-The `deploy.yml` stages execute `fetch_daily.py --max-back-days 7`, `scripts/stage_hosting_dist.py`, `scripts/verify_daily_puzzles.py --all-days --strict-league-data`, the core JS runtime tests (`test_cookie_consent.js`, `test_traffic_source_tracking.js`, `test_footy_storage_dates.js`, `test_analytics_runtime_contract.js`), and the core stdlib Python deployment guardrails via `scripts/run_unittest.py --fail-on-skip` (`test_analytics_event_tracking.py`, `test_stage_hosting_dist.py`, `test_var_mechanism.py`, `test_dataset_claims_parity.py`, `test_geo_parity.py`, `tests.test_content_hubs_and_guides.TestContentHubsAndGuides`, `tests.test_seo_robots_sitemap.TestSeoRobotsAndSitemap`, `test_game_suggestions.py`, `test_spanish_localization.py`, `test_material_symbols_subset.py`, `test_icon_accessibility.py`, `test_ci_parity.py`, `test_puzzle_verifier.py`, `test_this_and_that_integrity.py`, plus `test_deploy_gas.py` in `detect_changes`).
+The `deploy.yml` stages execute `fetch_daily.py --max-back-days 7`, `scripts/stage_hosting_dist.py`, `scripts/verify_daily_puzzles.py --all-days --strict-league-data`, the core JS runtime tests (`test_cookie_consent.js`, `test_traffic_source_tracking.js`, `test_footy_storage_dates.js`, `test_analytics_runtime_contract.js`), and the core stdlib Python deployment guardrails via `scripts/run_unittest.py --fail-on-skip` (`test_analytics_event_tracking.py`, `test_stage_hosting_dist.py`, `test_var_mechanism.py`, `test_dataset_claims_parity.py`, `test_geo_parity.py`, `tests.test_content_hubs_and_guides.TestContentHubsAndGuides`, `tests.test_seo_robots_sitemap.TestSeoRobotsAndSitemap`, `test_game_suggestions.py`, `test_spanish_localization.py`, `test_material_symbols_subset.py`, `test_icon_accessibility.py`, `test_canonical_entity_ids.py`, `test_repo_hygiene.py`, `test_ci_parity.py`, `test_puzzle_verifier.py`, `test_this_and_that_integrity.py`, plus `test_deploy_gas.py` in `detect_changes`).
 
 Notes:
 - Running `npm run verify:ci` (or `--stage compile_and_stage`) executes `fetch_daily.py --max-back-days 7` and `scripts/stage_hosting_dist.py`, which refreshes generated puzzle outputs in the working tree and rebuilds the gitignored `dist/` directory. Review `git status` before committing so unintended generated diffs are not included.
@@ -168,9 +169,9 @@ Notes:
    ```
    Verifies `games/tailwind.min.css` compiles cleanly and matches the committed bundle.
 
-3. **Video Engine TypeScript & Remotion Build (`video-engine-build`)** — Node.js 22 + `video_engine/package-lock.json` + Python 3.13 (`.python-version`) + `pip install --no-cache-dir -c requirements.txt numpy Pillow` + `ffmpeg`:
+3. **Video Engine TypeScript & Remotion Build (`video-engine-build`)** — Node.js 22 + `video_engine/package-lock.json` + Python 3.13 (`.python-version`) + `pip install -c requirements.txt numpy Pillow` + `ffmpeg`:
    ```bash
-   cd video_engine && npm ci --no-audit --no-fund && npx tsc --noEmit && npm run build
+   cd video_engine && npm ci --no-audit --no-fund && npm run build
    cd .. && python3 -m unittest tests/test_remotion_composition.py
    ```
    (Ensure `video_engine/public/assets` and `video_engine/public/data` symlinks exist pointing to `../../assets` and `../../data`.)
@@ -227,13 +228,14 @@ pip-compile --output-file=requirements.txt requirements.in
 
   3. Commit both `requirements.in` and `requirements.txt`. GitHub Actions automatically invalidates both the `pip` cache and the Playwright browser cache (keyed on the pinned `playwright==...` version in `requirements.txt`) when versions change.
 
-- **Validating GitHub Actions workflow YAML locally**:
+- **Validating GitHub Actions workflow YAML and repo hygiene locally** (enforced on every PR and push to `main` by the `repo-hygiene` job in `.github/workflows/lint.yml`):
 
 ```bash
 actionlint .github/workflows/*.yml
+pre-commit run --all-files
 ```
 
-If `actionlint` is not installed locally, you can also verify basic YAML syntax with:
+If `actionlint` is not installed locally, `pre-commit run actionlint --all-files` runs pinned `actionlint` automatically, or you can verify basic YAML syntax with:
 
 ```bash
 python3 -c "import glob, yaml; [yaml.safe_load(open(p)) for p in glob.glob('.github/workflows/*.yml')]; print('YAML OK')"

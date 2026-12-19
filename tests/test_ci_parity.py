@@ -21,6 +21,8 @@ WORKFLOWS_DIR = REPO_ROOT / ".github" / "workflows"
 DEPLOY_WORKFLOW_PATH = WORKFLOWS_DIR / "deploy.yml"
 CI_WORKFLOW_PATH = WORKFLOWS_DIR / "ci.yml"
 LINT_WORKFLOW_PATH = WORKFLOWS_DIR / "lint.yml"
+DAILY_SHORTS_WORKFLOW_PATH = WORKFLOWS_DIR / "daily_shorts_reels.yml"
+PRE_COMMIT_CONFIG_PATH = REPO_ROOT / ".pre-commit-config.yaml"
 AGENTS_MD_PATH = REPO_ROOT / "AGENTS.md"
 PACKAGE_JSON_PATH = REPO_ROOT / "package.json"
 RUN_JS_TESTS_PATH = REPO_ROOT / "scripts" / "run_js_tests.js"
@@ -51,6 +53,7 @@ EXPECTED_LINT_JOBS = (
     "python",
     "javascript",
     "typescript",
+    "repo-hygiene",
 )
 
 _BLOCK_SCALAR_RE = re.compile(r":\s*[|>][+-]?\s*(?:#.*)?$")
@@ -655,7 +658,11 @@ class TestCiParity(unittest.TestCase):
         self.assertNotIn("paths-ignore:", ci_text)
         self.assertIn("npm run test:js", ci_text)
         self.assertIn("npm run build:css", ci_text)
-        self.assertIn("npx tsc --noEmit", ci_text)
+        self.assertIn("npm run build", ci_text)
+        self.assertNotIn("npx tsc --noEmit", ci_text)
+
+        lint_text = LINT_WORKFLOW_PATH.read_text(encoding="utf-8")
+        self.assertIn("npm --prefix video_engine run typecheck", lint_text)
 
     def test_all_python_tests_covered_by_deploy_or_ci_workflow(self):
         ci_text = CI_WORKFLOW_PATH.read_text(encoding="utf-8")
@@ -673,15 +680,14 @@ class TestCiParity(unittest.TestCase):
                 _extract_target_optional_imports(test_file, cls_name)
             ci_referenced.add(rel_path)
 
-        deploy_referenced = {
-            str(test_file.relative_to(REPO_ROOT))
-            for test_file, _ in _extract_python_test_targets(deploy_text)
-        }
+        deploy_targets: list[tuple[Path, str | None]] = _extract_python_test_targets(deploy_text)
         for checks in STAGES.values():
             for check in checks:
                 for arg in check.args:
-                    for test_file, _ in _extract_python_test_targets(arg):
-                        deploy_referenced.add(str(test_file.relative_to(REPO_ROOT)))
+                    deploy_targets.extend(_extract_python_test_targets(arg))
+        deploy_referenced = {
+            str(test_file.relative_to(REPO_ROOT)) for test_file, _ in deploy_targets
+        }
 
         covered = ci_referenced | deploy_referenced
         all_py_tests = {f"tests/{p.name}" for p in (REPO_ROOT / "tests").glob("test_*.py")}
@@ -691,6 +697,54 @@ class TestCiParity(unittest.TestCase):
             [],
             f"Python test files not covered by deploy.yml or ci.yml: {uncovered}",
         )
+
+        ci_by_file: dict[str, set[str | None]] = {}
+        for test_file, cls_name in ci_targets:
+            ci_by_file.setdefault(str(test_file.relative_to(REPO_ROOT)), set()).add(cls_name)
+        deploy_by_file: dict[str, set[str | None]] = {}
+        for test_file, cls_name in deploy_targets:
+            deploy_by_file.setdefault(str(test_file.relative_to(REPO_ROOT)), set()).add(cls_name)
+
+        overlap: list[str] = []
+        for rel_path in sorted(set(ci_by_file) & set(deploy_by_file)):
+            ci_classes = ci_by_file[rel_path]
+            deploy_classes = deploy_by_file[rel_path]
+            if None in ci_classes or None in deploy_classes:
+                overlap.append(rel_path)
+            else:
+                for shared_cls in sorted(ci_classes & deploy_classes):
+                    overlap.append(f"{rel_path}::{shared_cls}")
+        self.assertEqual(
+            overlap,
+            [],
+            f"Python test targets duplicated across both ci.yml and deploy.yml: {overlap}",
+        )
+
+    def test_video_engine_build_enables_pip_cache_and_daily_shorts_aligns_caches(self):
+        ci_text = CI_WORKFLOW_PATH.read_text(encoding="utf-8")
+        video_start = ci_text.index("  video-engine-build:")
+        video_end = ci_text.index("  python-pipeline-tests:", video_start)
+        video_block = ci_text[video_start:video_end]
+
+        self.assertIn("name: Video Engine TypeScript & Remotion Build", video_block)
+        self.assertIn("cache: 'pip'", video_block)
+        self.assertIn("cache-dependency-path: 'requirements.txt'", video_block)
+        self.assertNotIn("--no-cache-dir", video_block)
+        self.assertNotIn("npx tsc --noEmit", video_block)
+        self.assertIn("npm run build", video_block)
+
+        self.assertTrue(
+            DAILY_SHORTS_WORKFLOW_PATH.is_file(),
+            ".github/workflows/daily_shorts_reels.yml must exist",
+        )
+        daily_text = DAILY_SHORTS_WORKFLOW_PATH.read_text(encoding="utf-8")
+        self.assertIn("cache: 'pip'", daily_text)
+        self.assertIn("cache-dependency-path: 'requirements.txt'", daily_text)
+        self.assertIn(
+            "key: ${{ runner.os }}-playwright-chromium-${{ steps.playwright-version.outputs.version }}",
+            daily_text,
+        )
+        self.assertIn("npm ci --no-audit --no-fund", daily_text)
 
     def test_dependency_tier_parity_for_playwright_and_pillow_tests(self):
         ci_blocks = _parse_workflow_job_blocks(CI_WORKFLOW_PATH.read_text(encoding="utf-8"))
@@ -1021,6 +1075,41 @@ jobs:
         self.assertIn("  workflow_dispatch:", lint_text)
         self.assertIn("cache: 'pip'", lint_text)
         self.assertIn("cache-dependency-path: '.github/workflows/lint.yml'", lint_text)
+
+        hygiene_start = lint_text.index("  repo-hygiene:")
+        hygiene_block = lint_text[hygiene_start:]
+        self.assertIn("actionlint .github/workflows/*.yml", hygiene_block)
+        self.assertIn("sha256sum -c -", hygiene_block)
+        self.assertIn("uses: actions/cache@", hygiene_block)
+        self.assertIn("path: ~/.cache/pre-commit", hygiene_block)
+        self.assertIn(
+            "hashFiles('.python-version', '.pre-commit-config.yaml')",
+            hygiene_block,
+        )
+        self.assertRegex(hygiene_block, r"pre-commit==\d+\.\d+\.\d+")
+        self.assertIn("--all-files", hygiene_block)
+        for hook_id in (
+            "check-yaml",
+            "check-json",
+            "check-ast",
+            "check-merge-conflict",
+            "trailing-whitespace",
+            "end-of-file-fixer",
+        ):
+            self.assertIn(
+                hook_id,
+                hygiene_block,
+                f"repo-hygiene job must run structural pre-commit hook {hook_id!r}",
+            )
+        self.assertNotIn("continue-on-error: true", hygiene_block)
+
+        pre_commit_text = PRE_COMMIT_CONFIG_PATH.read_text(encoding="utf-8")
+        self.assertIn("actionlint", pre_commit_text)
+        self.assertNotIn(
+            "deploy|daily_shorts_reels|auto_reply_comments",
+            pre_commit_text,
+            ".pre-commit-config.yaml must not exclude workflow files from end-of-file-fixer",
+        )
 
     def test_ci_workflow_python_jobs_use_python_version_file(self):
         ci_lines = CI_WORKFLOW_PATH.read_text(encoding="utf-8").splitlines()

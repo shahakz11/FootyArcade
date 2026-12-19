@@ -7,6 +7,7 @@ fast path in scripts/nationality_utils.py.
 
 import json
 import os
+import pickle
 import sys
 import tempfile
 import unittest
@@ -275,6 +276,261 @@ class TestPlayerCatalogCache(unittest.TestCase):
                 nationality_utils.normalize_nationality("Alpha New", root_dir=tmp_dir),
                 "AlphaLand",
             )
+
+    def test_career_db_cache_reuse_invalidation_eviction_and_clear(self):
+        payload_v1 = (
+            {"1": {"Arsenal"}},
+            {"1": {"nationality": "England"}},
+            {"Arsenal": {"1"}},
+            {"1": "Player One"},
+            {"1": {"Arsenal"}},
+        )
+        payload_v2 = (
+            {"1": {"Chelsea"}, "2": {"Arsenal"}},
+            {"1": {"nationality": "England"}},
+            {"Chelsea": {"1"}},
+            {"1": "Player One"},
+            {"1": {"Chelsea"}},
+        )
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            pkl_path = os.path.join(tmp_dir, ".player_career_db.pkl")
+            with open(pkl_path, "wb") as f:
+                pickle.dump(payload_v1, f)
+
+            with mock.patch(
+                "scripts.player_catalog_cache.pickle.load", wraps=pickle.load
+            ) as mock_pickle_load:
+                first = player_catalog_cache.load_career_db_cached(pkl_path)
+                second = player_catalog_cache.load_career_db_cached(pkl_path)
+                self.assertIs(first, second)
+                self.assertEqual(first, payload_v1)
+                self.assertEqual(mock_pickle_load.call_count, 1)
+                self.assertEqual(len(player_catalog_cache._CAREER_DB_CACHE), 1)
+
+                # Rewrite with different size and mtime_ns -> invalidates & evicts stale entry
+                with open(pkl_path, "wb") as f:
+                    pickle.dump(payload_v2, f)
+                st = os.stat(pkl_path)
+                os.utime(pkl_path, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000))
+
+                third = player_catalog_cache.load_career_db_cached(pkl_path)
+                self.assertEqual(third, payload_v2)
+                self.assertEqual(mock_pickle_load.call_count, 2)
+                self.assertEqual(len(player_catalog_cache._CAREER_DB_CACHE), 1)
+
+                # Clear cache -> next load re-reads from disk
+                player_catalog_cache.clear_player_catalog_cache()
+                self.assertEqual(len(player_catalog_cache._CAREER_DB_CACHE), 0)
+                fourth = player_catalog_cache.load_career_db_cached(pkl_path)
+                self.assertEqual(fourth, payload_v2)
+                self.assertEqual(mock_pickle_load.call_count, 3)
+
+    def test_json_cache_reuse_invalidation_eviction_null_and_clear(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            json_path = os.path.join(tmp_dir, "registry.json")
+            _write_json(json_path, {"version": 1, "items": ["a"]})
+
+            with mock.patch(
+                "scripts.player_catalog_cache.json.load", wraps=json.load
+            ) as mock_json_load:
+                first = player_catalog_cache.load_json_cached(json_path)
+                second = player_catalog_cache.load_json_cached(json_path)
+                self.assertIs(first, second)
+                self.assertEqual(mock_json_load.call_count, 1)
+                self.assertEqual(len(player_catalog_cache._JSON_CACHE), 1)
+
+                # Modify file -> invalidates and evicts old entry for same path
+                _write_json(json_path, {"version": 2, "items": ["a", "b"]})
+                st = os.stat(json_path)
+                os.utime(json_path, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000))
+
+                third = player_catalog_cache.load_json_cached(json_path)
+                self.assertEqual(third["version"], 2)
+                self.assertEqual(mock_json_load.call_count, 2)
+                self.assertEqual(len(player_catalog_cache._JSON_CACHE), 1)
+
+                # JSON null payload is cached properly without re-parsing
+                null_path = os.path.join(tmp_dir, "null.json")
+                _write_json(null_path, None)
+                self.assertIsNone(player_catalog_cache.load_json_cached(null_path))
+                self.assertIsNone(player_catalog_cache.load_json_cached(null_path))
+                self.assertEqual(mock_json_load.call_count, 3)
+
+                player_catalog_cache.clear_player_catalog_cache()
+                self.assertEqual(len(player_catalog_cache._JSON_CACHE), 0)
+
+    def test_load_aliases_config_uses_cache_and_separate_alias_does_not_mutate_cache(self):
+        from scripts import alias_utils
+
+        cfg_v1 = {
+            "version": 1,
+            "clubs": {
+                "groups": [{"display_name": "Club A", "aliases": ["Alias 1"]}],
+                "hidden_standalone": [],
+            },
+            "players": {"groups": [], "hidden": []},
+        }
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            cfg_path = os.path.join(tmp_dir, "data", "aliases_config.json")
+            _write_json(cfg_path, cfg_v1)
+
+            with mock.patch(
+                "scripts.player_catalog_cache.json.load", wraps=json.load
+            ) as mock_json_load:
+                first = alias_utils.load_aliases_config(tmp_dir)
+                second = alias_utils.load_aliases_config(tmp_dir)
+                self.assertIs(first, second)
+                self.assertEqual(mock_json_load.call_count, 1)
+
+            # separate_alias must deepcopy before mutating and evict cache on save
+            ok, _msg, _updated = alias_utils.separate_alias(
+                "clubs", "Club A", "Alias 1", root_dir=tmp_dir
+            )
+            self.assertTrue(ok)
+            reloaded = alias_utils.load_aliases_config(tmp_dir)
+            self.assertEqual(len(reloaded["clubs"]["groups"]), 2)
+            self.assertEqual(reloaded["clubs"]["groups"][0]["aliases"], [])
+
+    def test_canonical_player_indexes_shared_across_builders_and_invalidation(self):
+        import build_anyone_but_datasets as ab
+        import build_this_and_that_datasets as tat
+
+        sample_players = [
+            {
+                "Name": "Alpha Player",
+                "Nationality": "Türkiye",
+                "Position": "Forward",
+                "MarketValue": 15000000,
+                "player_id": 1001,
+                "Aliases": ["Alpha Alias"],
+            },
+            {
+                "Name": "Beta Player",
+                "Nationality": "Korea, South",
+                "Position": "Midfielder",
+                "MarketValue": 30000000,
+                "player_id": 1002,
+            },
+        ]
+        empty_cfg = {
+            "version": 1,
+            "clubs": {"groups": [], "hidden_standalone": []},
+            "players": {"groups": [], "hidden": []},
+        }
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            ap_path = os.path.join(tmp_dir, "all_players.json")
+            cfg_path = os.path.join(tmp_dir, "data", "aliases_config.json")
+            _write_json(ap_path, sample_players)
+            _write_json(cfg_path, empty_cfg)
+
+            with mock.patch(
+                "scripts.player_catalog_cache.load_sorted_canonical_all_players",
+                wraps=player_catalog_cache.load_sorted_canonical_all_players,
+            ) as mock_sorted:
+                tat_by_name, tat_by_id = tat.load_player_whitelists(path=ap_path)
+                ab_players, ab_by_id, ab_by_norm_nat = ab.load_player_whitelist_with_lookups(
+                    whitelist_file=ap_path
+                )
+                fd_by_name_nat, fd_by_name, fd_by_id = (
+                    player_catalog_cache.load_canonical_player_indexes(path=ap_path)["fetch_daily"]
+                )
+
+                # Single full-catalog index build serves all three views
+                self.assertEqual(mock_sorted.call_count, 1)
+                self.assertEqual(len(player_catalog_cache._CANONICAL_INDEX_CACHE), 1)
+
+            # Exact parity with direct uncached build_whitelist_lookups
+            canon_rows = player_catalog_cache.load_canonical_all_players(ap_path)
+            expected_players, expected_by_id, expected_by_norm_nat = ab.build_whitelist_lookups(
+                canon_rows
+            )
+            self.assertEqual(ab_players, expected_players)
+            self.assertEqual(ab_by_id, expected_by_id)
+            self.assertEqual(ab_by_norm_nat, expected_by_norm_nat)
+            self.assertEqual(tat_by_name["Alpha Player"]["Nationality"], "Turkey")
+            self.assertIn("1001", tat_by_id)
+            self.assertIn("1002", fd_by_id)
+            self.assertIn("alpha alias", fd_by_name)
+            self.assertIn(("alpha alias", "turkey"), fd_by_name_nat)
+
+            # Updating all_players.json invalidates and evicts stale index entry
+            sample_players.append(
+                {
+                    "Name": "Gamma Player",
+                    "Nationality": "England",
+                    "Position": "Defender",
+                    "MarketValue": 50000000,
+                    "player_id": 1003,
+                }
+            )
+            _write_json(ap_path, sample_players)
+            st = os.stat(ap_path)
+            os.utime(ap_path, ns=(st.st_atime_ns, st.st_mtime_ns + 1_000_000))
+
+            tat_by_name_2, _ = tat.load_player_whitelists(path=ap_path)
+            self.assertIn("Gamma Player", tat_by_name_2)
+            self.assertEqual(len(player_catalog_cache._CANONICAL_INDEX_CACHE), 1)
+
+    def test_career_db_unpickled_at_most_once_across_verifier_and_builders(self):
+        import build_anyone_but_datasets as ab
+        import build_this_and_that_datasets as tat
+        from scripts import verify_daily_puzzles as vdp
+
+        fake_db = (
+            {"1": {"Arsenal"}},
+            {"1": {"nationality": "England"}},
+            {"Arsenal": {"1"}},
+            {"1": "Sample Player"},
+            {"1": {"Arsenal"}},
+        )
+
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            pkl_path = os.path.join(tmp_dir, ".player_career_db.pkl")
+            with open(pkl_path, "wb") as f:
+                pickle.dump(fake_db, f)
+            _write_json(
+                os.path.join(tmp_dir, "data", "nationality_taxonomy.json"),
+                {
+                    "nations": [
+                        {
+                            "iso_code": "GB-ENG",
+                            "fifa_code": "ENG",
+                            "canonical_name": "England",
+                            "demonym": "English",
+                            "flag_emoji": "🏴",
+                            "aliases": [],
+                        }
+                    ]
+                },
+            )
+
+            verifier = vdp.PuzzleVerifier.__new__(vdp.PuzzleVerifier)
+            with (
+                mock.patch.object(vdp, "PROJECT_ROOT", tmp_dir),
+                mock.patch.object(tat, "ROOT_DIR", tmp_dir),
+                mock.patch.object(ab, "ROOT_DIR", tmp_dir),
+                mock.patch(
+                    "scripts.player_catalog_cache.pickle.load", wraps=pickle.load
+                ) as mock_pickle_load,
+            ):
+                ab_c2e, ab_ename = vdp._get_anyone_but_career_db()
+                v_c2e, v_ename, v_eclubs = verifier._get_career_db_entities()
+                tax_errors = vdp.verify_nationality_taxonomy(root_dir=tmp_dir)
+                tat_db = tat.load_career_db()
+                ab_db = ab.load_career_database()
+
+                self.assertEqual(
+                    mock_pickle_load.call_count,
+                    1,
+                    f"Expected .player_career_db.pkl to be unpickled once, got {mock_pickle_load.call_count}",
+                )
+                self.assertIs(ab_c2e, v_c2e)
+                self.assertIs(ab_ename, v_ename)
+                self.assertIs(tat_db, ab_db)
+                self.assertEqual(v_eclubs, fake_db[4])
+                self.assertEqual(tax_errors, [])
 
 
 if __name__ == "__main__":
