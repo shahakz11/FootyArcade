@@ -1007,7 +1007,7 @@
                 heartId: 'fa-heart-icon',
                 initial: INITIAL_LIVES,
                 onDead: () => {
-                    endGame(false);
+                    if (!gameOver) endGame(false);
                 },
                 onChange: (val) => {
                     const addLifeBtn = document.getElementById('add-life-btn');
@@ -1760,7 +1760,9 @@
             const outcome = isFullWin ? 'win' : (isPartial ? 'partial' : 'loss');
 
             // Save to FootyStorage and step history
-            storage.recordResult(puzzleNum, isFullWin, score, total, isBackInTime, outcome);
+            storage.recordResult(puzzleNum, isFullWin, score, total, isBackInTime, outcome, {
+                lives: livesCtrl ? livesCtrl.get() : 0
+            });
             try {
                 const stepKey = `passport_fc_steps_${isBackInTime ? 'bit_' : ''}${puzzleNum}`;
                 localStorage.setItem(stepKey, JSON.stringify(stepRecords));
@@ -1896,6 +1898,14 @@
             if (!result) return;
 
             gameOver = true;
+            const isLegacyLoss = result.outcome === 'loss' || (!result.won && result.outcome !== 'partial');
+            const restoredLives = typeof result.lives === 'number' && Number.isFinite(result.lives)
+                ? result.lives
+                : (isLegacyLoss ? 0 : INITIAL_LIVES);
+            if (livesCtrl) {
+                livesCtrl.set(restoredLives, { silent: true });
+            }
+
             try {
                 const stepKey = `passport_fc_steps_${isBackInTime ? 'bit_' : ''}${puzzleNum}`;
                 const raw = localStorage.getItem(stepKey);
@@ -1910,6 +1920,7 @@
             document.getElementById('fa-guess-panel').classList.add('hidden');
             const addLifeBtn = document.getElementById('add-life-btn');
             if (addLifeBtn) addLifeBtn.classList.add('hidden');
+            showPassportModal(true);
         }
 
         function saveCurrentProgress() {
