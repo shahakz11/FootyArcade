@@ -79,10 +79,10 @@ export function buildShareUrl(rawUrl, source, gameId, puzzleNum, challengePayloa
       typeof window !== 'undefined' && window.FootyLeagueMode && window.FootyLeagueMode.active
         ? window.FootyLeagueMode.active
         : null;
+    const psp = parsed.searchParams;
     const isArchivePath = /_(?:p|d)\d+\.html$/i.test(parsed.pathname);
     const activeLeague =
-      rawActiveLeague &&
-      rawActiveLeague.slug &&
+      rawActiveLeague?.slug &&
       !isArchivePath &&
       (!rawActiveLeague.gameId || !resolvedGameId || rawActiveLeague.gameId === resolvedGameId)
         ? rawActiveLeague
@@ -93,22 +93,17 @@ export function buildShareUrl(rawUrl, source, gameId, puzzleNum, challengePayloa
     let targetUrl;
     if (isSameOriginOrLocal && resolvedGameId && leagueSlug) {
       targetUrl = new URL(buildLeagueBase(parsed.pathname, resolvedGameId));
-      targetUrl.searchParams.set('league', leagueSlug);
-      const queryMatch = (parsed.searchParams.get('match') || '').trim();
+      const tsp = targetUrl.searchParams;
+      tsp.set('league', leagueSlug);
       const leagueMatch =
-        queryMatch ||
-        (activeLeague && resolvedGameId === 'linem_up' && activeLeague.matchId
+        (psp.get('match') || '').trim() ||
+        (resolvedGameId === 'linem_up' && activeLeague?.matchId
           ? String(activeLeague.matchId).trim()
           : '');
       if (leagueMatch) {
-        targetUrl.searchParams.set('match', leagueMatch);
+        tsp.set('match', leagueMatch);
       } else {
-        const rawQueryPage = (
-          parsed.searchParams.get('p') ||
-          parsed.searchParams.get('idx') ||
-          ''
-        ).trim();
-        const parsedQueryPage = parseInt(rawQueryPage, 10);
+        const parsedQueryPage = parseInt((psp.get('p') || psp.get('idx') || '').trim(), 10);
         const queryPage =
           Number.isInteger(parsedQueryPage) && parsedQueryPage > 0 ? parsedQueryPage : 0;
         const activePage =
@@ -117,9 +112,7 @@ export function buildShareUrl(rawUrl, source, gameId, puzzleNum, challengePayloa
             : 0;
         const leaguePage =
           queryPage || activePage || (resolvedPuzzleNum > 0 ? resolvedPuzzleNum : 0);
-        if (leaguePage > 0) {
-          targetUrl.searchParams.set('p', String(leaguePage));
-        }
+        if (leaguePage > 0) tsp.set('p', String(leaguePage));
       }
     } else if (isSameOriginOrLocal && resolvedGameId && resolvedPuzzleNum > 0) {
       targetUrl = new URL(buildPermBase(parsed.pathname, resolvedGameId, resolvedPuzzleNum));
@@ -127,20 +120,21 @@ export function buildShareUrl(rawUrl, source, gameId, puzzleNum, challengePayloa
       targetUrl = parsed;
     }
 
-    ['utm_source', 'utm_medium', 'utm_campaign', 'ref', 'source', 'c'].forEach((k) =>
-      targetUrl.searchParams.delete(k)
-    );
+    const sp = targetUrl.searchParams;
+    ['utm_source', 'utm_medium', 'utm_campaign', 'ref', 'source', 'c'].forEach((k) => sp.delete(k));
     if (source) {
-      targetUrl.searchParams.set('utm_source', source);
-      targetUrl.searchParams.set('utm_medium', 'social_share');
-      if (resolvedGameId) targetUrl.searchParams.set('utm_campaign', resolvedGameId);
+      sp.set('utm_source', source);
+      sp.set('utm_medium', 'social_share');
+      if (resolvedGameId) sp.set('utm_campaign', resolvedGameId);
     }
     if (encodedChallenge) {
-      targetUrl.searchParams.set('c', encodedChallenge);
+      targetUrl.hash = `c=${encodedChallenge}`;
+    } else if (new URLSearchParams(targetUrl.hash.slice(1)).has('c')) {
+      targetUrl.hash = '';
     }
     return targetUrl.toString();
   } catch (e) {
-    const clean = (base || 'https://playmaker.best/').split('?')[0];
+    const clean = (base || 'https://playmaker.best/').split('#')[0].split('?')[0];
     const resolvedGameId = resolveCampaignGameId(clean);
     const resolvedPuzzleNum = resolvePuzzleNum(clean);
     const finalBase =
@@ -152,8 +146,8 @@ export function buildShareUrl(rawUrl, source, gameId, puzzleNum, challengePayloa
       parts.push(`utm_source=${encodeURIComponent(source)}`, 'utm_medium=social_share');
       if (resolvedGameId) parts.push(`utm_campaign=${encodeURIComponent(resolvedGameId)}`);
     }
-    if (encodedChallenge) parts.push(`c=${encodeURIComponent(encodedChallenge)}`);
-    return parts.length ? `${finalBase}?${parts.join('&')}` : finalBase;
+    const query = parts.length ? `${finalBase}?${parts.join('&')}` : finalBase;
+    return encodedChallenge ? `${query}#c=${encodeURIComponent(encodedChallenge)}` : query;
   }
 }
 

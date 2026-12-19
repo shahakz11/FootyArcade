@@ -30,6 +30,7 @@ from scripts.jsonld_graph import (
     SITE_URL,
     SOCIAL_SHARE_URL,
     WEBSITE_ID,
+    _load_default_games,
     build_breadcrumb_node,
     build_org_description,
     build_organization_node,
@@ -37,6 +38,8 @@ from scripts.jsonld_graph import (
     get_stable_file_lastmod,
     resolve_date_modified,
 )
+
+SEO_METADATA_FILE = os.path.join("data", "seo_metadata.json")
 
 
 EN_VAR_TEXT = (
@@ -701,50 +704,41 @@ def write_llms_full_txt(games, root_dir):
     return out_path
 
 
-def build_game_jsonld(game_cfg, lang="en", games=None, date_modified=None):
-    gid = game_cfg["id"]
-    is_es = lang == "es"
+def _build_game_jsonld_graph(
+    *,
+    lang,
+    video_game_name,
+    description,
+    game_url,
+    home_label,
+    home_url,
+    game_label,
+    genre,
+    howto_name,
+    howto_desc,
+    steps_src,
+    faqs_src,
+    date_published=None,
+    date_modified=None,
+    games=None,
+):
+    resolved_lang = "es" if lang == "es" else "en"
+    resolved_date_published = date_published or DATE_PUBLISHED
     resolved_date_modified = resolve_date_modified(date_modified)
-    date_published = game_cfg.get("launchDate") or DATE_PUBLISHED
-
-    if is_es:
-        hub_url = f"{SITE_URL}/es/"
-        game_url = f"{SITE_URL}/es/games/{gid}.html"
-        home_label = "Inicio"
-        game_name = game_cfg["name_es"]
-        video_game_name = game_cfg["title_es"].replace(" | Playmaker", "").strip()
-        description = game_cfg["geoSummary_es"]
-        genre = ["Trivia", "Deportes"]
-        howto_name = f"Cómo jugar a {game_name}"
-        howto_desc = f"Instrucciones paso a paso para jugar a {game_name} en Playmaker."
-        steps_src = game_cfg["howToSteps_es"]
-        faqs_src = game_cfg["faqs_es"]
-    else:
-        hub_url = f"{SITE_URL}/"
-        game_url = f"{SITE_URL}/games/{gid}.html"
-        home_label = "Home"
-        game_name = game_cfg["name"]
-        video_game_name = f"{game_name} — Daily Football Trivia Game"
-        description = game_cfg["geoSummary"]
-        genre = ["Trivia", "Sports"]
-        howto_name = f"How to Play {game_name}"
-        howto_desc = f"Step-by-step instructions for playing {game_name} on Playmaker."
-        steps_src = game_cfg["howToSteps"]
-        faqs_src = game_cfg["faqs"]
 
     return {
         "@context": "https://schema.org",
         "@graph": [
-            build_organization_node(games=games, lang="es" if is_es else "en"),
-            build_website_node(lang="es" if is_es else "en"),
+            build_organization_node(games=games, lang=resolved_lang),
+            build_website_node(lang=resolved_lang),
             {
                 "@type": "VideoGame",
                 "name": video_game_name,
                 "description": description,
-                "inLanguage": "es" if is_es else "en",
+                "inLanguage": resolved_lang,
                 "url": game_url,
                 "image": SOCIAL_SHARE_URL,
-                "datePublished": date_published,
+                "datePublished": resolved_date_published,
                 "dateModified": resolved_date_modified,
                 "genre": genre,
                 "gamePlatform": "Web",
@@ -761,7 +755,7 @@ def build_game_jsonld(game_cfg, lang="en", games=None, date_modified=None):
                     "priceCurrency": "USD",
                 },
             },
-            build_breadcrumb_node([(home_label, hub_url), (game_name, game_url)]),
+            build_breadcrumb_node([(home_label, home_url), (game_label, game_url)]),
             {
                 "@type": "HowTo",
                 "name": howto_name,
@@ -794,8 +788,116 @@ def build_game_jsonld(game_cfg, lang="en", games=None, date_modified=None):
     }
 
 
-def render_game_jsonld_script(game_cfg, lang="en", indent="    "):
-    payload = json.dumps(build_game_jsonld(game_cfg, lang=lang), indent=2, ensure_ascii=False)
+def build_game_jsonld_from_registry(
+    game_id, lang="en", seo_metadata=None, games=None, date_modified=None
+):
+    """Builds the canonical Organization, WebSite, VideoGame, BreadcrumbList, HowTo, and FAQPage JSON-LD @graph from data/seo_metadata.json."""
+    registry = seo_metadata if seo_metadata is not None else load_seo_metadata(strict=True)
+    if game_id not in registry or lang not in registry[game_id]:
+        raise ValueError(
+            f"Missing SEO metadata entry in {SEO_METADATA_FILE} for game '{game_id}' ({lang})"
+        )
+
+    entry = registry[game_id][lang]
+    ld = entry["jsonld"]
+    game_url = entry["og_url"]
+    home_url = ld["breadcrumb_home_url"]
+    all_games = games if games is not None else _load_default_games()
+    game_cfg = next((g for g in all_games if g.get("id") == game_id), {})
+    date_published = game_cfg.get("launchDate") or DATE_PUBLISHED
+
+    return _build_game_jsonld_graph(
+        lang=lang,
+        video_game_name=ld["video_game_name"],
+        description=ld["video_game_description"],
+        game_url=game_url,
+        home_label=ld["breadcrumb_home"],
+        home_url=home_url,
+        game_label=ld["breadcrumb_game"],
+        genre=ld["genre"],
+        howto_name=ld["howto_name"],
+        howto_desc=ld["howto_description"],
+        steps_src=ld["howto_steps"],
+        faqs_src=ld["faqs"],
+        date_published=date_published,
+        date_modified=date_modified,
+        games=all_games,
+    )
+
+
+def build_game_jsonld(game_cfg, lang="en", games=None, date_modified=None, seo_metadata=None):
+    gid = game_cfg["id"]
+    registry = seo_metadata if seo_metadata is not None else load_seo_metadata()
+    if registry and gid in registry and lang in registry[gid]:
+        return build_game_jsonld_from_registry(
+            gid,
+            lang=lang,
+            seo_metadata=registry,
+            games=games,
+            date_modified=date_modified,
+        )
+
+    is_es = lang == "es"
+    date_published = game_cfg.get("launchDate") or DATE_PUBLISHED
+
+    if is_es:
+        hub_url = f"{SITE_URL}/es/"
+        game_url = f"{SITE_URL}/es/games/{gid}.html"
+        home_label = "Inicio"
+        game_name = game_cfg["name_es"]
+        video_game_name = game_cfg["title_es"].replace(" | Playmaker", "").strip()
+        description = game_cfg["geoSummary_es"]
+        genre = ["Trivia", "Deportes"]
+        howto_name = f"Cómo jugar a {game_name}"
+        howto_desc = f"Instrucciones paso a paso para jugar a {game_name} en Playmaker."
+        steps_src = game_cfg["howToSteps_es"]
+        faqs_src = game_cfg["faqs_es"]
+    else:
+        hub_url = f"{SITE_URL}/"
+        game_url = f"{SITE_URL}/games/{gid}.html"
+        home_label = "Home"
+        game_name = game_cfg["name"]
+        video_game_name = f"{game_name} — Daily Football Trivia Game"
+        description = game_cfg["geoSummary"]
+        genre = ["Trivia", "Sports"]
+        howto_name = f"How to Play {game_name}"
+        howto_desc = f"Step-by-step instructions for playing {game_name} on Playmaker."
+        steps_src = game_cfg["howToSteps"]
+        faqs_src = game_cfg["faqs"]
+
+    return _build_game_jsonld_graph(
+        lang="es" if is_es else "en",
+        video_game_name=video_game_name,
+        description=description,
+        game_url=game_url,
+        home_label=home_label,
+        home_url=hub_url,
+        game_label=game_name,
+        genre=genre,
+        howto_name=howto_name,
+        howto_desc=howto_desc,
+        steps_src=steps_src,
+        faqs_src=faqs_src,
+        date_published=date_published,
+        date_modified=date_modified,
+        games=games,
+    )
+
+
+def render_game_jsonld_script(
+    game_cfg, lang="en", indent="    ", games=None, date_modified=None, seo_metadata=None
+):
+    payload = json.dumps(
+        build_game_jsonld(
+            game_cfg,
+            lang=lang,
+            games=games,
+            date_modified=date_modified,
+            seo_metadata=seo_metadata,
+        ),
+        indent=2,
+        ensure_ascii=False,
+    )
     indented_payload = _indent_block(payload, indent)
     return f'{indent}<script type="application/ld+json">\n{indented_payload}\n{indent}</script>'
 
@@ -848,18 +950,25 @@ def render_game_article(game_cfg, lang="en", indent="            "):
 _CACHED_SEO_METADATA = None
 
 
-def load_seo_metadata(root_dir=None):
-    """Loads canonical data/seo_metadata.json registry (cached)."""
+def load_seo_metadata(root_dir=None, path=None, strict=False):
+    """Loads canonical data/seo_metadata.json registry (cached for default path)."""
     global _CACHED_SEO_METADATA
-    if root_dir is None and _CACHED_SEO_METADATA is not None:
+    use_default_cache = root_dir is None and path is None
+    if use_default_cache and _CACHED_SEO_METADATA is not None:
         return _CACHED_SEO_METADATA
-    base_dir = root_dir or os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    seo_path = os.path.join(base_dir, "data", "seo_metadata.json")
+
+    if path is not None:
+        seo_path = path
+    else:
+        base_dir = root_dir or _ROOT_DIR
+        seo_path = os.path.join(base_dir, SEO_METADATA_FILE)
+
     if not os.path.exists(seo_path):
-        return {}
+        if not strict:
+            return {}
     with open(seo_path, "r", encoding="utf-8") as f:
         data = json.load(f)
-    if root_dir is None:
+    if use_default_cache:
         _CACHED_SEO_METADATA = data
     return data
 
@@ -1040,7 +1149,9 @@ def inject_game_geo_blocks(html_content, game_cfg, lang="en", seo_metadata=None)
     if not game_cfg or "geoSummary" not in game_cfg or "articleBody" not in game_cfg:
         return html_content
 
-    jsonld_script = render_game_jsonld_script(game_cfg, lang=lang, indent="    ")
+    jsonld_script = render_game_jsonld_script(
+        game_cfg, lang=lang, indent="    ", seo_metadata=seo_metadata
+    )
     article_html = render_game_article(game_cfg, lang=lang, indent="            ")
     howto_faq_html = render_game_howto_faq(
         game_cfg, lang=lang, indent="            ", seo_metadata=seo_metadata

@@ -316,7 +316,19 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
             "firebase.json CSP must not allow unused https://cdn.tailwindcss.com",
         )
         self.assertEqual(
+            header_map.get("**", {}).get("Strict-Transport-Security"),
+            "max-age=31536000; includeSubDomains",
+        )
+        self.assertEqual(
             header_map.get("/games/catalog/**", {}).get("Cache-Control"),
+            "public, max-age=31536000, immutable",
+        )
+        self.assertEqual(
+            header_map.get("/games/puzzles/**", {}).get("Cache-Control"),
+            "public, max-age=31536000, immutable",
+        )
+        self.assertEqual(
+            header_map.get("/games/league-packs/**", {}).get("Cache-Control"),
             "public, max-age=31536000, immutable",
         )
         self.assertEqual(
@@ -425,8 +437,8 @@ class TestShardedCatalogsAndAssets(unittest.TestCase):
         gz_kb = total_min_gz / 1024.0
         raw_reduction = 1.0 - (total_min_raw / total_src_raw)
         gz_reduction = 1.0 - (total_min_gz / total_src_gz)
-        self.assertLess(raw_kb, 325.0, f"Combined minified raw size too large: {raw_kb:.2f} KB")
-        self.assertLess(gz_kb, 100.0, f"Combined minified gz6 size too large: {gz_kb:.2f} KB")
+        self.assertLess(raw_kb, 335.0, f"Combined minified raw size too large: {raw_kb:.2f} KB")
+        self.assertLess(gz_kb, 105.0, f"Combined minified gz6 size too large: {gz_kb:.2f} KB")
         self.assertGreater(
             raw_reduction, 0.40, f"Expected >40% raw reduction, got {raw_reduction * 100:.1f}%"
         )

@@ -227,9 +227,6 @@ if __name__ == "__main__":
     parser.add_argument("--player-a", type=str, default="", help="Player A name")
     parser.add_argument("--player-b", type=str, default="", help="Player B name")
     parser.add_argument("--date", type=str, default="", help="Date (YYYY-MM-DD)")
-    parser.add_argument(
-        "--dry-run", action="store_true", help="Render slides only without uploading"
-    )
 
     args = parser.parse_args()
 
