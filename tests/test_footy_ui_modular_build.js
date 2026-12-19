@@ -32,6 +32,7 @@ const EXPECTED_JS_MODULES = [
   'onboarding.js',
   'daily-progress.js',
   'stats.js',
+  'settings.js',
   'share.js',
   'var.js',
   'modal.js',
@@ -55,6 +56,7 @@ const EXPECTED_CSS_PARTIALS = [
   'stats-modal.css',
   'daily-progress.css',
   'onboarding.css',
+  'settings.css',
 ];
 
 function loadFootyUiInSandbox(relPath) {
