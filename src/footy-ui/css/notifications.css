@@ -63,7 +63,7 @@
 /* ── Custom Toasts ────────────────────────────────────────── */
 #fa-toast-container {
     position: fixed;
-    bottom: calc(env(safe-area-inset-bottom, 0px) + 24px);
+    bottom: calc(env(safe-area-inset-bottom, 0px) + var(--fa-consent-height, 0px) + 24px);
     left: 50%;
     transform: translateX(-50%);
     z-index: 100001;
@@ -73,6 +73,7 @@
     pointer-events: none;
     max-width: 92vw;
     width: max-content;
+    transition: bottom 0.2s ease;
 }
 .fa-toast-item {
     background: rgba(20, 20, 20, 0.95);

@@ -1036,7 +1036,144 @@ console.log(
       '✓ Test 14 Passed: RAM-only pre-consent queue enforces 20-entry cap, flushes on grant, and clears on deny'
     );
   }
+
+  // Test 15: _syncBannerMetrics re-runs on banner animationend (capturing desktop bottom offset) and resets --fa-consent-height to 0px on dismiss
+  {
+    const rootCssVars = {};
+    const bodyClasses = new Set();
+    const bodyChildren = [];
+    let rectTop = 748; // During fa-banner-in translateY(16px) on 800px desktop viewport
+
+    const mockDoc = {
+      readyState: 'complete',
+      documentElement: {
+        lang: 'en',
+        style: {
+          setProperty(k, v) {
+            rootCssVars[k] = String(v);
+          },
+          getPropertyValue(k) {
+            return rootCssVars[k] || '';
+          },
+        },
+      },
+      head: { appendChild: () => {} },
+      body: {
+        children: bodyChildren,
+        classList: {
+          add(c) {
+            bodyClasses.add(c);
+          },
+          remove(c) {
+            bodyClasses.delete(c);
+          },
+          contains(c) {
+            return bodyClasses.has(c);
+          },
+        },
+        appendChild(el) {
+          bodyChildren.push(el);
+          return el;
+        },
+      },
+      createElement(tag) {
+        const el = createMockElement(tag);
+        el.offsetHeight = 56;
+        el.getBoundingClientRect = () => ({ top: rectTop, bottom: rectTop + 56, height: 56 });
+        el.remove = () => {
+          const idx = bodyChildren.indexOf(el);
+          if (idx >= 0) bodyChildren.splice(idx, 1);
+        };
+        return el;
+      },
+      getElementById(id) {
+        return bodyChildren.find((el) => el.id === id) || null;
+      },
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
+    const mockWin = {
+      innerHeight: 800,
+      location: {
+        pathname: '/games/teammates.html',
+        hostname: 'playmaker.best',
+        href: 'https://playmaker.best/games/teammates.html',
+        search: '',
+        hash: '',
+      },
+      document: mockDoc,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      fetch: global.fetch,
+      gtag: () => {},
+      dataLayer: [],
+    };
+    const sandbox = {
+      window: mockWin,
+      self: mockWin,
+      document: mockDoc,
+      localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+      sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+      navigator: { language: 'en-US', userAgent: 'node-test' },
+      dataLayer: mockWin.dataLayer,
+      gtag: () => {},
+      fetch: global.fetch,
+      console,
+      Math,
+      setTimeout: () => 1,
+      clearTimeout: () => {},
+    };
+    sandbox.globalThis = sandbox;
+    mockWin.window = mockWin;
+    vm.runInNewContext(footyUiCode, sandbox);
+
+    const banner = mockDoc.getElementById('fa-cookie-consent-banner');
+    assert.ok(banner, 'Banner must render on initial visit');
+    assert.strictEqual(
+      rootCssVars['--fa-consent-height'],
+      '56px',
+      'Initial measurement during translateY(16px) captures 56px'
+    );
+    assert.ok(
+      banner.listeners.animationend && banner.listeners.animationend.length === 1,
+      'Banner must register an animationend listener to re-sync metrics'
+    );
+
+    // Simulate fa-banner-in completing at desktop bottom: 12px (800 - 12 - 56 = 732)
+    rectTop = 732;
+    banner.listeners.animationend[0]();
+    assert.strictEqual(
+      rootCssVars['--fa-consent-height'],
+      '68px',
+      'animationend must re-sync --fa-consent-height to full desktop offset (800 - 732 = 68px)'
+    );
+
+    // Dismissing banner resets --fa-consent-height to 0px and ignores late animationend while hiding
+    mockWin.FootyUI.FootyConsent.hideBanner();
+    assert.strictEqual(
+      rootCssVars['--fa-consent-height'],
+      '0px',
+      'hideBanner must reset --fa-consent-height to 0px'
+    );
+    assert.strictEqual(
+      bodyClasses.has('fa-consent-open'),
+      false,
+      'hideBanner must remove body.fa-consent-open'
+    );
+    banner.listeners.animationend[0]();
+    assert.strictEqual(
+      rootCssVars['--fa-consent-height'],
+      '0px',
+      'Late animationend during banner hide must not overwrite 0px'
+    );
+
+    console.log(
+      '✓ Test 15 Passed: _syncBannerMetrics re-runs on animationend and resets --fa-consent-height to 0px on dismiss'
+    );
+  }
 }
 
-console.log('\n🎉 ALL 14 GDPR COOKIE CONSENT & GOOGLE CONSENT MODE V2 TESTS PASSED!\n');
+console.log('\n🎉 ALL 15 GDPR COOKIE CONSENT & GOOGLE CONSENT MODE V2 TESTS PASSED!\n');
 setImmediate(() => process.exit(0));

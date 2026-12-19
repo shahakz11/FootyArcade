@@ -3,7 +3,7 @@
    ────────────────────────────────────────────────────────── */
 .fa-pwa-banner-wrap {
     position: fixed;
-    bottom: max(16px, env(safe-area-inset-bottom, 16px));
+    bottom: calc(max(16px, env(safe-area-inset-bottom, 16px)) + var(--fa-consent-height, 0px));
     left: 50%;
     transform: translateX(-50%);
     width: calc(100% - 32px);
