@@ -9725,10 +9725,9 @@
         varState.checkedPlayers.delete(normGuess);
         if (badgeEl) badgeEl.textContent = varT('var_left_badge', { count: 1 }, '1 left');
         if (titleEl) {
-          titleEl.textContent = varT(
-            isRateLimited ? 'var_rate_limit_title' : 'var_unavailable_title',
-            ''
-          );
+          titleEl.textContent = isRateLimited
+            ? varT('var_rate_limit_title', 'VAR RATE LIMITED')
+            : varT('var_unavailable_title', 'VAR UNAVAILABLE');
           Object.assign(titleEl.style, {
             color: '#f59e0b',
             fontStyle: 'italic',
@@ -9739,12 +9738,11 @@
           monitorEl.innerHTML =
             `<div class="fa-var-scanlines"></div><div class="fa-var-rec-badge" style="color:#a3a3a3;"><span class="fa-var-rec-dot" style="background:#f59e0b;animation:none;"></span><span>${varT('var_paused_replay', 'PAUSED • REPLAY')}</span></div>` +
             `<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:24px 12px;z-index:1;"><div style="width:40px;height:40px;border-radius:9999px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.12);display:flex;align-items:center;justify-content:center;color:#9ca3af;"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6V5zm8 0h4v14h-4V5z"></path></svg></div>` +
-            `<span style="font-family:'Space Grotesk',monospace;font-size:0.65rem;font-weight:700;letter-spacing:0.12em;color:#737373;text-transform:uppercase;">${varT('var_signal_interrupted', '')}</span></div>`;
+            `<span style="font-family:'Space Grotesk',monospace;font-size:0.65rem;font-weight:700;letter-spacing:0.12em;color:#737373;text-transform:uppercase;">${varT('var_signal_interrupted', 'SIGNAL INTERRUPTED')}</span></div>`;
         }
-        const errorHeading = varT(
-          isRateLimited ? 'var_rate_limit_heading' : 'var_technical_error',
-          ''
-        );
+        const errorHeading = isRateLimited
+          ? varT('var_rate_limit_heading', 'TOO MANY VAR APPEALS')
+          : varT('var_technical_error', 'TECHNICAL ERROR — TOKEN RESTORED');
         const errorReason = isDailyLimit
           ? varT('var_rate_limit_daily_reason', '')
           : isRateLimited
@@ -9756,7 +9754,7 @@
           '',
           errorHeading,
           errorReason,
-          isDailyLimit ? '' : varT('var_token_preserved', '')
+          isDailyLimit ? '' : varT('var_token_preserved', '1 VAR TOKEN PRESERVED FOR RETRY')
         );
         if (actionCont) {
           if (isDailyLimit) {
