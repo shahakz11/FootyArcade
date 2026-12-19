@@ -607,7 +607,26 @@ def _split_script_segments(html_body):
     return re.split(r"(<script\b[^>]*>[\s\S]*?</script>)", html_body, flags=re.IGNORECASE)
 
 
-def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=None):
+def _rewrite_lang_switcher_archive_hrefs(html, game_id, day_offset):
+    """Preserve _d{N}.html archive suffix on static #lang-switcher links when day_offset > 0."""
+    if not day_offset or int(day_offset) <= 0:
+        return html
+    offset_int = int(day_offset)
+    href_re = re.compile(rf'href="(/es)?/games/{re.escape(game_id)}\.html"')
+
+    def _replace_switcher(match):
+        return href_re.sub(rf'href="\1/games/{game_id}_d{offset_int}.html"', match.group(0))
+
+    return re.sub(
+        r'<div\b[^>]*\bid="lang-switcher"[^>]*>.*?</div>',
+        _replace_switcher,
+        html,
+        count=1,
+        flags=re.DOTALL | re.IGNORECASE,
+    )
+
+
+def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=None, day_offset=0):
     """
     Transforms English compiled HTML into a fully localized Spanish game page:
     - lang="es", canonical URL, and <head> metadata + JSON-LD rendered from data/seo_metadata.json
@@ -709,6 +728,7 @@ def localize_for_spanish(html, game_cfg, puzzle_num, is_back_in_time, all_games=
     )
 
     # 3. Swap active switcher button state and localize English switcher tooltip with H58 lang="en"
+    es_html = _rewrite_lang_switcher_archive_hrefs(es_html, game_id, day_offset)
     es_html = re.sub(
         r'class="px-2 py-0\.5 rounded transition-all bg-accent/20 text-accent font-bold shadow-sm"\s+title="Switch to English">EN</a>',
         'class="px-2 py-0.5 rounded transition-all text-on-surface-variant hover:text-white" title="Cambiar a Inglés" hreflang="en"><span lang="en">EN</span></a>',
@@ -3803,9 +3823,16 @@ def compile_game(
                 count=1,
                 flags=re.IGNORECASE,
             )
+            if not is_permalink_page and day_offset > 0:
+                en_html = _rewrite_lang_switcher_archive_hrefs(en_html, game_id, day_offset)
 
         es_html = localize_for_spanish(
-            en_html, game_cfg, puzzle_num, is_archive_page, all_games=resolved_games
+            en_html,
+            game_cfg,
+            puzzle_num,
+            is_archive_page,
+            all_games=resolved_games,
+            day_offset=0 if is_permalink_page else day_offset,
         )
         es_html = inject_asset_version(es_html, ASSET_VERSION)
         es_html = inject_inline_consent_init(es_html, ROOT_DIR)
@@ -3935,7 +3962,7 @@ def puzzle_for_offset(
 ):
     """Resolve `(chronological_puzzle_num, content_puzzle_id)` for a target date offset."""
     if base_date is None:
-        base_dt = datetime.today().date()
+        base_dt = datetime.now(UTC).date()
     elif isinstance(base_date, datetime):
         base_dt = base_date.date()
     elif isinstance(base_date, str):
@@ -4014,6 +4041,8 @@ def main():
 
     cycle_days_by_game = load_game_cycle_days(games=all_games)
 
+    utc_now = datetime.now(UTC)
+
     # Determine (chronological_puzzle_num, content_puzzle_id) for target date and game
     def _puzzle_for_offset(off, launch_date_str="", game_id="", cycle_days=None):
         return puzzle_for_offset(
@@ -4021,6 +4050,7 @@ def main():
             launch_date_str=launch_date_str,
             game_id=game_id,
             cycle_days=cycle_days,
+            base_date=utc_now.date(),
             date_offset=args.offset,
             forced_puzzle=args.puzzle,
             random_puzzle=args.random,
@@ -4030,7 +4060,7 @@ def main():
 
     max_back = args.max_back_days
 
-    print(f"\n=== Playmaker Compiler — {datetime.today().strftime('%Y-%m-%d')} ===")
+    print(f"\n=== Playmaker Compiler — {utc_now.strftime('%Y-%m-%d')} ===")
     print(f"Compiling {len(games)} game(s), today + {max_back} back-in-time days\n")
 
     # Export standalone player and club libraries
@@ -4060,9 +4090,7 @@ def main():
             0, g_launch, game_id=gid, cycle_days=g_cycle_days
         )
         if pnum_today is not None:
-            today_puzzle_date = (datetime.today() + timedelta(days=args.offset)).strftime(
-                "%Y-%m-%d"
-            )
+            today_puzzle_date = (utc_now + timedelta(days=args.offset)).strftime("%Y-%m-%d")
             compile_game(
                 game_cfg,
                 pnum_today,
@@ -4088,9 +4116,7 @@ def main():
                 if os.path.exists(es_out_path):
                     os.remove(es_out_path)
                 continue
-            past_puzzle_date = (datetime.today() + timedelta(days=args.offset - d)).strftime(
-                "%Y-%m-%d"
-            )
+            past_puzzle_date = (utc_now + timedelta(days=args.offset - d)).strftime("%Y-%m-%d")
             compile_game(
                 game_cfg,
                 pnum_past,
@@ -4119,7 +4145,7 @@ def main():
 
         print()
 
-    build_base_date = (datetime.now(UTC) + timedelta(days=args.offset)).date()
+    build_base_date = (utc_now + timedelta(days=args.offset)).date()
     is_full_build = not (args.game or args.offset != 0 or args.puzzle > 0 or args.random)
     if is_full_build:
         # Regenerate llms.txt, EN/ES homepage GEO surfaces, legal footers, and sitemap.xml deterministically

@@ -116,6 +116,7 @@ STAGES: dict[str, tuple[Check, ...]] = {
                 "tests/test_seo_robots_sitemap.py",
                 "tests/test_game_suggestions.py",
                 "tests/test_spanish_localization.py",
+                "tests/test_utc_cron_and_archive_bugs.py",
             ),
         ),
         Check(

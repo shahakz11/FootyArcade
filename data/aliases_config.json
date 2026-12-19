@@ -210,7 +210,8 @@
         "display_name": "Espanyol",
         "aliases": [
           "Espanyol Barcelona",
-          "Reial Deportiu Espanyol de Barcelona S.A.D"
+          "Reial Deportiu Espanyol de Barcelona S.A.D",
+          "RCD Espanyol de Barcelona"
         ],
         "hidden": false
       },
@@ -404,6 +405,84 @@
         "display_name": "U. Católica",
         "aliases": [
           "Universidad Católica"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Bologna",
+        "aliases": [
+          "Bologna FC 1909"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Club Brugge",
+        "aliases": [
+          "Club Brugge KV"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Fenerbahçe",
+        "aliases": [
+          "Fenerbahçe SK",
+          "Fenerbahce"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Galatasaray",
+        "aliases": [
+          "Galatasaray SK"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "LASK",
+        "aliases": [
+          "LASK Linz"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "AEK Athens",
+        "aliases": [
+          "PAE AEK"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Lens",
+        "aliases": [
+          "Racing Club de Lens"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Racing",
+        "aliases": [
+          "Real Racing Club de Santander"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Elversberg",
+        "aliases": [
+          "SV 07 Elversberg"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Sabah",
+        "aliases": [
+          "Sabah FK"
+        ],
+        "hidden": false
+      },
+      {
+        "display_name": "Viking Fotballklubb",
+        "aliases": [
+          "Viking FK"
         ],
         "hidden": false
       }
