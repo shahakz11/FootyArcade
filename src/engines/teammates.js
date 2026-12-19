@@ -695,7 +695,7 @@ FootyUI.bootGamePermalink(
 
       FootyUI.trackSkip({
         step: currentRoundIdx + 1,
-        puzzle: puzzleNum,
+        puzzleNum,
         target: teammate.name,
       });
 
