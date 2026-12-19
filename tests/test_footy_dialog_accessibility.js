@@ -420,6 +420,75 @@ function createHarness(lang = 'en') {
   console.log('✓ Test 3 passed: FootyModal EN/ES runtime aria-label and FootyDialog lifecycle');
 }
 
+// ── Test 3b: FootyModal GIF decorative alt="" (WCAG 1.1.1 / H67) and existing alt preservation ──
+{
+  // Dynamic fallback path (no static #modal-gif-container in DOM)
+  const hDyn = createHarness('en');
+  assert.strictEqual(hDyn.doc.getElementById('modal-gif-container'), null);
+  assert.strictEqual(hDyn.doc.getElementById('modal-gif'), null);
+
+  const dynModal = new hDyn.FootyUI.FootyModal({ modalId: 'result-modal', titleId: 'modal-title' });
+  dynModal.show({ won: true, score: 5, maxScore: 5, streak: 2 });
+
+  const dynGifEl = hDyn.doc.getElementById('modal-gif');
+  assert(dynGifEl, 'Dynamic #modal-gif should be created when #modal-gif-container is absent');
+  assert.strictEqual(
+    dynGifEl.getAttribute('alt'),
+    '',
+    'Dynamically created #modal-gif must have empty alt="" attribute'
+  );
+  assert.strictEqual(dynGifEl.alt, '', 'Dynamically created #modal-gif must have alt property ""');
+  assert.strictEqual(
+    dynGifEl.hasAttribute('title'),
+    false,
+    'Dynamically created #modal-gif must not have a title attribute (Technique H67)'
+  );
+
+  // Pre-existing static #modal-gif with non-empty alt preserves its value
+  const hStatic = createHarness('en');
+  const staticContainer = hStatic.createMockElement('modal-gif-container', 'div');
+  const staticGifEl = hStatic.createMockElement('modal-gif', 'img');
+  staticGifEl.setAttribute('alt', 'Player celebration GIF');
+  staticGifEl.alt = 'Player celebration GIF';
+  staticContainer.appendChild(staticGifEl);
+  hStatic.resultModal.appendChild(staticContainer);
+
+  const staticModal = new hStatic.FootyUI.FootyModal({
+    modalId: 'result-modal',
+    titleId: 'modal-title',
+  });
+  staticModal.show({ won: true, score: 5, maxScore: 5, streak: 2 });
+  assert.strictEqual(
+    staticGifEl.getAttribute('alt'),
+    'Player celebration GIF',
+    'Pre-existing static #modal-gif must preserve its non-empty alt attribute'
+  );
+
+  // Pre-existing static #modal-gif lacking alt gets backfilled with alt=""
+  const hMissing = createHarness('en');
+  const missingContainer = hMissing.createMockElement('modal-gif-container', 'div');
+  const missingGifEl = hMissing.createMockElement('modal-gif', 'img');
+  missingContainer.appendChild(missingGifEl);
+  hMissing.resultModal.appendChild(missingContainer);
+
+  const missingModal = new hMissing.FootyUI.FootyModal({
+    modalId: 'result-modal',
+    titleId: 'modal-title',
+  });
+  missingModal.show({ won: false, score: 0, maxScore: 5, streak: 0 });
+  assert.strictEqual(
+    missingGifEl.getAttribute('alt'),
+    '',
+    'Pre-existing #modal-gif without alt must be backfilled with alt=""'
+  );
+  assert.strictEqual(
+    missingGifEl.hasAttribute('title'),
+    false,
+    'Backfilled #modal-gif must not gain a title attribute'
+  );
+  console.log('✓ Test 3b passed: FootyModal GIF alt="" (dynamic, preserved static, and backfill)');
+}
+
 // ── Test 4: confirmModal, showIOSInstallSheet, and nested stack ──
 {
   const h = createHarness('en');
