@@ -557,6 +557,97 @@ class TestContextualScheduler(unittest.TestCase):
             self.assertEqual(tr_pair, (expected_chrono, expected_content))
             self.assertEqual(ver_cid, expected_content)
 
+    def test_ligue_1_scorers_indexed_in_metadata(self):
+        """All 14 Ligue 1 puzzles in daily_scorers_games.csv must index into scorers_comp_puzzles."""
+        meta = load_puzzle_metadata()
+        ligue1_puzzles = meta["scorers_comp_puzzles"].get("ligue 1", [])
+        self.assertEqual(
+            len(ligue1_puzzles),
+            14,
+            f"Expected 14 Ligue 1 Top Scorers puzzles, found {len(ligue1_puzzles)}",
+        )
+
+    def test_ledger_matchday_context_zero_non_canonical_clubs(self):
+        """All non-international matchday_context clubs in puzzle_schedule_ledger.json must be canonical."""
+        with open(os.path.join(BASE_DIR, "all_clubs.json"), "r", encoding="utf-8") as f:
+            canonical_names = {
+                c["name"] for c in json.load(f) if isinstance(c, dict) and c.get("name")
+            }
+        intl_comps = {"UEFA Nations League", "Nations League", "International"}
+        non_canonical = []
+        for d_str, entry in sorted(self.ledger.items()):
+            ctx = entry.get("matchday_context")
+            if not isinstance(ctx, dict) or ctx.get("competition") in intl_comps:
+                continue
+            for field in ("home_club", "away_club", "featured_club"):
+                val = ctx.get(field)
+                if val and val not in canonical_names:
+                    non_canonical.append((d_str, field, val))
+        self.assertEqual(
+            non_canonical,
+            [],
+            f"Found non-canonical clubs in puzzle_schedule_ledger.json: {non_canonical}",
+        )
+
+    def test_collision_date_secondary_fixture_fallback_when_primary_frozen(self):
+        """When primary fixture clubs are inside the 100-day freeze, scheduler promotes the next ranked fixture."""
+        from unittest import mock
+        from scripts import contextual_puzzle_scheduler as cps
+
+        # Seed 2026-07-27 with Real Madrid and 2026-07-28 with Barcelona so both are frozen on 2026-07-29
+        meta = load_puzzle_metadata()
+        rm_p = meta["transfer_club_puzzles"]["real madrid"][0]
+        barca_p = meta["transfer_club_puzzles"]["barcelona"][0]
+        rm_tt = next(p for p in meta["transfer_club_puzzles"]["real madrid"] if p % 2 == 1)
+        barca_tt = next(p for p in meta["transfer_club_puzzles"]["barcelona"] if p % 2 == 1)
+
+        seeded_ledger = {
+            "2026-07-27": {
+                "puzzles": {"club_connect": rm_p, "top_transfers": rm_tt},
+                "matchday_context": None,
+            },
+            "2026-07-28": {
+                "puzzles": {"club_connect": barca_p, "top_transfers": barca_tt},
+                "matchday_context": None,
+            },
+        }
+        collision_fixtures = {
+            "2026-07-29": [
+                {
+                    "date": "2026-07-29",
+                    "clash_name": "El Clásico",
+                    "competition": "La Liga",
+                    "home_club": "Real Madrid",
+                    "away_club": "Barcelona",
+                    "hook": "⚔️ EL CLÁSICO SPECIAL!",
+                    "hashtags": ["#ElClasico"],
+                },
+                {
+                    "date": "2026-07-29",
+                    "clash_name": "Arsenal vs Chelsea (London Derby)",
+                    "competition": "Premier League",
+                    "home_club": "Arsenal",
+                    "away_club": "Chelsea",
+                    "hook": "⚔️ LONDON DERBY SHOWDOWN!",
+                    "hashtags": ["#LondonDerby"],
+                },
+            ]
+        }
+
+        with mock.patch.object(cps, "load_fixtures_map", return_value=collision_fixtures):
+            out = build_schedule_ledger(
+                start_date="2026-07-27",
+                total_days=5,
+                freeze_before="2026-07-28",
+                existing_ledger=seeded_ledger,
+            )
+
+        ctx = out["2026-07-29"]["matchday_context"]
+        self.assertIsNotNone(ctx)
+        self.assertEqual(ctx["clash_name"], "Arsenal vs Chelsea (London Derby)")
+        cc_club = meta["puzzle_to_transfer_club"].get(out["2026-07-29"]["puzzles"]["club_connect"])
+        self.assertIn(cc_club, {"arsenal", "chelsea"})
+
 
 if __name__ == "__main__":
     unittest.main()

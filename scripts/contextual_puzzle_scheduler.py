@@ -74,12 +74,14 @@ CLUB_CANONICAL_ALIASES = {
         "atletico",
     ],
     "barcelona": ["fc barcelona", "barca"],
+    "bayer leverkusen": ["bayer 04 leverkusen", "leverkusen", "bayer 04 leverkusen fussball"],
     "bayern munich": [
         "fc bayern munich",
         "fc bayern munchen",
         "bayern munchen",
         "bayern",
     ],
+    "benfica": ["sl benfica"],
     "borussia dortmund": ["bvb", "dortmund"],
     "chelsea": ["chelsea fc", "the blues"],
     "fenerbahce": ["fenerbahce sk", "fenerbahce istanbul"],
@@ -93,11 +95,13 @@ CLUB_CANONICAL_ALIASES = {
     ],
     "juventus": ["juventus fc", "juve"],
     "lazio": ["ss lazio", "societa sportiva lazio", "societa sportiva lazio s p a"],
+    "leipzig": ["rb leipzig", "rasenballsport leipzig"],
     "lille": ["losc lille", "lille osc"],
     "liverpool": ["liverpool fc", "the reds"],
     "manchester city": ["man city", "mancity"],
     "manchester united": ["man utd", "man united", "manchester utd"],
     "milan": ["ac milan", "acmilan"],
+    "napoli": ["ssc napoli", "societa sportiva calcio napoli"],
     "paris saint germain": ["paris saint-germain", "psg", "paris sg", "paris saint germain fc"],
     "porto": ["fc porto"],
     "rangers": ["rangers fc", "glasgow rangers"],
@@ -291,15 +295,52 @@ def load_game_cycle_days(games_json_path=None):
     return {g["id"]: g["cycle_days"] for g in load_active_games(games_json_path)}
 
 
+try:
+    from scripts.sync_fixtures_calendar import normalize_club_name as _canonical_club_display
+except ImportError:
+    try:
+        from sync_fixtures_calendar import normalize_club_name as _canonical_club_display
+    except ImportError:
+        _canonical_club_display = None
+
+
+def _canonicalize_matchday_context(ctx):
+    """Return a copy of matchday_context with club names normalized to canonical all_clubs.json names."""
+    if not isinstance(ctx, dict):
+        return ctx
+    out = dict(ctx)
+    comp = canonicalize_competition_name(out.get("competition", ""))
+    if comp in INTERNATIONAL_COMPETITIONS or _canonical_club_display is None:
+        return out
+    replacements = {}
+    for field in ("home_club", "away_club", "featured_club"):
+        raw_val = out.get(field)
+        if isinstance(raw_val, str) and raw_val.strip():
+            canon_val = _canonical_club_display(raw_val)
+            if canon_val and canon_val != raw_val:
+                replacements[raw_val] = canon_val
+                out[field] = canon_val
+    clash = out.get("clash_name")
+    if isinstance(clash, str) and replacements:
+        for old_name, new_name in replacements.items():
+            clash = clash.replace(old_name, new_name)
+        out["clash_name"] = clash
+    return out
+
+
 def load_fixtures_map(fixtures_path=None):
-    """Load fixtures mapped by YYYY-MM-DD."""
+    """Load fixtures mapped by YYYY-MM-DD as ordered lists (ranked primary -> secondary)."""
     path = fixtures_path or FIXTURES_FILE
     if not os.path.exists(path):
         return {}
     try:
         with open(path, "r", encoding="utf-8") as f:
             fixtures = json.load(f)
-            return {fx["date"]: fx for fx in fixtures if "date" in fx}
+            grouped = defaultdict(list)
+            for fx in fixtures:
+                if isinstance(fx, dict) and "date" in fx:
+                    grouped[fx["date"]].append(fx)
+            return dict(grouped)
     except Exception as e:
         print(f"⚠️ Error loading {path}: {e}")
         return {}
@@ -634,7 +675,11 @@ def build_schedule_ledger(
         d_str = c_date.strftime("%Y-%m-%d")
         prior_entry = prior_ledger.get(d_str) if isinstance(prior_ledger, dict) else None
         prior_puzzles = prior_entry.get("puzzles", {}) if isinstance(prior_entry, dict) else {}
-        prior_ctx = prior_entry.get("matchday_context") if isinstance(prior_entry, dict) else None
+        prior_ctx = (
+            _canonicalize_matchday_context(prior_entry.get("matchday_context"))
+            if isinstance(prior_entry, dict)
+            else None
+        )
 
         day_entry = {"puzzles": {}, "matchday_context": prior_ctx}
 
@@ -681,41 +726,15 @@ def build_schedule_ledger(
     for day_idx in range(freeze_idx + 1, total_days):
         current_date = start_date + datetime.timedelta(days=day_idx)
         date_str = current_date.strftime("%Y-%m-%d")
-        fixture = fixtures_map.get(date_str)
+        raw_day_fixtures = fixtures_map.get(date_str)
+        if isinstance(raw_day_fixtures, dict):
+            day_fixtures = [raw_day_fixtures]
+        elif isinstance(raw_day_fixtures, list):
+            day_fixtures = raw_day_fixtures
+        else:
+            day_fixtures = []
 
         day_entry = {"puzzles": {}, "matchday_context": None}
-
-        chosen_club = None
-        alt_club = None
-        canon_chosen = None
-        canon_alt = None
-        canon_comp = None
-        clash_name = None
-        derby_key = None
-        home = ""
-        away = ""
-        comp = ""
-        is_international = False
-
-        if fixture:
-            home = fixture.get("home_club", "")
-            away = fixture.get("away_club", "")
-            comp = fixture.get("competition", "")
-            clash_name = fixture.get("clash_name", f"{home} vs {away}")
-            canon_home = canonicalize_club_name(home)
-            canon_away = canonicalize_club_name(away)
-            canon_comp = canonicalize_competition_name(comp)
-            is_international = canon_comp in INTERNATIONAL_COMPETITIONS
-            derby_key = tuple(sorted([canon_home, canon_away]))
-
-            # Derby alternation: feature the club NOT featured in the previous meeting
-            last_club = last_featured_derby.get(derby_key)
-            if last_club == canon_home:
-                chosen_club, alt_club = away, home
-                canon_chosen, canon_alt = canon_away, canon_home
-            else:
-                chosen_club, alt_club = home, away
-                canon_chosen, canon_alt = canon_home, canon_away
 
         def is_puzzle_valid(
             game_id,
@@ -755,6 +774,133 @@ def build_schedule_ledger(
                         return False
 
             return True
+
+        def _prepare_fixture(fx):
+            fx_home = fx.get("home_club", "")
+            fx_away = fx.get("away_club", "")
+            fx_comp = fx.get("competition", "")
+            fx_clash = fx.get("clash_name", f"{fx_home} vs {fx_away}")
+            fx_canon_home = canonicalize_club_name(fx_home)
+            fx_canon_away = canonicalize_club_name(fx_away)
+            fx_canon_comp = canonicalize_competition_name(fx_comp)
+            fx_is_intl = fx_canon_comp in INTERNATIONAL_COMPETITIONS
+            fx_derby_key = tuple(sorted([fx_canon_home, fx_canon_away]))
+
+            # Derby alternation: feature the club NOT featured in the previous meeting
+            last_club = last_featured_derby.get(fx_derby_key)
+            if last_club == fx_canon_home:
+                fx_chosen, fx_alt = fx_away, fx_home
+                fx_canon_chosen, fx_canon_alt = fx_canon_away, fx_canon_home
+            else:
+                fx_chosen, fx_alt = fx_home, fx_away
+                fx_canon_chosen, fx_canon_alt = fx_canon_home, fx_canon_away
+
+            return {
+                "fixture": fx,
+                "home": fx_home,
+                "away": fx_away,
+                "comp": fx_comp,
+                "clash_name": fx_clash,
+                "canon_comp": fx_canon_comp,
+                "is_international": fx_is_intl,
+                "derby_key": fx_derby_key,
+                "chosen_club": fx_chosen,
+                "alt_club": fx_alt,
+                "canon_chosen": fx_canon_chosen,
+                "canon_alt": fx_canon_alt,
+            }
+
+        def _fixture_has_freeze_valid_primary(prep):
+            """Check whether a fixture can align club_connect or top_transfers without violating freeze."""
+            if prep["is_international"]:
+                if "top_transfers" not in game_meta_map:
+                    return False
+                for raw_c in (prep["chosen_club"], prep["alt_club"]):
+                    nat_cands = [
+                        p
+                        for p in nat_puzzles.get(canonicalize_nationality(raw_c), [])
+                        if p % 2 == 0
+                    ]
+                    if any(
+                        is_puzzle_valid(
+                            "top_transfers",
+                            p,
+                            is_matchday=True,
+                            allow_marquee=True,
+                            enforce_entity_freeze=True,
+                        )
+                        for p in nat_cands
+                    ):
+                        return True
+                return False
+
+            for raw_c, canon_c in (
+                (prep["chosen_club"], prep["canon_chosen"]),
+                (prep["alt_club"], prep["canon_alt"]),
+            ):
+                if not canon_c:
+                    continue
+                if "club_connect" in game_meta_map and any(
+                    is_puzzle_valid(
+                        "club_connect",
+                        p,
+                        target_club=raw_c,
+                        is_matchday=True,
+                        allow_marquee=True,
+                        enforce_entity_freeze=True,
+                    )
+                    for p in club_puzzles.get(canon_c, [])
+                ):
+                    return True
+                if "top_transfers" in game_meta_map and any(
+                    is_puzzle_valid(
+                        "top_transfers",
+                        p,
+                        target_club=raw_c,
+                        is_matchday=True,
+                        allow_marquee=True,
+                        enforce_entity_freeze=True,
+                    )
+                    for p in club_puzzles.get(canon_c, [])
+                    if p % 2 == 1
+                ):
+                    return True
+            return False
+
+        fixture = None
+        chosen_club = None
+        alt_club = None
+        canon_chosen = None
+        canon_alt = None
+        canon_comp = None
+        clash_name = None
+        derby_key = None
+        home = ""
+        away = ""
+        comp = ""
+        is_international = False
+
+        if day_fixtures:
+            prepared_fixtures = [_prepare_fixture(fx) for fx in day_fixtures]
+            active_prep = prepared_fixtures[0]
+            if len(prepared_fixtures) > 1 and not _fixture_has_freeze_valid_primary(active_prep):
+                for secondary_prep in prepared_fixtures[1:]:
+                    if _fixture_has_freeze_valid_primary(secondary_prep):
+                        active_prep = secondary_prep
+                        break
+
+            fixture = active_prep["fixture"]
+            home = active_prep["home"]
+            away = active_prep["away"]
+            comp = active_prep["comp"]
+            clash_name = active_prep["clash_name"]
+            canon_comp = active_prep["canon_comp"]
+            is_international = active_prep["is_international"]
+            derby_key = active_prep["derby_key"]
+            chosen_club = active_prep["chosen_club"]
+            alt_club = active_prep["alt_club"]
+            canon_chosen = active_prep["canon_chosen"]
+            canon_alt = active_prep["canon_alt"]
 
         def record_selection(game_id, pnum):
             last_used_puzzles[game_id][pnum] = day_idx

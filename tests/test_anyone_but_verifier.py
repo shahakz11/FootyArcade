@@ -1,7 +1,16 @@
+import csv
+import json
+import os
+import shutil
+import tempfile
 import unittest
 from unittest.mock import patch
-import json
-from scripts.verify_anyone_but_llm import parse_json_response, verify_puzzle_table
+from scripts.verify_anyone_but_llm import (
+    load_all_players_catalog,
+    parse_json_response,
+    verify_puzzle,
+    verify_puzzle_table,
+)
 
 
 class TestAnyoneButVerifier(unittest.TestCase):
@@ -71,8 +80,119 @@ class TestAnyoneButVerifier(unittest.TestCase):
             catalog=mock_catalog,
         )
         self.assertEqual(status, "ok")
-        self.assertIn("Angel Di Maria", missing)
+        self.assertIn("Ángel Di María", missing)
         self.assertNotIn("Axel Witsel", missing)
+
+    def test_load_all_players_catalog_includes_aliases(self):
+        tmpdir = tempfile.mkdtemp(prefix="test_ab_catalog_")
+        self.addCleanup(lambda: shutil.rmtree(tmpdir, ignore_errors=True))
+        cat_path = os.path.join(tmpdir, "all_players.json")
+        with open(cat_path, "w", encoding="utf-8") as f:
+            json.dump(
+                [{"Name": "Ángel Di María", "Aliases": ["Fideo"], "MarketValue": 80_000_000}],
+                f,
+            )
+        cat = load_all_players_catalog(catalog_path=cat_path)
+        self.assertIn("angel di maria", cat)
+        self.assertIn("fideo", cat)
+        self.assertEqual(cat["fideo"]["Name"], "Ángel Di María")
+
+    @patch("scripts.verify_anyone_but_llm.call_gemini")
+    def test_verify_puzzle_table_resolves_aliases_dedupes_and_rejects_unindexed(self, mock_gemini):
+        mock_catalog = {
+            "cristiano ronaldo": {
+                "Name": "Cristiano Ronaldo",
+                "Aliases": ["CR7"],
+                "MarketValue": 120_000_000,
+            },
+            "angel di maria": {
+                "Name": "Ángel Di María",
+                "Aliases": ["Fideo"],
+                "MarketValue": 80_000_000,
+            },
+            "sergio aguero": {
+                "Name": "Sergio Agüero",
+                "Aliases": ["Kun Agüero"],
+                "MarketValue": 80_000_000,
+            },
+        }
+        mock_gemini.return_value = {
+            "qualifying_players": [
+                "CR7",  # alias of excluded_star -> must be excluded
+                "Kun Aguero",  # alias of existing answer -> must be deduped
+                "Fideo",  # alias of valid missing player -> must resolve to canonical Name
+                "Ángel Di María",  # duplicate of Fideo -> must be deduped
+                "Hallucinated Fake Player 999",  # unindexed -> must be rejected
+            ],
+            "model_used": "gemini-2.5-flash",
+        }
+        status, missing, _ = verify_puzzle_table(
+            "Cristiano Ronaldo",
+            "Played for Real Madrid",
+            ["Sergio Agüero"],
+            catalog=mock_catalog,
+        )
+        self.assertEqual(status, "ok")
+        self.assertEqual(missing, ["Ángel Di María"])
+
+    @patch("scripts.verify_anyone_but_llm.call_gemini")
+    @patch("scripts.verify_anyone_but_llm.load_anyone_but")
+    def test_verify_puzzle_fix_and_dry_run_prevent_unindexed_csv_writes(
+        self, mock_load, mock_gemini
+    ):
+        tmpdir = tempfile.mkdtemp(prefix="test_ab_fix_")
+        self.addCleanup(lambda: shutil.rmtree(tmpdir, ignore_errors=True))
+        csv_path = os.path.join(tmpdir, "daily_anyone_but_games.csv")
+        fieldnames = ["game_day", "table_number", "table_label", "answers", "answer_count"]
+        with open(csv_path, "w", encoding="utf-8", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=fieldnames)
+            writer.writeheader()
+            writer.writerow(
+                {
+                    "game_day": "1",
+                    "table_number": "1",
+                    "table_label": "Played for Benfica",
+                    "answers": json.dumps(["Ederson"]),
+                    "answer_count": "1",
+                }
+            )
+
+        mock_load.return_value = (
+            {
+                "excluded_player": "Bernardo Silva",
+                "tables": [
+                    {"table_number": 1, "label": "Played for Benfica", "answers": ["Ederson"]}
+                ],
+            },
+            {},
+        )
+        mock_catalog = {
+            "ederson": {"Name": "Ederson", "Aliases": [], "MarketValue": 70_000_000},
+            "angel di maria": {
+                "Name": "Ángel Di María",
+                "Aliases": ["Fideo"],
+                "MarketValue": 80_000_000,
+            },
+        }
+        mock_gemini.return_value = {
+            "qualifying_players": ["Fideo", "Unindexed Ghost Player"],
+            "model_used": "gemini-2.5-flash",
+        }
+
+        # Dry run must not modify CSV
+        verify_puzzle(1, fix=True, dry_run=True, catalog=mock_catalog, csv_path=csv_path)
+        with open(csv_path, "r", encoding="utf-8") as f:
+            dry_rows = list(csv.DictReader(f))
+        self.assertEqual(json.loads(dry_rows[0]["answers"]), ["Ederson"])
+
+        # Real --fix writes canonical Name and rejects unindexed player
+        verify_puzzle(1, fix=True, dry_run=False, catalog=mock_catalog, csv_path=csv_path)
+        with open(csv_path, "r", encoding="utf-8") as f:
+            fixed_rows = list(csv.DictReader(f))
+        answers = json.loads(fixed_rows[0]["answers"])
+        self.assertIn("Ángel Di María", answers)
+        self.assertNotIn("Unindexed Ghost Player", answers)
+        self.assertEqual(fixed_rows[0]["answer_count"], "2")
 
     def test_call_gemini_sends_key_in_header_not_query_string(self):
         from scripts.verify_anyone_but_llm import call_gemini
