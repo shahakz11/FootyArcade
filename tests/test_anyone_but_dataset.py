@@ -267,8 +267,8 @@ class TestAnyoneButDataset(unittest.TestCase):
         self.assertIn(3, day73_tables)
         t2_lbl, t2_ans = day73_tables[2]
         t3_lbl, t3_ans = day73_tables[3]
-        self.assertIn("Croatian with 50+ career goals", t2_lbl)
-        self.assertIn("Croatian with 75+ career goals", t3_lbl)
+        self.assertIn("Croatian with 75+ career goals", t2_lbl)
+        self.assertIn("Croatian with 100+ career goals", t3_lbl)
         self.assertIn("Luka Modrić", t2_ans)
         self.assertIn("Luka Modrić", t3_ans)
         self.assertTrue(

@@ -1155,6 +1155,128 @@ def enrich_dataset(csv_path="daily_anyone_but_games.csv"):
                         f"  WARNING: Day {gday} T{item['row']['table_number']} ({excluded}) '{lbl}' has {len(answers)} answers and no bounded replacement found"
                     )
 
+        # Natural bounding pass 2: keep puzzle-level unique answers <= MAX_TOTAL_UNIQUE
+        for _ in range(len(processed)):
+            cur_unique = len({a for p in processed for a in p["answers"]})
+            if cur_unique <= MAX_TOTAL_UNIQUE:
+                break
+
+            excluded = processed[0]["row"]["excluded_player"]
+            best_action = None  # (meets_cap, -new_unique, idx, new_lbl, new_ans, desc)
+
+            # 2a. Prefer raising an existing nat_goals or club_value threshold
+            for idx, item in enumerate(processed):
+                lbl = item["label"]
+                other_tables = [p for j, p in enumerate(processed) if j != idx]
+                other_labels = {p["label"] for p in other_tables}
+                other_union = {a for p in other_tables for a in p["answers"]}
+
+                m_ng = re.match(r"^(.+?)\s+with\s+(\d+)\+\s*career goals$", lbl)
+                m_cv = re.match(r"^Played for (.+?) \(peak market value ≥ €(\d+)M\)$", lbl)
+
+                candidates = []
+                if m_ng:
+                    adj = m_ng.group(1).strip()
+                    cur_n = int(m_ng.group(2))
+                    nat = get_nation_from_demonym(adj)
+                    if nat:
+                        excl_goals = get_player_goals_by_identity(
+                            excluded, nat, player_goals, by_norm_name_nat
+                        )
+                        for next_t in GOAL_THRESHOLDS:
+                            if next_t <= cur_n:
+                                continue
+                            if excl_goals < next_t:
+                                break
+                            new_lbl, new_ans = index.crit_nat_goals(nat, next_t, excluded)
+                            if (
+                                MIN_ANSWERS <= len(new_ans) <= MAX_ANSWERS
+                                and new_lbl not in other_labels
+                            ):
+                                candidates.append((new_lbl, sorted(new_ans), "raised"))
+                elif m_cv:
+                    club = clean_club_name(m_cv.group(1).strip())
+                    cur_mv = int(m_cv.group(2)) * 1_000_000
+                    excl_mv = index.get_player_peak_value(excluded)
+                    for next_mv in VALUE_THRESHOLDS:
+                        if next_mv <= cur_mv:
+                            continue
+                        if excl_mv < next_mv:
+                            break
+                        new_lbl, new_ans = index.crit_club_value(club, next_mv, excluded)
+                        if (
+                            MIN_ANSWERS <= len(new_ans) <= MAX_ANSWERS
+                            and new_lbl not in other_labels
+                        ):
+                            candidates.append((new_lbl, sorted(new_ans), "raised"))
+
+                for new_lbl, new_ans, verb in candidates:
+                    new_unique = len(other_union | set(new_ans))
+                    if new_unique < MIN_TOTAL_UNIQUE or new_unique >= cur_unique:
+                        continue
+                    meets_cap = new_unique <= MAX_TOTAL_UNIQUE
+                    # Prefer meeting MAX_TOTAL_UNIQUE while retaining the richest pool;
+                    # otherwise prefer the largest reduction.
+                    rank = (1, new_unique) if meets_cap else (0, -new_unique)
+                    if best_action is None or rank > best_action[0]:
+                        best_action = (rank, idx, new_lbl, new_ans, verb, new_unique)
+
+            if best_action is not None:
+                _, idx, new_lbl, new_ans, verb, new_unique = best_action
+                item = processed[idx]
+                print(
+                    f"  Day {gday} T{item['row']['table_number']} ({excluded}): {verb} '{item['label']}' ({len(item['answers'])}) -> '{new_lbl}' ({len(new_ans)}) [unique {cur_unique}->{new_unique}]"
+                )
+                item["label"] = new_lbl
+                item["answers"] = new_ans
+                rebound_count += 1
+                continue
+
+            # 2b. Fallback: substitute the largest table with a bounded replacement
+            replaced_unique = False
+            for idx in sorted(
+                range(len(processed)), key=lambda j: len(processed[j]["answers"]), reverse=True
+            ):
+                item = processed[idx]
+                other_tables = [p for j, p in enumerate(processed) if j != idx]
+                sub = _pick_bounded_replacement(excluded, other_tables, players, p_clubs, index)
+                if sub is not None:
+                    new_lbl, new_ans = sub
+                    new_unique = len({a for p in other_tables for a in p["answers"]} | set(new_ans))
+                    print(
+                        f"  Day {gday} T{item['row']['table_number']} ({excluded}): substituted '{item['label']}' ({len(item['answers'])}) -> '{new_lbl}' ({len(new_ans)}) [unique {cur_unique}->{new_unique}]"
+                    )
+                    item["label"] = new_lbl
+                    item["answers"] = new_ans
+                    rebound_count += 1
+                    replaced_unique = True
+                    break
+            if not replaced_unique:
+                print(
+                    f"  WARNING: Day {gday} ({excluded}) has {cur_unique} unique answers (> {MAX_TOTAL_UNIQUE}) and no bounded tightening found"
+                )
+                break
+
+        # Ordering pass: keep same-nationality nat_goals tables in ascending threshold order
+        nat_goal_slots = defaultdict(list)
+        for idx, item in enumerate(processed):
+            m_ng = re.match(r"^(.+?)\s+with\s+(\d+)\+\s*career goals$", item["label"])
+            if m_ng:
+                nat = get_nation_from_demonym(m_ng.group(1).strip())
+                if nat:
+                    nat_goal_slots[nat].append((idx, int(m_ng.group(2))))
+        for nat, slots in nat_goal_slots.items():
+            if len(slots) < 2:
+                continue
+            slot_indices = [idx for idx, _ in slots]
+            sorted_payloads = [
+                (processed[idx]["label"], processed[idx]["answers"])
+                for idx, _ in sorted(slots, key=lambda s: s[1])
+            ]
+            for idx, (lbl_sorted, ans_sorted) in zip(slot_indices, sorted_payloads):
+                processed[idx]["label"] = lbl_sorted
+                processed[idx]["answers"] = ans_sorted
+
         for item in processed:
             r = item["row"]
             sorted_ans = item["answers"]
