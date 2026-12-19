@@ -88,6 +88,7 @@ try:
         canonicalize_club_key,
         canonicalize_country,
         is_numeric_entity_id,
+        is_youth_or_reserve_club_name,
         load_aliases_config,
         normalize_search_text,
         normalize_text,
@@ -99,6 +100,7 @@ except ImportError:
         canonicalize_club_key,
         canonicalize_country,
         is_numeric_entity_id,
+        is_youth_or_reserve_club_name,
         load_aliases_config,
         normalize_search_text,
         normalize_text,
@@ -1954,6 +1956,16 @@ class PuzzleVerifier:
                 a_clean = (alias or "").strip()
                 if not a_clean:
                     continue
+                if is_youth_or_reserve_club_name(a_clean):
+                    self.log_issue(
+                        "master_entities",
+                        0,
+                        "ERROR",
+                        f"data/aliases_config.json group '{display}': youth/reserve/amateur alias "
+                        f"'{a_clean}' must not be merged into a senior club",
+                        "club",
+                        display,
+                    )
                 a_norm = normalize_search_text(a_clean)
                 a_canon = canonicalize_club_key(a_clean)
                 colliding = []

@@ -20,9 +20,19 @@ export function FootyLives(cfg, onDeadCb) {
     typeof cfg === 'number'
       ? { initial: cfg, counterId: 'lives-counter', heartId: 'fa-heart-icon', onDead: onDeadCb }
       : cfg || {};
-  let lives = options.initial !== undefined ? options.initial : 5;
+  const initialLives = options.initial !== undefined ? options.initial : 5;
+  let lives = initialLives;
   const counterEl = options.counterId ? $id(options.counterId) : $id('lives-counter');
   const heartEl = options.heartId ? $id(options.heartId) : null;
+  const addBtn = options.addBtnId ? $id(options.addBtnId) : null;
+  const maxForAdd = options.maxLivesForAdd !== undefined ? options.maxLivesForAdd : initialLives;
+
+  const isOver = () => typeof options.isGameOver === 'function' && Boolean(options.isGameOver());
+
+  function syncAddBtn() {
+    if (!addBtn?.classList) return;
+    addBtn.classList.toggle('hidden', isOver() || lives <= 0 || lives >= maxForAdd);
+  }
 
   function announceLivesCount(count) {
     const isEs = isSpanishLocale();
@@ -55,8 +65,9 @@ export function FootyLives(cfg, onDeadCb) {
       announceLivesCount(lives);
     }
 
-    if (cfg.onChange) cfg.onChange(lives);
-    if (lives <= 0 && cfg.onDead) cfg.onDead();
+    if (options.onChange) options.onChange(lives);
+    if (lives <= 0 && options.onDead) options.onDead();
+    syncAddBtn();
   }
 
   this.get = () => lives;
@@ -89,7 +100,17 @@ export function FootyLives(cfg, onDeadCb) {
   };
   this.loseLife = this.lose;
   this.isDead = () => lives <= 0;
+  this.syncAddBtn = syncAddBtn;
+
+  if (addBtn?.addEventListener) {
+    addBtn.addEventListener('click', () => {
+      if (isOver() || lives >= maxForAdd) return;
+      this.add();
+      if (typeof options.onAddLife === 'function') options.onAddLife();
+    });
+  }
 
   // Render initial value
   if (counterEl) counterEl.textContent = lives;
+  syncAddBtn();
 }

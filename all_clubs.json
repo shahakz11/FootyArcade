@@ -3,7 +3,6 @@
     "club_id": 418,
     "name": "Real Madrid",
     "aliases": [
-      "Real Madrid C",
       "Real Madrid Dep"
     ],
     "market_value": 1524535000
@@ -12,9 +11,7 @@
     "club_id": 281,
     "name": "Manchester City",
     "aliases": [
-      "Man City",
-      "Man City U21",
-      "Man City U23"
+      "Man City"
     ],
     "market_value": 1450000000
   },
@@ -22,8 +19,6 @@
     "club_id": 583,
     "name": "Paris Saint-Germain",
     "aliases": [
-      "Paris SG U19",
-      "Paris SG B",
       "PSG"
     ],
     "market_value": 1407050000
@@ -40,14 +35,9 @@
     "club_id": 131,
     "name": "Barcelona",
     "aliases": [
-      "Barcelona Atl",
-      "Barcelona Atlco",
-      "Barcelona C",
       "FC Barcelona",
       "Futbol Barcelona",
-      "Barça Atlètic",
-      "Barça",
-      "Barça Amat"
+      "Barça"
     ],
     "market_value": 1350000000
   },
@@ -64,8 +54,7 @@
     "club_id": 31,
     "name": "Liverpool",
     "aliases": [
-      "Liverpool FC",
-      "Liverpool U23"
+      "Liverpool FC"
     ],
     "market_value": 1250000000
   },
@@ -74,7 +63,6 @@
     "name": "Chelsea",
     "aliases": [
       "Chelsea FC",
-      "Chelsea U23",
       "In. Chelsea"
     ],
     "market_value": 1200000000
@@ -124,7 +112,6 @@
     "name": "Juventus",
     "aliases": [
       "Juventus FC",
-      "Juve Next Gen",
       "Juve E"
     ],
     "market_value": 750000000
@@ -158,9 +145,6 @@
   {
     "club_id": 405,
     "name": "Aston Villa",
-    "aliases": [
-      "Aston Villa U21"
-    ],
     "market_value": 678003500
   },
   {
@@ -208,9 +192,6 @@
     "club_id": 294,
     "name": "Benfica",
     "aliases": [
-      "Benfica B",
-      "Benfica S15",
-      "Benfica S17",
       "SL Benfica"
     ],
     "market_value": 550000000
@@ -238,9 +219,7 @@
     "name": "Ajax",
     "aliases": [
       "AFC Ajax",
-      "Ajax Amsterdam",
-      "Ajax Am. 2",
-      "Ajax Amateurs"
+      "Ajax Amsterdam"
     ],
     "market_value": 500000000
   },
@@ -283,7 +262,6 @@
     "name": "AS Monaco",
     "aliases": [
       "Monaco",
-      "Monaco C",
       "Association sportive de Monaco"
     ],
     "market_value": 450000000
@@ -352,7 +330,6 @@
     "name": "Athletic Club",
     "aliases": [
       "Athletic Bilbao",
-      "Bilbao Athletic",
       "Bilbao",
       "Athletic"
     ],
@@ -363,7 +340,6 @@
     "name": "Lyon",
     "aliases": [
       "Olympique Lyon",
-      "Olymp. Lyon B",
       "Lyon Décines"
     ],
     "market_value": 400000000
@@ -373,9 +349,7 @@
     "name": "Real Betis",
     "aliases": [
       "Real Betis Balompié",
-      "Real Betis Balompié S.A.D",
-      "Betis C",
-      "Betis Deportivo"
+      "Real Betis Balompié S.A.D"
     ],
     "market_value": 400000000
   },
@@ -384,9 +358,7 @@
     "name": "Real Sociedad",
     "aliases": [
       "R. Sociedad",
-      "Real Sociedad de Fútbol S.A.D",
-      "Real Sociedad C",
-      "Real Sociedad Y"
+      "Real Sociedad de Fútbol S.A.D"
     ],
     "market_value": 400000000
   },
@@ -395,9 +367,6 @@
     "name": "Sevilla",
     "aliases": [
       "Sevilla FC",
-      "Sevilla Atl",
-      "Sevilla C",
-      "Sevilla D",
       "Sevilla S.A.D"
     ],
     "market_value": 400000000
@@ -407,8 +376,7 @@
     "name": "Valencia",
     "aliases": [
       "Valencia CF",
-      "Valencia S. A. D",
-      "Valencia You"
+      "Valencia S. A. D"
     ],
     "market_value": 400000000
   },
@@ -417,7 +385,6 @@
     "name": "Villarreal",
     "aliases": [
       "Villarreal CF",
-      "Villarreal CF B",
       "Villarreal S.A.D"
     ],
     "market_value": 400000000
@@ -474,7 +441,6 @@
     "aliases": [
       "PSV",
       "PSV '35",
-      "PSV Amateurs",
       "Eindhovense Voetbalvereniging Philips Sport Vereniging"
     ],
     "market_value": 334808000
@@ -550,8 +516,7 @@
     "club_id": 69261,
     "name": "Inter Miami",
     "aliases": [
-      "Inter Miami CF",
-      "Miami 2"
+      "Inter Miami CF"
     ],
     "market_value": 250000000
   },
@@ -773,7 +738,6 @@
     "name": "Leicester City",
     "aliases": [
       "Leicester",
-      "Leicester U23",
       "Leicester SA"
     ],
     "market_value": 139875000
@@ -782,8 +746,7 @@
     "club_id": 677,
     "name": "Ipswich Town",
     "aliases": [
-      "Ipswich",
-      "Ipswich Town Yo"
+      "Ipswich"
     ],
     "market_value": 139100000
   },

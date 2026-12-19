@@ -249,6 +249,7 @@ function invokeEngineSyncCallback(engineRelPath, { gameData, puzzleId, overrides
     FootyUI: new Proxy(
       {
         normalizeStr,
+        dedupePlayers: (arr) => (Array.isArray(arr) ? arr.slice() : []),
         isPlayerMatch: (a, b) => {
           const na = typeof a === 'object' && a ? a.Name || a.name : a;
           const nb = typeof b === 'object' && b ? b.Name || b.name : b;
@@ -363,7 +364,7 @@ async function runTests() {
           gameId: 'anyone_but',
           puzzleNum: 7,
           puzzleId: 'premier-league-2025-26',
-          theme: 'Darwin Nunez',
+          theme: 'Mohamed Salah',
           guess: 'Darwin Nunez',
           context: 'Anyone But Table check',
           visitorId: 'v-1',

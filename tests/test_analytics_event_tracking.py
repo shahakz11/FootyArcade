@@ -1237,15 +1237,28 @@ class TestAnalyticsEventTracking(unittest.TestCase):
             "src/engines/player_chain.js",
             "games/footy-top10-engine.js",
         ]
-        var_fn_re = re.compile(r"function\s+handleVarApproved\s*\([^)]*\)\s*\{([^}]{0,400})")
+        var_fn_re = re.compile(r"function\s+handleVarApproved\s*\([^)]*\)\s*\{")
         for rel_path in var_handler_files:
             with open(os.path.join(REPO_ROOT, rel_path), "r", encoding="utf-8") as f:
                 content = f.read()
             match = var_fn_re.search(content)
             self.assertIsNotNone(match, f"{rel_path} missing handleVarApproved function")
+            brace_start = match.end() - 1
+            depth = 0
+            fn_body = None
+            for idx in range(brace_start, len(content)):
+                ch = content[idx]
+                if ch == "{":
+                    depth += 1
+                elif ch == "}":
+                    depth -= 1
+                    if depth == 0:
+                        fn_body = content[brace_start : idx + 1]
+                        break
+            self.assertIsNotNone(fn_body, f"{rel_path} handleVarApproved has unbalanced braces")
             self.assertIn(
                 "livesCtrl.add(1, 'var')",
-                match.group(1),
+                fn_body,
                 f"{rel_path} handleVarApproved must call livesCtrl.add(1, 'var')",
             )
 

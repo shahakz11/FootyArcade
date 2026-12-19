@@ -309,6 +309,8 @@ FootyUI.bootGamePermalink(
       },
 
       parseVarApproval(playerName, res, activeGameData, allPlayersPool) {
+        if (!res || typeof res !== 'object') return null;
+
         // 1. Determine goals
         let goalsNum = 0;
         if (res.goals && !isNaN(res.goals)) {
@@ -319,34 +321,25 @@ FootyUI.bootGamePermalink(
           if (m) goalsNum = parseInt(m[1], 10);
         }
 
-        // Sanity guard against domestic league hallucination in Champions League / short tournaments
+        // Sanity guard against domestic league hallucination in Champions League single-season tallies
         const compName = activeGameData.name || '';
-        const normPlayer = FootyUI.normalizeStr(playerName);
-        if (normPlayer.includes('messi') && compName.includes('2020/21')) {
-          goalsNum = 5; // Lionel Messi scored 5 goals in UEFA Champions League 2020/21 (tied for 9th place)
-        } else if (compName.toLowerCase().includes('champions league') && goalsNum > 17) {
-          // All-time single-season UCL record is 17 goals (Ronaldo 13/14). Anything > 17 is a domestic league tally mixup!
-          const uclMatch =
-            (res.reason || '').match(/(?:ucl|champions league|cl).*?(\d+)\s*goals?/i) ||
-            (res.reason || '').match(/(\d+)\s*(?:ucl|champions league)/i);
-          if (uclMatch) {
-            goalsNum = parseInt(uclMatch[1], 10);
-          } else {
-            const topGoals = parseInt(activeGameData.scorers[0]?.goals || 10, 10);
-            goalsNum = Math.min(topGoals, 6);
-          }
-        }
-
-        const lastScorer = activeGameData.scorers[activeGameData.scorers.length - 1];
-        const minGoals = parseInt(lastScorer?.goals || 5, 10);
-        if (goalsNum > 0 && goalsNum < minGoals) {
+        const isUclSingleSeason =
+          compName.toLowerCase().includes('champions league') &&
+          !/all[\s-]*time|career|history/i.test(compName);
+        if (isUclSingleSeason && goalsNum > 17) {
           console.warn(
-            `[VAR Top Scorers] Goals ${goalsNum} is below cutoff ${minGoals}. Rejecting client approval.`
+            `[VAR Top Scorers] Goals ${goalsNum} exceeds single-season Champions League record (17). Rejecting client approval.`
           );
           return null;
         }
-        if (!goalsNum || goalsNum < minGoals) {
-          goalsNum = minGoals;
+
+        const lastScorer = activeGameData.scorers[activeGameData.scorers.length - 1];
+        const minGoals = parseInt(lastScorer?.goals || 0, 10);
+        if (!(minGoals > 0) || !(goalsNum > 0) || goalsNum < minGoals) {
+          console.warn(
+            `[VAR Top Scorers] Goals ${goalsNum} is missing or below cutoff ${minGoals}. Rejecting client approval.`
+          );
+          return null;
         }
 
         // 2. Determine club, apps, nationality
@@ -367,9 +360,7 @@ FootyUI.bootGamePermalink(
           else if (activeGameData.mode === 'club') clubDisplay = activeGameData.name;
         }
         const appsDisplay =
-          res.apps ||
-          res.stat?.match(/(\d+)\s*apps?/i)?.[1] ||
-          (normPlayer.includes('messi') && compName.includes('2020/21') ? '6' : '—');
+          res.appearances || res.apps || res.stat?.match(/(\d+)\s*apps?/i)?.[1] || '—';
 
         return {
           sortValue: goalsNum,
