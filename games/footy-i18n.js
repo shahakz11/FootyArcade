@@ -435,7 +435,7 @@
       game_passport_fc: 'Pasaporte FC',
       game_this_and_that: 'Esto y Aquello',
       game_anyone_but: 'Cualquiera Menos',
-      game_linem_up: "Lin'em Up",
+      game_linem_up: 'Once Inicial',
       game_teammates: 'Compañeros',
 
       // More Daily Challenges suggestions
