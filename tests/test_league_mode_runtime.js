@@ -311,6 +311,18 @@ function createSandbox({ pathname, search, lang = 'en', fetchImpl }) {
     assert.ok(bar.innerHTML.includes('Daily Puzzle'));
     assert.ok(bar.innerHTML.includes('top_scorers.html?league=premier-league&amp;p=2'));
     assert.ok(badge.textContent.includes('PREMIER LEAGUE'));
+
+    // Share URL must preserve League Mode query params instead of rewriting to _p1.html
+    const enLeagueShareUrl = sandbox.FootyUI.buildShareUrl(
+      undefined,
+      'share',
+      'top_scorers',
+      started.puzzleNum
+    );
+    assert.strictEqual(
+      enLeagueShareUrl,
+      'https://playmaker.best/games/top_scorers.html?league=premier-league&p=1&utm_source=share&utm_medium=social_share&utm_campaign=top_scorers'
+    );
   }
 
   // 4. Spanish World Cup ?league=world-cup resolves ../../games/league-packs and renders ES labels
@@ -369,6 +381,17 @@ function createSandbox({ pathname, search, lang = 'en', fetchImpl }) {
     assert.ok(bar.innerHTML.includes('2 / 3'));
     assert.ok(bar.innerHTML.includes('/es/ligas/mundial/'));
     assert.ok(bar.innerHTML.includes('Reto Diario'));
+
+    const esLeagueShareUrl = sandbox.FootyUI.buildShareUrl(
+      undefined,
+      'whatsapp',
+      'this_and_that',
+      started.puzzleNum
+    );
+    assert.strictEqual(
+      esLeagueShareUrl,
+      'https://playmaker.best/es/games/this_and_that.html?league=world-cup&p=2&utm_source=whatsapp&utm_medium=social_share&utm_campaign=this_and_that'
+    );
   }
 
   // 5. Iconic match deep link ?league=premier-league&match=3838015 selects exact match in linem_up
@@ -418,6 +441,36 @@ function createSandbox({ pathname, search, lang = 'en', fetchImpl }) {
     const bar = main.children.find((c) => c.id === 'fa-league-mode-bar');
     assert.ok(bar.innerHTML.includes('2 / 2'));
     assert.ok(bar.innerHTML.includes('linem_up.html?league=premier-league&amp;match=111'));
+
+    const matchShareUrl = sandbox.FootyUI.buildShareUrl(
+      undefined,
+      'share',
+      'linem_up',
+      started.puzzleNum
+    );
+    assert.strictEqual(
+      matchShareUrl,
+      'https://playmaker.best/games/linem_up.html?league=premier-league&match=3838015&utm_source=share&utm_medium=social_share&utm_campaign=linem_up'
+    );
+  }
+
+  // 6. Non-production host preserves window.location.search and strips stale UTMs in League Mode share URLs
+  {
+    const { sandbox } = createSandbox({
+      pathname: '/games/top_transfers.html',
+      search: '?league=la-liga&p=4&utm_source=old&ref=stale',
+      lang: 'en',
+    });
+    sandbox.location.hostname = 'localhost';
+    sandbox.location.origin = 'http://localhost:8000';
+    sandbox.location.href =
+      'http://localhost:8000/games/top_transfers.html?league=la-liga&p=4&utm_source=old&ref=stale';
+
+    const localShareUrl = sandbox.FootyUI.buildShareUrl(undefined, 'copy', 'top_transfers', 4);
+    assert.strictEqual(
+      localShareUrl,
+      'https://playmaker.best/games/top_transfers.html?league=la-liga&p=4&utm_source=copy&utm_medium=social_share&utm_campaign=top_transfers'
+    );
   }
 
   console.log('✓ All league mode runtime tests passed');
