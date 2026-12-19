@@ -187,17 +187,44 @@ function compactI18nSource(rawSource) {
   const endMarker = '\n  };';
   const endIdx = rawSource.indexOf(endMarker, startIdx);
   if (startIdx === -1 || endIdx === -1) return rawSource;
-  const paired = {};
-  const keys = new Set([...Object.keys(T.en), ...Object.keys(T.es)]);
-  for (const k of keys) {
-    paired[k] = [T.en[k], T.es[k]];
+  const keys = Array.from(new Set([...Object.keys(T.en), ...Object.keys(T.es)]));
+  const canPack = keys.every(
+    (k) =>
+      !k.includes('\t') &&
+      (T.en[k] === undefined || (T.en[k] !== '' && !String(T.en[k]).includes('\t'))) &&
+      (T.es[k] === undefined || (T.es[k] !== '' && !String(T.es[k]).includes('\t')))
+  );
+  let replacement;
+  if (canPack) {
+    const parts = [];
+    for (const k of keys) {
+      parts.push(k, T.en[k] === undefined ? '' : T.en[k], T.es[k] === undefined ? '' : T.es[k]);
+    }
+    const packed = parts
+      .join('\t')
+      .replace(/\\/g, '\\\\')
+      .replace(/`/g, '\\`')
+      .replace(/\$\{/g, '\\${');
+    replacement =
+      `const TRANSLATIONS = { en: {}, es: {} };\n` +
+      `  const _p = \`${packed}\`.split('\\t');\n` +
+      `  for (let i = 0; i < _p.length; i += 3) {\n` +
+      `    const k = _p[i];\n` +
+      `    if (_p[i + 1]) TRANSLATIONS.en[k] = _p[i + 1];\n` +
+      `    if (_p[i + 2]) TRANSLATIONS.es[k] = _p[i + 2];\n` +
+      `  }`;
+  } else {
+    const paired = {};
+    for (const k of keys) {
+      paired[k] = [T.en[k], T.es[k]];
+    }
+    replacement =
+      `const TRANSLATIONS = { en: {}, es: {} };\n` +
+      `  for (const [k, v] of Object.entries(${JSON.stringify(paired)})) {\n` +
+      `    if (v[0] !== undefined) TRANSLATIONS.en[k] = v[0];\n` +
+      `    if (v[1] !== undefined) TRANSLATIONS.es[k] = v[1];\n` +
+      `  }`;
   }
-  const replacement =
-    `const TRANSLATIONS = { en: {}, es: {} };\n` +
-    `  for (const [k, v] of Object.entries(${JSON.stringify(paired)})) {\n` +
-    `    if (v[0] !== undefined) TRANSLATIONS.en[k] = v[0];\n` +
-    `    if (v[1] !== undefined) TRANSLATIONS.es[k] = v[1];\n` +
-    `  }`;
   return rawSource.slice(0, startIdx) + replacement + rawSource.slice(endIdx + endMarker.length);
 }
 
