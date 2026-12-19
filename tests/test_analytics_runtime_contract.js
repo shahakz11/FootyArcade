@@ -294,8 +294,12 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     maxScore: 6,
   });
 
-  assert.strictEqual(enEnv.fetchCalls.length, 1, 'trackGameEnd should send 1 webhook POST');
-  const webhookPayload = enEnv.fetchCalls[0].body;
+  assert.deepStrictEqual(
+    enEnv.fetchCalls.map((c) => c.body && c.body.eventName),
+    ['game_start', 'game_end'],
+    'trackGameEnd on a fresh session should emit game_start followed by game_end'
+  );
+  const webhookPayload = enEnv.fetchCalls[1].body;
   assert.strictEqual(webhookPayload.eventName, 'game_end');
   assert.strictEqual(webhookPayload.outcome, 'partial', 'webhook payload must forward outcome');
   assert.strictEqual(webhookPayload.locale, 'en', 'webhook payload must forward locale=en');
@@ -736,13 +740,14 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
     );
   }
 
-  // 3d. Automatic game_start emission inside trackEvent for guess, hint, skip, give_up, extra_life
+  // 3d. Automatic game_start emission inside trackEvent for guess, hint, skip, give_up, extra_life, game_end
   const triggerCases = [
     ['guess', (ui) => ui.trackGuess({ guess: 'Kylian Mbappe', isCorrect: true })],
     ['hint', (ui) => ui.trackHint({ step: 1 })],
     ['skip', (ui) => ui.trackSkip({ step: 2 })],
     ['give_up', (ui) => ui.trackGiveUp({ score: 1, maxScore: 5 })],
     ['extra_life', (ui) => ui.trackExtraLife({ lives: 4 })],
+    ['game_end', (ui) => ui.trackGameEnd({ won: false, outcome: 'loss', score: 0, maxScore: 5 })],
   ];
 
   for (const [eventName, triggerFn] of triggerCases) {
@@ -794,6 +799,69 @@ console.log('▶ Running Analytics Runtime Contract Tests...\n');
       gameStartCount,
       1,
       `Second gameplay event after ${eventName} must not re-emit game_start`
+    );
+  }
+
+  // 3e. 1-life fatal wrong guess emits ['game_start', 'guess', 'game_end'] in strict order with lives: 0
+  {
+    const env = createRuntimeEnv({
+      url: 'https://playmaker.best/games/passport_fc.html',
+      consent: 'granted',
+      puzzleNum: 88,
+      puzzleId: 8801,
+    });
+    env.fetchCalls.length = 0;
+    env.gtagCalls.length = 0;
+
+    const modal = new env.FootyUI.FootyModal('end-game-modal');
+    const livesCtrl = new env.FootyUI.FootyLives({
+      initial: 1,
+      onDead: () => {
+        modal.show({ won: false, outcome: 'loss', score: 2, maxScore: 5 });
+      },
+    });
+
+    const remainingLives = Math.max(0, livesCtrl.get() - 1);
+    env.FootyUI.trackGuess({
+      guess: 'Wrong Player',
+      isCorrect: false,
+      lives: remainingLives,
+      score: 2,
+      maxScore: 5,
+    });
+    livesCtrl.lose(1);
+
+    assert.strictEqual(livesCtrl.get(), 0, 'livesCtrl must be 0 after fatal wrong guess');
+    assert.strictEqual(livesCtrl.isDead(), true, 'livesCtrl must be dead after fatal wrong guess');
+
+    const webhookNames = env.fetchCalls.map((c) => c.body && c.body.eventName);
+    const gtagNames = env.gtagCalls.filter((c) => c[0] === 'event').map((c) => c[1]);
+    assert.deepStrictEqual(
+      webhookNames,
+      ['game_start', 'guess', 'game_end'],
+      'Webhook must record game_start -> guess -> game_end in strict chronological order on fatal wrong guess'
+    );
+    assert.deepStrictEqual(
+      gtagNames,
+      ['game_start', 'guess', 'game_end'],
+      'GA4 gtag must record game_start -> guess -> game_end in strict chronological order on fatal wrong guess'
+    );
+
+    const webhookGuess = env.fetchCalls[1].body;
+    assert.strictEqual(webhookGuess.isCorrect, false, 'Webhook guess must report isCorrect=false');
+    assert.strictEqual(
+      webhookGuess.lives,
+      0,
+      'Webhook fatal wrong guess must report post-decrement lives=0'
+    );
+
+    const gtagGuess = env.gtagCalls.find((c) => c[0] === 'event' && c[1] === 'guess');
+    assert.ok(gtagGuess, 'GA4 gtag must receive guess event');
+    assert.strictEqual(gtagGuess[2].is_correct, false, 'GA4 guess must report is_correct=false');
+    assert.strictEqual(
+      gtagGuess[2].lives,
+      0,
+      'GA4 fatal wrong guess must report post-decrement lives=0'
     );
   }
 
