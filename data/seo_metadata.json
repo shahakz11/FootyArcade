@@ -1211,20 +1211,21 @@
   },
   "more_or_less": {
     "en": {
-      "title": "Daily Football Stats Quiz - More or Less | Playmaker",
-      "description": "Play our daily 10-round football stats comparison game. Predict More or Less across a sliding chain of stars with 5 lives free on Playmaker.",
-      "og_title": "Daily Football Stats Quiz - More or Less | Playmaker",
-      "og_description": "Play our daily 10-round football stats comparison game. Predict More or Less across a sliding chain of stars with 5 lives free on Playmaker.",
+      "title": "Football Higher or Lower Stats Quiz - More or Less | Playmaker",
+      "description": "Play our daily 10-round football Higher or Lower stats quiz. Predict More or Less across a sliding chain of stars with 5 lives free on Playmaker.",
+      "keywords": "more or less, higher or lower football, football stats quiz, soccer trivia, daily football puzzle, playmaker",
+      "og_title": "Football Higher or Lower Stats Quiz - More or Less | Playmaker",
+      "og_description": "Play our daily 10-round football Higher or Lower stats quiz. Predict More or Less across a sliding chain of stars with 5 lives free on Playmaker.",
       "og_url": "https://playmaker.best/games/more_or_less.html",
       "og_locale": "en_US",
       "og_locale_alternate": "es_ES",
-      "og_image_alt": "Playmaker - Daily Football Stats Quiz (More or Less)",
-      "twitter_title": "Daily Football Stats Quiz - More or Less | Playmaker",
-      "twitter_description": "Play our daily 10-round football stats comparison game. Predict More or Less across a sliding chain of stars with 5 lives free on Playmaker.",
+      "og_image_alt": "Playmaker - Football Higher or Lower Stats Quiz (More or Less)",
+      "twitter_title": "Football Higher or Lower Stats Quiz - More or Less | Playmaker",
+      "twitter_description": "Play our daily 10-round football Higher or Lower stats quiz. Predict More or Less across a sliding chain of stars with 5 lives free on Playmaker.",
       "twitter_image": "https://playmaker.best/assets/social_share.png",
       "jsonld": {
-        "video_game_name": "Daily Football Stats Quiz - More or Less",
-        "video_game_description": "Play our daily 10-round football stats comparison game. Predict More or Less across a sliding chain of stars with 5 lives free on Playmaker.",
+        "video_game_name": "Football Higher or Lower Stats Quiz - More or Less",
+        "video_game_description": "Play our daily 10-round football Higher or Lower stats quiz. Predict More or Less across a sliding chain of stars with 5 lives free on Playmaker.",
         "genre": [
           "Trivia",
           "Sports"
@@ -1265,20 +1266,21 @@
       }
     },
     "es": {
-      "title": "Quiz Diario de Estadísticas de Fútbol - Más o Menos | Playmaker",
-      "description": "Juega gratis al reto diario de 10 rondas de estadísticas de fútbol. Predice Más o Menos en una cadena deslizante de estrellas con 5 vidas.",
-      "og_title": "Quiz Diario de Estadísticas de Fútbol - Más o Menos | Playmaker",
-      "og_description": "Juega gratis al reto diario de 10 rondas de estadísticas de fútbol. Predice Más o Menos en una cadena deslizante de estrellas con 5 vidas.",
+      "title": "Quiz de Fútbol Mayor o Menor - Más o Menos | Playmaker",
+      "description": "Juega gratis al quiz diario de fútbol Mayor o Menor en 10 rondas. Predice Más o Menos en una cadena deslizante de estadísticas con 5 vidas.",
+      "keywords": "más o menos, mayor o menor fútbol, quiz estadísticas fútbol, trivia de fútbol, juego diario fútbol, playmaker",
+      "og_title": "Quiz de Fútbol Mayor o Menor - Más o Menos | Playmaker",
+      "og_description": "Juega gratis al quiz diario de fútbol Mayor o Menor en 10 rondas. Predice Más o Menos en una cadena deslizante de estadísticas con 5 vidas.",
       "og_url": "https://playmaker.best/es/games/more_or_less.html",
       "og_locale": "es_ES",
       "og_locale_alternate": "en_US",
-      "og_image_alt": "Playmaker - Quiz Diario de Estadísticas de Fútbol (Más o Menos)",
-      "twitter_title": "Quiz Diario de Estadísticas de Fútbol - Más o Menos | Playmaker",
-      "twitter_description": "Juega gratis al reto diario de 10 rondas de estadísticas de fútbol. Predice Más o Menos en una cadena deslizante de estrellas con 5 vidas.",
+      "og_image_alt": "Playmaker - Quiz de Fútbol Mayor o Menor (Más o Menos)",
+      "twitter_title": "Quiz de Fútbol Mayor o Menor - Más o Menos | Playmaker",
+      "twitter_description": "Juega gratis al quiz diario de fútbol Mayor o Menor en 10 rondas. Predice Más o Menos en una cadena deslizante de estadísticas con 5 vidas.",
       "twitter_image": "https://playmaker.best/assets/social_share.png",
       "jsonld": {
-        "video_game_name": "Quiz Diario de Estadísticas de Fútbol - Más o Menos",
-        "video_game_description": "Juega gratis al reto diario de 10 rondas de estadísticas de fútbol. Predice Más o Menos en una cadena deslizante de estrellas con 5 vidas.",
+        "video_game_name": "Quiz de Fútbol Mayor o Menor - Más o Menos",
+        "video_game_description": "Juega gratis al quiz diario de fútbol Mayor o Menor en 10 rondas. Predice Más o Menos en una cadena deslizante de estadísticas con 5 vidas.",
         "genre": [
           "Trivia",
           "Deportes"

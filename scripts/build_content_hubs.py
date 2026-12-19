@@ -2170,6 +2170,7 @@ def render_footer(lang, asset_prefix):
             ("/es/guias/verificacion-datos-fichajes/", "Verificación de Fichajes"),
             ("/es/trivia/", "Preguntas de Trivia"),
             ("/es/respuestas/", "Respuestas de Ayer"),
+            ("/es/games/more_or_less.html", "Más o Menos (Mayor o Menor)"),
         ]
     else:
         rights = "PLAYMAKER &copy; 2026. ALL RIGHTS RESERVED."
@@ -2202,6 +2203,7 @@ def render_footer(lang, asset_prefix):
             ("/guides/transfer-trivia-fact-check/", "Transfer Fact-Check"),
             ("/trivia/", "Football Trivia Bank"),
             ("/answers/", "Yesterday's Answers"),
+            ("/games/more_or_less.html", "More or Less (Higher or Lower)"),
         ]
 
     hub_html = ' <span aria-hidden="true">·</span> '.join(

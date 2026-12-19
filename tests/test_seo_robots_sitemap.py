@@ -1697,6 +1697,116 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             f"Expected at least 24 hub/guide/trivia/answer URLs checked, found {checked}",
         )
 
+    def test_more_or_less_intent_metadata_and_about_footer_parity(self):
+        """Verify More or Less EN/ES head-term metadata, localized ES keywords, and About footer parity."""
+        with open(
+            os.path.join(self.root_dir, "games", "more_or_less.html"), "r", encoding="utf-8"
+        ) as f:
+            en_html = f.read()
+        with open(
+            os.path.join(self.root_dir, "es", "games", "more_or_less.html"), "r", encoding="utf-8"
+        ) as f:
+            es_html = f.read()
+
+        for html_text, rel_path, expected_term in (
+            (en_html, "games/more_or_less.html", "higher or lower"),
+            (es_html, "es/games/more_or_less.html", "mayor o menor"),
+        ):
+            title_m = re.search(r"<title\b[^>]*>(.*?)</title>", html_text, flags=re.I | re.S)
+            self.assertIsNotNone(title_m, f"{rel_path} missing <title>")
+            self.assertIn(
+                expected_term,
+                title_m.group(1).lower(),
+                f"{rel_path} <title> missing '{expected_term}'",
+            )
+
+            desc_m = re.search(
+                r'<meta\b[^>]*name=["\']description["\'][^>]*content=["\']([^"\']*)["\']',
+                html_text,
+                flags=re.I | re.S,
+            )
+            self.assertIsNotNone(desc_m, f"{rel_path} missing meta description")
+            self.assertIn(
+                expected_term,
+                desc_m.group(1).lower(),
+                f"{rel_path} meta description missing '{expected_term}'",
+            )
+
+            h1_m = re.search(r"<h1\b[^>]*>(.*?)</h1>", html_text, flags=re.I | re.S)
+            self.assertIsNotNone(h1_m, f"{rel_path} missing <h1>")
+            self.assertIn(
+                expected_term,
+                h1_m.group(1).lower(),
+                f"{rel_path} <h1> missing '{expected_term}'",
+            )
+
+            ld_m = re.search(
+                r'<script\s+type="application/ld\+json">([\s\S]*?)</script>',
+                html_text,
+                flags=re.I,
+            )
+            self.assertIsNotNone(ld_m, f"{rel_path} missing JSON-LD")
+            ld_data = json.loads(ld_m.group(1))
+            vg = next(
+                (n for n in ld_data.get("@graph", []) if n.get("@type") == "VideoGame"),
+                None,
+            )
+            self.assertIsNotNone(vg, f"{rel_path} JSON-LD missing VideoGame")
+            self.assertIn(
+                expected_term,
+                vg.get("name", "").lower(),
+                f"{rel_path} VideoGame.name missing '{expected_term}'",
+            )
+
+        # Spanish keywords must be localized and free of English bleed
+        es_kw_m = re.search(
+            r'<meta\b[^>]*name=["\']keywords["\'][^>]*content=["\']([^"\']*)["\']',
+            es_html,
+            flags=re.I | re.S,
+        )
+        self.assertIsNotNone(es_kw_m, "es/games/more_or_less.html missing meta keywords")
+        es_kw = es_kw_m.group(1).lower()
+        self.assertIn("más o menos", es_kw)
+        self.assertIn("mayor o menor fútbol", es_kw)
+        self.assertNotIn("higher or lower football", es_kw)
+        self.assertNotIn("soccer trivia", es_kw)
+
+        # All 12 game templates must include ../about.html in .fa-footer-links
+        templates_dir = os.path.join(self.root_dir, "templates")
+        template_files = sorted(
+            f for f in os.listdir(templates_dir) if f.endswith("_template.html")
+        )
+        self.assertEqual(len(template_files), 12, "Expected 12 game templates")
+        for fname in template_files:
+            with open(os.path.join(templates_dir, fname), "r", encoding="utf-8") as f:
+                content = f.read()
+            footer_m = re.search(
+                r'<div\s+class="fa-footer-links"[^>]*>(.*?)</div>',
+                content,
+                flags=re.I | re.S,
+            )
+            self.assertIsNotNone(footer_m, f"templates/{fname} missing .fa-footer-links")
+            self.assertIn(
+                'href="../about.html"',
+                footer_m.group(1),
+                f"templates/{fname} missing ../about.html in .fa-footer-links",
+            )
+
+        # Verify compiled EN/ES about links on more_or_less and teammates
+        for slug in ("more_or_less", "teammates"):
+            with open(
+                os.path.join(self.root_dir, "games", f"{slug}.html"), "r", encoding="utf-8"
+            ) as f:
+                en_page = f.read()
+            with open(
+                os.path.join(self.root_dir, "es", "games", f"{slug}.html"), "r", encoding="utf-8"
+            ) as f:
+                es_page = f.read()
+            self.assertIn('href="../about.html"', en_page)
+            self.assertIn(">About</a>", en_page)
+            self.assertIn('href="../about.html"', es_page)
+            self.assertIn(">Acerca de</a>", es_page)
+
 
 if __name__ == "__main__":
     unittest.main()
