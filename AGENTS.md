@@ -46,9 +46,21 @@ This repository contains **two separate** clasp configurations:
 - **`gas/.clasp.json` (Playmaker production backend)**: Targets Script ID `1spPqr-OJaBXN_Mf8wUsep5u-acjvt_eUTIe-bptdNZvGsN9e29Xd0cq7` and Web App Deployment ID `AKfycbxEG3jA0QduSlh3ZmMR-98lTK1i4AbO-FgmFpymlJTof_8DZpZdmODSto0Q4NTyX7_7OA`. `scripts/deploy_gas.py` always runs from `gas/` and enforces this `scriptId`.
 - **Root `.clasp.json` (`gas_outreach` project)**: Targets Script ID `1QgXgt2vedJ9zB_KXszSSKlRtM9qiOp9o-K9zqgZ3bGh05Jpw0x6lFlJt` (`rootDir: "gas_outreach"`). Never run `clasp push` from the repository root when deploying Playmaker.
 
-### CI `CLASPRC_JSON` Secret Setup
+### CI `CLASPRC_JSON` Secret Setup & Stateful Push Detection
 
-`.github/workflows/deploy.yml` automatically deploys Apps Script ahead of Firebase Hosting whenever a push to `main` modifies `google-apps-script.js`, `gas/**`, or `scripts/deploy_gas.py`, or when triggered manually via `workflow_dispatch` with `deploy_gas: true` (midnight cronjob dispatches omit inputs, so `deploy_gas` defaults to `false`).
+`.github/workflows/deploy.yml` automatically deploys Apps Script ahead of Firebase Hosting whenever a push to `main` modifies `google-apps-script.js`, `gas/**`, or `scripts/deploy_gas.py`, or when triggered manually via `workflow_dispatch` with `deploy_gas: true` (midnight cronjob dispatches omit inputs, so `deploy_gas` defaults to `false`; `pull_request` and `schedule` runs always evaluate `deploy_gas=false`).
+
+How `detect_changes` stays resilient across rapid merges and cancelled push runs:
+- Checks out full git history (`fetch-depth: 0`) with job-scoped read-only `actions: read` alongside `contents: read` (top-level workflow permissions remain `contents: read`).
+- Invokes `python3 scripts/deploy_gas.py --detect-changes`, which queries the GitHub Actions API for the most recent `deploy.yml` push run on `main` with `conclusion=success` and diffs from that `head_sha` to `github.sha`. When rapid consecutive merges cancel an intermediate queued push run, the surviving run still sees the cancelled backend commit and triggers `deploy_gas`.
+- Falls back to `github.event.before` if the GitHub Actions API is unavailable or returns an unreachable commit, and falls back to `git diff-tree --no-commit-id --name-only -r -m --root` if neither base commit is reachable locally (e.g., shallow clone or force push).
+
+To verify Apps Script sync, change detection, and CI workflow parity locally:
+
+```bash
+npm run predeploy:gas
+python3 -m unittest tests/test_deploy_gas.py tests/test_ci_parity.py
+```
 
 To configure or rotate the `CLASPRC_JSON` GitHub Actions repository secret:
 1. Run `npx @google/clasp login` locally with the Google account that owns the Playmaker Apps Script project.

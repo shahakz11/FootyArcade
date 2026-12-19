@@ -29,13 +29,16 @@ jobs:
     name: Detect Apps Script Changes & Validate GAS Config
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
     outputs:
       deploy_gas: ${{ steps.changes.outputs.deploy_gas }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: ${{ github.event_name == 'push' && 0 || 1 }}
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -54,27 +57,12 @@ jobs:
           BEFORE_SHA: ${{ github.event.before }}
           CURRENT_SHA: ${{ github.sha }}
           DISPATCH_DEPLOY_GAS: ${{ inputs.deploy_gas }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          GITHUB_RUN_ID: ${{ github.run_id }}
         run: |
-          deploy_gas="false"
-          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            if [ "$DISPATCH_DEPLOY_GAS" = "true" ]; then
-              deploy_gas="true"
-            fi
-          elif [ "$EVENT_NAME" = "push" ]; then
-            ZERO_SHA="0000000000000000000000000000000000000000"
-            if [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "$ZERO_SHA" ] && git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then
-              changed_files="$(git diff --name-only "$BEFORE_SHA" "$CURRENT_SHA" -- google-apps-script.js gas/ scripts/deploy_gas.py)"
-            else
-              changed_files="$(git diff-tree --no-commit-id --name-only -r -m "$CURRENT_SHA" -- google-apps-script.js gas/ scripts/deploy_gas.py)"
-            fi
-            if [ -n "$changed_files" ]; then
-              echo "Detected Apps Script backend changes:"
-              echo "$changed_files"
-              deploy_gas="true"
-            fi
-          fi
-          echo "deploy_gas=${deploy_gas}" >> "$GITHUB_OUTPUT"
-          echo "Computed deploy_gas=${deploy_gas} (event=${EVENT_NAME})"
+          python3 scripts/deploy_gas.py --detect-changes
 
   deploy_gas:
     name: Deploy Google Apps Script Backend
