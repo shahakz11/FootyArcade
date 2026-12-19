@@ -528,6 +528,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "https://playmaker.best/guides/",
             "https://playmaker.best/guides/football-wordle-games/",
             "https://playmaker.best/guides/how-to-play/",
+            "https://playmaker.best/guides/transfer-trivia-fact-check/",
             "https://playmaker.best/trivia/",
             "https://playmaker.best/answers/",
         ]
@@ -542,6 +543,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "https://playmaker.best/es/guias/",
             "https://playmaker.best/es/guias/juegos-wordle-futbol/",
             "https://playmaker.best/es/guias/como-jugar/",
+            "https://playmaker.best/es/guias/verificacion-datos-fichajes/",
             "https://playmaker.best/es/trivia/",
             "https://playmaker.best/es/respuestas/",
         ]
@@ -900,7 +902,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             )
 
     def test_canonical_metadata_lengths_and_hreflang(self):
-        """Verify all 58 canonical sitemap URLs satisfy title/description length bounds and hreflang rules."""
+        """Verify all 60 canonical sitemap URLs satisfy title/description length bounds and hreflang rules."""
         tree = ET.parse(self.sitemap_xml_path)
         root = tree.getroot()
         ns = {
@@ -909,7 +911,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
         }
         url_nodes = root.findall("sm:url", ns)
         self.assertEqual(
-            len(url_nodes), 58, f"Expected 58 canonical URLs in sitemap.xml, found {len(url_nodes)}"
+            len(url_nodes), 60, f"Expected 60 canonical URLs in sitemap.xml, found {len(url_nodes)}"
         )
 
         for node in url_nodes:
@@ -1384,7 +1386,7 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
             "xhtml": "http://www.w3.org/1999/xhtml",
         }
         url_nodes = root.findall("sm:url", ns)
-        self.assertEqual(len(url_nodes), 58)
+        self.assertEqual(len(url_nodes), 60)
 
         locs = []
         for node in url_nodes:
@@ -1529,7 +1531,19 @@ class TestSeoRobotsAndSitemap(unittest.TestCase):
                     perm10_es_day0,
                     "ES _p10.html permalink must emit noindex, follow",
                 )
-                self.assertIn("const IS_BACK_IN_TIME  = true;", perm10_en_day0)
+                self.assertRegex(
+                    perm10_en_day0,
+                    r'const PUZZLE_DATE\s*=\s*"\d{4}-\d{2}-\d{2}";',
+                    "EN _p10.html permalink must inject PUZZLE_DATE",
+                )
+                self.assertIn(
+                    "const IS_BACK_IN_TIME  = new Date().toISOString().slice(0, 10) !== PUZZLE_DATE;",
+                    perm10_en_day0,
+                )
+                self.assertIn(
+                    "const IS_BACK_IN_TIME  = new Date().toISOString().slice(0, 10) !== PUZZLE_DATE;",
+                    perm10_es_day0,
+                )
                 self.assertIn("const PUZZLE_NUMBER    = 10;", perm10_en_day0)
 
                 # Add a sentinel comment to _p10.html to verify non-force runs skip overwriting it

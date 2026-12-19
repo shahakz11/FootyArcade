@@ -1177,7 +1177,9 @@ def _summarize_yesterday_mode(gid, gd, is_es):
 
 def build_yesterday_answers_data(games, puzzle_for_offset_fn, build_date):
     """
-    Loads day_offset=1 answers and day_offset=1..7 archive schedule for all live modes.
+    Loads day_offset=1 answers, day_offset=1..7 dated solution recaps,
+    and day_offset=1..7 archive schedule for all live modes.
+    Never loads day_offset=0 puzzles.
     """
     import fetch_daily
 
@@ -1189,40 +1191,19 @@ def build_yesterday_answers_data(games, puzzle_for_offset_fn, build_date):
     cards = []
     archive_rows = []
     archive_dates = [(build_date - timedelta(days=d)).strftime("%Y-%m-%d") for d in range(1, 8)]
+    recap_days = [
+        {"offset": d, "date_str": archive_dates[d - 1], "entries": []} for d in range(1, 8)
+    ]
 
     for g in live_games:
         gid = g["id"]
         launch = g.get("launchDate", "")
-        p1, cid1 = puzzle_for_offset_fn(1, launch, game_id=gid)
         loader = fetch_daily.GAME_LOADERS.get(gid)
-        gd1 = None
-        if loader and cid1 is not None:
-            gd1, _ = loader(cid1)
 
-        if gd1:
-            prompt_en, bullets_en = _summarize_yesterday_mode(gid, gd1, is_es=False)
-            prompt_es, bullets_es = _summarize_yesterday_mode(gid, gd1, is_es=True)
-            cards.append(
-                {
-                    "id": gid,
-                    "name_en": g["name"],
-                    "name_es": g["name_es"],
-                    "icon": g.get("icon", "sports_soccer"),
-                    "color": g.get("accentHex", "#39ff14"),
-                    "puzzle_num": p1,
-                    "content_id": cid1,
-                    "date_str": yesterday_str,
-                    "prompt_en": prompt_en,
-                    "prompt_es": prompt_es,
-                    "bullets_en": bullets_en,
-                    "bullets_es": bullets_es,
-                }
-            )
-
-        # 7-day archive row (day_offset=1..7)
+        # 7-day archive row and dated solutions recap (day_offset=1..7)
         days_cells = []
         for d in range(1, 8):
-            pd_num, _ = puzzle_for_offset_fn(d, launch, game_id=gid)
+            pd_num, cid_d = puzzle_for_offset_fn(d, launch, game_id=gid)
             days_cells.append(
                 {
                     "offset": d,
@@ -1231,6 +1212,49 @@ def build_yesterday_answers_data(games, puzzle_for_offset_fn, build_date):
                     "href_es": f"/es/games/{gid}_d{d}.html",
                 }
             )
+            gd_d = None
+            if loader and cid_d is not None and pd_num is not None:
+                gd_d, _ = loader(cid_d)
+
+            if gd_d:
+                prompt_en, bullets_en = _summarize_yesterday_mode(gid, gd_d, is_es=False)
+                prompt_es, bullets_es = _summarize_yesterday_mode(gid, gd_d, is_es=True)
+                date_str = archive_dates[d - 1]
+                if d == 1:
+                    cards.append(
+                        {
+                            "id": gid,
+                            "name_en": g["name"],
+                            "name_es": g["name_es"],
+                            "icon": g.get("icon", "sports_soccer"),
+                            "color": g.get("accentHex", "#39ff14"),
+                            "puzzle_num": pd_num,
+                            "content_id": cid_d,
+                            "date_str": date_str,
+                            "prompt_en": prompt_en,
+                            "prompt_es": prompt_es,
+                            "bullets_en": bullets_en,
+                            "bullets_es": bullets_es,
+                        }
+                    )
+                recap_days[d - 1]["entries"].append(
+                    {
+                        "id": gid,
+                        "name_en": g["name"],
+                        "name_es": g["name_es"],
+                        "icon": g.get("icon", "sports_soccer"),
+                        "color": g.get("accentHex", "#39ff14"),
+                        "puzzle_num": pd_num,
+                        "date_str": date_str,
+                        "href_en": f"/games/{gid}_d{d}.html",
+                        "href_es": f"/es/games/{gid}_d{d}.html",
+                        "prompt_en": prompt_en,
+                        "prompt_es": prompt_es,
+                        "bullets_en": bullets_en,
+                        "bullets_es": bullets_es,
+                    }
+                )
+
         archive_rows.append(
             {
                 "id": gid,
@@ -1247,6 +1271,7 @@ def build_yesterday_answers_data(games, puzzle_for_offset_fn, build_date):
         "cards": cards,
         "archive_dates": archive_dates,
         "archive_rows": archive_rows,
+        "recap_days": recap_days,
     }
 
 
@@ -1625,6 +1650,7 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
     cards = answers_data["cards"]
     archive_dates = answers_data["archive_dates"]
     archive_rows = answers_data["archive_rows"]
+    recap_days = answers_data.get("recap_days", [])
     mode_count = len(cards)
     linem_name = next(
         (c["name_es"] if is_es else c["name_en"] for c in cards if c["id"] == "linem_up"),
@@ -1920,6 +1946,64 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
                     </div>
                 </article>""")
 
+    recap_days_html = []
+    for day in recap_days:
+        d_off = day["offset"]
+        d_str = day["date_str"]
+        entries = day.get("entries", [])
+        if not entries:
+            continue
+        day_tag = (
+            f"d{d_off} · {'Ayer' if d_off == 1 else f'Hace {d_off} días'}"
+            if is_es
+            else f"d{d_off} · {'Yesterday' if d_off == 1 else f'{d_off} days ago'}"
+        )
+        summary_title = (
+            f"Soluciones del {d_str} UTC ({len(entries)} resueltos)"
+            if is_es
+            else f"Solutions for {d_str} UTC ({len(entries)} solved)"
+        )
+        entry_cards_html = []
+        for entry in entries:
+            col = entry["color"]
+            mname = entry["name_es"] if is_es else entry["name_en"]
+            prompt = entry["prompt_es"] if is_es else entry["prompt_en"]
+            bullets = entry["bullets_es"] if is_es else entry["bullets_en"]
+            arch_href = entry["href_es"] if is_es else entry["href_en"]
+            play_arch_lbl = "Jugar archivo" if is_es else "Play archive"
+            bullet_lis = "\n".join(
+                f'                                    <li class="font-body text-xs sm:text-sm text-on-background leading-relaxed">{esc(b)}</li>'
+                for b in bullets
+            )
+            entry_cards_html.append(f"""                            <div class="rounded-xl bg-black/40 border border-white/10 p-4 space-y-2.5">
+                                <div class="flex items-start justify-between gap-2">
+                                    <div>
+                                        <h3 class="font-headline text-lg italic uppercase tracking-wide" style="color:{col}">{esc(mname)}</h3>
+                                        <div class="font-mono text-[11px] text-on-surface-variant uppercase tracking-wider">{"RETO" if is_es else "PUZZLE"} #{entry["puzzle_num"]} · {esc(d_str)} UTC</div>
+                                    </div>
+                                    <a href="{arch_href}" class="shrink-0 font-mono text-[11px] uppercase tracking-wider px-2.5 py-1 rounded-lg bg-white/5 hover:bg-accent/20 hover:text-accent border border-white/10 text-on-surface-variant transition-colors inline-flex items-center gap-1">
+                                        <span class="material-symbols-outlined text-[14px]" aria-hidden="true">history</span>
+                                        <span>{esc(play_arch_lbl)}</span>
+                                    </a>
+                                </div>
+                                <p class="font-body text-xs sm:text-sm text-on-surface-variant leading-relaxed">{esc(prompt)}</p>
+                                <ul class="pt-2 border-t border-white/10 space-y-1 list-disc list-inside">
+{bullet_lis}
+                                </ul>
+                            </div>""")
+        recap_days_html.append(f"""                <details id="recap-d{d_off}" data-recap-date="{esc(d_str)}" class="glass-card rounded-2xl p-5 border border-white/10 group">
+                    <summary class="cursor-pointer list-none flex flex-wrap items-center justify-between gap-3 font-title font-bold text-base text-on-background">
+                        <span class="inline-flex flex-wrap items-center gap-2.5">
+                            <span class="px-2.5 py-0.5 rounded-full bg-[#00f0ff]/15 border border-[#00f0ff]/40 font-mono text-[11px] uppercase tracking-wider text-[#00f0ff]">{esc(day_tag)}</span>
+                            <span>{esc(summary_title)}</span>
+                        </span>
+                        <span class="material-symbols-outlined text-accent text-[20px] shrink-0 transition-transform group-open:rotate-180" aria-hidden="true">expand_more</span>
+                    </summary>
+                    <div class="mt-4 pt-4 border-t border-white/10 grid grid-cols-1 md:grid-cols-2 gap-4">
+{chr(10).join(entry_cards_html)}
+                    </div>
+                </details>""")
+
     date_headers = "\n".join(
         f'                            <th scope="col" class="py-2.5 px-2 text-center font-mono text-[11px]">d{idx}<br/><span class="text-on-surface-variant font-normal">{esc(dstr[5:])}</span></th>'
         for idx, dstr in enumerate(archive_dates, start=1)
@@ -2000,6 +2084,7 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
             </div>
             <div class="flex flex-wrap gap-3 pt-1">
                 <a href="#yesterday-answers" class="px-4 py-2 rounded-xl bg-accent/15 border border-accent/40 text-accent font-mono text-xs uppercase tracking-wider hover:bg-accent/25 transition-colors">{f"Ver {mode_count} Modos de Ayer" if is_es else f"Jump to All {mode_count} Modes"}</a>
+                <a href="#seven-day-solutions" class="px-4 py-2 rounded-xl bg-[#a855f7]/15 border border-[#a855f7]/40 text-[#a855f7] font-mono text-xs uppercase tracking-wider hover:bg-[#a855f7]/25 transition-colors">{"Recap 7 Días por Fecha" if is_es else "7-Day Dated Recap"}</a>
                 <a href="#seven-day-archive" class="px-4 py-2 rounded-xl bg-[#00f0ff]/15 border border-[#00f0ff]/40 text-[#00f0ff] font-mono text-xs uppercase tracking-wider hover:bg-[#00f0ff]/25 transition-colors">{"Archivo Jugable de 7 Días" if is_es else "7-Day Playable Archive"}</a>
                 <a href="{trivia_href}" class="px-4 py-2 rounded-xl bg-white/5 border border-white/15 text-on-background font-mono text-xs uppercase tracking-wider hover:border-accent/40 transition-colors inline-flex items-center gap-1.5">
                     <span class="material-symbols-outlined text-[16px] text-accent" aria-hidden="true">lightbulb</span>
@@ -2020,6 +2105,16 @@ def render_answers_hub(hubs_mod, answers_data, lang="en"):
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
 {chr(10).join(cards_html)}
+            </div>
+        </section>
+
+        <section id="seven-day-solutions" class="space-y-5">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-2 border-b border-white/10 pb-3">
+                <h2 class="font-headline text-2xl sm:text-3xl italic uppercase text-on-background">{"RECAP DE SOLUCIONES DE 7 DÍAS POR FECHA (d1–d7)" if is_es else "7-DAY DATED SOLUTIONS RECAP (d1–d7)"}</h2>
+                <span class="font-mono text-xs text-on-surface-variant uppercase tracking-wider">{"Cerrado por defecto · Sin spoilers de hoy" if is_es else "Collapsed by default · Zero today spoilers"}</span>
+            </div>
+            <div class="space-y-3">
+{chr(10).join(recap_days_html)}
             </div>
         </section>
 

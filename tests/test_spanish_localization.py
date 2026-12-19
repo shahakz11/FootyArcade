@@ -359,6 +359,7 @@ class TestSpanishLocalization(unittest.TestCase):
             os.path.join("es", "guias", "index.html"),
             os.path.join("es", "guias", "como-jugar", "index.html"),
             os.path.join("es", "guias", "juegos-wordle-futbol", "index.html"),
+            os.path.join("es", "guias", "verificacion-datos-fichajes", "index.html"),
             os.path.join("es", "ligas", "bundesliga", "index.html"),
             os.path.join("es", "ligas", "champions-league", "index.html"),
             os.path.join("es", "ligas", "la-liga", "index.html"),

@@ -679,6 +679,102 @@ class TestAnalyticsEventTracking(unittest.TestCase):
                         f"{pw_rel} has non-object tracking call: {match.group(0)}",
                     )
 
+    def test_compile_game_emits_live_day_permalink_check_and_preserves_robots(self):
+        """Verify compile_game emits PUZZLE_DATE and dynamic UTC IS_BACK_IN_TIME on _p{N}.html pages while keeping live and _d{N}.html behavior unchanged."""
+        import tempfile
+        import fetch_daily
+
+        with open(os.path.join(REPO_ROOT, "games.json"), "r", encoding="utf-8") as f:
+            all_games = json.load(f)
+        top_transfers_cfg = next(g for g in all_games if g["id"] == "top_transfers")
+
+        orig_out_dir = fetch_daily.OUTPUT_DIR
+        orig_es_dir = fetch_daily.ES_OUTPUT_DIR
+        try:
+            with tempfile.TemporaryDirectory() as tmpdir:
+                fetch_daily.OUTPUT_DIR = os.path.join(tmpdir, "games")
+                fetch_daily.ES_OUTPUT_DIR = os.path.join(tmpdir, "es", "games")
+
+                ok_live = fetch_daily.compile_game(
+                    top_transfers_cfg,
+                    146,
+                    day_offset=0,
+                    max_back_days=7,
+                    content_puzzle_id=146,
+                    all_games=all_games,
+                    puzzle_date="2026-12-19",
+                )
+                ok_d1 = fetch_daily.compile_game(
+                    top_transfers_cfg,
+                    145,
+                    day_offset=1,
+                    max_back_days=7,
+                    content_puzzle_id=145,
+                    all_games=all_games,
+                    puzzle_date="2026-12-18",
+                )
+                self.assertTrue(ok_live and ok_d1)
+
+                with open(
+                    os.path.join(fetch_daily.OUTPUT_DIR, "top_transfers.html"),
+                    "r",
+                    encoding="utf-8",
+                ) as f:
+                    live_en = f.read()
+                with open(
+                    os.path.join(fetch_daily.OUTPUT_DIR, "top_transfers_d1.html"),
+                    "r",
+                    encoding="utf-8",
+                ) as f:
+                    d1_en = f.read()
+                with open(
+                    os.path.join(fetch_daily.OUTPUT_DIR, "top_transfers_p146.html"),
+                    "r",
+                    encoding="utf-8",
+                ) as f:
+                    perm_en = f.read()
+                with open(
+                    os.path.join(fetch_daily.ES_OUTPUT_DIR, "top_transfers_p146.html"),
+                    "r",
+                    encoding="utf-8",
+                ) as f:
+                    perm_es = f.read()
+
+                # Live daily page remains static false; rolling _d1 remains static true
+                self.assertIn("const IS_BACK_IN_TIME  = false;", live_en)
+                self.assertIn("const IS_BACK_IN_TIME  = true;", d1_en)
+
+                # EN & ES _p{N}.html pages inject PUZZLE_DATE and dynamic UTC live-day check
+                for label, html_doc in (("EN", perm_en), ("ES", perm_es)):
+                    self.assertIn(
+                        'const PUZZLE_DATE      = "2026-12-19";',
+                        html_doc,
+                        f"{label} _p146.html must inject PUZZLE_DATE",
+                    )
+                    self.assertIn(
+                        "const IS_BACK_IN_TIME  = new Date().toISOString().slice(0, 10) !== PUZZLE_DATE;",
+                        html_doc,
+                        f"{label} _p146.html must evaluate IS_BACK_IN_TIME dynamically against PUZZLE_DATE",
+                    )
+                    self.assertIn(
+                        '<meta name="robots" content="noindex, follow"/>',
+                        html_doc,
+                        f"{label} _p146.html must preserve noindex, follow",
+                    )
+                self.assertIn(
+                    'href="https://playmaker.best/games/top_transfers.html"',
+                    perm_en,
+                    "EN _p146.html must keep canonical live URL",
+                )
+                self.assertIn(
+                    'href="https://playmaker.best/es/games/top_transfers.html"',
+                    perm_es,
+                    "ES _p146.html must keep canonical live URL",
+                )
+        finally:
+            fetch_daily.OUTPUT_DIR = orig_out_dir
+            fetch_daily.ES_OUTPUT_DIR = orig_es_dir
+
 
 if __name__ == "__main__":
     unittest.main()
