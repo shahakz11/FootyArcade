@@ -303,6 +303,22 @@ export function getActiveLocale(params = {}) {
 }
 
 const GAME_START_TRIGGER_EVENTS = new Set(['guess', 'hint', 'skip', 'give_up', 'extra_life']);
+const PRE_CONSENT_QUEUE_MAX = 20;
+const preConsentQueue = [];
+
+export function clearPreConsentEvents() {
+  preConsentQueue.length = 0;
+}
+
+export function flushPreConsentEvents() {
+  if (FootyConsent.getConsent() !== 'granted' || !preConsentQueue.length) return;
+  const queued = preConsentQueue.splice(0, preConsentQueue.length);
+  for (const item of queued) {
+    if (item.eventName === 'page_view' && runtimeState.hasTrackedPageView) continue;
+    if (item.eventName === 'game_start' && runtimeState.hasTrackedGameStart) continue;
+    trackEvent(item.eventName, item.params, item.timestamp);
+  }
+}
 
 function isInteractiveControlDisabled(el) {
   if (!el) return true;
@@ -320,8 +336,22 @@ export function detachGameStartListeners() {
   }
 }
 
-export function trackEvent(eventName, params = {}) {
-  if (FootyConsent.getConsent() !== 'granted') {
+export function trackEvent(eventName, params = {}, queuedTimestamp = '') {
+  const consent = FootyConsent.getConsent();
+  if (consent !== 'granted') {
+    if (
+      consent === null &&
+      eventName !== 'page_view' &&
+      !GAME_START_TRIGGER_EVENTS.has(eventName) &&
+      preConsentQueue.length < PRE_CONSENT_QUEUE_MAX
+    ) {
+      const queuedParams = params && typeof params === 'object' ? { ...params } : {};
+      preConsentQueue.push({
+        eventName,
+        params: queuedParams,
+        timestamp: new Date().toISOString(),
+      });
+    }
     return;
   }
 
@@ -418,7 +448,7 @@ export function trackEvent(eventName, params = {}) {
     referrer: typeof document !== 'undefined' ? document.referrer || '' : '',
     method: params.method || '',
     shareUrl: params.shareUrl || '',
-    timestamp: new Date().toISOString(),
+    timestamp: queuedTimestamp || new Date().toISOString(),
   };
 
   const EXTRA_EVENT_KEYS = [
@@ -434,6 +464,8 @@ export function trackEvent(eventName, params = {}) {
     'is_returning_player',
     'source_locale',
     'target_locale',
+    'is_auto_open',
+    'duration_ms',
   ];
   if (shareChannel) payload.shareChannel = shareChannel;
   for (const k of EXTRA_EVENT_KEYS) {

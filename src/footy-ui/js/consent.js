@@ -2,7 +2,13 @@
 import { $id, $el, isSpanishLocale, uiT, _tKey } from './core.js';
 import { runtimeState } from './state.js';
 import { toast } from './notifications.js';
-import { clearAttributionStorage, captureLandingAttribution, trackEvent } from './analytics.js';
+import {
+  clearAttributionStorage,
+  captureLandingAttribution,
+  clearPreConsentEvents,
+  flushPreConsentEvents,
+  trackEvent,
+} from './analytics.js';
 
 // ────────────────────────────────────────────────────────
 // ────────────────────────────────────────────────────────
@@ -48,6 +54,7 @@ export const FootyConsent = {
         }
       } catch (e) {}
       clearAttributionStorage();
+      clearPreConsentEvents();
     }
 
     if (typeof window !== 'undefined' && typeof window.gtag === 'function') {
@@ -64,6 +71,7 @@ export const FootyConsent = {
         trackEvent('page_view');
       }
       trackEvent('cookie_consent_decision', { consent_status: normalized });
+      flushPreConsentEvents();
     }
 
     this.hideBanner();
