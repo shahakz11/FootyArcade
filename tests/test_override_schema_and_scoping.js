@@ -309,7 +309,15 @@ function invokeEngineSyncCallback(engineRelPath, { gameData, puzzleId, overrides
     ),
   };
 
-  vm.runInNewContext(code, sandbox);
+  const ctx = vm.createContext(sandbox);
+  sandbox.window = sandbox;
+  const footyEngineKitCode = fs.readFileSync(
+    path.join(REPO_ROOT, 'games', 'footy-engine-kit.js'),
+    'utf8'
+  );
+  vm.runInContext(footyEngineKitCode, ctx);
+  ctx.FootyEngineKit = ctx.window.FootyEngineKit;
+  vm.runInContext(code, ctx);
   assert(
     typeof capturedBootCallback === 'function',
     `${engineRelPath} must register FootyGameBoot`
