@@ -820,6 +820,44 @@ function batchSendActiveTabOutreach() {
   return { sent: sentCount, errors: errorCount };
 }
 
+const BOUNCE_EMAIL_TOKEN_REGEX =
+  /[a-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+/gi;
+
+/**
+ * Extracts lowercase email tokens from bounce headers (Final-Recipient / X-Failed-Recipients)
+ * and plain-text message bodies into a Set for exact matching.
+ */
+function extractBouncedEmailsFromMessage(msg) {
+  const bouncedEmails = new Set();
+
+  const collectEmails = (text) => {
+    if (!text) return;
+    const matches = String(text).match(BOUNCE_EMAIL_TOKEN_REGEX);
+    if (!matches) return;
+    for (let i = 0; i < matches.length; i++) {
+      bouncedEmails.add(matches[i].toLowerCase());
+    }
+  };
+
+  if (typeof msg.getHeader === 'function') {
+    collectEmails(msg.getHeader('Final-Recipient'));
+    collectEmails(msg.getHeader('X-Failed-Recipients'));
+  }
+
+  if (typeof msg.getRawContent === 'function') {
+    const rawContent = String(msg.getRawContent() || '');
+    const headerLines = rawContent.match(
+      /^(?:Final-Recipient|X-Failed-Recipients)\s*:\s*[^\r\n]+/gim
+    );
+    if (headerLines) {
+      headerLines.forEach(collectEmails);
+    }
+  }
+
+  collectEmails(typeof msg.getPlainBody === 'function' ? msg.getPlainBody() : '');
+  return bouncedEmails;
+}
+
 /**
  * 🔍 AUTOMATED BOUNCE DETECTION:
  * Scans user's Gmail inbox for Delivery Status Notifications (Failure),
@@ -830,14 +868,28 @@ function detectAndMarkBounces() {
   const tabs = [OUTREACH_TAB_ES, OUTREACH_TAB_EN];
   let totalBouncedFound = 0;
 
-  // Search recent failure notices in Gmail (past 14 days)
-  const query = 'from:mailer-daemon "Delivery Status Notification (Failure)" newer_than:14d';
+  // Search recent English & Spanish failure notices in Gmail (past 14 days)
+  const query =
+    '(from:mailer-daemon OR from:postmaster) ' +
+    'subject:("Delivery Status Notification (Failure)" OR "Undelivered Mail Returned to Sender" OR "Mail delivery failed" OR "Address not found" OR "No se ha podido entregar" OR "No se pudo entregar" OR "Error en la entrega" OR "Fallo en la entrega") ' +
+    'newer_than:14d';
   const threads = GmailApp.search(query, 0, 40);
 
   if (threads.length === 0) {
     Logger.log('No delivery failure emails found in Gmail.');
     return { bounced: 0 };
   }
+
+  const parsedMessages = [];
+  threads.forEach((thread) => {
+    const messages = thread.getMessages();
+    messages.forEach((msg) => {
+      parsedMessages.push({
+        bouncedEmails: extractBouncedEmailsFromMessage(msg),
+        rawBody: typeof msg.getPlainBody === 'function' ? String(msg.getPlainBody() || '') : '',
+      });
+    });
+  });
 
   tabs.forEach((tabName) => {
     const sheet = ss.getSheetByName(tabName);
@@ -846,51 +898,50 @@ function detectAndMarkBounces() {
     const data = sheet.getDataRange().getValues();
     if (data.length <= 1) return;
 
-    // Map email -> rowIndex
-    const emailToRow = {};
+    // Map email -> list of 1-based row indices so duplicate rows are all updated
+    const emailToRows = Object.create(null);
     for (let r = 1; r < data.length; r++) {
       const email = String(data[r][3] || '')
         .trim()
         .toLowerCase();
-      if (email) emailToRow[email] = r + 1;
+      if (!email) continue;
+      if (!emailToRows[email]) emailToRows[email] = [];
+      emailToRows[email].push(r + 1);
     }
 
-    threads.forEach((thread) => {
-      const messages = thread.getMessages();
-      messages.forEach((msg) => {
-        const bodyText = (msg.getPlainBody() || '').toLowerCase();
+    parsedMessages.forEach(({ bouncedEmails, rawBody }) => {
+      for (const targetEmail in emailToRows) {
+        if (!bouncedEmails.has(targetEmail)) continue;
 
-        for (const targetEmail in emailToRow) {
-          if (bodyText.includes(targetEmail)) {
-            const rowIndex = emailToRow[targetEmail];
-            const currentStatus = String(data[rowIndex - 1][0] || '')
-              .trim()
-              .toUpperCase();
+        const rowIndices = emailToRows[targetEmail];
+        for (let i = 0; i < rowIndices.length; i++) {
+          const rowIndex = rowIndices[i];
+          const currentStatus = String(data[rowIndex - 1][0] || '')
+            .trim()
+            .toUpperCase();
 
-            if (currentStatus !== 'BOUNCED') {
-              sheet.getRange(rowIndex, 1).setValue('BOUNCED');
+          if (currentStatus !== 'BOUNCED') {
+            sheet.getRange(rowIndex, 1).setValue('BOUNCED');
+            data[rowIndex - 1][0] = 'BOUNCED';
 
-              // Extract snippet of why it failed
-              let failureReason = 'Address rejected / mailbox not found by server';
-              const rawBody = msg.getPlainBody();
-              const match =
-                rawBody.match(/The response from the remote server was:\s*([^\n\r]+)/i) ||
-                rawBody.match(/because the address couldn't be found/i);
-              if (match && match[1]) {
-                failureReason = match[1].trim().substring(0, 140);
-              }
-
-              sheet
-                .getRange(rowIndex, 10)
-                .setValue(
-                  sanitizeCellValue('BOUNCED: ' + failureReason + ' (Use Fallback Channel)')
-                );
-              totalBouncedFound++;
-              Logger.log('Marked BOUNCED in ' + tabName + ' for: ' + targetEmail);
+            // Extract snippet of why it failed (preserve fallback for localized notices)
+            let failureReason = 'Address rejected / mailbox not found by server';
+            const match =
+              rawBody.match(/The response from the remote server was:\s*([^\n\r]+)/i) ||
+              rawBody.match(/La respuesta del servidor remoto fue:\s*([^\n\r]+)/i) ||
+              rawBody.match(/because the address couldn't be found/i);
+            if (match && match[1]) {
+              failureReason = match[1].trim().substring(0, 140);
             }
+
+            sheet
+              .getRange(rowIndex, 10)
+              .setValue(sanitizeCellValue('BOUNCED: ' + failureReason + ' (Use Fallback Channel)'));
+            totalBouncedFound++;
+            Logger.log('Marked BOUNCED in ' + tabName + ' for: ' + targetEmail);
           }
         }
-      });
+      }
     });
   });
 
